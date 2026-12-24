@@ -127,13 +127,13 @@ function measureOccupiedCenter(g) {
   const dimX = g.dimX;
   const dimY = g.dimY;
   const dimZ = g.dimZ;
-  const strideZ = dimX * dimY;
-  for (let z = 0; z < dimZ; z++) {
-    const zOff = z * strideZ;
-    for (let y = 0; y < dimY; y++) {
-      const yOff = zOff + y * dimX;
+  const strideY = dimX * dimZ;
+  for (let y = 0; y < dimY; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z++) {
+      const row = yOff + z * dimX;
       for (let x = 0; x < dimX; x++) {
-        if (cells[yOff + x] !== 0) {
+        if (cells[row + x] !== 0) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (z < minZ) minZ = z;
@@ -229,7 +229,7 @@ function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords)
   paneRecords.push({
     x: wx,
     y: wy,
-    z: wz,
+    z: wz - outDir * 2,
     w: +((halfW * 2) * VS).toFixed(4),
     h: +((halfH * 2) * VS).toFixed(4),
     rotY: 0,
@@ -251,7 +251,7 @@ function carveMullionedWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords)
   g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.cedarMid);
 
   paneRecords.push({
-    x: wx,
+    x: wx - outDir * 2,
     y: wy,
     z: wz,
     w: +((halfW * 2) * VS).toFixed(4),
@@ -606,7 +606,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     clothRecords.push({
       x: cx,
       y: PLATE - 16,
-      z: PORCH_Z1 + 2,
+      z: PORCH_Z1 - 4,
       w: 1.05,
       h: 1.55,
       tint: PALETTE.curtainDeep,
@@ -648,6 +648,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.70, h: 1.60, tint: PALETTE.bannerPlum });
   clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.curtainDeep });
   clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.curtainDeep });
+  // Physical bronze/iron mounting brackets directly along each cloth part top pin edge
+  for (const b of clothRecords) {
+    const topY = Math.round(b.y + (b.h * 0.5) / VS);
+    const halfW = Math.max(2, Math.round((b.w * 0.5) / VS));
+    g.box(b.x - halfW, topY, b.z, b.x + halfW, topY, b.z, PALETTE.ironDark, 'metal');
+    for (const t of [-0.4, 0, 0.4]) {
+      const rx = Math.round(b.x + t * (b.w / VS));
+      g.box(rx, topY, b.z - 1, rx, topY + 1, b.z + 1, PALETTE.ironDark, 'metal');
+    }
+    if (b.x <= A) g.box(b.x, topY, b.z, A + 1, topY, b.z, PALETTE.ironDark, 'metal');
+    else if (b.x >= B) g.box(B - 1, topY, b.z, b.x, topY, b.z, PALETTE.ironDark, 'metal');
+    if (b.z >= D_WALL) g.box(b.x, topY, D_WALL - 1, b.x, topY, b.z, PALETTE.ironDark, 'metal');
+    else if (b.z <= C) g.box(b.x, topY, b.z, b.x, topY, C + 1, PALETTE.ironDark, 'metal');
+  }
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

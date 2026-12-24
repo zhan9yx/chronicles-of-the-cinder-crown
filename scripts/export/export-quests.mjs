@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DISCOVERY_TRIGGER_IDS,
   STORY_LAYERS,
+  StoryGraphError,
   canonicalJson,
   compileStory,
   createStoryRuntime,
@@ -705,11 +706,476 @@ export async function exportQuestsFixture(outputPath = DEFAULT_OUTPUT_PATH) {
   return fullOutput;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  const out = await exportQuestsFixture(DEFAULT_OUTPUT_PATH);
-  process.stdout.write(
-    `Exported 307A fixture: ${DEFAULT_OUTPUT_PATH}\n` +
-      `  realPacks=${out.realPackSummary.packCount} realQuests=${out.realPackSummary.questCount} ` +
-      `chain12Depth=${out.chain12Summary.maxChainDepth} sha256=${out.sha256}\n`
+export const LEGACY_STARTER_QUEST_IDS = Object.freeze([
+  'q_hydro_mill',
+  'q_capital_tour',
+  'q_wilds_hunt',
+]);
+
+/**
+ * Canonical data-driven representation of the 3 legacy Godot main-entry starter quests
+ * so M4-01 (`WorldQuestService`) can retire the hardcoded GDScript 3-quest array cleanly.
+ */
+export function buildLegacyStarterQuestNodes() {
+  return [
+    {
+      id: 'q_hydro_mill',
+      titleZh: '重启灰帆港水磨坊并交付首批面粉',
+      layer: 'quest',
+      origin: 'fixed_authored',
+      tier: 'starter_guide',
+      regionId: 'capital_morningstar_dawncrest',
+      category: 'starter_guide',
+      seriesId: null,
+      arcId: null,
+      storylineId: null,
+      discovery: {
+        mode: 'npc_hail',
+        initialStatus: 'offered',
+        guidanceMode: 'region_hint',
+        canDecline: true,
+        reofferHours: null,
+      },
+      cooldownHours: 0,
+      minDelayHours: 0,
+      repeatable: false,
+      allocationCap: 1,
+      scarceUnique: false,
+      afterHook: null,
+      prereqQuests: [],
+      prereqEndings: [],
+      startStage: 'stg_mill_inspect',
+      stages: [
+        {
+          id: 'stg_mill_inspect',
+          kind: 'objective',
+          nextStages: ['end_mill_restored', 'end_mill_trough_alt'],
+          rewardId: null,
+          spawnFollowupHook: null,
+          factionId: null,
+          factionDelta: 0,
+          unlockFlag: null,
+        },
+        {
+          id: 'end_mill_restored',
+          kind: 'ending',
+          nextStages: [],
+          rewardId: 'rew_q_hydro_mill',
+          spawnFollowupHook: 'hook_hydro_mill_online',
+          factionId: 'polity_cinder_crown',
+          factionDelta: 8,
+          unlockFlag: 'flag_hydro_mill_restored',
+        },
+        {
+          id: 'end_mill_trough_alt',
+          kind: 'ending',
+          nextStages: [],
+          rewardId: 'rew_q_hydro_mill_alt',
+          spawnFollowupHook: 'hook_hydro_mill_online',
+          factionId: 'polity_cinder_crown',
+          factionDelta: 6,
+          unlockFlag: 'flag_hydro_mill_restored',
+        },
+      ],
+      declaredRewards: ['rew_q_hydro_mill', 'rew_q_hydro_mill_alt'],
+      customAssetRequests: [],
+      timeLimit: null,
+      failureConsequence: null,
+      rewardManifest: {
+        rew_q_hydro_mill: { reward_id: 'rew_q_hydro_mill', gold: 40, xp: 120, items: [['milled_flour_sack', 2]] },
+        rew_q_hydro_mill_alt: { reward_id: 'rew_q_hydro_mill_alt', gold: 35, xp: 110, items: [['hearth_bread', 2]] },
+      },
+    },
+    {
+      id: 'q_capital_tour',
+      titleZh: '巡行烬冠王城六大城区',
+      layer: 'quest',
+      origin: 'fixed_authored',
+      tier: 'starter_guide',
+      regionId: 'capital_morningstar_dawncrest',
+      category: 'starter_guide',
+      seriesId: null,
+      arcId: null,
+      storylineId: null,
+      discovery: {
+        mode: 'board_notice',
+        initialStatus: 'offered',
+        guidanceMode: 'exact_anchor',
+        canDecline: true,
+        reofferHours: null,
+      },
+      cooldownHours: 0,
+      minDelayHours: 0,
+      repeatable: false,
+      allocationCap: 1,
+      scarceUnique: false,
+      afterHook: null,
+      prereqQuests: [],
+      prereqEndings: [],
+      startStage: 'stg_tour_districts',
+      stages: [
+        {
+          id: 'stg_tour_districts',
+          kind: 'objective',
+          nextStages: ['end_capital_surveyed'],
+          rewardId: null,
+          spawnFollowupHook: null,
+          factionId: null,
+          factionDelta: 0,
+          unlockFlag: null,
+        },
+        {
+          id: 'end_capital_surveyed',
+          kind: 'ending',
+          nextStages: [],
+          rewardId: 'rew_q_capital_tour',
+          spawnFollowupHook: null,
+          factionId: 'polity_cinder_crown',
+          factionDelta: 4,
+          unlockFlag: 'flag_capital_districts_charted',
+        },
+      ],
+      declaredRewards: ['rew_q_capital_tour'],
+      customAssetRequests: [],
+      timeLimit: null,
+      failureConsequence: null,
+      rewardManifest: {
+        rew_q_capital_tour: { reward_id: 'rew_q_capital_tour', gold: 25, xp: 80, items: [['capital_district_charter', 1]] },
+      },
+    },
+    {
+      id: 'q_wilds_hunt',
+      titleZh: '演武林缘狼群与元素作业',
+      layer: 'quest',
+      origin: 'fixed_authored',
+      tier: 'starter_guide',
+      regionId: 'region_wilderness_frontier',
+      category: 'starter_guide',
+      seriesId: null,
+      arcId: null,
+      storylineId: null,
+      discovery: {
+        mode: 'ambush_encounter',
+        initialStatus: 'active',
+        guidanceMode: 'region_hint',
+        canDecline: false,
+        reofferHours: null,
+      },
+      cooldownHours: 0,
+      minDelayHours: 0,
+      repeatable: false,
+      allocationCap: 1,
+      scarceUnique: false,
+      afterHook: null,
+      prereqQuests: [],
+      prereqEndings: [],
+      startStage: 'stg_wilds_drill',
+      stages: [
+        {
+          id: 'stg_wilds_drill',
+          kind: 'combat',
+          nextStages: ['end_wilds_secured'],
+          rewardId: null,
+          spawnFollowupHook: null,
+          factionId: null,
+          factionDelta: 0,
+          unlockFlag: null,
+        },
+        {
+          id: 'end_wilds_secured',
+          kind: 'ending',
+          nextStages: [],
+          rewardId: 'rew_q_wilds_hunt',
+          spawnFollowupHook: null,
+          factionId: 'polity_deepwell_wardens',
+          factionDelta: 5,
+          unlockFlag: 'flag_wilds_perimeter_cleared',
+        },
+      ],
+      declaredRewards: ['rew_q_wilds_hunt'],
+      customAssetRequests: [],
+      timeLimit: null,
+      failureConsequence: null,
+      rewardManifest: {
+        rew_q_wilds_hunt: { reward_id: 'rew_q_wilds_hunt', gold: 30, xp: 100, items: [['wolf_pelt', 2]] },
+      },
+    },
+  ];
+}
+
+function inferRegionIdForAuthoredQuest(blueprint) {
+  if (typeof blueprint.regionId === 'string' && blueprint.regionId.trim().length > 0) {
+    return blueprint.regionId.trim();
+  }
+  const allocRegions = blueprint.worldSeedAllocation?.regions;
+  if (Array.isArray(allocRegions) && allocRegions.length > 0 && typeof allocRegions[0] === 'string') {
+    return allocRegions[0];
+  }
+  const id = String(blueprint.id ?? '');
+  if (id.startsWith('fp_') || id.startsWith('reef_') || id.startsWith('grey_reef')) return 'region_freeport_harbor';
+  if (id.startsWith('dc_') || id.startsWith('ag_')) return 'capital_morningstar_dawncrest';
+  if (id.startsWith('iv_')) return 'region_ironvein_forge';
+  if (id.startsWith('fg_')) return 'region_frostgate_watch';
+  if (id.startsWith('wb_')) return 'region_whitebirch_grove';
+  if (id.startsWith('dw_')) return 'region_deepwell_collar';
+  if (id.startsWith('cv_') || id.startsWith('wl_')) return 'region_wilderness_frontier';
+  return 'capital_morningstar_dawncrest';
+}
+
+/**
+ * Deterministically validate reachability, regional ownership, prerequisites,
+ * failure/fallback branches, and reward manifest integrity for a compiled quest graph.
+ */
+export function validateFullWorldQuestManifest(compiledStory, metaById = {}, options = {}) {
+  if (!compiledStory || !compiledStory.quests || !Array.isArray(compiledStory.topoOrder)) {
+    throw new StoryGraphError('InvalidCompiledStory', 'Compiled story missing quests or topoOrder');
+  }
+
+  const questIds = new Set(Object.keys(compiledStory.quests));
+  if (compiledStory.topoOrder.length !== questIds.size) {
+    throw new StoryGraphError(
+      'ReachabilityMismatch',
+      `topoOrder length (${compiledStory.topoOrder.length}) != quest count (${questIds.size})`
+    );
+  }
+
+  const regionOwnership = {};
+  const fallbackLinks = [];
+  const rewardManifestEntries = {};
+  const endingReachability = {};
+  const producedHooks = new Set();
+
+  for (const qid of compiledStory.topoOrder) {
+    const q = compiledStory.quests[qid];
+    if (!q) {
+      throw new StoryGraphError('MissingQuest', `topoOrder references unknown quest '${qid}'`);
+    }
+    const meta = metaById[qid] ?? {};
+    const regionId = String(meta.regionId ?? q.regionId ?? '').trim();
+    if (!regionId) {
+      throw new StoryGraphError('MissingRegionOwnership', `Quest '${qid}' has no regional ownership (regionId)`);
+    }
+    regionOwnership[regionId] = (regionOwnership[regionId] ?? 0) + 1;
+
+    // Collect hook producers (endings, expiry aftermath, and failure consequences)
+    for (const st of q.stages ?? []) {
+      if (st.spawnFollowupHook) producedHooks.add(st.spawnFollowupHook);
+    }
+    if (q.timeLimit?.expiredFollowupHook) {
+      producedHooks.add(q.timeLimit.expiredFollowupHook);
+    }
+    const fc = meta.failureConsequence ?? q.failureConsequence ?? null;
+    if (fc?.spawnFollowupHook) {
+      producedHooks.add(fc.spawnFollowupHook);
+    }
+    if (fc?.unlockFallbackQuestId) {
+      if (!questIds.has(fc.unlockFallbackQuestId)) {
+        throw new StoryGraphError(
+          'UnknownFallbackQuest',
+          `Quest '${qid}' failure fallback references missing quest '${fc.unlockFallbackQuestId}'`
+        );
+      }
+      if (fc.unlockFallbackQuestId === qid) {
+        throw new StoryGraphError('FallbackCycle', `Quest '${qid}' cannot reference itself as failure fallback`);
+      }
+      fallbackLinks.push({ fromQuestId: qid, fallbackQuestId: fc.unlockFallbackQuestId });
+    }
+
+    // Verify endings & declared reward manifest
+    const declaredSet = new Set(q.declaredRewards ?? []);
+    const rewardManifest = meta.rewardManifest ?? q.rewardManifest ?? {};
+    const endings = [];
+    for (const st of q.stages ?? []) {
+      if (st.kind === 'ending') {
+        endings.push(st.id);
+        if (st.rewardId) {
+          if (declaredSet.size > 0 && !declaredSet.has(st.rewardId)) {
+            throw new StoryGraphError(
+              'UndeclaredReward',
+              `Quest '${qid}' ending '${st.id}' uses undeclared reward '${st.rewardId}'`
+            );
+          }
+          const spec = rewardManifest[st.rewardId] ?? { reward_id: st.rewardId, gold: 25, xp: 50, items: [] };
+          if (!Number.isFinite(spec.gold ?? 0) || (spec.gold ?? 0) < 0) {
+            throw new StoryGraphError('InvalidRewardManifest', `Quest '${qid}' reward '${st.rewardId}' has invalid gold`);
+          }
+          if (!Number.isFinite(spec.xp ?? 0) || (spec.xp ?? 0) < 0) {
+            throw new StoryGraphError('InvalidRewardManifest', `Quest '${qid}' reward '${st.rewardId}' has invalid xp`);
+          }
+          rewardManifestEntries[`${qid}::${st.rewardId}`] = {
+            questId: qid,
+            endingId: st.id,
+            rewardId: st.rewardId,
+            gold: spec.gold ?? 0,
+            xp: spec.xp ?? 0,
+          };
+        }
+      }
+    }
+    if (endings.length === 0) {
+      throw new StoryGraphError('UnreachableEnding', `Quest '${qid}' has zero reachable endings`);
+    }
+    endingReachability[qid] = endings.sort();
+  }
+
+  // Verify every prerequisite & hook edge resolves cleanly
+  for (const qid of compiledStory.topoOrder) {
+    const q = compiledStory.quests[qid];
+    for (const prereqId of q.prereqQuests ?? []) {
+      if (!questIds.has(prereqId)) {
+        throw new StoryGraphError('UnknownPrerequisite', `Quest '${qid}' requires missing prerequisite '${prereqId}'`);
+      }
+    }
+    if (q.afterHook && !producedHooks.has(q.afterHook)) {
+      throw new StoryGraphError('UnsatisfiedHook', `Quest '${qid}' requires unproduced hook '${q.afterHook}'`);
+    }
+  }
+
+  if (options.requireLegacyStarters) {
+    for (const starterId of LEGACY_STARTER_QUEST_IDS) {
+      if (!questIds.has(starterId)) {
+        throw new StoryGraphError(
+          'MissingLegacyStarter',
+          `Compiled full-world quest graph missing migrated starter quest '${starterId}'`
+        );
+      }
+    }
+  }
+
+  fallbackLinks.sort((a, b) =>
+    a.fromQuestId.localeCompare(b.fromQuestId) || a.fallbackQuestId.localeCompare(b.fallbackQuestId)
   );
+  const sortedRegions = Object.fromEntries(
+    Object.keys(regionOwnership)
+      .sort()
+      .map((k) => [k, regionOwnership[k]])
+  );
+
+  const reportBody = {
+    questCount: compiledStory.topoOrder.length,
+    regionOwnership: sortedRegions,
+    fallbackLinks,
+    endingReachability,
+    rewardEntryCount: Object.keys(rewardManifestEntries).length,
+    rewardManifestDigest: sha256Hex(canonicalJson(rewardManifestEntries)),
+    contentDigest: compiledStory.contentDigest,
+  };
+
+  return {
+    ok: true,
+    ...reportBody,
+    manifestDigest: sha256Hex(canonicalJson(reportBody)),
+  };
+}
+
+/**
+ * Compile and validate the unified full-world quest bundle combining all authored
+ * quest packs plus the 3 migrated legacy Godot starter quests.
+ */
+export async function compileFullWorldQuestBundle(options = {}) {
+  const repoRoot = options.repoRoot ?? REPO_ROOT;
+  const real = await loadRealQuestPacks(repoRoot);
+  const realAssets = new Set();
+  for (const req of real.customAssetRequests) {
+    realAssets.add(req.assetId);
+    realAssets.add(req.fallbackAssetId);
+  }
+
+  const metaById = {};
+  const realRewards = new Set();
+  const normalizedRealQuests = real.quests.map((bp) => {
+    const nq = normalizeAuthoredQuest(bp);
+    const regionId = inferRegionIdForAuthoredQuest(bp);
+    nq.regionId = regionId;
+    for (const r of nq.declaredRewards) realRewards.add(r);
+    metaById[nq.id] = {
+      regionId,
+      category: nq.repeatable ? 'repeatable_contract' : 'regional_side',
+      failureConsequence: null,
+      rewardManifest: Object.fromEntries(
+        nq.declaredRewards.map((rid) => [rid, { reward_id: rid, gold: 30, xp: 60, items: [] }])
+      ),
+    };
+    return nq;
+  });
+
+  const starterQuests = buildLegacyStarterQuestNodes();
+  for (const sq of starterQuests) {
+    for (const r of sq.declaredRewards) realRewards.add(r);
+    metaById[sq.id] = {
+      regionId: sq.regionId,
+      category: sq.category,
+      failureConsequence: sq.failureConsequence,
+      rewardManifest: sq.rewardManifest,
+    };
+  }
+
+  const realSeriesMap = new Map();
+  for (const q of real.quests) {
+    if (q.seriesSpec && !realSeriesMap.has(q.seriesSpec.seriesId)) {
+      realSeriesMap.set(q.seriesSpec.seriesId, {
+        id: q.seriesSpec.seriesId,
+        titleZh: q.seriesSpec.seriesTitleZh,
+        totalChapters: q.seriesSpec.totalChapters,
+      });
+    }
+  }
+
+  const compiled = compileStory(
+    {
+      quests: [...normalizedRealQuests, ...starterQuests],
+      series: [...realSeriesMap.values()],
+      arcs: [],
+      storylines: [],
+      generatorTemplates: [
+        {
+          id: 'procedural_local_composer_v1',
+          origin: 'procedural_generator',
+          cooldownHours: 24,
+        },
+      ],
+    },
+    {
+      assets: [...realAssets].sort(),
+      rewards: [...realRewards].sort(),
+      requireBespokeAssets: true,
+    }
+  );
+
+  const manifestReport = validateFullWorldQuestManifest(compiled, metaById, {
+    requireLegacyStarters: true,
+  });
+
+  return {
+    version: 2,
+    module: 'full_world_quest_bundle_m3_06',
+    starterQuestIds: [...LEGACY_STARTER_QUEST_IDS],
+    compiled,
+    manifestReport,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const args = process.argv.slice(2);
+  if (args.includes('--full-world')) {
+    const bundle = await compileFullWorldQuestBundle();
+    const outIdx = args.indexOf('--out');
+    if (outIdx >= 0 && args[outIdx + 1]) {
+      const target = path.resolve(args[outIdx + 1]);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, `${JSON.stringify(bundle, null, 2)}\n`, 'utf8');
+    }
+    process.stdout.write(
+      `Compiled full-world quest bundle: quests=${bundle.manifestReport.questCount} ` +
+        `regions=${Object.keys(bundle.manifestReport.regionOwnership).length} ` +
+        `manifestDigest=${bundle.manifestReport.manifestDigest}\n`
+    );
+  } else {
+    const out = await exportQuestsFixture(DEFAULT_OUTPUT_PATH);
+    process.stdout.write(
+      `Exported 307A fixture: ${DEFAULT_OUTPUT_PATH}\n` +
+        `  realPacks=${out.realPackSummary.packCount} realQuests=${out.realPackSummary.questCount} ` +
+        `chain12Depth=${out.chain12Summary.maxChainDepth} sha256=${out.sha256}\n`
+    );
+  }
 }

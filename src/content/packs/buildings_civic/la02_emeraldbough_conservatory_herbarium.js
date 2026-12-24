@@ -189,7 +189,7 @@ function cutConservatoryArchWindow(
       axis: 'z',
       cellX: centerU + 0.5,
       cellY: y0 + height * 0.46,
-      cellZ: wallOuter + inwardSign * 2.2 + 0.5,
+      cellZ: wallOuter + inwardSign * 3.2 + 0.5,
       wCells: u1 - u0 + 1,
       hCells: height - 2,
       tint,
@@ -210,7 +210,7 @@ function cutConservatoryArchWindow(
 
     glassSpecs.push({
       axis: 'x',
-      cellX: wallOuter + inwardSign * 2.2 + 0.5,
+      cellX: wallOuter + inwardSign * 3.2 + 0.5,
       cellY: y0 + height * 0.46,
       cellZ: centerU + 0.5,
       wCells: u1 - u0 + 1,

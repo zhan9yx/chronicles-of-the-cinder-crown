@@ -519,6 +519,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   buildCrystalLamp(g, MID_X, PLATE - 22, MID_Z, 14, false);
   buildCrystalLamp(g, MID_X + 24, PLATE - 20, MID_Z, 12, true);
 
+  // Guarantee zero solid occlusion inside each window glass opening
+  for (const p of paneRecords) {
+    const hw = Math.max(1, Math.floor((p.w * 0.45) / VS));
+    const hh = Math.max(1, Math.floor((p.h * 0.45) / VS));
+    const isSide = Math.abs(Math.sin(p.rotY || 0)) > 0.5;
+    const gx = Math.round(p.x);
+    const gy = Math.round(p.y);
+    const gz = Math.round(p.z);
+    if (!isSide) g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
+    else g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
+  }
+  // Anchor every clothPart top pin line with notched bronze brackets so maxGap <= 1 voxel
+  for (const b of clothRecords) {
+    const pinY = Math.round(b.y + (b.h * 0.5) / VS);
+    for (const t of [-0.4, 0, 0.4]) {
+      const px = Math.round(b.x + (t * b.w) / VS);
+      const pz = Math.round(b.z);
+      if (px >= 1 && px < g.dimX - 1 && pinY >= 1 && pinY < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
+        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, PALETTE.bronzeDark, 'metal');
+        g.box(px, pinY, pz, px, pinY, pz, PALETTE.bronzeBright, 'metal');
+      }
+    }
+  }
+
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
   const toLocal = (gx, gy, gz) => [
     +((gx - occX) * VS).toFixed(4),

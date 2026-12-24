@@ -1,0 +1,942 @@
+{
+  "schemaVersion": 1,
+  "waveId": "BLD-SURFACE-BIOME-URBAN-PACK-01",
+  "taskId": "bld_surface_biome_urban_pack01",
+  "baseMainSha": "3f5ebefc",
+  "totalTiles": 24,
+  "urbanCount": 12,
+  "wildernessCount": 12,
+  "gridSpec": {
+    "widthVoxels": 80,
+    "depthVoxels": 80,
+    "heightVoxels": 24,
+    "voxelSizeMeters": 0.05,
+    "footprintMeters": [
+      4,
+      4
+    ],
+    "datumY": 6
+  },
+  "tiles": [
+    {
+      "tileId": "surf_city_ceremonial_flagstone_inlay",
+      "file": "surf_city_ceremonial_flagstone_inlay.js",
+      "title": "Ceremonial Avenue Flagstone & Bronze-Basalt Inlay",
+      "group": "urban_zoning",
+      "subZone": "ceremonial_avenue",
+      "seamlessMode": "tile_xz",
+      "zone": "citadel",
+      "biome": "urban_capital",
+      "roadGrade": "ceremonial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_ceremonial_flagstone_inlay",
+        "group": "urban_zoning",
+        "subZone": "ceremonial_avenue",
+        "seamlessMode": "tile_xz",
+        "zone": "citadel",
+        "biome": "urban_capital",
+        "roadGrade": "ceremonial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.34,
+          0.72
+        ],
+        "wetnessZones": [
+          "drainage_inlay_seam"
+        ],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_commercial_carriageway_fan_cobble",
+      "file": "surf_city_commercial_carriageway_fan_cobble.js",
+      "title": "Commercial Carriageway Fan-Set Cobbles & Cart Ruts",
+      "group": "urban_zoning",
+      "subZone": "carriageway",
+      "seamlessMode": "strip_z",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_commercial_carriageway_fan_cobble",
+        "group": "urban_zoning",
+        "subZone": "carriageway",
+        "seamlessMode": "strip_z",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.46,
+          0.88
+        ],
+        "wetnessZones": [
+          "cart_rut_trough",
+          "shoulder_seam"
+        ],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_sidewalk_curb_gutter_strip",
+      "file": "surf_city_sidewalk_curb_gutter_strip.js",
+      "title": "Raised Sidewalk Flagstones, Curbstone & Iron-Grate Gutter",
+      "group": "urban_zoning",
+      "subZone": "sidewalk_curb_gutter",
+      "seamlessMode": "strip_z",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_sidewalk_curb_gutter_strip",
+        "group": "urban_zoning",
+        "subZone": "sidewalk_curb_gutter",
+        "seamlessMode": "strip_z",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.38,
+          0.9
+        ],
+        "wetnessZones": [
+          "gutter_channel",
+          "iron_drain_grate",
+          "mossy_curb_crevice"
+        ],
+        "grassAllowedMask": "curb_crevice_only",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_greenbelt_treepit_verge",
+      "file": "surf_city_greenbelt_treepit_verge.js",
+      "title": "Urban Greenbelt Tree-Pit, Carved Edging & Mossy Verge",
+      "group": "urban_zoning",
+      "subZone": "greenbelt_planter",
+      "seamlessMode": "strip_z",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_greenbelt_treepit_verge",
+        "group": "urban_zoning",
+        "subZone": "greenbelt_planter",
+        "seamlessMode": "strip_z",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.74,
+          0.96
+        ],
+        "wetnessZones": [
+          "planter_soil_hollow",
+          "treepit_mulch_recess",
+          "curb_base_gutter"
+        ],
+        "grassAllowedMask": "verge_soil_and_clover_cushions",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_plaza_radial_medallion_paving",
+      "file": "surf_city_plaza_radial_medallion_paving.js",
+      "title": "Greyharbor Plaza Radial Medallion & Inlaid Paving",
+      "group": "urban_zoning",
+      "subZone": "plaza_medallion",
+      "seamlessMode": "hub_4way",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "ceremonial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_plaza_radial_medallion_paving",
+        "group": "urban_zoning",
+        "subZone": "plaza_medallion",
+        "seamlessMode": "hub_4way",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "ceremonial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.58,
+          0.9
+        ],
+        "wetnessZones": [
+          "joint_channels",
+          "corner_moss_pockets"
+        ],
+        "grassAllowedMask": "outer_corner_joints_only",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_plaza_market_apron_cobble",
+      "file": "surf_city_plaza_market_apron_cobble.js",
+      "title": "Market Plaza Stall Apron Cobble & Stake Sockets",
+      "group": "urban_zoning",
+      "subZone": "plaza_market_apron",
+      "seamlessMode": "tile_xz",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_plaza_market_apron_cobble",
+        "group": "urban_zoning",
+        "subZone": "plaza_market_apron",
+        "seamlessMode": "tile_xz",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.62,
+          0.94
+        ],
+        "wetnessZones": [
+          "spill_stain_aprons",
+          "socket_drain_rims",
+          "compacted_joints"
+        ],
+        "grassAllowedMask": "none_except_corner_grit",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_building_colonnade_threshold",
+      "file": "surf_city_building_colonnade_threshold.js",
+      "title": "Building Frontage Colonnade Plinth & Threshold Apron",
+      "group": "urban_zoning",
+      "subZone": "building_apron",
+      "seamlessMode": "strip_z",
+      "zone": "inner_city",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_building_colonnade_threshold",
+        "group": "urban_zoning",
+        "subZone": "building_apron",
+        "seamlessMode": "strip_z",
+        "zone": "inner_city",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.52,
+          0.9
+        ],
+        "wetnessZones": [
+          {
+            "kind": "drain_gutter",
+            "xMin": 25,
+            "xMax": 28,
+            "dampness": 0.48
+          },
+          {
+            "kind": "plinth_moss_edge",
+            "xMin": 45,
+            "xMax": 58,
+            "dampness": 0.25
+          }
+        ],
+        "grassAllowedMask": "joints_and_plinth_edges",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_harbor_wet_basalt_quay_flags",
+      "file": "surf_harbor_wet_basalt_quay_flags.js",
+      "title": "Harbor Wet Basalt Quay Slabs & Salt-Frost Joints",
+      "group": "urban_zoning",
+      "subZone": "harbor_quay",
+      "seamlessMode": "tile_xz",
+      "zone": "harbor",
+      "biome": "coastal_harbor",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_harbor_wet_basalt_quay_flags",
+        "group": "urban_zoning",
+        "subZone": "harbor_quay",
+        "seamlessMode": "tile_xz",
+        "zone": "harbor",
+        "biome": "coastal_harbor",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.28,
+          0.88
+        ],
+        "wetnessZones": [
+          {
+            "kind": "tide_damp_depression",
+            "cx": 24,
+            "cz": 54,
+            "radius": 11,
+            "dampness": 0.78
+          },
+          {
+            "kind": "tide_damp_depression",
+            "cx": 60,
+            "cz": 22,
+            "radius": 9,
+            "dampness": 0.72
+          }
+        ],
+        "grassAllowedMask": "none_salt_zone",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_harbor_timber_boardwalk_deck",
+      "file": "surf_harbor_timber_boardwalk_deck.js",
+      "title": "Harbor Weathered Oak Boardwalk & Iron Tie-Plates",
+      "group": "urban_zoning",
+      "subZone": "harbor_boardwalk",
+      "seamlessMode": "strip_z",
+      "zone": "harbor",
+      "biome": "coastal_harbor",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_harbor_timber_boardwalk_deck",
+        "group": "urban_zoning",
+        "subZone": "harbor_boardwalk",
+        "seamlessMode": "strip_z",
+        "zone": "harbor",
+        "biome": "coastal_harbor",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.58,
+          0.94
+        ],
+        "wetnessZones": [
+          {
+            "kind": "sea_moss_curb_left",
+            "xMin": 0,
+            "xMax": 6,
+            "dampness": 0.55
+          },
+          {
+            "kind": "sea_moss_curb_right",
+            "xMin": 73,
+            "xMax": 79,
+            "dampness": 0.55
+          }
+        ],
+        "grassAllowedMask": "curb_edges_sea_moss",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_residential_cobble_moss_lane",
+      "file": "surf_city_residential_cobble_moss_lane.js",
+      "title": "Residential Backstreet Patchy Cobble & Mossy Verge",
+      "group": "urban_zoning",
+      "subZone": "residential_lane",
+      "seamlessMode": "strip_z",
+      "zone": "inner_city",
+      "biome": "urban_capital",
+      "roadGrade": "residential",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_residential_cobble_moss_lane",
+        "group": "urban_zoning",
+        "subZone": "residential_lane",
+        "seamlessMode": "strip_z",
+        "zone": "inner_city",
+        "biome": "urban_capital",
+        "roadGrade": "residential",
+        "datumY": 6,
+        "roughnessRange": [
+          0.62,
+          0.94
+        ],
+        "wetnessZones": [
+          "mossy_joints",
+          "outer_verge_damp"
+        ],
+        "grassAllowedMask": "outer_verges_and_joints",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_canal_embankment_stepped_stone",
+      "file": "surf_city_canal_embankment_stepped_stone.js",
+      "title": "Canal Embankment Coping Stones & Algae-Lined Step",
+      "group": "urban_zoning",
+      "subZone": "canal_embankment",
+      "seamlessMode": "strip_z",
+      "zone": "waterway",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_canal_embankment_stepped_stone",
+        "group": "urban_zoning",
+        "subZone": "canal_embankment",
+        "seamlessMode": "strip_z",
+        "zone": "waterway",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.38,
+          0.9
+        ],
+        "wetnessZones": [
+          "landing_margin_damp",
+          "riser_algae_band",
+          "scupper_drain_grooves"
+        ],
+        "grassAllowedMask": "algae_margin_and_seams",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_city_crosswalk_intersection_hub",
+      "file": "surf_city_crosswalk_intersection_hub.js",
+      "title": "4-Way Street Intersection Crossing & Drainage Hub",
+      "group": "urban_zoning",
+      "subZone": "intersection_hub",
+      "seamlessMode": "hub_4way",
+      "zone": "market",
+      "biome": "urban_capital",
+      "roadGrade": "commercial",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_city_crosswalk_intersection_hub",
+        "group": "urban_zoning",
+        "subZone": "intersection_hub",
+        "seamlessMode": "hub_4way",
+        "zone": "market",
+        "biome": "urban_capital",
+        "roadGrade": "commercial",
+        "datumY": 6,
+        "roughnessRange": [
+          0.48,
+          0.86
+        ],
+        "wetnessZones": [
+          "catch_basin_drain",
+          "curb_gutter_edge"
+        ],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_postroad_rutted_cobble_verge",
+      "file": "surf_postroad_rutted_cobble_verge.js",
+      "title": "Western Post Road Rutted Cobbles & Mossy Verge",
+      "group": "wilderness_biome",
+      "subZone": "post_road",
+      "seamlessMode": "strip_z",
+      "zone": "trade_route",
+      "biome": "steppe_grassland",
+      "roadGrade": "post",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_postroad_rutted_cobble_verge",
+        "group": "wilderness_biome",
+        "subZone": "post_road",
+        "seamlessMode": "strip_z",
+        "zone": "trade_route",
+        "biome": "steppe_grassland",
+        "roadGrade": "post",
+        "datumY": 6,
+        "roughnessRange": [
+          0.74,
+          0.96
+        ],
+        "wetnessZones": [
+          "wheel_rut_left",
+          "wheel_rut_right",
+          "cobble_seams"
+        ],
+        "grassAllowedMask": "verge_banks_x0_17_x63_79",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_rural_dirt_wheeltrack_clover",
+      "file": "surf_rural_dirt_wheeltrack_clover.js",
+      "title": "Rural Compacted Dirt Wheeltracks & Clover Crown",
+      "group": "wilderness_biome",
+      "subZone": "rural_road",
+      "seamlessMode": "strip_z",
+      "zone": "rural_road",
+      "biome": "emerald_forest",
+      "roadGrade": "rural",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_rural_dirt_wheeltrack_clover",
+        "group": "wilderness_biome",
+        "subZone": "rural_road",
+        "seamlessMode": "strip_z",
+        "zone": "rural_road",
+        "biome": "emerald_forest",
+        "roadGrade": "rural",
+        "datumY": 6,
+        "roughnessRange": [
+          0.78,
+          0.97
+        ],
+        "wetnessZones": [
+          "cart_rut_left",
+          "cart_rut_right"
+        ],
+        "grassAllowedMask": "central_crown_x34_46_and_meadow_verge_x0_16_x64_79",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_forest_trail_duff_roots_pebbles",
+      "file": "surf_forest_trail_duff_roots_pebbles.js",
+      "title": "Woodland Trail Leaf-Duff, Exposed Roots & Mossy Stones",
+      "group": "wilderness_biome",
+      "subZone": "forest_trail",
+      "seamlessMode": "strip_z",
+      "zone": "wilderness",
+      "biome": "emerald_forest",
+      "roadGrade": "trail",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_forest_trail_duff_roots_pebbles",
+        "group": "wilderness_biome",
+        "subZone": "forest_trail",
+        "seamlessMode": "strip_z",
+        "zone": "wilderness",
+        "biome": "emerald_forest",
+        "roadGrade": "trail",
+        "datumY": 6,
+        "roughnessRange": [
+          0.82,
+          0.98
+        ],
+        "wetnessZones": [
+          "humus_hollows",
+          "root_pockets",
+          "stepping_stone_edges"
+        ],
+        "grassAllowedMask": "fern_shoulders_x0_21_x59_79",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_meadow_stepped_turf_wildflower_outcrop",
+      "file": "surf_meadow_stepped_turf_wildflower_outcrop.js",
+      "title": "Stepped Meadow Turf, Limestone Outcrop & Wildflower Clumps",
+      "group": "wilderness_biome",
+      "subZone": "meadow_turf",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "emerald_forest",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_meadow_stepped_turf_wildflower_outcrop",
+        "group": "wilderness_biome",
+        "subZone": "meadow_turf",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "emerald_forest",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.72,
+          0.94
+        ],
+        "wetnessZones": [
+          "loam_hollow"
+        ],
+        "grassAllowedMask": "turf_top",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_highland_scree_lichen_boulder_bed",
+      "file": "surf_highland_scree_lichen_boulder_bed.js",
+      "title": "Highland Layered Slate Scree & Golden-Lichen Rockbed",
+      "group": "wilderness_biome",
+      "subZone": "highland_scree",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "highland_alpine",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_highland_scree_lichen_boulder_bed",
+        "group": "wilderness_biome",
+        "subZone": "highland_scree",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "highland_alpine",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.78,
+          0.96
+        ],
+        "wetnessZones": [
+          "crevice_shade"
+        ],
+        "grassAllowedMask": "crevice_tussock",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_volcanic_basalt_strata_scoria_ash",
+      "file": "surf_volcanic_basalt_strata_scoria_ash.js",
+      "title": "Volcanic Stepped Basalt Strata, Red Scoria & Ash Drift",
+      "group": "wilderness_biome",
+      "subZone": "volcanic_strata",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "volcanic_ash",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_volcanic_basalt_strata_scoria_ash",
+        "group": "wilderness_biome",
+        "subZone": "volcanic_strata",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "volcanic_ash",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.82,
+          0.98
+        ],
+        "wetnessZones": [],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_volcanic_caldera_obsidian_fissure",
+      "file": "surf_volcanic_caldera_obsidian_fissure.js",
+      "title": "Caldera Rim Thick Basalt Wall, Rope-Lava & Sulfur Fissure",
+      "group": "wilderness_biome",
+      "subZone": "volcanic_caldera",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "volcanic_ash",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_volcanic_caldera_obsidian_fissure",
+        "group": "wilderness_biome",
+        "subZone": "volcanic_caldera",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "volcanic_ash",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.28,
+          0.92
+        ],
+        "wetnessZones": [
+          "dry"
+        ],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_coastal_shingle_driftwood_wet_sand",
+      "file": "surf_coastal_shingle_driftwood_wet_sand.js",
+      "title": "Coastal Graded Shingle Pebbles, Ripple Sand & Driftwood",
+      "group": "wilderness_biome",
+      "subZone": "coastal_shore",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "coastal_harbor",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_coastal_shingle_driftwood_wet_sand",
+        "group": "wilderness_biome",
+        "subZone": "coastal_shore",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "coastal_harbor",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.42,
+          0.94
+        ],
+        "wetnessZones": [
+          "damp_sand_hollow",
+          "dry_sand"
+        ],
+        "grassAllowedMask": "sparse_dune_edge",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_alpine_frost_slate_snowdrift_verge",
+      "file": "surf_alpine_frost_slate_snowdrift_verge.js",
+      "title": "Alpine Wind-Scoured Crag Slate & Stepped Snowdrift",
+      "group": "wilderness_biome",
+      "subZone": "alpine_snow_rock",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "highland_alpine",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_alpine_frost_slate_snowdrift_verge",
+        "group": "wilderness_biome",
+        "subZone": "alpine_snow_rock",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "highland_alpine",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.22,
+          0.88
+        ],
+        "wetnessZones": [
+          "frozen_ice_crevice",
+          "dry_frost"
+        ],
+        "grassAllowedMask": "none",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_steppe_dry_earth_tuft_gravel",
+      "file": "surf_steppe_dry_earth_tuft_gravel.js",
+      "title": "Golden Steppe Cracked Ochre Earth, Alkali Gravel & Grass Tufts",
+      "group": "wilderness_biome",
+      "subZone": "steppe_earth",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "steppe_grassland",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_steppe_dry_earth_tuft_gravel",
+        "group": "wilderness_biome",
+        "subZone": "steppe_earth",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "steppe_grassland",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.78,
+          0.96
+        ],
+        "wetnessZones": [
+          "dry_cracked_loam",
+          "alkali_gravel_wash"
+        ],
+        "grassAllowedMask": "tuft_clusters_and_plate_edges",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_swamp_peat_moss_stepping_stones",
+      "file": "surf_swamp_peat_moss_stepping_stones.js",
+      "title": "Mistfen Dark Peat Humus, Moss Hummocks & Wet Stepping Stones",
+      "group": "wilderness_biome",
+      "subZone": "swamp_peat",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "emerald_forest",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_swamp_peat_moss_stepping_stones",
+        "group": "wilderness_biome",
+        "subZone": "swamp_peat",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "emerald_forest",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.38,
+          0.92
+        ],
+        "wetnessZones": [
+          "peat_silt_trough",
+          "wet_stepping_slab",
+          "damp_sphagnum_hummock"
+        ],
+        "grassAllowedMask": "moss_hummocks_only",
+        "pbrBakeReady": true
+      }
+    },
+    {
+      "tileId": "surf_ruin_cracked_ashlar_overgrown_roots",
+      "file": "surf_ruin_cracked_ashlar_overgrown_roots.js",
+      "title": "Ancient Ruin Tilted Ashlar Slabs & Overgrown Mossy Cracks",
+      "group": "wilderness_biome",
+      "subZone": "ruin_paving",
+      "seamlessMode": "tile_xz",
+      "zone": "wilderness",
+      "biome": "universal",
+      "roadGrade": "none",
+      "voxelSizeMeters": 0.05,
+      "dimensionsVoxels": [
+        80,
+        24,
+        80
+      ],
+      "surfaceZoneSpec": {
+        "tileId": "surf_ruin_cracked_ashlar_overgrown_roots",
+        "group": "wilderness_biome",
+        "subZone": "ruin_paving",
+        "seamlessMode": "tile_xz",
+        "zone": "wilderness",
+        "biome": "universal",
+        "roadGrade": "none",
+        "datumY": 6,
+        "roughnessRange": [
+          0.62,
+          0.94
+        ],
+        "wetnessZones": [
+          "mossy_fissure",
+          "weathered_ashlar_slab"
+        ],
+        "grassAllowedMask": "fissures_and_slab_joints",
+        "pbrBakeReady": true
+      }
+    }
+  ]
+}

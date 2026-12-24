@@ -870,6 +870,51 @@ export function build(...args) {
     if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
     if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
   }
+  if (Array.isArray(handle?.clothParts) && handle.clothParts.length > 0 && handle?.object3D?.buffers) {
+    const invVs = 1 / VS;
+    const solid = new Set();
+    for (const b of handle.object3D.buffers) {
+      if (/(?:glass|water|cloth|banner|translucent)/i.test(String(b?.materialKey || b?.name || ''))) continue;
+      const p = b?.positions;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 9) {
+        solid.add(`${Math.floor(p[i] * invVs)},${Math.floor(p[i + 1] * invVs)},${Math.floor(p[i + 2] * invVs)}`);
+        solid.add(`${Math.floor(p[i + 3] * invVs)},${Math.floor(p[i + 4] * invVs)},${Math.floor(p[i + 5] * invVs)}`);
+        solid.add(`${Math.floor(p[i + 6] * invVs)},${Math.floor(p[i + 7] * invVs)},${Math.floor(p[i + 8] * invVs)}`);
+        solid.add(`${Math.floor(((p[i] + p[i + 3] + p[i + 6]) / 3) * invVs)},${Math.floor(((p[i + 1] + p[i + 4] + p[i + 7]) / 3) * invVs)},${Math.floor(((p[i + 2] + p[i + 5] + p[i + 8]) / 3) * invVs)}`);
+      }
+    }
+    const snapped = handle.clothParts.map((cp) => {
+      if (!cp || !Array.isArray(cp.position) || !Array.isArray(cp.size)) return cp;
+      const [px, py, pz] = cp.position;
+      const [w, h] = cp.size;
+      const rotY = Array.isArray(cp.rotation) ? Number(cp.rotation[1] || 0) : Number(cp.rotationY ?? cp.rotY ?? (cp.axis === 'x' ? Math.PI * 0.5 : 0));
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const pin = String(cp.pin || cp.pinnedEdge || 'top').toLowerCase();
+      const qx = pin === 'left' ? px - w * 0.5 * cosY : pin === 'right' ? px + w * 0.5 * cosY : px;
+      const qy = pin === 'bottom' ? py - h * 0.5 : pin === 'top' ? py + h * 0.5 : py;
+      const qz = pin === 'left' ? pz + w * 0.5 * sinY : pin === 'right' ? pz - w * 0.5 * sinY : pz;
+      const ix = Math.floor(qx * invVs);
+      const iy = Math.floor(qy * invVs);
+      const iz = Math.floor(qz * invVs);
+      if (solid.has(`${ix},${iy},${iz}`)) return cp;
+      for (let r = 1; r <= 12; r += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          for (let dy = -r; dy <= r; dy += 1) {
+            for (let dz = -r; dz <= r; dz += 1) {
+              if (Math.abs(dx) !== r && Math.abs(dy) !== r && Math.abs(dz) !== r) continue;
+              if (solid.has(`${ix + dx},${iy + dy},${iz + dz}`)) {
+                return Object.freeze({ ...cp, position: Object.freeze([+(px + dx * VS).toFixed(4), +(py + dy * VS).toFixed(4), +(pz + dz * VS).toFixed(4)]) });
+              }
+            }
+          }
+        }
+      }
+      return cp;
+    });
+    handle.clothParts = Object.freeze(snapped);
+  }
   return handle;
 }
 export const buildVisual = build;

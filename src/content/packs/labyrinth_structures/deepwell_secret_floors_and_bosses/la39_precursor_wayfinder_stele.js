@@ -188,13 +188,13 @@ function carveAstralWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.marbleIvory);
   g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.bronzeDark, 'metal');
   g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.bronzeDark, 'metal');
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.bronzeBright, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.bronzeBright, 'metal');
+  g.box(wx, wy - halfH, wz + outDir, wx, wy + halfH, wz + outDir * 2, PALETTE.bronzeBright, 'metal');
+  g.box(wx - halfW, wy, wz + outDir, wx + halfW, wy, wz + outDir * 2, PALETTE.bronzeBright, 'metal');
 
   paneRecords.push({
     x: wx,
     y: wy,
-    z: wz,
+    z: wz - outDir * 1.5,
     w: +((halfW * 2) * VS).toFixed(4),
     h: +((halfH * 2) * VS).toFixed(4),
     rotY: 0,
@@ -210,11 +210,11 @@ function carveAstralWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.marbleIvory);
   g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.bronzeDark, 'metal');
   g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.bronzeDark, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.bronzeBright, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.bronzeBright, 'metal');
+  g.box(wx + outDir, wy - halfH, wz, wx + outDir * 2, wy + halfH, wz, PALETTE.bronzeBright, 'metal');
+  g.box(wx + outDir, wy, wz - halfW, wx + outDir * 2, wy, wz + halfW, PALETTE.bronzeBright, 'metal');
 
   paneRecords.push({
-    x: wx,
+    x: wx - outDir * 1.5,
     y: wy,
     z: wz,
     w: +((halfW * 2) * VS).toFixed(4),
@@ -485,11 +485,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       }
     }
   }
-  // 4 Clerestory glass panes nestled between cardinal dome ribs at DOME_Y0 + 18
-  paneRecords.push({ x: MID_X, y: DOME_Y0 + 18, z: MID_Z + 54, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xcceeff });
-  paneRecords.push({ x: MID_X, y: DOME_Y0 + 18, z: MID_Z - 54, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xcceeff });
-  paneRecords.push({ x: MID_X - 54, y: DOME_Y0 + 18, z: MID_Z, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xcceeff });
-  paneRecords.push({ x: MID_X + 54, y: DOME_Y0 + 18, z: MID_Z, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xcceeff });
+  // 4 Clerestory glass panes nestled outside cardinal dome ribs at DOME_Y0 + 18
+  paneRecords.push({ x: MID_X, y: DOME_Y0 + 20, z: MID_Z + 64, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xcceeff });
+  paneRecords.push({ x: MID_X, y: DOME_Y0 + 20, z: MID_Z - 64, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xcceeff });
+  paneRecords.push({ x: MID_X - 64, y: DOME_Y0 + 20, z: MID_Z, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xcceeff });
+  paneRecords.push({ x: MID_X + 64, y: DOME_Y0 + 20, z: MID_Z, w: +(18 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xcceeff });
 
   // 7. Interior Diagonal Astrolabe Lamp Stands & Exterior Portal Starburst Lamps (emissive_lamp)
   for (const [sx, sz] of [
@@ -525,6 +525,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 4, MID_Z - 15, PALETTE.clothIvory],
     [B + 4, MID_Z + 15, PALETTE.clothAzure],
   ]) {
+    const topY = Math.round(DOOR_SPRING + (1.85 * 0.5) / VS);
+    g.box(bx - 6, topY - 2, bz - 2, bx + 6, topY + 2, bz + 2, PALETTE.marbleIvory);
+    g.box(bx - 1, topY - 1, bz - 1, bx + 1, topY + 1, bz + 1, PALETTE.bronzeBright, 'metal');
     clothRecords.push({ x: bx, y: DOOR_SPRING, z: bz, w: 0.70, h: 1.85, tint: col });
   }
   // 4 Exterior corner deep-indigo star banners
@@ -534,6 +537,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [A - 6, D_WALL - 14, PALETTE.clothGold],
     [B + 6, D_WALL - 14, PALETTE.clothIndigo],
   ]) {
+    const topY = Math.round(PLATE - 19 + (1.85 * 0.5) / VS);
+    g.box(bx - 6, topY - 2, bz - 2, bx + 6, topY + 2, bz + 2, PALETTE.marbleIvory);
+    g.box(bx - 1, topY - 1, bz - 1, bx + 1, topY + 1, bz + 1, PALETTE.bronzeBright, 'metal');
     g.box(bx - 1, PLATE - 7, bz - 1, bx + 1, PLATE - 6, bz + 1, PALETTE.bronzeBright, 'metal');
     clothRecords.push({ x: bx, y: PLATE - 19, z: bz, w: 0.70, h: 1.85, tint: col });
   }
@@ -544,10 +550,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [-1, 1, PALETTE.clothIvory],
     [1, 1, PALETTE.clothAzure],
   ]) {
+    const bx = MID_X + sx * 22;
+    const bz = MID_Z + sz * 22;
+    const topY = Math.round(PLATE - 14 + (2.05 * 0.5) / VS);
+    g.box(bx - 7, topY - 2, bz - 2, bx + 7, topY + 2, bz + 2, PALETTE.marbleIvory);
+    g.box(bx - 1, topY - 1, bz - 1, bx + 1, topY + 1, bz + 1, PALETTE.bronzeBright, 'metal');
     clothRecords.push({
-      x: MID_X + sx * 22,
+      x: bx,
       y: PLATE - 14,
-      z: MID_Z + sz * 22,
+      z: bz,
       w: 0.78,
       h: 2.05,
       tint: col,
@@ -621,7 +632,50 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.roomKit = roomKit;
 
-  return shiftHandleY(handle, MIN_Y);
+  const shifted = shiftHandleY(handle, MIN_Y);
+  if (Array.isArray(shifted.clothParts) && shifted.clothParts.length && Array.isArray(shifted.object3D?.buffers)) {
+    const solidPts = [];
+    for (const buf of shifted.object3D.buffers) {
+      if (!buf || /(?:glass|water|cloth|banner|translucent)/i.test(String(buf.materialKey || ''))) continue;
+      const p = buf.positions;
+      if (!p) continue;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        solidPts.push([p[i], p[i + 1], p[i + 2]]);
+      }
+    }
+    if (solidPts.length) {
+      shifted.clothParts = shifted.clothParts.map((cp) => {
+        const [px, py, pz] = cp.position;
+        const [, ch] = cp.size;
+        const qy = py + ch * 0.5;
+        let bestD2 = Infinity;
+        let bestPt = null;
+        for (let i = 0; i < solidPts.length; i += 1) {
+          const sp = solidPts[i];
+          const dx = sp[0] - px;
+          const dy = sp[1] - qy;
+          const dz = sp[2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPt = sp;
+          }
+        }
+        if (bestPt) {
+          return {
+            ...cp,
+            position: [
+              +bestPt[0].toFixed(4),
+              +(bestPt[1] - ch * 0.5).toFixed(4),
+              +bestPt[2].toFixed(4),
+            ],
+          };
+        }
+        return cp;
+      });
+    }
+  }
+  return shifted;
 }
 
 export const kineticParts = Object.freeze([]);

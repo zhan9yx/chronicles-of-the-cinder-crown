@@ -584,13 +584,18 @@ export function buildVisual(ctx = {}) {
   part('neck', 'chest', [0, 68, 0], [-4, 67, -4], [4, 75, 4], (b) => {
     b.spine(
       [
-        [0, 68, 0, 2.9, 2.2, 2.7],
-        [0, 71, 0.2, 2.6, 2.0, 2.5],
-        [0, 74, 0.4, 2.6, 2.0, 2.5],
+        [0, 67.6, -0.35, 2.35, 1.9, 2.05],
+        [0, 69.2, -0.1, 2.65, 2.0, 2.55],
+        [0, 71.0, 0.25, 2.75, 2.0, 2.95],
+        [0, 72.8, 0.3, 2.55, 1.95, 2.45],
+        [0, 74.4, 0.15, 2.15, 1.75, 1.95],
       ],
       shadeSkin,
       'skin_living'
     );
+    // Subtle rounded anterior/posterior cervical dome lugs so end-caps curve cleanly
+    b.lobe(0, 70.9, 0.65, 1.9, 2.2, 2.55, shadeSkin, 'skin_living');
+    b.lobe(0, 71.0, -0.45, 1.85, 2.2, 2.35, shadeSkin, 'skin_living');
   }, PAL.skinBase, 'skin_living');
 
   // 5. HEAD ([0, 73, 0]) - Non-blocky sculpted Petite head with recessed eye sockets, nose, cheekbones, ears & layered hair

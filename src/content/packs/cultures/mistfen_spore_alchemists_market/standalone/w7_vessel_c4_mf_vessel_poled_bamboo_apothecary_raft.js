@@ -34,39 +34,142 @@ function buildHullGrid(options) {
   const g = new VoxelCraftGrid(48, 60, 128, { voxelSizeMeters: VS, materialKeys: [...MATERIAL_KEYS] });
   const cx = 24;
   const bamboo = paint('timber', P.bambooMain);
+  const bambooNode = paint('timber', P.bambooDark);
+  const bambooRim = paint('timber', P.bambooLight);
   const deck = paint('timber', P.deckPlank);
   const brass = paint('metal', P.brassTrim);
+  const iron = paint('metal', P.ironDark);
+  const rope = paint('timber', P.ropeHem);
+  const awningDark = paint('timber', 0x2f4810);
+  const awningMid = paint('timber', P.awningMoss);
+  const gourd = paint('timber', 0xc9923d);
+  const ceramic = paint('glaze', 0xd6d3c4);
+  const herbGreen = paint('timber', 0x5c7c2c);
+  const crateWood = paint('timber', 0x6b4b2f);
 
-  // Lashed parallel bamboo raft logs (hollowed dry under-deck spacing)
-  for (let lx = 6; lx <= 42; lx += 6) {
-    g.box(lx - 2, 1, 6, lx + 2, 6, 122, bamboo, 'timber');
-    g.box(lx - 1, 4, 2, lx + 1, 7, 10, P.bambooLight, 'timber');
-    g.box(lx - 1, 4, 118, lx + 1, 7, 126, P.bambooLight, 'timber');
+  // 1. Nine curved, segmented parallel bamboo raft logs with upturned bows & sterns + node rings
+  for (let lx = 6; lx <= 42; lx += 4.5) {
+    const ix = Math.round(lx);
+    const outerDist = Math.abs(ix - cx);
+    const zStart = Math.round(3 + outerDist * 0.25);
+    const zEnd = Math.round(125 - outerDist * 0.25);
+    for (let z = zStart; z <= zEnd; z += 1) {
+      const bowLift = z < 18 ? Math.floor((18 - z) * 0.35) : 0;
+      const sternLift = z > 110 ? Math.floor((z - 110) * 0.3) : 0;
+      const lift = Math.max(bowLift, sternLift);
+      const isNode = z % 9 === 0;
+      const r = isNode ? 2 : 2;
+      const col = isNode ? bambooNode : (z % 2 === 0 ? bamboo : bambooRim);
+      g.box(ix - r, 1 + lift, z, ix + r, 5 + lift, z, col, 'timber');
+    }
   }
-  // Cross-lashing beams & rope bindings
-  for (const lz of [18, 44, 70, 96, 112]) {
-    g.box(4, 6, lz - 1, 44, 8, lz + 1, P.ropeHem, 'timber');
-  }
-  // Walkable slatted timber apothecary deck at y = 8..9 (0.5625m)
-  g.box(6, 8, 16, 42, 9, 112, deck, 'timber');
+  // Curved bow & stern bumper cross-spars
+  g.box(9, 8, 5, 39, 10, 8, rope, 'timber');
+  g.box(9, 7, 120, 39, 9, 123, rope, 'timber');
 
-  // Corner bamboo canopy poles (floor y = 9 -> cross-beam y = 47 => headroom 2.375m)
-  for (const [px, pz] of [[9, 32], [39, 32], [9, 88], [39, 88]]) {
-    g.box(px - 1, 9, pz - 1, px + 1, 48, pz + 1, P.bambooDark, 'timber');
+  // 2. Heavy cross-lashing beams & hemp rope bindings
+  for (const lz of [18, 32, 48, 64, 80, 96, 112]) {
+    g.box(4, 6, lz - 1, 44, 7, lz + 1, bambooNode, 'timber');
+    for (const rx of [6, 15, 24, 33, 42]) {
+      g.box(rx - 1, 6, lz - 2, rx + 1, 8, lz + 2, rope, 'timber');
+    }
   }
-  g.box(8, 47, 30, 40, 49, 34, P.bambooDark, 'timber');
-  g.box(8, 47, 86, 40, 49, 90, P.bambooDark, 'timber');
-  g.box(8, 47, 30, 11, 49, 90, P.bambooDark, 'timber');
-  g.box(37, 47, 30, 40, 49, 90, P.bambooDark, 'timber');
 
-  // Apothecary drying rack & brass herb chest on starboard side
-  g.box(28, 9, 44, 38, 22, 76, P.bambooDark, 'timber');
-  g.box(29, 21, 45, 37, 23, 75, brass, 'brass');
-  // Long bamboo quanting pole resting along port rail
-  strand(g, [[8, 11, 14], [8, 11, 116]], P.bambooLight, 1.0, 'timber');
-  // Short fore lantern post
-  strand(g, [[cx, 9, 20], [cx, 56, 20]], P.bambooDark, 1.2, 'timber');
-  g.box(cx - 2, 52, 18, cx + 2, 57, 22, brass, 'brass');
+  // 3. Walkable slatted timber apothecary deck with recessed center runner planks
+  for (let z = 16; z <= 112; z += 2) {
+    const col = z % 4 === 0 ? deck : bambooNode;
+    g.box(7, 8, z, 41, 9, z + 1, col, 'timber');
+  }
+  g.box(6, 9, 16, 8, 10, 112, bambooRim, 'timber');
+  g.box(40, 9, 16, 42, 10, 112, bambooRim, 'timber');
+
+  // 4. Low bamboo gunwale side railings with stanchions & curved bow guardrail
+  for (const rz of [20, 32, 44, 56, 68, 80, 92, 104]) {
+    g.box(6, 10, rz, 7, 17, rz + 1, bambooNode, 'timber');
+    g.box(41, 10, rz, 42, 17, rz + 1, bambooNode, 'timber');
+  }
+  g.box(6, 16, 20, 7, 17, 104, bambooRim, 'timber');
+  g.box(41, 16, 20, 42, 17, 104, bambooRim, 'timber');
+  g.box(6, 13, 20, 7, 13, 104, rope, 'timber');
+  g.box(41, 13, 20, 42, 13, 104, rope, 'timber');
+
+  // 5. Corner canopy poles + diagonal bamboo knee-braces + arched wu-peng curved canopy ribs
+  const poleCoords = [[9, 32], [39, 32], [9, 60], [39, 60], [9, 88], [39, 88]];
+  for (const [px, pz] of poleCoords) {
+    g.box(px - 1, 9, pz - 1, px + 1, 44, pz + 1, bambooNode, 'timber');
+    g.box(px - 1, 10, pz - 1, px + 1, 12, pz + 1, rope, 'timber');
+    g.box(px - 1, 38, pz - 1, px + 1, 40, pz + 1, rope, 'timber');
+  }
+  // Eave side-plates
+  g.box(8, 43, 28, 11, 45, 92, bambooNode, 'timber');
+  g.box(37, 43, 28, 40, 45, 92, bambooNode, 'timber');
+  // Diagonal corner knee-braces
+  for (const [px, pz, dz] of [[9, 32, 1], [39, 32, 1], [9, 88, -1], [39, 88, -1]]) {
+    strand(g, [[px, 34, pz], [px, 43, pz + dz * 9]], bambooRim, 0.9, 'timber');
+  }
+  // Arched curved bamboo-mat canopy (wu-peng profile with ridge beam & ribs)
+  for (let z = 28; z <= 92; z += 1) {
+    const isRib = z % 8 === 0;
+    for (let x = 6; x <= 42; x += 1) {
+      const dx = (x - cx) / 18;
+      const archY = Math.round(52 - dx * dx * 8.5);
+      const col = isRib ? bambooNode : (z % 3 === 0 ? awningDark : awningMid);
+      g.box(x, archY, z, x, archY + (isRib ? 1 : 0), z, col, 'timber');
+    }
+  }
+  // Central ridge bamboo spine with brass end-caps
+  g.box(cx - 1, 52, 26, cx + 1, 54, 94, bambooRim, 'timber');
+  g.box(cx - 2, 52, 25, cx + 2, 54, 27, brass, 'brass');
+  g.box(cx - 2, 52, 93, cx + 2, 54, 95, brass, 'brass');
+
+  // 6. Apothecary Herb Drawer Cabinet & Brass-Trimmed Preparation Counter (starboard)
+  g.box(27, 10, 42, 39, 25, 78, crateWood, 'timber');
+  g.box(26, 25, 41, 40, 26, 79, bambooNode, 'timber');
+  // Recessed drawer faces with brass ring pulls
+  for (let dy = 12; dy <= 22; dy += 4) {
+    for (let dz = 45; dz <= 75; dz += 6) {
+      g.box(26, dy, dz, 26, dy + 2, dz + 4, bambooRim, 'timber');
+      g.box(25, dy + 1, dz + 2, 25, dy + 1, dz + 2, brass, 'brass');
+    }
+  }
+  // Ceramic medicine jars, mortar & drying herb trays on counter
+  g.box(28, 27, 45, 32, 31, 49, ceramic, 'stone');
+  g.box(29, 32, 46, 31, 33, 48, iron, 'iron');
+  g.box(34, 27, 52, 38, 30, 56, gourd, 'timber');
+  g.box(28, 27, 60, 36, 28, 74, bambooRim, 'timber');
+  g.box(29, 29, 61, 35, 30, 73, herbGreen, 'timber');
+
+  // 7. Hanging drying herb bundles & medicine gourds beneath canopy eaves
+  for (const [hx, hz, col] of [
+    [13, 40, herbGreen], [13, 54, gourd], [13, 68, herbGreen], [13, 80, gourd],
+    [35, 40, gourd], [35, 56, herbGreen], [35, 72, gourd],
+  ]) {
+    strand(g, [[hx, 45, hz], [hx, 37, hz]], rope, 0.5, 'timber');
+    g.box(hx - 1, 34, hz - 1, hx + 1, 37, hz + 1, col, 'timber');
+  }
+
+  // 8. Port-side wicker medicinal baskets & coiled mooring rope
+  for (const bz of [40, 52, 76]) {
+    g.box(10, 10, bz - 4, 17, 16, bz + 4, rope, 'timber');
+    g.box(11, 16, bz - 3, 16, 17, bz + 3, herbGreen, 'timber');
+  }
+  g.box(12, 10, 100, 18, 12, 106, rope, 'timber');
+  g.box(13, 12, 101, 17, 13, 105, bambooRim, 'timber');
+
+  // 9. Long bamboo quanting pole along port rail + stern steering sweep oar
+  strand(g, [[8, 18, 12], [8, 18, 118]], bambooRim, 0.9, 'timber');
+  strand(g, [[cx, 10, 108], [cx, 15, 122]], bambooNode, 1.0, 'timber');
+  g.box(cx - 2, 13, 122, cx + 2, 16, 126, bambooRim, 'timber');
+
+  // 10. Fore lantern mast, cross-yard & diagonal standing stays
+  strand(g, [[cx, 9, 20], [cx, 56, 20]], bambooNode, 1.2, 'timber');
+  strand(g, [[cx - 10, 48, 20], [cx + 10, 48, 20]], bambooRim, 0.8, 'timber');
+  strand(g, [[cx, 54, 20], [9, 17, 20]], rope, 0.45, 'timber');
+  strand(g, [[cx, 54, 20], [39, 17, 20]], rope, 0.45, 'timber');
+  strand(g, [[cx, 54, 20], [cx, 53, 28]], rope, 0.45, 'timber');
+  // Hanging brass bow lantern
+  g.box(cx - 2, 50, 17, cx + 2, 55, 21, brass, 'brass');
+  g.box(cx - 1, 51, 18, cx + 1, 54, 20, paint('glaze', 0xffe8a6), 'stone');
 
   options.inspectGrid?.(g, 'root');
   return buildCraftAssetHandle(entryId, g, { lodLevel: options.lodLevel ?? 0, pivotOrigin: 'feet_bottom_center' });

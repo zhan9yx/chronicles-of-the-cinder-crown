@@ -409,7 +409,7 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
     setVox(g, 14, 61 + k, 64 + Math.floor(k * 0.6), PAL.gaugeRed);
   }
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toX(13.6), toY(61), toZ(64)]),
+    position: Object.freeze([toX(12.5), toY(61), toZ(64)]),
     rotation: Object.freeze([0, -Math.PI * 0.5, 0]),
     size: Object.freeze([+(16 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
     tint: 0xdff5ff,
@@ -504,7 +504,7 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
   // Striped Copper-Orange & Cream Windbreak Canvas Awnings & Test Warning Pennants (`clothParts`)
   clothParts.push(
     Object.freeze({
-      position: Object.freeze([toX(56), toY(76), toZ(110.5)]),
+      position: Object.freeze([toX(56), toY(75), toZ(107.5)]),
       rotation: Object.freeze([-0.55, 0, 0]),
       size: Object.freeze([+(50 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
       tint: PAL.awningCopper,
@@ -513,7 +513,7 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
       phase: 0,
     }),
     Object.freeze({
-      position: Object.freeze([toX(124), toY(76), toZ(110.5)]),
+      position: Object.freeze([toX(124), toY(79), toZ(110.5)]),
       rotation: Object.freeze([-0.55, 0, 0]),
       size: Object.freeze([+(50 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
       tint: PAL.awningCream,
@@ -522,7 +522,7 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([toX(14), toY(70), toZ(88)]),
+      position: Object.freeze([toX(19), toY(72), toZ(88)]),
       rotation: Object.freeze([0, -Math.PI * 0.5, 0]),
       size: Object.freeze([+(10 * VS).toFixed(4), +(22 * VS).toFixed(4)]),
       tint: PAL.awningCopper,
@@ -531,7 +531,7 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toX(166), toY(70), toZ(88)]),
+      position: Object.freeze([toX(159), toY(72), toZ(88)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       size: Object.freeze([+(10 * VS).toFixed(4), +(22 * VS).toFixed(4)]),
       tint: PAL.awningCopper,

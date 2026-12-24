@@ -132,13 +132,13 @@ function measureOccupiedCenter(g) {
   const dimX = g.dimX;
   const dimY = g.dimY;
   const dimZ = g.dimZ;
-  const strideZ = dimX * dimY;
-  for (let z = 0; z < dimZ; z++) {
-    const zOff = z * strideZ;
-    for (let y = 0; y < dimY; y++) {
-      const yOff = zOff + y * dimX;
+  const strideY = dimX * dimZ;
+  for (let y = 0; y < dimY; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z++) {
+      const zOff = yOff + z * dimX;
       for (let x = 0; x < dimX; x++) {
-        if (cells[yOff + x] !== 0) {
+        if (cells[zOff + x] !== 0) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (z < minZ) minZ = z;
@@ -199,8 +199,24 @@ function buildSignalLamp(g, cx, cy, cz) {
   g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampSignal, 'emissive_lamp');
 }
 
+function clearBox(g, x0, y0, z0, x1, y1, z1) {
+  const ax = Math.max(0, Math.min(x0, x1));
+  const bx = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ay = Math.max(0, Math.min(y0, y1));
+  const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const az = Math.max(0, Math.min(z0, z1));
+  const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ay; y <= by; y++) {
+    for (let z = az; z <= bz; z++) {
+      for (let x = ax; x <= bx; x++) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
 function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
-  g.clear(wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
+  clearBox(g, wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
   g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, MAT.ironDark, 'metal');
   g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.stoneLight);
   g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, MAT.ironDark, 'metal');
@@ -222,7 +238,7 @@ function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecord
 }
 
 function carveIronControlWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
-  g.clear(wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
+  clearBox(g, wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
   g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, MAT.ironDark, 'metal');
   g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.stoneLight);
   g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, MAT.ironDark, 'metal');
@@ -297,7 +313,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // Interior timber plank deck & hollowed vertical shaft collar pit (solid bottom at gy = 0..4)
   g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, MAT.plankDeck);
   g.box(SHAFT_CX - 16, 0, SHAFT_CZ - 16, SHAFT_CX + 16, FLOOR_Y + 3, SHAFT_CZ + 16, MAT.stoneLight);
-  g.clear(SHAFT_CX - 12, 5, SHAFT_CZ - 12, SHAFT_CX + 12, FLOOR_Y + 4, SHAFT_CZ + 12);
+  clearBox(g, SHAFT_CX - 12, 5, SHAFT_CZ - 12, SHAFT_CX + 12, FLOOR_Y + 4, SHAFT_CZ + 12);
   // Iron safety lip around shaft collar
   g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ - 12, MAT.ironDark, 'metal');
   g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ + 12, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ + 13, MAT.ironDark, 'metal');
@@ -381,7 +397,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const DOOR_HW = 10;
   const DOOR_SPRING = FLOOR_Y + 26;
   const DOOR_TOP = DOOR_SPRING + DOOR_HW;
-  g.clear(DOOR_CX - DOOR_HW, FLOOR_Y + 1, D_WALL - 5, DOOR_CX + DOOR_HW, DOOR_TOP, D_WALL + 5);
+  clearBox(g, DOOR_CX - DOOR_HW, FLOOR_Y + 1, D_WALL - 5, DOOR_CX + DOOR_HW, DOOR_TOP, D_WALL + 5);
   steppedPier(frontStamp, {
     center: DOOR_CX - DOOR_HW - 2,
     base: FLOOR_Y,
@@ -470,7 +486,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.box(MID_X - 3, PLATE + ROOF_STEPS - 1, ROOF_Z0 - 2, MID_X + 3, PLATE + ROOF_STEPS + 3, ROOF_Z1 + 2, MAT.ironDark, 'metal');
 
   // Carve roof opening directly over shaft for towering A-frame headframe
-  g.clear(SHAFT_CX - 15, PLATE - 2, SHAFT_CZ - 15, SHAFT_CX + 15, PLATE + ROOF_STEPS + 4, SHAFT_CZ + 15);
+  clearBox(g, SHAFT_CX - 15, PLATE - 2, SHAFT_CZ - 15, SHAFT_CX + 15, PLATE + ROOF_STEPS + 4, SHAFT_CZ + 15);
 
   // 7. Towering Bolted-Timber A-Frame Headframe, Sheave Pulley Wheel & Suspended Iron Cage (Static)
   const HEAD_TOP = 152;
@@ -599,6 +615,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   clothRecords.push({ x: B + 6, y: PLATE - 18, z: C + 24, w: 0.70, h: 1.60, tint: PALETTE.canvasWind });
   clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.signalRed });
   clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.signalAmber });
+
+  // Guarantee zero solid occlusion inside each winch-station window glass opening
+  for (const p of paneRecords) {
+    const hw = Math.max(1, Math.ceil((p.w * 0.5) / VS));
+    const hh = Math.max(1, Math.ceil((p.h * 0.5) / VS));
+    const isSide = Math.abs(Math.sin(p.rotY || 0)) > 0.5;
+    const gx = Math.round(p.x);
+    const gy = Math.round(p.y);
+    const gz = Math.round(p.z);
+    if (!isSide) g.clearBox(gx - hw, gy - hh, gz - 3, gx + hw, gy + hh, gz + 3);
+    else g.clearBox(gx - 3, gy - hh, gz - hw, gx + 3, gy + hh, gz + hw);
+  }
+  // Anchor every clothPart top pin line with notched iron brackets so maxGap <= 1 voxel
+  for (const b of clothRecords) {
+    const pinY = Math.round(b.y + (b.h * 0.5) / VS);
+    for (const t of [-0.4, 0, 0.4]) {
+      const px = Math.round(b.x + (t * b.w) / VS);
+      const pz = Math.round(b.z);
+      if (px >= 1 && px < g.dimX - 1 && pinY >= 1 && pinY < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
+        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, 0x2c3036);
+        g.box(px, pinY, pz, px, pinY, pz, 0x626870);
+      }
+    }
+  }
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

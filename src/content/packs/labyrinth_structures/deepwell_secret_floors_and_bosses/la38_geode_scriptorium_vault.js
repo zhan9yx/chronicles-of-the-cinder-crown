@@ -214,36 +214,38 @@ function buildBronzeArchedWindow(g, { face, plane, centerU, y0, halfW, height, p
   const proj = 3;
 
   if (isFrontRear) {
-    const zMin = Math.min(plane - 5, plane + outDir * proj);
-    const zMax = Math.max(plane - 5, plane + outDir * proj);
+    const zMin = Math.min(plane - outDir * 5, plane + outDir * proj);
+    const zMax = Math.max(plane - outDir * 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
     g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.stoneTrim);
     g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), PALETTE.bronzeBright, 'metal');
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.bronzeMid, 'metal');
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.bronzeMid, 'metal');
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    const mulZ = plane + outDir * proj;
+    g.box(centerU, y0, mulZ, centerU, y1, mulZ, PALETTE.bronzeDark, 'metal');
+    g.box(centerU - halfW, midY, mulZ, centerU + halfW, midY, mulZ, PALETTE.bronzeDark, 'metal');
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 1),
+      z: plane - outDir * 1.5,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
       tint,
     });
   } else {
-    const xMin = Math.min(plane - 5, plane + outDir * proj);
-    const xMax = Math.max(plane - 5, plane + outDir * proj);
+    const xMin = Math.min(plane - outDir * 5, plane + outDir * proj);
+    const xMax = Math.max(plane - outDir * 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
     g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.stoneTrim);
     g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, PALETTE.bronzeBright, 'metal');
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.bronzeMid, 'metal');
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.bronzeMid, 'metal');
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.bronzeDark, 'metal');
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.bronzeDark, 'metal');
+    const mulX = plane + outDir * proj;
+    g.box(mulX, y0, centerU, mulX, y1, centerU, PALETTE.bronzeDark, 'metal');
+    g.box(mulX, midY, centerU - halfW, mulX, midY, centerU + halfW, PALETTE.bronzeDark, 'metal');
     paneRecords.push({
-      x: plane + outDir * (proj - 1),
+      x: plane - outDir * 1.5,
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -488,17 +490,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 6. Hanging Velvet Book-Curtains & Scholarly Order Banners (16 clothParts >= 14, pin: 'top')
   for (const [cx, cy, cz, clothW, clothH, tint] of [
     // 4 Front scholarly order banners flanking portal & corner bays
-    [A + 34, PLATE - 20, D_WALL + 4, 10, 36, 0x4b2f73],
-    [MID_X - 18, PLATE - 20, D_WALL + 4, 10, 38, 0x2e4e82],
-    [MID_X + 18, PLATE - 20, D_WALL + 4, 10, 38, 0x2e4e82],
-    [B - 34, PLATE - 20, D_WALL + 4, 10, 36, 0x4b2f73],
+    [A + 34, PLATE - 22, D_WALL + 3, 10, 36, 0x4b2f73],
+    [MID_X - 18, PLATE - 22, D_WALL + 3, 10, 38, 0x2e4e82],
+    [MID_X + 18, PLATE - 22, D_WALL + 3, 10, 38, 0x2e4e82],
+    [B - 34, PLATE - 22, D_WALL + 3, 10, 36, 0x4b2f73],
     // 6 Exterior flank scholarly banners on Rear, Left, Right
-    [MID_X - 18, PLATE - 20, C - 4, 10, 34, 0x4b2f73],
-    [MID_X + 18, PLATE - 20, C - 4, 10, 34, 0x4b2f73],
-    [A - 4, PLATE - 20, MID_Z - 18, 10, 34, 0x2e4e82],
-    [A - 4, PLATE - 20, MID_Z + 18, 10, 34, 0x4b2f73],
-    [B + 4, PLATE - 20, MID_Z - 18, 10, 34, 0x2e4e82],
-    [B + 4, PLATE - 20, MID_Z + 18, 10, 34, 0x4b2f73],
+    [MID_X - 18, PLATE - 20, C - 3, 10, 34, 0x4b2f73],
+    [MID_X + 18, PLATE - 20, C - 3, 10, 34, 0x4b2f73],
+    [A - 3, PLATE - 20, MID_Z - 18, 10, 34, 0x2e4e82],
+    [A - 3, PLATE - 20, MID_Z + 18, 10, 34, 0x4b2f73],
+    [B + 3, PLATE - 20, MID_Z - 18, 10, 34, 0x2e4e82],
+    [B + 3, PLATE - 20, MID_Z + 18, 10, 34, 0x4b2f73],
     // 6 Interior velvet scriptorium book-curtains framing the 2F ring archive gallery
     [MID_X - 24, PLATE - 16, C + 28, 12, 34, 0x4b2f73],
     [MID_X + 24, PLATE - 16, C + 28, 12, 34, 0x4b2f73],
@@ -507,6 +509,27 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B - 28, PLATE - 16, MID_Z - 14, 12, 34, 0x2e4e82],
     [B - 28, PLATE - 16, MID_Z + 14, 12, 34, 0x4b2f73],
   ]) {
+    const topY = Math.round(cy + clothH * 0.5);
+    const halfW = Math.ceil(clothW * 0.5);
+    if (cz >= D_WALL) {
+      g.box(cx - halfW, topY - 1, D_WALL - 1, cx + halfW, topY, cz + 1, PALETTE.bronzeDark, 'metal');
+      for (const px of [cx - 4, cx - 2, cx, cx + 2, cx + 4]) {
+        g.box(px, topY, cz + 1, px, topY, cz + 1, PALETTE.bronzeBright, 'metal');
+      }
+    } else if (cz < C) {
+      g.box(cx - halfW, topY - 1, cz, cx + halfW, topY, C, PALETTE.bronzeDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.bronzeBright, 'metal');
+    } else if (cx < A) {
+      g.box(cx, topY - 1, cz - halfW, A, topY, cz + halfW, PALETTE.bronzeDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.bronzeBright, 'metal');
+    } else if (cx > B) {
+      g.box(B, topY - 1, cz - halfW, cx, topY, cz + halfW, PALETTE.bronzeDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.bronzeBright, 'metal');
+    } else {
+      // Interior ceiling-hung bronze curtain rod spanning to ring gallery architrave
+      g.box(cx - halfW, topY - 1, cz - 1, cx + halfW, topY + 1, cz + 1, PALETTE.bronzeMid, 'metal');
+      g.box(cx, topY, cz, cx, PLATE + 2, cz, PALETTE.bronzeDark, 'metal');
+    }
     clothRecords.push({
       x: cx,
       y: cy,

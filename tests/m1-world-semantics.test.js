@@ -8,16 +8,30 @@ const pool = JSON.parse(readFileSync(resolve('godot/data/world_asset_pool_v1.jso
 const registry = JSON.parse(readFileSync(resolve('godot/data/full_catalog_registry.json'), 'utf8'));
 const constraints = JSON.parse(readFileSync(resolve('data/asset_standards/world_role_constraints.v1.json'), 'utf8'));
 
-test('catches c9_exh_carved_compass_fountain misclassified as furnishing/storage', () => {
+test('catches synthetic c9_exh_carved_compass_fountain misclassified as furnishing/storage while live entry passes', () => {
   const poolEntry = pool.entries.find(e => e.assetId === 'c9_exh_carved_compass_fountain');
   const regEntry = registry.entries.find(e => e.id === 'c9_exh_carved_compass_fountain');
   assert.ok(poolEntry, 'c9_exh_carved_compass_fountain must exist in world_asset_pool_v1.json');
   assert.ok(regEntry, 'c9_exh_carved_compass_fountain must exist in full_catalog_registry.json');
 
-  const res = auditEntrySemantics(poolEntry, { registryEntry: regEntry });
-  assert.equal(res.ok, false);
-  assert.ok(res.errorCount >= 1);
-  const waterViolation = res.violations.find(v => v.ruleId === 'SEM_WATER_FEATURE_ROLE');
+  // Remediated live catalog entry is clean (role === decoration)
+  const liveRes = auditEntrySemantics(poolEntry, { registryEntry: regEntry });
+  assert.equal(liveRes.ok, true);
+  assert.equal(liveRes.errorCount, 0);
+  assert.equal(poolEntry.world?.role, 'decoration');
+
+  // Synthetic negative fixture: misclassifying the fountain as furnishing/storage is still deterministically caught
+  const syntheticMisclassified = {
+    ...poolEntry,
+    world: {
+      ...poolEntry.world,
+      role: 'storage',
+    },
+  };
+  const negRes = auditEntrySemantics(syntheticMisclassified, { registryEntry: regEntry });
+  assert.equal(negRes.ok, false);
+  assert.ok(negRes.errorCount >= 1);
+  const waterViolation = negRes.violations.find(v => v.ruleId === 'SEM_WATER_FEATURE_ROLE');
   assert.ok(waterViolation, 'expected SEM_WATER_FEATURE_ROLE violation');
   assert.equal(waterViolation.severity, 'error');
   assert.equal(waterViolation.suggestion.role, 'decoration');
@@ -243,16 +257,14 @@ test('supports explicit reasoned per-ID allowlist (default empty)', () => {
   assert.equal(res.allowlisted[0].ruleId, 'SEM_WATER_FEATURE_ROLE');
 });
 
-test('scans all 2,934 live entries and flags c9_exh_carved_compass_fountain', () => {
+test('scans all 2,934 live entries and passes strict zero-error semantics gate', () => {
   const { report } = auditWorldSemantics({ pool, registry, strict: false });
   assert.equal(report.totalScanned, 2934);
   assert.equal(report.poolCount, 2934);
   assert.equal(report.registryCount, 2934);
-  assert.ok(report.errorCount > 0, 'Expected live catalog to have semantic errors prior to remediation');
-  assert.ok(
-    report.violations.some(v => v.assetId === 'c9_exh_carved_compass_fountain' && v.ruleId === 'SEM_WATER_FEATURE_ROLE'),
-    'Live scan must catch c9_exh_carved_compass_fountain'
-  );
+  assert.equal(report.errorCount, 0, 'Expected live catalog to have zero semantic errors after remediation');
+  assert.equal(report.violations.length, 0);
   const strictRes = auditWorldSemantics({ pool, registry, strict: true });
-  assert.equal(strictRes.ok, false);
+  assert.equal(strictRes.ok, true);
+  assert.equal(strictRes.report.errorCount, 0);
 });

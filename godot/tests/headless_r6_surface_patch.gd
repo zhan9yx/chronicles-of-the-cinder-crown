@@ -87,6 +87,8 @@ func _check_contacts(terrain: Node3D, record: Dictionary) -> void:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var min_delta_m: float = minf(0.0, float(record.get("min_structural_delta_mm", 0)) * 0.001) - 0.0161
+	var max_delta_m: float = maxf(0.0, float(record.get("max_structural_delta_mm", 0)) * 0.001) + 0.0161
 	var measured: int = 0
 	var within_tolerance: bool = true
 	var has_side: bool = false
@@ -98,10 +100,17 @@ func _check_contacts(terrain: Node3D, record: Dictionary) -> void:
 			continue
 		var point: Vector3 = surface.to_global((vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3.0)
 		var support: Dictionary = terrain.sample_support_v5(point + Vector3.UP, 2.0, 0.0)
-		within_tolerance = within_tolerance and bool(support.get("found", false)) and absf(point.y - float(support.get("y_m", -1000.0))) <= 0.0161
+		var dy: float = point.y - float(support.get("y_m", -1000.0))
+		within_tolerance = within_tolerance and bool(support.get("found", false)) and dy >= min_delta_m and dy <= max_delta_m and absf(dy) <= 0.25
 		measured += 1
 	_check(has_side, "surface retains physical side faces in its visual mesh")
-	_check(measured > 0 and within_tolerance, "sampled micro faces stay within 16 mm of the same authoritative support")
+	_check(measured > 0 and within_tolerance, "sampled micro faces stay within authoritative M1-05 structural relief envelope (%.3f..%.3f m)" % [min_delta_m, max_delta_m])
+	var mat: Material = surface.mesh.surface_get_material(0)
+	if mat is ShaderMaterial:
+		var smat := mat as ShaderMaterial
+		_check(bool(smat.get_shader_parameter("use_surface_array")), "live surface receiver binds 24-layer Texture2DArray (use_surface_array=true)")
+		_check(int(smat.get_shader_parameter("material_layout_version")) == 2, "live surface receiver sets material_layout_version=2")
+		_check(smat.get_shader_parameter("surface_albedo_arr") is Texture2DArray, "live surface receiver binds surface_albedo_arr Texture2DArray")
 	var grass: MultiMeshInstance3D = tile.get_node_or_null("Grass") as MultiMeshInstance3D
 	var gravel: MultiMeshInstance3D = tile.get_node_or_null("Gravel") as MultiMeshInstance3D
 	_check(not is_instance_valid(grass) or grass.multimesh.instance_count == int(record["grass_instances"]), "grass instances match the Rust buffer")

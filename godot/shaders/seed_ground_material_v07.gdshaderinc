@@ -1667,3 +1667,13 @@ void seed_gnd_shade_road_pavement_pattern(
 	io_spec = mix(0.46, 0.36, max(accent_01 * 0.6, growth_w * 0.7));
 	io_ao_penalty = max(io_ao_penalty, clamp(accent_01 * 0.65, 0.0, 0.70));
 }
+
+// -----------------------------------------------------------------------------
+// 11. M1-07 Surface Array Procedural Cobble Conflict Guard
+//     Suppresses the legacy random-rotated 0.64 m world-space procedural cobble
+//     overlay whenever native Texture2DArray Layout v2 is active so there is
+//     never a dual fighting stone grid on roads, sidewalks, curbs, or plazas.
+// -----------------------------------------------------------------------------
+bool seed_gnd_allow_procedural_cobble_overlay(bool surface_array_enabled, int layout_version) {
+	return !(surface_array_enabled && layout_version >= 2);
+}

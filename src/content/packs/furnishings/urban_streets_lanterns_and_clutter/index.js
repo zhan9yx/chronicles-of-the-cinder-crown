@@ -113,7 +113,8 @@ function createUrbanFurnishingDescriptor(spec) {
 
   const bounds = resolveStaticBounds(spec);
   const heightM = round2(bounds.max.y);
-  const cap = ASSET_BUDGETS.furnishing;
+  const entryCategory = spec.category || 'furnishing';
+  const cap = ASSET_BUDGETS[entryCategory] || ASSET_BUDGETS.furnishing;
   const i18nKey = `pack.c10.furnishings.${spec.id}.name`;
   const i18nLoreKey = `pack.c10.furnishings.${spec.id}.lore`;
 
@@ -171,7 +172,7 @@ function createUrbanFurnishingDescriptor(spec) {
   });
 
   const budget = Object.freeze({
-    category: 'furnishing',
+    category: entryCategory,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
@@ -200,7 +201,7 @@ function createUrbanFurnishingDescriptor(spec) {
     name: spec.name,
     nameEn: spec.nameEn,
     lore: spec.lore,
-    category: 'furnishing',
+    category: entryCategory,
     domain: PACK_DOMAIN,
     baseClass: 'PlaceableInteriorFurnishingBase',
     familyId: spec.familyId,

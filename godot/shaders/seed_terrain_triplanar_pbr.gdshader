@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
 
 #include "res://shaders/seed_regional_material.gdshaderinc"
+#include "res://shaders/seed_voxel_response.gdshaderinc"
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
+#include "res://shaders/seed_surface_array.gdshaderinc"
 
 // WP-060-G + WP-050-L + WP-V03-TERRAIN-PBR:
 // Linear-space triplanar geological-strata PBR terrain.
@@ -68,6 +70,10 @@ varying vec3 v_world_normal;
 varying vec4 v_vert_color;
 varying vec4 v_custom0;
 varying vec4 v_custom1;
+varying vec2 v_road_sd;
+varying flat int v_surface_zone_id;
+varying flat int v_road_grade_id;
+varying flat vec2 v_kit_layers;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -348,6 +354,10 @@ void vertex() {
 	v_vert_color = COLOR;
 	v_custom0 = CUSTOM0;
 	v_custom1 = CUSTOM1;
+	v_road_sd = CUSTOM2.xy;
+	v_surface_zone_id = int(floor(CUSTOM2.z + 0.5));
+	v_road_grade_id = int(floor(CUSTOM2.w + 0.5));
+	v_kit_layers = UV2;
 }
 
 void fragment() {
@@ -434,7 +444,110 @@ void fragment() {
 	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
 	vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
 
-	if (semantic_active) {
+	// =========================================================================
+	// M1-07 UNIFIED NATIVE Texture2DArray PATH (Layout v2 CUSTOM2/UV2 + v1 map)
+	// Completely bypasses the conflicting random-rotated 0.64m procedural
+	// cobble overlay when `use_surface_array` is enabled.
+	// =========================================================================
+	bool surface_array_done = false;
+	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
+		int sa_lith_id = 0;
+		float sa_wetness = 0.0;
+		float sa_macro_slope = 0.0;
+		float sa_soil_depth = 0.0;
+		vec4 sa_sem_w = vec4(0.0, 1.0, 0.0, 0.0);
+		seed_gnd_decode_wp070h_channels(
+			v_custom0,
+			v_custom1,
+			sa_lith_id,
+			sa_wetness,
+			sa_macro_slope,
+			sa_soil_depth,
+			sa_sem_w
+		);
+		float sa_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
+		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
+			v_world_pos,
+			wn,
+			cam_dist,
+			v_road_sd,
+			v_surface_zone_id,
+			v_road_grade_id,
+			v_kit_layers,
+			v_vert_color,
+			sa_wetness,
+			wetness_global,
+			geo_macro_breakup,
+			regional_style_preset,
+			regional_harmony_strength,
+			sa_ao_str,
+			v07_ground_ao_light_affect
+		);
+
+		final_world_n = sa_res.world_normal;
+		final_albedo = sa_res.albedo;
+		if (v_surface_zone_id == SEED_SA_ZONE_NATURAL) {
+			float sa_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+			vec3 sa_lf_n = seed_reg_relief_normal(v_world_pos, wn, sa_landform * 0.08 * relief_strength);
+			final_world_n = normalize(final_world_n + (sa_lf_n - wn) * (1.0 - sa_res.puddle_mask * 0.90));
+			final_albedo = clamp(final_albedo * (1.0 + sa_landform * 0.22), vec3(0.004), vec3(0.95));
+		}
+		final_rough = sa_res.roughness;
+		final_metal = sa_res.metallic;
+		final_spec = sa_res.specular;
+		final_ao = sa_res.ao;
+		final_ao_light_affect = sa_res.ao_light_affect;
+		final_clearcoat = sa_res.clearcoat;
+		final_clearcoat_rough = sa_res.clearcoat_roughness;
+		surface_array_done = true;
+	} else if (seed_sa_is_v1_array_active()) {
+		int v1_lith_id = 0;
+		float v1_wetness = 0.0;
+		float v1_macro_slope = 0.0;
+		float v1_soil_depth = 0.0;
+		vec4 v1_sem_w = vec4(1.0, 0.0, 0.0, 0.0);
+		if (semantic_active) {
+			seed_gnd_decode_wp070h_channels(
+				v_custom0,
+				v_custom1,
+				v1_lith_id,
+				v1_wetness,
+				v1_macro_slope,
+				v1_soil_depth,
+				v1_sem_w
+			);
+		}
+		vec3 v1_kits = seed_sa_map_terrain_v1_kits(v1_sem_w, v1_lith_id, v_world_pos.y, v1_soil_depth);
+		vec4 v1_tint = vec4(1.0, 1.0, 1.0, v1_kits.z);
+		float v1_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
+		SeedSurfaceArrayResult v1_res = seed_sa_evaluate_v2(
+			v_world_pos,
+			wn,
+			cam_dist,
+			vec2(0.0),
+			SEED_SA_ZONE_NATURAL,
+			3,
+			v1_kits.xy,
+			v1_tint,
+			v1_wetness,
+			wetness_global,
+			geo_macro_breakup,
+			regional_style_preset,
+			regional_harmony_strength,
+			v1_ao_str,
+			v07_ground_ao_light_affect
+		);
+		final_world_n = v1_res.world_normal;
+		final_albedo = v1_res.albedo;
+		final_rough = v1_res.roughness;
+		final_metal = v1_res.metallic;
+		final_spec = v1_res.specular;
+		final_ao = v1_res.ao;
+		final_ao_light_affect = v1_res.ao_light_affect;
+		final_clearcoat = v1_res.clearcoat;
+		final_clearcoat_rough = v1_res.clearcoat_roughness;
+		surface_array_done = true;
+	} else if (semantic_active) {
 		// =====================================================================
 		// v0.7.0 LINEAR SEMANTIC GEOLOGICAL-STRATA TRIPLANAR PBR PATH
 		// Driven strictly by WP-070-H CUSTOM0/CUSTOM1 canonical decoder.
@@ -1436,16 +1549,20 @@ void fragment() {
 		}
 	}
 
-	float landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
-	float relief_depth = mix(0.18, 0.055, surface_porosity) * relief_strength;
-	vec3 landform_normal = seed_reg_relief_normal(v_world_pos, wn, landform * relief_depth);
-	final_world_n = normalize(final_world_n + landform_normal - wn);
-	final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
-	seed_gnd_limit_porous_sheen(surface_porosity, final_rough, final_spec, final_clearcoat);
+	if (!surface_array_done) {
+		float landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+		float relief_depth = mix(0.18, 0.055, surface_porosity) * relief_strength;
+		vec3 landform_normal = seed_reg_relief_normal(v_world_pos, wn, landform * relief_depth);
+		final_world_n = normalize(final_world_n + landform_normal - wn);
+		final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
+		seed_gnd_limit_porous_sheen(surface_porosity, final_rough, final_spec, final_clearcoat);
+	}
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_world_n, 0.0)).xyz);
 	ALBEDO = clamp(final_albedo, vec3(0.004), vec3(0.95));
-	ROUGHNESS = clamp(final_rough + (top_micro_for_rough - 0.5) * 0.04 * micro_fade * (1.0 - surface_porosity), 0.14, 0.94);
+	ROUGHNESS = surface_array_done
+		? clamp(final_rough, 0.05, 0.94)
+		: clamp(final_rough + (top_micro_for_rough - 0.5) * 0.04 * micro_fade * (1.0 - surface_porosity), 0.14, 0.94);
 	METALLIC = clamp(final_metal, 0.0, 1.0);
 	SPECULAR = clamp(final_spec, 0.0, 0.96);
 	AO = clamp(final_ao, 0.22, 1.0);

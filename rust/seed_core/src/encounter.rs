@@ -10,7 +10,12 @@ use crate::action_timeline::{
     ActionAim, ActionId, ActionQueue, ActionTimeline, ActionTiming, TimelineError,
 };
 use crate::clock::{ClockError, CombatClock, CombatClockMode, CombatClockStep, LONG_REST_SECONDS};
-use crate::combat_rules::{CombatRuleError, ResourcePool};
+use crate::combat::{CombatClock as DualCombatClock, CombatState, DualModeCombatant};
+use crate::combat_rules::{
+    CombatEnvironment, CombatRuleError, CoverKind, CoverObstacle, ResourcePool, SurfacePatch,
+    TACTICAL_AP_PER_TURN, TerrainLedge, UnifiedWeaponProfile,
+};
+use crate::combat_tactics::EnemyArchetype;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -335,4 +340,566 @@ impl EncounterController {
         self.cached_end_receipt = Some(receipt.clone());
         receipt
     }
+}
+
+// ============================================================================
+// M3-07 Astra §5.2: 8-Archetype Encounter Composition & Shared Weapon Catalog
+// ============================================================================
+
+/// Specification for composing a dual-mode combat encounter with any subset of the 8 archetypes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ArchetypeEncounterSpec {
+    pub encounter_id: String,
+    pub seed: u64,
+    pub initial_clock: DualCombatClock,
+    pub player_party: Vec<DualModeCombatant>,
+    pub archetype_slots: Vec<(String, EnemyArchetype, [f32; 3])>,
+    pub environment: CombatEnvironment,
+}
+
+/// Construct a canonically tuned [`DualModeCombatant`] for any of the 8 Astra §5.2 enemy archetypes.
+pub fn build_archetype_combatant(
+    actor_id: impl Into<String>,
+    team: u8,
+    archetype: EnemyArchetype,
+    position: [f32; 3],
+) -> DualModeCombatant {
+    let mut unit = DualModeCombatant::new(actor_id, team, 100.0, position);
+    unit.archetype = Some(archetype.as_str().to_string());
+    unit.action_points = TACTICAL_AP_PER_TURN;
+    unit.max_action_points = TACTICAL_AP_PER_TURN;
+
+    match archetype {
+        EnemyArchetype::MeleeBruiser => {
+            unit.hp = 150.0;
+            unit.max_hp = 150.0;
+            unit.poise = 85.0;
+            unit.max_poise = 85.0;
+            unit.attack_power = 26.0;
+            unit.defense = 10.0;
+            unit.crit_chance01 = 0.12;
+            unit.loot_table = vec!["cinder_iron_plate".to_string(), "bruiser_axe_head".to_string()];
+        }
+        EnemyArchetype::ShieldWarden => {
+            unit.hp = 175.0;
+            unit.max_hp = 175.0;
+            unit.poise = 110.0;
+            unit.max_poise = 110.0;
+            unit.attack_power = 18.0;
+            unit.defense = 18.0;
+            unit.crit_chance01 = 0.08;
+            unit.loot_table = vec!["tower_shield_rim".to_string()];
+        }
+        EnemyArchetype::RangedArcher => {
+            unit.hp = 90.0;
+            unit.max_hp = 90.0;
+            unit.poise = 40.0;
+            unit.max_poise = 40.0;
+            unit.attack_power = 22.0;
+            unit.defense = 6.0;
+            unit.crit_chance01 = 0.22;
+            unit.loot_table = vec!["ashwood_arrows".to_string()];
+        }
+        EnemyArchetype::ElementalCaster => {
+            unit.hp = 85.0;
+            unit.max_hp = 85.0;
+            unit.mana = 140.0;
+            unit.max_mana = 140.0;
+            unit.poise = 35.0;
+            unit.max_poise = 35.0;
+            unit.attack_power = 25.0;
+            unit.defense = 5.0;
+            unit.crit_chance01 = 0.18;
+            unit.loot_table = vec!["storm_focus_shard".to_string()];
+        }
+        EnemyArchetype::SkirmisherMobile => {
+            unit.hp = 95.0;
+            unit.max_hp = 95.0;
+            unit.stamina = 130.0;
+            unit.max_stamina = 130.0;
+            unit.poise = 45.0;
+            unit.max_poise = 45.0;
+            unit.attack_power = 23.0;
+            unit.defense = 7.0;
+            unit.crit_chance01 = 0.28;
+            unit.loot_table = vec!["flank_dagger".to_string()];
+        }
+        EnemyArchetype::CrowdController => {
+            unit.hp = 100.0;
+            unit.max_hp = 100.0;
+            unit.mana = 130.0;
+            unit.max_mana = 130.0;
+            unit.poise = 45.0;
+            unit.max_poise = 45.0;
+            unit.attack_power = 19.0;
+            unit.defense = 7.0;
+            unit.crit_chance01 = 0.14;
+            unit.loot_table = vec!["frost_binding_sigil".to_string()];
+        }
+        EnemyArchetype::PackEcologySwarm => {
+            unit.hp = 55.0;
+            unit.max_hp = 55.0;
+            unit.stamina = 110.0;
+            unit.max_stamina = 110.0;
+            unit.poise = 25.0;
+            unit.max_poise = 25.0;
+            unit.attack_power = 16.0;
+            unit.defense = 4.0;
+            unit.crit_chance01 = 0.20;
+            unit.loot_table = vec!["ember_wolf_fang".to_string()];
+        }
+        EnemyArchetype::ApexBoss => {
+            unit.hp = 420.0;
+            unit.max_hp = 420.0;
+            unit.stamina = 180.0;
+            unit.max_stamina = 180.0;
+            unit.mana = 160.0;
+            unit.max_mana = 160.0;
+            unit.poise = 160.0;
+            unit.max_poise = 160.0;
+            unit.attack_power = 32.0;
+            unit.defense = 14.0;
+            unit.crit_chance01 = 0.20;
+            unit.boss_phase = 1;
+            unit.loot_table = vec![
+                "cinder_sovereign_core".to_string(),
+                "crown_fracture_signet".to_string(),
+            ];
+        }
+    }
+    unit
+}
+
+/// Authoritative weapon/skill catalog shared identically by Real-Time and Tactical Turn-Based combat.
+pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
+    let mut map = BTreeMap::new();
+    let entries = vec![
+        UnifiedWeaponProfile {
+            weapon_id: "cinder_blade".to_string(),
+            skill_id: "cinder_blade".to_string(),
+            name: "Cinder Blade".to_string(),
+            range_m: 3.2,
+            stamina_cost: 14.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 800,
+            windup_ms: 200,
+            active_ms: 120,
+            recovery_ms: 220,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 24.0,
+            poise_damage: 18.0,
+            knockback_m: 1.5,
+            element: "fire".to_string(),
+            hitstop_ms: 65,
+            destructible_power: 15.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "iron_shove".to_string(),
+            skill_id: "iron_shove".to_string(),
+            name: "Iron Shove".to_string(),
+            range_m: 3.0,
+            stamina_cost: 16.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 1_200,
+            windup_ms: 180,
+            active_ms: 100,
+            recovery_ms: 200,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 14.0,
+            poise_damage: 28.0,
+            knockback_m: 4.5,
+            element: "physical".to_string(),
+            hitstop_ms: 80,
+            destructible_power: 25.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "bruiser_cleave".to_string(),
+            skill_id: "bruiser_cleave".to_string(),
+            name: "Bruiser Cleave".to_string(),
+            range_m: 3.4,
+            stamina_cost: 22.0,
+            mana_cost: 0.0,
+            ap_cost: 2,
+            cooldown_ms: 1_400,
+            windup_ms: 350,
+            active_ms: 140,
+            recovery_ms: 300,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 32.0,
+            poise_damage: 35.0,
+            knockback_m: 3.0,
+            element: "physical".to_string(),
+            hitstop_ms: 90,
+            destructible_power: 40.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "warden_bash".to_string(),
+            skill_id: "warden_bash".to_string(),
+            name: "Warden Shield Bash".to_string(),
+            range_m: 2.8,
+            stamina_cost: 16.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 1_000,
+            windup_ms: 220,
+            active_ms: 120,
+            recovery_ms: 240,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 18.0,
+            poise_damage: 32.0,
+            knockback_m: 2.8,
+            element: "physical".to_string(),
+            hitstop_ms: 75,
+            destructible_power: 20.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "longbow_shot".to_string(),
+            skill_id: "longbow_shot".to_string(),
+            name: "Longbow Shot".to_string(),
+            range_m: 20.0,
+            stamina_cost: 12.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 900,
+            windup_ms: 220,
+            active_ms: 60,
+            recovery_ms: 180,
+            is_projectile: true,
+            projectile_flight_ms: 400,
+            base_damage: 22.0,
+            poise_damage: 12.0,
+            knockback_m: 0.8,
+            element: "physical".to_string(),
+            hitstop_ms: 45,
+            destructible_power: 5.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "storm_arc".to_string(),
+            skill_id: "storm_arc".to_string(),
+            name: "Storm Arc".to_string(),
+            range_m: 16.0,
+            stamina_cost: 0.0,
+            mana_cost: 18.0,
+            ap_cost: 2,
+            cooldown_ms: 1_500,
+            windup_ms: 360,
+            active_ms: 80,
+            recovery_ms: 220,
+            is_projectile: true,
+            projectile_flight_ms: 300,
+            base_damage: 24.0,
+            poise_damage: 16.0,
+            knockback_m: 0.5,
+            element: "lightning".to_string(),
+            hitstop_ms: 60,
+            destructible_power: 10.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "cinder_bolt".to_string(),
+            skill_id: "cinder_bolt".to_string(),
+            name: "Cinder Bolt".to_string(),
+            range_m: 16.0,
+            stamina_cost: 0.0,
+            mana_cost: 14.0,
+            ap_cost: 1,
+            cooldown_ms: 1_100,
+            windup_ms: 280,
+            active_ms: 80,
+            recovery_ms: 200,
+            is_projectile: true,
+            projectile_flight_ms: 320,
+            base_damage: 22.0,
+            poise_damage: 12.0,
+            knockback_m: 0.6,
+            element: "fire".to_string(),
+            hitstop_ms: 55,
+            destructible_power: 18.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "skirmish_fang".to_string(),
+            skill_id: "skirmish_fang".to_string(),
+            name: "Skirmish Fang".to_string(),
+            range_m: 3.0,
+            stamina_cost: 10.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 600,
+            windup_ms: 140,
+            active_ms: 80,
+            recovery_ms: 140,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 19.0,
+            poise_damage: 10.0,
+            knockback_m: 0.6,
+            element: "physical".to_string(),
+            hitstop_ms: 40,
+            destructible_power: 5.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "frost_snare".to_string(),
+            skill_id: "frost_snare".to_string(),
+            name: "Frost Snare".to_string(),
+            range_m: 14.0,
+            stamina_cost: 0.0,
+            mana_cost: 16.0,
+            ap_cost: 2,
+            cooldown_ms: 1_300,
+            windup_ms: 300,
+            active_ms: 90,
+            recovery_ms: 200,
+            is_projectile: true,
+            projectile_flight_ms: 280,
+            base_damage: 18.0,
+            poise_damage: 18.0,
+            knockback_m: 0.4,
+            element: "ice".to_string(),
+            hitstop_ms: 55,
+            destructible_power: 8.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "gale_push".to_string(),
+            skill_id: "gale_push".to_string(),
+            name: "Gale Push".to_string(),
+            range_m: 12.0,
+            stamina_cost: 0.0,
+            mana_cost: 14.0,
+            ap_cost: 1,
+            cooldown_ms: 1_100,
+            windup_ms: 200,
+            active_ms: 80,
+            recovery_ms: 180,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 12.0,
+            poise_damage: 22.0,
+            knockback_m: 5.0,
+            element: "wind".to_string(),
+            hitstop_ms: 50,
+            destructible_power: 20.0,
+            can_be_blocked_by_cover: false,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "pack_bite".to_string(),
+            skill_id: "pack_bite".to_string(),
+            name: "Pack Rend".to_string(),
+            range_m: 2.6,
+            stamina_cost: 8.0,
+            mana_cost: 0.0,
+            ap_cost: 1,
+            cooldown_ms: 550,
+            windup_ms: 130,
+            active_ms: 80,
+            recovery_ms: 140,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 15.0,
+            poise_damage: 10.0,
+            knockback_m: 0.5,
+            element: "physical".to_string(),
+            hitstop_ms: 35,
+            destructible_power: 4.0,
+            can_be_blocked_by_cover: true,
+            interruptible_during_windup: true,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "boss_halberd_sweep".to_string(),
+            skill_id: "boss_halberd_sweep".to_string(),
+            name: "Sovereign Halberd Sweep".to_string(),
+            range_m: 4.5,
+            stamina_cost: 22.0,
+            mana_cost: 0.0,
+            ap_cost: 2,
+            cooldown_ms: 1_400,
+            windup_ms: 380,
+            active_ms: 160,
+            recovery_ms: 320,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 36.0,
+            poise_damage: 42.0,
+            knockback_m: 3.5,
+            element: "physical".to_string(),
+            hitstop_ms: 110,
+            destructible_power: 55.0,
+            can_be_blocked_by_cover: false,
+            interruptible_during_windup: false,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "boss_cataclysm_slam".to_string(),
+            skill_id: "boss_cataclysm_slam".to_string(),
+            name: "Cataclysm Slam".to_string(),
+            range_m: 5.0,
+            stamina_cost: 28.0,
+            mana_cost: 15.0,
+            ap_cost: 3,
+            cooldown_ms: 2_200,
+            windup_ms: 480,
+            active_ms: 180,
+            recovery_ms: 360,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 46.0,
+            poise_damage: 60.0,
+            knockback_m: 5.5,
+            element: "fire".to_string(),
+            hitstop_ms: 130,
+            destructible_power: 120.0,
+            can_be_blocked_by_cover: false,
+            interruptible_during_windup: false,
+        },
+        UnifiedWeaponProfile {
+            weapon_id: "boss_cinder_nova".to_string(),
+            skill_id: "boss_cinder_nova".to_string(),
+            name: "Cinder Crown Nova".to_string(),
+            range_m: 9.0,
+            stamina_cost: 15.0,
+            mana_cost: 30.0,
+            ap_cost: 3,
+            cooldown_ms: 2_600,
+            windup_ms: 520,
+            active_ms: 150,
+            recovery_ms: 350,
+            is_projectile: false,
+            projectile_flight_ms: 0,
+            base_damage: 52.0,
+            poise_damage: 55.0,
+            knockback_m: 4.5,
+            element: "fire".to_string(),
+            hitstop_ms: 140,
+            destructible_power: 150.0,
+            can_be_blocked_by_cover: false,
+            interruptible_during_windup: true,
+        },
+    ];
+    for w in entries {
+        map.insert(w.weapon_id.clone(), w);
+    }
+    map
+}
+
+/// Compose an authoritative [`CombatState`] from an [`ArchetypeEncounterSpec`].
+pub fn compose_dual_mode_encounter(spec: ArchetypeEncounterSpec) -> CombatState {
+    let mut participants = spec.player_party;
+    for (id, archetype, pos) in spec.archetype_slots {
+        participants.push(build_archetype_combatant(id, 1, archetype, pos));
+    }
+    CombatState::new(
+        spec.encounter_id,
+        spec.initial_clock,
+        spec.seed,
+        participants,
+        default_archetype_weapons(),
+        spec.environment,
+    )
+}
+
+/// Compose a full showcase encounter containing a player hero, all 8 Astra §5.2 enemy archetypes,
+/// elevated cliff ledges, destructible cover, and connected water/oil elemental surface chains.
+pub fn compose_full_8_archetype_showcase(
+    seed: u64,
+    initial_clock: DualCombatClock,
+) -> CombatState {
+    let mut hero = DualModeCombatant::new("hero", 0, 260.0, [0.0, 2.0, 0.0]);
+    hero.attack_power = 28.0;
+    hero.defense = 12.0;
+    hero.crit_chance01 = 0.20;
+
+    let mut env = CombatEnvironment::new();
+    env.add_ledge(TerrainLedge {
+        id: "watch_ledge".to_string(),
+        min_xz: [-4.0, -4.0],
+        max_xz: [6.0, 4.0],
+        top_y: 2.0,
+        drop_y: -3.0,
+    });
+    env.add_cover(CoverObstacle {
+        id: "wooden_barricade".to_string(),
+        center: [6.5, 0.0, 0.0],
+        radius_m: 1.2,
+        cover: CoverKind::Half,
+        hp: 40.0,
+        max_hp: 40.0,
+        destructible: true,
+    });
+    env.add_cover(CoverObstacle {
+        id: "stone_pillar".to_string(),
+        center: [4.0, 0.0, 5.0],
+        radius_m: 1.1,
+        cover: CoverKind::Full,
+        hp: 200.0,
+        max_hp: 200.0,
+        destructible: false,
+    });
+    env.add_surface(SurfacePatch {
+        id: "puddle_a".to_string(),
+        center: [8.0, 0.0, -2.0],
+        radius_m: 2.5,
+        element: "water".to_string(),
+        neighbors: vec!["puddle_b".to_string()],
+    });
+    env.add_surface(SurfacePatch {
+        id: "puddle_b".to_string(),
+        center: [10.5, 0.0, -2.0],
+        radius_m: 2.5,
+        element: "water".to_string(),
+        neighbors: vec!["puddle_a".to_string()],
+    });
+    env.add_surface(SurfacePatch {
+        id: "oil_slick_a".to_string(),
+        center: [2.5, 2.0, 1.5],
+        radius_m: 2.0,
+        element: "oil".to_string(),
+        neighbors: vec!["oil_slick_b".to_string()],
+    });
+    env.add_surface(SurfacePatch {
+        id: "oil_slick_b".to_string(),
+        center: [4.5, 2.0, 1.5],
+        radius_m: 2.0,
+        element: "oil".to_string(),
+        neighbors: vec!["oil_slick_a".to_string()],
+    });
+
+    compose_dual_mode_encounter(ArchetypeEncounterSpec {
+        encounter_id: format!("m3_showcase_{seed}"),
+        seed,
+        initial_clock,
+        player_party: vec![hero],
+        archetype_slots: vec![
+            ("bruiser_1".to_string(), EnemyArchetype::MeleeBruiser, [2.5, 2.0, 0.0]),
+            ("warden_1".to_string(), EnemyArchetype::ShieldWarden, [2.8, 2.0, 1.5]),
+            ("archer_1".to_string(), EnemyArchetype::RangedArcher, [10.0, 2.0, 0.0]),
+            ("caster_1".to_string(), EnemyArchetype::ElementalCaster, [9.0, 0.0, -2.0]),
+            ("skirmisher_1".to_string(), EnemyArchetype::SkirmisherMobile, [3.0, 2.0, -2.0]),
+            ("controller_1".to_string(), EnemyArchetype::CrowdController, [8.0, 0.0, 2.5]),
+            ("swarm_1".to_string(), EnemyArchetype::PackEcologySwarm, [2.2, 2.0, -1.2]),
+            ("apex_boss_1".to_string(), EnemyArchetype::ApexBoss, [11.0, 0.0, 0.0]),
+        ],
+        environment: env,
+    })
 }

@@ -543,7 +543,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 4 Freeport portal pavilion banners hung on all 4 cardinal porticoes
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID), mapper.toY(PLATE - 24), mapper.toZ(D + 9.5)]),
+      position: Object.freeze([mapper.toX(MID), mapper.toY(PLATE - 29), mapper.toZ(D + 9.5)]),
       size: Object.freeze([0.9, 2.4]),
       tint: 0x1e5c82,
       pin: 'top',
@@ -551,7 +551,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 0.1,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID), mapper.toY(PLATE - 24), mapper.toZ(C - 9.5)]),
+      position: Object.freeze([mapper.toX(MID), mapper.toY(PLATE - 29), mapper.toZ(C - 9.5)]),
       size: Object.freeze([0.9, 2.4]),
       tint: 0x1e5c82,
       pin: 'top',
@@ -559,16 +559,18 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(A - 9.5), mapper.toY(PLATE - 24), mapper.toZ(MID)]),
+      position: Object.freeze([mapper.toX(A - 9.5), mapper.toY(PLATE - 29), mapper.toZ(MID)]),
       size: Object.freeze([0.9, 2.4]),
+      axis: 'x',
       tint: 0xc99a38,
       pin: 'top',
       amplitude: 0.13,
       phase: 0.7,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B + 9.5), mapper.toY(PLATE - 24), mapper.toZ(MID)]),
+      position: Object.freeze([mapper.toX(B + 9.5), mapper.toY(PLATE - 29), mapper.toZ(MID)]),
       size: Object.freeze([0.9, 2.4]),
+      axis: 'x',
       tint: 0xc99a38,
       pin: 'top',
       amplitude: 0.13,

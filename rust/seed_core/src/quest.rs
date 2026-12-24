@@ -7,6 +7,56 @@ use thiserror::Error;
 /// Default vertical-slice quest identifier: helping the blacksmith draw water for quenching.
 pub const VERTICAL_SLICE_QUEST_ID: &str = "quest_blacksmith_quench_water";
 
+/// Canonical quest IDs migrated from the legacy 3-quest Godot main-entry scaffold
+/// into standard data-driven graph nodes (M3-06).
+pub const LEGACY_STARTER_HYDRO_MILL_ID: &str = "q_hydro_mill";
+pub const LEGACY_STARTER_CAPITAL_TOUR_ID: &str = "q_capital_tour";
+pub const LEGACY_STARTER_WILDS_HUNT_ID: &str = "q_wilds_hunt";
+pub const LEGACY_GODOT_STARTER_QUEST_IDS: [&str; 3] = [
+    LEGACY_STARTER_HYDRO_MILL_ID,
+    LEGACY_STARTER_CAPITAL_TOUR_ID,
+    LEGACY_STARTER_WILDS_HUNT_ID,
+];
+
+/// High-level narrative/gameplay domain classification for unified quest nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestCategory {
+    MainStoryline,
+    RegionalSide,
+    FactionArc,
+    CompanionArc,
+    RepeatableContract,
+    EcologicalEvent,
+    StarterGuide,
+}
+
+/// Multi-track player progression routes supported by unified quests (Astra 5.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GrowthTrack {
+    Combat,
+    Crafting,
+    Trade,
+    Exploration,
+    Diplomacy,
+    Stewardship,
+}
+
+/// Unified player-facing lifecycle status across discovery, active play, failure, and expiry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestLifecycleStatus {
+    Hidden,
+    Lead,
+    Offered,
+    Active,
+    Completed,
+    Failed,
+    Expired,
+    Declined,
+}
+
 /// Four-layer quest hierarchy from atomic quest to overarching storyline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum QuestLayer {
@@ -207,6 +257,15 @@ pub enum QuestError {
     InvalidJson(String),
     #[error("reward '{0}' has already been claimed")]
     AlreadyClaimed(String),
+    #[error("story graph error: {0}")]
+    GraphError(String),
+    #[error("invalid quest event payload: {0}")]
+    InvalidEventPayload(String),
+    #[error("quest '{quest_id}' is on cooldown until tick {ready_at_tick}")]
+    CooldownActive {
+        quest_id: String,
+        ready_at_tick: u64,
+    },
 }
 
 /// Single node in the four-layer quest topology.

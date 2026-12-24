@@ -9,6 +9,11 @@
 //! tiers vs. ecological habits, and player manual strategy overrides.
 
 use crate::causal_trace::CausalTrace;
+use crate::combat::{CombatClock, CombatIntent, CombatState, actor_target_ref};
+use crate::combat_rules::{
+    CoverKind, DefenseKind, ELEVATION_ADVANTAGE_THRESHOLD_M, UnifiedDamageInput,
+    compute_movement_ap_cost, defense_at, evaluate_elevation_advantage, resolve_unified_damage,
+};
 use crate::personality::{HabitFlags, PersonalityProfile};
 use crate::taxonomy::{CombatRole, Rank, SubTag};
 use serde::{Deserialize, Serialize};
@@ -1468,4 +1473,806 @@ fn pick_offensive_action<'a>(
         }
     }
     best.map(|(a, _)| a)
+}
+
+// ============================================================================
+// M3-07 Astra §5.2: 8 Enemy Archetypes, Unified AI & Tactical Preview Metadata
+// ============================================================================
+
+/// All 8 authoritative Astra §5.2 enemy combat archetypes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnemyArchetype {
+    MeleeBruiser,
+    ShieldWarden,
+    RangedArcher,
+    ElementalCaster,
+    SkirmisherMobile,
+    CrowdController,
+    PackEcologySwarm,
+    ApexBoss,
+}
+
+impl EnemyArchetype {
+    /// Complete ordered slice of all 8 canonical combat archetypes.
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::MeleeBruiser,
+            Self::ShieldWarden,
+            Self::RangedArcher,
+            Self::ElementalCaster,
+            Self::SkirmisherMobile,
+            Self::CrowdController,
+            Self::PackEcologySwarm,
+            Self::ApexBoss,
+        ]
+    }
+
+    /// Canonical snake_case archetype identifier.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::MeleeBruiser => "melee_bruiser",
+            Self::ShieldWarden => "shield_warden",
+            Self::RangedArcher => "ranged_archer",
+            Self::ElementalCaster => "elemental_caster",
+            Self::SkirmisherMobile => "skirmisher_mobile",
+            Self::CrowdController => "crowd_controller",
+            Self::PackEcologySwarm => "pack_ecology_swarm",
+            Self::ApexBoss => "apex_boss",
+        }
+    }
+
+    /// Parse canonical snake_case archetype string.
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label.trim().to_ascii_lowercase().as_str() {
+            "melee_bruiser" => Some(Self::MeleeBruiser),
+            "shield_warden" => Some(Self::ShieldWarden),
+            "ranged_archer" => Some(Self::RangedArcher),
+            "elemental_caster" => Some(Self::ElementalCaster),
+            "skirmisher_mobile" => Some(Self::SkirmisherMobile),
+            "crowd_controller" => Some(Self::CrowdController),
+            "pack_ecology_swarm" => Some(Self::PackEcologySwarm),
+            "apex_boss" => Some(Self::ApexBoss),
+            _ => None,
+        }
+    }
+
+    /// Corresponding baseline [`CombatRole`] for legacy taxonomy interoperability.
+    pub const fn default_combat_role(self) -> CombatRole {
+        match self {
+            Self::MeleeBruiser => CombatRole::Warrior,
+            Self::ShieldWarden => CombatRole::Tank,
+            Self::RangedArcher => CombatRole::Ranger,
+            Self::ElementalCaster => CombatRole::Mage,
+            Self::SkirmisherMobile => CombatRole::Assassin,
+            Self::CrowdController => CombatRole::Mage,
+            Self::PackEcologySwarm => CombatRole::None,
+            Self::ApexBoss => CombatRole::Warrior,
+        }
+    }
+}
+
+/// Distinct tactical and real-time behavioral profile for an [`EnemyArchetype`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ArchetypeBehaviorProfile {
+    pub archetype: EnemyArchetype,
+    pub primary_weapon_id: String,
+    pub secondary_weapon_id: String,
+    pub preferred_min_range_m: f32,
+    pub preferred_max_range_m: f32,
+    pub prefers_high_ground: bool,
+    pub prefers_flanking: bool,
+    pub exploits_elemental_surfaces: bool,
+    pub uses_guard_stance: bool,
+    pub prioritizes_interrupts: bool,
+    pub destroys_cover: bool,
+    pub pack_focus_fire: bool,
+    pub multi_phase_boss: bool,
+    pub move_step_m: f32,
+}
+
+/// Return the canonical behavior profile for any of the 8 Astra §5.2 archetypes.
+pub fn archetype_behavior_profile(archetype: EnemyArchetype) -> ArchetypeBehaviorProfile {
+    match archetype {
+        EnemyArchetype::MeleeBruiser => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "bruiser_cleave".to_string(),
+            secondary_weapon_id: "iron_shove".to_string(),
+            preferred_min_range_m: 0.0,
+            preferred_max_range_m: 3.2,
+            prefers_high_ground: false,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: false,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: true,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 3.0,
+        },
+        EnemyArchetype::ShieldWarden => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "warden_bash".to_string(),
+            secondary_weapon_id: "iron_shove".to_string(),
+            preferred_min_range_m: 0.0,
+            preferred_max_range_m: 2.8,
+            prefers_high_ground: false,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: false,
+            uses_guard_stance: true,
+            prioritizes_interrupts: false,
+            destroys_cover: false,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 2.4,
+        },
+        EnemyArchetype::RangedArcher => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "longbow_shot".to_string(),
+            secondary_weapon_id: "skirmish_fang".to_string(),
+            preferred_min_range_m: 5.0,
+            preferred_max_range_m: 18.0,
+            prefers_high_ground: true,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: false,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: false,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 3.5,
+        },
+        EnemyArchetype::ElementalCaster => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "storm_arc".to_string(),
+            secondary_weapon_id: "cinder_bolt".to_string(),
+            preferred_min_range_m: 4.5,
+            preferred_max_range_m: 15.0,
+            prefers_high_ground: true,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: true,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: false,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 2.8,
+        },
+        EnemyArchetype::SkirmisherMobile => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "skirmish_fang".to_string(),
+            secondary_weapon_id: "longbow_shot".to_string(),
+            preferred_min_range_m: 0.0,
+            preferred_max_range_m: 3.0,
+            prefers_high_ground: false,
+            prefers_flanking: true,
+            exploits_elemental_surfaces: false,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: false,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 4.5,
+        },
+        EnemyArchetype::CrowdController => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "frost_snare".to_string(),
+            secondary_weapon_id: "gale_push".to_string(),
+            preferred_min_range_m: 3.5,
+            preferred_max_range_m: 13.0,
+            prefers_high_ground: false,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: true,
+            uses_guard_stance: false,
+            prioritizes_interrupts: true,
+            destroys_cover: false,
+            pack_focus_fire: false,
+            multi_phase_boss: false,
+            move_step_m: 3.0,
+        },
+        EnemyArchetype::PackEcologySwarm => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "pack_bite".to_string(),
+            secondary_weapon_id: "skirmish_fang".to_string(),
+            preferred_min_range_m: 0.0,
+            preferred_max_range_m: 2.6,
+            prefers_high_ground: false,
+            prefers_flanking: true,
+            exploits_elemental_surfaces: false,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: false,
+            pack_focus_fire: true,
+            multi_phase_boss: false,
+            move_step_m: 4.0,
+        },
+        EnemyArchetype::ApexBoss => ArchetypeBehaviorProfile {
+            archetype,
+            primary_weapon_id: "boss_halberd_sweep".to_string(),
+            secondary_weapon_id: "boss_cataclysm_slam".to_string(),
+            preferred_min_range_m: 0.0,
+            preferred_max_range_m: 4.5,
+            prefers_high_ground: false,
+            prefers_flanking: false,
+            exploits_elemental_surfaces: true,
+            uses_guard_stance: false,
+            prioritizes_interrupts: false,
+            destroys_cover: true,
+            pack_focus_fire: false,
+            multi_phase_boss: true,
+            move_step_m: 3.2,
+        },
+    }
+}
+
+/// Choose a deterministic [`CombatIntent`] for `actor_id` using its [`EnemyArchetype`]
+/// and the shared [`CombatState`] (works identically in `RealTime` and `TacticalTurns`).
+pub fn choose_archetype_intent(state: &CombatState, actor_id: &str) -> Option<CombatIntent> {
+    let actor = state.combatants.get(actor_id)?;
+    if !actor.alive {
+        return None;
+    }
+    let archetype = actor
+        .archetype
+        .as_deref()
+        .and_then(EnemyArchetype::from_label)
+        .unwrap_or(EnemyArchetype::MeleeBruiser);
+    let profile = archetype_behavior_profile(archetype);
+
+    let enemies: Vec<&crate::combat::DualModeCombatant> = state
+        .combatants
+        .values()
+        .filter(|u| u.team != actor.team && u.alive)
+        .collect();
+    if enemies.is_empty() {
+        return None;
+    }
+
+    let nearest_enemy = enemies
+        .iter()
+        .copied()
+        .min_by(|a, b| {
+            dist_sq(actor.position, a.position)
+                .total_cmp(&dist_sq(actor.position, b.position))
+                .then_with(|| a.actor_id.cmp(&b.actor_id))
+        })?;
+    let nearest_dist = distance(actor.position, nearest_enemy.position);
+
+    match archetype {
+        EnemyArchetype::CrowdController => {
+            // Prioritize interrupting any enemy currently winding up a cast/swing.
+            for aid in state.timeline.pending_windup_actions(state.sim_ms) {
+                if let Some(tl) = state.timeline.get(aid) {
+                    let is_enemy = state
+                        .combatants
+                        .get(&tl.actor_id)
+                        .is_some_and(|u| u.team != actor.team && u.alive);
+                    if is_enemy && tl.interruptible_during_windup {
+                        return Some(CombatIntent::interrupt_target(
+                            actor_id,
+                            aid.0,
+                            "crowd_controller_interrupt",
+                        ));
+                    }
+                }
+            }
+            // Prefer pushing an enemy perched on a ledge with `gale_push`.
+            let ledge_target = enemies.iter().copied().find(|e| {
+                state
+                    .environment
+                    .ledges
+                    .iter()
+                    .any(|l| l.contains_xz(e.position[0], e.position[2]) && (e.position[1] - l.top_y).abs() <= 0.75)
+            });
+            if let Some(target) = ledge_target {
+                if state.weapons.contains_key("gale_push") {
+                    let d = distance(actor.position, target.position);
+                    let range = state.weapons["gale_push"].range_m;
+                    if d <= range {
+                        return Some(CombatIntent::use_weapon(
+                            actor_id,
+                            "gale_push",
+                            &target.actor_id,
+                        ));
+                    }
+                }
+            }
+            choose_attack_or_approach(state, actor_id, &profile.primary_weapon_id, nearest_enemy, profile.move_step_m)
+        }
+
+        EnemyArchetype::ShieldWarden => {
+            // Raise guard stance when wounded or when not currently guarding and enemy is adjacent.
+            let currently_guarding = defense_at(actor.active_defense.as_ref(), state.sim_ms)
+                != DefenseKind::None;
+            if !currently_guarding && (actor.hp_ratio01() < 0.75 || nearest_dist <= 3.5) {
+                if actor.cooldowns_ms.contains_key(&profile.primary_weapon_id)
+                    || actor.hp_ratio01() < 0.65
+                {
+                    return Some(CombatIntent::defend(actor_id, DefenseKind::Guard, 1_500));
+                }
+            }
+            choose_attack_or_approach(state, actor_id, &profile.primary_weapon_id, nearest_enemy, profile.move_step_m)
+        }
+
+        EnemyArchetype::RangedArcher => {
+            // Kite away if an enemy closes inside comfortable draw range.
+            if nearest_dist < 4.0 {
+                let away = step_away_xz(actor.position, nearest_enemy.position, profile.move_step_m);
+                return Some(CombatIntent::move_to(actor_id, away));
+            }
+            // Pick highest-value enemy with clear LoS.
+            let target = enemies
+                .iter()
+                .copied()
+                .filter(|e| {
+                    !state
+                        .environment
+                        .evaluate_cover_and_los(actor.position, e.position)
+                        .blocks_direct_targeting()
+                })
+                .min_by(|a, b| {
+                    a.hp_ratio01()
+                        .total_cmp(&b.hp_ratio01())
+                        .then_with(|| a.actor_id.cmp(&b.actor_id))
+                })
+                .unwrap_or(nearest_enemy);
+            choose_attack_or_approach(state, actor_id, &profile.primary_weapon_id, target, profile.move_step_m)
+        }
+
+        EnemyArchetype::ElementalCaster => {
+            // Exploit enemies standing on water (storm_arc) or oil (cinder_bolt).
+            for foe in &enemies {
+                if let Some(patch) = state.environment.surface_at(foe.position) {
+                    if patch.element.eq_ignore_ascii_case("water")
+                        && state.weapons.contains_key("storm_arc")
+                    {
+                        return choose_attack_or_approach(
+                            state,
+                            actor_id,
+                            "storm_arc",
+                            foe,
+                            profile.move_step_m,
+                        );
+                    }
+                    if patch.element.eq_ignore_ascii_case("oil")
+                        && state.weapons.contains_key("cinder_bolt")
+                    {
+                        return choose_attack_or_approach(
+                            state,
+                            actor_id,
+                            "cinder_bolt",
+                            foe,
+                            profile.move_step_m,
+                        );
+                    }
+                }
+            }
+            choose_attack_or_approach(
+                state,
+                actor_id,
+                &profile.secondary_weapon_id,
+                nearest_enemy,
+                profile.move_step_m,
+            )
+        }
+
+        EnemyArchetype::SkirmisherMobile => {
+            // Disengage when critically low HP.
+            if actor.hp_ratio01() < 0.30 && nearest_dist < 4.5 {
+                let away = step_away_xz(actor.position, nearest_enemy.position, profile.move_step_m);
+                return Some(CombatIntent::move_to(actor_id, away));
+            }
+            // Flank weakest enemy.
+            let weakest = enemies
+                .iter()
+                .copied()
+                .min_by(|a, b| {
+                    a.hp_ratio01()
+                        .total_cmp(&b.hp_ratio01())
+                        .then_with(|| a.actor_id.cmp(&b.actor_id))
+                })
+                .unwrap_or(nearest_enemy);
+            choose_attack_or_approach(state, actor_id, &profile.primary_weapon_id, weakest, profile.move_step_m)
+        }
+
+        EnemyArchetype::PackEcologySwarm => {
+            // Swarm pack focus-fires the lowest-HP living enemy together.
+            let prey = enemies
+                .iter()
+                .copied()
+                .min_by(|a, b| {
+                    a.hp_ratio01()
+                        .total_cmp(&b.hp_ratio01())
+                        .then_with(|| a.actor_id.cmp(&b.actor_id))
+                })
+                .unwrap_or(nearest_enemy);
+            choose_attack_or_approach(state, actor_id, &profile.primary_weapon_id, prey, profile.move_step_m)
+        }
+
+        EnemyArchetype::ApexBoss => {
+            // Multi-phase boss weapon escalation: Phase 1 halberd sweep, Phase 2 cover-shattering
+            // cataclysm slam, Phase 3 cinder nova.
+            let weapon_id = if actor.boss_phase >= 3 && state.weapons.contains_key("boss_cinder_nova")
+            {
+                "boss_cinder_nova"
+            } else if actor.boss_phase >= 2 && state.weapons.contains_key("boss_cataclysm_slam") {
+                "boss_cataclysm_slam"
+            } else {
+                &profile.primary_weapon_id
+            };
+            choose_attack_or_approach(state, actor_id, weapon_id, nearest_enemy, profile.move_step_m)
+        }
+
+        EnemyArchetype::MeleeBruiser => {
+            // Prefer shoving enemies on ledges; otherwise heavy cleave pressure.
+            let ledge_foe = enemies.iter().copied().find(|e| {
+                state.environment.ledges.iter().any(|l| {
+                    l.contains_xz(e.position[0], e.position[2])
+                        && (e.position[1] - l.top_y).abs() <= 0.75
+                })
+            });
+            if let Some(foe) = ledge_foe {
+                if state.weapons.contains_key("iron_shove")
+                    && distance(actor.position, foe.position) <= state.weapons["iron_shove"].range_m
+                {
+                    return Some(CombatIntent::use_weapon(
+                        actor_id,
+                        "iron_shove",
+                        &foe.actor_id,
+                    ));
+                }
+            }
+            choose_attack_or_approach(
+                state,
+                actor_id,
+                &profile.primary_weapon_id,
+                nearest_enemy,
+                profile.move_step_m,
+            )
+        }
+    }
+}
+
+fn choose_attack_or_approach(
+    state: &CombatState,
+    actor_id: &str,
+    weapon_id: &str,
+    target: &crate::combat::DualModeCombatant,
+    move_step_m: f32,
+) -> Option<CombatIntent> {
+    let actor = state.combatants.get(actor_id)?;
+    let weapon = state.weapons.get(weapon_id)?;
+    let dist = distance(actor.position, target.position);
+    let cover = state
+        .environment
+        .evaluate_cover_and_los(actor.position, target.position);
+    let los_blocked = weapon.can_be_blocked_by_cover && cover.blocks_direct_targeting();
+
+    if dist <= weapon.range_m && !los_blocked {
+        Some(CombatIntent::use_weapon(actor_id, weapon_id, &target.actor_id))
+    } else {
+        let dest = step_toward_xz(actor.position, target.position, move_step_m.min((dist - 1.5).max(0.5)));
+        Some(CombatIntent::move_to(actor_id, dest))
+    }
+}
+
+fn step_toward_xz(from: [f32; 3], to: [f32; 3], max_step: f32) -> [f32; 3] {
+    let dx = to[0] - from[0];
+    let dz = to[2] - from[2];
+    let horiz = (dx * dx + dz * dz).sqrt();
+    if horiz <= 1e-4 {
+        return from;
+    }
+    let step = max_step.max(0.0).min(horiz);
+    [from[0] + dx / horiz * step, from[1], from[2] + dz / horiz * step]
+}
+
+fn step_away_xz(from: [f32; 3], threat: [f32; 3], step: f32) -> [f32; 3] {
+    let dx = from[0] - threat[0];
+    let dz = from[2] - threat[2];
+    let horiz = (dx * dx + dz * dz).sqrt();
+    let (nx, nz) = if horiz > 1e-4 {
+        (dx / horiz, dz / horiz)
+    } else {
+        (-1.0, 0.0)
+    };
+    [from[0] + nx * step.max(0.5), from[1], from[2] + nz * step.max(0.5)]
+}
+
+/// Tactical UI preview payload exposing path cost, AP/resource cost, hit/crit expectation,
+/// and environmental hazard risks (elemental chain, ledge push-off, destructible cover).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TacticalActionPreview {
+    pub actor_id: String,
+    pub target_id: Option<String>,
+    pub weapon_id: Option<String>,
+    pub clock: CombatClock,
+    pub can_execute: bool,
+    pub block_reason: Option<String>,
+    pub path_waypoints: Vec<[f32; 3]>,
+    pub movement_distance_m: f32,
+    pub movement_ap_cost: u32,
+    pub action_ap_cost: u32,
+    pub total_ap_cost: u32,
+    pub stamina_cost: f32,
+    pub mana_cost: f32,
+    pub expected_hit_chance01: f32,
+    pub expected_crit_chance01: f32,
+    pub expected_damage_min: f32,
+    pub expected_damage_max: f32,
+    pub cover_kind: CoverKind,
+    pub elevation_diff_m: f32,
+    pub has_high_ground: bool,
+    pub elemental_reaction_preview: Option<String>,
+    pub surface_chain_preview: Vec<String>,
+    pub ledge_hazard_preview: bool,
+    pub predicted_fall_damage: f32,
+    pub destructible_cover_ids: Vec<String>,
+    pub windup_ms: u64,
+    pub projectile_flight_ms: u64,
+}
+
+/// Build an authoritative tactical preview from the live [`CombatState`] without mutating it.
+pub fn build_tactical_preview(
+    state: &CombatState,
+    actor_id: &str,
+    weapon_id: Option<&str>,
+    target_id: Option<&str>,
+    move_destination: Option<[f32; 3]>,
+) -> TacticalActionPreview {
+    let mut preview = TacticalActionPreview {
+        actor_id: actor_id.to_string(),
+        target_id: target_id.map(str::to_string),
+        weapon_id: weapon_id.map(str::to_string),
+        clock: state.active_clock,
+        can_execute: false,
+        block_reason: None,
+        path_waypoints: Vec::new(),
+        movement_distance_m: 0.0,
+        movement_ap_cost: 0,
+        action_ap_cost: 0,
+        total_ap_cost: 0,
+        stamina_cost: 0.0,
+        mana_cost: 0.0,
+        expected_hit_chance01: 0.0,
+        expected_crit_chance01: 0.0,
+        expected_damage_min: 0.0,
+        expected_damage_max: 0.0,
+        cover_kind: CoverKind::None,
+        elevation_diff_m: 0.0,
+        has_high_ground: false,
+        elemental_reaction_preview: None,
+        surface_chain_preview: Vec::new(),
+        ledge_hazard_preview: false,
+        predicted_fall_damage: 0.0,
+        destructible_cover_ids: Vec::new(),
+        windup_ms: 0,
+        projectile_flight_ms: 0,
+    };
+
+    if !state.active {
+        preview.block_reason = Some("no_active_encounter".to_string());
+        return preview;
+    }
+    let Some(actor) = state.combatants.get(actor_id) else {
+        preview.block_reason = Some("unknown_actor".to_string());
+        return preview;
+    };
+    if !actor.alive {
+        preview.block_reason = Some("actor_dead".to_string());
+        return preview;
+    }
+
+    let origin = actor.position;
+    let effective_origin = move_destination.unwrap_or(origin);
+    if let Some(dest) = move_destination {
+        let mid = [
+            (origin[0] + dest[0]) * 0.5,
+            (origin[1] + dest[1]) * 0.5,
+            (origin[2] + dest[2]) * 0.5,
+        ];
+        preview.path_waypoints = vec![origin, mid, dest];
+        preview.movement_distance_m = round4(distance(origin, dest));
+        preview.movement_ap_cost = compute_movement_ap_cost(preview.movement_distance_m);
+        let (_, self_fall) = state
+            .environment
+            .evaluate_ledge_push(origin, [dest[0] - origin[0], dest[2] - origin[2]]);
+        if let Some(fall) = self_fall {
+            preview.ledge_hazard_preview = true;
+            preview.predicted_fall_damage = fall.fall_damage;
+        }
+    } else {
+        preview.path_waypoints = vec![origin];
+    }
+
+    if state.active_clock == CombatClock::TacticalTurns
+        && state.current_turn_actor().is_some_and(|cur| cur != actor_id)
+    {
+        preview.block_reason = Some("not_actors_turn".to_string());
+        preview.total_ap_cost = preview.movement_ap_cost;
+        return preview;
+    }
+
+    let Some(wid) = weapon_id else {
+        preview.total_ap_cost = preview.movement_ap_cost;
+        if state.active_clock == CombatClock::TacticalTurns
+            && actor.action_points < preview.total_ap_cost
+        {
+            preview.block_reason = Some("insufficient_ap".to_string());
+        } else {
+            preview.can_execute = true;
+        }
+        return preview;
+    };
+
+    let Some(weapon) = state.weapons.get(wid) else {
+        preview.block_reason = Some("unknown_weapon".to_string());
+        return preview;
+    };
+
+    preview.action_ap_cost = weapon.effective_ap_cost();
+    preview.total_ap_cost = preview.movement_ap_cost.saturating_add(preview.action_ap_cost);
+    preview.stamina_cost = weapon.stamina_cost.max(0.0);
+    preview.mana_cost = weapon.mana_cost.max(0.0);
+    preview.windup_ms = weapon.windup_ms;
+    preview.projectile_flight_ms = if weapon.is_projectile {
+        weapon.projectile_flight_ms
+    } else {
+        0
+    };
+
+    let Some(tid) = target_id else {
+        preview.block_reason = Some("missing_target".to_string());
+        return preview;
+    };
+    let Some(target) = state.combatants.get(tid) else {
+        preview.block_reason = Some("unknown_target".to_string());
+        return preview;
+    };
+    if !target.alive {
+        preview.block_reason = Some("target_dead".to_string());
+        return preview;
+    }
+
+    let dist = distance(effective_origin, target.position);
+    let cover = if weapon.can_be_blocked_by_cover {
+        state
+            .environment
+            .evaluate_cover_and_los(effective_origin, target.position)
+    } else {
+        CoverKind::None
+    };
+    preview.cover_kind = cover;
+
+    let elev = evaluate_elevation_advantage(effective_origin[1], target.position[1]);
+    preview.elevation_diff_m = round4(elev.height_diff_m);
+    preview.has_high_ground = elev.high_ground;
+
+    let base_hit = match cover {
+        CoverKind::None => 0.90_f32,
+        CoverKind::Half => 0.78_f32,
+        CoverKind::ThreeQuarters => 0.62_f32,
+        CoverKind::Full => 0.0_f32,
+    };
+    let elev_hit_bonus = if elev.high_ground {
+        0.08
+    } else if elev.low_ground {
+        -0.08
+    } else {
+        0.0
+    };
+    preview.expected_hit_chance01 = if cover.blocks_direct_targeting() {
+        0.0
+    } else {
+        round4((base_hit + elev_hit_bonus).clamp(0.05, 0.99))
+    };
+
+    let crit = if elev.height_diff_m >= ELEVATION_ADVANTAGE_THRESHOLD_M {
+        (actor.crit_chance01 + 0.10).clamp(0.0, 1.0)
+    } else {
+        actor.crit_chance01.clamp(0.0, 1.0)
+    };
+    preview.expected_crit_chance01 = round4(crit);
+
+    let target_ref = actor_target_ref(tid);
+    let was_wet = state.status_store.has_status(&target_ref, "wet")
+        || state
+            .environment
+            .surface_at(target.position)
+            .is_some_and(|p| p.element.eq_ignore_ascii_case("water"));
+    let was_chilled = state.status_store.has_status(&target_ref, "chilled");
+    let was_frozen = state.status_store.has_status(&target_ref, "frozen");
+    let was_burning = state.status_store.has_status(&target_ref, "burning");
+    let was_oiled = state
+        .environment
+        .surface_at(target.position)
+        .is_some_and(|p| p.element.eq_ignore_ascii_case("oil"));
+    let active_def = defense_at(target.active_defense.as_ref(), state.sim_ms);
+
+    let base_input = UnifiedDamageInput {
+        base_damage: weapon.base_damage,
+        attack_power: actor.attack_power,
+        target_defense: target.defense,
+        is_crit: false,
+        cover,
+        elevation_diff_m: elev.height_diff_m,
+        element: weapon.element.clone(),
+        was_wet,
+        was_chilled,
+        was_frozen,
+        was_burning,
+        was_oiled,
+        active_defense: active_def,
+        poise_damage: weapon.poise_damage,
+        knockback_m: weapon.knockback_m,
+    };
+    let non_crit_out = resolve_unified_damage(&base_input);
+    let mut crit_input = base_input;
+    crit_input.is_crit = true;
+    let crit_out = resolve_unified_damage(&crit_input);
+
+    preview.expected_damage_min = non_crit_out.damage_dealt;
+    preview.expected_damage_max = crit_out.damage_dealt;
+    preview.elemental_reaction_preview = non_crit_out.elemental_reaction;
+
+    // Preview surface chain reaction without mutating environment.
+    let chain_preview = state
+        .environment
+        .preview_elemental_surface(target.position, &weapon.element);
+    if chain_preview.reaction.is_some() {
+        if preview.elemental_reaction_preview.is_none() {
+            preview.elemental_reaction_preview = chain_preview.reaction;
+        }
+        preview.surface_chain_preview = chain_preview.affected_patch_ids;
+    }
+
+    // Preview knockback ledge push-off hazard.
+    if non_crit_out.knockback_m > 0.0 {
+        let dx = target.position[0] - effective_origin[0];
+        let dz = target.position[2] - effective_origin[2];
+        let horiz = (dx * dx + dz * dz).sqrt();
+        let (nx, nz) = if horiz > 1e-4 {
+            (dx / horiz, dz / horiz)
+        } else {
+            (1.0, 0.0)
+        };
+        let disp = [nx * non_crit_out.knockback_m, nz * non_crit_out.knockback_m];
+        let (_, fall) = state.environment.evaluate_ledge_push(target.position, disp);
+        if let Some(f) = fall {
+            preview.ledge_hazard_preview = true;
+            preview.predicted_fall_damage = f.fall_damage;
+        }
+    }
+
+    // Preview destructible cover near impact point.
+    if weapon.destructible_power > 0.0 {
+        preview.destructible_cover_ids = state
+            .environment
+            .destructible_covers_near(target.position, 2.0);
+    }
+
+    // Validate executability constraints in deterministic order.
+    if actor
+        .cooldowns_ms
+        .get(&weapon.skill_id)
+        .is_some_and(|&cd| cd > 0)
+    {
+        preview.block_reason = Some("on_cooldown".to_string());
+    } else if actor.stamina < preview.stamina_cost {
+        preview.block_reason = Some("insufficient_stamina".to_string());
+    } else if actor.mana < preview.mana_cost {
+        preview.block_reason = Some("insufficient_mana".to_string());
+    } else if state.active_clock == CombatClock::TacticalTurns
+        && actor.action_points < preview.total_ap_cost
+    {
+        preview.block_reason = Some("insufficient_ap".to_string());
+    } else if weapon.range_m > 0.0 && dist > weapon.range_m {
+        preview.block_reason = Some("out_of_range".to_string());
+    } else if weapon.can_be_blocked_by_cover && cover.blocks_direct_targeting() {
+        preview.block_reason = Some("blocked_by_full_cover".to_string());
+    } else {
+        preview.can_execute = true;
+    }
+
+    preview
 }

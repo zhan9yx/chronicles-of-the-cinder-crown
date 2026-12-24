@@ -4,6 +4,7 @@
 use godot::prelude::*;
 use seed_core::relief::pipeline::ReliefWorldPipeline;
 use seed_core::relief::stamp_blend::{StampPlacement, SurfaceStamp};
+use seed_core::relief::surface_layout::{COLLISION_BOX_FLOATS, SURFACE_LAYOUT_VERSION};
 use seed_core::relief::surface_patch_render::{
     INSTANCE_FLOATS, PatchBudget, PatchFrame, build_live_patch,
 };
@@ -135,6 +136,7 @@ struct Upload {
     positions: Vec<Vector3>,
     normals: Vec<Vector3>,
     colors: Vec<Color>,
+    uv2: Vec<Vector2>,
 }
 
 impl Upload {
@@ -152,11 +154,16 @@ impl Upload {
             .into_iter()
             .map(|[r, g, b, a]| Color::from_rgba(r, g, b, a))
             .collect();
+        let uv2 = std::mem::take(&mut frame.mesh.uv2)
+            .into_iter()
+            .map(|[u, v]| Vector2::new(u, v))
+            .collect();
         Self {
             frame,
             positions,
             normals,
             colors,
+            uv2,
         }
     }
 }
@@ -325,6 +332,11 @@ impl SeedSurfacePatchNode {
     }
 
     #[func]
+    pub fn material_layout_version(&self) -> i32 {
+        SURFACE_LAYOUT_VERSION as i32
+    }
+
+    #[func]
     pub fn source_epoch(&mut self) -> i64 {
         self.refresh_source();
         if self.pipeline.is_some() {
@@ -459,6 +471,10 @@ impl SeedSurfacePatchNode {
             }
         };
         packet.set("ok", true);
+        packet.set(
+            "material_layout_version",
+            upload.frame.material_layout_version as i32,
+        );
         packet.set("pitch_mm", 50);
         packet.set("stride", upload.frame.stride as i32);
         packet.set(
@@ -481,6 +497,50 @@ impl SeedSurfacePatchNode {
         packet.set(
             "custom1",
             &PackedFloat32Array::from(upload.frame.mesh.custom1.as_slice()),
+        );
+        packet.set(
+            "custom2",
+            &PackedFloat32Array::from(upload.frame.mesh.custom2.as_slice()),
+        );
+        packet.set("uv2", &PackedVector2Array::from(upload.uv2.as_slice()));
+        packet.set(
+            "collision_boxes",
+            &PackedFloat32Array::from(upload.frame.collision_boxes.as_slice()),
+        );
+        packet.set(
+            "collision_box_count",
+            upload.frame.collision_slabs.len() as i32,
+        );
+        packet.set("collision_box_stride", COLLISION_BOX_FLOATS as i32);
+        let zone_counts: Vec<i32> = upload
+            .frame
+            .zone_counts
+            .iter()
+            .map(|&c| c as i32)
+            .collect();
+        packet.set("zone_counts", &PackedInt32Array::from(zone_counts.as_slice()));
+        packet.set("min_height_m", upload.frame.min_height_m);
+        packet.set("max_height_m", upload.frame.max_height_m);
+        packet.set("height_span_m", upload.frame.height_span_m);
+        packet.set(
+            "min_structural_delta_mm",
+            i32::from(upload.frame.min_structural_delta_mm),
+        );
+        packet.set(
+            "max_structural_delta_mm",
+            i32::from(upload.frame.max_structural_delta_mm),
+        );
+        packet.set(
+            "structural_relief_span_mm",
+            upload.frame.structural_relief_span_mm,
+        );
+        packet.set(
+            "max_curb_step_up_mm",
+            i32::from(upload.frame.collision_report.max_curb_step_up_mm),
+        );
+        packet.set(
+            "all_curb_steps_walkable",
+            upload.frame.collision_report.all_curb_steps_walkable,
         );
         packet.set(
             "grass",

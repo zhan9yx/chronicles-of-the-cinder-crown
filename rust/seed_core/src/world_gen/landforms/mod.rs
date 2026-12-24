@@ -24,7 +24,9 @@ use crate::terrain_blend::{smootherstep, smoothstep};
 pub use catalog::{
     LandformCatalog, LandformFeature, LandformGenerator, LandformRecipe, LANDFORM_CATALOG_VERSION,
 };
-pub use field::{LandformField, LandformTile};
+pub use coastal::{CoastalHydrologyHint, CoastalZoneKind};
+pub use field::{LandformField, LandformSurface, LandformTile};
+pub use hydrothermal::{HydrothermalFluidPort, HydrothermalPortKind, MineralCrustKind};
 pub use siting::{
     LandformHost, LandformPlanner, LandformProtection, LandformSite, WORLD_LANDFORM_VERSION,
     plan_world_landforms,

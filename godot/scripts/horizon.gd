@@ -37,7 +37,8 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 32.0,
 		"base_step_m": 4.0,
 		"min_step_m": 2.0,
-		"overlap_m": 16.0,
+		# Covers max Ring 1 anchor snap offset (16m) plus seam margin.
+		"overlap_m": 32.0,
 		"recenter_m": 64.0,
 		"max_tris": 24000,
 		"skirt_drop_m": 22.0,
@@ -51,8 +52,8 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 128.0,
 		"base_step_m": 16.0,
 		"min_step_m": 4.0,
-		# Max offset of adjacent snapped anchors plus one coarse cell.
-		"overlap_m": 80.0,
+		# Max offset of adjacent snapped anchors (80m) plus seam margin.
+		"overlap_m": 96.0,
 		"recenter_m": 128.0,
 		"max_tris": 34000,
 		"skirt_drop_m": 42.0,
@@ -66,7 +67,8 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 384.0,
 		"base_step_m": 48.0,
 		"min_step_m": 12.0,
-		"overlap_m": 160.0,
+		# Max offset between Ring 2 (128m snap) and Ring 3 (384m snap) anchors (256m) plus seam margin.
+		"overlap_m": 288.0,
 		"recenter_m": 384.0,
 		"max_tris": 62000,
 		"skirt_drop_m": 84.0,
@@ -212,6 +214,18 @@ var _forest_belt_material: ShaderMaterial = null
 var _forest_crown_mesh: ArrayMesh = null
 var _last_hard_edge_stats: Dictionary = {}
 var _last_forest_belt_stats: Dictionary = {}
+
+# M2-04: Feature-preserving landform refinement (caldera inner+outer rims, cliff crests,
+# riverbanks/shorelines) and cross-ring seam continuity state.
+var _m2_landforms: Array[Dictionary] = []
+var _m2_last_refinement_stats: Dictionary = {}
+var _m2_weather_state: Dictionary = {
+	"daylight_factor": 1.0,
+	"overcast": 0.0,
+	"rain_wetness": 0.0,
+	"aerial_clarity": 1.0,
+	"aerial_strength": 0.0,
+}
 
 
 func _init() -> void:
@@ -612,6 +626,8 @@ func get_ring_stats() -> Dictionary:
 		"single_pass_compositor_active": _single_pass_compositor_active,
 		"hard_edge_strata": _last_hard_edge_stats.duplicate(true),
 		"forest_belt": _last_forest_belt_stats.duplicate(true),
+		"feature_refinement": _m2_last_refinement_stats.duplicate(true),
+		"landform_feature_count": _m2_landforms.size(),
 		"native_atmosphere": _native_atmosphere,
 		"near_tiles": _near_tiles.size(),
 		"ring0_outer_m": _last_ring0_outer_m,
@@ -696,6 +712,189 @@ func get_canopy_patches() -> Array[Dictionary]:
 	return _canopy_patches.duplicate(true)
 
 
+## Registers authoritative landform descriptors (from world landform registry or test fixture)
+## so quadtree subdivision preserves volcanic caldera inner+outer rims and all 7 families.
+func set_landform_features(forms: Array) -> Dictionary:
+	_m2_landforms.clear()
+	for f_v: Variant in forms:
+		if not (f_v is Dictionary):
+			continue
+		var norm: Dictionary = _normalize_m2_landform_dict(f_v as Dictionary)
+		if not norm.is_empty():
+			_m2_landforms.append(norm)
+	return {
+		"ok": true,
+		"landform_count": _m2_landforms.size(),
+	}
+
+
+func get_landform_features() -> Array[Dictionary]:
+	return _m2_landforms.duplicate(true)
+
+
+func get_feature_refinement_stats() -> Dictionary:
+	return _m2_last_refinement_stats.duplicate(true)
+
+
+## Sync weather-driven optical parameters (noon sun, overcast, rain, dusk, night) onto
+## `seed_distant_relief.gdshader` without enabling double fog in native atmosphere mode.
+func sync_distant_weather_state(weather_state: Dictionary) -> Dictionary:
+	var day: float = clampf(float(weather_state.get("daylight_factor", _m2_weather_state.get("daylight_factor", 1.0))), 0.0, 1.0)
+	var overcast: float = clampf(float(weather_state.get("sky_overcast_01", weather_state.get("overcast", _m2_weather_state.get("overcast", 0.0)))), 0.0, 1.0)
+	var rain_wet: float = clampf(float(weather_state.get("rain_wetness", weather_state.get("wetness", _m2_weather_state.get("rain_wetness", 0.0)))), 0.0, 1.0)
+	var clarity_default: float = clampf(1.0 - overcast * 0.55 - rain_wet * 0.35, 0.15, 1.0)
+	var clarity: float = clampf(float(weather_state.get("aerial_clarity", clarity_default)), 0.0, 1.0)
+	var aerial_str: float = clampf(float(weather_state.get("aerial_strength", 0.0)), 0.0, 0.65)
+	_m2_weather_state = {
+		"daylight_factor": day,
+		"overcast": overcast,
+		"rain_wetness": rain_wet,
+		"aerial_clarity": clarity,
+		"aerial_strength": aerial_str,
+	}
+	var applied: bool = false
+	if _v5_aerial_material is ShaderMaterial and _v5_aerial_material.shader != null:
+		var sm: ShaderMaterial = _v5_aerial_material as ShaderMaterial
+		var sh: Shader = sm.shader
+		if _shader_has_uniform(sh, "daylight_factor"):
+			sm.set_shader_parameter("daylight_factor", day)
+			applied = true
+		if _shader_has_uniform(sh, "weather_overcast"):
+			sm.set_shader_parameter("weather_overcast", overcast)
+			applied = true
+		if _shader_has_uniform(sh, "weather_rain_wetness"):
+			sm.set_shader_parameter("weather_rain_wetness", rain_wet)
+			applied = true
+		if _shader_has_uniform(sh, "weather_aerial_clarity"):
+			sm.set_shader_parameter("weather_aerial_clarity", clarity)
+			applied = true
+		if _shader_has_uniform(sh, "weather_aerial_strength"):
+			sm.set_shader_parameter("weather_aerial_strength", aerial_str)
+		if weather_state.has("air_tint") and _shader_has_uniform(sh, "weather_air_tint"):
+			var at_v: Variant = weather_state["air_tint"]
+			if at_v is Color:
+				var c: Color = at_v as Color
+				sm.set_shader_parameter("weather_air_tint", Vector3(c.r, c.g, c.b))
+			elif at_v is Vector3:
+				sm.set_shader_parameter("weather_air_tint", at_v as Vector3)
+		if weather_state.has("sun_tint") and _shader_has_uniform(sh, "weather_sun_tint"):
+			var st_v: Variant = weather_state["sun_tint"]
+			if st_v is Color:
+				var sc: Color = st_v as Color
+				sm.set_shader_parameter("weather_sun_tint", Vector3(sc.r, sc.g, sc.b))
+			elif st_v is Vector3:
+				sm.set_shader_parameter("weather_sun_tint", st_v as Vector3)
+	return {
+		"ok": true,
+		"applied": applied,
+		"weather_state": _m2_weather_state.duplicate(true),
+	}
+
+
+## Audits cross-ring seam continuity (Ring 0/1, Ring 1/2, Ring 2/3), distant triangle budget
+## (<= 120,000), CUSTOM0/CUSTOM1 geological channel presence, and zero void cracks.
+func verify_horizon_continuity(camera_pos: Vector3 = _last_camera_pos) -> Dictionary:
+	var stats: Dictionary = get_ring_stats()
+	var total_tris: int = int(stats.get("total_triangles", 0))
+	var within_budget: bool = total_tris > 0 and total_tris <= _v5_max_total_triangles
+	var seam_radii: Array[Dictionary] = [
+		{"name": "ring0_ring1", "radius_m": maxf(_last_ring0_outer_m, 96.0), "inner_ring": 0, "outer_ring": 1},
+		{"name": "ring1_ring2", "radius_m": RING_2_INNER_M, "inner_ring": 1, "outer_ring": 2},
+		{"name": "ring2_ring3", "radius_m": RING_3_INNER_M, "inner_ring": 2, "outer_ring": 3},
+	]
+	var seam_reports: Dictionary = {}
+	var cross_ring_seam_errors: int = 0
+	var angular_samples: int = 72
+	for s_spec: Dictionary in seam_radii:
+		var sname: String = str(s_spec["name"])
+		var s_rad: float = float(s_spec["radius_m"])
+		var in_r: int = int(s_spec["inner_ring"])
+		var out_r: int = int(s_spec["outer_ring"])
+		var seam_center: Vector2 = Vector2(camera_pos.x, camera_pos.z)
+		if in_r > 0 and _rings.has(in_r):
+			var in_rec: Dictionary = _rings[in_r] as Dictionary
+			seam_center = in_rec.get("anchor_xz", seam_center) as Vector2
+			s_rad = float(in_rec.get("outer_radius_m", s_rad)) - maxf(float(in_rec.get("min_step_m", 4.0)), 4.0)
+		var misses: int = 0
+		var checked: int = 0
+		for i: int in range(angular_samples):
+			var ang: float = float(i) * (TAU / float(angular_samples))
+			var ca: float = cos(ang)
+			var sa: float = sin(ang)
+			var cheb_norm: float = maxf(absf(ca), absf(sa))
+			var px: float = seam_center.x + (ca / maxf(cheb_norm, 1e-5)) * s_rad
+			var pz: float = seam_center.y + (sa / maxf(cheb_norm, 1e-5)) * s_rad
+			if _relief_v5_enabled and _point_in_city_cutout(px, pz, 4.0):
+				continue
+			checked += 1
+			var out_ok: bool = _ring_covers_world_xz(out_r, px, pz)
+			var in_ok: bool = true if in_r == 0 else _ring_covers_world_xz(in_r, px, pz)
+			if not (in_ok and out_ok):
+				misses += 1
+		cross_ring_seam_errors += misses
+		seam_reports[sname] = {
+			"radius_m": s_rad,
+			"checked": checked,
+			"seam_errors": misses,
+			"ok": misses == 0 and checked > 0,
+		}
+
+	var custom_channels_rings: int = 0
+	var invalid_vertex_count: int = 0
+	for ridx: int in [1, 2, 3]:
+		if not _rings.has(ridx):
+			cross_ring_seam_errors += 1
+			continue
+		var rec: Dictionary = _rings[ridx] as Dictionary
+		var mi: MeshInstance3D = rec.get("terrain_mesh_inst", null) as MeshInstance3D
+		if mi == null or not is_instance_valid(mi) or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			cross_ring_seam_errors += 1
+			continue
+		var arrs: Array = mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var c0: Variant = arrs[Mesh.ARRAY_CUSTOM0]
+		var c1: Variant = arrs[Mesh.ARRAY_CUSTOM1]
+		if c0 is PackedFloat32Array and c1 is PackedFloat32Array:
+			if (c0 as PackedFloat32Array).size() == verts.size() * 4 and (c1 as PackedFloat32Array).size() == verts.size() * 4:
+				custom_channels_rings += 1
+		var stride_v: int = maxi(1, verts.size() / 256)
+		var vi: int = 0
+		while vi < verts.size():
+			if not verts[vi].is_finite():
+				invalid_vertex_count += 1
+			vi += stride_v
+
+	var cov: Dictionary = verify_ring_coverage(camera_pos, [500.0, 1200.0, 2500.0])
+	var void_gaps: int = int(cov.get("void_gap_count", 0))
+	return {
+		"ok": within_budget and cross_ring_seam_errors == 0 and void_gaps == 0 and invalid_vertex_count == 0 and _rings.size() == 3,
+		"total_triangles": total_tris,
+		"max_triangles": _v5_max_total_triangles,
+		"within_budget": within_budget,
+		"cross_ring_seam_errors": cross_ring_seam_errors,
+		"void_gap_count": void_gaps,
+		"invalid_vertex_count": invalid_vertex_count,
+		"custom_channels_rings": custom_channels_rings,
+		"ring_seams": seam_reports,
+		"feature_refinement": _m2_last_refinement_stats.duplicate(true),
+		"physics_activated": false,
+	}
+
+
+func _ring_covers_world_xz(ridx: int, wx: float, wz: float) -> bool:
+	if not _rings.has(ridx):
+		return false
+	var rec: Dictionary = _rings[ridx] as Dictionary
+	var mi: MeshInstance3D = rec.get("terrain_mesh_inst", null) as MeshInstance3D
+	if mi == null or not is_instance_valid(mi) or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return false
+	var anchor: Vector2 = rec.get("anchor_xz", Vector2.ZERO) as Vector2
+	var inner_r: float = float(rec.get("effective_hole_m", 0.0))
+	var outer_r: float = float(rec.get("outer_radius_m", 0.0))
+	var cheb: float = maxf(absf(wx - anchor.x), absf(wz - anchor.y))
+	return cheb >= inner_r - 1.0 and cheb <= outer_r + 1.0
+
+
 ## Registers authoritative `WP-070-N` `CanopyPatch` descriptors (`bounds_xz`, `density`,
 ## `canopy_height_m`, `dominant_species`, `species_id`, `age_variance`) for continuous
 ## forest-belt canopy coverage across `120-1400 m` and mountain horizon shading.
@@ -731,7 +930,16 @@ func sync_from_lighting_frame(
 	var sky_hor: Color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
 	var sun_col: Color = sun_d.get("color", Color(1.0, 0.851, 0.651, 1.0)) as Color
 	var wind_v: Vector3 = _v5_parse_vec3(intent_d.get("wind_vec", Vector3(3.2, 0.0, -1.2)))
+	var overcast_val: float = clampf(float(intent_d.get("sky_overcast_01", metrics_d.get("sky_overcast_01", 0.0))), 0.0, 1.0)
+	var rain_wet_val: float = clampf(float(intent_d.get("rain_wetness", intent_d.get("wetness", 0.0))), 0.0, 1.0)
 	sync_atmosphere(day, sun_dir, sky_hor, sun_col, wind_v, -1.0, 1 if compositor_active else 0)
+	sync_distant_weather_state({
+		"daylight_factor": day,
+		"overcast": overcast_val,
+		"rain_wetness": rain_wet_val,
+		"air_tint": sky_hor,
+		"sun_tint": sun_col,
+	})
 	return {
 		"ok": true,
 		"sun_direction": sun_dir,
@@ -758,6 +966,16 @@ func sync_atmosphere(
 		_water_sim_time_s = sim_time_s
 
 	if _native_atmosphere:
+		# Native WorldEnvironment owns fog; forward only non-fog weather/daylight material cues.
+		if _v5_aerial_material is ShaderMaterial and _v5_aerial_material.shader != null:
+			var dmat: ShaderMaterial = _v5_aerial_material as ShaderMaterial
+			var dsh: Shader = dmat.shader
+			if _shader_has_uniform(dsh, "daylight_factor"):
+				dmat.set_shader_parameter("daylight_factor", clamped_day)
+			if _shader_has_uniform(dsh, "weather_air_tint"):
+				dmat.set_shader_parameter("weather_air_tint", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+			if _shader_has_uniform(dsh, "weather_sun_tint"):
+				dmat.set_shader_parameter("weather_sun_tint", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
 		# Only water has local wind and optical parameters. Sunlight is global.
 		if _water_material is ShaderMaterial:
 			var water := _water_material as ShaderMaterial
@@ -876,6 +1094,15 @@ func detach_from_world() -> void:
 	_v5_plan.clear()
 	_v5_options.clear()
 	_canopy_patches.clear()
+	_m2_landforms.clear()
+	_m2_last_refinement_stats.clear()
+	_m2_weather_state = {
+		"daylight_factor": 1.0,
+		"overcast": 0.0,
+		"rain_wetness": 0.0,
+		"aerial_clarity": 1.0,
+		"aerial_strength": 0.0,
+	}
 	_last_hard_edge_stats.clear()
 	_last_forest_belt_stats.clear()
 	_single_pass_compositor_active = false
@@ -888,6 +1115,14 @@ func detach_from_world() -> void:
 	_v5_last_rust_options_by_ring.clear()
 	_v5_last_rust_rings_used.clear()
 	_v5_last_budget_passes = 0
+	_m2_last_refinement_stats = {
+		"landform_count": _m2_landforms.size(),
+		"caldera_inner_rim_leaves": 0,
+		"caldera_outer_rim_leaves": 0,
+		"cliff_crest_leaves": 0,
+		"shoreline_river_leaves": 0,
+		"by_ring": {},
+	}
 	_last_hard_edge_stats = {
 		"hard_edge_rock_triangles": 0,
 		"smooth_snow_triangles": 0,
@@ -1559,6 +1794,7 @@ func configure_relief_v5(
 	_resolve_v5_city_exclusion_bounds(_v5_plan, options)
 	_build_v5_sightline_corridors(_v5_plan, options)
 	_build_v5_orography_spines(_v5_plan)
+	_load_m2_landform_features(options)
 	_load_forest_exclusions(options)
 	_build_v07_canopy_patches(_v5_plan, options)
 
@@ -1753,6 +1989,7 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 		_ring_job._v5_city_exclusion_bounds = _v5_city_exclusion_bounds.duplicate()
 		_ring_job._v5_sightline_corridors = _v5_sightline_corridors.duplicate(true)
 		_ring_job._v5_spines = _v5_spines.duplicate(true)
+		_ring_job._m2_landforms = _m2_landforms.duplicate(true)
 		_ring_job._canopy_patches = _canopy_patches.duplicate(true)
 		_ring_job._forest_exclusions = _forest_exclusions.duplicate()
 		_ring_job._forest_corridors = _forest_corridors.duplicate(true)
@@ -1800,6 +2037,7 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 	_v5_last_budget_passes = _ring_job._v5_last_budget_passes
 	_last_hard_edge_stats = _ring_job._last_hard_edge_stats
 	_last_forest_belt_stats = _ring_job._last_forest_belt_stats
+	_m2_last_refinement_stats = _ring_job._m2_last_refinement_stats
 	var report := _mount_ring_arrays(_ring_staged, _ring_job_focus, _ring_started_usec)
 	_ring_staged.clear()
 	_finish_ring_job()
@@ -1817,6 +2055,14 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
 	_v5_last_rust_options_by_ring.clear()
 	_v5_last_rust_rings_used.clear()
 	_v5_last_budget_passes = 0
+	_m2_last_refinement_stats = {
+		"landform_count": _m2_landforms.size(),
+		"caldera_inner_rim_leaves": 0,
+		"caldera_outer_rim_leaves": 0,
+		"cliff_crest_leaves": 0,
+		"shoreline_river_leaves": 0,
+		"by_ring": {},
+	}
 	_last_hard_edge_stats = {
 		"hard_edge_rock_triangles": 0,
 		"smooth_snow_triangles": 0,
@@ -2048,6 +2294,17 @@ func _ensure_v5_aerial_material() -> void:
 		_near_texture = ImageTexture.create_from_image(_near_pixels)
 		_v5_aerial_material.set_shader_parameter("near_residency", _near_texture)
 		_v5_aerial_material.set_shader_parameter("near_tile_size_m", NEAR_TILE_M)
+		if _v5_aerial_shader != null:
+			if _shader_has_uniform(_v5_aerial_shader, "strata_contrast"):
+				_v5_aerial_material.set_shader_parameter("strata_contrast", 0.94)
+			if _shader_has_uniform(_v5_aerial_shader, "strata_band_m"):
+				_v5_aerial_material.set_shader_parameter("strata_band_m", 3.0)
+			if _shader_has_uniform(_v5_aerial_shader, "ao_light_affect"):
+				_v5_aerial_material.set_shader_parameter("ao_light_affect", 0.22)
+			if _shader_has_uniform(_v5_aerial_shader, "weather_aerial_clarity"):
+				_v5_aerial_material.set_shader_parameter("weather_aerial_clarity", 1.0)
+			if _shader_has_uniform(_v5_aerial_shader, "weather_aerial_strength"):
+				_v5_aerial_material.set_shader_parameter("weather_aerial_strength", 0.0)
 		return
 
 	# Explicit material-aerial calibration path for scenes without a WorldEnvironment.
@@ -2226,7 +2483,7 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = clamp(mix(mix(0.44, 0.34, forest_mask), 0.56, snow_mask), 0.25, 0.65);
 	AO = crag_ao;
-	AO_LIGHT_AFFECT = 0.25;
+	AO_LIGHT_AFFECT = 0.22;
 }
 """
 
@@ -3157,7 +3414,7 @@ func _build_v5_ring_quadtree(
 			var gx: int = rx * root_span_units
 			var gz: int = rz * root_span_units
 			var err: float = _eval_v5_cell_screen_error(
-				ax, az, gx, gz, 0, root_step, min_step, hole_r, apply_cutout,
+				ax, az, gx, gz, 0, root_step, min_step, hole_r, outer_m, apply_cutout,
 				camera_pos, proj_factor, base_level, h_cache, lith_cache
 			)
 			var cid: int = c_gx.size()
@@ -3216,7 +3473,7 @@ func _build_v5_ring_quadtree(
 				var cerr: float = 0.0
 				if child_lvl < max_level:
 					cerr = _eval_v5_cell_screen_error(
-						ax, az, cgx, cgz, child_lvl, child_step, min_step, hole_r, apply_cutout,
+						ax, az, cgx, cgz, child_lvl, child_step, min_step, hole_r, outer_m, apply_cutout,
 						camera_pos, proj_factor, base_level, h_cache, lith_cache
 					)
 				var child_id: int = c_gx.size()
@@ -3315,26 +3572,56 @@ func _build_v5_ring_quadtree(
 						break
 					anc_lvl -= 1
 
-	# Final active leaves list
+	# Final active leaves list & M2-04 landform feature preservation telemetry
 	var final_leaves: PackedInt32Array = PackedInt32Array()
+	var caldera_inner_leaves: int = 0
+	var caldera_outer_leaves: int = 0
 	for v_cid: Variant in leaf_lookup.values():
 		var cid: int = int(v_cid)
 		if c_split[cid] == 0:
 			final_leaves.append(cid)
+			if not _m2_landforms.is_empty():
+				var flvl: int = c_lvl[cid]
+				var fstep: float = root_step / float(1 << flvl)
+				var fx0: float = ax + float(c_gx[cid]) * min_step
+				var fz0: float = az + float(c_gz[cid]) * min_step
+				for fm: Dictionary in _m2_landforms:
+					if str(fm.get("generator", "")) != "volcanic":
+						continue
+					var rzone: int = _classify_m2_caldera_rim_zone(fx0, fz0, fx0 + fstep, fz0 + fstep, fm)
+					if rzone == 1 or rzone == 3:
+						caldera_inner_leaves += 1
+					if rzone == 2 or rzone == 3:
+						caldera_outer_leaves += 1
+
+	_m2_last_refinement_stats["caldera_inner_rim_leaves"] = int(_m2_last_refinement_stats.get("caldera_inner_rim_leaves", 0)) + caldera_inner_leaves
+	_m2_last_refinement_stats["caldera_outer_rim_leaves"] = int(_m2_last_refinement_stats.get("caldera_outer_rim_leaves", 0)) + caldera_outer_leaves
+	var m2_by_ring: Dictionary = _m2_last_refinement_stats.get("by_ring", {}) as Dictionary
+	m2_by_ring["ring_%d" % ridx] = {
+		"leaf_count": final_leaves.size(),
+		"splits": refined_splits,
+		"caldera_inner_rim_leaves": caldera_inner_leaves,
+		"caldera_outer_rim_leaves": caldera_outer_leaves,
+	}
+	_m2_last_refinement_stats["by_ring"] = m2_by_ring
 
 	_v5_last_refined_cells_by_ring["ring_%d" % ridx] = {
 		"leaf_count": final_leaves.size(),
 		"splits": refined_splits,
 		"min_step_m": min_step,
 		"base_step_m": base_step,
+		"caldera_inner_rim_leaves": caldera_inner_leaves,
+		"caldera_outer_rim_leaves": caldera_outer_leaves,
 	}
 
 	# 4. Emit crack-free triangulated mesh with deduplicated vertices, area-weighted normals,
-	#    raw geological colors (ZERO baked vertex fog!), edge-midpoint fans, boundary skirts,
-	#    and horizon bay water.
+	#    raw geological colors (ZERO baked vertex fog!), CUSTOM0/CUSTOM1 lithology channels,
+	#    edge-midpoint fans, boundary skirts, and horizon bay water.
 	var positions: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
+	var custom0: PackedFloat32Array = PackedFloat32Array()
+	var custom1: PackedFloat32Array = PackedFloat32Array()
 	var vert_liths: PackedInt32Array = PackedInt32Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var vert_map: Dictionary = {}
@@ -3489,6 +3776,8 @@ func _build_v5_ring_quadtree(
 		ti += 3
 
 	var surf_vert_n: int = positions.size()
+	custom0.resize(surf_vert_n * 4)
+	custom1.resize(surf_vert_n * 4)
 	for vi: int in range(surf_vert_n):
 		var n_acc: Vector3 = normals[vi]
 		var nrm: Vector3 = n_acc.normalized() if n_acc.length_squared() > 1e-8 else Vector3.UP
@@ -3497,13 +3786,31 @@ func _build_v5_ring_quadtree(
 		normals[vi] = nrm
 		var vp: Vector3 = positions[vi]
 		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.08)
-		colors[vi] = _compute_v5_geological_color(ax + vp.x, vp.y, az + vp.z, nrm, vert_liths[vi], slope_grad)
+		var lith_i: int = clampi(vert_liths[vi], 0, 7)
+		var gcol: Color = _compute_v5_geological_color(ax + vp.x, vp.y, az + vp.z, nrm, lith_i, slope_grad)
+		colors[vi] = gcol
+		var wet_v: float = clampf(1.0 - _v5_smootherstep(0.0, 9.0, vp.y), 0.0, 1.0)
+		var slope_norm: float = clampf(1.0 - nrm.y, 0.0, 1.0)
+		var soil_d: float = clampf(1.0 - slope_norm * 1.4 - _v5_smootherstep(140.0, 240.0, vp.y) * 0.7, 0.0, 1.0)
+		var w_snow: float = clampf(gcol.a, 0.0, 1.0)
+		var w_rock: float = clampf(_v5_smootherstep(0.32, 0.74, slope_grad) + _v5_smootherstep(155.0, 245.0, vp.y) * 0.65, 0.0, 1.0) * (1.0 - w_snow)
+		var w_grass: float = clampf((1.0 - w_rock - w_snow) * _v5_smootherstep(3.0, 16.0, vp.y), 0.0, 1.0)
+		var w_moss: float = clampf(w_grass * 0.25 * (0.4 + 0.6 * wet_v), 0.0, 1.0)
+		var c_base: int = vi * 4
+		custom0[c_base + 0] = float(lith_i) / 7.0
+		custom0[c_base + 1] = wet_v
+		custom0[c_base + 2] = slope_norm
+		custom0[c_base + 3] = soil_d
+		custom1[c_base + 0] = w_grass
+		custom1[c_base + 1] = w_rock
+		custom1[c_base + 2] = w_moss
+		custom1[c_base + 3] = w_snow
 
 	# 6. Emit downward stitch skirts along exposed boundaries/cutouts within strict triangle budget
 	for si: int in range(skirt_va.size()):
 		if indices.size() + 6 > max_tri_indices:
 			break
-		_append_v5_skirt_quad(skirt_va[si], skirt_vb[si], skirt_nrm[si], skirt_drop, positions, normals, colors, indices)
+		_append_v5_skirt_quad(skirt_va[si], skirt_vb[si], skirt_nrm[si], skirt_drop, positions, normals, colors, custom0, custom1, indices)
 
 	return {
 		"ok": not positions.is_empty() and not indices.is_empty(),
@@ -3517,6 +3824,8 @@ func _build_v5_ring_quadtree(
 		"positions": positions,
 		"normals": normals,
 		"colors": colors,
+		"custom0": custom0,
+		"custom1": custom1,
 		"indices": indices,
 		"water_positions": w_positions,
 		"water_normals": w_normals,
@@ -3534,11 +3843,13 @@ func _prepare_surface_arrays(data: Dictionary, ridx: int) -> void:
 	var positions: PackedVector3Array = data.positions
 	var normals: PackedVector3Array = data.normals
 	var colors: PackedColorArray = data.colors
+	var custom0: PackedFloat32Array = data.get("custom0", PackedFloat32Array()) as PackedFloat32Array
+	var custom1: PackedFloat32Array = data.get("custom1", PackedFloat32Array()) as PackedFloat32Array
 	var ax: float = data.get("snapped_anchor_x", _last_camera_pos.x)
 	var az: float = data.get("snapped_anchor_z", _last_camera_pos.z)
 	if ridx <= 2:
 		data["forest"] = _prepare_forest_instances(positions, normals, colors, ax, az, ridx)
-	var smooth := _apply_v07_hard_edge_strata_normals(positions, normals, colors, data.indices, ax, az, ridx)
+	var smooth := _apply_v07_hard_edge_strata_normals(positions, normals, colors, data.indices, ax, az, ridx, custom0, custom1)
 	data.merge(smooth, true)
 	data["vertex_count"] = smooth.positions.size()
 
@@ -3585,8 +3896,18 @@ func _instantiate_v5_ring_off_tree(
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_INDEX] = indices
+		var surface_flags: int = 0
+		var custom0: PackedFloat32Array = mesh_data.get("custom0", PackedFloat32Array()) as PackedFloat32Array
+		var custom1: PackedFloat32Array = mesh_data.get("custom1", PackedFloat32Array()) as PackedFloat32Array
+		if custom0.size() == positions.size() * 4 and custom1.size() == positions.size() * 4:
+			arrays[Mesh.ARRAY_CUSTOM0] = custom0
+			arrays[Mesh.ARRAY_CUSTOM1] = custom1
+			surface_flags = (
+				(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+			)
 		var amesh: ArrayMesh = ArrayMesh.new()
-		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
 		amesh.surface_set_material(0, _v5_aerial_material if _v5_aerial_material != null else _terrain_material)
 		terrain_inst.mesh = amesh
 	terrain_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3653,6 +3974,7 @@ func _eval_v5_cell_screen_error(
 	cell_step: float,
 	min_step: float,
 	hole_r: float,
+	outer_m: float,
 	apply_cutout: bool,
 	camera_pos: Vector3,
 	proj_factor: float,
@@ -3685,45 +4007,109 @@ func _eval_v5_cell_screen_error(
 	var dh_e: float = absf(he - (h10 + h11) * 0.5)
 	var dh_curv: float = maxf(dh_mid, maxf(maxf(dh_n, dh_s), maxf(dh_w, dh_e)))
 
-	var min_h: float = minf(minf(minf(h00, h10), minf(h11, h01)), hcc)
-	var max_h: float = maxf(maxf(maxf(h00, h10), maxf(h11, h01)), hcc)
+	# M2-04: Second-order principal curvature, convex ridge/caldera crest protrusion, and concave channel depth.
+	var curv_x: float = absf(0.5 * (hw + he) - hcc)
+	var curv_z: float = absf(0.5 * (hn + hs) - hcc)
+	var curv_d1: float = absf(0.5 * (h00 + h11) - hcc)
+	var curv_d2: float = absf(0.5 * (h10 + h01) - hcc)
+	var principal_curv: float = maxf(maxf(curv_x, curv_z), maxf(curv_d1, curv_d2))
+	var crest_tip: float = maxf(
+		maxf(hn - maxf(h00, h10), hs - maxf(h01, h11)),
+		maxf(maxf(hw - maxf(h00, h01), he - maxf(h10, h11)), maxf(hcc - maxf(hw, he), hcc - maxf(hn, hs)))
+	)
+	crest_tip = maxf(crest_tip, 0.0)
+	var trough_depth: float = maxf(maxf(minf(hw, he) - hcc, minf(hn, hs) - hcc), 0.0)
+
+	var min_h: float = minf(minf(minf(h00, h10), minf(h11, h01)), minf(hcc, minf(minf(hn, hs), minf(hw, he))))
+	var max_h: float = maxf(maxf(maxf(h00, h10), maxf(h11, h01)), maxf(hcc, maxf(maxf(hn, hs), maxf(hw, he))))
 	var relief_span: float = max_h - min_h
 
-	# Pure open ocean floor stays ultra-coarse (saves thousands of triangles for alpine crests!)
+	# Pure open ocean floor stays ultra-coarse (saves thousands of triangles for alpine crests & calderas!)
 	if max_h < -2.0 and relief_span < 2.5 and lvl >= 1:
 		return 0.1
 
-	# Prioritize sharp ridges, alpine summits, valley troughs, and coastal cliffs
-	var dh_eff: float = dh_curv + relief_span * 0.16
-	if min_h < 2.5 and max_h > -1.0:
-		# Coastline / sea-cliff crossing boost
-		dh_eff = maxf(dh_eff, relief_span * 0.35 + 2.2)
-	if max_h > 220.0:
-		# High alpine crest silhouette priority
-		dh_eff *= 1.45
-
 	var lx0: float = float(gx0) * min_step
 	var lz0: float = float(gz0) * min_step
+	var lx1: float = lx0 + cell_step
+	var lz1: float = lz0 + cell_step
 	var lxc: float = lx0 + cell_step * 0.5
 	var lzc: float = lz0 + cell_step * 0.5
+	var wx0: float = ax + lx0
+	var wz0: float = az + lz0
+	var wx1: float = ax + lx1
+	var wz1: float = az + lz1
 	var wx_c: float = ax + lxc
 	var wz_c: float = az + lzc
 	var dx: float = wx_c - camera_pos.x
+	var dy: float = hcc - camera_pos.y
 	var dz: float = wz_c - camera_pos.z
-	var dist: float = maxf(sqrt(dx * dx + dz * dz), cell_step)
+	var dist: float = maxf(sqrt(dx * dx + dy * dy + dz * dz), cell_step)
 
-	# Exact Astra Section 6.1 screen-projection error: E_px = (dH * H_screen) / (2 * D * tan(FOV_y / 2))
-	var e_px: float = (dh_eff * proj_factor) / dist
+	# Grazing silhouette factor (preserves distant mountain and caldera rim skylines)
+	var dh_dx: float = ((h10 + h11) - (h00 + h01)) / maxf(2.0 * cell_step, 1.0)
+	var dh_dz: float = ((h01 + h11) - (h00 + h10)) / maxf(2.0 * cell_step, 1.0)
+	var inv_n: float = 1.0 / sqrt(dh_dx * dh_dx + 1.0 + dh_dz * dh_dz)
+	var ndotv: float = ((-dh_dx * inv_n) * (-dx / dist)) + (inv_n * (-dy / dist)) + ((-dh_dz * inv_n) * (-dz / dist))
+	var grazing_boost: float = 1.45 if absf(ndotv) < 0.28 else (1.16 if absf(ndotv) < 0.52 else 1.0)
 
-	# Force crisp refinement along inner Ring hole rim and active city cutout edges up to base_level
+	var max_slope: float = maxf(relief_span / maxf(cell_step, 1.0), maxf(absf(he - hw), absf(hs - hn)) / maxf(cell_step, 1.0))
+
+	# Combine geometric error, ridge/caldera curvature, steep cliff crests, and shoreline/riverbank importance
+	var dh_eff: float = dh_curv + (principal_curv * 0.65 + crest_tip * 0.95 + trough_depth * 0.35) * grazing_boost + relief_span * 0.14
+	var feature_weight: float = 1.0
+	var force_floor_px: float = 0.0
+
+	if min_h < 2.2 and max_h > -1.2:
+		# Coastline / sea-cliff crossing boost
+		dh_eff = maxf(dh_eff, relief_span * 0.35 + 2.2)
+		feature_weight = maxf(feature_weight, 1.95)
+	if trough_depth >= 1.5 and min_h > 0.0 and min_h < 140.0:
+		# Incised riverbank / drainage valley preservation
+		feature_weight = maxf(feature_weight, 1.65)
+	if max_slope >= 0.65 and (principal_curv >= 1.0 or crest_tip >= 0.7):
+		# Steep cliff crest & strata escarpment preservation
+		feature_weight = maxf(feature_weight, 2.05)
+	if max_h > 220.0:
+		# High alpine crest silhouette priority
+		feature_weight = maxf(feature_weight, 1.55)
+
+	# Authoritative 7-family landform feature importance (explicitly protecting BOTH inner and outer caldera rims!)
+	if not _m2_landforms.is_empty():
+		for fm: Dictionary in _m2_landforms:
+			var fcx: float = float(fm["cx"])
+			var fcz: float = float(fm["cz"])
+			var fr: float = float(fm["radius_m"])
+			var adx: float = maxf(maxf(wx0 - fcx, fcx - wx1), 0.0)
+			var adz: float = maxf(maxf(wz0 - fcz, fcz - wz1), 0.0)
+			if adx * adx + adz * adz > fr * fr:
+				continue
+			var fgen: String = str(fm["generator"])
+			if fgen == "volcanic":
+				var rzone: int = _classify_m2_caldera_rim_zone(wx0, wz0, wx1, wz1, fm)
+				if rzone > 0:
+					feature_weight = maxf(feature_weight, 2.95 if rzone <= 2 else 2.55)
+					var rim_w_m: float = maxf(float(fm["rim_width_m"]), float(fm["diameter_m"]) * 0.04)
+					if cell_step > maxf(rim_w_m * 0.60, min_step):
+						force_floor_px = maxf(force_floor_px, 14.0 - float(lvl) * 1.5)
+					continue
+			feature_weight = maxf(feature_weight, _m2_landform_feature_weight(fgen))
+			if cell_step > maxf(float(fm["diameter_m"]) / 14.0, min_step):
+				force_floor_px = maxf(force_floor_px, 10.0 - float(lvl) * 1.2)
+
+	# Exact Astra Section 6.1 screen-projection error weighted by curvature & landform importance
+	var e_px: float = ((dh_eff * proj_factor) / dist) * feature_weight
+	if force_floor_px > 0.0:
+		e_px = maxf(e_px, force_floor_px)
+
+	# Force shared boundary edge-sampling resolution along inner Ring hole, outer Ring seam, and city cutout edges up to base_level
 	if lvl < base_level:
-		var lx1: float = lx0 + cell_step
-		var lz1: float = lz0 + cell_step
 		var min_abs_cheb: float = maxf(minf(absf(lx0), absf(lx1)), minf(absf(lz0), absf(lz1)))
 		var max_abs_cheb: float = maxf(maxf(absf(lx0), absf(lx1)), maxf(absf(lz0), absf(lz1)))
 		if hole_r > 0.0 and min_abs_cheb < hole_r and max_abs_cheb >= hole_r:
 			e_px = maxf(e_px, 18.0 - float(lvl) * 2.0)
-		elif apply_cutout and _box_overlaps_city_cutout(ax + lx0, az + lz0, ax + lx1, az + lz1):
+		elif min_abs_cheb <= outer_m and max_abs_cheb >= outer_m - cell_step:
+			e_px = maxf(e_px, 14.0 - float(lvl) * 1.8)
+		elif apply_cutout and _box_overlaps_city_cutout(wx0, wz0, wx1, wz1):
 			e_px = maxf(e_px, 16.0 - float(lvl) * 2.0)
 
 	return e_px
@@ -3825,6 +4211,8 @@ func _append_v5_skirt_quad(
 	positions: PackedVector3Array,
 	normals: PackedVector3Array,
 	colors: PackedColorArray,
+	custom0: PackedFloat32Array,
+	custom1: PackedFloat32Array,
 	indices: PackedInt32Array
 ) -> void:
 	var pa: Vector3 = positions[va]
@@ -3844,6 +4232,18 @@ func _append_v5_skirt_quad(
 	colors.append(Color(cb.r * 0.86, cb.g * 0.86, cb.b * 0.86, cb.a))
 	colors.append(Color(cb.r * 0.78, cb.g * 0.78, cb.b * 0.78, cb.a))
 	colors.append(Color(ca.r * 0.78, ca.g * 0.78, ca.b * 0.78, ca.a))
+	if custom0.size() >= (maxi(va, vb) + 1) * 4 and custom1.size() >= (maxi(va, vb) + 1) * 4:
+		var a4: int = va * 4
+		var b4: int = vb * 4
+		for src4: int in [a4, b4, b4, a4]:
+			custom0.append(custom0[src4 + 0])
+			custom0.append(custom0[src4 + 1])
+			custom0.append(custom0[src4 + 2])
+			custom0.append(custom0[src4 + 3])
+			custom1.append(custom1[src4 + 0])
+			custom1.append(custom1[src4 + 1])
+			custom1.append(custom1[src4 + 2])
+			custom1.append(custom1[src4 + 3])
 	indices.append(base)
 	indices.append(base + 3)
 	indices.append(base + 2)
@@ -4202,18 +4602,23 @@ func _apply_v07_hard_edge_strata_normals(
 	indices: PackedInt32Array,
 	ax: float,
 	az: float,
-	ridx: int
+	ridx: int,
+	custom0: PackedFloat32Array = PackedFloat32Array(),
+	custom1: PackedFloat32Array = PackedFloat32Array()
 ) -> Dictionary:
 	var out_pos: PackedVector3Array = positions.duplicate()
 	var out_nrm: PackedVector3Array = normals.duplicate()
 	var out_col: PackedColorArray = colors.duplicate()
 	var out_idx: PackedInt32Array = indices.duplicate()
+	var out_c0: PackedFloat32Array = custom0.duplicate()
+	var out_c1: PackedFloat32Array = custom1.duplicate()
 
 	var n_verts: int = out_pos.size()
 	var has_nrm: bool = out_nrm.size() == n_verts
 	var has_col: bool = out_col.size() == n_verts
+	var has_custom: bool = out_c0.size() == n_verts * 4 and out_c1.size() == n_verts * 4
 	if not has_nrm or not has_col or out_idx.size() < 3:
-		return {"positions": out_pos, "normals": out_nrm, "colors": out_col, "indices": out_idx}
+		return {"positions": out_pos, "normals": out_nrm, "colors": out_col, "custom0": out_c0, "custom1": out_c1, "indices": out_idx}
 
 	var hard_rock_tris: int = 0
 	var smooth_snow_tris: int = 0
@@ -4289,6 +4694,17 @@ func _apply_v07_hard_edge_strata_normals(
 			out_col.append(c0)
 			out_col.append(c1)
 			out_col.append(c2)
+			if has_custom:
+				for src_vi: int in [i0, i1, i2]:
+					var s4: int = src_vi * 4
+					out_c0.append(out_c0[s4 + 0])
+					out_c0.append(out_c0[s4 + 1])
+					out_c0.append(out_c0[s4 + 2])
+					out_c0.append(out_c0[s4 + 3])
+					out_c1.append(out_c1[s4 + 0])
+					out_c1.append(out_c1[s4 + 1])
+					out_c1.append(out_c1[s4 + 2])
+					out_c1.append(out_c1[s4 + 3])
 			out_idx[ti] = base_v
 			out_idx[ti + 1] = base_v + 1
 			out_idx[ti + 2] = base_v + 2
@@ -4323,8 +4739,120 @@ func _apply_v07_hard_edge_strata_normals(
 		"positions": out_pos,
 		"normals": out_nrm,
 		"colors": out_col,
+		"custom0": out_c0,
+		"custom1": out_c1,
 		"indices": out_idx,
 	}
+
+
+func _load_m2_landform_features(options: Dictionary) -> void:
+	_m2_landforms.clear()
+	var explicit_v: Variant = options.get("landform_features", null)
+	if explicit_v is Array and not (explicit_v as Array).is_empty():
+		set_landform_features(explicit_v as Array)
+		return
+	if _r6_landforms_enabled and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_landforms_r6"):
+		var world_rect := Rect2(-10000.0, -10000.0, 20000.0, 20000.0)
+		var atlas: Dictionary = _read_json_file("res://data/world_atlas_v1.json")
+		var b_v: Variant = atlas.get("bounds", null)
+		if b_v is Array and (b_v as Array).size() >= 4:
+			var ba: Array = b_v as Array
+			world_rect = Rect2(float(ba[0]), float(ba[1]), float(ba[2]) - float(ba[0]), float(ba[3]) - float(ba[1]))
+		var reg: Dictionary = _world_gen_node.call("get_landforms_r6", world_rect) as Dictionary
+		if bool(reg.get("ok", false)):
+			var insts: Variant = reg.get("instances", [])
+			if insts is Array:
+				set_landform_features(insts as Array)
+
+
+func _normalize_m2_landform_dict(raw: Dictionary) -> Dictionary:
+	var gen: String = str(raw.get("generator", "")).to_lower()
+	if gen.is_empty():
+		return {}
+	var diam: float = float(raw.get("diameter_m", 0.0))
+	if diam < 30.0:
+		return {}
+	var cx: float = 0.0
+	var cz: float = 0.0
+	var c_v: Variant = raw.get("center_xz", raw.get("center_xz_m", null))
+	if c_v is Vector2:
+		cx = (c_v as Vector2).x
+		cz = (c_v as Vector2).y
+	elif c_v is Array and (c_v as Array).size() >= 2:
+		var ca: Array = c_v as Array
+		cx = float(ca[0])
+		cz = float(ca[1])
+	else:
+		cx = float(raw.get("cx", 0.0))
+		cz = float(raw.get("cz", 0.0))
+	var radius_m: float = diam * 0.5
+	var inner_frac: float = clampf(float(raw.get("caldera_inner_radius_frac", 0.24 if gen == "volcanic" else 0.0)), 0.0, 0.75)
+	var outer_frac: float = clampf(float(raw.get("caldera_outer_radius_frac", 0.35 if gen == "volcanic" else 0.0)), inner_frac, 0.90)
+	var rim_w_m: float = maxf((outer_frac - inner_frac) * radius_m, diam * 0.03) if gen == "volcanic" else 0.0
+	return {
+		"id": str(raw.get("id", "landform")),
+		"generator": gen,
+		"cx": cx,
+		"cz": cz,
+		"diameter_m": diam,
+		"radius_m": radius_m,
+		"caldera_inner_radius_frac": inner_frac,
+		"caldera_outer_radius_frac": outer_frac,
+		"rim_width_m": rim_w_m,
+	}
+
+
+## Returns 0 (outside rim), 1 (inner caldera rim), 2 (outer caldera rim), or 3 (rim plateau).
+func _classify_m2_caldera_rim_zone(x0: float, z0: float, x1: float, z1: float, fm: Dictionary) -> int:
+	var r: float = float(fm.get("radius_m", 0.0))
+	if r <= 1.0:
+		return 0
+	var r_inner: float = r * float(fm.get("caldera_inner_radius_frac", 0.24))
+	var r_outer: float = r * float(fm.get("caldera_outer_radius_frac", 0.35))
+	if r_outer <= r_inner:
+		return 0
+	var fcx: float = float(fm["cx"])
+	var fcz: float = float(fm["cz"])
+	var dx_min: float = maxf(maxf(x0 - fcx, fcx - x1), 0.0)
+	var dz_min: float = maxf(maxf(z0 - fcz, fcz - z1), 0.0)
+	var min_d: float = sqrt(dx_min * dx_min + dz_min * dz_min)
+	var dx_max: float = maxf(absf(x0 - fcx), absf(x1 - fcx))
+	var dz_max: float = maxf(absf(z0 - fcz), absf(z1 - fcz))
+	var max_d: float = sqrt(dx_max * dx_max + dz_max * dz_max)
+	var step_diag: float = sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0))
+	var pad: float = maxf(0.35 * step_diag, 0.025 * r)
+	var hit_in: bool = min_d <= r_inner + pad and max_d >= maxf(r_inner - pad, 0.0)
+	var hit_out: bool = min_d <= r_outer + pad and max_d >= maxf(r_outer - pad, 0.0)
+	if hit_in and hit_out:
+		var mid_d: float = Vector2(0.5 * (x0 + x1) - fcx, 0.5 * (z0 + z1) - fcz).length()
+		return 1 if absf(mid_d - r_inner) <= absf(mid_d - r_outer) else 2
+	if hit_in:
+		return 1
+	if hit_out:
+		return 2
+	if min_d >= r_inner and max_d <= r_outer:
+		return 3
+	return 0
+
+
+func _m2_landform_feature_weight(generator: String) -> float:
+	match generator:
+		"volcanic":
+			return 2.45
+		"impact":
+			return 2.25
+		"coastal":
+			return 2.20
+		"karst":
+			return 2.10
+		"erosion":
+			return 2.00
+		"glacial":
+			return 1.95
+		"hydrothermal":
+			return 1.85
+		_:
+			return 1.0
 
 
 func _stable_species_code_v07(species_id: String) -> int:

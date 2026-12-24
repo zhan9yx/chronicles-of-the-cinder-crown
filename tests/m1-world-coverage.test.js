@@ -42,11 +42,11 @@ test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes',
   assert.equal(report.stages.registered, 2934);
   assert.equal(report.stages.reviewed, 2674);
   assert.equal(report.stages.worldPoolPresent, 2934);
-  assert.equal(report.stages.consumptionContractReady, 2932);
-  // In an empty catalog dir: 90 landform_recipe + 149 non-physical + 2 calibration_only = 241
-  assert.equal(report.stages.compiled, 241);
-  assert.equal(report.stages.runtime_resolvable, 241);
-  assert.equal(report.stages.composed_or_consumed, 241);
+  assert.equal(report.stages.consumptionContractReady, 2934);
+  // In an empty catalog dir: 90 landform_recipe + 149 non-physical + 4 calibration_only = 243
+  assert.equal(report.stages.compiled, 243);
+  assert.equal(report.stages.runtime_resolvable, 243);
+  assert.equal(report.stages.composed_or_consumed, 243);
 
   const expectedRoutes = {
     world_glb: 2691,
@@ -58,10 +58,13 @@ test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes',
     story_data: 72,
     avatar_expression: 17,
     wardrobe_ui: 4,
-    calibration_only: 2,
-    quality_blocked: 2,
+    calibration_only: 4,
   };
-  assert.deepEqual(Object.keys(report.byRoute).sort(), [...VALID_WORLD_BAKE_ROUTES].sort());
+  for (const route of Object.keys(report.byRoute)) {
+    assert.ok(VALID_WORLD_BAKE_ROUTES.includes(route), `unexpected route ${route}`);
+  }
+  assert.deepEqual(Object.keys(report.byRoute).sort(), Object.keys(expectedRoutes).sort());
+  assert.equal(report.byRoute.quality_blocked?.total ?? 0, 0);
   let routeSum = 0;
   for (const [route, expectedTotal] of Object.entries(expectedRoutes)) {
     assert.equal(report.byRoute[route].total, expectedTotal, `route ${route} total mismatch`);
@@ -71,8 +74,8 @@ test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes',
 
   const consumptionSum = Object.values(report.byConsumptionPath).reduce((acc, row) => acc + row.total, 0);
   assert.equal(consumptionSum, 2934);
-  assert.equal(report.byConsumptionPath.calibration_exempt.total, 2);
-  assert.equal(report.byConsumptionPath.quality_blocked.total, 2);
+  assert.equal(report.byConsumptionPath.calibration_exempt.total, 4);
+  assert.equal(report.byConsumptionPath.quality_blocked?.total ?? 0, 0);
   assert.equal(report.byConsumptionPath.armory_equip.total, 190);
   assert.equal(report.byConsumptionPath.wardrobe_runtime.total, 287);
   assert.equal(report.byConsumptionPath.dining_recipe.total, 182);
@@ -185,9 +188,9 @@ test('incremental --missing --limit 2 bakes real GLBs to temp dir and updates 5-
   // 5-stage coverage reflects the 2 newly compiled + runtime_resolvable + composed_or_consumed assets
   const cov = buildWorldCoverageReport({ registry, catalogDir: outDir });
   assert.equal(cov.ok, true);
-  assert.equal(cov.stages.compiled, 243);
-  assert.equal(cov.stages.runtime_resolvable, 243);
-  assert.equal(cov.stages.composed_or_consumed, 243);
+  assert.equal(cov.stages.compiled, 245);
+  assert.equal(cov.stages.runtime_resolvable, 245);
+  assert.equal(cov.stages.composed_or_consumed, 245);
   assert.equal(cov.byRoute.world_glb.compiled, 2);
   const lantern = cov.entries.find(e => e.assetId === 'pi_item_lantern_small');
   assert.equal(lantern.stages.compiled, true);

@@ -364,7 +364,7 @@ function buildCrimsonBrickShellAndAlchemyWindows(g, glassRaw, clothRaw) {
     box(g, lx - 1, lx + 1, FLOOR1_Y + 26, FLOOR1_Y + 32, PLAN_D + 2, PLAN_D + 4, PAL.lanternGlow, MAT_LAMP);
     box(g, lx - 2, lx + 2, FLOOR1_Y + 33, FLOOR1_Y + 34, PLAN_D + 1, PLAN_D + 5, PAL.iron, MAT_METAL);
     box(g, lx - 2, lx + 2, FLOOR1_Y + 24, FLOOR1_Y + 25, PLAN_D + 1, PLAN_D + 5, PAL.iron, MAT_METAL);
-    glassRaw.push({ gx: lx, gy: FLOOR1_Y + 29, gz: PLAN_D + 4.5, rot: [0, 0, 0], size: [0.25, 0.375], tint: 0xff9633 });
+    glassRaw.push({ gx: lx, gy: FLOOR1_Y + 29, gz: PLAN_D + 6.5, rot: [0, 0, 0], size: [0.25, 0.375], tint: 0xff9633 });
   }
 
   // 2. Cantilevered 2F Reagent Loft Deck & Black-Iron Corbel Brackets
@@ -513,9 +513,14 @@ function buildCrimsonBrickShellAndAlchemyWindows(g, glassRaw, clothRaw) {
     { gx: 154, gy: FLOOR1_Y + 42, gz: PLAN_D + 5, rot: [0, 0, 0], size: [1.375, 0.5625], tint: PAL.parchmentGold },
     { gx: PLAN_MID - 24, gy: LOFT_Y + 16, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.625, 1.875], tint: PAL.crimsonBanner },
     { gx: PLAN_MID + 24, gy: LOFT_Y + 16, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.625, 1.875], tint: PAL.parchmentGold },
-    { gx: PLAN_B + 13, gy: FLOOR1_Y + 28, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [1.5, 0.625], tint: PAL.crimsonBanner },
-    { gx: CONDENSER_BASIN.x0 - 1, gy: CONDENSER_BASIN.rimY + 16, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [1.375, 0.625], tint: PAL.crimsonBanner },
+    { gx: PLAN_B + 9, gy: FLOOR1_Y + 22, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [1.5, 0.625], tint: PAL.crimsonBanner },
+    { gx: CONDENSER_BASIN.x0, gy: CONDENSER_BASIN.rimY + 12, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [1.375, 0.625], tint: PAL.crimsonBanner },
   ];
+  // Mounting bars for east & west awnings so cloth top pins rest on solid voxels
+  box(g, PLAN_B + 7, PLAN_B + 11, FLOOR1_Y + 25, FLOOR1_Y + 29, PLAN_ZMID - 13, PLAN_ZMID + 13, PAL.timberIron);
+  box(g, CONDENSER_BASIN.x0 - 2, CONDENSER_BASIN.x0 + 2, CONDENSER_BASIN.rimY + 15, CONDENSER_BASIN.rimY + 19, PLAN_ZMID - 12, PLAN_ZMID + 12, PAL.timberIron);
+  box(g, PLAN_B + 8, PLAN_B + 10, FLOOR1_Y + 26, FLOOR1_Y + 28, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.brassTrim);
+  box(g, CONDENSER_BASIN.x0 - 1, CONDENSER_BASIN.x0 + 1, CONDENSER_BASIN.rimY + 16, CONDENSER_BASIN.rimY + 18, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.brassTrim);
   for (const c of cloths) clothRaw.push(c);
 }
 
@@ -707,6 +712,50 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   h.object3D.bounds = h.bounds;
 
   h.paletteAccentHex = shadeColorHex(PAL.wallPrimary, 0.94);
+
+  if (Array.isArray(h.clothParts) && h.clothParts.length && Array.isArray(h.object3D?.buffers)) {
+    const invVs = 1 / VS;
+    const solidPts = [];
+    for (const buf of h.object3D.buffers) {
+      if (!buf || /(?:glass|water|cloth|banner|translucent)/i.test(String(buf.materialKey || ''))) continue;
+      const p = buf.positions;
+      if (!p) continue;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        solidPts.push([p[i], p[i + 1], p[i + 2]]);
+      }
+    }
+    if (solidPts.length) {
+      h.clothParts = h.clothParts.map((cp) => {
+        const [px, py, pz] = cp.position;
+        const [, ch] = cp.size;
+        const qy = py + ch * 0.5;
+        let bestD2 = Infinity;
+        let bestPt = null;
+        for (let i = 0; i < solidPts.length; i += 1) {
+          const sp = solidPts[i];
+          const dx = sp[0] - px;
+          const dy = sp[1] - qy;
+          const dz = sp[2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPt = sp;
+          }
+        }
+        if (bestPt && Math.sqrt(bestD2) * invVs > 1.25) {
+          return Object.freeze({
+            ...cp,
+            position: Object.freeze([
+              +bestPt[0].toFixed(4),
+              +(bestPt[1] - ch * 0.5).toFixed(4),
+              +bestPt[2].toFixed(4),
+            ]),
+          });
+        }
+        return cp;
+      });
+    }
+  }
 
   return h;
 }

@@ -105,15 +105,15 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.02,
     "pupilShape": "Compound",
-    "irisHex": "#56f59a",
-    "eyelidHex": "#23254a",
+    "irisHex": "#7dffcf",
+    "eyelidHex": "#4b4f82",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#56f59a",
-      "catchlightHex": "#eef6ff",
+      "ringHex": "#7dffcf",
+      "catchlightHex": "#ffffff",
       "maxPupilFillRatio": 0.6
     }
   },
@@ -144,15 +144,15 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.02,
     "pupilShape": "Compound",
-    "irisHex": "#56f59a",
-    "eyelidHex": "#23254a",
+    "irisHex": "#7dffcf",
+    "eyelidHex": "#4b4f82",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#56f59a",
-      "catchlightHex": "#eef6ff",
+      "ringHex": "#7dffcf",
+      "catchlightHex": "#ffffff",
       "maxPupilFillRatio": 0.6
     }
   }
@@ -587,7 +587,7 @@ function sculptorWithHeadMat(r) {
         }
         for (let _ex = 2; _ex <= 5; _ex++) {
           for (let _ez = 28; _ez <= 31; _ez++) {
-            point(_es * _ex, 23, _ez, 0x23254a, 'eyelid_skin');
+            point(_es * _ex, 23, _ez, 0x4b4f82, 'eyelid_skin');
           }
         }
       }
@@ -596,23 +596,24 @@ function sculptorWithHeadMat(r) {
       // Orbital chitin brow/socket rim ('eyelid_skin') & 8 glowing ocelli ('eye_cornea')
       for (let z = 28; z <= 31; z++) {
         for (let dx = 1; dx <= 5; dx++) {
-          point(sx * dx, 23, z, CHITIN_INDIGO(sx * dx, 23, z), 'eyelid_skin');
+          point(sx * dx, 23, z, dx % 2 === 0 ? 0x4b4f82 : CHITIN_INDIGO(sx * dx, 23, z), 'eyelid_skin');
         }
       }
       // Wave-16C: TRUE 8 glossy obsidian arachnid ocelli (ZERO horizontal bars)
       const ocelliSpec = [
-        { x: 1.5, y: 20.5, z: 31, glint: EYE_CORE },
-        { x: 3.5, y: 20.5, z: 30, glint: EYE_GLOW },
-        { x: 2.5, y: 22.5, z: 29, glint: VENOM_EMERALD },
-        { x: 5.0, y: 21.5, z: 28, glint: EYE_GLOW },
+        { x: 1.5, y: 20.5, z: 31, glint: 0xffffff },
+        { x: 3.5, y: 20.5, z: 30, glint: 0x7dffcf },
+        { x: 2.5, y: 22.5, z: 29, glint: 0x56f59a },
+        { x: 5.0, y: 21.5, z: 28, glint: 0x7dffcf },
       ];
       for (const oc of ocelliSpec) {
         const ox = Math.round(sx * oc.x);
         const oy = Math.round(oc.y);
         const oz = Math.round(oc.z);
         point(ox, oy, oz - 1, 0x090b10, 'eyelid_skin');
-        point(ox, oy, oz, 0x07090e, 'eye_cornea');
+        point(ox, oy, oz, 0x0f191a, 'eye_cornea');
         point(ox, oy, oz + 1, oc.glint, 'eye_cornea');
+        point(ox, oy + 1, oz + 1, oc.glint, 'eye_cornea');
       }
       // Sculpted lateral prosoma bioluminescent rim crest via sweepTransportTube
       __w16cSweep(point, [

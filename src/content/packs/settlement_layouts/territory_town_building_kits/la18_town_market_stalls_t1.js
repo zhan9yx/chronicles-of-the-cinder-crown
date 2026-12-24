@@ -171,7 +171,7 @@ function addClothBolt(g, x0, y0, z0, lenX, lenZ, col) {
   g.box(x0, y0, z0, x0 + lenX, y0 + 3, z0 + lenZ, col);
 }
 
-function addHangingLantern(g, panes, cx, yTop, cz, P) {
+function addHangingLantern(g, panes, cx, yTop, cz, P, sideSign = 1) {
   // Forged iron chain + lantern cap + warm glowing amber core + 2 crossed glass panes
   g.box(cx, yTop - 3, cz, cx, yTop, cz, P.ironDark, MAT_METAL);
   g.box(cx - 2, yTop - 5, cz - 2, cx + 2, yTop - 4, cz + 2, P.ironDark, MAT_METAL);
@@ -184,8 +184,8 @@ function addHangingLantern(g, panes, cx, yTop, cz, P) {
   g.box(cx + 2, yTop - 10, cz + 2, cx + 2, yTop - 6, cz + 2, P.ironMid, MAT_METAL);
 
   panes.push(
-    { gx: cx, gy: yTop - 8, gz: cz + 2.2, rot: [0, 0, 0], size: [0.25, 0.3125], tint: 0xffd27a },
-    { gx: cx + 2.2, gy: yTop - 8, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.25, 0.3125], tint: 0xffd27a },
+    { gx: cx, gy: yTop - 8, gz: cz + 5.2, rot: [0, 0, 0], size: [0.25, 0.3125], tint: 0xffd27a },
+    { gx: cx + 5.2 * sideSign, gy: yTop - 8, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.25, 0.3125], tint: 0xffd27a },
   );
 }
 
@@ -503,13 +503,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   addKneeBrace(g, mid + WALK_HALF - 1, archTopY - 8, d + 1, mid + WALK_HALF - 9, archTopY, d + 1, P.oakMid);
   // Hanging night lanterns under South entrance arch & main stall corners
   addHangingLantern(g, panes, mid - 12, archTopY, d + 1, P);
-  addHangingLantern(g, panes, mid + 12, archTopY, d + 1, P);
+  addHangingLantern(g, panes, mid + 12, archTopY, d + 1, P, -1);
   addHangingLantern(g, panes, nX0 + 8, nFrontTop, nZ1 + 2, P);
   addHangingLantern(g, panes, nX1 - 8, nFrontTop, nZ1 + 2, P);
 
   // =========================================================================
   // 6. COLORFUL STRIPED AWNING VALANCES & GUILD MARKET BANNERS (clothParts)
   // =========================================================================
+  // Mounting rails along awning valance top edges so cloth pins rest solidly on support voxels
+  g.box(nX0 + 8, nFrontTop, nZ1 + 5, nX0 + 48, nFrontTop + 1, nZ1 + 7, P.oakMid);
+  g.box(nX1 - 48, nFrontTop, nZ1 + 5, nX1 - 8, nFrontTop + 1, nZ1 + 7, P.oakMid);
+  g.box(mid - 6, archTopY + 1, d + 2, mid + 6, archTopY + 2, d + 4, P.ironDark, MAT_METAL);
   clothRaw.push(
     // North main stall scalloped front awning valances
     { gx: nX0 + 28, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [3.2, 0.52], tint: P.crimson, amplitude: 0.05, phase: 0.2 },

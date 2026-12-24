@@ -770,23 +770,60 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   steppedPier(wfPlazaSouth, { center: A + 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
   steppedPier(wfPlazaSouth, { center: B - 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
 
-  // Wave-25B Mode 3 Fix: stepped corner buttresses, cornice molding bands & ashlar coursing relief
-  const ashlarTrim = paint('ashlar', 0xbab4a4);
-  const ashlarShade = paint('ashlar', 0x6f6d67);
-  const cxP = Math.floor(g.dimX / 2);
-  const czP = Math.floor(g.dimZ / 2);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bx = cxP + sx * Math.floor(g.dimX * 0.34);
-      const bz = czP + sz * Math.floor(g.dimZ * 0.34);
-      g.box(bx - 3, 0, bz - 3, bx + 3, 24, bz + 3, ashlarShade, 'ashlar');
-      g.box(bx - 4, 0, bz - 4, bx + 4, 12, bz + 4, ashlarTrim, 'ashlar');
-      g.box(bx - 4, 24, bz - 4, bx + 4, 26, bz + 4, ashlarTrim, 'ashlar');
-    }
+  // Exterior architectural relief: stepped granite pilasters flanking bays & portals,
+  // water-table plinth course & mid-wall stringcourse stopping cleanly at doorway jambs,
+  // plus upper cornice corbel dentils below the parapet on all 4 facades.
+  const reliefCap = mat.graniteTrim;
+  const reliefMid = mat.graniteDark;
+  const portalHalfClear = 21; // matches arch jamb outer face (halfW 16 + jamb 5)
+
+  // Pilasters on North/South facades (x offsets clear of portals and windows)
+  for (const px of [A + 22, A + 56, B - 56, B - 22]) {
+    g.box(px - 2, FLOOR1_TOP + 1, D_WALL + 1, px + 2, PLATE - 2, D_WALL + 2, reliefCap);
+    g.box(px - 3, FLOOR1_TOP + 1, D_WALL + 1, px + 3, FLOOR1_TOP + 12, D_WALL + 3, reliefMid);
+    g.box(px - 3, FLOOR2 - 3, D_WALL + 1, px + 3, FLOOR2 + 1, D_WALL + 3, reliefCap);
+    g.box(px - 3, PLATE - 5, D_WALL + 1, px + 3, PLATE - 1, D_WALL + 3, reliefCap);
+
+    g.box(px - 2, FLOOR1_TOP + 1, C - 2, px + 2, PLATE - 2, C - 1, reliefCap);
+    g.box(px - 3, FLOOR1_TOP + 1, C - 3, px + 3, FLOOR1_TOP + 12, C - 1, reliefMid);
+    g.box(px - 3, FLOOR2 - 3, C - 3, px + 3, FLOOR2 + 1, C - 1, reliefCap);
+    g.box(px - 3, PLATE - 5, C - 3, px + 3, PLATE - 1, C - 1, reliefCap);
   }
-  for (let cy = 18; cy <= 20; cy += 2) {
-    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.16), Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.16) + 1, ashlarTrim, 'ashlar');
-    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.84) - 1, Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.84), ashlarTrim, 'ashlar');
+  // Pilasters on West/East facades (z offsets clear of portals and windows)
+  for (const pz of [C + 22, C + 56, D_WALL - 56, D_WALL - 22]) {
+    g.box(A - 2, FLOOR1_TOP + 1, pz - 2, A - 1, PLATE - 2, pz + 2, reliefCap);
+    g.box(A - 3, FLOOR1_TOP + 1, pz - 3, A - 1, FLOOR1_TOP + 12, pz + 3, reliefMid);
+    g.box(A - 3, FLOOR2 - 3, pz - 3, A - 1, FLOOR2 + 1, pz + 3, reliefCap);
+    g.box(A - 3, PLATE - 5, pz - 3, A - 1, PLATE - 1, pz + 3, reliefCap);
+
+    g.box(B + 1, FLOOR1_TOP + 1, pz - 2, B + 2, PLATE - 2, pz + 2, reliefCap);
+    g.box(B + 1, FLOOR1_TOP + 1, pz - 3, B + 3, FLOOR1_TOP + 12, pz + 3, reliefMid);
+    g.box(B + 1, FLOOR2 - 3, pz - 3, B + 3, FLOOR2 + 1, pz + 3, reliefCap);
+    g.box(B + 1, PLATE - 5, pz - 3, B + 3, PLATE - 1, pz + 3, reliefCap);
+  }
+
+  // Water-table base plinth molding stopping strictly at doorway jambs (zero doorway bar!)
+  for (const [x0, x1] of [[A + 16, MID_X - portalHalfClear - 1], [MID_X + portalHalfClear + 1, B - 16]]) {
+    g.box(x0, FLOOR1_TOP + 1, D_WALL + 1, x1, FLOOR1_TOP + 9, D_WALL + 2, reliefMid);
+    g.box(x0, FLOOR1_TOP + 9, D_WALL + 1, x1, FLOOR1_TOP + 11, D_WALL + 2, reliefCap);
+    g.box(x0, FLOOR1_TOP + 1, C - 2, x1, FLOOR1_TOP + 9, C - 1, reliefMid);
+    g.box(x0, FLOOR1_TOP + 9, C - 2, x1, FLOOR1_TOP + 11, C - 1, reliefCap);
+  }
+  for (const [z0, z1] of [[C + 16, MID_Z - portalHalfClear - 1], [MID_Z + portalHalfClear + 1, D_WALL - 16]]) {
+    g.box(A - 2, FLOOR1_TOP + 1, z0, A - 1, FLOOR1_TOP + 9, z1, reliefMid);
+    g.box(A - 2, FLOOR1_TOP + 9, z0, A - 1, FLOOR1_TOP + 11, z1, reliefCap);
+    g.box(B + 1, FLOOR1_TOP + 1, z0, B + 2, FLOOR1_TOP + 9, z1, reliefMid);
+    g.box(B + 1, FLOOR1_TOP + 9, z0, B + 2, FLOOR1_TOP + 11, z1, reliefCap);
+  }
+
+  // Cornice corbel dentils tucked beneath the roof belt course on all 4 facades
+  for (let cx = A + 18; cx <= B - 18; cx += 12) {
+    g.box(cx - 1, PLATE - 6, D_WALL + 1, cx + 1, PLATE - 3, D_WALL + 2, reliefMid);
+    g.box(cx - 1, PLATE - 6, C - 2, cx + 1, PLATE - 3, C - 1, reliefMid);
+  }
+  for (let cz = C + 18; cz <= D_WALL - 18; cz += 12) {
+    g.box(A - 2, PLATE - 6, cz - 1, A - 1, PLATE - 3, cz + 1, reliefMid);
+    g.box(B + 1, PLATE - 6, cz - 1, B + 2, PLATE - 3, cz + 1, reliefMid);
   }
   const handle = finish(buildId, g, effectiveCtx, {
     interiorMode: 'procedural',

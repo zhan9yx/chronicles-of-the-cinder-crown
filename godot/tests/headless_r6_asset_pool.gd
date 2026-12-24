@@ -5,7 +5,8 @@ const Catalog = preload("res://scripts/seed_catalog_spawner_registry.gd")
 const Hydrator = preload("res://scripts/seed_asset_hydrator.gd")
 const Ecotone = preload("res://scripts/seed_ecotone_stream.gd")
 const PROTOTYPE := "c8_lnd_twin_falls_echo_pool"
-const BLOCKED := "hero_body_petite_088"
+const CALIBRATION := "hero_body_petite_088"
+const CALIBRATION_STOUT := "hero_body_stout_114"
 const KNOWN_GLTF := "res://assets/catalog/c4_wildlife_red_fox.glb"
 
 var _checks := 0
@@ -29,6 +30,7 @@ func _run() -> void:
 	_check(available, "the packaged world tags load through the Rust index: %s" % native.status())
 	var prototype := native.get_entry(PROTOTYPE)
 	_check(prototype.get("scaleSemantic") == "landform_prototype", "prototype fixture is canonical")
+	_check_live_quality_blocked_zero(native)
 	_test_stale_routes(native)
 	_test_bake(native)
 	if not available:
@@ -44,13 +46,13 @@ func _test_selection(published: WorldPool) -> void:
 	var a := _tag("r6_pool_oak", "reviewed", 3.0)
 	var b := _tag("r6_pool_pine", "reviewed", 6.0)
 	var pending := _tag("r6_pool_pending", "pending_cloud_review", 3.0)
-	var blocked := published.get_entry(BLOCKED)
-	blocked.reviewStatus = "reviewed"
+	var calibration := published.get_entry(CALIBRATION)
+	calibration.reviewStatus = "reviewed"
 	var generator_reference := published.get_entry(PROTOTYPE)
 	generator_reference.reviewStatus = "reviewed"
 	generator_reference.world = _tags("landform", "landform_generator")
 	generator_reference.world.integration.baseProfile = "terrain"
-	var document := {"schemaVersion": 1, "entries": [pending, b, blocked, a, generator_reference]}
+	var document := {"schemaVersion": 1, "entries": [pending, b, calibration, a, generator_reference]}
 	_check(pool.load_document(JSON.stringify(document)).get("ok", false), "valid independent tag snapshot")
 	var query := {"category": "flora", "mode": "ecology_cluster", "role": "tree",
 		"zone": "wilderness", "surface": "ground", "alignment": "upright", "base_profile": "root",
@@ -59,7 +61,7 @@ func _test_selection(published: WorldPool) -> void:
 	var inspected := pool.get_entry("r6_pool_pending")
 	_check(inspected.get("reviewStatus") == "pending_cloud_review", "pending metadata remains inspectable")
 	_check(pool.query_candidates({"category": "prop", "mode": "preview_only"}).is_empty(),
-		"quality finding excludes even a locally marked reviewed row")
+		"calibration preview_only row is excluded even if locally marked reviewed")
 	var reference := pool.select_candidate({"category": "biome_wonder", "mode": "landform_generator"},
 		49, "region/terrain/1")
 	_check(reference.get("assetId") == PROTOTYPE and reference.get("previewOnlyMesh", false),
@@ -88,17 +90,36 @@ func _test_selection(published: WorldPool) -> void:
 	_check(pool.get_entry(a.assetId).get("assetId") == a.assetId, "failed update preserves the active snapshot")
 
 
+func _check_live_quality_blocked_zero(pool: WorldPool) -> void:
+	var reg_text := FileAccess.get_file_as_string(WorldPool.REGISTRY_PATH)
+	var parsed: Variant = JSON.parse_string(reg_text)
+	var quality_blocked_count := 0
+	if parsed is Dictionary and parsed.get("entries") is Array:
+		for row: Variant in parsed.entries:
+			if row is Dictionary and str(row.get("worldBakeRoute", "")) == "quality_blocked":
+				quality_blocked_count += 1
+	_check(quality_blocked_count == 0,
+		"live catalog has qualityBlocked == 0 after hero body parity remediation (found %d)" % quality_blocked_count)
+	_check(pool.world_mesh_route(CALIBRATION) == "calibration_only",
+		"hero_body_petite_088 cleared quality block and routes as calibration_only")
+	_check(pool.world_mesh_route(CALIBRATION_STOUT) == "calibration_only",
+		"hero_body_stout_114 cleared quality block and routes as calibration_only")
+
+
 func _test_stale_routes(pool: WorldPool) -> void:
 	_check(pool.world_mesh_route(PROTOTYPE, {"worldBakeRoute": "world_glb"}) == "landform_recipe",
 		"stale world_glb route cannot override canonical landform metadata")
-	_check(pool.world_mesh_route(BLOCKED, {"worldBakeRoute": "world_glb"}) == "quality_blocked",
-		"stale world_glb route cannot override a quality block")
+	_check(pool.world_mesh_route(CALIBRATION, {"worldBakeRoute": "world_glb"}) == "calibration_only",
+		"stale world_glb route cannot override calibration_only metadata")
+	_check(pool.world_mesh_route("r6_synthetic_blocked", {"worldBakeRoute": "quality_blocked"}) == "quality_blocked",
+		"synthetic quality_blocked row is strictly quarantined by pool route rules")
 	var registry := Catalog.new()
 	var stale := [
 		{"id": PROTOTYPE, "category": "biome_wonder", "worldBakeRoute": "world_glb", "baked": true},
-		{"id": BLOCKED, "category": "prop", "worldBakeRoute": "world_glb", "baked": true},
+		{"id": CALIBRATION, "category": "prop", "worldBakeRoute": "world_glb", "baked": true},
+		{"id": "r6_synthetic_blocked", "category": "prop", "worldBakeRoute": "quality_blocked", "baked": true},
 	]
-	registry.load_from_entries(stale, {PROTOTYPE: true, BLOCKED: true})
+	registry.load_from_entries(stale, {PROTOTYPE: true, CALIBRATION: true, "r6_synthetic_blocked": true})
 	for row: Dictionary in stale:
 		var entry := registry.get_entry(row.id)
 		_check(not entry.get("baked", true) and entry.get("glb_res_path", "bad").is_empty(), "registry clears stale bake paths for " + row.id)
@@ -107,7 +128,7 @@ func _test_stale_routes(pool: WorldPool) -> void:
 	_check(FileAccess.file_exists(KNOWN_GLTF), "stale-route test has a real mesh override")
 	var hydrator := Hydrator.new()
 	hydrator.set_full_catalog_registry_path("res://nonexistent_r6_stale_registry.json")
-	for id: String in [PROTOTYPE, BLOCKED]:
+	for id: String in [PROTOTYPE, CALIBRATION]:
 		var result := hydrator.hydrate_asset(id, null, Transform3D.IDENTITY, {"glb_path": KNOWN_GLTF})
 		_check(result.get("error") == "not_world_mesh" and result.get("node") == null,
 			"hydrator rejects stale overrides without mounting " + id)

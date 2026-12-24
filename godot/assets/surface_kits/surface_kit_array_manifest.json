@@ -1,0 +1,5351 @@
+{
+  "schemaVersion": 1,
+  "generator": "scripts/export/surface-kit/compile-surface-kits.mjs",
+  "footprintM": [
+    4,
+    4
+  ],
+  "voxelGrid": [
+    80,
+    80
+  ],
+  "voxelSizeM": 0.05,
+  "resolution": 160,
+  "texelsPerVoxel": 2,
+  "mipCount": 8,
+  "filterTarget": "filter_nearest_mipmap_anisotropic",
+  "textureArrays": {
+    "surface_albedo": {
+      "format": "RGBA8_SRGB",
+      "width": 160,
+      "height": 160,
+      "layers": [
+        "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo.png",
+        "layers/01_surf_swamp_peat_moss_stepping_stones_albedo.png",
+        "layers/02_surf_highland_scree_lichen_boulder_bed_albedo.png",
+        "layers/03_surf_volcanic_basalt_strata_scoria_ash_albedo.png",
+        "layers/04_surf_alpine_frost_slate_snowdrift_verge_albedo.png",
+        "layers/05_surf_coastal_shingle_driftwood_wet_sand_albedo.png",
+        "layers/06_surf_city_ceremonial_flagstone_inlay_albedo.png",
+        "layers/07_surf_city_commercial_carriageway_fan_cobble_albedo.png",
+        "layers/08_surf_city_residential_cobble_moss_lane_albedo.png",
+        "layers/09_surf_postroad_rutted_cobble_verge_albedo.png",
+        "layers/10_surf_city_canal_embankment_stepped_stone_albedo.png",
+        "layers/11_surf_volcanic_caldera_obsidian_fissure_albedo.png",
+        "layers/12_surf_city_plaza_market_apron_cobble_albedo.png",
+        "layers/13_surf_city_sidewalk_curb_gutter_strip_albedo.png",
+        "layers/14_surf_city_building_colonnade_threshold_albedo.png",
+        "layers/15_surf_city_plaza_radial_medallion_paving_albedo.png",
+        "layers/16_surf_harbor_wet_basalt_quay_flags_albedo.png",
+        "layers/17_surf_city_crosswalk_intersection_hub_albedo.png",
+        "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo.png",
+        "layers/19_surf_harbor_timber_boardwalk_deck_albedo.png",
+        "layers/20_surf_rural_dirt_wheeltrack_clover_albedo.png",
+        "layers/21_surf_steppe_dry_earth_tuft_gravel_albedo.png",
+        "layers/22_surf_forest_trail_duff_roots_pebbles_albedo.png",
+        "layers/23_surf_city_greenbelt_treepit_verge_albedo.png"
+      ]
+    },
+    "surface_normal": {
+      "format": "RGBA8_UNORM",
+      "width": 160,
+      "height": 160,
+      "renormalizedMips": true,
+      "bevelTexels": 1,
+      "layers": [
+        "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_normal.png",
+        "layers/01_surf_swamp_peat_moss_stepping_stones_normal.png",
+        "layers/02_surf_highland_scree_lichen_boulder_bed_normal.png",
+        "layers/03_surf_volcanic_basalt_strata_scoria_ash_normal.png",
+        "layers/04_surf_alpine_frost_slate_snowdrift_verge_normal.png",
+        "layers/05_surf_coastal_shingle_driftwood_wet_sand_normal.png",
+        "layers/06_surf_city_ceremonial_flagstone_inlay_normal.png",
+        "layers/07_surf_city_commercial_carriageway_fan_cobble_normal.png",
+        "layers/08_surf_city_residential_cobble_moss_lane_normal.png",
+        "layers/09_surf_postroad_rutted_cobble_verge_normal.png",
+        "layers/10_surf_city_canal_embankment_stepped_stone_normal.png",
+        "layers/11_surf_volcanic_caldera_obsidian_fissure_normal.png",
+        "layers/12_surf_city_plaza_market_apron_cobble_normal.png",
+        "layers/13_surf_city_sidewalk_curb_gutter_strip_normal.png",
+        "layers/14_surf_city_building_colonnade_threshold_normal.png",
+        "layers/15_surf_city_plaza_radial_medallion_paving_normal.png",
+        "layers/16_surf_harbor_wet_basalt_quay_flags_normal.png",
+        "layers/17_surf_city_crosswalk_intersection_hub_normal.png",
+        "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_normal.png",
+        "layers/19_surf_harbor_timber_boardwalk_deck_normal.png",
+        "layers/20_surf_rural_dirt_wheeltrack_clover_normal.png",
+        "layers/21_surf_steppe_dry_earth_tuft_gravel_normal.png",
+        "layers/22_surf_forest_trail_duff_roots_pebbles_normal.png",
+        "layers/23_surf_city_greenbelt_treepit_verge_normal.png"
+      ]
+    },
+    "surface_ormh": {
+      "format": "RGBA8_UNORM",
+      "width": 160,
+      "height": 160,
+      "channels": [
+        "ao",
+        "roughness",
+        "puddle_mask",
+        "relative_height"
+      ],
+      "layers": [
+        "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh.png",
+        "layers/01_surf_swamp_peat_moss_stepping_stones_ormh.png",
+        "layers/02_surf_highland_scree_lichen_boulder_bed_ormh.png",
+        "layers/03_surf_volcanic_basalt_strata_scoria_ash_ormh.png",
+        "layers/04_surf_alpine_frost_slate_snowdrift_verge_ormh.png",
+        "layers/05_surf_coastal_shingle_driftwood_wet_sand_ormh.png",
+        "layers/06_surf_city_ceremonial_flagstone_inlay_ormh.png",
+        "layers/07_surf_city_commercial_carriageway_fan_cobble_ormh.png",
+        "layers/08_surf_city_residential_cobble_moss_lane_ormh.png",
+        "layers/09_surf_postroad_rutted_cobble_verge_ormh.png",
+        "layers/10_surf_city_canal_embankment_stepped_stone_ormh.png",
+        "layers/11_surf_volcanic_caldera_obsidian_fissure_ormh.png",
+        "layers/12_surf_city_plaza_market_apron_cobble_ormh.png",
+        "layers/13_surf_city_sidewalk_curb_gutter_strip_ormh.png",
+        "layers/14_surf_city_building_colonnade_threshold_ormh.png",
+        "layers/15_surf_city_plaza_radial_medallion_paving_ormh.png",
+        "layers/16_surf_harbor_wet_basalt_quay_flags_ormh.png",
+        "layers/17_surf_city_crosswalk_intersection_hub_ormh.png",
+        "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh.png",
+        "layers/19_surf_harbor_timber_boardwalk_deck_ormh.png",
+        "layers/20_surf_rural_dirt_wheeltrack_clover_ormh.png",
+        "layers/21_surf_steppe_dry_earth_tuft_gravel_ormh.png",
+        "layers/22_surf_forest_trail_duff_roots_pebbles_ormh.png",
+        "layers/23_surf_city_greenbelt_treepit_verge_ormh.png"
+      ]
+    }
+  },
+  "zoneLookup": {
+    "natural": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      11,
+      18,
+      21
+    ],
+    "carriageway": [
+      6,
+      7,
+      8,
+      9,
+      20
+    ],
+    "gutter": [
+      10,
+      11,
+      13
+    ],
+    "curb": [
+      12,
+      13
+    ],
+    "sidewalk": [
+      8,
+      13,
+      14
+    ],
+    "greenbelt": [
+      0,
+      23
+    ],
+    "tree_pit": [
+      23
+    ],
+    "frontage": [
+      12,
+      14
+    ],
+    "plaza": [
+      6,
+      12,
+      15
+    ],
+    "quay": [
+      10,
+      16,
+      19
+    ],
+    "trail": [
+      22
+    ],
+    "shoulder": [
+      9,
+      20,
+      21
+    ],
+    "crossing": [
+      17
+    ],
+    "stairs": [
+      18
+    ],
+    "bridge": [
+      19
+    ]
+  },
+  "layers": [
+    {
+      "schemaVersion": 1,
+      "id": "surf_meadow_stepped_turf_wildflower_outcrop",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural",
+        "greenbelt"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N0",
+        "N0",
+        "N0",
+        "N0"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "soil"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 0,
+      "zoneIds": [
+        0,
+        5
+      ],
+      "distinctColorCount": 39,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "soil"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0875,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 28.05,
+          "maxColorDeltaRgb": 322.39
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 27.8,
+          "maxColorDeltaRgb": 311.83
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo.png",
+          "sha256": "4be9c934d1e126432dfc534af694981f90080f368d5ac284a85e630c3e0a3a24",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_normal.png",
+          "sha256": "3ae622c3a052ae6fcebbd30dcefd660927faeaf596ff16d49f709952412bcd38",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh.png",
+          "sha256": "f45ce129a71509012f50a98c0982242c50020a54ff3a5d927852859ea32d6ab5",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_surf_meadow_stepped_turf_wildflower_outcrop_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_swamp_peat_moss_stepping_stones",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N1",
+        "N1",
+        "N1",
+        "N1"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "soil",
+        "stone",
+        "timber"
+      ],
+      "heightRangeMm": [
+        -150,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 1,
+      "zoneIds": [
+        0
+      ],
+      "distinctColorCount": 40,
+      "detectedMaterials": [
+        "foliage",
+        "soil",
+        "stone",
+        "timber"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.25,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 31.72,
+          "maxColorDeltaRgb": 103.78
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 28.27,
+          "maxColorDeltaRgb": 108.12
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/01_surf_swamp_peat_moss_stepping_stones_albedo.png",
+          "sha256": "e91288e10d84fe3845db576cadd82aaf80378b41c172240ef0117cba568cf5a8",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/01_surf_swamp_peat_moss_stepping_stones_normal.png",
+          "sha256": "59aa97a81b0bc7771649e6d39700c6345315feb5bee5402b0d8b07215fe7a252",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/01_surf_swamp_peat_moss_stepping_stones_ormh.png",
+          "sha256": "37e1a86216b5f018345014b6e9fc209601a1bbd00beb9c2d573f3ed9b2996b55",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_surf_swamp_peat_moss_stepping_stones_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_highland_scree_lichen_boulder_bed",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N2",
+        "N2",
+        "N2",
+        "N2"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 2,
+      "zoneIds": [
+        0
+      ],
+      "distinctColorCount": 34,
+      "detectedMaterials": [
+        "foliage",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.4,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 41.19,
+          "maxColorDeltaRgb": 180.76
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.125,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 21.9,
+          "maxColorDeltaRgb": 180.15
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/02_surf_highland_scree_lichen_boulder_bed_albedo.png",
+          "sha256": "5df154df6b199bb519e39c56b74f634beb61479ca4d9572e368e8838397f41ee",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/02_surf_highland_scree_lichen_boulder_bed_normal.png",
+          "sha256": "9ec71e769257b475874eac42c499c2c36e667dd96a61fb2df3ed6c9ec92cf928",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/02_surf_highland_scree_lichen_boulder_bed_ormh.png",
+          "sha256": "b36574eb1f8cf2c00daf4b9b456f71d817c750ee1fc6d46c6a71f879c6a602aa",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_surf_highland_scree_lichen_boulder_bed_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_volcanic_basalt_strata_scoria_ash",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N3",
+        "N3",
+        "N3",
+        "N3"
+      ],
+      "semanticMaterials": [
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        200
+      ],
+      "supportsWetness": true,
+      "supportsSnow": false,
+      "layerIndex": 3,
+      "zoneIds": [
+        0
+      ],
+      "distinctColorCount": 27,
+      "detectedMaterials": [
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 25.54,
+          "maxColorDeltaRgb": 125.57
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.025,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 17.88,
+          "maxColorDeltaRgb": 102.97
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/03_surf_volcanic_basalt_strata_scoria_ash_albedo.png",
+          "sha256": "5d11cc4f42c842226670ea49172c8fd932abd08040e4342ac4d33d3b317403cc",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/03_surf_volcanic_basalt_strata_scoria_ash_normal.png",
+          "sha256": "0cb92c65cb3d46e0abfcbf012dbb23e9fa70da3ebbc0395cacc3a8833583c9d8",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/03_surf_volcanic_basalt_strata_scoria_ash_ormh.png",
+          "sha256": "17a079a7e280d03a4aa0f5733c331dfa1433922a47a49b2ae39d904d2b37a76a",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_surf_volcanic_basalt_strata_scoria_ash_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_alpine_frost_slate_snowdrift_verge",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N4",
+        "N4",
+        "N4",
+        "N4"
+      ],
+      "semanticMaterials": [
+        "ice",
+        "snow",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        250
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 4,
+      "zoneIds": [
+        0
+      ],
+      "distinctColorCount": 437,
+      "detectedMaterials": [
+        "ice",
+        "snow",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 23.89,
+          "maxColorDeltaRgb": 85.46
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 20.28,
+          "maxColorDeltaRgb": 83.19
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/04_surf_alpine_frost_slate_snowdrift_verge_albedo.png",
+          "sha256": "68524ca8995f4f2c3aa23c41e37ac456418485bd5905f1b695f689e729692f8b",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/04_surf_alpine_frost_slate_snowdrift_verge_normal.png",
+          "sha256": "ab112dfc16c81c0892473ac9e1efad70ac701b4d56e432288bd191082a43aa4d",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/04_surf_alpine_frost_slate_snowdrift_verge_ormh.png",
+          "sha256": "7b7ac7eeff44c402a5fcbb7fdd18615f0f1a361deffb44b69efdbcd97fce6a88",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_surf_alpine_frost_slate_snowdrift_verge_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_coastal_shingle_driftwood_wet_sand",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "N5",
+        "N5",
+        "N5",
+        "N5"
+      ],
+      "semanticMaterials": [
+        "sand",
+        "stone",
+        "timber"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": false,
+      "layerIndex": 5,
+      "zoneIds": [
+        0
+      ],
+      "distinctColorCount": 49,
+      "detectedMaterials": [
+        "sand",
+        "stone",
+        "timber"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 42.73,
+          "maxColorDeltaRgb": 218.22
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1375,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 43.5,
+          "maxColorDeltaRgb": 245.06
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/05_surf_coastal_shingle_driftwood_wet_sand_albedo.png",
+          "sha256": "df6f624e5b0dc7e9ef74cd1e50f5eb00b477a469388227c366a4ae23a7cd91c2",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/05_surf_coastal_shingle_driftwood_wet_sand_normal.png",
+          "sha256": "82cf1601bab592cc9a0f15a8ad2cca37bdceaa7067de24a26145afd9cce920ea",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/05_surf_coastal_shingle_driftwood_wet_sand_ormh.png",
+          "sha256": "5e677d56537de32eb8e8ece6ec8b838d39ca121d27785fbc9309177ae1f269a8",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_surf_coastal_shingle_driftwood_wet_sand_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_ceremonial_flagstone_inlay",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "carriageway",
+        "plaza"
+      ],
+      "grades": [
+        "ceremonial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "U6",
+        "U6",
+        "U6",
+        "U6"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "metal",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -50,
+        50
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 6,
+      "zoneIds": [
+        1,
+        8
+      ],
+      "distinctColorCount": 115,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "metal",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.525,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 39.96,
+          "maxColorDeltaRgb": 123.94
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.04,
+          "maxColorDeltaRgb": 41.83
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/06_surf_city_ceremonial_flagstone_inlay_albedo.png",
+          "sha256": "248b16601901508182660af7c196678936bc00a0246cf72b5871bb99ab67576d",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/06_surf_city_ceremonial_flagstone_inlay_normal.png",
+          "sha256": "51ada49f98b81611e73dd8e4d49dc70c16d20aa83a06c5e2cb131953291a119f",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/06_surf_city_ceremonial_flagstone_inlay_ormh.png",
+          "sha256": "a96f2869ef6c4fc59d25a92f17ba5e293ca7101c683d299957fb1df3fa9228aa",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_surf_city_ceremonial_flagstone_inlay_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_commercial_carriageway_fan_cobble",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "carriageway"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U7N",
+        "U7E",
+        "U7N",
+        "U7W"
+      ],
+      "semanticMaterials": [
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        100
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 7,
+      "zoneIds": [
+        1
+      ],
+      "distinctColorCount": 139,
+      "detectedMaterials": [
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.55,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 35.11,
+          "maxColorDeltaRgb": 122.64
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/07_surf_city_commercial_carriageway_fan_cobble_albedo.png",
+          "sha256": "56354b104aec7b3116cc157c46326806ac69438134edacbb1d22cf33bf2cd39a",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/07_surf_city_commercial_carriageway_fan_cobble_normal.png",
+          "sha256": "c293a3716395215b9c4704daae631c21c7138c508c7f95a8bd816e195acd6e73",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/07_surf_city_commercial_carriageway_fan_cobble_ormh.png",
+          "sha256": "91ebb3d302e38b9ef486ef6ad697d975d821f8cdeee21b879ae2a0e3763a9782",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_surf_city_commercial_carriageway_fan_cobble_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_residential_cobble_moss_lane",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "carriageway",
+        "sidewalk"
+      ],
+      "grades": [
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U8N",
+        "U8E",
+        "U8N",
+        "U8W"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone",
+        "tile"
+      ],
+      "heightRangeMm": [
+        -100,
+        200
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 8,
+      "zoneIds": [
+        1,
+        4
+      ],
+      "distinctColorCount": 47,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone",
+        "tile"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.4,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 30.9,
+          "maxColorDeltaRgb": 147.31
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/08_surf_city_residential_cobble_moss_lane_albedo.png",
+          "sha256": "453a8649a1e5fb9545d10f3af7884fd014575cdfd3554bd9e3d74668cbddc062",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/08_surf_city_residential_cobble_moss_lane_normal.png",
+          "sha256": "028d9e934f12b6876ef2283fc03fb3f2398e93d5af84fc86e7580b961d73ae5d",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/08_surf_city_residential_cobble_moss_lane_ormh.png",
+          "sha256": "dd98051fc4d787acc0b5ea405c4ad4a3349c124eb5a1be9034c2b8521883ee70",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_surf_city_residential_cobble_moss_lane_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_postroad_rutted_cobble_verge",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "carriageway",
+        "shoulder"
+      ],
+      "grades": [
+        "post"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "W9N",
+        "W9E",
+        "W9N",
+        "W9W"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        250
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 9,
+      "zoneIds": [
+        1,
+        11
+      ],
+      "distinctColorCount": 127,
+      "detectedMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.05,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 5.2,
+          "maxColorDeltaRgb": 89.63
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/09_surf_postroad_rutted_cobble_verge_albedo.png",
+          "sha256": "aee46bfca8f1de721226b5ea733ba4a89456b0e2eff654ed8cf8a4f7ee56d69b",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/09_surf_postroad_rutted_cobble_verge_normal.png",
+          "sha256": "78aad9a37822a94649209e1a832da5cfa69f7ac2ac31ee68fb8ce066de8d8890",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/09_surf_postroad_rutted_cobble_verge_ormh.png",
+          "sha256": "7f6ef5e01404150475839e3f5afa41d169db94fd11ab8e6d23a3ea8ffa102e85",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_surf_postroad_rutted_cobble_verge_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_canal_embankment_stepped_stone",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "gutter",
+        "quay"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U10N",
+        "U10E",
+        "U10N",
+        "U10W"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -150,
+        200
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 10,
+      "zoneIds": [
+        2,
+        9
+      ],
+      "distinctColorCount": 36,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 3.17,
+          "maxColorDeltaRgb": 36.93
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/10_surf_city_canal_embankment_stepped_stone_albedo.png",
+          "sha256": "be520f98cce5022099a3fed0917d4c8530f50c43b397b1960303c55e00a88d34",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/10_surf_city_canal_embankment_stepped_stone_normal.png",
+          "sha256": "051c05bd6816a82f7469d6f2c96ec78b02cb41e918ff910eef032886a933d6ba",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/10_surf_city_canal_embankment_stepped_stone_ormh.png",
+          "sha256": "e2d8ebfdee2e75c718ef4a6b2977aa44d19eee06ba1444bc048f08df2cab1295",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_surf_city_canal_embankment_stepped_stone_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_volcanic_caldera_obsidian_fissure",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "gutter",
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "W11",
+        "W11",
+        "W11",
+        "W11"
+      ],
+      "semanticMaterials": [
+        "glaze",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -150,
+        350
+      ],
+      "supportsWetness": true,
+      "supportsSnow": false,
+      "layerIndex": 11,
+      "zoneIds": [
+        2,
+        0
+      ],
+      "distinctColorCount": 33,
+      "detectedMaterials": [
+        "glaze",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.275,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 40.62,
+          "maxColorDeltaRgb": 264.59
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.525,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 43.21,
+          "maxColorDeltaRgb": 291.63
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/11_surf_volcanic_caldera_obsidian_fissure_albedo.png",
+          "sha256": "5762082307858d27218546cb71d24cfe16cbb9f3e0267e655b1e379ea0a11ae1",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/11_surf_volcanic_caldera_obsidian_fissure_normal.png",
+          "sha256": "273fc67c84a1ad155e6b78d3eb645fb088140d89d6401531ce521d353725d43b",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/11_surf_volcanic_caldera_obsidian_fissure_ormh.png",
+          "sha256": "64ad6b9576d11eb478c8c9bdb2b4cc7c8cce2838c953359c2b4620c13ae93db3",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_surf_volcanic_caldera_obsidian_fissure_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_plaza_market_apron_cobble",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "curb",
+        "plaza",
+        "frontage"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "U12",
+        "U12",
+        "U12",
+        "U12"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "iron",
+        "soil",
+        "stone",
+        "thatch"
+      ],
+      "heightRangeMm": [
+        -150,
+        50
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 12,
+      "zoneIds": [
+        3,
+        8,
+        7
+      ],
+      "distinctColorCount": 93,
+      "detectedMaterials": [
+        "ashlar",
+        "iron",
+        "soil",
+        "stone",
+        "thatch"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 13.38,
+          "maxColorDeltaRgb": 110.3
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 13.37,
+          "maxColorDeltaRgb": 60.86
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/12_surf_city_plaza_market_apron_cobble_albedo.png",
+          "sha256": "d21755aa56c820448c20ec2fcf6bac39322489d222dc4df5aa967ca53f14617b",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/12_surf_city_plaza_market_apron_cobble_normal.png",
+          "sha256": "b9cedf7fca5f49eee7c68184cee576c3caa3604d8f8a96846223c36134b156c1",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/12_surf_city_plaza_market_apron_cobble_ormh.png",
+          "sha256": "6e49f25e69b81b01e86b2c7359c014edf07e56e993143abb4557cc332e66a3ee",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_surf_city_plaza_market_apron_cobble_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_sidewalk_curb_gutter_strip",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "sidewalk",
+        "curb",
+        "gutter"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U13N",
+        "U13E",
+        "U13N",
+        "U13W"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "metal",
+        "soil",
+        "stone",
+        "tile"
+      ],
+      "heightRangeMm": [
+        -150,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 13,
+      "zoneIds": [
+        4,
+        3,
+        2
+      ],
+      "distinctColorCount": 90,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "metal",
+        "soil",
+        "stone",
+        "tile"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1125,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 13.62,
+          "maxColorDeltaRgb": 91.42
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/13_surf_city_sidewalk_curb_gutter_strip_albedo.png",
+          "sha256": "7df7443299436be4c9e225f804ef09c389c60b3d4e8fc46dde8965d18fe2fbcd",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/13_surf_city_sidewalk_curb_gutter_strip_normal.png",
+          "sha256": "602ecfa17d81e8c51d905e36f7a5a117c2ca44e90378968d994699f4882faa79",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/13_surf_city_sidewalk_curb_gutter_strip_ormh.png",
+          "sha256": "bc795119a16677d0646fb4f1c3f380a9f20e27cd6bd7313cafe7ba0bc4ca20ff",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_surf_city_sidewalk_curb_gutter_strip_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_building_colonnade_threshold",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "frontage",
+        "sidewalk"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U14N",
+        "U14E",
+        "U14N",
+        "U14W"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        350
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 14,
+      "zoneIds": [
+        7,
+        4
+      ],
+      "distinctColorCount": 64,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "iron",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.73,
+          "maxColorDeltaRgb": 67.68
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/14_surf_city_building_colonnade_threshold_albedo.png",
+          "sha256": "e07fe1fc099e27db6a4653d5613ce5785eac713b3dfb485c1f2a82d2c871f14a",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/14_surf_city_building_colonnade_threshold_normal.png",
+          "sha256": "df1255ccab1d514ad5edc2bd728f9a9634c3159ecc8380e78a8a8f2ed549215c",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/14_surf_city_building_colonnade_threshold_ormh.png",
+          "sha256": "a63e5261926c3f501602a2a37252063734808794e1506b1277626878302499cd",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_surf_city_building_colonnade_threshold_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_surf_city_building_colonnade_threshold_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_surf_city_building_colonnade_threshold_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_plaza_radial_medallion_paving",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "plaza"
+      ],
+      "grades": [
+        "ceremonial"
+      ],
+      "orientation": "polar_plaza",
+      "seamlessMode": "hub_4way",
+      "edgeCodes": [
+        "U15",
+        "U15",
+        "U15",
+        "U15"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -50,
+        50
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 15,
+      "zoneIds": [
+        8
+      ],
+      "distinctColorCount": 30,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        },
+        "hubSymmetry": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/15_surf_city_plaza_radial_medallion_paving_albedo.png",
+          "sha256": "96f2c65a16d178a2e00592f96e0200281b2e3444714651c2b3395424391b35d8",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/15_surf_city_plaza_radial_medallion_paving_normal.png",
+          "sha256": "214ad96052529eded80e6998339de16925242525f691839a89caee611b69d316",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/15_surf_city_plaza_radial_medallion_paving_ormh.png",
+          "sha256": "4b4aadf7427b727236863668ef3ca9c0dfceb0dbdea57f2b3756088941fe212b",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_surf_city_plaza_radial_medallion_paving_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_harbor_wet_basalt_quay_flags",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "quay"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "U16",
+        "U16",
+        "U16",
+        "U16"
+      ],
+      "semanticMaterials": [
+        "iron",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        100
+      ],
+      "supportsWetness": true,
+      "supportsSnow": false,
+      "layerIndex": 16,
+      "zoneIds": [
+        9
+      ],
+      "distinctColorCount": 40,
+      "detectedMaterials": [
+        "iron",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 14,
+          "maxColorDeltaRgb": 249.66
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 11,
+          "maxColorDeltaRgb": 198.06
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/16_surf_harbor_wet_basalt_quay_flags_albedo.png",
+          "sha256": "7c9c14bb7098dc6f434741a88306282df789e4411bd69370d949ca7c69aaab06",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/16_surf_harbor_wet_basalt_quay_flags_normal.png",
+          "sha256": "9313bdcde5bb6871aa61485c5133ff3230ecb7a757ad1cfca6153a8a8973c99d",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/16_surf_harbor_wet_basalt_quay_flags_ormh.png",
+          "sha256": "eb0879d5c52f1c9032dc9c7979f24f610d8a37f7917986a85a59c53825612deb",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/16_surf_harbor_wet_basalt_quay_flags_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_crosswalk_intersection_hub",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "crossing"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "hub_4way",
+      "edgeCodes": [
+        "U17",
+        "U17",
+        "U17",
+        "U17"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "iron",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 17,
+      "zoneIds": [
+        12
+      ],
+      "distinctColorCount": 31,
+      "detectedMaterials": [
+        "ashlar",
+        "iron",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        },
+        "hubSymmetry": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 0,
+          "maxColorDeltaRgb": 0
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/17_surf_city_crosswalk_intersection_hub_albedo.png",
+          "sha256": "2f00dccbf02b9c1e0194d0185876c9274d871a8da9caf1ad490666b919bffecf",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/17_surf_city_crosswalk_intersection_hub_normal.png",
+          "sha256": "b550d8ddcdbdb0509f74bf8dab0b876a534c6224a934bb459bb4a92b48b75328",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/17_surf_city_crosswalk_intersection_hub_ormh.png",
+          "sha256": "fc372da48235f656524e87542002ef6b9025a03c11e01e44115c1af6a4d28306",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/17_surf_city_crosswalk_intersection_hub_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_ruin_cracked_ashlar_overgrown_roots",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "stairs",
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "W18",
+        "W18",
+        "W18",
+        "W18"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "tile",
+        "timber"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 18,
+      "zoneIds": [
+        13,
+        0
+      ],
+      "distinctColorCount": 35,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "tile",
+        "timber"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 28.15,
+          "maxColorDeltaRgb": 167.48
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 24.3,
+          "maxColorDeltaRgb": 157.13
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo.png",
+          "sha256": "324508c614b47585fd17fa8ef3198e186353a23b903143dbd9193011b19bc4ab",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_normal.png",
+          "sha256": "38f022eaea13d904fae4e9822e64276ba37c17d2559216cf43a4add88d6542d9",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh.png",
+          "sha256": "3b859f20a7799b1a454a1e827fd43dc78f6d3af44f4144d877f11020f38078c5",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/18_surf_ruin_cracked_ashlar_overgrown_roots_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_harbor_timber_boardwalk_deck",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "bridge",
+        "quay"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U19N",
+        "U19E",
+        "U19N",
+        "U19W"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "iron",
+        "timber"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 19,
+      "zoneIds": [
+        14,
+        9
+      ],
+      "distinctColorCount": 39,
+      "detectedMaterials": [
+        "foliage",
+        "iron",
+        "timber"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 21.96,
+          "maxColorDeltaRgb": 109.24
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/19_surf_harbor_timber_boardwalk_deck_albedo.png",
+          "sha256": "3ed3e45065831b2a2caf2f520bbe3da9f7033207acdcffe0d5087e1f4675c731",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/19_surf_harbor_timber_boardwalk_deck_normal.png",
+          "sha256": "d67ff5dbea97226c554e561239d8b4b7a39dd5ea57dc44dbd301f7c971edbacf",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/19_surf_harbor_timber_boardwalk_deck_ormh.png",
+          "sha256": "646cad609d4cc260107c08e7c8c11787e7bd6cabaf92d38806b76c253ea73890",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/19_surf_harbor_timber_boardwalk_deck_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_rural_dirt_wheeltrack_clover",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "carriageway",
+        "shoulder"
+      ],
+      "grades": [
+        "rural"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "W20N",
+        "W20E",
+        "W20N",
+        "W20W"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -150,
+        200
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 20,
+      "zoneIds": [
+        1,
+        11
+      ],
+      "distinctColorCount": 119,
+      "detectedMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 26.91,
+          "maxColorDeltaRgb": 92.18
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/20_surf_rural_dirt_wheeltrack_clover_albedo.png",
+          "sha256": "f58d25448795dac9b089b77652984d68b9b2d42212ac0f85a68b109f6271d259",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/20_surf_rural_dirt_wheeltrack_clover_normal.png",
+          "sha256": "40bd634f0d74f1d6ae9c34150978faa0ade39ddc05220f515ffc8237866d9a1d",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/20_surf_rural_dirt_wheeltrack_clover_ormh.png",
+          "sha256": "8b7cca082db5549576477a30ac58ccdc1c7e8e22bda566066153e832cdbf150c",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/20_surf_rural_dirt_wheeltrack_clover_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_steppe_dry_earth_tuft_gravel",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "shoulder",
+        "natural"
+      ],
+      "grades": [
+        "post",
+        "rural"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "edgeCodes": [
+        "W21",
+        "W21",
+        "W21",
+        "W21"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        250
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 21,
+      "zoneIds": [
+        11,
+        0
+      ],
+      "distinctColorCount": 44,
+      "detectedMaterials": [
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.2125,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 30.97,
+          "maxColorDeltaRgb": 173.97
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 27.78,
+          "maxColorDeltaRgb": 179.91
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/21_surf_steppe_dry_earth_tuft_gravel_albedo.png",
+          "sha256": "968a19810f59d599bbd0d902e09e70ccd163438024d5171679295931d979bd00",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/21_surf_steppe_dry_earth_tuft_gravel_normal.png",
+          "sha256": "2d604060a3e639a5f8566cc6c3fc615d4ba2f566abc45f676a71e4fbf80e17dc",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/21_surf_steppe_dry_earth_tuft_gravel_ormh.png",
+          "sha256": "55d236ad0a92a9811b85db197ca0bb93fef8d9e78b550ca2e2ef1378c038901f",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/21_surf_steppe_dry_earth_tuft_gravel_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_forest_trail_duff_roots_pebbles",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "trail"
+      ],
+      "grades": [
+        "trail"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "W22N",
+        "W22E",
+        "W22N",
+        "W22W"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "soil",
+        "stone",
+        "timber"
+      ],
+      "heightRangeMm": [
+        -50,
+        250
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 22,
+      "zoneIds": [
+        10
+      ],
+      "distinctColorCount": 130,
+      "detectedMaterials": [
+        "foliage",
+        "soil",
+        "stone",
+        "timber"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.15,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 24.86,
+          "maxColorDeltaRgb": 161.31
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/22_surf_forest_trail_duff_roots_pebbles_albedo.png",
+          "sha256": "72357ba0b77d0ef14d96942ac6014f332a40560a9b794f0ef6bc1c04901cbb6c",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/22_surf_forest_trail_duff_roots_pebbles_normal.png",
+          "sha256": "b08cb52924f41602d77244d8342d400ce1e1298693c4c839c0c1ef47f04f59ff",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/22_surf_forest_trail_duff_roots_pebbles_ormh.png",
+          "sha256": "c82034d3f05f63d2d3ac82bcf7c2df0b922321129ee3980ba86df400f3a41153",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/22_surf_forest_trail_duff_roots_pebbles_ormh_m7.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "surf_city_greenbelt_treepit_verge",
+      "sizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "zones": [
+        "tree_pit",
+        "greenbelt"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "edgeCodes": [
+        "U23N",
+        "U23E",
+        "U23N",
+        "U23W"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "heightRangeMm": [
+        -100,
+        250
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "layerIndex": 23,
+      "zoneIds": [
+        6,
+        5
+      ],
+      "distinctColorCount": 75,
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "soil",
+        "stone"
+      ],
+      "seamMetrics": {
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 19.44,
+          "maxColorDeltaRgb": 101.4
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/23_surf_city_greenbelt_treepit_verge_albedo.png",
+          "sha256": "9d98eae80a848b3f950fc61f9d11100fdc26b8b31d5860cbdb18ad87e5be70ed",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/23_surf_city_greenbelt_treepit_verge_normal.png",
+          "sha256": "6cf735a8258821817cc0206a7b82349bd055c1ab80a13daf1f09415a3d6f5547",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/23_surf_city_greenbelt_treepit_verge_ormh.png",
+          "sha256": "02a6f5bf3f4ab8a4ca30c240ee13a4174fddd17a4e83351e03bf728946bb11d0",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_albedo_m7.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_normal_m7.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 20,
+            "height": 20,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 10,
+            "height": 10,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 5,
+            "height": 5,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 2,
+            "height": 2,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 1,
+            "height": 1,
+            "file": "mips/23_surf_city_greenbelt_treepit_verge_ormh_m7.png"
+          }
+        ]
+      }
+    }
+  ]
+}

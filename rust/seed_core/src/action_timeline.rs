@@ -447,4 +447,70 @@ impl ActionQueue {
             .map(|a| a.action_id)
             .collect()
     }
+
+    /// Returns all currently winding-up actions at `sim_ms` (not cancelled, not settled).
+    pub fn pending_windup_actions(&self, sim_ms: u64) -> Vec<ActionId> {
+        self.actions
+            .values()
+            .filter(|a| {
+                a.phase != ActionPhase::Cancelled && !a.settled && sim_ms < a.active_at_ms
+            })
+            .map(|a| a.action_id)
+            .collect()
+    }
+
+    /// Returns all in-flight projectile timelines at `sim_ms`.
+    pub fn in_flight_projectile_timelines(&self, sim_ms: u64) -> Vec<&ActionTimeline> {
+        self.actions
+            .values()
+            .filter(|a| {
+                a.is_projectile
+                    && a.phase != ActionPhase::Cancelled
+                    && !a.settled
+                    && sim_ms >= a.active_at_ms
+                    && sim_ms < a.impact_at_ms
+            })
+            .collect()
+    }
+
+    /// Returns all non-cancelled timelines that have not yet finished (`phase != Done`)
+    /// or still have an unsettled projectile impact.
+    pub fn active_timelines(&self, sim_ms: u64) -> Vec<&ActionTimeline> {
+        self.actions
+            .values()
+            .filter(|a| {
+                a.phase != ActionPhase::Cancelled
+                    && (sim_ms < a.end_ms || (!a.settled && sim_ms < a.impact_at_ms))
+            })
+            .collect()
+    }
+
+    /// Inspect all stored timelines in deterministic `ActionId` order.
+    pub fn all_actions(&self) -> &BTreeMap<ActionId, ActionTimeline> {
+        &self.actions
+    }
+
+    /// Total count of settled action impacts (strictly monotonic; never reset on clock switch).
+    pub fn settled_count(&self) -> usize {
+        self.settled_actions.len()
+    }
+
+    /// Next upcoming impact or recovery completion timestamp strictly greater than `sim_ms`.
+    pub fn next_event_ms(&self, sim_ms: u64) -> Option<u64> {
+        let mut best: Option<u64> = None;
+        for a in self.actions.values() {
+            if a.phase == ActionPhase::Cancelled {
+                continue;
+            }
+            for ts in [a.active_at_ms, a.impact_at_ms, a.recover_at_ms, a.end_ms] {
+                if ts > sim_ms {
+                    best = Some(match best {
+                        Some(cur) => cur.min(ts),
+                        None => ts,
+                    });
+                }
+            }
+        }
+        best
+    }
 }

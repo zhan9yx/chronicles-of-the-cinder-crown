@@ -367,7 +367,7 @@ function stampLodgeWindowZ(g, cx, yBase, height, halfW, zWall, dirZ, m, panes, i
   panes.push({
     gx: cx + 0.5,
     gy: yBase + height * 0.5,
-    gz: zMid + dirZ * 0.4,
+    gz: zMid - dirZ * 2.5,
     rot: [0, 0, 0],
     size: [+((halfW * 2 + 1) * VS).toFixed(4), +(height * VS).toFixed(4)],
     tint: 0xffe09a,
@@ -579,7 +579,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   fillRegion(g, lMidX - 20, GRADE + 46, lZ1 + 1, lMidX + 20, GRADE + 48, lZ1 + 12, m.pineDark);
   clothRaw.push({
     gx: lMidX,
-    gy: GRADE + 46,
+    gy: GRADE + 42,
     gz: lZ1 + 7,
     rot: [-0.35, 0, 0],
     size: [+(38 * VS).toFixed(4), +(12 * VS).toFixed(4)],

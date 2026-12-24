@@ -210,7 +210,7 @@ function cutWindowBay(
       axis: 'z',
       cellX: centerU + 0.5,
       cellY: y0 + height * 0.5,
-      cellZ: wallOuter + inwardSign * 2.2 + 0.5,
+      cellZ: wallOuter + inwardSign * 3.5 + 0.5,
       wCells: u1 - u0 + 1,
       hCells: height,
       tint,
@@ -227,7 +227,7 @@ function cutWindowBay(
 
     glassSpecs.push({
       axis: 'x',
-      cellX: wallOuter + inwardSign * 2.2 + 0.5,
+      cellX: wallOuter + inwardSign * 3.5 + 0.5,
       cellY: y0 + height * 0.5,
       cellZ: centerU + 0.5,
       wCells: u1 - u0 + 1,

@@ -573,7 +573,7 @@ function buildGranaryVoxels() {
 
   // Front dustproof canvas valance + flanking territory grain-office banners
   {
-    const [cx, cy, cz] = vxToWorld(MID_X, FLOOR2 - 12, D + 28.5);
+    const [cx, cy, cz] = vxToWorld(MID_X - 1, FLOOR2 - 12, D + 21.5);
     clothParts.push({
       position: [cx, cy, cz],
       size: [4.2, 0.55],
@@ -585,7 +585,7 @@ function buildGranaryVoxels() {
     });
     for (const [bx, ph] of [[MID_X - 38, 0.4], [MID_X + 38, 1.3]]) {
       g.box(bx - 5, FLOOR2 + 30, D + 1, bx + 5, FLOOR2 + 31, D + 5, PAL.iron, MAT_METAL);
-      const [fx, fy, fz] = vxToWorld(bx, FLOOR2 + 16, D + 5.2);
+      const [fx, fy, fz] = vxToWorld(bx, FLOOR2 + 17, D - 2.8);
       clothParts.push({
         position: [fx, fy, fz],
         size: [0.68, 1.65],
@@ -640,7 +640,7 @@ function buildGranaryVoxels() {
   g.box(A - 14, GRADE + 7, D - 40, A - 4, GRADE + 15, D - 26, PAL.plankDark);
   g.box(A - 12, GRADE + 16, D - 38, A - 6, GRADE + 18, D - 28, PAL.grain);
   {
-    const [cx, cy, cz] = vxToWorld(A - 21.5, FLOOR2 - 13, 90);
+    const [cx, cy, cz] = vxToWorld(A - 15.5, FLOOR2 - 12, 89);
     clothParts.push({
       position: [cx, cy, cz],
       size: [3.8, 0.52],
@@ -653,7 +653,7 @@ function buildGranaryVoxels() {
   }
   {
     g.box(MID_X - 5, FLOOR2 + 30, C - 5, MID_X + 5, FLOOR2 + 31, C - 1, PAL.iron, MAT_METAL);
-    const [fx, fy, fz] = vxToWorld(MID_X, FLOOR2 + 16, C - 5.2);
+    const [fx, fy, fz] = vxToWorld(MID_X + 1, FLOOR2 + 17, C - 8.2);
     clothParts.push({
       position: [fx, fy, fz],
       size: [0.68, 1.65],

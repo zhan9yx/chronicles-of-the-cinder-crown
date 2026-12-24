@@ -1,24 +1,93 @@
 extends RefCounted
 
-## Stable ground sockets on the surveyed street network. GridMap would quantize
-## the rotated frontages. Scatter plugins cannot own the streamed lot reservations
-## or replay the Rust survey. Keep Geometry2D, Jolt and the existing GLB batches.
+## Systemic Urban Streetwall, Zoned Street & Focal Plaza Composition Solver (M2-06).
+##
+## Mirrors Rust `seed_core::urban_grammar` (Astra Master Blueprint §4.4 B/C):
+## replaces the old 3-row x 12-bay 3.35m uniform rectangular grid with an
+## architectural plaza & zoned frontage solver:
+##   1. Lock entrances, main spine & carriage circulation corridors.
+##   2. Anchor central focal centerpiece monument/fountain at plaza center.
+##   3. Define concentric inlaid paving rings (`polar_plaza` UV center + outer apron).
+##   4. Define perimeter enclosing streetwall / colonnade frontage arcs.
+##   5. Place market stalls / district bays along perimeter arcs facing INWARD.
+##   6. Place benches / seating on a concentric ring facing the focal centerpiece.
+##   7. Place lamps & trade signposts rhythmically along entrances & seating rings.
+##   8. Emit building-base foundation edging sockets (drains, planters, bollards, crates).
+##   9. Reserve an open central combat/event circulation zone (never cluttered wall-to-wall).
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
-const BUDGETS := {"market_plaza": 16, "harbor_quay": 14, "sea_gate": 8,
-	"inner_gate": 6, "west_gate": 8, "town_caravan_crossing": 12}
-# Reserve a prototype for every zone/role before sampling its individual bays.
-# With the shared harbor role this bounds the capital at 12 and a town at 4.
-const VARIED_ROLES := ["display", "roadside_landmark"]
+const BUDGETS := {
+	"market_plaza": 16,
+	"harbor_quay": 14,
+	"sea_gate": 8,
+	"inner_gate": 6,
+	"west_gate": 8,
+	"town_caravan_crossing": 12,
+}
+const VARIED_ROLES := ["display", "table", "workstation", "roadside_landmark", "sign", "prop", "lighting"]
 const MAX_GAP_M := 0.01
-const GATES := {"kit_mc01_sea_gate_arch": "sea_gate", "kit_mc14_inner_rampart_gate": "inner_gate",
-	"kit_mc20_west_gate_ridge_wall": "west_gate"}
+const GATES := {
+	"kit_mc01_sea_gate_arch": "sea_gate",
+	"kit_mc14_inner_rampart_gate": "inner_gate",
+	"kit_mc20_west_gate_ridge_wall": "west_gate",
+}
+## Element [0] is the canonical WorldPool zone tag consumed by SeedCityDresser.
+## Subsequent entries encode `"category/role@base_profile"` indexed by `kind_index`.
 const PROFILES := {
-	"market_plaza": ["market", "furnishing/display", "furnishing/seat", "furnishing/display"],
-	"harbor_quay": ["harbor", "furnishing/storage", "furnishing/decoration", "furnishing/storage"],
-	"sea_gate": ["harbor", "furnishing/decoration", "prop/lighting"],
-	"inner_gate": ["inner_city", "prop/lighting", "furnishing/decoration"],
-	"west_gate": ["rural_outskirts", "prop/roadside_landmark", "prop/decoration", "prop/sign", "prop/roadside_landmark"],
-	"town_caravan_crossing": ["trade_route", "prop/roadside_landmark", "prop/decoration", "prop/sign", "prop/roadside_landmark"],
+	"market_plaza": [
+		"market",
+		"prop/roadside_landmark@foundation",
+		"furnishing/seat@supports",
+		"furnishing/display@supports",
+		"furnishing/table@supports",
+		"prop/sign@supports",
+		"prop/container@foundation",
+		"furnishing/workstation@supports",
+	],
+	"harbor_quay": [
+		"harbor",
+		"prop/lighting@supports",
+		"furnishing/decoration@supports",
+		"furnishing/storage@supports",
+		"furnishing/workstation@supports",
+		"prop/lighting@foundation",
+	],
+	"sea_gate": [
+		"harbor",
+		"prop/lighting@supports",
+		"furnishing/decoration@supports",
+		"prop/lighting@foundation",
+		"furnishing/storage@supports",
+	],
+	"inner_gate": [
+		"inner_city",
+		"prop/lighting@supports",
+		"furnishing/storage@supports",
+		"prop/roadside_landmark@foundation",
+	],
+	"west_gate": [
+		"rural_outskirts",
+		"prop/roadside_landmark@supports",
+		"prop/decoration@supports",
+		"prop/sign@supports",
+		"prop/lighting@supports",
+		"furnishing/workstation@supports",
+	],
+	"town_caravan_crossing": [
+		"trade_route",
+		"prop/roadside_landmark@supports",
+		"prop/decoration@supports",
+		"prop/sign@supports",
+		"prop/prop@supports",
+		"prop/roadside_landmark@foundation",
+	],
+}
+const DISTRICT_ARCHETYPES := {
+	"market_plaza": "market",
+	"harbor_quay": "harbor",
+	"sea_gate": "harbor",
+	"inner_gate": "inner_city",
+	"west_gate": "outskirts",
+	"town_caravan_crossing": "village",
 }
 
 var _measured := {}
@@ -35,12 +104,50 @@ func _init(hydrator: RefCounted, pool: WorldPool = null) -> void:
 func select(district: String, slot: String, kind_index: int, seed_value: int) -> Dictionary:
 	if _hydrator == null or not _hydrator.has_method("get_formal_asset_metadata"):
 		return {}
+	if not PROFILES.has(district):
+		return {}
 	var profile: Array = PROFILES[district]
-	var kind: String = profile[1 + posmod(kind_index, profile.size() - 1)]
-	var query := {"category": kind.get_slice("/", 0), "role": kind.get_slice("/", 1),
-		"zone": profile[0], "mode": "socket", "surface": "ground", "alignment": "upright",
-		"base_profile": "supports", "max_bounds_m": Vector3(3.0, 3.0, 3.0)}
-	var key := "%d/%s/%s" % [seed_value, profile[0], kind]
+	var role_count: int = profile.size() - 1
+	if role_count <= 0:
+		return {}
+	var zone_tag: String = str(profile[0])
+	var raw_spec: String = str(profile[1 + posmod(kind_index, role_count)])
+	var spec := _parse_role_spec(raw_spec)
+	var picked := _select_for_spec(zone_tag, spec, slot, seed_value)
+	if not picked.is_empty():
+		return picked
+	# Graceful semantic fallback across remaining roles in the SAME district zone
+	# only if the primary role has zero hydrated/reviewed assets yet.
+	for step in range(1, role_count):
+		var alt_spec := _parse_role_spec(str(profile[1 + posmod(kind_index + step, role_count)]))
+		picked = _select_for_spec(zone_tag, alt_spec, slot, seed_value)
+		if not picked.is_empty():
+			return picked
+	return {}
+
+
+static func _parse_role_spec(raw_spec: String) -> Dictionary:
+	var cat_role: String = raw_spec.get_slice("@", 0)
+	var base_profile: String = raw_spec.get_slice("@", 1) if raw_spec.contains("@") else "supports"
+	return {
+		"category": cat_role.get_slice("/", 0),
+		"role": cat_role.get_slice("/", 1),
+		"base_profile": base_profile,
+	}
+
+
+func _select_for_spec(zone_tag: String, spec: Dictionary, slot: String, seed_value: int) -> Dictionary:
+	var query := {
+		"category": spec.category,
+		"role": spec.role,
+		"zone": zone_tag,
+		"mode": "socket",
+		"surface": "ground",
+		"alignment": "upright",
+		"base_profile": spec.base_profile,
+		"max_bounds_m": Vector3(3.0, 3.0, 3.0),
+	}
+	var key := "%d/%s/%s/%s@%s" % [seed_value, zone_tag, spec.category, spec.role, spec.base_profile]
 	if not _eligible.has(key):
 		var ids := PackedStringArray()
 		for candidate: Dictionary in _pool.query_candidates(query):
@@ -52,7 +159,7 @@ func select(district: String, slot: String, kind_index: int, seed_value: int) ->
 				_measured[id] = _measure(candidate)
 			if not _measured[id].is_empty():
 				ids.append(id)
-		var limit := 2 if query.role in VARIED_ROLES else 1
+		var limit := 3 if spec.role in VARIED_ROLES else 1
 		if ids.size() > limit:
 			var palette := PackedStringArray()
 			for i in limit:
@@ -97,9 +204,13 @@ func _measure(row: Dictionary) -> Dictionary:
 	var spacing: Variant = row.world.placement.minSpacingM
 	if spacing != null and spacing > 3.0:
 		return {}
-	return {"entry": row.assetId, "role": row.world.role, "min_y": bottom.y,
+	return {
+		"entry": row.assetId,
+		"role": row.world.role,
+		"min_y": bottom.y,
 		"radius": maxf(Vector2(reach.x, reach.z).length(), 0.0 if spacing == null else spacing * 0.5),
-		"max_slope": 6.0 if slope == null else minf(6.0, slope)}
+		"max_slope": 6.0 if slope == null else minf(6.0, slope),
+	}
 
 
 static func anchors(plan: Dictionary) -> Dictionary:
@@ -113,33 +224,435 @@ static func anchors(plan: Dictionary) -> Dictionary:
 	return result
 
 
-## Alternate frontages so early rejections do not renumber the other side.
-## Gates face outward. Leave the central lane and the two cross streets open.
+## Public Plaza & Zoned Street Composition Solver (replaces legacy 3x12 3.35m grid).
+## Returns the full architectural plan (focal anchor, paving rings, frontage arcs,
+## reserved open combat/event zone, and ordered functional sockets).
+static func compose_plaza_plan(district: String) -> Dictionary:
+	match district:
+		"market_plaza":
+			return _compose_market_plaza()
+		"harbor_quay":
+			return _compose_harbor_quay()
+		"sea_gate":
+			return _compose_gate_forecourt("sea_gate", "harbor", 21.5, 13.0)
+		"inner_gate":
+			return _compose_gate_forecourt("inner_gate", "inner_city", 21.5, 13.0)
+		"west_gate":
+			return _compose_west_gate_checkpost()
+		"town_caravan_crossing":
+			return _compose_town_caravan_crossing()
+		_:
+			return _compose_gate_forecourt(district, "inner_city", 21.5, 13.0)
+
+
+## Ordered architectural sockets consumed by SeedCityDresser and SeedRegionalStream.
+## Zero uniform 3x12 grid loops — every slot is produced by `compose_plaza_plan`.
 static func frontage(district: String) -> Array[Dictionary]:
+	var plan := compose_plaza_plan(district)
 	var slots: Array[Dictionary] = []
-	for row in 3:
-		for bay in 12:
-			for sign_x: int in [-1, 1]:
-				var p: Vector2
-				var yaw := 0.0
-				match district:
-					"market_plaza":
-						p = Vector2(sign_x * (5.0 + bay * 3.35), -12.0 - row * 7.0)
-					"harbor_quay":
-						p = Vector2(9.0 + row * 8.0, sign_x * (6.0 + bay * 3.65))
-						yaw = -PI * 0.5
-					"west_gate":
-						p = Vector2(-21.0 - bay * 3.5, sign_x * (12.0 + row * 6.0))
-						yaw = PI * 0.5
-					"town_caravan_crossing":
-						p = Vector2((bay - 5.5) * 2.8 + row * 0.65, sign_x * (7.25 + row * 1.9))
-						yaw = PI if sign_x > 0 else 0.0
-					_:
-						p = Vector2(sign_x * (21.0 + bay * 3.4), 12.0 + row * 6.0)
-						yaw = -sign_x * PI * 0.5
-				slots.append({"id": "r6_%s_%d_%d_%d" % [district, row, bay, sign_x],
-					"offset": p, "yaw": yaw, "kind_index": bay + row})
+	for slot: Dictionary in plan.get("slots", []):
+		slots.append(slot)
 	return slots
+
+
+static func _yaw_toward(from_xz: Vector2, to_xz: Vector2) -> float:
+	var d := to_xz - from_xz
+	if d.length_squared() < 1e-6:
+		return 0.0
+	return atan2(d.x, d.y)
+
+
+static func _make_slot(
+	id: String,
+	offset: Vector2,
+	yaw: float,
+	kind_index: int,
+	slot_role: String,
+	surface_zone: String,
+	ring_id: String,
+	facing_target: Vector2
+) -> Dictionary:
+	return {
+		"id": id,
+		"offset": offset,
+		"yaw": yaw,
+		"kind_index": kind_index,
+		"slot_role": slot_role,
+		"surface_zone": surface_zone,
+		"ring_id": ring_id,
+		"facing_target": facing_target,
+	}
+
+
+## Greyharbor Market Plaza: 9-step focal fountain/monument plaza composition.
+## Anchored in the sunlit forecourt south of `v1_market_arcade` (`dx:-24..-8, dz:-34..-22`),
+## strictly clear of the spawn cross, ceremonial spine, and arcade doorways while
+## preserving an open central combat/event medallion around the centerpiece.
+static func _compose_market_plaza() -> Dictionary:
+	var center := Vector2(-19.5, -12.2)
+	var slots: Array[Dictionary] = []
+
+	# Step 2: Central focal monument/fountain centerpiece facing arriving player (+Z)
+	slots.append(_make_slot(
+		"m2_market_focal_centerpiece",
+		center,
+		0.0,
+		0,
+		"focal_centerpiece",
+		"plaza",
+		"focal",
+		Vector2(0.0, 0.0)
+	))
+
+	# Step 6: Concentric seating ring (r = 4.9-5.3m) facing strictly INWARD toward focal center
+	# Leaves the open central combat/event circulation zone (r = 2.0..4.4m) completely clear!
+	var seating_pts: Array[Vector2] = [
+		Vector2(-19.5, -17.2),
+		Vector2(-15.5, -15.5),
+		Vector2(-14.5, -13.2),
+		Vector2(-23.3, -15.6),
+	]
+	for i in seating_pts.size():
+		var pt := seating_pts[i]
+		slots.append(_make_slot(
+			"m2_market_seat_ring_%d" % i,
+			pt,
+			_yaw_toward(pt, center),
+			1,
+			"seating",
+			"plaza",
+			"seating_ring",
+			center
+		))
+
+	# Step 8 (Priority placement along real arcade wall base): Building-base foundation edging
+	# sockets tucked cleanly outside v1_market_arcade's padded door clearance apron so walls
+	# never sit raw on bare stone slabs.
+	var edge_pts: Array[Dictionary] = [
+		{"pos": Vector2(-10.5, -17.0), "target": center},
+		{"pos": Vector2(-29.2, -25.2), "target": Vector2(-34.0, -25.2)},
+		{"pos": Vector2(-29.2, -29.8), "target": Vector2(-34.0, -29.8)},
+	]
+	for i in edge_pts.size():
+		var pt: Vector2 = edge_pts[i].pos
+		var tgt: Vector2 = edge_pts[i].target
+		slots.append(_make_slot(
+			"m2_market_foundation_edge_%d" % i,
+			pt,
+			_yaw_toward(pt, tgt),
+			5,
+			"foundation_edge",
+			"frontage",
+			"foundation_edge",
+			tgt
+		))
+
+	# Step 5: Perimeter frontage-aligned market stalls facing INWARD toward shopper corridors
+	# West colonnade arc (facing east +X inward toward focal center)
+	var west_stalls: Array[Dictionary] = [
+		{"pos": Vector2(-30.0, -20.5), "kind": 2},
+		{"pos": Vector2(-30.0, -15.5), "kind": 3},
+		{"pos": Vector2(-30.0, -10.5), "kind": 2},
+		{"pos": Vector2(-30.0, -6.0), "kind": 6},
+	]
+	for i in west_stalls.size():
+		var pt: Vector2 = west_stalls[i].pos
+		slots.append(_make_slot(
+			"m2_market_west_arc_stall_%d" % i,
+			pt,
+			_yaw_toward(pt, Vector2(center.x, pt.y)),
+			int(west_stalls[i].kind),
+			"perimeter_stall",
+			"frontage",
+			"west_colonnade_arc",
+			Vector2(center.x, pt.y)
+		))
+
+	# East promenade & South-west arcade stalls (facing inward toward shopper promenade)
+	var north_east_stalls: Array[Dictionary] = [
+		{"pos": Vector2(21.5, -24.5), "kind": 2, "target": Vector2(10.0, -24.5)},
+		{"pos": Vector2(22.5, -28.5), "kind": 3, "target": Vector2(10.0, -28.5)},
+		{"pos": Vector2(-19.5, -39.0), "kind": 2, "target": Vector2(-19.5, -45.0)},
+		{"pos": Vector2(-13.5, -39.0), "kind": 6, "target": Vector2(-13.5, -45.0)},
+	]
+	for i in north_east_stalls.size():
+		var rec := north_east_stalls[i]
+		var pt: Vector2 = rec.pos
+		var tgt: Vector2 = rec.target
+		slots.append(_make_slot(
+			"m2_market_east_arc_stall_%d" % i,
+			pt,
+			_yaw_toward(pt, tgt),
+			int(rec.kind),
+			"perimeter_stall",
+			"frontage",
+			"east_promenade_arc",
+			tgt
+		))
+
+	# Step 7: Rhythmic entrance & seating-ring lamp/signpost sockets
+	var lamp_pts: Array[Vector2] = [
+		Vector2(-10.8, -14.0),
+		Vector2(-26.8, -15.0),
+	]
+	for i in lamp_pts.size():
+		var pt := lamp_pts[i]
+		slots.append(_make_slot(
+			"m2_market_lamp_ring_%d" % i,
+			pt,
+			_yaw_toward(pt, center),
+			4,
+			"lamp",
+			"plaza",
+			"lamp_ring",
+			center
+		))
+
+	# Outer market promenade overflow arc (if any inner slot collides with dynamic props)
+	var outer_stalls: Array[Dictionary] = [
+		{"pos": Vector2(-34.8, -22.0), "kind": 2, "role": "perimeter_stall", "target": center},
+		{"pos": Vector2(-34.8, -16.5), "kind": 3, "role": "perimeter_stall", "target": center},
+		{"pos": Vector2(-34.8, -11.0), "kind": 6, "role": "perimeter_stall", "target": center},
+		{"pos": Vector2(-34.8, -27.5), "kind": 4, "role": "lamp", "target": center},
+		{"pos": Vector2(28.5, -24.5), "kind": 5, "role": "foundation_edge", "target": Vector2(14.0, -24.5)},
+		{"pos": Vector2(28.5, -29.5), "kind": 2, "role": "perimeter_stall", "target": Vector2(14.0, -29.5)},
+	]
+	for i in outer_stalls.size():
+		var rec := outer_stalls[i]
+		var pt: Vector2 = rec.pos
+		var tgt: Vector2 = rec.target
+		slots.append(_make_slot(
+			"m2_market_outer_promenade_%d" % i,
+			pt,
+			_yaw_toward(pt, tgt),
+			int(rec.kind),
+			str(rec.role),
+			"frontage",
+			"outer_promenade",
+			tgt
+		))
+
+	return {
+		"district": "market_plaza",
+		"archetype": "market",
+		"plaza_center": center,
+		"reserved_event_ring": {"center": center, "inner_r": 2.0, "outer_r": 4.4},
+		"paving_rings": [
+			{"id": "focal_medallion", "inner_r": 0.0, "outer_r": 2.0, "uv_mode": "polar_plaza", "surface_zone": "plaza"},
+			{"id": "inner_promenade", "inner_r": 2.0, "outer_r": 4.4, "uv_mode": "polar_plaza", "surface_zone": "plaza"},
+			{"id": "seating_ring", "inner_r": 4.4, "outer_r": 6.8, "uv_mode": "radial_mosaic", "surface_zone": "plaza"},
+			{"id": "market_apron", "inner_r": 6.8, "outer_r": 14.5, "uv_mode": "cobble_apron", "surface_zone": "frontage"},
+		],
+		"frontage_arcs": [
+			{"id": "north_arcade_arc", "story_min": 3, "story_max": 5, "has_colonnade": true, "inward_normal": Vector2(0.0, 1.0)},
+			{"id": "west_colonnade_arc", "story_min": 3, "story_max": 5, "has_colonnade": true, "inward_normal": Vector2(1.0, 0.0)},
+			{"id": "east_promenade_arc", "story_min": 3, "story_max": 5, "has_colonnade": true, "inward_normal": Vector2(-1.0, 0.0)},
+		],
+		"slots": slots,
+	}
+
+
+## Harbor Quay: Waterfront wharf beacon, mooring bollards, cargo staging pockets & haulage lanes.
+static func _compose_harbor_quay() -> Dictionary:
+	var center := Vector2(18.0, 0.0)
+	var slots: Array[Dictionary] = []
+
+	# Quay focal harbor fire-bowl / lantern marker off the haulage centerline
+	slots.append(_make_slot(
+		"m2_harbor_focal_beacon",
+		Vector2(18.0, -7.5),
+		-PI * 0.5,
+		0,
+		"focal_centerpiece",
+		"quay",
+		"focal",
+		Vector2(0.0, -7.5)
+	))
+
+	# Paired quay mooring bollards & quay lamps facing the water apron (-X)
+	var quay_line_z: Array[float] = [-16.0, -11.5, 7.0, 12.0, 17.5, -21.5]
+	for i in quay_line_z.size():
+		var z := quay_line_z[i]
+		slots.append(_make_slot(
+			"m2_harbor_bollard_%d" % i,
+			Vector2(10.5, z),
+			-PI * 0.5,
+			1 if i % 2 == 0 else 4,
+			"foundation_edge" if i % 2 == 0 else "lamp",
+			"quay",
+			"quay_edge_arc",
+			Vector2(0.0, z)
+		))
+
+	# Warehouse apron cargo pockets & handcart bays along eastern frontage facing the quay (-X)
+	var cargo_pockets: Array[Dictionary] = [
+		{"pos": Vector2(21.5, -14.5), "kind": 2},
+		{"pos": Vector2(21.5, -8.5), "kind": 3},
+		{"pos": Vector2(21.5, 8.5), "kind": 2},
+		{"pos": Vector2(21.5, 14.5), "kind": 3},
+		{"pos": Vector2(27.5, -17.5), "kind": 2},
+		{"pos": Vector2(27.5, -11.5), "kind": 4},
+		{"pos": Vector2(27.5, 11.5), "kind": 2},
+		{"pos": Vector2(27.5, 17.5), "kind": 3},
+		{"pos": Vector2(15.5, -24.0), "kind": 2},
+		{"pos": Vector2(15.5, 21.5), "kind": 2},
+		{"pos": Vector2(27.5, -24.0), "kind": 1},
+		{"pos": Vector2(27.5, 24.0), "kind": 1},
+	]
+	for i in cargo_pockets.size():
+		var rec := cargo_pockets[i]
+		var pt: Vector2 = rec.pos
+		slots.append(_make_slot(
+			"m2_harbor_cargo_bay_%d" % i,
+			pt,
+			-PI * 0.5,
+			int(rec.kind),
+			"cargo_bay",
+			"frontage",
+			"warehouse_frontage_arc",
+			Vector2(10.0, pt.y)
+		))
+
+	return {
+		"district": "harbor_quay",
+		"archetype": "harbor",
+		"plaza_center": center,
+		"reserved_event_ring": {"center": center, "inner_r": 0.0, "outer_r": 5.0},
+		"paving_rings": [
+			{"id": "quay_apron", "inner_r": 0.0, "outer_r": 12.0, "uv_mode": "ashlar_coursed", "surface_zone": "quay"},
+		],
+		"frontage_arcs": [
+			{"id": "warehouse_frontage_arc", "story_min": 2, "story_max": 3, "has_colonnade": false, "inward_normal": Vector2(-1.0, 0.0)},
+		],
+		"slots": slots,
+	}
+
+
+## Symmetric ceremonial gate forecourt flanking the central arch & carriage corridor.
+static func _compose_gate_forecourt(district: String, archetype: String, flank_x: float, start_z: float) -> Dictionary:
+	var slots: Array[Dictionary] = []
+	var pairs: Array[Dictionary] = [
+		{"x": flank_x, "z": start_z, "kind": 0, "role": "lamp"},
+		{"x": flank_x + 4.2, "z": start_z + 1.5, "kind": 1, "role": "foundation_edge"},
+		{"x": flank_x + 8.5, "z": start_z + 3.0, "kind": 2, "role": "lamp"},
+		{"x": flank_x + 2.0, "z": start_z + 7.2, "kind": 3, "role": "foundation_edge"},
+		{"x": flank_x + 7.5, "z": start_z + 8.5, "kind": 1, "role": "foundation_edge"},
+		{"x": flank_x + 12.5, "z": start_z + 4.0, "kind": 0, "role": "lamp"},
+	]
+	for i in pairs.size():
+		var rec := pairs[i]
+		for side: int in [-1, 1]:
+			var pt := Vector2(float(side) * float(rec.x), float(rec.z))
+			slots.append(_make_slot(
+				"m2_%s_flank_%d_%s" % [district, i, "W" if side < 0 else "E"],
+				pt,
+				_yaw_toward(pt, Vector2(0.0, pt.y)),
+				int(rec.kind),
+				str(rec.role),
+				"frontage",
+				"gate_forecourt_flank",
+				Vector2(0.0, pt.y)
+			))
+	return {
+		"district": district,
+		"archetype": archetype,
+		"plaza_center": Vector2(0.0, start_z + 4.0),
+		"reserved_event_ring": {"center": Vector2(0.0, start_z + 4.0), "inner_r": 0.0, "outer_r": 8.0},
+		"paving_rings": [
+			{"id": "gate_apron", "inner_r": 0.0, "outer_r": 12.0, "uv_mode": "ashlar_coursed", "surface_zone": "plaza"},
+		],
+		"frontage_arcs": [
+			{"id": "gate_forecourt_flank", "story_min": 2, "story_max": 4, "has_colonnade": false, "inward_normal": Vector2(0.0, 1.0)},
+		],
+		"slots": slots,
+	}
+
+
+## West Gate Outskirts Caravan Checkpost: road-flanking traveler benches, hitching rails & wayposts.
+static func _compose_west_gate_checkpost() -> Dictionary:
+	var slots: Array[Dictionary] = []
+	var stations: Array[Dictionary] = [
+		{"x": -22.0, "z": 12.5, "kind": 2, "role": "signage"},
+		{"x": -26.5, "z": 13.0, "kind": 0, "role": "seating"},
+		{"x": -31.5, "z": 13.5, "kind": 1, "role": "foundation_edge"},
+		{"x": -36.5, "z": 14.0, "kind": 3, "role": "lamp"},
+		{"x": -24.5, "z": 19.0, "kind": 4, "role": "foundation_edge"},
+		{"x": -31.0, "z": 19.5, "kind": 0, "role": "perimeter_stall"},
+	]
+	for i in stations.size():
+		var rec := stations[i]
+		for side: int in [-1, 1]:
+			var pt := Vector2(float(rec.x), float(side) * float(rec.z))
+			slots.append(_make_slot(
+				"m2_west_gate_station_%d_%s" % [i, "N" if side < 0 else "S"],
+				pt,
+				_yaw_toward(pt, Vector2(pt.x, 0.0)),
+				int(rec.kind),
+				str(rec.role),
+				"shoulder",
+				"caravan_approach_verge",
+				Vector2(pt.x, 0.0)
+			))
+	return {
+		"district": "west_gate",
+		"archetype": "outskirts",
+		"plaza_center": Vector2(-28.0, 0.0),
+		"reserved_event_ring": {"center": Vector2(-28.0, 0.0), "inner_r": 0.0, "outer_r": 6.0},
+		"paving_rings": [
+			{"id": "checkpost_verge", "inner_r": 0.0, "outer_r": 10.0, "uv_mode": "cobble_apron", "surface_zone": "shoulder"},
+		],
+		"frontage_arcs": [
+			{"id": "caravan_approach_verge", "story_min": 1, "story_max": 2, "has_colonnade": false, "inward_normal": Vector2(0.0, 1.0)},
+		],
+		"slots": slots,
+	}
+
+
+## Procedural Town Caravan Crossing: crossroads waypost green + facing roadside market pockets.
+static func _compose_town_caravan_crossing() -> Dictionary:
+	var slots: Array[Dictionary] = []
+	var bays: Array[Dictionary] = [
+		{"x": -11.5, "z": 7.6, "kind": 4, "role": "focal_centerpiece"},
+		{"x": -6.8, "z": 7.8, "kind": 0, "role": "perimeter_stall"},
+		{"x": -2.2, "z": 8.2, "kind": 1, "role": "foundation_edge"},
+		{"x": 2.6, "z": 8.2, "kind": 0, "role": "seating"},
+		{"x": 7.4, "z": 7.8, "kind": 2, "role": "signage"},
+		{"x": 12.0, "z": 8.0, "kind": 3, "role": "cargo_bay"},
+		{"x": -9.5, "z": 10.4, "kind": 3, "role": "cargo_bay"},
+		{"x": -4.2, "z": 10.6, "kind": 0, "role": "perimeter_stall"},
+		{"x": 1.2, "z": 10.6, "kind": 1, "role": "foundation_edge"},
+		{"x": 6.5, "z": 10.4, "kind": 0, "role": "seating"},
+		{"x": 11.8, "z": 10.5, "kind": 4, "role": "focal_centerpiece"},
+		{"x": -14.5, "z": 8.4, "kind": 1, "role": "foundation_edge"},
+	]
+	for i in bays.size():
+		var rec := bays[i]
+		for side: int in [-1, 1]:
+			var pt := Vector2(float(rec.x), float(side) * float(rec.z))
+			var yaw := PI if side > 0 else 0.0
+			slots.append(_make_slot(
+				"m2_town_crossing_%d_%s" % [i, "N" if side < 0 else "S"],
+				pt,
+				yaw,
+				int(rec.kind),
+				str(rec.role),
+				"frontage",
+				"town_roadside_arc",
+				Vector2(pt.x, 0.0)
+			))
+	return {
+		"district": "town_caravan_crossing",
+		"archetype": "village",
+		"plaza_center": Vector2.ZERO,
+		"reserved_event_ring": {"center": Vector2.ZERO, "inner_r": 0.0, "outer_r": 5.5},
+		"paving_rings": [
+			{"id": "crossing_green", "inner_r": 0.0, "outer_r": 7.0, "uv_mode": "cobble_apron", "surface_zone": "plaza"},
+		],
+		"frontage_arcs": [
+			{"id": "town_roadside_arc", "story_min": 1, "story_max": 2, "has_colonnade": false, "inward_normal": Vector2(0.0, 1.0)},
+		],
+		"slots": slots,
+	}
 
 
 static func clears_doors(point: Vector3, radius: float, buildings: Array) -> bool:

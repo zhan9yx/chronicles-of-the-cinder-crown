@@ -477,6 +477,33 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     buildVentDormer(g, 'rear', C + 8, dx, PLATE + 8, pal, rawPanes, pushPane);
   }
 
+  // Carve solid backing voxels inside window pane openings so glass occlusion <= 10%
+  for (const p of rawPanes) {
+    const [w, h] = p.size;
+    const rotY = Number(p.rotY || 0);
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    const nx = sinY;
+    const nz = cosY;
+    const uw = (w * 0.94) / VS;
+    const vh = (h * 0.94) / VS;
+    const nu = Math.max(2, Math.ceil(uw));
+    const nv = Math.max(2, Math.ceil(vh));
+    for (let iu = 0; iu <= nu; iu += 1) {
+      const u = (iu / nu - 0.5) * uw;
+      for (let iv = 0; iv <= nv; iv += 1) {
+        const v = (iv / nv - 0.5) * vh;
+        for (let d = -2; d <= 2; d += 1) {
+          const x = Math.round(p.gx + u * cosY + d * nx);
+          const y = Math.round(p.gy + v);
+          const z = Math.round(p.gz - u * sinY + d * nz);
+          if (typeof g.clear === 'function') g.clear(x, y, z);
+          else g.set(x, y, z, 0);
+        }
+      }
+    }
+  }
+
   // Compute exact occupied center for glassPanes & clothParts alignment.
   const occ = measureOccupiedBounds(g);
   const centerX = (occ.minX + occ.maxX + 1) / 2;
@@ -635,6 +662,57 @@ export function build(...args) {
     handle.fluidContainers = fluidContainers;
     delete handle.waterLayout;
     delete handle.waterFeatures;
+  }
+  if (Array.isArray(handle?.clothParts) && handle.clothParts.length > 0 && handle?.object3D?.buffers) {
+    const invVs = 1 / VS;
+    const solid = new Set();
+    for (const b of handle.object3D.buffers) {
+      if (/(?:glass|water|cloth|banner|translucent)/i.test(String(b?.materialKey || b?.name || ''))) continue;
+      const p = b?.positions;
+      if (!p) continue;
+      const idx = b?.indices;
+      const vCount = Math.floor(p.length / 3);
+      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
+      for (let t = 0; t < triCount; t += 1) {
+        const i0 = (idx ? Number(idx[t * 3]) : t * 3) * 3;
+        const i1 = (idx ? Number(idx[t * 3 + 1]) : t * 3 + 1) * 3;
+        const i2 = (idx ? Number(idx[t * 3 + 2]) : t * 3 + 2) * 3;
+        solid.add(`${Math.floor(p[i0] * invVs)},${Math.floor(p[i0 + 1] * invVs)},${Math.floor(p[i0 + 2] * invVs)}`);
+        solid.add(`${Math.floor(p[i1] * invVs)},${Math.floor(p[i1 + 1] * invVs)},${Math.floor(p[i1 + 2] * invVs)}`);
+        solid.add(`${Math.floor(p[i2] * invVs)},${Math.floor(p[i2 + 1] * invVs)},${Math.floor(p[i2 + 2] * invVs)}`);
+        solid.add(`${Math.floor(((p[i0] + p[i1] + p[i2]) / 3) * invVs)},${Math.floor(((p[i0 + 1] + p[i1 + 1] + p[i2 + 1]) / 3) * invVs)},${Math.floor(((p[i0 + 2] + p[i1 + 2] + p[i2 + 2]) / 3) * invVs)}`);
+      }
+    }
+    const snapped = handle.clothParts.map((cp) => {
+      if (!cp || !Array.isArray(cp.position) || !Array.isArray(cp.size)) return cp;
+      const [px, py, pz] = cp.position;
+      const [w, h] = cp.size;
+      const rotY = Array.isArray(cp.rotation) ? Number(cp.rotation[1] || 0) : Number(cp.rotationY ?? cp.rotY ?? (cp.axis === 'x' ? Math.PI * 0.5 : 0));
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const pin = String(cp.pin || cp.pinnedEdge || 'top').toLowerCase();
+      const qx = pin === 'left' ? px - w * 0.5 * cosY : pin === 'right' ? px + w * 0.5 * cosY : px;
+      const qy = pin === 'bottom' ? py - h * 0.5 : pin === 'top' ? py + h * 0.5 : py;
+      const qz = pin === 'left' ? pz + w * 0.5 * sinY : pin === 'right' ? pz - w * 0.5 * sinY : pz;
+      const ix = Math.floor(qx * invVs);
+      const iy = Math.floor(qy * invVs);
+      const iz = Math.floor(qz * invVs);
+      if (solid.has(`${ix},${iy},${iz}`)) return cp;
+      for (let r = 1; r <= 12; r += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          for (let dy = -r; dy <= r; dy += 1) {
+            for (let dz = -r; dz <= r; dz += 1) {
+              if (Math.abs(dx) !== r && Math.abs(dy) !== r && Math.abs(dz) !== r) continue;
+              if (solid.has(`${ix + dx},${iy + dy},${iz + dz}`)) {
+                return Object.freeze({ ...cp, position: Object.freeze([+(px + dx * VS).toFixed(4), +(py + dy * VS).toFixed(4), +(pz + dz * VS).toFixed(4)]) });
+              }
+            }
+          }
+        }
+      }
+      return cp;
+    });
+    handle.clothParts = Object.freeze(snapped);
   }
   return handle;
 }

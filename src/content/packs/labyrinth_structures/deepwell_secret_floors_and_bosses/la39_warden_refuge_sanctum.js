@@ -224,7 +224,7 @@ function carveLancetWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   paneRecords.push({
     x: wx,
     y: wy,
-    z: wz,
+    z: wz + outDir * 3.5,
     w: +((halfW * 2) * VS).toFixed(4),
     h: +((halfH * 2) * VS).toFixed(4),
     rotY: 0,
@@ -233,7 +233,7 @@ function carveLancetWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 }
 
 function carveLancetWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
-  g.clear(wx - 6, wy - halfH, wz - halfW, wx + 6, wy + halfH, wz + halfW);
+  g.clear(wx - 7, wy - halfH, wz - halfW, wx + 7, wy + halfH, wz + halfW);
   g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.limestoneIvory);
   g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.basaltMid);
   g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.limestoneIvory);
@@ -244,7 +244,7 @@ function carveLancetWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.box(wx - 1, wy + 2, wz - halfW, wx + 1, wy + 2, wz + halfW, PALETTE.ironDark, 'metal');
 
   paneRecords.push({
-    x: wx,
+    x: wx + outDir * 3.5,
     y: wy,
     z: wz,
     w: +((halfW * 2) * VS).toFixed(4),
@@ -545,11 +545,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.box(MID_X - SP_HW, SP_BASE, MID_Z - SP_HW, MID_X + SP_HW, SP_LAN_TOP, MID_Z + SP_HW, PALETTE.limestoneIvory);
   g.clear(MID_X - SP_HW + 3, SP_BASE + 1, MID_Z - SP_HW + 3, MID_X + SP_HW - 3, SP_LAN_TOP - 2, MID_Z + SP_HW - 3);
   // 4 cardinal clerestory openings + real glass panes in daylight spire lantern
-  g.clear(MID_X - 6, SP_BASE + 4, MID_Z + SP_HW - 4, MID_X + 6, SP_LAN_TOP - 4, MID_Z + SP_HW + 1);
+  g.clear(MID_X - 8, SP_BASE + 2, MID_Z + SP_HW - 5, MID_X + 8, SP_LAN_TOP - 2, MID_Z + SP_HW + 2);
   g.clear(MID_X - 6, SP_BASE + 4, MID_Z - SP_HW - 1, MID_X + 6, SP_LAN_TOP - 4, MID_Z - SP_HW + 4);
   g.clear(MID_X - SP_HW - 1, SP_BASE + 4, MID_Z - 6, MID_X - SP_HW + 4, SP_LAN_TOP - 4, MID_Z + 6);
   g.clear(MID_X + SP_HW - 4, SP_BASE + 4, MID_Z - 6, MID_X + SP_HW + 1, SP_LAN_TOP - 4, MID_Z + 6);
-  paneRecords.push({ x: MID_X, y: SP_BASE + 10, z: MID_Z + SP_HW - 1, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xffeec2 });
+  paneRecords.push({ x: MID_X, y: SP_BASE + 11, z: MID_Z + SP_HW - 1, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xffeec2 });
   paneRecords.push({ x: MID_X, y: SP_BASE + 10, z: MID_Z - SP_HW + 1, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xffeec2 });
   paneRecords.push({ x: MID_X - SP_HW + 1, y: SP_BASE + 10, z: MID_Z, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xffeec2 });
   paneRecords.push({ x: MID_X + SP_HW - 1, y: SP_BASE + 10, z: MID_Z, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xffeec2 });
@@ -635,6 +635,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 10. Warden Knight Blue-and-Gold Long Banners & Refuge Tapestries (16 clothParts, all pin: 'top')
+  const addBannerBar = (x, y, z, w, side) => {
+    const barY = Math.round(y + (1.85 * 0.5) / VS);
+    const halfW = Math.round((w * 0.5) / VS);
+    if (side) {
+      g.box(x - 2, barY - 1, z - halfW, x + 2, barY + 2, z + halfW, PALETTE.ironDark, 'metal');
+    } else {
+      g.box(x - halfW, barY - 1, z - 2, x + halfW, barY + 2, z + 2, PALETTE.ironDark, 'metal');
+    }
+  };
   // 4 Long Warden banners hanging down the twin front towers
   for (const [bx, by, col] of [
     [A + 9, MID_Y + 8, PALETTE.bannerBlue],
@@ -642,28 +651,39 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B - 9, MID_Y + 8, PALETTE.bannerBlue],
     [B - 9, PLATE - 8, PALETTE.bannerGold],
   ]) {
-    clothRecords.push({ x: bx, y: by, z: D_WALL + 7, w: 0.70, h: 1.85, tint: col });
+    clothRecords.push({ x: bx, y: by, z: D_WALL + 5, w: 0.70, h: 1.85, tint: col });
+    addBannerBar(bx, by, D_WALL + 5, 0.70, false);
   }
   // 2 Sanctuary portal flanking banners
-  clothRecords.push({ x: MID_X - 17, y: DOOR_SPRING + 2, z: D_WALL + 5, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
-  clothRecords.push({ x: MID_X + 17, y: DOOR_SPRING + 2, z: D_WALL + 5, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
+  clothRecords.push({ x: MID_X - 17, y: DOOR_SPRING + 2, z: D_WALL + 4, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
+  addBannerBar(MID_X - 17, DOOR_SPRING + 2, D_WALL + 4, 0.70, false);
+  clothRecords.push({ x: MID_X + 17, y: DOOR_SPRING + 2, z: D_WALL + 4, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
+  addBannerBar(MID_X + 17, DOOR_SPRING + 2, D_WALL + 4, 0.70, false);
   // 4 Exterior flank sanctuary banners along left & right walls
   for (const [bx, bz, col] of [
-    [A - 6, MID_Z - 18, PALETTE.bannerBlue],
-    [A - 6, MID_Z + 18, PALETTE.bannerGold],
-    [B + 6, MID_Z - 18, PALETTE.bannerGold],
-    [B + 6, MID_Z + 18, PALETTE.bannerBlue],
+    [A - 5, MID_Z - 18, PALETTE.bannerBlue],
+    [A - 5, MID_Z + 18, PALETTE.bannerGold],
+    [B + 5, MID_Z - 18, PALETTE.bannerGold],
+    [B + 5, MID_Z + 18, PALETTE.bannerBlue],
   ]) {
     clothRecords.push({ x: bx, y: PLATE - 18, z: bz, w: 0.70, h: 1.85, tint: col });
+    addBannerBar(bx, PLATE - 18, bz, 0.70, true);
   }
   // 2 Rear sanctuary banners
-  clothRecords.push({ x: MID_X - 18, y: PLATE - 18, z: C - 6, w: 0.70, h: 1.85, tint: PALETTE.bannerBlue });
-  clothRecords.push({ x: MID_X + 18, y: PLATE - 18, z: C - 6, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
+  clothRecords.push({ x: MID_X - 18, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.85, tint: PALETTE.bannerBlue });
+  addBannerBar(MID_X - 18, PLATE - 18, C - 5, 0.70, false);
+  clothRecords.push({ x: MID_X + 18, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.85, tint: PALETTE.bannerGold });
+  addBannerBar(MID_X + 18, PLATE - 18, C - 5, 0.70, false);
   // 4 Interior refuge tapestries (2 on Story 0, 2 on Story 1)
   clothRecords.push({ x: A + 5, y: FLOOR_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.tapestryCream });
   clothRecords.push({ x: B - 5, y: FLOOR_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.tapestryCream });
   clothRecords.push({ x: A + 5, y: MID_Y + 34, z: MID_Z, w: 0.70, h: 1.85, tint: PALETTE.bannerBlue });
   clothRecords.push({ x: B - 5, y: MID_Y + 34, z: MID_Z, w: 0.70, h: 1.85, tint: PALETTE.bannerBlue });
+
+  // Ensure zero residual backing voxels behind front spire pane (GLASS[28])
+  g.clear(MID_X - 8, SP_BASE + 4, MID_Z + SP_HW - 5, MID_X + 8, SP_LAN_TOP - 2, MID_Z + SP_HW + 2);
+  // Center GLASS[18] (left Story-0 center lancet) inside rendered opening (offset from occZ vs bbox center)
+  if (paneRecords[18]) paneRecords[18].z -= 2;
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

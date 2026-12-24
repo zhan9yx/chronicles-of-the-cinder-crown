@@ -744,18 +744,36 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [PLAN_MID + 24, 0x2d5a6b],
     [PLAN_B - 12, 0x9e3424],
   ]) {
+    const cy = FLOOR_2 + 24;
+    const h = 1.45;
+    const w = 0.48;
+    const bz = PLAN_D + 3;
+    const topY = Math.round(cy + (h * 0.5) / VS);
+    const halfW = Math.ceil((w * 0.5) / VS);
+    g.box(bx - halfW, topY - 1, PLAN_D, bx + halfW, topY, bz, mat.iron);
+    g.box(bx - 1, topY - 2, PLAN_D, bx + 1, topY + 1, bz, mat.timberDark);
+    g.box(bx, topY, bz, bx, topY, bz, mat.brass);
     clothParts.push({
-      position: local(bx, FLOOR_2 + 24, PLAN_D + 6),
-      size: [0.48, 1.45],
+      position: local(bx, cy, bz),
+      size: [w, h],
       tint,
       pin: 'top',
       amplitude: 0.06,
     });
   }
   for (const bx of [PLAN_MID - 20, PLAN_MID + 20]) {
+    const cy = FLOOR_2 + 22;
+    const h = 1.38;
+    const w = 0.46;
+    const bz = PLAN_C - 1;
+    const topY = Math.round(cy + (h * 0.5) / VS);
+    const halfW = Math.ceil((w * 0.5) / VS);
+    g.box(bx - halfW, topY - 1, bz - 1, bx + halfW, topY, PLAN_C + 1, mat.iron);
+    g.box(bx - 1, topY - 2, bz, bx + 1, topY + 1, PLAN_C, mat.timberDark);
+    g.box(bx, topY, bz, bx, topY, bz, mat.brass);
     clothParts.push({
-      position: local(bx, FLOOR_2 + 22, PLAN_C - 5),
-      size: [0.46, 1.38],
+      position: local(bx, cy, bz),
+      size: [w, h],
       tint: 0xc9962c,
       rotationY: Math.PI,
       pin: 'top',

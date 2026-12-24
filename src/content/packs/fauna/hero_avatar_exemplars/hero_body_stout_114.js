@@ -1021,12 +1021,14 @@ export function buildVisual(ctx = {}) {
   }, PAL.tunicBase, 1);
 
   // 4. NECK ([0, 90, 0]) - Thick sturdy living-skin cervical column (100% uncovered)
-  part('neck', 'chest', [0, 90, 0], [-5, 89, -5], [5, 98, 5], (b) => {
+  part('neck', 'chest', [0, 90, 0], [-5, 89, -5], [5, 100, 5], (b) => {
     b.spine(
       [
         [0, 90, 0, 3.9, 2.6, 3.6],
         [0, 93, 0.2, 3.6, 2.4, 3.4],
-        [0, 97, 0.4, 3.5, 2.4, 3.3],
+        [0, 95.8, 0.35, 3.0, 1.9, 2.8],
+        [0, 97.6, 0.4, 1.9, 1.2, 1.8],
+        [0, 98.7, 0.4, 1.0, 0.7, 1.0],
       ],
       shadeSkin,
       'skin_living'

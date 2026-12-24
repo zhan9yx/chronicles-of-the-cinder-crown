@@ -131,6 +131,22 @@ function addSignalLantern(g, x, y, z, mat) {
   g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.iron);
 }
 
+function clearBox(g, x0, y0, z0, x1, y1, z1) {
+  const ax = Math.max(0, Math.min(x0, x1));
+  const bx = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ay = Math.max(0, Math.min(y0, y1));
+  const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const az = Math.max(0, Math.min(z0, z1));
+  const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ay; y <= by; y++) {
+    for (let z = az; z <= bz; z++) {
+      for (let x = ax; x <= bx; x++) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
 function carvePointedWatchWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassPanes, local) {
   const y1 = y0 + height;
   const openW = halfW * 2 - 1;
@@ -141,7 +157,7 @@ function carvePointedWatchWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     const zMin = Math.min(wallCoord - out * 5, wallCoord + out * 1);
     const zMax = Math.max(wallCoord - out * 5, wallCoord + out * 1);
 
-    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    clearBox(g, centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
     // Pointed-arch slate & wrought-iron embrasure surround.
     g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.slateCap);
@@ -168,7 +184,7 @@ function carvePointedWatchWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     const xMin = Math.min(wallCoord - out * 5, wallCoord + out * 1);
     const xMax = Math.max(wallCoord - out * 5, wallCoord + out * 1);
 
-    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    clearBox(g, xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
     g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.slateCap);
     g.box(wallCoord, y0, centerAlong - halfW - 2, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.iron);
@@ -273,14 +289,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.slateWall);
   // Hollow Story 1 duty hall & Story 2 lookout chamber.
-  g.clear(PLAN_A + 5, FLOOR_1 + 1, PLAN_C + 5, PLAN_B - 5, FLOOR_2 - 3, PLAN_D - 5);
-  g.clear(PLAN_A + 5, FLOOR_2 + 1, PLAN_C + 5, PLAN_B - 5, PLATE - 3, PLAN_D - 5);
+  clearBox(g, PLAN_A + 5, FLOOR_1 + 1, PLAN_C + 5, PLAN_B - 5, FLOOR_2 - 3, PLAN_D - 5);
+  clearBox(g, PLAN_A + 5, FLOOR_2 + 1, PLAN_C + 5, PLAN_B - 5, PLATE - 3, PLAN_D - 5);
   g.box(PLAN_A + 5, FLOOR_1, PLAN_C + 5, PLAN_B - 5, FLOOR_1, PLAN_D - 5, mat.floorStone);
   g.box(PLAN_A + 5, FLOOR_2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR_2, PLAN_D - 5, mat.timberDark);
 
   // Heavy eaves cornice & iron-spiked brackets at PLATE.
   g.box(PLAN_A - 4, PLATE - 4, PLAN_C - 4, PLAN_B + 4, PLATE, PLAN_D + 4, mat.iron);
-  g.clear(PLAN_A + 5, PLATE - 4, PLAN_C + 5, PLAN_B - 5, PLATE, PLAN_D - 5);
+  clearBox(g, PLAN_A + 5, PLATE - 4, PLAN_C + 5, PLAN_B - 5, PLATE, PLAN_D - 5);
   for (let cx = PLAN_A + 8; cx <= PLAN_B - 8; cx += 10) {
     g.box(cx - 1, PLATE - 8, PLAN_D + 1, cx + 1, PLATE - 4, PLAN_D + 6, mat.slateCap);
     g.box(cx - 1, PLATE - 8, PLAN_C - 6, cx + 1, PLATE - 4, PLAN_C - 1, mat.slateCap);
@@ -320,7 +336,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
   // Walkable cantilevered stone gallery deck around all 4 sides.
   g.box(PLAN_A - galOut, FLOOR_2 - 2, PLAN_C - galOut, PLAN_B + galOut, FLOOR_2, PLAN_D + galOut, mat.slateCap);
-  g.clear(PLAN_A + 5, FLOOR_2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR_2, PLAN_D - 5);
+  clearBox(g, PLAN_A + 5, FLOOR_2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR_2, PLAN_D - 5);
   g.box(PLAN_A + 5, FLOOR_2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR_2, PLAN_D - 5, mat.timberDark);
 
   // Crenellated iron-and-slate arrow-slit parapet wall around the perimeter of the gallery.
@@ -334,20 +350,20 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(gx1 - 1, FLOOR_2 + 1, gz0, gx1, FLOOR_2 + 12, gz1, mat.slateDark);
   // Carve rhythmic arrow-slit embrasures & iron spikes along all 4 sides of the lookout parapet.
   for (let cx = gx0 + 8; cx <= gx1 - 8; cx += 10) {
-    g.clear(cx - 2, FLOOR_2 + 4, gz1 - 2, cx + 2, FLOOR_2 + 10, gz1 + 1);
-    g.clear(cx - 2, FLOOR_2 + 4, gz0 - 1, cx + 2, FLOOR_2 + 10, gz0 + 2);
+    clearBox(g, cx - 2, FLOOR_2 + 4, gz1 - 2, cx + 2, FLOOR_2 + 10, gz1 + 1);
+    clearBox(g, cx - 2, FLOOR_2 + 4, gz0 - 1, cx + 2, FLOOR_2 + 10, gz0 + 2);
     g.box(cx + 3, FLOOR_2 + 12, gz1 - 1, cx + 4, FLOOR_2 + 16, gz1, mat.iron);
     g.box(cx + 3, FLOOR_2 + 12, gz0, cx + 4, FLOOR_2 + 16, gz0 + 1, mat.iron);
   }
   for (let cz = gz0 + 8; cz <= gz1 - 8; cz += 10) {
-    g.clear(gx0 - 1, FLOOR_2 + 4, cz - 2, gx0 + 2, FLOOR_2 + 10, cz + 2);
-    g.clear(gx1 - 2, FLOOR_2 + 4, cz - 2, gx1 + 1, FLOOR_2 + 10, cz + 2);
+    clearBox(g, gx0 - 1, FLOOR_2 + 4, cz - 2, gx0 + 2, FLOOR_2 + 10, cz + 2);
+    clearBox(g, gx1 - 2, FLOOR_2 + 4, cz - 2, gx1 + 1, FLOOR_2 + 10, cz + 2);
     g.box(gx0, FLOOR_2 + 12, cz + 3, gx0 + 1, FLOOR_2 + 16, cz + 4, mat.iron);
     g.box(gx1 - 1, FLOOR_2 + 12, cz + 3, gx1, FLOOR_2 + 16, cz + 4, mat.iron);
   }
   // Open walkable lookout doorways on Front & Rear of Story 2 connecting chamber to wrap-around gallery.
-  g.clear(PLAN_MID - 9, FLOOR_2 + 1, PLAN_D - 6, PLAN_MID + 9, FLOOR_2 + 26, PLAN_D + 4);
-  g.clear(PLAN_MID - 9, FLOOR_2 + 1, PLAN_C - 4, PLAN_MID + 9, FLOOR_2 + 26, PLAN_C + 6);
+  clearBox(g, PLAN_MID - 9, FLOOR_2 + 1, PLAN_D - 6, PLAN_MID + 9, FLOOR_2 + 26, PLAN_D + 4);
+  clearBox(g, PLAN_MID - 9, FLOOR_2 + 1, PLAN_C - 4, PLAN_MID + 9, FLOOR_2 + 26, PLAN_C + 6);
   archRing(stampFront, {
     center: PLAN_MID,
     spring: FLOOR_2 + 22,
@@ -373,7 +389,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 4. FRONT STONE-ARCHED DUTY PORCH & WROUGHT-IRON SIGNAL LANTERNS
   // =========================================================================
   g.box(PLAN_MID - 17, FLOOR_1 + 1, PLAN_D + 1, PLAN_MID + 17, FLOOR_2 - 3, porchZ1, mat.slateDark);
-  g.clear(PLAN_MID - 10, FLOOR_1 + 1, PLAN_D - 6, PLAN_MID + 10, FLOOR_1 + 24, porchZ1 + 3);
+  clearBox(g, PLAN_MID - 10, FLOOR_1 + 1, PLAN_D - 6, PLAN_MID + 10, FLOOR_1 + 24, porchZ1 + 3);
   const stampPorch = wallFrame(g, 'front', porchZ1);
   archRing(stampPorch, {
     center: PLAN_MID,
@@ -387,7 +403,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -10; dx <= 10; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 22, PLAN_D - 6, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, porchZ1 + 4);
+    clearBox(g, PLAN_MID + dx, FLOOR_1 + 22, PLAN_D - 6, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, porchZ1 + 4);
   }
   // Wrought-Iron Signal Lanterns (`锻铁信号提灯`, `emissive_lamp`).
   addSignalLantern(g, PLAN_MID - 15, FLOOR_1 + 26, porchZ1 + 2, mat);
@@ -402,7 +418,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // Story 1 armory weapon racks & central dispatch map table.
   g.box(98, FLOOR_1 + 1, 82, 130, FLOOR_1 + 11, 100, mat.timberDark);
-  g.clear(102, FLOOR_1 + 1, 84, 126, FLOOR_1 + 9, 98);
+  clearBox(g, 102, FLOOR_1 + 1, 84, 126, FLOOR_1 + 9, 98);
   g.box(97, FLOOR_1 + 11, 81, 131, FLOOR_1 + 12, 101, mat.timberMid);
   // Weapon racks along east & north walls.
   g.box(PLAN_B - 12, FLOOR_1 + 1, PLAN_C + 20, PLAN_B - 7, FLOOR_1 + 24, PLAN_D - 20, mat.timberDark);
@@ -414,7 +430,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const stairZ0 = PLAN_C + 7;
   const stairZ1 = PLAN_C + 19;
   const stairSteps = 13;
-  g.clear(PLAN_A + 10, FLOOR_2 - 3, stairZ0, PLAN_A + 64, FLOOR_2 + 2, stairZ1 + 2);
+  clearBox(g, PLAN_A + 10, FLOOR_2 - 3, stairZ0, PLAN_A + 64, FLOOR_2 + 2, stairZ1 + 2);
   for (let s = 0; s < stairSteps; s += 1) {
     const sx0 = PLAN_A + 12 + s * 4;
     const sy1 = FLOOR_1 + 4 + s * 4;
@@ -456,9 +472,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const spZ0 = 80;
   const spZ1 = 104;
   g.box(spX0, PLATE + 28, spZ0, spX1, PLATE + 52, spZ1, mat.slateDark);
-  g.clear(spX0 + 3, PLATE + 34, spZ0 + 3, spX1 - 3, PLATE + 49, spZ1 - 3);
-  g.clear(spX0 + 4, PLATE + 36, spZ0 - 1, spX1 - 4, PLATE + 48, spZ1 + 1);
-  g.clear(spX0 - 1, PLATE + 36, spZ0 + 4, spX1 + 1, PLATE + 48, spZ1 - 4);
+  clearBox(g, spX0 + 3, PLATE + 34, spZ0 + 3, spX1 - 3, PLATE + 49, spZ1 - 3);
+  clearBox(g, spX0 + 4, PLATE + 36, spZ0 - 1, spX1 - 4, PLATE + 48, spZ1 + 1);
+  clearBox(g, spX0 - 1, PLATE + 36, spZ0 + 4, spX1 + 1, PLATE + 48, spZ1 - 4);
   // Central glowing signal beacon lantern inside the open spire belfry (`emissive_lamp`).
   addSignalLantern(g, PLAN_MID, PLATE + 42, 92, mat);
   // Steep pointed violet-tile spire cap & tall wrought-iron spike finial.
@@ -503,6 +519,23 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // 12 Cloth Parts (`clothParts >= 10`): Deep-Purple Silver-Trimmed Watchpost Long Banners & Wind-Screen Drapes.
+  const galleryPinY = Math.round(FLOOR_2 + 10 + (1.85 * 0.5) / VS);
+  const porchPinY = Math.round(FLOOR_1 + 26 + (1.75 * 0.5) / VS);
+  const bannerHalfW = Math.ceil((0.66 * 0.5) / VS);
+  const drapeHalfW = Math.ceil((0.62 * 0.5) / VS);
+
+  const stampPinRail = (cx, cy, cz, halfSpan, isSide) => {
+    for (let o = -halfSpan; o <= halfSpan; o += 3) {
+      if (!isSide) {
+        g.box(cx + o, cy - 1, cz - 2, cx + o + 1, cy + 1, cz + 1, mat.iron);
+        g.box(cx + o, cy, cz - 1, cx + o, cy, cz, mat.silverTrim);
+      } else {
+        g.box(cx - 2, cy - 1, cz + o, cx + 1, cy + 1, cz + o + 1, mat.iron);
+        g.box(cx - 1, cy, cz + o, cx, cy, cz + o, mat.silverTrim);
+      }
+    }
+  };
+
   // 4 Front watchpost long banners hanging from the lookout gallery.
   for (const [bx, tint] of [
     [PLAN_A + 16, 0x4d2666],
@@ -510,6 +543,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [PLAN_B - 46, 0x7a5c8f],
     [PLAN_B - 16, 0x4d2666],
   ]) {
+    g.box(bx - bannerHalfW, galleryPinY, gz1 - 2, bx + bannerHalfW, galleryPinY + 1, gz1 + 2, mat.iron);
+    stampPinRail(bx, galleryPinY, gz1 + 1, bannerHalfW, false);
     clothParts.push({
       position: local(bx, FLOOR_2 + 10, gz1 + 2),
       size: [0.66, 1.85],
@@ -520,8 +555,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
   // 2 Front porch wind-screen drapes flanking the duty arch.
   for (const bx of [PLAN_MID - 7, PLAN_MID + 7]) {
+    stampPinRail(bx, porchPinY, porchZ1 - 1, drapeHalfW, false);
     clothParts.push({
-      position: local(bx, FLOOR_1 + 26, porchZ1 - 2),
+      position: local(bx, FLOOR_1 + 26, porchZ1 + 0.5),
       size: [0.62, 1.75],
       tint: 0x3b1f4f,
       pin: 'top',
@@ -530,6 +566,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
   // 2 Rear watchpost long banners.
   for (const bx of [PLAN_A + 46, PLAN_B - 46]) {
+    g.box(bx - bannerHalfW, galleryPinY, gz0 - 2, bx + bannerHalfW, galleryPinY + 1, gz0 + 2, mat.iron);
+    stampPinRail(bx, galleryPinY, gz0 - 1, bannerHalfW, false);
     clothParts.push({
       position: local(bx, FLOOR_2 + 10, gz0 - 2),
       size: [0.66, 1.85],
@@ -541,6 +579,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
   // 4 Side watchpost banners (2 left + 2 right).
   for (const bz of [PLAN_C + 20, PLAN_D - 20]) {
+    g.box(gx0 - 2, galleryPinY, bz - bannerHalfW, gx0 + 2, galleryPinY + 1, bz + bannerHalfW, mat.iron);
+    stampPinRail(gx0 - 1, galleryPinY, bz, bannerHalfW, true);
     clothParts.push({
       position: local(gx0 - 2, FLOOR_2 + 10, bz),
       size: [0.66, 1.85],
@@ -549,6 +589,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.09,
     });
+    g.box(gx1 - 2, galleryPinY, bz - bannerHalfW, gx1 + 2, galleryPinY + 1, bz + bannerHalfW, mat.iron);
+    stampPinRail(gx1 + 1, galleryPinY, bz, bannerHalfW, true);
     clothParts.push({
       position: local(gx1 + 2, FLOOR_2 + 10, bz),
       size: [0.66, 1.85],

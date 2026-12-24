@@ -1,15 +1,4 @@
 {
   "schemaVersion": 1,
-  "findings": [
-    {
-      "assetId": "hero_body_petite_088",
-      "ruleId": "QA_PARITY.ARTICULATED_FLAT_END_CAP",
-      "message": "evaluateAssetQaParity flagged articulated_flat_end_cap on bone neck (posScore=0.955, negScore=0.717)."
-    },
-    {
-      "assetId": "hero_body_stout_114",
-      "ruleId": "QA_PARITY.ARTICULATED_FLAT_END_CAP",
-      "message": "evaluateAssetQaParity flagged articulated_flat_end_cap on bone neck (posScore=0.967, negScore=0.413)."
-    }
-  ]
+  "findings": []
 }

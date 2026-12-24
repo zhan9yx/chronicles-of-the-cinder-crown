@@ -159,8 +159,8 @@ function buildPointedArchWindow(g, { face, plane, centerU, y0, halfW, height, pa
   const outDir = face === 'front' || face === 'right' ? 1 : -1;
 
   if (isFrontRear) {
-    const zMin = Math.min(plane - 4, plane + outDir * 2);
-    const zMax = Math.max(plane - 4, plane + outDir * 2);
+    const zMin = Math.min(plane - outDir * 4, plane + outDir * 2);
+    const zMax = Math.max(plane - outDir * 4, plane + outDir * 2);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
     // Pointed gothic stone hood & sill
     g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, PALETTE.stoneTrim);
@@ -170,21 +170,22 @@ function buildPointedArchWindow(g, { face, plane, centerU, y0, halfW, height, pa
       const span = Math.max(1, halfW + 2 - dy);
       g.box(centerU - span, y1 + dy, plane - 1, centerU + span, y1 + dy, plane + outDir * 3, dy >= 3 ? PALETTE.silverTrim : PALETTE.ironDark, 'metal');
     }
-    // Silver-iron gothic tracery mullions
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir, PALETTE.silverTrim, 'metal');
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir, PALETTE.silverTrim, 'metal');
+    // Silver-iron gothic tracery mullions on outer face plane
+    const mulZ = plane + outDir;
+    g.box(centerU, y0, mulZ, centerU, y1, mulZ, PALETTE.silverTrim, 'metal');
+    g.box(centerU - halfW, midY, mulZ, centerU + halfW, midY, mulZ, PALETTE.silverTrim, 'metal');
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * 0.2,
+      z: plane - outDir * 1.5,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
       tint: 0xd9cef0,
     });
   } else {
-    const xMin = Math.min(plane - 4, plane + outDir * 2);
-    const xMax = Math.max(plane - 4, plane + outDir * 2);
+    const xMin = Math.min(plane - outDir * 4, plane + outDir * 2);
+    const xMax = Math.max(plane - outDir * 4, plane + outDir * 2);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
     g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * 3, y0 - 1, centerU + halfW + 2, PALETTE.stoneTrim);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * 2, y1, centerU - halfW, PALETTE.slateLight);
@@ -193,10 +194,11 @@ function buildPointedArchWindow(g, { face, plane, centerU, y0, halfW, height, pa
       const span = Math.max(1, halfW + 2 - dy);
       g.box(plane - 1, y1 + dy, centerU - span, plane + outDir * 3, y1 + dy, centerU + span, dy >= 3 ? PALETTE.silverTrim : PALETTE.ironDark, 'metal');
     }
-    g.box(plane, y0, centerU, plane + outDir, y1, centerU, PALETTE.silverTrim, 'metal');
-    g.box(plane, midY, centerU - halfW, plane + outDir, midY, centerU + halfW, PALETTE.silverTrim, 'metal');
+    const mulX = plane + outDir;
+    g.box(mulX, y0, centerU, mulX, y1, centerU, PALETTE.silverTrim, 'metal');
+    g.box(mulX, midY, centerU - halfW, mulX, midY, centerU + halfW, PALETTE.silverTrim, 'metal');
     paneRecords.push({
-      x: plane + outDir * 0.2,
+      x: plane - outDir * 0.8,
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -504,23 +506,38 @@ function _s2w6BaseBuild(id, ctx = {}) {
   // 6. Deep-Purple Silver-Edged Awning Canopies & Demonkin Merchant Banners (12 clothParts >= 10)
   for (const [cx, cy, cz, cw, ch, tint] of [
     // 4 Front stall deep-purple canopies & silver-violet merchant banners
-    [52, MID_Y - 6, D_WALL + 6, 20, 16, 0x4b2c6b],
-    [144, MID_Y - 6, D_WALL + 6, 20, 16, 0x4b2c6b],
-    [MID_X - 16, PLATE - 18, D_WALL + 5, 10, 24, 0x8a56b8],
-    [MID_X + 16, PLATE - 18, D_WALL + 5, 10, 24, 0x8a56b8],
+    [52, MID_Y - 6, D_WALL + 3, 20, 16, 0x4b2c6b],
+    [144, MID_Y - 6, D_WALL + 3, 20, 16, 0x4b2c6b],
+    [MID_X - 16, PLATE - 18, D_WALL + 3, 10, 24, 0x8a56b8],
+    [MID_X + 16, PLATE - 18, D_WALL + 3, 10, 24, 0x8a56b8],
     // 2 Front upper silver-trimmed pennants
-    [62, PLATE - 14, D_WALL + 4, 9, 18, 0xc7c9d6],
-    [134, PLATE - 14, D_WALL + 4, 9, 18, 0xc7c9d6],
+    [62, PLATE - 14, D_WALL + 3, 9, 18, 0xc7c9d6],
+    [134, PLATE - 14, D_WALL + 3, 9, 18, 0xc7c9d6],
     // 2 Left side canopies
-    [A - 4, PLATE - 12, 62, 16, 18, 0x4b2c6b],
-    [A - 4, PLATE - 12, 122, 16, 18, 0x8a56b8],
+    [A - 3, PLATE - 12, 62, 16, 18, 0x4b2c6b],
+    [A - 3, PLATE - 12, 122, 16, 18, 0x8a56b8],
     // 2 Right side canopies
-    [B + 4, PLATE - 12, 62, 16, 18, 0x8a56b8],
-    [B + 4, PLATE - 12, 122, 16, 18, 0x4b2c6b],
+    [B + 3, PLATE - 12, 62, 16, 18, 0x8a56b8],
+    [B + 3, PLATE - 12, 122, 16, 18, 0x4b2c6b],
     // 2 Rear merchant pennants
-    [54, PLATE - 14, C - 4, 12, 20, 0x4b2c6b],
-    [142, PLATE - 14, C - 4, 12, 20, 0xc7c9d6],
+    [54, PLATE - 14, C - 3, 12, 20, 0x4b2c6b],
+    [142, PLATE - 14, C - 3, 12, 20, 0xc7c9d6],
   ]) {
+    const topY = Math.round(cy + ch * 0.5);
+    const halfW = Math.ceil(cw * 0.5);
+    if (cz > D_WALL) {
+      g.box(cx - halfW, topY - 1, D_WALL, cx + halfW, topY, cz, PALETTE.ironDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
+    } else if (cz < C) {
+      g.box(cx - halfW, topY - 1, cz, cx + halfW, topY, C, PALETTE.ironDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
+    } else if (cx < A) {
+      g.box(cx, topY - 1, cz - halfW, A, topY, cz + halfW, PALETTE.ironDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
+    } else if (cx > B) {
+      g.box(B, topY - 1, cz - halfW, cx, topY, cz + halfW, PALETTE.ironDark, 'metal');
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
+    }
     clothRecords.push({
       x: cx,
       y: cy,

@@ -271,15 +271,15 @@ function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, fr
   // Jambs
   spanBox(uCenter - wHalf - 2, yBot, uCenter - wHalf, yTop, 2, 3, frameFn);
   spanBox(uCenter + wHalf, yBot, uCenter + wHalf + 2, yTop, 2, 3, frameFn);
-  // Wooden mullions
-  spanBox(uCenter, yBot, uCenter, yTop, 1, 1, mullionFn);
-  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, 1, 1, mullionFn);
+  // Wooden mullions on outer face plane so glass stays unobstructed
+  spanBox(uCenter, yBot, uCenter, yTop, -2, 2, mullionFn);
+  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, -2, 2, mullionFn);
 
   glassSpecs.push({
     face,
-    cx: isZFace ? uCenter : plane,
+    cx: isZFace ? uCenter : plane - outSign * 1.5,
     cy: yMid,
-    cz: isZFace ? plane : uCenter,
+    cz: isZFace ? plane - outSign * 1.5 : uCenter,
     wCells: wHalf * 2,
     hCells,
   });
@@ -609,16 +609,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     g.box(sx, GRADE + 1, D - 16, sx + 6, GRADE + 9, D - 10, timberLight);
   }
 
-  // Ceramic spice-jar shelves along rear wall (x = A+10..MID+4, z = C+6..C+14)
-  g.box(A + 10, GRADE + 1, C + 6, MID + 4, GRADE + 38, C + 14, timber);
-  g.clearBox(A + 12, GRADE + 4, C + 7, MID + 2, GRADE + 17, C + 15);
-  g.clearBox(A + 12, GRADE + 21, C + 7, MID + 2, GRADE + 34, C + 15);
+  // Ceramic spice-jar shelves along rear wall (x = A+10..MID+4, z = C+10..C+17, clear of rear windows)
+  g.box(A + 10, GRADE + 1, C + 10, MID + 4, GRADE + 38, C + 17, timber);
+  g.clearBox(A + 12, GRADE + 4, C + 11, MID + 2, GRADE + 17, C + 18);
+  g.clearBox(A + 12, GRADE + 21, C + 11, MID + 2, GRADE + 34, C + 18);
   // Terracotta, cobalt & saffron ceramic spice jars
   const jarColors = [copperHex, jarCobalt, spiceGold, herbGreen, curedMeat];
   for (let i = 0; i < 5; i += 1) {
     const jx = A + 15 + i * 11;
-    g.box(jx, GRADE + 5, C + 8, jx + 5, GRADE + 12, C + 12, jarColors[i]);
-    g.box(jx + 1, GRADE + 22, C + 8, jx + 5, GRADE + 28, C + 12, jarColors[(i + 2) % 5]);
+    g.box(jx, GRADE + 5, C + 12, jx + 5, GRADE + 12, C + 16, jarColors[i]);
+    g.box(jx + 1, GRADE + 22, C + 12, jx + 5, GRADE + 28, C + 16, jarColors[(i + 2) % 5]);
   }
 
   // ---------------------------------------------------------------------------
@@ -659,125 +659,56 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   );
 
   // 14 kitchen noren door-curtains & culinary sign banners (clothParts >= 12, pin strictly 'top' or 'left')
-  const clothParts = Object.freeze([
+  const clothSpecsRaw = [
     // Front split kitchen noren door-curtains across entry portal (2)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 5), mapper.toY(GRADE + 35), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.65, 1.1]),
-      tint: 0x9e3428,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 0.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 5), mapper.toY(GRADE + 35), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.65, 1.1]),
-      tint: 0x9e3428,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 1.0,
-    }),
+    { gx: MID - 5, gy: GRADE + 35, gz: D, size: [0.65, 1.1], tint: 0x9e3428, amplitude: 0.14, phase: 0.1 },
+    { gx: MID + 5, gy: GRADE + 35, gz: D, size: [0.65, 1.1], tint: 0x9e3428, amplitude: 0.14, phase: 1.0 },
     // Front culinary sign banners flanking porch (4)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 8), mapper.toY(PLATE - 8), mapper.toZ(D + 15)]),
-      size: Object.freeze([0.85, 2.0]),
-      tint: 0xc88e34,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 0.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 8), mapper.toY(PLATE - 8), mapper.toZ(D + 15)]),
-      size: Object.freeze([0.85, 2.0]),
-      tint: 0xc88e34,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 1.5,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 22), mapper.toY(PLATE - 7), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.2, 0.85]),
-      tint: 0xd8c8a4,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.7,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 22), mapper.toY(PLATE - 7), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.2, 0.85]),
-      tint: 0xd8c8a4,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.9,
-    }),
+    { gx: A + 8, gy: PLATE - 8, gz: D + 1, size: [0.85, 2.0], tint: 0xc88e34, amplitude: 0.15, phase: 0.4 },
+    { gx: B - 8, gy: PLATE - 8, gz: D + 1, size: [0.85, 2.0], tint: 0xc88e34, amplitude: 0.15, phase: 1.5 },
+    { gx: MID - 22, gy: PLATE - 7, gz: D + 2, size: [1.2, 0.85], tint: 0xd8c8a4, amplitude: 0.12, phase: 0.7 },
+    { gx: MID + 22, gy: PLATE - 7, gz: D + 2, size: [1.2, 0.85], tint: 0xd8c8a4, amplitude: 0.12, phase: 1.9 },
     // Left flank drying-rack & wash-trough awnings (3)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(C + 24)]),
-      size: Object.freeze([1.25, 1.45]),
-      tint: 0x9e3428,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 0.6,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(MID_Z + 12)]),
-      size: Object.freeze([1.25, 1.45]),
-      tint: 0x4b6e44,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 1.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(D - 18)]),
-      size: Object.freeze([1.15, 1.4]),
-      tint: 0xd8c8a4,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 2.2,
-    }),
+    { gx: A - 3, gy: PLATE - 4, gz: C + 24, size: [1.25, 1.45], tint: 0x9e3428, amplitude: 0.13, phase: 0.6 },
+    { gx: A - 3, gy: PLATE - 4, gz: MID_Z + 12, size: [1.25, 1.45], tint: 0x4b6e44, amplitude: 0.13, phase: 1.4 },
+    { gx: A - 3, gy: PLATE - 4, gz: D - 18, size: [1.15, 1.4], tint: 0xd8c8a4, amplitude: 0.13, phase: 2.2 },
     // Right flank firewood-shelter & spice banners (3)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(MID_Z + 8)]),
-      size: Object.freeze([1.2, 1.45]),
-      tint: 0xc88e34,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 0.5,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(D - 18)]),
-      size: Object.freeze([1.2, 1.45]),
-      tint: 0x9e3428,
-      pin: 'top',
-      amplitude: 0.13,
-      phase: 1.7,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 8), mapper.toY(PLATE - 6), mapper.toZ(D - 4)]),
-      size: Object.freeze([0.8, 1.7]),
-      tint: 0x4b6e44,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 2.5,
-    }),
+    { gx: B + 3, gy: PLATE - 9, gz: MID_Z + 8, size: [1.2, 1.45], tint: 0xc88e34, amplitude: 0.13, phase: 0.5 },
+    { gx: B + 3, gy: PLATE - 4, gz: D - 18, size: [1.2, 1.45], tint: 0x9e3428, amplitude: 0.13, phase: 1.7 },
+    { gx: B + 3, gy: PLATE - 6, gz: D - 4, size: [0.8, 1.7], tint: 0x4b6e44, amplitude: 0.15, phase: 2.5 },
     // Rear culinary banners (2)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 27), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
-      size: Object.freeze([0.85, 1.75]),
-      tint: 0x9e3428,
+    { gx: A + 27, gy: PLATE - 6, gz: C - 3, size: [0.85, 1.75], tint: 0x9e3428, amplitude: 0.15, phase: 0.9 },
+    { gx: B - 27, gy: PLATE - 6, gz: C - 3, size: [0.85, 1.75], tint: 0xc88e34, amplitude: 0.15, phase: 2.1 },
+  ];
+  for (const cs of clothSpecsRaw) {
+    const topY = Math.round(cs.gy + (cs.size[1] * 0.5) / VS);
+    const halfW = Math.ceil((cs.size[0] * 0.5) / VS);
+    if (cs.gz >= D) {
+      g.box(cs.gx - halfW, topY - 1, D - 1, cs.gx + halfW, topY, cs.gz, timber);
+      for (const px of [cs.gx - 4, cs.gx - 2, cs.gx, cs.gx + 2, cs.gx + 4]) {
+        g.box(px, topY, cs.gz, px, topY, cs.gz, timberLight);
+      }
+    } else if (cs.gz < C) {
+      g.box(cs.gx - halfW, topY - 1, cs.gz, cs.gx + halfW, topY, C, timber);
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+    } else if (cs.gx < A) {
+      g.box(cs.gx, topY - 1, cs.gz - halfW, A, topY, cs.gz + halfW, timber);
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+    } else if (cs.gx > B) {
+      g.box(B, topY - 1, cs.gz - halfW, cs.gx, topY, cs.gz + halfW, timber);
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+    }
+  }
+  const clothParts = Object.freeze(
+    clothSpecsRaw.map((cs) => Object.freeze({
+      position: Object.freeze([mapper.toX(cs.gx), mapper.toY(cs.gy), mapper.toZ(cs.gz)]),
+      size: Object.freeze(cs.size),
+      tint: cs.tint,
       pin: 'top',
-      amplitude: 0.15,
-      phase: 0.9,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 27), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
-      size: Object.freeze([0.85, 1.75]),
-      tint: 0xc88e34,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 2.1,
-    }),
-  ]);
+      amplitude: cs.amplitude,
+      phase: cs.phase,
+    })),
+  );
 
   const facilities = Object.freeze({
     hearths: Object.freeze([

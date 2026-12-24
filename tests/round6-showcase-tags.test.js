@@ -11,7 +11,7 @@ import { decodeCatalogIndex, loadPrebuiltCatalogIndex } from '../src/dev/showcas
 import { loadNeutralIndex } from '../src/dev/showcase/NeutralAssetSource.js';
 import { resolveAnnotationPresetGroupId } from '../src/dev/showcase/AnnotationCategoryPresets.js';
 import { classifyTopCategory, getCleanAssetTag, getShowcaseSublabel } from '../src/dev/showcase/ShowcaseTaxonomy.js';
-import { indexShowcaseWorldTags } from '../src/dev/showcase/ShowcaseWorldTags.js';
+import { galleryQualityExclusions, indexShowcaseWorldTags } from '../src/dev/showcase/ShowcaseWorldTags.js';
 import { prefillWorldTags } from '../scripts/engineering/lib/world-tags.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -129,8 +129,10 @@ test('gallery load audit rejects dropped, duplicate or foreign IDs and invalid t
 
 test('neutral gallery export and on-demand details use the same world tags and quality exclusions', async () => {
   const [sample] = buildSampleDesktopCatalog();
-  const qualityId = readJson('data/asset_standards/quality_findings.v1.json').findings[0].assetId;
-  const catalog = [prototype.assetId, localWonder.assetId, qualityId].map(id => ({ ...sample, id, chineseKey: id }));
+  const findings = readJson('data/asset_standards/quality_findings.v1.json').findings;
+  const excludedId = findings[0]?.assetId ?? 'hero_body_petite_088';
+  assert.equal(galleryQualityExclusions(canonicalTags, ['synthetic_quality_blocked_id']).has('synthetic_quality_blocked_id'), true);
+  const catalog = [prototype.assetId, localWonder.assetId, excludedId].map(id => ({ ...sample, id, chineseKey: id }));
   const gallery = emit_gallery('.', 'zh-CN', undefined, { catalog });
   const neutral = await loadNeutralIndex({
     indexUrl: gallery.indexUrl,
@@ -143,6 +145,6 @@ test('neutral gallery export and on-demand details use the same world tags and q
     assert.equal(item.entry.category, expected.category);
     assert.deepEqual(resolveGalleryRoute(gallery, { id }).detail.worldTags, expected);
   }
-  assert.equal(filterCatalogItems(neutral.items).some(item => item.entry.id === qualityId), false);
-  assert.equal(filterCatalogItems(neutral.items, { showNonStandard: true }).some(item => item.entry.id === qualityId), true);
+  assert.equal(filterCatalogItems(neutral.items).some(item => item.entry.id === excludedId), false);
+  assert.equal(filterCatalogItems(neutral.items, { showNonStandard: true }).some(item => item.entry.id === excludedId), true);
 });

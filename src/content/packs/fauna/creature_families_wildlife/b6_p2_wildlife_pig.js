@@ -34,7 +34,8 @@ const PIG = Object.freeze({
   pinkMid: 0xe3a8a6,
   pinkShade: 0xc98b89,
   snoutRose: 0xd98e96,
-  spotBrown: 0x6e5446,
+  spotBrown: 0xb68d84,
+  spotSoft: 0xcf9f98,
   irisDark: 0x3b2a1e,
   irisBright: 0x7a5438,
   pupil: 0x0e0e10,
@@ -53,8 +54,10 @@ function hashP(x, y, z) {
 
 function shadePig(x, y, z, v = 0) {
   const n = hashP(x, y, z);
-  const spot = Math.sin(z * 0.11 + x * 0.09) * Math.cos(y * 0.12 - 0.8);
-  if (spot > 0.72 && y > 34) return { color: PIG.spotBrown, mat: 'hide' };
+  const patch = Math.sin(z * 0.08 + 0.5) * Math.cos(x * 0.07) * 0.65 + (y - 38) * 0.015;
+  if (patch > 0.62 && y > 38) {
+    return { color: patch > 0.72 ? PIG.spotBrown : PIG.spotSoft, mat: 'hide' };
+  }
   if (v < -0.45) return { color: PIG.pinkShade, mat: 'hide' };
   return { color: n > 0.5 ? PIG.pinkHi : PIG.pinkMid, mat: 'hide' };
 }

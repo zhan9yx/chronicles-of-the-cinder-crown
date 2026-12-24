@@ -214,7 +214,7 @@ function addOrcTimberWindow(g, face, plane, uCenter, vBase, halfW, winH, darkTim
       axis: 'z',
       x: uCenter,
       y: (vBase + vTop) * 0.5,
-      z: plane,
+      z: plane - dir * 3,
       w: +((halfW * 2 - 4) * VS).toFixed(4),
       h: +((winH - 4) * VS).toFixed(4),
     });
@@ -233,7 +233,7 @@ function addOrcTimberWindow(g, face, plane, uCenter, vBase, halfW, winH, darkTim
     glassRecords.push({
       face,
       axis: 'x',
-      x: plane,
+      x: plane - dir * 3,
       y: (vBase + vTop) * 0.5,
       z: uCenter,
       w: +((halfW * 2 - 4) * VS).toFixed(4),
@@ -515,8 +515,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     { axis: 'z', x: B - 50, y: PLATE - 13, z: D_WALL + 21, w: 0.9, h: 1.45, tint: 0x7c3124, phase: 1.4 },
     { axis: 'z', x: B - 22, y: PLATE - 13, z: D_WALL + 21, w: 0.9, h: 1.45, tint: 0x8f623c, phase: 2.0 },
     // Front main facade clan banners (2)
-    { axis: 'z', x: MID - 24, y: PLATE - 6, z: D_WALL + 4, w: 0.6, h: 1.42, tint: 0x862b20, phase: 2.6 },
-    { axis: 'z', x: MID + 24, y: PLATE - 6, z: D_WALL + 4, w: 0.6, h: 1.42, tint: 0x862b20, phase: 3.2 },
+    { axis: 'z', x: MID - 24, y: PLATE - 10, z: D_WALL + 4, w: 0.6, h: 1.42, tint: 0x862b20, phase: 2.6 },
+    { axis: 'z', x: MID + 24, y: PLATE - 10, z: D_WALL + 4, w: 0.6, h: 1.42, tint: 0x862b20, phase: 3.2 },
     // Rear facade clan banners (2)
     { axis: 'z', x: A + 36, y: PLATE - 6, z: C - 4, w: 0.64, h: 1.45, tint: 0x7c3124, phase: 3.8 },
     { axis: 'z', x: B - 36, y: PLATE - 6, z: C - 4, w: 0.64, h: 1.45, tint: 0x7c3124, phase: 4.4 },
@@ -530,9 +530,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // Physical forged-iron crossbars mounting banners
   for (const b of bannerAnchors) {
     if (b.axis === 'z') {
-      g.box(b.x - 5, b.y, b.z - 1, b.x + 5, b.y + 1, b.z + 1, forgedIron);
+      g.box(b.x - 6, b.y - 1, b.z - 2, b.x + 6, b.y + 1, b.z + 2, forgedIron);
     } else {
-      g.box(b.x - 1, b.y, b.z - 5, b.x + 1, b.y + 1, b.z + 5, forgedIron);
+      g.box(b.x - 2, b.y - 1, b.z - 6, b.x + 2, b.y + 1, b.z + 6, forgedIron);
     }
   }
 

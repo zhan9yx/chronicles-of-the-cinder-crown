@@ -1,22 +1,55 @@
 class_name SeedWardrobeRuntime
 extends RefCounted
 
-## Phase 1 records neutral fit for every race and asset. A separate bake proves
-## which authored segments can actually be loaded onto the default race model.
+## Phase 1 + M3-01 4-layer matrix records fit & per-bone transforms for every race
+## and wearable. The runtime bake proves which authored multi-bone segments can be
+## mounted across all 7 slots with concentric layer clearance and safe body occlusion.
 const MATRIX_PATH := "res://data/wardrobe_index_v1.json"
 const BAKE_PATH := "res://data/wardrobe_runtime_v1.json"
 const AASIMAR := "c2_rc_race_dawn_aasimar"
 const HALO_NODE := "R6AasimarHalo"
 const MAX_BAKE_BYTES := 32 * 1024 * 1024
-const MAX_CACHED_VISUALS := 24
+const MAX_CACHED_VISUALS := 256
+const MAX_CACHED_PART_TEMPLATES := 512
 const STUDIO_SLOTS: Array[String] = ["headwear_hat", "face_accessory", "upper_outfit",
 	"lower_outfit", "waist_ornament", "cloak_backpiece", "footwear_shoes"]
+const ALWAYS_VISIBLE_REGIONS: Array[String] = ["HEAD", "NECK", "HAND_L", "HAND_R"]
+const LAYER_CLEARANCE_M: Dictionary = {
+	1: 0.008, # base
+	2: 0.018, # mid
+	3: 0.032, # outer
+	4: 0.052, # armor / cloak
+}
+const BONE_TO_BODY_REGION: Dictionary = {
+	"chest": "CHEST",
+	"spine": "ABDOMEN",
+	"pelvis": "PELVIS",
+	"upperArm.L": "UPPER_ARM_L",
+	"upperArm.R": "UPPER_ARM_R",
+	"forearm.L": "FOREARM_L",
+	"forearm.R": "FOREARM_R",
+	"thigh.L": "THIGH_L",
+	"thigh.R": "THIGH_R",
+	"shin.L": "SHIN_L",
+	"shin.R": "SHIN_R",
+	"foot.L": "FOOT_L",
+	"foot.R": "FOOT_R",
+}
+const QUAD_DIRS: Array[Dictionary] = [
+	{"n": Vector3(1, 0, 0), "d": 0, "u": 1, "v": 2, "s": 1},
+	{"n": Vector3(-1, 0, 0), "d": 0, "u": 2, "v": 1, "s": -1},
+	{"n": Vector3(0, 1, 0), "d": 1, "u": 2, "v": 0, "s": 1},
+	{"n": Vector3(0, -1, 0), "d": 1, "u": 0, "v": 2, "s": -1},
+	{"n": Vector3(0, 0, 1), "d": 2, "u": 0, "v": 1, "s": 1},
+	{"n": Vector3(0, 0, -1), "d": 2, "u": 1, "v": 0, "s": -1},
+]
 
 static var _loaded := false
 static var _cases: Dictionary = {} # asset id -> source descriptor and per-race evidence
 static var _races: Dictionary = {}
 static var _bake: Dictionary = {}
 static var _visual_cache: Dictionary = {}
+static var _part_template_cache: Dictionary = {}
 
 
 static func _read_index() -> void:
@@ -27,7 +60,7 @@ static func _read_index() -> void:
 		return
 	var source := FileAccess.get_file_as_string(MATRIX_PATH)
 	var matrix: Variant = JSON.parse_string(source)
-	if not matrix is Dictionary or int(matrix.get("schemaVersion", 0)) != 1:
+	if not matrix is Dictionary or int(matrix.get("schemaVersion", 0)) not in [1, 2]:
 		return
 	for race: Dictionary in matrix.get("races", []):
 		_races[str(race["id"])] = race
@@ -39,8 +72,13 @@ static func _read_index() -> void:
 	if not FileAccess.file_exists(BAKE_PATH):
 		return
 	var bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKE_PATH))
-	if bake is Dictionary and int(bake.get("schema", 0)) == 1 and bake.get("phase1_sha256") == source.sha256_text():
+	if bake is Dictionary and int(bake.get("schema", 0)) in [1, 2] and bake.get("phase1_sha256") == source.sha256_text():
 		_bake = bake
+
+
+static func clear_caches() -> void:
+	_visual_cache.clear()
+	_part_template_cache.clear()
 
 
 static func has_item(asset_id: String) -> bool:
@@ -54,6 +92,36 @@ static func _baked_item(asset_id: String) -> Dictionary:
 
 static func _baked_race(race_id: String) -> Dictionary:
 	return _bake.get("races", {}).get(race_id, {})
+
+
+static func get_runtime_summary() -> Dictionary:
+	_read_index()
+	var admitted_items := 0
+	var admitted_pairs := 0
+	var slots := {}
+	var items_dict: Dictionary = _bake.get("items", {})
+	for id: String in items_dict:
+		var item: Dictionary = items_dict[id]
+		var pairs: Dictionary = item.get("pairs", {})
+		var ok_count := 0
+		for rid: String in pairs:
+			if bool(pairs[rid].get("ok", false)):
+				ok_count += 1
+		if ok_count > 0:
+			admitted_items += 1
+			admitted_pairs += ok_count
+			for s: Variant in item.get("allowed_host_slots", [str(item.get("host_slot", ""))]):
+				var slot_s := str(s)
+				if not slot_s.is_empty():
+					slots[slot_s] = int(slots.get(slot_s, 0)) + 1
+	return {
+		"schema": int(_bake.get("schema", 0)),
+		"m3_schema_version": int(_bake.get("m3_schema_version", 1)),
+		"admitted_items": admitted_items,
+		"admitted_pairs": admitted_pairs,
+		"admitted_slots": slots,
+		"races_with_fitted_body": _bake.get("races", {}).size(),
+	}
 
 
 static func fitted_profile(race_id: String) -> Dictionary:
@@ -86,11 +154,49 @@ static func _matches_default_body(profile: Dictionary, known: Dictionary) -> boo
 	return true
 
 
+static func _slot_allows_item(requested_slot: String, item_slot: String, mount_slot: String, baked: Dictionary) -> bool:
+	if requested_slot.is_empty() or requested_slot == item_slot:
+		return true
+	var allowed: Variant = baked.get("allowed_host_slots", [])
+	if allowed is Array and (allowed as Array).has(requested_slot):
+		return true
+	if requested_slot == "cloak_backpiece" and mount_slot == "shawl":
+		return true
+	return false
+
+
+static func _protected_regions_for_race(race_id: String) -> Array[String]:
+	var protected: Array[String] = []
+	for reg: String in ALWAYS_VISIBLE_REGIONS:
+		protected.append(reg)
+	var baked_race := _baked_race(race_id)
+	var extra: Variant = baked_race.get("protected_regions", [])
+	if extra is Array:
+		for reg_v: Variant in extra as Array:
+			var reg_s := str(reg_v).strip_edges().to_upper()
+			if not reg_s.is_empty() and not protected.has(reg_s):
+				protected.append(reg_s)
+	return protected
+
+
+static func _filter_safe_occlusion_regions(race_id: String, raw_regions: Variant) -> Array[String]:
+	var protected := _protected_regions_for_race(race_id)
+	var out: Array[String] = []
+	if raw_regions is Array or raw_regions is PackedStringArray:
+		for reg_v: Variant in raw_regions:
+			var reg := str(reg_v).strip_edges().to_upper()
+			if reg.is_empty() or protected.has(reg) or out.has(reg):
+				continue
+			out.append(reg)
+	return out
+
+
 static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "", body_profile: Variant = {}) -> Dictionary:
 	_read_index()
 	var record: Dictionary = _cases.get(asset_id, {})
 	var item: Dictionary = record.get("item", {})
 	var row: Dictionary = record.get("by_race", {}).get(race_id, {})
+	var four_layer: Dictionary = row.get("fourLayer", {}) if row.get("fourLayer") is Dictionary else {}
 	var baked := _baked_item(asset_id)
 	var baked_race := _baked_race(race_id)
 	var race: Dictionary = _races.get(race_id, {})
@@ -99,25 +205,38 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 	if item.get("mountSlot") == null:
 		mount_slots.clear()
 	var item_slot := str(item.get("hostSlot", ""))
+	var slot_ok := _slot_allows_item(host_slot, item_slot, mount_slot, baked)
+	var effective_slot := host_slot if (not host_slot.is_empty() and slot_ok) else item_slot
 	var fit_status := str(row.get("status", "unverified"))
+	var m3_status := str(four_layer.get("status", fit_status))
+	var m3_reason := str(four_layer.get("reason", row.get("reason", "")))
+	var layer_val := int(item.get("layer") if item.get("layer") != null else 0)
+	var default_clearance: float = float(LAYER_CLEARANCE_M.get(layer_val, 0.018))
 	var result := {
 		"ok": false, "race_id": race_id, "id": asset_id, "asset_id": asset_id,
 		"name_zh": str(baked.get("name_zh", asset_id)), "cultures": baked.get("cultures", []).duplicate(),
-		"host_slot": item_slot, "mount_slots": mount_slots, "layer": int(item.get("layer") if item.get("layer") != null else 0),
-		"fit_status": fit_status, "runtime_status": "unavailable", "reason": "",
+		"host_slot": effective_slot, "mount_slots": mount_slots, "layer": layer_val,
+		"fit_status": fit_status, "m3_fit_status": m3_status, "m3_reason": m3_reason,
+		"runtime_status": "unavailable", "reason": "",
 		"dye_channels": baked.get("dye_channels", {}).duplicate(),
+		"bind_bones": [], "bone_transforms": {}, "occlusion_regions": [],
+		"layer_clearance_m": default_clearance,
 	}
 	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
+	var head_split_blocked: bool = str(race.get("profileModularity", "")) == "needs_sculpt_split" and race_id != AASIMAR and (effective_slot == "headwear_hat" or item_slot == "headwear_hat")
+	var admitted_status: bool = m3_status in ["native_fit", "adapted_fit", "verified_layered_fit"] or fit_status in ["native_fit", "adapted_fit"]
 	if item.is_empty():
 		result.reason = "unknown_wardrobe_item"
 	elif race.is_empty():
 		result.reason = "unknown_wardrobe_race"
-	elif not host_slot.is_empty() and item_slot != host_slot:
+	elif not host_slot.is_empty() and not slot_ok:
 		result.reason = "wardrobe_host_slot_mismatch"
-	elif race.get("profileModularity") == "needs_sculpt_split" and race_id != AASIMAR:
+	elif head_split_blocked:
 		result.reason = "species_split_required"
-	elif fit_status not in ["native_fit", "adapted_fit"] and not bool(pair.get("ok", false)):
-		result.reason = str(row.get("reason", fit_status))
+	elif str(baked.get("reason", "")) == "cloth_motion_unverified":
+		result.reason = "cloth_motion_unverified"
+	elif not admitted_status and not bool(pair.get("ok", false)):
+		result.reason = str(row.get("reason", m3_reason if not m3_reason.is_empty() else fit_status))
 	elif baked_race.is_empty() or baked.is_empty():
 		result.reason = "missing_wardrobe_bake_index"
 	elif not body_profile is Dictionary or not _matches_default_body(body_profile, baked_race):
@@ -128,7 +247,15 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 		result.reason = "missing_wardrobe_mesh"
 	else:
 		result.ok = true
-		result.runtime_status = str(pair.get("status", fit_status))
+		result.runtime_status = str(pair.get("status", m3_status))
+		var raw_bones: Variant = baked.get("bind_bones", [str(baked.get("bind_bone", "head"))])
+		if raw_bones is Array:
+			result.bind_bones = (raw_bones as Array).duplicate()
+		var pair_xforms: Variant = pair.get("bone_transforms", {})
+		if pair_xforms is Dictionary:
+			result.bone_transforms = (pair_xforms as Dictionary).duplicate(true)
+		result.occlusion_regions = _filter_safe_occlusion_regions(race_id, pair.get("occlusion_regions", []))
+		result.layer_clearance_m = float(pair.get("layer_clearance_m", default_clearance))
 	return result
 
 
@@ -137,7 +264,9 @@ static func options_for(race_id: String, host_slot: String, body_profile: Varian
 	var options: Array[Dictionary] = []
 	for id: String in _cases:
 		var item: Dictionary = _cases[id]["item"]
-		if str(item.get("hostSlot", "")) == host_slot:
+		var item_slot := str(item.get("hostSlot", ""))
+		var mount_slot := str(item.get("mountSlot", ""))
+		if item_slot == host_slot or (host_slot == "cloak_backpiece" and mount_slot == "shawl"):
 			options.append(inspect_fit(race_id, id, host_slot, body_profile))
 	return options
 
@@ -170,14 +299,54 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 	if instance_id.strip_edges().is_empty():
 		return {"ok": false, "reason": "missing_wardrobe_instance_id", "asset_id": asset_id}
 	var baked := _baked_item(asset_id)
-	var bone: String = str(baked["bind_bone"])
+	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
+	var pair_xforms: Dictionary = pair.get("bone_transforms", {}) if pair.get("bone_transforms") is Dictionary else {}
+	var part_bones: Dictionary = baked.get("part_bones", {}) if baked.get("part_bones") is Dictionary else {}
+	var bone_parts: Array[Dictionary] = []
+	var required_bones: Array[String] = []
+	if part_bones.is_empty():
+		var fallback_bone := str(baked.get("bind_bone", "head"))
+		required_bones.append(fallback_bone)
+		bone_parts.append({
+			"part_id": "authored",
+			"source_part_name": "",
+			"bone": fallback_bone,
+			"mesh_resource_or_glb": baked["bake"],
+			"bone_transform": pair_xforms.get(fallback_bone, {}).duplicate(true) if pair_xforms.get(fallback_bone) is Dictionary else {},
+			"layer_clearance_m": result.layer_clearance_m,
+		})
+	else:
+		for part_name: String in part_bones:
+			var bone := str(part_bones[part_name])
+			if not required_bones.has(bone):
+				required_bones.append(bone)
+			var xf: Dictionary = pair_xforms.get(bone, {}).duplicate(true) if pair_xforms.get(bone) is Dictionary else {}
+			bone_parts.append({
+				"part_id": part_name,
+				"source_part_name": part_name,
+				"bone": bone,
+				"mesh_resource_or_glb": baked["bake"],
+				"bone_transform": xf,
+				"layer_clearance_m": result.layer_clearance_m,
+			})
 	var resolved_dyes := _dyes_for(asset_id, dyes)
 	result.plan = {
-		"item_id": asset_id, "item_instance_id": instance_id, "host_slot": result.host_slot,
-		"mount_slots": result.mount_slots, "layer": result.layer, "opt_tier": "G-OPT1", "required_bones": [bone],
-		"bone_parts": [{"part_id": "authored", "bone": bone, "mesh_resource_or_glb": baked["bake"]}],
+		"item_id": asset_id,
+		"item_instance_id": instance_id,
+		"host_slot": result.host_slot,
+		"mount_slots": result.mount_slots,
+		"layer": result.layer,
+		"opt_tier": "G-OPT1",
+		"required_bones": required_bones,
+		"bone_parts": bone_parts,
+		"body_mask": result.occlusion_regions.duplicate(),
 		"palette_overrides": resolved_dyes,
-		"r6_wardrobe": {"race_id": race_id, "body_profile": body_profile.duplicate(true)},
+		"r6_wardrobe": {
+			"race_id": race_id,
+			"body_profile": body_profile.duplicate(true) if body_profile is Dictionary else {},
+			"runtime_status": result.runtime_status,
+			"layer_clearance_m": result.layer_clearance_m,
+		},
 	}
 	return result
 
@@ -188,24 +357,146 @@ static func resolve_plan_for_rig(plan: Dictionary, skeleton: Skeleton3D) -> Dict
 	var source: Variant = plan.get("r6_wardrobe")
 	if not source is Dictionary or skeleton == null:
 		return {"ok": false, "reason": "missing_wardrobe_rig"}
-	var result := make_mount_plan(str(source.get("race_id", "")), str(plan.get("item_id", "")),
+	var race_id := str(source.get("race_id", ""))
+	var result := make_mount_plan(race_id, str(plan.get("item_id", "")),
 		str(plan.get("item_instance_id", "")), str(plan.get("host_slot", "")),
 		plan.get("palette_overrides", {}), source.get("body_profile", {}))
 	if not result.ok:
 		return result
-	var part: Dictionary = result.plan.bone_parts[0]
-	var index := skeleton.find_bone(str(part["bone"]))
-	if index < 0:
-		return {"ok": false, "reason": "missing_wardrobe_bind_bone"}
-	var inverse := skeleton.get_bone_global_rest(index).affine_inverse()
-	if not inverse.basis.is_equal_approx(Basis.IDENTITY):
-		return {"ok": false, "reason": "unverified_wardrobe_rest_basis"}
-	var template := _visual_template(str(part["mesh_resource_or_glb"]))
-	if template == null:
-		return {"ok": false, "reason": "invalid_wardrobe_mesh"}
-	part.mesh_resource_or_glb = template
-	part.local_offset = inverse.origin
+	var parts: Array = result.plan.get("bone_parts", [])
+	if parts.is_empty():
+		return {"ok": false, "reason": "missing_wardrobe_bone_parts"}
+	var is_single_legacy := parts.size() == 1 and str(parts[0].get("source_part_name", "")) in ["", "HeadWearable"]
+	for part: Dictionary in parts:
+		var bone := str(part.get("bone", ""))
+		var index := skeleton.find_bone(bone)
+		if index < 0:
+			return {"ok": false, "reason": "missing_wardrobe_bind_bone", "bone": bone}
+		var inverse := skeleton.get_bone_global_rest(index).affine_inverse()
+		if not inverse.basis.is_equal_approx(Basis.IDENTITY):
+			return {"ok": false, "reason": "unverified_wardrobe_rest_basis", "bone": bone}
+		var mesh_path := str(part.get("mesh_resource_or_glb", ""))
+		var xf: Dictionary = part.get("bone_transform", {}) if part.get("bone_transform") is Dictionary else {}
+		var layer_clearance: float = float(part.get("layer_clearance_m", result.layer_clearance_m))
+		var is_identity := xf.is_empty() or bool(xf.get("is_identity", true))
+		if is_single_legacy and is_identity:
+			var template := _visual_template(mesh_path)
+			if template == null:
+				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
+			part.mesh_resource_or_glb = template
+			part.local_offset = inverse.origin
+		else:
+			var part_template := _bone_part_template(
+				mesh_path,
+				str(part.get("source_part_name", "")),
+				race_id,
+				bone,
+				inverse.origin,
+				xf,
+				layer_clearance
+			)
+			if part_template == null:
+				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
+			part.mesh_resource_or_glb = part_template
+			part.local_offset = Vector3.ZERO
 	return result
+
+
+static func _vec3_from_array(raw: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if raw is Array and (raw as Array).size() >= 3:
+		return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
+	return fallback
+
+
+static func _bone_part_template(
+	mesh_path: String,
+	source_part_name: String,
+	race_id: String,
+	bone: String,
+	inverse_origin: Vector3,
+	xf: Dictionary,
+	layer_clearance_m: float
+) -> PackedScene:
+	var cache_key := "%s|%s|%s|%s|%.4f,%.4f,%.4f|%.4f" % [
+		mesh_path,
+		source_part_name,
+		race_id,
+		bone,
+		inverse_origin.x,
+		inverse_origin.y,
+		inverse_origin.z,
+		layer_clearance_m,
+	]
+	if _part_template_cache.has(cache_key):
+		return _part_template_cache[cache_key]
+	var base_template := _visual_template(mesh_path)
+	if base_template == null:
+		return null
+	var source := base_template.instantiate() as Node3D
+	if source == null:
+		return null
+	var mesh_node: MeshInstance3D = null
+	if not source_part_name.is_empty():
+		mesh_node = source.find_child(source_part_name, true, false) as MeshInstance3D
+	if mesh_node == null:
+		if source is MeshInstance3D:
+			mesh_node = source as MeshInstance3D
+		else:
+			var found := source.find_children("*", "MeshInstance3D", true, false)
+			if not found.is_empty():
+				mesh_node = found[0] as MeshInstance3D
+	if mesh_node == null or mesh_node.mesh == null:
+		source.free()
+		return null
+
+	var wrapper := Node3D.new()
+	wrapper.name = "FittedPart_" + (source_part_name if not source_part_name.is_empty() else bone.replace(".", "_"))
+	var instance := MeshInstance3D.new()
+	instance.name = mesh_node.name
+	instance.mesh = mesh_node.mesh
+
+	var is_identity := xf.is_empty() or bool(xf.get("is_identity", true))
+	var scale_vec := _vec3_from_array(xf.get("scale", null), Vector3.ONE)
+	var ref_origin := _vec3_from_array(xf.get("ref_origin", null), Vector3.ZERO)
+	var target_origin := _vec3_from_array(xf.get("target_origin", null), ref_origin)
+	var radial_push := _vec3_from_array(xf.get("radial_push", null), Vector3.ZERO)
+	var origin_delta := _vec3_from_array(xf.get("origin_delta", null), target_origin - ref_origin)
+
+	if is_identity:
+		instance.transform = Transform3D(Basis.IDENTITY, inverse_origin) * mesh_node.transform
+	else:
+		# Exact per-bone local non-uniform transform about the bone's reference origin:
+		# p_local = (target_origin + inverse_origin + radial_push) + S * (p_ref - ref_origin)
+		var mesh_pos := mesh_node.transform.origin
+		var scaled_basis := Basis.from_scale(scale_vec) * mesh_node.transform.basis
+		var local_pos := target_origin + inverse_origin + radial_push + Vector3(
+			(mesh_pos.x - ref_origin.x) * scale_vec.x,
+			(mesh_pos.y - ref_origin.y) * scale_vec.y,
+			(mesh_pos.z - ref_origin.z) * scale_vec.z
+		)
+		instance.transform = Transform3D(scaled_basis, local_pos)
+
+	wrapper.set_meta("m3_bone_transform_applied", true)
+	wrapper.set_meta("m3_bone_name", bone)
+	wrapper.set_meta("m3_bone_scale", scale_vec)
+	wrapper.set_meta("m3_origin_delta", origin_delta)
+	wrapper.set_meta("m3_radial_push", radial_push)
+	wrapper.set_meta("m3_layer_clearance_m", layer_clearance_m)
+	wrapper.set_meta("m3_is_identity", is_identity)
+
+	wrapper.add_child(instance)
+	instance.owner = wrapper
+	source.free()
+
+	var packed := PackedScene.new()
+	var ok := packed.pack(wrapper) == OK
+	wrapper.free()
+	if not ok:
+		return null
+	if _part_template_cache.size() >= MAX_CACHED_PART_TEMPLATES:
+		_part_template_cache.erase(_part_template_cache.keys()[0])
+	_part_template_cache[cache_key] = packed
+	return packed
 
 
 ## The fitted shell keeps its own materials. Override only declared textile
@@ -260,12 +551,169 @@ static func validate_outfit(body_recipe: Dictionary, outfit: Dictionary) -> Dict
 	return {"ok": true, "asset_ids": accepted}
 
 
+static func _build_quad_material(mat_key: String, spec: Dictionary) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = mat_key
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1.0, 1.0, 1.0, float(spec.get("alpha", 1.0)))
+	mat.metallic = float(spec.get("metallic", 0.0))
+	mat.roughness = float(spec.get("roughness", 0.88))
+	if mat.albedo_color.a < 0.99:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var emissive: Variant = spec.get("emissive", null)
+	if emissive is Array and (emissive as Array).size() >= 3:
+		mat.emission_enabled = true
+		mat.emission = Color(float(emissive[0]), float(emissive[1]), float(emissive[2]))
+	return mat
+
+
+static func _load_voxel_quads_visual(envelope: Dictionary) -> Node3D:
+	var size: int = int(envelope.get("bytes", 0))
+	if size < 11 or size > MAX_BAKE_BYTES:
+		return null
+	var packed := Marshalls.base64_to_raw(str(envelope.get("quadsGzip", "")))
+	if packed.is_empty():
+		return null
+	var bytes := packed.decompress(size, FileAccess.COMPRESSION_GZIP)
+	if bytes.size() != size:
+		return null
+	var hasher := HashingContext.new()
+	hasher.start(HashingContext.HASH_SHA256)
+	hasher.update(bytes)
+	if hasher.finish().hex_encode() != str(envelope.get("sha256", "")):
+		return null
+
+	var vox_m: float = float(envelope.get("vox", 0.01))
+	var pal_raw: Array = envelope.get("palette", [])
+	var palette := PackedColorArray()
+	palette.resize(pal_raw.size())
+	for pi: int in range(pal_raw.size()):
+		var rgb: int = int(pal_raw[pi])
+		palette[pi] = Color(
+			float((rgb >> 16) & 0xFF) / 255.0,
+			float((rgb >> 8) & 0xFF) / 255.0,
+			float(rgb & 0xFF) / 255.0,
+			1.0
+		)
+
+	var mat_specs: Dictionary = envelope.get("materials", {})
+	var materials := {}
+	for mk: String in mat_specs:
+		materials[mk] = _build_quad_material(mk, mat_specs[mk] as Dictionary)
+
+	var root_node := Node3D.new()
+	root_node.name = "VoxelQuadsRoot"
+	var offset := 0
+	for part_raw: Variant in envelope.get("parts", []):
+		if not part_raw is Dictionary:
+			continue
+		var part: Dictionary = part_raw
+		var arr_mesh := ArrayMesh.new()
+		var surface_idx := 0
+		for surf_raw: Variant in part.get("surfaces", []):
+			if not surf_raw is Dictionary:
+				continue
+			var surf: Dictionary = surf_raw
+			var quad_count: int = int(surf.get("quads", 0))
+			if quad_count <= 0 or offset + quad_count * 11 > size:
+				root_node.free()
+				return null
+			var verts := PackedVector3Array()
+			var norms := PackedVector3Array()
+			var cols := PackedColorArray()
+			var idxs := PackedInt32Array()
+			verts.resize(quad_count * 4)
+			norms.resize(quad_count * 4)
+			cols.resize(quad_count * 4)
+			idxs.resize(quad_count * 6)
+			for qi: int in range(quad_count):
+				var o := offset + qi * 11
+				var di := bytes.decode_u8(o)
+				if di >= QUAD_DIRS.size():
+					root_node.free()
+					return null
+				var k := bytes.decode_s16(o + 1)
+				var u0 := bytes.decode_s16(o + 3)
+				var v0 := bytes.decode_s16(o + 5)
+				var w := bytes.decode_u8(o + 7)
+				var h := bytes.decode_u8(o + 8)
+				var ci := bytes.decode_u16(o + 9)
+				var col: Color = palette[ci] if ci < palette.size() else Color.WHITE
+				var dir: Dictionary = QUAD_DIRS[di]
+				var n: Vector3 = dir["n"]
+				var d_ax: int = int(dir["d"])
+				var u_ax: int = int(dir["u"])
+				var v_ax: int = int(dir["v"])
+				var face_pos: float = float(k + (1 if int(dir["s"]) > 0 else 0)) * vox_m
+				var u_a: float = float(u0) * vox_m
+				var u_b: float = float(u0 + w) * vox_m
+				var v_a: float = float(v0) * vox_m
+				var v_b: float = float(v0 + h) * vox_m
+
+				var p0 := Vector3.ZERO
+				var p1 := Vector3.ZERO
+				var p2 := Vector3.ZERO
+				var p3 := Vector3.ZERO
+				p0[d_ax] = face_pos; p0[u_ax] = u_a; p0[v_ax] = v_a
+				p1[d_ax] = face_pos; p1[u_ax] = u_b; p1[v_ax] = v_a
+				p2[d_ax] = face_pos; p2[u_ax] = u_b; p2[v_ax] = v_b
+				p3[d_ax] = face_pos; p3[u_ax] = u_a; p3[v_ax] = v_b
+
+				var vb := qi * 4
+				verts[vb] = p0
+				verts[vb + 1] = p1
+				verts[vb + 2] = p2
+				verts[vb + 3] = p3
+				norms[vb] = n
+				norms[vb + 1] = n
+				norms[vb + 2] = n
+				norms[vb + 3] = n
+				cols[vb] = col
+				cols[vb + 1] = col
+				cols[vb + 2] = col
+				cols[vb + 3] = col
+
+				# Godot 4 clockwise front-face winding (since u x v == +n)
+				var ib := qi * 6
+				idxs[ib] = vb
+				idxs[ib + 1] = vb + 2
+				idxs[ib + 2] = vb + 1
+				idxs[ib + 3] = vb
+				idxs[ib + 4] = vb + 3
+				idxs[ib + 5] = vb + 2
+
+			offset += quad_count * 11
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			arrays[Mesh.ARRAY_NORMAL] = norms
+			arrays[Mesh.ARRAY_COLOR] = cols
+			arrays[Mesh.ARRAY_INDEX] = idxs
+			arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var mat_key := str(surf.get("mat", "matte_voxel"))
+			var mat: StandardMaterial3D = materials.get(mat_key, null)
+			if mat == null:
+				mat = _build_quad_material(mat_key, {})
+				materials[mat_key] = mat
+			arr_mesh.surface_set_material(surface_idx, mat)
+			surface_idx += 1
+
+		var mi := MeshInstance3D.new()
+		mi.name = str(part.get("name", "Part"))
+		mi.mesh = arr_mesh
+		root_node.add_child(mi)
+	return root_node
+
+
 static func _load_visual(path: String) -> Node3D:
 	if not _path_exists(path):
 		return null
 	var envelope: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not envelope is Dictionary:
 		return null
+	if str(envelope.get("format", "")) == "voxel_quads_v1":
+		return _load_voxel_quads_visual(envelope)
 	var size: int = int(envelope.get("bytes", 0))
 	if size < 20 or size > MAX_BAKE_BYTES:
 		return null
@@ -275,10 +723,10 @@ static func _load_visual(path: String) -> Node3D:
 	var bytes := packed.decompress(size, FileAccess.COMPRESSION_GZIP)
 	if bytes.size() != size:
 		return null
-	var hash := HashingContext.new()
-	hash.start(HashingContext.HASH_SHA256)
-	hash.update(bytes)
-	if hash.finish().hex_encode() != str(envelope.get("sha256", "")):
+	var hasher := HashingContext.new()
+	hasher.start(HashingContext.HASH_SHA256)
+	hasher.update(bytes)
+	if hasher.finish().hex_encode() != str(envelope.get("sha256", "")):
 		return null
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -309,14 +757,21 @@ static func _visual_template(path: String) -> PackedScene:
 	return template
 
 
-static func _bind_mesh(anchor: BoneAttachment3D, mesh: MeshInstance3D, skeleton: Skeleton3D, bone: String) -> void:
+static func _bind_mesh(anchor: BoneAttachment3D, mesh: MeshInstance3D, skeleton: Skeleton3D, bone: String,
+		body_region: String = "", is_protected: bool = false) -> MeshInstance3D:
 	var index := skeleton.find_bone(bone)
 	anchor.bone_name = bone
 	var instance := MeshInstance3D.new()
 	instance.name = mesh.name
 	instance.mesh = mesh.mesh
 	instance.transform = skeleton.get_bone_global_rest(index).affine_inverse() * mesh.transform
+	if not body_region.is_empty() and not is_protected:
+		instance.set_meta("body_region", body_region)
+		instance.set_meta("coverable_body_region", true)
+	else:
+		instance.set_meta("protected_body_region", true)
 	anchor.add_child(instance)
+	return instance
 
 
 static func make_species_body(race_id: String, bare: bool = false, skeleton: Skeleton3D = null) -> Node3D:
@@ -343,6 +798,7 @@ static func _make_fitted_body(path: String, bindings: Dictionary, skeleton: Skel
 	source.set_meta("preserve_authored_materials", true)
 	if skeleton == null:
 		return source
+	var protected := _protected_regions_for_race(race_id)
 	var body := Node3D.new()
 	body.name = "R6FittedBody"
 	body.set_meta("r6_body_race_id", race_id)
@@ -359,10 +815,50 @@ static func _make_fitted_body(path: String, bindings: Dictionary, skeleton: Skel
 		anchor.name = part_name + "Mount"
 		anchor.use_external_skeleton = true
 		anchor.external_skeleton = NodePath("../..")
-		_bind_mesh(anchor, mesh, skeleton, bone)
+		var is_species_accent := part_name.begins_with("Clasp")
+		var region := "" if is_species_accent else str(BONE_TO_BODY_REGION.get(bone, ""))
+		var is_protected := is_species_accent or region.is_empty() or protected.has(region)
+		_bind_mesh(anchor, mesh, skeleton, bone, region, is_protected)
 		body.add_child(anchor)
 	source.free()
 	return body # Caller adds this to the supplied skeleton.
+
+
+## Synchronizes coverable body region visibility on `R6FittedBody` with
+## `CharacterAssembler.masked_zone_refcount`, while strictly preserving
+## AlwaysVisible (`HEAD`, `NECK`, `HAND_L`, `HAND_R`) and `SpeciesFeatureGuard`.
+static func sync_body_occlusion(skeleton: Skeleton3D, masked_refcounts: Dictionary, race_id: String = "") -> Dictionary:
+	var hidden: Array[String] = []
+	var visible_regs: Array[String] = []
+	var protected_intact := true
+	if skeleton == null:
+		return {"ok": false, "hidden_regions": hidden, "visible_regions": visible_regs, "protected_intact": protected_intact}
+	var body := skeleton.get_node_or_null("R6FittedBody") as Node3D
+	if body == null:
+		return {"ok": true, "hidden_regions": hidden, "visible_regions": visible_regs, "protected_intact": protected_intact}
+	var resolved_race := race_id if not race_id.is_empty() else str(body.get_meta("r6_body_race_id", ""))
+	var protected := _protected_regions_for_race(resolved_race)
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var reg := str(mesh.get_meta("body_region", "")).strip_edges().to_upper()
+		if reg.is_empty() or bool(mesh.get_meta("protected_body_region", false)) or protected.has(reg):
+			mesh.visible = true
+			if not mesh.visible:
+				protected_intact = false
+			continue
+		var should_hide := int(masked_refcounts.get(reg, 0)) > 0
+		mesh.visible = not should_hide
+		if should_hide:
+			if not hidden.has(reg):
+				hidden.append(reg)
+		else:
+			if not visible_regs.has(reg):
+				visible_regs.append(reg)
+	return {
+		"ok": true,
+		"hidden_regions": hidden,
+		"visible_regions": visible_regs,
+		"protected_intact": protected_intact,
+	}
 
 
 static func clear_species_features(skeleton: Skeleton3D) -> void:
@@ -403,7 +899,7 @@ static func mount_species_features(avatar_root: Node3D, skeleton: Skeleton3D, ra
 	anchor.set_meta("floating_accent_id", features.get("id"))
 	anchor.set_meta("wardrobe_sync_managed", true)
 	anchor.set_meta("preserve_authored_materials", true)
-	_bind_mesh(anchor, mesh, skeleton, "head")
+	_bind_mesh(anchor, mesh, skeleton, "head", "", true)
 	source.free()
 	skeleton.add_child(anchor)
 	return {"ok": true, "applied": true, "node": anchor, "shoulder_half_width_m": features.get("shoulder_half_width_m")}

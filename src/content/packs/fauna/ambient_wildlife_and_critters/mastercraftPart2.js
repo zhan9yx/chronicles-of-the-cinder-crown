@@ -2016,7 +2016,13 @@ function buildBlossomButterfly(id, ctx) {
   wBone('head', 'neck_0', [0, 16.5, 10], [-10, 10, 12, 39, 7, 23], (wg) => {
     wg.ellipsoid(0, 17, 12, 4.0, 3.8, 4.0, velvetBlack);
     for (const s of [-1, 1]) {
-      sculptEye(wg, s * 3.2, 17.5, 13.5, 1.8, 2.0, 2.0, 0x29180d, 0xfef08a);
+      // High-contrast golden-amber cornea with dark pupil & bright specular highlight against velvet-black head
+      wg.ellipsoid(s * 3.2, 17.5, 13.5, 2.0, 2.1, 2.1, (x, y, z) => {
+        if (y >= 18.1 && z >= 14.2) return 0xffffff;
+        if (y >= 17.0 && y <= 18.2 && Math.abs(x - s * 3.4) < 0.9 && z >= 14.0) return 0x111827;
+        if (y <= 16.5) return 0xd97706;
+        return 0xfef08a;
+      });
       wg.sweep(
         [
           [s * 1.8, 19.5, 13.5, 1.3, 1.3, 1.3],
@@ -2028,9 +2034,9 @@ function buildBlossomButterfly(id, ctx) {
     }
   });
 
-  // Curled nectar-sipping proboscis (`jaw`)
-  wBone('jaw', 'head', [0, 14.5, 14], [-4, 4, 8, 17, 11, 21], (wg) => {
-    wg.sweep([[0, 14.8, 14, 1.5, 1.5, 1.6], [0, 11.5, 18, 1.4, 1.4, 1.5], [0, 10, 15.5, 1.4, 1.4, 1.4]], velvetBlack);
+  // Slender curled nectar-sipping proboscis (`jaw`)
+  wBone('jaw', 'head', [0, 14.5, 14], [-3, 3, 9, 16, 12, 20], (wg) => {
+    wg.sweep([[0, 14.8, 14, 1.0, 1.0, 1.1], [0, 12.2, 17.2, 0.85, 0.85, 0.9], [0, 10.6, 15.8, 0.7, 0.7, 0.7]], velvetBlack);
   });
 
   // Grand two-stage swallowtail forewings & hindwings with ruby eyespots & streamers!
@@ -2127,7 +2133,13 @@ function buildBeachSandCrab(id, ctx) {
     const side = s < 0 ? 'L' : 'R';
     wBone(`eye_${side}`, 'torso', [s * 4, 15, 7], [-9, 9, 12, 34, 4, 12], (wg) => {
       wg.sweep([[s * 4, 15, 7, 1.8, 1.8, 1.8], [s * 4.5, 25, 8, 1.7, 1.7, 1.7]], shellIvory);
-      sculptEye(wg, s * 4.5, 26.5, 8.2, 2.2, 2.8, 2.2, 0x09090b, 0xffffff);
+      // High-contrast stalked cornea with crisp sclera/iris highlight against dark pupil & sandy stalk
+      wg.ellipsoid(s * 4.5, 26.5, 8.2, 2.3, 2.9, 2.3, (x, y, z) => {
+        if (y >= 27.3 && z >= 9.0) return 0xffffff;
+        if (y >= 26.0 && y <= 27.4 && Math.abs(x - s * 4.6) <= 1.0 && z >= 8.8) return 0x09090b;
+        if (z >= 8.6 && y >= 25.4) return 0xbae6fd;
+        return 0x1e293b;
+      });
       // Characteristic terminal horn stylet above the compound eye!
       wg.sweep([[s * 4.5, 28.5, 8, 1.5, 1.6, 1.5], [s * 5.2, 32, 8, 1.1, 1.5, 1.1]], coralSpeck);
     });

@@ -558,47 +558,58 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   ];
   for (const [ax, tint] of frontAwningSpecs) {
     clothParts.push({
-      position: local(ax, PLATE - 10, PLAN_D + 7),
+      position: local(ax, PLATE - 10, PLAN_D + 4),
       size: [0.70, 1.05],
       tint,
       pin: 'top',
       amplitude: 0.06,
     });
+    const halfW = Math.round(0.35 / VS);
+    const barY = Math.round(PLATE - 10 + (1.05 * 0.5) / VS);
+    g.box(ax - halfW, barY, PLAN_D + 3, ax + halfW, barY + 1, PLAN_D + 5, mat.beamDark ?? mat.timberDark ?? mat.timber);
   }
   // 4 Side alternating gold & cream striped stall awnings (2 left + 2 right).
   for (const [az, tint] of [[89, 0xdba235], [115, 0xf2e8cf]]) {
+    const halfW = Math.round(0.35 / VS);
+    const barY = Math.round(PLATE - 10 + (1.00 * 0.5) / VS);
     clothParts.push({
-      position: local(PLAN_A - 7, PLATE - 10, az),
+      position: local(PLAN_A - 4, PLATE - 10, az),
       size: [0.70, 1.00],
       tint,
       rotationY: -Math.PI * 0.5,
       pin: 'top',
       amplitude: 0.06,
     });
+    g.box(PLAN_A - 5, barY, az - halfW, PLAN_A - 3, barY + 1, az + halfW, mat.beamDark ?? mat.timberDark ?? mat.timber);
     clothParts.push({
-      position: local(PLAN_B + 7, PLATE - 10, az),
+      position: local(PLAN_B + 4, PLATE - 10, az),
       size: [0.70, 1.00],
       tint,
       rotationY: Math.PI * 0.5,
       pin: 'top',
       amplitude: 0.06,
     });
+    g.box(PLAN_B + 3, barY, az - halfW, PLAN_B + 5, barY + 1, az + halfW, mat.beamDark ?? mat.timberDark ?? mat.timber);
   }
   // 2 Farmers' Guild harvest banners flanking the front entry archway.
+  const bHalfW = Math.round(0.29 / VS);
+  const bBarY = Math.round(PLATE - 18 + (1.75 * 0.5) / VS);
   clothParts.push({
-    position: local(PLAN_MID - 20, PLATE - 18, PLAN_D + 5),
+    position: local(PLAN_MID - 20, PLATE - 18, PLAN_D + 3),
     size: [0.58, 1.75],
     tint: 0xc97f24,
     pin: 'top',
     amplitude: 0.09,
   });
+  g.box(PLAN_MID - 20 - bHalfW, bBarY, PLAN_D + 1, PLAN_MID - 20 + bHalfW, bBarY + 1, PLAN_D + 4, mat.beamDark ?? mat.timberDark ?? mat.timber);
   clothParts.push({
-    position: local(PLAN_MID + 20, PLATE - 18, PLAN_D + 5),
+    position: local(PLAN_MID + 20, PLATE - 18, PLAN_D + 3),
     size: [0.58, 1.75],
     tint: 0xc97f24,
     pin: 'top',
     amplitude: 0.09,
   });
+  g.box(PLAN_MID + 20 - bHalfW, bBarY, PLAN_D + 1, PLAN_MID + 20 + bHalfW, bBarY + 1, PLAN_D + 4, mat.beamDark ?? mat.timberDark ?? mat.timber);
 
   // =========================================================================
   // 7. FINALIZE V3 MASTERCRAFT HANDLE WITH EXACT BUFFER-LEVEL GRADE SHIFT

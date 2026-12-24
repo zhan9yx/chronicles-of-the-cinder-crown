@@ -700,7 +700,7 @@ const GROUP2_ROADWAY_SPECS = [
     name: '花岗里程碑',
     nameEn: 'Inscribed Granite Milestone Stele',
     lore: '官道每十里竖立的粗琢青白花岗方碑，正面阴刻填朱州城里数，底座覆着湿润青苔并伴生几丛黄白路边野花。',
-    category: 'relic',
+    category: 'prop',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     rarityTier: 0,
     familyId: 'highway_waymarker',
@@ -708,7 +708,7 @@ const GROUP2_ROADWAY_SPECS = [
     voxelSize: 0.055,
     sx: 34, sy: 34, sz: 34,
     declaredPrimitives: 60,
-    declaredVertices: 3500,
+    declaredVertices: 3180,
     tags: ['road_network', 'milestone', 'waymarker', 'countryside'],
     sculptFn(vol, pal) {
       stampVignetteRoadPad(vol, 2, 2, 31, 31, pal);

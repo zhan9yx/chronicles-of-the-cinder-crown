@@ -367,8 +367,8 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(lx, 60, PLAN_D - 1, lx + 2, 68, PLAN_D + 1, PAL.ironDark, MAT_METAL);
     g.box(lx + 1, 61, PLAN_D, lx + 1, 64, PLAN_D, PAL.lampGlow, MAT_LAMP);
     if (!isLod1) {
-      panesRaw.push({ position: [toX(lx + 1), toY(62.5), toZ(PLAN_D + 1.4)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
-      panesRaw.push({ position: [toX(lx - 0.3), toY(62.5), toZ(PLAN_D)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx + 1), toY(62.5), toZ(PLAN_D + 2.1)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx - 1.1), toY(62.5), toZ(PLAN_D)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
     }
   }
 
@@ -491,9 +491,9 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
     g.box(lx, 56, PLAN_D + 1, lx + 2, 64, PLAN_D + 3, PAL.ironDark, MAT_METAL);
     g.box(lx + 1, 57, PLAN_D + 2, lx + 1, 61, PLAN_D + 2, PAL.lampGlow, MAT_LAMP);
     if (!isLod1) {
-      panesRaw.push({ position: [toX(lx + 1), toY(59), toZ(PLAN_D + 3.4)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
-      panesRaw.push({ position: [toX(lx - 0.3), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
-      panesRaw.push({ position: [toX(lx + 2.3), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx + 1), toY(59), toZ(PLAN_D + 4.1)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx - 1.1), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx + 3.1), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
     }
   }
 
@@ -501,7 +501,7 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
   if (!isLod1) {
     clothRaw.push({ position: [toX(91), toY(54), toZ(PLAN_D + 1.5)], rotation: [0, 0, 0], size: [0.38, 1.05], tint: PAL.guildOchre, pin: 'top', amplitude: 0.04, phase: 0.6 });
     clothRaw.push({ position: [toX(127), toY(54), toZ(PLAN_D + 1.5)], rotation: [0, 0, 0], size: [0.38, 1.05], tint: PAL.guildRust, pin: 'top', amplitude: 0.04, phase: 1.7 });
-    clothRaw.push({ position: [toX(PLAN_B + 2.2), toY(54), toZ(62)], rotation: [0, Math.PI * 0.5, 0], size: [0.46, 1.1], tint: PAL.guildOchre, pin: 'top', amplitude: 0.04, phase: 2.5 });
+    clothRaw.push({ position: [toX(PLAN_B + 2.2), toY(58), toZ(62)], rotation: [0, Math.PI * 0.5, 0], size: [0.46, 1.1], tint: PAL.guildOchre, pin: 'top', amplitude: 0.04, phase: 2.5 });
   }
 
   // Dry-Masonry Carved Granite Livestock Watering Trough (`x = 104..128, z = 33..43, y = 19..30`)

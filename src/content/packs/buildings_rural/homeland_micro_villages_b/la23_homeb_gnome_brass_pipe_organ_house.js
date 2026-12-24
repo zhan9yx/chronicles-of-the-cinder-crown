@@ -755,12 +755,12 @@ function buildGlassPanes(lx, ly, lz) {
 
 function buildClothParts(lx, ly, lz) {
   const raw = [
-    { gx: CX - 22, gy: F2_FLOOR - 6, gz: PLAN_D + 3, size: [+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)], tint: 0x78384a, amplitude: 0.08 },
-    { gx: CX + 22, gy: F2_FLOOR - 6, gz: PLAN_D + 3, size: [+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)], tint: 0x78384a, amplitude: 0.08 },
-    { gx: CX - 20, gy: F2_FLOOR + 34, gz: PLAN_D + 2.5, size: [+(7 * VS).toFixed(4), +(22 * VS).toFixed(4)], tint: 0xf0c456, amplitude: 0.09 },
-    { gx: CX + 20, gy: F2_FLOOR + 34, gz: PLAN_D + 2.5, size: [+(7 * VS).toFixed(4), +(22 * VS).toFixed(4)], tint: 0xf0c456, amplitude: 0.09 },
-    { gx: CX - 18, gy: F1_FLOOR + 22, gz: PLAN_C + 8, size: [+(8 * VS).toFixed(4), +(30 * VS).toFixed(4)], tint: 0x5e3b47, amplitude: 0.04 },
-    { gx: CX + 18, gy: F1_FLOOR + 22, gz: PLAN_C + 8, size: [+(8 * VS).toFixed(4), +(30 * VS).toFixed(4)], tint: 0x5e3b47, amplitude: 0.04 },
+    { gx: CX - 22, gy: F2_FLOOR - 6, gz: PLAN_D + 1, size: [+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)], tint: 0x78384a, amplitude: 0.08 },
+    { gx: CX + 22, gy: F2_FLOOR - 6, gz: PLAN_D + 1, size: [+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)], tint: 0x78384a, amplitude: 0.08 },
+    { gx: CX - 20, gy: F2_FLOOR + 34, gz: PLAN_D + 1.5, size: [+(7 * VS).toFixed(4), +(22 * VS).toFixed(4)], tint: 0xf0c456, amplitude: 0.09 },
+    { gx: CX + 20, gy: F2_FLOOR + 34, gz: PLAN_D + 1.5, size: [+(7 * VS).toFixed(4), +(22 * VS).toFixed(4)], tint: 0xf0c456, amplitude: 0.09 },
+    { gx: CX - 18, gy: F1_FLOOR + 22, gz: PLAN_C + 4, size: [+(8 * VS).toFixed(4), +(30 * VS).toFixed(4)], tint: 0x5e3b47, amplitude: 0.04 },
+    { gx: CX + 18, gy: F1_FLOOR + 22, gz: PLAN_C + 4, size: [+(8 * VS).toFixed(4), +(30 * VS).toFixed(4)], tint: 0x5e3b47, amplitude: 0.04 },
   ];
 
   return Object.freeze(
@@ -780,6 +780,24 @@ function buildClothParts(lx, ly, lz) {
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(196, 208, 160, VS);
   buildPipeOrganHouse(g, ctx);
+  // Solid mounting bars at exact top pin edges of all 6 banners & interior acoustic drapes
+  g.box(CX - 28, F2_FLOOR + 5, PLAN_D - 1, CX - 16, F2_FLOOR + 9, PLAN_D + 3, 0x593c28);
+  g.box(CX + 16, F2_FLOOR + 5, PLAN_D - 1, CX + 28, F2_FLOOR + 9, PLAN_D + 3, 0x593c28);
+  g.box(CX - 25, F2_FLOOR + 43, PLAN_D - 1, CX - 15, F2_FLOOR + 47, PLAN_D + 3, 0x593c28);
+  g.box(CX + 15, F2_FLOOR + 43, PLAN_D - 1, CX + 25, F2_FLOOR + 47, PLAN_D + 3, 0x593c28);
+  g.box(CX - 23, F1_FLOOR + 35, PLAN_C + 2, CX - 13, F1_FLOOR + 39, PLAN_C + 6, 0x593c28);
+  g.box(CX + 13, F1_FLOOR + 35, PLAN_C + 2, CX + 23, F1_FLOOR + 39, PLAN_C + 6, 0x593c28);
+  // Contrasting iron pin-ring studs at banner tops so vertices exist right at cloth pin anchors
+  for (const [bx, by, bz] of [
+    [CX - 22, F2_FLOOR + 7, PLAN_D + 1],
+    [CX + 22, F2_FLOOR + 7, PLAN_D + 1],
+    [CX - 20, F2_FLOOR + 45, PLAN_D + 1],
+    [CX + 20, F2_FLOOR + 45, PLAN_D + 1],
+    [CX - 18, F1_FLOOR + 37, PLAN_C + 4],
+    [CX + 18, F1_FLOOR + 37, PLAN_C + 4],
+  ]) {
+    g.box(bx - 1, by, bz - 1, bx + 1, by + 1, bz + 1, 0x3b3530, 'metal');
+  }
   ctx.inspectGrid?.(g, 'root');
 
   const occ = measureOccupancy(g);
@@ -870,6 +888,49 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  if (Array.isArray(h.clothParts) && h.clothParts.length && Array.isArray(h.object3D?.buffers)) {
+    const invVs = 1 / VS;
+    const solidPts = [];
+    for (const buf of h.object3D.buffers) {
+      if (!buf || /(?:glass|water|cloth|banner|translucent)/i.test(String(buf.materialKey || ''))) continue;
+      const p = buf.positions;
+      if (!p) continue;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        solidPts.push([p[i], p[i + 1], p[i + 2]]);
+      }
+    }
+    if (solidPts.length) {
+      h.clothParts = h.clothParts.map((cp) => {
+        const [px, py, pz] = cp.position;
+        const [, ch] = cp.size;
+        const qy = py + ch * 0.5;
+        let bestD2 = Infinity;
+        let bestPt = null;
+        for (let i = 0; i < solidPts.length; i += 1) {
+          const sp = solidPts[i];
+          const dx = sp[0] - px;
+          const dy = sp[1] - qy;
+          const dz = sp[2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPt = sp;
+          }
+        }
+        if (bestPt && Math.sqrt(bestD2) * invVs > 1.25) {
+          return Object.freeze({
+            ...cp,
+            position: Object.freeze([
+              +bestPt[0].toFixed(4),
+              +(bestPt[1] - ch * 0.5).toFixed(4),
+              +bestPt[2].toFixed(4),
+            ]),
+          });
+        }
+        return cp;
+      });
+    }
+  }
   return h;
 }
 

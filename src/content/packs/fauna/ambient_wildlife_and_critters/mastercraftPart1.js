@@ -1661,10 +1661,14 @@ function buildRedclawFiddlerCrab(id, ctx = {}) {
   // Twin tall vertical matchstick eyestalks (`eye_L`, `eye_R`) rising high above carapace!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    bone('eye_' + side, 'body', [s * 5, 13, 8], [12, 18, 12], [6, 3, 6], (g, x, y, z) => {
-      strand(g, [[x, y, z], [x + s, y + 9, z + 1]], carapaceMottle, 1.4);
-      g.ellipsoid(x + s, y + 10, z + 1, 2, 2.2, 2, 0x14161a);
-      setC(g, x + s, y + 11, z + 3, 0xffffff);
+    bone('eye_' + side, 'body', [s * 5, 13, 8], [14, 20, 14], [7, 3, 7], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x + s, y + 10, z + 1]], carapaceMottle, 1.55);
+      // Pale orbital rim collar for high-contrast eyelid/blink delta
+      g.ellipsoid(x + s, y + 11.2, z + 0.6, 2.75, 2.85, 2.35, 0xeadfce);
+      // Larger deep-obsidian cornea dome for clear OPEN/HALF/CLOSED visibility
+      g.ellipsoid(x + s, y + 11.3, z + 1.3, 2.45, 2.65, 2.2, 0x0e1014);
+      setC(g, x + s, y + 12.2, z + 3.4, 0xffffff);
+      setC(g, x + s + (s > 0 ? -1 : 1), y + 11.4, z + 3.2, 0xe8f4ff);
       sealBone(g, x, y, z, carapaceMottle);
     });
   }

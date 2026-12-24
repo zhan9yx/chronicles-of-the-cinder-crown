@@ -766,6 +766,33 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     { gx: jB + 2.5, gy: FLOOR2_Y + 34, gz: zMid, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.65, 1.45], tint: P.shutterTeal, amplitude: 0.07, phase: 2.2 },
   );
 
+  // Clear solid backing voxels inside each window glass opening
+  for (const p of panes) {
+    const hw = Math.max(1, Math.ceil((p.size[0] * 0.45) / VS));
+    const hh = Math.max(1, Math.ceil((p.size[1] * 0.45) / VS));
+    const isSide = Math.abs(Math.sin(p.rot?.[1] || 0)) > 0.5;
+    const gx = Math.round(p.gx);
+    const gy = Math.round(p.gy);
+    const gz = Math.round(p.gz);
+    if (!isSide) g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
+    else g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
+  }
+  // Anchor every clothPart top pin line with notched walnut & brass brackets
+  for (const cp of clothRaw) {
+    const ry = cp.rot?.[1] || 0;
+    const isSide = Math.abs(Math.sin(ry)) > 0.5;
+    const pinY = Math.round(cp.gy + (cp.size[1] * 0.5) / VS);
+    for (const t of [-0.4, 0, 0.4]) {
+      const off = (t * cp.size[0]) / VS;
+      const px = Math.round(cp.gx + (isSide ? 0 : off));
+      const pz = Math.round(cp.gz + (isSide ? off : 0));
+      if (px >= 1 && px < g.dimX - 1 && pinY >= 1 && pinY < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
+        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, P.walnutDark);
+        g.box(px, pinY, pz, px, pinY, pz, P.brassGold, MAT_METAL);
+      }
+    }
+  }
+
   // Mandatory root grid inspection hook
   ctx.inspectGrid?.(g, 'root');
 

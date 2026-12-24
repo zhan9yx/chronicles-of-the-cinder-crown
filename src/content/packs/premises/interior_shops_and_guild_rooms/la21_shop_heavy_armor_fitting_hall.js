@@ -673,6 +673,12 @@ function buildFrontPortalShowcaseAndSign(g, glassRaw, clothRaw) {
     box(g, Math.round(b.gx) - 7, Math.round(b.gx) + 7, FLOOR2_Y + 38, FLOOR2_Y + 39, Math.round(b.gz), Math.round(b.gz), PAL.metalBronze, MAT_METAL);
     box(g, Math.round(b.gx), Math.round(b.gx), FLOOR2_Y + 38, FLOOR2_Y + 39, Math.round(b.gz) - zSign * 4, Math.round(b.gz), PAL.metalIron, MAT_METAL);
   }
+  for (let i = 4; i < 6; i += 1) {
+    const b = banners[i];
+    const barY = Math.round(b.gy + (b.size[1] * 0.5) / VS);
+    const halfW = Math.round((b.size[0] * 0.5) / VS);
+    box(g, Math.round(b.gx) - halfW, Math.round(b.gx) + halfW, barY, barY + 1, Math.round(b.gz) - 1, Math.round(b.gz) + 1, PAL.metalBronze, MAT_METAL);
+  }
   for (const b of banners) clothRaw.push(b);
 }
 
@@ -690,7 +696,7 @@ function carveIronWindow(g, face, plane, center, sillY, wHalf, h, glassRaw) {
     glassRaw.push({
       gx: center,
       gy: sillY + h * 0.5,
-      gz: plane - dir * 1.5,
+      gz: plane - dir * 3.5,
       rot: [0, face === 'front' ? 0 : Math.PI, 0],
       size: [+((wHalf * 2) * VS).toFixed(4), +(h * VS).toFixed(4)],
       tint: 0xffd080,
@@ -705,7 +711,7 @@ function carveIronWindow(g, face, plane, center, sillY, wHalf, h, glassRaw) {
     box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center - wHalf - 5, center - wHalf - 2, PAL.shutterHex);
     box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center + wHalf + 2, center + wHalf + 5, PAL.shutterHex);
     glassRaw.push({
-      gx: plane - dir * 1.5,
+      gx: plane - dir * 3.5,
       gy: sillY + h * 0.5,
       gz: center,
       rot: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],

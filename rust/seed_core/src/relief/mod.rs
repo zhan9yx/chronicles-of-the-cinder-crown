@@ -25,6 +25,7 @@ pub mod street_collision;
 pub mod street_section;
 pub mod streets;
 pub mod surface;
+pub mod surface_layout;
 pub mod surface_patch_render;
 pub mod types;
 pub mod watershed;

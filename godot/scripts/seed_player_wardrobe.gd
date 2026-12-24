@@ -1,9 +1,18 @@
 extends RefCounted
 
 ## The bag owns unworn items, and the shared mount transaction owns worn ones.
+## Supports simultaneous 7-slot multi-bone dressing, concentric layer stacking,
+## per-bone local transforms, and coverable-body occlusion sync/restoration.
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
-const SLOT_NAMES := {"headwear_hat": "头饰", "face_accessory": "面饰", "upper_outfit": "上装",
-	"lower_outfit": "下装", "waist_ornament": "腰饰", "cloak_backpiece": "披风", "footwear_shoes": "鞋靴"}
+const SLOT_NAMES := {
+	"headwear_hat": "头饰",
+	"face_accessory": "面饰",
+	"upper_outfit": "上装",
+	"lower_outfit": "下装",
+	"waist_ornament": "腰饰",
+	"cloak_backpiece": "披风",
+	"footwear_shoes": "鞋靴",
+}
 
 
 static func handle(world: Node, request: Dictionary) -> Dictionary:
@@ -65,6 +74,7 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 		if not equipped.get("ok", false):
 			world.call("_refresh_studio_actor")
 			return equipped
+		_sync_occlusion(world, assembler, race)
 		_store_stack(inventory, id, count - 1, instances)
 		return equipped
 
@@ -81,12 +91,162 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 		if not removed.get("ok", false):
 			world.call("_refresh_studio_actor")
 			return removed
+		_sync_occlusion(world, assembler, race)
 		var stack: Variant = inventory.get(id, 0)
 		var instances := _instances(stack)
 		instances.push_front({"instance_id": entry["item_instance_id"], "dyes": entry["palette_overrides"]})
 		_store_stack(inventory, id, _quantity(stack) + 1, instances)
 		return removed
+
+	if op == "equip_set":
+		return _handle_equip_set(world, assembler, actor, inventory, recipe, race, body, worn, outfit, request)
+
+	if op == "unequip_all":
+		return _handle_unequip_all(world, assembler, actor, inventory, recipe, race, worn, outfit)
+
 	return _reject("invalid_wardrobe_request")
+
+
+## Atomically equips a multi-slot (up to 7-slot) outfit from inventory.
+## Rolls back completely on any slot conflict, fit failure, or transaction abort.
+static func _handle_equip_set(
+	world: Node,
+	assembler: CharacterAssembler,
+	actor: RefCounted,
+	inventory: Dictionary,
+	recipe: Dictionary,
+	race: String,
+	body: Variant,
+	worn: Dictionary,
+	outfit: Dictionary,
+	request: Dictionary
+) -> Dictionary:
+	var picks: Variant = request.get("slots", {})
+	if not picks is Dictionary or (picks as Dictionary).is_empty():
+		return _reject("empty_wardrobe_set")
+	var candidate_outfit := outfit.duplicate(true)
+	var plans: Array = []
+	var debits: Array[Dictionary] = []
+	var reserved := {}
+	for slot_raw: Variant in (picks as Dictionary).keys():
+		var req_slot := str(slot_raw)
+		var pick: Variant = picks[slot_raw]
+		var asset_id := str(pick) if pick is String else str((pick as Dictionary).get("asset_id", ""))
+		var supplied_dyes: Dictionary = (pick as Dictionary).get("dyes", {}) if pick is Dictionary else {}
+		var fit := Wardrobe.inspect_fit(race, asset_id, req_slot, body)
+		if not fit.ok:
+			return _reject(fit.reason)
+		var resolved_slot: String = fit.host_slot
+		if worn.has(resolved_slot):
+			return _reject("wardrobe_slot_occupied")
+		var stack: Variant = inventory.get(asset_id, 0)
+		var available := _quantity(stack) - int(reserved.get(asset_id, 0))
+		if available <= 0:
+			return _reject("wardrobe_item_not_owned")
+		var instances := _instances(stack)
+		var pop_idx := int(reserved.get(asset_id, 0))
+		var item: Dictionary = {} if pop_idx >= instances.size() else instances[pop_idx]
+		var instance_id := str(item.get("instance_id", "wardrobe_%s_%s" % [resolved_slot, asset_id]))
+		var dyes: Dictionary = item.get("dyes", {}).duplicate(true) if item.get("dyes") is Dictionary else {}
+		if not supplied_dyes.is_empty():
+			dyes = dyes.merged(supplied_dyes, true)
+		var checked := Wardrobe.make_mount_plan(race, asset_id, instance_id, resolved_slot, dyes, body)
+		if not checked.ok:
+			return _reject(checked.reason)
+		candidate_outfit[resolved_slot] = {"asset_id": asset_id}
+		plans.append(checked.plan)
+		debits.append({"asset_id": asset_id, "slot": resolved_slot, "instance_id": instance_id})
+		reserved[asset_id] = int(reserved.get(asset_id, 0)) + 1
+
+	var joint := Wardrobe.validate_outfit({"raceId": race, "bodyProfile": body}, candidate_outfit)
+	if not joint.ok:
+		return _reject(str(joint.get("reason", "wardrobe_layer_intersection")))
+
+	var visual: Dictionary = actor.call("apply_live", recipe, candidate_outfit)
+	if not visual.get("ok", false):
+		world.call("_refresh_studio_actor")
+		return visual
+
+	var prep := assembler.prepare_batch(plans, [], false)
+	if not bool(prep.get("ok", false)):
+		actor.call("apply_live", recipe, outfit)
+		_sync_occlusion(world, assembler, race)
+		return prep
+	var committed := assembler.commit_tx(str(prep["tx_id"]))
+	if not bool(committed.get("ok", false)):
+		actor.call("apply_live", recipe, outfit)
+		_sync_occlusion(world, assembler, race)
+		return committed
+
+	var occlusion := _sync_occlusion(world, assembler, race)
+	for debit: Dictionary in debits:
+		var aid: String = debit["asset_id"]
+		var stack: Variant = inventory.get(aid, 0)
+		var count := _quantity(stack)
+		var instances := _instances(stack)
+		if not instances.is_empty():
+			instances.pop_front()
+		_store_stack(inventory, aid, count - 1, instances)
+
+	return {
+		"ok": true,
+		"equipped_slots": debits.size(),
+		"revision": assembler.get_revision(),
+		"masked_zone_refcount": assembler.get_body_mask_refcounts(),
+		"occlusion": occlusion,
+	}
+
+
+static func _handle_unequip_all(
+	world: Node,
+	assembler: CharacterAssembler,
+	actor: RefCounted,
+	inventory: Dictionary,
+	recipe: Dictionary,
+	race: String,
+	worn: Dictionary,
+	outfit: Dictionary
+) -> Dictionary:
+	var remove_ids: Array[String] = []
+	var returned: Array[Dictionary] = []
+	for slot: String in outfit:
+		var entry: Dictionary = worn.get(slot, {})
+		if entry.has("r6_wardrobe"):
+			remove_ids.append(str(entry["item_instance_id"]))
+			returned.append(entry)
+	if remove_ids.is_empty():
+		return {"ok": true, "unequipped_slots": 0, "masked_zone_refcount": assembler.get_body_mask_refcounts()}
+	var prep := assembler.prepare_batch([], remove_ids, false)
+	if not bool(prep.get("ok", false)):
+		return prep
+	var committed := assembler.commit_tx(str(prep["tx_id"]))
+	if not bool(committed.get("ok", false)):
+		return committed
+	var visual: Dictionary = actor.call("apply_live", recipe, {})
+	if not visual.get("ok", false):
+		world.call("_refresh_studio_actor")
+		return visual
+	var occlusion := _sync_occlusion(world, assembler, race)
+	for entry: Dictionary in returned:
+		var aid: String = str(entry["item_id"])
+		var stack: Variant = inventory.get(aid, 0)
+		var instances := _instances(stack)
+		instances.push_front({"instance_id": entry["item_instance_id"], "dyes": entry.get("palette_overrides", {})})
+		_store_stack(inventory, aid, _quantity(stack) + 1, instances)
+	return {
+		"ok": true,
+		"unequipped_slots": returned.size(),
+		"revision": assembler.get_revision(),
+		"masked_zone_refcount": assembler.get_body_mask_refcounts(),
+		"occlusion": occlusion,
+	}
+
+
+static func _sync_occlusion(world: Node, assembler: CharacterAssembler, race: String) -> Dictionary:
+	var rig: AvatarRig = world.call("get_hero_avatar_rig_v2") if world.has_method("get_hero_avatar_rig_v2") else world.get("_hero_avatar_rig_v2")
+	if is_instance_valid(rig) and is_instance_valid(rig.skeleton):
+		return Wardrobe.sync_body_occlusion(rig.skeleton, assembler.get_body_mask_refcounts(), race)
+	return {"ok": false}
 
 
 static func _profile(inventory: Dictionary, race: String, body: Variant, worn: Dictionary, outfit: Dictionary,
@@ -123,9 +283,19 @@ static func _profile(inventory: Dictionary, race: String, body: Variant, worn: D
 
 static func _entry(id: String, fit: Dictionary, worn: bool) -> Dictionary:
 	var slot: String = fit.host_slot
-	return {"id": id, "name": fit.name_zh, "category": "gear",
-		"slot_name": SLOT_NAMES.get(slot, slot), "action_label": "收入行囊" if worn else "穿戴",
-		"action": {"kind": "unequip" if worn else "equip", "item_id": id, "slot": slot}}
+	return {
+		"id": id,
+		"name": fit.name_zh,
+		"category": "gear",
+		"slot_name": SLOT_NAMES.get(slot, slot),
+		"layer": int(fit.get("layer", 0)),
+		"runtime_status": str(fit.get("runtime_status", "unavailable")),
+		"m3_fit_status": str(fit.get("m3_fit_status", "")),
+		"bind_bones": fit.get("bind_bones", []).duplicate(),
+		"occlusion_regions": fit.get("occlusion_regions", []).duplicate(),
+		"action_label": "收入行囊" if worn else "穿戴",
+		"action": {"kind": "unequip" if worn else "equip", "item_id": id, "slot": slot},
+	}
 
 
 static func _quantity(stack: Variant) -> int:

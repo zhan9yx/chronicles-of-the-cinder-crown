@@ -35,6 +35,7 @@ export const VOXEL_SIZE_M = 0.006;
 
 const RIG_ACTIONS = Object.freeze([
   'idle',
+  'walk',
   'run',
   'swim',
   'dive',

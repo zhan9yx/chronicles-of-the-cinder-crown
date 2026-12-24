@@ -427,3 +427,179 @@ pub fn settle(
         total_contribution_points,
     })
 }
+
+/// Deterministic reward payout specification for quest endings and campaign milestones.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct RewardPayoutSpec {
+    pub reward_id: String,
+    #[serde(default)]
+    pub gold: u32,
+    #[serde(default)]
+    pub xp: u32,
+    #[serde(default)]
+    pub items: Vec<(String, u32)>,
+    #[serde(default)]
+    pub faction_standing: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub unlock_flags: Vec<String>,
+    #[serde(default)]
+    pub growth_track: Option<String>,
+}
+
+/// Auditable payout receipt emitted by [`IdempotentRewardLedger::payout_once`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RewardPayoutReceipt {
+    pub payout_key: String,
+    pub quest_id: String,
+    pub ending_id: String,
+    pub reward_id: String,
+    pub actor_id: u64,
+    pub paid_at_tick: u64,
+    pub gold: u32,
+    pub xp: u32,
+    pub items: Vec<(String, u32)>,
+    pub faction_standing: BTreeMap<String, i32>,
+    pub unlock_flags: Vec<String>,
+    /// `true` on initial payout, `false` when replayed idempotently.
+    pub newly_paid: bool,
+}
+
+/// Strictly idempotent reward & faction-standing ledger shared by unified quest/campaign
+/// runtimes. Replaying completion events or restoring from save JSON NEVER duplicates
+/// gold/xp/items or alters faction standing a second time.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct IdempotentRewardLedger {
+    #[serde(default)]
+    payouts_by_key: BTreeMap<String, RewardPayoutReceipt>,
+    #[serde(default)]
+    applied_faction_keys: BTreeSet<String>,
+    #[serde(default)]
+    cumulative_gold: u64,
+    #[serde(default)]
+    cumulative_xp: u64,
+    #[serde(default)]
+    cumulative_items: BTreeMap<String, u64>,
+    #[serde(default)]
+    cumulative_faction_standing: BTreeMap<String, i32>,
+}
+
+impl IdempotentRewardLedger {
+    /// Create an empty idempotent reward ledger.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Pay out a reward strictly once per `payout_key`.
+    /// Subsequent replays with the same `payout_key` return the original receipt with
+    /// `newly_paid = false` and perform zero mutations.
+    #[allow(clippy::too_many_arguments)]
+    pub fn payout_once(
+        &mut self,
+        payout_key: impl Into<String>,
+        quest_id: impl Into<String>,
+        ending_id: impl Into<String>,
+        actor_id: u64,
+        tick: u64,
+        spec: &RewardPayoutSpec,
+    ) -> RewardPayoutReceipt {
+        let key = payout_key.into();
+        if let Some(existing) = self.payouts_by_key.get(&key) {
+            let mut replay = existing.clone();
+            replay.newly_paid = false;
+            return replay;
+        }
+
+        self.cumulative_gold = self.cumulative_gold.saturating_add(u64::from(spec.gold));
+        self.cumulative_xp = self.cumulative_xp.saturating_add(u64::from(spec.xp));
+        for (item_id, qty) in &spec.items {
+            if *qty == 0 {
+                continue;
+            }
+            let entry = self.cumulative_items.entry(item_id.clone()).or_insert(0);
+            *entry = entry.saturating_add(u64::from(*qty));
+        }
+        for (faction_id, delta) in &spec.faction_standing {
+            let standing_key = format!("payout::{key}::faction::{faction_id}");
+            self.apply_faction_delta_once(standing_key, faction_id, *delta);
+        }
+
+        let receipt = RewardPayoutReceipt {
+            payout_key: key.clone(),
+            quest_id: quest_id.into(),
+            ending_id: ending_id.into(),
+            reward_id: spec.reward_id.clone(),
+            actor_id,
+            paid_at_tick: tick,
+            gold: spec.gold,
+            xp: spec.xp,
+            items: spec.items.clone(),
+            faction_standing: spec.faction_standing.clone(),
+            unlock_flags: spec.unlock_flags.clone(),
+            newly_paid: true,
+        };
+        self.payouts_by_key.insert(key, receipt.clone());
+        receipt
+    }
+
+    /// Apply a signed faction standing delta strictly once per deterministic `mutation_key`.
+    /// Returns `true` if applied, `false` if already applied (idempotent replay).
+    pub fn apply_faction_delta_once(
+        &mut self,
+        mutation_key: impl Into<String>,
+        faction_id: &str,
+        delta: i32,
+    ) -> bool {
+        let key = mutation_key.into();
+        if faction_id.trim().is_empty() || delta == 0 {
+            return false;
+        }
+        if !self.applied_faction_keys.insert(key) {
+            return false;
+        }
+        let entry = self
+            .cumulative_faction_standing
+            .entry(faction_id.to_string())
+            .or_insert(0);
+        *entry = entry.saturating_add(delta);
+        true
+    }
+
+    pub fn has_payout(&self, payout_key: &str) -> bool {
+        self.payouts_by_key.contains_key(payout_key)
+    }
+
+    pub fn receipt(&self, payout_key: &str) -> Option<&RewardPayoutReceipt> {
+        self.payouts_by_key.get(payout_key)
+    }
+
+    pub fn payouts(&self) -> &BTreeMap<String, RewardPayoutReceipt> {
+        &self.payouts_by_key
+    }
+
+    pub fn payout_count(&self) -> usize {
+        self.payouts_by_key.len()
+    }
+
+    pub fn cumulative_gold(&self) -> u64 {
+        self.cumulative_gold
+    }
+
+    pub fn cumulative_xp(&self) -> u64 {
+        self.cumulative_xp
+    }
+
+    pub fn cumulative_items(&self) -> &BTreeMap<String, u64> {
+        &self.cumulative_items
+    }
+
+    pub fn faction_standing(&self, faction_id: &str) -> i32 {
+        self.cumulative_faction_standing
+            .get(faction_id)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn all_faction_standings(&self) -> &BTreeMap<String, i32> {
+        &self.cumulative_faction_standing
+    }
+}

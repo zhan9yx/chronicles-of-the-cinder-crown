@@ -277,9 +277,9 @@ function carvePointedWindow(g, opts, detail) {
 
   return {
     axis: axis === 'z' ? 'z' : 'x',
-    gx: axis === 'z' ? centerU : wallCoord + outDir * 0.5,
+    gx: axis === 'z' ? centerU : wallCoord - outDir * 1.0,
     gy: (y0 + y1) * 0.5,
-    gz: axis === 'z' ? wallCoord + outDir * 0.5 : centerU,
+    gz: axis === 'z' ? wallCoord - outDir * 1.0 : centerU,
     wCells: halfW * 2,
     hCells: height,
     tint,

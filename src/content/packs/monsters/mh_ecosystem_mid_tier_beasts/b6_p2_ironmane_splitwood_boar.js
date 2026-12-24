@@ -123,7 +123,7 @@ export const EYE_SOCKETS = Object.freeze([
 ]);
 export const eyeSockets = EYE_SOCKETS;
 
-export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
+export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'special', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',

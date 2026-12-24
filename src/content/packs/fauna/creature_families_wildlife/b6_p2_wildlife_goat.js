@@ -48,12 +48,12 @@ const GOAT = Object.freeze({
   hornBase: 0x453b32,
   hornMid: 0x6e6050,
   hornTip: 0x241e19,
-  irisDark: 0x9b7a22,
-  irisBright: 0xdfba46,
-  pupil: 0x101114,
-  sclera: 0xdcd4c6,
-  catchlight: 0xf6faff,
-  eyelid: 0x2b221e,
+  irisDark: 0xa47c1e,
+  irisBright: 0xf2cc4e,
+  pupil: 0x0c0e12,
+  sclera: 0xf4eee4,
+  catchlight: 0xffffff,
+  eyelid: 0x7c5436,
   hoofDark: 0x1c1a1c,
   hoofRim: 0x3b3636,
 });
@@ -62,9 +62,10 @@ function shadeGoatCoat(x, y, z, v = 0) {
   const n = hashGoat(x, y, z);
   // Dorsal dark stripe
   if (Math.abs(x) <= 2 && v > 0.55) return { color: GOAT.darkStripe, mat: 'fur' };
-  // Pied chestnut saddle / shoulders
+  // Pied chestnut saddle / shoulders with smooth neck boundary transition
   const patch = Math.sin(z * 0.14 + 0.8) + Math.cos(y * 0.16) * 0.45;
-  if (patch > 0.42 || (z > 10 && y > 48)) {
+  const shoulderBlend = z + (y - 50) * 0.35 + (n - 0.5) * 4;
+  if (patch > 0.42 || shoulderBlend > 14) {
     return { color: n > 0.48 ? GOAT.chestnut : GOAT.umber, mat: 'fur' };
   }
   if (v < -0.5) return { color: GOAT.umber, mat: 'fur' };
@@ -102,8 +103,8 @@ function gSock(side, s) {
     facing: Object.freeze([s, 0, 0]),
     voxelSize: VOXEL_SIZE,
     pupilShape: 'HorizontalRect',
-    irisHex: '#dfba46',
-    eyelidHex: '#2b221e',
+    irisHex: '#f2cc4e',
+    eyelidHex: '#7c5436',
     nocturnal: false,
     lod0Style: 'option2_flush_rpg',
     lod1Style: 'option1_micro_iris',

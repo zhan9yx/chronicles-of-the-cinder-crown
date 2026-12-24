@@ -32,6 +32,195 @@ const PARAPET_THICKNESS_M: float = 0.48
 const ROAD_SUBBASE_EMBED_M: float = 0.42
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 
+## Frozen M1-04 SurfaceZone enum IDs matching `rust/seed_core/src/relief/street_section.rs`.
+const SURFACE_ZONE_IDS := {
+	"natural": 0,
+	"carriageway": 1,
+	"gutter": 2,
+	"curb": 3,
+	"sidewalk": 4,
+	"greenbelt": 5,
+	"tree_pit": 6,
+	"frontage": 7,
+	"plaza": 8,
+	"quay": 9,
+	"trail": 10,
+	"shoulder": 11,
+	"crossing": 12,
+	"stairs": 13,
+	"bridge": 14,
+}
+
+
+## Resolve zoned street cross-section bands (`carriageway`, `gutter`, `curb`, `sidewalk`,
+## `greenbelt`, `frontage`) matching Astra §4.4 B & M1-04 `SurfaceZone` contracts.
+static func resolve_street_cross_section(
+	kind: String,
+	width_m: float,
+	district_profile: String = "",
+	is_underpass_floor: bool = false
+) -> Dictionary:
+	var profile: String = district_profile.strip_edges().to_lower()
+	var cw_w: float = width_m
+	var gutter_w: float = 0.0
+	var gutter_depth_m: float = -0.070
+	var curb_w: float = 0.0
+	var curb_h: float = 0.14
+	var sidewalk_w: float = 0.0
+	var greenbelt_w: float = 0.0
+	var frontage_w: float = 0.0
+	var bands: Array[Dictionary] = []
+
+	if kind == "switchback_bridge":
+		bands.append({
+			"zone": "bridge",
+			"surface_zone_id": SURFACE_ZONE_IDS["bridge"],
+			"d_inner_m": 0.0,
+			"d_outer_m": width_m * 0.5,
+			"height_offset_m": 0.0,
+		})
+	elif kind == "stair_street":
+		bands.append({
+			"zone": "stairs",
+			"surface_zone_id": SURFACE_ZONE_IDS["stairs"],
+			"d_inner_m": 0.0,
+			"d_outer_m": width_m * 0.5,
+			"height_offset_m": 0.0,
+		})
+	elif kind == "main_axis":
+		var eff_w: float = maxf(width_m, 14.0)
+		gutter_w = 0.35
+		gutter_depth_m = -0.075
+		curb_w = 0.15
+		curb_h = 0.14
+		sidewalk_w = 2.00
+		greenbelt_w = 1.00 if (profile != "harbor") else 0.0
+		frontage_w = 1.20
+		var flank_sum: float = gutter_w + curb_w + sidewalk_w + greenbelt_w + frontage_w
+		cw_w = maxf(eff_w - 2.0 * flank_sum, 5.2)
+		if eff_w < cw_w + 2.0 * flank_sum:
+			# Scale optional outer apron bands cleanly when eff_w == 14.0m
+			sidewalk_w = 1.80
+			greenbelt_w = 0.85 if (profile != "harbor") else 0.0
+			frontage_w = 1.00
+			cw_w = maxf(eff_w - 2.0 * (gutter_w + curb_w + sidewalk_w + greenbelt_w + frontage_w), 5.2)
+	elif kind == "steep_street":
+		gutter_w = 0.36
+		gutter_depth_m = -0.065
+		curb_w = 0.44
+		curb_h = 0.24
+		cw_w = maxf(width_m - 2.0 * (curb_w + gutter_w), 2.8)
+	else:
+		# NormalStreet: emit full zoned commercial bands on urban/wide streets while keeping
+		# compact residential / underpass corridors strictly inside their surveyed footprint.
+		gutter_w = 0.30 if not is_underpass_floor else 0.25
+		gutter_depth_m = -0.065 if not is_underpass_floor else -0.045
+		curb_w = 0.15
+		curb_h = 0.12 if is_underpass_floor else 0.13
+		var is_boulevard_profile: bool = profile in ["market", "inner_city", "citadel", "commercial"]
+		if not is_underpass_floor and (width_m >= 10.5 or is_boulevard_profile):
+			sidewalk_w = 1.80
+			greenbelt_w = 0.85 if (profile in ["market", "inner_city", "citadel"] or width_m >= 13.0) else 0.0
+			frontage_w = 1.10
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + greenbelt_w + frontage_w), 4.5)
+		elif not is_underpass_floor and (width_m >= 7.2 or profile in ["guild", "harbor"]):
+			sidewalk_w = 1.15
+			frontage_w = 0.90
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), 3.6)
+		else:
+			# Compact narrow lane / underpass: stay strictly within surveyed width_m
+			sidewalk_w = 0.45 if (not is_underpass_floor and width_m >= 4.8) else 0.0
+			frontage_w = 0.35 if (not is_underpass_floor and width_m >= 4.8) else 0.0
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), 2.4)
+
+	if bands.is_empty():
+		var cursor: float = cw_w * 0.5
+		bands.append({
+			"zone": "carriageway",
+			"surface_zone_id": SURFACE_ZONE_IDS["carriageway"],
+			"d_inner_m": 0.0,
+			"d_outer_m": cursor,
+			"height_offset_m": 0.06 if kind == "main_axis" else 0.05,
+		})
+		if gutter_w > 0.0:
+			bands.append({
+				"zone": "gutter",
+				"surface_zone_id": SURFACE_ZONE_IDS["gutter"],
+				"d_inner_m": cursor,
+				"d_outer_m": cursor + gutter_w,
+				"height_offset_m": gutter_depth_m,
+			})
+			cursor += gutter_w
+		if curb_w > 0.0:
+			bands.append({
+				"zone": "curb",
+				"surface_zone_id": SURFACE_ZONE_IDS["curb"],
+				"d_inner_m": cursor,
+				"d_outer_m": cursor + curb_w,
+				"height_offset_m": curb_h,
+			})
+			cursor += curb_w
+		if sidewalk_w > 0.0:
+			bands.append({
+				"zone": "sidewalk",
+				"surface_zone_id": SURFACE_ZONE_IDS["sidewalk"],
+				"d_inner_m": cursor,
+				"d_outer_m": cursor + sidewalk_w,
+				"height_offset_m": curb_h,
+			})
+			cursor += sidewalk_w
+		if greenbelt_w > 0.0:
+			bands.append({
+				"zone": "greenbelt",
+				"surface_zone_id": SURFACE_ZONE_IDS["greenbelt"],
+				"d_inner_m": cursor,
+				"d_outer_m": cursor + greenbelt_w,
+				"height_offset_m": curb_h,
+			})
+			cursor += greenbelt_w
+		if frontage_w > 0.0:
+			bands.append({
+				"zone": "frontage",
+				"surface_zone_id": SURFACE_ZONE_IDS["frontage"],
+				"d_inner_m": cursor,
+				"d_outer_m": cursor + frontage_w,
+				"height_offset_m": curb_h + 0.015,
+			})
+			cursor += frontage_w
+
+	var total_half_w: float = bands[bands.size() - 1]["d_outer_m"] if not bands.is_empty() else width_m * 0.5
+	return {
+		"kind": kind,
+		"district_profile": profile,
+		"carriageway_w": cw_w,
+		"gutter_w": gutter_w,
+		"gutter_depth_m": gutter_depth_m,
+		"curb_w": curb_w,
+		"curb_h": curb_h,
+		"sidewalk_w": sidewalk_w,
+		"greenbelt_w": greenbelt_w,
+		"frontage_w": frontage_w,
+		"total_half_width_m": total_half_w,
+		"bands": bands,
+	}
+
+
+static func _infer_district_profile(edge_id: String, avg_y: float, kind: String) -> String:
+	var low: String = edge_id.to_lower()
+	if low.contains("harbor") or low.contains("quay") or low.contains("sea_gate") or avg_y <= 6.0:
+		return "harbor"
+	if low.contains("market") or low.contains("plaza"):
+		return "market"
+	if low.contains("guild") or low.contains("mill"):
+		return "guild"
+	if low.contains("citadel") or low.contains("acropolis") or avg_y >= 110.0:
+		return "citadel"
+	if low.contains("inner") or kind == "main_axis":
+		return "inner_city"
+	if low.contains("village") or low.contains("town"):
+		return "village"
+	return ""
+
 
 # ============================================================================
 # Public Static API
@@ -93,6 +282,7 @@ static func build_street_network(
 	var total_tris: int = 0
 	var total_colliders: int = 0
 	var mc_accents_hydrated: int = 0
+	var surface_zone_counts: Dictionary = {}
 
 	for e_raw: Variant in raw_edges:
 		if not (e_raw is Dictionary):
@@ -116,6 +306,9 @@ static func build_street_network(
 		total_tris += int(estats.get("triangle_count", 0))
 		total_colliders += int(estats.get("collider_count", 0))
 		mc_accents_hydrated += int(estats.get("mc_accents_hydrated", 0))
+		for zname: Variant in estats.get("surface_zones", []):
+			var zk: String = str(zname)
+			surface_zone_counts[zk] = int(surface_zone_counts.get(zk, 0)) + 1
 		var sc: int = int(estats.get("step_count", 0))
 		if sc > 0:
 			stair_edges_count += 1
@@ -142,6 +335,7 @@ static func build_street_network(
 		"triangle_count": total_tris,
 		"collider_count": total_colliders,
 		"mc_accents_hydrated": mc_accents_hydrated,
+		"surface_zone_counts": surface_zone_counts,
 	}
 	root.set_meta("underpass_clearances", all_underpasses)
 	root.set_meta("stats", net_stats)
@@ -203,10 +397,30 @@ static func build_street_edge(
 
 	var avg_y: float = 0.5 * (waypoints[0].y + waypoints[waypoints.size() - 1].y)
 	var zone_mat_id: float = _resolve_road_mat_id(avg_y, kind, edge_id)
+	var low_edge_id: String = edge_id.to_lower()
+	var is_underpass_floor: bool = low_edge_id.contains("vault") or low_edge_id.contains("pass") or low_edge_id.contains("arch")
+	var explicit_profile: String = str(edge_dict.get("district_profile", edge_dict.get("district", "")))
+	var district_profile: String = explicit_profile if not explicit_profile.is_empty() else _infer_district_profile(edge_id, avg_y, kind)
+	var cross_section: Dictionary = resolve_street_cross_section(
+		"switchback_bridge" if is_bridge else kind,
+		width_m,
+		explicit_profile if (kind == "normal_street" and width_m < 7.2) else district_profile,
+		is_underpass_floor
+	)
+	var zone_names: Array[String] = []
+	for band_rec: Dictionary in cross_section["bands"]:
+		zone_names.append(str(band_rec["zone"]))
+	node.set_meta("district_profile", district_profile)
+	node.set_meta("street_cross_section", cross_section)
+	node.set_meta("surface_zone_bands", cross_section["bands"])
+
 	var underpasses: Array[Dictionary] = []
 	var stats: Dictionary = {
 		"edge_id": edge_id,
 		"kind": kind,
+		"district_profile": district_profile,
+		"surface_zones": zone_names,
+		"cross_section_band_count": zone_names.size(),
 		"is_elevated_bridge": is_bridge,
 		"width_m": width_m,
 		"horizontal_length_m": horiz_len,
@@ -280,7 +494,8 @@ static func build_street_edge(
 			width_m,
 			zone_mat_id,
 			hydrator,
-			stats
+			stats,
+			cross_section
 		)
 	else:
 		_build_normal_street(
@@ -292,7 +507,8 @@ static func build_street_edge(
 			waypoints,
 			width_m,
 			zone_mat_id,
-			stats
+			stats,
+			cross_section
 		)
 
 	var road_mat: Material = SeedPlinthBuilder.create_masonry_material(zone_mat_id, 0.84)
@@ -434,19 +650,23 @@ static func _build_main_axis_street(
 	width_m: float,
 	zone_mat_id: float,
 	hydrator: Object,
-	stats: Dictionary
+	stats: Dictionary,
+	cross_section: Dictionary = {}
 ) -> void:
-	var eff_w: float = maxf(width_m, 14.0)
+	var sec: Dictionary = cross_section if not cross_section.is_empty() else resolve_street_cross_section("main_axis", width_m, "inner_city", false)
 	var road_col := Color(0.64, 0.59, 0.51, 1.0)
 	var runner_col := Color(0.72, 0.67, 0.58, 1.0)
 	var curb_col := Color(0.58, 0.55, 0.50, 1.0)
 	var walk_col := Color(0.68, 0.64, 0.57, 1.0)
 	var col_faces: PackedVector3Array = PackedVector3Array()
 
-	var sidewalk_w: float = 1.60
-	var gutter_w: float = 0.45
-	var curb_w: float = 0.45
-	var carriageway_w: float = maxf(eff_w - 2.0 * (sidewalk_w + curb_w + gutter_w), 6.0)
+	var sidewalk_w: float = float(sec.get("sidewalk_w", 1.80))
+	var gutter_w: float = float(sec.get("gutter_w", 0.35))
+	var curb_w: float = float(sec.get("curb_w", 0.15))
+	var curb_h: float = float(sec.get("curb_h", 0.14))
+	var greenbelt_w: float = float(sec.get("greenbelt_w", 0.85))
+	var frontage_w: float = float(sec.get("frontage_w", 1.00))
+	var carriageway_w: float = float(sec.get("carriageway_w", 6.0))
 	var crown_h: float = 0.08
 
 	for i: int in range(waypoints.size() - 1):
@@ -470,7 +690,7 @@ static func _build_main_axis_street(
 				carriageway_w,
 				crown_h,
 				curb_w,
-				0.18,
+				curb_h,
 				gutter_w,
 				sidewalk_w,
 				true,
@@ -479,7 +699,10 @@ static func _build_main_axis_street(
 				runner_col,
 				curb_col,
 				walk_col,
-				zone_mat_id
+				zone_mat_id,
+				greenbelt_w,
+				frontage_w,
+				(greenbelt_w > 0.2 and si % 2 == 1)
 			)
 			# Ceremonial granite roadside bollards at segment stations
 			if si % 2 == 0:
@@ -532,16 +755,22 @@ static func _build_normal_street(
 	waypoints: Array[Vector3],
 	width_m: float,
 	zone_mat_id: float,
-	stats: Dictionary
+	stats: Dictionary,
+	cross_section: Dictionary = {}
 ) -> void:
 	var low_id: String = edge_id.to_lower()
 	var is_underpass_floor: bool = low_id.contains("vault") or low_id.contains("pass") or low_id.contains("arch")
+	var sec: Dictionary = cross_section if not cross_section.is_empty() else resolve_street_cross_section("normal_street", width_m, "", is_underpass_floor)
 	var road_col: Color = _road_color_for_zone(zone_mat_id)
 	var curb_col: Color = road_col.lightened(0.10)
-	var gutter_w: float = 0.35
-	var curb_w: float = 0.36
-	var curb_h: float = 0.12 if is_underpass_floor else 0.16
-	var carriageway_w: float = maxf(width_m - 2.0 * (curb_w + gutter_w), 2.4)
+	var walk_col: Color = road_col.lightened(0.15)
+	var gutter_w: float = float(sec.get("gutter_w", 0.30))
+	var curb_w: float = float(sec.get("curb_w", 0.15))
+	var curb_h: float = float(sec.get("curb_h", 0.12 if is_underpass_floor else 0.13))
+	var sidewalk_w: float = float(sec.get("sidewalk_w", 0.0))
+	var greenbelt_w: float = float(sec.get("greenbelt_w", 0.0))
+	var frontage_w: float = float(sec.get("frontage_w", 0.0))
+	var carriageway_w: float = float(sec.get("carriageway_w", maxf(width_m - 2.0 * (curb_w + gutter_w), 2.4)))
 	var crown_h: float = 0.04 if is_underpass_floor else 0.06
 	var col_faces: PackedVector3Array = PackedVector3Array()
 
@@ -567,14 +796,17 @@ static func _build_normal_street(
 				curb_w,
 				curb_h,
 				gutter_w,
-				0.0,
+				sidewalk_w,
 				false,
 				(not is_underpass_floor) and (si % 3 == 1),
 				road_col,
 				road_col.lightened(0.05),
 				curb_col,
-				curb_col,
-				zone_mat_id
+				walk_col,
+				zone_mat_id,
+				greenbelt_w,
+				frontage_w,
+				(greenbelt_w > 0.2 and si % 2 == 0)
 			)
 			stats["segment_count"] = int(stats["segment_count"]) + 1
 
@@ -1905,7 +2137,10 @@ static func _append_cambered_road_strip(
 	runner_col: Color,
 	curb_col: Color,
 	walk_col: Color,
-	zone_mat_id: float
+	zone_mat_id: float,
+	greenbelt_w: float = 0.0,
+	frontage_w: float = 0.0,
+	has_tree_pit: bool = false
 ) -> void:
 	var hdelta := Vector2(p1.x - p0.x, p1.z - p0.z)
 	var hlen: float = hdelta.length()
@@ -1917,11 +2152,15 @@ static func _append_cambered_road_strip(
 	var road_uv := Vector2(zone_mat_id, 0.16)
 	var gutter_col: Color = road_col.darkened(0.20)
 	var sub_col: Color = road_col.darkened(0.28)
+	var green_col := Color(0.32, 0.42, 0.26, 1.0)
+	var frontage_col: Color = walk_col.lightened(0.07)
 
 	var half_cw: float = carriageway_w * 0.5
 	var gutter_out: float = half_cw + gutter_w
 	var curb_out: float = gutter_out + curb_w
 	var walk_out: float = curb_out + sidewalk_w
+	var green_out: float = walk_out + greenbelt_w
+	var front_out: float = green_out + frontage_w
 
 	# Cambered carriageway: 2 sloped halves (left gutter -> center crown -> right gutter)
 	var c0: Vector3 = p0 + Vector3(0.0, crown_h, 0.0)
@@ -1939,10 +2178,10 @@ static func _append_cambered_road_strip(
 	SeedPlinthBuilder.emit_quad_oriented(st_road, c0, r0, r1, c1, n_right, road_col, road_uv, Vector4(crown_uv.y, road_uv.y, road_uv.y, crown_uv.y))
 
 	# Bottom soffit & embedded sub-base skirt so road never floats on hillside slopes!
-	var b_l0: Vector3 = p0 - r3 * walk_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_l1: Vector3 = p1 - r3 * walk_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_r0: Vector3 = p0 + r3 * walk_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_r1: Vector3 = p1 + r3 * walk_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_l0: Vector3 = p0 - r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_l1: Vector3 = p1 - r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_r0: Vector3 = p0 + r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_r1: Vector3 = p1 + r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
 	SeedPlinthBuilder.emit_quad_oriented(st_road, b_l0, b_l1, b_r1, b_r0, Vector3.DOWN, sub_col, Vector2(zone_mat_id, 0.0))
 
 	# Append exact walkable cambered carriageway triangles to ConcavePolygonShape3D faces
@@ -1958,7 +2197,7 @@ static func _append_cambered_road_strip(
 		var rl1: Vector3 = c1 - r3 * run_hw + Vector3(0.0, 0.008, 0.0)
 		SeedPlinthBuilder.emit_quad_oriented(st_trim, rl0, rr0, rr1, rl1, Vector3.UP, runner_col, Vector2(9.0, 0.50))
 
-	# Both flanks: recessed cobble gutter + raised granite curbstone + optional sidewalk + embedded outer skirt
+	# Both flanks: recessed cobble gutter + raised granite curbstone + sidewalk + greenbelt/tree-pit + frontage apron
 	var s_basis: Basis = _slope_basis_from_segment(p0, p1)
 	var pm: Vector3 = (p0 + p1) * 0.5
 	var seg_3d_len: float = p0.distance_to(p1) + 0.04
@@ -1996,7 +2235,7 @@ static func _append_cambered_road_strip(
 		else:
 			_push_quad_faces(col_faces, ct_out0, ct_in0, ct_in1, ct_out1)
 
-		# Optional raised pedestrian sidewalk (MainAxis)
+		# Raised pedestrian sidewalk band (SurfaceZone::Sidewalk)
 		if sidewalk_w > 0.05:
 			var sw_mid_off: float = sgn * (curb_out + sidewalk_w * 0.5)
 			var sw_total_h: float = curb_h + ROAD_SUBBASE_EMBED_M
@@ -2016,6 +2255,59 @@ static func _append_cambered_road_strip(
 				_push_quad_faces(col_faces, sw_in0, sw_out0, sw_out1, sw_in1)
 			else:
 				_push_quad_faces(col_faces, sw_out0, sw_in0, sw_in1, sw_out1)
+
+		# Optional boulevard greenbelt / tree-pit furniture strip (SurfaceZone::Greenbelt / TreePit)
+		if greenbelt_w > 0.05:
+			var gb_mid_off: float = sgn * (walk_out + greenbelt_w * 0.5)
+			var gb_top_y: float = curb_h - 0.035
+			var gb_total_h: float = gb_top_y + ROAD_SUBBASE_EMBED_M
+			var gb_ctr: Vector3 = pm + r3 * gb_mid_off + Vector3(0.0, gb_top_y - gb_total_h * 0.5, 0.0)
+			SeedPlinthBuilder.append_oriented_box(
+				st_road,
+				Transform3D(s_basis, gb_ctr),
+				Vector3(greenbelt_w, gb_total_h, seg_3d_len),
+				green_col,
+				Vector2(zone_mat_id, 0.72)
+			)
+			if has_tree_pit and hlen >= 1.4:
+				# Raised dressed-stone rim framing a recessed tree pit
+				SeedPlinthBuilder.append_oriented_box(
+					st_trim,
+					Transform3D(s_basis, pm + r3 * gb_mid_off + Vector3(0.0, curb_h + 0.015, 0.0)),
+					Vector3(minf(greenbelt_w * 0.92, 1.05), 0.05, minf(hlen * 0.45, 1.15)),
+					curb_col.lightened(0.05),
+					Vector2(9.0, 0.50)
+				)
+			var gb_in0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
+			var gb_in1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
+			var gb_out0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, curb_h, 0.0)
+			var gb_out1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, curb_h, 0.0)
+			if sgn > 0.0:
+				_push_quad_faces(col_faces, gb_in0, gb_out0, gb_out1, gb_in1)
+			else:
+				_push_quad_faces(col_faces, gb_out0, gb_in0, gb_in1, gb_out1)
+
+		# Building frontage / shop display apron band (SurfaceZone::Frontage)
+		if frontage_w > 0.05:
+			var fr_mid_off: float = sgn * (green_out + frontage_w * 0.5)
+			var fr_top_y: float = curb_h + 0.015
+			var fr_total_h: float = fr_top_y + ROAD_SUBBASE_EMBED_M
+			var fr_ctr: Vector3 = pm + r3 * fr_mid_off + Vector3(0.0, fr_top_y - fr_total_h * 0.5, 0.0)
+			SeedPlinthBuilder.append_oriented_box(
+				st_trim,
+				Transform3D(s_basis, fr_ctr),
+				Vector3(frontage_w, fr_total_h, seg_3d_len),
+				frontage_col,
+				Vector2(9.0, 0.62)
+			)
+			var fr_in0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, fr_top_y, 0.0)
+			var fr_in1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, fr_top_y, 0.0)
+			var fr_out0: Vector3 = p0 + r3 * (sgn * front_out) + Vector3(0.0, fr_top_y, 0.0)
+			var fr_out1: Vector3 = p1 + r3 * (sgn * front_out) + Vector3(0.0, fr_top_y, 0.0)
+			if sgn > 0.0:
+				_push_quad_faces(col_faces, fr_in0, fr_out0, fr_out1, fr_in1)
+			else:
+				_push_quad_faces(col_faces, fr_out0, fr_in0, fr_in1, fr_out1)
 
 		# Cast-iron storm drainage grate recessed inside side gutter
 		if has_storm_grate and hlen >= 1.2:

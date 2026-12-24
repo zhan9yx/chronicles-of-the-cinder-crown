@@ -473,7 +473,7 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
       fillBox(g, w.x, w.y0, w.z, w.x, w.y1, w.z, PAL.ironDark, MAT_METAL);
       fillBox(g, w.x - w.hw, Math.round((w.y0 + w.y1) * 0.5), w.z, w.x + w.hw, Math.round((w.y0 + w.y1) * 0.5), w.z, PAL.ironDark, MAT_METAL);
       glassPanes.push(Object.freeze({
-        position: Object.freeze([toX(w.x), toY((w.y0 + w.y1) * 0.5), toZ(w.z - dir * 1.6)]),
+        position: Object.freeze([toX(w.x), toY((w.y0 + w.y1) * 0.5), toZ(w.z - dir * 2.5)]),
         rotation: Object.freeze([0, dir > 0 ? 0 : Math.PI, 0]),
         size: Object.freeze([+(w.hw * 2 * VS).toFixed(4), +((w.y1 - w.y0) * VS).toFixed(4)]),
         tint: w.tint,
@@ -490,7 +490,7 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
       fillBox(g, w.x, w.y0, w.z, w.x, w.y1, w.z, PAL.ironDark, MAT_METAL);
       fillBox(g, w.x, Math.round((w.y0 + w.y1) * 0.5), w.z - w.hw, w.x, Math.round((w.y0 + w.y1) * 0.5), w.z + w.hw, PAL.ironDark, MAT_METAL);
       glassPanes.push(Object.freeze({
-        position: Object.freeze([toX(w.x - dir * 1.6), toY((w.y0 + w.y1) * 0.5), toZ(w.z)]),
+        position: Object.freeze([toX(w.x - dir * 2.5), toY((w.y0 + w.y1) * 0.5), toZ(w.z)]),
         rotation: Object.freeze([0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0]),
         size: Object.freeze([+(w.hw * 2 * VS).toFixed(4), +((w.y1 - w.y0) * VS).toFixed(4)]),
         tint: w.tint,
@@ -499,6 +499,10 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
   }
 
   // Deep Crimson Velvet Gothic Wall Banners & Balcony Drapes (`clothParts`)
+  fillBox(g, 39, 106, z1 + 1, 49, 108, z1 + 5, PAL.ironDark, MAT_METAL);
+  fillBox(g, 111, 106, z1 + 1, 121, 108, z1 + 5, PAL.ironDark, MAT_METAL);
+  fillBox(g, 59, 105, z0 - 4, 69, 107, z0, PAL.ironDark, MAT_METAL);
+  fillBox(g, 91, 105, z0 - 4, 101, 107, z0, PAL.ironDark, MAT_METAL);
   clothParts.push(
     Object.freeze({
       position: Object.freeze([toX(44), toY(94), toZ(z1 + 4.8)]),
@@ -519,7 +523,7 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
       phase: 0.75,
     }),
     Object.freeze({
-      position: Object.freeze([toX(64), toY(94), toZ(z0 - 4.8)]),
+      position: Object.freeze([toX(64), toY(94), toZ(z0 - 3.5)]),
       rotation: Object.freeze([0, Math.PI, 0]),
       size: Object.freeze([+(9 * VS).toFixed(4), +(24 * VS).toFixed(4)]),
       tint: PAL.drapeCrimson,
@@ -528,7 +532,7 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
       phase: 1.5,
     }),
     Object.freeze({
-      position: Object.freeze([toX(96), toY(94), toZ(z0 - 4.8)]),
+      position: Object.freeze([toX(96), toY(94), toZ(z0 - 3.5)]),
       rotation: Object.freeze([0, Math.PI, 0]),
       size: Object.freeze([+(9 * VS).toFixed(4), +(24 * VS).toFixed(4)]),
       tint: PAL.drapeCream,

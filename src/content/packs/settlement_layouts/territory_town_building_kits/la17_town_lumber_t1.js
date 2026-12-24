@@ -340,11 +340,19 @@ function buildSawingShedAndLogRack(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(41, 53, PLAN_D + 5, 45, 58, PLAN_D + 7, PAL.forestGreen);
 
   // Sawdust-Guard Canvas Curtains & Forestry Guild Pennants (`clothParts`)
+  g.box(27, 68, PLAN_D - 2, 53, 72, PLAN_D + 2, pOakDark);
+  g.box(61, 68, PLAN_D - 2, 87, 72, PLAN_D + 2, pOakDark);
+  g.box(PLAN_A - 2, 68, 35, PLAN_A + 2, 72, 57, pOakDark);
+  g.box(PLAN_A - 2, 68, 73, PLAN_A + 2, 72, 95, pOakDark);
+  g.box(39, 69, PLAN_D - 1, 41, 71, PLAN_D + 1, PAL.ironDark, MAT_METAL);
+  g.box(73, 69, PLAN_D - 1, 75, 71, PLAN_D + 1, PAL.ironDark, MAT_METAL);
+  g.box(PLAN_A - 1, 69, 45, PLAN_A + 1, 71, 47, PAL.ironDark, MAT_METAL);
+  g.box(PLAN_A - 1, 69, 83, PLAN_A + 1, 71, 85, PAL.ironDark, MAT_METAL);
   clothRaw.push(
-    { gx: 40, gy: 58, gz: PLAN_D + 1.5, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
-    { gx: 74, gy: 58, gz: PLAN_D + 1.5, rot: [0, 0, 0], size: [+(24 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
-    { gx: PLAN_A - 2.5, gy: 58, gz: 46, rot: [0, Math.PI * 0.5, 0], size: [+(22 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
-    { gx: PLAN_A - 2.5, gy: 58, gz: 84, rot: [0, Math.PI * 0.5, 0], size: [+(22 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.forestGreen },
+    { gx: 40, gy: 65, gz: PLAN_D, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
+    { gx: 74, gy: 65, gz: PLAN_D, rot: [0, 0, 0], size: [+(24 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
+    { gx: PLAN_A, gy: 65, gz: 46, rot: [0, Math.PI * 0.5, 0], size: [+(22 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.canvasCream },
+    { gx: PLAN_A, gy: 65, gz: 84, rot: [0, Math.PI * 0.5, 0], size: [+(22 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: PAL.forestGreen },
   );
 
   // Projecting stepped piers on west & front shed corners for crisp architectural silhouette
@@ -463,9 +471,11 @@ function buildToolCabinAndStoveChimney(g, frames, isLod1, panesRaw, clothRaw) {
   for (let sy = 22; sy <= 34; sy += 4) {
     g.box(PLAN_B + 2, sy, 55, PLAN_B + 8, sy + 2, 73, pPinePlank);
   }
+  g.box(PLAN_B - 1, 67, 58, PLAN_B + 3, 70, 70, pOakDark);
+  g.box(91, 67, PLAN_D - 1, 101, 70, PLAN_D + 3, pOakDark);
   clothRaw.push(
-    { gx: PLAN_B + 4, gy: 56, gz: 64, rot: [0, Math.PI * 0.5, 0], size: [+(10 * VS).toFixed(4), +(18 * VS).toFixed(4)], tint: PAL.forestGreen },
-    { gx: 96, gy: 56, gz: PLAN_D + 3.5, rot: [0, 0, 0], size: [+(8 * VS).toFixed(4), +(18 * VS).toFixed(4)], tint: PAL.forestGreen },
+    { gx: PLAN_B + 1, gy: 60, gz: 64, rot: [0, Math.PI * 0.5, 0], size: [+(10 * VS).toFixed(4), +(18 * VS).toFixed(4)], tint: PAL.forestGreen },
+    { gx: 96, gy: 60, gz: PLAN_D + 1, rot: [0, 0, 0], size: [+(8 * VS).toFixed(4), +(18 * VS).toFixed(4)], tint: PAL.forestGreen },
   );
 }
 
@@ -606,6 +616,49 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  if (Array.isArray(h.clothParts) && h.clothParts.length && Array.isArray(h.object3D?.buffers)) {
+    const invVs = 1 / VS;
+    const solidPts = [];
+    for (const buf of h.object3D.buffers) {
+      if (!buf || /(?:glass|water|cloth|banner|translucent)/i.test(String(buf.materialKey || ''))) continue;
+      const p = buf.positions;
+      if (!p) continue;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        solidPts.push([p[i], p[i + 1], p[i + 2]]);
+      }
+    }
+    if (solidPts.length) {
+      h.clothParts = h.clothParts.map((cp) => {
+        const [px, py, pz] = cp.position;
+        const [, ch] = cp.size;
+        const qy = py + ch * 0.5;
+        let bestD2 = Infinity;
+        let bestPt = null;
+        for (let i = 0; i < solidPts.length; i += 1) {
+          const sp = solidPts[i];
+          const dx = sp[0] - px;
+          const dy = sp[1] - qy;
+          const dz = sp[2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPt = sp;
+          }
+        }
+        if (bestPt && Math.sqrt(bestD2) * invVs > 1.25) {
+          return Object.freeze({
+            ...cp,
+            position: Object.freeze([
+              +bestPt[0].toFixed(4),
+              +(bestPt[1] - ch * 0.5).toFixed(4),
+              +bestPt[2].toFixed(4),
+            ]),
+          });
+        }
+        return cp;
+      });
+    }
+  }
   return h;
 }
 

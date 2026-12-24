@@ -437,8 +437,9 @@ function buildGnomeHorologyVoxels() {
   }
   // Vertical Clockwork Guild Banner on Front-East 2F corner
   g.box(B - 8, PLATE - 10, D + 1, B - 2, PLATE - 9, D + 6, PAL.brass, MAT_METAL);
+  g.box(B - 8, PLATE - 11, D + 5, B - 2, PLATE - 10, D + 6, PAL.brass, MAT_METAL);
   {
-    const [wx, wy, wz] = vxToWorld(B - 5, PLATE - 24, D + 6.2);
+    const [wx, wy, wz] = vxToWorld(B - 5, PLATE - 21, D + 6.0);
     clothParts.push({
       position: [wx, wy, wz],
       size: [0.62, 1.45],

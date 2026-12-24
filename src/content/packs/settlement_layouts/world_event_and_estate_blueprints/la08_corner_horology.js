@@ -1154,6 +1154,35 @@ function _buildRoomKitBase(ctx = {}) {
   g.clearBox(PORTAL_X0, PORTAL_Y0, d - WALL_T - 2, PORTAL_X1, PORTAL_Y1, d + 9);
   g.clearBox(REAR_DOOR_X0, REAR_DOOR_Y0, c - 4, REAR_DOOR_X1, REAR_DOOR_Y1, c + WALL_T + 1);
 
+  // Clear solid backing voxels inside each window glass opening
+  for (const gs of glassSpecs) {
+    const side = gs.face === 'left' || gs.face === 'right';
+    const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
+    const vx = Math.round(side ? gs.plane + sign * gs.d : gs.u);
+    const vy = Math.round(gs.v);
+    const vz = Math.round(side ? gs.u : gs.plane + sign * gs.d);
+    const hw = Math.max(1, Math.ceil((gs.size[0] * 0.45) / VOXEL_SIZE));
+    const hh = Math.max(1, Math.ceil((gs.size[1] * 0.45) / VOXEL_SIZE));
+    if (!side) g.clearBox(vx - hw, vy - hh, vz - 2, vx + hw, vy + hh, vz + 2);
+    else g.clearBox(vx - 2, vy - hh, vz - hw, vx + 2, vy + hh, vz + hw);
+  }
+  // Anchor every clothPart top pin line with notched forged-iron & brass brackets
+  for (const cs of clothSpecs) {
+    const ry = cs.rotation?.[1] || 0;
+    const cosY = Math.cos(ry), sinY = Math.sin(ry);
+    const hwM = cs.size[0] * 0.5;
+    const hhM = cs.size[1] * 0.5;
+    for (const t of [-0.4, 0, 0.4]) {
+      const px = Math.round(cs.pos[0] + (t * cs.size[0] * cosY) / VOXEL_SIZE);
+      const py = Math.round(cs.pos[1] + hhM / VOXEL_SIZE);
+      const pz = Math.round(cs.pos[2] - (t * cs.size[0] * sinY) / VOXEL_SIZE);
+      if (px >= 1 && px < g.dimX - 1 && py >= 1 && py < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
+        g.box(px - 1, py - 1, pz - 1, px + 1, py + 1, pz + 1, P.iron, 'forged_metal');
+        g.box(px, py, pz, px, py, pz, P.brassAntique, 'forged_metal');
+      }
+    }
+  }
+
   const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
   const cx = (minVX + maxVX + 1) * 0.5;
   const cz = (minVZ + maxVZ + 1) * 0.5;

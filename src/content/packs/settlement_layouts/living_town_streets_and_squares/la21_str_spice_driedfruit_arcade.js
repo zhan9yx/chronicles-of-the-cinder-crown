@@ -350,15 +350,18 @@ function buildFoundationAndColonnade(g, glassRaw, clothRaw) {
     const ly = archSpring + 6;
     box(g, cx, cx, ly + 4, archSpring + 13, PLAN_D - 3, PLAN_D - 2, PAL.metalIron, MAT_METAL);
     box(g, cx - 2, cx + 2, ly + 3, ly + 4, PLAN_D - 5, PLAN_D - 1, PAL.metalBronze, MAT_METAL);
-    box(g, cx - 1, cx + 1, ly - 1, ly + 2, PLAN_D - 4, PLAN_D - 2, PAL.windowGlow, MAT_LAMP);
+    box(g, cx - 1, cx + 1, ly - 1, ly + 2, PLAN_D - 4, PLAN_D - 3, PAL.windowGlow, MAT_LAMP);
     box(g, cx - 2, cx + 2, ly - 2, ly - 1, PLAN_D - 5, PLAN_D - 1, PAL.metalBronze, MAT_METAL);
-    glassRaw.push({ gx: cx, gy: ly + 0.5, gz: PLAN_D - 0.5, rot: [0, 0, 0], size: [0.3125, 0.375], tint: 0xffe08a });
+    glassRaw.push({ gx: cx, gy: ly + 0.5, gz: PLAN_D + 0.8, rot: [0, 0, 0], size: [0.3125, 0.375], tint: 0xffe08a });
 
     // Striped woven bazaar sun-awning (`clothParts`) projecting above each front arch
     box(g, cx - 17, cx + 17, FLOOR2_Y - 5, FLOOR2_Y - 4, PLAN_D + 1, PLAN_D + 9, PAL.timberDark);
+    for (const px of [cx - 10, cx, cx + 10]) {
+      box(g, px, px, FLOOR2_Y - 4, FLOOR2_Y - 3, PLAN_D + 8, PLAN_D + 9, PAL.metalBronze, MAT_METAL);
+    }
     clothRaw.push({
       gx: cx,
-      gy: FLOOR2_Y - 9,
+      gy: FLOOR2_Y - 10,
       gz: PLAN_D + 8,
       rot: [0.35, 0, 0],
       size: [2.125, 1.0],
@@ -592,7 +595,7 @@ function buildUpperMerchantLoftAndRoof(g, glassRaw, clothRaw) {
       glassRaw.push({
         gx: dx,
         gy: (yBase + yTop) * 0.5,
-        gz: faceZ - side * 0.5,
+        gz: faceZ + side * 1.6,
         rot: [0, side > 0 ? 0 : Math.PI, 0],
         size: [+(10 * VS).toFixed(4), +(10 * VS).toFixed(4)],
         tint: 0xffd98a,
@@ -602,13 +605,31 @@ function buildUpperMerchantLoftAndRoof(g, glassRaw, clothRaw) {
 
   // Vertical colorful bazaar guild banners (`clothParts`) on Front, Rear, West, East
   const banners = [
-    { gx: 84, gy: FLOOR2_Y + 20, gz: jD + 5, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothOchre },
-    { gx: 132, gy: FLOOR2_Y + 20, gz: jD + 5, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothCream },
-    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 20, gz: jC - 5, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothRed },
-    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 20, gz: jC - 5, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothIndigo },
-    { gx: jA - 5, gy: FLOOR2_Y + 20, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [0.75, 1.75], tint: PAL.clothOchre },
+    { gx: 84, gy: FLOOR2_Y + 20, gz: jD + 4, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothOchre },
+    { gx: 132, gy: FLOOR2_Y + 20, gz: jD + 4, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothCream },
+    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 20, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothRed },
+    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 20, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothIndigo },
+    { gx: jA - 4, gy: FLOOR2_Y + 20, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [0.75, 1.75], tint: PAL.clothOchre },
   ];
   for (const b of banners) {
+    const topY = Math.round(b.gy + (b.size[1] * 0.5) / VS);
+    const halfW = Math.ceil((b.size[0] * 0.5) / VS);
+    if (b.gz > jD) {
+      box(g, b.gx - halfW, b.gx + halfW, topY - 1, topY, jD, b.gz + 1, PAL.timberDark);
+      for (const px of [b.gx - 3, b.gx, b.gx + 3]) {
+        box(g, px, px, topY - 1, topY, b.gz + 1, b.gz + 1, PAL.metalBronze, MAT_METAL);
+      }
+    } else if (b.gz < jC) {
+      box(g, b.gx - halfW, b.gx + halfW, topY - 1, topY, b.gz - 1, jC, PAL.timberDark);
+      for (const px of [b.gx - 3, b.gx, b.gx + 3]) {
+        box(g, px, px, topY - 1, topY, b.gz - 1, b.gz - 1, PAL.metalBronze, MAT_METAL);
+      }
+    } else if (b.gx < jA) {
+      box(g, b.gx - 1, jA, topY - 1, topY, b.gz - halfW, b.gz + halfW, PAL.timberDark);
+      for (const pz of [b.gz - 3, b.gz, b.gz + 3]) {
+        box(g, b.gx - 1, b.gx - 1, topY - 1, topY, pz, pz, PAL.metalBronze, MAT_METAL);
+      }
+    }
     clothRaw.push(b);
   }
 }

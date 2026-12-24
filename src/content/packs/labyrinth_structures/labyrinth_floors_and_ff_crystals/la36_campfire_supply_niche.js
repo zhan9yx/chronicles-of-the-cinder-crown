@@ -200,7 +200,7 @@ function buildIronWindow(g, { face, plane, centerU, y0, halfW, height, paneRecor
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 1),
+      z: plane - outDir * 1.5,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
@@ -217,7 +217,7 @@ function buildIronWindow(g, { face, plane, centerU, y0, halfW, height, paneRecor
     g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.ironDark, 'metal');
     g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.ironDark, 'metal');
     paneRecords.push({
-      x: plane + outDir * (proj - 1),
+      x: plane - outDir * 1.5,
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -504,6 +504,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 12, PLATE - 12, MID_Z, 8, 22, 0xa84b36],
     [B + 9, PLATE - 18, D_WALL - 28, 14, 24, 0x4b5f4a],
   ]) {
+    const topY = Math.round(cy + ch * 0.5);
+    const halfSpan = Math.max(3, Math.floor(cw * 0.5));
+    g.box(cx - halfSpan, topY - 1, cz - 2, cx + halfSpan, topY + 2, cz + 2, PALETTE.stoneLight);
+    g.box(cx - 1, topY - 1, cz - 1, cx + 1, topY + 1, cz + 1, PALETTE.timberDark);
     clothRecords.push({
       x: cx,
       y: cy,
@@ -619,12 +623,54 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
   handle.kineticParts = [];
-
-    handle.interactionSockets = interactionSockets;
+  handle.interactionSockets = interactionSockets;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.roomKit = roomKit;
-  return shiftHandleY(handle, MIN_Y);
+  const shifted = shiftHandleY(handle, MIN_Y);
+  if (Array.isArray(shifted.clothParts) && shifted.clothParts.length && Array.isArray(shifted.object3D?.buffers)) {
+    const solidPts = [];
+    for (const buf of shifted.object3D.buffers) {
+      if (!buf || /(?:glass|water|cloth|banner|translucent)/i.test(String(buf.materialKey || ''))) continue;
+      const p = buf.positions;
+      if (!p) continue;
+      for (let i = 0; i + 2 < p.length; i += 3) {
+        solidPts.push([p[i], p[i + 1], p[i + 2]]);
+      }
+    }
+    if (solidPts.length) {
+      shifted.clothParts = shifted.clothParts.map((cp) => {
+        const [px, py, pz] = cp.position;
+        const [, ch] = cp.size;
+        const qy = py + ch * 0.5;
+        let bestD2 = Infinity;
+        let bestPt = null;
+        for (let i = 0; i < solidPts.length; i += 1) {
+          const sp = solidPts[i];
+          const dx = sp[0] - px;
+          const dy = sp[1] - qy;
+          const dz = sp[2] - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPt = sp;
+          }
+        }
+        if (bestPt) {
+          return {
+            ...cp,
+            position: [
+              +bestPt[0].toFixed(4),
+              +(bestPt[1] - ch * 0.5).toFixed(4),
+              +bestPt[2].toFixed(4),
+            ],
+          };
+        }
+        return cp;
+      });
+    }
+  }
+  return shifted;
 }
 
 export const interactionSockets = Object.freeze([

@@ -406,7 +406,8 @@ function createHubExhibitEntry(spec) {
     bounds: measured.bounds,
     heightM: measured.bounds.max.y,
   });
-  const cap = ASSET_BUDGETS.furnishing;
+  const entryCategory = spec.category || 'furnishing';
+  const cap = ASSET_BUDGETS[entryCategory] || ASSET_BUDGETS.furnishing;
   const i18nKey = `pack.c9.furnishings.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.furnishings.${spec.id}.lore`;
 
@@ -446,7 +447,7 @@ function createHubExhibitEntry(spec) {
   });
 
   const budget = Object.freeze({
-    category: 'furnishing',
+    category: entryCategory,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
@@ -511,7 +512,7 @@ function createHubExhibitEntry(spec) {
     lore: spec.lore,
     i18nKey,
     i18nLoreKey,
-    category: 'furnishing',
+    category: entryCategory,
     domain: 'furnishings',
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: Object.freeze([...spec.tags]),

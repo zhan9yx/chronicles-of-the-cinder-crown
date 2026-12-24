@@ -174,10 +174,17 @@ function carveBarredArchWindow(g, face, plane, uCenter, yBase, halfW, height, ma
   const midY = yBase + Math.floor(rectH * 0.5);
   stamp(uCenter - halfW, midY, 0, uCenter + halfW, midY, 0, mat.iron, 'forged_metal');
 
-  const gp = pt(uCenter, yBase + height * 0.48, -2);
+  const glassD = face === 'right' ? (halfW <= 4 ? -4.5 : -2.5) : -2;
+  const gp = pt(uCenter, yBase + height * 0.48, glassD);
+  const c0 = pt(uCenter - halfW, yBase, -5);
+  const c1 = pt(uCenter + halfW, yBase + height, -1);
+  g.clearBox(
+    Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.min(c0[2], c1[2]),
+    Math.max(c0[0], c1[0]), Math.max(c0[1], c1[1]), Math.max(c0[2], c1[2]),
+  );
   glassList.push({
     position: localFn(gp[0], gp[1], gp[2]),
-    size: [(halfW * 2 + 1) * VS, (height + 1) * VS],
+    size: [(halfW * 2 - 2) * VS, (height - 2) * VS],
     rotationY: side ? Math.PI * 0.5 : 0,
     tint: 0x92b4c2,
   });
@@ -217,8 +224,8 @@ function addDormer(g, cx, zFront, yBase, mat, glassList, localFn, facingSign) {
     g.box(cx + dx, ry, zMin - 1, cx + dx, ry + 1, zMax + 2, mat.roofSlate);
   }
   glassList.push({
-    position: localFn(cx, yBase + 8, zFront),
-    size: [11 * VS, 11 * VS],
+    position: localFn(cx, yBase + 8, zFront - facingSign * 1.5),
+    size: [10 * VS, 10 * VS],
     rotationY: 0,
     tint: 0x92b4c2,
   });
@@ -528,8 +535,11 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // 6 Wind-Driven Customs Guardhouse Banners (`clothParts >= 4`).
   for (const bx of [52, 86, 130, 164]) {
+    const topY = Math.round(94 + (1.85 * 0.5) / VS);
+    g.box(bx - 5, topY - 1, PLAN_D + 1, bx + 5, topY + 1, PLAN_D + 3, mat.iron, 'forged_metal');
+    g.box(bx - 1, topY - 1, PLAN_D - 1, bx + 1, topY + 1, PLAN_D + 2, mat.iron, 'forged_metal');
     clothParts.push({
-      position: local(bx, 94, PLAN_D + 7),
+      position: local(bx, 94, PLAN_D + 2),
       size: [0.65, 1.85],
       tint: bx === 86 || bx === 130 ? 0x264c6b : 0xb8862e,
       pin: 'top',

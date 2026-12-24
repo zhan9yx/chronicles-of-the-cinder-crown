@@ -191,7 +191,7 @@ function buildIronInspectionWindow(g, { face, plane, centerU, y0, halfW, height,
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 1),
+      z: plane + outDir * (proj + 1),
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
@@ -208,7 +208,7 @@ function buildIronInspectionWindow(g, { face, plane, centerU, y0, halfW, height,
     g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.ironMid, 'metal');
     g.box(plane, midBar, centerU - halfW, plane + outDir * (proj - 1), midBar, centerU + halfW, PALETTE.ironMid, 'metal');
     paneRecords.push({
-      x: plane + outDir * (proj - 1),
+      x: plane + outDir * (proj + 1),
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -525,6 +525,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [MID_X - 24, PLATE - 10, MID_Z + 14, 8, 24, 0xebe6dc],
     [MID_X + 24, PLATE - 10, MID_Z + 14, 8, 24, 0xb83b32],
   ]) {
+    const topY = Math.round(cy + clothH * 0.5);
+    g.box(cx - 4, topY, cz, cx + 4, topY, cz, PALETTE.ironDark, 'metal');
     clothRecords.push({
       x: cx,
       y: cy,

@@ -365,7 +365,7 @@ function carveStainedLancetZ(g, cx, y0, y1, zWall, zOutSign, glassRaw, tintHex) 
   glassRaw.push({
     gx: cx + 0.5,
     gy: (y0 + y1) * 0.5,
-    gz: zWall + 0.5,
+    gz: zWall + (zOutSign > 0 ? 1.5 : -1.5),
     rot: [0, 0, 0],
     size: [+(hw * 2 * VS).toFixed(4), +((y1 - y0 + 2) * VS).toFixed(4)],
     tint: tintHex,
@@ -389,7 +389,7 @@ function carveStainedLancetX(g, cz, y0, y1, xWall, xOutSign, glassRaw, tintHex) 
   g.box(xWall, midY, cz - hw, xWall, midY, cz + hw, PAL.brassAged, MAT_METAL);
 
   glassRaw.push({
-    gx: xWall + 0.5,
+    gx: xWall + (xOutSign > 0 ? 1.5 : -1.5),
     gy: (y0 + y1) * 0.5,
     gz: cz + 0.5,
     rot: [0, Math.PI * 0.5, 0],
@@ -536,6 +536,13 @@ function buildMainHallAndCloisterWings(g, glassRaw, clothRaw) {
     { gx: 200, gy: FLOOR2_Y + 14, gz: 77, rot: [0, Math.PI * 0.5, 0], tint: PAL.bannerIvory },
   ];
   for (const bs of bannerSpecs) {
+    const topY = Math.round(bs.gy + 0.9 / VS);
+    const isX = Math.abs(Math.sin(bs.rot[1] || 0)) > 0.5;
+    if (isX) {
+      g.box(bs.gx, topY, bs.gz - 5, bs.gx, topY, bs.gz + 5, PAL.brassAged, MAT_METAL);
+    } else {
+      g.box(bs.gx - 5, topY, bs.gz, bs.gx + 5, topY, bs.gz, PAL.brassAged, MAT_METAL);
+    }
     clothRaw.push({
       gx: bs.gx,
       gy: bs.gy,
@@ -652,13 +659,16 @@ function buildRoofCupolaInteriorAndFlue(g, glassRaw) {
  * ========================================================================== */
 
 function measureOccupied(g) {
-  let minX = g.W;
+  const W = g.W ?? g.sx ?? g.width ?? DIM_X;
+  const H = g.H ?? g.sy ?? g.height ?? DIM_Y;
+  const D = g.D ?? g.sz ?? g.depth ?? DIM_Z;
+  let minX = W;
   let maxX = -1;
-  let minZ = g.D;
+  let minZ = D;
   let maxZ = -1;
-  for (let y = 0; y < g.H; y += 1) {
-    for (let z = 0; z < g.D; z += 1) {
-      for (let x = 0; x < g.W; x += 1) {
+  for (let y = 0; y < H; y += 1) {
+    for (let z = 0; z < D; z += 1) {
+      for (let x = 0; x < W; x += 1) {
         if (g.get(x, y, z) !== 0) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;

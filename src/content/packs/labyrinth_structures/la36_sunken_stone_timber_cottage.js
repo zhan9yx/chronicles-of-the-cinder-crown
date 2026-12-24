@@ -223,7 +223,7 @@ function buildMullionWindow(g, { face, plane, centerU, y0, halfW, height, isSton
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 0.9),
+      z: plane + outDir * (proj + 1.1),
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
@@ -246,7 +246,7 @@ function buildMullionWindow(g, { face, plane, centerU, y0, halfW, height, isSton
       g.box(plane + outDir * 2, y0 - 2, centerU - halfW, plane + outDir * (proj + 1), y0, centerU + halfW, PALETTE.mossDeep);
     }
     paneRecords.push({
-      x: plane + outDir * (proj - 0.9),
+      x: plane + outDir * (proj + 1.1),
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -642,6 +642,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 5, FLOOR2_Y + 35, C + 16, 15, 12, 0x6b563c],
     [B + 5, FLOOR2_Y + 35, D_WALL - 16, 15, 12, 0x4b5b49],
   ]) {
+    const topY = Math.round(cy + ch * 0.5);
+    g.box(cx - Math.floor(cw * 0.45), topY, cz, cx + Math.floor(cw * 0.45), topY, cz, PALETTE.timberDark);
     clothRecords.push({
       x: cx,
       y: cy,

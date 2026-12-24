@@ -52,8 +52,8 @@ const FLOOR_1_Y = 20; // +0.25m main freight hall deck
 const FLOOR_2_Y = 68; // +3.25m 2F ledger office & dry-goods loft
 const PLATE = 114; // +6.125m eaves plate
 
-const HALF_X = DIM_X * 0.5;
-const HALF_Z = DIM_Z * 0.5;
+const HALF_X = 93.5; // matches occupied mesh bounds [6..180] centered by finish()
+const HALF_Z = 79.5; // matches occupied mesh bounds [18..140] centered by finish()
 const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
 const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
 const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
@@ -469,18 +469,22 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
         key: PAL.quayLight,
       });
     }
-    f(u, v0, 0, u, v1, 2, PAL.timberDark);
+    if (face === 'front') g.clear(u - halfW, v0, PLAN_D - 5, u + halfW, v1, PLAN_D + 1);
+    else if (face === 'rear') g.clear(u - halfW, v0, PLAN_C - 1, u + halfW, v1, PLAN_C + 5);
+    else if (face === 'left') g.clear(PLAN_A - 1, v0, u - halfW, PLAN_A + 5, v1, u + halfW);
+    else g.clear(PLAN_B - 5, v0, u - halfW, PLAN_B + 1, v1, u + halfW);
+    f(u, v0, 2, u, v1, 3, PAL.timberDark);
     const vm = (v0 + v1) >> 1;
-    f(u - halfW, vm, 0, u + halfW, vm, 2, PAL.timberDark);
-    f(u - halfW + 2, v0 + 2, -2, u + halfW - 2, v1 - 2, -2, PAL.lampGlow, MAT_LAMP);
+    f(u - halfW, vm, 2, u + halfW, vm, 3, PAL.timberDark);
+    f(u - halfW + 2, v0 + 2, -4, u + halfW - 2, v1 - 2, -4, PAL.lampGlow, MAT_LAMP);
 
     let gx = u;
     let gz = PLAN_D;
     let rotY = 0;
-    if (face === 'front') { gx = u; gz = PLAN_D + 0.5; rotY = 0; }
-    else if (face === 'rear') { gx = u; gz = PLAN_C - 0.5; rotY = 0; }
+    if (face === 'front') { gx = u; gz = PLAN_D + 0.8; rotY = 0; }
+    else if (face === 'rear') { gx = u; gz = PLAN_C + 0.2; rotY = 0; }
     else if (face === 'left') { gx = PLAN_A - 0.5; gz = u; rotY = Math.PI * 0.5; }
-    else { gx = PLAN_B + 0.5; gz = u; rotY = Math.PI * 0.5; }
+    else { gx = PLAN_B + 0.8; gz = u; rotY = Math.PI * 0.5; }
 
     panesRaw.push({
       gx,
@@ -519,46 +523,33 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
   stampWindow('right', 98, 76, 102, 6, false);
 
   // Hanging River-Barge Guild Pennants (`clothParts`) on Front, Rear, West, East
-  clothRaw.push({
-    gx: 54,
-    gy: 88,
-    gz: PLAN_D + 4,
-    rot: [0, 0, 0],
-    size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)],
-    tint: 0x355c4d,
-    pin: 'top',
-    amplitude: 0.055,
-  });
-  clothRaw.push({
-    gx: 146,
-    gy: 88,
-    gz: PLAN_D + 4,
-    rot: [0, 0, 0],
-    size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)],
-    tint: 0xbd944a,
-    pin: 'top',
-    amplitude: 0.055,
-  });
-  clothRaw.push({
-    gx: MID_X,
-    gy: 88,
-    gz: PLAN_C - 4,
-    rot: [0, 0, 0],
-    size: [+(10 * VS).toFixed(4), +(20 * VS).toFixed(4)],
-    tint: 0x355c4d,
-    pin: 'top',
-    amplitude: 0.055,
-  });
-  clothRaw.push({
-    gx: PLAN_B + 4,
-    gy: 88,
-    gz: MID_Z,
-    rot: [0, Math.PI * 0.5, 0],
-    size: [+(10 * VS).toFixed(4), +(20 * VS).toFixed(4)],
-    tint: 0xbd944a,
-    pin: 'top',
-    amplitude: 0.055,
-  });
+  const pennants = [
+    { gx: 54, gy: 85, gz: PLAN_D + 3, rot: [0, 0, 0], size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0x355c4d, pin: 'top', amplitude: 0.055 },
+    { gx: 146, gy: 85, gz: PLAN_D + 3, rot: [0, 0, 0], size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0xbd944a, pin: 'top', amplitude: 0.055 },
+    { gx: MID_X, gy: 85, gz: PLAN_C - 1, rot: [0, 0, 0], size: [+(10 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0x355c4d, pin: 'top', amplitude: 0.055 },
+    { gx: PLAN_B + 1, gy: 85, gz: MID_Z, rot: [0, Math.PI * 0.5, 0], size: [+(10 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0xbd944a, pin: 'top', amplitude: 0.055 },
+  ];
+  for (const p of pennants) {
+    const topY = Math.round(p.gy + (p.size[1] * 0.5) / VS);
+    const halfW = Math.ceil((p.size[0] * 0.5) / VS);
+    if (p.gz > PLAN_D) {
+      g.box(p.gx - halfW, topY - 1, PLAN_D - 1, p.gx + halfW, topY + 1, p.gz + 1, PAL.timberDark);
+      for (const px of [p.gx - 3, p.gx, p.gx + 3]) {
+        g.box(px, topY - 1, p.gz, px, topY + 2, p.gz + 1, PAL.brassBright, MAT_METAL);
+      }
+    } else if (p.gz < PLAN_C) {
+      g.box(p.gx - halfW, topY - 1, p.gz - 1, p.gx + halfW, topY + 1, PLAN_C + 1, PAL.timberDark);
+      for (const px of [p.gx - 3, p.gx, p.gx + 3]) {
+        g.box(px, topY - 1, p.gz - 1, px, topY + 2, p.gz, PAL.brassBright, MAT_METAL);
+      }
+    } else if (p.gx > PLAN_B) {
+      g.box(PLAN_B - 1, topY - 1, p.gz - halfW, p.gx + 1, topY + 1, p.gz + halfW, PAL.timberDark);
+      for (const pz of [p.gz - 3, p.gz, p.gz + 3]) {
+        g.box(p.gx, topY - 1, pz, p.gx + 1, topY + 2, pz, PAL.brassBright, MAT_METAL);
+      }
+    }
+    clothRaw.push(p);
+  }
 
   if (!isLod1) {
     // Rear-wall river-gauge masonry tide-marker & iron wall lanterns
@@ -651,10 +642,13 @@ function buildLandwardCanopyAndEastPorch(g, isLod1, clothRaw) {
     g.box(54, ry, 115 + dz, 146, ry + 2, 115 + dz, slateRoof);
   }
   // Landward Wagon Canopy Weather-Canvas Valance (`clothParts`)
+  for (const px of [MID_X - 30, MID_X, MID_X + 30]) {
+    g.box(px - 1, 59, 134, px + 1, 61, 135, PAL.brassBright, MAT_METAL);
+  }
   clothRaw.push({
     gx: MID_X,
     gy: 56,
-    gz: 135,
+    gz: 134.5,
     rot: [0, 0, 0],
     size: [+(76 * VS).toFixed(4), +(7 * VS).toFixed(4)],
     tint: 0xd4c3a1,

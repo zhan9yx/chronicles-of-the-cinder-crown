@@ -273,7 +273,7 @@ function addBakeryWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height
     plane,
     u: uCenter,
     v: vBase + height * 0.5,
-    d: -2.4,
+    d: 1.5,
     size: [r3((halfW * 2 - 1) * VOXEL_SIZE), r3((height - 1) * VOXEL_SIZE)],
     tint: 0xffe4a8,
   });
@@ -614,7 +614,7 @@ function _buildRoomKitBase(ctx = {}) {
     plane: d,
     u: 58,
     v: 44,
-    d: -2.0,
+    d: 1.5,
     size: [r3(34 * VOXEL_SIZE), r3(8 * VOXEL_SIZE)],
     tint: 0xffe6ad,
   });
@@ -900,6 +900,7 @@ function _buildRoomKitBase(ctx = {}) {
   // =========================================================================
   // Striped baker's awning valances above the street folding counter window
   for (const [idx, ax] of [44, 58, 72].entries()) {
+    clampBox(g, ax - 6, 58, d + 8, ax + 6, 60, d + 10, P.timberDarkFlat);
     clothSpecs.push({
       pos: [ax, 54.5, d + 9.5],
       size: [0.70, 0.52],
@@ -910,6 +911,7 @@ function _buildRoomKitBase(ctx = {}) {
     });
   }
   // East street-side window awnings
+  clampBox(g, b + 3, 57, 37, b + 6, 59, 49, P.timberDarkFlat);
   clothSpecs.push({
     pos: [b + 4.5, 53, 43],
     size: [0.70, 0.58],
@@ -918,6 +920,7 @@ function _buildRoomKitBase(ctx = {}) {
     pin: 'top',
     amplitude: 0.035,
   });
+  clampBox(g, b + 3, 57, 89, b + 6, 59, 101, P.timberDarkFlat);
   clothSpecs.push({
     pos: [b + 4.5, 53, 95],
     size: [0.70, 0.58],
@@ -927,6 +930,7 @@ function _buildRoomKitBase(ctx = {}) {
     amplitude: 0.035,
   });
   // Rear delivery canopy valance
+  clampBox(g, 112, 58, c - 5, 124, 60, c - 3, P.timberDarkFlat);
   clothSpecs.push({
     pos: [118, 54, c - 4.2],
     size: [0.70, 0.55],

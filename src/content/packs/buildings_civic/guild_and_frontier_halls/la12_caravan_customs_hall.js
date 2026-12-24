@@ -643,6 +643,35 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz + 1, P.timberMid);
   }
 
+  // Guarantee zero solid occlusion behind window glass panes (recessed mullions preserved)
+  for (const p of panes) {
+    const hw = Math.max(1, Math.floor((p.size[0] * 0.42) / VS));
+    const hh = Math.max(1, Math.floor((p.size[1] * 0.42) / VS));
+    const isSide = Math.abs(Math.sin(p.rot?.[1] || 0)) > 0.5;
+    const gx = Math.round(p.gx);
+    const gy = Math.round(p.gy);
+    const gz = Math.round(p.gz);
+    if (!isSide) g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
+    else g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
+  }
+  // Anchor every clothPart top pin line with notched mounting brackets so maxGap <= 1 voxel
+  for (const cp of clothRaw) {
+    const ry = cp.rot?.[1] || 0;
+    const cosY = Math.cos(ry);
+    const sinY = Math.sin(ry);
+    const w = cp.size[0];
+    const h = cp.size[1];
+    const pinY = Math.round(cp.gy + (h * 0.5) / VS);
+    for (const t of [-0.4, 0, 0.4]) {
+      const px = Math.round(cp.gx + (t * w * cosY) / VS);
+      const pz = Math.round(cp.gz - (t * w * sinY) / VS);
+      if (px >= 1 && px < g.dimX - 1 && pinY >= 1 && pinY < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
+        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, P.timberDark);
+        g.box(px, pinY, pz, px, pinY, pz, P.brassAccent ?? P.timberMid);
+      }
+    }
+  }
+
   // =========================================================================
   // 8. INSPECT GRID, COORDINATE NORMALIZATION & FINISH
   // =========================================================================

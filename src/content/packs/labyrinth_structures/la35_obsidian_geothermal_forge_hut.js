@@ -709,6 +709,22 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     { gx: B + 12, gy: PLATE - 10, gz: MID_Z, size: [0.68, 1.75], tint: 0x5c3828, rot: [0, 1.570796, 0], phase: 2.3 },
   ];
 
+  const ironMat = 0x3a3e44;
+  for (const cp of clothRaw) {
+    const topY = Math.round(cp.gy + (cp.size[1] * 0.5) / VS);
+    const halfSpan = Math.max(2, Math.round((cp.size[0] * 0.5) / VS));
+    const isSide = Boolean(cp.rot && Math.abs(cp.rot[1]) > 0.5);
+    if (isSide) {
+      g.box(cp.gx - 1, topY - 1, cp.gz - halfSpan, cp.gx + 1, topY + 1, cp.gz + halfSpan, ironMat, 'forged_metal');
+      const wallX = cp.gx < MID ? A : B;
+      g.box(Math.min(cp.gx, wallX), topY - 1, cp.gz - 1, Math.max(cp.gx, wallX), topY + 1, cp.gz + 1, ironMat, 'forged_metal');
+    } else {
+      g.box(cp.gx - halfSpan, topY - 1, cp.gz - 1, cp.gx + halfSpan, topY + 1, cp.gz + 1, ironMat, 'forged_metal');
+      const wallZ = cp.gz < MID_Z ? C : D;
+      g.box(cp.gx - 1, topY - 1, Math.min(cp.gz, wallZ), cp.gx + 1, topY + 1, Math.max(cp.gz, wallZ), ironMat, 'forged_metal');
+    }
+  }
+
   const clothParts = Object.freeze(
     clothRaw.map((cp) =>
       Object.freeze({

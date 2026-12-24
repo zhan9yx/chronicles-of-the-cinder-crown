@@ -735,6 +735,7 @@ export const URBAN_CATALOG_A = Object.freeze([
 
   Object.freeze({
     id: 'c10_urb_twowheel_plank_handcart',
+    category: 'vessel',
     name: '双轮手推车',
     nameEn: 'Two-Wheel Timber Plank Handcart',
     lore: '熟铁包箍八辐木轮配榆木平板车厢与前撑脚，车上装载捆扎菜筐、陶酒坛与亚麻货袋，随时可推往集市卸货。',

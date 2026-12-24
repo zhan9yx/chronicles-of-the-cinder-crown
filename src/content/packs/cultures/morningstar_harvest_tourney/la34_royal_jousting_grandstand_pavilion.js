@@ -201,7 +201,7 @@ function buildRoyalArchWindow(g, { face, plane, centerU, y0, halfW, straightH, a
     paneRecords.push({
       x: centerU,
       y: y0 + totalH * 0.46,
-      z: plane + outDir * 0.2,
+      z: plane - outDir * 0.8,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((totalH - 2) * VS).toFixed(4),
       rotY: 0,
@@ -214,7 +214,7 @@ function buildRoyalArchWindow(g, { face, plane, centerU, y0, halfW, straightH, a
     g.box(plane, y0, centerU, plane + outDir, y0 + totalH - 1, centerU, PALETTE.harvestGold, 'metal');
     g.box(plane, midY, centerU - halfW, plane + outDir, midY, centerU + halfW, PALETTE.harvestGold, 'metal');
     paneRecords.push({
-      x: plane + outDir * 0.2,
+      x: plane - outDir * 0.8,
       y: y0 + totalH * 0.46,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -546,6 +546,13 @@ function _buildRoomKitBase(id, ctx = {}) {
     [B + 5, PLATE - 16, MID_Z, 10, 28, 0xe3b448],
     [B + 5, PLATE - 14, 130, 12, 24, 0x264b8c],
   ]) {
+    const topY = Math.round(cy + ch * 0.5);
+    const halfSpan = Math.max(2, Math.floor(cw * 0.45));
+    if (cz === D_WALL + 5 || cz === D_WALL + 6 || cz === C - 5) {
+      g.box(cx - halfSpan, topY, cz - 1, cx + halfSpan, topY + 1, cz + 1, PALETTE.harvestGold, 'metal');
+    } else {
+      g.box(cx - 1, topY, cz - halfSpan, cx + 1, topY + 1, cz + halfSpan, PALETTE.harvestGold, 'metal');
+    }
     clothRecords.push({
       x: cx,
       y: cy,

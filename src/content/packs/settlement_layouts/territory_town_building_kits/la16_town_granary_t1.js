@@ -180,21 +180,21 @@ function buildGranaryWindow(g, face, wallPos, centerU, yBot, halfW, height, P, p
   stamp(centerU - halfW - 1, yBot, 0, centerU - halfW, yTop, 2, P.oakDark);
   stamp(centerU + halfW, yBot, 0, centerU + halfW + 1, yTop, 2, P.oakDark);
   const yMid = Math.floor((yBot + yTop) * 0.5);
-  stamp(centerU, yBot + 1, -1, centerU, yTop - 1, -1, P.oakBeam);
-  stamp(centerU - halfW + 1, yMid, -1, centerU + halfW - 1, yMid, -1, P.oakBeam);
+  stamp(centerU, yBot + 1, -2, centerU, yTop - 1, -2, P.oakBeam);
+  stamp(centerU - halfW + 1, yMid, -2, centerU + halfW - 1, yMid, -2, P.oakBeam);
 
   if (!side) {
     panes.push({
       gx: centerU,
       gy: (yBot + yTop) * 0.5,
-      gz: wallPos - dir * 1.5,
+      gz: wallPos - dir * 0.5,
       rot: [0, dir > 0 ? 0 : Math.PI, 0],
       size: [+(((halfW * 2) - 2) * VS).toFixed(4), +((height - 2) * VS).toFixed(4)],
       tint,
     });
   } else {
     panes.push({
-      gx: wallPos - dir * 1.5,
+      gx: wallPos - dir * 0.5,
       gy: (yBot + yTop) * 0.5,
       gz: centerU,
       rot: [0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
@@ -531,6 +531,21 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.clearBox(stairX0 - 2, FLOOR2_Y + 3, stairEndZ + 4, stairX0 - 1, FLOOR2_Y + 11, stairStartZ - 4);
   for (let bz = stairEndZ + 8; bz <= stairStartZ - 8; bz += 10) {
     g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz + 1, P.oakBeam);
+  }
+
+  // Guarantee zero solid occlusion inside each glazed window opening (recessed mullions remain behind)
+  for (const p of panes) {
+    const hw = Math.max(1, Math.floor((p.size[0] * 0.42) / VS));
+    const hh = Math.max(1, Math.floor((p.size[1] * 0.42) / VS));
+    const isSide = Math.abs(Math.sin(p.rot[1] || 0)) > 0.5;
+    const gx = Math.round(p.gx);
+    const gy = Math.round(p.gy);
+    const gz = Math.round(p.gz);
+    if (!isSide) {
+      g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
+    } else {
+      g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
+    }
   }
 
   // =========================================================================

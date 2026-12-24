@@ -185,15 +185,15 @@ function buildTimberMullionWindow(g, { face, plane, centerU, y0, halfW, height, 
   const proj = isOriel ? 3 : 2;
 
   if (isFrontRear) {
-    const zMin = Math.min(plane - 3, plane + outDir * proj);
-    const zMax = Math.max(plane - 3, plane + outDir * proj);
+    const zMin = Math.min(plane - outDir * 4, plane + outDir * (proj + 1));
+    const zMax = Math.max(plane - outDir * 4, plane + outDir * (proj + 1));
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
     g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.oakDark);
     g.box(centerU - halfW - 3, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), PALETTE.oakDark);
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.oakMid);
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.oakMid);
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.oakWarm);
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.oakWarm);
+    g.box(centerU, y0, plane + outDir * proj, centerU, y1, plane + outDir * proj, PALETTE.oakWarm);
+    g.box(centerU - halfW, midY, plane + outDir * proj, centerU + halfW, midY, plane + outDir * proj, PALETTE.oakWarm);
     if (hasFlowerBox) {
       g.box(centerU - halfW - 1, y0 - 6, plane + outDir, centerU + halfW + 1, y0 - 2, plane + outDir * (proj + 2), PALETTE.oakMid);
       g.box(centerU - halfW, y0 - 1, plane + outDir * 2, centerU + halfW, y0 + 1, plane + outDir * (proj + 1), PALETTE.foliage);
@@ -203,22 +203,22 @@ function buildTimberMullionWindow(g, { face, plane, centerU, y0, halfW, height, 
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 0.8),
+      z: plane - outDir * 1.5,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
       tint: 0xdcebf0,
     });
   } else {
-    const xMin = Math.min(plane - 3, plane + outDir * proj);
-    const xMax = Math.max(plane - 3, plane + outDir * proj);
+    const xMin = Math.min(plane - outDir * 4, plane + outDir * (proj + 1));
+    const xMax = Math.max(plane - outDir * 4, plane + outDir * (proj + 1));
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
     g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.oakDark);
     g.box(plane - 1, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, PALETTE.oakDark);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.oakMid);
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.oakMid);
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.oakWarm);
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.oakWarm);
+    g.box(plane + outDir * proj, y0, centerU, plane + outDir * proj, y1, centerU, PALETTE.oakWarm);
+    g.box(plane + outDir * proj, midY, centerU - halfW, plane + outDir * proj, midY, centerU + halfW, PALETTE.oakWarm);
     if (hasFlowerBox) {
       g.box(plane + outDir, y0 - 6, centerU - halfW - 1, plane + outDir * (proj + 2), y0 - 2, centerU + halfW + 1, PALETTE.oakMid);
       g.box(plane + outDir * 2, y0 - 1, centerU - halfW, plane + outDir * (proj + 1), y0 + 1, centerU + halfW, PALETTE.foliage);
@@ -226,7 +226,7 @@ function buildTimberMullionWindow(g, { face, plane, centerU, y0, halfW, height, 
       g.box(plane + outDir * 2, y0 + 1, centerU + 2, plane + outDir * (proj + 1), y0 + 2, centerU + halfW - 2, PALETTE.flowerGold);
     }
     paneRecords.push({
-      x: plane + outDir * (proj - 0.8),
+      x: plane - outDir * 1.5,
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -597,10 +597,10 @@ function _buildRoomKitBase(id, ctx = {}) {
   // 7. Warm-Gold Plaid Porch Curtains & Harvest Window Awnings (14 clothParts >= 12, pin='top')
   for (const [cx, cy, cz, cw, ch, tint] of [
     // 4 Front porch warm-gold plaid curtains & valances
-    [MID_X - 20, FLOOR2_Y - 14, D_WALL + 21, 11, 14, 0xd9a843],
-    [MID_X + 20, FLOOR2_Y - 14, D_WALL + 21, 11, 14, 0xd9a843],
-    [MID_X - 6, FLOOR2_Y - 12, D_WALL + 21, 11, 10, 0xf0e5cc],
-    [MID_X + 6, FLOOR2_Y - 12, D_WALL + 21, 11, 10, 0xf0e5cc],
+    [MID_X - 20, FLOOR2_Y - 14, D_WALL + 22, 11, 14, 0xd9a843],
+    [MID_X + 20, FLOOR2_Y - 14, D_WALL + 22, 11, 14, 0xd9a843],
+    [MID_X - 6, FLOOR2_Y - 12, D_WALL + 22, 11, 10, 0xf0e5cc],
+    [MID_X + 6, FLOOR2_Y - 12, D_WALL + 22, 11, 10, 0xf0e5cc],
     // 2 Front S2 oriel window awnings
     [52, FLOOR2_Y + 34, D_WALL + 4, 16, 12, 0xb85838],
     [148, FLOOR2_Y + 34, D_WALL + 4, 16, 12, 0xb85838],
@@ -616,6 +616,30 @@ function _buildRoomKitBase(id, ctx = {}) {
     [B + 4, FLOOR2_Y + 34, 52, 14, 14, 0xd9a843],
     [B + 4, FLOOR2_Y + 34, 132, 14, 14, 0xb85838],
   ]) {
+    const topY = Math.round(cy + ch * 0.5);
+    const halfW = Math.ceil(cw * 0.5);
+    // Add carved timber valance trim, brass finials & mounting brackets for relief/fold framing
+    if (cz >= D_WALL && cz <= D_WALL + 22) {
+      const barZ0 = cz >= D_WALL + 18 ? D_WALL + 18 : D_WALL;
+      g.box(cx - halfW - 1, topY - 1, barZ0, cx + halfW + 1, topY, cz, PALETTE.oakDark);
+      for (const px of [cx - halfW + 1, cx - 2, cx, cx + 2, cx + halfW - 1]) {
+        g.box(px, topY, cz, px, topY, cz, PALETTE.wheatGold);
+      }
+      if (cz <= D_WALL + 8) {
+        // Subtle lower timber fold/louver shadow trim flanking upper facade awnings
+        g.box(cx - halfW - 1, Math.round(cy - ch * 0.5), D_WALL + 1, cx - halfW, topY - 1, D_WALL + 2, PALETTE.oakMid);
+        g.box(cx + halfW, Math.round(cy - ch * 0.5), D_WALL + 1, cx + halfW + 1, topY - 1, D_WALL + 2, PALETTE.oakMid);
+      }
+    } else if (cz < C) {
+      g.box(cx - halfW - 1, topY - 1, cz, cx + halfW + 1, topY + 1, C, PALETTE.oakDark);
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.wheatGold);
+    } else if (cx < A) {
+      g.box(cx, topY - 1, cz - halfW - 1, A, topY + 1, cz + halfW + 1, PALETTE.oakDark);
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.wheatGold);
+    } else if (cx > B) {
+      g.box(B, topY - 1, cz - halfW - 1, cx, topY + 1, cz + halfW + 1, PALETTE.oakDark);
+      g.box(cx, topY, cz, cx, topY, cz, PALETTE.wheatGold);
+    }
     clothRecords.push({
       x: cx,
       y: cy,

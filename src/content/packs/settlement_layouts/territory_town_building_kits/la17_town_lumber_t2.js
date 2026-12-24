@@ -225,14 +225,14 @@ function buildSawmillWindow(g, face, wallPos, centerU, yBot, halfW, height, P, p
     panes.push({
       gx: centerU,
       gy: (yBot + yTop) * 0.5,
-      gz: wallPos - dir * 1.5,
+      gz: wallPos + dir * 1.5,
       rot: [0, dir > 0 ? 0 : Math.PI, 0],
       size: [+(((halfW * 2) - 2) * VS).toFixed(4), +((height - 2) * VS).toFixed(4)],
       tint,
     });
   } else {
     panes.push({
-      gx: wallPos - dir * 1.5,
+      gx: wallPos + dir * 1.5,
       gy: (yBot + yTop) * 0.5,
       gz: centerU,
       rot: [0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
@@ -560,9 +560,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   buildSawmillWindow(g, 'left', a, zMid, PLATE + 8, 8, 20, P, panes, 0xf4e3b0);
 
   // Forestry guild banners & canvas sawdust curtains (clothParts)
+  for (const bx of [mid - 44, mid + 44]) {
+    g.box(bx - 5, canY - 2, deckZ1 - 2, bx + 5, canY - 2, deckZ1 - 2, P.oakDark);
+  }
   clothRaw.push(
-    { gx: mid - 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
-    { gx: mid + 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
+    { gx: mid - 44, gy: canY - 11, gz: deckZ1 - 1.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
+    { gx: mid + 44, gy: canY - 11, gz: deckZ1 - 1.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
     { gx: mid - 24, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.58, 1.3], tint: 0x355c3c },
     { gx: mid + 24, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.58, 1.3], tint: 0xd4a442 },
     { gx: b + 3.5, gy: FLOOR2_Y - 10, gz: zMid - 20, rot: [0, Math.PI * 0.5, 0], size: [0.58, 1.3], tint: 0x355c3c },

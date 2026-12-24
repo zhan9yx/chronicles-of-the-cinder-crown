@@ -121,6 +121,20 @@ pub struct CampaignReconciliationReceipt {
     pub peace_supply_restored_polities: Vec<String>,
 }
 
+/// Deterministic record linking a completed or failed quest arc to regional campaign state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampaignArcOutcome {
+    pub idempotency_key: String,
+    pub quest_id: String,
+    pub region_id: String,
+    pub ending_id: String,
+    #[serde(default)]
+    pub polity_id: Option<String>,
+    #[serde(default)]
+    pub standing_delta: i32,
+    pub resolved_tick: u64,
+}
+
 /// Cross-region campaign coordinator enforcing single-pass capture claims across
 /// active and dormant regions so waking a dormant region NEVER double-captures
 /// or double-awards any tile.
@@ -131,6 +145,9 @@ pub struct CampaignEngine {
     /// Guarantees single-pass settlement even when a dormant region wakes and replays.
     settled_captures: BTreeSet<(String, u64, String)>,
     annexation_history: Vec<AnnexationRecord>,
+    /// Idempotent quest/campaign arc resolution ledger indexed by `idempotency_key`.
+    #[serde(default)]
+    quest_arc_outcomes: BTreeMap<String, CampaignArcOutcome>,
 }
 
 impl CampaignEngine {
@@ -361,5 +378,41 @@ impl CampaignEngine {
     /// Read-only view of the annexation history.
     pub fn annexation_history(&self) -> &[AnnexationRecord] {
         &self.annexation_history
+    }
+
+    /// Check whether a campaign region is registered.
+    pub fn has_region(&self, region_id: &str) -> bool {
+        self.regions.contains_key(region_id)
+    }
+
+    /// Record a quest/campaign arc outcome idempotently by `outcome.idempotency_key`.
+    /// Returns `Ok(true)` if newly recorded, `Ok(false)` on duplicate replay.
+    pub fn record_quest_campaign_outcome(
+        &mut self,
+        outcome: CampaignArcOutcome,
+    ) -> Result<bool, CampaignError> {
+        if outcome.idempotency_key.trim().is_empty() {
+            return Err(CampaignError::EmptyIdentifier("idempotency_key"));
+        }
+        if outcome.quest_id.trim().is_empty() {
+            return Err(CampaignError::EmptyIdentifier("quest_id"));
+        }
+        if outcome.region_id.trim().is_empty() {
+            return Err(CampaignError::EmptyIdentifier("region_id"));
+        }
+        if self
+            .quest_arc_outcomes
+            .contains_key(&outcome.idempotency_key)
+        {
+            return Ok(false);
+        }
+        self.quest_arc_outcomes
+            .insert(outcome.idempotency_key.clone(), outcome);
+        Ok(true)
+    }
+
+    /// Read-only view of all recorded campaign quest arc outcomes.
+    pub fn quest_arc_outcomes(&self) -> &BTreeMap<String, CampaignArcOutcome> {
+        &self.quest_arc_outcomes
     }
 }

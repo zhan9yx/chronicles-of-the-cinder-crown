@@ -754,6 +754,43 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const glassSpecs = [];
   buildCatfolkCanopyHouse(g, pal, glassSpecs);
 
+  // Guarantee zero solid occlusion inside each canopy-house window glass opening
+  for (const gs of glassSpecs) {
+    const hw = Math.max(1, Math.floor(gs.wCells * 0.48));
+    const hh = Math.max(1, Math.floor(gs.hCells * 0.48));
+    const gx = Math.round(gs.cellX);
+    const gy = Math.round(gs.cellY);
+    const gz = Math.round(gs.cellZ);
+    if (gs.axis === 'x') g.clearBox(gx - 2, gy - hh, gz - hw, gx + 2, gy + hh, gz + hw);
+    else g.clearBox(gx - hw, gy - hh, gz - 2, gx + hw, gy + hh, gz + 2);
+  }
+
+  // Anchor all 12 canopy/banner top pin lines with compact timber crossbars & brass pegs
+  const clothSpecs = [
+    [MID - 13, FLOOR2 + 12, D + 25, 0.75, 1.9],
+    [MID + 13, FLOOR2 + 12, D + 25, 0.75, 1.9],
+    [A + 10, PLATE - 14, D + 14, 1.0, 1.5],
+    [B - 10, PLATE - 14, D + 14, 1.0, 1.5],
+    [A - 12, PLATE - 14, C + 20, 0.9, 1.8],
+    [A - 12, PLATE - 14, MID_Z, 0.9, 1.8],
+    [A - 12, PLATE - 14, D - 20, 0.9, 1.8],
+    [B + 12, PLATE - 14, C + 20, 0.9, 1.8],
+    [B + 12, PLATE - 14, MID_Z, 0.9, 1.8],
+    [B + 12, PLATE - 14, D - 20, 0.9, 1.8],
+    [MID - 24, PLATE - 14, C - 12, 0.85, 1.8],
+    [MID + 24, PLATE - 14, C - 12, 0.85, 1.8],
+  ];
+  for (const [cx, cy, cz, w, h] of clothSpecs) {
+    const pinY = Math.round(cy + (h * 0.5) / VS);
+    for (const t of [-0.4, 0, 0.4]) {
+      const px = Math.round(cx + (t * w) / VS);
+      if (px >= 1 && px < GRID_W - 1 && pinY >= 1 && pinY < GRID_H - 1 && cz >= 1 && cz < GRID_D - 1) {
+        g.box(px - 1, pinY - 1, cz - 1, px + 1, pinY + 1, cz + 1, pal.barkLog);
+        g.box(px, pinY, cz, px, pinY, cz, pal.brass);
+      }
+    }
+  }
+
   const mapper = makeGridMapper(g);
   const hw = +(mapper.sizeW * 0.5).toFixed(4);
   const hd = +(mapper.sizeD * 0.5).toFixed(4);
@@ -790,7 +827,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const clothParts = Object.freeze([
     // Front projecting canopy walkway & 2F eaves sun drapes (4)
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 25)]),
+      position: Object.freeze([mapper.toX(MID - 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 20)]),
       size: Object.freeze([0.75, 1.9]),
       tint: 0xd9962c,
       pin: 'top',
@@ -798,7 +835,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 0.1,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 25)]),
+      position: Object.freeze([mapper.toX(MID + 13), mapper.toY(FLOOR2 + 12), mapper.toZ(D + 20)]),
       size: Object.freeze([0.75, 1.9]),
       tint: 0xb84034,
       pin: 'top',
@@ -806,7 +843,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(A + 10), mapper.toY(PLATE - 14), mapper.toZ(D + 14)]),
+      position: Object.freeze([mapper.toX(A + 10), mapper.toY(PLATE - 14), mapper.toZ(D + 9)]),
       size: Object.freeze([1.0, 1.5]),
       tint: 0x2c6e49,
       pin: 'top',
@@ -814,7 +851,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B - 10), mapper.toY(PLATE - 14), mapper.toZ(D + 14)]),
+      position: Object.freeze([mapper.toX(B - 10), mapper.toY(PLATE - 14), mapper.toZ(D + 9)]),
       size: Object.freeze([1.0, 1.5]),
       tint: 0x2d7e82,
       pin: 'top',
@@ -873,7 +910,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     }),
     // Rear gallery Catfolk tassel banners (2)
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(C - 12)]),
+      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(C - 8)]),
       size: Object.freeze([0.85, 1.8]),
       tint: 0x2c6e49,
       pin: 'top',
@@ -881,7 +918,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       phase: 0.7,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(C - 12)]),
+      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(C - 8)]),
       size: Object.freeze([0.85, 1.8]),
       tint: 0xd9962c,
       pin: 'top',

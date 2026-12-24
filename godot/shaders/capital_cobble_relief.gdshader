@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
 
 #include "res://shaders/seed_regional_material.gdshaderinc"
+#include "res://shaders/seed_voxel_response.gdshaderinc"
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
+#include "res://shaders/seed_surface_array.gdshaderinc"
 
 // WP-060-G + Reusable Multi-Zone Road/Pavement Library:
 // Linear-Space Procedural Capital Cobblestone, Multi-Zone Road/Pavement & Retaining-Wall Masonry Shader
@@ -59,6 +61,11 @@ varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 varying vec4 v_vert_color;
 varying vec2 v_tag_uv;
+varying vec4 v_custom0;
+varying vec2 v_road_sd;
+varying flat int v_surface_zone_id;
+varying flat int v_road_grade_id;
+varying flat vec2 v_kit_layers;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -328,6 +335,11 @@ void vertex() {
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_vert_color = COLOR;
 	v_tag_uv = UV;
+	v_custom0 = CUSTOM0;
+	v_road_sd = CUSTOM2.xy;
+	v_surface_zone_id = int(floor(CUSTOM2.z + 0.5));
+	v_road_grade_id = int(floor(CUSTOM2.w + 0.5));
+	v_kit_layers = UV2;
 }
 
 void fragment() {
@@ -429,7 +441,81 @@ void fragment() {
 
 	vec3 albedo = base_albedo;
 
-	if (is_top_surface) {
+	// =========================================================================
+	// M1-07 UNIFIED NATIVE Texture2DArray PATH (Layout v2 CUSTOM2/UV2 + v1 map)
+	// Completely eliminates the conflicting random-rotated 0.64m world-space
+	// procedural cobble overlay whenever `use_surface_array` is enabled.
+	// =========================================================================
+	bool surface_array_done = false;
+	float final_ao_out = 1.0;
+	float final_ao_light_affect = 0.22;
+	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
+		float eff_waterline_sa = max(waterline_height_m, v07_ground_waterline_y_m);
+		float shore_wet_sa = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_sa, 0.0)))
+			* weathering_strength * ((v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8) ? 1.0 : 0.0);
+		float local_wet_sa = clamp(max(clamp(v_custom0.y, 0.0, 1.0), shore_wet_sa * 0.72), 0.0, 1.0);
+		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
+			v_world_pos,
+			wn,
+			cam_dist,
+			v_road_sd,
+			v_surface_zone_id,
+			v_road_grade_id,
+			v_kit_layers,
+			v_vert_color,
+			local_wet_sa,
+			wetness_global,
+			geo_macro,
+			regional_style_preset,
+			regional_harmony_strength,
+			v07_ground_ao_strength,
+			v07_ground_ao_light_affect
+		);
+		NORMAL = normalize((VIEW_MATRIX * vec4(sa_res.world_normal, 0.0)).xyz);
+		albedo = sa_res.albedo;
+		rough = sa_res.roughness;
+		metal = sa_res.metallic;
+		spec = sa_res.specular;
+		final_ao_out = sa_res.ao;
+		final_ao_light_affect = sa_res.ao_light_affect;
+		clearcoat_val = sa_res.clearcoat;
+		clearcoat_rough = sa_res.clearcoat_roughness;
+		surface_array_done = true;
+	} else if (seed_sa_is_v1_array_active()) {
+		int cap_kit = seed_sa_map_capital_v1_kit(mat_id, role);
+		int cap_zone = (mat_id == 6 && is_top_surface) ? SEED_SA_ZONE_PLAZA : SEED_SA_ZONE_NATURAL;
+		float eff_waterline_v1 = max(waterline_height_m, v07_ground_waterline_y_m);
+		float shore_wet_v1 = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_v1, 0.0)))
+			* weathering_strength * ((mat_id == 1 || mat_id == 8) ? 1.0 : 0.0);
+		vec4 v1_tint = vec4(1.0, 1.0, 1.0, 0.0);
+		SeedSurfaceArrayResult v1_res = seed_sa_evaluate_v2(
+			v_world_pos,
+			wn,
+			cam_dist,
+			vec2(0.0),
+			cap_zone,
+			0,
+			vec2(float(cap_kit), float(cap_kit)),
+			v1_tint,
+			clamp(shore_wet_v1 * 0.72, 0.0, 1.0),
+			wetness_global,
+			geo_macro,
+			regional_style_preset,
+			regional_harmony_strength,
+			v07_ground_ao_strength,
+			v07_ground_ao_light_affect
+		);
+		NORMAL = normalize((VIEW_MATRIX * vec4(v1_res.world_normal, 0.0)).xyz);
+		albedo = v1_res.albedo;
+		rough = v1_res.roughness;
+		metal = v1_res.metallic;
+		spec = v1_res.specular;
+		final_ao_out = v1_res.ao;
+		final_ao_light_affect = v1_res.ao_light_affect;
+		clearcoat_val = v1_res.clearcoat;
+		clearcoat_rough = v1_res.clearcoat_roughness;
+		surface_array_done = true;
+	} else if (is_top_surface) {
 		bool explicit_pattern = (v07_ground_pavement_pattern >= 0 && v07_ground_pavement_pattern <= 5);
 		bool is_grate = (!explicit_pattern) && (mat_id == 10 || role > 0.90);
 		bool is_curb_or_stair = (!explicit_pattern) && (!is_grate) && (mat_id == 9 || (role >= 0.45 && role <= 0.85));
@@ -876,18 +962,23 @@ void fragment() {
 		ao_val = seed_gnd_eval_separate_proc_ao(eff_wall_seam, w_soot * 0.42 * weathering_strength, 1.0, 1.0);
 	}
 
-	// Regional value harmony so plazas & retaining walls match GLB buildings seamlessly
-	albedo = seed_regional_apply_value_harmony(albedo, regional_style_preset, regional_harmony_strength * 0.65);
+	if (!surface_array_done) {
+		// Regional value harmony so plazas & retaining walls match GLB buildings seamlessly
+		albedo = seed_regional_apply_value_harmony(albedo, regional_style_preset, regional_harmony_strength * 0.65);
 
-	// Strictly separate single-pass contact AO (never double-multiplied into ALBEDO!)
-	vec2 ao_cal = seed_calibrate_single_pass_ao(1.0, ao_val, v07_ground_ao_strength);
-	float final_ao_light_affect = min(ao_cal.y, v07_ground_ao_light_affect);
+		// Strictly separate single-pass contact AO (never double-multiplied into ALBEDO!)
+		vec2 ao_cal = seed_calibrate_single_pass_ao(1.0, ao_val, v07_ground_ao_strength);
+		final_ao_out = ao_cal.x;
+		final_ao_light_affect = min(ao_cal.y, v07_ground_ao_light_affect);
+	}
 
 	ALBEDO = clamp(albedo, vec3(0.004), vec3(0.95));
-	ROUGHNESS = clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.94);
+	ROUGHNESS = surface_array_done
+		? clamp(rough, 0.05, 0.94)
+		: clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.94);
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = clamp(spec, 0.0, 0.96);
-	AO = clamp(ao_cal.x, 0.22, 1.0);
+	AO = clamp(final_ao_out, 0.22, 1.0);
 	AO_LIGHT_AFFECT = final_ao_light_affect;
 	CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);
 	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);

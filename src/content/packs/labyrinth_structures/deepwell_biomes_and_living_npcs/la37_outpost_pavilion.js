@@ -201,12 +201,12 @@ function buildPavilionWindow(g, { face, plane, centerU, y0, halfW, height, paneR
     g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), MAT.timberDark);
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, MAT.timberDark);
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, MAT.timberDark);
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), MAT.timberWarm);
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), MAT.timberWarm);
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * 1, MAT.timberWarm);
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * 1, MAT.timberWarm);
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
-      z: plane + outDir * (proj - 1),
+      z: plane + outDir * (proj + 0.2),
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
@@ -220,10 +220,10 @@ function buildPavilionWindow(g, { face, plane, centerU, y0, halfW, height, paneR
     g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, MAT.timberDark);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, MAT.timberDark);
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, MAT.timberDark);
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, MAT.timberWarm);
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, MAT.timberWarm);
+    g.box(plane, y0, centerU, plane + outDir * 1, y1, centerU, MAT.timberWarm);
+    g.box(plane, midY, centerU - halfW, plane + outDir * 1, midY, centerU + halfW, MAT.timberWarm);
     paneRecords.push({
-      x: plane + outDir * (proj - 1),
+      x: plane + outDir * (proj + 0.2),
       y: (y0 + y1) * 0.5,
       z: centerU,
       w: +((halfW * 2 - 1) * VS).toFixed(4),
@@ -453,10 +453,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 7. Outpost Expedition Squad Flags & Windbreak/Sunshade Canvas Curtains (16 clothParts >= 12, pin: 'top')
   for (const [cx, cy, cz, clothW, clothH, tint] of [
     // 8 Windbreak/sunshade heavy canvas curtains under the 4 broad pavilion eaves
-    [A + 20, PLATE - 14, D_WALL + 8, 16, 20, 0x8f7d5b],
-    [B - 20, PLATE - 14, D_WALL + 8, 16, 20, 0x8f7d5b],
-    [A + 20, PLATE - 14, C - 8, 16, 20, 0x8f7d5b],
-    [B - 20, PLATE - 14, C - 8, 16, 20, 0x8f7d5b],
+    [A + 20, PLATE - 14, D_WALL + 5, 16, 20, 0x8f7d5b],
+    [B - 20, PLATE - 14, D_WALL + 5, 16, 20, 0x8f7d5b],
+    [A + 20, PLATE - 14, C - 5, 16, 20, 0x8f7d5b],
+    [B - 20, PLATE - 14, C - 5, 16, 20, 0x8f7d5b],
     [A - 8, PLATE - 14, C + 20, 16, 20, 0x4b5f4a],
     [A - 8, PLATE - 14, D_WALL - 20, 16, 20, 0x4b5f4a],
     [B + 8, PLATE - 14, C + 20, 16, 20, 0x4b5f4a],

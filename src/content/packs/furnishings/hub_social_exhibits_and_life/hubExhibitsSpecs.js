@@ -1077,6 +1077,7 @@ export const HUB_SOCIAL_EXHIBIT_SPECS = Object.freeze([
 
   Object.freeze({
     id: 'c9_exh_caravan_sample_wagon',
+    category: 'vessel',
     name: '货样陈列车',
     nameEn: 'Caravan Sample Display Handcart',
     lore:
