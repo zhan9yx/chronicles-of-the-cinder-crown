@@ -2,6 +2,13 @@
 
 ## 0. Subagent 唯一入口路由与拓展反馈规范
 
+**2026-12-24 存量微批次极致精修铁律（生物与服装暂缓扩量）**：
+
+- **暂缓扩量，先精修存量**：生物与服装暂停或放缓净新增。优先对全库存量 `408` 只生物（`creature` + `fauna` + `pet`，几何建模 + 全动作细粒度抽帧与物种匹配）和 `287` 件服装（NPC / 主角穿身贴合度，消除松垮空隙与拟合退化）做微批次深度打磨。波次真源为 [`data/asset_standards/deep_polish_waves_v1.json`](../data/asset_standards/deep_polish_waves_v1.json)（`CREATURE-DEEP-QA-W01..W17`、`NPC-GARMENT-FIT-QA-W01..W12`，由 `node scripts/cloud/generate-deep-polish-waves.mjs` 确定性生成）。先后顺序：蹄类（马、鹿、驴的头颈衔接与蹄部）→ 厚足巨兽（猛犸、犀牛、熊的柱状足垫）→ 精灵、树精等妖精类人形。哥布林与巨人是用户认可的质量下限，返工绝不能让它们退步。
+- **强制微批次上限**：QA 单波约 `24` 件，最多 `10` 路真子代理并行，**每个子代理只查 2–3 件**。生物必跑 `node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions --frames 8 --anatomy-closeups --out-dir <dir>`，服装必跑 `node scripts/engineering/render-garment-fit-sheet.mjs --entry <id> --out <png> --json-out <json> --races human_male,human_female,elf_female,catfolk_male`，逐帧识图，并对照 `summary.json` 的 `overallAuditPriority` 与拟合 JSON 的 `overallFitVerdict`。Builder 按 QA 微波次返工队列推进，**每个子代理只精修 1–2 件**；交付前用同一工具自检复验通过，并且零拟合退化：`node scripts/export/wardrobe/compile-wardrobe-index.mjs --mode legacy` + `node scripts/export/wardrobe/bake-runtime-wardrobe.mjs` + `node scripts/engineering/check-wardrobe-motion.mjs --summary`，逐件比对改动前后的准入种族对与 runtime `pairs`，有退化就留在原版本返工。
+- **白板连续接力，严禁中途询问**：QA 与 Builder 严格按白板自动串联下一波，绝不停下来问用户是否继续。
+- 同步落盘于 [`CLAUDE.md`](../CLAUDE.md) §8 与 [`AGENTS.md`](../AGENTS.md) §6。
+
 2026-12-23 新增收件入口。全部资产按[全品类通过与接入标准](architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)分别验证制作证据与真实接线。可穿戴件另读[英雄素体与分骨穿衣标准](architecture_research/HERO_WEARABLE_STANDARD.md)。候选包未通过两项检查前不得按正式入库计数。既有冻结、授权、写锁和视觉定版流程继续执行。
 
 所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
@@ -23,6 +30,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **存量生物 / 服装微批次深度精修（2026-12-24 起优先于扩量）** | 本节上方铁律、[`deep_polish_waves_v1.json`](../data/asset_standards/deep_polish_waves_v1.json)、[Skill 11](voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)、[Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md)、[英雄素体与分骨穿衣标准](architecture_research/HERO_WEARABLE_STANDARD.md) | QA 每子代理 2–3 件只读出图；Builder 每子代理 1–2 件，只改波次内指定 ID 的 `sourceFile` | `render-creature-motion-filmstrip.mjs --all-actions --frames 8 --anatomy-closeups` 或 `render-garment-fit-sheet.mjs` 自检复验；服装另跑 legacy 编译 + bake + `check-wardrobe-motion.mjs --summary`，零准入退化 |
 | **统一资产标准、冻结门禁与 CI（WP-AC00..WP-AC31）** | [`registry.v1.json`](../data/asset_standards/registry.v1.json)、[Skill 21](voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md)、[Skill 22](voxel_v3_skills/22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md)、[Skill 23](voxel_v3_skills/23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md) | `data/asset_standards/*.v1.json`、`scripts/engineering/{check-asset-standard,plan-asset-checks,check-motion-quality,check-asset-quality-regression}.mjs`、`.github/workflows/asset-standard.yml` | `check-asset-standard.mjs --self-check`、`plan-asset-checks.mjs`、`compile-motion-program.mjs --check`、`tests/asset-standard-integration.test.js` |
 | **云端批量资产 + Drive 白板 QA + 零 AI 合入发布** | [Skill 21](voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md)、[Skill 23](voxel_v3_skills/23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md)、[`whiteboard-cli.mjs`](../scripts/workflow/whiteboard-cli.mjs)、[`land-staged-assets.mjs`](../scripts/engineering/land-staged-assets.mjs) | 云端 `Session 2 / 4 / 5`（100% `Gemini Neon`）独立新模块 + `Session QA` 白板验签；本地零改动已有 tracked 文件，仅经 `land-staged-assets` 合入 | 云端离线多角度出图 + 识图原地修复、Drive 白板签收、`npm run asset:land-publish`、`npm run showcase:sync`、carry-forward `gh-pages` |
 | **Turn 24+ 方案 C+（Godot 4.7 + Rust 内核，本地 Neon XHigh）** | [C+ 总蓝图](architecture_research/12_astra_godot_seed_master_blueprint.md)、[M1 已发快照](architecture_research/session0_m1_dispatched_snapshot.md)、[试点主城决策简报](city_bibles/pilot/decisions_and_blueprint_notes.md) | 仅按工作包精确 `writePaths` 由本地 Neon XHigh subagents 在隔离 `share` worktree 并行实施（`Session 0` 已退役） | 写锁差集、`node --test`、`cargo test`、`godot --headless`（强制无头红线）；主城白盒须先过用户视觉审图门 |

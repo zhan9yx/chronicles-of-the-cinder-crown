@@ -20,6 +20,7 @@
 1. **唯一总控入口**：[`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md)（查 `§0 路由表` 确认写锁、负载上限、必读 Skill 与验收门禁）。
 2. **核心任务分流**：
    - **大建筑精雕 / 常规体素精细化（Session 2）** → `docs/PRODUCTION_WORKFLOW.md` → `docs/voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md` + `15_LARGE_BUILDING_DETAIL_AND_REVIEW.md` + `18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md`（每席严守 `production-load.mjs` 负载上限）。
+   - **存量生物 / 服装微批次深度精修（2026-12-24 起优先于扩量）** → `CLAUDE.md` §8 + `data/asset_standards/deep_polish_waves_v1.json`（生物跑 `render-creature-motion-filmstrip.mjs --all-actions --frames 8 --anatomy-closeups`，服装跑 `render-garment-fit-sheet.mjs`）。
    - **独立生物专场（30 族基础生物与变体）** → `docs/PRODUCTION_WORKFLOW.md` → `docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md` + `11` / `12` / `13` / `14`（先查已有 22 族实模与 `FamilyCatalog`，禁换色凑物种）。
    - **原子构件与交互拆件专波** → `docs/PRODUCTION_WORKFLOW.md` → `docs/voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md` + `18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md`（空架与物品解耦，只交纯数据 `atomicSpec`）。
    - **剧情创作（先短篇小说，过审后再拆任务）** →
@@ -150,3 +151,11 @@ Applies to ALL Web showcase frontend pages (`src/dev/**`, `src/ui/**`, `*.html`)
 - **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.** Do not clutter controls, cards, headers, or HUD clusters with redundant eyebrows, sub-labels, helper paragraphs, or verbose tooltips when visual hierarchy, alignment, grouping, and spacing communicate intent directly.
 - **Avoid using mono font in UI.** Do NOT use `monospace` / `ui-monospace` / fixed-width fonts in player-facing or showcase UI (use `--cc-display` serif headings and `--cc-copy` sans-serif UI typography, or proportional Godot theme fonts; monospace is restricted strictly to hidden developer debug/code surfaces).
 - Mirrored in [`AGENTS.md`](AGENTS.md) §5, [`docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md`](docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md) §1.1, and [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md).
+
+---
+
+## 8. 2026-12-24 存量微批次极致精修铁律（生物与服装暂缓扩量）
+- **暂缓扩量，先精修存量**：生物与服装暂停或放缓净新增。优先对全库存量 `408` 只生物（`creature` + `fauna` + `pet`，几何建模 + 全动作细粒度抽帧与物种匹配）和 `287` 件服装（NPC / 主角穿身贴合度，消除松垮空隙与拟合退化）做微批次深度打磨。波次真源为 [`data/asset_standards/deep_polish_waves_v1.json`](data/asset_standards/deep_polish_waves_v1.json)（`CREATURE-DEEP-QA-W01..W17`、`NPC-GARMENT-FIT-QA-W01..W12`，由 `node scripts/cloud/generate-deep-polish-waves.mjs` 确定性生成）。先后顺序：蹄类（马、鹿、驴的头颈衔接与蹄部）→ 厚足巨兽（猛犸、犀牛、熊的柱状足垫）→ 精灵、树精等妖精类人形。哥布林与巨人是用户认可的质量下限，返工绝不能让它们退步。
+- **强制微批次上限**：QA 单波约 `24` 件，最多 `10` 路真子代理并行，**每个子代理只查 2–3 件**。生物必跑 `node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions --frames 8 --anatomy-closeups --out-dir <dir>`，服装必跑 `node scripts/engineering/render-garment-fit-sheet.mjs --entry <id> --out <png> --json-out <json> --races human_male,human_female,elf_female,catfolk_male`，逐帧识图，并对照 `summary.json` 的 `overallAuditPriority` 与拟合 JSON 的 `overallFitVerdict`。Builder 按 QA 微波次返工队列推进，**每个子代理只精修 1–2 件**；交付前用同一工具自检复验通过，并且零拟合退化：`node scripts/export/wardrobe/compile-wardrobe-index.mjs --mode legacy` + `node scripts/export/wardrobe/bake-runtime-wardrobe.mjs` + `node scripts/engineering/check-wardrobe-motion.mjs --summary`，逐件比对改动前后的准入种族对与 runtime `pairs`，有退化就留在原版本返工。
+- **白板连续接力，严禁中途询问**：QA 与 Builder 严格按白板自动串联下一波，绝不停下来问用户是否继续。
+- 同步落盘于 [`AGENTS.md`](AGENTS.md) §6 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) §0。

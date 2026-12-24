@@ -29,10 +29,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
 import { Matrix4, Vector3 } from 'three';
 
 import { ensureHeadlessThreeRuntime, loadEnabledCatalogMap } from './check-motion-quality.mjs';
+import {
+  FilmstripRasterizer,
+  blitPanel,
+  drawBadge,
+  drawLine,
+  drawText,
+  encodePngRgba,
+  fillRect,
+  fitCameraToBounds,
+  projectToPanel,
+} from './lib/qa-raster.mjs';
+import { classifyCreatureClade, detectSpeciesActionMismatches } from './lib/creature-clade.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,6 +90,7 @@ const SPECIAL_ACTION_PRIORITY = [
 let cachedCatalog = null;
 let cachedProgramV2 = null;
 let cachedRuntimeMods = null;
+let cachedFallbackEntries = null;
 
 function patchExtraThreeMethods(THREE) {
   const V3 = THREE?.Vector3?.prototype;
@@ -144,6 +156,7 @@ async function getSharedDeps() {
       MotionStageV2: stageMod.MotionStageV2,
       PRESENTATION_MODES: stageMod.PRESENTATION_MODES,
       previewTiming: timingMod.previewTiming,
+      previewClips: timingMod.previewClips,
       ShowcaseAnatomicalStabilizer: extMod.ShowcaseAnatomicalStabilizer,
       ShowcaseSoftIkRig: softIkMod.ShowcaseSoftIkRig,
     };
@@ -153,6 +166,28 @@ async function getSharedDeps() {
     programV2: cachedProgramV2,
     ...cachedRuntimeMods,
   };
+}
+
+/**
+ * World-routed catalog entry first; entries outside the world route (for example the
+ * race facial rigs) fall back to their enabled pack descriptor so every registry
+ * creature can be filmed.
+ */
+async function resolveCatalogEntry(deps, entryId) {
+  const hit = deps.catalog.get(entryId);
+  if (hit) return hit;
+  if (!cachedFallbackEntries) {
+    cachedFallbackEntries = new Map();
+    const { packSources, readDescriptor } = await import('../../src/core/asset_runtime/PackSources.js');
+    for (const record of packSources()) {
+      if (record.enabled === false) continue;
+      const desc = await readDescriptor(record);
+      for (const entry of desc.entries || []) {
+        if (!cachedFallbackEntries.has(entry.id)) cachedFallbackEntries.set(entry.id, { ...entry, packId: desc.packId, domain: desc.domain });
+      }
+    }
+  }
+  return cachedFallbackEntries.get(entryId) || null;
 }
 
 function hydrateThreeSceneGroup(rawRoot, THREE) {
@@ -381,7 +416,7 @@ function snapshotSceneState(rootNode) {
           boneBounds.set(activeBone, bb);
         }
       }
-      const trackSamples = activeBone && /^(pelvis|torso|chest|abdomen|body|leg_.*_upper|foot_|paw_|hoof_)/.test(activeBone);
+      const trackSamples = activeBone && /^(pelvis|torso|chest|abdomen|body|leg_.*_upper|foot_|paw_|hoof_|head|neck|skull|jaw)/.test(activeBone);
       let sampleList = null;
       if (trackSamples) {
         sampleList = boneProximalPts.get(activeBone);
@@ -852,10 +887,22 @@ function createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode) {
   let stabilizer = null;
   let softIkRig = null;
 
+  const hookFailures = [];
+  // Showcase hooks measure the scene with three's Box3; avatar scenes built from
+  // plain geometry records cannot be measured, so those run without the hook.
+  const guard = (label, make) => {
+    try {
+      return make();
+    } catch (err) {
+      hookFailures.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  };
+
   if (mode !== 'legacy' && programV2) {
-    stabilizer = new ShowcaseAnatomicalStabilizer(rootGroup, subject);
-    softIkRig = new ShowcaseSoftIkRig(rootGroup, subject);
-    stageV2 = new MotionStageV2({
+    stabilizer = guard('stabilizer', () => new ShowcaseAnatomicalStabilizer(rootGroup, subject));
+    softIkRig = guard('softIk', () => new ShowcaseSoftIkRig(rootGroup, subject));
+    stageV2 = guard('motionStageV2', () => new MotionStageV2({
       program: programV2,
       rootGroup,
       handle,
@@ -865,7 +912,7 @@ function createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode) {
       initialClip: 'idle',
       paused: false,
       legacyHooks: { stabilizer, softIkRig, crossfader: null, cueDriver: null },
-    });
+    }));
   }
 
   let activeClip = 'idle';
@@ -894,14 +941,26 @@ function createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode) {
         if (route === 'v2') continue;
       }
       if (typeof handle.animate === 'function') {
-        const timing = previewTiming(handle, activeClip, clipTime, undefined, { allowPreviewGauge: false });
-        const actionElapsed = /^(attack|hit_|stagger|death)/.test(activeClip)
-          ? clipTime
-          : timing?.actionElapsed;
-        handle.animate(clipTime, activeClip, { ...timing, actionElapsed, distance: 5 });
+        // Same three call shapes as assetViewerApp's legacy tick.
+        if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') {
+          handle.animate(activeClip, clipTime);
+        } else if (handle.nativePreview) {
+          const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(activeClip);
+          const nativeTiming = previewTiming(handle, activeClip, clipTime, undefined);
+          const actionElapsed = Number.isFinite(nativeTiming?.actionElapsed)
+            ? nativeTiming.actionElapsed
+            : once ? clipTime % 1.55 : clipTime;
+          handle.animate(clipTime, activeClip, { actionElapsed, distanceM: 5, hour: 12 });
+        } else {
+          const timing = previewTiming(handle, activeClip, clipTime, undefined, { allowPreviewGauge: false });
+          const actionElapsed = /^(attack|hit_|stagger|death)/.test(activeClip)
+            ? clipTime
+            : timing?.actionElapsed;
+          handle.animate(clipTime, activeClip, { ...timing, actionElapsed, distance: 5 });
+        }
         syncPose();
-        if (stabilizer) stabilizer.stabilize(activeClip, STEP_DT, clipTime);
-        if (softIkRig) softIkRig.applySoftIk(rootGroup, clipTime, activeClip, STEP_DT, 0);
+        if (stabilizer && !guard('stabilize', () => (stabilizer.stabilize(activeClip, STEP_DT, clipTime), true))) stabilizer = null;
+        if (softIkRig && !guard('applySoftIk', () => (softIkRig.applySoftIk(rootGroup, clipTime, activeClip, STEP_DT, 0), true))) softIkRig = null;
       }
     }
     rootGroup?.updateMatrixWorld?.(true);
@@ -923,6 +982,7 @@ function createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode) {
       preset: handle?.motionFit?.preset || handle?.motionProfile?.preset || null,
       archetype: handle?.motionProfile?.archetype || handle?.archetype || null,
       stageV2Loaded: Boolean(stageV2 && diag?.programLoaded),
+      hookFailures: [...hookFailures],
     };
   };
 
@@ -968,7 +1028,7 @@ export async function analyzeAndCaptureCreature(entryId, options = {}) {
   const mode = options.mode || 'live';
   const lodLevel = Math.max(0, Math.min(2, Number(options.lod ?? 1) | 0));
   const deps = await getSharedDeps();
-  const entry = deps.catalog.get(entryId);
+  const entry = await resolveCatalogEntry(deps, entryId);
   if (!entry) {
     throw new Error(`Catalog entry not found: ${entryId}`);
   }
@@ -1231,612 +1291,6 @@ function round1(v) {
 }
 
 // ============================================================================
-// 6. Fast CPU Rasterizer with Fixed y=0 Ground Plane & Contact Shadow
-// ============================================================================
-
-function buildCameraBasis(azimuthDeg, elevationDeg) {
-  const az = (azimuthDeg * Math.PI) / 180;
-  const el = (elevationDeg * Math.PI) / 180;
-  const cosEl = Math.cos(el);
-  const toCamX = Math.sin(az) * cosEl;
-  const toCamY = Math.sin(el);
-  const toCamZ = Math.cos(az) * cosEl;
-  const fwdX = -toCamX, fwdY = -toCamY, fwdZ = -toCamZ;
-  let rx = -fwdZ, rz = fwdX;
-  const rLen = Math.hypot(rx, rz) || 1;
-  rx /= rLen; rz /= rLen;
-  const ux = -rz * fwdY;
-  const uy = rz * fwdX - rx * fwdZ;
-  const uz = rx * fwdY;
-  return {
-    toCam: [toCamX, toCamY, toCamZ],
-    fwd: [fwdX, fwdY, fwdZ],
-    right: [rx, 0, rz],
-    up: [ux, uy, uz],
-  };
-}
-
-function fitCameraToBounds(bounds, azimuthDeg, elevationDeg, options = {}) {
-  const fovDeg = options.fovDeg ?? 32;
-  const fill = options.fill ?? 0.78;
-  const tanHalf = Math.tan((fovDeg * Math.PI) / 360);
-  const basis = buildCameraBasis(azimuthDeg, elevationDeg);
-
-  // Include y=0 in bounds so ground line is always framed consistently
-  const minY = Math.min(bounds.minY, -0.02);
-  const maxY = Math.max(bounds.maxY, 0.2);
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (minY + maxY) * 0.5;
-  const cz = (bounds.minZ + bounds.maxZ) * 0.5;
-
-  const [rx, ry, rz] = basis.right;
-  const [ux, uy, uz] = basis.up;
-  const [tcx, tcy, tcz] = basis.toCam;
-  const invFillTan = 1 / (fill * tanHalf);
-
-  let dist = 0.08;
-  const xs = [bounds.minX, bounds.maxX];
-  const ys = [minY, maxY];
-  const zs = [bounds.minZ, bounds.maxZ];
-  for (let ix = 0; ix < 2; ix += 1) {
-    for (let iy = 0; iy < 2; iy += 1) {
-      for (let iz = 0; iz < 2; iz += 1) {
-        const dx = xs[ix] - cx;
-        const dy = ys[iy] - cy;
-        const dz = zs[iz] - cz;
-        const projR = Math.abs(dx * rx + dy * ry + dz * rz);
-        const projU = Math.abs(dx * ux + dy * uy + dz * uz);
-        const along = dx * tcx + dy * tcy + dz * tcz;
-        const need = along + Math.max(projR, projU) * invFillTan;
-        if (need > dist) dist = need;
-      }
-    }
-  }
-
-  return {
-    pos: [cx + tcx * dist, cy + tcy * dist, cz + tcz * dist],
-    target: [cx, cy, cz],
-    fwd: basis.fwd,
-    right: basis.right,
-    up: basis.up,
-    tanHalfFov: tanHalf,
-    near: Math.max(0.01, dist * 0.03),
-    dist,
-    azimuthDeg,
-    elevationDeg,
-  };
-}
-
-function buildFixedGroundShadowMap(mesh, sharedBounds, res = 48) {
-  const sizeX = Math.max(0.1, sharedBounds.maxX - sharedBounds.minX);
-  const sizeY = Math.max(0.1, sharedBounds.maxY - Math.min(0, sharedBounds.minY));
-  const sizeZ = Math.max(0.1, sharedBounds.maxZ - sharedBounds.minZ);
-  const pad = Math.max(sizeX, sizeZ) * 0.35 + 0.05;
-  const minX = sharedBounds.minX - pad;
-  const maxX = sharedBounds.maxX + pad;
-  const minZ = sharedBounds.minZ - pad;
-  const maxZ = sharedBounds.maxZ + pad;
-  const invSpanX = (res - 1) / (maxX - minX);
-  const invSpanZ = (res - 1) / (maxZ - minZ);
-  const groundY = 0.0; // Strictly locked to world y=0!
-
-  const grid = new Float32Array(res * res);
-  const { pos, idx } = mesh;
-  const heightScale = 1 / (sizeY * 0.55 + 1e-4);
-
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
-    const x0 = pos[a], y0 = pos[a + 1], z0 = pos[a + 2];
-    const x1 = pos[b], y1 = pos[b + 1], z1 = pos[b + 2];
-    const x2 = pos[c], y2 = pos[c + 1], z2 = pos[c + 2];
-    const avgY = (y0 + y1 + y2) * (1 / 3);
-    const weight = 0.25 + 0.75 / (1 + Math.max(0, avgY - groundY) * heightScale);
-    const gx0 = Math.max(0, Math.min(res - 1, Math.floor((Math.min(x0, x1, x2) - minX) * invSpanX)));
-    const gx1 = Math.max(0, Math.min(res - 1, Math.ceil((Math.max(x0, x1, x2) - minX) * invSpanX)));
-    const gz0 = Math.max(0, Math.min(res - 1, Math.floor((Math.min(z0, z1, z2) - minZ) * invSpanZ)));
-    const gz1 = Math.max(0, Math.min(res - 1, Math.ceil((Math.max(z0, z1, z2) - minZ) * invSpanZ)));
-    for (let gz = gz0; gz <= gz1; gz += 1) {
-      const row = gz * res;
-      for (let gx = gx0; gx <= gx1; gx += 1) {
-        if (weight > grid[row + gx]) grid[row + gx] = weight;
-      }
-    }
-  }
-
-  // Fast 1-pass separable blur
-  const tmp = new Float32Array(res * res);
-  const r = 2;
-  const inv = 1 / (r * 2 + 1);
-  for (let z = 0; z < res; z += 1) {
-    const row = z * res;
-    for (let x = 0; x < res; x += 1) {
-      let sum = 0;
-      for (let k = -r; k <= r; k += 1) sum += grid[row + Math.max(0, Math.min(res - 1, x + k))];
-      tmp[row + x] = sum * inv;
-    }
-  }
-  for (let x = 0; x < res; x += 1) {
-    for (let z = 0; z < res; z += 1) {
-      let sum = 0;
-      for (let k = -r; k <= r; k += 1) sum += tmp[Math.max(0, Math.min(res - 1, z + k)) * res + x];
-      grid[z * res + x] = sum * inv;
-    }
-  }
-
-  return { res, minX, maxX, minZ, maxZ, invSpanX, invSpanZ, grid, groundY };
-}
-
-function softTone(v) {
-  if (v <= 0) return 0;
-  if (v <= 0.92) return v;
-  return 0.92 + 0.08 * Math.tanh((v - 0.92) / 0.24);
-}
-
-class FilmstripRasterizer {
-  constructor(panelSize, ssaa = 2) {
-    this.panelSize = panelSize;
-    this.ssaa = ssaa;
-    this.rw = panelSize * ssaa;
-    this.rh = panelSize * ssaa;
-    this.fb = new Uint8Array(this.rw * this.rh * 4);
-    this.zBuf = new Float32Array(this.rw * this.rh);
-    this.outPanel = new Uint8Array(panelSize * panelSize * 4);
-  }
-
-  renderPanel(mesh, sharedBounds, camera) {
-    const { rw, rh, fb, zBuf } = this;
-    zBuf.fill(0);
-    const shadowMap = buildFixedGroundShadowMap(mesh, sharedBounds);
-    this._renderBackdropAndZeroFloor(camera, sharedBounds, shadowMap);
-    this._renderMesh(mesh, camera);
-    // In side view, draw a crisp horizontal y=0 reference axis hairline at z=0
-    if (Math.abs(camera.azimuthDeg - 90) < 1) {
-      this._drawGroundAxisLine(camera, sharedBounds);
-    }
-    return this._downsample();
-  }
-
-  _renderBackdropAndZeroFloor(camera, bounds, shadowMap) {
-    const { rw, rh, fb } = this;
-    const [cx, cy, cz] = camera.pos;
-    const [fx, fy, fz] = camera.fwd;
-    const [rx, , rz] = camera.right;
-    const [ux, uy, uz] = camera.up;
-    const tanH = camera.tanHalfFov;
-    const groundY = 0.0;
-
-    const midX = (bounds.minX + bounds.maxX) * 0.5;
-    const midZ = (bounds.minZ + bounds.maxZ) * 0.5;
-    const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ, 0.4);
-    const floorRadius = span * 2.2;
-    const floorR2 = floorRadius * floorRadius;
-    const invFloorR2 = 1 / floorR2;
-    const gridStep = span <= 0.6 ? 0.1 : span <= 2.2 ? 0.25 : 0.5;
-    const invGrid = 1 / gridStep;
-
-    const sRes = shadowMap.res;
-    const sGrid = shadowMap.grid;
-    const sResM1 = sRes - 1;
-    const invRh = 1 / rh;
-    const invRw = 1 / rw;
-    const ndcStepX = 2 * invRw * tanH;
-
-    for (let y = 0; y < rh; y += 1) {
-      const vFrac = y * invRh;
-      const bgR = 204 + vFrac * 18;
-      const bgG = 210 + vFrac * 17;
-      const bgB = 220 + vFrac * 14;
-      const ndcY = (1 - 2 * (y + 0.5) * invRh) * tanH;
-      const rayY = fy + uy * ndcY;
-      const rowOff = y * rw * 4;
-
-      const canHit = cy > groundY + 1e-4 && rayY < -1e-4;
-      const t = canHit ? (groundY - cy) / rayY : -1;
-      if (!canHit || t <= 0 || t > camera.dist * 14) {
-        const r8 = bgR | 0, g8 = bgG | 0, b8 = bgB | 0;
-        for (let x = 0, idx = rowOff; x < rw; x += 1, idx += 4) {
-          fb[idx] = r8; fb[idx + 1] = g8; fb[idx + 2] = b8; fb[idx + 3] = 255;
-        }
-        continue;
-      }
-
-      const ndcX0 = (-1 + invRw) * tanH;
-      let hitX = cx + t * (fx + ux * ndcY + rx * ndcX0);
-      let hitZ = cz + t * (fz + uz * ndcY + rz * ndcX0);
-      const stepX = t * rx * ndcStepX;
-      const stepZ = t * rz * ndcStepX;
-      const pxW = Math.hypot(stepX, stepZ);
-      const lineHalf = Math.max(gridStep * 0.025, pxW * 0.6);
-
-      for (let x = 0, idx = rowOff; x < rw; x += 1, idx += 4) {
-        const dx = hitX - midX;
-        const dz = hitZ - midZ;
-        const distSq = dx * dx + dz * dz;
-        if (distSq >= floorR2) {
-          fb[idx] = bgR | 0; fb[idx + 1] = bgG | 0; fb[idx + 2] = bgB | 0; fb[idx + 3] = 255;
-        } else {
-          const radial = 1 - distSq * invFloorR2;
-          const alpha = radial * radial;
-          let fr = bgR + 12 * alpha;
-          let fg = bgG + 12 * alpha;
-          let fbC = bgB + 9 * alpha;
-
-          const gx = Math.abs(hitX - Math.round(hitX * invGrid) * gridStep);
-          const gz = Math.abs(hitZ - Math.round(hitZ * invGrid) * gridStep);
-          const dMin = gx < gz ? gx : gz;
-          if (dMin < lineHalf) {
-            const isOriginAxis = Math.abs(hitX) < lineHalf * 1.4 || Math.abs(hitZ) < lineHalf * 1.4;
-            const k = 1 - (isOriginAxis ? 0.24 : 0.12) * alpha * (1 - dMin / lineHalf);
-            fr *= k; fg *= k; fbC *= k;
-          }
-
-          if (hitX > shadowMap.minX && hitX < shadowMap.maxX && hitZ > shadowMap.minZ && hitZ < shadowMap.maxZ) {
-            const fxS = (hitX - shadowMap.minX) * shadowMap.invSpanX;
-            const fzS = (hitZ - shadowMap.minZ) * shadowMap.invSpanZ;
-            const ix0 = fxS | 0, iz0 = fzS | 0;
-            const ix1 = ix0 < sResM1 ? ix0 + 1 : sResM1;
-            const iz1 = iz0 < sResM1 ? iz0 + 1 : sResM1;
-            const tx = fxS - ix0, tz = fzS - iz0;
-            const r0 = iz0 * sRes, r1 = iz1 * sRes;
-            const occ =
-              (sGrid[r0 + ix0] * (1 - tx) + sGrid[r0 + ix1] * tx) * (1 - tz) +
-              (sGrid[r1 + ix0] * (1 - tx) + sGrid[r1 + ix1] * tx) * tz;
-            if (occ > 0.002) {
-              const sm = 1 - occ * 0.36;
-              fr *= sm; fg *= sm; fbC *= sm * 1.015;
-            }
-          }
-          fb[idx] = fr > 255 ? 255 : fr < 0 ? 0 : fr | 0;
-          fb[idx + 1] = fg > 255 ? 255 : fg < 0 ? 0 : fg | 0;
-          fb[idx + 2] = fbC > 255 ? 255 : fbC < 0 ? 0 : fbC | 0;
-          fb[idx + 3] = 255;
-        }
-        hitX += stepX;
-        hitZ += stepZ;
-      }
-    }
-  }
-
-  _drawGroundAxisLine(camera, bounds) {
-    const { rw, rh, fb } = this;
-    const [px, py, pz] = camera.pos;
-    const [fx, fy, fz] = camera.fwd;
-    const [rx, ry, rz] = camera.right;
-    const [ux, uy, uz] = camera.up;
-    const halfW = rw * 0.5;
-    const halfH = rh * 0.5;
-    const projScale = halfH / camera.tanHalfFov;
-    const midX = (bounds.minX + bounds.maxX) * 0.5;
-    const z0 = bounds.minZ - 0.15;
-    const z1 = bounds.maxZ + 0.15;
-
-    const project = (wx, wy, wz) => {
-      const dx = wx - px, dy = wy - py, dz = wz - pz;
-      const cd = dx * fx + dy * fy + dz * fz;
-      if (cd < camera.near) return null;
-      const cx = dx * rx + dy * ry + dz * rz;
-      const cy = dx * ux + dy * uy + dz * uz;
-      return [Math.round(halfW + (cx / cd) * projScale), Math.round(halfH - (cy / cd) * projScale)];
-    };
-    const p0 = project(midX, 0, z0);
-    const p1 = project(midX, 0, z1);
-    if (p0 && p1) {
-      drawLine(fb, rw, rh, p0[0], p0[1], p1[0], p1[1], 42, 138, 128, 195);
-      drawLine(fb, rw, rh, p0[0], p0[1] + 1, p1[0], p1[1] + 1, 42, 138, 128, 120);
-    }
-  }
-
-  _renderMesh(mesh, camera) {
-    const { vertexCount, pos, nrm, col, idx } = mesh;
-    const { rw, rh, fb, zBuf } = this;
-    const [px, py, pz] = camera.pos;
-    const [fx, fy, fz] = camera.fwd;
-    const [rx, ry, rz] = camera.right;
-    const [ux, uy, uz] = camera.up;
-    const near = camera.near;
-    const halfW = rw * 0.5;
-    const halfH = rh * 0.5;
-    const projScale = halfH / camera.tanHalfFov;
-
-    const camD = new Float32Array(vertexCount);
-    const scrX = new Float32Array(vertexCount);
-    const scrY = new Float32Array(vertexCount);
-    const shR = new Float32Array(vertexCount);
-    const shG = new Float32Array(vertexCount);
-    const shB = new Float32Array(vertexCount);
-
-    let kx = rx * 0.48 - fx * 0.46, ky = 0.74 - fy * 0.46, kz = rz * 0.48 - fz * 0.46;
-    const kLen = Math.hypot(kx, ky, kz) || 1;
-    kx /= kLen; ky /= kLen; kz /= kLen;
-    let lx = -rx * 0.65 - fx * 0.35, ly = 0.45 - fy * 0.35, lz = -rz * 0.65 - fz * 0.35;
-    const lLen = Math.hypot(lx, ly, lz) || 1;
-    lx /= lLen; ly /= lLen; lz /= lLen;
-
-    for (let i = 0; i < vertexCount; i += 1) {
-      const i3 = i * 3;
-      const dx = pos[i3] - px, dy = pos[i3 + 1] - py, dz = pos[i3 + 2] - pz;
-      const cd = dx * fx + dy * fy + dz * fz;
-      camD[i] = cd;
-      if (cd >= near) {
-        const invD = projScale / cd;
-        scrX[i] = halfW + (dx * rx + dy * ry + dz * rz) * invD;
-        scrY[i] = halfH - (dx * ux + dy * uy + dz * uz) * invD;
-      }
-      const nx = nrm[i3], ny = nrm[i3 + 1], nz = nrm[i3 + 2];
-      const ndlK = Math.max(0, nx * kx + ny * ky + nz * kz);
-      const ndlF = Math.max(0, nx * lx + ny * ly + nz * lz);
-      const hemi = 0.5 + 0.5 * ny;
-      const light = 0.36 + hemi * 0.22 + ndlK * 0.62 + ndlF * 0.22;
-      shR[i] = softTone(col[i3] * light) * 255;
-      shG[i] = softTone(col[i3 + 1] * light) * 255;
-      shB[i] = softTone(col[i3 + 2] * light) * 255;
-    }
-
-    for (let t = 0; t < idx.length; t += 3) {
-      const v0 = idx[t], v1 = idx[t + 1], v2 = idx[t + 2];
-      const d0 = camD[v0], d1 = camD[v1], d2 = camD[v2];
-      if (d0 < near || d1 < near || d2 < near) continue;
-      const x0 = scrX[v0], y0 = scrY[v0];
-      const x1 = scrX[v1], y1 = scrY[v1];
-      const x2 = scrX[v2], y2 = scrY[v2];
-      let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
-      if (Math.abs(area) < 0.05) continue;
-
-      let ax = x0, ay = y0, aiz = 1 / d0, ar = shR[v0], ag = shG[v0], ab = shB[v0];
-      let bx = x1, by = y1, biz = 1 / d1, br = shR[v1], bg = shG[v1], bb = shB[v1];
-      let cx2 = x2, cy2 = y2, ciz = 1 / d2, cr = shR[v2], cg = shG[v2], cb = shB[v2];
-      if (area < 0) {
-        area = -area;
-        const tx = bx, ty = by, tiz = biz, tr = br, tg = bg, tb = bb;
-        bx = cx2; by = cy2; biz = ciz; br = cr; bg = cg; bb = cb;
-        cx2 = tx; cy2 = ty; ciz = tiz; cr = tr; cg = tg; cb = tb;
-      }
-
-      const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx2)));
-      const maxX = Math.min(rw - 1, Math.ceil(Math.max(ax, bx, cx2)));
-      const minY = Math.max(0, Math.floor(Math.min(ay, by, cy2)));
-      const maxY = Math.min(rh - 1, Math.ceil(Math.max(ay, by, cy2)));
-      if (minX > maxX || minY > maxY) continue;
-
-      const invArea = 1 / area;
-      const a01 = ay - by, b01 = bx - ax;
-      const a12 = by - cy2, b12 = cx2 - bx;
-      const a20 = cy2 - ay, b20 = ax - cx2;
-      const sx0 = minX + 0.5, sy0 = minY + 0.5;
-      let w0Row = (bx - ax) * (sy0 - ay) - (by - ay) * (sx0 - ax);
-      let w1Row = (cx2 - bx) * (sy0 - by) - (cy2 - by) * (sx0 - bx);
-      let w2Row = (ax - cx2) * (sy0 - cy2) - (ay - cy2) * (sx0 - cx2);
-
-      for (let py = minY; py <= maxY; py += 1) {
-        let w0 = w0Row, w1 = w1Row, w2 = w2Row;
-        let pix = py * rw + minX;
-        for (let px2 = minX; px2 <= maxX; px2 += 1, pix += 1) {
-          if (w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4) {
-            const k0 = w1 * invArea;
-            const k1 = w2 * invArea;
-            const k2 = w0 * invArea;
-            const invZ = k0 * aiz + k1 * biz + k2 * ciz;
-            if (invZ > zBuf[pix]) {
-              zBuf[pix] = invZ;
-              const o4 = pix * 4;
-              const rr = k0 * ar + k1 * br + k2 * cr;
-              const gg = k0 * ag + k1 * bg + k2 * cg;
-              const bb2 = k0 * ab + k1 * bb + k2 * cb;
-              fb[o4] = rr > 255 ? 255 : rr < 0 ? 0 : rr | 0;
-              fb[o4 + 1] = gg > 255 ? 255 : gg < 0 ? 0 : gg | 0;
-              fb[o4 + 2] = bb2 > 255 ? 255 : bb2 < 0 ? 0 : bb2 | 0;
-              fb[o4 + 3] = 255;
-            }
-          }
-          w0 += a01; w1 += a12; w2 += a20;
-        }
-        w0Row += b01; w1Row += b12; w2Row += b20;
-      }
-    }
-  }
-
-  _downsample() {
-    const { panelSize, ssaa, rw, fb, outPanel } = this;
-    if (ssaa === 1) {
-      outPanel.set(fb);
-      return outPanel;
-    }
-    const rowStride = rw * 4;
-    for (let y = 0; y < panelSize; y += 1) {
-      const r0 = y * 2 * rowStride;
-      const r1 = r0 + rowStride;
-      let dst = y * panelSize * 4;
-      for (let x = 0; x < panelSize; x += 1, dst += 4) {
-        const s = x * 8;
-        const a0 = r0 + s, a1 = a0 + 4, b0 = r1 + s, b1 = b0 + 4;
-        outPanel[dst]     = (fb[a0]     + fb[a1]     + fb[b0]     + fb[b1]     + 2) >> 2;
-        outPanel[dst + 1] = (fb[a0 + 1] + fb[a1 + 1] + fb[b0 + 1] + fb[b1 + 1] + 2) >> 2;
-        outPanel[dst + 2] = (fb[a0 + 2] + fb[a1 + 2] + fb[b0 + 2] + fb[b1 + 2] + 2) >> 2;
-        outPanel[dst + 3] = 255;
-      }
-    }
-    return outPanel;
-  }
-}
-
-// ============================================================================
-// 7. Crisp 5x7 Pixel Font, Primitives & Zero-Dependency PNG Encoder
-// ============================================================================
-
-const FONT_5X7 = {
-  ' ': [0, 0, 0, 0, 0, 0, 0],
-  '!': [4, 4, 4, 4, 4, 0, 4],
-  '#': [10, 31, 10, 10, 31, 10, 0],
-  '%': [25, 26, 4, 4, 11, 19, 0],
-  '(': [2, 4, 8, 8, 8, 4, 2],
-  ')': [8, 4, 2, 2, 2, 4, 8],
-  '+': [0, 4, 4, 31, 4, 4, 0],
-  ',': [0, 0, 0, 0, 4, 4, 8],
-  '-': [0, 0, 0, 31, 0, 0, 0],
-  '.': [0, 0, 0, 0, 0, 12, 12],
-  '/': [1, 2, 2, 4, 8, 8, 16],
-  '0': [14, 17, 19, 21, 25, 17, 14],
-  '1': [4, 12, 4, 4, 4, 4, 14],
-  '2': [14, 17, 1, 2, 4, 8, 31],
-  '3': [30, 1, 1, 14, 1, 1, 30],
-  '4': [2, 6, 10, 18, 31, 2, 2],
-  '5': [31, 16, 30, 1, 1, 17, 14],
-  '6': [6, 8, 16, 30, 17, 17, 14],
-  '7': [31, 1, 2, 4, 8, 8, 8],
-  '8': [14, 17, 17, 14, 17, 17, 14],
-  '9': [14, 17, 17, 15, 1, 2, 12],
-  ':': [0, 4, 4, 0, 4, 4, 0],
-  '=': [0, 0, 31, 0, 31, 0, 0],
-  '_': [0, 0, 0, 0, 0, 0, 31],
-  '|': [4, 4, 4, 4, 4, 4, 4],
-  'A': [14, 17, 17, 31, 17, 17, 17],
-  'B': [30, 17, 17, 30, 17, 17, 30],
-  'C': [14, 17, 16, 16, 16, 17, 14],
-  'D': [28, 18, 17, 17, 17, 18, 28],
-  'E': [31, 16, 16, 30, 16, 16, 31],
-  'F': [31, 16, 16, 30, 16, 16, 16],
-  'G': [14, 17, 16, 23, 17, 17, 15],
-  'H': [17, 17, 17, 31, 17, 17, 17],
-  'I': [14, 4, 4, 4, 4, 4, 14],
-  'J': [7, 2, 2, 2, 18, 18, 12],
-  'K': [17, 18, 20, 24, 20, 18, 17],
-  'L': [16, 16, 16, 16, 16, 16, 31],
-  'M': [17, 27, 21, 21, 17, 17, 17],
-  'N': [17, 25, 21, 19, 17, 17, 17],
-  'O': [14, 17, 17, 17, 17, 17, 14],
-  'P': [30, 17, 17, 30, 16, 16, 16],
-  'Q': [14, 17, 17, 17, 21, 18, 13],
-  'R': [30, 17, 17, 30, 20, 18, 17],
-  'S': [15, 16, 16, 14, 1, 1, 30],
-  'T': [31, 4, 4, 4, 4, 4, 4],
-  'U': [17, 17, 17, 17, 17, 17, 14],
-  'V': [17, 17, 17, 17, 17, 10, 4],
-  'W': [17, 17, 17, 21, 21, 27, 17],
-  'X': [17, 17, 10, 4, 10, 17, 17],
-  'Y': [17, 17, 10, 4, 4, 4, 4],
-  'Z': [31, 1, 2, 4, 8, 16, 31],
-};
-
-function fillRect(buf, w, h, x, y, rw, rh, r, g, b, a = 255) {
-  const x0 = Math.max(0, x | 0), y0 = Math.max(0, y | 0);
-  const x1 = Math.min(w, (x + rw) | 0), y1 = Math.min(h, (y + rh) | 0);
-  const invA = 255 - a;
-  for (let py = y0; py < y1; py += 1) {
-    let o = (py * w + x0) * 4;
-    for (let px = x0; px < x1; px += 1, o += 4) {
-      if (a >= 255) {
-        buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 255;
-      } else {
-        buf[o]     = (r * a + buf[o]     * invA + 127) >> 8;
-        buf[o + 1] = (g * a + buf[o + 1] * invA + 127) >> 8;
-        buf[o + 2] = (b * a + buf[o + 2] * invA + 127) >> 8;
-        buf[o + 3] = 255;
-      }
-    }
-  }
-}
-
-function drawLine(buf, w, h, x0, y0, x1, y1, r, g, b, a = 255) {
-  let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-  let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  const invA = 255 - a;
-  while (true) {
-    if (x0 >= 0 && x0 < w && y0 >= 0 && y0 < h) {
-      const o = (y0 * w + x0) * 4;
-      buf[o]     = (r * a + buf[o]     * invA + 127) >> 8;
-      buf[o + 1] = (g * a + buf[o + 1] * invA + 127) >> 8;
-      buf[o + 2] = (b * a + buf[o + 2] * invA + 127) >> 8;
-      buf[o + 3] = 255;
-    }
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-  }
-}
-
-function drawText(buf, w, h, x, y, text, scale = 1, r = 240, g = 244, b = 250) {
-  const s = String(text || '').toUpperCase();
-  let cx = x | 0;
-  for (let i = 0; i < s.length; i += 1) {
-    const glyph = FONT_5X7[s[i]] || FONT_5X7[' '];
-    for (let row = 0; row < 7; row += 1) {
-      const bits = glyph[row];
-      for (let col = 0; col < 5; col += 1) {
-        if ((bits >> (4 - col)) & 1) {
-          fillRect(buf, w, h, cx + col * scale, y + row * scale, scale, scale, r, g, b, 255);
-        }
-      }
-    }
-    cx += 6 * scale;
-  }
-}
-
-function drawBadge(buf, w, h, x, y, text, bg = [20, 26, 36, 210], fg = [238, 244, 252]) {
-  const s = String(text || '').toUpperCase();
-  const tw = s.length * 6;
-  fillRect(buf, w, h, x, y, tw + 8, 13, bg[0], bg[1], bg[2], bg[3] ?? 210);
-  drawText(buf, w, h, x + 4, y + 3, s, 1, fg[0], fg[1], fg[2]);
-}
-
-function blitPanel(sheet, sheetW, dstX, dstY, panel, size) {
-  for (let y = 0; y < size; y += 1) {
-    const srcOff = y * size * 4;
-    const dstOff = ((dstY + y) * sheetW + dstX) * 4;
-    sheet.set(panel.subarray(srcOff, srcOff + size * 4), dstOff);
-  }
-}
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i += 1) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function pngChunk(type, data) {
-  const out = Buffer.alloc(12 + data.length);
-  out.writeUInt32BE(data.length, 0);
-  out.write(type, 4, 4, 'ascii');
-  data.copy(out, 8);
-  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
-  return out;
-}
-
-function encodePngRgba(width, height, rgba) {
-  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-
-  const raw = Buffer.alloc(height * (1 + width * 4));
-  for (let y = 0; y < height; y += 1) {
-    const rowOff = y * (1 + width * 4);
-    raw[rowOff] = 0;
-    const srcOff = y * width * 4;
-    raw.set(rgba.subarray(srcOff, srcOff + width * 4), rowOff + 1);
-  }
-  const compressed = deflateSync(raw, { level: 6 });
-  return Buffer.concat([
-    sig,
-    pngChunk('IHDR', ihdr),
-    pngChunk('IDAT', compressed),
-    pngChunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
-// ============================================================================
 // 8. Filmstrip Composer (2 Rows x 6 Columns: SIDE +X & FRONT 3/4)
 // ============================================================================
 
@@ -1955,7 +1409,861 @@ export async function renderCreatureMotionFilmstrip(options) {
 }
 
 // ============================================================================
-// 9. CLI Entrypoint
+// 9. All-Action Fine-Grained Filmstrips (N evenly spaced phases per action)
+// ============================================================================
+
+const LOWER_LIMB_BONE = /^(?:leg_.*_(?:lower|mid|foot)|foot_|hoof_|paw_|arm_.*_lower|forearm|shin|calf)/;
+const LIMB_BONE = /^(?:leg_|arm_|wing_|foot_|hoof_|paw_|hand_|forearm|upperArm|thigh|shin)/;
+const BODY_BONE = /^(?:pelvis|torso|chest|body|root_body|spine_0|abdomen)$/;
+const HEAD_BONE = /^(?:head|skull)(?:_\d+)?$/;
+const NECK_BONE = /^neck(?:_\d+)?$/;
+const FACE_BONE = /^(?:head|skull|jaw|snout|muzzle|beak)(?:_\d+)?$/;
+const FOOT_BONE = /(?:^|_)(?:foot|paw|hoof|pad)(?:_|$)/;
+const STANCE_ACTION = /^(?:idle|walk|run|trot|gallop|graze|prowl|backstep|alert|sniff|eat|guard|forage)$/;
+const LOCOMOTION_ACTION = /^(?:walk|run|trot|gallop|prowl|backstep)$/;
+const CORE_ACTION = /^(?:idle|walk|run|attack|sleep|rest)$/;
+const DUPLICATE_RAD_RMS = 0.025;
+const DUPLICATE_M_RMS = 0.008;
+const POP_WARMUP_STEPS = 15;
+const AIRBORNE_ACTION = /(?:^|_)(?:fly|flap|glide|soar|hover|swim|dive|surface|bank|float|drift|jump|leap|pounce)(?:_|$)/;
+const FLOATING_TOKEN = /^(?:ghost|wraith|spirit|wisp|sprite|jelly|jellyfish|butterflies|fireflies|bee|honeybee|elemental)$/;
+
+export function clampFrameCount(n) {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return 8;
+  return Math.max(4, Math.min(12, v));
+}
+
+function defaultActionDuration(key) {
+  if (/^(?:sleep|rest)/.test(key)) return 4;
+  if (/^death/.test(key)) return 1;
+  if (/^(?:attack|hit_|stagger|roar|howl)/.test(key)) return 1.1;
+  return 1.2;
+}
+
+/**
+ * Every distinct action the showcase offers for this handle: the live preview plan
+ * (primary + extra, exactly what the asset viewer lists), then any declared
+ * `availableActions` / `clips` the plan did not surface. Gauge-only preview poses need
+ * a posture surface and are reported but not filmed.
+ */
+export function listCreatureActions(handle, deps) {
+  let plan = null;
+  try {
+    plan = deps.previewClips?.(handle, { motionProgram: deps.programV2 }) ?? null;
+  } catch {
+    plan = null;
+  }
+  const actions = [];
+  const seen = new Set();
+  const push = (key, meta) => {
+    const k = String(key || '').trim();
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    const durationS = Number.isFinite(meta.durationS) && meta.durationS > 0.05 ? meta.durationS : defaultActionDuration(k);
+    actions.push({ key: k, ...meta, durationS });
+  };
+  for (const slot of ['primary', 'extra']) {
+    for (const c of plan?.[slot] || []) {
+      push(c.key, { label: c.label ?? null, baseClip: c.baseClip || c.key, mode: c.mode || 'loop', durationS: c.timing?.duration, slot, solver: c.solver ?? null, source: 'preview_plan' });
+    }
+  }
+  const declared = Array.isArray(handle?.availableActions) ? handle.availableActions : Array.isArray(handle?.clips) ? handle.clips : [];
+  for (const k of declared) {
+    if (k === 'special' && actions.length) continue;
+    push(k, { label: null, baseClip: k, mode: /^(?:attack|hit_|stagger|death|roar)/.test(k) ? 'once' : 'loop', durationS: undefined, slot: 'declared', solver: null, source: 'available_actions' });
+  }
+  const gaugeOnly = (plan?.gaugeOnly || []).map((c) => c.key).filter((k) => !seen.has(k));
+  return { actions, gaugeOnly };
+}
+
+/** Records every transform on the raw handle tree and the hydrated group so each action starts from bind. */
+function captureTransformState(...roots) {
+  const records = [];
+  const seen = new Set();
+  const visit = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 64 || seen.has(node)) return;
+    seen.add(node);
+    const rec = { node };
+    for (const k of ['position', 'rotation', 'scale', 'quaternion']) {
+      const v = node[k];
+      if (v && typeof v === 'object') rec[k] = [v.x ?? 0, v.y ?? 0, v.z ?? 0, v.w ?? 1];
+    }
+    records.push(rec);
+    if (Array.isArray(node.children)) for (const c of node.children) visit(c, depth + 1);
+  };
+  for (const root of roots) visit(root, 0);
+  return () => {
+    for (const rec of records) {
+      for (const k of ['position', 'rotation', 'scale', 'quaternion']) {
+        const v = rec.node[k];
+        const b = rec[k];
+        if (!v || !b) continue;
+        if (typeof v.set === 'function' && k === 'quaternion') v.set(b[0], b[1], b[2], b[3]);
+        else if (typeof v.set === 'function') v.set(b[0], b[1], b[2]);
+        else { v.x = b[0]; v.y = b[1]; v.z = b[2]; if (k === 'quaternion') v.w = b[3]; }
+      }
+    }
+  };
+}
+
+function boundsGap(a, b) {
+  if (!isBoundsValid(a) || !isBoundsValid(b)) return null;
+  const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
+  const dy = Math.max(0, a.minY - b.maxY, b.minY - a.maxY);
+  const dz = Math.max(0, a.minZ - b.maxZ, b.minZ - a.maxZ);
+  return Math.hypot(dx, dy, dz);
+}
+
+function unionBoneBounds(snap, re) {
+  const out = createEmptyBounds();
+  const names = [];
+  for (const [name, bb] of snap.boneBounds.entries()) {
+    if (re.test(name) && isBoundsValid(bb)) {
+      mergeBounds(out, bb);
+      names.push(name);
+    }
+  }
+  return { bounds: isBoundsValid(out) ? out : null, names };
+}
+
+function gatherBonePoints(snap, re) {
+  const pts = [];
+  for (const [name, list] of snap.boneProximalPts.entries()) {
+    if (re.test(name)) for (let i = 0; i < list.length; i += 1) pts.push(list[i]);
+  }
+  return pts;
+}
+
+function describeRig(snap, joints) {
+  const names = new Set([...snap.boneBounds.keys(), ...joints.keys()]);
+  const legUppers = [...names].filter((n) => /^leg_(?:F|B)?[LR]_upper$/.test(n));
+  return {
+    boneCount: names.size,
+    hasWings: [...names].some((n) => /^wing/.test(n)),
+    legChainCount: legUppers.length,
+    isQuadruped: names.has('leg_FL_upper') && names.has('leg_BL_upper'),
+    hasArms: [...names].some((n) => /^arm_/.test(n)),
+    footBoneCount: [...names].filter((n) => FOOT_BONE.test(n)).length,
+    hoofBoneCount: [...names].filter((n) => /^hoof_/.test(n)).length,
+  };
+}
+
+/** Sole footprint: triangles fully inside a thin band above the lowest vertex, rasterized on an XZ grid. */
+function measureGroundContact(mesh) {
+  const b = mesh.bounds;
+  if (!isBoundsValid(b)) return null;
+  const height = Math.max(1e-3, b.maxY - b.minY);
+  const band = Math.max(0.012, height * 0.03);
+  const cutY = b.minY + band;
+  const spanX = Math.max(1e-3, b.maxX - b.minX);
+  const spanZ = Math.max(1e-3, b.maxZ - b.minZ);
+  const cell = Math.max(0.004, Math.max(spanX, spanZ) / 128);
+  const gw = Math.ceil(spanX / cell) + 1;
+  const gh = Math.ceil(spanZ / cell) + 1;
+  const grid = new Uint8Array(gw * gh);
+  const { pos, idx } = mesh;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, c1 = idx[t + 1] * 3, c2 = idx[t + 2] * 3;
+    if (pos[a + 1] > cutY || pos[c1 + 1] > cutY || pos[c2 + 1] > cutY) continue;
+    const x0 = Math.floor((Math.min(pos[a], pos[c1], pos[c2]) - b.minX) / cell);
+    const x1 = Math.floor((Math.max(pos[a], pos[c1], pos[c2]) - b.minX) / cell);
+    const z0 = Math.floor((Math.min(pos[a + 2], pos[c1 + 2], pos[c2 + 2]) - b.minZ) / cell);
+    const z1 = Math.floor((Math.max(pos[a + 2], pos[c1 + 2], pos[c2 + 2]) - b.minZ) / cell);
+    for (let z = Math.max(0, z0); z <= Math.min(gh - 1, z1); z += 1) {
+      for (let x = Math.max(0, x0); x <= Math.min(gw - 1, x1); x += 1) grid[z * gw + x] = 1;
+    }
+  }
+  const label = new Int32Array(gw * gh);
+  const patches = [];
+  let covered = 0;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < grid.length; i += 1) {
+    if (!grid[i] || label[i]) continue;
+    const id = patches.length + 1;
+    const stack = [i];
+    label[i] = id;
+    let pMinX = Infinity, pMaxX = -Infinity, pMinZ = Infinity, pMaxZ = -Infinity, cells = 0;
+    while (stack.length) {
+      const cur = stack.pop();
+      const cx = cur % gw, cz = (cur / gw) | 0;
+      cells += 1;
+      pMinX = Math.min(pMinX, cx); pMaxX = Math.max(pMaxX, cx);
+      pMinZ = Math.min(pMinZ, cz); pMaxZ = Math.max(pMaxZ, cz);
+      for (let dz = -1; dz <= 1; dz += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = cx + dx, nz = cz + dz;
+          if (nx < 0 || nz < 0 || nx >= gw || nz >= gh) continue;
+          const ni = nz * gw + nx;
+          if (grid[ni] && !label[ni]) { label[ni] = id; stack.push(ni); }
+        }
+      }
+    }
+    covered += cells;
+    minX = Math.min(minX, pMinX); maxX = Math.max(maxX, pMaxX);
+    minZ = Math.min(minZ, pMinZ); maxZ = Math.max(maxZ, pMaxZ);
+    patches.push({ spanXM: (pMaxX - pMinX + 1) * cell, spanZM: (pMaxZ - pMinZ + 1) * cell, areaM2: cells * cell * cell });
+  }
+  const widthM = patches.length ? (maxX - minX + 1) * cell : 0;
+  const depthM = patches.length ? (maxZ - minZ + 1) * cell : 0;
+  return {
+    bandM: round4(band),
+    lowestY: round4(b.minY),
+    patchCount: patches.length,
+    widthM: round4(widthM),
+    depthM: round4(depthM),
+    contactAreaM2: round4(covered * cell * cell),
+    contactAreaRatio: round4((covered * cell * cell) / (spanX * spanZ)),
+    minPatchSpanM: round4(patches.length ? Math.min(...patches.map((p) => Math.max(p.spanXM, p.spanZM))) : 0),
+    maxPatchSpanM: round4(patches.length ? Math.max(...patches.map((p) => Math.max(p.spanXM, p.spanZM))) : 0),
+  };
+}
+
+/** Rest-pose anatomy checks: head-neck seam, foot/hoof/pad footprint, distal foot width, eyes. */
+export function computeAnatomyChecks(bindSnap, entry, cladeInfo, rig) {
+  const b = bindSnap.mesh.bounds;
+  const height = isBoundsValid(b) ? b.maxY - b.minY : 0;
+  const head = unionBoneBounds(bindSnap, HEAD_BONE);
+  let neck = unionBoneBounds(bindSnap, NECK_BONE);
+  let neckRole = 'neck';
+  if (!neck.bounds) {
+    neck = unionBoneBounds(bindSnap, TORSO_BONE);
+    neckRole = 'torso';
+  }
+  const headNeckGapM = head.bounds && neck.bounds ? boundsGap(head.bounds, neck.bounds) : null;
+  const headPts = gatherBonePoints(bindSnap, HEAD_BONE);
+  const neckPts = gatherBonePoints(bindSnap, neckRole === 'neck' ? NECK_BONE : TORSO_BONE);
+  const headNeckVertexGapM = headPts.length && neckPts.length ? measurePointCloudMinDist(headPts, neckPts) : null;
+
+  const contact = measureGroundContact(bindSnap.mesh);
+  const distal = [];
+  for (const [name, bb] of bindSnap.boneBounds.entries()) {
+    const m = /^leg_((?:F|B)?[LR])_lower$/.exec(name);
+    if (!m || !isBoundsValid(bb)) continue;
+    const footName = [...bindSnap.boneBounds.keys()].find((n) => FOOT_BONE.test(n) && n.includes(m[1]) && n !== name);
+    const fb = footName ? bindSnap.boneBounds.get(footName) : null;
+    if (!fb || !isBoundsValid(fb)) continue;
+    const legW = Math.max(bb.maxX - bb.minX, bb.maxZ - bb.minZ);
+    const footW = Math.max(fb.maxX - fb.minX, fb.maxZ - fb.minZ);
+    if (legW > 1e-4) distal.push({ chain: m[1], foot: footName, ratio: footW / legW, footHeightM: fb.maxY - fb.minY });
+  }
+  const distalFootWidthRatio = distal.length ? distal.reduce((s, d) => s + d.ratio, 0) / distal.length : null;
+  const eyeSocketCount = Array.isArray(entry?.eyeSockets) ? entry.eyeSockets.length : 0;
+
+  const flags = [];
+  const flag = (rule, severity, detail) => flags.push({ rule, severity, detail });
+  if (headNeckGapM != null && headNeckGapM > 0.012) flag('head_neck_detached', 'P0', `head bounds sit ${(headNeckGapM * 100).toFixed(1)} cm away from the ${neckRole}`);
+  if (headNeckVertexGapM != null && headNeckGapM === 0 && headNeckVertexGapM > Math.max(0.05, height * 0.05)) {
+    flag('head_neck_junction_pinch', 'P1', `nearest head/${neckRole} surface samples ${(headNeckVertexGapM * 100).toFixed(1)} cm apart: verify the junction seam visually`);
+  }
+  if (isBoundsValid(b) && b.minY > 0.02) flag('rest_pose_floating', 'P0', `rest pose floats ${(b.minY * 100).toFixed(1)} cm above y=0`);
+  if (isBoundsValid(b) && b.minY < -0.03) flag('rest_pose_sunk', 'P1', `rest pose sinks ${(-b.minY * 100).toFixed(1)} cm below y=0`);
+  const clade = cladeInfo?.clade;
+  if (clade === 'ungulate' && rig.legChainCount >= 4 && rig.hoofBoneCount < 4) flag('ungulate_missing_hoof_bones', 'P1', `${rig.hoofBoneCount}/4 hoof bones: sculpt explicit hooves`);
+  if ((clade === 'ungulate' || clade === 'pachyderm') && distalFootWidthRatio != null) {
+    const min = clade === 'pachyderm' ? 0.95 : 0.8;
+    if (distalFootWidthRatio < min) flag(clade === 'pachyderm' ? 'pachyderm_toothpick_feet' : 'ungulate_thin_hooves', 'P1', `distal foot/leg width ratio ${distalFootWidthRatio.toFixed(2)} < ${min}: feet read as narrow stubs`);
+  }
+  if (rig.isQuadruped && contact && contact.patchCount > 0 && contact.patchCount < 4) flag('quadruped_contact_patches_merged_or_missing', 'P1', `${contact.patchCount} ground contact patches in rest pose (expected 4)`);
+  if (rig.legChainCount > 0 && contact && contact.patchCount === 0) flag('no_ground_contact', 'P0', 'no sole triangles at the lowest band');
+  if (head.bounds && eyeSocketCount === 0 && clade !== 'amorphous') flag('missing_eye_sockets', 'P1', 'no Option B eyeSockets[] declared');
+
+  return {
+    restHeightM: round4(height),
+    headBones: head.names,
+    neckBones: neck.names,
+    neckRole,
+    headNeckGapM: headNeckGapM == null ? null : round4(headNeckGapM),
+    headNeckVertexGapM: headNeckVertexGapM == null ? null : round4(headNeckVertexGapM),
+    footGroundContactSpreadM: contact ? round4(Math.max(contact.widthM, contact.depthM)) : null,
+    footGroundContact: contact,
+    distalFootWidthRatio: distalFootWidthRatio == null ? null : round3(distalFootWidthRatio),
+    distalFeet: distal.map((d) => ({ chain: d.chain, foot: d.foot, ratio: round3(d.ratio), footHeightM: round4(d.footHeightM) })),
+    eyeSocketCount,
+    flags,
+  };
+}
+
+function trajectoryRms(a, b) {
+  let sr = 0, nr = 0, sm = 0, nm = 0;
+  const n = Math.min(a.frames.length, b.frames.length);
+  for (let f = 0; f < n; f += 1) {
+    const ra = a.frames[f].rot, rb = b.frames[f].rot;
+    for (let i = 0; i < ra.length; i += 1) { const d = ra[i] - rb[i]; sr += d * d; nr += 1; }
+    const pa = a.frames[f].piv, pb = b.frames[f].piv;
+    for (let i = 0; i < pa.length; i += 1) { const d = pa[i] - pb[i]; sm += d * d; nm += 1; }
+  }
+  return { radRms: nr ? Math.sqrt(sr / nr) : 0, mRms: nm ? Math.sqrt(sm / nm) : 0 };
+}
+
+/**
+ * Plays one action through the live driver from bind pose, samples N evenly spaced phases
+ * (t = k/N of the action's real duration), tracks every 60 Hz step for single-step pops,
+ * and returns per-frame snapshots plus per-action biomechanics telemetry.
+ */
+function sampleAction(ctx, action, frames) {
+  const { entry, handle, rootGroup, syncPose, deps, mode, joints, jointNames, pivotNames, bindRot, bindHipBaseline, restore, heightM } = ctx;
+  restore();
+  rootGroup.updateMatrixWorld?.(true);
+  syncPose();
+  const driver = createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode);
+  driver.setClip(action.key);
+  const meta = driver.getMeta();
+  const baseClip = action.baseClip || action.key;
+  const sampleSteps = [];
+  for (let k = 0; k < frames; k += 1) {
+    const step = Math.max(1, Math.round((k / frames) * action.durationS * STEP_HZ));
+    sampleSteps.push(k > 0 ? Math.max(step, sampleSteps[k - 1] + 1) : step);
+  }
+  const popObjs = jointNames.map((n) => joints.get(n)).filter((o) => o?.matrixWorld?.elements);
+  const popNames = jointNames.filter((n) => joints.get(n)?.matrixWorld?.elements);
+  let prevPos = null;
+  const stepDisp = popObjs.map(() => []);
+  const readPositions = () => {
+    const out = new Float64Array(popObjs.length * 3);
+    for (let i = 0; i < popObjs.length; i += 1) {
+      const e = popObjs[i].matrixWorld.elements;
+      out[i * 3] = e[12]; out[i * 3 + 1] = e[13]; out[i * 3 + 2] = e[14];
+    }
+    return out;
+  };
+
+  const kneeEvents = [];
+  const seenKnee = new Set();
+  const out = [];
+  let step = 0;
+  for (let k = 0; k < frames; k += 1) {
+    while (step < sampleSteps[k]) {
+      driver.stepTo(STEP_DT);
+      step += 1;
+      const posNow = readPositions();
+      if (prevPos && step > POP_WARMUP_STEPS) {
+        for (let i = 0; i < popObjs.length; i += 1) {
+          const dx = posNow[i * 3] - prevPos[i * 3], dy = posNow[i * 3 + 1] - prevPos[i * 3 + 1], dz = posNow[i * 3 + 2] - prevPos[i * 3 + 2];
+          stepDisp[i].push({ step, d: Math.hypot(dx, dy, dz) });
+        }
+      }
+      prevPos = posNow;
+    }
+    const timeS = step * STEP_DT;
+    const snap = snapshotSceneState(rootGroup);
+    const rot = new Float64Array(jointNames.length * 3);
+    let bodyDeg = 0, limbDeg = 0, lowerFlexDeg = 0, hasLimbs = false;
+    for (let i = 0; i < jointNames.length; i += 1) {
+      const name = jointNames[i];
+      const r = joints.get(name).rotation;
+      rot[i * 3] = r.x || 0; rot[i * 3 + 1] = r.y || 0; rot[i * 3 + 2] = r.z || 0;
+      const base = bindRot.get(name) || [0, 0, 0];
+      const d = Math.max(Math.abs(rot[i * 3] - base[0]), Math.abs(rot[i * 3 + 1] - base[1]), Math.abs(rot[i * 3 + 2] - base[2])) * RAD2DEG;
+      if (BODY_BONE.test(name)) bodyDeg = Math.max(bodyDeg, d);
+      else if (LIMB_BONE.test(name) || /^(?:neck|head|tail_)/.test(name)) {
+        if (LIMB_BONE.test(name)) hasLimbs = true;
+        limbDeg = Math.max(limbDeg, d);
+      }
+      if (LOWER_LIMB_BONE.test(name)) lowerFlexDeg = Math.max(lowerFlexDeg, d);
+    }
+    const piv = new Float64Array(pivotNames.length * 3 + 3);
+    for (let i = 0; i < pivotNames.length; i += 1) {
+      const p = snap.boneWorldPivot.get(pivotNames[i]) || [0, 0, 0];
+      piv[i * 3] = p[0]; piv[i * 3 + 1] = p[1]; piv[i * 3 + 2] = p[2];
+    }
+    const rp = rootGroup.position || { x: 0, y: 0, z: 0 };
+    piv[pivotNames.length * 3] = rp.x || 0; piv[pivotNames.length * 3 + 1] = rp.y || 0; piv[pivotNames.length * 3 + 2] = rp.z || 0;
+
+    for (const [bName, rec] of joints.entries()) {
+      if (!/^leg_(?:F|B)?[LR]_lower/.test(bName)) continue;
+      const expected = expectedLowerLegSign(bName, meta.topology, meta.archetype);
+      if (expected == null) continue;
+      const deg = (rec.rotation?.x || 0) * RAD2DEG;
+      if ((expected > 0 && deg < -6) || (expected < 0 && deg > 6)) {
+        const key = `${bName}:local`;
+        if (!seenKnee.has(key)) { seenKnee.add(key); kneeEvents.push({ phase: round2(k / frames), timeS: round3(timeS), bone: bName, angleDeg: round2(deg), reason: 'local_knee_sign_inversion' }); }
+      }
+    }
+    for (const ev of inspectGeometricLimbKnees(snap, baseClip, timeS, meta.topology, meta.archetype)) {
+      const key = `${ev.bone}:${ev.reason}`;
+      if (!seenKnee.has(key)) { seenKnee.add(key); kneeEvents.push({ phase: round2(k / frames), ...ev }); }
+    }
+    const hip = measureHipGapForSnapshot(snap, bindHipBaseline);
+    const paw = measurePawHeights(snap);
+    out.push({
+      phase: k / frames,
+      timeS,
+      snap,
+      rot,
+      piv,
+      route: driver.getMeta().route,
+      hipGapM: hip.maxGapM,
+      lowestPawY: paw.lowestPawY,
+      bodyDeg,
+      limbDeg,
+      lowerFlexDeg,
+      rigidTilt: hasLimbs && bodyDeg > 8 && limbDeg < 5,
+    });
+  }
+  const finalMeta = driver.getMeta();
+  driver.dispose();
+
+  // Single-step spikes: a bone that jumps far in one 60 Hz step while its neighbours barely move.
+  const popAbs = Math.max(0.02, heightM * 0.035);
+  const popEvents = [];
+  let maxStepPopM = 0;
+  for (let i = 0; i < stepDisp.length; i += 1) {
+    const series = stepDisp[i];
+    for (let j = 0; j < series.length; j += 1) {
+      const d = series[j].d;
+      if (d > maxStepPopM) maxStepPopM = d;
+      const prev = j > 0 ? series[j - 1].d : 0;
+      const next = j + 1 < series.length ? series[j + 1].d : 0;
+      if (d > popAbs && d > 3 * Math.max(prev, next, 1e-4)) {
+        popEvents.push({ bone: popNames[i], timeS: round3(series[j].step * STEP_DT), jumpM: round4(d) });
+      }
+    }
+  }
+  popEvents.sort((a, b) => b.jumpM - a.jumpM);
+
+  let maxFrameJumpM = 0;
+  for (let k = 1; k < out.length; k += 1) {
+    const a = out[k - 1].piv, b = out[k].piv;
+    for (let i = 0; i < a.length; i += 3) {
+      const d = Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2]);
+      if (d > maxFrameJumpM) maxFrameJumpM = d;
+    }
+  }
+  let motionRad = 0, motionM = 0;
+  for (let k = 1; k < out.length; k += 1) {
+    for (let i = 0; i < out[k].rot.length; i += 1) motionRad = Math.max(motionRad, Math.abs(out[k].rot[i] - out[0].rot[i]));
+    for (let i = 0; i < out[k].piv.length; i += 1) motionM = Math.max(motionM, Math.abs(out[k].piv[i] - out[0].piv[i]));
+  }
+
+  // Swimmers and floating spirits have no ground contract; airborne clips may leave y=0.
+  const airborne = ctx.groundExempt || AIRBORNE_ACTION.test(action.key) || AIRBORNE_ACTION.test(baseClip);
+  const isStance = !ctx.hoverExempt && !airborne && (STANCE_ACTION.test(baseClip) || STANCE_ACTION.test(action.key));
+  const isLocomotion = LOCOMOTION_ACTION.test(baseClip) || LOCOMOTION_ACTION.test(action.key);
+  const minPawY = Math.min(...out.map((f) => f.lowestPawY));
+  const maxHipGapM = Math.max(...out.map((f) => f.hipGapM));
+  const maxStanceFootHoverM = isStance ? Math.max(0, ...out.map((f) => f.lowestPawY)) : 0;
+  const rigidTiltFrames = out.filter((f) => f.rigidTilt).length;
+  const lowerLimbFlexDeg = Math.max(...out.map((f) => f.lowerFlexDeg));
+  const maxTorsoTiltDeg = Math.max(...out.map((f) => f.bodyDeg));
+  const routes = [...new Set(out.map((f) => f.route))];
+
+  const suspectFlags = [];
+  if (rigidTiltFrames >= 2) suspectFlags.push('rigid_whole_body_tilt');
+  if (kneeEvents.length) suspectFlags.push('knee_inversion');
+  if (maxHipGapM > 0.04) suspectFlags.push('hip_socket_gap');
+  if (!ctx.groundExempt && minPawY < -Math.max(0.03, heightM * 0.03)) suspectFlags.push('ground_penetration');
+  if (isStance && maxStanceFootHoverM > Math.max(0.045, heightM * 0.04)) suspectFlags.push('stance_foot_hover');
+  if (popEvents.length) suspectFlags.push('mid_cycle_pop');
+  if (maxFrameJumpM > ctx.sizeM * 0.6) suspectFlags.push('large_frame_jump');
+  if (isLocomotion && ctx.rig.legChainCount > 0 && lowerLimbFlexDeg < 8) suspectFlags.push('stiff_limbs_in_locomotion');
+  if (motionRad < 0.02 && motionM < 0.005) suspectFlags.push('near_static_action');
+
+  return {
+    frames: out,
+    telemetry: {
+      actionName: action.key,
+      label: action.label ?? null,
+      baseClip,
+      slot: action.slot,
+      source: action.source,
+      mode: action.mode,
+      durationS: round3(action.durationS),
+      route: routes.length === 1 ? routes[0] : routes.join('+'),
+      frameCount: out.length,
+      phases: out.map((f) => round2(f.phase)),
+      timesS: out.map((f) => round3(f.timeS)),
+      rigidTiltOnly: rigidTiltFrames >= 2,
+      rigidTiltFrames,
+      kneeInversionEvents: kneeEvents.length,
+      kneeInversionDetails: kneeEvents.slice(0, 12),
+      maxHipGapM: round4(maxHipGapM),
+      minPawY: round4(minPawY),
+      maxStanceFootHoverM: round4(maxStanceFootHoverM),
+      maxFrameJumpM: round4(maxFrameJumpM),
+      maxStepPopM: round4(maxStepPopM),
+      popEvents: popEvents.slice(0, 8),
+      lowerLimbFlexDeg: round2(lowerLimbFlexDeg),
+      maxTorsoTiltDeg: round2(maxTorsoTiltDeg),
+      motionRangeRad: round4(motionRad),
+      motionRangeM: round4(motionM),
+      hookFailures: finalMeta.hookFailures,
+      suspectFlags,
+    },
+  };
+}
+
+function renderActionSheet({ entryId, label, action, telemetry, frames, bindSnap, size, ssaa, meta, cladeInfo, index, total }) {
+  const sharedBounds = createEmptyBounds();
+  mergeBounds(sharedBounds, bindSnap.mesh.bounds);
+  for (const f of frames) mergeBounds(sharedBounds, f.snap.mesh.bounds);
+  sharedBounds.minY = Math.min(sharedBounds.minY, -0.02);
+  const camSide = fitCameraToBounds(sharedBounds, 90, 5, { fill: 0.8 });
+  const camFront34 = fitCameraToBounds(sharedBounds, 38, 16, { fill: 0.8 });
+  const raster = new FilmstripRasterizer(size, ssaa);
+  const cols = frames.length;
+  const gap = 3, pad = 4, headerH = 44;
+  const sheetW = pad * 2 + cols * size + (cols - 1) * gap;
+  const sheetH = headerH + pad * 2 + 2 * size + gap;
+  const sheet = new Uint8Array(sheetW * sheetH * 4);
+  fillRect(sheet, sheetW, sheetH, 0, 0, sheetW, sheetH, 22, 27, 35, 255);
+  fillRect(sheet, sheetW, sheetH, 0, headerH - 1, sheetW, 1, 66, 78, 96, 255);
+  const prefix = label ? `${label} | ` : '';
+  drawText(sheet, sheetW, sheetH, 10, 7,
+    `${prefix}${entryId} | ACTION ${index + 1}/${total}: ${action.key} | BASE:${telemetry.baseClip} | ${telemetry.mode} ${telemetry.durationS}S | ROUTE:${telemetry.route} | TOPO:${meta.topology} | CLADE:${cladeInfo.clade}`,
+    1, 240, 245, 252);
+  const bad = [185, 42, 42, 235], ok = [36, 128, 72, 220], warn = [190, 110, 28, 235], info = [46, 60, 82, 225];
+  const t = telemetry;
+  const pills = [
+    { txt: `RIGID_TILT:${t.rigidTiltOnly ? 'YES' : 'NO'}`, bg: t.rigidTiltOnly ? bad : ok },
+    { txt: `KNEE_INV:${t.kneeInversionEvents}`, bg: t.kneeInversionEvents ? bad : ok },
+    { txt: `HIP_GAP:${(t.maxHipGapM * 100).toFixed(1)}CM`, bg: t.maxHipGapM > 0.04 ? bad : ok },
+    { txt: `MIN_Y:${(t.minPawY * 100).toFixed(1)}CM`, bg: t.suspectFlags.includes('ground_penetration') ? bad : info },
+    { txt: `HOVER:${(t.maxStanceFootHoverM * 100).toFixed(1)}CM`, bg: t.suspectFlags.includes('stance_foot_hover') ? warn : ok },
+    { txt: `FLEX:${t.lowerLimbFlexDeg.toFixed(0)}DEG`, bg: t.suspectFlags.includes('stiff_limbs_in_locomotion') ? warn : info },
+    { txt: `JUMP:${(t.maxFrameJumpM * 100).toFixed(1)}CM POP:${t.popEvents.length}`, bg: t.popEvents.length ? bad : info },
+    { txt: `FLAGS:${t.suspectFlags.length ? t.suspectFlags.join(',') : 'NONE'}`, bg: t.suspectFlags.length ? warn : ok },
+  ];
+  let bx = 10;
+  for (const p of pills) {
+    drawBadge(sheet, sheetW, sheetH, bx, 22, p.txt, p.bg);
+    bx += p.txt.length * 6 + 14;
+  }
+  const sidePanels = [];
+  for (let c = 0; c < cols; c += 1) {
+    const f = frames[c];
+    const dstX = pad + c * (size + gap);
+    const y0 = headerH + pad;
+    const side = raster.renderPanel(f.snap.mesh, sharedBounds, camSide);
+    blitPanel(sheet, sheetW, dstX, y0, side, size);
+    sidePanels.push(Uint8Array.from(side));
+    drawBadge(sheet, sheetW, sheetH, dstX + 6, y0 + 6, `SIDE | P${f.phase.toFixed(2)} | ${f.timeS.toFixed(2)}S`);
+    const sideIssue = f.lowestPawY < -Math.max(0.03, telemetry._heightM * 0.03) || f.rigidTilt;
+    drawBadge(sheet, sheetW, sheetH, dstX + 6, y0 + size - 19,
+      `FLEX:${f.lowerFlexDeg.toFixed(0)} TILT:${f.bodyDeg.toFixed(0)} Y:${(f.lowestPawY * 100).toFixed(1)}CM`,
+      sideIssue ? [155, 36, 36, 210] : [20, 28, 38, 195]);
+    const y1 = headerH + pad + size + gap;
+    const front = raster.renderPanel(f.snap.mesh, sharedBounds, camFront34);
+    blitPanel(sheet, sheetW, dstX, y1, front, size);
+    drawBadge(sheet, sheetW, sheetH, dstX + 6, y1 + 6, `3/4 | P${f.phase.toFixed(2)}`);
+    drawBadge(sheet, sheetW, sheetH, dstX + 6, y1 + size - 19,
+      `HIP:${(f.hipGapM * 100).toFixed(1)}CM LIMB:${f.limbDeg.toFixed(0)}`,
+      f.hipGapM > 0.04 ? [155, 36, 36, 210] : [20, 28, 38, 195]);
+  }
+  return { png: encodePngRgba(sheetW, sheetH, sheet), width: sheetW, height: sheetH, sidePanels };
+}
+
+function renderContactOverview({ entryId, rows, size, frames }) {
+  const gap = 2, pad = 4, headerH = 22, labelW = 4;
+  const sheetW = pad * 2 + labelW + frames * size + (frames - 1) * gap;
+  const sheetH = headerH + pad * 2 + rows.length * size + (rows.length - 1) * gap;
+  const sheet = new Uint8Array(sheetW * sheetH * 4);
+  fillRect(sheet, sheetW, sheetH, 0, 0, sheetW, sheetH, 22, 27, 35, 255);
+  drawText(sheet, sheetW, sheetH, 8, 7, `${entryId} | CONTACT OVERVIEW | SIDE (+X) | ${rows.length} ACTIONS X ${frames} PHASES`, 1, 240, 245, 252);
+  rows.forEach((row, r) => {
+    const y = headerH + pad + r * (size + gap);
+    row.panels.forEach((panel, c) => {
+      const x = pad + labelW + c * (size + gap);
+      blitPanel(sheet, sheetW, x, y, panel, size);
+      if (c === 0) drawBadge(sheet, sheetW, sheetH, x + 3, y + 3, row.key);
+    });
+  });
+  return encodePngRgba(sheetW, sheetH, sheet);
+}
+
+function downscalePanel(panel, size, factor) {
+  const out = Math.floor(size / factor);
+  const buf = new Uint8Array(out * out * 4);
+  for (let y = 0; y < out; y += 1) {
+    for (let x = 0; x < out; x += 1) {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = 0; dy < factor; dy += 1) {
+        for (let dx = 0; dx < factor; dx += 1) {
+          const o = ((y * factor + dy) * size + (x * factor + dx)) * 4;
+          r += panel[o]; g += panel[o + 1]; b += panel[o + 2]; n += 1;
+        }
+      }
+      const d = (y * out + x) * 4;
+      buf[d] = r / n; buf[d + 1] = g / n; buf[d + 2] = b / n; buf[d + 3] = 255;
+    }
+  }
+  return { buf, size: out };
+}
+
+// ============================================================================
+// 10. Rest-Pose Anatomy Close-Up Sheet (2 x 3 zoomed crops)
+// ============================================================================
+
+function expandBoundsBy(b, frac, minPad = 0.01) {
+  const px = Math.max(minPad, (b.maxX - b.minX) * frac);
+  const py = Math.max(minPad, (b.maxY - b.minY) * frac);
+  const pz = Math.max(minPad, (b.maxZ - b.minZ) * frac);
+  return { minX: b.minX - px, maxX: b.maxX + px, minY: b.minY - py, maxY: b.maxY + py, minZ: b.minZ - pz, maxZ: b.maxZ + pz };
+}
+
+export function renderAnatomyCloseups({ entryId, bindSnap, anatomy, size = 360, ssaa = 2, label = null }) {
+  const full = { ...bindSnap.mesh.bounds };
+  const H = Math.max(0.05, full.maxY - full.minY);
+  const D = Math.max(0.05, full.maxZ - full.minZ);
+  const headNeck = unionBoneBounds(bindSnap, /^(?:head|skull|neck|jaw)(?:_\d+)?$/).bounds
+    ?? { ...full, minY: full.minY + H * 0.6, minZ: full.maxZ - D * 0.4 };
+  const face = unionBoneBounds(bindSnap, FACE_BONE).bounds
+    ?? { ...full, minY: full.minY + H * 0.7, minZ: full.maxZ - D * 0.25 };
+  const feet = { ...full, minY: Math.min(full.minY, 0), maxY: full.minY + H * 0.35 };
+  const shared = { ...full, minY: Math.min(full.minY, -0.02) };
+  const crop = (b, frac) => expandBoundsBy(b, frac, 0.015);
+  const shots = [
+    { title: 'WHOLE BODY SIDE (+X)', cam: fitCameraToBounds(shared, 90, 4, { fill: 0.82 }), ruler: true },
+    { title: 'HEAD + NECK SIDE (+X)', cam: fitCameraToBounds(crop(headNeck, 0.18), 90, 4, { fill: 0.9, includeGround: false }) },
+    { title: 'HEAD + NECK FRONT 3/4', cam: fitCameraToBounds(crop(headNeck, 0.18), 38, 12, { fill: 0.9, includeGround: false }) },
+    { title: 'FEET / HOOVES / PADS SIDE (+X) @ Y=0', cam: fitCameraToBounds(crop(feet, 0.06), 90, 6, { fill: 0.92, includeGround: false }) },
+    { title: 'FEET / HOOVES / PADS FRONT 3/4 @ Y=0', cam: fitCameraToBounds(crop(feet, 0.06), 38, 18, { fill: 0.92, includeGround: false }) },
+    { title: 'FACE / EYES FRONT (+Z)', cam: fitCameraToBounds(crop(face, 0.12), 0, 3, { fill: 0.9, includeGround: false }) },
+  ];
+  const raster = new FilmstripRasterizer(size, ssaa);
+  const cols = 3, gap = 4, pad = 6, headerH = 44;
+  const sheetW = pad * 2 + cols * size + (cols - 1) * gap;
+  const sheetH = headerH + pad * 2 + 2 * size + gap;
+  const sheet = new Uint8Array(sheetW * sheetH * 4);
+  fillRect(sheet, sheetW, sheetH, 0, 0, sheetW, sheetH, 22, 27, 35, 255);
+  const prefix = label ? `${label} | ` : '';
+  drawText(sheet, sheetW, sheetH, 10, 7, `${prefix}${entryId} | REST POSE T=0 ANATOMY CLOSE-UPS | H:${H.toFixed(2)}M`, 1, 240, 245, 252);
+  const c = anatomy.footGroundContact;
+  const pills = [
+    { txt: `HEAD-NECK GAP:${anatomy.headNeckGapM == null ? 'N/A' : `${(anatomy.headNeckGapM * 100).toFixed(1)}CM`}`, bad: anatomy.flags.some((f) => f.rule === 'head_neck_detached') },
+    { txt: `CONTACT PATCHES:${c?.patchCount ?? 0} SPREAD:${((anatomy.footGroundContactSpreadM ?? 0) * 100).toFixed(0)}CM`, bad: anatomy.flags.some((f) => /contact|toothpick|thin_hooves|missing_hoof/.test(f.rule)) },
+    { txt: `FOOT/LEG W:${anatomy.distalFootWidthRatio == null ? 'N/A' : anatomy.distalFootWidthRatio.toFixed(2)}`, bad: anatomy.flags.some((f) => /toothpick|thin_hooves/.test(f.rule)) },
+    { txt: `EYE SOCKETS:${anatomy.eyeSocketCount}`, bad: anatomy.flags.some((f) => f.rule === 'missing_eye_sockets') },
+    { txt: `FLAGS:${anatomy.flags.length ? anatomy.flags.map((f) => f.rule).join(',') : 'NONE'}`, bad: anatomy.flags.length > 0 },
+  ];
+  let bx = 10;
+  for (const p of pills) {
+    drawBadge(sheet, sheetW, sheetH, bx, 22, p.txt, p.bad ? [185, 42, 42, 235] : [36, 128, 72, 220]);
+    bx += p.txt.length * 6 + 14;
+  }
+  shots.forEach((shot, i) => {
+    const x = pad + (i % cols) * (size + gap);
+    const y = headerH + pad + Math.floor(i / cols) * (size + gap);
+    const panel = raster.renderPanel(bindSnap.mesh, shared, shot.cam);
+    blitPanel(sheet, sheetW, x, y, panel, size);
+    drawBadge(sheet, sheetW, sheetH, x + 6, y + 6, shot.title);
+    if (shot.ruler) {
+      const step = H <= 0.6 ? 0.1 : H <= 2.5 ? 0.25 : 0.5;
+      const zRuler = full.minZ - D * 0.06;
+      const xMid = (full.minX + full.maxX) * 0.5;
+      for (let m = 0; m <= H + 1e-6; m += step) {
+        const p = projectToPanel(shot.cam, size, xMid, m, zRuler);
+        if (!p) continue;
+        const py = Math.round(y + p[1]);
+        const px = Math.round(x + p[0]);
+        drawLine(sheet, sheetW, sheetH, Math.max(x, px - 10), py, Math.min(x + size - 2, px + 6), py, 214, 120, 20, 255);
+        drawBadge(sheet, sheetW, sheetH, Math.min(x + size - 50, px + 8), py - 6, `${m.toFixed(2)}M`, [20, 26, 36, 215], [250, 220, 120]);
+      }
+    }
+  });
+  return { png: encodePngRgba(sheetW, sheetH, sheet), width: sheetW, height: sheetH };
+}
+
+function decidePriority(perAction, duplicates, mismatches, anatomy, heightM) {
+  const p0 = [];
+  const p1 = [];
+  for (const a of perAction) {
+    const f = new Set(a.suspectFlags);
+    const loco = LOCOMOTION_ACTION.test(a.baseClip) || LOCOMOTION_ACTION.test(a.actionName);
+    const stance = STANCE_ACTION.test(a.baseClip) || STANCE_ACTION.test(a.actionName);
+    if (f.has('knee_inversion') && stance) p0.push(`${a.actionName}: knee inversion in stance/locomotion`);
+    else if (f.has('knee_inversion')) p1.push(`${a.actionName}: knee inversion`);
+    if (f.has('hip_socket_gap')) p0.push(`${a.actionName}: hip socket gap ${(a.maxHipGapM * 100).toFixed(1)} cm`);
+    if (f.has('rigid_whole_body_tilt')) (loco ? p0 : p1).push(`${a.actionName}: whole-body rigid tilt instead of limb flexion`);
+    if (f.has('ground_penetration')) (a.minPawY < -Math.max(0.05, heightM * 0.05) ? p0 : p1).push(`${a.actionName}: feet ${(a.minPawY * -100).toFixed(1)} cm below y=0`);
+    if (f.has('stance_foot_hover')) (a.maxStanceFootHoverM > Math.max(0.06, heightM * 0.06) ? p0 : p1).push(`${a.actionName}: stance feet hover ${(a.maxStanceFootHoverM * 100).toFixed(1)} cm`);
+    if (f.has('mid_cycle_pop')) p0.push(`${a.actionName}: single-step pop ${(a.popEvents[0]?.jumpM * 100).toFixed(1)} cm on ${a.popEvents[0]?.bone}`);
+    if (f.has('large_frame_jump')) p1.push(`${a.actionName}: frame-to-frame jump ${(a.maxFrameJumpM * 100).toFixed(0)} cm`);
+    if (f.has('stiff_limbs_in_locomotion')) p1.push(`${a.actionName}: lower limbs flex only ${a.lowerLimbFlexDeg.toFixed(0)} deg`);
+    if (f.has('near_static_action') && a.actionName !== 'idle') p1.push(`${a.actionName}: near-static (no visible motion)`);
+  }
+  for (const d of duplicates) {
+    (CORE_ACTION.test(d.a) && CORE_ACTION.test(d.b) ? p0 : p1).push(`duplicate clips ${d.a} = ${d.b}`);
+  }
+  for (const m of mismatches) (m.severity === 'P0' ? p0 : p1).push(`species mismatch ${m.rule}${m.action ? ` (${m.action})` : ''}`);
+  for (const f of anatomy.flags) (f.severity === 'P0' ? p0 : p1).push(`anatomy ${f.rule}`);
+  return {
+    overallAuditPriority: p0.length ? 'P0_CRITICAL' : p1.length ? 'P1_POLISH' : 'VERIFY_VISUALLY',
+    priorityReasons: { P0: p0, P1: p1 },
+  };
+}
+
+/**
+ * Fine-grained QA for one creature: every declared action sampled at N phases through the
+ * live runtime (one PNG per action), optional contact overview, rest-pose anatomy close-ups,
+ * and a summary.json with per-action, cross-action and anatomy telemetry.
+ */
+export async function renderCreatureAllActions(options) {
+  const tStart = performance.now();
+  const entryId = options.entry;
+  const frames = clampFrameCount(options.frames ?? 8);
+  const size = Math.max(128, Math.min(512, Number(options.size ?? 200) | 0));
+  const ssaa = Math.max(1, Math.min(2, Number(options.ssaa ?? (size <= 280 ? 2 : 1)) | 0));
+  const mode = options.mode || 'live';
+  const lodLevel = Math.max(0, Math.min(2, Number(options.lod ?? 1) | 0));
+  const outDir = options.outDir ? path.resolve(options.outDir) : null;
+  const wantActions = options.allActions !== false;
+  const wantAnatomy = Boolean(options.anatomyCloseups);
+  if (outDir) fs.mkdirSync(outDir, { recursive: true });
+
+  const deps = await getSharedDeps();
+  const entry = await resolveCatalogEntry(deps, entryId);
+  if (!entry) throw new Error(`Catalog entry not found: ${entryId}`);
+  const handle = entry.buildVisual({ id: entryId, lodLevel });
+  if (!handle?.object3D) throw new Error(`Entry ${entryId} did not return a renderable handle.object3D`);
+  const { rootGroup, syncPose } = hydrateThreeSceneGroup(handle.object3D, deps.THREE);
+  rootGroup.updateMatrixWorld(true);
+  const restore = captureTransformState(handle.object3D, rootGroup);
+  const bindSnap = snapshotSceneState(rootGroup);
+  const bindHipBaseline = captureBindHipBaseline(bindSnap);
+  const joints = collectRigJoints(rootGroup, handle);
+  const jointNames = [...joints.keys()].sort();
+  const bindRot = new Map(jointNames.map((n) => {
+    const r = joints.get(n).rotation;
+    return [n, [r.x || 0, r.y || 0, r.z || 0]];
+  }));
+  const pivotNames = [...bindSnap.boneWorldPivot.keys()].sort();
+  const bb0 = bindSnap.mesh.bounds;
+  const heightM = isBoundsValid(bb0) ? Math.max(0.05, bb0.maxY - bb0.minY) : 1;
+  const sizeM = isBoundsValid(bb0) ? Math.max(heightM, bb0.maxX - bb0.minX, bb0.maxZ - bb0.minZ) : 1;
+  const rig = describeRig(bindSnap, joints);
+  const probe = createLiveDriver(entry, handle, rootGroup, syncPose, deps, mode);
+  const meta = probe.getMeta();
+  probe.dispose();
+  const cladeInfo = classifyCreatureClade({
+    id: entryId,
+    tags: [...(entry.tags || []), entry.creatureFamily].filter(Boolean),
+    archetype: meta.archetype || meta.topology,
+  });
+  const { actions, gaugeOnly } = listCreatureActions(handle, deps);
+  const idTokens = entryId.toLowerCase().split('_');
+  const floats = idTokens.some((t) => FLOATING_TOKEN.test(t));
+  const ctx = {
+    entry, handle, rootGroup, syncPose, deps, mode, joints, jointNames, pivotNames, bindRot, bindHipBaseline, restore, heightM, sizeM, rig,
+    groundExempt: cladeInfo.clade === 'aquatic' || floats,
+    hoverExempt: floats || cladeInfo.clade === 'aquatic',
+  };
+
+  const perAction = [];
+  const trajectories = [];
+  const outputs = { actionPngs: [], overviewPng: null, anatomyPng: null, summaryJson: null };
+  const overviewRows = [];
+  const wantOverview = wantActions && actions.length > 0 && actions.length <= 6;
+  if (wantActions) {
+    for (let i = 0; i < actions.length; i += 1) {
+      const action = actions[i];
+      const { frames: sampled, telemetry } = sampleAction(ctx, action, frames);
+      telemetry.index = i;
+      trajectories.push({ key: action.key, frames: sampled.map((f) => ({ rot: f.rot, piv: f.piv })) });
+      if (outDir) {
+        const fileName = `action_${String(i).padStart(2, '0')}_${action.key.replace(/[^a-zA-Z0-9_-]+/g, '_')}.png`;
+        const sheet = renderActionSheet({ entryId, label: options.label, action, telemetry: { ...telemetry, _heightM: heightM }, frames: sampled, bindSnap, size, ssaa, meta, cladeInfo, index: i, total: actions.length });
+        const abs = path.join(outDir, fileName);
+        fs.writeFileSync(abs, sheet.png);
+        telemetry.png = abs;
+        telemetry.pngBytes = sheet.png.byteLength;
+        outputs.actionPngs.push(abs);
+        if (wantOverview) {
+          overviewRows.push({ key: action.key, panels: sheet.sidePanels.map((p) => downscalePanel(p, size, 2).buf) });
+        }
+      }
+      perAction.push(telemetry);
+    }
+  }
+  restore();
+  rootGroup.updateMatrixWorld(true);
+
+  const duplicateActionPairs = [];
+  for (let i = 0; i < trajectories.length; i += 1) {
+    for (let j = i + 1; j < trajectories.length; j += 1) {
+      const { radRms, mRms } = trajectoryRms(trajectories[i], trajectories[j]);
+      if (radRms < DUPLICATE_RAD_RMS && mRms < DUPLICATE_M_RMS) {
+        duplicateActionPairs.push({ a: trajectories[i].key, b: trajectories[j].key, radRms: round4(radRms), mRms: round4(mRms) });
+      }
+    }
+  }
+  const speciesActionMismatchFlags = detectSpeciesActionMismatches(actions.map((a) => a.key), cladeInfo, {
+    ...rig,
+    idTokens,
+  });
+  for (const m of speciesActionMismatchFlags) {
+    const pa = perAction.find((a) => a.actionName.toLowerCase() === m.action);
+    if (pa) pa.suspectFlags.push(`species_mismatch:${m.rule}`);
+  }
+  const anatomyChecks = computeAnatomyChecks(bindSnap, entry, cladeInfo, rig);
+  const { overallAuditPriority, priorityReasons } = decidePriority(perAction, duplicateActionPairs, speciesActionMismatchFlags, anatomyChecks, heightM);
+  anatomyChecks.overallAuditPriority = overallAuditPriority;
+
+  if (outDir && wantOverview && overviewRows.length) {
+    const half = Math.floor(size / 2);
+    const png = renderContactOverview({ entryId, rows: overviewRows, size: half, frames });
+    outputs.overviewPng = path.join(outDir, 'contact_overview.png');
+    fs.writeFileSync(outputs.overviewPng, png);
+  }
+  if (wantAnatomy) {
+    const anatomyOut = options.anatomyOut ? path.resolve(options.anatomyOut) : outDir ? path.join(outDir, 'anatomy_closeups.png') : null;
+    if (anatomyOut) {
+      const sheet = renderAnatomyCloseups({ entryId, bindSnap, anatomy: anatomyChecks, size: options.anatomySize ?? 360, ssaa: 2, label: options.label });
+      fs.mkdirSync(path.dirname(anatomyOut), { recursive: true });
+      fs.writeFileSync(anatomyOut, sheet.png);
+      outputs.anatomyPng = anatomyOut;
+    }
+  }
+  handle.dispose?.();
+
+  const summary = {
+    schema: 'creature_all_action_qa.v1',
+    entryId,
+    category: entry.category ?? null,
+    mode,
+    lodLevel,
+    frames,
+    panelSize: size,
+    topology: meta.topology,
+    archetype: meta.archetype,
+    preset: meta.preset,
+    stageV2Loaded: meta.stageV2Loaded,
+    clade: { group: cladeInfo.group, clade: cladeInfo.clade, token: cladeInfo.token, source: cladeInfo.source },
+    rig,
+    groundContract: ctx.groundExempt ? 'exempt_swimmer_or_floater' : 'y0_ground',
+    actionCount: actions.length,
+    actions: actions.map((a) => ({ key: a.key, baseClip: a.baseClip, slot: a.slot, mode: a.mode, durationS: round3(a.durationS), source: a.source })),
+    skippedGaugeOnly: gaugeOnly,
+    perAction: perAction.map(({ _heightM, ...rest }) => rest),
+    duplicateActionPairs,
+    speciesActionMismatchFlags,
+    anatomyChecks,
+    overallAuditPriority,
+    priorityReasons,
+    anomalies: {
+      kneeInversionCount: perAction.reduce((s, a) => s + a.kneeInversionEvents, 0),
+      maxHipGapM: round4(Math.max(0, ...perAction.map((a) => a.maxHipGapM))),
+      minPawY: round4(perAction.length ? Math.min(...perAction.map((a) => a.minPawY)) : 0),
+      maxStanceFootHoverM: round4(Math.max(0, ...perAction.map((a) => a.maxStanceFootHoverM))),
+      rigidTiltOnly: perAction.some((a) => a.rigidTiltOnly),
+      rigidTiltActions: perAction.filter((a) => a.rigidTiltOnly).map((a) => a.actionName),
+      maxFrameJumpM: round4(Math.max(0, ...perAction.map((a) => a.maxFrameJumpM))),
+      popActions: perAction.filter((a) => a.popEvents.length).map((a) => a.actionName),
+    },
+    outputs,
+    totalMs: round2(performance.now() - tStart),
+  };
+  const jsonOut = options.jsonOut ? path.resolve(options.jsonOut) : outDir ? path.join(outDir, 'summary.json') : null;
+  if (jsonOut) {
+    summary.outputs.summaryJson = jsonOut;
+    fs.mkdirSync(path.dirname(jsonOut), { recursive: true });
+    fs.writeFileSync(jsonOut, JSON.stringify(summary, null, 2));
+  }
+  return summary;
+}
+
+// ============================================================================
+// 11. CLI Entrypoint
 // ============================================================================
 
 function parseCliArgs(argv) {
@@ -1965,13 +2273,17 @@ function parseCliArgs(argv) {
     outDir: null,
     jsonOut: null,
     mode: 'live',
-    size: 240,
+    size: null,
     lod: 1,
-    ssaa: 2,
+    ssaa: null,
     label: null,
     prefix: '',
     json: false,
     help: false,
+    allActions: false,
+    frames: 8,
+    anatomyCloseups: false,
+    anatomyOut: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
@@ -1987,9 +2299,24 @@ function parseCliArgs(argv) {
     else if (tok === '--ssaa') args.ssaa = Number(argv[++i] || 2);
     else if (tok === '--label') args.label = argv[++i] || null;
     else if (tok === '--prefix') args.prefix = argv[++i] || '';
+    else if (tok === '--all-actions') args.allActions = true;
+    else if (tok === '--frames') args.frames = clampFrameCount(argv[++i]);
+    else if (tok === '--anatomy-closeups') args.anatomyCloseups = true;
+    else if (tok === '--anatomy-out') { args.anatomyOut = argv[++i] || null; args.anatomyCloseups = true; }
     else throw new Error(`Unknown CLI argument: ${tok}`);
   }
   return args;
+}
+
+function printAllActionsLine(res) {
+  const flagged = res.perAction.filter((a) => a.suspectFlags.length).map((a) => `${a.actionName}[${a.suspectFlags.join(',')}]`);
+  console.log(
+    `[filmstrip:all-actions] ${res.entryId} (${res.topology}/${res.clade.clade}) actions=${res.actionCount} frames=${res.frames} ` +
+    `priority=${res.overallAuditPriority} dup=${res.duplicateActionPairs.length} mismatch=${res.speciesActionMismatchFlags.length} ` +
+    `anatomyFlags=${res.anatomyChecks.flags.length} (${res.totalMs}ms)` +
+    (flagged.length ? `\n  suspect: ${flagged.join(' ')}` : '') +
+    (res.outputs.summaryJson ? `\n  summary: ${res.outputs.summaryJson}` : '')
+  );
 }
 
 async function main() {
@@ -2000,37 +2327,70 @@ async function main() {
       'Usage:',
       '  node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --out <out.png> [--json-out <out.json>] [options]',
       '  node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id1> --entry <id2> --out-dir <dir> [--prefix before_] [options]',
+      '  node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions [--frames 8] [--anatomy-closeups] --out-dir <dir>',
       'Options:',
       '  --mode <live|v2|legacy>   Motion runtime mode (default: live)',
-      '  --size <px>               Per-frame panel size (default: 240)',
+      '  --size <px>               Per-frame panel size (default: 240; 200 with --all-actions)',
       '  --lod <0|1|2>             LOD level (default: 1)',
       '  --ssaa <1|2>              Supersampling factor (default: 2)',
       '  --label "<text>"          Header prefix label',
-      '  --prefix "<text>"         Filename prefix when using --out-dir',
+      '  --prefix "<text>"         Filename prefix when using --out-dir (6-frame mode)',
       '  --json                    Print JSON report to stdout',
+      'Fine-grained QA:',
+      '  --all-actions             One PNG per declared action (action_<index>_<name>.png) + summary.json in --out-dir',
+      '  --frames <N>              Evenly spaced phases per action (default 8, clamped 4..12)',
+      '  --anatomy-closeups        Rest-pose 2x3 zoomed sheet (anatomy_closeups.png in --out-dir)',
+      '  --anatomy-out <png>       Explicit anatomy close-up path (implies --anatomy-closeups)',
+      '  --json-out <json>         Summary path (defaults to <out-dir>/summary.json with --all-actions)',
     ].join('\n'));
     return;
   }
 
+  const fineGrained = args.allActions || args.anatomyCloseups;
+  if (fineGrained && !args.outDir && !args.anatomyOut && !args.jsonOut) {
+    throw new Error('--all-actions / --anatomy-closeups need --out-dir (or --anatomy-out / --json-out)');
+  }
+
   const results = [];
   for (const entryId of args.entries) {
-    const outPath = args.outDir
+    if (fineGrained) {
+      const multi = args.entries.length > 1;
+      const entryDir = args.outDir ? (multi ? path.join(args.outDir, entryId) : args.outDir) : null;
+      const res = await renderCreatureAllActions({
+        entry: entryId,
+        outDir: entryDir,
+        jsonOut: multi ? null : args.jsonOut,
+        anatomyOut: multi ? null : args.anatomyOut,
+        allActions: args.allActions,
+        anatomyCloseups: args.anatomyCloseups,
+        frames: args.frames,
+        mode: args.mode,
+        size: args.size ?? 200,
+        lod: args.lod,
+        ssaa: args.ssaa ?? undefined,
+        label: args.label,
+      });
+      results.push(res);
+      if (!args.json) printAllActionsLine(res);
+      if (!args.out) continue;
+    }
+    const outPath = args.outDir && !fineGrained
       ? path.join(args.outDir, `${args.prefix}${entryId}.png`)
       : args.out;
-    const jsonOutPath = args.outDir
+    const jsonOutPath = args.outDir && !fineGrained
       ? path.join(args.outDir, `${args.prefix}${entryId}.json`)
-      : args.jsonOut;
+      : fineGrained ? null : args.jsonOut;
     const res = await renderCreatureMotionFilmstrip({
       entry: entryId,
       out: outPath,
       jsonOut: jsonOutPath,
       mode: args.mode,
-      size: args.size,
+      size: args.size ?? 240,
       lod: args.lod,
-      ssaa: args.ssaa,
+      ssaa: args.ssaa ?? 2,
       label: args.label,
     });
-    results.push(res);
+    if (!fineGrained) results.push(res);
     if (!args.json) {
       const a = res.anomalies;
       console.log(

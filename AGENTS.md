@@ -1,6 +1,8 @@
 # Chronicles of the Cinder Crown — Repository Agent Guidelines (`AGENTS.md`)
 
 > 本文件与 [`CLAUDE.md`](CLAUDE.md)、唯一总控入口 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) 及顶层权威规范目录 [`specs/README.md`](specs/README.md) 共同构成仓库级永久 Agent 行为规范。所有本地/云端 subagent 与主控会话开工前必须遵守。
+>
+> **2026-12-24 起生物与服装暂缓扩量**：存量 `408` 生物 / `287` 服装按微批次深度精修优先，规则见 §6。
 
 ## 1. Gemini Web 云端工厂「一次性全队列自推进」与前置质检铁律（用户强制规范）
 
@@ -158,3 +160,11 @@
   - **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.**（严禁堆砌多余的次级小标签、副标题、眉标和冗长解释文案；靠清晰的空间留白、对齐、层级与视觉分组自然传达含义。）
   - **Avoid using mono font in UI.**（UI 界面中禁止使用等宽字体 `monospace` / `ui-monospace` / Godot 等宽字体资源，统一使用 `--cc-display` 衬线标题与 `--cc-copy` 无衬线正文及原生界面字体；仅原始代码/日志/显式开发者调试台可按需例外，且默认对玩家隐藏。）
 - 同步落盘于 [`CLAUDE.md`](CLAUDE.md) §7、[`docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md`](docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md) §1.1 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md)。
+
+---
+
+## 6. 2026-12-24 存量微批次极致精修铁律（生物与服装暂缓扩量）
+- **暂缓扩量，先精修存量**：生物与服装暂停或放缓净新增。优先对全库存量 `408` 只生物（`creature` + `fauna` + `pet`，几何建模 + 全动作细粒度抽帧与物种匹配）和 `287` 件服装（NPC / 主角穿身贴合度，消除松垮空隙与拟合退化）做微批次深度打磨。波次真源为 [`data/asset_standards/deep_polish_waves_v1.json`](data/asset_standards/deep_polish_waves_v1.json)（`CREATURE-DEEP-QA-W01..W17`、`NPC-GARMENT-FIT-QA-W01..W12`，由 `node scripts/cloud/generate-deep-polish-waves.mjs` 确定性生成）。先后顺序：蹄类（马、鹿、驴的头颈衔接与蹄部）→ 厚足巨兽（猛犸、犀牛、熊的柱状足垫）→ 精灵、树精等妖精类人形。哥布林与巨人是用户认可的质量下限，返工绝不能让它们退步。
+- **强制微批次上限**：QA 单波约 `24` 件，最多 `10` 路真子代理并行，**每个子代理只查 2–3 件**。生物必跑 `node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions --frames 8 --anatomy-closeups --out-dir <dir>`，服装必跑 `node scripts/engineering/render-garment-fit-sheet.mjs --entry <id> --out <png> --json-out <json> --races human_male,human_female,elf_female,catfolk_male`，逐帧识图，并对照 `summary.json` 的 `overallAuditPriority` 与拟合 JSON 的 `overallFitVerdict`。Builder 按 QA 微波次返工队列推进，**每个子代理只精修 1–2 件**；交付前用同一工具自检复验通过，并且零拟合退化：`node scripts/export/wardrobe/compile-wardrobe-index.mjs --mode legacy` + `node scripts/export/wardrobe/bake-runtime-wardrobe.mjs` + `node scripts/engineering/check-wardrobe-motion.mjs --summary`，逐件比对改动前后的准入种族对与 runtime `pairs`，有退化就留在原版本返工。
+- **白板连续接力，严禁中途询问**：QA 与 Builder 严格按白板自动串联下一波，绝不停下来问用户是否继续。
+- 同步落盘于 [`CLAUDE.md`](CLAUDE.md) §8 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) §0。
