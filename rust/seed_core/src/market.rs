@@ -469,3 +469,101 @@ impl MarketBook {
         Ok(settlement)
     }
 }
+
+/// Per-settlement rates for an individual commodity. Capacity is for this
+/// listing. Workshop demand is recorded separately from household consumption.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommodityFlow {
+    pub target_stock: u32,
+    pub capacity: u32,
+    pub production_per_day: u32,
+    pub consumption_per_day: u32,
+    pub workshop_inputs_per_day: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommodityLedger {
+    pub flow: CommodityFlow,
+    pub stock: u32,
+    pub base_price_copper: u32,
+    pub produced_last_day: u32,
+    pub consumed_last_day: u32,
+    pub unmet_last_day: u32,
+    price_ratio_bps: u64,
+}
+
+impl CommodityLedger {
+    pub(crate) fn new(flow: CommodityFlow, stock: u32, base_price_copper: u32) -> Self {
+        Self {
+            stock: stock.min(flow.capacity),
+            flow,
+            base_price_copper,
+            produced_last_day: 0,
+            consumed_last_day: 0,
+            unmet_last_day: 0,
+            price_ratio_bps: 10_000,
+        }
+    }
+
+    pub fn ask(&self) -> u64 {
+        (u64::from(self.base_price_copper) * self.price_ratio_bps / 10_000).max(1)
+    }
+
+    pub fn bid(&self) -> u64 {
+        self.ask() * 9 / 10
+    }
+
+    pub(crate) fn space(&self) -> u32 {
+        self.flow.capacity.saturating_sub(self.stock)
+    }
+
+    pub(crate) fn begin_day(&mut self) {
+        self.produced_last_day = self.flow.production_per_day.min(self.space());
+        self.stock += self.produced_last_day;
+        self.consumed_last_day = 0;
+        self.unmet_last_day = 0;
+    }
+
+    pub(crate) fn use_stock(&mut self, units: u32) {
+        self.stock -= units;
+        self.consumed_last_day = self.consumed_last_day.saturating_add(units);
+    }
+
+    pub(crate) fn close_day(&mut self) {
+        let target = u64::from(self.flow.target_stock.max(1));
+        let stock = u64::from(self.stock);
+        let unmet = u64::from(self.unmet_last_day).min(target);
+        // Include a stock-independent reserve in the denominator, ensuring
+        // smoothly diminishing pressure and a finite quote even at zero stock.
+        let raw =
+            ((target + unmet) * 20_000 / (target + stock)).clamp(MIN_RATIO_BPS, MAX_RATIO_BPS);
+        self.price_ratio_bps = (self.price_ratio_bps + raw + 1) / 2;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettlementMarket {
+    pub settlement_id: String,
+    pub market_region_id: String,
+    pub cash_copper: u64,
+    pub(crate) commodities: BTreeMap<String, CommodityLedger>,
+}
+
+impl SettlementMarket {
+    pub fn commodities(&self) -> &BTreeMap<String, CommodityLedger> {
+        &self.commodities
+    }
+
+    pub fn commodity(&self, item_id: &str) -> Option<&CommodityLedger> {
+        self.commodities.get(item_id)
+    }
+}
+
+/// A funded buy order for a shortage, available to a merchant delivering stock.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SupplyContract {
+    pub settlement_id: String,
+    pub item_id: String,
+    pub quantity: u32,
+    pub unit_bid_copper: u64,
+}

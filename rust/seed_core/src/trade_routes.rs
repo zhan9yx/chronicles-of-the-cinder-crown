@@ -417,3 +417,345 @@ impl TradeRouteLedger {
         })
     }
 }
+
+use crate::settlements::{FacilityKind, SettlementWorld};
+use crate::world_gen::atlas;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FreightMode {
+    Caravan,
+    Shipping,
+}
+
+impl FreightMode {
+    fn metres_per_day(self) -> u32 {
+        match self {
+            Self::Caravan => 4_000,
+            Self::Shipping => 7_000,
+        }
+    }
+
+    pub(crate) fn capacity(self) -> u32 {
+        match self {
+            Self::Caravan => 512,
+            Self::Shipping => 2_048,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreightCorridor {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    pub length_m: u32,
+    pub mode: FreightMode,
+    pub has_bridge: bool,
+}
+
+impl FreightCorridor {
+    fn opposite(&self, node: &str) -> &str {
+        if self.from == node {
+            &self.to
+        } else {
+            &self.from
+        }
+    }
+}
+
+/// Authoritative world notifications keyed by the M2-05 corridor ID. Floods
+/// and shipping closures lift on the given simulation day, before movement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FreightEvent {
+    BridgeCollapsed(String),
+    BridgeRepaired(String),
+    RoadFlooded {
+        corridor_id: String,
+        reopen_day: u64,
+    },
+    ShippingClosed {
+        corridor_id: String,
+        reopen_day: u64,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct CorridorConditions {
+    bridge_collapsed: bool,
+    reopen_day: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionalTransport {
+    corridors: BTreeMap<String, FreightCorridor>,
+    adjacent: BTreeMap<String, BTreeSet<String>>,
+    ports: BTreeSet<String>,
+    conditions: BTreeMap<String, CorridorConditions>,
+}
+
+impl RegionalTransport {
+    pub fn from_settlements(world: &SettlementWorld) -> Self {
+        let mut result = Self::default();
+        for node in &world.network.nodes {
+            result.adjacent.entry(node.id.clone()).or_default();
+        }
+        for corridor in &world.network.corridors {
+            result.insert(FreightCorridor {
+                id: corridor.id.clone(),
+                from: corridor.from_id.clone(),
+                to: corridor.to_id.clone(),
+                length_m: (corridor.length_m.round() as u32).max(1),
+                mode: FreightMode::Caravan,
+                has_bridge: corridor.bridge_count > 0,
+            });
+        }
+        let chart = atlas::atlas();
+        let mut river_docks: BTreeMap<&str, Vec<(u32, &str)>> = BTreeMap::new();
+        for settlement in &world.settlements {
+            if settlement.facility_count(FacilityKind::Dock) == 0 {
+                continue;
+            }
+            result.ports.insert(settlement.id.clone());
+            for waterway in &settlement.layout.waterways {
+                if let Some(river) = chart.river(&waterway.id) {
+                    let point = river.project(waterway.bank_point[0], waterway.bank_point[1]);
+                    river_docks
+                        .entry(&waterway.id)
+                        .or_default()
+                        .push((point.s_m.round() as u32, &settlement.id));
+                }
+            }
+        }
+        for (river, mut docks) in river_docks {
+            docks.sort_unstable();
+            for pair in docks.windows(2) {
+                let [(from_m, from), (to_m, to)] = pair else {
+                    unreachable!()
+                };
+                result.add_shipping_lane(
+                    &format!("shipping:{river}:{from}:{to}"),
+                    from,
+                    to,
+                    (to_m - from_m).max(1),
+                );
+            }
+        }
+        result
+    }
+
+    /// Register a surveyed sea lane between docks in the resolved world. Length
+    /// is the authored navigable length, including any coastal detour.
+    pub fn add_shipping_lane(&mut self, id: &str, from: &str, to: &str, length_m: u32) -> bool {
+        if id.trim().is_empty()
+            || from == to
+            || length_m == 0
+            || self.corridors.contains_key(id)
+            || !self.ports.contains(from)
+            || !self.ports.contains(to)
+        {
+            return false;
+        }
+        self.insert(FreightCorridor {
+            id: id.into(),
+            from: from.into(),
+            to: to.into(),
+            length_m,
+            mode: FreightMode::Shipping,
+            has_bridge: false,
+        });
+        true
+    }
+
+    fn insert(&mut self, corridor: FreightCorridor) {
+        for node in [&corridor.from, &corridor.to] {
+            self.adjacent
+                .entry(node.clone())
+                .or_default()
+                .insert(corridor.id.clone());
+        }
+        self.corridors.insert(corridor.id.clone(), corridor);
+    }
+
+    pub fn corridors(&self) -> &BTreeMap<String, FreightCorridor> {
+        &self.corridors
+    }
+
+    pub(crate) fn apply_events(&mut self, day: u64, events: &[FreightEvent]) -> Result<(), String> {
+        for event in events {
+            let (id, mode, bridge, reopen) = match event {
+                FreightEvent::BridgeCollapsed(id) | FreightEvent::BridgeRepaired(id) => {
+                    (id, FreightMode::Caravan, true, None)
+                }
+                FreightEvent::RoadFlooded {
+                    corridor_id,
+                    reopen_day,
+                } => (corridor_id, FreightMode::Caravan, false, Some(*reopen_day)),
+                FreightEvent::ShippingClosed {
+                    corridor_id,
+                    reopen_day,
+                } => (corridor_id, FreightMode::Shipping, false, Some(*reopen_day)),
+            };
+            if !self
+                .corridors
+                .get(id)
+                .is_some_and(|edge| edge.mode == mode && (!bridge || edge.has_bridge))
+                || reopen.is_some_and(|end| end <= day)
+            {
+                return Err(id.clone());
+            }
+        }
+        self.conditions
+            .retain(|_, condition| condition.bridge_collapsed || condition.reopen_day > day);
+        for event in events {
+            match event {
+                FreightEvent::BridgeCollapsed(id) => {
+                    self.conditions
+                        .entry(id.clone())
+                        .or_default()
+                        .bridge_collapsed = true
+                }
+                FreightEvent::BridgeRepaired(id) => {
+                    self.conditions
+                        .entry(id.clone())
+                        .or_default()
+                        .bridge_collapsed = false
+                }
+                FreightEvent::RoadFlooded {
+                    corridor_id,
+                    reopen_day,
+                }
+                | FreightEvent::ShippingClosed {
+                    corridor_id,
+                    reopen_day,
+                } => {
+                    let condition = self.conditions.entry(corridor_id.clone()).or_default();
+                    condition.reopen_day = condition.reopen_day.max(*reopen_day);
+                }
+            }
+        }
+        self.conditions
+            .retain(|_, condition| condition.bridge_collapsed || condition.reopen_day > day);
+        Ok(())
+    }
+
+    fn is_open(&self, id: &str, day: u64) -> bool {
+        self.conditions
+            .get(id)
+            .is_none_or(|condition| !condition.bridge_collapsed && day >= condition.reopen_day)
+    }
+
+    pub fn shortest_corridors(
+        &self,
+        from: &str,
+        to: &str,
+        mode: FreightMode,
+        day: u64,
+    ) -> Option<Vec<String>> {
+        if (mode == FreightMode::Shipping
+            && (!self.ports.contains(from) || !self.ports.contains(to)))
+            || !self.adjacent.contains_key(from)
+            || !self.adjacent.contains_key(to)
+        {
+            return None;
+        }
+        let mut queue = BinaryHeap::from([Reverse((0_u64, from))]);
+        let mut best = BTreeMap::from([(from, (0_u64, "", ""))]);
+        while let Some(Reverse((distance, node))) = queue.pop() {
+            if distance != best[node].0 {
+                continue;
+            }
+            if node == to {
+                let mut path = Vec::new();
+                let mut cursor = node;
+                while cursor != from {
+                    let (_, previous, edge) = best[cursor];
+                    path.push(edge.to_owned());
+                    cursor = previous;
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for id in &self.adjacent[node] {
+                let edge = &self.corridors[id];
+                if edge.mode != mode || !self.is_open(id, day) {
+                    continue;
+                }
+                let next = edge.opposite(node);
+                let cost = distance + u64::from(edge.length_m);
+                if best.get(next).is_none_or(|entry| cost < entry.0) {
+                    best.insert(next, (cost, node, id.as_str()));
+                    queue.push(Reverse((cost, next)));
+                }
+            }
+        }
+        None
+    }
+
+    pub(crate) fn move_cargo(&self, cargo: &mut RegionalCargo, day: u64) {
+        let mut budget = cargo.mode.metres_per_day();
+        let mut path = Vec::new().into_iter();
+        cargo.waiting = false;
+        while budget > 0 && cargo.at_node != cargo.destination {
+            // If a failure occurs on the edge being traversed, retreat to the
+            // last reached node before re-planning. Cargo remains in custody.
+            if cargo
+                .crossing
+                .as_ref()
+                .is_some_and(|leg| !self.is_open(&leg.corridor_id, day))
+            {
+                cargo.crossing = None;
+            }
+            if cargo.crossing.is_none() {
+                let next = path.next().or_else(|| {
+                    path = self
+                        .shortest_corridors(&cargo.at_node, &cargo.destination, cargo.mode, day)?
+                        .into_iter();
+                    path.next()
+                });
+                let Some(corridor_id) = next else {
+                    cargo.waiting = true;
+                    return;
+                };
+                cargo.crossing = Some(FreightLeg {
+                    remaining_m: self.corridors[&corridor_id].length_m,
+                    corridor_id,
+                });
+            }
+            let leg = cargo.crossing.as_mut().expect("cargo has a selected leg");
+            let advance = budget.min(leg.remaining_m);
+            leg.remaining_m -= advance;
+            budget -= advance;
+            if leg.remaining_m == 0 {
+                cargo.at_node = self.corridors[&leg.corridor_id]
+                    .opposite(&cargo.at_node)
+                    .into();
+                cargo.traversed.push(leg.corridor_id.clone());
+                cargo.crossing = None;
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreightLeg {
+    pub corridor_id: String,
+    pub remaining_m: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionalCargo {
+    pub id: u64,
+    pub origin: String,
+    pub destination: String,
+    pub item_id: String,
+    pub units: u32,
+    pub mode: FreightMode,
+    /// Most recent completed graph node, even while crossing an edge.
+    pub at_node: String,
+    pub crossing: Option<FreightLeg>,
+    pub traversed: Vec<String>,
+    pub waiting: bool,
+}

@@ -388,3 +388,321 @@ impl ProductionLedger {
         Ok(receipt)
     }
 }
+
+use crate::loot::{regional_trophy_catalog, BEAST_SINEW};
+use crate::settlements::{FacilityKind, Settlement};
+use crate::status::StatusProposal;
+use crate::trophy::{TrophyItemRecord, TrophyKind, TrophyStack, TrophyStation};
+use crate::TargetRef;
+use std::sync::OnceLock;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Workstation {
+    Forge,
+    Alchemy,
+    Cooking,
+    Tailoring,
+    Carpentry,
+    HuntingLodge,
+    HarvestBench,
+    Market,
+}
+
+impl Workstation {
+    pub fn count_at(self, settlement: &Settlement) -> u32 {
+        use FacilityKind::*;
+        let (facilities, shops): (&[FacilityKind], &[&str]) = match self {
+            Self::Forge => (&[Smithy, Smelter], &["blacksmith"]),
+            Self::Alchemy => (&[Healer], &["apothecary"]),
+            Self::Cooking => (&[Inn, Campfire], &["bakery", "tavern"]),
+            Self::Tailoring => (&[Guildhall], &["tailor"]),
+            Self::Carpentry => (&[Lumberyard, Guildhall], &["cartwright"]),
+            Self::HuntingLodge => (&[HuntingLodge], &[]),
+            Self::HarvestBench => (&[Granary, Lumberyard, FishingDock], &[]),
+            Self::Market => (&[Market], &["general_store"]),
+        };
+        let facility_count: u32 = facilities
+            .iter()
+            .map(|&kind| settlement.facility_count(kind))
+            .sum();
+        let shop_count = settlement
+            .layout
+            .shop_mix
+            .iter()
+            .filter(|shop| shops.contains(&shop.kind))
+            .map(|shop| shop.count)
+            .sum();
+        facility_count.max(shop_count)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegionalRecipe {
+    pub id: String,
+    pub station: Workstation,
+    pub inputs: Vec<TrophyStack>,
+    pub output: TrophyStack,
+    pub trophy: Option<TrophyItemRecord>,
+    pub min_rank: u32,
+    pub xp: u64,
+    pub consumable: Option<ConsumableEffect>,
+}
+
+impl RegionalRecipe {
+    pub fn profession(&self) -> &'static str {
+        match self.station {
+            Workstation::Forge => "blacksmith",
+            Workstation::Alchemy => "alchemist",
+            Workstation::Cooking => "cook",
+            Workstation::Tailoring => "tailor",
+            Workstation::Carpentry => "carpenter",
+            Workstation::HuntingLodge => "hunter",
+            Workstation::HarvestBench => "harvester",
+            Workstation::Market => "merchant",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsumableEffect {
+    pub healing: u32,
+    pub warmth_ticks: u64,
+}
+
+impl ConsumableEffect {
+    pub fn status_proposal(self, target: TargetRef, item_id: &str) -> Option<StatusProposal> {
+        (self.warmth_ticks > 0).then(|| StatusProposal {
+            target,
+            status_id: "warm_meal".into(),
+            duration_ticks: Some(self.warmth_ticks),
+            potency: 1.0,
+            source_key: "regional_meal".into(),
+            reason: item_id.into(),
+        })
+    }
+}
+
+pub fn regional_recipes() -> &'static BTreeMap<String, RegionalRecipe> {
+    static RECIPES: OnceLock<BTreeMap<String, RegionalRecipe>> = OnceLock::new();
+    RECIPES.get_or_init(|| {
+        use Workstation::*;
+        let mut recipes = BTreeMap::new();
+        let stack = |(id, quantity): (&str, u32)| TrophyStack {
+            item_id: id.into(),
+            quantity,
+        };
+        let mut add = |id: &str, station, inputs: &[(&str, u32)], output, rank, consumable| {
+            recipes.insert(
+                id.into(),
+                RegionalRecipe {
+                    id: id.into(),
+                    station,
+                    inputs: inputs.iter().copied().map(stack).collect(),
+                    output: stack(output),
+                    min_rank: rank,
+                    xp: 35,
+                    trophy: None,
+                    consumable,
+                },
+            );
+        };
+
+        add(
+            "recipe_iron_ingot",
+            Forge,
+            &[("iron_ore", 2), ("coal", 1)],
+            ("iron_ingot", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_tempered_blade",
+            Forge,
+            &[("iron_ingot", 2), ("coal", 1)],
+            ("quenched_blade", 1),
+            1,
+            None,
+        );
+        add(
+            "recipe_pickaxe",
+            Forge,
+            &[("iron_ingot", 1), ("timber", 1)],
+            ("pickaxe", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_healing_draught",
+            Alchemy,
+            &[("herb", 2)],
+            ("healing_draught", 1),
+            0,
+            Some(ConsumableEffect {
+                healing: 12,
+                warmth_ticks: 0,
+            }),
+        );
+        add(
+            "recipe_silver_oil",
+            Alchemy,
+            &[("silver_ore", 1), ("drop_gland_venom_vial", 1)],
+            ("silver_oil", 1),
+            1,
+            None,
+        );
+        add(
+            "recipe_trail_ration",
+            Cooking,
+            &[("grain", 2), ("sea_salt", 1)],
+            ("trail_ration", 2),
+            0,
+            Some(ConsumableEffect {
+                healing: 4,
+                warmth_ticks: 0,
+            }),
+        );
+        for (recipe, input, output, healing, warmth) in [
+            (
+                "recipe_hearth_stew",
+                "drop_meat_raw_cut",
+                "hearth_stew",
+                8,
+                300,
+            ),
+            (
+                "recipe_marbled_stew",
+                "drop_meat_prime_marbled",
+                "marbled_stew",
+                14,
+                450,
+            ),
+            (
+                "recipe_gourmet_stew",
+                "drop_meat_gourmet_roastcut",
+                "gourmet_stew",
+                24,
+                600,
+            ),
+        ] {
+            add(
+                recipe,
+                Cooking,
+                &[(input, 1)],
+                (output, 1),
+                0,
+                Some(ConsumableEffect {
+                    healing,
+                    warmth_ticks: warmth,
+                }),
+            );
+        }
+        add(
+            "recipe_leather_armor",
+            Tailoring,
+            &[("drop_hide_rough_bundle", 1), (BEAST_SINEW, 1)],
+            ("leather_armor", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_leather_backpack",
+            Tailoring,
+            &[("drop_pelt_thick_fur_roll", 1), (BEAST_SINEW, 1)],
+            ("leather_backpack", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_wooden_crate",
+            Carpentry,
+            &[("timber", 2)],
+            ("wooden_crate", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_wooden_shield",
+            Carpentry,
+            &[("timber", 2), ("drop_carapace_chitin_shard", 1)],
+            ("wooden_shield", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_snare_trap",
+            HuntingLodge,
+            &[("timber", 1), (BEAST_SINEW, 1)],
+            ("hunting_trap", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_oak_plank",
+            Carpentry,
+            &[("timber", 1)],
+            ("oak_plank", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_timber_frame",
+            Carpentry,
+            &[("oak_plank", 3)],
+            ("timber_frame", 1),
+            1,
+            None,
+        );
+        add(
+            "recipe_bundle_herbs",
+            HarvestBench,
+            &[("herb", 2)],
+            ("herb_bundle", 1),
+            0,
+            None,
+        );
+        add(
+            "recipe_pack_trade_rations",
+            Market,
+            &[("wooden_crate", 1), ("trail_ration", 4)],
+            ("rations", 4),
+            0,
+            Some(ConsumableEffect {
+                healing: 4,
+                warmth_ticks: 0,
+            }),
+        );
+        for spec in regional_trophy_catalog().recipes() {
+            let trophy = spec.item_record(spec.output.quantity);
+            recipes.insert(
+                spec.id.clone(),
+                RegionalRecipe {
+                    id: spec.id.clone(),
+                    station: match spec.station {
+                        TrophyStation::Forge => Forge,
+                        TrophyStation::Cooking => Cooking,
+                    },
+                    inputs: spec.inputs.clone(),
+                    output: spec.output.clone(),
+                    min_rank: 0,
+                    xp: 35,
+                    consumable: (spec.kind == TrophyKind::Dish).then_some(ConsumableEffect {
+                        healing: trophy.effects.healing,
+                        warmth_ticks: 300,
+                    }),
+                    trophy: Some(trophy),
+                },
+            );
+        }
+        recipes
+    })
+}
+
+/// An identified material deficit from a workshop's daily production order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkshopShortage {
+    pub settlement_id: String,
+    pub recipe_id: String,
+    pub item_id: String,
+    pub missing: u32,
+}

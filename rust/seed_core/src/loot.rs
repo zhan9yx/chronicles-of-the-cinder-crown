@@ -406,3 +406,59 @@ impl LootLedger {
         &self.opened_chests
     }
 }
+
+// Regional materials use the same species profiles and per-death rolls as
+// the Godot trophy system, so aliases and authored recipe inputs stay aligned.
+use crate::trophy::{
+    TrophyCatalog, TrophyDeath, TrophyElement, TrophyError, TrophyLedger, TrophyTaxonomy,
+};
+use std::sync::OnceLock;
+
+pub const BEAST_SINEW: &str = "beast_sinew";
+pub const TIERED_ORES: [&str; 3] = ["copper_ore", "silver_ore", "mithril_ore"];
+
+pub fn regional_trophy_catalog() -> &'static TrophyCatalog {
+    static CATALOG: OnceLock<TrophyCatalog> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        TrophyCatalog::from_json(include_str!("../../../godot/data/trophy_catalog_v1.json"))
+            .expect("bundled trophy catalog is valid")
+    })
+}
+
+/// Resolve a verified combat death. The caller owns claiming/custody of the drop.
+/// Legacy trophy rolls and journals retain their original item sets.
+pub fn resolve_regional_death(
+    seed: u64,
+    death_id: &str,
+    species_id: &str,
+) -> Result<TrophyDeath, TrophyError> {
+    use crate::trophy::TrophyDrop;
+
+    let mut ledger = TrophyLedger::new(regional_trophy_catalog().clone(), seed as i64);
+    let mut death = ledger.record_death(death_id, species_id)?;
+    let supplemental = match death.taxonomy {
+        TrophyTaxonomy::Mammal | TrophyTaxonomy::Drake | TrophyTaxonomy::Avian => {
+            Some((BEAST_SINEW, u32::from(death.tier).div_ceil(2)))
+        }
+        TrophyTaxonomy::Construct | TrophyTaxonomy::Elemental
+            if death.element == TrophyElement::Earth =>
+        {
+            let ore = TIERED_ORES[usize::from(death.tier.saturating_sub(2))];
+            Some((ore, 1))
+        }
+        _ => None,
+    };
+    if let Some((item_id, quantity)) = supplemental {
+        death.items.push(TrophyDrop {
+            item_id: item_id.into(),
+            quantity,
+            taxonomy: death.taxonomy,
+            tier: death.tier,
+            element: death.element,
+        });
+        death
+            .items
+            .sort_by(|left, right| left.item_id.cmp(&right.item_id));
+    }
+    Ok(death)
+}
