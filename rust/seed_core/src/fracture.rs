@@ -257,7 +257,8 @@ pub fn solve_fracture(
     }
 
     // 2. Sort detached components deterministically by their minimum voxel coordinate.
-    let mut sorted_components: Vec<Vec<([i32; 3], u16)>> = Vec::with_capacity(detached_components.len());
+    let mut sorted_components: Vec<Vec<([i32; 3], u16)>> =
+        Vec::with_capacity(detached_components.len());
     for comp in detached_components {
         if comp.is_empty() {
             continue;
@@ -515,4 +516,99 @@ fn hash_particle_id(edit_revision: u64, coord: [i32; 3], mat_id: u16) -> u64 {
     }
     h = fnv1a_update(h, &mat_id.to_le_bytes());
     h
+}
+
+/// A connected rigid-body input with the exact geometric/material payload for
+/// collision shape construction and deterministic falling debris spawning.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FractureCluster {
+    /// Hex keeps the identifier exact through clients with double-valued JSON numbers.
+    pub id: String,
+    pub revision: u64,
+    pub reason: crate::structure::CollapseReason,
+    pub voxels: Vec<([i32; 3], u16)>,
+    pub bounds: crate::structure::VoxelBounds,
+    pub mass_kg: f32,
+    pub center_of_mass: [f32; 3],
+}
+
+/// Partition each failed component into connected bounded pieces. Sorting the
+/// cells before hashing decouples stable IDs from BFS discovery order.
+pub(crate) fn fracture_clusters(
+    revision: u64,
+    components: &[crate::structure::UnsupportedComponent],
+    strengths: &MaterialStrengthTable,
+    config: &FractureConfig,
+) -> Vec<FractureCluster> {
+    use crate::structure::{VoxelBounds, adjacent_voxels};
+    use std::collections::VecDeque;
+
+    let mut clusters = Vec::new();
+    for component in components {
+        let mut remaining: BTreeMap<_, _> = component.voxels.iter().copied().collect();
+        while let Some((&start, _)) = remaining.first_key_value() {
+            let mut queue = VecDeque::from([start]);
+            let mut cells = Vec::new();
+            while let Some(coord) = queue.pop_front() {
+                if let Some(material) = remaining.remove(&coord) {
+                    cells.push((coord, material));
+                    if cells.len() >= config.max_chunk_voxels.max(1) as usize {
+                        break;
+                    }
+                    queue
+                        .extend(adjacent_voxels(coord).filter(|next| remaining.contains_key(next)));
+                }
+            }
+            cells.sort_unstable();
+            let chunk = build_debris_chunk(revision, &cells, strengths, config.voxel_size_meters);
+            clusters.push(FractureCluster {
+                id: format!("{:016x}", chunk.chunk_id),
+                revision,
+                reason: component.reason,
+                bounds: VoxelBounds {
+                    min: chunk.bounds.0,
+                    max: chunk.bounds.1,
+                },
+                mass_kg: chunk.mass_kg,
+                center_of_mass: chunk.center_of_mass,
+                voxels: cells,
+            });
+        }
+    }
+    clusters
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DamageKind {
+    Impact,
+    Explosive,
+    Fire,
+    Axe,
+}
+
+impl DamageKind {
+    /// Mechanical intensity is a quantized load in kPa. Fire intensity is
+    /// accumulated exposure after ignition, with 1000 units a baseline burn dose.
+    pub(crate) fn damage_permille(
+        self,
+        intensity: u32,
+        strength: crate::structure::MaterialStrength,
+        material: &crate::material::MaterialSpec,
+    ) -> u16 {
+        let intensity = u64::from(intensity);
+        let resistance = match self {
+            Self::Impact => strength.compressive_strength_kpa,
+            Self::Explosive => strength.tensile_strength_kpa,
+            Self::Axe if matches!(material.key.as_str(), "timber" | "endgrain") => {
+                strength.shear_strength_kpa * 0.25
+            }
+            Self::Axe => strength.shear_strength_kpa,
+            Self::Fire => {
+                let flammability = (material.flammability_01 * 1000.0).round() as u64;
+                return (intensity * flammability / 1000).min(1000) as u16;
+            }
+        };
+        (intensity * 1000 / resistance.round().max(1.0) as u64).min(1000) as u16
+    }
 }

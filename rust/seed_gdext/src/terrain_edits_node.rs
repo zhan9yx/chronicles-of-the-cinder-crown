@@ -5,6 +5,9 @@ use godot::prelude::*;
 use seed_core::kernel::Scope;
 use seed_core::serde_json::{self, json};
 use seed_core::session_tx::EditSet;
+use seed_core::voxel_edits::{
+    VoxelEditBaseline, VoxelEditCommand, VoxelEditJournal, VoxelJournalError,
+};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +84,7 @@ pub struct SeedTerrainEditsNode {
     highest_epoch_by_region: BTreeMap<String, u64>,
     cancelled_scope_seq: BTreeMap<String, u64>,
     tokens: BTreeMap<i64, StagedToken>,
+    journal: Option<VoxelEditJournal>,
 }
 
 #[godot_api]
@@ -95,6 +99,7 @@ impl INode for SeedTerrainEditsNode {
             highest_epoch_by_region: BTreeMap::new(),
             cancelled_scope_seq: BTreeMap::new(),
             tokens: BTreeMap::new(),
+            journal: None,
         }
     }
 }
@@ -430,5 +435,187 @@ impl SeedTerrainEditsNode {
         self.highest_epoch_by_region.clear();
         self.cancelled_scope_seq.clear();
         self.tokens.clear();
+        self.journal = None;
     }
+
+    /// Install a region baseline. Invalid input preserves the active journal.
+    #[func]
+    pub fn configure_edit_journal_json(&mut self, baseline_json: GString) -> GString {
+        let baseline: Result<VoxelEditBaseline, _> =
+            serde_json::from_str(&baseline_json.to_string());
+        match baseline
+            .map_err(VoxelJournalError::from)
+            .and_then(VoxelEditJournal::new)
+        {
+            Ok(journal) => {
+                self.journal = Some(journal);
+                encode_json(json!({"ok": true, "revision": 0}))
+            }
+            Err(error) => journal_error(error),
+        }
+    }
+
+    /// Submit a damage, excavation, placement or settled-rubble command at the
+    /// current revision. The returned receipt also becomes available to pollers.
+    #[func]
+    pub fn apply_voxel_edit_json(
+        &mut self,
+        expected_revision: i64,
+        command_json: GString,
+    ) -> GString {
+        let Some(journal) = &mut self.journal else {
+            return missing_journal();
+        };
+        let Ok(revision) = u64::try_from(expected_revision) else {
+            return journal_error(VoxelJournalError::Invalid("negative expected revision"));
+        };
+        let command: Result<VoxelEditCommand, _> = serde_json::from_str(&command_json.to_string());
+        match command
+            .map_err(VoxelJournalError::from)
+            .and_then(|command| journal.apply(revision, command))
+        {
+            Ok(receipt) => encode_json(json!({"ok": true, "receipt": receipt})),
+            Err(error) => journal_error(error),
+        }
+    }
+
+    /// Poll using an exclusive revision; multiple consumers can keep independent
+    /// cursors. Bounds are inclusive world voxel coordinates. For Godot AABBs,
+    /// the origin is min * voxel_size and the extent is (max - min + 1) * voxel_size.
+    #[func]
+    pub fn poll_edit_dirty_json(&self, after_revision: i64, limit: i32) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        let Ok(after) = u64::try_from(after_revision) else {
+            return journal_error(VoxelJournalError::Invalid("negative poll revision"));
+        };
+        if after > journal.revision() {
+            return journal_error(VoxelJournalError::Stale {
+                expected: after,
+                current: journal.revision(),
+            });
+        }
+        let edits: Vec<_> = journal
+            .receipts_after(after, limit.clamp(0, 128) as usize)
+            .iter()
+            .map(|receipt| {
+                json!({
+                    "revision": receipt.revision,
+                    "nav_dirty": receipt.nav_dirty,
+                    "collision_dirty": receipt.collision_dirty,
+                    "route_disruptions": receipt.route_disruptions,
+                })
+            })
+            .collect();
+        encode_json(json!({
+            "ok": true,
+            "revision": journal.revision(),
+            "next_after_revision": after + edits.len() as u64,
+            "scope": journal.scope(),
+            "voxel_size_meters": journal.voxel_size_meters(),
+            "edits": edits,
+        }))
+    }
+
+    /// Workers apply these cells to a baseline brick before mesh/collision generation.
+    #[func]
+    pub fn voxel_brick_overlay_json(&self, brick: Vector3i) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        let coord = [brick.x, brick.y, brick.z];
+        let cells: Vec<_> = journal.brick_overrides(coord).collect();
+        encode_json(json!({
+            "ok": true,
+            "revision": journal.brick_revision(coord),
+            "brick": coord,
+            "cells": cells,
+        }))
+    }
+
+    #[func]
+    pub fn fracture_clusters_json(&self, revision: i64) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        match u64::try_from(revision)
+            .ok()
+            .and_then(|revision| journal.receipt(revision))
+        {
+            Some(receipt) => encode_json(json!({"ok": true, "clusters": receipt.clusters})),
+            None => encode_json(json!({"ok": false, "code": "revision_not_found"})),
+        }
+    }
+
+    /// Accepts the same authored ID for walls, bridge spans and buildings.
+    #[func]
+    pub fn structure_status_json(&self, structure_id: GString) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        match journal.structure_status(&structure_id.to_string()) {
+            Some(status) => encode_json(json!({"ok": true, "structure": status})),
+            None => encode_json(json!({"ok": false, "code": "structure_not_found"})),
+        }
+    }
+
+    #[func]
+    pub fn route_status_json(&self, route_id: GString) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        match journal.route_status(&route_id.to_string()) {
+            Some(status) => encode_json(json!({"ok": true, "status": status})),
+            None => encode_json(json!({"ok": false, "code": "route_not_found"})),
+        }
+    }
+
+    #[func]
+    pub fn edit_journal_snapshot_json(&self) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        match journal.snapshot() {
+            Ok(snapshot) => encode_json(json!({"ok": true, "snapshot": snapshot})),
+            Err(error) => journal_error(error),
+        }
+    }
+
+    #[func]
+    pub fn restore_edit_journal_json(&mut self, snapshot: GString) -> GString {
+        match VoxelEditJournal::restore(&snapshot.to_string()) {
+            Ok(journal) => {
+                let revision = journal.revision();
+                self.journal = Some(journal);
+                encode_json(json!({"ok": true, "revision": revision}))
+            }
+            Err(error) => journal_error(error),
+        }
+    }
+
+    #[func]
+    pub fn edit_journal_digest_json(&self) -> GString {
+        let Some(journal) = &self.journal else {
+            return missing_journal();
+        };
+        match journal.digest() {
+            Ok(digest) => encode_json(json!({"ok": true, "sha256": digest})),
+            Err(error) => journal_error(error),
+        }
+    }
+}
+
+fn journal_error(error: VoxelJournalError) -> GString {
+    let code = match &error {
+        VoxelJournalError::Stale { .. } => "stale_revision",
+        VoxelJournalError::Digest => "digest_mismatch",
+        VoxelJournalError::Edit(reject) => reject.code.as_str(),
+        _ => "invalid_schema",
+    };
+    encode_json(json!({"ok": false, "code": code, "reason": error.to_string()}))
+}
+
+fn missing_journal() -> GString {
+    encode_json(json!({"ok": false, "code": "journal_uninitialized"}))
 }
