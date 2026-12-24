@@ -27,174 +27,63 @@ const REFINEMENT_SCHEDULER_SCRIPT = preload("res://scripts/seed_refinement_sched
 const HEIGHTMAP_SCRIPT = preload("res://scripts/seed_terrain_heightmap.gd")
 const COVERAGE_SCRIPT = preload("res://scripts/seed_terrain_coverage.gd")
 const STREAM_BUDGET = preload("res://scripts/seed_terrain_stream_budget.gd")
-const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
-const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
-const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
+
+# M2-11 decomposition: cohesive slices live in terrain_services/; this node keeps the
+# public contract and the mutable streaming state those static slices operate on.
+const TILE_DEMAND_PLANNER = preload("res://scripts/terrain_services/tile_demand_planner.gd")
+const TILE_JOB_DISPATCHER = preload("res://scripts/terrain_services/tile_job_dispatcher.gd")
+const TILE_RESIDENT_CACHE = preload("res://scripts/terrain_services/tile_resident_cache.gd")
+const TERRAIN_MESH_UPLOADER = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
+const TERRAIN_COLLISION_SERVICE = preload("res://scripts/terrain_services/terrain_collision_service.gd")
+const TERRAIN_DIAGNOSTICS = preload("res://scripts/terrain_services/terrain_diagnostics.gd")
+const TERRAIN_FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
+const TERRAIN_SCATTER_LIBRARY = preload("res://scripts/terrain_services/terrain_scatter_library.gd")
+
+const TERRAIN_PBR_SHADER_PATH: String = TERRAIN_MESH_UPLOADER.TERRAIN_PBR_SHADER_PATH
+const FLORA_SPRIG_WIND_SHADER_PATH: String = TERRAIN_SCATTER_LIBRARY.FLORA_SPRIG_WIND_SHADER_PATH
+const DEFAULT_CATALOG_DIR: String = TERRAIN_SCATTER_LIBRARY.DEFAULT_CATALOG_DIR
 const DEFAULT_RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
-const CONTACT_DECAL_RECEIVER_LAYER: int = 1 << 14
+const CONTACT_DECAL_RECEIVER_LAYER: int = TERRAIN_MESH_UPLOADER.CONTACT_DECAL_RECEIVER_LAYER
 
-# Keep one 49-tile local habitat window at every quality tier. Regional
-# ecotones and the Horizon canopy supply the outer landscape.
-const V5_HABITAT_RADIUS_TILES: int = 4
-
-# Reserve the inner two rings for canonical collisions and hero refinement.
-# The 96 m mid ring keeps headroom for the 320 m High disk at cliff sites.
-const V5_QUALITY_CONFIGS: Dictionary = {
-	"Low": {
-		"lod0_hero_radius": 2,
-		"lod1_radius": 2,
-		"lod2_radius": 3,
-		"lod3_radius": 5,
-		"evict_pad": 2,
-		"max_resident_tiles": 120,
-	},
-	"Medium": {
-		"lod0_hero_radius": 2,
-		"lod1_radius": 2,
-		"lod2_radius": 3,
-		"lod3_radius": 7,
-		"evict_pad": 2,
-		"max_resident_tiles": 190,
-	},
-	"High": {
-		"lod0_hero_radius": 2,
-		"lod1_radius": 2,
-		"lod2_radius": 3,
-		"lod3_radius": 10,
-		"evict_pad": 2,
-		"max_resident_tiles": 380,
-	},
-	"Ultra": {
-		"lod0_hero_radius": 2,
-		"lod1_radius": 2,
-		"lod2_radius": 4,
-		"lod3_radius": 12,
-		"evict_pad": 2,
-		"max_resident_tiles": 520,
-	},
-}
+const V5_HABITAT_RADIUS_TILES: int = TILE_DEMAND_PLANNER.V5_HABITAT_RADIUS_TILES
+const V5_QUALITY_CONFIGS: Dictionary = TILE_DEMAND_PLANNER.V5_QUALITY_CONFIGS
 const V5_DEFAULT_HORIZON_RECENTER_M: float = 96.0
 const V5_DEFAULT_MAX_DISPATCH_PER_CALL: int = 16
 const V5_DEFAULT_MAX_HABITAT_PER_CALL: int = 1
 const V5_DEFAULT_TRIANGLE_BUDGET: int = 250000
-const V5_COLLIDER_SLICE_THRESHOLD_TRIS: int = 1200
-const V5_COLLIDER_PART_TRIS_PER_STEP: int = 128
-const V5_HEIGHTMAP_PROBE_STEPS: int = 80
+const V5_COLLIDER_SLICE_THRESHOLD_TRIS: int = TERRAIN_COLLISION_SERVICE.COLLIDER_SLICE_THRESHOLD_TRIS
+const V5_COLLIDER_PART_TRIS_PER_STEP: int = TERRAIN_COLLISION_SERVICE.COLLIDER_PART_TRIS_PER_STEP
+const V5_HEIGHTMAP_PROBE_STEPS: int = TERRAIN_COLLISION_SERVICE.HEIGHTMAP_PROBE_STEPS
 const V5_CENTER_OFFSET: Array[Vector3i] = [Vector3i.ZERO]
 
-# Ordered real-catalog GLB pools (res://assets/catalog/<id>.glb) aligned 1:1 with
-# WP-V03-CATALOG's verified 72-asset bake. All present GLBs in each pool are extracted
-# automatically into multi-species MultiMeshInstance3D batches at runtime.
-const CATALOG_SCATTER_POOLS: Dictionary = {
-	"tree_meadow": [
-		"c1_flora_summer_canopy_white_oak",
-		"c10_bir_tiered_canopy_ancient_oak",
-		"c5_flr_spring_blossom_cherry_tree",
-		"c5_flr_golden_ginkgo_fan_canopy",
-		"c10_bir_waterside_weeping_willow",
-	],
-	"tree_forest": [
-		"c10_bir_buttress_giant_whitebirch",
-		"c10_bir_mossy_old_beech_tree",
-		"c5_flr_autumn_crimson_maple_tree",
-		"c10_bir_golden_autumn_sugar_maple",
-		"c10_bir_tiered_canopy_ancient_oak",
-	],
-	"tree_coastal": [
-		"c10_alp_cliff_welcome_pine",
-		"c10_bir_waterside_weeping_willow",
-		"c1_flora_summer_canopy_white_oak",
-	],
-	"tree_alpine": [
-		"c1_flora_winter_snowladen_larch",
-		"c5_flr_winter_rime_snow_spruce",
-		"c10_alp_heavy_snow_tower_fir",
-		"c10_alp_snowcap_ironthorn_cypress",
-		"c10_alp_cliff_welcome_pine",
-	],
-	"tree_canyon": [
-		"c10_alp_cliff_welcome_pine",
-		"c5_flr_golden_ginkgo_fan_canopy",
-		"c5_flr_autumn_crimson_maple_tree",
-	],
-	"shrub": [
-		"c1_flora_dawn_briar_rose_bush",
-		"c10_bir_hydrangea_bloom_shrub",
-		"c10_bir_broadleaf_wood_fern_clump",
-		"c5_flr_streamside_cattail_reed_bed",
-	],
-	"boulder": [
-		"c10_alp_red_moss_boulder_pile",
-		"c8_lnd_boulder_windbreak_hollow",
-	],
-	"outcrop": [
-		"c10_alp_wind_eroded_shale_outcrop",
-		"c8_lnd_basalt_pillar_cluster",
-		"c8_lnd_windcarved_natural_arch",
-		"c1_biome_greyharbor_tidal_coral_arch",
-	],
-	"ore_vein": [
-		"c8_lnd_basalt_pillar_cluster",
-		"c10_alp_wind_eroded_shale_outcrop",
-	],
-	"grass_tuft": [
-		"c10_bir_clover_wildflower_sward",
-		"c10_bir_bluebell_meadow_tuft",
-		"c5_flr_streamside_cattail_reed_bed",
-		"c10_bir_broadleaf_wood_fern_clump",
-	],
-}
+const CATALOG_SCATTER_POOLS: Dictionary = TERRAIN_SCATTER_LIBRARY.CATALOG_SCATTER_POOLS
 
-const CHUNK_SIZE_M: float = 32.0
+const CHUNK_SIZE_M: float = TERRAIN_FALLBACK.CHUNK_SIZE_M
 const NEAR_CHUNK_CELLS: int = 32
 const NEAR_CELL_SIZE_M: float = 1.0
-const CHUNK_CELLS: int = 16
-const CELL_SIZE_M: float = 2.0
+const CHUNK_CELLS: int = TERRAIN_FALLBACK.CHUNK_CELLS
+const CELL_SIZE_M: float = TERRAIN_FALLBACK.CELL_SIZE_M
 const NEAR_LOD_RADIUS_CHUNKS: int = 2
-const MASK_CLEARANCE_M: float = 0.5
+const MASK_CLEARANCE_M: float = TERRAIN_FALLBACK.MASK_CLEARANCE_M
+# Budgeted legacy streaming builds this Chebyshev ring synchronously (underfoot support).
+const LEGACY_IMMEDIATE_RADIUS_CHUNKS: int = 1
 const DEFAULT_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
 const DEFAULT_SPAWN_ANCHOR: Vector3 = Vector3(-312.0, 34.0, -520.0)
 
-const BIOME_COASTAL_BAY: int = 0
-const BIOME_WILDFLOWER_MEADOW: int = 1
-const BIOME_WHISPERING_FOREST: int = 2
-const BIOME_TERRACOTTA_CANYON: int = 3
-const BIOME_HIGHLAND_STEPPE: int = 4
-const BIOME_BASALT_GORGE: int = 5
-const BIOME_ALPINE_SNOWPEAK: int = 6
-const BIOME_MARSH_FEN: int = 7
+const BIOME_COASTAL_BAY: int = TERRAIN_FALLBACK.BIOME_COASTAL_BAY
+const BIOME_WILDFLOWER_MEADOW: int = TERRAIN_FALLBACK.BIOME_WILDFLOWER_MEADOW
+const BIOME_WHISPERING_FOREST: int = TERRAIN_FALLBACK.BIOME_WHISPERING_FOREST
+const BIOME_TERRACOTTA_CANYON: int = TERRAIN_FALLBACK.BIOME_TERRACOTTA_CANYON
+const BIOME_HIGHLAND_STEPPE: int = TERRAIN_FALLBACK.BIOME_HIGHLAND_STEPPE
+const BIOME_BASALT_GORGE: int = TERRAIN_FALLBACK.BIOME_BASALT_GORGE
+const BIOME_ALPINE_SNOWPEAK: int = TERRAIN_FALLBACK.BIOME_ALPINE_SNOWPEAK
+const BIOME_MARSH_FEN: int = TERRAIN_FALLBACK.BIOME_MARSH_FEN
 
-const BIOME_DEFS: Array[Dictionary] = [
-	{"code": 0, "id": "coastal_bay", "name_cn": "海湾海岸"},
-	{"code": 1, "id": "wildflower_meadow", "name_cn": "野花草甸"},
-	{"code": 2, "id": "whispering_forest", "name_cn": "低语密林"},
-	{"code": 3, "id": "terracotta_canyon", "name_cn": "赤陶峡谷"},
-	{"code": 4, "id": "highland_steppe", "name_cn": "高地草原"},
-	{"code": 5, "id": "basalt_gorge", "name_cn": "玄武深谷"},
-	{"code": 6, "id": "alpine_snowpeak", "name_cn": "雪峰高山"},
-	{"code": 7, "id": "marsh_fen", "name_cn": "沼泽泽地"},
-]
+const BIOME_DEFS: Array[Dictionary] = TERRAIN_FALLBACK.BIOME_DEFS
 
-const QUALITY_STREAM_RADII: Dictionary = {
-	"Low": 4,
-	"Medium": 6,
-	"High": 8,
-	"Ultra": 10,
-}
-
-const QUALITY_PHYSICS_RADII: Dictionary = {
-	"Low": 3,
-	"Medium": 4,
-	"High": 4,
-	"Ultra": 5,
-}
-
-const QUALITY_MAX_RESIDENT: Dictionary = {
-	"Low": 120,
-	"Medium": 220,
-	"High": 320,
-	"Ultra": 460,
-}
+const QUALITY_STREAM_RADII: Dictionary = TILE_DEMAND_PLANNER.QUALITY_STREAM_RADII
+const QUALITY_PHYSICS_RADII: Dictionary = TILE_DEMAND_PLANNER.QUALITY_PHYSICS_RADII
+const QUALITY_MAX_RESIDENT: Dictionary = TILE_DEMAND_PLANNER.QUALITY_MAX_RESIDENT
 
 # Built-in fallback urban capital terrace masks (Zones A..F matching capital_site_plan.json)
 const FALLBACK_CAPITAL_MASKS: Array[Dictionary] = [
@@ -251,19 +140,16 @@ var _lru_tick: int = 0
 
 # Shared visual resources (released cleanly on clear_terrain)
 var _terrain_material: Material = null
-var _scatter_meshes: Dictionary = {}
-var _scatter_materials: Dictionary = {}
-var _foliage_wind_materials: Array[ShaderMaterial] = []
-var _grass_blade_tex: ImageTexture = null
-var _catalog_dir: String = DEFAULT_CATALOG_DIR
-var _catalog_loaded_ids: Dictionary = {}
-var _catalog_uses_direct_mesh: Dictionary = {}
-var _catalog_pool_variants: Dictionary = {}
-var _catalog_mesh_cache: Dictionary = {}
+var _scatter_lib: TERRAIN_SCATTER_LIBRARY = TERRAIN_SCATTER_LIBRARY.new()
 var _foliage_sim_time_s: float = 0.0
 var _vegetation_coverage: COVERAGE_SCRIPT = COVERAGE_SCRIPT.new()
 var _stream_budget: STREAM_BUDGET = STREAM_BUDGET.new()
 var _legacy_dirty_scatter: Dictionary = {}
+# Opt-in budgeted legacy streaming: outer-ring chunk builds wait in the dispatcher queue.
+var _legacy_jobs: TILE_JOB_DISPATCHER = TILE_JOB_DISPATCHER.new()
+var _legacy_budgeted: bool = false
+var _legacy_heading_xz: Vector2 = Vector2(0.0, -1.0)
+var _last_stream_frame_usec: int = 0
 
 # Telemetry counters
 var _total_chunks_built: int = 0
@@ -344,12 +230,7 @@ var _v5_peak_pump_ms: float = 0.0
 const V6_MAX_CACHED_TILE_MESHES: int = 256
 const V6_DEFAULT_TILE_TRI_BUDGET: int = 48000
 const V6_DEFAULT_TOTAL_TRI_BUDGET: int = 250000
-const V6_NEAR_FIELD_RADIUS_TILES: Dictionary = {
-	"Low": 2,
-	"Medium": 2,
-	"High": 3,
-	"Ultra": 4,
-}
+const V6_NEAR_FIELD_RADIUS_TILES: Dictionary = TILE_DEMAND_PLANNER.V6_NEAR_FIELD_RADIUS_TILES
 
 var _v6_refinement_enabled: bool = false
 var _v6_composition_packet: Dictionary = {}
@@ -365,10 +246,7 @@ var _v6_collision_gap_frames: int = 0
 var _v6_handover_count: int = 0
 var _v6_refined_swap_count: int = 0
 var _v6_fallback_v5_tiles: int = 0
-var _v6_commit_samples_ms: Array[float] = []
-var _v6_p95_commit_ms: float = 0.0
-var _v6_p95_commit_dirty: bool = false
-var _v6_last_commit_ms: float = 0.0
+var _v6_commit_window: TERRAIN_DIAGNOSTICS.CommitWindow = TERRAIN_DIAGNOSTICS.CommitWindow.new()
 var _v6_last_rust_refine_ms: float = 0.0
 var _v7_pending_refinement: Dictionary = {}
 var _v7_worker_refinement_results_accepted: int = 0
@@ -412,10 +290,13 @@ func _process(delta: float) -> void:
 			var result: Dictionary = _build_chunk_scatter(rec["node"], rec["scatter_heights"], rec["scatter_biomes"], rec["cells"], rec["cell_size_m"], origin.x, origin.z, _masks_affecting_chunk(origin.x, origin.z))
 			rec["scatter_count"] = result["total"]
 			rec["ore_count"] = result["ore_count"]
-	if not _initialized or _foliage_wind_materials.is_empty():
+	if _legacy_budgeted and _initialized and _legacy_jobs.get_deferred_count() > 0:
+		pump_legacy_streaming(STREAM_BUDGET.STEADY_BUDGET_MS)
+	var foliage: Array[ShaderMaterial] = _scatter_lib.get_foliage_materials()
+	if not _initialized or foliage.is_empty():
 		return
 	_foliage_sim_time_s += maxf(delta, 0.0)
-	for fmat: ShaderMaterial in _foliage_wind_materials:
+	for fmat: ShaderMaterial in foliage:
 		if fmat != null:
 			fmat.set_shader_parameter("sim_time", _foliage_sim_time_s)
 
@@ -489,6 +370,9 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 	elif not quality_tier.strip_edges().is_empty():
 		_quality_tier = _normalize_quality(quality_tier)
 
+	var travel_xz := Vector2(camera_pos.x - _last_camera_pos.x, camera_pos.z - _last_camera_pos.z)
+	if travel_xz.length_squared() > 0.0625:
+		_legacy_heading_xz = travel_xz.normalized()
 	_last_camera_pos = camera_pos
 	var center: Vector2i = world_to_chunk(camera_pos)
 	_last_center_chunk = center
@@ -496,7 +380,6 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 
 	var stream_r: int = int(QUALITY_STREAM_RADII.get(_quality_tier, 8))
 	var phys_r: int = mini(stream_r, int(QUALITY_PHYSICS_RADII.get(_quality_tier, 4)))
-	var stream_r_sq: int = stream_r * stream_r
 	var phys_r_sq: int = phys_r * phys_r
 	var near_r_sq: int = NEAR_LOD_RADIUS_CHUNKS * NEAR_LOD_RADIUS_CHUNKS
 	var near_hyst_sq: int = (NEAR_LOD_RADIUS_CHUNKS + 1) * (NEAR_LOD_RADIUS_CHUNKS + 1)
@@ -504,31 +387,31 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 
 	var loaded_this_call: int = 0
 	var unloaded_this_call: int = 0
+	var deferred_this_call: int = 0
 	var call_build_ms: float = 0.0
+	if _legacy_budgeted:
+		_legacy_jobs.drop_deferred_outside(center, stream_r * stream_r)
 
-	# Collect desired contiguous Ring 0 disk ordered nearest-first for instant near-ring collision
-	var coords: Array[Vector3i] = []
-	for dz: int in range(-stream_r, stream_r + 1):
-		for dx: int in range(-stream_r, stream_r + 1):
-			var d2: int = dx * dx + dz * dz
-			if d2 <= stream_r_sq:
-				coords.append(Vector3i(center.x + dx, center.y + dz, d2))
-	coords.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.z < b.z)
-
-	for item: Vector3i in coords:
+	# Contiguous Ring 0 disk ordered nearest-first for instant near-ring collision. Budgeted
+	# mode builds only the immediate ring now and queues the rest by priority ring.
+	for item: Vector3i in TILE_DEMAND_PLANNER.legacy_ring_coords(center, stream_r):
 		var cx: int = item.x
 		var cz: int = item.y
 		var d2: int = item.z
 		var need_phys: bool = d2 <= phys_r_sq
 		var want_near_lod: bool = d2 <= near_r_sq
 		var key: String = _chunk_key(cx, cz)
+		var defer: bool = _legacy_budgeted and maxi(absi(cx - center.x), absi(cz - center.y)) > LEGACY_IMMEDIATE_RADIUS_CHUNKS
 		if _chunks.has(key):
 			var rec: Dictionary = _chunks[key] as Dictionary
 			rec["last_used"] = _lru_tick
 			var is_near_now: bool = bool(rec.get("is_near_lod", false))
 			# Hysteresis prevents LOD thrashing across the 1.0m <-> 2.0m ring boundary
 			var need_lod_rebuild: bool = (want_near_lod and not is_near_now) or (is_near_now and d2 > near_hyst_sq)
-			if need_lod_rebuild:
+			if need_lod_rebuild and defer:
+				_legacy_jobs.defer_legacy_build(key, cx, cz, _legacy_priority(cx, cz, center), d2)
+				deferred_this_call += 1
+			elif need_lod_rebuild:
 				var t0_l: int = Time.get_ticks_usec()
 				_evict_chunk(key, false)
 				_build_and_store_chunk(cx, cz, need_phys, want_near_lod)
@@ -537,9 +420,12 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 			else:
 				var has_phys: bool = bool(rec.get("has_physics", false))
 				if need_phys and not has_phys:
-					_attach_chunk_physics(rec)
+					TERRAIN_COLLISION_SERVICE.attach_chunk_physics(rec)
 				elif not need_phys and has_phys:
-					_detach_chunk_physics(rec)
+					TERRAIN_COLLISION_SERVICE.detach_chunk_physics(rec)
+		elif defer:
+			_legacy_jobs.defer_legacy_build(key, cx, cz, _legacy_priority(cx, cz, center), d2)
+			deferred_this_call += 1
 		else:
 			var t0: int = Time.get_ticks_usec()
 			_build_and_store_chunk(cx, cz, need_phys, want_near_lod)
@@ -547,34 +433,13 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 			loaded_this_call += 1
 
 	# Clean LRU unloading outside hysteresis band + resident cap enforcement
-	var to_evict: Array[String] = []
-	for key_v: Variant in _chunks.keys():
-		var key: String = str(key_v)
-		var rec: Dictionary = _chunks[key] as Dictionary
-		var dcx: int = int(rec["cx"]) - center.x
-		var dcz: int = int(rec["cz"]) - center.y
-		if dcx * dcx + dcz * dcz > evict_r_sq:
-			to_evict.append(key)
-
-	for key: String in to_evict:
+	for key: String in TILE_RESIDENT_CACHE.legacy_out_of_radius_keys(_chunks, center, evict_r_sq):
 		_evict_chunk(key)
 		unloaded_this_call += 1
-
 	var max_res: int = int(QUALITY_MAX_RESIDENT.get(_quality_tier, 320))
-	if _chunks.size() > max_res:
-		var candidates: Array[Dictionary] = []
-		for key_v: Variant in _chunks.keys():
-			var key: String = str(key_v)
-			var rec: Dictionary = _chunks[key] as Dictionary
-			if int(rec.get("last_used", 0)) < _lru_tick:
-				candidates.append({"key": key, "last_used": int(rec.get("last_used", 0))})
-		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return int(a["last_used"]) < int(b["last_used"])
-		)
-		var excess: int = _chunks.size() - max_res
-		for i: int in range(mini(excess, candidates.size())):
-			_evict_chunk(str(candidates[i]["key"]))
-			unloaded_this_call += 1
+	for key: String in TILE_RESIDENT_CACHE.legacy_lru_overflow_keys(_chunks, max_res, _lru_tick):
+		_evict_chunk(key)
+		unloaded_this_call += 1
 
 	# Automatically sync 4-Ring Continuous Far Horizon to active camera & Ring 0 radius
 	var ring0_outer_m: float = minf(256.0, float(stream_r) * CHUNK_SIZE_M)
@@ -582,18 +447,7 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 	if _horizon != null and is_instance_valid(_horizon):
 		horizon_sync = _horizon.sync_camera(camera_pos, ring0_outer_m)
 
-	var phys_count: int = 0
-	var near_count: int = 0
-	var mid_count: int = 0
-	for key_v: Variant in _chunks.keys():
-		var rec: Dictionary = _chunks[str(key_v)] as Dictionary
-		if bool(rec.get("has_physics", false)):
-			phys_count += 1
-		if bool(rec.get("is_near_lod", false)):
-			near_count += 1
-		else:
-			mid_count += 1
-
+	var counts: Dictionary = TERRAIN_DIAGNOSTICS.legacy_chunk_counts(_chunks)
 	return {
 		"ok": true,
 		"center_chunk": center,
@@ -602,16 +456,94 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 		"physics_radius_chunks": phys_r,
 		"loaded_this_call": loaded_this_call,
 		"unloaded_this_call": unloaded_this_call,
+		"deferred_this_call": deferred_this_call,
+		"pending_builds": _legacy_jobs.get_deferred_count(),
 		"chunk_count": _chunks.size(),
-		"near_1m_chunk_count": near_count,
-		"mid_2m_chunk_count": mid_count,
-		"physics_chunk_count": phys_count,
+		"near_1m_chunk_count": int(counts["near"]),
+		"mid_2m_chunk_count": int(counts["mid"]),
+		"physics_chunk_count": int(counts["physics"]),
 		"call_build_ms": call_build_ms,
 		"avg_chunk_build_ms": (_total_build_time_ms / float(maxi(1, _total_chunks_built))),
 		"horizon_synced": bool(horizon_sync.get("ok", false)),
 		"horizon_rebuilt_rings": horizon_sync.get("rebuilt_rings", []),
 		"active_biomes": _collect_active_biomes(),
 	}
+
+
+## Enables the budgeted legacy chunk streamer: `update_around` builds only the immediate
+## ring synchronously and `pump_legacy_streaming` (auto-called from `_process`) installs
+## the queued outer ring under the 2.5 ms steady / 4.5 ms burst main-thread cap.
+func set_legacy_budgeted_streaming(enabled: bool) -> void:
+	_legacy_budgeted = enabled
+	if not enabled:
+		_legacy_jobs.clear_deferred_builds()
+
+
+func is_legacy_budgeted_streaming() -> bool:
+	return _legacy_budgeted
+
+
+func get_legacy_pending_count() -> int:
+	return _legacy_jobs.get_deferred_count()
+
+
+func pump_legacy_streaming(max_commit_ms: float = STREAM_BUDGET.STEADY_BUDGET_MS) -> Dictionary:
+	var t0: int = Time.get_ticks_usec()
+	var center: Vector2i = _last_center_chunk
+	_stream_budget.begin_frame(_last_camera_pos, _stream_frame_delta_s(), _legacy_jobs.count_deferred_at_most(STREAM_BUDGET.PRIORITY_IMMEDIATE))
+	var budget_ms: float = maxf(_stream_budget.resolve_frame_budget_ms(max_commit_ms), 0.25)
+	var stream_r: int = int(QUALITY_STREAM_RADII.get(_quality_tier, 8))
+	var phys_r: int = mini(stream_r, int(QUALITY_PHYSICS_RADII.get(_quality_tier, 4)))
+	var near_r_sq: int = NEAR_LOD_RADIUS_CHUNKS * NEAR_LOD_RADIUS_CHUNKS
+	var near_hyst_sq: int = (NEAR_LOD_RADIUS_CHUNKS + 1) * (NEAR_LOD_RADIUS_CHUNKS + 1)
+	var built: int = 0
+	while _initialized and _legacy_jobs.get_deferred_count() > 0:
+		# Admit the next build only if its average cost still fits this frame.
+		var avg_ms: float = _total_build_time_ms / float(maxi(1, _total_chunks_built))
+		if built > 0 and STREAM_BUDGET.elapsed_ms(t0) + avg_ms > budget_ms:
+			break
+		var job: Dictionary = _legacy_jobs.take_next_deferred_build()
+		var cx: int = int(job["cx"])
+		var cz: int = int(job["cz"])
+		var dx: int = cx - center.x
+		var dz: int = cz - center.y
+		var d2: int = dx * dx + dz * dz
+		if d2 > stream_r * stream_r:
+			continue
+		var want_near_lod: bool = d2 <= near_r_sq
+		var key: String = _chunk_key(cx, cz)
+		if _chunks.has(key):
+			var is_near_now: bool = bool((_chunks[key] as Dictionary).get("is_near_lod", false))
+			if not ((want_near_lod and not is_near_now) or (is_near_now and d2 > near_hyst_sq)):
+				continue
+			_evict_chunk(key, false)
+		_build_and_store_chunk(cx, cz, d2 <= phys_r * phys_r, want_near_lod)
+		built += 1
+	var elapsed_ms: float = STREAM_BUDGET.elapsed_ms(t0)
+	_stream_budget.record_frame_ms(elapsed_ms)
+	return {
+		"ok": true,
+		"built": built,
+		"remaining": _legacy_jobs.get_deferred_count(),
+		"elapsed_ms": elapsed_ms,
+		"budget_ms": budget_ms,
+		"burst": _stream_budget.is_burst(),
+	}
+
+
+func get_stream_budget_telemetry() -> Dictionary:
+	return _stream_budget.get_telemetry()
+
+
+func _legacy_priority(cx: int, cz: int, center: Vector2i) -> int:
+	return STREAM_BUDGET.classify_priority(Vector2i(cx, cz), center, _legacy_heading_xz, STREAM_BUDGET.DEFAULT_VIEW_COS, LEGACY_IMMEDIATE_RADIUS_CHUNKS)
+
+
+func _stream_frame_delta_s() -> float:
+	var now: int = Time.get_ticks_usec()
+	var delta_s: float = STREAM_BUDGET.MIN_FRAME_DELTA_S if _last_stream_frame_usec <= 0 else float(now - _last_stream_frame_usec) * 0.000001
+	_last_stream_frame_usec = now
+	return delta_s
 
 
 func sample_environment(world_pos: Vector3) -> Dictionary:
@@ -677,11 +609,11 @@ func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 	var grad_z: float = (h_s_raw - h_n_raw) / (2.0 * snap_cs)
 	var slope_est: float = sqrt(grad_x * grad_x + grad_z * grad_z)
 
-	var h_final: float = _finalize_cell_height_fallback(col_x, col_z, h_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
-	var h_w_fin: float = _finalize_cell_height_fallback(col_x - snap_cs, col_z, h_w_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
-	var h_e_fin: float = _finalize_cell_height_fallback(col_x + snap_cs, col_z, h_e_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
-	var h_n_fin: float = _finalize_cell_height_fallback(col_x, col_z - snap_cs, h_n_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
-	var h_s_fin: float = _finalize_cell_height_fallback(col_x, col_z + snap_cs, h_s_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
+	var h_final: float = TERRAIN_FALLBACK.finalize_cell_height(col_x, col_z, h_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
+	var h_w_fin: float = TERRAIN_FALLBACK.finalize_cell_height(col_x - snap_cs, col_z, h_w_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
+	var h_e_fin: float = TERRAIN_FALLBACK.finalize_cell_height(col_x + snap_cs, col_z, h_e_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
+	var h_n_fin: float = TERRAIN_FALLBACK.finalize_cell_height(col_x, col_z - snap_cs, h_n_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
+	var h_s_fin: float = TERRAIN_FALLBACK.finalize_cell_height(col_x, col_z + snap_cs, h_s_raw, slope_est, snap_cs, _capital_masks, _terrain_edits)
 
 	var fin_gx: float = (h_e_fin - h_w_fin) / (2.0 * snap_cs)
 	var fin_gz: float = (h_s_fin - h_n_fin) / (2.0 * snap_cs)
@@ -981,6 +913,9 @@ func clear_terrain() -> void:
 	_clear_relief_v5_state()
 	_vegetation_coverage.clear()
 	_legacy_dirty_scatter.clear()
+	_legacy_jobs.clear_deferred_builds()
+	_stream_budget.reset_focus()
+	_last_stream_frame_usec = 0
 
 	# Detach and free 4-ring continuous horizon first (before freeing shared _world_gen_node)
 	if _horizon != null and is_instance_valid(_horizon):
@@ -1019,14 +954,7 @@ func clear_terrain() -> void:
 
 	_capital_masks.clear()
 	_terrain_edits.clear()
-	_scatter_meshes.clear()
-	_scatter_materials.clear()
-	_foliage_wind_materials.clear()
-	_catalog_loaded_ids.clear()
-	_catalog_uses_direct_mesh.clear()
-	_catalog_pool_variants.clear()
-	_catalog_mesh_cache.clear()
-	_grass_blade_tex = null
+	_scatter_lib.clear()
 	_terrain_material = null
 	_foliage_sim_time_s = 0.0
 
@@ -1083,16 +1011,15 @@ func get_terrain_material() -> Material:
 
 
 func get_foliage_materials() -> Array[ShaderMaterial]:
-	return _foliage_wind_materials.duplicate()
+	return _scatter_lib.get_foliage_materials().duplicate()
 
 
 func set_catalog_dir(dir_path: String) -> void:
-	var clean: String = dir_path.strip_edges()
-	_catalog_dir = clean if not clean.is_empty() else DEFAULT_CATALOG_DIR
+	_scatter_lib.set_catalog_dir(dir_path)
 
 
 func get_loaded_catalog_scatter_ids() -> Dictionary:
-	return _catalog_loaded_ids.duplicate(true)
+	return _scatter_lib.get_loaded_catalog_scatter_ids()
 
 
 func sync_atmosphere(
@@ -1113,7 +1040,7 @@ func sync_atmosphere(
 		var tmat: ShaderMaterial = _terrain_material as ShaderMaterial
 		tmat.set_shader_parameter("wetness_global", clampf(wetness_01, 0.0, 1.0))
 
-	for fmat: ShaderMaterial in _foliage_wind_materials:
+	for fmat: ShaderMaterial in _scatter_lib.get_foliage_materials():
 		if fmat != null:
 			fmat.set_shader_parameter("daylight_factor", clamped_day)
 			fmat.set_shader_parameter("world_wind_vector", wind_vec)
@@ -1185,57 +1112,7 @@ func get_edit_count() -> int:
 
 
 func get_stats() -> Dictionary:
-	var phys_chunks: int = 0
-	var near_1m_chunks: int = 0
-	var mid_2m_chunks: int = 0
-	var total_verts: int = 0
-	var total_tris: int = 0
-	var total_scatter: int = 0
-	var total_ores: int = 0
-	var total_overhangs: int = 0
-	for key_v: Variant in _chunks.keys():
-		var rec: Dictionary = _chunks[str(key_v)] as Dictionary
-		if bool(rec.get("has_physics", false)):
-			phys_chunks += 1
-		if bool(rec.get("is_near_lod", false)):
-			near_1m_chunks += 1
-		else:
-			mid_2m_chunks += 1
-		total_verts += int(rec.get("vertex_count", 0))
-		total_tris += int(rec.get("triangle_count", 0))
-		total_scatter += int(rec.get("scatter_count", 0))
-		total_ores += int(rec.get("ore_count", 0))
-		total_overhangs += int(rec.get("overhang_count", 0))
-
-	var h_stats: Dictionary = _horizon.get_ring_stats() if (_horizon != null and is_instance_valid(_horizon)) else {}
-	return {
-		"world_seed": _world_seed,
-		"quality_tier": _quality_tier,
-		"rust_world_gen_active": _rust_world_gen_active,
-		"rust_terrain_edits_active": _rust_terrain_edits_active,
-		"chunk_count": _chunks.size(),
-		"near_1m_chunk_count": near_1m_chunks,
-		"mid_2m_chunk_count": mid_2m_chunks,
-		"physics_chunk_count": phys_chunks,
-		"total_chunks_built": _total_chunks_built,
-		"total_chunks_evicted": _total_chunks_evicted,
-		"avg_chunk_build_ms": _total_build_time_ms / float(maxi(1, _total_chunks_built)),
-		"max_chunk_build_ms": _max_chunk_build_ms,
-		"vertex_count": total_verts,
-		"triangle_count": total_tris,
-		"overhang_count": total_overhangs,
-		"scatter_instance_count": total_scatter,
-		"ore_vein_count": total_ores,
-		"capital_mask_count": _capital_masks.size(),
-		"edit_count": _terrain_edits.size(),
-		"edit_revision": _edit_revision,
-		"horizon_attached": bool(h_stats.get("attached", false)),
-		"horizon_ring_count": int(h_stats.get("ring_count", 0)),
-		"horizon_total_triangles": int(h_stats.get("total_triangles", 0)),
-		"horizon_water_triangles": int(h_stats.get("water_triangles", 0)),
-		"terrain_uses_shader_material": _terrain_material is ShaderMaterial,
-		"catalog_scatter_loaded_count": _catalog_loaded_ids.size(),
-	}
+	return TERRAIN_DIAGNOSTICS.build_legacy_stats(self)
 
 
 # ------------------------------------------------------------------------------
@@ -1243,10 +1120,7 @@ func get_stats() -> Dictionary:
 # ------------------------------------------------------------------------------
 
 func _normalize_quality(tier: String) -> String:
-	var clean: String = tier.strip_edges()
-	if QUALITY_STREAM_RADII.has(clean):
-		return clean
-	return "High"
+	return TILE_DEMAND_PLANNER.normalize_quality(tier)
 
 
 func _resolve_cell_size_at(world_pos: Vector3) -> float:
@@ -1501,38 +1375,17 @@ func _build_and_store_chunk(cx: int, cz: int, with_physics: bool, is_near_lod: b
 					var gx: float = (raw_padded[idx + 1] - raw_padded[idx - 1]) / (2.0 * cs)
 					var gz: float = (raw_padded[idx + stride] - raw_padded[idx - stride]) / (2.0 * cs)
 					slope_est = sqrt(gx * gx + gz * gz)
-				final_heights[idx] = _finalize_cell_height_fallback(wx, wz, raw_padded[idx], slope_est, cs, local_masks, local_edits)
+				final_heights[idx] = TERRAIN_FALLBACK.finalize_cell_height(wx, wz, raw_padded[idx], slope_est, cs, local_masks, local_edits)
 				if lx >= 0 and lx < cells and lz >= 0 and lz < cells:
 					biome_presence[int(padded_biomes[idx])] = true
 		mesh_data = _build_stepped_chunk_mesh_fallback(final_heights, padded_biomes, origin_x, origin_z)
 
 	var positions: PackedVector3Array = mesh_data["positions"] as PackedVector3Array
-	var normals: PackedVector3Array = mesh_data["normals"] as PackedVector3Array
-	var colors: PackedColorArray = mesh_data["colors"] as PackedColorArray
 	var indices: PackedInt32Array = mesh_data["indices"] as PackedInt32Array
 	var collider_faces: PackedVector3Array = mesh_data["collider_faces"] as PackedVector3Array
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var array_mesh: ArrayMesh = ArrayMesh.new()
-	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	array_mesh.surface_set_material(0, _terrain_material)
-
-	var chunk_node: Node3D = Node3D.new()
-	chunk_node.name = "TerrainChunk_%d_%d" % [cx, cz]
-	chunk_node.position = Vector3(origin_x, 0.0, origin_z)
-
-	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	mesh_inst.name = "VoxelSurfaceMesh"
-	mesh_inst.mesh = array_mesh
-	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
-	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	chunk_node.add_child(mesh_inst)
+	var mounted: Dictionary = TERRAIN_MESH_UPLOADER.new_legacy_chunk_node(cx, cz, mesh_data, _terrain_material)
+	var chunk_node: Node3D = mounted["node"] as Node3D
+	var mesh_inst: MeshInstance3D = mounted["mesh_inst"] as MeshInstance3D
 
 	var scatter_info: Dictionary = _build_chunk_scatter(
 		chunk_node,
@@ -1580,7 +1433,7 @@ func _build_and_store_chunk(cx: int, cz: int, with_physics: bool, is_near_lod: b
 	}
 
 	if with_physics:
-		_attach_chunk_physics(rec)
+		TERRAIN_COLLISION_SERVICE.attach_chunk_physics(rec)
 
 	var elapsed_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	_total_chunks_built += 1
@@ -1591,50 +1444,12 @@ func _build_and_store_chunk(cx: int, cz: int, with_physics: bool, is_near_lod: b
 	return rec
 
 
-func _attach_chunk_physics(rec: Dictionary) -> void:
-	if bool(rec.get("has_physics", false)):
-		return
-	var chunk_node: Node3D = rec.get("node", null) as Node3D
-	if chunk_node == null or not is_instance_valid(chunk_node):
-		return
-	var faces: PackedVector3Array = rec.get("collider_faces", PackedVector3Array()) as PackedVector3Array
-	if faces.is_empty():
-		return
-
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "TerrainJoltBody"
-	var col: CollisionShape3D = CollisionShape3D.new()
-	col.name = "TerrainConcaveShape"
-	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	col.shape = shape
-	body.add_child(col)
-	chunk_node.add_child(body)
-
-	rec["body"] = body
-	rec["has_physics"] = true
-
-
-func _detach_chunk_physics(rec: Dictionary) -> void:
-	if not bool(rec.get("has_physics", false)):
-		return
-	var body_v: Variant = rec.get("body", null)
-	if body_v is Node and is_instance_valid(body_v):
-		var body_node: Node = body_v as Node
-		if body_node.get_parent() != null:
-			body_node.get_parent().remove_child(body_node)
-		body_node.free()
-	rec["body"] = null
-	rec["has_physics"] = false
-
-
 func _evict_chunk(key: String, count_stat: bool = true) -> void:
 	_legacy_dirty_scatter.erase(key)
 	if not _chunks.has(key):
 		return
 	var rec: Dictionary = _chunks[key] as Dictionary
-	_detach_chunk_physics(rec)
+	TERRAIN_COLLISION_SERVICE.detach_chunk_physics(rec)
 	var node_v: Variant = rec.get("node", null)
 	if node_v is Node and is_instance_valid(node_v):
 		var n: Node = node_v as Node
@@ -1701,469 +1516,19 @@ func _is_point_in_capital_masks(wx: float, wz: float) -> bool:
 
 
 # ------------------------------------------------------------------------------
-# Real Catalog GLB LOD0 Pool & Crafted Botanical Foliage / Stratified Rock Scatter
-# (ZERO 2-box cubes, ZERO stacked 7-sided N64 cones!)
+# Scatter & catalog slice (TerrainScatterLibrary owns all scatter resources)
 # ------------------------------------------------------------------------------
 
-func _path_exists_any(res_or_abs: String) -> bool:
-	if res_or_abs.is_empty():
-		return false
-	if FileAccess.file_exists(res_or_abs):
-		return true
-	var abs_p: String = ProjectSettings.globalize_path(res_or_abs)
-	return FileAccess.file_exists(abs_p)
-
-
-func _resolve_catalog_glb_path(entry_id: String) -> String:
-	var clean_id: String = entry_id.strip_edges()
-	if clean_id.is_empty():
-		return ""
-	var candidates: Array[String] = [
-		_catalog_dir.path_join("%s.glb" % clean_id),
-		_catalog_dir.path_join(clean_id).path_join("model.glb"),
-		"res://assets/m1_samples/%s.glb" % clean_id,
-	]
-	for cand: String in candidates:
-		if _path_exists_any(cand):
-			return cand
-	return ""
-
-
 ## Extract LOD0 sculpted mesh & active material from a real catalog `.glb` file
-## directly via runtime-safe GLTFDocument, freeing the temporary scene immediately
-## with strictly 0 orphan node leaks.
+## (runtime-safe GLTFDocument, temporary scene freed immediately, 0 orphan nodes).
 func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
-	if glb_path.is_empty() or not _path_exists_any(glb_path):
-		return {"ok": false, "error": "glb_not_found", "path": glb_path}
-
-	var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(glb_path)
-	if raw_bytes.is_empty():
-		var abs_p: String = ProjectSettings.globalize_path(glb_path)
-		if FileAccess.file_exists(abs_p):
-			raw_bytes = FileAccess.get_file_as_bytes(abs_p)
-	if raw_bytes.is_empty():
-		return {"ok": false, "error": "glb_empty", "path": glb_path}
-
-	var gltf_doc: GLTFDocument = GLTFDocument.new()
-	var gltf_state: GLTFState = GLTFState.new()
-	var base_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
-	var err: Error = gltf_doc.append_from_buffer(raw_bytes, base_dir, gltf_state)
-	if err != OK:
-		return {"ok": false, "error": "gltf_parse_failed", "code": int(err), "path": glb_path}
-
-	var root_node: Node = gltf_doc.generate_scene(gltf_state)
-	if root_node == null:
-		return {"ok": false, "error": "gltf_scene_null", "path": glb_path}
-
-	var lod0_items: Array[Dictionary] = []
-	var all_items: Array[Dictionary] = []
-	_collect_lod0_meshes_recursive(root_node, Transform3D.IDENTITY, lod0_items, all_items)
-	var chosen: Array[Dictionary] = lod0_items if not lod0_items.is_empty() else all_items
-
-	var extracted_mesh: Mesh = null
-	var extracted_mat: Material = null
-	var total_verts: int = 0
-
-	if chosen.size() == 1:
-		var item: Dictionary = chosen[0]
-		var src_mesh: Mesh = item["mesh"] as Mesh
-		var xf: Transform3D = item["xform"] as Transform3D
-		if src_mesh != null and src_mesh.get_surface_count() > 0:
-			extracted_mat = _normalize_catalog_material(item.get("material", null) as Material, src_mesh, 0)
-			if xf.is_equal_approx(Transform3D.IDENTITY):
-				extracted_mesh = src_mesh.duplicate() as Mesh
-				var arrays0: Array = src_mesh.surface_get_arrays(0)
-				if arrays0.size() > Mesh.ARRAY_VERTEX and arrays0[Mesh.ARRAY_VERTEX] is PackedVector3Array:
-					total_verts = (arrays0[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-			else:
-				var baked_single: Dictionary = _bake_collected_meshes_to_array_mesh(chosen)
-				extracted_mesh = baked_single.get("mesh", null) as Mesh
-				total_verts = int(baked_single.get("vertex_count", 0))
-	elif chosen.size() > 1:
-		var first_item: Dictionary = chosen[0]
-		var first_mesh: Mesh = first_item["mesh"] as Mesh
-		if first_mesh != null and first_mesh.get_surface_count() > 0:
-			extracted_mat = _normalize_catalog_material(first_item.get("material", null) as Material, first_mesh, 0)
-		var baked: Dictionary = _bake_collected_meshes_to_array_mesh(chosen)
-		extracted_mesh = baked.get("mesh", null) as Mesh
-		total_verts = int(baked.get("vertex_count", 0))
-
-	root_node.free()
-
-	if extracted_mesh == null or extracted_mesh.get_surface_count() == 0:
-		return {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
-
-	return {
-		"ok": true,
-		"path": glb_path,
-		"mesh": extracted_mesh,
-		"material": extracted_mat,
-		"vertex_count": total_verts,
-	}
-
-
-func _collect_lod0_meshes_recursive(
-	node: Node,
-	parent_xf: Transform3D,
-	lod0_out: Array[Dictionary],
-	all_out: Array[Dictionary]
-) -> void:
-	var local_xf: Transform3D = parent_xf
-	if node is Node3D:
-		local_xf = parent_xf * (node as Node3D).transform
-	var lower: String = node.name.to_lower()
-	if lower.contains("lod1") or lower.contains("lod2") or lower.contains("collider") or lower.contains("collision"):
-		return
-	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			var mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(0)
-			var rec: Dictionary = {"mesh": mi.mesh, "xform": local_xf, "material": mat}
-			all_out.append(rec)
-			if lower.contains("lod0"):
-				lod0_out.append(rec)
-	for child: Node in node.get_children():
-		_collect_lod0_meshes_recursive(child, local_xf, lod0_out, all_out)
-
-
-func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -> Material:
-	var has_vcol: bool = false
-	if mesh != null and surf_idx < mesh.get_surface_count():
-		var arrays: Array = mesh.surface_get_arrays(surf_idx)
-		if arrays.size() > Mesh.ARRAY_COLOR and arrays[Mesh.ARRAY_COLOR] is PackedColorArray:
-			has_vcol = not (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty()
-	if src_mat is ShaderMaterial:
-		return src_mat.duplicate() as ShaderMaterial
-	if src_mat is BaseMaterial3D:
-		var dup: BaseMaterial3D = (src_mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-		if has_vcol:
-			dup.vertex_color_use_as_albedo = true
-		if dup.albedo_texture != null:
-			dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		return dup
-	var fallback_m: StandardMaterial3D = StandardMaterial3D.new()
-	fallback_m.vertex_color_use_as_albedo = has_vcol
-	fallback_m.roughness = 0.86
-	return fallback_m
-
-
-func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionary:
-	var out_pos: PackedVector3Array = PackedVector3Array()
-	var out_nrm: PackedVector3Array = PackedVector3Array()
-	var out_uv: PackedVector2Array = PackedVector2Array()
-	var out_col: PackedColorArray = PackedColorArray()
-	var out_idx: PackedInt32Array = PackedInt32Array()
-
-	for item: Dictionary in items:
-		var m: Mesh = item["mesh"] as Mesh
-		var xf: Transform3D = item["xform"] as Transform3D
-		var n_basis: Basis = xf.basis.inverse().transposed()
-		for s_idx: int in range(m.get_surface_count()):
-			var arr: Array = m.surface_get_arrays(s_idx)
-			if arr.size() <= Mesh.ARRAY_VERTEX or not (arr[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-				continue
-			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
-			if verts.is_empty():
-				continue
-			var has_n: bool = arr.size() > Mesh.ARRAY_NORMAL and arr[Mesh.ARRAY_NORMAL] is PackedVector3Array and (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == verts.size()
-			var has_uv: bool = arr.size() > Mesh.ARRAY_TEX_UV and arr[Mesh.ARRAY_TEX_UV] is PackedVector2Array and (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == verts.size()
-			var has_c: bool = arr.size() > Mesh.ARRAY_COLOR and arr[Mesh.ARRAY_COLOR] is PackedColorArray and (arr[Mesh.ARRAY_COLOR] as PackedColorArray).size() == verts.size()
-			var src_nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] as PackedVector3Array if has_n else PackedVector3Array()
-			var src_uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array if has_uv else PackedVector2Array()
-			var src_col: PackedColorArray = arr[Mesh.ARRAY_COLOR] as PackedColorArray if has_c else PackedColorArray()
-
-			var base: int = out_pos.size()
-			for vi: int in range(verts.size()):
-				out_pos.append(xf * verts[vi])
-				var nn: Vector3 = (n_basis * src_nrm[vi]).normalized() if has_n else Vector3.UP
-				out_nrm.append(nn)
-				out_uv.append(src_uv[vi] if has_uv else Vector2.ZERO)
-				out_col.append(src_col[vi] if has_c else Color.WHITE)
-
-			if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
-				var src_idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] as PackedInt32Array
-				for ii: int in range(src_idx.size()):
-					out_idx.append(base + src_idx[ii])
-			else:
-				for vi: int in range(verts.size()):
-					out_idx.append(base + vi)
-
-	if out_pos.is_empty():
-		return {"mesh": null, "vertex_count": 0}
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = out_pos
-	arrays[Mesh.ARRAY_NORMAL] = out_nrm
-	arrays[Mesh.ARRAY_TEX_UV] = out_uv
-	arrays[Mesh.ARRAY_COLOR] = out_col
-	arrays[Mesh.ARRAY_INDEX] = out_idx
-	var am: ArrayMesh = ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return {"mesh": am, "vertex_count": out_pos.size()}
-
-
-func _try_load_catalog_pool_variants(pool_key: String) -> Array[Dictionary]:
-	var pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
-	var loaded: Array[Dictionary] = []
-	for id_v: Variant in pool:
-		var cid: String = str(id_v)
-		if _catalog_mesh_cache.has(cid):
-			var cached: Dictionary = _catalog_mesh_cache[cid] as Dictionary
-			if bool(cached.get("ok", false)):
-				loaded.append(cached)
-			continue
-		var glb_path: String = _resolve_catalog_glb_path(cid)
-		if glb_path.is_empty():
-			continue
-		var res: Dictionary = extract_catalog_lod0_mesh(glb_path)
-		if bool(res.get("ok", false)):
-			res["entry_id"] = cid
-			_catalog_mesh_cache[cid] = res
-			loaded.append(res)
-		else:
-			_catalog_mesh_cache[cid] = {"ok": false}
-	return loaded
-
-
-func _register_catalog_variants(pool_key: String, variants: Array[Dictionary], fallback_mat: Material) -> bool:
-	if variants.is_empty():
-		return false
-	var keys: Array[String] = []
-	var ids: Array[String] = []
-	for i: int in range(variants.size()):
-		var v: Dictionary = variants[i]
-		var mkey: String = "%s__cat_%d" % [pool_key, i]
-		_scatter_meshes[mkey] = v["mesh"] as Mesh
-		var vmat: Material = v.get("material", null) as Material
-		_scatter_materials[mkey] = vmat if vmat != null else fallback_mat
-		keys.append(mkey)
-		ids.append(str(v.get("entry_id", "")))
-	_scatter_meshes[pool_key] = variants[0]["mesh"] as Mesh
-	_scatter_materials[pool_key] = _scatter_materials[keys[0]]
-	_catalog_pool_variants[pool_key] = keys
-	_catalog_loaded_ids[pool_key] = ids
-	_catalog_uses_direct_mesh[pool_key] = true
-	return true
-
-
-func _create_botanical_grass_blade_texture() -> ImageTexture:
-	# Crisp 32x32 voxel-art botanical multi-blade grass tuft + wildflower tip cutout texture
-	# UV.y = 1.0 (bottom row y=31) is ground root; UV.y = 0.0 (top row y=0) is swaying blade tip.
-	var w: int = 32
-	var h: int = 32
-	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, 0.0, 0.0, 0.0))
-
-	var blades: Array[Dictionary] = [
-		{"bx": 5.0, "tx": 2.0, "top": 8, "w_base": 2.4, "flower": false},
-		{"bx": 10.0, "tx": 7.0, "top": 3, "w_base": 2.6, "flower": true, "fcol": Color(1.0, 0.92, 0.42, 1.0)},
-		{"bx": 15.0, "tx": 15.5, "top": 2, "w_base": 2.8, "flower": false},
-		{"bx": 20.0, "tx": 23.0, "top": 4, "w_base": 2.6, "flower": true, "fcol": Color(0.98, 0.97, 0.90, 1.0)},
-		{"bx": 26.0, "tx": 29.0, "top": 9, "w_base": 2.3, "flower": false},
-		{"bx": 13.0, "tx": 11.0, "top": 11, "w_base": 2.2, "flower": false},
-		{"bx": 22.0, "tx": 25.0, "top": 12, "w_base": 2.1, "flower": false},
-	]
-
-	for y: int in range(h):
-		var v_up: float = float(h - 1 - y) / float(h - 1) # 0 at root, 1 at top
-		for x: int in range(w):
-			var best_a: float = 0.0
-			var best_col: Color = Color(0.0, 0.0, 0.0, 0.0)
-			for bl: Dictionary in blades:
-				var top_y: int = int(bl["top"])
-				if y < top_y:
-					continue
-				var t: float = float(h - 1 - y) / float(maxi(1, h - 1 - top_y)) # 0 root .. 1 tip
-				var cx: float = lerpf(float(bl["bx"]), float(bl["tx"]), t * t * 0.72 + t * 0.28)
-				var half_w: float = maxf(0.55, float(bl["w_base"]) * (1.0 - t * 0.78))
-				var dx: float = absf(float(x) + 0.5 - cx)
-				if dx <= half_w:
-					var shade: float = lerpf(0.68, 1.0, t) * (1.0 - (dx / maxf(half_w, 0.5)) * 0.14)
-					best_a = 1.0
-					best_col = Color(shade, minf(shade * 1.05, 1.0), shade * 0.86, 1.0)
-					if bool(bl.get("flower", false)) and y <= top_y + 3 and dx <= 1.65:
-						best_col = bl["fcol"] as Color
-					break
-			if best_a > 0.5:
-				# Slight warm sunlight lift near upper tips
-				var lift: float = v_up * 0.06
-				img.set_pixel(x, y, Color(
-					clampf(best_col.r + lift, 0.0, 1.0),
-					clampf(best_col.g + lift, 0.0, 1.0),
-					clampf(best_col.b + lift * 0.6, 0.0, 1.0),
-					1.0
-				))
-
-	return ImageTexture.create_from_image(img)
-
-
-func _create_flora_wind_material(use_grass_tex: bool, fill: float = 1.16) -> ShaderMaterial:
-	if not ResourceLoader.exists(FLORA_SPRIG_WIND_SHADER_PATH):
-		return null
-	var f_shader: Shader = ResourceLoader.load(FLORA_SPRIG_WIND_SHADER_PATH) as Shader
-	if f_shader == null:
-		return null
-	var sm: ShaderMaterial = ShaderMaterial.new()
-	sm.shader = f_shader
-	sm.set_shader_parameter("use_albedo_texture", use_grass_tex)
-	if use_grass_tex and _grass_blade_tex != null:
-		sm.set_shader_parameter("albedo_tex", _grass_blade_tex)
-	sm.set_shader_parameter("alpha_scissor", 0.44 if use_grass_tex else 0.46)
-	sm.set_shader_parameter("dome_tilt_strength", 0.0)
-	sm.set_shader_parameter("sprig_arch_droop", 0.14 if use_grass_tex else 0.18)
-	sm.set_shader_parameter("card_density_fill", fill)
-	# Neutral bright botanical gradient so MultiMesh per-instance biome COLOR tints richly
-	sm.set_shader_parameter("leaf_base_color", Color(0.56, 0.68, 0.52, 1.0))
-	sm.set_shader_parameter("leaf_tip_color", Color(0.96, 1.0, 0.88, 1.0))
-	sm.set_shader_parameter("vein_accent_color", Color(0.72, 0.82, 0.66, 1.0))
-	sm.set_shader_parameter("subsurface_color", Color(0.58, 0.82, 0.28, 1.0))
-	sm.set_shader_parameter("subsurface_strength", 0.64)
-	sm.set_shader_parameter("wind_gust_strength", 0.42 if use_grass_tex else 0.28)
-	sm.set_shader_parameter("flutter_amplitude_m", 0.045 if use_grass_tex else 0.032)
-	sm.set_shader_parameter("sim_time", _foliage_sim_time_s)
-	_foliage_wind_materials.append(sm)
-	return sm
-
-
-func _create_terrain_pbr_material(is_rock_scatter: bool = false) -> Material:
-	if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
-		var t_shader: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
-		if t_shader != null:
-			var sm: ShaderMaterial = ShaderMaterial.new()
-			sm.shader = t_shader
-			sm.set_shader_parameter("is_horizon_ring", 0.0)
-			sm.set_shader_parameter("voxel_grid_size_m", 0.18 if is_rock_scatter else 0.25)
-			sm.set_shader_parameter("voxel_step_edge_m", 0.50 if is_rock_scatter else 1.0)
-			sm.set_shader_parameter("relief_strength", 1.15 if is_rock_scatter else 1.08)
-			sm.set_shader_parameter("strata_contrast", 0.98 if is_rock_scatter else 0.90)
-			sm.set_shader_parameter("overhang_lip_shadow", 0.52 if is_rock_scatter else 0.76)
-			sm.set_shader_parameter("turf_speckle_strength", 0.70 if is_rock_scatter else 0.92)
-			sm.set_shader_parameter("snow_sparkle_strength", 0.88)
-			sm.set_shader_parameter("wet_shore_height_m", 2.2)
-			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.90
-	fb.metallic = 0.0
-	return fb
+	return TERRAIN_SCATTER_LIBRARY.extract_catalog_lod0_mesh(glb_path)
 
 
 func _ensure_shared_resources() -> void:
 	if _terrain_material == null:
-		_terrain_material = _create_terrain_pbr_material(false)
-
-	if _grass_blade_tex == null:
-		_grass_blade_tex = _create_botanical_grass_blade_texture()
-
-	if not _scatter_meshes.is_empty():
-		return
-
-	_foliage_wind_materials.clear()
-	_catalog_loaded_ids.clear()
-	_catalog_uses_direct_mesh.clear()
-	_catalog_pool_variants.clear()
-
-	var rock_pbr_mat: Material = _create_terrain_pbr_material(true)
-	var grass_wind_mat: ShaderMaterial = _create_flora_wind_material(true, 1.08)
-	var shrub_wind_mat: ShaderMaterial = _create_flora_wind_material(false, 1.18)
-	var canopy_wind_mat: ShaderMaterial = _create_flora_wind_material(false, 1.22)
-
-	var bark_mat: StandardMaterial3D = StandardMaterial3D.new()
-	bark_mat.vertex_color_use_as_albedo = true
-	bark_mat.roughness = 0.92
-	bark_mat.metallic = 0.0
-
-	var ore_mat: StandardMaterial3D = StandardMaterial3D.new()
-	ore_mat.vertex_color_use_as_albedo = true
-	ore_mat.roughness = 0.30
-	ore_mat.metallic = 0.56
-
-	# 1. Boulders, outcrops, ore veins (multi-variant real catalog GLBs when baked on disk)
-	if not _register_catalog_variants("boulder", _try_load_catalog_pool_variants("boulder"), rock_pbr_mat):
-		_scatter_meshes["boulder"] = _create_sculpted_boulder_mesh()
-		_scatter_materials["boulder"] = rock_pbr_mat
-		_catalog_uses_direct_mesh["boulder"] = false
-
-	if not _register_catalog_variants("outcrop", _try_load_catalog_pool_variants("outcrop"), rock_pbr_mat):
-		_scatter_meshes["outcrop"] = _create_sculpted_outcrop_mesh()
-		_scatter_materials["outcrop"] = rock_pbr_mat
-		_catalog_uses_direct_mesh["outcrop"] = false
-
-	if not _register_catalog_variants("ore_vein", _try_load_catalog_pool_variants("ore_vein"), ore_mat):
-		_scatter_meshes["ore_vein"] = _create_sculpted_ore_vein_mesh()
-		_scatter_materials["ore_vein"] = ore_mat
-		_catalog_uses_direct_mesh["ore_vein"] = false
-
-	# 2. Ground grass tufts & wildflowers (crisp wind-swaying botanical blades or real catalog GLBs)
-	if not _register_catalog_variants("grass_tuft", _try_load_catalog_pool_variants("grass_tuft"), grass_wind_mat):
-		_scatter_meshes["grass_tuft"] = _create_botanical_grass_tuft_mesh()
-		_scatter_materials["grass_tuft"] = grass_wind_mat
-		_catalog_uses_direct_mesh["grass_tuft"] = false
-
-	# 3. Layered micro-voxel botanical shrubs (multi-variant real catalog GLBs when baked on disk)
-	if not _register_catalog_variants("shrub", _try_load_catalog_pool_variants("shrub"), shrub_wind_mat):
-		_scatter_meshes["shrub"] = _create_botanical_shrub_mesh()
-		_scatter_materials["shrub"] = shrub_wind_mat
-		_catalog_uses_direct_mesh["shrub"] = false
-
-	# 4. Biome trees: multi-variant real catalog GLB pools when present, else gnarled trunks + 3D sprig canopies (ZERO stacked cones!)
-	var tree_styles: Dictionary = {
-		"tree_meadow": "broadleaf",
-		"tree_forest": "broadleaf",
-		"tree_coastal": "coastal",
-		"tree_alpine": "conifer",
-		"tree_canyon": "coastal",
-	}
-	var trunk_cache: Dictionary = {}
-	var canopy_cache: Dictionary = {}
-	for tkey_v: Variant in tree_styles.keys():
-		var tkey: String = str(tkey_v)
-		var style: String = str(tree_styles[tkey])
-		if not _register_catalog_variants(tkey, _try_load_catalog_pool_variants(tkey), bark_mat):
-			if not trunk_cache.has(style):
-				trunk_cache[style] = _create_sculpted_tree_trunk_mesh(style)
-				canopy_cache[style] = _create_botanical_tree_canopy_mesh(style)
-			_scatter_meshes[tkey + "_trunk"] = trunk_cache[style] as Mesh
-			_scatter_materials[tkey + "_trunk"] = bark_mat
-			_scatter_meshes[tkey + "_canopy"] = canopy_cache[style] as Mesh
-			_scatter_materials[tkey + "_canopy"] = canopy_wind_mat
-			_catalog_uses_direct_mesh[tkey] = false
-
-
-func _resolve_tree_pool_key(biome: int) -> String:
-	match biome:
-		BIOME_WHISPERING_FOREST:
-			return "tree_forest"
-		BIOME_COASTAL_BAY:
-			return "tree_coastal"
-		BIOME_ALPINE_SNOWPEAK, BIOME_HIGHLAND_STEPPE:
-			return "tree_alpine"
-		BIOME_TERRACOTTA_CANYON:
-			return "tree_canyon"
-		_:
-			return "tree_meadow"
-
-
-func _scatter_tree_canopy_color(biome: int, shade_var: float) -> Color:
-	var v: float = 0.90 + shade_var * 0.22
-	var base: Color
-	match biome:
-		BIOME_WHISPERING_FOREST:
-			base = Color(0.20, 0.44, 0.22, 1.0)
-		BIOME_COASTAL_BAY:
-			base = Color(0.24, 0.48, 0.30, 1.0)
-		BIOME_ALPINE_SNOWPEAK:
-			base = Color(0.22, 0.38, 0.32, 1.0)
-		BIOME_HIGHLAND_STEPPE:
-			base = Color(0.32, 0.46, 0.25, 1.0)
-		BIOME_TERRACOTTA_CANYON:
-			base = Color(0.56, 0.54, 0.26, 1.0)
-		BIOME_BASALT_GORGE, BIOME_MARSH_FEN:
-			base = Color(0.22, 0.43, 0.30, 1.0)
-		_:
-			base = Color(0.30, 0.56, 0.24, 1.0)
-	return Color(clampf(base.r * v, 0.0, 1.0), clampf(base.g * v, 0.0, 1.0), clampf(base.b * v, 0.0, 1.0), 1.0)
+		_terrain_material = TERRAIN_MESH_UPLOADER.create_terrain_pbr_material(false)
+	_scatter_lib.ensure_scatter_resources(_foliage_sim_time_s)
 
 
 func _build_chunk_scatter(
@@ -2176,581 +1541,10 @@ func _build_chunk_scatter(
 	origin_z: float,
 	local_masks: Array[Dictionary]
 ) -> Dictionary:
-	var stride: int = cells + 2
-	var cell_step: int = maxi(1, int(round(2.0 / cs)))
-	var boulders: Array[Dictionary] = []
-	var outcrops: Array[Dictionary] = []
-	var tufts: Array[Dictionary] = []
-	var shrubs: Array[Dictionary] = []
-	var ores: Array[Dictionary] = []
-	var tree_buckets: Dictionary = {}
-
-	for lz: int in range(0, cells, cell_step):
-		var pz: int = lz + 1
-		var local_z: float = (float(lz) + 0.5) * cs
-		var wz: float = origin_z + local_z
-		var gz: int = int(floor(wz / 2.0))
-		for lx: int in range(0, cells, cell_step):
-			var px: int = lx + 1
-			var local_x: float = (float(lx) + 0.5) * cs
-			var wx: float = origin_x + local_x
-			var gx: int = int(floor(wx / 2.0))
-
-			var idx: int = pz * stride + px
-			var y_top: float = padded_heights[idx]
-			if y_top <= 0.6 or y_top >= 182.0:
-				continue
-
-			if not local_masks.is_empty() and _point_in_mask_list(wx, wz, local_masks, 2.0):
-				continue
-
-			var max_step: float = maxf(
-				maxf(absf(y_top - padded_heights[idx - 1]), absf(y_top - padded_heights[idx + 1])),
-				maxf(absf(y_top - padded_heights[idx - stride]), absf(y_top - padded_heights[idx + stride]))
-			)
-			if max_step > 1.6:
-				continue
-
-			var biome: int = int(padded_biomes[idx])
-			var roll: float = _hash_2d(_seed_lo, _seed_hi, gx, gz, 131)
-			var yaw: float = _hash_2d(_seed_lo, _seed_hi, gx, gz, 149) * TAU
-			var sc: float = 0.80 + _hash_2d(_seed_lo, _seed_hi, gx, gz, 163) * 0.52
-			var off_x: float = (_hash_2d(_seed_lo, _seed_hi, gx, gz, 173) - 0.5) * 0.9
-			var off_z: float = (_hash_2d(_seed_lo, _seed_hi, gx, gz, 181) - 0.5) * 0.9
-			if is_vegetation_excluded(Vector3(wx + off_x, y_top, wz + off_z), 0.5):
-				continue
-			var xform: Transform3D = Transform3D(
-				Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)),
-				Vector3(local_x + off_x, y_top, local_z + off_z)
-			)
-
-			var rocky_biome: bool = (
-				biome == BIOME_HIGHLAND_STEPPE
-				or biome == BIOME_TERRACOTTA_CANYON
-				or biome == BIOME_BASALT_GORGE
-				or biome == BIOME_ALPINE_SNOWPEAK
-			)
-			var tree_chance: float = 0.0
-			if y_top > 3.2 and y_top < 142.0 and max_step <= 1.05:
-				if local_masks.is_empty() or not _point_in_mask_list(wx, wz, local_masks, 6.5):
-					if biome == BIOME_WHISPERING_FOREST:
-						tree_chance = 0.042
-					elif biome == BIOME_WILDFLOWER_MEADOW or biome == BIOME_MARSH_FEN:
-						tree_chance = 0.020
-					elif biome == BIOME_COASTAL_BAY or biome == BIOME_HIGHLAND_STEPPE:
-						tree_chance = 0.015
-					elif biome == BIOME_TERRACOTTA_CANYON or biome == BIOME_ALPINE_SNOWPEAK:
-						tree_chance = 0.009
-
-			if roll < 0.016 and (rocky_biome or max_step >= 0.85):
-				var ore_col: Color = Color(0.55, 0.64, 0.74, 1.0)
-				if biome == BIOME_TERRACOTTA_CANYON:
-					ore_col = Color(0.84, 0.50, 0.24, 1.0)
-				elif biome == BIOME_BASALT_GORGE or biome == BIOME_COASTAL_BAY:
-					ore_col = Color(0.36, 0.56, 0.62, 1.0)
-				ores.append({"xform": xform, "color": ore_col})
-			elif roll < 0.016 + tree_chance:
-				var tkey: String = _resolve_tree_pool_key(biome)
-				var t_sc: float = 0.88 + _hash_2d(_seed_lo, _seed_hi, gx, gz, 197) * 0.58
-				var t_xf: Transform3D = Transform3D(
-					Basis(Vector3.UP, yaw).scaled(Vector3(t_sc, t_sc * (0.94 + _hash_2d(_seed_lo, _seed_hi, gx, gz, 211) * 0.22), t_sc)),
-					Vector3(local_x + off_x, y_top - 0.06, local_z + off_z)
-				)
-				if not tree_buckets.has(tkey):
-					tree_buckets[tkey] = []
-				var shade_v: float = _hash_2d(_seed_lo, _seed_hi, gx, gz, 223)
-				(tree_buckets[tkey] as Array).append({
-					"xform": t_xf,
-					"color": _scatter_tree_canopy_color(biome, shade_v),
-				})
-			elif roll < 0.088:
-				boulders.append({"xform": xform, "color": _scatter_rock_color(biome)})
-			elif roll < 0.118:
-				outcrops.append({"xform": xform, "color": _scatter_rock_color(biome).lightened(0.08)})
-			elif roll < 0.155 and y_top > 2.6 and y_top < 146.0:
-				shrubs.append({"xform": xform, "color": _scatter_tuft_color(biome).darkened(0.06)})
-			elif roll < 0.255 and y_top > 2.6 and y_top < 156.0:
-				tufts.append({"xform": xform, "color": _scatter_tuft_color(biome)})
-
-	var total_count: int = 0
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterBoulders", "boulder", boulders)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops", "outcrop", outcrops)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterGrassTufts", "grass_tuft", tufts)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterShrubs", "shrub", shrubs)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores)
-
-	for tkey_v: Variant in tree_buckets.keys():
-		var tkey: String = str(tkey_v)
-		var items_raw: Array = tree_buckets[tkey] as Array
-		var items: Array[Dictionary] = []
-		for it_v: Variant in items_raw:
-			items.append(it_v as Dictionary)
-		if bool(_catalog_uses_direct_mesh.get(tkey, false)):
-			total_count += _attach_pool_or_fallback_scatter(chunk_node, "Scatter_%s" % tkey, tkey, items)
-		else:
-			var trunk_items: Array[Dictionary] = []
-			for it: Dictionary in items:
-				trunk_items.append({"xform": it["xform"], "color": Color.WHITE})
-			_attach_scatter_multimesh(chunk_node, "Scatter_%s_Trunks" % tkey, tkey + "_trunk", trunk_items)
-			total_count += _attach_scatter_multimesh(chunk_node, "Scatter_%s_Canopies" % tkey, tkey + "_canopy", items)
-
-	return {"total": total_count, "ore_count": ores.size()}
-
-
-func _attach_pool_or_fallback_scatter(
-	parent_node: Node3D,
-	base_name: String,
-	pool_key: String,
-	items: Array[Dictionary]
-) -> int:
-	if items.is_empty():
-		return 0
-	if bool(_catalog_uses_direct_mesh.get(pool_key, false)) and _catalog_pool_variants.has(pool_key):
-		var vkeys: Array = _catalog_pool_variants[pool_key] as Array
-		if vkeys.size() == 1:
-			return _attach_scatter_multimesh(parent_node, base_name, str(vkeys[0]), items, false)
-		var buckets: Array = []
-		for _bi: int in range(vkeys.size()):
-			buckets.append([])
-		for idx: int in range(items.size()):
-			var bidx: int = idx % vkeys.size()
-			(buckets[bidx] as Array).append(items[idx])
-		var sum_n: int = 0
-		for bi: int in range(vkeys.size()):
-			var sub_raw: Array = buckets[bi] as Array
-			if sub_raw.is_empty():
-				continue
-			var sub_items: Array[Dictionary] = []
-			for s_v: Variant in sub_raw:
-				sub_items.append(s_v as Dictionary)
-			sum_n += _attach_scatter_multimesh(parent_node, "%s_V%d" % [base_name, bi], str(vkeys[bi]), sub_items, false)
-		return sum_n
-	return _attach_scatter_multimesh(parent_node, base_name, pool_key, items, true)
-
-
-func _attach_scatter_multimesh(
-	parent_node: Node3D,
-	node_name: String,
-	mesh_key: String,
-	items: Array[Dictionary],
-	use_instance_colors: bool = true
-) -> int:
-	if items.is_empty() or not _scatter_meshes.has(mesh_key):
-		return 0
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = use_instance_colors
-	mm.mesh = _scatter_meshes[mesh_key] as Mesh
-	mm.instance_count = items.size()
-	for i: int in range(items.size()):
-		var item: Dictionary = items[i]
-		mm.set_instance_transform(i, item["xform"] as Transform3D)
-		if use_instance_colors:
-			mm.set_instance_color(i, item["color"] as Color)
-
-	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	mmi.name = node_name
-	mmi.multimesh = mm
-	if _scatter_materials.has(mesh_key) and _scatter_materials[mesh_key] != null:
-		mmi.material_override = _scatter_materials[mesh_key] as Material
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mesh_key == "grass_tuft" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	parent_node.add_child(mmi)
-	return items.size()
-
-
-func _point_in_mask_list(wx: float, wz: float, masks: Array[Dictionary], margin: float) -> bool:
-	for m: Dictionary in masks:
-		if wx >= float(m["min_x"]) - margin and wx <= float(m["max_x"]) + margin and wz >= float(m["min_z"]) - margin and wz <= float(m["max_z"]) + margin:
-			return true
-	return false
-
-
-func _scatter_rock_color(biome: int) -> Color:
-	match biome:
-		BIOME_TERRACOTTA_CANYON:
-			return Color(0.68, 0.39, 0.24, 1.0)
-		BIOME_COASTAL_BAY, BIOME_BASALT_GORGE:
-			return Color(0.28, 0.31, 0.35, 1.0)
-		BIOME_ALPINE_SNOWPEAK:
-			return Color(0.56, 0.59, 0.63, 1.0)
-		BIOME_HIGHLAND_STEPPE:
-			return Color(0.49, 0.49, 0.46, 1.0)
-		BIOME_MARSH_FEN:
-			return Color(0.33, 0.38, 0.34, 1.0)
-		_:
-			return Color(0.47, 0.49, 0.44, 1.0)
-
-
-func _scatter_tuft_color(biome: int) -> Color:
-	match biome:
-		BIOME_TERRACOTTA_CANYON:
-			return Color(0.65, 0.54, 0.28, 1.0)
-		BIOME_COASTAL_BAY:
-			return Color(0.46, 0.55, 0.35, 1.0)
-		BIOME_BASALT_GORGE:
-			return Color(0.24, 0.45, 0.34, 1.0)
-		BIOME_WHISPERING_FOREST:
-			return Color(0.20, 0.43, 0.24, 1.0)
-		BIOME_HIGHLAND_STEPPE:
-			return Color(0.52, 0.55, 0.30, 1.0)
-		BIOME_MARSH_FEN:
-			return Color(0.25, 0.47, 0.33, 1.0)
-		BIOME_ALPINE_SNOWPEAK:
-			return Color(0.55, 0.61, 0.58, 1.0)
-		_:
-			return Color(0.34, 0.62, 0.27, 1.0)
-
-
-func _make_geo_builder() -> Dictionary:
-	return {"pos": [], "nrm": [], "uv": [], "col": [], "idx": []}
-
-
-func _finalize_geo_builder(b: Dictionary) -> ArrayMesh:
-	var pos_arr: Array = b["pos"] as Array
-	if pos_arr.is_empty():
-		return ArrayMesh.new()
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(pos_arr)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(b["nrm"] as Array)
-	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(b["uv"] as Array)
-	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(b["col"] as Array)
-	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(b["idx"] as Array)
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-func _push_geo_tri(b: Dictionary, a: Vector3, c: Vector3, d: Vector3, color: Color, ua: Vector2 = Vector2.ZERO, uc: Vector2 = Vector2(1.0, 0.0), ud: Vector2 = Vector2(1.0, 1.0), explicit_n: Vector3 = Vector3.ZERO) -> void:
-	var n: Vector3 = explicit_n if explicit_n.length_squared() > 1e-6 else (d - a).cross(c - a)
-	if n.length_squared() < 1e-10:
-		return
-	n = n.normalized()
-	var pos: Array = b["pos"] as Array
-	var nrm: Array = b["nrm"] as Array
-	var uv: Array = b["uv"] as Array
-	var col: Array = b["col"] as Array
-	var idx: Array = b["idx"] as Array
-	var base: int = pos.size()
-	pos.append(a)
-	pos.append(c)
-	pos.append(d)
-	nrm.append(n)
-	nrm.append(n)
-	nrm.append(n)
-	uv.append(ua)
-	uv.append(uc)
-	uv.append(ud)
-	col.append(color)
-	col.append(color)
-	col.append(color)
-	idx.append(base)
-	idx.append(base + 1)
-	idx.append(base + 2)
-
-
-func _push_geo_quad(b: Dictionary, v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3, color: Color, u0: Vector2 = Vector2(0.0, 1.0), u1: Vector2 = Vector2(1.0, 1.0), u2: Vector2 = Vector2(1.0, 0.0), u3: Vector2 = Vector2(0.0, 0.0), explicit_n: Vector3 = Vector3.ZERO) -> void:
-	_push_geo_tri(b, v0, v1, v2, color, u0, u1, u2, explicit_n)
-	_push_geo_tri(b, v0, v2, v3, color, u0, u2, u3, explicit_n)
-
-
-func _push_chamfered_rock_tier(
-	b: Dictionary,
-	center: Vector3,
-	rx: float,
-	rz: float,
-	height: float,
-	sides: int,
-	yaw: float,
-	taper: float,
-	col_side: Color,
-	col_top: Color
-) -> void:
-	var n_s: int = maxi(5, sides)
-	var bot_pts: Array[Vector3] = []
-	var mid_pts: Array[Vector3] = []
-	var top_pts: Array[Vector3] = []
-	for i: int in range(n_s):
-		var ang: float = yaw + (float(i) / float(n_s)) * TAU
-		var asym: float = 0.84 + 0.28 * sin(ang * 2.0 + yaw * 1.7)
-		var ca: float = cos(ang) * asym
-		var sa: float = sin(ang) * asym
-		bot_pts.append(center + Vector3(ca * rx, 0.0, sa * rz))
-		mid_pts.append(center + Vector3(ca * rx * 0.94, height * 0.72, sa * rz * 0.94))
-		top_pts.append(center + Vector3(ca * rx * taper, height, sa * rz * taper))
-	var cap_c: Vector3 = center + Vector3(0.0, height * 1.04, 0.0)
-	for i: int in range(n_s):
-		var ni: int = (i + 1) % n_s
-		var shade: float = 0.84 + 0.16 * cos(float(i) * 1.2 + yaw)
-		var c_low: Color = col_side * Color(shade * 0.88, shade * 0.88, shade * 0.88, 1.0)
-		var c_bev: Color = col_side.lerp(col_top, 0.55) * Color(shade, shade, shade, 1.0)
-		_push_geo_quad(b, bot_pts[i], bot_pts[ni], mid_pts[ni], mid_pts[i], c_low)
-		_push_geo_quad(b, mid_pts[i], mid_pts[ni], top_pts[ni], top_pts[i], c_bev)
-		_push_geo_tri(b, cap_c, top_pts[i], top_pts[ni], col_top)
-
-
-func _create_sculpted_boulder_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	var side_c: Color = Color(0.84, 0.84, 0.82, 1.0)
-	var top_c: Color = Color(0.98, 0.98, 0.96, 1.0)
-	_push_chamfered_rock_tier(b, Vector3(0.0, -0.06, 0.0), 0.74, 0.62, 0.54, 7, 0.25, 0.68, side_c, top_c)
-	_push_chamfered_rock_tier(b, Vector3(0.14, 0.36, -0.06), 0.44, 0.38, 0.34, 6, 0.90, 0.52, side_c * 0.96, top_c)
-	_push_chamfered_rock_tier(b, Vector3(-0.46, -0.04, 0.26), 0.36, 0.32, 0.32, 6, 1.55, 0.58, side_c * 0.90, top_c * 0.96)
-	return _finalize_geo_builder(b)
-
-
-func _create_sculpted_outcrop_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	var side_c: Color = Color(0.82, 0.82, 0.80, 1.0)
-	var top_c: Color = Color(0.96, 0.97, 0.94, 1.0)
-	# Three stepped stratified geological ledges (zero boxy cubes)
-	_push_chamfered_rock_tier(b, Vector3(0.0, -0.08, 0.0), 1.08, 0.74, 0.30, 8, 0.15, 0.86, side_c, top_c)
-	_push_chamfered_rock_tier(b, Vector3(-0.18, 0.20, 0.06), 0.74, 0.52, 0.28, 7, 0.45, 0.82, side_c * 0.94, top_c)
-	_push_chamfered_rock_tier(b, Vector3(-0.28, 0.44, 0.02), 0.42, 0.34, 0.22, 6, 0.80, 0.74, side_c * 0.90, top_c)
-	return _finalize_geo_builder(b)
-
-
-func _push_angled_crystal_spire(
-	b: Dictionary,
-	base_pos: Vector3,
-	axis_dir: Vector3,
-	radius: float,
-	length_m: float,
-	col_base: Color,
-	col_tip: Color
-) -> void:
-	var up_n: Vector3 = axis_dir.normalized()
-	var ref: Vector3 = Vector3.RIGHT if absf(up_n.y) > 0.9 else Vector3.UP
-	var right_n: Vector3 = ref.cross(up_n).normalized()
-	var fwd_n: Vector3 = up_n.cross(right_n).normalized()
-	var ring_bot: Array[Vector3] = []
-	var ring_shoulder: Array[Vector3] = []
-	for i: int in range(6):
-		var ang: float = (float(i) / 6.0) * TAU
-		var radial: Vector3 = right_n * cos(ang) + fwd_n * sin(ang)
-		ring_bot.append(base_pos + radial * radius)
-		ring_shoulder.append(base_pos + up_n * (length_m * 0.74) + radial * (radius * 0.86))
-	var tip_pt: Vector3 = base_pos + up_n * length_m
-	for i: int in range(6):
-		var ni: int = (i + 1) % 6
-		var shade: float = 0.88 + 0.12 * cos(float(i) * 1.05)
-		var c_body: Color = col_base.lerp(col_tip, 0.45) * Color(shade, shade, shade, 1.0)
-		_push_geo_quad(b, ring_bot[ni], ring_bot[i], ring_shoulder[i], ring_shoulder[ni], c_body)
-		_push_geo_tri(b, ring_shoulder[ni], ring_shoulder[i], tip_pt, col_tip)
-
-
-func _create_sculpted_ore_vein_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	var host: Color = Color(0.42, 0.44, 0.48, 1.0)
-	var host_top: Color = Color(0.54, 0.56, 0.60, 1.0)
-	var cry_base: Color = Color(0.84, 0.90, 0.96, 1.0)
-	var cry_tip: Color = Color(1.0, 1.0, 1.0, 1.0)
-	_push_chamfered_rock_tier(b, Vector3(0.0, -0.06, 0.0), 0.62, 0.54, 0.38, 7, 0.2, 0.76, host, host_top)
-	_push_angled_crystal_spire(b, Vector3(0.05, 0.26, 0.02), Vector3(0.14, 1.0, 0.08), 0.16, 0.76, cry_base, cry_tip)
-	_push_angled_crystal_spire(b, Vector3(-0.20, 0.22, -0.08), Vector3(-0.34, 0.92, -0.18), 0.13, 0.56, cry_base, cry_tip)
-	_push_angled_crystal_spire(b, Vector3(0.22, 0.18, -0.16), Vector3(0.42, 0.84, -0.26), 0.11, 0.48, cry_base, cry_tip)
-	_push_angled_crystal_spire(b, Vector3(-0.08, 0.18, 0.20), Vector3(-0.18, 0.88, 0.36), 0.10, 0.42, cry_base, cry_tip)
-	return _finalize_geo_builder(b)
-
-
-func _push_botanical_sprig_card(
-	b: Dictionary,
-	anchor: Vector3,
-	out_dir: Vector3,
-	width_m: float,
-	height_m: float,
-	roll_rad: float,
-	color: Color,
-	dome_normal: Vector3
-) -> void:
-	var up_n: Vector3 = out_dir.normalized()
-	var ref: Vector3 = Vector3.RIGHT if absf(up_n.y) > 0.92 else Vector3.UP
-	var right_0: Vector3 = ref.cross(up_n).normalized()
-	var fwd_0: Vector3 = up_n.cross(right_0).normalized()
-	var cr: float = cos(roll_rad)
-	var sr: float = sin(roll_rad)
-	var right_n: Vector3 = (right_0 * cr + fwd_0 * sr).normalized()
-	var hw: float = width_m * 0.5
-
-	# UV.y = 1.0 pinned at card base (anchor); UV.y = 0.0 at outward swaying tip
-	var v0: Vector3 = anchor - right_n * hw
-	var v1: Vector3 = anchor + right_n * hw
-	var v2: Vector3 = anchor + up_n * height_m + right_n * hw
-	var v3: Vector3 = anchor + up_n * height_m - right_n * hw
-	var n_out: Vector3 = dome_normal.normalized() if dome_normal.length_squared() > 1e-6 else up_n
-	_push_geo_quad(b, v0, v1, v2, v3, color, Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0), n_out)
-
-
-func _create_botanical_grass_tuft_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	# 3 inner crossed botanical blade planes + 3 outer splayed wind-catching blade fans
-	for i: int in range(3):
-		var ang: float = (float(i) / 3.0) * PI + 0.18
-		var lean: Vector3 = Vector3(cos(ang) * 0.16, 1.0, sin(ang) * 0.16).normalized()
-		var dome_n: Vector3 = Vector3(cos(ang) * 0.35, 0.94, sin(ang) * 0.35).normalized()
-		_push_botanical_sprig_card(b, Vector3(0.0, -0.02, 0.0), lean, 0.68, 0.56, ang, Color(0.98, 1.0, 0.96, 1.0), dome_n)
-
-	for j: int in range(3):
-		var ang2: float = (float(j) / 3.0) * TAU + 0.52
-		var off: Vector3 = Vector3(cos(ang2) * 0.16, -0.02, sin(ang2) * 0.16)
-		var out_lean: Vector3 = Vector3(cos(ang2) * 0.46, 0.88, sin(ang2) * 0.46).normalized()
-		var dome_n2: Vector3 = Vector3(cos(ang2) * 0.52, 0.85, sin(ang2) * 0.52).normalized()
-		_push_botanical_sprig_card(b, off, out_lean, 0.54, 0.44, ang2 + 1.57, Color(0.90, 0.96, 0.88, 1.0), dome_n2)
-
-	return _finalize_geo_builder(b)
-
-
-func _create_botanical_shrub_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	var center: Vector3 = Vector3(0.0, 0.38, 0.0)
-	# Layered 3D hemispherical dome of 14 outward-angled crossed leaf-sprig cards
-	var rings: Array[Dictionary] = [
-		{"count": 6, "y": 0.14, "r": 0.22, "elev": 0.38, "w": 0.64, "h": 0.66, "shade": 0.84},
-		{"count": 5, "y": 0.34, "r": 0.18, "elev": 0.68, "w": 0.60, "h": 0.62, "shade": 0.95},
-		{"count": 3, "y": 0.52, "r": 0.08, "elev": 0.92, "w": 0.54, "h": 0.54, "shade": 1.0},
-	]
-	for ri: int in range(rings.size()):
-		var rdef: Dictionary = rings[ri]
-		var cnt: int = int(rdef["count"])
-		var sh: float = float(rdef["shade"])
-		var col: Color = Color(sh, minf(sh * 1.02, 1.0), sh * 0.96, 1.0)
-		for i: int in range(cnt):
-			var ang: float = (float(i) / float(cnt)) * TAU + float(ri) * 0.65
-			var anchor: Vector3 = Vector3(cos(ang) * float(rdef["r"]), float(rdef["y"]), sin(ang) * float(rdef["r"]))
-			var out_d: Vector3 = Vector3(cos(ang) * (1.0 - float(rdef["elev"]) * 0.55), float(rdef["elev"]), sin(ang) * (1.0 - float(rdef["elev"]) * 0.55)).normalized()
-			var dome_n: Vector3 = ((anchor + out_d * 0.45) - center + Vector3(0.0, 0.25, 0.0)).normalized()
-			_push_botanical_sprig_card(b, anchor, out_d, float(rdef["w"]), float(rdef["h"]), ang * 0.7 + 0.4, col, dome_n)
-	return _finalize_geo_builder(b)
-
-
-func _push_tapered_branch(
-	b: Dictionary,
-	p0: Vector3,
-	p1: Vector3,
-	r0: float,
-	r1: float,
-	sides: int,
-	col0: Color,
-	col1: Color
-) -> void:
-	var seg: Vector3 = p1 - p0
-	if seg.length_squared() < 1e-6:
-		return
-	var up_n: Vector3 = seg.normalized()
-	var ref: Vector3 = Vector3.RIGHT if absf(up_n.y) > 0.9 else Vector3.UP
-	var right_n: Vector3 = ref.cross(up_n).normalized()
-	var fwd_n: Vector3 = up_n.cross(right_n).normalized()
-	var n_s: int = maxi(5, sides)
-	var bot: Array[Vector3] = []
-	var top: Array[Vector3] = []
-	for i: int in range(n_s):
-		var ang: float = (float(i) / float(n_s)) * TAU
-		var rad: Vector3 = right_n * cos(ang) + fwd_n * sin(ang)
-		bot.append(p0 + rad * r0)
-		top.append(p1 + rad * r1)
-	for i: int in range(n_s):
-		var ni: int = (i + 1) % n_s
-		var sh: float = 0.84 + 0.16 * cos(float(i) * 1.15)
-		var c: Color = col0.lerp(col1, 0.5) * Color(sh, sh, sh, 1.0)
-		_push_geo_quad(b, bot[ni], bot[i], top[i], top[ni], c)
-
-
-func _create_sculpted_tree_trunk_mesh(style: String) -> ArrayMesh:
-	var b: Dictionary = _make_geo_builder()
-	var bark_dark: Color = Color(0.28, 0.20, 0.14, 1.0)
-	var bark_mid: Color = Color(0.38, 0.28, 0.20, 1.0)
-	var bark_hi: Color = Color(0.46, 0.36, 0.26, 1.0)
-	if style == "conifer":
-		bark_dark = Color(0.24, 0.18, 0.14, 1.0)
-		bark_mid = Color(0.34, 0.25, 0.19, 1.0)
-
-	# Root buttress flare (4 splayed roots seating solidly into stepped terrain)
-	for i: int in range(4):
-		var ang: float = (float(i) / 4.0) * TAU + 0.35
-		var root_foot: Vector3 = Vector3(cos(ang) * 0.58, -0.18, sin(ang) * 0.58)
-		_push_tapered_branch(b, root_foot, Vector3(cos(ang) * 0.14, 0.72, sin(ang) * 0.14), 0.18, 0.12, 5, bark_dark, bark_mid)
-
-	if style == "conifer":
-		# Tall gently curving alpine conifer bole + radiating tiered bough struts
-		_push_tapered_branch(b, Vector3(0.0, -0.12, 0.0), Vector3(0.08, 2.2, -0.05), 0.30, 0.21, 7, bark_dark, bark_mid)
-		_push_tapered_branch(b, Vector3(0.08, 2.15, -0.05), Vector3(-0.04, 4.6, 0.06), 0.21, 0.11, 6, bark_mid, bark_hi)
-		_push_tapered_branch(b, Vector3(-0.04, 4.55, 0.06), Vector3(0.0, 6.2, 0.0), 0.11, 0.04, 5, bark_mid, bark_hi)
-		for tier: int in range(3):
-			var ty: float = 2.0 + float(tier) * 1.25
-			var reach: float = 1.45 - float(tier) * 0.32
-			for bi: int in range(4):
-				var bang: float = float(bi) * (TAU / 4.0) + float(tier) * 0.78
-				_push_tapered_branch(b, Vector3(0.0, ty, 0.0), Vector3(cos(bang) * reach, ty - 0.18, sin(bang) * reach), 0.09, 0.035, 4, bark_mid, bark_hi)
-	elif style == "coastal":
-		# Wind-sculpted leaning coastal pine trunk + asymmetric spreading sea-breeze crown limbs
-		_push_tapered_branch(b, Vector3(0.0, -0.12, 0.0), Vector3(0.45, 1.85, -0.18), 0.32, 0.22, 7, bark_dark, bark_mid)
-		_push_tapered_branch(b, Vector3(0.45, 1.80, -0.18), Vector3(0.95, 3.65, -0.25), 0.22, 0.13, 6, bark_mid, bark_hi)
-		_push_tapered_branch(b, Vector3(0.65, 2.60, -0.20), Vector3(-0.45, 3.45, 0.55), 0.15, 0.06, 5, bark_mid, bark_hi)
-		_push_tapered_branch(b, Vector3(0.85, 3.35, -0.24), Vector3(1.85, 4.05, -0.60), 0.13, 0.05, 5, bark_mid, bark_hi)
-		_push_tapered_branch(b, Vector3(0.82, 3.40, -0.22), Vector3(0.60, 4.45, 0.75), 0.12, 0.05, 5, bark_mid, bark_hi)
-	else:
-		# Broadleaf oak / birch gnarled trunk splitting into 4 spreading boughs
-		_push_tapered_branch(b, Vector3(0.0, -0.12, 0.0), Vector3(0.10, 1.55, -0.06), 0.36, 0.26, 7, bark_dark, bark_mid)
-		_push_tapered_branch(b, Vector3(0.10, 1.50, -0.06), Vector3(-0.06, 2.95, 0.08), 0.26, 0.18, 7, bark_mid, bark_hi)
-		var boughs: Array[Vector3] = [
-			Vector3(1.38, 4.15, 0.42),
-			Vector3(-1.28, 4.30, 0.56),
-			Vector3(0.32, 4.50, -1.32),
-			Vector3(-0.55, 4.65, -0.82),
-		]
-		for tip: Vector3 in boughs:
-			_push_tapered_branch(b, Vector3(-0.04, 2.75, 0.06), tip, 0.15, 0.06, 5, bark_mid, bark_hi)
-
-	return _finalize_geo_builder(b)
-
-
-func _create_botanical_tree_canopy_mesh(style: String) -> ArrayMesh:
-	# Multi-lobe outward-tilted 3D crossed botanical leaf-sprig dome clusters (ZERO stacked cones!)
-	var b: Dictionary = _make_geo_builder()
-	var lobes: Array[Dictionary] = []
-	if style == "conifer":
-		lobes = [
-			{"c": Vector3(0.0, 2.25, 0.0), "rx": 1.75, "ry": 0.65, "count": 10, "w": 1.35, "h": 1.25, "sh": 0.80},
-			{"c": Vector3(0.06, 3.45, -0.04), "rx": 1.35, "ry": 0.62, "count": 9, "w": 1.22, "h": 1.15, "sh": 0.88},
-			{"c": Vector3(-0.04, 4.65, 0.05), "rx": 0.92, "ry": 0.58, "count": 7, "w": 1.05, "h": 1.02, "sh": 0.95},
-			{"c": Vector3(0.0, 5.75, 0.0), "rx": 0.45, "ry": 0.55, "count": 5, "w": 0.82, "h": 0.92, "sh": 1.00},
-		]
-	elif style == "coastal":
-		lobes = [
-			{"c": Vector3(1.55, 4.15, -0.52), "rx": 1.45, "ry": 0.72, "count": 10, "w": 1.32, "h": 1.22, "sh": 0.94},
-			{"c": Vector3(-0.35, 3.60, 0.52), "rx": 1.22, "ry": 0.65, "count": 8, "w": 1.18, "h": 1.12, "sh": 0.86},
-			{"c": Vector3(0.68, 4.55, 0.55), "rx": 1.28, "ry": 0.68, "count": 9, "w": 1.24, "h": 1.16, "sh": 0.98},
-			{"c": Vector3(0.72, 5.15, -0.10), "rx": 0.95, "ry": 0.58, "count": 6, "w": 1.10, "h": 1.02, "sh": 1.00},
-		]
-	else:
-		lobes = [
-			{"c": Vector3(1.22, 4.10, 0.38), "rx": 1.35, "ry": 0.95, "count": 9, "w": 1.36, "h": 1.30, "sh": 0.88},
-			{"c": Vector3(-1.15, 4.25, 0.48), "rx": 1.32, "ry": 0.92, "count": 9, "w": 1.34, "h": 1.28, "sh": 0.86},
-			{"c": Vector3(0.28, 4.45, -1.18), "rx": 1.30, "ry": 0.92, "count": 8, "w": 1.30, "h": 1.24, "sh": 0.92},
-			{"c": Vector3(-0.18, 5.15, -0.12), "rx": 1.48, "ry": 0.95, "count": 10, "w": 1.42, "h": 1.34, "sh": 1.00},
-		]
-
-	var crown_center: Vector3 = Vector3(0.0, 3.8, 0.0)
-	for li: int in range(lobes.size()):
-		var lobe: Dictionary = lobes[li]
-		var lc: Vector3 = lobe["c"] as Vector3
-		var rx: float = float(lobe["rx"])
-		var ry: float = float(lobe["ry"])
-		var cnt: int = int(lobe["count"])
-		var cw: float = float(lobe["w"])
-		var ch: float = float(lobe["h"])
-		var sh: float = float(lobe["sh"])
-		for i: int in range(cnt):
-			var ang: float = (float(i) / float(cnt)) * TAU + float(li) * 0.73
-			var pitch_t: float = 0.25 + 0.55 * fmod(float(i) * 0.618 + float(li) * 0.29, 1.0)
-			var dir_rad: Vector3 = Vector3(cos(ang) * (1.0 - pitch_t * 0.45), pitch_t, sin(ang) * (1.0 - pitch_t * 0.45)).normalized()
-			var anchor: Vector3 = lc + Vector3(cos(ang) * rx * 0.48, (pitch_t - 0.42) * ry * 0.65, sin(ang) * rx * 0.48)
-			var dome_n: Vector3 = (anchor + dir_rad * 0.6 - crown_center + Vector3(0.0, 0.35, 0.0)).normalized()
-			var c_shade: float = clampf(sh * (0.88 + 0.16 * pitch_t), 0.0, 1.0)
-			var col: Color = Color(c_shade, minf(c_shade * 1.03, 1.0), c_shade * 0.95, 1.0)
-			_push_botanical_sprig_card(b, anchor, dir_rad, cw, ch, ang + 0.55, col, dome_n)
-
-	return _finalize_geo_builder(b)
+	return _scatter_lib.build_chunk_scatter(
+		chunk_node, padded_heights, padded_biomes, cells, cs, origin_x, origin_z, local_masks,
+		_seed_lo, _seed_hi, _vegetation_coverage
+	)
 
 
 func _collect_active_biomes() -> Array[String]:
@@ -2769,367 +1563,15 @@ func _collect_active_biomes() -> Array[String]:
 
 
 # ------------------------------------------------------------------------------
-# Exact Deterministic GDScript Multi-Noise Spline Fallback (parity with Rust)
+# Exact Deterministic GDScript Multi-Noise Spline Fallback (TerrainProceduralFallback)
 # ------------------------------------------------------------------------------
 
-const _CONTINENT_SPLINE: Array = [
-	[-1.00, -26.0, 14.0],
-	[-0.58, -13.0, 28.0],
-	[-0.24, -2.0, 30.0],
-	[-0.08, 4.5, 48.0],
-	[0.06, 14.0, 82.0],
-	[0.24, 36.0, 120.0],
-	[0.46, 80.0, 210.0],
-	[0.68, 142.0, 240.0],
-	[0.88, 190.0, 190.0],
-	[1.00, 214.0, 110.0],
-]
-
-const _EROSION_SPLINE: Array = [
-	[-1.00, 1.85, -0.45],
-	[-0.48, 1.48, -0.88],
-	[0.00, 1.00, -0.96],
-	[0.45, 0.52, -0.78],
-	[1.00, 0.24, -0.25],
-]
-
-const _PV_SPLINE: Array = [
-	[-1.00, -26.0, 20.0],
-	[-0.76, -17.0, 54.0],
-	[-0.48, -4.0, 36.0],
-	[0.00, 4.0, 16.0],
-	[0.52, 20.0, 46.0],
-	[1.00, 44.0, 52.0],
-]
-
-
-func _eval_spline(nodes: Array, x: float) -> float:
-	var n: int = nodes.size()
-	if n == 0:
-		return 0.0
-	if x <= float(nodes[0][0]):
-		return float(nodes[0][1])
-	if x >= float(nodes[n - 1][0]):
-		return float(nodes[n - 1][1])
-	for i: int in range(n - 1):
-		var a: Array = nodes[i] as Array
-		var b: Array = nodes[i + 1] as Array
-		if x <= float(b[0]):
-			var dx: float = float(b[0]) - float(a[0])
-			var t: float = (x - float(a[0])) / dx
-			var t2: float = t * t
-			var t3: float = t2 * t
-			var h00: float = 2.0 * t3 - 3.0 * t2 + 1.0
-			var h10: float = t3 - 2.0 * t2 + t
-			var h01: float = -2.0 * t3 + 3.0 * t2
-			var h11: float = t3 - t2
-			return h00 * float(a[1]) + h10 * dx * float(a[2]) + h01 * float(b[1]) + h11 * dx * float(b[2])
-	return float(nodes[n - 1][1])
-
-
-func _hash_2d(s_lo: int, s_hi: int, gx: int, gz: int, salt: int) -> float:
-	var h: int = ((gx & 0xFFFFFFFF) ^ ((s_lo + salt) & 0xFFFFFFFF)) & 0xFFFFFFFF
-	h = ((h ^ (h >> 16)) * 0x27d4eb2d) & 0xFFFFFFFF
-	h = (h ^ ((gz + s_hi) & 0xFFFFFFFF)) & 0xFFFFFFFF
-	h = ((h ^ (h >> 15)) * 0x165667b1) & 0xFFFFFFFF
-	h = (h ^ ((salt * 0x326139a5) & 0xFFFFFFFF)) & 0xFFFFFFFF
-	h = ((h ^ (h >> 16)) * 0x27d4eb2d) & 0xFFFFFFFF
-	h = (h ^ (h >> 13)) & 0xFFFFFFFF
-	return float(h & 0x00FFFFFF) / 16777216.0
-
-
-func _smootherstep(edge0: float, edge1: float, x: float) -> float:
-	if absf(edge1 - edge0) <= 1e-9:
-		return 1.0 if x >= edge1 else 0.0
-	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
-	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
-
-
-func _vnoise_2d(wx: float, wz: float, scale: float, salt: int) -> float:
-	var sx: float = wx / scale
-	var sz: float = wz / scale
-	var fx: float = floor(sx)
-	var fz: float = floor(sz)
-	var gx0: int = int(fx)
-	var gz0: int = int(fz)
-	var gx1: int = gx0 + 1
-	var gz1: int = gz0 + 1
-	var tx: float = sx - fx
-	var tz: float = sz - fz
-	var ux: float = tx * tx * tx * (tx * (tx * 6.0 - 15.0) + 10.0)
-	var uz: float = tz * tz * tz * (tz * (tz * 6.0 - 15.0) + 10.0)
-	var v00: float = _hash_2d(_seed_lo, _seed_hi, gx0, gz0, salt)
-	var v10: float = _hash_2d(_seed_lo, _seed_hi, gx1, gz0, salt)
-	var v01: float = _hash_2d(_seed_lo, _seed_hi, gx0, gz1, salt)
-	var v11: float = _hash_2d(_seed_lo, _seed_hi, gx1, gz1, salt)
-	var nx0: float = v00 + (v10 - v00) * ux
-	var nx1: float = v01 + (v11 - v01) * ux
-	return nx0 + (nx1 - nx0) * uz
-
-
-func _fbm_2d(wx: float, wz: float, base_scale: float, octaves: int, salt: int) -> float:
-	var total: float = 0.0
-	var amp: float = 1.0
-	var norm: float = 0.0
-	var scale: float = base_scale
-	for oct: int in range(octaves):
-		total += _vnoise_2d(wx, wz, scale, salt + oct * 17) * amp
-		norm += amp
-		amp *= 0.5
-		scale *= 0.5
-	return total / norm if norm > 0.0 else 0.5
-
-
 func _evaluate_procedural_terrain_fallback(wx: float, wz: float) -> Dictionary:
-	var warp_x: float = (_fbm_2d(wx + 137.0, wz - 89.0, 420.0, 2, 101) - 0.5) * 140.0
-	var warp_z: float = (_fbm_2d(wx - 211.0, wz + 173.0, 420.0, 2, 113) - 0.5) * 140.0
-	var qwx: float = wx + warp_x
-	var qwz: float = wz + warp_z
-
-	var c: float = clampf((_fbm_2d(qwx, qwz, 1080.0, 4, 11) - 0.5) * 3.1, -1.0, 1.0)
-	var e: float = clampf((_fbm_2d(qwx * 0.92, qwz * 0.92, 640.0, 3, 29) - 0.5) * 3.1, -1.0, 1.0)
-	var w_raw: float = clampf((_fbm_2d(qwx, qwz, 430.0, 4, 47) - 0.5) * 3.2, -1.0, 1.0)
-	var pv: float = clampf(1.0 - absf(3.0 * absf(w_raw) - 2.0), -1.0, 1.0)
-	var t: float = clampf((_fbm_2d(wx, wz, 880.0, 3, 79) - 0.5) * 3.1, -1.0, 1.0)
-	var h_hum: float = clampf((_fbm_2d(wx, wz, 790.0, 3, 97) - 0.5) * 3.1, -1.0, 1.0)
-	var detail: float = (_fbm_2d(wx, wz, 42.0, 3, 61) - 0.5) * 2.0
-
-	var bay_x_span: float = 1100.0 + (maxf(wz, -220.0) + 220.0) * 0.95
-	var bay_x_w: float = 1.0 - _smootherstep(bay_x_span * 0.65, bay_x_span * 1.25, absf(wx))
-	var bay_z_w: float = _smootherstep(-260.0, 60.0, wz)
-	var south_sea_w: float = bay_x_w * bay_z_w
-	if south_sea_w > 0.001:
-		var target_c: float = -0.50 - _smootherstep(120.0, 1800.0, wz) * 0.28 + detail * 0.04
-		c = c * (1.0 - south_sea_w * 0.90) + target_c * (south_sea_w * 0.90)
-		e = e * (1.0 - south_sea_w * 0.45) + 0.35 * (south_sea_w * 0.45)
-		h_hum = clampf(h_hum + south_sea_w * 0.35, -1.0, 1.0)
-
-	var flank_west: float = (1.0 - _smootherstep(110.0, 380.0, absf(wx + 940.0))) * (1.0 - _smootherstep(110.0, 340.0, absf(wz + 190.0)))
-	var flank_east: float = (1.0 - _smootherstep(110.0, 380.0, absf(wx - 900.0))) * (1.0 - _smootherstep(110.0, 340.0, absf(wz + 210.0)))
-	var headland_w: float = maxf(flank_west, flank_east)
-	if headland_w > 0.001:
-		c = c * (1.0 - headland_w * 0.72) + 0.14 * (headland_w * 0.72)
-		e = e * (1.0 - headland_w * 0.75) + (-0.62) * (headland_w * 0.75)
-		pv = pv * (1.0 - headland_w * 0.55) + 0.52 * (headland_w * 0.55)
-
-	var cap_x_env: float = 1.0 - _smootherstep(620.0, 1280.0, absf(wx - 120.0))
-	var cap_z_env: float = _smootherstep(-1680.0, -1240.0, wz) * (1.0 - _smootherstep(-260.0, -40.0, wz))
-	var amphitheater_w: float = cap_x_env * cap_z_env
-	if amphitheater_w > 0.001:
-		var climb_t: float = clampf((-240.0 - wz) / 1080.0, 0.0, 1.0)
-		var climb_smooth: float = climb_t * climb_t * (3.0 - 2.0 * climb_t)
-		var target_c2: float = -0.02 + climb_smooth * 0.72
-		var blend_c: float = amphitheater_w * 0.76
-		c = c * (1.0 - blend_c) + target_c2 * blend_c
-		e = e * (1.0 - amphitheater_w * 0.35) + 0.12 * (amphitheater_w * 0.35)
-
-	var dx_massif: float = (wx - 340.0) / 720.0
-	var dz_massif: float = (wz + 1680.0) / 380.0
-	var massif_w: float = 1.0 - _smootherstep(0.25, 1.35, sqrt(dx_massif * dx_massif + dz_massif * dz_massif))
-	if massif_w > 0.001:
-		var m_c: float = 0.86 + detail * 0.08
-		c = maxf(c, c * (1.0 - massif_w * 0.88) + m_c * (massif_w * 0.88))
-		e = e * (1.0 - massif_w * 0.65) + (-0.58) * (massif_w * 0.65)
-		pv = pv * (1.0 - massif_w * 0.55) + (0.48 + detail * 0.25) * (massif_w * 0.55)
-		t = clampf(t - massif_w * 0.55, -1.0, 1.0)
-
-	var far_range_z: float = 1.0 - _smootherstep(180.0, 1150.0, absf(wz + 2750.0 + sin(wx * 0.0011) * 340.0))
-	var far_range_x: float = 1.0 - _smootherstep(1900.0, 4200.0, absf(wx - 220.0))
-	var far_range_w: float = far_range_z * far_range_x
-	if far_range_w > 0.001:
-		var ridge_c: float = 0.72 + pv * 0.22
-		c = maxf(c, c * (1.0 - far_range_w * 0.65) + ridge_c * (far_range_w * 0.65))
-		e = e * (1.0 - far_range_w * 0.45) + (-0.42) * (far_range_w * 0.45)
-
-	var dw_x: float = (wx + 740.0) / 260.0
-	var dw_z: float = (wz + 620.0) / 240.0
-	var wilds_gate_w: float = 1.0 - _smootherstep(0.32, 1.20, sqrt(dw_x * dw_x + dw_z * dw_z))
-	if wilds_gate_w > 0.001:
-		c = c * (1.0 - wilds_gate_w * 0.62) + 0.22 * (wilds_gate_w * 0.62)
-		e = e * (1.0 - wilds_gate_w * 0.50) + 0.28 * (wilds_gate_w * 0.50)
-		t = t * (1.0 - wilds_gate_w * 0.45) + 0.05 * (wilds_gate_w * 0.45)
-		h_hum = h_hum * (1.0 - wilds_gate_w * 0.45) + 0.08 * (wilds_gate_w * 0.45)
-
-	var gorge_active_z: float = (1.0 - _smootherstep(-310.0, -160.0, wz)) * _smootherstep(-1560.0, -1240.0, wz)
-	var gorge_center_x: float = -327.0 + (wz + 520.0) * 0.35 + sin(wz * 0.0082) * 42.0
-	var dist_cap_gorge: float = absf(wx - gorge_center_x)
-	var cap_gorge_channel: float = (1.0 - _smootherstep(18.0, 56.0, dist_cap_gorge)) * gorge_active_z
-	var cap_gorge_wall: float = (_smootherstep(34.0, 74.0, dist_cap_gorge) * (1.0 - _smootherstep(86.0, 178.0, dist_cap_gorge))) * gorge_active_z
-
-	if cap_gorge_channel > 0.001:
-		pv = pv * (1.0 - cap_gorge_channel * 0.92) + (-0.98) * (cap_gorge_channel * 0.92)
-		e = e * (1.0 - cap_gorge_channel * 0.50) + (-0.35) * (cap_gorge_channel * 0.50)
-		h_hum = clampf(h_hum + cap_gorge_channel * 0.40, -1.0, 1.0)
-	if cap_gorge_wall > 0.001:
-		e = e * (1.0 - cap_gorge_wall * 0.65) + (-0.68) * (cap_gorge_wall * 0.65)
-
-	var land_w: float = _smootherstep(-0.24, -0.02, c)
-	var base_cont_h: float = _eval_spline(_CONTINENT_SPLINE, c)
-	var erosion_amp: float = _eval_spline(_EROSION_SPLINE, e)
-	var pv_delta: float = _eval_spline(_PV_SPLINE, pv)
-	var coast_band: float = _smootherstep(-0.26, -0.10, c) * (1.0 - _smootherstep(-0.04, 0.14, c))
-	var sea_cliff_boost: float = coast_band * (1.0 - _smootherstep(-0.55, 0.05, e)) * 14.0
-
-	var height: float = base_cont_h + pv_delta * erosion_amp * (0.35 + 0.65 * land_w) + detail * (1.8 + 2.8 * erosion_amp) + sea_cliff_boost
-	var wild_river_t: float = (1.0 - _smootherstep(-0.96, -0.66, pv)) * land_w
-	var river_factor: float = maxf(cap_gorge_channel, wild_river_t * (1.0 - south_sea_w))
-	var water_surface_y: float = 0.0
-
-	if cap_gorge_wall > 0.001:
-		height += cap_gorge_wall * (14.0 + (1.0 - e) * 6.0)
-	if river_factor > 0.001:
-		var r_water: float = (0.5 + clampf((-220.0 - wz) / 1150.0, 0.0, 1.0) * 44.0) if cap_gorge_channel >= wild_river_t else clampf((base_cont_h - 4.0) * 0.34, 0.25, 36.0)
-		water_surface_y = r_water
-		var bed_target: float = r_water - (1.8 + 2.4 * river_factor)
-		var carve_w: float = _smootherstep(0.0, 0.85, river_factor) * 0.88
-		height = height * (1.0 - carve_w) + bed_target * carve_w
-
-	var t_eff: float = clampf(t - minf(maxf(height - 35.0, 0.0) * 0.0048, 1.15), -1.0, 1.0)
-	var h_eff: float = clampf(h_hum + river_factor * 0.35 + (1.0 - land_w) * 0.25, -1.0, 1.0)
-
-	var scores: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	scores[0] = ((1.0 - _smootherstep(-0.22, 0.04, c)) * 2.4 + (1.0 - _smootherstep(-1.0, 5.5, height)) * 1.4 + south_sea_w * 2.2 + headland_w * 1.9) * (1.0 - _smootherstep(120.0, 155.0, height))
-	scores[1] = 0.45 + (1.0 - _smootherstep(0.18, 0.62, absf(t_eff - 0.02))) * (1.0 - _smootherstep(0.15, 0.58, absf(h_eff + 0.04))) * _smootherstep(1.5, 8.0, height) * (1.0 - _smootherstep(48.0, 78.0, height)) * 2.1
-	scores[2] = _smootherstep(-0.02, 0.48, h_eff) * (1.0 - _smootherstep(0.28, 0.72, absf(t_eff + 0.08))) * _smootherstep(3.0, 14.0, height) * (1.0 - _smootherstep(82.0, 125.0, height)) * (0.45 + 0.55 * (1.0 - _smootherstep(0.28, 0.62, e) * (1.0 - _smootherstep(14.0, 26.0, height)))) * 2.35
-	scores[3] = _smootherstep(0.08, 0.48, t_eff) * (1.0 - _smootherstep(-0.42, 0.08, h_eff)) * _smootherstep(5.0, 18.0, height) * (1.0 - _smootherstep(112.0, 148.0, height)) * 2.65
-	scores[4] = _smootherstep(46.0, 74.0, height) * (1.0 - _smootherstep(132.0, 162.0, height)) * (0.55 + 0.45 * (1.0 - _smootherstep(-0.10, 0.45, h_eff))) * 2.40
-	scores[5] = (river_factor * 2.55 + cap_gorge_wall * 1.85 + (1.0 - _smootherstep(-0.85, -0.45, pv)) * (1.0 - _smootherstep(-0.35, 0.25, e)) * 1.45) * _smootherstep(-0.16, 0.02, c)
-	scores[6] = _smootherstep(126.0, 158.0, height) * 3.1 + _smootherstep(88.0, 132.0, height) * (1.0 - _smootherstep(-0.55, -0.10, t_eff)) * 1.9
-	scores[7] = _smootherstep(0.18, 0.58, e) * _smootherstep(0.12, 0.52, h_eff) * _smootherstep(-0.5, 4.0, height) * (1.0 - _smootherstep(18.0, 36.0, height)) * 2.90
-
-	var max_s: float = -INF
-	for i: int in range(8):
-		max_s = maxf(max_s, scores[i])
-	var exp_sum: float = 0.0
-	var exps: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	for i: int in range(8):
-		exps[i] = exp((scores[i] - max_s) * 5.5)
-		exp_sum += exps[i]
-	var inv_s: float = 1.0 / exp_sum if exp_sum > 1e-12 else 1.0
-	var best_i: int = 1
-	var best_w: float = -1.0
-	var sec_i: int = 1
-	var sec_w: float = -1.0
-	for i: int in range(8):
-		var w: float = exps[i] * inv_s
-		exps[i] = w
-		if w > best_w:
-			sec_w = best_w
-			sec_i = best_i
-			best_w = w
-			best_i = i
-		elif w > sec_w:
-			sec_w = w
-			sec_i = i
-
-	if exps[3] > 0.01:
-		height += (sin(height * 0.34) * 0.85 - cos(height * 0.17) * 0.40) * exps[3]
-	if exps[7] > 0.01:
-		height = height * (1.0 - exps[7] * 0.48) + (3.2 + detail * 1.4) * (exps[7] * 0.48)
-	if exps[0] > 0.05 and height > -2.0 and height < 5.0 and e > -0.10 and headland_w < 0.25:
-		var bw: float = exps[0] * _smootherstep(-0.10, 0.35, e) * 0.38
-		height = height * (1.0 - bw) + 1.4 * bw
-
-	return {
-		"height_m": height,
-		"water_surface_y_m": water_surface_y,
-		"river_factor": river_factor,
-		"biome_code": best_i,
-		"secondary_biome_code": sec_i,
-		"secondary_weight": clampf(sec_w / (best_w + sec_w), 0.0, 0.5) if (best_w + sec_w) > 1e-6 else 0.0,
-		"temperature_c": clampf(17.5 + t_eff * 15.0, -14.0, 38.0),
-	}
-
-
-func _finalize_cell_height_fallback(
-	wx: float,
-	wz: float,
-	raw_h: float,
-	slope_est: float,
-	cs: float,
-	masks: Array[Dictionary],
-	edits: Array[Dictionary]
-) -> float:
-	var h: float = raw_h
-	var inside_any: bool = false
-	var min_inside_y: float = INF
-	var apron_blend: float = 0.0
-
-	if not masks.is_empty():
-		var half_c: float = cs * 0.5
-		var sum_wy: float = 0.0
-		var sum_w: float = 0.0
-		var complement: float = 1.0
-		for m: Dictionary in masks:
-			var x0: float = float(m["min_x"]) - half_c
-			var x1: float = float(m["max_x"]) + half_c
-			var z0: float = float(m["min_z"]) - half_c
-			var z1: float = float(m["max_z"]) + half_c
-			var dx: float = maxf(0.0, maxf(x0 - wx, wx - x1))
-			var dz: float = maxf(0.0, maxf(z0 - wz, wz - z1))
-			if dx == 0.0 and dz == 0.0:
-				inside_any = true
-				min_inside_y = minf(min_inside_y, float(m["y"]))
-			elif not inside_any:
-				var d: float = sqrt(dx * dx + dz * dz)
-				var edge_y: float = float(m["y"]) - MASK_CLEARANCE_M
-				var dh: float = absf(edge_y - raw_h)
-				var is_basin: bool = bool(m.get("is_water_basin", false))
-				var margin: float = float(m.get("blend_margin_m", 60.0 if is_basin else 48.0))
-				var apron_m: float = clampf(maxf(dh * (4.4 if is_basin else 5.2), margin), 40.0, 220.0)
-				if d < apron_m:
-					var u: float = 1.0 - _smootherstep(0.0, apron_m, d)
-					var inv_w: float = (u * u) / ((d + 0.75) * (d + 0.75))
-					sum_wy += inv_w * edge_y
-					sum_w += inv_w
-					complement *= (1.0 - u)
-		if inside_any:
-			h = min_inside_y - MASK_CLEARANCE_M
-			apron_blend = 1.0
-		elif sum_w > 1e-12:
-			apron_blend = clampf(1.0 - complement, 0.0, 1.0)
-			h = lerpf(raw_h, sum_wy / sum_w, apron_blend)
-
-	if not edits.is_empty():
-		for e: Dictionary in edits:
-			var r: float = float(e["radius_m"])
-			var dx: float = wx - float(e["x"])
-			var dz: float = wz - float(e["z"])
-			var d2: float = dx * dx + dz * dz
-			if d2 < r * r:
-				var falloff: float = 1.0 - _smootherstep(0.0, r, sqrt(d2))
-				h += float(e["delta_y"]) * falloff
-
-	if inside_any:
-		h = minf(h, min_inside_y - MASK_CLEARANCE_M)
-		return floor(h * 2.0) * 0.5
-
-	var q_step: float = 0.25 if apron_blend > 0.02 else 0.5
-	return round(h / q_step) * q_step
+	return TERRAIN_FALLBACK.evaluate(_seed_lo, _seed_hi, wx, wz)
 
 
 func _sample_chunk_grid_fallback(cx: int, cz: int) -> Dictionary:
-	var stride: int = CHUNK_CELLS + 2
-	var padded_heights: PackedFloat32Array = PackedFloat32Array()
-	var padded_biomes: PackedByteArray = PackedByteArray()
-	padded_heights.resize(stride * stride)
-	padded_biomes.resize(stride * stride)
-	var base_x: float = float(cx) * CHUNK_SIZE_M
-	var base_z: float = float(cz) * CHUNK_SIZE_M
-
-	for pz: int in range(stride):
-		var wz: float = base_z + (float(pz - 1) + 0.5) * CELL_SIZE_M
-		for px: int in range(stride):
-			var wx: float = base_x + (float(px - 1) + 0.5) * CELL_SIZE_M
-			var pt: Dictionary = _evaluate_procedural_terrain_fallback(wx, wz)
-			var idx: int = pz * stride + px
-			padded_heights[idx] = float(pt["height_m"])
-			padded_biomes[idx] = int(pt["biome_code"])
-
-	return {
-		"padded_heights": padded_heights,
-		"padded_biome_ids": padded_biomes,
-	}
+	return TERRAIN_FALLBACK.sample_chunk_grid(_seed_lo, _seed_hi, cx, cz)
 
 
 func _build_stepped_chunk_mesh_fallback(
@@ -3138,173 +1580,7 @@ func _build_stepped_chunk_mesh_fallback(
 	origin_x: float,
 	origin_z: float
 ) -> Dictionary:
-	var stride: int = CHUNK_CELLS + 2
-	var positions: PackedVector3Array = PackedVector3Array()
-	var normals: PackedVector3Array = PackedVector3Array()
-	var colors: PackedColorArray = PackedColorArray()
-	var indices: PackedInt32Array = PackedInt32Array()
-	var collider_faces: PackedVector3Array = PackedVector3Array()
-	var min_y: float = INF
-	var max_y: float = -INF
-
-	for lz: int in range(CHUNK_CELLS):
-		var pz: int = lz + 1
-		var z0: float = float(lz) * CELL_SIZE_M
-		var z1: float = z0 + CELL_SIZE_M
-		var wz_cell: int = int(floor((origin_z + z0) / CELL_SIZE_M))
-		for lx: int in range(CHUNK_CELLS):
-			var px: int = lx + 1
-			var idx: int = pz * stride + px
-			var y_top: float = padded_heights[idx]
-			var biome: int = int(padded_biomes[idx])
-			var x0: float = float(lx) * CELL_SIZE_M
-			var x1: float = x0 + CELL_SIZE_M
-			var wx_cell: int = int(floor((origin_x + x0) / CELL_SIZE_M))
-			min_y = minf(min_y, y_top)
-			max_y = maxf(max_y, y_top)
-
-			var h_w: float = padded_heights[idx - 1]
-			var h_e: float = padded_heights[idx + 1]
-			var h_n: float = padded_heights[idx - stride]
-			var h_s: float = padded_heights[idx + stride]
-			var max_step: float = maxf(maxf(absf(y_top - h_w), absf(y_top - h_e)), maxf(absf(y_top - h_n), absf(y_top - h_s)))
-			var jitter: float = _hash_2d(_seed_lo, _seed_hi, wx_cell, wz_cell, 71)
-			var top_col: Color = _fb_top_color(biome, y_top, max_step, jitter)
-
-			var v0: Vector3 = Vector3(x0, y_top, z0)
-			var v1: Vector3 = Vector3(x1, y_top, z0)
-			var v2: Vector3 = Vector3(x1, y_top, z1)
-			var v3: Vector3 = Vector3(x0, y_top, z1)
-			_fb_push_quad(positions, normals, colors, indices, collider_faces, v0, v1, v2, v3, Vector3.UP, top_col, top_col)
-
-			if y_top > h_w + 0.04:
-				_fb_push_riser(positions, normals, colors, indices, collider_faces, Vector3(x0, 0.0, z0), Vector3(x0, 0.0, z1), y_top, h_w, Vector3.LEFT, biome, top_col)
-				min_y = minf(min_y, h_w)
-			if y_top > h_e + 0.04:
-				_fb_push_riser(positions, normals, colors, indices, collider_faces, Vector3(x1, 0.0, z1), Vector3(x1, 0.0, z0), y_top, h_e, Vector3.RIGHT, biome, top_col)
-				min_y = minf(min_y, h_e)
-			if y_top > h_n + 0.04:
-				_fb_push_riser(positions, normals, colors, indices, collider_faces, Vector3(x1, 0.0, z0), Vector3(x0, 0.0, z0), y_top, h_n, Vector3.FORWARD, biome, top_col)
-				min_y = minf(min_y, h_n)
-			if y_top > h_s + 0.04:
-				_fb_push_riser(positions, normals, colors, indices, collider_faces, Vector3(x0, 0.0, z1), Vector3(x1, 0.0, z1), y_top, h_s, Vector3.BACK, biome, top_col)
-				min_y = minf(min_y, h_s)
-
-	return {
-		"ok": true,
-		"positions": positions,
-		"normals": normals,
-		"colors": colors,
-		"indices": indices,
-		"collider_faces": collider_faces,
-		"min_y": min_y if min_y < INF else 0.0,
-		"max_y": max_y if max_y > -INF else 0.0,
-		"vertex_count": positions.size(),
-		"triangle_count": indices.size() / 3,
-		"overhang_count": 0,
-	}
-
-
-func _fb_top_color(biome: int, y: float, max_step: float, jitter: float) -> Color:
-	var tj: float = (jitter - 0.5) * 0.07
-	if y >= 158.0:
-		return Color(clampf(0.90 + tj * 0.4, 0.0, 1.0), clampf(0.93 + tj * 0.4, 0.0, 1.0), clampf(0.97 + tj * 0.3, 0.0, 1.0), 1.0)
-	if y <= 0.2:
-		return Color(0.22, 0.27, 0.31, 1.0)
-	if y <= 2.8 and biome != BIOME_BASALT_GORGE and biome != BIOME_MARSH_FEN:
-		return Color(clampf(0.75 + tj, 0.0, 1.0), clampf(0.68 + tj, 0.0, 1.0), clampf(0.50 + tj, 0.0, 1.0), 1.0)
-	if max_step >= 2.2 and biome != BIOME_TERRACOTTA_CANYON:
-		return _scatter_rock_color(biome)
-	match biome:
-		BIOME_COASTAL_BAY:
-			return Color(clampf(0.32 + tj, 0.0, 1.0), clampf(0.38 + tj, 0.0, 1.0), clampf(0.35 + tj, 0.0, 1.0), 1.0)
-		BIOME_WHISPERING_FOREST:
-			return Color(clampf(0.19 + tj, 0.0, 1.0), clampf(0.38 + tj, 0.0, 1.0), clampf(0.22 + tj, 0.0, 1.0), 1.0)
-		BIOME_TERRACOTTA_CANYON:
-			return Color(clampf(0.74 + tj, 0.0, 1.0), clampf(0.43 + tj, 0.0, 1.0), clampf(0.25 + tj, 0.0, 1.0), 1.0)
-		BIOME_HIGHLAND_STEPPE:
-			return Color(clampf(0.46 + tj, 0.0, 1.0), clampf(0.50 + tj, 0.0, 1.0), clampf(0.30 + tj, 0.0, 1.0), 1.0)
-		BIOME_BASALT_GORGE:
-			return Color(clampf(0.26 + tj, 0.0, 1.0), clampf(0.35 + tj, 0.0, 1.0), clampf(0.32 + tj, 0.0, 1.0), 1.0)
-		BIOME_ALPINE_SNOWPEAK:
-			return Color(clampf(0.78 + tj, 0.0, 1.0), clampf(0.83 + tj, 0.0, 1.0), clampf(0.88 + tj, 0.0, 1.0), 1.0)
-		BIOME_MARSH_FEN:
-			return Color(clampf(0.24 + tj, 0.0, 1.0), clampf(0.41 + tj, 0.0, 1.0), clampf(0.29 + tj, 0.0, 1.0), 1.0)
-		_:
-			return Color(clampf(0.31 + tj, 0.0, 1.0), clampf(0.55 + tj, 0.0, 1.0), clampf(0.26 + tj, 0.0, 1.0), 1.0)
-
-
-func _fb_push_quad(
-	positions: PackedVector3Array,
-	normals: PackedVector3Array,
-	colors: PackedColorArray,
-	indices: PackedInt32Array,
-	collider_faces: PackedVector3Array,
-	v0: Vector3,
-	v1: Vector3,
-	v2: Vector3,
-	v3: Vector3,
-	n: Vector3,
-	c_top: Color,
-	c_bot: Color
-) -> void:
-	var base: int = positions.size()
-	positions.append(v0)
-	positions.append(v1)
-	positions.append(v2)
-	positions.append(v3)
-	normals.append(n)
-	normals.append(n)
-	normals.append(n)
-	normals.append(n)
-	colors.append(c_top)
-	colors.append(c_top)
-	colors.append(c_bot)
-	colors.append(c_bot)
-	indices.append(base)
-	indices.append(base + 1)
-	indices.append(base + 2)
-	indices.append(base)
-	indices.append(base + 2)
-	indices.append(base + 3)
-
-	collider_faces.append(v0)
-	collider_faces.append(v1)
-	collider_faces.append(v2)
-	collider_faces.append(v0)
-	collider_faces.append(v2)
-	collider_faces.append(v3)
-
-
-func _fb_push_riser(
-	positions: PackedVector3Array,
-	normals: PackedVector3Array,
-	colors: PackedColorArray,
-	indices: PackedInt32Array,
-	collider_faces: PackedVector3Array,
-	pa: Vector3,
-	pb: Vector3,
-	y_hi: float,
-	y_lo: float,
-	n: Vector3,
-	biome: int,
-	top_col: Color
-) -> void:
-	var rock_col: Color = _scatter_rock_color(biome).darkened(0.14)
-	_fb_push_quad(
-		positions,
-		normals,
-		colors,
-		indices,
-		collider_faces,
-		Vector3(pa.x, y_hi, pa.z),
-		Vector3(pb.x, y_hi, pb.z),
-		Vector3(pb.x, y_lo, pb.z),
-		Vector3(pa.x, y_lo, pa.z),
-		n,
-		top_col.darkened(0.12),
-		rock_col
-	)
+	return TERRAIN_MESH_UPLOADER.build_stepped_chunk_mesh_fallback(_seed_lo, _seed_hi, padded_heights, padded_biomes, origin_x, origin_z)
 
 
 # ==============================================================================
@@ -3432,7 +1708,7 @@ func configure_relief_v5(
 	})
 
 	# Create semantic terrain material. Directional light and atmosphere are scene state.
-	_terrain_material = _create_v5_semantic_terrain_material()
+	_terrain_material = TERRAIN_MESH_UPLOADER.create_relief_semantic_material()
 
 	# Create scene root for atomic relief tiles (classified as terrain by SeedReliefProbe/Skyline)
 	_v5_tiles_root = Node3D.new()
@@ -3537,7 +1813,12 @@ func stream_relief_around(
 	sync_immediate_radius_tiles: int = 1,
 	max_commit_ms: float = 2.0
 ) -> Dictionary:
-	return _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, Time.get_ticks_usec(), true)
+	var t0_usec: int = Time.get_ticks_usec()
+	var interactive: bool = maxf(max_commit_ms, 0.25) <= 3.0
+	var budget_ms: float = _begin_relief_frame(focus_pos, max_commit_ms)
+	var out: Dictionary = _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, budget_ms, t0_usec, true, 1 if interactive else 0)
+	_stream_budget.record_frame_ms(STREAM_BUDGET.elapsed_ms(t0_usec))
+	return out
 
 
 ## Ask the existing worker pool for a teleport destination while the actor stays at its
@@ -3590,7 +1871,8 @@ func _stream_relief_around_core(
 	sync_immediate_radius_tiles: int,
 	max_commit_ms: float,
 	frame_t0_usec: int,
-	include_full_stats: bool
+	include_full_stats: bool,
+	interactive_hint: int = -1
 ) -> Dictionary:
 	if not _relief_v5_active or _v5_world_gen_node == null or not is_instance_valid(_v5_world_gen_node) or _v5_queue == null:
 		return {
@@ -3600,7 +1882,8 @@ func _stream_relief_around_core(
 		}
 
 	var budget_ms: float = maxf(max_commit_ms, 0.25)
-	var interactive_mode: bool = budget_ms <= 3.0
+	# Callers pass the resolved frame cap; interactivity follows the original request.
+	var interactive_mode: bool = budget_ms <= 3.0 if interactive_hint < 0 else interactive_hint == 1
 	var stage_start: int = Time.get_ticks_usec() if profile_visual_work else 0
 
 	_lru_tick += 1
@@ -3695,11 +1978,11 @@ func _stream_relief_around_core(
 			break
 		var advanced_any: bool = false
 		if not _v5_staging_tiles.is_empty():
-			var best_sk: String = _pick_best_v5_staging_key(focus_tile)
+			var best_sk: String = TILE_JOB_DISPATCHER.pick_best_staging_key(_v5_staging_tiles, focus_tile)
 			if not best_sk.is_empty():
 				var sjob: Dictionary = _v5_staging_tiles[best_sk] as Dictionary
 				var job_urgent: bool = bool(sjob.get("urgent", false))
-				var est_slice_ms: float = _estimate_v5_staging_step_ms(sjob)
+				var est_slice_ms: float = TERRAIN_COLLISION_SERVICE.estimate_staging_step_ms(sjob)
 				if _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, job_urgent, est_slice_ms):
 					var step_t0_usec: int = Time.get_ticks_usec()
 					var step_out: Dictionary = _step_v5_staging_job(best_sk)
@@ -4103,72 +2386,7 @@ func set_relief_quality_tier(tier: String) -> void:
 
 
 func get_relief_streaming_stats() -> Dictionary:
-	var qstats: Dictionary = _v5_queue.get_stats() if _v5_queue != null else {}
-	var total_dropped: int = int(qstats.get("dropped_stale", 0)) + _v5_rust_dropped_stale
-	var hab_tiles: int = _v5_loaded_habitat_keys.size()
-	if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("get_habitat_stats"):
-		var hst: Dictionary = _v5_micro_runtime.call("get_habitat_stats") as Dictionary
-		hab_tiles = maxi(hab_tiles, int(hst.get("tile_count", 0)))
-
-	var lod_counts: Dictionary = {"lod0": 0, "lod1": 0, "lod2": 0, "lod3": 0}
-	var collider_counts: Dictionary = {"heightmap": 0, "concave": 0}
-	var total_collider_tris: int = 0
-	var refined_tile_count: int = 0
-	for rec_v: Variant in _v5_resident_tiles.values():
-		var rec: Dictionary = rec_v as Dictionary
-		var lkey: String = "lod%d" % clampi(int(rec.get("lod", 1)), 0, 3)
-		lod_counts[lkey] = int(lod_counts.get(lkey, 0)) + 1
-		total_collider_tris += int(rec.get("collider_triangle_count", 0))
-		if bool(rec.get("refined", false)):
-			refined_tile_count += 1
-		var body: StaticBody3D = rec.get("body", null) as StaticBody3D
-		if is_instance_valid(body):
-			var kind: String = str(body.get_meta("collision_kind", "concave"))
-			collider_counts[kind] = int(collider_counts.get(kind, 0)) + 1
-
-	var base_pending: int = int(qstats.get("pending_tiles", 0)) + _v5_ring_backlog_size() + _v5_pending_evictions.size()
-	var ref_pending: int = _v7_scheduler.get_refinement_pending_count() if (_v6_refinement_enabled and _v7_scheduler != null) else 0
-	var total_pending: int = base_pending + ref_pending
-
-	return {
-		"active": _relief_v5_active,
-		"v6_active": _v6_refinement_enabled,
-		"revision": _v5_revision,
-		"loaded_tiles": _v5_resident_tiles.size(),
-		"refined_tiles": refined_tile_count,
-		"pending_tiles": total_pending,
-		"base_pending_tiles": base_pending,
-		"refinement_pending_candidates": ref_pending,
-		"has_pending_visual_work": has_pending_visual_work() if _relief_v5_active else false,
-		"dropped_stale": total_dropped,
-		"underfoot_missing_count": _v5_underfoot_missing_count,
-		"collision_gap_frames": _v6_collision_gap_frames,
-		"duplicate_model_loads": _v6_duplicate_model_loads,
-		"last_commit_ms": float(qstats.get("last_commit_ms", 0.0)),
-		"p95_commit_ms": float(qstats.get("p95_commit_ms", 0.0)),
-		"terrain_tris": int(qstats.get("terrain_tris", 0)),
-		"habitat_tiles": hab_tiles,
-		"habitat_pending": _v5_habitat_candidates.size() + _v5_dirty_habitat_keys.size() + _v5_pending_habitat_evictions.size(),
-		"lru_evictions": int(qstats.get("lru_evictions", 0)),
-		"pending_evictions": _v5_pending_evictions.size(),
-		"quality_tier": _quality_tier,
-		"lod_counts": lod_counts,
-		"collider_counts": collider_counts,
-		"collider_tris": total_collider_tris,
-		"ring_request_backlog": _v5_ring_backlog_size(),
-		"ring0_outer_m": _get_v5_ring0_outer_m(),
-		"last_live_pump_ms": _v5_last_pump_ms,
-		"peak_live_pump_ms": _v5_peak_pump_ms,
-		"estimated_memory_mib": float(qstats.get("estimated_memory_mib", 0.0)),
-		"queued_tiles": int(qstats.get("queued_tiles", 0)),
-		"inflight_tiles": int(qstats.get("inflight_tiles", 0)),
-		"ready_to_commit": int(qstats.get("ready_to_commit", 0)),
-		"staging_tiles": _v5_staging_tiles.size(),
-		"sync_builds": _v5_sync_builds,
-		"async_commits": _v5_async_commits,
-		"atomic_swaps": _v5_atomic_swaps,
-		"horizon_rebuilds": _v5_horizon_rebuilds,
-	}
+	return TERRAIN_DIAGNOSTICS.build_relief_streaming_stats(self)
 
 
 # ------------------------------------------------------------------------------
@@ -4316,27 +2534,16 @@ func _clear_relief_v5_state() -> void:
 func _get_v5_quality_config() -> Dictionary:
 	if _v5_cached_quality_tier == _quality_tier:
 		return _v5_cached_quality_config
-	var base: Dictionary = (V5_QUALITY_CONFIGS.get(_quality_tier, V5_QUALITY_CONFIGS["High"]) as Dictionary).duplicate()
-	for k: String in _v5_overrides:
-		if base.has(k):
-			base[k] = _v5_overrides[k]
-	base["lod3_radius"] = clampi(int(base["lod3_radius"]), 1, 12)
-	base["habitat_radius"] = clampi(int(_v5_overrides.get("habitat_radius", V5_HABITAT_RADIUS_TILES)), 0, int(base["lod3_radius"]))
-	_v5_cached_quality_config = base
+	_v5_cached_quality_config = TILE_DEMAND_PLANNER.resolve_relief_quality_config(_quality_tier, _v5_overrides)
 	_v5_cached_quality_tier = _quality_tier
-	return base
+	return _v5_cached_quality_config
 
 
 func _get_v5_immediate_offsets(radius: int) -> Array[Vector3i]:
 	if radius <= 0:
 		return V5_CENTER_OFFSET
 	if not _v5_immediate_offsets.has(radius):
-		var offsets: Array[Vector3i] = []
-		for dz: int in range(-radius, radius + 1):
-			for dx: int in range(-radius, radius + 1):
-				offsets.append(Vector3i(dx, dz, dx * dx + dz * dz))
-		offsets.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.z < b.z)
-		_v5_immediate_offsets[radius] = offsets
+		_v5_immediate_offsets[radius] = TILE_DEMAND_PLANNER.build_immediate_offsets(radius)
 	return _v5_immediate_offsets[radius]
 
 
@@ -4361,156 +2568,26 @@ func _get_v5_ring0_outer_m() -> float:
 	return clampf(float(outer_r) * CHUNK_SIZE_M, 128.0, 384.0)
 
 
-func _create_v5_semantic_terrain_material() -> Material:
-	if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
-		var sh: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
-		if sh != null:
-			var sm: ShaderMaterial = ShaderMaterial.new()
-			sm.shader = sh
-			sm.set_shader_parameter("is_horizon_ring", 0.0)
-			sm.set_shader_parameter("use_relief_semantic_channels", true)
-			sm.set_shader_parameter("voxel_grid_size_m", 0.25)
-			sm.set_shader_parameter("voxel_step_edge_m", 0.50)
-			sm.set_shader_parameter("relief_strength", 1.08)
-			sm.set_shader_parameter("strata_contrast", 0.90)
-			sm.set_shader_parameter("overhang_lip_shadow", 0.74)
-			sm.set_shader_parameter("semantic_strata_scale_m", 2.6)
-			sm.set_shader_parameter("semantic_fault_warp", 0.85)
-			sm.set_shader_parameter("semantic_moss_strength", 1.0)
-			sm.set_shader_parameter("semantic_contact_ao_strength", 0.78)
-			sm.set_shader_parameter("alpine_snowline_m", 178.0)
-			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.88
-	fb.metallic = 0.0
-	return fb
-
-
 func _extract_v5_hero_envelopes() -> void:
-	_v5_hero_aabbs_xz.clear()
-	_v5_multispan_aabbs_xz.clear()
-	_v7_edge_aabbs_xz.clear()
-	_v7_seating_aabbs_xz.clear()
-	_v7_road_aabbs_xz.clear()
-	_v7_shore_aabbs_xz.clear()
-	_v5_pilot_bounds_xz = [-460.0, -610.0, -140.0, -310.0]
-
-	var b_v: Variant = _v5_plan_dict.get("boundsXZ", null)
-	if b_v is Array and (b_v as Array).size() >= 4:
-		var ba: Array = b_v as Array
-		_v5_pilot_bounds_xz = [float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3])]
-
-	# Focal South Bluff cliff & sea-gate arch corridor for LOD 0 (0.5 m) hero detail
-	_v5_hero_aabbs_xz.append([-350.0, -440.0, -290.0, -360.0])
-	_v7_edge_aabbs_xz.append([-350.0, -440.0, -290.0, -360.0])
-
-	# Include solved arches & sea caves from Rust city solution
+	var city_v: Variant = null
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("get_relief_city_solution_v5"):
-		var city_v: Variant = _v5_world_gen_node.call("get_relief_city_solution_v5")
-		if city_v is Dictionary and bool((city_v as Dictionary).get("ok", false)):
-			var city: Dictionary = city_v as Dictionary
-			for list_key: String in ["arches", "sea_caves"]:
-				var arr_v: Variant = city.get(list_key, [])
-				if arr_v is Array:
-					for feat_v: Variant in (arr_v as Array):
-						if feat_v is Dictionary:
-							var fb_v: Variant = (feat_v as Dictionary).get("bounds_xz", null)
-							if fb_v is Array and (fb_v as Array).size() >= 4:
-								var fb: Array = fb_v as Array
-								var box: Array = [
-									float(fb[0]) - 2.0,
-									float(fb[1]) - 2.0,
-									float(fb[2]) + 2.0,
-									float(fb[3]) + 2.0,
-								]
-								_v5_hero_aabbs_xz.append(box)
-								_v7_edge_aabbs_xz.append(box)
-								_v5_multispan_aabbs_xz.append([
-									float(fb[0]) - 0.5,
-									float(fb[1]) - 0.5,
-									float(fb[2]) + 0.5,
-									float(fb[3]) + 0.5,
-								])
-
-	# Include explicit cliffEdge polylines (for C_edge priority ONLY, not base LOD 0 inflation)
-	# and passageways (for base LOD 0 multi-span support).
-	var edges_v: Variant = _v5_plan_dict.get("cliffEdges", [])
-	if edges_v is Array:
-		for ce_v: Variant in (edges_v as Array):
-			if not (ce_v is Dictionary):
-				continue
-			var ce: Dictionary = ce_v as Dictionary
-			_append_polyline_segment_aabbs(ce.get("polylineXZ", null), 4.0, _v7_edge_aabbs_xz)
-			var pass_v: Variant = ce.get("passageways", [])
-			if pass_v is Array:
-				for p_v: Variant in (pass_v as Array):
-					if not (p_v is Dictionary):
-						continue
-					var pd: Dictionary = p_v as Dictionary
-					var c_v: Variant = pd.get("centerXYZ", null)
-					if c_v is Array and (c_v as Array).size() >= 3:
-						var cx: float = float((c_v as Array)[0])
-						var cz: float = float((c_v as Array)[2])
-						var rad: float = maxf(float(pd.get("widthM", 8.0)), float(pd.get("lengthM", 16.0))) * 0.5 + 2.0
-						var pbox: Array = [cx - rad, cz - rad, cx + rad, cz + rad]
-						_v5_hero_aabbs_xz.append(pbox)
-						_v7_edge_aabbs_xz.append(pbox)
-						_v5_multispan_aabbs_xz.append(pbox)
-
-	# Key building seating parcels (C_contact)
-	var parcels_v: Variant = _v5_plan_dict.get("parcels", [])
-	if parcels_v is Array:
-		for pv: Variant in (parcels_v as Array):
-			if pv is Dictionary:
-				var pbox: Array = _polygon_or_polyline_to_aabb_xz((pv as Dictionary).get("polygonXZ", null), 2.0)
-				if pbox.size() == 4:
-					_v7_seating_aabbs_xz.append(pbox)
-
-	# Road graph nodes (C_road)
-	var rg_v: Variant = _v5_plan_dict.get("roadGraph", null)
-	if rg_v is Dictionary:
-		var nodes_v: Variant = (rg_v as Dictionary).get("nodes", [])
-		if nodes_v is Array:
-			for nv: Variant in (nodes_v as Array):
-				if nv is Dictionary:
-					var nd: Dictionary = nv as Dictionary
-					var pos_v: Variant = nd.get("posXYZ", nd.get("posXZ", null))
-					if pos_v is Array and (pos_v as Array).size() >= 2:
-						var pa: Array = pos_v as Array
-						var rx: float = float(pa[0])
-						var rz: float = float(pa[2]) if pa.size() >= 3 else float(pa[1])
-						_v7_road_aabbs_xz.append([rx - 6.0, rz - 6.0, rx + 6.0, rz + 6.0])
-
-	# Watershed outlets / channels (C_shore)
-	var ws_v: Variant = _v5_plan_dict.get("watershedOutlets", [])
-	if ws_v is Array:
-		for wv: Variant in (ws_v as Array):
-			if wv is Dictionary:
-				var wd: Dictionary = wv as Dictionary
-				_append_polyline_segment_aabbs(wd.get("centerlineXYZ", null), maxf(4.0, float(wd.get("channelWidthM", 6.0)) * 0.5), _v7_shore_aabbs_xz)
-
-
-func _tile_overlaps_aabb(tx: int, tz: int, aabb: Array) -> bool:
-	var x0: float = float(tx) * CHUNK_SIZE_M
-	var z0: float = float(tz) * CHUNK_SIZE_M
-	var x1: float = x0 + CHUNK_SIZE_M
-	var z1: float = z0 + CHUNK_SIZE_M
-	return x1 >= float(aabb[0]) and x0 <= float(aabb[2]) and z1 >= float(aabb[1]) and z0 <= float(aabb[3])
+		city_v = _v5_world_gen_node.call("get_relief_city_solution_v5")
+	var env: Dictionary = TILE_DEMAND_PLANNER.extract_relief_envelopes(_v5_plan_dict, city_v)
+	_v5_pilot_bounds_xz.assign(env["pilot_bounds"])
+	_v5_hero_aabbs_xz.assign(env["hero"])
+	_v5_multispan_aabbs_xz.assign(env["multispan"])
+	_v7_edge_aabbs_xz.assign(env["edge"])
+	_v7_seating_aabbs_xz.assign(env["seating"])
+	_v7_road_aabbs_xz.assign(env["road"])
+	_v7_shore_aabbs_xz.assign(env["shore"])
 
 
 func _is_v5_hero_tile(tx: int, tz: int) -> bool:
-	for aabb: Array in _v5_hero_aabbs_xz:
-		if _tile_overlaps_aabb(tx, tz, aabb):
-			return true
-	return false
+	return TILE_DEMAND_PLANNER.tile_overlaps_any(_v5_hero_aabbs_xz, tx, tz)
 
 
 func _is_v5_multispan_tile(tx: int, tz: int) -> bool:
-	for aabb: Array in _v5_multispan_aabbs_xz:
-		if _tile_overlaps_aabb(tx, tz, aabb):
-			return true
-	return false
+	return TILE_DEMAND_PLANNER.tile_overlaps_any(_v5_multispan_aabbs_xz, tx, tz)
 
 
 func _get_v5_native_support_lod(tx: int, tz: int) -> int:
@@ -4592,42 +2669,13 @@ func _sync_v5_revision_from_rust() -> void:
 
 
 func _build_v5_tile_mesh_node(pkt: Dictionary, tx: int, tz: int, lod: int, pkt_rev: int) -> Dictionary:
-	var positions: PackedVector3Array = pkt.get("positions", PackedVector3Array()) as PackedVector3Array
-	var normals: PackedVector3Array = pkt.get("normals", PackedVector3Array()) as PackedVector3Array
-	var uvs: PackedVector2Array = pkt.get("uvs", PackedVector2Array()) as PackedVector2Array
-	var colors: PackedColorArray = pkt.get("colors", PackedColorArray()) as PackedColorArray
-	var custom0: PackedFloat32Array = pkt.get("custom0", PackedFloat32Array()) as PackedFloat32Array
-	var custom1: PackedFloat32Array = pkt.get("custom1", PackedFloat32Array()) as PackedFloat32Array
-	var indices: PackedInt32Array = pkt.get("indices", PackedInt32Array()) as PackedInt32Array
-
-	var vcount: int = positions.size()
-	var tri_count: int = indices.size() / 3
-	var is_refined: bool = bool(pkt.get("refined", false))
+	var vcount: int = (pkt.get("positions", PackedVector3Array()) as PackedVector3Array).size()
+	var tri_count: int = (pkt.get("indices", PackedInt32Array()) as PackedInt32Array).size() / 3
 	var digest_str: String = str(pkt.get("digest", ""))
-	var pkt_schema: int = int(pkt.get("schema_version", 5))
-	var cache_key: String = _make_v6_tile_mesh_cache_key(tx, tz, lod, pkt_rev, is_refined, digest_str)
-
-	var tile_node: Node3D = Node3D.new()
-	tile_node.name = "TerrainChunk_%d_%d" % [tx, tz]
-	tile_node.position = Vector3(float(tx) * CHUNK_SIZE_M, 0.0, float(tz) * CHUNK_SIZE_M)
-	tile_node.set_meta("relief_category", "terrain")
-	tile_node.set_meta("tile_x", tx)
-	tile_node.set_meta("tile_z", tz)
-	tile_node.set_meta("lod", lod)
-	tile_node.set_meta("revision", pkt_rev)
-	tile_node.set_meta("digest", digest_str)
-	tile_node.set_meta("schema_version", pkt_schema)
-	tile_node.set_meta("refined", is_refined)
-	if pkt.has("finest_voxel_size_m"):
-		tile_node.set_meta("finest_voxel_size_m", float(pkt.get("finest_voxel_size_m", 0.5 * float(1 << lod))))
-	if pkt.has("max_walkable_deviation_m"):
-		tile_node.set_meta("max_walkable_deviation_m", float(pkt.get("max_walkable_deviation_m", 0.0)))
-
-	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	mesh_inst.name = "VoxelSurfaceMesh"
-	mesh_inst.set_meta("relief_category", "terrain")
-	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
-	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var cache_key: String = TERRAIN_MESH_UPLOADER.make_tile_mesh_cache_key(tx, tz, lod, pkt_rev, bool(pkt.get("refined", false)), digest_str)
+	var created: Dictionary = TERRAIN_MESH_UPLOADER.new_relief_tile_node(pkt, tx, tz, lod, pkt_rev)
+	var tile_node: Node3D = created["tile_node"] as Node3D
+	var mesh_inst: MeshInstance3D = created["mesh_inst"] as MeshInstance3D
 
 	var cache_hit: bool = false
 	if not digest_str.is_empty() and _v6_mesh_cache.has(cache_key):
@@ -4641,31 +2689,12 @@ func _build_v5_tile_mesh_node(pkt: Dictionary, tx: int, tz: int, lod: int, pkt_r
 			_v6_cache_hits += 1
 			cache_hit = true
 
-	if not cache_hit and vcount > 0 and indices.size() >= 3:
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = positions
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		arrays[Mesh.ARRAY_COLOR] = colors
-		arrays[Mesh.ARRAY_INDEX] = indices
-
-		var surface_flags: int = 0
-		if custom0.size() == vcount * 4 and custom1.size() == vcount * 4:
-			arrays[Mesh.ARRAY_CUSTOM0] = custom0
-			arrays[Mesh.ARRAY_CUSTOM1] = custom1
-			surface_flags = (
-				(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
-			)
-
-		var amesh: ArrayMesh = ArrayMesh.new()
-		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
-		if _terrain_material != null:
-			amesh.surface_set_material(0, _terrain_material)
-		mesh_inst.mesh = amesh
-		if not digest_str.is_empty():
-			_store_v6_cached_mesh(cache_key, amesh, vcount, tri_count)
+	if not cache_hit:
+		var amesh: ArrayMesh = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, _terrain_material)["mesh"]
+		if amesh != null:
+			mesh_inst.mesh = amesh
+			if not digest_str.is_empty():
+				_store_v6_cached_mesh(cache_key, amesh, vcount, tri_count)
 
 	tile_node.add_child(mesh_inst)
 
@@ -4709,25 +2738,10 @@ func _begin_v5_staging_tile(pkt: Dictionary, nl_sig: String, is_urgent: bool) ->
 	var collider_tris: PackedVector3Array = pkt.get("collider_tris", PackedVector3Array()) as PackedVector3Array
 	var col_tris: int = collider_tris.size() / 3
 	var heightmap: HEIGHTMAP_SCRIPT.Candidate = _heightmap_candidate(collider_tris, tx, tz)
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "TerrainJoltBody"
-	body.collision_layer = 0
-	body.collision_mask = 0
-	body.set_meta("relief_category", "terrain")
-	body.set_meta("tile_x", tx)
-	body.set_meta("tile_z", tz)
+	var staging: Dictionary = TERRAIN_COLLISION_SERVICE.new_staging_collider(collider_tris, tx, tz, lod)
+	var body: StaticBody3D = staging["body"] as StaticBody3D
 	tile_node.add_child(body)
 	_v5_staging_root.add_child(tile_node)
-
-	# Partition collider into overlapping XZ cells so every interior grid vertex shares all 4 adjacent
-	# quads inside a single Jolt MeshShape (eliminating cross-shape quantization pinholes; 3969/3969 watertight).
-	var grid_n: int = 6 if col_tris > 4500 else 3
-	var cell_step_m: float = 0.5 * float(1 << lod)
-	var pad_m: float = cell_step_m + 0.10
-	var cell_buckets: Array[PackedVector3Array] = []
-	cell_buckets.resize(grid_n * grid_n)
-	for bi: int in range(cell_buckets.size()):
-		cell_buckets[bi] = PackedVector3Array()
 
 	_v5_staging_tiles[tkey] = {
 		"key": tkey,
@@ -4749,9 +2763,9 @@ func _begin_v5_staging_tile(pkt: Dictionary, nl_sig: String, is_urgent: bool) ->
 		"collider_tris": collider_tris,
 		"heightmap": heightmap,
 		"stage": "heightmap_probe" if heightmap != null else "partition",
-		"grid_n": grid_n,
-		"pad_m": pad_m,
-		"cell_buckets": cell_buckets,
+		"grid_n": staging["grid_n"],
+		"pad_m": staging["pad_m"],
+		"cell_buckets": staging["cell_buckets"],
 		"part_tri_idx": 0,
 		"attach_cell_idx": 0,
 		"slice_index": 0,
@@ -4765,40 +2779,6 @@ func _begin_v5_staging_tile(pkt: Dictionary, nl_sig: String, is_urgent: bool) ->
 	return true
 
 
-func _pick_best_v5_staging_key(focus_tile: Vector2i) -> String:
-	var best_k: String = ""
-	var best_score: float = INF
-	for k_v: Variant in _v5_staging_tiles.keys():
-		var k: String = str(k_v)
-		var job: Dictionary = _v5_staging_tiles[k] as Dictionary
-		var dx: float = float(int(job["tile_x"]) - focus_tile.x)
-		var dz: float = float(int(job["tile_z"]) - focus_tile.y)
-		var score: float = dx * dx + dz * dz + (-10000.0 if bool(job.get("urgent", false)) else 0.0)
-		if score < best_score or (absf(score - best_score) <= 1e-5 and (best_k.is_empty() or k < best_k)):
-			best_score = score
-			best_k = k
-	return best_k
-
-
-func _estimate_v5_staging_step_ms(job: Dictionary) -> float:
-	var stage: String = str(job.get("stage", "finalize"))
-	if stage == "heightmap_probe":
-		return 0.75
-	if stage == "heightmap_attach":
-		return 0.90
-	if stage == "partition":
-		return 0.85
-	if stage == "attach":
-		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
-		var idx: int = int(job.get("attach_cell_idx", 0))
-		while idx < buckets.size() and buckets[idx].size() < 3:
-			idx += 1
-		if idx < buckets.size():
-			var cell_tris: int = buckets[idx].size() / 3
-			return 0.30 + float(cell_tris) * 0.00080
-	return 0.45
-
-
 func _step_v5_staging_job(tkey: String) -> Dictionary:
 	if not _v5_staging_tiles.has(tkey):
 		return {"advanced": false, "finalized": false}
@@ -4806,96 +2786,8 @@ func _step_v5_staging_job(tkey: String) -> Dictionary:
 	if int(job.get("revision", 0)) < _v5_revision:
 		_abort_v5_staging_job(tkey, true)
 		return {"advanced": false, "finalized": false}
-
-	var stage: String = str(job.get("stage", "finalize"))
-	if stage == "heightmap_probe":
-		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
-		heightmap.advance(V5_HEIGHTMAP_PROBE_STEPS)
-		if heightmap.failed:
-			job.erase("heightmap")
-			job["stage"] = "partition"
-		elif heightmap.is_complete():
-			job["stage"] = "heightmap_attach"
+	if TERRAIN_COLLISION_SERVICE.advance_staging_collider(job):
 		return {"advanced": true, "finalized": false}
-	if stage == "heightmap_attach":
-		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
-		var body: StaticBody3D = job["body"]
-		heightmap.attach_to(body)
-		body.set_meta("collision_kind", "heightmap")
-		job.erase("heightmap")
-		job["stage"] = "finalize"
-		return {"advanced": true, "finalized": false}
-	if stage == "partition":
-		var faces: PackedVector3Array = job["collider_tris"] as PackedVector3Array
-		var total_tris: int = faces.size() / 3
-		var t_start: int = int(job.get("part_tri_idx", 0))
-		var t_end: int = mini(total_tris, t_start + V5_COLLIDER_PART_TRIS_PER_STEP)
-		var deadline_usec := Time.get_ticks_usec() + 650
-		var grid_n: int = int(job.get("grid_n", 6))
-		var pad_m: float = float(job.get("pad_m", 0.6))
-		var cell_size: float = CHUNK_SIZE_M / float(grid_n)
-		var inv_cell: float = 1.0 / cell_size
-		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
-
-		for t: int in range(t_start, t_end):
-			# Wide cliff faces can cross many cells. Keep the shared overlap
-			# for Jolt, but yield the remainder of this partition on a busy CPU.
-			if t > t_start and (t - t_start) % 16 == 0 and Time.get_ticks_usec() >= deadline_usec:
-				t_end = t
-				break
-			var b3: int = t * 3
-			var a: Vector3 = faces[b3]
-			var b: Vector3 = faces[b3 + 1]
-			var c: Vector3 = faces[b3 + 2]
-			var min_x: float = minf(a.x, minf(b.x, c.x)) - pad_m
-			var max_x: float = maxf(a.x, maxf(b.x, c.x)) + pad_m
-			var min_z: float = minf(a.z, minf(b.z, c.z)) - pad_m
-			var max_z: float = maxf(a.z, maxf(b.z, c.z)) + pad_m
-			var cx0: int = clampi(int(floor(min_x * inv_cell)), 0, grid_n - 1)
-			var cx1: int = clampi(int(floor(max_x * inv_cell)), 0, grid_n - 1)
-			var cz0: int = clampi(int(floor(min_z * inv_cell)), 0, grid_n - 1)
-			var cz1: int = clampi(int(floor(max_z * inv_cell)), 0, grid_n - 1)
-			for cz: int in range(cz0, cz1 + 1):
-				var row_base: int = cz * grid_n
-				for cx: int in range(cx0, cx1 + 1):
-					var cidx: int = row_base + cx
-					buckets[cidx].append(a)
-					buckets[cidx].append(b)
-					buckets[cidx].append(c)
-
-		job["part_tri_idx"] = t_end
-		if t_end >= total_tris:
-			job["stage"] = "attach"
-			job["attach_cell_idx"] = 0
-		return {"advanced": true, "finalized": false}
-
-	if stage == "attach":
-		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
-		var idx: int = int(job.get("attach_cell_idx", 0))
-		while idx < buckets.size() and buckets[idx].size() < 3:
-			idx += 1
-		if idx < buckets.size():
-			var sub_faces: PackedVector3Array = buckets[idx]
-			buckets[idx] = PackedVector3Array()
-			var body: StaticBody3D = job["body"] as StaticBody3D
-			var sidx: int = int(job.get("slice_index", 0))
-			var cs: CollisionShape3D = CollisionShape3D.new()
-			cs.name = "TerrainConcaveShape_%d" % sidx
-			var concave: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-			concave.backface_collision = false
-			concave.set_faces(sub_faces)
-			cs.shape = concave
-			body.add_child(cs)
-			body.set_meta("collision_kind", "concave")
-			job["slice_index"] = sidx + 1
-			idx += 1
-			while idx < buckets.size() and buckets[idx].size() < 3:
-				idx += 1
-			job["attach_cell_idx"] = idx
-			if idx >= buckets.size():
-				job["stage"] = "finalize"
-			return {"advanced": true, "finalized": false}
-		job["stage"] = "finalize"
 
 	# All overlapping spatial cells compiled inside Jolt! Atomically swap into _v5_tiles_root (~0.06 ms)
 	var ok_fin: bool = _finalize_v5_staging_job(tkey)
@@ -5101,26 +2993,7 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 
 	var body: StaticBody3D = null
 	if collider_tris.size() >= 3:
-		body = StaticBody3D.new()
-		body.name = "TerrainJoltBody"
-		body.set_meta("relief_category", "terrain")
-		body.set_meta("tile_x", tx)
-		body.set_meta("tile_z", tz)
-		var heightmap: HEIGHTMAP_SCRIPT.Candidate = _heightmap_candidate(collider_tris, tx, tz)
-		if heightmap != null:
-			heightmap.advance(col_tri_count * 2)
-		if heightmap != null and heightmap.is_complete():
-			heightmap.attach_to(body)
-			body.set_meta("collision_kind", "heightmap")
-		else:
-			var col_shape := CollisionShape3D.new()
-			col_shape.name = "TerrainConcaveShape"
-			var concave := ConcavePolygonShape3D.new()
-			concave.backface_collision = false
-			concave.set_faces(collider_tris)
-			col_shape.shape = concave
-			body.add_child(col_shape)
-			body.set_meta("collision_kind", "concave")
+		body = TERRAIN_COLLISION_SERVICE.build_relief_collider_body(collider_tris, tx, tz, _heightmap_candidate(collider_tris, tx, tz))
 		tile_node.add_child(body)
 
 	# Phase 2: Atomic swap! Mount new tile BEFORE removing or freeing any existing tile!
@@ -5854,7 +3727,7 @@ func install_tile_packet_compat(pkt: Dictionary, allow_staged: bool = false) -> 
 	var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
 	var nl_sig: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature([lod, lod, lod, lod])
 	var digest_str: String = str(pkt.get("digest", ""))
-	var cache_key: String = _make_v6_tile_mesh_cache_key(tx, tz, lod, pkt_rev, is_v6_refined, digest_str)
+	var cache_key: String = TERRAIN_MESH_UPLOADER.make_tile_mesh_cache_key(tx, tz, lod, pkt_rev, is_v6_refined, digest_str)
 	var col_v: Variant = pkt.get("collider_tris", PackedVector3Array())
 	var col_tris: int = (col_v as PackedVector3Array).size() / 3 if (col_v is PackedVector3Array) else 0
 
@@ -5925,7 +3798,7 @@ func install_tile_packet_compat(pkt: Dictionary, allow_staged: bool = false) -> 
 		cache_hit = (_v6_cache_hits > before_hits)
 
 	var commit_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	_record_v6_commit_ms(commit_ms)
+	_v6_commit_window.record(commit_ms)
 	if _v5_queue != null and installed and (staged or col_tris <= V5_COLLIDER_SLICE_THRESHOLD_TRIS):
 		_v5_queue.record_commit_duration_ms(commit_ms)
 	if fallback_v5 and installed and not is_v6_refined:
@@ -5959,11 +3832,11 @@ func pump_v6_staging_budget(focus_pos: Vector3, max_commit_ms: float = 2.0) -> D
 	var work_units: int = 0
 	var finalized: int = 0
 	while not _v5_staging_tiles.is_empty():
-		var best_sk: String = _pick_best_v5_staging_key(focus_tile)
+		var best_sk: String = TILE_JOB_DISPATCHER.pick_best_staging_key(_v5_staging_tiles, focus_tile)
 		if best_sk.is_empty():
 			break
 		var sjob: Dictionary = _v5_staging_tiles[best_sk] as Dictionary
-		var est_ms: float = _estimate_v5_staging_step_ms(sjob)
+		var est_ms: float = TERRAIN_COLLISION_SERVICE.estimate_staging_step_ms(sjob)
 		if not _v5_queue.should_continue_commit(t0_usec, max_commit_ms, work_units, bool(sjob.get("urgent", false)), est_ms):
 			break
 		var out: Dictionary = _step_v5_staging_job(best_sk)
@@ -5974,7 +3847,7 @@ func pump_v6_staging_budget(focus_pos: Vector3, max_commit_ms: float = 2.0) -> D
 			finalized += 1
 	var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
 	if work_units > 0:
-		_record_v6_commit_ms(elapsed_ms)
+		_v6_commit_window.record(elapsed_ms)
 		_v5_queue.record_commit_duration_ms(elapsed_ms)
 	return {
 		"ok": true,
@@ -6006,13 +3879,15 @@ func stream_relief_v6_around(
 		_v5_world_gen_node.call("set_refinement_focus_v6", focus_pos)
 
 	var start_usec: int = Time.get_ticks_usec()
-	var base_stats: Dictionary = _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, start_usec, true)
+	var interactive: bool = maxf(max_commit_ms, 0.25) <= 3.0
+	max_commit_ms = _begin_relief_frame(focus_pos, max_commit_ms)
+	var base_stats: Dictionary = _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, start_usec, true, 1 if interactive else 0)
 	if not bool(base_stats.get("ok", false)):
 		return base_stats
 	if int(base_stats.get("committed_this_call", 0)) > 0 or int(base_stats.get("staging_tiles", 0)) > 0:
 		var base_commit_ms: float = float(base_stats.get("last_commit_ms", 0.0))
 		if base_commit_ms > 0.0:
-			_record_v6_commit_ms(base_commit_ms)
+			_v6_commit_window.record(base_commit_ms)
 
 	var ref_step: Dictionary = {"evaluated": 0, "refined_started": 0}
 	var time_left: float = max_commit_ms - STREAM_BUDGET.elapsed_ms(start_usec)
@@ -6029,46 +3904,12 @@ func stream_relief_v6_around(
 	out["ok"] = true
 	out["refined_this_call"] = int(ref_step.get("refined_started", 0))
 	out["refinement_attempted_this_call"] = int(ref_step.get("evaluated", 0))
+	_stream_budget.record_frame_ms(STREAM_BUDGET.elapsed_ms(start_usec))
 	return out
 
 
 func get_v6_streaming_stats() -> Dictionary:
-	var base: Dictionary = get_relief_streaming_stats()
-	var refined_tris_total: int = 0
-	var refined_count: int = 0
-	for rec_v: Variant in _v5_resident_tiles.values():
-		var rec: Dictionary = rec_v as Dictionary
-		if bool(rec.get("refined", false)):
-			refined_count += 1
-			refined_tris_total += int(rec.get("triangle_count", 0))
-	base["v6_active"] = _v6_refinement_enabled
-	base["refined_tiles"] = refined_count
-	base["refined_tris_total"] = refined_tris_total
-	base["refined_budget_tris"] = _v6_tile_tri_budget
-	base["refined_total_budget_tris"] = _v6_total_tri_budget
-	base["cached_meshes"] = _v6_mesh_cache.size()
-	base["v6_cache_hits"] = _v6_cache_hits
-	base["v6_cache_misses"] = _v6_cache_misses
-	base["duplicate_model_loads"] = _v6_duplicate_model_loads
-	base["collision_gap_frames"] = _v6_collision_gap_frames
-	base["handover_count"] = _v6_handover_count
-	base["refined_swap_count"] = _v6_refined_swap_count
-	base["fallback_v5_tiles"] = _v6_fallback_v5_tiles
-	base["v6_last_commit_ms"] = _v6_last_commit_ms
-	base["v6_p95_commit_ms"] = _compute_v6_p95_commit_ms()
-	base["v6_last_rust_refine_ms"] = _v6_last_rust_refine_ms
-	base["composition_packet_hash"] = str(_v6_composition_packet.get("packet_hash", ""))
-	if _v7_scheduler != null:
-		var base_p: int = int(base.get("base_pending_tiles", 0))
-		var b_state: Dictionary = _v7_scheduler.compute_budget_state(
-			_v5_resident_tiles,
-			_v5_staging_tiles,
-			int(base.get("terrain_tris", 0)),
-			base_p
-		)
-		base["budget_remaining_tris"] = int(b_state.get("remaining_global_tris", 0))
-		base["budget_net_refined_delta_tris"] = int(b_state.get("net_refined_delta_tris", 0))
-	return base
+	return TERRAIN_DIAGNOSTICS.build_v6_streaming_stats(self)
 
 
 # ==============================================================================
@@ -6150,8 +3991,7 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		}
 
 	_ensure_v7_scheduler()
-	var budget_ms: float = maxf(max_commit_ms, 0.25)
-	var interactive_mode: bool = budget_ms <= 3.0
+	var interactive_mode: bool = maxf(max_commit_ms, 0.25) <= 3.0
 	var t0_usec: int = Time.get_ticks_usec()
 	if profile_visual_work:
 		visual_work_stage_usec.clear()
@@ -6161,13 +4001,14 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		_v7_scheduler.sync_focus_position(fallback_pos, _v5_last_heading_xz)
 
 	var focus_pos: Vector3 = _v7_scheduler.get_focus_pos()
+	var budget_ms: float = _begin_relief_frame(focus_pos, max_commit_ms)
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("set_refinement_focus_v6"):
 		_v5_world_gen_node.call("set_refinement_focus_v6", focus_pos)
 
 	# 1. Guarantee the exact underfoot collider synchronously. Adjacent tiles
 	# receive urgent worker requests during interactive movement and teleports.
 	var focus_tile: Vector2i = world_to_chunk(focus_pos)
-	var base_res: Dictionary = _stream_relief_around_core(focus_pos, 0, budget_ms, t0_usec, false)
+	var base_res: Dictionary = _stream_relief_around_core(focus_pos, 0, budget_ms, t0_usec, false, 1 if interactive_mode else 0)
 	if not bool(base_res.get("ok", false)):
 		return base_res
 
@@ -6215,7 +4056,7 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 	var ref_step: Dictionary = {"evaluated": 0, "refined_started": 0, "skipped": 0, "failed": 0}
 	if base_pending_now == 0 and (elapsed_ms < budget_ms * 0.80 or not did_work_so_far):
 		var rem_ms: float = maxf(0.25, budget_ms - elapsed_ms)
-		var max_ref_promotions: int = 1 if budget_ms <= 3.0 else clampi(int(budget_ms / 2.0), 1, 6)
+		var max_ref_promotions: int = 1 if interactive_mode else clampi(int(budget_ms / 2.0), 1, 6)
 		ref_step = _pump_v7_refinement_candidates(rem_ms, max_ref_promotions, interactive_mode)
 		if int(ref_step.get("evaluated", 0)) > 0:
 			_v7_last_readiness_cache_valid = false
@@ -6258,6 +4099,7 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		_record_visual_work_stage("terrain_finalize_and_readiness", stage_start)
 	_v5_last_pump_ms = STREAM_BUDGET.elapsed_ms(t0_usec)
 	_v5_peak_pump_ms = maxf(_v5_peak_pump_ms, _v5_last_pump_ms)
+	_stream_budget.record_frame_ms(_v5_last_pump_ms)
 	return {
 		"ok": true,
 		"elapsed_ms": _v5_last_pump_ms,
@@ -6270,7 +4112,19 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		"ready": is_ready_out,
 		"has_pending_work": has_pend_out,
 		"readiness": readiness,
+		"frame_budget_ms": budget_ms,
+		"burst": _stream_budget.is_burst(),
 	}
+
+
+## Opens a relief streaming frame on the shared budget and resolves the caller's request
+## (2.5 ms steady / 4.5 ms burst; loading-screen requests pass through). A missing
+## underfoot tile counts as immediate-ring backlog.
+func _begin_relief_frame(focus_pos: Vector3, requested_ms: float) -> float:
+	var tile: Vector2i = world_to_chunk(focus_pos)
+	var underfoot_missing: bool = not _v5_resident_tiles.has(RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y))
+	_stream_budget.begin_frame(focus_pos, _stream_frame_delta_s(), 1 if underfoot_missing else 0)
+	return maxf(_stream_budget.resolve_frame_budget_ms(requested_ms), 0.25)
 
 
 func _record_visual_work_stage(stage: String, start_usec: int) -> int:
@@ -6423,8 +4277,8 @@ func get_visual_readiness() -> Dictionary:
 			"staging_tiles": _v5_staging_tiles.size(),
 			"base_staging_tiles": base_staging,
 			"refined_staging_tiles": refined_staging,
-			"last_commit_ms": maxf(_v6_last_commit_ms, _v5_queue.get_last_commit_ms() if _v5_queue != null else 0.0),
-			"p95_commit_ms": maxf(_compute_v6_p95_commit_ms(), _v5_queue.get_p95_commit_ms() if _v5_queue != null else 0.0),
+			"last_commit_ms": maxf(_v6_commit_window.last_ms, _v5_queue.get_last_commit_ms() if _v5_queue != null else 0.0),
+			"p95_commit_ms": maxf(_v6_commit_window.p95_ms(), _v5_queue.get_p95_commit_ms() if _v5_queue != null else 0.0),
 			"total_commits": _v7_total_commits,
 			"duplicate_model_loads": _v6_duplicate_model_loads,
 		},
@@ -6717,92 +4571,12 @@ func _finish_v7_refinement(cand: Dictionary, packet: Variant, tile_budget: int, 
 	return "refined_started"
 
 
-func _polygon_or_polyline_to_aabb_xz(raw_pts: Variant, pad_m: float = 0.0) -> Array:
-	if not (raw_pts is Array):
-		return []
-	var pts: Array = raw_pts as Array
-	if pts.is_empty():
-		return []
-	var min_x: float = INF
-	var min_z: float = INF
-	var max_x: float = -INF
-	var max_z: float = -INF
-	var found: bool = false
-	for p_v: Variant in pts:
-		var px: float = 0.0
-		var pz: float = 0.0
-		if p_v is Array and (p_v as Array).size() >= 2:
-			var pa: Array = p_v as Array
-			px = float(pa[0])
-			pz = float(pa[2]) if pa.size() >= 3 else float(pa[1])
-		elif p_v is Vector3:
-			px = (p_v as Vector3).x
-			pz = (p_v as Vector3).z
-		elif p_v is Vector2:
-			px = (p_v as Vector2).x
-			pz = (p_v as Vector2).y
-		else:
-			continue
-		if is_nan(px) or is_inf(px) or is_nan(pz) or is_inf(pz):
-			continue
-		min_x = minf(min_x, px)
-		max_x = maxf(max_x, px)
-		min_z = minf(min_z, pz)
-		max_z = maxf(max_z, pz)
-		found = true
-	if not found:
-		return []
-	return [min_x - pad_m, min_z - pad_m, max_x + pad_m, max_z + pad_m]
-
-
-func _append_polyline_segment_aabbs(raw_pts: Variant, pad_m: float, out_list: Array[Array]) -> void:
-	if not (raw_pts is Array):
-		return
-	var pts: Array = raw_pts as Array
-	if pts.is_empty():
-		return
-	var parsed: Array[Vector2] = []
-	for p_v: Variant in pts:
-		var px: float = 0.0
-		var pz: float = 0.0
-		if p_v is Array and (p_v as Array).size() >= 2:
-			var pa: Array = p_v as Array
-			px = float(pa[0])
-			pz = float(pa[2]) if pa.size() >= 3 else float(pa[1])
-		elif p_v is Vector3:
-			px = (p_v as Vector3).x
-			pz = (p_v as Vector3).z
-		elif p_v is Vector2:
-			px = (p_v as Vector2).x
-			pz = (p_v as Vector2).y
-		else:
-			continue
-		if is_nan(px) or is_inf(px) or is_nan(pz) or is_inf(pz):
-			continue
-		parsed.append(Vector2(px, pz))
-	if parsed.size() == 1:
-		var p0: Vector2 = parsed[0]
-		out_list.append([p0.x - pad_m, p0.y - pad_m, p0.x + pad_m, p0.y + pad_m])
-		return
-	for i: int in range(parsed.size() - 1):
-		var a: Vector2 = parsed[i]
-		var b: Vector2 = parsed[i + 1]
-		out_list.append([
-			minf(a.x, b.x) - pad_m,
-			minf(a.y, b.y) - pad_m,
-			maxf(a.x, b.x) + pad_m,
-			maxf(a.y, b.y) + pad_m,
-		])
-
-
 func _clear_v6_streaming_state() -> void:
 	_v6_refinement_enabled = false
 	_v6_composition_packet.clear()
 	_v6_mesh_cache.clear()
 	_v6_built_mesh_keys.clear()
-	_v6_commit_samples_ms.clear()
-	_v6_p95_commit_ms = 0.0
-	_v6_p95_commit_dirty = false
+	_v6_commit_window.clear()
 	_v6_cache_hits = 0
 	_v6_cache_misses = 0
 	_v6_duplicate_model_loads = 0
@@ -6810,7 +4584,6 @@ func _clear_v6_streaming_state() -> void:
 	_v6_handover_count = 0
 	_v6_refined_swap_count = 0
 	_v6_fallback_v5_tiles = 0
-	_v6_last_commit_ms = 0.0
 	_v6_last_rust_refine_ms = 0.0
 	_v7_pending_refinement.clear()
 	_v7_worker_refinement_results_accepted = 0
@@ -6819,43 +4592,12 @@ func _clear_v6_streaming_state() -> void:
 		_v7_scheduler = null
 
 
-func _make_v6_tile_mesh_cache_key(
-	tx: int,
-	tz: int,
-	lod: int,
-	pkt_rev: int,
-	is_refined: bool,
-	digest_str: String
-) -> String:
-	return "%d,%d|L%d|R%d|V%d|%s" % [tx, tz, lod, pkt_rev, 6 if is_refined else 5, digest_str]
-
 
 func _store_v6_cached_mesh(cache_key: String, amesh: ArrayMesh, vcount: int, tri_count: int) -> void:
 	_v6_cache_misses += 1
-	if _v6_mesh_cache.has(cache_key):
-		_v6_duplicate_model_loads += 1
-	if _v6_mesh_cache.size() >= V6_MAX_CACHED_TILE_MESHES:
-		var oldest_key: String = ""
-		var oldest_tick: int = 2147483647
-		for k_v: Variant in _v6_mesh_cache.keys():
-			var rec: Dictionary = _v6_mesh_cache[k_v] as Dictionary
-			var lu: int = int(rec.get("last_used", 0))
-			if lu < oldest_tick:
-				oldest_tick = lu
-				oldest_key = str(k_v)
-		if not oldest_key.is_empty():
-			_v6_mesh_cache.erase(oldest_key)
-			_v6_built_mesh_keys.erase(oldest_key)
-	_v6_mesh_cache[cache_key] = {
-		"mesh": amesh,
-		"vcount": vcount,
-		"tri_count": tri_count,
-		"last_used": _lru_tick,
-	}
-	var prev_cnt: int = int(_v6_built_mesh_keys.get(cache_key, 0))
-	_v6_built_mesh_keys[cache_key] = prev_cnt + 1
-	if prev_cnt >= 1:
-		_v6_duplicate_model_loads += 1
+	_v6_duplicate_model_loads += TILE_RESIDENT_CACHE.store_cached_mesh(
+		_v6_mesh_cache, _v6_built_mesh_keys, cache_key, amesh, vcount, tri_count, _lru_tick, V6_MAX_CACHED_TILE_MESHES
+	)
 
 
 func _get_or_build_v6_array_mesh(pkt: Dictionary, cache_key: String) -> Dictionary:
@@ -6873,37 +4615,12 @@ func _get_or_build_v6_array_mesh(pkt: Dictionary, cache_key: String) -> Dictiona
 				"cache_hit": true,
 			}
 
-	var positions: PackedVector3Array = pkt.get("positions", PackedVector3Array()) as PackedVector3Array
-	var normals: PackedVector3Array = pkt.get("normals", PackedVector3Array()) as PackedVector3Array
-	var uvs: PackedVector2Array = pkt.get("uvs", PackedVector2Array()) as PackedVector2Array
-	var colors: PackedColorArray = pkt.get("colors", PackedColorArray()) as PackedColorArray
-	var custom0: PackedFloat32Array = pkt.get("custom0", PackedFloat32Array()) as PackedFloat32Array
-	var custom1: PackedFloat32Array = pkt.get("custom1", PackedFloat32Array()) as PackedFloat32Array
-	var indices: PackedInt32Array = pkt.get("indices", PackedInt32Array()) as PackedInt32Array
-	var vcount: int = positions.size()
-	var tri_count: int = indices.size() / 3
-	if vcount <= 0 or indices.size() < 3:
+	var built: Dictionary = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, _terrain_material)
+	var amesh: ArrayMesh = built["mesh"]
+	if amesh == null:
 		return {"mesh": null, "vertex_count": 0, "triangle_count": 0, "cache_hit": false}
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var surface_flags: int = 0
-	if custom0.size() == vcount * 4 and custom1.size() == vcount * 4:
-		arrays[Mesh.ARRAY_CUSTOM0] = custom0
-		arrays[Mesh.ARRAY_CUSTOM1] = custom1
-		surface_flags = (
-			(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-			| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
-		)
-	var amesh: ArrayMesh = ArrayMesh.new()
-	amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
-	if _terrain_material != null:
-		amesh.surface_set_material(0, _terrain_material)
+	var vcount: int = int(built["vertex_count"])
+	var tri_count: int = int(built["triangle_count"])
 	if not digest_str.is_empty():
 		_store_v6_cached_mesh(cache_key, amesh, vcount, tri_count)
 	return {
@@ -6915,74 +4632,16 @@ func _get_or_build_v6_array_mesh(pkt: Dictionary, cache_key: String) -> Dictiona
 
 
 func _is_body_collider_active(body: StaticBody3D) -> bool:
-	if body == null or not is_instance_valid(body):
-		return false
-	if body.collision_layer == 0 or body.get_child_count() == 0:
-		return false
-	if is_inside_tree() and not body.is_inside_tree():
-		return false
-	return true
+	return TERRAIN_COLLISION_SERVICE.is_body_collider_active(body, is_inside_tree())
 
 
 func _extract_v6_near_field_envelopes(comp_pkt: Dictionary) -> void:
-	var rf_v: Variant = comp_pkt.get("rock_formations", null)
-	if rf_v is Dictionary:
-		var forms_v: Variant = (rf_v as Dictionary).get("formations", [])
-		if forms_v is Array:
-			for f_raw: Variant in (forms_v as Array):
-				if f_raw is Dictionary:
-					var b_v: Variant = (f_raw as Dictionary).get("bounds_xz", null)
-					if b_v is Array and (b_v as Array).size() >= 4:
-						var ba: Array = b_v as Array
-						var rbox: Array = [float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3])]
-						_v5_hero_aabbs_xz.append(rbox)
-						_v7_edge_aabbs_xz.append(rbox)
-
-	# Solved urban blocks -> key seating areas (C_contact)
-	var blks_v: Variant = comp_pkt.get("blocks", [])
-	if blks_v is Array:
-		for blk_raw: Variant in (blks_v as Array):
-			if blk_raw is Dictionary:
-				var bbox: Array = _polygon_or_polyline_to_aabb_xz((blk_raw as Dictionary).get("polygon_xz", null), 2.0)
-				if bbox.size() == 4:
-					_v7_seating_aabbs_xz.append(bbox)
-
-	# Solved streets -> C_road (tight per-segment AABBs)
-	var st_v: Variant = comp_pkt.get("streets", null)
-	if st_v is Dictionary:
-		var se_v: Variant = (st_v as Dictionary).get("edges", [])
-		if se_v is Array:
-			for e_raw: Variant in (se_v as Array):
-				if e_raw is Dictionary:
-					var ed: Dictionary = e_raw as Dictionary
-					_append_polyline_segment_aabbs(ed.get("polyline_xz", ed.get("points_xz", null)), 4.0, _v7_road_aabbs_xz)
-
-	# Solved waterfront quays & bridges -> C_shore
-	var wf_v: Variant = comp_pkt.get("waterfront", null)
-	if wf_v is Dictionary:
-		var wfd: Dictionary = wf_v as Dictionary
-		for wk: String in ["quays", "stone_piers", "bridges", "boat_launch_steps"]:
-			var warr_v: Variant = wfd.get(wk, [])
-			if warr_v is Array:
-				for wi_raw: Variant in (warr_v as Array):
-					if wi_raw is Dictionary:
-						var wid: Dictionary = wi_raw as Dictionary
-						var wbox: Array = _polygon_or_polyline_to_aabb_xz(wid.get("polygon_xz", wid.get("polyline_xz", null)), 4.0)
-						if wbox.size() == 4:
-							_v7_shore_aabbs_xz.append(wbox)
-						else:
-							var b_v2: Variant = wid.get("bounds_xz", null)
-							if b_v2 is Array and (b_v2 as Array).size() >= 4:
-								var ba2: Array = b_v2 as Array
-								_v7_shore_aabbs_xz.append([float(ba2[0]) - 4.0, float(ba2[1]) - 4.0, float(ba2[2]) + 4.0, float(ba2[3]) + 4.0])
-
-	# Solved arcades -> C_edge priority ONLY (never inflate base LOD 0 tile count!)
-	var arc_v: Variant = comp_pkt.get("arcades", [])
-	if arc_v is Array:
-		for ar_raw: Variant in (arc_v as Array):
-			if ar_raw is Dictionary:
-				var ard: Dictionary = ar_raw as Dictionary
-				_append_polyline_segment_aabbs(ard.get("polyline_xz", null), 4.0, _v7_edge_aabbs_xz)
+	var env: Dictionary = TILE_DEMAND_PLANNER.extract_near_field_envelopes(comp_pkt)
+	_v5_hero_aabbs_xz.append_array(env["hero"])
+	_v7_edge_aabbs_xz.append_array(env["edge"])
+	_v7_seating_aabbs_xz.append_array(env["seating"])
+	_v7_road_aabbs_xz.append_array(env["road"])
+	_v7_shore_aabbs_xz.append_array(env["shore"])
 
 
 func _pick_next_v6_refinement_candidate(focus_tile: Vector2i) -> Vector2i:
@@ -7015,18 +4674,3 @@ func _pick_next_v6_refinement_candidate(focus_tile: Vector2i) -> Vector2i:
 	return best_tile
 
 
-func _record_v6_commit_ms(ms: float) -> void:
-	_v6_last_commit_ms = ms
-	_v6_commit_samples_ms.append(ms)
-	if _v6_commit_samples_ms.size() > 256:
-		_v6_commit_samples_ms.pop_front()
-	_v6_p95_commit_dirty = true
-
-
-func _compute_v6_p95_commit_ms() -> float:
-	if _v6_p95_commit_dirty:
-		var sorted: Array[float] = _v6_commit_samples_ms.duplicate()
-		sorted.sort()
-		_v6_p95_commit_ms = sorted[ceili(float(sorted.size()) * 0.95) - 1]
-		_v6_p95_commit_dirty = false
-	return _v6_p95_commit_ms
