@@ -5,6 +5,7 @@
 //! immediately clearing recruited cache entries and stale quotes on disconnect,
 //! death, or `sweep_expired(now_tick)`.
 
+use crate::daily_jobs::{CraftDuty, DailyActivity, DutyHours, Occupation, ShopDuty};
 use crate::resident_protocol::{ResidentPosition, sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,6 +40,98 @@ impl ResidentLifecycle {
     }
 }
 
+/// Persistent world placement, in the same coordinates as settlement lots.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResidentPlace {
+    pub id: String,
+    pub position: ResidentPosition,
+}
+
+impl ResidentPlace {
+    /// Bind a dwelling, stall or station to an M2-05 lot. The lot ID and
+    /// horizontal coordinates come from the settlement layout.
+    pub fn from_plot(plot: &crate::settlements::Plot, floor_height_m: f64) -> Self {
+        let [x, z] = plot.position;
+        Self {
+            id: plot.id.clone(),
+            position: ResidentPosition {
+                x,
+                y: floor_height_m,
+                z,
+            },
+        }
+    }
+}
+
+/// Society assignment and accumulated state kept with the existing authority
+/// record. A legacy record can enroll without changing its ID or stock.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResidentSociety {
+    pub home_region: String,
+    pub home: ResidentPlace,
+    pub workplace: ResidentPlace,
+    pub occupation: Occupation,
+    pub profession: String,
+    pub wardrobe_seed: u64,
+    pub relationships: BTreeMap<String, i16>,
+    pub duty_hours: DutyHours,
+    pub shop: Option<ShopDuty>,
+    pub craft: Option<CraftDuty>,
+    /// A quest graph unlock flag and the local destination it activates.
+    pub quest_duties: BTreeMap<String, ResidentPlace>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub duty_waypoints: Vec<ResidentPlace>,
+    pub activity: DailyActivity,
+    pub destination: ResidentPlace,
+    pub known_rumors: BTreeMap<String, u16>,
+}
+
+impl ResidentSociety {
+    pub fn new(
+        world_seed: u64,
+        npc_id: &str,
+        home_region: impl Into<String>,
+        home: ResidentPlace,
+        workplace: ResidentPlace,
+        occupation: Occupation,
+        profession: impl Into<String>,
+    ) -> Self {
+        let wardrobe_seed = wardrobe_seed(world_seed, npc_id);
+        Self {
+            home_region: home_region.into(),
+            destination: home.clone(),
+            home,
+            workplace,
+            occupation,
+            profession: profession.into(),
+            wardrobe_seed,
+            relationships: BTreeMap::new(),
+            duty_hours: DutyHours::default(),
+            shop: None,
+            craft: None,
+            quest_duties: BTreeMap::new(),
+            duty_waypoints: Vec::new(),
+            activity: DailyActivity::Sleep,
+            known_rumors: BTreeMap::new(),
+        }
+    }
+
+    pub fn hours(&self) -> DutyHours {
+        if let Some(shop) = &self.shop {
+            shop.hours
+        } else if let Some(craft) = &self.craft {
+            craft.hours
+        } else {
+            self.duty_hours
+        }
+    }
+}
+
+fn wardrobe_seed(world_seed: u64, npc_id: &str) -> u64 {
+    let digest = sha256_hex(format!("{world_seed}|{npc_id}|wardrobe").as_bytes());
+    u64::from_str_radix(&digest[..16], 16).expect("SHA-256 hex")
+}
+
 /// Authoritative state for a single resident NPC tracked by [`ResidentAuthority`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResidentRecord {
@@ -54,6 +147,8 @@ pub struct ResidentRecord {
     pub willing_to_recruit: bool,
     pub recruited_by: Option<String>,
     pub lease_holder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub society: Option<ResidentSociety>,
 }
 
 impl ResidentRecord {
@@ -76,7 +171,28 @@ impl ResidentRecord {
             willing_to_recruit: true,
             recruited_by: None,
             lease_holder: None,
+            society: None,
         }
+    }
+
+    pub fn with_society(mut self, society: ResidentSociety) -> Self {
+        self.society = Some(society);
+        self
+    }
+
+    pub fn wardrobe_seed(&self) -> u64 {
+        self.society.as_ref().map_or_else(
+            || wardrobe_seed(0, &self.npc_id),
+            |society| society.wardrobe_seed,
+        )
+    }
+
+    /// Unassigned legacy merchants retain their original interaction behavior.
+    pub fn shop_is_open(&self) -> bool {
+        self.lifecycle == ResidentLifecycle::Active
+            && self.society.as_ref().is_none_or(|society| {
+                society.shop.is_some() && society.activity == DailyActivity::Shop
+            })
     }
 
     /// Sets stock and unit price (in copper pieces) for `item_id`.

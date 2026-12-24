@@ -745,3 +745,76 @@ impl ResidentProfessionDirectory {
             .collect()
     }
 }
+
+pub const ECONOMY_XP_PER_RANK: u64 = 100;
+pub const RECIPE_MASTERY_RANK: u32 = 2;
+
+impl ProfessionCatalog {
+    /// Extend the legacy profession catalog with regional economy occupations
+    /// and the recipes in the shared trophy and workshop catalogs.
+    pub fn with_regional_economy() -> Self {
+        let mut catalog = Self::with_builtins();
+        for (id, name_zh, category) in [
+            ("tailor", "裁缝", ProfessionCategory::Production),
+            ("hunter", "猎人", ProfessionCategory::Exploration),
+            ("harvester", "采集者", ProfessionCategory::Production),
+        ] {
+            catalog.definitions.insert(
+                id.into(),
+                ProfessionDef {
+                    id: id.into(),
+                    name_zh: name_zh.into(),
+                    category,
+                    unlocked_recipes: Vec::new(),
+                    unlocked_skills: Vec::new(),
+                },
+            );
+        }
+        for recipe in crate::production::regional_recipes().values() {
+            let recipes = &mut catalog
+                .definitions
+                .get_mut(recipe.profession())
+                .expect("regional recipe profession is registered")
+                .unlocked_recipes;
+            if !recipes.contains(&recipe.id) {
+                recipes.push(recipe.id.clone());
+            }
+        }
+        catalog
+    }
+}
+
+impl ProfessionRoster {
+    pub fn is_active(&self, profession_id: &str) -> bool {
+        self.primary_profession.as_deref() == Some(profession_id)
+            || self
+                .active_secondary_professions
+                .iter()
+                .any(|id| id == profession_id)
+    }
+
+    pub fn has_recipe_mastery(&self, profession_id: &str, recipe_id: &str) -> bool {
+        let flag = format!("mastered:{recipe_id}");
+        self.get_progress(profession_id)
+            .is_some_and(|progress| progress.mastery_flags.contains(&flag))
+    }
+
+    pub(crate) fn record_economy_work(
+        &mut self,
+        profession_id: &str,
+        xp: u64,
+        recipe: Option<&str>,
+    ) {
+        if !self.is_active(profession_id) {
+            return;
+        }
+        let progress = self
+            .add_xp(profession_id, xp, ECONOMY_XP_PER_RANK)
+            .expect("regional recipes and activities have profession IDs");
+        if let Some(recipe_id) = recipe {
+            if progress.rank >= RECIPE_MASTERY_RANK {
+                self.add_mastery_flag(profession_id, format!("mastered:{recipe_id}"));
+            }
+        }
+    }
+}

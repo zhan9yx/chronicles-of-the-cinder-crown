@@ -268,9 +268,59 @@ impl DormantRegionLedger {
 
 fn apply_elapsed_days(state: &mut DormantRegionState, days: u64) {
     state.days_elapsed = state.days_elapsed.saturating_add(days);
-    let days_f = days as f32;
-    state.supply_pressure01 =
-        (state.supply_pressure01 + DAILY_SUPPLY_PRESSURE_STEP * days_f).clamp(0.0, 1.0);
-    state.camp_hunger01 =
-        (state.camp_hunger01 + DAILY_CAMP_HUNGER_STEP * days_f).clamp(0.0, 1.0);
+    // Preserve the one-day rounding path. Both bounded meters saturate
+    // within nine days, so this costs the same for a week or a century.
+    for _ in 0..days.min(9) {
+        state.supply_pressure01 =
+            (state.supply_pressure01 + DAILY_SUPPLY_PRESSURE_STEP).clamp(0.0, 1.0);
+        state.camp_hunger01 = (state.camp_hunger01 + DAILY_CAMP_HUNGER_STEP).clamp(0.0, 1.0);
+    }
+}
+
+/// Persisted summary shared by active stepping and dormant catch-up.
+/// Totals are cumulative; the journal retains the newest 128 causal events.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SocietyJournal {
+    pub totals: BTreeMap<SocietyEventKind, u64>,
+    pub recent: std::collections::VecDeque<SocietyEvent>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SocietyEventKind {
+    WorldInput,
+    Restock,
+    Production,
+    Rumor,
+    FactionDrift,
+    Departure,
+    Arrival,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SocietyEvent {
+    pub minute: u64,
+    pub kind: SocietyEventKind,
+    pub subject: String,
+    pub detail: String,
+    pub quantity: u64,
+}
+
+impl SocietyJournal {
+    pub fn record(&mut self, event: SocietyEvent) {
+        let total = self.totals.entry(event.kind).or_default();
+        *total = total.saturating_add(event.quantity);
+        if self.recent.len() >= 128 {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(event);
+    }
+}
+
+/// Next canonical boundary after the current minute, limited only by the
+/// caller's horizon and the next already-ingested external input.
+pub(crate) fn next_society_boundary(now: u64, target: u64, next_input: Option<u64>) -> u64 {
+    use crate::daily_jobs::SOCIETY_MINUTES_PER_HOUR as HOUR;
+    let next_hour = now.saturating_add(HOUR - now % HOUR);
+    next_hour.min(next_input.unwrap_or(u64::MAX)).min(target)
 }

@@ -753,3 +753,922 @@ impl MinorEconomyLedger {
         Ok(())
     }
 }
+
+// The full-world simulation uses physical commodity movements. The legacy
+// one-market restock API above still serves existing resident and replay callers.
+use crate::harvest::HarvestLedger;
+use crate::loot::{regional_trophy_catalog, resolve_regional_death, BEAST_SINEW};
+use crate::market::{CommodityFlow, CommodityLedger, SettlementMarket, SupplyContract};
+use crate::production::{
+    regional_recipes, ConsumableEffect, RegionalRecipe, WorkshopShortage, Workstation,
+};
+use crate::profession::ProfessionRoster;
+use crate::rule_pack::sha256_hex;
+use crate::settlements::{ResourceKind, Settlement, SettlementWorld};
+use crate::trade_routes::{FreightEvent, FreightMode, RegionalCargo, RegionalTransport};
+use crate::trophy::{TrophyDeath, TrophyError, TrophyStack};
+use std::collections::BTreeSet;
+
+const REGIONAL_SAVE_VERSION: u32 = 1;
+
+#[derive(Debug, Error)]
+pub enum RegionalEconomyError {
+    #[error("unknown settlement: {0}")]
+    Settlement(String),
+    #[error("invalid or unknown actor: {0}")]
+    Actor(String),
+    #[error("unknown commodity: {0}")]
+    Commodity(String),
+    #[error("unknown recipe: {0}")]
+    Recipe(String),
+    #[error("settlement has no {0:?} station")]
+    NoStation(Workstation),
+    #[error("active {profession} at rank {rank} required")]
+    Profession { profession: &'static str, rank: u32 },
+    #[error("insufficient stock: {0}")]
+    Stock(String),
+    #[error("insufficient room for stock: {0}")]
+    Capacity(String),
+    #[error("insufficient copper or value exceeds the copper limit")]
+    Funds,
+    #[error("unusable or already claimed source: {0}")]
+    Claim(String),
+    #[error("invalid freight amount, endpoints, or unavailable route")]
+    Freight,
+    #[error("world event rejected for corridor: {0}")]
+    Corridor(String),
+    #[error("quantity must be positive")]
+    Quantity,
+    #[error("invalid regional economy snapshot version or digest")]
+    Save,
+    #[error("simulation day limit reached")]
+    DayLimit,
+    #[error(transparent)]
+    Trophy(#[from] TrophyError),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EconomyActor {
+    pub roster: ProfessionRoster,
+    pub copper: u64,
+    inventory: BTreeMap<String, u32>,
+    recipe_batches: BTreeMap<String, u32>,
+}
+
+impl EconomyActor {
+    pub fn inventory(&self) -> &BTreeMap<String, u32> {
+        &self.inventory
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct SupplyLine {
+    origin: String,
+    destination: String,
+    item_id: String,
+    mode: FreightMode,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CargoDelivery {
+    pub shipment_id: u64,
+    pub destination: String,
+    pub item_id: String,
+    pub units: u32,
+    pub traversed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EconomyDay {
+    pub day: u64,
+    pub delivered: Vec<CargoDelivery>,
+    pub dispatched: Vec<u64>,
+    pub shortages: Vec<WorkshopShortage>,
+    pub completed_batches: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionalEconomy {
+    seed: u64,
+    day: u64,
+    markets: BTreeMap<String, SettlementMarket>,
+    stations: BTreeMap<String, BTreeMap<Workstation, u32>>,
+    transport: RegionalTransport,
+    supply_lines: Vec<SupplyLine>,
+    cargo: BTreeMap<u64, RegionalCargo>,
+    next_cargo: u64,
+    actors: BTreeMap<String, EconomyActor>,
+    claimed_deaths: BTreeSet<String>,
+    claimed_harvests: BTreeSet<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct RegionalSnapshot<T> {
+    version: u32,
+    digest: String,
+    ledger: T,
+}
+
+// These recipes represent recurring local workshop orders. Their stock and
+// costs are the same as the corresponding player craft, with throughput set
+// by facility counts from the resolved settlement.
+const WORKSHOPS: [(Workstation, &str); 5] = [
+    (Workstation::Forge, "recipe_iron_ingot"),
+    (Workstation::Alchemy, "recipe_healing_draught"),
+    (Workstation::Cooking, "recipe_trail_ration"),
+    (Workstation::Tailoring, "recipe_leather_armor"),
+    (Workstation::Carpentry, "recipe_wooden_crate"),
+];
+
+const STATIONS: [Workstation; 8] = [
+    Workstation::Forge,
+    Workstation::Alchemy,
+    Workstation::Cooking,
+    Workstation::Tailoring,
+    Workstation::Carpentry,
+    Workstation::HuntingLodge,
+    Workstation::HarvestBench,
+    Workstation::Market,
+];
+
+const RAW_COMMODITIES: [(ResourceKind, &str, u32); 14] = [
+    (ResourceKind::Grain, "grain", 12),
+    (ResourceKind::Livestock, "drop_meat_raw_cut", 20),
+    (ResourceKind::Timber, "timber", 24),
+    (ResourceKind::Fish, "river_fish", 17),
+    (ResourceKind::Ore, "iron_ore", 35),
+    (ResourceKind::Ore, "copper_ore", 30),
+    (ResourceKind::Stone, "stone", 11),
+    (ResourceKind::Peat, "coal", 20),
+    (ResourceKind::Game, "drop_meat_raw_cut", 20),
+    (ResourceKind::Game, "drop_hide_rough_bundle", 25),
+    (ResourceKind::Game, BEAST_SINEW, 15),
+    (ResourceKind::Salt, "sea_salt", 12),
+    (ResourceKind::Herbs, "herb", 15),
+    (ResourceKind::Livestock, "drop_hide_rough_bundle", 25),
+];
+
+fn material_price(item: &str) -> Option<u32> {
+    if let Some((_, _, price)) = RAW_COMMODITIES.iter().find(|entry| entry.1 == item) {
+        return Some(*price);
+    }
+    match item {
+        "silver_ore" => Some(65),
+        "mithril_ore" => Some(160),
+        _ if regional_trophy_catalog().is_material(item) => Some(30),
+        _ => None,
+    }
+}
+
+fn registered_price(item: &str) -> Option<u32> {
+    if regional_trophy_catalog().recipe_for_item(item).is_some() {
+        return Some(140);
+    }
+    material_price(item).or_else(|| {
+        regional_recipes()
+            .values()
+            .any(|recipe| recipe.output.item_id == item)
+            .then_some(60)
+    })
+}
+
+fn new_listing(item: &str) -> Option<CommodityLedger> {
+    Some(CommodityLedger::new(
+        CommodityFlow {
+            target_stock: 8,
+            capacity: 256,
+            production_per_day: 0,
+            consumption_per_day: 0,
+            workshop_inputs_per_day: 0,
+        },
+        0,
+        registered_price(item)?,
+    ))
+}
+
+fn initial_market(
+    settlement: &Settlement,
+    stations: &BTreeMap<Workstation, u32>,
+) -> SettlementMarket {
+    // Convert the supply hook's individual meals to commodity lots. A lot
+    // represents 500 meals for resident demand, with small markets rounding up.
+    let food_rate = settlement.supply.food_demand_per_day.div_ceil(500).max(1);
+    let labor = settlement.population.div_ceil(1_000).max(1);
+    let mut workshop_needs = BTreeMap::<&str, u32>::new();
+    for (station, recipe_id) in WORKSHOPS {
+        let batches = stations.get(&station).copied().unwrap_or_default();
+        if batches == 0 {
+            continue;
+        }
+        for input in &regional_recipes()[recipe_id].inputs {
+            let need = workshop_needs.entry(input.item_id.as_str()).or_default();
+            *need = need.saturating_add(batches.saturating_mul(input.quantity));
+        }
+    }
+
+    let mut commodities = BTreeMap::new();
+    for (resource, item, price) in RAW_COMMODITIES {
+        let residents = if item == "grain" { food_rate } else { 0 };
+        let workshop = workshop_needs.get(item).copied().unwrap_or(0);
+        let daily_need = residents.saturating_add(workshop);
+        let local_output = if settlement.supply.produces.contains(&resource) {
+            daily_need.max(labor).saturating_mul(2).saturating_add(4)
+        } else {
+            0
+        };
+        let target = daily_need.max(1).saturating_mul(5).max(local_output);
+        let commodity = commodities.entry(item.into()).or_insert_with(|| {
+            CommodityLedger::new(
+                CommodityFlow {
+                    target_stock: target,
+                    capacity: target.saturating_mul(4).max(32),
+                    production_per_day: local_output,
+                    consumption_per_day: residents,
+                    workshop_inputs_per_day: workshop,
+                },
+                target,
+                price,
+            )
+        });
+        // Two supply hooks can describe the same food/skin commodity.
+        if local_output > commodity.flow.production_per_day {
+            commodity.flow.production_per_day = local_output;
+            commodity.flow.target_stock = commodity.flow.target_stock.max(target);
+            commodity.flow.capacity = commodity.flow.capacity.max(target.saturating_mul(4));
+            commodity.stock = commodity.flow.target_stock;
+        }
+    }
+    for (station, recipe_id) in WORKSHOPS {
+        let batches = stations.get(&station).copied().unwrap_or_default();
+        if batches > 0 {
+            let item = &regional_recipes()[recipe_id].output.item_id;
+            let mut ledger = new_listing(item).expect("registered workshop output");
+            ledger.flow.consumption_per_day = batches;
+            commodities.entry(item.clone()).or_insert(ledger);
+        }
+    }
+    SettlementMarket {
+        settlement_id: settlement.id.clone(),
+        market_region_id: settlement.supply.market_region_id.clone(),
+        cash_copper: 4_000 + u64::from(settlement.population) * 20,
+        commodities,
+    }
+}
+
+impl RegionalEconomy {
+    pub fn from_settlements(world: &SettlementWorld) -> Self {
+        let mut markets = BTreeMap::new();
+        let mut stations = BTreeMap::new();
+        for settlement in &world.settlements {
+            let counts = STATIONS
+                .into_iter()
+                .filter_map(|station| {
+                    let count = station.count_at(settlement);
+                    (count > 0).then_some((station, count))
+                })
+                .collect();
+            markets.insert(settlement.id.clone(), initial_market(settlement, &counts));
+            stations.insert(settlement.id.clone(), counts);
+        }
+        let transport = RegionalTransport::from_settlements(world);
+        let mut economy = Self {
+            seed: world.seed,
+            day: 0,
+            markets,
+            stations,
+            transport,
+            supply_lines: Vec::new(),
+            cargo: BTreeMap::new(),
+            next_cargo: 0,
+            actors: BTreeMap::new(),
+            claimed_deaths: BTreeSet::new(),
+            claimed_harvests: BTreeSet::new(),
+        };
+        economy.plan_supply_lines(world);
+        economy
+    }
+
+    fn plan_supply_lines(&mut self, world: &SettlementWorld) {
+        let mut suppliers: BTreeMap<&str, Vec<&Settlement>> = BTreeMap::new();
+        for site in &world.settlements {
+            for (item, stock) in &self.markets[&site.id].commodities {
+                if stock.flow.production_per_day > 0 {
+                    suppliers.entry(item).or_default().push(site);
+                }
+            }
+        }
+        for site in &world.settlements {
+            let market = &self.markets[&site.id];
+            for (item, stock) in &market.commodities {
+                if (stock.flow.workshop_inputs_per_day == 0 && stock.flow.consumption_per_day == 0)
+                    || stock.flow.production_per_day > 0
+                {
+                    continue;
+                }
+                let Some(origins) = suppliers.get(item.as_str()) else {
+                    continue;
+                };
+                let Some(origin) = origins.iter().copied().min_by(|a, b| {
+                    let distance =
+                        |origin: &Settlement| (origin.x - site.x).hypot(origin.z - site.z);
+                    distance(a)
+                        .total_cmp(&distance(b))
+                        .then_with(|| a.id.cmp(&b.id))
+                }) else {
+                    continue;
+                };
+                let shipping = self
+                    .transport
+                    .shortest_corridors(&origin.id, &site.id, FreightMode::Shipping, 0)
+                    .is_some();
+                self.supply_lines.push(SupplyLine {
+                    origin: origin.id.clone(),
+                    destination: site.id.clone(),
+                    item_id: item.clone(),
+                    mode: if shipping {
+                        FreightMode::Shipping
+                    } else {
+                        FreightMode::Caravan
+                    },
+                });
+            }
+        }
+        self.supply_lines
+            .sort_by(|a, b| (&a.destination, &a.item_id).cmp(&(&b.destination, &b.item_id)));
+    }
+
+    pub fn day(&self) -> u64 {
+        self.day
+    }
+
+    pub fn markets(&self) -> &BTreeMap<String, SettlementMarket> {
+        &self.markets
+    }
+
+    pub fn transport(&self) -> &RegionalTransport {
+        &self.transport
+    }
+
+    pub fn add_shipping_lane(&mut self, id: &str, from: &str, to: &str, length_m: u32) -> bool {
+        self.transport.add_shipping_lane(id, from, to, length_m)
+    }
+
+    pub fn cargo(&self) -> &BTreeMap<u64, RegionalCargo> {
+        &self.cargo
+    }
+
+    pub fn actor(&self, actor_id: &str) -> Option<&EconomyActor> {
+        self.actors.get(actor_id)
+    }
+
+    pub fn register_actor(
+        &mut self,
+        roster: ProfessionRoster,
+        starting_copper: u64,
+    ) -> Result<(), RegionalEconomyError> {
+        if roster.owner_id.trim().is_empty() || self.actors.contains_key(&roster.owner_id) {
+            return Err(RegionalEconomyError::Actor(roster.owner_id));
+        }
+        self.actors.insert(
+            roster.owner_id.clone(),
+            EconomyActor {
+                roster,
+                copper: starting_copper,
+                inventory: BTreeMap::new(),
+                recipe_batches: BTreeMap::new(),
+            },
+        );
+        Ok(())
+    }
+
+    pub fn roster_mut(&mut self, actor_id: &str) -> Option<&mut ProfessionRoster> {
+        self.actors.get_mut(actor_id).map(|actor| &mut actor.roster)
+    }
+
+    /// Claim a confirmed combat death once. The combat host supplies the stable
+    /// death and species identifiers after resolving participation.
+    pub fn claim_combat_loot(
+        &mut self,
+        actor_id: &str,
+        death_id: &str,
+        species_id: &str,
+    ) -> Result<TrophyDeath, RegionalEconomyError> {
+        if self.claimed_deaths.contains(death_id) {
+            return Err(RegionalEconomyError::Claim(death_id.into()));
+        }
+        let death = resolve_regional_death(self.seed, death_id, species_id)?;
+        let actor = self.actor_mut(actor_id)?;
+        deposit(
+            &mut actor.inventory,
+            death
+                .items
+                .iter()
+                .map(|item| (item.item_id.as_str(), item.quantity)),
+        )?;
+        actor.roster.record_economy_work("hunter", 25, None);
+        self.claimed_deaths.insert(death_id.into());
+        Ok(death)
+    }
+
+    /// Import a completed physical harvest from the authoritative harvest ledger.
+    pub fn claim_harvest(
+        &mut self,
+        actor_id: &str,
+        harvest: &HarvestLedger,
+        order_id: &str,
+        now_tick: u64,
+    ) -> Result<TrophyStack, RegionalEconomyError> {
+        let receipt = harvest
+            .receipt(order_id)
+            .filter(|receipt| {
+                receipt.worker_id == actor_id
+                    && receipt.completed_tick <= now_tick
+                    && receipt.lot.validate_usable(now_tick).is_ok()
+                    && !self.claimed_harvests.contains(order_id)
+            })
+            .ok_or_else(|| RegionalEconomyError::Claim(order_id.into()))?;
+        let item = match receipt.lot.item_id.as_str() {
+            "ore" => "iron_ore",
+            item => item,
+        };
+        material_price(item).ok_or_else(|| RegionalEconomyError::Commodity(item.into()))?;
+        let quantity = u32::try_from(receipt.lot.qty)
+            .map_err(|_| RegionalEconomyError::Capacity(item.into()))?;
+        let actor = self.actor_mut(actor_id)?;
+        deposit(&mut actor.inventory, [(item, quantity)])?;
+        actor.roster.record_economy_work("harvester", 25, None);
+        self.claimed_harvests.insert(order_id.into());
+        Ok(TrophyStack {
+            item_id: item.into(),
+            quantity,
+        })
+    }
+
+    /// Craft one batch in a real local station using materials held by the actor.
+    pub fn craft(
+        &mut self,
+        actor_id: &str,
+        settlement: &str,
+        recipe_id: &str,
+    ) -> Result<&'static RegionalRecipe, RegionalEconomyError> {
+        let recipe = regional_recipes()
+            .get(recipe_id)
+            .ok_or_else(|| RegionalEconomyError::Recipe(recipe_id.into()))?;
+        let stations = self
+            .stations
+            .get(settlement)
+            .ok_or_else(|| RegionalEconomyError::Settlement(settlement.into()))?;
+        if !stations.contains_key(&recipe.station) {
+            return Err(RegionalEconomyError::NoStation(recipe.station));
+        }
+        let actor = self.actor_mut(actor_id)?;
+        let profession = recipe.profession();
+        let rank = actor
+            .roster
+            .get_progress(profession)
+            .map_or(0, |progress| progress.rank);
+        if !actor.roster.is_active(profession) || rank < recipe.min_rank {
+            return Err(RegionalEconomyError::Profession {
+                profession,
+                rank: recipe.min_rank,
+            });
+        }
+        for input in &recipe.inputs {
+            require_stock(
+                actor.inventory.get(&input.item_id).copied().unwrap_or(0),
+                &input.item_id,
+                input.quantity,
+            )?;
+        }
+        deposit(
+            &mut actor.inventory,
+            [(recipe.output.item_id.as_str(), recipe.output.quantity)],
+        )?;
+        for input in &recipe.inputs {
+            subtract(&mut actor.inventory, &input.item_id, input.quantity);
+        }
+        let completed = actor.recipe_batches.entry(recipe_id.into()).or_default();
+        *completed = completed.saturating_add(1);
+        actor.roster.record_economy_work(
+            profession,
+            recipe.xp,
+            (*completed >= 3).then_some(recipe_id),
+        );
+        Ok(recipe)
+    }
+
+    /// Debit a real meal or draught and return its healing and status hook.
+    pub fn consume(
+        &mut self,
+        actor_id: &str,
+        item_id: &str,
+    ) -> Result<ConsumableEffect, RegionalEconomyError> {
+        let effect = regional_recipes()
+            .values()
+            .find(|recipe| recipe.output.item_id == item_id)
+            .and_then(|recipe| recipe.consumable)
+            .ok_or_else(|| RegionalEconomyError::Commodity(item_id.into()))?;
+        let actor = self.actor_mut(actor_id)?;
+        require_stock(
+            actor.inventory.get(item_id).copied().unwrap_or(0),
+            item_id,
+            1,
+        )?;
+        subtract(&mut actor.inventory, item_id, 1);
+        Ok(effect)
+    }
+
+    pub fn buy(
+        &mut self,
+        actor_id: &str,
+        settlement: &str,
+        item_id: &str,
+        units: u32,
+    ) -> Result<u64, RegionalEconomyError> {
+        if units == 0 {
+            return Err(RegionalEconomyError::Quantity);
+        }
+        let market = self
+            .markets
+            .get_mut(settlement)
+            .ok_or_else(|| RegionalEconomyError::Settlement(settlement.into()))?;
+        let stock = market
+            .commodities
+            .get_mut(item_id)
+            .ok_or_else(|| RegionalEconomyError::Commodity(item_id.into()))?;
+        require_stock(stock.stock, item_id, units)?;
+        let payment = stock.ask() * u64::from(units);
+        let market_cash = market
+            .cash_copper
+            .checked_add(payment)
+            .ok_or(RegionalEconomyError::Funds)?;
+        let actor = self
+            .actors
+            .get_mut(actor_id)
+            .ok_or_else(|| RegionalEconomyError::Actor(actor_id.into()))?;
+        let remaining = actor
+            .copper
+            .checked_sub(payment)
+            .ok_or(RegionalEconomyError::Funds)?;
+        deposit(&mut actor.inventory, [(item_id, units)])?;
+        actor.copper = remaining;
+        market.cash_copper = market_cash;
+        stock.stock -= units;
+        Ok(payment)
+    }
+
+    pub fn sell(
+        &mut self,
+        actor_id: &str,
+        settlement: &str,
+        item_id: &str,
+        units: u32,
+    ) -> Result<u64, RegionalEconomyError> {
+        if units == 0 {
+            return Err(RegionalEconomyError::Quantity);
+        }
+        let market = self
+            .markets
+            .get_mut(settlement)
+            .ok_or_else(|| RegionalEconomyError::Settlement(settlement.into()))?;
+        let initial;
+        let listing = match market.commodities.get(item_id) {
+            Some(listing) => listing,
+            None => {
+                initial = new_listing(item_id)
+                    .ok_or_else(|| RegionalEconomyError::Commodity(item_id.into()))?;
+                &initial
+            }
+        };
+        if units > listing.space() {
+            return Err(RegionalEconomyError::Capacity(item_id.into()));
+        }
+        let payment = listing.bid() * u64::from(units);
+        let remaining = market
+            .cash_copper
+            .checked_sub(payment)
+            .ok_or(RegionalEconomyError::Funds)?;
+        let actor = self
+            .actors
+            .get_mut(actor_id)
+            .ok_or_else(|| RegionalEconomyError::Actor(actor_id.into()))?;
+        require_stock(
+            actor.inventory.get(item_id).copied().unwrap_or(0),
+            item_id,
+            units,
+        )?;
+        let actor_cash = actor
+            .copper
+            .checked_add(payment)
+            .ok_or(RegionalEconomyError::Funds)?;
+        subtract(&mut actor.inventory, item_id, units);
+        actor.copper = actor_cash;
+        actor.roster.record_economy_work("merchant", 20, None);
+        market.cash_copper = remaining;
+        market
+            .commodities
+            .entry(item_id.into())
+            .or_insert_with(|| new_listing(item_id).expect("validated listing"))
+            .stock += units;
+        Ok(payment)
+    }
+
+    pub fn supply_contract(&self, settlement: &str, item_id: &str) -> Option<SupplyContract> {
+        let market = self.markets.get(settlement)?;
+        let item = market.commodity(item_id)?;
+        let price = item.bid();
+        let shortage = item.flow.target_stock.saturating_sub(item.stock);
+        let quantity = shortage
+            .min(item.space())
+            .min(u32::try_from(market.cash_copper.checked_div(price)?).unwrap_or(u32::MAX));
+        (quantity > 0 && item.unmet_last_day > 0).then(|| SupplyContract {
+            settlement_id: settlement.into(),
+            item_id: item_id.into(),
+            quantity,
+            unit_bid_copper: price,
+        })
+    }
+
+    /// Load stock once at departure. Cargo remains in transit until it is
+    /// physically moved and accepted into destination inventory.
+    pub fn dispatch(
+        &mut self,
+        origin: &str,
+        destination: &str,
+        item_id: &str,
+        units: u32,
+        mode: FreightMode,
+    ) -> Result<u64, RegionalEconomyError> {
+        if origin == destination
+            || units == 0
+            || units > mode.capacity()
+            || !self.markets.contains_key(destination)
+            || self
+                .transport
+                .shortest_corridors(origin, destination, mode, self.day)
+                .is_none()
+        {
+            return Err(RegionalEconomyError::Freight);
+        }
+        let id = self
+            .next_cargo
+            .checked_add(1)
+            .ok_or(RegionalEconomyError::Freight)?;
+        let stock = self
+            .markets
+            .get_mut(origin)
+            .and_then(|market| market.commodities.get_mut(item_id))
+            .ok_or_else(|| RegionalEconomyError::Commodity(item_id.into()))?;
+        require_stock(stock.stock, item_id, units)?;
+        stock.stock -= units;
+        self.next_cargo = id;
+        self.cargo.insert(
+            id,
+            RegionalCargo {
+                id,
+                origin: origin.into(),
+                destination: destination.into(),
+                item_id: item_id.into(),
+                units,
+                mode,
+                at_node: origin.into(),
+                crossing: None,
+                traversed: Vec::new(),
+                waiting: false,
+            },
+        );
+        Ok(id)
+    }
+
+    pub fn step_day(
+        &mut self,
+        events: &[FreightEvent],
+    ) -> Result<EconomyDay, RegionalEconomyError> {
+        let day = self
+            .day
+            .checked_add(1)
+            .ok_or(RegionalEconomyError::DayLimit)?;
+        self.transport
+            .apply_events(day, events)
+            .map_err(RegionalEconomyError::Corridor)?;
+        self.day = day;
+
+        let mut report = EconomyDay {
+            day,
+            ..EconomyDay::default()
+        };
+        self.move_shipments(&mut report);
+        for (site, market) in &mut self.markets {
+            for stock in market.commodities.values_mut() {
+                stock.begin_day();
+            }
+            for (station, recipe_id) in WORKSHOPS {
+                if let Some(&batches) = self.stations[site].get(&station) {
+                    run_workshop(market, &regional_recipes()[recipe_id], batches, &mut report);
+                }
+            }
+            for stock in market.commodities.values_mut() {
+                let demand = stock.flow.consumption_per_day;
+                let units = stock.stock.min(demand);
+                stock.use_stock(units);
+                stock.unmet_last_day = stock.unmet_last_day.saturating_add(demand - units);
+            }
+        }
+        self.dispatch_supplies(&mut report);
+        for market in self.markets.values_mut() {
+            for stock in market.commodities.values_mut() {
+                stock.close_day();
+            }
+        }
+        Ok(report)
+    }
+
+    fn move_shipments(&mut self, report: &mut EconomyDay) {
+        self.cargo.retain(|_, cargo| {
+            self.transport.move_cargo(cargo, self.day);
+            if cargo.at_node == cargo.destination {
+                let market = self
+                    .markets
+                    .get_mut(&cargo.destination)
+                    .expect("known destination");
+                let stock = market
+                    .commodities
+                    .entry(cargo.item_id.clone())
+                    .or_insert_with(|| new_listing(&cargo.item_id).expect("known cargo"));
+                let delivered = stock.space().min(cargo.units);
+                if delivered > 0 {
+                    stock.stock += delivered;
+                    cargo.units -= delivered;
+                    report.delivered.push(CargoDelivery {
+                        shipment_id: cargo.id,
+                        destination: cargo.destination.clone(),
+                        item_id: cargo.item_id.clone(),
+                        units: delivered,
+                        traversed: cargo.traversed.clone(),
+                    });
+                }
+                cargo.waiting = cargo.units > 0;
+            }
+            cargo.units > 0
+        });
+    }
+
+    fn dispatch_supplies(&mut self, report: &mut EconomyDay) {
+        let mut incoming: BTreeMap<(String, String), u32> = BTreeMap::new();
+        for cargo in self.cargo.values() {
+            let units = incoming
+                .entry((cargo.destination.clone(), cargo.item_id.clone()))
+                .or_default();
+            *units = units.saturating_add(cargo.units);
+        }
+        for index in 0..self.supply_lines.len() {
+            let line = &self.supply_lines[index];
+            let destination = &self.markets[&line.destination].commodities[&line.item_id];
+            let transit = incoming
+                .get(&(line.destination.clone(), line.item_id.clone()))
+                .copied()
+                .unwrap_or(0);
+            let target = destination.flow.target_stock;
+            let current = destination.stock.saturating_add(transit);
+            // Group dispatches into substantial loads and reserve the source's
+            // own target stocks. A blocked line never pulls cargo off a shelf.
+            if current > target / 2 {
+                continue;
+            }
+            let origin = &self.markets[&line.origin].commodities[&line.item_id];
+            let available = origin.stock.saturating_sub(origin.flow.target_stock);
+            let amount = (target - current).min(available).min(line.mode.capacity());
+            if amount == 0 {
+                continue;
+            }
+            let line = line.clone();
+            if let Ok(id) = self.dispatch(
+                &line.origin,
+                &line.destination,
+                &line.item_id,
+                amount,
+                line.mode,
+            ) {
+                report.dispatched.push(id);
+            }
+        }
+    }
+
+    pub fn ledger_digest(&self) -> Result<String, RegionalEconomyError> {
+        Ok(sha256_hex(&serde_json::to_vec(self)?))
+    }
+
+    pub fn snapshot_json(&self) -> Result<String, RegionalEconomyError> {
+        Ok(serde_json::to_string(&RegionalSnapshot {
+            version: REGIONAL_SAVE_VERSION,
+            digest: self.ledger_digest()?,
+            ledger: self,
+        })?)
+    }
+
+    pub fn restore_json(snapshot: &str) -> Result<Self, RegionalEconomyError> {
+        let saved: RegionalSnapshot<Self> = serde_json::from_str(snapshot)?;
+        if saved.version != REGIONAL_SAVE_VERSION || saved.digest != saved.ledger.ledger_digest()? {
+            return Err(RegionalEconomyError::Save);
+        }
+        Ok(saved.ledger)
+    }
+
+    fn actor_mut(&mut self, actor_id: &str) -> Result<&mut EconomyActor, RegionalEconomyError> {
+        self.actors
+            .get_mut(actor_id)
+            .ok_or_else(|| RegionalEconomyError::Actor(actor_id.into()))
+    }
+}
+
+fn require_stock(available: u32, item: &str, units: u32) -> Result<(), RegionalEconomyError> {
+    if available < units {
+        return Err(RegionalEconomyError::Stock(item.into()));
+    }
+    Ok(())
+}
+
+fn deposit<'a>(
+    inventory: &mut BTreeMap<String, u32>,
+    items: impl IntoIterator<Item = (&'a str, u32)>,
+) -> Result<(), RegionalEconomyError> {
+    let mut balances = BTreeMap::new();
+    for (item, units) in items {
+        let entry = balances
+            .entry(item)
+            .or_insert_with(|| inventory.get(item).copied().unwrap_or(0));
+        *entry = entry
+            .checked_add(units)
+            .ok_or_else(|| RegionalEconomyError::Capacity(item.into()))?;
+    }
+    inventory.extend(
+        balances
+            .into_iter()
+            .map(|(item, units)| (item.into(), units)),
+    );
+    Ok(())
+}
+
+fn subtract(inventory: &mut BTreeMap<String, u32>, item: &str, units: u32) {
+    let balance = inventory
+        .get_mut(item)
+        .expect("stock checked before subtraction");
+    *balance -= units;
+    if *balance == 0 {
+        inventory.remove(item);
+    }
+}
+
+fn run_workshop(
+    market: &mut SettlementMarket,
+    recipe: &RegionalRecipe,
+    orders: u32,
+    report: &mut EconomyDay,
+) {
+    let output = &recipe.output;
+    let space = market.commodities[&output.item_id].space();
+    let orders = orders.min(space / output.quantity);
+    let mut batches = orders;
+    for input in &recipe.inputs {
+        let stock = market
+            .commodities
+            .get_mut(&input.item_id)
+            .expect("registered workshop input");
+        let missing = orders
+            .saturating_mul(input.quantity)
+            .saturating_sub(stock.stock);
+        if missing > 0 {
+            stock.unmet_last_day = stock.unmet_last_day.saturating_add(missing);
+            report.shortages.push(WorkshopShortage {
+                settlement_id: market.settlement_id.clone(),
+                recipe_id: recipe.id.clone(),
+                item_id: input.item_id.clone(),
+                missing,
+            });
+        }
+        batches = batches.min(stock.stock / input.quantity);
+    }
+    if batches > 0 {
+        for input in &recipe.inputs {
+            market
+                .commodities
+                .get_mut(&input.item_id)
+                .expect("registered workshop input")
+                .use_stock(batches * input.quantity);
+        }
+        let stock = market
+            .commodities
+            .get_mut(&output.item_id)
+            .expect("registered workshop output");
+        let produced = batches * output.quantity;
+        stock.stock += produced;
+        stock.produced_last_day += produced;
+        report
+            .completed_batches
+            .entry(market.settlement_id.clone())
+            .or_default()
+            .insert(recipe.id.clone(), batches);
+    }
+}

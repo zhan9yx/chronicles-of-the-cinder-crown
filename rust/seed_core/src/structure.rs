@@ -198,6 +198,42 @@ impl MaterialStrengthTable {
         Self { entries }
     }
 
+    /// Material IDs used by the runtime semantic material catalog. The legacy
+    /// 211A table uses its own IDs and remains available through Default.
+    pub fn runtime_materials() -> Self {
+        let catalog = crate::material::MaterialRegistry::builtin_32();
+        let mut table = Self {
+            entries: BTreeMap::new(),
+        };
+        for material in catalog.iter() {
+            let mut strength = match material.key.as_str() {
+                "stone" | "ashlar" => MaterialStrength::stone(),
+                "timber" | "endgrain" => MaterialStrength::wood(),
+                "iron" | "metal" | "forged_metal" => MaterialStrength::iron(),
+                "ice" => MaterialStrength::ice(),
+                // Fired clay (tile/brick) has lower tensile strength than cut stone.
+                "tile" => MaterialStrength {
+                    tensile_strength_kpa: 1_200.0,
+                    shear_strength_kpa: 2_400.0,
+                    ..MaterialStrength::stone()
+                },
+                "soil" | "sand" => MaterialStrength {
+                    compressive_strength_kpa: 600.0,
+                    tensile_strength_kpa: 100.0,
+                    shear_strength_kpa: 250.0,
+                    max_cantilever_voxels: 1,
+                    max_arch_span_voxels: 0,
+                    ..MaterialStrength::generic_solid(material.id)
+                },
+                _ => MaterialStrength::generic_solid(material.id),
+            };
+            strength.material_id = material.id;
+            strength.density_kg_m3 = material.density_kg_m3;
+            table.insert(strength);
+        }
+        table
+    }
+
     pub fn insert(&mut self, strength: MaterialStrength) {
         self.entries.insert(strength.material_id, strength);
     }
@@ -279,6 +315,7 @@ pub enum BrickSleepState {
 
 /// Ground and explicit world-space anchor rules for structural stability.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GroundAnchorRule {
     /// Any solid voxel with `y <= ground_y` is anchored to bedrock/terrain.
     pub ground_y: i32,
@@ -336,7 +373,7 @@ pub struct UnsupportedComponent {
 }
 
 /// Full deterministic output of a structural stability pass.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StructureAnalysis {
     pub awake_bricks: Vec<[i32; 3]>,
     pub sleeping_bricks: Vec<[i32; 3]>,
@@ -523,31 +560,111 @@ pub fn analyze_structure(
         }
     }
 
-    // Step 2: Check compressive column overload iteratively until fixed point.
-    let mut crushed: BTreeSet<[i32; 3]> = BTreeSet::new();
-    let supported_set: BTreeSet<[i32; 3]>;
-    let arch_supported_count: usize;
+    let mut analysis = solve_voxel_graph(
+        awake_voxels,
+        anchors,
+        config,
+        field.voxel_size_meters(),
+        false,
+    );
+    analysis.awake_bricks = awake_bricks;
+    analysis.sleeping_bricks = sleeping_bricks;
+    analysis.brick_states = brick_states;
+    analysis
+}
 
-    loop {
-        let (sup, arch_cnt) = solve_supported_set(&awake_voxels, &anchors, &crushed, config);
-        let overloaded = find_overloaded_columns(&awake_voxels, &sup, field.voxel_size_meters(), config);
-        if overloaded.is_empty() {
-            supported_set = sup;
-            arch_supported_count = arch_cnt;
-            break;
+/// Trace the post-edit components on both sides of every removed face. The
+/// authoritative field includes the region's foundations even if its render
+/// chunks are unloaded. Stream residency and summaries cannot create anchors.
+pub(crate) fn analyze_destruction(
+    field: &VoxelField,
+    config: &StructureConfig,
+    changed: impl IntoIterator<Item = [i32; 3]>,
+) -> StructureAnalysis {
+    let mut voxels = BTreeMap::new();
+    let mut visited = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    for coord in changed {
+        queue.push_back(coord);
+        queue.extend(adjacent_voxels(coord));
+    }
+    while let Some(coord) = queue.pop_front() {
+        if !visited.insert(coord) {
+            continue;
         }
-        let mut added_any = false;
-        for c in overloaded {
-            if crushed.insert(c) {
-                added_any = true;
+        if let Some(cell) = field
+            .get_voxel(coord[0], coord[1], coord[2])
+            .filter(|cell| cell.solid)
+        {
+            voxels.insert(coord, cell);
+            // A solid below the foundation plane cannot become detached. Stop
+            // there so edits do not traverse the connected bedrock everywhere.
+            if coord[1] > config.ground_anchor.ground_y {
+                queue.extend(adjacent_voxels(coord));
             }
         }
-        if !added_any {
-            supported_set = sup;
-            arch_supported_count = arch_cnt;
-            break;
-        }
     }
+    let anchors = voxels
+        .keys()
+        .copied()
+        .filter(|coord| {
+            coord[1] <= config.ground_anchor.ground_y
+                || config.ground_anchor.extra_anchors.contains(coord)
+        })
+        .collect();
+    solve_voxel_graph(voxels, anchors, config, field.voxel_size_meters(), true)
+}
+
+pub(crate) fn adjacent_voxels(coord: [i32; 3]) -> impl Iterator<Item = [i32; 3]> {
+    BoundaryFace::ALL.into_iter().filter_map(move |face| {
+        let [x, y, z] = face.offset();
+        Some([
+            coord[0].checked_add(x)?,
+            coord[1].checked_add(y)?,
+            coord[2].checked_add(z)?,
+        ])
+    })
+}
+
+fn solve_voxel_graph(
+    awake_voxels: BTreeMap<[i32; 3], VoxelCell>,
+    anchors: BTreeSet<[i32; 3]>,
+    config: &StructureConfig,
+    voxel_size_meters: f32,
+    strict: bool,
+) -> StructureAnalysis {
+    // Step 2: Check compressive column overload iteratively until fixed point.
+    let mut crushed = BTreeSet::new();
+    let mut excluded = BTreeSet::new();
+    let (supported_set, arch_supported_count) = loop {
+        let (supported, arch_count) =
+            solve_supported_set(&awake_voxels, &anchors, &excluded, config);
+        let overloaded =
+            find_overloaded_columns(&awake_voxels, &supported, voxel_size_meters, config);
+        let overloaded: Vec<_> = overloaded
+            .into_iter()
+            .filter(|coord| !strict || coord[1] > config.ground_anchor.ground_y)
+            .collect();
+        if !overloaded.is_empty() {
+            crushed.extend(overloaded.iter().copied());
+            excluded.extend(overloaded);
+            continue;
+        }
+        if strict {
+            // A thrust path can pass through a cell that itself has no valid
+            // support. Re-solve without failed cells until every path is stable.
+            let old_count = excluded.len();
+            excluded.extend(
+                awake_voxels
+                    .keys()
+                    .filter(|coord| !supported.contains(*coord)),
+            );
+            if excluded.len() > old_count {
+                continue;
+            }
+        }
+        break (supported, arch_count);
+    };
 
     // Step 3: Partition all remaining unsupported awake voxels into deterministic 6-connected components.
     let mut unsupported_coords: BTreeSet<[i32; 3]> = BTreeSet::new();
@@ -582,7 +699,7 @@ pub fn analyze_structure(
 
     let mut visited_unsup: BTreeSet<[i32; 3]> = BTreeSet::new();
     let mut components: Vec<UnsupportedComponent> = Vec::new();
-    let vs = field.voxel_size_meters();
+    let vs = voxel_size_meters;
 
     for &start in &unsupported_coords {
         if visited_unsup.contains(&start) {
@@ -660,14 +777,12 @@ pub fn analyze_structure(
     }
 
     StructureAnalysis {
-        awake_bricks,
-        sleeping_bricks,
-        brick_states,
         supported_voxel_count: supported_set.len(),
         unsupported_voxel_count: unsupported_coords.len(),
         anchor_voxel_count: anchors.len(),
         arch_supported_voxel_count: arch_supported_count,
         unsupported_components: components,
+        ..StructureAnalysis::default()
     }
 }
 
@@ -973,4 +1088,78 @@ fn find_overloaded_columns(
 
     overloaded.sort();
     overloaded
+}
+
+/// Inclusive bounds in signed world voxel coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoxelBounds {
+    pub min: [i32; 3],
+    pub max: [i32; 3],
+}
+
+impl VoxelBounds {
+    pub fn include(&mut self, point: [i32; 3]) {
+        for (axis, value) in point.into_iter().enumerate() {
+            self.min[axis] = self.min[axis].min(value);
+            self.max[axis] = self.max[axis].max(value);
+        }
+    }
+
+    pub fn covering(points: impl IntoIterator<Item = [i32; 3]>) -> Option<Self> {
+        let mut points = points.into_iter();
+        let first = points.next()?;
+        let mut bounds = Self {
+            min: first,
+            max: first,
+        };
+        for point in points {
+            bounds.include(point);
+        }
+        Some(bounds)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StructureKind {
+    Bridge,
+    Wall,
+    Building,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StructureStatus {
+    Intact,
+    Damaged,
+    Breached,
+    Collapsed,
+}
+
+/// Voxel ownership and critical surfaces supplied by the placement/bearing
+/// producer. IDs are the authoritative runtime IDs, including building IDs
+/// shared with M2-07 door portals.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StructureSpec {
+    pub id: String,
+    pub kind: StructureKind,
+    pub cells: BTreeSet<[i32; 3]>,
+    /// Loss opens a wall shell or interrupts a bridge deck/functional surface.
+    #[serde(default)]
+    pub breach_cells: BTreeSet<[i32; 3]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StructureDamageEvent {
+    pub revision: u64,
+    pub structure_id: String,
+    pub previous: StructureStatus,
+    pub status: StructureStatus,
+    pub affected_route_ids: Vec<String>,
+    pub bridge_id: Option<String>,
+    pub building_id: Option<String>,
+    /// Bounds of detached material at separation, before physics settlement.
+    pub debris_bounds: Option<VoxelBounds>,
+    /// Replacement voxel count by original semantic material, including cracks.
+    pub repair_materials: BTreeMap<u16, u64>,
 }

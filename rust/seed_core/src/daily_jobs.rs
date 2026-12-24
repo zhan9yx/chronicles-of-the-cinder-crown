@@ -262,9 +262,174 @@ impl InterruptStack {
 }
 
 fn sanitize_finite(value: f64, fallback: f64) -> f64 {
-    if value.is_finite() {
-        value
+    if value.is_finite() { value } else { fallback }
+}
+
+/// Society time is measured in whole world minutes. All duty changes occur
+/// on the hour, and timestamped external inputs may interrupt at any minute.
+pub const SOCIETY_MINUTES_PER_HOUR: u64 = 60;
+pub const SOCIETY_MINUTES_PER_DAY: u64 = 24 * SOCIETY_MINUTES_PER_HOUR;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SocietyWeather {
+    #[default]
+    Clear,
+    Rain,
+    Storm,
+    Snow,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WarAlert {
+    #[default]
+    Peace,
+    Alert,
+    Raid,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Occupation {
+    #[default]
+    Townsfolk,
+    Merchant,
+    Artisan,
+    Guard,
+    Traveler,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DailyActivity {
+    #[default]
+    Sleep,
+    CommuteOut,
+    Work,
+    Shop,
+    Craft,
+    Patrol,
+    Travel,
+    Market,
+    CommuteHome,
+    Social,
+    Shelter,
+    Evacuate,
+    RespondToAlert,
+    SeekSupplies,
+    QuestDuty,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DutyHours {
+    pub opens: u8,
+    pub closes: u8,
+}
+
+impl Default for DutyHours {
+    fn default() -> Self {
+        Self {
+            opens: 8,
+            closes: 17,
+        }
+    }
+}
+
+impl DutyHours {
+    pub fn is_valid(self) -> bool {
+        self.opens >= 1 && self.opens < self.closes && self.closes <= 21
+    }
+
+    pub fn contains(self, hour: u8) -> bool {
+        (self.opens..self.closes).contains(&hour)
+    }
+
+    pub fn is_due(self, hour: u8, every_hours: u8) -> bool {
+        self.contains(hour) && (hour - self.opens) % every_hours.max(1) == 0
+    }
+}
+
+/// One stall can carry several lines. Settlement supply is debited when a
+/// line restocks, and a wholesale price ceiling can block procurement.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopLine {
+    pub desired_stock: u64,
+    pub max_wholesale_cp: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShopDuty {
+    pub hours: DutyHours,
+    pub restock_every_hours: u8,
+    pub lines: std::collections::BTreeMap<String, ShopLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CraftDuty {
+    pub hours: DutyHours,
+    pub batch_every_hours: u8,
+    pub inputs: std::collections::BTreeMap<String, u64>,
+    pub output_item: String,
+    pub output_quantity: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ScheduleConditions {
+    pub weather: SocietyWeather,
+    pub alert: WarAlert,
+    pub displaced: bool,
+    pub supply_blocked: bool,
+    pub quest_duty: bool,
+}
+
+/// Resolve intent in priority order. A raid can interrupt every ordinary
+/// shift, while a local price shock affects the procurement phase of work.
+pub fn daily_activity(
+    hour: u8,
+    occupation: Occupation,
+    hours: DutyHours,
+    conditions: ScheduleConditions,
+) -> DailyActivity {
+    use DailyActivity::*;
+    if occupation == Occupation::Guard && conditions.alert >= WarAlert::Alert {
+        return RespondToAlert;
+    }
+    if conditions.displaced || conditions.alert == WarAlert::Raid {
+        return Evacuate;
+    }
+    if !(5..22).contains(&hour) {
+        return Sleep;
+    }
+    if matches!(
+        conditions.weather,
+        SocietyWeather::Storm | SocietyWeather::Snow
+    ) || (conditions.weather == SocietyWeather::Rain && occupation != Occupation::Guard)
+    {
+        return Shelter;
+    }
+    if conditions.quest_duty {
+        return QuestDuty;
+    }
+    if hour < hours.opens {
+        return CommuteOut;
+    }
+    if hours.contains(hour) {
+        if conditions.supply_blocked {
+            return SeekSupplies;
+        }
+        return match occupation {
+            Occupation::Merchant => Shop,
+            Occupation::Artisan => Craft,
+            Occupation::Guard => Patrol,
+            Occupation::Traveler => Travel,
+            Occupation::Townsfolk if hour == 12 => Market,
+            Occupation::Townsfolk => Work,
+        };
+    }
+    if hour == hours.closes {
+        CommuteHome
     } else {
-        fallback
+        Social
     }
 }

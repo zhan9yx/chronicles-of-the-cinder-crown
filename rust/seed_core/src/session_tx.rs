@@ -67,6 +67,10 @@ impl Command {
     pub fn canonical_digest(&self) -> Result<String, Reject> {
         canonical_command_digest(self)
     }
+
+    pub(crate) fn digest_at_scope(&self, scope: &Scope) -> Result<String, Reject> {
+        canonical_command_digest_at_scope(self, scope)
+    }
 }
 
 /// Atomic state operation staged inside a `Prepared` transaction plan.
@@ -75,6 +79,31 @@ pub struct TxOp {
     pub slice: String,
     pub kind: String,
     pub payload: Value,
+}
+
+/// A member of a `world_transaction`. The parent command owns authority,
+/// scope, revision and the idempotency key for the entire ordered batch.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransactionCommand {
+    pub kind: String,
+    pub body: Value,
+}
+
+/// Run all fallible work before handing the draft to the publish step.
+pub(crate) fn commit_shadow<T, R>(
+    live: &mut T,
+    apply: impl FnOnce(&mut T) -> Result<R, Reject>,
+    publish: impl FnOnce(&mut T, &mut T),
+) -> Result<R, Reject>
+where
+    T: Clone,
+{
+    let mut staged = live.clone();
+    let result = apply(&mut staged)?;
+    publish(live, &mut staged);
+    *live = staged;
+    Ok(result)
 }
 
 /// Read-only prepared transaction plan emitted by `SeedSession::prepare`.
@@ -276,6 +305,7 @@ impl TxCoordinator {
             }
 
             if let Err(err) = slices[idx].stage(raw, versions) {
+                let _ = slices[idx].abort();
                 for prev in staged_indices.into_iter().rev() {
                     let _ = slices[prev].abort();
                 }
@@ -417,19 +447,23 @@ pub trait CompanionSeatPort {
 /// Compute a canonical deterministic digest for a `Command` (sorted object keys,
 /// rejecting non-finite numbers if any appear).
 pub fn canonical_command_digest(cmd: &Command) -> Result<String, Reject> {
+    canonical_command_digest_at_scope(cmd, &cmd.scope)
+}
+
+fn canonical_command_digest_at_scope(cmd: &Command, scope: &Scope) -> Result<String, Reject> {
     let mut canonical = String::new();
     canonical.push_str("cmd:v1|");
     canonical.push_str(&cmd.v.to_string());
     canonical.push('|');
-    canonical.push_str(&cmd.scope.world);
+    canonical.push_str(&scope.world);
     canonical.push(':');
-    canonical.push_str(&cmd.scope.domain.to_string());
+    canonical.push_str(&scope.domain.to_string());
     canonical.push(':');
-    canonical.push_str(&cmd.scope.floor.to_string());
+    canonical.push_str(&scope.floor.to_string());
     canonical.push(':');
-    canonical.push_str(&cmd.scope.region);
+    canonical.push_str(&scope.region);
     canonical.push(':');
-    canonical.push_str(&cmd.scope.epoch.to_string());
+    canonical.push_str(&scope.epoch.to_string());
     canonical.push('|');
     canonical.push_str(&cmd.kind);
     canonical.push('|');

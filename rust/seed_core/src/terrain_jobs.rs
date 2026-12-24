@@ -5,8 +5,13 @@
 //! are plain `Send + Sync` data arrays, and commits are strictly guarded by epoch, chunk revision,
 //! 6-neighbor revisions, and cancellation state.
 
+use crate::voxel_edits::CollisionDirtyChunk;
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Maximum number of edit rebuilds dispatched in one batch or held in flight.
+pub const MAX_EDIT_REBUILD_BATCH: usize = 32;
 
 /// Lifecycle state of a terrain chunk streaming job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -215,6 +220,7 @@ pub struct ChunkJobScheduler {
     lru_clock: u64,
     stale_rejected_count: u64,
     expected_revisions: BTreeMap<ChunkCoord, u64>,
+    applied_edit_revisions: BTreeMap<ChunkCoord, u64>,
     queued_jobs: BTreeMap<u64, ChunkJobSpec>,
     meshing_jobs: BTreeMap<u64, ChunkJobSpec>,
     ready_jobs: BTreeMap<u64, ChunkJobSpec>,
@@ -239,6 +245,7 @@ impl ChunkJobScheduler {
             lru_clock: 0,
             stale_rejected_count: 0,
             expected_revisions: BTreeMap::new(),
+            applied_edit_revisions: BTreeMap::new(),
             queued_jobs: BTreeMap::new(),
             meshing_jobs: BTreeMap::new(),
             ready_jobs: BTreeMap::new(),
@@ -374,12 +381,108 @@ impl ChunkJobScheduler {
         let best_id = self
             .queued_jobs
             .values()
-            .max_by(|a, b| a.priority.cmp(&b.priority).then_with(|| b.job_id.cmp(&a.job_id)))
+            .max_by(|a, b| {
+                a.priority
+                    .cmp(&b.priority)
+                    .then_with(|| b.job_id.cmp(&a.job_id))
+            })
             .map(|spec| spec.job_id)?;
 
         let spec = self.queued_jobs.remove(&best_id)?;
         self.meshing_jobs.insert(best_id, spec.clone());
         Some(spec)
+    }
+
+    /// Feed a region journal's dirty chunks into the normal mesh/collision workers.
+    /// Streaming and journal revisions have independent sources. Coalesce journal
+    /// revisions and advance the streaming stamps before capturing neighbor state.
+    pub fn enqueue_edit_rebuilds(&mut self, dirty: &[CollisionDirtyChunk]) {
+        let mut newest = BTreeMap::<ChunkCoord, u64>::new();
+        for item in dirty {
+            let [x, y, z] = item.brick;
+            let revision = newest.entry(ChunkCoord::new(x, y, z)).or_default();
+            *revision = (*revision).max(item.revision);
+        }
+        let mut changed = BTreeSet::new();
+        for (coord, revision) in newest {
+            let applied = self.applied_edit_revisions.entry(coord).or_default();
+            if revision > *applied {
+                *applied = revision;
+                let streaming_revision = self.expected_revision(coord).saturating_add(1);
+                self.expected_revisions.insert(coord, streaming_revision);
+                changed.insert(coord);
+            }
+        }
+
+        let mut rebuilds = BTreeMap::new();
+        let mut affected = changed.clone();
+        for &coord in &changed {
+            affected.extend(coord.neighbors_6());
+            rebuilds.insert(coord, (0, 0));
+        }
+        // Preserve requests for streaming neighbors whose halo just went stale.
+        // If multiple versions are in flight the newest request wins.
+        let active = self
+            .queued_jobs
+            .values()
+            .chain(self.meshing_jobs.values())
+            .chain(self.ready_jobs.values());
+        let mut latest = BTreeMap::<ChunkCoord, &ChunkJobSpec>::new();
+        for spec in active.filter(|spec| affected.contains(&spec.coord)) {
+            if latest
+                .get(&spec.coord)
+                .is_none_or(|old| spec.job_id > old.job_id)
+            {
+                latest.insert(spec.coord, spec);
+            }
+        }
+        for (coord, spec) in latest {
+            rebuilds.insert(coord, (spec.priority, spec.lod));
+        }
+        self.cancel_jobs_matching(|spec| affected.contains(&spec.coord));
+        for (coord, (priority, lod)) in rebuilds {
+            self.enqueue_job(coord, priority, lod);
+        }
+    }
+
+    /// Dispatch a bounded async batch. Re-evaluate visibility and distance at
+    /// dispatch time, allowing player movement to reprioritize queued work.
+    pub fn pop_visible_rebuild_batch(
+        &mut self,
+        player: ChunkCoord,
+        visible: &BTreeSet<ChunkCoord>,
+        limit: usize,
+    ) -> Vec<ChunkJobSpec> {
+        let in_flight = self
+            .meshing_jobs
+            .len()
+            .saturating_add(self.ready_jobs.len());
+        let limit = limit.min(MAX_EDIT_REBUILD_BATCH.saturating_sub(in_flight));
+        if limit == 0 {
+            return Vec::new();
+        }
+        let mut queue: Vec<_> = self.queued_jobs.values().collect();
+        queue.sort_unstable_by_key(|spec| {
+            (
+                !visible.contains(&spec.coord),
+                spec.coord.distance_sq(player),
+                Reverse(spec.priority),
+                spec.coord,
+                spec.job_id,
+            )
+        });
+        let ids: Vec<_> = queue
+            .into_iter()
+            .take(limit)
+            .map(|spec| spec.job_id)
+            .collect();
+        ids.into_iter()
+            .map(|id| {
+                let spec = self.queued_jobs.remove(&id).unwrap();
+                self.meshing_jobs.insert(id, spec.clone());
+                spec
+            })
+            .collect()
     }
 
     /// Record a completed `ChunkBuildOutput` for a job, transitioning it to `Ready`.
