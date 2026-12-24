@@ -4,6 +4,7 @@
 //! mechanical work accumulation (`signed_work_j`), and enforces long-duration finiteness
 //! guardrails so full-open gates never produce `NaN` or `inf`.
 
+use crate::water_budget::WATER_DENSITY_KG_M3;
 use serde::{Deserialize, Serialize};
 
 const MAX_FINITE_REL_SPEED_MPS: f32 = 1.0e4;
@@ -385,5 +386,171 @@ impl HydroGate {
 
     pub fn effective_flow_velocity(&self, max_velocity: Vec3) -> Vec3 {
         max_velocity.sanitized().scale(self.flow_factor())
+    }
+}
+
+/// Hydraulic input measured at a channel crossing over the last simulation step.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelFlow {
+    pub volume_rate_m3_s: f64,
+    pub head_m: f64,
+    pub velocity_m_s: Vec3,
+}
+
+/// Power is the shaft work delivered to the connected load, averaged over the step.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShaftDelivery {
+    pub rpm: f64,
+    pub torque_nm: f64,
+    pub hydraulic_power_w: f64,
+    pub shaft_power_w: f64,
+    pub shaft_work_j: f64,
+}
+
+impl HydroRotor {
+    /// Advance a head-driven wheel with an implicit torque-speed curve. The supplied head
+    /// is the total available head (including velocity head if the caller measured it).
+    /// A stationary jam dissipates the flow without delivering work.
+    pub fn step_channel(
+        &mut self,
+        flow: ChannelFlow,
+        efficiency: f64,
+        jammed: bool,
+        dt_s: f64,
+    ) -> ShaftDelivery {
+        let mut output = ShaftDelivery::default();
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return output;
+        }
+        let dt = dt_s.min(f64::from(MAX_FINITE_DT_S));
+        let q = flow.volume_rate_m3_s.clamp(0.0, 1.0e6);
+        let head = flow.head_m.clamp(0.0, 1.0e5);
+        let efficiency = efficiency.clamp(0.0, 1.0);
+        let speed = f64::from(flow.velocity_m_s.length());
+        let power = f64::from(WATER_DENSITY_KG_M3) * 9.81 * q * head;
+        output.hydraulic_power_w = if power.is_finite() { power } else { 0.0 };
+        if jammed {
+            self.angular_velocity_rad_s = 0.0;
+            self.last_torque_nm = 0.0;
+            self.last_power_watts = 0.0;
+            return output;
+        }
+
+        let inertia = f64::from(finite_or_zero(self.moment_of_inertia).max(1e-4));
+        let axis = self.axis.normalized();
+        let velocity = flow.velocity_m_s;
+        let rotor_speed = f64::from(finite_or_zero(self.angular_velocity_rad_s));
+        let damping = f64::from(finite_or_zero(self.gear_damping).max(0.05));
+        let load = f64::from(finite_or_zero(self.load_torque_nm).max(0.0));
+        let radius = self
+            .blades
+            .iter()
+            .map(|blade| f64::from(finite_or_zero(blade.radius_m)))
+            .fold(0.01, f64::max);
+        let mut contact_torque = 0.0;
+        for blade in &self.blades {
+            let normal = blade.normal.normalized();
+            let lever = f64::from(blade.local_position.cross(normal).dot(axis));
+            let normal_speed = f64::from(velocity.dot(normal));
+            contact_torque += 0.5
+                * f64::from(WATER_DENSITY_KG_M3)
+                * f64::from(blade.drag_coeff.max(0.0))
+                * f64::from(blade.area_m2.max(0.0))
+                * normal_speed
+                * normal_speed.abs()
+                * lever;
+        }
+        let direction = if contact_torque.abs() > 1e-9 && output.hydraulic_power_w > 0.0 {
+            contact_torque.signum()
+        } else {
+            rotor_speed.signum()
+        };
+        let previous = rotor_speed * direction;
+        let free_speed = speed / radius;
+        let stall = if free_speed > 1e-6 && efficiency.is_finite() {
+            // The parabola torque(omega) * omega peaks at omega_free / 2.
+            contact_torque
+                .abs()
+                .min(4.0 * output.hydraulic_power_w * efficiency / free_speed)
+        } else {
+            0.0
+        };
+        let inertial = inertia / dt;
+        let resistance = inertial + damping;
+        let coast = (inertial * previous - load) / resistance;
+        let next = if stall > 0.0 && coast < free_speed {
+            let force = inertial * previous + stall;
+            let denominator = resistance + stall / free_speed;
+            if force > load {
+                (force - load) / denominator
+            } else if force < -load {
+                (force + load) / denominator
+            } else {
+                0.0
+            }
+        } else {
+            coast.max(0.0)
+        };
+        let next = next.clamp(
+            -f64::from(MAX_FINITE_OMEGA_RAD_S),
+            f64::from(MAX_FINITE_OMEGA_RAD_S),
+        );
+        let next = if next.abs() < 1e-5 {
+            0.0
+        } else {
+            f64::from(next as f32)
+        };
+        let drive = if stall > 0.0 {
+            stall * (1.0 - next / free_speed).max(0.0)
+        } else {
+            0.0
+        };
+        let shaft_work = load * next.abs() * dt;
+        let angular_speed = next * direction;
+        self.angular_velocity_rad_s = angular_speed as f32;
+        self.accumulated_angle_rad =
+            finite_or_zero(self.accumulated_angle_rad + (angular_speed * dt) as f32);
+        self.last_torque_nm = (drive * direction) as f32;
+        self.last_power_watts = (shaft_work / dt) as f32;
+        self.signed_work_j = self.signed_work_j() + drive * next * dt;
+        output.rpm = angular_speed * 60.0 / std::f64::consts::TAU;
+        output.torque_nm = drive * direction;
+        output.shaft_power_w = shaft_work / dt;
+        output.shaft_work_j = shaft_work;
+        output
+    }
+}
+
+/// Net impulses on a prop, barrel or vessel. Apply the opposite linear impulse to a
+/// momentum-resolving fluid solver when performing two-way coupling.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FloatingImpulse {
+    pub buoyancy_ns: [f64; 3],
+    pub drag_ns: [f64; 3],
+    pub angular_nms: [f64; 3],
+    pub submerged_volume_m3: f64,
+}
+
+pub fn floating_impulse(
+    shape: &crate::rigid_exchange::RigidShape,
+    transform: &crate::rigid_exchange::RigidTransform,
+    velocity: &crate::rigid_exchange::RigidVelocity,
+    fluid: &crate::rigid_exchange::FluidSampleField,
+    dt_s: f64,
+) -> FloatingImpulse {
+    use crate::rigid_exchange::body_samples;
+    if !dt_s.is_finite() || dt_s <= 0.0 {
+        return FloatingImpulse::default();
+    }
+    let dt_s = dt_s.min(f64::from(MAX_FINITE_DT_S));
+    let sample = body_samples(shape, transform, velocity, fluid, dt_s);
+    FloatingImpulse {
+        buoyancy_ns: sample.total_buoyancy_force_n.map(|force| force * dt_s),
+        drag_ns: sample.total_drag_impulse_ns,
+        angular_nms: sample.body_angular_impulse_nms,
+        submerged_volume_m3: sample.submerged_volume_m3,
     }
 }

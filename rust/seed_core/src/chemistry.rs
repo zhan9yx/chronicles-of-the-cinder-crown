@@ -481,11 +481,40 @@ pub fn react(
     dt_s: f64,
     causal_id: u64,
 ) -> ReactionDelta {
+    react_internal(cell, neighbors, weather, materials, dt_s, causal_id, None)
+}
+
+pub(crate) fn react_directional(
+    cell: &SurfaceCellState,
+    neighbors: &[SurfaceCellState],
+    weather: &WeatherInput,
+    materials: &MaterialRegistry,
+    dt_s: f64,
+    causal_id: u64,
+    wind_weights: &BTreeMap<u64, f32>,
+) -> ReactionDelta {
+    react_internal(
+        cell,
+        neighbors,
+        weather,
+        materials,
+        dt_s,
+        causal_id,
+        Some(wind_weights),
+    )
+}
+
+fn react_internal(
+    cell: &SurfaceCellState,
+    neighbors: &[SurfaceCellState],
+    weather: &WeatherInput,
+    materials: &MaterialRegistry,
+    dt_s: f64,
+    causal_id: u64,
+    wind_weights: Option<&BTreeMap<u64, f32>>,
+) -> ReactionDelta {
     let base = cell.clamped();
-    if !dt_s.is_finite()
-        || dt_s <= 0.0
-        || (causal_id != 0 && causal_id <= base.last_causal_seq)
-    {
+    if !dt_s.is_finite() || dt_s <= 0.0 || (causal_id != 0 && causal_id <= base.last_causal_seq) {
         return ReactionDelta::noop(base, causal_id);
     }
 
@@ -525,15 +554,22 @@ pub fn react(
 
     for n in &sorted_neighbors {
         neighbor_temp_sum += f64::from(n.temp_c);
-        if n.temp_c > max_neighbor_temp_c {
-            max_neighbor_temp_c = n.temp_c;
-        }
+        let weight = wind_weights.map_or(1.0, |weights| {
+            weights.get(&n.cell_id).copied().unwrap_or(0.0)
+        });
+        let advected_temp = if wind_weights.is_some() {
+            base.temp_c + (n.temp_c - base.temp_c) * weight.min(1.0)
+        } else {
+            n.temp_c
+        };
+        max_neighbor_temp_c = max_neighbor_temp_c.max(advected_temp);
         if n.temp_c > base.temp_c && n.temp_c >= 160.0 {
-            let gap = f64::from(n.temp_c - base.temp_c);
-            hot_neighbor_drive += gap;
+            hot_neighbor_drive += f64::from(n.temp_c - base.temp_c) * f64::from(weight);
         }
         let n_spec = materials.get(n.material_id);
-        let n_is_water = n_spec.map(|s| s.key.eq_ignore_ascii_case("water")).unwrap_or(false);
+        let n_is_water = n_spec
+            .map(|s| s.key.eq_ignore_ascii_case("water"))
+            .unwrap_or(false);
         if n_is_water || n.moisture_01 >= 0.65 {
             wet_neighbor_count = wet_neighbor_count.saturating_add(1);
         }
@@ -571,76 +607,79 @@ pub fn react(
     // -----------------------------------------------------------------------
     // Rule 1: Phase change (freeze / melt / boil)
     // -----------------------------------------------------------------------
-    if next.temp_c <= spec.freezing_point_c
-        && (next.moisture_01 > 0.05 || spec.is_water_like())
-    {
-        let freeze_drive = (spec.freezing_point_c - next.temp_c).max(0.1);
-        let d_ice = (freeze_drive * 0.004 * dt_f32).min(MAX_ICE_THICKNESS_M - next.ice_thickness_m);
-        if d_ice > 0.0 {
-            next.ice_thickness_m += d_ice;
-            next.moisture_01 = (next.moisture_01 - d_ice * 2.0).max(0.0);
-            triggered_rules.push(ReactionKind::PhaseFreeze);
-        }
-    } else if next.ice_thickness_m > 0.0 && next.temp_c > spec.freezing_point_c {
-        let melt_drive = next.temp_c - spec.freezing_point_c;
-        let d_ice = (melt_drive * 0.005 * dt_f32).min(next.ice_thickness_m);
-        if d_ice > 0.0 {
-            next.ice_thickness_m = (next.ice_thickness_m - d_ice).max(0.0);
-            next.moisture_01 = (next.moisture_01 + d_ice * 2.5).min(1.0);
-            // Latent heat of fusion absorbs thermal energy while ice melts.
-            let melt_mg = f64::from(d_ice) * 100_000.0;
-            let fusion_j = melt_mg * 0.334;
-            heat_absorbed_j += fusion_j;
-            next.temp_c = (next.temp_c - (melt_drive * 0.35).min(15.0)).max(spec.freezing_point_c);
-            triggered_rules.push(ReactionKind::PhaseMelt);
-        }
-    }
-
-    // Boiling / evaporative flame-retardation: surface moisture absorbs latent heat
-    // around 100 deg C before solid fuel can climb to ignition temperature.
-    // A floating oil slick shields underlying water from direct surface boiling.
-    if next.moisture_01 > 0.0
-        && next.temp_c >= 100.0
-        && !spec.is_hydrocarbon_oil
-        && next.oil_film_mg <= 0.0
-    {
-        let available_water_mg = f64::from(next.moisture_01) * f64::from(CELL_WATER_CAPACITY_MG);
-        let boil_drive = f64::from((next.temp_c - 95.0).max(1.0));
-        let evap_mg = (boil_drive * 65.0 * dt_s).min(available_water_mg);
-        if evap_mg > 0.0 {
-            water_evaporated_mg += evap_mg;
-            let latent_j = evap_mg * WATER_LATENT_VAPORIZATION_J_PER_MG;
-            heat_absorbed_j += latent_j;
-            let remaining_water_mg = (available_water_mg - evap_mg).max(0.0);
-            next.moisture_01 =
-                (remaining_water_mg / f64::from(CELL_WATER_CAPACITY_MG)) as f32;
-            let cool_c = (latent_j / bulk_thermal_mass_j_per_k) as f32;
-            next.temp_c = (next.temp_c - cool_c).max(100.0);
-            if next.moisture_01 > 0.05 {
-                // Remaining liquid surface water pins solid surface near boiling point until boiled dry.
-                next.temp_c = next.temp_c.min(105.0);
-            }
-            triggered_rules.push(ReactionKind::PhaseBoil);
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // Rule 2: Quench / wetting
-    // -----------------------------------------------------------------------
     let mut wetted = false;
-    if wx.rain_rate_m_s > 0.0 && next.ice_thickness_m <= 0.0 {
-        let gain = wx.rain_rate_m_s * (25.0 + 40.0 * spec.moisture_absorption_01) * dt_f32;
-        if gain > 0.0 {
-            next.moisture_01 = (next.moisture_01 + gain).min(1.0);
-            wetted = true;
+    if wind_weights.is_none() {
+        if next.temp_c <= spec.freezing_point_c && (next.moisture_01 > 0.05 || spec.is_water_like())
+        {
+            let freeze_drive = (spec.freezing_point_c - next.temp_c).max(0.1);
+            let d_ice =
+                (freeze_drive * 0.004 * dt_f32).min(MAX_ICE_THICKNESS_M - next.ice_thickness_m);
+            if d_ice > 0.0 {
+                next.ice_thickness_m += d_ice;
+                next.moisture_01 = (next.moisture_01 - d_ice * 2.0).max(0.0);
+                triggered_rules.push(ReactionKind::PhaseFreeze);
+            }
+        } else if next.ice_thickness_m > 0.0 && next.temp_c > spec.freezing_point_c {
+            let melt_drive = next.temp_c - spec.freezing_point_c;
+            let d_ice = (melt_drive * 0.005 * dt_f32).min(next.ice_thickness_m);
+            if d_ice > 0.0 {
+                next.ice_thickness_m = (next.ice_thickness_m - d_ice).max(0.0);
+                next.moisture_01 = (next.moisture_01 + d_ice * 2.5).min(1.0);
+                // Latent heat of fusion absorbs thermal energy while ice melts.
+                let melt_mg = f64::from(d_ice) * 100_000.0;
+                let fusion_j = melt_mg * 0.334;
+                heat_absorbed_j += fusion_j;
+                next.temp_c =
+                    (next.temp_c - (melt_drive * 0.35).min(15.0)).max(spec.freezing_point_c);
+                triggered_rules.push(ReactionKind::PhaseMelt);
+            }
         }
-    }
-    if wet_neighbor_count > 0 && spec.moisture_absorption_01 > 0.05 && next.temp_c < 100.0 {
-        let cap_gain =
-            spec.moisture_absorption_01 * 0.04 * (wet_neighbor_count.min(4) as f32) * dt_f32;
-        if cap_gain > 0.0 {
-            next.moisture_01 = (next.moisture_01 + cap_gain).min(1.0);
-            wetted = true;
+
+        // Boiling / evaporative flame-retardation: surface moisture absorbs latent heat
+        // around 100 deg C before solid fuel can climb to ignition temperature.
+        // A floating oil slick shields underlying water from direct surface boiling.
+        if next.moisture_01 > 0.0
+            && next.temp_c >= 100.0
+            && !spec.is_hydrocarbon_oil
+            && next.oil_film_mg <= 0.0
+        {
+            let available_water_mg =
+                f64::from(next.moisture_01) * f64::from(CELL_WATER_CAPACITY_MG);
+            let boil_drive = f64::from((next.temp_c - 95.0).max(1.0));
+            let evap_mg = (boil_drive * 65.0 * dt_s).min(available_water_mg);
+            if evap_mg > 0.0 {
+                water_evaporated_mg += evap_mg;
+                let latent_j = evap_mg * WATER_LATENT_VAPORIZATION_J_PER_MG;
+                heat_absorbed_j += latent_j;
+                let remaining_water_mg = (available_water_mg - evap_mg).max(0.0);
+                next.moisture_01 = (remaining_water_mg / f64::from(CELL_WATER_CAPACITY_MG)) as f32;
+                let cool_c = (latent_j / bulk_thermal_mass_j_per_k) as f32;
+                next.temp_c = (next.temp_c - cool_c).max(100.0);
+                if next.moisture_01 > 0.05 {
+                    // Remaining liquid surface water pins solid surface near boiling point until boiled dry.
+                    next.temp_c = next.temp_c.min(105.0);
+                }
+                triggered_rules.push(ReactionKind::PhaseBoil);
+            }
+        }
+
+        // -----------------------------------------------------------------------
+        // Rule 2: Quench / wetting
+        // -----------------------------------------------------------------------
+        if wx.rain_rate_m_s > 0.0 && next.ice_thickness_m <= 0.0 {
+            let gain = wx.rain_rate_m_s * (25.0 + 40.0 * spec.moisture_absorption_01) * dt_f32;
+            if gain > 0.0 {
+                next.moisture_01 = (next.moisture_01 + gain).min(1.0);
+                wetted = true;
+            }
+        }
+        if wet_neighbor_count > 0 && spec.moisture_absorption_01 > 0.05 && next.temp_c < 100.0 {
+            let cap_gain =
+                spec.moisture_absorption_01 * 0.04 * (wet_neighbor_count.min(4) as f32) * dt_f32;
+            if cap_gain > 0.0 {
+                next.moisture_01 = (next.moisture_01 + cap_gain).min(1.0);
+                wetted = true;
+            }
         }
     }
     let has_oil_fuel = next.oil_film_mg > 0.0 || (spec.is_hydrocarbon_oil && next.fuel_mg > 0.0);
@@ -710,11 +749,9 @@ pub fn react(
                 triggered_rules.push(ReactionKind::OilFloatingBurn);
             }
         } else if spec.is_hydrocarbon_oil && next.fuel_mg > 0.0 {
-            let burn_mg = (f64::from(spec.burn_rate_mg_s)
-                * wind_boost
-                * f64::from(next.oxygen_01)
-                * dt_s)
-                .min(f64::from(next.fuel_mg));
+            let burn_mg =
+                (f64::from(spec.burn_rate_mg_s) * wind_boost * f64::from(next.oxygen_01) * dt_s)
+                    .min(f64::from(next.fuel_mg));
             if burn_mg > 0.0 {
                 next.fuel_mg = (f64::from(next.fuel_mg) - burn_mg).max(0.0) as f32;
                 oil_consumed_mg += burn_mg;
@@ -789,4 +826,76 @@ pub fn react(
         quenched,
         triggered_rules,
     }
+}
+
+/// Phase changes paid for with actual water from the bound surface store.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfaceWaterReaction {
+    pub frozen_mg: i64,
+    pub melted_mg: i64,
+    pub steam_mg: i64,
+    pub quenched: bool,
+}
+
+/// Refresh wetness and ice from the conserved store. Vapor leaves the local
+/// water column through the atmospheric sink and is reported at the same boundary.
+pub(crate) fn react_surface_water(
+    cell: &mut SurfaceCellState,
+    spec: &crate::material::MaterialSpec,
+    budget: &mut crate::water_budget::WaterBudgetLedger,
+    site: &str,
+    area_m2: f64,
+    dt_s: f64,
+) -> Result<SurfaceWaterReaction, crate::water_budget::WaterBudgetError> {
+    use crate::surface_state::WATER_LATENT_FUSION_J_PER_MG;
+    use crate::water_budget::WaterBudgetError;
+    let store = budget
+        .get_store(site)
+        .ok_or_else(|| WaterBudgetError::StoreNotFound(site.into()))?;
+    if !store.kind.can_freeze() {
+        cell.moisture_01 = 0.0;
+        cell.ice_thickness_m = 0.0;
+        return Ok(SurfaceWaterReaction::default());
+    }
+    let liquid = store.mass_mg;
+    let ice = store.ice_mg;
+    let heat_capacity = (f64::from(spec.specific_heat_j_kg_k) * 0.25).max(150.0) * area_m2;
+    let temperature = f64::from(cell.temp_c);
+    let melting_point = 0.0;
+    let wetting_mass = area_m2 * f64::from(CELL_WATER_CAPACITY_MG);
+    let mut out = SurfaceWaterReaction::default();
+
+    if dt_s > 0.0 && temperature < melting_point && liquid > 0 {
+        let mass = (((melting_point - temperature) * heat_capacity * dt_s.min(1.0))
+            / WATER_LATENT_FUSION_J_PER_MG) as i64;
+        out.frozen_mg = budget.freeze(site, mass.min(liquid))?;
+        cell.temp_c += (out.frozen_mg as f64 * WATER_LATENT_FUSION_J_PER_MG / heat_capacity) as f32;
+    } else if dt_s > 0.0 && temperature > melting_point && ice > 0 {
+        let mass = (((temperature - melting_point) * heat_capacity * dt_s.min(1.0))
+            / WATER_LATENT_FUSION_J_PER_MG) as i64;
+        out.melted_mg = budget.thaw(site, mass.min(ice))?;
+        cell.temp_c -= (out.melted_mg as f64 * WATER_LATENT_FUSION_J_PER_MG / heat_capacity) as f32;
+    }
+
+    let available = liquid + out.melted_mg - out.frozen_mg;
+    let hot = f64::from(cell.temp_c);
+    let oil_shield = cell.has_oil_film() || (spec.is_hydrocarbon_oil && cell.fuel_mg > 0.0);
+    if hot > 100.0 && available > 0 && !oil_shield {
+        let energy = (hot - 100.0) * heat_capacity;
+        out.steam_mg = budget.drain_to_sink(
+            site,
+            ((energy / WATER_LATENT_VAPORIZATION_J_PER_MG) as i64).min(available),
+        )?;
+        cell.temp_c -=
+            (out.steam_mg as f64 * WATER_LATENT_VAPORIZATION_J_PER_MG / heat_capacity) as f32;
+        out.quenched = cell.fuel_mg > 0.0
+            && hot >= f64::from(spec.ignition_temp_c)
+            && cell.temp_c < spec.ignition_temp_c;
+    }
+    cell.moisture_01 = (((available - out.steam_mg) as f64) / wetting_mass).clamp(0.0, 1.0) as f32;
+    cell.ice_thickness_m =
+        ((ice + out.frozen_mg - out.melted_mg) as f64 / (917.0e6 * area_m2)) as f32;
+    cell.clamp_in_place();
+    Ok(out)
 }

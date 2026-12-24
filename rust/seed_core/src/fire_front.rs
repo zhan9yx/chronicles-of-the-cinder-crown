@@ -5,7 +5,7 @@
 //! sorted and deduplicated by `cell_id`) so feedback infinite loops are impossible and
 //! reversing neighbor iteration order yields the exact same output.
 
-use crate::chemistry::{ReactionDelta, react};
+use crate::chemistry::{react, react_directional, ReactionDelta};
 use crate::material::MaterialRegistry;
 use crate::surface_state::{EnergyLedger, SurfaceCellState, WeatherInput};
 use serde::{Deserialize, Serialize};
@@ -109,6 +109,22 @@ impl FireFrontGrid {
         self.cells.get_mut(&cell_id)
     }
 
+    pub(crate) fn matches_bindings(&self, bindings: &BTreeMap<u64, String>) -> bool {
+        self.cells.len() == bindings.len()
+            && self
+                .cells
+                .iter()
+                .all(|(id, state)| *id == state.cell_id && bindings.contains_key(id))
+            && self.adjacency.iter().all(|(id, neighbors)| {
+                bindings.contains_key(id) && neighbors.iter().all(|n| bindings.contains_key(n))
+            })
+            && self
+                .frontier_current
+                .iter()
+                .chain(&self.frontier_next)
+                .all(|id| bindings.contains_key(id))
+    }
+
     /// Current sorted active frontier cell IDs.
     pub fn frontier_current(&self) -> &[u64] {
         &self.frontier_current
@@ -136,6 +152,30 @@ impl FireFrontGrid {
         materials: &MaterialRegistry,
         dt_s: f64,
         causal_id: u64,
+    ) -> FrontWaveStep {
+        self.step_internal(weather, materials, dt_s, causal_id, None)
+    }
+
+    /// A coupled wave uses ledger-supplied moisture and ice. Position-dependent
+    /// advection only carries flame heat from an adjacent cell with viable fuel.
+    pub(crate) fn step_directional(
+        &mut self,
+        weather: &WeatherInput,
+        materials: &MaterialRegistry,
+        dt_s: f64,
+        causal_id: u64,
+        positions: &BTreeMap<u64, [f64; 3]>,
+    ) -> FrontWaveStep {
+        self.step_internal(weather, materials, dt_s, causal_id, Some(positions))
+    }
+
+    fn step_internal(
+        &mut self,
+        weather: &WeatherInput,
+        materials: &MaterialRegistry,
+        dt_s: f64,
+        causal_id: u64,
+        positions: Option<&BTreeMap<u64, [f64; 3]>>,
     ) -> FrontWaveStep {
         if !dt_s.is_finite() || dt_s <= 0.0 || self.frontier_current.is_empty() {
             return FrontWaveStep::empty(self.step_index, causal_id, self.frontier_current.clone());
@@ -182,7 +222,42 @@ impl FireFrontGrid {
                 }
             }
 
-            let delta = react(cell_snap, &neighbor_snaps, &wx, materials, dt_s, causal_id);
+            let delta = if let Some(positions) = positions {
+                let weights = neighbor_snaps
+                    .iter()
+                    .filter_map(|neighbor| {
+                        let spec = materials.get(neighbor.material_id)?;
+                        let flaming = (spec.flammability_01 > 0.05
+                            && neighbor.fuel_mg > 0.0
+                            && neighbor.moisture_01 < 0.35
+                            && neighbor.ice_thickness_m == 0.0
+                            && neighbor.temp_c >= spec.ignition_temp_c)
+                            || ((neighbor.oil_film_mg > 0.0
+                                || (spec.is_hydrocarbon_oil && neighbor.fuel_mg > 0.0))
+                                && neighbor.temp_c >= 180.0);
+                        if !flaming || neighbor.oxygen_01 <= 0.08 {
+                            return None;
+                        }
+                        let weight = wind_weight(
+                            positions.get(&neighbor.cell_id)?,
+                            positions.get(&cell_id)?,
+                            wx.wind,
+                        );
+                        Some((neighbor.cell_id, weight))
+                    })
+                    .collect();
+                react_directional(
+                    cell_snap,
+                    &neighbor_snaps,
+                    &wx,
+                    materials,
+                    dt_s,
+                    causal_id,
+                    &weights,
+                )
+            } else {
+                react(cell_snap, &neighbor_snaps, &wx, materials, dt_s, causal_id)
+            };
 
             total_heat_released_j += delta.heat_released_j;
             total_heat_absorbed_j += delta.heat_absorbed_j;
@@ -235,4 +310,15 @@ impl FireFrontGrid {
             total_water_evaporated_mg,
         }
     }
+}
+
+fn wind_weight(from: &[f64; 3], to: &[f64; 3], wind: [f32; 3]) -> f32 {
+    let dx = to[0] - from[0];
+    let dz = to[2] - from[2];
+    let length = dx.hypot(dz);
+    if length <= 1e-9 {
+        return 1.0;
+    }
+    let along_m_s = (dx * f64::from(wind[0]) + dz * f64::from(wind[2])) / length;
+    (1.0 + along_m_s * 0.12).clamp(0.05, 2.5) as f32
 }

@@ -1026,3 +1026,99 @@ fn checked_add3(a: i64, b: i64, c: i64, ctx: &'static str) -> Result<i64, WaterB
     let ab = checked_add(a, b, ctx)?;
     checked_add(ab, c, ctx)
 }
+
+impl WaterBudgetLedger {
+    /// Immediate transfer between live stores. Unaccepted mass stays at the source.
+    /// Use tickets when fluid is actually in transit between simulation steps.
+    pub fn move_liquid(
+        &mut self,
+        from: &str,
+        to: &str,
+        requested_mg: i64,
+    ) -> Result<i64, WaterBudgetError> {
+        if requested_mg < 0 {
+            return Err(WaterBudgetError::InvalidAmount(requested_mg));
+        }
+        if from == to {
+            return Err(WaterBudgetError::SameStoreTransfer(from.into()));
+        }
+        let source = self
+            .stores
+            .get(from)
+            .ok_or_else(|| WaterBudgetError::StoreNotFound(from.into()))?;
+        let target = self
+            .stores
+            .get(to)
+            .ok_or_else(|| WaterBudgetError::StoreNotFound(to.into()))?;
+        let moved = requested_mg.min(source.mass_mg).min(target.free_cap_mg());
+        if moved == 0 {
+            return Ok(0);
+        }
+        let kind = source.kind;
+        if !target.is_empty() && target.kind != kind {
+            return Err(WaterBudgetError::IncompatibleLiquid {
+                store_id: to.into(),
+                existing: target.kind,
+                incoming: kind,
+            });
+        }
+
+        let source = self.stores.get_mut(from).expect("validated source");
+        source.mass_mg -= moved;
+        source.rev = source.rev.saturating_add(1);
+        let target = self.stores.get_mut(to).expect("validated destination");
+        target.kind = kind;
+        target.mass_mg += moved;
+        target.rev = target.rev.saturating_add(1);
+        Ok(moved)
+    }
+
+    /// Exact and overflow-safe validation at a transaction or checkpoint boundary.
+    pub fn validate_exact_mass(&self) -> Result<(), WaterBudgetError> {
+        let mut accounted = i128::from(self.in_transit_mg) + i128::from(self.drained_sink_mg);
+        for store in self.stores.values() {
+            let phases = [store.mass_mg, store.ice_mg, store.vapor_mg];
+            if let Some(&negative) = phases.iter().find(|&&mass| mass < 0) {
+                return Err(WaterBudgetError::InvalidAmount(negative));
+            }
+            let total: i128 = phases.into_iter().map(i128::from).sum();
+            if total > i128::from(store.cap_mg) || store.cap_mg <= 0 {
+                return Err(WaterBudgetError::InvalidCapacity(store.cap_mg));
+            }
+            accounted += total;
+        }
+        let counters = [
+            self.initial_mg,
+            self.external_source_mg,
+            self.approved_conjure_mg,
+            self.in_transit_mg,
+            self.drained_sink_mg,
+            self.explicit_overflow_sink_mg,
+        ];
+        if let Some(&negative) = counters.iter().find(|&&mass| mass < 0) {
+            return Err(WaterBudgetError::InvalidAmount(negative));
+        }
+        let expected = i128::from(self.initial_mg)
+            + i128::from(self.external_source_mg)
+            + i128::from(self.approved_conjure_mg);
+        let expected_mg = i64::try_from(expected)
+            .map_err(|_| WaterBudgetError::ArithmeticOverflow("expected total"))?;
+        let accounted_mg = i64::try_from(accounted)
+            .map_err(|_| WaterBudgetError::ArithmeticOverflow("accounted total"))?;
+        if expected_mg != accounted_mg {
+            return Err(WaterBudgetError::ConservationViolation {
+                expected_mg,
+                accounted_mg,
+            });
+        }
+        Ok(())
+    }
+
+    /// Check the representable lifetime mass before adding boundary water.
+    pub(crate) fn check_source_capacity(&self, amount_mg: i64) -> Result<(), WaterBudgetError> {
+        if amount_mg < 0 {
+            return Err(WaterBudgetError::InvalidAmount(amount_mg));
+        }
+        checked_add(self.expected_total_mg(), amount_mg, "lifetime mass").map(|_| ())
+    }
+}

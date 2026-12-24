@@ -1215,3 +1215,1397 @@ fn build_reference_input(plan: &ExchangePlan, swe: &SweGrid) -> Result<Reference
         channels,
     })
 }
+
+// M3-09: conserved gameplay exchange. The 207A GPU packet layout above stays
+// independent of gameplay commands and remains available to existing callers.
+use crate::chemistry::{react_surface_water, ReactionDelta, SurfaceWaterReaction};
+use crate::container_ports::{
+    sample_openings, ContainerPortRig, ContainerPose, CrossingDirection, FluidEnvironmentSample,
+    PourDestination, TroughReceiver,
+};
+use crate::fire_front::FireFrontGrid;
+use crate::fluid_container::{FluidContainer, FluidKind, FluidSource, VolumeCurvePoint};
+use crate::hydro::{
+    floating_impulse, ChannelFlow, FloatingImpulse, HydroRotor, ShaftDelivery, Vec3,
+};
+use crate::material::MaterialRegistry;
+use crate::rigid_exchange::{FluidSampleField, RigidShape, RigidTransform, RigidVelocity};
+use crate::surface_state::{SurfaceCellState, WeatherInput};
+use crate::water_budget::{LiquidKind, WaterBudgetError, WaterBudgetLedger, WaterStore};
+
+const WATER_MG_M3: f64 = 1_000_000_000.0;
+const M3_SNAPSHOT_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DryShell {
+    pub capacity_mg: i64,
+    /// Relative water height and cavity volume from the catalog, beginning at (0, 0).
+    pub volume_curve: Vec<VolumeCurvePoint>,
+    pub overflow_to: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidSite {
+    pub id: String,
+    /// Center of the catchment in X/Z and water bed elevation in Y.
+    pub position: [f64; 3],
+    pub size_xz: [f64; 2],
+    #[serde(default)]
+    pub rain_exposure: f64,
+    /// Without a shell this is a terrain cell. Buried, covered and open shells
+    /// use the same volume curve and differ in catchment and channel geometry.
+    pub shell: Option<DryShell>,
+}
+
+impl FluidSite {
+    /// Use an existing dry catalog descriptor, including landform basins.
+    /// The caller supplies the world-space floor, catchment and physical spill cell.
+    pub fn from_dry_catalog(
+        container: &FluidContainer,
+        position: [f64; 3],
+        size_xz: [f64; 2],
+        rain_exposure: f64,
+        overflow_to: impl Into<String>,
+    ) -> Result<Self, FluidTransactionError> {
+        let capacity_mg = container.capacity_liters * 1e6;
+        if container.fluid_kind != FluidKind::Water
+            || container.volume_liters != 0.0
+            || container.frozen_liters != 0.0
+            || !(1.0..(i64::MAX as f64)).contains(&capacity_mg)
+        {
+            return Err(FluidTransactionError::Invalid(
+                "catalog shell must be dry and water-compatible",
+            ));
+        }
+        let site = Self {
+            id: container.id.clone(),
+            position,
+            size_xz,
+            rain_exposure,
+            shell: Some(DryShell {
+                capacity_mg: capacity_mg.round() as i64,
+                volume_curve: container.volume_curve.clone(),
+                overflow_to: overflow_to.into(),
+            }),
+        };
+        if site.valid() {
+            Ok(site)
+        } else {
+            Err(FluidTransactionError::Invalid(
+                "catalog shell geometry or cavity curve",
+            ))
+        }
+    }
+
+    fn area(&self) -> f64 {
+        self.size_xz[0] * self.size_xz[1]
+    }
+
+    fn valid(&self) -> bool {
+        !self.id.trim().is_empty()
+            && self.position.iter().all(|p| p.abs() <= 1e7)
+            && self.size_xz.iter().all(|&s| (0.001..=1e4).contains(&s))
+            && (0.0..=1.0).contains(&self.rain_exposure)
+            && self.shell.as_ref().is_none_or(|shell| {
+                let curve = &shell.volume_curve;
+                shell.capacity_mg > 0
+                    && shell.overflow_to != self.id
+                    && curve
+                        .first()
+                        .is_some_and(|p| p.height_meters == 0.0 && p.volume_liters == 0.0)
+                    && curve.len() >= 2
+                    && curve
+                        .iter()
+                        .all(|p| p.height_meters.is_finite() && p.volume_liters.is_finite())
+                    && curve.windows(2).all(|p| {
+                        p[0].height_meters < p[1].height_meters
+                            && p[0].volume_liters < p[1].volume_liters
+                    })
+                    && curve.last().is_some_and(|p| {
+                        p.height_meters <= 1e5
+                            && (p.volume_liters * 1e6 - shell.capacity_mg as f64).abs() <= 0.5
+                    })
+            })
+    }
+
+    fn depth(&self, store: &WaterStore) -> f64 {
+        let occupied_mg = store.mass_mg + store.ice_mg;
+        if let Some(shell) = &self.shell {
+            let volume_liters = occupied_mg as f64 / 1e6;
+            let curve = &shell.volume_curve;
+            let index = curve.partition_point(|point| point.volume_liters < volume_liters);
+            if index == 0 {
+                return 0.0;
+            }
+            let lower = curve[index - 1];
+            let Some(upper) = curve.get(index) else {
+                return lower.height_meters;
+            };
+            let fraction =
+                (volume_liters - lower.volume_liters) / (upper.volume_liters - lower.volume_liters);
+            lower.height_meters + (upper.height_meters - lower.height_meters) * fraction
+        } else {
+            occupied_mg as f64 / (WATER_MG_M3 * self.area())
+        }
+    }
+}
+
+/// Directed physical connection from an upstream cell or shell to a downstream site.
+/// A vertical sill and opening area implement a gated orifice with a discharge coefficient.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidChannel {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    pub sill_y_m: f64,
+    pub area_m2: f64,
+    pub opening: f64,
+    pub discharge_coefficient: f64,
+    pub direction: Vec3,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChannelState {
+    spec: FluidChannel,
+    flow: ChannelFlow,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RotorBinding {
+    channel: String,
+    rotor: HydroRotor,
+    efficiency: f64,
+    jammed: bool,
+    delivery: ShaftDelivery,
+    delivered_work_j: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WaterSourceKind {
+    Rain,
+    Spring,
+    Spell,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WaterSinkKind {
+    Evaporation,
+    Spell,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TransferKind {
+    Scoop,
+    Pour,
+    WellDraw,
+    Channel,
+    Drain,
+    Breach,
+    Spell,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum FluidCommand {
+    RegisterSite {
+        site: FluidSite,
+    },
+    BindSurface {
+        site: String,
+        state: SurfaceCellState,
+    },
+    ConnectSurfaces {
+        a: u64,
+        b: u64,
+    },
+    RegisterChannel {
+        channel: FluidChannel,
+    },
+    SetGate {
+        id: String,
+        opening: f64,
+    },
+    RegisterSpring {
+        source: FluidSource,
+    },
+    SetSpringEnabled {
+        id: String,
+        enabled: bool,
+    },
+    RegisterRotor {
+        channel: String,
+        rotor: HydroRotor,
+        efficiency: f64,
+    },
+    SetRotorJammed {
+        id: String,
+        jammed: bool,
+    },
+    Transfer {
+        from: String,
+        to: String,
+        amount_mg: i64,
+        kind: TransferKind,
+    },
+    /// Resolve an actual bucket opening against a registered water column and
+    /// nearby receivers before committing any of the crossings.
+    ContactTransfer {
+        rig: Box<ContainerPortRig>,
+        pose: ContainerPose,
+        source_site: Option<String>,
+        receivers: Vec<String>,
+        dt_s: f64,
+    },
+    Source {
+        to: String,
+        amount_mg: i64,
+        kind: WaterSourceKind,
+    },
+    Sink {
+        from: String,
+        amount_mg: i64,
+        kind: WaterSinkKind,
+    },
+    Breach {
+        site: String,
+    },
+    Heat {
+        cell: u64,
+        temperature_c: f32,
+    },
+    Charge {
+        cell: u64,
+        volts: f32,
+    },
+    Advance {
+        dt_s: f64,
+        weather: WeatherInput,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidTransaction {
+    pub causal_id: u64,
+    pub commands: Vec<FluidCommand>,
+}
+
+/// All observers see the same committed causal ID and ordered event cursor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidChemistryEvent {
+    pub cursor: u64,
+    pub causal_id: u64,
+    pub effect: FluidChemistryEffect,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FluidChemistryEffect {
+    Transfer {
+        from: String,
+        to: String,
+        amount_mg: i64,
+        route: TransferKind,
+    },
+    Overflow {
+        from: String,
+        to: String,
+        source_store: Option<String>,
+        amount_mg: i64,
+    },
+    Source {
+        to: String,
+        amount_mg: i64,
+        source: WaterSourceKind,
+    },
+    Sink {
+        from: String,
+        amount_mg: i64,
+        sink: WaterSinkKind,
+    },
+    SurfaceWater {
+        site: String,
+        cell: u64,
+        position: [f64; 3],
+        reaction: SurfaceWaterReaction,
+        temperature_c: f32,
+        wetness: f32,
+    },
+    Reaction {
+        site: String,
+        delta: ReactionDelta,
+    },
+    SurfaceInput {
+        state: SurfaceCellState,
+    },
+    Shaft {
+        id: String,
+        delivery: ShaftDelivery,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidSiteSample {
+    pub id: String,
+    pub position: [f64; 3],
+    pub size_xz: [f64; 2],
+    pub terrain: bool,
+    pub breached: bool,
+    pub fill_ratio: f64,
+    pub liquid_mg: i64,
+    pub ice_mg: i64,
+    pub depth_m: f64,
+    pub surface_y_m: f64,
+    pub velocity: Vec3,
+    pub foam: f64,
+    pub wetness: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FloodState {
+    pub max_depth_m: f64,
+    pub flooded: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FluidTransactionError {
+    #[error("invalid fluid transaction: {0}")]
+    Invalid(&'static str),
+    #[error("unknown fluid endpoint: {0}")]
+    Unknown(String),
+    #[error("stale causal ID {0}")]
+    Stale(u64),
+    #[error(transparent)]
+    Water(#[from] WaterBudgetError),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FluidChemistryWorld {
+    schema_version: u32,
+    last_causal_id: u64,
+    budget: WaterBudgetLedger,
+    materials: MaterialRegistry,
+    sites: BTreeMap<String, FluidSite>,
+    breached: BTreeSet<String>,
+    surfaces: BTreeMap<u64, String>,
+    front: FireFrontGrid,
+    channels: BTreeMap<String, ChannelState>,
+    springs: BTreeMap<String, FluidSource>,
+    rotors: BTreeMap<String, RotorBinding>,
+    events: Vec<FluidChemistryEvent>,
+}
+
+impl Default for FluidChemistryWorld {
+    fn default() -> Self {
+        Self::new(MaterialRegistry::builtin_32())
+    }
+}
+
+impl FluidChemistryWorld {
+    pub fn new(materials: MaterialRegistry) -> Self {
+        Self {
+            schema_version: M3_SNAPSHOT_VERSION,
+            last_causal_id: 0,
+            budget: WaterBudgetLedger::new(),
+            materials,
+            sites: BTreeMap::new(),
+            breached: BTreeSet::new(),
+            surfaces: BTreeMap::new(),
+            front: FireFrontGrid::new(),
+            channels: BTreeMap::new(),
+            springs: BTreeMap::new(),
+            rotors: BTreeMap::new(),
+            events: Vec::new(),
+        }
+    }
+
+    pub fn budget(&self) -> &WaterBudgetLedger {
+        &self.budget
+    }
+
+    pub fn last_causal_id(&self) -> u64 {
+        self.last_causal_id
+    }
+
+    /// Pass the last consumed cursor (or zero for the beginning).
+    pub fn events_after(&self, cursor: u64) -> &[FluidChemistryEvent] {
+        let start = usize::try_from(cursor)
+            .unwrap_or(usize::MAX)
+            .min(self.events.len());
+        &self.events[start..]
+    }
+
+    pub fn surface_state(&self, cell: u64) -> Option<&SurfaceCellState> {
+        self.front.cell(cell)
+    }
+
+    pub fn rotor_state(&self, id: &str) -> Option<(ShaftDelivery, f64)> {
+        self.rotors
+            .get(id)
+            .map(|r| (r.delivery, r.delivered_work_j))
+    }
+
+    pub fn channel_flow(&self, id: &str) -> Option<ChannelFlow> {
+        self.channels.get(id).map(|c| c.flow)
+    }
+
+    /// Atomically publish mutations, phase changes and observer events together.
+    pub fn transact(
+        &mut self,
+        tx: FluidTransaction,
+    ) -> Result<&[FluidChemistryEvent], FluidTransactionError> {
+        if tx.causal_id <= self.last_causal_id {
+            return Err(FluidTransactionError::Stale(tx.causal_id));
+        }
+        if tx.commands.is_empty() {
+            return Err(FluidTransactionError::Invalid("empty command list"));
+        }
+        let old_cursor = self.events.len();
+        let mut staged = self.clone_state();
+        staged.last_causal_id = tx.causal_id;
+        let last = tx.commands.len() - 1;
+        for (index, command) in tx.commands.into_iter().enumerate() {
+            if matches!(command, FluidCommand::Advance { .. }) && index != last {
+                return Err(FluidTransactionError::Invalid("advance must be last"));
+            }
+            staged.apply(command)?;
+        }
+        staged.surface_water(0.0)?;
+        staged.validate()?;
+        for (index, event) in staged.events.iter_mut().enumerate() {
+            event.cursor = (old_cursor + index + 1) as u64;
+        }
+        let mut events = std::mem::take(&mut self.events);
+        events.append(&mut staged.events);
+        staged.events = events;
+        *self = staged;
+        Ok(&self.events[old_cursor..])
+    }
+
+    fn clone_state(&self) -> Self {
+        Self {
+            schema_version: self.schema_version,
+            last_causal_id: self.last_causal_id,
+            budget: self.budget.clone(),
+            materials: self.materials.clone(),
+            sites: self.sites.clone(),
+            breached: self.breached.clone(),
+            surfaces: self.surfaces.clone(),
+            front: self.front.clone(),
+            channels: self.channels.clone(),
+            springs: self.springs.clone(),
+            rotors: self.rotors.clone(),
+            events: Vec::new(),
+        }
+    }
+
+    fn emit(&mut self, effect: FluidChemistryEffect) {
+        self.events.push(FluidChemistryEvent {
+            cursor: 0,
+            causal_id: self.last_causal_id,
+            effect,
+        });
+    }
+
+    pub fn snapshot_json(&self) -> Result<String, FluidTransactionError> {
+        Ok(serde_json::to_string(self)?)
+    }
+
+    pub fn restore_json(snapshot: &str) -> Result<Self, FluidTransactionError> {
+        let candidate: Self = serde_json::from_str(snapshot)?;
+        candidate.validate()?;
+        let mut cause = 0;
+        for (i, event) in candidate.events.iter().enumerate() {
+            if event.cursor != (i + 1) as u64
+                || event.causal_id == 0
+                || event.causal_id < cause
+                || event.causal_id > candidate.last_causal_id
+            {
+                return Err(FluidTransactionError::Invalid(
+                    "event log cursor or causal order",
+                ));
+            }
+            cause = event.causal_id;
+        }
+        Ok(candidate)
+    }
+
+    fn validate(&self) -> Result<(), FluidTransactionError> {
+        self.budget.validate_exact_mass()?;
+        if self.schema_version != M3_SNAPSHOT_VERSION
+            || self.sites.len() != self.budget.stores().len()
+            || self.budget.in_transit_mg() != 0
+            || !self.front.matches_bindings(&self.surfaces)
+        {
+            return Err(FluidTransactionError::Invalid("snapshot schema or stores"));
+        }
+        for (id, site) in &self.sites {
+            let store = self.store(id)?;
+            let cap = site.shell.as_ref().map_or(i64::MAX, |s| s.capacity_mg);
+            if !site.valid()
+                || id != &site.id
+                || id != &store.id
+                || store.cap_mg != cap
+                || store.kind != LiquidKind::Water
+                || store.vapor_mg != 0
+            {
+                return Err(FluidTransactionError::Invalid("site or water store"));
+            }
+            if let Some(shell) = &site.shell {
+                if self.site(&shell.overflow_to)?.shell.is_some() {
+                    return Err(FluidTransactionError::Invalid(
+                        "shell spill requires terrain",
+                    ));
+                }
+            }
+        }
+        for id in &self.breached {
+            if self.site(id)?.shell.is_none() || self.store(id)?.mass_mg != 0 {
+                return Err(FluidTransactionError::Invalid(
+                    "breached shell retains liquid",
+                ));
+            }
+        }
+        for (cell, id) in &self.surfaces {
+            self.site(id)?;
+            let state = self
+                .front
+                .cell(*cell)
+                .ok_or(FluidTransactionError::Invalid("unbound chemistry cell"))?;
+            if self.materials.get(state.material_id).is_none() {
+                return Err(FluidTransactionError::Invalid("unknown surface material"));
+            }
+        }
+        for (id, channel) in &self.channels {
+            self.validate_channel(&channel.spec)?;
+            if id != &channel.spec.id {
+                return Err(FluidTransactionError::Invalid("channel ID mismatch"));
+            }
+        }
+        for (id, spring) in &self.springs {
+            self.validate_spring(spring)?;
+            if id != &spring.id {
+                return Err(FluidTransactionError::Invalid("spring ID mismatch"));
+            }
+        }
+        let mut loaded_channels = BTreeSet::new();
+        for (id, rotor) in &self.rotors {
+            if !loaded_channels.insert(&rotor.channel)
+                || id != &rotor.rotor.id
+                || !self.channels.contains_key(&rotor.channel)
+                || !valid_rotor(&rotor.rotor, rotor.efficiency)
+                || !rotor.delivered_work_j.is_finite()
+                || rotor.delivered_work_j < 0.0
+            {
+                return Err(FluidTransactionError::Invalid("rotor binding"));
+            }
+        }
+        Ok(())
+    }
+
+    fn site(&self, id: &str) -> Result<&FluidSite, FluidTransactionError> {
+        self.sites
+            .get(id)
+            .ok_or_else(|| FluidTransactionError::Unknown(id.into()))
+    }
+
+    fn store(&self, id: &str) -> Result<&WaterStore, FluidTransactionError> {
+        self.budget
+            .get_store(id)
+            .ok_or_else(|| FluidTransactionError::Unknown(id.into()))
+    }
+
+    fn validate_channel(&self, c: &FluidChannel) -> Result<(), FluidTransactionError> {
+        self.site(&c.from)?;
+        self.site(&c.to)?;
+        if c.id.trim().is_empty()
+            || c.from == c.to
+            || c.sill_y_m.abs() > 1e7
+            || !c.sill_y_m.is_finite()
+            || !(0.0..=1e4).contains(&c.area_m2)
+            || c.area_m2 == 0.0
+            || !(0.0..=1.0).contains(&c.opening)
+            || !(0.0..=1.0).contains(&c.discharge_coefficient)
+            || !c.direction.is_finite()
+            || c.direction.length() <= 1e-6
+        {
+            return Err(FluidTransactionError::Invalid("channel geometry"));
+        }
+        Ok(())
+    }
+
+    fn validate_spring(&self, source: &FluidSource) -> Result<(), FluidTransactionError> {
+        self.site(&source.target_container_id)?;
+        if source.id.trim().is_empty()
+            || source.fluid_kind != FluidKind::Water
+            || !(0.0..=1e8).contains(&source.flow_rate_lps)
+        {
+            return Err(FluidTransactionError::Invalid("spring flow or liquid kind"));
+        }
+        Ok(())
+    }
+
+    fn apply(&mut self, command: FluidCommand) -> Result<(), FluidTransactionError> {
+        use FluidCommand::*;
+        match command {
+            RegisterSite { site } => {
+                if !site.valid() {
+                    return Err(FluidTransactionError::Invalid(
+                        "site geometry or cavity curve",
+                    ));
+                }
+                let cap = site.shell.as_ref().map_or(i64::MAX, |s| s.capacity_mg);
+                self.budget
+                    .register_store(WaterStore::new(&site.id, LiquidKind::Water, cap))?;
+                self.sites.insert(site.id.clone(), site);
+            }
+            BindSurface { site, mut state } => {
+                self.site(&site)?;
+                if self.materials.get(state.material_id).is_none()
+                    || self.surfaces.contains_key(&state.cell_id)
+                    || self.surfaces.values().any(|bound| bound == &site)
+                {
+                    return Err(FluidTransactionError::Invalid(
+                        "surface material or duplicate binding",
+                    ));
+                }
+                state.last_causal_seq = 0;
+                self.surfaces.insert(state.cell_id, site);
+                self.front.insert_cell(state);
+            }
+            ConnectSurfaces { a, b } => {
+                self.cell_mut(a)?;
+                self.cell_mut(b)?;
+                self.front.connect_undirected(a, b);
+            }
+            RegisterChannel { channel } => {
+                self.validate_channel(&channel)?;
+                if self.channels.contains_key(&channel.id) {
+                    return Err(FluidTransactionError::Invalid("duplicate channel"));
+                }
+                self.channels.insert(
+                    channel.id.clone(),
+                    ChannelState {
+                        spec: channel,
+                        flow: ChannelFlow::default(),
+                    },
+                );
+            }
+            SetGate { id, opening } => {
+                if !(0.0..=1.0).contains(&opening) {
+                    return Err(FluidTransactionError::Invalid("gate opening"));
+                }
+                let channel = self
+                    .channels
+                    .get_mut(&id)
+                    .ok_or(FluidTransactionError::Unknown(id))?;
+                channel.spec.opening = opening;
+                if opening == 0.0 {
+                    channel.flow = ChannelFlow::default();
+                }
+            }
+            RegisterSpring { source } => {
+                self.validate_spring(&source)?;
+                if self.springs.contains_key(&source.id) {
+                    return Err(FluidTransactionError::Invalid("duplicate spring"));
+                }
+                self.springs.insert(source.id.clone(), source);
+            }
+            SetSpringEnabled { id, enabled } => {
+                let source = self
+                    .springs
+                    .get_mut(&id)
+                    .ok_or(FluidTransactionError::Unknown(id))?;
+                source.enabled = enabled;
+            }
+            RegisterRotor {
+                channel,
+                rotor,
+                efficiency,
+            } => {
+                if !self.channels.contains_key(&channel)
+                    || !valid_rotor(&rotor, efficiency)
+                    || self.rotors.contains_key(&rotor.id)
+                    || self
+                        .rotors
+                        .values()
+                        .any(|binding| binding.channel == channel)
+                {
+                    return Err(FluidTransactionError::Invalid(
+                        "rotor metadata or duplicate channel load",
+                    ));
+                }
+                self.rotors.insert(
+                    rotor.id.clone(),
+                    RotorBinding {
+                        channel,
+                        rotor,
+                        efficiency,
+                        jammed: false,
+                        delivery: ShaftDelivery::default(),
+                        delivered_work_j: 0.0,
+                    },
+                );
+            }
+            SetRotorJammed { id, jammed } => {
+                let binding = self
+                    .rotors
+                    .get_mut(&id)
+                    .ok_or(FluidTransactionError::Unknown(id))?;
+                binding.jammed = jammed;
+                if jammed {
+                    binding.rotor.angular_velocity_rad_s = 0.0;
+                    binding.delivery = ShaftDelivery::default();
+                }
+            }
+            Transfer {
+                from,
+                to,
+                amount_mg,
+                kind,
+            } => {
+                self.transfer(&from, &to, amount_mg, kind)?;
+            }
+            ContactTransfer {
+                rig,
+                pose,
+                source_site,
+                receivers,
+                dt_s,
+            } => {
+                self.contact_transfer(*rig, &pose, source_site.as_deref(), &receivers, dt_s)?;
+            }
+            Source {
+                to,
+                amount_mg,
+                kind,
+            } => self.source(&to, amount_mg, kind)?,
+            Sink {
+                from,
+                amount_mg,
+                kind,
+            } => {
+                let moved = self.budget.drain_to_sink(&from, amount_mg)?;
+                if moved != 0 {
+                    self.emit(FluidChemistryEffect::Sink {
+                        from,
+                        amount_mg: moved,
+                        sink: kind,
+                    });
+                }
+            }
+            Breach { site } => {
+                let spill = self.spill_target(&site)?.map(str::to_owned).ok_or(
+                    FluidTransactionError::Invalid("only shells can be breached"),
+                )?;
+                self.transfer(&site, &spill, i64::MAX, TransferKind::Breach)?;
+                self.breached.insert(site);
+            }
+            Heat {
+                cell,
+                temperature_c,
+            } => {
+                if !temperature_c.is_finite() {
+                    return Err(FluidTransactionError::Invalid("temperature"));
+                }
+                let state = self.cell_mut(cell)?;
+                state.temp_c = temperature_c;
+                state.clamp_in_place();
+                let state = *state;
+                self.emit(FluidChemistryEffect::SurfaceInput { state });
+            }
+            Charge { cell, volts } => {
+                if !volts.is_finite() {
+                    return Err(FluidTransactionError::Invalid("voltage"));
+                }
+                let state = self.cell_mut(cell)?;
+                state.charge_v = volts;
+                state.clamp_in_place();
+                let state = *state;
+                self.emit(FluidChemistryEffect::SurfaceInput { state });
+            }
+            Advance { dt_s, weather } => self.advance(dt_s, weather)?,
+        }
+        Ok(())
+    }
+
+    fn cell_mut(&mut self, id: u64) -> Result<&mut SurfaceCellState, FluidTransactionError> {
+        self.front
+            .cell_mut(id)
+            .ok_or_else(|| FluidTransactionError::Unknown(id.to_string()))
+    }
+
+    fn spill_target(&self, id: &str) -> Result<Option<&str>, FluidTransactionError> {
+        Ok(self
+            .site(id)?
+            .shell
+            .as_ref()
+            .map(|s| s.overflow_to.as_str()))
+    }
+
+    fn transfer(
+        &mut self,
+        from: &str,
+        to: &str,
+        amount_mg: i64,
+        route: TransferKind,
+    ) -> Result<i64, FluidTransactionError> {
+        if from == to || amount_mg < 0 {
+            return Err(FluidTransactionError::Invalid(
+                "transfer endpoints or amount",
+            ));
+        }
+        let requested = self.store(from)?.mass_mg.min(amount_mg);
+        let spill = self.spill_target(to)?.map(str::to_owned);
+        let accepted = if self.breached.contains(to) {
+            0
+        } else {
+            self.budget.move_liquid(from, to, requested)?
+        };
+        if accepted > 0 {
+            self.emit(FluidChemistryEffect::Transfer {
+                from: from.into(),
+                to: to.into(),
+                amount_mg: accepted,
+                route,
+            });
+        }
+        let mut overflow = 0;
+        if let Some(spill) = spill.filter(|target| target != from) {
+            overflow = self
+                .budget
+                .move_liquid(from, &spill, requested - accepted)?;
+            if overflow > 0 {
+                self.emit(FluidChemistryEffect::Overflow {
+                    from: to.into(),
+                    to: spill,
+                    source_store: Some(from.into()),
+                    amount_mg: overflow,
+                });
+            }
+        }
+        Ok(accepted + overflow)
+    }
+
+    fn contact_transfer(
+        &mut self,
+        mut rig: ContainerPortRig,
+        pose: &ContainerPose,
+        source: Option<&str>,
+        receivers: &[String],
+        dt_s: f64,
+    ) -> Result<(), FluidTransactionError> {
+        if !(0.0 < dt_s && dt_s <= 10.0) {
+            return Err(FluidTransactionError::Invalid("container contact dt"));
+        }
+        let bucket = rig.store_id.clone();
+        let spill = self.spill_target(&bucket)?.map(str::to_owned).ok_or(
+            FluidTransactionError::Invalid("container contact requires a dry shell"),
+        )?;
+        if source == Some(bucket.as_str()) || receivers.contains(&bucket) {
+            return Err(FluidTransactionError::Invalid("container self contact"));
+        }
+        let mut env = FluidEnvironmentSample::dry();
+        if let Some(source) = source {
+            self.site(source)?;
+            let sample = self.site_sample(source).expect("registered site");
+            if sample.liquid_mg > 0 {
+                let ([x, y, z], [width, length]) = (sample.position, sample.size_xz);
+                let v = sample.velocity;
+                env = FluidEnvironmentSample::stream(
+                    [x - width * 0.5, y, z - length * 0.5],
+                    [x + width * 0.5, sample.surface_y_m, z + length * 0.5],
+                    sample.surface_y_m,
+                    [v.x.into(), v.y.into(), v.z.into()],
+                    LiquidKind::Water,
+                );
+            }
+        }
+        let mut targets = Vec::new();
+        for id in receivers.iter().collect::<BTreeSet<_>>() {
+            let site = self.site(id)?;
+            let [x, y, z] = site.position;
+            let [width, length] = site.size_xz;
+            let rim = site
+                .shell
+                .as_ref()
+                .and_then(|shell| shell.volume_curve.last())
+                .map_or(0.0, |point| point.height_meters);
+            targets.push(TroughReceiver::container(
+                id,
+                [x - width * 0.5, y, z - length * 0.5],
+                [x + width * 0.5, y + rim, z + length * 0.5],
+            ));
+        }
+        if !pose.position.iter().all(|coord| coord.abs() <= 1e7) {
+            return Err(FluidTransactionError::Invalid("container position"));
+        }
+        self.sites
+            .get_mut(&bucket)
+            .expect("registered shell")
+            .position = pose.position;
+        rig.sync_from_ledger(&self.budget);
+        for crossing in sample_openings(&rig, pose, &env, &targets, dt_s) {
+            match crossing.direction {
+                CrossingDirection::Inflow if crossing.mass_delta_mg > 0 => {
+                    if let Some(source) = source {
+                        let capacity = self.store(&bucket)?.free_cap_mg();
+                        self.transfer(
+                            source,
+                            &bucket,
+                            crossing.mass_delta_mg.min(capacity),
+                            TransferKind::Scoop,
+                        )?;
+                    }
+                }
+                CrossingDirection::Outflow if crossing.mass_delta_mg < 0 => {
+                    let to = match &crossing.destination {
+                        PourDestination::Container(id) | PourDestination::Trough(id) => id,
+                        PourDestination::GroundSpill | PourDestination::None => &spill,
+                    };
+                    self.transfer(
+                        &bucket,
+                        to,
+                        crossing.mass_delta_mg.saturating_neg(),
+                        TransferKind::Pour,
+                    )?;
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn source(
+        &mut self,
+        to: &str,
+        amount_mg: i64,
+        source: WaterSourceKind,
+    ) -> Result<(), FluidTransactionError> {
+        self.budget.check_source_capacity(amount_mg)?;
+        let spill = self.spill_target(to)?.map(str::to_owned);
+        let destination = if self.breached.contains(to) {
+            spill.as_deref().unwrap_or(to)
+        } else {
+            to
+        };
+        let overflow = spill.as_deref().filter(|id| *id != destination);
+        if let Some(id) = overflow {
+            self.store(id)?;
+        }
+        let receipt = if source == WaterSourceKind::Spell {
+            self.budget
+                .inject_conjure(destination, LiquidKind::Water, amount_mg, overflow)?
+        } else {
+            self.budget
+                .inject_external(destination, LiquidKind::Water, amount_mg, overflow)?
+        };
+        if receipt.spill_to_sink_mg != 0 {
+            return Err(FluidTransactionError::Invalid(
+                "no terrain capacity for source overflow",
+            ));
+        }
+        if amount_mg > 0 {
+            self.emit(FluidChemistryEffect::Source {
+                to: to.into(),
+                amount_mg,
+                source,
+            });
+        }
+        if destination != to || receipt.spill_to_neighbor_mg > 0 {
+            self.emit(FluidChemistryEffect::Overflow {
+                from: to.into(),
+                to: spill.as_deref().unwrap_or(to).into(),
+                source_store: None,
+                amount_mg: if destination != to {
+                    receipt.accepted_mg
+                } else {
+                    receipt.spill_to_neighbor_mg
+                },
+            });
+        }
+        Ok(())
+    }
+
+    fn advance(&mut self, dt_s: f64, weather: WeatherInput) -> Result<(), FluidTransactionError> {
+        if !(0.0 < dt_s && dt_s <= 10.0) {
+            return Err(FluidTransactionError::Invalid(
+                "advance dt outside (0, 10] seconds",
+            ));
+        }
+        let weather = weather.sanitized();
+        if weather.rain_rate_m_s > 0.0 {
+            let catchments: Vec<_> = self
+                .sites
+                .values()
+                .filter(|s| s.rain_exposure > 0.0)
+                .map(|s| (s.id.clone(), s.area() * s.rain_exposure))
+                .collect();
+            for (to, area) in catchments {
+                let mass = self.budget.quantize_edge_mg(
+                    &format!("rain:{to}"),
+                    f64::from(weather.rain_rate_m_s) * area * dt_s * WATER_MG_M3,
+                );
+                if mass > 0 {
+                    self.source(&to, mass, WaterSourceKind::Rain)?;
+                }
+            }
+        }
+
+        for spring in self
+            .springs
+            .clone()
+            .into_values()
+            .filter(|source| source.enabled)
+        {
+            let mass = self.budget.quantize_edge_mg(
+                &format!("spring:{}", spring.id),
+                spring.flow_rate_lps * 1e6 * dt_s,
+            );
+            if mass > 0 {
+                self.source(&spring.target_container_id, mass, WaterSourceKind::Spring)?;
+            }
+        }
+
+        for (id, channel) in self.channels.clone() {
+            let c = channel.spec;
+            let mut flow = ChannelFlow::default();
+            let source = self.store(&c.from)?;
+            let target = self.store(&c.to)?;
+            let from = self.site(&c.from)?;
+            let to = self.site(&c.to)?;
+            let downstream = (to.position[1] + to.depth(target)).max(c.sill_y_m);
+            let head = (from.position[1] + from.depth(source) - downstream).max(0.0);
+            if head > 0.0 && source.mass_mg > 0 && c.opening > 0.0 && c.discharge_coefficient > 0.0
+            {
+                let area = c.area_m2 * c.opening;
+                let speed = c.discharge_coefficient * (2.0 * 9.81 * head).sqrt();
+                let limit = channel_mass_limit(from, to, source, target, c.sill_y_m);
+                let request = self
+                    .budget
+                    .quantize_edge_mg(
+                        &format!("channel:{id}"),
+                        (area * speed * dt_s * WATER_MG_M3).min(limit as f64),
+                    )
+                    .min(limit);
+                let moved = self.transfer(&c.from, &c.to, request, TransferKind::Channel)?;
+                let rate = moved as f64 / (WATER_MG_M3 * dt_s);
+                if moved > 0 {
+                    flow = ChannelFlow {
+                        volume_rate_m3_s: rate,
+                        head_m: head,
+                        velocity_m_s: c
+                            .direction
+                            .normalized()
+                            .scale((rate / area).min(speed) as f32),
+                    };
+                }
+            }
+            self.channels.get_mut(&id).expect("existing channel").flow = flow;
+        }
+
+        let mut deliveries = Vec::with_capacity(self.rotors.len());
+        for (id, binding) in &mut self.rotors {
+            let flow = self.channels[&binding.channel].flow;
+            binding.delivery =
+                binding
+                    .rotor
+                    .step_channel(flow, binding.efficiency, binding.jammed, dt_s);
+            binding.delivered_work_j += binding.delivery.shaft_work_j;
+            deliveries.push(FluidChemistryEffect::Shaft {
+                id: id.clone(),
+                delivery: binding.delivery,
+            });
+        }
+        for delivery in deliveries {
+            self.emit(delivery);
+        }
+
+        self.surface_water(dt_s)?;
+        let mut active = self.front.frontier_current().to_vec();
+        let mut positions = BTreeMap::new();
+        for (&cell, site) in &self.surfaces {
+            let state = self.front.cell(cell).expect("bound surface");
+            if state.temp_c != weather.ambient_temp_c || state.charge_v > 0.0 {
+                active.push(cell);
+            }
+            positions.insert(cell, self.sites[site].position);
+        }
+        self.front.seed_frontier(&active);
+        let wave = self.front.step_directional(
+            &weather,
+            &self.materials,
+            dt_s,
+            self.last_causal_id,
+            &positions,
+        );
+        for delta in wave.deltas {
+            if !delta.idempotent_noop {
+                self.emit(FluidChemistryEffect::Reaction {
+                    site: self.surfaces[&delta.cell_id].clone(),
+                    delta,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn surface_water(&mut self, dt_s: f64) -> Result<(), FluidTransactionError> {
+        // Thaw breached shells before reacting on their downstream terrain.
+        let mut bindings: Vec<_> = self.surfaces.clone().into_iter().collect();
+        bindings.sort_by_key(|(_, id)| self.sites[id].shell.is_none());
+        for (cell, id) in bindings {
+            let site = &self.sites[&id];
+            let state = self.front.cell_mut(cell).expect("bound surface");
+            let spec = self
+                .materials
+                .get(state.material_id)
+                .expect("registered material");
+            let old = *state;
+            let reaction =
+                react_surface_water(state, spec, &mut self.budget, &id, site.area(), dt_s)?;
+            let mut current = *state;
+            let position = site.position;
+            if reaction.steam_mg > 0 {
+                self.emit(FluidChemistryEffect::Sink {
+                    from: id.clone(),
+                    amount_mg: reaction.steam_mg,
+                    sink: WaterSinkKind::Evaporation,
+                });
+            }
+            // Ice can remain in a breached vessel. Drain any liquid released by melting.
+            if self.breached.contains(&id) {
+                let spill = self.spill_target(&id)?.expect("breached shell").to_owned();
+                self.transfer(&id, &spill, i64::MAX, TransferKind::Breach)?;
+                current.moisture_01 = 0.0;
+                self.front
+                    .cell_mut(cell)
+                    .expect("bound surface")
+                    .moisture_01 = 0.0;
+            }
+            if current != old || reaction != SurfaceWaterReaction::default() {
+                self.emit(FluidChemistryEffect::SurfaceWater {
+                    site: id,
+                    cell,
+                    position,
+                    reaction,
+                    temperature_c: current.temp_c,
+                    wetness: current.moisture_01,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub fn site_sample(&self, id: &str) -> Option<FluidSiteSample> {
+        let site = self.sites.get(id)?;
+        let store = self.budget.get_store(id)?;
+        let depth = site.depth(store);
+        let (momentum, rate) = self
+            .channels
+            .values()
+            .filter(|c| c.spec.from == id || c.spec.to == id)
+            .fold((Vec3::default(), 0.0), |(momentum, rate), c| {
+                let q = c.flow.volume_rate_m3_s;
+                (momentum.add(c.flow.velocity_m_s.scale(q as f32)), rate + q)
+            });
+        let velocity = if rate > 0.0 && store.mass_mg > 0 {
+            momentum.scale((1.0 / rate) as f32)
+        } else {
+            Vec3::default()
+        };
+        let wetness = self
+            .surfaces
+            .iter()
+            .find(|(_, site)| site.as_str() == id)
+            .and_then(|(&cell, _)| self.front.cell(cell))
+            .map(|s| s.moisture_01)
+            .unwrap_or_else(|| (depth / 0.02).clamp(0.0, 1.0) as f32);
+        Some(FluidSiteSample {
+            id: id.into(),
+            position: site.position,
+            size_xz: site.size_xz,
+            terrain: site.shell.is_none(),
+            breached: self.breached.contains(id),
+            fill_ratio: site.shell.as_ref().map_or(0.0, |_| {
+                (store.mass_mg + store.ice_mg) as f64 / store.cap_mg as f64
+            }),
+            liquid_mg: store.mass_mg,
+            ice_mg: store.ice_mg,
+            depth_m: depth,
+            surface_y_m: site.position[1] + depth,
+            velocity,
+            foam: (f64::from(velocity.length()) / 3.0).clamp(0.0, 1.0),
+            wetness,
+        })
+    }
+
+    pub fn site_samples(&self) -> impl Iterator<Item = FluidSiteSample> + '_ {
+        self.sites.keys().filter_map(|id| self.site_sample(id))
+    }
+
+    /// Point or polyline query in world space. Clip each segment to each wetted
+    /// terrain cell expanded by road half-width. Interpolate the road deck elevation
+    /// within the intersection so elevated decks and low dips get different results.
+    pub fn flood_corridor(
+        &self,
+        points: &[[f64; 3]],
+        half_width_m: f64,
+        threshold_m: f64,
+    ) -> Result<FloodState, FluidTransactionError> {
+        if points.is_empty()
+            || !half_width_m.is_finite()
+            || half_width_m < 0.0
+            || !threshold_m.is_finite()
+            || threshold_m < 0.0
+            || !points.iter().flatten().all(|p| p.abs() <= 1e7)
+        {
+            return Err(FluidTransactionError::Invalid("road corridor or threshold"));
+        }
+        let mut max_depth_m: f64 = 0.0;
+        for site in self.site_samples().filter(|s| s.terrain && s.liquid_mg > 0) {
+            let n = points.len().saturating_sub(1).max(1);
+            for i in 0..n {
+                let a = points[i];
+                let b = points[(i + 1).min(points.len() - 1)];
+                if let Some((enter, exit)) = clip_corridor(a, b, &site, half_width_m) {
+                    let dy = b[1] - a[1];
+                    let deck = (a[1] + dy * enter).min(a[1] + dy * exit);
+                    max_depth_m = max_depth_m.max(site.surface_y_m - deck.max(site.position[1]));
+                }
+            }
+        }
+        Ok(FloodState {
+            max_depth_m,
+            flooded: max_depth_m > 0.0 && max_depth_m >= threshold_m,
+        })
+    }
+
+    /// Sample the committed local water column for a Jolt or other rigid body.
+    /// Callers select the cell from their spatial contact and apply the returned impulses.
+    pub fn body_impulse(
+        &self,
+        site: &str,
+        shape: &RigidShape,
+        transform: &RigidTransform,
+        velocity: &RigidVelocity,
+        dt_s: f64,
+    ) -> Option<FloatingImpulse> {
+        let sample = self.site_sample(site)?;
+        if sample.liquid_mg == 0 {
+            return Some(FloatingImpulse::default());
+        }
+        let v = sample.velocity;
+        let fluid = FluidSampleField::from_liquid(
+            sample.surface_y_m,
+            [v.x as f64, v.y as f64, v.z as f64],
+            LiquidKind::Water,
+        );
+        Some(floating_impulse(shape, transform, velocity, &fluid, dt_s))
+    }
+}
+
+fn valid_rotor(rotor: &HydroRotor, efficiency: f64) -> bool {
+    !rotor.id.trim().is_empty()
+        && (0.0..=1.0).contains(&efficiency)
+        && !rotor.blades.is_empty()
+        && rotor.blades.iter().all(|b| {
+            b.radius_m.is_finite()
+                && b.radius_m > 0.0
+                && b.area_m2.is_finite()
+                && b.area_m2 > 0.0
+                && b.local_position.is_finite()
+                && b.normal.is_finite()
+                && b.drag_coeff.is_finite()
+                && b.drag_coeff >= 0.0
+        })
+        && rotor.axis.is_finite()
+        && rotor.axis.length() > 0.0
+        && rotor.moment_of_inertia.is_finite()
+        && rotor.moment_of_inertia > 0.0
+        && [rotor.gear_damping, rotor.load_torque_nm]
+            .iter()
+            .all(|v| v.is_finite() && *v >= 0.0)
+        && [
+            rotor.angular_velocity_rad_s,
+            rotor.accumulated_angle_rad,
+            rotor.last_torque_nm,
+            rotor.last_power_watts,
+            rotor.fluid_density_kg_m3,
+        ]
+        .iter()
+        .all(|v| v.is_finite())
+        && rotor.signed_work_j.is_finite()
+        && rotor.sub_joule_carry_j.is_finite()
+}
+
+fn channel_mass_limit(
+    from: &FluidSite,
+    to: &FluidSite,
+    source: &WaterStore,
+    target: &WaterStore,
+    sill: f64,
+) -> i64 {
+    let mut low = 0;
+    let mut high = source.mass_mg;
+    let mut upstream = source.clone();
+    let mut downstream = target.clone();
+    // Monotonic integer search. Do not cross the sill or overshoot equal water levels.
+    while low < high {
+        let amount = high - (high - low) / 2;
+        upstream.mass_mg = source.mass_mg - amount;
+        downstream.mass_mg = target.mass_mg + amount.min(target.free_cap_mg());
+        let a = from.position[1] + from.depth(&upstream);
+        let b = (to.position[1] + to.depth(&downstream)).max(sill);
+        if a >= b {
+            low = amount;
+        } else {
+            high = amount - 1;
+        }
+    }
+    low
+}
+
+fn clip_corridor(
+    a: [f64; 3],
+    b: [f64; 3],
+    site: &FluidSiteSample,
+    width: f64,
+) -> Option<(f64, f64)> {
+    let (mut enter, mut exit): (f64, f64) = (0.0, 1.0);
+    for (i, axis) in [0, 2].into_iter().enumerate() {
+        let half = site.size_xz[i] * 0.5 + width;
+        let low = site.position[axis] - half;
+        let high = site.position[axis] + half;
+        let delta = b[axis] - a[axis];
+        if delta == 0.0 {
+            if a[axis] < low || a[axis] > high {
+                return None;
+            }
+        } else {
+            let t0 = (low - a[axis]) / delta;
+            let t1 = (high - a[axis]) / delta;
+            enter = enter.max(t0.min(t1));
+            exit = exit.min(t0.max(t1));
+        }
+    }
+    (enter <= exit).then_some((enter, exit))
+}

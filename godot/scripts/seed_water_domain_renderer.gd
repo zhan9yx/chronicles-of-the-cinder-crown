@@ -220,6 +220,20 @@ var _lighting_sync: Dictionary = {
 }
 
 # Read-only simulation guarantee & deterministic digest tracking
+# Live gameplay water uses the same shader as the existing river. Each patch
+# owns its references under a single scene child and is rebuilt from snapshots.
+var _live_source: Node
+var _live_root: Node3D
+var _live_patches: Dictionary = {}
+var _live_fog: Dictionary = {}
+var _live_sites: Array = []
+var _live_plumes: Array = []
+var _live_cursor: int = 0
+var _live_cause: int = 0
+var _live_time: float = 0.0
+
+signal fluid_chemistry_event(event: Dictionary)
+
 var _physics_mutation_count: int = 0
 var _bind_count: int = 0
 var _last_binding_digest: String = ""
@@ -825,6 +839,8 @@ func update_wakes(wakes_data: Dictionary) -> Dictionary:
 			_pier_ripple_source.z = 0.0
 
 	_push_wake_uniforms()
+	if is_instance_valid(_live_root):
+		refresh_fluid_exchange_view(float(wakes_data.get("delta_s", 0.0)))
 	_last_binding_digest = _compute_binding_digest()
 	return get_wake_state()
 
@@ -1268,6 +1284,7 @@ func get_physics_mutation_count() -> int:
 ## Clean synchronous teardown freeing any attached reflection SubViewport/Camera/Probe
 ## and clearing GPU texture/material references (0 orphan nodes, 0 RID leaks).
 func shutdown() -> void:
+	detach_fluid_exchange_view()
 	_reflection_world_env = null
 	detach_water_sections()
 	_shoreline_mesh = null
@@ -2557,3 +2574,245 @@ static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 		return 1.0 if x >= edge1 else 0.0
 	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
+
+## Bind the registered SeedFluidExchangeNode and read its first committed frame.
+## The source remains authoritative. This renderer never calls a mutation method.
+func attach_fluid_exchange_view(parent: Node3D, source: Node) -> bool:
+	if not is_instance_valid(parent) or not is_instance_valid(source):
+		return false
+	if not source.has_method("get_fluid_frame_json"):
+		return false
+	detach_fluid_exchange_view()
+	_live_root = Node3D.new()
+	_live_root.name = "LiveFluidExchange"
+	parent.add_child(_live_root)
+	_live_root.top_level = true
+	_live_root.transform = Transform3D.IDENTITY
+	_live_source = source
+	if not _refresh_live_frame(0.0, false):
+		detach_fluid_exchange_view()
+		return false
+	return true
+
+
+func detach_fluid_exchange_view() -> void:
+	if is_instance_valid(_live_root):
+		_live_root.free()
+	_live_root = null
+	_live_source = null
+	_live_patches.clear()
+	_live_fog.clear()
+	_live_sites.clear()
+	_live_plumes.clear()
+	_live_cursor = 0
+	_live_cause = 0
+	_live_time = 0.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		if is_instance_valid(_live_root):
+			_live_root.free()
+
+
+func refresh_fluid_exchange_view(delta_s: float = 0.0) -> bool:
+	return _refresh_live_frame(delta_s, true)
+
+
+func _refresh_live_frame(delta_s: float, dispatch_events: bool) -> bool:
+	if not is_instance_valid(_live_source):
+		detach_fluid_exchange_view()
+		return false
+	if not is_instance_valid(_live_root) or not is_finite(delta_s):
+		return false
+	var response: Variant = JSON.parse_string(_live_source.call("get_fluid_frame_json", _live_cursor))
+	if not (response is Dictionary) or not response.get("ok", false):
+		return false
+	var frame: Dictionary = response["value"]
+	if int(frame["causalId"]) < _live_cause:
+		return false
+	_live_time += maxf(delta_s, 0.0)
+	_live_cause = int(frame["causalId"])
+	_live_cursor = int(frame["cursor"])
+	_live_sites = frame["sites"]
+	var events: Array = frame["events"] if dispatch_events else []
+	for event: Dictionary in events:
+		var effect: Dictionary = event["effect"]
+		if effect["kind"] == "surfaceWater":
+			var reaction: Dictionary = effect["reaction"]
+			if int(reaction["steamMg"]) > 0:
+				_queue_steam(event, effect)
+	# Publish after applying the entire frame so event handlers can query the updated view.
+	_apply_live_view()
+	for event: Dictionary in events:
+		fluid_chemistry_event.emit(event)
+	return true
+
+
+## Keep this visual snapshot together with the opaque native snapshot.
+## Fog evolution uses the restored clock and event start times.
+func export_fluid_view_snapshot() -> Dictionary:
+	return {
+		"schema": 1,
+		"cursor": _live_cursor,
+		"causal_id": _live_cause,
+		"time_s": _live_time,
+		"sites": _live_sites.duplicate(true),
+		"plumes": _live_plumes.duplicate(true),
+	}
+
+
+func restore_fluid_view_snapshot(snapshot: Dictionary) -> bool:
+	if not is_instance_valid(_live_root) or not is_instance_valid(_live_source):
+		return false
+	if snapshot.get("schema") != 1 or not (snapshot.get("sites") is Array) or not (snapshot.get("plumes") is Array):
+		return false
+	var cursor := int(snapshot.get("cursor", -1))
+	var time_s := float(snapshot.get("time_s", -1.0))
+	if cursor < 0 or not is_finite(time_s) or time_s < 0.0:
+		return false
+	var response: Variant = JSON.parse_string(_live_source.call("get_fluid_frame_json", cursor))
+	if not (response is Dictionary) or not response.get("ok", false):
+		return false
+	var frame: Dictionary = response["value"]
+	if int(frame["cursor"]) != cursor or int(frame["causalId"]) != int(snapshot.get("causal_id", -1)):
+		return false
+	if frame["sites"] != snapshot["sites"]:
+		return false
+	for plume: Variant in snapshot["plumes"]:
+		if not (plume is Dictionary) or not (plume.get("position") is Array):
+			return false
+		if plume["position"].size() != 3 or not plume.has("event") or not plume.has("mass_mg") or not plume.has("start_s"):
+			return false
+	_live_cursor = cursor
+	_live_cause = int(frame["causalId"])
+	_live_time = time_s
+	_live_sites = frame["sites"]
+	_live_plumes = snapshot["plumes"].duplicate(true)
+	_apply_live_view()
+	return true
+
+
+func _queue_steam(event: Dictionary, effect: Dictionary) -> void:
+	var origin: Array = effect["position"].duplicate()
+	for site: Dictionary in _live_sites:
+		if site["id"] == effect["site"]:
+			origin[1] = site["surfaceYM"]
+			break
+	_live_plumes.append({
+		"event": int(event["cursor"]),
+		"position": origin,
+		"mass_mg": int(effect["reaction"]["steamMg"]),
+		"start_s": _live_time,
+	})
+
+
+func _apply_live_view() -> void:
+	var active_sites: Dictionary = {}
+	for site: Dictionary in _live_sites:
+		var id: String = site["id"]
+		if float(site["liquidMg"]) <= 0.0:
+			continue
+		active_sites[id] = true
+		var patch: MeshInstance3D = _live_patches.get(id)
+		if not is_instance_valid(patch):
+			patch = _create_live_patch(site)
+			_live_patches[id] = patch
+		_update_live_patch(patch, site)
+
+	for id: String in _live_patches.keys():
+		if not active_sites.has(id):
+			var patch: MeshInstance3D = _live_patches[id]
+			if is_instance_valid(patch):
+				patch.free()
+			_live_patches.erase(id)
+
+	var active_events: Dictionary = {}
+	var plumes: Array = []
+	for record: Dictionary in _live_plumes:
+		var age: float = _live_time - float(record["start_s"])
+		if age >= 2.0:
+			continue
+		var key: int = int(record["event"])
+		plumes.append(record)
+		active_events[key] = true
+		var plume: FogVolume = _live_fog.get(key)
+		if not is_instance_valid(plume):
+			plume = FogVolume.new()
+			plume.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+			plume.material = FogMaterial.new()
+			_live_root.add_child(plume)
+			_live_fog[key] = plume
+		var strength := clampf(sqrt(float(record["mass_mg"]) / 50000.0), 0.05, 3.0)
+		var radius := strength * (0.25 + 0.45 * age)
+		plume.size = Vector3(radius, radius * 1.8, radius)
+		plume.position = _live_vector(record["position"]) + Vector3.UP * (radius * 0.5 + age * 0.4)
+		var fog: FogMaterial = plume.material as FogMaterial
+		fog.density = strength * (1.0 - age / 2.0)
+		fog.albedo = Color(0.8, 0.85, 0.87)
+	_live_plumes = plumes
+	for key: int in _live_fog.keys():
+		if not active_events.has(key):
+			var plume: FogVolume = _live_fog[key]
+			if is_instance_valid(plume):
+				plume.free()
+			_live_fog.erase(key)
+
+
+func _create_live_patch(site: Dictionary) -> MeshInstance3D:
+	var geometry := PlaneMesh.new()
+	var extent: Array = site["sizeXz"]
+	geometry.size = Vector2(float(extent[0]), float(extent[1]))
+	geometry.subdivide_width = 3
+	geometry.subdivide_depth = 3
+	var patch := MeshInstance3D.new()
+	patch.mesh = geometry
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.set_meta("fluid_site", site["id"])
+	var material := ShaderMaterial.new()
+	material.shader = load(RIVER_SURFACE_SHADER_PATH) as Shader
+	material.set_shader_parameter("mpm_seam_edge_x", -1.0e8)
+	material.set_shader_parameter("use_bathymetry_domain", true)
+	material.set_shader_parameter("domain_size_xz", geometry.size)
+	patch.material_override = material
+	_live_root.add_child(patch)
+	return patch
+
+
+func _update_live_patch(patch: MeshInstance3D, site: Dictionary) -> void:
+	var material: ShaderMaterial = patch.material_override as ShaderMaterial
+	material.set_shader_parameter("wave_time", _live_time)
+	if patch.get_meta("site_sample", {}) == site:
+		return
+	patch.set_meta("site_sample", site)
+	var origin := _live_vector(site["position"])
+	var depth: float = site["depthM"]
+	patch.position = Vector3(origin.x, float(site["surfaceYM"]), origin.z)
+	var extent: Array = site["sizeXz"]
+	var size := Vector2(float(extent[0]), float(extent[1]))
+	material.set_shader_parameter("domain_origin_xz", Vector2(origin.x, origin.z) - size * 0.5)
+	material.set_shader_parameter("ripple_amplitude", minf(depth * 0.12, 0.025))
+	var velocity: Dictionary = site["velocity"]
+	var speed := Vector2(float(velocity["x"]), float(velocity["z"]))
+	var wetness: float = site["wetness"]
+	var foam: float = site["foam"]
+	_write_live_texel(material, "swe_height_tex", Color(0.0, depth, 0.0, 0.0))
+	_write_live_texel(material, "swe_vel_tex", Color(speed.x, speed.y, 0.0, 0.0))
+	_write_live_texel(material, "bathymetry_depth_tex", Color(depth, origin.y, 0.0, wetness))
+	_write_live_texel(material, "shoreline_foam_tex", Color(0.0, 0.0, foam, 0.0))
+	material.set_shader_parameter("shallow_tint", Color(0.16, 0.56, 0.58).darkened(wetness * 0.2))
+
+
+func _write_live_texel(material: ShaderMaterial, parameter: StringName, value: Color) -> void:
+	var image := Image.create(1, 1, false, Image.FORMAT_RGBAF)
+	image.set_pixel(0, 0, value)
+	var texture: ImageTexture = material.get_shader_parameter(parameter) as ImageTexture
+	if texture == null:
+		material.set_shader_parameter(parameter, ImageTexture.create_from_image(image))
+	else:
+		texture.update(image)
+
+
+static func _live_vector(values: Array) -> Vector3:
+	return Vector3(float(values[0]), float(values[1]), float(values[2]))
