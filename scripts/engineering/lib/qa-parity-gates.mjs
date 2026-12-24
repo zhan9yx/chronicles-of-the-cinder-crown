@@ -835,7 +835,7 @@ export function evaluateArticulatedSeamParity(handle, mod = null, entry = null) 
   }
 
   // Check consecutive spine-chain Z overlap at rest AND under peak idle pitch (+0.22 rad)
-  const chainOrder = ['pelvis', 'torso', 'chest', 'neck_0', 'neck_1', 'head'];
+  const chainOrder = ['pelvis', 'torso', 'chest', 'neck', 'neck_0', 'neck_1', 'head'];
   const presentChain = chainOrder.filter((k) => spineBones.has(k)).map((k) => spineBones.get(k));
   let restSeamGapMeters = 0;
   let idleSeamGapMeters = 0;
