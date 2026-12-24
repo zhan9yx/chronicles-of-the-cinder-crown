@@ -12,6 +12,7 @@
 
 use crate::atomic::AtomicWorld;
 use crate::causal_trace::{CausalTrace, ExplainRecord};
+use crate::character_v2::identity_store::{CharacterIdentityStore, CharacterRecord};
 use crate::chemistry::{ChemistryNode, ChemistryWorld};
 use crate::clock::{Step, Tick, WorldClock};
 use crate::combat::{CombatEngine, CombatMode, CombatantState, SkillDef, WeaponSwingArchetype};
@@ -19,7 +20,7 @@ use crate::daily_jobs::{
     INTERRUPT_ANY_EMERGENCY, INTERRUPT_FROST, INTERRUPT_THREAT, InterruptStack, JobOffer,
     SavedJobOrder,
 };
-use crate::dormant_region::DormantRegionLedger;
+use crate::dormant_region::{DormantRegionLedger, DormantRegionState};
 use crate::ecology_ai::{EcologyContext, EcologyIntent, EcologyPlanner};
 use crate::economy::{DEFAULT_MARKET_REGION_ID, EconomyWorld, MarketGoods};
 use crate::entity::{DiningReceipt, DiningReceiptLog, DiningReplayOutcome, EntityId, TargetRef};
@@ -58,7 +59,10 @@ use crate::rule_pack::{
     RulePackError,
 };
 use crate::rumor::RumorNetwork;
-use crate::session_tx::{Command, Prepared, Principal, Receipt, SessionLifecycle, TxOp};
+use crate::session_tx::{
+    commit_shadow, Command, Prepared, Principal, Receipt, SessionLifecycle, TransactionCommand,
+    TxOp,
+};
 use crate::sim_log::SimLog;
 use crate::status::{
     StackPolicy, StatMod, StatusDefinition, StatusRegistry, StatusStore, TickEffect, VfxCue,
@@ -69,8 +73,8 @@ use crate::taxonomy::{CombatRole, Rank, SubTag, UnitTaxonomy};
 use crate::water_budget::{LiquidKind, WaterBudgetLedger, WaterStore, liters_to_mg};
 use crate::weather_cells::{WeatherCellState, WeatherFrame, WeatherRegion, climate, step_weather_cell};
 use crate::world_delta::{
-    DeltaPatch, Projection, ProjectionPage, RegionDeltaOp, RegionDeltaStore, WorldDeltaLog,
-    validate_public_op,
+    validate_public_op, CatalogContinuity, DeltaPatch, Projection, ProjectionPage, RegionCommit,
+    RegionDeltaOp, RegionDeltaStore, WorldDeltaLog,
 };
 use crate::world_gen::WorldGen;
 use crate::world_life::{
@@ -310,6 +314,8 @@ struct DedupRecord {
     actor_id: String,
     digest: String,
     receipt: Receipt,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin_scope: Option<Scope>,
 }
 
 fn default_running_lifecycle() -> SessionLifecycle {
@@ -659,6 +665,10 @@ struct SeedSessionSnapshotPayload {
     steam_cloud_count: u64,
     #[serde(default)]
     playable_bootstrapped: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog: Option<CatalogContinuity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    character_identity: Option<CharacterIdentityStore>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -864,6 +874,8 @@ pub struct SeedSession {
     pub fire_causal_seq: u64,
     pub steam_cloud_count: u64,
     pub playable_bootstrapped: bool,
+    catalog: Option<CatalogContinuity>,
+    character_identity: Option<CharacterIdentityStore>,
     system_registry: SystemRegistry,
     tx_dedup: BTreeMap<String, DedupRecord>,
     next_auto_cmd_seq: u64,
@@ -948,6 +960,8 @@ impl Clone for SeedSession {
             fire_causal_seq: self.fire_causal_seq,
             steam_cloud_count: self.steam_cloud_count,
             playable_bootstrapped: self.playable_bootstrapped,
+            catalog: self.catalog.clone(),
+            character_identity: self.character_identity.clone(),
             system_registry: default_session_system_registry(),
             tx_dedup: self.tx_dedup.clone(),
             next_auto_cmd_seq: self.next_auto_cmd_seq,
@@ -1037,6 +1051,8 @@ impl SeedSession {
             fire_causal_seq: 0,
             steam_cloud_count: 0,
             playable_bootstrapped: false,
+            catalog: None,
+            character_identity: None,
             system_registry: default_session_system_registry(),
             tx_dedup: BTreeMap::new(),
             next_auto_cmd_seq: 0,
@@ -1624,8 +1640,6 @@ impl SeedSession {
                 false,
             ));
         }
-        let digest = cmd.canonical_digest()?;
-
         // 2. Epoch fence
         if principal.session_epoch != self.scope.epoch || cmd.scope.epoch != self.scope.epoch {
             return Err(Reject::new(
@@ -1640,7 +1654,8 @@ impl SeedSession {
         if cmd.scope.world != self.scope.world
             || cmd.scope.domain != self.scope.domain
             || cmd.scope.floor != self.scope.floor
-            || cmd.scope.region != self.scope.region
+            || (cmd.scope.region != self.scope.region
+                && !self.is_origin_scope(&cmd.command_id, &cmd.scope))
         {
             return Err(Reject::new(
                 RejectCode::ScopeMismatch,
@@ -1684,7 +1699,16 @@ impl SeedSession {
                     false,
                 ));
             }
-            if existing.digest != digest {
+            let prior_scope = existing.origin_scope.clone().unwrap_or_else(|| Scope {
+                epoch: existing.receipt.epoch,
+                ..cmd.scope.clone()
+            });
+            let digest = cmd.digest_at_scope(&prior_scope)?;
+            if existing.digest != digest
+                || cmd.scope.world != prior_scope.world
+                || cmd.scope.domain != prior_scope.domain
+                || cmd.scope.floor != prior_scope.floor
+            {
                 return Err(Reject::new(
                     RejectCode::PayloadConflict,
                     "command.body",
@@ -1719,6 +1743,7 @@ impl SeedSession {
         }
 
         // 7. Read-only command body validation and op staging
+        let digest = cmd.canonical_digest()?;
         let (ops, reservations, events) = self.build_prepared_ops(principal, cmd)?;
 
         Ok(Prepared {
@@ -1764,7 +1789,9 @@ impl SeedSession {
                 false,
             ));
         }
-        if prepared.scope != self.scope {
+        if prepared.scope != self.scope
+            && !self.is_origin_scope(&prepared.command_id, &prepared.scope)
+        {
             return Err(Reject::new(
                 RejectCode::ScopeMismatch,
                 "prepared.scope",
@@ -1833,32 +1860,109 @@ impl SeedSession {
             }
         }
 
-        // Stage into an isolated clone while preserving any custom installed SeedSystems.
+        // Clock stepping runs installed systems with opaque internal state. Keep this a
+        // standalone command, with the same registry as direct stepping.
+        if prepared
+            .ops
+            .iter()
+            .any(|op| op.slice == "clock" && op.kind == "step")
+        {
+            if prepared.ops.len() != 1 {
+                return Err(Reject::new(
+                    RejectCode::InvalidSchema,
+                    "transaction.clock_step",
+                    self.revision,
+                    false,
+                ));
+            }
+            let mut staged = self.clone();
+            staged.system_registry = std::mem::take(&mut self.system_registry);
+            return match staged.apply_prepared(prepared) {
+                Ok(receipt) => {
+                    *self = staged;
+                    Ok(receipt)
+                }
+                Err(err) => {
+                    self.system_registry = staged.system_registry;
+                    Err(err)
+                }
+            };
+        }
+        commit_shadow(
+            self,
+            |staged| staged.apply_prepared(prepared),
+            |live, staged| {
+                staged.system_registry = std::mem::take(&mut live.system_registry);
+            },
+        )
+    }
+
+    fn is_origin_scope(&self, command_id: &str, scope: &Scope) -> bool {
+        scope.world == self.scope.world
+            && scope.domain == self.scope.domain
+            && scope.floor == self.scope.floor
+            && self
+                .tx_dedup
+                .get(command_id)
+                .and_then(|record| record.origin_scope.as_ref())
+                == Some(scope)
+    }
+
+    fn apply_prepared(&mut self, prepared: Prepared) -> Result<Receipt, Reject> {
         let before_rev = self.revision;
-        let mut staged = self.clone();
-        let preserved_registry = std::mem::take(&mut self.system_registry);
-        staged.system_registry = preserved_registry;
+        let next_rev = before_rev.checked_add(1).ok_or_else(|| {
+            Reject::new(
+                RejectCode::Unavailable,
+                "session.revision_exhausted",
+                before_rev,
+                false,
+            )
+        })?;
+        let staged = self;
 
         let mut op_results: Vec<Value> = Vec::with_capacity(prepared.ops.len());
         let mut patches: Vec<DeltaPatch> = Vec::new();
+        let mut region_domains: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut region_patches: BTreeMap<String, Vec<usize>> = BTreeMap::new();
 
         for op in &prepared.ops {
-            match staged.apply_tx_op(op, before_rev) {
-                Ok((result_val, patch_opt)) => {
-                    op_results.push(result_val);
-                    if let Some(patch) = patch_opt {
-                        patches.push(patch);
-                    }
-                }
-                Err(err) => {
-                    // Restore preserved custom system registry on rollback.
-                    self.system_registry = staged.system_registry;
-                    return Err(err);
+            let origin = staged.scope.region.clone();
+            let (result, patch) = staged.apply_tx_op(op, before_rev)?;
+            let target = match op.slice.as_str() {
+                "dormant" | "world_delta" => op
+                    .payload
+                    .get("region_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&origin),
+                _ => &staged.scope.region,
+            };
+            region_domains
+                .entry(target.to_owned())
+                .or_default()
+                .insert(op.slice.clone());
+            if patch.is_some() {
+                region_patches
+                    .entry(target.to_owned())
+                    .or_default()
+                    .push(patches.len());
+            }
+            if op.slice == "travel" && target != origin {
+                region_domains
+                    .entry(origin.clone())
+                    .or_default()
+                    .insert(op.slice.clone());
+                if patch.is_some() {
+                    region_patches
+                        .entry(origin)
+                        .or_default()
+                        .push(patches.len());
                 }
             }
+            op_results.push(result);
+            patches.extend(patch);
         }
 
-        let after_rev = staged.revision.max(before_rev.saturating_add(1));
+        let after_rev = staged.revision.max(next_rev);
         staged.revision = after_rev;
         let now_tick = staged.clock.tick;
 
@@ -1923,19 +2027,29 @@ impl SeedSession {
         );
 
         // Append authoritative causal journal entry to SimLog and CausalTrace.
-        let _ = staged.sim_log.append(
-            now_tick,
-            10,
-            "session_tx",
-            prepared.actor_id.clone(),
-            prepared
-                .events
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "tx_committed".to_string()),
-            Audience::Public,
-            public_payload.clone(),
-        );
+        staged
+            .sim_log
+            .append(
+                now_tick,
+                10,
+                "session_tx",
+                prepared.actor_id.clone(),
+                prepared
+                    .events
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "tx_committed".to_string()),
+                Audience::Public,
+                public_payload.clone(),
+            )
+            .map_err(|_| {
+                Reject::new(
+                    RejectCode::InvalidSchema,
+                    "session.sim_log",
+                    before_rev,
+                    false,
+                )
+            })?;
         let mut score_map = BTreeMap::new();
         score_map.insert("rev".to_string(), after_rev as f32);
         staged.causal_trace.record(
@@ -2001,13 +2115,28 @@ impl SeedSession {
             audience: Audience::Host,
         });
 
-        let delta = match staged.world_deltas.append(after_rev, delta_events, patches) {
-            Ok(d) => d,
-            Err(err) => {
-                self.system_registry = staged.system_registry;
-                return Err(err);
+        let delta = staged
+            .world_deltas
+            .append(after_rev, delta_events, patches)?;
+        let catalog_generation = staged
+            .catalog
+            .as_ref()
+            .map_or(0, |catalog| catalog.catalog_generation);
+        for (region, domains) in region_domains {
+            if !region.is_empty() {
+                staged.region_deltas.record_commit(
+                    &region,
+                    RegionCommit {
+                        revision: after_rev,
+                        tick: now_tick,
+                        world_delta_seq: delta.seq,
+                        catalog_generation,
+                        domains,
+                        patch_indices: region_patches.remove(&region).unwrap_or_default(),
+                    },
+                );
             }
-        };
+        }
 
         let receipt = Receipt {
             id: prepared.command_id.clone(),
@@ -2025,10 +2154,10 @@ impl SeedSession {
                 actor_id: prepared.actor_id,
                 digest: prepared.digest,
                 receipt: receipt.clone(),
+                origin_scope: Some(prepared.scope),
             },
         );
 
-        *self = staged;
         Ok(receipt)
     }
 
@@ -2044,6 +2173,10 @@ impl SeedSession {
             ));
         }
 
+        Self::verified_snapshot(raw_json, self.revision)
+    }
+
+    pub(crate) fn verified_snapshot(raw_json: &str, revision: u64) -> Result<Self, Reject> {
         let candidate = Self::restore_snapshot_json(raw_json).map_err(|err| {
             let path = match err {
                 SeedSessionError::IncompatibleSchemaVersion { .. } => "snapshot.schema_version",
@@ -2053,14 +2186,16 @@ impl SeedSession {
                 SeedSessionError::Serialization(_) => "snapshot.serialization",
                 SeedSessionError::LaunchPolicyViolation { .. } => "snapshot.launch_policy",
             };
-            Reject::new(RejectCode::InvalidSchema, path, self.revision, false)
+            Reject::new(RejectCode::InvalidSchema, path, revision, false)
         })?;
 
-        if !candidate.world_deltas.verify_chain() {
+        if !candidate.world_deltas.verify_chain()
+            || !candidate.region_deltas.verify(&candidate.world_deltas)
+        {
             return Err(Reject::new(
                 RejectCode::InvalidSchema,
                 "snapshot.world_deltas",
-                self.revision,
+                revision,
                 false,
             ));
         }
@@ -2068,7 +2203,7 @@ impl SeedSession {
             return Err(Reject::new(
                 RejectCode::InvalidSchema,
                 "snapshot.sim_log",
-                self.revision,
+                revision,
                 false,
             ));
         }
@@ -3728,6 +3863,17 @@ impl SeedSession {
 
         // Preserve backwards-compatible legacy top-level keys per command kind.
         match canonical_command_kind(&kind) {
+            "world_transaction" => {
+                out.insert(
+                    "results".to_string(),
+                    receipt
+                        .private_payload
+                        .as_ref()
+                        .and_then(|payload| payload.get("results"))
+                        .cloned()
+                        .unwrap_or_default(),
+                );
+            }
             "apply_status" | "trigger_buff" | "record_dining" => {
                 out.insert("outcome".to_string(), first_result.clone());
             }
@@ -3772,6 +3918,74 @@ impl SeedSession {
     ) -> Result<(Vec<TxOp>, Vec<String>, Vec<String>), Reject> {
         let canonical = canonical_command_kind(&cmd.kind);
         match canonical {
+            "world_transaction" => {
+                let commands: Vec<TransactionCommand> =
+                    serde_json::from_value(cmd.body.get("commands").cloned().unwrap_or_default())
+                        .map_err(|_| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.commands",
+                            self.revision,
+                            false,
+                        )
+                    })?;
+                if commands.is_empty()
+                    || commands.iter().any(|command| {
+                        matches!(
+                            canonical_command_kind(&command.kind),
+                            "world_transaction" | "step"
+                        )
+                    })
+                {
+                    return Err(Reject::new(
+                        RejectCode::InvalidSchema,
+                        "body.commands",
+                        self.revision,
+                        false,
+                    ));
+                }
+                let mut ops = Vec::new();
+                let mut reservations = BTreeSet::new();
+                let mut events = Vec::new();
+                for part in commands {
+                    let child = self.prepare(
+                        principal,
+                        &Command {
+                            kind: part.kind,
+                            body: part.body,
+                            ..cmd.clone()
+                        },
+                    )?;
+                    ops.extend(child.ops);
+                    reservations.extend(child.reservations);
+                    events.extend(child.events);
+                }
+                Ok((ops, reservations.into_iter().collect(), events))
+            }
+            "bind_catalog_slots" | "upsert_character_identity" => {
+                if !principal.is_host() {
+                    return Err(Reject::new(
+                        RejectCode::NotAuthorized,
+                        "principal.role",
+                        self.revision,
+                        false,
+                    ));
+                }
+                let slice = if canonical == "bind_catalog_slots" {
+                    "catalog"
+                } else {
+                    "character_identity"
+                };
+                Ok((
+                    vec![TxOp {
+                        slice: slice.into(),
+                        kind: canonical.into(),
+                        payload: cmd.body.clone(),
+                    }],
+                    vec![slice.into()],
+                    vec![canonical.into()],
+                ))
+            }
             "apply_status" | "trigger_buff" => {
                 let entity_id = cmd
                     .body
@@ -4311,6 +4525,79 @@ impl SeedSession {
         before_rev: u64,
     ) -> Result<(Value, Option<DeltaPatch>), Reject> {
         match (op.slice.as_str(), op.kind.as_str()) {
+            ("catalog", "bind_catalog_slots") => {
+                let incoming = serde_json::from_value(op.payload.clone()).map_err(|_| {
+                    Reject::new(RejectCode::InvalidSchema, "body.catalog", before_rev, false)
+                })?;
+                let catalog = self.catalog.get_or_insert_with(CatalogContinuity::default);
+                catalog.advance(incoming).map_err(|err| {
+                    Reject::new(
+                        RejectCode::PayloadConflict,
+                        err.to_string(),
+                        before_rev,
+                        false,
+                    )
+                })?;
+                Ok((
+                    json!({"catalog_generation": catalog.catalog_generation}),
+                    None,
+                ))
+            }
+            ("character_identity", "upsert_character_identity") => {
+                let record: CharacterRecord =
+                    serde_json::from_value(op.payload.clone()).map_err(|_| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.character_record",
+                            before_rev,
+                            false,
+                        )
+                    })?;
+                let store = self.character_identity.get_or_insert_with(|| {
+                    CharacterIdentityStore::new(
+                        "default",
+                        self.world_seed.to_string(),
+                        "2026.12.22-v2",
+                    )
+                });
+                if let Some(old) = store.get(&record.stable_id) {
+                    if (record.appearance_revision < old.appearance_revision
+                        || record.loadout_revision < old.loadout_revision)
+                        || (record.appearance_revision == old.appearance_revision
+                            && record.appearance_recipe != old.appearance_recipe)
+                        || (record.loadout_revision == old.loadout_revision
+                            && record.loadout_state != old.loadout_state)
+                    {
+                        return Err(Reject::new(
+                            RejectCode::StaleRevision,
+                            "body.character_record",
+                            before_rev,
+                            false,
+                        ));
+                    }
+                }
+                let actor_id = record.stable_id.clone();
+                store.upsert_record(record).map_err(|err| {
+                    Reject::new(
+                        RejectCode::InvalidSchema,
+                        err.to_string(),
+                        before_rev,
+                        false,
+                    )
+                })?;
+                let appearance = store
+                    .get(&actor_id)
+                    .expect("record was inserted")
+                    .public_appearance_state(&store.catalog_version);
+                let value = json!(appearance);
+                let patch = DeltaPatch {
+                    domain: "character_identity".into(),
+                    key: actor_id,
+                    value_json: value.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((value, Some(patch)))
+            }
             ("status", "apply_status") => {
                 let entity_id = op
                     .payload
@@ -5162,9 +5449,7 @@ impl SeedSession {
                     m.insert("edit_revision".to_string(), frev);
                 }
             }
-            self.apply_fracture_op(&frac_payload, before_rev)
-                .ok()
-                .map(|(v, _)| v)
+            Some(self.apply_fracture_op(&frac_payload, before_rev)?.0)
         } else {
             None
         };
@@ -7076,16 +7361,50 @@ impl SeedSession {
             .get("district")
             .or_else(|| payload.get("destination"))
             .or_else(|| payload.get("target"))
+            .or_else(|| payload.get("region_id"))
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .ok_or_else(|| {
                 Reject::new(RejectCode::InvalidSchema, "body.district", before_rev, false)
             })?;
+        if let Some(value) = payload.get("region_id") {
+            let target = value
+                .as_str()
+                .map(str::trim)
+                .filter(|region| !region.is_empty())
+                .ok_or_else(|| {
+                    Reject::new(
+                        RejectCode::InvalidSchema,
+                        "body.region_id",
+                        before_rev,
+                        false,
+                    )
+                })?;
+            if target != self.scope.region {
+                let now = self.clock.tick;
+                let mut origin = self
+                    .dormant_regions
+                    .get_region(&self.scope.region)
+                    .cloned()
+                    .unwrap_or_else(|| DormantRegionState::new(&self.scope.region, now));
+                origin.last_active_tick = now;
+                self.dormant_regions.register_region(origin);
+                if let Some(previous) = self.dormant_regions.get_region(target) {
+                    self.dormant_regions.advance_ticks(
+                        target,
+                        now.saturating_sub(previous.last_active_tick),
+                        self.clock.ticks_per_day,
+                    );
+                }
+                self.scope.region = target.to_owned();
+            }
+        }
         self.world_tags
             .insert("active_district".to_string(), district.to_string());
         let val = json!({
             "district": district,
+            "region_id": self.scope.region,
             "tick": self.clock.tick,
         });
         let patch = DeltaPatch {
@@ -7247,6 +7566,15 @@ impl SeedSession {
         Ok((val, None))
     }
 
+    /// Recover the catalog generation and historical slot pins used by this world.
+    pub fn catalog_continuity(&self) -> CatalogContinuity {
+        self.catalog.clone().unwrap_or_default()
+    }
+
+    pub fn character_identity(&self) -> Option<&CharacterIdentityStore> {
+        self.character_identity.as_ref()
+    }
+
     /// Serialize the complete session state into a versioned, CRC32-verified JSON snapshot.
     pub fn snapshot_json(&self) -> Result<String, SeedSessionError> {
         let payload = SeedSessionSnapshotPayload {
@@ -7324,6 +7652,8 @@ impl SeedSession {
             fire_causal_seq: self.fire_causal_seq,
             steam_cloud_count: self.steam_cloud_count,
             playable_bootstrapped: self.playable_bootstrapped,
+            catalog: self.catalog.clone(),
+            character_identity: self.character_identity.clone(),
         };
 
         let digest_crc32 = compute_payload_crc32(&payload)?;
@@ -7341,7 +7671,22 @@ impl SeedSession {
     /// incompatible `schema_version` values, corrupted payload digests, or invalid fluid state.
     pub fn restore_snapshot_json(json: &str) -> Result<Self, SeedSessionError> {
         let envelope = parse_and_verify_envelope(json)?;
-        let p = envelope.payload;
+        let mut p = envelope.payload;
+        if let Some(catalog) = &mut p.catalog {
+            catalog
+                .normalize()
+                .map_err(|err| SeedSessionError::Deserialization(err.to_string()))?;
+        }
+        if let Some(characters) = &p.character_identity {
+            characters
+                .validate_all()
+                .map_err(|err| SeedSessionError::Deserialization(err.to_string()))?;
+            if characters.world_seed != p.world_seed.to_string() {
+                return Err(SeedSessionError::Deserialization(
+                    "character_identity.world_seed".into(),
+                ));
+            }
+        }
         let fluid_ledger = p.fluid_ledger.into_ledger()?;
         let scope = if p.scope.world.is_empty() && p.scope.epoch == 0 {
             Scope::new(
@@ -7438,6 +7783,8 @@ impl SeedSession {
             fire_causal_seq: p.fire_causal_seq,
             steam_cloud_count: p.steam_cloud_count,
             playable_bootstrapped: p.playable_bootstrapped,
+            catalog: p.catalog,
+            character_identity: p.character_identity,
             system_registry: default_session_system_registry(),
             tx_dedup: p.tx_dedup,
             next_auto_cmd_seq: p.next_auto_cmd_seq,
@@ -7726,9 +8073,15 @@ fn compute_payload_crc32(
 }
 
 fn extract_top_level_json_field_bytes<'a>(json: &'a str, target_key: &str) -> Option<&'a [u8]> {
+    raw_object_fields(json)?.get(target_key).copied()
+}
+
+/// Raw top-level values from a syntactically validated JSON object, rejecting repeated keys.
+pub(crate) fn raw_object_fields(json: &str) -> Option<BTreeMap<String, &[u8]>> {
     let bytes = json.as_bytes();
     let len = bytes.len();
     let mut i = 0;
+    let mut fields = BTreeMap::new();
 
     fn skip_ws(b: &[u8], i: &mut usize) {
         while *i < b.len() && matches!(b[*i], b' ' | b'\t' | b'\r' | b'\n') {
@@ -7797,7 +8150,7 @@ fn extract_top_level_json_field_bytes<'a>(json: &'a str, target_key: &str) -> Op
     while i < len {
         skip_ws(bytes, &mut i);
         if bytes.get(i) == Some(&b'}') {
-            return None;
+            return Some(fields);
         }
         let key_start = i;
         let key_end = scan_string_end(bytes, key_start)?;
@@ -7811,8 +8164,8 @@ fn extract_top_level_json_field_bytes<'a>(json: &'a str, target_key: &str) -> Op
         skip_ws(bytes, &mut i);
         let val_start = i;
         let val_end = scan_value_end(bytes, val_start)?;
-        if key_str == target_key {
-            return Some(&bytes[val_start..val_end]);
+        if fields.insert(key_str, &bytes[val_start..val_end]).is_some() {
+            return None;
         }
         i = val_end;
         skip_ws(bytes, &mut i);

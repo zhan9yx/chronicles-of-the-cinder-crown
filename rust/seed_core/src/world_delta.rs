@@ -4,6 +4,7 @@
 
 use crate::event_bus::{Audience, WorldEvent};
 use crate::kernel::{Reject, RejectCode};
+use crate::world_assets::{SlotBindingRecord, SlotBindings};
 use crc32fast::Hasher as Crc32Hasher;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -107,6 +108,88 @@ pub struct ContinuityAnchor {
     pub region_id: String,
     pub revision: u64,
     pub digest: String,
+}
+
+/// Saved M2-10 bindings, sorted by slot key. Catalog upgrades never rewrite a pin.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogContinuity {
+    pub catalog_generation: u32,
+    pub pinned_slots: Vec<SlotBindingRecord>,
+}
+
+impl CatalogContinuity {
+    pub fn from_bindings(bindings: &SlotBindings) -> Result<Self, DeltaError> {
+        let mut catalog = Self {
+            catalog_generation: bindings.catalog_gen(),
+            pinned_slots: bindings
+                .export()
+                .into_iter()
+                .filter(|record| record.pinned)
+                .collect(),
+        };
+        catalog.normalize()?;
+        Ok(catalog)
+    }
+
+    /// Reuse M2-10 alias resolution and reject duplicates before its merge can overwrite them.
+    pub fn normalize(&mut self) -> Result<(), DeltaError> {
+        self.pinned_slots = self.bindings()?.export();
+        Ok(())
+    }
+
+    pub fn bindings(&self) -> Result<SlotBindings, DeltaError> {
+        let mut keys = BTreeSet::new();
+        for pin in &self.pinned_slots {
+            if !pin.pinned
+                || pin.catalog_gen > self.catalog_generation
+                || !keys.insert(&pin.slot_key)
+            {
+                return Err(DeltaError::InvalidField(format!(
+                    "pinned_slots.{}",
+                    pin.slot_key
+                )));
+            }
+        }
+        let mut bindings = SlotBindings::new(self.catalog_generation);
+        bindings
+            .import(self.pinned_slots.clone())
+            .map_err(|err| DeltaError::InvalidField(err.to_string()))?;
+        Ok(bindings)
+    }
+
+    pub fn advance(&mut self, mut incoming: Self) -> Result<(), DeltaError> {
+        incoming.normalize()?;
+        let mut bindings = self.bindings()?;
+        if incoming.catalog_generation < bindings.catalog_gen() {
+            return Err(DeltaError::InvalidField("catalog_generation".into()));
+        }
+        for pin in &incoming.pinned_slots {
+            if bindings.get(&pin.slot_key).is_some_and(|old| old != pin) {
+                return Err(DeltaError::InvalidField(format!(
+                    "pinned_slots.{}",
+                    pin.slot_key
+                )));
+            }
+        }
+        bindings.set_catalog_gen(incoming.catalog_generation);
+        bindings
+            .import(incoming.pinned_slots)
+            .map_err(|err| DeltaError::InvalidField(err.to_string()))?;
+        *self = Self::from_bindings(&bindings)?;
+        Ok(())
+    }
+}
+
+/// A compact per-region index into the authoritative transaction and delta log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionCommit {
+    pub revision: u64,
+    pub tick: u64,
+    pub world_delta_seq: u64,
+    pub catalog_generation: u32,
+    pub domains: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patch_indices: Vec<usize>,
 }
 
 /// Audience-scoped state patch recorded inside a `WorldDelta`.
@@ -296,23 +379,34 @@ impl WorldDeltaLog {
     /// Verify that every stored `WorldDelta` links cleanly from `GENESIS_DELTA_HASH`
     /// and matches its canonical hash.
     pub fn verify_chain(&self) -> bool {
+        if self.min_retained_seq > self.last_seq {
+            return false;
+        }
         let mut expected_prev = GENESIS_DELTA_HASH.to_string();
+        let mut expected_seq = self.min_retained_seq;
+        let mut last_rev = 0;
         for (idx, delta) in self.deltas.iter().enumerate() {
             if idx == 0 && self.min_retained_seq > 0 {
                 expected_prev = delta.prev_hash.clone();
             }
-            if delta.prev_hash != expected_prev {
+            let Some(next_seq) = expected_seq.checked_add(1) else {
+                return false;
+            };
+            if delta.prev_hash != expected_prev || delta.seq != next_seq || delta.rev < last_rev {
                 return false;
             }
             if !delta.verify_hash() {
                 return false;
             }
             expected_prev = delta.hash.clone();
+            expected_seq = next_seq;
+            last_rev = delta.rev;
         }
         if let Some(last) = self.deltas.last() {
-            last.hash == self.last_hash && last.seq == self.last_seq
+            last.hash == self.last_hash && last.seq == self.last_seq && last.rev == self.latest_rev
         } else {
-            self.last_hash == GENESIS_DELTA_HASH && self.last_seq == 0
+            self.last_seq == self.min_retained_seq
+                && (self.last_seq != 0 || self.last_hash == GENESIS_DELTA_HASH)
         }
     }
 
@@ -347,6 +441,11 @@ impl WorldDeltaLog {
 
     pub fn deltas(&self) -> &[WorldDelta] {
         &self.deltas
+    }
+
+    fn retained_delta(&self, seq: u64) -> Option<&WorldDelta> {
+        let index = seq.checked_sub(self.min_retained_seq)?.checked_sub(1)?;
+        self.deltas.get(usize::try_from(index).ok()?)
     }
 }
 
@@ -610,6 +709,8 @@ struct RegionLedger {
 struct StoreSnapshot {
     regions: BTreeMap<String, RegionLedger>,
     seen_op_ids: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    commits: BTreeMap<String, Vec<RegionCommit>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -625,6 +726,8 @@ pub struct RegionDeltaStore {
     seen_op_ids: BTreeSet<String>,
     next_savepoint_id: usize,
     savepoints: Vec<SavepointRecord>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    commits: BTreeMap<String, Vec<RegionCommit>>,
 }
 
 impl RegionDeltaStore {
@@ -635,7 +738,123 @@ impl RegionDeltaStore {
             seen_op_ids: BTreeSet::new(),
             next_savepoint_id: 1,
             savepoints: Vec::new(),
+            commits: BTreeMap::new(),
         }
+    }
+
+    /// Apply an unordered set of independent region operations in canonical region/sequence order.
+    pub fn append_ops(
+        &mut self,
+        mut ops: Vec<RegionDeltaOp>,
+    ) -> Result<Vec<ContinuityAnchor>, DeltaError> {
+        ops.sort_by(|a, b| (&a.region_id, a.seq, &a.op_id).cmp(&(&b.region_id, b.seq, &b.op_id)));
+        let mut staged = self.clone();
+        let mut anchors = BTreeMap::new();
+        for op in ops {
+            let anchor = staged.append_op(op)?;
+            anchors.insert(anchor.region_id.clone(), anchor);
+        }
+        *self = staged;
+        Ok(anchors.into_values().collect())
+    }
+
+    pub(crate) fn record_commit(&mut self, region: &str, commit: RegionCommit) {
+        self.commits
+            .entry(region.to_owned())
+            .or_default()
+            .push(commit);
+    }
+
+    /// Locate transaction deltas committed since the region's acknowledged revision.
+    pub fn commits_since(&self, region: &str, revision: u64) -> &[RegionCommit] {
+        let entries = self
+            .commits
+            .get(region)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        &entries[entries.partition_point(|entry| entry.revision <= revision)..]
+    }
+
+    /// Reconcile an unloaded region from the retained, audience-filtered patch stream.
+    /// A compacted cursor requires the caller to install a fresh world snapshot.
+    pub fn reconcile(
+        &self,
+        log: &WorldDeltaLog,
+        region: &str,
+        revision: u64,
+        who: &Audience,
+    ) -> Result<Vec<(RegionCommit, Vec<DeltaPatch>)>, Reject> {
+        self.commits_since(region, revision)
+            .iter()
+            .map(|entry| {
+                let delta = log.retained_delta(entry.world_delta_seq).ok_or_else(|| {
+                    Reject::new(
+                        RejectCode::ResyncRequired,
+                        "region.checkpoint_required",
+                        log.latest_rev(),
+                        false,
+                    )
+                })?;
+                let patches = entry
+                    .patch_indices
+                    .iter()
+                    .filter_map(|index| delta.patches.get(*index))
+                    .filter(|patch| &patch.audience == who || patch.audience == Audience::Public)
+                    .cloned()
+                    .collect();
+                let mut public_entry = entry.clone();
+                public_entry.patch_indices.clear();
+                Ok((public_entry, patches))
+            })
+            .collect()
+    }
+
+    pub(crate) fn verify(&self, log: &WorldDeltaLog) -> bool {
+        let mut seen = BTreeSet::new();
+        for (region, ledger) in &self.regions {
+            let mut digest = initial_region_digest(region);
+            let mut last_seq = None;
+            for (index, op) in ledger.ops.iter().enumerate() {
+                if &op.region_id != region
+                    || !seen.insert(op.op_id.clone())
+                    || last_seq.is_some_and(|seq| seq >= op.seq)
+                    || validate_public_op(op).is_err()
+                {
+                    return false;
+                }
+                last_seq = Some(op.seq);
+                digest = compute_next_digest(&digest, index as u64 + 1, op);
+            }
+            if last_seq.is_none()
+                || &ledger.anchor.region_id != region
+                || ledger.anchor.revision != ledger.ops.len() as u64
+                || ledger.anchor.digest != digest
+            {
+                return false;
+            }
+        }
+        seen == self.seen_op_ids
+            && self.commits.iter().all(|(region, entries)| {
+                !region.is_empty()
+                    && entries.windows(2).all(|pair| {
+                        pair[0].revision < pair[1].revision
+                            && pair[0].world_delta_seq < pair[1].world_delta_seq
+                    })
+                    && entries.iter().all(|entry| {
+                        entry.world_delta_seq > 0
+                            && entry.world_delta_seq <= log.last_seq()
+                            && (entry.world_delta_seq <= log.min_retained_seq
+                                || log
+                                    .retained_delta(entry.world_delta_seq)
+                                    .is_some_and(|delta| {
+                                        delta.rev == entry.revision
+                                            && entry
+                                                .patch_indices
+                                                .iter()
+                                                .all(|index| *index < delta.patches.len())
+                                    }))
+                    })
+            })
     }
 
     /// Validates and appends a public delta operation, returning the updated
@@ -743,6 +962,7 @@ impl RegionDeltaStore {
         let snapshot = StoreSnapshot {
             regions: self.regions.clone(),
             seen_op_ids: self.seen_op_ids.clone(),
+            commits: self.commits.clone(),
         };
         self.savepoints.push(SavepointRecord { id, snapshot });
         id
@@ -766,6 +986,7 @@ impl RegionDeltaStore {
         };
         self.regions = record.snapshot.regions;
         self.seen_op_ids = record.snapshot.seen_op_ids;
+        self.commits = record.snapshot.commits;
         Ok(())
     }
 

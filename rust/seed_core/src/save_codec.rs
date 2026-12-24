@@ -8,6 +8,8 @@
 //!   version header check, FNV-1a 64-bit checksum, and SHA-256 digest verification.
 //! - Pure-Rust SHA-256, FNV-1a, and Base64 with zero external crypto deps in pure safe Rust.
 
+use crate::seed_session::{raw_object_fields, SeedSession, SEED_SNAPSHOT_SCHEMA_VERSION};
+use crate::world_delta::CatalogContinuity;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -86,6 +88,128 @@ pub struct NativeSaveDocument {
     pub unknown_fields: BTreeMap<String, Value>,
 }
 
+const CONTINUITY_FIELD: &str = "continuity";
+const SESSION_FIELD: &str = "session_snapshot_json";
+
+/// Seed and catalog metadata sealed by the SEED4 payload digest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveContinuity {
+    pub world_seed: u64,
+    #[serde(flatten)]
+    pub catalog: CatalogContinuity,
+}
+
+impl NativeSaveDocument {
+    pub fn set_continuity(&mut self, mut continuity: SaveContinuity) -> Result<(), SaveCodecError> {
+        continuity
+            .catalog
+            .normalize()
+            .map_err(|err| SaveCodecError::InvalidState(err.to_string()))?;
+        self.world_instance.insert(
+            CONTINUITY_FIELD.into(),
+            serde_json::to_value(continuity)
+                .map_err(|err| SaveCodecError::SerializeError(err.to_string()))?,
+        );
+        Ok(())
+    }
+
+    pub fn continuity(&self) -> Result<Option<SaveContinuity>, SaveCodecError> {
+        self.world_instance
+            .get(CONTINUITY_FIELD)
+            .map(|value| {
+                let continuity: SaveContinuity = serde_json::from_value(value.clone())
+                    .map_err(|err| SaveCodecError::InvalidState(err.to_string()))?;
+                let mut normalized = continuity.catalog.clone();
+                normalized
+                    .normalize()
+                    .map_err(|err| SaveCodecError::InvalidState(err.to_string()))?;
+                if normalized != continuity.catalog {
+                    return Err(SaveCodecError::InvalidState(
+                        "noncanonical pinned slot table".into(),
+                    ));
+                }
+                Ok(continuity)
+            })
+            .transpose()
+    }
+
+    pub fn session_snapshot_json(&self) -> Option<&str> {
+        self.world_instance
+            .get(SESSION_FIELD)
+            .and_then(Value::as_str)
+    }
+
+    pub fn desktop_quicksave_json(&self) -> Option<&str> {
+        self.unknown_fields
+            .get("desktop_quicksave_json")
+            .and_then(Value::as_str)
+    }
+
+    /// Verify the embedded authoritative session and bind it to the sealed metadata.
+    pub fn restore_session(&self) -> Result<SeedSession, SaveCodecError> {
+        let snapshot = self
+            .session_snapshot_json()
+            .ok_or(SaveCodecError::MissingField(SESSION_FIELD))?;
+        if self.source_magic == "seed_session_json" {
+            let actual = sha256_hex(snapshot.as_bytes());
+            if actual != self.source_sha256 {
+                return Err(SaveCodecError::Sha256Mismatch {
+                    expected: self.source_sha256.clone(),
+                    actual,
+                });
+            }
+        }
+        let session = SeedSession::verified_snapshot(snapshot, 0)
+            .map_err(|err| SaveCodecError::InvalidState(err.to_string()))?;
+        require_closed_region_savepoints(&session)?;
+        let expected = SaveContinuity {
+            world_seed: session.world_seed,
+            catalog: session.catalog_continuity(),
+        };
+        if self.continuity()? != Some(expected) {
+            return Err(SaveCodecError::InvalidState(
+                "session and save continuity metadata disagree".into(),
+            ));
+        }
+        Ok(session)
+    }
+}
+
+/// Validate legacy session JSON and seal it as the authoritative SEED4 world slice.
+pub fn encode_session_snapshot(save_id: &str, snapshot: &str) -> Result<Vec<u8>, SaveCodecError> {
+    let session = SeedSession::verified_snapshot(snapshot, 0)
+        .map_err(|err| SaveCodecError::InvalidState(err.to_string()))?;
+    require_closed_region_savepoints(&session)?;
+    let snapshot = session
+        .snapshot_json()
+        .map_err(|err| SaveCodecError::SerializeError(err.to_string()))?;
+    let mut doc = NativeSaveDocument {
+        schema_version: NATIVE_SCHEMA_VERSION,
+        save_id: save_id.into(),
+        source_schema_version: SEED_SNAPSHOT_SCHEMA_VERSION,
+        source_magic: "seed_session_json".into(),
+        source_sha256: sha256_hex(snapshot.as_bytes()),
+        passport: BTreeMap::new(),
+        world_instance: BTreeMap::from([(SESSION_FIELD.into(), Value::String(snapshot))]),
+        extensions: BTreeMap::new(),
+        unknown_fields: BTreeMap::new(),
+    };
+    doc.set_continuity(SaveContinuity {
+        world_seed: session.world_seed,
+        catalog: session.catalog_continuity(),
+    })?;
+    encode_native(&doc)
+}
+
+fn require_closed_region_savepoints(session: &SeedSession) -> Result<(), SaveCodecError> {
+    if session.region_deltas.active_savepoint_count() != 0 {
+        return Err(SaveCodecError::InvalidState(
+            "uncommitted region savepoint".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Codec errors for legacy and native save encoding/decoding.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum SaveCodecError {
@@ -113,6 +237,84 @@ pub enum SaveCodecError {
     MissingField(&'static str),
     #[error("serialization error: {0}")]
     SerializeError(String),
+    #[error("invalid save state: {0}")]
+    InvalidState(String),
+}
+
+/// Reconstruct the bytes covered by the desktop writer's checksum without changing
+/// its string escapes or floating-point representation. The writer sorts keys.
+fn desktop_digest_bytes(text: &str) -> Result<Vec<u8>, SaveCodecError> {
+    let fields = raw_object_fields(text)
+        .ok_or_else(|| SaveCodecError::InvalidJson("repeated or invalid quicksave field".into()))?;
+    let mut bytes = vec![b'{'];
+    for (key, value) in fields {
+        if matches!(key.as_str(), "payload_sha256" | "saved_at_unix") {
+            continue;
+        }
+        if bytes.len() > 1 {
+            bytes.push(b',');
+        }
+        serde_json::to_writer(&mut bytes, &key)
+            .map_err(|err| SaveCodecError::SerializeError(err.to_string()))?;
+        bytes.push(b':');
+        bytes.extend_from_slice(value);
+    }
+    bytes.push(b'}');
+    Ok(bytes)
+}
+
+/// Verify the shared desktop v0.5 through v0.7 quicksave envelope (schema 1 or 2).
+/// `legacy_payloads` allows Godot to reproduce its pre-canonical writer's numeric formatting.
+pub fn decode_desktop_quicksave(
+    bytes: &[u8],
+    legacy_payloads: impl FnOnce(&Map<String, Value>) -> Vec<Vec<u8>>,
+) -> Result<Map<String, Value>, SaveCodecError> {
+    let text = std::str::from_utf8(bytes).map_err(|_| SaveCodecError::InvalidUtf8)?;
+    let mut body: Map<String, Value> =
+        serde_json::from_str(text).map_err(|err| SaveCodecError::InvalidJson(err.to_string()))?;
+    if !matches!(
+        body.get("schema_version").and_then(Value::as_u64),
+        Some(1 | 2)
+    ) || body.get("digest_version").and_then(Value::as_u64) != Some(2)
+    {
+        return Err(SaveCodecError::InvalidState(
+            "unsupported desktop save or digest version".into(),
+        ));
+    }
+    let expected = body
+        .remove("payload_sha256")
+        .and_then(|v| v.as_str().map(str::to_ascii_lowercase))
+        .ok_or(SaveCodecError::MissingField("payload_sha256"))?;
+    let timestamp = body.remove("saved_at_unix");
+    let actual = sha256_hex(&desktop_digest_bytes(text)?);
+    if actual != expected
+        && !legacy_payloads(&body)
+            .iter()
+            .any(|payload| sha256_hex(payload) == expected)
+    {
+        return Err(SaveCodecError::Sha256Mismatch { expected, actual });
+    }
+    if let Some(snapshot) = body.get("runtime_snapshot_json") {
+        let snapshot = snapshot
+            .as_str()
+            .ok_or(SaveCodecError::InvalidState("runtime_snapshot_json".into()))?;
+        let expected = body
+            .get("runtime_snapshot_sha256")
+            .and_then(Value::as_str)
+            .ok_or(SaveCodecError::MissingField("runtime_snapshot_sha256"))?;
+        let actual = sha256_hex(snapshot.as_bytes());
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(SaveCodecError::Sha256Mismatch {
+                expected: expected.into(),
+                actual,
+            });
+        }
+    }
+    body.insert("payload_sha256".into(), Value::String(expected));
+    if let Some(timestamp) = timestamp {
+        body.insert("saved_at_unix".into(), timestamp);
+    }
+    Ok(body)
 }
 
 /// Deterministic 64-bit FNV-1a hash.
