@@ -1,0 +1,4821 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "assetId": "c10_alp_blue_ice_crevasse_drift",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "snowdrift_crevasse",
+        "previewBoundsM": [
+          3.9,
+          2.6,
+          3.8
+        ],
+        "rationale": "Tie the blue ice seam into a local drift without cutting a second glacier."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "cliff_pine",
+        "previewBoundsM": [
+          4.25,
+          4.95,
+          3.25
+        ],
+        "rationale": "Root the leaning pine at an exposed cliff lip."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "tower_fir",
+        "previewBoundsM": [
+          3.8,
+          7.25,
+          3.85
+        ],
+        "rationale": "Preserve the snow-laden crown of one mature fir."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "hoarfrost_pine",
+        "previewBoundsM": [
+          4.45,
+          5.3,
+          3.85
+        ],
+        "rationale": "Space the rime-coated needles among snowline pines."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_hotspring_steam_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "hotspring_pool",
+        "previewBoundsM": [
+          6.6,
+          3.45,
+          6.3
+        ],
+        "rationale": "Recess a single travertine pool into the geothermal slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_alp_icicle_draped_pillar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "icicle_pillar",
+        "previewBoundsM": [
+          3.65,
+          6.45,
+          3.7
+        ],
+        "rationale": "Seat this icicle-covered pillar against a frost crag."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_alp_icicle_snag_old_fir",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "icicle_fir",
+        "previewBoundsM": [
+          4.5,
+          4.9,
+          4.4
+        ],
+        "rationale": "Scatter individual old fir snags below the snowline."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_ridge_lightning_pine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "lightning_pine",
+        "previewBoundsM": [
+          5.15,
+          5.3,
+          4.1
+        ],
+        "rationale": "Anchor a lightning-struck pine on an exposed ridge."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_rime_silver_spruce",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "silver_spruce",
+        "previewBoundsM": [
+          4.55,
+          6.2,
+          4.55
+        ],
+        "rationale": "Allow clearance around the frosted spruce crown."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "ironthorn_cypress",
+        "previewBoundsM": [
+          4.55,
+          5.9,
+          4.5
+        ],
+        "rationale": "Root this cypress at the cold forest margin."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_sulfur_warm_mud_spring",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "sulfur_spring",
+        "previewBoundsM": [
+          6.75,
+          1.7,
+          6.35
+        ],
+        "rationale": "Inset the mud spring lip at a mineral vent."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "twin_black_pine",
+        "previewBoundsM": [
+          5.5,
+          8.1,
+          5.55
+        ],
+        "rationale": "Keep the paired trunks on one shared root patch."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_wind_twisted_ermans_birch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "timberline_birch",
+        "previewBoundsM": [
+          5.7,
+          6.95,
+          5
+        ],
+        "rationale": "Group wind-pruned birches on thin timberline soils."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_alp_windbent_slant_larch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_alpine_snow_and_highland_flora",
+        "sourceTag": "slant_larch",
+        "previewBoundsM": [
+          5.65,
+          6,
+          5.45
+        ],
+        "rationale": "Align each leaning larch with the exposed treeline."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_cst_barnacle_shell_reef",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "barnacle_reef",
+        "previewBoundsM": [
+          6.7,
+          2.35,
+          6.25
+        ],
+        "rationale": "Colonize a rock patch within the intertidal band."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_cst_breakwater_wave_blocks",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "breakwater",
+        "previewBoundsM": [
+          7.4,
+          2.55,
+          6.25
+        ],
+        "rationale": "Align individual wave blocks along an existing seawall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_brine_lift_windwheel",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "windwheel",
+        "previewBoundsM": [
+          4.32,
+          4.88,
+          3.36
+        ],
+        "rationale": "Reserve blade clearance beside the saltworks intake."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_brine_settling_basin",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "settling_basin",
+        "previewBoundsM": [
+          4.48,
+          1.96,
+          3.92
+        ],
+        "rationale": "Fit the settling basin to the brine works outlet."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_chain_bell_channel_buoy",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "bell_buoy",
+        "previewBoundsM": [
+          3.25,
+          4.55,
+          3.3
+        ],
+        "rationale": "Mark a navigable channel with a single buoy."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_cobblestone_sea_dike",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "sea_dike",
+        "previewBoundsM": [
+          6.8,
+          2.65,
+          4.6
+        ],
+        "rationale": "Join a short retaining wall to the saltmarsh bank."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_driftwood_plank_jetty",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "jetty",
+        "previewBoundsM": [
+          6.8,
+          3.5,
+          4.2
+        ],
+        "rationale": "Connect the pier deck to an existing shore landing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_fishing_net_dryrack",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "net_rack",
+        "previewBoundsM": [
+          5.7,
+          3.85,
+          3.85
+        ],
+        "rationale": "Place drying frames on firm ground above the strand."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_kelp_laver_reefbed",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "kelp_bed",
+        "previewBoundsM": [
+          6.4,
+          2.75,
+          5.8
+        ],
+        "rationale": "Spread kelp across suitable shallow reef substrate."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_cst_mangrove_stilted_grove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "mangrove",
+        "previewBoundsM": [
+          5.45,
+          4.25,
+          5.45
+        ],
+        "rationale": "Root the stilted grove along a tidal marsh margin."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_cst_pitch_hull_careen_cradle",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "careen_cradle",
+        "previewBoundsM": [
+          5.5,
+          2,
+          5.55
+        ],
+        "rationale": "Seat the repair cradle on the boatyard slip."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_reef_stone_beacon_post",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "stone_beacon",
+        "previewBoundsM": [
+          5.2,
+          5.2,
+          5.15
+        ],
+        "rationale": "Place a navigation light on a surveyed reef crest."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_saltworker_thatch_shade",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "thatch_shade",
+        "previewBoundsM": [
+          5.2,
+          3.5,
+          5.15
+        ],
+        "rationale": "Keep the worker shelter beside a saltpan path."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_shoal_coral_shingle",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "shingle",
+        "previewBoundsM": [
+          7.05,
+          1.2,
+          6.2
+        ],
+        "rationale": "Blend a thin coral rubble strip into the shoal."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_cst_stepped_brine_saltpan",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "saltpan",
+        "previewBoundsM": [
+          6.35,
+          1.55,
+          5.65
+        ],
+        "rationale": "Fit stepped evaporation cells into the coastal works."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_stranded_whalebone_dune",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "whalebone",
+        "previewBoundsM": [
+          7.15,
+          4.45,
+          5.4
+        ],
+        "rationale": "Embed the exposed whale skeleton in an existing dune."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_cst_tidal_starfish_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "tidepool",
+        "previewBoundsM": [
+          6.85,
+          1.1,
+          6.35
+        ],
+        "rationale": "Recess a starfish pocket at the local low-tide line."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_cst_wave_carved_seastack",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "seastack",
+        "previewBoundsM": [
+          2.85,
+          4.5,
+          2.65
+        ],
+        "rationale": "Carve a sea stack above a broad wave-cut shelf."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          36,
+          110
+        ]
+      },
+      "features": [
+        "sea_cliffs",
+        "headlands",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "marine_sandstone",
+      "ecologyProfile": "tidal_reef_bay"
+    },
+    {
+      "assetId": "c10_cst_whitesand_conch_bank",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "conch_shells",
+        "previewBoundsM": [
+          3.1,
+          1.1,
+          2.85
+        ],
+        "rationale": "Blend a shell strand into the white sand foreshore."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_cst_windbent_coastal_palm",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+        "sourceTag": "palm_tree",
+        "previewBoundsM": [
+          3.65,
+          4.3,
+          2.2
+        ],
+        "rationale": "Root a wind-bent palm above the southern tide line."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_dsv_basalt_hex_column_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "basalt_columns",
+        "previewBoundsM": [
+          3.1,
+          3.95,
+          3.2
+        ],
+        "rationale": "Embed a group of jointed pillars in a cooled basalt field."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_dsv_bubbling_ash_mud_pot",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "mud_pot",
+        "previewBoundsM": [
+          5.8,
+          2,
+          5.6
+        ],
+        "rationale": "Shape one bubbling mud vent within an ash field."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_cooled_ropy_pahoehoe_crust",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "pahoehoe",
+        "previewBoundsM": [
+          6.3,
+          1.45,
+          5.75
+        ],
+        "rationale": "Blend rope-textured crust into a cooled lava surface."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_dry_canyon_gravel_wash",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "dry_wash",
+        "previewBoundsM": [
+          6.75,
+          2.85,
+          5
+        ],
+        "rationale": "Incise a branching dry wash between gravel benches."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          80,
+          360
+        ]
+      },
+      "features": [
+        "canyon",
+        "tributaries",
+        "strata"
+      ],
+      "materialProfile": "ferric_gravel",
+      "ecologyProfile": "redrock_canyon"
+    },
+    {
+      "assetId": "c10_dsv_ember_fissure_scoria_rock",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "scoria",
+        "previewBoundsM": [
+          5.45,
+          3.85,
+          5
+        ],
+        "rationale": "Key a fissured scoria boulder into the volcanic slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_dsv_lava_cavern_collapsed_skylight",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "lava_skylight",
+        "previewBoundsM": [
+          5.45,
+          3.8,
+          5.45
+        ],
+        "rationale": "Form the collapsed roof depression along a former lava flow."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          45,
+          160
+        ]
+      },
+      "features": [
+        "caldera",
+        "lava_flow"
+      ],
+      "materialProfile": "vesicular_basalt",
+      "ecologyProfile": "lava_tubes"
+    },
+    {
+      "assetId": "c10_dsv_layered_sandstone_hoodoo",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "hoodoo",
+        "previewBoundsM": [
+          4.55,
+          5.25,
+          4.5
+        ],
+        "rationale": "Root a single mushroom-shaped hoodoo in the sandstone bed."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_dsv_oasis_clear_stone_fount",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "stone_fount",
+        "previewBoundsM": [
+          5.15,
+          3.15,
+          5.25
+        ],
+        "rationale": "Inset a small source lip into the oasis spring bed."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_oasis_reed_water_pond",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "reed_pond",
+        "previewBoundsM": [
+          5.95,
+          3.8,
+          5.05
+        ],
+        "rationale": "Grade a reed-fringed pond margin within the oasis."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_ochre_stepped_mesa_rock",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "stepped_mesa",
+        "previewBoundsM": [
+          6.85,
+          5.1,
+          5.95
+        ],
+        "rationale": "Step the mesa sides along exposed sediment bands."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          90,
+          310
+        ]
+      },
+      "features": [
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "ochre_sandstone",
+      "ecologyProfile": "redrock_canyon"
+    },
+    {
+      "assetId": "c10_dsv_redrock_natural_arch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "natural_arch",
+        "previewBoundsM": [
+          7.5,
+          6.15,
+          4.75
+        ],
+        "rationale": "Cut the supporting gorge at the future arch crossing."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          48,
+          150
+        ]
+      },
+      "features": [
+        "canyon",
+        "strata"
+      ],
+      "materialProfile": "red_sandstone",
+      "ecologyProfile": "yardang_scrub"
+    },
+    {
+      "assetId": "c10_dsv_redrock_slot_skyline",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "slot_canyon",
+        "previewBoundsM": [
+          6.75,
+          6.1,
+          6.5
+        ],
+        "rationale": "Incise the narrow ravine through layered red rock."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          150,
+          580
+        ]
+      },
+      "features": [
+        "canyon",
+        "tributaries",
+        "strata"
+      ],
+      "materialProfile": "red_sandstone",
+      "ecologyProfile": "redrock_canyon"
+    },
+    {
+      "assetId": "c10_dsv_rippled_sand_dune_crest",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "dune_crest",
+        "previewBoundsM": [
+          7.2,
+          3.2,
+          6.1
+        ],
+        "rationale": "Blend a rippled ridge into an existing sand dune."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_rust_banded_strata_wall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "strata_wall",
+        "previewBoundsM": [
+          3.9,
+          3,
+          2.3
+        ],
+        "rationale": "Set the exposed rusty rock face into a canyon wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_dsv_sulfur_crystal_fumarole",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "fumarole",
+        "previewBoundsM": [
+          3.05,
+          2.4,
+          2.9
+        ],
+        "rationale": "Recess a single sulfur chimney in the vent apron."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_dsv_weathered_sandstone_butte",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+        "sourceTag": "butte_spire",
+        "previewBoundsM": [
+          3.15,
+          4.45,
+          2.85
+        ],
+        "rationale": "Isolate a resistant sandstone cap above eroded slopes."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          50,
+          140
+        ]
+      },
+      "features": [
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "weathered_sandstone",
+      "ecologyProfile": "yardang_scrub"
+    },
+    {
+      "assetId": "c10_run_abandoned_minecart_track",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "minecart_track",
+        "previewBoundsM": [
+          4,
+          1.55,
+          4.1
+        ],
+        "rationale": "Align a broken rail segment with a collapsed adit."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_ancient_aqueduct_pier",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "aqueduct_pier",
+        "previewBoundsM": [
+          4.2,
+          4.45,
+          3.5
+        ],
+        "rationale": "Place one surviving pier on the old aqueduct line."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_ancient_theater_tiers",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "stepped_tiers",
+        "previewBoundsM": [
+          4.3,
+          1.55,
+          3.9
+        ],
+        "rationale": "Retain the tread heights of ruined theater seats."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_broken_checker_pavement",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "checker_pavement",
+        "previewBoundsM": [
+          4,
+          0.75,
+          4
+        ],
+        "rationale": "Blend damaged checker tiles into the courtyard grade."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_run_broken_pillar_colonnade",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "colonnade",
+        "previewBoundsM": [
+          6.25,
+          5,
+          4.75
+        ],
+        "rationale": "Preserve the spacing of the broken ivy-covered columns."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_coastal_beacon_stump",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "coastal_beacon",
+        "previewBoundsM": [
+          4.9,
+          4.65,
+          5.05
+        ],
+        "rationale": "Anchor the ruined beacon to an existing cliff."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_cracked_mosaic_court",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "mosaic_court",
+        "previewBoundsM": [
+          6,
+          2.9,
+          6.2
+        ],
+        "rationale": "Set the surviving mosaic flush with the ruined court."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_run_fallen_sword_obelisk",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "fallen_obelisk",
+        "previewBoundsM": [
+          6.7,
+          5.15,
+          6.7
+        ],
+        "rationale": "Partially bury the fallen sword relief in soil."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_giant_sundial_monolith_arc",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "giant_sundial",
+        "previewBoundsM": [
+          5.45,
+          4.5,
+          5.45
+        ],
+        "rationale": "Orient the gnomon and stone arc as one instrument."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_half_sunken_stone_gate",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "sunken_gate",
+        "previewBoundsM": [
+          5.25,
+          3.6,
+          5.2
+        ],
+        "rationale": "Set the gate threshold below the marsh edge."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_headless_shield_colossus",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "stone_colossus",
+        "previewBoundsM": [
+          4.55,
+          5.25,
+          4.65
+        ],
+        "rationale": "Embed the base of one headless guardian statue."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_mossy_sacred_altar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "sacred_altar",
+        "previewBoundsM": [
+          4.8,
+          3.25,
+          4.75
+        ],
+        "rationale": "Level the mossy ritual platform in a forest clearing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_weathered_relief_wall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "relief_wall",
+        "previewBoundsM": [
+          7.55,
+          5.15,
+          3.65
+        ],
+        "rationale": "Anchor a surviving mural panel along the ruin wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_run_winged_lion_guardian",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_ancient_ruins_and_shrines",
+        "sourceTag": "winged_lion",
+        "previewBoundsM": [
+          4.85,
+          5.95,
+          5.65
+        ],
+        "rationale": "Seat the guardian on its sandstone plinth."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_amber_resin_outcrop",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "fossil_amber",
+        "previewBoundsM": [
+          2.7,
+          2.85,
+          2.4
+        ],
+        "rationale": "Expose a resin-bearing block in a shale seam."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_amethyst_slant_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "amethyst_cluster",
+        "previewBoundsM": [
+          5.35,
+          5.75,
+          5.15
+        ],
+        "rationale": "Fit the inclined prisms to the cave floor."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_fluorite_hex_prism",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "hex_prism",
+        "previewBoundsM": [
+          4.9,
+          5.65,
+          4.95
+        ],
+        "rationale": "Anchor a fluorite crystal to the mineral vein."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_gypsum_blossom_wall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "gypsum_flower",
+        "previewBoundsM": [
+          5.5,
+          4.95,
+          4
+        ],
+        "rationale": "Attach gypsum rosettes to an existing cave wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_magnetite_dark_spire",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "magnetite_ore",
+        "previewBoundsM": [
+          4.3,
+          6.25,
+          4.55
+        ],
+        "rationale": "Set the ore spire into a basalt outcrop."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_cryst_moonwhite_radial_spray",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "radial_spray",
+        "previewBoundsM": [
+          5.05,
+          3.4,
+          4.9
+        ],
+        "rationale": "Preserve the radial quartz growth at a single vein."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_azure_moss_carpet",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "azure_moss",
+        "previewBoundsM": [
+          5.25,
+          1.05,
+          5.25
+        ],
+        "rationale": "Spread moss along the damp cave riverbank."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_coral_jade_tuft",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "coral_fungus",
+        "previewBoundsM": [
+          4.5,
+          3.7,
+          4.55
+        ],
+        "rationale": "Space branching fungal tufts on moist cave rock."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_cyan_canopy_shroom",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "spore_canopy",
+        "previewBoundsM": [
+          4.65,
+          4.3,
+          4.65
+        ],
+        "rationale": "Keep clearance for a giant fungal canopy."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_darkriver_glow_algae",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "phosphor_algae",
+        "previewBoundsM": [
+          7.05,
+          1.1,
+          6.7
+        ],
+        "rationale": "Seed algae on a sheltered subterranean river margin."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_fan_woodear_reef",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "shelf_fungus",
+        "previewBoundsM": [
+          6.65,
+          3.95,
+          6.2
+        ],
+        "rationale": "Attach fan-shaped fungi to a seepage face."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_hanging_spore_vine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "spore_vine",
+        "previewBoundsM": [
+          6.85,
+          6.45,
+          5.45
+        ],
+        "rationale": "Suspend spore vines beneath a karst arch."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_lantern_glow_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "lantern_fungus",
+        "previewBoundsM": [
+          5.9,
+          5.45,
+          5.95
+        ],
+        "rationale": "Cluster glow fungi in shaded cave pockets."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_mist_puffball_mound",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "puffball",
+        "previewBoundsM": [
+          2.95,
+          2.45,
+          2.9
+        ],
+        "rationale": "Seed isolated puffball mounds in damp cave sediment."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_mycelium_root_rock",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "mycelium_web",
+        "previewBoundsM": [
+          2.75,
+          2.3,
+          2.8
+        ],
+        "rationale": "Spread rootlike mycelia over exposed karst rocks."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_speckled_jelly_cap",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "jelly_fungus",
+        "previewBoundsM": [
+          2.75,
+          3.55,
+          2.7
+        ],
+        "rationale": "Place translucent jelly caps on a wet substrate."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_spiral_goldvein_shroom",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "goldvein_nightcap",
+        "previewBoundsM": [
+          2.5,
+          3.95,
+          2.45
+        ],
+        "rationale": "Reserve rare spiral fungi for sheltered cave patches."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_fungi_twin_violet_cap_tree",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "fungal_tree",
+        "previewBoundsM": [
+          4.9,
+          5.85,
+          4.8
+        ],
+        "rationale": "Allow height for two tiers of violet caps."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c10_udk_karst_calcite_drapery",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "calcite_drapery",
+        "previewBoundsM": [
+          5.45,
+          5.85,
+          4.25
+        ],
+        "rationale": "Hang calcite folds from an existing cave ceiling."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_karst_echo_lotus_basin",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "lotus_basin",
+        "previewBoundsM": [
+          3.92,
+          3.885,
+          3.885
+        ],
+        "rationale": "Inset one drip-fed lotus basin under a seep."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_udk_karst_stalagmite_pillar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "stalagmite",
+        "previewBoundsM": [
+          4.45,
+          6.6,
+          4.4
+        ],
+        "rationale": "Anchor a single dripstone column beside the mineral pool."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_karst_travertine_terrace_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "travertine_pools",
+        "previewBoundsM": [
+          5.45,
+          2.65,
+          5.5
+        ],
+        "rationale": "Build successive carbonate pool sills down the cave slope."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "hydrothermal",
+      "worldShape": {
+        "diameterM": [
+          32,
+          95
+        ]
+      },
+      "features": [
+        "terraces",
+        "pools"
+      ],
+      "materialProfile": "travertine",
+      "ecologyProfile": "limestone_cavern"
+    },
+    {
+      "assetId": "c10_udk_ruin_bluestone_ferry_steps",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "bluestone_steps",
+        "previewBoundsM": [
+          5.15,
+          2.35,
+          5.2
+        ],
+        "rationale": "Align stone ferry steps with a river landing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_cliff_plank_catwalk",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "cliff_catwalk",
+        "previewBoundsM": [
+          5.3,
+          3.55,
+          5.25
+        ],
+        "rationale": "Bolt a plank walk to the existing cavern wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_drow_wrought_waylamp",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "waylamp",
+        "previewBoundsM": [
+          4.05,
+          4.75,
+          4.15
+        ],
+        "rationale": "Place a forged lamp at a trail junction."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_duergar_riveted_marker",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "mine_marker",
+        "previewBoundsM": [
+          5.4,
+          6.15,
+          5.45
+        ],
+        "rationale": "Embed a riveted iron marker beside a mine entrance."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_dugout_mooring_post",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "mooring_post",
+        "previewBoundsM": [
+          5.5,
+          4.25,
+          5.25
+        ],
+        "rationale": "Seat the boat post at the underground river margin."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_eddy_cobble_shoal",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "cobble_shoal",
+        "previewBoundsM": [
+          6.65,
+          1.05,
+          6.2
+        ],
+        "rationale": "Blend the eddy gravel bar into the local riverbed."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_glowstone_waystele",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "wayfinding_stele",
+        "previewBoundsM": [
+          5.5,
+          6.45,
+          5.45
+        ],
+        "rationale": "Place a luminous stele on the cave route."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_mirror_still_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "mirror_pool",
+        "previewBoundsM": [
+          2.95,
+          1.85,
+          2.9
+        ],
+        "rationale": "Recess a still pool beside the underground river."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c10_udk_ruin_natural_chasm_arch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "chasm_bridge",
+        "previewBoundsM": [
+          3.95,
+          2.85,
+          1.85
+        ],
+        "rationale": "Open a chasm between supporting rock masses for the arch."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          40,
+          130
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "limestone",
+      "ecologyProfile": "karst_river"
+    },
+    {
+      "assetId": "c10_udk_ruin_vent_cold_fount",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c10_underdark_fungi_and_crystals",
+        "sourceTag": "cold_fount",
+        "previewBoundsM": [
+          2.7,
+          1.75,
+          2.7
+        ],
+        "rationale": "Grade one cold spring throat into the cistern bank."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_reef_crab_shellmiddens",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "shell_midden",
+        "previewBoundsM": [
+          3,
+          1.1,
+          2.8
+        ],
+        "rationale": "Scatter discarded shells around a reef crab feeding site."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_rollrock_slag_roost",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "slag_roost",
+        "previewBoundsM": [
+          5.75,
+          2.5,
+          5.75
+        ],
+        "rationale": "Place a beast roost on an existing slag bed."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_sickle_scorpion_funnelpit",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "scorpion_pit",
+        "previewBoundsM": [
+          5.75,
+          2.95,
+          5.75
+        ],
+        "rationale": "Cut a burrow-scale sand funnel for the scorpion."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_strike_eagle_cliffeyrie",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "cliff_eyrie",
+        "previewBoundsM": [
+          4.4,
+          4.9,
+          4.4
+        ],
+        "rationale": "Anchor an eagle nest to a sheltered cliff ledge."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_tundra_wolf_iceboneden",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "wolf_den",
+        "previewBoundsM": [
+          6.2,
+          3.45,
+          4.65
+        ],
+        "rationale": "Tuck a bone-lined wolf den into a snowbank."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c11_mhb_trk_venomsilk_cocoon_hollow",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+        "sourceTag": "silk_hollow",
+        "previewBoundsM": [
+          5.2,
+          4.25,
+          5.1
+        ],
+        "rationale": "Attach the cocoon nest to an existing cave hollow."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c1_biome_astral_meteor_fulgurite_crater",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "meteor_crater",
+        "previewBoundsM": [
+          5.65,
+          3.3,
+          5.3
+        ],
+        "rationale": "Generate the raised rim and terraced impact floor around the glass spires."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "impact",
+      "worldShape": {
+        "diameterM": [
+          360,
+          920
+        ]
+      },
+      "features": [
+        "crater_floor",
+        "raised_rim",
+        "ejecta"
+      ],
+      "materialProfile": "fulgurite_breccia",
+      "ecologyProfile": "astral_highland"
+    },
+    {
+      "assetId": "c1_biome_autumn_pothole_cascade_gorge",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "cascade_gorge",
+        "previewBoundsM": [
+          5.6,
+          4.6,
+          5.28
+        ],
+        "rationale": "Incise the stepped stream gorge and its feeder channels."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          140,
+          510
+        ]
+      },
+      "features": [
+        "canyon",
+        "tributaries",
+        "strata"
+      ],
+      "materialProfile": "river_granite",
+      "ecologyProfile": "autumn_maple"
+    },
+    {
+      "assetId": "c1_biome_clockwork_ruststone_aqueduct_gorge",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "ruststone_gorge",
+        "previewBoundsM": [
+          8.8,
+          6.1,
+          5.2
+        ],
+        "rationale": "Form the canyon banks before siting any aqueduct piers."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          180,
+          620
+        ]
+      },
+      "features": [
+        "canyon",
+        "strata"
+      ],
+      "materialProfile": "iron_sandstone",
+      "ecologyProfile": "dry_river_valley"
+    },
+    {
+      "assetId": "c1_biome_copperanvil_basalt_fumarole",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "geothermal",
+        "previewBoundsM": [
+          5.2,
+          3.85,
+          5.25
+        ],
+        "rationale": "Generate a geothermal valley with stepped basalt vent fields."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "hydrothermal",
+      "worldShape": {
+        "diameterM": [
+          95,
+          280
+        ]
+      },
+      "features": [
+        "vents",
+        "terraces"
+      ],
+      "materialProfile": "columnar_basalt",
+      "ecologyProfile": "volcanic_highland"
+    },
+    {
+      "assetId": "c1_biome_emeraldbough_root_arch_glade",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "root_arch",
+        "previewBoundsM": [
+          5.6,
+          4.6,
+          5.6
+        ],
+        "rationale": "Preserve the old tree roots as a living arch in a glade."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c1_biome_greyharbor_tidal_coral_arch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "tidal_arch",
+        "previewBoundsM": [
+          7,
+          5.3,
+          4.8
+        ],
+        "rationale": "Erode the coastal cliff and expose a tidal reef shelf."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          80,
+          250
+        ]
+      },
+      "features": [
+        "sea_cliffs",
+        "reef",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "reef_limestone",
+      "ecologyProfile": "tidal_reef_bay"
+    },
+    {
+      "assetId": "c1_biome_highland_heather_tor_moor",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "granite_tor",
+        "previewBoundsM": [
+          5.5,
+          3.75,
+          5.45
+        ],
+        "rationale": "Retain a granite remnant above the wind-scoured moor."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          65,
+          200
+        ]
+      },
+      "features": [
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "weathered_granite",
+      "ecologyProfile": "heather_moor"
+    },
+    {
+      "assetId": "c1_biome_ironthorn_serrated_glacier_spire",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "glacier_spire",
+        "previewBoundsM": [
+          6.45,
+          9.35,
+          6.3
+        ],
+        "rationale": "Carve the glacial basin and its serrated ice margins."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "glacial",
+      "worldShape": {
+        "diameterM": [
+          240,
+          780
+        ]
+      },
+      "features": [
+        "trough",
+        "cirque",
+        "moraines"
+      ],
+      "materialProfile": "blue_glacier_ice",
+      "ecologyProfile": "alpine_tundra"
+    },
+    {
+      "assetId": "c1_biome_mistfen_peat_spring_terraces",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "travertine_terraces",
+        "previewBoundsM": [
+          6.9,
+          2.55,
+          6.4
+        ],
+        "rationale": "Step spring pools through the peat and carbonate banks."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "hydrothermal",
+      "worldShape": {
+        "diameterM": [
+          60,
+          210
+        ]
+      },
+      "features": [
+        "terraces",
+        "pools",
+        "vents"
+      ],
+      "materialProfile": "peat_travertine",
+      "ecologyProfile": "spring_fen"
+    },
+    {
+      "assetId": "c1_biome_morningstar_chalk_escarpment",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "chalk_escarpment",
+        "previewBoundsM": [
+          6.9,
+          6.25,
+          5.45
+        ],
+        "rationale": "Form a stepped chalk scarp beneath the meadow."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          220,
+          640
+        ]
+      },
+      "features": [
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "bedded_chalk",
+      "ecologyProfile": "chalk_meadow"
+    },
+    {
+      "assetId": "c1_biome_saltflat_mirror_prism_basin",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "saltflat_basin",
+        "previewBoundsM": [
+          5.6,
+          3.28,
+          5.6
+        ],
+        "rationale": "Expose salt-bearing strata in a broad eroded basin."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          250,
+          810
+        ]
+      },
+      "features": [
+        "canyon",
+        "strata"
+      ],
+      "materialProfile": "halite_silt",
+      "ecologyProfile": "salt_flat"
+    },
+    {
+      "assetId": "c1_biome_steppe_ochre_yardang_mesa",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "yardang_mesa",
+        "previewBoundsM": [
+          6.615,
+          5.22,
+          5.535
+        ],
+        "rationale": "Separate wind-cut mesas with gullies across the steppe."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          180,
+          700
+        ]
+      },
+      "features": [
+        "mesa",
+        "canyon",
+        "strata"
+      ],
+      "materialProfile": "ochre_sandstone",
+      "ecologyProfile": "arid_steppe"
+    },
+    {
+      "assetId": "c1_sub_s1_ivy_colonnade_shaft",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "skylight_shaft",
+        "previewBoundsM": [
+          5.75,
+          5.9,
+          5.75
+        ],
+        "rationale": "Cut a daylight shaft above the buried colonnade."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          40,
+          125
+        ]
+      },
+      "features": [
+        "sinkholes",
+        "caves"
+      ],
+      "materialProfile": "pale_limestone",
+      "ecologyProfile": "daylit_cavern"
+    },
+    {
+      "assetId": "c1_sub_s1_sunlit_sinkhole_meadow",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "sinkhole_meadow",
+        "previewBoundsM": [
+          6.65,
+          3.3,
+          6.8
+        ],
+        "rationale": "Collapse the cave roof around a sunlit meadow floor."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          75,
+          260
+        ]
+      },
+      "features": [
+        "sinkholes",
+        "caves"
+      ],
+      "materialProfile": "weathered_limestone",
+      "ecologyProfile": "sinkhole_meadow"
+    },
+    {
+      "assetId": "c1_sub_s2_glowworm_curtain_grotto",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "glowworm_grotto",
+        "previewBoundsM": [
+          5.55,
+          4.4,
+          5.5
+        ],
+        "rationale": "Reserve a wet grotto with standing dripstone masses."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          60,
+          180
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "dripstone",
+      "ecologyProfile": "glowworm_cavern"
+    },
+    {
+      "assetId": "c1_sub_s2_travertine_karst_river",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "underground_river",
+        "previewBoundsM": [
+          5.6,
+          3.25,
+          5.65
+        ],
+        "rationale": "Connect underground river chambers through carbonate beds."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          150,
+          530
+        ]
+      },
+      "features": [
+        "caves",
+        "sinkholes"
+      ],
+      "materialProfile": "travertine",
+      "ecologyProfile": "karst_river"
+    },
+    {
+      "assetId": "c1_sub_s3_drowned_belfry_lake_isle",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "sunken_lake",
+        "previewBoundsM": [
+          5.35,
+          4.75,
+          5.5
+        ],
+        "rationale": "Leave a raised islet in the cave lake for the ruined belfry."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          140,
+          380
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "limestone_gravel",
+      "ecologyProfile": "cavern_lakeshore"
+    },
+    {
+      "assetId": "c1_sub_s3_sunken_golden_pasture",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "sunken_pasture",
+        "previewBoundsM": [
+          5.45,
+          2.9,
+          5.4
+        ],
+        "rationale": "Form the subsided cavern floor under old pasture plots."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          170,
+          520
+        ]
+      },
+      "features": [
+        "caves",
+        "sinkholes"
+      ],
+      "materialProfile": "calcareous_loam",
+      "ecologyProfile": "cavern_grassland"
+    },
+    {
+      "assetId": "c1_sub_s4_giant_biolum_canopy_forest",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "bioluminescent_forest",
+        "previewBoundsM": [
+          6.85,
+          6.35,
+          6.8
+        ],
+        "rationale": "Open a high chamber with space for the giant fungal forest."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          200,
+          680
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "humic_limestone",
+      "ecologyProfile": "fungal_canopy"
+    },
+    {
+      "assetId": "c1_sub_s4_mycelium_spore_bridge_fen",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "spore_fen",
+        "previewBoundsM": [
+          7.2,
+          2.9,
+          6.75
+        ],
+        "rationale": "Depress the cavern floor beneath a spore marsh crossing."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          100,
+          345
+        ]
+      },
+      "features": [
+        "caves",
+        "sinkholes"
+      ],
+      "materialProfile": "peat_limestone",
+      "ecologyProfile": "spore_fen"
+    },
+    {
+      "assetId": "c1_sub_s5_frozen_crystal_aquifer_vault",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "frozen_aquifer",
+        "previewBoundsM": [
+          7,
+          5.45,
+          6.7
+        ],
+        "rationale": "Shape the frozen reservoir basin below its crystal vault."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "glacial",
+      "worldShape": {
+        "diameterM": [
+          160,
+          470
+        ]
+      },
+      "features": [
+        "cirque",
+        "trough"
+      ],
+      "materialProfile": "crystal_ice",
+      "ecologyProfile": "frozen_aquifer"
+    },
+    {
+      "assetId": "c1_sub_s5_rime_stalagmite_echo_hall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "echo_ice_hall",
+        "previewBoundsM": [
+          7.25,
+          5.7,
+          6.7
+        ],
+        "rationale": "Cut a narrow ice passage for the rime-covered hall."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "glacial",
+      "worldShape": {
+        "diameterM": [
+          90,
+          310
+        ]
+      },
+      "features": [
+        "trough",
+        "moraines"
+      ],
+      "materialProfile": "rime_limestone",
+      "ecologyProfile": "frozen_cavern"
+    },
+    {
+      "assetId": "c1_sub_s6_magma_abyss_basalt_crucible",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "magma_crucible",
+        "previewBoundsM": [
+          3.75,
+          2.2,
+          3.75
+        ],
+        "rationale": "Generate the deep volcanic basin and cooling flow paths."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          200,
+          630
+        ]
+      },
+      "features": [
+        "caldera",
+        "lava_flow"
+      ],
+      "materialProfile": "columnar_basalt",
+      "ecologyProfile": "deep_rift"
+    },
+    {
+      "assetId": "c1_sub_s6_obsidian_vent_arch_rift",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_subterranean_six_strata",
+        "sourceTag": "lava_rift",
+        "previewBoundsM": [
+          4.2,
+          4.2,
+          3.55
+        ],
+        "rationale": "Trace the rift floor past volcanic chimneys beneath the crossing."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          140,
+          420
+        ]
+      },
+      "features": [
+        "lava_flow",
+        "cone"
+      ],
+      "materialProfile": "obsidian_basalt",
+      "ecologyProfile": "sulfur_rift"
+    },
+    {
+      "assetId": "c2_sea_encounter_black_sail_razor_reef",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "razor_reef",
+        "previewBoundsM": [
+          5.45,
+          5.25,
+          5.5
+        ],
+        "rationale": "Build the opposing reef walls before placing encounter props."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          110,
+          290
+        ]
+      },
+      "features": [
+        "reef",
+        "sea_cliffs",
+        "headlands"
+      ],
+      "materialProfile": "obsidian_reef",
+      "ecologyProfile": "ambush_channel"
+    },
+    {
+      "assetId": "c2_sea_encounter_free_league_floating_bazaar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "floating_bazaar",
+        "previewBoundsM": [
+          4.95,
+          5.5,
+          5.2
+        ],
+        "rationale": "Reserve a maritime encounter anchor for the joined trading barges."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c2_sea_encounter_humpback_whale_spout_pod",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "pelagic_fauna_pod",
+        "previewBoundsM": [
+          5.15,
+          5.9,
+          5.75
+        ],
+        "rationale": "Bind a whale pod encounter to open ocean currents."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c2_sea_island_astral_basalt_pillar_atoll",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "basalt_sea_stack",
+        "previewBoundsM": [
+          6.95,
+          6.45,
+          6.9
+        ],
+        "rationale": "Generate an offshore basalt island with an exposed anchorage."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          280,
+          730
+        ]
+      },
+      "features": [
+        "sea_cliffs",
+        "headlands",
+        "reef"
+      ],
+      "materialProfile": "columnar_basalt",
+      "ecologyProfile": "offshore_island"
+    },
+    {
+      "assetId": "c2_sea_island_frost_drift_ice_seal_skerries",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "seal_skerries",
+        "previewBoundsM": [
+          7.05,
+          2.45,
+          6.2
+        ],
+        "rationale": "Distribute low rocky skerries along the ice margin."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          160,
+          455
+        ]
+      },
+      "features": [
+        "reef",
+        "headlands",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "glacial_gravel",
+      "ecologyProfile": "polar_skerries"
+    },
+    {
+      "assetId": "c2_sea_island_spice_caldera_lagoon",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "caldera_lagoon",
+        "previewBoundsM": [
+          7.15,
+          3.5,
+          6.7
+        ],
+        "rationale": "Raise the caldera rim around a warm island lagoon."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          460,
+          1250
+        ]
+      },
+      "features": [
+        "cone",
+        "caldera",
+        "lava_flow"
+      ],
+      "materialProfile": "basalt_tuff",
+      "ecologyProfile": "spice_atoll"
+    },
+    {
+      "assetId": "c2_sea_island_whitegull_freshwater_cove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "freshwater_cove",
+        "previewBoundsM": [
+          6.8,
+          4.55,
+          6.45
+        ],
+        "rationale": "Shape a sheltered island cove inside a shallow reef."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          210,
+          600
+        ]
+      },
+      "features": [
+        "headlands",
+        "wave_cut_platform",
+        "reef"
+      ],
+      "materialProfile": "coral_sand",
+      "ecologyProfile": "freshwater_cove"
+    },
+    {
+      "assetId": "c2_sea_wreck_sunken_treasure_galleon_shoal",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c2_maritime_vessels_islands",
+        "sourceTag": "sea_shoal_wreck",
+        "previewBoundsM": [
+          3.85,
+          2.8,
+          2.95
+        ],
+        "rationale": "Seat a broken hull on an existing salvage shoal."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c3_pi_island_sunken_navigator_monolith_atoll",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c3_culture_pelagic_eight_isles",
+        "sourceTag": "coral_atoll",
+        "previewBoundsM": [
+          3,
+          3.85,
+          2.9
+        ],
+        "rationale": "Form an annular shoal with a landing for the navigation stone."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          240,
+          750
+        ]
+      },
+      "features": [
+        "reef",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "coral_limestone",
+      "ecologyProfile": "navigator_atoll"
+    },
+    {
+      "assetId": "c4_as_wonder_fallen_star_obelisk_crater",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+        "sourceTag": "meteor_crater",
+        "previewBoundsM": [
+          3.35,
+          3.85,
+          3.35
+        ],
+        "rationale": "Reserve an ancient impact floor beneath the calendar monument."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "impact",
+      "worldShape": {
+        "diameterM": [
+          110,
+          320
+        ]
+      },
+      "features": [
+        "crater_floor",
+        "raised_rim",
+        "ejecta"
+      ],
+      "materialProfile": "impact_glass",
+      "ecologyProfile": "astral_ruins"
+    },
+    {
+      "assetId": "c4_pi_island_geothermal_lagoon_turtle_cove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+        "sourceTag": "geothermal_lagoon",
+        "previewBoundsM": [
+          3.25,
+          1.5,
+          3
+        ],
+        "rationale": "Enclose a geothermal lagoon within the island reef."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          170,
+          560
+        ]
+      },
+      "features": [
+        "reef",
+        "headlands",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "volcanic_coral",
+      "ecologyProfile": "turtle_cove"
+    },
+    {
+      "assetId": "c5_bio_brook_stepping_stones_driftwood",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "brook_ford",
+        "previewBoundsM": [
+          5.68,
+          1.92,
+          4.16
+        ],
+        "rationale": "Align stepping stones with the ford and grade the gravel edge."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c5_bio_dry_stone_lichen_field_wall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "dry_stone_wall",
+        "previewBoundsM": [
+          7.3,
+          1.9,
+          3.05
+        ],
+        "rationale": "Blend the pasture berm into the field edge beneath the intact wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c5_bio_harvest_golden_haystack_fork",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "haystack",
+        "previewBoundsM": [
+          3.3,
+          2.75,
+          3.2
+        ],
+        "rationale": "Keep the pitchfork and straw stack at farm scale."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c5_bio_mossy_flagstone_terrace_steps",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "flagstone_steps",
+        "previewBoundsM": [
+          3.8,
+          1.5,
+          4.1
+        ],
+        "rationale": "Grade the footpath around the existing stone treads."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c5_bio_roadside_moss_cairn_wayshrine",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "wayshrine",
+        "previewBoundsM": [
+          2.95,
+          3.35,
+          2.95
+        ],
+        "rationale": "Set the cairn shrine just outside the path clearance."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c5_bio_rutted_cobble_verge_milestone",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "cobble_road_verge",
+        "previewBoundsM": [
+          3.55,
+          2.45,
+          3.5
+        ],
+        "rationale": "Blend wheel ruts into the road shoulder while preserving the milestone."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c5_bio_split_rail_pasture_timber_fence",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "split_rail_fence",
+        "previewBoundsM": [
+          6.55,
+          2.55,
+          4.55
+        ],
+        "rationale": "Align the post and rail joints with the pasture boundary."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c5_bio_travertine_tiered_spring_seep",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c1_biomes_surface_wonders",
+        "sourceTag": "spring_seep",
+        "previewBoundsM": [
+          6.55,
+          4.65,
+          5.9
+        ],
+        "rationale": "Bed a small spring lip into an existing terrace."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c6_lab_broken_bridge_springpad",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "wind_springpad",
+        "previewBoundsM": [
+          6.6,
+          2.35,
+          4.4
+        ],
+        "rationale": "Anchor the jump pad to a broken bridge endpoint."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c6_lab_crystal_vein_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "crystal_vein",
+        "previewBoundsM": [
+          5.45,
+          4.95,
+          4.4
+        ],
+        "rationale": "Embed the exposed crystal seam beside the mine rail."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c6_lab_gear_lift_platform",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "gear_elevator",
+        "previewBoundsM": [
+          4.85,
+          5.85,
+          4.85
+        ],
+        "rationale": "Fit the lift platform to an existing vertical shaft."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c6_lab_glow_fungal_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "glow_fungi",
+        "previewBoundsM": [
+          5.55,
+          4.65,
+          4.5
+        ],
+        "rationale": "Distribute luminous fungal patches along the labyrinth floor."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c6_lab_inverted_belfry_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "inverted_belfry",
+        "previewBoundsM": [
+          5.45,
+          5.15,
+          5.45
+        ],
+        "rationale": "Reserve an overhead anchor for the inverted bell mechanism."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c6_lab_magma_ironbridge_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "magma_rift",
+        "previewBoundsM": [
+          5.4,
+          2.95,
+          5.4
+        ],
+        "rationale": "Cut a volcanic depression before spanning it with the iron bridge."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          100,
+          340
+        ]
+      },
+      "features": [
+        "lava_flow",
+        "caldera"
+      ],
+      "materialProfile": "black_basalt",
+      "ecologyProfile": "deep_rift"
+    },
+    {
+      "assetId": "c6_lab_skywind_erosion_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "floating_mesa",
+        "previewBoundsM": [
+          5.35,
+          4.45,
+          5.4
+        ],
+        "rationale": "Sculpt the layered mesa supporting the labyrinth crossing."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          95,
+          300
+        ]
+      },
+      "features": [
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "sandstone",
+      "ecologyProfile": "wind_scoured_plateau"
+    },
+    {
+      "assetId": "c6_lab_sunken_temple_stratum",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "sunken_temple",
+        "previewBoundsM": [
+          5.4,
+          3.7,
+          5.35
+        ],
+        "rationale": "Embed the surviving colonnade in a flooded temple floor."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c6_lab_teleport_rune_pad",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+        "sourceTag": "teleport_pad",
+        "previewBoundsM": [
+          5.65,
+          3.55,
+          5.65
+        ],
+        "rationale": "Place a rune pad at the designated labyrinth waypoint."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_amber_resin_petrified_grove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "amber_pillars",
+        "previewBoundsM": [
+          6.35,
+          7.25,
+          6.55
+        ],
+        "rationale": "Expose a fossil resin pillar group along the cave trail."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_basalt_hex_column_terrace",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "basalt_columns",
+        "previewBoundsM": [
+          6.65,
+          4.6,
+          6.5
+        ],
+        "rationale": "Extend the cooled basalt flow across a mineral-bearing terrace."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "volcanic",
+      "worldShape": {
+        "diameterM": [
+          75,
+          230
+        ]
+      },
+      "features": [
+        "lava_flow"
+      ],
+      "materialProfile": "columnar_basalt",
+      "ecologyProfile": "mineral_terrace"
+    },
+    {
+      "assetId": "c7_dw_boiling_spring_steam_bridge",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "geothermal_spring",
+        "previewBoundsM": [
+          6.85,
+          3.25,
+          5.85
+        ],
+        "rationale": "Open hot spring basins below the steam bridge route."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "hydrothermal",
+      "worldShape": {
+        "diameterM": [
+          45,
+          140
+        ]
+      },
+      "features": [
+        "pools",
+        "vents",
+        "terraces"
+      ],
+      "materialProfile": "sulfur_travertine",
+      "ecologyProfile": "steam_cavern"
+    },
+    {
+      "assetId": "c7_dw_bronze_bell_echo_gallery",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "bronze_chime",
+        "previewBoundsM": [
+          3.7,
+          3.35,
+          2.4
+        ],
+        "rationale": "Fit resonant bronze bells into a surveyed corridor."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_clockwork_sluice_floodgate",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "clockwork_sluice",
+        "previewBoundsM": [
+          5.12,
+          4.52,
+          3.84
+        ],
+        "rationale": "Fit the gate mechanism across the existing hydraulic channel."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_dark_river_ferry_crossing",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "raft_ferry",
+        "previewBoundsM": [
+          7.6,
+          5.1,
+          6
+        ],
+        "rationale": "Align the ferry station with a navigable dark river reach."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_deepwell_hundredth_threshold",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "obsidian_gate",
+        "previewBoundsM": [
+          5.85,
+          6.15,
+          5.4
+        ],
+        "rationale": "Anchor the final gate to the deepwell threshold."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_fluorite_star_vault_cavern",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "fluorite_cavern",
+        "previewBoundsM": [
+          5.05,
+          5.2,
+          5.05
+        ],
+        "rationale": "Create a vaulted mineral chamber above the starlight pool."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          100,
+          350
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "fluorite_limestone",
+      "ecologyProfile": "crystal_cavern"
+    },
+    {
+      "assetId": "c7_dw_giant_root_trestle_span",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "root_bridge",
+        "previewBoundsM": [
+          6.5,
+          3.15,
+          3.3
+        ],
+        "rationale": "Join the root trestle to existing chasm abutments."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_maglev_shattered_crag_vale",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "lodestone_rift",
+        "previewBoundsM": [
+          5.15,
+          4.45,
+          5.25
+        ],
+        "rationale": "Form the stepped magnetic valley before placing chain spans."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          110,
+          335
+        ]
+      },
+      "features": [
+        "canyon",
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "magnetite_schist",
+      "ecologyProfile": "magnetic_valley"
+    },
+    {
+      "assetId": "c7_dw_molten_gold_shaft_platform",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "firebrick_deck",
+        "previewBoundsM": [
+          5.4,
+          4.05,
+          5.4
+        ],
+        "rationale": "Fix the refractory prospecting deck to the shaft wall."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_mycelium_hammock_canopy",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "fungal_net",
+        "previewBoundsM": [
+          5.45,
+          3.95,
+          5.45
+        ],
+        "rationale": "Suspend a patch of fungal nets from the existing canopy."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c7_dw_rime_ice_crystal_corridor",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "ice_corridor",
+        "previewBoundsM": [
+          5.4,
+          3.7,
+          5.4
+        ],
+        "rationale": "Cut the passage between frost-coated ice banks."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "glacial",
+      "worldShape": {
+        "diameterM": [
+          60,
+          190
+        ]
+      },
+      "features": [
+        "trough"
+      ],
+      "materialProfile": "rime_ice",
+      "ecologyProfile": "frozen_cavern"
+    },
+    {
+      "assetId": "c7_dw_rusted_armor_war_causeway",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "ancient_battlefield",
+        "previewBoundsM": [
+          5.45,
+          3.75,
+          5.4
+        ],
+        "rationale": "Blend a rust-strewn section into the ancient causeway."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c7_dw_stalactite_dripstone_hall",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "karst_dripstone",
+        "previewBoundsM": [
+          6.45,
+          7.45,
+          6.3
+        ],
+        "rationale": "Shape the chamber around a field of dripstone pillars."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          85,
+          300
+        ]
+      },
+      "features": [
+        "caves",
+        "towers"
+      ],
+      "materialProfile": "dripstone",
+      "ecologyProfile": "karst_cavern"
+    },
+    {
+      "assetId": "c7_dw_sunken_hull_blackwater_cove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "underground_lake",
+        "previewBoundsM": [
+          6.85,
+          4.1,
+          6.45
+        ],
+        "rationale": "Depress a sheltered lakeside cove for the sunken hull."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "karst",
+      "worldShape": {
+        "diameterM": [
+          135,
+          430
+        ]
+      },
+      "features": [
+        "caves",
+        "sinkholes"
+      ],
+      "materialProfile": "dark_limestone",
+      "ecologyProfile": "cavern_lakeshore"
+    },
+    {
+      "assetId": "c7_dw_weathered_wellhead_steps",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "stone_stair",
+        "previewBoundsM": [
+          4.92,
+          2.88,
+          4.88
+        ],
+        "rationale": "Fit the weathered stairs to the well entrance."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c7_dw_white_salt_crystal_slope",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+        "sourceTag": "salt_terrace",
+        "previewBoundsM": [
+          6.8,
+          4.3,
+          6.5
+        ],
+        "rationale": "Expose a small harvestable salt bench on the cave slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_magma_spillway_trough",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "magma_trough",
+        "previewBoundsM": [
+          5.44,
+          2.88,
+          3.52
+        ],
+        "rationale": "Fit the hazard trough to an arena spillway."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_quake_rockfall_pillar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "rockfall_pillar",
+        "previewBoundsM": [
+          3.15,
+          4.15,
+          3.1
+        ],
+        "rationale": "Preserve the collapse clearance around a trap pillar."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_resonance_amp_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "resonance_crystal",
+        "previewBoundsM": [
+          2.55,
+          3.45,
+          2.55
+        ],
+        "rationale": "Mount the amplifier cluster at its combat trigger."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_star_ward_plinth",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "seal_ward",
+        "previewBoundsM": [
+          4.45,
+          4.8,
+          4.45
+        ],
+        "rationale": "Anchor a ward plinth to the arena floor."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_tethered_step_slabs",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "stepping_slabs",
+        "previewBoundsM": [
+          4.85,
+          4.95,
+          4.85
+        ],
+        "rationale": "Keep the spacing of tethered traversal stones."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_dwb_mech_updraft_wind_shaft",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+        "sourceTag": "updraft_shaft",
+        "previewBoundsM": [
+          4.25,
+          5.35,
+          4.25
+        ],
+        "rationale": "Align the launch vent with the vertical arena route."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_abandoned_quarry_pit",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "quarry",
+        "previewBoundsM": [
+          5.35,
+          4.6,
+          5.4
+        ],
+        "rationale": "Excavate stepped benches around a quarry floor for the derrick."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          55,
+          160
+        ]
+      },
+      "features": [
+        "canyon",
+        "mesa",
+        "strata"
+      ],
+      "materialProfile": "quarry_stone",
+      "ecologyProfile": "abandoned_quarry"
+    },
+    {
+      "assetId": "c8_lnd_basalt_pillar_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "pillars",
+        "previewBoundsM": [
+          5.2,
+          3.95,
+          5.15
+        ],
+        "rationale": "Seat the lookout pillars on a volcanic outcrop."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_boulder_windbreak_hollow",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "windbreak",
+        "previewBoundsM": [
+          5.15,
+          3.05,
+          5.25
+        ],
+        "rationale": "Nest a boulder shelter against an existing pass."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_broken_bridge_ford",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "ford",
+        "previewBoundsM": [
+          5.4,
+          1.65,
+          5.4
+        ],
+        "rationale": "Align a ruined bridge end with the shallow crossing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_broken_pillar_altar_knoll",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "altar",
+        "previewBoundsM": [
+          5.15,
+          2.75,
+          5.15
+        ],
+        "rationale": "Embed the broken altar in a small existing knoll."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_collapsed_beacon_mound",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "watchtower",
+        "previewBoundsM": [
+          6.75,
+          6.8,
+          7
+        ],
+        "rationale": "Place the beacon ruin on an exposed frontier mound."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_crevasse_blue_ice_cave",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "ice_cave",
+        "previewBoundsM": [
+          6.9,
+          6.3,
+          6.6
+        ],
+        "rationale": "Cut the glacial approach and hollow below the ice lip."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "glacial",
+      "worldShape": {
+        "diameterM": [
+          65,
+          210
+        ]
+      },
+      "features": [
+        "trough",
+        "cirque"
+      ],
+      "materialProfile": "blue_glacier_ice",
+      "ecologyProfile": "ice_shelter"
+    },
+    {
+      "assetId": "c8_lnd_lightning_hollow_camphor",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "camphor",
+        "previewBoundsM": [
+          6.8,
+          8.05,
+          6.7
+        ],
+        "rationale": "Keep the hollow trunk large enough for a single shelter."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_megabeast_rib_slope",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "bones",
+        "previewBoundsM": [
+          7.2,
+          5.2,
+          6.6
+        ],
+        "rationale": "Partially bury the giant rib cage along a steppe slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_meteor_iron_scorched_pit",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "star_iron",
+        "previewBoundsM": [
+          4.6,
+          1.25,
+          4.5
+        ],
+        "rationale": "Recess the shallow ore find around its exposed iron core."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_lnd_moss_hotspring_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "hotspring",
+        "previewBoundsM": [
+          5.95,
+          2.95,
+          5.5
+        ],
+        "rationale": "Bed a bathing pool into a moss-covered slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_lnd_moss_stone_colossus",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "statue",
+        "previewBoundsM": [
+          4.45,
+          3.25,
+          4.1
+        ],
+        "rationale": "Seat the mossy stone figure on a ruin foundation."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_obsidian_scree_slope",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "scree",
+        "previewBoundsM": [
+          4.4,
+          3.6,
+          4.3
+        ],
+        "rationale": "Feather glassy scree into the existing volcanic slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_lnd_overgrown_boundary_kiosk",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "kiosk",
+        "previewBoundsM": [
+          2.85,
+          4.15,
+          2.85
+        ],
+        "rationale": "Site the boundary pavilion beside an existing road."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_reed_stranded_shoal",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "reeds",
+        "previewBoundsM": [
+          5.25,
+          2.6,
+          5.25
+        ],
+        "rationale": "Blend a reed bank under the stranded skiff."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_lnd_rotted_dam_waterwheel",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "waterwheel",
+        "previewBoundsM": [
+          5.6,
+          3.56,
+          4.16
+        ],
+        "rationale": "Anchor the wheel assembly to a surveyed creek bank."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_ruined_tower_headland",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "headland",
+        "previewBoundsM": [
+          4.95,
+          6.15,
+          5
+        ],
+        "rationale": "Build the cliff promontory before siting the ruined tower."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          120,
+          420
+        ]
+      },
+      "features": [
+        "headlands",
+        "sea_cliffs",
+        "wave_cut_platform"
+      ],
+      "materialProfile": "marine_granite",
+      "ecologyProfile": "lighthouse_coast"
+    },
+    {
+      "assetId": "c8_lnd_saltcrust_dry_pan",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "basin",
+        "previewBoundsM": [
+          5.4,
+          1.45,
+          5.45
+        ],
+        "rationale": "Expose the saline floor below the eroded basin margins."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          80,
+          265
+        ]
+      },
+      "features": [
+        "strata",
+        "canyon"
+      ],
+      "materialProfile": "evaporite_silt",
+      "ecologyProfile": "salt_flat"
+    },
+    {
+      "assetId": "c8_lnd_shipwreck_reef_cove",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "reef",
+        "previewBoundsM": [
+          5.6,
+          3,
+          4.8
+        ],
+        "rationale": "Form a reef-lined cove with a sheltered wreck site."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "coastal",
+      "worldShape": {
+        "diameterM": [
+          90,
+          330
+        ]
+      },
+      "features": [
+        "reef",
+        "headlands"
+      ],
+      "materialProfile": "coral_sand",
+      "ecologyProfile": "salvage_cove"
+    },
+    {
+      "assetId": "c8_lnd_sulfur_fumarole_vent",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "fumarole",
+        "previewBoundsM": [
+          5.25,
+          2.3,
+          5.25
+        ],
+        "rationale": "Embed a sulfur vent mouth in a volcanic slope."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c8_lnd_twin_falls_echo_pool",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "gorge",
+        "previewBoundsM": [
+          8.8,
+          6.4,
+          6
+        ],
+        "rationale": "Incise the twin feeder channels above a plunge pool."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          95,
+          330
+        ]
+      },
+      "features": [
+        "canyon",
+        "tributaries",
+        "strata"
+      ],
+      "materialProfile": "bedded_granite",
+      "ecologyProfile": "waterfall_gorge"
+    },
+    {
+      "assetId": "c8_lnd_vine_hermit_grotto",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "grotto",
+        "previewBoundsM": [
+          5.15,
+          3.65,
+          5.2
+        ],
+        "rationale": "Recess the vine-covered shelter entrance into an existing bluff."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_lnd_windcarved_natural_arch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "arch",
+        "previewBoundsM": [
+          5.35,
+          4.1,
+          5.4
+        ],
+        "rationale": "Erode the sandstone ravine beneath a natural bridge site."
+      },
+      "scaleSemantic": "landform_prototype",
+      "previewOnlyMesh": true,
+      "generator": "erosion",
+      "worldShape": {
+        "diameterM": [
+          55,
+          165
+        ]
+      },
+      "features": [
+        "canyon",
+        "strata"
+      ],
+      "materialProfile": "sandstone",
+      "ecologyProfile": "badland_scrub"
+    },
+    {
+      "assetId": "c8_lnd_woodland_hunter_lean_to",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_random_biome_landmarks",
+        "sourceTag": "hunter",
+        "previewBoundsM": [
+          5.2,
+          2.35,
+          5.2
+        ],
+        "rationale": "Place a single lean-to in a woodland clearing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c8_war_amethyst_erosion_cluster",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c8_warfront_and_calamity_setpieces",
+        "sourceTag": "amethyst_cluster",
+        "previewBoundsM": [
+          5.9,
+          5.8,
+          5.7
+        ],
+        "rationale": "Embed one anomalous crystal growth in the battle site."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_bell_hung_withered_altar",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "bell_tree",
+        "previewBoundsM": [
+          5.85,
+          7.05,
+          6
+        ],
+        "rationale": "Anchor the bell-bearing tree and shrine as one clue."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_blue_fungus_bone_mound",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "blue_fungus",
+        "previewBoundsM": [
+          6.65,
+          3.8,
+          6.05
+        ],
+        "rationale": "Seed blue fungus on a localized bone mound."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c9_clu_century_fragrant_orchard",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "orchard",
+        "previewBoundsM": [
+          5.3,
+          5.35,
+          5.25
+        ],
+        "rationale": "Space fragrant fruit trees within the abandoned orchard."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "c9_clu_chained_vine_vault_door",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "vault_door",
+        "previewBoundsM": [
+          3.8,
+          3.75,
+          2.75
+        ],
+        "rationale": "Align the chained door with a vault opening."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_claw_charred_great_trunk",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "claw_marks",
+        "previewBoundsM": [
+          3.45,
+          3.4,
+          3.45
+        ],
+        "rationale": "Preserve the claw marks on a single charred trunk."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_cliff_recessed_lift_cage",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "lift_cage",
+        "previewBoundsM": [
+          3.4,
+          5,
+          3
+        ],
+        "rationale": "Recess the hoist cage into a surveyed cliff face."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_faceless_moss_statues",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "faceless_statues",
+        "previewBoundsM": [
+          3.95,
+          2.65,
+          3.95
+        ],
+        "rationale": "Keep the shrine statues grouped along a local trail."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_glowing_fissure_stele",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "monolith",
+        "previewBoundsM": [
+          4.3,
+          5.25,
+          4.15
+        ],
+        "rationale": "Embed the inscribed stele beside an existing fissure."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_half_exposed_gear_shaft",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "gear_shaft",
+        "previewBoundsM": [
+          4.8,
+          4.25,
+          4.75
+        ],
+        "rationale": "Expose the buried brass gear at the shaft rim."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_lodestone_hover_array",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "lodestone",
+        "previewBoundsM": [
+          4.05,
+          3.35,
+          4.05
+        ],
+        "rationale": "Preserve the spacing of suspended stones over their base."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_overturned_gilded_coach",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "coach_wreck",
+        "previewBoundsM": [
+          4.6,
+          2.1,
+          4.6
+        ],
+        "rationale": "Place the overturned coach beside its lost cargo."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_painted_bone_cave_arch",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "bone_arch",
+        "previewBoundsM": [
+          5.15,
+          3.9,
+          5.25
+        ],
+        "rationale": "Fit a painted bone frame to an existing cave entrance."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_severed_bridge_satchel",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "satchel",
+        "previewBoundsM": [
+          5.25,
+          2.65,
+          5.25
+        ],
+        "rationale": "Keep the satchel at the broken bridge endpoint."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_snapped_banner_camp",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "abandoned_camp",
+        "previewBoundsM": [
+          6.35,
+          3.05,
+          6.2
+        ],
+        "rationale": "Cluster the fallen flag and camp remains at one site."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_snuffed_stone_lanterns",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "stone_lanterns",
+        "previewBoundsM": [
+          5.25,
+          4.35,
+          5.25
+        ],
+        "rationale": "Retain the ritual spacing of the extinguished lanterns."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_star_chart_ruined_tower",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "watchtower",
+        "previewBoundsM": [
+          2.65,
+          3.6,
+          3
+        ],
+        "rationale": "Seat the star chart ruin on a local lookout."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_submerged_bronze_sluice",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "bronze_sluice",
+        "previewBoundsM": [
+          4.48,
+          2.73,
+          3.92
+        ],
+        "rationale": "Embed the gate in a shallow channel crossing."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_translucent_serpent_slough",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "serpent_slough",
+        "previewBoundsM": [
+          4.25,
+          1.9,
+          3.25
+        ],
+        "rationale": "Preserve the shed skin as one inspectable trail clue."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "c9_clu_upflow_frost_fount",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "frost_fount",
+        "previewBoundsM": [
+          4.15,
+          2.45,
+          4.1
+        ],
+        "rationale": "Bed the anomalous spring mouth in a frost patch."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    },
+    {
+      "assetId": "c9_clu_vitrified_lightning_pit",
+      "reviewStatus": "pending_cloud_review",
+      "evidence": {
+        "packId": "pack_c9_rare_encounter_clue_sites",
+        "sourceTag": "fulgurite",
+        "previewBoundsM": [
+          5,
+          3.85,
+          5.1
+        ],
+        "rationale": "Cut a shallow lightning scar around the branching glass clue."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "terrain_stamp"
+      }
+    }
+  ]
+}

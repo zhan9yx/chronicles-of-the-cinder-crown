@@ -3,9 +3,8 @@
  * @file scripts/export/extract-prop-surface-index.mjs
  * WP-PROP-02: Offline Sidecar Surface & Placement Metadata Extractor.
  *
- * Scans `godot/data/full_catalog_registry.json` + all baked `.meta.json` sidecars in
- * `godot/assets/catalog/` (with `--catalog-dir` override and automatic main-worktree
- * fallback when running inside a git worktree without untracked catalog bundles)
+ * Reads `godot/data/full_catalog_registry.json` and sidecars for the active mesh
+ * manifest (with `--catalog-dir` and automatic main-worktree fallback)
  * and emits deterministic `godot/data/prop_surface_index.json`.
  */
 
@@ -13,6 +12,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasArtifactHeader } from './world-bake/artifacts.mjs';
+import { WORLD_GLB_ROUTE } from './world-bake/routes.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,6 +39,7 @@ export const DEFAULT_OUT_PATH = path.join(
 export const SURFACE_INDEX_SCHEMA_VERSION = 1;
 export const SURFACE_INSET_MARGIN_M = 0.08;
 export const FLAT_TOP_DEFAULT_CLEARANCE_H_M = 0.85;
+const BAKE_MANIFEST_FILENAME = 'catalog_manifest.json';
 
 const EMOJI_RE = /\p{Extended_Pictographic}/gu;
 
@@ -76,8 +78,10 @@ const FLAT_TOP_ALLOWED_SLOTS = new Set([
   'workbench_anvil',
 ]);
 
+// With no authored slot, only a terminal object noun can describe the host.
+// A name such as "treasure_chest_hermit_mimic" does not imply a flat lid.
 const FLAT_TOP_POSITIVE_ID_RE =
-  /(?:table|desk|counter|chest|altar|pedestal|pallet|crate|scale_bench|planing_bench|drawbench|inlay_bench|candle_bench|vials_bench)/i;
+  /_(?:table|desk|counter|chest|altar|pedestal|pallet|crate|scale_bench|planing_bench|drawbench|inlay_bench|candle_bench|vials_bench)$/i;
 
 const DEFAULT_FLAT_TOP_ACCEPTS = Object.freeze([
   'bowl',
@@ -109,19 +113,8 @@ function sanitizeStr(raw) {
     .trim();
 }
 
-function countMetaJsonFiles(dirPath) {
-  if (!dirPath || !fs.existsSync(dirPath)) return 0;
-  let count = 0;
-  for (const name of fs.readdirSync(dirPath)) {
-    if (name.endsWith('.meta.json')) count += 1;
-  }
-  const nestedMetaDir = path.join(dirPath, 'meta');
-  if (fs.existsSync(nestedMetaDir) && fs.statSync(nestedMetaDir).isDirectory()) {
-    for (const name of fs.readdirSync(nestedMetaDir)) {
-      if (name.endsWith('.meta.json')) count += 1;
-    }
-  }
-  return count;
+function hasBakeManifest(catalogDir) {
+  return fs.existsSync(path.join(catalogDir, BAKE_MANIFEST_FILENAME));
 }
 
 /**
@@ -134,12 +127,12 @@ export function resolveCatalogDir(explicitCatalogDir = null, repoRoot = REPO_ROO
     return path.resolve(explicitCatalogDir);
   }
   const localDefault = path.join(repoRoot, 'godot', 'assets', 'catalog');
-  if (countMetaJsonFiles(localDefault) > 0) {
+  if (hasBakeManifest(localDefault)) {
     return localDefault;
   }
   if (process.env.SEED_CATALOG_DIR) {
     const envDir = path.resolve(process.env.SEED_CATALOG_DIR);
-    if (countMetaJsonFiles(envDir) > 0) {
+    if (hasBakeManifest(envDir)) {
       return envDir;
     }
   }
@@ -155,7 +148,7 @@ export function resolveCatalogDir(explicitCatalogDir = null, repoRoot = REPO_ROO
         const commonGitDir = path.resolve(gitDir, commonRel);
         const mainRepoRoot = path.dirname(commonGitDir);
         const mainCatalog = path.join(mainRepoRoot, 'godot', 'assets', 'catalog');
-        if (countMetaJsonFiles(mainCatalog) > 0) {
+        if (hasBakeManifest(mainCatalog)) {
           return mainCatalog;
         }
       }
@@ -164,36 +157,36 @@ export function resolveCatalogDir(explicitCatalogDir = null, repoRoot = REPO_ROO
   return localDefault;
 }
 
-function loadBakedMetaMap(catalogDir) {
-  const metaMap = new Map();
-  if (!catalogDir || !fs.existsSync(catalogDir)) {
-    return metaMap;
+function loadManifestEntries(catalogDir) {
+  if (!hasBakeManifest(catalogDir)) return {};
+  const manifestPath = path.join(catalogDir, BAKE_MANIFEST_FILENAME);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (manifest?.schemaVersion !== 1 || !manifest.entries || typeof manifest.entries !== 'object' ||
+      Array.isArray(manifest.entries)) {
+    throw new Error(`Invalid catalog manifest: ${manifestPath}`);
   }
+  return manifest.entries;
+}
 
-  const scanDir = (dirPath) => {
-    if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) return;
-    const files = fs.readdirSync(dirPath).sort(asciiCompare);
-    for (const file of files) {
-      if (!file.endsWith('.meta.json')) continue;
-      const id = file.slice(0, -'.meta.json'.length);
-      if (metaMap.has(id)) continue;
-      const absMeta = path.join(dirPath, file);
-      const raw = fs.readFileSync(absMeta, 'utf8');
-      const parsed = JSON.parse(raw);
-      const hasGlbFlat = fs.existsSync(path.join(catalogDir, `${id}.glb`));
-      const hasGlbNested = fs.existsSync(path.join(catalogDir, 'glb', `${id}.glb`));
-      metaMap.set(id, {
-        id,
-        meta: parsed,
-        hasGlb: hasGlbFlat || hasGlbNested,
-        metaSha256: crypto.createHash('sha256').update(raw, 'utf8').digest('hex'),
-      });
-    }
-  };
+function readBakedMetadata(catalogDir, entry, manifestEntries) {
+  const { id, packId, category } = entry;
+  if (entry.worldBakeRoute !== WORLD_GLB_ROUTE || !/^[a-z0-9_]+$/.test(id) ||
+      !Object.hasOwn(manifestEntries, id)) return null;
+  const manifestEntry = manifestEntries[id];
+  if (manifestEntry?.id !== id || manifestEntry.packId !== packId || manifestEntry.category !== category ||
+      entry.glbRelPath !== `res://assets/catalog/${id}.glb` ||
+      entry.metaRelPath !== `res://assets/catalog/${id}.meta.json` ||
+      manifestEntry.glbPath !== entry.glbRelPath || manifestEntry.metaPath !== entry.metaRelPath) return null;
 
-  scanDir(catalogDir);
-  scanDir(path.join(catalogDir, 'meta'));
-  return metaMap;
+  const glbPath = path.join(catalogDir, `${id}.glb`);
+  const metaPath = path.join(catalogDir, `${id}.meta.json`);
+  if (!fs.statSync(metaPath, { throwIfNoEntry: false })?.isFile() ||
+      !hasArtifactHeader(glbPath, 'glb')) return null;
+  const raw = fs.readFileSync(metaPath, 'utf8');
+  const meta = JSON.parse(raw);
+  if (meta?.entryId !== id || meta.packId !== packId || meta.category !== category ||
+      meta.stats?.glbBytes !== fs.statSync(glbPath).size) return null;
+  return { meta, metaSha256: crypto.createHash('sha256').update(raw, 'utf8').digest('hex') };
 }
 
 function readVec3(raw) {
@@ -341,6 +334,7 @@ function extractAtomicSurfaces(meta) {
 }
 
 function detectIntegratedSeating(regEntry, meta) {
+  if (regEntry.worldBakeRoute && regEntry.worldBakeRoute !== WORLD_GLB_ROUTE) return false;
   const id = regEntry.id;
   if (STANDALONE_SEAT_RE.test(id)) {
     return false;
@@ -352,9 +346,6 @@ function detectIntegratedSeating(regEntry, meta) {
     const ports = Array.isArray(meta?.atomicSpec?.ports) ? meta.atomicSpec.ports : [];
     const seatPorts = ports.filter((p) => sanitizeStr(p?.kind).toLowerCase() === 'seat');
     if (seatPorts.length === 0) return false;
-    if (regEntry.category === 'building' || regEntry.category === 'complex' || regEntry.category === 'vessel') {
-      return false;
-    }
     if (regEntry.slot === 'dining_table' || TABLE_OR_SET_RE.test(id)) {
       return true;
     }
@@ -364,7 +355,7 @@ function detectIntegratedSeating(regEntry, meta) {
 }
 
 function canUseFlatTopFallback(regEntry, bounds, hasFluidContainers) {
-  if (!['furnishing', 'prop', 'relic'].includes(regEntry.category)) return false;
+  if (regEntry.worldBakeRoute && regEntry.worldBakeRoute !== WORLD_GLB_ROUTE) return false;
   if (hasFluidContainers) return false;
   if (FLAT_TOP_FORBIDDEN_SLOTS.has(regEntry.slot)) return false;
   if (FLAT_TOP_FORBIDDEN_ID_RE.test(regEntry.id)) return false;
@@ -477,7 +468,7 @@ export function buildPropSurfaceIndex({
   }
 
   const resolvedCatalogDir = resolveCatalogDir(catalogDir);
-  const metaMap = loadBakedMetaMap(resolvedCatalogDir);
+  const manifestEntries = loadManifestEntries(resolvedCatalogDir);
 
   const sortedRegistryEntries = [...registry.entries].sort((a, b) =>
     asciiCompare(String(a.id || ''), String(b.id || ''))
@@ -500,7 +491,7 @@ export function buildPropSurfaceIndex({
   for (const regEntry of sortedRegistryEntries) {
     const id = sanitizeStr(regEntry.id);
     if (!id) continue;
-    const bakedRec = metaMap.get(id) || null;
+    const bakedRec = readBakedMetadata(resolvedCatalogDir, regEntry, manifestEntries);
     const meta = bakedRec ? bakedRec.meta : null;
     const isBaked = Boolean(bakedRec);
 
@@ -541,6 +532,7 @@ export function buildPropSurfaceIndex({
 
     const record = {
       category: sanitizeStr(regEntry.category),
+      world_bake_route: sanitizeStr(regEntry.worldBakeRoute),
       slot: sanitizeStr(regEntry.slot),
       size_class: sanitizeStr(regEntry.sizeClass),
       is_baked: isBaked,

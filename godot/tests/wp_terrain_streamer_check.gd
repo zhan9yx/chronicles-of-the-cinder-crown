@@ -11,7 +11,7 @@ extends SceneTree
 ##    outer frontier `(-900, 0, -900)` with height matching `sample_biome_and_height`.
 ## 5. Live `apply_terrain_edit` crater carving (mesh + Jolt collider update + Rust `SeedTerrainEditsNode`
 ##    sync) and `serialize_edits_json` / `restore_edits_json` F5/F9 persistence round-trip.
-## 6. Non-Delay-5 `MultiMeshInstance3D` ground cover & minable ore veins outside capital masks.
+## 6. `MultiMeshInstance3D` ground cover & minable ore veins outside capital masks.
 ## 7. `clear_terrain()` teardown with 0 orphan nodes and 0 RID leaks.
 
 const SEED_ALPHA: int = 202604

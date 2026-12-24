@@ -30,6 +30,7 @@ use std::f32::consts::PI;
 
 use serde::{Deserialize, Serialize};
 
+use crate::asset_id::resolve_canonical_asset_id;
 use crate::motion_v2::avian::{
     AvianCycleSchedule, AvianEnvelope, AvianLegBindGeometry, AvianNeckBindGeometry,
     AvianRestMode, AvianRigGeometry, AvianStage, AvianTuckRequest, AvianTuckSolution,
@@ -490,7 +491,7 @@ impl SpeciesProfileCatalog {
     /// Resolve a species profile by `speciesId` OR by an exact registered `assetIds` entry.
     /// Never matches on display names or regexes.
     pub fn resolve(&self, profile_or_asset_id: &str) -> Option<&SpeciesProfileV2> {
-        let needle = profile_or_asset_id.trim();
+        let needle = resolve_canonical_asset_id(profile_or_asset_id.trim());
         if needle.is_empty() {
             return None;
         }

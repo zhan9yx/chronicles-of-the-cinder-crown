@@ -22,7 +22,7 @@
  *   - HEAD/NECK/HAND_L/HAND_R permanent bodyMask protection & 4 concentric shell layer bands
  *   - ReusableHumanoidAnatomyCore anatomy & Rev C3 4x2 Option B eye defects
  *   - all 6 modular appearance components (face, hair, eyebrow, beard, ear_horn, tattoo_scar)
- *   - Wave-8B 287 expected distribution strictly staying `unverified` until verified delivery arrives
+ *   - wardrobe slot, layer, and cloth standards with measured garment batch checks
  */
 
 import test from 'node:test';
@@ -61,7 +61,7 @@ import {
   checkHumanoidStandard,
   checkModularComponentStandard,
   loadCharacterStandards,
-  verifyWave8bExpectedDistribution,
+  validateGarmentContracts,
 } from '../scripts/engineering/lib/character-standard-checks.mjs';
 import { scanSourceForCopyAndIp } from '../scripts/engineering/check-copy-and-ip.mjs';
 import { evaluateUnifiedAsset } from '../scripts/engineering/check-asset-standard.mjs';
@@ -554,7 +554,7 @@ function makeValidHumanoidSubject(overrides = {}) {
 }
 
 // ============================================================================
-// 1. Frozen Registry & Wave-8B Expected Distribution (stays `unverified`)
+// 1. Registry and wardrobe contracts
 // ============================================================================
 
 test('WP-AC07 frozen humanoids/garments/components JSONs load cleanly in registry with zero conflicts', () => {
@@ -577,39 +577,25 @@ test('WP-AC07 frozen humanoids/garments/components JSONs load cleanly in registr
   }
 });
 
-test('Wave-8B expected 287-garment distribution is consistent across contracts and stays strictly unverified', () => {
-  const report = verifyWave8bExpectedDistribution({ standards: STANDARDS });
-  assert.equal(report.contractConsistent, true, `Errors: ${JSON.stringify(report.errors)}`);
-  assert.equal(report.deliveryStatus, 'unverified');
-  assert.notEqual(report.deliveryStatus, 'passed');
-  assert.equal(report.expectedTotal, 287);
-  assert.deepEqual(report.expectedByHostSlot, {
-    upper_outfit: 78,
-    cloak_backpiece: 64,
-    headwear_hat: 49,
-    lower_outfit: 41,
-    waist_ornament: 24,
-    face_accessory: 19,
-    footwear_shoes: 12,
-  });
-  assert.deepEqual(report.expectedByOptTier, {
-    'G-OPT1': 133,
-    'G-OPT12': 71,
-    'G-OPT13': 82,
-    'G-OPT123': 1,
-  });
-  assert.equal(report.expectedSplitSkirtCount, 72);
-  assert.equal(report.expectedXpbdClothCount, 83);
-  assert.equal(report.expectedMisfiledHairCount, 16);
-  assert.equal(report.crossRaceBaseMatrix, 287 * 17);
-  assert.equal(report.crossRaceFullMatrix, 287 * 17 * 3);
-  assert.ok(report.diagnostics.some((d) => d.status === 'unverified'));
+test('garment admission, slot mapping, and descriptor schema agree on current wearable contracts', () => {
+  assert.deepEqual(validateGarmentContracts(STANDARDS), { ok: true, errors: [] });
 
-  // Extension hooks gloves & hair exist in garments.v1.json without polluting the 287 distribution
-  assert.equal(STANDARDS.garments.hostSlotContracts.gloves.inWave8bDistribution, false);
-  assert.equal(STANDARDS.garments.hostSlotContracts.gloves.expectedWave8bCount, 0);
-  assert.equal(STANDARDS.garments.hostSlotContracts.hair.inWave8bDistribution, false);
-  assert.equal(STANDARDS.garments.hostSlotContracts.hair.expectedWave8bCount, 0);
+  const bad = structuredClone(STANDARDS);
+  bad.slotMapping.hostSlotMappings.cloak_backpiece.defaultMountSlots = ['hat'];
+  bad.slotMapping.optTiers['G-OPT13'].requiresClothParts = false;
+  bad.garmentSchema.$defs.ClothPanel.properties.minClearanceM.minimum = 0.02;
+  const report = validateGarmentContracts(bad);
+  assert.equal(report.ok, false);
+  assert.equal(report.errors.length, 3);
+  assert.ok(report.errors.some((error) => error.includes('cloak_backpiece')));
+  assert.ok(report.errors.some((error) => error.includes('G-OPT13')));
+  assert.ok(report.errors.some((error) => error.includes('XPBD')));
+});
+
+test('the absence of submitted garment geometry leaves the batch unverified', () => {
+  const report = checkGarmentBatchStandard([], { standards: STANDARDS });
+  assert.equal(report.ok, false);
+  assert.equal(report.status, 'unverified');
 });
 
 // ============================================================================
@@ -1044,19 +1030,22 @@ test('NEGATIVE: rejects wrong-slot jackets masquerading as hats, ear-drops, horn
     );
   }
 
-  // Explicitly exempted legacy weather slicker in cloak_backpiece is NOT false-positived
-  const exemptSlicker = auditGarmentShape({
-    entryId: 'c4_cw_garment_oilcloth_gear_pocket_coat',
-    hostSlot: 'cloak_backpiece',
-    mountSlots: ['outer_top'],
-    layer: 3,
-    optTier: 'G-OPT1',
-    grid: jacketGrid,
-  });
-  assert.equal(
-    exemptSlicker.findings.some((f) => f.ruleId === 'GARMENT.SILHOUETTE.NO_WRONG_SLOT_JACKET'),
-    false
-  );
+  // Retired waiver IDs and caller-supplied waiver metadata cannot hide the wrong-slot silhouette.
+  for (const override of [
+    { entryId: 'c4_cw_garment_oilcloth_gear_pocket_coat' },
+    { entryId: 'c7_wzone_fish_tungoil_slicker' },
+    { entryId: 'fake_cloak', exemptedRuleIds: ['GARMENT.HOST_SLOT_SILHOUETTE_STRICT_CORRESPONDENCE'] },
+  ]) {
+    const shape = auditGarmentShape({
+      ...override,
+      hostSlot: 'cloak_backpiece',
+      mountSlots: ['cape'],
+      layer: 4,
+      optTier: 'G-OPT1',
+      grid: jacketGrid,
+    });
+    assert.ok(shape.findings.some((finding) => finding.ruleId === 'GARMENT.SILHOUETTE.NO_WRONG_SLOT_JACKET'));
+  }
 });
 
 test('NEGATIVE: rejects fake solid/flat hats, fake brick/monoblock boots, hollow pipe-mouth sleeves, and broken rear visor straps', () => {

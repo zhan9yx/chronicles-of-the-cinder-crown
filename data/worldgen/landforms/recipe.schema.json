@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Landform catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "entries"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/recipe" } }
+  },
+  "$defs": {
+    "token": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "scaleSemantic", "previewOnlyMesh", "reviewStatus", "evidence"],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/token" },
+        "scaleSemantic": { "enum": ["landform_prototype", "world_scale"] },
+        "previewOnlyMesh": { "type": "boolean" },
+        "reviewStatus": { "enum": ["pending_cloud_review", "reviewed"] },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["packId", "sourceTag", "previewBoundsM", "rationale"],
+          "properties": {
+            "packId": { "type": "string", "minLength": 1 },
+            "sourceTag": { "type": "string", "minLength": 1 },
+            "previewBoundsM": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/positive" } },
+            "rationale": { "type": "string", "pattern": "\\S" }
+          }
+        },
+        "generator": { "enum": ["impact", "volcanic", "erosion", "karst", "glacial", "coastal", "hydrothermal"] },
+        "worldShape": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["diameterM"],
+          "properties": {
+            "diameterM": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/positive" } }
+          }
+        },
+        "features": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "$ref": "#/$defs/token" } },
+        "materialProfile": { "$ref": "#/$defs/token" },
+        "ecologyProfile": { "$ref": "#/$defs/token" },
+        "integration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": { "mode": { "enum": ["terrain_stamp", "embedded_landmark", "ecology_cluster"] } }
+        }
+      },
+      "if": { "properties": { "scaleSemantic": { "const": "landform_prototype" } } },
+      "then": {
+        "required": ["generator", "worldShape", "features", "materialProfile", "ecologyProfile"],
+        "properties": { "previewOnlyMesh": { "const": true }, "integration": false }
+      },
+      "else": {
+        "required": ["integration"],
+        "properties": { "previewOnlyMesh": { "const": false }, "generator": false, "worldShape": false, "features": false, "materialProfile": false, "ecologyProfile": false }
+      }
+    }
+  }
+}

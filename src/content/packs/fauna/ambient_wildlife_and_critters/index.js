@@ -1,15 +1,13 @@
 /**
  * @file src/content/packs/fauna/ambient_wildlife_and_critters/index.js
  * Wave 8 Track C Round C10 Subagent 9 Isolated Polymorphic Asset Pack:
- * pack_c10_ambient_wildlife_and_critters (32 grounded ambient wildlife species and
+ * pack_c10_ambient_wildlife_and_critters (31 grounded ambient wildlife species and
  * micro-ecological clusters across forest/meadow, plaza/coast/wetland, and
  * alpine/arid/nocturnal habitats).
  *
  * Strict 4-level relative imports only; zero middle-dots, zero emoji, zero dynamic import().
  */
 
-import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { ungulateOrDrake } from '../../../../core/VoxelV3Anatomy.js';
 import { upgradePart1AmbientWildlifeEntry } from './mastercraftPart1.js';
 import { upgradePart2AmbientWildlifeEntry } from './mastercraftPart2.js';
 import {
@@ -33,6 +31,7 @@ import {
   computeExactSculptBounds,
 } from './ambientWildlifeSpecs.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
+import { isRetiredAssetId } from '../../AssetIdAliases.js';
 import * as _p2Mod0 from './b6_p2_broadleaf_wild_boar.js';
 import * as _p2Mod1 from './b6_p2_cliff_grey_rockdove.js';
 import * as _p2Mod2 from './b6_p2_eave_house_swallows.js';
@@ -55,7 +54,6 @@ import * as _p3Mod1 from './p3f_beach_sand_crabs.js';
 import * as _p3Mod2 from './p3f_blossom_butterflies.js';
 import * as _p3Mod3 from './p3f_brook_little_beaver.js';
 import * as _p3Mod4 from './p3f_dune_fennec_fox.js';
-import * as _p3Mod5 from './p3f_forest_sika_deer.js';
 import * as _p3Mod6 from './p3f_lotus_pond_frogs.js';
 import * as _p3Mod7 from './p3f_meadow_hedgehog.js';
 import * as _p3Mod8 from './p3f_nightwood_fireflies.js';
@@ -294,7 +292,8 @@ function materializeAmbientFaunaEntry(spec) {
 }
 
 export const FOREST_MEADOW_WILDLIFE_ENTRIES = Object.freeze(
-  FOREST_MEADOW_WILDLIFE_SPECS.map((spec) => masterEntry(materializeAmbientFaunaEntry(spec)))
+  FOREST_MEADOW_WILDLIFE_SPECS.filter((spec) => !isRetiredAssetId(spec.id))
+    .map((spec) => masterEntry(materializeAmbientFaunaEntry(spec)))
 );
 
 export const PLAZA_COAST_WETLAND_WILDLIFE_ENTRIES = Object.freeze(
@@ -380,7 +379,6 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_amb_blossom_butterflies: Object.freeze({ mod: _p3Mod2, creature: true, vs: 0.0058, bounds: Object.freeze({ min: Object.freeze({ x: -0.1943, y: 0.0, z: -0.1363 }), max: Object.freeze({ x: 0.1943, y: 0.1798, z: 0.1363 }) }) }),
   c10_amb_brook_little_beaver: Object.freeze({ mod: _p3Mod3, creature: true, vs: 0.0105, bounds: Object.freeze({ min: Object.freeze({ x: -0.14175, y: 0.0, z: -0.5303 }), max: Object.freeze({ x: 0.14175, y: 0.3255, z: 0.5303 }) }) }),
   c10_amb_dune_fennec_fox: Object.freeze({ mod: _p3Mod4, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.11475, y: 0.0, z: -0.38255 }), max: Object.freeze({ x: 0.11475, y: 0.3995, z: 0.38255 }) }) }),
-  c10_amb_forest_sika_deer: Object.freeze({ mod: _p3Mod5, creature: true, vs: 0.018, bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0.0, z: -0.747 }), max: Object.freeze({ x: 0.225, y: 1.53, z: 0.747 }) }) }),
   c10_amb_lotus_pond_frogs: Object.freeze({ mod: _p3Mod6, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.1445, y: 0.0, z: -0.15305 }), max: Object.freeze({ x: 0.1445, y: 0.204, z: 0.15305 }) }) }),
   c10_amb_meadow_hedgehog: Object.freeze({ mod: _p3Mod7, creature: true, vs: 0.006, bounds: Object.freeze({ min: Object.freeze({ x: -0.081, y: 0.0, z: -0.204 }), max: Object.freeze({ x: 0.081, y: 0.198, z: 0.204 }) }) }),
   c10_amb_nightwood_fireflies: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.0055, bounds: Object.freeze({ min: Object.freeze({ x: -0.21725, y: 0.0, z: -0.16775 }), max: Object.freeze({ x: 0.21725, y: 0.154, z: 0.16775 }) }) }),
@@ -396,6 +394,5 @@ export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 export default pack;
 
 function masterEntry(entry) {
-  if (entry.id === 'c10_amb_forest_sika_deer') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, false), 0.016, [45, 112, 115]);
   return upgradePart2AmbientWildlifeEntry(upgradePart1AmbientWildlifeEntry(entry));
 }

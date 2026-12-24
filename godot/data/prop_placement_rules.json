@@ -23,7 +23,6 @@
     "max_static_draw_calls_per_district": 5,
     "prefer_baked": true,
     "dry_fluid_containers_only": true,
-    "delay5_baked_only": true,
     "integrated_seating_ids": [
       "c10_urb_cobbler_repair_kitbox",
       "c3_it_furn_ironbound_pine_feast_bench_table",
@@ -1570,7 +1569,7 @@
           "count_range": [1, 2],
           "front_apron_m": 0.75,
           "required": true,
-          "surface_clutter_profile": "bathhouse_refreshments"
+          "surface_clutter_profile": null
         },
         {
           "role": "bathhouse_bench",

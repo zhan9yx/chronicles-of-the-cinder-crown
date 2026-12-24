@@ -350,10 +350,6 @@ impl SurfacePortMeta {
     }
 }
 
-fn default_true() -> bool {
-    true
-}
-
 /// Pre-compiled per-asset geometry, surface ports, approach sockets, and flags
 /// loaded from `godot/data/prop_surface_index.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -368,12 +364,16 @@ pub struct PropSurfaceMeta {
     pub surface_policy: SurfacePolicy,
     #[serde(default)]
     pub has_fluid_containers: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
+    pub dry_fluid_only: bool,
+    #[serde(default)]
+    pub stripped_static_water_voxels: u64,
+    #[serde(default)]
+    pub world_bake_route: String,
+    #[serde(default)]
     pub is_baked: bool,
     #[serde(default)]
     pub is_interactive: bool,
-    #[serde(default)]
-    pub is_delay5_gated: bool,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -383,6 +383,21 @@ pub struct PropSurfaceMeta {
 }
 
 impl PropSurfaceMeta {
+    /// Logical placement depends on the authored resource route and physics metadata.
+    /// Local mesh availability is a rendering concern and must not reseed a layout.
+    pub fn supports_placement(&self) -> bool {
+        self.world_bake_route == "world_glb"
+            && (!self.has_fluid_containers || self.dry_fluid_only)
+            && self.stripped_static_water_voxels == 0
+            && self
+                .bounds_min
+                .iter()
+                .zip(self.bounds_max)
+                .all(|(&lo, hi)| {
+                    lo.is_finite() && hi.is_finite() && hi > lo && (hi - lo).is_finite()
+                })
+    }
+
     pub fn size_m(&self) -> [f64; 3] {
         [
             (self.bounds_max[0] - self.bounds_min[0]).max(0.02),
@@ -484,9 +499,11 @@ impl PropSurfaceIndex {
                 || entry_id.contains("well")
                 || entry_id.contains("vat")
                 || entry_id.contains("bucket"),
-            is_baked: true,
+            dry_fluid_only: false,
+            stripped_static_water_voxels: 0,
+            world_bake_route: String::new(),
+            is_baked: false,
             is_interactive: false,
-            is_delay5_gated: false,
             tags: vec!["small_item".to_string()],
             approach_sockets: Vec::new(),
             surfaces: Vec::new(),
@@ -521,7 +538,6 @@ pub enum PlacementRejectReason {
     SlopeExceeded,
     UnverifiedBearing,
     FlammableRugNearHearth,
-    Delay5GatedUnbaked,
 }
 
 impl PlacementRejectReason {
@@ -551,7 +567,6 @@ impl PlacementRejectReason {
             Self::SlopeExceeded => "slope_exceeded",
             Self::UnverifiedBearing => "unverified_bearing",
             Self::FlammableRugNearHearth => "flammable_rug_near_hearth",
-            Self::Delay5GatedUnbaked => "delay5_gated_unbaked",
         }
     }
 }

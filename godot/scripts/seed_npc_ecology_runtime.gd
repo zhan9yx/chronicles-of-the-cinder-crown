@@ -16,6 +16,8 @@ extends Node3D
 ##   nocturnal eye glow/blink, combat aggro, elemental reactions, and loot drops.
 ## - Zero static Seed*Node type annotations (untyped runtime_node bridge).
 
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
+
 const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"patrol",
 	"forage",
@@ -1583,7 +1585,7 @@ func _spawn_creature(
 	hydrated_stats: Dictionary
 ) -> Dictionary:
 	var cid: String = str(spec.get("id", "creature_0"))
-	var entry_id: String = str(spec.get("entry_id", "cfam_wolf_grey_pack"))
+	var entry_id: String = AssetIds.resolve_canonical_asset_id(str(spec.get("entry_id", "cfam_wolf_grey_pack")))
 	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
 	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
 	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
@@ -1644,7 +1646,7 @@ func _spawn_creature(
 	var rec: Dictionary = {
 		"id": cid,
 		"entry_id": entry_id,
-		"species_id": str(spec.get("species_id", spec.get("family_id", entry_id))),
+		"species_id": AssetIds.resolve_canonical_asset_id(str(spec.get("species_id", spec.get("family_id", entry_id)))),
 		"name_zh": str(spec.get("name_zh", cid)),
 		"given_name": str(spec.get("given_name", "")),
 		"title_zh": str(spec.get("title_zh", "")),
@@ -1990,7 +1992,7 @@ func _build_ecology_roster(world_layout: Dictionary) -> Array:
 		{"id": "eco_sheep_meadow_01", "entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "zone": "meadow", "family_id": "sheep", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "forage", "pos": p_meadow + Vector3(-6.0, 0.0, 4.0), "roam_radius": 16.0, "move_speed": 1.7, "fallback_size": Vector3(0.65, 0.92, 1.25), "eco_primitives": ["graze", "ruminate", "walk", "idle"], "initial_primitive": "graze"},
 		{"id": "eco_deer_meadow_01", "entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "alert", "pos": p_meadow + Vector3(8.0, 0.0, -5.0), "roam_radius": 20.0, "move_speed": 2.9, "fallback_size": Vector3(0.58, 1.38, 1.48), "eco_primitives": ["graze", "listen", "walk", "idle"], "initial_primitive": "idle"},
 		{"id": "eco_fawn_meadow_01", "entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林梅花幼鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "patrol", "pos": p_meadow + Vector3(10.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 2.6, "fallback_size": Vector3(0.42, 0.86, 0.96), "eco_primitives": ["hop", "graze", "idle", "walk"], "initial_primitive": "hop"},
-		{"id": "eco_fox_meadow_01", "entry_id": "c5_fau_woodland_red_fox", "name_zh": "林缘红狐", "zone": "meadow", "family_id": "fox", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "meadow_fox", "initial_habit": "forage", "pos": p_meadow + Vector3(-12.0, 0.0, -10.0), "roam_radius": 18.0, "move_speed": 3.1, "fallback_size": Vector3(0.38, 0.56, 0.98), "eco_primitives": ["sniff", "prowl", "trot", "idle"], "initial_primitive": "sniff"},
+		{"id": "eco_fox_meadow_01", "entry_id": "c4_wildlife_red_fox", "name_zh": "林缘红狐", "zone": "meadow", "family_id": "fox", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "meadow_fox", "initial_habit": "forage", "pos": p_meadow + Vector3(-12.0, 0.0, -10.0), "roam_radius": 18.0, "move_speed": 3.1, "fallback_size": Vector3(0.38, 0.56, 0.98), "eco_primitives": ["sniff", "prowl", "trot", "idle"], "initial_primitive": "sniff"},
 
 		# Outer wilds hostile camp & wolf pack (real GLBs present in m1_samples + catalog!)
 		{"id": "wild_goblin_scav_01", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "林墟拾荒哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "goblin_camp", "can_pack_call": true, "pack_call_primitive": "cackle_taunt", "alert_primitive": "scan", "initial_habit": "patrol", "pos": p_goblin + Vector3(-3.0, 0.0, 2.0), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "prowl", "cackle_taunt", "walk"], "initial_primitive": "prowl", "loot_table": ["goblin_scrap_dagger", "rusty_gear_buckle"], "gold_drop": 18, "xp_reward": 35},

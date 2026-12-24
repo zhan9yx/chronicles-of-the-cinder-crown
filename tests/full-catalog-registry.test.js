@@ -29,8 +29,8 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const BAKER_CLI = path.join(REPO_ROOT, 'scripts', 'export', 'bake-catalog.mjs');
 
 const EXPECTED_CATEGORY_COUNT = 16;
-const EXPECTED_ENTRY_COUNT = 2867;
-const EXPECTED_PACK_COUNT = 113;
+const EXPECTED_ENTRY_COUNT = 2934;
+const EXPECTED_PACK_COUNT = 116;
 const REQUIRED_ENTRY_FIELDS = [
   'id',
   'category',
@@ -45,11 +45,12 @@ const REQUIRED_ENTRY_FIELDS = [
   'voxelSizeM',
   'hasFluidContainers',
   'hasClothParts',
+  'worldBakeRoute',
   'glbRelPath',
   'metaRelPath',
 ];
 
-test('full_catalog_registry.json indexes all 2,867 entries across 16 categories in < 2 MB with complete schema', () => {
+test('full_catalog_registry.json indexes 2,934 canonical entries across 16 categories in < 2 MB', () => {
   assert.equal(fs.existsSync(DEFAULT_REGISTRY_PATH), true, 'godot/data/full_catalog_registry.json must exist');
   const raw = fs.readFileSync(DEFAULT_REGISTRY_PATH, 'utf8');
   const bytes = Buffer.byteLength(raw, 'utf8');
@@ -103,8 +104,9 @@ test('full_catalog_registry.json indexes all 2,867 entries across 16 categories 
     assert.ok(entry.voxelSizeM > 0);
     assert.equal(typeof entry.hasFluidContainers, 'boolean');
     assert.equal(typeof entry.hasClothParts, 'boolean');
-    assert.equal(entry.glbRelPath, `res://assets/catalog/glb/${entry.id}.glb`);
-    assert.equal(entry.metaRelPath, `res://assets/catalog/meta/${entry.id}.meta.json`);
+    const isMesh = entry.worldBakeRoute === 'world_glb';
+    assert.equal(entry.glbRelPath, isMesh ? `res://assets/catalog/${entry.id}.glb` : '');
+    assert.equal(entry.metaRelPath, isMesh ? `res://assets/catalog/${entry.id}.meta.json` : '');
   }
 
   assert.deepEqual(recomputedCounts, reg.categoryCounts);
@@ -139,12 +141,13 @@ test('buildFullCatalogRegistry is byte-for-byte deterministic and prioritizes mo
   assert.equal(reg1.contentSha256, reg2.contentSha256);
 });
 
-test('bake-catalog.mjs --bake-all --dry-run resolves the exact live catalog and chunk counts', async () => {
+test('bake-catalog.mjs --bake-all --dry-run resolves the exact eligible live catalog and chunk counts', async () => {
   const live = await buildFullCatalogRegistry();
+  const eligible = live.entries.filter(row => row.worldBakeRoute === 'world_glb');
   const targets = await discoverFullCatalogTargets();
   assert.deepEqual(
     targets.map(({ entryId, packId, category }) => ({ entryId, packId, category })),
-    live.entries.map(({ id, packId, category }) => ({ entryId: id, packId, category }))
+    eligible.map(({ id, packId, category }) => ({ entryId: id, packId, category }))
   );
 
   const stdout = execFileSync(
@@ -155,16 +158,16 @@ test('bake-catalog.mjs --bake-all --dry-run resolves the exact live catalog and 
   const summary = JSON.parse(stdout);
   assert.equal(summary.ok, true);
   assert.equal(summary.dryRun, true);
-  assert.equal(summary.totalAssets, live.totalEntries);
+  assert.equal(summary.totalAssets, eligible.length);
+  assert.equal(summary.totalAssets + summary.typedCount + summary.blockedCount, live.totalEntries);
   assert.equal(summary.chunkSize, DEFAULT_BAKE_CHUNK_SIZE);
-  assert.equal(summary.totalChunks, Math.ceil(live.totalEntries / DEFAULT_BAKE_CHUNK_SIZE));
-  assert.deepEqual(summary.categories, live.categories);
-  assert.deepEqual(summary.categoryCounts, live.categoryCounts);
+  assert.equal(summary.totalChunks, Math.ceil(eligible.length / DEFAULT_BAKE_CHUNK_SIZE));
+  const meshCounts = Object.fromEntries(Array.from(Map.groupBy(eligible, row => row.category),
+    ([category, rows]) => [category, rows.length]));
+  assert.deepEqual(summary.categories, Object.keys(meshCounts).sort());
+  assert.deepEqual(summary.categoryCounts, meshCounts);
   assert.deepEqual(summary.missingIds, []);
   assert.equal(summary.failedCount, 0);
-  for (const cat of REQUIRED_CATEGORIES) {
-    assert.ok(summary.categoryCounts[cat] > 0, `Missing category ${cat} in --bake-all --dry-run`);
-  }
 
   // Verify --categories csv dry-run filtering
   const catOut = execFileSync(
@@ -174,12 +177,12 @@ test('bake-catalog.mjs --bake-all --dry-run resolves the exact live catalog and 
   );
   const catSummary = JSON.parse(catOut);
   assert.equal(catSummary.ok, true);
-  assert.deepEqual(catSummary.categories, ['vessel', 'weather_curtain']);
+  assert.deepEqual(catSummary.categories, ['vessel']);
   assert.deepEqual(catSummary.categoryCounts, {
-    vessel: live.categoryCounts.vessel,
-    weather_curtain: live.categoryCounts.weather_curtain,
+    vessel: meshCounts.vessel,
   });
-  assert.equal(catSummary.totalAssets, live.categoryCounts.vessel + live.categoryCounts.weather_curtain);
+  assert.equal(catSummary.totalAssets + catSummary.typedCount + catSummary.blockedCount,
+    live.categoryCounts.vessel + live.categoryCounts.weather_curtain);
 });
 
 test('bake-catalog.mjs chunked --bake-all + --categories + --resume updates catalog_manifest.json atomically and skips unchanged assets via .bake_cache.json', async () => {
@@ -248,7 +251,7 @@ test('bake-catalog.mjs chunked --bake-all + --categories + --resume updates cata
 test('package.json defines godot:build-registry and godot:bake-all scripts and all Wave B1 deliverables pass character hygiene', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['godot:build-registry'], 'node scripts/export/build-full-catalog-registry.mjs');
-  assert.equal(pkg.scripts['godot:bake-all'], 'node scripts/export/bake-catalog.mjs --bake-all --resume');
+  assert.equal(pkg.scripts['godot:bake-all'], 'node scripts/export/bake-world-catalog.mjs --all');
 
   const emojiRe = /\p{Extended_Pictographic}/u;
   const filesToCheck = [

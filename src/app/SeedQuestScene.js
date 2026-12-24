@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { resolveQuestAsset } from '../domain/quests/seed/QuestAssets.js';
+import { resolveCanonicalAssetRef } from '../content/packs/AssetIdAliases.js';
 import { ResourceScope } from '../core/ResourceScope.js';
 import { DeterministicPrngStream } from '../world/generation/WorldRngStreams.js';
 import { resolveWorldFixedHubSitePlan } from '../world/FixedHubSitePlans.js';
@@ -46,10 +47,11 @@ export function spawnQuestEntity(game,entity) {
   }
   async function mount() {
     let obj;
-    if(request && hydrator.registry?.get?.(request.targetPackId)?.enabled!==false &&
-      hydrator.registry?.has?.(request.targetPackId)!==false) {
+    const target=request && resolveCanonicalAssetRef(request.targetPackId,request.assetId);
+    if(target && hydrator.registry?.get?.(target.packId)?.enabled!==false &&
+      hydrator.registry?.has?.(target.packId)!==false) {
       try {
-        obj=await load(request.targetPackId,request.assetId);
+        obj=await load(target.packId,target.assetId);
         if(scope.disposed) return;
       } catch {
         // Partial delivery or a stale chunk must not block the verified fallback.

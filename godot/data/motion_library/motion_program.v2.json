@@ -17802,7 +17802,7 @@
           ],
           "assetIds": [
             "fox",
-            "c5_fau_woodland_red_fox"
+            "c4_wildlife_red_fox"
           ],
           "avianClass": null,
           "bodyMetrics": {
@@ -23292,7 +23292,7 @@
       "v2/layer_masks.json": "e234d6a3b3ac06d9ddc926d4566f02d513767066cb5f479a1874e5228025d741",
       "v2/posture_profiles.json": "b845ba1d80be5f4f11a9a42c5afb208e15af4173bf353dd43c0838b3e46032eb",
       "v2/rig_topologies.json": "5bc623777f9d8220a74f7a5099b9b83e7b1a358bddb56c3c6c87222843733748",
-      "v2/species_profiles.json": "6c50c8dc0292d62d3f4fa5a385777867a911573abbc651971dd6171e65862fb2"
+      "v2/species_profiles.json": "810872b401b2f39c2847c3b44edbd357b8cd1d43e3b871ddff1e97e476aed42c"
     },
     "optionalV2ExtensionsLoaded": [
       "v2/combat_sets.json",
@@ -50724,5 +50724,5 @@
     "scale": "ratio",
     "time": "ms"
   },
-  "programDigest": "78e9b16bbc2a87ba9acd5ecc0d1df49240b7c360825e5b77f1286cd6355d599d"
+  "programDigest": "e440c712f67dfe4565911b13b383d711dbbab6568abde332cf0e4d5c6f9a6b13"
 }

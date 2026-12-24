@@ -708,7 +708,7 @@ test('reference exemplar: hearing deer stays alert across two wrapper layers, on
   assert.equal(skeleton.availableActions.includes('attack_stomp'), false);
 });
 
-test('all 12 audited legacy wrappers are preserved on real entries and unproven wrappers or rest aliases are rejected', async () => {
+test('all 11 audited legacy wrappers are preserved on active entries and unproven wrappers or rest aliases are rejected', async () => {
   const { pack: faunaPack } = await import('../src/content/packs/fauna/index.js');
   const { pack: ambientPack } = await import('../src/content/packs/fauna/ambient_wildlife_and_critters/index.js');
   const { pack: fishPack } = await import('../src/content/packs/flora/seasonal_crops_orchards_fish/index.js');
@@ -721,7 +721,6 @@ test('all 12 audited legacy wrappers are preserved on real entries and unproven 
     [fishPack, 'c7_life_redspot_brook_trout', 'dash'],
     [ambientPack, 'c10_amb_stream_red_koi', 'dash'],
     [faunaPack, 'c2_fauna_thicket_hedgehog', 'curl'],
-    [faunaPack, 'c5_fau_thicket_hedgehog', 'curl'],
     [corePack, 'cfam_slime_mire_gel', 'pulse'],
     [monsterPack, 'c6_mhe_gloomglow_medusa', 'pulse'],
     [faunaPack, 'c5_fau_cliff_mountain_goat', 'headbutt'],
@@ -1128,7 +1127,6 @@ test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align
     [fishPack, 'c7_life_redspot_brook_trout', 'dash', 'run'],
     [ambientPack, 'c10_amb_stream_red_koi', 'dash', 'run'],
     [faunaPack, 'c2_fauna_thicket_hedgehog', 'curl', 'sleep'],
-    [faunaPack, 'c5_fau_thicket_hedgehog', 'curl', 'sleep'],
     [corePack, 'cfam_slime_mire_gel', 'pulse', 'special'],
     [monsterPack, 'c6_mhe_gloomglow_medusa', 'pulse', 'idle'],
     [faunaPack, 'c5_fau_cliff_mountain_goat', 'headbutt', 'attack_charge'],
@@ -1321,10 +1319,10 @@ test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align
   frozenPack2.entries[0].buildVisual();
   assert.equal(getProvenLegacyWrappers(frozenBear), null);
 
-  // creature-actions probe aligns with shared proof while preserving real hedgehog defects.
+  // The action probe accepts the verified wrappers on the bear and canonical hedgehog.
   const probe = await auditCreatureActions({
     mode: 'entry',
-    entryIds: ['c2_fauna_mountain_brown_bear', 'c5_fau_thicket_hedgehog'],
+    entryIds: ['c2_fauna_mountain_brown_bear', 'c2_fauna_thicket_hedgehog'],
     packId: 'pack_c2_fauna_natural_wildlife',
     probe: true,
     lods: [1],
@@ -1335,9 +1333,8 @@ test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align
   assert.equal(bearReport.unverified.some((u) => u.code === 'unproven_legacy_wrapper'), false);
   assert.ok(bearReport.evidence.probe.lods[0].actionsDiff.previewPlayable.includes('stand'));
 
-  const hedgehogReport = probe.entries.find((e) => e.entryId === 'c5_fau_thicket_hedgehog');
-  assert.equal(hedgehogReport.status, 'failed');
-  assert.equal(hedgehogReport.findings.some((f) => f.code === 'unproven_legacy_wrapper'), false);
-  assert.ok(hedgehogReport.findings.some((f) => f.code === 'bind_motion_uses_source_joints' && f.line === 308));
-  assert.ok(hedgehogReport.findings.some((f) => f.code === 'clone_mutated_source_joints' && f.lod === 1));
+  const hedgehogReport = probe.entries.find((e) => e.entryId === 'c2_fauna_thicket_hedgehog');
+  assert.equal(hedgehogReport.status, 'passed');
+  assert.deepEqual(hedgehogReport.findings, []);
+  assert.ok(hedgehogReport.evidence.probe.lods[0].actionsDiff.previewPlayable.includes('curl'));
 });

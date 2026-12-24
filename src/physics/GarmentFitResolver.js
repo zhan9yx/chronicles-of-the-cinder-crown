@@ -38,17 +38,17 @@ import {
   CANONICAL_FACIAL_BONES,
   CONCENTRIC_SHELL_LAYERS,
   PROTECTED_BODY_REGIONS,
+  VOXEL_SIZE_METERS,
   buildBodyCage,
   resolveBodyProfile as resolveBodyProfileV2,
   sampleConcentricGarmentShell,
   sampleTorsoProfile,
 } from '../avatar/HumanoidBodyCage.js';
+import { LEGACY_SKELETON_VOXEL_M, createLegacyGarmentLimbFit } from './LegacyGarmentGrid.js';
 import slotMappingData from '../../data/characters/slot_mapping.json' with { type: 'json' };
 import rigProfilesData from '../../data/characters/rig_profiles.json' with { type: 'json' };
 
 export const CANONICAL_RIG_FIT_VERSION = CONTRACT_VERSION;
-export const HEROIC_SKELETON_VOXEL_M = 0.036;
-export const GARMENT_SOURCE_VOXEL_M = 0.030;
 
 export const JOINT_OVERLAP_RING_MIN_M = 0.008;
 export const JOINT_OVERLAP_RING_MAX_M = 0.015;
@@ -360,6 +360,18 @@ export function buildGarmentFitCacheKey({
   return `${cleanRace}|${cleanMorph}|${cleanGarment}|${layerSpec.token}|v${ver}`;
 }
 
+function getFitTemplateKeys(ctx, descriptor, shellLayer, legacyGrid) {
+  const cacheKey = buildGarmentFitCacheKey({
+    raceId: ctx.raceId,
+    morphHash: ctx.morphHash,
+    garmentId: descriptor.garmentId || descriptor.id,
+    shellLayer,
+    rigVersion: ctx.rigVersion,
+  });
+  const slotId = descriptor.slotId || descriptor.slot;
+  return { cacheKey, storageKey: JSON.stringify([cacheKey, ctx.vs, slotId, legacyGrid]) };
+}
+
 /**
  * Resolves strictly monotonic shell clearance offsets (in physical world meters)
  * across all simultaneously equipped garments:
@@ -664,7 +676,7 @@ class DorsalBackField {
   }
 }
 
-function extractRigContext(heroRootOrRig) {
+function extractRigContext(heroRootOrRig, fallbackVoxelSize = VOXEL_SIZE_METERS) {
   if (heroRootOrRig && heroRootOrRig.pivots && heroRootOrRig.bodyMeshes && heroRootOrRig.scales) {
     return heroRootOrRig;
   }
@@ -673,7 +685,9 @@ function extractRigContext(heroRootOrRig) {
     throw new TypeError('Expected a valid Three.js character root Object3D or rig handle');
   }
   const rig = root.userData?.rig || (heroRootOrRig?.root ? heroRootOrRig : null);
-  const vs = Number(rig?.voxelSize || root.userData?.voxelSize || HEROIC_SKELETON_VOXEL_M);
+  const bodyCage = rig?.bodyCage ?? root.userData?.bodyCage;
+  const vs = Number(rig?.voxelSizeMeters || rig?.voxelSize || root.userData?.voxelSizeMeters ||
+    root.userData?.voxelSize || bodyCage?.voxelSizeMeters || fallbackVoxelSize);
 
   let handles = root.userData.__cachedRigFitHandles;
   if (!handles || !handles.capePivot?.parent) {
@@ -1048,7 +1062,7 @@ function buildRigBodySdfEnvelope(ctx) {
  * TRIANGLE-LEVEL 18-PARTITION CLASSIFIER & JOINT OVERLAP RING PRESERVATION
  * ========================================================================== */
 
-function classifyHeroicMeshTriangles(baseGeometry, partKind, vs = HEROIC_SKELETON_VOXEL_M) {
+function classifyHeroicMeshTriangles(baseGeometry, partKind, vs) {
   if (baseGeometry.userData.__triPartitionTable) {
     return baseGeometry.userData.__triPartitionTable;
   }
@@ -1209,7 +1223,8 @@ function buildMaskedBodyBufferGeometry(baseGeometry, partKind, culledSet, vs) {
  * BIND-POSE PART GEOMETRY FITTER (OUTWARD NORMAL SHELL CLEARANCE)
  * ========================================================================== */
 
-function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, slotId, descriptor, sdf, clearanceMeters, rigCtx) {
+function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, descriptor, sdf, clearanceMeters, rigCtx, legacyGrid) {
+  const slotId = descriptor.slotId || descriptor.slot;
   const srcPos = protoGeometry.getAttribute('position');
   const vCount = srcPos ? srcPos.count : 0;
   const fittedGeom = new THREE.BufferGeometry();
@@ -1263,7 +1278,6 @@ function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, slotId, descript
   const sx = scale.sx;
   const sy = scale.sy;
   const sz = scale.sz;
-  const unitRatio = sdf.vs / GARMENT_SOURCE_VOXEL_M; // 0.036 / 0.030 = 1.20
 
   // Special Case: capePivot dorsal (-Z) backpiece / cloak fitting in torso meter space
   if (targetPivot === 'capePivot') {
@@ -1339,40 +1353,22 @@ function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, slotId, descript
     return fittedGeom;
   }
 
-  // Convert prototype vertices into normalized pivot-aligned physical meters (fixing .030 -> .036 limb Y-spans)
+  // Apply the body morph in pivot-local meters. Old wardrobe prototypes need a limb remap first.
   const meterVerts = new Float32Array(vCount * 3);
-  const protoMinYLocal = protoGeometry.boundingBox ? protoGeometry.boundingBox.min.y : -19 * HEROIC_SKELETON_VOXEL_M;
-  const protoMaxYLocal = protoGeometry.boundingBox ? protoGeometry.boundingBox.max.y : 0;
+  const legacyLimbFit = legacyGrid
+    ? createLegacyGarmentLimbFit(targetPivot, slotId, protoGeometry.boundingBox, sdf.vs)
+    : null;
 
-  for (let i = 0; i < vCount; i += 1) {
-    let lx = arr[i * 3];
-    let ly = arr[i * 3 + 1];
-    let lz = arr[i * 3 + 2];
-
-    if ((targetPivot === 'leftArmPivot' || targetPivot === 'rightArmPivot') && slotId === 'upper_outfit') {
-      // Scale sleeve downward reach from 0.030m grid to 0.036m skeleton grid & follow natural forearm bend
-      if (ly < 0) {
-        ly *= unitRatio;
-      }
-      const armBendC = field.centerAtY(ly * sy);
-      lz += armBendC.cz / Math.max(0.2, sz);
-    } else if ((targetPivot === 'leftLegPivot' || targetPivot === 'rightLegPivot') && slotId === 'lower_outfit') {
-      // Fix mixed-unit (-19*0.036 + y*0.030) gap so trouser top meets hip y=0 cleanly
-      const spanProto = Math.max(0.03, protoMaxYLocal - protoMinYLocal);
-      const targetTopLocal = 0.015;
-      const targetBottomLocal = Math.max(-18.2 * sdf.vs, targetTopLocal - spanProto * unitRatio);
-      const tNorm = clamp((ly - protoMinYLocal) / spanProto, 0, 1);
-      ly = targetBottomLocal + tNorm * (targetTopLocal - targetBottomLocal);
-    } else if ((targetPivot === 'leftLegPivot' || targetPivot === 'rightLegPivot') && slotId === 'footwear_shoes') {
-      // Keep outsole bottom strictly on standing foot plane (legGroundY = -19 * vs) while scaling upper cuff
-      const groundLocal = -19 * sdf.vs;
-      const aboveGround = Math.max(0, ly - protoMinYLocal);
-      ly = groundLocal + aboveGround * 1.08;
+  for (let i = 0; i < meterVerts.length; i += 3) {
+    const ly = legacyLimbFit ? legacyLimbFit.mapY(arr[i + 1]) : arr[i + 1];
+    const my = ly * sy;
+    let lz = arr[i + 2];
+    if (legacyLimbFit?.followsArmBend) {
+      lz += field.centerAtY(my).cz / Math.max(0.2, sz);
     }
-
-    meterVerts[i * 3] = lx * sx;
-    meterVerts[i * 3 + 1] = ly * sy;
-    meterVerts[i * 3 + 2] = lz * sz;
+    meterVerts[i] = arr[i] * sx;
+    meterVerts[i + 1] = my;
+    meterVerts[i + 2] = lz * sz;
   }
 
   // Build prototype's own inner-wall radius map in meter space to preserve sculpted thickness & hardware relief
@@ -1420,7 +1416,7 @@ function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, slotId, descript
     }
   }
 
-  const isFootwear = slotId === 'footwear_shoes';
+  const groundLegacyOutsole = legacyGrid && slotId === 'footwear_shoes';
   const outsoleFloorMeters = sdf.legGroundY;
 
   // Apply outward normal radial shell fit in physical meters, then map back to pivot-local space
@@ -1453,7 +1449,7 @@ function fitSinglePartGeometryToSdf(protoGeometry, targetPivot, slotId, descript
     }
 
     // Preserve exact y = 0 standing foot-plane grounding on footwear outsoles
-    if (isFootwear && my < outsoleFloorMeters + 0.001) {
+    if (groundLegacyOutsole && my < outsoleFloorMeters + 0.001) {
       my = outsoleFloorMeters;
     }
 
@@ -1528,7 +1524,7 @@ function getSharedSteppedBodyMaterial() {
 }
 
 /**
- * Constructs a zero-smooth-primitive, 18-partition articulated Three.js character rig
+ * Constructs the historical stepped, 18-partition articulated Three.js reference rig
  * conforming to Character.d.ts BodyProfile, Rig.d.ts 18 partitions, and
  * HeroicMiniatureSculptor3D articulated pivot topology (`torsoMesh`, `headPivot`,
  * `leftArmPivot`, `rightArmPivot`, `leftLegPivot`, `rightLegPivot`, `capePivot`).
@@ -1538,7 +1534,7 @@ export function createContractCharacterRig3D(options = {}) {
   const heightScale = clamp(Number(options.heightScale ?? 1.0) || 1.0, 0.88, 1.14);
   const bodyBuildId = normalizeBodyBuildId(options.bodyBuildId || 'balanced');
   const bodyProfile = resolveCanonicalBodyProfile(raceId, { heightScale, bodyBuildId });
-  const vs = HEROIC_SKELETON_VOXEL_M;
+  const vs = LEGACY_SKELETON_VOXEL_M;
 
   const scaleY = bodyProfile.stature / REFERENCE_HUMAN_METERS.stature;
   const scaleX = bodyProfile.shoulderWidth / REFERENCE_HUMAN_METERS.shoulderWidth;
@@ -1702,7 +1698,7 @@ export function createContractCharacterRig3D(options = {}) {
  */
 export function measureOutfitPenetration(heroRootOrRig, options = {}) {
   const maxAllowedMeters = Number(options.maxAllowedMeters ?? MAX_STATIC_VISIBLE_PENETRATION_M);
-  const ctx = extractRigContext(heroRootOrRig);
+  const ctx = extractRigContext(heroRootOrRig, LEGACY_SKELETON_VOXEL_M);
   const { root, scales } = ctx;
   root.updateMatrixWorld(true);
 
@@ -2021,9 +2017,9 @@ export class GarmentFitResolver {
     );
     this._forbidSdfInAnimationFrame = options.forbidSdfInAnimationFrame !== false;
 
-    /** @type {Map<string, object>} `${raceId}|${morphHash}|${garmentId}|${shellLayer}|v${rigVersion}` -> cached template */
+    /** @type {Map<string, object>} Canonical cache key, rig grid, slot and coordinate mode -> fitted template. */
     this._fitCache = new Map();
-    /** @type {Map<string, object>} `${raceId}|${morphHash}|v${rigVersion}` -> pre-baked Body SDF */
+    /** @type {Map<string, object>} Race, morph, rig version and rig grid -> pre-baked Body SDF. */
     this._bodySdfCache = new Map();
 
     this._inAnimationFrame = false;
@@ -2082,7 +2078,7 @@ export class GarmentFitResolver {
   }
 
   _getOrBuildBodySdf(ctx) {
-    const sdfKey = `${ctx.raceId}|${ctx.morphHash}|v${ctx.rigVersion}`;
+    const sdfKey = `${ctx.raceId}|${ctx.morphHash}|v${ctx.rigVersion}|${ctx.vs}`;
     if (this._bodySdfCache.has(sdfKey)) {
       const hit = this._bodySdfCache.get(sdfKey);
       this._bodySdfCache.delete(sdfKey);
@@ -2110,35 +2106,26 @@ export class GarmentFitResolver {
   }
 
   /**
-   * Resolves fitted part geometries for a single garment on a character rig, hitting the
-   * bounded LRU cache `${raceId}|${morphHash}|${garmentId}|${shellLayer}|v${rigVersion}`
-   * whenever available.
+   * Fits pivot-local meter geometry. The historical wardrobe opts into its grid remap.
    */
-  resolveFittedGarmentTemplate(heroRootOrRig, descriptor, buildPrototypePartsFn, effectiveOffsetMeters = null) {
-    const ctx = extractRigContext(heroRootOrRig);
+  resolveFittedGarmentTemplate(
+    heroRootOrRig, descriptor, buildPrototypePartsFn, effectiveOffsetMeters = null, { legacyGrid = false } = {}
+  ) {
+    const ctx = extractRigContext(heroRootOrRig, legacyGrid ? LEGACY_SKELETON_VOXEL_M : VOXEL_SIZE_METERS);
     const layer = normalizeShellLayer(descriptor.shellLayer ?? descriptor.shellLayerIndex ?? 2);
-    const garmentId = descriptor.garmentId || descriptor.id;
     const clearance = Number.isFinite(Number(effectiveOffsetMeters))
       ? clamp(Number(effectiveOffsetMeters), layer.minMeters, layer.maxMeters)
       : clamp(Number(descriptor.shellOffsetMeters ?? layer.defaultMeters), layer.minMeters, layer.maxMeters);
+    const { cacheKey, storageKey } = getFitTemplateKeys(ctx, descriptor, layer.token, legacyGrid);
 
-    // Include quantized intra-band offset suffix only when multi-garment stacking shifts offset away from default
-    const baseKey = buildGarmentFitCacheKey({
-      raceId: ctx.raceId,
-      morphHash: ctx.morphHash,
-      garmentId,
-      shellLayer: layer.token,
-      rigVersion: ctx.rigVersion,
-    });
-
-    if (this._fitCache.has(baseKey)) {
-      const cached = this._fitCache.get(baseKey);
+    if (this._fitCache.has(storageKey)) {
+      const cached = this._fitCache.get(storageKey);
       if (cached.clearanceMeters >= clearance - 1e-4) {
-        this._fitCache.delete(baseKey);
-        this._fitCache.set(baseKey, cached);
+        this._fitCache.delete(storageKey);
+        this._fitCache.set(storageKey, cached);
         this._stats.cacheHits += 1;
         return {
-          cacheKey: baseKey,
+          cacheKey,
           cacheHit: true,
           shellLayer: layer.token,
           shellLayerIndex: layer.index,
@@ -2152,7 +2139,7 @@ export class GarmentFitResolver {
     if (this._inAnimationFrame && this._forbidSdfInAnimationFrame) {
       this._stats.sdfRebuildsDuringAnimation += 1;
       const err = new Error(
-        `Garment SDF fitting is forbidden inside animation frame loop (key="${baseKey}")`
+        `Garment SDF fitting is forbidden inside animation frame loop (key="${cacheKey}")`
       );
       err.code = 'SDF_REBUILD_IN_ANIMATION_FORBIDDEN';
       throw err;
@@ -2169,16 +2156,16 @@ export class GarmentFitResolver {
       geometry: fitSinglePartGeometryToSdf(
         spec.geometry,
         spec.targetPivot,
-        descriptor.slotId || descriptor.slot,
         descriptor,
         sdf,
         clearance,
-        ctx
+        ctx,
+        legacyGrid
       ),
     }));
 
     const cacheRecord = {
-      cacheKey: baseKey,
+      cacheKey,
       clearanceMeters: clearance,
       shellLayer: layer.token,
       shellLayerIndex: layer.index,
@@ -2186,11 +2173,11 @@ export class GarmentFitResolver {
       activeMountCount: 0,
     };
 
-    const prevEvict = this._fitCache.get(baseKey);
+    const prevEvict = this._fitCache.get(storageKey);
     if (prevEvict && prevEvict.activeMountCount <= 0) {
       for (const p of prevEvict.parts) p.geometry.dispose();
     }
-    this._fitCache.set(baseKey, cacheRecord);
+    this._fitCache.set(storageKey, cacheRecord);
 
     while (this._fitCache.size > this._maxCacheEntries) {
       const oldestKey = this._fitCache.keys().next().value;
@@ -2205,7 +2192,7 @@ export class GarmentFitResolver {
     }
 
     return {
-      cacheKey: baseKey,
+      cacheKey,
       cacheHit: false,
       shellLayer: layer.token,
       shellLayerIndex: layer.index,
@@ -2303,12 +2290,12 @@ export class GarmentFitResolver {
   }
 
   /**
-   * Mounts a complete 7-slot outfit onto a character rig using cached fitted geometries,
+   * Mounts a historical seven-slot outfit onto a character rig using cached fitted geometries,
    * in-place dual-channel dye re-baking (0 geometry rebuilds on dye change!), monotonic
    * 4-layer shell offsets, reversible 18-partition body mask culling, and leak-free disposal.
    */
   mountFittedOutfit(heroRootOrRig, resolvedSlotRequests, helpers) {
-    const ctx = extractRigContext(heroRootOrRig);
+    const ctx = extractRigContext(heroRootOrRig, LEGACY_SKELETON_VOXEL_M);
     const { root, pivots } = ctx;
     const { buildPrototypeParts, bakeVertexDye, getMaterial } = helpers;
 
@@ -2337,14 +2324,9 @@ export class GarmentFitResolver {
         shellLayerIndex: desc.shellLayerIndex,
         offsetMeters: desc.shellOffsetMeters,
       };
+      const shellLayer = desc.shellLayer ?? desc.shellLayerIndex ?? 2;
       desiredKeysBySlot[slotId] = {
-        cacheKey: buildGarmentFitCacheKey({
-          raceId: ctx.raceId,
-          morphHash: ctx.morphHash,
-          garmentId: desc.garmentId,
-          shellLayer: mono.shellLayer,
-          rigVersion: ctx.rigVersion,
-        }),
+        storageKey: getFitTemplateKeys(ctx, desc, shellLayer, true).storageKey,
         mono,
       };
     }
@@ -2355,7 +2337,7 @@ export class GarmentFitResolver {
       const desired = desiredKeysBySlot[slotId];
       const canReuseInPlace =
         desired &&
-        prevSlot.fitCacheKey === desired.cacheKey &&
+        prevSlot.fitStorageKey === desired.storageKey &&
         Math.abs((prevSlot.shellOffsetMeters || 0) - desired.mono.offsetMeters) < 1e-4 &&
         Array.isArray(prevSlot.partMeshes) &&
         prevSlot.partMeshes.every((m) => m.parent !== null);
@@ -2372,7 +2354,7 @@ export class GarmentFitResolver {
       const desired = desiredKeysBySlot[slotId];
       if (
         prevSlot &&
-        prevSlot.fitCacheKey === desired.cacheKey &&
+        prevSlot.fitStorageKey === desired.storageKey &&
         Math.abs((prevSlot.shellOffsetMeters || 0) - desired.mono.offsetMeters) < 1e-4
       ) {
         for (const m of prevSlot.partMeshes || []) trackedLiveMeshes.add(m);
@@ -2403,7 +2385,7 @@ export class GarmentFitResolver {
       // Pure Dye Change / Same Garment Fast Path: 0 geometry rebuilds, 0 new Mesh nodes!
       if (
         prevSlot &&
-        prevSlot.fitCacheKey === desired.cacheKey &&
+        prevSlot.fitStorageKey === desired.storageKey &&
         Math.abs((prevSlot.shellOffsetMeters || 0) - desired.mono.offsetMeters) < 1e-4 &&
         Array.isArray(prevSlot.partMeshes) &&
         prevSlot.partMeshes.every((m) => m.parent !== null)
@@ -2430,10 +2412,11 @@ export class GarmentFitResolver {
         ctx,
         desc,
         buildPrototypeParts,
-        desired.mono.offsetMeters
+        desired.mono.offsetMeters,
+        { legacyGrid: true }
       );
 
-      const cacheEntry = this._fitCache.get(fitted.cacheKey);
+      const cacheEntry = this._fitCache.get(desired.storageKey);
       const useDirectTemplateGeom = Boolean(cacheEntry && cacheEntry.activeMountCount === 0);
       if (cacheEntry) {
         cacheEntry.activeMountCount += 1;
@@ -2492,6 +2475,7 @@ export class GarmentFitResolver {
         garmentId: desc.garmentId,
         slotId,
         fitCacheKey: fitted.cacheKey,
+        fitStorageKey: desired.storageKey,
         usedDirectTemplateGeom: useDirectTemplateGeom,
         shellLayer: fitted.shellLayer,
         shellLayerIndex: fitted.shellLayerIndex,
@@ -2511,7 +2495,7 @@ export class GarmentFitResolver {
 
   _unmountSlotEntry(slotEntry) {
     if (!slotEntry) return;
-    const cacheEntry = slotEntry.fitCacheKey ? this._fitCache.get(slotEntry.fitCacheKey) : null;
+    const cacheEntry = this._fitCache.get(slotEntry.fitStorageKey);
     if (cacheEntry && cacheEntry.activeMountCount > 0) {
       cacheEntry.activeMountCount -= 1;
     }
@@ -3039,7 +3023,7 @@ function measureRealGeometryClearanceAgainstCage(garment, bodyCage) {
     }
   } else if (garment.grid && garment.grid.cells && Number.isInteger(garment.grid.dimX)) {
     const g = garment.grid;
-    const vs = Number(g.voxelSizeMeters) || 0.01;
+    const vs = Number(g.voxelSizeMeters) || bodyCage.voxelSizeMeters || VOXEL_SIZE_METERS;
     const cx = Number.isFinite(garment.cx) ? garment.cx : Math.floor(g.dimX / 2);
     const cz = Number.isFinite(garment.cz) ? garment.cz : Math.floor(g.dimZ / 2);
     const strideY = g.dimX * g.dimZ;

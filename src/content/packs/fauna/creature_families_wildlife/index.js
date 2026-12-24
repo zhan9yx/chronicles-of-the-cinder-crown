@@ -325,7 +325,7 @@ const redFoxEntry = buildWildlifeEntry(redFoxRaw, {
   rigCategory: 'quadruped',
   voxelSizeMeters: 0.016,
   habitatMedium: 'terrestrial',
-  dietType: 'omnivore',
+  dietType: 'predator',
   halfX: 0.12,
   heightY: 0.688,
   halfZ: 0.6,

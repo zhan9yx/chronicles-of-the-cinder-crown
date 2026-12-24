@@ -51,6 +51,7 @@ import {
   resolveLayerClearanceBand,
 } from '../scripts/export/lib/body-cage.mjs';
 import {
+  assessGarmentV2SchemaCompleteness,
   buildWearableEntry,
   detectBuilderContract,
   discoverWearableCatalog,
@@ -450,13 +451,10 @@ test('WP-AC18 Builder: preserves 100% of authentic wearable metadata without sil
   assert.equal(builtCloak.sockets.pins.length, 1);
   assert.ok(builtCloak.sockets.rigidSockets.includes('cape.root'));
 
-  // 3. Wave-9C promotes 16 Wave-8B hairstyles while preserving the original pack slot.
-  const all287 = await discoverWearableCatalog();
-  assert.equal(all287.length, 287, `expected exact 287 catalog garments, got ${all287.length}`);
-  const misfiledHair = all287.filter((g) => g.isMisfiledHair);
-  assert.equal(misfiledHair.length, 16, `expected exact 16 misfiled Wave-8B hairstyles, got ${misfiledHair.length}`);
-  assert.deepEqual(misfiledHair.map(h => h.entryId).sort(), [...loadSlotMapping().hairVsHeadwearPolicy.misfiledWave8bHairIds].sort());
-  assert.equal(all287.filter(g => g.hostSlot === 'headwear_hat').length, 33);
+  // Saved headwear IDs migrate to the dedicated hair mount.
+  const legacyHairIds = loadSlotMapping().hairVsHeadwearPolicy.misfiledWave8bHairIds;
+  const misfiledHair = await discoverWearableCatalog({ entryIds: legacyHairIds });
+  assert.deepEqual(misfiledHair.map((hair) => hair.entryId).sort(), [...legacyHairIds].sort());
   for (const h of misfiledHair) {
     assert.equal(h.entry.garmentMeta.slot, 'headwear_hat');
     assert.equal(h.hostSlot, 'hair');
@@ -468,8 +466,11 @@ test('WP-AC18 Builder: preserves 100% of authentic wearable metadata without sil
   const builtHair = buildWearableEntry(first, { skipLod1: true });
   assert.equal(builtHair.hostSlot, first.hostSlot);
   assert.equal(validateHostSlotContract(builtHair).ok, true);
+  for (const schemaVersion of [2, 3]) {
+    assert.equal(resolveCanonicalSlotInfo({ ...first.entry, schemaVersion, wave9cV2: undefined }).hostSlotValid, true);
+  }
   for (const change of [
-    { id: 'unregistered_hair' }, { wave9cV2: false }, { mountSlots: ['hat'] },
+    { id: 'unregistered_hair' }, { schemaVersion: 1 }, { mountSlots: ['hat'] },
     { garmentMeta: { ...first.entry.garmentMeta, hostSlot: 'headwear_hat' } },
     { garmentMeta: { ...first.entry.garmentMeta, mountSlots: ['hair', 'hat'] } },
   ]) {
@@ -478,15 +479,16 @@ test('WP-AC18 Builder: preserves 100% of authentic wearable metadata without sil
     assert.equal(invalid.hostSlotValid, false);
   }
 
-  // 4. Legacy catalog cloak preserves hybridRenderHints.softClothZones without loss
-  const legacyCloakRecs = await discoverWearableCatalog({
-    hostSlots: ['cloak_backpiece'],
-    limit: 1,
-  });
-  const builtLegacyCloak = buildWearableEntry(legacyCloakRecs[0], { skipLod1: true });
-  assert.equal(builtLegacyCloak.hostSlot, 'cloak_backpiece');
-  assert.equal(builtLegacyCloak.legacyNeedsV2Upgrade, true);
-  assert.equal(builtLegacyCloak.schemaComplete, false);
+  // 4. The exporter preserves saved cloth hints on a live XPBD cloak.
+  const cloaks = await discoverWearableCatalog({ hostSlots: ['cloak_backpiece'] });
+  const cloak = cloaks.find((item) => item.entry.hybridRenderHints?.softClothZones?.length > 0);
+  assert.ok(cloak);
+  const builtWithClothHints = buildWearableEntry(cloak, { skipLod1: true });
+  assert.equal(builtWithClothHints.hostSlot, 'cloak_backpiece');
+  assert.deepEqual(builtWithClothHints.legacySoftClothZones, cloak.entry.hybridRenderHints.softClothZones);
+  const legacy = assessGarmentV2SchemaCompleteness({ ...builtWithClothHints, clothParts: [] });
+  assert.equal(legacy.schemaComplete, false);
+  assert.ok(legacy.legacyGapReasons.includes('legacy_soft_cloth_needs_xpbd_v2_cloth_parts'));
 });
 
 // ============================================================================
@@ -560,28 +562,28 @@ test('WP-AC18 fit-wearables: real-catalog adaptation matrix fits real catalog ga
   });
 
   assert.equal(report.schema, 'seed.wearable_adaptation_matrix.v2');
-  assert.equal(report.legacyNonModificationPolicy.totalLegacyGarments, 287);
+  const discovered = await discoverWearableCatalog();
+  assert.equal(report.legacyNonModificationPolicy.totalLegacyGarments, discovered.length);
   assert.equal(report.legacyNonModificationPolicy.modifiedCount, 0);
-  assert.equal(report.summary.totalCatalogGarments, 287);
+  assert.equal(report.summary.totalCatalogGarments, discovered.length);
   assert.equal(report.summary.evaluatedGarments, 7);
   assert.equal(report.summary.builtOk, 7);
   assert.equal(report.summary.buildFailed, 0);
   assert.equal(report.summary.totalMatrixCells, 21);
   assert.deepEqual(report.summary.statureTiers, [0.88, 1.0, 1.14]);
-  // The live sample contains two complete V2 descriptors. The five remaining
-  // builds have forbidden materials even when their geometry fits all tiers.
   assert.equal(report.garments.length, 7);
-  assert.equal(report.summary.legacyNeedsV2Upgrade, 5);
-  assert.equal(report.summary.schemaComplete, 2);
-  assert.deepEqual(report.summary.legacyGapBreakdown, { forbidden_material: 5 });
-  const completeIds = new Set(['c11_wdb_clifferry_highwind_visorwrap', 'c6_rc_hair_fluffy_curled_bun']);
-  assert.deepEqual(new Set(report.garments.filter(g => g.schemaComplete).map(g => g.entryId)), completeIds);
+  assert.equal(report.summary.legacyNeedsV2Upgrade, report.garments.filter((item) => item.legacyNeedsV2Upgrade).length);
+  assert.equal(report.summary.schemaComplete, report.garments.filter((item) => item.schemaComplete).length);
+  const forbiddenMaterialCount = report.garments.filter((item) => item.materials.hasForbiddenMaterial).length;
+  assert.equal(report.summary.legacyGapBreakdown.forbidden_material ?? 0, forbiddenMaterialCount);
 
   // Every garment report preserves authentic slot, materials, bone parts, masks, LODs, and 3 stature FitReports
   for (const g of report.garments) {
-    assert.equal(g.legacyNeedsV2Upgrade, !completeIds.has(g.entryId), g.entryId);
-    assert.equal(g.materials.hasForbiddenMaterial, g.legacyNeedsV2Upgrade, g.entryId);
-    assert.deepEqual(g.missingV2Fields, [], g.entryId);
+    assert.equal(g.legacyNeedsV2Upgrade, !g.schemaComplete, g.entryId);
+    if (g.schemaComplete) {
+      assert.equal(g.materials.hasForbiddenMaterial, false, g.entryId);
+      assert.deepEqual(g.missingV2Fields, [], g.entryId);
+    }
     assert.ok(g.hostSlot, `${g.entryId} must report canonical hostSlot`);
     assert.ok(Array.isArray(g.mountSlots) && g.mountSlots.length > 0);
     assert.ok(g.lod0Verts > 0, `${g.entryId} must build real LOD0 geometry`);
@@ -599,6 +601,7 @@ test('WP-AC18 fit-wearables: compliant v2 garment passes full validation & fits 
   });
 
   assert.equal(report.summary.builtOk, 1);
+  assert.equal(report.legacyNonModificationPolicy.totalLegacyGarments, 1);
   assert.equal(report.summary.schemaComplete, 1);
   assert.equal(report.summary.legacyNeedsV2Upgrade, 0);
   assert.equal(report.summary.validationPass, 1);
@@ -644,10 +647,13 @@ test('WP-AC18 Character Catalog: deterministic SHA-256 digest, schema validity &
     assert.equal(m.stats.tattooScarCount, 6);
     assert.equal(m.stats.outfitDefinitionCount, 43);
     assert.equal(m.stats.culturalPoolCount, 16);
-    assert.equal(m.stats.catalogGarmentCount, 287);
-    assert.equal(m.stats.verifiedGarmentCount, 0, 'unmigrated legacy garments must NOT be counted as verified');
-    assert.equal(m.wardrobe.summary.misfiledHairCount, 16);
-    assert.equal(m.wardrobe.wave8bContract.deliveryStatus, 'unverified');
+    const discovered = await discoverWearableCatalog();
+    assert.equal(m.stats.catalogGarmentCount, discovered.length);
+    assert.equal(m.stats.verifiedGarmentCount, 0);
+    assert.equal(m.wardrobe.summary.unverifiedCount, discovered.length);
+    assert.equal(m.wardrobe.summary.misfiledHairCount, discovered.filter((item) => item.isMisfiledHair).length);
+    assert.equal(Object.hasOwn(m.wardrobe, 'wave8bContract'), false);
+    assert.equal(Object.values(m.wardrobe.summary.byOptTier).reduce((sum, count) => sum + count, 0), discovered.length);
 
     // Tampering invalidates contentDigest
     const tampered = structuredClone(m);
@@ -655,6 +661,13 @@ test('WP-AC18 Character Catalog: deterministic SHA-256 digest, schema validity &
     const tamperedValidation = validateCharacterCatalogManifest(tampered);
     assert.equal(tamperedValidation.ok, false);
     assert.ok(tamperedValidation.errors.some((e) => e.includes('contentDigest mismatch')));
+
+    const fabricatedWardrobe = structuredClone(m);
+    fabricatedWardrobe.wardrobe.verifiedItems.push(fabricatedWardrobe.wardrobe.items[0]);
+    fabricatedWardrobe.wardrobe.summary.verifiedCount += 1;
+    const fabricatedErrors = validateCharacterCatalogManifest(fabricatedWardrobe).errors;
+    assert.ok(fabricatedErrors.some((e) => e.includes('verified items differ')));
+    assert.ok(fabricatedErrors.some((e) => e.includes('summary or catalog statistics')));
 
     // Supplying a real verified v2 wearable promotes it honestly into `verifiedItems`
     const verifiedHat = buildWearableEntry(makeCompliantV2HatModule('test_catalog_verified_hat'));

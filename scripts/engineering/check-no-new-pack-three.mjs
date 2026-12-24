@@ -1,7 +1,7 @@
 /**
  * @file scripts/engineering/check-no-new-pack-three.mjs
- * Cross-engine anti-regression gate: forbids any new `three` imports inside
- * `src/content/packs/**` beyond the frozen baseline allowlist.
+ * Cross-engine gate: forbid every three import in content packs.
+ * The baseline is retained for migration diagnostics only.
  *
  * Modes:
  *   node scripts/engineering/check-no-new-pack-three.mjs               # Live scan (exit 1 on violations)
@@ -345,14 +345,8 @@ export function scanPackThreeImports(options = {}) {
         imports: classification.imports,
         hits,
       });
-    } else {
-      violations.push({
-        path: relPath,
-        category: classification.category,
-        imports: classification.imports,
-        hits,
-      });
     }
+    violations.push({ path: relPath, category: classification.category, imports: classification.imports, hits });
   }
 
   const staleAllowlistFiles = [];
@@ -367,7 +361,7 @@ export function scanPackThreeImports(options = {}) {
   const matchedNamespaceCount = matchedAllowlist.filter((m) => m.category === 'namespace_or_geometry').length;
 
   return {
-    ok: violations.length === 0,
+    ok: violations.length === 0 && allowlist.byPath.size === 0,
     baselineSha: allowlist.baselineSha,
     allowlistPath: toPosixRelPath(rootDir, allowlistAbsPath),
     scannedFiles: jsFiles.length,
@@ -385,7 +379,7 @@ export function scanPackThreeImports(options = {}) {
 }
 
 /**
- * Runs 8 isolated temporary-directory self-check fixtures covering allowlist pass,
+ * Runs isolated temporary-directory self-check fixtures covering allowlist rejection,
  * static named/namespace imports, dynamic import, comment false positives,
  * re-exports, clean files, and CommonJS require.
  */
@@ -412,11 +406,11 @@ export function runSelfCheck() {
 
     const cases = [
       {
-        id: 'allowlisted_file_passes',
+        id: 'allowlisted_file_still_fails',
         relPath: allowlistedRel,
         source: "import { Vector3 } from 'three';\nexport const v = new Vector3(0, 1, 0);\n",
-        expectOk: true,
-        expectViolations: 0,
+        expectOk: false,
+        expectViolations: 1,
       },
       {
         id: 'new_named_import_blocked',
@@ -483,7 +477,9 @@ export function runSelfCheck() {
       const targetFile = path.join(caseRoot, tc.relPath);
       fs.mkdirSync(path.dirname(allowlistFile), { recursive: true });
       fs.mkdirSync(path.dirname(targetFile), { recursive: true });
-      fs.writeFileSync(allowlistFile, JSON.stringify(allowlistObj, null, 2), 'utf8');
+      const baseline = tc.relPath === allowlistedRel ? allowlistObj :
+        { ...allowlistObj, totalCount: 0, mathOnlyCount: 0, files: [] };
+      fs.writeFileSync(allowlistFile, JSON.stringify(baseline, null, 2), 'utf8');
       fs.writeFileSync(targetFile, tc.source, 'utf8');
 
       const report = scanPackThreeImports({ rootDir: caseRoot });

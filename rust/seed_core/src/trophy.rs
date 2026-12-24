@@ -1,5 +1,6 @@
 //! Deterministic creature harvest, pickup, and workshop transactions.
 
+use crate::asset_id::{resolve_canonical_asset_id, was_trophy_species_key};
 use crate::rng::SeedRng;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -247,6 +248,7 @@ impl TrophyCatalog {
     }
 
     pub fn resolve_species(&self, id: &str) -> Option<(&str, &TrophySpecies)> {
+        let id = resolve_canonical_asset_id(id);
         let canonical = self.aliases.get(id).map_or(id, String::as_str);
         self.species
             .get_key_value(canonical)
@@ -625,6 +627,15 @@ impl TrophyLedger {
         death_id: &str,
         species_id: &str,
     ) -> Result<TrophyDeath, TrophyError> {
+        self.record_death_with_species_key(death_id, species_id, false)
+    }
+
+    fn record_death_with_species_key(
+        &mut self,
+        death_id: &str,
+        species_id: &str,
+        use_saved_species_key: bool,
+    ) -> Result<TrophyDeath, TrophyError> {
         if death_id.trim().is_empty()
             || death_id.len() > 512
             || death_id.chars().any(char::is_control)
@@ -634,10 +645,17 @@ impl TrophyLedger {
         if self.pending.contains_key(death_id) || self.picked_up.contains(death_id) {
             return Err(TrophyError::DeathAlreadyRecorded);
         }
-        let (species_id, profile) = self
+        let (canonical_species_id, profile) = self
             .catalog
             .resolve_species(species_id)
             .ok_or_else(|| TrophyError::UnknownSpecies(species_id.into()))?;
+        // A v1 journal records the species key used for its original loot roll.
+        // Keep that key during replay to verify the receipt and preserve claimed loot.
+        let species_id = if use_saved_species_key {
+            species_id
+        } else {
+            canonical_species_id
+        };
 
         // An item has its own substream, so visitation order and neighboring rolls
         // cannot change the result for an existing item on this death.
@@ -841,7 +859,11 @@ impl TrophyLedger {
         for (index, event) in events.iter().enumerate() {
             let applied = match event {
                 TrophyEvent::Death { death } => ledger
-                    .record_death(&death.death_id, &death.species_id)
+                    .record_death_with_species_key(
+                        &death.death_id,
+                        &death.species_id,
+                        was_trophy_species_key(&death.species_id),
+                    )
                     .map(|_| ()),
                 TrophyEvent::Pickup { death_id } => ledger.pickup(death_id).map(|_| ()),
                 TrophyEvent::Craft { station, item, .. } => {

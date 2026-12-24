@@ -18,6 +18,7 @@
 
 import { classifyMotionSpecies } from './MotionClassification.js';
 import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSupport.js';
+import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const TAU = 2 * Math.PI;
 const PI = Math.PI;
@@ -1173,7 +1174,8 @@ function inferTopologyFromInput(idx, input) {
     if (!idx || idx.topologyById.has(key)) return key;
   }
   const ids = [input.speciesId, input.profileId, input.assetId, input.rigId, ...(input.ids ?? [])]
-    .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim().toLowerCase());
+    .filter(id => typeof id === 'string' && id.trim())
+    .map(id => resolveCanonicalAssetId(id.trim().toLowerCase()));
   if (idx) {
     for (const key of ids) {
       const profile = idx.speciesById.get(key) ?? idx.speciesByAssetId.get(key);
@@ -1220,7 +1222,7 @@ function inferTopologyFromInput(idx, input) {
 function resolveSpeciesProfile(idx, request, topology) {
   const candidates = [request.speciesId, request.profileId, request.assetId, request.rigId]
     .filter((v) => typeof v === 'string' && v.trim().length > 0)
-    .map((v) => v.trim().toLowerCase());
+    .map((v) => resolveCanonicalAssetId(v.trim().toLowerCase()));
   for (const key of candidates) {
     const sp = idx.speciesById.get(key) ?? idx.speciesByAssetId.get(key);
     if (sp?.topology === topology) return sp;

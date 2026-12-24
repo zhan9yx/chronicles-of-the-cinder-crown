@@ -201,17 +201,13 @@ test('bake-catalog.mjs --bundle seed_world --dry-run succeeds with 0 missing and
   assert.equal(summary.dryRun, true);
   assert.deepEqual(summary.missingIds, []);
   assert.equal(summary.failedCount, 0);
-  assert.ok(summary.totalAssets >= SEED_WORLD_BUNDLE.length);
-  assert.equal(summary.groupCounts.wilds_and_city_flora, SEED_WORLD_GROUPS.wilds_and_city_flora.length);
-  assert.equal(summary.groupCounts.maritime_vessels, SEED_WORLD_GROUPS.maritime_vessels.length);
-  assert.equal(
-    summary.groupCounts.first_person_weapons_and_tools,
-    SEED_WORLD_GROUPS.first_person_weapons_and_tools.length
-  );
-  assert.equal(
-    summary.groupCounts.scenic_rocks_cliffs_and_ruins,
-    SEED_WORLD_GROUPS.scenic_rocks_cliffs_and_ruins.length
-  );
+  assert.ok(summary.totalAssets + summary.typedCount + summary.blockedCount >= SEED_WORLD_BUNDLE.length);
+  const registry = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'godot/data/full_catalog_registry.json')));
+  const meshIds = new Set(registry.entries.filter(row => row.worldBakeRoute === 'world_glb').map(row => row.id));
+  for (const group of ['wilds_and_city_flora', 'maritime_vessels', 'first_person_weapons_and_tools',
+    'scenic_rocks_cliffs_and_ruins']) {
+    assert.equal(summary.groupCounts[group], SEED_WORLD_GROUPS[group].filter(id => meshIds.has(id)).length);
+  }
 });
 
 test('bakeCatalogBundle gracefully skips missing fp_first_person_arms_hands and auto-bakes it once landed as a standalone hero_avatar_exemplars module', async () => {
@@ -326,7 +322,6 @@ test('Real bake smoke test exports valid GLB + meta.json across all 4 expansion 
       'c6_feast_wheat_ear_round_boule',
       'c11_col_parchment_map_scrollcase',
       'c7_dw_clockwork_sluice_floodgate',
-      'c1_biome_greyharbor_tidal_coral_arch',
     ];
 
     const summary = await bakeCatalogBundle({

@@ -17,7 +17,7 @@ export const exemplars=[
   "c4_eb_furn_moss_canopy_cradle_daybed",
   "c6_mhg_wep_frosthorn_greatsword",
   "c7_apex_frostwing_icedrake",
-  "c10_amb_forest_sika_deer",
+  "c2_fauna_forest_sika_deer",
   "c11_veh_arched_merchant_wagon"
 ];
 

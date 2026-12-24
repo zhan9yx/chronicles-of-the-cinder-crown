@@ -1,11 +1,10 @@
 /**
  * @file scripts/engineering/lib/character-standard-checks.mjs
- * Frozen Humanoid, Garment, Modular Appearance Component & Wave-8B Delivery Scope
- * Verification Library (WP-AC07).
+ * Humanoid, garment, and modular appearance component verification (WP-AC07).
  *
  * Consumes:
- *   - data/asset_standards/{registry,common,release_scope,humanoids,garments,components}.v1.json
- *   - data/characters/{rig_profiles,slot_mapping}.json
+ *   - data/asset_standards/{registry,common,humanoids,garments,components}.v1.json
+ *   - data/characters/{rig_profiles,slot_mapping,garment.schema}.json
  *   - src/content/packs/shared/FacialExpressionContract.js
  *   - scripts/engineering/lib/asset-standard-registry.mjs
  *   - scripts/engineering/lib/garment-shape-audit.mjs
@@ -21,7 +20,6 @@ import {
   DEFAULT_REPO_ROOT,
   DEFAULT_STANDARDS_DIR,
   createDiagnosticRecord,
-  getReleaseScopeForWave,
   loadAssetStandardRegistry,
   tryResolveStandard,
 } from './asset-standard-registry.mjs';
@@ -77,7 +75,7 @@ function round4(n) {
 }
 
 /**
- * Loads all WP-AC07 frozen standards + Wave 0 registry + Wave 0 character contracts.
+ * Loads the character standards, registry, and wardrobe contracts.
  */
 export function loadCharacterStandards(options = {}) {
   const standardsDir = options.standardsDir || DEFAULT_STANDARDS_DIR;
@@ -89,6 +87,7 @@ export function loadCharacterStandards(options = {}) {
   const components = readJson(path.join(standardsDir, 'components.v1.json'));
   const rigProfiles = readJson(path.join(charactersDir, 'rig_profiles.json'));
   const slotMapping = readJson(path.join(charactersDir, 'slot_mapping.json'));
+  const garmentSchema = readJson(path.join(charactersDir, 'garment.schema.json'));
 
   return deepFreeze({
     registry,
@@ -97,7 +96,86 @@ export function loadCharacterStandards(options = {}) {
     components,
     rigProfiles,
     slotMapping,
+    garmentSchema,
   });
+}
+
+function sameValues(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  const sorted = [...b].sort();
+  return [...a].sort().every((item, index) => item === sorted[index]);
+}
+
+/**
+ * Checks that the slot, Opt tier, shell, and cloth contracts used by
+ * admission, wardrobe assembly, and the descriptor schema agree.
+ */
+export function validateGarmentContracts(standards = loadCharacterStandards()) {
+  const { garments, slotMapping, garmentSchema } = standards;
+  const defs = garmentSchema.$defs || {};
+  const errors = [];
+  const hostSlotIds = Object.keys(slotMapping.hostSlotMappings);
+  const mountSlotIds = Object.keys(slotMapping.mountSlots);
+  const optTierIds = Object.keys(slotMapping.optTiers);
+
+  if (!sameValues(hostSlotIds, defs.HostSlotId?.enum) ||
+      !sameValues(hostSlotIds, Object.keys(garments.hostSlotContracts))) {
+    errors.push('Garment host slots differ across the schema, standard, and slot mapping.');
+  }
+  if (!sameValues(mountSlotIds, defs.MountSlotId?.enum)) {
+    errors.push('Garment mount slots differ between the schema and slot mapping.');
+  }
+  if (!sameValues(optTierIds, defs.OptTier?.enum) ||
+      !sameValues(optTierIds, Object.keys(garments.optTierContracts))) {
+    errors.push('Garment Opt tiers differ across the schema, standard, and slot mapping.');
+  }
+
+  for (const [hostSlot, mapping] of Object.entries(slotMapping.hostSlotMappings)) {
+    const contract = garments.hostSlotContracts[hostSlot];
+    if (!sameValues(mapping.allowedMountSlots, contract?.allowedMountSlots) ||
+        !sameValues(mapping.allowedLayers, contract?.allowedLayers)) {
+      errors.push(`Garment host slot '${hostSlot}' has inconsistent allowed mounts or layers.`);
+      continue;
+    }
+    const routedMounts = [mapping.defaultMountSlots, ...Object.values(mapping.archetypeMountRouting || {})].flat();
+    if (mapping.allowedMountSlots.some((mount) => !mountSlotIds.includes(mount)) ||
+        routedMounts.some((mount) => !mapping.allowedMountSlots.includes(mount))) {
+      errors.push(`Garment host slot '${hostSlot}' routes to an unsupported mount slot.`);
+    }
+  }
+
+  for (const [tier, mapping] of Object.entries(slotMapping.optTiers)) {
+    const contract = garments.optTierContracts[tier];
+    if (mapping.requiresSplitSkirtBones !== contract?.requiresSplitSkirt ||
+        mapping.requiresClothParts !== contract?.requiresXpbdCloth ||
+        !sameValues(mapping.splitSkirtBones || [], contract?.requiredSkirtBones || [])) {
+      errors.push(`Garment Opt tier '${tier}' has inconsistent skirt bones or cloth requirements.`);
+    }
+  }
+
+  for (const [layer, mapping] of Object.entries(slotMapping.shellLayers)) {
+    const contract = garments.concentricShellLayers[layer];
+    const schemaLimit = garmentSchema.allOf?.find((rule) => rule.if?.properties?.layer?.const === Number(layer))
+      ?.then?.properties?.shellOffsetMeters;
+    if (mapping.minClearanceM !== contract?.minClearanceMeters ||
+        mapping.maxClearanceM !== contract?.maxClearanceMeters ||
+        mapping.minClearanceM !== schemaLimit?.minimum ||
+        mapping.maxClearanceM !== schemaLimit?.maximum) {
+      errors.push(`Garment shell layer '${layer}' has inconsistent clearance limits.`);
+    }
+  }
+
+  const xpbd = garments.xpbdClothContract;
+  const cloth = defs.ClothPanel;
+  if (!sameValues(xpbd.requiredFields, cloth?.required) ||
+      xpbd.requiredPinnedEdge !== cloth?.properties?.pinnedEdge?.const ||
+      xpbd.minClearanceMeters !== cloth?.properties?.minClearanceM?.minimum ||
+      xpbd.maxClearanceMeters !== cloth?.properties?.minClearanceM?.maximum ||
+      xpbd.maxBackwardPenetrationMeters !== cloth?.properties?.maxBackwardPenetrationM?.const) {
+    errors.push('XPBD cloth requirements differ between the garment standard and descriptor schema.');
+  }
+
+  return { ok: errors.length === 0, errors };
 }
 
 function checkCrossEngineSourceHygiene(sourceCode, entryId, standardRef, sourcePath, diagnostics) {
@@ -1247,6 +1325,18 @@ export function checkGarmentBatchStandard(descriptors, options = {}) {
   const bundle = options.standards || loadCharacterStandards(options);
   const items = Array.isArray(descriptors) ? descriptors : [];
   const diagnostics = [];
+  if (items.length === 0) {
+    diagnostics.push(createDiagnosticRecord({
+      entryId: '<batch>',
+      standard: 'garments.v1@1.0.0',
+      gate: 'S0',
+      rule: 'GARMENT.BATCH.NO_ASSETS',
+      severity: 'error',
+      status: 'unverified',
+      message: 'Supply garments to verify their individual standards and batch shape uniqueness.',
+    }));
+    return { ok: false, status: 'unverified', diagnostics, summary: null, batchAudit: null };
+  }
 
   for (const desc of items) {
     const single = checkGarmentStandard(desc, { ...options, standards: bundle });
@@ -1283,191 +1373,5 @@ export function checkGarmentBatchStandard(descriptors, options = {}) {
     summary: batchAudit.summary,
     diagnostics,
     batchAudit,
-  };
-}
-
-/**
- * Verifies the Wave-8B expected 287-garment distribution across release_scope.v1.json,
- * slot_mapping.json, and garments.v1.json, enforcing that actual delivery remains
- * strictly `unverified` (never `passed`) until a real verified delivery passes all
- * 5 anti-clone and topology gates.
- */
-export function verifyWave8bExpectedDistribution(options = {}) {
-  const bundle = options.standards || loadCharacterStandards(options);
-  const { registry, garments, slotMapping } = bundle;
-  const waveScope = getReleaseScopeForWave('Wave-8B', registry);
-  const gScope = garments.wave8bDeliveryScope;
-  const smDist = slotMapping.wave8bDistribution;
-  const diagnostics = [];
-
-  if (!waveScope || !gScope || !smDist) {
-    diagnostics.push(
-      createDiagnosticRecord({
-        entryId: 'Wave-8B',
-        standard: 'garments.v1@1.0.0',
-        gate: 'S0',
-        rule: 'GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED',
-        severity: 'error',
-        status: 'blocked',
-        message: 'Missing Wave-8B scope definition across release_scope, garments.v1, or slot_mapping.',
-      })
-    );
-    return {
-      contractConsistent: false,
-      deliveryStatus: 'blocked',
-      expectedTotal: 0,
-      diagnostics,
-    };
-  }
-
-  const expectedByHostSlot = {
-    upper_outfit: 78,
-    cloak_backpiece: 64,
-    headwear_hat: 49,
-    lower_outfit: 41,
-    waist_ornament: 24,
-    face_accessory: 19,
-    footwear_shoes: 12,
-  };
-  const expectedByOptTier = {
-    'G-OPT1': 133,
-    'G-OPT12': 71,
-    'G-OPT13': 82,
-    'G-OPT123': 1,
-  };
-
-  const errors = [];
-  const sumSlots = (obj) => Object.values(obj).reduce((a, b) => a + b, 0);
-
-  if (waveScope.totalGarments !== 287 || gScope.expectedTotal !== 287 || smDist.totalGarments !== 287) {
-    errors.push('Wave-8B totalGarments mismatch against locked 287 contract.');
-  }
-  if (
-    sumSlots(waveScope.contract.hostSlotCounts) !== 287 ||
-    sumSlots(gScope.expectedByHostSlot) !== 287 ||
-    sumSlots(smDist.byHostSlot) !== 287
-  ) {
-    errors.push('Wave-8B hostSlot sum does not equal 287.');
-  }
-
-  for (const [slot, count] of Object.entries(expectedByHostSlot)) {
-    if (
-      waveScope.contract.hostSlotCounts[slot] !== count ||
-      gScope.expectedByHostSlot[slot] !== count ||
-      smDist.byHostSlot[slot] !== count
-    ) {
-      errors.push(`Wave-8B hostSlot '${slot}' count disagrees with locked ${count}.`);
-    }
-  }
-  for (const [tier, count] of Object.entries(expectedByOptTier)) {
-    if (
-      waveScope.contract.optTierCounts[tier] !== count ||
-      gScope.expectedByOptTier[tier] !== count ||
-      smDist.byOptTier[tier] !== count
-    ) {
-      errors.push(`Wave-8B optTier '${tier}' count disagrees with locked ${count}.`);
-    }
-  }
-
-  if (
-    waveScope.contract.splitSkirtCount !== 72 ||
-    gScope.expectedSplitSkirtCount !== 72 ||
-    smDist.totalSplitSkirtCount !== 72
-  ) {
-    errors.push('Wave-8B splitSkirtCount does not equal 72 (71 G-OPT12 + 1 G-OPT123).');
-  }
-  if (
-    waveScope.contract.xpbdClothCount !== 83 ||
-    gScope.expectedXpbdClothCount !== 83 ||
-    smDist.totalDynamicClothCount !== 83
-  ) {
-    errors.push('Wave-8B xpbdClothCount does not equal 83 (82 G-OPT13 + 1 G-OPT123).');
-  }
-  if (
-    waveScope.contract.hairstylesWithinHeadwearHatCount !== 16 ||
-    gScope.expectedHeadwearMisfiledHairCount !== 16 ||
-    smDist.headwearMisfiledHairCount !== 16
-  ) {
-    errors.push('Wave-8B misfiled hairstyle count inside headwear_hat does not equal 16.');
-  }
-
-  // Delivery status MUST stay 'unverified' unless an actual audited 287-garment delivery is supplied
-  const deliveredBatch = options.deliveredBatch || null;
-  let deliveryStatus = 'unverified';
-
-  if (errors.length > 0) {
-    deliveryStatus = 'failed';
-    for (const msg of errors) {
-      diagnostics.push(
-        createDiagnosticRecord({
-          entryId: 'Wave-8B',
-          standard: 'garments.v1@1.0.0',
-          gate: 'S0',
-          rule: 'GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED',
-          severity: 'error',
-          status: 'failed',
-          message: msg,
-        })
-      );
-    }
-  } else if (!deliveredBatch) {
-    deliveryStatus =
-      waveScope.intakeVerificationStatus === 'unverified' &&
-      gScope.intakeVerificationStatus === 'unverified'
-        ? 'unverified'
-        : 'failed';
-    diagnostics.push(
-      createDiagnosticRecord({
-        entryId: 'Wave-8B',
-        standard: 'garments.v1@1.0.0',
-        gate: 'S0',
-        rule: 'GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED',
-        severity: 'info',
-        measured: 0,
-        limit: 287,
-        unit: 'garments',
-        status: deliveryStatus,
-        message: 'Wave-8B expected 287-garment contract is consistent; delivery remains unverified until clean re-delivery passes all 5 hard gates.',
-      })
-    );
-  } else {
-    const batchResult = checkGarmentBatchStandard(deliveredBatch, { ...options, standards: bundle });
-    if (deliveredBatch.length !== 287 || !batchResult.ok) {
-      deliveryStatus = 'failed';
-      diagnostics.push(...batchResult.diagnostics);
-      if (deliveredBatch.length !== 287) {
-        diagnostics.push(
-          createDiagnosticRecord({
-            entryId: 'Wave-8B',
-            standard: 'garments.v1@1.0.0',
-            gate: 'S0',
-            rule: 'GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED',
-            severity: 'error',
-            measured: deliveredBatch.length,
-            limit: 287,
-            unit: 'garments',
-            status: 'failed',
-            message: `Wave-8B delivery contains ${deliveredBatch.length} garments; exact 287 required.`,
-          })
-        );
-      }
-    } else {
-      deliveryStatus = 'passed';
-    }
-  }
-
-  return {
-    contractConsistent: errors.length === 0,
-    deliveryStatus,
-    expectedTotal: 287,
-    expectedByHostSlot,
-    expectedByOptTier,
-    expectedSplitSkirtCount: 72,
-    expectedXpbdClothCount: 83,
-    expectedMisfiledHairCount: 16,
-    crossRaceBaseMatrix: 287 * 17,
-    crossRaceFullMatrix: 287 * 17 * 3,
-    errors,
-    diagnostics,
   };
 }

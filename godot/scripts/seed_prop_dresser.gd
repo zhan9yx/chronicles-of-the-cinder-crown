@@ -432,6 +432,13 @@ func _load_rules_and_surface_index_once(rules_path: String, index_path: String) 
 				if not (e_raw is Dictionary):
 					continue
 				var ed: Dictionary = e_raw as Dictionary
+				# JSON.parse_string converts the u64 audit count to float. Preserve
+				# its type when forwarding adjusted handheld sockets to serde.
+				if ed.has("stripped_static_water_voxels"):
+					var count: Variant = ed["stripped_static_water_voxels"]
+					if typeof(count) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(count) or count < 0 or count != floor(count) or count > 9007199254740991:
+						return {"ok": false, "error": "invalid_water_voxel_count: " + str(eid_raw)}
+					ed["stripped_static_water_voxels"] = int(count)
 				if str(ed.get("category", "")).to_lower() == "weapon_tool":
 					var socks_raw: Variant = ed.get("approach_sockets", [])
 					if socks_raw is Array and not (socks_raw as Array).is_empty():

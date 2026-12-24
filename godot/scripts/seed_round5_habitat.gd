@@ -18,6 +18,10 @@ static func catalog(hydrator: RefCounted) -> Dictionary:
 		return result
 	for row: Dictionary in _data().get("entries", []):
 		var id: String = row.id
+		if hydrator.has_method("get_registry_entry"):
+			var descriptor: Dictionary = hydrator.call("get_registry_entry", id)
+			if descriptor.get("worldBakeRoute", "world_glb") != "world_glb":
+				continue
 		var path: String = hydrator.call("get_formal_asset_glb_path", id)
 		var meta_path := path.get_basename() + ".meta.json"
 		if path.is_empty() or not FileAccess.file_exists(meta_path):

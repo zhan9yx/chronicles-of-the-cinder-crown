@@ -5,59 +5,35 @@
   "aliases": {
     "c10_amb_forest_sika_deer": {
       "canonicalId": "c2_fauna_forest_sika_deer",
+      "canonicalPackId": "pack_c2_fauna_natural_wildlife",
+      "retiredPackId": "pack_c10_ambient_wildlife_and_critters",
+      "legacyTrophySpeciesKey": true,
       "group": "forest_sika_deer",
       "category": "fauna",
       "reason": "Near-identical spotted sika stag at vs=0.011m; keep c2_fauna_forest_sika_deer (78,348v) for richer chestnut coat contrast, cleaner spots, and fuller antlers.",
       "retiredAt": "2026-12-24",
-      "catalogRemovalDeferred": true,
-      "deferredReason": "Hardcoded in godot/data/trophy_catalog_v1.json, scripts/export/round5-trophy-sources.mjs, scripts/engineering/check-voxel-v3-admission.mjs, src/content/quest_packs/seed_followup_echoes_pack11.js, src/content/quest_packs/seed_unique_scenarios_pack01.js, src/registry/ReviewedMotionFits.js, and tests/v3-remediation-scanner.test.js; queued for Astra Round 6 canonical alias wiring.",
-      "blockingReferences": [
-        "godot/data/trophy_catalog_v1.json",
-        "scripts/export/round5-trophy-sources.mjs",
-        "scripts/engineering/check-voxel-v3-admission.mjs",
-        "src/content/quest_packs/seed_followup_echoes_pack11.js",
-        "src/content/quest_packs/seed_unique_scenarios_pack01.js",
-        "src/registry/ReviewedMotionFits.js",
-        "tests/v3-remediation-scanner.test.js"
-      ]
+      "catalogRemovalDeferred": false
     },
     "c5_fau_woodland_red_fox": {
       "canonicalId": "c4_wildlife_red_fox",
+      "canonicalPackId": "pack_fauna_creature_families_wildlife",
+      "retiredPackId": "pack_c2_fauna_natural_wildlife",
       "group": "woodland_red_fox",
       "category": "fauna",
       "reason": "Same woodland red fox species and palette; keep c4_wildlife_red_fox for finer voxel resolution (0.009m vs 0.012m) and cleaner muzzle/cheek contours without neck-collar or eye-shutter artifacts.",
       "retiredAt": "2026-12-24",
-      "catalogRemovalDeferred": true,
-      "deferredReason": "Hardcoded in godot/scripts/seed_npc_ecology_runtime.gd, godot/data/trophy_catalog_v1.json, godot/data/motion_library/motion_program.v2.json, data/motion_library/v2/species_profiles.json, src/content/world_registry/20_ecology/species.json, scripts/export/bake-catalog.mjs, scripts/engineering/lib/family-backlog.mjs, and tests/packs/fauna/fauna.test.js; queued for Astra Round 6 canonical alias wiring.",
-      "blockingReferences": [
-        "godot/scripts/seed_npc_ecology_runtime.gd",
-        "godot/data/trophy_catalog_v1.json",
-        "godot/data/motion_library/motion_program.v2.json",
-        "data/motion_library/v2/species_profiles.json",
-        "src/content/world_registry/20_ecology/species.json",
-        "scripts/export/bake-catalog.mjs",
-        "scripts/engineering/lib/family-backlog.mjs",
-        "tests/packs/fauna/fauna.test.js"
-      ]
+      "catalogRemovalDeferred": false
     },
     "c5_fau_thicket_hedgehog": {
       "canonicalId": "c2_fauna_thicket_hedgehog",
+      "canonicalPackId": "pack_c2_fauna_natural_wildlife",
+      "retiredPackId": "pack_c2_fauna_natural_wildlife",
+      "legacyTrophySpeciesKey": true,
       "group": "thicket_hedgehog",
       "category": "fauna",
       "reason": "Identical species, bounding footprint, and voxel size (0.006m); keep c2_fauna_thicket_hedgehog (42,464v) for natural warm brown-and-cream speckled quills and defined amber eyes.",
       "retiredAt": "2026-12-24",
-      "catalogRemovalDeferred": true,
-      "deferredReason": "Hardcoded in src/core/creature_motion/CreatureVocabulary.js, godot/data/trophy_catalog_v1.json, scripts/export/round5-trophy-sources.mjs, src/content/packs/phase2Wire.js, tests/packs/fauna/fauna.test.js, tests/turn21-action-audit.test.js, tests/turn21-creature-vocabulary.test.js, and tests/turn21-phase2-actions.test.js; queued for Astra Round 6 canonical alias wiring.",
-      "blockingReferences": [
-        "src/core/creature_motion/CreatureVocabulary.js",
-        "godot/data/trophy_catalog_v1.json",
-        "scripts/export/round5-trophy-sources.mjs",
-        "src/content/packs/phase2Wire.js",
-        "tests/packs/fauna/fauna.test.js",
-        "tests/turn21-action-audit.test.js",
-        "tests/turn21-creature-vocabulary.test.js",
-        "tests/turn21-phase2-actions.test.js"
-      ]
+      "catalogRemovalDeferred": false
     }
   }
 }

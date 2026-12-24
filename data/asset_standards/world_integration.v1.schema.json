@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog world integration v1, draft and reviewed records",
+  "description": "Use world_tag_dictionary.v1.json and check-world-tags.mjs for controlled terms, category constraints, complete ID coverage and measured-field checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "entries"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "term": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "pendingTerm": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" },
+    "affinity": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/term" } },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["surface", "alignment", "slopeMaxDeg", "minSpacingM"],
+      "properties": {
+        "surface": { "$ref": "#/$defs/pendingTerm" },
+        "alignment": { "$ref": "#/$defs/pendingTerm" },
+        "slopeMaxDeg": { "type": ["number", "null"], "minimum": 0, "maximum": 90 },
+        "minSpacingM": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "integration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "baseProfile"],
+      "properties": {
+        "mode": { "enum": ["landform_generator", "terrain_stamp", "embedded_landmark", "ecology_cluster", "building_lot", "socket", "actor", "wardrobe", "equipment", "vehicle", "atmosphere", "narrative", "preview_only"] },
+        "baseProfile": { "$ref": "#/$defs/pendingTerm" }
+      }
+    },
+    "world": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "biomes", "cultures", "zones", "placement", "integration", "rarity"],
+      "properties": {
+        "role": { "$ref": "#/$defs/pendingTerm" },
+        "biomes": { "$ref": "#/$defs/affinity" },
+        "cultures": { "$ref": "#/$defs/affinity" },
+        "zones": { "$ref": "#/$defs/affinity" },
+        "placement": { "$ref": "#/$defs/placement" },
+        "integration": { "$ref": "#/$defs/integration" },
+        "rarity": { "enum": [null, "common", "uncommon", "rare", "unique"] }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "category", "boundsM", "previewOnlyMesh", "reviewStatus", "world"],
+      "properties": {
+        "assetId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+        "category": { "enum": ["biome_wonder", "building", "complex", "creature", "dish_tableware", "fauna", "flora", "furnishing", "garment", "narrative", "pet", "prop", "relic", "vessel", "weapon_tool", "weather_curtain"] },
+        "boundsM": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "reviewStatus": { "enum": ["pending_cloud_review", "reviewed"] },
+        "scaleSemantic": { "enum": ["landform_prototype", "world_scale"] },
+        "previewOnlyMesh": { "type": "boolean" },
+        "world": { "$ref": "#/$defs/world" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "category": { "const": "biome_wonder" } } },
+          "then": { "required": ["scaleSemantic"] },
+          "else": { "properties": { "scaleSemantic": false } }
+        },
+        {
+          "if": { "required": ["scaleSemantic"], "properties": { "scaleSemantic": { "const": "landform_prototype" } } },
+          "then": { "properties": { "previewOnlyMesh": { "const": true }, "world": { "properties": { "integration": { "properties": { "mode": { "const": "landform_generator" } } } } } } },
+          "else": {
+            "if": { "properties": { "previewOnlyMesh": { "const": true } } },
+            "then": {
+              "properties": {
+                "category": { "const": "prop" },
+                "world": { "properties": { "role": { "const": "calibration" }, "integration": { "properties": { "mode": { "const": "preview_only" } } } } }
+              }
+            },
+            "else": { "properties": { "world": { "properties": { "integration": { "properties": { "mode": { "not": { "enum": ["landform_generator", "preview_only"] } } } } } } } }
+          }
+        },
+        {
+          "if": { "properties": { "reviewStatus": { "const": "reviewed" } } },
+          "then": {
+            "properties": {
+              "world": {
+                "properties": {
+                  "role": { "type": "string" },
+                  "biomes": { "minItems": 1 },
+                  "cultures": { "minItems": 1 },
+                  "zones": { "minItems": 1 },
+                  "placement": { "properties": { "surface": { "type": "string" }, "alignment": { "type": "string" } } },
+                  "integration": { "properties": { "baseProfile": { "type": "string" } } },
+                  "rarity": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

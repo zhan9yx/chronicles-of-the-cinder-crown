@@ -17,7 +17,7 @@ const requiredSegments = {
   cape: ['chest'],
 };
 
-function allowedBones(slot) {
+export function allowedBones(slot) {
   if (slot === 'footwear') return slots.hostSlotMappings.footwear_shoes.defaultBones;
   if (slot.startsWith('bracer.')) return ['forearm.' + slot.at(-1)];
   if (slot.startsWith('glove.')) return ['forearm.' + slot.at(-1), 'hand.' + slot.at(-1)];

@@ -12,7 +12,7 @@
  * 5. Baked fallback coverage (`prefer_baked = true`, >= 1 baked asset per required Layer 1/2 & exterior role).
  * 6. Zero `integrated_seating` chair-double-spawn conflicts.
  * 7. Zero static water voxels & 100% dry-fluid-container compliance (`closedShell: true, initialVolumeLiters: 0`).
- * 8. Strict Delay-5 compliance (zero unbaked Delay-5 IDs; zero out-of-scope categories).
+ * 8. Usable geometry, catalog resource bindings and mountable surfaces for clutter-bearing roles.
  * 9. Backward-compatible 14-archetype expansion in `godot/data/full_catalog_biome_rules.json`.
  * 10. Character hygiene (0 spaced middle dots `' \u00b7 '`, 0 Unicode emoji).
  * 11. `--self-check` proving 10 adversarial negative counterexamples are deterministically rejected.
@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WORLD_GLB_ROUTE } from '../export/world-bake/routes.mjs';
 
 import {
   DEFAULT_REGISTRY_PATH,
@@ -38,15 +39,6 @@ export const DEFAULT_SCHEMA_PATH = path.join(REPO_ROOT, 'godot', 'data', 'prop_p
 export const DEFAULT_BIOME_RULES_PATH = path.join(REPO_ROOT, 'godot', 'data', 'full_catalog_biome_rules.json');
 
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
-const DELAY5_CATEGORIES = new Set(['flora', 'weather_curtain', 'biome_wonder', 'garment', 'vessel']);
-const FORBIDDEN_PROP_CATEGORIES = new Set([
-  'weather_curtain',
-  'garment',
-  'vessel',
-  'creature',
-  'fauna',
-  'pet',
-]);
 const SEAT_SLOT_RE = /(?:seat|chair|stool|bench|pew)/i;
 const STATIC_WATER_ID_RE = /(?:static_water|water_plane|water_sheet|water_curtain)/i;
 
@@ -301,6 +293,7 @@ export function validatePropPlacementRules({
   biomeRules = null,
   rawTexts = {},
   liveSurfaceIndex = null,
+  liveWorldResources = null,
 }) {
   const errors = [];
   const warnings = [];
@@ -399,13 +392,6 @@ export function validatePropPlacementRules({
       message: 'global_constraints.dry_fluid_containers_only must be true',
     });
   }
-  if (gc.delay5_baked_only !== true) {
-    errors.push({
-      code: 'POLICY_DELAY5_BAKED_ONLY',
-      path: '$.global_constraints.delay5_baked_only',
-      message: 'global_constraints.delay5_baked_only must be true',
-    });
-  }
   if (gc.interior_dehydrate_radius_m <= gc.interior_hydrate_radius_m) {
     errors.push({
       code: 'HYSTERESIS_INVALID',
@@ -414,13 +400,13 @@ export function validatePropPlacementRules({
     });
   }
 
-  // 5. Role pools membership, duplicates, dry-fluid, static water, Delay-5 checks
+  // 5. Role pools membership, duplicates, geometry, resource bindings, dry containers and static water
   const rolePools = rules?.role_pools && typeof rules.role_pools === 'object' ? rules.role_pools : {};
   const uniqueReferencedIds = new Set();
   const bakedReferencedIds = new Set();
   const dryFluidReferencedIds = new Set();
   const integratedSeatingReferencedIds = new Set();
-  const delay5BakedReferencedIds = new Set();
+  const isVec3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
   const validateReferencedId = (id, refPath) => {
     uniqueReferencedIds.add(id);
@@ -442,7 +428,7 @@ export function validatePropPlacementRules({
       });
       return;
     }
-    if (surf.is_baked) {
+    if (surf.is_baked === true) {
       bakedReferencedIds.add(id);
     }
     if (surf.integrated_seating) {
@@ -465,30 +451,35 @@ export function validatePropPlacementRules({
         message: `Asset "${id}" references static water voxels/asset (forbidden by fluid physics contract)`,
       });
     }
-    if (FORBIDDEN_PROP_CATEGORIES.has(regEntry.category)) {
+    if (!isVec3(surf.bounds_min) || !isVec3(surf.bounds_max)
+        || surf.bounds_max.some((n, k) => n <= surf.bounds_min[k] || !Number.isFinite(n - surf.bounds_min[k]))) {
       errors.push({
-        code: 'FORBIDDEN_CATEGORY',
+        code: 'INVALID_PLACEMENT_BOUNDS',
         path: refPath,
-        message: `Asset "${id}" belongs to out-of-scope/Delay-5 category "${regEntry.category}"`,
+        message: `Asset "${id}" needs finite, positive extents on all three axes`,
       });
     }
-    if (DELAY5_CATEGORIES.has(regEntry.category)) {
-      if (!surf.is_baked) {
-        errors.push({
-          code: 'DELAY5_UNBAKED_ASSET',
-          path: refPath,
-          message: `Unbaked Delay-5 asset "${id}" (category="${regEntry.category}") cannot be referenced before Delay-5 sign-off`,
-        });
-      } else {
-        delay5BakedReferencedIds.add(id);
-      }
+    if (typeof surf.is_baked !== 'boolean'
+        || regEntry.worldBakeRoute !== WORLD_GLB_ROUTE || surf.world_bake_route !== WORLD_GLB_ROUTE
+        || regEntry.glbRelPath !== `res://assets/catalog/${id}.glb`
+        || regEntry.metaRelPath !== `res://assets/catalog/${id}.meta.json`) {
+      errors.push({
+        code: 'INVALID_PLACEMENT_RESOURCE',
+        path: refPath,
+        message: `Asset "${id}" needs an explicit bake state and its own catalog GLB and metadata bindings`,
+      });
+    } else if (surf.is_baked && liveWorldResources && !liveWorldResources.has(id)) {
+      errors.push({
+        code: 'MISSING_PLACEMENT_RESOURCE',
+        path: refPath,
+        message: `Baked asset "${id}" requires a local catalog GLB and metadata pair`,
+      });
     }
   };
 
   for (const [roleName, ids] of Object.entries(rolePools)) {
     if (!Array.isArray(ids)) continue;
     const seenInPool = new Set();
-    let seenUnbaked = false;
     for (let i = 0; i < ids.length; i += 1) {
       const id = ids[i];
       const refPath = `$.role_pools.${roleName}[${i}]`;
@@ -501,18 +492,6 @@ export function validatePropPlacementRules({
       }
       seenInPool.add(id);
       validateReferencedId(id, refPath);
-      const surf = surfEntries[id];
-      if (surf) {
-        if (!surf.is_baked) {
-          seenUnbaked = true;
-        } else if (seenUnbaked) {
-          warnings.push({
-            code: 'BAKED_ORDER_NON_PREFIX',
-            path: refPath,
-            message: `Baked asset "${id}" appears after an unbaked asset in role_pools.${roleName}`,
-          });
-        }
-      }
     }
   }
 
@@ -544,7 +523,7 @@ export function validatePropPlacementRules({
   const roleHasBaked = (roleName) => {
     const pool = rolePools[roleName];
     if (!Array.isArray(pool)) return false;
-    return pool.some((id) => Boolean(surfEntries[id]?.is_baked));
+    return pool.some((id) => surfEntries[id]?.is_baked === true);
   };
 
   const roleHasIntegratedSeating = (roleName) => {
@@ -553,16 +532,17 @@ export function validatePropPlacementRules({
     return pool.some((id) => Boolean(surfEntries[id]?.integrated_seating) || declaredIntegrated.has(id));
   };
 
-  const roleHasDelay5 = (roleName) => {
+  const roleHasMountableSurface = (roleName) => {
     const pool = rolePools[roleName];
-    if (!Array.isArray(pool)) return false;
-    return pool.some((id) => {
-      const cat = regById.get(id)?.category;
-      return Boolean(cat && DELAY5_CATEGORIES.has(cat));
+    return Array.isArray(pool) && pool.some((id) => {
+      const surf = surfEntries[id];
+      return surf?.is_baked === true && Array.isArray(surf.surfaces) && surf.surfaces.some((port) =>
+        ['surface', 'display'].includes(port?.kind) && isVec3(port.at)
+        && isVec3(port.clearance_m) && port.clearance_m.every((size) => size > 0));
     });
   };
 
-  const assertRoleExists = (roleName, refPath, { requireBaked = false, forbidDelay5 = false } = {}) => {
+  const assertRoleExists = (roleName, refPath, { requireBaked = false, surfaceProfile } = {}) => {
     if (!Object.prototype.hasOwnProperty.call(rolePools, roleName)) {
       errors.push({
         code: 'UNKNOWN_ROLE_POOL',
@@ -578,11 +558,11 @@ export function validatePropPlacementRules({
         message: `Required role "${roleName}" has 0 currently baked assets in prop_surface_index.json`,
       });
     }
-    if (forbidDelay5 && roleHasDelay5(roleName)) {
+    if (surfaceProfile && !roleHasMountableSurface(roleName)) {
       errors.push({
-        code: 'INTERIOR_DELAY5_FORBIDDEN',
+        code: 'MISSING_MOUNTABLE_SURFACE',
         path: refPath,
-        message: `Interior role "${roleName}" must not reference Delay-5 categories`,
+        message: `Clutter profile "${surfaceProfile}" needs a baked surface or display port in "${roleName}"`,
       });
     }
   };
@@ -597,19 +577,17 @@ export function validatePropPlacementRules({
     if (prof.centerpiece_role) {
       assertRoleExists(prof.centerpiece_role, `${base}.centerpiece_role`, {
         requireBaked: true,
-        forbidDelay5: true,
       });
     }
     for (let i = 0; i < (prof.place_setting_roles || []).length; i += 1) {
       assertRoleExists(prof.place_setting_roles[i], `${base}.place_setting_roles[${i}]`, {
         requireBaked: true,
-        forbidDelay5: true,
       });
     }
     let anyBakedInProfile = false;
     for (let i = 0; i < (prof.item_roles || []).length; i += 1) {
       const r = prof.item_roles[i];
-      assertRoleExists(r, `${base}.item_roles[${i}]`, { requireBaked: false, forbidDelay5: true });
+      assertRoleExists(r, `${base}.item_roles[${i}]`, { requireBaked: false });
       if (roleHasBaked(r)) anyBakedInProfile = true;
     }
     if (!anyBakedInProfile) {
@@ -636,11 +614,13 @@ export function validatePropPlacementRules({
 
   for (const [tplId, tpl] of Object.entries(vignettes)) {
     const base = `$.vignette_templates.${tplId}`;
-    assertRoleExists(tpl.root_role, `${base}.root_role`, { requireBaked: true, forbidDelay5: true });
+    assertRoleExists(tpl.root_role, `${base}.root_role`, {
+      requireBaked: true,
+      surfaceProfile: tpl.surface_clutter_profile,
+    });
     if (tpl.under_rug_role) {
       assertRoleExists(tpl.under_rug_role, `${base}.under_rug_role`, {
         requireBaked: false,
-        forbidDelay5: true,
       });
     }
     if (tpl.surface_clutter_profile && !Object.prototype.hasOwnProperty.call(profiles, tpl.surface_clutter_profile)) {
@@ -680,7 +660,7 @@ export function validatePropPlacementRules({
     for (let i = 0; i < (tpl.children || []).length; i += 1) {
       const child = tpl.children[i];
       const cPath = `${base}.children[${i}]`;
-      assertRoleExists(child.role, `${cPath}.role`, { requireBaked: true, forbidDelay5: true });
+      assertRoleExists(child.role, `${cPath}.role`, { requireBaked: true });
       const isSeatChild = SEAT_SLOT_RE.test(child.slot_id || '') || SEAT_SLOT_RE.test(child.role || '');
       if (rootMayHaveIntegratedSeats && isSeatChild && child.skip_if_root_integrated_seating !== true) {
         errors.push({
@@ -727,7 +707,7 @@ export function validatePropPlacementRules({
       const aPath = `${base}.layer1_wall_anchors[${i}]`;
       assertRoleExists(a.role, `${aPath}.role`, {
         requireBaked: Boolean(a.required),
-        forbidDelay5: true,
+        surfaceProfile: a.surface_clutter_profile,
       });
       if (a.surface_clutter_profile && !Object.prototype.hasOwnProperty.call(profiles, a.surface_clutter_profile)) {
         errors.push({
@@ -754,19 +734,16 @@ export function validatePropPlacementRules({
     if (l4.rug_role) {
       assertRoleExists(l4.rug_role, `${base}.layer4_decor.rug_role`, {
         requireBaked: false,
-        forbidDelay5: true,
       });
     }
     for (let i = 0; i < (l4.wall_hanging_roles || []).length; i += 1) {
       assertRoleExists(l4.wall_hanging_roles[i], `${base}.layer4_decor.wall_hanging_roles[${i}]`, {
         requireBaked: true,
-        forbidDelay5: true,
       });
     }
     for (let i = 0; i < (l4.corner_clutter_roles || []).length; i += 1) {
       assertRoleExists(l4.corner_clutter_roles[i], `${base}.layer4_decor.corner_clutter_roles[${i}]`, {
         requireBaked: true,
-        forbidDelay5: true,
       });
     }
   }
@@ -789,7 +766,6 @@ export function validatePropPlacementRules({
   for (const ref of extRoleRefs) {
     assertRoleExists(ref.role, ref.path, {
       requireBaked: ref.requiredBaked,
-      forbidDelay5: !ref.path.startsWith('$.exterior_zones.wilderness'),
     });
   }
   for (const pref of extProfileRefs) {
@@ -858,9 +834,11 @@ export function validatePropPlacementRules({
       biomeRoomKitCount: biomeRules ? Object.keys(biomeRules.room_kits || {}).length : 0,
       uniqueReferencedCatalogIds: uniqueReferencedIds.size,
       bakedReferencedCatalogIds: bakedReferencedIds.size,
+      localResourcePairs: liveWorldResources === null
+        ? null
+        : [...uniqueReferencedIds].filter(id => liveWorldResources.has(id)).length,
       dryFluidReferencedIds: dryFluidReferencedIds.size,
       integratedSeatingReferencedIds: integratedSeatingReferencedIds.size,
-      delay5BakedReferencedIds: delay5BakedReferencedIds.size,
     },
     errors,
     warnings,
@@ -925,14 +903,11 @@ export function runSelfCheck({ rules, schema, registry, surfaceIndex, biomeRules
     s.entries.c10_urb_octagonal_water_basin.stripped_static_water_voxels = 42;
   });
 
-  // 6. Unbaked Delay-5 asset injected
-  runCase('delay5_unbaked_asset', 'DELAY5_UNBAKED_ASSET', ({ rules: r }) => {
-    const unbakedFlora = registry.entries.find(
-      (e) => e.category === 'flora' && !surfaceIndex.entries[e.id]?.is_baked
-    );
-    if (unbakedFlora) {
-      r.role_pools.wilds_ground_forage.push(unbakedFlora.id);
-    }
+  // 6. A catalog entry exists but cannot provide a valid placement volume.
+  runCase('invalid_placement_bounds', 'INVALID_PLACEMENT_BOUNDS', ({ rules: r, surfaceIndex: s }) => {
+    const entry = s.entries[r.role_pools.dining_table[0]];
+    entry.bounds_max[0] = entry.bounds_min[0];
+    s.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(s.entries)).digest('hex');
   });
 
   // 7. Stale surface index registry SHA mismatch
@@ -1003,6 +978,20 @@ export function verifyFromDisk({
     registryPath: absRegistry,
     catalogDir: resolvedCatalogDir,
   });
+  // A metadata sidecar alone cannot supply a scene. A checkout with no local bake
+  // still validates the committed index, unless a specific bundle was requested.
+  let liveWorldResources = null;
+  if (catalogDir || liveSurfaceIndex.baked_entry_count > 0) {
+    liveWorldResources = new Set();
+    for (const [id, row] of Object.entries(liveSurfaceIndex.entries)) {
+      if (!row.is_baked || row.world_bake_route !== WORLD_GLB_ROUTE || !/^[a-z0-9_]+$/.test(id)) continue;
+      const fileExists = (suffix) => {
+        const stat = fs.statSync(path.join(resolvedCatalogDir, id + suffix), { throwIfNoEntry: false });
+        return stat?.isFile() && stat.size > 0;
+      };
+      if (fileExists('.glb') && fileExists('.meta.json')) liveWorldResources.add(id);
+    }
+  }
 
   const validation = validatePropPlacementRules({
     rules,
@@ -1017,6 +1006,7 @@ export function verifyFromDisk({
       biomeRules: rawBiome,
     },
     liveSurfaceIndex,
+    liveWorldResources,
   });
 
   if (selfCheck) {

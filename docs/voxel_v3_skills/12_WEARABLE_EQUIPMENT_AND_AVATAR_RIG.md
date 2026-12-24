@@ -69,7 +69,7 @@ const jacket = {
    - 手持变体 `handAction` 仍覆盖 `sword`（`attack_sweep`/`attack_thrust`/`attack_cleave`）、`spear`（`attack_thrust`）、`hammer`（`attack_smash`）、`staff`（`attack_cast`/`attack_sweep`）。
 3. **外观表与材质锁（AGENTS §1.1 / §1.4）**：
    - [ExpansionLooks](../../src/ai/ecology/families/ExpansionLooks.js) 当前 `roleOutfits` 为空，**不得从武器名、职能名或形态名猜测外观**。
-   - 在用户评审 `material-lab.html`（及水体原型）前，`garment`（287）及含大布料的建筑/装备道具保持延迟派发锁定。Turn 21 二审已解除生物专项核查、制作与返工前置锁（337 存量冻结基线 + 最新 **35** 件独立宿主新件清单，不沿用历史 52），但扩展包 `pack_fauna_creature_families_expansion` 保持 `enabled: false` 与 `expansionPackApproved: false`。本规范不执行任何实际派发。
+   - 启用资产按统一标准逐件复验，扩展包 `pack_fauna_creature_families_expansion` 保持 `enabled: false` 与 `expansionPackApproved: false`。本规范不执行任何实际派发。
    - 视觉贴合与动作穿插复核由云端素材会话在打包最终单一整合 ZIP 前通过离线多角度出图 + 识图完成并直接修复；**本地不跑 Playwright / Hydrogen 视觉看图**，仅执行确定性挂接、换装与释放验收。
 
 ## Turn 24 原生 Godot/Rust 三体型复用壳体与精雕角色头部契约

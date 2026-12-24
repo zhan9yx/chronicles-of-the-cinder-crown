@@ -1158,3 +1158,27 @@ test('static source checker rejects three imports, top-level eager build, smooth
   assert.equal(/\bfrom\s*['"]three(?:\/[^'"]*)?['"]/.test(v3Src), false);
   assert.equal(/\bfrom\s*['"]node:/.test(v3Src), false);
 });
+
+test('retired source waivers cannot turn a forbidden pack import into a pass', () => {
+  const sourcePath = 'src/content/packs/buildings_civic/mastercraftPart1.js';
+  const registry = {
+    ...FROZEN_REGISTRY,
+    exemptions: {
+      entries: [{
+        scopeType: 'file',
+        targetIds: [sourcePath],
+        exemptRuleIds: ['COMMON.ZERO_PACK_THREE_IMPORT'],
+        expiresAt: '2027-01-15',
+      }],
+    },
+  };
+  const report = evaluateCategoryAsset({
+    entry: { entryId: 'building_with_forbidden_import', category: 'building', sourcePath },
+    sourceCode: "import * as THREE from 'three';",
+  }, registry);
+
+  const finding = report.diagnostics.find((item) => item.rule === 'COMMON.ZERO_PACK_THREE_IMPORT');
+  assert.equal(report.ok, false);
+  assert.equal(finding?.status, 'failed');
+  assert.equal(finding.sourcePath, sourcePath);
+});

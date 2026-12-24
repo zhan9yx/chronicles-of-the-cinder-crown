@@ -275,39 +275,25 @@ impl PropPlacementRules {
         None
     }
 
-    /// Resolve candidate entry IDs for a semantic role, honoring `prefer_baked = true`
-    /// and strictly skipping unbaked Delay-5 gated assets.
+    /// Keep the authored pool order across partial and complete rendering installs.
+    /// The preference remains in the request ABI for legacy callers.
     pub fn resolve_role_candidates(
         &self,
         role: &str,
         index: &PropSurfaceIndex,
-        prefer_baked: bool,
+        _prefer_baked: bool,
     ) -> Vec<String> {
-        let Some(pool) = self.role_pools.get(role) else {
-            return Vec::new();
-        };
-        let mut baked = Vec::new();
-        let mut unbaked = Vec::new();
-        for id in pool {
-            if let Some(meta) = index.get(id) {
-                if meta.is_delay5_gated && !meta.is_baked {
-                    continue;
-                }
-                if meta.is_baked {
-                    baked.push(id.clone());
-                } else {
-                    unbaked.push(id.clone());
-                }
-            } else {
-                baked.push(id.clone());
-            }
-        }
-        if prefer_baked && !baked.is_empty() {
-            baked
-        } else {
-            baked.extend(unbaked);
-            baked
-        }
+        self.role_pools
+            .get(role)
+            .into_iter()
+            .flatten()
+            .filter(|id| {
+                index
+                    .get(id)
+                    .is_some_and(|meta| meta.entry_id == id.as_str() && meta.supports_placement())
+            })
+            .cloned()
+            .collect()
     }
 
     /// Helper for exterior zones to look up a string/array role pool from a flexible JSON section.
@@ -1963,7 +1949,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["table".into(), "dining".into()],
             approach_sockets: vec![
                 ApproachSocketMeta {
@@ -2040,7 +2028,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["table".into(), "banquet".into()],
             approach_sockets: vec![ApproachSocketMeta {
                 id: "banquet_front".into(),
@@ -2059,7 +2049,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["table".into(), "integrated_seating".into()],
             approach_sockets: vec![ApproachSocketMeta {
                 id: "bench_entry".into(),
@@ -2078,7 +2070,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: false,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["table".into(), "tea".into()],
             approach_sockets: Vec::new(),
             surfaces: Vec::new(),
@@ -2093,7 +2087,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["cafe".into(), "integrated_seating".into()],
             approach_sockets: Vec::new(),
             surfaces: vec![SurfacePortMeta {
@@ -2115,7 +2111,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["chair".into(), "seat".into()],
             approach_sockets: Vec::new(),
             surfaces: Vec::new(),
@@ -2129,7 +2127,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["bench".into(), "low_seat".into()],
             approach_sockets: Vec::new(),
             surfaces: Vec::new(),
@@ -2143,7 +2143,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["bench".into(), "seat".into()],
             approach_sockets: Vec::new(),
             surfaces: Vec::new(),
@@ -2159,7 +2161,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["counter".into(), "shop".into()],
             approach_sockets: vec![ApproachSocketMeta {
                 id: "customer_front".into(),
@@ -2193,7 +2197,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["counter".into(), "bar".into()],
             approach_sockets: vec![ApproachSocketMeta {
                 id: "bar_front".into(),
@@ -2212,7 +2218,9 @@ impl PropSurfaceIndex {
             has_fluid_containers: false,
             is_baked: true,
             is_interactive: true,
-            is_delay5_gated: false,
+            dry_fluid_only: true,
+            stripped_static_water_voxels: 0,
+            world_bake_route: "world_glb".into(),
             tags: vec!["desk".into()],
             approach_sockets: vec![ApproachSocketMeta {
                 id: "desk_front".into(),
@@ -2320,7 +2328,9 @@ impl PropSurfaceIndex {
                 has_fluid_containers: is_fluid,
                 is_baked: true,
                 is_interactive: !approach.is_empty(),
-                is_delay5_gated: false,
+                dry_fluid_only: true,
+                stripped_static_water_voxels: 0,
+                world_bake_route: "world_glb".into(),
                 tags: vec!["fixture".into()],
                 approach_sockets: approach,
                 surfaces: Vec::new(),
@@ -2342,7 +2352,9 @@ impl PropSurfaceIndex {
                 has_fluid_containers: false,
                 is_baked: true,
                 is_interactive: true,
-                is_delay5_gated: false,
+                dry_fluid_only: true,
+                stripped_static_water_voxels: 0,
+                world_bake_route: "world_glb".into(),
                 tags: vec!["market_stall".into()],
                 approach_sockets: vec![ApproachSocketMeta {
                     id: "stall_customer".into(),
@@ -2396,7 +2408,9 @@ impl PropSurfaceIndex {
                 has_fluid_containers: is_fluid,
                 is_baked: true,
                 is_interactive: true,
-                is_delay5_gated: false,
+                dry_fluid_only: true,
+                stripped_static_water_voxels: 0,
+                world_bake_route: "world_glb".into(),
                 tags: tags.iter().map(|t| (*t).to_string()).collect(),
                 approach_sockets: Vec::new(),
                 surfaces: Vec::new(),
@@ -2440,13 +2454,6 @@ struct RawPropSurfaceIndex {
 
 fn default_raw_schema_version() -> u32 {
     1
-}
-
-fn is_delay5_category(category: &str) -> bool {
-    matches!(
-        category.trim().to_ascii_lowercase().as_str(),
-        "flora" | "weather_curtain" | "biome_wonder" | "garment" | "vessel"
-    )
 }
 
 fn derive_semantic_tags(entry_id: &str, category: &str, slot: &str, size_class: &str) -> Vec<String> {
@@ -2706,8 +2713,7 @@ fn derive_semantic_tags(entry_id: &str, category: &str, slot: &str, size_class: 
     tags.into_iter().collect()
 }
 
-/// Parse a `prop_surface_index.json` document, backfilling `entry_id`, Delay-5 category gating,
-/// and semantic tabletop acceptance tags when omitted in compact catalog exports.
+/// Backfill entry IDs and semantic tabletop tags for compact surface index exports.
 pub fn parse_surface_index_json(json_str: &str) -> Result<PropSurfaceIndex, RulesError> {
     let raw: RawPropSurfaceIndex =
         serde_json::from_str(json_str).map_err(|e| RulesError::JsonParse(e.to_string()))?;
@@ -2721,9 +2727,6 @@ pub fn parse_surface_index_json(json_str: &str) -> Result<PropSurfaceIndex, Rule
         let mut meta = item.base;
         if meta.entry_id.trim().is_empty() {
             meta.entry_id = id.clone();
-        }
-        if !meta.is_delay5_gated && is_delay5_category(&item.category) {
-            meta.is_delay5_gated = true;
         }
         if meta.tags.is_empty()
             && (!item.category.is_empty() || !item.slot.is_empty() || !item.size_class.is_empty())

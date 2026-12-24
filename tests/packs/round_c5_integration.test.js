@@ -19,7 +19,7 @@ const EXPECTED_C5_PACK_COUNTS = {
   pack_c1_buildings_civic_landmarks: 20,
   pack_c1_furnishings_interior_fixtures: 34,
   pack_c1_premises_leasable_blueprints: 18,
-  pack_c2_fauna_natural_wildlife: 26,
+  pack_c2_fauna_natural_wildlife: 24,
   pack_c2_pets_companions: 20,
   pack_c2_wardrobe_fashion_dyes: 35,
   pack_c2_weapons_tools_instruments: 30,
@@ -144,7 +144,7 @@ test('Round C5 full factory integration: 40 packs / 680 procedural micro-voxel a
     }
   }
 
-  assert.equal(c5NewEntryCount, 122, 'Round C5 must add 122 new high-frequency procedural micro-voxel assets');
+  assert.equal(c5NewEntryCount, 120, 'C5 contributes 120 active entries after retiring the duplicate hedgehog and fox');
   assert.ok(totalEntries >= 680, `Expected at least 680 total procedural micro-voxel assets after Round C5, got ${totalEntries}`);
   assert.equal(coveredBaseClasses.size, POLYMORPHIC_BASE_CLASSES.length);
 

@@ -33,8 +33,7 @@ test('SEED_WORLD_BUNDLE resolves every configured group and capital_site_plan ID
     megacity_kit: 20,
     v1_buildings: 37,
     dry_fluid_hydro_props: 15,
-    option_b_creatures: 27,
-    hero_avatars: 4,
+    option_b_creatures: 26,
     npc_wearables_and_weapons: 6,
     atomic_furnishings_and_portables: 18,
     capital_street_dressing: 96,
@@ -86,7 +85,7 @@ test('SEED_WORLD_BUNDLE resolves every configured group and capital_site_plan ID
   assert.deepEqual(resolved.map((target) => target.entryId).sort(), [...bundleIds].sort());
 });
 
-test('exportSingleAsset resolves --variant v1 vs v2 cleanly for dual-variant buildings', async () => {
+test('exportSingleAsset resolves historical variant requests to the same canonical building', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-export-variant-'));
   try {
     const v1Dir = path.join(tmpDir, 'v1');
@@ -96,13 +95,12 @@ test('exportSingleAsset resolves --variant v1 vs v2 cleanly for dual-variant bui
     const resV1 = await exportSingleAsset({ entryId: id }, { outDir: v1Dir, variant: 'v1', skipCvox: true });
     const resV2 = await exportSingleAsset({ entryId: id }, { outDir: v2Dir, variant: 'v2', skipCvox: true });
 
-    assert.equal(resV1.meta.styleVariant, 'v1');
-    assert.equal(resV2.meta.styleVariant, 'v2');
+    assert.equal(resV1.meta.styleVariant, 'single');
+    assert.equal(resV2.meta.styleVariant, 'single');
     assert.equal(resV1.meta.voxelSizeMeters, 0.0625);
-    assert.notEqual(
+    assert.equal(
       resV1.meta.stats.solidVoxels,
-      resV2.meta.stats.solidVoxels,
-      'Version 1 sculpted geometry must differ from Variant B geometry'
+      resV2.meta.stats.solidVoxels
     );
     assert.ok(resV1.meta.roomKit && Array.isArray(resV1.meta.roomKit.rooms) && resV1.meta.roomKit.rooms.length > 0);
     assert.ok(Array.isArray(resV1.meta.roomKit.floorHeights) && resV1.meta.roomKit.floorHeights.length >= 1);
@@ -128,7 +126,6 @@ test('bake-catalog.mjs CLI exports real catalog slice with exact catalog_manifes
       'c5_rur_waterwheel_grain_mill',
       'pi_item_wooden_bucket',
       'cfam_goblin_camp_scavenger',
-      'hero_body_standard_100',
       'c4_ca_furn_double_horn_mithril_anvil_station',
     ];
 
@@ -204,9 +201,9 @@ test('bake-catalog.mjs CLI exports real catalog slice with exact catalog_manifes
     const mc07Glb = inspectGlb(fs.readFileSync(path.join(tmpDir, 'mc07_terraced_waterwheel_millhouse.glb')));
     assert.ok(mc07Glb.gltf.nodes.some((n) => n.name === 'kp_mill_waterwheel'));
 
-    // 3. Version 1 dual-variant watermill
+    // 3. Canonical watermill
     const millEntry = manifest.entries.c5_rur_waterwheel_grain_mill;
-    assert.equal(millEntry.styleVariant, 'v1');
+    assert.equal(millEntry.styleVariant, 'single');
     assert.equal(millEntry.hasFluidContainers, true);
     assert.equal(millEntry.hasHydroRotors, true);
     assert.equal(millEntry.hasRoomKit, true);
@@ -232,10 +229,7 @@ test('bake-catalog.mjs CLI exports real catalog slice with exact catalog_manifes
     assert.ok(goblinMeta.eyeProfile && goblinMeta.motionProfile && goblinMeta.motionFit);
     assert.ok(goblinMeta.rig && goblinMeta.rig.boneCount >= 16 && Array.isArray(goblinMeta.rig.boneNames));
 
-    // 6. Hero avatar: Option B eyes + rig + motionFit
-    assert.equal(manifest.entries.hero_body_standard_100.hasEyeSockets, true);
-
-    // 7. Atomic furnishing: atomicSpec + interactionSockets + kineticParts
+    // 6. Atomic furnishing: atomicSpec + interactionSockets + kineticParts
     const anvilEntry = manifest.entries.c4_ca_furn_double_horn_mithril_anvil_station;
     assert.equal(anvilEntry.hasAtomicSpec, true);
     assert.equal(anvilEntry.hasKineticParts, true);

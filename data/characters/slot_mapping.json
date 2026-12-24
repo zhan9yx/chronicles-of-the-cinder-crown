@@ -1,35 +1,6 @@
 {
   "schemaVersion": 2,
-  "description": "Authoritative separation between inventory/catalog hostSlot and physical assembly mountSlot across the 4-layer concentric shell hierarchy, including explicit hair-vs-headwear separation for the 16 misfiled Wave-8B hairstyles (WP-AC02).",
-  "wave8bDistribution": {
-    "totalGarments": 287,
-    "byHostSlot": {
-      "upper_outfit": 78,
-      "cloak_backpiece": 64,
-      "headwear_hat": 49,
-      "lower_outfit": 41,
-      "waist_ornament": 24,
-      "face_accessory": 19,
-      "footwear_shoes": 12
-    },
-    "headwearTrueHatCount": 33,
-    "headwearMisfiledHairCount": 16,
-    "byOptTier": {
-      "G-OPT1": 133,
-      "G-OPT12": 71,
-      "G-OPT13": 82,
-      "G-OPT123": 1
-    },
-    "totalSplitSkirtCount": 72,
-    "totalDynamicClothCount": 83,
-    "matrixBenchmarks": {
-      "playableRaces": 17,
-      "statureTiers": 3,
-      "garments": 287,
-      "baseRaceMatrixCount": 4879,
-      "fullStatureMatrixCount": 14637
-    }
-  },
+  "description": "Authoritative separation between inventory/catalog hostSlot and physical assembly mountSlot across the 4-layer concentric shell hierarchy, including independent hair and headwear mounts (WP-AC02).",
   "shellLayers": {
     "1": {
       "token": "L1",
@@ -67,14 +38,12 @@
   "optTiers": {
     "G-OPT1": {
       "id": "G-OPT1",
-      "wave8bCount": 133,
       "requiresSplitSkirtBones": false,
       "requiresClothParts": false,
       "description": "Bone-segmented rigid or semi-rigid micro-voxel shell reusing the body skeleton directly."
     },
     "G-OPT12": {
       "id": "G-OPT12",
-      "wave8bCount": 71,
       "requiresSplitSkirtBones": true,
       "requiresClothParts": false,
       "splitSkirtBones": ["pelvis", "skirt_F", "skirt_B"],
@@ -82,7 +51,6 @@
     },
     "G-OPT13": {
       "id": "G-OPT13",
-      "wave8bCount": 82,
       "requiresSplitSkirtBones": false,
       "requiresClothParts": true,
       "clothInvariants": {
@@ -94,7 +62,6 @@
     },
     "G-OPT123": {
       "id": "G-OPT123",
-      "wave8bCount": 1,
       "requiresSplitSkirtBones": true,
       "requiresClothParts": true,
       "splitSkirtBones": ["pelvis", "skirt_F", "skirt_B"],
@@ -109,8 +76,6 @@
   "hostSlotMappings": {
     "headwear_hat": {
       "hostSlot": "headwear_hat",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 49,
       "allowedMountSlots": ["hair", "hat", "helmet", "crown"],
       "defaultMountSlots": ["hat"],
       "allowedLayers": [1, 2, 3],
@@ -124,8 +89,6 @@
     },
     "face_accessory": {
       "hostSlot": "face_accessory",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 19,
       "allowedMountSlots": ["eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R"],
       "defaultMountSlots": ["mask"],
       "allowedLayers": [1, 2, 3],
@@ -138,8 +101,6 @@
     },
     "upper_outfit": {
       "hostSlot": "upper_outfit",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 78,
       "allowedMountSlots": ["under_top", "outer_top", "armor_chest", "shawl"],
       "defaultMountSlots": ["outer_top"],
       "allowedLayers": [1, 2, 3, 4],
@@ -156,8 +117,6 @@
     },
     "lower_outfit": {
       "hostSlot": "lower_outfit",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 41,
       "allowedMountSlots": ["under_bottom", "outer_bottom", "skirt", "greaves"],
       "defaultMountSlots": ["outer_bottom"],
       "allowedLayers": [1, 2, 3],
@@ -171,8 +130,6 @@
     },
     "waist_ornament": {
       "hostSlot": "waist_ornament",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 24,
       "allowedMountSlots": ["belt", "belt.L", "belt.R", "apron"],
       "defaultMountSlots": ["belt"],
       "allowedLayers": [2, 3, 4],
@@ -185,8 +142,6 @@
     },
     "cloak_backpiece": {
       "hostSlot": "cloak_backpiece",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 64,
       "allowedMountSlots": ["cape", "shawl", "back_accessory", "outer_top"],
       "defaultMountSlots": ["cape"],
       "allowedLayers": [2, 3, 4],
@@ -202,8 +157,6 @@
     },
     "footwear_shoes": {
       "hostSlot": "footwear_shoes",
-      "inWave8bDistribution": true,
-      "liveWave8bCount": 12,
       "allowedMountSlots": ["foot.L", "foot.R"],
       "defaultMountSlots": ["foot.L", "foot.R"],
       "allowedLayers": [1, 2, 3],
@@ -216,8 +169,6 @@
     },
     "gloves": {
       "hostSlot": "gloves",
-      "inWave8bDistribution": false,
-      "liveWave8bCount": 0,
       "allowedMountSlots": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
       "defaultMountSlots": ["glove.L", "glove.R"],
       "allowedLayers": [1, 2, 3],
@@ -228,8 +179,6 @@
     },
     "hair": {
       "hostSlot": "hair",
-      "inWave8bDistribution": false,
-      "liveWave8bCount": 0,
       "allowedMountSlots": ["hair"],
       "defaultMountSlots": ["hair"],
       "allowedLayers": [1, 2],

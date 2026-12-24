@@ -587,7 +587,7 @@ const motionFit = {
 
 ### 6. 云端交接、素材锁、交付前识图与真实 ID 验收
 
-- **Turn 21 二审放行与禁止自动派发（Turn 22 §1.1–§1.2）**：Turn 21 引擎、86 键词典、49 族矩阵与制作接口已于 `4d77ddb6` 签收（见 [总控 `#turn-21-review`](../PRODUCTION_WORKFLOW.md#turn-21-review)），**已解除生物专项核查、制作与返工前置锁**，但**本规范不执行任何实际派发**。成长保持默认关闭、`expansionPackApproved: false`、`pack_fauna_creature_families_expansion` 在 `src/content/packs/manifest.json` 中保持 `enabled: false`（全 38 件 / 920 次双档重审通过前不得翻开）。`flora`（134）、`weather_curtain`（42）、`biome_wonder`（219）、`garment`（287）、`vessel`（41）及含大水景/大布料的建筑道具在用户评审 `material-lab.html`（及水体原型）前继续延迟锁定（`AGENTS.md` §1.1）。
+- **Turn 21 二审放行与禁止自动派发（Turn 22 §1.1–§1.2）**：Turn 21 引擎、86 键词典、49 族矩阵与制作接口已于 `4d77ddb6` 签收（见 [总控 `#turn-21-review`](../PRODUCTION_WORKFLOW.md#turn-21-review)），**已解除生物专项核查、制作与返工前置锁**，但**本规范不执行任何实际派发**。成长保持默认关闭、`expansionPackApproved: false`、`pack_fauna_creature_families_expansion` 在 `src/content/packs/manifest.json` 中保持 `enabled: false`（全 38 件 / 920 次双档重审通过前不得翻开）。
 - **冻结 337 基线与交接队列**：冻结依据为宿主 `scratch/t21_runs/baseline_337_snapshot.json`（SHA-256 `8a6f5ff349ef9ac21b4b8d3dd8967e473a73d1d21d3c676f0367ee154ad743c1`）与 `creature_actions_inventory_337.json`（337 个唯一 ID，0 集外项；静态 319 通过、18 失败、31 错误、89 警告）。**337 件中 0 件经本次动态探针，不得把 319 个静态通过项写成姿态合格。** 优先核查与返工队列（按 `packId + entryId` 追到最终覆写，共 26 个不同 `entryId`；另 81 个 `missing_motion_fit` 须逐件查运行期，不得相加当返工量）：
   - **必备槽 2 件**（`pack_fauna_creature_families_core`）：`cfam_skeleton_crypt_warden` 补实际 `attack_charge`，`cfam_slime_mire_gel` 补实际 `graze`（不得向词典补假并集或跳过校验）。
   - **克隆 3 件**（`pack_c2_fauna_natural_wildlife`）：`c2_fauna_thicket_hedgehog`、`c5_fau_thicket_hedgehog`、`c5_fau_cliff_mountain_goat`（各自绑定克隆关节、异相、源姿态不变、保留 `curl`/`headbutt` 证据）。

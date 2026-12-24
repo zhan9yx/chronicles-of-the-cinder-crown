@@ -5,8 +5,6 @@
   "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
   "frozenAt": "2026-12-22",
   "commonFile": "common.v1.json",
-  "exemptionsFile": "exemptions.v1.json",
-  "releaseScopeFile": "release_scope.v1.json",
   "resolutionPolicy": {
     "rejectUnknownCategory": true,
     "rejectUnknownStandardId": true,

@@ -45,8 +45,7 @@ const PACK_DIR = path.join(
   'src/content/packs/fauna/ambient_wildlife_and_critters'
 );
 
-const EXPECTED_10_FOREST_MEADOW_NAMES = [
-  '林间梅花鹿',
+const EXPECTED_9_FOREST_MEADOW_NAMES = [
   '红尾大松鼠',
   '灌丛灰野兔',
   '草甸小刺猬',
@@ -97,7 +96,7 @@ const FORBIDDEN_DISCOVERY_CORE_FIELDS = [
   'statMultiplier',
 ];
 
-test('pack_c10_ambient_wildlife_and_critters (32 entries) passes validateAssetPackDescriptor, validatePlainNaturalFaunaName, and validateAssetDiscoveryMeta 100%', () => {
+test('pack_c10_ambient_wildlife_and_critters (31 entries) passes validateAssetPackDescriptor, validatePlainNaturalFaunaName, and validateAssetDiscoveryMeta 100%', () => {
   assert.equal(defaultPack, pack);
   assert.equal(PACK_ID, 'pack_c10_ambient_wildlife_and_critters');
   assert.equal(pack.contractVersion, 1);
@@ -106,14 +105,14 @@ test('pack_c10_ambient_wildlife_and_critters (32 entries) passes validateAssetPa
   assert.equal(pack.lazyLoadable, true);
   assert.deepEqual(pack.baseClassesUsed, ['NaturalFaunaSizeTierArchetypeBase']);
 
-  assert.equal(pack.entries.length, 32);
-  assert.equal(FOREST_MEADOW_WILDLIFE_ENTRIES.length, 10);
+  assert.equal(pack.entries.length, 31);
+  assert.equal(FOREST_MEADOW_WILDLIFE_ENTRIES.length, 9);
   assert.equal(PLAZA_COAST_WETLAND_WILDLIFE_ENTRIES.length, 11);
   assert.equal(ALPINE_ARID_NOCTURNAL_WILDLIFE_ENTRIES.length, 11);
 
   assert.deepEqual(
     FOREST_MEADOW_WILDLIFE_ENTRIES.map((e) => e.name),
-    EXPECTED_10_FOREST_MEADOW_NAMES
+    EXPECTED_9_FOREST_MEADOW_NAMES
   );
   assert.deepEqual(
     PLAZA_COAST_WETLAND_WILDLIFE_ENTRIES.map((e) => e.name),
@@ -215,6 +214,7 @@ test('all JS modules in ambient_wildlife_and_critters pass auditPackJsSource, ch
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/content/packs/AssetIdAliases.js',
     'src/core/VoxelV3SurfaceCraft.js',
     'src/core/VoxelV3Anatomy.js',
   ]);
@@ -267,7 +267,7 @@ test('all JS modules in ambient_wildlife_and_critters pass auditPackJsSource, ch
   }
 });
 
-test('all 32 wildlife and micro-ecology cluster visuals satisfy >=10 distinct exposed colors, y=0 grounded 6-BFS 0-floating voxels, exact bounds, and 0-leak dispose()', () => {
+test('all 31 wildlife and micro-ecology cluster visuals satisfy >=10 distinct exposed colors, y=0 grounded 6-BFS 0-floating voxels, exact bounds, and 0-leak dispose()', () => {
   const scope = new ResourceScope('test_c10_amb_visuals');
   const handles = [];
 
@@ -332,11 +332,11 @@ test('all 32 wildlife and micro-ecology cluster visuals satisfy >=10 distinct ex
   }
 });
 
-test('registerIntoWorldContentRegistry registers all 32 NaturalFaunaSizeTierArchetypeBase instances with Boids steering and clean pack.load() lifecycle', async () => {
+test('registerIntoWorldContentRegistry registers all 31 NaturalFaunaSizeTierArchetypeBase instances with Boids steering and clean pack.load() lifecycle', async () => {
   const registry = new WorldContentRegistry();
   const report = registerIntoWorldContentRegistry(pack, registry);
-  assert.equal(report.registeredCount, 32);
-  assert.equal(registry.naturalFaunaArchetypes.size, 32);
+  assert.equal(report.registeredCount, 31);
+  assert.equal(registry.naturalFaunaArchetypes.size, 31);
 
   for (const entry of pack.entries) {
     const inst = registry.naturalFaunaArchetypes.get(entry.id);
@@ -355,7 +355,7 @@ test('registerIntoWorldContentRegistry registers all 32 NaturalFaunaSizeTierArch
 
   const loadScope = new ResourceScope('test_c10_amb_load');
   const loaded = await pack.load(loadScope);
-  assert.equal(loaded.instances.length, 32);
+  assert.equal(loaded.instances.length, 31);
   loadScope.dispose();
   assert.equal(loaded.disposed, true);
 });

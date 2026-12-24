@@ -8,10 +8,10 @@
  *   - rust/seed_core/src/character_v2/mod.rs
  *   - rust/seed_core/src/character_v2/types.rs
  *
- * Verifies Draft 2020-12 JSON schemas, all 7 live Wave-8B hostSlots + gloves/hair hooks,
+ * Verifies Draft 2020-12 JSON schemas, all supported host slots,
  * all 4 Opt tiers (G-OPT1 / G-OPT12 / G-OPT13 / G-OPT123), 20+5 canonical bones,
  * 18 bodyMask zones (with permanent HEAD/NECK/HAND_L/HAND_R protection), 9 base sockets +
- * 8 extension anchors, 16 misfiled Wave-8B hairstyles, 17 playable races, Rust-JSON parity,
+ * 8 extension anchors, legacy hairstyle IDs, 17 playable races, Rust-JSON parity,
  * and zero-emoji / zero-spaced-middle-dot character hygiene.
  */
 
@@ -456,33 +456,10 @@ test('rig_profiles.json freezes 20+5 bones, 9 base sockets + 8 extensions, 18 bo
   assert.deepEqual(raceIdsFromRig, raceIdsFromSpecs);
 });
 
-test('slot_mapping.json preserves all 7 Wave-8B hostSlots, 287 distribution, 4 layers, 4 Opt tiers, and 16 misfiled hairs', () => {
+test('slot_mapping.json covers the runtime host slots, dedicated hair, gloves, and all Opt tiers', () => {
   assert.equal(slotMapping.schemaVersion, 2);
-
-  const liveSlots = Object.keys(slotMapping.wave8bDistribution.byHostSlot);
-  assert.equal(liveSlots.length, 7);
-  assert.deepEqual(new Set(liveSlots), new Set(FASHION_SLOTS));
-
-  const sumBySlot = Object.values(slotMapping.wave8bDistribution.byHostSlot).reduce((a, b) => a + b, 0);
-  assert.equal(sumBySlot, 287);
-  assert.equal(slotMapping.wave8bDistribution.totalGarments, 287);
-  assert.equal(
-    slotMapping.wave8bDistribution.headwearTrueHatCount + slotMapping.wave8bDistribution.headwearMisfiledHairCount,
-    slotMapping.wave8bDistribution.byHostSlot.headwear_hat
-  );
-
-  const sumByOpt = Object.values(slotMapping.wave8bDistribution.byOptTier).reduce((a, b) => a + b, 0);
-  assert.equal(sumByOpt, 287);
-  assert.equal(
-    slotMapping.wave8bDistribution.byOptTier['G-OPT12'] + slotMapping.wave8bDistribution.byOptTier['G-OPT123'],
-    72
-  );
-  assert.equal(
-    slotMapping.wave8bDistribution.byOptTier['G-OPT13'] + slotMapping.wave8bDistribution.byOptTier['G-OPT123'],
-    83
-  );
-  assert.equal(slotMapping.wave8bDistribution.matrixBenchmarks.baseRaceMatrixCount, 287 * 17);
-  assert.equal(slotMapping.wave8bDistribution.matrixBenchmarks.fullStatureMatrixCount, 287 * 17 * 3);
+  assert.deepEqual(new Set(Object.keys(slotMapping.hostSlotMappings)), new Set([...FASHION_SLOTS, 'gloves', 'hair']));
+  assert.deepEqual(new Set(Object.keys(slotMapping.optTiers)), new Set(garmentSchema.$defs.OptTier.enum));
 
   // Strictly monotonic 4-layer concentric shell clearance hierarchy
   const layers = [1, 2, 3, 4].map((n) => slotMapping.shellLayers[String(n)]);
@@ -499,7 +476,7 @@ test('slot_mapping.json preserves all 7 Wave-8B hostSlots, 287 distribution, 4 l
     assert.ok(layers[i].maxClearanceM < layers[i + 1].minClearanceM, 'Layers must be strictly separated');
   }
 
-  // Dedicated hair vs headwear separation & exact 16 misfiled hairstyles
+  // Dedicated hair and headwear slots with a legacy hairstyle migration
   const policy = slotMapping.hairVsHeadwearPolicy;
   assert.equal(policy.dedicatedHairMountSlot, 'hair');
   assert.equal(policy.coexistsWithHeadwear, true);
@@ -510,15 +487,10 @@ test('slot_mapping.json preserves all 7 Wave-8B hostSlots, 287 distribution, 4 l
     'hair.under_helmet',
     'hair.hidden_regions',
   ]);
-  assert.equal(policy.misfiledWave8bHairIds.length, 16);
-  assert.equal(new Set(policy.misfiledWave8bHairIds).size, 16);
+  assert.ok(policy.misfiledWave8bHairIds.length > 0);
+  assert.equal(new Set(policy.misfiledWave8bHairIds).size, policy.misfiledWave8bHairIds.length);
 
-  // New gloves and hair extension hooks exist without polluting the 287 Wave-8B total
-  assert.equal(slotMapping.hostSlotMappings.gloves.inWave8bDistribution, false);
-  assert.equal(slotMapping.hostSlotMappings.gloves.liveWave8bCount, 0);
   assert.deepEqual(slotMapping.hostSlotMappings.gloves.neverCulls, ['HAND_L', 'HAND_R']);
-  assert.equal(slotMapping.hostSlotMappings.hair.inWave8bDistribution, false);
-  assert.equal(slotMapping.hostSlotMappings.hair.liveWave8bCount, 0);
   assert.deepEqual(slotMapping.hostSlotMappings.hair.neverCulls, ['HEAD']);
 });
 
@@ -646,10 +618,10 @@ test('appearance.schema.json validates AppearanceRecipeV2, EquipmentLoadout, Pub
   );
 });
 
-test('garment.schema.json validates all 7 Wave-8B hostSlots, gloves/hair hooks, and all 4 Opt tiers', () => {
+test('garment.schema.json validates all host slots and Opt tiers, including legacy metadata', () => {
   const cases = [
-    // 1. upper_outfit (G-OPT1, L2)
-    makeValidGarment(),
+    // 1. upper_outfit (G-OPT1, L2) with metadata persisted by older descriptors
+    makeValidGarment({ wave8bMeta: { archetypeKey: 'A11_UPPER_COATS_ROBES', materialId: 'fabric' } }),
     // 2. lower_outfit (G-OPT12 split skirt, L2)
     makeValidGarment({
       id: 'c2_ward_lower_astral_layered_astrologer_skirt',
@@ -722,7 +694,7 @@ test('garment.schema.json validates all 7 Wave-8B hostSlots, gloves/hair hooks, 
       hasSplitSkirt: true,
       hasDynamicCloth: true,
     }),
-    // 5. headwear_hat misfiled Wave-8B hairstyle mounted to dedicated "hair" mountSlot (L1)
+    // 5. legacy headwear_hat hairstyle mounted to dedicated "hair" mountSlot (L1)
     makeValidGarment({
       id: 'c6_rc_hair_twin_braids',
       entryId: 'c6_rc_hair_twin_braids',
@@ -1024,7 +996,7 @@ test('Rust character_v2 types.rs and mod.rs maintain exact 1:1 parity with JSON 
   for (const reg of rigProfiles.bodyMaskRegions.regions) {
     assert.ok(rustTypesSrc.includes(`"${reg.id}"`), `Rust types.rs missing bodyMask region "${reg.id}"`);
   }
-  // All 16 misfiled Wave-8B hairstyles present in Rust types.rs
+  // All legacy hairstyle IDs present in Rust types.rs
   for (const hairId of slotMapping.hairVsHeadwearPolicy.misfiledWave8bHairIds) {
     assert.ok(rustTypesSrc.includes(`"${hairId}"`), `Rust types.rs missing misfiled hair ID "${hairId}"`);
   }

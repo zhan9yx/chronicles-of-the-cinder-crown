@@ -110,7 +110,8 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
 
 test('all 7 categories, visual controls, live expansion/megacity/hero packs and disjoint ten-seat dispatch',async()=>{
   const result=await scan({'all-v3':true});
-  assert.equal(result.rows.length+result.skipped.length,2801);
+  const active=JSON.parse(readFileSync('godot/data/full_catalog_registry.json')).entries.map(r=>r.id).sort();
+  assert.deepEqual([...result.rows.map(r=>r.id),...result.skipped].sort(),active);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
   // All 64 newly live entries across expansion fauna, megacity pilot kit, and hero avatar exemplars must measure error-free
   for (const [packId, expectedCount] of [
@@ -126,12 +127,12 @@ test('all 7 categories, visual controls, live expansion/megacity/hero packs and 
     }
   }
   for(const id of ['c2_dish_feast_greyharbor_seafood_paella_pan','c4_eb_furn_moss_canopy_cradle_daybed',
-    'c10_amb_forest_sika_deer','cfam_boarfolk_base','c1_flora_spring_blossom_cherry_tree',
+    'c2_fauna_forest_sika_deer','cfam_boarfolk_base','c1_flora_spring_blossom_cherry_tree',
     'c6_mhg_wep_frosthorn_greatsword','c11_veh_arched_merchant_wagon']) {
     const r=result.rows.find(r=>r.id===id);
     assert.ok(r?.lod0?.vertices>0 && !r.error && r.lod1.vertices<r.lod0.vertices,id);
     if(r.rig) assert.deepEqual(r.rig.errors,[]);
-    if(id==='c10_amb_forest_sika_deer' || id==='c11_veh_arched_merchant_wagon') {
+    if(id==='c2_fauna_forest_sika_deer' || id==='c11_veh_arched_merchant_wagon') {
       if (id==='c11_veh_arched_merchant_wagon' && !r.rig) {
         assert.equal(r.minY,0);
         assert.deepEqual(r.parked.gaps,[0,0,0,0]);

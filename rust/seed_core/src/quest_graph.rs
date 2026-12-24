@@ -9,6 +9,7 @@
 //! - Discovery (`QuestDiscovery.js` 8 trigger IDs), accept/decline/reoffer, HUD tracking view state,
 //!   same-tick deadline expiry with `expired_aftermath`, follow-up hooks, and duplicate reward rejection.
 
+use crate::asset_id::resolve_canonical_asset_id;
 use crate::quest::{ContentOrigin, DiscoveryPolicy, DiscoveryStatus, DiscoveryTriggerId, QuestLayer};
 use crate::rule_pack::{canonical_json, sha256_hex};
 use serde::{Deserialize, Serialize};
@@ -232,10 +233,11 @@ impl StoryAssetRegistry {
 
     /// Check whether a bespoke asset request can be resolved by this registry.
     pub fn resolves(&self, req: &CustomAssetRequest) -> bool {
-        if self.known_asset_ids.contains(&req.asset_id) {
+        if self.known_asset_ids.contains(resolve_canonical_asset_id(&req.asset_id)) {
             return true;
         }
-        self.allow_fallback && self.known_asset_ids.contains(&req.fallback_asset_id)
+        self.allow_fallback
+            && self.known_asset_ids.contains(resolve_canonical_asset_id(&req.fallback_asset_id))
     }
 }
 

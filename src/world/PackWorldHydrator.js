@@ -37,6 +37,7 @@ import { createSpatialEvidence, parsePlacementTransform } from '../app/SpatialEv
 
 import * as THREE from 'three';
 import { createPackRegistry } from '../content/packs/PackRegistry.js';
+import { isRetiredAssetId, resolveCanonicalAssetRef } from '../content/packs/AssetIdAliases.js';
 import { createRuntimePackLoader } from '../core/asset_runtime/RuntimePackLoader.js';
 import { readDescriptor } from '../core/asset_runtime/PackSources.js';
 import {
@@ -1081,13 +1082,15 @@ export class PackWorldHydrator {
   }
 
   _lookupPackEntrySync(packId, assetId) {
-    if (!packId) return null;
-    const entryMap = this._packEntryMapCache.get(packId);
+    const ref = resolveCanonicalAssetRef(packId, assetId);
+    if (!ref.packId) return null;
+    const entryMap = this._packEntryMapCache.get(ref.packId);
     if (!entryMap) return null;
-    if (replacementSystem(packId,{id:assetId})) return null;
-    const exact = entryMap.get(assetId);
-    if (exact) return replacementSystem(packId,exact) ? null : exact;
-    for (const entry of entryMap.values()) if (!replacementSystem(packId,entry)) return entry;
+    if (replacementSystem(ref.packId,{id:ref.assetId})) return null;
+    const exact = entryMap.get(ref.assetId);
+    if (exact) return replacementSystem(ref.packId,exact) ? null : exact;
+    if (isRetiredAssetId(assetId)) return null;
+    for (const entry of entryMap.values()) if (!replacementSystem(ref.packId,entry)) return entry;
     return null;
   }
 
@@ -1228,8 +1231,9 @@ export class PackWorldHydrator {
 
   /** Borrow cached buffers for a zone-independent scripted scene. Never substitute another entry. */
   cloneLoadedAsset(packId, assetId) {
-    return this._packEntryMapCache.get(packId)?.has(assetId)
-      ? this._instantiatePackAssetSync(packId, assetId) : null;
+    const ref = resolveCanonicalAssetRef(packId, assetId);
+    return this._packEntryMapCache.get(ref.packId)?.has(ref.assetId)
+      ? this._instantiatePackAssetSync(ref.packId, ref.assetId) : null;
   }
 
   _instantiatePackAssetSync(packId, assetId, buildCtx = {}, streamScope) {

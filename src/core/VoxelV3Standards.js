@@ -10,8 +10,6 @@
 
 import registryData from '../../data/asset_standards/registry.v1.json' with { type: 'json' };
 import commonData from '../../data/asset_standards/common.v1.json' with { type: 'json' };
-import exemptionsData from '../../data/asset_standards/exemptions.v1.json' with { type: 'json' };
-import releaseScopeData from '../../data/asset_standards/release_scope.v1.json' with { type: 'json' };
 import buildingsRulesData from '../../data/asset_standards/buildings.v1.json' with { type: 'json' };
 import propsRulesData from '../../data/asset_standards/props.v1.json' with { type: 'json' };
 import furnishingsRulesData from '../../data/asset_standards/furnishings.v1.json' with { type: 'json' };
@@ -203,8 +201,6 @@ const FROZEN_RULES_BY_ID = Object.freeze(ALL_RULES_BY_ID);
 const FROZEN_STANDARDS_REGISTRY = deepCloneAndFreeze({
   ...registryData,
   common: commonData,
-  exemptions: exemptionsData,
-  releaseScope: releaseScopeData,
   loadedRuleFiles: LOADED_RULE_FILES_LIST,
   categoryRuleFiles: CATEGORY_RULE_FILES_BY_NAME,
 });
@@ -868,22 +864,6 @@ export function resolveFrozenStandard(entry, options = {}) {
     };
   }
 
-  const asOfDate = options.asOfDate || reg.frozenAt;
-  const sourcePath = isNonEmptyString(entry.sourcePath) ? entry.sourcePath : null;
-  const activeExemptions = [];
-  const expiredExemptions = [];
-  for (const ex of reg.exemptions?.entries || []) {
-    const matchesEntry = ex.scopeType === 'entry' && ex.targetIds.includes(entryId);
-    const matchesFile = ex.scopeType === 'file' && sourcePath && ex.targetIds.includes(sourcePath);
-    if (!matchesEntry && !matchesFile) continue;
-    if (ex.expiresAt < asOfDate) expiredExemptions.push(ex);
-    else activeExemptions.push(ex);
-  }
-
-  const activeWaveScopes = (reg.releaseScope?.activeCloudWaves || [])
-    .filter((w) => Array.isArray(w.categories) && w.categories.includes(resolvedCategory))
-    .map((w) => w.waveId);
-
   return deepCloneAndFreeze({
     ok: true,
     entryId,
@@ -921,9 +901,6 @@ export function resolveFrozenStandard(entry, options = {}) {
     rules: composedRules,
     categoryRules,
     categoryStandardSpec,
-    activeExemptions,
-    expiredExemptions,
-    activeWaveScopes,
     resolutionSource,
   });
 }

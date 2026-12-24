@@ -45,10 +45,12 @@ function buildSegment({ bone, voxels }, index, voxelSizeMeters) {
   if (!mesh.buffers.length) throw Error('Empty segment ' + bone);
   // Undo the grid mesher's feet-bottom-centre pivot to recover absolute bind metres.
   const translation = lo.map((v, i) => v * voxelSizeMeters - mesh.bounds.min[axes[i]]);
-  return { name: 'Segment' + index, attachedBone: bone, translation, buffers: mesh.buffers };
+  const bindY = [lo[1] * voxelSizeMeters, (lo[1] + dims[1]) * voxelSizeMeters];
+  return { name: 'Segment' + index, attachedBone: bone, translation, buffers: mesh.buffers, bindY };
 }
 
-const report = { mountedCandidates: 0, parts: 0, normalized: [], noWearableParts: [] };
+const report = { mountedCandidates: 0, parts: 0, partsById: {}, normalized: [], noWearableParts: [] };
+const bakes = [];
 for (const { id, slot } of selected) {
   const matches = files.filter(file => file.endsWith('/' + id + '.js'));
   if (matches.length !== 1) throw Error('Expected one authored wardrobe module for ' + id);
@@ -59,7 +61,6 @@ for (const { id, slot } of selected) {
   const output = { version: 1, id, slot, source, parts: [] };
   if (!handle.wearableParts?.length) {
     handle.dispose?.();
-    output.reason = 'no_wearable_parts';
     report.noWearableParts.push(id);
   } else {
     const wearable = structuredClone(handle);
@@ -71,14 +72,22 @@ for (const { id, slot } of selected) {
     const glb = writeGlb({ name: id, nodes });
     const audit = inspectGlb(glb);
     if (!audit.valid) throw Error(audit.errors.join(', '));
-    output.parts = nodes.map(n => ({ node: n.name, bone: n.attachedBone }));
+    output.parts = nodes.map(n => ({ node: n.name, bone: n.attachedBone, bindY: n.bindY }));
     output.mountSlot = wearable.mountSlot;
     output.cage = wearable.cageId;
     output.bytes = glb.byteLength;
     output.glbGzip = gzipSync(glb, { level: 3 }).toString('base64');
+    report.partsById[id] = wearable.wearableParts.length;
     report.mountedCandidates++;
     report.parts += nodes.length;
+    bakes.push(output);
   }
-  writeFileSync(new URL('assets/catalog/' + id + '.armor.json', godot), JSON.stringify(output) + '\n');
+}
+// A partial roster must not replace working bakes with empty sidecars.
+if (report.noWearableParts.length) {
+  throw Error('Missing wearable parts: ' + report.noWearableParts.join(', '));
+}
+for (const output of bakes) {
+  writeFileSync(new URL('assets/catalog/' + output.id + '.armor.json', godot), JSON.stringify(output) + '\n');
 }
 console.log(JSON.stringify(report));

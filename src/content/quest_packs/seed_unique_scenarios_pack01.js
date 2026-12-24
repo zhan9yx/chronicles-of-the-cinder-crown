@@ -69,7 +69,7 @@ const stag=story({
   trigger:{regions:['wilderness'],minHiddenLuck:.59,luckWeightCurve:rareLuck,behavioralHooks:['tended_stag'],
     worldStatePredicates:[{key:'monsterPopulation',op:'lte',value:12}]},
   cast:[actor('lin','艾兰妮','白桦巡林客','当年负气离开农庄时，顺手带走了一把旧水闸的铜钥匙。','glade','chime','c2_rc_race_wood_elf')],
-  scenes:[scene('gnaw','glade','c10_amb_forest_sika_deer','slope','pack_c10_ambient_wildlife_and_critters','encounter'),
+  scenes:[scene('gnaw','glade','c2_fauna_forest_sika_deer','slope','pack_c2_fauna_natural_wildlife','encounter'),
     scene('hollow','private_trail','c5_rel_petrified_heartwood_amber_core','slope')],
   beats:[
     beat('chime','escort','gnaw','lin','跟随受伤的白鹿',

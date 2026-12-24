@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -12,10 +13,12 @@ import {
   buildPropSurfaceIndex,
   serializePropSurfaceIndex,
 } from '../scripts/export/extract-prop-surface-index.mjs';
+import { writeGlb } from '../scripts/export/lib/glb-writer.mjs';
 import {
   DEFAULT_BIOME_RULES_PATH,
   DEFAULT_RULES_PATH,
   DEFAULT_SCHEMA_PATH,
+  validatePropPlacementRules,
   verifyFromDisk,
 } from '../scripts/engineering/verify-prop-placement-rules.mjs';
 
@@ -102,12 +105,12 @@ test('extract-prop-surface-index.mjs is byte-for-byte deterministic and matches 
   assert.equal(checkJson.checked, true);
 });
 
-test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quaternion yaw, dry fluid checks, and flat-top fallbacks', () => {
+test('prop surfaces require the active bake while preserving authored ports and dry-fluid checks', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-prop-surf-test-'));
   try {
     const regPath = path.join(tmpDir, 'reg.json');
     const catDir = path.join(tmpDir, 'catalog');
-    fs.mkdirSync(path.join(catDir, 'meta'), { recursive: true });
+    fs.mkdirSync(catDir);
 
     const regPayload = {
       schemaVersion: 1,
@@ -116,7 +119,8 @@ test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quater
       entries: [
         {
           id: 'syn_table_baked',
-          category: 'furnishing',
+          category: 'vessel',
+          worldBakeRoute: 'world_glb',
           packId: 'p1',
           culture: 'universal',
           biome: '',
@@ -128,12 +132,13 @@ test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quater
           voxelSizeM: 0.016,
           hasFluidContainers: false,
           hasClothParts: false,
-          glbRelPath: 'res://assets/catalog/glb/syn_table_baked.glb',
-          metaRelPath: 'res://assets/catalog/meta/syn_table_baked.meta.json',
+          glbRelPath: 'res://assets/catalog/syn_table_baked.glb',
+          metaRelPath: 'res://assets/catalog/syn_table_baked.meta.json',
         },
         {
           id: 'syn_desk_unbaked',
-          category: 'furnishing',
+          category: 'flora',
+          worldBakeRoute: 'world_glb',
           packId: 'p1',
           culture: 'universal',
           biome: '',
@@ -145,12 +150,13 @@ test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quater
           voxelSizeM: 0.016,
           hasFluidContainers: false,
           hasClothParts: false,
-          glbRelPath: 'res://assets/catalog/glb/syn_desk_unbaked.glb',
-          metaRelPath: 'res://assets/catalog/meta/syn_desk_unbaked.meta.json',
+          glbRelPath: 'res://assets/catalog/syn_desk_unbaked.glb',
+          metaRelPath: 'res://assets/catalog/syn_desk_unbaked.meta.json',
         },
         {
           id: 'syn_wet_trough',
           category: 'prop',
+          worldBakeRoute: 'world_glb',
           packId: 'p1',
           culture: 'universal',
           biome: '',
@@ -162,53 +168,67 @@ test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quater
           voxelSizeM: 0.016,
           hasFluidContainers: true,
           hasClothParts: false,
-          glbRelPath: 'res://assets/catalog/glb/syn_wet_trough.glb',
-          metaRelPath: 'res://assets/catalog/meta/syn_wet_trough.meta.json',
+          glbRelPath: 'res://assets/catalog/syn_wet_trough.glb',
+          metaRelPath: 'res://assets/catalog/syn_wet_trough.meta.json',
         },
       ],
     };
     fs.writeFileSync(regPath, JSON.stringify(regPayload), 'utf8');
 
-    // Nested meta for syn_table_baked with quaternion yaw and seat+surface ports
-    fs.writeFileSync(
-      path.join(catDir, 'meta', 'syn_table_baked.meta.json'),
-      JSON.stringify({
-        bounds: { min: { x: -0.9, y: 0, z: -0.45 }, max: { x: 0.9, y: 0.8, z: 0.45 }, size: { x: 1.8, y: 0.8, z: 0.9 } },
-        interactionSockets: [
-          {
-            id: 'sock_side',
-            role: 'seat',
-            approachLocal: { position: { x: -0.7, y: 0, z: 0.4 }, rotation: { x: 0, y: 0.7071, z: 0, w: 0.7071 } },
-            approachRadius: 0.66,
-          },
-        ],
-        atomicSpec: {
-          ports: [
-            { id: 'seat_1', kind: 'seat', at: [-0.7, 0.45, 0] },
-            { id: 'surf_1', kind: 'surface', at: [0, 0.8, 0], clearanceM: [0.8, 0.4, 0.5], accepts: ['plate', 'mug'] },
-          ],
-        },
-        fluidContainers: [],
-        fluidSources: [],
-      }),
-      'utf8'
-    );
+    const [tableEntry, deskEntry, wetEntry] = regPayload.entries;
+    const manifestEntries = {};
+    const writeAsset = ({ id, packId, category, glbRelPath, metaRelPath }, metadata, published = true) => {
+      const glb = writeGlb({ name: id });
+      fs.writeFileSync(path.join(catDir, `${id}.glb`), glb);
+      fs.writeFileSync(path.join(catDir, `${id}.meta.json`), JSON.stringify({
+        entryId: id,
+        packId,
+        category,
+        stats: { glbBytes: glb.length },
+        ...metadata,
+      }), 'utf8');
+      if (published) {
+        manifestEntries[id] = { id, packId, category, glbPath: glbRelPath, metaPath: metaRelPath };
+      }
+    };
 
-    // Flat meta for syn_wet_trough with non-dry container (initialVolumeLiters > 0)
-    fs.writeFileSync(
-      path.join(catDir, 'syn_wet_trough.meta.json'),
-      JSON.stringify({
-        bounds: { min: { x: -0.5, y: 0, z: -0.3 }, max: { x: 0.5, y: 0.7, z: 0.3 } },
-        fluidContainers: [{ id: 'wet_cavity', closedShell: true, initialVolumeLiters: 12 }],
-      }),
-      'utf8'
-    );
+    writeAsset(tableEntry, {
+      bounds: { min: { x: -0.9, y: 0, z: -0.45 }, max: { x: 0.9, y: 0.8, z: 0.45 }, size: { x: 1.8, y: 0.8, z: 0.9 } },
+      interactionSockets: [
+        {
+          id: 'sock_side',
+          role: 'seat',
+          approachLocal: { position: { x: -0.7, y: 0, z: 0.4 }, rotation: { x: 0, y: 0.7071, z: 0, w: 0.7071 } },
+          approachRadius: 0.66,
+        },
+      ],
+      atomicSpec: {
+        ports: [
+          { id: 'seat_1', kind: 'seat', at: [-0.7, 0.45, 0] },
+          { id: 'surf_1', kind: 'surface', at: [0, 0.8, 0], clearanceM: [0.8, 0.4, 0.5], accepts: ['plate', 'mug'] },
+        ],
+      },
+      fluidContainers: [],
+      fluidSources: [],
+    });
+    writeAsset(deskEntry, {
+      atomicSpec: { ports: [{ id: 'orphan_surface', kind: 'surface', at: [0, 0.9, 0], accepts: ['mug'] }] },
+    }, false);
+    writeAsset(wetEntry, {
+      bounds: { min: { x: -0.5, y: 0, z: -0.3 }, max: { x: 0.5, y: 0.7, z: 0.3 } },
+      fluidContainers: [{ id: 'wet_cavity', closedShell: true, initialVolumeLiters: 12 }],
+    });
+    fs.writeFileSync(path.join(catDir, 'catalog_manifest.json'), JSON.stringify({
+      schemaVersion: 1,
+      entries: manifestEntries,
+    }), 'utf8');
 
     const idx = buildPropSurfaceIndex({ registryPath: regPath, catalogDir: catDir });
     assert.equal(idx.total_entries, 3);
     assert.equal(idx.baked_entry_count, 2);
 
     const bakedTbl = idx.entries.syn_table_baked;
+    assert.equal(bakedTbl.world_bake_route, 'world_glb');
     assert.equal(bakedTbl.is_baked, true);
     assert.equal(bakedTbl.integrated_seating, true);
     assert.equal(bakedTbl.surface_policy, 'atomic_ports');
@@ -225,6 +245,17 @@ test('extract-prop-surface-index.mjs handles synthetic flat/nested metas, quater
     assert.equal(wet.has_fluid_containers, true);
     assert.equal(wet.dry_fluid_only, false);
     assert.equal(wet.surface_policy, 'none');
+
+    tableEntry.worldBakeRoute = 'weather_fx';
+    fs.writeFileSync(regPath, JSON.stringify(regPayload), 'utf8');
+    const effect = buildPropSurfaceIndex({ registryPath: regPath, catalogDir: catDir });
+    assert.equal(effect.entries.syn_table_baked.is_baked, false);
+    assert.equal(effect.entries.syn_table_baked.surface_policy, 'none');
+
+    fs.unlinkSync(path.join(catDir, `${wetEntry.id}.glb`));
+    const missingMesh = buildPropSurfaceIndex({ registryPath: regPath, catalogDir: catDir });
+    assert.equal(missingMesh.entries.syn_wet_trough.is_baked, false);
+    assert.equal(missingMesh.entries.syn_wet_trough.fluid_container_count, 0);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -248,6 +279,7 @@ test('verify-prop-placement-rules.mjs passes production rules with 0 errors and 
   assert.equal(res.validation.stats.biomeRoomKitCount, 14);
   assert.ok(res.validation.stats.uniqueReferencedCatalogIds >= 100);
   assert.ok(res.validation.stats.bakedReferencedCatalogIds >= 80);
+  assert.equal(res.validation.stats.localResourcePairs, res.validation.stats.bakedReferencedCatalogIds);
 
   assert.equal(res.selfCheck.ok, true, `Self-check failed: ${JSON.stringify(res.selfCheck)}`);
   assert.equal(res.selfCheck.totalCases, 10);
@@ -255,6 +287,8 @@ test('verify-prop-placement-rules.mjs passes production rules with 0 errors and 
   assert.equal(res.selfCheck.failedCases, 0);
   const missing = res.selfCheck.cases.find(c => c.name === 'missing_baked_fallback');
   assert.deepEqual(missing.actualCodes, ['MISSING_BAKED_FALLBACK']);
+  const bounds = res.selfCheck.cases.find(c => c.name === 'invalid_placement_bounds');
+  assert.deepEqual(bounds.actualCodes, ['INVALID_PLACEMENT_BOUNDS']);
 
   // Verify CLI --json and --self-check exit 0 cleanly
   const jsonOut = execFileSync(process.execPath, [VERIFIER_CLI, '--json'], {
@@ -272,6 +306,45 @@ test('verify-prop-placement-rules.mjs passes production rules with 0 errors and 
   const parsedSc = JSON.parse(scOut);
   assert.equal(parsedSc.ok, true);
   assert.equal(parsedSc.selfCheck.passedCases, 10);
+});
+
+test('placement eligibility depends on resource route and physical capabilities across categories', () => {
+  const load = filename => JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const rules = load(DEFAULT_RULES_PATH);
+  const schema = load(DEFAULT_SCHEMA_PATH);
+  const registry = load(DEFAULT_REGISTRY_PATH);
+  const surfaceIndex = load(DEFAULT_SURFACE_INDEX_PATH);
+  const check = (extra = {}) => {
+    surfaceIndex.content_sha256 = createHash('sha256').update(JSON.stringify(surfaceIndex.entries)).digest('hex');
+    return validatePropPlacementRules({ rules, schema, registry, surfaceIndex, ...extra });
+  };
+
+  // Isolate classification from geometry: a valid indoor table keeps the same
+  // capabilities and world resource in every category, even before its own bake.
+  const tableId = rules.role_pools.dining_table[0];
+  const table = registry.entries.find(e => e.id === tableId);
+  const meta = surfaceIndex.entries[tableId];
+  meta.is_baked = false;
+  surfaceIndex.baked_entry_count--;
+  for (const category of new Set(registry.entries.map(e => e.category))) {
+    table.category = meta.category = category;
+    assert.deepEqual(check().errors, [], category);
+  }
+
+  const effect = registry.entries.find(e => e.worldBakeRoute === 'weather_fx');
+  assert.ok(effect);
+  rules.role_pools.dining_table.push(effect.id);
+  assert.deepEqual(check().errors.map(e => e.code), ['INVALID_PLACEMENT_RESOURCE']);
+  rules.role_pools.dining_table.pop();
+  const liveWorldResources = new Set(registry.entries.map(e => e.id));
+  const missing = rules.role_pools.dining_table[1];
+  liveWorldResources.delete(missing);
+  assert.ok(check({ liveWorldResources }).errors.some(e =>
+    e.code === 'MISSING_PLACEMENT_RESOURCE' && e.message.includes(missing)));
+
+  for (const id of rules.role_pools.dining_table) surfaceIndex.entries[id].surfaces = [];
+  assert.ok(check().errors.some(e =>
+    e.code === 'MISSING_MOUNTABLE_SURFACE' && e.path.includes('dining_feast_cluster')));
 });
 
 test('full_catalog_biome_rules.json preserves all 9 legacy room_kits and expands cleanly to all 14 archetypes', () => {

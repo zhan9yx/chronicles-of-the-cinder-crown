@@ -1,6 +1,7 @@
 import { readAtomicSpec } from '../../world/interaction/AtomicSpec.js';
 import { replacementSystem } from './WorldAssetPolicy.js';
 import { featureSpec } from './KineticAndWaterDriver.js';
+import { resolveCanonicalAssetRef } from '../../content/packs/AssetIdAliases.js';
 
 // A capability describes an available input. It never grants permission, stock,
 // room membership, NPC spawns, quest progress or a right to a network command.
@@ -64,8 +65,9 @@ export function compileAssetRoutes(packs) {
   return Object.freeze({
     all, select:use=>byUse.get(use) ?? empty,
     exact(packId,assetId,use='world') {
-      const row=byId.get(assetId);
-      return row?.packId===packId && row.uses.includes(use) ? row : null;
+      const ref=resolveCanonicalAssetRef(packId,assetId);
+      const row=byId.get(ref.assetId);
+      return row?.packId===ref.packId && row.uses.includes(use) ? row : null;
     },
   });
 }

@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 
 import { registerThreeShim } from './lib/three-shim-loader.mjs';
 import { ensureCatalogLoaderHook } from './lib/wardrobe-catalog.mjs';
+import {
+  readLandformRecipes, readQualityFindings, sourceBakeRoute, worldBakeRoute, WORLD_GLB_ROUTE,
+} from './world-bake/routes.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -296,7 +299,7 @@ function extractTags(entry) {
   return [...unique].sort(asciiCompare);
 }
 
-function normalizeRegistryEntry(entry, packId, packDomain) {
+function normalizeRegistryEntry(entry, packId, packDomain, recipe, findings) {
   const id = sanitizeRegistryString(entry.id);
   const category = sanitizeRegistryString(entry.category || packDomain || 'unknown');
   const tags = extractTags(entry);
@@ -310,6 +313,7 @@ function normalizeRegistryEntry(entry, packId, packDomain) {
       (Array.isArray(entry.hybridRenderHints?.softClothZones) &&
         entry.hybridRenderHints.softClothZones.length > 0)
   );
+  const route = worldBakeRoute(entry, sourceBakeRoute(entry, packId), recipe, null, findings);
 
   return {
     id,
@@ -325,8 +329,9 @@ function normalizeRegistryEntry(entry, packId, packDomain) {
     voxelSizeM,
     hasFluidContainers,
     hasClothParts,
-    glbRelPath: `res://assets/catalog/glb/${id}.glb`,
-    metaRelPath: `res://assets/catalog/meta/${id}.meta.json`,
+    worldBakeRoute: route,
+    glbRelPath: route === WORLD_GLB_ROUTE ? `res://assets/catalog/${id}.glb` : '',
+    metaRelPath: route === WORLD_GLB_ROUTE ? `res://assets/catalog/${id}.meta.json` : '',
   };
 }
 
@@ -347,6 +352,8 @@ export async function buildFullCatalogRegistry() {
   ensureCatalogShimChain();
   const { loadAssetCatalog } = await import('../engineering/lib/asset-catalog.mjs');
   const { descriptors } = await loadAssetCatalog();
+  const recipes = readLandformRecipes();
+  const findings = readQualityFindings();
 
   const seenIds = new Set();
   const entries = [];
@@ -362,7 +369,7 @@ export async function buildFullCatalogRegistry() {
       if (!rawEntry || typeof rawEntry.id !== 'string' || !rawEntry.id.trim()) {
         continue;
       }
-      const normalized = normalizeRegistryEntry(rawEntry, packId, packDomain);
+      const normalized = normalizeRegistryEntry(rawEntry, packId, packDomain, recipes.get(rawEntry.id), findings.get(rawEntry.id));
       if (seenIds.has(normalized.id)) {
         throw new Error(`Duplicate asset ID encountered in catalog registry: ${normalized.id}`);
       }
@@ -373,6 +380,9 @@ export async function buildFullCatalogRegistry() {
     }
   }
 
+  for (const id of findings.keys()) {
+    if (!seenIds.has(id)) throw new Error(`Quality finding references unknown asset: ${id}`);
+  }
   entries.sort((a, b) => asciiCompare(a.id, b.id));
 
   const sortedCategories = Object.keys(categoryCountsRaw).sort(asciiCompare);

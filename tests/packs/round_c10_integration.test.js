@@ -4,7 +4,7 @@
  *  - Verifies >= 90 lazy-loadable packs (Rounds C1-C10+, >= 2,309 total procedural micro-voxel
  *    & world-pool assets) load cleanly via PackRegistry + PackLoader into WorldContentRegistry
  *    with 0 global ID / iconRecipe collisions and 100% 26-PolymorphicBaseClasses coverage.
- *  - Verifies all 10 Round C10 packs (328 new natural flora, landforms, roads/bridges/waystations,
+ *  - Verifies all 10 Round C10 packs (327 active natural flora, landforms, roads/bridges/waystations,
  *    farmlands, street clutter, ambient wildlife, and ancient ruins assets) carry canonical
  *    `pack.c10.<domain>.<id>.{name,lore}` i18n keys, valid `discoveryMeta` (`schemaVersion === 1`),
  *    2-6 char pure Chinese short names, and 25-60 char grounded lore.
@@ -43,7 +43,7 @@ const EXPECTED_C10_PACK_COUNTS = Object.freeze({
   pack_c10_roads_bridges_and_waystations: 32,
   pack_c10_farmlands_pastures_and_fences: 32,
   pack_c10_urban_streets_lanterns_and_clutter: 36,
-  pack_c10_ambient_wildlife_and_critters: 32,
+  pack_c10_ambient_wildlife_and_critters: 31,
   pack_c10_ancient_ruins_and_shrines: 32,
 });
 
@@ -141,7 +141,7 @@ test('Round C10 full factory milestone: >= 90 packs / >= 2,309 assets load with 
     }
   }
 
-  assert.equal(c10Entries, 328, 'Round C10 must contribute 328 new biome, road-network, farmland & street-clutter assets');
+  assert.equal(c10Entries, 327, 'C10 contributes 327 active entries after retiring the duplicate sika deer');
   assert.ok(
     totalEntries >= 2309,
     `Cumulative C1-C10 asset factory must reach at least 2,309 total assets, got ${totalEntries}`

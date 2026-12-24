@@ -229,11 +229,10 @@ export function resolveCanonicalSlotInfo(entry, slotMapping = loadSlotMapping())
     invalidSlotReason = 'Missing hostSlot / garmentMeta.slot';
   }
 
-  // Wave-9C's wire.js deliberately retains the old pack slot for FASHION_SLOTS.
-  // Only the registered Wave-8B hairstyles with matching V2 descriptors and
-  // mounts can carry that legacy alias. Other contradictions still fail.
+  // Saved outfits still refer to these catalogued hairstyles as headwear.
+  // Match the legacy metadata against the explicit V2 or V3 physical slots.
   const retainedHairPackSlot = metaSlot === 'headwear_hat' && explicitHostSlot === 'hair' &&
-    misfiledHairIds.has(entryId) && entry.wave9cV2 === true && entry.schemaVersion === 2 &&
+    misfiledHairIds.has(entryId) && (entry.schemaVersion === 2 || entry.schemaVersion === 3) &&
     entry.slot === 'hair' && entry.garmentMeta.id === entryId && entry.garmentMeta.hostSlot === 'hair' &&
     [entry.mountSlots, entry.garmentMeta.mountSlots].every(
       (mounts) => Array.isArray(mounts) && mounts.length === 1 && mounts[0] === 'hair',
@@ -296,7 +295,7 @@ export async function loadRealAssetCatalog(options = {}) {
 
 /**
  * Discovers real wearable entries directly from `loadAssetCatalog()`.
- * By default returns all `category === 'garment'` entries (exact 287 real garments).
+ * By default returns all entries declared as garments in the live catalog.
  */
 export async function discoverWearableCatalog(options = {}) {
   const slotMapping = loadSlotMapping();

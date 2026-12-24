@@ -3,17 +3,16 @@
  * Comprehensive verification suite for WP-AC00 Frozen Per-Category Asset Standard Registry.
  *
  * Covers:
- * - Frozen on-disk registry integrity (registry.v1, common.v1, exemptions.v1, release_scope.v1)
+ * - Frozen on-disk registry integrity and approved technical benchmarks
  * - Positive standard resolution across every frozen asset category & benchmark
  * - Composable precision tightening and union semantics across feature standards
  * - Negative rejection of:
  *     1. Unknown categories & unknown standardIds
- *     2. Duplicate rules, duplicate categories/standards/features/exemptions/waves, and rule-file conflicts
+ *     2. Duplicate rules, duplicate categories/standards/features, and rule-file conflicts
  *     3. Contradictory thresholds (voxel bounds, vertex bounds, shell layers, rule intervals, incompatible features)
  *     4. Implicit default-category fallbacks & regex/name category guessing
- *     5. Missing capability consumers, invalid/mismatched hostSlots, whole-category/permanent/wildcard exemptions
- * - Wave-8A, Wave-8B (287 garments, 7 hostSlots, Opt 1/2/3), and Wave-8D scope lock checks
- * - Zero spaced middle-dot and zero Unicode emoji hygiene across all 6 WP-AC00 files
+ *     5. Missing capability consumers, invalid/mismatched hostSlots
+ * - Zero spaced middle-dot and zero Unicode emoji hygiene across the registry files
  */
 
 import test from 'node:test';
@@ -29,8 +28,6 @@ import {
   REGISTRY_ERROR_CODES,
   assertValidRegistry,
   createDiagnosticRecord,
-  findApplicableExemptions,
-  getReleaseScopeForWave,
   loadAssetStandardRegistry,
   resolveStandard,
   tryResolveStandard,
@@ -51,7 +48,6 @@ test('on-disk frozen registry validates cleanly with all 11 Wave 1 rule file slo
   assert.ok(report.summary.categories >= 27, `Expected >=27 categories, got ${report.summary.categories}`);
   assert.ok(report.summary.standards >= 39, `Expected >=39 standards, got ${report.summary.standards}`);
   assert.ok(report.summary.features >= 20, `Expected >=20 features, got ${report.summary.features}`);
-  assert.equal(report.summary.activeWaves, 3);
 
   const ac06Files = FROZEN_REGISTRY.ruleFiles.filter((r) => r.ownerWp === 'WP-AC06').map((r) => r.file);
   const ac07Files = FROZEN_REGISTRY.ruleFiles.filter((r) => r.ownerWp === 'WP-AC07').map((r) => r.file);
@@ -106,7 +102,7 @@ test('positive resolution matches Astra Plan garment.lower.split example and com
   assert.equal(resolved.thresholds.clothMinClearanceMeters.min, 0.025);
   assert.equal(resolved.thresholds.clothMaxBackwardPenetrationMeters.equals, 0);
   assert.deepEqual(resolved.requiredGates, CANONICAL_GATES);
-  assert.ok(resolved.activeWaveScopes.includes('Wave-8B'));
+  assert.equal(Object.hasOwn(resolved, 'activeWaveScopes'), false);
 });
 
 test('positive resolution covers every frozen category slot across the entire taxonomy', () => {
@@ -246,7 +242,7 @@ test('NEGATIVE: rejects implicit default-category fallbacks and name/regex categ
   assert.ok(rep2.errors.some((e) => e.code === REGISTRY_ERROR_CODES.IMPLICIT_DEFAULT_FALLBACK_FORBIDDEN));
 });
 
-test('NEGATIVE: rejects duplicate rules, duplicate array entries, duplicate exemptions, and rule-file conflicts', () => {
+test('NEGATIVE: rejects duplicate rules, duplicate array entries and rule-file conflicts', () => {
   // 1. Duplicate ruleId across two different standards
   const dupRule = cloneMutable(FROZEN_REGISTRY);
   dupRule.standards['prop.relic'].rules.push({
@@ -274,21 +270,7 @@ test('NEGATIVE: rejects duplicate rules, duplicate array entries, duplicate exem
   assert.equal(repDupOwner.ok, false);
   assert.ok(repDupOwner.errors.some((e) => e.code === REGISTRY_ERROR_CODES.RULE_FILE_OWNERSHIP_CONFLICT));
 
-  // 4. Duplicate exemptionId
-  const dupEx = cloneMutable(FROZEN_REGISTRY);
-  dupEx.exemptions.entries.push({ ...dupEx.exemptions.entries[0] });
-  const repDupEx = validateRegistry(dupEx);
-  assert.equal(repDupEx.ok, false);
-  assert.ok(repDupEx.errors.some((e) => e.code === REGISTRY_ERROR_CODES.DUPLICATE_EXEMPTION));
-
-  // 5. Duplicate active waveId
-  const dupWave = cloneMutable(FROZEN_REGISTRY);
-  dupWave.releaseScope.activeCloudWaves.push({ ...dupWave.releaseScope.activeCloudWaves[0] });
-  const repDupWave = validateRegistry(dupWave);
-  assert.equal(repDupWave.ok, false);
-  assert.ok(repDupWave.errors.some((e) => e.code === REGISTRY_ERROR_CODES.DUPLICATE_WAVE_SCOPE));
-
-  // 6. Duplicate category / standard / feature in array-form fixtures
+  // 4. Duplicate category / standard / feature in array-form fixtures
   const dupCatArr = cloneMutable(FROZEN_REGISTRY);
   dupCatArr.categories = [
     ...Object.values(dupCatArr.categories),
@@ -403,7 +385,7 @@ test('NEGATIVE: rejects contradictory thresholds, non-monotonic shell layers, an
   );
 });
 
-test('NEGATIVE: rejects wrong garment hostSlot botches, missing capability consumers, and illegal exemptions', () => {
+test('NEGATIVE: rejects wrong garment host slots, missing capability consumers, and incompatible versions', () => {
   // Catch Wave-7B Hall of Shame wrong-slot jacket botch
   assert.throws(
     () =>
@@ -437,37 +419,6 @@ test('NEGATIVE: rejects wrong garment hostSlot botches, missing capability consu
       err.code === REGISTRY_ERROR_CODES.MISSING_CAPABILITY_CONSUMER
   );
 
-  // Whole-category exemption forbidden
-  const badCatEx = cloneMutable(FROZEN_REGISTRY);
-  badCatEx.exemptions.entries.push({
-    exemptionId: 'EX-BAD-WHOLE-CAT',
-    scopeType: 'category',
-    targetIds: ['garment'],
-    category: 'garment',
-    exemptRuleIds: ['GARMENT.VOXEL_SIZE_MAX'],
-    reason: 'Illegal blanket exemption',
-    owner: 'nobody',
-    expiresAt: '2027-01-01',
-    exitCondition: 'never',
-  });
-  assert.ok(
-    validateRegistry(badCatEx).errors.some((e) => e.code === REGISTRY_ERROR_CODES.WHOLE_CATEGORY_EXEMPTION_FORBIDDEN)
-  );
-
-  // Permanent exemption forbidden
-  const badPermEx = cloneMutable(FROZEN_REGISTRY);
-  badPermEx.exemptions.entries[0].expiresAt = 'permanent';
-  assert.ok(
-    validateRegistry(badPermEx).errors.some((e) => e.code === REGISTRY_ERROR_CODES.PERMANENT_EXEMPTION_FORBIDDEN)
-  );
-
-  // Wildcard exemption target forbidden
-  const badWildEx = cloneMutable(FROZEN_REGISTRY);
-  badWildEx.exemptions.entries[0].targetIds = ['src/content/packs/*'];
-  assert.ok(
-    validateRegistry(badWildEx).errors.some((e) => e.code === REGISTRY_ERROR_CODES.WILDCARD_EXEMPTION_FORBIDDEN)
-  );
-
   // Incompatible major standardVersion rejected
   assert.throws(
     () =>
@@ -481,7 +432,7 @@ test('NEGATIVE: rejects wrong garment hostSlot botches, missing capability consu
   );
 });
 
-test('explicit frozen legacy mapping requires opt-in and exemptions match deterministically by entry/file', () => {
+test('explicit frozen legacy mapping requires opt-in', () => {
   // Without opt-in, missing category is rejected
   assert.throws(
     () => resolveStandard({ entryId: 'c11_veh_legacy_minecart_switch' }, FROZEN_REGISTRY),
@@ -498,86 +449,32 @@ test('explicit frozen legacy mapping requires opt-in and exemptions match determ
   );
   assert.equal(migrated.standardId, 'vehicle.mechanism');
   assert.equal(migrated.resolutionSource, 'explicit_legacy_migration');
-
-  // Active vs expired exemption matching
-  const active = findApplicableExemptions(
-    { entryId: 'c2_sea_vessel_copperanvil_paddlewheel_ironclad' },
-    FROZEN_REGISTRY,
-    { asOfDate: '2026-12-22' }
-  );
-  assert.equal(active.active.length, 1);
-  assert.equal(active.active[0].exemptionId, 'EX-VESSEL-OVER-BUDGET-W8D-001');
-  assert.equal(active.expired.length, 0);
-
-  const expired = findApplicableExemptions(
-    { entryId: 'c2_sea_vessel_copperanvil_paddlewheel_ironclad' },
-    FROZEN_REGISTRY,
-    { asOfDate: '2027-02-01' }
-  );
-  assert.equal(expired.active.length, 0);
-  assert.equal(expired.expired.length, 1);
 });
 
-test('release_scope.v1.json locks Wave-8A, Wave-8B (287 garments + hostSlot + Opt 1/2/3), Wave-8D, and approved benchmarks', () => {
-  const w8a = getReleaseScopeForWave('Wave-8A', FROZEN_REGISTRY);
-  const w8b = getReleaseScopeForWave('Wave-8B', FROZEN_REGISTRY);
-  const w8d = getReleaseScopeForWave('Wave-8D', FROZEN_REGISTRY);
+test('the standards registry retains measured benchmarks independently of old batches', () => {
+  assert.equal(Object.hasOwn(FROZEN_REGISTRY, 'exemptions'), false);
+  assert.equal(Object.hasOwn(FROZEN_REGISTRY, 'releaseScope'), false);
+  assert.equal(fs.existsSync(path.join(DEFAULT_STANDARDS_DIR, 'exemptions.v1.json')), false);
+  assert.equal(fs.existsSync(path.join(DEFAULT_STANDARDS_DIR, 'release_scope.v1.json')), false);
 
-  assert.ok(w8a && w8b && w8d);
-  assert.equal(w8a.totalFiles, 160);
-  assert.equal(w8a.contract.sightedCount + w8a.contract.eyelessCount, 160);
-
-  assert.equal(w8b.totalGarments, 287);
-  assert.equal(w8b.intakeVerificationStatus, 'unverified');
-  assert.deepEqual(w8b.contract.hostSlotCounts, {
-    upper_outfit: 78,
-    cloak_backpiece: 64,
-    headwear_hat: 49,
-    lower_outfit: 41,
-    waist_ornament: 24,
-    face_accessory: 19,
-    footwear_shoes: 12,
-  });
-  assert.deepEqual(w8b.contract.optTierCounts, {
-    'G-OPT1': 133,
-    'G-OPT12': 71,
-    'G-OPT13': 82,
-    'G-OPT123': 1,
-  });
-  assert.equal(w8b.contract.splitSkirtCount, 72);
-  assert.equal(w8b.contract.xpbdClothCount, 83);
-  assert.equal(w8b.contract.hairstylesWithinHeadwearHatCount, 16);
-  assert.equal(w8b.contract.antiCloneGates.globalMinUniqueShapes, 259);
-
-  assert.equal(w8d.totalFiles, 134);
-  assert.equal(
-    w8d.contract.phase1ZeroThreeCleanup.count +
-      w8d.contract.phase2VesselPolish.count +
-      w8d.contract.phase3InplaceAtomicSpec.count +
-      w8d.contract.phase4NewStandaloneAtomicSpec.count,
-    134
+  const { quadrupedAnatomyV2, modularHumanoidV2 } = FROZEN_REGISTRY.common.approvedBenchmarks;
+  assert.equal(quadrupedAnatomyV2.core, 'QuadrupedAnatomyCore');
+  assert.equal(quadrupedAnatomyV2.status, 'approved_frozen');
+  assert.deepEqual(quadrupedAnatomyV2.flagshipEntries.map((entry) => entry.entryId), quadrupedAnatomyV2.flagshipEntryIds);
+  assert.equal(quadrupedAnatomyV2.flagshipEntries[0].lod0Vertices, 206744);
+  assert.equal(modularHumanoidV2.core, 'ReusableHumanoidAnatomyCore');
+  assert.equal(modularHumanoidV2.voxelSizeMeters, 0.01);
+  assert.equal(modularHumanoidV2.baseAnatomyMetrics.lod0Vertices, 68832);
+  assert.deepEqual(
+    Object.values(modularHumanoidV2.outfitPlanMetrics).map((plan) => plan.planId),
+    modularHumanoidV2.approvedOutfitPlans,
   );
+});
 
-  // Approved frozen benchmarks recorded
-  const bm = FROZEN_REGISTRY.releaseScope.approvedFrozenBenchmarks;
-  assert.equal(bm.quadrupedAnatomyV2.core, 'QuadrupedAnatomyCore');
-  assert.equal(bm.quadrupedAnatomyV2.status, 'approved_frozen');
-  assert.equal(bm.modularHumanoidV2.core, 'ReusableHumanoidAnatomyCore');
-  assert.equal(bm.modularHumanoidV2.voxelSizeMeters, 0.01);
-  assert.equal(bm.modularHumanoidV2.approvedOutfitPlans.planA.status, 'approved_frozen');
-  assert.equal(bm.modularHumanoidV2.approvedOutfitPlans.planB.status, 'approved_frozen');
-
-  // Corrupted Wave-8B arithmetic must be rejected by validateRegistry
-  const badW8b = cloneMutable(FROZEN_REGISTRY);
-  badW8b.releaseScope.activeCloudWaves.find((w) => w.waveId === 'Wave-8B').contract.hostSlotCounts.upper_outfit = 99;
-  assert.ok(
-    validateRegistry(badW8b).errors.some((e) => e.code === REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD)
-  );
-
-  // Wave-8B optTier resolution cleanly composes Opt 1/2/3 features and rejects invalid optTier
+test('garment Opt tier resolution composes Split Skirt and XPBD and rejects unknown Opt tiers', () => {
   const opt123 = resolveStandard(
     {
-      entryId: 'w8b_combo_garment',
+      entryId: 'split_skirt_with_xpbd',
       category: 'garment',
       hostSlot: 'lower_outfit',
       optTier: 'G-OPT123',
@@ -592,7 +489,7 @@ test('release_scope.v1.json locks Wave-8A, Wave-8B (287 garments + hostSlot + Op
     () =>
       resolveStandard(
         {
-          entryId: 'w8b_bad_opt',
+          entryId: 'garment_with_unknown_opt',
           category: 'garment',
           hostSlot: 'cloak_backpiece',
           optTier: 'G-OPT99',
@@ -636,12 +533,10 @@ test('diagnostic record enforces passed/failed/unverified/blocked statuses clean
   );
 });
 
-test('all 6 WP-AC00 files pass strict zero-middot and zero-emoji hygiene', () => {
+test('registry files pass strict zero-middot and zero-emoji hygiene', () => {
   const files = [
     'data/asset_standards/registry.v1.json',
     'data/asset_standards/common.v1.json',
-    'data/asset_standards/exemptions.v1.json',
-    'data/asset_standards/release_scope.v1.json',
     'scripts/engineering/lib/asset-standard-registry.mjs',
     'tests/asset-standard-registry.test.js',
   ];

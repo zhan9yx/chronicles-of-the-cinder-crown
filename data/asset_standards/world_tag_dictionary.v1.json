@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "affinitySource": "godot/data/full_catalog_biome_rules.json",
+  "biomes": ["coastal_harbor", "emerald_forest", "steppe_grassland", "highland_alpine", "arid_desert", "volcanic_ash", "deepwell_subterranean", "urban_capital", "universal", "not_applicable"],
+  "cultures": ["kingdom_morningstar", "kingdom_greyharbor_south", "commonwealth_copperanvil", "marches_ironthorn", "concord_emerald_bough", "neutral_steppe_nomad_khanate", "neutral_mistfen_apothecary_coven", "neutral_astral_monastic_order", "neutral_clockwork_relic_expedition", "universal", "not_applicable"],
+  "zones": ["hydro_mill", "harbor", "market", "guild", "inner_city", "citadel", "rural_outskirts", "wilderness", "settlement_edge", "trade_route", "rural_road", "interior", "waterway", "underground", "universal", "not_applicable"],
+  "rarities": ["common", "uncommon", "rare", "unique"],
+  "surfaces": ["ground", "rock", "road_shoulder", "floor", "wall", "ceiling", "table", "shelf", "socket", "water", "air", "body", "hand", "not_applicable"],
+  "alignments": ["upright", "surface_normal", "road_tangent", "shoreline", "socket", "flow", "not_applicable"],
+  "baseProfiles": ["none", "foundation", "supports", "road_verge", "path", "root", "rock", "shore", "terrain", "socket", "rig", "hull"],
+  "categories": {
+    "biome_wonder": { "modes": ["landform_generator", "terrain_stamp", "embedded_landmark", "ecology_cluster"], "roles": ["landform", "roadside_landmark", "road_surface", "natural_landmark", "vegetation_cluster", "field_boundary"] },
+    "building": { "modes": ["building_lot"], "roles": ["dwelling", "workshop", "market_stall", "harbor_warehouse", "civic_building", "fortification", "shrine", "infrastructure", "farm", "shop", "inn"] },
+    "complex": { "modes": ["building_lot"], "roles": ["precinct", "fortification", "infrastructure", "settlement", "ruin", "dungeon", "monument"] },
+    "creature": { "modes": ["actor"], "roles": ["monster", "humanoid", "npc", "wildlife", "mount", "boss"] },
+    "dish_tableware": { "modes": ["socket"], "roles": ["food", "drink", "tableware", "cookware"] },
+    "fauna": { "modes": ["actor"], "roles": ["wildlife", "livestock", "mount"] },
+    "flora": { "modes": ["ecology_cluster"], "roles": ["tree", "shrub", "grass", "flower", "crop", "fungus", "vegetation_cluster", "aquatic_plant"] },
+    "furnishing": { "modes": ["socket"], "roles": ["seat", "bed", "table", "storage", "lighting", "decoration", "workstation", "display"] },
+    "garment": { "modes": ["wardrobe"], "roles": ["clothing", "armor", "hair", "accessory", "footwear", "headwear"] },
+    "narrative": { "modes": ["narrative"], "roles": ["story_event", "quest", "encounter", "lore"] },
+    "pet": { "modes": ["actor"], "roles": ["companion", "mount", "livestock"] },
+    "prop": { "modes": ["socket", "preview_only"], "roles": ["calibration", "prop", "container", "sign", "resource", "lighting", "workstation", "decoration", "mechanism", "roadside_landmark", "natural_landmark"] },
+    "relic": { "modes": ["socket"], "roles": ["artifact", "treasure", "clue", "ritual_object", "collectible"] },
+    "vessel": { "modes": ["vehicle"], "roles": ["ship", "boat", "cart", "airship", "vehicle"] },
+    "weapon_tool": { "modes": ["equipment"], "roles": ["weapon", "shield", "tool", "instrument", "ammunition"] },
+    "weather_curtain": { "modes": ["atmosphere"], "roles": ["weather_effect", "atmospheric_effect"] }
+  }
+}

@@ -24,6 +24,7 @@ const DEFAULT_REGISTRY_PATH: String = "res://data/full_catalog_registry.json"
 const DEFAULT_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
 const DEFAULT_M1_MANIFEST_PATH: String = "res://assets/m1_samples/manifest.json"
 const DEFAULT_RULES_PATH: String = "res://data/full_catalog_biome_rules.json"
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
 
 const ALL_CATEGORIES: Array[String] = [
 	"building",
@@ -100,6 +101,7 @@ var _source_mode: String = "uninitialized"
 var _quality_tier: String = "High"
 
 var _entries_by_id: Dictionary = {}        # id -> normalized internal entry Dictionary
+var _selectable_by_category: Dictionary = {}
 var _entries_by_category: Dictionary = {}  # category -> Array[Dictionary] (sorted by id)
 var _baked_by_category: Dictionary = {}    # category -> Array[Dictionary] (sorted by id)
 var _baked_manifest_by_id: Dictionary = {} # id -> {glb_path, meta_path, cvox_path, raw}
@@ -300,7 +302,7 @@ func load_from_entries(
 
 func get_entry(entry_id: String) -> Dictionary:
 	_ensure_loaded()
-	var clean: String = entry_id.strip_edges()
+	var clean: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if not _entries_by_id.has(clean):
 		return {}
 	return _export_public_entry(_entries_by_id[clean] as Dictionary)
@@ -353,7 +355,7 @@ func pick_building_for_lot(
 
 	var pool: Array[Dictionary] = []
 	for cat_name: String in ["building", "complex"]:
-		var cat_list: Array = _entries_by_category.get(cat_name, []) as Array
+		var cat_list: Array = _selectable_by_category.get(cat_name, []) as Array
 		for e_raw: Variant in cat_list:
 			if e_raw is Dictionary:
 				pool.append(e_raw as Dictionary)
@@ -478,7 +480,7 @@ func pick_interior_dressing(
 
 	var per_cat_scored: Dictionary = {}
 	for cat_name: String in INTERIOR_CATEGORIES:
-		var cat_list: Array = _entries_by_category.get(cat_name, []) as Array
+		var cat_list: Array = _selectable_by_category.get(cat_name, []) as Array
 		var s_list: Array[Dictionary] = []
 		for e_raw: Variant in cat_list:
 			if not (e_raw is Dictionary):
@@ -562,7 +564,7 @@ func pick_biome_nature(
 
 	var per_cat_scored: Dictionary = {}
 	for cat_name: String in NATURE_CATEGORIES:
-		var cat_list: Array = _entries_by_category.get(cat_name, []) as Array
+		var cat_list: Array = _selectable_by_category.get(cat_name, []) as Array
 		var c_cfg: Dictionary = cfg_by_cat[cat_name] as Dictionary
 		var pref_tags: Array = c_cfg.get("preferred_tags", []) as Array
 		var excl_tags: Array = c_cfg.get("excluded_tags", []) as Array
@@ -661,7 +663,7 @@ func pick_wildlife_and_monsters(
 
 	var per_cat_scored: Dictionary = {}
 	for cat_name: String in WILDLIFE_CATEGORIES:
-		var cat_list: Array = _entries_by_category.get(cat_name, []) as Array
+		var cat_list: Array = _selectable_by_category.get(cat_name, []) as Array
 		var b_sub: Dictionary = b_cfg.get(cat_name, {}) as Dictionary
 		var b_pref: Array = b_sub.get("preferred_tags", []) as Array
 		var b_excl: Array = b_sub.get("excluded_tags", []) as Array
@@ -763,7 +765,7 @@ func pick_npc_loadout(
 	var req_opt_slots: Array = role_cfg.get("required_optional_slots", []) as Array
 	var ctx_key: String = "npc_loadout|%s|%s|%s" % [clean_race, norm_culture, norm_role]
 
-	var all_garments: Array = _entries_by_category.get("garment", []) as Array
+	var all_garments: Array = _selectable_by_category.get("garment", []) as Array
 	var garments_by_slot: Dictionary = {}
 	var garment_list: Array[Dictionary] = []
 	var used_baked_count: int = 0
@@ -820,7 +822,7 @@ func pick_npc_loadout(
 			used_baked_count += 1
 
 	# Resolve main-hand weapon_tool.
-	var all_weapons: Array = _entries_by_category.get("weapon_tool", []) as Array
+	var all_weapons: Array = _selectable_by_category.get("weapon_tool", []) as Array
 	var weapon_scored: Array[Dictionary] = []
 	for w_raw: Variant in all_weapons:
 		if not (w_raw is Dictionary):
@@ -900,7 +902,7 @@ func pick_harbor_vessels(
 	var pref_tags: Array = _merge_string_arrays(d_cfg.get("preferred_tags", []), cult_cfg.get("preferred_vessel_tags", []))
 	var excl_tags: Array = d_cfg.get("excluded_tags", []) as Array
 
-	var vessel_list: Array = _entries_by_category.get("vessel", []) as Array
+	var vessel_list: Array = _selectable_by_category.get("vessel", []) as Array
 	if vessel_list.is_empty():
 		return []
 
@@ -978,7 +980,7 @@ func pick_narrative_props(
 	if not clean_arc.is_empty() and not pref_tags.has(clean_arc):
 		pref_tags.append(clean_arc)
 
-	var nar_list: Array = _entries_by_category.get("narrative", []) as Array
+	var nar_list: Array = _selectable_by_category.get("narrative", []) as Array
 	if nar_list.is_empty():
 		return []
 
@@ -1325,6 +1327,7 @@ func _ensure_loaded() -> void:
 func _reset_indexes() -> void:
 	_entries_by_id.clear()
 	_entries_by_category.clear()
+	_selectable_by_category.clear()
 	_baked_by_category.clear()
 	_baked_manifest_by_id.clear()
 	for cat_name: String in ALL_CATEGORIES:
@@ -1367,7 +1370,7 @@ func _ingest_baked_manifest_file(manifest_path: String) -> Array:
 
 func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_manifest: bool) -> Dictionary:
 	var eid: String = _first_str(raw, ["id", "entryId", "entry_id"])
-	if eid.is_empty():
+	if eid.is_empty() or eid != AssetIds.resolve_canonical_asset_id(eid):
 		return {}
 
 	var pack_id: String = _first_str(raw, ["packId", "pack_id"])
@@ -1480,6 +1483,13 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 	elif not glb_res.is_empty() and _path_exists(glb_res):
 		baked = true
 
+	# The registry owns eligibility. Stale cached showcase GLBs must never override it.
+	var route := str(raw.get("worldBakeRoute", "world_glb"))
+	if route != "world_glb":
+		glb_res = ""
+		meta_res = ""
+		baked = false
+
 	var blob_parts: PackedStringArray = PackedStringArray([
 		eid.to_lower(),
 		pack_id.to_lower(),
@@ -1526,6 +1536,7 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 		"baked": baked,
 		"id_lower": eid.to_lower(),
 		"search_blob": search_blob,
+		"worldBakeRoute": route,
 	}
 
 
@@ -1576,6 +1587,7 @@ func _enrich_existing_entry_from_fixture(existing: Dictionary, fix: Dictionary) 
 
 func _finalize_indexes() -> void:
 	for cat_name: String in ALL_CATEGORIES:
+		_selectable_by_category[cat_name] = []
 		_entries_by_category[cat_name] = []
 		_baked_by_category[cat_name] = []
 
@@ -1588,6 +1600,8 @@ func _finalize_indexes() -> void:
 			cat = "prop"
 			e["category"] = cat
 		(_entries_by_category[cat] as Array).append(e)
+		if e["worldBakeRoute"] not in ["landform_recipe", "unclassified_landform", "calibration_only", "quality_blocked", "missing_build"]:
+			(_selectable_by_category[cat] as Array).append(e)
 		if bool(e["baked"]):
 			(_baked_by_category[cat] as Array).append(e)
 
@@ -1607,6 +1621,7 @@ func _export_public_entry(e: Dictionary) -> Dictionary:
 		"voxelSizeM": float(e["voxelSizeM"]),
 		"hasFluidContainers": bool(e["hasFluidContainers"]),
 		"hasClothParts": bool(e["hasClothParts"]),
+		"worldBakeRoute": str(e["worldBakeRoute"]),
 		"glbRelPath": str(e["glbRelPath"]),
 		"metaRelPath": str(e["metaRelPath"]),
 		"glb_res_path": str(e["glb_res_path"]),

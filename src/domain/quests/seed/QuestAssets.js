@@ -1,3 +1,5 @@
+import { resolveCanonicalAssetRef } from '../../../content/packs/AssetIdAliases.js';
+
 /** Authoring vocabulary shared by admission, the handoff queue and scene hydration. */
 export const questAssetCategories = [
   'buildings_and_architecture', 'small_props_culinary_relics', 'furnishings_and_interiors',
@@ -73,9 +75,9 @@ export function collectQuestRequests(quests, refs = new Map()) {
 
 /** Never substitute the first model from a partially delivered pack. */
 export function resolveQuestAsset(spec, request, hasAsset) {
-  const custom = request && hasAsset(request.targetPackId, request.assetId);
-  const packId = custom ? request.targetPackId : spec.packId;
-  const assetId = custom ? request.assetId : spec.assetId;
-  return {packId, assetId, requestedAssetId:request?.assetId ?? spec.assetId,
-    resolvedAssetId:assetId, usingFallback:!!request && !custom};
+  const target = request && resolveCanonicalAssetRef(request.targetPackId, request.assetId);
+  const custom = target && hasAsset(target.packId, target.assetId);
+  const ref = custom ? target : resolveCanonicalAssetRef(spec.packId, spec.assetId);
+  return {...ref, requestedAssetId:request?.assetId ?? spec.assetId,
+    resolvedAssetId:ref.assetId, usingFallback:!!request && !custom};
 }

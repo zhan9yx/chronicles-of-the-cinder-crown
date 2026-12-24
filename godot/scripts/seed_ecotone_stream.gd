@@ -85,6 +85,10 @@ func _read_palette(data: Variant, replaced: Dictionary = {}) -> void:
 			role = "wonder"
 		if not role in LAYERS[0] and not role in LAYERS[1]:
 			continue
+		if _hydrator.has_method("get_registry_entry"):
+			var descriptor: Dictionary = _hydrator.call("get_registry_entry", id)
+			if descriptor.get("worldBakeRoute", "world_glb") != "world_glb":
+				continue
 		if not _hydrator.has_method("has_formal_asset") or not _hydrator.call("has_formal_asset", id):
 			_missing[id] = true
 			continue

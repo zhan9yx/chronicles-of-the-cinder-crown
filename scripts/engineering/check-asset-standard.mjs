@@ -5,7 +5,7 @@
  * (WP-AC31 — Astra Motion/Avatar Wave 6 Final Frozen Gate).
  *
  * Unifies all Wave 0..5 validators under one machine-readable entrypoint:
- *   - Wave 0 (WP-AC00): Registry, feature composition, exemptions & release scope
+ *   - Wave 0 (WP-AC00): Registry and feature composition
  *   - Wave 1 (WP-AC06): 8 category rule files (buildings, props, furnishings,
  *     creatures, flora, weapons, vehicles, surfaces)
  *   - Wave 1 (WP-AC07): Humanoid craft, modular components, garments & clearance
@@ -39,9 +39,6 @@ import {
   DIAGNOSTIC_STATUSES,
   REGISTRY_ERROR_CODES,
   createDiagnosticRecord,
-  findApplicableExemptions,
-  getReleaseScopeForCategory,
-  getReleaseScopeForWave,
   loadAssetStandardRegistry,
   resolveStandard,
   tryResolveStandard,
@@ -64,7 +61,7 @@ import {
   checkHumanoidStandard,
   checkModularComponentStandard,
   loadCharacterStandards,
-  verifyWave8bExpectedDistribution,
+  validateGarmentContracts,
 } from './lib/character-standard-checks.mjs';
 import {
   auditGarmentBatch,
@@ -287,7 +284,7 @@ function normalizeRel(repoRoot, filePath) {
 function getLoadedRegistry(options = {}) {
   if (options.registry) return options.registry;
   return loadAssetStandardRegistry({
-    standardsDir: options.standardsDir || DEFAULT_STANDARDS_DIR,
+    dir: options.standardsDir || DEFAULT_STANDARDS_DIR,
   });
 }
 
@@ -422,7 +419,6 @@ export function evaluateProductionFreezeGate(input, options = {}) {
       standardId: input?.standardId || catSpec.defaultStandardId,
       features: Array.isArray(input?.features) ? input.features : [],
       hostSlot: input?.hostSlot,
-      wave: input?.wave,
     },
     registry,
     options
@@ -842,7 +838,7 @@ export async function validateUnifiedStandardsSuite(options = {}) {
   };
 
   // 1. Wave 0 Registry & Freeze Gate across all 28 registered categories & 42 runtime consumers
-  const registry = loadAssetStandardRegistry({ standardsDir });
+  const registry = loadAssetStandardRegistry({ dir: standardsDir });
   const regValidation = validateRegistry(registry);
   runCheck('wave0_registry_valid', regValidation.ok, {
     categoryCount: Object.keys(registry.categories || {}).length,
@@ -921,16 +917,12 @@ export async function validateUnifiedStandardsSuite(options = {}) {
 
   const needCharacterRules = ['all', 'standards', 'garment', 'humanoid'].includes(domain);
   if (needCharacterRules) {
-    const charStandards = loadCharacterStandards({ standardsDir });
-    const wave8b = verifyWave8bExpectedDistribution({ standardsDir });
-    const wave8bOk = Boolean(wave8b?.contractConsistent && (wave8b.errors?.length ?? 0) === 0);
-    runCheck('wave1_wp_ac07_character_and_garment_standards', Boolean(charStandards && wave8bOk), {
-      hasHumanoids: Boolean(charStandards?.humanoids),
-      hasGarments: Boolean(charStandards?.garments),
-      hasComponents: Boolean(charStandards?.components),
-      wave8bOk,
-      expectedTotal: wave8b?.expectedTotal,
+    const charStandards = loadCharacterStandards({
+      standardsDir,
+      charactersDir: path.join(repoRoot, 'data/characters'),
     });
+    const garmentContracts = validateGarmentContracts(charStandards);
+    runCheck('wave1_wp_ac07_character_and_garment_standards', garmentContracts.ok, garmentContracts);
   }
 
   const needMotion = ['all', 'standards', 'creature', 'motion'].includes(domain);
@@ -985,7 +977,7 @@ export async function validateUnifiedStandardsSuite(options = {}) {
 export async function runUnifiedSelfCheck(options = {}) {
   const repoRoot = path.resolve(options.repoRoot || DEFAULT_REPO_ROOT);
   const standardsDir = options.standardsDir || path.join(repoRoot, 'data/asset_standards');
-  const registry = loadAssetStandardRegistry({ standardsDir });
+  const registry = loadAssetStandardRegistry({ dir: standardsDir });
   const cases = [];
   const check = (name, cond, detail = '') => {
     cases.push({ name, ok: Boolean(cond), detail });
@@ -1381,9 +1373,6 @@ export {
   evaluateCategoryAsset,
   evaluateCohortChecks,
   evaluateCreatureHandle,
-  findApplicableExemptions,
-  getReleaseScopeForCategory,
-  getReleaseScopeForWave,
   inspectGridMaterials,
   inspectGridZeroIndexedMatId,
   inspectStaticAssetFile,
@@ -1402,7 +1391,7 @@ export {
   validateOpeningsContract,
   validateProtectedZones,
   validateRegistry,
-  verifyWave8bExpectedDistribution,
+  validateGarmentContracts,
 };
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === __filename;

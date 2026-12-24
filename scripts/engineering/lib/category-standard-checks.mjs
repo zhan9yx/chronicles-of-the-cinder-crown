@@ -15,7 +15,6 @@ import {
   DEFAULT_REPO_ROOT,
   DEFAULT_STANDARDS_DIR,
   createDiagnosticRecord,
-  findApplicableExemptions,
   loadAssetStandardRegistry,
   resolveStandard,
   validateRegistry,
@@ -2900,23 +2899,11 @@ export function evaluateCategoryAsset(assetContext, registryInput = null, option
   const entry = assetContext?.entry || assetContext;
   const resolved = resolveStandard(entry, registry, options);
   const loadedRuleFile = (registry.loadedRuleFiles || []).find((rf) => rf.file === resolved.ruleFile) || null;
-  const exemptions = findApplicableExemptions(
-    { entryId: resolved.entryId, sourcePath: assetContext?.sourcePath || entry?.sourcePath },
-    registry,
-    options
-  );
-  const exemptRuleIds = new Set(exemptions.active.flatMap((ex) => ex.exemptRuleIds || []));
 
   const diagnostics = [];
   const sourcePath = assetContext?.sourcePath || entry?.sourcePath || null;
 
   const pushDiag = (ruleId, gate, severity, res) => {
-    let status = res.status;
-    let message = res.message ?? null;
-    if (status === 'failed' && exemptRuleIds.has(ruleId)) {
-      status = 'passed';
-      message = `[EXEMPTED] ${message || ruleId}`;
-    }
     diagnostics.push(
       createDiagnosticRecord({
         entryId: resolved.entryId,
@@ -2928,8 +2915,8 @@ export function evaluateCategoryAsset(assetContext, registryInput = null, option
         limit: res.limit ?? null,
         unit: res.unit ?? null,
         sourcePath,
-        status,
-        message,
+        status: res.status,
+        message: res.message ?? null,
       })
     );
   };
@@ -3022,7 +3009,6 @@ export function evaluateCategoryAsset(assetContext, registryInput = null, option
     category: resolved.category,
     ruleFile: resolved.ruleFile,
     counts: Object.freeze(counts),
-    activeExemptions: exemptions.active,
     diagnostics: Object.freeze(diagnostics),
   });
 }

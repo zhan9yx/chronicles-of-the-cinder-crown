@@ -9,6 +9,7 @@ extends RefCounted
 const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
 const DEFAULT_FULL_CATALOG_REGISTRY_PATH: String = "res://data/full_catalog_registry.json"
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
 
 const QUALITY_TIER_LRU_BUDGETS: Dictionary = {
 	"Low": 128,
@@ -159,7 +160,7 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 				continue
 			var rec: Dictionary = _normalize_manifest_entry(item as Dictionary, base_dir)
 			var eid: String = str(rec.get("entry_id", ""))
-			if not eid.is_empty():
+			if not eid.is_empty() and eid == AssetIds.resolve_canonical_asset_id(eid):
 				normalized_entries.append(rec)
 				by_id[eid] = rec
 	elif raw_container is Dictionary:
@@ -173,7 +174,7 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 				cloned["entryId"] = str(key_raw)
 			var rec: Dictionary = _normalize_manifest_entry(cloned, base_dir)
 			var eid: String = str(rec.get("entry_id", ""))
-			if not eid.is_empty():
+			if not eid.is_empty() and eid == AssetIds.resolve_canonical_asset_id(eid):
 				normalized_entries.append(rec)
 				by_id[eid] = rec
 
@@ -298,7 +299,7 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 				continue
 			var d: Dictionary = item as Dictionary
 			var eid: String = _first_non_empty_str(d, ["id", "entryId", "entry_id"])
-			if eid.is_empty():
+			if eid.is_empty() or eid != AssetIds.resolve_canonical_asset_id(eid):
 				continue
 			var cat: String = _first_non_empty_str(d, ["category"], "unknown").to_lower()
 			entries.append(d)
@@ -365,7 +366,7 @@ func get_full_catalog_registry() -> Dictionary:
 
 
 func get_registry_entry(entry_id: String) -> Dictionary:
-	var clean_id: String = entry_id.strip_edges()
+	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return {}
 	_ensure_manifests_and_registry_loaded()
@@ -376,7 +377,7 @@ func get_registry_entry(entry_id: String) -> Dictionary:
 
 
 func has_registry_entry(entry_id: String) -> bool:
-	var clean_id: String = entry_id.strip_edges()
+	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return false
 	_ensure_manifests_and_registry_loaded()
@@ -544,7 +545,7 @@ func hydrate_asset(
 	xform: Transform3D,
 	opts: Dictionary = {}
 ) -> Dictionary:
-	var clean_id: String = entry_id.strip_edges()
+	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return {
 			"ok": false,
@@ -575,6 +576,9 @@ func hydrate_asset(
 	_ensure_manifests_and_registry_loaded(allow_registry_fallback)
 
 	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, allow_registry_fallback)
+	if resolved.has("excluded_route"):
+		return {"ok": false, "error": "not_world_mesh", "worldBakeRoute": resolved.excluded_route,
+			"entry_id": clean_id, "node": null, "glb_path": "", "meta_path": "", "hydrated_from": "excluded"}
 	var hydrated_from: String = str(resolved.get("source", "fallback"))
 	var glb_path: String = str(resolved.get("glb_path", ""))
 	var meta_path: String = str(resolved.get("meta_path", ""))
@@ -739,12 +743,14 @@ func hydrate_asset(
 
 
 func _register_baked_candidate(entry_id: String, source_name: String, glb_path: String, meta_path: String, fallback_cat: String = "") -> void:
-	if entry_id.is_empty() or glb_path.is_empty():
+	if entry_id.is_empty() or glb_path.is_empty() or entry_id != AssetIds.resolve_canonical_asset_id(entry_id):
 		return
 	if _baked_index.has(entry_id):
 		return
 	var reg_by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
 	var reg: Dictionary = reg_by_id.get(entry_id, {}) as Dictionary if reg_by_id.has(entry_id) else {}
+	if str(reg.get("worldBakeRoute", "world_glb")) != "world_glb":
+		return
 	var cat: String = str(reg.get("category", "")).strip_edges().to_lower()
 	if cat.is_empty() or cat == "unknown":
 		cat = fallback_cat.strip_edges().to_lower()
@@ -950,6 +956,11 @@ func _find_nearest_baked_fallback(entry_id: String, reg_entry: Dictionary, opts:
 
 
 func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fallback: bool = true) -> Dictionary:
+	# Check the canonical route before explicit overrides, stale GLBs and category fallbacks.
+	var registry_entry: Dictionary = _full_registry.get("by_id", {}).get(entry_id, {})
+	var route := str(registry_entry.get("worldBakeRoute", "world_glb"))
+	if route != "world_glb":
+		return {"excluded_route": route, "glb_path": "", "meta_path": "", "source": "excluded"}
 	var override_glb: String = str(opts.get("glb_path", "")).strip_edges()
 	var override_meta: String = str(opts.get("meta_path", "")).strip_edges()
 	if not override_glb.is_empty() and _formal_glb_exists(override_glb):
@@ -978,7 +989,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 						m_meta = cand_meta
 				return {"source": "catalog", "glb_path": m_glb, "meta_path": m_meta, "fallback_resolved": false, "resolved_entry_id": entry_id}
 
-	# 2. Check full_catalog_registry.json direct on-disk glbRelPath (res://assets/catalog/glb/<id>.glb)
+	# 2. Check full_catalog_registry.json direct on-disk glbRelPath (res://assets/catalog/<id>.glb)
 	var reg_by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
 	if reg_by_id.has(entry_id):
 		var reg_entry: Dictionary = reg_by_id[entry_id] as Dictionary
@@ -1082,6 +1093,7 @@ func _load_meta_json(meta_path: String) -> Dictionary:
 ## True once the exact asset can be hydrated from the prepared visual or the
 ## normal missing-asset path. The caller retries while preparation is in flight.
 func prepare_visual_asset(entry_id: String) -> bool:
+	entry_id = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	_collect_visual_preparations()
 	_ensure_manifests_and_registry_loaded(false)
 	var resolved := _resolve_asset_paths(entry_id, {}, false)
@@ -3480,7 +3492,7 @@ func has_formal_asset(entry_id: String, opts: Dictionary = {}) -> bool:
 
 
 func get_formal_asset_glb_path(entry_id: String, opts: Dictionary = {}) -> String:
-	var clean_id: String = entry_id.strip_edges()
+	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return ""
 	_ensure_manifests_and_registry_loaded(false)

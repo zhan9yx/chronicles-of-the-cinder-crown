@@ -107,8 +107,8 @@ func _run_suite() -> void:
 
 	var wolf_meta: Dictionary = hydrator.get_registry_entry("cfam_wolf_grey_pack")
 	_check(str(wolf_meta.get("category", "")) == "fauna", "get_registry_entry returns fauna for cfam_wolf_grey_pack")
-	_check(str(wolf_meta.get("glbRelPath", "")) == "res://assets/catalog/glb/cfam_wolf_grey_pack.glb", "glbRelPath matches contract")
-	_check(str(wolf_meta.get("metaRelPath", "")) == "res://assets/catalog/meta/cfam_wolf_grey_pack.meta.json", "metaRelPath matches contract")
+	_check(str(wolf_meta.get("glbRelPath", "")) == "res://assets/catalog/cfam_wolf_grey_pack.glb", "glbRelPath matches contract")
+	_check(str(wolf_meta.get("metaRelPath", "")) == "res://assets/catalog/cfam_wolf_grey_pack.meta.json", "metaRelPath matches contract")
 
 	# ------------------------------------------------------------------
 	# 2. Quality-tier LRU budgets & explicit set_lru_capacity

@@ -1,0 +1,69 @@
+import fs from 'node:fs';
+import { inspectGlb } from '../lib/glb-writer.mjs';
+
+const round4 = new URL('../../../godot/data/round4_habitat.json', import.meta.url);
+const round5 = new URL('../../../godot/data/round5_habitat.json', import.meta.url);
+const readEntries = filename => JSON.parse(fs.readFileSync(filename, 'utf8')).entries;
+
+export function loadHabitatProfiles() {
+  const profiles = new Map(readEntries(round4).map(row => [row.id, { round: 4, ...row }]));
+  for (const row of readEntries(round5)) {
+    profiles.set(row.id, { ...row, round: profiles.has(row.id) ? 4 : 5 });
+  }
+  return profiles;
+}
+
+function strictLodBounds(label, meta, bytes) {
+  const { valid, gltf, errors } = inspectGlb(bytes);
+  if (!valid) throw new Error(`${label}: ${errors.join(', ')}`);
+  let previous = Infinity;
+  const levels = [0, 1, 2].map(index => {
+    const name = `LOD${index}`;
+    const node = gltf.nodes.find(candidate => candidate.name === name);
+    const parts = (gltf.meshes[node?.mesh]?.primitives ?? [])
+      .map(part => gltf.accessors[part.attributes.POSITION]);
+    const vertices = parts.reduce((sum, part) => sum + part.count, 0);
+    if (vertices <= 0 || vertices >= previous || vertices !== meta.lods[index]?.vertexCount) {
+      throw new Error(`${label}: ${name} is missing, mismatched or does not reduce geometry`);
+    }
+    previous = vertices;
+    return parts;
+  });
+  return { levels, nodes: gltf.nodes };
+}
+
+export function measureHabitat(meta, bytes) {
+  const fail = why => { throw new Error(`${meta.entryId}: ${why}`); };
+  if (!meta.semanticCoverage?.ok || !Number.isFinite(meta.voxelSizeMeters) ||
+      meta.voxelSizeMeters > 0.05 || meta.strippedStaticWaterVoxels ||
+      meta.fluidContainers?.length || meta.fluidSources?.length) {
+    fail('requires a dry, strictly mapped asset at 0.05 m or finer');
+  }
+  const { levels, nodes } = strictLodBounds(meta.entryId, meta, bytes);
+  if (nodes.some(n => n.matrix || n.translation || n.rotation || n.scale)) fail('transformed grid');
+  const lodVertices = levels.map(parts => parts.reduce((sum, part) => sum + part.count, 0));
+  const round = value => Math.round(value * 1e4) / 1e4;
+  const min = [0, 1, 2].map(i => Math.min(...levels[0].map(a => a.min[i])));
+  const boundsM = min.map((lo, i) => round(Math.max(...levels[0].map(a => a.max[i])) - lo));
+  if (!boundsM.every(n => Number.isFinite(n) && n > 0)) fail('invalid AABB');
+  return { boundsM, minY: round(min[1]), lodVertices };
+}
+
+export function verifyHabitatAsset(row, { meta, glbPath, cvoxPath }) {
+  const fail = message => { throw new Error(`${row.id}: ${message}`); };
+  if (meta.entryId !== row.id || (row.packId && meta.packId !== row.packId) || meta.category !== row.category) {
+    fail('exported identity differs from palette');
+  }
+  if (meta.fluidContainers?.length || meta.fluidSources?.length || meta.hydroRotors?.length ||
+      meta.clothParts?.length || meta.strippedStaticWaterVoxels) {
+    fail('requires a dry asset with no static water, cloth or simulated fluid');
+  }
+  const maxVoxelSize = row.category === 'prop' ? 0.0625 : 0.05;
+  if (!Number.isFinite(meta.voxelSizeMeters) || meta.voxelSizeMeters > maxVoxelSize ||
+      !meta.semanticCoverage?.ok || !meta.stats.cvoxWritten || !cvoxPath) {
+    fail('requires strict material coverage, CVOX and a supported voxel size');
+  }
+  const bytes = fs.readFileSync(glbPath);
+  if (row.round === 4) return measureHabitat(meta, bytes);
+  strictLodBounds(row.id, meta, bytes);
+}

@@ -8,6 +8,7 @@
 
 import { actionAliases, actionNames } from './CreatureActions.js';
 import { variantNames } from './MotionVariants.js';
+import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const freeze = Object.freeze;
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
@@ -421,7 +422,6 @@ const LEGACY_WRAPPERS = freeze({
     proofKind: 'overlay_on_base',
     allowedEntries: freeze({
       c2_fauna_thicket_hedgehog: 'sleep',
-      c5_fau_thicket_hedgehog: 'sleep',
     }),
   }),
   pulse: freeze({
@@ -1646,7 +1646,7 @@ function resolveAppendages(binding) {
 function readBinding(binding) {
   if (!isPlainRecord(binding) || hasDangerousOwnKey(binding)) return null;
 
-  const entryId = isSafeKey(binding.entryId) ? binding.entryId : null;
+  const entryId = isSafeKey(binding.entryId) ? resolveCanonicalAssetId(binding.entryId) : null;
   const rawArchetype = binding.archetype ?? binding.motionProfile?.archetype ?? binding.dna?.archetype ?? null;
   const archetype = normalizeArchetype(rawArchetype);
   const special = isSafeKey(binding.special) ? binding.special : null;

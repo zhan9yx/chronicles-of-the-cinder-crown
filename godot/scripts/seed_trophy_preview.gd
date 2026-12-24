@@ -93,7 +93,7 @@ func clear_asset() -> void:
 
 
 static func find_local_model_path(asset_id: String, path: String) -> String:
-	for candidate: String in [path, "res://assets/catalog/%s.glb" % asset_id, "res://assets/catalog/glb/%s.glb" % asset_id]:
+	for candidate: String in [path, "res://assets/catalog/%s.glb" % asset_id]:
 		if not candidate.is_empty() and (FileAccess.file_exists(candidate) or ResourceLoader.exists(candidate, "PackedScene")):
 			return candidate
 	return ""

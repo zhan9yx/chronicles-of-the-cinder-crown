@@ -240,14 +240,6 @@
       "element": "neutral",
       "parts": []
     },
-    "c10_amb_forest_sika_deer": {
-      "name": "林野花斑梅花鹿",
-      "asset_id": "c10_amb_forest_sika_deer",
-      "taxonomy": "mammal",
-      "tier": 2,
-      "element": "neutral",
-      "parts": []
-    },
     "c10_amb_gobi_longleg_jerboa": {
       "name": "戈壁长腿跳鼠",
       "asset_id": "c10_amb_gobi_longleg_jerboa",
@@ -643,14 +635,6 @@
     "c5_fau_riverbank_otter": {
       "name": "水獭",
       "asset_id": "c5_fau_riverbank_otter",
-      "taxonomy": "mammal",
-      "tier": 1,
-      "element": "neutral",
-      "parts": []
-    },
-    "c5_fau_thicket_hedgehog": {
-      "name": "刺猬",
-      "asset_id": "c5_fau_thicket_hedgehog",
       "taxonomy": "mammal",
       "tier": 1,
       "element": "neutral",
@@ -2046,7 +2030,7 @@
     },
     "red_fox": {
       "name": "红狐",
-      "asset_id": "c5_fau_woodland_red_fox",
+      "asset_id": "c4_wildlife_red_fox",
       "taxonomy": "mammal",
       "tier": 1,
       "element": "neutral",
@@ -2697,7 +2681,6 @@
     "c4_wildlife_sparrow": "sparrow",
     "c5_fau_cliff_mountain_goat": "goat",
     "c5_fau_pond_white_goose": "goose",
-    "c5_fau_woodland_red_fox": "red_fox",
     "c6_mhe_abyss_lantern_shark": "abyss_lantern_shark",
     "c6_mhe_cragback_lizard": "cragback_lizard",
     "c6_mhe_frosthorn_stag": "frosthorn_stag",

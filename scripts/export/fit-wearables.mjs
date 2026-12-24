@@ -11,8 +11,7 @@
  * 17-race body cages with honest structured reporting (zero fake passes for
  * unmigrated legacy garments).
  *
- * Strictly enforces the 287-garment non-modification policy: legacy wardrobe items in
- * `src/content/packs/**` are inspected read-only and NEVER batch-modified.
+ * Inspects the source wardrobe read-only and reports the catalog it actually discovers.
  */
 
 import crypto from 'node:crypto';
@@ -47,6 +46,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const REPO_ROOT = path.resolve(__dirname, '../..');
 export const BASELINE_SHA = 'befe693d8189ef45479a8b4b3a014020cbc8e0f8';
+// Preserve the recorded count in the digest-stable 313A synthetic fixture.
 export const UNAUTHORIZED_LEGACY_WARDROBE_COUNT = 287;
 export const DEFAULT_OUTPUT_PATH = path.join(
   REPO_ROOT,
@@ -555,7 +555,8 @@ export async function runRealCatalogAdaptationMatrix(options = {}) {
       const sampleSize = Number.isInteger(options.sampleSize) && options.sampleSize > 0
         ? options.sampleSize
         : 14;
-      const perSlot = Math.max(1, Math.ceil(sampleSize / 7));
+      const slotCount = new Set(allCatalog.map((record) => record.hostSlot)).size;
+      const perSlot = Math.max(1, Math.ceil(sampleSize / Math.max(1, slotCount)));
       const sampled = await discoverWearableCatalog({
         catalog: options.catalog,
         packIds: options.packIds,
@@ -736,7 +737,7 @@ export async function runRealCatalogAdaptationMatrix(options = {}) {
     schemaVersion: 2,
     mode,
     legacyNonModificationPolicy: {
-      totalLegacyGarments: UNAUTHORIZED_LEGACY_WARDROBE_COUNT,
+      totalLegacyGarments: totalCatalogGarments,
       modifiedCount: 0,
     },
     summary: {
@@ -848,7 +849,7 @@ function printHelp() {
     'Modes:',
     '  --synthetic              Run 313A synthetic archetype matrix (default)',
     '  --catalog --sample [N]   Run WP-AC18 real-catalog adaptation matrix on stratified sample (default N=14)',
-    '  --catalog --all          Run WP-AC18 real-catalog adaptation matrix on all 287 catalog garments',
+    '  --catalog --all          Run WP-AC18 real-catalog adaptation matrix on all catalog garments',
     '',
     'Options:',
     '  --ids a,b,c              Filter real-catalog matrix to specific entry IDs',

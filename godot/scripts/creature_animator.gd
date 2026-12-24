@@ -16,6 +16,7 @@ extends Node
 ##   preen distinct from fan/idle, all 25 clade life/social cues, and all 16 morphological
 ##   AttackStyle curves with active leg drive on attack_charge.
 
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const SUPPORTED_CHANNELS: Array = [
 	"locomotion",
 	"upper_body",
@@ -4569,6 +4570,7 @@ func resolve_species_profile_v2(profile_or_asset_id: String = "") -> Dictionary:
 	var key: String = profile_or_asset_id.strip_edges().to_lower()
 	if key.is_empty():
 		key = _v2_profile_id if not _v2_profile_id.is_empty() else _family_id.strip_edges().to_lower()
+	key = AssetIds.resolve_canonical_asset_id(key)
 	if _v2_species_by_id.has(key):
 		return _v2_species_by_id[key] as Dictionary
 	if _v2_species_by_asset.has(key):

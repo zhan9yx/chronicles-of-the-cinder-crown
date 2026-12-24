@@ -18,6 +18,7 @@ import {
   validateAssetPackDescriptor,
 } from '../../contracts/validators.js';
 import { ResourceScope } from '../../core/ResourceScope.js';
+import { resolveCanonicalAssetRef } from './AssetIdAliases.js';
 import { PackRegistry } from './PackRegistry.js';
 
 /**
@@ -426,6 +427,12 @@ export class PackLoader {
       return Promise.resolve([]);
     }
     return Promise.all(entries.map((entry) => this.loadPack(entry.packId)));
+  }
+
+  async loadAssetEntry(packId, assetId) {
+    const ref = resolveCanonicalAssetRef(packId, assetId);
+    const pack = await this.loadPack(ref.packId);
+    return pack.entries.find((entry) => (entry.assetId ?? entry.id) === ref.assetId) ?? null;
   }
 
   /**

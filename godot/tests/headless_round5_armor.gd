@@ -24,6 +24,57 @@ func _anchors(skeleton: Skeleton3D) -> Array[BoneAttachment3D]:
 	return out
 
 
+func _check_rollback(armor: Armor, hero: Node3D, skeleton: Skeleton3D) -> void:
+	# Exercise equip() on a disposable one-segment GLB, never a production sidecar.
+	var id := "r6_armor_fixture_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var path := "res://assets/catalog/%s.armor.json" % id
+	if FileAccess.file_exists(path):
+		_check(false, "fixture path collision")
+		return
+	var source := Node3D.new()
+	var segment := MeshInstance3D.new()
+	segment.name = "Segment0"
+	segment.mesh = BoxMesh.new()
+	source.add_child(segment)
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err := document.append_from_scene(source, state)
+	var raw := document.generate_buffer(state) if err == OK else PackedByteArray()
+	source.free()
+	if raw.is_empty():
+		_check(false, "could not build synthetic armor")
+		return
+	var data := {
+		"id": id, "version": 1, "cage": "body_cage_8head_v1", "bytes": raw.size(),
+		"glbGzip": Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_GZIP)),
+	}
+	var first := {"node": "Segment0", "bone": "chest"}
+	var cases := {
+		"no_wearable_parts": [],
+		"invalid_armor_part": [first, null],
+		"invalid_armor_binding": [first, {"node": "Segment1", "bone": "chest"}],
+		"missing_armor_segment": [first, {"node": "Segment1", "bone": "head"}],
+	}
+	var before := _anchors(skeleton)
+	_check(not before.is_empty(), "rollback needs equipped armor")
+	var meshes := before.map(func(a): return a.get_child(0).mesh)
+	for reason: String in cases:
+		data.parts = cases[reason]
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file == null:
+			_check(false, "cannot write fixture " + path)
+			return
+		file.store_string(JSON.stringify(data))
+		file.close()
+		var result := armor.equip(id, hero)
+		_check(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK, "remove fixture")
+		_check(not result.ok and result.reason == reason, "expected %s, got %s" % [reason, result.reason])
+		var active := _anchors(skeleton)
+		_check(result.part_count == before.size() and active == before, reason + " changed anchors")
+		_check(active.map(func(a): return a.get_child(0).mesh) == meshes, reason + " changed meshes")
+		print("Forged armor rollback expected=%s actual=%s retained=%d" % [reason, result.reason, active.size()])
+
+
 func _run() -> void:
 	var hero := Node3D.new()
 	root.add_child(hero)
@@ -38,39 +89,67 @@ func _run() -> void:
 	var equipped := 0
 	var rejected := 0
 	var count := 0
+	var expected_count := 0
+	var seen := {}
 	for entry: Dictionary in registry.entries:
 		var pack := str(entry.packId)
 		if entry.category != "garment" or not ("_mh_" in pack or "c9_deepwell" in pack):
 			continue
 		var id := str(entry.id)
-		var old := _anchors(skeleton)
+		_check(not seen.has(id), "duplicate armor " + id)
+		seen[id] = true
+		var path := "res://assets/catalog/%s.armor.json" % id
+		var bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not bake is Dictionary or bake.get("id") != id or bake.get("slot") != entry.slot \
+				or not bake.get("parts") is Array or bake.parts.is_empty():
+			_check(false, "missing or invalid armor bake " + id)
+			rejected += 1
+			continue
+		var parts: Array = bake.parts
+		expected_count += parts.size()
 		var result := armor.equip(id, hero)
 		var active := _anchors(skeleton)
 		if not result.ok:
-			_check(result.reason == "no_wearable_parts", id + " " + result.reason)
-			_check(old == active, "failed swap disturbed current garment")
+			_check(false, id + " " + result.reason)
 			rejected += 1
 			continue
-		_check(active.size() == result.part_count and not active.is_empty(), id + " count")
+		_check(active.size() == parts.size() and result.part_count == parts.size(), id + " count")
 		var bones := {}
 		for anchor in active:
 			var bone := anchor.get_bone_idx()
 			_check(bone >= 0 and not bones.has(bone), id + " bone")
-			bones[bone] = true
 			var mesh := anchor.get_child(0) as MeshInstance3D
 			_check(mesh.mesh is ArrayMesh and mesh.mesh.get_surface_count() > 0, id + " real geometry")
 			var bind := skeleton.get_bone_global_rest(bone) * mesh.transform * mesh.get_aabb()
-			_check(bind.position.y >= -0.01 and bind.end.y <= 1.81, id + " absolute bind height")
+			bones[bone] = bind
+			if entry.slot == "headwear_hat":
+				# Horns extend above the head. The head.crown socket must still fall inside the helmet.
+				_check(anchor.bone_name == &"head" and bind.has_point(Vector3(0, 1.79, -0.022)),
+						id + " head.crown attachment")
+			else:
+				_check(bind.position.y >= -0.01 and bind.end.y <= 1.81, id + " absolute bind height")
 			if str(anchor.bone_name).ends_with(".L"):
 				_check(bind.get_center().x < 0, id + " left side")
 			if str(anchor.bone_name).ends_with(".R"):
 				_check(bind.get_center().x > 0, id + " right side")
+		for part: Dictionary in parts:
+			var bone := skeleton.find_bone(part.bone)
+			if not bones.has(bone) or not part.has("bindY"):
+				_check(false, id + " missing bone or bind bounds " + part.bone)
+				continue
+			var bind: AABB = bones[bone]
+			_check(is_equal_approx(bind.position.y, part.bindY[0]) and is_equal_approx(bind.end.y, part.bindY[1]),
+					"%s %s bind height %s..%s expected %s" % [id, part.bone, bind.position.y, bind.end.y, part.bindY])
+		print("Forged armor %s mounted=%d expected=%d" % [id, active.size(), parts.size()])
 		equipped += 1
 		count += active.size()
-	_check(equipped == 27 and rejected == 5 and count == 131, "forged roster")
+	_check(seen.size() == 32 and equipped == 32 and rejected == 0, "forged roster")
+	_check(count == expected_count, "forged parts %d expected %d" % [count, expected_count])
 	_check(not armor.equip("../invalid", hero).ok, "reject path separators")
 	armor.set_first_person(true)
-	_check(armor.equip("c6_mhg_arm_redscale_cuirass", rig).part_count == 9, "redscale nine bones")
+	var redscale := armor.equip("c6_mhg_arm_redscale_cuirass", rig)
+	_check(redscale.ok and redscale.part_count == 9, "redscale nine bones")
+	_check_rollback(armor, hero, skeleton)
 	for anchor in _anchors(skeleton):
 		_check(not anchor.is_visible_in_tree(), "first person visibility")
 	armor.set_first_person(false)
@@ -88,7 +167,7 @@ func _run() -> void:
 		await process_frame
 		_check(not wrist.global_transform.is_equal_approx(previous), "live forearm articulation")
 	_check(armor.equip("", hero).ok and _anchors(skeleton).is_empty(), "unequip")
-	armor.equip("c6_mhg_arm_prism_greaves", hero)
+	_check(armor.equip("c6_mhg_arm_prism_greaves", hero).ok, "re-equip after unequip")
 	armor.free()
 	_check(_anchors(skeleton).is_empty(), "controller cleanup")
 	hero.free()

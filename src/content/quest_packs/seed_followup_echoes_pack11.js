@@ -295,9 +295,9 @@ const stolenBlanket = story({
     scene(
       'fawn_glade',
       'glade',
-      'c10_amb_forest_sika_deer',
+      'c2_fauna_forest_sika_deer',
       'slope',
-      'pack_c10_ambient_wildlife_and_critters',
+      'pack_c2_fauna_natural_wildlife',
       'encounter'
     ),
     scene(

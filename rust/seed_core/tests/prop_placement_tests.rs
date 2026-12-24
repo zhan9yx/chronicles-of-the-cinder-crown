@@ -1255,6 +1255,43 @@ fn rules_codec_json_roundtrip_and_invalid_constraints_rejected() {
     // Ensure PropSurfaceMeta fallback works cleanly for unknown IDs
     let fb: PropSurfaceMeta = index.get_or_fallback("pi_item_unknown_test");
     assert_eq!(fb.entry_id, "pi_item_unknown_test");
+    assert!(!fb.is_baked && !fb.supports_placement());
+}
+
+#[test]
+fn logical_pool_requires_indexed_geometry_and_a_safe_world_resource() {
+    let mut rules = PropPlacementRules::canonical_default();
+    let mut index = PropSurfaceIndex::canonical_default();
+    let mut valid = index
+        .get("c1_furn_trestle_feast_dining_table")
+        .unwrap()
+        .clone();
+    valid.is_baked = false;
+    let mut pool = vec!["missing".to_owned()];
+    for id in ["unbaked", "flat", "wet", "water", "fx", "baked"] {
+        let mut meta = valid.clone();
+        meta.entry_id = id.into();
+        match id {
+            "flat" => meta.bounds_max[2] = meta.bounds_min[2],
+            "wet" => {
+                meta.has_fluid_containers = true;
+                meta.dry_fluid_only = false;
+            }
+            "water" => meta.stripped_static_water_voxels = 1,
+            "fx" => meta.world_bake_route = "weather_fx".into(),
+            "baked" => meta.is_baked = true,
+            _ => {}
+        }
+        index.entries.insert(id.into(), meta);
+        pool.push(id.to_owned());
+    }
+    rules.role_pools.insert("probe".into(), pool);
+    for preference in [false, true] {
+        assert_eq!(
+            rules.resolve_role_candidates("probe", &index, preference),
+            ["unbaked", "baked"]
+        );
+    }
 }
 
 #[test]
@@ -1376,11 +1413,15 @@ fn real_wp_prop_02_rules_and_surface_index_load_and_solve_end_to_end() {
         "surface index must cover exactly the registered assets"
     );
 
-    // Delay-5 unbaked entries must be tagged `is_delay5_gated = true`
-    let unbaked_flora = index
-        .get("c10_alp_coldwind_tussock_grass")
-        .expect("flora entry must exist");
-    assert!(unbaked_flora.is_delay5_gated && !unbaked_flora.is_baked);
+    // A partial rendering install cannot change authoritative role membership or order.
+    let mut partial = index.clone();
+    for (i, meta) in partial.entries.values_mut().enumerate() {
+        meta.is_baked = i % 2 == 0;
+    }
+    for (role, pool) in &rules.role_pools {
+        assert_eq!(&rules.resolve_role_candidates(role, &index, true), pool);
+        assert_eq!(&rules.resolve_role_candidates(role, &partial, true), pool);
+    }
 
     // Every single one of the 14 room archetypes must solve cleanly with 0 OBB overlaps,
     // full reachability, and real tabletop Layer 3 clutter across surface-bearing rooms!
@@ -1388,6 +1429,11 @@ fn real_wp_prop_02_rules_and_surface_index_load_and_solve_end_to_end() {
     for arch_id in rules.room_archetypes.keys() {
         let req = make_standard_room_request(arch_id, 5.5, 5.0, 20261222);
         let res = solve_interior_room(&req, &rules, &index);
+        assert_eq!(
+            res.layout_digest_sha256,
+            solve_interior_room(&req, &rules, &partial).layout_digest_sha256,
+            "local bake state changed layout for {arch_id}"
+        );
         assert_eq!(res.archetype_id, *arch_id);
         assert!(
             !res.placements.is_empty(),

@@ -11,6 +11,7 @@ signal hunt_requested(species_id: String)
 const PanelScript = preload("res://scripts/seed_trophy_panel.gd")
 const PreviewScript = preload("res://scripts/seed_trophy_preview.gd")
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const CATALOG_PATH := "res://data/trophy_catalog_v1.json"
 const ARMORY_PATH := "res://scripts/seed_armory.gd"
 const SAVE_VERSION := 1
@@ -182,7 +183,9 @@ func item_details(item_id: String) -> Dictionary:
 
 
 func species_name(species_id: String) -> String:
-	var spec: Dictionary = (_catalog.get("species", {}) as Dictionary).get(species_id, {})
+	var id: String = AssetIds.resolve_canonical_asset_id(species_id)
+	id = str((_catalog.get("aliases", {}) as Dictionary).get(id, id))
+	var spec: Dictionary = (_catalog.get("species", {}) as Dictionary).get(id, {})
 	return str(spec.get("name", species_id))
 
 

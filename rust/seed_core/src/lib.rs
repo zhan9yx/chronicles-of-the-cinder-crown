@@ -3,6 +3,7 @@
 //! Chronicles of the Cinder Crown.
 
 pub mod action_vocab;
+pub mod asset_id;
 pub mod atlas_mesher;
 pub mod atomic;
 pub mod causal_trace;
@@ -42,6 +43,7 @@ pub mod taxonomy;
 pub mod trophy;
 pub mod vessel_wind_hydro;
 pub mod voxel_field;
+pub mod world_assets;
 pub mod world_delta;
 pub mod world_gen;
 

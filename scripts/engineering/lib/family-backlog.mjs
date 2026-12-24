@@ -9,7 +9,7 @@ const groups = [
   ['neutral',[
     ['wolf','狼','c2_fauna_northern_grey_wolf'],['bear','熊','c2_fauna_mountain_brown_bear'],
     ['wild_boar','野猪','c2_fauna_bramble_wild_boar'],['deer','鹿','c2_fauna_forest_sika_deer'],
-    ['hare','野兔','c2_fauna_meadow_grey_hare'],['red_fox','狐狸','c5_fau_woodland_red_fox'],
+    ['hare','野兔','c2_fauna_meadow_grey_hare'],['red_fox','狐狸','c4_wildlife_red_fox'],
     ['sparrow','麻雀','c2_fauna_tree_sparrow'],['frog','青蛙','c2_fauna_pond_green_frog'],
     ['brook_fish','鳟鱼','c7_life_redspot_brook_trout'],['sand_crab','沙蟹','c2_fauna_tidal_sand_crab'],
   ]],

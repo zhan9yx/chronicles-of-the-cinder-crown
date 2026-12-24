@@ -5,6 +5,8 @@ extends Node
 ## deduplication, reference-counted leases, main-thread frame-sliced uploads,
 ## and separate physical vs visual world-entry permissions (Blueprint §3.5 404B).
 
+const AssetIds = preload("res://scripts/seed_asset_id.gd")
+
 var residency: Node = null
 var diagnostics: Node = null
 
@@ -26,11 +28,13 @@ func set_tick(tick: int) -> void:
 
 
 func make_asset_key(id: String, variant: String, lod: int) -> String:
-	return "%s::%s::lod%d" % [id.strip_edges(), variant.strip_edges(), lod]
+	return "%s::%s::lod%d" % [AssetIds.resolve_canonical_asset_id(id.strip_edges()), variant.strip_edges(), lod]
 
 
 func register_catalog_entry(entry: Dictionary) -> String:
 	var id: String = str(entry.get("id", "")).strip_edges()
+	if id != AssetIds.resolve_canonical_asset_id(id):
+		return ""
 	var variant: String = str(entry.get("variant", "default")).strip_edges()
 	var lod: int = int(entry.get("lod", 0))
 	var key: String = make_asset_key(id, variant, lod)
@@ -160,7 +164,7 @@ func request_asset(id: String, variant: String, lod: int, lease: Dictionary) -> 
 	var dedup_in_flight: bool = _in_flight_keys.has(key)
 
 	var payload: Dictionary = {
-		"id": id,
+		"id": str(entry["id"]),
 		"variant": variant,
 		"lod": lod,
 		"material_signature": str(entry.get("material_signature", "")),

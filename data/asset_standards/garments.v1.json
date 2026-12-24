@@ -147,8 +147,6 @@
   "hostSlotContracts": {
     "upper_outfit": {
       "hostSlot": "upper_outfit",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 78,
       "allowedMountSlots": ["under_top", "outer_top", "armor_chest", "shawl"],
       "allowedLayers": [1, 2, 3, 4],
       "maxConnectedComponents": 1,
@@ -164,13 +162,10 @@
     },
     "cloak_backpiece": {
       "hostSlot": "cloak_backpiece",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 64,
       "allowedMountSlots": ["cape", "shawl", "back_accessory", "outer_top"],
       "allowedLayers": [2, 3, 4],
       "maxConnectedComponents": 1,
       "allowPairedComponents": false,
-      "legacyAliasExemptionId": "EX-GARMENT-LEGACY-SLOT-ALIASES-W8B-001",
       "envelopeM": {
         "minWidth": 0.16,
         "maxWidth": 0.86,
@@ -182,10 +177,6 @@
     },
     "headwear_hat": {
       "hostSlot": "headwear_hat",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 49,
-      "expectedTrueHatCount": 33,
-      "expectedMisfiledHairCount": 16,
       "allowedMountSlots": ["hair", "hat", "helmet", "crown"],
       "allowedLayers": [1, 2, 3],
       "maxConnectedComponents": 1,
@@ -202,8 +193,6 @@
     },
     "lower_outfit": {
       "hostSlot": "lower_outfit",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 41,
       "allowedMountSlots": ["under_bottom", "outer_bottom", "skirt", "greaves"],
       "allowedLayers": [1, 2, 3],
       "maxConnectedComponents": 1,
@@ -221,8 +210,6 @@
     },
     "waist_ornament": {
       "hostSlot": "waist_ornament",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 24,
       "allowedMountSlots": ["belt", "belt.L", "belt.R", "apron"],
       "allowedLayers": [2, 3, 4],
       "maxConnectedComponents": 1,
@@ -239,8 +226,6 @@
     },
     "face_accessory": {
       "hostSlot": "face_accessory",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 19,
       "allowedMountSlots": ["eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R"],
       "allowedLayers": [1, 2, 3],
       "maxConnectedComponents": 1,
@@ -258,8 +243,6 @@
     },
     "footwear_shoes": {
       "hostSlot": "footwear_shoes",
-      "inWave8bDistribution": true,
-      "expectedWave8bCount": 12,
       "allowedMountSlots": ["foot.L", "foot.R"],
       "allowedLayers": [1, 2, 3],
       "maxConnectedComponents": 2,
@@ -277,8 +260,6 @@
     },
     "gloves": {
       "hostSlot": "gloves",
-      "inWave8bDistribution": false,
-      "expectedWave8bCount": 0,
       "allowedMountSlots": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
       "allowedLayers": [1, 2, 3],
       "maxConnectedComponents": 2,
@@ -297,8 +278,6 @@
     },
     "hair": {
       "hostSlot": "hair",
-      "inWave8bDistribution": false,
-      "expectedWave8bCount": 0,
       "allowedMountSlots": ["hair"],
       "allowedLayers": [1, 2],
       "maxConnectedComponents": 1,
@@ -319,26 +298,22 @@
   "optTierContracts": {
     "G-OPT1": {
       "id": "G-OPT1",
-      "expectedWave8bCount": 133,
       "requiresSplitSkirt": false,
       "requiresXpbdCloth": false
     },
     "G-OPT12": {
       "id": "G-OPT12",
-      "expectedWave8bCount": 71,
       "requiresSplitSkirt": true,
       "requiresXpbdCloth": false,
       "requiredSkirtBones": ["pelvis", "skirt_F", "skirt_B"]
     },
     "G-OPT13": {
       "id": "G-OPT13",
-      "expectedWave8bCount": 82,
       "requiresSplitSkirt": false,
       "requiresXpbdCloth": true
     },
     "G-OPT123": {
       "id": "G-OPT123",
-      "expectedWave8bCount": 1,
       "requiresSplitSkirt": true,
       "requiresXpbdCloth": true,
       "requiredSkirtBones": ["pelvis", "skirt_F", "skirt_B"]
@@ -501,37 +476,6 @@
       }
     }
   },
-  "wave8bDeliveryScope": {
-    "waveId": "Wave-8B",
-    "expectedTotal": 287,
-    "intakeVerificationStatus": "unverified",
-    "expectedByHostSlot": {
-      "upper_outfit": 78,
-      "cloak_backpiece": 64,
-      "headwear_hat": 49,
-      "lower_outfit": 41,
-      "waist_ornament": 24,
-      "face_accessory": 19,
-      "footwear_shoes": 12
-    },
-    "expectedHeadwearTrueHatCount": 33,
-    "expectedHeadwearMisfiledHairCount": 16,
-    "expectedByOptTier": {
-      "G-OPT1": 133,
-      "G-OPT12": 71,
-      "G-OPT13": 82,
-      "G-OPT123": 1
-    },
-    "expectedSplitSkirtCount": 72,
-    "expectedXpbdClothCount": 83,
-    "crossRaceFitMatrix": {
-      "garments": 287,
-      "playableRaces": 17,
-      "statureTiers": 3,
-      "baseCombinations": 4879,
-      "fullCombinations": 14637
-    }
-  },
   "rules": [
     {
       "ruleId": "GARMENT.ANTI_CLONE.EXACT_3D_HASH_WAVE_MIN",
@@ -687,13 +631,6 @@
       "severity": "error",
       "consumerId": "body_mask_culler",
       "description": "HEAD, NECK, HAND_L, and HAND_R must never be listed in coverageMask and must stay protected in preserveMask."
-    },
-    {
-      "ruleId": "GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED",
-      "gate": "S0",
-      "severity": "error",
-      "consumerId": "garment_shape_auditor",
-      "description": "Wave-8B expected 287-garment distribution stays unverified until actual delivery arrives and passes all 5 anti-clone and topology gates."
     }
   ]
 }

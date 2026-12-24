@@ -7,7 +7,7 @@
  * - Single source of truth under data/asset_standards/*.v1.json
  * - Rejection of unknown categories, unknown standards, unknown features,
  *   duplicate rules, contradictory thresholds, missing capability consumers,
- *   whole-category/permanent exemptions, and implicit default-category fallbacks.
+ *   and implicit default-category fallbacks.
  * - Strict precision composition (tightest maxVoxelSizeMeters wins) and
  *   union composition of required fields, gates, checks, materials, and consumers.
  */
@@ -45,14 +45,11 @@ export const REGISTRY_ERROR_CODES = Object.freeze({
   UNKNOWN_RIG_PROFILE: 'UNKNOWN_RIG_PROFILE',
   UNKNOWN_MATERIAL_KEY: 'UNKNOWN_MATERIAL_KEY',
   UNKNOWN_RULE_FILE: 'UNKNOWN_RULE_FILE',
-  UNKNOWN_RULE_ID: 'UNKNOWN_RULE_ID',
   FORBIDDEN_FALLBACK_MATERIAL: 'FORBIDDEN_FALLBACK_MATERIAL',
   DUPLICATE_RULE: 'DUPLICATE_RULE',
   DUPLICATE_CATEGORY: 'DUPLICATE_CATEGORY',
   DUPLICATE_STANDARD: 'DUPLICATE_STANDARD',
   DUPLICATE_FEATURE: 'DUPLICATE_FEATURE',
-  DUPLICATE_EXEMPTION: 'DUPLICATE_EXEMPTION',
-  DUPLICATE_WAVE_SCOPE: 'DUPLICATE_WAVE_SCOPE',
   RULE_FILE_OWNERSHIP_CONFLICT: 'RULE_FILE_OWNERSHIP_CONFLICT',
   CONTRADICTORY_THRESHOLD: 'CONTRADICTORY_THRESHOLD',
   CONTRADICTORY_FEATURES: 'CONTRADICTORY_FEATURES',
@@ -65,16 +62,10 @@ export const REGISTRY_ERROR_CODES = Object.freeze({
   REGEX_CATEGORY_GUESSING_FORBIDDEN: 'REGEX_CATEGORY_GUESSING_FORBIDDEN',
   MISSING_CAPABILITY_CONSUMER: 'MISSING_CAPABILITY_CONSUMER',
   INCOMPATIBLE_STANDARD_VERSION: 'INCOMPATIBLE_STANDARD_VERSION',
-  WHOLE_CATEGORY_EXEMPTION_FORBIDDEN: 'WHOLE_CATEGORY_EXEMPTION_FORBIDDEN',
-  WILDCARD_EXEMPTION_FORBIDDEN: 'WILDCARD_EXEMPTION_FORBIDDEN',
-  PERMANENT_EXEMPTION_FORBIDDEN: 'PERMANENT_EXEMPTION_FORBIDDEN',
-  INVALID_EXEMPTION: 'INVALID_EXEMPTION',
-  INVALID_RELEASE_SCOPE: 'INVALID_RELEASE_SCOPE',
   INVALID_DIAGNOSTIC_STATUS: 'INVALID_DIAGNOSTIC_STATUS',
 });
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EPS = 1e-9;
 
 export class AssetStandardRegistryError extends Error {
@@ -100,21 +91,6 @@ function parseSemver(value) {
   const m = SEMVER_RE.exec(value.trim());
   if (!m) return null;
   return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
-}
-
-function isValidIsoDate(value) {
-  if (typeof value !== 'string') return false;
-  const m = ISO_DATE_RE.exec(value.trim());
-  if (!m) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const dt = new Date(Date.UTC(year, month - 1, day));
-  return (
-    dt.getUTCFullYear() === year &&
-    dt.getUTCMonth() === month - 1 &&
-    dt.getUTCDate() === day
-  );
 }
 
 function deepFreeze(value) {
@@ -436,7 +412,7 @@ function resolveCanonicalRigId(rigId, rigProfiles) {
 
 /**
  * Validates a frozen asset standard registry bundle (including common, categories,
- * standards, features, ruleFiles, exemptions, and releaseScope).
+ * standards, features, and ruleFiles).
  *
  * Returns `{ ok, errors, warnings, summary }` without throwing so callers and
  * tests can inspect all detected errors deterministically.
@@ -462,8 +438,6 @@ export function validateRegistry(registry) {
         features: 0,
         rules: 0,
         ruleFiles: 0,
-        exemptions: 0,
-        activeWaves: 0,
       },
     };
   }
@@ -1290,271 +1264,6 @@ export function validateRegistry(registry) {
     }
   }
 
-  // 10. Validate exemptions (strictly per-entry/file, bounded expiry, no whole-category exemptions)
-  let exemptionCount = 0;
-  if (registry.exemptions !== undefined) {
-    const ex = registry.exemptions;
-    if (!isPlainObject(ex) || ex.schemaVersion !== 1 || !Array.isArray(ex.entries)) {
-      errors.push({
-        code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-        path: 'exemptions',
-        message: 'exemptions must be a schemaVersion=1 object with an entries array.',
-      });
-    } else {
-      exemptionCount = ex.entries.length;
-      const seenExIds = new Set();
-      for (let i = 0; i < ex.entries.length; i += 1) {
-        const item = ex.entries[i];
-        const ePath = `exemptions.entries[${i}]`;
-        if (!isPlainObject(item)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: ePath,
-            message: 'Exemption entry must be an object.',
-          });
-          continue;
-        }
-        if (!isNonEmptyString(item.exemptionId)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.exemptionId`,
-            message: 'Exemption must have a non-empty exemptionId.',
-          });
-        } else if (seenExIds.has(item.exemptionId)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.DUPLICATE_EXEMPTION,
-            path: `${ePath}.exemptionId`,
-            message: `Duplicate exemptionId '${item.exemptionId}'.`,
-          });
-        } else {
-          seenExIds.add(item.exemptionId);
-        }
-
-        if (item.scopeType === 'category' || item.scopeType === 'all') {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.WHOLE_CATEGORY_EXEMPTION_FORBIDDEN,
-            path: `${ePath}.scopeType`,
-            message: `Whole-category or global exemption scopeType '${item.scopeType}' is forbidden.`,
-          });
-        } else if (item.scopeType !== 'entry' && item.scopeType !== 'file') {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.scopeType`,
-            message: `Exemption scopeType must be 'entry' or 'file', got '${item.scopeType}'.`,
-          });
-        }
-
-        if (!Array.isArray(item.targetIds) || item.targetIds.length === 0) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.targetIds`,
-            message: 'Exemption must list explicit targetIds.',
-          });
-        } else {
-          checkUniqueStringArray(item.targetIds, `${ePath}.targetIds`, errors);
-          for (const t of item.targetIds) {
-            if (typeof t === 'string' && (t.includes('*') || t.includes('?') || t.toLowerCase() === 'all')) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.WILDCARD_EXEMPTION_FORBIDDEN,
-                path: `${ePath}.targetIds`,
-                message: `Wildcard exemption target '${t}' is forbidden.`,
-              });
-            }
-          }
-        }
-
-        if (!categoryMap.has(item.category)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.UNKNOWN_CATEGORY,
-            path: `${ePath}.category`,
-            message: `Exemption '${item.exemptionId}' references unknown category '${item.category}'.`,
-          });
-        }
-
-        if (!Array.isArray(item.exemptRuleIds) || item.exemptRuleIds.length === 0) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.exemptRuleIds`,
-            message: `Exemption '${item.exemptionId}' must specify non-empty exemptRuleIds.`,
-          });
-        } else {
-          checkUniqueStringArray(item.exemptRuleIds, `${ePath}.exemptRuleIds`, errors);
-          for (const rid of item.exemptRuleIds) {
-            if (!globalRuleIds.has(rid)) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.UNKNOWN_RULE_ID,
-                path: `${ePath}.exemptRuleIds`,
-                message: `Exemption '${item.exemptionId}' references unknown ruleId '${rid}'.`,
-              });
-            }
-          }
-        }
-
-        if (!isNonEmptyString(item.reason)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.reason`,
-            message: `Exemption '${item.exemptionId}' is missing reason.`,
-          });
-        }
-        if (!isNonEmptyString(item.owner)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.owner`,
-            message: `Exemption '${item.exemptionId}' is missing owner.`,
-          });
-        }
-        if (!isNonEmptyString(item.exitCondition)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_EXEMPTION,
-            path: `${ePath}.exitCondition`,
-            message: `Exemption '${item.exemptionId}' is missing exitCondition.`,
-          });
-        }
-        if (
-          !isNonEmptyString(item.expiresAt) ||
-          ['permanent', 'never', 'none', 'infinite'].includes(item.expiresAt.toLowerCase()) ||
-          !isValidIsoDate(item.expiresAt)
-        ) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.PERMANENT_EXEMPTION_FORBIDDEN,
-            path: `${ePath}.expiresAt`,
-            message: `Exemption '${item.exemptionId}' must specify a finite ISO date expiresAt (YYYY-MM-DD); got '${item.expiresAt}'.`,
-          });
-        }
-      }
-    }
-  }
-
-  // 11. Validate releaseScope (including Wave-8A/8B/8D counts & contracts)
-  let activeWaveCount = 0;
-  if (registry.releaseScope !== undefined) {
-    const rs = registry.releaseScope;
-    if (!isPlainObject(rs) || rs.schemaVersion !== 1 || !Array.isArray(rs.activeCloudWaves)) {
-      errors.push({
-        code: REGISTRY_ERROR_CODES.INVALID_RELEASE_SCOPE,
-        path: 'releaseScope',
-        message: 'releaseScope must be a schemaVersion=1 object with an activeCloudWaves array.',
-      });
-    } else {
-      activeWaveCount = rs.activeCloudWaves.length;
-      const seenWaveIds = new Set();
-      for (let i = 0; i < rs.activeCloudWaves.length; i += 1) {
-        const wave = rs.activeCloudWaves[i];
-        const wPath = `releaseScope.activeCloudWaves[${i}]`;
-        if (!isPlainObject(wave) || !isNonEmptyString(wave.waveId)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_RELEASE_SCOPE,
-            path: wPath,
-            message: 'Active cloud wave must have a non-empty waveId.',
-          });
-          continue;
-        }
-        if (seenWaveIds.has(wave.waveId)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.DUPLICATE_WAVE_SCOPE,
-            path: `${wPath}.waveId`,
-            message: `Duplicate active cloud waveId '${wave.waveId}'.`,
-          });
-          continue;
-        }
-        seenWaveIds.add(wave.waveId);
-
-        if (Array.isArray(wave.categories)) {
-          for (const catKey of wave.categories) {
-            if (!categoryMap.has(catKey)) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.UNKNOWN_CATEGORY,
-                path: `${wPath}.categories`,
-                message: `Release scope wave '${wave.waveId}' references unknown category '${catKey}'.`,
-              });
-            }
-          }
-        }
-
-        if (wave.intakeVerificationStatus && !DIAGNOSTIC_STATUSES.includes(wave.intakeVerificationStatus)) {
-          errors.push({
-            code: REGISTRY_ERROR_CODES.INVALID_DIAGNOSTIC_STATUS,
-            path: `${wPath}.intakeVerificationStatus`,
-            message: `Invalid intakeVerificationStatus '${wave.intakeVerificationStatus}' on wave '${wave.waveId}'.`,
-          });
-        }
-
-        // Strict internal arithmetic check on Wave-8B garment scope
-        if (wave.waveId === 'Wave-8B' && isPlainObject(wave.contract)) {
-          const c = wave.contract;
-          const total = wave.totalGarments;
-          if (isPlainObject(c.hostSlotCounts)) {
-            let slotSum = 0;
-            for (const [slotKey, count] of Object.entries(c.hostSlotCounts)) {
-              if (!canonicalHostSlots.has(slotKey)) {
-                errors.push({
-                  code: REGISTRY_ERROR_CODES.INVALID_HOST_SLOT,
-                  path: `${wPath}.contract.hostSlotCounts.${slotKey}`,
-                  message: `Wave-8B references unknown hostSlot '${slotKey}'.`,
-                });
-              }
-              slotSum += Number(count) || 0;
-            }
-            if (slotSum !== total) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD,
-                path: `${wPath}.contract.hostSlotCounts`,
-                message: `Wave-8B hostSlotCounts sum (${slotSum}) !== totalGarments (${total}).`,
-              });
-            }
-          }
-          if (isPlainObject(c.optTierCounts)) {
-            let optSum = 0;
-            for (const [tierKey, count] of Object.entries(c.optTierCounts)) {
-              if (!canonicalOptTiers.has(tierKey)) {
-                errors.push({
-                  code: REGISTRY_ERROR_CODES.INVALID_RELEASE_SCOPE,
-                  path: `${wPath}.contract.optTierCounts.${tierKey}`,
-                  message: `Wave-8B references unknown optTier '${tierKey}'.`,
-                });
-              }
-              optSum += Number(count) || 0;
-            }
-            if (optSum !== total) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD,
-                path: `${wPath}.contract.optTierCounts`,
-                message: `Wave-8B optTierCounts sum (${optSum}) !== totalGarments (${total}).`,
-              });
-            }
-            const expectedSplit = (c.optTierCounts['G-OPT12'] || 0) + (c.optTierCounts['G-OPT123'] || 0);
-            const expectedCloth = (c.optTierCounts['G-OPT13'] || 0) + (c.optTierCounts['G-OPT123'] || 0);
-            if (c.splitSkirtCount !== expectedSplit) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD,
-                path: `${wPath}.contract.splitSkirtCount`,
-                message: `Wave-8B splitSkirtCount (${c.splitSkirtCount}) !== G-OPT12 + G-OPT123 (${expectedSplit}).`,
-              });
-            }
-            if (c.xpbdClothCount !== expectedCloth) {
-              errors.push({
-                code: REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD,
-                path: `${wPath}.contract.xpbdClothCount`,
-                message: `Wave-8B xpbdClothCount (${c.xpbdClothCount}) !== G-OPT13 + G-OPT123 (${expectedCloth}).`,
-              });
-            }
-          }
-          if (
-            isPlainObject(c.antiCloneGates) &&
-            c.antiCloneGates.globalMinUniqueShapes > total
-          ) {
-            errors.push({
-              code: REGISTRY_ERROR_CODES.CONTRADICTORY_THRESHOLD,
-              path: `${wPath}.contract.antiCloneGates.globalMinUniqueShapes`,
-              message: `Wave-8B globalMinUniqueShapes (${c.antiCloneGates.globalMinUniqueShapes}) exceeds totalGarments (${total}).`,
-            });
-          }
-        }
-      }
-    }
-  }
-
   return {
     ok: errors.length === 0,
     errors,
@@ -1565,8 +1274,6 @@ export function validateRegistry(registry) {
       features: featureMap.size,
       rules: globalRuleIds.size,
       ruleFiles: ruleFileMap.size,
-      exemptions: exemptionCount,
-      activeWaves: activeWaveCount,
     },
   };
 }
@@ -1592,8 +1299,6 @@ export function loadAssetStandardRegistry(options = {}) {
   const registryPath = path.join(dir, 'registry.v1.json');
   const registry = readJsonFile(registryPath);
   const common = readJsonFile(path.join(dir, registry.commonFile || 'common.v1.json'));
-  const exemptions = readJsonFile(path.join(dir, registry.exemptionsFile || 'exemptions.v1.json'));
-  const releaseScope = readJsonFile(path.join(dir, registry.releaseScopeFile || 'release_scope.v1.json'));
 
   const loadedRuleFiles = [];
   if (options.loadRuleFiles !== false && Array.isArray(registry.ruleFiles)) {
@@ -1609,8 +1314,6 @@ export function loadAssetStandardRegistry(options = {}) {
   const bundle = {
     ...registry,
     common,
-    exemptions,
-    releaseScope,
     loadedRuleFiles,
   };
 
@@ -1619,43 +1322,6 @@ export function loadAssetStandardRegistry(options = {}) {
   }
 
   return deepFreeze(bundle);
-}
-
-/**
- * Finds explicit per-entry or per-file exemptions for an asset entry.
- */
-export function findApplicableExemptions(entry, registry, options = {}) {
-  const entryId = isNonEmptyString(entry?.entryId) ? entry.entryId : entry?.id;
-  const sourcePath = isNonEmptyString(entry?.sourcePath) ? entry.sourcePath : null;
-  const asOfDate = options.asOfDate || registry?.frozenAt || new Date().toISOString().slice(0, 10);
-  const entries = registry?.exemptions?.entries;
-  if (!Array.isArray(entries)) return { active: [], expired: [] };
-
-  const active = [];
-  const expired = [];
-  for (const ex of entries) {
-    const matchesEntry = ex.scopeType === 'entry' && entryId && ex.targetIds.includes(entryId);
-    const matchesFile = ex.scopeType === 'file' && sourcePath && ex.targetIds.includes(sourcePath);
-    if (!matchesEntry && !matchesFile) continue;
-    if (ex.expiresAt < asOfDate) {
-      expired.push(ex);
-    } else {
-      active.push(ex);
-    }
-  }
-  return { active, expired };
-}
-
-export function getReleaseScopeForWave(waveId, registry) {
-  const waves = registry?.releaseScope?.activeCloudWaves;
-  if (!Array.isArray(waves)) return null;
-  return waves.find((w) => w.waveId === waveId) || null;
-}
-
-export function getReleaseScopeForCategory(category, registry) {
-  const waves = registry?.releaseScope?.activeCloudWaves;
-  if (!Array.isArray(waves)) return [];
-  return waves.filter((w) => Array.isArray(w.categories) && w.categories.includes(category));
 }
 
 /**
@@ -2269,9 +1935,6 @@ export function resolveStandard(entry, registry, options = {}) {
     };
   }
 
-  const exemptions = findApplicableExemptions({ entryId, sourcePath: entry.sourcePath }, registry, options);
-  const activeWaves = getReleaseScopeForCategory(resolvedCategory, registry);
-
   return deepFreeze({
     ok: true,
     entryId,
@@ -2307,9 +1970,6 @@ export function resolveStandard(entry, registry, options = {}) {
     consumers: [...consumers].sort(),
     thresholds: thresholdsOut,
     rules: composedRules,
-    activeExemptions: exemptions.active,
-    expiredExemptions: exemptions.expired,
-    activeWaveScopes: activeWaves.map((w) => w.waveId),
     resolutionSource,
   });
 }

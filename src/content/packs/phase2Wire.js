@@ -31,7 +31,6 @@ const AUDITED_LEGACY_WRAPPERS = Object.freeze({
   c7_life_redspot_brook_trout: Object.freeze({ packId: 'pack_c7_seasonal_crops_orchards_fish', key: 'dash', target: 'run' }),
   c10_amb_stream_red_koi: Object.freeze({ packId: 'pack_c10_ambient_wildlife_and_critters', key: 'dash', target: 'run' }),
   c2_fauna_thicket_hedgehog: Object.freeze({ packId: 'pack_c2_fauna_natural_wildlife', key: 'curl', target: 'sleep' }),
-  c5_fau_thicket_hedgehog: Object.freeze({ packId: 'pack_c2_fauna_natural_wildlife', key: 'curl', target: 'sleep' }),
   cfam_slime_mire_gel: Object.freeze({ packId: 'pack_fauna_creature_families_core', key: 'pulse', target: 'special' }),
   c6_mhe_gloomglow_medusa: Object.freeze({ packId: 'pack_c6_mh_monster_ecology_parts', key: 'pulse', target: 'idle' }),
   c5_fau_cliff_mountain_goat: Object.freeze({ packId: 'pack_c2_fauna_natural_wildlife', key: 'headbutt', target: 'attack_charge' }),

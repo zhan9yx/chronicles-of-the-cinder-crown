@@ -1,4 +1,5 @@
 import { ASSET_LOAD_PRIORITIES } from '../../../assets/LazyAssetQueue.js';
+import { resolveCanonicalAssetRef } from '../../../content/packs/AssetIdAliases.js';
 
 const fail=reason=>({ok:false,reason});
 const id=s=>typeof s==='string' && s.length>0 && s.trim()===s;
@@ -37,7 +38,8 @@ function plan(rows) {
     if (![placementId,build.packId,build.assetId].every(id) || requests.has(placementId) ||
         !(ordinal(build.lod) || id(build.lod)) || !ASSET_LOAD_PRIORITIES.includes(priority))
       throw TypeError('Invalid placement');
-    requests.set(placementId,{placementId,priority,key:JSON.stringify(canonical(build))});
+    const ref=resolveCanonicalAssetRef(build.packId,build.assetId);
+    requests.set(placementId,{placementId,priority,key:JSON.stringify(canonical({...build,...ref}))});
   }
   return [...requests.values()].sort((a,b)=>a.placementId<b.placementId?-1:1);
 }

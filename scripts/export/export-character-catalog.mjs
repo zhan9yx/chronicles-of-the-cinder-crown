@@ -35,9 +35,6 @@ import {
   TATTOO_SCAR_IDS,
 } from '../../src/avatar/AppearanceComponents.js';
 import {
-  verifyWave8bExpectedDistribution,
-} from '../engineering/lib/character-standard-checks.mjs';
-import {
   buildReferenceBodyCage,
 } from './lib/body-cage.mjs';
 import {
@@ -103,6 +100,36 @@ function toSortedObjectEntries(obj, idField) {
       [idField]: key,
       ...obj[key],
     }));
+}
+
+function summarizeWardrobe(items, verifiedItems) {
+  const byHostSlot = new Map();
+  const byOptTier = new Map();
+  const byVerificationStatus = { passed: 0, failed: 0, unverified: 0 };
+  let legacyNeedsV2UpgradeCount = 0;
+  let misfiledHairCount = 0;
+
+  for (const item of items) {
+    const slot = item.hostSlot || 'invalid_slot';
+    const tier = item.optTier || 'unspecified';
+    byHostSlot.set(slot, (byHostSlot.get(slot) ?? 0) + 1);
+    byOptTier.set(tier, (byOptTier.get(tier) ?? 0) + 1);
+    byVerificationStatus[item.verificationStatus] += 1;
+    if (item.legacyNeedsV2Upgrade) legacyNeedsV2UpgradeCount += 1;
+    if (item.isMisfiledHair) misfiledHairCount += 1;
+  }
+
+  return {
+    totalCatalogItems: items.length,
+    verifiedCount: verifiedItems.length,
+    unverifiedCount: byVerificationStatus.unverified,
+    failedVerificationCount: byVerificationStatus.failed,
+    legacyNeedsV2UpgradeCount,
+    misfiledHairCount,
+    byHostSlot: Object.fromEntries(byHostSlot),
+    byOptTier: Object.fromEntries(byOptTier),
+    byVerificationStatus,
+  };
 }
 
 function summarizeDiscoveredWearable(rec, built = null, validation = null) {
@@ -350,26 +377,6 @@ export async function buildCharacterCatalogManifest(options = {}) {
     (item) => item.verificationStatus === 'passed' && item.schemaComplete === true,
   );
 
-  const byHostSlot = {};
-  const byVerificationStatus = {
-    passed: 0,
-    failed: 0,
-    unverified: 0,
-  };
-  let legacyNeedsV2UpgradeCount = 0;
-  let misfiledHairCount = 0;
-
-  for (const item of items) {
-    const slotKey = item.hostSlot || 'invalid_slot';
-    byHostSlot[slotKey] = (byHostSlot[slotKey] || 0) + 1;
-    byVerificationStatus[item.verificationStatus] =
-      (byVerificationStatus[item.verificationStatus] || 0) + 1;
-    if (item.legacyNeedsV2Upgrade) legacyNeedsV2UpgradeCount += 1;
-    if (item.isMisfiledHair) misfiledHairCount += 1;
-  }
-
-  const wave8b = verifyWave8bExpectedDistribution();
-
   const core = {
     schema: CHARACTER_CATALOG_SCHEMA,
     schemaVersion: CHARACTER_CATALOG_SCHEMA_VERSION,
@@ -419,7 +426,6 @@ export async function buildCharacterCatalogManifest(options = {}) {
       hostSlotMappings: slotMapping.hostSlotMappings,
       mountSlots: slotMapping.mountSlots,
       legacyRuntimeSlotMigrations: slotMapping.legacyRuntimeSlotMigrations,
-      wave8bDistribution: slotMapping.wave8bDistribution,
     },
     culturalWardrobes: {
       catalogVersion: culturalWardrobes.catalogVersion,
@@ -448,28 +454,7 @@ export async function buildCharacterCatalogManifest(options = {}) {
       },
     },
     wardrobe: {
-      wave8bContract: {
-        contractConsistent: wave8b.contractConsistent,
-        deliveryStatus: wave8b.deliveryStatus,
-        expectedTotal: wave8b.expectedTotal,
-        expectedByHostSlot: wave8b.expectedByHostSlot,
-        expectedByOptTier: wave8b.expectedByOptTier,
-        expectedSplitSkirtCount: wave8b.expectedSplitSkirtCount,
-        expectedXpbdClothCount: wave8b.expectedXpbdClothCount,
-        expectedMisfiledHairCount: wave8b.expectedMisfiledHairCount,
-        crossRaceBaseMatrix: wave8b.crossRaceBaseMatrix,
-        crossRaceFullMatrix: wave8b.crossRaceFullMatrix,
-      },
-      summary: {
-        totalCatalogItems: items.length,
-        verifiedCount: verifiedItems.length,
-        unverifiedCount: byVerificationStatus.unverified,
-        failedVerificationCount: byVerificationStatus.failed,
-        legacyNeedsV2UpgradeCount,
-        misfiledHairCount,
-        byHostSlot,
-        byVerificationStatus,
-      },
+      summary: summarizeWardrobe(items, verifiedItems),
       verifiedItems,
       items,
     },
@@ -588,15 +573,19 @@ export function validateCharacterCatalogManifest(manifest) {
     errors.push('paletteSets.regionalDyePalettes must be non-empty.');
   }
 
-  // Verify honest wardrobe accounting (verifiedItems must never contain unverified/legacy items)
-  const verifiedItems = manifest.wardrobe?.verifiedItems || [];
-  for (const vi of verifiedItems) {
-    if (vi.verificationStatus !== 'passed' || vi.schemaComplete !== true) {
-      errors.push(`verifiedItems contains non-verified or incomplete item '${vi.entryId}'.`);
+  const { items, verifiedItems, summary } = manifest.wardrobe || {};
+  const statusIds = ['passed', 'failed', 'unverified'];
+  if (!Array.isArray(items) || !Array.isArray(verifiedItems) || items.some((item) => !statusIds.includes(item?.verificationStatus))) {
+    errors.push('Wardrobe must list its items, their verification statuses, and its verified items.');
+  } else {
+    const verified = items.filter((item) => item.verificationStatus === 'passed' && item.schemaComplete === true);
+    if (canonicalJson(verifiedItems) !== canonicalJson(verified)) {
+      errors.push('Wardrobe verified items differ from the entries that passed validation with complete descriptors.');
     }
-  }
-  if (manifest.wardrobe?.wave8bContract?.contractConsistent !== true) {
-    errors.push('Wave-8B expected distribution contract is inconsistent.');
+    if (!summary || canonicalJson(summary) !== canonicalJson(summarizeWardrobe(items, verified)) ||
+        manifest.stats?.catalogGarmentCount !== items.length || manifest.stats?.verifiedGarmentCount !== verified.length) {
+      errors.push('Wardrobe summary or catalog statistics do not match the listed items.');
+    }
   }
 
   return {

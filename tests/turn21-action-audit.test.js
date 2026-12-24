@@ -731,15 +731,15 @@ test('Real catalog static and targeted probe diagnostics (oral, jointLimits, bin
   assert.equal(ghost.ears.status, 'missing_independent_ears');
   assert.ok(ghost.findings.some((f) => f.code === 'oral_tip_before_back'));
 
-  // Spotted deer (alert preserved + measured residuals), pond frog (non-family, earless -> no false rework), hedgehog & goat (bindMotion bug)
+  // Spotted deer retains alert, the pond frog needs no ears, and the canonical hedgehog can curl.
   const fauna = await auditCreatureActions({
     mode: 'entry',
-    entryIds: ['c5_fau_forest_spotted_deer', 'c2_fauna_pond_green_frog', 'c5_fau_thicket_hedgehog'],
+    entryIds: ['c5_fau_forest_spotted_deer', 'c2_fauna_pond_green_frog', 'c2_fauna_thicket_hedgehog'],
     packId: 'pack_c2_fauna_natural_wildlife',
     probe: true,
     lods: [1],
   });
-  assert.equal(fauna.exitCode, 1);
+  assert.equal(fauna.exitCode, 0);
   const deer = fauna.entries.find((e) => e.entryId === 'c5_fau_forest_spotted_deer');
   assert.equal(deer.status, 'passed');
   assert.equal(deer.ears.status, 'present');
@@ -755,11 +755,10 @@ test('Real catalog static and targeted probe diagnostics (oral, jointLimits, bin
   assert.equal(frog.ears.status, 'missing_independent_ears');
   assert.equal(frog.primaryBucket, null);
 
-  const hedgehog = fauna.entries.find((e) => e.entryId === 'c5_fau_thicket_hedgehog');
-  assert.equal(hedgehog.status, 'failed');
-  assert.ok(hedgehog.findings.some((f) => f.code === 'bind_motion_uses_source_joints' && f.line === 308));
-  assert.ok(hedgehog.findings.some((f) => f.code === 'clone_mutated_source_joints' && f.lod === 1));
-  assert.equal(hedgehog.findings.some((f) => f.code === 'unproven_legacy_wrapper' && f.target === 'curl'), false);
+  const hedgehog = fauna.entries.find((e) => e.entryId === 'c2_fauna_thicket_hedgehog');
+  assert.equal(hedgehog.status, 'passed');
+  assert.deepEqual(hedgehog.findings, []);
+  assert.ok(hedgehog.evidence.probe.lods[0].actionsDiff.previewPlayable.includes('curl'));
 
   const goat = await auditCreatureActions({
     mode: 'entry',

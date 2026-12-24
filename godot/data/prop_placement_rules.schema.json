@@ -19,6 +19,7 @@
     "rules_revision": { "type": "string", "minLength": 1 },
     "global_constraints": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "door_swing_clearance_radius_m",
         "exterior_door_keepout_radius_m",
@@ -38,7 +39,9 @@
         "interior_dehydrate_radius_m",
         "small_prop_max_extent_m",
         "small_prop_shadow_cutoff_m",
-        "max_static_draw_calls_per_district"
+        "max_static_draw_calls_per_district",
+        "prefer_baked",
+        "dry_fluid_containers_only"
       ],
       "properties": {
         "door_swing_clearance_radius_m": { "type": "number", "minimum": 1.25 },
@@ -65,9 +68,8 @@
         "small_prop_max_extent_m": { "type": "number", "minimum": 0.8, "maximum": 2.5 },
         "small_prop_shadow_cutoff_m": { "type": "number", "minimum": 10.0, "maximum": 40.0 },
         "max_static_draw_calls_per_district": { "type": "integer", "minimum": 1, "maximum": 5 },
-        "prefer_baked": { "type": "boolean", "default": true },
-        "dry_fluid_containers_only": { "type": "boolean", "default": true },
-        "delay5_baked_only": { "type": "boolean", "default": true },
+        "prefer_baked": { "type": "boolean", "const": true, "description": "Require baked resource coverage for required roles without reordering logical candidates." },
+        "dry_fluid_containers_only": { "type": "boolean", "const": true },
         "integrated_seating_ids": {
           "type": "array",
           "items": { "type": "string", "pattern": "^[a-z0-9_]+$" }
@@ -76,7 +78,7 @@
     },
     "role_pools": {
       "type": "object",
-      "description": "Maps semantic role keys to ordered arrays of verified full_catalog_registry.json entry IDs (baked-first priority).",
+      "description": "Semantic roles use stable authored order and verified full_catalog_registry.json IDs with valid placement bounds. Resource availability does not change logical order.",
       "additionalProperties": {
         "type": "array",
         "minItems": 1,

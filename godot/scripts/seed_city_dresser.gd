@@ -110,7 +110,7 @@ const INTERACTIVE_PROP_SPECS: Dictionary = {
 	"c9_exh_vine_trellis_photo_arch": {"kind": "arch", "label": "藤蔓花廊拱架", "hint": "按 E 穿行花廊"},
 }
 
-# District theme palettes (every entry is a verified non-Delay-5 catalog asset in SEED_WORLD_GROUPS)
+# District theme palettes (every entry is a verified catalog asset in SEED_WORLD_GROUPS)
 const DISTRICT_THEMES: Dictionary = {
 	"Zone A": {
 		"lamps": [

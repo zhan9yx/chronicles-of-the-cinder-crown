@@ -1,8 +1,8 @@
 /**
  * @file tests/packs/fauna/fauna.test.js
  * Unit & contract verification suite for Track C Carbon Subagent C5-05 (`fauna`):
- * `pack_c2_fauna_natural_wildlife` (26 plain natural wildlife species: 18 C2 baseline
- * + 8 C5 high-frequency common ecological species across all 5 size tiers).
+ * `pack_c2_fauna_natural_wildlife` (24 plain natural wildlife species: 18 C2 baseline
+ * + 6 C5 high-frequency common ecological species across all 5 size tiers).
  */
 
 import test from 'node:test';
@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import defaultPack, { pack } from '../../../src/content/packs/fauna/index.js';
+import { pack as familyWildlife } from '../../../src/content/packs/fauna/creature_families_wildlife/index.js';
 import {
   validateAssetPackDescriptor,
   validateNoSmoothPrimitives,
@@ -61,11 +62,9 @@ const ORIGINAL_C2_FAUNA_IDS = [
 
 const NEW_C5_FAUNA_IDS = [
   'c5_fau_riverbank_otter',
-  'c5_fau_woodland_red_fox',
   'c5_fau_cliff_mountain_goat',
   'c5_fau_pond_white_goose',
   'c5_fau_forest_spotted_deer',
-  'c5_fau_thicket_hedgehog',
   'c5_fau_wetland_grey_crane',
   'c5_fau_meadow_brown_hare',
 ];
@@ -110,7 +109,7 @@ function collectJsFilesRecursive(dirPath) {
   return out.sort();
 }
 
-test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and satisfies all 26 fauna contract & plain naming gates', () => {
+test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and satisfies all 24 fauna contract & plain naming gates', () => {
   assert.equal(pack, defaultPack);
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(validation.ok, true, JSON.stringify(validation.errors, null, 2));
@@ -124,7 +123,7 @@ test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and sati
   assert.deepEqual(pack.polityIds, NINE_POLITY_IDS);
   assert.deepEqual(pack.baseClassesUsed, ['NaturalFaunaSizeTierArchetypeBase']);
 
-  assert.equal(pack.entries.length, 26);
+  assert.equal(pack.entries.length, 24);
   assert.deepEqual(
     pack.entries.map((e) => e.id),
     EXPECTED_FAUNA_IDS
@@ -190,6 +189,7 @@ test('all JS source files under src/content/packs/fauna pass auditPackJsSource a
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/content/packs/AssetIdAliases.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -225,16 +225,16 @@ test('all JS source files under src/content/packs/fauna pass auditPackJsSource a
   }
 });
 
-test('registerIntoWorldContentRegistry registers all 26 wildlife species across all 5 ecological size tiers', async () => {
+test('registerIntoWorldContentRegistry registers all 24 wildlife species across all 5 ecological size tiers', async () => {
   const registry = new WorldContentRegistry();
   const regResult = registerIntoWorldContentRegistry(pack, registry);
 
   assert.equal(regResult.packId, 'pack_c2_fauna_natural_wildlife');
   assert.equal(regResult.domain, 'fauna');
-  assert.equal(regResult.registeredCount, 26);
+  assert.equal(regResult.registeredCount, 24);
   assert.deepEqual(regResult.entryIds, EXPECTED_FAUNA_IDS);
-  assert.deepEqual(regResult.byBaseClass, { NaturalFaunaSizeTierArchetypeBase: 26 });
-  assert.equal(registry.naturalFaunaArchetypes.size, 26);
+  assert.deepEqual(regResult.byBaseClass, { NaturalFaunaSizeTierArchetypeBase: 24 });
+  assert.equal(registry.naturalFaunaArchetypes.size, 24);
 
   const countsByTier = {
     tiny_critter: 0,
@@ -259,8 +259,8 @@ test('registerIntoWorldContentRegistry registers all 26 wildlife species across 
   }
 
   assert.deepEqual(countsByTier, {
-    tiny_critter: 6,
-    small_fauna: 7,
+    tiny_critter: 5,
+    small_fauna: 6,
     medium_herd_predator: 7,
     large_beast: 3,
     colossal_megafauna: 3,
@@ -271,7 +271,7 @@ test('registerIntoWorldContentRegistry registers all 26 wildlife species across 
 
   const loadScope = new ResourceScope('test_fauna_pack_load');
   const loaded = await pack.load(loadScope);
-  assert.equal(loaded.instances.length, 26);
+  assert.equal(loaded.instances.length, 24);
   loadScope.dispose();
   assert.equal(loadScope.disposed, true);
 });
@@ -303,8 +303,9 @@ test('ecological behaviors: Boids scatter flee, fox/wolf predation stalk, sparro
   }
 
   // 2. Predator stalk on northern grey wolf & woodland red fox
-  for (const predId of ['c2_fauna_northern_grey_wolf', 'c5_fau_woodland_red_fox']) {
-    const pred = registry.naturalFaunaArchetypes.get(predId);
+  const wolf = registry.naturalFaunaArchetypes.get('c2_fauna_northern_grey_wolf');
+  const fox = familyWildlife.entries.find((entry) => entry.id === 'c4_wildlife_red_fox').createInstance();
+  for (const pred of [wolf, fox]) {
     assert.equal(pred.dietType, 'predator');
     const hunt = pred.evaluateEcologicalBehaviorAt({ hourOfDay: 19, distToThreatM: 45 });
     assert.equal(hunt.behaviorState, 'predator_stalk_and_hunt');
@@ -344,7 +345,7 @@ test('ecological behaviors: Boids scatter flee, fox/wolf predation stalk, sparro
   assert.equal(goose.rigCategory, 'avian');
 });
 
-test('buildVisual(ctx) builds 6-BFS grounded multi-shade anatomical micro-voxel meshes (>= 4 color gradations) within budget for all 26 species and disposes cleanly', () => {
+test('buildVisual(ctx) builds 6-BFS grounded multi-shade anatomical micro-voxel meshes (>= 4 color gradations) within budget for all 24 species and disposes cleanly', () => {
   const scope = new ResourceScope('test_fauna_visuals');
 
   for (const entry of pack.entries) {

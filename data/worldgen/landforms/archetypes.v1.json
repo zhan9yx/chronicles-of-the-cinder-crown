@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "generators": {
+    "impact": {
+      "features": [
+        "crater_floor",
+        "raised_rim",
+        "ejecta"
+      ]
+    },
+    "volcanic": {
+      "features": [
+        "cone",
+        "caldera",
+        "lava_flow"
+      ]
+    },
+    "erosion": {
+      "features": [
+        "canyon",
+        "tributaries",
+        "strata",
+        "mesa"
+      ]
+    },
+    "karst": {
+      "features": [
+        "sinkholes",
+        "towers",
+        "caves"
+      ]
+    },
+    "glacial": {
+      "features": [
+        "trough",
+        "cirque",
+        "moraines"
+      ]
+    },
+    "coastal": {
+      "features": [
+        "sea_cliffs",
+        "headlands",
+        "wave_cut_platform",
+        "reef"
+      ]
+    },
+    "hydrothermal": {
+      "features": [
+        "terraces",
+        "pools",
+        "vents"
+      ]
+    }
+  },
+  "materialProfiles": [
+    "basalt_tuff",
+    "bedded_chalk",
+    "bedded_granite",
+    "black_basalt",
+    "blue_glacier_ice",
+    "calcareous_loam",
+    "columnar_basalt",
+    "coral_limestone",
+    "coral_sand",
+    "crystal_ice",
+    "dark_limestone",
+    "dripstone",
+    "evaporite_silt",
+    "ferric_gravel",
+    "fluorite_limestone",
+    "fulgurite_breccia",
+    "glacial_gravel",
+    "halite_silt",
+    "humic_limestone",
+    "impact_glass",
+    "iron_sandstone",
+    "limestone",
+    "limestone_gravel",
+    "magnetite_schist",
+    "marine_granite",
+    "marine_sandstone",
+    "obsidian_basalt",
+    "obsidian_reef",
+    "ochre_sandstone",
+    "pale_limestone",
+    "peat_limestone",
+    "peat_travertine",
+    "quarry_stone",
+    "red_sandstone",
+    "reef_limestone",
+    "rime_ice",
+    "rime_limestone",
+    "river_granite",
+    "sandstone",
+    "sulfur_travertine",
+    "travertine",
+    "vesicular_basalt",
+    "volcanic_coral",
+    "weathered_granite",
+    "weathered_limestone",
+    "weathered_sandstone"
+  ],
+  "ecologyProfiles": [
+    "abandoned_quarry",
+    "alpine_tundra",
+    "ambush_channel",
+    "arid_steppe",
+    "astral_highland",
+    "astral_ruins",
+    "autumn_maple",
+    "badland_scrub",
+    "cavern_grassland",
+    "cavern_lakeshore",
+    "chalk_meadow",
+    "crystal_cavern",
+    "daylit_cavern",
+    "deep_rift",
+    "dry_river_valley",
+    "freshwater_cove",
+    "frozen_aquifer",
+    "frozen_cavern",
+    "fungal_canopy",
+    "glowworm_cavern",
+    "heather_moor",
+    "ice_shelter",
+    "karst_cavern",
+    "karst_river",
+    "lava_tubes",
+    "lighthouse_coast",
+    "limestone_cavern",
+    "magnetic_valley",
+    "mineral_terrace",
+    "navigator_atoll",
+    "offshore_island",
+    "polar_skerries",
+    "redrock_canyon",
+    "salt_flat",
+    "salvage_cove",
+    "sinkhole_meadow",
+    "spice_atoll",
+    "spore_fen",
+    "spring_fen",
+    "steam_cavern",
+    "sulfur_rift",
+    "tidal_reef_bay",
+    "turtle_cove",
+    "volcanic_highland",
+    "waterfall_gorge",
+    "wind_scoured_plateau",
+    "yardang_scrub"
+  ],
+  "diameterM": [
+    30,
+    1500
+  ],
+  "integrationModes": [
+    "terrain_stamp",
+    "embedded_landmark",
+    "ecology_cluster"
+  ]
+}

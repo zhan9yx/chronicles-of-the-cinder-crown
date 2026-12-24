@@ -10,19 +10,7 @@
     "patch": "Detector precision fixes or non-breaking specification clarifications.",
     "newAssetRule": "latest_required",
     "historicalAssetRule": "recheck_affected_capabilities_only",
-    "reverseDependencyRecheck": true,
-    "banWholeCategoryPermanentExemptions": true,
-    "requireExplicitExemptionMetadata": [
-      "exemptionId",
-      "scopeType",
-      "targetIds",
-      "category",
-      "exemptRuleIds",
-      "reason",
-      "owner",
-      "expiresAt",
-      "exitCondition"
-    ]
+    "reverseDependencyRecheck": true
   },
   "unitsAndCoordinates": {
     "lengthUnit": "meter",
@@ -506,6 +494,36 @@
       "core": "QuadrupedAnatomyCore",
       "status": "approved_frozen",
       "approvedAt": "2026-12-22",
+      "standardId": "creature.quadruped",
+      "flagshipEntries": [
+        {
+          "entryId": "c6_mnt_dapple_saddle_horse",
+          "voxelSizeMeters": 0.014,
+          "withersHeightMeters": 1.568,
+          "bellyToWithersRatio": 0.5,
+          "cannonBoneVoxels": 9,
+          "lod0Vertices": 206744,
+          "lod1Vertices": 58840
+        },
+        {
+          "entryId": "c2_fauna_forest_sika_deer",
+          "voxelSizeMeters": 0.011,
+          "withersHeightMeters": 0.957,
+          "bellyToWithersRatio": 0.529,
+          "cannonBoneVoxels": 7,
+          "lod0Vertices": 115488,
+          "lod1Vertices": 34268
+        },
+        {
+          "entryId": "c2_fauna_highland_wool_sheep",
+          "voxelSizeMeters": 0.011,
+          "withersHeightMeters": 0.792,
+          "bellyToWithersRatio": 0.403,
+          "cannonBoneVoxels": 8,
+          "lod0Vertices": 148148,
+          "lod1Vertices": 40068
+        }
+      ],
       "sourceDocument": "QUADRUPED_ANATOMY_V2_BENCHMARK.md",
       "flagshipEntryIds": [
         "c6_mnt_dapple_saddle_horse",
@@ -518,8 +536,54 @@
       "voxelSizeMeters": 0.01,
       "status": "approved_frozen",
       "approvedAt": "2026-12-22",
-      "sourceDocument": "STEPPE_NOMAD_HUMANOID_PROTOTYPE.md",
+      "standardId": "humanoid.body",
       "flagshipEntryId": "c2_rc_race_steppe_nomad_human",
+      "baseAnatomyMetrics": {
+        "referenceHeightMeters": 1.76,
+        "neckWidthAt146Meters": 0.11,
+        "crotchClearanceMeters": 0.83,
+        "lod0Vertices": 68832,
+        "floatingVoxels": 0
+      },
+      "bodyScaleTiers": [
+        0.88,
+        1.0,
+        1.14
+      ],
+      "sourceDocument": "STEPPE_NOMAD_HUMANOID_PROTOTYPE.md",
+      "outfitPlanMetrics": {
+        "planA": {
+          "planId": "steppe_plan_a_classic_deel",
+          "status": "approved_frozen",
+          "lod0Vertices": 118808,
+          "distinctColors": 185,
+          "floatingVoxels": 0,
+          "modularPartIds": [
+            "steppe_deel_inner",
+            "steppe_deel_outer",
+            "steppe_deel_belt",
+            "steppe_deel_boots",
+            "steppe_fur_felt_hat",
+            "steppe_deel_accessories"
+          ]
+        },
+        "planB": {
+          "planId": "steppe_plan_b_falconer_light_armor",
+          "status": "approved_frozen",
+          "lod0Vertices": 130096,
+          "distinctColors": 228,
+          "floatingVoxels": 0,
+          "modularPartIds": [
+            "steppe_falconer_inner",
+            "steppe_falconer_breeches",
+            "steppe_falconer_vest",
+            "steppe_falconer_cap",
+            "steppe_falconer_halfcape",
+            "steppe_falconer_bracers",
+            "steppe_falconer_boots"
+          ]
+        }
+      },
       "approvedOutfitPlans": [
         "steppe_plan_a_classic_deel",
         "steppe_plan_b_falconer_light_armor"

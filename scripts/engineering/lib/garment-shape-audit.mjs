@@ -1,9 +1,9 @@
 /**
  * @file scripts/engineering/lib/garment-shape-audit.mjs
- * Brutal Anti-Clone, Topology, Silhouette, Opt-2 Split Skirt & Opt-3 XPBD Cloth
+ * Anti-clone, topology, silhouette, Opt-2 split skirt, and Opt-3 XPBD cloth
  * Auditor for Wearable Garments and Modular Hair (WP-AC07).
  *
- * Hard-blocks every live rejection cheat observed in Wave-8B Session 5:
+ * Checks the measured garment geometry and descriptor:
  *   1. Color-blind exact 3D occupancy SHA-256 (>= 90% unique per wave, 100% unique
  *      across global delivery -- zero cross-wave duplicates, zero two-color identical meshes).
  *   2. Coarse 6x6x6 normalized occupancy cosine similarity (<= 0.985, blocking
@@ -26,6 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import slotMapping from '../../../data/characters/slot_mapping.json' with { type: 'json' };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -165,24 +166,7 @@ export const FORBIDDEN_GARMENT_MATERIALS = Object.freeze([
   'thatch',
 ]);
 
-export const MISFILED_WAVE8B_HAIR_IDS = Object.freeze([
-  'c6_rc_hair_fluffy_curled_bun',
-  'c6_rc_hair_high_ponytail',
-  'c6_rc_hair_shoulder_long',
-  'c6_rc_hair_sidepart_fringe',
-  'c6_rc_hair_twin_braids',
-  'c6_rc_hair_wavy_short',
-  'c6_rc_hair_wolftail_shag',
-  'c6_rc_hair_woodpin_updo',
-  'c7_cloth_hair_braided_silk_plait',
-  'c7_cloth_hair_choppy_bangs_long',
-  'c7_cloth_hair_high_long_ponytail',
-  'c7_cloth_hair_high_swordsman_topknot',
-  'c7_cloth_hair_shoulder_twin_braids',
-  'c7_cloth_hair_straight_back_long',
-  'c7_cloth_hair_twin_loop_ear_plaits',
-  'c7_cloth_hair_wavy_flowing_locks',
-]);
+const LEGACY_HEADWEAR_HAIR_IDS = new Set(slotMapping.hairVsHeadwearPolicy.misfiledWave8bHairIds);
 
 export const DEFAULT_AUDIT_THRESHOLDS = Object.freeze({
   minWaveUniqueShapeRatio: 0.9,
@@ -228,11 +212,6 @@ const PRESERVED_API_IDENTIFIERS = new Set([
   'grid', 'paint', 'strand', 'finish', 'set', 'box', 'clear', 'ellipsoid',
   'sculptTaperedSpine', 'loftYM', 'capsuleM', 'polyCapsuleM', 'drapeSurfaceM',
   'buildVisual', 'build', 'inspectGrid', 'isSolid', 'inBounds',
-]);
-
-const LEGACY_CLOAK_COAT_EXEMPT_IDS = new Set([
-  'c4_cw_garment_oilcloth_gear_pocket_coat',
-  'c7_wzone_fish_tungoil_slicker',
 ]);
 
 const DEFAULT_GARMENTS_STANDARD_PATH = path.join(
@@ -848,7 +827,7 @@ export function computeJaccardSimilarity(setA, setB) {
 }
 
 /**
- * Single-file detector for embedded Wave-8B-style `if (style === '...')` or
+ * Single-file detector for embedded `if (style === '...')` or
  * `if (ornament === '...')` uber-template macro ladders inside a standalone file.
  */
 export function detectUberTemplateBranches(sourceCode, maxAllowedBranches = 4) {
@@ -1013,7 +992,7 @@ function isHairDescriptor(descriptor) {
   if (descriptor.standardId === 'component.hair') return true;
   if (Array.isArray(descriptor.mountSlots) && descriptor.mountSlots.includes('hair')) return true;
   const id = descriptor.entryId || descriptor.id || descriptor.garmentMeta?.id || '';
-  if (MISFILED_WAVE8B_HAIR_IDS.includes(id)) return true;
+  if (LEGACY_HEADWEAR_HAIR_IDS.has(id)) return true;
   if (descriptor.archetypeKey === 'A02_HAIR') return true;
   return false;
 }
@@ -1041,18 +1020,9 @@ function isPairedSlotAllowed(descriptor) {
 export function detectWrongSlotJacket(occ, descriptor) {
   if (!occ || occ.count === 0) return { isWrongSlotJacket: false, metrics: null };
   const hostSlot = descriptor?.hostSlot || descriptor?.garmentMeta?.slot;
-  const entryId = descriptor?.entryId || descriptor?.id || descriptor?.garmentMeta?.id || '';
-  const exemptedRules = new Set(Array.isArray(descriptor?.exemptedRuleIds) ? descriptor.exemptedRuleIds : []);
 
   if (hostSlot === 'upper_outfit') {
     return { isWrongSlotJacket: false, metrics: null };
-  }
-  if (
-    hostSlot === 'cloak_backpiece' &&
-    (LEGACY_CLOAK_COAT_EXEMPT_IDS.has(entryId) ||
-      exemptedRules.has('GARMENT.HOST_SLOT_SILHOUETTE_STRICT_CORRESPONDENCE'))
-  ) {
-    return { isWrongSlotJacket: false, metrics: { exemptedLegacyAlias: true } };
   }
 
   const { minX, maxX, minY, maxY, dx, dy } = occ.bbox;

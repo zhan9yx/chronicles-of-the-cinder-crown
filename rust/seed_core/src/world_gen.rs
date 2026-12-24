@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 #[path = "world_atlas.rs"]
 pub mod atlas;
+pub mod landforms;
 
 /// Canonical water surface elevation in M1 integer voxel coordinates.
 pub const WATER_LEVEL_Y: i32 = 4;

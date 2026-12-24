@@ -1,6 +1,8 @@
 // Migration records for measured legacy rigs. These are visual
 // observations in bone-local metres, never a species lookup or ride policy.
 // Replace a record with the author's motionFit when the rig is re-sculpted.
+import { resolveCanonicalAssetId } from '../content/packs/AssetIdAliases.js';
+
 const frame = {up:[0,1,0],forward:[0,0,1]};
 const anchor = (id,bone,at) => ({id,bone,at,...frame});
 const records = {
@@ -46,7 +48,7 @@ const records = {
 // Compatibility only. New creatures name their response in motionProfile.
 // Exact visual IDs keep a similar name from opting a different rig in.
 const hearing = new Map([
-  ['deer',['c5_fau_forest_spotted_deer','c2_fauna_forest_sika_deer','c10_amb_forest_sika_deer','c4_wildlife_deer']],
+  ['deer',['c5_fau_forest_spotted_deer','c2_fauna_forest_sika_deer','c4_wildlife_deer']],
   ['hare',['c5_fau_meadow_brown_hare','c2_fauna_meadow_grey_hare','c10_amb_thicket_grey_hare',
     'c8_rnch_short_ear_meadow_rabbit','c4_wildlife_hare']],
   ['hound',['cfam_hound_domestic_companion','c2_pet_border_shepherd_dog','c2_pet_golden_retriever_hound',
@@ -67,7 +69,7 @@ export function reviewedMotionTraits(id,joints) {
     return {coffer:true};
   if (id==='c5_fau_forest_spotted_deer' && origin('head',0,53,23) && origin('pelvis',0,33,-15))
     return {hearing:'deer',browseAt:[0,.06,.45]};
-  return {hearing:hearing.get(id)};
+  return {hearing:hearing.get(resolveCanonicalAssetId(id))};
 }
 
 export function reviewedMotionFit(id,joints,step) {

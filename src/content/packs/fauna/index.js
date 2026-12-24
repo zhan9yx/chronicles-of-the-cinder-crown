@@ -1,8 +1,8 @@
 /**
  * @file src/content/packs/fauna/index.js
  * Track C Carbon Subagent C5-05 (`fauna`) isolated asset pack:
- * `pack_c2_fauna_natural_wildlife` — 26 grounded plain natural wildlife species
- * (18 C2 baseline + 8 C5 high-frequency common ecological species) spanning all
+ * `pack_c2_fauna_natural_wildlife` — 24 grounded plain natural wildlife species
+ * (18 C2 baseline + 6 C5 high-frequency common ecological species) spanning all
  * 5 size tiers (`tiny_critter`, `small_fauna`, `medium_herd_predator`,
  * `large_beast`, `colossal_megafauna`).
  */
@@ -21,6 +21,7 @@ import { buildNaturalFaunaVisual } from './voxelFaunaMesher.js';
 import { upgradeC2FaunaPart1Entry } from './mastercraftPart1.js';
 import { upgradeC2FaunaPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../phase2Wire.js';
+import { isRetiredAssetId } from '../AssetIdAliases.js';
 import * as _p2Mod0 from './b6_p2_bramble_wild_boar.js';
 import * as _p2Mod1 from './b6_p2_coastal_humpback_whale.js';
 import * as _p2Mod2 from './b6_p2_forest_sika_deer.js';
@@ -44,9 +45,7 @@ import * as _p2Mod19 from './b6_p2_forest_spotted_deer.js';
 import * as _p2Mod20 from './b6_p2_meadow_brown_hare.js';
 import * as _p2Mod21 from './b6_p2_pond_white_goose.js';
 import * as _p2Mod22 from './b6_p2_riverbank_otter.js';
-import * as _p2Mod23 from './b6_p2_c5_thicket_hedgehog.js';
 import * as _p2Mod24 from './b6_p2_wetland_grey_crane.js';
-import * as _p2Mod25 from './b6_p2_woodland_red_fox.js';
 
 const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -129,7 +128,7 @@ function createFaunaAssetEntry(spec) {
 }
 
 const ENTRIES = Object.freeze(
-  FAUNA_SPECIES_SPECS.map((spec) =>
+  FAUNA_SPECIES_SPECS.filter((spec) => !isRetiredAssetId(spec.id)).map((spec) =>
     upgradeC2FaunaPart2Entry(upgradeC2FaunaPart1Entry(createFaunaAssetEntry(spec)))
   )
 );
@@ -202,9 +201,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c5_fau_meadow_brown_hare: Object.freeze({ mod: _p2Mod20, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.108, y: 0.0, z: -0.264 }), max: Object.freeze({ x: 0.108, y: 0.536, z: 0.264 }) }) }),
   c5_fau_pond_white_goose: Object.freeze({ mod: _p2Mod21, creature: true, vs: 0.012, bounds: Object.freeze({ min: Object.freeze({ x: -0.606, y: 0.0, z: -0.426 }), max: Object.freeze({ x: 0.606, y: 0.744, z: 0.426 }) }) }),
   c5_fau_riverbank_otter: Object.freeze({ mod: _p2Mod22, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.105, y: 0.0, z: -0.515 }), max: Object.freeze({ x: 0.105, y: 0.26, z: 0.515 }) }) }),
-  c5_fau_thicket_hedgehog: Object.freeze({ mod: _p2Mod23, creature: true, vs: 0.006, bounds: Object.freeze({ min: Object.freeze({ x: -0.093, y: 0.0, z: -0.186 }), max: Object.freeze({ x: 0.093, y: 0.192, z: 0.186 }) }) }),
   c5_fau_wetland_grey_crane: Object.freeze({ mod: _p2Mod24, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.726, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.726, y: 1.332, z: 0.48 }) }) }),
-  c5_fau_woodland_red_fox: Object.freeze({ mod: _p2Mod25, creature: true, vs: 0.012, bounds: Object.freeze({ min: Object.freeze({ x: -0.114, y: 0.0, z: -0.588 }), max: Object.freeze({ x: 0.114, y: 0.588, z: 0.588 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
