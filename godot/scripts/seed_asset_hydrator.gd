@@ -102,6 +102,23 @@ var _character_v2_hydrated_count: int = 0
 var _released_hierarchy_count: int = 0
 var _released_material_count: int = 0
 
+# M2-10 async hydration queue (see "Async Streaming Hydration" below).
+const DEFAULT_MAX_LOADS_PER_FRAME: int = 2
+const DEFAULT_FRAME_BUDGET_MS: float = 4.0
+const DEFAULT_MAX_INSTANCES_PER_FRAME: int = 64
+const MAX_HYDRATION_WARNINGS: int = 64
+var _hydration_queue: Array[Dictionary] = []
+var _hydration_queue_dirty: bool = false
+var _hydration_results: Dictionary = {}
+var _hydration_next_ticket: int = 1
+var _hydration_pump_index: int = 0
+var _hydration_cfg: Dictionary = {
+	"max_loads_per_frame": DEFAULT_MAX_LOADS_PER_FRAME,
+	"frame_budget_ms": DEFAULT_FRAME_BUDGET_MS,
+	"max_instances_per_frame": DEFAULT_MAX_INSTANCES_PER_FRAME,
+}
+var _hydration_stats: Dictionary = _fresh_hydration_stats()
+var _lru_last_pump: Dictionary = {}
 
 static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) -> Dictionary:
 	var clean_path: String = path.strip_edges()
@@ -476,6 +493,9 @@ func clear_cache() -> void:
 	_character_v2_hydrated_count = 0
 	_released_hierarchy_count = 0
 	_released_material_count = 0
+	# Queued async requests survive; their resources simply reload.
+	_hydration_stats = _fresh_hydration_stats()
+	_lru_last_pump.clear()
 
 
 func get_voxel_shader_for_pass(pass_mode: String = "opaque") -> Shader:
@@ -3668,3 +3688,335 @@ func get_fallback_audit() -> Dictionary:
 		"released_material_count": _released_material_count,
 		"counts": _hydration_counts.duplicate(true),
 	}
+
+
+# =============================================================================
+# Async Streaming Hydration (M2-10)
+# =============================================================================
+#
+# `enqueue_hydration()` records a request and returns a ticket. Each frame the
+# owner calls `pump_hydration_budget()`, which mounts requests in priority
+# order (critical, hero, then nearest) until the frame budget, the per-frame
+# load cap or the per-frame instance cap is reached. Requests that share one
+# GLB are deduplicated: the first decodes it into the LRU PackedScene cache
+# and every other request instantiates from that cache (sharing the cached
+# PackedScene and the static material cache). A request whose GLB is missing
+# on disk is resolved through `SeedWorldAssetPool.resolve_missing_asset_fallback`
+# (next highest-HRW runtime-resolvable asset with the same semantic role and
+# size class) and recorded in telemetry; without one it mounts the visible
+# proxy fallback, never an empty node. All synchronous APIs are unchanged.
+
+static func _fresh_hydration_stats() -> Dictionary:
+	return {
+		"enqueued": 0,
+		"completed": 0,
+		"failed": 0,
+		"cancelled": 0,
+		"parent_freed": 0,
+		"unique_loads": 0,
+		"deduplicated_requests": 0,
+		"instances": 0,
+		"pumps": 0,
+		"last_pump_ms": 0.0,
+		"max_pump_ms": 0.0,
+		"budget_overruns": 0,
+		"deferred_by_load_cap": 0,
+		"missing_glb_substituted": 0,
+		"missing_glb_proxy": 0,
+		"unused_evictions": 0,
+		"warnings": [],
+	}
+
+
+## Configure the per-frame budget. Keys: `max_loads_per_frame` (unique GLB
+## decodes), `frame_budget_ms`, `max_instances_per_frame`.
+func configure_hydration_budget(cfg: Dictionary) -> Dictionary:
+	if cfg.has("max_loads_per_frame"):
+		_hydration_cfg["max_loads_per_frame"] = maxi(1, int(cfg.max_loads_per_frame))
+	if cfg.has("frame_budget_ms"):
+		_hydration_cfg["frame_budget_ms"] = maxf(0.0, float(cfg.frame_budget_ms))
+	if cfg.has("max_instances_per_frame"):
+		_hydration_cfg["max_instances_per_frame"] = maxi(1, int(cfg.max_instances_per_frame))
+	return _hydration_cfg.duplicate()
+
+
+static func _hydration_priority(priority: Variant) -> Dictionary:
+	if priority is Dictionary:
+		return {
+			"critical": bool(priority.get("critical", false)),
+			"hero": bool(priority.get("hero", false)),
+			"distance_m": maxf(0.0, float(priority.get("distance_m", 0.0))),
+		}
+	if priority is float or priority is int:
+		return {"critical": false, "hero": false, "distance_m": maxf(0.0, float(priority))}
+	return {"critical": false, "hero": false, "distance_m": 0.0}
+
+
+## Queue one hydration. Returns a positive ticket, or 0 when the ID is empty
+## or names a non-world route (recorded as a failed result under ticket 0).
+func enqueue_hydration(
+	entry_id: String,
+	parent: Node3D,
+	xform: Transform3D = Transform3D.IDENTITY,
+	opts: Dictionary = {},
+	priority: Variant = null
+) -> int:
+	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
+	if clean_id.is_empty():
+		return 0
+	_ensure_manifests_and_registry_loaded(false)
+	var plan := _plan_hydration_request(clean_id, opts)
+	if plan.has("excluded_route"):
+		_record_hydration_warning("not_world_mesh", clean_id, str(plan.excluded_route))
+		_hydration_stats.failed += 1
+		return 0
+	var ticket := _hydration_next_ticket
+	_hydration_next_ticket += 1
+	var glb_path: String = plan.glb_path
+	var shared := false
+	if not glb_path.is_empty():
+		shared = _lru_scene_cache.has(glb_path)
+		for queued: Dictionary in _hydration_queue:
+			if queued.glb_path == glb_path:
+				shared = true
+				break
+	if shared:
+		_hydration_stats.deduplicated_requests += 1
+	_hydration_queue.append({
+		"ticket": ticket,
+		"entry_id": clean_id,
+		"target_id": plan.target_id,
+		"glb_path": glb_path,
+		"substituted": plan.substituted,
+		"warning": plan.warning,
+		"parent": parent,
+		"has_parent": parent != null,
+		"xform": xform,
+		"opts": opts.duplicate(true),
+		"priority": _hydration_priority(priority),
+	})
+	_hydration_queue_dirty = true
+	_hydration_stats.enqueued += 1
+	return ticket
+
+
+## Resolve the GLB a request will mount, applying the deterministic
+## missing-asset substitution from the world pool.
+func _plan_hydration_request(clean_id: String, opts: Dictionary) -> Dictionary:
+	var resolved := _resolve_asset_paths(clean_id, opts, false)
+	if resolved.has("excluded_route"):
+		return resolved
+	var plan := {"target_id": clean_id, "glb_path": str(resolved.get("glb_path", "")), "substituted": false,
+		"warning": ""}
+	if not plan.glb_path.is_empty() or not bool(opts.get("allow_missing_substitution", true)):
+		return plan
+	var fallback := _world_pool.resolve_missing_asset_fallback(clean_id, opts.get("slot_query", {}),
+		int(opts.get("world_seed", 0)), str(opts.get("slot_key", "")))
+	var realized := str(fallback.get("realized_id", ""))
+	if not realized.is_empty() and realized != clean_id:
+		var sub := _resolve_asset_paths(realized, {}, false)
+		if not sub.has("excluded_route") and not str(sub.get("glb_path", "")).is_empty():
+			plan.target_id = realized
+			plan.glb_path = str(sub.glb_path)
+			plan.substituted = true
+			plan.warning = str(fallback.get("warning", WorldPool.WARN_SUBSTITUTED))
+			return plan
+	plan.warning = WorldPool.WARN_UNRESOLVED
+	return plan
+
+
+func _sort_hydration_queue() -> void:
+	if not _hydration_queue_dirty:
+		return
+	_hydration_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Dictionary = a.priority
+		var pb: Dictionary = b.priority
+		if pa.critical != pb.critical:
+			return pa.critical
+		if pa.hero != pb.hero:
+			return pa.hero
+		if pa.distance_m != pb.distance_m:
+			return pa.distance_m < pb.distance_m
+		return a.ticket < b.ticket)
+	_hydration_queue_dirty = false
+
+
+## Mount queued requests within the frame budget. `budget_ms < 0` uses the
+## configured `frame_budget_ms`. At least one request is processed per pump
+## so a tiny budget can never stall the queue.
+func pump_hydration_budget(budget_ms: float = -1.0) -> Dictionary:
+	var started_us := Time.get_ticks_usec()
+	var budget_us := int((budget_ms if budget_ms >= 0.0 else float(_hydration_cfg.frame_budget_ms)) * 1000.0)
+	var max_loads: int = _hydration_cfg.max_loads_per_frame
+	var max_instances: int = _hydration_cfg.max_instances_per_frame
+	_hydration_pump_index += 1
+	_hydration_stats.pumps += 1
+	_sort_hydration_queue()
+	var loads := 0
+	var processed := 0
+	var completed: Array[int] = []
+	var remaining: Array[Dictionary] = []
+	var stopped := false
+	for request: Dictionary in _hydration_queue:
+		if stopped:
+			remaining.append(request)
+			continue
+		if processed > 0 and (Time.get_ticks_usec() - started_us >= budget_us or processed >= max_instances):
+			stopped = true
+			remaining.append(request)
+			continue
+		var glb_path: String = request.glb_path
+		var needs_load := not glb_path.is_empty() and not _lru_scene_cache.has(glb_path)
+		if needs_load and loads >= max_loads:
+			_hydration_stats.deferred_by_load_cap += 1
+			remaining.append(request)
+			continue
+		var parent: Node3D = null
+		if request.has_parent:
+			var raw_parent: Variant = request.parent
+			if not is_instance_valid(raw_parent):
+				_hydration_stats.parent_freed += 1
+				_hydration_stats.failed += 1
+				_hydration_results[request.ticket] = {"ok": false, "error": "parent_freed", "ticket": request.ticket,
+					"entry_id": request.entry_id, "node": null}
+				completed.append(request.ticket)
+				continue
+			parent = raw_parent as Node3D
+		if needs_load:
+			loads += 1
+			_hydration_stats.unique_loads += 1
+		var result := _hydrate_request(request, parent)
+		processed += 1
+		if not glb_path.is_empty():
+			_lru_last_pump[glb_path] = _hydration_pump_index
+		_hydration_results[request.ticket] = result
+		completed.append(request.ticket)
+	_hydration_queue = remaining
+	var elapsed_ms := float(Time.get_ticks_usec() - started_us) / 1000.0
+	_hydration_stats.last_pump_ms = elapsed_ms
+	_hydration_stats.max_pump_ms = maxf(float(_hydration_stats.max_pump_ms), elapsed_ms)
+	if processed > 1 and elapsed_ms * 1000.0 > float(budget_us) * 1.5 + 2000.0:
+		_hydration_stats.budget_overruns += 1
+	return {
+		"processed": processed,
+		"loads": loads,
+		"completed": completed,
+		"remaining": _hydration_queue.size(),
+		"elapsed_ms": elapsed_ms,
+	}
+
+
+func _hydrate_request(request: Dictionary, parent: Node3D) -> Dictionary:
+	var opts: Dictionary = request.opts.duplicate(true)
+	var target_id: String = request.target_id
+	if request.substituted:
+		# The substitute mounts its own catalog GLB, never the requested override.
+		opts.erase("glb_path")
+		opts.erase("meta_path")
+		if not opts.has("node_name"):
+			opts["node_name"] = request.entry_id
+	var result := hydrate_asset(target_id, parent, request.xform, opts)
+	result["ticket"] = request.ticket
+	result["requested_entry_id"] = request.entry_id
+	result["substituted"] = request.substituted
+	result["missing_asset_warning"] = request.warning
+	var node: Node3D = result.get("node", null) as Node3D
+	if node == null:
+		_hydration_stats.failed += 1
+		return result
+	_hydration_stats.completed += 1
+	_hydration_stats.instances += 1
+	node.set_meta("hydration_ticket", request.ticket)
+	if request.substituted:
+		_hydration_stats.missing_glb_substituted += 1
+		node.set_meta("requested_entry_id", request.entry_id)
+		node.set_meta("substituted_entry_id", target_id)
+		_record_hydration_warning(str(request.warning), request.entry_id, target_id)
+	elif str(result.get("hydrated_from", "")) == "fallback":
+		_hydration_stats.missing_glb_proxy += 1
+		_record_hydration_warning(WorldPool.WARN_UNRESOLVED, request.entry_id, "proxy")
+	return result
+
+
+func _record_hydration_warning(code: String, entry_id: String, detail: String) -> void:
+	var warnings: Array = _hydration_stats.warnings
+	if warnings.size() < MAX_HYDRATION_WARNINGS:
+		warnings.append({"code": code, "entry_id": entry_id, "detail": detail})
+
+
+func has_pending_hydration() -> bool:
+	return not _hydration_queue.is_empty()
+
+
+func pending_hydration_count() -> int:
+	return _hydration_queue.size()
+
+
+func get_hydration_result(ticket: int) -> Dictionary:
+	return _hydration_results.get(ticket, {})
+
+
+## Remove and return one finished result (the caller owns its node).
+func take_hydration_result(ticket: int) -> Dictionary:
+	var result: Dictionary = _hydration_results.get(ticket, {})
+	_hydration_results.erase(ticket)
+	return result
+
+
+## Drain every finished result in ticket order.
+func take_completed_hydrations() -> Array[Dictionary]:
+	var tickets: Array = _hydration_results.keys()
+	tickets.sort()
+	var out: Array[Dictionary] = []
+	for ticket: int in tickets:
+		out.append(_hydration_results[ticket])
+	_hydration_results.clear()
+	return out
+
+
+func cancel_hydration(ticket: int) -> bool:
+	for i: int in _hydration_queue.size():
+		if _hydration_queue[i].ticket == ticket:
+			_hydration_queue.remove_at(i)
+			_hydration_stats.cancelled += 1
+			return true
+	return false
+
+
+## Evict cached PackedScenes that no queued request needs, least recently
+## used first, until at most `target_entries` remain (default: none).
+## `min_idle_pumps` keeps scenes used by the last N pumps resident.
+func evict_unused_cache(target_entries: int = 0, min_idle_pumps: int = 0) -> int:
+	var protected := {}
+	for request: Dictionary in _hydration_queue:
+		if not str(request.glb_path).is_empty():
+			protected[request.glb_path] = true
+	var evicted := 0
+	var order: Array[String] = _lru_order.duplicate()
+	for key: String in order:
+		if _lru_order.size() <= maxi(0, target_entries):
+			break
+		if protected.has(key):
+			continue
+		if min_idle_pumps > 0 and _hydration_pump_index - int(_lru_last_pump.get(key, -min_idle_pumps)) < min_idle_pumps:
+			continue
+		_lru_order.erase(key)
+		_evict_lru_key(key)
+		_lru_last_pump.erase(key)
+		evicted += 1
+	_evictions += evicted
+	_hydration_stats.unused_evictions += evicted
+	return evicted
+
+
+func get_hydration_telemetry() -> Dictionary:
+	var stats := _hydration_stats.duplicate(true)
+	stats["queued"] = _hydration_queue.size()
+	stats["results_pending_pickup"] = _hydration_results.size()
+	stats["cache_size"] = _lru_order.size()
+	stats["lru_capacity"] = _lru_capacity
+	stats["cache_hits"] = _cache_hits
+	stats["cache_misses"] = _cache_misses
+	stats["evictions"] = _evictions
+	stats["config"] = _hydration_cfg.duplicate()
+	return stats
