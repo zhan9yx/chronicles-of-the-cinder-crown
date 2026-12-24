@@ -7,6 +7,19 @@ const ENTER_M := [460.0, 155.0]
 const LEAVE_M := [548.0, 220.0]
 const TIER_LODS := {"low": 2, "medium": 1, "high": 0, "ultra": 0}
 const MAX_PROBES_PER_STEP := 48
+# Ecology band layers planned per patch layer. Patch layer 0 frames distant
+# silhouettes; patch layer 1 holds the dense ground layers near the player and
+# replays the canopy only to keep shrubs out of the trunks.
+const BAND_LAYERS := [[Plan.Layer.CANOPY, Plan.Layer.LITHIC, Plan.Layer.LOCAL_DETAIL],
+	[Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER, Plan.Layer.AGRARIAN]]
+# Species clump size per band layer, so neighbours share a palette.
+const CLUMP_M := [32.0, 32.0, 16.0, 64.0, 32.0, 64.0]
+const TRUNK_M := 0.9
+const RARITY_WEIGHT := {"unique": 1, "rare": 2, "uncommon": 4, "common": 8}
+# Rows that feed the band layers. Embedded natural landmarks keep the knoll
+# route below; terrain stamps and landform generators never enter.
+const BAND_ROUTES := [["flora", "ecology_cluster", ""], ["biome_wonder", "ecology_cluster", "vegetation_cluster"],
+	["biome_wonder", "embedded_landmark", "field_boundary"], ["prop", "socket", "natural_landmark"]]
 
 var _host: Node3D
 var _root: Node3D
@@ -26,6 +39,127 @@ var _focus: Vector2
 var _tier := ""
 var _revision := -1
 var _missing: Dictionary = {}
+var _band_rows: Dictionary = {}
+var _band_entries: Dictionary = {}
+var _band_palettes: Dictionary = {}
+var _band_missing: Dictionary = {}
+var _detail_ids: Dictionary = {}
+var _layer_live := [false, false]
+var _lattices: Dictionary = {}
+var _source := EcoSource.new()
+var _telemetry: Dictionary = {}
+
+
+## Terrain and clearance facts for the band planner, read from the streamed
+## ground sampler, the blended climate layout and the regional atlas.
+class EcoSource extends RefCounted:
+	const ROAD_CELL_M := 64.0
+	const ROAD_REACH_M := 16.0
+	var sample: Callable
+	var outside: Callable
+	var layout: RefCounted
+	var roads: Dictionary = {}
+	var rivers: Dictionary = {}
+	var settlements: Array[Dictionary] = []
+	var cache: Dictionary = {}
+
+	func configure(atlas: Dictionary, seed_value: int, climate_layout: RefCounted, outside_test: Callable) -> void:
+		layout = climate_layout
+		outside = outside_test
+		roads = _index_lines(atlas.get("roads", []))
+		rivers = _index_lines(atlas.get("rivers", []))
+		settlements.clear()
+		cache.clear()
+		for site: Dictionary in atlas.get("sites", []):
+			if not site.get("kind") in ["town", "capital"]:
+				continue
+			var center := Vector2(float(site.x), float(site.z))
+			# Parcels square up with the nearest approach road.
+			var axis := Vector2.RIGHT.rotated(TAU * Plan.eco_unit(seed_value, str(site.id).hash(), 0, 71))
+			var best := 400.0
+			for road: Dictionary in atlas.get("roads", []):
+				for i in range(1, road.points.size()):
+					var a := Vector2(road.points[i - 1][0], road.points[i - 1][1])
+					var b := Vector2(road.points[i][0], road.points[i][1])
+					var d := Geometry2D.get_closest_point_to_segment(center, a, b).distance_to(center)
+					if d < best and a.distance_to(b) > 0.01:
+						best = d
+						axis = a.direction_to(b)
+			if axis.x < 0.0 or (axis.x == 0.0 and axis.y < 0.0):
+				axis = -axis
+			settlements.append({"center": center, "radius": float(site.get("radius_m", 60.0)),
+				"kind": Plan.Settlement.CAPITAL if site.kind == "capital" else Plan.Settlement.TOWN,
+				"key": str(site.id).hash() & 0xffff, "axis": axis})
+
+	func _index_lines(lines: Array) -> Dictionary:
+		var cells := {}
+		for line: Dictionary in lines:
+			var half := 0.5 * float(line.get("width_m", 4.0))
+			for i in range(1, line.points.size()):
+				var a := Vector2(line.points[i - 1][0], line.points[i - 1][1])
+				var b := Vector2(line.points[i][0], line.points[i][1])
+				var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (half + ROAD_REACH_M)) / ROAD_CELL_M
+				var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (half + ROAD_REACH_M)) / ROAD_CELL_M
+				for z in range(floori(lo.y), floori(hi.y) + 1):
+					for x in range(floori(lo.x), floori(hi.x) + 1):
+						var key := Vector2i(x, z)
+						if not cells.has(key):
+							cells[key] = []
+						cells[key].append([a, b, half])
+		return cells
+
+	func _clearance(cells: Dictionary, point: Vector2) -> float:
+		var best := Plan.ECO_FAR_M
+		for segment: Array in cells.get(Vector2i((point / ROAD_CELL_M).floor()), []):
+			var d := Geometry2D.get_closest_point_to_segment(point, segment[0], segment[1]).distance_to(point)
+			best = minf(best, d - float(segment[2]))
+		return best
+
+	func terrain(_seed_value: int, x: float, z: float) -> Dictionary:
+		var key := Vector2(x, z)
+		if cache.has(key):
+			return cache[key]
+		var point := Vector2(x, z)
+		var ground: Dictionary = sample.call(x, z)
+		if ground.get("pending", false):
+			return {"pending": true}
+		if not is_finite(float(ground.get("height_m", NAN))):
+			ground = ground.duplicate()
+			ground.height_m = 0.0
+		if not is_finite(float(ground.get("water_surface_y_m", NAN))):
+			ground = ground.duplicate()
+			ground.water_surface_y_m = -1000.0
+		var site := Plan.eco_runtime_site(point, ground, layout.weights_at(point), Layout.BIOMES, {}, 0.0)
+		# Only lattice nodes are shared between chunks; slot probes are unique.
+		if fmod(x, Plan.ECO_LATTICE_M) == 0.0 and fmod(z, Plan.ECO_LATTICE_M) == 0.0:
+			if cache.size() > 60000:
+				cache.clear()
+			cache[key] = site
+		return site
+
+	func context(_seed_value: int, x: float, z: float) -> Dictionary:
+		var point := Vector2(x, z)
+		var result := Plan.eco_remote_context()
+		result.paved = not outside.call(point)
+		result.road = _clearance(roads, point)
+		result.water = _clearance(rivers, point)
+		var best := Plan.ECO_FAR_M
+		for site: Dictionary in settlements:
+			var clearance: float = point.distance_to(site.center) - float(site.radius)
+			if clearance < best:
+				best = clearance
+				result.settlement = clearance
+				result.settlement_kind = site.kind
+				result.sx = site.center.x
+				result.sz = site.center.y
+				result.settlement_key = site.key
+				result.axis_x = site.axis.x
+				result.axis_z = site.axis.y
+		return result
+
+
+func _init() -> void:
+	_reset_telemetry()
 
 
 func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCounted,
@@ -39,11 +173,19 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 	_outside = outside
 	_blocked = blocked
 	_layout.configure(atlas, seed_value, climate if climate.is_valid() else ground)
+	_source.configure(atlas, seed_value, _layout, outside)
 	_parts.clear()
 	_groups = [[], []]
 	_plantings.clear()
 	_missing.clear()
+	_band_missing.clear()
+	_band_rows.clear()
+	_band_entries.clear()
+	_band_palettes.clear()
+	_detail_ids.clear()
+	_lattices.clear()
 	_towns.clear()
+	_reset_telemetry()
 	for site: Dictionary in atlas.get("sites", []):
 		if site.kind == "town":
 			_towns.append(Vector2(site.x, site.z))
@@ -54,23 +196,41 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 			_plantings[key] = []
 		_plantings[key].append(planting)
 	_read_world_pool()
+	_read_band_pool()
+	for layer in 2:
+		_layer_live[layer] = not _groups[layer].is_empty()
+		for band: int in BAND_LAYERS[layer]:
+			# The canopy replay of patch layer 1 never draws by itself.
+			if _band_rows.has(band) and not (layer == 1 and band == Plan.Layer.CANOPY):
+				_layer_live[layer] = true
+
+
+func _reset_telemetry() -> void:
+	_telemetry = {"placed_by_layer": [0, 0, 0, 0, 0, 0], "slots_by_layer": [0, 0, 0, 0, 0, 0], "bands": {},
+		"habitats": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
+			"floating": 0, "wet": 0, "plan_floating": 0, "plan_slope": 0, "plan_wet": 0},
+		"chunks_planned": 0, "max_base_gap_m": -INF, "max_slope_deg": 0.0, "macro_rows_rejected": 0,
+		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "patches_unloaded": 0}
 
 
 func _read_world_pool() -> void:
 	if _hydrator == null or not _hydrator.has_method("get_formal_asset_metadata"):
 		return
 	var groups := {}
-	# These three query routes consume the current dry support and batching
-	# contracts. Road, water, stamps and macro generators use other consumers.
+	# Legacy routes keep the authored settlement plantings and the one-per-
+	# district knoll landmarks. Wild flora is owned by the ecology bands.
 	for route: Array in [["flora", "ecology_cluster"], ["biome_wonder", "ecology_cluster"],
 			["biome_wonder", "embedded_landmark"]]:
 		var query := {"category": route[0], "mode": route[1], "surface": "ground", "alignment": "upright"}
 		for row: Dictionary in _asset_pool.query_candidates(query):
+			if Plan.eco_catalog_class(row) == "macro_diorama":
+				_telemetry.macro_rows_rejected += 1
+				continue
 			var entry := _mesh_entry(row)
 			if entry.is_empty():
 				continue
 			var tags: Dictionary = row.world
-			if "wilderness" in tags.zones or "universal" in tags.zones:
+			if route[1] == "embedded_landmark" and ("wilderness" in tags.zones or "universal" in tags.zones):
 				_add_group_entry(groups, query, tags, entry, "wilderness", "")
 			if route[1] == "ecology_cluster" and "rural_outskirts" in tags.zones:
 				match tags.role:
@@ -85,29 +245,95 @@ func _read_world_pool() -> void:
 		_groups[group.layer].append(group)
 
 
+func _read_band_pool() -> void:
+	if _hydrator == null or not _hydrator.has_method("get_formal_asset_metadata"):
+		return
+	for route: Array in BAND_ROUTES:
+		var query := {"category": route[0], "mode": route[1]}
+		if not str(route[2]).is_empty():
+			query.role = route[2]
+		for row: Dictionary in _asset_pool.query_candidates(query):
+			var id := str(row.get("assetId", ""))
+			var kind := Plan.eco_catalog_class(row)
+			if kind == "macro_diorama":
+				_telemetry.macro_rows_rejected += 1
+				continue
+			if route[0] == "prop" and kind != "local_detail":
+				continue
+			var tags: Dictionary = row.get("world", {})
+			var role := str(tags.get("role", ""))
+			var surface := str(tags.get("placement", {}).get("surface", ""))
+			if not (surface in ["ground", "rock"] or (surface == "water" and role == "aquatic_plant")):
+				continue
+			var layers: Array = []
+			if kind == "local_detail":
+				layers = [Plan.Layer.LITHIC, Plan.Layer.LOCAL_DETAIL]
+			elif Plan.eco_layer_for_row(row) >= 0:
+				layers = [Plan.eco_layer_for_row(row)]
+				# Pasture margins between parcels are sown with the same grasses.
+				if role == "grass" and kind == "flora":
+					layers.append(Plan.Layer.AGRARIAN)
+			var zones: Array = tags.get("zones", [])
+			var wild := "wilderness" in zones or "universal" in zones
+			var rural := "rural_outskirts" in zones or "settlement_edge" in zones
+			layers = layers.filter(func(layer: int) -> bool:
+				return wild or (rural and layer == Plan.Layer.AGRARIAN))
+			if layers.is_empty():
+				continue
+			if kind == "local_detail":
+				_detail_ids[id] = true
+			var entry := _band_entries.get(id, {}).get("entry", {}) as Dictionary
+			if entry.is_empty():
+				entry = _mesh_entry(row)
+				if entry.is_empty():
+					continue
+				entry.rooted = tags.get("integration", {}).get("baseProfile") == "root"
+				var slope_max: Variant = tags.get("placement", {}).get("slopeMaxDeg")
+				entry.max_slope = float(slope_max) if slope_max != null else INF
+				_band_entries[id] = {"entry": entry, "row": row,
+					"weight": int(RARITY_WEIGHT.get(str(tags.get("rarity", "common")), 8))}
+			for layer: int in layers:
+				if not _band_rows.has(layer):
+					_band_rows[layer] = {}
+				var ids: PackedStringArray = _band_rows[layer].get(role, PackedStringArray())
+				if not ids.has(id):
+					ids.append(id)
+					ids.sort()
+				_band_rows[layer][role] = ids
+
+
+func _record_missing(id: String, reason: String) -> void:
+	if _detail_ids.has(id):
+		_band_missing[id] = reason
+	else:
+		_missing[id] = reason
+
+
 func _mesh_entry(row: Dictionary) -> Dictionary:
 	var id: String = row.assetId
 	var meta: Dictionary = _hydrator.call("get_formal_asset_metadata", id)
 	var rejection := _asset_pool.bake_rejection(row, meta)
 	if not rejection.is_empty():
-		_missing[id] = rejection
+		if rejection == "landform_recipe":
+			_telemetry.macro_rows_rejected += 1
+		_record_missing(id, rejection)
 		return {}
 	# The generic exporter may keep a single mesh to meet a file size cap.
 	# Its sidecar still lists all candidate LODs, not just the resident one.
 	if meta.get("lodDowngradeReason"):
-		_missing[id] = "incomplete_streaming_lods"
+		_record_missing(id, "incomplete_streaming_lods")
 		return {}
 	var min_bound: Dictionary = meta.get("bounds", {}).get("min", {})
 	var max_bound: Dictionary = meta.get("bounds", {}).get("max", {})
 	if not min_bound.has_all(["x", "y", "z"]) or not max_bound.has_all(["x", "z"]):
-		_missing[id] = "missing_support_bounds"
+		_record_missing(id, "missing_support_bounds")
 		return {}
 	var min_y := float(min_bound.y)
 	var rect := Rect2(Vector2(float(min_bound.x), float(min_bound.z)),
 		Vector2(float(max_bound.x) - float(min_bound.x), float(max_bound.z) - float(min_bound.z)))
 	if (not is_finite(min_y) or not rect.position.is_finite() or not rect.size.is_finite()
 			or rect.size.x <= 0.0 or rect.size.y <= 0.0):
-		_missing[id] = "invalid_support_bounds"
+		_record_missing(id, "invalid_support_bounds")
 		return {}
 	var size := Vector3(row.boundsM[0], row.boundsM[1], row.boundsM[2])
 	var lod_vertices := [0, 0, 0]
@@ -152,16 +378,25 @@ func _add_group_entry(groups: Dictionary, query: Dictionary, tags: Dictionary,
 
 
 func enabled() -> bool:
-	return not _groups[0].is_empty() or not _groups[1].is_empty()
+	return _layer_live[0] or _layer_live[1]
 
 
 func clear() -> void:
+	for patch: Dictionary in _patches.values():
+		_release_batches(patch)
+	if not _patches.is_empty():
+		_telemetry.patches_unloaded += _patches.size()
 	if is_instance_valid(_root):
 		_root.free()
 	_root = null
 	_patches.clear()
 	_queue.clear()
 	_revision = -1
+
+
+func _release_batches(patch: Dictionary) -> void:
+	for batch: Dictionary in patch.batches.values():
+		_telemetry.multimesh_freed += batch.nodes.size()
 
 
 func _patch_distance(key: Vector3i) -> float:
@@ -182,11 +417,22 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 	_tier = tier.to_lower()
 	if _revision != revision:
 		clear()
+		# Terrain edits invalidate the sampled lattices and their supports.
+		_lattices.clear()
+		_source.cache.clear()
 		_revision = revision
 	_layout.trim(focus, LEAVE_M[0] + Layout.CELL_M * 2.0)
+	for chunk: Vector2i in _lattices.keys():
+		var center := (Vector2(chunk) + Vector2(0.5, 0.5)) * Plan.ECO_CHUNK_M
+		if _focus.distance_to(center) > LEAVE_M[0] + Layout.CELL_M:
+			_lattices.erase(chunk)
+	if _band_palettes.size() > 20000:
+		_band_palettes.clear()
 	for key: Vector3i in _patches.keys():
 		var patch: Dictionary = _patches[key]
 		if _patch_distance(key) > LEAVE_M[key.z]:
+			_release_batches(patch)
+			_telemetry.patches_unloaded += 1
 			patch.root.free()
 			_patches.erase(key)
 			continue
@@ -207,7 +453,7 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 		for x in range(origin.x - reach, origin.x + reach + 1):
 			for layer in _groups.size():
 				var key := Vector3i(x, y, layer)
-				if not _groups[layer].is_empty() and not _patches.has(key) and _patch_distance(key) <= ENTER_M[layer]:
+				if _layer_live[layer] and not _patches.has(key) and _patch_distance(key) <= ENTER_M[layer]:
 					_new_patch(key)
 	_queue.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
 		# Frame the near settlement first, then fill sparse distant silhouettes.
@@ -232,10 +478,17 @@ func _new_patch(key: Vector3i) -> void:
 	holder.position = Vector3(key.x * Layout.CELL_M, 0.0, key.y * Layout.CELL_M)
 	_root.add_child(holder)
 	var origin := Vector2(key.x, key.y) * Layout.CELL_M
+	var chunks: Array[Vector2i] = []
+	@warning_ignore("integer_division")
+	var per_cell := int(Layout.CELL_M / Plan.ECO_CHUNK_M)
+	for j in per_cell:
+		for i in per_cell:
+			chunks.append(Vector2i(key.x * per_cell + i, key.y * per_cell + j))
 	_patches[key] = {"root": holder, "origin": origin,
 		"groups": _groups[key.z], "group_index": 0, "index": 0, "rows": {}, "build_ids": [],
 		"batches": {}, "taken": {}, "max_spacing": 0.0, "palettes": {}, "refresh": {},
-		"planned": false, "waiting_support": false}
+		"planned": false, "waiting_support": false, "chunks": chunks, "chunk_index": 0,
+		"chunk_state": {}, "slot_index": 0, "seeded": false}
 	_queue.append(key)
 
 
@@ -252,13 +505,17 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 		patch.waiting_support = false
 		for i in MAX_PROBES_PER_STEP:
 			if patch.group_index == patch.groups.size():
-				patch.planned = true
-				patch.build_ids = patch.rows.keys()
-				patch.build_ids.sort()
 				break
 			_plan_next(key, patch, sample_ground)
 			if patch.waiting_support or Time.get_ticks_usec() >= deadline_usec:
 				return
+		if patch.group_index < patch.groups.size():
+			return
+		if not _plan_bands(key, patch, sample_ground, deadline_usec):
+			return
+		patch.planned = true
+		patch.build_ids = patch.rows.keys()
+		patch.build_ids.sort()
 	if not patch.build_ids.is_empty():
 		var key_id: String = patch.build_ids.back()
 		var batch: Dictionary = patch.rows[key_id]
@@ -283,7 +540,231 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 		patch.rows.clear()
 		patch.taken.clear()
 		patch.palettes.clear()
+		patch.chunk_state = {}
 		_queue.pop_back()
+
+
+## Plans and places the ecology band slots of the patch's four chunks.
+## Returns false while the deadline or streamed terrain support interrupts.
+func _plan_bands(key: Vector3i, patch: Dictionary, sample_ground: Callable, deadline_usec: int) -> bool:
+	_source.sample = sample_ground
+	if not patch.seeded:
+		patch.seeded = true
+		# Authored orchards on patch layer 0 also keep layer 1 out of their trunks.
+		if key.z == 1:
+			for planting: Dictionary in _plantings.get(Vector3i(key.x, key.y, 0), []):
+				_take(patch, planting.point, TRUNK_M)
+	while patch.chunk_index < patch.chunks.size():
+		var chunk: Vector2i = patch.chunks[patch.chunk_index]
+		if patch.chunk_state.is_empty():
+			patch.chunk_state = Plan.eco_chunk_begin(_world_seed, chunk.x, chunk.y, BAND_LAYERS[key.z],
+				_lattices.get(chunk, {}))
+			patch.slot_index = 0
+		var state: Dictionary = patch.chunk_state
+		if not Plan.eco_chunk_done(state):
+			var done := Plan.eco_chunk_advance(state, _source, deadline_usec)
+			if int(state.phase) >= 2 and not _lattices.has(chunk):
+				_lattices[chunk] = state
+			if not done:
+				patch.waiting_support = state.pending
+				return false
+			_telemetry.chunks_planned += 1
+			_telemetry.rejected.plan_floating += int(state.plan.rejected_floating)
+			_telemetry.rejected.plan_slope += int(state.plan.rejected_slope)
+			_telemetry.rejected.plan_wet += int(state.plan.rejected_wet)
+		var slots: Array = state.plan.slots
+		var first := true
+		while patch.slot_index < slots.size():
+			if not first and Time.get_ticks_usec() >= deadline_usec:
+				return false
+			first = false
+			if _place_slot(key, patch, slots[patch.slot_index], sample_ground) < 0:
+				patch.waiting_support = true
+				return false
+			patch.slot_index += 1
+		patch.chunk_index += 1
+		patch.chunk_state = {}
+	return true
+
+
+## Resolves one planned slot to a reviewed catalog entry and a grounded pose.
+## Returns -1 while terrain support is pending, 0 when rejected, 1 when placed.
+func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_ground: Callable) -> int:
+	var layer: int = slot.layer
+	var point := Vector2(slot.x, slot.z)
+	var entry := _pick_band_entry(slot)
+	if key.z == 1 and layer == Plan.Layer.CANOPY:
+		if not entry.is_empty():
+			_take(patch, point, TRUNK_M)
+		return 0
+	_telemetry.slots_by_layer[layer] += 1
+	if not _outside.call(point):
+		_telemetry.rejected.paved += 1
+		return 0
+	if entry.is_empty():
+		_telemetry.rejected.unadmitted += 1
+		_telemetry.unadmitted[slot.habitat] = int(_telemetry.unadmitted.get(slot.habitat, 0)) + 1
+		return 0
+	var scale: float = slot.scale
+	var rect: Rect2 = entry.rect
+	var radius := rect.position.abs().max(rect.end.abs()).length() * scale
+	var grounding: int = slot.grounding
+	var core := TRUNK_M if grounding == Plan.Grounding.ROOTED_UPRIGHT and layer == Plan.Layer.CANOPY \
+		else radius * (0.2 if layer == Plan.Layer.GROUNDCOVER else 0.5)
+	var blocked: int = _blocked.call(point, maxf(core, minf(radius, float(slot.clearance))),
+		layer == Plan.Layer.AGRARIAN, sample_ground)
+	if blocked < 0:
+		return -1
+	if blocked > 0:
+		_telemetry.rejected.blocked += 1
+		return 0
+	if _too_close(patch, point, core):
+		_telemetry.rejected.spacing += 1
+		return 0
+	var g: Dictionary = sample_ground.call(point.x, point.y)
+	if g.get("pending", false):
+		return -1
+	if not Plan.dry_site(g, minf(float(slot.slope_max), float(entry.max_slope)), Plan.ECO_WATERBED_M):
+		_telemetry.rejected.dry_site += 1
+		return 0
+	var yaw := _slot_yaw(slot, point)
+	var ground := float(g.height_m)
+	var lowest := minf(ground, float(slot.support_min))
+	var embed: float = slot.embed
+	var plan_reach := float(slot.clearance) * 0.7
+	var normal := _slot_normal(slot, entry)
+	# The base plane follows the tilted normal: grade (gx, gz) through its centre.
+	var grade := Vector2(-normal.x, -normal.z) / normal.y
+	var tilted := not normal.is_equal_approx(Vector3.UP)
+	var offsets: Array[Vector2] = []
+	var heights: Array[float] = []
+	# Rock and flat-footed parts bear on their whole footprint; probe the
+	# corners of the scaled support rectangle once it outgrows the plan probes.
+	if radius > plan_reach and grounding in [Plan.Grounding.EMBEDDED_ROCK, Plan.Grounding.CONFORM_FLAT]:
+		for uv: Vector2 in [Vector2(0.15, 0.15), Vector2(0.85, 0.15), Vector2(0.15, 0.85), Vector2(0.85, 0.85)]:
+			var offset: Vector2 = ((rect.position + uv * rect.size) * scale).rotated(-yaw)
+			var foot: Dictionary = sample_ground.call(point.x + offset.x, point.y + offset.y)
+			if foot.get("pending", false):
+				return -1
+			if not foot.get("ok", false) or foot.get("in_capital_bounds", false):
+				_telemetry.rejected.dry_site += 1
+				return 0
+			offsets.append(offset)
+			heights.append(float(foot.height_m))
+		var support := Plan.eco_support(ground, heights[0], heights[3], heights[1], heights[2],
+			maxf(radius, 0.01), grounding, float(g.water_surface_y_m))
+		if support.reason == "wet":
+			_telemetry.rejected.wet += 1
+			return 0
+		if not support.ok:
+			_telemetry.rejected.floating += 1
+			return 0
+		lowest = minf(lowest, float(support.support_min))
+		embed = maxf(embed, float(support.embed))
+	var bottom := lowest - embed
+	if tilted:
+		# A leaning base only needs to clear the part of the relief its tilt
+		# does not follow; a slab laid along the slope keeps the minimum embed.
+		var follow := clampf(grade.length() / maxf(Vector2(float(slot.gx), float(slot.gz)).length(), 0.0001), 0.0, 1.0)
+		if grounding == Plan.Grounding.EMBEDDED_ROCK:
+			embed = lerpf(embed, 0.12, follow)
+		bottom = ground - (1.0 - follow) * (ground - lowest) - embed
+	# Every bearing probe must sit on or above the base plane: zero floating.
+	var gap := bottom - (ground if tilted else lowest)
+	for i in offsets.size():
+		gap = maxf(gap, bottom + grade.dot(offsets[i]) - heights[i])
+	if gap > 0.0:
+		bottom -= gap
+		gap = 0.0
+	_telemetry.max_base_gap_m = maxf(float(_telemetry.max_base_gap_m), gap)
+	_telemetry.max_slope_deg = maxf(float(_telemetry.max_slope_deg), float(g.slope_deg))
+	var basis := Basis(Quaternion(Vector3.UP, normal)) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale)
+	var xz: Vector2 = point - patch.origin
+	var pose := Transform3D(basis, Vector3(xz.x, bottom, xz.y) - basis * Vector3(0.0, entry.min_y, 0.0))
+	var key_id := "%s/band%d" % [entry.id, layer]
+	if not patch.rows.has(key_id):
+		patch.rows[key_id] = {"entry": entry, "role": slot.role, "landmark": false,
+			"cultivated": layer == Plan.Layer.AGRARIAN, "layer": key.z, "band_layer": layer, "poses": []}
+	patch.rows[key_id].poses.append({"pose": pose, "rank": float(slot.rank) / 65536.0,
+		"band": slot.band, "ground": lowest})
+	if layer != Plan.Layer.GROUNDCOVER:
+		_take(patch, point, core)
+	_telemetry.placed_by_layer[layer] += 1
+	var band_name: String = Plan.BAND_NAMES[slot.band]
+	_telemetry.bands[band_name] = int(_telemetry.bands.get(band_name, 0)) + 1
+	_telemetry.habitats[slot.habitat] = int(_telemetry.habitats.get(slot.habitat, 0)) + 1
+	return 1
+
+
+func _slot_yaw(slot: Dictionary, point: Vector2) -> float:
+	if int(slot.yaw_quadrant) < 0:
+		return TAU * float(int(slot.yaw_seed) & 0xffff) / 65536.0
+	# Field work squares up with the parcel axis of its settlement.
+	var context := _source.context(_world_seed, point.x, point.y)
+	return atan2(-float(context.axis_z), float(context.axis_x)) + float(slot.yaw_quadrant) * PI * 0.5
+
+
+## Up axis of a placement. Groundcover follows the slope, flat rock slabs lie
+## along it, boulders lean halfway, and rooted or flat-footed parts stay upright.
+func _slot_normal(slot: Dictionary, entry: Dictionary) -> Vector3:
+	var tilt := 0.0
+	match int(slot.grounding):
+		Plan.Grounding.SLOPE_ALIGNED:
+			tilt = 1.0
+		Plan.Grounding.EMBEDDED_ROCK:
+			var size: Vector3 = entry.size
+			tilt = 1.0 if size.y < 0.5 * maxf(size.x, size.z) else 0.5
+	var normal := Vector3(-float(slot.gx), 1.0, -float(slot.gz)).normalized()
+	if tilt <= 0.0 or normal.is_equal_approx(Vector3.UP):
+		return Vector3.UP
+	return Vector3.UP.slerp(normal, tilt).normalized()
+
+
+func _take(patch: Dictionary, point: Vector2, spacing: float) -> void:
+	var bin := Vector2i((point / 8.0).floor())
+	if not patch.taken.has(bin):
+		patch.taken[bin] = []
+	patch.taken[bin].append(Vector3(point.x, point.y, spacing))
+	patch.max_spacing = maxf(patch.max_spacing, spacing)
+
+
+## Deterministic species palette for a slot: admissible rows ranked by a
+## weighted rendezvous over a stable clump key, independent of visit order.
+func _pick_band_entry(slot: Dictionary) -> Dictionary:
+	var layer: int = slot.layer
+	var ids: PackedStringArray = _band_rows.get(layer, {}).get(slot.role, PackedStringArray())
+	if ids.is_empty():
+		return {}
+	var clump := Vector2i((Vector2(slot.x, slot.z) / float(CLUMP_M[layer])).floor())
+	var palette_key := "%d/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, slot.size,
+		slot.detail_family, clump.x, clump.y]
+	if not _band_palettes.has(palette_key):
+		var probe := slot.duplicate()
+		probe.slope = 0.0
+		var ranked: Array = []
+		for id: String in ids:
+			var record: Dictionary = _band_entries[id]
+			if not Plan.eco_admit_row(probe, record.row).is_empty():
+				continue
+			var weight := int(record.weight)
+			if str(slot.catalog_biome) in record.row.world.get("biomes", []):
+				weight *= 2
+			var u := maxf(Plan.eco_unit(_world_seed, id.hash(), palette_key.hash(), 977), 1.0e-7)
+			ranked.append([-log(u) / float(weight), id])
+		ranked.sort_custom(func(a: Array, b: Array) -> bool:
+			return a[0] < b[0] or (a[0] == b[0] and str(a[1]) < str(b[1])))
+		_band_palettes[palette_key] = ranked.map(func(item: Array) -> String: return item[1])
+	var choices: Array = []
+	for id: String in _band_palettes[palette_key]:
+		var entry: Dictionary = _band_entries[id].entry
+		if float(slot.slope) <= float(entry.max_slope):
+			choices.append(entry)
+			if choices.size() == 2:
+				break
+	if choices.is_empty():
+		return {}
+	# Each clump reads as one dominant species with a minority companion.
+	return choices[1] if choices.size() == 2 and (int(slot.rank) & 0xff) < 77 else choices[0]
 
 
 func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> void:
@@ -388,13 +869,10 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 	var key_id := "%s/%s" % [entry.id, group.cultivated]
 	if not patch.rows.has(key_id):
 		patch.rows[key_id] = {"entry": entry, "role": group.cultivated if cultivated else group.role,
-			"landmark": landmark, "cultivated": cultivated, "layer": key.z, "poses": []}
-	patch.rows[key_id].poses.append({"pose": pose, "rank": _layout.unit(grid.x, grid.y, salt + 6)})
-	var bin := Vector2i((point / 8.0).floor())
-	if not patch.taken.has(bin):
-		patch.taken[bin] = []
-	patch.taken[bin].append(Vector3(point.x, point.y, spacing))
-	patch.max_spacing = maxf(patch.max_spacing, spacing)
+			"landmark": landmark, "cultivated": cultivated, "layer": key.z, "band_layer": -1, "poses": []}
+	patch.rows[key_id].poses.append({"pose": pose, "rank": _layout.unit(grid.x, grid.y, salt + 6),
+		"band": -1, "ground": height})
+	_take(patch, point, spacing)
 	if landmark:
 		_advance_group(patch)
 
@@ -444,7 +922,7 @@ func _load_parts(id: String) -> Dictionary:
 	if not result.get("ok", false) or node == null:
 		if is_instance_valid(node):
 			node.free()
-		_missing[id] = "hydration_failed"
+		_record_missing(id, "hydration_failed")
 		_parts[id] = {}
 		return {}
 	var lod_roots: Dictionary = {}
@@ -457,7 +935,7 @@ func _load_parts(id: String) -> Dictionary:
 	node.free()
 	for level in 3:
 		if parts[level].is_empty():
-			_missing[id] = "incomplete_streaming_lods"
+			_record_missing(id, "incomplete_streaming_lods")
 			_parts[id] = {}
 			return {}
 	var record := {"levels": parts, "source": result.hydrated_from, "path": result.glb_path}
@@ -525,6 +1003,14 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 	if wanted == batch.lod:
 		_set_visible_count(batch, distance)
 		return
+	# Macro dioramas and landform recipes are terrain generators, never props.
+	var row: Dictionary = _band_entries.get(id, {}).get("row", {})
+	if row.is_empty():
+		row = _asset_pool.get_entry(id)
+	if Plan.eco_catalog_class(row) == "macro_diorama" or _asset_pool.world_mesh_route(id) == "landform_recipe":
+		_telemetry.macro_diorama_blocked += 1
+		batch.lod = wanted
+		return
 	var range_end := 495.0 if batch.layer == 0 else 170.0
 	var data := _load_parts(id)
 	if data.is_empty():
@@ -532,10 +1018,12 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		return
 	var used := wanted
 	var count := _visible_count(batch, distance, used)
+	_telemetry.multimesh_freed += batch.nodes.size()
 	for node: MultiMeshInstance3D in batch.nodes:
 		node.free()
 	batch.nodes = []
 	var part_idx := 0
+	var band_layer: int = batch.get("band_layer", -1)
 	for part: Dictionary in data.levels[used]:
 		var mesh: Mesh = part.mesh
 		var mm := MultiMesh.new()
@@ -558,7 +1046,8 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		instance.visibility_range_end = range_end
 		instance.visibility_range_end_margin = 20.0
 		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if used < 2 and range_end > 200.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		instance.set_meta("entry_id", id)
 		instance.set_meta("regional_role", batch.role)
 		instance.set_meta("asset_category", batch.entry.category)
@@ -566,8 +1055,10 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		instance.set_meta("glb_path", data.path)
 		instance.set_meta("lod_level", used)
 		instance.set_meta("instance_transforms", transforms)
+		instance.set_meta("ecology_layer", Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else "")
 		patch.root.add_child(instance)
 		batch.nodes.append(instance)
+		_telemetry.multimesh_created += 1
 		part_idx += 1
 	batch.lod = wanted
 	batch.active_lod = used
@@ -576,6 +1067,7 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 
 func status() -> Dictionary:
 	var roles: Dictionary = {}
+	var layers: Dictionary = {}
 	var visible := 0
 	var draws := 0
 	for patch: Dictionary in _patches.values():
@@ -583,8 +1075,62 @@ func status() -> Dictionary:
 			if batch.nodes.is_empty():
 				continue
 			roles[batch.role] = int(roles.get(batch.role, 0)) + batch.poses.size()
+			var band_layer: int = batch.get("band_layer", -1)
+			if band_layer >= 0:
+				var name: String = Plan.LAYER_NAMES[band_layer]
+				layers[name] = int(layers.get(name, 0)) + batch.poses.size()
 			visible += batch.visible_count
 			draws += batch.nodes.size()
 	return {"enabled": enabled(), "patches": _patches.size(), "pending_patches": _queue.size(),
 		"range_m": ENTER_M[0], "instances_by_role": roles, "selected_instances": visible, "batches": draws,
-		"missing": _missing.keys(), "missing_reasons": _missing.duplicate()}
+		"missing": _missing.keys(), "missing_reasons": _missing.duplicate(), "instances_by_layer": layers,
+		"bands": _telemetry.bands.duplicate(), "macro_diorama_instantiations": _macro_instantiations(),
+		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed)}
+
+
+func _macro_instantiations() -> int:
+	var count := 0
+	if not is_instance_valid(_root):
+		return 0
+	for node: Node in _root.find_children("*", "MultiMeshInstance3D", true, false):
+		var id := str(node.get_meta("entry_id", ""))
+		var row: Dictionary = _band_entries.get(id, {}).get("row", {})
+		if row.is_empty():
+			row = _asset_pool.get_entry(id)
+		if Plan.eco_catalog_class(row) == "macro_diorama" or _asset_pool.world_mesh_route(id) == "landform_recipe":
+			count += 1
+	return count
+
+
+## Detailed ecology evidence: band layer consumption, catalog intake, support
+## rejections and the MultiMesh lifecycle (live, created and freed batches).
+func get_ecotone_telemetry() -> Dictionary:
+	var base := status()
+	var catalog := {}
+	for layer: int in _band_rows:
+		var roles := {}
+		for role: String in _band_rows[layer]:
+			roles[role] = _band_rows[layer][role].size()
+		catalog[Plan.LAYER_NAMES[layer]] = roles
+	var placed := {}
+	var slots := {}
+	for layer in Plan.LAYER_NAMES.size():
+		placed[Plan.LAYER_NAMES[layer]] = _telemetry.placed_by_layer[layer]
+		slots[Plan.LAYER_NAMES[layer]] = _telemetry.slots_by_layer[layer]
+	var nodes := 0
+	var multimesh_nodes := 0
+	if is_instance_valid(_root):
+		for node: Node in _root.find_children("*", "", true, false):
+			nodes += 1
+			if node is MultiMeshInstance3D:
+				multimesh_nodes += 1
+	base.merge({"catalog": catalog, "placed_by_layer": placed, "slots_by_layer": slots,
+		"habitats": _telemetry.habitats.duplicate(), "unadmitted": _telemetry.unadmitted.duplicate(),
+		"rejected": _telemetry.rejected.duplicate(),
+		"chunks_planned": _telemetry.chunks_planned, "lattices_cached": _lattices.size(),
+		"max_base_gap_m": _telemetry.max_base_gap_m, "max_slope_deg": _telemetry.max_slope_deg,
+		"macro_rows_rejected": _telemetry.macro_rows_rejected, "macro_diorama_blocked": _telemetry.macro_diorama_blocked,
+		"multimesh_created": _telemetry.multimesh_created, "multimesh_freed": _telemetry.multimesh_freed,
+		"multimesh_nodes": multimesh_nodes, "nodes": nodes, "patches_unloaded": _telemetry.patches_unloaded,
+		"band_missing": _band_missing.duplicate(), "root_alive": is_instance_valid(_root)})
+	return base

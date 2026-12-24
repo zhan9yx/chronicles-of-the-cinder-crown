@@ -409,3 +409,1181 @@ static func wild_cluster(cell: Vector2i, seed_value: int, biome: String) -> Arra
 		var point := anchor + (positions[i] as Vector2).rotated(angle)
 		lots.append(_lot(entries[i], point.x, point.y, -angle + i * 0.23, "wilderness"))
 	return lots
+
+
+# ---------------------------------------------------------------------------
+# M2-09 ecological bands. Operation-for-operation mirror of the authoritative
+# rust/seed_core/src/ecology_bands.rs (hash, value noise, classifier, ecotone
+# blend, slot demand, synthetic reference source, chunk planner and canonical
+# SHA-256 digest). Edit both files together and keep ECO_PARITY_DIGESTS equal
+# to the Rust SYNTHETIC_PARITY_DIGESTS.
+# ---------------------------------------------------------------------------
+
+enum Canopy { OPEN, FOREST_INTERIOR, WOODLAND_EDGE, TREELINE_TAPER, RIDGE_KRUMMHOLZ, RIPARIAN_GALLERY, EXCLUDED }
+enum Ground { BARE, SHADED_FERN_SHRUB, MEADOW_TUSSOCK, CLIFF_TOE_MOSS_SCREE, RIPARIAN_REED_SEDGE, ALPINE_CUSHION,
+	TILLED, PAVED_CLEAR }
+enum Lithic { NONE, CLIFF_FACE, TALUS_SCREE, BASALT_LEDGE, KARST_PAVEMENT, GEOTHERMAL_SINTER }
+enum Agrarian { NONE, CROP_ROWS, HEDGEROW, STONE_WALL, IRRIGATION_DITCH, PASTURE_MARGIN }
+enum Exclusion { NONE, SETTLEMENT_PAD, ROAD_CORRIDOR, WATERBED }
+enum Band { PAVED_CLEAR, WATERBED, CLIFF_FACE, GEOTHERMAL, SCREE, FARMLAND, FOREST_INTERIOR, WOODLAND_EDGE,
+	TREELINE, RIPARIAN, ALPINE, OPEN_MEADOW }
+enum Layer { CANOPY, UNDERSTORY, GROUNDCOVER, LITHIC, AGRARIAN, LOCAL_DETAIL }
+enum Size { SMALL, MEDIUM, LARGE }
+enum Grounding { ROOTED_UPRIGHT, SLOPE_ALIGNED, EMBEDDED_ROCK, CONFORM_FLAT }
+enum Settlement { NONE, TOWN, CAPITAL }
+
+const ECO_SCHEMA_VERSION := 1
+const ECO_CHUNK_M := 64.0
+const ECO_LATTICE_M := 8.0
+const ECO_LATTICE_NODES := 9
+const ECO_CLIFF_SLOPE_DEG := 34.0
+const ECO_TALUS_SLOPE_DEG := 24.0
+const ECO_FARM_MAX_SLOPE_DEG := 12.0
+const ECO_ROAD_CORRIDOR_M := 2.5
+const ECO_ROAD_CANOPY_M := 6.0
+const ECO_ROAD_FARM_M := 4.0
+const ECO_WATERBED_M := 0.06
+const ECO_SHORE_RUN := 6.0
+const ECO_SETTLEMENT_CANOPY_SKIRT_M := 36.0
+const ECO_SETTLEMENT_SKIRT_M := 40.0
+const ECO_PARCEL_LENGTH_M := 36.0
+const ECO_PARCEL_WIDTH_M := 28.0
+const ECO_PARCEL_BORDER_M := 1.6
+const ECO_CROP_ROW_M := 2.4
+const ECO_FARM_INNER_M := 12.0
+const ECO_FARM_PARCEL_OUTER_M := 210.0
+const ECO_FARM_PASTURE_OUTER_M := 260.0
+const ECO_FAR_M := 1.0e6
+const ECO_MASK32 := 0xffffffff
+const ECO_RAD_TO_DEG := 57.29577951308232
+const ECO_HALF_PI := 1.5707963267948966
+
+# LandformSurface lithology codes and macro zone bits (world_gen::landforms).
+const LITH_LIMESTONE := 0
+const LITH_BASALT := 1
+const LITH_GRANITE := 2
+const LITH_SHALE := 3
+const LITH_SANDSTONE := 4
+const LITH_ALLUVIUM := 5
+const LITH_SCREE := 6
+const LITH_COASTAL_CLIFF := 7
+const LITH_SCORIA := 8
+const LITH_SULFUR_CRUST := 9
+const LITH_IMPACT_BRECCIA := 10
+const LITH_IMPACT_EJECTA := 11
+const ZONE_THICK_RIM_CREST := 1 << 25
+const ZONE_TALUS_EJECTA_APRON := 1 << 28
+const ZONE_ACTIVE_THERMAL_OR_RAY := 1 << 31
+
+const HABITAT_SHADED := 1 << 0
+const HABITAT_EXPOSED := 1 << 1
+const HABITAT_WET := 1 << 2
+const HABITAT_DRY := 1 << 3
+const HABITAT_ROCKY := 1 << 4
+const HABITAT_CULTIVATED := 1 << 5
+const HABITAT_EDGE := 1 << 6
+const HABITAT_RIDGE := 1 << 7
+const HABITAT_CLIFF_TOE := 1 << 8
+const HABITAT_ALPINE := 1 << 9
+const HABITAT_RIPARIAN := 1 << 10
+const HABITAT_ROADSIDE := 1 << 11
+const HABITAT_SKIRT := 1 << 12
+const HABITAT_GEOTHERMAL := 1 << 13
+
+# MultiBiomeId code order.
+const B_COASTAL := 0
+const B_MEADOW := 1
+const B_FOREST := 2
+const B_CANYON := 3
+const B_STEPPE := 4
+const B_BASALT := 5
+const B_ALPINE := 6
+const B_MARSH := 7
+const ECO_BIOMES := ["coastal_bay", "wildflower_meadow", "whispering_forest", "terracotta_canyon",
+	"highland_steppe", "basalt_gorge", "alpine_snowpeak", "marsh_fen"]
+const ECO_CATALOG_BIOMES := ["coastal_harbor", "emerald_forest", "emerald_forest", "arid_desert",
+	"steppe_grassland", "volcanic_ash", "highland_alpine", "emerald_forest"]
+const ECO_CANOPY_POTENTIAL := [0.22, 0.30, 0.82, 0.06, 0.18, 0.03, 0.36, 0.40]
+const ECO_BIOME_MOISTURE := [0.62, 0.50, 0.66, 0.18, 0.32, 0.24, 0.45, 0.82]
+const ECO_DEFAULT_LITHOLOGY := [LITH_COASTAL_CLIFF, LITH_ALLUVIUM, LITH_ALLUVIUM, LITH_SANDSTONE, LITH_SHALE,
+	LITH_BASALT, LITH_GRANITE, LITH_ALLUVIUM]
+const LAYER_NAMES := ["canopy", "understory", "groundcover", "lithic", "agrarian", "local_detail"]
+const LAYER_STRIDE_M := [8.0, 4.0, 4.0, 8.0, 4.0, 32.0]
+const SIZE_NAMES := ["small", "medium", "large"]
+const GROUNDING_NAMES := ["rooted_upright", "slope_aligned", "embedded_rock", "conform_flat"]
+const BAND_NAMES := ["paved_clear", "waterbed", "cliff_face", "geothermal", "scree", "farmland",
+	"forest_interior", "woodland_edge", "treeline", "riparian", "alpine", "open_meadow"]
+const CANOPY_NAMES := ["open", "forest_interior", "woodland_edge", "treeline_taper", "ridge_krummholz",
+	"riparian_gallery", "excluded"]
+const GROUND_NAMES := ["bare", "shaded_fern_shrub", "meadow_tussock", "cliff_toe_moss_scree",
+	"riparian_reed_sedge", "alpine_cushion", "tilled", "paved_clear"]
+const LITHIC_NAMES := ["none", "cliff_face", "talus_scree", "basalt_ledge", "karst_pavement", "geothermal_sinter"]
+const AGRARIAN_NAMES := ["none", "crop_rows", "hedgerow", "stone_wall", "irrigation_ditch", "pasture_margin"]
+const DETAIL_FAMILIES := ["coastal", "erosion", "glacial", "hydrothermal", "impact", "karst", "volcanic"]
+
+const ECO_PARITY_SEED := 20261224
+const ECO_PARITY_CHUNKS := [Vector2i(0, 0), Vector2i(29, -17), Vector2i(27, -11), Vector2i(29, -12), Vector2i(-3, 14)]
+const ECO_PARITY_DIGESTS := [
+	"1b369906e063e26a4e9d6db1fac57e969c7a2dd6613323396cbf1d271a2eb2eb",
+	"fba9f0559bae5e0a0b0215be961e4226aca3de8deb391368784bff5eaa5ec18f",
+	"c0ab4baa727ab0fd02c7b9a7f919fc934f376b699ea5816ee53111263def16dc",
+	"772861ec7371db65cac06f4928643d40c9d49e71495ef1aeda1120146af14ebb",
+	"7a07fc0717cd02d5c6d575d63416f95038ba28732fdda8b2aa4e20a0cafbaf6f",
+]
+
+const SYN_TOWN_CELL_M := 1536.0
+const SYN_TOWN_RADIUS_M := 72.0
+const SYN_ROAD_HALF_WIDTH_M := 4.0
+const SYN_ROAD_REACH_M := 700.0
+
+
+static func eco_mix32(value: int) -> int:
+	var h := value & ECO_MASK32
+	h ^= h >> 16
+	h = (h * 0x7feb352d) & ECO_MASK32
+	h ^= h >> 15
+	h = (h * 0x5bd1e995) & ECO_MASK32
+	h ^= h >> 13
+	return h
+
+
+## Seed-locked lattice hash. Multipliers stay below 2^31 so the signed 64-bit
+## products never overflow; negative coordinates contribute their low 32 bits.
+static func eco_hash(seed_value: int, a: int, b: int, salt: int) -> int:
+	var h := eco_mix32((seed_value & ECO_MASK32) ^ 0x9e3779b9)
+	h = eco_mix32(h ^ ((seed_value >> 32) & ECO_MASK32))
+	h = eco_mix32(h ^ (a & ECO_MASK32))
+	h = eco_mix32((h + (b & ECO_MASK32)) & ECO_MASK32)
+	return eco_mix32(h ^ ((salt * 0x2c1b3c6d) & ECO_MASK32))
+
+
+static func eco_unit(seed_value: int, a: int, b: int, salt: int) -> float:
+	return float(eco_hash(seed_value, a, b, salt) >> 8) / 16777216.0
+
+
+static func eco_smooth(edge0: float, edge1: float, x: float) -> float:
+	var t := clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+static func eco_value_noise(seed_value: int, x: float, z: float, salt: int) -> float:
+	var fx := floorf(x)
+	var fz := floorf(z)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := x - fx
+	var tz := z - fz
+	var sx := tx * tx * (3.0 - 2.0 * tx)
+	var sz := tz * tz * (3.0 - 2.0 * tz)
+	var a := eco_unit(seed_value, ix, iz, salt)
+	var b := eco_unit(seed_value, ix + 1, iz, salt)
+	var c := eco_unit(seed_value, ix, iz + 1, salt)
+	var d := eco_unit(seed_value, ix + 1, iz + 1, salt)
+	var ab := a + (b - a) * sx
+	var cd := c + (d - c) * sx
+	return ab + (cd - ab) * sz
+
+
+static func _eco_atan_unit(x: float) -> float:
+	var x2 := x * x
+	return x * (0.9998660 + x2 * (-0.3302995 + x2 * (0.1801410 + x2 * (-0.0851330 + x2 * 0.0208351))))
+
+
+## Polynomial atan(grade) in degrees; pure arithmetic matches Rust bit for bit.
+static func eco_slope_deg_from_grade(grade: float) -> float:
+	var g := absf(grade)
+	var radians := _eco_atan_unit(g) if g <= 1.0 else ECO_HALF_PI - _eco_atan_unit(1.0 / g)
+	return radians * ECO_RAD_TO_DEG
+
+
+static func _eco_quantize(value: float, scale: float) -> int:
+	return int(floorf(value * scale + 0.5))
+
+
+static func _eco_lerp(a: float, b: float, t: float) -> float:
+	return a + (b - a) * t
+
+
+static func eco_biome_code(id: String) -> int:
+	return ECO_BIOMES.find(id)
+
+
+static func eco_remote_context() -> Dictionary:
+	return {"road": ECO_FAR_M, "water": ECO_FAR_M, "settlement": ECO_FAR_M, "settlement_kind": Settlement.NONE,
+		"sx": 0.0, "sz": 0.0, "settlement_key": 0, "axis_x": 1.0, "axis_z": 0.0, "paved": false}
+
+
+## Classifier input: terrain facts, context clearances, slope and cliff proximity.
+static func eco_site(x: float, z: float, terrain: Dictionary, context: Dictionary, slope: float,
+		cliff: float) -> Dictionary:
+	var site := terrain.duplicate()
+	site.merge(context, true)
+	site.x = x
+	site.z = z
+	site.slope = slope
+	site.cliff = cliff
+	return site
+
+
+static func eco_water_clearance(site: Dictionary) -> float:
+	var freeboard := maxf(float(site.height) - float(site.water_surface), 0.0)
+	return minf(float(site.water), freeboard * ECO_SHORE_RUN)
+
+
+static func _eco_farmable(biome: int) -> bool:
+	return biome in [B_COASTAL, B_MEADOW, B_FOREST, B_STEPPE, B_MARSH]
+
+
+## Single band stack (mirror of ecology_bands::classify_bands).
+static func eco_classify_bands(site: Dictionary, seed_value: int) -> Dictionary:
+	var x: float = site.x
+	var z: float = site.z
+	var height: float = site.height
+	var slope: float = site.slope
+	var moisture: float = site.moisture
+	var lithology: int = site.lithology
+	var mask: int = site.mask
+	var biome: int = site.biome
+	var road: float = site.road
+	var settlement: float = site.settlement
+	var water_clearance := eco_water_clearance(site)
+	var exclusion := Exclusion.NONE
+	if site.paved or settlement < 0.0:
+		exclusion = Exclusion.SETTLEMENT_PAD
+	elif road < ECO_ROAD_CORRIDOR_M:
+		exclusion = Exclusion.ROAD_CORRIDOR
+	elif height < float(site.water_surface) + ECO_WATERBED_M or water_clearance < 1.0:
+		exclusion = Exclusion.WATERBED
+	var wet := 1.0 - eco_smooth(1.0, 18.0, water_clearance)
+	var cold := 1.0 - eco_smooth(-4.0, 3.0, float(site.temperature))
+	var open := exclusion == Exclusion.NONE
+	var thermal := lithology == LITH_SULFUR_CRUST or (mask & ZONE_ACTIVE_THERMAL_OR_RAY) != 0
+	var talus_zone := lithology == LITH_SCREE or (mask & ZONE_TALUS_EJECTA_APRON) != 0
+	var lithic := Lithic.NONE
+	if not open:
+		lithic = Lithic.NONE
+	elif slope >= ECO_CLIFF_SLOPE_DEG:
+		lithic = Lithic.CLIFF_FACE
+	elif thermal:
+		lithic = Lithic.GEOTHERMAL_SINTER
+	elif slope >= ECO_TALUS_SLOPE_DEG or talus_zone or float(site.cliff) >= ECO_CLIFF_SLOPE_DEG:
+		lithic = Lithic.TALUS_SCREE
+	elif (lithology == LITH_BASALT or lithology == LITH_SCORIA) and slope >= 10.0:
+		lithic = Lithic.BASALT_LEDGE
+	elif lithology == LITH_LIMESTONE and slope < 14.0 and moisture < 0.55 \
+			and eco_value_noise(seed_value, x / 48.0, z / 48.0, 31) > 0.58:
+		lithic = Lithic.KARST_PAVEMENT
+	var agrarian := Agrarian.NONE
+	if not open or int(site.settlement_kind) == Settlement.NONE or lithic != Lithic.NONE \
+			or slope > ECO_FARM_MAX_SLOPE_DEG or road < ECO_ROAD_FARM_M or water_clearance < 6.0 \
+			or settlement < ECO_FARM_INNER_M or settlement > ECO_FARM_PASTURE_OUTER_M or not _eco_farmable(biome):
+		agrarian = Agrarian.NONE
+	elif settlement > ECO_FARM_PARCEL_OUTER_M:
+		agrarian = Agrarian.PASTURE_MARGIN
+	else:
+		var dx: float = x - float(site.sx)
+		var dz: float = z - float(site.sz)
+		var ax: float = site.axis_x
+		var az: float = site.axis_z
+		var u := dx * ax + dz * az
+		var v := dz * ax - dx * az
+		var pu := floorf(u / ECO_PARCEL_LENGTH_M)
+		var pv := floorf(v / ECO_PARCEL_WIDTH_M)
+		var lu := u - pu * ECO_PARCEL_LENGTH_M
+		var lv := v - pv * ECO_PARCEL_WIDTH_M
+		var parcel := eco_hash(seed_value, int(pu) + int(site.settlement_key), int(pv), 51)
+		var border := minf(minf(minf(lu, ECO_PARCEL_LENGTH_M - lu), lv), ECO_PARCEL_WIDTH_M - lv)
+		if border < ECO_PARCEL_BORDER_M:
+			if lv < ECO_PARCEL_BORDER_M and (parcel & 4) != 0 and moisture >= 0.35:
+				agrarian = Agrarian.IRRIGATION_DITCH
+			elif biome == B_STEPPE or biome == B_COASTAL:
+				agrarian = Agrarian.STONE_WALL
+			else:
+				agrarian = Agrarian.HEDGEROW
+		elif (parcel & 3) == 0:
+			agrarian = Agrarian.PASTURE_MARGIN
+		else:
+			agrarian = Agrarian.CROP_ROWS
+	var secondary_weight: float = site.secondary_weight
+	var potential: float = float(ECO_CANOPY_POTENTIAL[biome]) * (1.0 - secondary_weight) \
+		+ float(ECO_CANOPY_POTENTIAL[int(site.secondary)]) * secondary_weight
+	var canopy := Canopy.OPEN
+	if not open or lithic in [Lithic.CLIFF_FACE, Lithic.GEOTHERMAL_SINTER, Lithic.KARST_PAVEMENT, Lithic.TALUS_SCREE]:
+		canopy = Canopy.EXCLUDED
+	elif (biome == B_BASALT or biome == B_CANYON) and moisture < 0.3 \
+			and (lithology == LITH_BASALT or lithology == LITH_SCORIA or lithology == LITH_SANDSTONE):
+		canopy = Canopy.EXCLUDED
+	elif agrarian != Agrarian.NONE or cold >= 0.999 or road < ECO_ROAD_CANOPY_M \
+			or settlement < ECO_SETTLEMENT_CANOPY_SKIRT_M:
+		canopy = Canopy.OPEN
+	elif wet > 0.35 and moisture >= 0.42:
+		canopy = Canopy.RIPARIAN_GALLERY
+	elif (mask & ZONE_THICK_RIM_CREST) != 0 or (slope >= 22.0 and cold > 0.35):
+		canopy = Canopy.RIDGE_KRUMMHOLZ
+	elif cold > 0.0:
+		canopy = Canopy.TREELINE_TAPER
+	else:
+		var grove := eco_value_noise(seed_value, x / 96.0, z / 96.0, 21)
+		var density := potential * (0.35 + 1.15 * grove)
+		if density >= 0.62:
+			canopy = Canopy.FOREST_INTERIOR
+		elif density >= 0.30:
+			canopy = Canopy.WOODLAND_EDGE
+	var canopy_density := 0.0
+	match canopy:
+		Canopy.FOREST_INTERIOR:
+			canopy_density = 0.78
+		Canopy.WOODLAND_EDGE:
+			canopy_density = 0.36
+		Canopy.TREELINE_TAPER:
+			canopy_density = 0.30 * (1.0 - cold)
+		Canopy.RIDGE_KRUMMHOLZ:
+			canopy_density = 0.22
+		Canopy.RIPARIAN_GALLERY:
+			canopy_density = 0.48
+	var ground := Ground.MEADOW_TUSSOCK
+	if exclusion == Exclusion.SETTLEMENT_PAD or exclusion == Exclusion.ROAD_CORRIDOR:
+		ground = Ground.PAVED_CLEAR
+	elif exclusion == Exclusion.WATERBED:
+		ground = Ground.BARE
+	elif lithic == Lithic.CLIFF_FACE or lithic == Lithic.GEOTHERMAL_SINTER:
+		ground = Ground.BARE
+	elif lithic == Lithic.TALUS_SCREE or lithic == Lithic.KARST_PAVEMENT:
+		ground = Ground.CLIFF_TOE_MOSS_SCREE
+	elif agrarian in [Agrarian.CROP_ROWS, Agrarian.IRRIGATION_DITCH, Agrarian.STONE_WALL]:
+		ground = Ground.TILLED
+	elif cold > 0.5:
+		ground = Ground.ALPINE_CUSHION
+	elif wet > 0.4 or (biome == B_MARSH and moisture > 0.6):
+		ground = Ground.RIPARIAN_REED_SEDGE
+	elif canopy in [Canopy.FOREST_INTERIOR, Canopy.WOODLAND_EDGE, Canopy.RIPARIAN_GALLERY]:
+		ground = Ground.SHADED_FERN_SHRUB
+	elif lithic == Lithic.BASALT_LEDGE:
+		ground = Ground.CLIFF_TOE_MOSS_SCREE
+	var band := Band.OPEN_MEADOW
+	if exclusion == Exclusion.SETTLEMENT_PAD or exclusion == Exclusion.ROAD_CORRIDOR:
+		band = Band.PAVED_CLEAR
+	elif exclusion == Exclusion.WATERBED:
+		band = Band.WATERBED
+	elif lithic == Lithic.CLIFF_FACE:
+		band = Band.CLIFF_FACE
+	elif lithic == Lithic.GEOTHERMAL_SINTER:
+		band = Band.GEOTHERMAL
+	elif lithic != Lithic.NONE:
+		band = Band.SCREE
+	elif agrarian != Agrarian.NONE:
+		band = Band.FARMLAND
+	elif canopy == Canopy.FOREST_INTERIOR:
+		band = Band.FOREST_INTERIOR
+	elif canopy == Canopy.WOODLAND_EDGE:
+		band = Band.WOODLAND_EDGE
+	elif canopy == Canopy.RIPARIAN_GALLERY:
+		band = Band.RIPARIAN
+	elif canopy == Canopy.TREELINE_TAPER or canopy == Canopy.RIDGE_KRUMMHOLZ:
+		band = Band.TREELINE
+	elif ground == Ground.ALPINE_CUSHION:
+		band = Band.ALPINE
+	elif ground == Ground.RIPARIAN_REED_SEDGE:
+		band = Band.RIPARIAN
+	return {"exclusion": exclusion, "canopy": canopy, "canopy_density": canopy_density, "ground": ground,
+		"lithic": lithic, "agrarian": agrarian, "band": band, "cold": cold, "wet": wet}
+
+
+static func _eco_habitat_tags(site: Dictionary, bands: Dictionary) -> int:
+	var tags := 0
+	if bands.canopy in [Canopy.FOREST_INTERIOR, Canopy.WOODLAND_EDGE, Canopy.RIPARIAN_GALLERY]:
+		tags |= HABITAT_SHADED
+	else:
+		tags |= HABITAT_EXPOSED
+	if bands.wet > 0.35 or site.moisture > 0.62:
+		tags |= HABITAT_WET
+	if site.moisture < 0.28:
+		tags |= HABITAT_DRY
+	if bands.lithic != Lithic.NONE:
+		tags |= HABITAT_ROCKY
+	if bands.agrarian != Agrarian.NONE:
+		tags |= HABITAT_CULTIVATED
+	if bands.canopy == Canopy.WOODLAND_EDGE:
+		tags |= HABITAT_EDGE
+	if bands.canopy == Canopy.RIDGE_KRUMMHOLZ or (int(site.mask) & ZONE_THICK_RIM_CREST) != 0:
+		tags |= HABITAT_RIDGE
+	if site.cliff >= ECO_CLIFF_SLOPE_DEG and site.slope < ECO_CLIFF_SLOPE_DEG:
+		tags |= HABITAT_CLIFF_TOE
+	if bands.cold > 0.5:
+		tags |= HABITAT_ALPINE
+	if bands.wet > 0.4:
+		tags |= HABITAT_RIPARIAN
+	if site.road < 10.0:
+		tags |= HABITAT_ROADSIDE
+	if int(site.settlement_kind) != Settlement.NONE and site.settlement < ECO_SETTLEMENT_SKIRT_M:
+		tags |= HABITAT_SKIRT
+	if bands.lithic == Lithic.GEOTHERMAL_SINTER:
+		tags |= HABITAT_GEOTHERMAL
+	return tags
+
+
+static func _eco_hard(band: int) -> bool:
+	return band == Band.PAVED_CLEAR or band == Band.WATERBED or band == Band.CLIFF_FACE
+
+
+## Primary stack, strongest transition neighbor and ecotone blend
+## (mirror of ecology_bands::classify_site).
+static func eco_classify_site(site: Dictionary, seed_value: int) -> Dictionary:
+	var primary := eco_classify_bands(site, seed_value)
+	var secondary := primary
+	var secondary_biome: int = site.biome
+	var driver := 0.0
+	if not _eco_hard(primary.band):
+		var weight: float = site.secondary_weight
+		if weight > 0.02 and int(site.secondary) != int(site.biome):
+			var swapped := site.duplicate()
+			swapped.biome = site.secondary
+			swapped.secondary = site.biome
+			swapped.secondary_weight = 0.0
+			var bands := eco_classify_bands(swapped, seed_value)
+			if bands.band != primary.band and weight > driver:
+				driver = weight
+				secondary = bands
+				secondary_biome = site.secondary
+		var cold: float = primary.cold
+		if cold > 0.0 and cold < 1.0:
+			var shifted := site.duplicate()
+			var alpha := 0.0
+			if cold < 0.5:
+				shifted.temperature = float(site.temperature) - 6.0
+				alpha = cold
+			else:
+				shifted.temperature = float(site.temperature) + 6.0
+				alpha = 1.0 - cold
+			var bands := eco_classify_bands(shifted, seed_value)
+			if bands.band != primary.band and alpha > driver:
+				driver = alpha
+				secondary = bands
+				secondary_biome = site.biome
+		var skirt: float = site.settlement
+		if int(site.settlement_kind) != Settlement.NONE and skirt >= 0.0 and skirt < ECO_SETTLEMENT_SKIRT_M:
+			var alpha := 0.5 * (1.0 - skirt / ECO_SETTLEMENT_SKIRT_M)
+			var paved := site.duplicate()
+			paved.paved = true
+			var bands := eco_classify_bands(paved, seed_value)
+			if bands.band != primary.band and alpha > driver:
+				driver = alpha
+				secondary = bands
+				secondary_biome = site.biome
+		var verge: float = site.road
+		if verge >= ECO_ROAD_CORRIDOR_M and verge < 10.0:
+			var alpha := 0.5 * (1.0 - (verge - ECO_ROAD_CORRIDOR_M) / 7.5)
+			var corridor := site.duplicate()
+			corridor.road = 0.0
+			var bands := eco_classify_bands(corridor, seed_value)
+			if bands.band != primary.band and alpha > driver:
+				driver = alpha
+				secondary = bands
+				secondary_biome = site.biome
+	var perturbation := (eco_value_noise(seed_value, float(site.x) / 24.0, float(site.z) / 24.0, 41) - 0.5) * 2.0
+	var alpha_final := 0.0
+	if driver > 0.0:
+		alpha_final = clampf(driver + 0.5 * perturbation * minf(driver, 1.0 - driver), 0.0, 1.0)
+	return {"primary": primary, "primary_biome": int(site.biome), "secondary": secondary,
+		"secondary_biome": secondary_biome, "primary_band": primary.band, "secondary_band": secondary.band,
+		"driver_alpha": driver, "perturbation": perturbation, "alpha": alpha_final,
+		"tags": _eco_habitat_tags(site, primary)}
+
+
+static func eco_effective(classification: Dictionary, dither: float) -> Array:
+	if dither < float(classification.alpha):
+		return [classification.secondary, classification.secondary_biome]
+	return [classification.primary, classification.primary_biome]
+
+
+static func _eco_demand(role: String, habitat: String, density: float, size: int, slope_min: float,
+		slope_max: float, grounding: int, clearance: float) -> Dictionary:
+	return {"role": role, "habitat": habitat, "density": density, "size": size, "slope_min": slope_min,
+		"slope_max": slope_max, "grounding": grounding, "clearance": clearance}
+
+
+## Placement demand of a layer for an effective band stack (empty when none).
+static func eco_layer_demand(layer: int, bands: Dictionary, site: Dictionary, roll: float) -> Dictionary:
+	if bands.exclusion != Exclusion.NONE:
+		return {}
+	match layer:
+		Layer.CANOPY:
+			match bands.canopy:
+				Canopy.FOREST_INTERIOR:
+					return _eco_demand("tree", "forest_interior_tree", bands.canopy_density, Size.LARGE, 0.0, 30.0, Grounding.ROOTED_UPRIGHT, 2.4)
+				Canopy.WOODLAND_EDGE:
+					return _eco_demand("tree", "woodland_edge_tree", bands.canopy_density, Size.LARGE, 0.0, 30.0, Grounding.ROOTED_UPRIGHT, 2.6)
+				Canopy.TREELINE_TAPER:
+					return _eco_demand("tree", "treeline_taper_tree", bands.canopy_density, Size.MEDIUM, 0.0, 32.0, Grounding.ROOTED_UPRIGHT, 2.0)
+				Canopy.RIDGE_KRUMMHOLZ:
+					return _eco_demand("tree", "ridge_krummholz", bands.canopy_density, Size.MEDIUM, 0.0, 33.0, Grounding.ROOTED_UPRIGHT, 1.6)
+				Canopy.RIPARIAN_GALLERY:
+					return _eco_demand("tree", "riparian_gallery_tree", bands.canopy_density, Size.LARGE, 0.0, 26.0, Grounding.ROOTED_UPRIGHT, 2.4)
+		Layer.UNDERSTORY:
+			match bands.ground:
+				Ground.SHADED_FERN_SHRUB:
+					var interior: bool = bands.canopy == Canopy.FOREST_INTERIOR
+					if interior and site.moisture > 0.6 and roll < 0.3:
+						return _eco_demand("fungus", "shaded_fungus", 0.30, Size.SMALL, 0.0, 30.0, Grounding.ROOTED_UPRIGHT, 0.8)
+					return _eco_demand("shrub", "shaded_fern_shrub", 0.30 if interior else 0.55, Size.MEDIUM, 0.0, 32.0, Grounding.ROOTED_UPRIGHT, 1.2)
+				Ground.MEADOW_TUSSOCK:
+					return _eco_demand("shrub", "heather_tussock", 0.08, Size.MEDIUM, 0.0, 30.0, Grounding.ROOTED_UPRIGHT, 1.2)
+				Ground.RIPARIAN_REED_SEDGE:
+					return _eco_demand("vegetation_cluster", "riparian_thicket", 0.25, Size.MEDIUM, 0.0, 20.0, Grounding.ROOTED_UPRIGHT, 1.4)
+				Ground.ALPINE_CUSHION:
+					return _eco_demand("shrub", "alpine_dwarf_shrub", 0.06, Size.SMALL, 0.0, 32.0, Grounding.ROOTED_UPRIGHT, 0.9)
+				Ground.CLIFF_TOE_MOSS_SCREE:
+					return _eco_demand("vegetation_cluster", "scree_skirt_clump", 0.10, Size.MEDIUM, 0.0, 33.0, Grounding.ROOTED_UPRIGHT, 1.2)
+		Layer.GROUNDCOVER:
+			match bands.ground:
+				Ground.SHADED_FERN_SHRUB:
+					return _eco_demand("grass", "shade_groundcover", 0.35, Size.SMALL, 0.0, 33.0, Grounding.SLOPE_ALIGNED, 0.5)
+				Ground.MEADOW_TUSSOCK:
+					if roll < 0.32:
+						return _eco_demand("flower", "meadow_wildflower", 0.25, Size.SMALL, 0.0, 33.0, Grounding.SLOPE_ALIGNED, 0.5)
+					return _eco_demand("grass", "meadow_tussock", 0.55, Size.SMALL, 0.0, 33.0, Grounding.SLOPE_ALIGNED, 0.5)
+				Ground.RIPARIAN_REED_SEDGE:
+					if eco_water_clearance(site) < 6.0:
+						return _eco_demand("aquatic_plant", "reed_sedge_margin", 0.50, Size.SMALL, 0.0, 18.0, Grounding.SLOPE_ALIGNED, 0.5)
+					return _eco_demand("grass", "wet_sedge_meadow", 0.45, Size.SMALL, 0.0, 24.0, Grounding.SLOPE_ALIGNED, 0.5)
+				Ground.ALPINE_CUSHION:
+					return _eco_demand("flower", "snowline_cushion_flora", 0.30, Size.SMALL, 0.0, 33.0, Grounding.SLOPE_ALIGNED, 0.4)
+				Ground.CLIFF_TOE_MOSS_SCREE:
+					return _eco_demand("grass", "moss_scree_skirt", 0.30, Size.SMALL, 0.0, 33.9, Grounding.SLOPE_ALIGNED, 0.4)
+		Layer.LITHIC:
+			match bands.lithic:
+				Lithic.CLIFF_FACE:
+					return _eco_demand("natural_landmark", "cliff_outcrop", 0.10, Size.MEDIUM, ECO_CLIFF_SLOPE_DEG, 89.0, Grounding.EMBEDDED_ROCK, 2.0)
+				Lithic.TALUS_SCREE:
+					return _eco_demand("natural_landmark", "talus_boulder", 0.30, Size.MEDIUM, 0.0, ECO_CLIFF_SLOPE_DEG, Grounding.EMBEDDED_ROCK, 1.8)
+				Lithic.BASALT_LEDGE:
+					return _eco_demand("natural_landmark", "basalt_ledge", 0.22, Size.LARGE, 0.0, ECO_CLIFF_SLOPE_DEG, Grounding.EMBEDDED_ROCK, 2.4)
+				Lithic.KARST_PAVEMENT:
+					return _eco_demand("natural_landmark", "karst_pavement_block", 0.25, Size.MEDIUM, 0.0, 14.0, Grounding.EMBEDDED_ROCK, 2.0)
+				Lithic.GEOTHERMAL_SINTER:
+					return _eco_demand("natural_landmark", "sinter_margin", 0.20, Size.MEDIUM, 0.0, ECO_CLIFF_SLOPE_DEG, Grounding.EMBEDDED_ROCK, 2.0)
+		Layer.AGRARIAN:
+			match bands.agrarian:
+				Agrarian.CROP_ROWS:
+					return _eco_demand("crop", "crop_row", 0.85, Size.SMALL, 0.0, ECO_FARM_MAX_SLOPE_DEG, Grounding.CONFORM_FLAT, 0.6)
+				Agrarian.HEDGEROW:
+					return _eco_demand("field_boundary", "hedgerow", 0.60, Size.MEDIUM, 0.0, ECO_FARM_MAX_SLOPE_DEG, Grounding.CONFORM_FLAT, 0.9)
+				Agrarian.STONE_WALL:
+					return _eco_demand("field_boundary", "stone_wall", 0.65, Size.MEDIUM, 0.0, ECO_FARM_MAX_SLOPE_DEG, Grounding.CONFORM_FLAT, 0.9)
+				Agrarian.IRRIGATION_DITCH:
+					return _eco_demand("field_boundary", "irrigation_ditch", 0.40, Size.MEDIUM, 0.0, ECO_FARM_MAX_SLOPE_DEG, Grounding.CONFORM_FLAT, 0.9)
+				Agrarian.PASTURE_MARGIN:
+					return _eco_demand("grass", "pasture_margin", 0.30, Size.SMALL, 0.0, ECO_FARM_MAX_SLOPE_DEG, Grounding.CONFORM_FLAT, 0.5)
+		Layer.LOCAL_DETAIL:
+			var anchored: bool = bands.lithic != Lithic.NONE or bands.band == Band.TREELINE or bands.band == Band.ALPINE \
+				or (bands.band == Band.RIPARIAN and eco_water_clearance(site) < 12.0)
+			if anchored:
+				return _eco_demand("natural_landmark", "landform_detail_anchor", 0.35, Size.LARGE, 0.0, 30.0, Grounding.EMBEDDED_ROCK, 4.0)
+	return {}
+
+
+static func eco_detail_family(site: Dictionary, bands: Dictionary) -> String:
+	var lithology: int = site.lithology
+	if bands.lithic == Lithic.GEOTHERMAL_SINTER or lithology == LITH_SULFUR_CRUST:
+		return "hydrothermal"
+	if lithology == LITH_IMPACT_BRECCIA or lithology == LITH_IMPACT_EJECTA:
+		return "impact"
+	if lithology == LITH_BASALT or lithology == LITH_SCORIA:
+		return "volcanic"
+	if lithology == LITH_LIMESTONE:
+		return "karst"
+	if lithology == LITH_COASTAL_CLIFF or int(site.biome) == B_COASTAL:
+		return "coastal"
+	if bands.cold > 0.35 or lithology == LITH_GRANITE:
+		return "glacial"
+	return "erosion"
+
+
+## Footprint support for a placement: five probes, relief limit and embed skirt.
+## Returns an empty dictionary when the footprint would float or drown.
+static func eco_support(center: float, east: float, west: float, south: float, north: float, radius: float,
+		grounding: int, water_surface: float) -> Dictionary:
+	var support_min := minf(minf(minf(minf(center, east), west), south), north)
+	var support_max := maxf(maxf(maxf(maxf(center, east), west), south), north)
+	if support_min < water_surface + ECO_WATERBED_M:
+		return {"ok": false, "reason": "wet"}
+	var gx := (east - west) / (2.0 * radius)
+	var gz := (south - north) / (2.0 * radius)
+	var slope := eco_slope_deg_from_grade(sqrt(gx * gx + gz * gz))
+	var relief := support_max - support_min
+	var limit := [1.1, 0.6, 2.4, 0.35][grounding] as float
+	var embed := 0.0
+	match grounding:
+		Grounding.EMBEDDED_ROCK:
+			embed = clampf(0.12 + 0.45 * relief, 0.12, 0.9)
+		Grounding.ROOTED_UPRIGHT:
+			embed = clampf(0.05 + 0.5 * relief, 0.05, 0.45)
+		Grounding.SLOPE_ALIGNED:
+			embed = clampf(0.02 + 0.25 * relief, 0.02, 0.12)
+		Grounding.CONFORM_FLAT:
+			embed = clampf(0.03 + 0.5 * relief, 0.03, 0.15)
+	return {"ok": relief <= limit, "reason": "" if relief <= limit else "floating", "support_min": support_min,
+		"embed": embed, "slope": slope, "gx": gx, "gz": gz, "relief": relief}
+
+
+## Analytic reference terrain mirrored from SyntheticEcologySource.
+static func _syn_town(seed_value: int, x: float, z: float) -> Array:
+	var cx := int(floorf(x / SYN_TOWN_CELL_M))
+	var cz := int(floorf(z / SYN_TOWN_CELL_M))
+	var best := [ECO_FAR_M, 0.0, 0.0, 0]
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var tx := cx + dx
+			var tz := cz + dz
+			if eco_unit(seed_value, tx, tz, 61) >= 0.7:
+				continue
+			var sx := (float(tx) + 0.3 + 0.4 * eco_unit(seed_value, tx, tz, 62)) * SYN_TOWN_CELL_M
+			var sz := (float(tz) + 0.3 + 0.4 * eco_unit(seed_value, tx, tz, 63)) * SYN_TOWN_CELL_M
+			var ddx := x - sx
+			var ddz := z - sz
+			var clearance := sqrt(ddx * ddx + ddz * ddz) - SYN_TOWN_RADIUS_M
+			if clearance < float(best[0]):
+				best = [clearance, sx, sz, tx * 7919 + tz * 104729]
+	return best
+
+
+static func _syn_road(seed_value: int, x: float, z: float) -> float:
+	var cx := int(floorf(x / SYN_TOWN_CELL_M))
+	var cz := int(floorf(z / SYN_TOWN_CELL_M))
+	var best := ECO_FAR_M
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var tx := cx + dx
+			var tz := cz + dz
+			if eco_unit(seed_value, tx, tz, 61) >= 0.7:
+				continue
+			var sx := (float(tx) + 0.3 + 0.4 * eco_unit(seed_value, tx, tz, 62)) * SYN_TOWN_CELL_M
+			var sz := (float(tz) + 0.3 + 0.4 * eco_unit(seed_value, tx, tz, 63)) * SYN_TOWN_CELL_M
+			if absf(z - sz) < SYN_ROAD_REACH_M:
+				best = minf(best, absf(x - sx) - SYN_ROAD_HALF_WIDTH_M)
+			if absf(x - sx) < SYN_ROAD_REACH_M:
+				best = minf(best, absf(z - sz) - SYN_ROAD_HALF_WIDTH_M)
+	return best
+
+
+static func synthetic_terrain(seed_value: int, x: float, z: float) -> Dictionary:
+	var n1 := eco_value_noise(seed_value, x / 640.0, z / 640.0, 11)
+	var n2 := eco_value_noise(seed_value, x / 160.0, z / 160.0, 12)
+	var n3 := eco_value_noise(seed_value, x / 40.0, z / 40.0, 13)
+	var scarp := eco_value_noise(seed_value, x / 300.0, z / 300.0, 14)
+	var wetness := eco_value_noise(seed_value, x / 500.0, z / 500.0, 15)
+	var volcanic := eco_value_noise(seed_value, x / 1200.0, z / 1200.0, 16)
+	var lime := eco_value_noise(seed_value, x / 700.0, z / 700.0, 17)
+	var town := _syn_town(seed_value, x, z)
+	var wild := 300.0 * n1 + 60.0 * n2 + 9.0 * n3 + 70.0 * eco_smooth(0.47, 0.53, scarp) - 60.0
+	var level := 300.0 * eco_value_noise(seed_value, float(town[1]) / 640.0, float(town[2]) / 640.0, 11) - 20.0
+	var flat := 1.0 - eco_smooth(150.0, 420.0, float(town[0]))
+	var height := wild + (level - wild) * flat
+	var temperature := 17.0 - 0.07 * height
+	var moisture := clampf(0.2 + 0.65 * wetness - 0.0008 * maxf(height, 0.0)
+		+ 0.35 * (1.0 - eco_smooth(0.0, 10.0, height)), 0.0, 1.0)
+	var scores := [
+		1.0 - eco_smooth(2.0, 14.0, height),
+		0.55 - absf(moisture - 0.45),
+		moisture - 0.1,
+		0.1 - moisture + 0.4 * (1.0 - lime) - 0.2,
+		0.5 - moisture * 0.8,
+		(volcanic - 0.78) * 4.0,
+		(2.0 - temperature) / 4.0,
+		(moisture - 0.62) * 2.0 + (1.0 - eco_smooth(5.0, 40.0, height)) * 0.5 - 0.2,
+	]
+	var first := 0
+	for k in range(1, 8):
+		if scores[k] > scores[first]:
+			first = k
+	var second := 1 if first == 0 else 0
+	for k in 8:
+		if k != first and scores[k] > scores[second]:
+			second = k
+	var gap: float = scores[first] - scores[second]
+	var secondary_weight := 0.5 * (1.0 - clampf(gap / 0.2, 0.0, 1.0))
+	var lithology := LITH_ALLUVIUM
+	if first == B_BASALT:
+		lithology = LITH_SCORIA if volcanic > 0.9 else LITH_BASALT
+	elif volcanic > 0.95:
+		lithology = LITH_SULFUR_CRUST
+	elif first == B_CANYON:
+		lithology = LITH_SANDSTONE
+	elif height > 230.0:
+		lithology = LITH_GRANITE
+	elif lime > 0.6:
+		lithology = LITH_LIMESTONE
+	elif first == B_COASTAL and height < 12.0:
+		lithology = LITH_COASTAL_CLIFF
+	var mask := 0
+	if volcanic > 0.9:
+		mask |= ZONE_ACTIVE_THERMAL_OR_RAY
+	if n2 > 0.82 and height > 200.0:
+		mask |= ZONE_THICK_RIM_CREST
+	if scarp > 0.40 and scarp < 0.47 and flat < 0.5:
+		mask |= ZONE_TALUS_EJECTA_APRON
+	return {"height": height, "water_surface": 0.0, "moisture": moisture, "temperature": temperature,
+		"lithology": lithology, "mask": mask, "biome": first, "secondary": second, "secondary_weight": secondary_weight}
+
+
+static func synthetic_context(seed_value: int, x: float, z: float) -> Dictionary:
+	var town := _syn_town(seed_value, x, z)
+	var context := eco_remote_context()
+	context.road = _syn_road(seed_value, x, z)
+	context.settlement = town[0]
+	context.settlement_kind = Settlement.TOWN if float(town[0]) < ECO_FAR_M else Settlement.NONE
+	context.sx = town[1]
+	context.sz = town[2]
+	context.settlement_key = town[3]
+	return context
+
+
+static func _eco_terrain(source: Object, seed_value: int, x: float, z: float) -> Dictionary:
+	return synthetic_terrain(seed_value, x, z) if source == null else source.terrain(seed_value, x, z)
+
+
+static func _eco_context(source: Object, seed_value: int, x: float, z: float) -> Dictionary:
+	return synthetic_context(seed_value, x, z) if source == null else source.context(seed_value, x, z)
+
+
+## Deterministic per-chunk plan (mirror of ecology_bands::plan_chunk). The
+## source exposes terrain(seed, x, z) and context(seed, x, z) dictionaries;
+## a null source selects the synthetic reference world.
+static func eco_plan_chunk(source: Object, seed_value: int, chunk_x: int, chunk_z: int) -> Dictionary:
+	var state := eco_chunk_begin(seed_value, chunk_x, chunk_z)
+	eco_chunk_advance(state, source, -1)
+	return state.plan
+
+
+## Resumable form of eco_plan_chunk for frame-budgeted streaming. `layers`
+## limits slot planning to a subset (empty plans every layer); `lattice_from`
+## reuses the finished lattice of another state for the same chunk. Every
+## step performs the same arithmetic in the same order as the one-shot plan.
+static func eco_chunk_begin(seed_value: int, chunk_x: int, chunk_z: int, layers: Array = [],
+		lattice_from: Dictionary = {}) -> Dictionary:
+	var span := ECO_LATTICE_NODES + 4
+	var state := {"seed": seed_value, "chunk": Vector2i(chunk_x, chunk_z), "layers": [], "phase": 0,
+		"cursor": 0, "layer_index": 0, "pending": false, "heights": PackedFloat64Array(),
+		"slopes": PackedFloat64Array(), "proximity": PackedFloat64Array(), "terrains": [],
+		"plan": {"seed": seed_value, "chunk": Vector2i(chunk_x, chunk_z), "lattice": [], "slots": [],
+			"rejected_floating": 0, "rejected_slope": 0, "rejected_wet": 0}}
+	for layer in LAYER_NAMES.size():
+		if layers.is_empty() or layer in layers:
+			state.layers.append(layer)
+	state.heights.resize(span * span)
+	if int(lattice_from.get("phase", 0)) >= 2 and lattice_from.chunk == state.chunk \
+			and int(lattice_from.seed) == seed_value:
+		state.slopes = lattice_from.slopes
+		state.proximity = lattice_from.proximity
+		state.terrains = lattice_from.terrains
+		state.plan.lattice = lattice_from.plan.lattice
+		state.phase = 2
+	return state
+
+
+static func eco_chunk_done(state: Dictionary) -> bool:
+	return int(state.phase) == 3
+
+
+## Advances a chunk state until done or the deadline (negative: no deadline).
+## Each call makes progress on at least one item. A source sample carrying
+## `pending` leaves the cursor in place and sets state.pending; the caller
+## retries once its terrain support has streamed.
+static func eco_chunk_advance(state: Dictionary, source: Object, deadline_usec: int) -> bool:
+	state.pending = false
+	var seed_value: int = state.seed
+	var chunk: Vector2i = state.chunk
+	var halo := 2
+	var n := ECO_LATTICE_NODES
+	var span := n + 2 * halo
+	var started := false
+	while int(state.phase) < 3:
+		if started and deadline_usec >= 0 and Time.get_ticks_usec() >= deadline_usec:
+			return false
+		started = true
+		match int(state.phase):
+			0:
+				var k: int = state.cursor
+				@warning_ignore("integer_division")
+				var j := k / span
+				var i := k % span
+				var t := _eco_terrain(source, seed_value, float(chunk.x * 8 - halo + i) * ECO_LATTICE_M,
+					float(chunk.y * 8 - halo + j) * ECO_LATTICE_M)
+				if t.get("pending", false):
+					state.pending = true
+					return false
+				state.heights[k] = t.height
+				state.cursor = k + 1
+				if k + 1 == span * span:
+					_eco_chunk_slopes(state)
+					state.cursor = 0
+					state.phase = 1
+			1:
+				var k: int = state.cursor
+				@warning_ignore("integer_division")
+				var j := k / n
+				var i := k % n
+				var x := float(chunk.x) * ECO_CHUNK_M + float(i) * ECO_LATTICE_M
+				var z := float(chunk.y) * ECO_CHUNK_M + float(j) * ECO_LATTICE_M
+				var terrain := _eco_terrain(source, seed_value, x, z)
+				var context := _eco_context(source, seed_value, x, z)
+				if terrain.get("pending", false) or context.get("pending", false):
+					state.pending = true
+					return false
+				var site := eco_site(x, z, terrain, context, state.slopes[k], state.proximity[k])
+				var cls := eco_classify_site(site, seed_value)
+				state.plan.lattice.append({"x": x, "z": z, "height": terrain.height, "slope": site.slope,
+					"primary": cls.primary_band, "secondary": cls.secondary_band, "alpha": cls.alpha, "tags": cls.tags})
+				state.terrains.append(terrain)
+				state.cursor = k + 1
+				if k + 1 == n * n:
+					state.cursor = 0
+					state.phase = 2
+			2:
+				if int(state.layer_index) >= state.layers.size():
+					state.phase = 3
+					break
+				var layer: int = state.layers[state.layer_index]
+				var per_edge := int(ECO_CHUNK_M / float(LAYER_STRIDE_M[layer]))
+				var c: int = state.cursor
+				if c >= per_edge * per_edge:
+					state.cursor = 0
+					state.layer_index = int(state.layer_index) + 1
+					continue
+				@warning_ignore("integer_division")
+				if not _eco_plan_slot(state, source, layer, c % per_edge, c / per_edge):
+					state.pending = true
+					return false
+				state.cursor = c + 1
+	return true
+
+
+static func _eco_chunk_slopes(state: Dictionary) -> void:
+	var halo := 2
+	var n := ECO_LATTICE_NODES
+	var span := n + 2 * halo
+	var heights: PackedFloat64Array = state.heights
+	var slope_grid := PackedFloat64Array()
+	slope_grid.resize(span * span)
+	for j in range(1, span - 1):
+		for i in range(1, span - 1):
+			var gx := (heights[j * span + i + 1] - heights[j * span + i - 1]) / (2.0 * ECO_LATTICE_M)
+			var gz := (heights[(j + 1) * span + i] - heights[(j - 1) * span + i]) / (2.0 * ECO_LATTICE_M)
+			slope_grid[j * span + i] = eco_slope_deg_from_grade(sqrt(gx * gx + gz * gz))
+	var slopes := PackedFloat64Array()
+	var proximity := PackedFloat64Array()
+	slopes.resize(n * n)
+	proximity.resize(n * n)
+	for j in n:
+		for i in n:
+			var si := i + halo
+			var sj := j + halo
+			slopes[j * n + i] = slope_grid[sj * span + si]
+			var steepest := 0.0
+			for dj in 3:
+				for di in 3:
+					steepest = maxf(steepest, slope_grid[(sj + dj - 1) * span + si + di - 1])
+			proximity[j * n + i] = steepest
+	state.slopes = slopes
+	state.proximity = proximity
+
+
+## One slot of the plan. Returns false (nothing recorded) when the source is
+## still pending; counters change only once every sample is available.
+static func _eco_plan_slot(state: Dictionary, source: Object, layer: int, ci: int, cj: int) -> bool:
+	var seed_value: int = state.seed
+	var chunk: Vector2i = state.chunk
+	var n := ECO_LATTICE_NODES
+	var plan: Dictionary = state.plan
+	var terrains: Array = state.terrains
+	var slopes: PackedFloat64Array = state.slopes
+	var proximity: PackedFloat64Array = state.proximity
+	var ox := float(chunk.x) * ECO_CHUNK_M
+	var oz := float(chunk.y) * ECO_CHUNK_M
+	var stride: float = LAYER_STRIDE_M[layer]
+	var per_edge := int(ECO_CHUNK_M / stride)
+	var salt := 100 + 16 * layer
+	var gx := chunk.x * per_edge + ci
+	var gz := chunk.y * per_edge + cj
+	var jx := eco_unit(seed_value, gx, gz, salt)
+	var jz := eco_unit(seed_value, gx, gz, salt + 1)
+	var x := (float(gx) + 0.15 + 0.7 * jx) * stride
+	var z := (float(gz) + 0.15 + 0.7 * jz) * stride
+	var lx := (x - ox) / ECO_LATTICE_M
+	var lz := (z - oz) / ECO_LATTICE_M
+	var i0 := mini(int(floorf(lx)), n - 2)
+	var j0 := mini(int(floorf(lz)), n - 2)
+	var tx := lx - float(i0)
+	var tz := lz - float(j0)
+	var k00 := j0 * n + i0
+	var k10 := k00 + 1
+	var k01 := k00 + n
+	var k11 := k01 + 1
+	var nearest_j := j0 if tz < 0.5 else j0 + 1
+	var nearest_i := i0 if tx < 0.5 else i0 + 1
+	var terrain: Dictionary = terrains[nearest_j * n + nearest_i].duplicate()
+	for key: String in ["height", "water_surface", "moisture", "temperature"]:
+		terrain[key] = _eco_lerp(_eco_lerp(float(terrains[k00][key]), float(terrains[k10][key]), tx),
+			_eco_lerp(float(terrains[k01][key]), float(terrains[k11][key]), tx), tz)
+	var context := _eco_context(source, seed_value, x, z)
+	if context.get("pending", false):
+		return false
+	var site := eco_site(x, z, terrain, context,
+		_eco_lerp(_eco_lerp(slopes[k00], slopes[k10], tx), _eco_lerp(slopes[k01], slopes[k11], tx), tz),
+		_eco_lerp(_eco_lerp(proximity[k00], proximity[k10], tx),
+			_eco_lerp(proximity[k01], proximity[k11], tx), tz))
+	var cls := eco_classify_site(site, seed_value)
+	var picked := eco_effective(cls, eco_unit(seed_value, gx, gz, salt + 7))
+	var bands: Dictionary = picked[0]
+	var want := eco_layer_demand(layer, bands, site, eco_unit(seed_value, gx, gz, salt + 3))
+	if want.is_empty() or eco_unit(seed_value, gx, gz, salt + 2) >= float(want.density):
+		return true
+	var px := x
+	var pz := z
+	var yaw_quadrant := -1
+	if layer == Layer.AGRARIAN:
+		var ax: float = site.axis_x
+		var az: float = site.axis_z
+		var dx: float = x - float(site.sx)
+		var dz: float = z - float(site.sz)
+		var u := dx * ax + dz * az
+		var v := dz * ax - dx * az
+		var pv := floorf(v / ECO_PARCEL_WIDTH_M)
+		var lv := v - pv * ECO_PARCEL_WIDTH_M
+		if bands.agrarian == Agrarian.CROP_ROWS:
+			var row := clampf(floorf((lv - ECO_PARCEL_BORDER_M) / ECO_CROP_ROW_M), 0.0, 9.0)
+			var snapped := pv * ECO_PARCEL_WIDTH_M + ECO_PARCEL_BORDER_M + (row + 0.5) * ECO_CROP_ROW_M
+			px = float(site.sx) + u * ax - snapped * az
+			pz = float(site.sz) + u * az + snapped * ax
+		yaw_quadrant = (eco_hash(seed_value, gx, gz, salt + 5) & 1) * 2
+		if bands.agrarian in [Agrarian.HEDGEROW, Agrarian.STONE_WALL, Agrarian.IRRIGATION_DITCH] \
+				and lv >= ECO_PARCEL_BORDER_M and lv <= ECO_PARCEL_WIDTH_M - ECO_PARCEL_BORDER_M:
+			yaw_quadrant += 1
+	var r: float = float(want.clearance) * 0.7
+	var center_sample := _eco_terrain(source, seed_value, px, pz)
+	var east := _eco_terrain(source, seed_value, px + r, pz)
+	var west := _eco_terrain(source, seed_value, px - r, pz)
+	var south := _eco_terrain(source, seed_value, px, pz + r)
+	var north := _eco_terrain(source, seed_value, px, pz - r)
+	for probe: Dictionary in [center_sample, east, west, south, north]:
+		if probe.get("pending", false):
+			return false
+	var center: float = center_sample.height
+	var support := eco_support(center, east.height, west.height, south.height, north.height, r, want.grounding,
+		center_sample.water_surface)
+	if support.reason == "wet":
+		plan.rejected_wet += 1
+		return true
+	if support.slope < want.slope_min or support.slope > want.slope_max:
+		plan.rejected_slope += 1
+		return true
+	if not support.ok:
+		plan.rejected_floating += 1
+		return true
+	var biome: int = picked[1]
+	plan.slots.append({"layer": layer, "cell": Vector2i(gx, gz), "role": want.role, "habitat": want.habitat,
+		"band": bands.band, "biome": biome, "catalog_biome": ECO_CATALOG_BIOMES[biome],
+		"detail_family": eco_detail_family(site, bands) if layer == Layer.LITHIC or layer == Layer.LOCAL_DETAIL else "",
+		"size": want.size, "slope_min": want.slope_min, "slope_max": want.slope_max,
+		"grounding": want.grounding, "scale": 0.86 + 0.28 * eco_unit(seed_value, gx, gz, salt + 6),
+		"yaw_seed": eco_hash(seed_value, gx, gz, salt + 4), "yaw_quadrant": yaw_quadrant,
+		"clearance": want.clearance, "x": px, "z": pz, "ground": center,
+		"y": float(support.support_min) - float(support.embed), "support_min": support.support_min,
+		"embed": support.embed, "slope": support.slope, "gx": support.gx, "gz": support.gz,
+		"tags": cls.tags, "alpha": cls.alpha, "rank": eco_hash(seed_value, gx, gz, salt + 8) >> 16})
+	return true
+
+
+## Canonical text hashed by eco_plan_digest (byte-identical to Rust).
+static func eco_plan_text(plan: Dictionary) -> String:
+	var chunk: Vector2i = plan.chunk
+	var parts := PackedStringArray()
+	parts.append("ecology_chunk_plan.v%d|%d|%d|%d\n" % [ECO_SCHEMA_VERSION, plan.seed, chunk.x, chunk.y])
+	for node: Dictionary in plan.lattice:
+		parts.append("n|%d|%d|%d|%d|%d|%d|%d\n" % [_eco_quantize(node.x, 100.0), _eco_quantize(node.z, 100.0),
+			_eco_quantize(node.height, 100.0), node.primary, node.secondary, _eco_quantize(node.alpha, 1024.0),
+			node.tags])
+	for s: Dictionary in plan.slots:
+		var cell: Vector2i = s.cell
+		parts.append("s|%s|%d|%d|%s|%s|%d|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d\n" % [
+			LAYER_NAMES[s.layer], cell.x, cell.y, s.role, s.habitat, s.band, ECO_BIOMES[s.biome],
+			s.detail_family, SIZE_NAMES[s.size], GROUNDING_NAMES[s.grounding], _eco_quantize(s.x, 100.0),
+			_eco_quantize(s.z, 100.0), _eco_quantize(s.y, 100.0), _eco_quantize(s.embed, 1000.0),
+			_eco_quantize(s.slope, 10.0), s.yaw_seed, s.yaw_quadrant, _eco_quantize(s.scale, 1000.0), s.tags,
+			_eco_quantize(s.alpha, 1024.0)])
+	return "".join(parts)
+
+
+static func eco_plan_digest(plan: Dictionary) -> String:
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(eco_plan_text(plan).to_utf8_buffer())
+	return hashing.finish().hex_encode()
+
+
+static func eco_layer_counts(plan: Dictionary) -> Array[int]:
+	var counts: Array[int] = [0, 0, 0, 0, 0, 0]
+	for slot: Dictionary in plan.slots:
+		counts[slot.layer] += 1
+	return counts
+
+
+## Edge nodes shared with the neighbor chunk (0 west, 1 east, 2 min-z, 3 max-z).
+static func eco_edge_signature(plan: Dictionary, edge: int) -> Array:
+	var n := ECO_LATTICE_NODES
+	var result := []
+	for k in n:
+		var index := 0
+		match edge:
+			0:
+				index = k * n
+			1:
+				index = k * n + n - 1
+			2:
+				index = k
+			_:
+				index = (n - 1) * n + k
+		var node: Dictionary = plan.lattice[index]
+		result.append([node.primary, node.secondary, _eco_quantize(node.alpha, 1024.0)])
+	return result
+
+
+## Catalog class of a world-pool row (mirror of ecology_bands::catalog_class).
+static func eco_catalog_class(row: Dictionary) -> String:
+	var world: Dictionary = row.get("world", {}) if row.get("world") is Dictionary else {}
+	var integration: Dictionary = world.get("integration", {}) if world.get("integration") is Dictionary else {}
+	var mode := str(integration.get("mode", ""))
+	var semantic := str(row.get("scaleSemantic", ""))
+	if semantic == "macro_diorama" or semantic == "landform_prototype" \
+			or str(row.get("worldBakeRoute", "")) == "landform_recipe" or mode == "landform_generator":
+		return "macro_diorama"
+	if mode == "terrain_stamp":
+		return "other"
+	var id := str(row.get("assetId", row.get("id", "")))
+	var tags: Array = row.get("tags", []) if row.get("tags") is Array else []
+	if str(row.get("category", "")) == "local_detail" or id.begins_with("lf_det_") or "landform_local_details" in tags:
+		return "local_detail"
+	if str(row.get("category", "")) == "flora":
+		return "flora"
+	if str(row.get("category", "")) == "biome_wonder":
+		return "biome_wonder_detail"
+	return "other"
+
+
+## Ecology layer that consumes a catalog row, or -1 when no ecology layer does.
+static func eco_layer_for_row(row: Dictionary) -> int:
+	var role := str(row.get("world", {}).get("role", "")) if row.get("world") is Dictionary else ""
+	match eco_catalog_class(row):
+		"flora":
+			match role:
+				"tree":
+					return Layer.CANOPY
+				"shrub", "fungus", "vegetation_cluster":
+					return Layer.UNDERSTORY
+				"grass", "flower", "aquatic_plant":
+					return Layer.GROUNDCOVER
+				"crop":
+					return Layer.AGRARIAN
+		"biome_wonder_detail":
+			match role:
+				"vegetation_cluster":
+					return Layer.UNDERSTORY
+				"natural_landmark":
+					return Layer.LOCAL_DETAIL
+				"field_boundary":
+					return Layer.AGRARIAN
+		"local_detail":
+			if role == "natural_landmark":
+				return Layer.LITHIC
+	return -1
+
+
+static func eco_size_class(bounds: Array) -> int:
+	if bounds.size() != 3:
+		return Size.LARGE
+	var extent := maxf(float(bounds[0]), float(bounds[2]))
+	if extent < 1.6:
+		return Size.SMALL
+	if extent < 4.2 and float(bounds[1]) < 4.5:
+		return Size.MEDIUM
+	return Size.LARGE
+
+
+## Hard admission gate (mirror of ecology_bands::admit_catalog_row). Returns an
+## empty string when admitted, otherwise the rejection reason.
+static func eco_admit_row(slot: Dictionary, row: Dictionary) -> String:
+	var cls := eco_catalog_class(row)
+	if cls == "macro_diorama":
+		return "macro_diorama_forbidden"
+	var allowed := {Layer.CANOPY: ["flora"], Layer.GROUNDCOVER: ["flora"],
+		Layer.UNDERSTORY: ["flora", "biome_wonder_detail"], Layer.AGRARIAN: ["flora", "biome_wonder_detail"],
+		Layer.LITHIC: ["local_detail", "biome_wonder_detail"], Layer.LOCAL_DETAIL: ["local_detail", "biome_wonder_detail"]}
+	if cls not in allowed[int(slot.layer)]:
+		return "category_not_consumed"
+	var world: Dictionary = row.get("world", {})
+	if str(world.get("role", "")) != str(slot.role):
+		return "role_mismatch"
+	var biomes: Array = world.get("biomes", [])
+	if not (str(slot.catalog_biome) in biomes or "universal" in biomes):
+		return "biome_mismatch"
+	var size := eco_size_class(row.get("boundsM", []))
+	var fits := true
+	match int(slot.size):
+		Size.SMALL:
+			fits = size != Size.LARGE
+		Size.LARGE:
+			fits = size != Size.SMALL
+	if not fits:
+		return "size_mismatch"
+	var placement: Dictionary = world.get("placement", {}) if world.get("placement") is Dictionary else {}
+	if placement.get("slopeMaxDeg") != null and float(slot.slope) > float(placement.slopeMaxDeg):
+		return "slope_exceeded"
+	var family := str(slot.get("detail_family", ""))
+	if cls == "local_detail" and not family.is_empty() \
+			and not str(row.get("assetId", "")).begins_with("lf_det_%s_" % family):
+		return "family_mismatch"
+	return ""
+
+
+## Runtime classifier input assembled from a Godot ground sample, the climate
+## layout weights (indexed by `biome_ids`) and streamed clearance context.
+static func eco_runtime_site(point: Vector2, ground: Dictionary, weights: PackedFloat32Array,
+		biome_ids: Array, context: Dictionary, cliff: float) -> Dictionary:
+	var best := -1
+	var second := -1
+	var best_w := -1.0
+	var second_w := -1.0
+	var mixed := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for i in mini(weights.size(), biome_ids.size()):
+		var code := eco_biome_code(str(biome_ids[i]))
+		if code < 0:
+			continue
+		mixed[code] += weights[i]
+	for code in 8:
+		if mixed[code] > best_w:
+			second = best
+			second_w = best_w
+			best = code
+			best_w = mixed[code]
+		elif mixed[code] > second_w:
+			second = code
+			second_w = mixed[code]
+	if best < 0 or best_w <= 0.0:
+		best = maxi(0, eco_biome_code(str(ground.get("biome_id", "wildflower_meadow"))))
+		second = best
+		second_w = 0.0
+	var total := maxf(best_w + maxf(second_w, 0.0), 0.0001)
+	var height := float(ground.get("height_m", 0.0))
+	var moisture := 0.0
+	for code in 8:
+		moisture += float(ECO_BIOME_MOISTURE[code]) * float(mixed[code])
+	moisture = clampf(float(ground.get("moisture", moisture)), 0.0, 1.0)
+	var alpine := float(mixed[B_ALPINE])
+	var temperature := float(ground.get("temperature_c", 16.0 - 0.0065 * height - 21.0 * alpine))
+	var lithology := int(ground.get("lithology", ECO_DEFAULT_LITHOLOGY[best])) if ground.get("lithology") is int \
+		else int(ECO_DEFAULT_LITHOLOGY[best])
+	var terrain := {"height": height, "water_surface": float(ground.get("water_surface_y_m", -1000.0)),
+		"moisture": moisture, "temperature": temperature, "lithology": lithology,
+		"mask": int(ground.get("feature_mask", 0)), "biome": best, "secondary": maxi(second, 0),
+		"secondary_weight": clampf(maxf(second_w, 0.0) / total, 0.0, 0.5)}
+	return eco_site(point.x, point.y, terrain, context, float(ground.get("slope_deg", 0.0)), cliff)
