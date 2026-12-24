@@ -512,8 +512,21 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(kernel);
 
   // 1. PELVIS (feathered-to-scaled transition rump)
-  part('pelvis', 'root', [0, 30, -5], [-12, 20, -13], [12, 43, 3], (draw) => {
+  part('pelvis', 'root', [0, 30, -5], [-12, 20, -13], [12, 43, 5], (draw) => {
     draw.loft(spine, -10, 0, (x, y, z, ny, nx) => (z < -5 ? serpentTailShade(x, y, z, ny, nx) : plumageShade(x, y, z, ny)));
+    const [cy, rx, ry] = spine(0);
+    const caps = [[ 1, 0.84 ], [ 2, 0.60 ], [ 3, 0.30 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = plumageShade(x, y, cz, (y - cy) / cry);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 2. TORSO (broad rooster breast + iridescent mantle)

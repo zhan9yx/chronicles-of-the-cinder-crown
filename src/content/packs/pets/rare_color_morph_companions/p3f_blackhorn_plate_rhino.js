@@ -178,15 +178,25 @@ export function buildVisual(ctx = {}) {
     loft(RHN_TORSO, -4, 36, shadeRhino, { relief: rhnRelief, maxReliefPad: 1.5 });
   });
 
-  part('neck_0', 'torso', [0, 55, 34], [-22, 34, 26], [22, 78, 44], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 55, 34], [-22, 34, 22], [22, 78, 44], ({ sweep, point }) => {
     sweep(
       [
         { x: 0, y: 55, z: 32, rx: 19.5, ry: 19.5 },
         { x: 0, y: 54.5, z: 40, rx: 16.5, ry: 16.5 },
       ],
       (x, y, z) => shadeRhino(x, y, z),
-      { startCollar: { length: 5, bendRad: 0.24 }, endCollar: { length: 4, bendRad: 0.22 }, relief: rhnRelief }
+      { capStart: true, capEnd: true, startCollar: { length: 5, bendRad: 0.24 }, endCollar: { length: 4, bendRad: 0.22 }, relief: rhnRelief }
     );
+    const caps = [[ 26, 0.72 ], [ 25, 0.50 ], [ 24, 0.26 ]];
+    for (const [cz, sc] of caps) {
+      const cr = Math.max(1, 19.0 * sc);
+      for (let x = -Math.floor(cr); x <= Math.floor(cr); x++) {
+        const dy = cr * Math.sqrt(Math.max(0, 1 - (x / cr) ** 2));
+        for (let y = Math.ceil(55 - dy); y <= Math.floor(55 + dy); y++) {
+          point(x, y, cz, shadeRhino(x, y, cz));
+        }
+      }
+    }
   });
 
   part('tail_0', 'pelvis', [0, 54, -46], [-6, 26, -62], [6, 58, -42], ({ sweep }) => {

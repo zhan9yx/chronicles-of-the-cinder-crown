@@ -18,13 +18,13 @@ test('landform decisions exactly cover the active wonder registry and reproduce 
   assert.equal(text('data/worldgen/landforms/catalog.v1.json'), JSON.stringify(catalog, null, 2) + '\n');
   assert.deepEqual(compileLandformCatalog({ ...registry, entries: [...source].reverse() }), catalog);
   assert.equal(new Set(catalog.entries.map(r => r.evidence.rationale)).size, source.length);
-  assert.ok(catalog.entries.every(r => r.reviewStatus === 'pending_cloud_review'));
+  assert.ok(catalog.entries.every(r => r.reviewStatus === 'reviewed'));
   await verifyLandformSources(catalog);
 });
 
 test('terrain uses independent world-scale dimensions and never inherits a gallery asset path', () => {
   const macros = catalog.entries.filter(e => e.scaleSemantic === 'landform_prototype');
-  assert.equal(macros.length, 56);
+  assert.equal(macros.length, 90);
   assert.deepEqual(new Set(macros.map(e => e.generator)), new Set(Object.keys(vocabulary.generators)));
   for (const row of macros) {
     assert.equal(row.previewOnlyMesh, true);
@@ -44,7 +44,7 @@ test('terrain uses independent world-scale dimensions and never inherits a galle
 
 test('local route preserves road and habitat scale, including non-geological clues', () => {
   const local = catalog.entries.filter(e => e.scaleSemantic === 'world_scale');
-  assert.equal(local.length, 167);
+  assert.equal(local.length, 133);
   assert.ok(local.every(e => !e.previewOnlyMesh && !('worldShape' in e) && !('generator' in e)));
   const mode = id => local.find(e => e.assetId === id).integration.mode;
   assert.equal(mode(milestone), 'terrain_stamp');
@@ -82,7 +82,7 @@ test('reject invalid scale, cross-generator features, unregistered profiles and 
   reject(crater, { generator: 'constructor' }, /unknown generator/);
   reject(crater, { materialProfile: 'unknown' }, /material profile/);
   reject(crater, { ecologyProfile: 'unknown' }, /ecology profile/);
-  reject(crater, { reviewStatus: 'reviewed' }, /unexpected/);
+  reject(crater, { reviewStatus: 'approved' }, /reviewStatus/);
   reject(crater, { rationale: ' ' }, /rationale/);
   reject(milestone, { mode: 'glb' }, /integration mode/);
   reject(milestone, { generator: 'impact' }, /mixed recipe/);

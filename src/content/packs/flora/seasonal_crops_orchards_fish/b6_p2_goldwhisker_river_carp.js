@@ -410,7 +410,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 1. SPINE_0 (thick muscular anterior trunk behind gills, z = 6..16)
   part('spine_0', 'root', [0, 14, 11], [-8, 4, 4], [8, 23, 18], (draw) => {
-    draw.loft(carpProfile, 6, 16, shadeCarpBody);
+    draw.loft(carpProfile, 6, 16, shadeCarpBody, { capStart: true, capEnd: true });
   });
 
   // 2. HEAD (bronze operculum, amber eyes, paired long golden carp whiskers, upper snout)
@@ -543,7 +543,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 6. SPINE_1 (deep anterior mid-body, z = -2..6)
   part('spine_1', 'spine_0', [0, 14, 6], [-8, 4, -4], [8, 23, 13], (draw) => {
     plugS1.draw(draw.loft, PALETTE.bronzeDeep);
-    draw.loft(carpProfile, -2, 6, shadeCarpBody);
+    draw.loft(carpProfile, -2, 6, shadeCarpBody, { capStart: true, capEnd: true });
   });
 
   // 7. LONG-BASED CARP DORSAL FIN (`dorsal_fin`, spanning z = -15..6, parented to `spine_1`)

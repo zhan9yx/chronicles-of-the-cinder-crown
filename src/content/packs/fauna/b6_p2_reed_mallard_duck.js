@@ -705,6 +705,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
           return shadeMallardBody(x, y, z, v);
         });
+        if (name === 'pelvis') {
+          const [cyP, rxP, ryP] = DUCK_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+            const zc = to + dz;
+            loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, (x, y, z, v) =>
+              shadeMallardBody(x, y, z, v)
+            );
+          }
+        }
 
         // Signature upward-curled ink-black drake tail feathers at rear tip
         if (isTail) {

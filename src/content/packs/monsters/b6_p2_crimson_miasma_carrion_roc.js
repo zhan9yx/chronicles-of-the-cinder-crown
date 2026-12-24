@@ -576,7 +576,7 @@ function sculptorWithEyeMat(r) {
     const zHi = Math.max(to + 10, plug?.to ?? to);
     const xSpan = isTail ? 24 : 20;
 
-    part(name, parent, [0, pivotY, pivot], [-xSpan, 30, zLo], [xSpan, 100, zHi], ({ loft, rod }) => {
+    part(name, parent, [0, pivotY, pivot], [-xSpan, 30, zLo], [xSpan, 100, zHi], ({ loft, rod, point }) => {
       plug?.draw(loft, () => PALETTE.plumeDark);
       if (isTail) {
         const [cy, w, h] = rocProfile(pivot);
@@ -588,6 +588,23 @@ function sculptorWithEyeMat(r) {
         }
       }
       loft(rocProfile, from, to, shadeRocBody);
+
+      if (name === 'pelvis') {
+        const [cyF, rxF, ryF] = rocProfile(to);
+        for (let step = 1; step <= 4; step++) {
+          const zc = to + step;
+          const sc = Math.sqrt(Math.max(0.08, 1 - (step / 4.4) ** 2));
+          const rrx = Math.max(1, rxF * sc);
+          const rry = Math.max(1, ryF * sc);
+          for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+            for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+              if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                point(dx, Math.round(cyF + dy), zc, PALETTE.plumeDark);
+              }
+            }
+          }
+        }
+      }
 
       // Ruffled carrion feather hackles around lower neck and shoulders
       if (name === 'torso' || name === 'neck_0') {

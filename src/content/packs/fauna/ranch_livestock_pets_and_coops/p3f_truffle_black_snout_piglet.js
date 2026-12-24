@@ -171,15 +171,32 @@ export function buildTruffleBlackSnoutPigletRig(ctx = {}) {
     loft(PGL_TORSO, 4, 18, shadePiglet, { relief: pglRelief, maxReliefPad: 1.3 });
   });
 
-  part('neck_0', 'torso', [0, 32, 18], [-15, 19, 12], [15, 48, 26], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 32, 18], [-15, 19, 10], [15, 48, 28], ({ sweep, point }) => {
     sweep(
       [
         { x: 0, y: 32, z: 16, rx: 13.0, ry: 12.8 },
         { x: 0, y: 32.5, z: 22, rx: 11.8, ry: 11.6 },
       ],
       (x, y, z) => shadePiglet(x, y, z),
-      { startCollar: { length: 4, bendRad: 0.25 }, endCollar: { length: 3, bendRad: 0.24 }, relief: pglRelief }
+      { capStart: true, capEnd: true, startCollar: { length: 4, bendRad: 0.25 }, endCollar: { length: 3, bendRad: 0.24 }, relief: pglRelief }
     );
+    const addCap = (zEdge, dir, cy, rx0, ry0) => {
+      for (let i = 1; i <= 3; i++) {
+        const z = zEdge + dir * i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              point(x, y, z, shadePiglet(x, y, z));
+            }
+          }
+        }
+      }
+    };
+    addCap(13, -1, 32, 11.5, 11.3);
+    addCap(23, 1, 32.5, 10.6, 10.4);
   });
 
   part('tail_0', 'pelvis', [0, 34, -25], [-6, 28, -36], [6, 44, -22], ({ sweep }) => {

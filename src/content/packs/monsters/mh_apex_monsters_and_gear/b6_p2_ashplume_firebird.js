@@ -501,14 +501,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. SPINE_0 (posterior pelvis & feathered rump, z = -16..-6)
-  part('spine_0', 'root', [0, 21, -11], [-11, 13, -19], [11, 30, -3], (draw) => {
-    draw.loft(firebirdProfile, -16, -6, shadeAshPlume);
+  part('spine_0', 'root', [0, 21, -11], [-11, 13, -22], [11, 30, 2], (draw) => {
+    draw.loft(firebirdProfile, -16, -6, shadeAshPlume, { capStart: true, capEnd: true });
   });
 
   // 2. SPINE_1 (broad raptor keel chest, z = -6..4)
-  part('spine_1', 'spine_0', [0, 23, -6], [-12, 13, -12], [12, 33, 8], (draw) => {
+  part('spine_1', 'spine_0', [0, 23, -6], [-12, 13, -12], [12, 33, 12], (draw) => {
     plugS1.draw(draw.loft, PAL.ashDark);
-    draw.loft(firebirdProfile, -6, 4, shadeAshPlume);
+    draw.loft(firebirdProfile, -6, 4, shadeAshPlume, { capStart: true, capEnd: true });
   });
 
   // 3. SPINE_2 (upper mantle & glowing cinder shoulder ruff, z = 4..14)

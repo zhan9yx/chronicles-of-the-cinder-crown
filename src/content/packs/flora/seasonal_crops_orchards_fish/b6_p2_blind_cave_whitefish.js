@@ -314,8 +314,26 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
   };
 
   // 1. SPINE_0 (anterior shoulder trunk behind gills, z = 6..16)
-  part('spine_0', 'root', [0, 14, 12], [-8, 5, 4], [8, 24, 18], (draw) => {
+  part('spine_0', 'root', [0, 14, 12], [-8, 5, 3], [8, 24, 19], (draw) => {
     draw.loft(profile, 6, 16, cavefishShade);
+    const addCap = (zEdge, dir) => {
+      const [cy, rx0, ry0] = profile(zEdge);
+      for (let i = 1; i <= 3; i++) {
+        const z = zEdge + dir * i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              draw.point(x, y, z, cavefishShade(x, y, z, (y - cy) / ry, x / rx, 0));
+            }
+          }
+        }
+      }
+    };
+    addCap(6, -1);
+    addCap(16, 1);
   });
 
   // 2. HEAD (translucent pink-blushed operculum, recessed eyeless sockets, 4 sensory barbels, oralSculpt snout)

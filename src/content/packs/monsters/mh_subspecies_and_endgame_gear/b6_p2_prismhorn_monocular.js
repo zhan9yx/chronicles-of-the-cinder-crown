@@ -268,11 +268,15 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
   part('neck_0', 'torso', [0, 70, 34], [-22, 48, 28], [22, 98, 48], ({ sweep }) => {
     sweep(
       [
-        { x: 0, y: 70, z: 32, rx: 17.5, ry: 18.0 },
-        { x: 0, y: 73, z: 42, rx: 15.0, ry: 15.5 },
+        { x: 0, y: 70, z: 29, rx: 3.5, ry: 3.5 },
+        { x: 0, y: 70, z: 31, rx: 11.5, ry: 12.0 },
+        { x: 0, y: 70, z: 34, rx: 17.5, ry: 18.0 },
+        { x: 0, y: 72, z: 41, rx: 15.0, ry: 15.5 },
+        { x: 0, y: 73, z: 44, rx: 10.0, ry: 10.5 },
+        { x: 0, y: 73, z: 46, rx: 3.5, ry: 3.5 },
       ],
       shadePrismBeast,
-      { startCollar: { length: 5, bendRad: 0.3 }, endCollar: { length: 4, bendRad: 0.28 } }
+      { capStart: true, capEnd: true }
     );
   });
 

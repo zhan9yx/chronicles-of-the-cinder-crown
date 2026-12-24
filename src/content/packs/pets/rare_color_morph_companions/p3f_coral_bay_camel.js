@@ -250,8 +250,8 @@ function buildCoralBayCamelRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 79, -22], [-25, 54, -46], [25, 108, -2], ({ loft }) => {
-    loft(TORSO, -40, -2, shadeCoral, { relief: coatRel, maxReliefPad: 1.6 });
+  part('pelvis', 'root', [0, 79, -22], [-25, 54, -46], [25, 108, 12], ({ loft }) => {
+    loft(TORSO, -40, -2, shadeCoral, { relief: coatRel, maxReliefPad: 1.6, capStart: true, capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 81, -2], [-28, 54, -22], [28, 134, 42], ({ loft, plug, sweep, point }) => {

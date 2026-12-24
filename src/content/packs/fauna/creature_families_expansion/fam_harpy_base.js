@@ -542,17 +542,22 @@ function buildHarpyRig(id, ctx = {}) {
     box(point, 8, 37, 2, 10, 41, 4, copperShader);
   });
 
-  // 2. COMPACT FANNED RAPTOR TAIL FEATHERS (tail_0, solid 2-3 voxels thick)
-  part('tail_0', 'pelvis', [0, 38, -7], [-9, 30, -21], [9, 43, -6], ({ point }) => {
+  // 2. COMPACT FANNED RAPTOR TAIL FEATHERS (tail_0, organic tapered layered plume fan)
+  part('tail_0', 'pelvis', [0, 38, -7], [-9, 28, -21], [9, 43, -6], ({ point }) => {
     for (let z = -19; z <= -7; z += 1) {
       const t = (-7 - z) / 12;
-      const hw = Math.round(3.5 + t * 4.5);
-      const cy = Math.round(38.5 - t * 5.5);
+      const fanArch = Math.sin(t * Math.PI * 0.72);
+      const hw = Math.max(1, Math.round(3.0 + fanArch * 3.8));
+      const cy = Math.round(38.5 - t * 8.0);
+      const halfThick = t > 0.75 ? 0 : 1;
       for (let x = -hw; x <= hw; x += 1) {
+        const edgeFrac = hw > 0 ? Math.abs(x) / hw : 0;
+        if (t > 0.78 && edgeFrac > 0.75) continue;
+        const yDrop = Math.round(edgeFrac * edgeFrac * 1.5);
         const col = z <= -16
           ? pal.plumageDark
-          : (Math.abs(x) % 3 === 0 ? pal.plumageCream : primaryPlume);
-        box(point, x, cy - 1, z, x, cy + 1, z, col);
+          : (Math.abs(x) % 3 === 0 && z > -15 ? pal.plumageCream : primaryPlume);
+        box(point, x, cy - halfThick - yDrop, z, x, cy + halfThick - yDrop, z, col);
       }
     }
   });
@@ -574,9 +579,12 @@ function buildHarpyRig(id, ctx = {}) {
       if (Math.hypot(x * 0.72, (y - 60) * 1.1) > 6.5) return null;
       return y === 63 ? pal.plumageCream(x, y, z) : primaryPlume(x, y, z);
     });
-    // Feathered dorsal cape & shoulder coverts
-    box(point, -11, 56, -9, 11, 69, -2, (x, y, z) => {
-      if (Math.hypot(x * 0.75, (y - 63) * 0.85) > 8.6) return null;
+    // Smoothly contoured 3D feathered dorsal mantle & shoulder coverts (zero flat rear slab)
+    box(point, -10, 55, -8, 10, 69, -1, (x, y, z) => {
+      const nx = x / 9.5;
+      const ny = (y - 62.5) / 6.8;
+      const nz = (z + 2.5) / 5.2;
+      if (nx * nx + ny * ny + nz * nz > 1.0) return null;
       return plumeShader(x, y, z);
     });
     // Looted tarnished copper torc collar necklace around clavicles
@@ -590,11 +598,21 @@ function buildHarpyRig(id, ctx = {}) {
     }
   });
 
-  // 4. NECK ([0, 70, 1]) - Slender human neck with feathered nape
-  part('neck', 'torso', [0, 70, 1], [-6, 67, -5], [6, 77, 7], ({ point, rod }) => {
+  // 4. NECK ([0, 70, 1]) - Slender human neck with rounded feathered nape
+  part('neck', 'torso', [0, 70, 1], [-6, 67, -7], [6, 77, 7], ({ point, rod }) => {
     loftSocketPlug(headProfile, 0, -1, 0.08, 2);
     rod([[0, 69, 1, 3.6], [0, 74, 1.5, 3.4]], skinShader);
-    box(point, -3, 69, -4, 3, 75, -1, pal.plumageDark);
+    rod(
+      [
+        [0, 69.5, -2.5, 3.1],
+        [0, 72.5, -2.2, 2.8],
+        [0, 75.0, -1.8, 2.1],
+      ],
+      pal.plumageDark,
+    );
+    box(point, -2, 70, -3, 2, 74, -1, (x, y, z) =>
+      Math.hypot(x / 2.6, (y - 72) / 2.6, (z + 2) / 1.8) <= 1.0 ? pal.plumageDark(x, y, z) : null
+    );
   });
 
   // 5. HEAD ([0, 75, 2]) - Fierce Feminine Face, Golden Raptor Eyes & Wild Swept Feather-Hair

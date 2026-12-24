@@ -514,7 +514,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(BEETLE_PROFILE, 14, -1, 0.34, 2);
 
   // 1. TORSO: Armored pronotum shield + ventral chitin sternum + iridescent pronotal ridge + crystal crest
-  partMat('torso', 'root', [0, 15, 0], [-19, 8, -14], [19, 32, 16], ({ point, loft }) => {
+  partMat('torso', 'root', [0, 15, 0], [-19, 8, -16], [19, 32, 16], ({ point, loft }) => {
     loft(BEETLE_PROFILE, -12, 14, (x, y, z, v, u) => {
       // Dorsal pronotum shield (upper front half) gets iridescent metallic-steel carapace
       if (v > 0.42) {
@@ -529,7 +529,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
         return [PAL.chitinViolet, 'iridescent_scale'];
       }
       return shadeChitin(x, y, z);
-    });
+    }, { capStart: true, capEnd: true });
+
+    // Rounded rear cap dome behind torso minZ so articulated seam never shows a flat chop
+    for (const [z, rx, ry] of [[-13, 7, 5], [-14, 5, 3], [-15, 2, 2]]) {
+      for (let y = 15 - ry; y <= 15 + ry; y++) {
+        for (let x = -rx; x <= rx; x++) {
+          const nx = x / (rx + 0.35);
+          const ny = (y - 15) / (ry + 0.35);
+          if (nx * nx + ny * ny <= 1.0) {
+            const res = shadeChitin(x, y, z);
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else if (res != null) point(x, y, z, res);
+          }
+        }
+      }
+    }
 
     // Twin faceted shoulder crystal horns framing the pronotum collar
     for (const s of [-1, 1]) {

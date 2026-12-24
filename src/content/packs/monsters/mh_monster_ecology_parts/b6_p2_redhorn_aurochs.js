@@ -274,7 +274,7 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
     );
   });
 
-  part('neck_0', 'torso', [0, 74, 36], [-22, 52, 28], [22, 98, 56], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 74, 36], [-22, 52, 20], [22, 98, 62], ({ sweep }) => {
     sweep(
       [
         { x: 0, y: 73, z: 34, rx: 17.5, ry: 17.2 },
@@ -282,7 +282,7 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
         { x: 0, y: 76, z: 50, rx: 12.0, ry: 11.6 },
       ],
       (x, y, z) => ({ color: y > 82 || y < 62 ? PAL.maneDark : hash3(x, y, z) > 0.4 ? PAL.maneRusset : PAL.coat, mat: 'fur' }),
-      { startCollar: { length: 5, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
+      { capStart: true, capEnd: true, startCollar: { length: 5, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
     );
   });
 

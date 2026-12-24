@@ -557,8 +557,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   for (const { name, parent, pivot, from, to, plugDir } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(TAIMEN_SECTIONS, pivot, plugDir, 0.36, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 4);
+    const zHi = Math.max(to, plug ? plug.to : to) + 4;
     const [py] = TAIMEN_SECTIONS(pivot);
 
     part(
@@ -584,6 +584,17 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
 
         loft(TAIMEN_SECTIONS, from, to, (x, y, z, v) => shadeTaimenBody(x, y, z, v));
+        if (name === 'spine_0' || name === 'spine_1') {
+          const ends = name === 'spine_0' ? [[from, -1], [to, 1]] : [[from, -1]];
+          for (const [zEdge, dir] of ends) {
+            const [cy, rx, ry] = TAIMEN_SECTIONS(zEdge);
+            for (let k = 1; k <= 3; k++) {
+              const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+              const z = zEdge + dir * k;
+              loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, (x, y, z2, v) => shadeTaimenBody(x, y, z2, v));
+            }
+          }
+        }
       }
     );
   }

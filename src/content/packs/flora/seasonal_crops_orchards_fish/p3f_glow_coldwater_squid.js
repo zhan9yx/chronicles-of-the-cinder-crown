@@ -448,8 +448,12 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (anterior spindle mantle collar, grounded flush at y = 0, z = 2..17)
-  part('spine_0', 'root', [0, 8, 10], [-9, 0, 0], [9, 17, 19], (draw) => {
+  part('spine_0', 'root', [0, 8, 10], [-9, 0, -2], [9, 17, 19], (draw) => {
     draw.loft(profile, 2, 17, squidShade);
+    const [sCy, sRx, sRy] = profile(2);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [sCy, sRx * sc, sRy * sc], 2 - dz, 2 - dz, squidShade);
+    }
   });
 
   // 2. HEAD (buccal crown, large deep-ink compound eyes with golden rim, chitinous upper beak)
@@ -605,9 +609,13 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 8. SPINE_1 (broadest fusiform translucent mantle mid-body, z = -14..2)
-  part('spine_1', 'spine_0', [0, 8, 2], [-9, 0, -16], [9, 17, plugS1.to + 2], (draw) => {
+  part('spine_1', 'spine_0', [0, 8, 2], [-9, 0, -18], [9, 17, plugS1.to + 2], (draw) => {
     plugS1.draw(draw.loft, () => PAL.mantleDeep);
     draw.loft(profile, -14, 2, squidShade);
+    const [sCy, sRx, sRy] = profile(-14);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [sCy, sRx * sc, sRy * sc], -14 - dz, -14 - dz, squidShade);
+    }
   });
 
   // 9. SPINE_2 (tapering mantle carrying anterior flare of the diamond tail fin, z = -30..-14)

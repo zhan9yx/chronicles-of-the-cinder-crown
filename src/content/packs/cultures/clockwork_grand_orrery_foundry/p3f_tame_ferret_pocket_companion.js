@@ -612,8 +612,8 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(model);
 
   // 1. PELVIS (silky creamy-white hindquarters with warm butter-cream dorsal tint, z = -24..0)
-  part('pelvis', 'root', [0, 16, -12], [-10, 7, -26], [10, 25, 2], (draw) => {
-    draw.loft(TRUNK_PROFILE, -24, 0, shadeFerretCoat);
+  part('pelvis', 'root', [0, 16, -12], [-10, 7, -30], [10, 25, 8], (draw) => {
+    draw.loft(TRUNK_PROFILE, -24, 0, shadeFerretCoat, { capStart: true, capEnd: true });
   });
 
   // 2. TORSO (lithe elongated ferret ribcage, z = -2..21)
@@ -650,9 +650,9 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. NECK_1 (agile upper ferret neck meeting the skull, z = 24..32)
-  part('neck_1', 'neck_0', [0, 20, 24], [-8, 13, neck1Plug.from - 1], [8, 30, 34], (draw) => {
+  part('neck_1', 'neck_0', [0, 20, 24], [-8, 13, neck1Plug.from - 2], [8, 30, 40], (draw) => {
     neck1Plug.draw(draw.loft, () => PAL.furCream);
-    draw.loft(NECK_PROFILE, 24, 32, shadeFerretCoat);
+    draw.loft(NECK_PROFILE, 24, 32, shadeFerretCoat, { capStart: true, capEnd: true });
   });
 
   // 5. HEAD (petite rounded ferret skull, rounded ears, bright dark eyes, pink nose, delicate whiskers, tucked oral cavity)

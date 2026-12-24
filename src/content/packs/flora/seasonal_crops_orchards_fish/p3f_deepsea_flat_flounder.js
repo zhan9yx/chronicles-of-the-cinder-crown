@@ -473,8 +473,24 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. TORSO: Broadest leaf-shaped anterior disc (z = 5..19), flat white underside flush at y = 0
-  part('torso', 'root', [0, 4.5, 11], [-21, 0, 3], [21, 11, 21], (draw) => {
+  part('torso', 'root', [0, 4.5, 11], [-21, 0, 1], [21, 11, 21], (draw) => {
     draw.loft(BODY_PROFILE, 5, 19, flounderBodyShade);
+    {
+      const [cy, rx0, ry0] = BODY_PROFILE(5);
+      for (let i = 1; i <= 3; i++) {
+        const z = 5 - i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              draw.point(x, y, z, flounderBodyShade(x, y, z, (y - cy) / ry, x / rx, 0));
+            }
+          }
+        }
+      }
+    }
   });
 
   // 2. HEAD: Asymmetric dorsal-eyed flatfish head with paired protruding eyes on the upper side & oralSculpt
@@ -494,7 +510,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
       }
       // Upper/posterior sandy eyelid shutter hood & brow ridge
       for (let x = ex - 1; x <= ex + 1; x++) {
-        draw.point(x, 11, ez - 3, PAL.sandBase);
+        draw.point(x, 9, ez - 1, PAL.sandBase);
         draw.point(x, 10, ez - 1, 0x9c8662, 'eyelid_skin');
       }
       // Recessed upward-looking golden cornea + pupil + glint (2-voxel thick in Y so LOD1 downsample(2) preserves cornea)

@@ -651,8 +651,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. Buoyant Rear Hull / Pelvis
-  part('pelvis', 'root', [0, 16, -8], [-12, 8, -23], [12, 26, 4], (draw) => {
+  part('pelvis', 'root', [0, 16, -8], [-12, 8, -23], [12, 26, 6], (draw) => {
     draw.loft(trunkProfile, -21, 2, shadeDuckBody);
+    const [cyP, rxP, ryP] = trunkProfile(2);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 2 + dz;
+      draw.loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, shadeDuckBody);
+    }
   });
 
   // 2. Boat-Shaped Torso & Chestnut Breast

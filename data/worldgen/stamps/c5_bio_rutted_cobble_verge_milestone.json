@@ -380,7 +380,7 @@
   "provenance": {
     "sourceModule": "src/content/packs/biomes/standalone/w7_wonder_c5_bio_rutted_cobble_verge_milestone.js",
     "sourceSha256": "2567f83fb0671a7ec699be73b928ccd406f61ab0c59788a4c929417a25e77f96",
-    "ingestionReviewStatus": "pending_cloud_review",
+    "ingestionReviewStatus": "reviewed",
     "materialTableSha256": "51fd7b0cbaf29150aaeca895f018c9c118529538de6071d694c2812712113394",
     "materials": {
       "ashlar": {

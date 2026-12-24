@@ -604,6 +604,21 @@ function sculptorWithHeadMat(r) {
         loft(EAGLE_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeEagleBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cy, rx, ry] = EAGLE_SECTIONS(to);
+          const caps = [[ to + 1, 0.84 ], [ to + 2, 0.60 ], [ to + 3, 0.30 ]];
+          for (const [cz, sc] of caps) {
+            const crx = Math.max(1, rx * sc);
+            const cry = Math.max(1, ry * sc);
+            for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+              const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+              for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+                const c = shadeEagleBody(x, y, cz, (y - cy) / cry, x / crx, 0);
+                if (c != null) point(x, y, cz, c);
+              }
+            }
+          }
+        }
 
         // Broad fanned iron-blade tail feathers on tail_0 & tail_1 (with 3-voxel overlap at tail_1 seam)
         if (isTail) {

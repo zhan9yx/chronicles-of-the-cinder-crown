@@ -660,6 +660,22 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
   // 1. Broad volcanic pelvis & sulfur dorsal ridge (z = -22..0)
   part('pelvis', 'root', [0, 13, -10], [-16, 4, -24], [16, 26, 4], (draw) => {
     draw.loft(body, -22, 0, (x, y, z, ny) => shadeBodyHide(x, y, z, ny));
+    {
+      const [cy, rx0, ry0] = body(0);
+      for (let i = 1; i <= 3; i++) {
+        const z = i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              draw.point(x, y, z, shadeBodyHide(x, y, z, (y - cy) / ry));
+            }
+          }
+        }
+      }
+    }
     for (const sz of [-18, -12, -6]) {
       paintSulfurSpike(draw, [0, 19.6, sz], [0, 24.4, sz - 2.2], 1.7, false);
     }

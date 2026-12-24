@@ -525,8 +525,13 @@ function sculptorWithEyeMat(r) {
   const plugHead = loftSocketPlug(BADGER_PROFILE, 18, -1, 0.36, 2);
 
   // 1. PELVIS: Broad low-slung grizzled badger hindquarters
-  part('pelvis', 'root', [0, 15, -14], [-13, 6, -24], [13, 25, -4], ({ loft }) => {
+  part('pelvis', 'root', [0, 15, -14], [-13, 6, -24], [13, 25, -2], ({ loft }) => {
     loft(BADGER_PROFILE, -22, -6, (x, y, z, v) => shadeBadgerCoat(x, y, z, v));
+    const [cyP, rxP, ryP] = BADGER_PROFILE(-6);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = -6 + dz;
+      loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, (x, y, z, v) => shadeBadgerCoat(x, y, z, v));
+    }
   });
 
   // 2. TORSO: Stocky iron-grey silver-tipped dorsal coat & dark belly

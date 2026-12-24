@@ -458,7 +458,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-14), evenLo(6), zLo],
       [14, 38, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = DUCK_SECTIONS(pivot);
@@ -487,6 +487,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
           return shadeDuckBody(x, y, z, v);
         });
+
+        if (name === 'pelvis') {
+          const [cyF, rxF, ryF] = DUCK_SECTIONS(to);
+          for (let step = 1; step <= 3; step++) {
+            const zc = to + step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxF * sc);
+            const rry = Math.max(1, ryF * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyF + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+        }
 
         // Signature upward-curled ink-black drake tail feathers
         if (isTail) {

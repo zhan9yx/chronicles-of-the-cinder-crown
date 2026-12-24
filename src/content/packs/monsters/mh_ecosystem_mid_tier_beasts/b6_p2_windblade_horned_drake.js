@@ -641,7 +641,7 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
 
   // 1. Muscular wyvern pelvis (z = -20..0)
   part('pelvis', 'root', [0, 22, -10], [-14, 12, -22], [14, 34, 4], (draw) => {
-    draw.loft(body, -20, 0, (x, y, z, ny) => shadeDrakeScale(x, y, z, ny));
+    draw.loft(body, -20, 0, (x, y, z, ny) => shadeDrakeScale(x, y, z, ny), { capStart: true, capEnd: true });
     paintAeroFin(draw, [0, 29.2, -10.5], [0, 33.4, -15.0], 1.6);
     paintAeroFin(draw, [0, 31.0, -3.5], [0, 35.4, -7.8], 1.8);
   });

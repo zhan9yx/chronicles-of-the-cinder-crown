@@ -614,14 +614,34 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   const part = wrapPart(sculptor(model));
 
+  const addWarblerCap = (draw, zEdge, dir) => {
+    const [cy, rx0, ry0] = WARBLER_PROFILE(zEdge);
+    for (let i = 1; i <= 3; i++) {
+      const z = zEdge + dir * i;
+      const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+      const rx = rx0 * scale;
+      const ry = ry0 * scale;
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+        for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+          const d = Math.hypot(x / rx, (y - cy) / ry);
+          if (d <= 1.0) {
+            draw.point(x, y, z, shadeWoodlandWarbler(x, y, z, (y - cy) / ry, x / rx, 0));
+          }
+        }
+      }
+    }
+  };
+
   // --- DELICATE WOODLAND WARBLER TORSO & SINGING THROAT (spine_0..spine_2, neck) ---
   part('spine_0', 'root', [0, 13.8, -6], [-8, 7, -12], [8, 21, 1], (draw) => {
     draw.loft(WARBLER_PROFILE, -10, -2, shadeWoodlandWarbler);
+    addWarblerCap(draw, -2, 1);
   });
 
   part('spine_1', 'spine_0', [0, 15.2, -2], [-9, 8, -5], [9, 23, 8], (draw) => {
     plugS1.draw(draw.loft, PAL.MOSS_DEEP);
     draw.loft(WARBLER_PROFILE, -2, 5, shadeWoodlandWarbler);
+    addWarblerCap(draw, 5, 1);
   });
 
   part('spine_2', 'spine_1', [0, 17.0, 5], [-9, 9, 2], [9, 25, 14], (draw) => {

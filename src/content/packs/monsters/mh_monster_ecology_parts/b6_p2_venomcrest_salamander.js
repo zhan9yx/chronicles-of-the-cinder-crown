@@ -530,6 +530,22 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(SALAMANDER_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeSalamanderBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cy, rx0, ry0] = SALAMANDER_SECTIONS(to);
+          for (let i = 1; i <= 3; i++) {
+            const z = to + i;
+            const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+            const rx = rx0 * scale;
+            const ry = ry0 * scale;
+            for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+              for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+                if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+                  point(x, y, z, shadeSalamanderBody(x, y, z, (y - cy) / ry, x / rx, 0));
+                }
+              }
+            }
+          }
+        }
 
         // Tall venomous dorsal crest fin & spines running from neck through torso & paddle tail
         const finFrom = plug && !isTail ? Math.min(from, plug.from) : from;

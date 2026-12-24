@@ -571,7 +571,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(SEAGULL_SECTIONS, pivot, plugDir, 0.36, 2) : null;
     const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zHi = Math.max(to, plug ? plug.to : to) + (name === 'pelvis' ? 6 : 2);
     const [py] = SEAGULL_SECTIONS(pivot);
 
     part(
@@ -604,6 +604,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
           return shadeSeagullBody(x, y, z, v);
         });
+        if (name === 'pelvis') {
+          const [cy0, rx0, ry0] = SEAGULL_SECTIONS(to);
+          const capLen = 4;
+          loft((z) => {
+            const t = Math.max(0, Math.min(1, (z - to) / capLen));
+            const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+            return [cy0, rx0 * k, ry0 * k];
+          }, to + 1, to + capLen, shadeSeagullBody);
+        }
       }
     );
   }

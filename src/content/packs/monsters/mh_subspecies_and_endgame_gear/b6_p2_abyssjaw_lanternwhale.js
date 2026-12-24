@@ -504,8 +504,12 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
   const part = sculptor(kernel);
 
   // 1. Muscular mid-posterior whale body (pelvis, z = -22..0)
-  part('pelvis', 'root', [0, 13, -10], [-16, 2, -24], [16, 28, 4], (draw) => {
+  part('pelvis', 'root', [0, 13, -10], [-16, 2, -24], [16, 28, 5], (draw) => {
     draw.loft(body, -22, 0, (x, y, z, ny) => shadeWhaleSkin(x, y, z, ny));
+    const [pCy, pRx, pRy] = body(0);
+    for (const [dz, sc] of [[1, 0.86], [2, 0.66], [3, 0.42]]) {
+      draw.loft(() => [pCy, pRx * sc, pRy * sc], dz, dz, (x, y, z, ny) => shadeWhaleSkin(x, y, z, ny));
+    }
     // Low swept dorsal ridge fin
     fillCapsule(
       draw,

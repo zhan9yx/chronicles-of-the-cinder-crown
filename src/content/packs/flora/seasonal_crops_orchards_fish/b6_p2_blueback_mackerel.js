@@ -407,8 +407,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. SPINE_0 (anterior muscular shoulder trunk, z = 6..16)
-  part('spine_0', 'root', [0, 9, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
+  part('spine_0', 'root', [0, 9, 11], [-7, 4, 2], [7, 21, 20], (draw) => {
     draw.loft(mackerelProfile, 6, 16, shadeMackerelBody);
+    const [sCy, sRx, sRy] = mackerelProfile(6);
+    const [eCy, eRx, eRy] = mackerelProfile(16);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [sCy, sRx * sc, sRy * sc], 6 - dz, 6 - dz, shadeMackerelBody);
+      draw.loft(() => [eCy, eRx * sc, eRy * sc], 16 + dz, 16 + dz, shadeMackerelBody);
+    }
   });
 
   // 2. HEAD (pointed pelagic snout, silver-rimmed eyes, operculum, upper jaw)
@@ -522,9 +528,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
   }
 
   // 6. SPINE_1 (anterior mid-body, z = -2..6)
-  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -4], [7, 21, 13], (draw) => {
+  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -6], [7, 21, 13], (draw) => {
     plugS1.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, -2, 6, shadeMackerelBody);
+    const [sCy, sRx, sRy] = mackerelProfile(-2);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [sCy, sRx * sc, sRy * sc], -2 - dz, -2 - dz, shadeMackerelBody);
+    }
   });
 
   // 7. FIRST DORSAL FIN (`dorsal_fin`, sharp triangular spiny crest parented to `spine_1`)

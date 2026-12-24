@@ -82,27 +82,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "L",
     "bone": "head",
     "bounds": {
-      "min": [
-        -0.075,
-        0.05,
-        0.175
-      ],
-      "max": [
-        -0.05,
-        0.075,
-        0.2
-      ]
+      "min": [-0.1, 0.025, 0.25],
+      "max": [-0.05, 0.075, 0.3]
     },
-    "center": [
-      -0.0625,
-      0.0625,
-      0.1875
-    ],
-    "facing": [
-      0,
-      -1,
-      0
-    ],
+    "center": [-0.075, 0.05, 0.275],
+    "facing": [0, 0, 1],
     "voxelSize": 0.025,
     "pupilShape": "Round",
     "irisHex": "#6ef0ff",
@@ -115,27 +99,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "R",
     "bone": "head",
     "bounds": {
-      "min": [
-        0.075,
-        0.025,
-        0.175
-      ],
-      "max": [
-        0.125,
-        0.075,
-        0.25
-      ]
+      "min": [0.05, 0.025, 0.25],
+      "max": [0.1, 0.075, 0.3]
     },
-    "center": [
-      0.1,
-      0.05,
-      0.2125
-    ],
-    "facing": [
-      0,
-      0,
-      -1
-    ],
+    "center": [0.075, 0.05, 0.275],
+    "facing": [0, 0, 1],
     "voxelSize": 0.025,
     "pupilShape": "Round",
     "irisHex": "#6ef0ff",
@@ -529,7 +497,7 @@ function sculptorWithHeadMat(r) {
 
   // 1. Pelvis (compact muscular hindquarters with lower dorsal ice spines)
   part('pelvis', 'root', [0, 20, -11], [-12, 10, -21], [12, 36, -3], (draw) => {
-    draw.loft(body, -19, -4, shadeChillcrestFur);
+    draw.loft(body, -19, -4, shadeChillcrestFur, { capStart: true, capEnd: true });
     // Saw-toothed lower dorsal ice ridge spikes
     paintIceBlade(draw, [0, 29.0, -9.0], [0, 34.8, -13.5], 1.7);
     paintIceBlade(draw, [0, 26.5, -14.0], [0, 31.2, -18.0], 1.4);
@@ -601,36 +569,32 @@ function sculptorWithHeadMat(r) {
       // Shaggy frost-blue & silver cheek ruffs
       fillEllipsoid(draw, s * 6.8, 42.6, 18.8, 2.8, 4.2, 3.6, PAL.furSilverWhite);
       fillEllipsoid(draw, s * 7.8, 44.4, 17.5, 1.4, 2.0, 1.4, PAL.faceRock);
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [-1, 1]) {
-        for (let _ey = 43; _ey <= 44; _ey++) {
-          for (let _ez = 24; _ez <= 25; _ez++) {
-            for (let _ex = 2; _ex <= 4; _ex++) draw.clear(_es * _ex, _ey, _ez);
-            draw.point(_es * 1, _ey, _ez, 0x111014);
-          }
-          draw.point(_es * 2, _ey, 23, 0x111014);
-        }
+      // Front-face recessed eye sockets (z=26..27) cleared cleanly through the z=28..29 face plane
+      for (let _ey = 43; _ey <= 44; _ey++) {
         for (let _ex = 2; _ex <= 4; _ex++) {
-          for (let _ez = 24; _ez <= 25; _ez++) {
-            draw.point(_es * _ex, 45, _ez, 0x6c7c8e, 'eyelid_skin');
-          }
+          for (let _ez = 26; _ez <= 30; _ez++) draw.clear(s * _ex, _ey, _ez);
+          draw.point(s * _ex, _ey, 25, 0x111014);
         }
       }
-      // Orbital eyelid rim ('eyelid_skin') & glowing cyan-ice eyes ('eye_cornea')
-      for (let z = 23; z <= 25; z++) {
+      for (let z = 26; z <= 28; z++) {
         for (let dx = 2; dx <= 4; dx++) {
-          draw.point(s * dx, 45, z, PAL.faceShadow, 'eyelid_skin');
+          draw.point(s * dx, 45, z, 0x6c7c8e, 'eyelid_skin');
           draw.point(s * dx, 42, z, PAL.faceShadow, 'eyelid_skin');
         }
       }
-      fillEllipsoid(draw, s * 3.2, 43.8, 24.0, 1.2, 1.2, 1.3, PAL.eyeCyan, 'eye_cornea');
-      draw.point(s * 3, 44, 25, PAL.eyePupil, 'eye_cornea');
-      draw.point(s * 3, 43, 25, PAL.eyeGlint, 'eye_cornea');
+      for (let dx = 2; dx <= 4; dx++) {
+        for (let dy = 43; dy <= 44; dy++) {
+          draw.point(s * dx, dy, 26, PAL.eyeCyan, 'eye_cornea');
+          draw.point(s * dx, dy, 27, PAL.eyeCyan, 'eye_cornea');
+        }
+      }
+      draw.point(s * 3, 44, 27, PAL.eyePupil, 'eye_cornea');
+      draw.point(s * 3, 43, 27, PAL.eyeGlint, 'eye_cornea');
       // Long curved upper ivory fangs
       fillCapsule(draw, [s * 2.6, 40.4, 27.6], [s * 2.8, 37.2, 28.6], 0.95, 0.5, PAL.fangIvory, 6);
     }
     // Overhanging brow ridge
-    fillEllipsoid(draw, 0, 46.0, 24.4, 5.2, 1.6, 2.2, PAL.faceShadow);
+    fillEllipsoid(draw, 0, 46.4, 25.8, 5.0, 1.2, 2.0, PAL.faceShadow);
     // Interior-only sealed throat bulkhead at z = 20 wrapped in silver-white neck fur
     for (let x = -2; x <= 2; x++) {
       for (let y = 37; y <= 41; y++) draw.point(x, y, 20, mouth.meta.throat);

@@ -404,15 +404,36 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
+  const addFrogCap = (draw, zEdge, dir) => {
+    const [cy, rx0, ry0] = FROG_PROFILE(zEdge);
+    for (let i = 1; i <= 3; i++) {
+      const z = zEdge + dir * i;
+      const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+      const rx = rx0 * scale;
+      const ry = ry0 * scale;
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+        for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+          const d = Math.hypot(x / rx, (y - cy) / ry);
+          if (d <= 1.0) {
+            draw.point(x, y, z, frogSkinShade(x, y, z, (y - cy) / ry, x / rx));
+          }
+        }
+      }
+    }
+  };
+
   // 1. PELVIS (rounded crouched frog hindquarters, z = -17..-5)
   part('pelvis', 'root', [0, 10, -10], [-12, 2, -19], [12, 19, -2], (draw) => {
     draw.loft(FROG_PROFILE, -17, -5, frogSkinShade);
+    addFrogCap(draw, -5, 1);
   });
 
   // 2. TORSO (emerald speckled amphibian back with golden ridges, z = -5..6)
-  part('torso', 'pelvis', [0, 12, -5], [-13, 3, -8], [13, 22, 9], (draw) => {
+  part('torso', 'pelvis', [0, 12, -5], [-13, 3, -11], [13, 22, 9], (draw) => {
     plugTorso.draw(draw.loft, PAL.emeraldMain);
     draw.loft(FROG_PROFILE, -5, 6, frogSkinShade);
+    addFrogCap(draw, plugTorso.from, -1);
+    addFrogCap(draw, 6, 1);
   });
 
   // 3. HEAD (broad frog skull, golden-rimmed bulging eyes, bronze tympanum discs, oralSculpt upper lip)

@@ -68,20 +68,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.075,
-        0.03,
-        0.09
+        -0.045,
+        0.045,
+        0.135
       ],
       "max": [
-        0,
-        0.09,
-        0.165
+        -0.015,
+        0.06,
+        0.15
       ]
     },
     "center": [
-      -0.0375,
-      0.06,
-      0.135
+      -0.03,
+      0.0525,
+      0.1425
     ],
     "facing": [
       0,
@@ -107,20 +107,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.015,
         0.03,
-        0.09
+        0.045,
+        0.135
       ],
       "max": [
-        0.09,
-        0.09,
-        0.165
+        0.06,
+        0.06,
+        0.15
       ]
     },
     "center": [
+      0.045,
       0.0525,
-      0.06,
-      0.135
+      0.1425
     ],
     "facing": [
       0,
@@ -890,28 +890,31 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           }
         }
       }
-      // Cluster of 8 glossy arachnid ocelli eyes on anterior brow
+      // Cluster of 8 glossy arachnid ocelli eyes on anterior brow:
+      // 2 primary anterior median eyes use Option B eye_cornea/eyelid_skin sockets,
+      // while 6 secondary ocelli use fixed glossy carapace pigment to preserve
+      // authentic spider multi-eye anatomy without merging cornea clusters.
       const eyeZ = Math.round(hcz + hrz - 0.5);
       const eyeLayout = young
         ? [
-            [-1.5, hcy + 1.5, eyeZ + 1, true],
-            [1.5, hcy + 1.5, eyeZ + 1, true],
-            [-3.5, hcy + 0.8, eyeZ, false],
-            [3.5, hcy + 0.8, eyeZ, false],
-            [-2.0, hcy + 3.2, eyeZ - 1, false],
-            [2.0, hcy + 3.2, eyeZ - 1, false],
-            [-4.2, hcy + 2.5, eyeZ - 2, false],
-            [4.2, hcy + 2.5, eyeZ - 2, false],
+            [-2.4, hcy + 1.5, eyeZ + 1, true],
+            [2.4, hcy + 1.5, eyeZ + 1, true],
+            [-4.2, hcy + 0.8, eyeZ, false],
+            [4.2, hcy + 0.8, eyeZ, false],
+            [-2.4, hcy + 3.4, eyeZ - 1, false],
+            [2.4, hcy + 3.4, eyeZ - 1, false],
+            [-4.6, hcy + 2.5, eyeZ - 2, false],
+            [4.6, hcy + 2.5, eyeZ - 2, false],
           ]
         : [
-            [-2.0, hcy + 1.6, eyeZ + 1, true],
-            [2.0, hcy + 1.6, eyeZ + 1, true],
-            [-4.6, hcy + 0.8, eyeZ, false],
-            [4.6, hcy + 0.8, eyeZ, false],
-            [-2.4, hcy + 3.6, eyeZ - 1, false],
-            [2.4, hcy + 3.6, eyeZ - 1, false],
-            [-5.2, hcy + 2.6, eyeZ - 2, false],
-            [5.2, hcy + 2.6, eyeZ - 2, false],
+            [-3.0, hcy + 1.6, eyeZ + 1, true],
+            [3.0, hcy + 1.6, eyeZ + 1, true],
+            [-5.2, hcy + 0.8, eyeZ, false],
+            [5.2, hcy + 0.8, eyeZ, false],
+            [-3.0, hcy + 3.8, eyeZ - 1, false],
+            [3.0, hcy + 3.8, eyeZ - 1, false],
+            [-5.6, hcy + 2.6, eyeZ - 2, false],
+            [5.6, hcy + 2.6, eyeZ - 2, false],
           ];
       for (const [ex, ey, ez, large] of eyeLayout) {
         const ix = Math.round(ex);
@@ -921,14 +924,13 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
           wg.box(ix - 1, iy + 1, iz, ix + 1, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
           const cx0 = ex < 0 ? ix : ix - 1;
-          wg.box(cx0, iy - 1, iz - 1, cx0 + 1, iy, iz, 0x09080c, 'eye_cornea');
+          wg.box(cx0, iy - 1, iz, cx0 + 1, iy, iz, 0x09080c, 'eye_cornea');
           wg.set(ix, iy, iz, pal.eyeGlint, 'eye_cornea');
-          wg.set(ix, iy, iz + 1, 0x08070a, 'eye_cornea');
         } else {
-          wg.set(ix, iy, iz - 1, pal.eyeRim, 'eyelid_skin');
-          wg.set(ix, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
-          wg.set(ix, iy, iz, 0x09080c, 'eye_cornea');
-          wg.set(ix, iy, iz + 1, pal.eyeGlint, 'eye_cornea');
+          wg.set(ix, iy, iz - 1, pal.eyeRim);
+          wg.set(ix, iy + 1, iz + 1, pal.eyeRim);
+          wg.set(ix, iy, iz, 0x09080c);
+          wg.set(ix, iy, iz + 1, pal.eyeGlint);
         }
       }
       // Wave-16C: Sculpted arched ocular prosoma brow crests via AnatomyLoft sweepTransportTube

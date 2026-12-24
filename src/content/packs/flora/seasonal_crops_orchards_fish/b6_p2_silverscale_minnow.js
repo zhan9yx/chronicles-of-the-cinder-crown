@@ -543,8 +543,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   for (const { name, parent, pivot, from, to, plugDir } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(MINNOW_SECTIONS, pivot, plugDir, 0.36, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 4);
+    const zHi = Math.max(to, plug ? plug.to : to) + 4;
     const [py] = MINNOW_SECTIONS(pivot);
 
     part(
@@ -553,7 +553,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [0, Math.round(py), pivot],
       [evenLo(-9), evenLo(2), zLo],
       [9, 24, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = MINNOW_SECTIONS(pivot);
@@ -570,6 +570,26 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
 
         loft(MINNOW_SECTIONS, from, to, (x, y, z, v) => shadeMinnowBody(x, y, z, v));
+        if (name === 'spine_0' || name === 'spine_1') {
+          const drawCap = (baseZ, dir) => {
+            const [cy, rx, ry] = MINNOW_SECTIONS(baseZ);
+            const caps = [[ 1, 0.84 ], [ 2, 0.58 ], [ 3, 0.28 ]];
+            for (const [dz, sc] of caps) {
+              const cz = baseZ + dir * dz;
+              const crx = Math.max(1, rx * sc);
+              const cry = Math.max(1, ry * sc);
+              for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+                const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+                for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+                  const c = shadeMinnowBody(x, y, cz, (y - cy) / cry);
+                  if (c != null) point(x, y, cz, c);
+                }
+              }
+            }
+          };
+          drawCap(from, -1);
+          if (name === 'spine_0') drawCap(to, 1);
+        }
       }
     );
   }

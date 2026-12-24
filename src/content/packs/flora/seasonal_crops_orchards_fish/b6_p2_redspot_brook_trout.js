@@ -427,8 +427,21 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. SPINE_0 (anterior trunk behind operculum, z = 6..16)
-  part('spine_0', 'root', [0, 13, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
+  part('spine_0', 'root', [0, 13, 11], [-7, 4, 1], [7, 21, 21], (draw) => {
     draw.loft(troutProfile, 6, 16, shadeBrookTrout);
+    const [cyNeg, rxNeg, ryNeg] = troutProfile(6);
+    const [cyPos, rxPos, ryPos] = troutProfile(16);
+    const capLen = 3;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (6 - z) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyNeg, rxNeg * k, ryNeg * k];
+    }, 6 - capLen, 5, shadeBrookTrout);
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (z - 16) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyPos, rxPos * k, ryPos * k];
+    }, 17, 16 + capLen, shadeBrookTrout);
   });
 
   // 2. HEAD (operculum gill covers, golden eyes, vermiculated crown, upper snapping jaw)
@@ -539,9 +552,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
   }
 
   // 6. SPINE_1 (anterior mid-body, z = -2..6)
-  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -4], [7, 21, 13], (draw) => {
+  part('spine_1', 'spine_0', [0, 13, 6], [-7, 4, -7], [7, 21, 13], (draw) => {
     plugS1.draw(draw.loft, PALETTE.oliveDeep);
     draw.loft(troutProfile, -2, 6, shadeBrookTrout);
+    const [cyNeg, rxNeg, ryNeg] = troutProfile(-2);
+    const capLen = 3;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (-2 - z) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyNeg, rxNeg * k, ryNeg * k];
+    }, -2 - capLen, -3, shadeBrookTrout);
   });
 
   // 7. DORSAL FIN (`dorsal_fin`, olive vermiculated brook-trout dorsal crest)

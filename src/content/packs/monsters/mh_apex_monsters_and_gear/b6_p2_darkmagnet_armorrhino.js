@@ -462,7 +462,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         : loftSocketPlug(RHINO_SECTIONS, pivot, isTail ? 1 : -1, bend, 4);
     const [pivotCy] = RHINO_SECTIONS(pivot);
     const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const zHi = Math.max(to + (name === 'pelvis' ? 6 : 4), plug?.to ?? to);
     const [cyFrom, rxFrom, ryFrom] = RHINO_SECTIONS(from);
     const [cyTo, rxTo, ryTo] = RHINO_SECTIONS(to);
     const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + 5;
@@ -480,6 +480,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(RHINO_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeRhinoBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [pCy, pRx, pRy] = RHINO_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.90], [2, 0.76], [3, 0.56], [4, 0.34]]) {
+            loft(() => [pCy, pRx * sc, pRy * sc], to + dz, to + dz, (x, y, z, v, u, depth) =>
+              shadeRhinoBody(x, y, z, v, u, depth)
+            );
+          }
+        }
 
         // Towering layered magnetite shoulder-hump polarity fins on torso (inset from seams)
         if (name === 'torso') {

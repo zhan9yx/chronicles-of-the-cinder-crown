@@ -265,15 +265,18 @@ function buildArchMammothRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  part('neck_0', 'torso', [0, 80, 34], [-24, 56, 28], [24, 110, 48], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 80, 34], [-24, 56, 24], [24, 110, 48], ({ sweep, loft }) => {
     sweep(
       [
         { x: 0, y: 79, z: 32, rx: 19.2, ry: 20.2 },
         { x: 0, y: 83, z: 42, rx: 16.6, ry: 17.6 },
       ],
       shadeArch,
-      { startCollar: { length: 5, bendRad: 0.3 }, endCollar: { length: 4, bendRad: 0.28 } }
+      { capStart: true, capEnd: true, startCollar: { length: 5, bendRad: 0.3 }, endCollar: { length: 4, bendRad: 0.28 } }
     );
+    for (const [dz, sc] of [[1, 0.92], [2, 0.82], [3, 0.68], [4, 0.50], [5, 0.30]]) {
+      loft(() => [79, 19.2 * sc, 20.2 * sc], 32 - dz, 32 - dz, shadeArch);
+    }
   });
 
   part('head', 'neck_0', HEAD_PIVOT, [-22, 16, 34], [22, 116, 90], ({ point, clear, loft, sweep }) => {

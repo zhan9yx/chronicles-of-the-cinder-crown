@@ -533,8 +533,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
 
   // 1. Sleek Tapered Rear / Pelvis
-  part('pelvis', 'root', [0, 14, -5], [-8, 8, -15], [8, 21, 3], (draw) => {
+  part('pelvis', 'root', [0, 14, -5], [-8, 8, -15], [8, 21, 6], (draw) => {
     draw.loft(trunkProfile, -13, 2, shadeSwallowBody);
+    const [cyP, rxP, ryP] = trunkProfile(2);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 2 + dz;
+      draw.loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, shadeSwallowBody);
+    }
   });
 
   // 2. Aerodynamic Swallow Torso

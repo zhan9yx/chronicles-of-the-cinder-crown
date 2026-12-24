@@ -57,27 +57,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "L",
     "bone": "head",
     "bounds": {
-      "min": [
-        -0.0286,
-        0.0214,
-        0.1306
-      ],
-      "max": [
-        -0.0186,
-        0.0364,
-        0.1406
-      ]
+      "min": [-0.0286, 0.0214, 0.1306],
+      "max": [-0.0186, 0.0364, 0.1406]
     },
-    "center": [
-      -0.0236,
-      0.0289,
-      0.1356
-    ],
-    "facing": [
-      0,
-      -1,
-      0
-    ],
+    "center": [-0.0236, 0.0289, 0.1356],
+    "facing": [0, 0, 1],
     "voxelSize": 0.0042,
     "pupilShape": "Compound",
     "irisHex": "#ffae42",
@@ -96,27 +80,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "R",
     "bone": "head",
     "bounds": {
-      "min": [
-        0.0364,
-        0.0214,
-        0.1306
-      ],
-      "max": [
-        0.0464,
-        0.0364,
-        0.1406
-      ]
+      "min": [0.0364, 0.0214, 0.1306],
+      "max": [0.0464, 0.0364, 0.1406]
     },
-    "center": [
-      0.0414,
-      0.0289,
-      0.1356
-    ],
-    "facing": [
-      0,
-      -1,
-      0
-    ],
+    "center": [0.0414, 0.0289, 0.1356],
+    "facing": [0, 0, 1],
     "voxelSize": 0.0042,
     "pupilShape": "Compound",
     "irisHex": "#ffae42",
@@ -422,8 +390,16 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (cephalothorax carapace grounded flush at y = 0, z = 4..18)
-  part('spine_0', 'root', [0, 8, 11], [-9, 0, 2], [9, 18, 20], (draw) => {
+  part('spine_0', 'root', [0, 8, 11], [-9, 0, 0], [9, 18, 22], (draw) => {
     draw.loft(profile, 4, 18, prawnShade);
+    for (const [zEdge, dir] of [[4, -1], [18, 1]]) {
+      const [cy, rx, ry] = profile(zEdge);
+      for (let k = 1; k <= 3; k++) {
+        const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+        const z = zEdge + dir * k;
+        draw.loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, prawnShade);
+      }
+    }
     // Subtle dorsal carapace keel crest
     for (let z = 5; z <= 17; z++) {
       const [yc, , ry] = profile(z);
@@ -499,17 +475,15 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
       );
       for (const dx of [6, 7, 8]) {
         for (const y of [11, 12, 13]) {
-          for (const z of [41, 42, 43]) {
+          for (const z of [41, 42, 43, 44]) {
             draw.clear(s * dx, y, z);
-            if (dx === 8 || z === 43) continue;
-            const col = z === 42 && y === 13 && dx === 7 ? PAL.eyeGlint : PAL.eyeBlack;
+            if (dx === 8 || z >= 43) continue;
+            const col = z === 42 && y === 13 && dx === 7 ? PAL.eyeGlint : (y === 12 && dx === 7 ? PAL.eyeBlack : 0xffae42);
             draw.point(s * dx, y, z, col, 'eye_cornea');
           }
         }
-        for (const y of [14, 15]) {
-          for (const z of [41, 42, 43]) {
-            draw.point(s * dx, y, z, PAL.eyeStalk, 'eyelid_skin');
-          }
+        for (const z of [41, 42]) {
+          draw.point(s * dx, 14, z, PAL.eyeStalk, 'eyelid_skin');
         }
       }
     }

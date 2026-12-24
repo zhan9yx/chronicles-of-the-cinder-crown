@@ -234,8 +234,15 @@ export function buildVisual(ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 56, -24], [-23, 32, -46], [23, 80, -2], ({ loft }) => {
-    loft(DNK_TORSO, -40, -2, shadeDonkey, { relief: dnkRelief, maxReliefPad: 1.5 });
+  part('pelvis', 'root', [0, 56, -24], [-23, 32, -46], [23, 80, 10], ({ loft }) => {
+    loft(DNK_TORSO, -40, -2, shadeDonkey, { relief: dnkRelief, maxReliefPad: 1.5, capStart: true });
+    const capLen = 5;
+    loft((z) => {
+      const s = DNK_TORSO(-2);
+      const t = Math.max(0, Math.min(1, (z - (-2)) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.96;
+      return { ...s, rx: s.rx * k, ryTop: s.ryTop * k, ryBot: s.ryBot * k };
+    }, -1, -2 + capLen, shadeDonkey, { capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 57, -2], [-24, 32, -14], [24, 82, 38], ({ loft, plug }) => {

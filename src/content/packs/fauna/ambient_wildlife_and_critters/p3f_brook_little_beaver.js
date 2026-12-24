@@ -521,8 +521,25 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
 
   // 1. Pelvis / Plump Hindquarters (main translating root child)
-  part('pelvis', 'root', [0, 17, -12], [-15, 6, -26], [15, 31, 4], (draw) => {
+  part('pelvis', 'root', [0, 17, -12], [-15, 6, -26], [15, 31, 6], (draw) => {
     draw.loft(trunkProfile, -24, 2, shadeFur);
+    {
+      const [cy, rx0, ry0] = trunkProfile(2);
+      for (let i = 1; i <= 3; i++) {
+        const z = 2 + i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            const d = Math.hypot(x / rx, (y - cy) / ry);
+            if (d <= 1.0) {
+              draw.point(x, y, z, shadeFur(x, y, z, (y - cy) / ry, x / rx, 0));
+            }
+          }
+        }
+      }
+    }
     for (const s of [-1, 1]) {
       __w17cSweep(draw.point, 
         [

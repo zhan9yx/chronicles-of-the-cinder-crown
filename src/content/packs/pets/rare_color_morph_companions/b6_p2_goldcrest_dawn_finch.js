@@ -571,13 +571,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const part = wrapPart(sculptor(model));
 
   // --- PLUMP SONGBIRD TORSO & NECK (spine_0 -> spine_1 -> spine_2 -> neck) ---
-  part('spine_0', 'root', [0, 13.8, -6], [-9, 7, -12], [9, 22, 1], (draw) => {
-    draw.loft(FINCH_PROFILE, -10, -2, shadeDawnFinch);
+  part('spine_0', 'root', [0, 13.8, -6], [-9, 7, -15], [9, 22, 5], (draw) => {
+    draw.loft(FINCH_PROFILE, -10, -2, shadeDawnFinch, { capStart: true, capEnd: true });
   });
 
-  part('spine_1', 'spine_0', [0, 15.2, -2], [-10, 8, -5], [10, 24, 8], (draw) => {
+  part('spine_1', 'spine_0', [0, 15.2, -2], [-10, 8, -7], [10, 24, 12], (draw) => {
     plugS1.draw(draw.loft, PAL.SKY_DEEP);
-    draw.loft(FINCH_PROFILE, -2, 5, shadeDawnFinch);
+    draw.loft(FINCH_PROFILE, -2, 5, shadeDawnFinch, { capStart: true, capEnd: true });
   });
 
   part('spine_2', 'spine_1', [0, 17.0, 5], [-9, 9, 2], [9, 26, 14], (draw) => {

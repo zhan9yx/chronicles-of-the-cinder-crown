@@ -251,8 +251,15 @@ function buildDonkeyRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 55, -20], [-22, 34, -44], [22, 76, -2], ({ loft }) => {
-    loft(TORSO, -38, -2, shadeBody, { relief: coatRel, maxReliefPad: 1.4 });
+  part('pelvis', 'root', [0, 55, -20], [-22, 34, -44], [22, 76, 10], ({ loft }) => {
+    loft(TORSO, -38, -2, shadeBody, { relief: coatRel, maxReliefPad: 1.4, capStart: true });
+    const capLen = 5;
+    loft((z) => {
+      const s = TORSO(-2);
+      const t = Math.max(0, Math.min(1, (z - (-2)) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.96;
+      return { ...s, rx: s.rx * k, ryTop: s.ryTop * k, ryBot: s.ryBot * k };
+    }, -1, -2 + capLen, shadeBody, { capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 57, -2], [-22, 34, -14], [22, 78, 38], ({ loft, plug }) => {

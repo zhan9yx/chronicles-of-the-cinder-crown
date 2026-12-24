@@ -409,14 +409,23 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
   const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. PELVIS (flattened terracotta hindquarters, z = -16..-5)
-  part('pelvis', 'root', [0, 8, -10], [-10, 3, -18], [10, 14, -3], (draw) => {
+  part('pelvis', 'root', [0, 8, -10], [-10, 3, -18], [10, 14, -1], (draw) => {
     draw.loft(BODY_PROFILE, -16, -5, lizardScaleShade);
+    const [pCy, pRx, pRy] = BODY_PROFILE(-5);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [pCy, pRx * sc, pRy * sc], -5 + dz, -5 + dz, lizardScaleShade);
+    }
   });
 
   // 2. TORSO (rough terracotta & sandstone banded back + serrated dorsal crest, z = -5..10)
-  part('torso', 'pelvis', [0, 9, -5], [-11, 3, -8], [11, 16, 12], (draw) => {
+  part('torso', 'pelvis', [0, 9, -5], [-11, 3, -10], [11, 16, 12], (draw) => {
     plugTorso.draw(draw.loft, PAL.terracotta);
     draw.loft(BODY_PROFILE, -5, 10, lizardScaleShade);
+    const tZ0 = Math.min(-5, plugTorso.from ?? -5);
+    const [tCy, tRx, tRy] = BODY_PROFILE(tZ0);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [tCy, tRx * sc, tRy * sc], tZ0 - dz, tZ0 - dz, lizardScaleShade);
+    }
     // Subtle serrated dorsal crest spines along mid-back
     for (let z = -4; z <= 9; z += 2) {
       const [cy, , ry] = BODY_PROFILE(z);
@@ -448,8 +457,13 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (triangular agamid skull, supraorbital brow ridges, golden eyes, interior-only oral cavity)
-  part('head', 'neck_0', [0, 13, 17], [-8, 8, 15], [8, 19, 30], (draw) => {
+  part('head', 'neck_0', [0, 13, 17], [-8, 8, 12], [8, 19, 30], (draw) => {
     plugHead.draw(draw.loft, PAL.terracotta);
+    const hZ0 = Math.min(17, plugHead.from ?? 17);
+    const [hCy, hRx, hRy] = BODY_PROFILE(hZ0);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      draw.loft(() => [hCy, hRx * sc, hRy * sc], hZ0 - dz, hZ0 - dz, () => PAL.terracotta);
+    }
     draw.loft(BODY_PROFILE, 17, 29, (x, y, z, v) => {
       if (z >= 23 && y < 12) return null;
       if (z >= 24 && z <= 25 && x === 0 && y < 15) return null;

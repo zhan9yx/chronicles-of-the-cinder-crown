@@ -535,8 +535,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   for (const { name, parent, pivot, from, to, plugDir } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(CATFISH_SECTIONS, pivot, plugDir, 0.36, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 4);
+    const zHi = Math.max(to, plug ? plug.to : to) + 4;
     const [py] = CATFISH_SECTIONS(pivot);
 
     part(
@@ -545,7 +545,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [0, Math.round(py), pivot],
       [evenLo(-12), evenLo(2), zLo],
       [12, 24, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = CATFISH_SECTIONS(pivot);
@@ -562,6 +562,53 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
 
         loft(CATFISH_SECTIONS, from, to, (x, y, z, v) => shadeCatfishBody(x, y, z, v));
+
+        if (name === 'spine_0') {
+          const [cyF, rxF, ryF] = CATFISH_SECTIONS(to);
+          for (let step = 1; step <= 3; step++) {
+            const zc = to + step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxF * sc);
+            const rry = Math.max(1, ryF * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyF + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+          const [cyB, rxB, ryB] = CATFISH_SECTIONS(from);
+          for (let step = 1; step <= 3; step++) {
+            const zc = from - step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxB * sc);
+            const rry = Math.max(1, ryB * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyB + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+        }
+        if (name === 'spine_1') {
+          const [cyB, rxB, ryB] = CATFISH_SECTIONS(from);
+          for (let step = 1; step <= 3; step++) {
+            const zc = from - step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxB * sc);
+            const rry = Math.max(1, ryB * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyB + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+        }
       }
     );
   }

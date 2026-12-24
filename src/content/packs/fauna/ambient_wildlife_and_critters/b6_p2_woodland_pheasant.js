@@ -485,11 +485,11 @@ export function buildVisual(ctx = {}) {
             ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
             : color
         );
-      const safeLoft = (profile, start, end, shade) =>
+      const safeLoft = (profile, start, end, shade, opts = {}) =>
         loft(profile, start, end, (x, y, z, v, u, depth) => {
           const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
           return resolveColor(out, x, y, z);
-        });
+        }, opts);
       drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
     });
 
@@ -507,8 +507,8 @@ export function buildVisual(ctx = {}) {
 
   for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(PHEASANT_SECTIONS, pivot, plugDir, 0.36, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 4);
+    const zHi = Math.max(to, plug ? plug.to : to) + 6;
     const [py] = PHEASANT_SECTIONS(pivot);
 
     part(
@@ -536,7 +536,7 @@ export function buildVisual(ctx = {}) {
 
         loft(PHEASANT_SECTIONS, from, to, (x, y, z, v) =>
           isTail ? shadePheasantTail(x, y, z) : shadePheasantBody(x, y, z, v)
-        );
+        , { capStart: true, capEnd: true });
       }
     );
   }

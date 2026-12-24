@@ -243,8 +243,25 @@ function buildBurroRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 56, -20], [-22, 34, -44], [22, 78, -2], ({ loft }) => {
+  part('pelvis', 'root', [0, 56, -20], [-22, 34, -44], [22, 78, 4], ({ loft, point }) => {
     loft(BURRO_TORSO, -38, -2, shadeBurro, { relief: burroCoat, maxReliefPad: 1.4 });
+    const sF = BURRO_TORSO(-2);
+    const cyF = sF.cy ?? sF[0] ?? 57;
+    const rxF = sF.rx ?? sF[1] ?? 15.8;
+    const ryF = sF.ryTop ?? sF.ry ?? sF[2] ?? 15;
+    for (let step = 1; step <= 4; step++) {
+      const zc = -2 + step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 4.4) ** 2));
+      const rrx = Math.max(1, rxF * sc);
+      const rry = Math.max(1, ryF * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            point(dx, Math.round(cyF + dy), zc, PAL.coatDark, 'fur');
+          }
+        }
+      }
+    }
   });
 
   part('torso', 'pelvis', [0, 58, -2], [-25, 34, -20], [25, 80, 38], ({ loft, plug, point }) => {

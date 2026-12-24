@@ -578,6 +578,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 1. SPINE_0 (rounded tailless toad hindquarters & rear venom warts, z = -20..-8)
   part('spine_0', 'root', [0, 13, -14], [-16, 4, -23], [16, 26, -4], (draw) => {
     draw.loft(toadProfile, -20, -8, shadeToadHide);
+    const [cy0, rx0, ry0] = toadProfile(-8);
+    for (let k = 1; k <= 3; k++) {
+      const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+      const z = -8 + k;
+      draw.loft(() => [cy0, Math.max(1.0, rx0 * s), Math.max(1.0, ry0 * s)], z, z, shadeToadHide);
+    }
     drawVenomWartPod(draw, 0, 21.4, -12.0, 2.4);
     for (const s of [-1, 1]) {
       drawVenomWartPod(draw, s * 6.8, 19.6, -13.0, 2.2);
@@ -588,6 +594,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
   part('spine_1', 'spine_0', [0, 15, -8], [-18, 5, -14], [18, 29, 10], (draw) => {
     plugS1.draw(draw.loft, PAL.bogGreenDark);
     draw.loft(toadProfile, -8, 6, shadeToadHide);
+    const [cy1, rx1, ry1] = toadProfile(6);
+    for (let k = 1; k <= 3; k++) {
+      const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+      const z = 6 + k;
+      draw.loft(() => [cy1, Math.max(1.0, rx1 * s), Math.max(1.0, ry1 * s)], z, z, shadeToadHide);
+    }
     // Swollen dorsal venom pustules along the arched toad back
     drawVenomWartPod(draw, 0, 25.4, -2.0, 2.8);
     drawVenomWartPod(draw, 0, 25.8, 4.0, 2.6);

@@ -422,8 +422,21 @@ export function buildVisual(ctx = {}) {
   const { part, eyeBox, eyeClear } = createEyeSculptor(model);
 
   // 1. Pelvis / Buoyant Rear Rump (parented to root)
-  part('pelvis', 'root', [0, 16, -7], [-11, 8, -19], [11, 25, 3], (draw) => {
+  part('pelvis', 'root', [0, 16, -7], [-11, 8, -19], [11, 25, 5], (draw) => {
     draw.loft(trunkProfile, -18, 1, shadeGooseBody);
+    const [cy, rx, ry] = trunkProfile(1);
+    const caps = [[ 2, 0.84 ], [ 3, 0.60 ], [ 4, 0.30 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = shadeGooseBody(x, y, cz, (y - cy) / cry, x / crx);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 2. Broad Waterfowl Torso / Breast (parented to pelvis)

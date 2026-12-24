@@ -658,8 +658,22 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 24, -1, 0.32, 2);
 
   // 1. PELVIS: Powerful alpine hindquarters with rosette fur & dorsal frost crest
-  partMat('pelvis', 'root', [0, 32, -14], [-13, 21, -24], [13, 44, -2], ({ point, loft }) => {
+  partMat('pelvis', 'root', [0, 32, -14], [-13, 21, -24], [13, 44, 0], ({ point, loft }) => {
     __w13aLoft(point, BODY_PROFILE, -22, -4, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
+    const [cyF, rxF, ryF] = BODY_PROFILE(-4);
+    for (let step = 1; step <= 3; step++) {
+      const zc = -4 + step;
+      const s = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+      const rrx = Math.max(1, rxF * s);
+      const rry = Math.max(1, ryF * s);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            point(dx, Math.round(cyF + dy), zc, shadeLeopardFur(dx, cyF + dy, zc, dy / rry), 1);
+          }
+        }
+      }
+    }
     // Frost-rime dorsal crest tufts along lower back
     if (isRimeCrest) {
       drawFrostNeedle(point, 0, 40, -14, 0, 0.85, -0.5, 4, 1.3);

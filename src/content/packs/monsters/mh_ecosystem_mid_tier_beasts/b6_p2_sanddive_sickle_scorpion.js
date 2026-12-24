@@ -55,10 +55,10 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: 0.02,
   channels: {
     eyelids: {
-      eyeWidthV: 4,
+      eyeWidthV: 2,
       eyeHeightV: 2,
       lashHex: '#221b18',
       eyelidHex: "#3b322e",
@@ -82,13 +82,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.14,
-        0.04,
+        -0.12,
+        0.06,
         0.1
       ],
       "max": [
-        -0.06,
-        0.12,
+        -0.08,
+        0.1,
         0.14
       ]
     },
@@ -121,13 +121,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.08,
-        0.04,
+        0.1,
+        0.06,
         0.1
       ],
       "max": [
-        0.16,
-        0.12,
+        0.14,
+        0.1,
         0.14
       ]
     },
@@ -645,14 +645,14 @@ function _w8aOrig_build(ctx = {}) {
     // Wave-16C: TRUE 6 glossy obsidian scorpion ocelli (median dorsal pair + lateral arcs)
     for (const sx of [-1, 1]) {
       for (const [ox, oy, oz, glint] of [
-        [1.5, 22, 22, 0xb8762e],
-        [4.5, 19, 26, 0x995a22],
-        [5.5, 19, 24, 0x774418],
+        [2, 22, 22, 0xb8762e],
+        [4, 19, 26, 0x995a22],
+        [6, 19, 24, 0x774418],
       ]) {
-        const px = Math.round(sx * ox);
-        point(px, oy, oz, 0x09080b, 'eye_cornea');
-        point(px, oy, oz + 1, glint, 'eye_cornea');
-        point(px, oy + 1, oz, 0x5c462b, 'eyelid_skin');
+        const px = sx * ox;
+        point(px, oy, oz, 0x09080b);
+        point(px, oy, oz + 1, glint);
+        point(px, oy + 1, oz, 0x5c462b);
       }
       __w16cSweep(point, [
         [sx * 5.2, 20.8, 25.5, 1.25],

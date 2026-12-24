@@ -516,8 +516,8 @@ function sculptorWithHeadMat(r) {
   const part = sculptorWithHeadMat(kernel);
 
   // 1. Pelvis (heavy hindquarters with trailing moss & deadwood ridge)
-  part('pelvis', 'root', [0, 26, -14], [-14, 14, -25], [14, 42, -4], (draw) => {
-    draw.loft(body, -23, -5, shadeBearCoat);
+  part('pelvis', 'root', [0, 26, -14], [-14, 14, -29], [14, 42, 4], (draw) => {
+    draw.loft(body, -23, -5, shadeBearCoat, { capStart: true, capEnd: true });
     paintMossMound(draw, 0, 36.2, -11.0, 7.6, 3.4, 6.2);
   });
 

@@ -476,10 +476,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(HARBOR_OTTER_PROFILE, 22, -1, 0.36, 2);
 
   // 1. PELVIS: Sleek streamlined harbor otter hindquarters
-  partMat('pelvis', 'root', [0, 14, -13], [-10, 7, -24], [10, 23, -2], ({ loft }) => {
+  partMat('pelvis', 'root', [0, 14, -13], [-10, 7, -24], [10, 23, 0], ({ loft, point }) => {
     loft(HARBOR_OTTER_PROFILE, -22, -4, (x, y, z, v) => {
       return shadeHarborOtter(x, y, z, v);
-    });
+    }, { capStart: true, capEnd: true });
+    for (const [z, rx, ry] of [[-3, 4, 3], [-2, 3, 2], [-1, 1, 1]]) {
+      for (let y = 14 - ry; y <= 14 + ry; y++) {
+        for (let x = -rx; x <= rx; x++) {
+          const nx = x / (rx + 0.35);
+          const ny = (y - 14) / (ry + 0.35);
+          if (nx * nx + ny * ny <= 1.0) {
+            const res = shadeHarborOtter(x, y, z, ny * 0.5 + 0.5);
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else if (res != null) point(x, y, z, res);
+          }
+        }
+      }
+    }
   });
 
   // 2. TORSO: Glossy chestnut-brown torso with pale cream belly

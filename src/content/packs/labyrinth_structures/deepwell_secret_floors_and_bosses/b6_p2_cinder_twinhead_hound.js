@@ -620,6 +620,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(BODY_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeHoundBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cyP, rxP, ryP] = BODY_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+            const zc = to + dz;
+            loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, (x, y, z, v, u, depth) =>
+              shadeHoundBody(x, y, z, v, u, depth)
+            );
+          }
+        }
 
         // Bristling cinder-tipped dorsal hackles along shoulders & back
         if (name === 'torso') {

@@ -250,8 +250,8 @@ function buildPigRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 37, -18], [-22, 18, -46], [22, 58, -2], ({ loft, sweep }) => {
-    loft(TORSO, -41, -2, shadePig, { relief: skinRel, maxReliefPad: 1.0 });
+  part('pelvis', 'root', [0, 37, -18], [-22, 18, -48], [22, 58, 8], ({ loft, sweep }) => {
+    loft(TORSO, -41, -2, shadePig, { capStart: true, capEnd: true, relief: skinRel, maxReliefPad: 1.0 });
     // Smooth rounded pink hindquarters dome + tail dock transition (zero flat cap)
     sweep(
       [
@@ -269,14 +269,14 @@ function buildPigRig(assetId = ASSET_ID, ctx = {}) {
     loft(TORSO, -2, 32, shadePig, { relief: skinRel, maxReliefPad: 1.0 });
   });
 
-  part('neck_0', 'torso', [0, 39, 26], [-16, 22, 20], [16, 56, 38], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 39, 26], [-16, 22, 14], [16, 56, 44], ({ sweep }) => {
     sweep(
       [
         { x: 0, y: 39, z: 24, rx: 13.5, ry: 13.5 },
         { x: 0, y: 39, z: 34, rx: 10.6, ry: 10.2 },
       ],
       shadePig,
-      { startCollar: { length: 4, bendRad: 0.32 }, endCollar: { length: 4, bendRad: 0.3 } }
+      { capStart: true, capEnd: true, startCollar: { length: 4, bendRad: 0.32 }, endCollar: { length: 4, bendRad: 0.3 } }
     );
   });
 

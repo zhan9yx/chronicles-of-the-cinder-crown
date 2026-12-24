@@ -623,14 +623,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // --- SPINE CHAIN (spine_0 -> spine_1 -> spine_2 -> spine_3) ---
-  part('spine_0', 'root', [0, 18, -2], [-10, 10, -12], [10, 30, 8], (draw) => {
+  part('spine_0', 'root', [0, 18, -2], [-10, 10, -12], [10, 30, 10], (draw) => {
     draw.loft(DRAKE_PROFILE, -10, 5, shadeRedSandScale);
+    const [cy0, rx0, ry0] = DRAKE_PROFILE(5);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 5 + dz;
+      draw.loft(() => [cy0, Math.max(1, rx0 * sc), Math.max(1, ry0 * sc)], zc, zc, shadeRedSandScale);
+    }
     drawDorsalSpineRidge(draw, -9, 4, 3, 1.0);
   });
 
-  part('spine_1', 'spine_0', [0, 19, 5], [-11, 10, 1], [11, 32, 21], (draw) => {
+  part('spine_1', 'spine_0', [0, 19, 5], [-11, 10, 1], [11, 32, 23], (draw) => {
     plugS1.draw(draw.loft, PAL.SC_DARK);
     draw.loft(DRAKE_PROFILE, 5, 18, shadeRedSandScale);
+    const [cy1, rx1, ry1] = DRAKE_PROFILE(18);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 18 + dz;
+      draw.loft(() => [cy1, Math.max(1, rx1 * sc), Math.max(1, ry1 * sc)], zc, zc, shadeRedSandScale);
+    }
     drawDorsalSpineRidge(draw, 6, 17, 3, 1.15);
   });
 

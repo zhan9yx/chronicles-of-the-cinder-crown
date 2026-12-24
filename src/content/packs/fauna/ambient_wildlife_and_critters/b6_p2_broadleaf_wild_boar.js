@@ -237,8 +237,8 @@ function buildBoarRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 41, -20], [-22, 22, -44], [22, 62, -2], ({ loft }) => {
-    loft(TORSO, -38, -2, shadeBoar, { relief: coatRel, maxReliefPad: 1.6 });
+  part('pelvis', 'root', [0, 41, -20], [-22, 22, -44], [22, 62, 10], ({ loft }) => {
+    loft(TORSO, -38, -2, shadeBoar, { relief: coatRel, maxReliefPad: 1.6, capStart: true, capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 43, -2], [-24, 22, -14], [24, 72, 36], ({ loft, plug, sweep }) => {
@@ -256,14 +256,14 @@ function buildBoarRig(assetId = ASSET_ID, ctx = {}) {
     );
   });
 
-  part('neck_0', 'torso', [0, 45, 28], [-18, 28, 22], [18, 64, 42], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 45, 28], [-18, 28, 14], [18, 64, 46], ({ sweep }) => {
     sweep(
       [
         { x: 0, y: 45, z: 26, rx: 14.5, ry: 14.5 },
         { x: 0, y: 44, z: 36, rx: 11.2, ry: 10.6 },
       ],
       (x, y) => ({ color: y > 54 ? PAL.bristle : PAL.coat, mat: 'fur' }),
-      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
+      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 }, capStart: true, capEnd: true }
     );
   });
 

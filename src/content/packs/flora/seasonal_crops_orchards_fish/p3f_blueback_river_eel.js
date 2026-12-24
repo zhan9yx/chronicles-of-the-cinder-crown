@@ -446,8 +446,8 @@ function buildEelRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (anterior cylindrical trunk behind gill slits, flush at y = 0, z = 22..43)
-  part('spine_0', 'root', [0, 7, 32], [-8, 0, 20], [8, 16, 45], (draw) => {
-    draw.loft(profile, 22, 43, eelShade);
+  part('spine_0', 'root', [0, 7, 32], [-8, 0, 15], [8, 16, 51], (draw) => {
+    draw.loft(profile, 22, 43, eelShade, { capStart: true, capEnd: true });
   });
 
   // 2. HEAD (slightly pointed flattened head, glossy amber eyes, tubular nostrils, oralSculpt upper jaw)

@@ -426,11 +426,11 @@ export function buildVisual(ctx = {}) {
             ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
             : color
         );
-      const safeLoft = (profile, start, end, shade) =>
+      const safeLoft = (profile, start, end, shade, opts = {}) =>
         loft(profile, start, end, (x, y, z, v, u, depth) => {
           const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
           return resolveColor(out, x, y, z);
-        });
+        }, opts);
       drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
     });
 
@@ -446,8 +446,8 @@ export function buildVisual(ctx = {}) {
 
   for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(MARMOT_SECTIONS, pivot, plugDir, 0.34, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 4);
+    const zHi = Math.max(to, plug ? plug.to : to) + 6;
     const [py] = MARMOT_SECTIONS(pivot);
 
     part(
@@ -481,7 +481,7 @@ export function buildVisual(ctx = {}) {
             return v < -0.15 ? PAL.coatTawny : PAL.coatOchre;
           }
           return shadeMarmotBody(x, y, z, v);
-        });
+        }, { capStart: true, capEnd: true });
       }
     );
   }

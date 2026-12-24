@@ -548,6 +548,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
         loft(MACAW_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeMacawBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [pCy, pRx, pRy] = MACAW_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.86], [2, 0.66], [3, 0.42]]) {
+            loft(() => [pCy, pRx * sc, pRy * sc], to + dz, to + dz, (x, y, z, v, u, depth) =>
+              shadeMacawBody(x, y, z, v, u, depth)
+            );
+          }
+        }
 
         // Long tapered scarlet-and-cobalt macaw sword tail streamer on tail_1 (kept y >= 5 above ground)
         if (name === 'tail_1') {

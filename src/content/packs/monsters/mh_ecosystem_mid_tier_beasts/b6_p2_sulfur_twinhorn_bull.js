@@ -295,15 +295,18 @@ function buildSulfurTwinhornBullRig(assetId = ITEM_ID, ctx = {}) {
     }
   });
 
-  part('neck_0', 'torso', [0, 72, 34], [-22, 50, 26], [22, 96, 54], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 72, 34], [-22, 50, 18], [22, 96, 54], ({ sweep }) => {
     sweep(
       [
+        { x: 0, y: 70, z: 22, rx: 4.5, ry: 4.2 },
+        { x: 0, y: 70, z: 24, rx: 9.8, ry: 9.4 },
+        { x: 0, y: 70.5, z: 27, rx: 14.2, ry: 13.8 },
         { x: 0, y: 71, z: 32, rx: 17.5, ry: 17.0 },
         { x: 0, y: 73, z: 41, rx: 15.0, ry: 14.5 },
         { x: 0, y: 74, z: 48, rx: 12.2, ry: 11.8 },
       ],
       (x, y, z) => ({ color: y > 81 || y < 60 ? PAL.mane : PAL.hide, mat: y > 81 ? 'fur' : 'hide' }),
-      { startCollar: { length: 5, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
+      { capStart: true, capEnd: true, endCollar: { length: 4, bendRad: 0.32 } }
     );
   });
 

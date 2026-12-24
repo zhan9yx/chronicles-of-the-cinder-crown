@@ -177,11 +177,15 @@ export function buildVisual(ctx = {}) {
   part('neck_0', 'torso', [0, 76, 36], [-26, 48, 28], [26, 106, 46], ({ sweep }) => {
     sweep(
       [
-        { x: 0, y: 76, z: 34, rx: 22.0, ry: 22.5 },
-        { x: 0, y: 80, z: 42, rx: 19.5, ry: 20.5 },
+        { x: 0, y: 76, z: 29, rx: 4.0, ry: 4.0 },
+        { x: 0, y: 76, z: 31, rx: 14.0, ry: 14.5 },
+        { x: 0, y: 76, z: 34, rx: 21.5, ry: 22.0 },
+        { x: 0, y: 79, z: 40, rx: 19.5, ry: 20.5 },
+        { x: 0, y: 80, z: 43, rx: 13.0, ry: 13.5 },
+        { x: 0, y: 80, z: 45, rx: 4.0, ry: 4.0 },
       ],
       (x, y, z) => shadeMammoth(x, y, z),
-      { startCollar: { length: 5, bendRad: 0.24 }, endCollar: { length: 4, bendRad: 0.22 }, relief: mamRelief }
+      { capStart: true, capEnd: true, relief: mamRelief }
     );
   });
 

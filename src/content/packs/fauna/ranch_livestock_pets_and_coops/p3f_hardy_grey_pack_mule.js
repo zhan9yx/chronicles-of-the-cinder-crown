@@ -253,8 +253,8 @@ function buildHardyMuleRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 60, -22], [-22, 38, -46], [22, 82, -2], ({ loft }) => {
-    loft(TORSO, -40, -2, shadeMule, { relief: rel, maxReliefPad: 1.4 });
+  part('pelvis', 'root', [0, 60, -22], [-22, 38, -46], [22, 82, 10], ({ loft }) => {
+    loft(TORSO, -40, -2, shadeMule, { relief: rel, maxReliefPad: 1.4, capStart: true, capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 62, -2], [-26, 38, -20], [26, 88, 40], ({ loft, plug, point, sweep }) => {

@@ -507,8 +507,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. Fluffy Barred Rear / Pelvis
-  part('pelvis', 'root', [0, 18, -6], [-12, 9, -18], [12, 29, 4], (draw) => {
+  part('pelvis', 'root', [0, 18, -6], [-12, 9, -18], [12, 29, 8], (draw) => {
     draw.loft(trunkProfile, -16, 2, shadeHenBody);
+    const [cy0, rx0, ry0] = trunkProfile(2);
+    const capLen = 4;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (z - 2) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cy0, rx0 * k, ry0 * k];
+    }, 3, 2 + capLen, shadeHenBody);
   });
 
   // 2. Plump Barred Plymouth Rock Torso

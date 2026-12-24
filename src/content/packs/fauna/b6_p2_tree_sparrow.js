@@ -424,7 +424,7 @@ export function buildVisual(ctx = {}) {
             return shadeSparrowBody(x, y, z, v);
           }
           return shadeSparrowBody(x, y, z, v);
-        });
+        }, { capStart: true, capEnd: true });
       }
     );
   }

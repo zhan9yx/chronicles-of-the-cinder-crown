@@ -463,8 +463,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
         ? null
         : loftSocketPlug(DRAKE_SECTIONS, pivot, isTail ? 1 : -1, bend, 4);
     const [pivotCy] = DRAKE_SECTIONS(pivot);
-    const zLo = evenLo(Math.min(from - (name === 'tail_2' ? 12 : 4), plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const zLo = evenLo(Math.min(from - (name === 'tail_2' ? 12 : 6), plug?.from ?? from));
+    const zHi = Math.max(to + 8, plug?.to ?? to);
     const [cyFrom, rxFrom, ryFrom] = DRAKE_SECTIONS(from);
     const [cyTo, rxTo, ryTo] = DRAKE_SECTIONS(to);
     const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + (name === 'tail_2' ? 9 : 4);
@@ -481,7 +481,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         if (plug) plug.draw(loft, PAL.underCore);
         loft(DRAKE_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeApexBody(x, y, z, v, u, depth)
-        );
+        , { capStart: true, capEnd: true });
 
         // Forged blacksteel dorsal ridge blades along torso, neck, pelvis & tail_0..1
         if (name !== 'tail_2') {

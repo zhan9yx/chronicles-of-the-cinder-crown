@@ -540,8 +540,15 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
     });
 
   // 1. Pelvis (posterior torso & rump)
-  part('pelvis', 'root', [0, 24, -6], [-12, 14, -22], [12, 34, 0], (draw) => {
+  part('pelvis', 'root', [0, 24, -6], [-12, 14, -22], [12, 34, 5], (draw) => {
     draw.loft(body, -20, -1, shadeHawkBody);
+    const [cy0, rx0, ry0] = body(-1);
+    const capLen = 4;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (z - (-1)) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cy0, rx0 * k, ry0 * k];
+    }, 0, -1 + capLen, shadeHawkBody);
   });
 
   // 2. Torso (broad muscular raptor keel & shoulder girdle)

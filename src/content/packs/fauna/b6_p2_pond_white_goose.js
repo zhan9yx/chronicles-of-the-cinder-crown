@@ -459,6 +459,14 @@ export function buildVisual(ctx = {}) {
           }
           return shadeGooseWhite(x, y, z, v);
         });
+        if (name === 'pelvis') {
+          const [cy, rx, ry] = GOOSE_SECTIONS(to);
+          for (let k = 1; k <= 3; k++) {
+            const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+            const z = to + k;
+            loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, (x, y, z2, v) => shadeGooseWhite(x, y, z2, v));
+          }
+        }
 
         // Subtle crisp upturned tail fan tip
         if (isTail) {

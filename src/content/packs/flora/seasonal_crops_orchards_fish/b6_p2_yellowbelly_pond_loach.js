@@ -400,8 +400,8 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (anterior cylindrical trunk behind gills, z = 11..21)
-  part('spine_0', 'root', [0, 9, 16], [-6, 3, 9], [6, 15, 23], (draw) => {
-    draw.loft(profile, 11, 21, loachShade);
+  part('spine_0', 'root', [0, 9, 16], [-6, 3, 6], [6, 15, 26], (draw) => {
+    draw.loft(profile, 11, 21, loachShade, { capStart: true, capEnd: true });
   });
 
   // 2. HEAD (blunt snout, small high-set golden eyes, 3 pairs of short sensory barbels, oralSculpt mouth)
@@ -523,15 +523,15 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 6. SPINE_1 (mid-anterior cylindrical segment, z = 2..11)
-  part('spine_1', 'spine_0', [0, 9, 11], [-5, 4, 0], [5, 14, plugS1.to + 1], (draw) => {
+  part('spine_1', 'spine_0', [0, 9, 11], [-5, 4, -3], [5, 14, plugS1.to + 1], (draw) => {
     plugS1.draw(draw.loft, PAL.backMid);
-    draw.loft(profile, 2, 11, loachShade);
+    draw.loft(profile, 2, 11, loachShade, { capStart: true, capEnd: true });
   });
 
   // 7. SPINE_2 (mid-body supporting rear-set small dorsal fin & paired pelvic fins, z = -8..2)
-  part('spine_2', 'spine_1', [0, 9, 2], [-5, 4, -10], [5, 14, plugS2.to + 1], (draw) => {
+  part('spine_2', 'spine_1', [0, 9, 2], [-5, 4, -13], [5, 14, plugS2.to + 1], (draw) => {
     plugS2.draw(draw.loft, PAL.backMid);
-    draw.loft(profile, -8, 2, loachShade);
+    draw.loft(profile, -8, 2, loachShade, { capStart: true, capEnd: true });
   });
 
   // 8. DORSAL_FIN (small rounded rear-set loach dorsal fin with fine dark speckles)
@@ -570,9 +570,9 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 11. SPINE_3 (mid-posterior slender segment, z = -17..-8)
-  part('spine_3', 'spine_2', [0, 9, -8], [-5, 4, -19], [5, 14, plugS3.to + 1], (draw) => {
+  part('spine_3', 'spine_2', [0, 9, -8], [-5, 4, -22], [5, 14, plugS3.to + 1], (draw) => {
     plugS3.draw(draw.loft, PAL.backOlive);
-    draw.loft(profile, -17, -8, loachShade);
+    draw.loft(profile, -17, -8, loachShade, { capStart: true, capEnd: true });
   });
 
   // 12. SPINE_4 (posterior segment with small rounded anal fin, z = -25..-17)

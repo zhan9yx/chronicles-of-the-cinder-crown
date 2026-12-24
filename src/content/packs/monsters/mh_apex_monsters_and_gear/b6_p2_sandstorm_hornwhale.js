@@ -495,7 +495,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         if (plug) plug.draw(loft, PAL.underCore);
         loft(WHALE_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeWhaleBody(x, y, z, v, u, depth)
-        );
+        , { capStart: true, capEnd: true });
 
         // Sun-gold sand-spout blowhole dome & dorsal sandstone ridge crests on spine_0..spine_2
         if (name === 'spine_0') {

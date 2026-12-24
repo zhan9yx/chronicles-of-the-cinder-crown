@@ -504,6 +504,11 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
   // 1. Massive bipedal pelvis & dorsal volcanic plates (z = -24..0)
   part('pelvis', 'root', [0, 27, -10], [-16, 14, -26], [16, 44, 4], (draw) => {
     draw.loft(body, -24, 0, (x, y, z, ny) => shadeTyrantHide(x, y, z, ny));
+    const [cy, rx, ry] = body(0);
+    for (let k = 1; k <= 3; k++) {
+      const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+      draw.loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], k, k, (x, y, z, ny) => shadeTyrantHide(x, y, z, ny));
+    }
     paintMagmaSpine(draw, [0, 36.0, -16.0], [0, 41.8, -20.5], 2.0, false);
     paintMagmaSpine(draw, [0, 39.2, -6.5], [0, 45.2, -10.8], 2.2, false);
   });

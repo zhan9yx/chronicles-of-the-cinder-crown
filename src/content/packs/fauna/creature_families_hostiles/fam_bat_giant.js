@@ -903,7 +903,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     const plug = parent === 'root' ? null : loftSocketPlug(sections, pivotZ, isTail ? 1 : -1, bend, 3);
     let zLo = Math.min(from, plug?.from ?? from) - 2;
     if (isTail && ((pivotZ - zLo) & 1)) zLo -= 1;
-    const zHi = Math.max(to, plug?.to ?? to) + (isTail ? 5 : 2);
+    const zHi = Math.max(to, plug?.to ?? to) + (isTail ? 5 : name === 'pelvis' ? 5 : 2);
     const [pivY] = sections(pivotZ);
 
     part(name, parent, [0, Math.round(pivY), pivotZ], [-18, 10, zLo], [18, 58, zHi], ({ loft, rod, point }) => {
@@ -920,6 +920,12 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
         );
       }
       loft(sections, from, to, shadeBody);
+      if (name === 'pelvis') {
+        const [pCy, pRx, pRy] = sections(to);
+        for (const [dz, sc] of [[1, 0.86], [2, 0.66], [3, 0.42]]) {
+          loft(() => [pCy, pRx * sc, pRy * sc], to + dz, to + dz, shadeBody);
+        }
+      }
 
       // Muscular sternum keel ridge on torso chest
       if (name === 'torso') {

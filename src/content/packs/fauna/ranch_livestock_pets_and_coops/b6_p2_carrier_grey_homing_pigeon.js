@@ -513,7 +513,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // 1. Streamlined Rear Body / Pelvis
   part('pelvis', 'root', [0, 16, -6], [-10, 9, -18], [10, 25, 4], (draw) => {
-    draw.loft(trunkProfile, -16, 2, shadePigeonBody);
+    draw.loft(trunkProfile, -16, 2, shadePigeonBody, { capStart: true, capEnd: true });
   });
 
   // 2. Rounded Slate-Grey Carrier Pigeon Torso

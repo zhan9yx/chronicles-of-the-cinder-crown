@@ -595,14 +595,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // --- WYVERN SPINE & NECK (spine_0 -> spine_1 -> spine_2 -> neck) ---
-  part('spine_0', 'root', [0, 20.4, -5], [-10, 12, -14], [10, 31, 4], (draw) => {
+  part('spine_0', 'root', [0, 20.4, -5], [-10, 12, -14], [10, 31, 6], (draw) => {
     draw.loft(WYVERN_PROFILE, -11, 0, shadeAzureWyvern);
+    const [cy0, rx0, ry0] = WYVERN_PROFILE(0);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 0 + dz;
+      draw.loft(() => [cy0, Math.max(1, rx0 * sc), Math.max(1, ry0 * sc)], zc, zc, shadeAzureWyvern);
+    }
     drawThunderDorsalSpines(draw, -10, -1, 3, 1.0);
   });
 
-  part('spine_1', 'spine_0', [0, 22.0, 0], [-11, 13, -4], [11, 35, 16], (draw) => {
+  part('spine_1', 'spine_0', [0, 22.0, 0], [-11, 13, -4], [11, 35, 18], (draw) => {
     plugS1.draw(draw.loft, PAL.AZURE_ABYSS);
     draw.loft(WYVERN_PROFILE, 0, 12, shadeAzureWyvern);
+    const [cy1, rx1, ry1] = WYVERN_PROFILE(12);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 12 + dz;
+      draw.loft(() => [cy1, Math.max(1, rx1 * sc), Math.max(1, ry1 * sc)], zc, zc, shadeAzureWyvern);
+    }
     drawThunderDorsalSpines(draw, 1, 11, 3, 1.15);
   });
 

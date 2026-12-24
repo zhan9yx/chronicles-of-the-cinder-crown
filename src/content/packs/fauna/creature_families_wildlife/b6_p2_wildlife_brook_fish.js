@@ -497,8 +497,16 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (anterior shoulder trunk behind gills, z = 6..16)
-  part('spine_0', 'root', [0, 14, 12], [-8, 3, 4], [8, 25, 19], (draw) => {
+  part('spine_0', 'root', [0, 14, 12], [-8, 3, 2], [8, 25, 20], (draw) => {
     draw.loft(profile, 6, 16, troutShade);
+    for (const [zEdge, dir] of [[6, -1], [16, 1]]) {
+      const [cy, rx, ry] = profile(zEdge);
+      for (let k = 1; k <= 3; k++) {
+        const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+        const z = zEdge + dir * k;
+        draw.loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, troutShade);
+      }
+    }
   });
 
   // 2. HEAD (operculum gill covers + golden eyes + oralSculpt upper snout, z = 16..37)

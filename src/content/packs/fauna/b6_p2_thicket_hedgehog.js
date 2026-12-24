@@ -609,7 +609,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // 1. Plump Spiny Rear Dome / Pelvis
   part('pelvis', 'root', [0, 15, -11], [-22, 4, -30], [22, 38, 4], (draw) => {
-    draw.loft(trunkProfile, -24, 1, shadeHedgehogBody);
+    draw.loft(trunkProfile, -24, 1, shadeHedgehogBody, { capStart: true, capEnd: true });
     sculptQuillSpikes(draw, -21, -2, 3, false);
   });
 
@@ -643,7 +643,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 4. Short Tucked Neck (`neck_0`)
   const neck0Plug = loftSocketPlug(neckProfile, 14, -1, 0.36, 2);
   part('neck_0', 'torso', [0, 15, 14], [-11, 6, 7], [11, 24, 21], (draw) => {
-    draw.loft(neckProfile, 12, 19, shadeHedgehogBody);
+    draw.loft(neckProfile, 12, 19, shadeHedgehogBody, { capStart: true, capEnd: true });
     neck0Plug.draw(draw.loft, PALETTE.faceShade);
   });
 

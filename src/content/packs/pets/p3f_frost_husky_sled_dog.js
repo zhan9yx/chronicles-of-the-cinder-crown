@@ -540,8 +540,21 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(model);
 
   // 1. Pelvis / Muscular Double-Coated Hindquarters
-  part('pelvis', 'root', [0, 36, -15], [-12, 25, -30], [12, 48, 2], (draw) => {
+  part('pelvis', 'root', [0, 36, -15], [-12, 25, -30], [12, 48, 4], (draw) => {
     draw.loft(trunkProfile, -28, 0, shadeBody);
+    const [cy, rx, ry] = trunkProfile(0);
+    const caps = [[ 1, 0.84 ], [ 2, 0.60 ], [ 3, 0.30 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = shadeBody(x, y, cz, (y - cy) / cry, x / crx);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
     for (const s of [-1, 1]) {
       draw.rod(
         [

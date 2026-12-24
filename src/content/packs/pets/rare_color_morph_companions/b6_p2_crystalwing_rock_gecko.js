@@ -563,8 +563,8 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
   const part = sculptor(kernel);
 
   // 1. Dappled gecko pelvis (`pelvis`, z = -14..0)
-  part('pelvis', 'root', [0, 11, -7], [-10, 5, -16], [10, 20, 4], (draw) => {
-    draw.loft(body, -14, 0, (x, y, z, ny) => shadeGeckoBody(x, y, z, ny));
+  part('pelvis', 'root', [0, 11, -7], [-10, 5, -18], [10, 20, 8], (draw) => {
+    draw.loft(body, -14, 0, (x, y, z, ny) => shadeGeckoBody(x, y, z, ny), { capStart: true, capEnd: true });
   });
 
   // 2. Plump banded leopard-gecko nutrient tail (`tail_0` -> `tail_1`)

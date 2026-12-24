@@ -537,6 +537,16 @@ function _w8aOrig_buildVisual(ctx = {}) {
         loft(HAWK_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeHawkBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cy, rx, ry] = HAWK_SECTIONS(to);
+          for (let k = 1; k <= 3; k++) {
+            const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+            const z = to + k;
+            loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, (x, y, z2, v, u, depth) =>
+              shadeHawkBody(x, y, z2, v, u, depth)
+            );
+          }
+        }
 
         // Twin-forked swallowtail wind-cutter tail fan on tail_1
         if (name === 'tail_1') {

@@ -562,8 +562,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
 
   // 1. Pelvis / Rear Rump (parented to root, full ivory-pearl underside)
-  part('pelvis', 'root', [0, 16, -6], [-10, 8, -17], [10, 24, 3], (draw) => {
-    draw.loft(trunkProfile, -16, 1, shadeDoveBody);
+  part('pelvis', 'root', [0, 16, -6], [-10, 8, -17], [10, 24, 5], (draw) => {
+    draw.loft(trunkProfile, -16, 1, shadeDoveBody, { capStart: true, capEnd: true });
+    const [cyF, rxF, ryF] = trunkProfile(1);
+    for (let step = 1; step <= 3; step++) {
+      const zc = 1 + step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+      const rrx = Math.max(1, rxF * sc);
+      const rry = Math.max(1, ryF * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            draw.point(dx, Math.round(cyF + dy), zc, PALETTE.pearlGrey);
+          }
+        }
+      }
+    }
   });
 
   // 2. Plump Dove Torso / Breast (parented to pelvis)

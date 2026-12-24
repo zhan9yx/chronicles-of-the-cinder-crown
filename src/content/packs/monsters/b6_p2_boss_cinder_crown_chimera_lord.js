@@ -558,6 +558,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
         __w17cSweep(point, [[0, cy, pivot - 2, radius], [0, cy, pivot + 8, radius * 0.92]], PALETTE.hideCharcoal);
       }
       loft(spineProfile, from, to, shadeChimeraBody);
+      if (name === 'pelvis') {
+        const [pCy, pRx, pRy] = spineProfile(to);
+        for (const [dz, sc] of [[1, 0.90], [2, 0.76], [3, 0.56], [4, 0.34]]) {
+          loft(() => [pCy, pRx * sc, pRy * sc], to + dz, to + dz, shadeChimeraBody);
+        }
+      }
 
       // Dorsal flame-mane spines along torso and neck
       if (name === 'torso' || name === 'neck_0' || name === 'neck_1') {

@@ -509,8 +509,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
 
   // 1. Pelvis / Rear Spine Dome (main translating root child)
-  part('pelvis', 'root', [0, 16, -11], [-17, 6, -26], [17, 34, 4], (draw) => {
+  part('pelvis', 'root', [0, 16, -11], [-17, 6, -26], [17, 34, 7], (draw) => {
     draw.loft(trunkProfile, -22, 2, shadeBody);
+    const [pCy, pRx, pRy] = trunkProfile(2);
+    for (const [dz, sc] of [[1, 0.86], [2, 0.66], [3, 0.42]]) {
+      draw.loft(() => [pCy, pRx * sc, pRy * sc], 2 + dz, 2 + dz, shadeBody);
+    }
     sculptDorsalSpines(draw, -18, -2);
     for (const s of [-1, 1]) {
       __w17cSweep(draw.point, 

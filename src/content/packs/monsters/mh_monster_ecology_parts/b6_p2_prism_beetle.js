@@ -76,27 +76,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "L",
     "bone": "head",
     "bounds": {
-      "min": [
-        -0.234,
-        0.026,
-        0.156
-      ],
-      "max": [
-        -0.208,
-        0.104,
-        0.208
-      ]
+      "min": [-0.234, 0.026, 0.208],
+      "max": [-0.208, 0.104, 0.26]
     },
-    "center": [
-      -0.221,
-      0.065,
-      0.182
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
+    "center": [-0.221, 0.065, 0.234],
+    "facing": [-1, 0, 0],
     "voxelSize": 0.026,
     "pupilShape": "Compound",
     "irisHex": "#f2b824",
@@ -109,27 +93,11 @@ export const EYE_SOCKETS = Object.freeze([
     "side": "R",
     "bone": "head",
     "bounds": {
-      "min": [
-        0.234,
-        0.026,
-        0.156
-      ],
-      "max": [
-        0.26,
-        0.104,
-        0.208
-      ]
+      "min": [0.234, 0.026, 0.208],
+      "max": [0.26, 0.104, 0.26]
     },
-    "center": [
-      0.247,
-      0.065,
-      0.182
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
+    "center": [0.247, 0.065, 0.234],
+    "facing": [1, 0, 0],
     "voxelSize": 0.026,
     "pupilShape": "Compound",
     "irisHex": "#f2b824",
@@ -555,8 +523,8 @@ function sculptorWithEyeMat(r) {
     const plug =
       parent === 'root' ? null : loftSocketPlug(BEETLE_SECTIONS, pivot, -1, bend, 2);
     const [pivotCy] = BEETLE_SECTIONS(pivot);
-    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const zLo = evenLo(Math.min(from - 6, plug?.from ?? from));
+    const zHi = Math.max(to + 10, plug?.to ?? to);
     const [cyFrom, rxFrom, ryFrom] = BEETLE_SECTIONS(from);
     const [cyTo, rxTo, ryTo] = BEETLE_SECTIONS(to);
     const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + 6;
@@ -572,7 +540,8 @@ function sculptorWithEyeMat(r) {
       ({ loft, rod }) => {
         if (plug) plug.draw(loft, PAL.chitinDark);
         loft(BEETLE_SECTIONS, from, to, (x, y, z, v, u, depth) =>
-          shadeBeetleBody(x, y, z, v, u, depth)
+          shadeBeetleBody(x, y, z, v, u, depth),
+          { capStart: true, capEnd: true }
         );
 
         // Pronotum thorax: dramatic dorsal crystal crest & lateral faceted shoulder prisms
@@ -699,19 +668,18 @@ function sculptorWithEyeMat(r) {
         );
       }
 
-      // Luminous faceted amber-gold compound beetle eyes
+      // Luminous faceted amber-gold compound beetle eyes sitting proudly on front-lateral head
       for (const s of [-1, 1]) {
         for (let dx = 8; dx <= 9; dx++) {
           for (let dy = 0; dy <= 2; dy++) {
-            point(s * dx, 21 + dy, 27, PAL.eyeGold, 'eye_cornea');
-            point(s * dx, 21 + dy, 28, dy === 1 ? PAL.eyeCore : PAL.eyeGold, 'eye_cornea');
+            point(s * dx, 21 + dy, 29, PAL.eyeGold, 'eye_cornea');
+            point(s * dx, 21 + dy, 30, (dy === 1 && dx === 8) ? PAL.eyeCore : PAL.eyeGold, 'eye_cornea');
           }
-          point(s * dx, 23, 28, PAL.eyeGlint, 'eye_cornea');
+          point(s * dx, 23, 30, PAL.eyeGlint, 'eye_cornea');
         }
         for (let dx = 7; dx <= 9; dx++) {
-          for (let dz = 26; dz <= 29; dz++) {
+          for (let dz = 28; dz <= 30; dz++) {
             point(s * dx, 24, dz, PAL.chitinDark, 'eyelid_skin');
-            point(s * dx, 25, dz, PAL.chitinDark, 'eyelid_skin');
             point(s * dx, 20, dz, PAL.chitinDark, 'eyelid_skin');
           }
         }

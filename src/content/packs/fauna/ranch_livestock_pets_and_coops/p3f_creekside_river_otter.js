@@ -464,8 +464,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(OTTER_PROFILE, 23, -1, 0.36, 2);
 
   // 1. PELVIS: Sleek streamlined otter hindquarters
-  partMat('pelvis', 'root', [0, 14, -14], [-10, 7, -26], [10, 24, -2], ({ loft }) => {
+  partMat('pelvis', 'root', [0, 14, -14], [-10, 7, -26], [10, 24, 1], ({ loft, point }) => {
     loft(OTTER_PROFILE, -24, -4, (x, y, z, v) => shadeOtterCoat(x, y, z, v));
+    const [cy, rx, ry] = OTTER_PROFILE(-4);
+    const caps = [[ -3, 0.86 ], [ -2, 0.66 ], [ -1, 0.42 ], [ 0, 0.18 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = shadeOtterCoat(x, y, cz, (y - cy) / cry);
+          if (c != null) point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 2. TORSO: Elongated glossy dark-chestnut otter torso + cream-tan belly + tucked river pebble

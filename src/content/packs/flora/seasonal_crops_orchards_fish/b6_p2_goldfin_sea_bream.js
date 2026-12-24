@@ -400,8 +400,16 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (deep high-backed shoulder trunk behind gills, z = 6..15)
-  part('spine_0', 'root', [0, 12, 11], [-7, 5, 4], [7, 29, 17], (draw) => {
+  part('spine_0', 'root', [0, 12, 11], [-7, 5, 2], [7, 29, 19], (draw) => {
     draw.loft(profile, 6, 15, breamScaleShade);
+    const [cy0, rx0, ry0] = profile(6);
+    const [cy1, rx1, ry1] = profile(15);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zNeg = 6 - dz;
+      const zPos = 15 + dz;
+      draw.loft(() => [cy0, Math.max(1, rx0 * sc), Math.max(1, ry0 * sc)], zNeg, zNeg, breamScaleShade);
+      draw.loft(() => [cy1, Math.max(1, rx1 * sc), Math.max(1, ry1 * sc)], zPos, zPos, breamScaleShade);
+    }
   });
 
   // 2. HEAD (golden interorbital brow band, bright golden eyes, steep sea bream forehead & oralSculpt snout)
@@ -520,9 +528,14 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 6. SPINE_1 (deep mid-anterior trunk supporting spiny dorsal fin & golden pelvic fins, z = -2..6)
-  part('spine_1', 'spine_0', [0, 17, 6], [-7, 5, -4], [7, 29, plugS1.to + 1], (draw) => {
+  part('spine_1', 'spine_0', [0, 17, 6], [-7, 5, -6], [7, 29, plugS1.to + 1], (draw) => {
     plugS1.draw(draw.loft, PAL.backRose);
     draw.loft(profile, -2, 6, breamScaleShade);
+    const [cy0, rx0, ry0] = profile(-2);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zNeg = -2 - dz;
+      draw.loft(() => [cy0, Math.max(1, rx0 * sc), Math.max(1, ry0 * sc)], zNeg, zNeg, breamScaleShade);
+    }
   });
 
   // 7. DORSAL_FIN (sharp spiny sea bream dorsal ridge with serrated spines & golden trim)

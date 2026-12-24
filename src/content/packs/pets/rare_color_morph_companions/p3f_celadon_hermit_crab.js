@@ -442,11 +442,18 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(CRAB_PROFILE, 8, -1, 0.34, 2);
 
   // 1. TORSO: Exposed coral-orange cephalothorax emerging from the porcelain shell aperture
-  partMat('torso', 'root', [0, 10, 2], [-10, 4, -7], [10, 17, 11], ({ loft }) => {
+  partMat('torso', 'root', [0, 10, 2], [-10, 4, -9], [10, 17, 11], ({ loft }) => {
     loft(CRAB_PROFILE, -5, 8, (x, y, z, v) => {
       if (v > 0.35) return [shadeCrabBody(x, y, z, v), 'iridescent_scale'];
       return shadeCrabBody(x, y, z, v);
     });
+    const [tCy, tRx, tRy] = CRAB_PROFILE(-5);
+    for (const [dz, sc] of [[1, 0.85], [2, 0.64], [3, 0.38]]) {
+      loft(() => [tCy, tRx * sc, tRy * sc], -5 - dz, -5 - dz, (x, y, z, v) => {
+        if (v > 0.35) return [shadeCrabBody(x, y, z, v), 'iridescent_scale'];
+        return shadeCrabBody(x, y, z, v);
+      });
+    }
   });
 
   // 2. SHELL: Multi-whorl celadon crackle-glaze spiral conch shell with pearlescent sheen

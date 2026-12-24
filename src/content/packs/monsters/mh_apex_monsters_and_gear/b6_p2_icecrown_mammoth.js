@@ -235,11 +235,15 @@ function buildMammothRig(assetId = ASSET_ID, ctx = {}) {
   part('neck_0', 'torso', [0, 78, 34], [-24, 54, 28], [24, 108, 48], ({ sweep }) => {
     sweep(
       [
-        { x: 0, y: 77, z: 32, rx: 19.0, ry: 20.0 },
-        { x: 0, y: 81, z: 42, rx: 16.5, ry: 17.5 },
+        { x: 0, y: 77, z: 29, rx: 3.5, ry: 4.0 },
+        { x: 0, y: 77, z: 31, rx: 12.0, ry: 13.0 },
+        { x: 0, y: 77, z: 34, rx: 19.0, ry: 20.0 },
+        { x: 0, y: 80, z: 41, rx: 16.5, ry: 17.5 },
+        { x: 0, y: 81, z: 44, rx: 11.0, ry: 11.5 },
+        { x: 0, y: 81, z: 46, rx: 3.5, ry: 3.5 },
       ],
       shadeMammoth,
-      { startCollar: { length: 5, bendRad: 0.3 }, endCollar: { length: 4, bendRad: 0.28 } }
+      { capStart: true, capEnd: true }
     );
   });
 

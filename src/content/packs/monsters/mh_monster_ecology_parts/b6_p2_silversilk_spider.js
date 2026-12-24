@@ -84,19 +84,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.11,
-        0.022,
+        0.044,
         0.11
       ],
       "max": [
-        0,
-        0.088,
-        0.154
+        -0.022,
+        0.11,
+        0.176
       ]
     },
     "center": [
-      -0.055,
-      0.055,
-      0.132
+      -0.066,
+      0.077,
+      0.143
     ],
     "facing": [
       0,
@@ -122,20 +122,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.022,
-        0.022,
+        0.044,
+        0.044,
         0.11
       ],
       "max": [
         0.132,
-        0.088,
-        0.154
+        0.11,
+        0.176
       ]
     },
     "center": [
+      0.088,
       0.077,
-      0.055,
-      0.132
+      0.143
     ],
     "facing": [
       0,
@@ -567,9 +567,9 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
         draw.point(s * bx, 16, 17, evalColor(PAL.chitinBlack, s * bx, 16, 17));
       }
       const ocelliSpec = [
-        { x: 1, y: 16, z: 18, glint: PAL.eyeCore },
-        { x: 3, y: 16, z: 18, glint: PAL.eyeBlue },
-        { x: 2, y: 18, z: 17, glint: PAL.eyeGlint },
+        { x: 2, y: 16, z: 18, glint: PAL.eyeCore },
+        { x: 4, y: 16, z: 18, glint: PAL.eyeBlue },
+        { x: 3, y: 18, z: 17, glint: PAL.eyeGlint },
         { x: 5, y: 16, z: 17, glint: PAL.eyeBlue },
       ];
       for (const oc of ocelliSpec) {

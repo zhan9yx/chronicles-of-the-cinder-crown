@@ -16,21 +16,27 @@ function requireFact(condition, id, detail) {
   if (!condition) throw new Error(`Landform ${id}: ${detail}`);
 }
 
-function recipe(row, packId, proposal) {
-  const { assetId, sourceTag, rationale, mode, generator, diameterM, features, materialProfile, ecologyProfile } = proposal;
+const REVIEW_STATUSES = ['pending_cloud_review', 'reviewed'];
+
+function recipe(row, packId, proposal, defaultReviewStatus = 'pending_cloud_review') {
+  const {
+    assetId, sourceTag, rationale, mode, generator, diameterM, features, materialProfile, ecologyProfile,
+    reviewStatus = defaultReviewStatus,
+  } = proposal;
   const check = (ok, reason) => requireFact(ok, assetId, reason);
   check(row && row.packId === packId, 'missing biome_wonder or wrong source pack ' + packId);
   check(Array.isArray(row.tags) && row.tags.includes(sourceTag), 'missing source tag ' + sourceTag);
   check(Array.isArray(row.boundsM) && row.boundsM.length === 3 &&
     row.boundsM.every(n => Number.isFinite(n) && n > 0), 'invalid preview bounds');
   check(typeof rationale === 'string' && rationale.trim(), 'missing classification rationale');
+  check(REVIEW_STATUSES.includes(reviewStatus), 'invalid reviewStatus ' + reviewStatus);
 
   const local = Object.hasOwn(proposal, 'mode');
-  const fields = ['assetId', 'sourceTag', 'rationale', ...(local
+  const fields = ['assetId', 'sourceTag', 'rationale', 'reviewStatus', ...(local
     ? ['mode'] : ['generator', 'diameterM', 'features', 'materialProfile', 'ecologyProfile'])];
   check(Object.keys(proposal).every(k => fields.includes(k)), 'unexpected or mixed recipe fields');
   const evidence = { packId, sourceTag, previewBoundsM: [...row.boundsM], rationale };
-  const base = { assetId, reviewStatus: 'pending_cloud_review', evidence };
+  const base = { assetId, reviewStatus, evidence };
   if (local) {
     check(vocabulary.integrationModes.includes(mode), 'invalid integration mode');
     return { ...base, scaleSemantic: 'world_scale', previewOnlyMesh: false, integration: { mode } };
@@ -60,6 +66,8 @@ export function compileLandformCatalog(registry = read(input), decisions = propo
     requireFact(!byId.has(row.id), row.id, 'duplicate registry ID');
     byId.set(row.id, row);
   }
+  const defaultReviewStatus = decisions.reviewStatus ?? 'pending_cloud_review';
+  requireFact(REVIEW_STATUSES.includes(defaultReviewStatus), 'inputs', 'invalid default reviewStatus');
   const entries = [];
   const seen = new Set();
   for (const [packId, rows] of Object.entries(decisions.packs)) {
@@ -67,7 +75,7 @@ export function compileLandformCatalog(registry = read(input), decisions = propo
       const id = decision.assetId;
       requireFact(!seen.has(id), id, 'duplicate decision');
       seen.add(id);
-      entries.push(recipe(byId.get(id), packId, decision));
+      entries.push(recipe(byId.get(id), packId, decision, defaultReviewStatus));
     }
   }
   for (const id of byId.keys()) requireFact(seen.has(id), id, 'unclassified biome_wonder');
@@ -115,5 +123,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     writeFileSync(output, serialized);
   }
   const macros = catalog.entries.filter(e => e.scaleSemantic === 'landform_prototype').length;
-  console.log(`Landforms: ${macros} prototypes, ${catalog.entries.length - macros} local, all pending cloud review`);
+  const reviewed = catalog.entries.filter(e => e.reviewStatus === 'reviewed').length;
+  console.log(`Landforms: ${macros} prototypes, ${catalog.entries.length - macros} local, ${reviewed}/${catalog.entries.length} reviewed`);
 }

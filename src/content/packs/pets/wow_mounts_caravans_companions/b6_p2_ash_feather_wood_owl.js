@@ -661,8 +661,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. Rounded Rear Body / Pelvis
-  part('pelvis', 'root', [0, 17, -5], [-11, 9, -17], [11, 29, 4], (draw) => {
+  part('pelvis', 'root', [0, 17, -5], [-11, 9, -17], [11, 29, 6], (draw) => {
     draw.loft(trunkProfile, -14, 2, shadeOwlBody);
+    const [cy, rx, ry] = trunkProfile(2);
+    for (let k = 1; k <= 3; k++) {
+      const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+      const z = 2 + k;
+      draw.loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, shadeOwlBody);
+    }
   });
 
   // 2. Stout Barred-Breast Owl Torso

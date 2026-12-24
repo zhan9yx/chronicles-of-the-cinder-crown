@@ -468,8 +468,8 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. NECK_0 (wrinkled sage-olive tortoise neck extending from shell opening)
-  part('neck_0', 'torso', [0, 13, 21], [-6, 8, 18], [6, 20, 32], (draw) => {
-    draw.loft(HEAD_PROFILE, 19, 30, skinShade);
+  part('neck_0', 'torso', [0, 13, 21], [-6, 8, 14], [6, 20, 36], (draw) => {
+    draw.loft(HEAD_PROFILE, 19, 30, skinShade, { capStart: true, capEnd: true });
   });
 
   // 3. HEAD (wrinkled olive tortoise head, hooked horn beak, Option B Living Eyes, oralSculpt upper jaw)

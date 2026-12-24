@@ -224,8 +224,25 @@ function buildIronmaneRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, -2], ({ loft }) => {
+  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, 4], ({ loft, point }) => {
     loft(TORSO, -42, -2, shadeIronBoar, { relief: coatRel, maxReliefPad: 1.8 });
+    const sF = TORSO(-2);
+    const cyF = sF.cy ?? sF[0] ?? 48;
+    const rxF = sF.rx ?? sF[1] ?? 18;
+    const ryF = sF.ryTop ?? sF.ry ?? sF[2] ?? 17;
+    for (let step = 1; step <= 4; step++) {
+      const zc = -2 + step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 4.4) ** 2));
+      const rrx = Math.max(1, rxF * sc);
+      const rry = Math.max(1, ryF * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            point(dx, Math.round(cyF + dy), zc, PAL.hideDark, 'hide');
+          }
+        }
+      }
+    }
   });
 
   part('torso', 'pelvis', [0, 49, -2], [-28, 26, -14], [28, 86, 40], ({ loft, plug, sweep }) => {
@@ -249,15 +266,28 @@ function buildIronmaneRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  part('neck_0', 'torso', [0, 51, 32], [-20, 32, 26], [20, 72, 46], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 51, 32], [-20, 32, 22], [20, 72, 46], ({ sweep, point }) => {
     sweep(
       [
         { x: 0, y: 51, z: 30, rx: 16.5, ry: 16.5 },
         { x: 0, y: 50, z: 40, rx: 13.0, ry: 12.2 },
       ],
       (x, y) => ({ color: y > 59 ? PAL.ironMane : PAL.hide, mat: y > 59 ? 'metallic_forged' : 'hide' }),
-      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
+      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 }, capStart: true, capEnd: true }
     );
+    for (let step = 1; step <= 4; step++) {
+      const zc = 27 - step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 4.4) ** 2));
+      const rrx = Math.max(1, 14.5 * sc);
+      const rry = Math.max(1, 14.5 * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            point(dx, Math.round(51 + dy), zc, PAL.hideDark, 'hide');
+          }
+        }
+      }
+    }
   });
 
   part('head', 'neck_0', HEAD_PIVOT, [-16, 36, 34], [16, 66, 72], ({ point, clear, loft }) => {

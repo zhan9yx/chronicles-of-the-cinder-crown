@@ -588,6 +588,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(SHARK_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeSharkBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cyP, rxP, ryP] = SHARK_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+            const zc = to + dz;
+            loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, (x, y, z, v, u, depth) =>
+              shadeSharkBody(x, y, z, v, u, depth)
+            );
+          }
+        }
 
         // Towering volt-charged primary shark dorsal fin on torso (strictly inside z = 2..15)
         if (name === 'torso') {

@@ -579,8 +579,21 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
   ]);
 
   // 1. PELVIS ([0, 20, -10]): Plump arched rodent hindquarters
-  part('pelvis', 'root', [0, 20, -10], [-12, 10, -21], [12, 34, 1], (draw) => {
+  part('pelvis', 'root', [0, 20, -10], [-12, 10, -21], [12, 34, 5], (draw) => {
     draw.loft(bodySections, -19, 1, coatShader);
+    const [cy, rx, ry] = bodySections(1);
+    const caps = [[ 2, 0.84 ], [ 3, 0.60 ], [ 4, 0.30 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = coatShader(x, y, cz, (y - cy) / cry, x / crx);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 2. TORSO ([0, 21, 2]): Hunched coarse-furred back tapering toward shoulders (overlaps pelvis z = -3..1)
@@ -606,12 +619,23 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. NECK_0 ([0, 20, 15]): Low forward-reaching rodent neck (embedded deep into torso z = 11..21)
-  part('neck_0', 'torso', [0, 20, 15], [-7, 13, 10], [7, 27, 23], (draw) => {
+  part('neck_0', 'torso', [0, 20, 15], [-7, 13, 6], [7, 27, 23], (draw) => {
     draw.sweep([
         { x: 0, y: 20.0, z: 11.5, rx: 5.4, ryTop: 5.4, ryBot: 5.4 },
         { x: 0, y: 19.8, z: 15.0, rx: 5.2, ryTop: 5.2, ryBot: 5.2 },
         { x: 0, y: 20.0, z: 20.5, rx: 4.8, ryTop: 4.8, ryBot: 4.8 },
-      ], coatShader);
+      ], coatShader, { capStart: true, capEnd: true });
+    const caps = [[ 10, 0.80 ], [ 9, 0.56 ], [ 8, 0.30 ]];
+    for (const [cz, sc] of caps) {
+      const cr = Math.max(1, 5.2 * sc);
+      for (let x = -Math.floor(cr); x <= Math.floor(cr); x++) {
+        const dy = cr * Math.sqrt(Math.max(0, 1 - (x / cr) ** 2));
+        for (let y = Math.ceil(20 - dy); y <= Math.floor(20 + dy); y++) {
+          const c = coatShader(x, y, cz, (y - 20) / cr, x / cr);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 4. HEAD ([0, 20, 20]): Pointed rodent snout, beady eyes ('eye_cornea' + 'eyelid_skin'), pink nose & buck incisors

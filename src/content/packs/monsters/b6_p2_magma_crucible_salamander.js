@@ -493,7 +493,7 @@ function sculptorWithEyeMat(r) {
         : loftSocketPlug(SALAMANDER_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
     const [pivotCy] = SALAMANDER_SECTIONS(pivot);
     const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
+    const zHi = Math.max(to + (name === 'pelvis' ? 8 : 4), plug?.to ?? to);
 
     part(
       name,
@@ -519,6 +519,15 @@ function sculptorWithEyeMat(r) {
         }
 
         loft(SALAMANDER_SECTIONS, from, to, (x, y, z, v) => shadeSalamanderScale(x, y, z, v));
+        if (name === 'pelvis') {
+          const [cy0, rx0, ry0] = SALAMANDER_SECTIONS(to);
+          const capLen = 5;
+          loft((z) => {
+            const t = Math.max(0, Math.min(1, (z - to) / capLen));
+            const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+            return [cy0, rx0 * k, ry0 * k];
+          }, to + 1, to + capLen, (x, y, z, v) => shadeSalamanderScale(x, y, z, v));
+        }
 
         // Obsidian dorsal volcanic spines flanking the glowing magma trough
         for (let z = from + 2; z <= to - 2; z += 4) {

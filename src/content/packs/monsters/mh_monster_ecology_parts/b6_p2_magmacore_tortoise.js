@@ -599,10 +599,24 @@ function _w8aOrig_build(ctx = {}) {
   });
 
   // 3. Neck: Thick Scaly Retractable Volcanic Tortoise Neck
-  add('neck', 'torso', [0, 18, 22], [-8, 12, 20], [8, 26, 36], ({ loft }) => {
+  const neckMinZ = Math.min(22, neckToTorsoPlug.from ?? 22);
+  add('neck', 'torso', [0, 18, 22], [-8, 12, neckMinZ - 4], [8, 26, 36], ({ loft, point }) => {
     loft(BODY_PROFILE, 22, 34, shadeMagmaTortoise);
     neckToTorsoPlug.draw(loft, HIDE_ASH);
     neckToHeadPlug.draw(loft, HIDE_ASH);
+    const [cy, rx, ry] = BODY_PROFILE(neckMinZ);
+    const caps = [[ neckMinZ - 1, 0.84 ], [ neckMinZ - 2, 0.58 ], [ neckMinZ - 3, 0.28 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = shadeMagmaTortoise(x, y, cz, (y - cy) / cry, x / crx);
+          if (c != null) point(x, y, cz, c);
+        }
+      }
+    }
   });
 
   // 4. Head: Heavy Armored Ore-Crushing Tortoise Head, Cheek Horns & Upper Beak

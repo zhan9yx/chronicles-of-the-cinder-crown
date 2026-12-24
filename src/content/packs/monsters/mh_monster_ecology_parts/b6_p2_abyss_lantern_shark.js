@@ -429,8 +429,36 @@ function _w7b_orig_buildVisual(ctx = {}) {
     });
 
   // 1. SPINE_0 (massive muscular anterior shark trunk, z = 6..18)
-  part('spine_0', 'root', [0, 15, 12], [-10, 4, 4], [10, 26, 20], (draw) => {
-    draw.loft(sharkProfile, 6, 18, shadeAbyssShark);
+  part('spine_0', 'root', [0, 15, 12], [-10, 4, 2], [10, 26, 22], (draw) => {
+    draw.loft(sharkProfile, 6, 18, shadeAbyssShark, { capStart: true, capEnd: true });
+    const [cyF, rxF, ryF] = sharkProfile(18);
+    for (let step = 1; step <= 3; step++) {
+      const zc = 18 + step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+      const rrx = Math.max(1, rxF * sc);
+      const rry = Math.max(1, ryF * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            draw.point(dx, Math.round(cyF + dy), zc, PALETTE.abyssBlack);
+          }
+        }
+      }
+    }
+    const [cyB, rxB, ryB] = sharkProfile(6);
+    for (let step = 1; step <= 3; step++) {
+      const zc = 6 - step;
+      const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+      const rrx = Math.max(1, rxB * sc);
+      const rry = Math.max(1, ryB * sc);
+      for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+        for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+          if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+            draw.point(dx, Math.round(cyB + dy), zc, PALETTE.abyssBlack);
+          }
+        }
+      }
+    }
   });
 
   // 2. HEAD (fierce broad shark head, 5 gill slits, glowing eyes, double-row upper fangs)

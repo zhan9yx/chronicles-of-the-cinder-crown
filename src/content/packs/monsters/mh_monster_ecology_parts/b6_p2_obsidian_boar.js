@@ -225,8 +225,8 @@ function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, -2], ({ loft }) => {
-    loft(TORSO, -42, -2, shadeObsidian, { relief: coatRel, maxReliefPad: 1.8 });
+  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, 12], ({ loft }) => {
+    loft(TORSO, -42, -2, shadeObsidian, { relief: coatRel, maxReliefPad: 1.8, capStart: true, capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 49, -2], [-28, 26, -14], [28, 86, 40], ({ loft, plug, sweep }) => {
@@ -250,14 +250,14 @@ function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  part('neck_0', 'torso', [0, 51, 32], [-20, 32, 26], [20, 72, 46], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 51, 32], [-20, 32, 16], [20, 72, 50], ({ sweep }) => {
     sweep(
       [
         { x: 0, y: 51, z: 30, rx: 16.5, ry: 16.5 },
         { x: 0, y: 50, z: 40, rx: 13.0, ry: 12.2 },
       ],
       shadeObsidian,
-      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
+      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 }, capStart: true, capEnd: true }
     );
   });
 

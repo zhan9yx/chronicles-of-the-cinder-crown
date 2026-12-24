@@ -580,6 +580,22 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(DRAKE_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeDrakeBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis') {
+          const [cy, rx0, ry0] = DRAKE_SECTIONS(to);
+          for (let i = 1; i <= 3; i++) {
+            const z = to + i;
+            const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+            const rx = rx0 * scale;
+            const ry = ry0 * scale;
+            for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+              for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+                if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+                  point(x, y, z, shadeDrakeBody(x, y, z, (y - cy) / ry, x / rx, 0));
+                }
+              }
+            }
+          }
+        }
 
         // Layered redrock dorsal spine ridges along neck, torso, pelvis, and tail
         for (let z = from + 2; z <= to - 2; z += 4) {

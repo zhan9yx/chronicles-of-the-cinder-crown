@@ -527,7 +527,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         if (plug) plug.draw(loft, PAL.underCore);
         loft(SERPENT_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeSerpentBody(x, y, z, v, u, depth)
-        );
+        , { capStart: true, capEnd: true });
 
         // Grounded flat ventral coil pad on pelvis strictly flush at y = 0..1 on both LOD0 & LOD1
         if (name === 'pelvis') {

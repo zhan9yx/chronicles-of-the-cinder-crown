@@ -71,13 +71,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.225,
-        0.05,
-        0.175
+        0.075,
+        0.225
       ],
       "max": [
-        -0.125,
-        0.2,
-        0.325
+        -0.15,
+        0.15,
+        0.3
       ]
     },
     "center": [
@@ -110,17 +110,17 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.15,
-        0.05,
-        0.175
+        0.075,
+        0.225
       ],
       "max": [
-        0.25,
-        0.2,
-        0.325
+        0.225,
+        0.15,
+        0.3
       ]
     },
     "center": [
-      0.2125,
+      0.1875,
       0.1125,
       0.2625
     ],
@@ -486,7 +486,38 @@ function _w7b_orig_buildVisual(ctx = {}) {
           );
         }
 
-        loft(HYDRA_SECTIONS, from, to, (x, y, z, v) => shadeHydraScale(x, y, z, v));
+        loft(HYDRA_SECTIONS, from, to, (x, y, z, v) => shadeHydraScale(x, y, z, v), { capStart: true, capEnd: true });
+
+        if (name === 'pelvis') {
+          const [cyF, rxF, ryF] = HYDRA_SECTIONS(to);
+          for (let step = 1; step <= 3; step++) {
+            const zc = to + step;
+            const s = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxF * s);
+            const rry = Math.max(1, ryF * s);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyF + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+          const [cyB, rxB, ryB] = HYDRA_SECTIONS(from);
+          for (let step = 1; step <= 2; step++) {
+            const zc = from - step;
+            const s = Math.sqrt(Math.max(0.12, 1 - (step / 2.6) ** 2));
+            const rrx = Math.max(1, rxB * s);
+            const rry = Math.max(1, ryB * s);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyB + dy), zc, PAL.underCore);
+                }
+              }
+            }
+          }
+        }
 
         // Bioluminescent dorsal fin crest spikes along torso, neck & whip tail
         for (let z = from + 2; z <= to - 2; z += 4) {
@@ -523,9 +554,9 @@ function _w7b_orig_buildVisual(ctx = {}) {
               point(s * 24 + fx, 63, 50, PAL.fangIvory);
             }
             rod([[s * 24, 70, 44, 1.8], [s * 28, 76, 39, 1.0]], PAL.karstLight);
-            point(s * 28, 68, 47, PAL.eyeGlow, 'eye_cornea');
+            point(s * 28, 68, 47, PAL.eyeGlow);
             point(s * 28, 69, 47, PAL.eyeCore);
-            point(s * 20, 68, 47, PAL.eyeGlow, 'eye_cornea');
+            point(s * 20, 68, 47, PAL.eyeGlow);
           }
         }
       }
@@ -551,7 +582,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           return mouth.upper(x, y, z, v, u, depth);
         }
         return shadeHydraScale(x, y, z, v);
-      });
+      }, { capStart: true, capEnd: true });
 
       // Upper fangs via oralSculpt.dentition
       mouth.dentition({ point }, true);

@@ -571,8 +571,16 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. NECK_0: Thick amphibious shoulder-to-head bridge
-  part('neck_0', 'torso', [0, 17.5, 16], [-15, 9, 13], [15, 28, 24], (draw) => {
+  part('neck_0', 'torso', [0, 17.5, 16], [-15, 9, 10], [15, 28, 26], (draw) => {
     draw.loft(NECK_PROFILE, 14, 22, toadSkinShade);
+    for (const [zEdge, dir] of [[14, -1], [22, 1]]) {
+      const [cy, rx, ry] = NECK_PROFILE(zEdge);
+      for (let k = 1; k <= 3; k++) {
+        const s = Math.sqrt(Math.max(0.08, 1 - (k / 3.45) ** 2));
+        const z = zEdge + dir * k;
+        draw.loft(() => [cy, Math.max(1.0, rx * s), Math.max(1.0, ry * s)], z, z, toadSkinShade);
+      }
+    }
   });
 
   // 4. HEAD: Massive wide toad head, bulging amber horizontal-pupil eye turrets & parotoid horn crests

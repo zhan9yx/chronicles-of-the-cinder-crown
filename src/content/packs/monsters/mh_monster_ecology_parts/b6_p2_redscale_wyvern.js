@@ -673,8 +673,8 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(model);
 
   // 1. PELVIS (armored wyvern hips, parented to root, z = -15..-2)
-  part('pelvis', 'root', [0, 21, -8], [-11, 11, -17], [11, 31, 1], (draw) => {
-    draw.loft(bodyProfile, -15, -2, shadeWyvernScale);
+  part('pelvis', 'root', [0, 21, -8], [-11, 11, -21], [11, 31, 6], (draw) => {
+    draw.loft(bodyProfile, -15, -2, shadeWyvernScale, { capStart: true, capEnd: true });
     for (let z = -14; z <= -4; z += 3) {
       draw.point(0, 29, z, PALETTE.charcoalSpine);
       draw.point(0, 30, z - 1, PALETTE.charcoalEdge);

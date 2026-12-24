@@ -11,7 +11,7 @@ use seed_core::world_gen::{atlas, RegionCoord};
 use serde_json::{json, Value};
 
 const CAPTURED_IMPACT: &str = "c1_biome_astral_meteor_fulgurite_crater";
-const LOCAL_DRIFT: &str = "c10_alp_blue_ice_crevasse_drift";
+const LOCAL_DRIFT: &str = "c10_alp_hotspring_steam_pool";
 const REAL_PROTOTYPES: &[(LandformGenerator, &str, LandformHost)] = &[
     (
         LandformGenerator::Impact,

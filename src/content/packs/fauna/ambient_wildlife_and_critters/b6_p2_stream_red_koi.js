@@ -297,8 +297,8 @@ export function buildVisual(ctx = {}) {
   const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. SPINE_0 (anterior trunk behind operculum, z = 6..16)
-  part('spine_0', 'root', [0, 13, 11], [-8, 4, 4], [8, 22, 18], (draw) => {
-    draw.loft(koiProfile, 6, 16, shadeKoiBody);
+  part('spine_0', 'root', [0, 13, 11], [-8, 4, 0], [8, 22, 22], (draw) => {
+    draw.loft(koiProfile, 6, 16, shadeKoiBody, { capStart: true, capEnd: true });
   });
 
   // 2. HEAD (operculum, amber-gold eyes, Kohaku crown blaze, upturned barbels, upper snout)

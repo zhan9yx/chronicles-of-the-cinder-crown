@@ -44,9 +44,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['WAIST']),
+  coverageMask: Object.freeze(['PELVIS']),
   preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['waist_top', 'waist_bottom']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -110,10 +110,10 @@ function buildWearableVoxels(pal) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // 1. Sturdy sea-hunter belt ring (pelvis, y=90..98)
-  for (let y = 90; y <= 98; y += 1) {
-    const isRim = y === 90 || y === 98;
-    const isGroove = y === 94;
+  // 1. Sturdy sea-hunter belt ring (pelvis, y=93..101 to clear thigh swing in step/stride)
+  for (let y = 93; y <= 101; y += 1) {
+    const isRim = y === 93 || y === 101;
+    const isGroove = y === 97;
     const rxBase = isRim ? 19.3 : 18.8;
     const rzBase = isRim ? 12.6 : 12.2;
     const steps = 160;
@@ -121,59 +121,59 @@ function buildWearableVoxels(pal) {
       const a = (i / steps) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      const isBuckle = sa > 0.84 && Math.abs(ca) < 0.24 && y >= 91 && y <= 97;
-      const isRivet = !isRim && !isBuckle && y === 92 && (i % 16 === 0);
+      const isBuckle = sa > 0.84 && Math.abs(ca) < 0.24 && y >= 94 && y <= 100;
+      const isRivet = !isRim && !isBuckle && y === 95 && (i % 16 === 0);
       const isSaltTrim = isRim && ((Math.floor(i / 4) % 2) === 0);
       const thickness = isBuckle ? 2.4 : 1.5;
       for (let t = 0; t <= thickness; t += 0.6) {
         const px = cx + ca * (rxBase + t);
         const pz = cz + sa * (rzBase + t);
         if (isBuckle) {
-          const innerHole = Math.abs(ca) < 0.11 && y >= 93 && y <= 95 && t > 1.0;
+          const innerHole = Math.abs(ca) < 0.11 && y >= 96 && y <= 98 && t > 1.0;
           const bCol = innerHole ? s.hullDark : (t > 1.6 ? s.brassBright : s.brassMid);
-          put(px, y, pz, bCol, innerHole ? 'fabric' : 'brass', 'pelvis', 'WAIST');
+          put(px, y, pz, bCol, innerHole ? 'fabric' : 'brass', 'pelvis', 'PELVIS');
         } else if (isRivet && t >= 0.9) {
-          put(px, y, pz, s.brassBright, 'brass', 'pelvis', 'WAIST');
+          put(px, y, pz, s.brassBright, 'brass', 'pelvis', 'PELVIS');
         } else if (isRim) {
           const rCol = isSaltTrim ? s.saltBright : s.saltDim;
-          put(px, y, pz, rCol, 'glaze', 'pelvis', 'WAIST');
+          put(px, y, pz, rCol, 'glaze', 'pelvis', 'PELVIS');
         } else if (isGroove && t >= 0.9) {
-          put(px, y, pz, s.hullDark, 'fabric', 'pelvis', 'WAIST');
+          put(px, y, pz, s.hullDark, 'fabric', 'pelvis', 'PELVIS');
         } else {
           const col = quantShade(px, y, pz, s.hullLit, s.hullMid, s.hullDark);
-          put(px, y, pz, col, 'fabric', 'pelvis', 'WAIST');
+          put(px, y, pz, col, 'fabric', 'pelvis', 'PELVIS');
         }
       }
     }
   }
 
   // Octagonal raised buckle clasp prongs on front (+Z)
-  for (let y = 92; y <= 96; y += 1) {
+  for (let y = 95; y <= 99; y += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
-      const edge = Math.abs(dx) === 3 || y === 92 || y === 96;
+      const edge = Math.abs(dx) === 3 || y === 95 || y === 99;
       const bCol = edge ? s.brassBright : s.brassDark;
-      put(dx, y, 14, bCol, 'brass', 'pelvis', 'WAIST');
+      put(dx, y, 14, bCol, 'brass', 'pelvis', 'PELVIS');
     }
-    put(0, y, 15, s.brassBright, 'brass', 'pelvis', 'WAIST');
+    put(0, y, 15, s.brassBright, 'brass', 'pelvis', 'PELVIS');
   }
 
-  // 2. Layered fishscale salt-crystal hip tassets (split cleanly to thigh.L / thigh.R, joined at y=90)
+  // 2. Layered fishscale salt-crystal hip tassets (flared outward on pelvis to clear thigh swing)
   for (const side of [-1, 1]) {
-    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
-    const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const centerAng = side < 0 ? Math.PI : 0;
-    for (let y = 72; y <= 90; y += 1) {
-      const drop = (90 - y) / 18;
-      const halfSpan = 0.68 - drop * 0.14;
-      const flare = 1.6 * drop;
-      const rx = 19.3 + flare;
-      const rz = 12.6 + flare * 0.65;
-      const rowBand = Math.floor((90 - y) / 3);
+    for (let y = 76; y <= 93; y += 1) {
+      const drop = (93 - y) / 17;
+      const halfSpan = 0.62 - drop * 0.14;
+      const flare = 2.6 * drop;
+      const rx = 20.0 + flare;
+      const rz = 13.6 + flare * 0.95;
+      const rowBand = Math.floor((93 - y) / 3);
       for (let dA = -halfSpan; dA <= halfSpan; dA += 0.04) {
         const ang = centerAng + dA;
         const scallopDip = Math.cos(((dA + halfSpan) / (2 * halfSpan)) * Math.PI * 3);
-        if (y <= 75 && scallopDip < -0.15) continue;
-        const isEdge = y <= 76 || Math.abs(Math.abs(dA) - halfSpan) < 0.06;
+        if (y <= 79 && scallopDip < -0.15) continue;
+        const isEdge = y <= 80 || Math.abs(Math.abs(dA) - halfSpan) < 0.06;
         for (let t = 0; t <= 1.2; t += 0.6) {
           const px = cx + Math.cos(ang) * (rx + t);
           const pz = cz + Math.sin(ang) * (rz + t);
@@ -199,16 +199,16 @@ function buildWearableVoxels(pal) {
     }
   }
 
-  // 3. Rear scalloped sea-blue tail flap split cleanly across x=-1 | x=0
-  for (let y = 74; y <= 90; y += 1) {
-    const drop = (90 - y) / 16;
+  // 3. Rear scalloped sea-blue tail flap bound cleanly to 'pelvis'
+  for (let y = 77; y <= 93; y += 1) {
+    const drop = (93 - y) / 16;
     const hw = Math.round(10.0 - drop * 2.2);
-    const zBack = Math.round(-12.2 - drop * 2.0);
+    const zBack = Math.round(-12.2 - drop * 2.6);
     for (let ix = -hw; ix <= hw; ix += 1) {
-      if (y === 74 && (Math.abs(ix) % 3 === 1)) continue;
-      const bone = ix <= -1 ? 'thigh.L' : 'thigh.R';
-      const region = ix <= -1 ? 'THIGH_L' : 'THIGH_R';
-      const isBorder = y <= 76 || Math.abs(ix) >= hw - 1;
+      if (y === 77 && (Math.abs(ix) % 3 === 1)) continue;
+      const bone = 'pelvis';
+      const region = 'PELVIS';
+      const isBorder = y <= 79 || Math.abs(ix) >= hw - 1;
       const col = isBorder
         ? quantShade(ix, y, zBack, s.saltBright, s.saltMid, s.saltDim)
         : quantShade(ix, y, zBack, s.aquaLight, s.aquaMid, s.aquaDeep);
@@ -224,21 +224,21 @@ function buildWearableVoxels(pal) {
     { x: 15, z: -12 },
   ];
   for (const tc of tubeCoords) {
-    // Connecting brass strap into belt at y=94..96
+    // Connecting brass strap into belt at y=96..98
     for (let sx = tc.x - 1; sx <= tc.x + 1; sx += 1) {
-      put(sx, 95, tc.z + 2, s.brassMid, 'brass', 'pelvis', 'WAIST');
-      put(sx, 95, tc.z + 3, s.brassDark, 'brass', 'pelvis', 'WAIST');
-      put(sx, 94, tc.z + 2, s.hullDark, 'fabric', 'pelvis', 'WAIST');
+      put(sx, 97, tc.z + 2, s.brassMid, 'brass', 'pelvis', 'PELVIS');
+      put(sx, 97, tc.z + 3, s.brassDark, 'brass', 'pelvis', 'PELVIS');
+      put(sx, 96, tc.z + 2, s.hullDark, 'fabric', 'pelvis', 'PELVIS');
     }
-    for (let y = 89; y <= 98; y += 1) {
-      const cap = y === 89 || y === 93 || y === 98;
+    for (let y = 91; y <= 100; y += 1) {
+      const cap = y === 91 || y === 95 || y === 100;
       for (let dx = -1; dx <= 1; dx += 1) {
         for (let dz = -1; dz <= 1; dz += 1) {
           if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
           const col = cap
-            ? (y === 98 ? s.brassBright : s.brassMid)
+            ? (y === 100 ? s.brassBright : s.brassMid)
             : (dx === -1 ? s.tubeAged : s.tubeIvory);
-          put(tc.x + dx, y, tc.z + dz, col, cap ? 'brass' : 'glaze', 'pelvis', 'WAIST');
+          put(tc.x + dx, y, tc.z + dz, col, cap ? 'brass' : 'glaze', 'pelvis', 'PELVIS');
         }
       }
     }

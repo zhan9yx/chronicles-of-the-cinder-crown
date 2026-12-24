@@ -507,8 +507,13 @@ export function buildVisual(ctx = {}) {
   const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Heavy Hindquarters / Pelvis (main translating root child)
-  part('pelvis', 'root', [0, 42, -16], [-21, 17, -38], [21, 63, 4], (draw) => {
+  part('pelvis', 'root', [0, 42, -16], [-21, 17, -38], [21, 63, 7], (draw) => {
     draw.loft(trunkProfile, -36, 2, shadeBearFur);
+    const [cyP, rxP, ryP] = trunkProfile(2);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 2 + dz;
+      draw.loft(() => [cyP, Math.max(1, rxP * sc), Math.max(1, ryP * sc)], zc, zc, shadeBearFur);
+    }
     for (const s of [-1, 1]) {
       __w17cSweep(draw.point, 
         [
@@ -575,8 +580,13 @@ export function buildVisual(ctx = {}) {
 
   // 5. Upper Neck (`neck_1`)
   const neck1Plug = loftSocketPlug(neckProfile, 41, -1, 0.36, 2);
-  part('neck_1', 'neck_0', [0, 49, 41], [-13, 36, 32], [13, 63, 52], (draw) => {
+  part('neck_1', 'neck_0', [0, 49, 41], [-13, 36, 32], [13, 63, 54], (draw) => {
     draw.loft(neckProfile, 40, 49, shadeBearFur);
+    const [cyN, rxN, ryN] = neckProfile(49);
+    for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+      const zc = 49 + dz;
+      draw.loft(() => [cyN, Math.max(1, rxN * sc), Math.max(1, ryN * sc)], zc, zc, shadeBearFur);
+    }
     neck1Plug.draw(draw.loft, PALETTE.furRich);
   });
 

@@ -563,8 +563,21 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     });
 
   // 1. Pelvis (heavy armored hindquarters)
-  part('pelvis', 'root', [0, 18, -10], [-14, 7, -22], [14, 34, 4], (draw) => {
+  part('pelvis', 'root', [0, 18, -10], [-14, 7, -22], [14, 34, 7], (draw) => {
     draw.loft(body, -19, 2, shadeIronScales);
+    const [cy, rx, ry] = body(2);
+    const caps = [[ 3, 0.86 ], [ 4, 0.66 ], [ 5, 0.42 ], [ 6, 0.18 ]];
+    for (const [cz, sc] of caps) {
+      const crx = Math.max(1, rx * sc);
+      const cry = Math.max(1, ry * sc);
+      for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+        const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+        for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+          const c = shadeIronScales(x, y, cz, (y - cy) / cry);
+          if (c != null) draw.point(x, y, cz, c);
+        }
+      }
+    }
     // Raised overlapping dorsal iron-bronze armor plates
     for (let z = -16; z <= -5; z += 4) {
       const topY = 26.8 + (z + 16) * 0.26;

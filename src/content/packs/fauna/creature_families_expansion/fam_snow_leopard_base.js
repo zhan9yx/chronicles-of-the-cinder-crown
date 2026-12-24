@@ -657,7 +657,7 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. Torso: lithe deep-chested feline ribcage, strong shoulders, optional winter chest ruff
-  bone('torso', 'pelvis', [0, 31, -5], [-12, 20, -7], [12, 42, 20], ({ point }) => {
+  bone('torso', 'pelvis', [0, 31, -5], [-12, 20, -7], [12, 42, 23], ({ point }) => {
     const chestBoost = hasRuff ? 1.5 : 0;
     paintBox(point, -11, 21, -6, 11, 41, 19, (x, y, z) => {
       const t = (z + 6) / 25;
@@ -670,10 +670,28 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       if (z >= 13 && y <= 30) return coatBelly(x, y, z);
       return sampleCoat(x, y, z, 24.0, true);
     });
+    {
+      const cy = 31.2 + Math.sin(0.85 * Math.PI) * 1.6;
+      const rx0 = 7.4 + chestBoost * 0.6;
+      const ry0 = 9.7;
+      for (let i = 1; i <= 3; i++) {
+        const z = 19 + i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              point(x, y, z, y <= 30 ? coatBelly(x, y, z) : sampleCoat(x, y, z, 24.0, true));
+            }
+          }
+        }
+      }
+    }
   });
 
   // 3. Neck_0: sturdy muscular feline neck with optional winter ruff
-  bone('neck_0', 'torso', [0, 34, 17], [-9, 27, 13], [9, 44, 28], ({ point }) => {
+  bone('neck_0', 'torso', [0, 34, 17], [-9, 27, 10], [9, 44, 28], ({ point }) => {
     const ruffRx = hasRuff ? 7.2 : 5.8;
     paintBox(point, -8, 28, 14, 8, 43, 27, (x, y, z) => {
       const t = (z - 14) / 13;
@@ -685,6 +703,24 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       if (y < cy - 2.2) return coatBelly(x, y, z);
       return sampleCoat(x, y, z, 31.5, true);
     });
+    {
+      const cy = 34.5;
+      const rx0 = ruffRx;
+      const ry0 = hasRuff ? 6.6 : 5.6;
+      for (let i = 1; i <= 3; i++) {
+        const z = 14 - i;
+        const scale = Math.sqrt(Math.max(0.08, 1 - (i / 3.25) ** 2));
+        const rx = rx0 * scale;
+        const ry = ry0 * scale;
+        for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+          for (let x = Math.floor(-rx); x <= Math.ceil(rx); x++) {
+            if (Math.hypot(x / rx, (y - cy) / ry) <= 1.0) {
+              point(x, y, z, y < cy - 2.2 ? coatBelly(x, y, z) : sampleCoat(x, y, z, 31.5, true));
+            }
+          }
+        }
+      }
+    }
   });
 
   // 4. Head: broad domed snow-leopard cranium, vaulted palate, sealed throat wall, short muzzle & rounded ears

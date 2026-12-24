@@ -575,12 +575,12 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
   ]);
 
   // 1. PELVIS ([0, 34, -14]): Muscular tawny lion hindquarters & pale belly
-  part('pelvis', 'root', [0, 34, -14], [-11, 25, -24], [11, 45, 2], (draw) => {
+  part('pelvis', 'root', [0, 34, -14], [-11, 25, -26], [11, 45, 10], (draw) => {
     draw.loft(bodySections, -22, 2, (x, y, z) => {
       if (y <= 30) return lionBelly(x, y, z);
       if (y >= 40 && Math.abs(x) <= 3) return bodyShade(x, y, z);
       return bodyFur(x, y, z);
-    });
+    }, { capStart: true, capEnd: true });
   });
 
   // 2. TORSO ([0, 36, 4]): Broad leonine chest transitioning into brown-and-cream feathered ruff

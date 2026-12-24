@@ -80,20 +80,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.144,
-        0.0576,
-        0.216
+        -0.18,
+        0.0936,
+        0.252
       ],
       "max": [
-        0,
-        0.1296,
-        0.288
+        -0.036,
+        0.2016,
+        0.324
       ]
     },
     "center": [
-      -0.072,
-      0.0936,
-      0.252
+      -0.108,
+      0.1476,
+      0.288
     ],
     "facing": [
       0,
@@ -120,19 +120,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.036,
-        0.0576,
-        0.216
+        0.0936,
+        0.252
       ],
       "max": [
         0.18,
-        0.1296,
-        0.288
+        0.2016,
+        0.324
       ]
     },
     "center": [
       0.108,
-      0.0936,
-      0.252
+      0.1476,
+      0.288
     ],
     "facing": [
       0,
@@ -528,7 +528,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // --- PEDICEL WAIST & FLATTENED CEPHALOTHORAX (pelvis -> torso) ---
   part('pelvis', 'root', [0, 12.0, -1], [-8, 7, -7], [8, 17, 7], (draw) => {
-    draw.loft(SPIDER_PROFILE, -4, 4, shadeUmbralSpider);
+    draw.loft(SPIDER_PROFILE, -4, 4, shadeUmbralSpider, { capStart: true, capEnd: true });
+    for (const [zBase, zDir] of [[-4, -1], [4, 1]]) {
+      for (const [dz, rx, ry] of [[1, 3, 2], [2, 2, 1], [3, 1, 1]]) {
+        const z = zBase + zDir * dz;
+        for (let y = 12 - ry; y <= 12 + ry; y++) {
+          for (let x = -rx; x <= rx; x++) {
+            const nx = rx > 0 ? x / (rx + 0.35) : 0;
+            const ny = ry > 0 ? (y - 12) / (ry + 0.35) : 0;
+            if (nx * nx + ny * ny <= 1.0) {
+              draw.point(x, y, z, PAL.UMBRAL_ABYSS);
+            }
+          }
+        }
+      }
+    }
   });
 
   part('torso', 'pelvis', [0, 12, 4], [-32, 0, -6], [32, 24, 21], (draw) => {
@@ -579,6 +593,18 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
+    // Seal dorsal cephalothorax dome continuously from torso seam (z=18) to front brow (z=24)
+    for (let z = 18; z <= 24; z++) {
+      const t = (z - 18) / 6;
+      const rx = Math.round(6.5 - t * 1.5);
+      for (let x = -rx; x <= rx; x++) {
+        const nx = rx > 0 ? x / (rx + 0.4) : 0;
+        const yTop = Math.round(15.6 - nx * nx * 1.4);
+        for (let y = 13; y <= yTop; y++) {
+          draw.point(x, y, z, y === yTop ? PAL.UMBRAL_MID : PAL.UMBRAL_DARK);
+        }
+      }
+    }
     // Option B micro-recessed cluster of glowing umbral-violet spider eyes across the front brow
     for (const s of [-1, 1]) {
       for (let ex = 1; ex <= 4; ex++) {
@@ -597,9 +623,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
         draw.point(s * ex, 13, 24, PAL.UMBRAL_ABYSS);
       }
       const ocelliSpec = [
-        { x: 1, y: 14, z: 25, r: 0.9, glint: PAL.VIOLET_GLOW },   // AME
-        { x: 3, y: 14, z: 25, r: 0.75, glint: PAL.VIOLET_GLOW },  // ALE
-        { x: 2, y: 16, z: 24, r: 0.75, glint: 0x6a4499 },         // PME
+        { x: 2, y: 14, z: 25, r: 0.9, glint: PAL.VIOLET_GLOW },   // AME
+        { x: 4, y: 14, z: 25, r: 0.75, glint: PAL.VIOLET_GLOW },  // ALE
+        { x: 3, y: 16, z: 24, r: 0.75, glint: 0x6a4499 },         // PME
         { x: 5, y: 15, z: 23, r: 0.7, glint: 0x5c3a88 },          // PLE
       ];
       for (const oc of ocelliSpec) {

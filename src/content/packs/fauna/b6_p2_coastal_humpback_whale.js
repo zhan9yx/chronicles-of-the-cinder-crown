@@ -638,7 +638,9 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     for (const side of [-1, 1]) {
       eyeBox(side * 10, 24, 39, side * 12, 25, 42, PAL.eyeRim, 'eyelid_skin');
       eyeBox(side * 10, 20, 39, side * 12, 20, 42, PAL.eyeRim, 'eyelid_skin');
-      eyeBox(side * 10, 21, 40, side * 12, 22, 41, PAL.eyeGlow, 'eye_cornea');
+      // Solid opaque backing inside the socket so eye_cornea never exposes inside-facing quads
+      eyeBox(side * 10, 21, 40, side * 10, 22, 41, PAL.eyeRim, 'eyelid_skin');
+      eyeBox(side * 11, 21, 40, side * 12, 22, 41, PAL.eyeGlow, 'eye_cornea');
     }
   });
 

@@ -476,8 +476,21 @@ function sculptorWithHeadMat(r) {
   const part = sculptorWithHeadMat(model);
 
   // 1. SPINE_0 (central grounded python trunk, z = -12..2, ventral scutes flush at y = 0)
-  part('spine_0', 'root', [0, 7, -5], [-10, 0, -15], [10, 17, 5], (draw) => {
+  part('spine_0', 'root', [0, 7, -5], [-10, 0, -18], [10, 17, 8], (draw) => {
     draw.loft(pythonProfile, -12, 2, shadeGoldPython);
+    const [cyNeg, rxNeg, ryNeg] = pythonProfile(-12);
+    const [cyPos, rxPos, ryPos] = pythonProfile(2);
+    const capLen = 4;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (-12 - z) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyNeg, rxNeg * k, ryNeg * k];
+    }, -12 - capLen, -13, shadeGoldPython);
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (z - 2) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyPos, rxPos * k, ryPos * k];
+    }, 3, 2 + capLen, shadeGoldPython);
     // Guarantee flush ventral belly contact strip at y = 0
     for (let z = -10; z <= 1; z++) {
       for (let x = -3; x <= 3; x++) {
@@ -488,9 +501,16 @@ function sculptorWithHeadMat(r) {
   });
 
   // 2. SPINE_1 (anterior grounded muscular trunk, z = 2..14)
-  part('spine_1', 'spine_0', [0, 7, 2], [-10, 0, -4], [10, 17, 17], (draw) => {
+  part('spine_1', 'spine_0', [0, 7, 2], [-10, 0, -4], [10, 17, 20], (draw) => {
     plugS1.draw(draw.loft, PAL.bronzeMid);
     draw.loft(pythonProfile, 2, 14, shadeGoldPython);
+    const [cyPos, rxPos, ryPos] = pythonProfile(14);
+    const capLen = 4;
+    draw.loft((z) => {
+      const t = Math.max(0, Math.min(1, (z - 14) / capLen));
+      const k = Math.sqrt(Math.max(0, 1 - t * t)) * 0.94;
+      return [cyPos, rxPos * k, ryPos * k];
+    }, 15, 14 + capLen, shadeGoldPython);
     for (let z = 3; z <= 13; z++) {
       for (let x = -3; x <= 3; x++) {
         draw.point(x, 0, z, (z % 3 === 0) ? PAL.bellyLine : PAL.bellySand);

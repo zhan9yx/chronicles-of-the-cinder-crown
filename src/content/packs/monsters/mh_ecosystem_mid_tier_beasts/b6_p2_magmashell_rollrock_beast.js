@@ -556,8 +556,8 @@ function sculptorWithHeadMat(r) {
   const part = sculptorWithHeadMat(model);
 
   // 1. SPINE_0 (posterior banded magma dome, z = -18..-8)
-  part('spine_0', 'root', [0, 15, -13], [-16, 6, -21], [16, 29, -4], (draw) => {
-    draw.loft(rollrockProfile, -18, -8, shadeMagmaCarapace);
+  part('spine_0', 'root', [0, 15, -13], [-16, 6, -22], [16, 29, 2], (draw) => {
+    draw.loft(rollrockProfile, -18, -8, shadeMagmaCarapace, { capStart: true, capEnd: true });
     drawArmorBandArch(draw, -14, 11.4, 15.2, 8.0);
     drawArmorBandArch(draw, -9, 12.8, 16.4, 9.2);
   });

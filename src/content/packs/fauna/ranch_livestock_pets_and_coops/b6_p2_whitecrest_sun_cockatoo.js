@@ -484,7 +484,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-13), evenLo(8), zLo],
       [13, 42, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = COCKATOO_SECTIONS(pivot);
@@ -508,6 +508,21 @@ function _w7b_orig_buildVisual(ctx = {}) {
           }
           return shadeCockatooBody(x, y, z, v);
         });
+        if (name === 'pelvis') {
+          const [cy, rx, ry] = COCKATOO_SECTIONS(to);
+          const caps = [[ to + 1, 0.84 ], [ to + 2, 0.60 ], [ to + 3, 0.30 ]];
+          for (const [cz, sc] of caps) {
+            const crx = Math.max(1, rx * sc);
+            const cry = Math.max(1, ry * sc);
+            for (let x = -Math.floor(crx); x <= Math.floor(crx); x++) {
+              const dy = cry * Math.sqrt(Math.max(0, 1 - (x / crx) ** 2));
+              for (let y = Math.ceil(cy - dy); y <= Math.floor(cy + dy); y++) {
+                const c = shadeCockatooBody(x, y, cz, (y - cy) / cry);
+                if (c != null) point(x, y, cz, c);
+              }
+            }
+          }
+        }
       }
     );
   }

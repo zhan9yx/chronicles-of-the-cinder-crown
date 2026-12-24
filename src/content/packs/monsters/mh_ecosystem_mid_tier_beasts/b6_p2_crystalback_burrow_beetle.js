@@ -558,11 +558,27 @@ function sculptorWithHeadMat(r) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-rxMax), yLo, zLo],
       [rxMax, yHi, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         if (plug) plug.draw(loft, PAL.shellBasalt);
         loft(BURROW_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeBurrowBody(x, y, z, v, u, depth)
         );
+        if (name === 'abdomen') {
+          const [cyF, rxF, ryF] = BURROW_SECTIONS(to);
+          for (let step = 1; step <= 3; step++) {
+            const zc = to + step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxF * sc);
+            const rry = Math.max(1, ryF * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyF + dy), zc, PAL.shellBasalt);
+                }
+              }
+            }
+          }
+        }
 
         // Pronotum thorax: heavy bronze excavator ridge & flanking quartz crystal nubs
         if (isThorax) {

@@ -420,6 +420,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
         loft(OLM_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeOlmBody(x, y, z, v, u, depth)
         );
+        if (name === 'pelvis' || name === 'neck_0') {
+          const [cyE, rxE, ryE] = OLM_SECTIONS(to);
+          for (const [dz, sc] of [[1, 0.84], [2, 0.62], [3, 0.36]]) {
+            const zc = to + dz;
+            loft(() => [cyE, Math.max(1, rxE * sc), Math.max(1, ryE * sc)], zc, zc, (x, y, z, v, u, depth) =>
+              shadeOlmBody(x, y, z, v, u, depth)
+            );
+          }
+        }
 
         // Translucent pearl-rose dorsal & caudal ribbon swimming fin
         const finFrom = plug && !isTail ? Math.min(from, plug.from) : from;

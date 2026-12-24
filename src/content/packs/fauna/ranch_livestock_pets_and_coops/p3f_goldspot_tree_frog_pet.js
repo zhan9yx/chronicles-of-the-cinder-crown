@@ -23,6 +23,7 @@ import {
   axialProfile,
   sculptor,
   loftSocketPlug,
+  loftAnatomical,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
@@ -408,7 +409,27 @@ function createMaterialPart(rigHandle) {
           { color, material: mat, stepsPerSeg: 44 }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, opts = {}) => {
+        if (opts.capStart || opts.capEnd) {
+          const clipPoint = (x, y, z, color, mat = 1) => {
+            if (Array.isArray(color)) point(x, y, z, color[0], color[1]);
+            else point(x, y, z, color, mat);
+          };
+          clipPoint.clipBounds = { lo, hi };
+          return loftAnatomical(
+            clipPoint,
+            profile,
+            start,
+            end,
+            (x, y, z, v, u, info) => {
+              const res = shade(x, y, z, v, u, info.depthBottom);
+              if (res == null) return null;
+              if (Array.isArray(res)) return { color: res[0], mat: res[1] };
+              return { color: res, mat: 1 };
+            },
+            opts
+          );
+        }
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -495,11 +516,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(FROG_PROFILE, 15, -1, 0.36, 2);
 
   // 1. PELVIS: Low rounded frog hindquarters with gold-spotted emerald back
-  partMat('pelvis', 'root', [0, 12, -10], [-12, 5, -20], [12, 24, -3], ({ loft }) => {
+  partMat('pelvis', 'root', [0, 12, -10], [-12, 5, -20], [12, 24, 4], ({ loft }) => {
     loft(FROG_PROFILE, -18, -5, (x, y, z, v) => {
       if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
       return shadeFrogSkin(x, y, z, v);
-    });
+    }, { capStart: true, capEnd: true });
   });
 
   // 2. TORSO: Sleek arched frog back with prominent golden spots & creamy belly
@@ -512,12 +533,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 3. NECK_0: Short compact cervical bridge with pale creamy throat sac base
-  partMat('neck_0', 'torso', [0, 18, 10], [-12, 10, 7], [12, 28, 18], ({ loft }) => {
+  partMat('neck_0', 'torso', [0, 18, 10], [-12, 10, 4], [12, 28, 22], ({ loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeFrogSkin(x, y, z, 0));
     loft(FROG_PROFILE, 10, 15, (x, y, z, v) => {
       if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
       return shadeFrogSkin(x, y, z, v);
-    });
+    }, { capStart: true, capEnd: true });
   });
 
   // 4. HEAD: Wide rounded frog head, high glossy amber eyes, tympanum eardrums & broad snout

@@ -608,7 +608,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
     const plug = plugDir !== 0 ? loftSocketPlug(WOODPECKER_SECTIONS, pivot, plugDir, 0.36, 2) : null;
     const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
+    const zHi = Math.max(to, plug ? plug.to : to) + (name === 'pelvis' ? 4 : 2);
     const [py] = WOODPECKER_SECTIONS(pivot);
 
     part(
@@ -617,7 +617,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [0, Math.round(py), pivot],
       [evenLo(-11), evenLo(4), zLo],
       [11, 40, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = WOODPECKER_SECTIONS(pivot);
@@ -642,7 +642,24 @@ function _w8aOrig_buildVisual(ctx = {}) {
             return ax <= 1 ? PAL.blackJet : PAL.blackSlate;
           }
           return shadeWoodpeckerBody(x, y, z, v);
-        });
+        }, { capStart: true, capEnd: true });
+
+        if (name === 'pelvis') {
+          const [cy] = WOODPECKER_SECTIONS(to);
+          const cyR = Math.round(cy);
+          for (const [dz, rx, ry] of [[1, 3, 2], [2, 2, 1], [3, 1, 1]]) {
+            const z = to + dz;
+            for (let y = cyR - ry; y <= cyR + ry; y++) {
+              for (let x = -rx; x <= rx; x++) {
+                const nx = x / (rx + 0.35);
+                const ny = (y - cyR) / (ry + 0.35);
+                if (nx * nx + ny * ny <= 1.0) {
+                  point(x, y, z, shadeWoodpeckerBody(x, y, z, ny * 0.5 + 0.5));
+                }
+              }
+            }
+          }
+        }
       }
     );
   }

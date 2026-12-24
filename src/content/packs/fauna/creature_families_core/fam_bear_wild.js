@@ -784,7 +784,7 @@ export function buildMossbackBearVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-24), evenLo(18), zLo],
       [24, 68, zHi],
-      ({ loft, rod }) => {
+      ({ loft, rod, point }) => {
         plug?.draw(loft, (x, y, z, v) => (v < -0.35 ? pal.russetBelly(x, y, z) : pal.underCore));
         if (parent !== 'root') {
           const [cy, w, h] = sections(pivot);
@@ -804,6 +804,20 @@ export function buildMossbackBearVisual(ctx = {}) {
         loft(sections, from, to, coat);
 
         if (name === 'pelvis') {
+          const [cyF, rxF, ryF] = sections(to);
+          for (let step = 1; step <= 3; step++) {
+            const zc = to + step;
+            const sc = Math.sqrt(Math.max(0.08, 1 - (step / 3.4) ** 2));
+            const rrx = Math.max(1, rxF * sc);
+            const rry = Math.max(1, ryF * sc);
+            for (let dx = -Math.ceil(rrx); dx <= Math.ceil(rrx); dx++) {
+              for (let dy = -Math.ceil(rry); dy <= Math.ceil(rry); dy++) {
+                if ((dx / rrx) ** 2 + (dy / rry) ** 2 <= 1.0) {
+                  point(dx, Math.round(cyF + dy), zc, pal.underCore);
+                }
+              }
+            }
+          }
           // Muscular gluteal haunch bosses integrating hind limbs
           const [hCy] = sections(-18);
           for (const s of [-1, 1]) {
