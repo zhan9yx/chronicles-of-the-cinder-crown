@@ -385,3 +385,223 @@ pub fn validate_complex_site(
         errors,
     }
 }
+
+// ---------------------------------------------------------------------------
+// M2-07: Structural bearing pad grading for assembled complexes
+// ---------------------------------------------------------------------------
+
+use crate::relief::foundation::bearing_graph::{
+    BearingGradingAudit, BearingGradingError, BuildingBearingSolution, BuildingBearingSpec,
+    BuildingGradingPolicy, ClearanceObstacle, DoorSpec, StructuralGroundField,
+    audit_building_bearing, solve_building_bearing,
+};
+use crate::relief::site_contract::PointQ;
+use crate::relief::types::{Q, Q_PER_MM};
+
+/// Exterior cell face carrying a complex entrance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DoorFace {
+    PosX,
+    NegX,
+    PosZ,
+    NegZ,
+}
+
+/// Entrance declared on a ground-floor complex cell face.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComplexDoorSpec {
+    pub door_id: String,
+    pub cell_id: String,
+    pub face: DoorFace,
+    /// Offset of the door centre along the face from the face centre (mm).
+    #[serde(default)]
+    pub offset_mm: i64,
+    pub width_mm: i64,
+}
+
+/// Complex graded onto a single structural bearing pad.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GradedComplexSite {
+    /// Cells shifted vertically so every ground-floor module seats on the solved pad.
+    pub cells: Vec<ComplexCell>,
+    pub pad_y_mm: i64,
+    pub bearing: BuildingBearingSolution,
+    pub audit: BearingGradingAudit,
+    pub fit: SiteFitReport,
+}
+
+fn cell_footprint_q(b: &CellBoundsMm) -> Vec<PointQ> {
+    vec![
+        PointQ::from_raw(b.min_mm[0] * Q_PER_MM, b.min_mm[2] * Q_PER_MM),
+        PointQ::from_raw(b.max_mm[0] * Q_PER_MM, b.min_mm[2] * Q_PER_MM),
+        PointQ::from_raw(b.max_mm[0] * Q_PER_MM, b.max_mm[2] * Q_PER_MM),
+        PointQ::from_raw(b.min_mm[0] * Q_PER_MM, b.max_mm[2] * Q_PER_MM),
+    ]
+}
+
+/// Build the M2-07 bearing spec from every ground-floor (`floor_index == 0`) cell footprint.
+pub fn complex_bearing_spec(
+    complex_id: &str,
+    cells: &[ComplexCell],
+    doors: &[ComplexDoorSpec],
+) -> Result<BuildingBearingSpec, BearingGradingError> {
+    let invalid = |reason: String| BearingGradingError::InvalidSpec {
+        id: complex_id.to_string(),
+        reason,
+    };
+    let mut ground_cells: Vec<&ComplexCell> = cells.iter().filter(|c| c.floor_index == 0).collect();
+    ground_cells.sort_by(|a, b| a.id.cmp(&b.id));
+    if ground_cells.is_empty() {
+        return Err(invalid("complex has no ground-floor cells".to_string()));
+    }
+    let mut footprints = Vec::with_capacity(ground_cells.len());
+    let mut index_of: BTreeMap<&str, (usize, CellBoundsMm)> = BTreeMap::new();
+    for (i, c) in ground_cells.iter().enumerate() {
+        let b = c
+            .bounds_mm()
+            .ok_or_else(|| invalid(format!("invalid dimensions on cell '{}'", c.id)))?;
+        footprints.push(cell_footprint_q(&b));
+        index_of.insert(c.id.as_str(), (i, b));
+    }
+    let mut door_specs = Vec::with_capacity(doors.len());
+    for d in doors {
+        let &(fi, b) = index_of
+            .get(d.cell_id.as_str())
+            .ok_or_else(|| invalid(format!("door '{}' references non-ground cell '{}'", d.door_id, d.cell_id)))?;
+        let cx = (b.min_mm[0] + b.max_mm[0]) / 2 + d.offset_mm;
+        let cz = (b.min_mm[2] + b.max_mm[2]) / 2 + d.offset_mm;
+        let (x, z) = match d.face {
+            DoorFace::PosX => (b.max_mm[0], cz),
+            DoorFace::NegX => (b.min_mm[0], cz),
+            DoorFace::PosZ => (cx, b.max_mm[2]),
+            DoorFace::NegZ => (cx, b.min_mm[2]),
+        };
+        door_specs.push(DoorSpec::new(
+            d.door_id.clone(),
+            fi,
+            PointQ::from_raw(x * Q_PER_MM, z * Q_PER_MM),
+            Q(d.width_mm * Q_PER_MM),
+        ));
+    }
+    Ok(BuildingBearingSpec {
+        building_id: complex_id.to_string(),
+        footprints,
+        doors: door_specs,
+        min_sill_upstand_q: Q::ZERO,
+    })
+}
+
+/// M2-07: seat a whole complex on one structural bearing pad (zero floating module corners,
+/// zero blocked doors), shift every module vertically onto it, and re-run whole-site fit.
+#[allow(clippy::too_many_arguments)]
+pub fn grade_complex_site(
+    complex_id: &str,
+    cells: &[ComplexCell],
+    doors: &[ComplexDoorSpec],
+    ground: &dyn StructuralGroundField,
+    obstacles: &[ClearanceObstacle],
+    policy: &BuildingGradingPolicy,
+    approved_repeat_keys: &BTreeSet<String>,
+    site_domain_mm: Option<CellBoundsMm>,
+) -> Result<GradedComplexSite, BearingGradingError> {
+    let spec = complex_bearing_spec(complex_id, cells, doors)?;
+    let bearing = solve_building_bearing(&spec, ground, obstacles, policy)?;
+    let audit = audit_building_bearing(&bearing, ground, obstacles, policy);
+    let pad_y_mm = bearing.pad_y_q.0.div_euclid(Q_PER_MM);
+    let base_y_mm = cells
+        .iter()
+        .filter(|c| c.floor_index == 0)
+        .map(|c| c.position_mm[1])
+        .min()
+        .unwrap_or(pad_y_mm);
+    let delta = pad_y_mm - base_y_mm;
+    let shifted: Vec<ComplexCell> = cells
+        .iter()
+        .map(|c| {
+            let mut s = c.clone();
+            s.position_mm[1] += delta;
+            if let Some(sweep) = s.rotor_sweep_mm.as_mut() {
+                sweep.min_mm[1] += delta;
+                sweep.max_mm[1] += delta;
+            }
+            s
+        })
+        .collect();
+    let fit = validate_complex_site(&shifted, approved_repeat_keys, site_domain_mm);
+    if !fit.ok {
+        return Err(BearingGradingError::InvalidSpec {
+            id: complex_id.to_string(),
+            reason: fit.errors.join("; "),
+        });
+    }
+    Ok(GradedComplexSite {
+        cells: shifted,
+        pad_y_mm,
+        bearing,
+        audit,
+        fit,
+    })
+}
+
+#[cfg(test)]
+mod m2_07_tests {
+    use super::*;
+    use crate::relief::foundation::bearing_graph::{FnStructuralGround, StructuralGroundSample};
+    use crate::relief::street_section::SurfaceZone;
+
+    fn cell(id: &str, x_mm: i64, floor: u32) -> ComplexCell {
+        ComplexCell {
+            id: id.to_string(),
+            prototype_id: "bay".to_string(),
+            plan_id: "t".to_string(),
+            position_mm: [x_mm, i64::from(floor) * 3_000, 8_000],
+            size_mm: [4_000, 3_000, 5_000],
+            floor_index: floor,
+            rot_y_deg: 0,
+            repeat_params: BTreeMap::new(),
+            rotor_sweep_mm: None,
+            water_ports: Vec::new(),
+        }
+    }
+
+    fn door(face: DoorFace) -> ComplexDoorSpec {
+        ComplexDoorSpec { door_id: "c#d".to_string(), cell_id: "a".to_string(), face, offset_mm: 0, width_mm: 1_200 }
+    }
+
+    #[test]
+    fn complex_fit_bearing_spec_uses_ground_floor_cells_only() {
+        let cells = vec![cell("a", 4_000, 0), cell("b", 8_000, 0), cell("a_up", 4_000, 1)];
+        let spec = complex_bearing_spec("c", &cells, &[door(DoorFace::NegZ)]).unwrap();
+        assert_eq!(spec.footprints.len(), 2);
+        assert_eq!(spec.doors[0].footprint_index, 0);
+        assert_eq!(spec.doors[0].sill_xz, PointQ::from_raw(4_000 * Q_PER_MM, 5_500 * Q_PER_MM));
+        let mut bad = door(DoorFace::PosX);
+        bad.cell_id = "a_up".to_string();
+        assert!(matches!(complex_bearing_spec("c", &cells, &[bad]), Err(BearingGradingError::InvalidSpec { .. })));
+    }
+
+    #[test]
+    fn complex_fit_grade_shifts_every_floor_onto_the_pad() {
+        let ground = FnStructuralGround(|p: PointQ| {
+            let zone = if p.z_q.0 < 5_500 * Q_PER_MM { SurfaceZone::Sidewalk } else { SurfaceZone::Natural };
+            Some(StructuralGroundSample::new(Q(7_000 * Q_PER_MM), zone))
+        });
+        let cells = vec![cell("a", 4_000, 0), cell("b", 8_000, 0), cell("a_up", 4_000, 1)];
+        let graded = grade_complex_site(
+            "c",
+            &cells,
+            &[door(DoorFace::NegZ)],
+            &ground,
+            &[],
+            &BuildingGradingPolicy::default(),
+            &BTreeSet::new(),
+            None,
+        )
+        .expect("flat complex grades");
+        assert!(graded.audit.ok, "{:?}", graded.audit);
+        assert_eq!(graded.pad_y_mm, 7_000);
+        let up = graded.cells.iter().find(|c| c.id == "a_up").unwrap();
+        assert_eq!(up.position_mm[1], 10_000);
+    }
+}

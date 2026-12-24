@@ -31,6 +31,7 @@ pub mod types;
 pub mod watershed;
 
 pub use composition_spec::*;
+pub use foundation::bearing_graph;
 pub use site_contract::*;
 pub use street_section::{RoadSurfaceField, RoadSurfaceSample, SurfaceZone, sample_road_surface};
 pub use types::*;

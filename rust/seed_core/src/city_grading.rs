@@ -345,7 +345,17 @@ impl HeightBands {
                 return (f.floor_y_mm, f.plot_id.clone(), SpanKind::Foundation);
             }
         }
+        self.sample_unbuilt_ground_mm(terrain, x_mm, z_mm)
+    }
 
+    /// Samples authoritative structural ground with building foundation pads EXCLUDED
+    /// (ramps, terraces, then natural terrain). This is the ground M2-07 bearing pads seat on.
+    pub fn sample_unbuilt_ground_mm(
+        &self,
+        terrain: &TerrainField,
+        x_mm: i64,
+        z_mm: i64,
+    ) -> (i64, String, SpanKind) {
         // 2. Active ramps interpolate smoothly between start and end elevations
         if let Some((y_mm, ramp_id)) = sample_ramp_elevation(&self.ramps, x_mm, z_mm) {
             return (y_mm, ramp_id, SpanKind::Ramp);
@@ -1014,3 +1024,215 @@ pub fn sample_v05_graded_ground_q(
     Ok((sample.graded_elevation_q, sample.kind))
 }
 
+
+// ---------------------------------------------------------------------------
+// M2-07: Structural Bearing Pad Grading for Building Foundations
+// (Zero floating corners, zero giant plinths, zero blocked doors.)
+// ---------------------------------------------------------------------------
+
+use crate::relief::foundation::bearing_graph::{
+    BearingGradingAudit, BearingGradingError, BuildingBearingSolution, BuildingBearingSpec,
+    BuildingGradingPolicy, ClearanceKind, ClearanceObstacle, DoorSpec, StructuralGroundField,
+    StructuralGroundSample, audit_building_bearing, solve_building_bearing,
+};
+use crate::relief::site_contract::PointQ;
+use crate::relief::street_section::SurfaceZone;
+use crate::relief::types::Q_PER_MM;
+
+/// Default door opening width used when a legacy foundation only declares a doorstep (`1.6 m`).
+pub const M2_07_DEFAULT_DOOR_WIDTH_MM: i64 = 1_600;
+
+/// [`StructuralGroundField`] adapter over graded [`HeightBands`] with foundation pads excluded.
+///
+/// Zone mapping: ramps -> `Sidewalk`, terraces -> `Plaza`, natural terrain -> `Natural`.
+pub struct HeightBandsStructuralGround<'a> {
+    pub bands: &'a HeightBands,
+    pub terrain: &'a TerrainField,
+}
+
+impl StructuralGroundField for HeightBandsStructuralGround<'_> {
+    fn sample_structural(&self, point: PointQ) -> Option<StructuralGroundSample> {
+        let x_mm = point.x_q.0.div_euclid(Q_PER_MM);
+        let z_mm = point.z_q.0.div_euclid(Q_PER_MM);
+        let (y_mm, _, kind) = self.bands.sample_unbuilt_ground_mm(self.terrain, x_mm, z_mm);
+        let zone = match kind {
+            SpanKind::Ramp => SurfaceZone::Sidewalk,
+            SpanKind::Terrace => SurfaceZone::Plaza,
+            SpanKind::BridgeDeck => SurfaceZone::Bridge,
+            SpanKind::Terrain | SpanKind::Foundation | SpanKind::UpperPass => SurfaceZone::Natural,
+        };
+        Some(StructuralGroundSample::new(Q(y_mm.checked_mul(Q_PER_MM)?), zone))
+    }
+}
+
+fn rect_footprint_q(b: &Rect2i) -> Vec<PointQ> {
+    vec![
+        PointQ::from_raw(b.x_min_mm * Q_PER_MM, b.z_min_mm * Q_PER_MM),
+        PointQ::from_raw(b.x_max_mm * Q_PER_MM, b.z_min_mm * Q_PER_MM),
+        PointQ::from_raw(b.x_max_mm * Q_PER_MM, b.z_max_mm * Q_PER_MM),
+        PointQ::from_raw(b.x_min_mm * Q_PER_MM, b.z_max_mm * Q_PER_MM),
+    ]
+}
+
+/// Convert a legacy [`BuildingFoundationSpec`] into an M2-07 [`BuildingBearingSpec`].
+///
+/// The doorstep approach point is projected onto the nearest footprint edge (keeping the
+/// full opening on that edge) to obtain the door sill.
+pub fn foundation_bearing_spec(f: &BuildingFoundationSpec, door_width_mm: i64) -> BuildingBearingSpec {
+    let b = f.bounds;
+    let w = door_width_mm.max(1);
+    let hw = w / 2;
+    let [dx, dz] = f.doorstep_xz_mm;
+    let clamp_x = |x: i64| x.clamp(b.x_min_mm + hw, (b.x_max_mm - hw).max(b.x_min_mm + hw));
+    let clamp_z = |z: i64| z.clamp(b.z_min_mm + hw, (b.z_max_mm - hw).max(b.z_min_mm + hw));
+    let candidates = [
+        ((dz - b.z_min_mm).abs(), [clamp_x(dx), b.z_min_mm]),
+        ((dz - b.z_max_mm).abs(), [clamp_x(dx), b.z_max_mm]),
+        ((dx - b.x_min_mm).abs(), [b.x_min_mm, clamp_z(dz)]),
+        ((dx - b.x_max_mm).abs(), [b.x_max_mm, clamp_z(dz)]),
+    ];
+    let sill = candidates
+        .iter()
+        .min_by_key(|(d, _)| *d)
+        .map(|(_, p)| *p)
+        .unwrap_or([b.x_min_mm, b.z_min_mm]);
+    BuildingBearingSpec::single(
+        f.plot_id.clone(),
+        rect_footprint_q(&b),
+        vec![DoorSpec::new(
+            format!("{}#door", f.plot_id),
+            0,
+            PointQ::from_raw(sill[0] * Q_PER_MM, sill[1] * Q_PER_MM),
+            Q(w * Q_PER_MM),
+        )],
+    )
+}
+
+/// Foundation rejected by the M2-07 bearing solver.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FoundationRejection {
+    pub plot_id: String,
+    pub error: BearingGradingError,
+}
+
+/// Result of [`grade_foundation_bearing`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct FoundationBearingGrading {
+    pub solutions: Vec<BuildingBearingSolution>,
+    pub audits: Vec<BearingGradingAudit>,
+    /// Accepted foundations with `floor_y_mm` re-seated on the solved structural pad.
+    pub graded_foundations: Vec<BuildingFoundationSpec>,
+    pub rejected: Vec<FoundationRejection>,
+    pub floating_corner_count: usize,
+    pub blocked_door_count: usize,
+    pub overlap_count: usize,
+}
+
+/// M2-07 pass: solve every foundation pad against structural `HeightBands` ground (never a
+/// cosmetic relief layer), treating neighbouring foundations as clearance obstacles.
+pub fn grade_foundation_bearing(
+    bands: &HeightBands,
+    terrain: &TerrainField,
+    extra_obstacles: &[ClearanceObstacle],
+    policy: &BuildingGradingPolicy,
+) -> FoundationBearingGrading {
+    let ground = HeightBandsStructuralGround { bands, terrain };
+    let mut foundations = bands.foundations.clone();
+    foundations.sort_by(|a, b| a.plot_id.cmp(&b.plot_id));
+    let mut out = FoundationBearingGrading {
+        solutions: Vec::new(),
+        audits: Vec::new(),
+        graded_foundations: Vec::new(),
+        rejected: Vec::new(),
+        floating_corner_count: 0,
+        blocked_door_count: 0,
+        overlap_count: 0,
+    };
+    for f in &foundations {
+        if !f.bounds.is_valid() {
+            out.rejected.push(FoundationRejection {
+                plot_id: f.plot_id.clone(),
+                error: BearingGradingError::InvalidSpec {
+                    id: f.plot_id.clone(),
+                    reason: "foundation bounds invalid".to_string(),
+                },
+            });
+            continue;
+        }
+        let mut obstacles: Vec<ClearanceObstacle> = extra_obstacles.to_vec();
+        for other in foundations.iter().filter(|o| o.plot_id != f.plot_id && o.bounds.is_valid()) {
+            obstacles.push(ClearanceObstacle {
+                obstacle_id: other.plot_id.clone(),
+                kind: ClearanceKind::Building,
+                polygon: rect_footprint_q(&other.bounds),
+                height_q: Q(6_000),
+            });
+        }
+        let spec = foundation_bearing_spec(f, M2_07_DEFAULT_DOOR_WIDTH_MM);
+        match solve_building_bearing(&spec, &ground, &obstacles, policy) {
+            Ok(sol) => {
+                let audit = audit_building_bearing(&sol, &ground, &obstacles, policy);
+                out.floating_corner_count += audit.floating_corners.len();
+                out.blocked_door_count += audit.blocked_doors.len();
+                out.overlap_count += audit.overlaps.len();
+                let mut graded = f.clone();
+                graded.floor_y_mm = sol.pad_y_q.0.div_euclid(Q_PER_MM);
+                if let Some(door) = sol.doors.first() {
+                    graded.doorstep_xz_mm = [
+                        door.street_ref_xz.x_q.0.div_euclid(Q_PER_MM),
+                        door.street_ref_xz.z_q.0.div_euclid(Q_PER_MM),
+                    ];
+                }
+                out.graded_foundations.push(graded);
+                out.solutions.push(sol);
+                out.audits.push(audit);
+            }
+            Err(error) => out.rejected.push(FoundationRejection {
+                plot_id: f.plot_id.clone(),
+                error,
+            }),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod m2_07_tests {
+    use super::*;
+
+    fn foundation(doorstep: [i64; 2]) -> BuildingFoundationSpec {
+        BuildingFoundationSpec {
+            plot_id: "plot_t".to_string(),
+            bounds: Rect2i { x_min_mm: 0, x_max_mm: 8_000, z_min_mm: 0, z_max_mm: 6_000 },
+            floor_y_mm: 0,
+            doorstep_xz_mm: doorstep,
+            max_step_mm: 180,
+        }
+    }
+
+    #[test]
+    fn city_grading_projects_doorstep_onto_nearest_footprint_edge() {
+        let spec = foundation_bearing_spec(&foundation([4_000, -900]), M2_07_DEFAULT_DOOR_WIDTH_MM);
+        assert_eq!(spec.footprints[0].len(), 4);
+        assert_eq!(spec.doors[0].sill_xz, PointQ::from_raw(4_000 * Q_PER_MM, 0));
+        let spec = foundation_bearing_spec(&foundation([8_600, 3_000]), M2_07_DEFAULT_DOOR_WIDTH_MM);
+        assert_eq!(spec.doors[0].sill_xz, PointQ::from_raw(8_000 * Q_PER_MM, 3_000 * Q_PER_MM));
+        // Doorstep near a corner snaps to the nearer edge and keeps the full opening on it.
+        let spec = foundation_bearing_spec(&foundation([8_600, 100]), M2_07_DEFAULT_DOOR_WIDTH_MM);
+        assert_eq!(spec.doors[0].sill_xz, PointQ::from_raw(7_200 * Q_PER_MM, 0));
+    }
+
+    #[test]
+    fn city_grading_pilot_foundations_have_zero_bearing_defects() {
+        let plan = pilot_city_grading_plan();
+        let terrain = TerrainField::default();
+        let bands = grade(&plan, &terrain).expect("pilot plan grades");
+        let result = grade_foundation_bearing(&bands, &terrain, &[], &BuildingGradingPolicy::default());
+        assert_eq!(result.floating_corner_count + result.blocked_door_count + result.overlap_count, 0);
+        assert!(!result.solutions.is_empty());
+        for (sol, graded) in result.solutions.iter().zip(&result.graded_foundations) {
+            assert_eq!(sol.building_id, graded.plot_id);
+            assert_eq!(graded.floor_y_mm, sol.pad_y_q.0.div_euclid(Q_PER_MM));
+        }
+    }
+}
