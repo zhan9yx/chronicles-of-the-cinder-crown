@@ -1,0 +1,1009 @@
+{
+  "schemaVersion": 2,
+  "catalogVersion": "2026.12.22-ac14",
+  "description": "Curated natural and regional skin, hair, eye iris, brow, mark, and fabric dye palettes plus modular Rev C3 facial and species attachment presets for Chronicles of the Cinder Crown (WP-AC14).",
+  "skinPalettes": [
+    {
+      "id": "skin_porcelain_01",
+      "skinBase": "#f1d6c3",
+      "skinWarm": "#e4b99d",
+      "skinShadow": "#be9278",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome", "aasimar"],
+      "weight": 10
+    },
+    {
+      "id": "skin_ivory_02",
+      "skinBase": "#ebd0b8",
+      "skinWarm": "#dfb492",
+      "skinShadow": "#b68b6e",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome", "dwarf"],
+      "weight": 14
+    },
+    {
+      "id": "skin_peach_03",
+      "skinBase": "#e4b892",
+      "skinWarm": "#d59c72",
+      "skinShadow": "#ab7956",
+      "allowedParentRaces": ["human", "half_elf", "halfling", "gnome", "dwarf"],
+      "weight": 18
+    },
+    {
+      "id": "skin_warm_ochre_04",
+      "skinBase": "#dfb18b",
+      "skinWarm": "#cd956b",
+      "skinShadow": "#a3704d",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome", "dwarf"],
+      "weight": 20
+    },
+    {
+      "id": "skin_olive_05",
+      "skinBase": "#cfa57d",
+      "skinWarm": "#bc8c61",
+      "skinShadow": "#916945",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome"],
+      "weight": 18
+    },
+    {
+      "id": "skin_sun_tanned_06",
+      "skinBase": "#c99368",
+      "skinWarm": "#b4784d",
+      "skinShadow": "#895734",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling"],
+      "weight": 20
+    },
+    {
+      "id": "skin_steppe_bronze_07",
+      "skinBase": "#c28a5e",
+      "skinWarm": "#ad7046",
+      "skinShadow": "#82502f",
+      "allowedParentRaces": ["human", "half_elf", "dwarf"],
+      "weight": 18
+    },
+    {
+      "id": "skin_amber_08",
+      "skinBase": "#b77c52",
+      "skinWarm": "#a1643c",
+      "skinShadow": "#784627",
+      "allowedParentRaces": ["human", "half_elf", "dwarf", "halfling"],
+      "weight": 14
+    },
+    {
+      "id": "skin_caramel_09",
+      "skinBase": "#a96e49",
+      "skinWarm": "#925735",
+      "skinShadow": "#6b3d23",
+      "allowedParentRaces": ["human", "half_elf", "halfling"],
+      "weight": 14
+    },
+    {
+      "id": "skin_chestnut_10",
+      "skinBase": "#945b3b",
+      "skinWarm": "#7d472b",
+      "skinShadow": "#59301c",
+      "allowedParentRaces": ["human", "half_elf"],
+      "weight": 12
+    },
+    {
+      "id": "skin_umber_11",
+      "skinBase": "#7c4930",
+      "skinWarm": "#663822",
+      "skinShadow": "#472415",
+      "allowedParentRaces": ["human", "half_elf"],
+      "weight": 10
+    },
+    {
+      "id": "skin_deep_ebony_12",
+      "skinBase": "#5e3826",
+      "skinWarm": "#4c2b1c",
+      "skinShadow": "#341b11",
+      "allowedParentRaces": ["human", "half_elf"],
+      "weight": 9
+    },
+    {
+      "id": "skin_sea_weathered_13",
+      "skinBase": "#c89572",
+      "skinWarm": "#b37c59",
+      "skinShadow": "#8a5c3f",
+      "allowedParentRaces": ["human", "half_elf", "dwarf", "halfling"],
+      "weight": 15
+    },
+    {
+      "id": "skin_frost_rosy_14",
+      "skinBase": "#e8c4b0",
+      "skinWarm": "#d9a28d",
+      "skinShadow": "#b07d6a",
+      "allowedParentRaces": ["human", "dwarf", "gnome", "halfling"],
+      "weight": 12
+    },
+    {
+      "id": "skin_sylvan_bark_01",
+      "skinBase": "#d6aa84",
+      "skinWarm": "#c1916a",
+      "skinShadow": "#966d4c",
+      "allowedParentRaces": ["elf", "half_elf"],
+      "weight": 18
+    },
+    {
+      "id": "skin_starlight_alabaster_02",
+      "skinBase": "#f1dcc9",
+      "skinWarm": "#e2c2a8",
+      "skinShadow": "#ba9a82",
+      "allowedParentRaces": ["elf", "half_elf", "aasimar"],
+      "weight": 16
+    },
+    {
+      "id": "skin_drow_slate_01",
+      "skinBase": "#524c63",
+      "skinWarm": "#665e7a",
+      "skinShadow": "#373245",
+      "allowedParentRaces": ["elf"],
+      "allowedRaceIds": ["c2_rc_race_underdark_drow"],
+      "weight": 25
+    },
+    {
+      "id": "skin_drow_obsidian_02",
+      "skinBase": "#3f3b4f",
+      "skinWarm": "#534e66",
+      "skinShadow": "#282534",
+      "allowedParentRaces": ["elf"],
+      "allowedRaceIds": ["c2_rc_race_underdark_drow"],
+      "weight": 20
+    },
+    {
+      "id": "skin_drow_ashviolet_03",
+      "skinBase": "#675f78",
+      "skinWarm": "#7c728f",
+      "skinShadow": "#484257",
+      "allowedParentRaces": ["elf"],
+      "allowedRaceIds": ["c2_rc_race_underdark_drow"],
+      "weight": 18
+    },
+    {
+      "id": "skin_orc_sage_01",
+      "skinBase": "#7c9070",
+      "skinWarm": "#6a7e5f",
+      "skinShadow": "#4d5e45",
+      "allowedParentRaces": ["half_orc"],
+      "weight": 24
+    },
+    {
+      "id": "skin_orc_moss_02",
+      "skinBase": "#6b8060",
+      "skinWarm": "#5a6e50",
+      "skinShadow": "#3f4f38",
+      "allowedParentRaces": ["half_orc"],
+      "weight": 20
+    },
+    {
+      "id": "skin_orc_slate_olive_03",
+      "skinBase": "#87927a",
+      "skinWarm": "#747f68",
+      "skinShadow": "#545e4b",
+      "allowedParentRaces": ["half_orc"],
+      "weight": 18
+    },
+    {
+      "id": "skin_orc_bark_04",
+      "skinBase": "#7f7e60",
+      "skinWarm": "#6c6b50",
+      "skinShadow": "#4e4d38",
+      "allowedParentRaces": ["half_orc"],
+      "weight": 14
+    },
+    {
+      "id": "skin_aasimar_dawn_01",
+      "skinBase": "#f3e5d8",
+      "skinWarm": "#e8ceb8",
+      "skinShadow": "#bfa590",
+      "allowedParentRaces": ["aasimar"],
+      "weight": 24
+    },
+    {
+      "id": "skin_aasimar_goldlight_02",
+      "skinBase": "#ebd3b3",
+      "skinWarm": "#ddb98c",
+      "skinShadow": "#b59168",
+      "allowedParentRaces": ["aasimar"],
+      "weight": 20
+    },
+    {
+      "id": "skin_tiefling_cinder_01",
+      "skinBase": "#b84a4a",
+      "skinWarm": "#9e3b3b",
+      "skinShadow": "#732727",
+      "allowedParentRaces": ["tiefling"],
+      "weight": 24
+    },
+    {
+      "id": "skin_tiefling_burgundy_02",
+      "skinBase": "#8f3b4a",
+      "skinWarm": "#782e3b",
+      "skinShadow": "#541e28",
+      "allowedParentRaces": ["tiefling"],
+      "weight": 18
+    },
+    {
+      "id": "skin_tiefling_ash_ochre_03",
+      "skinBase": "#b56b52",
+      "skinWarm": "#9c5640",
+      "skinShadow": "#703a2a",
+      "allowedParentRaces": ["tiefling"],
+      "weight": 16
+    },
+    {
+      "id": "skin_dragon_bronze_01",
+      "skinBase": "#b07d48",
+      "skinWarm": "#966636",
+      "skinShadow": "#6b4724",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 24
+    },
+    {
+      "id": "skin_dragon_copper_02",
+      "skinBase": "#b86843",
+      "skinWarm": "#9c5333",
+      "skinShadow": "#703921",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 20
+    },
+    {
+      "id": "skin_dragon_silver_03",
+      "skinBase": "#9aa8b8",
+      "skinWarm": "#8292a4",
+      "skinShadow": "#5d6a7a",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 18
+    },
+    {
+      "id": "skin_goliath_granite_01",
+      "skinBase": "#94a3b8",
+      "skinWarm": "#7f8fa6",
+      "skinShadow": "#5b697d",
+      "allowedParentRaces": ["goliath"],
+      "weight": 24
+    },
+    {
+      "id": "skin_goliath_slate_02",
+      "skinBase": "#7b8899",
+      "skinWarm": "#677485",
+      "skinShadow": "#495361",
+      "allowedParentRaces": ["goliath"],
+      "weight": 20
+    },
+    {
+      "id": "skin_goliath_froststone_03",
+      "skinBase": "#aeb9c7",
+      "skinWarm": "#97a4b5",
+      "skinShadow": "#707c8c",
+      "allowedParentRaces": ["goliath"],
+      "weight": 16
+    },
+    {
+      "id": "skin_astral_olive_01",
+      "skinBase": "#b5b867",
+      "skinWarm": "#9ea254",
+      "skinShadow": "#73773b",
+      "allowedParentRaces": ["astral_bladekin"],
+      "weight": 24
+    },
+    {
+      "id": "skin_astral_gilt_02",
+      "skinBase": "#c2bc74",
+      "skinWarm": "#aba55f",
+      "skinShadow": "#7e7943",
+      "allowedParentRaces": ["astral_bladekin"],
+      "weight": 20
+    },
+    {
+      "id": "skin_myconid_pearl_01",
+      "skinBase": "#cbd5e1",
+      "skinWarm": "#b3c0d1",
+      "skinShadow": "#8896a8",
+      "allowedParentRaces": ["myconid_kin"],
+      "weight": 24
+    },
+    {
+      "id": "skin_myconid_lichen_02",
+      "skinBase": "#b8c9bf",
+      "skinWarm": "#9fb3a8",
+      "skinShadow": "#758a7f",
+      "allowedParentRaces": ["myconid_kin"],
+      "weight": 20
+    }
+  ],
+  "hairPalettes": [
+    {
+      "id": "hair_raven_black",
+      "hairBase": "#1b1817",
+      "hairHighlight": "#36312e",
+      "browColor": "#181514",
+      "beardColor": "#1f1b1a",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "half_orc", "tiefling", "goliath", "astral_bladekin"],
+      "weight": 20
+    },
+    {
+      "id": "hair_charcoal_umber",
+      "hairBase": "#27221f",
+      "hairHighlight": "#453d38",
+      "browColor": "#221d1a",
+      "beardColor": "#2a2420",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "half_orc", "tiefling", "goliath", "astral_bladekin"],
+      "weight": 20
+    },
+    {
+      "id": "hair_espresso_brown",
+      "hairBase": "#3a271c",
+      "hairHighlight": "#5c4030",
+      "browColor": "#332218",
+      "beardColor": "#3d2a1f",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "half_orc", "astral_bladekin"],
+      "weight": 18
+    },
+    {
+      "id": "hair_chestnut_warm",
+      "hairBase": "#563725",
+      "hairHighlight": "#7d553c",
+      "browColor": "#4a2f1f",
+      "beardColor": "#593a27",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome"],
+      "weight": 18
+    },
+    {
+      "id": "hair_walnut_brown",
+      "hairBase": "#6b4423",
+      "hairHighlight": "#91633b",
+      "browColor": "#5c3a1d",
+      "beardColor": "#6e4726",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome"],
+      "weight": 16
+    },
+    {
+      "id": "hair_hazelnut",
+      "hairBase": "#7e5a38",
+      "hairHighlight": "#a67d56",
+      "browColor": "#6b4b2e",
+      "beardColor": "#805c3b",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome"],
+      "weight": 14
+    },
+    {
+      "id": "hair_copper_auburn",
+      "hairBase": "#8f3c20",
+      "hairHighlight": "#bd5d3a",
+      "browColor": "#753019",
+      "beardColor": "#944023",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome"],
+      "weight": 12
+    },
+    {
+      "id": "hair_russet_red",
+      "hairBase": "#9a3412",
+      "hairHighlight": "#c9532b",
+      "browColor": "#7d290d",
+      "beardColor": "#9e3815",
+      "allowedParentRaces": ["human", "dwarf", "halfling", "gnome", "half_elf"],
+      "weight": 12
+    },
+    {
+      "id": "hair_ginger_amber",
+      "hairBase": "#b95c24",
+      "hairHighlight": "#de8146",
+      "browColor": "#994a1b",
+      "beardColor": "#bd6028",
+      "allowedParentRaces": ["human", "dwarf", "halfling", "gnome"],
+      "weight": 10
+    },
+    {
+      "id": "hair_honey_blonde",
+      "hairBase": "#c29448",
+      "hairHighlight": "#e3ba70",
+      "browColor": "#9c7435",
+      "beardColor": "#bd8f44",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome", "aasimar"],
+      "weight": 13
+    },
+    {
+      "id": "hair_wheat_flaxen",
+      "hairBase": "#d4b36a",
+      "hairHighlight": "#edd393",
+      "browColor": "#ab8e4e",
+      "beardColor": "#cca962",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "aasimar"],
+      "weight": 11
+    },
+    {
+      "id": "hair_ash_blonde",
+      "hairBase": "#a8987b",
+      "hairHighlight": "#c9bca1",
+      "browColor": "#877960",
+      "beardColor": "#a39377",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome"],
+      "weight": 10
+    },
+    {
+      "id": "hair_silver_streaked",
+      "hairBase": "#686c73",
+      "hairHighlight": "#9ba1ab",
+      "browColor": "#53575e",
+      "beardColor": "#757a82",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "goliath"],
+      "weight": 9
+    },
+    {
+      "id": "hair_iron_grey",
+      "hairBase": "#4e545e",
+      "hairHighlight": "#79818f",
+      "browColor": "#3f444d",
+      "beardColor": "#565d68",
+      "allowedParentRaces": ["human", "dwarf", "half_orc", "goliath", "half_elf"],
+      "weight": 9
+    },
+    {
+      "id": "hair_snow_white",
+      "hairBase": "#d9dfe8",
+      "hairHighlight": "#f5f8fc",
+      "browColor": "#aeb6c2",
+      "beardColor": "#cfd6e0",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "aasimar"],
+      "weight": 7
+    },
+    {
+      "id": "hair_sunbleached_tan",
+      "hairBase": "#b08959",
+      "hairHighlight": "#d1ad7d",
+      "browColor": "#8c6b43",
+      "beardColor": "#ab8455",
+      "allowedParentRaces": ["human", "half_elf", "halfling"],
+      "weight": 11
+    },
+    {
+      "id": "hair_sylvan_moss",
+      "hairBase": "#3f6212",
+      "hairHighlight": "#658f2b",
+      "browColor": "#33500e",
+      "beardColor": "#3f6212",
+      "allowedParentRaces": ["elf", "half_elf"],
+      "weight": 14
+    },
+    {
+      "id": "hair_starlight_silver",
+      "hairBase": "#d8e2ee",
+      "hairHighlight": "#f4f8fd",
+      "browColor": "#a8b6c7",
+      "beardColor": "#cdd8e6",
+      "allowedParentRaces": ["elf", "aasimar"],
+      "weight": 16
+    },
+    {
+      "id": "hair_aasimar_sun_gold",
+      "hairBase": "#e8cf68",
+      "hairHighlight": "#faf0a0",
+      "browColor": "#bda546",
+      "beardColor": "#dec45d",
+      "allowedParentRaces": ["aasimar"],
+      "weight": 20
+    },
+    {
+      "id": "hair_dragon_crest_bronze",
+      "hairBase": "#85582c",
+      "hairHighlight": "#b07c48",
+      "browColor": "#6e4722",
+      "beardColor": "#85582c",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 22
+    },
+    {
+      "id": "hair_dragon_crest_iron",
+      "hairBase": "#4e5866",
+      "hairHighlight": "#7d8b9e",
+      "browColor": "#3e4652",
+      "beardColor": "#4e5866",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 18
+    },
+    {
+      "id": "hair_dragon_crest_copper",
+      "hairBase": "#9c4e2b",
+      "hairHighlight": "#c9744b",
+      "browColor": "#803e20",
+      "beardColor": "#9c4e2b",
+      "allowedParentRaces": ["dragonborn"],
+      "weight": 18
+    },
+    {
+      "id": "hair_myconid_teal_cap",
+      "hairBase": "#0f766e",
+      "hairHighlight": "#2ca399",
+      "browColor": "#0c5c56",
+      "beardColor": "#0f766e",
+      "allowedParentRaces": ["myconid_kin"],
+      "weight": 24
+    },
+    {
+      "id": "hair_myconid_amber_cap",
+      "hairBase": "#9c6d2c",
+      "hairHighlight": "#c7944a",
+      "browColor": "#7d5520",
+      "beardColor": "#9c6d2c",
+      "allowedParentRaces": ["myconid_kin"],
+      "weight": 18
+    },
+    {
+      "id": "hair_myconid_violet_cap",
+      "hairBase": "#57437a",
+      "hairHighlight": "#8269ad",
+      "browColor": "#43335e",
+      "beardColor": "#57437a",
+      "allowedParentRaces": ["myconid_kin"],
+      "weight": 16
+    }
+  ],
+  "eyeIrisPalettes": [
+    {
+      "id": "iris_deep_amber",
+      "irisDark": "#8f511c",
+      "irisBright": "#d48532",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "half_orc", "dragonborn"],
+      "weight": 16
+    },
+    {
+      "id": "iris_golden_hazel",
+      "irisDark": "#7d682c",
+      "irisBright": "#c4aa56",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome"],
+      "weight": 15
+    },
+    {
+      "id": "iris_chestnut_brown",
+      "irisDark": "#6b4125",
+      "irisBright": "#b0744a",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "half_orc"],
+      "weight": 18
+    },
+    {
+      "id": "iris_warm_umber",
+      "irisDark": "#754b2c",
+      "irisBright": "#ba8256",
+      "allowedParentRaces": ["human", "dwarf", "halfling", "half_elf"],
+      "weight": 16
+    },
+    {
+      "id": "iris_harbor_blue",
+      "irisDark": "#2e5c99",
+      "irisBright": "#649be0",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "halfling", "gnome", "goliath"],
+      "weight": 15
+    },
+    {
+      "id": "iris_cerulean_sky",
+      "irisDark": "#297eb3",
+      "irisBright": "#5ec0f2",
+      "allowedParentRaces": ["human", "elf", "half_elf", "gnome", "goliath", "dragonborn", "aasimar"],
+      "weight": 12
+    },
+    {
+      "id": "iris_storm_grey",
+      "irisDark": "#55687a",
+      "irisBright": "#94aac0",
+      "allowedParentRaces": ["human", "elf", "half_elf", "dwarf", "goliath", "aasimar"],
+      "weight": 14
+    },
+    {
+      "id": "iris_seafoam_teal",
+      "irisDark": "#1f857b",
+      "irisBright": "#52c7bc",
+      "allowedParentRaces": ["human", "elf", "half_elf", "gnome", "myconid_kin"],
+      "weight": 12
+    },
+    {
+      "id": "iris_emerald_green",
+      "irisDark": "#268247",
+      "irisBright": "#5cc77f",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling"],
+      "weight": 13
+    },
+    {
+      "id": "iris_moss_olive",
+      "irisDark": "#5b7a2e",
+      "irisBright": "#9abf5c",
+      "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "half_orc"],
+      "weight": 12
+    },
+    {
+      "id": "iris_copper_gold",
+      "irisDark": "#b36b24",
+      "irisBright": "#f0a94d",
+      "allowedParentRaces": ["human", "dwarf", "half_orc", "tiefling", "dragonborn", "astral_bladekin"],
+      "weight": 11
+    },
+    {
+      "id": "iris_violet_dusk",
+      "irisDark": "#6f4e99",
+      "irisBright": "#aa84db",
+      "allowedParentRaces": ["elf", "half_elf", "tiefling"],
+      "weight": 8
+    },
+    {
+      "id": "iris_crimson_drow",
+      "irisDark": "#b83049",
+      "irisBright": "#f56781",
+      "allowedParentRaces": ["elf", "tiefling"],
+      "weight": 12
+    },
+    {
+      "id": "iris_solar_gold",
+      "irisDark": "#c9961e",
+      "irisBright": "#ffd859",
+      "allowedParentRaces": ["aasimar", "astral_bladekin", "tiefling"],
+      "weight": 18
+    },
+    {
+      "id": "iris_frost_ice",
+      "irisDark": "#4b8eb8",
+      "irisBright": "#94d4f7",
+      "allowedParentRaces": ["goliath", "elf", "dragonborn"],
+      "weight": 16
+    },
+    {
+      "id": "iris_biolum_cyan",
+      "irisDark": "#1ba388",
+      "irisBright": "#54f5d2",
+      "allowedParentRaces": ["myconid_kin", "astral_bladekin"],
+      "weight": 20
+    }
+  ],
+  "browPalettes": [
+    { "id": "brow_match_hair", "colorHex": null, "weight": 60 },
+    { "id": "brow_deep_charcoal", "colorHex": "#1e1a18", "weight": 12 },
+    { "id": "brow_soft_umber", "colorHex": "#423126", "weight": 12 },
+    { "id": "brow_warm_auburn", "colorHex": "#6e3b24", "weight": 8 },
+    { "id": "brow_ash_taupe", "colorHex": "#756b5e", "weight": 8 }
+  ],
+  "markPalettes": [
+    { "id": "scar_healed_01", "kind": "scar", "colorHex": "#b17752" },
+    { "id": "scar_pale_02", "kind": "scar", "colorHex": "#cfa98f" },
+    { "id": "tattoo_indigo_ink", "kind": "tattoo", "colorHex": "#263b5e" },
+    { "id": "tattoo_charcoal_woad", "kind": "tattoo", "colorHex": "#2d333b" },
+    { "id": "tattoo_ochre_steppe", "kind": "tattoo", "colorHex": "#a65e2e" },
+    { "id": "freckle_warm_sienna", "kind": "freckle", "colorHex": "#9e6844" },
+    { "id": "paint_cobalt_ridge", "kind": "paint", "colorHex": "#2f5f98" }
+  ],
+  "regionalDyePalettes": [
+    {
+      "id": "steppe_blue",
+      "regionTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "fabricPrimary": "#284c7a",
+      "fabricTrim": "#d9a441",
+      "leather": "#593b25",
+      "metal": "#b8bfc9",
+      "weight": 30
+    },
+    {
+      "id": "steppe_umber",
+      "regionTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "fabricPrimary": "#7d4b2d",
+      "fabricTrim": "#459c94",
+      "leather": "#4a301e",
+      "metal": "#c49448",
+      "weight": 28
+    },
+    {
+      "id": "steppe_crimson",
+      "regionTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "fabricPrimary": "#8c2c2c",
+      "fabricTrim": "#dfb14c",
+      "leather": "#523522",
+      "metal": "#c89d4c",
+      "weight": 22
+    },
+    {
+      "id": "steppe_jade",
+      "regionTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "fabricPrimary": "#2f6b5d",
+      "fabricTrim": "#e2d4b7",
+      "leather": "#614129",
+      "metal": "#b4bcc7",
+      "weight": 20
+    },
+    {
+      "id": "steppe_ochre",
+      "regionTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "fabricPrimary": "#b57e32",
+      "fabricTrim": "#263c5c",
+      "leather": "#4d321f",
+      "metal": "#8c949e",
+      "weight": 18
+    },
+    {
+      "id": "freeport_harbor_navy",
+      "regionTags": ["freeport", "kingdom_greyharbor_south", "pelagic"],
+      "fabricPrimary": "#253e5c",
+      "fabricTrim": "#c9a66b",
+      "leather": "#4c3525",
+      "metal": "#b08f54",
+      "weight": 26
+    },
+    {
+      "id": "freeport_salt_canvas",
+      "regionTags": ["freeport", "kingdom_greyharbor_south"],
+      "fabricPrimary": "#c7bca4",
+      "fabricTrim": "#395b78",
+      "leather": "#664933",
+      "metal": "#8f98a3",
+      "weight": 24
+    },
+    {
+      "id": "freeport_copper_rust",
+      "regionTags": ["freeport", "commonwealth_copperanvil"],
+      "fabricPrimary": "#8f4830",
+      "fabricTrim": "#d4b37f",
+      "leather": "#473022",
+      "metal": "#ba7b48",
+      "weight": 22
+    },
+    {
+      "id": "freeport_slate_wool",
+      "regionTags": ["freeport", "kingdom_greyharbor_south", "morningstar"],
+      "fabricPrimary": "#4d5968",
+      "fabricTrim": "#a68b5b",
+      "leather": "#3f2d21",
+      "metal": "#9aa3ad",
+      "weight": 24
+    },
+    {
+      "id": "freeport_merchant_burgundy",
+      "regionTags": ["freeport", "morningstar", "kingdom_morningstar"],
+      "fabricPrimary": "#6e2a38",
+      "fabricTrim": "#d9b15f",
+      "leather": "#4a2c20",
+      "metal": "#c9a04e",
+      "weight": 20
+    },
+    {
+      "id": "freeport_gilded_teal",
+      "regionTags": ["freeport", "pelagic", "kingdom_greyharbor_south"],
+      "fabricPrimary": "#245d63",
+      "fabricTrim": "#d4a853",
+      "leather": "#543b28",
+      "metal": "#bd9546",
+      "weight": 20
+    },
+    {
+      "id": "freeport_tar_olive",
+      "regionTags": ["freeport", "kingdom_greyharbor_south"],
+      "fabricPrimary": "#4c593c",
+      "fabricTrim": "#9e8b6a",
+      "leather": "#3d2c1e",
+      "metal": "#7c858f",
+      "weight": 22
+    },
+    {
+      "id": "freeport_ochre_linen",
+      "regionTags": ["freeport", "morningstar"],
+      "fabricPrimary": "#b38a52",
+      "fabricTrim": "#45372a",
+      "leather": "#5e412b",
+      "metal": "#9e8554",
+      "weight": 22
+    },
+    {
+      "id": "morningstar_cobalt",
+      "regionTags": ["morningstar", "kingdom_morningstar"],
+      "fabricPrimary": "#1e3a7a",
+      "fabricTrim": "#d9a441",
+      "leather": "#422c1e",
+      "metal": "#d1ad56",
+      "weight": 26
+    },
+    {
+      "id": "morningstar_ivory_gold",
+      "regionTags": ["morningstar", "kingdom_morningstar"],
+      "fabricPrimary": "#ded4be",
+      "fabricTrim": "#c99638",
+      "leather": "#593e29",
+      "metal": "#d4af55",
+      "weight": 18
+    },
+    {
+      "id": "morningstar_harvest_wheat",
+      "regionTags": ["morningstar", "kingdom_morningstar"],
+      "fabricPrimary": "#a88344",
+      "fabricTrim": "#4a6338",
+      "leather": "#5c402a",
+      "metal": "#a88d54",
+      "weight": 22
+    },
+    {
+      "id": "copperanvil_soot_iron",
+      "regionTags": ["copperanvil", "commonwealth_copperanvil", "freeport"],
+      "fabricPrimary": "#3c4047",
+      "fabricTrim": "#b86b35",
+      "leather": "#38261b",
+      "metal": "#7b848f",
+      "weight": 28
+    },
+    {
+      "id": "copperanvil_forge_amber",
+      "regionTags": ["copperanvil", "commonwealth_copperanvil", "freeport"],
+      "fabricPrimary": "#7a4424",
+      "fabricTrim": "#d49844",
+      "leather": "#472c1c",
+      "metal": "#c48845",
+      "weight": 24
+    },
+    {
+      "id": "emerald_moss_green",
+      "regionTags": ["emerald_bough", "concord_emerald_bough"],
+      "fabricPrimary": "#355e3b",
+      "fabricTrim": "#b5c48b",
+      "leather": "#59402a",
+      "metal": "#b8c4bc",
+      "weight": 28
+    },
+    {
+      "id": "emerald_birch_bark",
+      "regionTags": ["emerald_bough", "concord_emerald_bough"],
+      "fabricPrimary": "#6e5c45",
+      "fabricTrim": "#4e7a48",
+      "leather": "#4f3a27",
+      "metal": "#a8b3a6",
+      "weight": 24
+    },
+    {
+      "id": "astral_midnight_indigo",
+      "regionTags": ["astral_order", "neutral_astral_monastic_order", "freeport"],
+      "fabricPrimary": "#262c54",
+      "fabricTrim": "#c2cadb",
+      "leather": "#373042",
+      "metal": "#c4cedd",
+      "weight": 28
+    },
+    {
+      "id": "astral_parchment_plum",
+      "regionTags": ["astral_order", "neutral_astral_monastic_order", "freeport"],
+      "fabricPrimary": "#523557",
+      "fabricTrim": "#d4c39c",
+      "leather": "#453338",
+      "metal": "#b8a98a",
+      "weight": 22
+    },
+    {
+      "id": "ironthorn_frost_charcoal",
+      "regionTags": ["ironthorn", "marches_ironthorn"],
+      "fabricPrimary": "#353c45",
+      "fabricTrim": "#8a99a8",
+      "leather": "#3d2f27",
+      "metal": "#8b95a1",
+      "weight": 28
+    },
+    {
+      "id": "ironthorn_pine_fur",
+      "regionTags": ["ironthorn", "marches_ironthorn"],
+      "fabricPrimary": "#2f4739",
+      "fabricTrim": "#8f7b65",
+      "leather": "#473528",
+      "metal": "#7e8791",
+      "weight": 24
+    },
+    {
+      "id": "mistfen_indigo_batik",
+      "regionTags": ["mistfen", "neutral_mistfen_apothecary_coven"],
+      "fabricPrimary": "#2d455e",
+      "fabricTrim": "#7ca68c",
+      "leather": "#453b2e",
+      "metal": "#87998f",
+      "weight": 28
+    },
+    {
+      "id": "pelagic_reef_turquoise",
+      "regionTags": ["pelagic", "pelagic_eight_isles", "freeport"],
+      "fabricPrimary": "#24707a",
+      "fabricTrim": "#e0b679",
+      "leather": "#664930",
+      "metal": "#bfa065",
+      "weight": 26
+    },
+    {
+      "id": "clockwork_brass_umber",
+      "regionTags": ["clockwork", "neutral_clockwork_relic_expedition", "freeport"],
+      "fabricPrimary": "#5c4632",
+      "fabricTrim": "#cf9c46",
+      "leather": "#453020",
+      "metal": "#cfa04c",
+      "weight": 26
+    }
+  ],
+  "facePresets": [
+    { "id": "face_oval_balanced_01", "allowedParentRaces": ["human", "half_elf", "halfling", "gnome", "aasimar", "tiefling"], "weight": 14 },
+    { "id": "face_square_jaw_02", "allowedParentRaces": ["human", "half_elf", "dwarf", "goliath"], "weight": 14 },
+    { "id": "face_high_cheek_03", "allowedParentRaces": ["human", "elf", "half_elf", "aasimar", "astral_bladekin"], "weight": 14 },
+    { "id": "face_broad_steppe_04", "allowedParentRaces": ["human", "dwarf", "half_orc"], "weight": 14 },
+    { "id": "face_angular_long_05", "allowedParentRaces": ["human", "elf", "half_elf", "tiefling", "astral_bladekin"], "weight": 13 },
+    { "id": "face_soft_round_06", "allowedParentRaces": ["human", "halfling", "gnome", "half_elf"], "weight": 13 },
+    { "id": "face_weathered_mariner_07", "allowedParentRaces": ["human", "half_elf", "dwarf", "halfling"], "weight": 13 },
+    { "id": "face_aquiline_noble_08", "allowedParentRaces": ["human", "elf", "half_elf", "aasimar"], "weight": 12 },
+    { "id": "face_heart_youthful_09", "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome"], "weight": 12 },
+    { "id": "face_heavy_brow_10", "allowedParentRaces": ["human", "dwarf", "half_orc", "goliath"], "weight": 12 },
+    { "id": "face_narrow_scholar_11", "allowedParentRaces": ["human", "elf", "half_elf", "gnome"], "weight": 12 },
+    { "id": "face_rugged_smith_12", "allowedParentRaces": ["human", "dwarf", "half_orc", "goliath"], "weight": 12 },
+    { "id": "steppe_face_01", "allowedParentRaces": ["human"], "weight": 15 },
+    { "id": "steppe_face_02", "allowedParentRaces": ["human"], "weight": 15 },
+    { "id": "steppe_face_03", "allowedParentRaces": ["human"], "weight": 14 },
+    { "id": "elf_tapered_01", "allowedParentRaces": ["elf", "half_elf", "astral_bladekin"], "weight": 18 },
+    { "id": "elf_serene_02", "allowedParentRaces": ["elf", "half_elf", "aasimar"], "weight": 16 },
+    { "id": "dwarf_broad_01", "allowedParentRaces": ["dwarf"], "weight": 20 },
+    { "id": "dwarf_stonejaw_02", "allowedParentRaces": ["dwarf"], "weight": 18 },
+    { "id": "orc_tusked_01", "allowedParentRaces": ["half_orc"], "weight": 22 },
+    { "id": "orc_broad_02", "allowedParentRaces": ["half_orc"], "weight": 18 },
+    { "id": "dragonborn_crested_01", "allowedParentRaces": ["dragonborn"], "weight": 22 },
+    { "id": "dragonborn_ridged_02", "allowedParentRaces": ["dragonborn"], "weight": 18 },
+    { "id": "myconid_cap_01", "allowedParentRaces": ["myconid_kin"], "weight": 22 },
+    { "id": "myconid_gilled_02", "allowedParentRaces": ["myconid_kin"], "weight": 18 }
+  ],
+  "hairstyles": [
+    { "id": "c6_rc_hair_fluffy_curled_bun", "cultureTags": ["all"], "weight": 12 },
+    { "id": "c6_rc_hair_high_ponytail", "cultureTags": ["all"], "weight": 14 },
+    { "id": "c6_rc_hair_shoulder_long", "cultureTags": ["all"], "weight": 14 },
+    { "id": "c6_rc_hair_sidepart_fringe", "cultureTags": ["all"], "weight": 16 },
+    { "id": "c6_rc_hair_twin_braids", "cultureTags": ["all", "steppe_nomad"], "weight": 15 },
+    { "id": "c6_rc_hair_wavy_short", "cultureTags": ["all"], "weight": 16 },
+    { "id": "c6_rc_hair_wolftail_shag", "cultureTags": ["all", "steppe_nomad", "ironthorn"], "weight": 14 },
+    { "id": "c6_rc_hair_woodpin_updo", "cultureTags": ["all", "emerald_bough", "astral_order"], "weight": 11 },
+    { "id": "c7_cloth_hair_braided_silk_plait", "cultureTags": ["all", "morningstar", "steppe_nomad"], "weight": 12 },
+    { "id": "c7_cloth_hair_choppy_bangs_long", "cultureTags": ["all", "freeport"], "weight": 12 },
+    { "id": "c7_cloth_hair_high_long_ponytail", "cultureTags": ["all", "steppe_nomad"], "weight": 13 },
+    { "id": "c7_cloth_hair_high_swordsman_topknot", "cultureTags": ["all", "steppe_nomad", "freeport"], "weight": 13 },
+    { "id": "c7_cloth_hair_shoulder_twin_braids", "cultureTags": ["all", "steppe_nomad"], "weight": 12 },
+    { "id": "c7_cloth_hair_straight_back_long", "cultureTags": ["all", "astral_order"], "weight": 12 },
+    { "id": "c7_cloth_hair_twin_loop_ear_plaits", "cultureTags": ["all", "steppe_nomad"], "weight": 11 },
+    { "id": "c7_cloth_hair_wavy_flowing_locks", "cultureTags": ["all", "freeport", "pelagic"], "weight": 12 },
+    { "id": "steppe_braid_01", "cultureTags": ["steppe_nomad", "all"], "weight": 16 },
+    { "id": "steppe_braid_02", "cultureTags": ["steppe_nomad", "all"], "weight": 16 },
+    { "id": "steppe_braid_03", "cultureTags": ["steppe_nomad", "all"], "weight": 16 },
+    { "id": "hair_cropped_sailor_01", "cultureTags": ["freeport", "pelagic", "all"], "weight": 15 },
+    { "id": "hair_swept_merchant_02", "cultureTags": ["freeport", "morningstar", "all"], "weight": 14 },
+    { "id": "hair_short_curl_03", "cultureTags": ["all"], "weight": 14 },
+    { "id": "hair_tied_forge_04", "cultureTags": ["copperanvil", "freeport", "all"], "weight": 13 },
+    { "id": "hair_close_crop_05", "cultureTags": ["all", "ironthorn", "freeport"], "weight": 15 },
+    { "id": "hair_braided_crown_06", "cultureTags": ["all", "steppe_nomad", "copperanvil"], "weight": 12 },
+    { "id": "hair_messy_dockhand_07", "cultureTags": ["freeport", "all"], "weight": 13 }
+  ],
+  "eyebrows": [
+    { "id": "brow_straight_01", "weight": 16 },
+    { "id": "brow_straight_02", "weight": 16 },
+    { "id": "brow_arched_03", "weight": 14 },
+    { "id": "brow_thick_bushy_04", "weight": 13 },
+    { "id": "brow_angled_stern_05", "weight": 13 },
+    { "id": "brow_soft_curved_06", "weight": 14 },
+    { "id": "brow_feathered_07", "weight": 12 },
+    { "id": "brow_high_noble_08", "weight": 11 },
+    { "id": "brow_notched_09", "weight": 9 },
+    { "id": "brow_narrow_10", "weight": 12 }
+  ],
+  "beards": [
+    { "id": null, "allowedParentRaces": ["human", "elf", "half_elf", "halfling", "gnome", "half_orc", "aasimar", "tiefling", "dragonborn", "goliath", "astral_bladekin", "myconid_kin"], "weight": 48 },
+    { "id": "beard_short_stubble", "allowedParentRaces": ["human", "half_elf", "dwarf", "halfling", "gnome", "half_orc", "aasimar", "tiefling", "goliath"], "weight": 14 },
+    { "id": "beard_neat_trimmed", "allowedParentRaces": ["human", "half_elf", "dwarf", "halfling", "gnome", "aasimar", "tiefling"], "weight": 13 },
+    { "id": "beard_steppe_mustache", "allowedParentRaces": ["human", "half_elf", "dwarf"], "weight": 11 },
+    { "id": "beard_steppe_twin_goatee", "allowedParentRaces": ["human", "half_elf", "tiefling"], "weight": 9 },
+    { "id": "beard_harbor_chops", "allowedParentRaces": ["human", "dwarf", "halfling", "half_orc"], "weight": 10 },
+    { "id": "beard_full_sailor", "allowedParentRaces": ["human", "dwarf", "goliath"], "weight": 10 },
+    { "id": "beard_smith_braided", "allowedParentRaces": ["human", "dwarf", "half_orc", "goliath"], "weight": 10 },
+    { "id": "beard_scholar_goatee", "allowedParentRaces": ["human", "half_elf", "gnome", "tiefling"], "weight": 10 },
+    { "id": "beard_dwarf_double_braid", "allowedParentRaces": ["dwarf"], "weight": 30 },
+    { "id": "beard_dwarf_ringed_full", "allowedParentRaces": ["dwarf"], "weight": 26 },
+    { "id": "beard_weathered_short", "allowedParentRaces": ["human", "dwarf", "half_orc", "goliath"], "weight": 11 }
+  ],
+  "surfaceMarks": [
+    { "id": null, "kind": "freckle", "anchor": "face.cheek.L", "colorId": "freckle_warm_sienna", "weight": 54 },
+    { "id": "freckles_nose_bridge_01", "kind": "freckle", "anchor": "head.face", "colorId": "freckle_warm_sienna", "weight": 11 },
+    { "id": "freckles_sun_cheeks_02", "kind": "freckle", "anchor": "face.cheek.L", "colorId": "freckle_warm_sienna", "weight": 9 },
+    { "id": "scar_left_cheek_02", "kind": "scar", "anchor": "face.cheek.L", "colorId": "scar_healed_01", "weight": 7 },
+    { "id": "scar_right_brow_03", "kind": "scar", "anchor": "face.cheek.R", "colorId": "scar_pale_02", "weight": 6 },
+    { "id": "scar_chin_cut_04", "kind": "scar", "anchor": "head.face", "colorId": "scar_healed_01", "weight": 5 },
+    { "id": "tattoo_harbor_knot_01", "kind": "tattoo", "anchor": "face.cheek.L", "colorId": "tattoo_indigo_ink", "weight": 5 },
+    { "id": "tattoo_steppe_hawk_02", "kind": "tattoo", "anchor": "face.cheek.R", "colorId": "tattoo_ochre_steppe", "weight": 5 },
+    { "id": "tattoo_rune_temple_03", "kind": "tattoo", "anchor": "head.crown", "colorId": "tattoo_charcoal_woad", "weight": 4 },
+    { "id": "paint_ridge_stripe_01", "kind": "paint", "anchor": "face.cheek.L", "colorId": "paint_cobalt_ridge", "weight": 4 }
+  ]
+}

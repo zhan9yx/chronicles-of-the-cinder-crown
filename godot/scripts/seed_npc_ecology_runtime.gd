@@ -17,6 +17,7 @@ extends Node3D
 ## - Zero static Seed*Node type annotations (untyped runtime_node bridge).
 
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
+const OutfitLOD = preload("res://scripts/seed_npc_outfit_lod.gd")
 
 const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"patrol",
@@ -28,8 +29,8 @@ const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 ]
 
 # Distance LOD, animation throttling, and shadow-culling thresholds (WP-PERF-B)
-const NPC_CLOTH_NEAR_DIST_M: float = 18.0
-const NPC_CLOTH_SLEEP_DIST_M: float = 45.0
+const NPC_CLOTH_NEAR_DIST_M: float = OutfitLOD.NEAR_M
+const NPC_CLOTH_SLEEP_DIST_M: float = OutfitLOD.MID_M
 const ACTOR_SHADOW_CULL_DIST_M: float = 35.0
 const ACTOR_SHADOW_CULL_HYSTERESIS_M: float = 2.0
 const ACTOR_TINY_SHADOW_DIM_M: float = 0.35
@@ -205,6 +206,67 @@ func get_world_seed() -> int:
 	return _world_seed
 
 
+func export_npc_outfits() -> Dictionary:
+	return get_appearance_presenter().export_npc_outfits()
+
+
+func restore_npc_outfits(data: Dictionary) -> bool:
+	var presenter := get_appearance_presenter()
+	var previous: Dictionary = presenter.export_npc_outfits().assignments
+	if not presenter.restore_npc_outfits(data):
+		return false
+	if _npcs.is_empty():
+		return true
+	# F9 also runs in a populated scene. Leave unaffected rigs, interaction
+	# targets, quest progress and simulation nodes in place.
+	var specs: Array = []
+	for npc: Dictionary in _npcs:
+		specs.append(npc._spawn_spec)
+	var identities := presenter.resolve_settlement_identities(specs, _world_seed)
+	var assignments: Dictionary = presenter.export_npc_outfits().assignments
+	var ok := true
+	for npc: Dictionary in _npcs:
+		if previous.get(npc.id) == assignments.get(npc.id):
+			# The character adapter can have already rebound the same outfit
+			# to a fresh rig, invalidating cached cloth and shadow references.
+			if is_instance_valid(npc.avatar_rig) and npc.get("_cached_rig_id") != npc.avatar_rig.get_instance_id():
+				refresh_npc_visual_caches(npc.id)
+			continue
+		var identity: Dictionary = identities[npc.id]
+		var node: Node3D = npc.node
+		OutfitLOD.invalidate(npc)
+		var recolored: Dictionary = previous.get(npc.id, {}).duplicate()
+		recolored["dye_palette_id"] = identity.dye_palette_id
+		if recolored == assignments[npc.id] and presenter.restore_npc_dye(npc.id, identity):
+			npc.appearance_identity = identity
+			npc.visual_signature = node.get_meta("visual_signature", identity.visual_signature)
+			continue
+		if npc.entry_id != identity.race_id or npc.appearance_identity.candidate_index != identity.candidate_index:
+			var replacement := _spawn_npc(npc._hydrator, npc._spawn_spec, {}, identity, true)
+			if replacement.is_empty():
+				ok = false
+				continue
+			replacement.node.transform = node.transform
+			replacement.dialogue_step = npc.dialogue_step
+			replacement.quest_offered = npc.quest_offered
+			node.free()
+			npc.merge(replacement, true)
+			continue
+		var projection := presenter.project_npc_actor(npc.id, node, identity, {"restore_projection": true})
+		npc.appearance_identity = identity
+		npc.avatar_rig = projection.get("avatar_rig")
+		npc.wearable_fitter = projection.get("wearable_fitter")
+		npc.character_assembler = projection.get("assembler")
+		npc.wearable_count = projection.get("mounted_count", 0)
+		npc.outfitted = npc.wearable_count > 0
+		npc.visual_signature = projection.get("visual_signature", "")
+		npc.has_chancellor_surcoat = projection.get("has_chancellor_surcoat", false)
+		if not projection.get("mount_errors", []).is_empty():
+			ok = false
+		_refresh_actor_render_caches(npc)
+	return ok
+
+
 func bind_subsystem_hub(subsystem_hub: Node, sync_existing: bool = true) -> Dictionary:
 	_subsystem_hub = subsystem_hub
 	if _appearance_presenter == null:
@@ -233,6 +295,13 @@ func get_npc_by_id(npc_id: String) -> Dictionary:
 	return {}
 
 
+func refresh_npc_visual_caches(npc_id: String) -> void:
+	var npc := get_npc_by_id(npc_id)
+	if not npc.is_empty():
+		OutfitLOD.invalidate(npc)
+		_refresh_actor_render_caches(npc)
+
+
 func on_npc_equipment_event(
 	npc_id: String,
 	event_type: String,
@@ -247,7 +316,9 @@ func on_npc_equipment_event(
 		npc_rec["outfitted"] = m_cnt >= 1
 		npc_rec["wearable_count"] = m_cnt
 		npc_rec["visual_signature"] = str(summary.get("visual_signature", ""))
+		npc_rec["appearance_identity"] = presenter.get_resolved_identity(npc_id)
 		npc_rec["has_chancellor_surcoat"] = bool(summary.get("has_chancellor_surcoat", false))
+		OutfitLOD.invalidate(npc_rec)
 		_refresh_actor_render_caches(npc_rec)
 	return res
 
@@ -845,6 +916,20 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 
 		var to_player: Vector3 = player_pos - n_node.position
 		var dist_3d: float = to_player.length()
+		var outfit_lod := OutfitLOD.update(npc, dist_3d)
+		if outfit_lod == OutfitLOD.Band.CULLED:
+			continue
+		# Throttle the whole visual update, including the assembler. Keep the
+		# simulation/interaction node live regardless of the visual distance.
+		var step_dt := dt
+		if outfit_lod != OutfitLOD.Band.NEAR and npc._anim_stepped_once:
+			npc._anim_accum += dt
+			var interval := 1.0 / 20.0 if outfit_lod == OutfitLOD.Band.MID else DISTANT_ANIM_STEP_INTERVAL_S
+			if npc._anim_accum < interval:
+				continue
+			step_dt = minf(npc._anim_accum, 0.1)
+			npc._anim_accum = 0.0
+		npc._anim_stepped_once = true
 		var horiz: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
 		var dist: float = horiz.length()
 
@@ -857,51 +942,32 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			alertness = 0.55
 		var curr_yaw: float = n_node.rotation.y
 		if absf(angle_difference(curr_yaw, target_yaw)) > 0.002:
-			n_node.rotation.y = lerp_angle(curr_yaw, target_yaw, clampf(dt * 4.5, 0.0, 1.0))
+			n_node.rotation.y = lerp_angle(curr_yaw, target_yaw, clampf(step_dt * 4.5, 0.0, 1.0))
 
 		var anim: CreatureAnimator = npc.get("animator", null) as CreatureAnimator
 		if anim != null and is_instance_valid(anim):
-			var should_step_anim: bool = true
-			var anim_dt: float = dt
-			if dist_3d > DISTANT_ANIM_THROTTLE_DIST_M and bool(npc.get("_anim_stepped_once", false)):
-				var anim_accum: float = float(npc.get("_anim_accum", 0.0)) + dt
-				var anim_interval: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
-				if anim_accum < anim_interval:
-					npc["_anim_accum"] = anim_accum
-					should_step_anim = false
-				else:
-					npc["_anim_accum"] = 0.0
-					anim_dt = minf(anim_accum, 0.1)
-			else:
-				npc["_anim_accum"] = 0.0
-			if should_step_anim:
-				npc["_anim_stepped_once"] = true
-				anim.set("_base_root_pos", n_node.position)
-				anim.set("_base_root_rot", Vector3(0.0, n_node.rotation.y, 0.0))
-				anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
-				anim.step_animation(anim_dt)
+			anim.set("_base_root_pos", n_node.position)
+			anim.set("_base_root_rot", Vector3(0.0, n_node.rotation.y, 0.0))
+			anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
+			anim.step_animation(step_dt)
+			if outfit_lod == OutfitLOD.Band.NEAR:
 				_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
 
-		# Pass live camera/player distance to NPC ClothRigs and sleep cloth beyond 45m
+		if outfit_lod >= OutfitLOD.Band.FAR:
+			continue
+		# set_camera_distance also releases the previous sleep override.
 		var cloth_rigs_raw: Variant = npc.get("_cloth_rigs", null)
 		if cloth_rigs_raw is Array:
 			for cr_v: Variant in (cloth_rigs_raw as Array):
 				if cr_v is ClothRig and is_instance_valid(cr_v):
 					(cr_v as ClothRig).set_camera_distance(dist_3d)
 
-		if dist_3d <= NPC_CLOTH_SLEEP_DIST_M:
-			var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
-			var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
-			if assembler != null and is_instance_valid(assembler):
-				assembler.step(dt, Vector3.ZERO, wind_vec)
-			elif fitter != null and is_instance_valid(fitter):
-				fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
-		elif cloth_rigs_raw is Array:
-			for cr_v: Variant in (cloth_rigs_raw as Array):
-				if cr_v is ClothRig and is_instance_valid(cr_v):
-					var cr_sleep: ClothRig = cr_v as ClothRig
-					cr_sleep._lod_mode = ClothRig.LOD_SLEEP
-					cr_sleep._is_sleeping = true
+		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
+		var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
+		if assembler != null and is_instance_valid(assembler):
+			assembler.step(step_dt, Vector3.ZERO, wind_vec)
+		elif fitter != null and is_instance_valid(fitter):
+			fitter.step_secondary_motion(step_dt, Vector3.ZERO, wind_vec)
 
 	# 2. Step Option B Creatures & Monsters (emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
 	var fresh_pack_alerts: Dictionary = {}
@@ -1471,7 +1537,8 @@ func _spawn_npc(
 	hydrator: SeedAssetHydrator,
 	spec: Dictionary,
 	hydrated_stats: Dictionary,
-	pre_resolved_identity: Dictionary = {}
+	pre_resolved_identity: Dictionary = {},
+	restore_projection: bool = false
 ) -> Dictionary:
 	var npc_id: String = str(spec.get("stable_npc_id", spec.get("id", "npc_0"))).strip_edges()
 	var presenter: NpcAppearancePresenter = get_appearance_presenter()
@@ -1489,12 +1556,14 @@ func _spawn_npc(
 
 	var profile: Dictionary = NPC_DIALOGUE_PROFILES.get(role, NPC_DIALOGUE_PROFILES["town_guard"]) as Dictionary
 	var is_compact_race: bool = entry_id.contains("dwarf") or entry_id.contains("halfling") or entry_id.contains("gnome")
+	var lateral_scale := clampf(0.5 + float(identity.get("shoulder_permille", 1000)) / 2000.0, 0.85, 1.18)
 	var hres: Dictionary = hydrator.hydrate_asset(
 		entry_id,
 		_npcs_root,
 		xform,
 		{
 			"node_name": npc_id,
+			"visual_scale": Vector3(lateral_scale, float(identity.get("height_scale", 1.0)), lateral_scale),
 			"as_creature": true,
 			"family_id": "dwarf" if entry_id.contains("dwarf") else "human",
 			"archetype": "biped",
@@ -1514,8 +1583,13 @@ func _spawn_npc(
 	if node == null:
 		return {}
 
+	# Hydrator adds the exported visual first, before the animator and physics.
+	# Keep its handle so a fitted body can replace only the rendered geometry.
+	if node.get_child_count() > 0 and node.get_child(0) is Node3D:
+		node.set_meta("npc_exported_visual", node.get_child(0))
+
 	# Project authoritative modular v2 appearance & real layered equipment via NpcAppearancePresenter
-	var proj: Dictionary = presenter.project_npc_actor(npc_id, node, identity)
+	var proj: Dictionary = presenter.project_npc_actor(npc_id, node, identity, {"restore_projection": restore_projection})
 	var avatar_rig_res: AvatarRig = proj.get("avatar_rig", null) as AvatarRig
 	var assembler_res: CharacterAssembler = proj.get("assembler", null) as CharacterAssembler
 	var fitter_res: WearableFitter = proj.get("wearable_fitter", hres.get("wearable_fitter", null)) as WearableFitter
@@ -1544,6 +1618,8 @@ func _spawn_npc(
 
 	var npc_rec: Dictionary = {
 		"id": npc_id,
+		"_spawn_spec": spec.duplicate(true),
+		"_hydrator": hydrator,
 		"entry_id": entry_id,
 		"role": role,
 		"culture_id": str(identity.get("culture_id", "freeport")),
@@ -1765,6 +1841,8 @@ func _refresh_actor_render_caches(actor: Dictionary) -> void:
 	actor["_cloth_rigs"] = cloth_rigs
 	actor["_macro_shadow_meshes"] = macro_meshes
 	actor["_shadow_culled_state"] = -1
+	if is_instance_valid(actor.get("avatar_rig")):
+		actor["_cached_rig_id"] = actor.avatar_rig.get_instance_id()
 
 
 func _is_tiny_or_accessory_shadow_mesh(mi: MeshInstance3D) -> bool:

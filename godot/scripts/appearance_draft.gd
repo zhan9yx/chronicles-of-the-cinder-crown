@@ -19,6 +19,22 @@ signal draft_changed(snapshot: Dictionary)
 signal committed(receipt: Dictionary)
 signal cancelled(restored_recipe: Dictionary)
 
+const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
+const ORIGINS := {"harbor": "自由港水手", "pilgrim": "晨星朝圣者", "caravan": "商队护卫"}
+const VOICES := {"warm": "温润", "bright": "清亮", "deep": "低沉"}
+const SLOTS := {
+	"headwear_hat": "头饰", "face_accessory": "面饰", "upper_outfit": "上衣",
+	"lower_outfit": "下装", "waist_ornament": "腰饰", "cloak_backpiece": "披风", "footwear_shoes": "鞋靴",
+}
+const MIRROR_FIELDS := [
+	"facePresetId", "hairstyleId", "eyebrowId", "beardId", "skinToneHex", "hairColorHex",
+	"eyeIrisHex", "eyebrowColorHex", "beardColorHex", "tattooScarId", "marks", "paletteIds", "paletteChannels",
+]
+const MIRROR_PALETTES := {
+	"paletteIds": ["skin", "hair", "iris", "brow"],
+	"paletteChannels": ["skin_base", "skin_warm", "skin_shadow", "hair_base", "hair_highlight",
+		"iris_dark", "iris_bright", "brow", "beard", "tattoo", "scar"],
+}
 const SCHEMA_VERSION: int = 2
 const CANONICAL_RIG_VERSION: String = "avatar20_face5_v2"
 const MAX_SAFE_SEED_INTEGER: int = 9007199254740991
@@ -247,6 +263,9 @@ var preview_wardrobe: Dictionary = {}
 var _undo_stack: Array[Dictionary] = []
 var _redo_stack: Array[Dictionary] = []
 var _commit_seq: int = 0
+var mirror_mode := false
+var _drag_checkpoint_pending := false
+var _dragging := false
 
 
 func _init() -> void:
@@ -348,6 +367,7 @@ func begin_from_recipe(
 	committed_preview_wardrobe = default_preview.duplicate(true)
 	preview_wardrobe = default_preview.duplicate(true)
 
+	end_slider_edit()
 	_undo_stack.clear()
 	_redo_stack.clear()
 
@@ -421,10 +441,15 @@ func redo() -> Dictionary:
 
 
 func reset_to_default() -> Dictionary:
+	if mirror_mode:
+		return _commit_draft_mutation(get_committed_recipe(), committed_build_id, committed_preview_wardrobe.duplicate(true), "reset", "mirror")
 	var cur_race: String = str(draft_recipe.get("raceId", "c2_rc_race_steppe_nomad_human"))
 	if not _race_profiles.has(cur_race):
 		cur_race = "c2_rc_race_steppe_nomad_human"
 	var fresh: Dictionary = build_default_recipe_for_race(cur_race, actor_id, committed_revision)
+	for key in ["originId", "voiceId"]:
+		if draft_recipe.has(key):
+			fresh[key] = draft_recipe[key]
 	fresh["culturalWardrobeSeed"] = int(draft_recipe.get("culturalWardrobeSeed", fresh.get("culturalWardrobeSeed", 20261221)))
 	var val_res: Dictionary = validate_recipe(fresh)
 	if not bool(val_res.get("ok", false)):
@@ -465,7 +490,9 @@ func cancel() -> Dictionary:
 ## Preview-only wardrobe state is NEVER committed as owned inventory or equipment.
 ## Only updates `committed_recipe` and `committed_revision` when `res.ok == true`.
 func commit(hub: Node, cmd_id: String = "") -> Dictionary:
-	var candidate: Dictionary = _normalize_recipe_dict(draft_recipe)
+	if not mirror_identity_intact():
+		return _reject("mirror_locked", "魔镜只能修改外貌")
+	var candidate: Dictionary = _normalize_recipe_dict(get_commit_recipe())
 	var val_res: Dictionary = validate_recipe(candidate)
 	if not bool(val_res.get("ok", false)):
 		return val_res
@@ -538,6 +565,125 @@ func commit(hub: Node, cmd_id: String = "") -> Dictionary:
 # Validated Fail-Closed Axis Mutators
 # ============================================================================
 
+func begin_slider_edit() -> void:
+	_dragging = true
+	_drag_checkpoint_pending = true
+
+
+func end_slider_edit(_changed: bool = false) -> void:
+	_dragging = false
+	_drag_checkpoint_pending = false
+
+
+func mirror_identity_intact(candidate: Dictionary = {}) -> bool:
+	if not mirror_mode:
+		return true
+	var identity := get_committed_recipe()
+	var proposed := get_draft_recipe() if candidate.is_empty() else candidate.duplicate(true)
+	for key in MIRROR_FIELDS:
+		if MIRROR_PALETTES.has(key):
+			for record: Dictionary in [identity, proposed]:
+				var palette: Variant = record.get(key)
+				if palette != null and not palette is Dictionary:
+					return false
+				if palette is Dictionary:
+					for channel in MIRROR_PALETTES[key]:
+						palette.erase(channel)
+					if not palette.is_empty():
+						continue
+				record.erase(key)
+			continue
+		identity.erase(key)
+		proposed.erase(key)
+	return identity == proposed
+
+
+func set_background(axis: String, value: String) -> Dictionary:
+	if not ((axis == "originId" and ORIGINS.has(value)) or (axis == "voiceId" and VOICES.has(value))):
+		return _reject("invalid_background", "未知出身或声线")
+	var next := get_draft_recipe()
+	next[axis] = value
+	return _commit_draft_mutation(next, draft_build_id, get_preview_wardrobe(), axis, value)
+
+
+func get_studio_wardrobe() -> Dictionary:
+	# Mirror fittings remain outside the saved recipe, including when the last piece is removed.
+	if mirror_mode and preview_wardrobe.has("fitting"):
+		return preview_wardrobe.fitting.duplicate(true)
+	return draft_recipe.get("wardrobe", {}).duplicate(true)
+
+
+func studio_body_profile() -> Dictionary:
+	var body: Dictionary = draft_recipe.bodyProfile.duplicate()
+	body.heightScale = draft_recipe.heightScale
+	return body
+
+
+func get_commit_recipe() -> Dictionary:
+	var result := get_draft_recipe()
+	result.erase("wardrobe")
+	if committed_recipe.has("wardrobe"):
+		result["wardrobe"] = committed_recipe.wardrobe.duplicate(true)
+	return result
+
+
+func set_studio_piece(slot: String, asset_id: String) -> Dictionary:
+	if not SLOTS.has(slot):
+		return _reject("invalid_slot", "未知穿戴位置")
+	var pieces := get_studio_wardrobe()
+	if asset_id.is_empty():
+		pieces.erase(slot)
+	else:
+		pieces[slot] = {"asset_id": asset_id, "primary_dye": "", "secondary_dye": ""}
+		var fit := Wardrobe.validate_outfit(draft_recipe, pieces)
+		if not fit.ok:
+			if fit.reason == "wardrobe_layer_intersection":
+				return _reject(fit.reason, "这件服饰会与已选服饰重叠，请先卸下冲突的部件")
+			return _reject(fit.reason, "这件服饰不适合当前角色")
+	return _change_wardrobe(pieces, slot)
+
+
+func set_studio_dye(slot: String, channel: String, color: String) -> Dictionary:
+	var pieces := get_studio_wardrobe()
+	if not pieces.has(slot) or not channel in ["primary_dye", "secondary_dye"] or (not color.is_empty() and not is_valid_hex_color(color)):
+		return _reject("invalid_dye", "请先选择服饰和有效染色")
+	var fit := Wardrobe.inspect_fit(draft_recipe.raceId, pieces[slot].asset_id, slot, studio_body_profile())
+	if not fit.ok or not fit.dye_channels.values().has(channel):
+		return _reject("unsupported_dye", "这件服饰不支持该染色部位")
+	pieces[slot][channel] = color.to_lower()
+	return _change_wardrobe(pieces, slot)
+
+
+func _change_wardrobe(pieces: Dictionary, slot: String) -> Dictionary:
+	var next := get_draft_recipe()
+	var preview := get_preview_wardrobe()
+	if mirror_mode:
+		preview["fitting"] = pieces
+	else:
+		next["wardrobe"] = pieces
+	return _commit_draft_mutation(next, draft_build_id, preview, "wardrobe", slot)
+
+
+func randomize_cosmetics() -> Dictionary:
+	# A single validated frame makes the entire roll undoable with one click.
+	var next := get_draft_recipe()
+	for key in ["facePresetId", "hairstyleId", "eyebrowId"]:
+		var options: Array = {"facePresetId": _face_presets, "hairstyleId": _hairstyles, "eyebrowId": _eyebrows}[key].keys()
+		options.erase(next.get(key))
+		if not options.is_empty():
+			next[key] = options.pick_random()
+	var skins := get_skin_palettes_for_race()
+	var hairs := get_hair_palettes_for_race()
+	var eyes := get_iris_palettes_for_race()
+	if not skins.is_empty():
+		_apply_skin_palette_to_recipe(next, skins.pick_random())
+	if not hairs.is_empty():
+		_apply_hair_palette_to_recipe(next, hairs.pick_random())
+	if not eyes.is_empty():
+		_apply_iris_palette_to_recipe(next, eyes.pick_random())
+	return _commit_draft_mutation(next, draft_build_id, get_preview_wardrobe(), "random", "cosmetics")
+
+
 func set_race(race_id: String) -> Dictionary:
 	var rid: String = race_id.strip_edges()
 	if not _race_profiles.has(rid):
@@ -589,6 +735,8 @@ func set_race(race_id: String) -> Dictionary:
 	var h_scale: float = float(h_pm) / 1000.0
 	var h_cm: int = clampi(int(round(ref_stature_m * h_scale * 100.0)), HEIGHT_CM_MIN, HEIGHT_CM_MAX)
 
+	if rid != next.get("raceId"):
+		next.erase("wardrobe")
 	next["raceId"] = rid
 	next["rigProfileId"] = rig_pid
 	next["bodyProfile"] = {
@@ -658,6 +806,20 @@ func set_race(race_id: String) -> Dictionary:
 
 	var next_build: String = _infer_build_id_from_recipe(next)
 	return _commit_draft_mutation(next, next_build, preview_wardrobe.duplicate(true), "race", parent_race)
+
+
+func use_fitted_body() -> Dictionary:
+	if mirror_mode:
+		return _reject("mirror_locked", "魔镜不能调整体型")
+	var rid: String = draft_recipe.raceId
+	var profile := Wardrobe.fitted_profile(rid)
+	if profile.is_empty():
+		return _reject("missing_fit", "当前种族没有已验证的试衣体型")
+	var next := get_draft_recipe()
+	next.bodyProfile.merge(profile, true)
+	next.heightScale = 1.0
+	next.heightCm = roundi(float(_race_profiles[rid].referenceBodyM.stature) * 100.0)
+	return _commit_draft_mutation(next, profile.archetype, get_preview_wardrobe(), "body_build", "fitted")
 
 
 func set_body_build(build_id: String) -> Dictionary:
@@ -1723,12 +1885,20 @@ func _commit_draft_mutation(
 	axis_name: String,
 	value_tag: String
 ) -> Dictionary:
+	if mirror_mode and (axis_name in ["race", "body_build", "height_scale", "body_morphs", "originId", "voiceId", "ear_horn"] or next_build_id != committed_build_id or not mirror_identity_intact(next_recipe)):
+		return _reject("mirror_locked", "魔镜只能修改外貌")
 	var norm_next: Dictionary = _normalize_recipe_dict(next_recipe)
+	if axis_name in ["race", "body_build", "height_scale", "body_morphs"] and norm_next.has("wardrobe"):
+		# Retain a fitting across body changes only when its authored fit remains valid.
+		if not Wardrobe.validate_outfit(norm_next, norm_next.wardrobe).ok:
+			norm_next.erase("wardrobe")
 	var val_res: Dictionary = validate_recipe(norm_next)
 	if not bool(val_res.get("ok", false)):
 		return val_res
 
-	_push_undo_checkpoint()
+	if not _dragging or _drag_checkpoint_pending:
+		_push_undo_checkpoint()
+		_drag_checkpoint_pending = false
 	draft_recipe = norm_next
 	draft_build_id = next_build_id
 	preview_wardrobe = next_preview

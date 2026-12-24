@@ -8,6 +8,7 @@
 //! across negative coordinates and `x = 0` / `z = 0`, and zero chunk-boundary seams.
 
 use std::f64::consts::SQRT_2;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 pub mod rock_formation;
 
 use crate::relief::composition_spec::{CompositionSpec, RockFormationSpec};
+use crate::relief::density::DEFAULT_BEDROCK_FLOOR_M;
 use crate::relief::habitat::habitat_community::stable_species_code;
 use crate::relief::site_contract::{BoundsXZ, CanopyPatch, SiteError, validate_canopy_patch};
 use crate::relief::types::{
@@ -22,6 +24,11 @@ use crate::relief::types::{
     ProtectedGeometry, ReliefMaterialId, ReliefSitePlan, RidgeSpline, TaggedProtectedGeometry,
     point_to_polygon_distance_xz, point_to_segment_distance_2d,
 };
+use crate::world_gen::landforms::{
+    LandformError, LandformField, LandformHost, LandformMaterial, LandformProtection,
+    LandformSample, LandformSite, plan_world_landforms,
+};
+use crate::world_gen::{MultiBiomeId, SEA_LEVEL_M, atlas};
 use rock_formation::RockFormationField;
 
 // ---------------------------------------------------------------------------
@@ -502,6 +509,7 @@ pub struct OrographyField {
     ridge_bounds: Vec<[f64; 4]>,
     cliff_bounds: Vec<[f64; 4]>,
     rock_formations: Option<RockFormationField>,
+    landforms: Option<Arc<LandformField>>,
 }
 
 impl OrographyField {
@@ -523,6 +531,7 @@ impl OrographyField {
             ridge_bounds,
             cliff_bounds,
             rock_formations: None,
+            landforms: None,
         }
     }
 
@@ -590,21 +599,96 @@ impl OrographyField {
         self.rock_formations.as_ref()
     }
 
-    /// Fast continuous elevation query (`H'(x, z)` in meters) without computing finite-difference
-    /// slopes. Guaranteed bit-exact identical to `self.sample_macro(x, z).elevation`.
-    #[inline]
-    pub fn sample_elevation_only(&self, x: f64, z: f64) -> f64 {
-        let (sx, sz) = sanitize_xz(x, z);
+    pub(crate) fn attach_world_landforms(
+        mut self,
+        protection: &LandformProtection,
+    ) -> Result<Self, LandformError> {
+        self.landforms = Some(Arc::new(plan_world_landforms(
+            self.seed,
+            atlas::atlas().bounds,
+            protection,
+            &|at| self.survey_landform_site(at),
+        )?));
+        Ok(self)
+    }
+
+    pub fn landforms(&self) -> Option<&LandformField> {
+        self.landforms.as_deref()
+    }
+
+    pub fn landform_at(&self, x: f64, z: f64) -> Option<LandformSample<'_>> {
+        self.landforms()?.sample([x, z])
+    }
+
+    fn survey_landform_site(&self, [x, z]: [f64; 2]) -> Option<LandformSite> {
+        let base = self.eval_base(x, z);
+        if base.explicit_boundary_locked {
+            return None;
+        }
+        if (base.elevation - SEA_LEVEL_M).abs() <= 24.0 {
+            let east = self.eval_base(x + 96.0, z).elevation;
+            let west = self.eval_base(x - 96.0, z).elevation;
+            let north = self.eval_base(x, z - 96.0).elevation;
+            let south = self.eval_base(x, z + 96.0).elevation;
+            let low = east.min(west).min(north).min(south);
+            let high = east.max(west).max(north).max(south);
+            if low < SEA_LEVEL_M - 1.0 && high > SEA_LEVEL_M + 1.0 {
+                return Some(LandformSite {
+                    host: LandformHost::Coast,
+                    yaw_rad: Some((south - north).atan2(east - west).rem_euclid(std::f64::consts::TAU)),
+                });
+            }
+        }
+        if base.elevation <= SEA_LEVEL_M + 3.0 {
+            return None;
+        }
+        let geology = grad_noise_2d(self.seed, x, z, 1100.0, SALT_FAULT_TRACE);
+        let host = if base.elevation >= 170.0 {
+            LandformHost::Alpine
+        } else if base.lithology == LithologyId::Basalt {
+            if base.wetness >= 0.45 {
+                LandformHost::Geothermal
+            } else {
+                LandformHost::Volcanic
+            }
+        } else if base.elevation < 85.0
+            && (atlas::sample(self.seed, x, z).1.biome_weights[MultiBiomeId::MarshFen.code() as usize] >= 0.25
+                || (base.wetness >= 0.60 && geology < -0.22))
+        {
+            LandformHost::Geothermal
+        } else if base.lithology == LithologyId::Limestone && geology > 0.02 {
+            LandformHost::SolubleBedrock
+        } else {
+            LandformHost::Inland
+        };
+        Some(LandformSite::new(host))
+    }
+
+    fn eval_base(&self, x: f64, z: f64) -> CoreEval {
         eval_point_core(
             self.seed,
-            sx,
-            sz,
+            x,
+            z,
             &self.plan,
             Some(&self.ridge_bounds),
             Some(&self.cliff_bounds),
             self.rock_formations.as_ref(),
         )
-        .elevation
+    }
+
+    /// Surveyed base elevation before the optional world landform field is evaluated.
+    pub fn sample_base_elevation(&self, x: f64, z: f64) -> f64 {
+        let (x, z) = sanitize_xz(x, z);
+        self.eval_base(x, z).elevation
+    }
+
+    /// Fast continuous elevation query (`H'(x, z)` in meters) without finite differences.
+    /// This is identical to `self.sample_macro(x, z).elevation`.
+    #[inline]
+    pub fn sample_elevation_only(&self, x: f64, z: f64) -> f64 {
+        let (x, z) = sanitize_xz(x, z);
+        let base = self.eval_base(x, z).elevation;
+        self.landform_at(x, z).map_or(base, |form| world_landform_surface(base, form))
     }
 
     /// Sample full [`MacroSample`] including true multi-scale central-difference slopes
@@ -618,6 +702,7 @@ impl OrographyField {
             Some(&self.ridge_bounds),
             Some(&self.cliff_bounds),
             self.rock_formations.as_ref(),
+            self.landforms(),
         )
     }
 }
@@ -627,6 +712,35 @@ impl MacroField for OrographyField {
     fn sample_macro(&self, x: f64, z: f64) -> MacroSample {
         self.sample_macro_point(x, z)
     }
+
+    fn is_open_sea(&self, x: f64, z: f64, elevation_m: f64) -> bool {
+        elevation_m <= SEA_LEVEL_M
+            && (self.landform_at(x, z).is_none() || self.sample_base_elevation(x, z) <= SEA_LEVEL_M)
+    }
+}
+
+/// Thin skylight rims open onto the same cave floor in the macro ring and the near column.
+pub(super) fn is_landform_skylight(cavity: crate::world_gen::landforms::LandformCavity) -> bool {
+    use super::types::{MIN_ARCH_CLEARANCE_Q, MIN_ARCH_ROOF_THICKNESS_Q};
+    cavity.ceiling_depth_m < MIN_ARCH_ROOF_THICKNESS_Q.to_meters()
+        && cavity.floor_depth_m - cavity.ceiling_depth_m >= MIN_ARCH_CLEARANCE_Q.to_meters()
+}
+
+fn world_landform_surface(base: f64, form: LandformSample<'_>) -> f64 {
+    let mut delta = form.height_delta_m;
+    if let Some(cavity) = form.cavity.filter(|&cavity| is_landform_skylight(cavity)) {
+        delta -= cavity.floor_depth_m.max(0.0);
+    }
+    // Preserve relief without crossing the minimum bearing thickness. Soften the
+    // deepest cuts into that limit without flattening them all to the same level.
+    let cut_room = (base - (DEFAULT_BEDROCK_FLOOR_M + 3.0)).max(0.0);
+    let start = cut_room * 0.65;
+    if delta < -start {
+        let remaining = cut_room - start;
+        let excess = -delta - start;
+        delta = -(start + excess * (remaining / (remaining + excess)));
+    }
+    base + delta
 }
 
 /// Authoritative v0.5.0 macro landform query (`WP-050-D`).
@@ -634,7 +748,7 @@ impl MacroField for OrographyField {
 /// Produces bit-exact identical output to `OrographyField::new(seed, plan.clone()).sample_macro(x, z)`
 /// with zero heap allocations and seamless cross-tile continuity across negative coordinates.
 pub fn sample_macro(seed: u64, x: f64, z: f64, plan: &ReliefSitePlan) -> MacroSample {
-    sample_macro_impl(seed, x, z, plan, None, None, None)
+    sample_macro_impl(seed, x, z, plan, None, None, None, None)
 }
 
 /// Authoritative v0.6.0 macro landform query coupled with a shared [`RockFormationField`].
@@ -649,7 +763,7 @@ pub fn sample_macro_with_rock_formations(
     plan: &ReliefSitePlan,
     rock_formations: Option<&RockFormationField>,
 ) -> MacroSample {
-    sample_macro_impl(seed, x, z, plan, None, None, rock_formations)
+    sample_macro_impl(seed, x, z, plan, None, None, rock_formations, None)
 }
 
 // ---------------------------------------------------------------------------
@@ -1395,105 +1509,33 @@ fn sample_macro_impl(
     ridge_bounds: Option<&[[f64; 4]]>,
     cliff_bounds: Option<&[[f64; 4]]>,
     rock_formations: Option<&RockFormationField>,
+    landforms: Option<&LandformField>,
 ) -> MacroSample {
     let (sx, sz) = sanitize_xz(x, z);
-    let center = eval_point_core(
-        seed,
-        sx,
-        sz,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    );
+    let eval = |x, z| {
+        let mut base = eval_point_core(seed, x, z, plan, ridge_bounds, cliff_bounds, rock_formations);
+        if let Some(form) = landforms.and_then(|field| field.sample([x, z])) {
+            base.elevation = world_landform_surface(base.elevation, form);
+        }
+        base
+    };
+    let center = eval(sx, sz);
 
     // True multi-scale central-difference macro slopes on the final stratified/graded surface:
     // - 2 m scale: (H'(x + 1, z) - H'(x - 1, z)) / 2.0
     // - 6 m scale: (H'(x + 3, z) - H'(x - 3, z)) / 6.0
-    let h_e1 = eval_point_core(
-        seed,
-        sx + 1.0,
-        sz,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_w1 = eval_point_core(
-        seed,
-        sx - 1.0,
-        sz,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_s1 = eval_point_core(
-        seed,
-        sx,
-        sz + 1.0,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_n1 = eval_point_core(
-        seed,
-        sx,
-        sz - 1.0,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
+    let h_e1 = eval(sx + 1.0, sz).elevation;
+    let h_w1 = eval(sx - 1.0, sz).elevation;
+    let h_s1 = eval(sx, sz + 1.0).elevation;
+    let h_n1 = eval(sx, sz - 1.0).elevation;
     let gx_2m = (h_e1 - h_w1) * 0.5;
     let gz_2m = (h_s1 - h_n1) * 0.5;
     let slope_2m = (gx_2m * gx_2m + gz_2m * gz_2m).sqrt() as f32;
 
-    let h_e3 = eval_point_core(
-        seed,
-        sx + 3.0,
-        sz,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_w3 = eval_point_core(
-        seed,
-        sx - 3.0,
-        sz,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_s3 = eval_point_core(
-        seed,
-        sx,
-        sz + 3.0,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
-    let h_n3 = eval_point_core(
-        seed,
-        sx,
-        sz - 3.0,
-        plan,
-        ridge_bounds,
-        cliff_bounds,
-        rock_formations,
-    )
-    .elevation;
+    let h_e3 = eval(sx + 3.0, sz).elevation;
+    let h_w3 = eval(sx - 3.0, sz).elevation;
+    let h_s3 = eval(sx, sz + 3.0).elevation;
+    let h_n3 = eval(sx, sz - 3.0).elevation;
     let gx_6m = (h_e3 - h_w3) / 6.0;
     let gz_6m = (h_s3 - h_n3) / 6.0;
     let slope_6m = (gx_6m * gx_6m + gz_6m * gz_6m).sqrt() as f32;
@@ -1565,7 +1607,21 @@ fn sample_macro_impl(
     } else {
         0.0
     };
-    let wetness = (center.wetness - drain).clamp(0.0, 1.0);
+    let mut wetness = (center.wetness - drain).clamp(0.0, 1.0);
+    if let Some(form) = landforms.and_then(|field| field.sample([sx, sz])) {
+        let (form_lithology, _) = landform_geology(form.material);
+        if form.surface_weight >= 0.5 {
+            lithology = form_lithology;
+        }
+        use crate::world_gen::landforms::LandformFeature::*;
+        let target: f32 = match form.feature {
+            WaveCutPlatform | Reef | Pools => 0.84,
+            Canyon | Tributaries | Sinkholes => 0.60,
+            Caldera | Vents | Ejecta => 0.13,
+            _ => wetness,
+        };
+        wetness += (target - wetness) * form.surface_weight as f32;
+    }
 
     MacroSample {
         elevation: center.elevation,
@@ -1578,6 +1634,22 @@ fn sample_macro_impl(
         slope_6m: if slope_6m.is_finite() { slope_6m } else { 0.0 },
         wetness,
         boundary_mode,
+    }
+}
+
+/// Bind terrain features to the established terrain/collision material channels.
+pub(super) fn landform_geology(material: LandformMaterial) -> (LithologyId, ReliefMaterialId) {
+    use LandformMaterial::*;
+    match material {
+        ImpactBreccia | GlacialBedrock => (LithologyId::Granite, ReliefMaterialId::GRANITE),
+        LithicEjecta | GlacialTill => (LithologyId::Scree, ReliefMaterialId::SCREE),
+        Basalt | Scoria => (LithologyId::Basalt, ReliefMaterialId::BASALT),
+        Alluvium => (LithologyId::Alluvium, ReliefMaterialId::ALLUVIAL_SILT),
+        Sandstone => (LithologyId::Sandstone, ReliefMaterialId::SANDSTONE),
+        Limestone | ReefCarbonate | Travertine | SulfurCrust =>
+            (LithologyId::Limestone, ReliefMaterialId::LIMESTONE),
+        CoastalRock => (LithologyId::CoastalCliff, ReliefMaterialId::WET_ROCK),
+        MarineSediment => (LithologyId::Alluvium, ReliefMaterialId::SAND),
     }
 }
 

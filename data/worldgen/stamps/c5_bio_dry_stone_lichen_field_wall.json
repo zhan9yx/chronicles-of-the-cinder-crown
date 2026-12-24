@@ -314,7 +314,7 @@
     "sourceModule": "src/content/packs/biomes/standalone/w7_wonder_c5_bio_dry_stone_lichen_field_wall.js",
     "sourceSha256": "64b43e82fa3700d4f8928fcc326a265ae701d55606003101abb67dbafd6b82d6",
     "ingestionReviewStatus": "pending_cloud_review",
-    "materialTableSha256": "392e0a4235f0c27e871503829297e25d60b1abfffb173a185fee337df27278fb",
+    "materialTableSha256": "51fd7b0cbaf29150aaeca895f018c9c118529538de6071d694c2812712113394",
     "materials": {
       "ashlar": {
         "key": "ashlar",

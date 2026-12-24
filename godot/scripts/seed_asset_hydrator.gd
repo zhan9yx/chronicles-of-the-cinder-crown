@@ -10,6 +10,7 @@ const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_mani
 const DEFAULT_FULL_CATALOG_REGISTRY_PATH: String = "res://data/full_catalog_registry.json"
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 
 const QUALITY_TIER_LRU_BUDGETS: Dictionary = {
 	"Low": 128,
@@ -59,6 +60,7 @@ const MAX_VISUAL_LOADS := 3
 const MAX_PREPARED_VISUALS := 6
 
 var _asset_reader: SeedAssetReader = SeedAssetReader.new()
+var _world_pool := WorldPool.shared()
 var _catalog_manifest_path: String = DEFAULT_CATALOG_MANIFEST_PATH
 var _catalog_manifest: Dictionary = {}
 var _manifest_loaded: bool = false
@@ -749,7 +751,7 @@ func _register_baked_candidate(entry_id: String, source_name: String, glb_path: 
 		return
 	var reg_by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
 	var reg: Dictionary = reg_by_id.get(entry_id, {}) as Dictionary if reg_by_id.has(entry_id) else {}
-	if str(reg.get("worldBakeRoute", "world_glb")) != "world_glb":
+	if _world_pool.world_mesh_route(entry_id, reg) != WorldPool.WORLD_MESH:
 		return
 	var cat: String = str(reg.get("category", "")).strip_edges().to_lower()
 	if cat.is_empty() or cat == "unknown":
@@ -956,11 +958,32 @@ func _find_nearest_baked_fallback(entry_id: String, reg_entry: Dictionary, opts:
 
 
 func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fallback: bool = true) -> Dictionary:
-	# Check the canonical route before explicit overrides, stale GLBs and category fallbacks.
+	# Check the canonical route before overrides and validate the actual mesh
+	# after resolution. Stale aliases and mislabelled paths cannot switch routes.
 	var registry_entry: Dictionary = _full_registry.get("by_id", {}).get(entry_id, {})
-	var route := str(registry_entry.get("worldBakeRoute", "world_glb"))
-	if route != "world_glb":
-		return {"excluded_route": route, "glb_path": "", "meta_path": "", "source": "excluded"}
+	var route := _world_pool.world_mesh_route(entry_id, registry_entry)
+	if route != WorldPool.WORLD_MESH:
+		return _excluded_asset_paths(route)
+	var resolved := _resolve_world_mesh_paths(entry_id, opts, allow_registry_fallback)
+	var glb_path: String = resolved.get("glb_path", "")
+	var meta_path: String = resolved.get("meta_path", "")
+	route = _world_pool.world_mesh_path_route(glb_path)
+	if route != WorldPool.WORLD_MESH:
+		return _excluded_asset_paths(route)
+	if not meta_path.is_empty():
+		var metadata := _load_meta_json(meta_path)
+		var sidecar_id := str(metadata.get("assetId", metadata.get("entryId", metadata.get("entry_id", metadata.get("id", entry_id)))))
+		route = _world_pool.world_mesh_route(sidecar_id, metadata)
+		if route != WorldPool.WORLD_MESH:
+			return _excluded_asset_paths(route)
+	return resolved
+
+
+func _excluded_asset_paths(route: String) -> Dictionary:
+	return {"excluded_route": route, "glb_path": "", "meta_path": "", "source": "excluded"}
+
+
+func _resolve_world_mesh_paths(entry_id: String, opts: Dictionary, allow_registry_fallback: bool) -> Dictionary:
 	var override_glb: String = str(opts.get("glb_path", "")).strip_edges()
 	var override_meta: String = str(opts.get("meta_path", "")).strip_edges()
 	if not override_glb.is_empty() and _formal_glb_exists(override_glb):
@@ -3500,6 +3523,15 @@ func get_formal_asset_glb_path(entry_id: String, opts: Dictionary = {}) -> Strin
 	if str(resolved.get("source", "fallback")) == "fallback":
 		return ""
 	return str(resolved.get("glb_path", "")).strip_edges()
+
+
+func get_formal_asset_metadata(entry_id: String) -> Dictionary:
+	var clean_id := AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
+	_ensure_manifests_and_registry_loaded(false)
+	var resolved := _resolve_asset_paths(clean_id, {}, false)
+	if str(resolved.get("glb_path", "")).is_empty():
+		return {}
+	return _load_meta_json(str(resolved.get("meta_path", "")))
 
 
 func hydrate_character_v2_part(

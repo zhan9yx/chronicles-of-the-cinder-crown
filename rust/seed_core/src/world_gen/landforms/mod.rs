@@ -25,7 +25,10 @@ pub use catalog::{
     LandformCatalog, LandformFeature, LandformGenerator, LandformRecipe, LANDFORM_CATALOG_VERSION,
 };
 pub use field::{LandformField, LandformTile};
-pub use siting::{LandformHost, LandformPlanner, LandformProtection, LandformSite};
+pub use siting::{
+    LandformHost, LandformPlanner, LandformProtection, LandformSite, WORLD_LANDFORM_VERSION,
+    plan_world_landforms,
+};
 
 pub const MIN_DIAMETER_M: f64 = 30.0;
 pub const MAX_DIAMETER_M: f64 = 1500.0;
@@ -123,7 +126,8 @@ fn instance_id(region: RegionCoord, slot: u8, seed: u64) -> String {
 }
 
 /// Semantic geology produced by the contour, independent of the renderer's palette.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LandformMaterial {
     ImpactBreccia,
     LithicEjecta,
@@ -336,6 +340,13 @@ impl LandformInstance {
 
     pub fn yaw_rad(&self) -> f64 {
         self.data.yaw_rad
+    }
+
+    pub fn intersects_xz(&self, [min_x, min_z, max_x, max_z]: [f64; 4]) -> bool {
+        let [x, z] = self.center_xz_m();
+        let dx = (min_x - x).max(x - max_x).max(0.0);
+        let dz = (min_z - z).max(z - max_z).max(0.0);
+        dx * dx + dz * dz < self.radius_m().powi(2)
     }
 
     pub fn generator(&self) -> LandformGenerator {

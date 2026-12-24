@@ -35,6 +35,7 @@ signal wetness_synced(wetness_01: float, summary: Dictionary)
 const SCHEMA_VERSION: int = 1
 const Armory := preload("res://scripts/seed_armory.gd")
 const ThirdArmory := preload("res://scripts/seed_third_armory.gd")
+const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
 const VALID_SLOTS: Array[String] = ["torso", "cloak", "bracer", "glove"]
 const VALID_GLOVE_STYLES: Array[String] = ["none", "half_finger", "full_leather"]
@@ -1443,6 +1444,7 @@ var _hydrator: SeedAssetHydrator = null
 var _attached: bool = false
 var _syncing_3p: bool = false
 var _syncing_rpg: bool = false
+var _formal_wardrobe_handler: Callable
 var _syncing_weapon: bool = false
 var _environmental_wetness: float = 0.0
 
@@ -1683,8 +1685,33 @@ static func get_garment_spec(item_id: String) -> Dictionary:
 	return (GARMENT_REGISTRY[resolved] as Dictionary).duplicate(true)
 
 
+func set_formal_wardrobe_handler(handler: Callable) -> void:
+	_formal_wardrobe_handler = handler
+
+
+func get_formal_inventory_profile() -> Dictionary:
+	if not _formal_wardrobe_handler.is_valid():
+		return {}
+	return _formal_wardrobe_handler.call({"op": "profile"})
+
+
+func transfer_formal_garment(action: Dictionary) -> Dictionary:
+	if not _formal_wardrobe_handler.is_valid():
+		return {"ok": false, "reason": "missing_formal_wardrobe_handler"}
+	return _formal_wardrobe_handler.call({
+		"op": action.get("kind", ""),
+		"asset_id": action.get("item_id", ""),
+		"host_slot": action.get("slot", ""),
+	})
+
+
 ## Equips a garment by canonical ID, catalog ID, English name, or [I] Inventory Chinese label.
 func equip_garment(item_id: String, slot_override: String = "", emit_toast: bool = true) -> Dictionary:
+	var asset_id := item_id.strip_edges()
+	if Wardrobe.has_item(asset_id):
+		var slot_names := {"head": "headwear_hat", "torso": "upper_outfit", "legs": "lower_outfit",
+			"boots": "footwear_shoes", "cloak": "cloak_backpiece"}
+		return transfer_formal_garment({"kind": "equip", "item_id": asset_id, "slot": slot_names.get(slot_override, slot_override)})
 	var resolved_id: String = _resolve_garment_id_instance(item_id, slot_override)
 	if resolved_id.is_empty():
 		return {"ok": false, "reason": "unknown_garment", "requested": item_id}
@@ -4818,6 +4845,9 @@ func _seed_initial_slots_from_rpg() -> void:
 
 
 func _on_hud_equipment_changed(slot_name: String, item_id: String) -> void:
+	if Wardrobe.has_item(item_id):
+		equip_garment(item_id, slot_name, false)
+		return
 	var norm_slot: String = _normalize_wardrobe_slot(slot_name)
 	if norm_slot.is_empty():
 		return
@@ -5008,7 +5038,7 @@ func _ensure_garment_registered_for_slot(
 
 func _register_dynamic_garment_descriptor(garment_id: String, desc: Dictionary, forced_slot: String = "") -> String:
 	var clean: String = garment_id.strip_edges()
-	if clean.is_empty():
+	if clean.is_empty() or Wardrobe.has_item(clean):
 		return ""
 	var slot: String = forced_slot
 	if slot.is_empty():

@@ -2914,12 +2914,33 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 			item["assigned"] = LOD_2
 			used_tris += delta
 
-	# Pass 2b: Upgrade <= 18 m Hero Trees, Boulders, and Saplings (desired <= LOD1) -> LOD1.
+	# A longer lens also promotes distant proxies. Prioritize the magnified
+	# foreground before those LOD2 upgrades consume the fixed triangle budget.
+	var normal_fy := _compute_focal_length_px(DEFAULT_CAMERA_FOV_DEG, DEFAULT_VIEWPORT_HEIGHT_PX)
+	var detail_radius := clampf(LOD_NEAR_DETAIL_DIST_M * fy / normal_fy,
+		LOD_NEAR_DETAIL_DIST_M, CANOPY_BAND_MID_MAX_M)
+	# When zoomed, reserve visible foreground understory before spending the
+	# remaining budget on distant crowns. Hero trees and nearby LOD2 coverage
+	# were already protected above. The normal-lens ordering stays unchanged.
+	if detail_radius > LOD_NEAR_DETAIL_DIST_M:
+		for understory: Array[Dictionary] in [shrub_items, wildflower_items]:
+			for item: Dictionary in understory:
+				if float(item["dist"]) > detail_radius:
+					break
+				if int(item["desired"]) > LOD_1:
+					continue
+				var cur_l: int = int(item["assigned"])
+				var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
+				if used_tris + delta <= non_grass_ceiling:
+					item["assigned"] = LOD_1
+					used_tris += delta
+
+	# Pass 2b: Upgrade foreground trees, boulders and saplings to LOD1.
 	for phase_b: int in range(2):
 		if job != null and not (await job.checkpoint()):
 			return
 		for item: Dictionary in primary_items:
-			if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+			if float(item["dist"]) > detail_radius or int(item["desired"]) > LOD_1:
 				continue
 			var lyr: int = int(item["layer"])
 			var is_hero: bool = (lyr == LAYER_CANOPY_TREE or lyr == LAYER_BOULDER)
@@ -2962,9 +2983,9 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 			item["assigned"] = LOD_1
 			used_tris += delta
 
-	# Pass 2e: Upgrade mid-near CanopyTrees, Boulders, and Saplings (> 18 m, desired <= LOD1) from LOD2 -> LOD1.
+	# Pass 2e: Upgrade remaining eligible trees, boulders and saplings to LOD1.
 	for item: Dictionary in primary_items:
-		if float(item["dist"]) <= LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+		if float(item["dist"]) <= detail_radius or int(item["desired"]) > LOD_1:
 			continue
 		var cur_l: int = int(item["assigned"])
 		if cur_l >= 0 and cur_l <= LOD_1:
@@ -3051,6 +3072,14 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 	if job != null and not (await job.checkpoint()):
 		return
 	for item: Dictionary in wildflower_items:
+		if int(item["assigned"]) == LOD_1:
+			# Already counted in the magnified foreground. Charge only the
+			# difference when the full flower mesh fits.
+			var extra: int = int(item["t0"]) - int(item["t1"])
+			if int(item["desired"]) == LOD_0 and used_tris + extra <= tier_budget:
+				item["assigned"] = LOD_0
+				used_tris += extra
+			continue
 		var des_l: int = int(item["desired"])
 		var chosen_l: int = -1
 		if des_l <= LOD_2:
@@ -4055,6 +4084,8 @@ func _extract_species_dominant_albedo(parts: Array, species_id: String) -> Dicti
 func _sample_wildflower_albedo(parts: Array, fallback_color: Color) -> Color:
 	var total := Vector3.ZERO
 	var samples: int = 0
+	var petals := Vector3.ZERO
+	var petal_samples := 0
 	for part: Dictionary in parts:
 		var mesh: Mesh = part["mesh"]
 		var local_bounds: AABB = mesh.get_aabb()
@@ -4090,8 +4121,17 @@ func _sample_wildflower_albedo(parts: Array, fallback_color: Color) -> Color:
 					continue
 				total += Vector3(c.r, c.g, c.b)
 				samples += 1
+				# Tall leaves often outnumber blossoms even at crown height.
+				# Prefer lit, non-leaf samples of any hue. Keep the crown mean
+				# for green blooms or sparse atlases with no distinct accent.
+				if maxf(c.r, c.b) >= 0.4 and c.g <= maxf(c.r, c.b) + 0.03:
+					petals += Vector3(c.r, c.g, c.b)
+					petal_samples += 1
 	if samples == 0:
 		return fallback_color
+	if petal_samples >= maxi(3, ceili(samples * 0.06)):
+		var tint := petals / float(petal_samples)
+		return Color(tint.x, tint.y, tint.z, 1.0)
 	var avg: Vector3 = total / float(samples)
 	return Color(avg.x, avg.y, avg.z, 1.0)
 

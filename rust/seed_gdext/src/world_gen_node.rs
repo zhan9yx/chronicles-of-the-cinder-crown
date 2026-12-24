@@ -32,7 +32,8 @@ use seed_core::relief::site_contract::{
 use seed_core::relief::streets::waterfront::{
     ShorelineSpec, SolvedWaterfront, WaterDomain, WaterDomainCellState, solve_waterfront,
 };
-use seed_core::relief::types::{ColumnTile, SurfaceHit, SurfaceQuery};
+use seed_core::relief::types::{ColumnTile, MacroField, SurfaceHit, SurfaceQuery};
+use seed_core::relief::watershed::REFERENCE_CELL_AREA_M2;
 use seed_core::relief::{
     MeshPacket, Q, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
     meters_to_q, q_to_meters,
@@ -40,6 +41,7 @@ use seed_core::relief::{
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
 use seed_core::world_gen::atlas::{self, Influence};
+use seed_core::world_gen::landforms::WORLD_LANDFORM_VERSION;
 use seed_core::world_gen::{
     BiomeKind, CapitalGradingField, CapitalTerraceMask, MultiBiomeId, MultiNoiseSample, TerrainEditStamp,
     WATER_LEVEL_Y, WorldGen, evaluate_multi_noise_terrain, hash_2d_u32, sample_graded_chunk_grid,
@@ -92,6 +94,12 @@ impl INode for SeedWorldGenNode {
             composition_bounds_xz: None,
             refinement_focus_xyz: None,
         }
+    }
+}
+
+impl SeedWorldGenNode {
+    pub(crate) fn surface_patch_pipeline(&self) -> Option<Arc<ReliefWorldPipeline>> {
+        self.relief_v5.as_ref().map(|rt| Arc::clone(&rt.pipeline))
     }
 }
 
@@ -1456,7 +1464,8 @@ impl SeedWorldGenNode {
             }
         };
 
-        let pipeline = match ReliefWorldPipeline::new(seed as u64, plan) {
+        let landforms_r6 = dict_bool(&options, "landforms_r6").unwrap_or(false);
+        let pipeline = match ReliefWorldPipeline::new_with_world_landforms(seed as u64, plan, landforms_r6) {
             Ok(p) => Arc::new(p),
             Err(err) => {
                 out.set("ok", false);
@@ -1476,6 +1485,7 @@ impl SeedWorldGenNode {
         let rev = pipeline.revision();
         let summary = pipeline.city_solution_summary();
         let region_id = pipeline.plan().region_id.clone();
+        let legacy_terrain_plan_digest = digest_to_hex(&pipeline.legacy_terrain_plan_digest());
 
         self.relief_v5 = Some(ReliefV5Runtime {
             pipeline,
@@ -1492,6 +1502,8 @@ impl SeedWorldGenNode {
         out.set("error", "");
         out.set("seed", seed);
         out.set("region_id", &GString::from(region_id.as_str()));
+        out.set("landforms_r6", landforms_r6);
+        out.set("legacy_terrain_plan_digest", &GString::from(legacy_terrain_plan_digest.as_str()));
         out.set("worker_threads", worker_threads as i32);
         out.set("configure_ms", configure_ms);
         out.set("revision", &revision_to_dict(rev, 0));
@@ -1503,6 +1515,104 @@ impl SeedWorldGenNode {
     #[func]
     pub fn is_relief_v5_configured(&self) -> bool {
         self.relief_v5.is_some()
+    }
+
+    /// Return the surveyed footprints that intersect a world-space X/Z rectangle.
+    #[func]
+    pub fn get_landforms_r6(&self, bounds_xz: Rect2) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        out.set("ok", false);
+        let Some(rt) = self.relief_v5.as_ref() else { return out };
+        let Some(landforms) = rt.pipeline.field().landforms() else { return out };
+        let min = bounds_xz.position;
+        let max = min + bounds_xz.size;
+        if !min.is_finite() || !max.is_finite() || min.x >= max.x || min.y >= max.y {
+            return out;
+        }
+        let bounds = [f64::from(min.x), f64::from(min.y), f64::from(max.x), f64::from(max.y)];
+        let mut records = VarArray::new();
+        for form in landforms.instances().iter().filter(|form| form.intersects_xz(bounds)) {
+            let mut record = VarDictionary::new();
+            let [x, z] = form.center_xz_m();
+            record.set("id", &GString::from(form.id()));
+            record.set("generator", &GString::from(form.generator().id_str()));
+            record.set("center_xz", Vector2::new(x as f32, z as f32));
+            record.set("diameter_m", form.diameter_m());
+            record.set("yaw_rad", form.yaw_rad());
+            records.push(&record.to_variant());
+        }
+        out.set("ok", true);
+        out.set("version", i64::from(WORLD_LANDFORM_VERSION));
+        out.set("instances", &records);
+        out
+    }
+
+    /// Lightweight continuous orography query shared by the near terrain and the Rust horizon.
+    #[func]
+    pub fn sample_relief_terrain_r6(&self, x: f64, z: f64) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        out.set("ok", false);
+        if !x.is_finite() || !z.is_finite() {
+            return out;
+        }
+        let Some(rt) = self.relief_v5.as_ref() else { return out };
+        let field = rt.pipeline.field();
+        let sample = field.sample_macro(x, z);
+        let form = field.landform_at(x, z);
+        out.set("ok", true);
+        out.set("landforms_enabled", field.landforms().is_some());
+        out.set("present", form.is_some());
+        out.set("height_m", sample.elevation);
+        out.set("lithology", i32::from(sample.lithology.as_u8()));
+        out.set("wetness", sample.wetness);
+        out.set("is_open_sea", field.is_open_sea(x, z, sample.elevation));
+        if let Some(form) = form {
+            let base = field.sample_base_elevation(x, z);
+            out.set("base_height_m", base);
+            out.set("height_delta_m", sample.elevation - base);
+            out.set("instance_id", &GString::from(form.instance_id));
+            out.set("generator", &GString::from(form.feature.generator().id_str()));
+            if let Ok(Value::String(feature)) = serde_json::to_value(form.feature) {
+                out.set("feature", &GString::from(feature.as_str()));
+            }
+            if let Ok(Value::String(material)) = serde_json::to_value(form.material) {
+                out.set("material", &GString::from(material.as_str()));
+            }
+            out.set("material_profile", &GString::from(form.material_profile));
+            out.set("ecology_profile", &GString::from(form.ecology_profile));
+            out.set("surface_weight", form.surface_weight);
+            if let Some(cavity) = form.cavity {
+                out.set("cave_ceiling_depth_m", cavity.ceiling_depth_m);
+                out.set("cave_floor_depth_m", cavity.floor_depth_m);
+            }
+        }
+        out
+    }
+
+    /// Read the landform and the actual solved basin cell at the same world point.
+    #[func]
+    pub fn sample_landform_r6(&self, x: f64, z: f64) -> VarDictionary {
+        let mut out = self.sample_relief_terrain_r6(x, z);
+        let Some(rt) = self.relief_v5.as_ref() else { return out };
+        // Avoid allocating a distant basin for invalid debug/probe coordinates.
+        let [min_x, min_z, max_x, max_z] = atlas::atlas().bounds;
+        if !(min_x..=max_x).contains(&x) || !(min_z..=max_z).contains(&z) {
+            return out;
+        }
+        let watershed = rt.pipeline.macro_watershed_for_world(x, z);
+        if let Some(sample) = watershed.sample_world(x, z) {
+            let cs = f64::from(watershed.tile.cell_size_m);
+            let center = |v: f64| ((v / cs).floor() + 0.5) * cs;
+            out.set("watershed_xz", Vector2::new(center(x) as f32, center(z) as f32));
+            out.set("watershed_height_m", sample.raw_elevation_m);
+            out.set("watershed_filled_height_m", sample.filled_elevation_m);
+            out.set("watershed_carved_height_m", sample.carved_elevation_m);
+            out.set("channel_depth_m", sample.cell.channel_depth_m);
+            out.set("watershed_wetness", sample.cell.wetness);
+            out.set("flow_direction", i32::from(sample.cell.flow_dir));
+            out.set("upstream_area_m2", f64::from(sample.cell.flow_accum) * REFERENCE_CELL_AREA_M2);
+        }
+        out
     }
 
     /// Use the same arch, sea cave and overhang envelopes for streaming and
@@ -1524,6 +1634,7 @@ impl SeedWorldGenNode {
         };
         let mut d = revision_to_dict(rt.pipeline.revision(), rt.dropped_stale_count);
         d.set("configured", true);
+        d.set("landforms_r6", rt.pipeline.field().landforms().is_some());
         d.set("edit_count", rt.pipeline.edit_count() as i64);
         d
     }
@@ -2245,6 +2356,8 @@ impl SeedWorldGenNode {
         // `options["relief_plan_json"]` or the embedded canonical capital relief plan if absent.
         let force_reconfigure = dict_bool(&options, "reconfigure_relief").unwrap_or(false);
         let custom_relief_json = dict_string(&options, "relief_plan_json");
+        let current_landforms = self.relief_v5.as_ref().is_some_and(|rt| rt.pipeline.field().landforms().is_some());
+        let landforms_r6 = dict_bool(&options, "landforms_r6").unwrap_or(current_landforms);
         if self.relief_v5.is_none() || force_reconfigure || custom_relief_json.is_some() {
             let boot_seed = site_opts
                 .seed_override
@@ -2270,7 +2383,7 @@ impl SeedWorldGenNode {
                     );
                 }
             };
-            let pipeline = match ReliefWorldPipeline::new(boot_seed, relief_plan) {
+            let pipeline = match ReliefWorldPipeline::new_with_world_landforms(boot_seed, relief_plan, landforms_r6) {
                 Ok(p) => Arc::new(p),
                 Err(err) => {
                     return v7_error_dict(
@@ -2294,6 +2407,8 @@ impl SeedWorldGenNode {
                 refinement_lookahead: VecDeque::new(),
                 dropped_stale_count: 0,
             });
+        } else if landforms_r6 != current_landforms {
+            return v7_error_dict("landform_mode_mismatch", "landforms_r6 differs from the configured relief world", None);
         }
 
         let pipeline = match self.relief_v5.as_ref() {

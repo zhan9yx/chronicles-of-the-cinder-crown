@@ -3,6 +3,7 @@ extends Node3D
 ## Stream the atlas and its planted countryside. Surveyed positions and
 ## bearing probes use world coordinates independently of graphics quality.
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
+const Expansion = preload("res://scripts/seed_city_expansion.gd")
 const Ecotone = preload("res://scripts/seed_ecotone_stream.gd")
 const Round5Habitat = preload("res://scripts/seed_round5_habitat.gd")
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
@@ -108,7 +109,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 		if site.id != PILOT:
 			plantings.append_array(Plan.farm_plantings(site, _sections, _seed_value))
 	_ecotone.configure(self, _atlas, _seed_value, _hydrator, _ground, _outside,
-		_ecology_blocked, climate, plantings, _round5_catalog.get("entries", {}))
+		_ecology_blocked, climate, plantings)
 	for site: Dictionary in _atlas.get("sites", []):
 		if site.id == PILOT:
 			continue
@@ -124,6 +125,8 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 		for lot: Dictionary in lots:
 			var kind := "building" if lot.role in BUILDINGS else "town_lot"
 			_reserve_lot("%s/%d" % [site.id, lot.sequence], kind, lot)
+		if site.id == "town_caravan_crossing":
+			_expand_trade_frontage(site, lots)
 		if has_baked_ecology():
 			var center := Vector2(site.x, site.z)
 			var yaw := -Plan.settlement_axis(center, _sections).angle()
@@ -139,6 +142,50 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_road_material.set_shader_parameter("road_cross_section", true)
 	terrain_exclusions_changed.emit("regional_atlas", _terrain_exclusions)
 	set_process(false)
+
+
+func _expand_trade_frontage(site: Dictionary, lots: Array) -> void:
+	var expansion := Expansion.new(_hydrator)
+	var center := Vector2(site.x, site.z)
+	var angle := Plan.settlement_axis(center, _sections).angle()
+	var lanes := Plan.town_approaches(lots, _sections, BUILDINGS)
+	var signs := lots.filter(func(lot: Dictionary) -> bool: return lot.role == "sign")
+	var added := 0
+	for slot: Dictionary in Expansion.frontage(site.id):
+		if added >= Expansion.BUDGETS[site.id]:
+			break
+		var item := expansion.select(site.id, slot.id, slot.kind_index, _seed_value)
+		if item.is_empty():
+			continue
+		var point: Vector2 = center + slot.offset.rotated(angle)
+		if item.role == "sign" and signs.any(func(other: Dictionary) -> bool: return point.distance_to(other.point) < 16.0):
+			continue
+		if not Plan.clears_town_approaches(point, item.radius, lanes) \
+				or not Plan.is_clear(point, item.radius, _clearings, []) \
+				or not _trade_frontage_clear(point, item.radius):
+			continue
+		var lot := {"entry": item.entry, "role": item.role, "point": point, "yaw": slot.yaw - angle,
+			"round6_slot": slot.id, "min_y": item.min_y, "max_slope": item.max_slope,
+			"approaches": lanes, "sequence": lots.size()}
+		_reserve_lot(slot.id, "town_lot", lot)
+		if lot.has("reservation_id"):
+			lots.append(lot)
+			if item.role == "sign":
+				signs.append(lot)
+			added += 1
+
+
+func _trade_frontage_clear(point: Vector2, radius: float, own_id: String = "") -> bool:
+	var cell := _grid(point)
+	for z in range(cell.y - 1, cell.y + 2):
+		for x in range(cell.x - 1, cell.x + 2):
+			for record: Dictionary in _exclusion_cells.get(Vector2i(x, z), []):
+				if not own_id.is_empty() and record.id == own_id:
+					continue
+				var apron := 1.5 if record.kind == "building" else 0.5
+				if Plan.hits_footprint(point, radius + apron, record):
+					return false
+	return true
 
 
 func _grid(p: Vector2) -> Vector2i:
@@ -535,7 +582,7 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 				return -INF
 			if crossing:
 				crossing_probes.append(g)
-			elif not Plan.dry_site(g, 9.0 if building else 36.0, 0.5 if building else 0.06):
+			elif not Plan.dry_site(g, job.get("max_slope", 9.0 if building else 36.0), 0.5 if building else 0.06):
 				return NAN
 			else:
 				heights.append(g.height_m)
@@ -549,6 +596,12 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 		if heights[8] - heights[0] > (0.34 if building else clampf(radius * 0.4, 0.22, 1.35)):
 			return NAN
 		footing = heights[4]
+		if job.has("round6_slot"):
+			# A candidate must seat on all nine probes, including on revalidation.
+			job.support_gap_m = heights[8] - heights[0]
+			if job.support_gap_m > Expansion.MAX_GAP_M:
+				return NAN
+			footing = heights[0]
 	for previous: Dictionary in group.footprints:
 		if previous.box.intersects(box) and not Geometry2D.intersect_polygons(previous.polygon, footprint).is_empty():
 			return NAN
@@ -649,9 +702,10 @@ func _try_capital_lot(lot: Dictionary, point: Vector2, rect: Rect2, occupied: Ar
 func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Callable) -> float:
 	var id := str(job.get("reservation_id", ""))
 	# Garden edging spans multiple planters and can use the same short footing search.
-	var max_footprint_m := 3.5 if job.role == "garden" else 1.45
+	var frontage := job.has("round6_slot")
+	var max_footprint_m := 3.5 if job.role == "garden" or frontage else 1.45
 	if id.is_empty() or _surveyed_footings.has(id) or rect.size.length() > max_footprint_m \
-			or job.role not in ["lamp", "farm", "garden", "marker", "road_lantern"]:
+			or (not frontage and job.role not in ["lamp", "farm", "garden", "marker", "road_lantern"]):
 		return NAN
 	var original: Vector2 = job.point
 	var original_ground: Dictionary = sample_ground.call(original.x, original.y)
@@ -664,6 +718,11 @@ func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sampl
 	for step in range(1, 5):
 		for direction: int in [0, -1, 1, -2, 2, -3, 3, 4]:
 			job.point = original + back.rotated(direction * PI / 4.0) * (0.3 * step)
+			# Only the initial survey can move a stall within its bay. Retain
+			# the doorway apron and every other lot's clearance during the search.
+			if frontage and (not Plan.clears_town_approaches(job.point, extent.x, job.approaches) \
+					or not _trade_frontage_clear(job.point, extent.x, id)):
+				continue
 			var first := _grid(job.point - extent)
 			var last := _grid(job.point + extent)
 			var polygon := Plan.rotated_rect(rect, job.point, job.yaw)
@@ -717,12 +776,14 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 			group.crossings_without_bearing += 1
 		else:
 			group.rejected += 1
+			job.rejection = {"id": job.entry, "role": job.role, "point": job.point}
 		return true
+	job.erase("rejection")
 	var reservation_id := str(job.get("reservation_id", ""))
 	if not reservation_id.is_empty():
 		_surveyed_footings[reservation_id] = job.point
 	var round5_entry: Dictionary = _round5_catalog.get("entries", {}).get(job.entry, {})
-	var point := Vector3(job.point.x, y - float(round5_entry.get("minY", 0.0)), job.point.y)
+	var point := Vector3(job.point.x, y - float(job.get("min_y", round5_entry.get("minY", 0.0))), job.point.y)
 	if is_instance_valid(job.node):
 		if not job.node.position.is_equal_approx(point):
 			job.node.position = point
@@ -731,15 +792,18 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 	var transform_m := Transform3D(Basis(Vector3.UP, job.yaw), point)
 	var creature: bool = job.role == "pasture" or job.entry in ["c4_wildlife_deer", "c2_fauna_forest_sika_deer"]
 	var res: Dictionary = _hydrator.call("hydrate_asset", job.entry, group.root, transform_m, {
-		"node_name": "%s_%d" % [job.role, group.assets], "collision": building or job.role == "farm",
+		"node_name": job.get("round6_slot", "%s_%d" % [job.role, group.assets]),
+		"collision": building or job.role == "farm" or job.has("round6_slot"),
 		"as_creature": creature, "forbid_temp_fallback": true, "allow_registry_fallback": false})
 	var node := res.get("node") as Node3D
-	if node == null or not res.get("ok", false):
+	if node == null or not res.get("ok", false) or (job.has("round6_slot") and res.get("hydrated_from") != "catalog"):
 		if is_instance_valid(node):
 			node.free()
 		_missing[job.entry] = true
 		return true
 	node.set_meta("regional_role", job.role)
+	if job.has("round6_slot"):
+		node.set_meta("round6_slot", job.round6_slot)
 	node.set_meta("regional_building", building)
 	if job.role == "crossing":
 		# The aggregate prop collider would fill the channel and block the deck.
@@ -955,6 +1019,7 @@ func status() -> Dictionary:
 	var roads := 0
 	var scenes := 0
 	var rejected := 0
+	var rejected_lots := []
 	var crossings_without_bearing := 0
 	for key: String in _groups:
 		var group: Dictionary = _groups[key]
@@ -967,9 +1032,13 @@ func status() -> Dictionary:
 		assets += group.assets
 		buildings += group.buildings
 		rejected += group.rejected
+		if group.rejected > 0:
+			for job: Dictionary in group.jobs:
+				if job.has("rejection"):
+					rejected_lots.append(job.rejection)
 		crossings_without_bearing += group.crossings_without_bearing
 	return {"site_ids": sites, "active_buildings": buildings, "active_assets": assets,
 		"road_sections": roads, "river_sections": _water.size(), "wild_scenes": scenes, "groups": _groups.size(),
-		"pending": _queue.size() + _wild_cells.size(), "rejected": rejected,
+		"pending": _queue.size() + _wild_cells.size(), "rejected": rejected, "rejected_lots": rejected_lots,
 		"crossings_without_bearing": crossings_without_bearing, "missing": _missing.keys(),
 		"round5_catalog_missing": _round5_catalog.get("missing", PackedStringArray()), "ecology": _ecotone.status()}

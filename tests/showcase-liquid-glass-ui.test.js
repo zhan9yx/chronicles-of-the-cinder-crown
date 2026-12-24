@@ -38,6 +38,7 @@ import {
 import { attachLivingEyeController } from '../src/dev/showcase/Turn24ShowcaseExtensions.js';
 import { packSources, readDescriptor } from '../src/core/asset_runtime/PackSources.js';
 import { validateTextHygiene } from '../src/contracts/validators.js';
+import { readGalleryWorldTags } from '../scripts/build/gallery-world-tags.mjs';
 import { scanSourceForCopyAndIp } from '../scripts/engineering/check-copy-and-ip.mjs';
 import {
   preservePagesArtifacts,
@@ -63,6 +64,9 @@ test('Apple Liquid Glass HTML & CSS preserve all legacy IDs, simplify layout, an
   assert.ok(html.includes('id="quick-light-group"'));
   assert.ok(html.includes('id="btn-dock-reset"'));
   assert.ok(html.includes('id="btn-dock-annotate"'));
+  assert.ok(html.includes('id="world-category-filter"'));
+  assert.ok(html.includes('id="world-role-filter"'));
+  assert.ok(html.includes('id="world-scale-filter"'));
 
   // All 6 player-facing category pills present
   for (const cat of SHOWCASE_TOP_CATEGORIES) {
@@ -76,7 +80,6 @@ test('Apple Liquid Glass HTML & CSS preserve all legacy IDs, simplify layout, an
   for (const id of [
     'id="capability-select"',
     'id="pack-select"',
-    'id="btn-filter-dual-variant"',
     'id="btn-audit12"',
     'id="craft-filter-bar"',
     'id="domain-chips"',
@@ -90,9 +93,10 @@ test('Apple Liquid Glass HTML & CSS preserve all legacy IDs, simplify layout, an
     assert.ok(pos > sheetStart, `${id} must sit cleanly inside #gallery-control-sheet popover`);
   }
 
-  // Dual-variant pill uses clean player wording only
-  assert.ok(html.includes('>主风格<'));
-  assert.ok(html.includes('>风格变体<'));
+  // The single-version policy removes the variant toggle from the UI.
+  assert.ok(!html.includes('id="btn-filter-dual-variant"'));
+  assert.ok(!html.includes('>主风格<'));
+  assert.ok(!html.includes('>风格变体<'));
 
   // Zero forbidden version/wave/internal prefixes in visible body copy
   const body = html.slice(html.indexOf('<body'), html.indexOf('</body>'));
@@ -136,12 +140,13 @@ test('Apple Liquid Glass HTML & CSS preserve all legacy IDs, simplify layout, an
   }
 });
 
-test('6-category taxonomy classifies 100% of all 109 enabled packs cleanly without mutating underlying categories', async () => {
+test('gallery shortcuts use controlled tags for all enabled packs without mutating underlying categories', async () => {
   assert.deepEqual([...SHOWCASE_TOP_CATEGORY_IDS], ['all', 'buildings', 'characters', 'props', 'gear', 'nature']);
   assert.equal(parseViewerUrlParams('?category=buildings').category, 'buildings');
   assert.equal(parseViewerUrlParams('?category=unknown').category, null);
 
   const counts = { buildings: 0, characters: 0, props: 0, gear: 0, nature: 0 };
+  const worldTagsById = readGalleryWorldTags(REPO_ROOT);
   const sampleItems = [];
   let total = 0;
 
@@ -149,7 +154,8 @@ test('6-category taxonomy classifies 100% of all 109 enabled packs cleanly witho
     const pack = await readDescriptor(rec);
     for (const entry of pack.entries) {
       total += 1;
-      const item = { entry, domain: rec.domain, packId: rec.packId };
+      const item = { entry, worldTags: worldTagsById.get(entry.id), domain: rec.domain, packId: rec.packId };
+      assert.ok(item.worldTags, `Missing controlled tags for ${entry.id}`);
       const top = classifyTopCategory(item);
       assert.ok(Object.prototype.hasOwnProperty.call(counts, top), `Unexpected top category "${top}" for ${entry.id}`);
       counts[top] += 1;
@@ -162,16 +168,18 @@ test('6-category taxonomy classifies 100% of all 109 enabled packs cleanly witho
     }
   }
 
-  assert.ok(total >= 2800, `Expected full 2,800+ catalog, got ${total}`);
+  assert.equal(total, worldTagsById.size);
   for (const [key, count] of Object.entries(counts)) {
     assert.ok(count >= 100, `Expected substantial assets in top category "${key}", got ${count}`);
   }
 
-  // Hero avatar exemplars classify cleanly into characters
+  // The character shortcut includes the explicitly tagged calibration prop.
   const heroHead = sampleItems.find((x) => x.entry.id === 'hero_head_standard');
   assert.ok(heroHead);
   assert.equal(classifyTopCategory(heroHead), 'characters');
-  assert.equal(getCleanAssetTag(heroHead), '角色');
+  assert.equal(heroHead.worldTags.showcaseGroup, 'prop/calibration');
+  assert.equal(getCleanAssetTag(heroHead), '道具');
+  assert.equal(classifyTopCategory({ ...heroHead, worldTags: null }), null);
   assert.equal(matchesTopCategory(heroHead, 'characters'), true);
   assert.equal(matchesTopCategory(heroHead, 'buildings'), false);
 

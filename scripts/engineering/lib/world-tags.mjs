@@ -1,9 +1,14 @@
 // Deterministic, data-only world tag projection. Never infer scale from mesh size or an ID.
 import { isDeepStrictEqual } from 'node:util';
-import dictionary from '../../../data/asset_standards/world_tag_dictionary.v1.json' with { type: 'json' };
 import schema from '../../../data/asset_standards/world_integration.v1.schema.json' with { type: 'json' };
 import aliasTable from '../../../data/asset_standards/asset_id_aliases.v1.json' with { type: 'json' };
 import rules from '../../../godot/data/full_catalog_biome_rules.json' with { type: 'json' };
+import { dictionary, showcaseGroupFor } from './world-tag-terms.mjs';
+import roleSources from '../../../data/asset_standards/world_role_sources.v1.json' with { type: 'json' };
+import armory from '../../../godot/data/armory_v1.json' with { type: 'json' };
+import trophies from '../../../godot/data/trophy_catalog_v1.json' with { type: 'json' };
+
+export { showcaseGroupFor } from './world-tag-terms.mjs';
 
 const definitions = schema.$defs;
 const idPattern = new RegExp(definitions.entry.properties.assetId.pattern);
@@ -11,12 +16,29 @@ const affinities = ['biomes', 'cultures', 'zones'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const ascending = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
-// Derived keys keep the showcase and world taxonomies in lockstep.
-export function showcaseGroupFor({ category, world }) {
-  const role = world?.role;
-  if (!Object.hasOwn(dictionary.categories, category) ||
-      !dictionary.categories[category].roles.includes(role)) return null;
-  return category + '/' + role;
+// Offline only. Semantic evidence can suggest a facet, never grant admission.
+function bindings(category, groups) {
+  const index = new Map();
+  for (const [role, tokens] of Object.entries(groups)) {
+    if (!dictionary.categories[category].roles.includes(role)) throw Error('Invalid role ' + role);
+    for (const token of tokens) {
+      if (index.has(token)) throw Error('Ambiguous role source ' + token);
+      index.set(token, role);
+    }
+  }
+  return index;
+}
+const slots = new Map(Object.entries(roleSources.slots).map(([c, groups]) => [c, bindings(c, groups)]));
+const kinds = bindings('weapon_tool', roleSources.equipmentKinds);
+const armor = new Set(Object.values(trophies.recipes).filter(r => r.kind === 'armor').map(r => r.asset_id));
+function suggestedRole({ id, category, slot, tags = [] }) {
+  if (category === 'weapon_tool') return kinds.get(armory.entries[id]?.kind) ?? null;
+  if (category === 'garment' && armor.has(id)) return 'armor';
+  const roles = dictionary.categories[category].roles.filter(role =>
+    role !== category && !['calibration', 'landform'].includes(role) && Array.isArray(tags) && tags.includes(role));
+  const host = slots.get(category)?.get(slot);
+  if (host && !roles.includes(host)) roles.push(host);
+  return roles.length === 1 ? roles[0] : null;
 }
 
 function suggest(value, aliases, allowed) {
@@ -45,7 +67,7 @@ export function prefillWorldTags(entry, recipe = null) {
     ...(wonder && { scaleSemantic: recipe.scaleSemantic }),
     reviewStatus: 'pending_cloud_review',
     world: {
-      role: calibration ? 'calibration' : macro ? 'landform' : null,
+      role: calibration ? 'calibration' : macro ? 'landform' : suggestedRole(entry),
       biomes: suggest(entry.biome, rules.biome_aliases, dictionary.biomes),
       cultures: suggest(entry.culture, rules.culture_aliases, dictionary.cultures),
       zones: [],

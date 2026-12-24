@@ -55,6 +55,7 @@ const ALLOWED_RECIPE_PUBLIC_KEYS: Array[String] = [
 	"marks",
 	"paletteIds",
 	"paletteChannels",
+	"voiceId",
 	"generatorVersion",
 	"revision",
 ]
@@ -298,7 +299,7 @@ static func _sanitize_public_recipe(raw_recipe: Dictionary, stable_id: String) -
 				if bp_in.has(bpk):
 					bp_out[bpk] = CharacterSaveAdapter.canonicalize_json(bp_in[bpk])
 			out["bodyProfile"] = bp_out
-		else:
+		elif key != "voiceId" or AppearanceDraftController.VOICES.has(raw_recipe[key]):
 			out[key] = CharacterSaveAdapter.canonicalize_json(raw_recipe[key])
 	out["schemaVersion"] = CHARACTER_SCHEMA_VERSION
 	out["actorId"] = stable_id
@@ -1091,6 +1092,8 @@ func _validate_incoming_public_state(st: Dictionary, expected_id: String) -> Dic
 		return _reject("version_mismatch", "Actor '%s' recipe schemaVersion != %d" % [sid, CHARACTER_SCHEMA_VERSION])
 	if str(recipe.get("actorId", "")) != sid:
 		return _reject("stable_id_mismatch", "Actor '%s' recipe.actorId mismatch" % sid)
+	if recipe.has("voiceId") and not AppearanceDraftController.VOICES.has(recipe["voiceId"]):
+		return _reject("invalid_voice_id", "Actor '%s' voiceId is unknown" % sid)
 	for hex_k: String in ["skinToneHex", "hairColorHex", "eyeIrisHex", "eyebrowColorHex"]:
 		if not CharacterSaveAdapter.is_valid_hex_color(str(recipe.get(hex_k, ""))):
 			return _reject("invalid_hex_color", "Actor '%s' invalid %s" % [sid, hex_k])

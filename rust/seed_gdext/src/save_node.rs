@@ -11,12 +11,55 @@ use seed_core::save_codec::{
 };
 use seed_core::save_migration::migrate;
 use seed_core::serde_json::{self, json};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_SAVE_TEMP: AtomicU64 = AtomicU64::new(0);
 
 fn encode_json(value: serde_json::Value) -> GString {
     match serde_json::to_string(&value) {
         Ok(text) => GString::from(&text),
         Err(_) => GString::from("{\"ok\":false,\"code\":\"encode_error\"}"),
     }
+}
+
+fn quicksave_receipt(ok: bool, path: &GString) -> VarDictionary {
+    let mut receipt = VarDictionary::new();
+    receipt.set("ok", ok);
+    receipt.set("path", path);
+    receipt
+}
+
+fn quicksave_error(path: &GString, reason: &str, error: &str) -> VarDictionary {
+    let mut receipt = quicksave_receipt(false, path);
+    receipt.set("reason", reason);
+    receipt.set("error", error);
+    receipt
+}
+
+fn write_save_atomically(path: &Path, data: &[u8]) -> io::Result<()> {
+    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    fs::create_dir_all(parent)?;
+    let mut temporary_name = path
+        .file_name()
+        .ok_or(io::ErrorKind::InvalidInput)?
+        .to_os_string();
+    let nonce = NEXT_SAVE_TEMP.fetch_add(1, Ordering::Relaxed);
+    temporary_name.push(format!(".{}.{nonce}.tmp", std::process::id()));
+    let temporary = parent.join(temporary_name);
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temporary)?;
+    let written = file.write_all(data).and_then(|()| file.sync_all());
+    drop(file);
+    let result = written.and_then(|()| fs::rename(&temporary, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
 }
 
 #[derive(GodotClass)]
@@ -38,6 +81,45 @@ impl INode for SeedSaveNode {
 
 #[godot_api]
 impl SeedSaveNode {
+    /// Write the current JSON quicksave envelope verbatim after validating its framing.
+    /// Godot globalizes the path before calling. The previous save remains until the replace.
+    #[func]
+    pub fn write_quicksave_json(&self, path: GString, raw_text: GString) -> VarDictionary {
+        let text = raw_text.to_string();
+        if !matches!(
+            serde_json::from_str::<serde_json::Value>(&text),
+            Ok(serde_json::Value::Object(_))
+        ) {
+            return quicksave_error(
+                &path,
+                "corrupt_save_json",
+                "Quicksave must be a JSON object",
+            );
+        }
+        let native_path = path.to_string();
+        match write_save_atomically(Path::new(&native_path), text.as_bytes()) {
+            Ok(()) => quicksave_receipt(true, &path),
+            Err(err) => quicksave_error(&path, "save_write_failed", &err.to_string()),
+        }
+    }
+
+    /// Return the raw text so Godot's save envelope validator checks the original fields.
+    #[func]
+    pub fn read_quicksave_json(&self, path: GString) -> VarDictionary {
+        let native_path = path.to_string();
+        match fs::read_to_string(&native_path) {
+            Ok(text) => {
+                let mut receipt = quicksave_receipt(true, &path);
+                receipt.set("raw_text", text.as_str());
+                receipt
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                quicksave_error(&path, "save_not_found", &err.to_string())
+            }
+            Err(err) => quicksave_error(&path, "save_read_failed", &err.to_string()),
+        }
+    }
+
     /// Decodes an original legacy save envelope (`CCSV1`, `CCSV2`, `SEED3`) and returns JSON summary.
     #[func]
     pub fn decode_original_json(&self, raw_bytes: PackedByteArray) -> GString {

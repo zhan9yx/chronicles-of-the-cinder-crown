@@ -6,7 +6,7 @@ extends SceneTree
 ## 2. SeedWorldMain mounts with aligned HydroMillAnchor (SluiceGate/GateMesh & BucketController/ProceduralBucket
 ##    strictly within <= 18m of HydroMillAnchor, NOT near origin), clothed voxel Hero Avatar (wearable_count > 0),
 ##    20 landmarks, >= 7 NPCs, >= 14 Option B creatures, >= 90 catalog GLBs, and 0 fallback meshes.
-## 3. Live 6-race switching cleanly re-hydrates clothed avatars with zero leaks and 0 fallbacks.
+## 3. Studio-born heroes reject all six legacy race switches without losing their cultural outfit.
 ## 4. AAA Instant Feel: 0.14s input buffering (jump + attack), 0.12s coyote time, dodge-cancel out of attack
 ##    recovery, 0.55m stair step-up config, SpringArm3D wall collision, 0.045s impact hitstop + micro-shake +
 ##    FOV kick, <1-frame combat FX, floating world-to-screen popups, and soft combat target lock-on.
@@ -117,7 +117,11 @@ func _process(_delta: float) -> bool:
 			_phase_boot_desktop_and_launch_menu()
 			_phase = 1
 		1:
-			_phase_click_new_world_and_verify_mount()
+			_phase_click_new_world()
+			_phase = 6
+		6:
+			# LaunchMenu defers the scene switch until the studio stops emitting.
+			_phase_verify_world_mount()
 			_phase = 2
 			_frame_counter = 0
 		2:
@@ -189,7 +193,7 @@ func _phase_boot_desktop_and_launch_menu() -> void:
 		menu.call("set_quality_tier", "High")
 
 
-func _phase_click_new_world_and_verify_mount() -> void:
+func _phase_click_new_world() -> void:
 	if _main == null:
 		return
 	var menu: Node = _main.call("get_mounted_launch_menu")
@@ -201,7 +205,14 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	_check(new_btn != null, "NewGameButton missing")
 	if new_btn != null:
 		new_btn.emit_signal("pressed")
+	var studio := menu.call("get_new_game_studio") as CharacterCustomizer
+	_check(studio != null and studio.visible, "New World must open the studio")
+	_check(_main.call("get_mounted_seed_world") == null, "World mounted before studio confirmation")
+	if studio != null:
+		_check(studio.confirm_changes("desktop_e2e").get("ok", false), "Studio rejected the default character")
 
+
+func _phase_verify_world_mount() -> void:
 	_check(_main.call("get_mounted_launch_menu") == null, "LaunchMenu should unmount when SeedWorldMain opens")
 	_world = _main.call("get_mounted_seed_world")
 	_check(_world != null and is_instance_valid(_world), "SeedWorldMain failed to mount after clicking New World")
@@ -249,9 +260,18 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	var p_mount: Node3D = _world.get_node_or_null("Player") as Node3D
 	_check(p_mount != null and p_mount.global_position.distance_to(Vector3(-324.0, 34.15, -468.0)) <= 2.5, "Player initial spawn must align with B1 [-324,34,-468] (got %s)" % str(p_mount.global_position if p_mount != null else Vector3.ZERO))
 
-	# Track B3: Verify clothed hero avatar on spawn (wearable_count > 0, zero naked mannequin!)
-	var initial_wearables: int = int(_world.call("get_hero_wearable_count"))
-	_check(initial_wearables >= 4, "Default hero avatar must have real starter garments fitted (got wearable_count=%d)" % initial_wearables)
+	# The harbor origin grants its matching coat and cuffs, with no cloak.
+	# Test every actual item, including ownership, instead of counting legacy props.
+	var preset: Dictionary = SeedWardrobe1pSync.OUTFIT_PRESETS.harbor_mariner
+	var equipped: Dictionary = _world.call("get_wardrobe_1p_sync").get_equipped_slots()
+	var inventory: Dictionary = _world.get("_inventory")
+	var worn := 0
+	for slot: String in preset:
+		_check(equipped.get(slot) == preset[slot], "Missing harbor starter slot " + slot)
+		if preset[slot] not in ["cloak_none", "glove_none"]:
+			_check(inventory.get(preset[slot]) == 1, "Starter ownership " + preset[slot])
+			worn += 1
+	_check(worn > 0 and int(_world.call("get_hero_wearable_count")) >= worn, "All starter garments mounted")
 
 	_hydration_summary = _world.call("get_hydration_summary")
 	_check(int(_hydration_summary.get("landmark_count", 0)) == 20, "SeedWorldMain must mount 20 hero landmarks")
@@ -396,7 +416,7 @@ func _phase_exercise_instant_feel_and_interactions() -> void:
 	if player == null or hud == null or ray == null:
 		return
 
-	# 1. Playable 6-Race Live Switcher (switch across all 6 races cleanly, zero fallback, wearable_count > 0)
+	# Race selection is permitted only before embarkation.
 	var race_ids: Array[String] = [
 		"race_shield_dwarf",
 		"race_clockwork_gnome",
@@ -405,11 +425,15 @@ func _phase_exercise_instant_feel_and_interactions() -> void:
 		"race_dawn_aasimar",
 		"race_morningstar_human",
 	]
+	var before_race: Dictionary = _world.call("get_active_race_info")
+	var before_slots: Dictionary = _world.call("get_wardrobe_1p_sync").get_equipped_slots()
+	var before_inventory: Dictionary = (_world.get("_inventory") as Dictionary).duplicate(true)
 	for rid: String in race_ids:
 		var sw: Dictionary = _world.call("switch_playable_race", rid)
-		var rinfo: Dictionary = sw.get("race", {}) as Dictionary
-		_check(bool(sw.get("ok", false)) and str(rinfo.get("id", "")) == rid, "Failed live race switch to " + rid)
-		_check(int(rinfo.get("wearable_count", 0)) >= 4, "Switched race %s missing starter garments" % rid)
+		_check(not sw.get("ok", true) and sw.get("reason") == "race_locked", "Unrestricted race switch to " + rid)
+		_check(_world.call("get_active_race_info") == before_race and
+			_world.call("get_wardrobe_1p_sync").get_equipped_slots() == before_slots, "Rejected switch changed avatar " + rid)
+		_check(_world.get("_inventory") == before_inventory, "Rejected switch changed inventory " + rid)
 
 	# 2. Input Buffer (0.14s) for Jump & Attack + Coyote Time (0.12s) + Dodge-Cancel
 	var feel0: Dictionary = player.get_feel_telemetry()
@@ -729,7 +753,7 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	if ds_post != null and is_instance_valid(ds_post):
 		_check(int((ds_post.call("get_metrics") as Dictionary).get("thrash_count", -1)) == 0, "v0.4.0 SeedDistrictStreamerV2 thrash_count became non-zero after F9 load")
 
-	# Verify zero fallback meshes after switching across all 6 races!
+	# Verify zero fallback meshes after the six rejected switches.
 	_hydration_summary = _world.call("get_hydration_summary")
 	if FileAccess.file_exists("res://assets/catalog/catalog_manifest.json"):
 		_check(int(_hydration_summary.get("fallback", -1)) == 0, "Fallback count became non-zero after 6-race switches (got %d)" % int(_hydration_summary.get("fallback", -1)))

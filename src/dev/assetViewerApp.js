@@ -77,10 +77,19 @@ import {
   SHOWCASE_TOP_CATEGORY_IDS,
   classifyTopCategory,
   getCleanAssetTag,
+  getShowcaseSublabel,
+  getWorldCategoryOptions,
+  labelWorldCategory,
+  labelWorldRole,
+  labelWorldScale,
   matchesTopCategory,
   normalizeTopCategoryId,
   resolveGlassToneForPreset,
+  worldTagSearchText,
 } from './showcase/ShowcaseTaxonomy.js';
+import {
+  isWorldCategory, loadShowcaseWorldTags, WORLD_SCALE_SEMANTICS, worldRolesFor,
+} from './showcase/ShowcaseWorldTags.js';
 import {
   ExpressionSpecController,
   resolveAssetExpressionSpec,
@@ -579,7 +588,14 @@ export function parseViewerUrlParams(search = '') {
         : null;
 
   const rawCategory = String(qs.get('category') || '').trim().toLowerCase();
-  const category = rawCategory && SHOWCASE_TOP_CATEGORY_IDS.includes(rawCategory) ? rawCategory : null;
+  const category = SHOWCASE_TOP_CATEGORY_IDS.includes(rawCategory) || isWorldCategory(rawCategory) ? rawCategory : null;
+  const topCategory = normalizeTopCategoryId(qs.get('topCategory'));
+  const rawRole = qs.get('role');
+  const role = worldRolesFor(category).includes(rawRole) ? rawRole : null;
+  const rawScaleSemantic = qs.get('scaleSemantic');
+  const scaleSemantic = category === 'biome_wonder' && WORLD_SCALE_SEMANTICS.includes(rawScaleSemantic)
+    ? rawScaleSemantic
+    : null;
 
   return {
     preset,
@@ -595,6 +611,9 @@ export function parseViewerUrlParams(search = '') {
     light,
     craft,
     category,
+    topCategory,
+    role,
+    scaleSemantic,
     capability,
     showReplaced,
     showNonStandard,
@@ -1015,6 +1034,9 @@ export function filterCatalogItems(allEntries, options = {}) {
     showHiddenReplacements = false,
     showNonStandard = false,
     topCategory = 'all',
+    worldCategory = 'all',
+    showcaseGroup = 'all',
+    scaleSemantic = 'all',
     domain = 'all',
     packId = 'all',
     searchQuery = '',
@@ -1048,9 +1070,13 @@ export function filterCatalogItems(allEntries, options = {}) {
   const includeNonStandard = Boolean(showNonStandard);
   const normalizedTopCategory = normalizeTopCategoryId(topCategory);
   const hasTopCategory = !audit12Mode && normalizedTopCategory !== 'all';
+  const hasWorldCategory = !audit12Mode && worldCategory !== 'all';
+  const hasShowcaseGroup = !audit12Mode && showcaseGroup !== 'all';
+  const hasScaleSemantic = !audit12Mode && scaleSemantic !== 'all';
   const hasDomain = !audit12Mode && domain !== 'all';
   const hasPack = !audit12Mode && packId !== 'all';
-  if (!hasCraft && !hasCapability && includeHidden && includeNonStandard && !hasTopCategory && !hasDomain && !hasPack && !query) {
+  if (!hasCraft && !hasCapability && includeHidden && includeNonStandard && !hasTopCategory &&
+      !hasWorldCategory && !hasShowcaseGroup && !hasScaleSemantic && !hasDomain && !hasPack && !query) {
     return baseList.slice();
   }
 
@@ -1062,6 +1088,9 @@ export function filterCatalogItems(allEntries, options = {}) {
     if (hasCraft && (item.craftTier || 'v1_legacy') !== craftFilter) continue;
     if (hasCapability && !matchesCapabilityFilter(item, capabilityFilter)) continue;
     if (hasTopCategory && !matchesTopCategory(item, normalizedTopCategory)) continue;
+    if (hasWorldCategory && item.worldTags?.category !== worldCategory) continue;
+    if (hasShowcaseGroup && item.worldTags?.showcaseGroup !== showcaseGroup) continue;
+    if (hasScaleSemantic && item.worldTags?.scaleSemantic !== scaleSemantic) continue;
     if (hasDomain && item.domain !== domain) continue;
     if (hasPack && item.packId !== packId) continue;
     if (query) {
@@ -1505,6 +1534,9 @@ export class AssetMuseumViewer {
     this.allEntries = [];
     this.filteredEntries = [];
     this.selectedTopCategory = 'all';
+    this.selectedWorldCategory = 'all';
+    this.selectedWorldRole = 'all';
+    this.selectedScaleSemantic = 'all';
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.selectedCraftFilter = 'all';
@@ -1587,9 +1619,17 @@ export class AssetMuseumViewer {
       this._syncCraftFilterUi();
     }
     if (p.category) {
-      this.selectedTopCategory = normalizeTopCategoryId(p.category);
+      if (isWorldCategory(p.category)) {
+        this.selectedTopCategory = getWorldCategoryOptions(p.topCategory).includes(p.category) ? p.topCategory : 'all';
+        this.selectedWorldCategory = p.category;
+        this.selectedWorldRole = p.role ?? 'all';
+        this.selectedScaleSemantic = p.scaleSemantic ?? 'all';
+      } else {
+        this.selectedTopCategory = normalizeTopCategoryId(p.category);
+      }
       this._syncTopCategoryUi();
     }
+    this._syncWorldTagControls();
     if (p.showReplaced !== null) {
       this.showHiddenReplacements = p.showReplaced;
     }
@@ -1797,6 +1837,9 @@ export class AssetMuseumViewer {
     this.selectedCraftFilter = 'all';
     this.selectedCapabilityFilter = 'all';
     this.selectedTopCategory = 'all';
+    this.selectedWorldCategory = 'all';
+    this.selectedWorldRole = 'all';
+    this.selectedScaleSemantic = 'all';
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.searchQuery = '';
@@ -1810,6 +1853,7 @@ export class AssetMuseumViewer {
       c.classList.toggle('active', c.dataset.domain === 'all');
     });
     this._syncTopCategoryUi();
+    this._syncWorldTagControls();
     this._syncCraftFilterUi();
     this._syncAudit12Ui();
     this._applyFilter(false);
@@ -1931,17 +1975,46 @@ export class AssetMuseumViewer {
   }
 
   setTopCategory(categoryId) {
-    const next = normalizeTopCategoryId(categoryId);
-    this.selectedTopCategory = next;
-    if (this.audit12Mode && next !== 'all') {
-      this.audit12Mode = false;
-      this._syncAudit12Ui();
-    }
+    this.selectedTopCategory = normalizeTopCategoryId(categoryId);
+    this.selectedWorldCategory = 'all';
+    this.selectedWorldRole = 'all';
+    this.selectedScaleSemantic = 'all';
     this._syncTopCategoryUi();
+    this._applyWorldTagFilterChange();
+  }
+
+  _applyWorldTagFilterChange() {
+    if (this.selectedTopCategory !== 'all' || this.selectedWorldCategory !== 'all') this.audit12Mode = false;
+    this._syncWorldTagControls();
     this._applyFilter(true);
-    if (this.filteredEntries.length > 0 && (this.currentIndex < 0 || this.currentIndex >= this.filteredEntries.length)) {
+    if (this.filteredEntries.length > 0 && this.currentIndex < 0) {
       this._selectFilteredIndex(0);
     }
+    this._syncUrlState();
+  }
+
+  _syncWorldTagControls() {
+    if (typeof document === 'undefined') return;
+    const setOptions = (id, terms, label, selected, allLabel) => {
+      const control = document.getElementById(id);
+      if (!control) return;
+      const options = [['all', allLabel], ...terms.map(term => [term, label(term)])];
+      control.replaceChildren(...options.map(([value, title]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = title;
+        return option;
+      }));
+      control.value = selected;
+      control.disabled = terms.length === 0;
+    };
+    const category = this.selectedWorldCategory;
+    setOptions('world-category-filter', getWorldCategoryOptions(this.selectedTopCategory), labelWorldCategory, category, '全部品类');
+    setOptions('world-role-filter', worldRolesFor(category), labelWorldRole, this.selectedWorldRole, '全部用途');
+    const scales = category === 'biome_wonder' ? WORLD_SCALE_SEMANTICS : [];
+    setOptions('world-scale-filter', scales, labelWorldScale, this.selectedScaleSemantic, '全部尺度');
+    const scaleFilter = document.getElementById('world-scale-filter');
+    if (scaleFilter) scaleFilter.hidden = scales.length === 0;
   }
 
   _syncTopCategoryUi() {
@@ -2269,6 +2342,20 @@ export class AssetMuseumViewer {
       btn.addEventListener('click', () => {
         this.setTopCategory(btn.dataset.topCategory || 'all');
       });
+    });
+    document.getElementById('world-category-filter')?.addEventListener('change', (event) => {
+      this.selectedWorldCategory = event.target.value;
+      this.selectedWorldRole = 'all';
+      this.selectedScaleSemantic = 'all';
+      this._applyWorldTagFilterChange();
+    });
+    document.getElementById('world-role-filter')?.addEventListener('change', (event) => {
+      this.selectedWorldRole = event.target.value;
+      this._applyWorldTagFilterChange();
+    });
+    document.getElementById('world-scale-filter')?.addEventListener('change', (event) => {
+      this.selectedScaleSemantic = event.target.value;
+      this._applyWorldTagFilterChange();
     });
 
     document.querySelectorAll('#quick-light-group [data-quick-light]').forEach((btn) => {
@@ -2602,6 +2689,17 @@ export class AssetMuseumViewer {
         url.searchParams.delete('index');
         url.searchParams.delete('variant');
       }
+      const category = this.selectedWorldCategory !== 'all' ? this.selectedWorldCategory : this.selectedTopCategory;
+      const tagFilters = {
+        category,
+        topCategory: this.selectedWorldCategory !== 'all' ? this.selectedTopCategory : 'all',
+        role: this.selectedWorldRole,
+        scaleSemantic: this.selectedScaleSemantic,
+      };
+      for (const [key, value] of Object.entries(tagFilters)) {
+        if (value && value !== 'all') url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
       window.history.replaceState(null, '', url.toString());
     } catch (_err) {}
   }
@@ -2617,9 +2715,9 @@ export class AssetMuseumViewer {
         const auditMeta = this.audit12Mode ? AUDIT_12_BY_ID[assetId] || null : null;
         const annStore = this.showcaseExperience?.annotationDock?.store || null;
         const annSummary = annStore ? annStore.getTargetStatusSummary('asset', assetId) : null;
-        const packLabel = item.heroOutfit && !this.showTechnicalIds ? item.packDisplayName
-          : formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
         const domainLabel = getCleanAssetTag(item);
+        const sublabel = getShowcaseSublabel(item);
+        const technicalIds = this.showTechnicalIds ? [item.packId, assetId].join(' | ') : '';
         return {
           assetId,
           name: item.entry.name || assetId,
@@ -2630,11 +2728,8 @@ export class AssetMuseumViewer {
           tierLabel: '',
           domainLabel,
           isHiddenReplacement: isHiddenReplacement(item),
-          metaSub: auditMeta
-            ? `基准 ${auditMeta.baselineScore.toFixed(1)}/10${this.showTechnicalIds ? ` | ${assetId}` : ''}`
-            : this.showTechnicalIds
-              ? `${item.packId} | ${assetId}`
-              : `${packLabel} | ${domainLabel}`,
+          metaSub: [auditMeta && `基准 ${auditMeta.baselineScore.toFixed(1)}/10`, sublabel, technicalIds]
+            .filter(Boolean).join(' | '),
           annotationOpen: annSummary ? annSummary.open : 0,
           annotationDispatched: annSummary ? annSummary.dispatched : 0,
         };
@@ -2730,6 +2825,17 @@ export class AssetMuseumViewer {
   }
 
   _registerCatalogItem(item) {
+    const assetId = item?.entry?.id;
+    if (assetId && this._fallbackWorldMetadata) {
+      item.worldTags ??= this._fallbackWorldMetadata.tagsById.get(assetId) ?? null;
+      if (this._fallbackWorldMetadata.nonStandardIds.has(assetId)) {
+        item.qualityStandard = false;
+        item.nonStandard = true;
+      }
+    }
+    if (item?.worldTags) {
+      item.searchText = `${item.searchText || ''} ${worldTagSearchText(item.worldTags)}`.trim().toLowerCase();
+    }
     if (item && typeof item.capabilityFlags !== 'number') {
       const rawCap = classifyEntryCapabilities(item.packId, item.entry, { hasBakedAO: item.hasBakedAO });
       const decoded = capabilitiesFromFlags(rawCap.flags, rawCap.replacementSystem);
@@ -2968,6 +3074,15 @@ export class AssetMuseumViewer {
     return this._catalogReadyPromise;
   }
 
+  async _loadFallbackWorldMetadata() {
+    if (this._fallbackWorldMetadata) return;
+    try {
+      this._fallbackWorldMetadata = await loadShowcaseWorldTags();
+    } catch (error) {
+      console.warn('[AssetMuseumViewer] Cannot load controlled world tags:', error);
+    }
+  }
+
   // Viewer-only rows. The catalog and packs stay unchanged and no rig loads
   // before selection, including when using the prebuilt index.
   _registerHeroWardrobe() {
@@ -2985,6 +3100,7 @@ export class AssetMuseumViewer {
       };
       this._registerCatalogItem({
         entry, heroOutfit, title, packId: 'hero_wardrobe', packDisplayName: '英雄衣橱', domain: 'wardrobe',
+        previewCategory: 'creature',
         craftTier: entry.craftTier, capabilityFlags, capabilities: capabilitiesFromFlags(capabilityFlags).list,
         _hydrated: true, searchText: [entry.name, entry.id, '英雄衣橱 角色 换装 八头身', keywords].join(' '),
       });
@@ -3001,12 +3117,8 @@ export class AssetMuseumViewer {
     }
     // Prefer fast-evaluating civic landmarks packs first (avoids packs with heavy
     // top-level descriptor build probes such as homeland/world_event on cold boot).
-    const civicIdx = list.findIndex((x) => x.packId.includes('buildings_civic'));
+    const civicIdx = list.findIndex((x) => x.domain === 'buildings_civic');
     if (civicIdx >= 0) return civicIdx;
-    const fallbackRich = list.findIndex(
-      (x) => x.packId.includes('guild') || x.packId.includes('homeland')
-    );
-    if (fallbackRich >= 0) return fallbackRich;
     // Preserve the original startup selection during progressive indexing.
     return Math.max(0, list.findIndex(item => !item.heroOutfit));
   }
@@ -3068,6 +3180,7 @@ export class AssetMuseumViewer {
       };
       this._registerCatalogItem({
         entry,
+        previewCategory: 'creature',
         domain: 'fauna',
         packId: 'dev_exemplars',
         craftTier: entry.craftTier,
@@ -3080,12 +3193,8 @@ export class AssetMuseumViewer {
     if (preview) {
       this._registerCatalogItem({
         entry: preview,
-        domain:
-          preview.category === 'building'
-            ? 'buildings_civic'
-            : preview.id === 'exemplar_slime'
-              ? 'monsters'
-              : 'wardrobe',
+        previewCategory: preview.category,
+        domain: 'dev_exemplars',
         packId: 'dev_exemplars',
         craftTier: preview.craftTier,
         hasBakedAO: preview.craftTier !== 'v1_legacy',
@@ -3099,6 +3208,7 @@ export class AssetMuseumViewer {
       try {
         const neutralCatalog = await loadNeutralIndex({ indexUrl: this._neutralIndexUrl });
         if (neutralCatalog && neutralCatalog.items.length > 0) {
+          if (neutralCatalog.items.some((item) => !item.worldTags)) await this._loadFallbackWorldMetadata();
           this._usingPrebuiltIndex = true;
           this._lastNeutralError = null;
           for (let i = 0; i < neutralCatalog.items.length; i += 1) {
@@ -3138,6 +3248,7 @@ export class AssetMuseumViewer {
     }
 
     if (prebuilt && prebuilt.items.length > 0) {
+      if (!prebuilt.hasWorldTags) await this._loadFallbackWorldMetadata();
       this._usingPrebuiltIndex = true;
       for (let i = 0; i < prebuilt.items.length; i += 1) {
         this._registerCatalogItem(prebuilt.items[i]);
@@ -3193,6 +3304,7 @@ export class AssetMuseumViewer {
 
     // Development fallback (when served by vite.config.js without prebuilt catalog index).
     this._setStatus(`正在索引 ${this.packManifestEntries.length} 个素材包...`);
+    if (this.packManifestEntries.length) await this._loadFallbackWorldMetadata();
     const auditPackSet = new Set(AUDIT_12_PRESET.map((a) => a.packId));
     const baseOrderedRecs = this._requestedAudit12
       ? [
@@ -3361,6 +3473,11 @@ export class AssetMuseumViewer {
       showHiddenReplacements: this.showHiddenReplacements,
       showNonStandard: Boolean(this.showNonStandard),
       topCategory: this.selectedTopCategory,
+      worldCategory: this.selectedWorldCategory,
+      showcaseGroup: !this.selectedWorldRole || this.selectedWorldRole === 'all'
+        ? 'all'
+        : `${this.selectedWorldCategory}/${this.selectedWorldRole}`,
+      scaleSemantic: this.selectedScaleSemantic,
       domain: this.selectedDomain,
       packId: this.selectedPackId,
       searchQuery: this.searchQuery,
@@ -4130,7 +4247,8 @@ export class AssetMuseumViewer {
     const activeMotionLabel = isMotionStage
       ? String(activeStageItem?.label || this.activeViewPreset || '').trim()
       : '';
-    const assetCategory = String(entry?.category || '').trim();
+    const tags = item?.worldTags;
+    const assetCategory = String(tags?.category ?? entry?.category ?? '').trim();
     const domain = String(item?.domain || '').trim();
     const domainLabel = DOMAIN_LABELS_ZH[domain] || '';
 
@@ -4160,7 +4278,8 @@ export class AssetMuseumViewer {
       assetCategory,
       domain,
       domainLabel,
-      subCategory: String(entry?.subCategory || '').trim(),
+      subCategory: tags ? tags.subCategory ?? '' : String(entry?.subCategory || '').trim(),
+      showcaseGroup: tags?.showcaseGroup ?? null,
       activeStyleVariant,
       activeMotionClip,
       indexLabel,
@@ -4175,7 +4294,7 @@ export class AssetMuseumViewer {
   }
 
   _renderInspectorPanel(item, telemetry, buildError, { force = false } = {}) {
-    const { entry: rawEntry, packId, domain } = item;
+    const { entry: rawEntry, packId } = item;
     const entry = resolveStyleVariantEntry(rawEntry, this.activeStyleVariant);
     const variantStatus = describeStyleVariantStatus(rawEntry, this.activeStyleVariant);
 
@@ -4184,13 +4303,13 @@ export class AssetMuseumViewer {
     const badgeEl = document.getElementById('insp-craft-badge');
 
     const showTech = Boolean(this.showTechnicalIds);
+    const worldTags = item.worldTags;
+    const categoryLabel = getCleanAssetTag(item);
+    const sublabel = getShowcaseSublabel(item);
     const packLabel = showTech ? packId : item.packDisplayName || formatPackDisplayName(packId);
     if (nameEl) nameEl.textContent = entry.name || entry.id;
-    if (subEl) {
-      subEl.textContent = showTech
-        ? `${entry.nameEn || entry.id} | ${packId}`
-        : `${entry.nameEn || DOMAIN_LABELS_ZH[domain] || ''} | ${packLabel}`;
-    }
+    if (subEl) subEl.textContent = [entry.nameEn || (showTech ? entry.id : ''), categoryLabel, sublabel, packLabel]
+      .filter(Boolean).join(' | ');
 
     const hiddenInfo = describeHiddenReplacement(item);
     if (badgeEl && telemetry.engineEffect) {
@@ -4352,9 +4471,9 @@ export class AssetMuseumViewer {
           <div class="subv">${escapeHtml(socketSub)}</div>
         </div>
         <div class="stat-box">
-          <div class="k">归属域 / 分类</div>
-          <div class="v">${escapeHtml(DOMAIN_LABELS_ZH[domain] || domain)}</div>
-          <div class="subv">${escapeHtml(entry.category || telemetry.bucket)}</div>
+          <div class="k">展品分类</div>
+          <div class="v">${escapeHtml(categoryLabel || '未收录')}</div>
+          <div class="subv">${escapeHtml(sublabel)}</div>
         </div>
       `;
     }
@@ -4383,8 +4502,19 @@ export class AssetMuseumViewer {
       if (entry.i18nKey) {
         tags.push({ text: '已挂载 i18nKey', cls: '' });
       }
-      for (const t of (entry.tags || []).slice(0, 8)) {
-        tags.push({ text: String(t), cls: '' });
+      if (worldTags) {
+        const { world, reviewStatus } = worldTags;
+        if (reviewStatus === 'pending_cloud_review') tags.push({ text: '世界标签待审', cls: 'gold' });
+        for (const key of ['biomes', 'cultures', 'zones']) {
+          for (const text of world[key]) tags.push({ text, cls: '' });
+        }
+        const { surface, alignment } = world.placement;
+        if (surface) tags.push({ text: `承托面 ${surface}`, cls: '' });
+        if (alignment) tags.push({ text: `对齐 ${alignment}`, cls: '' });
+        if (world.rarity) tags.push({ text: `稀有度 ${world.rarity}`, cls: '' });
+      }
+      if (showTech) {
+        for (const t of (entry.tags || []).slice(0, 8)) tags.push({ text: String(t), cls: '' });
       }
       tagsEl.innerHTML = tags
         .map((t) => `<span class="tag ${t.cls}">${escapeHtml(t.text)}</span>`)

@@ -22,11 +22,12 @@
 
 ## 全量交接
 
-从仓库根目录执行。默认审计读取全库注册表、活跃模块和地貌配方，只生成明确指定的输出。
+从仓库根目录执行。以展馆、Rust 和 Godot 共用的 `godot/data/world_asset_pool_v1.json` 为交接底稿。先检查生成结果与注册表、配方和逐件审核侧车一致。旧的 `artifacts/round6/world-tags.prefill.json` 可能过期，单独执行 `--prefill` 也不会保留先前的审核结论。
 
 ```sh
+npm run eng:world-tags
 node scripts/engineering/check-world-tags.mjs \
-  --prefill artifacts/round6/world-tags.prefill.json \
+  --input godot/data/world_asset_pool_v1.json \
   --report artifacts/round6/world-tags.audit.json
 ```
 
@@ -40,4 +41,6 @@ node scripts/engineering/check-world-tags.mjs \
   --report artifacts/round6/world-tags.final-audit.json --strict
 ```
 
-严格模式要求所有记录完整且为 `reviewed`。标签审查、配方审核、资产制作质量、实际烘焙和场景验收分别留存结果。任何一项都不能代替其余验收。完成相应验收后，烘焙入口可通过 `--tags <file>` 读取同一份侧车。校准件始终禁入场景，宏观原型只参与地貌生成。其他资产仍需符合各自消费者和接入规则。
+严格模式要求所有记录完整且为 `reviewed`。合入时按 `assetId` 将逐件复核通过的记录写入 `data/asset_standards/world_tag_reviews.v1.json`，保留未变的已审记录。源资产或占地变化后必须重审。执行 `npm run godot:world-pool` 重新生成共享池，再执行 `npm run eng:world-tags -- --strict`。禁止手改投影文件、跳过待审项或仅以结构审计作为发布验收。
+
+标签审查、配方审核、资产制作质量、实际烘焙和场景验收分别留存结果。任何一项都不能代替其余验收。完成相应验收后，烘焙入口可通过 `--tags <file>` 读取同一份侧车。校准件始终禁入场景，宏观原型只参与地貌生成。其他资产仍需符合各自消费者和接入规则。

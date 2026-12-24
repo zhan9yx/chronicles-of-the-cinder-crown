@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "equipmentKinds": {
+    "weapon": ["staff", "sword", "spear", "hammer", "greatsword", "bow", "dual_blades", "crossbow", "greataxe", "club", "mace", "wand", "whip", "dagger", "axe"],
+    "instrument": ["instrument"],
+    "shield": ["shield"],
+    "tool": ["tool"],
+    "ammunition": ["ammunition"]
+  },
+  "slots": {
+    "garment": {
+      "headwear": ["headwear_hat"],
+      "hair": ["hair"],
+      "accessory": ["face_accessory", "waist_ornament"],
+      "footwear": ["footwear_shoes"],
+      "clothing": ["upper_outfit", "lower_outfit", "cloak_backpiece"]
+    },
+    "furnishing": {
+      "workstation": ["workbench_anvil", "cooking_hearth"],
+      "display": ["display_shelf"],
+      "lighting": ["lighting"],
+      "storage": ["storage_chest"],
+      "table": ["dining_table"],
+      "bed": ["bed_rest", "pet_bed"]
+    }
+  }
+}

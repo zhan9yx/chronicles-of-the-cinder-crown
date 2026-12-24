@@ -1993,6 +1993,11 @@ impl SurfaceQuery for SparseColumnWorld {
 /// and test independently of `050-D` (`orography.rs`).
 pub trait MacroField {
     fn sample_macro(&self, x: f64, z: f64) -> MacroSample;
+
+    /// Whether a submerged column seeds the open-sea drainage boundary.
+    fn is_open_sea(&self, _x: f64, _z: f64, elevation_m: f64) -> bool {
+        elevation_m <= crate::world_gen::SEA_LEVEL_M
+    }
 }
 
 // ---------------------------------------------------------------------------

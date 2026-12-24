@@ -405,16 +405,23 @@ func _run_suite() -> void:
 			emb.set_shader_parameter("eye_blink_closed", 0.0)
 			_check(float(ema.get_shader_parameter("eye_blink_closed")) > 0.99 and float(emb.get_shader_parameter("eye_blink_closed")) < 0.01, "blinking NPC A never mutates NPC B")
 
-		var hero_res: Dictionary = hydrator.hydrate_asset(
+		var blocked: Dictionary = hydrator.hydrate_asset(
 			"hero_body_standard_100",
 			stage,
 			Transform3D(Basis.IDENTITY, Vector3(64.0, 0.0, 0.0)),
 			{"glb_path": cat_dir.path_join("hero_body_standard_100.glb"), "as_creature": true, "family_id": "human"}
 		)
-		_check(bool(hero_res.get("ok", false)), "catalog hero_body_standard_100 hydrates cleanly")
+		_check(blocked.get("error") == "not_world_mesh" and blocked.get("worldBakeRoute") == "quality_blocked",
+			"Rejected engineering body cannot be hydrated by supplying its old path")
+		var hero_res := hydrator.hydrate_asset("c2_rc_race_morningstar_human", stage,
+			Transform3D(Basis.IDENTITY, Vector3(64.0, 0.0, 0.0)),
+			{"glb_path": cat_dir.path_join("c2_rc_race_morningstar_human.glb"), "as_creature": true, "family_id": "human"})
+		_check(hero_res.get("ok", false) and not hero_res.get("used_temp_fallback", true), "formal human hydrates cleanly")
 		var eyelid_misclassified: bool = false
 		var hero_mis: Array[MeshInstance3D] = []
-		_collect_meshes(hero_res["node"] as Node, hero_mis)
+		if is_instance_valid(hero_res.get("node")):
+			_collect_meshes(hero_res["node"] as Node, hero_mis)
+		_check(not hero_mis.is_empty(), "formal human eye check requires real geometry")
 		for hmi: MeshInstance3D in hero_mis:
 			if hmi.mesh == null:
 				continue

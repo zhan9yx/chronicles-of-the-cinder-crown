@@ -53,6 +53,10 @@ func _process(_delta: float) -> bool:
 			_phase = 1
 		1:
 			_phase_mount_seed_world()
+			_phase = 5
+		5:
+			_world = _main.call("get_mounted_seed_world")
+			_check(is_instance_valid(_world), "SeedWorldMain failed to mount after studio confirmation")
 			_phase = 2
 			_frame_counter = 0
 		2:
@@ -97,8 +101,10 @@ func _phase_mount_seed_world() -> void:
 	if new_btn != null:
 		new_btn.emit_signal("pressed")
 
-	_world = _main.call("get_mounted_seed_world")
-	_check(_world != null and is_instance_valid(_world), "SeedWorldMain failed to mount after clicking NewGameButton")
+	var studio := menu.call("get_new_game_studio") as CharacterCustomizer
+	_check(is_instance_valid(studio) and studio.visible, "NewGameButton opens the character studio")
+	if is_instance_valid(studio):
+		_check(studio.confirm_changes("snapshot_embark").get("ok", false), "Studio confirms world creation")
 
 
 func _phase_export_and_verify_snapshot() -> void:

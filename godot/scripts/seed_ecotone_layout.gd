@@ -4,16 +4,10 @@ const CELL_M := 128
 const CLIMATE_STEP_M := 32.0
 const BIOMES := ["coastal_bay", "whispering_forest", "highland_steppe", "alpine_snowpeak",
 	"terracotta_canyon", "marsh_fen", "wildflower_meadow", "basalt_gorge"]
-# Densities per candidate, ordered as in BIOMES. A second, world-space field
-# clusters plants into groves, glades, banks and exposed slopes within each belt.
-const DENSITY := {
-	"tree": [0.20, 0.64, 0.17, 0.28, 0.06, 0.26, 0.26, 0.03],
-	"shrub": [0.28, 0.52, 0.32, 0.19, 0.22, 0.44, 0.48, 0.14],
-	"flower": [0.29, 0.28, 0.28, 0.12, 0.12, 0.27, 0.68, 0.08],
-	"ground": [0.41, 0.46, 0.42, 0.15, 0.24, 0.61, 0.58, 0.12],
-	"rock": [0.12, 0.13, 0.23, 0.39, 0.45, 0.13, 0.16, 0.43],
-}
-const SPACING := {"tree": 8, "shrub": 8, "flower": 4, "ground": 4, "rock": 16}
+# Occupancy follows climate and physical height. Species availability and
+# rarity are independent of this world-space density field.
+const CANOPY_DENSITY := [0.20, 0.64, 0.17, 0.28, 0.06, 0.26, 0.26, 0.03]
+const UNDERSTORY_DENSITY := [0.29, 0.37, 0.34, 0.18, 0.22, 0.47, 0.60, 0.12]
 
 var _atlas: Dictionary
 var _seed_value: int
@@ -119,58 +113,34 @@ func weights_at(point: Vector2) -> PackedFloat32Array:
 	return weights
 
 
-func density(point: Vector2, role: String, weights: PackedFloat32Array, town_distance: float) -> float:
+func density(point: Vector2, tall: bool, weights: PackedFloat32Array, town_distance: float) -> float:
 	var rate := 0.0
-	var rates: Array = DENSITY[role]
+	var rates: Array = CANOPY_DENSITY if tall else UNDERSTORY_DENSITY
 	for i in weights.size():
 		rate += rates[i] * weights[i]
 	var grove := smoothstep(-0.21, 0.24, _patches.get_noise_2d(point.x, point.y))
 	var town_edge := smoothstep(21.0, 60.0, town_distance) * (1.0 - smoothstep(135.0, 255.0, town_distance))
-	if role == "tree":
+	if tall:
 		rate = rate * lerpf(0.14, 1.62, grove) + 0.14 * town_edge * grove
-	elif role == "flower":
-		rate *= lerpf(0.34, 1.48, 1.0 - grove)
-	elif role == "shrub":
-		rate = rate * lerpf(0.30, 1.22, grove) + 0.10 * town_edge
+	else:
+		rate *= lerpf(0.62, 1.25, 1.0 - grove)
 	return clampf(rate, 0.0, 0.91)
 
 
-func pick(entries: Array, weights: PackedFloat32Array, roll: float) -> Dictionary:
-	var total := 0.0
-	var accumulated := PackedFloat32Array()
-	for entry: Dictionary in entries:
-		var affinity := 0.0
-		for code: int in entry.codes:
-			affinity += weights[code]
-		total += affinity
-		accumulated.append(total)
-	if total <= 0.0001:
-		return {}
-	for i in accumulated.size():
-		if roll * total < accumulated[i]:
-			return entries[i]
-	return entries.back()
+func biome_at(weights: PackedFloat32Array, roll: float) -> String:
+	for i in weights.size():
+		roll -= weights[i]
+		if roll < 0.0:
+			return BIOMES[i]
+	return BIOMES.back()
 
 
-## A small climate-weighted species list per cell controls draw groups. Each
-## candidate still samples local climate, so the palette fades across ecotones.
-func cell_palette(entries: Array, cell: Vector2i, salt: int, limit: int) -> Array:
-	if entries.size() <= limit:
-		return entries
-	var center := (Vector2(cell) + Vector2.ONE * 0.5) * CELL_M
-	var weights := weights_at(center)
-	var remaining := entries.duplicate()
-	var result: Array[Dictionary] = []
-	for i in limit:
-		var options := remaining
-		if i == 0:
-			options = remaining.filter(func(entry: Dictionary) -> bool: return entry.round5)
-		var roll := unit(cell.x, cell.y, salt + i)
-		var selected := pick(options, weights, roll)
-		if selected.is_empty():
-			selected = pick(remaining, weights, roll)
-		if selected.is_empty():
-			break
-		result.append(selected)
-		remaining.erase(selected)
-	return result
+static func grid_step(bounds: Vector3, min_spacing: float) -> int:
+	# Quantise a physical footprint to a power-of-two stride so adjacent
+	# cells sample the same grid and each cell can stream independently.
+	var metres := maxf(4.0, maxf(bounds.x, bounds.z) * 1.5)
+	metres = maxf(metres, min_spacing * 2.0)
+	var step := 4
+	while step < metres and step < CELL_M:
+		step *= 2
+	return step

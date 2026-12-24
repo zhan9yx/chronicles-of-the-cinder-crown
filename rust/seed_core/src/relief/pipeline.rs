@@ -24,6 +24,8 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use crate::world_gen::atlas;
+use crate::world_gen::landforms::{LandformGenerator, LandformProtection, WORLD_LANDFORM_VERSION};
 
 #[path = "civil_works.rs"]
 mod civil_works;
@@ -82,7 +84,7 @@ use super::mesher::{
     pack_surface_material_channels,
 };
 use super::orography::rock_formation::{OutcropBindingSite, RockFormationField};
-use super::orography::{OrographyField, RidgeSample, sample_ridge_canopy_patch, sample_ridge_system};
+use super::orography::{OrographyField, RidgeSample, landform_geology, sample_ridge_canopy_patch, sample_ridge_system};
 use super::parcels::urban_blocks::urban_visibility::{
     UrbanVisibilityReport, ViewConstraint, VisibilityResolution, VisibilitySceneContext,
     build_citadel_visibility_volumes, evaluate_blocks_visibility,
@@ -561,14 +563,49 @@ impl ReliefWorldPipeline {
     /// `OrographyField` -> macro `Watershed` -> `solve_streets` -> `solve_parcels` ->
     /// `solve_all_plinths_with_geometry` & `build_retaining_runs_with_details` -> `DensityContext`.
     pub fn new(seed: u64, plan: ReliefSitePlan) -> Result<Self, ReliefError> {
+        Self::new_with_world_landforms(seed, plan, false)
+    }
+
+    /// Install the engine landforms before building any derived watershed, city, or terrain data.
+    /// Checkpoints pin this mode along with their terrain-plan digest.
+    pub fn new_with_world_landforms(
+        seed: u64,
+        plan: ReliefSitePlan,
+        enable_landforms: bool,
+    ) -> Result<Self, ReliefError> {
         plan.validate()?;
         let canonical_plan = normalize_v05_preset_foundation_rules(&plan.canonicalized());
         canonical_plan.validate()?;
 
-        let initial_revision = canonical_plan.make_revision(0, 1);
-
-        // 1. Macro Orography (`WP-050-D`).
+        // 1. Macro orography and the optional atlas landform field share one terrain revision.
+        let mut initial_revision = canonical_plan.make_revision(0, 1);
         let field = OrographyField::new(seed, canonical_plan.clone());
+        let field = if enable_landforms {
+            let error = |err: crate::world_gen::landforms::LandformError| ReliefError::InvalidSitePlan {
+                reason: format!("world landforms: {err}"),
+            };
+            let mut protection = LandformProtection::from_world(atlas::atlas(), &[&canonical_plan])
+                .map_err(error)?;
+            protection.add("relief_site", ProtectedGeometry::BoxBounds(canonical_plan.bounds_xz), 8.0)
+                .map_err(error)?;
+            for terrace in load_authoritative_site_plan_terraces() {
+                protection.add(
+                    format!("capital_terrace:{}", terrace.id),
+                    ProtectedGeometry::BoxBounds(terrace.bounds_xz),
+                    8.0,
+                ).map_err(error)?;
+            }
+            let mut digest = Sha256::new();
+            digest.update(b"seed_world_landforms");
+            digest.update(&WORLD_LANDFORM_VERSION.to_le_bytes());
+            digest.update(&initial_revision.terrain_plan_digest);
+            digest.update(atlas::ATLAS_JSON.as_bytes());
+            digest.update(EMBEDDED_CAPITAL_SITE_PLAN_JSON.as_bytes());
+            initial_revision.terrain_plan_digest = digest.finalize();
+            field.attach_world_landforms(&protection).map_err(error)?
+        } else {
+            field
+        };
 
         // 2. Macro Watershed covering the plan bounds (`WP-050-E`, 1024 m x 1024 m @ 8 m).
         let mut macro_map: BTreeMap<(i32, i32), Arc<MacroWatershed>> = BTreeMap::new();
@@ -584,10 +621,12 @@ impl ReliefWorldPipeline {
         }
 
         // 3. Climbing streets, stairs, and multi-layer bridges (`WP-050-G`).
-        let streets = solve_streets(&canonical_plan, &field);
+        let mut streets = solve_streets(&canonical_plan, &field);
+        streets.revision = initial_revision;
 
         // 4. Micro-terraced hillside parcels (`WP-050-F`).
-        let parcels = solve_parcels(&canonical_plan, &field, &streets);
+        let mut parcels = solve_parcels(&canonical_plan, &field, &streets);
+        parcels.revision = initial_revision;
 
         // 5. Adaptive rotated-footprint masonry plinths & retaining walls (`WP-050-K`).
         let macro_query =
@@ -960,6 +999,10 @@ impl ReliefWorldPipeline {
         &self.field
     }
 
+    pub fn legacy_terrain_plan_digest(&self) -> [u8; 32] {
+        self.plan.canonical_digest()
+    }
+
     /// Immutable precomputed 3D [`DensityContext`] (arches, sea caves, overhangs, protected volumes).
     #[inline]
     pub fn density_context(&self) -> &DensityContext {
@@ -1045,6 +1088,11 @@ impl ReliefWorldPipeline {
                 .overhang_cliffs
                 .iter()
                 .any(|o| overlaps(o.bounds_xz))
+            || self.field.landforms().is_some_and(|field| {
+                field.instances().iter().any(|form| {
+                    form.generator() == LandformGenerator::Karst && form.intersects_xz(b)
+                })
+            })
         {
             0
         } else {
@@ -2196,6 +2244,10 @@ fn build_adaptive_horizon_ring_mesh(
     let anchor_z = (cam_z / spec.root_step_m).round() * spec.root_step_m;
     let half_roots = (spec.outer_m / spec.root_step_m).ceil() as i32;
     let hole_r = (spec.inner_m - spec.overlap_m).max(0.0);
+    let ring_bounds = [anchor_x - spec.outer_m, anchor_z - spec.outer_m,
+        anchor_x + spec.outer_m, anchor_z + spec.outer_m];
+    let ring_landforms: Vec<_> = field.landforms().into_iter().flat_map(|field| field.instances())
+        .filter(|form| form.intersects_xz(ring_bounds)).collect();
 
     // Active city exclusion rectangles covering BOTH the pilot box AND all built outer Capital terraces
     // on Rings 1-2 so zero green Horizon triangles ever poke through outer grey stone city walls.
@@ -2302,9 +2354,15 @@ fn build_adaptive_horizon_ring_mesh(
         let mut split = false;
         let excl_refine_step = if ring_idx == 1 { 8.0 } else { 16.0 };
         if k.depth < spec.max_depth {
-            if straddles_excl && step > excl_refine_step {
-                split = true;
-            } else if straddles_hole && step > spec.base_land_step_m * 4.0 {
+            // A small contour can lie between all nine coarse error samples.
+            // Sample the footprint at a proportional pitch before using projected error.
+            let contains_unsampled_form = ring_landforms.iter().any(|form| {
+                step > (form.diameter_m() / 12.0).max(spec.min_step_m) && form.intersects_xz(b)
+            });
+            if (straddles_excl && step > excl_refine_step)
+                || (straddles_hole && step > spec.base_land_step_m * 4.0)
+                || contains_unsampled_form
+            {
                 split = true;
             } else {
                 // Sample 4 corners + center + 4 edge midpoints using the memoized lattice cache.
@@ -2592,6 +2650,8 @@ fn build_adaptive_horizon_ring_mesh(
 
         let base_mat = if y_m >= 260.0 && normal[1] > 0.58 {
             ReliefMaterialId::SNOW
+        } else if let Some(form) = field.landform_at(wx, wz).filter(|f| f.surface_weight >= 0.5) {
+            landform_geology(form.material).1
         } else if macro_s.cliff_mask >= 0.45 || macro_s.slope_6m >= 0.78 || y_m >= 185.0 {
             macro_s.lithology.default_material()
         } else if y_m <= 2.5 {

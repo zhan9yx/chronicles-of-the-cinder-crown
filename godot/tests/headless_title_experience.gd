@@ -104,11 +104,18 @@ func _run() -> void:
 	start_configured.grab_focus()
 	_press_action("ui_accept")
 	await _settle_layout()
-	_expect(_new_world_requests.size() == 1, "Enter submits one new-world request from the world drawer")
+	var studio: CharacterCustomizer = _menu.get_new_game_studio()
+	_expect(studio != null and studio.visible and _new_world_requests.is_empty(), "Enter opens Studio before entering the configured world")
+	if studio != null:
+		var confirmed: Dictionary = studio.confirm_changes("title_test_embark")
+		_expect(confirmed.get("ok", false), "Studio accepts the configured starting character")
+	await _settle_layout()
+	_expect(_new_world_requests.size() == 1, "Embark submits one new-world request from Studio")
 	if not _new_world_requests.is_empty():
 		var launched: Dictionary = _new_world_requests[0]
 		_expect(not launched["load_save"] and launched["world_seed"] == 852793, "New world receives edited seed")
 		_expect(launched["selected_character_id"] == "race_clockwork_gnome" and _menu.session_frame.mode == "NewGame", "New world receives selected race and binds the session")
+		_expect(launched["appearance_recipe"]["raceId"] == "c2_rc_race_clockwork_rock_gnome", "New world receives the actual appearance recipe")
 	_menu.exit_btn.pressed.emit()
 	_expect(_quit_requests.size() == 1, "Exit delegates through the desktop quit signal")
 

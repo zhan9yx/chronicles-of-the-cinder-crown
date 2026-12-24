@@ -30,11 +30,12 @@ pub use site_grading::{
 };
 
 use super::density::{
-    ArchFeatureSpec, DEFAULT_BEDROCK_FLOOR_M, DensityContext, OWNER_PROTECTED_HYDRO,
+    ArchFeatureSpec, DEFAULT_BEDROCK_FLOOR_M, DensityContext, OWNER_NATURAL_TERRAIN, OWNER_PROTECTED_HYDRO,
     OWNER_RETAINING_WALL, PassagewayRecord, build_density_context, carve_cliff_overhangs_and_arches,
     encode_passageways_preset,
 };
-use super::orography::OrographyField;
+use super::orography::{OrographyField, is_landform_skylight, landform_geology};
+use crate::world_gen::landforms::LandformSample;
 use super::parcels::{GradingMaskKind, PARCEL_RETAINING_COLLAR_M, sample_parcel_grading};
 use super::site_contract::{SiteError, SurfaceLayer};
 use super::streets::BRIDGE_DECK_THICKNESS_Q;
@@ -784,6 +785,7 @@ pub(crate) fn build_columns_with_site_context(
                 }
             }
             let is_protected_cell = !prot_intervals_q.is_empty();
+            let landform = if is_protected_cell { None } else { field.landform_at(wx, wz) };
 
             // Test each cell, including tiles straddling the domain boundary. A coarse
             // survey cannot replace a protected mill or a carved passage's actual roof.
@@ -796,6 +798,7 @@ pub(crate) fn build_columns_with_site_context(
                 if !is_protected_cell
                     && !ctx.arches.iter().any(|a| a.contains_bounds_xz(wx, wz))
                     && !ctx.sea_caves.iter().any(|c| c.contains_bounds_xz(wx, wz))
+                    && landform.is_none()
                     && bounds.contains_point(super::site_contract::PointQ::new(x, z))
                 {
                     let col = survey.bearing_column(x, z, bedrock_q)
@@ -965,6 +968,9 @@ pub(crate) fn build_columns_with_site_context(
                     vertical_step_m,
                     &prot_intervals_q,
                 );
+                if let Some(form) = landform {
+                    c = apply_landform_to_column(c, form, base_h, bedrock_q);
+                }
                 if in_river_bed && c.len() == 1 {
                     let s = c.spans()[0];
                     if !SpanFlags::has(s.flags, SpanFlags::PROTECTED) {
@@ -1018,6 +1024,56 @@ pub(crate) fn build_columns_with_site_context(
     }
 
     tile
+}
+
+/// Cut the continuous dissolution tube into the same column spans used for collider and
+/// support queries, keeping existing protection, bearing thickness and clearance rules.
+fn apply_landform_to_column(
+    mut column: ColumnSpans,
+    form: LandformSample<'_>,
+    surface_m: f64,
+    bedrock_q: Q,
+) -> ColumnSpans {
+    let mut edges = None;
+    if let Some(cavity) = form.cavity.filter(|&cavity| !is_landform_skylight(cavity)) {
+        let cave_bottom = (surface_m - cavity.floor_depth_m).max(bedrock_q.to_meters() + 1.0);
+        let cave_top = surface_m - cavity.ceiling_depth_m;
+        if let (Ok(lo), Ok(hi)) = (meters_to_q(cave_bottom), meters_to_q(cave_top)) {
+            let natural = column.spans().iter().any(|span| {
+                span.owner_id == OWNER_NATURAL_TERRAIN
+                    && !SpanFlags::has(span.flags, SpanFlags::PROTECTED)
+                    && lo > span.lo_q
+                    && hi.0 + MIN_ARCH_ROOF_THICKNESS_Q.0 <= span.hi_q.0
+            });
+            if natural && hi.0 - lo.0 >= MIN_ARCH_CLEARANCE_Q.0
+                && column.carve_unprotected(lo, hi).is_ok()
+            {
+                edges = Some((lo, hi));
+            }
+        }
+    }
+
+    if edges.is_none() && form.surface_weight < 0.5 {
+        return column;
+    }
+    let material = landform_geology(form.material).1;
+    let mut spans = column.into_spans();
+    if form.surface_weight >= 0.5 {
+        if let Some(span) = spans.last_mut().filter(|span| span.owner_id == OWNER_NATURAL_TERRAIN) {
+            span.material = material;
+        }
+    }
+    if let Some((lo, hi)) = edges {
+        for span in &mut spans {
+            if span.hi_q == lo {
+                span.flags = (span.flags | SpanFlags::CAVE_FLOOR) & !SpanFlags::OVERHANG_ROOF;
+                span.material = ReliefMaterialId::LIMESTONE;
+            } else if span.lo_q == hi {
+                span.flags = (span.flags | SpanFlags::OVERHANG_ROOF) & !SpanFlags::CAVE_FLOOR;
+            }
+        }
+    }
+    ColumnSpans::from_sorted_normalized(spans).expect("landform changes attributes of valid spans")
 }
 
 /// Materialize a solved v0.7.0 [`GradingPlan`] into an authoritative multi-span [`ColumnTile`]

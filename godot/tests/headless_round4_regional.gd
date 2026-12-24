@@ -5,6 +5,7 @@ const Stream = preload("res://scripts/seed_regional_stream.gd")
 const Layout = preload("res://scripts/seed_ecotone_layout.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const FixturePool = preload("res://scripts/seed_fixture_lighting.gd")
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 const SEED := 20261221
 const TOWN := Vector2(-1660, -590)
 const WET_PATCH := Vector2(-1570, -518)
@@ -67,11 +68,12 @@ func _drain(allow_blocking: bool = true) -> void:
 
 func _observe() -> Dictionary:
 	var root_ecology := _stream.get_node_or_null("Ecotone")
-	var result := {"signature": [], "wonder": 0, "batches": 0, "trees_near": 0,
+	var result := {"signature": [], "landmarks": 0, "batches": 0, "trees_near": 0, "orchard": 0, "hedge": 0,
 		"woods_on_hills": 0, "trees_west": 0, "trees_east": 0, "overlaps": 0,
-		"bad_ground": 0, "unbaked": 0, "near_lod0_or_1": 0, "far_lod2": 0}
+		"bad_ground": 0, "unbaked": 0, "unreviewed": 0, "near_lod0_or_1": 0, "far_lod2": 0}
 	if root_ecology == null:
 		return result
+	var pool := WorldPool.shared()
 	var records := _stream.get_terrain_exclusions().filter(func(record: Dictionary) -> bool:
 		return record.kind in ["building", "road"] and Plan.hits_footprint(TOWN, 552.0, record))
 	# A GLB with multiple surfaces or parts still represents one plant batch.
@@ -81,14 +83,30 @@ func _observe() -> Dictionary:
 			continue
 		result.batches += 1
 		var entry := str(node.get_meta("entry_id", ""))
-		var role := str(node.get_meta("regional_role", ""))
+		var placement_role := str(node.get_meta("regional_role", ""))
 		var lod := int(node.get_meta("lod_level", -1))
 		if node.get_meta("hydrated_from", "") != "catalog" or not str(node.get_meta("glb_path", "")).ends_with("/%s.glb" % entry):
 			result.unbaked += 1
-		var key := "%s/%s" % [node.get_parent().name, entry]
+		var row := pool.get_entry(entry)
+		var category := str(row.get("category", ""))
+		var reviewed: bool = row.get("assetId") == entry and row.get("reviewStatus") == "reviewed" \
+			and category == node.get_meta("asset_category", "")
+		if not reviewed:
+			result.unreviewed += 1
+		var key := "%s/%s/%s" % [node.get_parent().name, entry, placement_role]
 		if seen.has(key):
 			continue
 		seen[key] = true
+		var tags: Dictionary = row.get("world", {}) if reviewed else {}
+		var tag_role: String = tags.get("role", "")
+		var zones: Array = tags.get("zones", [])
+		var is_tree := category == "flora" and tag_role == "tree"
+		var is_orchard := is_tree and "rural_outskirts" in zones and placement_role == "orchard"
+		var is_hedge := category == "flora" and tag_role == "shrub" \
+			and "rural_outskirts" in zones and placement_role == "hedge"
+		var is_woodland_tree := is_tree and placement_role == "tree" and ("wilderness" in zones or "universal" in zones)
+		var is_landmark: bool = category == "biome_wonder" and tag_role == "natural_landmark" \
+			and tags.get("integration", {}).get("mode") == "embedded_landmark"
 		var placements: Array = node.get_meta("instance_transforms", [])
 		for pose: Transform3D in placements:
 			var transform_m := node.global_transform * pose
@@ -103,7 +121,11 @@ func _observe() -> Dictionary:
 				if Plan.hits_footprint(xz, 0.05, record):
 					result.overlaps += 1
 					break
-			if role == "tree":
+			if is_orchard:
+				result.orchard += 1
+			if is_hedge:
+				result.hedge += 1
+			if is_woodland_tree:
 				if distance < 115.0:
 					result.trees_near += 1
 				if distance > 170.0 and absf(pos.y - 32.0) > 1.3:
@@ -112,9 +134,9 @@ func _observe() -> Dictionary:
 					result.trees_west += 1
 				if xz.x > TOWN.x + 240.0:
 					result.trees_east += 1
-			if role == "wonder" and node.get_meta("asset_category") == "biome_wonder":
-				result.wonder += 1
-			if lod < 2 and distance < 100.0:
+			if is_landmark:
+				result.landmarks += 1
+			if lod in [0, 1] and distance < 100.0:
 				result.near_lod0_or_1 += 1
 			if lod == 2 and distance > 240.0:
 				result.far_lod2 += 1
@@ -155,17 +177,17 @@ func _run() -> void:
 	_drain(false)
 	_check(_streamed_tiles.size() > 100, "ground probes wait for cold tiles during live streaming")
 	var state := _stream.status()
-	var roles: Dictionary = state.ecology.instances_by_role
 	var scene := _observe()
 	var observed := scene.duplicate()
 	observed.erase("signature")
 	print("ROUND4_REGIONAL counts ", state, " observed ", observed)
 	_check(state.active_buildings == 9 and state.missing.is_empty(), "all nine caravan buildings and authored props streamed")
-	_check(scene.trees_near >= 32 and int(roles.get("orchard", 0)) >= 12 and int(roles.get("hedge", 0)) >= 14,
+	_check(scene.trees_near >= 32 and scene.orchard >= 12 and scene.hedge >= 14,
 		"canopy, orchard rows and hedges surround the town")
 	_check(scene.woods_on_hills > 60 and scene.trees_west > 35 and scene.trees_east > 35,
 		"grounded groves continue in both directions well beyond 128 metres")
-	_check(scene.wonder >= 3 and scene.unbaked == 0 and state.ecology.missing.is_empty(), "scenic wonders and flora use real baked GLBs")
+	_check(scene.landmarks >= 3 and scene.unreviewed == 0 and scene.unbaked == 0 and state.ecology.missing.is_empty(),
+		"scenic landmarks and flora use reviewed tags and real baked GLBs")
 	_check(scene.bad_ground == 0 and scene.overlaps == 0, "supported plants avoid wet ground, buildings and the carriageway")
 	_check(scene.near_lod0_or_1 > 0 and scene.far_lod2 > 0 and scene.batches < 300, "bounded LOD-specific instanced landscape")
 	var road_count := 0

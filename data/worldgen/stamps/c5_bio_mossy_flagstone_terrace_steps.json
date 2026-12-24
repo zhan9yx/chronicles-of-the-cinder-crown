@@ -417,7 +417,7 @@
     "sourceModule": "src/content/packs/biomes/standalone/w7_wonder_c5_bio_mossy_flagstone_terrace_steps.js",
     "sourceSha256": "84b6d5b04b8a09faf41c63351141ddbadeaba44983bf8884ec14f77cf1f4321a",
     "ingestionReviewStatus": "pending_cloud_review",
-    "materialTableSha256": "392e0a4235f0c27e871503829297e25d60b1abfffb173a185fee337df27278fb",
+    "materialTableSha256": "51fd7b0cbaf29150aaeca895f018c9c118529538de6071d694c2812712113394",
     "materials": {
       "ashlar": {
         "key": "ashlar",

@@ -461,6 +461,11 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 		}
 		if opts.has("generator_version"):
 			launch_cfg["generator_version"] = int(opts["generator_version"])
+		if bool(opts.get("studio_embark", false)) and not bool(launch_cfg["load_save"]):
+			var recipe: Variant = opts.get("appearance_recipe")
+			if recipe is Dictionary:
+				launch_cfg["studio_embark"] = true
+				launch_cfg["appearance_recipe"] = (recipe as Dictionary).duplicate(true)
 		inst.call("configure_launch", launch_cfg)
 
 	var mount_parent: Node = get_node_or_null("WorldMount")

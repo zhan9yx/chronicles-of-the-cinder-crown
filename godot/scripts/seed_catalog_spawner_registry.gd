@@ -25,6 +25,7 @@ const DEFAULT_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.jso
 const DEFAULT_M1_MANIFEST_PATH: String = "res://assets/m1_samples/manifest.json"
 const DEFAULT_RULES_PATH: String = "res://data/full_catalog_biome_rules.json"
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 
 const ALL_CATEGORIES: Array[String] = [
 	"building",
@@ -99,12 +100,15 @@ var _registry_path: String = DEFAULT_REGISTRY_PATH
 var _manifest_path: String = DEFAULT_MANIFEST_PATH
 var _source_mode: String = "uninitialized"
 var _quality_tier: String = "High"
+var _world_pool := WorldPool.shared()
+var _requires_world_review := false
 
 var _entries_by_id: Dictionary = {}        # id -> normalized internal entry Dictionary
 var _selectable_by_category: Dictionary = {}
 var _entries_by_category: Dictionary = {}  # category -> Array[Dictionary] (sorted by id)
 var _baked_by_category: Dictionary = {}    # category -> Array[Dictionary] (sorted by id)
 var _baked_manifest_by_id: Dictionary = {} # id -> {glb_path, meta_path, cvox_path, raw}
+var _reviewed_bake_bounds: Dictionary = {}
 
 
 # =============================================================================
@@ -211,6 +215,7 @@ func load_registry(
 
 	_registry_path = clean_reg
 	_manifest_path = clean_man
+	_requires_world_review = clean_reg == DEFAULT_REGISTRY_PATH
 
 	_reset_indexes()
 
@@ -275,6 +280,7 @@ func load_from_entries(
 ) -> Dictionary:
 	load_rules(rules_path)
 	_reset_indexes()
+	_requires_world_review = false
 
 	for k_raw: Variant in baked_manifest.keys():
 		var k: String = str(k_raw).strip_edges()
@@ -537,6 +543,8 @@ func pick_biome_nature(
 	_ensure_loaded()
 	if count <= 0:
 		return []
+	if _requires_world_review:
+		return _pick_world_ecology(biome, elevation_m, slope_deg, near_water, count, seed_val)
 
 	var norm_biome: String = _normalize_biome(biome)
 	var b_cfg: Dictionary = _get_biome_cfg(norm_biome)
@@ -624,6 +632,61 @@ func pick_biome_nature(
 		results.append(out)
 
 	return results
+
+
+func _pick_world_ecology(biome: String, elevation_m: float, slope_deg: float,
+		near_water: bool, count: int, seed_val: int) -> Array[Dictionary]:
+	var affinity := _world_pool.canonical_biome(biome)
+	var results: Array[Dictionary] = []
+	# This legacy consumer places ground clusters. Embedded features need a
+	# footing survey; stamps and atmospherics have dedicated consumers.
+	for category: String in ["flora", "biome_wonder"]:
+		var query := {"category": category, "mode": "ecology_cluster", "zone": "wilderness",
+			"surface": "ground", "alignment": "upright", "preferred_biome": affinity}
+		var ids := PackedStringArray()
+		for row: Dictionary in _world_pool.query_candidates(query):
+			var entry: Dictionary = _entries_by_id.get(row.assetId, {})
+			if _verified_bake_bounds(entry, row).is_empty():
+				continue
+			var tags: Dictionary = row.world
+			if affinity not in tags.biomes and "universal" not in tags.biomes:
+				continue
+			var limit: Variant = tags.placement.slopeMaxDeg
+			if not is_finite(slope_deg) or slope_deg < 0.0 or (limit != null and slope_deg > float(limit)):
+				continue
+			ids.append(row.assetId)
+		while not ids.is_empty() and results.size() < count:
+			query.candidate_ids = ids
+			var slot := "legacy_ecology/%s/%s/%d" % [affinity, category, results.size()]
+			var picked := _world_pool.select_candidate(query, seed_val, slot)
+			if picked.is_empty():
+				break
+			var entry := _export_public_entry(_entries_by_id[picked.assetId])
+			entry.selection_meta = {"api": "pick_biome_nature", "biome": affinity,
+				"elevation_m": elevation_m, "slope_deg": slope_deg, "near_water": near_water,
+				"slot_index": results.size(), "used_baked": true, "seed_hash": hash_combine(slot, seed_val)}
+			results.append(entry)
+			ids.remove_at(ids.find(picked.assetId))
+	return results
+
+
+func _verified_bake_bounds(entry: Dictionary, row: Dictionary) -> Dictionary:
+	var id: String = row.assetId
+	if not _reviewed_bake_bounds.has(id):
+		var checked := {}
+		if entry.get("baked", false) and entry.get("worldBakeRoute") == WorldPool.WORLD_MESH:
+			var metadata: Variant = _read_json_file(str(entry.get("meta_res_path", "")))
+			if metadata is Dictionary and _world_pool.bake_rejection(row, metadata).is_empty():
+				var minimum: Dictionary = metadata.bounds.get("min", {})
+				var maximum: Dictionary = metadata.bounds.get("max", {})
+				if minimum.has_all(["x", "y", "z"]) and maximum.has_all(["x", "z"]):
+					var corner_x := maxf(absf(minimum.x), absf(maximum.x))
+					var corner_z := maxf(absf(minimum.z), absf(maximum.z))
+					var radius := Vector2(corner_x, corner_z).length()
+					if is_finite(radius) and radius > 0.0 and is_finite(float(minimum.y)):
+						checked = {"radius": radius, "min_y": float(minimum.y)}
+		_reviewed_bake_bounds[id] = checked
+	return _reviewed_bake_bounds[id]
 
 
 func pick_wildlife_and_monsters(
@@ -1118,16 +1181,6 @@ func mount_district_dressing_sample(
 	var d_cfg: Dictionary = _get_district_cfg(norm_district)
 	var culture: String = str(d_cfg.get("default_culture", "kingdom_morningstar"))
 	var biome: String = str(d_cfg.get("biome", "urban_capital"))
-	var room_kit: String = str(d_cfg.get("default_room_kit", "tavern"))
-	var dock_size: String = str(d_cfg.get("dock_size", "small"))
-	var arc_tag: String = str(d_cfg.get("arc_tag", "guild_commission"))
-	var danger_tier: int = int(d_cfg.get("danger_tier", 0))
-	var time_of_day: String = str(d_cfg.get("time_of_day", "day"))
-	var sample_role: String = str(d_cfg.get("sample_role", "citizen"))
-	var elev_m: float = float(d_cfg.get("elevation_m", 24.0))
-	var near_water: bool = bool(d_cfg.get("near_water", false))
-	var cult_cfg: Dictionary = _get_culture_cfg(culture)
-	var race_id: String = str(cult_cfg.get("default_race_id", "c2_rc_race_morningstar_human"))
 
 	var sample_root := Node3D.new()
 	sample_root.name = _sanitize_node_name("CatalogDistrictSample_%s_%d" % [norm_district, abs(seed_val) % 100000])
@@ -1138,6 +1191,119 @@ func mount_district_dressing_sample(
 	sample_root.set_meta("seed", seed_val)
 	sample_root.set_meta("quality_tier_at_mount", _quality_tier)
 	parent.add_child(sample_root)
+
+	var preview := (
+		{"items": _reviewed_district_sample_plan(norm_district, culture, biome, seed_val), "npc_loadout": {}}
+		if _requires_world_review else _legacy_district_sample_plan(norm_district, culture, biome, d_cfg, seed_val)
+	)
+	var mount_plan: Array[Dictionary] = preview.items
+	var hydrated_from_counts: Dictionary = {
+		"catalog": 0,
+		"m1_samples": 0,
+		"spike": 0,
+		"fallback": 0,
+		"anchor": 0,
+	}
+	var categories_mounted: Dictionary = {}
+	var records: Array[Dictionary] = []
+	var can_hydrate: bool = (hydrator != null and is_instance_valid(hydrator) and hydrator.has_method("hydrate_asset"))
+
+	for item: Dictionary in mount_plan:
+		var entry: Dictionary = item["entry"] as Dictionary
+		var eid: String = str(entry.get("id", ""))
+		var cat: String = str(entry.get("category", "prop"))
+		var lpos: Vector3 = item["local_pos"] as Vector3
+		var rot_y: float = float(item["rot_y"])
+		var sc: float = clampf(float(item["scale"]), 0.5, 1.5)
+		var xform := Transform3D(Basis(Vector3.UP, rot_y).scaled(Vector3.ONE * sc), lpos)
+		var node_name: String = _sanitize_node_name("%s_%s" % [str(item["tag"]), eid])
+
+		var mounted_node: Node3D = null
+		var source_kind: String = "anchor"
+
+		if can_hydrate:
+			var b_arr: Array = entry.get("boundsM", [1.5, 1.5, 1.5]) as Array
+			var fb_sz := Vector3(
+				float(b_arr[0]) if b_arr.size() >= 3 else 1.5,
+				float(b_arr[1]) if b_arr.size() >= 3 else 1.5,
+				float(b_arr[2]) if b_arr.size() >= 3 else 1.5
+			)
+			var h_opts: Dictionary = {
+				"node_name": node_name,
+				"collision": false,
+				"as_creature": cat in ["creature", "fauna", "pet"],
+				"fallback_size": fb_sz,
+				"forbid_temp_fallback": _requires_world_review,
+				"allow_registry_fallback": not _requires_world_review,
+			}
+			var glb_res: String = str(entry.get("glb_res_path", ""))
+			var meta_res: String = str(entry.get("meta_res_path", ""))
+			if not glb_res.is_empty() and _path_exists(glb_res):
+				h_opts["glb_path"] = glb_res
+			if not meta_res.is_empty() and _path_exists(meta_res):
+				h_opts["meta_path"] = meta_res
+
+			var hres_v: Variant = hydrator.call("hydrate_asset", eid, sample_root, xform, h_opts)
+			if hres_v is Dictionary:
+				var hres: Dictionary = hres_v as Dictionary
+				mounted_node = hres.get("node", null) as Node3D
+				source_kind = str(hres.get("hydrated_from", "fallback"))
+
+		if mounted_node == null:
+			if can_hydrate and _requires_world_review:
+				continue
+			mounted_node = Node3D.new()
+			mounted_node.name = node_name
+			mounted_node.transform = xform
+			sample_root.add_child(mounted_node)
+			source_kind = "anchor"
+
+		mounted_node.set_meta("catalog_entry_id", eid)
+		mounted_node.set_meta("catalog_category", cat)
+		mounted_node.set_meta("catalog_baked", bool(entry.get("baked", false)))
+
+		hydrated_from_counts[source_kind] = int(hydrated_from_counts.get(source_kind, 0)) + 1
+		categories_mounted[cat] = int(categories_mounted.get(cat, 0)) + 1
+		records.append({
+			"entry_id": eid,
+			"category": cat,
+			"tag": str(item["tag"]),
+			"local_pos": lpos,
+			"hydrated_from": source_kind,
+			"baked": bool(entry.get("baked", false)),
+			"zone": item.get("zone", norm_district),
+			"footprint_radius_m": item.get("footprint_radius_m", 0.0),
+		})
+
+	sample_root.set_meta("mounted_count", records.size())
+	sample_root.set_meta("categories_mounted", categories_mounted)
+
+	return {
+		"ok": true,
+		"district": norm_district,
+		"culture": culture,
+		"biome": biome,
+		"root": sample_root,
+		"mounted_count": records.size(),
+		"hydrated_from_counts": hydrated_from_counts,
+		"categories_mounted": categories_mounted,
+		"npc_loadout": preview.npc_loadout,
+		"records": records,
+	}
+
+
+func _legacy_district_sample_plan(norm_district: String, culture: String, biome: String,
+		d_cfg: Dictionary, seed_val: int) -> Dictionary:
+	var room_kit: String = str(d_cfg.get("default_room_kit", "tavern"))
+	var dock_size: String = str(d_cfg.get("dock_size", "small"))
+	var arc_tag: String = str(d_cfg.get("arc_tag", "guild_commission"))
+	var danger_tier: int = int(d_cfg.get("danger_tier", 0))
+	var time_of_day: String = str(d_cfg.get("time_of_day", "day"))
+	var sample_role: String = str(d_cfg.get("sample_role", "citizen"))
+	var elev_m: float = float(d_cfg.get("elevation_m", 24.0))
+	var near_water: bool = bool(d_cfg.get("near_water", false))
+	var cult_cfg: Dictionary = _get_culture_cfg(culture)
+	var race_id: String = str(cult_cfg.get("default_race_id", "c2_rc_race_morningstar_human"))
 
 	var lot_building: Dictionary = pick_building_for_lot(norm_district, culture, Vector2(14.0, 12.0), seed_val + 11, true)
 	var interior_items: Array[Dictionary] = pick_interior_dressing(room_kit, culture, 4, seed_val + 23, true)
@@ -1216,93 +1382,66 @@ func mount_district_dressing_sample(
 			"tag": "loadout_weapon",
 		})
 
-	var hydrated_from_counts: Dictionary = {
-		"catalog": 0,
-		"m1_samples": 0,
-		"spike": 0,
-		"fallback": 0,
-		"anchor": 0,
-	}
-	var categories_mounted: Dictionary = {}
-	var records: Array[Dictionary] = []
-	var can_hydrate: bool = (hydrator != null and is_instance_valid(hydrator) and hydrator.has_method("hydrate_asset"))
+	return {"items": mount_plan, "npc_loadout": npc_loadout}
 
-	for item: Dictionary in mount_plan:
-		var entry: Dictionary = item["entry"] as Dictionary
-		var eid: String = str(entry.get("id", ""))
-		var cat: String = str(entry.get("category", "prop"))
-		var lpos: Vector3 = item["local_pos"] as Vector3
-		var rot_y: float = float(item["rot_y"])
-		var sc: float = clampf(float(item["scale"]), 0.5, 1.5)
-		var xform := Transform3D(Basis(Vector3.UP, rot_y).scaled(Vector3.ONE * sc), lpos)
-		var node_name: String = _sanitize_node_name("%s_%s" % [str(item["tag"]), eid])
 
-		var mounted_node: Node3D = null
-		var source_kind: String = "anchor"
-
-		if can_hydrate:
-			var b_arr: Array = entry.get("boundsM", [1.5, 1.5, 1.5]) as Array
-			var fb_sz := Vector3(
-				float(b_arr[0]) if b_arr.size() >= 3 else 1.5,
-				float(b_arr[1]) if b_arr.size() >= 3 else 1.5,
-				float(b_arr[2]) if b_arr.size() >= 3 else 1.5
-			)
-			var h_opts: Dictionary = {
-				"node_name": node_name,
-				"collision": false,
-				"as_creature": cat in ["creature", "fauna", "pet"],
-				"fallback_size": fb_sz,
-			}
-			var glb_res: String = str(entry.get("glb_res_path", ""))
-			var meta_res: String = str(entry.get("meta_res_path", ""))
-			if not glb_res.is_empty() and _path_exists(glb_res):
-				h_opts["glb_path"] = glb_res
-			if not meta_res.is_empty() and _path_exists(meta_res):
-				h_opts["meta_path"] = meta_res
-
-			var hres_v: Variant = hydrator.call("hydrate_asset", eid, sample_root, xform, h_opts)
-			if hres_v is Dictionary:
-				var hres: Dictionary = hres_v as Dictionary
-				mounted_node = hres.get("node", null) as Node3D
-				source_kind = str(hres.get("hydrated_from", "fallback"))
-
-		if mounted_node == null:
-			mounted_node = Node3D.new()
-			mounted_node.name = node_name
-			mounted_node.transform = xform
-			sample_root.add_child(mounted_node)
-			source_kind = "anchor"
-
-		mounted_node.set_meta("catalog_entry_id", eid)
-		mounted_node.set_meta("catalog_category", cat)
-		mounted_node.set_meta("catalog_baked", bool(entry.get("baked", false)))
-
-		hydrated_from_counts[source_kind] = int(hydrated_from_counts.get(source_kind, 0)) + 1
-		categories_mounted[cat] = int(categories_mounted.get(cat, 0)) + 1
-		records.append({
-			"entry_id": eid,
-			"category": cat,
-			"tag": str(item["tag"]),
-			"local_pos": lpos,
-			"hydrated_from": source_kind,
-			"baked": bool(entry.get("baked", false)),
-		})
-
-	sample_root.set_meta("mounted_count", records.size())
-	sample_root.set_meta("categories_mounted", categories_mounted)
-
-	return {
-		"ok": true,
-		"district": norm_district,
-		"culture": culture,
-		"biome": biome,
-		"root": sample_root,
-		"mounted_count": records.size(),
-		"hydrated_from_counts": hydrated_from_counts,
-		"categories_mounted": categories_mounted,
-		"npc_loadout": npc_loadout,
-		"records": records,
-	}
+func _reviewed_district_sample_plan(district: String, culture: String, biome: String,
+		seed_val: int) -> Array[Dictionary]:
+	# The sample shows adjacent outdoor uses on one surveyed flat plane.
+	# Each row has its own placement context and baked footing envelope.
+	var bands := [
+		{"name": "harbor_lot", "count": 1, "query": {"zone": "harbor", "category": "building", "mode": "building_lot"}},
+		{"name": "harbor_apron", "count": 2, "query": {"zone": "harbor", "category": "furnishing", "mode": "socket"}},
+		{"name": "quay_light", "count": 1, "query": {"zone": "harbor", "category": "prop", "mode": "socket", "role": "lighting"}},
+		{"name": "market_stalls", "count": 3, "query": {"zone": "market", "category": "furnishing", "mode": "socket"}},
+		{"name": "trade_frontage", "count": 3, "query": {"zone": "trade_route", "category": "prop", "mode": "socket"}},
+		{"name": "road_shoulder", "count": 1, "query": {"zone": "rural_road", "category": "biome_wonder",
+			"mode": "embedded_landmark", "surface": "road_shoulder", "alignment": "road_tangent"}},
+	]
+	const AISLE_M := 1.2
+	var plan: Array[Dictionary] = []
+	var used := {}
+	var next_z := -12.0
+	for band: Dictionary in bands:
+		var query: Dictionary = band.query.duplicate()
+		query.merge({"surface": "ground", "alignment": "upright",
+			"preferred_culture": culture, "preferred_biome": _world_pool.canonical_biome(biome)})
+		var ids := PackedStringArray()
+		for row: Dictionary in _world_pool.query_candidates(query):
+			var entry: Dictionary = _entries_by_id.get(row.assetId, {})
+			if not used.has(row.assetId) and not _verified_bake_bounds(entry, row).is_empty():
+				ids.append(row.assetId)
+		var row_plan: Array[Dictionary] = []
+		var row_radius := 0.0
+		var width := 0.0
+		for i: int in band.count:
+			if ids.is_empty():
+				break
+			query.candidate_ids = ids
+			var slot := "district_sample/%s/%s/%d" % [district, band.name, i]
+			var selected := _world_pool.select_candidate(query, seed_val, slot)
+			if selected.is_empty():
+				break
+			var id: String = selected.assetId
+			var geometry: Dictionary = _reviewed_bake_bounds[id]
+			var spacing: Variant = selected.world.placement.minSpacingM
+			var reserved := maxf(geometry.radius, float(spacing) * 0.5 if spacing != null else 0.0)
+			row_plan.append({"entry": _export_public_entry(_entries_by_id[id]), "tag": band.name,
+				"zone": query.zone, "rot_y": PI * 0.5 if query.alignment == "road_tangent" else 0.0,
+				"scale": 1.0, "footprint_radius_m": geometry.radius, "reserved": reserved, "min_y": geometry.min_y})
+			row_radius = maxf(row_radius, reserved)
+			width += reserved * 2.0 + AISLE_M
+			used[id] = true
+			ids.remove_at(ids.find(id))
+		if row_plan.is_empty():
+			continue
+		var next_x := -(width - AISLE_M) * 0.5
+		for item: Dictionary in row_plan:
+			item.local_pos = Vector3(next_x + item.reserved, -item.min_y, next_z + row_radius)
+			next_x += item.reserved * 2.0 + AISLE_M
+			plan.append(item)
+		next_z += row_radius * 2.0 + AISLE_M
+	return plan
 
 
 static func unmount_district_dressing_sample(sample_root: Node3D) -> bool:
@@ -1330,6 +1469,7 @@ func _reset_indexes() -> void:
 	_selectable_by_category.clear()
 	_baked_by_category.clear()
 	_baked_manifest_by_id.clear()
+	_reviewed_bake_bounds.clear()
 	for cat_name: String in ALL_CATEGORIES:
 		_entries_by_category[cat_name] = []
 		_baked_by_category[cat_name] = []
@@ -1359,7 +1499,9 @@ func _ingest_baked_manifest_file(manifest_path: String) -> Array:
 			meta_raw = _first_str(item, ["metaRelPath", "metaPath", "meta", "meta_path"])
 		var glb_res: String = _join_res_path(base_dir, glb_raw) if not glb_raw.is_empty() else ""
 		var meta_res: String = _join_res_path(base_dir, meta_raw) if not meta_raw.is_empty() else ""
-		if not _baked_manifest_by_id.has(eid):
+		if (_world_pool.world_mesh_route(eid, item) == WorldPool.WORLD_MESH
+				and _world_pool.world_mesh_path_route(glb_res) == WorldPool.WORLD_MESH
+				and not _baked_manifest_by_id.has(eid)):
 			_baked_manifest_by_id[eid] = {
 				"glb_path": glb_res,
 				"meta_path": meta_res,
@@ -1484,11 +1626,17 @@ func _normalize_registry_entry(raw: Dictionary, base_dir: String, from_baked_man
 		baked = true
 
 	# The registry owns eligibility. Stale cached showcase GLBs must never override it.
-	var route := str(raw.get("worldBakeRoute", "world_glb"))
-	if route != "world_glb":
+	var route := _world_pool.world_mesh_route(eid, raw)
+	if route == WorldPool.WORLD_MESH:
+		route = _world_pool.world_mesh_path_route(glb_res)
+	if route != WorldPool.WORLD_MESH:
+		glb_rel = ""
+		meta_rel = ""
 		glb_res = ""
 		meta_res = ""
 		baked = false
+	elif _requires_world_review:
+		baked = not glb_res.is_empty() and _path_exists(glb_res)
 
 	var blob_parts: PackedStringArray = PackedStringArray([
 		eid.to_lower(),
@@ -1546,7 +1694,8 @@ func _insert_entry(norm: Dictionary) -> void:
 	var eid: String = str(norm["id"])
 	if _entries_by_id.has(eid):
 		var prev: Dictionary = _entries_by_id[eid] as Dictionary
-		if bool(prev.get("baked", false)) and not bool(norm.get("baked", false)):
+		if (norm["worldBakeRoute"] == WorldPool.WORLD_MESH and bool(prev.get("baked", false))
+				and not bool(norm.get("baked", false))):
 			norm["baked"] = true
 			if str(norm.get("glb_res_path", "")).is_empty():
 				norm["glb_res_path"] = str(prev.get("glb_res_path", ""))
@@ -1600,7 +1749,11 @@ func _finalize_indexes() -> void:
 			cat = "prop"
 			e["category"] = cat
 		(_entries_by_category[cat] as Array).append(e)
-		if e["worldBakeRoute"] not in ["landform_recipe", "unclassified_landform", "calibration_only", "quality_blocked", "missing_build"]:
+		var selectable: bool = e["worldBakeRoute"] not in ["landform_recipe", "unclassified_landform",
+			"calibration_only", "quality_blocked", "missing_build"]
+		if _requires_world_review:
+			selectable = e["worldBakeRoute"] == WorldPool.WORLD_MESH and e["baked"] and _world_pool.is_reviewed(str(id_raw))
+		if selectable:
 			(_selectable_by_category[cat] as Array).append(e)
 		if bool(e["baked"]):
 			(_baked_by_category[cat] as Array).append(e)

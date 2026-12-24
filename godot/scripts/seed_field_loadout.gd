@@ -3,6 +3,7 @@ extends RefCounted
 ## catalogue, not an inventory. Only owned stacks and worn slots are actionable.
 
 const Clothes := preload("res://scripts/seed_wardrobe_1p_sync.gd")
+const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const Progression := preload("res://scripts/seed_rpg_progression_v2.gd")
 const BASE := {"torso": "bare_traveler_linen", "cloak": "cloak_none"}
 const TOOLS := {1: ["sword", "晨曦长剑"], 2: ["bucket", "橡木水桶"],
@@ -34,6 +35,10 @@ static func profile(inventory: Dictionary, race: Dictionary, wardrobe: Node, rpg
 				var slot: String = Clothes.GARMENT_REGISTRY[id].get("slot", "")
 				if BASE.has(slot) and BASE[slot] != id:
 					entries.append(_garment(id, slot, false))
+		if wardrobe.has_method("get_formal_inventory_profile"):
+			var formal: Dictionary = wardrobe.call("get_formal_inventory_profile")
+			gear.merge(formal.get("equipment", {}), true)
+			entries.append_array(formal.get("items", []))
 	var weapon_id: String = str(weapon.get("item_id", ""))
 	if not weapon_id.is_empty() and weapon_id != "sword":
 		gear.main_hand = {"id": weapon_id, "name": Progression.EQUIPMENT_CATALOG.get(weapon_id, {}).get("name_zh", weapon_id)}
@@ -64,6 +69,11 @@ static func transfer(action: Dictionary, inventory: Dictionary, wardrobe: Node) 
 		return false
 	var slot := str(action.get("slot", ""))
 	var id := str(action.get("item_id", ""))
+	if Wardrobe.has_item(id):
+		if not wardrobe.has_method("transfer_formal_garment"):
+			return false
+		var result: Dictionary = wardrobe.call("transfer_formal_garment", action)
+		return bool(result.get("ok", false))
 	if not BASE.has(slot) or not Clothes.GARMENT_REGISTRY.has(id) or id == BASE[slot]:
 		return false
 	if Clothes.GARMENT_REGISTRY[id].get("slot") != slot:

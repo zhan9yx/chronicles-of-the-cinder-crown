@@ -19,6 +19,7 @@ extends Node3D
 
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const Round5City = preload("res://scripts/seed_round5_city.gd")
+const Expansion = preload("res://scripts/seed_city_expansion.gd")
 const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
@@ -1236,6 +1237,9 @@ func dress_capital(
 	if not _relief_v5_active and not _available_catalog_trees.is_empty():
 		_dress_catalog_avenue_and_plaza_trees(terraces, rng)
 
+	# Infill goes last so neither old save IDs nor old entrance locations move.
+	var round6_stats := _plan_expansion(plan, terraces, effective_hydrator)
+
 	# 3. Hydrate interactive Node3D instances & compile batched MultiMeshInstance3D static clutter
 	var source_counts: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
 	var interactive_hydrated: int = 0
@@ -1342,7 +1346,7 @@ func dress_capital(
 
 			# Add solid Jolt collider for medium/large static street clutter (skip flush drains/tiny items)
 			if not is_flush_ground and bounds.size.y >= 0.45 and maxf(bounds.size.x, bounds.size.z) >= 0.35:
-				var col_pos: Vector3 = (rec["pos"] as Vector3) + Vector3(0.0, ground_lift, 0.0)
+				var col_pos: Vector3 = (rec["pos"] as Vector3) + Vector3.UP * float(rec.get("mount_lift", ground_lift))
 				var rot_y: float = float(rec["rot_y"])
 				var scale_f: float = float(rec.get("scale", 1.0))
 				var cs: CollisionShape3D = CollisionShape3D.new()
@@ -1377,7 +1381,7 @@ func dress_capital(
 				var rec: Dictionary = rec_raw as Dictionary
 				var pos_v: Vector3 = rec["pos"] as Vector3
 				var dist_to_pilot: float = Vector2(pos_v.x, pos_v.z).distance_to(V05_ACTIVE_DISTRICT_CENTER_XZ)
-				if rec.has("round5_district") or not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
+				if rec.has("round6_slot") or rec.has("round5_district") or not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
 					near_recs.append(rec)
 				else:
 					# Keep 1 in 2 distant street props as stylized silhouette proxies
@@ -1415,7 +1419,7 @@ func dress_capital(
 						var scale_f: float = float(rec.get("scale", 1.0))
 						var inst_xform: Transform3D = Transform3D(
 							Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
-							pos + Vector3(0.0, ground_lift, 0.0)
+							pos + Vector3.UP * float(rec.get("mount_lift", ground_lift))
 						)
 						var final_xf: Transform3D = inst_xform * part_local_xform
 						mm.set_instance_transform(inst_idx, final_xf)
@@ -1472,6 +1476,16 @@ func dress_capital(
 					_multimesh_root.add_child(mmi_far)
 					_multimesh_nodes.append(mmi_far)
 		else:
+			# Keep each compact block local to its bounds, including sockets.
+			# The half-diagonal stays below half the shortest prop draw range.
+			# Distributed batches still span multiple blocks in the world frame.
+			var origin := Vector3.ZERO
+			if not group_recs.is_empty():
+				var envelope := AABB(group_recs[0].pos, Vector3.ZERO)
+				for placement: Dictionary in group_recs:
+					envelope = envelope.expand(placement.pos)
+				if envelope.size.length_squared() <= 96.0 * 96.0:
+					origin = envelope.get_center()
 			for part_idx: int in range(parts.size()):
 				var part: Dictionary = parts[part_idx] as Dictionary
 				var part_mesh: Mesh = part.get("mesh", null) as Mesh
@@ -1490,11 +1504,13 @@ func dress_capital(
 					var scale_f: float = float(rec.get("scale", 1.0))
 					var inst_xform: Transform3D = Transform3D(
 						Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
-						pos + Vector3(0.0, ground_lift, 0.0)
+						pos + Vector3.UP * float(rec.get("mount_lift", ground_lift))
 					)
+					inst_xform.origin -= origin
 					mm.set_instance_transform(inst_idx, inst_xform * part_local_xform)
 
 				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+				mmi.position = origin
 				mmi.name = "MM_%s_p%d" % [_sanitize_name(eid), part_idx]
 				mmi.multimesh = mm
 				mmi.visibility_range_end = vis_end_m
@@ -1515,6 +1531,7 @@ func dress_capital(
 		"ok": true,
 		"total_props": _placed_props.size(),
 		"round5_city": round5_stats,
+		"round6_city": round6_stats,
 		"hydromill_slice_props": _hydromill_slice_prop_count,
 		"catalog_trees_available": _available_catalog_trees.size(),
 		"catalog_trees_placed": _placed_catalog_trees_count,
@@ -2344,6 +2361,86 @@ func _plan_round5_city(plan: Dictionary, terraces: Array, hydrator: SeedAssetHyd
 	return stats
 
 
+func _plan_expansion(plan: Dictionary, terraces: Array, hydrator: SeedAssetHydrator) -> Dictionary:
+	var expansion := Expansion.new(hydrator)
+	var stats := {"placed": 0, "rejected": 0, "by_district": {}, "rejected_by_reason": {}, "slots": []}
+	var anchors := Expansion.anchors(plan)
+	var seed_value := int(plan.get("world_seed", preload("res://data/world_atlas_v1.json").data.freeport_survey_seed))
+	var stream := get_parent()
+	var ground := Callable(stream, "get_ground_height_at") if stream != null and stream.has_method("get_ground_height_at") else Callable()
+	for district: String in anchors:
+		var anchor := _vec3(anchors[district])
+		stats.by_district[district] = 0
+		for slot: Dictionary in Expansion.frontage(district):
+			if stats.by_district[district] >= Expansion.BUDGETS[district]:
+				break
+			var point := anchor + Vector3(slot.offset.x, 0, slot.offset.y)
+			var host := _find_terrace_at(point.x, point.z, anchor.y, terraces)
+			if host.is_empty() or absf(host.top_y - anchor.y) > Expansion.MAX_GAP_M:
+				_reject_slot(stats, "missing_deck")
+				continue
+			var item := expansion.select(district, slot.id, slot.kind_index, seed_value)
+			if item.is_empty():
+				_reject_slot(stats, "no_eligible_asset")
+				continue
+			var proto := _get_or_extract_glb_prototype(hydrator, item.entry, true)
+			if proto.hydrated_from != "catalog" or proto.parts.is_empty() or proto.is_building:
+				_reject_slot(stats, "missing_geometry")
+				continue
+			var bounds: AABB = proto.bounds
+			var reach := bounds.position.abs().max(bounds.end.abs())
+			var radius := maxf(item.radius, Vector2(reach.x, reach.z).length())
+			point.y = host.top_y
+			if not Round5City.clears_paths(point, radius, anchor, plan.get("ceremonial_spine_waypoints", [])) \
+					or not Expansion.clears_doors(point, radius, _building_exclusions):
+				_reject_slot(stats, "approach")
+				continue
+			var gap := _deck_gap(point, radius, host, ground)
+			if not is_finite(gap) or gap > Expansion.MAX_GAP_M:
+				_reject_slot(stats, "missing_support")
+				continue
+			if not _try_place_prop(item.entry, host.zone_id, host.id, item.role, "multimesh",
+					point, slot.yaw, host, terraces, 1.0, radius):
+				_reject_slot(stats, "occupied")
+				continue
+			var rec: Dictionary = _placed_props.back()
+			rec.id = slot.id
+			rec.round6_slot = slot.id
+			rec.round6_district = district
+			rec.mount_lift = -bounds.position.y
+			# Forward the measured footprint into the subsequent Rust solve.
+			var reserve := radius + 0.5
+			_soft_exclusions.append({"x0": point.x - reserve, "x1": point.x + reserve,
+				"z0": point.z - reserve, "z1": point.z + reserve, "y": point.y})
+			stats.slots.append({"slot_id": slot.id, "entry_id": item.entry, "pos": point, "radius": radius,
+				"district": district, "zone": Expansion.PROFILES[district][0], "support_gap_m": gap})
+			stats.placed += 1
+			stats.by_district[district] += 1
+	return stats
+
+
+static func _reject_slot(stats: Dictionary, reason: String) -> void:
+	stats.rejected += 1
+	stats.rejected_by_reason[reason] = stats.rejected_by_reason.get(reason, 0) + 1
+
+
+## The active, cut Jolt deck must contain the whole footprint. Also check the
+## stream's live sampler where the relief and retained decks meet.
+static func _deck_gap(point: Vector3, radius: float, host: Dictionary, ground: Callable) -> float:
+	if point.x - radius <= host.x_min or point.x + radius >= host.x_max \
+			or point.z - radius <= host.z_min or point.z + radius >= host.z_max:
+		return INF
+	var gap := absf(point.y - host.top_y)
+	if ground.is_valid():
+		for x: float in [-radius, 0.0, radius]:
+			for z: float in [-radius, 0.0, radius]:
+				var y: float = ground.call(Vector2(point.x + x, point.z + z))
+				if not is_finite(y):
+					return INF
+				gap = maxf(gap, absf(y - point.y))
+	return gap
+
+
 func _estimate_prop_radius(entry_id: String, mode: String) -> float:
 	if mode == "interactive":
 		if entry_id.contains("wagon") or entry_id.contains("stall") or entry_id.contains("awning") or entry_id.contains("canopy") or entry_id.contains("arch") or entry_id.contains("fountain") or entry_id.contains("jib_hoist"):
@@ -2521,12 +2618,13 @@ func _register_fixture_batch(pool: Fixtures.Pool, owner: Node3D, entry_id: Strin
 		records: Array, sockets: Array[Dictionary], ground_lift: float, fixture_transform: Transform3D) -> void:
 	if sockets.is_empty():
 		return
+	var block_to_owner := owner.transform.affine_inverse()
 	for rec: Dictionary in records:
 		var pos: Vector3 = rec["pos"]
 		var scale_f := float(rec.get("scale", 1.0))
 		var basis := Basis(Vector3.UP, float(rec["rot_y"])).scaled(Vector3.ONE * scale_f)
-		var xform := Transform3D(basis, pos + Vector3.UP * ground_lift)
-		pool.register_fixture(owner, entry_id, str(rec["id"]), xform * fixture_transform, sockets, "city")
+		var xform := Transform3D(basis, pos + Vector3.UP * float(rec.get("mount_lift", ground_lift)))
+		pool.register_fixture(owner, entry_id, str(rec["id"]), block_to_owner * xform * fixture_transform, sockets, "city")
 
 
 func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String, strict: bool = false) -> Dictionary:

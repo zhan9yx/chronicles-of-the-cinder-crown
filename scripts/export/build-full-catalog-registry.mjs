@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { registerThreeShim } from './lib/three-shim-loader.mjs';
 import { ensureCatalogLoaderHook } from './lib/wardrobe-catalog.mjs';
+import measurements from '../../data/asset_standards/occupied_bounds.v1.json' with { type: 'json' };
 import {
   readLandformRecipes, readQualityFindings, sourceBakeRoute, worldBakeRoute, WORLD_GLB_ROUTE,
 } from './world-bake/routes.mjs';
@@ -303,8 +304,18 @@ function normalizeRegistryEntry(entry, packId, packDomain, recipe, findings) {
   const id = sanitizeRegistryString(entry.id);
   const category = sanitizeRegistryString(entry.category || packDomain || 'unknown');
   const tags = extractTags(entry);
-  const boundsM = extractBoundsSizeM(entry.bounds);
-  const voxelSizeM = extractVoxelSizeM(entry);
+  // Some descriptors describe a sculpting envelope. Placement needs the
+  // occupied LOD0 extents. Keep the registry reproducible on clean checkouts.
+  const declared = extractBoundsSizeM(entry.bounds);
+  const measured = Object.hasOwn(measurements.entries, id) ? measurements.entries[id] : null;
+  if (measured && (measured.packId !== packId || measured.category !== category ||
+      !declared.every((v, index) => v === measured.declared[index]) ||
+      measured.size.length !== 3 || !measured.size.every(n => n > 0 && Number.isFinite(n)) ||
+      !(measured.voxelSizeM > 0) || !/^[0-9a-f]{64}$/.test(measured.glbSha256))) {
+    throw new Error('Recheck occupied bounds for ' + id);
+  }
+  const boundsM = measured?.size ?? declared;
+  const voxelSizeM = measured?.voxelSizeM ?? extractVoxelSizeM(entry);
   const hasFluidContainers =
     Array.isArray(entry.fluidContainers) && entry.fluidContainers.length > 0;
   const hasClothParts = Boolean(
@@ -382,6 +393,9 @@ export async function buildFullCatalogRegistry() {
 
   for (const id of findings.keys()) {
     if (!seenIds.has(id)) throw new Error(`Quality finding references unknown asset: ${id}`);
+  }
+  for (const id of Object.keys(measurements.entries)) {
+    if (!seenIds.has(id)) throw new Error(`Occupied bounds reference unknown asset: ${id}`);
   }
   entries.sort((a, b) => asciiCompare(a.id, b.id));
 

@@ -53,7 +53,9 @@
     "godot:build-registry": "node scripts/export/build-full-catalog-registry.mjs",
     "godot:bake-catalog": "node scripts/export/bake-world-catalog.mjs",
     "godot:check-world-coverage": "node scripts/engineering/check-world-coverage.mjs",
-    "eng:world-tags": "node scripts/engineering/check-world-tags.mjs",
+    "eng:world-tags": "node scripts/export/export-world-pool.mjs --check && node scripts/engineering/check-world-tags.mjs --input godot/data/world_asset_pool_v1.json",
+    "godot:world-pool": "node scripts/export/export-world-pool.mjs",
+    "godot:studio-assets": "node scripts/export/wardrobe/package-character-data.mjs && node scripts/export/wardrobe/bake-runtime-wardrobe.mjs && node scripts/export/wardrobe/compile-studio-parts.mjs",
     "godot:bake-round5": "node scripts/export/bake-round5.mjs",
     "godot:bake-all": "node scripts/export/bake-world-catalog.mjs --all",
     "godot:bake-rich-world": "node scripts/export/bake-rich-world.mjs --resume"

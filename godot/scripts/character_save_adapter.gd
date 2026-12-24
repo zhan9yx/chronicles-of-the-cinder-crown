@@ -30,6 +30,7 @@ const LEGACY_CHANCELLOR_SURCOAT_ID: String = "c3_ms_garment_suncrest_chancellor_
 const LEGACY_FALLBACK_WORLD_SEED: String = "legacy_cinder_crown_default_seed"
 const DEFAULT_GENERATOR_VERSION: int = 1
 const HUB_EXPECTED_SCHEMA_VERSION: int = 1
+const NpcOutfit = preload("res://scripts/seed_npc_outfit.gd")
 
 const HEIGHT_PERMILLE_MIN: int = 880
 const HEIGHT_PERMILLE_MAX: int = 1140
@@ -387,6 +388,7 @@ var _world_seed: String = "cinder_crown_default_seed"
 var _catalog_version: String = DEFAULT_CATALOG_VERSION
 var _committed_records: Dictionary = {} # stable_id -> canonical CharacterRecord dict
 var _player_progress: Dictionary = {}
+var _npc_outfits: Dictionary = {}
 var _committed_character_digest: String = ""
 var _committed_snapshot_digest: String = ""
 var _last_migration_summary: Dictionary = {}
@@ -399,6 +401,51 @@ var _known_wardrobe_garment_ids: Dictionary = {}
 
 func _init() -> void:
 	_recompute_committed_digests()
+
+
+static func write_quicksave_json(save_node: Node, path: String, raw_text: String) -> Dictionary:
+	var absolute: String = ProjectSettings.globalize_path(path)
+	if is_instance_valid(save_node) and save_node.has_method("write_quicksave_json"):
+		var receipt: Dictionary = save_node.call("write_quicksave_json", absolute, raw_text)
+		receipt["path"] = path
+		return receipt
+
+	var parser := JSON.new()
+	if parser.parse(raw_text) != OK or not (parser.data is Dictionary):
+		return {"ok": false, "reason": "corrupt_save_json", "path": path}
+	var error: Error = DirAccess.make_dir_recursive_absolute(absolute.get_base_dir())
+	if error != OK and error != ERR_ALREADY_EXISTS:
+		return {"ok": false, "reason": "mkdir_failed", "path": path, "error_code": error}
+
+	var temporary: String = "%s.%d.%d.tmp" % [absolute, OS.get_process_id(), Time.get_ticks_usec()]
+	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		return {"ok": false, "reason": "file_open_failed", "path": path}
+	file.store_string(raw_text)
+	file.flush()
+	error = file.get_error()
+	file.close()
+	if error == OK:
+		error = DirAccess.rename_absolute(temporary, absolute)
+	if error != OK:
+		DirAccess.remove_absolute(temporary)
+		return {"ok": false, "reason": "save_write_failed", "path": path, "error_code": error}
+	return {"ok": true, "path": path}
+
+
+static func read_quicksave_json(save_node: Node, path: String) -> Dictionary:
+	if is_instance_valid(save_node) and save_node.has_method("read_quicksave_json"):
+		var receipt: Dictionary = save_node.call("read_quicksave_json", ProjectSettings.globalize_path(path))
+		receipt["path"] = path
+		return receipt
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "reason": "save_not_found", "path": path}
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {"ok": false, "reason": "save_read_failed", "path": path}
+	var raw_text: String = file.get_as_text()
+	file.close()
+	return {"ok": true, "path": path, "raw_text": raw_text}
 
 
 # =============================================================================
@@ -559,7 +606,7 @@ func _ensure_cultural_wardrobes_loaded() -> void:
 
 	var candidate_paths: Array[String] = [
 		ProjectSettings.globalize_path("res://").path_join("../data/characters/cultural_wardrobes.json"),
-		ProjectSettings.globalize_path("res://data/characters/cultural_wardrobes.json"),
+		"res://data/characters/cultural_wardrobes.json",
 	]
 	for p: String in candidate_paths:
 		if not FileAccess.file_exists(p):
@@ -960,6 +1007,7 @@ func clear_state(slot_id: String = "default", world_seed: String = "cinder_crown
 	_world_seed = world_seed
 	_committed_records.clear()
 	_player_progress.clear()
+	_npc_outfits.clear()
 	_last_migration_summary.clear()
 	_recompute_committed_digests()
 
@@ -983,6 +1031,8 @@ func _recompute_committed_digests() -> void:
 		"player_progress": _player_progress,
 		"character_digest_sha256": _committed_character_digest,
 	}
+	if not _npc_outfits.is_empty():
+		envelope_body["npc_outfits"] = _npc_outfits
 	_committed_snapshot_digest = compute_canonical_digest(envelope_body)
 
 
@@ -1054,6 +1104,17 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 		var mv: int = int(bp.get(morph_key, 0))
 		if mv < BODY_MORPH_PERMILLE_MIN or mv > BODY_MORPH_PERMILLE_MAX:
 			return {"ok": false, "code": "out_of_range", "error": "%s %d out of range" % [morph_key, mv]}
+	var hip: Variant = bp.get("hipPermille")
+	if hip != null and (
+		not (hip is int or hip is float) or hip != int(hip)
+		or hip < BODY_MORPH_PERMILLE_MIN or hip > BODY_MORPH_PERMILLE_MAX
+	):
+		return {"ok": false, "code": "out_of_range", "error": "Invalid hipPermille"}
+	for field: String in ["originId", "voiceId"]:
+		if recipe.has(field):
+			var values: Dictionary = AppearanceDraftController.ORIGINS if field == "originId" else AppearanceDraftController.VOICES
+			if not values.has(recipe[field]):
+				return {"ok": false, "code": "invalid_character_background", "error": "%s is unknown" % field}
 	var hcm: int = int(recipe.get("heightCm", 0))
 	if hcm < HEIGHT_CM_MIN or hcm > HEIGHT_CM_MAX:
 		return {"ok": false, "code": "out_of_range", "error": "heightCm %d out of range" % hcm}
@@ -1062,6 +1123,21 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 	if int(recipe.get("revision", -1)) < 0:
 		return {"ok": false, "code": "invalid_revision", "error": "recipe.revision must be >= 0"}
 
+	return {"ok": true}
+
+
+static func validate_npc_outfit_snapshot(raw: Variant, expected_world_seed: int = 0) -> Dictionary:
+	if not (raw is Dictionary):
+		return {"ok": false, "code": "malformed_npc_outfits", "error": "NPC outfit snapshot must be a Dictionary"}
+	var data: Dictionary = raw
+	if data.is_empty():
+		return {"ok": true}
+	var seed_text: String = str(data.get("world_seed", ""))
+	if not seed_text.is_valid_int() or seed_text.to_int() <= 0:
+		return {"ok": false, "code": "invalid_npc_outfit_seed", "error": "NPC outfit world seed must be positive"}
+	var seed: int = expected_world_seed if expected_world_seed > 0 else seed_text.to_int()
+	if not NpcOutfit.new().restore(data, seed):
+		return {"ok": false, "code": "malformed_npc_outfits", "error": "NPC outfit assignments are invalid for this world"}
 	return {"ok": true}
 
 
@@ -1239,6 +1315,11 @@ func validate_v2_snapshot(snapshot: Dictionary) -> Dictionary:
 			"expected_digest": expected_snap_digest,
 			"actual_digest": actual_snap_digest,
 		}
+
+	if snapshot.has("npc_outfits"):
+		var outfits_check: Dictionary = validate_npc_outfit_snapshot(snapshot["npc_outfits"])
+		if not bool(outfits_check.get("ok", false)):
+			return outfits_check
 
 	# 3. Validate every CharacterRecord fail-closed
 	var seen_ids: Dictionary = {}
@@ -2121,7 +2202,8 @@ func _build_sealed_v2_snapshot(
 	catalog_version: String,
 	records: Dictionary,
 	hub_state_snapshot: Dictionary,
-	player_progress: Dictionary
+	player_progress: Dictionary,
+	npc_outfits: Dictionary = {}
 ) -> Dictionary:
 	var canon_records: Dictionary = canonicalize_json(records) as Dictionary
 	var core_obj: Dictionary = {
@@ -2145,6 +2227,8 @@ func _build_sealed_v2_snapshot(
 	}
 	if not hub_state_snapshot.is_empty():
 		env["hub_state_snapshot"] = canonicalize_json(hub_state_snapshot)
+	if not npc_outfits.is_empty():
+		env["npc_outfits"] = canonicalize_json(npc_outfits)
 
 	var snap_digest: String = compute_canonical_digest(env)
 	env["snapshot_digest_sha256"] = snap_digest
@@ -2217,7 +2301,8 @@ static func _get_hub_rust_digest(hub: Node) -> String:
 func export_character_snapshot(
 	hub: Node = null,
 	slot_id: String = "",
-	extra_progress: Dictionary = {}
+	extra_progress: Dictionary = {},
+	npc_outfits: Dictionary = {}
 ) -> Dictionary:
 	var eff_slot: String = slot_id.strip_edges() if not slot_id.strip_edges().is_empty() else _slot_id
 	if not is_valid_slug(eff_slot):
@@ -2252,6 +2337,7 @@ func export_character_snapshot(
 					for meta_k: String in ["cultureId", "role", "districtId", "storyOverride"]:
 						if prior.has(meta_k) and not rrec.has(meta_k):
 							rrec[meta_k] = canonicalize_json(prior[meta_k])
+					_preserve_studio_fields(rrec, prior)
 					if prior.has("missingAssetGaps") and prior["missingAssetGaps"] is Array and not (prior["missingAssetGaps"] as Array).is_empty():
 						if not rrec.has("missingAssetGaps") or (rrec["missingAssetGaps"] as Array).is_empty():
 							rrec["missingAssetGaps"] = canonicalize_json(prior["missingAssetGaps"])
@@ -2269,7 +2355,8 @@ func export_character_snapshot(
 		eff_catalog,
 		merged_records,
 		hub_state,
-		merged_progress
+		merged_progress,
+		npc_outfits if not npc_outfits.is_empty() else _npc_outfits
 	)
 	var val_chk: Dictionary = validate_v2_snapshot(snapshot)
 	if not bool(val_chk.get("ok", false)):
@@ -2292,6 +2379,16 @@ func export_character_snapshot(
 		"rust_hub_digest": rust_digest,
 		"snapshot": snapshot,
 	}
+
+
+static func _preserve_studio_fields(record: Dictionary, prior: Dictionary) -> void:
+	var recipe: Variant = record.get("appearanceRecipe")
+	var prior_recipe: Variant = prior.get("appearanceRecipe")
+	if not (recipe is Dictionary and prior_recipe is Dictionary):
+		return
+	for field: String in ["originId", "voiceId", "wardrobe"]:
+		if prior_recipe.has(field) and not recipe.has(field):
+			recipe[field] = canonicalize_json(prior_recipe[field])
 
 
 func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot_id: String = "") -> Dictionary:
@@ -2356,7 +2453,9 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 	var pre_catalog: String = _catalog_version
 
 	# Phase 2: ATOMIC COMMIT WITH ROLLBACK GUARD
-	var next_records: Dictionary = (validated_snapshot.get("records", {}) as Dictionary).duplicate(true)
+	# JSON.parse_string returns floating point numbers even for schema version
+	# and permille fields. Restore exact integers before calling typed Rust APIs.
+	var next_records: Dictionary = canonicalize_json(validated_snapshot.get("records", {}))
 	var hub_snap_v: Variant = validated_snapshot.get("hub_state_snapshot", null)
 
 	if hub != null and is_instance_valid(hub):
@@ -2395,6 +2494,7 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 	_catalog_version = str(validated_snapshot.get("catalog_version", DEFAULT_CATALOG_VERSION))
 	_committed_records = canonicalize_json(next_records) as Dictionary
 	_player_progress = canonicalize_json(validated_snapshot.get("player_progress", {})) as Dictionary
+	_npc_outfits = canonicalize_json(validated_snapshot.get("npc_outfits", {})) as Dictionary
 	_committed_character_digest = str(validated_snapshot.get("character_digest_sha256", ""))
 	_committed_snapshot_digest = str(validated_snapshot.get("snapshot_digest_sha256", ""))
 	_last_migration_summary = migration_report.duplicate(true) if migrated_from_legacy else {}
@@ -2422,6 +2522,7 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 		"rust_hub_digest": _get_hub_rust_digest(hub),
 		"records": _committed_records.duplicate(true),
 		"player_progress": _player_progress.duplicate(true),
+		"npc_outfits": _npc_outfits.duplicate(true),
 		"warnings": migration_report.get("warnings", []) if migrated_from_legacy else [],
 		"state_mutated": true,
 	}
@@ -2446,5 +2547,6 @@ func _sync_records_into_hub(hub: Node, records: Dictionary) -> bool:
 		if res_v is Dictionary and not bool((res_v as Dictionary).get("ok", false)):
 			if str((res_v as Dictionary).get("code", "")) == "bridge_unavailable":
 				return true
+			push_warning("Character snapshot rejected for %s: %s" % [k_v, res_v])
 			return false
 	return true

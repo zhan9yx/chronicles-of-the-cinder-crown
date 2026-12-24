@@ -469,6 +469,7 @@ var _dialogue_choices: Array[Dictionary] = []
 var _district_entries: Array[Dictionary] = []
 var _race_entries: Array[Dictionary] = []
 var _active_race_id: String = "race_morningstar_human"
+var _character_race_locked: bool = false
 var _active_district_id: String = "hydro_mill"
 var _district_name_text: String = "水磨坊"
 var _clock_text: String = "初春"
@@ -1002,9 +1003,19 @@ func configure_playable_races(races: Array[Dictionary], active_race_id: String) 
 	_race_entries = races.duplicate(true)
 	_active_race_id = active_race_id
 	if _panels != null:
-		_panels.configure_playable_races(_race_entries, _active_race_id)
+		var selectable: Array[Dictionary] = []
+		if not _character_race_locked:
+			selectable = _race_entries
+		_panels.configure_playable_races(selectable, _active_race_id)
 	_refresh_character_tag()
 	_refresh_leader_portrait()
+
+
+func set_character_race_locked(locked: bool) -> void:
+	if _character_race_locked == locked:
+		return
+	_character_race_locked = locked
+	configure_playable_races(_race_entries, _active_race_id)
 
 
 func set_active_race_highlight(race_id: String) -> void:
@@ -1770,8 +1781,12 @@ func open_character_customizer(
 	hub: Node = null,
 	actor_id: String = "player_hero",
 	preview_assembler: CharacterAssembler = null,
-	initial_recipe: Dictionary = {}
+	initial_recipe: Dictionary = {},
+	mode: String = "creation",
+	commit_callback: Callable = Callable()
 ) -> Dictionary:
+	if _character_race_locked and (mode != "mirror" or not commit_callback.is_valid()):
+		return {"ok": false, "code": "mirror_site_required", "error": "请在住所、旅店或营地使用魔镜。"}
 	if _dialogue_open:
 		close_npc_dialogue()
 	if is_panel_open():
@@ -1782,7 +1797,13 @@ func open_character_customizer(
 		return {"ok": false, "code": "customizer_init_failed", "error": "Failed to instantiate CharacterCustomizer"}
 
 	_character_customizer.set_viewport_bounds(_get_logical_viewport_size())
-	var open_res: Dictionary = _character_customizer.open_customizer(hub, actor_id, preview_assembler, initial_recipe)
+	var open_res: Dictionary = _character_customizer.open_customizer(
+		hub, actor_id, preview_assembler, initial_recipe, mode, commit_callback
+	)
+	if not bool(open_res.get("ok", false)):
+		if _character_customizer.visible:
+			_character_customizer.close_customizer(true)
+		return open_res
 	_customizer_open = true
 	_set_world_hud_visibility(false)
 	modal_visibility_changed.emit(true, "character_customizer")
@@ -1804,13 +1825,16 @@ func toggle_character_customizer(
 	hub: Node = null,
 	actor_id: String = "player_hero",
 	preview_assembler: CharacterAssembler = null,
-	initial_recipe: Dictionary = {}
+	initial_recipe: Dictionary = {},
+	mode: String = "creation",
+	commit_callback: Callable = Callable()
 ) -> bool:
 	if is_character_customizer_open():
 		close_character_customizer(true)
 		return false
-	open_character_customizer(hub, actor_id, preview_assembler, initial_recipe)
-	return true
+	return bool(open_character_customizer(
+		hub, actor_id, preview_assembler, initial_recipe, mode, commit_callback
+	).get("ok", false))
 
 
 func is_character_customizer_open() -> bool:
@@ -1854,7 +1878,8 @@ func _on_character_customizer_confirmed(receipt: Dictionary) -> void:
 		_active_race_id = new_race
 		_refresh_character_tag()
 		_refresh_leader_portrait()
-		race_selected.emit(new_race)
+		if not bool(receipt.get("live_applied", false)):
+			race_selected.emit(new_race)
 	character_customizer_confirmed.emit(receipt)
 
 
@@ -2934,7 +2959,10 @@ func _build_game_panels() -> void:
 	_panels.quick_save_requested.connect(func() -> void: quick_save_requested.emit())
 	_panels.quick_load_requested.connect(func() -> void: quick_load_requested.emit())
 	_panels.return_to_menu_requested.connect(func() -> void: return_to_menu_requested.emit())
-	_panels.race_selected.connect(func(rid: String) -> void: race_selected.emit(rid))
+	_panels.race_selected.connect(func(rid: String) -> void:
+		if not _character_race_locked:
+			race_selected.emit(rid)
+	)
 	_panels.equipment_changed.connect(func(s: String, item_id: String) -> void: equipment_changed.emit(s, item_id))
 	_panels.profession_changed.connect(_on_panel_profession_changed)
 

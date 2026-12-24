@@ -23,6 +23,7 @@ pub mod stamp_blend;
 pub mod stitch;
 pub mod streets;
 pub mod surface;
+pub mod surface_patch_render;
 pub mod types;
 pub mod watershed;
 

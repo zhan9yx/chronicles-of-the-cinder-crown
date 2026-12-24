@@ -19,9 +19,7 @@ extends SceneTree
 ## 7. `mount_district_dressing_sample` with both null hydrator and live SeedAssetHydrator
 ##    plus clean teardown (`orphan_delta == 0`).
 
-const PARTIAL_FIXTURE_PATH: String = "user://test_full_catalog_2801_partial.json"
-const FULL_BAKED_FIXTURE_PATH: String = "user://test_full_catalog_2801_all_baked.json"
-const SIM_MANIFEST_PATH: String = "user://test_catalog_manifest_sim.json"
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 
 const SYNTHETIC_COUNTS_2801: Dictionary = {
 	"building": 350,
@@ -113,8 +111,12 @@ func _process(_delta: float) -> bool:
 	if _ran:
 		return false
 	_ran = true
-	_run_suite()
-	_cleanup_temp_files()
+	var fixtures := DirAccess.create_temp("seed-r6-full-catalog")
+	if fixtures == null:
+		push_error("Unable to create the full-catalog fixture directory")
+		quit(1)
+		return false
+	_run_suite(fixtures)
 	if _failures.is_empty():
 		print("PASS headless_full_catalog_spawning %d" % _checks)
 		quit(0)
@@ -123,13 +125,6 @@ func _process(_delta: float) -> bool:
 			push_error("FAIL headless_full_catalog_spawning: " + f)
 		quit(1)
 	return false
-
-
-func _cleanup_temp_files() -> void:
-	for p: String in [PARTIAL_FIXTURE_PATH, FULL_BAKED_FIXTURE_PATH, SIM_MANIFEST_PATH]:
-		var abs_p: String = ProjectSettings.globalize_path(p)
-		if FileAccess.file_exists(abs_p):
-			DirAccess.remove_absolute(abs_p)
 
 
 func _write_json_file(path: String, payload: Dictionary) -> bool:
@@ -289,7 +284,7 @@ func _build_synthetic_2801_entries(all_baked: bool) -> Array[Dictionary]:
 
 			# Partial baked: first 15 entries per category baked EXCEPT weather_curtain (0 baked) to test zero-dead-pool fallback!
 			var is_baked: bool = all_baked or (cat != "weather_curtain" and i < 15)
-			out.append({
+			var entry: Dictionary = {
 				"id": eid,
 				"category": cat,
 				"packId": "pack_syn_%s" % cat,
@@ -306,7 +301,10 @@ func _build_synthetic_2801_entries(all_baked: bool) -> Array[Dictionary]:
 				"glbRelPath": "%s.glb" % eid,
 				"metaRelPath": "%s.meta.json" % eid,
 				"baked": is_baked,
-			})
+			}
+			if cat == "biome_wonder":
+				entry.scaleSemantic = "world_scale"
+			out.append(entry)
 	return out
 
 
@@ -328,8 +326,47 @@ func _snapshot_all_queries(reg: SeedCatalogSpawnerRegistry, seed_base: int) -> S
 	return JSON.stringify(snap)
 
 
-func _run_suite() -> void:
+func _check_reviewed_sample(sample: Dictionary, expect_mesh: bool) -> void:
+	var pool := WorldPool.shared()
+	var ids := {}
+	var zones := {}
+	var lighting := false
+	var all_clear := true
+	var records: Array = sample.get("records", [])
+	for i: int in records.size():
+		var record: Dictionary = records[i]
+		var id: String = record.entry_id
+		var tag_row := pool.get_entry(id)
+		var tags: Dictionary = tag_row.get("world", {})
+		var allowed_zones: Array = tags.get("zones", [])
+		_check(not ids.has(id) and record.baked and pool.is_reviewed(id)
+			and pool.world_mesh_route(id) == WorldPool.WORLD_MESH,
+			"sample %s uses a unique reviewed baked mesh %s" % [sample.district, id])
+		_check(record.zone in allowed_zones or "universal" in allowed_zones,
+			"sample %s permits %s in %s" % [sample.district, id, record.zone])
+		if expect_mesh:
+			_check(record.hydrated_from in ["catalog", "m1_samples", "spike"],
+				"sample %s mounted the actual mesh %s" % [sample.district, id])
+		ids[id] = true
+		zones[record.zone] = true
+		lighting = lighting or tags.get("role") == "lighting"
+		var p := Vector2(record.local_pos.x, record.local_pos.z)
+		for j: int in i:
+			var previous: Dictionary = records[j]
+			var q := Vector2(previous.local_pos.x, previous.local_pos.z)
+			var required: float = record.footprint_radius_m + previous.footprint_radius_m + 1.2
+			all_clear = all_clear and p.distance_to(q) + 0.001 >= required
+	_check(all_clear, "sample %s preserves 1.2m clearance beyond both bake footprints" % sample.district)
+	_check(zones.has_all(["harbor", "market", "trade_route", "rural_road"]) and lighting,
+		"sample %s shows reviewed harbor, market, trade road, roadside and lighting" % sample.district)
+
+
+func _run_suite(fixtures: DirAccess) -> void:
 	var baseline_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var path := fixtures.get_current_dir()
+	var partial_fixture := path.path_join("partial.json")
+	var full_baked_fixture := path.path_join("all_baked.json")
+	var simulated_manifest := path.path_join("catalog_manifest.json")
 
 	# ------------------------------------------------------------------
 	# 0. Verify FNV-1a + SplitMix64 deterministic hashing sanity
@@ -349,11 +386,11 @@ func _run_suite() -> void:
 	_check(partial_entries.size() == 2801, "synthetic partial fixture has exact 2801 entries (got %d)" % partial_entries.size())
 	_check(full_baked_entries.size() == 2801, "synthetic full-baked fixture has exact 2801 entries (got %d)" % full_baked_entries.size())
 
-	_check(_write_json_file(PARTIAL_FIXTURE_PATH, {"schemaVersion": 1, "entries": partial_entries}), "wrote partial 2801 JSON fixture")
-	_check(_write_json_file(FULL_BAKED_FIXTURE_PATH, {"schemaVersion": 1, "entries": full_baked_entries}), "wrote full-baked 2801 JSON fixture")
+	_check(_write_json_file(partial_fixture, {"schemaVersion": 1, "entries": partial_entries}), "wrote partial 2801 JSON fixture")
+	_check(_write_json_file(full_baked_fixture, {"schemaVersion": 1, "entries": full_baked_entries}), "wrote full-baked 2801 JSON fixture")
 
 	var reg_partial := SeedCatalogSpawnerRegistry.new()
-	var load_p: Dictionary = reg_partial.load_registry(PARTIAL_FIXTURE_PATH, "res://nonexistent_manifest_for_partial_test.json")
+	var load_p: Dictionary = reg_partial.load_registry(partial_fixture, "res://nonexistent_manifest_for_partial_test.json")
 	_check(bool(load_p.get("ok", false)), "load_registry succeeded on partial 2801 fixture")
 	_check(str(load_p.get("source_mode", "")) == "full_registry", "source_mode is full_registry when registry JSON present")
 	_check(int(load_p.get("total_count", 0)) == 2801, "loaded exact 2801 entries")
@@ -454,7 +491,7 @@ func _run_suite() -> void:
 	# 2. Seamless Expansion When All 2,801 Assets Are Marked Baked
 	# ------------------------------------------------------------------
 	var reg_full := SeedCatalogSpawnerRegistry.new()
-	var load_f: Dictionary = reg_full.load_registry(FULL_BAKED_FIXTURE_PATH, "res://nonexistent_manifest_for_full_test.json")
+	var load_f: Dictionary = reg_full.load_registry(full_baked_fixture, "res://nonexistent_manifest_for_full_test.json")
 	_check(bool(load_f.get("ok", false)), "load_registry succeeded on all-2801-baked fixture")
 	var cov_f: Dictionary = reg_full.build_world_coverage_report()
 	_check(int(cov_f.get("total_assets", 0)) == 2801, "full-baked report shows 2801 total assets")
@@ -520,9 +557,9 @@ func _run_suite() -> void:
 			},
 		],
 	}
-	_check(_write_json_file(SIM_MANIFEST_PATH, sim_manifest_payload), "wrote simulated catalog_manifest.json")
+	_check(_write_json_file(simulated_manifest, sim_manifest_payload), "wrote simulated catalog_manifest.json")
 	var reg_sim_man := SeedCatalogSpawnerRegistry.new()
-	var sim_load: Dictionary = reg_sim_man.load_registry("res://nonexistent_full_catalog_registry.json", SIM_MANIFEST_PATH)
+	var sim_load: Dictionary = reg_sim_man.load_registry("res://nonexistent_full_catalog_registry.json", simulated_manifest)
 	_check(bool(sim_load.get("ok", false)), "fallback load_registry succeeded with simulated catalog_manifest.json")
 	_check(str(sim_load.get("source_mode", "")) == "manifest_plus_builtin_fixtures", "source_mode is manifest_plus_builtin_fixtures when manifest present without full registry")
 	var sim_caravel: Dictionary = reg_sim_man.get_entry("c2_sea_vessel_greyharbor_lateen_caravel")
@@ -584,6 +621,7 @@ func _run_suite() -> void:
 	var sample_anchor: Dictionary = reg_live.mount_district_dressing_sample(host, null, "harbor", Vector3(20.0, 2.0, -80.0), 20261222)
 	_check(bool(sample_anchor.get("ok", false)), "mount_district_dressing_sample succeeded with null hydrator")
 	_check(int(sample_anchor.get("mounted_count", 0)) >= 10, "harbor sample mounted >= 10 entries (got %d)" % int(sample_anchor.get("mounted_count", 0)))
+	_check_reviewed_sample(sample_anchor, false)
 	var anchor_root: Node3D = sample_anchor.get("root", null) as Node3D
 	_check(anchor_root != null and anchor_root.get_parent() == host, "sample root cleanly parented to host")
 
@@ -597,7 +635,7 @@ func _run_suite() -> void:
 			min_sep_m = minf(min_sep_m, pi.distance_to(pj))
 	_check(min_sep_m >= 1.2, "mounted district sample placements maintain >= 1.2m separation (min=%.2fm)" % min_sep_m)
 
-	# 6b. Live SeedAssetHydrator mount (hydrates real m1_samples / catalog GLBs + safe fallback!)
+	# 6b. Live SeedAssetHydrator mount with actual reviewed outdoor meshes.
 	var hydrator := SeedAssetHydrator.new()
 	var sample_hydrated: Dictionary = reg_live.mount_district_dressing_sample(host, hydrator, "hydro_mill", Vector3(-318.0, 34.0, -482.0), 20261222)
 	_check(bool(sample_hydrated.get("ok", false)), "mount_district_dressing_sample succeeded with live SeedAssetHydrator")
@@ -605,6 +643,7 @@ func _run_suite() -> void:
 	var h_counts: Dictionary = sample_hydrated.get("hydrated_from_counts", {}) as Dictionary
 	var real_glb_count: int = int(h_counts.get("catalog", 0)) + int(h_counts.get("m1_samples", 0)) + int(h_counts.get("spike", 0))
 	_check(real_glb_count >= 3, "live hydrator sample hydrated >= 3 real GLB assets from disk (got %d)" % real_glb_count)
+	_check_reviewed_sample(sample_hydrated, true)
 	var hyd_root: Node3D = sample_hydrated.get("root", null) as Node3D
 
 	# Invalid parent defensive check

@@ -12,6 +12,8 @@ signal quit_requested()
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
 const FreeportTheme = preload("res://themes/freeport_sundown_theme.gd")
 const TitleArt = preload("res://scripts/seed_title_art.gd")
+const CHARACTER_STUDIO_SCENE = preload("res://scenes/character_customizer.tscn")
+const StudioFlow = preload("res://scripts/seed_studio_flow.gd")
 
 const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
@@ -147,6 +149,8 @@ var _world_seed: int = DEFAULT_WORLD_SEED
 var _input_seq: int = 0
 var _diagnostics: Dictionary = {}
 var _save_preview_data: Dictionary = {}
+var _character_studio: CharacterCustomizer
+var _pending_embark: Dictionary = {}
 
 
 func _ready() -> void:
@@ -169,11 +173,18 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_RESIZED:
 		_reflow_layout()
+		if is_instance_valid(_character_studio):
+			_character_studio.set_viewport_bounds(size)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_refresh_save_preview()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(_character_studio) and _character_studio.visible:
+		if event.is_action_pressed("ui_cancel"):
+			_character_studio.cancel_changes()
+			get_viewport().set_input_as_handled()
+		return
 	if _page != Page.TITLE and event.is_action_pressed("ui_cancel"):
 		_close_page()
 		get_viewport().set_input_as_handled()
@@ -464,6 +475,8 @@ func _update_page() -> void:
 
 func _focus_for_page() -> void:
 	if not is_inside_tree():
+		return
+	if is_instance_valid(_character_studio) and _character_studio.visible:
 		return
 	match _page:
 		Page.TITLE:
@@ -843,30 +856,88 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 
 
 func trigger_new_world() -> Dictionary:
-	return _launch_world(false)
+	if not _pending_embark.is_empty():
+		return {"ok": false, "reason": "launch_pending"}
+	if not is_instance_valid(_character_studio):
+		_character_studio = CHARACTER_STUDIO_SCENE.instantiate() as CharacterCustomizer
+		_character_studio.hide()
+		add_child(_character_studio)
+		_character_studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_character_studio.closed.connect(_on_new_game_studio_closed)
+	elif _character_studio.visible:
+		return {"ok": false, "reason": "studio_already_open"}
+	var draft := AppearanceDraftController.new()
+	var initial_recipe: Dictionary = draft.build_default_recipe_for_race(str(get_selected_race()["entry_id"]))
+	_character_studio.set_viewport_bounds(size)
+	var result: Dictionary = _character_studio.open_customizer(
+		null, "player_hero", null, initial_recipe, "creation", _commit_studio_embark
+	)
+	if bool(result.get("ok", false)):
+		center_container.hide()
+		_edition_plaque.hide()
+	elif _character_studio.visible:
+		_character_studio.close_customizer(true)
+	return result
+
+
+func get_new_game_studio() -> CharacterCustomizer:
+	return _character_studio
+
+
+func _commit_studio_embark(draft: AppearanceDraftController, _cmd_id: String) -> Dictionary:
+	var receipt: Dictionary = StudioFlow.prepare_embark(draft)
+	if not bool(receipt.get("ok", false)):
+		return receipt
+	var recipe: Dictionary = receipt["recipe"]
+	var options: Dictionary = _build_launch_options(false)
+	var race_id: String = str(recipe["raceId"])
+	var index: int = _find_race_index(race_id)
+	options["selected_character_id"] = str(PLAYABLE_RACES[index]["id"]) if index >= 0 else race_id
+	options["character_race_id"] = options["selected_character_id"]
+	options["character_entry_id"] = race_id
+	options["character_label"] = str(AppearanceDraftController.RACE_LABELS_ZH.get(race_id, race_id))
+	options["appearance_recipe"] = recipe
+	options["studio_embark"] = true
+	var transition: Dictionary = _commit_session_transition("NewGame", options)
+	if not bool(transition.get("ok", false)):
+		return transition
+	_pending_embark = options
+	return receipt
+
+
+func _on_new_game_studio_closed(committed: bool) -> void:
+	center_container.show()
+	_edition_plaque.show()
+	if committed and not _pending_embark.is_empty():
+		_set_status("正在开启新世界…")
+		_emit_studio_embark.call_deferred()
+	else:
+		_pending_embark.clear()
+		var back_to: Button = _start_configured_btn if _page == Page.WORLD else new_game_btn
+		back_to.grab_focus.call_deferred()
+
+
+func _emit_studio_embark() -> void:
+	var options: Dictionary = _pending_embark
+	_pending_embark = {}
+	new_world_requested.emit(options)
 
 
 func trigger_continue_save() -> Dictionary:
+	if (is_instance_valid(_character_studio) and _character_studio.visible) or not _pending_embark.is_empty():
+		return {"ok": false, "reason": "studio_active"}
 	_refresh_save_preview()
 	if not bool(_save_preview_data["exists"]):
 		_set_status(str(_save_preview_data["summary"]))
 		return {"ok": false, "reason": _save_preview_data["reason"]}
-	return _launch_world(true)
-
-
-func _launch_world(load_save: bool) -> Dictionary:
-	var options := _build_launch_options(load_save)
-	var mode := "LoadGame" if load_save else "NewGame"
-	var transition := _commit_session_transition(mode, options)
+	var options := _build_launch_options(true)
+	var transition := _commit_session_transition("LoadGame", options)
 	if not bool(transition.get("ok", false)):
-		_set_status("当前无法载入存档。" if load_save else "当前无法开启新世界。")
+		_set_status("当前无法载入存档。")
 		return transition
-	_set_status("正在载入存档…" if load_save else "正在开启新世界…")
-	if load_save:
-		continue_save_requested.emit(options)
-	else:
-		new_world_requested.emit(options)
-	return {"ok": true, "mode": mode, "options": options}
+	_set_status("正在载入存档…")
+	continue_save_requested.emit(options)
+	return {"ok": true, "mode": "LoadGame", "options": options}
 
 
 func trigger_quit() -> void:

@@ -4,9 +4,11 @@ const Stream = preload("res://scripts/seed_regional_stream.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const Habitat = preload("res://scripts/seed_round5_habitat.gd")
 const MicroLandscape = preload("res://scripts/seed_micro_landscape_runtime.gd")
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 const ATLAS = preload("res://data/world_atlas_v1.json")
 const RELIEF = preload("res://data/capital_relief_v05.json")
 const CULVERT := "mc_wild_wooden_footbridge_culvert"
+const ASH_SNAG := "c10_dsv_ash_charred_snag_trunk"
 const SEED := 20261221
 const TOWN := Vector3(-1660.0, 35.0, -590.0)
 const BASALT := Vector3(-2660.0, 35.0, -2320.0)
@@ -15,7 +17,8 @@ const ROUND4_MEADOW_LOW_TRIANGLES := 4163634
 
 var _stream := Stream.new()
 var _hydrator := SeedAssetHydrator.new()
-var _entries: Dictionary
+var _authored_entries: Dictionary
+var _asset_pool: WorldPool
 var _bridge_center := Vector2.INF
 var _bridge_axis := Vector2.RIGHT
 var _channel := true
@@ -83,12 +86,15 @@ func _settle(point: Vector3, tier: String, revision: int = 0) -> void:
 
 
 func _observe() -> Dictionary:
-	var ecology := _stream.get_node("Ecotone")
-	var result := {"ids": {}, "signature": PackedStringArray(), "draws": 0, "triangles": 0, "overlaps": 0}
+	var ecology := _stream.get_node_or_null("Ecotone")
+	var result := {"ids": {}, "flora": {}, "rock_biomes": {}, "signature": PackedStringArray(),
+		"draws": 0, "triangles": 0, "overlaps": 0, "bad_ground": 0}
+	if ecology == null:
+		return result
 	var footprints := _stream.get_terrain_exclusions().filter(func(record: Dictionary) -> bool:
 		return record.kind in ["building", "road", "river", "fixture", "town_lot"])
 	for node: MultiMeshInstance3D in ecology.find_children("*", "MultiMeshInstance3D", true, false):
-		var id: String = node.get_meta("entry_id")
+		var id: String = node.get_meta("entry_id", "")
 		var poses: Array = node.get_meta("instance_transforms")
 		var mm: MultiMesh = node.multimesh
 		var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
@@ -104,17 +110,46 @@ func _observe() -> Dictionary:
 			@warning_ignore("integer_division")
 			result.triangles += (indices if indices > 0 else vertices) / 3 * count
 			result.draws += 1
-		if not _entries.has(id):
+		var row := _asset_pool.get_entry(id)
+		var category: String = row.get("category", "")
+		var tags: Dictionary = row.get("world", {})
+		var placement: Dictionary = tags.get("placement", {})
+		var reviewed: bool = row.get("assetId") == id and row.get("reviewStatus") == "reviewed" \
+			and category == node.get_meta("asset_category", "") \
+			and placement.get("surface") == "ground" and placement.get("alignment") == "upright"
+		_check(reviewed, "visible instance has reviewed ground placement tags %s" % id)
+		var path := _hydrator.get_formal_asset_glb_path(id)
+		var baked: bool = not path.is_empty() and node.get_meta("hydrated_from", "") == "catalog" \
+			and node.get_meta("glb_path", "") == path
+		_check(baked, "visible instance uses the exact baked asset %s" % id)
+		if not reviewed or not baked:
 			continue
-		_check(node.get_meta("hydrated_from") == "catalog" and str(node.get_meta("glb_path")).ends_with("/%s.glb" % id),
-			"visible instance uses the exact baked asset %s" % id)
 		result.ids[id] = true
+		if category == "flora":
+			result.flora[id] = tags
+		var integration: Dictionary = tags.integration
+		if category == "biome_wonder" and tags.role == "natural_landmark" \
+				and integration.mode == "embedded_landmark" and integration.baseProfile == "rock":
+			for biome: String in tags.biomes:
+				result.rock_biomes[biome] = true
+		var radius := 0.05
+		if category == "biome_wonder":
+			var bounds: Dictionary = _hydrator.get_formal_asset_metadata(id).get("bounds", {})
+			var minimum: Dictionary = bounds.get("min", {})
+			var maximum: Dictionary = bounds.get("max", {})
+			var x := maxf(absf(float(minimum.get("x", NAN))), absf(float(maximum.get("x", NAN))))
+			var z := maxf(absf(float(minimum.get("z", NAN))), absf(float(maximum.get("z", NAN))))
+			radius = Vector2(x, z).length()
+			_check(is_finite(radius) and radius > 0.0, "landmark has measured support bounds %s" % id)
+		var mesh_bounds := mesh.get_aabb()
 		for i in count:
 			var pose: Transform3D = node.global_transform * poses[i]
-			var bounds: Rect2 = _entries[id].rect
-			var radius := bounds.position.abs().max(bounds.end.abs()).length() * pose.basis.get_scale().x
 			var origin := Vector2(pose.origin.x, pose.origin.z)
-			var margin := radius if _entries[id].role in ["rock", "wonder"] else 0.05
+			var sample := _terrain(origin.x, origin.y)
+			var bottom: AABB = pose * mesh_bounds
+			if not Plan.dry_site(sample, 39.0, 0.06) or absf(bottom.position.y - float(sample.height_m)) > 1.3:
+				result.bad_ground += 1
+			var margin := radius * pose.basis.get_scale().x if category == "biome_wonder" else radius
 			for record: Dictionary in footprints:
 				if Plan.hits_footprint(origin, margin, record):
 					result.overlaps += 1
@@ -127,7 +162,7 @@ func _round5_props() -> Dictionary:
 	var props := {}
 	for node: Node3D in _stream.find_children("*", "Node3D", true, false):
 		var id: String = node.get_meta("entry_id", "")
-		if not _entries.has(id) or not node.has_meta("regional_role") or node is MultiMeshInstance3D:
+		if not _authored_entries.has(id) or not node.has_meta("regional_role") or node is MultiMeshInstance3D:
 			continue
 		_check(node.get_meta("hydrated_from") == "catalog" and str(node.get_meta("glb_path")).ends_with("/%s.glb" % id),
 			"mounted prop uses the exact baked asset %s" % id)
@@ -199,8 +234,9 @@ func _check_scatter_ownership() -> void:
 func _run() -> void:
 	_check(DisplayServer.get_name() == "headless", "headless renderer required")
 	var catalog := Habitat.catalog(_hydrator)
-	_entries = catalog.entries
-	_check(_entries.size() == 15 and catalog.missing.is_empty(), "all 15 strict catalog assets: %s" % str(catalog.missing))
+	_authored_entries = catalog.entries
+	_check(_authored_entries.size() == 15 and catalog.missing.is_empty(), "all 15 strict catalog assets: %s" % str(catalog.missing))
+	_asset_pool = WorldPool.shared()
 	root.add_child(_stream)
 	_stream.configure(ATLAS.data, SEED, _hydrator, _ground, _outside, [], _climate, _ground_streamed)
 	_check_async_reservations()
@@ -217,7 +253,8 @@ func _run() -> void:
 		_check(props.has(id), "Caravan Crossing mounts %s" % id)
 	if props.has(CULVERT):
 		_check_bridge(props[CULVERT])
-	_check(town.ids.size() >= 2 and town.overlaps == 0, "town uses distinct catalog species and clear footprints")
+	_check(town.flora.size() >= 2 and town.overlaps == 0 and town.bad_ground == 0,
+		"town has distinct grounded catalog flora and clear footprints (overlaps=%d, bad_ground=%d)" % [town.overlaps, town.bad_ground])
 	_settle(TOWN, "Low")
 	var low := _observe()
 	_check(low.triangles < town.triangles and low.draws <= town.draws, "Low reduces real triangles within the same layout")
@@ -225,8 +262,14 @@ func _run() -> void:
 		"same meadow fixture stays within the measured Round 4 triangle counts")
 	_settle(BASALT, "High")
 	var basalt := _observe()
-	_check(basalt.ids.has("c10_dsv_ash_charred_snag_trunk") and basalt.ids.size() >= 3 and basalt.overlaps == 0,
-		"basalt and canyon ecology shows distinct grounded species, rocks and wonders")
+	var ash: Dictionary = basalt.flora.get(ASH_SNAG, {})
+	var volcanic := _asset_pool.canonical_biome("basalt_gorge")
+	var canyon := _asset_pool.canonical_biome("terracotta_canyon")
+	_check(basalt.ids.size() >= 3 and ash.get("role") == "tree" and volcanic in ash.get("biomes", []) \
+		and ash.get("integration", {}).get("baseProfile") == "root" \
+		and basalt.rock_biomes.has(volcanic) and basalt.rock_biomes.has(canyon) \
+		and basalt.overlaps == 0 and basalt.bad_ground == 0,
+		"basalt and canyon have the grounded ash snag and reviewed rock landmarks (overlaps=%d, bad_ground=%d)" % [basalt.overlaps, basalt.bad_ground])
 	_settle(TOWN, "High")
 	_check(_observe().signature == town.signature and _round5_props().has(CULVERT), "deterministic unload and reentry")
 	_channel = false

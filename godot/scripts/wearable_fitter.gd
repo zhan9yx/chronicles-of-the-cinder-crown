@@ -1286,6 +1286,7 @@ func stage_fitted_garment_plan(
 		"body_mask": body_mask,
 		"hair_coexistence": hair_coex.duplicate(true),
 		"palette_overrides": palette_overrides.duplicate(true),
+		"preserve_authored_materials": plan.has("r6_wardrobe"),
 		"needs_facial_bones": false,
 		"needs_split_skirt_bones": false,
 		"skeleton_children": [], # Array[Dictionary] -> {"node": Node3D, "bone_name": String, "kind": String}
@@ -1430,6 +1431,9 @@ func commit_staged_mount(staged: Dictionary) -> Dictionary:
 		var node: Node3D = rec.get("node", null) as Node3D
 		if node == null or not is_instance_valid(node):
 			continue
+		if bool(staged["preserve_authored_materials"]):
+			node.set_meta("preserve_authored_materials", true)
+			node.set_meta("wardrobe_sync_managed", true)
 		skel.add_child(node)
 		if node is MeshInstance3D and bool(rec.get("is_skinned", false)):
 			(node as MeshInstance3D).skeleton = NodePath("..")
@@ -1530,6 +1534,16 @@ func unmount_garment_v2(
 	for mn_v: Variant in rec.get("mounted_nodes", []) as Array:
 		if mn_v is Node and is_instance_valid(mn_v):
 			var mn: Node = mn_v as Node
+			if bool(rec.get("preserve_authored_materials", false)):
+				# Drop per-instance overrides while the renderer can still use
+				# the authored surface materials during mesh teardown.
+				var meshes := mn.find_children("*", "MeshInstance3D", true, false)
+				if mn is MeshInstance3D:
+					meshes.append(mn)
+				for mesh: MeshInstance3D in meshes:
+					for surface: int in range(mesh.get_surface_override_material_count()):
+						if mesh.get_surface_override_material(surface) != null:
+							mesh.set_surface_override_material(surface, null)
 			if mn.get_parent() != null:
 				mn.get_parent().remove_child(mn)
 			if not mn.is_queued_for_deletion():

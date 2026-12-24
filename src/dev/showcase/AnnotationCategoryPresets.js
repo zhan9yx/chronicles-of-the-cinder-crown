@@ -388,6 +388,11 @@ export function resolveAnnotationPresetGroupId(input) {
     return explicitGroup;
   }
 
+  if (input.showcaseGroup !== undefined) {
+    if (input.showcaseGroup === 'prop/calibration') return 'garment';
+    return resolveAnnotationPresetGroupId(String(input.assetCategory || input.category || ''));
+  }
+
   const domain = String(input.domain || input.context?.domain || '').trim().toLowerCase();
   const subCategory = String(input.subCategory || input.context?.subCategory || '').trim().toLowerCase();
   const packId = String(input.packId || '').trim();

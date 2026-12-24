@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import { projectShowcaseWorldTags } from './ShowcaseWorldTags.js';
+
 export const NEUTRAL_SOURCE_SCHEMA_VERSION = '405a.v1';
 export const NEUTRAL_SOURCE_MODES = Object.freeze(['legacy', 'neutral', 'compare']);
 export const WEB_GALLERY_ROLE = 'presentation_only';
@@ -312,21 +314,27 @@ export async function loadNeutralIndex({
   const items = payload.entries.map((raw) => {
     const id = String(raw.id || '');
     const name = String(raw.title || raw.chineseKey || id);
-    const category = String(raw.category || 'asset');
+    let worldTags = null;
+    if (raw.worldTags) {
+      try {
+        worldTags = projectShowcaseWorldTags(raw.worldTags);
+      } catch (error) {
+        throw new NeutralAssetError('META_PARSE_ERROR', `Invalid gallery world tags for ${id}`, {
+          indexUrl: resolvedIndexUrl, cause: error,
+        });
+      }
+    }
+    const category = worldTags?.category ?? String(raw.category || 'asset');
     const variants = Array.isArray(raw.variants) && raw.variants.length > 0 ? [...raw.variants] : ['default'];
     const isProblemAsset = Boolean(raw.isProblemAsset || raw.nonStandard || raw.qualityStandard === false);
     const hasLegacyCounterpart = raw.hasLegacyCounterpart !== false;
-    const domain =
-      category === 'building'
-        ? 'buildings_civic'
-        : category === 'creature'
-          ? 'monsters'
-          : 'relics_artifacts';
+    const domain = String(raw.domain || '');
 
     return {
       packId: String(raw.packId || 'neutral_baked_catalog'),
       packDisplayName: String(raw.packDisplayName || '中性烘焙目录'),
       domain,
+      worldTags,
       pack: null,
       manifestRec: null,
       _sourceKind: 'neutral',

@@ -614,6 +614,14 @@ func update_around(camera_pos: Vector3, quality_tier: String = "") -> Dictionary
 	}
 
 
+func sample_environment(world_pos: Vector3) -> Dictionary:
+	# The relief HUD uses district climate only. Avoid a synchronous support
+	# query while streaming, especially on a cold arrival at a distant camp.
+	if _relief_v5_active:
+		return {"biome_name_cn": "山地地貌", "in_capital_bounds": true, "temperature_c": 16.5, "relief_v5": true}
+	return sample_biome_and_height(world_pos)
+
+
 func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 	if _relief_v5_active:
 		var probe_y: float = world_pos.y + 4.0 if absf(world_pos.y) > 0.01 else 260.0
@@ -624,10 +632,10 @@ func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 		var sup_y: float = float(sup.get("y_m", 0.0))
 		var sup_n: Vector3 = sup.get("normal", Vector3.UP) as Vector3
 		var slope_deg_v5: float = rad_to_deg(acos(clampf(sup_n.normalized().y, -1.0, 1.0)))
-		return {
+		var result := sample_environment(world_pos)
+		result.merge({
 			"ok": bool(sup.get("found", false)),
 			"biome_id": "coastal_bay" if sup_y < 2.0 else ("alpine_snowpeak" if sup_y > 175.0 else "wildflower_meadow"),
-			"biome_name_cn": "山地地貌",
 			"biome_code": 0 if sup_y < 2.0 else (6 if sup_y > 175.0 else 1),
 			"height_m": sup_y,
 			"continuous_graded_height_m": sup_y,
@@ -635,10 +643,8 @@ func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 			"water_surface_y_m": 0.0,
 			"river_factor": 0.0,
 			"slope_deg": slope_deg_v5,
-			"in_capital_bounds": true,
-			"temperature_c": 16.5,
-			"relief_v5": true,
-		}
+		})
+		return result
 
 	# Match the active chunk's horizontal step resolution (1.0m near or 2.0m mid)
 	# so sampled height aligns with the rendered stepped top quad and Jolt collider.
@@ -3559,6 +3565,24 @@ func is_terrain_collision_ready(world_pos: Vector3) -> bool:
 	var resident: Dictionary = _v5_resident_tiles.get(key, {})
 	var required_lod: int = _get_v5_exact_support_lod(tile.x, tile.y)
 	return int(resident.get("revision", -1)) == _v5_revision and int(resident.get("lod", 3)) <= required_lod and _verify_v5_underfoot_resident(tile)
+
+
+## Surface micro-relief uses canonical columns. A coarse or stale receiver
+## can have different support heights at the same point, so wait for a match.
+func get_surface_patch_receiver(world_pos: Vector3, expected_revision: int) -> Material:
+	if not _relief_v5_active or not world_pos.is_finite():
+		return null
+	var tile: Vector2i = world_to_chunk(world_pos)
+	var key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y)
+	var resident: Dictionary = _v5_resident_tiles.get(key, {})
+	if expected_revision != _v5_revision or int(resident.get("revision", -1)) != expected_revision:
+		return null
+	if int(resident.get("lod", -1)) != _get_v5_exact_support_lod(tile.x, tile.y):
+		return null
+	if not _verify_v5_underfoot_resident(tile):
+		return null
+	var mesh_instance: MeshInstance3D = resident["mesh_inst"] as MeshInstance3D
+	return mesh_instance.get_active_material(0)
 
 
 func _stream_relief_around_core(

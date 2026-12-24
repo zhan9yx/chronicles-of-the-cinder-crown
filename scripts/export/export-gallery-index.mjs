@@ -6,6 +6,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { galleryQualityExclusions } from '../../src/dev/showcase/ShowcaseWorldTags.js';
+import { readGalleryWorldTags } from '../build/gallery-world-tags.mjs';
+import { readQualityFindings } from './world-bake/routes.mjs';
 import {
   DEFAULT_WEB_BUDGET,
   sha256Hex,
@@ -16,6 +20,7 @@ import {
 } from './lib/web-lod.mjs';
 
 export const GALLERY_SCHEMA_VERSION = '404a.v1';
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 export function canonicalJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -115,6 +120,8 @@ export function emit_gallery(root = '.', locale = 'zh-CN', budget = DEFAULT_WEB_
   const catalog = Array.isArray(options.catalog) ? options.catalog : buildSampleDesktopCatalog();
   const pageSize = Math.max(1, Number(options.pageSize || 24));
   const writeToDisk = Boolean(options.writeToDisk);
+  const worldTagsById = options.worldTagsById ?? readGalleryWorldTags(REPO_ROOT);
+  const nonStandardIds = galleryQualityExclusions(worldTagsById, readQualityFindings().keys());
 
   const indexEntries = [];
   const details = {};
@@ -124,6 +131,8 @@ export function emit_gallery(root = '.', locale = 'zh-CN', budget = DEFAULT_WEB_
   for (const entry of catalog) {
     const webAsset = selectWebAsset(entry, budget);
     const title = entry.displayNames?.[locale] || entry.displayNames?.['zh-CN'] || entry.id;
+    const worldTags = worldTagsById.get(entry.id) ?? null;
+    const nonStandard = entry.nonStandard === true || entry.qualityStandard === false || nonStandardIds.has(entry.id);
     const detailUrl = `details/${entry.id}.json`;
     if (!isRootRelativeUrl(detailUrl)) {
       throw new Error(`Invalid detailUrl: ${detailUrl}`);
@@ -135,7 +144,9 @@ export function emit_gallery(root = '.', locale = 'zh-CN', budget = DEFAULT_WEB_
       locale,
       title,
       chineseKey: entry.chineseKey || entry.displayNames?.['zh-CN'] || entry.id,
-      category: entry.category || 'asset',
+      category: worldTags?.category ?? (entry.category || 'asset'),
+      ...(worldTags && { worldTags }),
+      ...(nonStandard && { nonStandard }),
       variants: Array.isArray(entry.variants) && entry.variants.length > 0 ? [...entry.variants] : ['default'],
       parts: Array.isArray(entry.parts) ? [...entry.parts] : [],
       actions: Array.isArray(entry.actions) ? [...entry.actions] : [],
@@ -178,6 +189,8 @@ export function emit_gallery(root = '.', locale = 'zh-CN', budget = DEFAULT_WEB_
       title,
       chineseKey: detailPayload.chineseKey,
       category: detailPayload.category,
+      ...(worldTags && { worldTags }),
+      ...(nonStandard && { nonStandard }),
       variants: detailPayload.variants,
       detailUrl,
       detailHash,

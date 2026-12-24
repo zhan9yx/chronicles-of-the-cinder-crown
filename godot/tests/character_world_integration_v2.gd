@@ -21,9 +21,16 @@ extends SceneTree
 ## 10. Strict memory / orphan audit (`orphan_delta == 0`, `root_delta == 0`)
 ## 11. Zero temporary placeholder/box fallback in production runtime
 
+const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 const SAVE_PATH_MAIN: String = "user://saves/wp_ac30_integration_v2.json"
 const SAVE_PATH_TAMPER: String = "user://saves/wp_ac30_tampered_future.json"
+const SAVE_PATH_SLIDERS: String = "user://saves/wp_ac30_custom_sliders.json"
+const HELM_ID: String = "c7_apex_gear_magmacrown_tyrant"
+const HELM_INSTANCE: String = "inst_ac30_magmacrown_helm"
+const GREATSWORD_ID: String = "c9_wpn_redbronze_smelt_greatsword"
+const GREATSWORD_INSTANCE: String = "inst_ac30_greatsword"
+const GOBLIN_ID: String = "wild_goblin_scav_01"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -124,6 +131,7 @@ func _run_suite() -> void:
 	print("=== WP-AC30 Real-World Character v2 End-to-End Integration Suite ===")
 	_cleanup_file(SAVE_PATH_MAIN)
 	_cleanup_file(SAVE_PATH_TAMPER)
+	_cleanup_file(SAVE_PATH_SLIDERS)
 
 	var base_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var base_root_children: int = root.get_child_count()
@@ -383,16 +391,38 @@ func _run_suite() -> void:
 	# =========================================================================
 	# Flow 5: Immediate Skeleton & Facial Expression Rebinding After Equip
 	# =========================================================================
-	var eq_armor: Dictionary = world.equip_player_garment_v2({
-		"item_instance_id": "inst_ac30_cuirass_l3",
-		"item_id": "c2_ward_upper_copperanvil_riveted_forgecoat",
+	var custom_recipe: Dictionary = world.get_player_appearance_recipe_v2()
+	var race_id: String = custom_recipe["raceId"]
+	var default_recipe: Dictionary = AppearanceDraftController.new().build_default_recipe_for_race(race_id)
+	var default_shape: Dictionary = {"bodyProfile": default_recipe["bodyProfile"], "heightCm": default_recipe["heightCm"]}
+	var fit_body_result: Dictionary = world.apply_player_appearance_recipe_v2(default_shape)
+	_check(bool(fit_body_result.get("ok", false)), "Flow 5: Registered default body applied before fitting armor", str(fit_body_result))
+	var fitted_recipe: Dictionary = world.get_player_appearance_recipe_v2()
+	var fit_body: Dictionary = fitted_recipe["bodyProfile"].duplicate(true)
+	fit_body["heightScale"] = fitted_recipe["heightScale"]
+
+	var cuirass_id: String = "c4_ms_garment_tourney_champion_plate_cuirass"
+	var cuirass_fit: Dictionary = Wardrobe.make_mount_plan(race_id, cuirass_id, "inst_ac30_unverified_cuirass", "upper_outfit", {}, fit_body)
+	_check(not bool(cuirass_fit.get("ok", true)) and cuirass_fit.get("reason") == "wearable_schema" and not cuirass_fit.has("plan"),
+		"Flow 5: Unverified L3 cuirass cannot produce a mount plan", str(cuirass_fit))
+	var armor_revision: int = hero_asm.get_revision()
+	var refused_cuirass: Dictionary = world.equip_player_garment_v2({
+		"item_instance_id": "inst_ac30_unverified_cuirass",
+		"item_id": cuirass_id,
 		"host_slot": "upper_outfit",
 		"mount_slots": ["armor_chest"],
 		"layer": 3,
-		"body_mask": ["TORSO_UPPER", "TORSO_LOWER"],
-		"palette_overrides": {"cloth_primary": "#5a3222", "cloth_accent": "#d9a648"},
+		"strict_missing_resource": true,
 	})
-	_check(bool(eq_armor.get("ok", false)), "Flow 5: L3 armor chestpiece equips cleanly")
+	_check(not bool(refused_cuirass.get("ok", true)) and bool(refused_cuirass.get("rolled_back", false))
+		and refused_cuirass.get("error") == "missing_wardrobe_fit_plan" and hero_asm.get_revision() == armor_revision,
+		"Flow 5: Direct equip of the unverified cuirass rolls back", str(refused_cuirass))
+
+	var helm_fit: Dictionary = Wardrobe.make_mount_plan(race_id, HELM_ID, HELM_INSTANCE, "headwear_hat", {}, fit_body)
+	_check(bool(helm_fit.get("ok", false)) and int(helm_fit.get("layer", 0)) == 3,
+		"Flow 5: Baked L3 armor helm fits the live body", str(helm_fit))
+	var eq_armor: Dictionary = world.equip_player_garment_v2(helm_fit.get("plan", {}))
+	_check(bool(eq_armor.get("ok", false)), "Flow 5: L3 armor helm equips cleanly", str(eq_armor))
 	var post_eq_rebind: Dictionary = eq_armor.get("rebind", {}) as Dictionary
 	_check(bool(post_eq_rebind.get("ok", false)), "Flow 5: Immediate post-equip skeleton & expression rebind succeeds", str(post_eq_rebind))
 	_check(int(post_eq_rebind.get("bone_count", 0)) >= 27, "Flow 5: 20+5+2 (>=27) skeleton bones intact after equip", "got=%d" % int(post_eq_rebind.get("bone_count", 0)))
@@ -413,18 +443,16 @@ func _run_suite() -> void:
 	# =========================================================================
 	# Flow 6: Mid-Combat Weapon Swap Routed Through SeedCombatEcologyLoop
 	# =========================================================================
-	# Position hero facing wild_goblin_scav_01 so real melee combat hits connect!
-	var eco_node: Node = world.get("_npc_ecology") as Node
-	var target_creature: Dictionary = eco_node.call("get_creature_by_id", "wild_goblin_scav_01") as Dictionary if (eco_node != null and eco_node.has_method("get_creature_by_id")) else {}
-	if not target_creature.is_empty():
-		var tnode: Node3D = target_creature.get("node", null) as Node3D
-		if tnode != null and is_instance_valid(tnode):
-			world.player.global_position = tnode.global_position + Vector3(0.0, 0.0, 2.2)
-			world.player.set_camera_orbit(0.0, -4.0, 0.0)
+	var combat: SeedCombatEcologyLoop = world.get_combat_ecology_loop() as SeedCombatEcologyLoop
+	var sword: Dictionary = world.swap_combat_weapon({
+		"item_id": "c9_wpn_dawn_giltridge_longsword",
+		"instance_id": "inst_ac30_longsword",
+	})
+	_check(bool(sword.get("ok", false)), "Flow 6: Armory longsword equips as the opening weapon", str(sword))
 	world.select_hotbar_slot(1)
 
 	var atk_sword: Dictionary = world.trigger_primary_action()
-	_check(bool(atk_sword.get("ok", false)), "Flow 6: Initial 1h_sword primary combat attack succeeds")
+	_check(bool(atk_sword.get("ok", false)), "Flow 6: Initial 1h_sword primary combat attack succeeds", str(atk_sword))
 	_check(str(atk_sword.get("combat_set_id", "")) == "1h_sword", "Flow 6: Initial combat attack routes 1h_sword motion set")
 
 	# Reject unknown weapon class fail-closed
@@ -442,22 +470,38 @@ func _run_suite() -> void:
 	_check(bool(swap_ham.get("motion_v2_applied", false)), "Flow 6: AvatarRig Motion v2 2h_hammer combat set applied immediately")
 	_check(bool(swap_ham.get("rig_pivots_intact", false)), "Flow 6: Rig pivots intact after mid-combat weapon swap")
 
-	# Clear recovery window & execute follow-up attack with swapped 2h_hammer
-	world.player._attack_recovery_timer = 0.0
+	# Step the catalog weapon recovery and aim at the living ecology target.
+	if is_instance_valid(combat):
+		for _step: int in 3:
+			combat.step_weapon_actions(0.10)
+	var ecology: SeedNpcEcologyRuntime = world.get("_npc_ecology") as SeedNpcEcologyRuntime
+	var goblin: Dictionary = ecology.get_creature_by_id(GOBLIN_ID) if is_instance_valid(ecology) else {}
+	var target: Variant = goblin.get("node")
+	var aimed: bool = false
+	if is_instance_valid(target) and target is Node3D:
+		world.player.global_position = target.global_position + Vector3(0.0, 0.0, 2.2)
+		world.player.set_camera_orbit(0.0, -4.0, 0.0)
+		aimed = world.player.set_lock_on_target(GOBLIN_ID, target)
+	_check(aimed, "Flow 6: Lock on to the live wild_goblin_scav_01 before the hammer attack")
+	var target_before: Dictionary = combat.get_unit_state(GOBLIN_ID) if is_instance_valid(combat) else {}
 	var atk_ham: Dictionary = world.trigger_primary_action()
-	_check(bool(atk_ham.get("ok", false)), "Flow 6: Post-swap 2h_hammer combat attack succeeds")
+	_check(bool(atk_ham.get("ok", false)), "Flow 6: Post-swap 2h_hammer combat attack succeeds", str(atk_ham))
 	_check(str(atk_ham.get("combat_set_id", "")) == "2h_hammer", "Flow 6: Combat loop dispatches 2h_hammer profile & hit feedback", str(atk_ham.get("combat_set_id", "")))
-	var ham_combo: Dictionary = (atk_ham.get("result", {}) as Dictionary).get("combat_ecology_combo", {}) as Dictionary
-	_check(float(ham_combo.get("weapon_damage_mult", 0.0)) > 1.30, "Flow 6: 2h_hammer damage multiplier applied in SeedCombatEcologyLoop")
-	_check(int(ham_combo.get("hit_count", 0)) >= 1, "Flow 6: Swapped 2h_hammer connects live combat hit on wild_goblin_scav_01", "hits=%d" % int(ham_combo.get("hit_count", 0)))
+	_check(float(atk_ham.get("weapon_damage_mult", 0.0)) > 1.30, "Flow 6: 2h_hammer damage multiplier applied in SeedCombatEcologyLoop", str(atk_ham))
+	var hits: Array = atk_ham.get("hits", [])
+	var named_hit: bool = hits.any(func(hit: Dictionary) -> bool: return hit.get("creature_id") == GOBLIN_ID and float(hit.get("damage", 0.0)) > 0.0)
+	var target_after: Dictionary = combat.get_unit_state(GOBLIN_ID) if is_instance_valid(combat) else {}
+	_check(int(atk_ham.get("hit_count", 0)) >= 1 and named_hit
+		and float(target_after.get("hp", INF)) < float(target_before.get("hp", 0.0)),
+		"Flow 6: Swapped 2h_hammer damages wild_goblin_scav_01", str(atk_ham))
+	world.release_combat_lock()
 
 	# Swap mid-combat to 2h_greatsword before F5 save test
 	var swap_gs: Dictionary = world.swap_combat_weapon({
-		"item_id": "c9_wpn_dawn_giltridge_longsword",
-		"instance_id": "inst_ac30_greatsword",
-		"weapon_class": "2h_greatsword",
+		"item_id": GREATSWORD_ID,
+		"instance_id": GREATSWORD_INSTANCE,
 	})
-	_check(bool(swap_gs.get("ok", false)) and str(swap_gs.get("combat_set_id", "")) == "2h_greatsword", "Flow 6: Second mid-combat swap to 2h_greatsword succeeds")
+	_check(bool(swap_gs.get("ok", false)) and str(swap_gs.get("combat_set_id", "")) == "2h_greatsword", "Flow 6: Second mid-combat swap to 2h_greatsword succeeds", str(swap_gs))
 
 	# =========================================================================
 	# Flow 7: First-Person <-> Third-Person Camera / Body Visibility Switching
@@ -510,13 +554,17 @@ func _run_suite() -> void:
 	_check(not bool(future_load.get("ok", true)) and bool(future_load.get("rolled_back", false)), "Flow 8: Future character_schema_version=99 save rejected fail-closed")
 
 	# Mutate live state heavily before F9 quick_load
-	world.apply_player_appearance_recipe_v2({
+	var unequipped: Dictionary = world.unequip_player_garment_v2(HELM_INSTANCE)
+	_check(bool(unequipped.get("ok", false)) and not world.get_hero_assembler_v2().get_mounted_records().has(HELM_INSTANCE),
+		"Flow 8: L3 armor removed from the live character before loading", str(unequipped))
+	var mutated: Dictionary = world.apply_player_appearance_recipe_v2({
 		"hairstyleId": "c6_rc_hair_wolftail_shag",
 		"skinToneHex": "#8a5a3a",
 		"bodyProfile": {"profileId": "body_standard", "archetype": "standard", "heightPermille": 920, "shoulderPermille": 880, "waistPermille": 900, "hipPermille": 900, "musclePermille": 880},
 	})
-	world.unequip_player_garment_v2("inst_ac30_cuirass_l3")
-	world.swap_combat_weapon({"item_id": "dagger", "weapon_class": "dagger_dual"})
+	_check(bool(mutated.get("ok", false)), "Flow 8: Live appearance changes before loading", str(mutated))
+	var dagger: Dictionary = world.swap_combat_weapon({"item_id": "c9_wpn_nightstalk_raven_twindaggers"})
+	_check(bool(dagger.get("ok", false)) and dagger.get("combat_set_id") == "dagger_dual", "Flow 8: Dagger set replaces the saved greatsword before loading", str(dagger))
 	world.set_camera_perspective_v2(true)
 
 	var load_res: Dictionary = world.quick_load(SAVE_PATH_MAIN)
@@ -527,14 +575,44 @@ func _run_suite() -> void:
 	_check(int(load_res.get("duplicate_npc_count", -1)) == 0, "Flow 8: F5/F9 reload spawns 0 duplicate NPCs")
 
 	var restored_recipe: Dictionary = world.get_player_appearance_recipe_v2()
+	_check(restored_recipe.get("raceId") == expected_recipe.get("raceId"), "Flow 8: Exact raceId restored")
 	_check(str(restored_recipe.get("hairstyleId", "")) == str(expected_recipe.get("hairstyleId", "")), "Flow 8: Exact hairstyleId restored")
 	_check(str(restored_recipe.get("skinToneHex", "")) == str(expected_recipe.get("skinToneHex", "")), "Flow 8: Exact skinToneHex restored")
-	_check(int((restored_recipe.get("bodyProfile", {}) as Dictionary).get("heightPermille", 0)) == 1035, "Flow 8: Exact heightPermille slider restored")
-	_check(int((restored_recipe.get("bodyProfile", {}) as Dictionary).get("shoulderPermille", 0)) == 1050, "Flow 8: Exact shoulderPermille slider restored")
-	_check(world.get_hero_assembler_v2().get_mounted_records().has("inst_ac30_cuirass_l3"), "Flow 8: Mounted L3 armor garment restored")
-	_check(str(world.get_active_combat_weapon_state().get("combat_set_id", "")) == "2h_greatsword", "Flow 8: Active combat weapon restored to 2h_greatsword")
+	_check(restored_recipe.get("bodyProfile") == fitted_recipe.get("bodyProfile") and restored_recipe.get("heightScale") == fitted_recipe.get("heightScale"),
+		"Flow 8: Exact body fitted to the saved L3 armor restored")
+	var restored_assembler: CharacterAssembler = world.get_hero_assembler_v2()
+	var restored_helm: Dictionary = restored_assembler.get_mounted_records().get(HELM_INSTANCE, {})
+	var restored_mount: Dictionary = restored_assembler.get_wearable_fitter().get_v2_mount_record(HELM_INSTANCE)
+	_check(restored_helm.get("item_id") == HELM_ID and restored_helm.get("item_instance_id") == HELM_INSTANCE
+		and int(restored_helm.get("layer", 0)) == 3 and restored_helm.get("host_slot") == "headwear_hat"
+		and restored_helm.get("mount_slots") == ["hat"] and int(restored_mount.get("mesh_count", 0)) > 0
+		and int(restored_mount.get("root_fallback_count", -1)) == 0,
+		"Flow 8: Exact L3 armor helm and its authored mesh restored", str(restored_helm))
+	var restored_weapon: Dictionary = world.get_active_combat_weapon_state()
+	_check(restored_weapon.get("combat_set_id") == "2h_greatsword" and restored_weapon.get("item_id") == GREATSWORD_ID
+		and restored_weapon.get("instance_id") == GREATSWORD_INSTANCE,
+		"Flow 8: Exact active 2h_greatsword and instance restored", str(restored_weapon))
 	_check(not world.player.is_first_person(), "Flow 8: Saved 3P perspective restored")
 	_check(str(world.get_hero_expression_state().get("expression", "")) == "happy", "Flow 8: Saved facial expression restored")
+
+	# An edited body needs its own round-trip because the helm fit is for the default body.
+	var removed_for_refit: Dictionary = world.unequip_player_garment_v2(HELM_INSTANCE)
+	_check(bool(removed_for_refit.get("ok", false)), "Flow 8: Remove the fitted helm before applying custom sliders", str(removed_for_refit))
+	var custom_shape: Dictionary = {"bodyProfile": custom_recipe["bodyProfile"], "heightCm": custom_recipe["heightCm"]}
+	var resized: Dictionary = world.apply_player_appearance_recipe_v2(custom_shape)
+	_check(bool(resized.get("ok", false)), "Flow 8: Custom slider values applied for a separate round-trip", str(resized))
+	var slider_save: Dictionary = world.quick_save(SAVE_PATH_SLIDERS)
+	_check(bool(slider_save.get("ok", false)), "Flow 8: F5 quick_save succeeds for custom sliders", str(slider_save))
+	var reset_shape: Dictionary = world.apply_player_appearance_recipe_v2(default_shape)
+	_check(bool(reset_shape.get("ok", false)) and world.get_player_appearance_recipe_v2().get("bodyProfile") != custom_shape["bodyProfile"],
+		"Flow 8: Live slider values changed before the custom F9 load", str(reset_shape))
+	var slider_load: Dictionary = world.quick_load(SAVE_PATH_SLIDERS)
+	_check(bool(slider_load.get("ok", false)) and bool(slider_load.get("character_digest_match", false)),
+		"Flow 8: F9 custom slider save restores its exact Character v2 digest", str(slider_load))
+	var restored_shape: Dictionary = world.get_player_appearance_recipe_v2().get("bodyProfile", {})
+	_check(restored_shape == custom_shape["bodyProfile"], "Flow 8: Entire custom body profile restored", str(restored_shape))
+	_check(int(restored_shape.get("heightPermille", 0)) == 1035, "Flow 8: Exact heightPermille slider restored")
+	_check(int(restored_shape.get("shoulderPermille", 0)) == 1050, "Flow 8: Exact shoulderPermille slider restored")
 
 	# =========================================================================
 	# Flow 9: Zone Unload & Reload Cleanup (Meshes, Materials, 0 Orphans, 0 Dupes)
@@ -580,6 +658,7 @@ func _run_suite() -> void:
 
 	_cleanup_file(SAVE_PATH_MAIN)
 	_cleanup_file(SAVE_PATH_TAMPER)
+	_cleanup_file(SAVE_PATH_SLIDERS)
 
 	var end_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var orphan_delta: int = end_orphans - base_orphans

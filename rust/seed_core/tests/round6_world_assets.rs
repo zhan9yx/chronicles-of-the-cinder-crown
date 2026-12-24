@@ -1,5 +1,5 @@
 use seed_core::world_assets::{
-    IntegrationMode, ScaleSemantic, WorldAssetError, WorldAssetIndex, WorldAssetQuery,
+    IntegrationMode, ReviewStatus, ScaleSemantic, WorldAssetError, WorldAssetIndex, WorldAssetQuery,
 };
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
@@ -243,26 +243,19 @@ fn affinities_change_weights_without_relaxing_hard_constraints() {
 
 #[test]
 fn real_world_tag_prefill_routes_agree_with_the_bake_registry() {
-    // Snapshot of prefillWorldTags for clean checkouts. Where the offline
-    // projection has run, examine every generated row against the registry.
+    // Test the shipped input even in a clean checkout. A stale local QA draft
+    // must never silently replace the document consumed by the live game.
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let explicit = std::env::var_os("R6_WORLD_TAGS_JSON").map(PathBuf::from);
-    let path = root.join("artifacts/round6/world-tags.prefill.json");
-    let input = explicit.or_else(|| path.exists().then_some(path));
-    let sample = r#"{"schemaVersion":1,"entries":[
-        {"assetId":"c10_cst_wave_carved_seastack","category":"biome_wonder","boundsM":[2.85,4.5,2.65],"previewOnlyMesh":true,"scaleSemantic":"landform_prototype","reviewStatus":"pending_cloud_review","world":{"role":"landform","biomes":[],"cultures":[],"zones":[],"placement":{"surface":null,"alignment":null,"slopeMaxDeg":null,"minSpacingM":null},"integration":{"mode":"landform_generator","baseProfile":null},"rarity":null}},
-        {"assetId":"c10_alp_blue_ice_crevasse_drift","category":"biome_wonder","boundsM":[3.9,2.6,3.8],"previewOnlyMesh":false,"scaleSemantic":"world_scale","reviewStatus":"pending_cloud_review","world":{"role":null,"biomes":[],"cultures":["marches_ironthorn"],"zones":[],"placement":{"surface":null,"alignment":null,"slopeMaxDeg":null,"minSpacingM":null},"integration":{"mode":"terrain_stamp","baseProfile":null},"rarity":null}}
-    ]}"#;
-    let json = input.as_ref().map(|p| fs::read_to_string(p).unwrap());
-    let index = WorldAssetIndex::from_json_str(json.as_deref().unwrap_or(sample)).unwrap();
+    let path = std::env::var_os("R6_WORLD_TAGS_JSON")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("godot/data/world_asset_pool_v1.json"));
+    let index = WorldAssetIndex::from_json_str(&fs::read_to_string(path).unwrap()).unwrap();
     let registry: Value = serde_json::from_str(
         &fs::read_to_string(root.join("godot/data/full_catalog_registry.json")).unwrap(),
     )
     .unwrap();
     let rows = registry["entries"].as_array().unwrap();
-    if input.is_some() {
-        assert_eq!(index.len(), rows.len());
-    }
+    assert_eq!(index.len(), rows.len());
     let mut found = 0;
     for row in rows {
         if let Some(asset) = index.get(row["id"].as_str().unwrap()) {
@@ -296,8 +289,24 @@ fn real_world_tag_prefill_routes_agree_with_the_bake_registry() {
         assert!(restricted.query_candidates(&preview).is_empty());
     }
     let mut q = WorldAssetQuery::new("biome_wonder", IntegrationMode::LandformGenerator);
-    assert!(index.query_candidates(&q).is_empty());
+    let reviewed = index.query_candidates(&q);
+    assert!(reviewed.iter().all(|candidate| {
+        candidate.asset.review_status == ReviewStatus::Reviewed && candidate.asset.preview_only_mesh
+    }));
     q.include_pending = true;
+    let preview = index.query_candidates(&q);
+    let approved: Vec<_> = preview
+        .iter()
+        .filter(|c| c.asset.review_status == ReviewStatus::Reviewed)
+        .map(|c| &c.asset.asset_id)
+        .collect();
+    assert_eq!(
+        reviewed
+            .iter()
+            .map(|c| &c.asset.asset_id)
+            .collect::<Vec<_>>(),
+        approved
+    );
     assert!(
         index
             .select_candidate(&q, 11, "coast/2")

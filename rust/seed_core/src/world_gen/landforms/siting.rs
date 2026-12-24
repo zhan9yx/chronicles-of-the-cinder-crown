@@ -9,6 +9,38 @@ use crate::relief::{ProtectedGeometry, ReliefSitePlan};
 use crate::world_assets::ReviewStatus;
 use crate::world_gen::{atlas::WorldAtlas, RegionCoord};
 
+pub const WORLD_LANDFORM_VERSION: u32 = 1;
+
+/// Survey the authored atlas with the same underlying terrain used by the relief pipeline.
+/// Past the atlas, the surrounding wilderness keeps its ordinary procedural relief.
+pub fn plan_world_landforms(
+    world_seed: u64,
+    bounds_xz: [f64; 4],
+    protection: &LandformProtection,
+    survey: &impl Fn([f64; 2]) -> Option<LandformSite>,
+) -> Result<LandformField, LandformError> {
+    let [min_x, min_z, max_x, max_z] = bounds_xz;
+    let (Some(min), Some(max)) = (super::region_at([min_x, min_z]), super::region_at([max_x, max_z]))
+    else {
+        return Err(LandformError::InvalidTile);
+    };
+    if min_x >= max_x || min_z >= max_z || max.rx.abs_diff(min.rx) > 64 || max.rz.abs_diff(min.rz) > 64 {
+        return Err(LandformError::InvalidTile);
+    }
+    let regions = (min.rx..=max.rx)
+        .flat_map(|rx| (min.rz..=max.rz).map(move |rz| RegionCoord::new(rx, rz)));
+    let catalog = LandformCatalog::world_archetypes();
+    let mut planner = LandformPlanner::new(world_seed, &catalog, protection);
+    planner.world_archetypes = true;
+    planner.plan_regions(regions, &|[x, z]| {
+        if (min_x..=max_x).contains(&x) && (min_z..=max_z).contains(&z) {
+            survey([x, z])
+        } else {
+            None
+        }
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LandformHost {
     Inland,
@@ -155,6 +187,7 @@ pub struct LandformPlanner<'a> {
     catalog: &'a LandformCatalog,
     protection: &'a LandformProtection,
     include_pending_for_preview: bool,
+    world_archetypes: bool,
 }
 
 impl<'a> LandformPlanner<'a> {
@@ -168,6 +201,7 @@ impl<'a> LandformPlanner<'a> {
             catalog,
             protection,
             include_pending_for_preview: false,
+            world_archetypes: false,
         }
     }
 
@@ -186,19 +220,10 @@ impl<'a> LandformPlanner<'a> {
         region: RegionCoord,
         survey: &impl Fn([f64; 2]) -> Option<LandformSite>,
     ) -> Vec<LandformInstance> {
-        let (local, adjacent): (Vec<_>, Vec<_>) = neighbors(region)
-            .flat_map(|neighbor| self.proposals(neighbor, survey))
-            .partition(|p| p.instance.region() == region);
-
-        local
-            .iter()
-            .filter(|proposal| {
-                !local.iter().chain(&adjacent).any(|other| {
-                    other.rank() < proposal.rank() && other.instance.overlaps(&proposal.instance)
-                })
-            })
-            .map(|proposal| proposal.instance.clone())
-            .collect()
+        let proposals = neighbors(region)
+            .map(|neighbor| (neighbor, self.proposals(neighbor, survey)))
+            .collect();
+        Self::resolve_region(region, &proposals).collect()
     }
 
     /// Build a field for a set of regions. Include the neighbors of the sampled area so
@@ -209,11 +234,25 @@ impl<'a> LandformPlanner<'a> {
         survey: &impl Fn([f64; 2]) -> Option<LandformSite>,
     ) -> Result<LandformField, LandformError> {
         let regions: BTreeSet<_> = regions.into_iter().collect();
-        let instances = regions
-            .into_iter()
-            .flat_map(|r| self.plan_region(r, survey))
+        let neighbors: BTreeSet<_> = regions.iter().copied().flat_map(neighbors).collect();
+        let proposals = neighbors.into_iter()
+            .map(|region| (region, self.proposals(region, survey)))
+            .collect();
+        let instances = regions.into_iter()
+            .flat_map(|region| Self::resolve_region(region, &proposals))
             .collect();
         LandformField::from_instances(self.world_seed, instances, self.protection)
+    }
+
+    fn resolve_region(
+        region: RegionCoord,
+        proposals: &BTreeMap<RegionCoord, Vec<Proposal>>,
+    ) -> impl Iterator<Item = LandformInstance> + '_ {
+        proposals.get(&region).into_iter().flatten().filter(move |proposal| {
+            !neighbors(region).filter_map(|r| proposals.get(&r)).flatten().any(|other| {
+                other.rank() < proposal.rank() && other.instance.overlaps(&proposal.instance)
+            })
+        }).map(|proposal| proposal.instance.clone())
     }
 
     fn proposals(
@@ -221,6 +260,9 @@ impl<'a> LandformPlanner<'a> {
         region: RegionCoord,
         survey: &impl Fn([f64; 2]) -> Option<LandformSite>,
     ) -> Vec<Proposal> {
+        if self.world_archetypes {
+            return self.world_proposals(region, survey);
+        }
         let stream = region_stream(self.world_seed, region);
         (0..CANDIDATE_SLOTS)
             .filter_map(|slot| {
@@ -256,6 +298,55 @@ impl<'a> LandformPlanner<'a> {
                         priority: site_rng.next_u64(),
                         instance,
                     })
+            })
+            .collect()
+    }
+
+    fn world_proposals(
+        &self,
+        region: RegionCoord,
+        survey: &impl Fn([f64; 2]) -> Option<LandformSite>,
+    ) -> Vec<Proposal> {
+        use LandformGenerator::*;
+        let stream = region_stream(self.world_seed, region)
+            .fork("world_archetypes", u64::from(WORLD_LANDFORM_VERSION));
+        (0..CANDIDATE_SLOTS)
+            .filter_map(|slot| {
+                let slot_stream = stream.fork("siting", u64::from(slot));
+                let mut best = None;
+                for attempt in 0..8 {
+                    let mut rng = slot_stream.fork("survey", attempt);
+                    let center = [
+                        (f64::from(region.rx) + rng.next_f64()) * REGION_PITCH_M,
+                        (f64::from(region.rz) + rng.next_f64()) * REGION_PITCH_M,
+                    ];
+                    let Some(site) = survey(center) else { continue };
+                    // Rare substrate or shoreline windows receive preference over common ground.
+                    // An impact can occur independently from the host geology.
+                    let (generator, affinity) = match site.host {
+                        LandformHost::Coast => (Coastal, 2),
+                        LandformHost::Volcanic => (Volcanic, 2),
+                        LandformHost::Geothermal => (Hydrothermal, 2),
+                        _ if rng.next_f64() < 0.11 => (Impact, 1),
+                        LandformHost::SolubleBedrock => (Karst, 1),
+                        LandformHost::Alpine => (Glacial, 1),
+                        LandformHost::Inland => (Erosion, 1),
+                    };
+                    if best.as_ref().is_some_and(|(rank, _)| *rank >= affinity) {
+                        continue;
+                    }
+                    let recipe = self.catalog.recipes().find(|r| r.generator() == generator)
+                        .expect("all engine landform generators have archetypes");
+                    let yaw = if generator == Coastal { site.yaw_rad } else { None };
+                    let instance = recipe.instantiate_at(self.world_seed, region, slot, center, yaw);
+                    if self.protection.conflict(&instance).is_none() {
+                        best = Some((affinity, Proposal { priority: rng.next_u64(), instance }));
+                        if affinity == 2 {
+                            break;
+                        }
+                    }
+                }
+                best.map(|(_, proposal)| proposal)
             })
             .collect()
     }

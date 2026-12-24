@@ -3,12 +3,21 @@ import { inspectGlb } from '../lib/glb-writer.mjs';
 
 const round4 = new URL('../../../godot/data/round4_habitat.json', import.meta.url);
 const round5 = new URL('../../../godot/data/round5_habitat.json', import.meta.url);
+const worldPool = new URL('../../../godot/data/world_asset_pool_v1.json', import.meta.url);
 const readEntries = filename => JSON.parse(fs.readFileSync(filename, 'utf8')).entries;
 
 export function loadHabitatProfiles() {
   const profiles = new Map(readEntries(round4).map(row => [row.id, { round: 4, ...row }]));
   for (const row of readEntries(round5)) {
     profiles.set(row.id, { ...row, round: profiles.has(row.id) ? 4 : 5 });
+  }
+  // Dynamic vegetation is instanced by distance. The generic single-mesh
+  // size fallback would draw LOD0 even on Low, despite three sidecar rows.
+  for (const row of readEntries(worldPool)) {
+    if (profiles.has(row.assetId) || row.reviewStatus !== 'reviewed' ||
+        !['flora', 'biome_wonder'].includes(row.category) ||
+        !['embedded_landmark', 'ecology_cluster'].includes(row.world.integration.mode)) continue;
+    profiles.set(row.assetId, { id: row.assetId, category: row.category, round: 6 });
   }
   return profiles;
 }
@@ -58,7 +67,7 @@ export function verifyHabitatAsset(row, { meta, glbPath, cvoxPath }) {
       meta.clothParts?.length || meta.strippedStaticWaterVoxels) {
     fail('requires a dry asset with no static water, cloth or simulated fluid');
   }
-  const maxVoxelSize = row.category === 'prop' ? 0.0625 : 0.05;
+  const maxVoxelSize = row.category === 'prop' || (row.round === 6 && row.category === 'flora') ? 0.0625 : 0.05;
   if (!Number.isFinite(meta.voxelSizeMeters) || meta.voxelSizeMeters > maxVoxelSize ||
       !meta.semanticCoverage?.ok || !meta.stats.cvoxWritten || !cvoxPath) {
     fail('requires strict material coverage, CVOX and a supported voxel size');

@@ -1,0 +1,1251 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "category": "biome_wonder",
+      "boundsM": [
+        4.25,
+        4.95,
+        3.25
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "vegetation_cluster",
+        "biomes": [
+          "highland_alpine"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "category": "biome_wonder",
+      "boundsM": [
+        3.8,
+        7.25,
+        3.85
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "vegetation_cluster",
+        "biomes": [
+          "highland_alpine"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "category": "biome_wonder",
+      "boundsM": [
+        4.45,
+        5.3,
+        3.85
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "vegetation_cluster",
+        "biomes": [
+          "highland_alpine"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_alp_icicle_draped_pillar",
+      "category": "biome_wonder",
+      "boundsM": [
+        3.65,
+        6.45,
+        3.7
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "natural_landmark",
+        "biomes": [
+          "highland_alpine"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "embedded_landmark",
+          "baseProfile": "rock"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c10_alp_snow_redberry_shrub",
+      "category": "flora",
+      "boundsM": [
+        1.32,
+        1.232,
+        1.056
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "shrub",
+        "biomes": [
+          "highland_alpine"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_bir_amber_barberry_thicket",
+      "category": "flora",
+      "boundsM": [
+        1.48,
+        1.6,
+        1.42
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "shrub",
+        "biomes": [
+          "emerald_forest"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_bir_bluebell_meadow_tuft",
+      "category": "flora",
+      "boundsM": [
+        0.968,
+        1.1,
+        1.012
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "flower",
+        "biomes": [
+          "emerald_forest"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "category": "flora",
+      "boundsM": [
+        4.6876,
+        5.1875,
+        5.125
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "tree",
+        "biomes": [
+          "emerald_forest"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "category": "flora",
+      "boundsM": [
+        4.6876,
+        5.1875,
+        4.4376
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "tree",
+        "biomes": [
+          "emerald_forest"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "category": "flora",
+      "boundsM": [
+        1.935,
+        1.575,
+        1.98
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "shrub",
+        "biomes": [
+          "emerald_forest",
+          "steppe_grassland"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": 2.1
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_dsv_ash_charred_snag_trunk",
+      "category": "flora",
+      "boundsM": [
+        2.295,
+        3.105,
+        1.98
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "tree",
+        "biomes": [
+          "volcanic_ash"
+        ],
+        "cultures": [
+          "commonwealth_copperanvil"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_dsv_layered_sandstone_hoodoo",
+      "category": "biome_wonder",
+      "boundsM": [
+        4.55,
+        5.25,
+        4.5
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "natural_landmark",
+        "biomes": [
+          "arid_desert"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "embedded_landmark",
+          "baseProfile": "rock"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c10_frm_stonepost_hitching_rail",
+      "category": "prop",
+      "boundsM": [
+        2.58,
+        1.53,
+        0.69
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "decoration",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "trade_route",
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_rdw_fourway_wood_signpost",
+      "category": "prop",
+      "boundsM": [
+        1.2,
+        2.6,
+        1.175
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "sign",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "trade_route",
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_rdw_peddler_awning_pack_stall",
+      "category": "prop",
+      "boundsM": [
+        1.296,
+        1.68,
+        0.656
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "roadside_landmark",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "trade_route",
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "category": "prop",
+      "boundsM": [
+        2.4062,
+        2.4688,
+        1.3438
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "roadside_landmark",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "trade_route",
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_urb_slanted_veggie_stall",
+      "category": "furnishing",
+      "boundsM": [
+        1.53,
+        1.853,
+        0.867
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "display",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "market"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "category": "furnishing",
+      "boundsM": [
+        1.635,
+        0.72,
+        0.435
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "seat",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "market"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "category": "building",
+      "boundsM": [
+        11.25,
+        11.0625,
+        10.625
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "inn",
+        "biomes": [
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "harbor"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "building_lot",
+          "baseProfile": "foundation"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c5_bio_dry_stone_lichen_field_wall",
+      "category": "biome_wonder",
+      "boundsM": [
+        7.3,
+        1.9,
+        3.05
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "field_boundary",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "zones": [
+          "rural_road",
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "road_shoulder",
+          "alignment": "road_tangent",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "terrain_stamp",
+          "baseProfile": "road_verge"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c5_bio_mossy_flagstone_terrace_steps",
+      "category": "biome_wonder",
+      "boundsM": [
+        3.8,
+        1.5,
+        4.1
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "road_surface",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "zones": [
+          "rural_road",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "road_shoulder",
+          "alignment": "road_tangent",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "terrain_stamp",
+          "baseProfile": "road_verge"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c5_bio_roadside_moss_cairn_wayshrine",
+      "category": "biome_wonder",
+      "boundsM": [
+        2.95,
+        3.35,
+        2.95
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "roadside_landmark",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "zones": [
+          "rural_road",
+          "trade_route"
+        ],
+        "placement": {
+          "surface": "road_shoulder",
+          "alignment": "road_tangent",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "embedded_landmark",
+          "baseProfile": "road_verge"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c5_bio_rutted_cobble_verge_milestone",
+      "category": "biome_wonder",
+      "boundsM": [
+        3.55,
+        2.45,
+        3.5
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "roadside_landmark",
+        "biomes": [
+          "steppe_grassland",
+          "emerald_forest"
+        ],
+        "cultures": [
+          "universal"
+        ],
+        "zones": [
+          "rural_road",
+          "trade_route",
+          "settlement_edge"
+        ],
+        "placement": {
+          "surface": "road_shoulder",
+          "alignment": "road_tangent",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "terrain_stamp",
+          "baseProfile": "road_verge"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c5_flr_wild_blackberry_bramble_hedge",
+      "category": "flora",
+      "boundsM": [
+        5.84,
+        2.84,
+        2.88
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "shrub",
+        "biomes": [
+          "emerald_forest",
+          "steppe_grassland"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "concord_emerald_bough"
+        ],
+        "zones": [
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c6_home_red_apple_tree",
+      "category": "flora",
+      "boundsM": [
+        3.95,
+        4.1,
+        3.6
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "tree",
+        "biomes": [
+          "emerald_forest",
+          "steppe_grassland"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "concord_emerald_bough"
+        ],
+        "zones": [
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c6_homeland_harbor_shipwood_cot",
+      "category": "building",
+      "boundsM": [
+        12.3125,
+        8.625,
+        8.875
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "dwelling",
+        "biomes": [
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "harbor"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "building_lot",
+          "baseProfile": "foundation"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c7_life_early_sweet_cherry_tree",
+      "category": "flora",
+      "boundsM": [
+        3.4,
+        4.05,
+        3.45
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "tree",
+        "biomes": [
+          "emerald_forest",
+          "steppe_grassland"
+        ],
+        "cultures": [
+          "kingdom_morningstar",
+          "concord_emerald_bough"
+        ],
+        "zones": [
+          "rural_outskirts"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "ecology_cluster",
+          "baseProfile": "root"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c8_lnd_basalt_pillar_cluster",
+      "category": "biome_wonder",
+      "boundsM": [
+        5.2,
+        3.95,
+        5.15
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "natural_landmark",
+        "biomes": [
+          "volcanic_ash"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "embedded_landmark",
+          "baseProfile": "rock"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c8_lnd_moss_stone_colossus",
+      "category": "biome_wonder",
+      "boundsM": [
+        4.45,
+        3.25,
+        4.1
+      ],
+      "previewOnlyMesh": false,
+      "scaleSemantic": "world_scale",
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "natural_landmark",
+        "biomes": [
+          "emerald_forest"
+        ],
+        "cultures": [
+          "not_applicable"
+        ],
+        "zones": [
+          "wilderness"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "embedded_landmark",
+          "baseProfile": "rock"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "c8_str_backalley_crate_pile",
+      "category": "furnishing",
+      "boundsM": [
+        1.785,
+        1.173,
+        1.139
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "storage",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "harbor"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c8_str_pottery_wicker_stall",
+      "category": "furnishing",
+      "boundsM": [
+        1.818,
+        1.98,
+        0.972
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "display",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "market"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c8_str_used_book_curio_stall",
+      "category": "furnishing",
+      "boundsM": [
+        1.881,
+        2.128,
+        0.798
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "display",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "market"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "category": "furnishing",
+      "boundsM": [
+        1.32,
+        0.96,
+        0.975
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "decoration",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "harbor"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    },
+    {
+      "assetId": "mc12_corner_inn_and_guildhouse",
+      "category": "building",
+      "boundsM": [
+        16,
+        16,
+        16
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "inn",
+        "biomes": [
+          "urban_capital"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "guild"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "building_lot",
+          "baseProfile": "foundation"
+        },
+        "rarity": "uncommon"
+      }
+    },
+    {
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "category": "prop",
+      "boundsM": [
+        1.1,
+        1.75,
+        1.1
+      ],
+      "previewOnlyMesh": false,
+      "reviewStatus": "reviewed",
+      "world": {
+        "role": "lighting",
+        "biomes": [
+          "urban_capital",
+          "coastal_harbor"
+        ],
+        "cultures": [
+          "kingdom_greyharbor_south"
+        ],
+        "zones": [
+          "inner_city",
+          "citadel",
+          "harbor"
+        ],
+        "placement": {
+          "surface": "ground",
+          "alignment": "upright",
+          "slopeMaxDeg": null,
+          "minSpacingM": null
+        },
+        "integration": {
+          "mode": "socket",
+          "baseProfile": "supports"
+        },
+        "rarity": "common"
+      }
+    }
+  ]
+}

@@ -702,10 +702,35 @@ body.lg-showcase-page .asset-list-viewport {
   gap: 4px;
 }
 
+body.lg-showcase-page .lg-world-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lg-border-subtle);
+  flex-shrink: 0;
+}
+
+body.lg-showcase-page .lg-world-filters select {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 7px;
+  border: 1px solid var(--lg-border-subtle);
+  border-radius: 8px;
+  background-color: var(--lg-surface-subtle);
+  color: var(--lg-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+body.lg-showcase-page #world-scale-filter {
+  grid-column: 1 / -1;
+}
+
 body.lg-showcase-page .asset-item {
   height: 44px;
   min-height: 44px;
-  padding: 6px 11px;
+  padding: 4px 11px;
   border-radius: 14px;
   border: 1px solid transparent;
   background-color: transparent;
@@ -745,7 +770,7 @@ body.lg-showcase-page .asset-item.active .name {
   color: var(--lg-pill-active-ink);
 }
 
-/* Always show clean 1-word tag cleanly on the right of each card; hide noisy tier pills & pack IDs */
+/* Show the controlled category beside the name and its use below. */
 body.lg-showcase-page .asset-item .row1-right {
   display: inline-flex;
   align-items: center;
@@ -757,7 +782,7 @@ body.lg-showcase-page .asset-item .tier-pill {
   display: none;
 }
 
-body.lg-showcase-page .asset-item .cat {
+body.lg-showcase-page .asset-item .cat:not([hidden]) {
   display: inline-flex;
   align-items: center;
   height: 20px;
@@ -786,14 +811,9 @@ body.lg-showcase-page .asset-item .variant-badge {
   border: 1px solid transparent;
 }
 
-body.lg-showcase-page .asset-item .meta {
-  display: none;
-}
-
-body.lg-showcase-page #app.show-tech-ids .asset-item .meta {
+body.lg-showcase-page .asset-item .meta:not([hidden]) {
   display: block;
-  margin-top: 2px;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   color: var(--lg-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1719,6 +1739,11 @@ body.lg-showcase-page dialog.ad-sheet .ad-general-toggle {
     height: 36px;
     padding: 0 11px;
     font-size: 0.8125rem;
+  }
+
+  body.lg-showcase-page .lg-world-filters select {
+    min-height: 36px;
+    font-size: 1rem;
   }
 
   /* Keep status row tucked right under the slim top header */

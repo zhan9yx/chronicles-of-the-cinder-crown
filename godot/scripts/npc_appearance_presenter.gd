@@ -18,6 +18,8 @@ extends RefCounted
 ## Handles all 5 live equipment lifecycle events:
 ##   `purchase`, `gift`, `unequip`, `replace`, `break`.
 
+const Outfit = preload("res://scripts/seed_npc_outfit.gd")
+const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
 const MAX_SAFE_SEED_INT: int = 9007199254740991
@@ -243,6 +245,7 @@ var _world_seed: int = DEFAULT_WORLD_SEED
 var _catalogs_loaded: bool = false
 
 var _outfit_defs_by_id: Dictionary = {}
+var _cultural_base_slots: Dictionary = {}
 var _cultural_pools: Array = []
 var _accessory_pools: Dictionary = {}
 var _steppe_outfits: Dictionary = {}
@@ -261,20 +264,51 @@ var _race_profiles_by_id: Dictionary = {}
 
 var _registered_hub_garments: Dictionary = {}
 var _identities: Dictionary = {} # npc_id -> identity Dictionary
+var _outfits := Outfit.new()
 var _actors: Dictionary = {} # npc_id -> presentation state Dictionary
 var _cmd_seq: int = 0
 
 
 func configure(world_seed: int = DEFAULT_WORLD_SEED, subsystem_hub: Node = null) -> void:
-	_world_seed = world_seed if world_seed > 0 else DEFAULT_WORLD_SEED
+	set_world_seed(world_seed if world_seed > 0 else DEFAULT_WORLD_SEED)
 	_ensure_catalogs_loaded()
 	if subsystem_hub != null:
 		bind_subsystem_hub(subsystem_hub, false)
 
 
 func set_world_seed(world_seed: int) -> void:
-	if world_seed > 0:
+	if world_seed > 0 and world_seed != _world_seed:
+		_outfits.clear()
+		_identities.clear()
 		_world_seed = world_seed
+
+
+func export_npc_outfits() -> Dictionary:
+	return _outfits.snapshot(_world_seed)
+
+
+func restore_npc_outfits(data: Dictionary) -> bool:
+	if not _outfits.restore(data, _world_seed):
+		return false
+	_identities.clear()
+	return true
+
+
+func restore_npc_dye(npc_id: String, identity: Dictionary) -> bool:
+	var actor: Dictionary = _actors.get(npc_id, {})
+	if actor.is_empty() or not is_instance_valid(actor.avatar_rig) or not is_instance_valid(actor.wearable_fitter):
+		return false
+	# A dye edit doesn't change any equipment lease. Re-registering the actor
+	# here would reset the Rust loadout and issue inventory grants a second time.
+	actor.identity = identity
+	actor.palette_overrides = identity.palette_overrides.duplicate(true)
+	actor.avatar_rig.set_palette_overrides(actor.palette_overrides, false)
+	actor["restored_dyes"] = {
+		"primary_dye": identity.dye_palette.fabricPrimary,
+		"secondary_dye": identity.dye_palette.fabricTrim,
+	}
+	_refresh_actor_metadata(actor)
+	return true
 
 
 func get_world_seed() -> int:
@@ -328,6 +362,7 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
 	var avatar_rig: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
 	var mounted_garments: Array[String] = []
+	var authored_garments: Array[String] = []
 	var mounted_records: Dictionary = {}
 	var masked_refcounts: Dictionary = {}
 	var assembly_snapshot: Dictionary = {}
@@ -338,6 +373,8 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 		for inst_id_raw: Variant in mounted_records.keys():
 			var rec: Dictionary = mounted_records[inst_id_raw] as Dictionary
 			mounted_garments.append(str(rec.get("item_id", rec.get("garment_id", ""))))
+			if rec.has("r6_wardrobe"):
+				authored_garments.append(mounted_garments.back())
 
 	var hub_view: Dictionary = {}
 	if _is_hub_ready():
@@ -363,6 +400,7 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 		"visual_signature": str(actor.get("visual_signature", identity.get("visual_signature", ""))),
 		"has_chancellor_surcoat": mounted_garments.has(CHANCELLOR_SURCOAT_ID),
 		"mounted_garment_ids": mounted_garments,
+		"authored_garment_ids": authored_garments,
 		"mounted_count": mounted_garments.size(),
 		"mounted_weapons": (actor.get("mounted_weapons", {}) as Dictionary).duplicate(true),
 		"pinned_signature_items": (identity.get("pinned_signature_items", []) as Array).duplicate(true),
@@ -454,6 +492,7 @@ func resolve_settlement_identities(
 ) -> Dictionary:
 	_ensure_catalogs_loaded()
 	var seed_val: int = world_seed_override if world_seed_override > 0 else _world_seed
+	set_world_seed(seed_val)
 
 	# Canonical sort by stable_npc_id guarantees strict order invariance across any input permutation.
 	var sorted_specs: Array[Dictionary] = []
@@ -470,7 +509,11 @@ func resolve_settlement_identities(
 	for spec: Dictionary in sorted_specs:
 		var npc_id: String = _extract_stable_id(spec)
 		var chosen: Dictionary = {}
-		for cand_idx: int in range(32):
+		var saved := _outfits.get_choice(npc_id)
+		# A previously assigned NPC keeps its candidate, even if the roster or
+		# available garment set has since changed.
+		var first: int = saved.get("candidate_index", 0)
+		for cand_idx: int in range(first, 32):
 			var candidate: Dictionary = resolve_npc_identity(spec, seed_val, cand_idx)
 			var sig: String = str(candidate.get("visual_signature", ""))
 			var combo_key: String = "%s|%s|%s|%s" % [
@@ -479,7 +522,7 @@ func resolve_settlement_identities(
 				str(candidate.get("outfit_id", "")),
 				str(candidate.get("dye_palette_id", "")),
 			]
-			if not used_signatures.has(sig) and (cand_idx >= 16 or not used_face_outfit_dye.has(combo_key)):
+			if not saved.is_empty() or (not used_signatures.has(sig) and (cand_idx >= 16 or not used_face_outfit_dye.has(combo_key))):
 				chosen = candidate
 				used_signatures[sig] = true
 				used_face_outfit_dye[combo_key] = true
@@ -489,6 +532,7 @@ func resolve_settlement_identities(
 			used_signatures[str(chosen.get("visual_signature", ""))] = true
 		out[npc_id] = chosen
 		_identities[npc_id] = chosen
+		_outfits.remember(chosen)
 	return out
 
 
@@ -500,6 +544,9 @@ func resolve_npc_identity(
 	_ensure_catalogs_loaded()
 	var seed_val: int = world_seed_override if world_seed_override > 0 else _world_seed
 	var stable_id: String = _extract_stable_id(spec)
+	var saved := _outfits.get_choice(stable_id) if seed_val == _world_seed else {}
+	if not saved.is_empty():
+		candidate_index = saved.candidate_index
 	var actor_slug: String = _sanitize_slug(stable_id, "npc_actor")
 
 	var story_pin: Dictionary = {}
@@ -517,6 +564,7 @@ func resolve_npc_identity(
 	var district_id: String = str(spec.get("district", spec.get("district_id", ""))).strip_edges().to_lower()
 	var raw_role: String = str(spec.get("role", story_pin.get("story_role", "civilian"))).strip_edges().to_lower()
 	var culture_id: String = str(spec.get("culture_id", story_pin.get("culture_id", ""))).strip_edges().to_lower()
+	culture_id = saved.get("culture_id", culture_id)
 	if culture_id.is_empty():
 		culture_id = _infer_culture_from_context(district_id, raw_role, str(spec.get("entry_id", "")))
 	var pool_role: String = str(story_pin.get("pool_role", "")).strip_edges().to_lower()
@@ -537,6 +585,7 @@ func resolve_npc_identity(
 
 	# 1. Race & body profile resolution
 	var race_id: String = str(story_pin.get("race_id", "")).strip_edges()
+	race_id = saved.get("race_id", race_id)
 	if race_id.is_empty():
 		var spec_entry: String = str(spec.get("race_id", spec.get("entry_id", ""))).strip_edges()
 		if _race_profiles_by_id.has(spec_entry) and (is_named or bool(spec.get("pin_race", false))):
@@ -663,6 +712,7 @@ func resolve_npc_identity(
 
 	# 4. Culturally weighted outfit & dye palette (ZERO chancellor surcoat on general citizens!)
 	var outfit_id: String = str(story_pin.get("outfit_id", spec.get("outfit_id", ""))).strip_edges()
+	outfit_id = saved.get("outfit_id", outfit_id)
 	var allow_chancellor: bool = is_named or pool_role == "chancellor"
 	if not allow_chancellor and FORBIDDEN_GENERAL_OUTFIT_IDS.has(outfit_id):
 		outfit_id = ""
@@ -690,6 +740,7 @@ func resolve_npc_identity(
 	var outfit_plan: String = "A" if outfit_id == "steppe_deel_a" else ("B" if outfit_id == "steppe_falconer_b" else "")
 
 	var dye_palette_id: String = str(story_pin.get("dye_palette_id", spec.get("dye_palette_id", ""))).strip_edges()
+	dye_palette_id = saved.get("dye_palette_id", dye_palette_id)
 	if dye_palette_id.is_empty() or not _dye_palettes_by_id.has(dye_palette_id):
 		var pool_dyes: Array = pool.get("paletteSets", []) as Array
 		var dye_choices: Array = []
@@ -856,6 +907,18 @@ func resolve_npc_identity(
 			headwear_id = pg_gid
 		elif pg_host == "face_accessory":
 			face_accessory_id = pg_gid
+
+	if saved.is_empty():
+		_outfits.dress(race_id, culture_id, faction_id, master_key, ordered_pieces)
+	else:
+		ordered_pieces.assign(saved.garment_pieces.duplicate(true))
+	headwear_id = ""
+	face_accessory_id = ""
+	for piece: Dictionary in ordered_pieces:
+		if piece.host_slot == "headwear_hat":
+			headwear_id = piece.garment_id
+		if piece.host_slot == "face_accessory":
+			face_accessory_id = piece.garment_id
 
 	var weapon_pieces: Array[Dictionary] = []
 	if story_pin.has("pinned_weapons") and story_pin["pinned_weapons"] is Array:
@@ -1062,6 +1125,8 @@ func project_npc_actor(
 		spec_copy["id"] = stable_id
 		identity = resolve_npc_identity(spec_copy, int(options.get("world_seed", -1)), 0)
 	_identities[stable_id] = identity
+	if identity.get("world_seed") == _world_seed:
+		_outfits.remember(identity)
 
 	# Mount modular v2 visual root under host_node
 	var visual_root: Node3D = Node3D.new()
@@ -1140,8 +1205,12 @@ func project_npc_actor(
 	}
 	_actors[stable_id] = actor
 
-	# Sync actor identity record to SeedSubsystemHub when bound
-	if _is_hub_ready():
+	# CharacterSaveAdapter restores inventory and equipped instances before
+	# projection. Replaying that snapshot must never grant or equip again.
+	var restored_hub: Dictionary = {}
+	if _is_hub_ready() and options.get("restore_projection", false):
+		restored_hub = _subsystem_hub.call("get_character_appearance", stable_id)
+	elif _is_hub_ready():
 		var reg_res: Dictionary = _register_actor_in_hub(actor)
 		actor["hub_synced"] = bool(reg_res.get("ok", false))
 		actor["hub_loadout_revision"] = int(reg_res.get("loadout_revision", 0))
@@ -1192,6 +1261,9 @@ func project_npc_actor(
 		)
 
 	actor["mount_errors"] = mount_errors
+	if restored_hub.get("ok", false):
+		actor.hub_synced = true
+		actor.hub_loadout_revision = int(restored_hub.loadout_revision)
 	_refresh_actor_metadata(actor)
 
 	return {
@@ -1229,18 +1301,36 @@ func on_npc_equipment_event(
 		}
 	var actor: Dictionary = _actors[stable_id] as Dictionary
 	actor["event_seq"] = int(actor.get("event_seq", 0)) + 1
+	if ev in ["gift", "purchase", "replace"]:
+		var id := str(payload.get("new_garment_id", payload.get("garment_id", payload.get("item_id", ""))))
+		if Wardrobe.has_item(id):
+			payload = payload.duplicate(true)
+			var old: Dictionary = actor.mounted_items.get(payload.get("old_item_instance_id", ""), {})
+			# The old progression API can explicitly swap two foundation garments.
+			# It cannot use this route for a new slot or an indexed accessory.
+			if ev == "replace" and not old.is_empty() and old.source != Outfit.SOURCE and _cultural_base_slots.get(id) == old.host_slot and old.host_slot in ["upper_outfit", "lower_outfit", "footwear_shoes"]:
+				payload["_outfit_source"] = "cultural_outfit"
+			else:
+				var fit := Wardrobe.inspect_fit(actor.identity.race_id, id, str(payload.get("host_slot", "")))
+				if not fit.ok:
+					return {"ok": false, "reason": fit.reason, "npc_id": stable_id, "event_type": ev}
+				payload["_outfit_source"] = Outfit.SOURCE
+				payload["host_slot"] = fit.host_slot
+				payload["mount_slots"] = fit.mount_slots
+				payload["layer"] = fit.layer
 
+	var result: Dictionary
 	match ev:
 		"purchase":
-			return _handle_purchase_or_gift(actor, "purchase", payload)
+			result = _handle_purchase_or_gift(actor, "purchase", payload)
 		"gift":
-			return _handle_purchase_or_gift(actor, "gift", payload)
+			result = _handle_purchase_or_gift(actor, "gift", payload)
 		"unequip":
-			return _handle_unequip(actor, payload)
+			result = _handle_unequip(actor, payload)
 		"replace":
-			return _handle_replace(actor, payload)
+			result = _handle_replace(actor, payload)
 		"break":
-			return _handle_break(actor, payload)
+			result = _handle_break(actor, payload)
 		_:
 			return {
 				"ok": false,
@@ -1248,6 +1338,13 @@ func on_npc_equipment_event(
 				"npc_id": stable_id,
 				"event_type": ev,
 			}
+	if result.get("ok", false):
+		var pieces: Array[Dictionary] = []
+		for item: Dictionary in actor.mounted_items.values():
+			pieces.append(_normalize_piece_spec(item.garment_id, item.host_slot, item.mount_slots, item.layer, item.pinned, item.source))
+		actor.identity.garment_pieces = pieces
+		_outfits.remember(actor.identity)
+	return result
 
 
 func _handle_purchase_or_gift(
@@ -1322,7 +1419,7 @@ func _handle_purchase_or_gift(
 		"mount_slots": mount_slots,
 		"layer": layer,
 		"pinned": false,
-		"source": event_type,
+		"source": payload.get("_outfit_source", event_type),
 		"allow_replace": true,
 		"dye_override": payload.get("dye_override", {}),
 		"max_durability": int(payload.get("max_durability", 100)),
@@ -1496,7 +1593,7 @@ func _handle_replace(actor: Dictionary, payload: Dictionary) -> Dictionary:
 			"mount_slots": mount_slots,
 			"layer": layer,
 			"pinned": false,
-			"source": "replace",
+			"source": payload.get("_outfit_source", "replace"),
 			"dye_override": payload.get("dye_override", {}),
 			"max_durability": int(payload.get("max_durability", 100)),
 		}
@@ -1670,6 +1767,16 @@ func teardown_npc(npc_id: String) -> void:
 		return
 	var actor: Dictionary = _actors[npc_id] as Dictionary
 	_actors.erase(npc_id)
+	_show_fitted_body(actor, false)
+	# Detach instance overrides before releasing either the garment leases
+	# or the avatar's material cache. Shared meshes remain immutable.
+	if is_instance_valid(actor.get("visual_root")):
+		for mesh: MeshInstance3D in actor.visual_root.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = null
+			for surface: int in mesh.get_surface_override_material_count():
+				if mesh.get_surface_override_material(surface) != null:
+					mesh.set_surface_override_material(surface, null)
+			mesh.mesh = null
 
 	var mounted_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
 	for w_raw: Variant in mounted_weapons.values():
@@ -1721,7 +1828,9 @@ func _mount_garment_atomic(actor: Dictionary, cfg: Dictionary) -> Dictionary:
 	if assembler == null or not is_instance_valid(assembler):
 		return {"ok": false, "reason": "missing_assembler"}
 
-	var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, dye_override)
+	var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, dye_override, str(cfg.get("source", "")))
+	if plan.has("reason"):
+		return plan
 	var conflict_item: Dictionary = _find_conflicting_mounted_item(actor, mount_slots, layer)
 	var replaced_ids: Array[String] = []
 
@@ -1864,7 +1973,9 @@ func _swap_garment_atomic(actor: Dictionary, old_inst_id: String, new_cfg: Dicti
 	if assembler == null or not is_instance_valid(assembler):
 		return {"ok": false, "reason": "missing_assembler"}
 
-	var plan: Dictionary = _build_garment_mount_plan(actor, new_inst, new_gid, host_slot, mount_slots, layer, dye_override)
+	var plan: Dictionary = _build_garment_mount_plan(actor, new_inst, new_gid, host_slot, mount_slots, layer, dye_override, str(new_cfg.get("source", "")))
+	if plan.has("reason"):
+		return plan
 
 	# Check whether old item occupies a different mount slot/layer (if so, unequip old cleanly before/with swap)
 	var old_rec: Dictionary = (actor.get("mounted_items", {}) as Dictionary).get(old_inst_id, {}) as Dictionary
@@ -2220,7 +2331,9 @@ func _sync_actor_to_hub(actor: Dictionary) -> Dictionary:
 		var host_slot: String = str(rec.get("host_slot", "upper_outfit"))
 		var mount_slots: Array = rec.get("mount_slots", ["outer_top"]) as Array
 		var layer: int = int(rec.get("layer", 2))
-		var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, {})
+		var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, {}, str(rec.get("source", "")))
+		if plan.has("reason"):
+			return plan
 		var sync_id: Dictionary = actor.get("identity", {}) as Dictionary
 		var g_reg: Dictionary = _ensure_hub_garment_registered(gid, plan, int(sync_id.get("height_cm", 176)) < 125 or str(sync_id.get("parent_race_id", "")) == "half_orc")
 		if not bool(g_reg.get("ok", false)):
@@ -2373,13 +2486,29 @@ func _build_garment_mount_plan(
 	host_slot: String,
 	mount_slots: Array,
 	layer: int,
-	dye_override: Dictionary
+	dye_override: Dictionary,
+	source: String = ""
 ) -> Dictionary:
 	var identity: Dictionary = actor.get("identity", {}) as Dictionary
 	var dye_pal: Dictionary = (identity.get("dye_palette", {}) as Dictionary).duplicate(true)
 	if not dye_override.is_empty():
 		for dk: Variant in dye_override.keys():
 			dye_pal[str(dk)] = str(dye_override[dk])
+
+	var legacy_base := source in ["cultural_outfit", "cultural_headwear", "cultural_face_accessory", "story_pin"]
+	if source == Outfit.SOURCE or (not legacy_base and Wardrobe.has_item(garment_id)):
+		# The shared shell transform scales both body and authored mesh together.
+		# No resampling or unverified body-profile deformation is performed here.
+		var dyes := {"primary_dye": dye_pal.get("fabricPrimary", ""), "secondary_dye": dye_pal.get("fabricTrim", "")}
+		var result := Wardrobe.make_mount_plan(identity.race_id, garment_id, item_instance_id, host_slot, dyes)
+		if not result.get("ok", false):
+			return {"ok": false, "reason": result.get("reason", "wardrobe_fit_rejected")}
+		var plan: Dictionary = result.plan
+		if plan.host_slot != host_slot or plan.mount_slots != mount_slots or int(plan.layer) != layer:
+			return {"ok": false, "reason": "wardrobe_assignment_mismatch"}
+		if not _prepare_fitted_body(actor):
+			return {"ok": false, "reason": "missing_fitted_body"}
+		return plan
 
 	var primary_col: Color = Color.html(_ensure_hex(str(dye_pal.get("fabricPrimary", "#284c7a")), "#284c7a"))
 	var trim_col: Color = Color.html(_ensure_hex(str(dye_pal.get("fabricTrim", "#d9a441")), "#d9a441"))
@@ -2566,6 +2695,7 @@ func _build_garment_mount_plan(
 			bone_parts.append(_make_bone_part("chest", _build_sculpted_shell_mesh(0.22, 0.34, 0.15, 12), Vector3(0.0, 0.02, 0.0), shell_col))
 
 	return {
+		"legacy_cultural_base": legacy_base,
 		"item_instance_id": item_instance_id,
 		"item_id": garment_id,
 		"garment_id": garment_id,
@@ -3047,14 +3177,64 @@ func _record_provenance(
 		(actor.get("gift_history", []) as Array).append(rec)
 
 
+func _prepare_fitted_body(actor: Dictionary) -> bool:
+	if is_instance_valid(actor.get("fitted_body")):
+		return true
+	var rig: AvatarRig = actor.avatar_rig
+	var race: String = actor.identity.race_id
+	var body := Wardrobe.make_fitted_body(race, rig.skeleton)
+	if body == null:
+		return false
+	body.hide()
+	rig.skeleton.add_child(body)
+	var features := Wardrobe.mount_species_features(rig, rig.skeleton, race)
+	if not features.ok:
+		body.free()
+		return false
+	actor["fitted_body"] = body
+	actor["species_feature"] = features.get("node")
+	if is_instance_valid(actor.species_feature):
+		actor.species_feature.hide()
+	return true
+
+
+func _show_fitted_body(actor: Dictionary, enabled: bool) -> void:
+	if not is_instance_valid(actor.get("fitted_body")):
+		return
+	actor.fitted_body.visible = enabled
+	if is_instance_valid(actor.species_feature):
+		actor.species_feature.visible = enabled
+	var host: Node3D = actor.host_node
+	if is_instance_valid(host) and host.has_meta("npc_exported_visual"):
+		var original: Node3D = host.get_meta("npc_exported_visual")
+		if is_instance_valid(original):
+			original.visible = not enabled
+	# The fitted geometry already contains its own hair, eyes and skin. Hide
+	# the legacy probe anchors, preserving each child's own mask/variant state.
+	for nodes: Dictionary in [actor.body_probes, actor.face_nodes, actor.hair_nodes]:
+		for child: Node3D in nodes.values():
+			if is_instance_valid(child) and child.get_parent() is Node3D:
+				child.get_parent().visible = not enabled
+
+
 func _refresh_actor_metadata(actor: Dictionary) -> void:
 	var identity: Dictionary = actor.get("identity", {}) as Dictionary
 	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
 	var piece_ids: Array[String] = []
 	var has_surcoat: bool = false
 	var active_headwear: String = ""
+	var has_authored := false
 	for rec_raw: Variant in mounted_items.values():
 		var rec: Dictionary = rec_raw as Dictionary
+		if rec.get("source") == Outfit.SOURCE:
+			has_authored = true
+		if actor.has("restored_dyes"):
+			var lease: Dictionary = actor.wearable_fitter.get_v2_mount_record(rec.item_instance_id)
+			for part: Node in lease.get("mounted_nodes", []):
+				if rec.source == Outfit.SOURCE:
+					Wardrobe.apply_dyes_to_mount(part, rec.garment_id, actor.restored_dyes)
+				else:
+					actor.avatar_rig.apply_palette_to_subtree(part, actor.palette_overrides)
 		var gid: String = str(rec.get("garment_id", ""))
 		piece_ids.append(gid)
 		if gid == CHANCELLOR_SURCOAT_ID:
@@ -3062,6 +3242,7 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		if str(rec.get("host_slot", "")) == "headwear_hat":
 			active_headwear = gid
 	piece_ids.sort()
+	_show_fitted_body(actor, has_authored)
 
 	var weapon_ids: Array[String] = []
 	for w_raw: Variant in (actor.get("mounted_weapons", {}) as Dictionary).values():
@@ -3116,6 +3297,8 @@ func _ensure_catalogs_loaded() -> void:
 			var oid: String = str(od.get("id", "")).strip_edges()
 			if not oid.is_empty():
 				_outfit_defs_by_id[oid] = od
+				for piece: Dictionary in od.get("pieces", []):
+					_cultural_base_slots[piece.garmentId] = piece.hostSlot
 	_cultural_pools = (cw.get("culturalPools", []) as Array).duplicate(true)
 	_accessory_pools = (cw.get("accessoryPools", {}) as Dictionary).duplicate(true)
 

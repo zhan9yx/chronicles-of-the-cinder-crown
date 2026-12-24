@@ -232,6 +232,17 @@ const DISTRICT_BIOMES: Dictionary = {
 @onready var ecology_root: Node3D = get_node_or_null("EcologyRoot") as Node3D
 
 # Launch configuration
+const StudioSites := preload("res://scripts/seed_studio_sites.gd")
+const StudioFlow := preload("res://scripts/seed_studio_flow.gd")
+const PatchStream := preload("res://scripts/seed_surface_patch_streamer.gd")
+var _studio_sites := StudioSites.new()
+var _studio_flow := StudioFlow.new()
+var _studio_embarked := false
+var _studio_actor: RefCounted
+const PlayerWardrobe := preload("res://scripts/seed_player_wardrobe.gd")
+const StudioActor := preload("res://scripts/studio_stage_avatar.gd")
+var _surface_patches: Node3D
+var _landforms_r6 := true
 var _launch_config: Dictionary = {}
 var _quality_tier: String = "High"
 var _world_seed: int = DEFAULT_WORLD_SEED
@@ -608,6 +619,7 @@ var _interaction_ray: InteractionRay = null
 
 func configure_launch(opts: Dictionary) -> void:
 	_launch_config = opts.duplicate(true)
+	_studio_embarked = bool(opts.get("studio_embark", false)) and not bool(opts.get("load_save", false))
 	if opts.has("quality_tier"):
 		_quality_tier = _normalize_tier(str(opts["quality_tier"]))
 	if opts.has("world_seed"):
@@ -652,6 +664,8 @@ func _ready() -> void:
 	if bool(_launch_config.get("load_save", false)) and FileAccess.file_exists(_save_path):
 		var peeked: Dictionary = _peek_save_header(_save_path)
 		if bool(peeked.get("ok", false)):
+			_landforms_r6 = peeked.landforms_r6
+			_studio_embarked = peeked.studio_embark
 			var peek_gv: int = int(peeked.get("generatorVersion", LEGACY_GENERATOR_VERSION))
 			if peek_gv == LEGACY_GENERATOR_VERSION or peek_gv == DEFAULT_GENERATOR_VERSION:
 				_generator_version = peek_gv
@@ -768,6 +782,7 @@ func cleanup() -> void:
 	_wardrobe_1p_sync = null
 	_using_v04_wardrobe_sync = false
 
+	_drop_surface_detail()
 	_cleanup_character_v2_runtime()
 
 	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
@@ -2087,12 +2102,15 @@ func _init_shared_rust_relief_context_v5() -> bool:
 	if not _world_gen_node.has_method("configure_relief_v5"):
 		return false
 
-	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4)})
+	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "landforms_r6": _landforms_r6})
 	if not (cfg_v is Dictionary) or not bool((cfg_v as Dictionary).get("ok", false)):
 		push_warning("SeedWorldMain: SeedWorldGenNode.configure_relief_v5 failed: %s" % str(cfg_v))
 		return false
 
 	var cfg: Dictionary = cfg_v as Dictionary
+	if _landforms_r6 and not cfg.get("landforms_r6", false):
+		push_error("SeedWorldMain: extension lacks requested terrain revision, rebuild seed_gdext")
+		return false
 	var rev_v: Variant = cfg.get("revision", null)
 	if rev_v is Dictionary:
 		var rev_d: Dictionary = rev_v as Dictionary
@@ -2227,6 +2245,9 @@ func _init_relief_v5_terrain_and_horizon() -> void:
 			_using_track_b4_terrain = true
 			return
 
+	if _landforms_r6:
+		push_error("SeedWorldMain: R6 terrain receiver unavailable, refusing mixed near/far revisions")
+		return
 	# Fallback when WP-050-Q (`SeedTerrainStreamer.configure_relief_v5`) is not yet merged:
 	# keep near-field terrain collision alive via init_terrain and upgrade Horizon directly
 	# to v0.5 adaptive quadtree relief rings via configure_relief_v5 + rebuild_relief_rings_atomic.
@@ -2920,6 +2941,8 @@ func _init_v04_subsystems() -> void:
 				_wardrobe_1p_sync = ws_inst as Node
 				_wardrobe_1p_sync.name = "SeedWardrobe1pSync"
 				add_child(_wardrobe_1p_sync)
+				_wardrobe_1p_sync.set_formal_wardrobe_handler(func(request: Dictionary) -> Dictionary:
+					return PlayerWardrobe.handle(self, request))
 				if _wardrobe_1p_sync.has_method("attach_to_world"):
 					_wardrobe_1p_sync.call("attach_to_world", player, _hero_wearable_fitter, rpg_prog, hud, _hero_avatar_node)
 					_using_v04_wardrobe_sync = bool(_wardrobe_1p_sync.call("is_attached")) if _wardrobe_1p_sync.has_method("is_attached") else true
@@ -3172,6 +3195,8 @@ func _normalize_race_id(raw_id: String) -> String:
 	for r: Dictionary in PLAYABLE_RACES:
 		if str(r["id"]).to_lower() == clean or str(r["entry_id"]).to_lower() == clean or str(r["name_en"]).to_lower() == clean:
 			return str(r["id"])
+	if AppearanceDraftController.RACE_LABELS_ZH.has(clean):
+		return clean
 	return str(PLAYABLE_RACES[0]["id"])
 
 
@@ -3180,7 +3205,8 @@ func _get_race_spec(race_id: String) -> Dictionary:
 	for r: Dictionary in PLAYABLE_RACES:
 		if str(r["id"]) == norm:
 			return r
-	return PLAYABLE_RACES[0]
+	var studio_race := StudioSites.resolve_race(norm)
+	return studio_race if not studio_race.is_empty() else PLAYABLE_RACES[0]
 
 
 func get_playable_races() -> Array[Dictionary]:
@@ -3201,6 +3227,8 @@ func get_hero_wearable_count() -> int:
 
 
 func switch_playable_race(race_id: String) -> Dictionary:
+	if _studio_embarked:
+		return {"ok": false, "reason": "race_locked"}
 	var norm: String = _normalize_race_id(race_id)
 	_selected_character_id = norm
 	_hydrate_player_voxel_avatar()
@@ -3270,6 +3298,10 @@ func _hydrate_player_voxel_avatar() -> void:
 	var cloak_id: String = str(race.get("cloak_garment", "")).strip_edges()
 
 	var catalog_wearables: Array = []
+	if _studio_embarked:
+		# Preview items and old per-race examples have no ownership in a new studio game.
+		upper_id = ""
+		cloak_id = ""
 	if not upper_id.is_empty():
 		if _hydrator == null or not _hydrator.has_method("has_formal_asset") or bool(_hydrator.call("has_formal_asset", upper_id)):
 			catalog_wearables.append({"entry_id": upper_id, "slot": "torso", "body_radius": 0.28})
@@ -3281,7 +3313,7 @@ func _hydrate_player_voxel_avatar() -> void:
 	var fitter: WearableFitter = null
 	var hydrated_eye_mats: Array[ShaderMaterial] = []
 
-	if _hydrator != null and _hydrator.has_method("hydrate_asset"):
+	if not _studio_embarked and _hydrator != null and _hydrator.has_method("hydrate_asset"):
 		var hres: Dictionary = _hydrator.call(
 			"hydrate_asset",
 			hero_entry_id,
@@ -3332,7 +3364,8 @@ func _hydrate_player_voxel_avatar() -> void:
 
 	# Fit layered voxel starter trousers, boots, and leather belt onto the active skeleton
 	# AFTER HeroAvatarRigV2 is mounted (and FallbackVoxelRig stripped) so 0 freed refs occur!
-	_fit_starter_voxel_garments(hero_node, fitter, race, archetype)
+	if not _studio_embarked:
+		_fit_starter_voxel_garments(hero_node, fitter, race, archetype)
 	_hero_wearable_count = maxi(fitter.get_fitted_count(), _hero_assembler_v2.get_mounted_records().size() if _hero_assembler_v2 != null else 0)
 	_init_hero_xpbd_cloth()
 
@@ -4183,6 +4216,11 @@ func _disconnect_signals() -> void:
 func _input(event: InputEvent) -> void:
 	if _cleaned_up or not _player_input_enabled:
 		return
+	if is_instance_valid(hud) and hud.is_character_customizer_open():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close_character_customizer(true)
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(_hunt) and _hunt.workshop.is_open():
 		var editing := get_viewport().gui_get_focus_owner() is LineEdit
 		if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_ESCAPE or (event.physical_keycode == KEY_B and not editing)):
@@ -4275,6 +4313,9 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 		KEY_F2:
 			cycle_quality_tier()
 			return true
+		KEY_F4:
+			open_magic_mirror()
+			return true
 		KEY_F5:
 			quick_save()
 			return true
@@ -4288,7 +4329,9 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			cycle_district()
 			return true
 		KEY_F9:
-			quick_load()
+			var restored := quick_load()
+			if not restored.get("ok", false):
+				push_warning("F9 failed: %s" % restored)
 			return true
 		KEY_F10:
 			cycle_anomalous_weather_event()
@@ -4759,6 +4802,11 @@ func _process(delta: float) -> void:
 	_step_audio_and_footsteps(delta)
 	_step_dungeon_delve(delta)
 	_step_society_schedules(delta)
+	if is_instance_valid(player):
+		if is_instance_valid(_surface_patches):
+			_surface_patches.update_focus(player.global_position, _quality_tier)
+		if _studio_sites.entered(player.global_position) and is_instance_valid(hud) and not _is_in_dungeon():
+			hud.show_toast("[F4] 使用魔镜", 2.4)
 	_step_prop_dresser_and_wilderness(delta)
 	_step_lock_on_hud()
 	_update_environment_and_buffs(delta)
@@ -5390,7 +5438,9 @@ func _update_environment_and_buffs(delta: float) -> void:
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var b_res: Variant = null
-		if _terrain_streamer.has_method("sample_biome_and_height"):
+		if _terrain_streamer.has_method("sample_environment"):
+			b_res = _terrain_streamer.call("sample_environment", p_pos)
+		elif _terrain_streamer.has_method("sample_biome_and_height"):
 			b_res = _terrain_streamer.call("sample_biome_and_height", p_pos)
 		elif _terrain_streamer.has_method("get_biome_at"):
 			b_res = _terrain_streamer.call("get_biome_at", p_pos)
@@ -5455,7 +5505,11 @@ func _update_environment_and_buffs(delta: float) -> void:
 
 	if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
 		var env_wet: float = 1.0 if (_active_buffs.has("wet") or w_id == "rain") else 0.0
-		if _wardrobe_1p_sync.has_method("set_environmental_wetness"):
+		# Equipment changes already bind the current film. Only a transition
+		# or an explicit refresh needs another traversal of both avatar rigs.
+		if _wardrobe_1p_sync.has_method("set_environmental_wetness") and (delta == 0.0
+				or not _wardrobe_1p_sync.has_method("get_wetness_01")
+				or float(_wardrobe_1p_sync.call("get_wetness_01")) != env_wet):
 			_wardrobe_1p_sync.call("set_environmental_wetness", env_wet)
 
 	if hud != null:
@@ -7070,6 +7124,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		if ce_s is Dictionary:
 			combat_ecology_snapshot = (ce_s as Dictionary).duplicate(true)
 	var character_v2_state: Dictionary = _export_character_v2_save_state()
+	if character_v2_state.get("character_snapshot", {}).is_empty():
+		return {"ok": false, "reason": "character_snapshot_export_failed", "path": target_path}
 	var prop_dresser_v7_snapshot: Dictionary = {}
 	if _room_stream != null and is_instance_valid(_room_stream) and _room_stream.has_method("export_prop_snapshot"):
 		prop_dresser_v7_snapshot = _room_stream.export_prop_snapshot()
@@ -7085,6 +7141,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 	var state_body: Dictionary = {
 		"schema_version": 2 if save_gen_ver == DEFAULT_GENERATOR_VERSION else 1,
 		"regional_surface_revision": 2,
+		"landforms_r6": _landforms_r6,
+		"studio_embark": _studio_embarked,
 		"digest_version": V5_SAVE_DIGEST_VERSION,
 		"generatorVersion": save_gen_ver,
 		"sitePlanVersion": save_site_ver,
@@ -7161,20 +7219,9 @@ func quick_save(custom_path: String = "") -> Dictionary:
 	envelope["payload_sha256"] = payload_sha
 	envelope["saved_at_unix"] = int(Time.get_unix_time_from_system())
 
-	var tmp_path: String = target_path + ".tmp"
-	var f: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
-	if f == null:
-		return {"ok": false, "reason": "file_open_failed", "path": tmp_path}
-	f.store_string(JSON.stringify(envelope))
-	f.flush()
-	f.close()
-
-	var abs_tmp: String = ProjectSettings.globalize_path(tmp_path)
-	if FileAccess.file_exists(target_path):
-		DirAccess.remove_absolute(abs_target)
-	var ren_err: Error = DirAccess.rename_absolute(abs_tmp, abs_target)
-	if ren_err != OK:
-		return {"ok": false, "reason": "atomic_rename_failed", "error_code": ren_err}
+	var written := CharacterSaveAdapter.write_quicksave_json(_save_node, target_path, JSON.stringify(envelope))
+	if not written.get("ok", false):
+		return written
 
 	if hud != null:
 		hud.show_toast("F5 快速保存成功 (Tick %d | 校验 %s)" % [sim_tick, payload_sha.substr(0, 8)], 2.4)
@@ -7209,7 +7256,10 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			"preserved_generator_version": _generator_version,
 		}
 
-	var raw_text: String = FileAccess.get_file_as_string(target_path)
+	var readback := CharacterSaveAdapter.read_quicksave_json(_save_node, target_path)
+	if not readback.get("ok", false):
+		return _make_rollback_failure("corrupt_save_json", str(readback.get("error", "Save read failed")), target_path)
+	var raw_text: String = readback.raw_text
 	var jp := JSON.new()
 	if jp.parse(raw_text) != OK or not (jp.data is Dictionary):
 		return _make_rollback_failure("corrupt_save_json", "Save file is not a valid JSON object", target_path)
@@ -7238,7 +7288,14 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	var saved_tick: int = int(env.get("sim_tick", 0))
 
 	# Switch generator version cleanly (5 <-> 4) when target save uses a different generator
-	if target_gen_ver != _generator_version:
+	var actor_changed := _studio_embarked != bool(env.get("studio_embark", false))
+	var terrain_changed := _landforms_r6 != bool(env.get("landforms_r6", false))
+	_landforms_r6 = bool(env.get("landforms_r6", false))
+	_studio_embarked = bool(env.get("studio_embark", false))
+	if is_instance_valid(hud):
+		close_character_customizer(true)
+		hud.set_character_race_locked(_studio_embarked)
+	if target_gen_ver != _generator_version or terrain_changed or target_seed != _world_seed:
 		_switch_world_generator_version(target_gen_ver, target_seed)
 	elif target_gen_ver == DEFAULT_GENERATOR_VERSION:
 		# Reset shared Rust relief pipeline cleanly to revision 0 (only when seed or revision differs) and replay validated edits
@@ -7272,7 +7329,7 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	_world_seed_id = str(env.get("world_seed_id", _world_seed_id))
 	_city_layout_revision = maxi(1, int(env.get("cityLayoutRevision", _city_layout_revision)))
 	var saved_char: String = _normalize_race_id(str(env.get("selected_character_id", _selected_character_id)))
-	if saved_char != _selected_character_id:
+	if actor_changed or saved_char != _selected_character_id:
 		_selected_character_id = saved_char
 		_hydrate_player_voxel_avatar()
 		if hud != null:
@@ -7324,7 +7381,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 
 	var saved_hub_v: Variant = env.get("subsystem_hub_state", null)
 	if saved_hub_v is Dictionary and not (saved_hub_v as Dictionary).is_empty() and _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("load_full_hub_state"):
-		_subsystem_hub.call("load_full_hub_state", saved_hub_v as Dictionary)
+		if not _subsystem_hub.call("load_full_hub_state", saved_hub_v as Dictionary):
+			return {"ok": false, "reason": "subsystem_hub_restore_failed"}
 
 	var saved_helm_v: Variant = env.get("vessel_helm_state", null)
 	if saved_helm_v is Dictionary and not (saved_helm_v as Dictionary).is_empty() and _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("import_state"):
@@ -7343,7 +7401,10 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if saved_char_v2_v is Dictionary and not (saved_char_v2_v as Dictionary).is_empty():
 		var sc2: Dictionary = saved_char_v2_v as Dictionary
 		saved_char_digest = str(sc2.get("character_digest_sha256", ""))
-		char_v2_restored = _restore_character_v2_save_state(sc2, has_saved_wardrobe)
+		char_v2_restored = _restore_character_v2_save_state(sc2, has_saved_wardrobe,
+			saved_hub_v is Dictionary and not str(saved_hub_v.get("rust_hub_json", "")).is_empty())
+		if not char_v2_restored.get("ok", false):
+			return char_v2_restored
 		post_char_digest = str(char_v2_restored.get("character_digest_sha256", ""))
 	else:
 		char_v2_restored = _restore_legacy_character_from_save_envelope(env)
@@ -7424,7 +7485,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 
 	var inv_val: Variant = env.get("inventory", null)
 	if inv_val is Dictionary:
-		_inventory = (inv_val as Dictionary).duplicate(true)
+		# Godot's JSON parser returns floats, but inventory counts are integers.
+		_inventory = CharacterSaveAdapter.canonicalize_json(inv_val) as Dictionary
 		_inventory.merge({"arrow": 36, "bolt": 18}, false)
 	_hunt.restored(env.get("trophies", {}), target_seed)
 	if not _last_rust_mill_state.is_empty() and _last_rust_mill_state.has("flour_sacks"):
@@ -7527,6 +7589,8 @@ func _peek_save_header(path: String) -> Dictionary:
 	return {
 		"ok": true,
 		"generatorVersion": gv,
+		"landforms_r6": env.get("landforms_r6", false) == true,
+		"studio_embark": env.get("studio_embark", false) == true,
 		"world_seed": int(env.get("world_seed", _world_seed)),
 		"world_seed_id": str(env.get("world_seed_id", _world_seed_id)),
 	}
@@ -7703,6 +7767,18 @@ func _edit_intrudes_protected_volumes_gd(center: Vector3, radius_m: float) -> St
 
 
 func _validate_save_candidate(env: Dictionary) -> Dictionary:
+	for flag: String in ["studio_embark", "landforms_r6"]:
+		if env.has(flag) and not env[flag] is bool:
+			return {"ok": false, "reason": "invalid_" + flag}
+	if env.get("studio_embark", false):
+		var state: Variant = env.get("character_v2_state")
+		if not state is Dictionary or not state.get("hero_appearance_recipe") is Dictionary:
+			return {"ok": false, "reason": "missing_studio_recipe"}
+		var recipe: Dictionary = state.hero_appearance_recipe
+		if recipe.has("wardrobe") or recipe.get("actorId") != "player_hero" or not AppearanceDraftController.RACE_LABELS_ZH.has(recipe.get("raceId")) or _normalize_race_id(recipe.raceId) != env.get("selected_character_id"):
+			return {"ok": false, "reason": "invalid_studio_identity"}
+		if not CharacterSaveAdapter.new().validate_appearance_recipe(recipe).get("ok", false):
+			return {"ok": false, "reason": "invalid_studio_recipe"}
 	# 1. Validate envelope payload SHA-256 integrity
 	if env.has("payload_sha256"):
 		var claimed_sha: String = str(env.get("payload_sha256", "")).strip_edges()
@@ -7822,7 +7898,7 @@ func _validate_save_candidate(env: Dictionary) -> Dictionary:
 					}
 
 		# Fast fail on terrainPlanDigest mismatch against already-configured authoritative Rust relief context
-		if _v5_relief_active:
+		if _v5_relief_active and target_seed == _world_seed and _landforms_r6 == bool(env.get("landforms_r6", false)):
 			var live_plan_digest: String = get_terrain_plan_digest()
 			if live_plan_digest.length() == 64 and saved_plan_digest.to_lower() != live_plan_digest.to_lower():
 				return {
@@ -7884,6 +7960,8 @@ func _validate_save_candidate(env: Dictionary) -> Dictionary:
 			expected_plan_json_v5 = FileAccess.get_file_as_string(RELIEF_V5_PLAN_PATH)
 		var live_digest_verified: bool = (
 			_v5_relief_active
+			and target_seed == _world_seed
+			and _landforms_r6 == bool(env.get("landforms_r6", false))
 			and get_terrain_plan_digest().length() == 64
 			and saved_plan_digest_v5.to_lower() == get_terrain_plan_digest().to_lower()
 		)
@@ -7891,7 +7969,7 @@ func _validate_save_candidate(env: Dictionary) -> Dictionary:
 		if need_scratch_wg and ClassDB.class_exists(&"SeedWorldGenNode"):
 			var cand_wg: Node = ClassDB.instantiate(&"SeedWorldGenNode") as Node
 			if cand_wg != null:
-				var c_cfg_v: Variant = cand_wg.call("configure_relief_v5", target_seed, expected_plan_json_v5, {"worker_threads": 1})
+				var c_cfg_v: Variant = cand_wg.call("configure_relief_v5", target_seed, expected_plan_json_v5, {"worker_threads": 1, "landforms_r6": bool(env.get("landforms_r6", false))})
 				if not (c_cfg_v is Dictionary) or not bool((c_cfg_v as Dictionary).get("ok", false)):
 					cand_wg.free()
 					return {"ok": false, "reason": "candidate_relief_configure_failed", "error": "Candidate SeedWorldGenNode configure failed"}
@@ -7931,7 +8009,7 @@ func _validate_save_candidate(env: Dictionary) -> Dictionary:
 	# 8b. Validate Character v2 save state fail-closed BEFORE mutating any live state!
 	if env.has("character_v2_state"):
 		var cv2_v: Variant = env.get("character_v2_state", null)
-		var cv2_chk: Dictionary = _validate_character_v2_save_state(cv2_v)
+		var cv2_chk: Dictionary = _validate_character_v2_save_state(cv2_v, target_seed)
 		if not bool(cv2_chk.get("ok", false)):
 			return {
 				"ok": false,
@@ -7980,7 +8058,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 	_terrain_edit_revision = 0
 	var reconfigured_wg: bool = false
 	if need_reconfigure and _world_gen_node.has_method("configure_relief_v5") and not _v5_plan_json.is_empty():
-		var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4)})
+		var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "landforms_r6": _landforms_r6})
 		if cfg_v is Dictionary and bool((cfg_v as Dictionary).get("ok", false)):
 			reconfigured_wg = true
 			var rev_d: Dictionary = (cfg_v as Dictionary).get("revision", {}) as Dictionary
@@ -8025,6 +8103,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 				replay_ts_opts
 			)
 		_bind_ground_exclusions()
+		_bind_surface_detail()
 
 	for ve_raw: Variant in validated_edits:
 		if ve_raw is Dictionary:
@@ -8044,6 +8123,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 ## Cleanly switches the live world between generatorVersion 5 (v0.5 relief) and 4 (legacy v0.4)
 ## during versioned save load with strictly 0 orphan node leaks.
 func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> void:
+	_drop_surface_detail()
 	# 1. Flush InteractionRay cached targets/candidates & detach telemetry BEFORE freeing old world nodes
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		if _interaction_ray.has_method("clear_cached_targets"):
@@ -8491,7 +8571,7 @@ func _solve_capital_site_v7() -> bool:
 	var sol_v: Variant = _world_gen_node.call(
 		"solve_capital_site_v7",
 		comp_json,
-		{"seed": _world_seed, "worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "strict_all_building_seats": true}
+		{"seed": _world_seed, "worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "strict_all_building_seats": true, "landforms_r6": _landforms_r6}
 	)
 	if not (sol_v is Dictionary) or not bool((sol_v as Dictionary).get("ok", false)):
 		push_warning("SeedWorldMain: solve_capital_site_v7 failed: %s" % str(sol_v))
@@ -10135,6 +10215,7 @@ func _teardown_hero_character_v2_nodes() -> void:
 		if _hero_assembler_v2.get_parent() != null:
 			_hero_assembler_v2.get_parent().remove_child(_hero_assembler_v2)
 		_hero_assembler_v2.free()
+	_studio_actor = null
 	_hero_assembler_v2 = null
 
 	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
@@ -10174,7 +10255,10 @@ func _attach_hero_character_v2_rig(
 	# When formal catalog GLB is absent (e.g. unbaked worktree), replace FallbackVoxelRig cleanly
 	# with our real modular v2 sculpted body + Option B eyes + 3-variant hair (ZERO temp fallback!)
 	var fb_rig: Node = hero_node.get_node_or_null("FallbackVoxelRig")
-	if _hero_hydrated_from == "fallback" or fb_rig != null:
+	if _studio_embarked:
+		_hero_hydrated_from = "studio_live"
+		hero_node.set_meta("hydrated_from", _hero_hydrated_from)
+	elif _hero_hydrated_from == "fallback" or fb_rig != null:
 		var built_eye_mats: Array[ShaderMaterial] = _build_sculpted_hero_modular_body_v2(rig, pal_ov)
 		if _hero_eye_materials_v2.is_empty():
 			_hero_eye_materials_v2 = built_eye_mats
@@ -10202,6 +10286,13 @@ func _attach_hero_character_v2_rig(
 
 	_hero_avatar_rig_v2 = rig
 	_hero_assembler_v2 = asm
+	if _studio_embarked:
+		_studio_actor = StudioActor.new()
+		_studio_actor.bind(rig, asm, true)
+		_refresh_studio_actor()
+		_hero_animator = CreatureAnimator.new()
+		hero_node.add_child(_hero_animator)
+		_hero_animator.bind_motion_v2(rig.skeleton, "humanoid", {"topology": "humanoid"})
 
 	if _hero_facial_channels == null:
 		_hero_facial_channels = FacialChannels.new()
@@ -10303,7 +10394,22 @@ func _extract_palette_overrides_from_recipe(recipe: Dictionary) -> Dictionary:
 	return out
 
 
-func _normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = false) -> Dictionary:
+func _refresh_studio_actor() -> Dictionary:
+	if _studio_actor == null:
+		return {"ok": true}
+	var outfit := {}
+	for plan: Dictionary in _hero_mounted_v2_plans.values():
+		if plan.has("r6_wardrobe"):
+			outfit[plan.host_slot] = {"asset_id": plan.item_id}
+	return _studio_actor.apply_live(_hero_appearance_recipe_v2, outfit)
+
+
+func _normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = false, replace_recipe: bool = false) -> Dictionary:
+	if replace_recipe:
+		var replacement: Dictionary = CharacterSaveAdapter.canonicalize_json(raw_recipe)
+		if bump_revision:
+			replacement.revision = maxi(int(_hero_appearance_recipe_v2.get("revision", 0)) + 1, int(replacement.get("revision", 1)))
+		return replacement
 	var base: Dictionary = _hero_appearance_recipe_v2.duplicate(true)
 	if base.is_empty():
 		base = _build_default_hero_recipe_v2(_get_race_spec(_selected_character_id))
@@ -10434,14 +10540,32 @@ func _init_character_v2_services() -> void:
 
 
 func _finalize_character_v2_boot() -> void:
+	if is_instance_valid(hud):
+		hud.set_character_race_locked(_studio_embarked)
 	# Apply launch-configured new-game custom appearance or legacy character save when not loading F5/F9 save
 	if not bool(_launch_config.get("load_save", false)):
 		var launch_recipe: Variant = _launch_config.get("appearance_recipe", null)
 		if launch_recipe is Dictionary and not (launch_recipe as Dictionary).is_empty():
-			apply_player_appearance_recipe_v2(launch_recipe as Dictionary, {"source": "launch_config"})
+			var committed := (launch_recipe as Dictionary).duplicate(true)
+			committed.erase("wardrobe")
+			apply_player_appearance_recipe_v2(committed, {"source": "launch_config", "replace_recipe": _studio_embarked, "bump_revision": not _studio_embarked})
+			if _studio_embarked:
+				_grant_origin_outfit(committed)
 		var launch_legacy: Variant = _launch_config.get("legacy_character_save", null)
 		if launch_legacy is Dictionary and not (launch_legacy as Dictionary).is_empty():
 			restore_legacy_character_save(launch_legacy as Dictionary, "launch_legacy")
+
+
+func _grant_origin_outfit(recipe: Dictionary) -> void:
+	var origin: String = recipe.get("originId", "harbor")
+	var preset: String = StudioSites.STARTER_PRESETS.get(origin, "harbor_mariner")
+	if is_instance_valid(_wardrobe_1p_sync):
+		_wardrobe_1p_sync.equip_outfit_preset(preset, false)
+	for item: String in SeedWardrobe1pSync.OUTFIT_PRESETS[preset].values():
+		if item not in ["cloak_none", "glove_none"]:
+			_inventory[item] = 1
+	for item: Dictionary in StudioFlow.starter_gear_for(recipe):
+		_inventory[item.id] = 1
 
 
 func _cleanup_character_v2_runtime() -> void:
@@ -10571,7 +10695,7 @@ func _build_character_record_for_adapter(
 func _sync_hero_record_to_adapter_and_hub() -> Dictionary:
 	if _hero_appearance_recipe_v2.is_empty():
 		_hero_appearance_recipe_v2 = _build_default_hero_recipe_v2(_get_race_spec(_selected_character_id))
-	var norm_recipe: Dictionary = _normalize_hero_recipe_v2(_hero_appearance_recipe_v2, false)
+	var norm_recipe: Dictionary = _normalize_hero_recipe_v2(_hero_appearance_recipe_v2, false, _studio_embarked)
 	_hero_appearance_recipe_v2 = norm_recipe
 
 	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("register_character_v2"):
@@ -10804,7 +10928,26 @@ func _get_character_customizer_hub(initial_recipe: Dictionary) -> Node:
 	return _local_character_hub_shim
 
 
+func open_magic_mirror() -> Dictionary:
+	if not is_instance_valid(hud) or not is_instance_valid(player) or _is_in_dungeon():
+		return {"ok": false, "code": "mirror_site_required"}
+	var site := _studio_sites.locate(player.global_position)
+	var recipe := get_player_appearance_recipe_v2()
+	var check := _studio_flow.begin_mirror(site, recipe, apply_player_appearance_recipe_v2)
+	if not check.get("ok", false):
+		hud.show_toast(check.get("error", "请在住宅、旅店或营地使用魔镜。"))
+		return check
+	if _cursor_locked:
+		_set_cursor_locked(false)
+	var opened := hud.open_character_customizer(null, "player_hero", null, recipe, "mirror", _studio_flow.commit_mirror)
+	if not opened.get("ok", false):
+		_studio_flow.cancel_mirror()
+	return opened
+
+
 func open_character_customizer(initial_recipe: Dictionary = {}) -> Dictionary:
+	if _studio_embarked:
+		return open_magic_mirror()
 	var eff_recipe: Dictionary = initial_recipe.duplicate(true) if not initial_recipe.is_empty() else _hero_appearance_recipe_v2.duplicate(true)
 	if eff_recipe.is_empty():
 		eff_recipe = _build_default_hero_recipe_v2(_get_race_spec(_selected_character_id))
@@ -10882,6 +11025,8 @@ func create_new_game_character_via_customizer(edits: Dictionary, commit: bool = 
 
 
 func _on_hud_character_customizer_confirmed(receipt: Dictionary) -> void:
+	if receipt.get("live_applied", false):
+		return
 	_applying_customizer_receipt = true
 	var rec: Dictionary = (receipt.get("recipe", {}) as Dictionary).duplicate(true)
 	if not rec.is_empty():
@@ -10890,6 +11035,7 @@ func _on_hud_character_customizer_confirmed(receipt: Dictionary) -> void:
 
 
 func _on_hud_character_customizer_closed(_committed: bool) -> void:
+	_studio_flow.cancel_mirror()
 	_applying_customizer_receipt = false
 
 
@@ -10897,9 +11043,17 @@ func apply_player_appearance_recipe_v2(recipe: Dictionary, opts: Dictionary = {}
 	if recipe.is_empty():
 		return {"ok": false, "code": "empty_appearance_recipe", "error": "Appearance recipe is empty"}
 
+	if opts.has("expected_revision") and int(opts.expected_revision) != int(_hero_appearance_recipe_v2.get("revision", -1)):
+		return {"ok": false, "code": "mirror_revision_conflict", "error": "角色档案已变更，请重新打开魔镜。"}
+	var previous_recipe := _hero_appearance_recipe_v2.duplicate(true)
 	var prev_race_id: String = str(_hero_appearance_recipe_v2.get("raceId", ""))
 	var bump_rev: bool = bool(opts.get("bump_revision", true))
-	var norm_recipe: Dictionary = _normalize_hero_recipe_v2(recipe, bump_rev)
+	var replace := bool(opts.get("replace_recipe", false))
+	if replace:
+		var checked := get_character_save_adapter().validate_appearance_recipe(recipe)
+		if not checked.get("ok", false):
+			return checked
+	var norm_recipe: Dictionary = _normalize_hero_recipe_v2(recipe, bump_rev, replace)
 	var next_race_id: String = str(norm_recipe.get("raceId", "c2_rc_race_morningstar_human"))
 	_hero_appearance_recipe_v2 = norm_recipe
 
@@ -10930,6 +11084,11 @@ func apply_player_appearance_recipe_v2(recipe: Dictionary, opts: Dictionary = {}
 			if _hero_assembler_v2 != null and is_instance_valid(_hero_assembler_v2):
 				_hero_assembler_v2.set_actor_palette(pal_ov)
 
+	var visual := _refresh_studio_actor()
+	if not visual.ok:
+		_hero_appearance_recipe_v2 = previous_recipe
+		_refresh_studio_actor()
+		return visual
 	# Sync 1P hands skin tone & eye-height scale via SeedWardrobe1pSync
 	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("apply_appearance_recipe_v2"):
 		_wardrobe_1p_sync.call("apply_appearance_recipe_v2", norm_recipe, false)
@@ -10958,6 +11117,8 @@ func apply_player_appearance_recipe_v2(recipe: Dictionary, opts: Dictionary = {}
 
 
 func _is_known_playable_race_entry(race_id: String) -> bool:
+	if AppearanceDraftController.RACE_LABELS_ZH.has(race_id):
+		return true
 	var clean: String = race_id.strip_edges().to_lower()
 	for r: Dictionary in PLAYABLE_RACES:
 		if str(r["id"]).to_lower() == clean or str(r["entry_id"]).to_lower() == clean:
@@ -11092,6 +11253,7 @@ func _reconcile_npcs_from_character_records(records: Dictionary) -> int:
 					live_npc["wearable_fitter"] = proj.get("wearable_fitter", null)
 					live_npc["visual_signature"] = str(proj.get("visual_signature", live_npc.get("visual_signature", "")))
 					live_npc["has_chancellor_surcoat"] = bool(proj.get("has_chancellor_surcoat", false))
+					_npc_ecology.refresh_npc_visual_caches(sid)
 			reconciled += 1
 	_strip_npc_temp_fallback_placeholders()
 	return reconciled
@@ -11618,10 +11780,13 @@ func get_camera_perspective_visibility_state() -> Dictionary:
 func _export_character_v2_save_state() -> Dictionary:
 	var adapter: CharacterSaveAdapter = get_character_save_adapter()
 	_sync_hero_record_to_adapter_and_hub()
+	var outfits: Dictionary = {}
+	if is_instance_valid(_npc_ecology) and _npc_ecology.has_method("export_npc_outfits"):
+		outfits = _npc_ecology.export_npc_outfits()
 	var exp_res: Dictionary = adapter.export_character_snapshot(null, "quicksave", {
 		"world_day": _world_day,
 		"selected_character_id": _selected_character_id,
-	})
+	}, outfits)
 	var snap: Dictionary = exp_res.get("snapshot", {}) as Dictionary if bool(exp_res.get("ok", false)) else {}
 
 	var plans_sorted: Array = []
@@ -11644,7 +11809,7 @@ func _export_character_v2_save_state() -> Dictionary:
 	var core_state: Dictionary = {
 		"character_schema_version": CharacterSaveAdapter.CHARACTER_SCHEMA_VERSION,
 		"character_snapshot": snap,
-		"hero_appearance_recipe": _normalize_hero_recipe_v2(_hero_appearance_recipe_v2, false),
+		"hero_appearance_recipe": _normalize_hero_recipe_v2(_hero_appearance_recipe_v2, false, _studio_embarked),
 		"hero_mounted_v2_plans": plans_sorted,
 		"hero_expression": {
 			"expression": str(_hero_expression_state.get("expression", "neutral")),
@@ -11659,7 +11824,7 @@ func _export_character_v2_save_state() -> Dictionary:
 	return canonical_core
 
 
-func _validate_character_v2_save_state(raw_v: Variant) -> Dictionary:
+func _validate_character_v2_save_state(raw_v: Variant, expected_seed: int = 0) -> Dictionary:
 	if not (raw_v is Dictionary):
 		return {"ok": false, "code": "malformed_character_v2_state", "error": "character_v2_state must be a Dictionary"}
 	var st: Dictionary = raw_v as Dictionary
@@ -11694,25 +11859,38 @@ func _validate_character_v2_save_state(raw_v: Variant) -> Dictionary:
 		var vres: Dictionary = scratch_adapter.validate_v2_snapshot(snap_v as Dictionary)
 		if not bool(vres.get("ok", false)):
 			return vres
+		if snap_v.has("npc_outfits"):
+			return CharacterSaveAdapter.validate_npc_outfit_snapshot(snap_v.npc_outfits, expected_seed)
 	return {"ok": true}
 
 
-func _restore_character_v2_save_state(st: Dictionary, preserve_wardrobe_slots: bool) -> Dictionary:
+func _restore_character_v2_save_state(st: Dictionary, preserve_wardrobe_slots: bool, hub_restored := false) -> Dictionary:
 	var adapter: CharacterSaveAdapter = get_character_save_adapter()
 	var snap_v: Variant = st.get("character_snapshot", null)
 	if snap_v is Dictionary and not (snap_v as Dictionary).is_empty():
-		var imp: Dictionary = adapter.import_character_snapshot(snap_v as Dictionary, _subsystem_hub, "quicksave")
-		if bool(imp.get("ok", false)):
+		# Full saves already restored the authoritative Rust actors and inventory.
+		# Re-registering them here would replace equipped loadouts with empty ones.
+		var imp: Dictionary = adapter.import_character_snapshot(snap_v as Dictionary, null if hub_restored else _subsystem_hub, "quicksave")
+		if not bool(imp.get("ok", false)):
+			return imp
+		if not imp.get("npc_outfits", {}).is_empty() and is_instance_valid(_npc_ecology):
+			_npc_ecology.set_world_seed(_world_seed)
+			if not _npc_ecology.restore_npc_outfits(imp.npc_outfits):
+				return {"ok": false, "reason": "npc_outfits_restore_failed"}
+		else:
 			_reconcile_npcs_from_character_records(imp.get("records", {}) as Dictionary)
 
 	# Restore hero appearance recipe (exact identity, sliders, colors, hairstyle)
 	var rec_v: Variant = st.get("hero_appearance_recipe", null)
 	if rec_v is Dictionary and not (rec_v as Dictionary).is_empty():
-		apply_player_appearance_recipe_v2(rec_v as Dictionary, {
+		var applied := apply_player_appearance_recipe_v2(rec_v as Dictionary, {
 			"source": "quick_load",
+			"replace_recipe": _studio_embarked,
 			"bump_revision": false,
 			"allow_rehydrate": true,
 		})
+		if not applied.get("ok", false):
+			return applied
 
 	# Restore hero mounted v2 garment plans cleanly (zero stale mounts) & exact loadoutRevision
 	var saved_loadout_rev: int = 0
@@ -11730,8 +11908,13 @@ func _restore_character_v2_save_state(st: Dictionary, preserve_wardrobe_slots: b
 		if plans_v is Array:
 			for p_raw: Variant in (plans_v as Array):
 				if p_raw is Dictionary:
-					equip_player_garment_v2(p_raw as Dictionary, true, _next_character_v2_cmd_id("restore_equip"))
+					var equipped := equip_player_garment_v2(p_raw as Dictionary, true, _next_character_v2_cmd_id("restore_equip"))
+					if not equipped.get("ok", false):
+						return equipped
 		_hero_assembler_v2.set("_revision", saved_loadout_rev)
+		var restored_body := _refresh_studio_actor()
+		if not restored_body.ok:
+			return restored_body
 
 	# Restore facial expression
 	var expr_v: Variant = st.get("hero_expression", {})
@@ -12172,7 +12355,29 @@ class LiveWorldBearingProvider extends RefCounted:
 		}
 
 
+func _drop_surface_detail() -> void:
+	if is_instance_valid(_surface_patches):
+		_surface_patches.free()
+	_surface_patches = null
+
+
+func _bind_surface_detail() -> void:
+	_drop_surface_detail()
+	if not _v5_relief_active or not is_instance_valid(_world_gen_node) or not is_instance_valid(_terrain_streamer):
+		return
+	_surface_patches = PatchStream.new()
+	_surface_patches.name = "SeedSurfacePatchStreamer"
+	(world_stream_root if is_instance_valid(world_stream_root) else self).add_child(_surface_patches)
+	if not _surface_patches.configure(_world_gen_node, _terrain_streamer):
+		_drop_surface_detail()
+		return
+	if is_instance_valid(_micro_landscape):
+		var focus := _get_district_pos("hydro_mill", Vector3(-324, 34, -468))
+		_micro_landscape.install_local_details_v6(_v5_plan_dict, _world_gen_node, _surface_patches, _hydrator, _world_seed, focus)
+
+
 func _cleanup_prop_dresser_and_wilderness() -> void:
+	_drop_surface_detail()
 	if is_instance_valid(_wilderness_regions):
 		_wilderness_regions.free()
 	_wilderness_regions = null
@@ -12226,6 +12431,8 @@ func _cleanup_prop_dresser_and_wilderness() -> void:
 
 func _init_v07_prop_dresser_and_wilderness() -> void:
 	_cleanup_prop_dresser_and_wilderness()
+	_studio_sites.bind(_world_stream, _get_district_pos("wilds_camp", Vector3.INF))
+	_bind_surface_detail()
 	if _v5_relief_active and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_world_atlas"):
 		_wilderness_atlas = _world_gen_node.call("get_world_atlas")
 		if not _wilderness_atlas.get("sites", []).is_empty():

@@ -381,7 +381,7 @@
     "sourceModule": "src/content/packs/biomes/standalone/w7_wonder_c5_bio_rutted_cobble_verge_milestone.js",
     "sourceSha256": "2567f83fb0671a7ec699be73b928ccd406f61ab0c59788a4c929417a25e77f96",
     "ingestionReviewStatus": "pending_cloud_review",
-    "materialTableSha256": "392e0a4235f0c27e871503829297e25d60b1abfffb173a185fee337df27278fb",
+    "materialTableSha256": "51fd7b0cbaf29150aaeca895f018c9c118529538de6071d694c2812712113394",
     "materials": {
       "ashlar": {
         "key": "ashlar",

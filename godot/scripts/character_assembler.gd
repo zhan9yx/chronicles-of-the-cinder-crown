@@ -16,6 +16,7 @@ extends Node
 
 signal assembly_changed(snapshot: Dictionary)
 
+const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const PROTECTED_BODY_MASK_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
 
 const HOST_SLOT_ALLOWED_MOUNTS: Dictionary = {
@@ -169,6 +170,8 @@ func set_actor_palette(overrides: Dictionary) -> Dictionary:
 	if wearable_fitter != null and is_instance_valid(wearable_fitter):
 		for inst_id_v: Variant in _mounted_records.keys():
 			var rec: Dictionary = _mounted_records[inst_id_v] as Dictionary
+			if rec.has("r6_wardrobe"):
+				continue
 			var g_ovr: Dictionary = rec.get("palette_overrides", {}) as Dictionary
 			if not g_ovr.is_empty():
 				var mrec: Dictionary = wearable_fitter.get_v2_mount_record(str(inst_id_v))
@@ -187,9 +190,12 @@ func prepare_equip(
 	allow_replace: bool = false,
 	cmd_id: String = ""
 ) -> Dictionary:
+	var resolved := _resolve_wardrobe_plan(plan)
+	if not resolved.ok:
+		return resolved
 	return tx_manager.prepare(self, {
 		"op": "swap" if allow_replace else "equip",
-		"plan": plan,
+		"plan": resolved.plan,
 		"allow_replace": allow_replace,
 		"cmd_id": cmd_id,
 	})
@@ -201,13 +207,32 @@ func prepare_batch(
 	allow_replace: bool = true,
 	cmd_id: String = ""
 ) -> Dictionary:
+	var resolved_plans := []
+	for plan: Variant in plans:
+		if not plan is Dictionary:
+			continue
+		var resolved := _resolve_wardrobe_plan(plan)
+		if not resolved.ok:
+			return resolved
+		resolved_plans.append(resolved.plan)
 	return tx_manager.prepare(self, {
 		"op": "apply_loadout",
-		"plans": plans,
+		"plans": resolved_plans,
 		"remove_ids": remove_ids,
 		"allow_replace": allow_replace,
 		"cmd_id": cmd_id,
 	})
+
+
+func _resolve_wardrobe_plan(plan: Dictionary) -> Dictionary:
+	if not plan.has("r6_wardrobe"):
+		if Wardrobe.has_item(WearableFitter.extract_plan_item_id(plan)) and not bool(plan.get("legacy_cultural_base", false)):
+			return {"ok": false, "error": "missing_wardrobe_fit_plan", "reason": "missing_wardrobe_fit_plan"}
+		return {"ok": true, "plan": plan}
+	var resolved := Wardrobe.resolve_plan_for_rig(plan, avatar_rig.skeleton if is_instance_valid(avatar_rig) else null)
+	if not resolved.ok:
+		resolved["error"] = resolved.get("reason", "wardrobe_fit_rejected")
+	return resolved
 
 
 func commit_tx(
@@ -443,12 +468,26 @@ func simulate_loadout_transition(
 			"hair_coexistence": hair_coex.duplicate(true),
 			"palette_overrides": pal_ovr.duplicate(true),
 		}
+		if plan.has("r6_wardrobe"):
+			rec["r6_wardrobe"] = (plan["r6_wardrobe"] as Dictionary).duplicate(true)
 		next_records[inst_id] = rec
 		for ms2: String in mount_slots:
 			next_slots["L%d:%s" % [layer, ms2]] = inst_id
 			if MOUNT_SLOT_POLICIES.has(ms2):
 				var grp: String = str((MOUNT_SLOT_POLICIES[ms2] as Dictionary)["exclusive_group"])
 				next_groups[grp] = inst_id
+
+	# Head-space parts wear together only if their authored cells are disjoint.
+	var head_items: Array[String] = []
+	for entry: Dictionary in next_records.values():
+		if not entry.has("r6_wardrobe"):
+			continue
+		var id: String = entry["item_id"]
+		for other: String in head_items:
+			var conflict := Wardrobe.conflict_reason(id, other)
+			if not conflict.is_empty():
+				return {"ok": false, "error": conflict, "detail": "%s / %s" % [id, other]}
+		head_items.append(id)
 
 	# 3. Recompute exact integer refcounts (`masked_zone_refcount`) across ALL active worn items
 	var next_refcounts: Dictionary = {}
@@ -506,12 +545,22 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 			str(next_hair.get("active_headwear_item_id", "")),
 			next_hair.get("hidden_regions", []) as Array
 		)
+		for record: Dictionary in _mounted_records.values():
+			if record.has("r6_wardrobe"):
+				_apply_authored_materials(record)
 
 	return {
 		"revision": _revision,
 		"masked_zone_refcount": masked_zone_refcount.duplicate(true),
 		"hair_state": get_hair_coexistence_state(),
 	}
+
+
+func _apply_authored_materials(record: Dictionary) -> void:
+	var fitted := wearable_fitter.get_v2_mount_record(str(record["item_instance_id"]))
+	for node: Node in fitted.get("mounted_nodes", []):
+		if is_instance_valid(node):
+			Wardrobe.apply_dyes_to_mount(node, str(record["item_id"]), record["palette_overrides"])
 
 
 func step(delta: float, velocity: Vector3 = Vector3.ZERO, wind: Vector3 = Vector3.ZERO) -> Dictionary:

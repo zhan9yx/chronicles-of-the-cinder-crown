@@ -12,6 +12,7 @@ import {
   capabilitiesFromFlags,
   formatPackDisplayName,
 } from './PreviewCapabilities.js';
+import { projectShowcaseWorldTags } from './ShowcaseWorldTags.js';
 
 export const TIER_BY_CODE = Object.freeze(['v1_legacy', 'v2_sculpted', 'v3_mastercraft']);
 export const CATALOG_INDEX_CACHE_PREFIX = 'showcase-catalog-index-';
@@ -36,6 +37,12 @@ export function inspectCatalogIndexPayload(payload) {
   }
   if (!Array.isArray(payload.packs) || !Array.isArray(payload.entries) || !Array.isArray(payload.systems)) {
     return Object.freeze({ ok: false, reason: 'invalid_payload', version: payload.v, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
+  }
+  if (Object.hasOwn(payload, 'worldTags') && (!Array.isArray(payload.worldTags) ||
+      payload.worldTagAudit?.total !== payload.entries.length || payload.entries.some((row) =>
+        !Array.isArray(row) || !Number.isInteger(row[9]) || !payload.worldTags[row[9]],
+      ))) {
+    return Object.freeze({ ok: false, reason: 'invalid_world_tags', version: payload.v, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
   }
   return Object.freeze({ ok: true, version: payload.v, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
 }
@@ -86,6 +93,12 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
   const systems = payload.systems;
   const rawPacks = payload.packs;
   const rawEntries = payload.entries;
+  let worldTagTable;
+  try {
+    worldTagTable = payload.worldTags?.map(projectShowcaseWorldTags) ?? [];
+  } catch {
+    return null;
+  }
   const nonStandardSet =
     Array.isArray(payload.nonStandard) && payload.nonStandard.length > 0
       ? new Set(payload.nonStandard)
@@ -182,6 +195,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       packId: packMeta.packId,
       packDisplayName: packMeta.packDisplayName,
       domain: packMeta.domain,
+      worldTags: worldTagTable[tuple[9]] ?? null,
       pack: null,
       manifestRec: packMeta.manifestRec,
       entry: {
@@ -215,6 +229,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
   return {
     items,
     schemaVersion: payload.v,
+    hasWorldTags: Array.isArray(payload.worldTags),
     probed: Boolean(payload.probed),
     matchedPackCount: matchedPackIds.size,
     tierCounts: { v1_legacy: v1Count, v2_sculpted: v2Count, v3_mastercraft: v3Count },

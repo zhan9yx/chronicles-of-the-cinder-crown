@@ -1028,14 +1028,16 @@ pub fn solve_basin_detailed(
         );
     }
 
-    // 1c. Open sea cells (`raw_elev <= SEA_LEVEL_M`, non-protected) are primary sea outlets.
+    // 1c. Leave a newly cut inland depression in the drainage solve even below the sea datum.
     for idx in 0..n {
-        if !protected[idx] && working_elev[idx] <= SEA_LEVEL_M {
+        let lx = (idx % w) as i64;
+        let lz = (idx / w) as i64;
+        let gx = origin_cx + lx;
+        let gz = origin_cz + lz;
+        let x = (gx as f64 + 0.5) * cell_size_m;
+        let z = (gz as f64 + 0.5) * cell_size_m;
+        if !protected[idx] && field.is_open_sea(x, z, working_elev[idx]) {
             is_outlet_cell[idx] = true;
-            let lx = (idx % w) as i64;
-            let lz = (idx / w) as i64;
-            let gx = origin_cx + lx;
-            let gz = origin_cz + lz;
             outlet_records.entry(idx).or_insert_with(|| BasinBoundary {
                 id: format!("sea_outlet_{gx}_{gz}"),
                 cell_x: gx,

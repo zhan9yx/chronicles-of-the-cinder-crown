@@ -358,7 +358,9 @@ export class VirtualAssetList {
       slot.tierPill.hidden = true;
     }
     slot.cat.textContent = vm.domainLabel;
+    slot.cat.hidden = !vm.domainLabel;
     slot.meta.textContent = vm.metaSub;
+    slot.meta.hidden = !vm.metaSub;
   }
 
   getRenderedRange() {

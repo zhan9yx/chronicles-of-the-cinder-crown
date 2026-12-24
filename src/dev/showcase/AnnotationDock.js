@@ -247,6 +247,7 @@ export class AnnotationDock {
             domain: raw.domain,
             domainLabel: raw.domainLabel,
             subCategory: raw.subCategory,
+            showcaseGroup: raw.showcaseGroup,
             packId: raw.packId,
             targetId: raw.targetId,
           })

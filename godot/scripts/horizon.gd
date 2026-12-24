@@ -161,6 +161,7 @@ var _v5_error_threshold_px: float = V5_DEFAULT_ERROR_THRESHOLD_PX
 var _v5_max_total_triangles: int = V5_MAX_TOTAL_TRIANGLES
 var _v5_rust_horizon_available: bool = false
 var _v5_rust_horizon_used: bool = false
+var _r6_landforms_enabled: bool = false
 var _v5_swap_count: int = 0
 var _v5_city_cutout_rects: Array[Dictionary] = []
 var _v5_city_exclusion_bounds: Array[float] = []
@@ -428,7 +429,15 @@ func sample_horizon_height(wx: float, wz: float) -> Dictionary:
 		ring_idx = 1
 
 	if _relief_v5_enabled:
-		var v5_sample: Dictionary = _sample_v5_orography_point(wx, wz)
+		var v5_sample: Dictionary
+		if _r6_landforms_enabled:
+			if not is_instance_valid(_world_gen_node):
+				return {"ok": false, "error": "landform_orography_unavailable"}
+			v5_sample = _world_gen_node.call("sample_relief_terrain_r6", wx, wz)
+			if not bool(v5_sample.get("ok", false)):
+				return v5_sample
+		else:
+			v5_sample = _sample_v5_orography_point(wx, wz)
 		var v5_h: float = float(v5_sample["height_m"])
 		var v5_lith: int = int(v5_sample["lithology"])
 		return {
@@ -440,12 +449,14 @@ func sample_horizon_height(wx: float, wz: float) -> Dictionary:
 			"biome_code": 0 if v5_h < 2.0 else (6 if v5_h > 210.0 else 4),
 			"lithology": v5_lith,
 			"in_capital_bounds": _point_in_city_cutout(wx, wz, 0.0),
-			"is_water": v5_h < 0.0,
+			"is_water": bool(v5_sample.get("is_open_sea", v5_h < 0.0)),
 			"water_level_m": 0.0,
 			"ring_index": ring_idx,
 			"distance_cheb_m": cheb_dist,
 			"rust_active": _v5_rust_horizon_used,
 			"relief_v5_enabled": true,
+			"landforms_r6": _r6_landforms_enabled,
+			"landform_id": str(v5_sample.get("instance_id", "")),
 		}
 
 	if _rust_active and _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("sample_graded_point"):
@@ -587,6 +598,7 @@ func get_ring_stats() -> Dictionary:
 		"terrain_uses_shader_material": (_v5_aerial_material is ShaderMaterial) if _relief_v5_enabled else (_terrain_material is ShaderMaterial),
 		"water_uses_shader_material": _water_material is ShaderMaterial,
 		"relief_v5_enabled": _relief_v5_enabled,
+		"landforms_r6": _r6_landforms_enabled,
 		"rust_horizon_used": _v5_rust_horizon_used,
 		"rust_rings_used": _v5_last_rust_rings_used.duplicate(),
 		"error_threshold_px": _v5_error_threshold_px,
@@ -869,6 +881,7 @@ func detach_from_world() -> void:
 	_single_pass_compositor_active = false
 	_v5_rust_horizon_available = false
 	_v5_rust_horizon_used = false
+	_r6_landforms_enabled = false
 	_v5_last_cutout_quads_skipped = 0
 	_v5_last_sightline_clamped = 0
 	_v5_last_refined_cells_by_ring.clear()
@@ -1527,6 +1540,9 @@ func configure_relief_v5(
 		_owns_world_gen_node = false
 		_v5_rust_horizon_available = _world_gen_node.has_method("build_relief_horizon")
 		_rust_active = _world_gen_node.has_method("build_horizon_ring_mesh") or _v5_rust_horizon_available
+		if _world_gen_node.has_method("sample_relief_terrain_r6") and _world_gen_node.has_method("get_relief_revision_v5"):
+			var revision: Dictionary = _world_gen_node.call("get_relief_revision_v5")
+			_r6_landforms_enabled = bool(revision.get("landforms_r6", false))
 	elif ClassDB.class_exists(&"SeedWorldGenNode") and bool(options.get("allow_auto_world_gen", false)):
 		var raw_wg: Variant = ClassDB.instantiate(&"SeedWorldGenNode")
 		if raw_wg is Node:
@@ -1569,6 +1585,7 @@ func configure_relief_v5(
 		"seed": _world_seed,
 		"aerial_shader_ok": _v5_aerial_material != null and _v5_aerial_uniforms_verified,
 		"rust_horizon_available": _v5_rust_horizon_available,
+		"landforms_r6": _r6_landforms_enabled,
 		"error_threshold_px": _v5_error_threshold_px,
 		"fov_y_deg": _v5_fov_y_deg,
 		"screen_height_px": _v5_screen_height_px,
@@ -1603,6 +1620,8 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 	var t0: int = Time.get_ticks_usec()
 	_finish_ring_job()
 	var result := _prepare_ring_arrays(camera_pos, eff_r0)
+	if result.size() != V5_RING_SPECS.size():
+		return {"ok": false, "error": "horizon_generation_failed"}
 	var staged := {}
 	for spec: Dictionary in V5_RING_SPECS:
 		var ridx: int = spec.ring_index
@@ -1725,6 +1744,7 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 		_ring_job._native_atmosphere = _native_atmosphere
 		_ring_job._near_residency_enabled = _near_residency_enabled
 		_ring_job._v5_rust_horizon_available = _v5_rust_horizon_available and ClassDB.class_exists(&"SeedWorldGenNode")
+		_ring_job._r6_landforms_enabled = _r6_landforms_enabled
 		_ring_job._v5_max_total_triangles = _v5_max_total_triangles
 		_ring_job._v5_screen_height_px = _v5_screen_height_px
 		_ring_job._v5_fov_y_deg = _v5_fov_y_deg
@@ -1940,6 +1960,8 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
 				used_rust_any = true
 				_v5_last_rust_rings_used.append(ridx)
 		if not bool(mesh_data.get("ok", false)):
+			if _r6_landforms_enabled:
+				return {}
 			mesh_data = _build_v5_ring_quadtree(spec, camera_pos, eff_inner, ring_cap)
 
 		_prepare_surface_arrays(mesh_data, ridx)

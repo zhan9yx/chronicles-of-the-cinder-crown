@@ -1,0 +1,4870 @@
+{
+  "schema": 1,
+  "phase1_sha256": "f96e49d218aa09e5a368d10c10ad607476234f850a528a5a80ca4dd903dbc9c4",
+  "admission_scope": "one articulated rigid head item or jointly checked zero-overlap headwear; hat-off default race geometry",
+  "races": {
+    "c2_rc_race_morningstar_human": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_morningstar_human_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_steppe_nomad_human": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1020,
+        "waistPermille": 980,
+        "hipPermille": 1000,
+        "musclePermille": 1040
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_steppe_nomad_human_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.R",
+          "BodyPart7": "hand.L",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.R",
+          "BodyPart10": "forearm.L",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_wood_elf": {
+      "default_build": "petite",
+      "shape": {
+        "shoulderPermille": 920,
+        "waistPermille": 900,
+        "hipPermille": 940,
+        "musclePermille": 900
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_wood_elf_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_astral_high_elf": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_astral_high_elf_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_underdark_drow": {
+      "default_build": "petite",
+      "shape": {
+        "shoulderPermille": 920,
+        "waistPermille": 900,
+        "hipPermille": 940,
+        "musclePermille": 900
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_underdark_drow_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_copperanvil_shield_dwarf": {
+      "default_build": "stout",
+      "shape": {
+        "shoulderPermille": 1160,
+        "waistPermille": 1140,
+        "hipPermille": 1120,
+        "musclePermille": 1180
+      },
+      "restricted": false
+    },
+    "c2_rc_race_deepforge_gold_dwarf": {
+      "default_build": "stout",
+      "shape": {
+        "shoulderPermille": 1160,
+        "waistPermille": 1140,
+        "hipPermille": 1120,
+        "musclePermille": 1180
+      },
+      "restricted": false
+    },
+    "c2_rc_race_rivervale_lightfoot_halfling": {
+      "default_build": "petite",
+      "shape": {
+        "shoulderPermille": 920,
+        "waistPermille": 900,
+        "hipPermille": 940,
+        "musclePermille": 900
+      },
+      "restricted": false
+    },
+    "c2_rc_race_clockwork_rock_gnome": {
+      "default_build": "petite",
+      "shape": {
+        "shoulderPermille": 920,
+        "waistPermille": 900,
+        "hipPermille": 940,
+        "musclePermille": 900
+      },
+      "restricted": false
+    },
+    "c2_rc_race_diplomat_half_elf": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": false,
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/c2_rc_race_diplomat_half_elf_fitted_body.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      }
+    },
+    "c2_rc_race_ironthorn_half_orc": {
+      "default_build": "stout",
+      "shape": {
+        "shoulderPermille": 1160,
+        "waistPermille": 1140,
+        "hipPermille": 1120,
+        "musclePermille": 1180
+      },
+      "restricted": false
+    },
+    "c2_rc_race_dawn_aasimar": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": false,
+      "species_features": {
+        "id": "aasimar_celestial_halo",
+        "bone": "head",
+        "halo_cells": 198,
+        "clasp_cells": 20,
+        "shoulder_half_width_m": 0.198,
+        "shoulder_landmark_m": [
+          0.198,
+          1.40488,
+          -0.01
+        ],
+        "halo_offset_m": 0.085,
+        "halo": "res://assets/wardrobe_r6/aasimar_halo.json",
+        "dressed_body": "res://assets/wardrobe_r6/aasimar_dressed.json",
+        "bare_body": "res://assets/wardrobe_r6/aasimar_bare.json",
+        "dressed_bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head",
+          "Clasp0": "shoulder.L",
+          "Clasp1": "shoulder.R"
+        },
+        "bare_bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head"
+        }
+      },
+      "fitted_body": {
+        "mesh": "res://assets/wardrobe_r6/aasimar_dressed.json",
+        "bones": {
+          "BodyPart0": "foot.L",
+          "BodyPart1": "foot.R",
+          "BodyPart2": "shin.L",
+          "BodyPart3": "shin.R",
+          "BodyPart4": "thigh.L",
+          "BodyPart5": "thigh.R",
+          "BodyPart6": "hand.L",
+          "BodyPart7": "hand.R",
+          "BodyPart8": "pelvis",
+          "BodyPart9": "forearm.L",
+          "BodyPart10": "forearm.R",
+          "BodyPart11": "spine",
+          "BodyPart12": "chest",
+          "BodyPart13": "upperArm.L",
+          "BodyPart14": "upperArm.R",
+          "BodyPart15": "neck",
+          "BodyPart16": "head",
+          "Clasp0": "shoulder.L",
+          "Clasp1": "shoulder.R"
+        }
+      }
+    },
+    "c2_rc_race_cinder_tiefling": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": true
+    },
+    "c2_rc_race_ancient_dragonborn": {
+      "default_build": "stout",
+      "shape": {
+        "shoulderPermille": 1160,
+        "waistPermille": 1140,
+        "hipPermille": 1120,
+        "musclePermille": 1180
+      },
+      "restricted": true
+    },
+    "c2_rc_race_frostspine_goliath": {
+      "default_build": "stout",
+      "shape": {
+        "shoulderPermille": 1160,
+        "waistPermille": 1140,
+        "hipPermille": 1120,
+        "musclePermille": 1180
+      },
+      "restricted": false
+    },
+    "c2_rc_race_astral_bladekin": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": true
+    },
+    "c2_rc_race_sporelight_myconid_kin": {
+      "default_build": "standard",
+      "shape": {
+        "shoulderPermille": 1000,
+        "waistPermille": 1000,
+        "hipPermille": 1000,
+        "musclePermille": 1000
+      },
+      "restricted": true
+    }
+  },
+  "items": {
+    "c11_mhg_bonespike_salamander_jerkin": {
+      "name_zh": "骨刺鲵皮猎裳",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_crimsonmane_lionking_battlecoat": {
+      "name_zh": "赤鬃狮王战袍",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_glowsilk_spiderweb_mantilla": {
+      "name_zh": "毒丝蛛网纱帔",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_mhg_ironfeather_eagle_plumecloak": {
+      "name_zh": "铁羽雕翎披风",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_mhg_mudgator_carapace_greatcloak": {
+      "name_zh": "鳄龟泥铠重披",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_saltcrust_seahunter_waistguard": {
+      "name_zh": "盐壳海猎护腰",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_sandray_wingmembrane_cape": {
+      "name_zh": "沙鳐翼膜风氅",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_mhg_sulfurox_bighorn_warcrown": {
+      "name_zh": "双角牛骨战冠",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2494,
+            "overlapCells": 13,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                172,
+                8
+              ],
+              "body": [
+                8,
+                172,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2494,
+            "overlapCells": 4,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                172,
+                -10
+              ],
+              "body": [
+                8,
+                172,
+                -10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2494,
+            "overlapCells": 124,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -1,
+                172,
+                -15
+              ],
+              "body": [
+                -1,
+                172,
+                -15
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2494,
+            "overlapCells": 38,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                172,
+                7
+              ],
+              "body": [
+                9,
+                172,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2494,
+            "overlapCells": 3,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                172,
+                -1
+              ],
+              "body": [
+                10,
+                172,
+                -1
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_mhg_sulfurox_bighorn_warcrown.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye"
+      }
+    },
+    "c11_mhg_tigershark_volt_kiltskirt": {
+      "name_zh": "虎纹鲨皮战裙",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_tundra_whitewolf_furcloak": {
+      "name_zh": "雪原白狼毛氅",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_mhg_whitefur_apehide_hunting_coat": {
+      "name_zh": "白毛猿皮猎衣",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_mhg_woodsplitter_ironmane_mantle": {
+      "name_zh": "裂木铁鬃披肩",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_dwf_brewer_cask_kilt": {
+      "name_zh": "酿酒橡木桶裙",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_dwf_highland_wool_cloak": {
+      "name_zh": "山国羊毛寒氅",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_dwf_mason_dustproof_coat": {
+      "name_zh": "石匠防尘帆服",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_dwf_miner_buckle_jacket": {
+      "name_zh": "矿工铜扣肩衣",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_dwf_thick_forge_apron": {
+      "name_zh": "矮人厚革锻裙",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_elf_birchleaf_tunic": {
+      "name_zh": "白桦叶纹猎衫",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_elf_herb_gauze_mantle": {
+      "name_zh": "林间采药纱帔",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_elf_silvermoon_slit_robe": {
+      "name_zh": "银月乐师长袍",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_elf_teahouse_pleat_skirt": {
+      "name_zh": "茶室侍者褶裙",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_gnm_alchemist_splash_robe": {
+      "name_zh": "炼金防溅短袍",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_gnm_cogwork_tool_tunic": {
+      "name_zh": "侏儒齿轮工衣",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_gnm_goggle_leather_aviator": {
+      "name_zh": "风镜软皮飞帽",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2438,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                161,
+                2
+              ],
+              "body": [
+                11,
+                161,
+                2
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c11_wda_gnm_watchmaker_apron_suit": {
+      "name_zh": "钟表匠皮裙装",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_helf_caravan_clerk_waistcoat": {
+      "name_zh": "商队账房马甲",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_helf_herbalist_pouch_vest": {
+      "name_zh": "草药多袋背心",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_helf_scholar_lapel_robe": {
+      "name_zh": "学者翻领挎袍",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hlf_angler_reed_capelet": {
+      "name_zh": "河畔垂钓蓑衣",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_hlf_checkered_overalls": {
+      "name_zh": "半身人背带裤",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hlf_gardener_straw_hat": {
+      "name_zh": "园丁编织草帽",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5132,
+            "overlapCells": 3,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                174,
+                7
+              ],
+              "body": [
+                10,
+                174,
+                7
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wda_hlf_gardener_straw_hat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye",
+        "fabric": "primary_dye"
+      }
+    },
+    "c11_wda_hlf_harvest_wheat_blouse": {
+      "name_zh": "秋收麦穗绣衫",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hlf_hearth_knit_shawl": {
+      "name_zh": "暖炉绒线披肩",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hlf_orchard_floral_apron": {
+      "name_zh": "果园采摘围裙",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_horc_frontier_wolfpelt_cape": {
+      "name_zh": "边塞狼皮猎氅",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_horc_fur_jerkin_vest": {
+      "name_zh": "半兽毛皮坎肩",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_horc_ironthorn_wind_hood": {
+      "name_zh": "铁荆巡山风帽",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_horc_lumberjack_flannel": {
+      "name_zh": "伐木厚格绒衫",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_horc_porter_wide_girdle": {
+      "name_zh": "驮队力夫腰封",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_horc_snowfield_puttee_pants": {
+      "name_zh": "雪原厚绑腿裤",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hum_bakery_canvas_apron": {
+      "name_zh": "烘坊白帆围裙",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hum_coachman_oilskin_cape": {
+      "name_zh": "车夫防雨油氅",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_hum_harbor_striped_shirt": {
+      "name_zh": "海港水手条衫",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hum_innkeeper_plaid_skirt": {
+      "name_zh": "旅店花格长裙",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hum_linen_farmer_tunic": {
+      "name_zh": "亚麻束腰农衫",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c11_wda_hum_newsboy_soft_cap": {
+      "name_zh": "报童宽檐呢帽",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 3371,
+            "overlapCells": 72,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                3,
+                173,
+                -14
+              ],
+              "body": [
+                3,
+                173,
+                -14
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wda_hum_newsboy_soft_cap.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye",
+        "fabric": "primary_dye"
+      }
+    },
+    "c11_wda_hum_watch_wool_capelet": {
+      "name_zh": "城卫呢料短氅",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wda_hum_winter_thick_scarf": {
+      "name_zh": "冬日羊毛围巾",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_catfolk_bellcord_agilitysash": {
+      "name_zh": "编绳铜铃腰",
+      "cultures": [
+        "catfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_catfolk_earslot_hoodcape": {
+      "name_zh": "留耳兜帽氅",
+      "cultures": [
+        "catfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_catfolk_sandgauze_bloomers": {
+      "name_zh": "沙海灯笼裤",
+      "cultures": [
+        "catfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_catfolk_softsole_nightboots": {
+      "name_zh": "软底无声靴",
+      "cultures": [
+        "catfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_clifferry_astrolabe_crest": {
+      "name_zh": "观星束发冠",
+      "cultures": [
+        "clifferry_folk"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 669,
+            "overlapCells": 21,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                173,
+                3
+              ],
+              "body": [
+                11,
+                173,
+                3
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wdb_clifferry_astrolabe_crest.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c11_wdb_clifferry_cloudknot_tunic": {
+      "name_zh": "云崖窄袖衣",
+      "cultures": [
+        "clifferry_folk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_clifferry_highwind_visorwrap": {
+      "name_zh": "高空护目巾",
+      "cultures": [
+        "clifferry_folk"
+      ],
+      "pairs": {
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 972,
+            "overlapCells": 37,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                166,
+                -9
+              ],
+              "body": [
+                9,
+                166,
+                -9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 972,
+            "overlapCells": 47,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                166,
+                -16
+              ],
+              "body": [
+                -2,
+                166,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 972,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                166,
+                8
+              ],
+              "body": [
+                8,
+                166,
+                8
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c11_wdb_clifferry_windsail_stole": {
+      "name_zh": "风帆长披帛",
+      "cultures": [
+        "clifferry_folk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_dragonborn_brasscrest_mantle": {
+      "name_zh": "铜角纹章披",
+      "cultures": [
+        "dragonborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_dragonborn_flamegold_sash": {
+      "name_zh": "焰纹金腰封",
+      "cultures": [
+        "dragonborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_dragonborn_scaleweave_robe": {
+      "name_zh": "鳞纹开领袍",
+      "cultures": [
+        "dragonborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_dragonborn_tailslit_kilt": {
+      "name_zh": "留尾战礼裙",
+      "cultures": [
+        "dragonborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_drow_cavern_split_skirt": {
+      "name_zh": "深窟分叉裙",
+      "cultures": [
+        "drow"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_drow_gloamcrystal_shadehat": {
+      "name_zh": "幽晶垂穗帽",
+      "cultures": [
+        "drow"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4756,
+            "overlapCells": 15,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                175,
+                9
+              ],
+              "body": [
+                -9,
+                175,
+                9
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wdb_drow_gloamcrystal_shadehat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye",
+        "fabric": "primary_dye"
+      }
+    },
+    "c11_wdb_drow_nightcap_tunic": {
+      "name_zh": "夜蕈银纹袍",
+      "cultures": [
+        "drow"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_drow_spidersilk_mantle": {
+      "name_zh": "蛛丝暗纹氅",
+      "cultures": [
+        "drow"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wdb_duergar_deepmine_dustwrap": {
+      "name_zh": "深矿防尘巾",
+      "cultures": [
+        "duergar"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_duergar_forge_ironboots": {
+      "name_zh": "厚底铁头靴",
+      "cultures": [
+        "duergar"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_duergar_obsidian_workcoat": {
+      "name_zh": "黑曜重帆衣",
+      "cultures": [
+        "duergar"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_duergar_riveted_fireapron": {
+      "name_zh": "铆铁防火裙",
+      "cultures": [
+        "duergar"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lampborn_dawnstar_ritualskirt": {
+      "name_zh": "晨星祭礼裙",
+      "cultures": [
+        "lampborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lampborn_glazelantern_sash": {
+      "name_zh": "琉璃提灯绶",
+      "cultures": [
+        "lampborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lampborn_moonveil_mitre": {
+      "name_zh": "月白垂纱冠",
+      "cultures": [
+        "lampborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lampborn_warmglow_silkshawl": {
+      "name_zh": "暖光丝绸帔",
+      "cultures": [
+        "lampborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lizardfolk_bonebead_ritualkilt": {
+      "name_zh": "骨珠祭祀裙",
+      "cultures": [
+        "lizardfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lizardfolk_fishskin_jerkin": {
+      "name_zh": "鱼皮防水衣",
+      "cultures": [
+        "lizardfolk"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_lizardfolk_plumevine_hunthat": {
+      "name_zh": "羽冠藤猎帽",
+      "cultures": [
+        "lizardfolk"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2895,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                172,
+                7
+              ],
+              "body": [
+                9,
+                172,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2895,
+            "overlapCells": 69,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                3,
+                172,
+                -14
+              ],
+              "body": [
+                3,
+                172,
+                -14
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wdb_lizardfolk_plumevine_hunthat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "feather": "secondary_dye"
+      }
+    },
+    "c11_wdb_lizardfolk_reedweave_raincape": {
+      "name_zh": "苇编防雨披",
+      "cultures": [
+        "lizardfolk"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wdb_ridgeborn_peakcrest_girdle": {
+      "name_zh": "雪峰宽腰带",
+      "cultures": [
+        "ridgeborn"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_ridgeborn_snowpeak_furmantle": {
+      "name_zh": "雪岭毛皮披",
+      "cultures": [
+        "ridgeborn"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wdb_tiefling_bellchime_pleatskirt": {
+      "name_zh": "铜铃百褶裙",
+      "cultures": [
+        "tiefling"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_tiefling_crimson_festshawl": {
+      "name_zh": "暗红织金帔",
+      "cultures": [
+        "tiefling"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c11_wdb_tiefling_hornwrap_headscarf": {
+      "name_zh": "绕角丝头巾",
+      "cultures": [
+        "tiefling"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_tiefling_starbias_waycoat": {
+      "name_zh": "星纹斜裁衣",
+      "cultures": [
+        "tiefling"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_woodgiant_mossweave_tunic": {
+      "name_zh": "古林苔纹袍",
+      "cultures": [
+        "woodland_giant"
+      ],
+      "pairs": {}
+    },
+    "c11_wdb_woodgiant_vineblossom_cape": {
+      "name_zh": "藤花肩披风",
+      "cultures": [
+        "woodland_giant"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c2_ward_cloak_astral_nebula_mantle": {
+      "name_zh": "星陨暗靛金星轨拖尾披风",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c2_ward_cloak_greyharbor_storm_oilskin_cape": {
+      "name_zh": "南洋防浪油布航海披风",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_cloak_morningstar_heraldic_halfcape": {
+      "name_zh": "晨星金狮纹章斜披肩斗篷",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_face_clockwork_brass_monocle": {
+      "name_zh": "考工黄铜刻度单片镜",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 174,
+            "overlapCells": 18,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                168,
+                11
+              ],
+              "body": [
+                2,
+                168,
+                11
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 174,
+            "overlapCells": 4,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                167,
+                11
+              ],
+              "body": [
+                2,
+                167,
+                11
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 174,
+            "overlapCells": 6,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                168,
+                -14
+              ],
+              "body": [
+                -2,
+                168,
+                -14
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 174,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                164,
+                8
+              ],
+              "body": [
+                9,
+                164,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 174,
+            "overlapCells": 4,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                168,
+                2
+              ],
+              "body": [
+                11,
+                168,
+                2
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c2_ward_face_emerald_moonveil_halfmask": {
+      "name_zh": "翠环月丝刺绣半面纱",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 492,
+            "overlapCells": 37,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                163,
+                2
+              ],
+              "body": [
+                11,
+                163,
+                2
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 492,
+            "overlapCells": 5,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                163,
+                7
+              ],
+              "body": [
+                9,
+                163,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 492,
+            "overlapCells": 16,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                165,
+                1
+              ],
+              "body": [
+                11,
+                165,
+                1
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c2_ward_face_ironthorn_windproof_goggles": {
+      "name_zh": "霜脊琥珀防风雪护目镜",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 854,
+            "overlapCells": 35,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                166,
+                -9
+              ],
+              "body": [
+                9,
+                166,
+                -9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 854,
+            "overlapCells": 28,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                166,
+                -16
+              ],
+              "body": [
+                -2,
+                166,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 854,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                166,
+                8
+              ],
+              "body": [
+                8,
+                166,
+                8
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c2_ward_hat_astral_starlight_circlet": {
+      "name_zh": "星陨秘银星轨额冠",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 865,
+            "overlapCells": 23,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                7,
+                173,
+                10
+              ],
+              "body": [
+                7,
+                173,
+                10
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c2_ward_hat_astral_starlight_circlet.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c2_ward_hat_greyharbor_admiral_tricorn": {
+      "name_zh": "灰港金边船长三角帽",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5545,
+            "overlapCells": 17,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                174,
+                9
+              ],
+              "body": [
+                -9,
+                174,
+                9
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c2_ward_hat_greyharbor_admiral_tricorn.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "silk": "secondary_dye"
+      }
+    },
+    "c2_ward_hat_morningstar_plumed_beret": {
+      "name_zh": "晨星白翎天鹅绒宫廷软帽",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 7236,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                173,
+                -10
+              ],
+              "body": [
+                8,
+                173,
+                -10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 7236,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                173,
+                8
+              ],
+              "body": [
+                8,
+                173,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 7236,
+            "overlapCells": 107,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                3,
+                173,
+                -14
+              ],
+              "body": [
+                3,
+                173,
+                -14
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c2_ward_hat_morningstar_plumed_beret.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "feather": "secondary_dye",
+        "silk": "secondary_dye"
+      }
+    },
+    "c2_ward_lower_astral_layered_astrologer_skirt": {
+      "name_zh": "星陨星图叠褶礼仪长裙",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_lower_morningstar_pleated_breeches": {
+      "name_zh": "晨星宫廷暗纹修身马裤",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_lower_steppe_embroidered_riding_trousers": {
+      "name_zh": "金帐云纹鹿皮骑射宽松裤",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_shoe_emeraldbough_vine_soft_boots": {
+      "name_zh": "翠环藤纹软底踏叶轻靴",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_shoe_ironthorn_fur_cuffed_snowboots": {
+      "name_zh": "铁荆狼毛翻边防滑厚雪靴",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_shoe_morningstar_buckled_cavalier_boots": {
+      "name_zh": "晨星银扣翻口骑士长靴",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_upper_copperanvil_riveted_forgecoat": {
+      "name_zh": "铜砧耐火金铆宗师皮短袍",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_upper_emeraldbough_leafvein_tunic": {
+      "name_zh": "翠环叶脉银丝束腰长衫",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_upper_morningstar_brocade_doublet": {
+      "name_zh": "晨星织金天鹅绒立领礼服",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_waist_mistfen_apothecary_vial_girdle": {
+      "name_zh": "雾沼百草琉璃药瓶皮腰带",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_waist_morningstar_signet_rapier_sash": {
+      "name_zh": "晨星绶带金印章腰封",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c2_ward_waist_steppe_jade_falcon_belt": {
+      "name_zh": "金帐白玉海东青牌蹀躞带",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c3_as_garment_indigo_constellation_vestment": {
+      "name_zh": "观星修会暗靛金星轨修士礼袍",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c3_as_garment_prism_astrolabe_visor": {
+      "name_zh": "星陨水晶棱镜测星面饰",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 713,
+            "overlapCells": 32,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                166,
+                7
+              ],
+              "body": [
+                9,
+                166,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 713,
+            "overlapCells": 22,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                167,
+                -16
+              ],
+              "body": [
+                -2,
+                167,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 713,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                166,
+                8
+              ],
+              "body": [
+                8,
+                166,
+                8
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c3_ca_garment_miner_lantern_brass_helm": {
+      "name_zh": "矮人黄铜防落石矿灯盔",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4662,
+            "overlapCells": 71,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                173,
+                3
+              ],
+              "body": [
+                11,
+                173,
+                3
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c3_ca_garment_miner_lantern_brass_helm.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye"
+      }
+    },
+    "c3_ca_garment_runesmith_leather_apron_coat": {
+      "name_zh": "宗师符文金铆耐火锻造大衣",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c3_cw_garment_artificer_brass_buckle_vest": {
+      "name_zh": "考工学者多袋红铜扣工装马甲",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {}
+    },
+    "c3_cw_garment_caliper_toolbelt_holster": {
+      "name_zh": "游标卡尺与发条扳手多功能腰带",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {}
+    },
+    "c3_eb_garment_antler_blossom_diadem": {
+      "name_zh": "灵鹿花枝秘银额饰冠",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1016,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                172,
+                8
+              ],
+              "body": [
+                9,
+                172,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1016,
+            "overlapCells": 18,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                174,
+                7
+              ],
+              "body": [
+                10,
+                174,
+                7
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c3_eb_garment_antler_blossom_diadem.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
+    },
+    "c3_eb_garment_silverleaf_evening_mantle": {
+      "name_zh": "翠环银叶织月披肩长披风",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c3_gh_garment_compass_buckle_baldric_sash": {
+      "name_zh": "黄铜罗盘扣斜跨海图皮腰封",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c3_gh_garment_corsair_admiral_sea_coat": {
+      "name_zh": "自由港海商提督金穗防浪长衣",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c3_it_garment_frostwolf_collar_greatcoat": {
+      "name_zh": "北境雪狼毛领军礼防寒大衣",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c3_it_garment_ironthorn_brigandine_greaves": {
+      "name_zh": "铁荆铆铁皮护胫战裤",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c3_mf_garment_indigo_batik_herbalist_robe": {
+      "name_zh": "雾沼蓼蓝蜡染药师宽袖衫",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c3_mf_garment_reed_woven_rain_cape": {
+      "name_zh": "防瘴蒲草竹编披肩蓑斗篷",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c3_ms_garment_griffin_coronet_circlet": {
+      "name_zh": "王廷翼狮鎏金礼冠",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5626,
+            "overlapCells": 78,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                175,
+                -10
+              ],
+              "body": [
+                8,
+                175,
+                -10
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c3_ms_garment_griffin_coronet_circlet.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
+    },
+    "c3_ms_garment_suncrest_chancellor_surcoat": {
+      "name_zh": "晨曦金穗礼仪罩袍",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c3_pi_garment_sea_hawk_feather_headband": {
+      "name_zh": "白腹海雕羽饰藤编额冠",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 986,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                171,
+                9
+              ],
+              "body": [
+                8,
+                171,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 986,
+            "overlapCells": 13,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -1,
+                171,
+                -16
+              ],
+              "body": [
+                -1,
+                171,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 986,
+            "overlapCells": 5,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                171,
+                2
+              ],
+              "body": [
+                11,
+                171,
+                2
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c3_pi_garment_sea_hawk_feather_headband.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "feather": "secondary_dye"
+      }
+    },
+    "c3_pi_garment_shell_beaded_voyager_tunic": {
+      "name_zh": "八岛贝珠编织逐浪航海短衫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c3_sk_garment_sable_trim_brocade_deel": {
+      "name_zh": "金帐紫貂领织锦骑射长袍",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c3_sk_garment_upturned_steppe_riding_boots": {
+      "name_zh": "草原云纹翘尖牛皮马靴",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c4_as_garment_pleated_midnight_tabard_skirt": {
+      "name_zh": "深靛星图百褶修道下裳",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c4_as_garment_silver_thread_monastic_cowl": {
+      "name_zh": "银星刺绣静思修士兜帽肩披",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c4_ca_garment_steelcap_foundry_sabaton_boots": {
+      "name_zh": "重锻钢头隔热牛皮工坊靴",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c4_ca_garment_welder_amber_goggle_mask": {
+      "name_zh": "黄铜铆钉琥珀晶防溅护目面罩",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c4_cw_garment_flip_loupe_artificer_monocle": {
+      "name_zh": "三倍折叠放大镜黄铜考工单眼镜饰",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 722,
+            "overlapCells": 31,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                168,
+                2
+              ],
+              "body": [
+                11,
+                168,
+                2
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 722,
+            "overlapCells": 9,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                168,
+                7
+              ],
+              "body": [
+                9,
+                168,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 722,
+            "overlapCells": 39,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                168,
+                -15
+              ],
+              "body": [
+                -2,
+                168,
+                -15
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 722,
+            "overlapCells": 22,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                168,
+                2
+              ],
+              "body": [
+                11,
+                168,
+                2
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 722,
+            "overlapCells": 10,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                168,
+                2
+              ],
+              "body": [
+                11,
+                168,
+                2
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c4_cw_garment_flip_loupe_artificer_monocle.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye"
+      }
+    },
+    "c4_cw_garment_oilcloth_gear_pocket_coat": {
+      "name_zh": "防机油蜡布红铜搭扣考工风衣",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c4_eb_garment_mossstep_soft_calf_boots": {
+      "name_zh": "无声踏苔鹿皮缠藤长靴",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c4_eb_garment_starweave_ranger_tunic": {
+      "name_zh": "星露叶纹林间游侠猎装",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c4_gh_garment_plumed_cocked_bicorne_hat": {
+      "name_zh": "海商船长金边白羽双角礼帽",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5161,
+            "overlapCells": 14,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                174,
+                -5
+              ],
+              "body": [
+                10,
+                174,
+                -5
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c4_gh_garment_plumed_cocked_bicorne_hat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "feather": "secondary_dye"
+      }
+    },
+    "c4_gh_garment_tarred_canvas_deck_turnboots": {
+      "name_zh": "防滑鲸油帆布翻口甲板长靴",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c4_it_garment_bearskin_earflap_ushanka_helm": {
+      "name_zh": "霜熊皮护耳铁顶御寒军帽",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c4_it_garment_tattered_marchwarden_fur_cloak": {
+      "name_zh": "巡境官防风厚毛皮披风",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c4_mf_garment_herb_pouch_sash_apron": {
+      "name_zh": "悬葫芦香囊蜡染百宝药围腰",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c4_mf_garment_veiled_bamboo_apothecary_hat": {
+      "name_zh": "青纱垂帷苦竹防蚊采药斗笠",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 7434,
+            "overlapCells": 14,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                174,
+                -5
+              ],
+              "body": [
+                10,
+                174,
+                -5
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 7434,
+            "overlapCells": 58,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                174,
+                -5
+              ],
+              "body": [
+                10,
+                174,
+                -5
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c4_mf_garment_veiled_bamboo_apothecary_hat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
+    },
+    "c4_ms_garment_harvest_wheat_ribbon_breeches": {
+      "name_zh": "金穗秋收丝带马裤",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c4_ms_garment_tourney_champion_plate_cuirass": {
+      "name_zh": "皇家比武金线刻花胸甲礼衣",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c4_pi_garment_pandanus_woven_sarong_skirt": {
+      "name_zh": "八岛露兜叶彩编贝扣航海裹裙",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c4_pi_garment_turtle_carapace_navigator_cape": {
+      "name_zh": "海龟甲纹防水椰棕编织短披肩",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c4_sk_garment_silver_turquoise_tengri_belt": {
+      "name_zh": "镶绿松石白银火镰蹀躞腰带",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c4_sk_garment_wrestler_studded_zodog_vest": {
+      "name_zh": "那达慕搏克手铜钉皮坎肩配彩绸飘带",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c5_wrd_cloak_bedroll_lantern_ranger_pack_cape": {
+      "name_zh": "捆扎睡袋风灯游侠行囊披风",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c5_wrd_cloak_clasped_wool_shoulder_capelet": {
+      "name_zh": "浮雕胸扣防雨羊毛半身披肩",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c5_wrd_face_brass_half_rim_scholar_spectacles": {
+      "name_zh": "细链黄铜半框学者眼镜",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 178,
+            "overlapCells": 74,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                168,
+                11
+              ],
+              "body": [
+                2,
+                168,
+                11
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 178,
+            "overlapCells": 66,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                167,
+                11
+              ],
+              "body": [
+                2,
+                167,
+                11
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 178,
+            "overlapCells": 66,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -11,
+                168,
+                2
+              ],
+              "body": [
+                -11,
+                168,
+                2
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c5_wrd_face_embroidered_dust_bandana_kerchief": {
+      "name_zh": "刺绣滚边防风护颈面巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_foot_cross_strapped_calfskin_boots": {
+      "name_zh": "多道绑带扣环小牛皮远行靴",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_foot_cuffed_brass_buckle_town_shoes": {
+      "name_zh": "翻口黄铜方扣城镇便靴",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_head_pleated_linen_traveler_hood": {
+      "name_zh": "褶皱垂领亚麻旅人风帽",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_head_plumed_felt_tricorn_hat": {
+      "name_zh": "绒羽铜扣翻边三角毡帽",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4361,
+            "overlapCells": 46,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                174,
+                2
+              ],
+              "body": [
+                11,
+                174,
+                2
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c5_wrd_head_plumed_felt_tricorn_hat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "feather": "secondary_dye"
+      }
+    },
+    "c5_wrd_lower_buckled_knee_riding_breeches": {
+      "name_zh": "皮护膝铜扣羊毛骑行马裤",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_lower_wrapped_puttee_artisan_trousers": {
+      "name_zh": "交叉绑腿多袋工匠耐磨长裤",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_upper_innkeeper_embroidered_apron_vest": {
+      "name_zh": "刺绣滚边酒馆掌柜围裙马甲",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_upper_pauldron_belted_adventurer_doublet": {
+      "name_zh": "叠层皮披肩铜扣冒险短上衣",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_waist_alchemist_vial_scroll_utility_belt": {
+      "name_zh": "斜挂药剂瓶与卷轴筒冒险腰带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c5_wrd_waist_embossed_buckle_brocade_sash": {
+      "name_zh": "錾花大铜扣刺绣织锦腰封",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_mhg_arm_cragback_pauldrons": {
+      "name_zh": "岩蜥肩甲",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_mhg_arm_frosthorn_helm": {
+      "name_zh": "霜角战盔",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5182,
+            "overlapCells": 41,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                165,
+                -9
+              ],
+              "body": [
+                9,
+                165,
+                -9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5182,
+            "overlapCells": 117,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                165,
+                -16
+              ],
+              "body": [
+                -2,
+                165,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 5182,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                162,
+                2
+              ],
+              "body": [
+                11,
+                162,
+                2
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c6_mhg_arm_ironscale_sabatons": {
+      "name_zh": "铁鳞战靴",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c6_mhg_arm_magmacore_heavy_plate": {
+      "name_zh": "熔核重铠",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c6_mhg_arm_prism_greaves": {
+      "name_zh": "晶壳护腿",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c6_mhg_arm_redscale_cuirass": {
+      "name_zh": "赤鳞胸甲",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {}
+    },
+    "c6_mhg_arm_strigibear_plume_cloak": {
+      "name_zh": "枭羽斗篷",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_mhg_arm_thundermane_cape": {
+      "name_zh": "雷鬃披风",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_cloak_ash_wool": {
+      "name_zh": "灰绒斗篷",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_cloak_double_capelet": {
+      "name_zh": "双层肩披",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_cloak_fur_collar_mantle": {
+      "name_zh": "毛领大氅",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_cloak_ironclasp_travel": {
+      "name_zh": "铁扣旅披",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_cloak_oilskin_cape": {
+      "name_zh": "油布披风",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_cloak_short_hunt_cape": {
+      "name_zh": "短款猎披",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_cloak_snowguard_great": {
+      "name_zh": "防风雪氅",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_cloak_starweave_mage": {
+      "name_zh": "星纹法披",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_ear_brass_drop": {
+      "name_zh": "铜扣耳坠",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_ear_cyan_crystal_stud": {
+      "name_zh": "青晶耳钉",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 97,
+            "overlapCells": 11,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -11,
+                164,
+                -3
+              ],
+              "body": [
+                -11,
+                164,
+                -3
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_ear_cyan_crystal_stud.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c6_rc_face_angled_eyepatch": {
+      "name_zh": "斜系眼罩",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 411,
+            "overlapCells": 18,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                169,
+                10
+              ],
+              "body": [
+                6,
+                169,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 411,
+            "overlapCells": 9,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                7,
+                170,
+                9
+              ],
+              "body": [
+                7,
+                170,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 411,
+            "overlapCells": 20,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                172,
+                -14
+              ],
+              "body": [
+                2,
+                172,
+                -14
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 411,
+            "overlapCells": 17,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                170,
+                10
+              ],
+              "body": [
+                6,
+                170,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 411,
+            "overlapCells": 11,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                169,
+                10
+              ],
+              "body": [
+                6,
+                169,
+                10
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_face_angled_eyepatch.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "silk": "secondary_dye"
+      }
+    },
+    "c6_rc_gorget_boiled_leather": {
+      "name_zh": "皮革护领",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_fluffy_curled_bun": {
+      "name_zh": "蓬松卷髻",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_high_ponytail": {
+      "name_zh": "高束马尾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_shoulder_long": {
+      "name_zh": "披肩长发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_sidepart_fringe": {
+      "name_zh": "侧分刘海",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_twin_braids": {
+      "name_zh": "双编麻花",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_wavy_short": {
+      "name_zh": "微卷短发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_wolftail_shag": {
+      "name_zh": "狼尾碎发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hair_woodpin_updo": {
+      "name_zh": "木簪盘发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hat_feathered_hunter": {
+      "name_zh": "插羽猎帽",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_hat_feathered_hunter.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "fur": "primary_dye",
+        "feather": "secondary_dye"
+      }
+    },
+    "c6_rc_hat_widebrim_travel": {
+      "name_zh": "宽檐旅帽",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4768,
+            "overlapCells": 18,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                174,
+                2
+              ],
+              "body": [
+                11,
+                174,
+                2
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_hat_widebrim_travel.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye"
+      }
+    },
+    "c6_rc_hem_pleated_battle_kilt": {
+      "name_zh": "百褶战裙",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hem_slit_robe_skirt": {
+      "name_zh": "开衩袍摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_hem_trimmed_tabard": {
+      "name_zh": "镶边下摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_horn_carved_cuff": {
+      "name_zh": "刻纹角箍",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 615,
+            "overlapCells": 4,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                7,
+                173,
+                9
+              ],
+              "body": [
+                7,
+                173,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 615,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                173,
+                -10
+              ],
+              "body": [
+                8,
+                173,
+                -10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 615,
+            "overlapCells": 14,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                7,
+                173,
+                9
+              ],
+              "body": [
+                7,
+                173,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_horn_carved_cuff.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c6_rc_horn_twin_buckle_trim": {
+      "name_zh": "双扣角饰",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 538,
+            "overlapCells": 20,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                5,
+                164,
+                10
+              ],
+              "body": [
+                5,
+                164,
+                10
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c6_rc_mask_crowbeak_leather": {
+      "name_zh": "鸦喙皮面",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 51,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                168,
+                10
+              ],
+              "body": [
+                6,
+                168,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 25,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                168,
+                10
+              ],
+              "body": [
+                6,
+                168,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 25,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                168,
+                -14
+              ],
+              "body": [
+                2,
+                168,
+                -14
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 37,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                170,
+                10
+              ],
+              "body": [
+                6,
+                170,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 8,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                162,
+                8
+              ],
+              "body": [
+                -9,
+                162,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1145,
+            "overlapCells": 25,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                168,
+                10
+              ],
+              "body": [
+                6,
+                168,
+                10
+              ]
+            }
+          }
+        }
+      }
+    },
+    "c6_rc_mask_half_carved_wood": {
+      "name_zh": "半脸木面",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 565,
+            "overlapCells": 53,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                168,
+                9
+              ],
+              "body": [
+                -9,
+                168,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 565,
+            "overlapCells": 13,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                167,
+                10
+              ],
+              "body": [
+                6,
+                167,
+                10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 565,
+            "overlapCells": 37,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                169,
+                -14
+              ],
+              "body": [
+                2,
+                169,
+                -14
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 565,
+            "overlapCells": 21,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                6,
+                167,
+                10
+              ],
+              "body": [
+                6,
+                167,
+                10
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c6_rc_mask_half_carved_wood.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
+    },
+    "c6_rc_mask_ironmesh_guard": {
+      "name_zh": "铁网护面",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_pack_march_bedroll": {
+      "name_zh": "行军卷包",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_pack_oxhide_rucksack": {
+      "name_zh": "牛皮背囊",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c6_rc_pauldron_hide_mantle": {
+      "name_zh": "兽皮肩甲",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_pauldron_single_iron": {
+      "name_zh": "单侧铁肩",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_scarf_chunky_wool": {
+      "name_zh": "粗毛长巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c6_rc_scarf_plaid_wrap": {
+      "name_zh": "格纹围巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_apex_gear_ashplume_firebird": {
+      "name_zh": "余烬羽披风",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_apex_gear_coralback_seaturtle": {
+      "name_zh": "珊甲护胸铠",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_apex_gear_crystalcluster_blinddrake": {
+      "name_zh": "共鸣晶法袍",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_apex_gear_gloomfungus_scythebug": {
+      "name_zh": "镰虫轻护腿",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_apex_gear_magmacrown_tyrant": {
+      "name_zh": "熔冠重战盔",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 1822,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                174,
+                8
+              ],
+              "body": [
+                8,
+                174,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c7_apex_gear_magmacrown_tyrant.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c7_apex_gear_redsand_frilldrake": {
+      "name_zh": "扇龙隔热氅",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cape_crimson_velvet": {
+      "name_zh": "绯绒长披风",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cape_furtrim_snowfield": {
+      "name_zh": "毛边雪原氅",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cape_goldtassel_ceremonial": {
+      "name_zh": "金穗礼仪氅",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cape_twin_clasp_cavalry": {
+      "name_zh": "双扣骑兵氅",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_cloak_ash_linen": {
+      "name_zh": "灰麻旅斗篷",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cloak_homespun_hunter": {
+      "name_zh": "粗纺猎人披",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cloak_rainproof_oilskin": {
+      "name_zh": "防雨油布披",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_cloak_shadowweave_night": {
+      "name_zh": "暗纹夜行披",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_cloth_hair_braided_silk_plait": {
+      "name_zh": "编发垂丝辫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_choppy_bangs_long": {
+      "name_zh": "碎刘海长发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_high_long_ponytail": {
+      "name_zh": "高束长马尾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_high_swordsman_topknot": {
+      "name_zh": "高挽剑客髻",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_shoulder_twin_braids": {
+      "name_zh": "垂肩双麻花",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_straight_back_long": {
+      "name_zh": "披背直长发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_twin_loop_ear_plaits": {
+      "name_zh": "双环垂耳辫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hair_wavy_flowing_locks": {
+      "name_zh": "微卷长披发",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hem_bias_leather_tasset": {
+      "name_zh": "斜裁皮裙片",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hem_heavy_armor_underskirt": {
+      "name_zh": "重甲衬裙摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hem_pleated_battle_skirt": {
+      "name_zh": "百褶战裙摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hem_traveler_short_kirtle": {
+      "name_zh": "旅人短裙裾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_hem_wrapped_linen_sarong": {
+      "name_zh": "围裹亚麻裙",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_sash_apothecary_sleeve_ties": {
+      "name_zh": "药师绑袖带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_sash_belted_long_streamers": {
+      "name_zh": "束腰长飘带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_sash_draped_blessing_stole": {
+      "name_zh": "披挂祈福带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_sash_knight_shoulder_baldric": {
+      "name_zh": "骑士肩绶带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_sash_twin_waist_ribbons": {
+      "name_zh": "双垂腰绶带",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_scarf_hemp_sandwrap": {
+      "name_zh": "麻布防沙巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_scarf_long_wool": {
+      "name_zh": "羊毛长围巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_scarf_plaid_neckwarmer": {
+      "name_zh": "格纹暖颈巾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_tail_brocade_formal_train": {
+      "name_zh": "织锦长礼裾",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_tail_huntcoat_split_hem": {
+      "name_zh": "猎装分叉摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_cloth_tail_twin_slit_robe": {
+      "name_zh": "双开衩袍摆",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_alch_forager_light_tunic": {
+      "name_zh": "采药轻便衫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_alch_multipocket_robe": {
+      "name_zh": "多袋药师袍",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_alch_splashguard_bib": {
+      "name_zh": "防溅皮围胸",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_cook_cellar_dampcoat": {
+      "name_zh": "酒窖防潮衣",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_wzone_cook_double_button_apron": {
+      "name_zh": "双排扣围裙",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_cook_white_chef_coat": {
+      "name_zh": "白布厨师服",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_farm_felt_shepherd_vest": {
+      "name_zh": "牧羊毛毡背",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_farm_hemp_shirt": {
+      "name_zh": "粗麻农夫衫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_farm_mudguard_puttees": {
+      "name_zh": "防泥绑腿裤",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_farm_straw_sunhat": {
+      "name_zh": "草编遮阳帽",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": true,
+          "status": "native_fit_separated_head_feature"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c7_wzone_farm_straw_sunhat.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
+    },
+    "c7_wzone_fish_boatman_coarse_smock": {
+      "name_zh": "船工粗布衫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_fish_highwaist_waders": {
+      "name_zh": "涉水高腰裤",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_fish_tungoil_slicker": {
+      "name_zh": "桐油渔夫衣",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_wzone_forge_heatguard_shirt": {
+      "name_zh": "隔热护臂衫",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_forge_miner_canvas_suit": {
+      "name_zh": "矿工帆布服",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_forge_oxhide_apron": {
+      "name_zh": "厚牛皮锻裙",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_trade_caravan_windrobe": {
+      "name_zh": "驼队防风袍",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c7_wzone_trade_courier_short_jacket": {
+      "name_zh": "驿卒短夹克",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_trade_multibutton_clerk_vest": {
+      "name_zh": "多扣账房衣",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c7_wzone_trade_silk_collar_coat": {
+      "name_zh": "丝领行商褂",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c8_end_gear_abyssjaw_lanternwhale": {
+      "name_zh": "渊光长披风",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c8_end_gear_embermane_flamelion": {
+      "name_zh": "烬鬃重胸铠",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c8_end_gear_galewing_dunefish": {
+      "name_zh": "飓翼轻护腿",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c8_end_gear_obsidian_magmaape": {
+      "name_zh": "黑曜重战衣",
+      "cultures": [],
+      "pairs": {}
+    },
+    "c8_end_gear_rimefeather_nightstrigid": {
+      "name_zh": "霜羽潜行氅",
+      "cultures": [],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c8_end_gear_starfall_prismdrake": {
+      "name_zh": "星晶重战盔",
+      "cultures": [],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4761,
+            "overlapCells": 14,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                11,
+                166,
+                2
+              ],
+              "body": [
+                11,
+                166,
+                2
+              ]
+            }
+          }
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4761,
+            "overlapCells": 8,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                166,
+                8
+              ],
+              "body": [
+                9,
+                166,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4761,
+            "overlapCells": 31,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -2,
+                169,
+                -16
+              ],
+              "body": [
+                -2,
+                169,
+                -16
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4761,
+            "overlapCells": 10,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                166,
+                8
+              ],
+              "body": [
+                9,
+                166,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 4761,
+            "overlapCells": 77,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                166,
+                -11
+              ],
+              "body": [
+                -9,
+                166,
+                -11
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c8_end_gear_starfall_prismdrake.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c9_sig_cape_captain_scarlet_broadcloth": {
+      "name_zh": "船长红呢氅",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c9_sig_cape_frostwolf_boneplume": {
+      "name_zh": "霜狼骨羽氅",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c9_sig_cape_goldthread_star": {
+      "name_zh": "金线星长氅",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c9_sig_cloak_copperanvil_scales": {
+      "name_zh": "赤砧铜鳞披",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c9_sig_cloak_deepcrystal_explorer": {
+      "name_zh": "幽晶探险氅",
+      "cultures": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_cloak_silvermoon_feather": {
+      "name_zh": "银月白羽帔",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
+    },
+    "c9_sig_crown_whitebirch_silverleaf": {
+      "name_zh": "白桦银叶冠",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 468,
+            "overlapCells": 9,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                10,
+                175,
+                8
+              ],
+              "body": [
+                10,
+                175,
+                8
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c9_sig_crown_whitebirch_silverleaf.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c9_sig_face_copperanvil_visor_crest": {
+      "name_zh": "铜砧护目冠",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 456,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                169,
+                9
+              ],
+              "body": [
+                8,
+                169,
+                9
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 456,
+            "overlapCells": 16,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                2,
+                171,
+                -15
+              ],
+              "body": [
+                2,
+                171,
+                -15
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 456,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                171,
+                8
+              ],
+              "body": [
+                8,
+                171,
+                8
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c9_sig_face_copperanvil_visor_crest.json",
+      "bind_bone": "head",
+      "dye_channels": {}
+    },
+    "c9_sig_hat_dawncrest_gilded_shako": {
+      "name_zh": "圣冠金礼帽",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c9_sig_hat_dawncrest_gilded_shako.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "feather": "secondary_dye"
+      }
+    },
+    "c9_sig_hat_frostgate_antler_cap": {
+      "name_zh": "霜关角皮冠",
+      "cultures": [
+        "marches_ironthorn"
+      ],
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 3508,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                173,
+                -10
+              ],
+              "body": [
+                8,
+                173,
+                -10
+              ]
+            }
+          }
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 3508,
+            "overlapCells": 1,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                0,
+                173,
+                -15
+              ],
+              "body": [
+                0,
+                173,
+                -15
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 3508,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                8,
+                173,
+                8
+              ],
+              "body": [
+                8,
+                173,
+                8
+              ]
+            }
+          }
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 3508,
+            "overlapCells": 66,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -9,
+                173,
+                8
+              ],
+              "body": [
+                -9,
+                173,
+                8
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c9_sig_hat_frostgate_antler_cap.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fur": "primary_dye",
+        "fabric": "primary_dye"
+      }
+    },
+    "c9_sig_lower_forestweave_shimmer_skirt": {
+      "name_zh": "林织流光裙",
+      "cultures": [
+        "concord_emerald_bough"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_lower_wavecrest_pleated_skirt": {
+      "name_zh": "浪纹百褶裙",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_scarf_starlight_longwrap": {
+      "name_zh": "星辉长围巾",
+      "cultures": [
+        "neutral_astral_monastic_order"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_shawl_moondew_velvet": {
+      "name_zh": "月露绒披肩",
+      "cultures": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_upper_dawncrest_regalia": {
+      "name_zh": "圣冠绣礼衣",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_upper_frontier_fur_huntcoat": {
+      "name_zh": "边塞毛猎装",
+      "cultures": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_upper_goldbuckle_forgemaster_robe": {
+      "name_zh": "金扣锻师袍",
+      "cultures": [
+        "commonwealth_copperanvil"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_upper_syndicate_tailcoat": {
+      "name_zh": "商会燕尾服",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_waist_compass_utility_sash": {
+      "name_zh": "罗盘腰挂带",
+      "cultures": [
+        "kingdom_greyharbor_south"
+      ],
+      "pairs": {}
+    },
+    "c9_sig_waist_medal_honor_sash": {
+      "name_zh": "勋章礼绶带",
+      "cultures": [
+        "kingdom_morningstar"
+      ],
+      "pairs": {}
+    }
+  },
+  "mutually_exclusive": {
+    "c11_mhg_sulfurox_bighorn_warcrown": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_ear_cyan_crystal_stud",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wda_hlf_gardener_straw_hat": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wda_hum_newsboy_soft_cap": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wdb_clifferry_astrolabe_crest": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wdb_drow_gloamcrystal_shadehat": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wdb_lizardfolk_plumevine_hunthat": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_ear_cyan_crystal_stud",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c2_ward_hat_astral_starlight_circlet": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c2_ward_hat_greyharbor_admiral_tricorn": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c2_ward_hat_morningstar_plumed_beret": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c3_ca_garment_miner_lantern_brass_helm": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c3_eb_garment_antler_blossom_diadem": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_ear_cyan_crystal_stud",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c3_ms_garment_griffin_coronet_circlet": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c3_pi_garment_sea_hawk_feather_headband": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_ear_cyan_crystal_stud",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c4_cw_garment_flip_loupe_artificer_monocle": [
+      "c4_gh_garment_plumed_cocked_bicorne_hat",
+      "c5_wrd_head_plumed_felt_tricorn_hat",
+      "c6_rc_hat_feathered_hunter",
+      "c6_rc_hat_widebrim_travel",
+      "c7_apex_gear_magmacrown_tyrant",
+      "c7_wzone_farm_straw_sunhat",
+      "c8_end_gear_starfall_prismdrake",
+      "c9_sig_crown_whitebirch_silverleaf",
+      "c9_sig_hat_dawncrest_gilded_shako",
+      "c9_sig_hat_frostgate_antler_cap"
+    ],
+    "c4_gh_garment_plumed_cocked_bicorne_hat": [
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c4_mf_garment_veiled_bamboo_apothecary_hat": [
+      "c6_rc_horn_carved_cuff",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c5_wrd_head_plumed_felt_tricorn_hat": [
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c6_rc_ear_cyan_crystal_stud": [
+      "c8_end_gear_starfall_prismdrake",
+      "c9_sig_hat_frostgate_antler_cap"
+    ],
+    "c6_rc_face_angled_eyepatch": [
+      "c6_rc_hat_widebrim_travel",
+      "c7_apex_gear_magmacrown_tyrant",
+      "c8_end_gear_starfall_prismdrake",
+      "c9_sig_crown_whitebirch_silverleaf",
+      "c9_sig_hat_dawncrest_gilded_shako",
+      "c9_sig_hat_frostgate_antler_cap"
+    ],
+    "c6_rc_hat_feathered_hunter": [
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c6_rc_hat_widebrim_travel": [
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c6_rc_horn_carved_cuff": [
+      "c7_apex_gear_magmacrown_tyrant",
+      "c7_wzone_farm_straw_sunhat",
+      "c8_end_gear_starfall_prismdrake",
+      "c9_sig_crown_whitebirch_silverleaf",
+      "c9_sig_hat_dawncrest_gilded_shako",
+      "c9_sig_hat_frostgate_antler_cap"
+    ],
+    "c6_rc_mask_half_carved_wood": [
+      "c7_apex_gear_magmacrown_tyrant",
+      "c7_wzone_farm_straw_sunhat",
+      "c8_end_gear_starfall_prismdrake",
+      "c9_sig_crown_whitebirch_silverleaf",
+      "c9_sig_hat_dawncrest_gilded_shako",
+      "c9_sig_hat_frostgate_antler_cap"
+    ],
+    "c7_apex_gear_magmacrown_tyrant": [
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c7_wzone_farm_straw_sunhat": [
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c8_end_gear_starfall_prismdrake": [
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c9_sig_crown_whitebirch_silverleaf": [
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c9_sig_face_copperanvil_visor_crest": [
+      "c9_sig_hat_dawncrest_gilded_shako",
+      "c9_sig_hat_frostgate_antler_cap"
+    ]
+  }
+}

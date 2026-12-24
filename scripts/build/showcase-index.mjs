@@ -32,8 +32,11 @@ import {
   PREVIEW_CAPABILITY_SCHEMA_VERSION,
   classifyEntryCapabilities,
 } from '../../src/dev/showcase/PreviewCapabilities.js';
+import { galleryQualityExclusions } from '../../src/dev/showcase/ShowcaseWorldTags.js';
 import { extractPackIndexRecord } from './showcase-index-worker.mjs';
 import { collectPackQualityIndex } from '../engineering/check-asset-quality-regression.mjs';
+import { readQualityFindings } from '../export/world-bake/routes.mjs';
+import { auditGalleryWorldTags, readGalleryWorldTags, WORLD_TAGS_PATH } from './gallery-world-tags.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -308,7 +311,9 @@ async function runWorkerPool(jobs, { workerCount, probeLegacy }) {
  * Encode extracted per-pack descriptors into a compact, deterministic JSON
  * structure with interned `domains`, `categories`, and `tags` lookup tables.
  */
-export function encodeCatalogIndex(packRecords, { probed = true, nonStandardIds = null } = {}) {
+export function encodeCatalogIndex(packRecords, {
+  probed = true, nonStandardIds = null, worldTagsById = null, allowWorldTagSubset = false,
+} = {}) {
   const domains = [];
   const domainIdxByName = new Map();
   const categories = [];
@@ -317,6 +322,13 @@ export function encodeCatalogIndex(packRecords, { probed = true, nonStandardIds 
   const tagIdxByName = new Map();
   const systems = [];
   const sysIdxByName = new Map();
+  const worldTags = [];
+  const worldTagIdxByJson = new Map();
+  const worldTagAudit = worldTagsById && auditGalleryWorldTags(
+    packRecords.flatMap(pack => (pack.entries || []).map(entry => entry.id)),
+    worldTagsById,
+    { allowSubset: allowWorldTagSubset },
+  );
 
   const intern = (list, map, value) => {
     const key = String(value || '');
@@ -376,9 +388,18 @@ export function encodeCatalogIndex(packRecords, { probed = true, nonStandardIds 
       const tagIds = Array.isArray(row.tags) && row.tags.length > 0
         ? row.tags.map((t) => intern(tags, tagIdxByName, t)).filter((idx) => idx >= 0)
         : 0;
-      // Omit trailing empty tagIds and absent replacementSystem to keep JSON compact.
       const tuple = [pIdx, row.id, row.name || '', row.nameEn || '', catIdx, tier, flags];
-      if (tagIds !== 0 || sysIdx >= 0) {
+      if (worldTagsById) {
+        const worldTag = worldTagsById.get(row.id);
+        const worldTagJson = JSON.stringify(worldTag);
+        let worldTagIdx = worldTagIdxByJson.get(worldTagJson);
+        if (worldTagIdx === undefined) {
+          worldTagIdx = worldTags.length;
+          worldTagIdxByJson.set(worldTagJson, worldTagIdx);
+          worldTags.push(worldTag);
+        }
+        tuple.push(tagIds, sysIdx, worldTagIdx);
+      } else if (tagIds !== 0 || sysIdx >= 0) {
         tuple.push(tagIds !== 0 ? tagIds : 0);
         if (sysIdx >= 0) tuple.push(sysIdx);
       }
@@ -407,6 +428,10 @@ export function encodeCatalogIndex(packRecords, { probed = true, nonStandardIds 
     packs,
     entries,
   };
+  if (worldTagAudit) {
+    payload.worldTags = worldTags;
+    payload.worldTagAudit = worldTagAudit;
+  }
   if (nonStandard.length > 0) {
     payload.nonStandard = nonStandard;
   }
@@ -443,6 +468,7 @@ export async function buildCatalogIndex({
 } = {}) {
   const startedAt = performance.now();
   const absRoot = path.resolve(root);
+  const worldTagsById = readGalleryWorldTags(absRoot);
   const manifestPath = path.join(absRoot, 'src/content/packs/manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const baseUrl = pathToFileURL(path.join(absRoot, 'src/content/packs/PackRegistry.js')).href;
@@ -532,9 +558,13 @@ export async function buildCatalogIndex({
   const qualityIndex = collectPackQualityIndex(absRoot, {
     onlyPackIds: onlyPack ? new Set([onlyPack]) : null,
   });
+  const worldQualityIds = readQualityFindings(path.join(absRoot, 'data/asset_standards/quality_findings.v1.json')).keys();
+  const nonStandardIds = galleryQualityExclusions(worldTagsById, [...qualityIndex.nonStandardIds, ...worldQualityIds]);
   const encoded = encodeCatalogIndex(resolvedPacks, {
     probed: probeLegacy,
-    nonStandardIds: qualityIndex.nonStandardIds,
+    nonStandardIds,
+    worldTagsById,
+    allowWorldTagSubset: Boolean(onlyPack),
   });
   const durationMs = Math.round(performance.now() - startedAt);
   return {
@@ -821,10 +851,12 @@ export function showcaseIndexesPlugin(options = {}) {
         }
       }
 
+      const { reviewed, pending } = catalog.payload.worldTagAudit;
       console.log(
         `[showcase-index] catalog ${catalog.stats.packCount} packs / ${catalog.stats.entryCount} entries ` +
           `(${(Buffer.byteLength(catalog.json, 'utf8') / 1024).toFixed(1)} KB, hash ${catalog.hash}, ` +
-          `cache ${catalog.cacheHits} hit / ${catalog.cacheMisses} miss, ${catalog.durationMs} ms)`
+          `cache ${catalog.cacheHits} hit / ${catalog.cacheMisses} miss, ${catalog.durationMs} ms, ` +
+          `world tags ${reviewed} reviewed / ${pending} pending)`
       );
     },
     configureServer(server) {
@@ -835,6 +867,8 @@ export function showcaseIndexesPlugin(options = {}) {
           posix.endsWith('/src/dev/showcase/PreviewCapabilities.js') ||
           posix.endsWith('/src/core/asset_runtime/WorldAssetPolicy.js') ||
           posix.endsWith('/src/domain/dining/ThermalStatus.js') ||
+          posix.endsWith(`/${WORLD_TAGS_PATH}`) ||
+          posix.endsWith('/data/asset_standards/quality_findings.v1.json') ||
           posix.endsWith('/scripts/engineering/check-asset-quality-regression.mjs')
         ) {
           devCatalogPromise = null;

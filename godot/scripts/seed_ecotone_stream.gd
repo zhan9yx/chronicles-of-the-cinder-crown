@@ -2,13 +2,9 @@ extends RefCounted
 
 const Layout = preload("res://scripts/seed_ecotone_layout.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
-const HABITAT_PATH := "res://data/round4_habitat.json"
+const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 const ENTER_M := [460.0, 155.0]
 const LEAVE_M := [548.0, 220.0]
-const LAYERS := [["wonder", "orchard", "tree", "rock"], ["hedge", "shrub", "flower", "ground"]]
-const ROLE_SALTS := {"wonder": 100, "orchard": 123, "tree": 146, "rock": 169,
-	"hedge": 192, "shrub": 215, "flower": 238, "ground": 261}
-const SPECIES_PER_CELL := {"tree": 3, "rock": 2, "shrub": 3, "flower": 2, "ground": 3}
 const TIER_LODS := {"low": 2, "medium": 1, "high": 0, "ultra": 0}
 const MAX_PROBES_PER_STEP := 48
 
@@ -18,7 +14,9 @@ var _hydrator: RefCounted
 var _outside: Callable
 var _blocked: Callable
 var _layout := Layout.new()
-var _pools: Dictionary = {}
+var _asset_pool: WorldPool
+var _world_seed: int
+var _groups: Array = [[], []]
 var _parts: Dictionary = {}
 var _patches: Dictionary = {}
 var _queue: Array[Vector3i] = []
@@ -32,15 +30,17 @@ var _missing: Dictionary = {}
 
 func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCounted,
 		ground: Callable, outside: Callable, blocked: Callable, climate: Callable,
-		plantings: Array[Dictionary], round5: Dictionary = {}) -> void:
+		plantings: Array[Dictionary], pool: WorldPool = null) -> void:
 	clear()
 	_host = host
 	_hydrator = hydrator
+	_asset_pool = pool if pool != null else WorldPool.shared()
+	_world_seed = seed_value
 	_outside = outside
 	_blocked = blocked
 	_layout.configure(atlas, seed_value, climate if climate.is_valid() else ground)
 	_parts.clear()
-	_pools.clear()
+	_groups = [[], []]
 	_plantings.clear()
 	_missing.clear()
 	_towns.clear()
@@ -53,58 +53,106 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 		if not _plantings.has(key):
 			_plantings[key] = []
 		_plantings[key].append(planting)
-	if FileAccess.file_exists(HABITAT_PATH):
-		_read_palette(JSON.parse_string(FileAccess.get_file_as_string(HABITAT_PATH)), round5)
-	_read_palette({"schemaVersion": 1, "entries": round5.values()})
-	for pool: Array in _pools.values():
-		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
+	_read_world_pool()
 
 
-func _read_palette(data: Variant, replaced: Dictionary = {}) -> void:
-	if not data is Dictionary or data.get("schemaVersion") != 1:
+func _read_world_pool() -> void:
+	if _hydrator == null or not _hydrator.has_method("get_formal_asset_metadata"):
 		return
-	for raw: Dictionary in data.get("entries", []):
-		var id := str(raw.get("id", ""))
-		var size: Array = raw.get("boundsM", [])
-		var authored_scale := float(raw.get("scale", 1.0))
-		if id.is_empty() or replaced.has(id) or size.size() != 3 or not is_finite(authored_scale) or authored_scale <= 0.0:
-			continue
-		var bounds := Vector3(size[0], size[1], size[2])
-		if not bounds.is_finite() or bounds.x <= 0.0 or bounds.y <= 0.0 or bounds.z <= 0.0:
-			continue
-		var codes := PackedInt32Array()
-		for biome: String in raw.get("biomes", []):
-			var code := Layout.BIOMES.find(biome)
-			if code >= 0:
-				codes.append(code)
-		if codes.is_empty():
-			continue
-		var round5: bool = raw.get("round5", false)
-		var role := str(raw.get("cultivation", raw.get("role", "")))
-		if not round5 and raw.get("category") == "biome_wonder" and raw.get("habitat") != "canopy":
-			role = "wonder"
-		if not role in LAYERS[0] and not role in LAYERS[1]:
-			continue
-		if _hydrator.has_method("get_registry_entry"):
-			var descriptor: Dictionary = _hydrator.call("get_registry_entry", id)
-			if descriptor.get("worldBakeRoute", "world_glb") != "world_glb":
+	var groups := {}
+	# These three query routes consume the current dry support and batching
+	# contracts. Road, water, stamps and macro generators use other consumers.
+	for route: Array in [["flora", "ecology_cluster"], ["biome_wonder", "ecology_cluster"],
+			["biome_wonder", "embedded_landmark"]]:
+		var query := {"category": route[0], "mode": route[1], "surface": "ground", "alignment": "upright"}
+		for row: Dictionary in _asset_pool.query_candidates(query):
+			var entry := _mesh_entry(row)
+			if entry.is_empty():
 				continue
-		if not _hydrator.has_method("has_formal_asset") or not _hydrator.call("has_formal_asset", id):
-			_missing[id] = true
-			continue
-		var min_y := float(raw.get("minY", 0.0))
-		if not is_finite(min_y):
-			continue
-		if not _pools.has(role):
-			_pools[role] = []
-		var footprint := Vector2(bounds.x, bounds.z)
-		_pools[role].append({"id": id, "scale": authored_scale, "size": bounds, "min_y": min_y,
-			"codes": codes, "category": raw.category, "lod_vertices": raw.get("lodVertices", []),
-			"round5": round5, "rect": raw.get("rect", Rect2(-footprint * 0.5, footprint))})
+			var tags: Dictionary = row.world
+			if "wilderness" in tags.zones or "universal" in tags.zones:
+				_add_group_entry(groups, query, tags, entry, "wilderness", "")
+			if route[1] == "ecology_cluster" and "rural_outskirts" in tags.zones:
+				match tags.role:
+					"tree":
+						_add_group_entry(groups, query, tags, entry, "rural_outskirts", "orchard")
+					"shrub":
+						_add_group_entry(groups, query, tags, entry, "rural_outskirts", "hedge")
+	var keys := groups.keys()
+	keys.sort()
+	for key: String in keys:
+		var group: Dictionary = groups[key]
+		_groups[group.layer].append(group)
+
+
+func _mesh_entry(row: Dictionary) -> Dictionary:
+	var id: String = row.assetId
+	var meta: Dictionary = _hydrator.call("get_formal_asset_metadata", id)
+	var rejection := _asset_pool.bake_rejection(row, meta)
+	if not rejection.is_empty():
+		_missing[id] = rejection
+		return {}
+	# The generic exporter may keep a single mesh to meet a file size cap.
+	# Its sidecar still lists all candidate LODs, not just the resident one.
+	if meta.get("lodDowngradeReason"):
+		_missing[id] = "incomplete_streaming_lods"
+		return {}
+	var min_bound: Dictionary = meta.get("bounds", {}).get("min", {})
+	var max_bound: Dictionary = meta.get("bounds", {}).get("max", {})
+	if not min_bound.has_all(["x", "y", "z"]) or not max_bound.has_all(["x", "z"]):
+		_missing[id] = "missing_support_bounds"
+		return {}
+	var min_y := float(min_bound.y)
+	var rect := Rect2(Vector2(float(min_bound.x), float(min_bound.z)),
+		Vector2(float(max_bound.x) - float(min_bound.x), float(max_bound.z) - float(min_bound.z)))
+	if (not is_finite(min_y) or not rect.position.is_finite() or not rect.size.is_finite()
+			or rect.size.x <= 0.0 or rect.size.y <= 0.0):
+		_missing[id] = "invalid_support_bounds"
+		return {}
+	var size := Vector3(row.boundsM[0], row.boundsM[1], row.boundsM[2])
+	var lod_vertices := [0, 0, 0]
+	for lod: Dictionary in meta.get("lods", []):
+		var index := ["LOD0", "LOD1", "LOD2"].find(lod.get("name", ""))
+		if index >= 0:
+			lod_vertices[index] = int(lod.get("vertexCount", 0))
+	return {"id": id, "category": row.category, "min_y": min_y, "size": size,
+		"rect": rect, "lod_vertices": lod_vertices}
+
+
+func _add_group_entry(groups: Dictionary, query: Dictionary, tags: Dictionary,
+		entry: Dictionary, zone: String, cultivated: String) -> void:
+	var placement: Dictionary = tags.placement
+	var landmark: bool = query.mode == "embedded_landmark"
+	var tall: bool = entry.size.y >= 2.5
+	var layer := 0 if landmark or tall or cultivated == "orchard" else 1
+	if cultivated == "hedge":
+		layer = 1
+	var spacing := float(placement.minSpacingM) if placement.minSpacingM != null else 0.0
+	var step := Layout.grid_step(entry.size, spacing)
+	var key := "%s/%s/%s/%s/%d/%d" % [query.category, query.mode, tags.role, cultivated, layer, step]
+	if not groups.has(key):
+		var filters := query.duplicate()
+		filters.merge({"role": tags.role, "zone": zone})
+		groups[key] = {"key": key, "query": filters, "layer": layer, "step": step,
+			"landmark": landmark, "cultivated": cultivated, "role": tags.role,
+			"salt": key.hash() & 0x7fffffff, "entries": {}, "biomes": {}}
+	var group: Dictionary = groups[key]
+	var candidate := entry.duplicate()
+	var default_slope := 25.0 if not cultivated.is_empty() else (39.0 if layer == 0 else 35.0)
+	candidate.max_slope = minf(default_slope, float(placement.slopeMaxDeg)) if placement.slopeMaxDeg != null else default_slope
+	candidate.spacing = spacing
+	candidate.rooted = tags.integration.baseProfile == "root"
+	group.entries[entry.id] = candidate
+	for biome: String in tags.biomes:
+		if not group.biomes.has(biome):
+			group.biomes[biome] = PackedStringArray()
+		var ids: PackedStringArray = group.biomes[biome]
+		ids.append(entry.id)
+		group.biomes[biome] = ids
 
 
 func enabled() -> bool:
-	return _hydrator != null and not _pools.is_empty()
+	return not _groups[0].is_empty() or not _groups[1].is_empty()
 
 
 func clear() -> void:
@@ -157,9 +205,9 @@ func update(focus: Vector2, tier: String, revision: int) -> void:
 	var reach := ceili(ENTER_M[0] / Layout.CELL_M)
 	for y in range(origin.y - reach, origin.y + reach + 1):
 		for x in range(origin.x - reach, origin.x + reach + 1):
-			for layer in LAYERS.size():
+			for layer in _groups.size():
 				var key := Vector3i(x, y, layer)
-				if not _patches.has(key) and _patch_distance(key) <= ENTER_M[layer]:
+				if not _groups[layer].is_empty() and not _patches.has(key) and _patch_distance(key) <= ENTER_M[layer]:
 					_new_patch(key)
 	_queue.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
 		# Frame the near settlement first, then fill sparse distant silhouettes.
@@ -183,11 +231,11 @@ func _new_patch(key: Vector3i) -> void:
 	holder.name = "Patch_%d_%d_%d" % [key.x, key.y, key.z]
 	holder.position = Vector3(key.x * Layout.CELL_M, 0.0, key.y * Layout.CELL_M)
 	_root.add_child(holder)
-	var role_lists: Array = LAYERS[key.z]
 	var origin := Vector2(key.x, key.y) * Layout.CELL_M
 	_patches[key] = {"root": holder, "origin": origin,
-		"roles": role_lists, "role_index": 0, "index": 0, "rows": {}, "build_ids": [],
-		"batches": {}, "taken": {}, "palettes": {}, "refresh": {}, "planned": false, "waiting_support": false}
+		"groups": _groups[key.z], "group_index": 0, "index": 0, "rows": {}, "build_ids": [],
+		"batches": {}, "taken": {}, "max_spacing": 0.0, "palettes": {}, "refresh": {},
+		"planned": false, "waiting_support": false}
 	_queue.append(key)
 
 
@@ -203,7 +251,7 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 	if not patch.planned:
 		patch.waiting_support = false
 		for i in MAX_PROBES_PER_STEP:
-			if patch.role_index == patch.roles.size():
+			if patch.group_index == patch.groups.size():
 				patch.planned = true
 				patch.build_ids = patch.rows.keys()
 				patch.build_ids.sort()
@@ -212,18 +260,19 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 			if patch.waiting_support or Time.get_ticks_usec() >= deadline_usec:
 				return
 	if not patch.build_ids.is_empty():
-		var id: String = patch.build_ids.back()
+		var key_id: String = patch.build_ids.back()
+		var batch: Dictionary = patch.rows[key_id]
+		var id: String = batch.entry.id
 		if not allow_blocking and not _parts.has(id) and _hydrator.has_method("prepare_visual_asset") \
 				and not bool(_hydrator.call("prepare_visual_asset", id)):
 			return
 		patch.build_ids.pop_back()
-		var batch: Dictionary = patch.rows[id]
 		batch.poses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
 		batch.nodes = []
 		batch.lod = -1
 		batch.visible_count = -1
-		patch.batches[id] = batch
-		_set_batch_view(patch, id, _patch_distance(key))
+		patch.batches[key_id] = batch
+		_set_batch_view(patch, key_id, _patch_distance(key))
 		return
 	if not patch.refresh.is_empty():
 		var id: String = patch.refresh.keys()[0]
@@ -238,44 +287,40 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 
 
 func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> void:
-	var role: String = patch.roles[patch.role_index]
-	var pool: Array = _pools.get(role, [])
+	var group: Dictionary = patch.groups[patch.group_index]
 	var plantings: Array = _plantings.get(key, [])
 	var cell := Vector2i(key.x, key.y)
 	var point := Vector2.ZERO
-	var cultivated := role == "orchard" or role == "hedge"
-	var salt: int = ROLE_SALTS[role]
-	if SPECIES_PER_CELL.has(role):
-		if not patch.palettes.has(role):
-			patch.palettes[role] = _layout.cell_palette(pool, cell, salt + 500, SPECIES_PER_CELL[role])
-		pool = patch.palettes[role]
+	var cultivated: bool = not str(group.cultivated).is_empty()
+	var landmark: bool = group.landmark
+	var salt: int = group.salt
 	if cultivated:
-		if patch.index >= plantings.size() or pool.is_empty():
-			patch.index = 0
-			patch.role_index += 1
+		if patch.index >= plantings.size():
+			_advance_group(patch)
+			return
+		if plantings[patch.index].role != group.cultivated:
+			patch.index += 1
 			return
 		point = plantings[patch.index].point
-	elif role == "wonder":
+	elif landmark:
 		# Each two-by-two cell square has one candidate knoll. Local retries
 		# find a bearing surface without creating clusters at stream boundaries.
 		var district := Vector2i((Vector2(cell) / 2.0).floor())
 		var winner := district * 2 + Vector2i(
 			int(_layout.unit(district.x, district.y, 191) * 2.0),
 			int(_layout.unit(district.x, district.y, 192) * 2.0))
-		if cell != winner or pool.is_empty() or patch.index >= 6 or patch.rows.size() > 0:
-			patch.index = 0
-			patch.role_index += 1
+		if cell != winner or patch.index >= 6:
+			_advance_group(patch)
 			return
 		point = patch.origin + Vector2.ONE * 20.0 + Vector2(
 			_layout.unit(cell.x, cell.y, salt + patch.index * 3),
 			_layout.unit(cell.x, cell.y, salt + patch.index * 3 + 1)) * (Layout.CELL_M - 40.0)
 	else:
-		var step_m: int = Layout.SPACING[role]
+		var step_m: int = group.step
 		@warning_ignore("integer_division")
 		var dim := Layout.CELL_M / step_m
-		if patch.index >= dim * dim or pool.is_empty():
-			patch.index = 0
-			patch.role_index += 1
+		if patch.index >= dim * dim:
+			_advance_group(patch)
 			return
 		point = _layout.point_in_cell(cell, step_m, patch.index, salt)
 	patch.index += 1
@@ -283,23 +328,21 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 		return
 	var grid := Vector2i((point * 4.0).floor())
 	var weights := _layout.weights_at(point)
-	if not cultivated and role != "wonder":
+	if not cultivated and not landmark:
 		var town_distance := INF
-		if role in ["tree", "shrub"]:
+		if key.z == 0:
 			for town: Vector2 in _towns:
 				town_distance = minf(town_distance, town.distance_to(point))
-		var density := _layout.density(point, role, weights, town_distance)
+		var density := _layout.density(point, key.z == 0, weights, town_distance)
 		if _layout.unit(grid.x, grid.y, salt + 2) > density:
 			return
-	var entry := _layout.pick(pool, weights, _layout.unit(grid.x, grid.y, salt + 3))
+	var biome := _asset_pool.canonical_biome(_layout.biome_at(weights, _layout.unit(grid.x, grid.y, salt + 3)))
+	var entry := _pick_entry(group, patch, point, biome)
 	if entry.is_empty():
 		return
-	var scale_m: float = entry.scale * lerpf(0.82, 1.18, _layout.unit(grid.x, grid.y, salt + 4))
-	var radius: float = maxf(entry.size.x, entry.size.z) * scale_m * 0.38
-	var yaw := TAU * _layout.unit(grid.x, grid.y, salt + 5)
 	var rect: Rect2 = entry.rect
-	if role in ["wonder", "rock"]:
-		radius = rect.position.abs().max(rect.end.abs()).length() * scale_m
+	var radius := rect.position.abs().max(rect.end.abs()).length()
+	var yaw := TAU * _layout.unit(grid.x, grid.y, salt + 5)
 	var blocked: int = _blocked.call(point, radius, cultivated, sample_ground)
 	if blocked < 0:
 		patch.index -= 1
@@ -307,7 +350,7 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 		return
 	if blocked > 0:
 		return
-	var spacing := radius * (0.85 if role == "tree" or role == "orchard" else 0.60)
+	var spacing := maxf(radius * (0.85 if key.z == 0 else 0.60), entry.spacing * 0.5)
 	if _too_close(patch, point, spacing):
 		return
 	var g: Dictionary = sample_ground.call(point.x, point.y)
@@ -315,15 +358,15 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 		patch.index -= 1
 		patch.waiting_support = true
 		return
-	var max_slope := 25.0 if cultivated else (39.0 if role in ["wonder", "rock", "tree"] else 35.0)
+	var max_slope: float = entry.max_slope
 	if not Plan.dry_site(g, max_slope, 0.06):
 		return
 	var height := float(g.height_m)
-	if role in ["wonder", "rock"]:
+	if landmark:
 		var lowest := height
 		var highest := height
 		for uv: Vector2 in [Vector2(0.22, 0.22), Vector2(0.22, 0.78), Vector2(0.78, 0.22), Vector2(0.78, 0.78)]:
-			var p: Vector2 = point + ((rect.position + uv * rect.size) * scale_m).rotated(-yaw)
+			var p: Vector2 = point + (rect.position + uv * rect.size).rotated(-yaw)
 			var foot: Dictionary = sample_ground.call(p.x, p.y)
 			if foot.get("pending", false):
 				patch.index -= 1
@@ -333,29 +376,59 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 				return
 			lowest = minf(lowest, float(foot.height_m))
 			highest = maxf(highest, float(foot.height_m))
-		if highest - lowest > entry.size.y * scale_m * 0.30:
+		if highest - lowest > entry.size.y * 0.30:
 			return
 		height = lowest
-	else:
+	elif entry.rooted:
 		# Sink the root flare on hills. The trunk stays vertical and the
 		# root base meets the same support surface as the player.
 		height -= clampf(tan(deg_to_rad(g.slope_deg)) * radius * 0.12, 0.0, 0.11)
 	var xz: Vector2 = point - patch.origin
-	var pose := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_m),
-		Vector3(xz.x, height - entry.min_y * scale_m, xz.y))
-	if not patch.rows.has(entry.id):
-		patch.rows[entry.id] = {"entry": entry, "role": role, "poses": []}
-	patch.rows[entry.id].poses.append({"pose": pose, "rank": _layout.unit(grid.x, grid.y, salt + 6)})
+	var pose := Transform3D(Basis(Vector3.UP, yaw), Vector3(xz.x, height - entry.min_y, xz.y))
+	var key_id := "%s/%s" % [entry.id, group.cultivated]
+	if not patch.rows.has(key_id):
+		patch.rows[key_id] = {"entry": entry, "role": group.cultivated if cultivated else group.role,
+			"landmark": landmark, "cultivated": cultivated, "layer": key.z, "poses": []}
+	patch.rows[key_id].poses.append({"pose": pose, "rank": _layout.unit(grid.x, grid.y, salt + 6)})
 	var bin := Vector2i((point / 8.0).floor())
 	if not patch.taken.has(bin):
 		patch.taken[bin] = []
 	patch.taken[bin].append(Vector3(point.x, point.y, spacing))
+	patch.max_spacing = maxf(patch.max_spacing, spacing)
+	if landmark:
+		_advance_group(patch)
+
+
+func _advance_group(patch: Dictionary) -> void:
+	patch.index = 0
+	patch.group_index += 1
+
+
+func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String) -> Dictionary:
+	var local := Vector2i((point / Layout.CLIMATE_STEP_M).floor())
+	var key := "%s/%d/%d/%s" % [group.key, local.x, local.y, biome]
+	if not patch.palettes.has(key):
+		var ids: PackedStringArray = group.biomes.get(biome, PackedStringArray())
+		if biome != "universal":
+			ids = ids.duplicate()
+			ids.append_array(group.biomes.get("universal", PackedStringArray()))
+		if ids.is_empty():
+			patch.palettes[key] = {}
+		else:
+			var query: Dictionary = group.query.duplicate()
+			query.candidate_ids = ids
+			if not biome.is_empty():
+				query.preferred_biome = biome
+			var selected := _asset_pool.select_candidate(query, _world_seed, "ecotone/" + key)
+			patch.palettes[key] = group.entries.get(selected.get("assetId", ""), {})
+	return patch.palettes[key]
 
 
 func _too_close(patch: Dictionary, point: Vector2, spacing: float) -> bool:
 	var bin := Vector2i((point / 8.0).floor())
-	for z in range(bin.y - 1, bin.y + 2):
-		for x in range(bin.x - 1, bin.x + 2):
+	var reach := ceili((spacing + patch.max_spacing) / 8.0)
+	for z in range(bin.y - reach, bin.y + reach + 1):
+		for x in range(bin.x - reach, bin.x + reach + 1):
 			for p: Vector3 in patch.taken.get(Vector2i(x, z), []):
 				if point.distance_squared_to(Vector2(p.x, p.y)) < (spacing + p.z) ** 2:
 					return true
@@ -371,7 +444,7 @@ func _load_parts(id: String) -> Dictionary:
 	if not result.get("ok", false) or node == null:
 		if is_instance_valid(node):
 			node.free()
-		_missing[id] = true
+		_missing[id] = "hydration_failed"
 		_parts[id] = {}
 		return {}
 	var lod_roots: Dictionary = {}
@@ -382,6 +455,11 @@ func _load_parts(id: String) -> Dictionary:
 	var parts := {0: [], 1: [], 2: []}
 	_collect_parts(node, Transform3D.IDENTITY, 0, lod_roots, parts)
 	node.free()
+	for level in 3:
+		if parts[level].is_empty():
+			_missing[id] = "incomplete_streaming_lods"
+			_parts[id] = {}
+			return {}
 	var record := {"levels": parts, "source": result.hydrated_from, "path": result.glb_path}
 	_parts[id] = record
 	return record
@@ -422,7 +500,7 @@ func _batch_lod(batch: Dictionary, distance: float) -> int:
 
 func _visible_count(batch: Dictionary, distance: float, lod: int) -> int:
 	var habitat_budget := lerpf(1.0, 0.28, smoothstep(110.0, 460.0, distance))
-	if _tier == "low" and batch.role not in ["orchard", "hedge", "wonder"]:
+	if _tier == "low" and not batch.cultivated and not batch.landmark:
 		habitat_budget *= 0.72
 	var count := ceili(batch.poses.size() * habitat_budget)
 	var vertices: Array = batch.entry.lod_vertices
@@ -440,23 +518,19 @@ func _set_visible_count(batch: Dictionary, distance: float) -> void:
 		batch.visible_count = count
 
 
-func _set_batch_view(patch: Dictionary, id: String, distance: float) -> void:
-	var batch: Dictionary = patch.batches[id]
+func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void:
+	var batch: Dictionary = patch.batches[key_id]
+	var id: String = batch.entry.id
 	var wanted := _batch_lod(batch, distance)
 	if wanted == batch.lod:
 		_set_visible_count(batch, distance)
 		return
-	var range_end := 495.0 if batch.role in ["tree", "orchard", "wonder"] else (305.0 if batch.role == "rock" else 170.0)
+	var range_end := 495.0 if batch.layer == 0 else 170.0
 	var data := _load_parts(id)
 	if data.is_empty():
 		batch.lod = wanted
 		return
 	var used := wanted
-	if data.levels[used].is_empty():
-		for alternate: int in [1, 2, 0]:
-			if not data.levels[alternate].is_empty():
-				used = alternate
-				break
 	var count := _visible_count(batch, distance, used)
 	for node: MultiMeshInstance3D in batch.nodes:
 		node.free()
@@ -513,4 +587,4 @@ func status() -> Dictionary:
 			draws += batch.nodes.size()
 	return {"enabled": enabled(), "patches": _patches.size(), "pending_patches": _queue.size(),
 		"range_m": ENTER_M[0], "instances_by_role": roles, "selected_instances": visible, "batches": draws,
-		"missing": _missing.keys()}
+		"missing": _missing.keys(), "missing_reasons": _missing.duplicate()}

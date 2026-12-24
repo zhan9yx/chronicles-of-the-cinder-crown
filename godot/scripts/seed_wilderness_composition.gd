@@ -173,6 +173,37 @@ static func settlement_axis(center: Vector2, roads: Array) -> Vector2:
 	return axis
 
 
+## Keep a walkable strip from each frontage to the actual carriageway, including
+## relocated buildings at a bend. Independent of stream order and the viewer.
+static func town_approaches(lots: Array, roads: Array, building_roles: Array) -> Array[Dictionary]:
+	var lanes: Array[Dictionary] = []
+	for lot: Dictionary in lots:
+		if lot.role not in building_roles:
+			continue
+		var start: Vector2 = lot.point
+		var end := Vector2.INF
+		var nearest := INF
+		for road: Dictionary in roads:
+			var p := Geometry2D.get_closest_point_to_segment(start, road.a, road.b)
+			var distance := start.distance_squared_to(p)
+			if distance < nearest:
+				nearest = distance
+				end = p
+		if end.is_finite():
+			lanes.append({"from": start, "to": end})
+	return lanes
+
+
+static func clears_town_approaches(point: Vector2, radius: float, lanes: Array) -> bool:
+	if lanes.is_empty():
+		return false
+	for lane: Dictionary in lanes:
+		var closest := Geometry2D.get_closest_point_to_segment(point, lane.from, lane.to)
+		if point.distance_to(closest) < radius + 1.5:
+			return false
+	return true
+
+
 static func farm_fields(site: Dictionary) -> Array[Rect2]:
 	if site.kind != "town" or site.biome_id not in ["wildflower_meadow", "whispering_forest", "marsh_fen", "highland_steppe"]:
 		return []

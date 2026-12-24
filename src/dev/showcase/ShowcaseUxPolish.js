@@ -11,7 +11,7 @@
  *   and collapsible bottom-sheet control bindings
  */
 
-import { classifyTopCategory, normalizeTopCategoryId } from './ShowcaseTaxonomy.js';
+import { normalizeTopCategoryId } from './ShowcaseTaxonomy.js';
 
 const CREATURE_CATEGORIES = new Set([
   'creature',
@@ -26,13 +26,6 @@ const CREATURE_CATEGORIES = new Set([
   'humanoid',
   'companion',
   'mount',
-]);
-
-const CREATURE_DOMAINS = new Set([
-  'monsters',
-  'fauna',
-  'pets',
-  'races_classes',
 ]);
 
 const BUILDING_CATEGORIES = new Set([
@@ -86,18 +79,8 @@ export function isCreatureOrCharacterAsset({ entry = null, handle = null, item =
   if (handle?.avatar || handle?.creatureMeta || resolvedEntry?.creatureMeta) {
     return true;
   }
-  const rawCategory = String(resolvedEntry?.category || '').trim().toLowerCase();
-  if (rawCategory && CREATURE_CATEGORIES.has(rawCategory)) {
-    return true;
-  }
-  const rawDomain = String(item?.domain || resolvedEntry?.domain || '').trim().toLowerCase();
-  if (rawDomain && CREATURE_DOMAINS.has(rawDomain)) {
-    return true;
-  }
-  if (item || resolvedEntry) {
-    return classifyTopCategory(item || resolvedEntry) === 'characters';
-  }
-  return false;
+  const category = item?.worldTags?.category ?? resolvedEntry?.category;
+  return CREATURE_CATEGORIES.has(category) || item?.worldTags?.showcaseGroup === 'prop/calibration';
 }
 
 /**
@@ -117,14 +100,8 @@ export function isArchitecturalBuildingAsset({ entry = null, handle = null, item
   if (resolvedEntry?.buildingMeta || handle?.buildingMeta || handle?.isSubmergedFoundation) {
     return true;
   }
-  const rawCategory = String(resolvedEntry?.category || '').trim().toLowerCase();
-  if (rawCategory && BUILDING_CATEGORIES.has(rawCategory)) {
-    return true;
-  }
-  if (handle?.interiorMeta && (item || resolvedEntry)) {
-    return classifyTopCategory(item || resolvedEntry) === 'buildings';
-  }
-  return false;
+  const category = item?.worldTags?.category ?? resolvedEntry?.category;
+  return BUILDING_CATEGORIES.has(category);
 }
 
 export function isEditableKeyTarget(target) {

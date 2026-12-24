@@ -425,6 +425,7 @@ var _character_profile: Dictionary = {
 var _map_canvas: WorldMapCanvas = null
 var _map_buttons_box: GridContainer = null
 var _district_buttons: Dictionary = {}
+var _race_options_label: Label
 var _race_buttons_box: GridContainer = null
 var _race_buttons: Dictionary = {}
 var _district_entries: Array[Dictionary] = []
@@ -720,6 +721,8 @@ func configure_playable_races(races: Array[Dictionary], active_race_id: String) 
 	_race_buttons.clear()
 	if _race_buttons_box == null:
 		return
+	_race_options_label.visible = not _race_entries.is_empty()
+	_race_buttons_box.visible = _race_options_label.visible
 	for child: Node in _race_buttons_box.get_children():
 		_race_buttons_box.remove_child(child)
 		child.free()
@@ -1715,7 +1718,8 @@ func _build_map_panel(parent_box: VBoxContainer) -> void:
 	_map_buttons_box.add_theme_constant_override("v_separation", 6)
 	map_box.add_child(_map_buttons_box)
 
-	map_box.add_child(_make_label("行者血脉外观切换", 13, CC_OCHRE, true))
+	_race_options_label = _make_label("行者血脉外观切换", 13, CC_OCHRE, true)
+	map_box.add_child(_race_options_label)
 	_race_buttons_box = GridContainer.new()
 	_race_buttons_box.columns = 3
 	_race_buttons_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL

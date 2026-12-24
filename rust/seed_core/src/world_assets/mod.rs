@@ -484,11 +484,23 @@ impl WorldAssetIndex {
         world_seed: u64,
         stable_slot_id: &str,
     ) -> Option<WorldAssetCandidate<'_>> {
+        self.select_candidate_where(query, world_seed, stable_slot_id, |_| true)
+    }
+
+    /// Apply consumer-side availability and geometry checks before ranking.
+    pub fn select_candidate_where(
+        &self,
+        query: &WorldAssetQuery<'_>,
+        world_seed: u64,
+        stable_slot_id: &str,
+        accepts: impl Fn(&WorldAsset) -> bool,
+    ) -> Option<WorldAssetCandidate<'_>> {
         if stable_slot_id.trim().is_empty() {
             return None;
         }
         let slot = Slot::new(world_seed, stable_slot_id);
         self.eligible(query)
+            .filter(|(candidate, _)| accepts(candidate.asset))
             .map(|(candidate, hash)| (candidate, slot.rank(hash, candidate.weight)))
             .min_by(|(a, rank_a), (b, rank_b)| {
                 rank_a

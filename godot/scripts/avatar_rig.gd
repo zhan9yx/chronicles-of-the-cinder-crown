@@ -1372,6 +1372,8 @@ func apply_palette_to_subtree(subtree: Node, extra_overrides: Dictionary = {}) -
 	var stack: Array[Node] = [subtree]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
+		if bool(cur.get_meta("preserve_authored_materials", false)):
+			continue
 		if cur is MeshInstance3D:
 			var mi: MeshInstance3D = cur as MeshInstance3D
 			var ch_name: String = str(mi.get_meta("palette_channel", "")).strip_edges().to_lower()

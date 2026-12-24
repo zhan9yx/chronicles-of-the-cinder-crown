@@ -21,6 +21,7 @@ const DEFAULT_SCATTER_COUNT: int = 72
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const HABITAT_RENDERER_SCRIPT: Script = preload("res://scripts/seed_habitat_renderer.gd")
 const ROUND5_HABITAT = preload("res://scripts/seed_round5_habitat.gd")
+const LocalDetail = preload("res://scripts/seed_local_detail.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
@@ -149,6 +150,7 @@ var _foliage_sim_time_s: float = 0.0
 
 # v0.5.0 / v0.6.0 Multi-Tier Habitat Renderer Delegation State (WP-050-P / WP-060-F)
 var _habitat_renderer: Node3D = null
+var _local_detail: LocalDetail
 var _habitat_v5_configured: bool = false
 var _habitat_v5_plan_digest: String = ""
 var _habitat_v5_seed: int = 0
@@ -323,7 +325,11 @@ func restore_state_json(
 	enable_collision: bool = true
 ) -> Dictionary:
 	var target_parent: Node3D = world_root if (world_root != null and is_instance_valid(world_root)) else (get_parent() as Node3D)
+	# Local details use the active terrain generation, not the diorama snapshot.
+	var resident_detail := _local_detail
+	_local_detail = null
 	clear_world()
+	_local_detail = resident_detail
 
 	if target_parent != null and is_instance_valid(target_parent) and get_parent() != target_parent:
 		if get_parent() != null:
@@ -443,6 +449,7 @@ func get_stats() -> Dictionary:
 		archetype_counts[arch] = int(archetype_counts.get(arch, 0)) + 1
 
 	return {
+		"local_details": get_local_details_v6(),
 		"world_seed": _world_seed,
 		"rust_active": _rust_active,
 		"diorama_count": _dioramas.size(),
@@ -750,8 +757,30 @@ func get_habitat_stats() -> Dictionary:
 	}
 
 
+func install_local_details_v6(plan: Dictionary, world_gen: Node, patch: Node,
+		hydrator: RefCounted, seed_value: int, focus: Vector3) -> Dictionary:
+	var next := LocalDetail.new()
+	add_child(next)
+	var receipt := next.install(plan, world_gen, patch, hydrator, seed_value, focus)
+	if not receipt.get("ok", false):
+		next.free()
+		return receipt
+	if is_instance_valid(_local_detail):
+		_local_detail.release(patch)
+		_local_detail.free()
+	_local_detail = next
+	_local_detail.name = "LocalDetailsV6"
+	return receipt
+
+
+func get_local_details_v6() -> Dictionary:
+	return _local_detail.stats() if is_instance_valid(_local_detail) else {}
+
+
 func get_diorama_clearing_volumes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if is_instance_valid(_local_detail):
+		out.append_array(_local_detail.clearings)
 	for d: Dictionary in _dioramas:
 		var wpos: Vector3 = d.get("world_pos", Vector3.ZERO) as Vector3
 		var stamp: Dictionary = d.get("terrain_stamp", {}) as Dictionary
@@ -780,7 +809,7 @@ func _ensure_habitat_renderer() -> void:
 
 
 func _filter_habitat_packet_against_dioramas(packet: Dictionary) -> Dictionary:
-	if _dioramas.is_empty() or packet.is_empty():
+	if (_dioramas.is_empty() and not is_instance_valid(_local_detail)) or packet.is_empty():
 		return packet
 	var clearings: Array[Dictionary] = get_diorama_clearing_volumes()
 	if clearings.is_empty():
@@ -887,6 +916,10 @@ func _filter_habitat_packet_against_dioramas(packet: Dictionary) -> Dictionary:
 
 
 func clear_world() -> void:
+	if is_instance_valid(_local_detail):
+		_local_detail.release()
+		_local_detail.free()
+	_local_detail = null
 	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
 		if _habitat_renderer.has_method("clear_all"):
 			_habitat_renderer.call("clear_all")

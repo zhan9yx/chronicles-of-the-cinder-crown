@@ -21,6 +21,20 @@ pub enum LandformGenerator {
     Hydrothermal,
 }
 
+impl LandformGenerator {
+    pub const fn id_str(self) -> &'static str {
+        match self {
+            Self::Impact => "impact",
+            Self::Volcanic => "volcanic",
+            Self::Erosion => "erosion",
+            Self::Karst => "karst",
+            Self::Glacial => "glacial",
+            Self::Coastal => "coastal",
+            Self::Hydrothermal => "hydrothermal",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LandformFeature {
@@ -140,6 +154,46 @@ pub struct LandformCatalog {
 }
 
 impl LandformCatalog {
+    /// Engine terrain recipes have no preview asset or asset-admission dependency.
+    /// Their recipe keys are private to the landform field and never sent to a spawner.
+    pub(super) fn world_archetypes() -> Self {
+        use LandformFeature::{
+            Caldera, Canyon, Caves, Cirque, Cone, CraterFloor, Ejecta, Headlands, LavaFlow,
+            Mesa, Moraines, Pools, RaisedRim, Reef, SeaCliffs, Sinkholes, Strata, Terraces, Towers,
+            Tributaries, Trough, Vents, WaveCutPlatform,
+        };
+        use LandformGenerator::{Coastal, Erosion, Glacial, Hydrothermal, Impact, Karst, Volcanic};
+
+        const ARCHETYPES: [(LandformGenerator, [f64; 2], &[LandformFeature], &str, &str); 7] = [
+            (Impact, [380.0, 790.0], &[CraterFloor, RaisedRim, Ejecta], "impact_glass", "astral_highland"),
+            (Volcanic, [520.0, 1120.0], &[Cone, Caldera, LavaFlow], "vesicular_basalt", "volcanic_highland"),
+            (Erosion, [320.0, 760.0], &[Canyon, Tributaries, Strata, Mesa], "sandstone", "badland_scrub"),
+            (Karst, [240.0, 620.0], &[Sinkholes, Towers, Caves], "limestone", "sinkhole_meadow"),
+            (Glacial, [510.0, 1150.0], &[Trough, Cirque, Moraines], "glacial_gravel", "alpine_tundra"),
+            (Coastal, [280.0, 620.0], &[SeaCliffs, Headlands, WaveCutPlatform, Reef], "marine_granite", "tidal_reef_bay"),
+            (Hydrothermal, [160.0, 390.0], &[Terraces, Pools, Vents], "travertine", "mineral_terrace"),
+        ];
+        let recipes = ARCHETYPES
+            .into_iter()
+            .map(|(generator, diameter_m, features, material_profile, ecology_profile)| {
+                let key = format!("world_landform_{}", generator.id_str());
+                let profile = RecipeProfile {
+                    generator,
+                    features: features.to_vec(),
+                    material_profile: material_profile.to_owned(),
+                    ecology_profile: ecology_profile.to_owned(),
+                };
+                (key.clone(), LandformRecipe {
+                    asset_id: key,
+                    diameter_m,
+                    profile,
+                    review_status: ReviewStatus::Reviewed,
+                })
+            })
+            .collect();
+        Self { recipes, local_ids: BTreeSet::new() }
+    }
+
     /// Read the authored catalog from disk for tools and offline world generation.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, LandformError> {
         Self::from_json_str(&std::fs::read_to_string(path)?)
