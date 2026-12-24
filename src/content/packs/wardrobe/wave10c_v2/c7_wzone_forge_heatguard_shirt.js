@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VS_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
   preserveMask: KEEP_REGIONS,
@@ -102,6 +102,8 @@ function forgeRegionForBone(bone, z) {
   if (bone === 'neck') return 'NECK';
   if (bone === 'upperArm.L' || bone === 'shoulder.L') return 'UPPER_ARM_L';
   if (bone === 'upperArm.R' || bone === 'shoulder.R') return 'UPPER_ARM_R';
+  if (bone === 'forearm.L') return 'FOREARM_L';
+  if (bone === 'forearm.R') return 'FOREARM_R';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
 
@@ -144,6 +146,8 @@ function assembleForgeShirt(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 141 && iy <= 143 && Math.abs(ix) >= 25) return;
+    if (bone === 'chest' && iy === 131 && ((ix >= 18 && iz <= -9) || (ix <= -20 && iz >= 6))) return;
     const region = forgeRegionForBone(bone, iz);
     voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
@@ -154,7 +158,7 @@ function assembleForgeShirt(opts) {
     const isCollar = y >= 147;
     const isWaistBelt = y >= 99 && y <= 103;
     const isYokeBand = y >= 138 && y <= 144;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const wall = isCollar ? 1.8 : 1.6;
 
     for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
@@ -239,7 +243,7 @@ function assembleForgeShirt(opts) {
     }
     // Outer shoulder vertical flange moves with upperArm so raise/step never clips
     const fx = side < 0 ? -26 : 25;
-    for (let y = 141; y <= 145; y += 1) {
+    for (let y = 141; y <= 143; y += 1) {
       for (let z = -8; z <= 5; z += 1) {
         if (Math.abs(z + 1.5) > 6.5) continue;
         put(fx, y, z, pal.ramps.apron[blockIdx(fx, y, z, 3, pal.ramps.apron.length)], 'fabric', armBone);
@@ -272,6 +276,28 @@ function assembleForgeShirt(opts) {
               : pal.ramps.shirt[blockIdx(x, y, z, 3, pal.ramps.shirt.length)]);
           put(x, y, z, col, 'fabric', armBone);
         }
+      }
+    }
+
+    // Rolled forge wrist cuffs on forearm.L/R to satisfy outer_top segment contract
+    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    for (let y = 104; y <= 111; y += 1) {
+      const f = (111 - y) / 7;
+      const fxC = side < 0 ? (-27.8 - f * 2.2) : (26.8 + f * 2.2);
+      const fzC = -1.2 + f * 2.4;
+      const rx = 6.9;
+      const rz = 7.3;
+      for (let a = 0; a < 44; a += 1) {
+        const ang = (a / 44) * Math.PI * 2;
+        const px = Math.round(fxC + Math.cos(ang) * rx);
+        const pz = Math.round(fzC + Math.sin(ang) * rz);
+        const isTrim = y === 104 || y === 111;
+        put(
+          px, y, pz,
+          isTrim ? pal.ramps.plate[blockIdx(px, y, pz, 2, pal.ramps.plate.length)] : pal.ramps.apron[blockIdx(px, y, pz, 3, pal.ramps.apron.length)],
+          isTrim ? 'forged_metal' : 'fabric',
+          faBone,
+        );
       }
     }
   }

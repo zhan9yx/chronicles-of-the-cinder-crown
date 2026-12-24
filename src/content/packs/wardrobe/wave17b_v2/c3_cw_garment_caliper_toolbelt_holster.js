@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: SAFE,
@@ -88,19 +88,18 @@ function generateToolbeltVoxels(sw) {
   };
 
   // Helper to map Y height cleanly to HeroBody bones
-  const boneForSide = (y, side) => {
+  const boneForSide = (y, _side) => {
     if (y >= 99) return ['spine', 'ABDOMEN'];
-    if (y >= 90) return ['pelvis', 'PELVIS'];
-    return side < 0 ? ['thigh.L', 'THIGH_L'] : ['thigh.R', 'THIGH_R'];
+    return ['pelvis', 'PELVIS'];
   };
 
-  // A) Double-banded heavy utility belt (y=94..105)
-  for (let y = 94; y <= 105; y += 1) {
+  // A) Double-banded heavy utility belt (y=96..106)
+  for (let y = 96; y <= 106; y += 1) {
     const [bone, region] = y >= 99 ? ['spine', 'ABDOMEN'] : ['pelvis', 'PELVIS'];
     const outerRx = y >= 102 ? 19.2 : 19.8;
-    const outerRz = y >= 102 ? 11.8 : 12.2;
+    const outerRz = y >= 102 ? 11.8 : 12.6;
     const innerRx = 17.5;
-    const innerRz = 10.1;
+    const innerRz = y >= 102 ? 10.1 : 10.7;
 
     for (let z = -14; z <= 13; z += 1) {
       for (let x = -21; x <= 20; x += 1) {

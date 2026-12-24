@@ -47,9 +47,8 @@ export const ASSET_ENTRY = Object.freeze({
   occludesBodyRegions: Object.freeze([]),
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-    'thigh.L', 'thigh.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
@@ -104,17 +103,12 @@ function coatRadius(y) {
   return { rx: 20.0 + f * 3.4, rzF: 12.2 + f * 2.6, rzB: 12.4 + f * 2.6 };
 }
 
-function mapBone(x, y) {
-  if (y <= 91) return x < 0 ? 'thigh.L' : 'thigh.R';
-  if (y <= 98) return 'pelvis';
+function mapBone(_x, y) {
   if (y <= 115) return 'spine';
   return 'chest';
 }
 
 function mapRegion(bone, z) {
-  if (bone === 'thigh.L') return 'THIGH_L';
-  if (bone === 'thigh.R') return 'THIGH_R';
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
@@ -125,10 +119,13 @@ function buildAlchemistVoxels(sw) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (bone === 'spine' && iy < 93 && iz > -9) return;
+    if (bone === 'chest' && iy >= 143 && iy <= 145 && Math.abs(ix) >= 18 && iz >= -3 && iz <= 0) return;
+    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 141 && iy <= 144 && Math.abs(ix) <= 23 && iz >= 2) return;
     cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  for (let y = 68; y <= 150; y += 1) {
+  for (let y = 76; y <= 150; y += 1) {
     const { rx, rzF, rzB } = coatRadius(y);
     const isCollar = y >= 146;
     const isBelt = y >= 101 && y <= 105;
@@ -144,6 +141,8 @@ function buildAlchemistVoxels(sw) {
         if (boxEllipse(dx, dz, Math.max(2, rx - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
         if (isCollar && dz > 2.0 && Math.abs(dx) <= 2.4) continue;
         if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+        if (y < 93 && iz > -9.2 && Math.abs(dx) < 14.5 + (93 - y) * 0.65) continue;
+        if (y < 86 && iz > -9.4) continue;
 
         const bone = mapBone(ix, y);
         const region = mapRegion(bone, iz);
@@ -152,7 +151,7 @@ function buildAlchemistVoxels(sw) {
 
         const isApronFront = dz > 5.0 && y >= 78 && y <= 136 && Math.abs(dx) <= (y < 105 ? 10.5 : 8.5);
         const isBandolier = dz > 4.0 && y >= 104 && y <= 140 && Math.abs(dx - (y - 122) * 0.48) <= 2.0;
-        const isHemTrim = y <= 71;
+        const isHemTrim = y <= 79;
 
         if (isBelt) {
           if (dz > rzF - 2.5 && Math.abs(dx) <= 2.5) {
@@ -223,7 +222,7 @@ function buildAlchemistVoxels(sw) {
       const isGauntlet = y <= 105;
       const rx = isGauntlet ? 7.2 + (105 - y) * 0.14 : 7.4;
       const rz = isGauntlet ? 7.6 + (105 - y) * 0.14 : 8.4 - f * 1.2;
-      const bone = y >= 142 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
+      const bone = y >= 144 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
       const region = y >= 112 ? (dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (dir < 0 ? 'FOREARM_L' : 'FOREARM_R');
 
       for (let ix = Math.floor(cx - rx - 1); ix <= Math.ceil(cx + rx + 1); ix += 1) {

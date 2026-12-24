@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_SIZE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: SAFE_ZONES,
@@ -116,10 +116,12 @@ function generatePeakcrestGeometry(opts) {
     return n === 0 ? lo : (n === 3 ? hi : mid);
   };
 
-  // Reinforced pelvis girdle ring (y=88..98)
+  // Reinforced waist girdle ring (y=95..105) clear of swinging thighs
   const cx = -0.5;
   const cz = -1.0;
-  for (let y = 88; y <= 98; y += 1) {
+  for (let y = 95; y <= 105; y += 1) {
+    const b = y >= 99 ? 'spine' : 'pelvis';
+    const r = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     for (let z = -15; z <= 13; z += 1) {
       for (let x = -22; x <= 21; x += 1) {
         const dx = x - cx;
@@ -128,82 +130,85 @@ function generatePeakcrestGeometry(opts) {
         const inner = (Math.abs(dx) / 18.3) ** 2.6 + (Math.abs(dz) / 11.1) ** 2.6;
         if (outer > 1.0 || inner < 1.0) continue;
 
-        const isIronRim = y === 88 || y === 98;
+        const isIronRim = y === 95 || y === 105;
         const isPlateRib = Math.abs(Math.round(dx)) % 7 === 0;
-        const isRivet = isPlateRib && (y === 90 || y === 96);
-        const isStudBand = y === 93 && Math.abs(Math.round(dx)) % 7 === 3;
+        const isRivet = isPlateRib && (y === 97 || y === 103);
+        const isStudBand = y === 100 && Math.abs(Math.round(dx)) % 7 === 3;
 
         if (isRivet) {
-          add(x, y, z, bMain, 'brass');
+          add(x, y, z, bMain, 'brass', b, r);
         } else if (isStudBand) {
-          add(x, y, z, pick3(x, y, z, sDark, sMain, sLight), 'stone');
+          add(x, y, z, pick3(x, y, z, sDark, sMain, sLight), 'stone', b, r);
         } else if (isIronRim || isPlateRib) {
-          add(x, y, z, pick3(x, y, z, iDark, iMain, iEdge), 'iron');
+          add(x, y, z, pick3(x, y, z, iDark, iMain, iEdge), 'iron', b, r);
         } else {
-          add(x, y, z, pick3(x, y, z, fDark, fMain, fWarm), 'fabric');
+          add(x, y, z, pick3(x, y, z, fDark, fMain, fWarm), 'fabric', b, r);
         }
       }
     }
   }
 
-  // Towering chevron mountain-peak buckle rising cleanly above front belt rim (y=87..105, z=10..12)
-  for (let y = 87; y <= 105; y += 1) {
-    const hw = y <= 95 ? 7 : Math.max(1, Math.round(7 - (y - 95) * 0.65));
+  // Towering chevron mountain-peak buckle rising cleanly above front belt rim (y=94..111, z=10..12)
+  for (let y = 94; y <= 111; y += 1) {
+    const b = y >= 99 ? 'spine' : 'pelvis';
+    const r = y >= 99 ? 'ABDOMEN' : 'PELVIS';
+    const hw = y <= 101 ? 7 : Math.max(1, Math.round(7 - (y - 101) * 0.65));
     for (let dx = -hw; dx <= hw; dx += 1) {
       const px = Math.round(cx + dx);
       const isSpineLine = Math.abs(dx) <= 1;
-      const isRim = Math.abs(dx) >= hw - 1 || y === 87 || y === 105;
-      const isPeakStone = y >= 94 && y <= 100 && Math.abs(dx) <= Math.max(0, 3 - Math.abs(y - 97));
+      const isRim = Math.abs(dx) >= hw - 1 || y === 94 || y === 111;
+      const isPeakStone = y >= 100 && y <= 106 && Math.abs(dx) <= Math.max(0, 3 - Math.abs(y - 103));
 
-      add(px, y, 10, iDark, 'iron');
+      add(px, y, 10, iDark, 'iron', b, r);
       if (isPeakStone) {
-        add(px, y, 11, y >= 98 ? sLight : sMain, 'stone');
-        add(px, y, 12, sLight, 'stone');
+        add(px, y, 11, y >= 104 ? sLight : sMain, 'stone', b, r);
+        add(px, y, 12, sLight, 'stone', b, r);
       } else if (isRim) {
-        add(px, y, 11, pick3(px, y, 11, bDark, bMain, bBright), 'brass');
-        if (Math.abs(dx) === hw || y === 105) {
-          add(px, y, 12, bBright, 'brass');
+        add(px, y, 11, pick3(px, y, 11, bDark, bMain, bBright), 'brass', b, r);
+        if (Math.abs(dx) === hw || y === 111) {
+          add(px, y, 12, bBright, 'brass', b, r);
         }
       } else if (isSpineLine) {
-        add(px, y, 11, bMain, 'brass');
+        add(px, y, 11, bMain, 'brass', b, r);
       } else {
-        add(px, y, 11, pick3(px, y, 11, iDark, iMain, iEdge), 'iron');
+        add(px, y, 11, pick3(px, y, 11, iDark, iMain, iEdge), 'iron', b, r);
       }
     }
   }
 
-  // Lumbar forged-iron anchor plate across lower back (z=-12..-13, y=90..97)
-  for (let y = 90; y <= 97; y += 1) {
+  // Lumbar forged-iron anchor plate across lower back (z=-12..-13, y=97..104)
+  for (let y = 97; y <= 104; y += 1) {
+    const b = y >= 99 ? 'spine' : 'pelvis';
+    const r = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     for (let x = -8; x <= 7; x += 1) {
-      const isFrame = y === 90 || y === 97 || x === -8 || x === 7;
-      const isStoneInlay = Math.abs(x + 0.5) <= 2.5 && y >= 92 && y <= 95;
-      add(x, y, -12, isFrame ? iDark : fMid, isFrame ? 'iron' : 'fabric');
-      add(x, y, -13, isStoneInlay ? sMain : (isFrame ? bMain : iMain), isStoneInlay ? 'stone' : (isFrame ? 'brass' : 'iron'));
+      const isFrame = y === 97 || y === 104 || x === -8 || x === 7;
+      const isStoneInlay = Math.abs(x + 0.5) <= 2.5 && y >= 99 && y <= 102;
+      add(x, y, -12, isFrame ? iDark : fMid, isFrame ? 'iron' : 'fabric', b, r);
+      add(x, y, -13, isStoneInlay ? sMain : (isFrame ? bMain : iMain), isStoneInlay ? 'stone' : (isFrame ? 'brass' : 'iron'), b, r);
     }
   }
 
-  // Twin armored hip tassets curved forward onto thigh.L and thigh.R
+  // Twin armored hip tassets flared clear in front of thighs (y=86..95, z=11..12)
   const attachTasset = (side) => {
-    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
-    const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const xInner = side < 0 ? -15 : 8;
     const xOuter = side < 0 ? -9 : 14;
 
-    // Bridge row on pelvis at y=88..89 so connectivity is strictly 1
     for (let x = xInner; x <= xOuter; x += 1) {
-      add(x, 88, 10, iDark, 'iron', 'pelvis', 'PELVIS');
-      add(x, 89, 10, fMid, 'fabric', 'pelvis', 'PELVIS');
+      add(x, 95, 11, iDark, 'iron', 'pelvis', 'PELVIS');
+      add(x, 96, 11, fMid, 'fabric', 'pelvis', 'PELVIS');
     }
 
-    for (let y = 78; y <= 87; y += 1) {
-      const taper = y <= 80 ? 1 : 0;
+    for (let y = 90; y <= 94; y += 1) {
+      const taper = y <= 91 ? 1 : 0;
       const lo = xInner + taper;
       const hi = xOuter - taper;
       for (let x = lo; x <= hi; x += 1) {
-        const isEdge = x === lo || x === hi || y === 78;
-        const isChevron = (y === 82 || y === 83) && Math.abs(x - (lo + hi) * 0.5) <= 1.2;
-        add(x, y, 10, isEdge ? iDark : fDark, isEdge ? 'iron' : 'fabric', bone, region);
-        add(x, y, 11, isChevron ? bMain : (isEdge ? iEdge : pick3(x, y, 11, fMid, fMain, fWarm)), isChevron ? 'brass' : (isEdge ? 'iron' : 'fabric'), bone, region);
+        const isEdge = x === lo || x === hi || y === 90;
+        const isChevron = (y === 92 || y === 93) && Math.abs(x - (lo + hi) * 0.5) <= 1.2;
+        add(x, y, 12, isEdge ? iDark : fDark, isEdge ? 'iron' : 'fabric', bone, region);
+        add(x, y, 13, isChevron ? bMain : (isEdge ? iEdge : pick3(x, y, 13, fMid, fMain, fWarm)), isChevron ? 'brass' : (isEdge ? 'iron' : 'fabric'), bone, region);
       }
     }
   };

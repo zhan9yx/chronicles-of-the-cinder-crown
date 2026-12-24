@@ -114,7 +114,7 @@ function buildHuntCapeVoxels(pal) {
     if (iy < 0) return;
     if (iy < 128 && iz > -6) return;
     if (cloth && iz > -14) return;
-    const entry = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region };
+    const entry = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: region === 'FRONT' ? 'CHEST' : region };
     if (cloth) entry.cloth = true;
     grid.set(`${ix},${iy},${iz}`, entry);
   };

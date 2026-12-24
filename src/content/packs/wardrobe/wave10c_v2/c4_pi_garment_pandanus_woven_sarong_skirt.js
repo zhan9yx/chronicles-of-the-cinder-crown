@@ -100,7 +100,7 @@ function buildSarongWearable(o = {}) {
   };
   const used = new Set();
 
-  function stamp(x, y, z, colHex, mat, bone, region) {
+  function stamp(x, y, z, colHex, mat, bone, _region) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -115,12 +115,18 @@ function buildSarongWearable(o = {}) {
       color: colHex >>> 0,
       material: mat,
       bone,
-      region,
+      region: regionByBone[bone] || _region,
     });
   }
 
-  // 1. Woven waist sash + cowrie shell beads on pelvis (y = 89..98)
-  for (let y = 89; y <= 98; y += 1) {
+  const regionByBone = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
+  for (let y = 91; y <= 98; y += 1) {
     const f = (y - 89) / 9;
     const stepFlare = y <= 92 ? (92 - y) * 0.45 : 0;
     const rxIn = 18.4 - f * 0.6 + stepFlare * 0.5;

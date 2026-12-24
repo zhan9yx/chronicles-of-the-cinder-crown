@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -88,10 +88,13 @@ function assembleTengriWearable(pal) {
 
   const stamp = (x, y, z, color, material, bone, region) => {
     const xi = Math.round(x);
-    const yi = Math.round(y);
+    const yi = Math.round(y) + 4;
     const zi = Math.round(z);
     if (yi < 0) return;
-    cells.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone, region });
+    if (yi < 93 && zi >= 4) return;
+    const outBone = yi >= 99 ? 'spine' : 'pelvis';
+    const outRegion = outBone === 'spine' ? 'ABDOMEN' : 'PELVIS';
+    cells.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone: outBone, region: outRegion });
   };
 
   const ox = -0.5;

@@ -171,22 +171,78 @@ function buildGrid() {
         }
       }
     }
-    // Magnetic tether conduit grounding each monolith to the induction ring
-    strand(
-      g,
-      [
-        [m.x, 14, m.z],
-        [m.x, m.y + 4, m.z],
-      ],
-      {
-        radiusStart: 2.0,
-        radiusEnd: 1.2,
-        colorFn: (t) => (t > 0.65 ? PAL.magCore : t > 0.3 ? PAL.magCyan : PAL.copperBright),
+    // Substantial anchored basalt & magnetic conduit pylon grounding each monolith to the induction floor
+    const pylonH = m.y + 8;
+    const baseR = m.main ? 5.6 : 4.2;
+    const waistR = m.main ? 3.8 : 2.8;
+    for (let py = 10; py <= pylonH; py++) {
+      const f = (py - 10) / Math.max(1, pylonH - 10);
+      const collar = (py <= 18) || (Math.abs(py - Math.round(pylonH * 0.55)) <= 2) || (py >= pylonH - 4);
+      const rad = collar ? baseR * (1 - f * 0.18) : waistR + Math.sin(f * Math.PI) * 0.8;
+      for (let ox = -Math.ceil(rad); ox <= Math.ceil(rad); ox++) {
+        for (let oz = -Math.ceil(rad); oz <= Math.ceil(rad); oz++) {
+          const d = Math.hypot(ox, oz);
+          if (d > rad) continue;
+          const isRune = d >= rad - 1.3 && (Math.abs(ox) <= 1 || Math.abs(oz) <= 1);
+          const c = collar
+            ? (isRune ? PAL.magCyan : py % 3 === 0 ? PAL.copperBright : PAL.ironDark)
+            : isRune
+              ? (f > 0.65 ? PAL.magCore : PAL.magCyan)
+              : (d > rad - 1.5 ? PAL.copperDark : PAL.basaltMid);
+          g.set(Math.round(m.x + ox), py, Math.round(m.z + oz), c, isRune ? 'mineral' : 'stone');
+        }
       }
-    , 0, 'mineral');
+    }
+
+    // Thick basalt/magnetic arch-struts bridging the monolith down into the vale induction ring
+    if (m.main) {
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const rx = cx + Math.cos(ang) * 28;
+        const rz = cz + Math.sin(ang) * 28;
+        strand(
+          g,
+          [
+            [rx, 15, rz],
+            [cx + Math.cos(ang) * 16, 36, cz + Math.sin(ang) * 16],
+            [m.x + Math.cos(ang) * 6, m.y + 10, m.z + Math.sin(ang) * 6],
+          ],
+          (x, y) => (y > 32 && y < 44 ? PAL.copperBright : PAL.basaltMid),
+          2.8,
+          'stone'
+        );
+        strand(
+          g,
+          [
+            [cx + Math.cos(ang) * 18, 16, cz + Math.sin(ang) * 18],
+            [m.x + Math.cos(ang) * 7, m.y + 12, m.z + Math.sin(ang) * 7],
+          ],
+          PAL.magCyan,
+          1.8,
+          'mineral'
+        );
+      }
+    } else {
+      // Bridge arch connecting each outer monolith back toward the central anchor base
+      const dx = m.x - cx;
+      const dz = m.z - cz;
+      const len = Math.max(1, Math.hypot(dx, dz));
+      const ux = dx / len;
+      const uz = dz / len;
+      strand(
+        g,
+        [
+          [cx + ux * 12, 16, cz + uz * 12],
+          [cx + ux * (len * 0.55), m.y - 6, cz + uz * (len * 0.55)],
+          [m.x - ux * 2, m.y + 6, m.z - uz * 2],
+        ],
+        (x, y) => (y % 4 === 0 ? PAL.copperBright : PAL.ironDark),
+        2.5,
+        'stone'
+      );
+    }
   }
 
-  paint(g, 'metal', { seed: 9973, strength: 0.13 });
   return g;
 }
 

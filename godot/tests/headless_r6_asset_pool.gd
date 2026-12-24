@@ -5,7 +5,7 @@ const Catalog = preload("res://scripts/seed_catalog_spawner_registry.gd")
 const Hydrator = preload("res://scripts/seed_asset_hydrator.gd")
 const Ecotone = preload("res://scripts/seed_ecotone_stream.gd")
 const PROTOTYPE := "c8_lnd_twin_falls_echo_pool"
-const BLOCKED := "c1_rural_shanty_thatch_lean_to_hovel"
+const BLOCKED := "hero_body_petite_088"
 const KNOWN_GLTF := "res://assets/catalog/c4_wildlife_red_fox.glb"
 
 var _checks := 0
@@ -46,7 +46,6 @@ func _test_selection(published: WorldPool) -> void:
 	var pending := _tag("r6_pool_pending", "pending_cloud_review", 3.0)
 	var blocked := published.get_entry(BLOCKED)
 	blocked.reviewStatus = "reviewed"
-	blocked.world = _tags("dwelling", "building_lot")
 	var generator_reference := published.get_entry(PROTOTYPE)
 	generator_reference.reviewStatus = "reviewed"
 	generator_reference.world = _tags("landform", "landform_generator")
@@ -59,7 +58,7 @@ func _test_selection(published: WorldPool) -> void:
 	_check(_ids(pool.query_candidates(query)) == ["r6_pool_oak", "r6_pool_pine"], "reviewed entries in stable canonical ID order")
 	var inspected := pool.get_entry("r6_pool_pending")
 	_check(inspected.get("reviewStatus") == "pending_cloud_review", "pending metadata remains inspectable")
-	_check(pool.query_candidates({"category": "building", "mode": "building_lot"}).is_empty(),
+	_check(pool.query_candidates({"category": "prop", "mode": "preview_only"}).is_empty(),
 		"quality finding excludes even a locally marked reviewed row")
 	var reference := pool.select_candidate({"category": "biome_wonder", "mode": "landform_generator"},
 		49, "region/terrain/1")
@@ -97,7 +96,7 @@ func _test_stale_routes(pool: WorldPool) -> void:
 	var registry := Catalog.new()
 	var stale := [
 		{"id": PROTOTYPE, "category": "biome_wonder", "worldBakeRoute": "world_glb", "baked": true},
-		{"id": BLOCKED, "category": "building", "worldBakeRoute": "world_glb", "baked": true},
+		{"id": BLOCKED, "category": "prop", "worldBakeRoute": "world_glb", "baked": true},
 	]
 	registry.load_from_entries(stale, {PROTOTYPE: true, BLOCKED: true})
 	for row: Dictionary in stale:

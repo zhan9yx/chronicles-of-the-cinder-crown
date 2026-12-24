@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: U,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -104,11 +104,11 @@ function generateHerbWearable(pal) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // 1. Wrapped woven moss-green sash waistband (y=92..103)
-  for (let y = 92; y <= 103; y += 1) {
+  // 1. Wrapped woven moss-green sash waistband (y=93..103)
+  for (let y = 93; y <= 103; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
-    const sway = Math.sin((y - 92) * 0.45) * 0.35;
+    const sway = Math.sin((y - 93) * 0.45) * 0.35;
     for (let z = -15; z <= 13; z += 1) {
       for (let x = -22; x <= 21; x += 1) {
         const dx = x - cx;
@@ -116,6 +116,7 @@ function generateHerbWearable(pal) {
         const outer = (dx / (20.4 + sway)) ** 2 + (dz / (12.4 + sway * 0.5)) ** 2;
         const inner = (dx / 18.2) ** 2 + (dz / 10.6) ** 2;
         if (outer > 1.0 || inner < 1.0) continue;
+        if (y <= 94 && Math.abs(x) >= 9 && z >= 6) continue;
         // Pleated diagonal fold pattern
         const fold = ((Math.abs(x) + y * 2) % 4 === 0);
         const edge = y === 92 || y === 103;
@@ -135,61 +136,25 @@ function generateHerbWearable(pal) {
     for (let x = -5; x <= 4; x += 1) {
       for (let z = 11; z <= 13; z += 1) {
         const knotDist = Math.hypot(x + 0.5, y - 96);
+        const knotBone = y >= 99 ? 'spine' : 'pelvis';
+        const knotRegion = y >= 99 ? 'ABDOMEN' : 'PELVIS';
         if (knotDist <= 3.6 && z <= 12) {
-          put(x, y, z, knotDist < 1.8 ? s.sashLight : s.sashBase, 'silk', y >= 99 ? 'spine' : 'pelvis', 'PELVIS');
+          put(x, y, z, knotDist < 1.8 ? s.sashLight : s.sashBase, 'silk', knotBone, knotRegion);
         } else if (knotDist <= 2.3 && z === 13) {
-          put(x, y, z, s.brassBase, 'brass', y >= 99 ? 'spine' : 'pelvis', 'PELVIS');
+          put(x, y, z, s.brassBase, 'brass', knotBone, knotRegion);
         }
       }
     }
   }
 
-  // 3. Split front herb-gatherer apron & side sash tie (thigh.L & thigh.R, y=69..92)
-  // Left panel (thigh.L: x=[-11,-1])
-  for (let y = 69; y <= 92; y += 1) {
-    const t = (92 - y) / 23;
-    const zFront = 11 + (t > 0.25 ? 1 : 0);
-    const xMin = Math.round(-11 - t * 1.4);
-    for (let x = xMin; x <= -1; x += 1) {
-      const hem = y <= 71;
-      const sideTrim = x === xMin;
-      const pocketBand = y >= 78 && y <= 82 && x <= -3 && x >= -9;
-      let color = blockShade(x, y, zFront, s.sashBase, s.sashDark, s.sashLight);
-      let mat = 'fabric';
-      if (hem || sideTrim) {
-        color = s.sashTrim;
-      } else if (pocketBand) {
-        color = (y === 82) ? s.pouchLight : s.pouchBase;
-      }
-      put(x, y, zFront, color, mat, y >= 92 ? 'pelvis' : 'thigh.L', y >= 92 ? 'PELVIS' : 'THIGH_L');
-      if (y >= 88 || pocketBand || hem) {
-        put(x, y, zFront - 1, s.sashDark, 'fabric', y >= 92 ? 'pelvis' : 'thigh.L', y >= 92 ? 'PELVIS' : 'THIGH_L');
-      }
-    }
+  // 3. Center sash knot hem & side tie anchor (rigidly bound to pelvis for belt mountSlot; kept >= y=93 to clear swinging thighs)
+  // Left sash trim (x=[-11,-1], y=93)
+  for (let x = -11; x <= -1; x += 1) {
+    put(x, 93, 11, s.sashTrim, 'fabric', 'pelvis', 'PELVIS');
   }
-  // Right panel (thigh.R: x=[0,10]) with longer silk sash tail
-  for (let y = 67; y <= 92; y += 1) {
-    const t = (92 - y) / 25;
-    const zFront = 11 + (t > 0.25 ? 1 : 0);
-    const xMax = Math.round(9 + t * 1.4);
-    for (let x = 0; x <= xMax; x += 1) {
-      const isTail = x >= 2 && x <= 6;
-      if (y < 73 && !isTail) continue;
-      const hem = y <= 69 || (y <= 74 && !isTail);
-      const sideTrim = x === xMax;
-      const stripe = isTail && (x === 4);
-      let color = isTail ? s.sashLight : blockShade(x, y, zFront, s.sashBase, s.sashDark, s.sashLight);
-      let mat = isTail ? 'silk' : 'fabric';
-      if (hem || sideTrim) color = s.sashTrim;
-      else if (stripe && y % 3 === 0) {
-        color = s.brassDark;
-        mat = 'brass';
-      }
-      put(x, y, zFront, color, mat, y >= 92 ? 'pelvis' : 'thigh.R', y >= 92 ? 'PELVIS' : 'THIGH_R');
-      if (y >= 88 || isTail) {
-        put(x, y, zFront - 1, s.sashDark, 'fabric', y >= 92 ? 'pelvis' : 'thigh.R', y >= 92 ? 'PELVIS' : 'THIGH_R');
-      }
-    }
+  // Right sash trim (x=[0,9], y=93)
+  for (let x = 0; x <= 9; x += 1) {
+    put(x, 93, 11, (x >= 2 && x <= 6) ? s.sashLight : s.sashTrim, (x >= 2 && x <= 6) ? 'silk' : 'fabric', 'pelvis', 'PELVIS');
   }
 
   // 4. Twin bulging leather-look herb satchel pouches welded onto left & right hips
@@ -263,7 +228,7 @@ function generateHerbWearable(pal) {
     if (!byBone.has(v.bone)) byBone.set(v.bone, []);
     byBone.get(v.bone).push(v);
   }
-  const boneOrder = ['pelvis', 'spine', 'thigh.L', 'thigh.R'];
+  const boneOrder = ['pelvis', 'spine'];
   const wearableParts = [];
   for (const bone of boneOrder) {
     const list = byBone.get(bone);

@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: GUARD,
@@ -124,7 +124,7 @@ function buildObiVoxelMap(opts) {
   // Broad folded crimson-silk obi band spanning pelvis (91..98) and spine (99..109)
   const cx = -0.5;
   const cz = -1.0;
-  for (let y = 91; y <= 109; y += 1) {
+  for (let y = 94; y <= 109; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     const flare = y <= 94 || y >= 107 ? 0.6 : 0.0;
@@ -165,7 +165,7 @@ function buildObiVoxelMap(opts) {
   }
 
   // Front sculpted diamond obi knot (x=-6..5, y=91..106, z=10..13)
-  for (let y = 91; y <= 106; y += 1) {
+  for (let y = 94; y <= 106; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     const distY = Math.abs(y - 98.5);
@@ -190,40 +190,19 @@ function buildObiVoxelMap(opts) {
 
   // Connector bridge from pelvis knot bottom (y=91) to hanging thigh tails (y=90 down to 67)
   const buildTail = (side) => {
-    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
-    const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const baseStartX = side < 0 ? -4 : 3;
 
     // Pelvis bridge at y=91..92 so components26 stays strictly 1
     for (let w = -2; w <= 2; w += 1) {
-      record(baseStartX + w, 91, 11, shades.cordDark, 'silk', 'pelvis', 'PELVIS');
-      record(baseStartX + w, 91, 10, shades.silkDeep, 'silk', 'pelvis', 'PELVIS');
+      record(baseStartX + w, 94, 11, shades.cordDark, 'silk', 'pelvis', 'PELVIS');
+      record(baseStartX + w, 94, 10, shades.silkDeep, 'silk', 'pelvis', 'PELVIS');
     }
 
-    for (let y = 66; y <= 90; y += 1) {
-      const t = (90 - y) / 24;
-      const center = baseStartX + side * (t * 3.8);
-      const zFront = Math.round(11 + t * 1.2);
-      const halfSpan = y <= 70 ? 2 : (t > 0.5 ? 3 : 2);
-      const swallowCut = y <= 68;
-
-      for (let ox = -halfSpan; ox <= halfSpan; ox += 1) {
-        if (swallowCut && ox === 0) continue;
-        const ix = Math.round(center + ox);
-        const edge = Math.abs(ox) === halfSpan || y <= 67;
-        const trimBand = y === 73 || y === 82;
-
-        if (edge) {
-          record(ix, y, zFront, blockTone(ix, y, zFront, shades.goldDark, shades.goldMain, shades.goldGleam), 'brass', bone, region);
-        } else if (trimBand) {
-          record(ix, y, zFront, shades.cordTrim, 'silk', bone, region);
-        } else if (y <= 76) {
-          record(ix, y, zFront, blockTone(ix, y, zFront, shades.emberDark, shades.emberMain, shades.emberHot), 'silk', bone, region);
-        } else {
-          record(ix, y, zFront, blockTone(ix, y, zFront, shades.silkDeep, shades.silkMain, shades.silkBright), 'silk', bone, region);
-        }
-        record(ix, y, zFront - 1, edge ? shades.goldDark : shades.silkDeep, edge ? 'brass' : 'silk', bone, region);
-      }
+    // Styled waist-edge gold knot caps (staying above swinging thigh arc)
+    for (let ox = -2; ox <= 2; ox += 1) {
+      record(baseStartX + ox, 94, 12, shades.goldMain, 'brass', bone, region);
     }
   };
   buildTail(-1);

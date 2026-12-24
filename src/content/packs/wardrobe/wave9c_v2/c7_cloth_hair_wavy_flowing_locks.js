@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_M,
   materialId: 'fur',
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
     supportedVariants: HAIR_STYLES,
@@ -102,9 +102,11 @@ function synthesizeWavyHair(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 114 || iy > 192) return;
-    const bone = iy >= 158 ? 'head' : (iy >= 146 ? 'neck' : 'chest');
-    const region = iy >= 158 ? 'HEAD' : (iy >= 146 ? 'NECK' : 'BACK');
+    if (iy < 135 || iy > 192) return;
+    // Carve clean openings for feline ears
+    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -7) || (ix >= 5 && ix <= 13))) return;
+    const bone = 'head';
+    const region = 'HEAD';
     cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 

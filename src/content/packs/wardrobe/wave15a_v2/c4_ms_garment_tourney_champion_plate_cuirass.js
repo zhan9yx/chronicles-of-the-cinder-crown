@@ -42,7 +42,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'forged_metal',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -141,8 +141,8 @@ class ArmorerShell {
           // Clear shoulder.L / shoulder.R envelope
           if (y >= 138 && y <= 145 && ((x <= -15 && x >= -21) || (x >= 14 && x <= 20)) && z >= -9 && z <= 6) continue;
 
-          const bone = y < 99 ? 'pelvis' : (y < 116 ? 'spine' : 'chest');
-          const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST'));
+          const bone = y < 116 ? 'spine' : 'chest';
+          const region = bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST');
 
           const gorget = y >= 143;
           const waistBelt = y >= 104 && y <= 108;
@@ -183,7 +183,7 @@ class ArmorerShell {
         for (let z = -6; z <= 3; z += 1) {
           for (let k = 14; k <= 25; k += 1) {
             const px = sgn < 0 ? -k : k - 1;
-            this.stamp(px, y, z, y === 147 ? 'brass' : 'forged_metal', y === 147 ? this.pal.brassRamp : this.pal.steelRamp, 'chest', region, 2);
+            this.stamp(px, y, z, y === 147 ? 'brass' : 'forged_metal', y === 147 ? this.pal.brassRamp : this.pal.steelRamp, 'chest', z < 0 ? 'BACK' : 'CHEST', 2);
           }
         }
       }
@@ -205,6 +205,7 @@ class ArmorerShell {
             const px = Math.round(capX + dx);
             const pz = Math.round(cz + dz);
             if (y >= 138 && y <= 145 && Math.abs(px) <= 22 && pz >= -10 && pz <= 7) continue;
+            if (y >= 143 && sgn * px <= 24 && pz >= -7 && pz <= 4) continue;
             if (y >= 122 && y <= 140 && Math.abs(px) <= 21 && pz >= -10 && pz <= 7) continue;
             const isGoldEdge = y === 122 || y === 131 || y === 138 || y === 145;
             if (isGoldEdge) {
@@ -218,7 +219,7 @@ class ArmorerShell {
 
       // Fluted crimson & brass pauldron crest fin
       for (let k = 0; k <= 7; k += 1) {
-        const fx = Math.round(baseX + sgn * (k * 0.9));
+        const fx = Math.round(baseX + sgn * (3.0 + k * 0.8));
         const fy = Math.round(146 + Math.sin((k / 7) * Math.PI) * 3.0);
         for (let dz = -4; dz <= 4; dz += 1) {
           const pz = cz + dz;

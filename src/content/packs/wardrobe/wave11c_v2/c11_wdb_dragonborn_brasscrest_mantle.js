@@ -110,7 +110,7 @@ function stampCrestMantle(colCfg) {
         const inner = rad < 0.96 && y <= 152;
         const mat = inner ? 'silk' : 'brass';
         const base = inner ? colCfg.lining : colCfg.brass;
-        plot(x, y, z, shadeScale(base, patternOffset(x, y, z, 2)), mat, 'NECK', false);
+        plot(x, y, z, shadeScale(base, patternOffset(x, y, z, 2)), mat, z < 0 ? 'BACK' : 'CHEST', false);
       }
     }
   }

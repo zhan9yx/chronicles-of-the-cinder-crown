@@ -33,7 +33,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -100,10 +100,11 @@ function assembleMonasticCowlVoxels(scheme) {
       const sdz = (iz + 1.0) / 13.8;
       if (sdx * sdx + sdz * sdz < 1.0) return;
     }
+    if (iy >= 172 && iy <= 189 && ix >= -15 && ix <= 14 && iz >= -6 && iz <= 2 && Math.abs(ix + 0.5) >= (iy >= 179 ? 6.0 : 9.0)) return;
     if (iy >= 149 && iy <= 156 && ix >= -6 && ix <= 5 && iz >= -8 && iz <= 3) return;
     if (iy <= 148 && ix >= -10 && ix <= 9 && iz >= -8 && iz <= 5) return;
-    const bone = iy >= 156 ? 'head' : 'neck';
-    const region = iy >= 156 ? 'HEAD' : 'NECK';
+    const bone = 'head';
+    const region = 'HEAD';
     voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 

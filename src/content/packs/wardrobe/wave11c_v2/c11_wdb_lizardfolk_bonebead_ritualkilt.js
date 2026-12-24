@@ -21,8 +21,8 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '蜥蜴人骨珠祭礼战裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
-  mountSlot: 'outer_bottom',
-  mountSlots: Object.freeze(['outer_bottom']),
+  mountSlot: 'skirt',
+  mountSlots: Object.freeze(['skirt']),
   layer: 2,
   layerToken: 'L2',
   rigSchema: 'voxel_v3_wearable',
@@ -61,7 +61,7 @@ function boxRoundDist(dx, dz, rx, rz) {
 function addPelvisSash(voxels, c) {
   const cx = -0.5;
   const cz = -1.0;
-  for (let y = 89; y <= 98; y += 1) {
+  for (let y = 90; y <= 98; y += 1) {
     const rxI = 20.4;
     const rzI = 13.0;
     const rxO = 22.4;
@@ -77,13 +77,13 @@ function addPelvisSash(voxels, c) {
         const isRing = y === 95 && dz > 11.8 && Math.abs(dx) <= 2.4;
         const isBeadBand = y === 92 && (Math.abs(Math.round(dx)) % 3 === 0);
         if (isRing) {
-          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.bronze, n, n, 0), material: 'brass', bone: 'pelvis', region: 'belt_ring' });
+          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.bronze, n, n, 0), material: 'brass', bone: 'pelvis', region: 'PELVIS' });
         } else if (isBeadBand) {
-          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.boneScale, n, n, n), material: 'scale', bone: 'pelvis', region: 'bead_trim' });
+          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.boneScale, n, n, n), material: 'scale', bone: 'pelvis', region: 'PELVIS' });
         } else if (isBelt) {
-          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.peat, n, n, n), material: 'fabric', bone: 'pelvis', region: 'belt_cord' });
+          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.peat, n, n, n), material: 'fabric', bone: 'pelvis', region: 'PELVIS' });
         } else {
-          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.reedDark, n, n, 0), material: 'fabric', bone: 'pelvis', region: 'sash_wrap' });
+          voxels.set(`${x},${y},${z}`, { x, y, z, color: shiftColor(c.reedDark, n, n, 0), material: 'fabric', bone: 'pelvis', region: 'PELVIS' });
         }
       }
     }
@@ -101,7 +101,7 @@ function addSplitWrapKilt(voxels, c) {
     const xEnd = left ? -1 : 27;
     const hemAnchor = [];
 
-    for (let y = 58; y <= 88; y += 1) {
+    for (let y = 58; y <= 89; y += 1) {
       const drop = (88 - y) / 30;
       const rxO = 22.4 + drop * 2.6;
       const rzO = 14.8 + drop * 2.0;
@@ -129,13 +129,14 @@ function addSplitWrapKilt(voxels, c) {
           const isBronzeStud = y === 82 && (Math.abs(Math.round(dx)) % 5 === 0) && Math.abs(dz) > 8.0;
 
           const key = `${x},${y},${z}`;
+          const canonRegion = left ? 'THIGH_L' : 'THIGH_R';
           if (isBronzeStud) {
-            voxels.set(key, { x, y, z, color: shiftColor(c.bronze, n, n, 0), material: 'brass', bone, region: 'stud_trim' });
+            voxels.set(key, { x, y, z, color: shiftColor(c.bronze, n, n, 0), material: 'brass', bone, region: canonRegion });
           } else if (isChevronBand) {
-            voxels.set(key, { x, y, z, color: shiftColor(c.boneScale, n, n, n), material: 'scale', bone, region: 'bone_chevron' });
+            voxels.set(key, { x, y, z, color: shiftColor(c.boneScale, n, n, n), material: 'scale', bone, region: canonRegion });
           } else {
             const base = isWeaveLight ? c.reedLight : (y < 68 ? c.reedDark : c.reed);
-            voxels.set(key, { x, y, z, color: shiftColor(base, n, n + 2, 0), material: 'fabric', bone, region: 'reed_wrap' });
+            voxels.set(key, { x, y, z, color: shiftColor(base, n, n + 2, 0), material: 'fabric', bone, region: canonRegion });
           }
 
           // Collect solidly-attached front/back hem voxels for hanging bonebead tassels
@@ -156,7 +157,7 @@ function addSplitWrapKilt(voxels, c) {
         const n = reedNoise(fx, y, fz);
         const mat = y === fy - len ? 'brass' : ((y & 1) === 0 ? 'scale' : 'fabric');
         const col = mat === 'scale' ? c.boneScale : (mat === 'brass' ? c.bronze : c.peat);
-        voxels.set(key, { x: fx, y, z: fz, color: shiftColor(col, n, n, 0), material: mat, bone, region: 'bead_tassel' });
+        voxels.set(key, { x: fx, y, z: fz, color: shiftColor(col, n, n, 0), material: mat, bone, region: left ? 'THIGH_L' : 'THIGH_R' });
       }
     }
   }
@@ -179,7 +180,7 @@ function makeKiltWearable(c) {
     hostSlot: 'lower_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'outer_bottom',
+    mountSlot: 'skirt',
     layer: 2,
     occludesBodyRegions: [],
     wearableParts: [...groups.entries()].map(([bone, voxels]) => ({ bone, voxels })),
@@ -247,8 +248,8 @@ export function buildVisual(options = {}) {
     entryId: KILT_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
-    mountSlot: 'outer_bottom',
-    mountSlots: ['outer_bottom'],
+    mountSlot: 'skirt',
+    mountSlots: ['skirt'],
     layer: 2,
     materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY },

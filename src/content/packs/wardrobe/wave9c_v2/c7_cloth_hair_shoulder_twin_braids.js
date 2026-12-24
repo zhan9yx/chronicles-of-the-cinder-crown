@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_M,
   materialId: 'silk',
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
     supportedVariants: HAIR_MODES,
@@ -106,10 +106,8 @@ function buildChestnutPalette(opts) {
   };
 }
 
-function classifyTwinBraidBone(y) {
-  if (y >= 158) return { bone: 'head', region: 'HEAD' };
-  if (y >= 146) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'CHEST' };
+function classifyTwinBraidBone() {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function generateTwinBraidVoxels(opts) {
@@ -122,7 +120,9 @@ function generateTwinBraidVoxels(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 115 || iy > 192) return;
+    if (iy < 134 || iy > 192) return;
+    // Keep feline ears completely clear (ear.L: x[-14,-2], ear.R: x[1,13], y[173,188], z[-5,2])
+    if (iy >= 173 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -2) || (ix >= 1 && ix <= 13))) return;
     const { bone, region } = classifyTwinBraidBone(iy);
     voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
@@ -204,8 +204,8 @@ function generateTwinBraidVoxels(opts) {
       const u = k / steps;
       // Anchor right into temple hair at u=0, sweep outward past neck, forward over chest
       const bx = hcx + side * (12.8 + Math.sin(u * Math.PI * 0.72) * 2.8 - u * 1.8);
-      const by = 163.0 - u * 39.5;
-      const bz = -2.5 + Math.pow(u, 0.78) * 16.2;
+      const by = 163.0 - u * 29.0;
+      const bz = -2.5 + Math.pow(u, 0.48) * 18.0;
 
       const taper = u > 0.80 ? Math.max(0.42, 1.0 - (u - 0.80) * 2.4) : 1.0;
       const isWrap = u >= 0.73 && u <= 0.81;

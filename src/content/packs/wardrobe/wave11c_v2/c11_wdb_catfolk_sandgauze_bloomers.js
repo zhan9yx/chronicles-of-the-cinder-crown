@@ -87,12 +87,12 @@ function constructBloomerParts(pal) {
 
   const c = pal.raw;
 
-  // Draped pelvis hip sash and waistband yoke: y=88..99
-  for (let y = 88; y <= 99; y += 1) {
-    const t = (y - 88) / 11;
-    const rx = 20.6 - t * 1.4;
-    const rz = 14.2 - t * 2.4;
-    const thick = 2.1;
+  // Draped pelvis hip sash and waistband yoke: y=93..99
+  for (let y = 93; y <= 99; y += 1) {
+    const t = (y - 93) / 6;
+    const rx = 20.8 - t * 1.4;
+    const rz = 14.4 - t * 2.2;
+    const thick = 2.0;
     for (let z = -16; z <= 16; z += 1) {
       for (let x = -23; x <= 22; x += 1) {
         const dx = x + 0.5;
@@ -113,8 +113,8 @@ function constructBloomerParts(pal) {
 
   // Ballooning legs: L centered near x=-11.5, R centered near x=10.5
   const legSpecs = [
-    { sign: -1, thighBone: 'thigh.L', shinBone: 'shin.L', thighReg: 'THIGH_L', shinReg: 'CALF_L', cxBase: -11.5 },
-    { sign: 1, thighBone: 'thigh.R', shinBone: 'shin.R', thighReg: 'THIGH_R', shinReg: 'CALF_R', cxBase: 10.5 },
+    { sign: -1, thighBone: 'thigh.L', shinBone: 'shin.L', thighReg: 'THIGH_L', shinReg: 'SHIN_L', cxBase: -11.5 },
+    { sign: 1, thighBone: 'thigh.R', shinBone: 'shin.R', thighReg: 'THIGH_R', shinReg: 'SHIN_R', cxBase: 10.5 },
   ];
 
   for (const leg of legSpecs) {

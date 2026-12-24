@@ -31,7 +31,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: U,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK']),
   occludesBodyRegions: Object.freeze([]),
@@ -108,10 +108,10 @@ function stampHipPouches(add, tones) {
         for (let z = -6; z <= 3; z += 1) {
           const isClasp = (dir < 0 ? x === -24 : x === 23) && y >= 99 && y <= 100 && Math.abs(z + 1) <= 1;
           const isLid = y >= 103;
-          const bone = y <= 98 ? 'pelvis' : 'spine';
+          const bone = 'spine';
           const mat = isClasp ? 'brass' : 'timber';
           const col = quiltPick(isClasp ? tones.brass : (isLid ? tones.apron : tones.apron), x, y, z, 2);
-          add(x, y, z, col, mat, bone, bone === 'pelvis' ? 'PELVIS' : 'ABDOMEN');
+          add(x, y, z, col, mat, bone, 'ABDOMEN');
         }
       }
     }
@@ -162,6 +162,41 @@ function stampShoulderTabs(add, tones) {
   }
 }
 
+function stampWatchmakerSleeves(add, tones) {
+  for (const sgn of [-1, 1]) {
+    const uBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const fBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const uReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const fReg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 108; y <= 141; y += 1) {
+      const sx = sgn < 0 ? (-22.5 - (141 - y) * 0.175) : (21.5 + (141 - y) * 0.175);
+      const sz = -1.8 + (y < 116 ? (116 - y) * 0.15 : 0);
+      const isCuff = y <= 111;
+      const bone = isCuff ? fBone : uBone;
+      const reg = isCuff ? fReg : uReg;
+      const rxIn = y >= 134 ? 6.2 : (isCuff ? 5.8 : 6.0);
+      const rzIn = y >= 134 ? 8.6 : (isCuff ? 7.4 : 8.0);
+      const rxOut = rxIn + (isCuff ? 2.2 : 1.8);
+      const rzOut = rzIn + (isCuff ? 2.2 : 1.8);
+      for (let z = -13; z <= 11; z += 1) {
+        for (let x = -39; x <= 38; x += 1) {
+          if (sgn < 0 && x > -21) continue;
+          if (sgn > 0 && x < 20) continue;
+          const dx = x - sx;
+          const dz = z - sz;
+          const dIn = Math.abs(dx / rxIn) ** 2.2 + Math.abs(dz / rzIn) ** 2.2;
+          const dOut = Math.abs(dx / rxOut) ** 2.2 + Math.abs(dz / rzOut) ** 2.2;
+          if (dIn < 1.0 || dOut > 1.0) continue;
+          const isTrim = y === 108 || y === 111;
+          const mat = isTrim ? 'brass' : (isCuff ? 'timber' : 'fabric');
+          const col = quiltPick(isTrim ? tones.brass : (isCuff ? tones.apron : tones.vest), x, y, z, 2);
+          add(x, y, z, col, mat, bone, reg);
+        }
+      }
+    }
+  }
+}
+
 function buildWatchmakerVoxels(tones) {
   const map = new Map();
   const add = (x, y, z, color, material, bone, region) => {
@@ -171,9 +206,9 @@ function buildWatchmakerVoxels(tones) {
   const cx = -0.5;
   const cz = -1.0;
 
-  for (let y = 82; y <= 154; y += 1) {
+  for (let y = 94; y <= 154; y += 1) {
     const isCollar = y >= 147;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : (y <= 147 ? 'chest' : 'neck'));
+    const bone = y <= 115 ? 'spine' : 'chest';
     const { rx, rz, thick } = apronProfileAt(y);
     const rxOut = rx + thick;
     const rzOut = rz + thick;
@@ -207,7 +242,7 @@ function buildWatchmakerVoxels(tones) {
           col = quiltPick(tones.apron, x, y, z, 3);
         }
 
-        const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (bone === 'neck' ? 'NECK' : (z < -1 ? 'BACK' : 'CHEST')));
+        const region = bone === 'spine' ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST');
         add(x, y, z, col, mat, bone, region);
       }
     }
@@ -216,6 +251,7 @@ function buildWatchmakerVoxels(tones) {
   stampHipPouches(add, tones);
   stampWatchMedallion(add, tones);
   stampShoulderTabs(add, tones);
+  stampWatchmakerSleeves(add, tones);
 
   return Array.from(map.values());
 }

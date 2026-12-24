@@ -36,9 +36,8 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-    'thigh.L', 'thigh.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
@@ -83,6 +82,7 @@ function weaveRobeVoxels(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (iy < 93) return;
     out.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
@@ -97,8 +97,8 @@ function weaveRobeVoxels(pal) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // Main coat-robe shell from mid-thigh/knee skirt (y=70) up to raised stand collar (y=151)
-  for (let y = 70; y <= 151; y += 1) {
+  // Main coat-robe shell from mid-thigh skirt (y=76) up to raised stand collar (y=151)
+  for (let y = 92; y <= 151; y += 1) {
     let rx = 20.8;
     let rz = 13.8;
     if (y < 98) {
@@ -136,10 +136,8 @@ function weaveRobeVoxels(pal) {
         if (y === 143 && Math.abs(x) >= 20) continue;
 
         let bone = 'chest';
-        if (y < 93) bone = dx < 0 ? 'thigh.L' : 'thigh.R';
-        else if (y < 99) bone = 'pelvis';
-        else if (y < 116) bone = 'spine';
-        const region = bone === 'thigh.L' ? 'THIGH_L' : (bone === 'thigh.R' ? 'THIGH_R' : (bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST'))));
+        if (y < 116) bone = 'spine';
+        const region = bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST');
 
         const belt = y >= 100 && y <= 104;
         const buckle = belt && dz > 10 && Math.abs(dx) <= 2.6;
@@ -161,8 +159,8 @@ function weaveRobeVoxels(pal) {
   const pockets = [
     { x0: -11, x1: -5, y0: 118, y1: 127, zFront: 14, bone: 'chest', region: 'CHEST', hasVial: true },
     { x0: 4, x1: 10, y0: 118, y1: 127, zFront: 14, bone: 'chest', region: 'CHEST', hasVial: true },
-    { x0: -13, x1: -6, y0: 84, y1: 93, zFront: 16, bone: 'thigh.L', region: 'THIGH_L', hasVial: false },
-    { x0: 5, x1: 12, y0: 84, y1: 93, zFront: 16, bone: 'thigh.R', region: 'THIGH_R', hasVial: false },
+    { x0: -13, x1: -6, y0: 84, y1: 93, zFront: 16, bone: 'spine', region: 'ABDOMEN', hasVial: false },
+    { x0: 5, x1: 12, y0: 84, y1: 93, zFront: 16, bone: 'spine', region: 'ABDOMEN', hasVial: false },
   ];
   for (const p of pockets) {
     for (let y = p.y0; y <= p.y1; y += 1) {
@@ -190,7 +188,7 @@ function weaveRobeVoxels(pal) {
       for (let z = -6; z <= 3; z += 1) {
         for (let k = 14; k <= kMax; k += 1) {
           const px = sgn < 0 ? -k : k - 1;
-          plot(px, y, z, 'fabric', pal.coatTone, 'chest', `UPPER_ARM_${side}`, 4);
+          plot(px, y, z, 'fabric', pal.coatTone, `shoulder.${side}`, `UPPER_ARM_${side}`, 4);
         }
       }
     }

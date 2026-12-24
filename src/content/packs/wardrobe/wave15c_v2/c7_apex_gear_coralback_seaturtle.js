@@ -202,8 +202,8 @@ function buildWearableData(options = {}) {
   const { dye, tones } = resolveReefColors(options);
   const ledger = createVoxelLedger();
 
-  // 1. Torso carapace (dorsal domed shell on BACK) & segmented plastron (CHEST/ABDOMEN/PELVIS)
-  for (let y = 92; y <= 145; y += 1) {
+  // 1. Torso carapace (dorsal domed shell on BACK) & segmented plastron (CHEST/ABDOMEN)
+  for (let y = 93; y <= 145; y += 1) {
     const b = TORSO_ROWS[y];
     if (!b) continue;
     const [bx0, bx1, bz0, bz1] = b;
@@ -211,7 +211,7 @@ function buildWearableData(options = {}) {
     const cz = (bz0 + bz1) * 0.5;
     const f = (y - 92) / 53;
     const domeBack = Math.sin(f * Math.PI) * 5.2;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
 
     // Keep sides trimmed cleanly around armhole path while clearing torso corners
     const sidePad = 2.15;
@@ -242,7 +242,7 @@ function buildWearableData(options = {}) {
         if (y <= 94 && Math.abs(dx) > 12 && dz > -6 && dz < 9) continue;
 
         const isBack = dz < -2;
-        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : 'ABDOMEN';
 
         // Hexagonal scute grid pattern on dorsal carapace
         const hexRow = Math.floor((y - 92) / 8);
@@ -364,7 +364,7 @@ function buildWearableData(options = {}) {
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 112; y <= 138; y += 1) {
+    for (let y = 113; y <= 138; y += 1) {
       const ref = fullUpperL[y];
       if (!ref) continue;
       const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;

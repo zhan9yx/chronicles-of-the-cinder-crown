@@ -33,7 +33,7 @@ export const ASSET_ENTRY = Object.freeze({
   cageId: 'body_cage_8head_v1',
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -90,8 +90,8 @@ function generateShawlGarment(colors) {
   const centerX = -0.5;
   const centerZ = -1.0;
 
-  for (let y = 91; y <= 145; y++) {
-    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
+  for (let y = 94; y <= 145; y++) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     const [inRx, inRz] = lerpProfile(y);
     const shawlActive = y >= 122 && y <= 145;
 
@@ -164,7 +164,7 @@ function generateShawlGarment(colors) {
         for (let bx = 11; bx <= 23; bx++) {
           const x = dir < 0 ? -bx : bx - 1;
           if (y === 146 && bx <= 21) continue;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', uReg);
+          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
         }
       }
     }
@@ -173,7 +173,7 @@ function generateShawlGarment(colors) {
         if (y === 142 && z === 6) continue;
         for (let bx = 12; bx <= 14; bx++) {
           const x = dir < 0 ? -bx : bx - 1;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', uReg);
+          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
         }
       }
     }
@@ -181,7 +181,7 @@ function generateShawlGarment(colors) {
       for (let z = 6; z <= 7; z++) {
         for (let bx = 22; bx <= 23; bx++) {
           const x = dir < 0 ? -bx : bx - 1;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', uReg);
+          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
         }
       }
     }
@@ -189,7 +189,7 @@ function generateShawlGarment(colors) {
       for (let bx = 12; bx <= 23; bx++) {
         if (bx > 14 && bx < 22) continue;
         const x = dir < 0 ? -bx : bx - 1;
-        plot(x, 146, z, tint(colors.rust, weaveNoise(x, 146, z)), 'fabric', 'chest', uReg);
+        plot(x, 146, z, tint(colors.rust, weaveNoise(x, 146, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
       }
     }
 

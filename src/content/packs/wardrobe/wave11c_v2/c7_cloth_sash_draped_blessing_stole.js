@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze(['pelvis']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -86,8 +86,9 @@ function createStoleWearable(pal) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0) return;
-    const region = bone === 'spine' ? 'ABDOMEN' : bone === 'thigh.L' ? 'THIGH_L' : 'PELVIS';
+    if (iy < 89) return;
+    if (bone === 'pelvis' && iy <= 93 && iz >= 3 && Math.abs(ix) >= 5 && Math.abs(ix) <= 18) return;
+    const region = bone === 'spine' ? 'ABDOMEN' : 'PELVIS';
     cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color >>> 0, material, bone, region });
   };
 
@@ -153,9 +154,9 @@ function createStoleWearable(pal) {
     const t = i / 42;
     const y = 90 - i;
     const scx = -10.5 + Math.sin(t * Math.PI * 0.85) * 3.6 + t * 2.2;
-    const scz = 10.5 + (t > 0.25 ? 1.0 : 0.0) + Math.sin(t * Math.PI) * 0.6;
+    const scz = 14.5 + (t > 0.25 ? 1.0 : 0.0) + Math.sin(t * Math.PI) * 0.6;
     const hw = 3.1 + t * 1.4;
-    const bone = y >= 90 ? 'pelvis' : 'thigh.L';
+    const bone = 'pelvis';
 
     for (let off = -Math.ceil(hw); off <= Math.ceil(hw); off += 1) {
       if (Math.abs(off) > hw) continue;
@@ -193,7 +194,7 @@ function createStoleWearable(pal) {
     const scx = -13.5 - t * 3.8;
     const scz = 11.2 + Math.sin(t * Math.PI * 0.8) * 1.1;
     const hw = 2.2 + t * 0.8;
-    const bone = y >= 90 ? 'pelvis' : 'thigh.L';
+    const bone = 'pelvis';
 
     for (let off = -Math.ceil(hw); off <= Math.ceil(hw); off += 1) {
       if (Math.abs(off) > hw) continue;
@@ -226,7 +227,7 @@ function createStoleWearable(pal) {
     partsMap.get(v.bone).push(v);
   }
   const wearableParts = [];
-  for (const bone of ['pelvis', 'spine', 'thigh.L']) {
+  for (const bone of ['pelvis', 'spine']) {
     if (partsMap.has(bone)) wearableParts.push({ bone, voxels: partsMap.get(bone) });
   }
   return {

@@ -141,6 +141,7 @@ function buildWinterTrousers(pal) {
 
         if (lg.side < 0 && ix >= -1) continue;
         if (lg.side > 0 && ix <= 0) continue;
+        if (!inPuttee && y >= 85 && Math.abs(ix) <= 3 && pz >= 6) continue;
 
         if (inPuttee) {
           const isCrampon = y >= 15 && y <= 19;
@@ -170,9 +171,8 @@ function buildWinterTrousers(pal) {
     }
   }
 
-  // Pelvis winter wool wrap & high frosty fur-trimmed waistband (y=88..100)
-  for (let y = 88; y <= 100; y += 1) {
-    const isSpine = y >= 99;
+  // Pelvis winter wool wrap & high frosty fur-trimmed waistband (y=91..100)
+  for (let y = 91; y <= 100; y += 1) {
     const isFurTrim = y >= 96;
     const isBelt = y === 93 || y === 94;
     const rx = isFurTrim ? 21.8 : 21.4;
@@ -188,8 +188,8 @@ function buildWinterTrousers(pal) {
       const px = cx + sx * rx;
       const pz = cz + sz * rz;
       const ix = Math.round(px);
-      const bone = isSpine ? 'spine' : (y >= 90 ? 'pelvis' : (ix < 0 ? 'thigh.L' : 'thigh.R'));
-      const region = isSpine ? 'SPINE' : (y >= 90 ? 'PELVIS' : (ix < 0 ? 'THIGH_L' : 'THIGH_R'));
+      const bone = y >= 90 ? 'pelvis' : (ix < 0 ? 'thigh.L' : 'thigh.R');
+      const region = y >= 90 ? 'PELVIS' : (ix < 0 ? 'THIGH_L' : 'THIGH_R');
 
       if (isFurTrim) {
         const tuft = ((i + y) % 3 === 0) ? pal.fur : pal.furShade;
@@ -211,8 +211,8 @@ function buildWinterTrousers(pal) {
     if (y >= 90) {
       const fz = Math.round(cz + rz);
       const bz = Math.round(cz - rz);
-      const b = isSpine ? 'spine' : 'pelvis';
-      const r = isSpine ? 'SPINE' : 'PELVIS';
+      const b = 'pelvis';
+      const r = 'PELVIS';
       const wMat = isFurTrim ? 'fur' : (isBelt ? 'iron' : 'fabric');
       const wCol = isFurTrim ? pal.fur : (isBelt ? pal.iron : pal.wool);
       putVoxel(-1, y, fz, wCol, wMat, b, r);

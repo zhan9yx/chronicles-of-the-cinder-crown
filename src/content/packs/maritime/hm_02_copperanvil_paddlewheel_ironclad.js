@@ -17,10 +17,15 @@ import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
 export const ITEM_ID = 'c2_sea_vessel_copperanvil_paddlewheel_ironclad';
 export const entryId = ITEM_ID;
 
-const VS = 0.0625;
-const SEG_X = 160; // 10.00m total width (7.4m hull beam + protruding port/starboard paddlewheel sponsons)
-const SEG_Y = 128; // 8.00m height (keel to ringed iron funnel crown)
-const SEG_Z = 160; // 10.00m x 3 = 30.00m length (target 25-34m)
+const VS = 0.04;
+const BP_VS = 0.0625;
+const BP_SCALE = BP_VS / VS; // 1.5625
+const BP_X = 160; // blueprint width (10.00m)
+const BP_Y = 128; // blueprint height (8.00m)
+const BP_Z = 160; // blueprint segment length (10.00m x 3 = 30.00m)
+const SEG_X = Math.round(BP_X * BP_SCALE); // 250 -> 10.00m total width at VS=0.04m
+const SEG_Y = Math.round(BP_Y * BP_SCALE); // 200 -> 8.00m height at VS=0.04m
+const SEG_Z = Math.round(BP_Z * BP_SCALE); // 250 -> 10.00m x 3 = 30.00m length at VS=0.04m
 
 export const facadePlan = Object.freeze({
   a: 20,
@@ -326,34 +331,62 @@ function coarsePaint(kind, hex, sx = 8, sy = 8, sz = 8) {
     );
 }
 
+function scaledGridView(raw, s) {
+  const maxX = raw.dimX - 1;
+  const maxY = raw.dimY - 1;
+  const maxZ = raw.dimZ - 1;
+  const span = (v0, v1, maxV) => {
+    const lo = Math.min(v0, v1);
+    const hi = Math.max(v0, v1);
+    const a = Math.max(0, Math.min(maxV, Math.round(lo * s)));
+    const b = Math.max(a, Math.min(maxV, Math.round((hi + 1) * s) - 1));
+    return [a, b];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const [ax0, ax1] = span(x0, x1, maxX);
+      const [ay0, ay1] = span(y0, y1, maxY);
+      const [az0, az1] = span(z0, z1, maxZ);
+      raw.box(ax0, ay0, az0, ax1, ay1, az1, col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [ax0, ax1] = span(x0, x1, maxX);
+      const [ay0, ay1] = span(y0, y1, maxY);
+      const [az0, az1] = span(z0, z1, maxZ);
+      raw.clearBox(ax0, ay0, az0, ax1, ay1, az1);
+    },
+  };
+}
+
 function buildIroncladSegment(segName, zCenterM, options = {}) {
-  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
+  const rawGrid = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
     voxelSizeMeters: VS,
     materialKeys: CANONICAL_MATERIALS,
   });
+  const g = scaledGridView(rawGrid, BP_SCALE);
   // Broad riveted ironclad plate coursing keeps greedy-mesh vertex count <= 180K while preserving rich tone variation
-  const ironDark = coarsePaint('metal', 0x242a31, 16, 12, 16);
-  const ironMid = coarsePaint('metal', 0x3b444f, 16, 12, 16);
-  const ironTrim = coarsePaint('metal', 0x525c69, 12, 8, 12);
-  const copper = coarsePaint('metal', 0xb35d34, 16, 8, 16);
-  const brass = coarsePaint('metal', 0xcfa044, 12, 8, 12);
-  const deckOak = coarsePaint('timber', 0x5c4028, 8, 4, 16);
-  const coalDark = coarsePaint('ashlar', 0x1c1f23, 8, 8, 8);
+  const ironDark = coarsePaint('metal', 0x242a31, 24, 18, 24);
+  const ironMid = coarsePaint('metal', 0x3b444f, 24, 18, 24);
+  const ironTrim = coarsePaint('metal', 0x525c69, 18, 12, 18);
+  const copper = coarsePaint('metal', 0xb35d34, 24, 12, 24);
+  const brass = coarsePaint('metal', 0xcfa044, 18, 12, 18);
+  const deckOak = coarsePaint('timber', 0x5c4028, 12, 6, 24);
+  const coalDark = coarsePaint('ashlar', 0x1c1f23, 12, 12, 12);
 
-  const cx = Math.floor(SEG_X / 2); // 80
-  const halfSegM = (SEG_Z * VS) * 0.5;
-  const hullHW = Math.floor(3.7 / VS); // 59 -> hull sides at x = 21 and x = 139
+  const cx = Math.floor(BP_X / 2); // 80
+  const halfSegM = (BP_Z * BP_VS) * 0.5;
+  const hullHW = Math.floor(3.7 / BP_VS); // 59 -> hull sides at x = 21 and x = 139
 
-  for (let z = 0; z < SEG_Z; z++) {
-    const globalZ = zCenterM - halfSegM + z * VS;
+  for (let z = 0; z < BP_Z; z++) {
+    const globalZ = zCenterM - halfSegM + z * BP_VS;
     const hwM = hullHalfWidthM(globalZ);
-    const halfV = Math.max(3, Math.min(hullHW, Math.floor(hwM / VS)));
+    const halfV = Math.max(3, Math.min(hullHW, Math.floor(hwM / BP_VS)));
 
     // Heavy flat-keel bottom (y = 0..4)
     g.box(cx - halfV, 0, z, cx + halfV, 4, z, ironDark, 'forged_metal');
 
     // Riveted dark-iron outer hull walls & copper armor strakes (dry hollow interior y = 5..55; closed ends!)
-    const isClosedEnd = (segName === 'bow' && z <= 4) || (segName === 'stern' && z >= SEG_Z - 4);
+    const isClosedEnd = (segName === 'bow' && z <= 4) || (segName === 'stern' && z >= BP_Z - 4);
     for (let y = 5; y <= 55; y++) {
       const isCopperStrake = (y >= 20 && y <= 23) || (y >= 44 && y <= 47);
       const col = isCopperStrake ? copper : y < 20 ? ironDark : ironMid;
@@ -413,13 +446,13 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
     const wCZ = 80;
     for (const side of [-1, 1]) {
       const hullEdge = side < 0 ? cx - hullHW : cx + hullHW; // 21 or 139
-      const outerX0 = side < 0 ? 2 : SEG_X - 21; // 2 or 139
-      const outerX1 = side < 0 ? 21 : SEG_X - 3; // 21 or 157
-      const wheelX0 = side < 0 ? 5 : SEG_X - 18;
-      const wheelX1 = side < 0 ? 17 : SEG_X - 6;
-      const outerFace = side < 0 ? 3 : SEG_X - 4;
-      const capX0 = side < 0 ? 1 : SEG_X - 5;
-      const capX1 = side < 0 ? 4 : SEG_X - 2;
+      const outerX0 = side < 0 ? 2 : BP_X - 21; // 2 or 139
+      const outerX1 = side < 0 ? 21 : BP_X - 3; // 21 or 157
+      const wheelX0 = side < 0 ? 5 : BP_X - 18;
+      const wheelX1 = side < 0 ? 17 : BP_X - 6;
+      const outerFace = side < 0 ? 3 : BP_X - 4;
+      const capX0 = side < 0 ? 1 : BP_X - 5;
+      const capX1 = side < 0 ? 4 : BP_X - 2;
 
       // Arched upper paddlewheel guard / wheelhouse hood (half-cylinder covering upper wheel y = 36..68)
       for (let dz = -29; dz <= 29; dz++) {
@@ -458,7 +491,7 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
         const ang = (i / 40) * Math.PI * 2;
         const ry = Math.round(wCY + Math.sin(ang) * rimR);
         const rz = Math.round(wCZ + Math.cos(ang) * rimR);
-        if (ry >= 10 && ry < SEG_Y - 2 && rz >= 50 && rz < 110) {
+        if (ry >= 10 && ry < BP_Y - 2 && rz >= 50 && rz < 110) {
           g.box(wheelX0, ry - 1, rz - 1, wheelX0 + 2, ry + 1, rz + 1, copper, 'brass');
           g.box(wheelX1 - 2, ry - 1, rz - 1, wheelX1, ry + 1, rz + 1, copper, 'brass');
         }
@@ -472,14 +505,14 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
         for (let r = 5; r <= 21; r += 2) {
           const sy = Math.round(wCY + sinA * r);
           const sz = Math.round(wCZ + cosA * r);
-          if (sy >= 8 && sy < SEG_Y - 2 && sz >= 48 && sz < 112) {
+          if (sy >= 8 && sy < BP_Y - 2 && sz >= 48 && sz < 112) {
             g.box(outerFace - 1, sy - 1, sz - 1, outerFace + 1, sy + 1, sz + 1, brass, 'brass');
             g.box(wheelX0 + 1, sy, sz, wheelX1 - 1, sy, sz, brass, 'brass');
           }
         }
         const by = Math.round(wCY + sinA * 21);
         const bz = Math.round(wCZ + cosA * 21);
-        if (by >= 8 && by < SEG_Y - 2 && bz >= 46 && bz < 114) {
+        if (by >= 8 && by < BP_Y - 2 && bz >= 46 && bz < 114) {
           g.box(wheelX0, by - 2, bz - 2, wheelX1, by + 2, bz + 2, deckOak, 'timber');
           g.box(outerFace, by - 2, bz - 2, outerFace, by + 2, bz + 2, copper, 'brass');
         }
@@ -582,12 +615,82 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
     g.box(cx - 2, 8, 150, cx + 2, 48, 157, copper, 'brass');
   }
 
-  options?.inspectGrid?.(g, segName);
-  return buildCraftAssetHandle(`${ITEM_ID}_${segName}`, g, {
+  options?.inspectGrid?.(rawGrid, segName);
+  return buildCraftAssetHandle(`${ITEM_ID}_${segName}`, rawGrid, {
     materialKey: 'forged_metal',
     groundOffsetY: 0,
     lodLevel: options.lodLevel ?? 0,
   });
+}
+
+function mergeBuffersByMaterial(placedSegments) {
+  const buckets = new Map();
+  for (const seg of placedSegments) {
+    const [ox, oy, oz] = seg.position;
+    const bufs = seg.handle?.object3D?.buffers || [];
+    for (const buf of bufs) {
+      if (!buf || !buf.positions || !buf.indices) continue;
+      const key = buf.materialKey || 'forged_metal';
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = {
+          materialKey: key,
+          items: [],
+          totalVerts: 0,
+          totalIndices: 0,
+          quadCount: 0,
+          triangleCount: 0,
+        };
+        buckets.set(key, bucket);
+      }
+      const vc = buf.vertexCount || Math.floor(buf.positions.length / 3);
+      bucket.items.push({ buf, ox, oy, oz, vc });
+      bucket.totalVerts += vc;
+      bucket.totalIndices += buf.indices.length;
+      bucket.quadCount += buf.quadCount || Math.floor(buf.indices.length / 6);
+      bucket.triangleCount += buf.triangleCount || Math.floor(buf.indices.length / 3);
+    }
+  }
+  const merged = [];
+  for (const bucket of buckets.values()) {
+    const positions = new Float32Array(bucket.totalVerts * 3);
+    const normals = new Float32Array(bucket.totalVerts * 3);
+    const colors = new Float32Array(bucket.totalVerts * 3);
+    const indices = bucket.totalVerts > 65535
+      ? new Uint32Array(bucket.totalIndices)
+      : new Uint16Array(bucket.totalIndices);
+    let vOff = 0;
+    let iOff = 0;
+    for (const { buf, ox, oy, oz, vc } of bucket.items) {
+      const p = buf.positions;
+      const n = buf.normals;
+      const c = buf.colors;
+      const idx = buf.indices;
+      for (let i = 0; i < vc * 3; i += 3) {
+        positions[vOff * 3 + i] = p[i] + ox;
+        positions[vOff * 3 + i + 1] = p[i + 1] + oy;
+        positions[vOff * 3 + i + 2] = p[i + 2] + oz;
+      }
+      if (n) normals.set(n, vOff * 3);
+      if (c) colors.set(c, vOff * 3);
+      for (let i = 0; i < idx.length; i++) {
+        indices[iOff + i] = idx[i] + vOff;
+      }
+      vOff += vc;
+      iOff += idx.length;
+    }
+    merged.push({
+      materialKey: bucket.materialKey,
+      positions,
+      normals,
+      colors,
+      indices,
+      vertexCount: bucket.totalVerts,
+      quadCount: bucket.quadCount,
+      triangleCount: bucket.triangleCount,
+    });
+  }
+  return merged;
 }
 
 export function buildHm02CopperanvilPaddlewheelIronclad(idOrCtx = {}, maybeCtx = {}) {
@@ -611,36 +714,24 @@ export function buildHm02CopperanvilPaddlewheelIronclad(idOrCtx = {}, maybeCtx =
     { name: 'stern', position: [0, 0, 10.0], handle: sternHandle },
   ];
 
-  const children = [];
+  const mergedBuffers = mergeBuffersByMaterial(placedSegments);
   let vertexCount = 0;
   let triangleCount = 0;
   let quadCount = 0;
-  let drawCalls = 0;
   let solidVoxels = 0;
   let distinctColorCount = 0;
 
+  for (const buf of mergedBuffers) {
+    vertexCount += buf.vertexCount || 0;
+    triangleCount += buf.triangleCount || 0;
+    quadCount += buf.quadCount || 0;
+  }
   for (const seg of placedSegments) {
-    const obj = seg.handle.object3D;
-    children.push({
-      isObject3D: true,
-      type: 'Group',
-      name: seg.name,
-      position: seg.position,
-      rotation: [0, 0, 0],
-      scale: [1, 1, 1],
-      bounds: obj.bounds,
-      buffers: obj.buffers,
-      children: obj.children || [],
-      stats: seg.handle.stats,
-    });
     const st = seg.handle.stats || {};
-    vertexCount += st.vertexCount || 0;
-    triangleCount += st.triangleCount || 0;
-    quadCount += st.quadCount || 0;
-    drawCalls += st.drawCalls || 0;
     solidVoxels += st.solidVoxels || 0;
     distinctColorCount = Math.max(distinctColorCount, st.distinctColorCount || 0);
   }
+  const drawCalls = mergedBuffers.length;
 
   const bounds = {
     min: { x: -halfWidthM, y: 0, z: -halfLenM },
@@ -663,7 +754,8 @@ export function buildHm02CopperanvilPaddlewheelIronclad(idOrCtx = {}, maybeCtx =
     name: ITEM_ID,
     assetId: ITEM_ID,
     bounds,
-    children,
+    buffers: mergedBuffers,
+    children: [],
     stats,
     userData: { entryId: ITEM_ID, tier: 'V-MED', dryHull: true },
     disposed: false,

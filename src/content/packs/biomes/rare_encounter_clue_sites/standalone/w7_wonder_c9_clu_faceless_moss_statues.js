@@ -166,7 +166,8 @@ function buildVoxelGrid() {
     // Kneeling lower body & draped stone cloak
     for (let y = 10; y <= 38; y++) {
       const t = (y - 10) / 28;
-      const rad = 5.8 - t * 1.4;
+      const shoulderFlare = y >= 32 ? Math.sin(((y - 32) / 6) * Math.PI) * 0.9 : 0;
+      const rad = 5.8 - t * 1.1 + shoulderFlare;
       for (let ox = -6; ox <= 6; ox++) {
         for (let oz = -6; oz <= 6; oz++) {
           if (Math.hypot(ox, oz) > rad) continue;
@@ -176,6 +177,24 @@ function buildVoxelGrid() {
             y,
             sz + oz,
             isMoss ? pick(PAL.moss, hash3i(sx + ox, y, sz + oz, 9461)) : PAINT_LIME(sx + ox, y, sz + oz),
+            'moss'
+          );
+        }
+      }
+    }
+
+    // Thick sculpted stone neck column & draped cowl collar (>= 6v wide) anchoring head solidly to shoulders
+    for (let y = 34; y <= 43; y++) {
+      const neckR = y <= 39 ? 3.8 : 3.2;
+      for (let ox = -4; ox <= 4; ox++) {
+        for (let oz = -4; oz <= 4; oz++) {
+          if (Math.hypot(ox, oz) > neckR) continue;
+          const isMoss = y <= 37 && hash3i(sx + ox, y, sz + oz, 9451) > 0.6;
+          setV(
+            sx + ox,
+            y,
+            sz + oz,
+            isMoss ? pick(PAL.moss, hash3i(sx + ox, y, sz + oz, 9457)) : PAINT_LIME(sx + ox, y, sz + oz),
             'moss'
           );
         }

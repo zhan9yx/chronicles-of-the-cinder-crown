@@ -21,7 +21,9 @@ import { commitJoint, jointLimits } from '../../../../core/creature_motion/Joint
 
 export const ASSET_ID = 'hero_body_petite_088';
 export const PACK_ID = 'pack_fauna_hero_avatar_exemplars';
-export const VOXEL_SIZE = 0.018;
+const SOURCE_VOXEL_SIZE = 0.018;
+export const VOXEL_SIZE = 0.01;
+const VOXEL_RESCALE = SOURCE_VOXEL_SIZE / VOXEL_SIZE;
 export const BODY_ARCHETYPE = 'Petite';
 export const HEIGHT_SCALE = 0.88;
 export const GIRTH_SCALE = 0.90;
@@ -43,7 +45,7 @@ export const eyeSockets = Object.freeze([
     }),
     center: Object.freeze([-0.036, 0.126, 0.072]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
+    voxelSize: 0.01,
     pupilShape: 'Round',
     irisHex: '#5c422e',
     eyelidHex: '#d6a688',
@@ -58,7 +60,7 @@ export const eyeSockets = Object.freeze([
     }),
     center: Object.freeze([0.054, 0.126, 0.072]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
+    voxelSize: 0.01,
     pupilShape: 'Round',
     irisHex: '#5c422e',
     eyelidHex: '#d6a688',
@@ -287,12 +289,53 @@ function sealBoneConnected(g, ax, ay, az, coreColor, coreMat = 1) {
   }
 }
 
+function upsampleVoxelGrid(src, dst) {
+  const sx = src.dimX;
+  const sy = src.dimY;
+  const sz = src.dimZ;
+  const dx = dst.dimX;
+  const dy = dst.dimY;
+  const dz = dst.dimZ;
+  const invX = sx / dx;
+  const invY = sy / dy;
+  const invZ = sz / dz;
+  const srcStrideY = src._strideY;
+  const dstStrideY = dst._strideY;
+  const srcMat = src.materials || src.mats;
+  const dstMat = dst.materials || dst.mats;
+  for (let y = 0; y < dy; y += 1) {
+    const sy0 = Math.min(sy - 1, Math.floor((y + 0.5) * invY));
+    for (let z = 0; z < dz; z += 1) {
+      const sz0 = Math.min(sz - 1, Math.floor((z + 0.5) * invZ));
+      const sBase = sy0 * srcStrideY + sz0 * sx;
+      const dBase = y * dstStrideY + z * dx;
+      for (let x = 0; x < dx; x += 1) {
+        const sx0 = Math.min(sx - 1, Math.floor((x + 0.5) * invX));
+        const col = src.cells[sBase + sx0];
+        if (!col) continue;
+        dst.cells[dBase + x] = col;
+        if (srcMat && dstMat) dstMat[dBase + x] = srcMat[sBase + sx0];
+      }
+    }
+  }
+}
+
 function createBodyPartBuilder(rigHandle) {
   rigHandle.bone('root', null, [0, 0, 0]);
   return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = PAL.skinBase, coreMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
-    const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
-    rigHandle.bone(name, parent, pivot, dims, anchor, (g) => {
+    const scaledPivot = pivot.map((v) => Math.round(v * VOXEL_RESCALE));
+    const scaledDims = dims.map((v) => Math.max(1, Math.round(v * VOXEL_RESCALE)));
+    const scaledAnchor = [
+      Math.round((pivot[0] - lo[0]) * VOXEL_RESCALE),
+      Math.round((pivot[1] - lo[1]) * VOXEL_RESCALE),
+      Math.round((pivot[2] - lo[2]) * VOXEL_RESCALE),
+    ];
+    rigHandle.bone(name, parent, scaledPivot, scaledDims, scaledAnchor, (dst) => {
+      const g = new dst.constructor(dims[0], dims[1], dims[2], {
+        voxelSizeMeters: SOURCE_VOXEL_SIZE,
+        materialKeys: dst.materialKeys,
+      });
       const [ox, oy, oz] = lo;
       const api = {
         set(x, y, z, col, mat = 1) {
@@ -342,7 +385,8 @@ function createBodyPartBuilder(rigHandle) {
         },
       };
       drawFn(api);
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, coreMat);
+      sealBoneConnected(g, pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2], coreColor, coreMat);
+      upsampleVoxelGrid(g, dst);
     });
   };
 }

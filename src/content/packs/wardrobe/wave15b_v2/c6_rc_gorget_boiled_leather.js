@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: SCALE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['chest', 'neck', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'spine', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK']),
   preserveMask: PRESERVE,
@@ -112,7 +112,7 @@ function sculptGorget(opts) {
         } else if (isLame) {
           col = pal.hide[0];
         }
-        emit(x, y, z, col, mat, 'neck', 'NECK');
+        emit(x, y, z, col, mat, 'chest', dz >= 0 ? 'CHEST' : 'BACK');
       }
     }
   }
@@ -201,6 +201,71 @@ function sculptGorget(opts) {
           shBone,
           reg
         );
+      }
+    }
+  }
+
+  // Minimal waist harness band on spine (y=108..114) linked visually by side leather straps
+  for (let y = 108; y <= 114; y += 1) {
+    const rx = 18.8;
+    const rz = 12.2;
+    const cz = -1.0;
+    for (let z = -15; z <= 13; z += 1) {
+      for (let x = -20; x <= 19; x += 1) {
+        const dx = x + 0.5;
+        const dz = z - cz;
+        const o = gNorm(dx, dz, rx, rz, 2.8);
+        const i = gNorm(dx, dz, rx - 1.6, rz - 1.6, 2.8);
+        if (o > 1.0 || i < 1.0) continue;
+        const isTrim = y === 108 || y === 114;
+        const isRivet = y === 111 && Math.abs(x) % 6 === 0 && dz > 3;
+        emit(x, y, z, isRivet ? plateTone(x, y, z, pal.bronze) : (isTrim ? plateTone(x, y, z, pal.trim) : plateTone(x, y, z, pal.hide)), isRivet ? 'brass' : 'fabric', 'spine', 'ABDOMEN');
+      }
+    }
+  }
+
+  // Fitted upperArm leather sleeves (y=116..136) and forearm bracer cuffs (y=96..109)
+  for (const sgn of [-1, 1]) {
+    const uaBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const uaReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const faReg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 116; y <= 132; y += 1) {
+      const t = (y - 112) / 24;
+      const cxL = -27.0 + t * 4.5;
+      const cx = sgn < 0 ? cxL : (-cxL - 1.0);
+      const cz = -2.2 + t * 0.6;
+      const rx = 7.4;
+      const rz = 8.2;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          const i = (dx * dx) / ((rx - 1.4) * (rx - 1.4)) + (dz * dz) / ((rz - 1.4) * (rz - 1.4));
+          if (o > 1.0 || i < 1.0) continue;
+          if (Math.abs(x + 0.5) < 20.5) continue;
+          const isTrim = y === 132 || y === 116;
+          emit(x, y, z, isTrim ? plateTone(x, y, z, pal.trim) : plateTone(x, y, z, pal.hide), 'fabric', uaBone, uaReg);
+        }
+      }
+    }
+    for (let y = 96; y <= 109; y += 1) {
+      const f = (109 - y) / 13;
+      const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+      const fz = -0.2 + f * 2.0;
+      const rx = 6.4;
+      const rz = 7.4;
+      for (let z = Math.floor(fz - rz - 1); z <= Math.ceil(fz + rz + 1); z += 1) {
+        for (let x = Math.floor(fx - rx - 1); x <= Math.ceil(fx + rx + 1); x += 1) {
+          const dx = x - fx;
+          const dz = z - fz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          const i = (dx * dx) / ((rx - 1.3) * (rx - 1.3)) + (dz * dz) / ((rz - 1.3) * (rz - 1.3));
+          if (o > 1.0 || i < 1.0) continue;
+          const isBand = y === 109 || y === 96;
+          emit(x, y, z, isBand ? plateTone(x, y, z, pal.bronze) : plateTone(x, y, z, pal.hide), isBand ? 'brass' : 'fabric', faBone, faReg);
+        }
       }
     }
   }

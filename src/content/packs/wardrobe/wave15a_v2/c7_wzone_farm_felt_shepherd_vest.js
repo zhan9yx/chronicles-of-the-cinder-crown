@@ -38,7 +38,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
@@ -136,10 +136,11 @@ function superEll(dx, dz, rx, rz, p = 2.8) {
 }
 
 function mapRegion(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   if (bone === 'upperArm.L' || bone === 'shoulder.L') return 'UPPER_ARM_L';
   if (bone === 'upperArm.R' || bone === 'shoulder.R') return 'UPPER_ARM_R';
+  if (bone === 'forearm.L') return 'FOREARM_L';
+  if (bone === 'forearm.R') return 'FOREARM_R';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
 
@@ -150,6 +151,7 @@ function assembleVest(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (iy === 141 && iz === 5 && (ix === -20 || ix === 19)) return;
     map.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
@@ -163,7 +165,7 @@ function assembleVest(pal) {
 
   for (let y = 95; y <= 145; y += 1) {
     const sl = vestSlice(y);
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const thick = y <= 98 || y >= 142 ? 2.4 : 2.1;
 
     for (let z = -17; z <= 17; z += 1) {
@@ -204,7 +206,7 @@ function assembleVest(pal) {
   // Front patch pockets attached solidly onto outer vest shell
   for (const pxCenter of [-8, 7]) {
     for (let y = 98; y <= 103; y += 1) {
-      const bone = y <= 98 ? 'pelvis' : 'spine';
+      const bone = 'spine';
       const sl = vestSlice(y);
       const zFace = Math.ceil(sl.df + 1.0);
       for (let dx = -3; dx <= 3; dx += 1) {
@@ -228,8 +230,8 @@ function assembleVest(pal) {
   // Short rolled peasant linen shirt sleeves strictly outside arm body envelope
   for (const sgn of [-1, 1]) {
     const armBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
     for (let y = 127; y <= 141; y += 1) {
-      const frac = (141 - y) / 14;
       const cx = sgn < 0 ? (-22.5 - (141 - y) * 0.16) : (21.5 + (141 - y) * 0.16);
       const cz = -1.8;
       const isShoulderFur = y >= 139;
@@ -258,10 +260,22 @@ function assembleVest(pal) {
     const bridgeX = sgn < 0 ? -19 : 18;
     for (let z = 5; z <= 6; z += 1) {
       plot(bridgeX + sgn, 141, z, pal.fleecePalette[1], 'fur', armBone);
-      plot(bridgeX, 141, z, pal.fleecePalette[1], 'fur', armBone);
+      plot(bridgeX, 141, z, pal.fleecePalette[1], 'fur', 'chest');
       plot(bridgeX - sgn, 141, z, pal.fleecePalette[1], 'fur', 'chest');
       plot(bridgeX - sgn * 2, 141, z, pal.fleecePalette[1], 'fur', 'chest');
       plot(bridgeX - sgn * 3, 141, z, pal.fleecePalette[1], 'fur', 'chest');
+    }
+
+    // Matching rolled linen lower sleeve cuffs on forearm.L/R
+    const fcx = sgn < 0 ? -28.5 : 27.5;
+    for (let y = 102; y <= 109; y += 1) {
+      const isTrim = y <= 103 || y >= 108;
+      for (let s = 0; s < 36; s += 1) {
+        const a = (s / 36) * Math.PI * 2;
+        const px = Math.round(fcx + Math.cos(a) * 6.8);
+        const pz = Math.round(0.2 + Math.sin(a) * 7.2);
+        plot(px, y, pz, cellTone(isTrim ? pal.fleecePalette : pal.shirtPalette, px, y, pz), isTrim ? 'fur' : 'fabric', faBone);
+      }
     }
   }
 

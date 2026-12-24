@@ -40,7 +40,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -118,6 +118,7 @@ function insideBodyMask(x, y, z) {
     if (fx * fx + fy * fy + fz * fz < 1.12) return true;
     if (y === 181 && x >= -2 && x <= 0 && z >= 7 && z <= 9) return true;
   }
+  if (y >= 172 && y <= 189 && x >= -15 && x <= 14 && z >= -6 && z <= 2 && Math.abs(x + 0.5) >= (y >= 179 ? 6.0 : 9.0)) return true;
   if (y >= 144 && y <= 159) {
     const tx = (x + 0.5) / 6.7;
     const tz = (z + 2.5) / 5.7;
@@ -128,10 +129,8 @@ function insideBodyMask(x, y, z) {
   return false;
 }
 
-function assignBone(y) {
-  if (y >= 157) return { bone: 'head', region: 'HEAD' };
-  if (y >= 144) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'BACK' };
+function assignBone(_y) {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function sculptHighPonytail(dye, lowVariant) {
@@ -140,7 +139,7 @@ function sculptHighPonytail(dye, lowVariant) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0 || insideBodyMask(ix, iy, iz)) return;
+    if (iy < 134 || insideBodyMask(ix, iy, iz)) return;
     const { bone, region } = assignBone(iy);
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };

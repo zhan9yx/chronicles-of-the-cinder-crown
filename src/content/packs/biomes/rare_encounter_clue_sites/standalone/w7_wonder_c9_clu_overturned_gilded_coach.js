@@ -104,27 +104,41 @@ export const atomicSpec = Object.freeze({
 });
 
 function addSpokedWheel(g, wx, wy, wz, r) {
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
-    const ox = Math.round(Math.cos(a) * r);
-    const oz = Math.round(Math.sin(a) * r);
-    g.set(wx + ox, wy, wz + oz, PAL.iron, 'metal');
-    g.set(wx + ox, wy + 1, wz + oz, PAL.goldDark, 'metal');
+  // Heavy solid wooden/iron hub housing seated downward onto the coach axle frame
+  for (let y = wy - 8; y <= wy + 3; y++) {
+    const hr = y >= wy - 1 && y <= wy + 2 ? 2.8 : 2.1;
+    for (let ox = -3; ox <= 3; ox++) {
+      for (let oz = -3; oz <= 3; oz++) {
+        if (Math.hypot(ox, oz) <= hr) {
+          const isCap = y === wy + 3;
+          g.set(Math.round(wx + ox), Math.round(y), Math.round(wz + oz), isCap ? PAL.goldBright : PAL.iron, 'metal');
+        }
+      }
+    }
   }
+  // Thickened iron tire + gilded felloe rim (>=2v thick radially and vertically)
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    for (const dr of [-1.0, 0.0, 0.8]) {
+      const ox = Math.round(Math.cos(a) * (r + dr));
+      const oz = Math.round(Math.sin(a) * (r + dr));
+      g.set(Math.round(wx + ox), Math.round(wy), Math.round(wz + oz), dr > 0.2 ? PAL.iron : PAL.goldDark, 'metal');
+      g.set(Math.round(wx + ox), Math.round(wy + 1), Math.round(wz + oz), dr > 0.2 ? PAL.iron : PAL.goldBright, 'metal');
+    }
+  }
+  // Six solid gilded spokes connecting hub cleanly to the thickened rim
   for (let s = 0; s < 6; s++) {
     const a = (s / 6) * Math.PI * 2;
     strand(
       g,
       [
-        [wx, wy, wz],
-        [wx + Math.cos(a) * r, wy, wz + Math.sin(a) * r],
+        [wx, wy + 0.5, wz],
+        [wx + Math.cos(a) * (r - 0.5), wy + 0.5, wz + Math.sin(a) * (r - 0.5)],
       ],
-      {
-        radiusStart: 0.9,
-        radiusEnd: 0.7,
-        colorFn: () => PAL.goldBright,
-      }
-    , 0, 'metal');
+      PAL.goldBright,
+      1.1,
+      'metal'
+    );
   }
 }
 
@@ -178,9 +192,13 @@ function buildGrid() {
     }
   }
 
-  // 3. Exposed gilded spoked wheels akimbo on the upturned flank
-  addSpokedWheel(g, cx - 18, 40, cz - 2, 11);
-  addSpokedWheel(g, cx + 12, 40, cz + 2, 12);
+  // Heavy iron axle crossbeam connecting both upturned wheels through the coach undercarriage
+  strand(g, [[cx - 18, 33, cz - 12], [cx - 18, 33, cz + 12]], PAL.iron, 1.8, 'metal');
+  strand(g, [[cx + 12, 33, cz - 12], [cx + 12, 33, cz + 12]], PAL.iron, 1.8, 'metal');
+
+  // 3. Exposed gilded spoked wheels seated firmly onto the upturned axle housings
+  addSpokedWheel(g, cx - 18, 35, cz - 2, 11);
+  addSpokedWheel(g, cx + 12, 36, cz + 2, 12);
 
   // 4. Spilled leather-and-gold travel chest beside the coach
   const chX = cx + 26;
@@ -189,12 +207,11 @@ function buildGrid() {
     for (let oy = 0; oy <= 8; oy++) {
       for (let oz = -4; oz <= 4; oz++) {
         const strap = Math.abs(ox) === 3 || oy === 8;
-        g.set(chX + ox, 7 + oy, chZ + oz, strap ? PAL.goldBright : PAL.leather, 'metal');
+        g.set(chX + ox, 5 + oy, chZ + oz, strap ? PAL.goldBright : PAL.leather, 'metal');
       }
     }
   }
 
-  paint(g, 'timber', { seed: 12491, strength: 0.13 });
   return g;
 }
 

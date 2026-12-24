@@ -14,7 +14,7 @@ const GAP_M = 0.032;
 const ROBE_MATS = Object.freeze(['fabric', 'silk', 'brass', 'forged_metal']);
 const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R',
   'upperArm.L', 'upperArm.R',
   'forearm.L', 'forearm.R',
@@ -87,8 +87,8 @@ function forgeToneBand(opts) {
 function layRobeCylinder(out, p) {
   const cx = -0.5;
   const cz = -0.5;
-  for (let y = 87; y <= 148; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+  for (let y = 94; y <= 148; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     let rx = 19.6;
     let rzF = 11.4;
     let rzB = 12.2;
@@ -182,7 +182,7 @@ function hammerAnvilBuckle(out, p) {
     }
   }
   // Short forged apron center tab hanging slightly over front pelvis (clear of swinging thigh.R)
-  for (let y = 78; y <= 97; y += 1) {
+  for (let y = 94; y <= 97; y += 1) {
     const f = (97 - y) / 19;
     const hw = Math.round(5.0 + f * 1.5);
     for (let dx = -hw; dx <= hw; dx += 1) {
@@ -191,11 +191,11 @@ function hammerAnvilBuckle(out, p) {
       const col = border ? p.goldBase : (Math.abs(dx) <= 2 ? p.crimsonBase : p.sootDark);
       const mat = border ? 'brass' : (Math.abs(dx) <= 2 ? 'silk' : 'fabric');
       out.set(`${dx},${y},13`, {
-        x: dx, y, z: 13, color: col, material: mat, bone: 'pelvis', region: 'PELVIS',
+        x: dx, y, z: 13, color: col, material: mat, bone: 'spine', region: 'ABDOMEN',
       });
       if (y >= 88) {
         out.set(`${dx},${y},12`, {
-          x: dx, y, z: 12, color: p.sootDark, material: 'fabric', bone: 'pelvis', region: 'PELVIS',
+          x: dx, y, z: 12, color: p.sootDark, material: 'fabric', bone: 'spine', region: 'ABDOMEN',
         });
       }
     }
@@ -245,7 +245,9 @@ function flareBellSleeve(out, side, p) {
       for (let d = 0; d < 2; d += 1) {
         const x = Math.round(cx + ca * sq * (rx - d));
         const z = Math.round(cz + sa * sq * (rz - d));
+        if (y <= 112) continue;
         if (y >= 114 && y <= 144 && (isL ? x > -23 : x < 22)) continue;
+        if (y >= 140 && (isL ? x >= -23 : x <= 22) && z >= 4) continue;
         const col = d === 1 ? p.crimsonShade : (y >= 141 ? p.mantleBrown : ((x + y) % 6 === 0 ? p.sootLight : p.sootBase));
         const mat = d === 1 ? 'silk' : 'fabric';
         out.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: uaBone, region: uaReg });

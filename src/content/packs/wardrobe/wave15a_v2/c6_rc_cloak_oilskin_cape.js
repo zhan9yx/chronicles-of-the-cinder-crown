@@ -111,7 +111,8 @@ function assembleOilskinVoxels(pal) {
     if (iy < 0) return;
     if (iy < 128 && iz > -6) return;
     if (cloth && iz > -14) return;
-    const rec = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region };
+    const canonRegion = region === 'FRONT' ? 'CHEST' : region;
+    const rec = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: canonRegion };
     if (cloth) rec.cloth = true;
     store.set(`${ix},${iy},${iz}`, rec);
   };
@@ -232,6 +233,36 @@ function assembleOilskinVoxels(pal) {
         for (let z = 8; z <= 11; z += 1) {
           plot(px, y, z, panelDither(px, y, z, c.oliveLo, c.olive, c.oliveHi), 'glaze', 'FRONT', false);
         }
+      }
+    }
+  }
+
+  // Ensure every cloth (x, y) column is a single contiguous z-interval (no disjoint hollow gap)
+  const clothCols = new Map();
+  for (const rec of store.values()) {
+    if (!rec.cloth) continue;
+    const k = `${rec.x},${rec.y}`;
+    const col = clothCols.get(k);
+    if (!col) clothCols.set(k, { x: rec.x, y: rec.y, minZ: rec.z, maxZ: rec.z, sample: rec });
+    else {
+      if (rec.z < col.minZ) col.minZ = rec.z;
+      if (rec.z > col.maxZ) col.maxZ = rec.z;
+    }
+  }
+  for (const col of clothCols.values()) {
+    for (let z = col.minZ + 1; z < col.maxZ; z += 1) {
+      const key = `${col.x},${col.y},${z}`;
+      if (!store.has(key)) {
+        store.set(key, {
+          x: col.x,
+          y: col.y,
+          z,
+          color: c.oliveDeep,
+          material: 'fabric',
+          bone: 'chest',
+          region: 'BACK',
+          cloth: true,
+        });
       }
     }
   }

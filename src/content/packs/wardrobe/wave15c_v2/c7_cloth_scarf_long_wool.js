@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   materialKeys: WOOL_MATS,
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['neck', 'chest', 'spine']),
+  requiredBones: Object.freeze(['chest', 'spine', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   expectedConnectedComponents: 1,
 });
 
@@ -85,7 +85,17 @@ function assembleLongWoolScarf(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    vox.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (iy < 94) return;
+    let outBone = bone;
+    let outRegion = region;
+    if (bone === 'neck') {
+      outBone = 'chest';
+      outRegion = iz < -1 ? 'BACK' : 'CHEST';
+    } else if (bone === 'pelvis') {
+      outBone = 'spine';
+      outRegion = 'ABDOMEN';
+    }
+    vox.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
   // Chunky twisted multi-wrap wool coil around neck (y=147..155) clearing neck and jaw
@@ -191,6 +201,50 @@ function assembleLongWoolScarf(opts) {
             ? knitBlock(px, y, pz, c.slateBright, c.slateMid, c.slateDark)
             : knitBlock(px, y, pz, c.redBright, c.redMid, c.redDeep));
         setP(px, y, pz, col, 'fur', bone, 'BACK');
+      }
+    }
+  }
+
+  // Matching knitted winter arm warmers (upperArm.L/R, forearm.L/R)
+  for (const side of [-1, 1]) {
+    const isL = side < 0;
+    const uBone = isL ? 'upperArm.L' : 'upperArm.R';
+    const fBone = isL ? 'forearm.L' : 'forearm.R';
+    const uReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const fReg = isL ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 114; y <= 125; y += 1) {
+      const t = (125 - y) / 11;
+      const cxU = isL ? (-24.5 - t * 2.0) : (23.5 + t * 2.0);
+      const isOchre = y === 115 || y === 124;
+      const isOat = y === 119 || y === 120;
+      for (let z = -10; z <= 7; z += 1) {
+        for (let x = Math.floor(cxU - 9); x <= Math.ceil(cxU + 9); x += 1) {
+          if (isL ? x > -23 : x < 22) continue;
+          const dx = Math.abs(x - cxU);
+          const dz = Math.abs(z + 2.0);
+          const d = Math.max(dx / 6.8, dz / 6.8);
+          if (d < 1.0 || d > 1.2) continue;
+          const col = isOchre
+            ? knitBlock(x, y, z, c.ochreBright, c.ochreMid, c.ochreDark)
+            : (isOat ? knitBlock(x, y, z, c.oatBright, c.oatMid, c.oatShade) : knitBlock(x, y, z, c.redBright, c.redMid, c.redDeep));
+          setP(x, y, z, col, isOat ? 'fabric' : 'fur', uBone, uReg);
+        }
+      }
+    }
+    const cxF = isL ? -29.0 : 28.0;
+    for (let y = 102; y <= 109; y += 1) {
+      const isOchre = y === 103 || y === 108;
+      for (let z = -7; z <= 8; z += 1) {
+        for (let x = Math.floor(cxF - 7); x <= Math.ceil(cxF + 7); x += 1) {
+          const dx = Math.abs(x - cxF);
+          const dz = Math.abs(z - 0.5);
+          const d = Math.max(dx / 5.5, dz / 5.8);
+          if (d < 1.0 || d > 1.22) continue;
+          const col = isOchre
+            ? knitBlock(x, y, z, c.ochreBright, c.ochreMid, c.ochreDark)
+            : knitBlock(x, y, z, c.redBright, c.redMid, c.redDeep);
+          setP(x, y, z, col, 'fur', fBone, fReg);
+        }
       }
     }
   }

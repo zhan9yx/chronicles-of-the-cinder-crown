@@ -84,8 +84,8 @@ function mirrorSpan(s, right) {
 function sculptSteppeSide(right, h) {
   const fBone = right ? 'foot.R' : 'foot.L';
   const sBone = right ? 'shin.R' : 'shin.L';
-  const fReg = right ? 'foot_R' : 'foot_L';
-  const sReg = right ? 'shin_R' : 'shin_L';
+  const fReg = right ? 'FOOT_R' : 'FOOT_L';
+  const sReg = right ? 'SHIN_R' : 'SHIN_L';
   const dict = new Map();
 
   const mark = (x, y, z, col, mat, bone, reg) => {
@@ -105,6 +105,8 @@ function sculptSteppeSide(right, h) {
     for (let z = oz0; z <= oz1; z += 1) {
       for (let x = ox0; x <= ox1; x += 1) {
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        // Leave rear ankle flex clearance so foot shell does not clip shin in step/stride
+        if (y >= 10 && z <= -6) continue;
         const isSole = y <= 1;
         const isPiping = y >= 5 && z >= bz1 + 1 && Math.abs(x - cx) <= 0.8;
         const isTrimLine = y === 2 && (x === ox0 || x === ox1);
@@ -149,8 +151,8 @@ function sculptSteppeSide(right, h) {
     }
   }
 
-  // Fitted nomad calf shaft (y=12..33) with bold crimson & gold stepped wave collar (y=26..33)
-  for (let y = 12; y <= 33; y += 1) {
+  // Fitted nomad calf shaft (y=13..33) with bold crimson & gold stepped wave collar (y=26..33)
+  for (let y = 13; y <= 33; y += 1) {
     const [bx0, bx1, bz0, bz1] = mirrorSpan(steppeShinL(y), right);
     const collar = y >= 26;
     const flare = collar ? 2 : 1;

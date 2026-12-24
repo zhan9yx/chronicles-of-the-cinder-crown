@@ -320,9 +320,14 @@ export function build(options = {}) {
     clampBox(g, bx - rx, by, bz, bx + rx, by + h, bz + rz, col);
     clampBox(g, bx - rx + 2, by + h + 1, bz + 1, bx + rx - 2, by + h + 2, bz + rz - 1, P.mossLush);
   }
-  // Irregular upper cliff crest moss & limestone crown plateau (y = 104..107)
-  clampBox(g, 38, 105, 18, 146, 107, 32, P.mossDeep);
-  clampBox(g, 48, 107, 20, 136, 107, 29, P.mossLush);
+  // Irregular upper cliff crest moss & limestone crown caps grounded cleanly on the three cliff shoulders (zero floating bridge over chutes!)
+  clampBox(g, 30, 102, 20, 48, 106, 36, P.slateMid);
+  clampBox(g, 32, 106, 21, 47, 107, 34, P.mossLush);
+  clampBox(g, 64, 102, 18, 120, 106, 34, P.slateMid);
+  clampBox(g, 66, 106, 19, 118, 107, 32, P.mossDeep);
+  clampBox(g, 74, 107, 20, 110, 108, 30, P.mossLush);
+  clampBox(g, 136, 102, 20, 154, 106, 36, P.slateMid);
+  clampBox(g, 137, 106, 21, 152, 107, 34, P.mossLush);
 
   // =========================================================================
   // 3. CENTRAL RESONANT ECHO GROTTO & TWIN RECESSED ROCK CASCADE CHUTES

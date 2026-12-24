@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -98,7 +98,7 @@ function sculptDustwrap(pal) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    neckMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'neck', region: 'NECK' });
+    headMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'head', region: 'HEAD' });
   };
 
   // Lower-face pleated respirator wrap (head bone, y=158..165) clearing chin/jaw/nose/back skull
@@ -213,7 +213,6 @@ export function build(options = {}) {
     occludesBodyRegions: [],
     wearableParts: [
       { bone: 'head', voxels: headVoxels },
-      { bone: 'neck', voxels: neckVoxels },
     ],
   };
 

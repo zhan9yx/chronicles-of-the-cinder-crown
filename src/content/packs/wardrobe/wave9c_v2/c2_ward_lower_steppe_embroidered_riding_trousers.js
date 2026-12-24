@@ -113,7 +113,14 @@ function generateWearable(options = {}) {
     if (iy < 0) return;
     const key = `${ix},${iy},${iz}`;
     if (used.has(key)) return;
+    if (bone === 'pelvis' && iy <= 92 && iz >= 7 && Math.abs(ix) >= 6 && Math.abs(ix) <= 15) return;
     used.add(key);
+    const canonRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : bone === 'shin.R' ? 'SHIN_R'
+      : region;
     byBone[bone].push({
       x: ix,
       y: iy,
@@ -121,7 +128,7 @@ function generateWearable(options = {}) {
       color: colorHex >>> 0,
       material,
       bone,
-      region,
+      region: canonRegion,
     });
   }
 

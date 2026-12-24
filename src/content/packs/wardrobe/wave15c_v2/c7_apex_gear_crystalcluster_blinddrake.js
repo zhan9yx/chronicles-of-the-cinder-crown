@@ -70,7 +70,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -148,6 +148,8 @@ function generateVestment(opts = {}) {
   const store = {
     put(x, y, z, color, material, bone, region) {
       const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+      if (bone.startsWith('upperArm.') && iy <= 112) return;
+      if (bone === 'chest' && iy >= 133 && iy <= 141 && ix <= -18 && iz >= 4) return;
       const k = `${ix},${iy},${iz}`;
       if (!map.has(k)) map.set(k, { x: ix, y: iy, z: iz, color, material, bone, region });
     },
@@ -158,13 +160,13 @@ function generateVestment(opts = {}) {
   };
 
   // Fitted resonance coat body (pelvis y=90..98, spine y=99..115, chest y=116..145)
-  for (let y = 90; y <= 145; y += 1) {
+  for (let y = 94; y <= 145; y += 1) {
     const bounds = SLICE_MAP.get(y);
     if (!bounds) continue;
     const [x0, x1, z0, z1] = bounds;
     const mx = (x0 + x1) * 0.5;
     const mz = (z0 + z1) * 0.5;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const flare = y < 100 ? (100 - y) * 0.30 : 0;
     const rx = (x1 - x0) * 0.5 + 2.2 + flare;
     const rzF = (z1 - mz) + 2.2 + flare * 0.5;
@@ -368,7 +370,7 @@ function generateVestment(opts = {}) {
     if (!byBone.has(v.bone)) byBone.set(v.bone, []);
     byBone.get(v.bone).push(v);
   }
-  const wearableParts = ['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
+  const wearableParts = ['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
     .filter((b) => byBone.has(b))
     .map((b) => ({ bone: b, voxels: byBone.get(b) }));
 

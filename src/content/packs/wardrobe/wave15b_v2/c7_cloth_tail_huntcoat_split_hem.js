@@ -65,12 +65,17 @@ function huntPalette(opts) {
 function assembleHuntcoat(opts) {
   const pal = huntPalette(opts);
   const cells = new Map();
-  const plot = (x, y, z, cInt, mat, bone, region) => {
+  const plot = (x, y, z, cInt, mat, bone, _region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: cInt & 0xffffff, material: mat, bone, region });
+    const canonRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : 'SHIN_R';
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: cInt & 0xffffff, material: mat, bone, region: canonRegion });
   };
 
   // Heavy riveted harness waist belt (pelvis y=88..99)

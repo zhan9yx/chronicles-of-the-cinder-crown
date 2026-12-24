@@ -33,7 +33,7 @@ export const ASSET_ENTRY = Object.freeze({
   cageId: 'body_cage_8head_v1',
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -72,17 +72,20 @@ function forgeApronVoxels(p) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (bone === 'spine' && iy === 92 && iz >= 8 && Math.abs(ix) >= 7) return;
+    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 117 && iy <= 134 && Math.abs(ix) <= 23 && (iz <= -4 || iz >= 4)) return;
+    if ((bone === 'forearm.L' || bone === 'forearm.R') && iy >= 112) return;
     bag.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
   const cx = -0.5;
   const cz = -1.0;
 
-  // Front bib + lower apron skirt (y=89..138, strictly outside body front)
-  for (let y = 89; y <= 138; y++) {
+  // Front bib + lower apron skirt (y=92..138, strictly outside body front and stepping thighs)
+  for (let y = 92; y <= 138; y++) {
     const isBib = y >= 114;
-    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
-    const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST';
+    const bone = y <= 115 ? 'spine' : 'chest';
+    const region = bone === 'spine' ? 'ABDOMEN' : 'CHEST';
     const hw = isBib ? 11.0 - ((y - 114) / 24) * 2.5 : 13.8 + ((114 - y) / 28) * 1.4;
 
     for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x++) {
@@ -206,6 +209,50 @@ function forgeApronVoxels(p) {
   for (let x = -10; x <= 9; x++) {
     stamp(x, 136, -13, adjustRgb(p.trim, canvasTone(x, 136, -13)), 'fabric', 'chest', 'BACK');
     stamp(x, 137, -13, adjustRgb(p.trim, -6), 'fabric', 'chest', 'BACK');
+  }
+
+  // Fitted flour-dusted baker linen sleeves & rolled cuffs (upperArm.L/R, forearm.L/R)
+  for (const sgn of [-1, 1]) {
+    const isL = sgn < 0;
+    const uaBone = isL ? 'upperArm.L' : 'upperArm.R';
+    const faBone = isL ? 'forearm.L' : 'forearm.R';
+    const uaReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faReg = isL ? 'FOREARM_L' : 'FOREARM_R';
+
+    // Upper arm sleeve (y=114..139)
+    for (let y = 114; y <= 139; y++) {
+      const f = (139 - y) / 25;
+      const ax = (isL ? -23.8 : 22.8) + sgn * f * 3.8;
+      const az = -1.8;
+      const rx = 6.2;
+      const rz = 7.2;
+      for (let k = 0; k < 36; k++) {
+        const th = (k / 36) * Math.PI * 2;
+        const px = Math.round(ax + Math.cos(th) * rx);
+        const pz = Math.round(az + Math.sin(th) * rz);
+        if (Math.abs(px) <= 21 && y >= 118 && y <= 139) continue;
+        const isTrim = y <= 116 || y === 139;
+        const col = isTrim ? adjustRgb(p.trim, canvasTone(px, y, pz)) : adjustRgb(p.canvas, canvasTone(px, y, pz));
+        stamp(px, y, pz, col, 'fabric', uaBone, uaReg);
+      }
+    }
+
+    // Rolled canvas forearm cuff (y=107..113)
+    for (let y = 107; y <= 113; y++) {
+      const f = (113 - y) / 6;
+      const ax = (isL ? -27.5 : 26.5) + sgn * f * 1.2;
+      const az = -1.5 + f * 1.8;
+      const rx = 6.3;
+      const rz = 7.0;
+      for (let k = 0; k < 34; k++) {
+        const th = (k / 34) * Math.PI * 2;
+        const px = Math.round(ax + Math.cos(th) * rx);
+        const pz = Math.round(az + Math.sin(th) * rz);
+        const isBand = y === 107 || y === 113;
+        const col = isBand ? adjustRgb(p.trim, canvasTone(px, y, pz)) : adjustRgb(p.flour, canvasTone(px, y, pz) >> 1);
+        stamp(px, y, pz, col, isBand ? 'fabric' : 'silk', faBone, faReg);
+      }
+    }
   }
 
   return Array.from(bag.values());

@@ -70,7 +70,13 @@ function createBrocadeWearable(options) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: hexInt & 0xffffff, material: mat, bone, region });
+    const canonRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : bone === 'shin.R' ? 'SHIN_R'
+      : region;
+    bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: hexInt & 0xffffff, material: mat, bone, region: canonRegion });
   };
 
   // Gilded court belt & plum hip girdle (pelvis y=88..100)

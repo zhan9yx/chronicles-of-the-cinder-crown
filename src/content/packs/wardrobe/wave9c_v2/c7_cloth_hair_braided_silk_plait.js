@@ -40,7 +40,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -141,10 +141,8 @@ function isInsideHeroEnvelope(x, y, z) {
   return false;
 }
 
-function chooseBoneForY(y) {
-  if (y >= 157) return { bone: 'head', region: 'HEAD' };
-  if (y >= 144) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'BACK' };
+function chooseBoneForY(_y) {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function assembleBraidedPlaitVoxels(pal, lowProfile) {
@@ -154,7 +152,8 @@ function assembleBraidedPlaitVoxels(pal, lowProfile) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0) return;
+    if (iy < 134) return;
+    if (iy >= 175 && iy <= 185 && iz >= -5 && iz <= 0 && (ix <= -7 || ix >= 6)) return;
     if (isInsideHeroEnvelope(ix, iy, iz)) return;
     const { bone, region } = chooseBoneForY(iy);
     store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });

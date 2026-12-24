@@ -31,8 +31,8 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '矮人厚革锻炉皮围裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
-  mountSlot: 'outer_bottom',
-  mountSlots: Object.freeze(['outer_bottom']),
+  mountSlot: 'skirt',
+  mountSlots: Object.freeze(['skirt']),
   layer: 3,
   layerToken: 'L3',
   shellOffsetMeters: 0.036,
@@ -104,7 +104,7 @@ function forgeVoxelSet(pal) {
     let b = bone;
     let r = region;
     if (!b) {
-      if (iy >= 91) {
+      if (iy >= 92) {
         b = 'pelvis';
         r = 'PELVIS';
       } else if (ix < 0) {
@@ -119,9 +119,9 @@ function forgeVoxelSet(pal) {
   };
 
   // Heavy studded smithing belt (y=91..100) clear of pelvis & posed thighs
-  for (let y = 91; y <= 100; y += 1) {
-    const bone = y >= 99 ? 'spine' : 'pelvis';
-    const region = y >= 99 ? 'SPINE' : 'PELVIS';
+  for (let y = 92; y <= 100; y += 1) {
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const rx = 21.4;
     const rz = 13.8;
     const segs = 220;
@@ -242,7 +242,7 @@ function buildWearableSpec(opts) {
     hostSlot: 'lower_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'outer_bottom',
+    mountSlot: 'skirt',
     layer: 3,
     occludesBodyRegions: [],
     wearableParts: [...groups.entries()].map(([bone, voxels]) => ({ bone, voxels })),
@@ -289,7 +289,7 @@ export function build(options = {}) {
     entryId: APRON_KEY,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
-    mountSlots: ['outer_bottom'],
+    mountSlots: ['skirt'],
     layer: 3,
     shellOffsetMeters: 0.036,
     clearanceM: 0.036,

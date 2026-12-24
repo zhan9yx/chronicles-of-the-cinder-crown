@@ -91,7 +91,11 @@ function buildGrid() {
   const paintBarkDark = paint('timber', 0x3f2e21);
   const paintBarkMid = paint('timber', 0x5c4330);
   const paintBarkLight = paint('timber', 0x785940);
-  const paintChar = paint('ashlar', 0x201c1a);
+  const paintCharRim = paint('ashlar', 0x3b2f28);
+  const paintCharInner = paint('timber', 0x5c4230);
+  const paintHeartwood = paint('timber', 0x856042);
+  const paintAmberResin = 0xc9893a;
+  const paintShelfFungi = 0xd4c39e;
   const paintLeafDark = paint('thatch', 0x2f5e34);
   const paintLeafMid = paint('thatch', 0x4c8a42);
   const paintLeafBright = paint('thatch', 0x7cb85e);
@@ -133,26 +137,59 @@ function buildGrid() {
         const ridge = Math.sin(ang * 7 + y * 0.05) * 1.4;
         if (dist > outerR + ridge || dist < innerR) continue;
 
-        // Open lightning split facing South (+Z) widening near the upper jagged crown
-        const splitHalfW = y < 58 ? 11 - (y - 6) * 0.06 : 8 + (y - 58) * 0.2;
+        // Open lightning split facing South (+Z) widening near the base shelter and upper jagged crown
+        const splitHalfW = y < 58 ? 13 - (y - 6) * 0.07 : 9 + (y - 58) * 0.2;
         if (dz > 2 && Math.abs(dx) < splitHalfW) continue;
         // Jagged split crown missing on +X side
         if (y > 88 && dx > 4 && hash2i(x, z, 307) > (1 - (y - 88) / 34)) continue;
 
-        const isCharEdge = (dz > -2 && Math.abs(dx) < splitHalfW + 3.2) || dist < innerR + 1.8;
-        const isMossSide = dx < -6 && y < 44 && hash3i(x, y, z, 401) > 0.78;
+        const isSplitEdge = dz > -2 && Math.abs(dx) < splitHalfW + 3.0;
+        const isDeepInterior = dist < innerR + 2.4;
+        const isMossSide = dx < -6 && y < 44 && hash3i(x, y, z, 401) > 0.76;
         let col;
-        if (isCharEdge) {
-          col = paintChar(x, y, z);
+        let mat = 'wood';
+        if (isSplitEdge) {
+          col = paintCharRim(x, y, z);
+        } else if (isDeepInterior) {
+          // Differentiated warm heartwood & scorched grain so interior depth reads clearly
+          const grain = hash3i(Math.floor(x * 0.5), Math.floor(y * 0.35), Math.floor(z * 0.5), 251);
+          const resinStreak = Math.abs(Math.sin(ang * 5 + y * 0.04)) > 0.94 && y > 16 && y < 68 && grain > 0.52;
+          if (resinStreak) {
+            col = paintAmberResin;
+          } else if (dz < -2 && y > 12 && y < 74 && grain > 0.42) {
+            col = paintHeartwood(x, y, z);
+          } else {
+            col = grain > 0.35 ? paintCharInner(x, y, z) : paintCharRim(x, y, z);
+          }
         } else if (isMossSide) {
           col = paintMoss(x, y, z);
+          mat = 'moss';
         } else {
           const b = hash3i(x, Math.floor(y * 0.4), z, 199);
           col = b > 0.65 ? paintBarkLight(x, y, z) : (b > 0.3 ? paintBarkMid(x, y, z) : paintBarkDark(x, y, z));
         }
-        g.set(x, y, z, col, 'wood');
+        g.set(x, y, z, col, mat);
       }
     }
+  }
+
+  // Sheltered dry heartwood floor & subtle moss/shelf-fungi accents inside the hollow chamber
+  for (let z = Math.floor(cz - 14); z <= Math.floor(cz + 6); z++) {
+    for (let x = Math.floor(cx - 13); x <= Math.floor(cx + 13); x++) {
+      if (Math.hypot(x - cx, z - cz) <= 13) {
+        g.set(x, 8, z, paintHeartwood(x, 8, z), 'wood');
+        g.set(x, 9, z, hash2i(x, z, 311) > 0.6 ? paintMoss(x, 9, z) : paintCharInner(x, 9, z), 'wood');
+      }
+    }
+  }
+  const fungiLedges = [
+    [cx - 12, 22, cz - 6],
+    [cx - 10, 36, cz - 10],
+    [cx + 11, 28, cz - 8],
+    [cx + 9, 44, cz - 11],
+  ];
+  for (const [fx, fy, fz] of fungiLedges) {
+    g.ellipsoid(Math.round(fx), fy, Math.round(fz), 2.8, 1.0, 2.2, paintShelfFungi, 'moss');
   }
 
   // 3. Sprawling gnarled buttress roots

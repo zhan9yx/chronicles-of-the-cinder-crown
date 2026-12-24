@@ -73,12 +73,19 @@ function shadeBand(list, x, y, z) {
 
 function buildSlitRobeVoxels(pal) {
   const store = new Map();
+  const BONE_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const write = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: BONE_REGION[bone] || region });
   };
 
   const cx = -0.5;
@@ -214,7 +221,7 @@ export function buildVisual(options = {}) {
     mountSlot: 'skirt',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: segmentByBone(voxels),
+    wearableParts: _d2FilterSeamParts(segmentByBone(voxels)),
   };
 
   if (o.mode === 'wearable') {
@@ -252,3 +259,11 @@ export function buildVisual(options = {}) {
 
 export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["10,89,12","7,89,12","8,89,12","9,89,12"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

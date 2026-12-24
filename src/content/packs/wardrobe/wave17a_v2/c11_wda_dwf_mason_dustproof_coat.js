@@ -47,9 +47,8 @@ export const ASSET_ENTRY = Object.freeze({
   occludesBodyRegions: Object.freeze([]),
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-    'thigh.L', 'thigh.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
@@ -118,8 +117,6 @@ function superNorm(dx, dz, rx, rz, p = 2.6) {
 }
 
 function chooseTorsoBone(x, y) {
-  if (y <= 91) return x < 0 ? 'thigh.L' : 'thigh.R';
-  if (y <= 98) return 'pelvis';
   if (y <= 115) return 'spine';
   return 'chest';
 }
@@ -139,11 +136,13 @@ function buildMasonVoxels(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 64 || iy > 152) return;
+    if (bone.startsWith('upperArm.') && iy >= 141 && iy <= 144 && Math.abs(ix) <= 21 && iz >= 3) return;
+    if (bone === 'chest' && iy >= 143 && iy <= 145 && Math.abs(ix) >= 18 && iz <= -1) return;
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
   // 1. Torso + knee-length coat skirt + tall stand-up collar (y=64..152)
-  for (let y = 64; y <= 152; y += 1) {
+  for (let y = 94; y <= 152; y += 1) {
     const { rx, rzF, rzB } = masonTorsoExtents(y);
     const isCollar = y >= 146;
     const isBelt = y >= 100 && y <= 104;
@@ -197,7 +196,7 @@ function buildMasonVoxels(pal) {
 
   // 2. Gusseted lower hip tool pockets (chalk left, chisel right) attached to outer front coat
   for (const side of [-1, 1]) {
-    for (let y = 78; y <= 92; y += 1) {
+    for (let y = 94; y <= 98; y += 1) {
       const { rzF } = masonTorsoExtents(y);
       const pz = Math.round(-1.0 + rzF) + 1;
       for (let dx = 7; dx <= 15; dx += 1) {
@@ -212,7 +211,7 @@ function buildMasonVoxels(pal) {
       }
     }
     const toolX = Math.round(-0.5 + side * 11);
-    for (let y = 92; y <= 97; y += 1) {
+    for (let y = 94; y <= 99; y += 1) {
       const { rzF } = masonTorsoExtents(y);
       const pz = Math.round(-1.0 + rzF) + 1;
       const bone = chooseTorsoBone(toolX, y);
@@ -233,7 +232,7 @@ function buildMasonVoxels(pal) {
     const shReg = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     for (let y = 96; y <= 144; y += 1) {
       const { cx, cz, rx, rz } = masonSleeveFrame(side, y);
-      const bone = y >= 142 ? shBone : (y >= 112 ? (side < 0 ? 'upperArm.L' : 'upperArm.R') : (side < 0 ? 'forearm.L' : 'forearm.R'));
+      const bone = y >= 145 ? shBone : (y >= 112 ? (side < 0 ? 'upperArm.L' : 'upperArm.R') : (side < 0 ? 'forearm.L' : 'forearm.R'));
       const region = y >= 112 ? (side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (side < 0 ? 'FOREARM_L' : 'FOREARM_R');
       const isCuff = y <= 100;
       const isCuffStrap = y === 98 || y === 99;

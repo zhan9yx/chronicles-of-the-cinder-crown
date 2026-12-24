@@ -135,6 +135,8 @@ function boneRegion(bone, z) {
   if (bone === 'spine') return 'ABDOMEN';
   if (bone === 'upperArm.L' || bone === 'shoulder.L') return 'UPPER_ARM_L';
   if (bone === 'upperArm.R' || bone === 'shoulder.R') return 'UPPER_ARM_R';
+  if (bone === 'forearm.L') return 'FOREARM_L';
+  if (bone === 'forearm.R') return 'FOREARM_R';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
 
@@ -158,7 +160,7 @@ function sculptChefCoat(pal) {
 
   for (let y = 95; y <= 148; y += 1) {
     const r = chefTorsoRadii(y);
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const wall = 2.0;
     const isCollar = y >= 145;
     const cz = isCollar ? -2.0 : -0.5;
@@ -226,6 +228,7 @@ function sculptChefCoat(pal) {
   // Rolled elbow-length chef sleeves strictly outside arm envelope
   for (const side of [-1, 1]) {
     const armBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
+    const forearmBone = side < 0 ? 'forearm.L' : 'forearm.R';
     for (let y = 119; y <= 141; y += 1) {
       const f = (141 - y) / 22;
       const sx = side < 0 ? (-22.5 - (141 - y) * 0.16) : (21.5 + (141 - y) * 0.16);
@@ -256,11 +259,27 @@ function sculptChefCoat(pal) {
     }
     const bx = side < 0 ? -19 : 18;
     for (let z = 5; z <= 6; z += 1) {
-      add(bx + side, 141, z, pal.cottonRamp[1], 'fabric', armBone);
-      add(bx, 141, z, pal.cottonRamp[1], 'fabric', armBone);
+      add(bx + side, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
+      add(bx, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
       add(bx - side, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
       add(bx - side * 2, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
       add(bx - side * 3, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
+    }
+
+    // Crisp turned-up chef wrist cuffs (forearm.L / forearm.R, y=95..100)
+    const fx = side < 0 ? -28.5 : 27.5;
+    const fz = 0.0;
+    for (let y = 95; y <= 100; y += 1) {
+      for (let z = -9; z <= 9; z += 1) {
+        for (let x = Math.floor(fx - 8); x <= Math.ceil(fx + 8); x += 1) {
+          const dx = x - fx;
+          const dz = z - fz;
+          if (seMetric(dx, dz, 5.8, 7.2, 2.4) < 1.0) continue;
+          if (seMetric(dx, dz, 7.4, 8.8, 2.4) > 1.0) continue;
+          const isTrim = y === 95 || y === 100;
+          add(x, y, z, isTrim ? shadeBand(pal.pipingRamp, x, y, z) : shadeBand(pal.cottonRamp, x, y, z), isTrim ? 'silk' : 'fabric', forearmBone);
+        }
+      }
     }
   }
 

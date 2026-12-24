@@ -49,7 +49,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: 0.022,
   channels: {
     eyelids: {
       eyeWidthV: 4,

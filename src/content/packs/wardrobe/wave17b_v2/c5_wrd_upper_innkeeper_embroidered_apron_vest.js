@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -139,6 +139,10 @@ function assembleInnkeeper(col) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if ((bone === 'shoulder.L' || bone === 'shoulder.R') && iy === 144 && Math.abs(ix) >= 25 && iz >= -5 && iz <= 2) return;
+    if (bone === 'chest' && iy >= 130 && iy <= 133 && iz <= -9 && Math.abs(ix) >= 18) return;
+    if (bone === 'spine' && iy === 92 && iz >= 9 && Math.abs(ix) >= 7) return;
+    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 137 && iy <= 140 && Math.abs(ix) <= 22 && iz >= 4) return;
     store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -202,17 +206,17 @@ function assembleInnkeeper(col) {
     put(x, y, z, color, mat, bone, 'ABDOMEN');
   });
 
-  // PELVIS (y=89..98) — short tavern waistcoat peplum + embroidered front apron hem
-  generateTorsoShell(emit, col, 89, 98, 'pelvis', (x, y, z, dx, dz, bone, put, c) => {
+  // SPINE (y=92..98) — short tavern waistcoat peplum + embroidered front apron hem
+  generateTorsoShell(emit, col, 92, 98, 'spine', (x, y, z, dx, dz, bone, put, c) => {
     const isFront = dz > 0;
     const isApron = isFront && Math.abs(dx) <= 9.8 && z >= 8;
     let color = dz < 0 ? c.burgDeep : c.burgDark;
     let mat = 'fabric';
     if (isApron) {
-      if (y === 89 || y === 90) {
+      if (y === 92) {
         color = c.brass;
         mat = 'brass';
-      } else if (y >= 91 && y <= 93) {
+      } else if (y >= 93 && y <= 94) {
         color = ((Math.abs(x) + y) % 2 === 0) ? c.sage : c.sageDark;
         mat = 'silk';
       } else if (Math.abs(dx) > 8.6) {
@@ -222,11 +226,11 @@ function assembleInnkeeper(col) {
         color = c.cream;
         mat = 'silk';
       }
-    } else if (y === 89) {
+    } else if (y === 92) {
       color = c.brassDark;
       mat = 'brass';
     }
-    put(x, y, z, color, mat, bone, 'PELVIS');
+    put(x, y, z, color, mat, bone, 'ABDOMEN');
   });
 
   // Rolled-sleeve cream linen shirt segmented across shoulder.L/R, upperArm.L/R, forearm.L/R
@@ -250,6 +254,7 @@ function assembleInnkeeper(col) {
           if (isL && x === xMax && y < 145) continue;
           if (!isL && x === xMin && y < 145) continue;
           if (!isL && x === 18 && y === 143 && z === 6) continue;
+          if (capBone === uaBone && Math.abs(x + 0.5) <= 20.5 && z >= 4) continue;
           emit(x, y, z, y === 145 ? col.creamCuff : col.cream, 'silk', capBone, armReg);
         }
       }

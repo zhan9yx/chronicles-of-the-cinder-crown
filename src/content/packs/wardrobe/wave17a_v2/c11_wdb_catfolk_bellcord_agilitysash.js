@@ -44,7 +44,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: RES,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: SAFE_ZONES,
@@ -95,7 +95,9 @@ function weaveSashGeometry(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    gridMap.set(`${ix}:${iy}:${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    const safeBone = bone === 'spine' ? 'spine' : 'pelvis';
+    const safeRegion = safeBone === 'spine' ? 'ABDOMEN' : 'PELVIS';
+    gridMap.set(`${ix}:${iy}:${iz}`, { x: ix, y: iy, z: iz, color, material, bone: safeBone, region: safeRegion });
   };
 
   const cx = -0.5;
@@ -109,14 +111,14 @@ function weaveSashGeometry(pal) {
     const sa = Math.sin(ang);
     // Arch upward at center back (-Z) for catfolk tail clearance
     const arch = sa < -0.42 ? Math.round((-sa - 0.42) * 11.5) : 0;
-    const rxBase = 18.8;
-    const rzBase = 11.8;
+    const rxBase = 19.2;
+    const rzBase = 12.6;
 
     for (let dy = 0; dy <= 5; dy += 1) {
-      const y = 92 + dy + arch;
+      const y = 96 + dy + arch;
       const isSpine = y >= 99;
       const bone = isSpine ? 'spine' : 'pelvis';
-      const region = isSpine ? 'ABDOMEN' : 'WAIST';
+      const region = isSpine ? 'ABDOMEN' : 'PELVIS';
       const braidIdx = (Math.floor(i / 3) + dy) % 3;
       const cordBase = braidIdx === 0 ? c.crim : (braidIdx === 1 ? c.ind : c.gold);
       const cordEdge = braidIdx === 0 ? c.crimDeep : (braidIdx === 1 ? c.indDeep : c.goldHi);
@@ -136,55 +138,52 @@ function weaveSashGeometry(pal) {
 
   // Front waist decorative knotted sash clasp bridging center front (+Z)
   for (let x = -4; x <= 3; x += 1) {
-    for (let y = 92; y <= 97; y += 1) {
-      const ring = Math.abs(x) === 4 || y === 92 || y === 97;
-      plot(x, y, 12, ring ? c.goldHi : c.crimHi, 'silk', 'pelvis', 'WAIST');
-      plot(x, y, 13, (x === -2 || x === 1) ? c.brassHi : c.crim, (x === -2 || x === 1) ? 'brass' : 'silk', 'pelvis', 'WAIST');
+    for (let y = 96; y <= 101; y += 1) {
+      const ring = Math.abs(x) === 4 || y === 96 || y === 101;
+      const bone = y >= 99 ? 'spine' : 'pelvis';
+      plot(x, y, 13, ring ? c.goldHi : c.crimHi, 'silk', bone, 'PELVIS');
+      plot(x, y, 14, (x === -2 || x === 1) ? c.brassHi : c.crim, (x === -2 || x === 1) ? 'brass' : 'silk', bone, 'PELVIS');
     }
   }
 
-  // Left-front braided cord + square mute-toggle brass temple bell (thigh.L, joined at pelvis y=92)
-  for (let y = 83; y <= 92; y += 1) {
-    const cxBell = -3 - (y < 88 ? 0 : 0);
-    const bone = y >= 91 ? 'pelvis' : 'thigh.L';
-    const reg = y >= 91 ? 'WAIST' : 'THIGH_L';
-    const zPos = 12;
-    plot(cxBell, y, zPos, y % 2 === 0 ? c.crimHi : c.gold, 'silk', bone, reg);
-    plot(cxBell - 1, y, zPos, y % 2 === 0 ? c.ind : c.crim, 'silk', bone, reg);
+  // Left-front braided cord + square mute-toggle brass temple bell (pelvis, clear of step/stride thigh)
+  for (let y = 89; y <= 96; y += 1) {
+    const cxBell = -3;
+    const zPos = 14;
+    plot(cxBell, y, zPos, y % 2 === 0 ? c.crimHi : c.gold, 'silk', 'pelvis', 'PELVIS');
+    plot(cxBell - 1, y, zPos, y % 2 === 0 ? c.ind : c.crim, 'silk', 'pelvis', 'PELVIS');
   }
-  // Square mute-toggle brass bell at y=77..83, x=-5..-1, z=11..14
-  for (let y = 77; y <= 83; y += 1) {
+  // Square mute-toggle brass bell at y=83..89, x=-5..-1, z=14..16
+  for (let y = 83; y <= 89; y += 1) {
     for (let x = -5; x <= -1; x += 1) {
-      for (let z = 11; z <= 14; z += 1) {
-        const isClapperSlot = y === 78 && x === -3 && z === 14;
-        const isTopLoop = y === 83 && Math.abs(x + 3) <= 1 && z >= 12 && z <= 13;
-        if (y === 83 && !isTopLoop) continue;
+      for (let z = 14; z <= 16; z += 1) {
+        const isClapperSlot = y === 84 && x === -3 && z === 16;
+        const isTopLoop = y === 89 && Math.abs(x + 3) <= 1 && z >= 14 && z <= 15;
+        if (y === 89 && !isTopLoop) continue;
         if (isClapperSlot) {
-          plot(x, y, z, c.brassDark, 'brass', 'thigh.L', 'THIGH_L');
+          plot(x, y, z, c.brassDark, 'brass', 'pelvis', 'PELVIS');
         } else {
-          const lit = z === 14 || y === 82;
-          plot(x, y, z, lit ? c.brassHi : (y === 77 ? c.brassDark : c.brass), 'brass', 'thigh.L', 'THIGH_L');
+          const lit = z === 16 || y === 88;
+          plot(x, y, z, lit ? c.brassHi : (y === 83 ? c.brassDark : c.brass), 'brass', 'pelvis', 'PELVIS');
         }
       }
     }
   }
 
-  // Right-front secondary agile cord + crimson/gold tassel (thigh.R, joined at pelvis y=92)
-  for (let y = 80; y <= 92; y += 1) {
-    const bone = y >= 91 ? 'pelvis' : 'thigh.R';
-    const reg = y >= 91 ? 'WAIST' : 'THIGH_R';
-    const swayX = 2 + Math.round((92 - y) * 0.12);
-    if (y >= 84) {
-      plot(swayX, y, 12, y % 2 === 0 ? c.goldHi : c.crim, 'silk', bone, reg);
-      plot(swayX + 1, y, 12, c.ind, 'silk', bone, reg);
-    } else if (y === 83) {
+  // Right-front secondary agile cord + crimson/gold tassel (pelvis, clear of step/stride thigh)
+  for (let y = 86; y <= 96; y += 1) {
+    const swayX = 2 + Math.round((96 - y) * 0.12);
+    if (y >= 90) {
+      plot(swayX, y, 14, y % 2 === 0 ? c.goldHi : c.crim, 'silk', 'pelvis', 'PELVIS');
+      plot(swayX + 1, y, 14, c.ind, 'silk', 'pelvis', 'PELVIS');
+    } else if (y === 89) {
       for (let dx = 0; dx <= 2; dx += 1) {
-        plot(swayX + dx - 1, y, 12, c.brassHi, 'brass', bone, reg);
+        plot(swayX + dx - 1, y, 14, c.brassHi, 'brass', 'pelvis', 'PELVIS');
       }
     } else {
       for (let dx = -1; dx <= 1; dx += 1) {
-        plot(swayX + dx, y, 12, y <= 81 ? c.gold : c.crimDeep, 'silk', bone, reg);
-        plot(swayX + dx, y, 11, c.crim, 'silk', bone, reg);
+        plot(swayX + dx, y, 14, y <= 87 ? c.gold : c.crimDeep, 'silk', 'pelvis', 'PELVIS');
+        plot(swayX + dx, y, 13, c.crim, 'silk', 'pelvis', 'PELVIS');
       }
     }
   }

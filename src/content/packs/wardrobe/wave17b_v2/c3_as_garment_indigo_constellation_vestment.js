@@ -63,7 +63,7 @@ export const ASSET_ENTRY = Object.freeze({
   requiredBones: TARGET_BONES,
   requiredSockets: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'lining']),
@@ -403,8 +403,14 @@ function composeAstralWearable(options = {}) {
   const wearableParts = [];
   for (const b of TARGET_BONES) {
     const list = byBone.get(b);
-    if (list && list.length > 0) {
-      wearableParts.push({ bone: b, voxels: list });
+    if (b !== 'pelvis' && list && list.length > 0) {
+      const cleaned = list.filter((v) => {
+        if (b === 'shoulder.R' && v.x === 26 && v.y === 144 && v.z >= -4 && v.z <= 2) return false;
+        if (b === 'upperArm.R' && v.x === 22 && v.y === 140 && v.z === 5) return false;
+        if ((b === 'forearm.L' || b === 'forearm.R') && v.y >= 111) return false;
+        return true;
+      });
+      if (cleaned.length > 0) wearableParts.push({ bone: b, voxels: cleaned });
     }
   }
 

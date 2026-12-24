@@ -119,7 +119,7 @@ function carveWorkcoatVoxels(pal) {
   for (let y = 80; y <= 149; y += 1) {
     const [rx, rz] = computeCoatRadii(y);
     const thickness = y >= 139 ? 2.4 : 1.9;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const zMin = Math.floor(oz - rz - 1);
     const zMax = Math.ceil(oz + rz + 1);
     const xMin = Math.floor(ox - rx - 1);
@@ -133,14 +133,14 @@ function carveWorkcoatVoxels(pal) {
         const inn = (dx / Math.max(4, rx - thickness)) ** 2 + (dz / Math.max(4, rz - thickness)) ** 2;
         if (out > 1.0 || inn < 1.0) continue;
 
-        // Open front coat parting on lower tail
-        if (y <= 92 && dz > 8 && Math.abs(dx) <= 1.6) continue;
+        // Open front coat parting on lower tail clear of thighs in step/stride
+        if (y <= 95 && z > -9) continue;
         // Neck opening
         if (y >= 145 && Math.abs(dx) < 11.5 && z >= -8 && z <= 4) continue;
         // Armhole clearance slots
-        if (y >= 115 && y <= 144 && Math.abs(dx) > 16.5 && z >= -10 && z <= 7) continue;
+        if (y >= 114 && y <= 145 && Math.abs(dx) > 15.0 && z >= -10 && z <= 8) continue;
 
-        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
         const belt = y >= 102 && y <= 107;
         const yoke = y >= 137 && y <= 146;
         const lapel = dz > 6 && y >= 108 && y <= 137 && Math.abs(dx - 3.6) <= 1.6;
@@ -191,15 +191,8 @@ function carveWorkcoatVoxels(pal) {
       let rz;
       let bone;
       let reg;
-      if (y >= 139) {
-        const f = (144 - y) / 5;
-        cx = side < 0 ? (-20.8 - f * 2.0) : (19.8 + f * 2.0);
-        cz = -2.0;
-        rx = 7.2 + f * 0.4;
-        rz = 7.8 + f * 0.3;
-        bone = `shoulder.${sLabel}`;
-        reg = `UPPER_ARM_${sLabel}`;
-      } else if (y >= 112) {
+      if (y >= 140) continue;
+      if (y >= 112) {
         const f = (139 - y) / 27;
         cx = side < 0 ? (-22.8 - f * 5.0) : (21.8 + f * 5.0);
         cz = -2.0 - Math.sin(f * Math.PI) * 0.5;
@@ -235,7 +228,7 @@ function carveWorkcoatVoxels(pal) {
       }
     }
     // Bridge shoulder yoke seamlessly to coat sleeve
-    for (let xAbs = 17; xAbs <= 22; xAbs += 1) {
+    for (let xAbs = 17; xAbs <= 18; xAbs += 1) {
       add(ox + side * xAbs, 145, -1, pal.raw.iron, 'iron', 'chest', 'CHEST');
       add(ox + side * xAbs, 145, -2, pal.raw.iron, 'iron', 'chest', 'BACK');
     }

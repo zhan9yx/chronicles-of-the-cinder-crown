@@ -101,7 +101,8 @@ function craftTownShoes(pal) {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
-      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+      const canonRegion = bone === 'foot.L' ? 'FOOT_L' : bone === 'foot.R' ? 'FOOT_R' : bone === 'shin.L' ? 'SHIN_L' : bone === 'shin.R' ? 'SHIN_R' : region;
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonRegion });
     };
 
     // Low-cut town shoe body with stacked heel & square-rounded toe (y=0..11)

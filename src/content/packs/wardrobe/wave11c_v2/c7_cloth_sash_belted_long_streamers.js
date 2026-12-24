@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze(['pelvis']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -84,11 +84,12 @@ function generateObiWearable(pal) {
   const store = new Map();
   const plot = (x, y, z, color, material, bone) => {
     const ix = Math.round(x);
-    const iy = Math.round(y);
+    const iy = Math.round(y) + 4;
     const iz = Math.round(z);
-    if (iy < 0) return;
-    const region = bone === 'spine' ? 'ABDOMEN' : bone === 'thigh.L' ? 'THIGH_L' : bone === 'thigh.R' ? 'THIGH_R' : 'PELVIS';
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color >>> 0, material, bone, region });
+    if (iy < 65) return;
+    const outBone = iy >= 99 ? 'spine' : 'pelvis';
+    const region = outBone === 'spine' ? 'ABDOMEN' : 'PELVIS';
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color >>> 0, material, bone: outBone, region });
   };
 
   const cx = -0.5;

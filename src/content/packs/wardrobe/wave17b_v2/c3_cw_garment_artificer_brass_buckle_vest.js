@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: SCALE_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -84,7 +84,6 @@ function artificerToneMap(opts) {
 }
 
 function vestRegionTag(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   return z < -1 ? 'BACK' : 'CHEST';
 }
@@ -102,17 +101,17 @@ function assembleVestData(opts) {
   const pal = artificerToneMap(opts);
   const t = pal.tones;
   const cells = new Map();
-  const stamp = (x, y, z, color, material, bone) => {
+  const stamp = (x, y, z, color, material, bone, regionOverride) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: vestRegionTag(bone, iz) });
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: regionOverride || vestRegionTag(bone, iz) });
   };
 
   // Fitted sleeveless work vest spanning y=89..145 centered on (-0.5, -0.5)
   for (let y = 89; y <= 145; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     let rx = 20.0;
     let rzF = 11.8;
     let rzB = 13.0;
@@ -149,6 +148,8 @@ function assembleVestData(opts) {
         const inner = sqOval(dx, dz, Math.max(2, rx - thick), Math.max(2, rz - thick));
         if (outer > 1.0 || inner < 1.0) continue;
 
+        // Clear front hem for thigh swing in step/stride poses
+        if (y <= 95 && dz > -2) continue;
         // Deep sleeveless armholes clear of arms in step pose
         if (y >= 117 && y <= 144 && Math.abs(dx) > rx - 4.4 && dz >= -10.5 && dz <= 7.5) continue;
         // Open U-shaped collar opening
@@ -205,6 +206,52 @@ function assembleVestData(opts) {
         const mat = isRivet ? 'brass' : (y === 132 ? 'forged_metal' : 'fabric');
         stamp(x, y, zBase, col, mat, 'chest');
         stamp(x, y, zBase - 1, t.hideDark, 'fabric', 'chest');
+      }
+    }
+  }
+
+  // Fitted inner work-shirt sleeves on upperArm.L/R (y=114..136) and forearm.L/R (y=96..109)
+  for (const sgn of [-1, 1]) {
+    const uaBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const uaReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const faReg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 114; y <= 132; y += 1) {
+      const frac = (y - 112) / 24;
+      const cxL = -27.0 + frac * 4.5;
+      const cx = sgn < 0 ? cxL : (-cxL - 1.0);
+      const cz = -2.2 + frac * 0.6;
+      const rx = 7.4;
+      const rz = 8.2;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          const i = (dx * dx) / ((rx - 1.4) * (rx - 1.4)) + (dz * dz) / ((rz - 1.4) * (rz - 1.4));
+          if (o > 1.0 || i < 1.0) continue;
+          if (Math.abs(x + 0.5) < 20.5) continue;
+          const isTrim = y === 132 || y === 114;
+          stamp(x, y, z, isTrim ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), 'fabric', uaBone, uaReg);
+        }
+      }
+    }
+    for (let y = 96; y <= 109; y += 1) {
+      const f = (109 - y) / 13;
+      const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+      const fz = -0.2 + f * 2.0;
+      const rx = 6.4;
+      const rz = 7.4;
+      for (let z = Math.floor(fz - rz - 1); z <= Math.ceil(fz + rz + 1); z += 1) {
+        for (let x = Math.floor(fx - rx - 1); x <= Math.ceil(fx + rx + 1); x += 1) {
+          const dx = x - fx;
+          const dz = z - fz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          const i = (dx * dx) / ((rx - 1.3) * (rx - 1.3)) + (dz * dz) / ((rz - 1.3) * (rz - 1.3));
+          if (o > 1.0 || i < 1.0) continue;
+          const isCuff = y === 96 || y === 109;
+          stamp(x, y, z, isCuff ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), isCuff ? 'fabric' : 'fabric', faBone, faReg);
+        }
       }
     }
   }

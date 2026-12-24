@@ -97,17 +97,17 @@ function buildRidingLeg(isLeft, pal) {
   const footVoxels = new Map();
   const shinVoxels = new Map();
 
-  const putF = (x, y, z, color, material, region) => {
+  const putF = (x, y, z, color, material, _region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    footVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: fBone, region });
+    footVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: fBone, region: isLeft ? 'FOOT_L' : 'FOOT_R' });
   };
-  const putS = (x, y, z, color, material, region) => {
+  const putS = (x, y, z, color, material, _region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    shinVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: sBone, region });
+    shinVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: sBone, region: isLeft ? 'SHIN_L' : 'SHIN_R' });
   };
 
   // Foot envelope lookup
@@ -147,15 +147,23 @@ function buildRidingLeg(isLeft, pal) {
     }
   }
 
-  // Smooth rounded toe roof joined down to vamp sides
-  for (let z = 12; z <= 19; z += 1) {
-    const ry = z <= 14 ? 6 : (z <= 16 ? 5 : 4);
-    const span = 5.4 - Math.max(0, z - 15) * 0.9;
-    for (let x = Math.floor(fx - span); x <= Math.ceil(fx + span); x += 1) {
-      if (Math.abs(x - fx) > span) continue;
-      putF(x, ry, z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, ry, z), 'fabric', 'toe_cap');
-      if (Math.abs(x - fx) >= span - 1.2 || z >= 18) {
-        putF(x, Math.max(2, ry - 1), z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, ry - 1, z), 'fabric', 'toe_cap');
+  // Smooth rounded toe roof joined down to vamp sides (clears hero foot, no holes)
+  for (let z = 6; z <= 20; z += 1) {
+    const ry = z <= 8 ? 9 : (z <= 10 ? 8 : (z <= 14 ? 7 : (z <= 16 ? 6 : 5)));
+    const span = z <= 15 ? 6.6 : (6.6 - (z - 15) * 0.9);
+    const isInstep = z >= 6 && z <= 9;
+    for (let x = Math.floor(fx - span - 1); x <= Math.ceil(fx + span + 1); x += 1) {
+      const dx = Math.abs(x - fx);
+      if (dx > span) continue;
+      const topCol = isInstep
+        ? saddleGrain(v.espresso, v.espressoHi, v.espressoDk, x, ry, z)
+        : saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, ry, z);
+      const topMat = isInstep ? 'silk' : 'fabric';
+      putF(x, ry, z, topCol, topMat, isInstep ? 'instep_strap' : 'toe_cap');
+      if (dx >= span - 1.05 || z >= 19) {
+        for (let wy = 2; wy <= ry - 1; wy += 1) {
+          putF(x, wy, z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, wy, z), 'fabric', 'toe_cap');
+        }
       }
     }
   }

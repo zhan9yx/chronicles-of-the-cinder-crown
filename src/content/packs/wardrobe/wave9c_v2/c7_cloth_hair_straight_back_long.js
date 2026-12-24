@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_SIZE,
   materialId: 'silk',
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
     supportedVariants: VARIANTS,
@@ -97,10 +97,8 @@ function createObsidianRamp(cfg) {
   };
 }
 
-function boneForHeight(y) {
-  if (y > 158) return { bone: 'head', region: 'HEAD' };
-  if (y > 147) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'BACK' };
+function boneForHeight(_y) {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function sculptStraightMantle(opts) {
@@ -113,7 +111,9 @@ function sculptStraightMantle(opts) {
     const xi = Math.round(x);
     const yi = Math.round(y);
     const zi = Math.round(z);
-    if (yi < 112 || yi > 191) return;
+    if (yi < 134 || yi > 191) return;
+    // Leave clean openings for feline ears on HeroBody(ears: 'feline')
+    if (yi >= 173 && yi <= 188 && zi >= -5 && zi <= 2 && ((xi >= -14 && xi <= -2) || (xi >= 1 && xi <= 13))) return;
     const tag = boneForHeight(yi);
     map.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone: tag.bone, region: tag.region });
   }

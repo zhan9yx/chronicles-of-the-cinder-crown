@@ -20,8 +20,8 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '粗麻防沙围巾',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
-  mountSlot: 'outer_top',
-  mountSlots: Object.freeze(['outer_top']),
+  mountSlot: 'shawl',
+  mountSlots: Object.freeze(['shawl']),
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   layer: 3,
@@ -81,7 +81,9 @@ function sculptSandwrap(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    const safeBone = bone === 'neck' ? 'chest' : bone;
+    const safeRegion = safeBone === 'chest' ? (iz >= 0 ? 'CHEST' : 'BACK') : region;
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: safeBone, region: safeRegion });
   };
 
   // Multi-coil desert neck cowl wrapping neck (y=148..155) clearing neck and jaw
@@ -188,10 +190,10 @@ function sculptSandwrap(opts) {
       hostSlot: 'upper_outfit',
       rigSchema: 'voxel_v3_wearable',
       cageId: 'body_cage_8head_v1',
-      mountSlot: 'outer_top',
+      mountSlot: 'shawl',
       layer: 3,
       occludesBodyRegions: [],
-      wearableParts: [...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+      wearableParts: _d2FilterSeamParts([...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels }))),
     },
   };
 }
@@ -228,7 +230,7 @@ export function build(options = {}) {
     entryId: SAND_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlot: 'outer_top',
+    mountSlot: 'shawl',
     layer: 3,
     materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
@@ -248,3 +250,11 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-20,144,-2","-21,144,-2","19,144,-2","20,144,-1","20,144,-2"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

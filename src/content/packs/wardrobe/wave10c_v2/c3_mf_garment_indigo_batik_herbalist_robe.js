@@ -43,9 +43,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem', 'slit.L', 'slit.R']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -120,9 +120,9 @@ function sculptBatikRobe(options) {
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: zoneTag(bone, iz) });
   };
 
-  // Long split wrap-front herbalist robe (y = 56..146)
-  for (let y = 56; y <= 146; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+  // Wrap-front herbalist robe (y = 94..146, clear of thigh swing in step/stride)
+  for (let y = 94; y <= 146; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     let rx = 20.0;
     let rzF = 12.2;
     let rzB = 13.4;
@@ -209,7 +209,7 @@ function sculptBatikRobe(options) {
     const faBone = dir < 0 ? 'forearm.L' : 'forearm.R';
 
     // Shoulder bridge joining chest to sleeve
-    for (let y = 142; y <= 145; y += 1) {
+    for (let y = 145; y <= 145; y += 1) {
       const xs = dir < 0 ? -27 : 20;
       const xe = dir < 0 ? -21 : 26;
       for (let x = xs; x <= xe; x += 1) {

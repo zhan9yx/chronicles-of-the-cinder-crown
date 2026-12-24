@@ -44,7 +44,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'HIP', 'UPPER_ARM_L', 'UPPER_ARM_R']),
   preserveMask: KEEP_ZONES,
@@ -88,11 +88,12 @@ function resolveForgeColors(options) {
 }
 
 function forgeRegionFor(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   if (bone === 'chest') return z < -1 ? 'BACK' : 'CHEST';
   if (bone === 'shoulder.L' || bone === 'upperArm.L') return 'UPPER_ARM_L';
   if (bone === 'shoulder.R' || bone === 'upperArm.R') return 'UPPER_ARM_R';
+  if (bone === 'forearm.L') return 'FOREARM_L';
+  if (bone === 'forearm.R') return 'FOREARM_R';
   return 'CHEST';
 }
 
@@ -141,10 +142,10 @@ function buildRunesmithWearable(options) {
     voxMap.set(key, { x: ix, y: iy, z: iz, color, material, bone, region: forgeRegionFor(bone, iz) });
   };
 
-  // Torso coat shell & split apron (y = 60..147) centered on hero torso (-0.5, -0.5)
-  for (let y = 60; y <= 147; y += 1) {
+  // Torso coat shell & split apron (y = 76..147) centered on hero torso (-0.5, -0.5)
+  for (let y = 94; y <= 147; y += 1) {
     const { rx, rzF, rzB } = smithTorsoProfile(y);
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const wall = y >= 141 ? 2.0 : 1.7;
     const inApron = y < 97;
     const inBelt = y >= 97 && y <= 104;
@@ -222,12 +223,12 @@ function buildRunesmithWearable(options) {
     }
   }
 
-  // Heavy side tool pouch on pelvis right hip
+  // Heavy side tool pouch on right hip (spine-bound for outer_top contract)
   for (let y = 90; y <= 98; y += 1) {
     for (let x = 19; x <= 23; x += 1) {
       for (let z = -4; z <= 3; z += 1) {
         const isClasp = x === 23 && y === 94 && z === 0;
-        putVox(x, y, z, isClasp ? s.brassHi : blockShade(x, y, z, 2, s.apronDeep, s.apronLo), isClasp ? 'brass' : 'fabric', 'pelvis');
+        putVox(x, y, z, isClasp ? s.brassHi : blockShade(x, y, z, 2, s.apronDeep, s.apronLo), isClasp ? 'brass' : 'fabric', 'spine');
       }
     }
   }
@@ -236,8 +237,9 @@ function buildRunesmithWearable(options) {
   for (const side of [-1, 1]) {
     const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
     const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
     // Shoulder cap bridging chest edge to sleeve (y = 142..145)
-    for (let y = 142; y <= 145; y += 1) {
+    for (let y = 145; y <= 145; y += 1) {
       const f = (y - 142) / 3;
       const xMin = side < 0 ? -27 : 20;
       const xMax = side < 0 ? -21 : 26;
@@ -273,6 +275,18 @@ function buildRunesmithWearable(options) {
           const mat = isCuff ? 'fabric' : 'forged_metal';
           putVox(x, y, z, color, mat, uaBone);
         }
+      }
+    }
+
+    // Heavy leather-and-brass smith forearm bracer cuffs (y = 101..109)
+    const fcx = side < 0 ? -28.5 : 27.5;
+    for (let y = 101; y <= 109; y += 1) {
+      const isRim = y === 101 || y === 109;
+      for (let sIdx = 0; sIdx < 36; sIdx += 1) {
+        const a = (sIdx / 36) * Math.PI * 2;
+        const px = Math.round(fcx + Math.cos(a) * 6.8);
+        const pz = Math.round(0.2 + Math.sin(a) * 7.2);
+        putVox(px, y, pz, isRim ? s.brassMid : blockShade(px, y, pz, 2, s.apronMid, s.apronDeep), isRim ? 'brass' : 'fabric', faBone);
       }
     }
   }

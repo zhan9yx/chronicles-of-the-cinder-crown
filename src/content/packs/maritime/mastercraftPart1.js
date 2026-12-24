@@ -2089,7 +2089,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({ mod: _wtHmMod0, vs: 0.0625, span: Object.freeze([128, 128, 480]), bounds: Object.freeze({ min: Object.freeze({ x: -4, y: 0, z: -15 }), max: Object.freeze({ x: 4, y: 8, z: 15 }) }), atomicV1: true }),
+  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({ mod: _wtHmMod0, vs: 0.04, span: Object.freeze([250, 200, 750]), bounds: Object.freeze({ min: Object.freeze({ x: -5, y: 0, z: -15 }), max: Object.freeze({ x: 5, y: 8, z: 15 }) }), atomicV1: true }),
 });
 
 export function upgradeMaritimeEntry(entry) {

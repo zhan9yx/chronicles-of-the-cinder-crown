@@ -197,21 +197,48 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // 3. Keystone relief block & rusted iron hinge stubs
-  g.ellipsoid(CX - 3, 66, CZ + 7, 3.8, 5.2, 2.2, ashlarMain, 'stone');
-  g.ellipsoid(CX - 3, 66, CZ - 7, 3.8, 5.2, 2.2, ashlarMain, 'stone');
-  strand(g, [[CX - 18, 22, CZ + 1], [CX - 14, 22, CZ + 1]], ironHinge, 0, 'metal');
-  strand(g, [[CX - 16, 36, CZ + 1], [CX - 12, 36, CZ + 1]], ironHinge, 0, 'metal');
+  // 3. Keystone relief block & rusted iron hinge stubs anchored into the left pier
+  g.ellipsoid(CX - 3, 59, CZ + 5.2, 3.6, 4.4, 2.2, ashlarMain, 'stone');
+  g.ellipsoid(CX - 3, 59, CZ - 5.2, 3.6, 4.4, 2.2, ashlarMain, 'stone');
+  strand(g, [[CX - 22, 22, CZ], [CX - 14, 22, CZ]], ironHinge, 0.9, 'metal');
+  strand(g, [[CX - 20, 36, CZ], [CX - 12, 36, CZ]], ironHinge, 0.9, 'metal');
 
-  // 4. Hanging moss/ivy tendrils draping down the arch opening
+  // 4. Fuller moss/ivy tendrils anchored squarely inside the stone arch masonry with continuous draping
   const vines = [
-    [CX - 10, 58, CZ + 6, 40],
-    [CX + 2, 60, CZ + 6, 44],
-    [CX + 11, 54, CZ + 5, 39],
-    [CX - 4, 56, CZ - 6, 42],
+    { x: CX - 11, yTop: 61, yBot: 39, zStone: CZ + 3.5, zFront: CZ + 4.8 },
+    { x: CX - 5, yTop: 63, yBot: 43, zStone: CZ + 3.5, zFront: CZ + 4.6 },
+    { x: CX + 2, yTop: 62, yBot: 42, zStone: CZ + 3.5, zFront: CZ + 4.7 },
+    { x: CX + 10, yTop: 58, yBot: 38, zStone: CZ + 3.2, zFront: CZ + 4.5 },
+    { x: CX - 4, yTop: 62, yBot: 41, zStone: CZ - 3.5, zFront: CZ - 4.7 },
+    { x: CX + 6, yTop: 59, yBot: 43, zStone: CZ - 3.2, zFront: CZ - 4.5 },
   ];
-  for (const [vx, vy0, vz, vy1] of vines) {
-    strand(g, [[vx, vy0, vz], [vx + 1, Math.round((vy0 + vy1) * 0.5), vz], [vx, vy1, vz]], vineDark, 0, 'moss');
+  for (const v of vines) {
+    // Solidly anchored root tuft embedded in the arch stone face
+    g.ellipsoid(v.x, v.yTop, v.zStone, 2.2, 2.2, 2.4, mossDrape, 'moss');
+    // Continuous thick upper drape hugging the arch intrados/face
+    strand(
+      g,
+      [
+        [v.x, v.yTop, v.zStone],
+        [v.x, v.yTop - 4, v.zFront],
+        [v.x + 0.8, Math.round((v.yTop + v.yBot) * 0.52), v.zFront],
+      ],
+      mossDrape,
+      1.25,
+      'moss'
+    );
+    // Lower tapered tendril continuing seamlessly from the mid-point
+    strand(
+      g,
+      [
+        [v.x + 0.8, Math.round((v.yTop + v.yBot) * 0.52), v.zFront],
+        [v.x, v.yBot + 5, v.zFront],
+        [v.x + 0.4, v.yBot, v.zFront],
+      ],
+      vineDark,
+      0.85,
+      'moss'
+    );
   }
 
   // 5. Fallen flagstone path slabs leading toward the front viewer

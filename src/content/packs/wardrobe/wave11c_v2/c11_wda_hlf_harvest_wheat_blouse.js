@@ -34,7 +34,7 @@ export const ASSET_ENTRY = Object.freeze({
   cageId: 'body_cage_8head_v1',
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK']),
   preserveMask: KEEP_REGIONS,
@@ -103,7 +103,10 @@ function assembleBlouseVoxels(palette) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (bone === 'spine' && iy <= 93 && iz >= 3 && Math.abs(ix) >= 5) return;
+    if (bone === 'chest' && iy === 140 && iz <= -8 && Math.abs(ix) >= 16) return;
+    const canonRegion = (bone === 'chest' && region.startsWith('UPPER_ARM')) ? (iz >= -1 ? 'CHEST' : 'BACK') : region;
+    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonRegion });
   };
 
   const linenBase = palette.linen;
@@ -119,7 +122,7 @@ function assembleBlouseVoxels(palette) {
     const [inRx, inRz] = sampleInner(y);
     const isPelvis = y <= 98;
     const isSpine = y >= 99 && y <= 115;
-    const bone = isPelvis ? 'pelvis' : isSpine ? 'spine' : 'chest';
+    const bone = y <= 115 ? 'spine' : 'chest';
     const peplumFlare = isPelvis ? (98 - y) * 0.25 : 0;
     const wall = isSpine ? 2.0 : 2.1;
     const rxIn = inRx + 0.6 + peplumFlare;
@@ -146,7 +149,7 @@ function assembleBlouseVoxels(palette) {
         if (y >= 141 && dx > 14.5) continue;
 
         const jit = blockJitter(x, y, z, 3);
-        const region = z >= cz ? (isPelvis ? 'PELVIS' : isSpine ? 'ABDOMEN' : 'CHEST') : 'BACK';
+        const region = z >= cz ? (isSpine || isPelvis ? 'ABDOMEN' : 'CHEST') : 'BACK';
 
         const inCorset = y >= 98 && y <= 116;
         const onLaceCol = inCorset && z > cz + 6 && dx <= 2.6;
@@ -242,6 +245,30 @@ function assembleBlouseVoxels(palette) {
             region,
           );
         }
+      }
+    }
+
+    // Rolled linen wrist cuffs with wheat-gold trim on forearm.L/R for outer_top contract
+    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    const faReg = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 104; y <= 111; y++) {
+      const f = (111 - y) / 7;
+      const fxC = side < 0 ? (-27.8 - f * 2.2) : (26.8 + f * 2.2);
+      const fzC = -1.2 + f * 2.4;
+      const rx = 6.9;
+      const rz = 7.3;
+      for (let a = 0; a < 44; a++) {
+        const ang = (a / 44) * Math.PI * 2;
+        const px = Math.round(fxC + Math.cos(ang) * rx);
+        const pz = Math.round(fzC + Math.sin(ang) * rz);
+        const isTrim = y === 104 || y === 111;
+        put(
+          px, y, pz,
+          shadeHex(isTrim ? wheatBase : linenBase, blockJitter(px, y, pz, 2)),
+          isTrim ? 'silk' : 'fabric',
+          faBone,
+          faReg,
+        );
       }
     }
   }

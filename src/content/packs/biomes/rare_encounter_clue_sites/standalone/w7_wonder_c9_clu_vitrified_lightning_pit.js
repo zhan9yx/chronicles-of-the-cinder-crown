@@ -130,43 +130,65 @@ function buildGrid() {
     }
   }
 
-  // 2. Branching central fulgurite glass spire fused by the lightning strike
-  strand(
-    g,
-    [
-      [cx, 4, cz],
-      [cx + 3, 28, cz - 2],
-      [cx - 2, 54, cz + 3],
-      [cx + 1, 76, cz - 1],
-    ],
-    {
-      radiusStart: 4.8,
-      radiusEnd: 1.0,
-      colorFn: (t) => (t > 0.8 ? PAL.arcWhite : t > 0.55 ? PAL.arcGold : t > 0.25 ? PAL.glassBright : PAL.glassDark),
+  // 2. Sculpted multi-voxel-thick tapered fulgurite glass spire fused into the crater floor
+  const spireTop = 68;
+  for (let y = 3; y <= spireTop; y++) {
+    const t = (y - 3) / (spireTop - 3);
+    const swayX = Math.sin(t * Math.PI * 1.45) * 3.8;
+    const swayZ = Math.cos(t * Math.PI * 1.25) * 2.6 - 2.6 * (1 - t);
+    const sx = cx + swayX;
+    const sz = cz + swayZ;
+    // Broad fused glass root flaring at bottom, tapering cleanly to 2v+ apex
+    const baseR = 5.4 * Math.pow(1 - t, 0.72) + 1.85;
+    for (let ox = -Math.ceil(baseR + 2); ox <= Math.ceil(baseR + 2); ox++) {
+      for (let oz = -Math.ceil(baseR + 2); oz <= Math.ceil(baseR + 2); oz++) {
+        const ang = Math.atan2(oz, ox);
+        const flute = Math.sin(ang * 5 + y * 0.14) * 0.7 * (1 - t * 0.5);
+        const d = Math.hypot(ox, oz);
+        if (d > baseR + flute) continue;
+        const isVein = d >= baseR + flute - 1.1 && Math.sin(ang * 3 + y * 0.25) > 0.4;
+        const c = t > 0.84
+          ? PAL.arcWhite
+          : isVein || t > 0.62
+            ? PAL.arcGold
+            : d < baseR * 0.5
+              ? PAL.glassBright
+              : hash3i(Math.round(sx + ox), y, Math.round(sz + oz), 13351) > 0.52
+                ? PAL.glassMid
+                : PAL.glassDark;
+        g.set(Math.round(sx + ox), y, Math.round(sz + oz), c, isVein || t > 0.72 ? 'emissive_lamp' : 'crystal');
+      }
     }
-  , 0, 'metal');
+  }
 
-  // 3. Radiating branched glass lightning-root veins across the crater walls
+  // Secondary fused branching fulgurite forks (2v+ thick, anchored solidly into main trunk)
+  const forks = [
+    [[cx + 1, 24, cz - 1], [cx + 8, 36, cz - 5], [cx + 11, 46, cz - 6]],
+    [[cx + 2, 34, cz], [cx - 7, 45, cz + 5], [cx - 9, 54, cz + 7]],
+    [[cx - 1, 44, cz + 1], [cx + 5, 54, cz + 6], [cx + 7, 61, cz + 7]],
+  ];
+  for (const pts of forks) {
+    strand(g, pts.slice(0, 2), (x, y) => (y > 42 ? PAL.glassBright : PAL.glassMid), 2.1, 'crystal');
+    strand(g, pts.slice(1, 3), (x, y) => (y > 52 ? PAL.arcGold : PAL.glassBright), 1.6, 'crystal');
+  }
+
+  // 3. Thick radiating branched glass lightning-root veins anchored across the crater floor and rim
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + (hash2i(i, 5, 13367) - 0.5) * 0.4;
+    const a = (i / 6) * Math.PI * 2 + (hash2i(i, 5, 13367) - 0.5) * 0.35;
     const pts = [];
     for (let s = 0; s <= 4; s++) {
-      const dist = 4 + s * 6.5;
-      const wob = (hash2i(i, s + 13, 13367) - 0.5) * 4.5;
+      const dist = 3 + s * 6.5;
+      const wob = (hash2i(i, s + 13, 13367) - 0.5) * 4.0;
       pts.push([
         cx + Math.cos(a) * dist - Math.sin(a) * wob,
-        6 + s * 3.8,
+        5 + s * 3.6,
         cz + Math.sin(a) * dist + Math.cos(a) * wob,
       ]);
     }
-    strand(g, pts, {
-      radiusStart: 2.1,
-      radiusEnd: 0.7,
-      colorFn: (t) => (t < 0.35 ? PAL.arcGold : t < 0.7 ? PAL.glassBright : PAL.glassDark),
-    }, 0, 'metal');
+    strand(g, pts.slice(0, 3), (x, y) => (y < 10 ? PAL.arcGold : PAL.glassBright), 2.4, 'crystal');
+    strand(g, pts.slice(2, 5), (x, y) => (y > 16 ? PAL.glassDark : PAL.glassMid), 1.7, 'crystal');
   }
 
-  paint(g, 'glaze', { seed: 13399, strength: 0.14 });
   return g;
 }
 

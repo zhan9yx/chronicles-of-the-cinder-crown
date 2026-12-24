@@ -57,7 +57,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: 0.013,
   channels: {
     eyelids: {
       eyeWidthV: 4,
@@ -910,8 +910,8 @@ function _w7b_orig_build(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.52, y: 0, z: -0.84 }),
-  max: Object.freeze({ x: 0.52, y: 2.48, z: 1.60 }),
+  min: Object.freeze({ x: -0.3315, y: 0, z: -0.7605 }),
+  max: Object.freeze({ x: 0.3315, y: 2.067, z: 0.7605 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

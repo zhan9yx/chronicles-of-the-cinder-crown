@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'forged_metal',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
@@ -103,6 +103,8 @@ function carveWearableCuirass(options) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     const key = `${ix},${iy},${iz}`;
+    if (bone === 'spine' && iy <= 94 && iz >= 6 && Math.abs(ix) >= 5 && Math.abs(ix) <= 17) return;
+    if (bone === 'chest' && iy >= 126 && iy <= 133 && iz >= 6 && Math.abs(ix) >= 21) return;
     placed.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
@@ -131,15 +133,15 @@ function carveWearableCuirass(options) {
         if (isSplit) continue;
 
         if (isBeltBuckle) {
-          setVox(x, y, z, Math.abs(dx) <= 1.2 && y === 97 ? sw.magmaCore : sw.brzBright, Math.abs(dx) <= 1.2 && y === 97 ? 'emissive_rune' : 'brass', 'pelvis', 'PELVIS');
+          setVox(x, y, z, Math.abs(dx) <= 1.2 && y === 97 ? sw.magmaCore : sw.brzBright, Math.abs(dx) <= 1.2 && y === 97 ? 'emissive_rune' : 'brass', 'spine', 'ABDOMEN');
         } else if (isBelt || isHem) {
-          setVox(x, y, z, y === 98 ? sw.brzDark : sw.brzMid, 'brass', 'pelvis', 'PELVIS');
+          setVox(x, y, z, y === 98 ? sw.brzDark : sw.brzMid, 'brass', 'spine', 'ABDOMEN');
         } else if (y === 92 && (Math.abs(dx) % 5 < 2)) {
-          setVox(x, y, z, sw.magmaDeep, 'emissive_rune', 'pelvis', 'PELVIS');
+          setVox(x, y, z, sw.magmaDeep, 'emissive_rune', 'spine', 'ABDOMEN');
         } else {
           const panel = ((Math.floor((dx + 25) / 5) + Math.floor(y / 4)) % 2) === 0;
           const col = panel ? jitterTone(sw.obsMid, x, y, z, 0.04) : jitterTone(sw.basMid, x, y, z, 0.04);
-          setVox(x, y, z, col, panel ? 'forged_metal' : 'stone', 'pelvis', 'PELVIS');
+          setVox(x, y, z, col, panel ? 'forged_metal' : 'stone', 'spine', 'ABDOMEN');
         }
       }
     }

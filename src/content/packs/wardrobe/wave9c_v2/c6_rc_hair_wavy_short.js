@@ -46,7 +46,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -111,6 +111,13 @@ function hitsBodyClearance(px, py, pz) {
     if (py === 182 && px >= -4 && px <= 1 && pz >= -6 && pz <= 3) return true;
     if (py === 183 && px >= -1 && px <= 1 && pz >= -4 && pz <= 0) return true;
   }
+  // Feline ear clearance envelope (y=173..188)
+  if (py >= 173 && py <= 188 && pz >= -6 && pz <= 3) {
+    const ax = Math.abs(px + 0.5);
+    const inner = Math.max(1.5, (py <= 174 ? 1.5 : py <= 176 ? 2.5 : py <= 177 ? 3.5 : py <= 179 ? 4.5 : py <= 180 ? 5.5 : py <= 182 ? 6.5 : py === 183 ? 7.5 : py === 184 ? 8.5 : py === 185 ? 9.5 : py === 186 ? 10.5 : py === 187 ? 11.5 : 12.5) - 0.5);
+    const outer = (py <= 179 ? 12.5 : py <= 184 ? 13.5 : 14.5);
+    if (ax >= inner && ax <= outer) return true;
+  }
   return false;
 }
 
@@ -128,8 +135,8 @@ function sculptWaveCutVoxels(cfg) {
     // Keep eyes, brows, nose, cheeks clear
     if (zi >= 5 && yi < 173 && Math.abs(xi + 0.5) <= 9.6) return;
     if (zi >= 8 && yi < 172 && Math.abs(xi + 0.5) <= 10.5) return;
-    const bone = yi >= 156 ? 'head' : 'neck';
-    const region = yi >= 156 ? 'HEAD' : 'NECK';
+    const bone = 'head';
+    const region = 'HEAD';
     cells.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color: hex >>> 0, material: matName, bone, region });
   };
 

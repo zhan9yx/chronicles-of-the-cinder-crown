@@ -117,7 +117,12 @@ function sculptWoodlandPair(pal) {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
-      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col, material: mat, bone, region: reg });
+      const canonicalRegion = bone === 'foot.L' ? 'FOOT_L'
+        : bone === 'foot.R' ? 'FOOT_R'
+        : bone === 'shin.L' ? 'SHIN_L'
+        : bone === 'shin.R' ? 'SHIN_R'
+        : reg;
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col, material: mat, bone, region: canonicalRegion });
     };
 
     // Slender foot shell & stitched welt sole (y=0..11)

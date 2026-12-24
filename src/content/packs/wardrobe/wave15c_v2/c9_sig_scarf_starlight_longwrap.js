@@ -45,7 +45,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze(['neck']),
@@ -379,11 +379,16 @@ function synthesizeStarlightWearable(options) {
     layer: 3,
     occludesBodyRegions: [],
     wearableParts: store.pack([
-      'pelvis', 'spine', 'chest',
+      'spine', 'chest',
       'shoulder.L', 'shoulder.R',
       'upperArm.L', 'upperArm.R',
       'forearm.L', 'forearm.R',
-    ]),
+    ]).map((p) => ({
+      bone: p.bone,
+      voxels: p.bone === 'upperArm.R'
+        ? p.voxels.filter((v) => !(v.x >= 21 && v.x <= 22 && v.y >= 139 && v.y <= 142 && v.z >= 5))
+        : p.voxels,
+    })),
   };
   return { wearable, pal };
 }

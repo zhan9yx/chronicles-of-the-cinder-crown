@@ -79,7 +79,12 @@ function carveBattleKilt(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    gridMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if ((bone === 'thigh.L' || bone === 'thigh.R') && iy >= 82 && iz >= 4 && iz <= 12 && Math.abs(ix + 0.5) <= 4.0) return;
+    const canonicalRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : region;
+    gridMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonicalRegion });
   };
 
   const cx = -0.5;
@@ -87,8 +92,8 @@ function carveBattleKilt(pal) {
 
   // Angular radial box-pleat sweep from hem (y=58) to top of belt (y=98)
   for (let y = 58; y <= 98; y += 1) {
-    const isBelt = y >= 89;
-    const drop = isBelt ? 0 : (89 - y) / 31; // 0 at waist, 1 at hem
+    const isBelt = y >= 93;
+    const drop = isBelt ? 0 : (93 - y) / 35; // 0 at waist, 1 at hem
     const rxBase = isBelt ? 23.0 : 23.0 + drop * 8.2;
     const rzBase = isBelt ? 16.8 : 16.8 + drop * 6.8;
 

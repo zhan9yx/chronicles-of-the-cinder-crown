@@ -119,22 +119,22 @@ function buildFoundryBootVoxels(pal) {
     const footMap = new Map();
     const shinMap = new Map();
 
-    const putFoot = (x, y, z, color, material, region) => {
+    const putFoot = (x, y, z, color, material, _region) => {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
       if (iy < 0 || iy > 11) return;
       const k = `${ix},${iy},${iz}`;
-      footMap.set(k, { x: ix, y: iy, z: iz, color, material, bone: footBone, region });
+      footMap.set(k, { x: ix, y: iy, z: iz, color, material, bone: footBone, region: isLeft ? 'FOOT_L' : 'FOOT_R' });
     };
 
-    const putShin = (x, y, z, color, material, region) => {
+    const putShin = (x, y, z, color, material, _region) => {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
       if (iy < 12) return;
       const k = `${ix},${iy},${iz}`;
-      shinMap.set(k, { x: ix, y: iy, z: iz, color, material, bone: shinBone, region });
+      shinMap.set(k, { x: ix, y: iy, z: iz, color, material, bone: shinBone, region: isLeft ? 'SHIN_L' : 'SHIN_R' });
     };
 
     // 1. Heavy treaded perimeter sole welt (y=0..2), strictly outside HeroBody foot envelope

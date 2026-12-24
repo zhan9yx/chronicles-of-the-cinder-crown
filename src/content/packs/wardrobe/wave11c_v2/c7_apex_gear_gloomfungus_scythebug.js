@@ -96,6 +96,7 @@ function generateScythebugVoxels(shades) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (bone.startsWith('thigh.') && iy >= 88 && iz >= 9 && Math.abs(ix) <= 3) return;
     const key = `${ix},${iy},${iz}`;
     map.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
@@ -209,8 +210,8 @@ function generateScythebugVoxels(shades) {
   for (const side of [-1, 1]) {
     const isLeft = side < 0;
     const bone = isLeft ? 'shin.L' : 'shin.R';
-    const region = isLeft ? 'CALF_L' : 'CALF_R';
-    for (let y = 16; y <= 44; y++) {
+    const region = isLeft ? 'SHIN_L' : 'SHIN_R';
+    for (let y = 16; y <= 43; y++) {
       const cx = isLeft ? -12.0 : 11.0;
       const cz = y <= 28 ? -3.8 : (-3.8 + ((y - 28) / 16) * 4.6);
       const rxIn = y <= 22 ? 5.6 : (y <= 36 ? 7.0 : 6.6);

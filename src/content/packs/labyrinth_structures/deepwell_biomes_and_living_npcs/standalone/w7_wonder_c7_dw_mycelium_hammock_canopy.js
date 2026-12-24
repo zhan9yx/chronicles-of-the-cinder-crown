@@ -185,32 +185,69 @@ export function build(id = entryId, ctx = {}) {
     { y0: 66, sag: 6, zMin: 56, zMax: 84 },
   ];
   for (const hm of hammocks) {
+    const zMid = Math.round((hm.zMin + hm.zMax) * 0.5);
     for (let z = hm.zMin; z <= hm.zMax; z++) {
-      const tz = (z - (hm.zMin + hm.zMax) * 0.5) / ((hm.zMax - hm.zMin) * 0.5);
-      for (let x = CX - 28; x <= CX + 28; x++) {
-        const tx = (x - CX) / 28;
+      const tz = (z - zMid) / ((hm.zMax - hm.zMin) * 0.5);
+      for (let x = CX - 30; x <= CX + 30; x++) {
+        const tx = clamp((x - CX) / 30, -1, 1);
         const droop = Math.round((1 - tx * tx) * (1 - tz * tz * 0.45) * hm.sag);
         const y = hm.y0 - droop;
         const n = noise2(x * 0.25, z * 0.25, 4259);
         g.set(x, y, z, n > 0.45 ? myceliumWhite(x, y, z) : myceliumCream(x, y, z), 'silk');
-        if (n > 0.65) g.set(x, y - 1, z, myceliumCream(x, y - 1, z), 'silk');
+        if (n > 0.55 || Math.abs(x - CX) >= 24) g.set(x, y - 1, z, myceliumCream(x, y - 1, z), 'silk');
       }
     }
-    // Thick anchor mycelium cables
-    strand(g, [[CX - 32, hm.y0 + 2, hm.zMin], [CX, hm.y0 - hm.sag, (hm.zMin + hm.zMax) * 0.5], [CX + 32, hm.y0 + 2, hm.zMax]], myceliumWhite, 1.3, 'silk');
-    strand(g, [[CX - 32, hm.y0 + 2, hm.zMax], [CX, hm.y0 - hm.sag, (hm.zMin + hm.zMax) * 0.5], [CX + 32, hm.y0 + 2, hm.zMin]], myceliumCream, 1.1, 'silk');
+    // Thick anchor mycelium cables extending deep into the chasm walls and down to rock shelves
+    strand(g, [[CX - 42, hm.y0 + 3, hm.zMin], [CX - 28, hm.y0, hm.zMin + 2], [CX, hm.y0 - hm.sag, zMid], [CX + 28, hm.y0, hm.zMax - 2], [CX + 42, hm.y0 + 3, hm.zMax]], myceliumWhite, 1.5, 'silk');
+    strand(g, [[CX - 42, hm.y0 + 3, hm.zMax], [CX - 28, hm.y0, hm.zMax - 2], [CX, hm.y0 - hm.sag, zMid], [CX + 28, hm.y0, hm.zMin + 2], [CX + 42, hm.y0 + 3, hm.zMin]], myceliumCream, 1.4, 'silk');
+    // Sturdy vertical fungal buttress columns grounding the outer hammock edges
+    strand(g, [[CX - 30, 4, zMid], [CX - 29, Math.round(hm.y0 * 0.55), zMid], [CX - 28, hm.y0 - 1, zMid]], myceliumCream, 2.4, 'silk');
+    strand(g, [[CX + 30, 4, zMid], [CX + 29, Math.round(hm.y0 * 0.55), zMid], [CX + 28, hm.y0 - 1, zMid]], myceliumCream, 2.4, 'silk');
   }
 
-  // 3. Bioluminescent shelf mushrooms anchored along the chasm walls
+  // 3. Bioluminescent shelf mushrooms solidly anchored to chasm floor and walls via thick fungal stems & ribs
   const shelves = [
-    [CX - 26, 56, 48, 9, sporeGlow],
-    [CX + 26, 50, 72, 10, sporeGlow],
-    [CX - 28, 30, 70, 8, capAmber],
-    [CX + 28, 76, 48, 8.5, capAmber],
+    [CX - 26, 56, 48, 9, sporeGlow, -1],
+    [CX + 26, 50, 72, 10, sporeGlow, 1],
+    [CX - 28, 30, 70, 8, capAmber, -1],
+    [CX + 28, 76, 48, 8.5, capAmber, 1],
   ];
-  for (const [sx, sy, sz, sr, col] of shelves) {
-    g.ellipsoid(sx, sy, sz, sr, 2.2, sr * 0.85, col, 'emissive_rune');
-    g.ellipsoid(sx, sy - 1.5, sz, sr * 0.8, 1.2, sr * 0.65, myceliumCream, 'silk');
+  for (const [sx, sy, sz, sr, col, side] of shelves) {
+    const wallX = sx + side * 14;
+    const baseX = sx + side * 8;
+    // Main organic fungal stalk rising from grounded chasm rock/floor up to pad underside
+    strand(
+      g,
+      [
+        [baseX, 3, sz],
+        [sx + side * 5, Math.round(sy * 0.45), sz + side * 1.5],
+        [sx + side * 2, sy - 10, sz],
+        [sx, sy - 2, sz],
+      ],
+      myceliumCream,
+      2.8,
+      'silk'
+    );
+    // Thick lateral bracket root anchoring into the flanking chasm cliff wall
+    strand(
+      g,
+      [
+        [wallX, Math.max(8, sy - 14), sz],
+        [sx + side * 8, sy - 6, sz],
+        [sx + side * 2, sy - 2, sz],
+      ],
+      myceliumWhite,
+      2.4,
+      'silk'
+    );
+    // Radiating mycelial support ribs under the mushroom pad
+    strand(g, [[sx + side * 2, sy - 8, sz], [sx - side * (sr * 0.6), sy - 1.5, sz]], myceliumCream, 1.4, 'silk');
+    strand(g, [[sx + side * 2, sy - 8, sz], [sx, sy - 1.5, sz + sr * 0.55]], myceliumCream, 1.4, 'silk');
+    strand(g, [[sx + side * 2, sy - 8, sz], [sx, sy - 1.5, sz - sr * 0.55]], myceliumCream, 1.4, 'silk');
+
+    // Pad cap and soft underside gill cushion
+    g.ellipsoid(sx, sy, sz, sr, 2.4, sr * 0.85, col, 'emissive_rune');
+    g.ellipsoid(sx, sy - 1.6, sz, sr * 0.84, 1.5, sr * 0.7, myceliumCream, 'silk');
   }
 
   return finish(id, g, ctx, {

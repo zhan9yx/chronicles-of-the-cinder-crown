@@ -45,11 +45,11 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze(['neck']),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: SAFE_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -127,7 +127,7 @@ function softBox(val, p = 0.56) {
 function bodiceProfile(y) {
   if (y <= 98) {
     const flare = (98 - y) * 0.28;
-    return { rx: 19.8 + flare, rzF: 11.4 + flare * 0.5, rzB: 13.0 + flare * 0.6, bone: 'pelvis', reg: 'PELVIS' };
+    return { rx: 19.8 + flare, rzF: 11.4 + flare * 0.5, rzB: 13.0 + flare * 0.6, bone: 'spine', reg: 'ABDOMEN' };
   }
   if (y <= 115) {
     const f = (y - 99) / 16;
@@ -295,7 +295,7 @@ function craftVelvetSleeves(loom, v) {
         const px = Math.round(cx + softBox(Math.cos(a), 0.85) * rx);
         const pz = Math.round(cz + softBox(Math.sin(a), 0.85) * rz);
         if (y >= 118 && Math.abs(px + 0.5) < 21.5) continue;
-        if (y >= 137 && pz > -8 && pz < 5 && Math.abs(px + 0.5) < 26) continue;
+        if (y >= 137 && pz > -8 && pz <= 6 && Math.abs(px + 0.5) < 26) continue;
         const isBand = (y === 124 || y === 125);
         loom.plot(
           px,
@@ -357,7 +357,7 @@ function assembleMoondew(options) {
       layer: 3,
       occludesBodyRegions: [],
       wearableParts: loom.collect([
-        'pelvis', 'spine', 'chest',
+        'spine', 'chest',
         'shoulder.L', 'shoulder.R',
         'upperArm.L', 'upperArm.R',
         'forearm.L', 'forearm.R',

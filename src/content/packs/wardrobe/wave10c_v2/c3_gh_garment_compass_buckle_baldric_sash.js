@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   preserveMask: KEEP,
@@ -84,6 +84,7 @@ function sculptMaritimeBaldric(t) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (bone === 'pelvis' && iy <= 95 && iz >= 6 && Math.abs(ix) >= 6 && Math.abs(ix) <= 17) return;
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -191,8 +192,8 @@ function sculptMaritimeBaldric(t) {
 
   // 4) Compact right-rear brass-capped maritime chart tube / spyglass case
   for (let y = 83; y <= 98; y += 1) {
-    const bone = y >= 90 ? 'pelvis' : 'thigh.R';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const cap = y <= 85 || y >= 96;
     const tx = 19;
     const tz = -5;

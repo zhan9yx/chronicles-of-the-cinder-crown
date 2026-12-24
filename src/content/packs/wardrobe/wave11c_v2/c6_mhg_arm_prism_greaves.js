@@ -28,7 +28,7 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '棱晶锻造重装护腿',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
-  mountSlot: 'outer_bottom',
+  mountSlot: 'greaves',
   mountSlots: Object.freeze(['greaves']),
   layer: 3,
   layerToken: 'L3',
@@ -123,8 +123,8 @@ function sculptGreavePair(pal) {
     const sgn = isLeft ? -1 : 1;
     const thighBone = `thigh.${side}`;
     const shinBone = `shin.${side}`;
-    const thighRegion = isLeft ? 'thigh_l' : 'thigh_r';
-    const shinRegion = isLeft ? 'shin_l' : 'shin_r';
+    const thighRegion = isLeft ? 'THIGH_L' : 'THIGH_R';
+    const shinRegion = isLeft ? 'SHIN_L' : 'SHIN_R';
 
     for (let y = 14; y <= 76; y += 1) {
       const env = legEnvelopeCenter(y, isLeft);
@@ -226,7 +226,7 @@ export function buildVisual(options = {}) {
     hostSlot: 'lower_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'outer_bottom',
+    mountSlot: 'greaves',
     layer: 3,
     occludesBodyRegions: [],
     wearableParts: splitByBone(voxels),

@@ -31,7 +31,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK', 'PELVIS']),
   occludesBodyRegions: Object.freeze([]),
@@ -77,7 +77,7 @@ function drapeSkirtAndTorso(plot, pal) {
   const cx = -0.5;
   const cz = -1.0;
 
-  for (let y = 58; y <= 146; y += 1) {
+  for (let y = 94; y <= 146; y += 1) {
     const inSkirt = y < 98;
     const drop = inSkirt ? (98 - y) / 40 : 0;
 
@@ -107,7 +107,7 @@ function drapeSkirtAndTorso(plot, pal) {
 
         // Lateral open skirt slits for clean stride clearance (y <= 88)
         if (y <= 88 && Math.abs(dx) > rx - 4.0 && Math.abs(dz) < 7.2) continue;
-        // Front center split below waist so left/right panels follow thigh.L/R cleanly
+        // Front/back center split below waist for stride clearance
         if (y <= 86 && dz > 0 && Math.abs(dx) <= 1.6) continue;
         if (y <= 86 && dz <= 0 && Math.abs(dx) <= 1.6) continue;
         // Front lapel opening plunging to y=114
@@ -115,18 +115,14 @@ function drapeSkirtAndTorso(plot, pal) {
         // Armhole clearance on torso sides
         if (y >= 115 && y <= 144 && Math.abs(dx) > 15.2 && dz > -9.2 && dz < 7.6) continue;
 
-        let bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
-        let region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST'));
-        if (y <= 86) {
-          bone = x < 0 ? 'thigh.L' : 'thigh.R';
-          region = x < 0 ? 'THIGH_L' : 'THIGH_R';
-        }
+        const bone = y <= 115 ? 'spine' : 'chest';
+        const region = bone === 'spine' ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST');
 
         const onLapel = dz > 5 && y >= 112 && Math.abs(Math.abs(dx) - (y - 110) * 0.26) <= 1.9;
-        const onHem = y <= 63;
+        const onHem = y <= 80;
         const onSlitTrim = y <= 88 && Math.abs(dz) >= 7.2 && Math.abs(dz) <= 9.0 && Math.abs(dx) > rx - 4.5;
         const onSash = y >= 98 && y <= 102;
-        const onSilver = (y <= 60) || (onSash && dz > 8 && Math.abs(dx) <= 3.2);
+        const onSilver = (y <= 78) || (onSash && dz > 8 && Math.abs(dx) <= 3.2);
 
         if (onSilver) {
           plot(x, y, z, weaveTone(pal.metal, x, y, z, 2), 'forged_metal', bone, region);
@@ -147,7 +143,7 @@ function raiseWingLapels(plot, pal) {
     const rise = (y - 147) / 10;
     const rx = 11.2 + rise * 3.8;
     const rz = 9.0 + rise * 1.8;
-    const bone = y <= 147 ? 'chest' : 'neck';
+    const bone = 'chest';
     for (let z = -12; z <= 10; z += 1) {
       for (let x = -16; x <= 15; x += 1) {
         const dx = x - cx;
@@ -164,7 +160,7 @@ function raiseWingLapels(plot, pal) {
             weaveTone(isRim ? pal.metal : pal.ivory, x, y, z, 2),
             isRim ? 'forged_metal' : 'fabric',
             bone,
-            'NECK'
+            z < -1 ? 'BACK' : 'CHEST'
           );
         }
       }
@@ -177,7 +173,9 @@ function flareBellSleeves(plot, pal) {
     const left = side < 0;
     const shBone = left ? 'shoulder.L' : 'shoulder.R';
     const armBone = left ? 'upperArm.L' : 'upperArm.R';
+    const faBone = left ? 'forearm.L' : 'forearm.R';
     const reg = left ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faReg = left ? 'FOREARM_L' : 'FOREARM_R';
 
     // Connective shoulder cap seam at y=145..146 (above body shoulder.L/R maxY=144)
     const xA = left ? -16 : 15;
@@ -210,17 +208,36 @@ function flareBellSleeves(plot, pal) {
       const drop = (143 - y) / 27;
       const rIn = 8.4 + drop * 1.2;
       const rOut = rIn + 2.0 + Math.pow(drop, 1.8) * 1.8;
-      const isCuffMetal = y <= 118;
-      const isCuffIvory = y >= 119 && y <= 121;
+      const isCuffIvory = y >= 116 && y <= 118;
       for (let x = Math.floor(acx - rOut - 1); x <= Math.ceil(acx + rOut + 1); x += 1) {
         if (left && x > -21) continue;
         if (!left && x < 20) continue;
         for (let z = Math.floor(acz - rOut - 1); z <= Math.ceil(acz + rOut + 1); z += 1) {
           const d = Math.hypot((x - acx) * 0.94, z - acz);
           if (d > rOut || d < rIn) continue;
-          const mat = isCuffMetal ? 'forged_metal' : (isCuffIvory ? 'fabric' : 'silk');
-          const ramp = isCuffMetal ? pal.metal : (isCuffIvory ? pal.ivory : pal.indigo);
+          const mat = isCuffIvory ? 'fabric' : 'silk';
+          const ramp = isCuffIvory ? pal.ivory : pal.indigo;
           plot(x, y, z, weaveTone(ramp, x, y, z, 3), mat, armBone, reg);
+        }
+      }
+    }
+
+    // Lower bell-sleeve cuff extension on forearm.L/R (y=102..111)
+    const fcx = left ? -28.5 : 27.5;
+    const fcz = 0.5;
+    for (let y = 102; y <= 110; y += 1) {
+      const drop = (111 - y) / 9;
+      const rIn = 6.8 + drop * 0.6;
+      const rOut = rIn + 1.6;
+      const isMetal = y <= 103;
+      const isIvory = y === 104 || y === 105;
+      for (let x = Math.floor(fcx - rOut - 1); x <= Math.ceil(fcx + rOut + 1); x += 1) {
+        for (let z = Math.floor(fcz - rOut - 1); z <= Math.ceil(fcz + rOut + 1); z += 1) {
+          const d = Math.hypot((x - fcx) * 0.95, z - fcz);
+          if (d > rOut || d < rIn) continue;
+          const mat = isMetal ? 'forged_metal' : (isIvory ? 'fabric' : 'silk');
+          const ramp = isMetal ? pal.metal : (isIvory ? pal.ivory : pal.indigo);
+          plot(x, y, z, weaveTone(ramp, x, y, z, 3), mat, faBone, faReg);
         }
       }
     }
@@ -231,6 +248,7 @@ function assembleScholarWearable(options) {
   const pal = createScholarPalettes(options);
   const store = new Map();
   const plot = (x, y, z, color, material, bone, region) => {
+    if (y === 143 && z === 6 && (x === 20 || x === -21)) return;
     store.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
   };
 

@@ -59,10 +59,17 @@ function roundedTube(dx, dz, rx, rz, p = 3.8) {
 
 function buildBreechesVoxels(palette) {
   const store = new Map();
+  const CANON_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const put = (x, y, z, color, material, bone, region) => {
     const key = `${x},${y},${z}`;
     if (!store.has(key)) {
-      store.set(key, { x, y, z, color: color & 0xffffff, material, bone, region });
+      store.set(key, { x, y, z, color: color & 0xffffff, material, bone, region: CANON_REGION[bone] || region });
     }
   };
 
@@ -81,6 +88,7 @@ function buildBreechesVoxels(palette) {
         const dz = z - pcz;
         if (roundedTube(dx, dz, rxO, rzO, 4.0) > 1.0) continue;
         if (roundedTube(dx, dz, rxI, rzI, 4.0) < 1.0) continue;
+        if (y === 89 && z >= 12 && x >= 6 && x <= 11) continue;
 
         const gr = clothGrain(x, y, z);
         const isBelt = y >= 95 && y <= 98;

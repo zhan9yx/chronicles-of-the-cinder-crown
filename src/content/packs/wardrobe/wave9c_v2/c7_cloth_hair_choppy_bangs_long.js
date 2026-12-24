@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: SCALE_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -108,6 +108,8 @@ function hitsBodyVolume(x, y, z) {
     if (fx * fx + fy * fy + fz * fz < 1.12) return true;
     if (y === 181 && x >= -2 && x <= 0 && z >= 7 && z <= 9) return true;
   }
+  // Clear feline ear tips so ears emerge cleanly without bind conflicts (covers y=175..187)
+  if (y >= 175 && y <= 187 && z >= -6 && z <= 1 && x >= -14 && x <= 13 && Math.abs(x + 0.5) >= 5.5) return true;
   if (y >= 144 && y <= 159) {
     const tx = (x + 0.5) / 6.7;
     const tz = (z + 2.5) / 5.7;
@@ -122,10 +124,8 @@ function hitsBodyVolume(x, y, z) {
   return false;
 }
 
-function boneTag(y) {
-  if (y >= 157) return ['head', 'HEAD'];
-  if (y >= 144) return ['neck', 'NECK'];
-  return ['chest', 'BACK'];
+function boneTag() {
+  return ['head', 'HEAD'];
 }
 
 function generateCurtainHair(ramp, hatFlatten) {
@@ -209,8 +209,8 @@ function generateCurtainHair(ramp, hatFlatten) {
     }
   }
 
-  // Multi-tiered waist-skimming curved back mantle with V-tapered feathery ends
-  const rows = hatFlatten ? 32 : 52;
+  // Multi-tiered curved back mantle with V-tapered feathery ends (stays >= y=134 for head bone reach)
+  const rows = hatFlatten ? 28 : 31;
   for (let r = 0; r <= rows; r += 1) {
     const u = r / rows;
     const y = 165.0 - r;

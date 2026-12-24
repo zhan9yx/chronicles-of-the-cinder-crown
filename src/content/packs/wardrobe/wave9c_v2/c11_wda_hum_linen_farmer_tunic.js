@@ -43,9 +43,10 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
+    'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R']),
@@ -98,15 +99,18 @@ function buildWearableData(options = {}) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0) return;
+    if (iy < 94) return;
+    if (bone.startsWith('upperArm.') && iy >= 136 && Math.abs(ix) <= 23) return;
+    const outBone = bone === 'pelvis' ? 'spine' : bone;
+    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
     voxels.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
       z: iz,
       color: color & 0xffffff,
       material,
-      bone,
-      region,
+      bone: outBone,
+      region: outRegion,
     });
   };
 
@@ -184,8 +188,8 @@ function buildWearableData(options = {}) {
         if (qO > 1.0 || qI < 1.0) continue;
 
         if (y >= 145 && Math.abs(dx) < 7.6 && Math.abs(dz) < 6.8) continue;
-        if (y >= 116 && y <= 144 && Math.abs(dx) >= 17.5 && z >= -9 && z <= 6) continue;
-        if (y >= 143 && y <= 144 && Math.abs(dx) >= 15.0 && z >= -7 && z <= 3) continue;
+        if (y >= 116 && y <= 144 && Math.abs(dx) >= 16.5 && z >= -11 && z <= 8) continue;
+        if (y >= 142 && y <= 145 && Math.abs(dx) >= 14.5 && z >= -8 && z <= 4) continue;
 
         const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
 
@@ -218,12 +222,12 @@ function buildWearableData(options = {}) {
     const upBone = left ? 'upperArm.L' : 'upperArm.R';
     const reg = left ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
 
-    for (let y = 144; y <= 146; y += 1) {
+    for (let y = 145; y <= 146; y += 1) {
       for (let z = -6; z <= 3; z += 1) {
         const xStart = left ? -22 : 16;
         const xEnd = left ? -17 : 21;
         for (let x = xStart; x <= xEnd; x += 1) {
-          if (y === 144 && Math.abs(x) < 20.5) continue;
+          if (y <= 145 && Math.abs(x) < 20.5) continue;
           record(x, y, z, blockTone(dyes.raw.yoke, x, y, z, 2, 0.08), 'fabric', shBone, reg);
         }
       }
@@ -246,6 +250,27 @@ function buildWearableData(options = {}) {
         if (y >= 136 && Math.abs(px) < 21 && pz >= -8 && pz <= 5) continue;
         const base = isRoll ? dyes.raw.yoke : dyes.raw.linen;
         record(px, y, pz, blockTone(base, px, y, pz, 2, 0.09), isRoll ? 'silk' : 'fabric', upBone, reg);
+      }
+    }
+  }
+
+  // Matching rolled linen forearm wraps (forearm.L / forearm.R, y=102..109)
+  for (const sgn of [-1, 1]) {
+    const left = sgn < 0;
+    const fBone = left ? 'forearm.L' : 'forearm.R';
+    const fReg = left ? 'FOREARM_L' : 'FOREARM_R';
+    const cxF = left ? -29.0 : 28.0;
+    for (let y = 102; y <= 109; y += 1) {
+      const isCord = y === 103 || y === 108;
+      for (let z = -7; z <= 8; z += 1) {
+        for (let x = Math.floor(cxF - 7); x <= Math.ceil(cxF + 7); x += 1) {
+          const dx = Math.abs(x - cxF);
+          const dz = Math.abs(z - 0.5);
+          const d = Math.max(dx / 5.5, dz / 5.8);
+          if (d < 1.0 || d > 1.22) continue;
+          const col = isCord ? blockTone(dyes.raw.cord, x, y, z, 2, 0.09) : blockTone(dyes.raw.linen, x, y, z, 2, 0.09);
+          record(x, y, z, col, isCord ? 'silk' : 'fabric', fBone, fReg);
+        }
       }
     }
   }

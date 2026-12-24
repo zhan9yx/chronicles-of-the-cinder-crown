@@ -128,6 +128,7 @@ function buildDoubletVoxels(c) {
     torsoBoxRing(y, 'chest', (dz) => (dz < -1 ? 'BACK' : 'CHEST'), (x, yy, z, dx, dz, bone, reg) => {
       if (yy >= 143 && Math.abs(dx) < 7.0 && dz > -7.5 && dz < 4.0) return;
       if (yy >= 123 && yy <= 144 && Math.abs(dx) >= 16.5 && z >= -9 && z <= 6) return;
+      if (x === 19 && (yy === 131 || yy === 132) && z === -10) return;
 
       const baldricDist = Math.abs((yy - 130) - dx * 0.92);
       const isGorget = yy >= 143 && z > -10;
@@ -175,15 +176,15 @@ function buildDoubletVoxels(c) {
     });
   }
 
-  // PELVIS fauld skirt (y=89..98) with brass-riveted trim hem
-  for (let y = 89; y <= 98; y += 1) {
-    torsoBoxRing(y, 'pelvis', () => 'PELVIS', (x, yy, z, dx, dz, bone, reg) => {
-      const isTrim = yy === 89;
-      const isSidePlate = Math.abs(dx) > 12.5 && yy >= 91 && yy <= 96;
+  // Lower fauld skirt (y=93..98, bound to spine/ABDOMEN for armor_chest mountSlot)
+  for (let y = 93; y <= 98; y += 1) {
+    torsoBoxRing(y, 'spine', () => 'ABDOMEN', (x, yy, z, dx, dz, bone, reg) => {
+      const isTrim = yy === 93;
+      const isSidePlate = Math.abs(dx) > 12.5 && yy >= 94 && yy <= 97;
       if (isTrim) {
         plot(x, yy, z, (x % 3 === 0) ? c.brass : c.iron, (x % 3 === 0) ? 'brass' : 'iron', bone, reg);
       } else if (isSidePlate) {
-        plot(x, yy, z, yy === 96 ? c.steelHi : c.steelDk, 'forged_metal', bone, reg);
+        plot(x, yy, z, yy === 97 ? c.steelHi : c.steelDk, 'forged_metal', bone, reg);
       } else {
         plot(x, yy, z, dz < 0 ? c.quiltDk : c.cuirassDk, 'fabric', bone, reg);
       }
@@ -212,7 +213,8 @@ function buildDoubletVoxels(c) {
           if (!onShell) continue;
           if (isLeft && x === xMax && y < 145) continue;
           if (!isLeft && x === xMin && y < 145) continue;
-          if (!isLeft && x === 18 && y === 143 && z === 6) continue;
+          if (!isLeft && x <= 20 && y <= 143 && z === 6) continue;
+          if (!isLeft && x >= 26 && y === 144 && z >= -4 && z <= 2) continue;
           if (isLeft) {
             const isRim = y === 145 || y === 140;
             const isRivet = y === 142 && ((z + 8) % 4 === 0);
@@ -240,6 +242,8 @@ function buildDoubletVoxels(c) {
           if (x !== xMin && x !== xMax && z !== zMin && z !== zMax) continue;
           if (y >= 112 && isLeft && x === xMax && z > zMin && z < zMax) continue;
           if (y >= 112 && !isLeft && x === xMin && z > zMin && z < zMax) continue;
+          if (!isLeft && y >= 138 && x <= 21 && z >= 5) continue;
+          if (!isLeft && y === 112 && z >= 4) continue;
 
           if (isLame && (x === xMin || z === zMin || z === zMax)) {
             const lameSeam = y === 134 || y === 129;

@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   expectedConnectedComponents: 1,
-  requiredBones: Object.freeze(['spine', 'pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   preserveMask: KEEP,
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js',
 });
@@ -93,15 +93,22 @@ function assembleWaderVoxels(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    const b = bone === 'spine' ? 'pelvis' : bone;
+    const canonicalRegion = b === 'pelvis' ? 'PELVIS'
+      : b === 'thigh.L' ? 'THIGH_L'
+      : b === 'thigh.R' ? 'THIGH_R'
+      : b === 'shin.L' ? 'SHIN_L'
+      : b === 'shin.R' ? 'SHIN_R'
+      : region;
+    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: b, region: canonicalRegion });
   };
 
   // High-waist pelvis shell (y=88..98) clearing body pelvis [-17,16] x [-10,8]
   for (let y = 88; y <= 98; y += 1) {
     const beltBand = y >= 95 && y <= 97;
-    const lowClear = y <= 92 ? (93 - y) * 1.05 : 0;
-    const innerRx = 18.8 + lowClear * 0.4;
-    const innerRz = 11.4 + lowClear;
+    const lowClear = y <= 94 ? (95 - y) * 1.4 : 0;
+    const innerRx = 19.2 + lowClear * 0.45;
+    const innerRz = 11.8 + lowClear;
     const wall = 2.0;
     const rx = innerRx + wall;
     const rz = innerRz + wall;
@@ -193,6 +200,7 @@ function assembleWaderVoxels(opts) {
           if (y >= 86 && Math.abs(x + 0.5) < 17.5 && z >= -11 && z <= 9) {
             if (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0) continue;
           }
+          if (y >= 83 && z >= 5 && z <= 9 && Math.abs(x + 0.5) <= 2.5) continue;
           const dx = x - cx;
           const dz = z - cz;
           const qo = (dx / rx) ** 2 + (dz / rz) ** 2;

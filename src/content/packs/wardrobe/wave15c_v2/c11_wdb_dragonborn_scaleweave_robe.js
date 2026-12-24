@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'neck',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
@@ -92,10 +92,10 @@ function dragonbornDyeSet(opts) {
 function robeEnvelope(y) {
   if (y < 96) {
     const t = (96 - y) / 14;
-    return { rx: 19.8 + t * 3.0, rz: 12.6 + t * 4.8, cz: -1.0, bone: 'pelvis', p: 2.6 };
+    return { rx: 19.8 + t * 3.0, rz: 12.6 + t * 4.8, cz: -1.0, bone: 'spine', p: 2.6 };
   }
   if (y <= 102) {
-    return { rx: 19.6, rz: 12.4, cz: -1.0, bone: y <= 98 ? 'pelvis' : 'spine', p: 2.6 };
+    return { rx: 19.6, rz: 12.4, cz: -1.0, bone: 'spine', p: 2.6 };
   }
   if (y <= 115) {
     const t = (y - 103) / 12;
@@ -113,7 +113,7 @@ function robeEnvelope(y) {
     const t = (y - 145) / 2;
     return { rx: 16.0 - t * 2.5, rz: 9.8 - t * 1.2, cz: -2.0, bone: 'chest', p: 2.5 };
   }
-  return { rx: 10.2, rz: 8.4, cz: -2.0, bone: 'neck', p: 2.5 };
+  return { rx: 10.2, rz: 8.4, cz: -2.0, bone: 'chest', p: 2.5 };
 }
 
 function generateRobe(options = {}) {
@@ -138,8 +138,8 @@ function generateRobe(options = {}) {
 
   const cx = -0.5;
 
-  // Hollow ceremonial dragonborn torso + flared lower robe + standing collar (y=82..154)
-  for (let y = 82; y <= 154; y += 1) {
+  // Hollow ceremonial dragonborn torso + flared lower edge + standing collar (y=95..154)
+  for (let y = 95; y <= 154; y += 1) {
     const { rx, rz, cz, bone, p } = robeEnvelope(y);
     const isCollar = y >= 148;
     const isObi = y >= 97 && y <= 102;
@@ -187,7 +187,7 @@ function generateRobe(options = {}) {
     const upReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const foReg = isL ? 'FOREARM_L' : 'FOREARM_R';
 
-    for (let y = 144; y <= 146; y += 1) {
+    for (let y = 145; y <= 146; y += 1) {
       for (let z = -6; z <= 3; z += 1) {
         const xStart = isL ? -22 : 16;
         const xEnd = isL ? -17 : 21;
@@ -227,7 +227,7 @@ function generateRobe(options = {}) {
         const px = Math.round(sx + Math.sign(c) * Math.pow(Math.abs(c), 0.78) * rx);
         const pz = Math.round(sz + Math.sign(s) * Math.pow(Math.abs(s), 0.78) * rz);
         if (y >= 116 && Math.abs(px) < 20) continue;
-        if (y >= 136 && Math.abs(px) < 21 && pz >= -8 && pz <= 5) continue;
+        if (y >= 136 && Math.abs(px) < 23 && pz >= -8 && pz <= 6) continue;
         const useScale = isScaleBand && (a % 6 < 3);
         const base = isCuff ? pal.raw.goldTrim : (useScale ? pal.raw.obsidianScale : pal.raw.crimson);
         const mat = isCuff ? 'brass' : (useScale ? 'scale' : 'silk');

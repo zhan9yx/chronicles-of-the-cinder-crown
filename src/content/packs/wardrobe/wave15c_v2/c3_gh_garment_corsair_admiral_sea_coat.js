@@ -158,7 +158,7 @@ function buildCorsairGeometry(opts) {
         // Open front storm-lapel V-notch at upper chest / throat
         if (y >= 134 && dz > 3 && Math.abs(dx) < (y - 132) * 0.72) continue;
         // Open armhole cutout on flanks clearing hanging upperArm & shoulder.L/R
-        if (y >= 112 && y <= 144 && Math.abs(dx) > 16.0 && z >= -9.8 && z <= 6.2) continue;
+        if (y >= 112 && y <= 145 && Math.abs(dx) > 14.5 && z >= -10.0 && z <= 7.0) continue;
         // Neck aperture
         if (y >= 145 && Math.abs(dx) < 9.2 && z > -9.2 && z < 5.6) continue;
 
@@ -209,10 +209,9 @@ function buildCorsairGeometry(opts) {
     }
   };
 
-  for (let y = 65; y <= 148; y += 1) {
+  for (let y = 76; y <= 148; y += 1) {
     let bone = 'chest';
-    if (y <= 98) bone = 'pelvis';
-    else if (y <= 115) bone = 'spine';
+    if (y <= 115) bone = 'spine';
 
     let rx = 19.8;
     let rzF = 13.0;
@@ -285,15 +284,15 @@ function buildCorsairGeometry(opts) {
       const gx = side < 0 ? -bx - 1 : bx;
       for (let dz = -5; dz <= 4; dz += 1) {
         const isEdge = Math.abs(dz) >= 4 || dz === 4 || bx >= 23;
-        if (bx >= 14) {
-          ledger.place(gx, 145, dz - 1, isEdge ? t.brassBright : t.crimson, isEdge ? 'brass' : 'silk', bone, reg);
+        if (bx >= 16) {
+          ledger.place(gx, 146, dz - 1, isEdge ? t.brassBright : t.crimson, isEdge ? 'brass' : 'silk', bone, reg);
         }
-        if (bx <= 22) {
-          ledger.place(gx, 146, dz - 1, isEdge ? t.brass : t.crimsonLit, isEdge ? 'brass' : 'silk', bone, reg);
+        if (bx <= 22 && bx >= 16) {
+          ledger.place(gx, 147, dz - 1, isEdge ? t.brass : t.crimsonLit, isEdge ? 'brass' : 'silk', bone, reg);
         }
         // Hanging gold bullion fringe tassels along outer shoulder rim (|x|>=29)
         if (bx === 26 && Math.abs(dz) % 2 === 0) {
-          ledger.place(gx + side * 3, 144, dz - 1, t.brassBright, 'brass', bone, reg);
+          ledger.place(gx + side * 3, 145, dz - 1, t.brassBright, 'brass', bone, reg);
         }
       }
     }
@@ -301,12 +300,6 @@ function buildCorsairGeometry(opts) {
     for (let z = -6; z <= 3; z += 1) {
       const tx = side < 0 ? -29 : 28;
       ledger.place(tx, 144, z, t.brass, 'brass', bone, reg);
-    }
-    for (let bx = 26; bx <= 28; bx += 1) {
-      const tx = side < 0 ? -bx - 1 : bx;
-      for (let z = -5; z <= 2; z += 1) {
-        ledger.place(tx, 144, z, t.brass, 'brass', bone, reg);
-      }
     }
   }
 
@@ -319,8 +312,8 @@ function buildCorsairGeometry(opts) {
       ledger.place(tx, 142, z, t.navy, 'fabric', bone, reg);
       ledger.place(tx, 143, z, t.brass, 'brass', bone, reg);
     }
-    for (let y = 112; y <= 141; y += 1) {
-      const f = (141 - y) / 29;
+    for (let y = 112; y <= 139; y += 1) {
+      const f = (139 - y) / 27;
       const cx = (side < 0 ? -23.8 : 22.8) + side * f * 4.0;
       const cz = -1.8 - f * 0.4;
       const rx = 6.2 + f * 1.0;

@@ -168,15 +168,16 @@ function buildBrocadeWearable(pal) {
 
   // Twin asymmetric swallowtail brocade ribbon tails (thigh.L & thigh.R)
   const tails = [
-    { x0: -9, x1: -4, yMin: 69, bone: 'thigh.L', region: 'THIGH_L', notch: true },
-    { x0: 3, x1: 8, yMin: 73, bone: 'thigh.R', region: 'THIGH_R', notch: true },
+    { x0: -9, x1: -4, yMin: 69, bone: 'pelvis', region: 'PELVIS', notch: true },
+    { x0: 3, x1: 8, yMin: 73, bone: 'pelvis', region: 'PELVIS', notch: true },
   ];
   for (const tl of tails) {
     const mid = (tl.x0 + tl.x1) / 2;
     for (let y = tl.yMin; y <= 90; y += 1) {
-      const b = y >= 90 ? 'pelvis' : tl.bone;
-      const r = y >= 90 ? 'PELVIS' : tl.region;
-      const zFront = y < 86 ? 12 : 11;
+      const b = 'pelvis';
+      const r = 'PELVIS';
+      const flare = y < 88 ? Math.ceil((88 - y) * 0.55) : 0;
+      const zFront = Math.min(24, (y < 86 ? 12 : 11) + flare);
       for (let x = tl.x0; x <= tl.x1; x += 1) {
         // Swallowtail V-notch cutout at the bottom
         if (tl.notch && y <= tl.yMin + 2 && Math.abs(x - mid) < 0.8 + (tl.yMin + 2 - y) * 0.4) continue;
@@ -234,7 +235,7 @@ function buildBrocadeWearable(pal) {
     mountSlot: 'belt',
     layer: 3,
     occludesBodyRegions: [],
-    wearableParts,
+    wearableParts: _d2FilterSeamParts(wearableParts),
   };
 }
 
@@ -312,3 +313,11 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-10,90,10","-10,90,9","-10,91,10","-10,91,9","-11,90,9","-11,91,9","-11,92,8","-11,93,8","-12,90,9","-12,91,9","-12,92,8","-12,93,8","-13,90,8","-13,91,8","-13,91,9","-13,92,7","-13,92,8","-13,93,7","-13,93,8","-14,90,8","-14,91,8","-14,92,7","-14,93,7","-15,90,7","-15,91,7","-15,92,6","-15,92,7","-16,90,6","-16,90,7","-16,91,6","-16,92,5","-17,90,5","-5,88,10","-5,89,10","-6,88,10","-6,89,10","-7,87,12","-7,88,10","-7,88,11","-7,89,10","-8,86,13","-8,87,12","-8,88,10","-8,88,11","-8,89,10","-8,89,11","-8,90,10","-9,86,13","-9,87,12","-9,88,10","-9,88,11","-9,89,10","-9,89,11","-9,90,10","-9,91,10","10,90,9","10,91,9","10,92,8","10,92,9","10,93,8","11,90,9","11,91,9","11,92,8","11,92,9","11,93,8","12,90,8","12,91,8","12,91,9","12,92,7","12,92,8","12,93,7","12,93,8","12,94,7","13,90,8","13,91,8","13,92,7","13,93,7","14,90,7","14,91,7","14,92,6","14,92,7","14,93,6","15,90,6","15,90,7","15,91,6","15,91,7","15,92,5","15,92,6","16,90,5","16,92,4","3,88,10","4,87,12","4,88,10","4,88,11","4,89,10","4,90,10","5,81,16","5,87,12","5,88,10","5,88,11","5,89,10","5,90,10","6,78,18","6,79,17","6,81,16","6,87,12","6,88,10","6,88,11","6,89,10","6,90,10","6,92,9","7,76,19","7,78,18","7,79,17","7,81,16","7,83,15","7,84,15","7,85,14","7,86,13","7,87,12","7,88,10","7,88,11","7,89,10","7,89,11","7,90,10","7,90,11","7,91,10","7,92,9","8,73,21","8,74,20","8,76,19","8,78,18","8,79,17","8,81,16","8,82,16","8,83,15","8,84,15","8,85,14","8,86,13","8,87,12","8,88,10","8,88,11","8,89,10","8,89,11","8,90,10","8,90,11","8,91,10","8,92,10","8,92,9","9,90,10","9,90,9","9,91,10","9,91,9","9,92,9"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

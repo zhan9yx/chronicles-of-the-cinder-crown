@@ -106,7 +106,7 @@ function buildShawlCloud(hues) {
           x, y, z,
           mixShade(trim ? hues.brass : hues.cream, x, y, z, 2),
           trim ? 'brass' : 'silk',
-          'NECK',
+          z >= 0 ? 'CHEST' : 'BACK',
           false,
         );
       }

@@ -63,7 +63,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'forged_metal',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -114,12 +114,20 @@ function forgeArmor(opts = {}) {
   const store = new Map();
   const add = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+    if (iy < 93) return;
+    if (bone.startsWith('upperArm.') && iy >= 134 && Math.abs(ix) <= 23) return;
+    const outBone = bone === 'pelvis' ? 'spine' : bone;
+    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
     const key = `${ix},${iy},${iz}`;
-    if (!store.has(key)) store.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (!store.has(key)) store.set(key, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
   const set = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (iy < 93) return;
+    if (bone.startsWith('upperArm.') && iy >= 134 && Math.abs(ix) <= 23) return;
+    const outBone = bone === 'pelvis' ? 'spine' : bone;
+    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
   // 1. Obsidian cuirass + brass lion-head chest relief + magma fissures + split hip tassets
@@ -246,7 +254,7 @@ function forgeArmor(opts = {}) {
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 112; y <= 138; y += 1) {
+    for (let y = 113; y <= 138; y += 1) {
       const ref = armL[y];
       if (!ref) continue;
       const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
@@ -263,7 +271,7 @@ function forgeArmor(opts = {}) {
           const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
           const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
           if (qo > 1.0 || qi < 1.0) continue;
-          const isTrim = y === 112 || y === 120 || y === 128 || y === 136;
+          const isTrim = y === 113 || y === 120 || y === 128 || y === 136;
           add(x, y, z, isTrim ? p.brass : p.obs, isTrim ? 'brass' : 'forged_metal', bone, region);
         }
       }

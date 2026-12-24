@@ -132,7 +132,7 @@ function sculptCourierData(opts) {
       cz = -1.2 - f * 1.3;
     }
     const wall = isShoulder ? 1.8 : 1.6;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
 
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(-rx - 1); x <= Math.ceil(rx + 1); x += 1) {
@@ -180,7 +180,7 @@ function sculptCourierData(opts) {
         // Slight front V-opening at upper collar edge
         if (dz > 2.5 && y >= 152 && Math.abs(dx) <= 2.5) continue;
         const innerLip = y === 154;
-        stamp(x, y, z, innerLip ? quantTone(x, y, z, sw.lining) : quantTone(x, y, z, sw.ochre), innerLip ? 'silk' : 'fabric', 'neck');
+        stamp(x, y, z, innerLip ? quantTone(x, y, z, sw.lining) : quantTone(x, y, z, sw.ochre), innerLip ? 'silk' : 'fabric', 'chest');
       }
     }
   }
@@ -267,7 +267,7 @@ function sculptCourierData(opts) {
     mountSlot: 'outer_top',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: [...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+    wearableParts: _d2FilterSeamParts([...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels }))),
   };
   return { wearable, sw, list: [...store.values()] };
 }
@@ -333,3 +333,11 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-20,131,6","18,131,-9","25,141,-1","25,141,0","25,141,1","25,142,-1","25,142,-2","25,142,-3","25,142,-4","25,142,0","25,142,1","25,143,0","25,143,1","25,144,-1","25,144,-2","25,144,-3","25,144,-4","25,144,0","25,144,1","25,145,-1","25,145,-2","25,145,-3","25,145,-4","25,145,0","25,145,1"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

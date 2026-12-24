@@ -19,8 +19,10 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ASSET_ID = 'hero_head_standard';
 export const PACK_ID = 'pack_fauna_hero_avatar_exemplars';
-export const VOXEL_SIZE = 0.018;
+const SOURCE_VOXEL_SIZE = 0.018;
+export const VOXEL_SIZE = 0.01;
 const VOXEL_SIZE_METERS = VOXEL_SIZE;
+const VOXEL_RESCALE = SOURCE_VOXEL_SIZE / VOXEL_SIZE;
 
 export const FACIAL_EXPRESSIONS = Object.freeze([
   'neutral',
@@ -49,7 +51,7 @@ export const eyeSockets = Object.freeze([
     }),
     center: Object.freeze([-0.063, 0.162, 0.171]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
+    voxelSize: 0.01,
     pupilShape: 'Round',
     irisHex: '#3e6f9e',
     eyelidHex: '#c9926f',
@@ -64,7 +66,7 @@ export const eyeSockets = Object.freeze([
     }),
     center: Object.freeze([0.081, 0.162, 0.171]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
+    voxelSize: 0.01,
     pupilShape: 'Round',
     irisHex: '#3e6f9e',
     eyelidHex: '#c9926f',
@@ -212,12 +214,53 @@ function normalizeExpression(expr) {
  * WORLD-LATTICE BONE SCULPTING HELPER (SUPPORTS SEMANTIC matKey)
  * ========================================================================== */
 
+function upsampleVoxelGrid(src, dst) {
+  const sx = src.dimX;
+  const sy = src.dimY;
+  const sz = src.dimZ;
+  const dx = dst.dimX;
+  const dy = dst.dimY;
+  const dz = dst.dimZ;
+  const invX = sx / dx;
+  const invY = sy / dy;
+  const invZ = sz / dz;
+  const srcStrideY = src._strideY;
+  const dstStrideY = dst._strideY;
+  const srcMat = src.materials || src.mats;
+  const dstMat = dst.materials || dst.mats;
+  for (let y = 0; y < dy; y += 1) {
+    const sy0 = Math.min(sy - 1, Math.floor((y + 0.5) * invY));
+    for (let z = 0; z < dz; z += 1) {
+      const sz0 = Math.min(sz - 1, Math.floor((z + 0.5) * invZ));
+      const sBase = sy0 * srcStrideY + sz0 * sx;
+      const dBase = y * dstStrideY + z * dx;
+      for (let x = 0; x < dx; x += 1) {
+        const sx0 = Math.min(sx - 1, Math.floor((x + 0.5) * invX));
+        const col = src.cells[sBase + sx0];
+        if (!col) continue;
+        dst.cells[dBase + x] = col;
+        if (srcMat && dstMat) dstMat[dBase + x] = srcMat[sBase + sx0];
+      }
+    }
+  }
+}
+
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
   return function part(name, parent, pivot, lo, hi, drawFn) {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
-    const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
-    boneFn(name, parent, pivot, dims, anchor, (g) => {
+    const scaledPivot = pivot.map((v) => Math.round(v * VOXEL_RESCALE));
+    const scaledDims = dims.map((v) => Math.max(1, Math.round(v * VOXEL_RESCALE)));
+    const scaledAnchor = [
+      Math.round((pivot[0] - lo[0]) * VOXEL_RESCALE),
+      Math.round((pivot[1] - lo[1]) * VOXEL_RESCALE),
+      Math.round((pivot[2] - lo[2]) * VOXEL_RESCALE),
+    ];
+    boneFn(name, parent, scaledPivot, scaledDims, scaledAnchor, (dst) => {
+      const g = new dst.constructor(dims[0], dims[1], dims[2], {
+        voxelSizeMeters: SOURCE_VOXEL_SIZE,
+        materialKeys: dst.materialKeys,
+      });
       const [ox, oy, oz] = lo;
       const set = (x, y, z, col, matKey = 1) => {
         const lx = Math.round(x) - ox;
@@ -270,6 +313,7 @@ function makeBoneSculptor(boneFn) {
 
       drawFn({ g, set, box, clear, ellipsoid });
       g.pruneFloatingVoxels({ policy: 'largest_component' });
+      upsampleVoxelGrid(g, dst);
     });
   };
 }

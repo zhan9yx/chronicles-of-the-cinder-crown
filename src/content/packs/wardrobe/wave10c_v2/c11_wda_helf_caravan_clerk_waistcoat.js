@@ -89,7 +89,7 @@ class WaistcoatCanvas {
     const cz = -1.0;
     const inCollar = y >= 146;
     const inTail = y <= 96;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : (y <= 146 ? 'chest' : 'neck'));
+    const bone = y <= 115 ? 'spine' : 'chest';
 
     let rx = 18.4;
     let rz = 11.4;
@@ -119,7 +119,8 @@ class WaistcoatCanvas {
         if (inCollar && dz > 1.5 && Math.abs(dx) < 3.6) continue;
         // Sleeveless curved armholes clear of shoulder and upperArm in all poses
         if (!inCollar && y >= 115 && y <= 144 && Math.abs(dx) > 15.2 && dz > -9.2 && dz < 7.6) continue;
-        // Scalloped split front waist tails
+        // Scalloped split front waist tails clear of thighs in step/stride
+        if (y <= 95 && z > -2) continue;
         if (inTail && dz > 3.5 && Math.abs(dx) < (97 - y) * 1.15) continue;
 
         const onPlacket = dz > 5 && y >= 99 && y <= 145 && Math.abs(dx - (y - 122) * 0.36) <= 1.5;
@@ -127,7 +128,7 @@ class WaistcoatCanvas {
         const onRearSeam = dz < -6 && Math.abs(dx) <= 1.0 && y <= 143;
         const onTrim = inCollar || onPlacket || onRearSeam || y <= 89;
 
-        const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (bone === 'neck' ? 'NECK' : (z < -1 ? 'BACK' : 'CHEST')));
+        const region = bone === 'spine' ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST');
         if (onClasp) {
           this.write(x, y, z, palette.sample('metal', x, y, z), 'forged_metal', bone, region);
         } else if (onTrim) {
@@ -164,6 +165,47 @@ class WaistcoatCanvas {
           'spine',
           'ABDOMEN'
         );
+      }
+    }
+    // Fitted cream-silk clerk under-shirt sleeves for upperArm & forearm
+    for (const sgn of [-1, 1]) {
+      const side = sgn < 0 ? 'L' : 'R';
+      for (let y = 114; y <= 132; y += 1) {
+        const t = (y - 112) / 24;
+        const oxL = -27.0 + t * 4.5;
+        const ox = sgn < 0 ? oxL : (-oxL - 1.0);
+        const cz = -2.2 + t * 0.6;
+        const rx = 7.4;
+        const rz = 8.2;
+        for (let dx = -9; dx <= 9; dx += 1) {
+          for (let dz = -10; dz <= 10; dz += 1) {
+            const o = (dx / rx) ** 2 + (dz / rz) ** 2;
+            const i = (dx / (rx - 1.3)) ** 2 + (dz / (rz - 1.3)) ** 2;
+            if (o > 1.0 || i < 1.0) continue;
+            const px = Math.round(ox + dx);
+            const pz = Math.round(cz + dz);
+            if (Math.abs(px + 0.5) < 20.5) continue;
+            this.write(px, y, pz, palette.sample('trim', px, y, pz), 'fabric', `upperArm.${side}`, `UPPER_ARM_${side}`);
+          }
+        }
+      }
+      for (let y = 96; y <= 109; y += 1) {
+        const f = (109 - y) / 13;
+        const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+        const fz = -0.2 + f * 2.0;
+        const rx = 6.4;
+        const rz = 7.4;
+        for (let dx = -8; dx <= 8; dx += 1) {
+          for (let dz = -9; dz <= 9; dz += 1) {
+            const o = (dx / rx) ** 2 + (dz / rz) ** 2;
+            const i = (dx / (rx - 1.3)) ** 2 + (dz / (rz - 1.3)) ** 2;
+            if (o > 1.0 || i < 1.0) continue;
+            const px = Math.round(fx + dx);
+            const pz = Math.round(fz + dz);
+            const isCuff = y <= 98;
+            this.write(px, y, pz, palette.sample(isCuff ? 'silk' : 'trim', px, y, pz), isCuff ? 'silk' : 'fabric', `forearm.${side}`, `FOREARM_${side}`);
+          }
+        }
       }
     }
   }

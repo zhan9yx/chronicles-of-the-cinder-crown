@@ -46,7 +46,7 @@ export const ASSET_ENTRY = Object.freeze({
   occludesBodyRegions: Object.freeze([]),
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -85,13 +85,11 @@ function tileShade(list, a, b, c) {
 }
 
 function jacketBoneAt(y) {
-  if (y <= 98) return 'pelvis';
   if (y <= 115) return 'spine';
   return 'chest';
 }
 
 function jacketRegionAt(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
@@ -116,7 +114,17 @@ function sculptMinerBody(store, colors) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (iy < 94) return;
+    let outBone = bone === 'pelvis' ? 'spine' : bone;
+    let outRegion = outBone === 'spine' && bone === 'pelvis' ? 'ABDOMEN' : region;
+    if (outBone.startsWith('shoulder.') && Math.abs(ix) >= 24) {
+      if (iy >= 145) return;
+      const side = outBone.endsWith('.L') ? 'L' : 'R';
+      outBone = 'upperArm.' + side;
+      outRegion = 'UPPER_ARM_' + side;
+    }
+    if (outBone === 'chest' && iy <= 117 && Math.abs(ix) >= 18) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
   for (let y = 89; y <= 146; y += 1) {
@@ -135,7 +143,7 @@ function sculptMinerBody(store, colors) {
         if (seMetric(dx, dz, radX, rz, 2.6) > 1.0) continue;
         if (seMetric(dx, dz, Math.max(2, radX - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
         if (isCollarRoll && dz > 2.2 && Math.abs(dx) < 2.2) continue;
-        if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+        if (y >= 116 && y <= 144 && Math.abs(dx) >= 16.5 && iz >= -11 && iz <= 8) continue;
 
         const bone = jacketBoneAt(y);
         const region = jacketRegionAt(bone, iz);
@@ -199,7 +207,15 @@ function sculptMinerSleeves(store, colors) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    let outBone = bone;
+    let outRegion = region;
+    if (outBone.startsWith('shoulder.') && Math.abs(ix) >= 24) {
+      if (iy >= 145) return;
+      const side = outBone.endsWith('.L') ? 'L' : 'R';
+      outBone = 'upperArm.' + side;
+      outRegion = 'UPPER_ARM_' + side;
+    }
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
   for (const dir of [-1, 1]) {

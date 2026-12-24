@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_rural_shanty_thatch_lean_to_hovel';
 
@@ -211,11 +211,40 @@ function buildCrookedPropPost(g, xBase, zBase, dxLean, dzLean, topY) {
   }
 }
 
+function coarsePaint(kind, base, step = 12) {
+  const s = Math.max(step, 8);
+  const fn = paint(kind, base);
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / s) * s,
+      Math.floor(y / s) * s,
+      Math.floor(z / s) * s
+    );
+}
+
 function __arch46OrigBuild(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
   const clothRecords = [];
+
+  const CP = {
+    mudBase: coarsePaint('ashlar', PALETTE.mudBase, 14),
+    rubbleDark: coarsePaint('ashlar', PALETTE.rubbleDark, 10),
+    rubbleMid: coarsePaint('ashlar', PALETTE.rubbleMid, 10),
+    rubbleLight: coarsePaint('ashlar', PALETTE.rubbleLight, 10),
+    cobWall: coarsePaint('plaster', PALETTE.cobWall, 12),
+    cobCrack: coarsePaint('plaster', PALETTE.cobCrack, 12),
+    plankOld: coarsePaint('timber', PALETTE.plankOld, 10),
+    plankWeathered: coarsePaint('timber', PALETTE.plankWeathered, 10),
+    plankDark: coarsePaint('timber', PALETTE.plankDark, 10),
+    plankPatch: coarsePaint('timber', PALETTE.plankPatch, 10),
+    thatchDry: coarsePaint('thatch', PALETTE.thatchDry, 12),
+    thatchWeathered: coarsePaint('thatch', PALETTE.thatchWeathered, 12),
+    thatchDark: coarsePaint('thatch', PALETTE.thatchDark, 12),
+    reedMat: coarsePaint('thatch', PALETTE.reedMat, 12),
+    clayStove: coarsePaint('ashlar', PALETTE.clayStove, 10),
+  };
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -223,9 +252,9 @@ function __arch46OrigBuild(id, ctx = {}) {
   const rightStamp = wallFrame(g, 'right', B);
 
   // 1. Grounded Rubble-Stone & Rammed-Earth Low Plinth + Threshold Slabs (100% solid to gy = 0)
-  g.box(A - 3, 0, C - 3, B + 3, FLOOR_Y + 4, D_WALL + 3, PALETTE.mudBase);
+  g.box(A - 3, 0, C - 3, B + 3, FLOOR_Y + 4, D_WALL + 3, CP.mudBase);
   for (let sy = 2; sy <= FLOOR_Y + 2; sy += 4) {
-    g.box(A - 4, sy, C - 4, B + 4, sy + 1, D_WALL + 4, sy % 8 === 2 ? PALETTE.rubbleDark : PALETTE.rubbleMid);
+    g.box(A - 4, sy, C - 4, B + 4, sy + 1, D_WALL + 4, sy % 8 === 2 ? CP.rubbleDark : CP.rubbleMid);
   }
   // Uneven rustic stone threshold slabs at Front entry grounded to gy = 0
   for (let s = 0; s < 4; s++) {
@@ -237,31 +266,31 @@ function __arch46OrigBuild(id, ctx = {}) {
   // 2. Patchwork Weathered Plank & Cracked Rammed-Earth Walls (Rear rises higher for lean-to roof slope!)
   const rearTopY = PLATE + 24;
   // Front wall (height = PLATE)
-  g.box(A, FLOOR_Y + 5, D_WALL - 4, B, PLATE, D_WALL, PALETTE.cobWall);
+  g.box(A, FLOOR_Y + 5, D_WALL - 4, B, PLATE, D_WALL, CP.cobWall);
   // Rear wall (rises to rearTopY = 100 for asymmetric lean-to pitch) + upper timber gable framing
-  g.box(A, FLOOR_Y + 5, C, B, rearTopY, C + 4, PALETTE.cobWall);
-  g.box(A - 1, rearTopY - 3, C - 1, B + 1, rearTopY, C + 1, PALETTE.plankDark);
+  g.box(A, FLOOR_Y + 5, C, B, rearTopY, C + 4, CP.cobWall);
+  g.box(A - 1, rearTopY - 3, C - 1, B + 1, rearTopY, C + 1, CP.plankDark);
   for (let gx = A + 14; gx <= B - 14; gx += 18) {
-    g.box(gx, PLATE - 2, C - 2, gx + 2, rearTopY - 2, C, PALETTE.plankOld);
+    g.box(gx, PLATE - 2, C - 2, gx + 2, rearTopY - 2, C, CP.plankOld);
   }
   // Left & Right sloped gable walls matching lean-to roof slope from rearTopY down to PLATE
   for (let gz = C; gz <= D_WALL; gz++) {
     const t = (gz - C) / (D_WALL - C);
     const wallTop = Math.round(rearTopY - t * (rearTopY - PLATE));
-    g.box(A, FLOOR_Y + 5, gz, A + 4, wallTop, gz, gz % 7 < 2 ? PALETTE.cobCrack : PALETTE.cobWall);
-    g.box(B - 4, FLOOR_Y + 5, gz, B, wallTop, gz, gz % 7 < 2 ? PALETTE.cobCrack : PALETTE.cobWall);
+    g.box(A, FLOOR_Y + 5, gz, A + 4, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall);
+    g.box(B - 4, FLOOR_Y + 5, gz, B, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall);
   }
 
   // Carve walkable single-room interior & lay packed-dirt + rough plank floor
   g.clearBox(A + 5, FLOOR_Y + 1, C + 5, B - 5, PLATE - 2, D_WALL - 5);
-  g.box(A + 4, FLOOR_Y, C + 4, B - 4, FLOOR_Y, D_WALL - 4, PALETTE.mudBase);
+  g.box(A + 4, FLOOR_Y, C + 4, B - 4, FLOOR_Y, D_WALL - 4, CP.mudBase);
   for (let gx = A + 10; gx <= B - 10; gx += 7) {
-    g.box(gx, FLOOR_Y, C + 12, gx + 4, FLOOR_Y, D_WALL - 12, gx % 14 === 0 ? PALETTE.plankOld : PALETTE.plankWeathered);
+    g.box(gx, FLOOR_Y, C + 12, gx + 4, FLOOR_Y, D_WALL - 12, gx % 14 === 0 ? CP.plankOld : CP.plankWeathered);
   }
 
   // Patched timber wainscot boards & mismatched nailed repair planks protruding 1-2 voxels on all 4 facades
   for (let wy = FLOOR_Y + 6; wy <= FLOOR_Y + 20; wy += 4) {
-    const col = wy % 8 === 6 ? PALETTE.plankOld : PALETTE.plankWeathered;
+    const col = wy % 8 === 6 ? CP.plankOld : CP.plankWeathered;
     g.box(A - 1, wy, D_WALL - 1, B + 1, wy + 2, D_WALL + 1, col);
     g.box(A - 1, wy, C - 1, B + 1, wy + 2, C + 1, col);
     g.box(A - 1, wy, C - 1, A + 1, wy + 2, D_WALL + 1, col);
@@ -269,19 +298,19 @@ function __arch46OrigBuild(id, ctx = {}) {
   }
   // Horizontal brace rails & crooked nailed patch boards at MID_Y and upper wall
   for (const by of [MID_Y - 1, PLATE - 4]) {
-    g.box(A - 2, by, D_WALL - 1, B + 2, by + 2, D_WALL + 2, PALETTE.plankDark);
-    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 1, PALETTE.plankDark);
-    g.box(A - 2, by, C - 2, A + 1, by + 2, D_WALL + 2, PALETTE.plankDark);
-    g.box(B - 1, by, C - 2, B + 2, by + 2, D_WALL + 2, PALETTE.plankDark);
+    g.box(A - 2, by, D_WALL - 1, B + 2, by + 2, D_WALL + 2, CP.plankDark);
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 1, CP.plankDark);
+    g.box(A - 2, by, C - 2, A + 1, by + 2, D_WALL + 2, CP.plankDark);
+    g.box(B - 1, by, C - 2, B + 2, by + 2, D_WALL + 2, CP.plankDark);
   }
   // Vertical mismatched plank battens & rustic repair patches across all 4 walls
   for (let rx = A + 10; rx <= B - 10; rx += 10) {
-    g.box(rx, FLOOR_Y + 8, D_WALL, rx + 1, PLATE - 2, D_WALL + 2, rx % 20 === 0 ? PALETTE.plankPatch : PALETTE.plankOld);
-    g.box(rx, FLOOR_Y + 8, C - 2, rx + 1, PLATE - 2, C, rx % 20 === 0 ? PALETTE.plankPatch : PALETTE.plankOld);
+    g.box(rx, FLOOR_Y + 8, D_WALL, rx + 1, PLATE - 2, D_WALL + 2, rx % 20 === 0 ? CP.plankPatch : CP.plankOld);
+    g.box(rx, FLOOR_Y + 8, C - 2, rx + 1, PLATE - 2, C, rx % 20 === 0 ? CP.plankPatch : CP.plankOld);
   }
   for (let rz = C + 10; rz <= D_WALL - 10; rz += 10) {
-    g.box(A - 2, FLOOR_Y + 8, rz, A, PLATE - 2, rz + 1, rz % 20 === 0 ? PALETTE.plankPatch : PALETTE.plankOld);
-    g.box(B, FLOOR_Y + 8, rz, B + 2, PLATE - 2, rz + 1, rz % 20 === 0 ? PALETTE.plankPatch : PALETTE.plankOld);
+    g.box(A - 2, FLOOR_Y + 8, rz, A, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld);
+    g.box(B, FLOOR_Y + 8, rz, B + 2, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld);
   }
 
   // 3. Stepped Rustic Timber Corner Posts & Crooked Diagonal Prop Posts (grounded to gy = 0)
@@ -477,13 +506,13 @@ function __arch46OrigBuild(id, ctx = {}) {
       const wave = ((gx * 7 + gz * 3) % 5 === 0) ? 1 : 0;
       const isReedBand = ((gx * 3 + gz * 5) % 17) < 3;
       const col = isReedBand
-        ? PALETTE.reedMat
-        : ((gz % 6 === 0) ? PALETTE.thatchDark : ((gx + gz) % 3 === 0 ? PALETTE.thatchWeathered : PALETTE.thatchDry));
+        ? CP.reedMat
+        : ((gz % 6 === 0) ? CP.thatchDark : ((gx + gz) % 3 === 0 ? CP.thatchWeathered : CP.thatchDry));
       g.box(gx, baseRoofY, gz, Math.min(B + 6, gx + 3), baseRoofY + 3 + wave, gz, col);
     }
     // Exposed crooked dark timber roof purlins under the thatch
     if (gz % 16 === 0) {
-      g.box(A - 7, baseRoofY - 2, gz, B + 7, baseRoofY - 1, gz + 1, PALETTE.plankDark);
+      g.box(A - 7, baseRoofY - 2, gz, B + 7, baseRoofY - 1, gz + 1, CP.plankDark);
     }
   }
   // Re-clear stovepipe hollow flue straight through roof slope to open sky!

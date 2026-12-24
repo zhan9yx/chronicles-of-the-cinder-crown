@@ -103,16 +103,11 @@ function tunicExtents(y) {
 }
 
 function assignBone(x, y) {
-  if (y <= 91) return x < 0 ? 'thigh.L' : 'thigh.R';
-  if (y <= 98) return 'pelvis';
   if (y <= 115) return 'spine';
   return 'chest';
 }
 
 function assignRegion(bone, z) {
-  if (bone === 'thigh.L') return 'THIGH_L';
-  if (bone === 'thigh.R') return 'THIGH_R';
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
@@ -138,13 +133,14 @@ function generateTunicVoxels(pal) {
         const dz = iz - oz;
         const hemLimit = scallopedHemY(dx);
         if (y < hemLimit) continue;
+        if (y <= 96 && iz > -3) continue;
 
         const rz = dz >= 0 ? rzF : rzB;
         if (superBox(dx, dz, rx, rz, 2.6) > 1.0) continue;
         if (superBox(dx, dz, Math.max(2, rx - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
 
         if (y >= 135 && dz > 3.5 && Math.abs(dx) < (y - 134) * 0.42) continue;
-        if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+        if (y >= 115 && y <= 144 && Math.abs(dx) >= 15.5 && iz >= -10 && iz <= 7) continue;
 
         const bone = assignBone(ix, y);
         const region = assignRegion(bone, iz);
@@ -178,41 +174,55 @@ function generateTunicVoxels(pal) {
 
   // Short contoured bicep-length oval sleeves (ending cleanly at y=121)
   for (const side of [-1, 1]) {
-    const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
+    const sLabel = side < 0 ? 'L' : 'R';
     const armBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 121; y <= 144; y += 1) {
-      const f = (144 - y) / 23;
-      const sx = -0.5 + side * (22.6 + f * 3.8);
+    for (let y = 121; y <= 140; y += 1) {
+      const f = (140 - y) / 19;
+      const sx = -0.5 + side * (24.0 + f * 2.8);
       const sz = -2.0;
       const rx = 7.4 - f * 0.3;
       const rz = 8.4 - f * 0.8;
-      const bone = y >= 142 ? shBone : armBone;
       const isCuff = y <= 123;
       for (let ix = Math.floor(sx - rx - 1); ix <= Math.ceil(sx + rx + 1); ix += 1) {
         for (let iz = Math.floor(sz - rz - 1); iz <= Math.ceil(sz + rz + 1); iz += 1) {
           if (superBox(ix - sx, iz - sz, rx, rz, 2.2) > 1.0) continue;
           if (superBox(ix - sx, iz - sz, rx - 1.25, rz - 1.25, 2.2) < 1.0) continue;
-          if (side < 0 && ix >= -24 && y <= 141 && y >= 115) continue;
-          if (side > 0 && ix <= 23 && y <= 141 && y >= 115) continue;
-          if (side < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
-          if (side > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
-          if (y >= 126 && y <= 131 && iz >= 4 && (side < 0 ? ix >= -25 : ix <= 24)) continue;
+          if (side < 0 && ix >= -24) continue;
+          if (side > 0 && ix <= 23) continue;
           stamp(
             ix, y, iz,
             isCuff ? bandColor(pal.birchSilk, ix, y, iz) : bandColor(pal.sageShades, ix, y, iz),
             isCuff ? 'silk' : 'fabric',
-            bone,
+            armBone,
             region,
           );
         }
       }
     }
-    // Bridge shoulder tab at y=145 connecting sleeve top seamlessly to chest collar rim
-    for (let dx = 14; dx <= 24; dx += 1) {
-      const ix = Math.round(-0.5 + side * dx);
-      for (let iz = -7; iz <= 3; iz += 1) {
-        stamp(ix, 145, iz, bandColor(pal.sageShades, ix, 145, iz), 'fabric', shBone, region);
+    // Fitted birch-silk forearm cuffs (y=96..109)
+    for (let y = 96; y <= 109; y += 1) {
+      const f = (109 - y) / 13;
+      const fx = side < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+      const fz = -0.2 + f * 2.0;
+      const rx = 6.4;
+      const rz = 7.4;
+      for (let dx = -8; dx <= 8; dx += 1) {
+        for (let dz = -9; dz <= 9; dz += 1) {
+          const o = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const i = (dx / (rx - 1.3)) ** 2 + (dz / (rz - 1.3)) ** 2;
+          if (o > 1.0 || i < 1.0) continue;
+          const px = Math.round(fx + dx);
+          const pz = Math.round(fz + dz);
+          const trim = y <= 98 || y >= 108;
+          stamp(
+            px, y, pz,
+            trim ? bandColor(pal.birchSilk, px, y, pz) : bandColor(pal.sageShades, px, y, pz),
+            trim ? 'silk' : 'fabric',
+            `forearm.${sLabel}`,
+            `FOREARM_${sLabel}`,
+          );
+        }
       }
     }
   }

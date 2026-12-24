@@ -403,8 +403,8 @@ func _run_suite() -> void:
 
 	var cuirass_id: String = "c4_ms_garment_tourney_champion_plate_cuirass"
 	var cuirass_fit: Dictionary = Wardrobe.make_mount_plan(race_id, cuirass_id, "inst_ac30_unverified_cuirass", "upper_outfit", {}, fit_body)
-	_check(not bool(cuirass_fit.get("ok", true)) and cuirass_fit.get("reason") == "wearable_schema" and not cuirass_fit.has("plan"),
-		"Flow 5: Unverified L3 cuirass cannot produce a mount plan", str(cuirass_fit))
+	_check(not bool(cuirass_fit.get("ok", true)) and cuirass_fit.get("reason") == "neutral_body_intersection" and not cuirass_fit.has("plan"),
+		"Flow 5: Unfitted L3 cuirass cannot produce a mount plan", str(cuirass_fit))
 	var armor_revision: int = hero_asm.get_revision()
 	var refused_cuirass: Dictionary = world.equip_player_garment_v2({
 		"item_instance_id": "inst_ac30_unverified_cuirass",

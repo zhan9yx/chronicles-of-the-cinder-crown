@@ -1,24 +1,26 @@
 /**
  * @file src/content/packs/races_classes/modular_parts/astral_bladekin_parts.js
  * Species-unique modular parts for Astral Silver-Blade Kin (`c2_rc_race_astral_bladekin`).
- * Polished silhouette: mirror-symmetric diamond/chevron astral brow circlet (exact integer
- * voxel indexing, zero glitchy bracket) and crisp luminous cyan forearm rune wraps mapped
- * directly onto the real OUTER visible forearm surfaces via `lm.arm` + `opts.grid`.
+ * Modular split:
+ *   - `sculptAstralBrowCrest`: mirror-symmetric diamond/chevron astral brow circlet as a
+ *     clean non-destructive head overlay (zero overwrites of skin/hair/eye voxels).
+ *   - `sculptAstralForearmRunes`: per-bone forearm rune surface material metadata integrated
+ *     cleanly with clothing occlusion (skips sleeve/cloth/armor regions and avoids destructive
+ *     voxel overwrites).
  * Zero `three` imports. Zero `matte_voxel`. Zero middot. Zero emoji.
  */
 
-export function sculptAstralBladekinParts(brush, lm, opts = {}) {
+export function sculptAstralBrowCrest(brush, lm, opts = {}) {
+  const vs = 0.01;
   const silverHex = opts.trimHex ?? 0xe2e8f0;
-  const silverShade = 0x94a3b8;
   const runeCyan = opts.eyeIrisHex ?? 0x38bdf8;
   const runeBright = 0x7dd3fc;
-  const bladeBlue = 0x1e3a5f;
   const grid = opts.grid;
   const cx = grid ? Math.floor(grid.dimX / 2) : 0;
   const cz = grid ? Math.floor(grid.dimZ / 2) : 0;
 
   const findFrontZ = (ix, iy, zStart = 18, zEnd = 4) => {
-    if (!grid) return Math.round((lm.faceFrontZ ?? 0.105) / 0.01);
+    if (!grid) return Math.round((lm.faceFrontZ ?? 0.105) / vs);
     const gx = cx + ix;
     for (let z = zStart; z >= zEnd; z -= 1) {
       const gz = cz + z;
@@ -27,12 +29,22 @@ export function sculptAstralBladekinParts(brush, lm, opts = {}) {
     return null;
   };
 
-  // 1. Clean mirror-symmetric silver diamond/chevron astral brow circlet
+  let placed = 0;
+  const setIfEmpty = (ix, iy, iz, col, mat) => {
+    if (grid) {
+      const gx = cx + ix;
+      const gz = cz + iz;
+      if (!grid.inBounds(gx, iy, gz) || grid.isSolid(gx, iy, gz)) return false;
+    }
+    brush.setM(ix * vs, iy * vs, iz * vs, col, mat);
+    placed += 1;
+    return true;
+  };
+
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
   const eyeY = lm.eyeCenterY ?? (lm.chinY + headH * 0.50);
-  const baseIY = Math.round((eyeY + 0.045) / 0.01); // comfortably above brows
+  const baseIY = Math.round((eyeY + 0.045) / vs);
 
-  // Symmetric central diamond crest (integer ix = -2..+2, exact mirror around 0)
   const diamondRows = [
     { dy: 0, w: 0, core: false },
     { dy: 1, w: 1, core: true },
@@ -51,11 +63,10 @@ export function sculptAstralBladekinParts(brush, lm, opts = {}) {
       const mat = (isCenter || isInner) ? 'glaze_gem' : 'forged_metal';
       const localFz = findFrontZ(ix, iy, 16, 6);
       const zOut = Math.max(pz - (Math.abs(ix) === 2 ? 1 : 0), localFz != null ? localFz + 1 : pz);
-      brush.setM(ix * 0.01, iy * 0.01, zOut * 0.01, col, mat);
+      setIfEmpty(ix, iy, zOut, col, mat);
     }
   }
 
-  // Symmetric swept chevron brow wings hugging forehead temples
   for (const s of [-1, 1]) {
     const wingPts = [
       { ix: 3, dy: 2, accent: false },
@@ -69,13 +80,31 @@ export function sculptAstralBladekinParts(brush, lm, opts = {}) {
       const iy = baseIY + pt.dy;
       const fz = findFrontZ(ix, iy, 16, 2);
       if (fz != null) {
-        brush.setM(ix * 0.01, iy * 0.01, (fz + 1) * 0.01, pt.accent ? runeCyan : silverHex, pt.accent ? 'glaze_gem' : 'forged_metal');
-        brush.setM(ix * 0.01, iy * 0.01, fz * 0.01, silverShade, 'forged_metal');
+        setIfEmpty(ix, iy, fz + 1, pt.accent ? runeCyan : silverHex, pt.accent ? 'glaze_gem' : 'forged_metal');
       }
     }
   }
 
-  // 2. Crisp luminous cyan astral forearm rune wraps on OUTER visible forearm surfaces
+  return {
+    partId: 'species_module_astral_psionic_brow_crest',
+    bone: 'head',
+    overlay: true,
+    seam: 'forehead_exterior_flush',
+    placedVoxels: placed,
+  };
+}
+
+export function sculptAstralForearmRunes(brush, lm, opts = {}) {
+  const vs = 0.01;
+  const runeCyan = opts.eyeIrisHex ?? 0x38bdf8;
+  const runeBright = 0x7dd3fc;
+  const grid = opts.grid;
+  const cx = grid ? Math.floor(grid.dimX / 2) : 0;
+  const cz = grid ? Math.floor(grid.dimZ / 2) : 0;
+
+  const surfaceSamples = { 'forearm.L': [], 'forearm.R': [] };
+  let occludedByClothing = 0;
+
   if (!opts.isBaseBody && lm.arm && Array.isArray(lm.arm.elbow) && Array.isArray(lm.arm.wrist)) {
     const elbow = lm.arm.elbow;
     const midFore = lm.arm.midFore || [
@@ -86,7 +115,6 @@ export function sculptAstralBladekinParts(brush, lm, opts = {}) {
     const wrist = lm.arm.wrist;
 
     const sampleForearm = (t) => {
-      // Piecewise linear through elbow -> midFore -> wrist
       if (t <= 0.5) {
         const u = t / 0.5;
         return [
@@ -105,82 +133,85 @@ export function sculptAstralBladekinParts(brush, lm, opts = {}) {
 
     const skinMatId = grid?._matIndexByKey?.get('skin_living') ?? 32;
     const clothMatId = grid?._matIndexByKey?.get('woven_cloth') ?? 1;
-
-    // Band indices along forearm (elbow -> wrist)
     const numSlices = 18;
+
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= numSlices; i += 1) {
+      const boneId = s < 0 ? 'forearm.L' : 'forearm.R';
+      for (let i = 1; i <= numSlices - 1; i += 1) {
         const t = 0.14 + (i / numSlices) * 0.72;
         const p = sampleForearm(t);
-        const iy = Math.round(p[1] / 0.01);
+        const iy = Math.round(p[1] / vs);
         const baseX = s * p[0];
         const baseZ = p[2];
-
         const isGlowRing = (i === 2 || i === 6 || i === 10 || i === 14 || i === 17);
-        const isWrapBand = (i >= 1 && i <= 17);
-        if (!isWrapBand) continue;
 
-        const isTrimEdge = (i === 1 || i === 17);
-        const ringColor = isGlowRing ? runeCyan : isTrimEdge ? silverHex : bladeBlue;
-        const ringMat = isGlowRing ? 'glaze_gem' : isTrimEdge ? 'forged_metal' : 'tanned_leather';
-
-        if (grid) {
-          // Find actual occupied arm voxels near (baseX, iy, baseZ) and paint their outer shell
-          const cxArm = Math.round(cx + baseX / 0.01);
-          const czArm = Math.round(cz + baseZ / 0.01);
-          const rSearch = 6;
-          for (let dx = -rSearch; dx <= rSearch; dx += 1) {
-            for (let dz = -rSearch; dz <= rSearch; dz += 1) {
-              if (dx * dx + dz * dz > rSearch * rSearch) continue;
-              const gx = cxArm + dx;
-              const gz = czArm + dz;
-              if (!grid.inBounds(gx, iy, gz)) continue;
-              const cell = grid.get(gx, iy, gz);
-              if (!cell) continue;
-              const mId = (cell >>> 24) & 0xff;
-              // Only wrap onto arm skin/cloth voxels (never torso!)
-              if (Math.abs(gx - cx) < 16) continue;
-              if (mId !== skinMatId && mId !== clothMatId) continue;
-
-              // Check if exposed on any horizontal face
-              const exposed =
-                !grid.isSolid(gx + 1, iy, gz) ||
-                !grid.isSolid(gx - 1, iy, gz) ||
-                !grid.isSolid(gx, iy, gz + 1) ||
-                !grid.isSolid(gx, iy, gz - 1);
-              if (!exposed) continue;
-
-              // Diagonal spiral rune motif between rings
-              const onSpiral =
-                (i >= 3 && i <= 15) &&
-                ((Math.round(Math.atan2(dz, dx) * 4 + i * 0.9) & 3) === 0);
-              const isOuterFace = (s > 0 ? dx >= 0 : dx <= 0) || dz >= 1;
-              if (isGlowRing || (onSpiral && isOuterFace)) {
-                const gc = (i === 10 && isOuterFace) ? runeBright : runeCyan;
-                grid.set(gx, iy, gz, gc, 'glaze_gem');
-              } else if (isTrimEdge) {
-                grid.set(gx, iy, gz, silverHex, 'forged_metal');
-              } else {
-                grid.set(gx, iy, gz, bladeBlue, 'tanned_leather');
-              }
+        if (!grid) continue;
+        const cxArm = Math.round(cx + baseX / vs);
+        const czArm = Math.round(cz + baseZ / vs);
+        const rSearch = 6;
+        for (let dx = -rSearch; dx <= rSearch; dx += 1) {
+          for (let dz = -rSearch; dz <= rSearch; dz += 1) {
+            if (dx * dx + dz * dz > rSearch * rSearch) continue;
+            const gx = cxArm + dx;
+            const gz = czArm + dz;
+            if (!grid.inBounds(gx, iy, gz)) continue;
+            const cell = grid.get(gx, iy, gz);
+            if (!cell) continue;
+            if (Math.abs(gx - cx) < 16) continue;
+            const mId = (cell >>> 24) & 0xff;
+            if (mId === clothMatId) {
+              occludedByClothing += 1;
+              continue; // Clothing occlusion: never overwrite sleeves/woven cloth
             }
-          }
-        } else {
-          // Fallback without grid reference
-          for (let a = 0; a < 12; a += 1) {
-            const ang = (a / 12) * Math.PI * 2;
-            brush.setM(
-              baseX + Math.cos(ang) * 0.036,
-              iy * 0.01,
-              baseZ + Math.sin(ang) * 0.036,
-              ringColor,
-              ringMat
-            );
+            if (mId !== skinMatId) continue;
+
+            const exposed =
+              !grid.isSolid(gx + 1, iy, gz) ||
+              !grid.isSolid(gx - 1, iy, gz) ||
+              !grid.isSolid(gx, iy, gz + 1) ||
+              !grid.isSolid(gx, iy, gz - 1);
+            if (!exposed) continue;
+
+            const onSpiral =
+              (i >= 3 && i <= 15) &&
+              ((Math.round(Math.atan2(dz, dx) * 4 + i * 0.9) & 3) === 0);
+            const isOuterFace = (s > 0 ? dx >= 0 : dx <= 0) || dz >= 1;
+            if (isGlowRing || (onSpiral && isOuterFace)) {
+              const colorHex = (i === 10 && isOuterFace) ? runeBright : runeCyan;
+              surfaceSamples[boneId].push({
+                coord: [gx - cx, iy, gz - cz],
+                colorHex,
+                materialKey: 'glaze_gem',
+              });
+            }
           }
         }
       }
     }
   }
 
-  return { floatingAccentParts: [] };
+  return {
+    partId: 'mark_overlay_astral_forearm_runes',
+    mode: 'per_bone_surface_material',
+    clothingOcclusionAware: true,
+    occludedByClothingCount: occludedByClothing,
+    boneLayers: [
+      { bone: 'forearm.L', materialKey: 'glaze_gem', sampleCount: surfaceSamples['forearm.L'].length, samples: surfaceSamples['forearm.L'] },
+      { bone: 'forearm.R', materialKey: 'glaze_gem', sampleCount: surfaceSamples['forearm.R'].length, samples: surfaceSamples['forearm.R'] },
+    ],
+  };
+}
+
+export function sculptAstralBladekinParts(brush, lm, opts = {}) {
+  // 1. Clean mirror-symmetric silver diamond/chevron astral brow circlet
+  const browPart = sculptAstralBrowCrest(brush, lm, opts);
+
+  // 2. Crisp luminous cyan astral forearm rune wraps on OUTER visible forearm surfaces
+  const runePart = sculptAstralForearmRunes(brush, lm, opts);
+
+  return {
+    floatingAccentParts: [],
+    modularParts: [browPart, runePart],
+    surfaceMaterialOverlays: [runePart],
+  };
 }

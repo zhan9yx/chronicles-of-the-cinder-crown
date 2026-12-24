@@ -21,7 +21,7 @@ const GREATCOAT_ID = 'c3_it_garment_frostwolf_collar_greatcoat';
 const STEP_M = 0.01;
 const MAT_TABLE = Object.freeze(['fabric', 'fur', 'iron', 'forged_metal']);
 const RIG_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R',
   'upperArm.L', 'upperArm.R',
   'forearm.L', 'forearm.R',
@@ -101,6 +101,8 @@ function generateFrostwolfCoat(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if ((bone === 'shoulder.L' || bone === 'shoulder.R') && iy === 144 && Math.abs(ix) >= 25 && iz >= -5 && iz <= 2) return;
+    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy === 140 && Math.abs(ix) <= 22 && iz >= 4) return;
     store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -120,9 +122,9 @@ function generateFrostwolfCoat(opts) {
     return k.peltDark;
   };
 
-  // --- Phase 1: Heavy wool greatcoat body (y = 66..147) ---
-  for (let y = 66; y <= 147; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+  // --- Phase 1: Heavy wool greatcoat body (y = 76..147) ---
+  for (let y = 76; y <= 147; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     const cx = -0.5;
     const cz = y >= 138 ? -1.5 : -0.8;
     let rx = 21.0;
@@ -130,7 +132,7 @@ function generateFrostwolfCoat(opts) {
     let rzB = 13.8;
 
     if (y < 94) {
-      const drop = (94 - y) / 28;
+      const drop = (94 - y) / 18;
       rx = 20.6 + drop * 4.4;
       rzF = 12.2 + drop * 1.4;
       rzB = 13.6 + drop * 4.8;
@@ -174,7 +176,7 @@ function generateFrostwolfCoat(opts) {
           if (z > -9.4 && y < 86) continue;
         }
         // Center back vent
-        if (y < 76 && z < -8 && Math.abs(dx) <= 1.2) continue;
+        if (y < 82 && z < -8 && Math.abs(dx) <= 1.2) continue;
         // Open neck & V-throat
         if (y >= 145 && Math.abs(dx) < 9.2 && z > -9.2 && z < 5.6) continue;
         if (y >= 134 && dz > 3 && Math.abs(dx) < (y - 132) * 0.72) continue;
@@ -182,11 +184,11 @@ function generateFrostwolfCoat(opts) {
         if (y >= 111 && y <= 144 && Math.abs(dx) > 16.0 && z >= -9.8 && z <= 6.2) continue;
 
         const isBack = dz < -4;
-        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : 'ABDOMEN';
 
         const isBelt = y >= 97 && y <= 102;
         const isClasp = isBelt && dz > rzF - 2.6 && Math.abs(dx) <= 3.2;
-        const isHem = y <= 69 || (y < 92 && z > -10.2 && z <= -8.0 && Math.abs(dx) < 10.5 + (92 - y) * 0.7);
+        const isHem = y <= 79 || (y < 92 && z > -10.2 && z <= -8.0 && Math.abs(dx) < 10.5 + (92 - y) * 0.7);
         const isToggle = dz > 8 && (y === 108 || y === 116 || y === 124 || y === 132) && Math.abs(dx) <= 4.5;
         const isPlacket = dz > 8 && y >= 103 && y <= 134 && Math.abs(dx) <= 1.2;
         const isBackSeam = isBack && y >= 76 && y <= 136 && Math.abs(dx) < 0.8;

@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'neck',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
@@ -118,15 +118,25 @@ function constructWearable(options = {}) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0) return;
+    if (iy < 93) return;
+    if (bone.startsWith('upperArm.') && iy >= 140 && iz >= 4 && Math.abs(ix) <= 22) return;
+    let outBone = bone;
+    let outRegion = region;
+    if (bone === 'neck') {
+      outBone = 'chest';
+      outRegion = iz < -1 ? 'BACK' : 'CHEST';
+    } else if (bone === 'pelvis') {
+      outBone = 'spine';
+      outRegion = 'ABDOMEN';
+    }
     store.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
       z: iz,
       color: color & 0xffffff,
       material,
-      bone,
-      region,
+      bone: outBone,
+      region: outRegion,
     });
   };
 
@@ -182,7 +192,7 @@ function constructWearable(options = {}) {
     const upReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const foReg = isL ? 'FOREARM_L' : 'FOREARM_R';
 
-    for (let y = 144; y <= 146; y += 1) {
+    for (let y = 145; y <= 146; y += 1) {
       for (let z = -6; z <= 3; z += 1) {
         const xStart = isL ? -22 : 16;
         const xEnd = isL ? -17 : 21;

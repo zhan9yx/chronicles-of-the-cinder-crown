@@ -29,7 +29,7 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '冬日厚织围巾',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
-  mountSlots: Object.freeze(['outer_top']),
+  mountSlots: Object.freeze(['shawl']),
   layer: 3,
   layerToken: 'L3',
   rigSchema: 'voxel_v3_wearable',
@@ -42,7 +42,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'neck']),
+  requiredBones: Object.freeze(['spine', 'chest']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST']),
   preserveMask: KEEP,
@@ -121,7 +121,7 @@ function synthesizeScarf(options = {}) {
       rz = 8.6 - g * 0.6;
       czY = -2.4;
     }
-    const bone = y >= 149 ? 'neck' : 'chest';
+    const bone = 'chest';
     const steps = 112;
     for (let i = 0; i < steps; i += 1) {
       const th = (i / steps) * Math.PI * 2;
@@ -134,7 +134,7 @@ function synthesizeScarf(options = {}) {
         const stripe = (y + Math.floor(th * 2)) % 6;
         const mat = stripe === 0 ? 'fur' : 'fabric';
         const base = stripe === 0 ? pal.raw.cream : (stripe === 3 ? pal.raw.ochre : (rib < 0 ? pal.raw.rustDeep : pal.raw.rust));
-        stamp(px, y, pz, knitShade(base, px, y, pz), mat, bone, bone === 'neck' ? 'NECK' : (pz < -1 ? 'BACK' : 'CHEST'));
+        stamp(px, y, pz, knitShade(base, px, y, pz), mat, bone, pz < -1 ? 'BACK' : 'CHEST');
       }
     }
   }
@@ -201,7 +201,7 @@ function synthesizeScarf(options = {}) {
       hostSlot: 'upper_outfit',
       rigSchema: 'voxel_v3_wearable',
       cageId: 'body_cage_8head_v1',
-      mountSlot: 'outer_top',
+      mountSlot: 'shawl',
       layer: 3,
       occludesBodyRegions: [],
       wearableParts,
@@ -259,7 +259,7 @@ export function build(options = {}) {
     entryId: SCARF_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlots: ['outer_top'],
+    mountSlots: ['shawl'],
     layer: 3,
     shellOffsetMeters: 0.036,
     clearanceM: 0.036,

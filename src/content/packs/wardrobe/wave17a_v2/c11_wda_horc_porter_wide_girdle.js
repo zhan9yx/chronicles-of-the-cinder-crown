@@ -28,10 +28,10 @@ export const ASSET_ENTRY = Object.freeze({
   entryId: GIRDLE_ID,
   label: 'Caravan Porter Wide Oxhide Lumbar Girdle',
   labelZh: '驮队力夫腰封',
-  hostSlot: 'waist_ornament',
+  hostSlot: 'lower_outfit',
   slot: 'waist_ornament',
-  mountSlot: 'belt',
-  mountSlots: Object.freeze(['belt']),
+  mountSlot: 'skirt',
+  mountSlots: Object.freeze(['skirt']),
   layer: 3,
   layerToken: 'L3',
   rigSchema: 'voxel_v3_wearable',
@@ -44,7 +44,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: EXCLUDED,
@@ -109,8 +109,8 @@ function forgeGirdleVoxels(pal) {
   // Extra-wide reinforced lumbar girdle: pelvis (y=90..98) + lower spine (y=99..103)
   for (let y = 90; y <= 103; y += 1) {
     const isSpine = y >= 99;
-    const bone = isSpine ? 'spine' : 'pelvis';
-    const region = isSpine ? 'ABDOMEN' : 'WAIST';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const taper = isSpine ? (y - 98) * 0.35 : 0;
     const bulge = Math.sin(((y - 90) / 13) * Math.PI) * 0.9;
     const rx = 19.3 - taper + bulge * 0.4;
@@ -151,8 +151,8 @@ function forgeGirdleVoxels(pal) {
 
   // Twin protruding brass prong bars on front (+Z)
   for (const by of [91, 92, 93, 94, 98, 99, 100, 101]) {
-    const bone = by >= 99 ? 'spine' : 'pelvis';
-    const reg = by >= 99 ? 'ABDOMEN' : 'WAIST';
+    const bone = 'pelvis';
+    const reg = 'PELVIS';
     addVoxel(-1, by, 14, t.brassHi, 'brass', bone, reg);
     addVoxel(0, by, 14, t.brassLow, 'brass', bone, reg);
   }
@@ -199,8 +199,8 @@ function forgeGirdleVoxels(pal) {
     // Heavy mounting tab into belt
     for (let y = 93; y <= 96; y += 1) {
       for (let z = -2; z <= 0; z += 1) {
-        addVoxel(anchorX, y, z, t.ironMid, 'iron', 'pelvis', 'WAIST');
-        addVoxel(anchorX + sgn, y, z, t.brassMid, 'brass', 'pelvis', 'WAIST');
+        addVoxel(anchorX, y, z, t.ironMid, 'iron', 'pelvis', 'PELVIS');
+        addVoxel(anchorX + sgn, y, z, t.brassMid, 'brass', 'pelvis', 'PELVIS');
       }
     }
     // Protruding D-ring loop
@@ -208,13 +208,17 @@ function forgeGirdleVoxels(pal) {
       const phi = (a / 18) * Math.PI * 2;
       const rx = anchorX + sgn * 2 + Math.round(Math.cos(phi) * 1.4);
       const ry = 93 + Math.round(Math.sin(phi) * 2.4);
-      addVoxel(rx, ry, -1, a % 3 === 0 ? t.ironEdge : t.ironMid, 'iron', 'pelvis', 'WAIST');
-      addVoxel(rx, ry, -2, t.ironMid, 'iron', 'pelvis', 'WAIST');
+      addVoxel(rx, ry, -1, a % 3 === 0 ? t.ironEdge : t.ironMid, 'iron', 'pelvis', 'PELVIS');
+      addVoxel(rx, ry, -2, t.ironMid, 'iron', 'pelvis', 'PELVIS');
     }
   }
 
   const mapByBone = new Map();
   for (const c of cells) {
+    if (c.bone === 'pelvis' && c.y <= 92) {
+      c.bone = c.x < 0 ? 'thigh.L' : 'thigh.R';
+      c.region = c.x < 0 ? 'THIGH_L' : 'THIGH_R';
+    }
     if (!mapByBone.has(c.bone)) mapByBone.set(c.bone, []);
     mapByBone.get(c.bone).push(c);
   }
@@ -230,10 +234,10 @@ function buildWearableData(opt) {
       id: GIRDLE_ID,
       name: GIRDLE_ID,
       voxelSizeMeters: UNIT,
-      hostSlot: 'waist_ornament',
+      hostSlot: 'lower_outfit',
       rigSchema: 'voxel_v3_wearable',
       cageId: 'body_cage_8head_v1',
-      mountSlot: 'belt',
+      mountSlot: 'skirt',
       layer: 3,
       occludesBodyRegions: [],
       wearableParts,
@@ -292,9 +296,9 @@ export function build(options = {}) {
     id: GIRDLE_ID,
     entryId: GIRDLE_ID,
     slot: 'waist_ornament',
-    hostSlot: 'waist_ornament',
-    mountSlot: 'belt',
-    mountSlots: ['belt'],
+    hostSlot: 'lower_outfit',
+    mountSlot: 'skirt',
+    mountSlots: ['skirt'],
     layer: 3,
     shellOffsetMeters: 0.02,
     clearanceM: 0.02,

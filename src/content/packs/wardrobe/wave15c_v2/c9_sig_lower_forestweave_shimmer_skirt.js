@@ -92,11 +92,17 @@ function weaveForestSkirt(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    const canonicalRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : bone === 'shin.R' ? 'SHIN_R'
+      : region;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonicalRegion });
   };
 
-  // Braided gold-leaf waist girdle on pelvis (y=88..97)
-  for (let y = 88; y <= 97; y += 1) {
+  // Braided gold-leaf waist girdle on pelvis (y=93..97)
+  for (let y = 93; y <= 97; y += 1) {
     const swing = y <= 92 ? (93 - y) * 0.70 : 0;
     const innerRx = 18.8 + (97 - y) * 0.14 + swing * 0.25;
     const innerRz = 11.4 + (97 - y) * 0.10 + swing;
@@ -119,6 +125,24 @@ function weaveForestSkirt(opts) {
         } else {
           add(x, y, z, shimmerTone(x, y, z, p.vir, p.virDk, p.virLt), 'silk', 'pelvis', 'waist_sash');
         }
+      }
+    }
+  }
+
+  // Upper skirt waist bridge on pelvis (y=88..92) using wider flared outer shell so step pose clears legs
+  for (let y = 88; y <= 92; y += 1) {
+    const innerRx = 20.6 + (92 - y) * 0.25;
+    const innerRz = 15.2 + (92 - y) * 0.35;
+    const rx = innerRx + 2.0;
+    const rz = innerRz + 2.0;
+    for (let z = -21; z <= 22; z += 1) {
+      for (let x = -26; x <= 25; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+        if (qo > 1.0 || qi < 1.0) continue;
+        add(x, y, z, shimmerTone(x, y, z, y === 89 ? p.gold : p.vir, y === 89 ? p.goldDk : p.virDk, y === 89 ? p.goldLt : p.virLt), y === 89 ? 'brass' : 'silk', 'pelvis', 'waist_bridge');
       }
     }
   }
@@ -149,6 +173,7 @@ function weaveForestSkirt(opts) {
           if (y < 88 && ((isLeft && x > -1) || (!isLeft && x < 0))) continue;
           if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
           if (y >= 86 && (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0)) continue;
+          if (y >= 82 && z >= 4 && z <= 10 && Math.abs(x + 0.5) <= 3.5) continue;
           const dx = x - cx;
           const dz = z - cz;
           const ang = Math.atan2(dz, dx);

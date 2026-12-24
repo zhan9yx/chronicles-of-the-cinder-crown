@@ -212,27 +212,78 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // 2. Broken bluestone bridge abutments & half-collapsed arch on west bank
+  // 2. Broken bluestone bridge abutments & reinforced half-collapsed masonry arch on west bank
+  // Stepped west pier cutwater footing grounded deep into the dry channel (y = 2..14)
+  g.box(CX - 39, 2, CZ - 11, CX - 17, 13, CZ + 11, stoneAged, 'stone');
+  g.box(CX - 16, 2, CZ - 8, CX - 14, 12, CZ + 8, stoneAged, 'stone');
+  g.box(CX - 13, 2, CZ - 5, CX - 12, 10, CZ + 5, stoneAged, 'stone');
+  // Main west masonry abutment body & weathered coping/parapets
   g.box(CX - 38, 10, CZ - 10, CX - 18, 28, CZ + 10, bluestone, 'stone');
   g.box(CX - 38, 28, CZ - 10, CX - 18, 32, CZ - 8, stoneAged, 'stone');
   g.box(CX - 38, 28, CZ + 8, CX - 18, 32, CZ + 10, stoneAged, 'stone');
+  // Horizontal masonry string-course ledge at roadbed level
+  g.box(CX - 39, 26, CZ - 11, CX - 17, 27, CZ + 11, stoneAged, 'stone');
 
-  // Surviving cantilevered half-arch reaching out over the dry channel
-  for (let x = CX - 18; x <= CX - 2; x++) {
-    const t = (x - (CX - 18)) / 16;
-    const archY = Math.round(18 + Math.sin(t * Math.PI * 0.6) * 9);
-    g.box(x, archY, CZ - 9, x, 28, CZ + 9, bluestone, 'stone');
-    if (x < CX - 6) g.set(x, 29, CZ - 9, moss(x, 29, CZ - 9), 'moss');
+  // Reinforced cantilevered half-arch with thick twin voussoir ribs, stepped underside corbels & spandrel wall
+  for (let x = CX - 18; x <= CX - 3; x++) {
+    const t = (x - (CX - 18)) / 15;
+    // Arch soffit rises gracefully from springer (y = 11) toward broken crown (y = 23)
+    const soffitY = Math.round(11 + Math.sin(t * Math.PI * 0.56) * 12);
+    // Keep deck broken organically near the tip while maintaining >= 5v structural depth
+    const deckY = x <= CX - 7 ? 28 : Math.round(28 - (x - (CX - 7)) * 0.6);
+    const ribBottom = Math.max(8, soffitY - 3);
+    // Solid spandrel core & deck slab
+    g.box(x, soffitY, CZ - 9, x, deckY, CZ + 9, bluestone, 'stone');
+    // Thick twin outer masonry arch ribs (alternating voussoirs)
+    const voussoirCol = (x % 2 === 0) ? stoneAged : bluestone;
+    g.box(x, ribBottom, CZ - 10, x, soffitY + 1, CZ - 7, voussoirCol, 'stone');
+    g.box(x, ribBottom, CZ + 7, x, soffitY + 1, CZ + 10, voussoirCol, 'stone');
+    // Central underside arch spine rib for 3D structural depth from below
+    g.box(x, Math.max(9, soffitY - 2), CZ - 2, x, soffitY, CZ + 2, stoneAged, 'stone');
+    // Jagged broken parapet stub walls extending partway onto the surviving arch
+    if (x <= CX - 11) {
+      g.box(x, deckY + 1, CZ - 10, x, deckY + (x <= CX - 14 ? 4 : 2), CZ - 8, stoneAged, 'stone');
+    }
+    if (x <= CX - 13) {
+      g.box(x, deckY + 1, CZ + 8, x, deckY + (x <= CX - 15 ? 4 : 2), CZ + 10, stoneAged, 'stone');
+    }
+    // Moss accents clinging to broken top edges
+    if (x < CX - 6 && (x % 2 === 0)) {
+      g.set(x, deckY + 1, CZ - 9, moss(x, deckY + 1, CZ - 9), 'moss');
+      if (x < CX - 10) g.set(x, deckY + 1, CZ + 8, moss(x, deckY + 1, CZ + 8), 'moss');
+    }
+  }
+  // Stepped underside corbel buttresses bracing the springer into the west pier
+  for (let i = 0; i < 4; i++) {
+    const cxStep = CX - 17 + i * 2;
+    const cyTop = 20 + i;
+    g.box(cxStep, 11, CZ - 10, cxStep + 1, cyTop - i * 2, CZ - 8, stoneAged, 'stone');
+    g.box(cxStep, 11, CZ + 8, cxStep + 1, cyTop - i * 2, CZ + 10, stoneAged, 'stone');
   }
 
-  // Opposite east bank broken pier abutment
+  // Opposite east bank broken pier abutment with matching cutwater footing & broken arch springer stub
+  g.box(CX + 17, 2, CZ - 11, CX + 39, 13, CZ + 11, stoneAged, 'stone');
+  g.box(CX + 14, 2, CZ - 8, CX + 16, 12, CZ + 8, stoneAged, 'stone');
+  g.box(CX + 12, 2, CZ - 5, CX + 13, 10, CZ + 5, stoneAged, 'stone');
   g.box(CX + 18, 10, CZ - 10, CX + 38, 26, CZ + 10, bluestone, 'stone');
+  g.box(CX + 17, 24, CZ - 11, CX + 39, 25, CZ + 11, stoneAged, 'stone');
   g.box(CX + 18, 26, CZ - 10, CX + 36, 30, CZ - 8, stoneAged, 'stone');
   g.box(CX + 18, 26, CZ + 8, CX + 36, 30, CZ + 10, stoneAged, 'stone');
+  // East bank broken arch springer stub reaching toward the gap
+  for (let x = CX + 13; x <= CX + 17; x++) {
+    const t = ((CX + 18) - x) / 6;
+    const soffitY = Math.round(11 + Math.sin(t * Math.PI * 0.5) * 9);
+    const deckY = Math.round(26 - Math.max(0, (CX + 16 - x)) * 1.1);
+    g.box(x, soffitY, CZ - 9, x, deckY, CZ + 9, bluestone, 'stone');
+    g.box(x, Math.max(8, soffitY - 3), CZ - 10, x, soffitY + 1, CZ - 7, stoneAged, 'stone');
+    g.box(x, Math.max(8, soffitY - 3), CZ + 7, x, soffitY + 1, CZ + 10, stoneAged, 'stone');
+  }
 
-  // Collapsed arch stone blocks resting in the dry ford channel
-  g.ellipsoid(CX + 4, 6, CZ - 2, 5.5, 3.2, 4.8, stoneAged, 'stone');
-  g.ellipsoid(CX + 10, 5, CZ + 5, 4.2, 2.5, 4.0, bluestone, 'stone');
+  // Collapsed arch stone blocks & voussoir rubble resting in the dry ford channel
+  g.ellipsoid(CX + 2, 5, CZ - 3, 5.5, 3.2, 4.8, stoneAged, 'stone');
+  g.ellipsoid(CX + 9, 5, CZ + 5, 4.4, 2.6, 4.0, bluestone, 'stone');
+  g.box(CX - 6, 3, CZ - 6, CX - 1, 7, CZ - 2, stoneAged, 'stone');
+  g.box(CX - 4, 3, CZ + 3, CX + 1, 6, CZ + 7, bluestone, 'stone');
 
   // 3. Mooring timber posts & hemp ferry guide rope on south-east bank
   g.box(CX + 20, 10, CZ + 18, CX + 22, 22, CZ + 20, timberPost, 'wood');

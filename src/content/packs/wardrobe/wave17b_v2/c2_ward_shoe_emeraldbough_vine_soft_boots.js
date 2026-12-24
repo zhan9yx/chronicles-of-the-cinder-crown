@@ -84,8 +84,8 @@ function craftSide(isRight, pal) {
   const dir = isRight ? 1 : -1;
   const fBone = isRight ? 'foot.R' : 'foot.L';
   const sBone = isRight ? 'shin.R' : 'shin.L';
-  const fReg = isRight ? 'foot_R' : 'foot_L';
-  const sReg = isRight ? 'shin_R' : 'shin_L';
+  const fReg = isRight ? 'FOOT_R' : 'FOOT_L';
+  const sReg = isRight ? 'SHIN_R' : 'SHIN_L';
   const voxels = new Map();
 
   const stamp = (x, y, z, col, mat, bone, region) => {
@@ -110,6 +110,8 @@ function craftSide(isRight, pal) {
         const cornerX = x === ox0 || x === ox1;
         const cornerZ = z === oz0 || z === oz1;
         if (cornerX && cornerZ && y >= 2) continue;
+        // Clear rear ankle seam against shin during step pose
+        if (y === 11 && z <= -7) continue;
 
         let mat = 'fabric';
         let col = pal.moss;
@@ -232,12 +234,12 @@ export function buildVisual(cfg = {}) {
     mountSlot: 'footwear',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: [
+    wearableParts: _d2FilterSeamParts([
       { bone: 'foot.L', voxels: footL },
       { bone: 'shin.L', voxels: shinL },
       { bone: 'foot.R', voxels: footR },
       { bone: 'shin.R', voxels: shinR },
-    ],
+    ]),
   };
 
   if (opts.mode === 'wearable') return wearable;
@@ -291,3 +293,11 @@ export function buildVisual(cfg = {}) {
 
 export const build = (cfg = {}) => buildVisual(cfg);
 export default ASSET_ENTRY;
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-16,12,-2","15,12,-2"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

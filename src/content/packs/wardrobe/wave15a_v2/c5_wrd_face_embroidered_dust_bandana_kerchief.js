@@ -91,8 +91,8 @@ function weaveBandanaVoxels(pal) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    const bone = iy <= 156 ? 'neck' : 'head';
-    const region = iy <= 156 ? 'NECK' : 'HEAD';
+    const bone = 'head';
+    const region = 'HEAD';
     lattice.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 

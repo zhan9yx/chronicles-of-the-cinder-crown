@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_SIZE,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -121,6 +121,7 @@ function collidesHeroBody(x, y, z) {
     if (fx * fx + fy * fy + fz * fz < 1.12) return true;
     if (y === 181 && x >= -2 && x <= 0 && z >= 7 && z <= 9) return true;
   }
+  if (y >= 173 && y <= 188 && z >= -5 && z <= 2 && ((x >= -14 && x <= -2) || (x >= 1 && x <= 13))) return true;
   if (y >= 144 && y <= 159) {
     const nx = (x + 0.5) / 6.7;
     const nz = (z + 2.5) / 5.7;
@@ -131,10 +132,8 @@ function collidesHeroBody(x, y, z) {
   return false;
 }
 
-function pickBone(y) {
-  if (y >= 157) return { bone: 'head', region: 'HEAD' };
-  if (y >= 144) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'BACK' };
+function pickBone(_y) {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function buildTopknotVoxels(pal, lowCap) {

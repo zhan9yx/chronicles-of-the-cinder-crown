@@ -44,7 +44,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'special', 'death',
 ]);
 
 const GLIDER_PAL = Object.freeze({
@@ -571,7 +571,7 @@ export const ASSET_ENTRY = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
-  jointLimits: JOINT_LIMITS,
+  limits: JOINT_LIMITS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

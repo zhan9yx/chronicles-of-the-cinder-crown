@@ -86,12 +86,20 @@ function craftWavecrestVoxels(opts) {
   const { q } = oceanPalette(opts);
   const cells = new Map();
 
+  const BONE_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const setCell = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    cells.set(`${ix}|${iy}|${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    const canonicalRegion = BONE_REGION[bone] || region;
+    cells.set(`${ix}|${iy}|${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonicalRegion });
   };
 
   // Pelvis waist sash with diagonal clasp ribbon (y=88..97)
@@ -204,7 +212,7 @@ function createWearable(opts) {
     mountSlot: 'outer_bottom',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: [...byBone.entries()].map(([bone, list]) => ({ bone, voxels: list })),
+    wearableParts: _d2FilterSeamParts([...byBone.entries()].map(([bone, list]) => ({ bone, voxels: list }))),
   };
 }
 
@@ -271,3 +279,11 @@ export function build(options = {}) {
 }
 
 export default buildVisual;
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-13,93,8","-2,85,6","1,85,6","1,85,7","10,89,12","12,92,9","12,93,8","13,88,11","14,90,9","9,92,10"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

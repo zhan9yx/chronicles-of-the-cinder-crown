@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze(['pelvis']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -94,7 +94,7 @@ function buildRibbonWearable(pal) {
 
   const cx = -0.5;
   const cz = -1.0;
-  const yLo = 92;
+  const yLo = 94;
   const yHi = 101;
 
   // 1. Pleated teal silk waist band with double brass rims & cream diamond motifs
@@ -146,7 +146,7 @@ function buildRibbonWearable(pal) {
   for (const side of [-1, 1]) {
     const hipX = cx + side * 20.0;
     const knotY = 95.0;
-    const legBone = side < 0 ? 'thigh.L' : 'thigh.R';
+    const legBone = 'pelvis';
 
     // 3a. Brass clasp ring & gathered knot on hip
     for (let y = 92; y <= 98; y += 1) {
@@ -181,8 +181,8 @@ function buildRibbonWearable(pal) {
 
     // 3c. Twin S-curve draped ribbons hanging from hip knot (y=92 down to y=48 / y=54)
     const tails = [
-      { zOff: 2.8, len: 44, flare: 3.4, phase: 0.0, wb: 2.7 },
-      { zOff: -3.0, len: 38, flare: 2.8, phase: 1.4, wb: 2.4 },
+      { zOff: 2.8, len: 26, flare: 3.4, phase: 0.0, wb: 2.7 },
+      { zOff: -3.0, len: 22, flare: 2.8, phase: 1.4, wb: 2.4 },
     ];
     for (const tail of tails) {
       const steps = tail.len * 2;

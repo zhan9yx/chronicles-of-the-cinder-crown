@@ -102,6 +102,7 @@ function weaveSilkSkirt(pal) {
         const dIn = (dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2;
         if (dOut > 1.0 || dIn < 1.0) continue;
         if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 11 : 8) && y <= 98) continue;
+        if (y <= 92 && x >= 3 && x <= 10 && z >= 9) continue;
 
         const isClaspRune = y >= 94 && y <= 96 && dz > 8.5 && Math.abs(dx) <= 1.6;
         const isWebTrim = y === 99 || y === 91 || (y >= 92 && y <= 98 && dz > 8.5 && Math.abs(dx) <= 3.5);
@@ -153,7 +154,7 @@ function weaveSilkSkirt(pal) {
 
         const isL = x <= -1;
         const bone = isShin ? (isL ? 'shin.L' : 'shin.R') : (isL ? 'thigh.L' : 'thigh.R');
-        const reg = isShin ? (isL ? 'CALF_L' : 'CALF_R') : (isL ? 'THIGH_L' : 'THIGH_R');
+        const reg = isShin ? (isL ? 'SHIN_L' : 'SHIN_R') : (isL ? 'THIGH_L' : 'THIGH_R');
 
         const nearSlitEdge = y <= 83 && Math.abs(Math.abs(dz) - slitHalfZ) <= 1.5 && Math.abs(dx) > 10.0;
         const isRunePip = (y === 40 || y === 62 || y === 28) && nearSlitEdge;

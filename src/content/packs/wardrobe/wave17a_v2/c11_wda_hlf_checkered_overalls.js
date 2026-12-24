@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: SCALE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
   preserveMask: KEEP_REGIONS,
@@ -102,6 +102,8 @@ function constructOveralls(pal) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if ((bone === 'thigh.L' || bone === 'thigh.R') && iy >= 85 && iz >= 6 && Math.abs(ix) <= 2) return;
+    if (bone === 'pelvis' && iy <= 92 && iz >= 7 && Math.abs(ix) >= 6 && Math.abs(ix) <= 15) return;
     out.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -231,8 +233,8 @@ function constructOveralls(pal) {
       } else {
         col = ginghamColor(pal, ix, y);
       }
-      setVox(ix, y, frontZ + 1, col, mat, 'spine', 'SPINE');
-      setVox(ix, y, frontZ, pal.mossDark, 'fabric', 'spine', 'SPINE');
+      setVox(ix, y, frontZ + 1, col, mat, 'pelvis', 'PELVIS');
+      setVox(ix, y, frontZ, pal.mossDark, 'fabric', 'pelvis', 'PELVIS');
     }
   }
 
@@ -244,8 +246,8 @@ function constructOveralls(pal) {
       const ix = Math.round(cx + dx);
       const isTrim = y === 106 || Math.abs(dx) === hw;
       const col = isTrim ? pal.walnut : ginghamColor(pal, ix, y);
-      setVox(ix, y, backZ, col, 'fabric', 'spine', 'SPINE');
-      setVox(ix, y, backZ + 1, pal.mossDark, 'fabric', 'spine', 'SPINE');
+      setVox(ix, y, backZ, col, 'fabric', 'pelvis', 'PELVIS');
+      setVox(ix, y, backZ + 1, pal.mossDark, 'fabric', 'pelvis', 'PELVIS');
     }
   }
 

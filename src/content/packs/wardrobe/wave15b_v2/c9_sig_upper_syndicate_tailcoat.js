@@ -14,7 +14,7 @@ const OFFSET_M = 0.036;
 const TAIL_MATS = Object.freeze(['fabric', 'silk', 'brass']);
 const KEEP_MASK = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const TAIL_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R',
   'upperArm.L', 'upperArm.R',
   'forearm.L', 'forearm.R',
@@ -84,7 +84,7 @@ function resolveTailPalette(opts) {
 
 function tailcoatContour(y) {
   if (y <= 98) {
-    return { rx: 20.6, rzF: 12.2, rzB: 13.0, bone: 'pelvis' };
+    return { rx: 20.6, rzF: 12.2, rzB: 13.0, bone: 'spine' };
   }
   if (y <= 115) {
     const f = (y - 99) / 16;
@@ -154,8 +154,8 @@ function stitchLapelTrim(map, sw) {
 function cutSwallowtails(map, sw) {
   // Twin tapered swallowtail coattails hanging cleanly behind the back/thighs (z = -14..-13)
   for (const sgn of [-1, 1]) {
-    for (let y = 62; y <= 96; y += 1) {
-      const f = (96 - y) / 34;
+    for (let y = 77; y <= 96; y += 1) {
+      const f = (96 - y) / 19;
       const inEdge = 2 + Math.round(f * 1.4);
       const outEdge = 13 - Math.round(f * 4.5);
       for (let adx = inEdge; adx <= outEdge; adx += 1) {
@@ -164,10 +164,10 @@ function cutSwallowtails(map, sw) {
         const isTrim = adx === inEdge || adx === outEdge || y <= 63;
         const col = isTrim ? (y === 62 ? sw.goldHi : sw.goldBase) : ((x + y) % 5 === 0 ? sw.navyMid : sw.navyDeep);
         const mat = isTrim ? 'brass' : 'fabric';
-        map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: 'pelvis', region: 'PELVIS' });
+        map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: 'spine', region: 'BACK' });
         if (y >= 72) {
           map.set(`${x},${y},${z - 1}`, {
-            x, y, z: z - 1, color: isTrim ? sw.goldDark : sw.navyDeep, material: mat, bone: 'pelvis', region: 'PELVIS',
+            x, y, z: z - 1, color: isTrim ? sw.goldDark : sw.navyDeep, material: mat, bone: 'spine', region: 'BACK',
           });
         }
       }
@@ -184,6 +184,7 @@ function mountEpaulet(map, side, sw) {
     const x = startX + side * i;
     const y = 145 - Math.floor(i * 0.25);
     for (let z = -6; z <= 3; z += 1) {
+      if (y <= 144 && Math.abs(x) >= 19) continue;
       const isEdge = z === -6 || z === 3 || i >= 6;
       const col = isEdge ? (i === 7 && z % 2 === 0 ? sw.goldHi : sw.goldBase) : sw.collarDark;
       const mat = isEdge ? 'brass' : 'silk';
@@ -214,6 +215,8 @@ function tailorSleeves(map, side, sw) {
         const x = Math.round(cx + ca * sq * (rx - d));
         const z = Math.round(cz + sa * sq * (rz - d));
         if (y >= 114 && y <= 144 && (isL ? x > -23 : x < 22)) continue;
+        if (y === 112 && Math.abs(x) >= 29 && z >= 2) continue;
+        if (y >= 140 && Math.abs(x) <= 22 && z >= 5) continue;
         const col = d === 1 ? sw.navyDeep : ((x + y) % 7 === 0 ? sw.navyMid : sw.navyBase);
         map.set(`${x},${y},${z}`, { x, y, z, color: col, material: 'fabric', bone: uaBone, region: uaReg });
       }

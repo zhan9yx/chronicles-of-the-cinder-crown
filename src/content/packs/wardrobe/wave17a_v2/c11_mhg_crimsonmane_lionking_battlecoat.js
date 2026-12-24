@@ -21,7 +21,7 @@ const CELL_M = 0.01;
 const COAT_MATS = Object.freeze(['fur', 'fabric', 'forged_metal', 'brass', 'forged_metal']);
 const UNCOVERED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const RIG_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
 ]);
 
@@ -103,8 +103,14 @@ class LionBattlecoatComposer {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 86 || iy > 152 || Math.abs(ix) > 40 || Math.abs(iz) > 22) return;
-    if (bone === 'pelvis' && iy <= 91 && iz >= 7 && Math.abs(ix) <= 17) return;
+    if (iy <= 91 && iz >= 7 && Math.abs(ix) <= 17) return;
+    if (iy === 92 && iz >= 8 && Math.abs(ix) >= 10) return;
     if (bone === 'chest') {
+      if (iy >= 130 && iy <= 133 && iz <= -9 && Math.abs(ix) >= 18) return;
+      if (iy >= 116 && iy <= 144 && iz >= -11 && iz <= 6) {
+        if (ix <= -20 && ix >= -31) return;
+        if (ix >= 20 && ix <= 30) return;
+      }
       if (iy >= 116 && iy <= 144 && iz >= -9 && iz <= 6) {
         if (ix <= -16 && ix >= -31) return;
         if (ix >= 15 && ix <= 30) return;
@@ -119,12 +125,14 @@ class LionBattlecoatComposer {
     }
     if (bone === 'upperArm.L' || bone === 'upperArm.R') {
       if (iy >= 139 && iy <= 143 && iz >= -7 && iz <= 4 && Math.abs(ix) <= 25) return;
+      if (iy >= 139 && iy <= 141 && Math.abs(ix) <= 23 && (iz >= 4 || iz <= -7)) return;
       if (iy >= 112 && iy <= 138 && iz >= -8 && iz <= 4) {
         if (ix <= -18 && ix >= -24) return;
         if (ix >= 17 && ix <= 24) return;
       }
     }
     if (bone === 'forearm.L' || bone === 'forearm.R') {
+      if (iy === 112 && iz <= -5) return;
       if (iy >= 106 && iy <= 112 && iz >= -6 && iz <= 2) {
         if (ix <= -23 && ix >= -27) return;
         if (ix >= 23 && ix <= 27) return;
@@ -163,7 +171,7 @@ class LionBattlecoatComposer {
         rzB = 12.4 + t * 1.4;
       }
 
-      const bone = lower ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+      const bone = y <= 115 ? 'spine' : 'chest';
       const count = Math.ceil((2 * Math.PI * rx) / 0.5);
       for (let i = 0; i < count; i += 1) {
         const phi = (i / count) * Math.PI * 2;
@@ -186,7 +194,7 @@ class LionBattlecoatComposer {
           const rz = cz >= 0 ? rzF : rzB;
           const x = Math.round(this.centerX + cx * (rx + d));
           const z = Math.round(this.centerZ + cz * (rz + d));
-          const region = lower ? 'PELVIS' : (y <= 115 ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST'));
+          const region = y <= 115 ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST');
 
           if (y >= 138 && d === 0 && cz > 0.1) {
             this.plot(x, y, z, this.hex.lining, 'fabric', bone, region);

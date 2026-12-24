@@ -139,8 +139,8 @@ function stampTorsoSurcoat(bag, sh) {
     let baseRegion;
 
     if (y <= 98) {
-      bone = 'pelvis';
-      baseRegion = 'PELVIS';
+      bone = 'spine';
+      baseRegion = 'ABDOMEN';
       const f = (98 - y) / 11;
       rx = 20.6 + f * 1.4;
       rzFront = 12.2 + f * 1.4;
@@ -182,11 +182,10 @@ function stampTorsoSurcoat(bag, sh) {
         if (carveOpenThroat(x, y, z)) continue;
 
         // Open armholes cleanly on chest flanks where upperArms and shoulders attach
-        if (y >= 115 && y <= 145 && Math.abs(dx) >= 15.0 && dz >= -10 && dz <= 7) continue;
+        if (y >= 115 && y <= 145 && Math.abs(dx) >= 14.5 && dz >= -10 && dz <= 8) continue;
 
-        // Avoid swinging thigh overlap in step pose near lower pelvis sides & front-right hem
-        if (y <= 91 && Math.abs(dx) >= 10 && Math.abs(dx) <= 19 && dz >= -9 && dz <= 8) continue;
-        if (y <= 90 && x >= 1 && x <= 14 && z >= 9) continue;
+        // Avoid swinging thigh overlap in step/stride poses across entire front lower hem
+        if (y <= 95 && dz > -2) continue;
 
         const region = bone === 'chest' ? (dz < 0 ? 'BACK' : 'CHEST') : baseRegion;
         const isInner = qIn < 1.24;
@@ -250,31 +249,30 @@ function stampTorsoSurcoat(bag, sh) {
     }
   }
 
-  // Pointed heraldic rear tabard panel hanging cleanly behind pelvis (y=73..88)
-  for (let y = 73; y <= 88; y += 1) {
-    const f = (88 - y) / 15;
+  // Pointed heraldic rear tabard panel hanging cleanly behind pelvis (y=76..88, spine reach >= 76)
+  for (let y = 76; y <= 88; y += 1) {
+    const f = (88 - y) / 12;
     const halfW = Math.round(6.5 * (1 - f * 0.62));
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const x = Math.round(cx + dx);
-      const isEdge = Math.abs(dx) === halfW || y === 73 || y === 74;
-      const col = isEdge ? sh.goldBase : ((Math.abs(dx) <= 1 && y >= 78 && y <= 84) ? sh.amberGlow : sh.crimsonBase);
-      const mat = isEdge ? 'brass' : ((Math.abs(dx) <= 1 && y >= 78 && y <= 84) ? 'emissive_rune' : 'fabric');
-      bag.set(x, y, -13, col, mat, 'pelvis', 'PELVIS');
-      bag.set(x, y, -14, isEdge ? sh.goldShade : sh.crimsonDeep, isEdge ? 'brass' : 'fabric', 'pelvis', 'PELVIS');
+      const isEdge = Math.abs(dx) === halfW || y === 76 || y === 77;
+      const col = isEdge ? sh.goldBase : ((Math.abs(dx) <= 1 && y >= 80 && y <= 85) ? sh.amberGlow : sh.crimsonBase);
+      const mat = isEdge ? 'brass' : ((Math.abs(dx) <= 1 && y >= 80 && y <= 85) ? 'emissive_rune' : 'fabric');
+      bag.set(x, y, -13, col, mat, 'spine', 'ABDOMEN');
+      bag.set(x, y, -14, isEdge ? sh.goldShade : sh.crimsonDeep, isEdge ? 'brass' : 'fabric', 'spine', 'ABDOMEN');
     }
   }
-  // Short pointed front heraldic belt-tabard clear of swinging thigh.R in step pose (y=80..91, z=14)
-  for (let y = 80; y <= 91; y += 1) {
-    const f = (91 - y) / 11;
+  // Short pointed front heraldic belt-tabard clear of swinging thighs in step/stride (y=90..95, z=13..14)
+  for (let y = 90; y <= 95; y += 1) {
+    const f = (95 - y) / 5;
     const halfW = Math.round(5.0 * (1 - f * 0.58));
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const x = Math.round(cx + dx);
-      if (y <= 89 && x >= 2 && x <= 14) continue;
-      const isEdge = Math.abs(dx) === halfW || y === 80;
+      const isEdge = Math.abs(dx) === halfW || y === 90;
       const col = isEdge ? sh.goldBase : sh.crimsonBase;
       const mat = isEdge ? 'brass' : 'fabric';
-      bag.set(x, y, 13, col, mat, 'pelvis', 'PELVIS');
-      bag.set(x, y, 14, isEdge ? sh.goldHi : col, mat, 'pelvis', 'PELVIS');
+      bag.set(x, y, 13, col, mat, 'spine', 'ABDOMEN');
+      bag.set(x, y, 14, isEdge ? sh.goldHi : col, mat, 'spine', 'ABDOMEN');
     }
   }
 }
@@ -289,7 +287,7 @@ function sculptWingedPauldron(bag, side, sh) {
   for (let i = 0; i <= 14; i += 1) {
     const t = i / 14;
     const wx = Math.round(baseX + side * (t * 13.5));
-    const archY = Math.round(146 + Math.sin(t * Math.PI * 0.82) * 5.0);
+    const archY = Math.round(147 + Math.sin(t * Math.PI * 0.82) * 5.0);
     const zHalf = Math.max(2, Math.round(7.0 - t * 2.8));
     for (let dz = -zHalf; dz <= zHalf; dz += 1) {
       const z = Math.round(-1.5 + dz);
@@ -302,7 +300,7 @@ function sculptWingedPauldron(bag, side, sh) {
         const rim = dy === 1 || Math.abs(dz) === zHalf || i >= 12;
         const color = rim ? (i >= 13 ? sh.goldHi : sh.goldBase) : (dy === -1 ? sh.crimsonDeep : sh.crimsonBase);
         const material = rim ? 'brass' : 'fabric';
-        bag.set(wx, y, z, color, material, i <= 2 ? 'chest' : bone, i <= 2 ? (z < 0 ? 'BACK' : 'CHEST') : region);
+        bag.set(wx, y, z, color, material, i <= 4 ? 'chest' : bone, i <= 4 ? (z < 0 ? 'BACK' : 'CHEST') : region);
       }
     }
   }
@@ -315,9 +313,9 @@ function sculptCeremonialArm(bag, side, sh) {
   const uaRegion = isLeft ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
   const faRegion = isLeft ? 'FOREARM_L' : 'FOREARM_R';
 
-  // Upper arm sleeve: y = 112..144 (clear outside upperArm body bounds)
-  for (let y = 112; y <= 144; y += 1) {
-    const t = (144 - y) / 32;
+  // Upper arm sleeve: y = 113..139 (clear outside upperArm body bounds and elbow bend)
+  for (let y = 113; y <= 139; y += 1) {
+    const t = (139 - y) / 27;
     const cx = isLeft ? (-22.6 - t * 4.8) : (21.6 + t * 4.8);
     const cz = -2.0 - t * 0.6;
     const rx = 6.9 + (t < 0.25 ? (0.25 - t) * 4.0 : 0);

@@ -116,7 +116,7 @@ function traceParkaShell(store, t) {
   while (y <= yEnd) {
     const isPelvis = y <= 98;
     const isSpine = y >= 99 && y <= 115;
-    const bone = isPelvis ? 'pelvis' : (isSpine ? 'spine' : 'chest');
+    const bone = (isPelvis || isSpine) ? 'spine' : 'chest';
     const u = (y - yStart) / (yEnd - yStart);
 
     // Parka silhouette: flared fur hem, cinched waist, sturdy barrel chest
@@ -171,7 +171,7 @@ function traceParkaShell(store, t) {
         if (y <= 91 && Math.abs(dx) >= 11 && z >= -8 && z <= 7) continue;
         if (y <= 89 && x >= 5 && x <= 14 && z >= 9) continue;
 
-        const region = bone === 'chest' ? (sa < 0 ? 'BACK' : 'CHEST') : (isPelvis ? 'PELVIS' : 'ABDOMEN');
+        const region = bone === 'chest' ? (sa < 0 ? 'BACK' : 'CHEST') : 'ABDOMEN';
         const noise = buildPeltNoise(x, y, z);
 
         let color = sa < -0.25 ? t.hideMid : (noise > 0.7 ? t.hideBright : t.hideBase);
@@ -233,6 +233,7 @@ function drapeWolfHood(store, t) {
         const x = Math.round(ox + ca * (rx - w));
         const z = Math.round(oz + sa * (rz - w) - (isHood ? 3.8 : 0));
         if (!isHood && y <= 144 && Math.abs(x - ox) < 23 && z > -10 && z < 7) continue;
+        if (!isHood && y === 144 && x >= 22 && z >= -3 && z <= 2) continue;
         const n = buildPeltNoise(x, y, z);
         const col = n > 0.72 ? t.peltLight : (n > 0.38 ? t.peltBase : (n > 0.16 ? t.peltMid : t.peltDark));
         const bone = (!isHood && Math.abs(x - ox) >= 18) ? (x < ox ? 'shoulder.L' : 'shoulder.R') : 'chest';
@@ -266,6 +267,8 @@ function bindHuntSleeve(store, side, t) {
         const x = Math.round(cx + ca * sq * (rx - d));
         const z = Math.round(cz + sa * sq * (rz - d));
         if (y >= 114 && y <= 144 && (isL ? x > -23 : x < 22)) continue;
+        if (!isL && y === 112 && z >= 2) continue;
+        if (!isL && x === 22 && y >= 140 && z >= 5) continue;
         const n = buildPeltNoise(x, y, z);
         let col = n > 0.62 ? t.hideBright : (n < 0.25 ? t.hideDark : t.hideBase);
         let mat = 'fabric';

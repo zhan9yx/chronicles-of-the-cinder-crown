@@ -58,7 +58,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: 0.013,
   channels: {
     eyelids: {
       eyeWidthV: 4,
@@ -725,7 +725,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   canonicalCoordinates: CANONICAL_COORDINATES,
   canonicalUnits: CANONICAL_UNITS,
   craftTier: MASTER,
-  worldSize: Object.freeze({ w: 1.0, h: 2.1, d: 2.24 }),
+  worldSize: Object.freeze({ w: 0.585, h: 2.015, d: 1.469 }),
   tags: Object.freeze(['pet', 'mount', 'rare_morph', 'snow_stag', 'saddle_mount']),
   geometrySpec: Object.freeze({
     geometryId: `geom_${ASSET_ID}`,

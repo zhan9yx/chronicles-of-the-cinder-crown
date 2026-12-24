@@ -106,8 +106,8 @@ function buildOneSnowboot(right, raw) {
   const store = new Map();
   const fBone = right ? 'foot.R' : 'foot.L';
   const sBone = right ? 'shin.R' : 'shin.L';
-  const fReg = right ? 'foot_R' : 'foot_L';
-  const sReg = right ? 'shin_R' : 'shin_L';
+  const fReg = right ? 'FOOT_R' : 'FOOT_L';
+  const sReg = right ? 'SHIN_R' : 'SHIN_L';
 
   const emit = (x, y, z, col, mat, bone, region) => {
     if (y < 0) return;
@@ -125,6 +125,8 @@ function buildOneSnowboot(right, raw) {
     for (let z = oz0; z <= oz1; z += 1) {
       for (let x = ox0; x <= ox1; x += 1) {
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        // Ankle rear flexion clearance so foot shell clears shin in step/stride
+        if (y >= 11 && z <= -6) continue;
         // Deep winter lugged tread cutouts on bottom layer
         if (y === 0 && (Math.abs(z) % 3 === 1) && x > ox0 && x < ox1) continue;
         const isSole = y <= 2;
@@ -164,7 +166,7 @@ function buildOneSnowboot(right, raw) {
   }
 
   // Wide mid-calf shaft (y=12..25) with strap + iron buckle, topped by thick plush wolf-fur cuff (y=26..35)
-  for (let y = 12; y <= 35; y += 1) {
+  for (let y = 13; y <= 35; y += 1) {
     const [bx0, bx1, bz0, bz1] = mirrorIfRight(shinBoxL(y), right);
     const inCuff = y >= 26;
     const puff = inCuff ? Math.round(Math.sin(((y - 26) / 9) * Math.PI) * 2.2) : 0;

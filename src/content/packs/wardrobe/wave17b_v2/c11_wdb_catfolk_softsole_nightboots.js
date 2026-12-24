@@ -116,8 +116,8 @@ function buildNightSide(isRight, sw) {
   const side = isRight ? 1 : -1;
   const footBone = isRight ? 'foot.R' : 'foot.L';
   const shinBone = isRight ? 'shin.R' : 'shin.L';
-  const footReg = isRight ? 'foot_R' : 'foot_L';
-  const shinReg = isRight ? 'shin_R' : 'shin_L';
+  const footReg = isRight ? 'FOOT_R' : 'FOOT_L';
+  const shinReg = isRight ? 'SHIN_R' : 'SHIN_L';
   const map = new Map();
 
   const soleBase = scaleLinearHex(sw.hide, 0.52);
@@ -142,6 +142,7 @@ function buildNightSide(isRight, sw) {
       for (let x = ox0; x <= ox1; x += 1) {
         // Reject strictly inside body envelope (1cm clearance ring)
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        if (y === 11 && z <= -6) continue;
         // Soft chamfered corners for sleek catfolk silhouette without breaking connectivity
         const isCorner = (x === ox0 || x === ox1) && (z === oz0 || z === oz1);
         if (isCorner && y >= 2) continue;
@@ -195,6 +196,7 @@ function buildNightSide(isRight, sw) {
     for (let z = oz0; z <= oz1; z += 1) {
       for (let x = ox0; x <= ox1; x += 1) {
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        if (y === 12 && z === -2 && (x === 15 || x === -16)) continue;
         const isOuterClasp = y >= 12 && y <= 13 && (isRight ? x === ox1 : x === ox0) && Math.abs(z - (-2)) <= 1;
         const isFurRim = y >= 14;
         const mat = isOuterClasp ? 'metal' : (isFurRim ? 'fur' : 'silk');

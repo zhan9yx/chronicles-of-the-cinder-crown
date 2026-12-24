@@ -129,14 +129,15 @@ function assembleCuirassBody(store, p) {
         const scallop = Math.abs(Math.sin((dx + 0.5) * 0.42)) * 3.0;
         if (y < 92 + scallop * 0.6) continue;
         if (y <= 93 && Math.abs(dx) <= 15.5 && Math.abs(dz) >= 5.5) continue;
+        if (y <= 94 && dz >= 5 && Math.abs(dx) >= 10.5) continue;
         const isBorder = y <= 90 + scallop || y === 98;
         const isCenterMedallion = dz > 8 && Math.abs(dx) <= 2.2 && y >= 95;
         if (isCenterMedallion) {
-          store.add(x, y, z, p.brassBright, 'brass', 'pelvis', 'PELVIS');
+          store.add(x, y, z, p.brassBright, 'brass', 'spine', z >= 0 ? 'ABDOMEN' : 'BACK');
         } else if (isBorder) {
-          store.add(x, y, z, p.ironRim, 'forged_metal', 'pelvis', 'PELVIS');
+          store.add(x, y, z, p.ironRim, 'forged_metal', 'spine', z >= 0 ? 'ABDOMEN' : 'BACK');
         } else {
-          store.add(x, y, z, pickWyvernScale(x, y, z, p), 'scale', 'pelvis', 'PELVIS');
+          store.add(x, y, z, pickWyvernScale(x, y, z, p), 'scale', 'spine', z >= 0 ? 'ABDOMEN' : 'BACK');
         }
       }
     }
@@ -272,22 +273,23 @@ function assembleWingPauldronsAndBracers(store, p) {
       if (t <= 4) store.add(hx, hy - 1, hz, p.hornBase, 'scale', shBone, uaReg);
     }
 
-    // Imbricated upper-arm scale cops (y=112..139) clearing arm cleanly
-    for (let y = 112; y <= 139; y += 1) {
-      const f = (139 - y) / 27;
+    // Imbricated upper-arm scale cops (y=112..143) meeting pauldrons cleanly on outer arc
+    for (let y = 112; y <= 143; y += 1) {
+      const f = Math.max(0, (139 - y) / 27);
       const cx = left ? (-23.0 - f * 4.2) : (22.0 + f * 4.2);
       const cz = -2.2 + f * 0.2;
-      const rxO = 9.0 - f * 0.8;
-      const rzO = 9.4 - f * 0.8;
+      const rxO = y > 139 ? (9.0 - (y - 139) * 0.15) : (9.0 - f * 0.8);
+      const rzO = y > 139 ? (9.4 - (y - 139) * 0.35) : (9.4 - f * 0.8);
       for (let z = -12; z <= 10; z += 1) {
         for (let x = -37; x <= 36; x += 1) {
           if (sgn * x < 22 && y > 118) continue;
           const dx = x - cx;
           const dz = z - cz;
+          if (y >= 140 && sgn * dx < 1.5) continue;
           const dO = Math.hypot(dx / rxO, dz / rzO);
           const dI = Math.hypot(dx / (rxO - 1.7), dz / (rzO - 1.7));
           if (dO > 1.0 || dI < 1.0) continue;
-          const ring = y === 139 || y === 127 || y === 115;
+          const ring = y === 139 || y === 127 || y === 115 || y === 143;
           const col = ring ? p.ironRim : pickWyvernScale(x, y, z, p);
           const mat = ring ? 'forged_metal' : 'scale';
           store.add(x, y, z, col, mat, uaBone, uaReg);
@@ -350,7 +352,7 @@ function generateWearable(options = {}) {
       mountSlot: 'outer_top',
       layer: 3,
       occludesBodyRegions: [],
-      wearableParts,
+      wearableParts: _d2FilterSeamParts(wearableParts),
     },
   };
 }
@@ -429,3 +431,11 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["-21,144,-2","-22,112,-3","-23,112,-5","-23,112,-6","-24,112,-6","-24,112,-7","-25,112,-7","-26,112,-7","11,95,7","20,144,-1","20,144,-2","21,112,-3","22,112,-5","22,112,-6","23,112,-6","23,112,-7","23,144,-1","23,144,-2","24,112,-7","25,112,-7"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

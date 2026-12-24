@@ -47,7 +47,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -125,12 +125,14 @@ function generateWolftailData(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 118 || collidesHero(ix, iy, iz)) return;
+    if (iy < 135 || collidesHero(ix, iy, iz)) return;
     // Protect face, eyes, brows, mouth
     if (iz >= 5 && iy < 173 && Math.abs(ix + 0.5) <= 9.6) return;
     if (iz >= 8 && iy < 172 && Math.abs(ix + 0.5) <= 10.4) return;
-    const bone = iy >= 156 ? 'head' : iy >= 146 ? 'neck' : 'chest';
-    const region = iy >= 156 ? 'HEAD' : iy >= 146 ? 'NECK' : 'CHEST';
+    // Carve clean openings for feline ears
+    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -7) || (ix >= 5 && ix <= 13))) return;
+    const bone = 'head';
+    const region = 'HEAD';
     voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: colorHex >>> 0, material: mat, bone, region });
   }
 

@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
@@ -93,7 +93,7 @@ function makeSailorPalette(opts) {
 
 function torsoBoundsAtY(y) {
   // Exact outer superellipse half-axes around HeroBody torso cross-section with ~2cm clearance
-  if (y <= 98) return { rx: 19.6, rz: 12.2, cx: -0.5, cz: -1.0, bone: 'pelvis', p: 2.6 };
+  if (y <= 98) return { rx: 19.6, rz: 12.2, cx: -0.5, cz: -1.0, bone: 'spine', p: 2.6 };
   if (y <= 115) {
     const t = (y - 99) / 16;
     return { rx: 18.6 + t * 1.4, rz: 12.0 + t * 0.7, cx: -0.5, cz: -1.0, bone: 'spine', p: 2.6 };
@@ -123,6 +123,9 @@ function generateWearable(options = {}) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (bone.startsWith('upperArm.') && iy >= 139 && Math.abs(ix) <= 22 && iz >= 4) return;
+    if (bone === 'chest' && iy >= 138 && iy <= 141 && ix >= 15 && iz <= -7) return;
+    if (bone.startsWith('shoulder.') && iy <= 144 && Math.abs(ix) >= 20 && iz <= -1) return;
     const key = `${ix},${iy},${iz}`;
     voxMap.set(key, {
       x: ix,
@@ -207,7 +210,7 @@ function generateWearable(options = {}) {
     }
 
     // Swept hollow superellipse 3/4 sleeve (y=144 down to y=104)
-    for (let y = 104; y <= 144; y += 1) {
+    for (let y = 104; y <= 140; y += 1) {
       const f = (144 - y) / 40;
       let sx = isLeft ? -22.8 - f * 7.0 : 21.8 + f * 7.0;
       let sz = -2.0 + (y < 116 ? ((116 - y) / 12) * 3.0 : 0);

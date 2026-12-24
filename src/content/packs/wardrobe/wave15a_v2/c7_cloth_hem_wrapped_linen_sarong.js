@@ -104,6 +104,12 @@ function generateSarongWearable(options = {}) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    const canonicalRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : bone === 'shin.R' ? 'SHIN_R'
+      : region;
     const key = `${ix},${iy},${iz}`;
     voxelMap.set(key, {
       x: ix,
@@ -112,7 +118,7 @@ function generateSarongWearable(options = {}) {
       color: colorInt & 0xffffff,
       material,
       bone,
-      region,
+      region: canonicalRegion,
     });
   };
 
@@ -190,9 +196,9 @@ function generateSarongWearable(options = {}) {
         const ang = (i / steps) * Math.PI * 2;
         const ca = Math.cos(ang);
         const sa = Math.sin(ang);
-        // Deep lateral coastal stride slit on outer side below y=72
-        const onOuter = side < 0 ? ca < -0.78 : ca > 0.78;
-        if (y <= 72 && onOuter && Math.abs(sa) < 0.36) continue;
+        // Subtle lower-hem coastal stride slit on outer side below y=40
+        const onOuter = side < 0 ? ca < -0.82 : ca > 0.82;
+        if (y <= 40 && onOuter && Math.abs(sa) < 0.20) continue;
         const ripple = Math.sin(ang * 5 + drop * 2.2) * (0.35 + drop * 0.45);
         for (let w = 0; w < 2; w += 1) {
           const px = Math.round(cx + ca * (flareX + ripple - w * 0.9));
@@ -201,6 +207,7 @@ function generateSarongWearable(options = {}) {
           if (isLeft && px > -1) continue;
           if (!isLeft && px < 0) continue;
           if (y <= 68 && Math.abs(px + 0.5) < 1.2) continue;
+          if (y >= 84 && pz >= 6 && pz <= 10 && Math.abs(px + 0.5) <= 2.0) continue;
 
           const diagWrap = sa > 0.35 && Math.abs((px + 0.5) - (y - 60) * 0.28) <= 2.2;
           const isBottomTerra = y <= 37 || (y >= 44 && y <= 46);

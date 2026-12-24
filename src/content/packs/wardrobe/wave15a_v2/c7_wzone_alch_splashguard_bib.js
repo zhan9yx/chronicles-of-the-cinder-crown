@@ -180,7 +180,7 @@ function generateSplashguardVoxels(pal) {
   // 1. Linen under-smock shell (y=98..145) strictly outside HeroBody torso & clearing arms
   for (let y = 98; y <= 145; y += 1) {
     const b = bibTorsoBand(y);
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const wall = 2.0;
     for (let z = -17; z <= 17; z += 1) {
       const dz = z + 0.5;
@@ -219,10 +219,39 @@ function generateSplashguardVoxels(pal) {
     }
   }
 
-  // 2. Heavy waxed-oilskin front splashguard apron-bib (y=88..139, front +Z)
-  for (let y = 88; y <= 139; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
-    const b = bibTorsoBand(Math.max(92, y));
+  // 1b. Fitted linen work-smock forearm cuffs (y=96..109)
+  for (const sgn of [-1, 1]) {
+    const side = sgn < 0 ? 'L' : 'R';
+    for (let y = 96; y <= 109; y += 1) {
+      const f = (109 - y) / 13;
+      const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+      const fz = -0.2 + f * 2.0;
+      const rx = 6.4;
+      const rz = 7.4;
+      for (let dx = -8; dx <= 8; dx += 1) {
+        for (let dz = -9; dz <= 9; dz += 1) {
+          const o = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const i = (dx / (rx - 1.3)) ** 2 + (dz / (rz - 1.3)) ** 2;
+          if (o > 1.0 || i < 1.0) continue;
+          const px = Math.round(fx + dx);
+          const pz = Math.round(fz + dz);
+          const trim = y <= 98 || y >= 108;
+          voxMap.set(`${px},${y},${pz}`, {
+            x: px, y, z: pz,
+            color: pickTone(trim ? pal.oilStops : pal.linenStops, px, y, pz, 2) >>> 0,
+            material: 'fabric',
+            bone: `forearm.${side}`,
+            region: `FOREARM_${side}`,
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Heavy waxed-oilskin front splashguard apron-bib (y=96..139, front +Z, clear of thighs)
+  for (let y = 96; y <= 139; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
+    const b = bibTorsoBand(Math.max(96, y));
     let halfW = 11.8;
     if (y > 128) halfW = 11.2 - (y - 128) * 0.22;
     else if (y < 106) halfW = 11.8 + (106 - y) * 0.14;
@@ -234,10 +263,10 @@ function generateSplashguardVoxels(pal) {
 
       for (let d = 0; d < 2; d += 1) {
         const z = baseZ + d;
-        const isEdge = Math.abs(Math.abs(dx) - halfW) <= 1.1 || y <= 89 || y === 139;
+        const isEdge = Math.abs(Math.abs(dx) - halfW) <= 1.1 || y <= 97 || y === 139;
         const isTopGrommet = y === 137 && Math.abs(Math.abs(dx) - 7.5) <= 1.0;
         const isBeltRivet = y === 107 && Math.abs(dx) % 5 === 0;
-        const isPocketFlap = y >= 96 && y <= 104 && Math.abs(dx) <= 8.5 && d === 1;
+        const isPocketFlap = y >= 98 && y <= 104 && Math.abs(dx) <= 8.5 && d === 1;
         const isPocketTrim = isPocketFlap && (y === 104 || Math.abs(dx) >= 8);
 
         if (isTopGrommet || isBeltRivet) {
@@ -285,9 +314,9 @@ function generateSplashguardVoxels(pal) {
   // 4. Short rolled linen sleeves on upperArm.L/R strictly outside arm body envelope
   for (const sgn of [-1, 1]) {
     const armBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
-    for (let y = 126; y <= 141; y += 1) {
-      const t = (141 - y) / 15;
-      const cx = sgn < 0 ? (-22.5 - (141 - y) * 0.16) : (21.5 + (141 - y) * 0.16);
+    for (let y = 126; y <= 139; y += 1) {
+      const t = (139 - y) / 13;
+      const cx = sgn < 0 ? (-22.5 - (139 - y) * 0.16) : (21.5 + (139 - y) * 0.16);
       const cz = -1.8;
       const rxIn = 5.6 + (y >= 134 ? 0.5 : 0);
       const rzIn = 8.2 + (y >= 134 ? 0.4 : 0);
@@ -308,15 +337,6 @@ function generateSplashguardVoxels(pal) {
           put(x, y, z, col, 'fabric', armBone);
         }
       }
-    }
-    // High front-shoulder bridge tab connecting sleeve rim to chest outside shoulder.L/R
-    const sx = sgn < 0 ? -19 : 18;
-    for (let z = 5; z <= 6; z += 1) {
-      put(sx + sgn, 141, z, pal.linenStops[1], 'fabric', armBone);
-      put(sx, 141, z, pal.linenStops[1], 'fabric', armBone);
-      put(sx - sgn, 141, z, pal.linenStops[1], 'fabric', 'chest');
-      put(sx - sgn * 2, 141, z, pal.linenStops[1], 'fabric', 'chest');
-      put(sx - sgn * 3, 141, z, pal.linenStops[1], 'fabric', 'chest');
     }
   }
 

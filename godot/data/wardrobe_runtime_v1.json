@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "phase1_sha256": "f96e49d218aa09e5a368d10c10ad607476234f850a528a5a80ca4dd903dbc9c4",
+  "phase1_sha256": "77694e86a339b98653965170209a5811432f191b3ed2870c89b9ef7bb1521d16",
   "admission_scope": "one articulated rigid head item or jointly checked zero-overlap headwear; hat-off default race geometry",
   "races": {
     "c2_rc_race_morningstar_human": {
@@ -1129,7 +1129,8 @@
       "cultures": [
         "dragonborn"
       ],
-      "pairs": {}
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
     },
     "c11_wdb_dragonborn_flamegold_sash": {
       "name_zh": "焰纹金腰封",
@@ -1265,7 +1266,21 @@
       "cultures": [
         "lampborn"
       ],
-      "pairs": {}
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "native_fit"
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wdb_lampborn_moonveil_mitre.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "silk": "secondary_dye"
+      }
     },
     "c11_wdb_lampborn_warmglow_silkshawl": {
       "name_zh": "暖光丝绸帔",
@@ -1400,7 +1415,96 @@
       "cultures": [
         "tiefling"
       ],
-      "pairs": {}
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2649,
+            "overlapCells": 175,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -1,
+                172,
+                -15
+              ],
+              "body": [
+                -1,
+                172,
+                -15
+              ]
+            }
+          }
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2649,
+            "overlapCells": 2,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                9,
+                172,
+                7
+              ],
+              "body": [
+                9,
+                172,
+                7
+              ]
+            }
+          }
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "native_fit"
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 2649,
+            "overlapCells": 57,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                3,
+                172,
+                -14
+              ],
+              "body": [
+                3,
+                172,
+                -14
+              ]
+            }
+          }
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wdb_tiefling_hornwrap_headscarf.json",
+      "bind_bone": "head",
+      "dye_channels": {
+        "fabric": "primary_dye",
+        "silk": "secondary_dye"
+      }
     },
     "c11_wdb_tiefling_starbias_waycoat": {
       "name_zh": "星纹斜裁衣",
@@ -2430,7 +2534,30 @@
       "cultures": [
         "neutral_astral_monastic_order"
       ],
-      "pairs": {}
+      "pairs": {
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 9353,
+            "overlapCells": 332,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -8,
+                151,
+                -12
+              ],
+              "body": [
+                -8,
+                151,
+                -12
+              ]
+            }
+          }
+        }
+      }
     },
     "c4_ca_garment_steelcap_foundry_sabaton_boots": {
       "name_zh": "重锻钢头隔热牛皮工坊靴",
@@ -2886,7 +3013,30 @@
     "c5_wrd_head_pleated_linen_traveler_hood": {
       "name_zh": "褶皱垂领亚麻旅人风帽",
       "cultures": [],
-      "pairs": {}
+      "pairs": {
+        "c2_rc_race_dawn_aasimar": {
+          "ok": false,
+          "reason": "default_outfit_or_hair_intersection",
+          "witness": {
+            "sampleCount": 8249,
+            "overlapCells": 265,
+            "belowSoleCells": 0,
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                -8,
+                151,
+                -12
+              ],
+              "body": [
+                -8,
+                151,
+                -12
+              ]
+            }
+          }
+        }
+      }
     },
     "c5_wrd_head_plumed_felt_tricorn_hat": {
       "name_zh": "绒羽铜扣翻边三角毡帽",
@@ -3104,22 +3254,26 @@
     "c6_rc_cloak_fur_collar_mantle": {
       "name_zh": "毛领大氅",
       "cultures": [],
-      "pairs": {}
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
     },
     "c6_rc_cloak_ironclasp_travel": {
       "name_zh": "铁扣旅披",
       "cultures": [],
-      "pairs": {}
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
     },
     "c6_rc_cloak_oilskin_cape": {
       "name_zh": "油布披风",
       "cultures": [],
-      "pairs": {}
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
     },
     "c6_rc_cloak_short_hunt_cape": {
       "name_zh": "短款猎披",
       "cultures": [],
-      "pairs": {}
+      "pairs": {},
+      "reason": "cloth_motion_unverified"
     },
     "c6_rc_cloak_snowguard_great": {
       "name_zh": "防风雪氅",
@@ -4725,7 +4879,22 @@
       "c6_rc_mask_half_carved_wood",
       "c9_sig_face_copperanvil_visor_crest"
     ],
+    "c11_wdb_lampborn_moonveil_mitre": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
     "c11_wdb_lizardfolk_plumevine_hunthat": [
+      "c4_cw_garment_flip_loupe_artificer_monocle",
+      "c6_rc_ear_cyan_crystal_stud",
+      "c6_rc_face_angled_eyepatch",
+      "c6_rc_horn_carved_cuff",
+      "c6_rc_mask_half_carved_wood",
+      "c9_sig_face_copperanvil_visor_crest"
+    ],
+    "c11_wdb_tiefling_hornwrap_headscarf": [
       "c4_cw_garment_flip_loupe_artificer_monocle",
       "c6_rc_ear_cyan_crystal_stud",
       "c6_rc_face_angled_eyepatch",

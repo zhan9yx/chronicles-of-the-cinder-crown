@@ -47,7 +47,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze(['head.crown']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -133,10 +133,8 @@ function pickRampColor(ramp, value01) {
   return ramp[idx] >>> 0;
 }
 
-function assignBoneAndRegion(y) {
-  if (y >= 156) return { bone: 'head', region: 'HEAD' };
-  if (y >= 148) return { bone: 'neck', region: 'NECK' };
-  return { bone: 'chest', region: 'CHEST' };
+function assignBoneAndRegion(_y) {
+  return { bone: 'head', region: 'HEAD' };
 }
 
 function synthesizeTwinBraidsVoxels(opts) {
@@ -149,7 +147,9 @@ function synthesizeTwinBraidsVoxels(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0 || insideHeroBodyEnvelope(ix, iy, iz)) return;
+    if (iy < 134 || insideHeroBodyEnvelope(ix, iy, iz)) return;
+    // Leave clean openings for feline ears on HeroBody(ears: 'feline')
+    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -2) || (ix >= 1 && ix <= 13))) return;
     // Keep front face, eyes, nose, mouth strictly open below forehead line
     if (iz >= 6 && iy < 173 && Math.abs(ix + 0.5) <= 9.5) return;
     // Keep cheek front open except swept outer temples

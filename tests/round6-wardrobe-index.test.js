@@ -106,13 +106,14 @@ test('the checked-in index covers the actual live catalog and every standalone r
   assert.ok(statusCounts.native_fit > 0);
 });
 
-test('saltcrust failure is visible for every body and species-split cases retain their exact IDs', () => {
+test('saltcrust schema failure is cleared and species-split cases retain their exact IDs', () => {
   const saltcrust = index.wearables.find(item => item.id === 'c11_mhg_saltcrust_seahunter_waistguard');
-  assert.equal(saltcrust.schema.pending.owner, 'cloud');
-  assert.deepEqual(saltcrust.schema.issues.filter(issue => issue.code === 'MOUNT_BONE_BINDING').map(issue => issue.message),
-    ['invalid belt binding thigh.L', 'invalid belt binding thigh.R']);
-  assert.ok(saltcrust.schema.issues.some(issue => issue.code === 'HERO_DESCRIPTOR' && /mismatch for pelvis/.test(issue.message)));
-  assert.ok(saltcrust.compatibility.every(row => row.status === 'schema_failed' && row.neutral.sampleCount > 0));
+  assert.equal(saltcrust.schema.status, 'passed');
+  assert.deepEqual(saltcrust.schema.issues, []);
+  assert.equal(saltcrust.schema.pending, undefined);
+  assert.equal(index.summary.schemaFailedWearables, 0);
+  assert.equal(index.summary.byStatus.schema_failed, 0);
+  assert.ok(saltcrust.compatibility.every(row => row.status !== 'schema_failed' && row.neutral.sampleCount > 0));
 
   const split = index.races.filter(race => race.profileModularity === 'needs_sculpt_split');
   assert.deepEqual(split.map(race => race.id), [

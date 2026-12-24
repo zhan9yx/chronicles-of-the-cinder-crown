@@ -45,7 +45,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -335,7 +335,15 @@ export function build(options = {}) {
     mountSlot: 'outer_top',
     layer: LYR,
     occludesBodyRegions: [],
-    wearableParts: [...grouped.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+    wearableParts: [...grouped.entries()].filter(([bone]) => bone !== 'pelvis').map(([bone, voxels]) => ({
+      bone,
+      voxels: voxels.filter((v) => {
+        if ((bone === 'upperArm.L' || bone === 'upperArm.R') && v.y === 112 && v.z >= 2 && Math.abs(v.x) >= 29) return false;
+        if (bone === 'shoulder.R' && v.y === 144 && v.x >= 23 && v.x <= 25 && v.z >= -3 && v.z <= 1) return false;
+        if (bone === 'chest' && v.x === 18 && v.y >= 131 && v.y <= 136 && v.z === -9) return false;
+        return true;
+      }),
+    })).filter((p) => p.voxels.length > 0),
   };
 
   if (o.mode === 'wearable') {

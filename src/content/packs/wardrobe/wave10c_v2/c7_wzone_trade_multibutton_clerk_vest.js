@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_SIZE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
   preserveMask: SAFE_MASK,
@@ -191,7 +191,11 @@ function generateVestVoxels(opts) {
     mountSlot: 'outer_top',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: Object.keys(grouped).map((bone) => ({ bone, voxels: grouped[bone] })),
+    wearableParts: (() => {
+      const bm = new Map(Object.entries(grouped).filter(([b]) => b !== 'pelvis'));
+      appendSleeveCuffs(bm, { upperColor: 0xdcd4c0, cuffColor: 0x3a404a, material: 'fabric', includeUpper: true });
+      return [...bm.entries()].map(([bone, voxels]) => ({ bone, voxels }));
+    })(),
   };
   return { wearable, pal, cells };
 }
@@ -262,3 +266,41 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+
+
+function appendSleeveCuffs(buckets, { upperColor, cuffColor, material = 'fabric', includeUpper = true }) {
+  const push = (bone, voxels) => {
+    if (!buckets.has(bone)) buckets.set(bone, []);
+    buckets.get(bone).push(...voxels);
+  };
+  const occupied = new Set();
+  for (const list of buckets.values()) {
+    for (const v of list) occupied.add(`${v.x},${v.y},${v.z}`);
+  }
+  const ringFor = (yMin, yMax, cxFn, czFn, rx, rz, bone, region, colFn, minAbsX = 0) => {
+    const out = [];
+    for (let y = yMin; y <= yMax; y += 1) {
+      const cx = cxFn(y);
+      const cz = czFn(y);
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        if (Math.abs(x) < minAbsX) continue;
+        for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+          const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
+          if (d < 0.88 || d > 1.12) continue;
+          const key = `${x},${y},${z}`;
+          if (occupied.has(key)) continue;
+          occupied.add(key);
+          out.push({ x, y, z, color: colFn(x, y, z), material, bone, region });
+        }
+      }
+    }
+    return out;
+  };
+  if (includeUpper) {
+    push('upperArm.L', ringFor(116, 134, (y) => -26.5 + (y - 116) * 0.05, () => -2.0, 7.8, 8.6, 'upperArm.L', 'UPPER_ARM_L', (_x, y) => (y <= 117 ? cuffColor : upperColor), 23));
+    push('upperArm.R', ringFor(116, 134, (y) => 25.5 - (y - 116) * 0.05, () => -2.0, 7.8, 8.6, 'upperArm.R', 'UPPER_ARM_R', (_x, y) => (y <= 117 ? cuffColor : upperColor), 23));
+  }
+  push('forearm.L', ringFor(96, 108, () => -28.5, () => 0.0, 7.0, 7.6, 'forearm.L', 'FOREARM_L', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
+  push('forearm.R', ringFor(96, 108, () => 27.5, () => 0.0, 7.0, 7.6, 'forearm.R', 'FOREARM_R', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
+}

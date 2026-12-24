@@ -2,79 +2,14 @@
   "schemaVersion": 1,
   "findings": [
     {
-      "assetId": "c1_rural_copperanvil_kiln_t_stonehouse",
-      "ruleId": "BUILDING.EXPLICIT_SURFACE_CRAFT_PAINT_IMPORT",
-      "message": "buildings_rural/la27_copperanvil_kiln.js imports paint but does not call it."
-    },
-    {
-      "assetId": "c1_rural_shanty_thatch_lean_to_hovel",
-      "ruleId": "BUILDING.EXPLICIT_SURFACE_CRAFT_PAINT_IMPORT",
-      "message": "buildings_rural/la26_shanty_thatch_lean_to_hovel.js does not import SurfaceCraft paint."
-    },
-    {
-      "assetId": "c11_wda_hum_winter_thick_scarf",
-      "ruleId": "checkHeroWearable",
-      "message": "outer_top failed hero fit. missing segment upperArm.L, missing segment upperArm.R, missing segment forearm.L, missing segment forearm.R, invalid outer_top binding neck."
-    },
-    {
-      "assetId": "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
-      "ruleId": "vehicle.vessel.maxDrawCalls",
-      "message": "Measured 12 LOD0 draw calls, limit 10."
-    },
-    {
-      "assetId": "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
-      "ruleId": "vehicle.vessel.maxVoxelSizeMeters",
-      "message": "LOD0 voxel size 0.0625 m, required 0.01 to 0.04 m."
-    },
-    {
-      "assetId": "c2_sea_vessel_morningstar_royal_square_brig",
-      "ruleId": "pass_and_dropin.categories.vessel.maxVerticesLod0",
-      "message": "Measured 267452 LOD0 vertices, category pass limit 180000."
-    },
-    {
-      "assetId": "c2_sea_vessel_morningstar_royal_square_brig",
-      "ruleId": "vehicle.vessel.maxDrawCalls",
-      "message": "Measured 19 LOD0 draw calls, limit 10."
-    },
-    {
-      "assetId": "c2_sea_vessel_morningstar_royal_square_brig",
-      "ruleId": "vehicle.vessel.maxVoxelSizeMeters",
-      "message": "LOD0 voxel size 0.0625 m, required 0.01 to 0.04 m."
-    },
-    {
-      "assetId": "c6_rc_scarf_chunky_wool",
-      "ruleId": "checkHeroWearable",
-      "message": "outer_top failed hero fit. missing segment spine, missing segment upperArm.L, missing segment upperArm.R, missing segment forearm.L, missing segment forearm.R."
-    },
-    {
-      "assetId": "c7_cloth_sash_knight_shoulder_baldric",
-      "ruleId": "checkHeroWearable",
-      "message": "outer_top failed hero fit. missing segment upperArm.L, missing segment upperArm.R, missing segment forearm.L, missing segment forearm.R."
-    },
-    {
-      "assetId": "c9_sig_shawl_moondew_velvet",
-      "ruleId": "checkHeroWearable",
-      "message": "outer_top failed hero fit. invalid outer_top binding pelvis, raise: failed pose fit, stride: failed pose fit."
-    },
-    {
       "assetId": "hero_body_petite_088",
-      "ruleId": "HUMANOID.VOXEL_SIZE_MAX",
-      "message": "Calibration reference measures 0.018 m, hero limit 0.01 m."
-    },
-    {
-      "assetId": "hero_body_standard_100",
-      "ruleId": "HUMANOID.VOXEL_SIZE_MAX",
-      "message": "Calibration reference measures 0.018 m, hero limit 0.01 m."
+      "ruleId": "QA_PARITY.ARTICULATED_FLAT_END_CAP",
+      "message": "evaluateAssetQaParity flagged articulated_flat_end_cap on bone neck (posScore=0.955, negScore=0.717)."
     },
     {
       "assetId": "hero_body_stout_114",
-      "ruleId": "HUMANOID.VOXEL_SIZE_MAX",
-      "message": "Calibration reference measures 0.018 m, hero limit 0.01 m."
-    },
-    {
-      "assetId": "hero_head_standard",
-      "ruleId": "HUMANOID.VOXEL_SIZE_MAX",
-      "message": "Calibration reference measures 0.018 m, hero limit 0.01 m."
+      "ruleId": "QA_PARITY.ARTICULATED_FLAT_END_CAP",
+      "message": "evaluateAssetQaParity flagged articulated_flat_end_cap on bone neck (posScore=0.967, negScore=0.413)."
     }
   ]
 }

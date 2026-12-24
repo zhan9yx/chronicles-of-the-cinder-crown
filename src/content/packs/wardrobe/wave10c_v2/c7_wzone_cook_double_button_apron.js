@@ -32,7 +32,7 @@ export const ASSET_ENTRY = Object.freeze({
   hasSplitSkirt: true,
   hasDynamicCloth: false,
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze(['pelvis']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -70,11 +70,9 @@ function resolvePalette(opts) {
   };
 }
 
-function assignCookBone(x, y) {
+function assignCookBone(_x, y) {
   if (y >= 99) return { bone: 'spine', region: 'ABDOMEN' };
-  if (y >= 86) return { bone: 'pelvis', region: 'PELVIS' };
-  if (x <= -1) return { bone: 'thigh.L', region: 'THIGH_L' };
-  return { bone: 'thigh.R', region: 'THIGH_R' };
+  return { bone: 'pelvis', region: 'PELVIS' };
 }
 
 function generateCookApronVoxels(pal) {
@@ -94,10 +92,10 @@ function generateCookApronVoxels(pal) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // 1. Folded waist sash hoop (y=88..98, pelvis) clearing pelvis x=[-17,16], z=[-10,8]
-  for (let y = 89; y <= 98; y += 1) {
-    const isBorder = y === 89 || y === 90 || y === 98;
-    const shadeY = y <= 91 ? 0.90 : y >= 97 ? 1.06 : 1.0;
+  // 1. Folded waist sash hoop (y=92..98, pelvis) clearing pelvis x=[-17,16], z=[-10,8] and step/stride thighs
+  for (let y = 92; y <= 98; y += 1) {
+    const isBorder = y === 92 || y === 98;
+    const shadeY = y <= 93 ? 0.90 : y >= 97 ? 1.06 : 1.0;
     for (let x = -21; x <= 20; x += 1) {
       for (let z = -14; z <= 12; z += 1) {
         const dx = x - cx;
@@ -105,7 +103,7 @@ function generateCookApronVoxels(pal) {
         const inner = (dx / 19.0) ** 2 + (dz / 12.2) ** 2;
         const outer = (dx / 21.0) ** 2 + (dz / 14.0) ** 2;
         if (inner < 1.0 || outer > 1.0) continue;
-        if (y === 89 && x === 14 && z === 7) continue;
+        if (y === 92 && z >= 6 && Math.abs(x + 0.5) >= 7.5) continue;
         const base = isBorder ? navy : linen;
         const mul = shadeY * blockShadeFactor(x, y, z, isBorder ? 0.14 : 0.12);
         put(x, y, z, mixShade(base, mul), 'fabric', 'pelvis', 'PELVIS');
@@ -114,27 +112,23 @@ function generateCookApronVoxels(pal) {
   }
 
   // 2. Rear sash tie knot and two short trailing bow tails (z=-14..-12)
-  for (let y = 90; y <= 95; y += 1) {
+  for (let y = 92; y <= 96; y += 1) {
     for (let x = -3; x <= 2; x += 1) {
       for (let z = -14; z <= -12; z += 1) {
-        const knot = Math.abs(x + 0.5) <= 2.2 && y >= 91 && y <= 94;
+        const knot = Math.abs(x + 0.5) <= 2.2 && y >= 92 && y <= 95;
         const base = knot ? navy : linen;
         put(x, y, z, mixShade(base, blockShadeFactor(x, y, z, 0.14)), 'fabric', 'pelvis', 'PELVIS');
       }
     }
   }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 8; i += 1) {
-      const y = 91 - i;
+    for (let i = 0; i < 6; i += 1) {
+      const y = 92 - i;
       const x = Math.round(cx + side * (2.5 + i * 0.65));
-      const z = -13 - (i > 4 ? 1 : 0);
-      const col = i >= 6 ? navy : linen;
+      const z = -13 - (i > 3 ? 1 : 0);
+      const col = i >= 4 ? navy : linen;
       put(x, y, z, mixShade(col, blockShadeFactor(x, y, z, 0.12)), 'fabric', 'pelvis', 'PELVIS');
       put(x + side, y, z, mixShade(col, blockShadeFactor(x + side, y, z, 0.12)), 'fabric', 'pelvis', 'PELVIS');
-      if (y === 86) {
-        // Connect down to lower bow tail kept on pelvis outside thigh z=-9
-        put(x, y, -12, mixShade(linen, 0.94), 'fabric', 'pelvis', 'PELVIS');
-      }
     }
   }
 
@@ -165,7 +159,7 @@ function generateCookApronVoxels(pal) {
   }
 
   // 4. Sculpted double-row ivory glaze and brass buttons (3 rows x 2 columns)
-  for (const by of [94, 101, 107]) {
+  for (const by of [95, 101, 107]) {
     const t = by > 98 ? (by - 99) / 15 : 0;
     for (const sideX of [-4, 3]) {
       const dx = sideX - cx;
@@ -193,55 +187,15 @@ function generateCookApronVoxels(pal) {
     }
   }
 
-  // 5. Flared striped pleated apron skirt (y=58..88): y>=86 on pelvis, y<=85 split onto thighs
-  for (let y = 58; y <= 88; y += 1) {
-    const drop = (88 - y) / 30;
-    const hw = 14.5 + drop * 3.0;
-    for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-      const dx = x - cx;
-      const pleat = Math.round(Math.sin(dx * 0.58) * 0.65 * drop);
-      const zFront = Math.round(10.4 - (dx * dx) / 72 + pleat);
-      const zClamped = Math.max(10, zFront);
-      const isScallop = y === 58 && Math.abs(Math.round(dx)) % 3 === 0;
-      if (isScallop) continue;
-      const isStripe = Math.abs(Math.round(dx)) % 5 === 0 || y <= 60;
-      const isSideHem = Math.abs(Math.abs(dx) - hw) < 1.1;
-      for (let thick = 0; thick < 2; thick += 1) {
-        const z = zClamped + thick;
-        const base = (isStripe || isSideHem) ? navy : linen;
-        const mul = (y <= 62 ? 0.90 : 1.0) * blockShadeFactor(x, y, z, 0.14);
-        put(x, y, z, mixShade(base, mul), 'fabric');
-      }
-    }
-  }
-
-  // 6. Twin curved lower front patch pockets (y=68..79) with navy welting rim
-  for (const sgn of [-1, 1]) {
-    for (let y = 68; y <= 79; y += 1) {
-      const trimEdge = y === 68 ? 1 : 0;
-      for (let a = 3 + trimEdge; a <= 9 - trimEdge; a += 1) {
-        const x = sgn < 0 ? -a - 1 : a;
-        const dx = x - cx;
-        const drop = (88 - y) / 30;
-        const z = Math.max(9, Math.round(10.4 - (dx * dx) / 72 + Math.round(Math.sin(dx * 0.58) * 0.65 * drop))) + 2;
-        const isWelt = y === 79 || y === 78;
-        put(x, y, z, mixShade(isWelt ? navy : linen, blockShadeFactor(x, y, z, 0.14)), 'fabric');
-        if (isWelt) {
-          put(x, y, z + 1, mixShade(brass, 0.98), 'brass');
-        }
-      }
-    }
-  }
-
-  // 7. Draped dish towel hanging cleanly over right hip (x=19..22, y=75..96, pelvis)
-  for (let y = 75; y <= 96; y += 1) {
-    const sway = (96 - y) * 0.06;
+  // 5. Draped right-hip folded dish towel kept cleanly above hip swing arc (y=91..97)
+  for (let y = 91; y <= 97; y += 1) {
+    const sway = (97 - y) * 0.06;
     for (let z = -3; z <= 3; z += 1) {
       const tx = Math.round(19.5 + sway + (Math.abs(z) <= 1 ? 1 : 0));
-      const isBand = y <= 77 || y >= 94 || Math.abs(z) === 3;
+      const isBand = y <= 92 || y >= 96 || Math.abs(z) === 3;
       const base = isBand ? navy : ivory;
       put(tx, y, z, mixShade(base, blockShadeFactor(tx, y, z, 0.12)), isBand ? 'fabric' : 'glaze', 'pelvis', 'PELVIS');
-      if (y >= 92 && z >= -2 && z <= 2) {
+      if (y >= 93 && z >= -2 && z <= 2) {
         put(tx - 1, y, z, mixShade(linen, 0.95), 'fabric', 'pelvis', 'PELVIS');
       }
     }

@@ -19,8 +19,8 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '兽人毛领兽皮坎肩',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
-  mountSlot: 'outer_top',
-  mountSlots: Object.freeze(['outer_top']),
+  mountSlot: 'armor_chest',
+  mountSlots: Object.freeze(['armor_chest']),
   layer: 3,
   layerToken: 'L3',
   shellOffsetMeters: 0.038,
@@ -89,7 +89,7 @@ function buildJerkinVoxels(furCol, hideCol, ironCol, brassCol) {
   const cz = -1.0;
 
   for (let y = 92; y <= 145; y++) {
-    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
+    const bone = y <= 115 ? 'spine' : 'chest';
     const isFurMantle = y >= 135;
     const isFurHem = y <= 97;
     const [eRx, eRz] = evalEnv(y);
@@ -116,9 +116,11 @@ function buildJerkinVoxels(furCol, hideCol, ironCol, brassCol) {
         if (y >= 129 && y <= 139 && front && dx < 1.5 + (y - 129) * 0.45) continue;
         // Shaggy lower fur tuft break
         if (isFurHem && y === 88 && (Math.abs(x * 3 + z) % 4 === 0)) continue;
+        // Clear swinging thighs during step and stride poses
+        if (y <= 93 && z >= 6 && Math.abs(x + 0.5) >= 10.5) continue;
 
         const grain = peltGrain(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2));
-        const region = front ? (bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
+        const region = front ? (bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
 
         const onStrap = front && Math.abs((y - 102) - ((x - cx) + 8) * 1.15) < 1.8 && y >= 100 && y <= 138;
         const onBelt = y >= 100 && y <= 104;
@@ -197,10 +199,10 @@ export function build(options = {}) {
     hostSlot: 'upper_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'outer_top',
+    mountSlot: 'armor_chest',
     layer: 3,
     occludesBodyRegions: [],
-    wearableParts: segmentByBone(voxels),
+    wearableParts: _d2FilterSeamParts(segmentByBone(voxels)),
   };
 
   if (opt.mode === 'wearable') {
@@ -222,7 +224,7 @@ export function build(options = {}) {
     entryId: JERKIN_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlots: ['outer_top'],
+    mountSlots: ['armor_chest'],
     layer: 3,
     shellOffsetMeters: 0.038,
     clearanceM: 0.038,
@@ -245,3 +247,11 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["8,92,10","8,92,9","9,92,10","9,92,9"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

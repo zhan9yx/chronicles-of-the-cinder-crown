@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: PROTECT_REGIONS,
@@ -108,6 +108,7 @@ function synthesizeLampbornVoxels(opts) {
     const yi = Math.round(y);
     const zi = Math.round(z);
     if (yi < 0) return;
+    if (bone === 'pelvis' && yi <= 92 && zi >= 4 && Math.abs(xi) >= 4 && Math.abs(xi) <= 18) return;
     store.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone, region });
   };
 
@@ -210,17 +211,17 @@ function synthesizeLampbornVoxels(opts) {
   for (let y = 75; y <= 89; y += 1) {
     const sway = (89 - y) * 0.14;
     const cxTail = 5.5 + sway;
-    const zTail = 11;
+    const zTail = 14;
     const w = y <= 77 ? 1 : 2;
     for (let ox = -w; ox <= w; ox += 1) {
       const ix = Math.round(cxTail + ox);
       const isEdge = Math.abs(ox) === w;
       if (y <= 77) {
-        put(ix, y, zTail, y === 77 ? cBrassMain : (ox === 0 ? cTasselCream : cBrassBright), y === 77 ? 'brass' : 'silk', 'thigh.R', 'THIGH_R');
+        put(ix, y, zTail, y === 77 ? cBrassMain : (ox === 0 ? cTasselCream : cBrassBright), y === 77 ? 'brass' : 'silk', 'pelvis', 'PELVIS');
       } else {
-        put(ix, y, zTail, isEdge ? cBrassMain : stripeShade(ix, y, zTail, cSlateDark, cSlateMain, cTealWeave), isEdge ? 'brass' : 'silk', 'thigh.R', 'THIGH_R');
+        put(ix, y, zTail, isEdge ? cBrassMain : stripeShade(ix, y, zTail, cSlateDark, cSlateMain, cTealWeave), isEdge ? 'brass' : 'silk', 'pelvis', 'PELVIS');
       }
-      put(ix, y, zTail - 1, isEdge ? cBrassDark : cIndigoFold, isEdge ? 'brass' : 'silk', 'thigh.R', 'THIGH_R');
+      put(ix, y, zTail - 1, isEdge ? cBrassDark : cIndigoFold, isEdge ? 'brass' : 'silk', 'pelvis', 'PELVIS');
     }
   }
 

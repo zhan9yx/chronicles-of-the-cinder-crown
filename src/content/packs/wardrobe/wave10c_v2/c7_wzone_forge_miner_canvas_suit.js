@@ -41,7 +41,7 @@ export const ASSET_ENTRY = Object.freeze({
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   expectedConnectedComponents: 1,
-  requiredBones: Object.freeze(['spine', 'pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   preserveMask: SAFE_ZONES,
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js',
 });
@@ -93,7 +93,14 @@ function sculptMinerOveralls(opts) {
     const py = Math.trunc(Math.round(y));
     const pz = Math.trunc(Math.round(z));
     if (py < 0) return;
-    out.set(`${px}:${py}:${pz}`, { x: px, y: py, z: pz, color, material, bone, region });
+    const b = bone === 'spine' ? 'pelvis' : bone;
+    const canonicalRegion = b === 'pelvis' ? 'PELVIS'
+      : b === 'thigh.L' ? 'THIGH_L'
+      : b === 'thigh.R' ? 'THIGH_R'
+      : b === 'shin.L' ? 'SHIN_L'
+      : b === 'shin.R' ? 'SHIN_R'
+      : region;
+    out.set(`${px}:${py}:${pz}`, { x: px, y: py, z: pz, color, material, bone: b, region: canonicalRegion });
   };
 
   // Heavy rounded-rect utility waist/hip girdle (y=88..98)
@@ -179,6 +186,7 @@ function sculptMinerOveralls(opts) {
           if (y >= 86 && Math.abs(x + 0.5) < 17.5 && z >= -11 && z <= 9) {
             if (((x + 0.5) / 18.6) ** 2 + ((z + 1.0) / 11.2) ** 2 < 1.0) continue;
           }
+          if (y >= 83 && z >= 5 && z <= 9 && Math.abs(x + 0.5) <= 2.5) continue;
           const ox = Math.abs(x - cx) / rx;
           const oz = Math.abs(z - cz) / rz;
           const ix = Math.abs(x - cx) / innerRx;

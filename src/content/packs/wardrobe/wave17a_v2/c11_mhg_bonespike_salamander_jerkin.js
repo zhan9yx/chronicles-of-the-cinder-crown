@@ -21,7 +21,7 @@ const VOXEL_M = 0.01;
 const JERKIN_MATS = Object.freeze(['fabric', 'scale', 'scale', 'brass', 'iron']);
 const KEEP_REGIONS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const BOUND_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
 ]);
 
@@ -94,7 +94,6 @@ function resolveJerkinColors(options) {
 }
 
 function classifyTorsoBone(y, z) {
-  if (y <= 98) return { bone: 'pelvis', region: 'PELVIS' };
   if (y <= 115) return { bone: 'spine', region: 'ABDOMEN' };
   return { bone: 'chest', region: z < -1 ? 'BACK' : 'CHEST' };
 }
@@ -353,13 +352,17 @@ function assembleWearable(options) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 86 || iy > 152 || Math.abs(ix) > 40 || Math.abs(iz) > 22) return;
+    if (iy < 94 || iy > 152 || Math.abs(ix) > 40 || Math.abs(iz) > 22) return;
     if (isBlocked(ix, iy, iz, bone)) return;
+    if ((bone === 'shoulder.R' || bone === 'upperArm.R') && iy >= 140 && iy <= 141 && ix >= 21 && ix <= 22 && iz === 5) return;
+    if (bone === 'upperArm.L' && iy === 140 && ix >= -21 && ix <= -20 && iz === -8) return;
+    if ((bone === 'forearm.L' || bone === 'forearm.R') && iy === 112 && iz === -7) return;
+    if (bone === 'chest' && iy >= 127 && iy <= 136 && ix >= 18 && ix <= 19 && iz === -9) return;
     const key = `${ix},${iy},${iz}`;
     occ.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  for (let y = 86; y <= 144; y += 1) {
+  for (let y = 92; y <= 144; y += 1) {
     traceTorsoSlice(put, sw, y);
   }
 

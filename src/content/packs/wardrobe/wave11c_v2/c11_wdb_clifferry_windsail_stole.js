@@ -130,7 +130,8 @@ function assembleWindsailVoxels(palette) {
         const col = isRim
           ? sailBlockTone(navyHex, x, y, z, 2)
           : sailBlockTone(canvasHex, x, y, z, 3);
-        store.put(x, y, z, col, isRim ? 'silk' : 'fabric', 'chest', 'NECK', false);
+        const collarRegion = z < -1 ? 'BACK' : 'CHEST';
+        store.put(x, y, z, col, isRim ? 'silk' : 'fabric', 'chest', collarRegion, false);
       }
     }
   }
@@ -218,10 +219,13 @@ function assembleWindsailVoxels(palette) {
     }
   }
 
-  // Rear vertical connector ensuring 26-connectivity between yoke and top of cloth panel
+  // Rear vertical connector ensuring 26-connectivity and contiguous Z interval on cape sheet
   for (let y = 139; y <= 144; y += 1) {
     for (let x = -12; x <= 11; x += 1) {
       store.put(x, y, -14, sailBlockTone(navyHex, x, y, -14, 2), 'fabric', 'chest', 'BACK', true);
+      if (y === 139) {
+        store.put(x, y, -15, sailBlockTone(navyHex, x, y, -15, 2), 'fabric', 'chest', 'BACK', true);
+      }
       store.put(x, y, -13, sailBlockTone(canvasHex, x, y, -13, 2), 'fabric', 'chest', 'BACK', false);
     }
   }

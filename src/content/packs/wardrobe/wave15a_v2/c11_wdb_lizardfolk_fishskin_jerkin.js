@@ -11,7 +11,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const JERKIN_ID = 'c11_wdb_lizardfolk_fishskin_jerkin';
 const UNIT = 0.01;
 const FISH_MATS = Object.freeze(['scale', 'fabric', 'timber', 'glaze']);
-const USED_BONES = Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']);
+const USED_BONES = Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -101,7 +101,7 @@ function generateJerkinVoxels(pal) {
   const cz = -1.0;
 
   // Polar angular scan for sleeveless fishskin jerkin (y=89..147)
-  let y = 89;
+  let y = 94;
   while (y <= 147) {
     let wR = 19.6;
     let dR = 11.8;
@@ -121,7 +121,7 @@ function generateJerkinVoxels(pal) {
       dR = 13.2 - u * 2.8;
     }
 
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const samples = 156;
     for (let k = 0; k < samples; k += 1) {
       const ang = (k / samples) * Math.PI * 2;
@@ -139,7 +139,7 @@ function generateJerkinVoxels(pal) {
         const px = cx + ca * (wR - layer * 0.9);
         const pz = cz + sa * (dR - layer * 0.9);
         if (y >= 130 && y <= 138 && px <= -18.5 && pz >= 5.5 && pz <= 6.5) continue;
-        const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
 
         const isSash = Math.abs((y - 112) - (px - cx) * 0.52) <= 2.2;
         const isLace = sa > 0.65 && y >= 118 && y <= 130 && Math.abs(px - cx) <= 2.2 && y % 3 === 0;
@@ -186,6 +186,30 @@ function generateJerkinVoxels(pal) {
     for (let ay = 141; ay <= 145; ay += 1) {
       plot(cx + sgn * 15, ay, 6, pal.raw.tealDark, 'scale', 'chest', 'CHEST');
       plot(cx + sgn * 15, ay, -9, pal.raw.tealDark, 'scale', 'chest', 'BACK');
+    }
+
+    // Matching reed-and-fishskin hunter armlet (upperArm) and wrist bracer (forearm)
+    const ucx = sgn < 0 ? -24.5 : 23.5;
+    for (let ay = 123; ay <= 127; ay += 1) {
+      const rim = ay === 123 || ay === 127;
+      for (let s = 0; s < 36; s += 1) {
+        const a = (s / 36) * Math.PI * 2;
+        const px = Math.round(ucx + Math.cos(a) * 7.8);
+        const pz = Math.round(-2.0 + Math.sin(a) * 7.6);
+        if (sgn < 0 && px > -21) continue;
+        if (sgn > 0 && px < 20) continue;
+        plot(px, ay, pz, rim ? pal.raw.reed : pal.raw.teal, rim ? 'fabric' : 'scale', `upperArm.${tag}`, `UPPER_ARM_${tag}`);
+      }
+    }
+    const fcx = sgn < 0 ? -28.5 : 27.5;
+    for (let ay = 100; ay <= 107; ay += 1) {
+      const rim = ay === 100 || ay === 107;
+      for (let s = 0; s < 36; s += 1) {
+        const a = (s / 36) * Math.PI * 2;
+        const px = Math.round(fcx + Math.cos(a) * 6.8);
+        const pz = Math.round(0.2 + Math.sin(a) * 7.2);
+        plot(px, ay, pz, rim ? pal.raw.bark : pal.raw.jade, rim ? 'timber' : 'scale', `forearm.${tag}`, `FOREARM_${tag}`);
+      }
     }
   }
 

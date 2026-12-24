@@ -12,17 +12,24 @@ import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c2_sea_vessel_morningstar_royal_square_brig';
 
-const VS = 0.0625;
-const SEG_X = 192; // 12.00m wide (actual beam = 11.00m)
-const SEG_Y = 128; // 8.00m tall
-const SEG_Z = 224; // 14.00m per segment -> 3 segments = 42.00m total length
-const CX = 96;
-const CZ = 112;
+const VS = 0.04;
+const BP_VS = 0.0625;
+const BP_SCALE = BP_VS / VS; // 1.5625
+const BP_X = 192; // 12.00m wide (actual beam = 11.00m)
+const BP_Y = 128; // 8.00m tall
+const BP_Z = 224; // 14.00m per segment -> 3 segments = 42.00m total length
+const SEG_X = Math.round(BP_X * BP_SCALE); // 300 at VS=0.04m
+const SEG_Y = Math.round(BP_Y * BP_SCALE); // 200 at VS=0.04m
+const SEG_Z = Math.round(BP_Z * BP_SCALE); // 350 at VS=0.04m
+const CX = 96; // blueprint center X
+const CZ = 112; // blueprint center Z
+const RAW_CX = Math.round(CX * BP_SCALE); // 150
+const RAW_CZ = Math.round(CZ * BP_SCALE); // 175
 
 const LOWER_DECK_Y = 20; // 1.25m lower gun deck
-const LOWER_DECK_M = LOWER_DECK_Y * VS;
+const LOWER_DECK_M = LOWER_DECK_Y * BP_VS;
 const MAIN_DECK_Y = 60; // 3.75m weather deck (lower deck headroom = 2.50m >= 2.4m)
-const MAIN_DECK_M = MAIN_DECK_Y * VS;
+const MAIN_DECK_M = MAIN_DECK_Y * BP_VS;
 const CABIN_CEIL_Y = 102; // 6.375m (great cabin headroom = 2.625m >= 2.4m)
 
 export const spec = Object.freeze({
@@ -276,90 +283,192 @@ function coarsePaint(kind, hex, sx = 3, sy = 3, sz = 6) {
 
 function makePainters() {
   return {
-    dark: coarsePaint('timber', spec.palette.hullDark, 3, 3, 6),
-    main: coarsePaint('timber', spec.palette.hullMain, 3, 3, 6),
-    alt: coarsePaint('timber', spec.palette.hullAlt, 3, 3, 6),
-    deck: coarsePaint('timber', spec.palette.deckPlank, 2, 2, 8),
-    royal: coarsePaint('timber', spec.palette.royalBlue, 3, 3, 6),
-    brass: coarsePaint('metal', spec.palette.brass, 3, 3, 3),
-    iron: coarsePaint('metal', spec.palette.ironDark, 3, 3, 3),
-    rope: coarsePaint('thatch', spec.palette.ropeHemp, 2, 2, 4),
-    amber: coarsePaint('glaze', spec.palette.windowAmber, 2, 2, 2),
+    dark: coarsePaint('timber', spec.palette.hullDark, 36, 24, 64),
+    main: coarsePaint('timber', spec.palette.hullMain, 36, 24, 64),
+    alt: coarsePaint('timber', spec.palette.hullAlt, 36, 24, 64),
+    deck: coarsePaint('timber', spec.palette.deckPlank, 32, 16, 64),
+    royal: coarsePaint('timber', spec.palette.royalBlue, 36, 24, 64),
+    brass: coarsePaint('metal', spec.palette.brass, 28, 24, 28),
+    iron: coarsePaint('metal', spec.palette.ironDark, 28, 24, 28),
+    rope: coarsePaint('thatch', spec.palette.ropeHemp, 16, 16, 24),
+    amber: coarsePaint('glaze', spec.palette.windowAmber, 16, 16, 16),
   };
 }
 
-function buildSegment(segName, zOffsetM, P, options) {
-  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
-    voxelSizeMeters: VS,
-    centerX: CX,
-    centerZ: CZ,
-    materialKeys: CANONICAL_MATERIALS,
-  });
+function createTiledPartHandles(namePrefix, bpW, bpH, bpD, centerBpX, centerBpZ, drawFn, options) {
+  const rawW = Math.round(bpW * BP_SCALE);
+  const rawH = Math.round(bpH * BP_SCALE);
+  const rawD = Math.round(bpD * BP_SCALE);
+  const rawCX = Math.round(centerBpX * BP_SCALE);
+  const rawCZ = Math.round(centerBpZ * BP_SCALE);
+  const tileDim = (total) => {
+    const count = Math.ceil(total / 256);
+    const step = Math.ceil(total / count);
+    const ranges = [];
+    for (let start = 0; start < total; start += step) {
+      ranges.push([start, Math.min(step, total - start)]);
+    }
+    return ranges;
+  };
+  const xRanges = tileDim(rawW);
+  const yRanges = tileDim(rawH);
+  const zRanges = tileDim(rawD);
 
-  for (let lz = 0; lz < SEG_Z; lz++) {
-    const zM = zOffsetM + (lz - CZ) * VS;
+  const tiles = [];
+  for (const [tx, tw] of xRanges) {
+    for (const [ty, th] of yRanges) {
+      for (const [tz, td] of zRanges) {
+        const raw = new VoxelCraftGrid(tw, th, td, {
+          voxelSizeMeters: VS,
+          centerX: 0,
+          centerZ: 0,
+          materialKeys: CANONICAL_MATERIALS,
+        });
+        let touched = false;
+        const clipSpan = (v0, v1, origin, len) => {
+          const lo = Math.min(v0, v1);
+          const hi = Math.max(v0, v1);
+          const a = Math.round(lo * BP_SCALE);
+          const b = Math.round((hi + 1) * BP_SCALE) - 1;
+          const ca = Math.max(origin, a);
+          const cb = Math.min(origin + len - 1, b);
+          if (ca > cb) return null;
+          return [ca - origin, cb - origin, ca, cb];
+        };
+        const gv = {
+          box(x0, y0, z0, x1, y1, z1, col, mat) {
+            const sx = clipSpan(x0, x1, tx, tw);
+            if (!sx) return;
+            const sy = clipSpan(y0, y1, ty, th);
+            if (!sy) return;
+            const sz = clipSpan(z0, z1, tz, td);
+            if (!sz) return;
+            touched = true;
+            if (typeof col === 'function') {
+              raw.box(
+                sx[0], sy[0], sz[0], sx[1], sy[1], sz[1],
+                (lx, ly, lz) => col(lx + tx, ly + ty, lz + tz),
+                mat
+              );
+            } else {
+              raw.box(sx[0], sy[0], sz[0], sx[1], sy[1], sz[1], col, mat);
+            }
+          },
+          clearBox(x0, y0, z0, x1, y1, z1) {
+            const sx = clipSpan(x0, x1, tx, tw);
+            if (!sx) return;
+            const sy = clipSpan(y0, y1, ty, th);
+            if (!sy) return;
+            const sz = clipSpan(z0, z1, tz, td);
+            if (!sz) return;
+            raw.clearBox(sx[0], sy[0], sz[0], sx[1], sy[1], sz[1]);
+          },
+        };
+        drawFn(gv);
+        if (!touched) continue;
+        let occMinX = tw, occMaxX = -1, occMinY = th, occMaxY = -1, occMinZ = td, occMaxZ = -1;
+        for (let y = 0; y < th; y++) {
+          for (let z = 0; z < td; z++) {
+            for (let x = 0; x < tw; x++) {
+              if (!raw.get(x, y, z)) continue;
+              if (x < occMinX) occMinX = x;
+              if (x > occMaxX) occMaxX = x;
+              if (y < occMinY) occMinY = y;
+              if (y > occMaxY) occMaxY = y;
+              if (z < occMinZ) occMinZ = z;
+              if (z > occMaxZ) occMaxZ = z;
+            }
+          }
+        }
+        if (occMaxX < 0) continue;
+        options?.inspectGrid?.(raw, namePrefix);
+        const h = buildCraftAssetHandle(`${namePrefix}_${tx}_${ty}_${tz}`, raw, {
+          lodLevel: options?.lodLevel ?? 0,
+          pivotOrigin: 'feet_bottom_center',
+        });
+        if ((h.stats?.solidVoxels || 0) <= 0) {
+          h.dispose?.();
+          continue;
+        }
+        const tileOff = {
+          x: (tx + (occMinX + occMaxX + 1) * 0.5 - rawCX) * VS,
+          y: (ty + occMinY) * VS,
+          z: (tz + (occMinZ + occMaxZ + 1) * 0.5 - rawCZ) * VS,
+        };
+        tiles.push({ handle: h, tileOff });
+      }
+    }
+  }
+  return tiles;
+}
+
+function buildSegment(segName, zOffsetM, P, options) {
+  return createTiledPartHandles(`${entryId}_${segName}`, BP_X, BP_Y, BP_Z, CX, CZ, (g) => {
+    for (let lz = 0; lz < BP_Z; lz += 4) {
+      const zM = zOffsetM + (lz - CZ) * BP_VS;
     const hb = halfBeamVoxels(zM);
     if (hb <= 0) continue;
+    const lz1 = Math.min(BP_Z - 1, lz + 3);
     const botHb = Math.max(6, hb - 16);
     const isSternEnd = zM <= -20.1;
     const isBowStem = zM >= 19.3 || hb <= 14;
 
     // Grounded keel & lower hull floor (y=0..5)
-    g.box(CX - botHb, 0, lz, CX + botHb, 3, lz, P.dark, 'timber');
-    g.box(CX - hb + 6, 4, lz, CX + hb - 6, 5, lz, P.main, 'timber');
+    g.box(CX - botHb, 0, lz, CX + botHb, 3, lz1, P.dark, 'timber');
+    g.box(CX - hb + 6, 4, lz, CX + hb - 6, 5, lz1, P.main, 'timber');
 
     // Solid bow stempost / cutwater sealing the prow (zero vertical split gap!)
     if (isBowStem) {
-      g.box(CX - hb, 4, lz, CX + hb, MAIN_DECK_Y, lz, P.dark, 'timber');
-      g.box(CX - hb, MAIN_DECK_Y + 1, lz, CX + hb, MAIN_DECK_Y + 14, lz, P.royal, 'timber');
-      g.box(CX - hb, MAIN_DECK_Y + 15, lz, CX + hb, MAIN_DECK_Y + 17, lz, P.brass, 'brass');
+      g.box(CX - hb, 4, lz, CX + hb, MAIN_DECK_Y, lz1, P.dark, 'timber');
+      g.box(CX - hb, MAIN_DECK_Y + 1, lz, CX + hb, MAIN_DECK_Y + 14, lz1, P.royal, 'timber');
+      g.box(CX - hb, MAIN_DECK_Y + 15, lz, CX + hb, MAIN_DECK_Y + 17, lz1, P.brass, 'brass');
       continue;
     }
 
     // Solid planked aft stern transom sealing lower & upper hull below great cabin (zero cutaway hole!)
     if (isSternEnd) {
-      g.box(CX - hb, 4, lz, CX + hb, MAIN_DECK_Y, lz, P.main, 'timber');
-      g.box(CX - hb, 26, lz, CX + hb, 30, lz, P.dark, 'timber');
-      g.box(CX - hb, MAIN_DECK_Y - 2, lz, CX + hb, MAIN_DECK_Y + 1, lz, P.brass, 'brass');
-      g.box(CX - hb, MAIN_DECK_Y + 2, lz, CX + hb, MAIN_DECK_Y + 14, lz, P.royal, 'timber');
-      g.box(CX - hb, MAIN_DECK_Y + 15, lz, CX + hb, MAIN_DECK_Y + 17, lz, P.brass, 'brass');
+      g.box(CX - hb, 4, lz, CX + hb, MAIN_DECK_Y, lz1, P.main, 'timber');
+      g.box(CX - hb, 26, lz, CX + hb, 30, lz1, P.dark, 'timber');
+      g.box(CX - hb, MAIN_DECK_Y - 2, lz, CX + hb, MAIN_DECK_Y + 1, lz1, P.brass, 'brass');
+      g.box(CX - hb, MAIN_DECK_Y + 2, lz, CX + hb, MAIN_DECK_Y + 14, lz1, P.royal, 'timber');
+      g.box(CX - hb, MAIN_DECK_Y + 15, lz, CX + hb, MAIN_DECK_Y + 17, lz1, P.brass, 'brass');
       continue;
     }
 
     // Lower gun deck floor (y=19..20)
-    g.box(CX - hb + 6, LOWER_DECK_Y - 1, lz, CX + hb - 6, LOWER_DECK_Y, lz, P.deck, 'timber');
+    g.box(CX - hb + 6, LOWER_DECK_Y - 1, lz, CX + hb - 6, LOWER_DECK_Y, lz1, P.deck, 'timber');
 
     // Outer double-deck hull walls with dark oak rub-wales & recessed broadside gunports
     const inGunPort = segName === 'mid' && Math.abs(((lz + 10) % 28) - 14) <= 4;
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? CX - hb : CX + hb - 5;
-      const isRoyalStrake = ((lz >> 4) & 1) === 0;
-      g.box(x0, 6, lz, x0 + 5, MAIN_DECK_Y, lz, isRoyalStrake ? P.main : P.alt, 'timber');
+      const isRoyalStrake = ((lz >> 5) & 1) === 0;
+      g.box(x0, 6, lz, x0 + 5, MAIN_DECK_Y, lz1, isRoyalStrake ? P.main : P.alt, 'timber');
       // Dark iron-fastened wales along waterline and deck sheer
-      g.box(side < 0 ? x0 - 1 : x0 + 5, 24, lz, side < 0 ? x0 : x0 + 6, 27, lz, P.dark, 'timber');
-      g.box(side < 0 ? x0 - 1 : x0 + 5, MAIN_DECK_Y - 2, lz, side < 0 ? x0 : x0 + 6, MAIN_DECK_Y, lz, P.dark, 'timber');
+      g.box(side < 0 ? x0 - 1 : x0 + 5, 24, lz, side < 0 ? x0 : x0 + 6, 27, lz1, P.dark, 'timber');
+      g.box(side < 0 ? x0 - 1 : x0 + 5, MAIN_DECK_Y - 2, lz, side < 0 ? x0 : x0 + 6, MAIN_DECK_Y, lz1, P.dark, 'timber');
       // Broadside gunport recesses along midship gun deck
       if (inGunPort) {
-        g.box(x0, 34, lz, x0 + 5, 44, lz, P.dark, 'timber');
-        g.box(side < 0 ? x0 : x0 + 3, 35, lz, side < 0 ? x0 + 2 : x0 + 5, 43, lz, P.iron, 'iron');
+        g.box(x0, 34, lz, x0 + 5, 44, lz1, P.dark, 'timber');
+        g.box(side < 0 ? x0 : x0 + 3, 35, lz, side < 0 ? x0 + 2 : x0 + 5, 43, lz1, P.iron, 'iron');
       }
       // Royal blue & brass upper bulwark with periodic stanchions
-      g.box(x0, MAIN_DECK_Y + 1, lz, x0 + 5, MAIN_DECK_Y + 14, lz, P.royal, 'timber');
-      if (lz % 12 < 2) {
-        g.box(side < 0 ? x0 + 4 : x0, MAIN_DECK_Y + 1, lz, side < 0 ? x0 + 6 : x0 + 2, MAIN_DECK_Y + 14, lz, P.dark, 'timber');
+      g.box(x0, MAIN_DECK_Y + 1, lz, x0 + 5, MAIN_DECK_Y + 14, lz1, P.royal, 'timber');
+      if (lz % 16 < 2) {
+        g.box(side < 0 ? x0 + 4 : x0, MAIN_DECK_Y + 1, lz, side < 0 ? x0 + 6 : x0 + 2, MAIN_DECK_Y + 14, lz1, P.dark, 'timber');
       }
-      g.box(x0, MAIN_DECK_Y + 15, lz, x0 + 5, MAIN_DECK_Y + 17, lz, P.brass, 'brass');
+      g.box(x0, MAIN_DECK_Y + 15, lz, x0 + 5, MAIN_DECK_Y + 17, lz1, P.brass, 'brass');
     }
 
     // Upper weather deck (leaving central hatch opening around zM in [1.2, 4.4])
     const inHatch = zM >= 1.2 && zM <= 4.4;
     if (inHatch) {
-      g.box(CX - hb + 5, MAIN_DECK_Y - 1, lz, CX - 18, MAIN_DECK_Y, lz, P.deck, 'timber');
-      g.box(CX + 18, MAIN_DECK_Y - 1, lz, CX + hb - 5, MAIN_DECK_Y, lz, P.deck, 'timber');
-      g.box(CX - 20, MAIN_DECK_Y + 1, lz, CX - 18, MAIN_DECK_Y + 5, lz, P.dark, 'timber');
-      g.box(CX + 18, MAIN_DECK_Y + 1, lz, CX + 20, MAIN_DECK_Y + 5, lz, P.dark, 'timber');
+      g.box(CX - hb + 5, MAIN_DECK_Y - 1, lz, CX - 18, MAIN_DECK_Y, lz1, P.deck, 'timber');
+      g.box(CX + 18, MAIN_DECK_Y - 1, lz, CX + hb - 5, MAIN_DECK_Y, lz1, P.deck, 'timber');
+      g.box(CX - 20, MAIN_DECK_Y + 1, lz, CX - 18, MAIN_DECK_Y + 5, lz1, P.dark, 'timber');
+      g.box(CX + 18, MAIN_DECK_Y + 1, lz, CX + 20, MAIN_DECK_Y + 5, lz1, P.dark, 'timber');
     } else {
-      g.box(CX - hb + 5, MAIN_DECK_Y - 1, lz, CX + hb - 5, MAIN_DECK_Y, lz, P.deck, 'timber');
+      g.box(CX - hb + 5, MAIN_DECK_Y - 1, lz, CX + hb - 5, MAIN_DECK_Y, lz1, P.deck, 'timber');
     }
 
     // Sculpted Royal Great Cabin & Quarterdeck (zM in [-20.1, -10.5], headroom y=61..102 = 2.625m)
@@ -369,76 +478,76 @@ function buildSegment(segName, zOffsetM, P, options) {
       const isFrontBulkhead = zM >= -10.9;
       if (isAftGallery) {
         // Solid paneled gilded stern gallery wall with 5 recessed mullioned amber cabin windows
-        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.royal, 'timber');
-        g.box(CX - cw - 1, MAIN_DECK_Y + 2, lz, CX + cw + 1, MAIN_DECK_Y + 5, lz, P.brass, 'brass');
-        g.box(CX - cw - 1, CABIN_CEIL_Y - 3, lz, CX + cw + 1, CABIN_CEIL_Y, lz, P.brass, 'brass');
+        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz1, P.royal, 'timber');
+        g.box(CX - cw - 1, MAIN_DECK_Y + 2, lz, CX + cw + 1, MAIN_DECK_Y + 5, lz1, P.brass, 'brass');
+        g.box(CX - cw - 1, CABIN_CEIL_Y - 3, lz, CX + cw + 1, CABIN_CEIL_Y, lz1, P.brass, 'brass');
         for (let wi = -2; wi <= 2; wi++) {
           const wx = CX + wi * 18;
-          g.box(wx - 6, MAIN_DECK_Y + 12, lz, wx + 6, MAIN_DECK_Y + 30, lz, P.amber, 'emissive_rune');
-          g.box(wx - 7, MAIN_DECK_Y + 11, lz, wx + 7, MAIN_DECK_Y + 12, lz, P.brass, 'brass');
-          g.box(wx - 7, MAIN_DECK_Y + 30, lz, wx + 7, MAIN_DECK_Y + 32, lz, P.brass, 'brass');
-          g.box(wx - 7, MAIN_DECK_Y + 11, lz, wx - 6, MAIN_DECK_Y + 31, lz, P.dark, 'timber');
-          g.box(wx + 6, MAIN_DECK_Y + 11, lz, wx + 7, MAIN_DECK_Y + 31, lz, P.dark, 'timber');
+          g.box(wx - 6, MAIN_DECK_Y + 12, lz, wx + 6, MAIN_DECK_Y + 30, lz1, P.amber, 'emissive_rune');
+          g.box(wx - 7, MAIN_DECK_Y + 11, lz, wx + 7, MAIN_DECK_Y + 12, lz1, P.brass, 'brass');
+          g.box(wx - 7, MAIN_DECK_Y + 30, lz, wx + 7, MAIN_DECK_Y + 32, lz1, P.brass, 'brass');
+          g.box(wx - 7, MAIN_DECK_Y + 11, lz, wx - 6, MAIN_DECK_Y + 31, lz1, P.dark, 'timber');
+          g.box(wx + 6, MAIN_DECK_Y + 11, lz, wx + 7, MAIN_DECK_Y + 31, lz1, P.dark, 'timber');
           // Window mullion crossbars
-          g.box(wx, MAIN_DECK_Y + 12, lz, wx, MAIN_DECK_Y + 30, lz, P.dark, 'timber');
-          g.box(wx - 6, MAIN_DECK_Y + 21, lz, wx + 6, MAIN_DECK_Y + 21, lz, P.dark, 'timber');
+          g.box(wx, MAIN_DECK_Y + 12, lz, wx, MAIN_DECK_Y + 30, lz1, P.dark, 'timber');
+          g.box(wx - 6, MAIN_DECK_Y + 21, lz, wx + 6, MAIN_DECK_Y + 21, lz1, P.dark, 'timber');
         }
       } else if (isFrontBulkhead) {
         // Forward cabin bulkhead with grand recessed doorway & twin flanking windows
-        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.royal, 'timber');
-        g.clearBox(CX - 14, MAIN_DECK_Y + 1, lz, CX + 14, MAIN_DECK_Y + 36, lz);
-        g.box(CX - 16, MAIN_DECK_Y + 1, lz, CX - 14, MAIN_DECK_Y + 37, lz, P.brass, 'brass');
-        g.box(CX + 14, MAIN_DECK_Y + 1, lz, CX + 16, MAIN_DECK_Y + 37, lz, P.brass, 'brass');
-        g.box(CX - 16, MAIN_DECK_Y + 36, lz, CX + 16, MAIN_DECK_Y + 38, lz, P.brass, 'brass');
+        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz1, P.royal, 'timber');
+        g.clearBox(CX - 14, MAIN_DECK_Y + 1, lz, CX + 14, MAIN_DECK_Y + 36, lz1);
+        g.box(CX - 16, MAIN_DECK_Y + 1, lz, CX - 14, MAIN_DECK_Y + 37, lz1, P.brass, 'brass');
+        g.box(CX + 14, MAIN_DECK_Y + 1, lz, CX + 16, MAIN_DECK_Y + 37, lz1, P.brass, 'brass');
+        g.box(CX - 16, MAIN_DECK_Y + 36, lz, CX + 16, MAIN_DECK_Y + 38, lz1, P.brass, 'brass');
         for (const side of [-1, 1]) {
           const wx = CX + side * 32;
-          g.box(wx - 6, MAIN_DECK_Y + 14, lz, wx + 6, MAIN_DECK_Y + 28, lz, P.amber, 'emissive_rune');
-          g.box(wx - 7, MAIN_DECK_Y + 13, lz, wx + 7, MAIN_DECK_Y + 14, lz, P.brass, 'brass');
-          g.box(wx - 7, MAIN_DECK_Y + 28, lz, wx + 7, MAIN_DECK_Y + 29, lz, P.brass, 'brass');
+          g.box(wx - 6, MAIN_DECK_Y + 14, lz, wx + 6, MAIN_DECK_Y + 28, lz1, P.amber, 'emissive_rune');
+          g.box(wx - 7, MAIN_DECK_Y + 13, lz, wx + 7, MAIN_DECK_Y + 14, lz1, P.brass, 'brass');
+          g.box(wx - 7, MAIN_DECK_Y + 28, lz, wx + 7, MAIN_DECK_Y + 29, lz1, P.brass, 'brass');
         }
       } else {
         // Paneled cabin side walls with 3 mullioned quarter-gallery windows per side
-        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX - cw + 4, CABIN_CEIL_Y, lz, P.royal, 'timber');
-        g.box(CX + cw - 4, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.royal, 'timber');
+        g.box(CX - cw, MAIN_DECK_Y + 1, lz, CX - cw + 4, CABIN_CEIL_Y, lz1, P.royal, 'timber');
+        g.box(CX + cw - 4, MAIN_DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz1, P.royal, 'timber');
         const inSideWin = (lz % 32) >= 10 && (lz % 32) <= 22;
         if (inSideWin) {
-          g.box(CX - cw, MAIN_DECK_Y + 14, lz, CX - cw + 2, MAIN_DECK_Y + 28, lz, P.amber, 'emissive_rune');
-          g.box(CX + cw - 2, MAIN_DECK_Y + 14, lz, CX + cw, MAIN_DECK_Y + 28, lz, P.amber, 'emissive_rune');
+          g.box(CX - cw, MAIN_DECK_Y + 14, lz, CX - cw + 2, MAIN_DECK_Y + 28, lz1, P.amber, 'emissive_rune');
+          g.box(CX + cw - 2, MAIN_DECK_Y + 14, lz, CX + cw, MAIN_DECK_Y + 28, lz1, P.amber, 'emissive_rune');
         }
         // Timber pilaster ribs & gilded lower cornice
         if (lz % 16 < 2) {
-          g.box(CX - cw - 1, MAIN_DECK_Y + 1, lz, CX - cw, CABIN_CEIL_Y, lz, P.dark, 'timber');
-          g.box(CX + cw, MAIN_DECK_Y + 1, lz, CX + cw + 1, CABIN_CEIL_Y, lz, P.dark, 'timber');
+          g.box(CX - cw - 1, MAIN_DECK_Y + 1, lz, CX - cw, CABIN_CEIL_Y, lz1, P.dark, 'timber');
+          g.box(CX + cw, MAIN_DECK_Y + 1, lz, CX + cw + 1, CABIN_CEIL_Y, lz1, P.dark, 'timber');
         }
       }
-      // Poop deck planked ceiling + carved dark oak cornice + balustrade railing (NO flat yellow slab!)
-      g.box(CX - cw - 2, CABIN_CEIL_Y + 1, lz, CX + cw + 2, CABIN_CEIL_Y + 3, lz, P.deck, 'timber');
-      g.box(CX - cw - 3, CABIN_CEIL_Y + 1, lz, CX - cw - 1, CABIN_CEIL_Y + 3, lz, P.brass, 'brass');
-      g.box(CX + cw + 1, CABIN_CEIL_Y + 1, lz, CX + cw + 3, CABIN_CEIL_Y + 3, lz, P.brass, 'brass');
+      // Poop deck planked ceiling + carved dark oak cornice + balustrade railing
+      g.box(CX - cw - 2, CABIN_CEIL_Y + 1, lz, CX + cw + 2, CABIN_CEIL_Y + 3, lz1, P.deck, 'timber');
+      g.box(CX - cw - 3, CABIN_CEIL_Y + 1, lz, CX - cw - 1, CABIN_CEIL_Y + 3, lz1, P.brass, 'brass');
+      g.box(CX + cw + 1, CABIN_CEIL_Y + 1, lz, CX + cw + 3, CABIN_CEIL_Y + 3, lz1, P.brass, 'brass');
       // Poop deck perimeter balustrade spindles & oak rail
-      if (lz % 6 < 2 || isAftGallery || isFrontBulkhead) {
-        g.box(CX - cw - 1, CABIN_CEIL_Y + 4, lz, CX - cw + 1, CABIN_CEIL_Y + 11, lz, P.dark, 'timber');
-        g.box(CX + cw - 1, CABIN_CEIL_Y + 4, lz, CX + cw + 1, CABIN_CEIL_Y + 11, lz, P.dark, 'timber');
+      if (lz % 8 < 2 || isAftGallery || isFrontBulkhead) {
+        g.box(CX - cw - 1, CABIN_CEIL_Y + 4, lz, CX - cw + 1, CABIN_CEIL_Y + 11, lz1, P.dark, 'timber');
+        g.box(CX + cw - 1, CABIN_CEIL_Y + 4, lz, CX + cw + 1, CABIN_CEIL_Y + 11, lz1, P.dark, 'timber');
       }
-      g.box(CX - cw - 2, CABIN_CEIL_Y + 11, lz, CX - cw + 2, CABIN_CEIL_Y + 13, lz, P.brass, 'brass');
-      g.box(CX + cw - 2, CABIN_CEIL_Y + 11, lz, CX + cw + 2, CABIN_CEIL_Y + 13, lz, P.brass, 'brass');
+      g.box(CX - cw - 2, CABIN_CEIL_Y + 11, lz, CX - cw + 2, CABIN_CEIL_Y + 13, lz1, P.brass, 'brass');
+      g.box(CX + cw - 2, CABIN_CEIL_Y + 11, lz, CX + cw + 2, CABIN_CEIL_Y + 13, lz1, P.brass, 'brass');
       if (isAftGallery) {
-        g.box(CX - cw - 2, CABIN_CEIL_Y + 4, lz, CX + cw + 2, CABIN_CEIL_Y + 12, lz, P.royal, 'timber');
-        g.box(CX - cw - 3, CABIN_CEIL_Y + 12, lz, CX + cw + 3, CABIN_CEIL_Y + 14, lz, P.brass, 'brass');
+        g.box(CX - cw - 2, CABIN_CEIL_Y + 4, lz, CX + cw + 2, CABIN_CEIL_Y + 12, lz1, P.royal, 'timber');
+        g.box(CX - cw - 3, CABIN_CEIL_Y + 12, lz, CX + cw + 3, CABIN_CEIL_Y + 14, lz1, P.brass, 'brass');
       }
     }
   }
 
   // Main mast step & capstan in mid segment
   if (segName === 'mid') {
-    const mz = CZ - Math.round(3.2 / VS);
-    g.box(CX - 5, LOWER_DECK_Y, mz - 5, CX + 5, SEG_Y - 1, mz + 5, P.dark, 'timber');
+    const mz = CZ - Math.round(3.2 / BP_VS);
+    g.box(CX - 5, LOWER_DECK_Y, mz - 5, CX + 5, BP_Y - 1, mz + 5, P.dark, 'timber');
     for (const hy of [MAIN_DECK_Y + 12, MAIN_DECK_Y + 32, MAIN_DECK_Y + 52]) {
       g.box(CX - 6, hy, mz - 6, CX + 6, hy + 2, mz + 6, P.iron, 'iron');
     }
     // Fore/aft hatch coaming lips & oak capstan
-    const hz0 = CZ + Math.round(1.2 / VS);
-    const hz1 = CZ + Math.round(4.4 / VS);
+    const hz0 = CZ + Math.round(1.2 / BP_VS);
+    const hz1 = CZ + Math.round(4.4 / BP_VS);
     g.box(CX - 20, MAIN_DECK_Y + 1, hz0 - 2, CX + 20, MAIN_DECK_Y + 5, hz0, P.dark, 'timber');
     g.box(CX - 20, MAIN_DECK_Y + 1, hz1, CX + 20, MAIN_DECK_Y + 5, hz1 + 2, P.dark, 'timber');
     g.box(CX - 6, MAIN_DECK_Y + 1, mz + 22, CX + 6, MAIN_DECK_Y + 14, mz + 34, P.dark, 'timber');
@@ -447,35 +556,35 @@ function buildSegment(segName, zOffsetM, P, options) {
 
   // Foremast step, catheads, gilded prow figurehead & knightheads in bow segment
   if (segName === 'bow') {
-    const fz = CZ - Math.round(5.4 / VS);
-    g.box(CX - 5, LOWER_DECK_Y, fz - 5, CX + 5, SEG_Y - 1, fz + 5, P.dark, 'timber');
+    const fz = CZ - Math.round(5.4 / BP_VS);
+    g.box(CX - 5, LOWER_DECK_Y, fz - 5, CX + 5, BP_Y - 1, fz + 5, P.dark, 'timber');
     for (const hy of [MAIN_DECK_Y + 12, MAIN_DECK_Y + 32, MAIN_DECK_Y + 52]) {
       g.box(CX - 6, hy, fz - 6, CX + 6, hy + 2, fz + 6, P.iron, 'iron');
     }
     // Anchor catheads projecting port & starboard
-    const czCat = CZ + Math.round(2.5 / VS);
+    const czCat = CZ + Math.round(2.5 / BP_VS);
     g.box(CX - 72, MAIN_DECK_Y + 12, czCat - 3, CX - 48, MAIN_DECK_Y + 17, czCat + 3, P.dark, 'timber');
     g.box(CX + 48, MAIN_DECK_Y + 12, czCat - 3, CX + 72, MAIN_DECK_Y + 17, czCat + 3, P.dark, 'timber');
     // Sculpted gilded sea-lion figurehead & stem knee at prow
-    const bz = CZ + Math.round(6.2 / VS);
-    g.box(CX - 5, MAIN_DECK_Y + 2, bz - 10, CX + 5, MAIN_DECK_Y + 18, Math.min(SEG_Z - 1, bz + 8), P.brass, 'brass');
-    g.box(CX - 3, MAIN_DECK_Y + 18, bz - 4, CX + 3, MAIN_DECK_Y + 26, Math.min(SEG_Z - 1, bz + 6), P.brass, 'brass');
+    const bz = CZ + Math.round(6.2 / BP_VS);
+    g.box(CX - 5, MAIN_DECK_Y + 2, bz - 10, CX + 5, MAIN_DECK_Y + 18, Math.min(BP_Z - 1, bz + 8), P.brass, 'brass');
+    g.box(CX - 3, MAIN_DECK_Y + 18, bz - 4, CX + 3, MAIN_DECK_Y + 26, Math.min(BP_Z - 1, bz + 6), P.brass, 'brass');
   }
 
   // Twin quarterdeck companionway stairs, spoked helm wheel, 3 brass stern lanterns & rudder in stern segment
   if (segName === 'stern') {
     // Companionway stairs on port & starboard sides descending from poop deck (zM = -10.5 -> -7.5)
-    const stairStartZ = CZ + Math.round(3.5 / VS); // zM = -10.5
+    const stairStartZ = CZ + Math.round(3.5 / BP_VS); // zM = -10.5
     for (let st = 0; st < 14; st++) {
       const sy = CABIN_CEIL_Y + 1 - st * 3;
       const sz = stairStartZ + st * 3;
-      if (sz + 3 < SEG_Z && sy >= MAIN_DECK_Y) {
+      if (sz + 3 < BP_Z && sy >= MAIN_DECK_Y) {
         g.box(CX - 52, sy, sz, CX - 38, sy + 2, sz + 3, P.deck, 'timber');
         g.box(CX + 38, sy, sz, CX + 52, sy + 2, sz + 3, P.deck, 'timber');
       }
     }
-    // Spoked helm wheel & binnacle pedestal on quarterdeck (zM = -13.5 -> lz = CZ + 0.5/VS)
-    const hz = CZ + Math.round(0.5 / VS);
+    // Spoked helm wheel & binnacle pedestal on quarterdeck (zM = -13.5 -> lz = CZ + 0.5/BP_VS)
+    const hz = CZ + Math.round(0.5 / BP_VS);
     g.box(CX - 5, CABIN_CEIL_Y + 4, hz - 4, CX + 5, CABIN_CEIL_Y + 14, hz + 4, P.dark, 'timber');
     g.box(CX - 9, CABIN_CEIL_Y + 10, hz - 1, CX + 9, CABIN_CEIL_Y + 24, hz + 1, P.brass, 'brass');
     g.clearBox(CX - 6, CABIN_CEIL_Y + 13, hz - 1, CX + 6, CABIN_CEIL_Y + 21, hz + 1);
@@ -483,7 +592,7 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - 8, CABIN_CEIL_Y + 16, hz, CX + 8, CABIN_CEIL_Y + 18, hz, P.brass, 'brass');
     g.box(CX - 1, CABIN_CEIL_Y + 10, hz, CX + 1, CABIN_CEIL_Y + 24, hz, P.brass, 'brass');
     // Three ornate brass taffrail stern lanterns at zM = -20.0
-    const lz = CZ - Math.round(6.0 / VS);
+    const lz = CZ - Math.round(6.0 / BP_VS);
     for (const [lx, hExtra] of [[CX, 5], [CX - 22, 0], [CX + 22, 0]]) {
       g.box(lx - 4, CABIN_CEIL_Y + 12, lz - 3, lx + 4, CABIN_CEIL_Y + 15, lz + 3, P.brass, 'brass');
       g.box(lx - 3, CABIN_CEIL_Y + 15, lz - 2, lx + 3, CABIN_CEIL_Y + 23 + hExtra, lz + 2, P.amber, 'emissive_rune');
@@ -495,11 +604,7 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - 3, 38, Math.max(0, lz - 12), CX + 3, 41, lz, P.iron, 'iron');
   }
 
-  options?.inspectGrid?.(g, segName);
-  return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
-    lodLevel: options?.lodLevel ?? 0,
-    pivotOrigin: 'feet_bottom_center',
-  });
+  }, options);
 }
 
 function buildTallMastRig(rigName, heightVox, courseHalfW, topsailHalfW, topgallantHalfW, P, options) {
@@ -508,57 +613,51 @@ function buildTallMastRig(rigName, heightVox, courseHalfW, topsailHalfW, topgall
   const gz = 36;
   const cx = Math.floor(gx / 2);
   const cz = Math.floor(gz / 2);
-  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: cz, materialKeys: CANONICAL_MATERIALS });
+  return createTiledPartHandles(`${entryId}_${rigName}`, gx, gy, gz, cx, cz, (g) => {
+    const lowerTopY = Math.round(gy * 0.36);
+    const topmastTopY = Math.round(gy * 0.74);
+    const royalTopY = gy - 8;
 
-  const lowerTopY = Math.round(gy * 0.36);
-  const topmastTopY = Math.round(gy * 0.74);
-  const royalTopY = gy - 8;
+    // Stepped lower mast -> topmast -> topgallant mast with iron bands
+    g.box(cx - 4, 0, cz - 4, cx + 4, lowerTopY + 8, cz + 4, P.dark, 'timber');
+    g.box(cx - 3, lowerTopY, cz - 3, cx + 3, topmastTopY + 6, cz + 3, P.main, 'timber');
+    g.box(cx - 2, topmastTopY, cz - 2, cx + 2, royalTopY, cz + 2, P.alt, 'timber');
+    // Brass masthead truck & finial
+    g.box(cx - 4, royalTopY, cz - 4, cx + 4, Math.min(gy - 1, royalTopY + 4), cz + 4, P.brass, 'brass');
+    for (let iy = 18; iy < topmastTopY; iy += 24) {
+      const r = iy < lowerTopY ? 5 : 4;
+      g.box(cx - r, iy, cz - r, cx + r, iy + 2, cz + r, P.iron, 'iron');
+    }
 
-  // Stepped lower mast -> topmast -> topgallant mast with iron bands
-  g.box(cx - 4, 0, cz - 4, cx + 4, lowerTopY + 8, cz + 4, P.dark, 'timber');
-  g.box(cx - 3, lowerTopY, cz - 3, cx + 3, topmastTopY + 6, cz + 3, P.main, 'timber');
-  g.box(cx - 2, topmastTopY, cz - 2, cx + 2, royalTopY, cz + 2, P.alt, 'timber');
-  // Brass masthead truck & finial
-  g.box(cx - 4, royalTopY, cz - 4, cx + 4, Math.min(gy - 1, royalTopY + 4), cz + 4, P.brass, 'brass');
-  for (let iy = 18; iy < topmastTopY; iy += 24) {
-    const r = iy < lowerTopY ? 5 : 4;
-    g.box(cx - r, iy, cz - r, cx + r, iy + 2, cz + r, P.iron, 'iron');
-  }
+    // Fighting-top crow's nest platform with parapet rails
+    g.box(cx - 18, lowerTopY - 2, cz - 14, cx + 18, lowerTopY + 1, cz + 14, P.dark, 'timber');
+    g.box(cx - 18, lowerTopY + 2, cz - 14, cx + 18, lowerTopY + 7, cz - 12, P.royal, 'timber');
+    g.box(cx - 18, lowerTopY + 2, cz + 12, cx + 18, lowerTopY + 7, cz + 14, P.royal, 'timber');
+    g.box(cx - 18, lowerTopY + 2, cz - 14, cx - 16, lowerTopY + 7, cz + 14, P.royal, 'timber');
+    g.box(cx + 16, lowerTopY + 2, cz - 14, cx + 18, lowerTopY + 7, cz + 14, P.royal, 'timber');
+    g.box(cx - 19, lowerTopY + 7, cz - 15, cx + 19, lowerTopY + 8, cz + 15, P.brass, 'brass');
+    g.clearBox(cx - 15, lowerTopY + 2, cz - 11, cx + 15, lowerTopY + 8, cz + 11);
+    // Restore mast shaft through crow's nest center
+    g.box(cx - 4, lowerTopY - 2, cz - 4, cx + 4, lowerTopY + 10, cz + 4, P.dark, 'timber');
 
-  // Fighting-top crow's nest platform with parapet rails
-  g.box(cx - 18, lowerTopY - 2, cz - 14, cx + 18, lowerTopY + 1, cz + 14, P.dark, 'timber');
-  g.box(cx - 18, lowerTopY + 2, cz - 14, cx + 18, lowerTopY + 7, cz - 12, P.royal, 'timber');
-  g.box(cx - 18, lowerTopY + 2, cz + 12, cx + 18, lowerTopY + 7, cz + 14, P.royal, 'timber');
-  g.box(cx - 18, lowerTopY + 2, cz - 14, cx - 16, lowerTopY + 7, cz + 14, P.royal, 'timber');
-  g.box(cx + 16, lowerTopY + 2, cz - 14, cx + 18, lowerTopY + 7, cz + 14, P.royal, 'timber');
-  g.box(cx - 19, lowerTopY + 7, cz - 15, cx + 19, lowerTopY + 8, cz + 15, P.brass, 'brass');
-  g.clearBox(cx - 15, lowerTopY + 2, cz - 11, cx + 15, lowerTopY + 8, cz + 11);
-  // Restore mast shaft through crow's nest center
-  g.box(cx - 4, lowerTopY - 2, cz - 4, cx + 4, lowerTopY + 10, cz + 4, P.dark, 'timber');
+    // Upper crosstrees at topmast head
+    g.box(cx - 12, topmastTopY - 2, cz - 8, cx + 12, topmastTopY, cz + 8, P.dark, 'timber');
+    g.box(cx - 12, topmastTopY, cz - 2, cx + 12, topmastTopY + 1, cz + 2, P.brass, 'brass');
 
-  // Upper crosstrees at topmast head
-  g.box(cx - 12, topmastTopY - 2, cz - 8, cx + 12, topmastTopY, cz + 8, P.dark, 'timber');
-  g.box(cx - 12, topmastTopY, cz - 2, cx + 12, topmastTopY + 1, cz + 2, P.brass, 'brass');
-
-  // Three horizontal stepped square-rig yardarms with furled sail gaskets & brass end cleats
-  const yards = [
-    { y: lowerTopY - 12, hw: courseHalfW, r: 3 },
-    { y: topmastTopY - 10, hw: topsailHalfW, r: 2 },
-    { y: royalTopY - 14, hw: topgallantHalfW, r: 2 },
-  ];
-  for (const yd of yards) {
-    g.box(cx - yd.hw, yd.y - yd.r, cz + 4, cx + yd.hw, yd.y + yd.r, cz + 4 + yd.r * 2, P.dark, 'timber');
-    g.box(cx - yd.hw - 2, yd.y - 1, cz + 4, cx - yd.hw, yd.y + 1, cz + 6, P.brass, 'brass');
-    g.box(cx + yd.hw, yd.y - 1, cz + 4, cx + yd.hw + 2, yd.y + 1, cz + 6, P.brass, 'brass');
-    // Mast-to-yard sling parrel
-    g.box(cx - 5, yd.y - 2, cz - 2, cx + 5, yd.y + 2, cz + 6, P.iron, 'iron');
-  }
-
-  options?.inspectGrid?.(g, rigName);
-  return buildCraftAssetHandle(`${entryId}_${rigName}`, g, {
-    lodLevel: options?.lodLevel ?? 0,
-    pivotOrigin: 'feet_bottom_center',
-  });
+    // Three horizontal stepped square-rig yardarms with furled sail gaskets & brass end cleats
+    const yards = [
+      { y: lowerTopY - 12, hw: courseHalfW, r: 3 },
+      { y: topmastTopY - 10, hw: topsailHalfW, r: 2 },
+      { y: royalTopY - 14, hw: topgallantHalfW, r: 2 },
+    ];
+    for (const yd of yards) {
+      g.box(cx - yd.hw, yd.y - yd.r, cz + 4, cx + yd.hw, yd.y + yd.r, cz + 4 + yd.r * 2, P.dark, 'timber');
+      g.box(cx - yd.hw - 2, yd.y - 1, cz + 4, cx - yd.hw, yd.y + 1, cz + 6, P.brass, 'brass');
+      g.box(cx + yd.hw, yd.y - 1, cz + 4, cx + yd.hw + 2, yd.y + 1, cz + 6, P.brass, 'brass');
+      // Mast-to-yard sling parrel
+      g.box(cx - 5, yd.y - 2, cz - 2, cx + 5, yd.y + 2, cz + 6, P.iron, 'iron');
+    }
+  }, options);
 }
 
 function buildBowspritSpar(P, options) {
@@ -566,29 +665,97 @@ function buildBowspritSpar(P, options) {
   const gy = 88;
   const gz = 144;
   const cx = Math.floor(gx / 2);
-  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: 0, materialKeys: CANONICAL_MATERIALS });
-  // Angled heavy bowsprit & jibboom rising smoothly forward from bow stem
-  for (let lz = 0; lz < gz - 4; lz++) {
-    const t = lz / (gz - 5);
-    const y = Math.round(6 + t * 62);
-    const r = t < 0.55 ? 3 : 2;
-    g.box(cx - r, y - r, lz, cx + r, y + r, lz + 1, t < 0.55 ? P.dark : P.main, 'timber');
-    if (lz % 20 === 0) {
-      g.box(cx - r - 1, y - r - 1, lz, cx + r + 1, y + r + 1, lz + 1, P.iron, 'iron');
+  return createTiledPartHandles(`${entryId}_bowsprit`, gx, gy, gz, cx, gz * 0.5, (g) => {
+    // Angled heavy bowsprit & jibboom rising smoothly forward from bow stem
+    for (let lz = 0; lz < gz - 4; lz++) {
+      const t = lz / (gz - 5);
+      const y = Math.round(6 + t * 62);
+      const r = t < 0.55 ? 3 : 2;
+      g.box(cx - r, y - r, lz, cx + r, y + r, lz + 1, t < 0.55 ? P.dark : P.main, 'timber');
+      if (lz % 20 === 0) {
+        g.box(cx - r - 1, y - r - 1, lz, cx + r + 1, y + r + 1, lz + 1, P.iron, 'iron');
+      }
+    }
+    // Dolphin striker & spritsail yardarm
+    g.box(cx - 2, 22, 74, cx + 2, 42, 78, P.dark, 'timber');
+    g.box(cx - 34, 42, 76, cx + 34, 45, 79, P.dark, 'timber');
+    g.box(cx - 36, 42, 76, cx - 34, 45, 79, P.brass, 'brass');
+    g.box(cx + 34, 42, 76, cx + 36, 45, 79, P.brass, 'brass');
+    g.box(cx - 3, 66, gz - 6, cx + 3, 72, gz - 1, P.brass, 'brass');
+  }, options);
+}
+
+function mergeBuffersByMaterial(specs) {
+  const buckets = new Map();
+  for (const s of specs) {
+    const o = s.localOffset || { x: 0, y: 0, z: 0 };
+    const ox = o.x || 0;
+    const oy = o.y || 0;
+    const oz = o.z || 0;
+    const bufs = s.handle?.object3D?.buffers || s.handle?.buffers || [];
+    for (const buf of bufs) {
+      if (!buf || !buf.positions || !buf.indices) continue;
+      const key = buf.materialKey || 'timber';
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = {
+          materialKey: key,
+          items: [],
+          totalVerts: 0,
+          totalIndices: 0,
+          quadCount: 0,
+          triangleCount: 0,
+        };
+        buckets.set(key, bucket);
+      }
+      const vc = buf.vertexCount || Math.floor(buf.positions.length / 3);
+      bucket.items.push({ buf, ox, oy, oz, vc });
+      bucket.totalVerts += vc;
+      bucket.totalIndices += buf.indices.length;
+      bucket.quadCount += buf.quadCount || Math.floor(buf.indices.length / 6);
+      bucket.triangleCount += buf.triangleCount || Math.floor(buf.indices.length / 3);
     }
   }
-  // Dolphin striker & spritsail yardarm
-  g.box(cx - 2, 22, 74, cx + 2, 42, 78, P.dark, 'timber');
-  g.box(cx - 34, 42, 76, cx + 34, 45, 79, P.dark, 'timber');
-  g.box(cx - 36, 42, 76, cx - 34, 45, 79, P.brass, 'brass');
-  g.box(cx + 34, 42, 76, cx + 36, 45, 79, P.brass, 'brass');
-  g.box(cx - 3, 66, gz - 6, cx + 3, 72, gz - 1, P.brass, 'brass');
-
-  options?.inspectGrid?.(g, 'bowsprit');
-  return buildCraftAssetHandle(`${entryId}_bowsprit`, g, {
-    lodLevel: options?.lodLevel ?? 0,
-    pivotOrigin: 'feet_bottom_center',
-  });
+  const merged = [];
+  for (const bucket of buckets.values()) {
+    const positions = new Float32Array(bucket.totalVerts * 3);
+    const normals = new Float32Array(bucket.totalVerts * 3);
+    const colors = new Float32Array(bucket.totalVerts * 3);
+    const indices = bucket.totalVerts > 65535
+      ? new Uint32Array(bucket.totalIndices)
+      : new Uint16Array(bucket.totalIndices);
+    let vOff = 0;
+    let iOff = 0;
+    for (const { buf, ox, oy, oz, vc } of bucket.items) {
+      const p = buf.positions;
+      const n = buf.normals;
+      const c = buf.colors;
+      const idx = buf.indices;
+      for (let i = 0; i < vc * 3; i += 3) {
+        positions[vOff * 3 + i] = p[i] + ox;
+        positions[vOff * 3 + i + 1] = p[i + 1] + oy;
+        positions[vOff * 3 + i + 2] = p[i + 2] + oz;
+      }
+      if (n) normals.set(n, vOff * 3);
+      if (c) colors.set(c, vOff * 3);
+      for (let i = 0; i < idx.length; i++) {
+        indices[iOff + i] = idx[i] + vOff;
+      }
+      vOff += vc;
+      iOff += idx.length;
+    }
+    merged.push({
+      materialKey: bucket.materialKey,
+      positions,
+      normals,
+      colors,
+      indices,
+      vertexCount: bucket.totalVerts,
+      quadCount: bucket.quadCount,
+      triangleCount: bucket.triangleCount,
+    });
+  }
+  return merged;
 }
 
 function computeAssembledBounds(parts) {
@@ -619,27 +786,35 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
     { name: 'mid', zOffsetM: 0.0 },
     { name: 'bow', zOffsetM: 14.0 },
   ];
+  const expand = (baseName, baseOff, tileArr) =>
+    tileArr.map((t, i) => ({
+      name: `${baseName}_${i}`,
+      localOffset: {
+        x: baseOff.x + t.tileOff.x,
+        y: baseOff.y + t.tileOff.y,
+        z: baseOff.z + t.tileOff.z,
+      },
+      handle: t.handle,
+    }));
   const specs = [
-    ...segDefs.map((s) => ({
-      name: s.name,
-      localOffset: { x: 0, y: 0, z: s.zOffsetM },
-      handle: buildSegment(s.name, s.zOffsetM, P, options),
-    })),
-    {
-      name: 'mainmast_rig',
-      localOffset: { x: 0, y: 7.75, z: -3.2 },
-      handle: buildTallMastRig('mainmast_rig', 256, 104, 84, 60, P, options),
-    },
-    {
-      name: 'foremast_rig',
-      localOffset: { x: 0, y: 7.75, z: 8.6 },
-      handle: buildTallMastRig('foremast_rig', 236, 94, 74, 52, P, options),
-    },
-    {
-      name: 'bowsprit_spar',
-      localOffset: { x: 0, y: 4.0, z: 22.0 },
-      handle: buildBowspritSpar(P, options),
-    },
+    ...segDefs.flatMap((s) =>
+      expand(s.name, { x: 0, y: 0, z: s.zOffsetM }, buildSegment(s.name, s.zOffsetM, P, options))
+    ),
+    ...expand(
+      'mainmast_rig',
+      { x: 0, y: 7.75, z: -3.2 },
+      buildTallMastRig('mainmast_rig', 256, 104, 84, 60, P, options)
+    ),
+    ...expand(
+      'foremast_rig',
+      { x: 0, y: 7.75, z: 8.6 },
+      buildTallMastRig('foremast_rig', 236, 94, 74, 52, P, options)
+    ),
+    ...expand(
+      'bowsprit_spar',
+      { x: 0, y: 4.0, z: 22.0 },
+      buildBowspritSpar(P, options)
+    ),
   ];
 
   const parts = specs.map((s) => ({
@@ -651,25 +826,19 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
     handle: s.handle,
   }));
 
-  const children = specs.map((s) => ({
-    name: s.name,
-    position: s.localOffset,
-    rotation: [0, 0, 0],
-    scale: [1, 1, 1],
-    buffers: s.handle.object3D.buffers || s.handle.buffers,
-    children: s.handle.object3D.children || [],
-  }));
-
+  const mergedBuffers = mergeBuffersByMaterial(specs);
   const bounds = computeAssembledBounds(parts);
-  let vertexCount = 0, triangleCount = 0, quadCount = 0, drawCalls = 0, solidVoxels = 0, distinctColorCount = 0;
+  let vertexCount = 0, triangleCount = 0, quadCount = 0, solidVoxels = 0, distinctColorCount = 0;
+  for (const buf of mergedBuffers) {
+    vertexCount += buf.vertexCount || 0;
+    triangleCount += buf.triangleCount || 0;
+    quadCount += buf.quadCount || 0;
+  }
   for (const p of parts) {
-    vertexCount += p.stats?.vertexCount || 0;
-    triangleCount += p.stats?.triangleCount || 0;
-    quadCount += p.stats?.quadCount || 0;
-    drawCalls += p.stats?.drawCalls || 0;
     solidVoxels += p.stats?.solidVoxels || 0;
     distinctColorCount = Math.max(distinctColorCount, p.stats?.distinctColorCount || 0);
   }
+  const drawCalls = mergedBuffers.length;
 
   let disposed = false;
   return {
@@ -679,7 +848,8 @@ function __origBuildW13(idOrCtx = {}, maybeCtx) {
     object3D: {
       name: entryId,
       position: { x: 0, y: 0, z: 0 },
-      children,
+      buffers: mergedBuffers,
+      children: [],
       bounds,
       dispose() {
         for (const s of specs) s.handle.dispose?.();

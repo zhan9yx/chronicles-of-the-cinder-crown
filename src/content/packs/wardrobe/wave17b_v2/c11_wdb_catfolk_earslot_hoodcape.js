@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -114,6 +114,7 @@ function constructCatfolkHood(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -2) || (ix >= 1 && ix <= 13))) return;
     store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
@@ -122,8 +123,8 @@ function constructCatfolkHood(opts) {
     const k = (y - 147) / 9;
     const rx = 18.8 - k * 6.8;
     const rz = 14.8 - k * 4.4;
-    const bone = y <= 149 ? 'chest' : 'neck';
-    const region = y <= 149 ? 'CHEST' : 'NECK';
+    const bone = 'head';
+    const region = 'HEAD';
 
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
@@ -149,10 +150,10 @@ function constructCatfolkHood(opts) {
   // Brass toggle clasp bar bridging the throat opening (y = 152..154)
   for (let dx = -4; dx <= 4; dx += 1) {
     const czBar = Math.round(cz + 11.2 - Math.abs(dx) * 0.25);
-    setVox(cx + dx, 152, czBar, pal.brass, 'brass', 'neck', 'NECK');
-    setVox(cx + dx, 153, czBar, pal.brass, 'brass', 'neck', 'NECK');
+    setVox(cx + dx, 152, czBar, pal.brass, 'brass', 'head', 'HEAD');
+    setVox(cx + dx, 153, czBar, pal.brass, 'brass', 'head', 'HEAD');
     if (Math.abs(dx) <= 1) {
-      setVox(cx + dx, 154, czBar + 1, pal.brass, 'brass', 'neck', 'NECK');
+      setVox(cx + dx, 154, czBar + 1, pal.brass, 'brass', 'head', 'HEAD');
     }
   }
 
@@ -214,25 +215,8 @@ function constructCatfolkHood(opts) {
     }
   }
 
-  // Sculpted raised fur-and-silk cat ear cuffs framing BOTH open ear apertures
-  for (const sgn of [-1, 1]) {
-    const ecX = cx + sgn * 5.6;
-    const ecZ = cz + 0.5;
-    for (let deg = 0; deg < 360; deg += 10) {
-      const th = (deg * Math.PI) / 180;
-      const px = ecX + Math.cos(th) * 3.0;
-      const pz = ecZ + Math.sin(th) * 3.8;
-      const distOut = Math.abs(px - cx);
-      const cuffY = Math.round(186.2 - Math.max(0, distOut - 4.0) * 0.9 - Math.max(0, ecZ - pz) * 0.35);
-      for (let h = -2; h <= 0; h += 1) {
-        const py = cuffY + h;
-        const isDot = h === 0 && deg % 60 === 0;
-        const col = isDot ? pal.brass : (h === 0 ? modulateColor(pal.fur, px, py, pz) : modulateColor(pal.trim, px, py, pz));
-        const mat = isDot ? 'brass' : (h === 0 ? 'fur' : 'silk');
-        setVox(px, py, pz, col, mat, 'head', 'HEAD');
-      }
-    }
-  }
+  // Ear cuff rings omitted: the required ear-slot clearance cutout clips the inner/rear loop,
+  // leaving detached floating fragments at z=3. Keep the clean hood edge around the open ear slots.
 
   // Sweeping pointed hood tail curving cleanly backward from apex with brass tassel
   for (let i = 0; i <= 14; i += 1) {

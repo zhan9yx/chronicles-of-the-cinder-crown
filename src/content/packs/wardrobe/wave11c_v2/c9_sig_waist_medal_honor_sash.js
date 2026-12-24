@@ -19,10 +19,10 @@ export const ASSET_ENTRY = Object.freeze({
   entryId: HONOR_ID,
   label: 'Medal Honor Sash',
   labelZh: '勋章荣誉礼仪腰带',
-  hostSlot: 'waist_ornament',
+  hostSlot: 'lower_outfit',
   slot: 'waist_ornament',
-  mountSlot: 'belt',
-  mountSlots: Object.freeze(['belt']),
+  mountSlot: 'skirt',
+  mountSlots: Object.freeze(['skirt']),
   layer: 3,
   layerToken: 'L3',
   rigSchema: 'voxel_v3_wearable',
@@ -32,7 +32,7 @@ export const ASSET_ENTRY = Object.freeze({
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze(['pelvis']),
   occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
@@ -56,8 +56,7 @@ function weaveShade(hex, x, y, z) {
 }
 
 function ribbonBone(x, y) {
-  if (y >= 99) return ['spine', 'ABDOMEN'];
-  if (y >= 86) return ['pelvis', 'PELVIS'];
+  if (y >= 91) return ['pelvis', 'PELVIS'];
   return x <= -1 ? ['thigh.L', 'THIGH_L'] : ['thigh.R', 'THIGH_R'];
 }
 
@@ -93,7 +92,7 @@ export function build(options = {}) {
   for (let y = 88; y <= 101; y += 1) {
     const rim = y <= 89 || y >= 100;
     const fold = y === 92 || y === 95 || y === 98;
-    const [b, reg] = y >= 99 ? ['spine', 'ABDOMEN'] : ['pelvis', 'PELVIS'];
+    const [b, reg] = ['pelvis', 'PELVIS'];
     for (let x = -21; x <= 20; x += 1) {
       for (let z = -14; z <= 12; z += 1) {
         const dx = x - cx;
@@ -115,7 +114,7 @@ export function build(options = {}) {
 
   // 2. Central front brass honor crest clasp with faceted ruby glaze cabochon (y=90..99)
   for (let y = 90; y <= 99; y += 1) {
-    const [b, reg] = y >= 99 ? ['spine', 'ABDOMEN'] : ['pelvis', 'PELVIS'];
+    const [b, reg] = ['pelvis', 'PELVIS'];
     for (let x = -5; x <= 4; x += 1) {
       const r = Math.hypot((x - cx) * 0.95, (y - 94.5) * 0.95);
       if (r > 4.6) continue;
@@ -158,8 +157,8 @@ export function build(options = {}) {
     const zBase = Math.max(10, Math.round(cz + 13.2 * Math.sqrt(Math.max(0.25, 1 - (dx / 21.0) ** 2))));
     // Clasp bar anchored cleanly on lower sash rim
     for (let ux = -1; ux <= 1; ux += 1) {
-      put(sp.xOff + ux, 89, zBase, goldLight, 'brass', 'pelvis', 'PELVIS');
-      put(sp.xOff + ux, 88, zBase, gold, 'brass', 'pelvis', 'PELVIS');
+      put(sp.xOff + ux, 89, zBase, goldLight, 'brass', (sp.xOff + ux) < 0 ? 'thigh.L' : 'thigh.R', (sp.xOff + ux) < 0 ? 'THIGH_L' : 'THIGH_R');
+      put(sp.xOff + ux, 88, zBase, gold, 'brass', (sp.xOff + ux) < 0 ? 'thigh.L' : 'thigh.R', (sp.xOff + ux) < 0 ? 'THIGH_L' : 'THIGH_R');
     }
     const medalCy = 88 - sp.drop + sp.rad;
     const ribBot = Math.round(medalCy + sp.rad - 0.5);
@@ -197,7 +196,18 @@ export function build(options = {}) {
 
   const voxels = [...cloud.values()];
   const groups = new Map();
-  for (const v of voxels) {
+  const dedup = new Map();
+  for (const v of cloud.values()) {
+    let { x, y, z, bone, region } = v;
+    if (bone === 'pelvis' && y <= 92) {
+      bone = x < 0 ? 'thigh.L' : 'thigh.R';
+      region = x < 0 ? 'THIGH_L' : 'THIGH_R';
+      if (y === 92 && z > 0 && z < 10) z += 1;
+    }
+    const key = `${x},${y},${z}`;
+    if (!dedup.has(key)) dedup.set(key, { ...v, x, y, z, bone, region });
+  }
+  for (const v of dedup.values()) {
     if (!groups.has(v.bone)) groups.set(v.bone, []);
     groups.get(v.bone).push(v);
   }
@@ -205,10 +215,10 @@ export function build(options = {}) {
     id: HONOR_ID,
     name: HONOR_ID,
     voxelSizeMeters: CELL_M,
-    hostSlot: 'waist_ornament',
+    hostSlot: 'lower_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'belt',
+    mountSlot: 'skirt',
     layer: 3,
     occludesBodyRegions: [],
     wearableParts: [...groups.entries()].map(([bone, list]) => ({ bone, voxels: list })),
@@ -246,8 +256,8 @@ export function build(options = {}) {
     id: HONOR_ID,
     entryId: HONOR_ID,
     slot: 'waist_ornament',
-    hostSlot: 'waist_ornament',
-    mountSlots: ['belt'],
+    hostSlot: 'lower_outfit',
+    mountSlots: ['skirt'],
     layer: 3,
     materialId: 'silk',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },

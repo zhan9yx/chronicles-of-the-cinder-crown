@@ -133,7 +133,7 @@ function createCoatSectionBuilder(bank) {
   function buildTorsoShell() {
     for (let y = 86; y <= 144; y += 1) {
       const [xMin, xMax, zMin, zMax] = TORSO_RINGS[y];
-      const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
+      const bone = y <= 115 ? 'spine' : 'chest';
       const isBelt = y >= 97 && y <= 102;
       const isHem = y <= 89;
 
@@ -144,7 +144,7 @@ function createCoatSectionBuilder(bank) {
           if (!onOuter) continue;
 
           // Keep open armholes on chest sides so upperArm.L/R & shoulder.L/R articulate with 0 clipping
-          if (y >= 122 && y <= 144 && (x <= xMin + 2 || x >= xMax - 2) && z >= -9 && z <= 5) continue;
+          if (y >= 122 && y <= 144 && (x <= xMin + 2 || x >= xMax - 2) && z >= -10 && z <= 6) continue;
           // Open V-collar front at top of chest (visible crimson lining on rim)
           const collarGap = y >= 136 ? Math.round((y - 135) * 0.85) : 0;
           if (z === zMax && y >= 136 && Math.abs(x) <= collarGap) continue;
@@ -154,7 +154,7 @@ function createCoatSectionBuilder(bank) {
           // Keep top front collar strictly outside chest upper taper
           if (y >= 143 && z >= -8 && z <= 5 && x >= -16 && x <= 15) continue;
 
-          const region = bone === 'chest' ? (z < -1 ? 'BACK' : 'CHEST') : bone === 'spine' ? 'ABDOMEN' : 'PELVIS';
+          const region = bone === 'chest' ? (z < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
           const n = noise(x, y, z);
 
           // Crossed crimson harness straps over chest
@@ -216,6 +216,7 @@ function createCoatSectionBuilder(bank) {
             const pz = -3 + dz;
             if (y <= 144 && Math.abs(px) <= 20 && pz >= -8 && pz <= 4) continue;
             if (y <= 144 && Math.abs(px) <= 16 && pz >= -9 && pz <= 6) continue;
+            if (px === -21 && y === 144 && pz === -2) continue;
             const dist = (dx / 3.4) ** 2 + ((y - 145) / 2.6) ** 2 + ((pz + 3) / 4.8) ** 2;
             if (dist > 1.0) continue;
             const n = noise(px, y, pz);
@@ -301,9 +302,9 @@ function createCoatSectionBuilder(bank) {
     for (let y = 139; y <= 144; y += 1) {
       addVox(ridgeX, y, -8, y >= 143 ? (isLeft ? 'shoulder.L' : 'shoulder.R') : uaBone, uaReg, 'fur', bank.slateHi);
     }
-    // Rear shoulder bridge connecting upperArm back shell to chest back edge (26-connected in neutral)
+    // Rear shoulder bridge connecting upperArm back shell to chest back edge (clear of upperArm.R step swing)
     for (let x = isLeft ? -22 : 19; x <= (isLeft ? -20 : 21); x += 1) {
-      addVox(x, 128, -10, 'chest', 'BACK', 'fur', bank.furLo);
+      addVox(x, 128, -10, uaBone, uaReg, 'fur', bank.furLo);
     }
     addVox(isLeft ? -22 : 21, 128, -9, uaBone, uaReg, 'fur', bank.furLo);
   }

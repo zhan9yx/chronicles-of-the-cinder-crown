@@ -43,7 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VM,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
@@ -118,8 +118,8 @@ function generateDeelWearable(options) {
   };
 
   // Floor-skimming split riding deel robe (y = 58..148)
-  for (let y = 58; y <= 148; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+  for (let y = 94; y <= 148; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     let rx = 20.0;
     let rzF = 12.6;
     let rzB = 13.8;
@@ -212,7 +212,7 @@ function generateDeelWearable(options) {
     const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
 
     // Shoulder bridge joining chest to sleeve
-    for (let y = 142; y <= 145; y += 1) {
+    for (let y = 145; y <= 145; y += 1) {
       const x0 = side < 0 ? -27 : 20;
       const x1 = side < 0 ? -21 : 26;
       for (let x = x0; x <= x1; x += 1) {

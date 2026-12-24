@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -103,8 +103,8 @@ function createAlchemistWearable(pal) {
   const midX = -0.5;
   const midZ = -1.0;
 
-  // Wide studded utility belt ring (y=91..100)
-  for (let y = 91; y <= 100; y += 1) {
+  // Wide studded utility belt ring (y=95..100) clearing thigh swing
+  for (let y = 95; y <= 100; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     for (let z = -14; z <= 12; z += 1) {
@@ -191,9 +191,9 @@ function createAlchemistWearable(pal) {
       const x = -19;
       if (y < 82 && Math.abs(z + 1) > 1) continue;
       const isBuck = y === 84 && z === -1;
-      add(x, y, z, isBuck ? t.brassBright : (z === -3 || z === 1 ? t.beltStitch : t.beltMain), isBuck ? 'brass' : 'fabric', 'thigh.L', 'THIGH_L');
+      add(x, y, z, isBuck ? t.brassBright : (z === -3 || z === 1 ? t.beltStitch : t.beltMain), isBuck ? 'brass' : 'fabric', 'pelvis', 'PELVIS');
       if (y >= 86 || y === 84) {
-        add(x - 1, y, z, isBuck ? t.brassMain : t.beltDark, isBuck ? 'brass' : 'fabric', 'thigh.L', 'THIGH_L');
+        add(x - 1, y, z, isBuck ? t.brassMain : t.beltDark, isBuck ? 'brass' : 'fabric', 'pelvis', 'PELVIS');
       }
     }
   }

@@ -124,9 +124,10 @@ function generateMantleVoxels(pal) {
     if (iy < 128 && iz > -6) return;
     if (cloth && iz > -14) return;
     const key = `${ix},${iy},${iz}`;
+    const canonRegion = region === 'FRONT' ? 'CHEST' : region;
     map.set(key, cloth
-      ? { x: ix, y: iy, z: iz, color, material, bone: 'chest', region, cloth: true }
-      : { x: ix, y: iy, z: iz, color, material, bone: 'chest', region });
+      ? { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: canonRegion, cloth: true }
+      : { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: canonRegion });
   };
 
   // 1. Rear flowing spruce-wool mantle drape (y=50..146, strictly z <= -14)

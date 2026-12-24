@@ -63,13 +63,21 @@ function superNorm(dx, dz, rx, rz, p = 3.6) {
 
 function makeDawnstarVoxels(pal) {
   const bucket = new Map();
+  const canonicalRegion = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const put = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (bone === 'pelvis' && iy < 93 && iz >= 4) return;
     const key = `${ix},${iy},${iz}`;
     if (bucket.has(key)) return;
-    bucket.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
+    bucket.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region: canonicalRegion[bone] || region });
   };
 
   // Pelvis high temple sash (y = 89..99) clearing body x=[-17..16], z=[-10..8]
@@ -119,8 +127,9 @@ function makeDawnstarVoxels(pal) {
       const tierFlare = y < 38 ? 2.6 : (y < 60 ? 1.3 : 0.0);
 
       // Skirt outer contour flares gracefully around [-17..16, -10..8] at hip down to ankles
-      const rxO = 22.4 + u * 3.8 + tierFlare;
-      const rzO = 14.8 + u * 2.4 + tierFlare * 0.65;
+      const hipEase = y >= 80 ? 2.0 : 0.0;
+      const rxO = 22.4 + u * 3.8 + tierFlare + hipEase;
+      const rzO = 14.8 + u * 2.4 + tierFlare * 0.65 + hipEase;
       const rxI = rxO - 2.0;
       const rzI = rzO - 2.0;
 

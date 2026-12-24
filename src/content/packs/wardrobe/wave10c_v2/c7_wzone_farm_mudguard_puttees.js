@@ -84,12 +84,19 @@ function legProfile(y, side) {
 function buildPutteeWearable(opts) {
   const pal = farmSwatches(opts);
   const map = new Map();
+  const regionByBone = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const add = (x, y, z, color, mat, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material: mat, bone, region });
+    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material: mat, bone, region: regionByBone[bone] || region });
   };
 
   // Pelvis work-trouser hip yoke & woven waist belt (y=88..99)
@@ -114,7 +121,7 @@ function buildPutteeWearable(opts) {
   // Dual fitted trouser legs & spiral-wrapped mudguard puttees (y=19..87)
   for (const side of [-1, 1]) {
     const isL = side < 0;
-    for (let y = 19; y <= 87; y += 1) {
+    for (let y = 19; y <= 86; y += 1) {
       const prof = legProfile(y, side);
       const inPuttee = y <= 46;
       const cuffFlare = (y >= 38 && y <= 48) ? (1 - Math.abs(y - 43) / 5) * 1.6 : 0;

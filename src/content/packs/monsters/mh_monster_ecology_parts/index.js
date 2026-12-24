@@ -420,7 +420,7 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_abyss_lantern_shark: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.752, y: 0.0, z: -1.696 }), max: Object.freeze({ x: 0.752, y: 1.312, z: 1.696 }) }) }),
-  c6_mhe_cragback_lizard: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.605, y: 0.0, z: -1.474 }), max: Object.freeze({ x: 0.605, y: 0.814, z: 1.474 }) }) }),
+  c6_mhe_cragback_lizard: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.605, y: 0.0, z: -1.474 }), max: Object.freeze({ x: 0.605, y: 0.814, z: 1.474 }) }) }),
   c6_mhe_frosthorn_stag: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.014, bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0.0, z: -0.984 }), max: Object.freeze({ x: 0.66, y: 2.256, z: 0.984 }) }) }),
   c6_mhe_gale_crest_hawk: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.451, y: 0.0, z: -0.902 }), max: Object.freeze({ x: 0.451, y: 1.342, z: 0.902 }) }) }),
   c6_mhe_gloomglow_medusa: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4625, y: 0.0, z: -0.4625 }), max: Object.freeze({ x: 0.4625, y: 1.225, z: 0.4625 }) }) }),
@@ -437,7 +437,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_prism_beetle: Object.freeze({ mod: _p2Mod15, creature: true, vs: 0.026, bounds: Object.freeze({ min: Object.freeze({ x: -0.845, y: 0.0, z: -1.001 }), max: Object.freeze({ x: 0.845, y: 1.222, z: 1.001 }) }) }),
   c6_mhe_redhorn_aurochs: Object.freeze({ mod: _p2Mod16, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.6375, y: 0.0, z: -0.95 }), max: Object.freeze({ x: 0.6375, y: 1.325, z: 0.95 }) }) }),
   c6_mhe_redscale_wyvern: Object.freeze({ mod: _p2Mod17, creature: true, vs: 0.036, bounds: Object.freeze({ min: Object.freeze({ x: -1.53, y: 0.0, z: -1.728 }), max: Object.freeze({ x: 1.53, y: 1.584, z: 1.728 }) }) }),
-  c6_mhe_sandstone_boa: Object.freeze({ mod: _p2Mod18, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.19, y: 0.0, z: -1.56 }), max: Object.freeze({ x: 0.19, y: 0.62, z: 1.56 }) }) }),
+  c6_mhe_sandstone_boa: Object.freeze({ mod: _p2Mod18, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.19, y: 0.0, z: -1.56 }), max: Object.freeze({ x: 0.19, y: 0.62, z: 1.56 }) }) }),
   c6_mhe_shadow_strigibear: Object.freeze({ mod: _p2Mod19, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -0.9625 }), max: Object.freeze({ x: 0.6875, y: 1.6, z: 0.9625 }) }) }),
   c6_mhe_silversilk_spider: Object.freeze({ mod: _p2Mod20, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.715, y: 0.0, z: -0.682 }), max: Object.freeze({ x: 0.715, y: 0.682, z: 0.682 }) }) }),
   c6_mhe_thorn_sand_scorpion: Object.freeze({ mod: _p2Mod21, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.686, y: 0.0, z: -0.952 }), max: Object.freeze({ x: 0.686, y: 1.26, z: 0.952 }) }) }),

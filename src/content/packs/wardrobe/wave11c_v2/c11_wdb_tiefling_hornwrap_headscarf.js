@@ -89,6 +89,7 @@ function buildHeadscarfVoxels(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -2) || (ix >= 1 && ix <= 13))) return;
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
@@ -168,8 +169,8 @@ function buildHeadscarfVoxels(pal) {
       const h = wrapHash(px, y, zOuter);
       const isBottomHem = y <= 153;
       const isBorder = Math.abs(ox) === halfWidth;
-      const bone = y <= 158 ? 'neck' : 'head';
-      const region = y <= 158 ? 'NECK' : 'HEAD';
+      const bone = 'head';
+      const region = 'HEAD';
 
       let col;
       let mat = 'silk';

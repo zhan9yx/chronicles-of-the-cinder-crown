@@ -99,11 +99,15 @@ function buildDeckTurnboots(pal) {
     const fSet = new Map();
     const sSet = new Map();
 
-    const put = (map, bone, x, y, z, col, mat, region) => {
+    const put = (map, bone, x, y, z, col, mat, _region) => {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
-      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col, material: mat, bone, region });
+      const canonRegion = bone === 'foot.L' ? 'FOOT_L'
+        : bone === 'foot.R' ? 'FOOT_R'
+        : bone === 'shin.L' ? 'SHIN_L'
+        : 'SHIN_R';
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col, material: mat, bone, region: canonRegion });
     };
 
     // Wide non-slip flat deck sole & rounded tarred storm vamp (y=0..11)

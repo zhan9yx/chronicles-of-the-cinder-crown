@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   preserveMask: KEEP,
@@ -89,10 +89,13 @@ function synthesizeDuelistSash(pal) {
   const voxelMap = new Map();
   const stamp = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
-    const iy = Math.round(y);
+    const iy = Math.round(y) + 4;
     const iz = Math.round(z);
     if (iy < 0) return;
-    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (iy < 93 && iz >= 4) return;
+    const outBone = iy >= 99 ? 'spine' : 'pelvis';
+    const outRegion = outBone === 'spine' ? 'ABDOMEN' : 'PELVIS';
+    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
   const cx = -0.5;

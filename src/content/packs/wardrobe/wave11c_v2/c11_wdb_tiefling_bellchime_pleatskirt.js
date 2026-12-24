@@ -63,8 +63,10 @@ function roundedBox(dx, dz, rx, rz) {
 
 function collectPleatVoxels(pal) {
   const out = new Map();
-  const stamp = (x, y, z, color, material, bone, region) => {
+  const CANON_REGION = { pelvis: 'PELVIS', 'thigh.L': 'THIGH_L', 'thigh.R': 'THIGH_R' };
+  const stamp = (x, y, z, color, material, bone, _region) => {
     const k = `${x},${y},${z}`;
+    const region = CANON_REGION[bone] || _region;
     if (!out.has(k)) out.set(k, { x, y, z, color: color & 0xffffff, material, bone, region });
   };
 
@@ -74,9 +76,9 @@ function collectPleatVoxels(pal) {
   // Cinched ebony-fabric hip yoke (y = 89..98)
   for (let y = 89; y <= 98; y += 1) {
     const rxO = 22.6;
-    const rzO = 15.0;
+    const rzO = 16.0;
     const rxI = 20.6;
-    const rzI = 13.1;
+    const rzI = 14.0;
     for (let x = -24; x <= 23; x += 1) {
       for (let z = -17; z <= 15; z += 1) {
         const dx = x - cx;
@@ -106,8 +108,8 @@ function collectPleatVoxels(pal) {
 
     for (let y = 48; y <= 88; y += 1) {
       const t = (88 - y) / 40;
-      const rxBase = 22.6 + Math.pow(t, 1.06) * 4.6;
-      const rzBase = 15.0 + Math.pow(t, 1.06) * 3.4;
+      const rxBase = 24.0 + Math.pow(t, 1.06) * 5.0;
+      const rzBase = 16.4 + Math.pow(t, 1.06) * 3.8;
 
       for (let x = xMin; x <= xMax; x += 1) {
         for (let z = Math.floor(cz - rzBase - 2); z <= Math.ceil(cz + rzBase + 2); z += 1) {
@@ -142,6 +144,35 @@ function collectPleatVoxels(pal) {
             const tone = isCrest ? pal.crimson : (Math.abs(Math.round(ang * 10)) % 2 === 0 ? pal.ebony : pal.crimsonDark);
             stamp(x, y, z, shadeRGB(tone, j), isCrest ? 'silk' : 'fabric', bone, 'accordion_pleat');
           }
+        }
+      }
+    }
+
+    // Matching tiefling bellchime garter ribbons on shin.L / shin.R for outer_bottom rig contract
+    const shinBone = `shin.${side}`;
+    const shinReg = isL ? 'SHIN_L' : 'SHIN_R';
+    const scx = isL ? -12.0 : 11.0;
+    const scz = -1.5;
+    for (let y = 39; y <= 43; y += 1) {
+      const rxIn = 6.8;
+      const rzIn = 8.4;
+      const rxOut = rxIn + 1.5;
+      const rzOut = rzIn + 1.5;
+      for (let x = Math.floor(scx - rxOut - 1); x <= Math.ceil(scx + rxOut + 1); x += 1) {
+        for (let z = Math.floor(scz - rzOut - 1); z <= Math.ceil(scz + rzOut + 1); z += 1) {
+          const dx = x - scx;
+          const dz = z - scz;
+          if (roundedBox(dx, dz, rxOut, rzOut) > 1.0) continue;
+          if (roundedBox(dx, dz, rxIn, rzIn) < 1.0) continue;
+          const isBell = y === 41 && (isL ? dx < -rxIn + 0.5 : dx > rxIn - 0.5) && Math.abs(dz) <= 1.2;
+          const isRim = y === 39 || y === 43;
+          stamp(
+            x, y, z,
+            shadeRGB(isBell ? pal.brassBright : (isRim ? pal.ebony : pal.crimson), weaveJitter(x, y, z)),
+            isBell ? 'brass' : (isRim ? 'fabric' : 'silk'),
+            shinBone,
+            shinReg,
+          );
         }
       }
     }

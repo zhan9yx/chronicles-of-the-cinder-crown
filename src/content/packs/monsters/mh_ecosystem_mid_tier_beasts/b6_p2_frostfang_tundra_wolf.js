@@ -60,7 +60,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: 0.013,
   channels: {
     eyelids: {
       eyeWidthV: 4,
@@ -89,18 +89,18 @@ export const EYE_SOCKETS = Object.freeze([
       "min": [
         -0.078,
         0,
-        0.117
+        0.13
       ],
       "max": [
         -0.052,
-        0.026,
-        0.13
+        0.039,
+        0.143
       ]
     },
     "center": [
       -0.065,
-      0.013,
-      0.13
+      0.0195,
+      0.1365
     ],
     "facing": [
       0,
@@ -128,18 +128,18 @@ export const EYE_SOCKETS = Object.freeze([
       "min": [
         0.052,
         0,
-        0.117
+        0.13
       ],
       "max": [
         0.078,
-        0.026,
-        0.13
+        0.039,
+        0.143
       ]
     },
     "center": [
       0.065,
-      0.013,
-      0.13
+      0.0195,
+      0.1365
     ],
     "facing": [
       0,
@@ -234,12 +234,12 @@ const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.115, -0.023, 0.138]),
-      max: Object.freeze([-0.069, 0.092, 0.207]),
+      min: Object.freeze([-0.078, 0, 0.13]),
+      max: Object.freeze([-0.052, 0.039, 0.143]),
     }),
-    center: Object.freeze([-0.092, 0.046, 0.184]),
+    center: Object.freeze([-0.065, 0.0195, 0.1365]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.023,
+    voxelSize: 0.013,
     pupilShape: 'VerticalSlit',
     irisHex: 0x7ceeff,
     eyelidHex: 0x566474,
@@ -249,12 +249,12 @@ const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.092, -0.023, 0.138]),
-      max: Object.freeze([0.138, 0.092, 0.207]),
+      min: Object.freeze([0.052, 0, 0.13]),
+      max: Object.freeze([0.078, 0.039, 0.143]),
     }),
-    center: Object.freeze([0.115, 0.046, 0.184]),
+    center: Object.freeze([0.065, 0.0195, 0.1365]),
     facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.023,
+    voxelSize: 0.013,
     pupilShape: 'VerticalSlit',
     irisHex: 0x7ceeff,
     eyelidHex: 0x566474,
@@ -546,7 +546,7 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
     }, { capStart: true, capEnd: 'dome' });
     const builtSockets = [];
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 5;
+      const ex = s < 0 ? -6 : 5;
       const ey = 63;
       const ez = 44;
       for (let dx = -1; dx <= 1; dx++) {
@@ -566,13 +566,16 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
       point(ex - s, ey - 1, ez, 0xa8e8ff, 'eye_cornea');
       point(ex, ey - 1, ez, 0x38bdf8, 'eye_cornea');
       point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      const cxV = s < 0 ? -5.0 : 5.0;
+      const cyV = (ey - 1 + ey + 2) * 0.5 - HEAD_PIVOT[1];
+      const czV = ez + 0.5 - HEAD_PIVOT[2];
       builtSockets.push({
         side, bone: 'head',
-        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        center: [+(cxV * vs).toFixed(4), +(cyV * vs).toFixed(4), +(czV * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+((cxV - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((cxV + 1) * vs).toFixed(4), +((ey + 2 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez + 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
         voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#4b5866', nocturnal: true,
       });

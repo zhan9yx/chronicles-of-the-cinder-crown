@@ -125,7 +125,14 @@ function assembleBreeches(opts = {}) {
   };
   const dedupe = new Set();
 
-  function emit(x, y, z, col, mat, bone, region) {
+  const CANON_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
+  function emit(x, y, z, col, mat, bone, _region) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -133,13 +140,14 @@ function assembleBreeches(opts = {}) {
     const key = `${ix},${iy},${iz}`;
     if (dedupe.has(key)) return;
     dedupe.add(key);
+    const region = CANON_REGION[bone] || _region;
     boneMap[bone].push({ x: ix, y: iy, z: iz, color: col >>> 0, material: mat, bone, region });
   }
 
   // Wide tourney belt on pelvis (y = 89..99)
   for (let y = 89; y <= 99; y += 1) {
     const t = (y - 89) / 10;
-    const stepFlare = y <= 92 ? (92 - y) * 0.45 : 0;
+    const stepFlare = y <= 92 ? (93 - y) * 0.75 : 0;
     const rxIn = 18.6 - t * 0.6 + stepFlare * 0.5;
     const rzIn = 11.4 - t * 0.4 + stepFlare;
     const rx = rxIn + 1.8;

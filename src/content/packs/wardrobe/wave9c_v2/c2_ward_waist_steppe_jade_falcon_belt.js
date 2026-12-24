@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
   preserveMask: SAFE,
@@ -107,11 +107,11 @@ function createVoxelAccumulator() {
 function carveBandAndBosses(acc, sh) {
   const midX = -0.5;
   const midZ = -1.0;
-  for (let y = 94; y <= 104; y += 1) {
+  for (let y = 96; y <= 106; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
-    const isRim = y === 94 || y === 104;
-    const isInnerGroove = y === 97 || y === 101;
+    const isRim = y === 96 || y === 106;
+    const isInnerGroove = y === 99 || y === 103;
     const rxOut = 19.6;
     const rzOut = 12.1;
     const rxIn = 17.5;
@@ -134,14 +134,14 @@ function carveBandAndBosses(acc, sh) {
         }
 
         // Raised steppe bosses spaced around outer belt circumference
-        if (y >= 98 && y <= 100 && outside >= 0.80) {
+        if (y >= 100 && y <= 102 && outside >= 0.80) {
           const angleDeg = (Math.atan2(dz, dx) * 180) / Math.PI;
           const bossAngles = [-145, -90, -35, 35, 145];
           for (const a of bossAngles) {
             if (Math.abs(angleDeg - a) < 7) {
               const ox = x + Math.round(Math.cos((a * Math.PI) / 180));
               const oz = z + Math.round(Math.sin((a * Math.PI) / 180));
-              const fi = y === 99 ? 3 : 1;
+              const fi = y === 101 ? 3 : 1;
               acc.put(ox, y, oz, sh.forged[fi], 'forged_metal', bone, region);
             }
           }
@@ -154,7 +154,7 @@ function carveBandAndBosses(acc, sh) {
 function carveFalconPlaque(acc, sh) {
   // Stepped octagonal jade falcon buckle at front waist (z = 11..13)
   const cx = 0;
-  const cy = 99;
+  const cy = 101;
   for (let dy = -6; dy <= 6; dy += 1) {
     for (let dx = -7; dx <= 6; dx += 1) {
       const adx = Math.abs(dx + 0.5);
@@ -190,8 +190,8 @@ function carveFalconPlaque(acc, sh) {
 function carveRightSaddlePouch(acc, sh) {
   // Right-hip (+X) chamfered nomad pouch joined flush to belt
   for (let y = 82; y <= 96; y += 1) {
-    const bone = y >= 90 ? 'pelvis' : 'thigh.R';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     for (let z = -5; z <= 3; z += 1) {
       const az = Math.abs(z + 1);
       for (let x = 18; x <= 23; x += 1) {
@@ -206,8 +206,8 @@ function carveRightSaddlePouch(acc, sh) {
   }
   // Tapered overhanging flap on x=24 with brass piping and jade toggle clasp
   for (let y = 87; y <= 95; y += 1) {
-    const bone = y >= 90 ? 'pelvis' : 'thigh.R';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_R';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     const halfSpan = y >= 91 ? 4 : Math.max(1, y - 86);
     for (let dz = -halfSpan; dz <= halfSpan; dz += 1) {
       const z = -1 + dz;
@@ -219,8 +219,8 @@ function carveRightSaddlePouch(acc, sh) {
   for (let dy = -1; dy <= 1; dy += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
       const y = 88 + dy;
-      const bone = y >= 90 ? 'pelvis' : 'thigh.R';
-      const region = y >= 90 ? 'PELVIS' : 'THIGH_R';
+      const bone = 'pelvis';
+      const region = 'PELVIS';
       const center = dy === 0 && dz === 0;
       acc.put(25, y, -1 + dz, center ? sh.jade[3] : sh.forged[2], center ? 'glaze' : 'forged_metal', bone, region);
     }
@@ -237,8 +237,8 @@ function carveLeftJadeCharm(acc, sh) {
   }
   // Hanging strap segment down to y=82
   for (let y = 83; y <= 90; y += 1) {
-    const bone = y >= 90 ? 'pelvis' : 'thigh.L';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_L';
+    const bone = 'pelvis';
+    const region = 'PELVIS';
     acc.put(-21, y, -1, y % 2 === 0 ? sh.brass[2] : sh.band[1], y % 2 === 0 ? 'brass' : 'fabric', bone, region);
     acc.put(-21, y, 0, sh.band[0], 'fabric', bone, region);
   }
@@ -249,8 +249,8 @@ function carveLeftJadeCharm(acc, sh) {
       if (dist > 3.2) continue;
       const y = 84 + dy;
       const z = -1 + dz;
-      const bone = y >= 90 ? 'pelvis' : 'thigh.L';
-      const region = y >= 90 ? 'PELVIS' : 'THIGH_L';
+      const bone = 'pelvis';
+      const region = 'PELVIS';
       const rim = dist >= 2.2;
       acc.put(-22, y, z, rim ? sh.brass[3] : sh.jade[dist < 1.2 ? 3 : 1], rim ? 'brass' : 'glaze', bone, region);
     }

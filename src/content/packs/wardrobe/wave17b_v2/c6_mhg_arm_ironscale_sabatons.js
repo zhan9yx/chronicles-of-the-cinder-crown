@@ -119,19 +119,22 @@ function forgeSabatonPair(pal) {
     const fMap = new Map();
     const sMap = new Map();
 
+    const fRegion = isLeft ? 'FOOT_L' : 'FOOT_R';
+    const sRegion = isLeft ? 'SHIN_L' : 'SHIN_R';
+
     const putF = (x, y, z, color, material, region) => {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
       if (iy < 0 || iy > 11) return;
-      fMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: fBone, region });
+      fMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: fBone, region: fRegion || region });
     };
     const putS = (x, y, z, color, material, region) => {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
       if (iy < 12) return;
-      sMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: sBone, region });
+      sMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: sBone, region: sRegion || region });
     };
 
     // 1. Overlapping armored pangolin-scale sabaton shell (y=0..11)

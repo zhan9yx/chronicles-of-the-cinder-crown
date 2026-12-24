@@ -61,14 +61,20 @@ function generateAstralVoxels(c) {
   const map = new Map();
   const plot = (x, y, z, color, material, bone, region) => {
     const k = `${x},${y},${z}`;
-    if (!map.has(k)) map.set(k, { x, y, z, color: color & 0xffffff, material, bone, region });
+    const canonicalRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : bone === 'shin.R' ? 'SHIN_R'
+      : region;
+    if (!map.has(k)) map.set(k, { x, y, z, color: color & 0xffffff, material, bone, region: canonicalRegion });
   };
 
   const cx = -0.5;
   const pcz = -1.0;
 
-  // Ornate astrolabe pelvis belt (y = 89..99)
-  for (let y = 89; y <= 99; y += 1) {
+  // Ornate astrolabe pelvis belt (y = 93..99)
+  for (let y = 93; y <= 99; y += 1) {
     for (let x = -24; x <= 23; x += 1) {
       for (let z = -17; z <= 15; z += 1) {
         const dx = x - cx;
@@ -78,8 +84,8 @@ function generateAstralVoxels(c) {
         if (astroShell(dx, dz, rxO, rzO) > 1.0) continue;
         if (astroShell(dx, dz, rxO - 2.0, rzO - 2.0) < 1.0) continue;
         const m = starMod(x, y, z);
-        const isBeltRing = y >= 97 || y <= 90 || (dz > 12 && Math.abs(dx) <= 3);
-        const isStarGem = dz > 13 && Math.abs(dx) <= 1 && y >= 93 && y <= 95;
+        const isBeltRing = y >= 97 || y === 93 || (dz > 12 && Math.abs(dx) <= 3);
+        const isStarGem = dz > 13 && Math.abs(dx) <= 1 && y >= 94 && y <= 96;
         if (isStarGem) {
           plot(x, y, z, mixRgb(c.starlight, m), 'emissive_rune', 'pelvis', 'belt_gem');
         } else if (isBeltRing) {
@@ -91,19 +97,36 @@ function generateAstralVoxels(c) {
     }
   }
 
+  // Flared waist yoke bridge (y = 88..92) joining belt to skirt top while clearing thigh swing in step pose
+  for (let y = 88; y <= 92; y += 1) {
+    const f = (92 - y) / 4;
+    const rxO = 22.8 + f * 1.8;
+    const rzO = 15.2 + f * 2.2;
+    for (let x = -26; x <= 25; x += 1) {
+      for (let z = -20; z <= 18; z += 1) {
+        const dx = x - cx;
+        const dz = z - pcz;
+        if (astroShell(dx, dz, rxO, rzO) > 1.0) continue;
+        if (astroShell(dx, dz, rxO - 2.0, rzO - 2.0) < 1.0) continue;
+        const m = starMod(x, y, z);
+        plot(x, y, z, mixRgb(y === 88 ? c.sapphire : c.indigo, m), 'silk', 'pelvis', 'waist_yoke');
+      }
+    }
+  }
+
   // Two-tier articulated split astrologer skirt
   for (const side of ['L', 'R']) {
     const isLeft = side === 'L';
     const xMin = isLeft ? -32 : 0;
     const xMax = isLeft ? -1 : 31;
 
-    // Inner sapphire skirt (y = 24..88)
-    for (let y = 24; y <= 88; y += 1) {
-      const u = (88 - y) / 64;
+    // Inner sapphire skirt (y = 36..88)
+    for (let y = 36; y <= 88; y += 1) {
+      const u = (88 - y) / 52;
       const bone = y >= 45 ? `thigh.${side}` : `shin.${side}`;
-      const cz = y >= 45 ? -1.0 : (y >= 34 ? -2.2 : -3.4);
-      const rxO = 22.6 + u * 4.0;
-      const rzO = 15.0 + u * 2.6;
+      const cz = y >= 45 ? -1.0 : -2.2;
+      const rxO = 22.6 + u * 3.6;
+      const rzO = 15.0 + u * 2.4;
 
       for (let x = xMin; x <= xMax; x += 1) {
         for (let z = Math.floor(cz - rzO - 1); z <= Math.ceil(cz + rzO + 1); z += 1) {
@@ -111,14 +134,15 @@ function generateAstralVoxels(c) {
           const dz = z - cz;
           if (astroShell(dx, dz, rxO, rzO) > 1.0) continue;
           if (astroShell(dx, dz, rxO - 2.0, rzO - 2.0) < 1.0) continue;
+          if (y >= 82 && z >= 4 && z <= 10 && Math.abs(x + 0.5) <= 3.5) continue;
 
           // Subtle lateral slit below y=68
           const isOuter = Math.abs(dx) > rxO * 0.72;
           if (y <= 68 && isOuter && Math.abs(dz) < 3.4) continue;
 
           const m = starMod(x, y, z);
-          const isHemGold = y <= 26 || (y <= 68 && isOuter && Math.abs(dz) < 4.6);
-          const isStarDot = ((Math.abs(x * 7 + y * 13) % 41) === 0) && y < 60 && y > 28;
+          const isHemGold = y <= 38 || (y <= 68 && isOuter && Math.abs(dz) < 4.6);
+          const isStarDot = ((Math.abs(x * 7 + y * 13) % 41) === 0) && y < 60 && y > 39;
           if (isStarDot) {
             plot(x, y, z, mixRgb(c.starlight, m), 'emissive_rune', bone, 'inner_star');
           } else if (isHemGold) {
@@ -130,12 +154,12 @@ function generateAstralVoxels(c) {
       }
     }
 
-    // Dramatic scalloped midnight-indigo overskirt (y = 54..88) wrapping just outside inner tier
-    for (let y = 54; y <= 88; y += 1) {
-      const u = (88 - y) / 34;
+    // Dramatic scalloped midnight-indigo overskirt (y = 58..88) wrapping just outside inner tier
+    for (let y = 58; y <= 88; y += 1) {
+      const u = (88 - y) / 30;
       const bone = `thigh.${side}`;
-      const rxO = 24.6 + u * 3.8;
-      const rzO = 16.8 + u * 2.4;
+      const rxO = 24.6 + u * 3.4;
+      const rzO = 16.8 + u * 2.2;
 
       for (let x = xMin; x <= xMax; x += 1) {
         for (let z = Math.floor(pcz - rzO - 1); z <= Math.ceil(pcz + rzO + 1); z += 1) {

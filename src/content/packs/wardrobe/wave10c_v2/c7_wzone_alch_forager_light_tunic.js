@@ -115,9 +115,10 @@ class HerbTunicCompiler {
           if (y >= 143 && Math.hypot(dx, z + 2.2) < 8.4) continue;
           if (y >= 112 && y <= 142 && Math.abs(dx) > rx - 5.6 && z >= -10 && z <= 7) continue;
           if (y >= 138 && y <= 145 && ((x <= -15 && x >= -21) || (x >= 14 && x <= 20)) && z >= -9 && z <= 6) continue;
+          if (y <= 96 && z > 0) continue;
 
-          const bone = y < 99 ? 'pelvis' : (y < 116 ? 'spine' : 'chest');
-          const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST'));
+          const bone = y < 116 ? 'spine' : 'chest';
+          const region = bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST');
 
           const collarV = dz > 9 && y >= 131 && y <= 143 && Math.abs(dx) <= 2.2;
           const lace = collarV && (y % 2 === 0);
@@ -149,7 +150,8 @@ class HerbTunicCompiler {
         for (let z = -6; z <= 3; z += 1) {
           for (let k = 14; k <= kMax; k += 1) {
             const px = sgn < 0 ? -k : k - 1;
-            this.write(px, y, z, y === 147 ? 'silk' : 'fabric', y === 147 ? t.leaf : t.linen, 'chest', region, 2);
+            const reg = z < -1 ? 'BACK' : 'CHEST';
+            this.write(px, y, z, y === 147 ? 'silk' : 'fabric', y === 147 ? t.leaf : t.linen, 'chest', reg, 2);
           }
         }
       }
@@ -173,6 +175,24 @@ class HerbTunicCompiler {
           }
         }
       }
+      // Fitted forearm linen cuffs matching herb-dyed tunic palette
+      const fRegion = `FOREARM_${side}`;
+      for (let y = 96; y <= 109; y += 1) {
+        const f = (109 - y) / 13;
+        const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
+        const fz = -0.2 + f * 2.0;
+        const frx = 6.4;
+        const frz = 7.4;
+        for (let dx = -8; dx <= 8; dx += 1) {
+          for (let dz = -9; dz <= 9; dz += 1) {
+            const o = (dx / frx) ** 2 + (dz / frz) ** 2;
+            const i = (dx / (frx - 1.3)) ** 2 + (dz / (frz - 1.3)) ** 2;
+            if (o > 1.0 || i < 1.0) continue;
+            const trim = y <= 98 || y >= 108;
+            this.write(Math.round(fx + dx), y, Math.round(fz + dz), trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, `forearm.${side}`, fRegion, 2);
+          }
+        }
+      }
     }
   }
 
@@ -186,23 +206,23 @@ class HerbTunicCompiler {
       for (let x = Math.round(-0.5 - halfW); x <= Math.round(-0.5 + halfW); x += 1) {
         for (let dz = 0; dz < 2; dz += 1) {
           const trim = y <= 82 || Math.abs(x + 0.5) >= halfW - 1.5;
-          this.write(x, y, zBack - dz, trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, 'pelvis', 'PELVIS', 2);
+          this.write(x, y, zBack - dz, trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, 'spine', 'ABDOMEN', 2);
         }
       }
     }
 
-    // Boxy right-hip herb satchel pouch welded directly to outer pelvis belt
-    for (let y = 93; y <= 104; y += 1) {
+    // Boxy right-hip herb satchel pouch welded directly to outer belt
+    for (let y = 96; y <= 104; y += 1) {
       for (let x = 18; x <= 23; x += 1) {
         for (let z = -5; z <= 4; z += 1) {
           const isLid = y >= 102;
           const isClasp = y >= 98 && y <= 100 && x === 23 && Math.abs(z) <= 1;
           if (isClasp) {
-            this.write(x, y, z, 'brass', t.brass, 'pelvis', 'PELVIS', 2);
+            this.write(x, y, z, 'brass', t.brass, 'spine', 'ABDOMEN', 2);
           } else if (isLid) {
-            this.write(x, y, z, 'silk', t.leaf, 'pelvis', 'PELVIS', 2);
+            this.write(x, y, z, 'silk', t.leaf, 'spine', 'ABDOMEN', 2);
           } else {
-            this.write(x, y, z, 'timber', t.wood, 'pelvis', 'PELVIS', 2);
+            this.write(x, y, z, 'timber', t.wood, 'spine', 'ABDOMEN', 2);
           }
         }
       }

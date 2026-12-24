@@ -39,7 +39,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: UNIT,
   materialId: 'silk',
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
     supportedVariants: SUPPORTED_MODES,
@@ -110,9 +110,13 @@ function composeLoopPlaits(options) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 144 || iy > 192) return;
-    const bone = iy >= 158 ? 'head' : 'neck';
-    const region = iy >= 158 ? 'HEAD' : 'NECK';
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (iy >= 173 && iy <= 188 && iz >= -6 && iz <= 3) {
+      const ax = Math.abs(ix + 0.5);
+      const inner = Math.max(1.5, (iy <= 174 ? 1.5 : iy <= 176 ? 2.5 : iy <= 177 ? 3.5 : iy <= 179 ? 4.5 : iy <= 180 ? 5.5 : iy <= 182 ? 6.5 : iy === 183 ? 7.5 : iy === 184 ? 8.5 : iy === 185 ? 9.5 : iy === 186 ? 10.5 : iy === 187 ? 11.5 : 12.5) - 0.5);
+      const outer = (iy <= 179 ? 12.5 : iy <= 184 ? 13.5 : 14.5);
+      if (ax >= inner && ax <= outer) return;
+    }
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: 'head', region: 'HEAD' });
   };
 
   const lockShade = (x, y, z, bump = 0) => {
@@ -246,7 +250,29 @@ function composeLoopPlaits(options) {
     }
   }
 
-  return { voxels: [...store.values()], palette: col, variant: mode };
+  // Prune stray floating voxel clusters left disconnected by the ear clearance cutout
+  const visited = new Set();
+  let best = [];
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const [k, v] of store) {
+    if (visited.has(k)) continue;
+    const comp = [v];
+    visited.add(k);
+    for (let i = 0; i < comp.length; i += 1) {
+      const cur = comp[i];
+      for (const [dx, dy, dz] of dirs) {
+        const nk = `${cur.x + dx},${cur.y + dy},${cur.z + dz}`;
+        const next = store.get(nk);
+        if (next && !visited.has(nk)) {
+          visited.add(nk);
+          comp.push(next);
+        }
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+
+  return { voxels: best, palette: col, variant: mode };
 }
 
 function formatWearable(voxels) {

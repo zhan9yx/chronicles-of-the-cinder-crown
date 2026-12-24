@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: RES,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
   occludesBodyRegions: Object.freeze([]),
@@ -127,10 +127,11 @@ function boatSuper(dx, dz, rx, rz, p = 2.8) {
 }
 
 function classifyRegion(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   if (bone === 'upperArm.L') return 'UPPER_ARM_L';
   if (bone === 'upperArm.R') return 'UPPER_ARM_R';
+  if (bone === 'forearm.L') return 'FOREARM_L';
+  if (bone === 'forearm.R') return 'FOREARM_R';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
 
@@ -140,15 +141,17 @@ function sculptBoatmanSmock(pal) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 0) return;
+    if (iy < 94) return;
+    if (bone.startsWith('upperArm.') && iy >= 136 && Math.abs(ix) <= 23) return;
+    const outBone = bone === 'pelvis' ? 'spine' : bone;
     cells.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
       z: iz,
       color: color >>> 0,
       material,
-      bone,
-      region: classifyRegion(bone, iz),
+      bone: outBone,
+      region: classifyRegion(outBone, iz),
     });
   };
 
@@ -234,6 +237,26 @@ function sculptBoatmanSmock(pal) {
       put(bx - side, 141, z, pal.creamSet[1], 'silk', 'chest');
       put(bx - side * 2, 141, z, pal.creamSet[1], 'silk', 'chest');
       put(bx - side * 3, 141, z, pal.creamSet[1], 'silk', 'chest');
+    }
+  }
+
+  // Matching rolled forearm cuff wraps (forearm.L / forearm.R, y=102..109)
+  for (const side of [-1, 1]) {
+    const fBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    const cxF = side < 0 ? -29.0 : 28.0;
+    const czF = 0.5;
+    for (let y = 102; y <= 109; y += 1) {
+      const isTrim = y === 102 || y === 109;
+      for (let z = -7; z <= 8; z += 1) {
+        for (let x = Math.floor(cxF - 7); x <= Math.ceil(cxF + 7); x += 1) {
+          const dx = Math.abs(x - cxF);
+          const dz = Math.abs(z - czF);
+          const d = Math.max(dx / 5.5, dz / 5.8);
+          if (d < 1.0 || d > 1.22) continue;
+          const col = isTrim ? sailorNoise(pal.creamSet, x, y, z) : sailorNoise(pal.blueSet, x, y, z);
+          put(x, y, z, col, isTrim ? 'silk' : 'fabric', fBone);
+        }
+      }
     }
   }
 

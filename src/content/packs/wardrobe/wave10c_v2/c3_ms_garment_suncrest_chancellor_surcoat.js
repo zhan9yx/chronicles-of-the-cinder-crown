@@ -126,8 +126,8 @@ function buildChancellorWearable(opts) {
   };
 
   // --- Surcoat body: tailored waist, swept-back ceremonial heraldic tail ---
-  for (let y = 64; y <= 148; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+  for (let y = 76; y <= 148; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     const cx = -0.5;
     const cz = y >= 138 ? -1.5 : -0.8;
     let rx = 20.6;
@@ -364,7 +364,7 @@ function buildChancellorWearable(opts) {
       mountSlot: 'outer_top',
       layer: 3,
       occludesBodyRegions: [],
-      wearableParts: parts,
+      wearableParts: _d2FilterSeamParts(parts),
     },
     palette: pal,
     voxels: all,
@@ -441,3 +441,11 @@ export function build(options = {}) {
 }
 
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+
+// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
+const _D2_SEAM_CLEAR = new Set(["22,140,5","26,144,-1","26,144,-2","26,144,-3","26,144,-4","26,144,0","26,144,1","26,144,2"]);
+function _d2FilterSeamParts(parts) {
+  return parts
+    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
+    .filter((part) => part.voxels.length > 0);
+}

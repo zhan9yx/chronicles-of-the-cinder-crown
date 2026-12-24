@@ -37,7 +37,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: PX_SIZE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   occludesBodyRegions: Object.freeze([]),
@@ -165,7 +165,7 @@ function buildHempShirtVoxels(pal) {
 
   for (let y = 93; y <= 145; y += 1) {
     const p = shirtProfile(y);
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     const isBelt = y >= 103 && y <= 105;
     const wall = 2.0;
 
@@ -212,7 +212,7 @@ function buildHempShirtVoxels(pal) {
 
   // Hanging twine belt tail welded firmly onto front-left waist
   for (let y = 96; y <= 104; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : 'spine';
+    const bone = 'spine';
     const zBase = Math.ceil(shirtProfile(y).rzF + 1.0);
     stamp(-3, y, zBase, weaveTone(pal.cordSwatches, -3, y, zBase), 'timber', bone);
     stamp(-2, y, zBase, pal.cordSwatches[0], 'timber', bone);
@@ -249,9 +249,6 @@ function buildHempShirtVoxels(pal) {
     }
     const bx = sgn < 0 ? -19 : 18;
     for (let z = 5; z <= 6; z += 1) {
-      stamp(bx + sgn, 141, z, pal.hempSwatches[1], 'fabric', uBone);
-      stamp(bx, 141, z, pal.hempSwatches[1], 'fabric', uBone);
-      stamp(bx - sgn, 141, z, pal.hempSwatches[1], 'fabric', 'chest');
       stamp(bx - sgn * 2, 141, z, pal.hempSwatches[1], 'fabric', 'chest');
       stamp(bx - sgn * 3, 141, z, pal.hempSwatches[1], 'fabric', 'chest');
     }

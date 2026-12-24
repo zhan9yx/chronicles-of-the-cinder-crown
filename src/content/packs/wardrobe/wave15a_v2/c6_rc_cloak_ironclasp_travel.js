@@ -113,7 +113,7 @@ function sculptTravelCloak(pal) {
     if (iy < 0) return;
     if (iy < 128 && iz > -6) return;
     if (cloth && iz > -14) return;
-    const obj = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region };
+    const obj = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: region === 'FRONT' ? 'CHEST' : region };
     if (cloth) obj.cloth = true;
     cells.set(`${ix},${iy},${iz}`, obj);
   };

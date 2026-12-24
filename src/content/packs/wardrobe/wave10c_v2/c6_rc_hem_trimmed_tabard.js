@@ -20,10 +20,10 @@ export const ASSET_ENTRY = Object.freeze({
   entryId: HTT_ID,
   label: 'Hem-Trimmed Waist Tabard',
   labelZh: '镶边纹章腰旗围带',
-  hostSlot: 'waist_ornament',
+  hostSlot: 'lower_outfit',
   slot: 'waist_ornament',
-  mountSlot: 'belt',
-  mountSlots: Object.freeze(['belt']),
+  mountSlot: 'skirt',
+  mountSlots: Object.freeze(['skirt']),
   layer: 3,
   layerToken: 'L3',
   rigSchema: 'voxel_v3_wearable',
@@ -36,7 +36,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze(['pelvis']),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -110,7 +110,7 @@ function assembleTabardVoxels(pal) {
 
   // 1. Heavy walnut-fabric waist belt hoop (y=92..100) clearing hero pelvis/spine
   for (let y = 92; y <= 100; y += 1) {
-    const bone = y >= 99 ? 'spine' : 'pelvis';
+    const bone = 'pelvis';
     const isEdgePiping = y === 92 || y === 100;
     for (let x = -22; x <= 21; x += 1) {
       for (let z = -15; z <= 13; z += 1) {
@@ -137,7 +137,7 @@ function assembleTabardVoxels(pal) {
 
   // 2. Sculpted front heraldic brass buckle frame & tongue (+Z face)
   for (let y = 91; y <= 101; y += 1) {
-    const bone = y >= 99 ? 'spine' : 'pelvis';
+    const bone = 'pelvis';
     for (let x = -4; x <= 3; x += 1) {
       const isFrame = y <= 92 || y >= 100 || x === -4 || x === 3;
       const isTongue = x >= -1 && x <= 0 && y >= 95 && y <= 97;
@@ -155,8 +155,8 @@ function assembleTabardVoxels(pal) {
   // 3. Symmetrical front (+Z) and rear (-Z) heraldic hem-trimmed tabard drops (y=50..92)
   // Joined at y=92 into the pelvis belt; split cleanly at x <= -1 (thigh.L) / x >= 0 (thigh.R)
   for (const dir of [1, -1]) {
-    const zInner = dir > 0 ? 10 : -12;
-    const zOuter = dir > 0 ? 11 : -13;
+    const zInner = dir > 0 ? 12 : -12;
+    const zOuter = dir > 0 ? 13 : -13;
     for (let y = 50; y <= 92; y += 1) {
       const t = (92 - y) / 42; // 0 at belt, 1 at bottom hem
       const hw = 7.4 + t * 1.4 + (y < 56 ? 0.6 : 0);
@@ -166,7 +166,7 @@ function assembleTabardVoxels(pal) {
         const dx = x - cx;
         // Slight pointed heraldic swallowtail notch at the very bottom center
         if (y < 53 && Math.abs(dx) < (53 - y) * 1.1) continue;
-        const bone = y >= 92 ? 'pelvis' : (x <= -1 ? 'thigh.L' : 'thigh.R');
+        const bone = y >= 93 ? 'pelvis' : (x <= -1 ? 'thigh.L' : 'thigh.R');
 
         const isHem = y <= 55 && y >= 50;
         const isSideTrim = Math.abs(Math.abs(dx) - hw) < 1.35;
@@ -199,11 +199,26 @@ function assembleTabardVoxels(pal) {
 function buildWearable(pal) {
   const all = assembleTabardVoxels(pal);
   const byBone = new Map();
+  const dedup = new Map();
   for (const v of all) {
+    let { x, y, z, bone, region } = v;
+    if (bone === 'pelvis' && y <= 93) {
+      if (Math.abs(x) <= 6 && Math.abs(z) >= 13) {
+        bone = x < 0 ? 'thigh.L' : 'thigh.R';
+        region = x < 0 ? 'THIGH_L' : 'THIGH_R';
+      } else {
+        continue;
+      }
+    }
+    if ((bone === 'thigh.L' || bone === 'thigh.R') && y >= 90 && Math.abs(z) < 13) continue;
+    const key = `${x},${y},${z}`;
+    if (!dedup.has(key)) dedup.set(key, { ...v, x, y, z, bone, region });
+  }
+  for (const v of dedup.values()) {
     if (!byBone.has(v.bone)) byBone.set(v.bone, []);
     byBone.get(v.bone).push(v);
   }
-  const order = ['pelvis', 'spine', 'thigh.L', 'thigh.R'];
+  const order = ['pelvis', 'thigh.L', 'thigh.R'];
   const wearableParts = [];
   for (const bone of order) {
     const list = byBone.get(bone);
@@ -213,10 +228,10 @@ function buildWearable(pal) {
     id: HTT_ID,
     name: HTT_ID,
     voxelSizeMeters: VS,
-    hostSlot: 'waist_ornament',
+    hostSlot: 'lower_outfit',
     rigSchema: 'voxel_v3_wearable',
     cageId: 'body_cage_8head_v1',
-    mountSlot: 'belt',
+    mountSlot: 'skirt',
     layer: 3,
     occludesBodyRegions: [],
     wearableParts,
@@ -273,8 +288,8 @@ export function build(options = {}) {
     id: HTT_ID,
     entryId: HTT_ID,
     slot: 'waist_ornament',
-    hostSlot: 'waist_ornament',
-    mountSlots: ['belt'],
+    hostSlot: 'lower_outfit',
+    mountSlots: ['skirt'],
     layer: 3,
     shellOffsetMeters: OFF,
     clearanceM: OFF,

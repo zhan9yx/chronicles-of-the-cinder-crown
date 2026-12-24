@@ -11,7 +11,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const MOSS_ID = 'c11_wdb_woodgiant_mossweave_tunic';
 const U = 0.01;
 const MOSS_MATS = Object.freeze(['fabric', 'timber', 'foliage', 'silk']);
-const MOSS_BONES = Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']);
+const MOSS_BONES = Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -83,15 +83,15 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
     });
   };
 
-  for (let y = 80; y <= 148; y += 1) {
+  for (let y = 94; y <= 148; y += 1) {
     const isSkirt = y <= 101;
     const isBelt = y >= 102 && y <= 106;
     let rx = 19.6;
     let rz = 11.8;
     if (isSkirt) {
-      const f = (101 - y) / 21;
-      rx = 20.8 + f * 4.2;
-      rz = 12.8 + f * 2.8;
+      const f = (101 - y) / 7;
+      rx = 20.8 + f * 2.8;
+      rz = 12.8 + f * 2.2;
     } else if (isBelt) {
       rx = 20.0;
       rz = 12.5;
@@ -106,7 +106,7 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
     }
 
     const wall = 2.0;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
       for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
         const dx = x - cx;
@@ -152,7 +152,7 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
   // Layered leaf-cap shoulder mantles arching cleanly above both deltoids
   for (const side of [-1, 1]) {
     const tag = side < 0 ? 'L' : 'R';
-    for (let y = 144; y <= 150; y += 1) {
+    for (let y = 146; y <= 150; y += 1) {
       const f = (150 - y) / 6;
       const sx = cx + side * (17.5 + f * 6.5);
       for (let dz = -6; dz <= 5; dz += 1) {
@@ -191,6 +191,44 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
     }
     for (const zb of [-10, -11, -12, -13]) {
       record(cx + side * 14, 136, zb, bark, 'timber', 'chest', 'BACK');
+    }
+
+    // Fitted mossweave sleeves on upperArm and forearm with bark/lichen wrist cuffs
+    const uBone = `upperArm.${tag}`;
+    const fBone = `forearm.${tag}`;
+    const uReg = `UPPER_ARM_${tag}`;
+    const fReg = `FOREARM_${tag}`;
+    for (let y = 112; y <= 138; y += 1) {
+      const t = (138 - y) / 26;
+      const sx = side < 0 ? -23.0 - t * 4.8 : 22.0 + t * 4.8;
+      const sz = -2.0;
+      const rIn = 7.4;
+      const rOut = 9.0;
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
+        if (side < 0 && x > -22) continue;
+        if (side > 0 && x < 21) continue;
+        for (let z = -12; z <= 10; z += 1) {
+          const d = Math.hypot(x - sx, z - sz);
+          if (d > rOut || d < rIn) continue;
+          const isBand = (y === 138 || y === 126 || y === 112);
+          record(x, y, z, isBand ? lichen : moss, isBand ? 'foliage' : 'fabric', uBone, uReg);
+        }
+      }
+    }
+    for (let y = 102; y <= 111; y += 1) {
+      const t = (111 - y) / 9;
+      const sx = side < 0 ? -27.5 - t * 1.5 : 26.5 + t * 1.5;
+      const sz = -2.0 + t * 2.0;
+      const isCuff = y <= 104;
+      const rIn = 6.2;
+      const rOut = isCuff ? 7.9 : 7.6;
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
+        for (let z = -11; z <= 10; z += 1) {
+          const d = Math.hypot(x - sx, z - sz);
+          if (d > rOut || d < rIn) continue;
+          record(x, y, z, isCuff ? bark : mossDeep, isCuff ? 'timber' : 'fabric', fBone, fReg);
+        }
+      }
     }
   }
 

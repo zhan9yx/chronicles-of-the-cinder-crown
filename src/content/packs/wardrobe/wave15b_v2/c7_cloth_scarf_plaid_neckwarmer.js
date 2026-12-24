@@ -20,8 +20,8 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '格子护颈围脖',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
-  mountSlot: 'outer_top',
-  mountSlots: Object.freeze(['outer_top']),
+  mountSlot: 'shawl',
+  mountSlots: Object.freeze(['shawl']),
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   layer: 3,
@@ -29,7 +29,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   materialKeys: PLAID_MATS,
   occludesBodyRegions: Object.freeze([]),
-  requiredBones: Object.freeze(['neck', 'chest']),
+  requiredBones: Object.freeze(['chest']),
   expectedConnectedComponents: 1,
 });
 
@@ -90,6 +90,7 @@ function buildPlaidWearable(opts) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (iy === 144 && iz <= -1 && (ix <= -20 || ix >= 19)) return;
     gridMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -107,7 +108,7 @@ function buildPlaidWearable(opts) {
         const px = -0.5 + ca * (rx + d);
         const pz = -2.2 + sa * (rz + d);
         const sw = sampleTartan(px, y, pz, p);
-        add(px, y, pz, sw.color, sw.material, 'neck', 'NECK');
+        add(px, y, pz, sw.color, sw.material, 'chest', pz >= 0 ? 'CHEST' : 'BACK');
       }
     }
   }
@@ -116,7 +117,7 @@ function buildPlaidWearable(opts) {
   for (let y = 118; y <= 148; y += 1) {
     const drop = (148 - y) / 30;
     const rx = y >= 145 ? 16.0 + (148 - y) * 1.2 : 19.6 + drop * 0.4;
-    const rz = y >= 145 ? 9.8 + (148 - y) * 1.0 : 12.8 + drop * 1.2;
+    const rz = y >= 145 ? 9.8 + (148 - y) * 1.0 : 13.8 + drop * 1.4;
     const steps = 128;
     for (let i = 0; i < steps; i += 1) {
       const ang = (i / steps) * Math.PI * 2;
@@ -169,7 +170,7 @@ function buildPlaidWearable(opts) {
       hostSlot: 'upper_outfit',
       rigSchema: 'voxel_v3_wearable',
       cageId: 'body_cage_8head_v1',
-      mountSlot: 'outer_top',
+      mountSlot: 'shawl',
       layer: 3,
       occludesBodyRegions: [],
       wearableParts: [...partMap.entries()].map(([bone, voxels]) => ({ bone, voxels })),
@@ -209,7 +210,7 @@ export function build(options = {}) {
     entryId: PLAID_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlot: 'outer_top',
+    mountSlot: 'shawl',
     layer: 3,
     materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: PX_M },

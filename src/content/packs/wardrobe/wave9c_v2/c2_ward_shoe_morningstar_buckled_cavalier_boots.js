@@ -93,8 +93,8 @@ function buildCavalierBoot(isRight, pal) {
   const sgn = isRight ? 1 : -1;
   const fBone = isRight ? 'foot.R' : 'foot.L';
   const sBone = isRight ? 'shin.R' : 'shin.L';
-  const fReg = isRight ? 'foot_R' : 'foot_L';
-  const sReg = isRight ? 'shin_R' : 'shin_L';
+  const fReg = isRight ? 'FOOT_R' : 'FOOT_L';
+  const sReg = isRight ? 'SHIN_R' : 'SHIN_L';
   const pts = new Map();
 
   const mirror = (b) => (isRight ? [-1 - b[1], -1 - b[0], b[2], b[3]] : b);
@@ -115,6 +115,8 @@ function buildCavalierBoot(isRight, pal) {
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
         // Arched midfoot gap at y=0 for classic stacked cavalier riding heel
         if (y === 0 && z >= 1 && z <= 6) continue;
+        // Clearance at ankle joint so foot.L/R never clips shin.L/R in step/stride poses
+        if (y === 11 && (z <= bz0 + 1 || z >= bz1)) continue;
         const isSole = y <= 1;
         const isHeelBack = z <= bz0 - 1 && y <= 3;
         place(x, y, z, isSole || isHeelBack ? pal.sole : pal.hide, isSole || isHeelBack ? 'timber' : 'fabric', fBone, fReg);
@@ -141,8 +143,8 @@ function buildCavalierBoot(isRight, pal) {
     }
   }
 
-  // Tall knee-high calf shaft (y=12..43) with spur strap & dramatic flared bucket cuff (y=34..43)
-  for (let y = 12; y <= 43; y += 1) {
+  // Tall knee-high calf shaft (y=13..42) with spur strap & dramatic flared bucket cuff (y=34..42)
+  for (let y = 13; y <= 42; y += 1) {
     const [bx0, bx1, bz0, bz1] = mirror(lookupShinL(y));
     const isBucket = y >= 34;
     const flare = isBucket ? 1 + Math.round(((y - 34) / 9) * 3.0) : 1;
@@ -157,10 +159,12 @@ function buildCavalierBoot(isRight, pal) {
     for (let z = oz0; z <= oz1; z += 1) {
       for (let x = ox0; x <= ox1; x += 1) {
         if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
-        // Trim extreme outer corners for rounded circular cuff
-        const nx = (x - cx) / rx;
-        const nz = (z - cz) / rz;
-        if (nx * nx + nz * nz > 1.18) continue;
+        // Trim extreme outer corners only on flared bucket cuff so calf shaft stays watertight
+        if (isBucket) {
+          const nx = (x - cx) / rx;
+          const nz = (z - cz) / rz;
+          if (nx * nx + nz * nz > 1.25) continue;
+        }
 
         const isSpur = y === 13 || y === 14;
         const isSpurBuckle = isSpur && (isRight ? x >= ox1 - 1 : x <= ox0 + 1) && Math.abs(z - cz) <= 1.5;

@@ -44,7 +44,7 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'neck',
+    'spine', 'chest',
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
@@ -94,8 +94,8 @@ function buildCoatParts(options) {
     voxelDict.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Swallowtail rear panels sweeping down to y=68 with clean rear clearance behind thighs (pelvis bone)
-  for (let y = 68; y <= 97; y += 1) {
+  // Rear waist peplum band joined seamlessly to coat torso (y=93..97)
+  for (let y = 93; y <= 97; y += 1) {
     const drop = (97 - y) / 29;
     const width = 18.0 - drop * 1.5;
     const zBack = -12.6 - drop * 5.0;
@@ -280,7 +280,28 @@ function buildCoatParts(options) {
     mountSlot: 'outer_top',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: [...byBone.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+    wearableParts: (() => {
+      const neckList = byBone.get('neck');
+      if (neckList && neckList.length) {
+        if (!byBone.has('chest')) byBone.set('chest', []);
+        for (const v of neckList) byBone.get('chest').push({ ...v, bone: 'chest', region: 'CHEST' });
+        byBone.delete('neck');
+      }
+      const pelvisList = byBone.get('pelvis');
+      if (pelvisList && pelvisList.length) {
+        if (!byBone.has('spine')) byBone.set('spine', []);
+        for (const v of pelvisList) {
+          if (v.y >= 93) byBone.get('spine').push({ ...v, bone: 'spine', region: 'ABDOMEN' });
+        }
+        byBone.delete('pelvis');
+      }
+      return [...byBone.entries()].map(([bone, voxels]) => ({
+        bone,
+        voxels: bone === 'upperArm.R'
+          ? voxels.filter((v) => !(v.x === 25 && v.y >= 141 && v.y <= 145 && v.z >= -4 && v.z <= 1))
+          : voxels,
+      })).filter((p) => p.voxels.length > 0);
+    })(),
   };
   return { wearable, sw, voxels: [...voxelDict.values()] };
 }

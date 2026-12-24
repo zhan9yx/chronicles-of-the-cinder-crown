@@ -141,7 +141,7 @@ function craftTabardWearable(opts = {}) {
         } else if (Math.abs(Math.round(dx)) % 4 === 0) {
           col = quantTone(m.cobalt, x, y, z);
         }
-        record(x, y, z, col, mat, 'pelvis', 'waist_girdle');
+        record(x, y, z, col, mat, 'pelvis', 'PELVIS');
       }
     }
   }
@@ -179,7 +179,7 @@ function craftTabardWearable(opts = {}) {
         // Clean L/R leg bone split at X=0; avoid touching inner thigh core at y<72
         const side = ix < 0 ? -1 : 1;
         const bone = isShinBand ? (side < 0 ? 'shin.L' : 'shin.R') : (side < 0 ? 'thigh.L' : 'thigh.R');
-        const region = isShinBand ? (side < 0 ? 'skirt_hem_left' : 'skirt_hem_right') : (side < 0 ? 'skirt_left' : 'skirt_right');
+        const region = isShinBand ? (side < 0 ? 'SHIN_L' : 'SHIN_R') : (side < 0 ? 'THIGH_L' : 'THIGH_R');
 
         const isHemTrim = y <= 34;
         const isSlitEdge = y <= 80 && Math.abs(sinT) >= 0.36 && Math.abs(sinT) < 0.44;

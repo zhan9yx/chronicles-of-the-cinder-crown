@@ -104,7 +104,7 @@ class StormVoxelShelf {
     const iz = Math.round(z);
     if (iy < 0) return;
     const key = `${ix},${iy},${iz}`;
-    this.map.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
+    this.map.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'head', region: 'HEAD' });
   }
 
   toBoneParts() {
@@ -193,6 +193,8 @@ function generateWindHoodVoxels(opts) {
         // Open front visor face aperture exposing eyes/nose/mouth (y = 159..176)
         const visorTop = 176.5 - (Math.abs(dx) / 8.5) ** 2 * 3.0;
         if (dz > 5.0 && y <= visorTop && Math.abs(dx) < 8.2) continue;
+        // Open lateral ear slits so feline ears pass cleanly without bind clipping
+        if (y >= 172 && y <= 189 && z >= -6 && z <= 3 && Math.abs(x + 0.5) >= 8) continue;
 
         const n = hashTone(x, y, z);
         const isFurEdge = dz > 4.2 && y <= visorTop + 2.0 && (Math.abs(dx) >= 6.8 || y >= visorTop - 1.2);

@@ -126,9 +126,9 @@ function generateTunicVoxels(ramps) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // 1. Torso shell (y=90..149)
-  for (let y = 90; y <= 149; y += 1) {
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : (y <= 146 ? 'chest' : 'neck'));
+  // 1. Torso shell (y=93..149; spine/chest only for outer_top)
+  for (let y = 93; y <= 149; y += 1) {
+    const bone = y <= 115 ? 'spine' : 'chest';
     const { rxIn, rzIn, thick } = torsoRadiiForY(y);
     const rxOut = rxIn + thick;
     const rzOut = rzIn + thick;
@@ -153,7 +153,7 @@ function generateTunicVoxels(ramps) {
         if (y >= 147 && dz < -6 && Math.abs(dx) < 8) continue;
 
         const isBelt = y >= 99 && y <= 103;
-        const isHem = y <= 93;
+        const isHem = y <= 94;
         const isCollar = y >= 146;
         const isHarness = dz > 5 && y >= 104 && y <= 144 && Math.abs(dx - (y - 122) * 0.48) <= 2.1;
         const isBuckle = isBelt && dz > 8 && Math.abs(dx) <= 2.5;
@@ -187,6 +187,8 @@ function generateTunicVoxels(ramps) {
     const isLeft = side < 0;
     const armBone = isLeft ? 'upperArm.L' : 'upperArm.R';
     const armReg = isLeft ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faBone = isLeft ? 'forearm.L' : 'forearm.R';
+    const faReg = isLeft ? 'FOREARM_L' : 'FOREARM_R';
     const shBone = isLeft ? 'shoulder.L' : 'shoulder.R';
 
     // Shoulder bridge sits at y=145..146 (above body shoulder.L/R maxY=144)
@@ -227,11 +229,31 @@ function generateTunicVoxels(ramps) {
         if (isLeft && x > -21) continue;
         if (!isLeft && x < 20) continue;
         for (let z = Math.floor(armCz - rOut - 1); z <= Math.ceil(armCz + rOut + 1); z += 1) {
+          if (!isLeft && x <= 20 && y >= 143 && z >= 6) continue;
           const d = Math.hypot((x - armCx) * 0.96, z - armCz);
           if (d > rOut || d < rIn) continue;
           const mat = isCuff ? 'timber' : 'fabric';
           const ramp = isCuff ? ramps.timber : ramps.fabric;
           put(x, y, z, blockTone(ramp, x, y, z, 2), mat, armBone, armReg);
+        }
+      }
+    }
+
+    // Engineer wrist bracer cuffs (forearm.L / forearm.R, y=95..101)
+    const fx = isLeft ? -28.5 : 27.5;
+    const fz = 0.0;
+    for (let y = 95; y <= 101; y += 1) {
+      for (let z = -9; z <= 9; z += 1) {
+        for (let x = Math.floor(fx - 8); x <= Math.ceil(fx + 8); x += 1) {
+          const dx = x - fx;
+          const dz = z - fz;
+          const d = Math.hypot(dx / 6.0, dz / 7.2);
+          const dOut = Math.hypot(dx / 7.5, dz / 8.7);
+          if (d < 1.0 || dOut > 1.0) continue;
+          const isStud = y === 98 && (Math.abs(dx) > 5.0);
+          const mat = isStud ? 'brass' : (y === 95 || y === 101 ? 'timber' : 'fabric');
+          const ramp = isStud ? ramps.brass : (y === 95 || y === 101 ? ramps.timber : ramps.fabric);
+          put(x, y, z, blockTone(ramp, x, y, z, 2), mat, faBone, faReg);
         }
       }
     }

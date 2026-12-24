@@ -12,7 +12,7 @@ const WAY_ID = 'c11_wdb_tiefling_starbias_waycoat';
 const VSTEP = 0.01;
 const WAY_MATS = Object.freeze(['fabric', 'silk', 'timber', 'brass']);
 const WAY_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
 ]);
 
@@ -86,6 +86,9 @@ function assembleWaycoat(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    if (bone === 'spine' && iy <= 91 && iz >= 4 && Math.abs(ix) >= 5 && Math.abs(ix) <= 19) return;
+    if ((bone === 'shoulder.L' || bone === 'shoulder.R') && iy <= 144 && Math.abs(ix) >= 24) return;
+    if (bone === 'chest' && iy === 144 && Math.abs(ix) >= 20) return;
     cells.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
@@ -130,7 +133,7 @@ function assembleWaycoat(pal) {
     }
 
     const wall = isCollar ? 1.8 : 1.7;
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const bone = y <= 115 ? 'spine' : 'chest';
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
@@ -148,7 +151,7 @@ function assembleWaycoat(pal) {
         // Clean armhole openings aligned with sleeves
         if (y >= 115 && y <= 144 && Math.abs(dx) > 16.0 && z >= -10 && z <= 7) continue;
 
-        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
         if (isCollar) {
           const rim = y === 155;
           stamp(x, y, z, rim ? pal.raw.brass : pal.raw.wine, rim ? 'brass' : 'silk', 'chest', reg);
@@ -186,8 +189,8 @@ function assembleWaycoat(pal) {
       let rz;
       let bone;
       let reg;
-      if (y >= 139) {
-        const f = (143 - y) / 4;
+      if (y >= 140) {
+        const f = (143 - y) / 3;
         ax = sgn < 0 ? (-20.8 - f * 2.0) : (19.8 + f * 2.0);
         az = -2.0;
         rx = 7.0 + f * 0.4;
@@ -195,7 +198,7 @@ function assembleWaycoat(pal) {
         bone = `shoulder.${label}`;
         reg = `UPPER_ARM_${label}`;
       } else if (y >= 112) {
-        const f = (139 - y) / 27;
+        const f = (140 - y) / 28;
         ax = sgn < 0 ? (-22.8 - f * 5.0) : (21.8 + f * 5.0);
         az = -2.0 - Math.sin(f * Math.PI) * 0.5;
         rx = 7.2;

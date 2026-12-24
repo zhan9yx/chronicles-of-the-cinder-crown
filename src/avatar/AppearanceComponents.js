@@ -978,6 +978,17 @@ export function sculptEarHornComponent(brush, options = {}) {
         { x: sgn * (hX + 0.032 * sXZ), y: hY + 0.088, z: -0.098 * sXZ, r: 0.007 * sXZ },
       ], (_gx, gy) => (gy % 2 === 0 ? hornBaseHex : hornTipHex), 'bone_horn');
     }
+    const coexistEarId = options.coexistEarId ?? options.secondaryEarHornAttachmentId ?? null;
+    if (coexistEarId === 'elf_pointed_01') {
+      for (const sgn of [-1, 1]) {
+        brush.polyCapsuleM([
+          { x: sgn * (earX - 0.010 * sXZ), y: earY - 0.004, z: -0.008 * sXZ, r: 0.016 * sXZ },
+          { x: sgn * (earX + 0.024 * sXZ), y: earY + 0.008, z: -0.024 * sXZ, r: 0.013 * sXZ },
+          { x: sgn * (earX + 0.056 * sXZ), y: earY + 0.022, z: -0.044 * sXZ, r: 0.008 * sXZ },
+        ], skinBaseHex, 'skin_living');
+        brush.ellipsoidM(sgn * (earX + 0.005 * sXZ), earY, -0.012 * sXZ, 0.009 * sXZ, 0.013, 0.008 * sXZ, skinWarmHex, 'skin_living');
+      }
+    }
   } else if (kind === 'draconic_horn') {
     const hX = fm.hornX ?? (0.066 * sXZ);
     const hY = fm.hornY ?? (fm.chinY + 0.84 * fm.headH);

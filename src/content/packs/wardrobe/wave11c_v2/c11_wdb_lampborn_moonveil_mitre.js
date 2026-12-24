@@ -62,6 +62,8 @@ class MitreCanvas {
     const yi = Math.round(y);
     const zi = Math.round(z);
     if (yi < 0) return;
+    // Leave clean side openings for feline ears (|x|<=14, y=173..188, z=-5..2)
+    if (yi >= 173 && yi <= 188 && zi >= -5 && zi <= 2 && Math.abs(xi + 0.5) >= 8.5) return;
     this.cells.set(`${xi},${yi},${zi}`, {
       x: xi,
       y: yi,
@@ -184,7 +186,7 @@ function generateMitreVoxels(pal) {
   // 3. Peak brass finial pips atop front and back mitre points (welded into peak ridge)
   for (const zSign of [1, -1]) {
     const zBase = zSign > 0 ? Math.round(cz + 6) : Math.round(cz - 6);
-    for (let y = 200; y <= 207; y += 1) {
+    for (let y = 200; y <= 206; y += 1) {
       const n = hashTone(0, y, zBase);
       canvas.plot(-1, y, zBase, shadeHex(pal.brass, 0.95 + n * 0.15), 'brass', 'head', 'HEAD');
       canvas.plot(0, y, zBase, shadeHex(pal.brass, 0.95 + n * 0.15), 'brass', 'head', 'HEAD');
@@ -223,8 +225,8 @@ function generateMitreVoxels(pal) {
         } else {
           col = shadeHex(pal.ivory, 0.90 + n * 0.18);
         }
-        const bone = y <= 158 ? 'neck' : 'head';
-        const region = y <= 158 ? 'NECK' : 'HEAD';
+        const bone = 'head';
+        const region = 'HEAD';
         canvas.plot(px, y, zBack, col, mat, bone, region);
         if (y >= 175) {
           // Weld firmly into rear rim wall above z=-13 occiput bump

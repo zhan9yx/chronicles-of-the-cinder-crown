@@ -46,9 +46,8 @@ export const ASSET_ENTRY = Object.freeze({
   occludesBodyRegions: Object.freeze([]),
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'spine', 'chest', 'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-    'thigh.L', 'thigh.R',
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
@@ -101,17 +100,12 @@ function robeEnvelope(y) {
   return { rx: 20.0 + s * 6.4, rzF: 12.2 + s * 4.4, rzB: 12.4 + s * 4.6 };
 }
 
-function boneForRobe(x, y) {
-  if (y <= 91) return x < 0 ? 'thigh.L' : 'thigh.R';
-  if (y <= 98) return 'pelvis';
+function boneForRobe(_x, y) {
   if (y <= 115) return 'spine';
   return 'chest';
 }
 
 function regionForRobe(bone, z) {
-  if (bone === 'thigh.L') return 'THIGH_L';
-  if (bone === 'thigh.R') return 'THIGH_R';
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
   return z >= -1 ? 'CHEST' : 'BACK';
 }
@@ -124,7 +118,7 @@ function sculptRobeTorso(vMap, pal) {
     vMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  for (let y = 50; y <= 153; y += 1) {
+  for (let y = 94; y <= 153; y += 1) {
     const { rx, rzF, rzB } = robeEnvelope(y);
     const isCollar = y >= 146;
     const isYoke = y >= 138 && y <= 145;
@@ -197,7 +191,7 @@ function sculptBellSleeves(vMap, pal) {
       const sz = y >= 112 ? -2.0 : -2.0 + ((112 - y) / 16) * 4.5;
       const rx = 7.4 + f * 1.4;
       const rz = 8.4 + f * 1.0;
-      const bone = y >= 142 ? shBone : (y >= 112 ? (s < 0 ? 'upperArm.L' : 'upperArm.R') : (s < 0 ? 'forearm.L' : 'forearm.R'));
+      const bone = y >= 144 ? shBone : (y >= 112 ? (s < 0 ? 'upperArm.L' : 'upperArm.R') : (s < 0 ? 'forearm.L' : 'forearm.R'));
       const region = y >= 112 ? (s < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (s < 0 ? 'FOREARM_L' : 'FOREARM_R');
       const isSilverEdge = y <= 99;
       const isRuneBand = y === 102 || y === 103;
@@ -210,6 +204,8 @@ function sculptBellSleeves(vMap, pal) {
           if (s > 0 && ix <= 22 && y <= 141 && y >= 115) continue;
           if (s < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
           if (s > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
+          if (y === 142 && iz >= 4 && ((s < 0 && ix >= -19) || (s > 0 && ix <= 18))) continue;
+          if (y >= 142 && y <= 143 && iz >= 4 && ((ix >= -20 && ix <= -19) || (ix >= 18 && ix <= 20))) continue;
           let color = weaveTone(pal.midnight, ix, y, iz);
           let mat = 'silk';
           if (isSilverEdge) {

@@ -176,27 +176,75 @@ function buildGrid() {
     }
   }
 
-  // 3. Partial hanging karst canopy arch linking the three tall rear pillars
-  const archSpan = [
-    [Math.round(cx - 34), 124, Math.round(cz - 22)],
-    [Math.round(cx), 138, Math.round(cz - 42)],
-    [Math.round(cx + 36), 120, Math.round(cz - 26)],
-  ];
-  strand(g, archSpan, 0x948a79, 5, 'stone');
+  // 3. Vaulted karst limestone cavern ceiling crown capping and bridging all three tall rear columns
+  for (let z = Math.max(4, Math.floor(cz - 56)); z <= Math.min(D - 4, Math.ceil(cz - 6)); z++) {
+    for (let x = Math.max(4, Math.floor(cx - 50)); x <= Math.min(W - 4, Math.ceil(cx + 52)); x++) {
+      const nx = (x - cx) / 50;
+      const nz = (z - (cz - 30)) / 24;
+      const ellip = nx * nx * 0.88 + nz * nz * 1.05;
+      const edgeWarp = (fbm2(x, z, 12, 307) - 0.5) * 0.28;
+      if (ellip + edgeWarp > 1.05) continue;
 
-  // Hanging stalactite icicles beneath the canopy arch
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12;
-    const ix = Math.round((cx - 32) + t * 66);
-    const iz = Math.round((cz - 22) - Math.sin(t * Math.PI) * 18);
-    const topY = Math.round(122 + Math.sin(t * Math.PI) * 14);
-    const len = 10 + Math.round(hash2i(ix, iz, 313) * 18);
+      const archCurve = Math.max(0, 1 - ellip * 0.78);
+      const roughTop = (fbm2(x, z, 8, 311) - 0.5) * 7;
+      const roughBot = (fbm2(x, z, 7, 317) - 0.5) * 6;
+      const crownTop = Math.min(H - 3, Math.round(138 + archCurve * 16 + roughTop));
+      const crownBot = Math.max(114, Math.round(126 + archCurve * 10 - (1 - archCurve) * 6 + roughBot));
+
+      for (let y = crownBot; y <= crownTop; y++) {
+        const isUnder = y <= crownBot + 1;
+        const isUpper = y >= crownTop - 2;
+        const n = hash3i(x, y, z, 331);
+        const col = isUnder
+          ? (n > 0.72 ? paintPaleCream(x, y, z) : paintCalcite(x, y, z))
+          : isUpper
+            ? (n > 0.5 ? paintKarstDark(x, y, z) : paintSlate(x, y, z))
+            : (n > 0.52 ? paintKarstMid(x, y, z) : paintKarstLight(x, y, z));
+        g.set(x, y, z, col, 'stone');
+      }
+    }
+  }
+
+  // Heavy limestone buttress ribs linking the tall column tops cleanly into the ceiling crown
+  const leftArch = [
+    [Math.round(cx - 34), 116, Math.round(cz - 22)],
+    [Math.round(cx - 18), 130, Math.round(cz - 34)],
+    [Math.round(cx), 136, Math.round(cz - 42)],
+  ];
+  const rightArch = [
+    [Math.round(cx + 36), 114, Math.round(cz - 26)],
+    [Math.round(cx + 18), 129, Math.round(cz - 36)],
+    [Math.round(cx), 136, Math.round(cz - 42)],
+  ];
+  const frontRib = [
+    [Math.round(cx - 34), 118, Math.round(cz - 22)],
+    [Math.round(cx), 134, Math.round(cz - 16)],
+    [Math.round(cx + 36), 116, Math.round(cz - 26)],
+  ];
+  strand(g, leftArch, paintKarstMid, 5.5, 'stone');
+  strand(g, rightArch, paintKarstMid, 5.5, 'stone');
+  strand(g, frontRib, paintKarstLight, 4.5, 'stone');
+
+  // Natural hanging stalactite icicles anchored into the vaulted ceiling underside
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18;
+    const ix = Math.round((cx - 38) + t * 76);
+    const iz = Math.round((cz - 20) - Math.sin(t * Math.PI) * 20 + (hash2i(i, 7, 349) - 0.5) * 10);
+    const topY = Math.round(130 + Math.sin(t * Math.PI) * 8);
+    const len = 12 + Math.round(hash2i(ix, iz, 313) * 22);
     for (let dy = 0; dy <= len; dy++) {
-      const r = Math.max(0.7, 2.2 * (1 - dy / len));
-      for (let dz = -2; dz <= 2; dz++) {
-        for (let dx = -2; dx <= 2; dx++) {
+      const r = Math.max(0.8, 2.8 * (1 - dy / (len + 2)));
+      for (let dz = -3; dz <= 3; dz++) {
+        for (let dx = -3; dx <= 3; dx++) {
           if (Math.hypot(dx, dz) <= r) {
-            g.set(ix + dx, topY - dy, iz + dz, dy > len - 3 ? paintMineralGlow(ix + dx, topY - dy, iz + dz) : paintCalcite(ix + dx, topY - dy, iz + dz), dy > len - 3 ? 'emissive_lamp' : 'emissive_lamp');
+            const isTip = dy > len - 3;
+            g.set(
+              ix + dx,
+              topY - dy,
+              iz + dz,
+              isTip ? paintMineralGlow(ix + dx, topY - dy, iz + dz) : paintCalcite(ix + dx, topY - dy, iz + dz),
+              isTip ? 'emissive_lamp' : 'stone'
+            );
           }
         }
       }

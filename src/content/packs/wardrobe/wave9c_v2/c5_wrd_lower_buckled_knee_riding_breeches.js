@@ -110,11 +110,19 @@ function superNorm(dx, dz, rx, rz, p = 3.0) {
 
 function generateBreechesVoxels(pal) {
   const voxelMap = new Map();
-  const put = (x, y, z, color, material, bone, region) => {
+  const CANON_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
+  const put = (x, y, z, color, material, bone, _region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
+    const region = CANON_REGION[bone] || _region;
     voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 

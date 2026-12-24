@@ -67,12 +67,19 @@ function makeRobeColors(opts) {
 function constructRobeWearable(opts) {
   const pal = makeRobeColors(opts);
   const store = new Map();
+  const CANON_REGION = {
+    pelvis: 'PELVIS',
+    'thigh.L': 'THIGH_L',
+    'thigh.R': 'THIGH_R',
+    'shin.L': 'SHIN_L',
+    'shin.R': 'SHIN_R',
+  };
   const emit = (x, y, z, col, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col & 0xffffff, material, bone, region });
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col & 0xffffff, material, bone, region: CANON_REGION[bone] || region });
   };
 
   // Midnight waist sash with forged-metal clasp & trim (pelvis y=88..99)

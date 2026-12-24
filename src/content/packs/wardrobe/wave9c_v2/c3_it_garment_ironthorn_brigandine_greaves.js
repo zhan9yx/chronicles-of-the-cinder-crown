@@ -132,7 +132,7 @@ function buildGreaveWearable(options = {}) {
 
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 'shin.L' : 'shin.R';
-    const region = side < 0 ? 'shin_left' : 'shin_right';
+    const region = side < 0 ? 'SHIN_L' : 'SHIN_R';
     const bucket = side < 0 ? leftVoxels : rightVoxels;
 
     for (const band of LAME_BANDS) {

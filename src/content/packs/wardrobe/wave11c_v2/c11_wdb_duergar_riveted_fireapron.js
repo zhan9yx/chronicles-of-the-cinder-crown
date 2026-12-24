@@ -80,6 +80,7 @@ function smithApronVoxels(pal) {
   };
   const taken = new Set();
   const emit = (x, y, z, color, material, bone, region) => {
+    if (bone === 'pelvis' && y <= 92 && z >= 9 && x >= 6 && x <= 13) return;
     const k = `${x},${y},${z}`;
     if (taken.has(k)) return;
     taken.add(k);
@@ -154,7 +155,7 @@ function smithApronVoxels(pal) {
 
         const left = x <= -1;
         const bone = isShin ? (left ? 'shin.L' : 'shin.R') : (left ? 'thigh.L' : 'thigh.R');
-        const reg = isShin ? (left ? 'CALF_L' : 'CALF_R') : (left ? 'THIGH_L' : 'THIGH_R');
+        const reg = isShin ? (left ? 'SHIN_L' : 'SHIN_R') : (left ? 'THIGH_L' : 'THIGH_R');
 
         const isFrontPlate = dz >= 8.5 && y >= 42 && y <= 84 && Math.abs(dx) <= 11.5;
         const isPlateFrame = isFrontPlate && (y === 42 || y === 84 || y === 62 || Math.abs(Math.round(Math.abs(dx)) - 11) <= 1);

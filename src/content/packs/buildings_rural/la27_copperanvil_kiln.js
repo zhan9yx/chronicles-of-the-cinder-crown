@@ -181,25 +181,16 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-// Coarse-quantized painter keeps masonry and timber variation crisp with compact greedy meshing
+// Coarse-quantized SurfaceCraft painter keeps masonry and timber variation crisp with compact greedy meshing
 function coarsePaint(kind, base, step = 18) {
   const s = Math.max(step, 18);
-  const k = String(kind || 'ashlar');
-  const shade = (hex, f) => {
-    const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
-    const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
-    const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
-    return (r << 16) | (g << 8) | b;
-  };
-  return (x, y, z) => {
-    const bx = Math.floor(x / s);
-    const by = Math.floor(y / s);
-    const bz = Math.floor(z / s);
-    const h = (((bx * 31 + by * 67 + bz * 131) ^ (bx * 13 + bz * 29)) & 7);
-    if (k === 'tile') return shade(base, (by & 1) === 0 ? 1.0 : 0.94);
-    if (k === 'timber') return shade(base, h === 0 ? 0.93 : h === 7 ? 1.05 : 1.0);
-    return shade(base, h === 0 ? 0.95 : h === 7 ? 1.05 : 1.0);
-  };
+  const fn = paint(kind, base);
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / s) * s,
+      Math.floor(y / s) * s,
+      Math.floor(z / s) * s
+    );
 }
 
 // Deep-set Copperanvil stone mullion window with warm workshop interior glow and glazing pane

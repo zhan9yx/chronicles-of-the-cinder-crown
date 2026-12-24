@@ -40,7 +40,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOX_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   occludesBodyRegions: Object.freeze([]),
@@ -102,8 +102,10 @@ function generatePleatedHoodVoxels(colors) {
       if (sdx * sdx + sdz * sdz < 1.0) return;
     }
     if (yi >= 149 && yi <= 156 && xi >= -6 && xi <= 5 && zi >= -8 && zi <= 3) return;
-    const bone = yi >= 156 ? 'head' : 'neck';
-    const region = yi >= 156 ? 'HEAD' : 'NECK';
+    // Clear feline ear tips so ears emerge cleanly without bind conflicts
+    if (yi >= 179 && yi <= 187 && zi >= -6 && zi <= 0 && xi >= -14 && xi <= 13 && Math.abs(xi + 0.5) >= 5.5) return;
+    const bone = 'head';
+    const region = 'HEAD';
     gridMap.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone, region });
   };
   const cx = -0.5;

@@ -88,12 +88,18 @@ function forgeDunefishVoxels(opts) {
   const { t } = fetchDunePalette(opts);
   const map = new Map();
 
-  const put = (x, y, z, color, material, bone, region) => {
+  const put = (x, y, z, color, material, bone, _region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    if (bone === 'pelvis' && iy === 92 && iz >= 8 && Math.abs(ix) >= 11) return;
+    const canonRegion = bone === 'pelvis' ? 'PELVIS'
+      : bone === 'thigh.L' ? 'THIGH_L'
+      : bone === 'thigh.R' ? 'THIGH_R'
+      : bone === 'shin.L' ? 'SHIN_L'
+      : 'SHIN_R';
+    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonRegion });
   };
 
   // Scale-plated pelvic girdle with flared hip tassets (y=88..98)
@@ -146,6 +152,7 @@ function forgeDunefishVoxels(opts) {
         for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
           if (y < 88 && ((dir < 0 && x > -1) || (dir > 0 && x < 0))) continue;
           if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
+          if (y >= 82 && y <= 88 && Math.abs(x + 0.5) <= 2.5 && z >= 3) continue;
           if (y >= 86 && Math.abs(x + 0.5) < 17.5 && z >= -11 && z <= 9) {
             if (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0) continue;
           }

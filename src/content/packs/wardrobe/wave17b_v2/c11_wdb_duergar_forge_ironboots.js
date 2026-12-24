@@ -101,11 +101,13 @@ function generateIronboot(right, raw) {
   const sgn = right ? 1 : -1;
   const fBone = right ? 'foot.R' : 'foot.L';
   const sBone = right ? 'shin.R' : 'shin.L';
-  const fReg = right ? 'foot_R' : 'foot_L';
-  const sReg = right ? 'shin_R' : 'shin_L';
+  const fReg = right ? 'FOOT_R' : 'FOOT_L';
+  const sReg = right ? 'SHIN_R' : 'SHIN_L';
   const out = new Map();
   const put = (x, y, z, hex, mat, bone, reg) => {
     if (y < 0) return;
+    if (bone.startsWith('foot.') && y === 11 && z <= -6 && z >= -8) return;
+    if (bone.startsWith('shin.') && y === 12 && z === -2 && Math.abs(x) >= 15) return;
     out.set(`${x},${y},${z}`, { x, y, z, color: quantTone(hex, x, y, z), material: mat, bone, region: reg });
   };
 

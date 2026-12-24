@@ -44,9 +44,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['WAIST']),
+  coverageMask: Object.freeze(['PELVIS']),
   preserveMask: GUARD_REGIONS,
   declaredOpenings: Object.freeze(['waist_top', 'waist_bottom']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -91,19 +91,19 @@ function pickOrchardSwatches(cfg) {
 function assembleApronParts(pal) {
   const c = pal.sw;
   const voxMap = new Map();
-  const stamp = (x, y, z, color, material, bone, region) => {
+  const stamp = (x, y, z, color, material, _bone, _region) => {
     const xi = Math.round(x);
     const yi = Math.round(y);
     const zi = Math.round(z);
     if (yi < 0) return;
-    voxMap.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone, region });
+    voxMap.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone: 'pelvis', region: 'PELVIS' });
   };
 
   const cx = -0.5;
   const cz = -1.0;
 
-  // High snug sage waistband + central crimson silk tie ribbon (pelvis, y=93..98)
-  for (let y = 93; y <= 98; y += 1) {
+  // High snug sage waistband + central crimson silk tie ribbon (pelvis, y=94..98)
+  for (let y = 94; y <= 98; y += 1) {
     const rx = 18.9;
     const rz = 12.6;
     const ringN = 156;
@@ -127,8 +127,8 @@ function assembleApronParts(pal) {
     }
   }
 
-  // Sculpted rear bow knot + double looped ears (pelvis, y=92..98, -Z)
-  for (let y = 93; y <= 98; y += 1) {
+  // Sculpted rear bow knot + double looped ears (pelvis, y=93..98, -Z)
+  for (let y = 94; y <= 98; y += 1) {
     for (let x = -3; x <= 2; x += 1) {
       stamp(x, y, -14, c.ribbonDark, 'silk', 'pelvis', 'WAIST');
       stamp(x, y, -15, c.ribbon, 'silk', 'pelvis', 'WAIST');
@@ -145,33 +145,33 @@ function assembleApronParts(pal) {
         stamp(lx, by, bz, col, 'silk', 'pelvis', 'WAIST');
       }
     }
-    // Twin hanging ribbon tails trailing from rear bow onto pelvis/upper thighs
-    for (let y = 85; y <= 94; y += 1) {
-      const drop = (94 - y) / 9;
-      const tx = Math.round(cx + sgn * (2.0 + drop * 3.8));
-      const tz = Math.round(-14.6 - drop * 1.4);
-      const bone = y >= 90 ? 'pelvis' : (tx <= -1 ? 'thigh.L' : 'thigh.R');
-      const reg = y >= 90 ? 'WAIST' : (tx <= -1 ? 'THIGH_L' : 'THIGH_R');
+    // Twin hanging ribbon tails trailing from rear bow onto pelvis (y=90..94, clear of thigh swing)
+    for (let y = 90; y <= 94; y += 1) {
+      const drop = (94 - y) / 4;
+      const tx = Math.round(cx + sgn * (2.0 + drop * 2.5));
+      const tz = Math.round(-15.0 - drop * 1.2);
+      const bone = 'pelvis';
+      const reg = 'PELVIS';
       for (let w = 0; w <= 1; w += 1) {
         stamp(tx + sgn * w, y, tz, w === 0 ? c.ribbon : c.ribbonDark, 'silk', bone, reg);
       }
     }
   }
 
-  // Front rounded floral half-apron with generous bulging fruit-gathering pouch (y=71..93)
-  // Joined cleanly to waistband at y=93; split cleanly into thigh.L (x<=-1) / thigh.R (x>=0)
-  for (let y = 71; y <= 93; y += 1) {
-    const f = (93 - y) / 22;
+  // Front rounded floral half-apron with generous bulging fruit-gathering pouch (y=86..94)
+  // Joined cleanly to waistband at y=94; flared outward cleanly past thigh swing
+  for (let y = 86; y <= 94; y += 1) {
+    const f = (94 - y) / 8;
     const roundCurve = Math.sin(Math.min(1, (1 - f) * 1.55) * Math.PI * 0.5);
-    const halfArc = 1.08 * Math.max(0.45, roundCurve);
-    const pouchFactor = (y >= 73 && y <= 85) ? Math.sin(((y - 73) / 12) * Math.PI) : 0;
+    const halfArc = 0.92 * Math.max(0.45, roundCurve);
+    const pouchFactor = Math.sin(f * Math.PI);
     const pouchBulge = pouchFactor * 4.4;
-    const lipFold = (y === 84 || y === 85) ? 0.9 : 0;
+    const lipFold = (y === 90 || y === 91) ? 0.9 : 0;
 
     for (let dA = -halfArc; dA <= halfArc; dA += 0.038) {
       const ang = Math.PI * 0.5 + dA;
-      const rx = 20.0 + f * 1.4;
-      const rz = 13.8 + f * 1.0 + pouchBulge + lipFold;
+      const rx = 20.5 + f * 1.8;
+      const rz = 16.0 + f * 4.5 + pouchBulge + lipFold;
       const outerX = Math.round(cx + Math.cos(ang) * rx);
       const outerZ = Math.round(cz + Math.sin(ang) * rz);
       const bone = y >= 92 ? 'pelvis' : (outerX <= -1 ? 'thigh.L' : 'thigh.R');

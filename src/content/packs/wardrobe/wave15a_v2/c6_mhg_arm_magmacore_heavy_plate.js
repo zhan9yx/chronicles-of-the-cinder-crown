@@ -13,7 +13,7 @@ const ITEM_ID = 'c6_mhg_arm_magmacore_heavy_plate';
 const VOXEL_M = 0.01;
 const MAT_KEYS = Object.freeze(['forged_metal', 'emissive_rune', 'forged_metal', 'brass', 'fabric']);
 const TARGET_BONES = Object.freeze([
-  'pelvis', 'spine', 'chest',
+  'spine', 'chest',
   'shoulder.L', 'shoulder.R',
   'upperArm.L', 'upperArm.R',
   'forearm.L', 'forearm.R',
@@ -92,6 +92,9 @@ function createVoxelLedger() {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    if (bone.startsWith('forearm.') && iy >= 112) return;
+    if (bone === 'spine' && iy <= 92 && ix >= 15 && iz >= 3) return;
+    if (bone === 'chest' && iy >= 130 && iy <= 133 && ix >= 18 && iz <= -9) return;
     byCoord.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
   const del = (x, y, z) => {
@@ -140,12 +143,12 @@ function buildMagmaTorso(ledger, tones) {
         const qI = Math.pow(Math.abs(dx) / rxIn, 2.2) + Math.pow(Math.abs(dz) / rzIn, 2.2);
         if (qO > 1.0 || qI < 1.0) continue;
         // Split front and rear hem notches for forward step clearance
-        if (y <= 93 && Math.abs(dx) <= 15.5 && Math.abs(dz) >= 5.5) continue;
+        if (y <= 95 && Math.abs(dx) <= 15.5 && Math.abs(dz) >= 5.5) continue;
         const isTrim = y === 92 || y === 98;
         const isRivet = y === 94 && (Math.abs(dx) === 6 || Math.abs(dx) === 12);
         const col = isRivet ? tones.brassMid : (isTrim ? tones.slagLit : basaltGrain(x, y, z, tones));
         const mat = isRivet ? 'brass' : (isTrim ? 'forged_metal' : 'forged_metal');
-        ledger.put(x, y, z, col, mat, 'pelvis', 'PELVIS');
+        ledger.put(x, y, z, col, mat, 'spine', 'ABDOMEN');
       }
     }
   }
