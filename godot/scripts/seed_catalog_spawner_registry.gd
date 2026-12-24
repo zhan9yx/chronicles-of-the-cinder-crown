@@ -1140,6 +1140,7 @@ func build_world_coverage_report() -> Dictionary:
 
 	var total_assets: int = _entries_by_id.size()
 	return {
+		"five_stage": _world_pool.coverage_report(),
 		"ok": dead_pools.is_empty() and covered_count == ALL_CATEGORIES.size(),
 		"source_mode": _source_mode,
 		"registry_path": _registry_path,
@@ -1261,6 +1262,8 @@ func mount_district_dressing_sample(
 		mounted_node.set_meta("catalog_entry_id", eid)
 		mounted_node.set_meta("catalog_category", cat)
 		mounted_node.set_meta("catalog_baked", bool(entry.get("baked", false)))
+		if source_kind != "anchor":
+			_world_pool.record_consumption(eid, "district_sample")
 
 		hydrated_from_counts[source_kind] = int(hydrated_from_counts.get(source_kind, 0)) + 1
 		categories_mounted[cat] = int(categories_mounted.get(cat, 0)) + 1
@@ -1452,6 +1455,152 @@ static func unmount_district_dressing_sample(sample_root: Node3D) -> bool:
 		p.remove_child(sample_root)
 	sample_root.free()
 	return true
+
+
+# =============================================================================
+# Save-Stable Slot Spawning (M2-10)
+# =============================================================================
+#
+# Slot spawning resolves each stable slot key through the world pool's
+# 7-factor qualification and pinned rendezvous, mounts the runtime-resolvable
+# asset (or the deterministic same-role substitute), records consumption in
+# the five-stage coverage ledger, and despawns through the hydrator so spawn
+# and despawn cycles leave no orphan nodes or material references behind.
+
+const SLOT_CONSUMER: String = "catalog_spawner"
+var _slot_spawns: Dictionary = {}  # slot_key -> Node3D instance id
+
+
+func get_world_pool() -> SeedWorldAssetPool:
+	return _world_pool
+
+
+## Resolve an ID or retired alias to its canonical catalog entry and route.
+func resolve_catalog_entry(id_or_alias: String) -> Dictionary:
+	_ensure_loaded()
+	var canonical: String = AssetIds.resolve_canonical_asset_id(id_or_alias.strip_edges())
+	if canonical.is_empty():
+		return {}
+	var entry: Dictionary = get_entry(canonical)
+	var tags := _world_pool.get_entry(canonical)
+	if entry.is_empty() and tags.is_empty():
+		return {}
+	return {
+		"requested_id": id_or_alias,
+		"canonical_id": canonical,
+		"alias": canonical != id_or_alias.strip_edges(),
+		"entry": entry,
+		"world_tags": tags,
+		"route": _world_pool.effective_route(canonical) if not tags.is_empty() else str(entry.get("worldBakeRoute", "")),
+		"runtime_resolvable": _world_pool.is_runtime_resolvable(canonical),
+	}
+
+
+## Resolve one stable slot (pinned first, then rendezvous) without spawning.
+func select_slot_asset(query: Dictionary, seed_val: int, slot_key: String, auto_pin: bool = true) -> Dictionary:
+	_ensure_loaded()
+	var selection := _world_pool.resolve_slot_selection(query, seed_val, slot_key, auto_pin)
+	if selection.is_empty():
+		return {}
+	var realized := str(selection.get("realized_id", ""))
+	selection["entry"] = get_entry(realized) if not realized.is_empty() else {}
+	return selection
+
+
+## Spawn the asset for a stable slot under `parent`. Returns the selection
+## plus `node`, `hydrated_from` and `entry_id` (the mounted asset).
+func spawn_slot_asset(
+	parent: Node3D,
+	hydrator: Object,
+	query: Dictionary,
+	seed_val: int,
+	slot_key: String,
+	xform: Transform3D = Transform3D.IDENTITY,
+	opts: Dictionary = {}
+) -> Dictionary:
+	if parent == null or not is_instance_valid(parent):
+		return {"ok": false, "error": "invalid_parent", "slot_key": slot_key, "node": null}
+	if hydrator == null or not is_instance_valid(hydrator) or not hydrator.has_method("hydrate_asset"):
+		return {"ok": false, "error": "invalid_hydrator", "slot_key": slot_key, "node": null}
+	if _slot_spawns.has(slot_key):
+		despawn_slot_asset(slot_key, hydrator)
+	var selection := select_slot_asset(query, seed_val, slot_key, bool(opts.get("auto_pin", true)))
+	if selection.is_empty():
+		return {"ok": false, "error": "no_candidate", "slot_key": slot_key, "node": null}
+	var entry_id := str(selection.realized_id)
+	var h_opts: Dictionary = (opts.get("hydrate_opts", {}) as Dictionary).duplicate(true)
+	if entry_id.is_empty():
+		# No runtime-resolvable candidate: mount the visible proxy for the
+		# intended asset rather than dropping the slot or leaving a void.
+		entry_id = str(selection.intended_id)
+		h_opts["allow_registry_fallback"] = false
+	h_opts["node_name"] = _sanitize_node_name("Slot_%s_%s" % [slot_key, entry_id])
+	if not h_opts.has("collision"):
+		h_opts["collision"] = false
+	var hres_v: Variant = hydrator.call("hydrate_asset", entry_id, parent, xform, h_opts)
+	var hres: Dictionary = hres_v if hres_v is Dictionary else {}
+	var node: Node3D = hres.get("node", null) as Node3D
+	if node == null:
+		selection.merge({"ok": false, "error": str(hres.get("error", "hydrate_failed")), "node": null}, true)
+		return selection
+	node.set_meta("slot_key", slot_key)
+	node.set_meta("catalog_entry_id", entry_id)
+	node.set_meta("intended_entry_id", str(selection.intended_id))
+	node.set_meta("slot_source", str(selection.get("source", "")))
+	_slot_spawns[slot_key] = node.get_instance_id()
+	var hydrated_from := str(hres.get("hydrated_from", "fallback"))
+	var consumed := false
+	if hydrated_from != "fallback":
+		consumed = _world_pool.record_consumption(entry_id, SLOT_CONSUMER)
+	selection.merge({"ok": true, "node": node, "entry_id": entry_id, "consumed": consumed,
+		"hydrated_from": hydrated_from}, true)
+	return selection
+
+
+## Despawn a slot by key (or by its node). Uses the hydrator's release path
+## when available so meshes and material overrides are dropped.
+func despawn_slot_asset(slot_key_or_node: Variant, hydrator: Object = null) -> bool:
+	var key := ""
+	var node: Node = null
+	if slot_key_or_node is String:
+		key = slot_key_or_node
+		var node_id: int = int(_slot_spawns.get(key, 0))
+		if node_id != 0 and is_instance_id_valid(node_id):
+			node = instance_from_id(node_id) as Node
+	elif is_instance_valid(slot_key_or_node) and slot_key_or_node is Node:
+		node = slot_key_or_node
+		key = str(node.get_meta("slot_key", ""))
+	_slot_spawns.erase(key)
+	if node == null or not is_instance_valid(node):
+		return false
+	if hydrator != null and is_instance_valid(hydrator) and hydrator.has_method("release_hydrated_hierarchy"):
+		hydrator.call("release_hydrated_hierarchy", node)
+	else:
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.free()
+	return true
+
+
+func despawn_all_slot_assets(hydrator: Object = null) -> int:
+	var count := 0
+	for key: String in _slot_spawns.keys():
+		if despawn_slot_asset(key, hydrator):
+			count += 1
+	_slot_spawns.clear()
+	return count
+
+
+func spawned_slot_count() -> int:
+	return _slot_spawns.size()
+
+
+func export_slot_pins() -> Array[Dictionary]:
+	return _world_pool.export_pinned_slots()
+
+
+func import_slot_pins(records: Array) -> Dictionary:
+	return _world_pool.import_pinned_slots(records)
 
 
 # =============================================================================

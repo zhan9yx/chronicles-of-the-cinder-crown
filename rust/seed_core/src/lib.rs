@@ -14,6 +14,7 @@ pub mod combat_tactics;
 pub mod cvox;
 pub mod dormant_region;
 pub mod ecology_ai;
+pub mod ecology_bands;
 pub mod economy;
 pub mod entity;
 pub mod event_bus;
@@ -96,6 +97,14 @@ pub use dormant_region::{
     DAILY_CAMP_HUNGER_STEP, DAILY_SUPPLY_PRESSURE_STEP, DormantRegionLedger, DormantRegionState,
 };
 pub use ecology_ai::{EcologyContext, EcologyDecision, EcologyIntent, EcologyPlanner};
+pub use ecology_bands::{
+    AgrarianBand, AtlasEcologySource, CanopyBand, EcologyBandId, EcologyBands, EcologyCatalogClass,
+    EcologyCatalogRow, EcologyChunkPlan, EcologyClassification, EcologyContextSample, EcologyLayer,
+    EcologyPlacementSlot, EcologyQualityTier, EcologyRejection, EcologySiteSample, EcologySlotDemand,
+    EcologyTerrainSample, EcologyTerrainSource, EcotoneBlend, GroundcoverBand, GroundingMode,
+    LithicBand, SyntheticEcologySource, admit_catalog_row, classify_bands, classify_site,
+    plan_chunk,
+};
 pub use economy::{
     DEFAULT_MARKET_REGION_ID, DEFAULT_RESTOCK_INTERVAL_TICKS, EconomyError, EconomyWorld,
     MarketGoods, RegionMarket, ResidentTradePort, TradeQuote, TradeReceipt,
