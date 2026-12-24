@@ -1,5 +1,7 @@
 # 世界生成素材配合清单与调整规范
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/WORLDGEN_ASSET_COOPERATION_SPEC.md`](../../specs/WORLDGEN_ASSET_COOPERATION_SPEC.md)
+
 2026-12-23，接续 `a1cd4835`。供宿主同步给 `session_builder` 和 `session_qa`。与《视觉目标与资产验收标准》和 Skill 21 同用。全页长度用米，坐标顺序为 X、Y、Z，Y 向上。地块平面用 X、Z。
 
 ## 0. 可以单独置顶的工作约定

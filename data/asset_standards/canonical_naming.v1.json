@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "policy": "single_version_canonical_gold",
+  "specDoc": "specs/NAMING_AND_SINGLE_VERSION_SPEC.md",
+  "gateScript": "scripts/engineering/check-single-version-naming.mjs",
+  "aliasRegistry": "data/asset_standards/asset_id_aliases.v1.json",
+  "singleVersionRegistry": "data/asset_standards/single_version_merge_traits_pending.json",
+  "entryIdSpec": {
+    "canonicalFormat": "<cat>_<scope>_<concept_snake>",
+    "newAssetPattern": "^[a-z]{2,4}_[a-z]{2,6}_[a-z][a-z0-9_]{1,56}$",
+    "maxLength": 64,
+    "categoryPrefixes": {
+      "building": "bld",
+      "complex": "cplx",
+      "furnishing": "furn",
+      "prop": "prop",
+      "dish_tableware": "dish",
+      "relic": "rel",
+      "flora": "flr",
+      "biome_wonder": "wdr",
+      "weather_curtain": "wth",
+      "creature": "crt",
+      "fauna": "fau",
+      "pet": "pet",
+      "garment": "grm",
+      "weapon_tool": "wpn",
+      "vessel": "vsl",
+      "narrative": "nar"
+    },
+    "specializedSubdomainPrefixes": {
+      "races_classes": "race",
+      "hair": "hair",
+      "ui_icon": "icon"
+    },
+    "allowedScopeCodes": [
+      "univ",
+      "ms",
+      "eb",
+      "ca",
+      "it",
+      "gh",
+      "sn",
+      "as",
+      "mf",
+      "pi",
+      "ck",
+      "civ",
+      "rur",
+      "fpt",
+      "cap",
+      "dw",
+      "run",
+      "alp",
+      "dsv",
+      "fst",
+      "wet",
+      "cst",
+      "qst",
+      "hero",
+      "mc"
+    ],
+    "forbiddenNewAssetPrefixRegex": "^(?:wave\\d+_v\\d+_|wave\\d+_|p3b_|p4b_|p4s2_|p5b_|r18_|w\\d+_|la\\d+_|c\\d+_)",
+    "forbiddenNewAssetPrefixes": [
+      "wave*_v2",
+      "wave*_",
+      "p3b_",
+      "p4b_",
+      "p4s2_",
+      "p5b_",
+      "r18_",
+      "w7_",
+      "w24_",
+      "laXX_"
+    ],
+    "forbiddenVersionTokenRegex": "(?:^|_)(?:v[2-9]|legacy|variant|alt)(?:_|$)",
+    "grandfatheredVersionedEntryIds": [
+      "mc_curtain_wall_mural_kit_v2"
+    ],
+    "grandfatheredVersionedEntryNotes": {
+      "mc_curtain_wall_mural_kit_v2": "Pre-existing megacity curtain wall kit in pack_megacity_epic_new; grandfathered until Phase 2/3 canonical rename with alias registration in asset_id_aliases.v1.json."
+    },
+    "semanticWordAllowlist": [
+      "old_beech",
+      "old_oak",
+      "old_mill",
+      "old_stone",
+      "old_well",
+      "new_cask",
+      "new_moon",
+      "new_sprout",
+      "wave_carved",
+      "wave_crest",
+      "wave_breaker",
+      "altar",
+      "salt",
+      "halt",
+      "cobalt",
+      "basalt",
+      "asphalt",
+      "malt"
+    ]
+  },
+  "packAndFileSpec": {
+    "packIdFormat": "pack_<domain>_<theme_snake>",
+    "moduleFilenameFormat": "<concept_snake>.js",
+    "forbiddenNewFilenamePrefixRegex": "^(?:wave\\d+_v\\d+_|wave\\d+_|p3b_|p4b_|p4s2_|p5b_|r18_|w\\d+_|la\\d+_)"
+  },
+  "displayNameRules": {
+    "zhNameRequired": true,
+    "enNameRequired": true,
+    "forbidAsciiOnlyDuplicateZhName": true,
+    "forbiddenVersionTagRegex": "\\b[Vv][2-9]\\b|风格变体|旧版|新版",
+    "forbiddenDimensionRegex": "\\(\\s*\\d+(?:\\.\\d+)?\\s*m\\s*\\)",
+    "forbidSpacedMiddot": true,
+    "forbidEmoji": true,
+    "forbidInternalPrefixesInDisplayName": true
+  },
+  "singleVersionEnforcement": {
+    "requireZeroDualVariants": true,
+    "requireZeroStyleVariants": true,
+    "requireZeroVariantB": true,
+    "requireZeroLegacyWeldedFallback": true,
+    "requireEmptyMergeTraitsPending": true,
+    "outfitShowcaseExemptions": [
+      "race_steppe_nomad_human"
+    ]
+  }
+}

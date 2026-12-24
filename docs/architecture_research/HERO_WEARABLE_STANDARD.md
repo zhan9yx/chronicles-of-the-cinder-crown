@@ -1,5 +1,7 @@
 # 英雄素体与分骨穿衣交付标准 v1
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/HERO_WEARABLE_STANDARD.md`](../../specs/HERO_WEARABLE_STANDARD.md)
+
 2026-12-23，供 session_builder、session_qa 和宿主共同执行。本文是 [Skill 21](../voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) 的穿衣执行附录，与 [Skill 22](../voxel_v3_skills/22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md) 的脸部、表情和人体工艺配套。**冻结的是交付接口与验收方法。** 样衣外形等待用户看图确认。不得据此启动 287 件翻修或修改旧种族档案。
 
 ## 1. 先定宿主

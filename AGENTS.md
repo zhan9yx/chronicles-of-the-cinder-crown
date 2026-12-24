@@ -1,6 +1,6 @@
 # Chronicles of the Cinder Crown — Repository Agent Guidelines (`AGENTS.md`)
 
-> 本文件与 [`CLAUDE.md`](CLAUDE.md) 及唯一总控入口 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) 共同构成仓库级永久 Agent 行为规范。所有本地/云端 subagent 与主控会话开工前必须遵守。
+> 本文件与 [`CLAUDE.md`](CLAUDE.md)、唯一总控入口 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) 及顶层权威规范目录 [`specs/README.md`](specs/README.md) 共同构成仓库级永久 Agent 行为规范。所有本地/云端 subagent 与主控会话开工前必须遵守。
 
 ## 1. Gemini Web 云端工厂「一次性全队列自推进」与前置质检铁律（用户强制规范）
 
@@ -13,7 +13,7 @@
 - **要求云端会话写入本地 Memory**：每次向 Gemini Web 会话派工时，prompt 必须明确要求其将“交付前离线出图 + 识图审查 + 原地修复复验后打包”的规则永久记录到该会话自身的本地 memory 中，确保后续轮次与压缩后仍自动执行。
 - **长 Prompt 直接给文件链接与 CLI 复制命令**：向用户提供云端派工或长 prompt 时，**禁止在对话框中重复粘贴全文**（浪费 token），且常规素材派发无需反复确认；统一保存为 `.md` 文件并直接给出 `file://` 链接与 `pbcopy < ...` CLI 复制命令（附简明件数/波次/基线 SHA 摘要）。
 - **零冲突纯本地交付**：每个波次写入全新独立模块（如 `laXX_<short>.js` / `fam_<id>.js` + `*_routing_manifest.json` + 证据目录），保持 `manifest.json`、`mastercraftPart*.js`、`index.js` 等所有已有 tracked 文件 **0 改动**；且**禁止在模块顶层同步调用 `build()`**（保持懒加载描述契约）。
-- **建筑与素材防降质铁律（2026-12-17 22:10–22:27 用户强制规范）**：严禁云端会话以“新建独立粗体素平色文件”整栋覆盖既有 `0.0625m` 精雕资产（此前 `p3b`/`p4s2` 280 栋因此被降粗至 `0.08–0.10m`、顶点数下降 70%–83% 并丢失 `ArchitecturalRelief` / `paint()` 肌理）。后续一律遵守唯一统一标准 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) 与 **双变体原地增量调整（严禁重写）**：变体 A（原 `0.0625m` 精雕与老生物）在原文件原地补全缺失机制；变体 B（`p3b`/`p4s2`/`p5b` 285 栋等新造型）保留作独立风格变体、不覆盖变体 A 主 ID，在原文件原地升格至 `0.0625m` 并补 `ArchitecturalRelief` + `paint()` 肌理；入库门禁 `scripts/engineering/check-asset-quality-regression.mjs` 硬性拦截体素变粗、顶点/颜色数暴跌与缺肌理/浮雕；展馆默认仅展示符合最新统一标准的素材（未达标项隐藏进「设置/高级」开关）。
+- **建筑与素材防降质与单一黄金版本铁律（2026-12-17 确立；2026-12-24 全面升级为单一版本唯一制）**：严禁云端或本地会话以“新建独立粗体素平色文件”覆盖既有 `0.0625m` 精雕资产。历史**双变体共存（`styleVariants` / `variantB` / `hasDualVariant`）已永久退役**（全库 696/696 双变体合并清零，`mergeTraitsPending === []`）；所有资产概念严格实行**单一黄金版本唯一制**（0 双变体、0 `legacy_welded_fallback`），后续一律在既有唯一主版本上**原地增量调整（严禁重写）**并遵守 [`specs/NAMING_AND_SINGLE_VERSION_SPEC.md`](specs/NAMING_AND_SINGLE_VERSION_SPEC.md)、[`data/asset_standards/canonical_naming.v1.json`](data/asset_standards/canonical_naming.v1.json) 与 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md)。所有命名、全品类 Pass/Drop-in、世界生成配合、视觉目标与英雄穿衣规范统一索引于顶层目录 **[`specs/`](specs/README.md)**。入库门禁 `scripts/engineering/check-single-version-naming.mjs` 与 `scripts/engineering/check-asset-quality-regression.mjs` 联合硬性拦截任何新增双变体、非法版本后缀 ID、中英文显示名污染、体素变粗、顶点/颜色数暴跌与缺肌理/浮雕；展馆默认仅展示符合最新统一标准的素材（未达标项隐藏进「设置/高级」开关，且已永久移除 V1/V2 切换 UI）。
 - **真实入口 ID 校验**：派发前必须通过 `loadAssetCatalog()` / `manifest.json` 真实 `entry.id` 校验，绝不把 JS 文件名或子房间名（如 `mastercraftPart1`、`lower_basin`）当成资产 ID 派发。
 - **视觉与风格改动「先单件多方案出样、用户拍板再批量推进」铁律（2026-12-18 16:03 用户强制规范）**：凡涉及跨批次视觉外观、渲染风格或素材统一改造（如眼睛形态/着色、表情、材质、水体、布料、植被、建筑装饰风格，以及超出 §4.4 已批准 Tier-1 边界的 Helium 扩档），**严禁未经用户实看效果就给全库套用统一表现或直接派发云端批量改造**。必须先由本地 subagent 基于仓库真实实体素材做出 **3–4 套差异化方案**（或小批量 A/B 对比样件）并呈现清晰对比效果图/实机预览，由用户明确拍板选定方案后，再将该定版规范并入后续批量任务统一推进。其中**生物/人形眼部已锁定 Option B 为唯一规范**（凹陷眼眶 + 多层微体素眼球 + 硬边体素眼睑，纯数据 `eyeSockets[]` / 显式 `eye_cornea` 通道，零重复眼与 `SphereGeometry` 回退，见 Skill 11）。
 - **存量任务整批合单、不碎拆多轮（2026-12-18 16:03 用户强制规范；2026-12-21 更新云端席位边界）**：云端资产派工不要人为切成过多小波次反复派发；将当前全部可做且未受前置视觉/Delay-5 门控阻塞的存量资产任务一次性全量梳理、按零重叠原则直接整合分配给对应的 **3 个云端批量资产生产 Session**（`Session 2 / 4 new / 5`）连续推进（原云端源码实现席 `Session 0` 已自 2026-12-21 起暂停/退役，全部源码实现迁回本地 Neon XHigh subagents，见 §1.2 与 §4.3）。
@@ -124,7 +124,7 @@
 - **本地 `Gemini Helium` Tier-1 建模正式放行**：依据 2026-12-21 三资产 A/B 对比试点结论（`HELIUM_VS_NEON_PILOT_REPORT.md`），正式批准**本地 `Gemini Helium (High / XHigh)`**（`gemini-helium-high` / `gemini-helium-xhigh`）承接 **Tier-1 体素/资产工作**：
   - 纯数据侧车补全与规范化（`atomicSpec` / `fluidContainers` / `eyeSockets`）；
   - 干容器改造（移除静态水体、补闭合容器壳与流体端口元数据）；
-  - 变体 B（Variant-B）ID 去碰撞；
+  - 历史命名去碰撞与规范别名登记（历史双变体共存已于 2026-12-24 全面退役，新资产一律执行单一黄金版本与 [`specs/NAMING_AND_SINGLE_VERSION_SPEC.md`](specs/NAMING_AND_SINGLE_VERSION_SPEC.md)）；
   - 确定性骨骼/绑定（rig）与门禁 Bug 修复；
   - 小型刚体实用道具（small rigid utility props）。
   - 所有 Tier-1 产出均须过 `scripts/engineering/check-asset-quality-regression.mjs` 与 `scripts/engineering/render-voxel-contact-sheet.mjs` 离线多角度渲染复验（遵守 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md)、Option B 眼部规范与零 `three` 导入）。

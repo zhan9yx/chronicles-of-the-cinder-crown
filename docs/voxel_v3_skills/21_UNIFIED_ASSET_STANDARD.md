@@ -1,6 +1,8 @@
 # 21 唯一统一资产标准（精度、肌理、机制与防降质）
 
-> 2026-12-23 执行附录：[全品类通过与接入](../architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)、[英雄素体与分骨穿衣](../architecture_research/HERO_WEARABLE_STANDARD.md)。§4.4 为原制作档预算，正式入库同时取 AC 专项和[逐件机检](../../data/asset_standards/pass_and_dropin.v1.json)更严格上限。格数下限按细分类别读取，不能拿长武器的格数要求套用面饰。新试衣笼固定 1.79 m、0.010 m，旧 1.76 m 和静态单壳不自动转正。
+> **权威规范总索引**：[`specs/README.md`](../../specs/README.md) | **单一版本与统一命名规范**：[`specs/NAMING_AND_SINGLE_VERSION_SPEC.md`](../../specs/NAMING_AND_SINGLE_VERSION_SPEC.md)（机读契约 [`data/asset_standards/canonical_naming.v1.json`](../../data/asset_standards/canonical_naming.v1.json)，CI 门禁 `node scripts/engineering/check-single-version-naming.mjs`）。
+
+> 2026-12-23 执行附录：[全品类通过与接入](../../specs/ASSET_PASS_AND_DROPIN_SPEC.md)（原文：[ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md](../architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)）、[英雄素体与分骨穿衣](../../specs/HERO_WEARABLE_STANDARD.md)（原文：[HERO_WEARABLE_STANDARD.md](../architecture_research/HERO_WEARABLE_STANDARD.md)）。§4.4 为原制作档预算，正式入库同时取 AC 专项和[逐件机检](../../data/asset_standards/pass_and_dropin.v1.json)更严格上限。格数下限按细分类别读取，不能拿长武器的格数要求套用面饰。新试衣笼固定 1.79 m、0.010 m，旧 1.76 m 和静态单壳不自动转正。
 
 > 视觉目标与制作验收见[白板执行附录](../architecture_research/VISUAL_TARGET_ASSET_STANDARDS.md)。标准成人同身高重校由宿主显式启用 `adult_78_80_v1`，其余按原登记标尺执行。附录不解冻品类，不授予生产 ID。
 
@@ -16,16 +18,17 @@
 
 ---
 
-## 2. 双变体共存与原地调整策略
+## 2. 单一黄金版本唯一制（双变体共存已退役）与原地增量策略
 
-仓库内已存在两套历史产出，采用**双变体共存、各自原地达标**策略，不删除已有造型资产：
+自 2026-12-24（`206522b1`）起，历史**双变体/多版本共存（`v1` / `v2` / `styleVariants` / `variantB` / `hasDualVariant`）已永久退役**（全库 696/696 双变体合并清零，`data/asset_standards/single_version_merge_traits_pending.json` 的 `mergeTraitsPending` 永久保持为空数组 `[]`）。每个资产概念在全库仅保留**唯一黄金版本（Single Gold Version Only）**：
 
-| 变体 | 范围 | 主 ID 归属 | 原地调整要求 |
-|---|---|---|---|
-| **变体 A（原精雕基线）** | 既有 `0.0625 m` 精雕 `laXX`（393 栋中 369 栋为 `0.0625 m`，另 24 栋为 `complex`/巨型地标 `0.075–0.08 m`）、`mastercraftPart*` 与既有老生物 | 保留原主 `entry.id` | 原地增量补全缺失的新机制（楼梯连通、`kineticParts`、`atomicSpec`、标准表面与水景声明），**完整保留**原外壳、体素精度、浮雕、肌理与艺术风格 |
-| **变体 B（新造型待升格）** | `p3b`（140）+ `p4s2`（140）+ `p5b`（5）= **285 栋**（及历史 `r18` 等粗体素建筑返工） | 作为独立风格变体保留，**不得静默覆盖变体 A 主 ID** | 原地升格精度至 `0.0625 m`（`1 / 16` m），补全 `ArchitecturalRelief` 与 `paint()` 肌理，**完整保留**原造型结构（外包络偏差 `<= 8%`）与既有互动机构/插槽 |
+| 规则维度 | 永久强制要求 | 门禁与规范真源 |
+|---|---|---|
+| **单一版本唯一制** | `0` 双变体、`0` `styleVariants` / `variantB` / `hasDualVariant`、`0` `legacy_welded_fallback`（仅允许 `race_steppe_nomad_human` 模块化换装展示豁免） | `node scripts/engineering/check-single-version-naming.mjs` + [`specs/NAMING_AND_SINGLE_VERSION_SPEC.md`](../../specs/NAMING_AND_SINGLE_VERSION_SPEC.md) |
+| **新建资产命名** | 新建 `entry.id` 统一采用 `<cat>_<scope>_<concept_snake>`（16 类 `<cat>` 前缀）；严禁任何新建 ID/包/文件使用 `wave*_v2`、`p3b_`、`p4b_`、`p4s2_`、`p5b_`、`r18_`、`w7_`、`w24_`、`laXX_` 或 `_v2`/`_legacy`/`_variant`/`_alt` 后缀 | [`data/asset_standards/canonical_naming.v1.json`](../../data/asset_standards/canonical_naming.v1.json) + [`data/asset_standards/asset_id_aliases.v1.json`](../../data/asset_standards/asset_id_aliases.v1.json) |
+| **既有资产原地增量升级** | 对既有精雕资产（`laXX`、`mastercraftPart*`、老生物与全品类目录）做缺陷修复、机制补齐或精度升格时，一律在**原唯一主版本原地增量调整**，完整保留原外壳、精度、浮雕、肌理与外包络尺寸（三轴偏差 `<= 8%`），严禁推倒重写或旁路分叉第二版本 | `scripts/engineering/check-asset-quality-regression.mjs` + [`specs/README.md`](../../specs/README.md) |
 
-> **历史精雕肌理说明**：部分既有变体 A `laXX` 模块在 `0.0625 m` + `ArchitecturalRelief` 基础上使用文件内程序化 `(x, y, z)` 颜色回调（如 `weatheredGranite`）生成石材肌理。它们在展馆与变体 A 基线中不被误删；但**所有新建、返工或从变体 B 升格的建筑**必须显式导入并使用 `ArchitecturalRelief` 与 `VoxelV3SurfaceCraft.paint(...)`。
+> **历史精雕肌理与遗留契约伴随模块说明**：部分既有 `laXX` 模块在 `0.0625 m` + `ArchitecturalRelief` 基础上使用文件内程序化 `(x, y, z)` 颜色回调（如 `weatheredGranite`）生成石材肌理；同时部分既有 `laXX` 建筑仍在运行时通过 `phase2Wire.js` 读取历史伴随模块（`r18_*`/`p3b_*`/`p4b_*`/`p4s2_*`/`p5b_*`）中的 `roomKit`、`atomicSpec`、`furnishingMeta`、`interactionSockets`、`kineticParts`、`fluidContainers` 及室内切面构建器（`ctx.layout`），待 Phase 3 将上述纯数据契约迁回主模块后再统一清理伴随文件。**所有新建或重制建筑**必须显式导入并使用 `ArchitecturalRelief` 与 `VoxelV3SurfaceCraft.paint(...)`，且不得再产生分离的双版本文件。
 
 ---
 

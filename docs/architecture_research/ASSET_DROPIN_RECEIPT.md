@@ -1,5 +1,7 @@
 # 资产 Drop-in 验收
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/ASSET_PASS_AND_DROPIN_SPEC.md`](../../specs/ASSET_PASS_AND_DROPIN_SPEC.md)
+
 上级入口见[全品类总则](ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)。同一清单的 [Pass 收据](ASSET_PASS_EVIDENCE.md) 与[试衣契约](HERO_WEARABLE_STANDARD.md)另行验收。
 
 一批候选资产应同时通过品类 Pass 和 Drop-in。Pass 核对标准、实测数值与独立审图。Drop-in 逐条核对已上架源码、展馆的实际构建和 Godot 的实际消费。两项都通过后，再按仓库的收件与发布流程办理。 [统一资产标准](../voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) [生产流程](../PRODUCTION_WORKFLOW.md)

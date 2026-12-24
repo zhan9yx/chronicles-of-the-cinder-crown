@@ -1,5 +1,7 @@
 # 逐件实测收据与批次验收
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/ASSET_PASS_AND_DROPIN_SPEC.md`](../../specs/ASSET_PASS_AND_DROPIN_SPEC.md)
+
 上级入口见[全品类总则](ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)，与 [Drop-in](ASSET_DROPIN_RECEIPT.md) 共用一份清单。英雄服装按[分骨试衣标准](HERO_WEARABLE_STANDARD.md)交付。完整室内家具行另交 dressingRequest，供实际房间布置核验。
 
 先对照[视觉目标](VISUAL_TARGET_ASSET_STANDARDS.md)确定造型与实拍要求，再把同一版本的实建测量、图片和独立复核意见写进交付清单。收据随包走，不改写运行时描述符。

@@ -1,5 +1,7 @@
 # 全品类资产通过与接入标准 v1
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/ASSET_PASS_AND_DROPIN_SPEC.md`](../../specs/ASSET_PASS_AND_DROPIN_SPEC.md)
+
 2026-12-23，基线 `f21b3abc`。**session_builder 制作，session_qa 独立复验，宿主在候选工作树验证实际接入。** 这份白板只规定门槛，不分配生产 ID，不解冻类别，不批准批改或发布。
 
 ## 1. 白板置顶

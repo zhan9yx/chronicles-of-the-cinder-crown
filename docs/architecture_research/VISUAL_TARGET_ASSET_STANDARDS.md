@@ -1,5 +1,7 @@
 # 《烬冠之门》视觉目标与资产验收标准
 
+> **Canonical Spec Index**: [`specs/README.md`](../../specs/README.md) | **Canonical Entry Point**: [`specs/VISUAL_TARGET_ASSET_STANDARDS.md`](../../specs/VISUAL_TARGET_ASSET_STANDARDS.md)
+
 2026-12-23，基线 `42a56cb4`。本页供 `session_builder` 制作、`session_qa` 独立复验与宿主入库。可直接追加白板。首节可单独置顶。范围包括实体、侧车与图标交付。程序、镜头、光照、流体、交互、排版由本地引擎组维护。
 
 ## 0. 白板置顶
