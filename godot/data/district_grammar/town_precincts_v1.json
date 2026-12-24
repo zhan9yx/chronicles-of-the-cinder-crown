@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "grammarId": "m2_08_town_precincts_v1",
+  "atlas": "res://data/world_atlas_v1.json",
+  "description": "Procedural town greens dressed with the village profile. Anchor x/z and elevation come from world_atlas_v1.json sites; the frame origin is the green edge and the dirt lane runs along u.",
+  "precincts": [
+    {"id": "town_caravan_crossing", "site_id": "town_caravan_crossing", "profile": "village", "front": "+z", "origin_offset_m": [0.0, 18.0], "frontage_half_width_m": 26.0, "forecourt_depth_m": 30.0},
+    {"id": "town_mistfen", "site_id": "town_mistfen", "profile": "village", "front": "+x", "origin_offset_m": [-16.0, 0.0], "frontage_half_width_m": 24.0, "forecourt_depth_m": 28.0},
+    {"id": "town_oak_ring", "site_id": "town_oak_ring", "profile": "village", "front": "-z", "origin_offset_m": [0.0, -16.0], "frontage_half_width_m": 26.0, "forecourt_depth_m": 30.0}
+  ]
+}

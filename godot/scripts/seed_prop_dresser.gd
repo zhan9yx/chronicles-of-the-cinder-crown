@@ -726,6 +726,64 @@ func get_district_static_draw_calls(district_id: String) -> int:
 	return int((_districts[did] as Dictionary).get("static_draw_calls", 0))
 
 
+## Mount pre-solved M2-08 district grammar placements (no Rust solver pass). Uses the same
+## `<= 5` static draw-call batcher and interactive hydration path as solved districts.
+func mount_grammar_district(district_id: String, placements: Array, digest: String = "", area: String = "city") -> Dictionary:
+	var did: String = district_id.strip_edges()
+	if did.is_empty():
+		return {"ok": false, "error": "empty_district_id"}
+	if _hydrator == null:
+		_hydrator = SeedAssetHydrator.new()
+		_owns_hydrator = true
+	undress_district(did)
+	var mount_info: Dictionary = _mount_exterior_district_nodes(did, placements, area)
+	var dist_record: Dictionary = {
+		"district_id": did,
+		"is_wilderness": false,
+		"is_grammar": true,
+		"request": {},
+		"bearing_applied": false,
+		"bearing_results_json": "",
+		"grounding_stats": {},
+		"layout_digest_sha256": digest,
+		"invariants": {},
+		"placement_count": placements.size(),
+		"rejected_count": 0,
+		"placements": placements,
+		"result_json": "",
+		"root": mount_info["root"],
+		"static_draw_calls": int(mount_info["static_draw_calls"]),
+		"multimesh_nodes": mount_info["multimesh_nodes"],
+		"merged_clutter_mesh": mount_info["merged_clutter_mesh"],
+		"interactive_records": mount_info["interactive_records"],
+		"small_prop_records": mount_info["small_prop_records"],
+		"static_instance_count": int(mount_info["static_instance_count"]),
+		"merged_instance_count": int(mount_info["merged_instance_count"]),
+		"interactive_count": int(mount_info["interactive_count"]),
+		"dry_fluid_containers": mount_info["dry_fluid_containers"],
+		"interactables": mount_info["interactables"],
+		"skipped_unbaked": int(mount_info["skipped_unbaked"]),
+	}
+	_districts[did] = dist_record
+	_rebuild_exterior_ledgers()
+	if _has_viewer_pos:
+		update_shadow_governor(_last_viewer_pos)
+	district_dressed.emit(did, placements.size(), int(mount_info["static_draw_calls"]), digest)
+	return {
+		"ok": true,
+		"district_id": did,
+		"placement_count": placements.size(),
+		"static_draw_calls": int(mount_info["static_draw_calls"]),
+		"multimesh_batch_count": (mount_info["multimesh_nodes"] as Array).size(),
+		"has_merged_clutter_mesh": mount_info["merged_clutter_mesh"] != null,
+		"static_instance_count": int(mount_info["static_instance_count"]),
+		"interactive_count": int(mount_info["interactive_count"]),
+		"dry_fluid_container_count": (mount_info["dry_fluid_containers"] as Array).size(),
+		"skipped_unbaked": int(mount_info["skipped_unbaked"]),
+		"layout_digest_sha256": digest,
+	}
+
+
 func _dress_exterior_common(
 	is_wilderness: bool,
 	request: Dictionary,
@@ -1025,6 +1083,10 @@ func _is_exterior_interactive_candidate(p: Dictionary) -> bool:
 	var eid: String = str(p.get("entry_id", ""))
 	var role: String = str(p.get("role", ""))
 	var layer_s: String = str(p.get("layer", ""))
+
+	# M2-08 grammar placements carry an explicit mount decision from the socket role library
+	if p.has("mount_interactive"):
+		return bool(p["mount_interactive"])
 
 	# Layer 3 stall tabletop clutter batches statically unless explicitly interactive pickup
 	if layer_s == "layer3_surface_clutter":
