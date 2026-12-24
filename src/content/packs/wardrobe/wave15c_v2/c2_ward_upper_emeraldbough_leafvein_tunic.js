@@ -211,7 +211,7 @@ function sculptBotanicalTorso(sc, pal) {
     }
     sc.leafRing(y, rx, rz, cz, thick, exp, 'chest', (dz) => (dz < 0 ? 'BACK' : 'CHEST'), (dx, dz, x, yy, z, i) => {
       if (yy >= 140 && dz > 1 && Math.abs(dx) < (yy - 139) * 1.0 + 2.8) return null;
-      if (yy <= 147 && yy >= 143 && dz > -7.0 && dz < 6.2 && Math.abs(dx) < 18.5) return null;
+      if (yy <= 145 && yy >= 143 && dz > -5.5 && dz < 5.0 && Math.abs(dx) < 16.0) return null;
       if (yy >= 119 && yy <= 145 && Math.abs(dx) >= rx - 3.6 && Math.abs(dz) <= 7.8) return null;
       if (yy >= 146 && i < 1.32) return { color: yy === 150 ? t.sage : t.sageDk, material: 'silk' };
       if (yy === 150) return { color: t.goldLeaf, material: 'brass' };
@@ -232,81 +232,75 @@ function sculptPetalSleeves(sc, pal) {
     const rU = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const rF = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
 
-    // Layered double-petal shoulder leaf caps (shoulder.L/R)
-    for (let y = 144; y <= 147; y += 1) {
-      const xSpan = y >= 146
-        ? (sgn < 0 ? [-22, -13] : [12, 21])
-        : y === 145
-          ? (sgn < 0 ? [-24, -15] : [14, 23])
-          : (sgn < 0 ? [-26, -24] : [23, 25]);
-      for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
-        for (let z = -10; z <= 6; z += 1) {
-          if (y === 144 && Math.abs(x) <= 22 && z >= -7 && z <= 4) continue;
-          const rim = y === 144 || z === -10 || z === 6;
-          sc.plot(x, y, z, rim ? t.sage : (y % 2 === 0 ? t.fernHi : t.fern), rim ? 'fabric' : 'foliage', sh, rU);
-        }
-      }
-    }
-    // Bridge petal cap cleanly into rear chest yoke and upperArm sleeve
-    for (let y = 138; y <= 145; y += 1) {
-      const bx = sgn < 0 ? -25 : 24;
-      sc.plot(bx, y, -8, t.fern, 'foliage', ua, rU);
-      sc.plot(bx, y, 5, t.fern, 'foliage', ua, rU);
-    }
-    // Connect rear chest yoke top cleanly to shoulder inner edge
-    for (let y = 144; y <= 146; y += 1) {
-      const bx0 = sgn < 0 ? -19 : 11;
-      const bx1 = sgn < 0 ? -12 : 18;
-      for (let x = bx0; x <= bx1; x += 1) sc.plot(x, y, -10, t.emeraldDk, 'silk', 'chest', 'BACK');
-    }
-
-    // Fitted upper-arm emerald sleeves (upperArm.L/R)
-    for (let y = 112; y <= 138; y += 1) {
-      const f = (138 - y) / 26;
-      const cx = sgn < 0 ? -23.0 - f * 4.0 : 22.0 + f * 4.0;
-      const cz = -1.8 - f * 0.5;
-      const rx = 7.0;
-      const rz = 8.0;
+    // Sculpted rounded petal shoulder dome (shoulder.L/R) bridging chest yoke to upperArm sleeve
+    for (let y = 138; y <= 146; y += 1) {
+      const f = (146 - y) / 8;
+      const cx = -0.5 + sgn * (15.0 + f * 7.5);
+      const cz = -1.6;
+      const rx = 5.4 + f * 2.5;
+      const rz = 7.4 + f * 1.4;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - cz;
-          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.72) continue;
-          if (sgn < 0 && x > -24 && y >= 120 && y <= 138) continue;
-          if (sgn > 0 && x < 23 && y >= 120 && y <= 138) continue;
-          if (y <= 119 && sgn < 0 && x > -29) continue;
-          if (y <= 119 && sgn > 0 && x < 28) continue;
-          const stripe = Math.abs(dz) < 1.0 && y % 3 === 0;
+          const d = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2;
+          if (d > 1.0) continue;
+          if (y < 145 && d < 0.58) continue;
+          if (Math.abs(x + 0.5) < 12.2 && z >= -7 && z <= 5 && y < 145) continue;
+          const rim = y === 138 || d > 0.86;
           sc.plot(
             x, y, z,
-            stripe ? t.sage : (y > 128 ? t.fern : t.emerald),
-            stripe ? 'fabric' : 'silk',
-            ua, rU
+            rim ? t.sage : (y % 2 === 0 ? t.fernHi : t.fern),
+            rim ? 'fabric' : 'foliage',
+            y >= 141 ? sh : ua,
+            rU,
           );
         }
       }
     }
 
-    // Flared leaf-cuff forearm sleeves (forearm.L/R)
-    for (let y = 95; y <= 111; y += 1) {
-      const f = (111 - y) / 16;
-      const cx = sgn < 0 ? -27.5 - f * 2.8 : 26.5 + f * 2.8;
-      const cz = -1.8 + f * 4.6;
-      const rx = 6.5 + (f > 0.6 ? (f - 0.6) * 2.2 : 0);
-      const rz = 7.0 + (f > 0.6 ? (f - 0.6) * 2.2 : 0);
+    // Continuous fitted upper-arm emerald sleeves (upperArm.L/R) connected directly to torso armhole
+    for (let y = 112; y <= 140; y += 1) {
+      const f = (140 - y) / 28;
+      const cx = -0.5 + sgn * (22.0 + f * 4.8);
+      const cz = -1.6 - Math.sin(f * Math.PI) * 0.8;
+      const rx = 7.2 - f * 0.6;
+      const rz = 8.2 - f * 0.9;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
           const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.72) continue;
+          if (d > 1.0 || d < 0.62) continue;
+          if (Math.abs(x + 0.5) < 16.5 && z >= -8 && z <= 6) continue;
+          const stripe = Math.abs(dz) < 1.0 && y % 3 === 0;
+          sc.plot(
+            x, y, z,
+            stripe ? t.sage : (y > 128 ? t.fern : t.emerald),
+            stripe ? 'fabric' : 'silk',
+            ua, rU,
+          );
+        }
+      }
+    }
+
+    // Continuous flared leaf-cuff forearm sleeves (forearm.L/R)
+    for (let y = 95; y <= 112; y += 1) {
+      const f = (112 - y) / 17;
+      const cx = -0.5 + sgn * (26.8 + f * 2.8);
+      const cz = -1.6 + f * 4.4;
+      const rx = 6.6 + (f > 0.6 ? (f - 0.6) * 2.0 : 0);
+      const rz = 7.2 + (f > 0.6 ? (f - 0.6) * 2.0 : 0);
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
+          if (d > 1.0 || d < 0.62) continue;
           const trim = y === 95 || y === 96;
           sc.plot(
             x, y, z,
             trim ? (y === 95 ? t.goldDk : t.sage) : t.emeraldHi,
             trim ? (y === 95 ? 'brass' : 'fabric') : 'silk',
-            fa, rF
+            fa, rF,
           );
         }
       }
@@ -332,12 +326,7 @@ function buildWearableObject(sc) {
     occludesBodyRegions: [],
     wearableParts: [...byBone.entries()].filter(([bone]) => bone !== 'pelvis').map(([bone, voxels]) => ({
       bone,
-      voxels: voxels.filter((v) => {
-        if ((bone === 'upperArm.L' || bone === 'upperArm.R') && v.y === 112 && v.z >= 2 && Math.abs(v.x) >= 29) return false;
-        if (bone === 'shoulder.R' && v.y === 144 && v.x >= 23 && v.x <= 25 && v.z >= -3 && v.z <= 1) return false;
-        if (bone === 'chest' && v.x === 18 && v.y >= 131 && v.y <= 136 && v.z === -9) return false;
-        return true;
-      }),
+      voxels,
     })).filter((p) => p.voxels.length > 0),
   };
 }

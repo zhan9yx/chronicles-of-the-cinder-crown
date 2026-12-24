@@ -216,6 +216,30 @@ function assembleVestData(opts) {
     const uaReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
     const faReg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    // Rounded continuous shoulder cap dome bridging vest armhole (y=144) down into upper sleeve (y=132)
+    for (let y = 132; y <= 144; y += 1) {
+      const f = (144 - y) / 12;
+      const cxL = -19.2 - f * 3.3;
+      const cx = sgn < 0 ? cxL : (-cxL - 1.0);
+      const cz = -1.6;
+      const rx = 7.4 + Math.sin(f * Math.PI * 0.5) * 0.8;
+      const rz = 8.4 + Math.sin(f * Math.PI * 0.5) * 0.8;
+      const isTopCap = y >= 142;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          if (sgn < 0 ? x > -15 : x < 14) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          if (o > 1.0) continue;
+          const i = (dx * dx) / ((rx - 1.7) * (rx - 1.7)) + (dz * dz) / ((rz - 1.7) * (rz - 1.7));
+          if (!isTopCap && i < 1.0) continue;
+          const isTrim = y === 132 || y >= 143;
+          stamp(x, y, z, isTrim ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), 'fabric', uaBone, uaReg);
+        }
+      }
+    }
+    // Upper sleeve y=114..132
     for (let y = 114; y <= 132; y += 1) {
       const frac = (y - 112) / 24;
       const cxL = -27.0 + frac * 4.5;
@@ -228,14 +252,37 @@ function assembleVestData(opts) {
           const dx = x - cx;
           const dz = z - cz;
           const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-          const i = (dx * dx) / ((rx - 1.4) * (rx - 1.4)) + (dz * dz) / ((rz - 1.4) * (rz - 1.4));
+          const i = (dx * dx) / ((rx - 1.6) * (rx - 1.6)) + (dz * dz) / ((rz - 1.6) * (rz - 1.6));
           if (o > 1.0 || i < 1.0) continue;
-          if (Math.abs(x + 0.5) < 20.5) continue;
-          const isTrim = y === 132 || y === 114;
+          if (y >= 118 && Math.abs(x + 0.5) < 17.5) continue;
+          const isTrim = y === 132;
           stamp(x, y, z, isTrim ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), 'fabric', uaBone, uaReg);
         }
       }
     }
+    // Continuous tapered elbow bridge connecting upper sleeve (y=114) to forearm sleeve (y=109)
+    for (let y = 109; y <= 114; y += 1) {
+      const f = (114 - y) / 5;
+      const cx0 = sgn < 0 ? -26.6 : 25.6;
+      const cx1 = sgn < 0 ? -27.8 : 26.8;
+      const bx = cx0 + (cx1 - cx0) * f;
+      const bz = -2.1 + (-0.2 - (-2.1)) * f;
+      const rx = 7.4 + (6.4 - 7.4) * f;
+      const rz = 8.2 + (7.4 - 8.2) * f;
+      const bone = y >= 112 ? uaBone : faBone;
+      const reg = y >= 112 ? uaReg : faReg;
+      for (let z = Math.floor(bz - rz - 1); z <= Math.ceil(bz + rz + 1); z += 1) {
+        for (let x = Math.floor(bx - rx - 1); x <= Math.ceil(bx + rx + 1); x += 1) {
+          const dx = x - bx;
+          const dz = z - bz;
+          const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          const i = (dx * dx) / ((rx - 1.6) * (rx - 1.6)) + (dz * dz) / ((rz - 1.6) * (rz - 1.6));
+          if (o > 1.0 || i < 1.0) continue;
+          stamp(x, y, z, checkerTone(x, y, z, 2, t.liner, t.canvasLight), 'fabric', bone, reg);
+        }
+      }
+    }
+    // Forearm sleeve y=96..109
     for (let y = 96; y <= 109; y += 1) {
       const f = (109 - y) / 13;
       const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
@@ -247,10 +294,10 @@ function assembleVestData(opts) {
           const dx = x - fx;
           const dz = z - fz;
           const o = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-          const i = (dx * dx) / ((rx - 1.3) * (rx - 1.3)) + (dz * dz) / ((rz - 1.3) * (rz - 1.3));
+          const i = (dx * dx) / ((rx - 1.5) * (rx - 1.5)) + (dz * dz) / ((rz - 1.5) * (rz - 1.5));
           if (o > 1.0 || i < 1.0) continue;
-          const isCuff = y === 96 || y === 109;
-          stamp(x, y, z, isCuff ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), isCuff ? 'fabric' : 'fabric', faBone, faReg);
+          const isCuff = y === 96;
+          stamp(x, y, z, isCuff ? t.hideBase : checkerTone(x, y, z, 2, t.liner, t.canvasLight), 'fabric', faBone, faReg);
         }
       }
     }

@@ -111,9 +111,7 @@ function sculptStraightMantle(opts) {
     const xi = Math.round(x);
     const yi = Math.round(y);
     const zi = Math.round(z);
-    if (yi < 134 || yi > 191) return;
-    // Leave clean openings for feline ears on HeroBody(ears: 'feline')
-    if (yi >= 173 && yi <= 188 && zi >= -5 && zi <= 2 && ((xi >= -14 && xi <= -2) || (xi >= 1 && xi <= 13))) return;
+    if (yi < 114 || yi > 191) return;
     const tag = boneForHeight(yi);
     map.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color, material, bone: tag.bone, region: tag.region });
   }
@@ -130,27 +128,25 @@ function sculptStraightMantle(opts) {
   const oy = 171.0;
   const oz = -1.0;
 
-  // Phase A: sleek brushed-back crown cap with swept longitudinal ribs
-  for (let y = 160; y <= (flatTop ? 185 : 187); y += 1) {
-    for (let z = -19; z <= 11; z += 1) {
-      for (let x = -14; x <= 13; x += 1) {
+  // Phase A: sleek brushed-back crown cap with full side/temple coverage and swept longitudinal ribs
+  for (let y = 158; y <= (flatTop ? 185 : 187); y += 1) {
+    for (let z = -19; z <= 12; z += 1) {
+      for (let x = -15; x <= 14; x += 1) {
         const dx = x - ox;
         const dy = y - oy;
         const dz = z - oz;
+        // Clean interior clearance for 8-head Hero body cage head
         const inside = (dx / 11.4) ** 2 + (dy / 13.7) ** 2 + (dz / 13.9) ** 2;
         if (inside < 1.0) continue;
-        if (y >= 175 && y <= 181 && (dx / 12.1) ** 2 + (dy / 14.1) ** 2 + (dz / 14.1) ** 2 < 1.0) continue;
-        if (y >= 175 && y <= 181 && z >= 10 && Math.abs(dx) <= 8.0) continue;
-        if (z === -13 && y >= 165 && y <= 178 && Math.abs(dx) <= 9.5) continue;
 
         const combRib = Math.sin(dx * 0.85) * 0.25;
-        const outer = (dx / (13.6 + combRib)) ** 2 + (dy / (flatTop ? 14.5 : 15.8)) ** 2 + (dz / 15.8) ** 2;
+        const outer = (dx / (14.2 + combRib)) ** 2 + (dy / (flatTop ? 14.8 : 16.2)) ** 2 + (dz / 16.2) ** 2;
         if (outer > 1.0) continue;
 
-        // Open face and ears so brow/eyes/nose/jaw stay completely visible
+        // Open face cleanly so brow/eyes/nose/jaw stay completely visible
         const frontCut = 174.2 + 0.04 * dx * dx;
         if (dz > 2.6 && y < frontCut) continue;
-        if (dz > 0.2 && y < 166.5 && Math.abs(dx) < 11.0) continue;
+        if (dz > 0.2 && y < 166.5 && Math.abs(dx) < 11.2) continue;
 
         const angelRing = Math.abs(y - 180.5) < 1.8 && dz < 4;
         const boost = angelRing ? 0.42 : (combRib > 0.1 ? 0.10 : -0.05);
@@ -159,32 +155,32 @@ function sculptStraightMantle(opts) {
     }
   }
 
-  // Phase B: long double-layered straight back mantle tapering gently toward mid-back
+  // Phase B: lush rounded double-layered straight back mantle curving gracefully around head and shoulders
   const rowCount = 52;
   for (let row = 0; row <= rowCount; row += 1) {
     const v = row / rowCount;
-    const y = 166 - row;
-    const halfSpan = 12.2 - 3.6 * Math.pow(v, 1.55);
-    const sweepBackZ = -14.8 - Math.sin(v * Math.PI * 0.6) * 2.2 - v * 1.4;
+    const y = 168 - row;
+    const halfSpan = 13.0 - 3.8 * Math.pow(v, 1.45);
+    const topBlend = Math.min(1, v / 0.14);
+    const sweepBackZ = -14.0 - topBlend * 1.6 - Math.sin(v * Math.PI * 0.65) * 2.2 - v * 1.2;
     const sheenBandA = Math.abs(v - 0.24) < 0.055;
     const sheenBandB = Math.abs(v - 0.62) < 0.05;
 
     for (let dx = -Math.ceil(halfSpan); dx <= Math.ceil(halfSpan); dx += 1) {
       const xr = Math.abs(dx) / Math.max(1, halfSpan);
-      // Taper slightly into a soft V-shaped silk tip near the bottom hem
-      if (v > 0.86 && xr > 1.0 - (v - 0.86) * 5.2) continue;
+      // Taper smoothly into a soft rounded V-shaped silk hem
+      if (v > 0.80 && xr > Math.max(0, 1.0 - Math.pow((v - 0.80) / 0.20, 1.35))) continue;
 
       const x = ox + dx;
-      const archZ = sweepBackZ + xr * xr * 4.4;
-      // Clear hero back/shoulders strictly
-      const safeZ = y < 145 ? Math.min(archZ, -12.2) : Math.min(archZ, -9.8);
+      const archCurve = Math.sqrt(Math.max(0, 1 - xr * xr * 0.85));
+      const archZ = sweepBackZ + (1 - archCurve) * (5.6 + topBlend * 1.6);
+      // Clear hero back/shoulders strictly while keeping curved wrap silhouette
+      const safeZ = y < 145 ? Math.min(archZ, -11.5) : Math.min(archZ, -8.5);
       const outerBoost = sheenBandA ? 0.46 : sheenBandB ? 0.34 : (xr < 0.25 ? 0.08 : -0.06);
 
       record(x, y, safeZ, strandColor(x, y, safeZ, outerBoost), 'silk');
       record(x, y, safeZ - 1, strandColor(x, y, safeZ - 1, outerBoost * 0.7), 'silk');
-      if (row % 2 === 0 || row < 12) {
-        record(x, y, safeZ + 1, ramp.underTones[(Math.floor(Math.abs(dx) / 3) & 1)], 'fabric');
-      }
+      record(x, y, safeZ + 1, ramp.underTones[(Math.floor(Math.abs(dx) / 3) & 1)], 'fabric');
     }
   }
 

@@ -113,8 +113,7 @@ class HerbTunicCompiler {
           if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
           if ((dx / (rx - thick)) ** 2 + (dz / (rz - thick)) ** 2 < 1.0) continue;
           if (y >= 143 && Math.hypot(dx, z + 2.2) < 8.4) continue;
-          if (y >= 112 && y <= 142 && Math.abs(dx) > rx - 5.6 && z >= -10 && z <= 7) continue;
-          if (y >= 138 && y <= 145 && ((x <= -15 && x >= -21) || (x >= 14 && x <= 20)) && z >= -9 && z <= 6) continue;
+          if (y >= 112 && y <= 141 && Math.abs(dx) > rx - 5.2 && z >= -10 && z <= 7) continue;
           if (y <= 96 && z > 0) continue;
 
           const bone = y < 116 ? 'spine' : 'chest';
@@ -145,50 +144,56 @@ class HerbTunicCompiler {
     for (const sgn of [-1, 1]) {
       const side = sgn < 0 ? 'L' : 'R';
       const region = `UPPER_ARM_${side}`;
-      for (let y = 145; y <= 147; y += 1) {
-        const kMax = y === 145 ? 30 : 25;
-        for (let z = -6; z <= 3; z += 1) {
-          for (let k = 14; k <= kMax; k += 1) {
-            const px = sgn < 0 ? -k : k - 1;
+      // Solid rounded shoulder cap closing the top seam completely
+      for (let y = 142; y <= 147; y += 1) {
+        const k = (y - 142) / 5;
+        const kMax = Math.round(29 - k * 6);
+        const zMin = -9 + Math.round(k * 1);
+        const zMax = 6 - Math.round(k * 1);
+        for (let z = zMin; z <= zMax; z += 1) {
+          for (let kX = 13; kX <= kMax; kX += 1) {
+            const px = sgn < 0 ? -kX : kX - 1;
             const reg = z < -1 ? 'BACK' : 'CHEST';
-            this.write(px, y, z, y === 147 ? 'silk' : 'fabric', y === 147 ? t.leaf : t.linen, 'chest', reg, 2);
+            this.write(px, y, z, y >= 146 ? 'silk' : 'fabric', y >= 146 ? t.leaf : t.linen, 'chest', reg, 2);
           }
         }
       }
-      for (let y = 123; y <= 144; y += 1) {
-        const f = (144 - y) / 21;
-        const ox = sgn < 0 ? -23.0 - f * 3.0 : 22.0 + f * 3.0;
-        const inRx = 6.4;
-        const inRz = 8.0;
-        const outRx = inRx + 1.5;
-        const outRz = inRz + 1.5;
+      // Continuous upper-arm sleeve from shoulder (y=144) down to elbow overlap (y=110)
+      for (let y = 110; y <= 144; y += 1) {
+        const f = (144 - y) / 34;
+        const ox = sgn < 0 ? -22.2 - f * 5.4 : 21.2 + f * 5.4;
+        const cz = -1.6 + f * 0.6;
+        const inRx = 6.5 - f * 0.7;
+        const inRz = 7.9 - f * 0.9;
+        const outRx = inRx + 1.8;
+        const outRz = inRz + 1.8;
         for (let dx = -10; dx <= 10; dx += 1) {
           for (let dz = -11; dz <= 11; dz += 1) {
             const qO = (dx / outRx) ** 2 + (dz / outRz) ** 2;
             const qI = (dx / inRx) ** 2 + (dz / inRz) ** 2;
             if (qO > 1.0 || qI < 1.0) continue;
             const px = Math.round(ox + dx);
-            const pz = Math.round(-1.6 + dz);
-            if (y >= 123 && y <= 144 && Math.abs(px) <= 21 && pz >= -9 && pz <= 6) continue;
-            const cuff = y <= 125;
-            this.write(px, y, pz, cuff ? 'silk' : 'fabric', cuff ? t.leaf : t.linen, `upperArm.${side}`, region, cuff ? 2 : 3);
+            const pz = Math.round(cz + dz);
+            if (y >= 115 && y <= 140 && Math.abs(px) <= 17 && pz >= -8 && pz <= 6) continue;
+            const band = y >= 123 && y <= 125;
+            this.write(px, y, pz, band ? 'silk' : 'fabric', band ? t.leaf : t.linen, `upperArm.${side}`, region, band ? 2 : 3);
           }
         }
       }
-      // Fitted forearm linen cuffs matching herb-dyed tunic palette
+      // Continuous forearm sleeve overlapping elbow (y=96..112) down to leaf-trimmed wrist cuff
       const fRegion = `FOREARM_${side}`;
-      for (let y = 96; y <= 109; y += 1) {
-        const f = (109 - y) / 13;
-        const fx = sgn < 0 ? (-27.8 - f * 1.4) : (26.8 + f * 1.4);
-        const fz = -0.2 + f * 2.0;
-        const frx = 6.4;
-        const frz = 7.4;
-        for (let dx = -8; dx <= 8; dx += 1) {
-          for (let dz = -9; dz <= 9; dz += 1) {
+      for (let y = 96; y <= 112; y += 1) {
+        const f = (112 - y) / 16;
+        const fx = sgn < 0 ? (-27.4 - f * 1.8) : (26.4 + f * 1.8);
+        const fz = -0.8 + f * 2.4;
+        const frx = 6.9 - f * 0.7;
+        const frz = 7.8 - f * 0.7;
+        for (let dx = -9; dx <= 9; dx += 1) {
+          for (let dz = -10; dz <= 10; dz += 1) {
             const o = (dx / frx) ** 2 + (dz / frz) ** 2;
-            const i = (dx / (frx - 1.3)) ** 2 + (dz / (frz - 1.3)) ** 2;
+            const i = (dx / (frx - 1.6)) ** 2 + (dz / (frz - 1.6)) ** 2;
             if (o > 1.0 || i < 1.0) continue;
-            const trim = y <= 98 || y >= 108;
+            const trim = y <= 98 || y >= 110;
             this.write(Math.round(fx + dx), y, Math.round(fz + dz), trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, `forearm.${side}`, fRegion, 2);
           }
         }
@@ -198,15 +203,24 @@ class HerbTunicCompiler {
 
   compileRearTailAndSatchel() {
     const t = this.pal.tones;
-    // Flared draped back leaf-apron tail angled clear behind hips/thighs
-    for (let y = 80; y <= 96; y += 1) {
-      const drop = (96 - y) / 16;
-      const halfW = 13 + drop * 4.5;
-      const zBack = Math.round(-13 - drop * 3.5);
-      for (let x = Math.round(-0.5 - halfW); x <= Math.round(-0.5 + halfW); x += 1) {
-        for (let dz = 0; dz < 2; dz += 1) {
-          const trim = y <= 82 || Math.abs(x + 0.5) >= halfW - 1.5;
-          this.write(x, y, zBack - dz, trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, 'spine', 'ABDOMEN', 2);
+    // Short contoured rear leaf-hem hugging the waist without stiff protrusion
+    for (let y = 91; y <= 96; y += 1) {
+      const drop = (96 - y) / 5;
+      const rx = 20.4 + drop * 0.4;
+      const rz = 13.6 + drop * 0.35;
+      const cz = -1.0;
+      const halfAngle = 1.25 - drop * 0.28;
+      for (let z = Math.floor(cz - rz - 2); z <= -1; z += 1) {
+        for (let x = -22; x <= 21; x += 1) {
+          const dx = x + 0.5;
+          const dz = z - cz;
+          const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const qI = (dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2;
+          if (qO > 1.0 || qI < 1.0) continue;
+          const ang = Math.atan2(dx, -dz);
+          if (Math.abs(ang) > halfAngle) continue;
+          const trim = y <= 92 || Math.abs(ang) >= halfAngle - 0.14;
+          this.write(x, y, z, trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, 'spine', 'ABDOMEN', 2);
         }
       }
     }

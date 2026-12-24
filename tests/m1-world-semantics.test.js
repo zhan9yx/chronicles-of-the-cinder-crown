@@ -257,11 +257,11 @@ test('supports explicit reasoned per-ID allowlist (default empty)', () => {
   assert.equal(res.allowlisted[0].ruleId, 'SEM_WATER_FEATURE_ROLE');
 });
 
-test('scans all 2,934 live entries and passes strict zero-error semantics gate', () => {
+test('scans all 3,067 live entries and passes strict zero-error semantics gate', () => {
   const { report } = auditWorldSemantics({ pool, registry, strict: false });
-  assert.equal(report.totalScanned, 2934);
-  assert.equal(report.poolCount, 2934);
-  assert.equal(report.registryCount, 2934);
+  assert.equal(report.totalScanned, 3067);
+  assert.equal(report.poolCount, 3067);
+  assert.equal(report.registryCount, 3067);
   assert.equal(report.errorCount, 0, 'Expected live catalog to have zero semantic errors after remediation');
   assert.equal(report.violations.length, 0);
   const strictRes = auditWorldSemantics({ pool, registry, strict: true });

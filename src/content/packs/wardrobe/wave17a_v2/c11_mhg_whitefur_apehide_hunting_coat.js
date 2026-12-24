@@ -131,37 +131,49 @@ function createCoatSectionBuilder(bank) {
   const noise = (x, y, z) => (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 100 / 100;
 
   function buildTorsoShell() {
-    for (let y = 86; y <= 144; y += 1) {
+    for (let y = 93; y <= 144; y += 1) {
       const [xMin, xMax, zMin, zMax] = TORSO_RINGS[y];
+      const cx = (xMin + xMax) * 0.5;
+      const cz = (zMin + zMax) * 0.5;
+      const rxBase = (xMax - xMin) * 0.5;
+      const rzBase = (zMax - zMin) * 0.5;
+      const flare = y < 96 ? (96 - y) * 0.16 : 0;
+      const chestSwell = (y >= 116 && y <= 140) ? Math.sin(((y - 116) / 24) * Math.PI) * 0.9 : 0;
+      const rxOut = rxBase + 0.6 + flare + chestSwell * 0.5;
+      const rzOut = rzBase + 0.6 + flare * 0.5 + chestSwell * 0.7;
+      const rxIn = Math.max(2, rxOut - 1.7);
+      const rzIn = Math.max(2, rzOut - 1.7);
+
       const bone = y <= 115 ? 'spine' : 'chest';
       const isBelt = y >= 97 && y <= 102;
-      const isHem = y <= 89;
+      const isHem = y <= 94;
 
-      // Perimeter ring around each y slice with >= 1cm shell outside body envelope
-      for (let x = xMin; x <= xMax; x += 1) {
-        for (let z = zMin; z <= zMax; z += 1) {
-          const onOuter = x === xMin || x === xMax || z === zMin || z === zMax;
-          if (!onOuter) continue;
+      for (let x = Math.floor(cx - rxOut - 1); x <= Math.ceil(cx + rxOut + 1); x += 1) {
+        for (let z = Math.floor(cz - rzOut - 1); z <= Math.ceil(cz + rzOut + 1); z += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const qO = (Math.abs(dx) / rxOut) ** 2.4 + (Math.abs(dz) / rzOut) ** 2.4;
+          const qI = (Math.abs(dx) / rxIn) ** 2.4 + (Math.abs(dz) / rzIn) ** 2.4;
+          if (qO > 1.0 || qI < 1.0) continue;
 
-          // Keep open armholes on chest sides so upperArm.L/R & shoulder.L/R articulate with 0 clipping
-          if (y >= 122 && y <= 144 && (x <= xMin + 2 || x >= xMax - 2) && z >= -10 && z <= 6) continue;
+          // Keep open armholes on chest sides so upperArm.L/R & shoulder.L/R articulate cleanly
+          if (y >= 122 && y <= 144 && Math.abs(dx) >= rxBase - 2.0 && z >= -9 && z <= 5) continue;
           // Open V-collar front at top of chest (visible crimson lining on rim)
           const collarGap = y >= 136 ? Math.round((y - 135) * 0.85) : 0;
-          if (z === zMax && y >= 136 && Math.abs(x) <= collarGap) continue;
-          // Split climbing coat front-open tails on pelvis so thighs swing freely in step pose
-          if (y <= 92 && z >= 4) continue;
-          if (y <= 94 && Math.abs(z) <= 2 && (x === xMin || x === xMax)) continue;
+          if (dz > 3 && y >= 136 && Math.abs(dx) <= collarGap) continue;
           // Keep top front collar strictly outside chest upper taper
-          if (y >= 143 && z >= -8 && z <= 5 && x >= -16 && x <= 15) continue;
+          if (y >= 143 && z >= -8 && z <= 5 && Math.abs(dx) <= 15.5) continue;
 
           const region = bone === 'chest' ? (z < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
           const n = noise(x, y, z);
 
           // Crossed crimson harness straps over chest
-          const onStrap = y >= 116 && y <= 138 && z === zMax && (Math.abs((y - 127) - x * 0.72) <= 1.2 || Math.abs((y - 127) + x * 0.72) <= 1.2);
-          const onCollarRim = z === zMax && y >= 136 && Math.abs(x) === collarGap + 1;
-          const onBeltBuckle = isBelt && z === zMax && Math.abs(x) <= 2 && y >= 98 && y <= 101;
-          const onBand = !isBelt && !isHem && y % 9 === 0 && z < zMax - 1;
+          const isFront = dz > 3;
+          const onStrap = y >= 116 && y <= 138 && isFront && (Math.abs((y - 127) - dx * 0.72) <= 1.2 || Math.abs((y - 127) + dx * 0.72) <= 1.2);
+          const onCollarRim = isFront && y >= 136 && Math.abs(Math.abs(dx) - (collarGap + 1)) <= 1.1;
+          const onBeltBuckle = isBelt && isFront && Math.abs(dx) <= 2.4 && y >= 98 && y <= 101;
+          const onBand = !isBelt && !isHem && y % 9 === 0 && !isFront;
+          const onBackSeam = dz < -3 && Math.abs(dx) <= 1.1 && y >= 103 && y <= 142;
 
           let mat = 'fur';
           let col = n > 0.58 ? bank.furHi : n > 0.25 ? bank.furMid : bank.furLo;
@@ -171,10 +183,7 @@ function createCoatSectionBuilder(bank) {
           } else if (isBelt || onStrap || onCollarRim) {
             mat = 'fabric';
             col = n > 0.6 ? bank.crimHi : n > 0.25 ? bank.crimMid : bank.crimLo;
-          } else if (isHem) {
-            mat = 'fur';
-            col = n > 0.5 ? bank.slateHi : bank.slateLo;
-          } else if (onBand) {
+          } else if (isHem || onBand || onBackSeam) {
             mat = 'fur';
             col = n > 0.5 ? bank.slateHi : bank.slateLo;
           }
@@ -183,55 +192,52 @@ function createCoatSectionBuilder(bank) {
       }
     }
 
-    // Standing fur-lined open collar arching behind neck (y=145..148, open at front, 0 chest clipping)
-    for (let y = 145; y <= 148; y += 1) {
-      const rX = 11;
-      const rZ = 8;
-      for (let a = -70; a <= 70; a += 7) {
+    // Standing fur-lined open collar arching smoothly behind neck (y=144..148)
+    for (let y = 144; y <= 148; y += 1) {
+      const rX = 11.5;
+      const rZ = 8.8;
+      for (let a = -78; a <= 78; a += 5) {
         const rad = (a * Math.PI) / 180;
         const px = Math.round(Math.sin(rad) * rX);
         const pz = Math.round(-2 - Math.cos(rad) * rZ);
-        if (pz > -9) continue;
+        if (pz > -8) continue;
         const n = noise(px, y, pz);
         addVox(px, y, pz, 'chest', 'BACK', y === 148 ? 'fabric' : 'fur', y === 148 ? bank.crimMid : (n > 0.5 ? bank.furHi : bank.furMid));
+        addVox(px, y, pz - 1, 'chest', 'BACK', 'fur', n > 0.5 ? bank.furMid : bank.furLo);
       }
-    }
-    // Bridge collar base down to back chest shell at y=144 z=-10..-11
-    for (let x = -8; x <= 7; x += 1) {
-      addVox(x, 144, -10, 'chest', 'BACK', 'fur', bank.furMid);
-      addVox(x, 145, -10, 'chest', 'BACK', 'fur', bank.furHi);
     }
   }
 
   function buildShoulderCaps() {
-    // Pale ivory glaze ape-bone shoulder caps perched atop shoulder crest (clear of body envelope)
+    // Pale ivory glaze ape-bone shoulder caps anchored flush onto rounded shoulder crests
     for (const side of [-1, 1]) {
       const bone = side < 0 ? 'shoulder.L' : 'shoulder.R';
       const region = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-      const xCenter = side < 0 ? -19 : 18;
-      for (let y = 144; y <= 147; y += 1) {
-        for (let dx = -3; dx <= 3; dx += 1) {
-          for (let dz = -5; dz <= 2; dz += 1) {
-            const px = xCenter + dx;
-            const pz = -3 + dz;
-            if (y <= 144 && Math.abs(px) <= 20 && pz >= -8 && pz <= 4) continue;
-            if (y <= 144 && Math.abs(px) <= 16 && pz >= -9 && pz <= 6) continue;
-            if (px === -21 && y === 144 && pz === -2) continue;
-            const dist = (dx / 3.4) ** 2 + ((y - 145) / 2.6) ** 2 + ((pz + 3) / 4.8) ** 2;
-            if (dist > 1.0) continue;
+      const xCenter = side < 0 ? -19.5 : 18.5;
+      for (let y = 139; y <= 146; y += 1) {
+        const f = (y - 139) / 7;
+        for (let dx = -5; dx <= 5; dx += 1) {
+          for (let dz = -7; dz <= 4; dz += 1) {
+            const px = Math.round(xCenter + dx);
+            const pz = Math.round(-2 + dz);
+            const dist = (dx / (5.6 - f * 1.4)) ** 2 + ((y - 142) / 4.4) ** 2 + ((dz + 0.5) / (6.8 - f * 1.2)) ** 2;
+            if (dist > 1.0 || dist < 0.52) continue;
+            if (y < 143 && side < 0 && px > -17) continue;
+            if (y < 143 && side > 0 && px < 16) continue;
             const n = noise(px, y, pz);
-            const isRim = y === 144 || Math.abs(dx) === 3;
+            const isRim = y === 139 || y === 146 || dist >= 0.88;
             addVox(px, y, pz, bone, region, isRim ? 'brass' : 'glaze', isRim ? bank.brassLo : (n > 0.5 ? bank.ivoryHi : bank.ivoryLo));
           }
         }
       }
-      // Clean rear strap bridge from shoulder cap back down to chest upper back
-      const xBridge = side < 0 ? -17 : 16;
-      for (let z = -10; z <= -7; z += 1) {
-        addVox(xBridge, 144, z, 'chest', 'BACK', 'fur', bank.furLo);
-      }
-      for (let x = side < 0 ? -17 : 12; x <= (side < 0 ? -13 : 16); x += 1) {
-        addVox(x, 144, -10, 'chest', 'BACK', 'fur', bank.furLo);
+      // Solid shoulder yoke bridge anchoring cap into chest collar/back
+      for (let x = 12; x <= 20; x += 1) {
+        const px = side < 0 ? -x - 1 : x;
+        for (let z = -9; z <= 2; z += 1) {
+          if (Math.abs(z + 3.5) > 5.2) continue;
+          addVox(px, 144, z, 'chest', z < -1 ? 'BACK' : 'CHEST', 'fur', bank.furLo);
+          addVox(px, 143, z, 'chest', z < -1 ? 'BACK' : 'CHEST', 'fur', bank.slateLo);
+        }
       }
     }
   }
@@ -243,70 +249,53 @@ function createCoatSectionBuilder(bank) {
     const faBone = isLeft ? 'forearm.L' : 'forearm.R';
     const faReg = isLeft ? 'FOREARM_L' : 'FOREARM_R';
 
-    // Continuous 1cm upper arm sleeve cuff shell (y=114..139, extra outer clearance for raise pose)
-    for (let y = 114; y <= 139; y += 1) {
-      const f = (y - 114) / 25;
-      const lx0 = Math.round(-33 + f * 4);
-      const lx1 = Math.round(-21 + f * 3);
-      const z0 = -9;
-      const z1 = Math.round(4 + f * 2);
-      const x0 = isLeft ? lx0 : -lx1 - 1;
-      const x1 = isLeft ? lx1 : -lx0 - 1;
-      for (let x = x0; x <= x1; x += 1) {
-        for (let z = z0; z <= z1; z += 1) {
-          const onShell = x === x0 || x === x1 || z === z0 || z === z1;
-          if (!onShell) continue;
-          // Open inner armpit face so arm clears chest in neutral and raise poses
-          if (isLeft ? x >= -22 : x <= 21) continue;
-          // Extra clearance from upperArm outer swell
-          if (isLeft && x > -27 && y >= 133 && y <= 139 && z >= -8 && z <= 4) continue;
-          if (!isLeft && x < 26 && y >= 133 && y <= 139 && z >= -8 && z <= 4) continue;
-          const n = noise(x, y, z);
-          const isTrim = y <= 116 || y >= 137;
-          addVox(x, y, z, uaBone, uaReg, isTrim ? 'fabric' : 'fur', isTrim ? bank.crimMid : (n > 0.5 ? bank.furHi : bank.furMid));
-        }
-      }
-    }
+    // Continuous rounded anatomical sleeve from shoulder (y=141) smoothly through elbow (y=110..115) to wrist cuff (y=96)
+    for (let y = 96; y <= 141; y += 1) {
+      const total = (141 - y) / 45;
+      const sx = isLeft ? (-24.5 - total * 5.2) : (23.5 + total * 5.2);
+      const sz = y >= 115 ? -2.0 : (-2.0 + ((115 - y) / 19) * 3.8);
+      const rxO = 8.4 - total * 1.4;
+      const rzO = 8.6 - total * 1.3;
+      const rxI = Math.max(2.0, rxO - 1.7);
+      const rzI = Math.max(2.0, rzO - 1.7);
+      const isForearm = y <= 112;
+      const isCuff = y <= 109;
+      const isBrassBand = y === 109 || y === 138;
+      const isFurEdge = y === 107 || y === 108 || y === 110 || y === 111;
+      const bone = isForearm ? faBone : uaBone;
+      const reg = isForearm ? faReg : uaReg;
 
-    // Continuous 1cm forearm crimson bracer cuff shell (y=96..109)
-    for (let y = 96; y <= 109; y += 1) {
-      const f = (y - 96) / 13;
-      const lx0 = -35;
-      const lx1 = Math.round(-25 + f * 3);
-      const z0 = Math.round(-2 - f * 5);
-      const z1 = 7;
-      const x0 = isLeft ? lx0 : -lx1 - 1;
-      const x1 = isLeft ? lx1 : -lx0 - 1;
-      for (let x = x0; x <= x1; x += 1) {
-        for (let z = z0; z <= z1; z += 1) {
-          const onShell = x === x0 || x === x1 || z === z0 || z === z1;
-          if (!onShell) continue;
-          if (y === 109 && (x === x0 || x === x1)) {
-            addVox(x, y, z, faBone, faReg, 'brass', bank.brassHi);
+      for (let x = Math.floor(sx - rxO - 1); x <= Math.ceil(sx + rxO + 1); x += 1) {
+        if (y >= 122 && isLeft && x > -21) continue;
+        if (y >= 122 && !isLeft && x < 20) continue;
+        for (let z = Math.floor(sz - rzO - 1); z <= Math.ceil(sz + rzO + 1); z += 1) {
+          const dx = x - sx;
+          const dz = z - sz;
+          const dO = (Math.abs(dx) / rxO) ** 2.3 + (Math.abs(dz) / rzO) ** 2.3;
+          const dI = (Math.abs(dx) / rxI) ** 2.3 + (Math.abs(dz) / rzI) ** 2.3;
+          if (dO > 1.0 || dI < 1.0) continue;
+          const n = noise(x, y, z);
+          if (isBrassBand) {
+            addVox(x, y, z, bone, reg, 'brass', bank.brassHi);
+          } else if (isCuff && !isFurEdge) {
+            addVox(x, y, z, bone, reg, 'fabric', n > 0.5 ? bank.crimHi : bank.crimMid);
+          } else if (isFurEdge || y >= 136 || y <= 116 && y >= 113) {
+            addVox(x, y, z, bone, reg, 'fur', n > 0.5 ? bank.slateHi : bank.furLo);
           } else {
-            const n = noise(x, y, z);
-            const isFurEdge = y >= 107;
-            addVox(x, y, z, faBone, faReg, isFurEdge ? 'fur' : 'fabric', isFurEdge ? bank.furLo : (n > 0.5 ? bank.crimHi : bank.crimMid));
+            addVox(x, y, z, bone, reg, 'fur', n > 0.5 ? bank.furHi : bank.furMid);
           }
         }
       }
     }
-
-    // Outer-arm bridge seam between upperArm bottom and forearm top
-    const outerX = isLeft ? -34 : 33;
-    for (let y = 109; y <= 114; y += 1) {
-      addVox(outerX, y, -1, y >= 112 ? uaBone : faBone, y >= 112 ? uaReg : faReg, 'fabric', bank.crimLo);
+    // Front/back armhole gusset closing sleeve into torso chest wall
+    for (let y = 132; y <= 141; y += 1) {
+      for (let x = 16; x <= 21; x += 1) {
+        const px = isLeft ? -x - 1 : x;
+        for (const z of [-9, -8, 4, 5]) {
+          addVox(px, y, z, uaBone, uaReg, 'fur', bank.furLo);
+        }
+      }
     }
-    // Rear shoulder ridge bridge connecting upperArm sleeve up to shoulder cap (stays at z=-8 clear of arm)
-    const ridgeX = isLeft ? -22 : 21;
-    for (let y = 139; y <= 144; y += 1) {
-      addVox(ridgeX, y, -8, y >= 143 ? (isLeft ? 'shoulder.L' : 'shoulder.R') : uaBone, uaReg, 'fur', bank.slateHi);
-    }
-    // Rear shoulder bridge connecting upperArm back shell to chest back edge (clear of upperArm.R step swing)
-    for (let x = isLeft ? -22 : 19; x <= (isLeft ? -20 : 21); x += 1) {
-      addVox(x, 128, -10, uaBone, uaReg, 'fur', bank.furLo);
-    }
-    addVox(isLeft ? -22 : 21, 128, -9, uaBone, uaReg, 'fur', bank.furLo);
   }
 
   return {

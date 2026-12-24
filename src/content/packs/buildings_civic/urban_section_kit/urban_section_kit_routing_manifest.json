@@ -1,0 +1,610 @@
+{
+  "schemaVersion": 1,
+  "packId": "urban_section_kit",
+  "waveId": "BLD-URBAN-SECTION-32",
+  "taskId": "bld_urban_section_32",
+  "baseMainSha": "073ddc2c",
+  "voxelSizeMeters": 0.05,
+  "outputDirectory": "src/content/packs/buildings_civic/urban_section_kit/",
+  "totalCount": 32,
+  "entries": [
+    {
+      "id": "u_sec_curb_corner_90_basalt",
+      "nameZh": "玄武岩直角路沿转角",
+      "subGroup": "curb_step",
+      "footprintM": [
+        1.5,
+        0.35,
+        1.5
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "inner_city",
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_corner_90_basalt.js",
+      "contactSheet": "contact_sheets/u_sec_curb_corner_90_basalt.png"
+    },
+    {
+      "id": "u_sec_curb_corner_radius_limestone",
+      "nameZh": "石灰岩弧形路沿转角",
+      "subGroup": "curb_step",
+      "footprintM": [
+        2,
+        0.35,
+        2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "inner_city",
+        "plaza",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_corner_radius_limestone.js",
+      "contactSheet": "contact_sheets/u_sec_curb_corner_radius_limestone.png"
+    },
+    {
+      "id": "u_sec_curb_drop_ramp_wagon",
+      "nameZh": "马车降坡石砌路沿坡道",
+      "subGroup": "curb_step",
+      "footprintM": [
+        2.4,
+        0.35,
+        1.4
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "artisan",
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_drop_ramp_wagon.js",
+      "contactSheet": "contact_sheets/u_sec_curb_drop_ramp_wagon.png"
+    },
+    {
+      "id": "u_sec_curb_step_double_civic",
+      "nameZh": "双级市政雕花人行道石阶",
+      "subGroup": "curb_step",
+      "footprintM": [
+        2.4,
+        0.45,
+        1.4
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "high_city",
+        "inner_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_step_double_civic.js",
+      "contactSheet": "contact_sheets/u_sec_curb_step_double_civic.png"
+    },
+    {
+      "id": "u_sec_curb_bollard_iron_pair",
+      "nameZh": "铸铁链环路沿护柱双联",
+      "subGroup": "curb_step",
+      "footprintM": [
+        1.6,
+        0.95,
+        0.5
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "plaza",
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_bollard_iron_pair.js",
+      "contactSheet": "contact_sheets/u_sec_curb_bollard_iron_pair.png"
+    },
+    {
+      "id": "u_sec_curb_guardstone_corner",
+      "nameZh": "防撞斜切青石转角护角石",
+      "subGroup": "curb_step",
+      "footprintM": [
+        0.8,
+        0.75,
+        0.8
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "artisan",
+        "residential"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_curb_guardstone_corner.js",
+      "contactSheet": "contact_sheets/u_sec_curb_guardstone_corner.png"
+    },
+    {
+      "id": "u_sec_gutter_grate_cast_iron_straight",
+      "nameZh": "直段铸铁排水明沟格栅",
+      "subGroup": "drainage",
+      "footprintM": [
+        2,
+        0.25,
+        0.6
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "inner_city",
+        "market"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_gutter_grate_cast_iron_straight.js",
+      "contactSheet": "contact_sheets/u_sec_gutter_grate_cast_iron_straight.png"
+    },
+    {
+      "id": "u_sec_gutter_grate_corner_basin",
+      "nameZh": "转角雨水集水井铸铁箅",
+      "subGroup": "drainage",
+      "footprintM": [
+        1,
+        0.35,
+        1
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "plaza",
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_gutter_grate_corner_basin.js",
+      "contactSheet": "contact_sheets/u_sec_gutter_grate_corner_basin.png"
+    },
+    {
+      "id": "u_sec_drain_catch_cover_brass",
+      "nameZh": "铜嵌石框街口暗渠井盖",
+      "subGroup": "drainage",
+      "footprintM": [
+        1,
+        0.2,
+        1
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "inner_city",
+        "plaza",
+        "high_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_drain_catch_cover_brass.js",
+      "contactSheet": "contact_sheets/u_sec_drain_catch_cover_brass.png"
+    },
+    {
+      "id": "u_sec_drain_culvert_arch_headwall",
+      "nameZh": "石拱排水暗涵出水口挡墙",
+      "subGroup": "drainage",
+      "footprintM": [
+        2.2,
+        1.35,
+        1.2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "harbor",
+        "artisan",
+        "canal"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_drain_culvert_arch_headwall.js",
+      "contactSheet": "contact_sheets/u_sec_drain_culvert_arch_headwall.png"
+    },
+    {
+      "id": "u_sec_channel_stone_trough_dry",
+      "nameZh": "干式凿槽条石排雨浅渠",
+      "subGroup": "drainage",
+      "footprintM": [
+        2.4,
+        0.25,
+        0.8
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "residential",
+        "market",
+        "village"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_channel_stone_trough_dry.js",
+      "contactSheet": "contact_sheets/u_sec_channel_stone_trough_dry.png"
+    },
+    {
+      "id": "u_sec_manhole_ornate_city_seal",
+      "nameZh": "城徽浮雕重型铸铁窨井盖",
+      "subGroup": "drainage",
+      "footprintM": [
+        1.2,
+        0.2,
+        1.2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "inner_city",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_manhole_ornate_city_seal.js",
+      "contactSheet": "contact_sheets/u_sec_manhole_ornate_city_seal.png"
+    },
+    {
+      "id": "u_sec_treepit_iron_grille_square",
+      "nameZh": "方形雕花铸铁行道树池箅",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        1.8,
+        0.25,
+        1.8
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "inner_city",
+        "plaza"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_treepit_iron_grille_square.js",
+      "contactSheet": "contact_sheets/u_sec_treepit_iron_grille_square.png"
+    },
+    {
+      "id": "u_sec_treepit_raised_granite_collar",
+      "nameZh": "花岗岩抬高砌边行道树池",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        2,
+        0.5,
+        2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "high_city",
+        "inner_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_treepit_raised_granite_collar.js",
+      "contactSheet": "contact_sheets/u_sec_treepit_raised_granite_collar.png"
+    },
+    {
+      "id": "u_sec_planter_low_ashlar_hedgebox",
+      "nameZh": "方石矮墙街边修剪灌木花池",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        2.8,
+        0.95,
+        1.1
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "inner_city",
+        "high_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_planter_low_ashlar_hedgebox.js",
+      "contactSheet": "contact_sheets/u_sec_planter_low_ashlar_hedgebox.png"
+    },
+    {
+      "id": "u_sec_greenbelt_edging_timber_peg",
+      "nameZh": "防腐木桩卵石绿化带镶边",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        2.4,
+        0.4,
+        0.7
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "residential",
+        "village",
+        "post_road"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_greenbelt_edging_timber_peg.js",
+      "contactSheet": "contact_sheets/u_sec_greenbelt_edging_timber_peg.png"
+    },
+    {
+      "id": "u_sec_verge_moss_cobble_transition",
+      "nameZh": "青苔鹅卵石路肩草地过渡带",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        2.4,
+        0.3,
+        1.2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "residential",
+        "village",
+        "post_road"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_verge_moss_cobble_transition.js",
+      "contactSheet": "contact_sheets/u_sec_verge_moss_cobble_transition.png"
+    },
+    {
+      "id": "u_sec_plaza_flowerbed_octagon_kerb",
+      "nameZh": "八角石缘广场中心低矮花坛",
+      "subGroup": "greenbelt",
+      "footprintM": [
+        2.8,
+        0.75,
+        2.8
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "inner_city",
+        "high_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_plaza_flowerbed_octagon_kerb.js",
+      "contactSheet": "contact_sheets/u_sec_plaza_flowerbed_octagon_kerb.png"
+    },
+    {
+      "id": "u_sec_harbor_mooring_bollard_heavy",
+      "nameZh": "港口重型铸铁系缆蘑菇桩",
+      "subGroup": "harbor",
+      "footprintM": [
+        1,
+        0.95,
+        1
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_mooring_bollard_heavy.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_mooring_bollard_heavy.png"
+    },
+    {
+      "id": "u_sec_harbor_iron_cleat_ring_block",
+      "nameZh": "码头玄武岩嵌铁环系船墩",
+      "subGroup": "harbor",
+      "footprintM": [
+        1.2,
+        0.65,
+        1.2
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor",
+        "canal"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_iron_cleat_ring_block.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_iron_cleat_ring_block.png"
+    },
+    {
+      "id": "u_sec_harbor_timber_fender_pile",
+      "nameZh": "包铁橡木防撞护岸排桩",
+      "subGroup": "harbor",
+      "footprintM": [
+        1.8,
+        1.8,
+        0.75
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_timber_fender_pile.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_timber_fender_pile.png"
+    },
+    {
+      "id": "u_sec_harbor_quay_ladder_recessed",
+      "nameZh": "码头石壁内嵌铁梯登岸口",
+      "subGroup": "harbor",
+      "footprintM": [
+        1.4,
+        2.2,
+        0.9
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor",
+        "canal"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_quay_ladder_recessed.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_quay_ladder_recessed.png"
+    },
+    {
+      "id": "u_sec_harbor_stone_slipway_apron",
+      "nameZh": "防滑刻槽港口斜坡下水石台",
+      "subGroup": "harbor",
+      "footprintM": [
+        3,
+        0.85,
+        2.4
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_stone_slipway_apron.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_stone_slipway_apron.png"
+    },
+    {
+      "id": "u_sec_harbor_rope_coil_winch_post",
+      "nameZh": "港岸盘缆木绞盘与铁链立柱",
+      "subGroup": "harbor",
+      "footprintM": [
+        1.5,
+        1.25,
+        1.3
+      ],
+      "worldRole": "harbor_prop",
+      "zones": [
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_harbor_rope_coil_winch_post.js",
+      "contactSheet": "contact_sheets/u_sec_harbor_rope_coil_winch_post.png"
+    },
+    {
+      "id": "u_sec_road_edge_milestone_kerb",
+      "nameZh": "石砌路肩刻字里碑护墩",
+      "subGroup": "road_transition",
+      "footprintM": [
+        1.2,
+        1.15,
+        0.9
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "post_road",
+        "village",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_road_edge_milestone_kerb.js",
+      "contactSheet": "contact_sheets/u_sec_road_edge_milestone_kerb.png"
+    },
+    {
+      "id": "u_sec_road_crosswalk_granite_strip",
+      "nameZh": "浅色花岗岩条石过街斑马带",
+      "subGroup": "road_transition",
+      "footprintM": [
+        3.2,
+        0.2,
+        1.6
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "plaza",
+        "inner_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_road_crosswalk_granite_strip.js",
+      "contactSheet": "contact_sheets/u_sec_road_crosswalk_granite_strip.png"
+    },
+    {
+      "id": "u_sec_arcade_plinth_gutter_apron",
+      "nameZh": "拱廊柱础与排水石槽衔接台",
+      "subGroup": "road_transition",
+      "footprintM": [
+        2.4,
+        0.55,
+        1.4
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "plaza",
+        "inner_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_arcade_plinth_gutter_apron.js",
+      "contactSheet": "contact_sheets/u_sec_arcade_plinth_gutter_apron.png"
+    },
+    {
+      "id": "u_sec_alley_threshold_step_drain",
+      "nameZh": "窄巷入口石门槛与横截水沟",
+      "subGroup": "road_transition",
+      "footprintM": [
+        2.2,
+        0.4,
+        1.2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "residential",
+        "artisan",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_alley_threshold_step_drain.js",
+      "contactSheet": "contact_sheets/u_sec_alley_threshold_step_drain.png"
+    },
+    {
+      "id": "u_sec_market_awning_anchor_socket",
+      "nameZh": "集市石座铸铁遮阳篷地锚墩",
+      "subGroup": "road_transition",
+      "footprintM": [
+        0.85,
+        0.55,
+        0.85
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "market",
+        "plaza",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_market_awning_anchor_socket.js",
+      "contactSheet": "contact_sheets/u_sec_market_awning_anchor_socket.png"
+    },
+    {
+      "id": "u_sec_wagon_wheel_rub_guard_iron",
+      "nameZh": "拱门转角防轮毂刮擦铁护蹄",
+      "subGroup": "road_transition",
+      "footprintM": [
+        0.9,
+        0.85,
+        0.9
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "commercial",
+        "artisan",
+        "harbor"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_wagon_wheel_rub_guard_iron.js",
+      "contactSheet": "contact_sheets/u_sec_wagon_wheel_rub_guard_iron.png"
+    },
+    {
+      "id": "u_sec_street_notice_plinth_stone",
+      "nameZh": "石基带檐街区指路告示矮碑",
+      "subGroup": "road_transition",
+      "footprintM": [
+        1.4,
+        1.75,
+        0.9
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "plaza",
+        "market",
+        "commercial"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_street_notice_plinth_stone.js",
+      "contactSheet": "contact_sheets/u_sec_street_notice_plinth_stone.png"
+    },
+    {
+      "id": "u_sec_canal_parapet_endcap_lantern",
+      "nameZh": "运河石栏收口墩与铁艺矮灯座",
+      "subGroup": "road_transition",
+      "footprintM": [
+        1.2,
+        1.65,
+        1.2
+      ],
+      "worldRole": "street_prop",
+      "zones": [
+        "canal",
+        "harbor",
+        "inner_city"
+      ],
+      "voxelSizeMeters": 0.05,
+      "modulePath": "src/content/packs/buildings_civic/urban_section_kit/u_sec_canal_parapet_endcap_lantern.js",
+      "contactSheet": "contact_sheets/u_sec_canal_parapet_endcap_lantern.png"
+    }
+  ]
+}

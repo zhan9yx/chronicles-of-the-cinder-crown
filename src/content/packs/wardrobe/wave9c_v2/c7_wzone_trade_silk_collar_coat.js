@@ -94,28 +94,6 @@ function buildCoatParts(options) {
     voxelDict.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Rear waist peplum band joined seamlessly to coat torso (y=93..97)
-  for (let y = 93; y <= 97; y += 1) {
-    const drop = (97 - y) / 29;
-    const width = 18.0 - drop * 1.5;
-    const zBack = -12.6 - drop * 5.0;
-    const zThick = 2;
-    for (let x = Math.floor(-width); x <= Math.ceil(width); x += 1) {
-      const dx = x + 0.5;
-      // Open swallowtail center vent on lower back
-      if (y < 86 && Math.abs(dx) < (86 - y) * 0.28 + 1.0) continue;
-      // Tapered outer curve toward swallowtail tips
-      if (y < 76 && Math.abs(dx) > width - (76 - y) * 0.55) continue;
-      for (let dz = 0; dz < zThick; dz += 1) {
-        const z = Math.round(zBack - dz);
-        const isTrim = y <= 70 || Math.abs(Math.abs(dx) - width) <= 1.2;
-        const isVentTrim = y < 86 && Math.abs(Math.abs(dx) - ((86 - y) * 0.28 + 1.0)) <= 1.1;
-        const col = (isTrim || isVentTrim) ? weaveTone(x, y, z, sw.ivory) : weaveTone(x, y, z, sw.plum);
-        record(x, y, z, col, (isTrim || isVentTrim) ? 'silk' : 'fabric', 'pelvis', 'PELVIS');
-      }
-    }
-  }
-
   // Main coat torso (y=93..148)
   for (let y = 93; y <= 148; y += 1) {
     const isShoulder = y >= 141;
@@ -212,28 +190,31 @@ function buildCoatParts(options) {
     const uaReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const faReg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
 
-    // Shoulder arch above shoulder.L/R
-    const xA = sgn < 0 ? -26 : 14;
-    const xB = sgn < 0 ? -15 : 25;
-    for (let y = 145; y <= 146; y += 1) {
-      for (let z = -9; z <= 6; z += 1) {
-        if (Math.abs(z + 1.5) > 7.2) continue;
-        for (let x = xA; x <= xB; x += 1) {
-          record(x, y, z, weaveTone(x, y, z, sw.plum), 'fabric', shBone, uaReg);
+    // Rounded sculpted shoulder cap dome bridging upper coat torso (y=146) continuously into sleeve top (y=139)
+    for (let y = 139; y <= 146; y += 1) {
+      const f = (146 - y) / 7;
+      const sx = sgn < 0 ? (-18.6 - f * 4.4) : (17.6 + f * 4.4);
+      const sz = -1.5;
+      const rx = 7.0 + Math.sin(f * Math.PI * 0.5) * 1.4;
+      const rz = 8.4 + Math.sin(f * Math.PI * 0.5) * 1.2;
+      const isTopCap = y >= 144;
+      for (let z = Math.floor(sz - rz - 1); z <= Math.ceil(sz + rz + 1); z += 1) {
+        for (let x = Math.floor(sx - rx - 1); x <= Math.ceil(sx + rx + 1); x += 1) {
+          if (sgn < 0 ? x > -14 : x < 13) continue;
+          const dx = x - sx;
+          const dz = z - sz;
+          const o = sNorm(dx, dz, rx, rz, 2.5);
+          if (o > 1.0) continue;
+          const i = sNorm(dx, dz, Math.max(1.5, rx - 1.8), Math.max(1.5, rz - 1.8), 2.5);
+          if (!isTopCap && i < 1.0) continue;
+          record(x, y, z, weaveTone(x, y, z, sw.plum), 'fabric', y >= 143 ? shBone : uaBone, uaReg);
         }
       }
     }
-    const fx = sgn < 0 ? -26 : 25;
-    for (let y = 141; y <= 145; y += 1) {
-      for (let z = -8; z <= 5; z += 1) {
-        if (Math.abs(z + 1.5) > 6.5) continue;
-        record(fx, y, z, weaveTone(fx, y, z, sw.plum), 'fabric', uaBone, uaReg);
-      }
-    }
 
-    // Sleeve tube descending from upperArm into forearm cuff (y=97..140)
-    for (let y = 97; y <= 140; y += 1) {
-      const t = (140 - y) / 43;
+    // Sleeve tube descending from upperArm into forearm cuff (y=97..141)
+    for (let y = 97; y <= 141; y += 1) {
+      const t = (141 - y) / 44;
       const cxL = -22.8 - t * 8.0;
       const cx = sgn < 0 ? cxL : (-1 - cxL);
       const cz = y >= 112 ? (-1.5 - t * 0.8) : (-2.0 + (112 - y) * 0.30);
@@ -246,12 +227,12 @@ function buildCoatParts(options) {
 
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          if (sgn < 0 && x > -23 && y >= 115) continue;
-          if (sgn > 0 && x < 22 && y >= 115) continue;
+          if (sgn < 0 && x > -17 && y >= 118) continue;
+          if (sgn > 0 && x < 16 && y >= 118) continue;
           const dx = x - cx;
           const dz = z - cz;
           const o = sNorm(dx, dz, rx, rz, 2.8);
-          const i = sNorm(dx, dz, rx - 1.5, rz - 1.5, 2.8);
+          const i = sNorm(dx, dz, rx - 1.8, rz - 1.8, 2.8);
           if (o > 1.0 || i < 1.0) continue;
           if (isBraid) {
             record(x, y, z, weaveTone(x, y, z, sw.brass), 'brass', bone, reg);
@@ -297,9 +278,7 @@ function buildCoatParts(options) {
       }
       return [...byBone.entries()].map(([bone, voxels]) => ({
         bone,
-        voxels: bone === 'upperArm.R'
-          ? voxels.filter((v) => !(v.x === 25 && v.y >= 141 && v.y <= 145 && v.z >= -4 && v.z <= 1))
-          : voxels,
+        voxels,
       })).filter((p) => p.voxels.length > 0);
     })(),
   };

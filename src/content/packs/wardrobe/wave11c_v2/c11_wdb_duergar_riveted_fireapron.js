@@ -80,7 +80,6 @@ function smithApronVoxels(pal) {
   };
   const taken = new Set();
   const emit = (x, y, z, color, material, bone, region) => {
-    if (bone === 'pelvis' && y <= 92 && z >= 9 && x >= 6 && x <= 13) return;
     const k = `${x},${y},${z}`;
     if (taken.has(k)) return;
     taken.add(k);
@@ -93,8 +92,8 @@ function smithApronVoxels(pal) {
 
   // Heavy double-buckled forged belt around pelvis (wider L3 offset): y=89..100
   for (let y = 89; y <= 100; y += 1) {
-    const rx = 20.6;
-    const rz = y <= 91 ? 14.2 : 13.4;
+    const rx = 21.0;
+    const rz = y <= 91 ? 14.4 : 13.8;
     for (let z = -17; z <= 17; z += 1) {
       for (let x = -23; x <= 22; x += 1) {
         const dx = x - ox;
@@ -102,7 +101,6 @@ function smithApronVoxels(pal) {
         const oE = (dx / rx) ** 2 + (dz / rz) ** 2;
         const iE = (dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2;
         if (oE > 1.0 || iE < 1.0) continue;
-        if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 11 : 8) && y <= 98) continue;
 
         const isBuckle = y >= 92 && y <= 98 && dz > 9.5 && Math.abs(dx) <= 4.2;
         const isStrapRim = y === 90 || y === 99;
@@ -135,22 +133,15 @@ function smithApronVoxels(pal) {
         const inE = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
         if (outE > 1.0 || inE < 1.0) continue;
 
-        // Wide rectangular side vents for heavy forge boots
-        if (y <= 78 && Math.abs(dz) < 4.4 && Math.abs(dx) > 13.0) continue;
-        // Back panel ends higher at y=50 with rear center vent
-        if (dz < 0 && y < 50) continue;
-        if (dz < -8 && y < 68 && Math.abs(dx) < 3.6) continue;
-        // Split cleanly at center seam below y=85
-        if (y <= 85 && Math.abs(dx) < 0.7 && dz < 7.0 && dz > -7.0) continue;
-        // Shin-level front plate flaps only
+        // Back and side panels terminate cleanly at reinforced hem y=50; no wide vertical slit gaps
+        if (dz <= 4.0 && y < 50) continue;
+        // Shin-level front armored guard plate flaps only (y=38..49)
         if (isShin && dz <= 4.0) continue;
 
-        // Clearance from HeroBody
+        // Shin clearance from HeroBody calves
         if (isShin) {
           if (x >= -17 && x <= -7 && z >= -9 && z <= 6) continue;
           if (x >= 6 && x <= 16 && z >= -9 && z <= 6) continue;
-        } else {
-          if (x >= -18 && x <= 17 && z >= -10 && z <= 9) continue;
         }
 
         const left = x <= -1;

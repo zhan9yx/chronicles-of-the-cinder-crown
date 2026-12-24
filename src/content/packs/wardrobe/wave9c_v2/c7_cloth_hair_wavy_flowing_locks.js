@@ -103,8 +103,6 @@ function synthesizeWavyHair(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 135 || iy > 192) return;
-    // Carve clean openings for feline ears
-    if (iy >= 173 && iy <= 188 && iz >= -5 && iz <= 2 && ((ix >= -14 && ix <= -7) || (ix >= 5 && ix <= 13))) return;
     const bone = 'head';
     const region = 'HEAD';
     cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
@@ -133,7 +131,6 @@ function synthesizeWavyHair(opts) {
         if ((dx / 11.4) ** 2 + (dy / 13.7) ** 2 + (dz / 13.9) ** 2 < 1.0) continue;
         if (y >= 175 && y <= 181 && (dx / 12.1) ** 2 + (dy / 14.1) ** 2 + (dz / 14.1) ** 2 < 1.0) continue;
         if (y >= 175 && y <= 181 && z >= 10 && Math.abs(dx) <= 8.0) continue;
-        if (z === -13 && y >= 165 && y <= 178 && Math.abs(dx) <= 9.5) continue;
 
         const ripple = Math.sin(dx * 0.42 + dz * 0.30) * (pressed ? 0.25 : 0.9);
         const rx = 14.4 + ripple * 0.55;
@@ -174,7 +171,7 @@ function synthesizeWavyHair(opts) {
     const baseOffX = anchors[i];
     const phase = i * 0.85;
     const dropLen = 36 + (i % 3) * 4.5 + (baseOffX < 0 ? 3.5 : 0);
-    const totalSteps = 44;
+    const totalSteps = 72;
 
     for (let step = 0; step <= totalSteps; step += 1) {
       const u = step / totalSteps;
@@ -182,7 +179,7 @@ function synthesizeWavyHair(opts) {
       const baseZ = -15.4 + (Math.abs(baseOffX) / 13.0) * 3.6;
       const swayZ = baseZ - u * 2.2 + Math.cos(u * Math.PI * 3.4 + phase) * 1.45;
       const wy = 164.0 - u * dropLen;
-      const rad = Math.max(1.05, 2.55 * (1.0 - Math.pow(u, 2.0) * 0.56));
+      const rad = Math.max(1.25, 2.65 * (1.0 - Math.pow(u, 2.0) * 0.52));
 
       for (let dx = -3; dx <= 3; dx += 1) {
         for (let dz = -3; dz <= 3; dz += 1) {

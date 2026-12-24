@@ -103,7 +103,6 @@ function assembleBlouseVoxels(palette) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (bone === 'spine' && iy <= 93 && iz >= 3 && Math.abs(ix) >= 5) return;
     if (bone === 'chest' && iy === 140 && iz <= -8 && Math.abs(ix) >= 16) return;
     const canonRegion = (bone === 'chest' && region.startsWith('UPPER_ARM')) ? (iz >= -1 ? 'CHEST' : 'BACK') : region;
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonRegion });
@@ -117,8 +116,8 @@ function assembleBlouseVoxels(palette) {
   const cx = -0.5;
   const cz = -1.0;
 
-  // Peplum blouse torso shell (y=89..143)
-  for (let y = 89; y <= 143; y++) {
+  // Peplum blouse torso shell (y=94..143)
+  for (let y = 94; y <= 143; y++) {
     const [inRx, inRz] = sampleInner(y);
     const isPelvis = y <= 98;
     const isSpine = y >= 99 && y <= 115;
@@ -142,8 +141,6 @@ function assembleBlouseVoxels(palette) {
         // Wide peasant scooped neckline opening
         if (y >= 136 && z > cz + 1 && dx < 7.8) continue;
         if (y >= 140 && dx < 7.5 && z > -8 && z < 4) continue;
-        // Scalloped peplum bottom edge
-        if (y === 89 && (Math.abs(x) % 5 === 2)) continue;
         // Clear shoulder/armhole opening for clean arm raise & step
         if (y >= 118 && y <= 141 && dx > 16.5 && dz < 10.6) continue;
         if (y >= 141 && dx > 14.5) continue;
@@ -156,7 +153,7 @@ function assembleBlouseVoxels(palette) {
         const isEyelet = onLaceCol && (y === 101 || y === 105 || y === 109 || y === 113) && Math.abs(dx - 2.0) <= 0.7;
         const isCrossLace = onLaceCol && dx < 1.8 && ((y + Math.round(dx)) % 4 === 0);
         const isWheatEmb = (y === 117 || y === 118 || (y >= 132 && y <= 134 && z > cz + 3)) && (Math.abs(x) % 3 !== 1);
-        const isHemTrim = y <= 92;
+        const isHemTrim = y <= 96;
 
         if (isEyelet) {
           put(x, y, z, shadeHex(brassBase, jit >> 1), 'brass', bone, region);
@@ -174,101 +171,91 @@ function assembleBlouseVoxels(palette) {
     }
   }
 
-  // Puffed peasant short sleeves (y=120..138) cleanly wrapped around upperArm.L/R
+  // Continuous sculpted puffed peasant sleeves connected from shoulder seam to wrist cuffs
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-
-    // Shoulder bridge strictly above chest/shoulder bones (26-connected to sleeve top)
-    for (let y = 146; y <= 147; y++) {
-      for (let z = -4; z <= 2; z++) {
-        for (let bx = 11; bx <= 23; bx++) {
-          const x = side < 0 ? -bx : bx - 1;
-          if (y === 146 && bx <= 21) continue;
-          const jit = blockJitter(x, y, z, 3);
-          put(x, y, z, shadeHex(y >= 147 ? wheatBase : linenBase, jit), y >= 147 ? 'silk' : 'fabric', 'chest', region);
-        }
-      }
-    }
-    // Inner front strap welding bridge y=147 solidly down to blouse torso rim
-    for (let y = 142; y <= 146; y++) {
-      for (let z = 6; z <= 8; z++) {
-        if (y === 142 && z === 6) continue;
-        for (let bx = 12; bx <= 14; bx++) {
-          const x = side < 0 ? -bx : bx - 1;
-          const jit = blockJitter(x, y, z, 3);
-          put(x, y, z, shadeHex(linenBase, jit), 'fabric', 'chest', region);
-        }
-      }
-    }
-    // Outer drop along front edge of shoulder (z=6) strictly clear of upperArm
-    for (let y = 137; y <= 146; y++) {
-      for (let z = 6; z <= 7; z++) {
-        for (let bx = 22; bx <= 23; bx++) {
-          const x = side < 0 ? -bx : bx - 1;
-          const jit = blockJitter(x, y, z, 3);
-          put(x, y, z, shadeHex(linenBase, jit), 'fabric', 'chest', region);
-        }
-      }
-    }
-    // Small horizontal tie from chest bridge y=146 down to front drop
-    for (let z = 2; z <= 8; z++) {
-      for (let bx = 12; bx <= 23; bx++) {
-        if (bx > 14 && bx < 22) continue;
-        const x = side < 0 ? -bx : bx - 1;
-        const jit = blockJitter(x, 146, z, 3);
-        put(x, 146, z, shadeHex(linenBase, jit), 'fabric', 'chest', region);
-      }
-    }
-
-    for (let y = 120; y <= 139; y++) {
-      const f = (139 - y) / 19;
-      const sx = side < 0 ? -23.0 - f * 3.8 : 22.0 + f * 3.8;
-      const sz = -2.0;
-      const puff = Math.sin(f * Math.PI) * 2.0;
-      const isCuff = y <= 123;
-      const rIn = 7.8;
-      const rOut = isCuff ? 9.4 : 9.8 + puff;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x++) {
-        for (let z = -12; z <= 11; z++) {
-          const d = Math.hypot(x - sx, z - sz);
-          if (d > rOut || d < rIn) continue;
-          if (side < 0 && x > -22) continue;
-          if (side > 0 && x < 21) continue;
-          const jit = blockJitter(x, y, z, 2);
-          const gather = !isCuff && (Math.abs(z) % 3 === 0) ? -7 : 0;
-          put(
-            x, y, z,
-            shadeHex(isCuff ? wheatBase : linenBase, jit + gather),
-            isCuff ? 'silk' : 'fabric',
-            bone,
-            region,
-          );
-        }
-      }
-    }
-
-    // Rolled linen wrist cuffs with wheat-gold trim on forearm.L/R for outer_top contract
     const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
     const faReg = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
-    for (let y = 104; y <= 111; y++) {
-      const f = (111 - y) / 7;
-      const fxC = side < 0 ? (-27.8 - f * 2.2) : (26.8 + f * 2.2);
-      const fzC = -1.2 + f * 2.4;
-      const rx = 6.9;
-      const rz = 7.3;
-      for (let a = 0; a < 44; a++) {
-        const ang = (a / 44) * Math.PI * 2;
-        const px = Math.round(fxC + Math.cos(ang) * rx);
-        const pz = Math.round(fzC + Math.sin(ang) * rz);
-        const isTrim = y === 104 || y === 111;
-        put(
-          px, y, pz,
-          shadeHex(isTrim ? wheatBase : linenBase, blockJitter(px, y, pz, 2)),
-          isTrim ? 'silk' : 'fabric',
-          faBone,
-          faReg,
-        );
+
+    // Rounded linen shoulder yoke bridging torso neckline/shoulder directly into top of puffed sleeve (y=138..144)
+    for (let bx = 10; bx <= 24; bx += 1) {
+      const f = (bx - 10) / 14;
+      const yTop = Math.round(143.5 - f * 3.0 + Math.sin(f * Math.PI) * 1.2);
+      const yBot = yTop - 3;
+      const x = side < 0 ? -bx : bx - 1;
+      for (let z = -8; z <= 6; z += 1) {
+        const zFade = Math.abs(z + 1);
+        if (zFade > 6.8 - f * 0.4) continue;
+        for (let y = yBot; y <= yTop; y += 1) {
+          const jit = blockJitter(x, y, z, 3);
+          const isTrim = bx <= 12 && y === yTop;
+          put(x, y, z, shadeHex(isTrim ? wheatBase : linenBase, jit), isTrim ? 'silk' : 'fabric', 'chest', region);
+        }
+      }
+    }
+    // Front/back armhole seam gussets anchoring puffed sleeve flush to torso shell
+    for (let y = 132; y <= 142; y += 1) {
+      for (let bx = 15; bx <= 21; bx += 1) {
+        const x = side < 0 ? -bx : bx - 1;
+        for (const z of [-9, -8, 6, 7]) {
+          put(x, y, z, shadeHex(linenBase, blockJitter(x, y, z, 3)), 'fabric', 'chest', region);
+        }
+      }
+    }
+
+    // Continuous puffed upper sleeve (y=120..141) tapering through forearm sleeve (y=112..119) into wrist cuff (y=104..111)
+    for (let y = 104; y <= 141; y += 1) {
+      const isUpper = y >= 120;
+      const isCuff = y <= 111;
+      let sx;
+      let sz;
+      let rIn;
+      let rOut;
+
+      if (isUpper) {
+        const f = (141 - y) / 21;
+        sx = side < 0 ? (-22.6 - f * 4.0) : (21.6 + f * 4.0);
+        sz = -2.0 + f * 0.3;
+        const puff = Math.sin(f * Math.PI) * 2.4;
+        rIn = 7.6;
+        rOut = (y <= 122 ? 9.4 : 9.8) + puff;
+      } else if (!isCuff) {
+        // Tapered mid-sleeve/elbow transition (y=112..119)
+        const f = (120 - y) / 8;
+        sx = side < 0 ? (-26.6 - f * 1.4) : (25.6 + f * 1.4);
+        sz = -1.7 + f * 0.6;
+        rIn = 7.6 - f * 0.8;
+        rOut = 9.4 - f * 1.0;
+      } else {
+        // Rolled linen wrist cuff with wheat-gold trim (y=104..111)
+        const f = (111 - y) / 7;
+        sx = side < 0 ? (-28.0 - f * 2.0) : (27.0 + f * 2.0);
+        sz = -1.1 + f * 2.2;
+        rIn = 6.7;
+        rOut = 8.4;
+      }
+
+      const targetBone = isUpper ? bone : faBone;
+      const targetReg = isUpper ? region : faReg;
+
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
+        if (y >= 126 && side < 0 && x > -20) continue;
+        if (y >= 126 && side > 0 && x < 19) continue;
+        for (let z = Math.floor(sz - rOut - 1); z <= Math.ceil(sz + rOut + 1); z += 1) {
+          const d = Math.hypot(x - sx, z - sz);
+          if (d > rOut || d < rIn) continue;
+          const jit = blockJitter(x, y, z, 2);
+          const isWheatBand = y === 104 || y === 111 || y === 120 || y === 121;
+          const gather = isUpper && !isWheatBand && (Math.abs(z) % 3 === 0) ? -7 : 0;
+          put(
+            x, y, z,
+            shadeHex(isWheatBand ? wheatBase : linenBase, jit + gather),
+            isWheatBand ? 'silk' : 'fabric',
+            targetBone,
+            targetReg,
+          );
+        }
       }
     }
   }

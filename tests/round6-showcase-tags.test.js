@@ -40,13 +40,13 @@ test('semantic sources project equipment and wardrobe without granting review', 
   assert.equal(prefillWorldTags({ ...item, tags: ['flower'] }).world.role, 'flower');
 });
 
-test('gallery joins all live asset IDs to the exact world sidecar and retains pending roles', () => {
+test('gallery joins all live asset IDs to the exact world sidecar with zero pending reviews', () => {
   const { entries } = readJson('godot/data/full_catalog_registry.json');
   const audit = auditGalleryWorldTags(entries.map(entry => entry.id), canonicalTags);
   assert.equal(audit.total, entries.length);
   assert.equal(audit.reviewed, official.entries.filter(row => row.reviewStatus === 'reviewed').length);
   assert.equal(audit.pending + audit.reviewed, audit.total);
-  assert.ok(audit.pending > 0);
+  assert.equal(audit.pending, 0);
   assert.ok(audit.withRole > 0);
   for (const row of official.entries) {
     const tags = canonicalTags.get(row.assetId);

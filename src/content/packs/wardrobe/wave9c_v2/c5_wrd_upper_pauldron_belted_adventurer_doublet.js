@@ -83,21 +83,25 @@ function computeDoubletColors(dyePalette) {
   };
 }
 
-// Per-Y envelope bounds strictly outside HeroBody torso with >= 1cm armor clearance
+// Per-Y interpolated rounded envelope bounds strictly outside HeroBody torso with >= 1cm armor clearance
 function armorBounds(y) {
-  if (y >= 146) return [-12, 11, -9, 6];
-  if (y >= 143) return [-17, 16, -11, 8];
-  if (y >= 139) return [-18, 17, -12, 10];
-  if (y >= 134) return [-19, 18, -12, 11];
-  if (y >= 123) return [-20, 19, -12, 11];
-  if (y >= 116) return [-19, 18, -12, 10];
-  if (y >= 113) return [-17, 16, -11, 9];
-  if (y >= 108) return [-16, 15, -11, 9];
-  if (y >= 99) return [-16, 15, -10, 8];
-  if (y <= 89) return [-18, 17, -11, 12];
-  if (y <= 90) return [-18, 17, -11, 11];
-  if (y <= 92) return [-18, 17, -11, 10];
-  return [-18, 17, -11, 9];
+  if (y >= 145) return [-12.0, 11.0, -9.0, 6.0];
+  if (y >= 142) {
+    const f = (145 - y) / 3;
+    return [-12.0 - f * 5.2, 11.0 + f * 5.2, -9.0 - f * 2.2, 6.0 + f * 2.8];
+  }
+  if (y >= 134) {
+    const f = (142 - y) / 8;
+    return [-17.2 - f * 2.6, 16.2 + f * 2.6, -11.2 - f * 1.2, 8.8 + f * 2.2];
+  }
+  if (y >= 122) return [-19.8, 18.8, -12.4, 11.2];
+  if (y >= 108) {
+    const f = (122 - y) / 14;
+    return [-19.8 + f * 3.4, 18.8 - f * 3.4, -12.4 + f * 1.4, 11.2 - f * 2.0];
+  }
+  if (y >= 100) return [-16.4, 15.4, -11.0, 9.2];
+  const f = (100 - y) / 8;
+  return [-16.4 - f * 2.2, 15.4 + f * 2.2, -11.0 - f * 0.8, 9.2 + f * 2.0];
 }
 
 function buildDoubletVoxels(c) {
@@ -113,12 +117,18 @@ function buildDoubletVoxels(c) {
     const [x0, x1, z0, z1] = armorBounds(y);
     const cx = (x0 + x1) * 0.5;
     const cz = (z0 + z1) * 0.5;
-    for (let z = z0; z <= z1; z += 1) {
-      for (let x = x0; x <= x1; x += 1) {
-        const onPerimeter = x === x0 || x === x1 || z === z0 || z === z1;
-        if (!onPerimeter) continue;
-        if ((x === x0 || x === x1) && (z === z0 || z === z1)) continue;
-        shaderFn(x, y, z, x - cx, z - cz, bone, regionFn(z - cz));
+    const rx = (x1 - x0) * 0.5;
+    const rz = (z1 - z0) * 0.5;
+    const p = 2.3;
+    const wall = 1.65;
+    for (let z = Math.floor(z0 - 1); z <= Math.ceil(z1 + 1); z += 1) {
+      for (let x = Math.floor(x0 - 1); x <= Math.ceil(x1 + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const qo = (Math.abs(dx) / rx) ** p + (Math.abs(dz) / rz) ** p;
+        const qi = (Math.abs(dx) / Math.max(1.5, rx - wall)) ** p + (Math.abs(dz) / Math.max(1.5, rz - wall)) ** p;
+        if (qo > 1.0 || qi < 1.0) continue;
+        shaderFn(x, y, z, dx, dz, bone, regionFn(dz));
       }
     }
   };
@@ -191,33 +201,33 @@ function buildDoubletVoxels(c) {
     });
   }
 
-  // Arms: LEFT gets articulated 3-lame forged steel pauldron; RIGHT gets quilted fabric cap
+  // Arms: LEFT gets articulated rounded 3-lame forged steel pauldron; RIGHT gets quilted fabric dome
   for (const side of ['L', 'R']) {
     const isLeft = side === 'L';
+    const sgn = isLeft ? -1 : 1;
     const shBone = `shoulder.${side}`;
     const uaBone = `upperArm.${side}`;
     const faBone = `forearm.${side}`;
     const uaReg = `UPPER_ARM_${side}`;
     const faReg = `FOREARM_${side}`;
 
-    // Watertight shoulder dome (y=140..145); lower ring moves with upperArm to prevent raise clipping
-    for (let y = 140; y <= 145; y += 1) {
-      const xMin = isLeft ? -27 : 17;
-      const xMax = isLeft ? -18 : 26;
-      const zMin = -9;
-      const zMax = 6;
-      const domeBone = y >= 144 ? shBone : uaBone;
-      for (let z = zMin; z <= zMax; z += 1) {
-        for (let x = xMin; x <= xMax; x += 1) {
-          const onShell = x === xMin || x === xMax || z === zMin || z === zMax || y === 145;
-          if (!onShell) continue;
-          if (isLeft && x === xMax && y < 145) continue;
-          if (!isLeft && x === xMin && y < 145) continue;
-          if (!isLeft && x <= 20 && y <= 143 && z === 6) continue;
-          if (!isLeft && x >= 26 && y === 144 && z >= -4 && z <= 2) continue;
+    // Closed rounded shoulder dome (y=138..145) bridging cleanly into gorget collar seam
+    for (let y = 138; y <= 145; y += 1) {
+      const f = (145 - y) / 7;
+      const sx = -0.5 + sgn * (14.5 + f * 7.2);
+      const sz = -1.6;
+      const rx = 5.4 + f * (isLeft ? 2.8 : 2.3);
+      const rz = 7.2 + f * (isLeft ? 1.8 : 1.3);
+      const domeBone = y >= 142 ? shBone : uaBone;
+      for (let z = Math.floor(sz - rz - 1); z <= Math.ceil(sz + rz + 1); z += 1) {
+        for (let x = Math.floor(sx - rx - 1); x <= Math.ceil(sx + rx + 1); x += 1) {
+          const d = ((x - sx) / rx) ** 2 + ((z - sz) / rz) ** 2;
+          if (d > 1.0) continue;
+          if (y < 144 && d < 0.56) continue;
+          if (Math.abs(x + 0.5) < 12.2 && z >= -7 && z <= 5 && y < 144) continue;
           if (isLeft) {
-            const isRim = y === 145 || y === 140;
-            const isRivet = y === 142 && ((z + 8) % 4 === 0);
+            const isRim = y === 145 || y === 138;
+            const isRivet = y === 141 && ((z + 8) % 4 === 0);
             plot(x, y, z, isRivet ? c.brass : (isRim ? c.steelHi : c.steel), isRivet ? 'brass' : 'forged_metal', domeBone, uaReg);
           } else {
             plot(x, y, z, y === 145 ? c.strap : c.cuirass, 'fabric', domeBone, uaReg);
@@ -226,31 +236,27 @@ function buildDoubletVoxels(c) {
       }
     }
 
-    // Watertight upper arm sleeve (y=112..139) with steel pauldron lames on LEFT
-    for (let y = 112; y <= 139; y += 1) {
-      const f = Math.max(0, Math.min(1, (139 - y) / 27));
+    // Continuous tapered upper arm sleeve (y=112..140) with rounded steel pauldron lames on LEFT
+    for (let y = 112; y <= 140; y += 1) {
+      const f = (140 - y) / 28;
       const isLame = isLeft && y >= 129 && y <= 139;
       const isStrap = !isLeft && y >= 123 && y <= 125;
-      const xPad = isLame || isStrap ? 1 : 0;
-      const zMin = -9 - (isLame ? 1 : 0);
-      const zMax = (y >= 123 ? 5 : 4) + (isLame ? 1 : 0);
-      const xMin = isLeft ? (-28 - Math.round(f * 5) - xPad) : (18 + Math.round(f * 5));
-      const xMax = isLeft ? (-19 - Math.round(f * 5)) : (27 + Math.round(f * 5) + xPad);
-
-      for (let z = zMin; z <= zMax; z += 1) {
-        for (let x = xMin; x <= xMax; x += 1) {
-          if (x !== xMin && x !== xMax && z !== zMin && z !== zMax) continue;
-          if (y >= 112 && isLeft && x === xMax && z > zMin && z < zMax) continue;
-          if (y >= 112 && !isLeft && x === xMin && z > zMin && z < zMax) continue;
-          if (!isLeft && y >= 138 && x <= 21 && z >= 5) continue;
-          if (!isLeft && y === 112 && z >= 4) continue;
-
-          if (isLame && (x === xMin || z === zMin || z === zMax)) {
+      const pad = isLame ? 0.9 : (isStrap ? 0.5 : 0);
+      const sx = -0.5 + sgn * (21.5 + f * 5.2);
+      const sz = -1.6 - Math.sin(f * Math.PI) * 0.8;
+      const rx = 7.1 - f * 0.7 + pad;
+      const rz = 8.0 - f * 1.0 + pad;
+      for (let z = Math.floor(sz - rz - 1); z <= Math.ceil(sz + rz + 1); z += 1) {
+        for (let x = Math.floor(sx - rx - 1); x <= Math.ceil(sx + rx + 1); x += 1) {
+          const d = ((x - sx) / rx) ** 2 + ((z - sz) / rz) ** 2;
+          if (d > 1.0 || d < 0.62) continue;
+          if (Math.abs(x + 0.5) < 16.5 && z >= -8 && z <= 6) continue;
+          if (isLame && (x - sx) * sgn > -1.5) {
             const lameSeam = y === 134 || y === 129;
             const rivet = lameSeam && (Math.abs(z + 1) === 3);
             plot(x, y, z, rivet ? c.brass : (lameSeam ? c.steelDk : c.steel), rivet ? 'brass' : 'forged_metal', uaBone, uaReg);
           } else if (isStrap) {
-            plot(x, y, z, (z === -2 || z === 2) ? c.brass : c.strap, (z === -2 || z === 2) ? 'brass' : 'fabric', uaBone, uaReg);
+            plot(x, y, z, (Math.abs(z + 1) === 3) ? c.brass : c.strap, (Math.abs(z + 1) === 3) ? 'brass' : 'fabric', uaBone, uaReg);
           } else {
             plot(x, y, z, (y % 4 === 0) ? c.quiltDk : c.quilt, 'fabric', uaBone, uaReg);
           }
@@ -258,16 +264,18 @@ function buildDoubletVoxels(c) {
       }
     }
 
-    // Watertight reinforced forearm bracers (y=96..111)
-    for (let y = 96; y <= 111; y += 1) {
-      const xMin = isLeft ? -35 : 21;
-      const xMax = isLeft ? -22 : 34;
-      const zMin = -8;
-      const zMax = 7;
+    // Snug rounded reinforced forearm bracers (y=96..112) replacing oversized block cuffs
+    for (let y = 96; y <= 112; y += 1) {
+      const f = (112 - y) / 16;
+      const fx = -0.5 + sgn * (26.7 + f * 2.2);
+      const fz = -1.6 + f * 4.0;
+      const rx = 5.9 - f * 0.5;
+      const rz = 6.5 - f * 0.5;
       const isBand = y === 97 || y === 103 || y === 110;
-      for (let z = zMin; z <= zMax; z += 1) {
-        for (let x = xMin; x <= xMax; x += 1) {
-          if (x !== xMin && x !== xMax && z !== zMin && z !== zMax) continue;
+      for (let z = Math.floor(fz - rz - 1); z <= Math.ceil(fz + rz + 1); z += 1) {
+        for (let x = Math.floor(fx - rx - 1); x <= Math.ceil(fx + rx + 1); x += 1) {
+          const d = ((x - fx) / rx) ** 2 + ((z - fz) / rz) ** 2;
+          if (d > 1.0 || d < 0.58) continue;
           const isRivet = isBand && ((z + x) % 4 === 0);
           plot(x, y, z, isRivet ? c.brass : (isBand ? c.steel : c.strap), isRivet ? 'brass' : (isBand ? 'iron' : 'fabric'), faBone, faReg);
         }

@@ -166,35 +166,42 @@ function buildBrocadeWearable(pal) {
     }
   }
 
-  // Twin asymmetric swallowtail brocade ribbon tails (thigh.L & thigh.R)
+  // Twin asymmetric swallowtail brocade ribbon tails (pelvis, anchored flush into sash rim)
   const tails = [
     { x0: -9, x1: -4, yMin: 69, bone: 'pelvis', region: 'PELVIS', notch: true },
     { x0: 3, x1: 8, yMin: 73, bone: 'pelvis', region: 'PELVIS', notch: true },
   ];
   for (const tl of tails) {
     const mid = (tl.x0 + tl.x1) / 2;
-    for (let y = tl.yMin; y <= 90; y += 1) {
+    for (let y = tl.yMin; y <= 92; y += 1) {
       const b = 'pelvis';
       const r = 'PELVIS';
-      const flare = y < 88 ? Math.ceil((88 - y) * 0.55) : 0;
-      const zFront = Math.min(24, (y < 86 ? 12 : 11) + flare);
+      const drop = Math.max(0, 90 - y);
+      const flare = Math.round(drop * 0.28);
+      const zFront = Math.min(18, 12 + flare);
+      const zBack = zFront - 1;
       for (let x = tl.x0; x <= tl.x1; x += 1) {
-        // Swallowtail V-notch cutout at the bottom
-        if (tl.notch && y <= tl.yMin + 2 && Math.abs(x - mid) < 0.8 + (tl.yMin + 2 - y) * 0.4) continue;
+        // Swallowtail V-notch cutout at the bottom tip
+        if (tl.notch && y <= tl.yMin + 2 && Math.abs(x - mid) < 0.75 + (tl.yMin + 2 - y) * 0.38) continue;
         const isEdge = x === tl.x0 || x === tl.x1;
         const isTip = y <= tl.yMin + 3;
         const isLattice = ((Math.abs(x) + y) % 4 === 0);
         if (isTip && y === tl.yMin) {
           record(x, y, zFront, c.goldBright, 'brass', b, r);
+          record(x, y, zBack, c.goldDark, 'brass', b, r);
         } else if (isEdge) {
           record(x, y, zFront, c.goldMain, 'silk', b, r);
+          record(x, y, zBack, c.goldDark, 'silk', b, r);
         } else if (isLattice) {
           record(x, y, zFront, c.goldDark, 'silk', b, r);
+          record(x, y, zBack, c.lining, 'fabric', b, r);
         } else {
           record(x, y, zFront, brocadeBlockTone(x, y, zFront, c.plumDeep, c.plumMain, c.plumBright), 'silk', b, r);
+          record(x, y, zBack, c.lining, 'fabric', b, r);
         }
-        if (y >= 88) {
-          record(x, y, zFront - 1, c.lining, 'fabric', b, r);
+        // Keep step transition vertically continuous when zFront steps forward
+        if (y < 90 && flare !== Math.round(Math.max(0, 90 - (y + 1)) * 0.28)) {
+          record(x, y + 1, zFront, isEdge ? c.goldMain : c.plumDeep, 'silk', b, r);
         }
       }
     }
@@ -235,7 +242,7 @@ function buildBrocadeWearable(pal) {
     mountSlot: 'belt',
     layer: 3,
     occludesBodyRegions: [],
-    wearableParts: _d2FilterSeamParts(wearableParts),
+    wearableParts,
   };
 }
 

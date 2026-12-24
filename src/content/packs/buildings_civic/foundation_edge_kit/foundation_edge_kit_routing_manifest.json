@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "waveId": "BLD-FOUNDATION-EDGE-36",
+  "taskId": "bld_foundation_edge_36",
+  "voxelSizeMeters": 0.05,
+  "backAlignedZ": 0,
+  "flushBackFace": true,
+  "dryShell": true,
+  "totalCount": 36,
+  "items": [
+    {
+      "id": "fnd_edge_downspout_stone_splashblock",
+      "nameZh": "墙脚铜落水管与青石散水盘",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_downspout_stone_splashblock.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_basement_grate_lightwell",
+      "nameZh": "半地下室采光铁栅井口",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_basement_grate_lightwell.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_plinth_weathered_moss_skirt",
+      "nameZh": "湿润青苔石砌墙基护脚段",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_plinth_weathered_moss_skirt.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_stone_buttress_footing_corner",
+      "nameZh": "转角斜撑扶壁墙脚石座",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_stone_buttress_footing_corner.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_coal_chute_iron_hatch",
+      "nameZh": "墙基铸铁卸煤口斜盖门",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_coal_chute_iron_hatch.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_cellar_bulkhead_oak_doors",
+      "nameZh": "外凸斜开橡木地窖双扇门",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_cellar_bulkhead_oak_doors.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_rain_barrel_slate_stand",
+      "nameZh": "墙角石垫铁箍储雨橡木桶",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_rain_barrel_slate_stand.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_cobble_skirt_sloped_grade",
+      "nameZh": "坡地建筑石基斜接碎石裙边",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_cobble_skirt_sloped_grade.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_vent_grille_masonry_skirt",
+      "nameZh": "地基石砌铸铁通风窗段",
+      "subGroup": "wall_drain",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_vent_grille_masonry_skirt.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_rubble_brick_weed_corner",
+      "nameZh": "墙角碎砖瓦砾与丛生野草",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_rubble_brick_weed_corner.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_ivy_root_stone_base",
+      "nameZh": "爬墙常春藤根系与苔石基",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_ivy_root_stone_base.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_damp_fern_curb_tuft",
+      "nameZh": "阴湿墙脚蕨草与青苔簇",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_damp_fern_curb_tuft.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_broken_flagstone_gravel_spill",
+      "nameZh": "破损条石与碎砾散落过渡",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_broken_flagstone_gravel_spill.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_wildflower_wall_crevice_strip",
+      "nameZh": "墙缝野花与耐旱草丛带",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_wildflower_wall_crevice_strip.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_ash_cinder_hearth_dump",
+      "nameZh": "工坊墙外灰烬渣石堆砌角",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_ash_cinder_hearth_dump.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_fallen_leaf_gutter_drift",
+      "nameZh": "路沿墙根枯叶与苔石积堆",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_fallen_leaf_gutter_drift.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_salt_crust_harbor_plinth",
+      "nameZh": "港口盐渍藤壶石砌墙基",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_salt_crust_harbor_plinth.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_stepped_boulder_foundation_shim",
+      "nameZh": "荒野木石屋基块石垫脚组",
+      "subGroup": "weathering",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_stepped_boulder_foundation_shim.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_stacked_firewood_eave_rack",
+      "nameZh": "屋檐下码放劈柴木架",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_stacked_firewood_eave_rack.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_timber_planks_leaning_wall",
+      "nameZh": "靠墙斜放锯切橡木板材堆",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_timber_planks_leaning_wall.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_rope_bound_crates_pallet",
+      "nameZh": "木托盘绳捆货箱墙边堆垛",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_rope_bound_crates_pallet.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+      "nameZh": "铁匠铺墙外废铁料与矿渣槽",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_blacksmith_slag_iron_scrap_bin.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_tanner_bark_sack_stack",
+      "nameZh": "鞣革坊墙角树皮麻袋垛",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_tanner_bark_sack_stack.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_mason_cut_ashlar_blocks",
+      "nameZh": "石匠墙边预切方石料垛",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_mason_cut_ashlar_blocks.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_cooper_stave_hoop_bundle",
+      "nameZh": "箍桶匠墙脚桶板与铁箍捆",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_cooper_stave_hoop_bundle.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_empty_casks_chock_rack",
+      "nameZh": "酒馆外墙木楔垫架空橡木桶",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_empty_casks_chock_rack.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_harbor_net_buoy_crate_cluster",
+      "nameZh": "港墙渔网浮标与木鱼筐堆",
+      "subGroup": "artisan_spill",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_harbor_net_buoy_crate_cluster.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_bakery_chalkboard_bread_basket",
+      "nameZh": "面包店门口粉笔牌与藤条筐",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_bakery_chalkboard_bread_basket.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_apothecary_herb_planter_trough",
+      "nameZh": "药草店窗台下阶梯木药草槽",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_apothecary_herb_planter_trough.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_tailor_fabric_bolt_stand",
+      "nameZh": "裁缝店门廊彩布卷展架",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_tailor_fabric_bolt_stand.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_greengrocer_slanted_produce_bins",
+      "nameZh": "蔬果铺外摆倾斜木货箱组",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_greengrocer_slanted_produce_bins.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_tavern_entry_bootscraper_lantern",
+      "nameZh": "酒馆石阶刮泥铁与门廊矮灯",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_tavern_entry_bootscraper_lantern.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_bookshop_outdoor_folio_cart",
+      "nameZh": "书肆门外木轮旧书展示架",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_bookshop_outdoor_folio_cart.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_potter_terracotta_amphora_group",
+      "nameZh": "陶坊门前红陶双耳罐陈列组",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_potter_terracotta_amphora_group.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_cafe_bistro_table_two_chairs",
+      "nameZh": "商街外摆铁艺圆桌双椅组",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_cafe_bistro_table_two_chairs.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    },
+    {
+      "id": "fnd_edge_guild_banner_planter_pair",
+      "nameZh": "行会门口纹章石盆栽双联",
+      "subGroup": "storefront",
+      "modulePath": "src/content/packs/buildings_civic/foundation_edge_kit/fnd_edge_guild_banner_planter_pair.js",
+      "voxelSizeMeters": 0.05,
+      "backAlignedZ": 0,
+      "flushBackFace": true,
+      "dryShell": true
+    }
+  ]
+}

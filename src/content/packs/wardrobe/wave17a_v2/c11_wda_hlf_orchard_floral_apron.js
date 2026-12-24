@@ -158,24 +158,25 @@ function assembleApronParts(pal) {
     }
   }
 
-  // Front rounded floral half-apron with generous bulging fruit-gathering pouch (y=86..94)
-  // Joined cleanly to waistband at y=94; flared outward cleanly past thigh swing
-  for (let y = 86; y <= 94; y += 1) {
-    const f = (94 - y) / 8;
-    const roundCurve = Math.sin(Math.min(1, (1 - f) * 1.55) * Math.PI * 0.5);
-    const halfArc = 0.92 * Math.max(0.45, roundCurve);
-    const pouchFactor = Math.sin(f * Math.PI);
-    const pouchBulge = pouchFactor * 4.4;
-    const lipFold = (y === 90 || y === 91) ? 0.9 : 0;
+  // Front rounded floral half-apron draping vertically over hips/thighs with subtle gathering pouch (y=71..94)
+  let prevOuterZ = new Map();
+  for (let y = 94; y >= 71; y -= 1) {
+    const f = (94 - y) / 23;
+    const roundCurve = Math.sin(Math.min(1, (1 - f) * 1.6) * Math.PI * 0.5);
+    const halfArc = 0.94 * Math.max(0.55, roundCurve);
+    const pouchFactor = f >= 0.25 && f <= 0.65 ? Math.sin(((f - 0.25) / 0.40) * Math.PI) : 0;
+    const pouchBulge = pouchFactor * 1.8;
+    const lipFold = (y === 85 || y === 84) ? 0.6 : 0;
 
-    for (let dA = -halfArc; dA <= halfArc; dA += 0.038) {
+    const currOuterZ = new Map();
+    for (let dA = -halfArc; dA <= halfArc; dA += 0.025) {
       const ang = Math.PI * 0.5 + dA;
-      const rx = 20.5 + f * 1.8;
-      const rz = 16.0 + f * 4.5 + pouchBulge + lipFold;
+      const rx = 19.6 + f * 1.8;
+      const rz = 13.6 + f * 2.4 + pouchBulge + lipFold;
       const outerX = Math.round(cx + Math.cos(ang) * rx);
       const outerZ = Math.round(cz + Math.sin(ang) * rz);
-      const bone = y >= 92 ? 'pelvis' : (outerX <= -1 ? 'thigh.L' : 'thigh.R');
-      const reg = y >= 92 ? 'WAIST' : (outerX <= -1 ? 'THIGH_L' : 'THIGH_R');
+      const bone = y >= 90 ? 'pelvis' : (outerX <= -1 ? 'thigh.L' : 'thigh.R');
+      const reg = y >= 90 ? 'WAIST' : (outerX <= -1 ? 'THIGH_L' : 'THIGH_R');
 
       const isHem = y <= 73 || Math.abs(Math.abs(dA) - halfArc) < 0.065;
       const isPouchRim = y === 85 && Math.abs(dA) < halfArc * 0.85;
@@ -189,7 +190,7 @@ function assembleApronParts(pal) {
 
       // Linen pleating shade in vertical 3cm blocks
       const pleat = Math.floor(Math.abs(dA) * 5) % 2;
-      const baseLin = pouchBulge > 2.2
+      const baseLin = pouchBulge > 0.8
         ? (pleat === 0 ? c.linenHi : c.linen)
         : (pleat === 0 ? c.linenShade : c.linenFold);
 
@@ -214,13 +215,18 @@ function assembleApronParts(pal) {
         stamp(outerX, y, outerZ - 1, c.linenFold, 'fabric', bone, reg);
       }
 
-      // Connect bulging pouch smoothly back toward the waist at y=85
-      if (y === 85 && pouchBulge > 0.2) {
-        for (let bz = Math.round(cz + Math.sin(ang) * 12.6); bz < outerZ; bz += 1) {
-          stamp(outerX, 85, bz, c.linenFold, 'fabric', bone, reg);
+      // Bridge any vertical step gap in Z between adjacent rows so there are zero slat gaps
+      if (prevOuterZ.has(outerX)) {
+        const pz = prevOuterZ.get(outerX);
+        const zLo = Math.min(pz, outerZ);
+        const zHi = Math.max(pz, outerZ);
+        for (let bz = zLo; bz <= zHi; bz += 1) {
+          stamp(outerX, y, bz, c.linenFold, 'fabric', bone, reg);
         }
       }
+      currOuterZ.set(outerX, outerZ);
     }
+    prevOuterZ = currOuterZ;
   }
 
   const grouped = new Map();

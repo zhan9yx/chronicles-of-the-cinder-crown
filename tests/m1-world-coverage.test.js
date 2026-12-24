@@ -30,26 +30,26 @@ function makeTempDir(t, prefix = 'm1-world-coverage-') {
   return dir;
 }
 
-test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes', (t) => {
+test('5-stage full-catalog coverage sums exactly to 3,067 across all 11 routes', (t) => {
   const emptyCatalogDir = makeTempDir(t);
   const report = buildWorldCoverageReport({ registry, catalogDir: emptyCatalogDir });
 
   assert.equal(report.ok, true);
   assert.equal(report.complete, false);
   assert.deepEqual(report.errors, []);
-  assert.equal(report.entries.length, 2934);
-  assert.equal(report.stages.total, 2934);
-  assert.equal(report.stages.registered, 2934);
-  assert.equal(report.stages.reviewed, 2674);
-  assert.equal(report.stages.worldPoolPresent, 2934);
-  assert.equal(report.stages.consumptionContractReady, 2934);
+  assert.equal(report.entries.length, 3067);
+  assert.equal(report.stages.total, 3067);
+  assert.equal(report.stages.registered, 3067);
+  assert.equal(report.stages.reviewed, 3067);
+  assert.equal(report.stages.worldPoolPresent, 3067);
+  assert.equal(report.stages.consumptionContractReady, 3067);
   // In an empty catalog dir: 90 landform_recipe + 149 non-physical + 4 calibration_only = 243
   assert.equal(report.stages.compiled, 243);
   assert.equal(report.stages.runtime_resolvable, 243);
   assert.equal(report.stages.composed_or_consumed, 243);
 
   const expectedRoutes = {
-    world_glb: 2691,
+    world_glb: 2824,
     landform_recipe: 90,
     layout: 5,
     polity_ui: 9,
@@ -70,10 +70,10 @@ test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes',
     assert.equal(report.byRoute[route].total, expectedTotal, `route ${route} total mismatch`);
     routeSum += report.byRoute[route].total;
   }
-  assert.equal(routeSum, 2934);
+  assert.equal(routeSum, 3067);
 
   const consumptionSum = Object.values(report.byConsumptionPath).reduce((acc, row) => acc + row.total, 0);
-  assert.equal(consumptionSum, 2934);
+  assert.equal(consumptionSum, 3067);
   assert.equal(report.byConsumptionPath.calibration_exempt.total, 4);
   assert.equal(report.byConsumptionPath.quality_blocked?.total ?? 0, 0);
   assert.equal(report.byConsumptionPath.armory_equip.total, 190);
@@ -87,7 +87,7 @@ test('5-stage full-catalog coverage sums exactly to 2,934 across all 11 routes',
 
   // Human summary has no spaced middots or emoji
   const human = formatHumanCoverageSummary(report);
-  assert.ok(human.includes('2934 assets'));
+  assert.ok(human.includes('3067 assets'));
   assert.equal(human.includes(' \u00b7 '), false);
 });
 
@@ -102,10 +102,10 @@ test('bake-catalog.mjs --dry-run --missing and --batch K/M partition unbaked wor
   });
   assert.equal(fullMissing.ok, true);
   assert.equal(fullMissing.missingMode, true);
-  assert.equal(fullMissing.eligibleCount, 2691);
-  assert.equal(fullMissing.totalPendingBeforeSlice, 2691);
-  assert.equal(fullMissing.pendingCount, 2691);
-  assert.equal(fullMissing.pendingIds.length, 2691);
+  assert.equal(fullMissing.eligibleCount, 2824);
+  assert.equal(fullMissing.totalPendingBeforeSlice, 2824);
+  assert.equal(fullMissing.pendingCount, 2824);
+  assert.equal(fullMissing.pendingIds.length, 2824);
   assert.deepEqual(fullMissing.missingIds, []);
 
   // 4-way batch partition must be disjoint and sum to 2,691
@@ -120,7 +120,7 @@ test('bake-catalog.mjs --dry-run --missing and --batch K/M partition unbaked wor
       quiet: true,
     });
     assert.equal(part.ok, true);
-    assert.equal(part.totalPendingBeforeSlice, 2691);
+    assert.equal(part.totalPendingBeforeSlice, 2824);
     assert.equal(part.batch.index, k);
     assert.equal(part.batch.total, 4);
     for (const id of part.pendingIds) {
@@ -128,7 +128,7 @@ test('bake-catalog.mjs --dry-run --missing and --batch K/M partition unbaked wor
       seen.add(id);
     }
   }
-  assert.equal(seen.size, 2691);
+  assert.equal(seen.size, 2824);
 
   // CLI --missing --dry-run --batch 1/4 --limit 5
   const cliOut = execFileSync(
@@ -139,7 +139,7 @@ test('bake-catalog.mjs --dry-run --missing and --batch K/M partition unbaked wor
   const cliJson = JSON.parse(cliOut);
   assert.equal(cliJson.ok, true);
   assert.equal(cliJson.missingMode, true);
-  assert.equal(cliJson.totalPendingBeforeSlice, 2691);
+  assert.equal(cliJson.totalPendingBeforeSlice, 2824);
   assert.equal(cliJson.pendingCount, 5);
   assert.equal(cliJson.pendingIds.length, 5);
 
@@ -181,7 +181,7 @@ test('incremental --missing --limit 2 bakes real GLBs to temp dir and updates 5-
   });
   assert.equal(afterDry.ok, true);
   assert.equal(afterDry.skippedCount, 2);
-  assert.equal(afterDry.pendingCount, 2689);
+  assert.equal(afterDry.pendingCount, 2822);
   assert.equal(afterDry.pendingIds.includes('pi_item_lantern_small'), false);
   assert.equal(afterDry.pendingIds.includes('pi_item_wooden_bucket'), false);
 
@@ -210,7 +210,7 @@ test('broken-route and invalid-path negative tests fail cleanly even without --s
   const badRouteReport = buildWorldCoverageReport({ registry: badRouteRegistry, catalogDir: emptyDir });
   assert.equal(badRouteReport.ok, false);
   assert.ok(badRouteReport.errors.some(err => err.includes('invalid or unmapped route')));
-  assert.equal(badRouteReport.stages.registered, 2933);
+  assert.equal(badRouteReport.stages.registered, 3066);
 
   // CLI --out writes valid deterministic JSON and exits non-zero on broken route
   const badRegistryFile = path.join(emptyDir, 'bad_registry.json');

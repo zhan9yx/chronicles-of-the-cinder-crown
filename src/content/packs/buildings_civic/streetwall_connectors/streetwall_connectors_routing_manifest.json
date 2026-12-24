@@ -1,0 +1,201 @@
+{
+  "waveId": "BLD-STREETWALL-24",
+  "packId": "streetwall_connectors",
+  "voxelSizeMeters": 0.0625,
+  "dryShell": true,
+  "count": 24,
+  "items": [
+    {
+      "id": "sw_conn_arcade_bay_limestone_3m",
+      "nameZh": "石灰岩连续商街拱廊标准跨",
+      "subGroup": "arcade",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_arcade_bay_limestone_3m.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_arcade_corner_pier_chamfer",
+      "nameZh": "切角双面商街转角拱廊墩",
+      "subGroup": "arcade",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_arcade_corner_pier_chamfer.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_arcade_timber_overhang_bay",
+      "nameZh": "半木构悬挑二层连廊跨",
+      "subGroup": "arcade",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_arcade_timber_overhang_bay.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_arcade_harbor_basalt_vault",
+      "nameZh": "港区玄武岩重拱遮雨廊跨",
+      "subGroup": "arcade",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_arcade_harbor_basalt_vault.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_shopfront_bay_striped_awning",
+      "nameZh": "条纹帆布棚木格橱窗门面段",
+      "subGroup": "shopfront",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_shopfront_bay_striped_awning.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_shopfront_bay_arched_glass",
+      "nameZh": "拱顶彩框商铺展示橱窗段",
+      "subGroup": "shopfront",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_shopfront_bay_arched_glass.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_shopfront_bay_guild_counter",
+      "nameZh": "带外售窗台行会临街门面段",
+      "subGroup": "shopfront",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_shopfront_bay_guild_counter.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_shopfront_bay_artisan_shutter",
+      "nameZh": "可掀木板工坊临街作业门面",
+      "subGroup": "shopfront",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_shopfront_bay_artisan_shutter.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_sloped_entry_stoop_left",
+      "nameZh": "左倾坡地石阶入户门廊台",
+      "subGroup": "sloped_entry",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_sloped_entry_stoop_left.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_sloped_entry_stoop_right",
+      "nameZh": "右倾坡地石阶入户门廊台",
+      "subGroup": "sloped_entry",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_sloped_entry_stoop_right.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_sloped_retaining_wall_stepped",
+      "nameZh": "阶梯式坡地片石挡土连墙",
+      "subGroup": "sloped_entry",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_sloped_retaining_wall_stepped.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_sloped_ramp_parapet_stone",
+      "nameZh": "坡道石栏与建筑基座衔接段",
+      "subGroup": "sloped_entry",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_sloped_ramp_parapet_stone.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_alley_arch_bridge_single",
+      "nameZh": "窄巷跨街单拱连桥过道",
+      "subGroup": "alley_connector",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_alley_arch_bridge_single.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_alley_timber_skybridge",
+      "nameZh": "木桁架二层跨巷空中连廊",
+      "subGroup": "alley_connector",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_alley_timber_skybridge.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_courtyard_gate_iron_arch",
+      "nameZh": "两楼间石拱熟铁院门连墙",
+      "subGroup": "alley_connector",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_courtyard_gate_iron_arch.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_blind_infill_wall_niche",
+      "nameZh": "街墙无缝填缝石壁带壁龛",
+      "subGroup": "alley_connector",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_blind_infill_wall_niche.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_corner_turret_plinth_cap",
+      "nameZh": "街角八角石砌挑窗转角墙",
+      "subGroup": "corner_join",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_corner_turret_plinth_cap.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_stepped_gable_party_wall",
+      "nameZh": "阶梯山墙相邻建筑防火隔墙",
+      "subGroup": "corner_join",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_stepped_gable_party_wall.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_highcity_colonnade_link",
+      "nameZh": "高城古典石柱廊过渡连段",
+      "subGroup": "corner_join",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_highcity_colonnade_link.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_highcity_grand_stair_landing",
+      "nameZh": "高城台地宽石阶休息平台",
+      "subGroup": "corner_join",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_highcity_grand_stair_landing.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_harbor_warehouse_loading_bay",
+      "nameZh": "港区仓库吊臂装卸临街跨",
+      "subGroup": "harbor_wall",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_harbor_warehouse_loading_bay.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_harbor_seawall_buttress_segment",
+      "nameZh": "港区防波堤扶壁石砌连段",
+      "subGroup": "harbor_wall",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_harbor_seawall_buttress_segment.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_village_low_dry_stone_wall",
+      "nameZh": "村镇干砌毛石院墙衔接段",
+      "subGroup": "village_wall",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_village_low_dry_stone_wall.js",
+      "dryShell": true
+    },
+    {
+      "id": "sw_conn_village_wattle_gate_connector",
+      "nameZh": "村镇木栅门与茅檐衔接墙",
+      "subGroup": "village_wall",
+      "voxelSizeMeters": 0.0625,
+      "module": "./sw_conn_village_wattle_gate_connector.js",
+      "dryShell": true
+    }
+  ]
+}

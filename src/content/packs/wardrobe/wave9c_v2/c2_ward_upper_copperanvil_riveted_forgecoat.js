@@ -132,20 +132,24 @@ function addForgeShell(fm, y, rx, rz, cz, thick, exp, bone, regionFn, colorFn) {
 function buildForgeBody(fm, pal) {
   const p = pal.p;
 
-  // Pelvis split coat-tails: y=76..98 (superellipse clears hip corners with crisp flare)
+  // Pelvis split coat-tails: y=76..98 (symmetric superellipse clearing hip corners & swinging thighs)
   for (let y = 76; y <= 98; y += 1) {
     const flare = (98 - y) / 22;
-    const rx = 18.8 + flare * 2.8;
-    const rz = 11.4 + flare * 2.0;
-    addForgeShell(fm, y, rx, rz, -1.0, 1.5, 2.8, 'spine', (dx, dz) => (dz >= 0 ? 'ABDOMEN' : 'BACK'), (dx, dz, x, yy) => {
-      if (yy <= 92 && Math.abs(dz) <= 3.5) return null;
-      // Front riding split clearing swinging thigh in step pose
-      if (yy <= 92 && dz > 1.5 && dx > 0) return null;
-      if (yy <= 88 && dz > 0 && Math.abs(dx) <= 2.4) return null;
+    const rx = 19.6 + flare * 3.8;
+    const rz = 12.2 + flare * 2.8;
+    addForgeShell(fm, y, rx, rz, -1.0, 1.6, 2.6, 'spine', (dx, dz) => (dz >= 0 ? 'ABDOMEN' : 'BACK'), (dx, dz, x, yy) => {
+      // Symmetric side stride slits below hip
+      if (yy <= 92 && Math.abs(dz) <= 3.6) return null;
+      // Clean symmetric front riding split clearing both thighs in step/stride poses
+      if (yy <= 92 && dz > 2.0 && Math.abs(dx) <= 4.2 + (92 - yy) * 0.35) return null;
+      // Centered narrow back vent
+      if (yy <= 86 && dz < -3.0 && Math.abs(dx) <= 1.8) return null;
       if (yy <= 78) return { color: yy === 76 ? p.steelDk : p.steel, material: 'forged_metal' };
-      const isRivet = dz > 0 && (yy === 81 || yy === 89) && (Math.abs(Math.round(dx)) === 6 || Math.abs(Math.round(dx)) === 12);
+      const isRivet = dz > 0 && (yy === 81 || yy === 89) && (Math.abs(Math.round(dx)) === 10 || Math.abs(Math.round(dx)) === 15);
       if (isRivet) return { color: p.copperHi, material: 'brass' };
-      const isApron = dz > 2 && Math.abs(dx) <= 9;
+      const isSplitTrim = yy <= 92 && dz > 2.0 && Math.abs(Math.abs(dx) - (4.2 + (92 - yy) * 0.35)) <= 1.2;
+      if (isSplitTrim) return { color: p.copperDk, material: 'brass' };
+      const isApron = dz > 2 && Math.abs(dx) <= 11;
       if (isApron) return { color: ((x + yy) & 1) === 0 ? p.soot : p.sootDk, material: 'fabric' };
       return { color: dz < 0 ? p.hideDk : ((x ^ yy) & 3) === 0 ? p.hideHi : p.hide, material: 'fabric' };
     });
@@ -240,20 +244,25 @@ function buildForgedSleeves(fm, pal) {
     const uaReg = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const faReg = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
 
-    // Forged shoulder guard (shoulder.L/R) cleared for neutral + raise poses
-    for (let y = 144; y <= 147; y += 1) {
-      const xSpan = y >= 146
-        ? (side < 0 ? [-22, -13] : [12, 21])
-        : y === 145
-          ? (side < 0 ? [-24, -15] : [14, 23])
-          : (side < 0 ? [-26, -24] : [23, 25]);
-      for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
-        for (let z = -10; z <= 6; z += 1) {
-          if (y === 144 && Math.abs(x) <= 22 && z >= -7 && z <= 4) continue;
-          const isRim = y === 144 || y === 147 || z === -10 || z === 6;
-          const isRivet = y === 145 && (z === -8 || z === 4);
+    // Domed riveted forged pauldron anchored flush onto chest yoke & upper arm (y=137..147)
+    const pCx = side < 0 ? -21.5 : 20.5;
+    const pCz = -1.6;
+    for (let y = 137; y <= 147; y += 1) {
+      const f = (y - 137) / 10;
+      const rx = 8.4 - f * 1.6;
+      const rz = 9.0 - f * 1.6;
+      for (let z = -11; z <= 8; z += 1) {
+        for (let dx = -9; dx <= 9; dx += 1) {
+          const px = Math.round(pCx + dx);
+          if (y < 142 && side < 0 && px > -20) continue;
+          if (y < 142 && side > 0 && px < 19) continue;
+          const dist = Math.hypot(dx / rx, (z - pCz) / rz);
+          if (dist > 1.0 || dist < 0.66) continue;
+          if (y <= 140 && side * dx < -1.5) continue;
+          const isRim = y === 137 || y === 147 || dist >= 0.90;
+          const isRivet = (y === 140 || y === 144) && Math.abs(Math.round(z - pCz)) % 4 === 0 && side * dx > 1;
           fm.write(
-            x, y, z,
+            px, y, z,
             isRivet ? p.copperHi : isRim ? p.copperDk : p.steel,
             isRivet || isRim ? 'brass' : 'forged_metal',
             shBone, uaReg
@@ -261,34 +270,41 @@ function buildForgedSleeves(fm, pal) {
         }
       }
     }
-    // Bridge shoulder cap back to chest yoke and down to upperArm sleeve rear
-    for (let y = 138; y <= 145; y += 1) {
-      const bx = side < 0 ? -25 : 24;
-      fm.write(bx, y, -8, p.steelDk, 'forged_metal', uaBone, uaReg);
-      fm.write(bx, y, 5, p.steelDk, 'forged_metal', uaBone, uaReg);
+    // Curved shoulder yoke cap welding pauldron solidly into chest collar
+    for (let s = 0; s <= 10; s += 1) {
+      const f = s / 10;
+      const px = (side < 0 ? -13 : 12) + side * s;
+      const py = Math.round(145.5 + Math.sin(f * Math.PI) * 1.6);
+      for (let z = -8; z <= 4; z += 1) {
+        if (Math.abs(z + 2.0) > 6.0 - Math.abs(f - 0.5) * 1.8) continue;
+        const isRim = z === -8 || z === 4 || s === 10;
+        fm.write(px, py, z, isRim ? p.copperDk : p.steel, isRim ? 'brass' : 'forged_metal', shBone, uaReg);
+        fm.write(px, py - 1, z, p.steelDk, 'forged_metal', shBone, uaReg);
+      }
     }
+    // Rear shoulder yoke fill
     for (let y = 144; y <= 149; y += 1) {
       for (let x = -10; x <= 9; x += 1) {
         fm.write(x, y, -10, y === 149 ? p.lining : p.hideDk, 'fabric', 'chest', 'BACK');
       }
     }
 
-    // Upper arm sleeve tube (upperArm.L/R, y=112..138) cleared from arm & chest
-    for (let y = 112; y <= 138; y += 1) {
-      const f = (138 - y) / 26;
-      const cx = side < 0 ? -23.0 - f * 4.0 : 22.0 + f * 4.0;
-      const cz = -1.8 - f * 0.5;
-      const rx = 7.0;
-      const rz = 8.0;
+    // Continuous upper arm sleeve tube (upperArm.L/R, y=111..139) bridging into pauldron & gauntlet
+    for (let y = 111; y <= 139; y += 1) {
+      const f = (139 - y) / 28;
+      const cx = side < 0 ? -23.0 - f * 4.5 : 22.0 + f * 4.5;
+      const cz = -1.8 - f * 0.2;
+      const rx = 7.4;
+      const rz = 8.2;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
           const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.72) continue;
-          if (side < 0 && x > -24 && y >= 120 && y <= 138) continue;
-          if (side > 0 && x < 23 && y >= 120 && y <= 138) continue;
-          const band = y === 114 || y === 126;
+          if (d > 1.0 || d < 0.70) continue;
+          if (side < 0 && x > -23 && y >= 122 && y <= 139) continue;
+          if (side > 0 && x < 22 && y >= 122 && y <= 139) continue;
+          const band = y === 114 || y === 126 || y === 137;
           const rivet = band && Math.abs(dz) < 1.5;
           fm.write(
             x, y, z,
@@ -300,21 +316,20 @@ function buildForgedSleeves(fm, pal) {
       }
     }
 
-    // Flared heat-mitt forearm gauntlet cuff (forearm.L/R, y=94..111)
-    for (let y = 94; y <= 111; y += 1) {
-      const f = (111 - y) / 17;
+    // Flared heat-mitt forearm gauntlet cuff (forearm.L/R, y=94..112) overlapping elbow cleanly
+    for (let y = 94; y <= 112; y += 1) {
+      const f = (112 - y) / 18;
       const cx = side < 0 ? -27.5 - f * 3.0 : 26.5 + f * 3.0;
-      const cz = -1.8 + f * 4.8;
-      const rx = 6.5 + (f > 0.55 ? (f - 0.55) * 2.4 : 0);
-      const rz = 7.0 + (f > 0.55 ? (f - 0.55) * 2.4 : 0);
+      const cz = -1.8 + f * 4.6;
+      const rx = 6.7 + (f > 0.55 ? (f - 0.55) * 2.2 : 0);
+      const rz = 7.2 + (f > 0.55 ? (f - 0.55) * 2.2 : 0);
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
           const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.72) continue;
-          if (side < 0 && y === 108 && Math.round(x) === -28 && Math.round(z) === 5) continue;
-          const cuffTrim = y === 94 || y === 95 || y === 103;
+          if (d > 1.0 || d < 0.70) continue;
+          const cuffTrim = y === 94 || y === 95 || y === 103 || y === 112;
           fm.write(
             x, y, z,
             cuffTrim ? p.copper : y < 103 ? p.sootDk : p.soot,
@@ -414,7 +429,7 @@ export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
 
 // Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
-const _D2_SEAM_CLEAR = new Set(["-10,76,11","-10,77,11","-10,78,11","-10,79,11","-10,80,10","-10,80,11","-10,81,10","-10,81,11","-10,82,10","-10,82,11","-10,83,10","-10,83,11","-10,84,10","-10,84,11","-10,85,10","-10,85,11","-10,86,10","-10,87,10","-10,88,10","-10,89,10","-10,90,10","-10,90,9","-10,91,10","-10,91,9","-11,76,11","-11,77,11","-11,78,10","-11,78,11","-11,79,10","-11,79,11","-11,80,10","-11,80,11","-11,81,10","-11,81,11","-11,82,10","-11,82,11","-11,83,10","-11,83,11","-11,84,10","-11,85,10","-11,86,10","-11,87,10","-11,88,10","-11,88,9","-11,89,10","-11,89,9","-11,90,9","-11,91,9","-12,76,10","-12,76,11","-12,77,10","-12,77,11","-12,78,10","-12,78,11","-12,79,10","-12,79,11","-12,80,10","-12,80,11","-12,81,10","-12,81,11","-12,82,10","-12,83,10","-12,84,10","-12,85,10","-12,86,10","-12,86,9","-12,87,10","-12,87,9","-12,88,10","-12,88,9","-12,89,10","-12,89,9","-12,90,9","-12,91,9","-13,76,10","-13,76,11","-13,77,10","-13,77,11","-13,78,10","-13,78,11","-13,79,10","-13,80,10","-13,81,10","-13,82,10","-13,83,10","-13,83,9","-13,84,10","-13,84,9","-13,85,10","-13,85,9","-13,86,10","-13,86,9","-13,87,10","-13,87,9","-13,88,10","-13,88,9","-13,89,9","-13,90,9","-13,91,9","-13,92,8","-13,93,8","-14,76,10","-14,77,10","-14,78,10","-14,79,10","-14,79,9","-14,80,10","-14,80,9","-14,81,10","-14,81,9","-14,82,10","-14,82,9","-14,83,10","-14,83,9","-14,84,10","-14,84,9","-14,85,10","-14,85,9","-14,86,9","-14,87,9","-14,88,8","-14,88,9","-14,89,8","-14,89,9","-14,90,8","-14,91,8","-15,76,10","-15,76,9","-15,77,10","-15,77,9","-15,78,10","-15,78,9","-15,79,10","-15,79,9","-15,80,10","-15,80,9","-15,81,10","-15,81,9","-15,82,9","-15,83,9","-15,84,8","-15,84,9","-15,85,8","-15,85,9","-15,86,8","-15,86,9","-15,87,8","-15,87,9","-15,88,8","-15,88,9","-15,89,8","-15,89,9","-15,90,8","-15,91,8","-15,92,7","-16,76,10","-16,76,9","-16,77,10","-16,77,9","-16,78,9","-16,79,9","-16,80,8","-16,80,9","-16,81,8","-16,81,9","-16,82,8","-16,82,9","-16,83,8","-16,83,9","-16,84,8","-16,84,9","-16,85,8","-16,85,9","-16,86,8","-16,87,7","-16,87,8","-16,88,7","-16,88,8","-16,89,7","-16,89,8","-16,90,7","-17,76,8","-17,76,9","-17,77,8","-17,77,9","-17,78,8","-17,78,9","-17,79,8","-17,79,9","-17,80,8","-17,80,9","-17,81,8","-17,81,9","-17,82,7","-17,82,8","-17,83,7","-17,83,8","-17,84,7","-17,84,8","-17,85,7","-17,86,7","-17,88,6","-3,76,11","-3,76,12","-3,77,11","-3,77,12","-3,78,11","-3,78,12","-3,79,11","-3,79,12","-3,80,11","-3,80,12","-3,81,11","-3,82,11","-3,83,11","-31,112,3","-4,76,11","-4,76,12","-4,77,11","-4,77,12","-4,78,11","-4,78,12","-4,79,11","-4,79,12","-4,80,11","-4,80,12","-4,81,11","-4,82,11","-4,83,11","-4,84,11","-4,85,11","-4,86,10","-4,87,10","-5,76,11","-5,76,12","-5,77,11","-5,77,12","-5,78,11","-5,78,12","-5,79,11","-5,79,12","-5,80,11","-5,81,11","-5,82,11","-5,83,11","-5,84,11","-5,85,11","-5,86,10","-5,86,11","-5,87,10","-5,87,11","-5,88,10","-5,89,10","-6,76,11","-6,76,12","-6,77,11","-6,77,12","-6,78,11","-6,78,12","-6,79,11","-6,79,12","-6,80,11","-6,81,11","-6,82,11","-6,83,11","-6,84,11","-6,85,10","-6,85,11","-6,86,10","-6,86,11","-6,87,10","-6,87,11","-6,88,10","-6,89,10","-7,76,11","-7,76,12","-7,77,11","-7,77,12","-7,78,11","-7,78,12","-7,79,11","-7,80,11","-7,81,11","-7,82,11","-7,83,11","-7,84,10","-7,84,11","-7,85,10","-7,85,11","-7,86,10","-7,86,11","-7,87,10","-7,87,11","-7,88,10","-7,88,11","-7,89,10","-8,76,11","-8,76,12","-8,77,11","-8,77,12","-8,78,11","-8,79,11","-8,80,11","-8,81,11","-8,82,11","-8,83,10","-8,83,11","-8,84,10","-8,84,11","-8,85,10","-8,85,11","-8,86,10","-8,86,11","-8,87,10","-8,87,11","-8,88,10","-8,88,11","-8,89,10","-8,90,10","-9,76,11","-9,76,12","-9,77,11","-9,78,11","-9,79,11","-9,80,11","-9,81,11","-9,82,10","-9,82,11","-9,83,10","-9,83,11","-9,84,10","-9,84,11","-9,85,10","-9,85,11","-9,86,10","-9,86,11","-9,87,10","-9,88,10","-9,89,10","-9,90,10","-9,91,10","12,93,8","18,131,-9","18,134,-9","18,135,-9","18,136,-9","19,127,-9","19,128,-9","19,129,-9","19,130,-9","19,131,-9","19,132,-9","19,134,-9","19,135,-9","19,136,-9","23,144,-1","23,144,-2","23,144,0","23,144,1","25,144,-1","25,144,-2","25,144,-3","25,144,0","29,112,4","30,112,3","31,112,2"]);
+const _D2_SEAM_CLEAR = new Set([]);
 function _d2FilterSeamParts(parts) {
   return parts
     .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))

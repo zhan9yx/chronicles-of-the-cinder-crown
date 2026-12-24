@@ -238,55 +238,48 @@ function buildRunesmithWearable(options) {
     const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
     const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
     const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
-    // Shoulder cap bridging chest edge to sleeve (y = 142..145)
-    for (let y = 145; y <= 145; y += 1) {
-      const f = (y - 142) / 3;
-      const xMin = side < 0 ? -27 : 20;
-      const xMax = side < 0 ? -21 : 26;
-      const zMin = Math.round(-9 + f * 1.5);
-      const zMax = Math.round(6 - f * 1.5);
+    // Continuous arched shoulder cap bridging torso yoke to sleeve top (y = 141..145)
+    for (let y = 141; y <= 145; y += 1) {
+      const f = (y - 141) / 4;
+      const xMin = side < 0 ? -27 : 14;
+      const xMax = side < 0 ? -15 : 26;
+      const zMin = Math.round(-10 + f * 1.5);
+      const zMax = Math.round(7 - f * 1.5);
       for (let x = xMin; x <= xMax; x += 1) {
         for (let z = zMin; z <= zMax; z += 1) {
           const isOuter = side < 0 ? x === xMin : x === xMax;
           const isShell = y >= 145 || isOuter || z === zMin || z === zMax;
           if (!isShell) continue;
-          const trim = y === 142 && (z === zMin || z === zMax || isOuter);
+          const trim = y === 141 && (z === zMin || z === zMax || isOuter);
           putVox(x, y, z, trim ? s.brassMid : blockShade(x, y, z, 3, s.coatHi, s.coatMid), trim ? 'brass' : 'forged_metal', shBone);
         }
       }
     }
-    // Upper arm rolled sleeve (y = 114..141)
-    for (let y = 114; y <= 141; y += 1) {
-      const cxL = -21.5 - (140 - y) * 0.19;
+    // Continuous smith sleeve tapering from shoulder down into leather-and-brass forearm bracer cuffs (y = 101..141)
+    for (let y = 101; y <= 141; y += 1) {
+      const isForearm = y <= 111;
+      const bone = isForearm ? faBone : uaBone;
+      const t = (141 - y) / 40;
+      const cxL = -21.5 - t * 7.0;
       const cxA = side < 0 ? cxL : -1.0 - cxL;
-      const czA = -1.8;
-      const isCuff = y <= 119;
-      const rxA = isCuff ? 8.2 : 7.8;
-      const rzA = isCuff ? 9.6 : 9.2;
+      const czA = y >= 112 ? (-1.8 + (141 - y) * 0.04) : (-0.6 + (112 - y) * 0.09);
+      const isCuff = y <= 109;
+      const isRim = y === 101 || y === 109;
+      const isRoll = y >= 114 && y <= 118;
+      const rxA = isCuff ? 6.8 : (isRoll ? 8.0 : (7.8 - Math.min(1, t * 1.2) * 1.2));
+      const rzA = isCuff ? 7.2 : (isRoll ? 9.4 : (9.2 - Math.min(1, t * 1.2) * 2.0));
       for (let x = Math.floor(cxA - rxA - 1); x <= Math.ceil(cxA + rxA + 1); x += 1) {
-        if (side < 0 ? x > -20 : x < 19) continue;
+        if (y >= 120 && (side < 0 ? x > -20 : x < 19)) continue;
         for (let z = Math.floor(czA - rzA - 1); z <= Math.ceil(czA + rzA + 1); z += 1) {
           const dx = x - cxA;
           const dz = z - czA;
           const qO = seMetric(dx, dz, rxA, rzA, 2.8);
-          const qI = seMetric(dx, dz, rxA - 1.6, rzA - 1.6, 2.8);
+          const qI = seMetric(dx, dz, rxA - 1.7, rzA - 1.7, 2.8);
           if (qO > 1.0 || qI < 1.0) continue;
-          const color = isCuff ? blockShade(x, y, z, 2, s.apronMid, s.apronHi) : blockShade(x, y, z, 3, s.coatMid, s.coatLo);
-          const mat = isCuff ? 'fabric' : 'forged_metal';
-          putVox(x, y, z, color, mat, uaBone);
+          const color = isRim ? s.brassMid : (isCuff ? blockShade(x, y, z, 2, s.apronMid, s.apronDeep) : (isRoll ? blockShade(x, y, z, 2, s.apronMid, s.apronHi) : blockShade(x, y, z, 3, s.coatMid, s.coatLo)));
+          const mat = isRim ? 'brass' : ((isCuff || isRoll) ? 'fabric' : 'forged_metal');
+          putVox(x, y, z, color, mat, bone);
         }
-      }
-    }
-
-    // Heavy leather-and-brass smith forearm bracer cuffs (y = 101..109)
-    const fcx = side < 0 ? -28.5 : 27.5;
-    for (let y = 101; y <= 109; y += 1) {
-      const isRim = y === 101 || y === 109;
-      for (let sIdx = 0; sIdx < 36; sIdx += 1) {
-        const a = (sIdx / 36) * Math.PI * 2;
-        const px = Math.round(fcx + Math.cos(a) * 6.8);
-        const pz = Math.round(0.2 + Math.sin(a) * 7.2);
-        putVox(px, y, pz, isRim ? s.brassMid : blockShade(px, y, pz, 2, s.apronMid, s.apronDeep), isRim ? 'brass' : 'fabric', faBone);
       }
     }
   }

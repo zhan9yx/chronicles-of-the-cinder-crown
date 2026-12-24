@@ -146,8 +146,6 @@ function assembleForgeShirt(opts) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 141 && iy <= 143 && Math.abs(ix) >= 25) return;
-    if (bone === 'chest' && iy === 131 && ((ix >= 18 && iz <= -9) || (ix <= -20 && iz >= 6))) return;
     const region = forgeRegionForBone(bone, iz);
     voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
@@ -226,27 +224,29 @@ function assembleForgeShirt(opts) {
     const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
     const armBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
 
-    // Shoulder bridge arch resting cleanly ABOVE shoulder.L/R (y=145..146)
-    const xA = side < 0 ? -26 : 14;
-    const xB = side < 0 ? -15 : 25;
-    for (let y = 145; y <= 146; y += 1) {
-      for (let z = -9; z <= 6; z += 1) {
-        if (superNorm(0, z + 1.5, 1, 7.6, 2.2) > 1.0) continue;
-        for (let x = xA; x <= xB; x += 1) {
-          const isTrim = y === 146 && (Math.abs(x) === 20 || Math.abs(x) === 21);
+    // Rounded sculpted shoulder cap dome bridging chest yoke (y=146) continuously into upper sleeve (y=139)
+    for (let y = 139; y <= 146; y += 1) {
+      const f = (146 - y) / 7;
+      const sx = side < 0 ? (-18.6 - f * 4.4) : (17.6 + f * 4.4);
+      const sz = -1.6;
+      const rx = 7.0 + Math.sin(f * Math.PI * 0.5) * 1.4;
+      const rz = 8.4 + Math.sin(f * Math.PI * 0.5) * 1.2;
+      const isTopCap = y >= 144;
+      for (let z = Math.floor(sz - rz - 1); z <= Math.ceil(sz + rz + 1); z += 1) {
+        for (let x = Math.floor(sx - rx - 1); x <= Math.ceil(sx + rx + 1); x += 1) {
+          if (side < 0 ? x > -14 : x < 13) continue;
+          const dx = x - sx;
+          const dz = z - sz;
+          const outer = superNorm(dx, dz, rx, rz, 2.5);
+          if (outer > 1.0) continue;
+          const inner = superNorm(dx, dz, Math.max(1.5, rx - 1.8), Math.max(1.5, rz - 1.8), 2.5);
+          if (!isTopCap && inner < 1.0) continue;
+          const isTrim = y >= 145 && (Math.abs(x) === 20 || Math.abs(x) === 21);
           const col = isTrim
             ? pal.ramps.plate[blockIdx(x, y, z, 2, pal.ramps.plate.length)]
             : pal.ramps.apron[blockIdx(x, y, z, 3, pal.ramps.apron.length)];
-          put(x, y, z, col, isTrim ? 'forged_metal' : 'fabric', shBone);
+          put(x, y, z, col, isTrim ? 'forged_metal' : 'fabric', y >= 143 ? shBone : armBone);
         }
-      }
-    }
-    // Outer shoulder vertical flange moves with upperArm so raise/step never clips
-    const fx = side < 0 ? -26 : 25;
-    for (let y = 141; y <= 143; y += 1) {
-      for (let z = -8; z <= 5; z += 1) {
-        if (Math.abs(z + 1.5) > 6.5) continue;
-        put(fx, y, z, pal.ramps.apron[blockIdx(fx, y, z, 3, pal.ramps.apron.length)], 'fabric', armBone);
       }
     }
 
@@ -263,8 +263,8 @@ function assembleForgeShirt(opts) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
-          if (side < 0 && x > -23) continue;
-          if (side > 0 && x < 22) continue;
+          if (side < 0 && x > -19) continue;
+          if (side > 0 && x < 18) continue;
           const outer = superNorm(dx, dz, rx, rz, 2.8);
           const inner = superNorm(dx, dz, rx - 1.5, rz - 1.5, 2.8);
           if (outer > 1.0 || inner < 1.0) continue;
@@ -279,25 +279,55 @@ function assembleForgeShirt(opts) {
       }
     }
 
-    // Rolled forge wrist cuffs on forearm.L/R to satisfy outer_top segment contract
+    // Continuous tapered forearm sleeve connecting upper sleeve (y=123) to wrist cuffs (y=104..111)
     const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    for (let y = 112; y <= 123; y += 1) {
+      const f = (123 - y) / 11;
+      const cx0 = side < 0 ? -25.6 : 24.6;
+      const cx1 = side < 0 ? -27.8 : 26.8;
+      const fxC = cx0 + (cx1 - cx0) * f;
+      const fzC = -2.4 + (-1.2 - (-2.4)) * f;
+      const rx = 7.4 + (6.9 - 7.4) * f;
+      const rz = 8.4 + (7.3 - 8.4) * f;
+      const segBone = y >= 118 ? armBone : faBone;
+      for (let z = Math.floor(fzC - rz - 1); z <= Math.ceil(fzC + rz + 1); z += 1) {
+        for (let x = Math.floor(fxC - rx - 1); x <= Math.ceil(fxC + rx + 1); x += 1) {
+          const dx = x - fxC;
+          const dz = z - fzC;
+          const outer = superNorm(dx, dz, rx, rz, 2.6);
+          const inner = superNorm(dx, dz, Math.max(1.5, rx - 1.6), Math.max(1.5, rz - 1.6), 2.6);
+          if (outer > 1.0 || inner < 1.0) continue;
+          const isSeam = y === 117 || y === 122;
+          const col = isSeam
+            ? pal.ramps.stitch[blockIdx(x, y, z, 2, pal.ramps.stitch.length)]
+            : pal.ramps.shirt[blockIdx(x, y, z, 3, pal.ramps.shirt.length)];
+          put(x, y, z, col, 'fabric', segBone);
+        }
+      }
+    }
+
+    // Rolled forge wrist cuffs on forearm.L/R joined seamlessly to forearm sleeve
     for (let y = 104; y <= 111; y += 1) {
       const f = (111 - y) / 7;
       const fxC = side < 0 ? (-27.8 - f * 2.2) : (26.8 + f * 2.2);
       const fzC = -1.2 + f * 2.4;
-      const rx = 6.9;
-      const rz = 7.3;
-      for (let a = 0; a < 44; a += 1) {
-        const ang = (a / 44) * Math.PI * 2;
-        const px = Math.round(fxC + Math.cos(ang) * rx);
-        const pz = Math.round(fzC + Math.sin(ang) * rz);
-        const isTrim = y === 104 || y === 111;
-        put(
-          px, y, pz,
-          isTrim ? pal.ramps.plate[blockIdx(px, y, pz, 2, pal.ramps.plate.length)] : pal.ramps.apron[blockIdx(px, y, pz, 3, pal.ramps.apron.length)],
-          isTrim ? 'forged_metal' : 'fabric',
-          faBone,
-        );
+      const rx = 7.1;
+      const rz = 7.5;
+      for (let z = Math.floor(fzC - rz - 1); z <= Math.ceil(fzC + rz + 1); z += 1) {
+        for (let x = Math.floor(fxC - rx - 1); x <= Math.ceil(fxC + rx + 1); x += 1) {
+          const dx = x - fxC;
+          const dz = z - fzC;
+          const outer = superNorm(dx, dz, rx, rz, 2.6);
+          const inner = superNorm(dx, dz, Math.max(1.5, rx - 1.6), Math.max(1.5, rz - 1.6), 2.6);
+          if (outer > 1.0 || inner < 1.0) continue;
+          const isTrim = y === 104 || y === 111;
+          put(
+            x, y, z,
+            isTrim ? pal.ramps.plate[blockIdx(x, y, z, 2, pal.ramps.plate.length)] : pal.ramps.apron[blockIdx(x, y, z, 3, pal.ramps.apron.length)],
+            isTrim ? 'forged_metal' : 'fabric',
+            faBone,
+          );
+        }
       }
     }
   }

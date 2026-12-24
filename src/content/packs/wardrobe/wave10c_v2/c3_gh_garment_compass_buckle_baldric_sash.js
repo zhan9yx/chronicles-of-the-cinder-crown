@@ -88,18 +88,16 @@ function sculptMaritimeBaldric(t) {
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // 1) Naval waist belt (y=93..102) + diagonal spine-bound baldric cross-strap (y=102..115)
-  for (let y = 93; y <= 115; y += 1) {
+  // 1) Naval waist belt (y=93..102)
+  for (let y = 93; y <= 102; y += 1) {
     const bone = y >= 99 ? 'spine' : 'pelvis';
     const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
     const lowFlare = y <= 94 ? 0.9 : 0.0;
-    const upperFlare = y >= 112 ? 1.6 : 0.0;
-    const taper = y >= 100 && y <= 108 ? -0.4 : 0.0;
-    const rxOut = 19.6 + taper + upperFlare + lowFlare;
-    const rzOut = 12.0 + taper * 0.4 + upperFlare * 0.9 + lowFlare;
+    const taper = y >= 100 ? -0.4 : 0.0;
+    const rxOut = 19.6 + taper + lowFlare;
+    const rzOut = 12.0 + taper * 0.4 + lowFlare;
     const rxIn = rxOut - 2.0;
     const rzIn = rzOut - 2.0;
-    const prog = (y - 102) / 13;
 
     for (let z = -14; z <= 13; z += 1) {
       for (let x = -21; x <= 20; x += 1) {
@@ -109,37 +107,69 @@ function sculptMaritimeBaldric(t) {
         const dIn = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
         if (dOut > 1.0 || dIn < 1.0) continue;
 
-        const onBelt = y <= 102;
-        // Front diagonal rises left-to-right (-X -> +X); back mirrors it seamlessly across top spine
-        const targetDx = dz >= 0 ? (-9 + prog * 18) : (9 - prog * 18);
-        const onBaldric = y >= 101 && Math.abs(dx - targetDx) <= 3.6;
-        if (!onBelt && !onBaldric) continue;
-
-        if (onBaldric && !onBelt) {
-          const edge = Math.abs(Math.abs(dx - targetDx) - 3.1) <= 0.6;
-          if (edge) {
-            put(x, y, z, y % 2 === 0 ? t.brassHi : t.brassBase, 'brass', bone, region);
-          } else {
-            const stripe = Math.abs(dx - targetDx) <= 0.9;
-            put(x, y, z, stripe ? t.tealHi : t.tealBase, 'silk', bone, region);
-          }
-          // Brass strap keeper slide halfway up front baldric
-          if (dz > 5 && y >= 107 && y <= 109 && Math.abs(dx - targetDx) <= 2.4) {
-            put(x, y, z + 1, t.brassHi, 'brass', bone, region);
-          }
+        const topBottomTrim = y === 93 || y === 102;
+        const midStripe = y === 97 || y === 98;
+        if (topBottomTrim) {
+          put(x, y, z, (x + z) % 3 === 0 ? t.brassHi : t.brassBase, 'brass', bone, region);
+        } else if (midStripe) {
+          put(x, y, z, dz > 0 ? t.tealHi : t.tealDk, 'silk', bone, region);
         } else {
-          const topBottomTrim = y === 93 || y === 102;
-          const midStripe = y === 97 || y === 98;
-          if (topBottomTrim) {
-            put(x, y, z, (x + z) % 3 === 0 ? t.brassHi : t.brassBase, 'brass', bone, region);
-          } else if (midStripe) {
-            put(x, y, z, dz > 0 ? t.tealHi : t.tealDk, 'silk', bone, region);
-          } else {
-            const hi = dz > 0 ? t.navyHi : t.navyBase;
-            put(x, y, z, (Math.floor((x + 30) / 3) & 1) === 0 ? t.navyMid : hi, 'fabric', bone, region);
-          }
+          const hi = dz > 0 ? t.navyHi : t.navyBase;
+          put(x, y, z, (Math.floor((x + 30) / 3) & 1) === 0 ? t.navyMid : hi, 'fabric', bone, region);
         }
       }
+    }
+  }
+
+  // 1b) Closed diagonal baldric sash: rises from left belt (-X) across chest & back to right shoulder (+X), arching over top shoulder to close seamlessly
+  for (let y = 101; y <= 144; y += 1) {
+    const bone = 'spine';
+    const region = 'ABDOMEN';
+    const prog = (y - 101) / 43;
+    const chestBulge = Math.sin(prog * Math.PI * 0.85) * 1.4;
+    const rxOut = 19.6 + chestBulge;
+    const rzOut = 12.1 + chestBulge * 0.85;
+    const rxIn = rxOut - 2.1;
+    const rzIn = rzOut - 2.1;
+    const targetDx = -9.5 + prog * 21.0;
+
+    for (let z = -15; z <= 14; z += 1) {
+      for (let x = -22; x <= 21; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const dOut = (dx / rxOut) ** 2 + (dz / rzOut) ** 2;
+        const dIn = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
+        if (dOut > 1.0 || dIn < 1.0) continue;
+
+        if (Math.abs(dx - targetDx) > 3.2) continue;
+
+        const edge = Math.abs(Math.abs(dx - targetDx) - 2.6) <= 0.7;
+        if (edge) {
+          put(x, y, z, y % 2 === 0 ? t.brassHi : t.brassBase, 'brass', bone, region);
+        } else {
+          const stripe = Math.abs(dx - targetDx) <= 0.9;
+          put(x, y, z, stripe ? t.tealHi : t.tealBase, 'silk', bone, region);
+        }
+        // Brass strap keeper slide & chest badge on front baldric
+        if (dz > 5 && y >= 121 && y <= 125 && Math.abs(dx - targetDx) <= 2.3) {
+          put(x, y, z + 1, t.brassHi, 'brass', bone, region);
+        }
+      }
+    }
+  }
+
+  // Right shoulder arch closing front and back diagonal baldric straps continuously (y=143..146)
+  for (let z = -11; z <= 9; z += 1) {
+    const fz = (z + 1.0) / 10.0;
+    const archY = Math.round(145.6 - fz * fz * 1.8);
+    for (let dx = -3.0; dx <= 3.0; dx += 1) {
+      const x = Math.round(11.0 + dx);
+      const isEdge = Math.abs(dx) >= 2.2;
+      const isStripe = Math.abs(dx) <= 0.8;
+      const col = isEdge ? t.brassHi : (isStripe ? t.tealHi : t.tealBase);
+      const mat = isEdge ? 'brass' : 'silk';
+      put(x, archY, z, col, mat, 'spine', 'ABDOMEN');
+      put(x, archY - 1, z, col, mat, 'spine', 'ABDOMEN');
     }
   }
 

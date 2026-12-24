@@ -281,24 +281,21 @@ function sculptWingedPauldron(bag, side, sh) {
   const isLeft = side < 0;
   const bone = isLeft ? 'shoulder.L' : 'shoulder.R';
   const region = isLeft ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-  const baseX = isLeft ? -14 : 13;
+  const baseX = isLeft ? -13 : 12;
 
-  // Inner shoulder bridge connecting chest wall cleanly to winged pauldron
+  // Seated shoulder pauldron curving flush from collar/chest rim over the deltoid onto upper arm
   for (let i = 0; i <= 14; i += 1) {
     const t = i / 14;
-    const wx = Math.round(baseX + side * (t * 13.5));
-    const archY = Math.round(147 + Math.sin(t * Math.PI * 0.82) * 5.0);
-    const zHalf = Math.max(2, Math.round(7.0 - t * 2.8));
+    const wx = Math.round(baseX + side * (t * 14.5));
+    const archY = Math.round(145.5 - t * 3.0 + Math.sin(t * Math.PI) * 2.2);
+    const zHalf = Math.max(4, Math.round(8.2 - t * 2.6));
     for (let dz = -zHalf; dz <= zHalf; dz += 1) {
       const z = Math.round(-1.5 + dz);
-      for (let dy = -1; dy <= 1; dy += 1) {
+      const yLow = t > 0.55 ? -3 : -2;
+      for (let dy = yLow; dy <= 1; dy += 1) {
         const y = archY + dy;
-        if (i === 0 && dy === -1) {
-          bag.set(wx, y, z, sh.crimsonDeep, 'fabric', 'chest', z < 0 ? 'BACK' : 'CHEST');
-          continue;
-        }
         const rim = dy === 1 || Math.abs(dz) === zHalf || i >= 12;
-        const color = rim ? (i >= 13 ? sh.goldHi : sh.goldBase) : (dy === -1 ? sh.crimsonDeep : sh.crimsonBase);
+        const color = rim ? (i >= 13 ? sh.goldHi : sh.goldBase) : (dy <= -1 ? sh.crimsonDeep : sh.crimsonBase);
         const material = rim ? 'brass' : 'fabric';
         bag.set(wx, y, z, color, material, i <= 4 ? 'chest' : bone, i <= 4 ? (z < 0 ? 'BACK' : 'CHEST') : region);
       }
@@ -313,27 +310,27 @@ function sculptCeremonialArm(bag, side, sh) {
   const uaRegion = isLeft ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
   const faRegion = isLeft ? 'FOREARM_L' : 'FOREARM_R';
 
-  // Upper arm sleeve: y = 113..139 (clear outside upperArm body bounds and elbow bend)
-  for (let y = 113; y <= 139; y += 1) {
-    const t = (139 - y) / 27;
-    const cx = isLeft ? (-22.6 - t * 4.8) : (21.6 + t * 4.8);
-    const cz = -2.0 - t * 0.6;
-    const rx = 6.9 + (t < 0.25 ? (0.25 - t) * 4.0 : 0);
-    const rz = 8.4;
-    const wall = 1.6;
+  // Upper arm sleeve: y = 111..144 (welded continuously into shoulder pauldron and elbow)
+  for (let y = 111; y <= 144; y += 1) {
+    const t = (144 - y) / 33;
+    const cx = isLeft ? (-21.8 - t * 5.6) : (20.8 + t * 5.6);
+    const cz = -1.8 - t * 0.4;
+    const rx = 7.4 + (t < 0.25 ? (0.25 - t) * 3.6 : 0);
+    const rz = 8.6 - t * 0.4;
+    const wall = 1.9;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const qO = Math.abs((x - cx) / rx) ** 2.6 + Math.abs((z - cz) / rz) ** 2.6;
         const qI = Math.abs((x - cx) / (rx - wall)) ** 2.6 + Math.abs((z - cz) / (rz - wall)) ** 2.6;
         if (qO > 1.0 || qI < 1.0) continue;
-        // Keep medial upper arm open toward chest and shoulder
-        if (y >= 114 && y <= 144 && (isLeft ? x > -23 : x < 22)) continue;
+        // Keep medial torso cavity clear while sealing armhole seam
+        if (y >= 116 && y <= 140 && (isLeft ? x > -17 : x < 16) && z > -9 && z < 7) continue;
         let color = sh.ivoryBase;
         let material = 'silk';
-        if (y >= 136) {
-          color = y >= 141 ? sh.goldBase : sh.crimsonBase;
-          material = y >= 141 ? 'brass' : 'fabric';
-        } else if (y <= 116) {
+        if (y >= 137) {
+          color = y >= 142 ? sh.goldBase : sh.crimsonBase;
+          material = y >= 142 ? 'brass' : 'fabric';
+        } else if (y <= 115) {
           color = sh.goldShade;
           material = 'brass';
         } else if (Math.abs(z - cz) <= 1.2 && (isLeft ? x < cx : x > cx)) {

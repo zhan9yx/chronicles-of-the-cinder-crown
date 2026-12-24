@@ -232,11 +232,37 @@ function assembleDoubletShell(pal) {
         }
       }
     }
-    // Bridge puffed shoulder cap to upperArm sleeve & rear chest yoke
+    // Bridge puffed shoulder cap continuously to upperArm sleeve & torso yoke
     for (let y = 138; y <= 145; y += 1) {
-      const bx = side < 0 ? -25 : 24;
-      emit(bx, y, -8, h.navyHi, 'silk', uaBone, rU);
-      emit(bx, y, 5, h.navyHi, 'silk', uaBone, rU);
+      const f = (145 - y) / 7;
+      const xIn = side < 0 ? -16 : 15;
+      const xOut = side < 0 ? Math.round(-23 - f * 3.5) : Math.round(22 + f * 3.5);
+      const xLo = Math.min(xIn, xOut);
+      const xHi = Math.max(xIn, xOut);
+      for (let x = xLo; x <= xHi; x += 1) {
+        const rzCap = 8.4 + f * 1.4;
+        for (let z = -11; z <= 8; z += 1) {
+          const dz = z + 1.8;
+          if (Math.abs(dz) > rzCap) continue;
+          const isOuter = y >= 144 || Math.abs(dz) >= rzCap - 1.8 || (side < 0 ? x <= xOut + 1 : x >= xOut - 1);
+          if (!isOuter) continue;
+          const pane = (Math.round(z) & 2) === 0;
+          emit(x, y, z, pane ? h.crimsonHi : h.navyHi, 'silk', uaBone, rU);
+        }
+      }
+    }
+    // Armhole gusset sealing torso wall solidly to upper arm sleeve (y=118..139)
+    for (let y = 118; y <= 139; y += 1) {
+      const f = (139 - y) / 21;
+      const xIn = side < 0 ? -16 : 15;
+      const xOut = side < 0 ? Math.round(-21 - f * 4.0) : Math.round(20 + f * 4.0);
+      const xLo = Math.min(xIn, xOut);
+      const xHi = Math.max(xIn, xOut);
+      for (let x = xLo; x <= xHi; x += 1) {
+        for (const zWall of [-10, -9, 6, 7]) {
+          emit(x, y, zWall, zWall < 0 ? h.navyDk : h.navy, 'silk', 'chest', zWall < 0 ? 'BACK' : 'CHEST');
+        }
+      }
     }
     for (let y = 144; y <= 150; y += 1) {
       const bx0 = side < 0 ? -19 : 11;
@@ -250,23 +276,19 @@ function assembleDoubletShell(pal) {
     }
 
     // Upper arm paned puff tapering cleanly to elbow (upperArm.L/R)
-    for (let y = 112; y <= 138; y += 1) {
-      const f = (138 - y) / 26;
-      const cx = side < 0 ? -23.0 - f * 4.0 : 22.0 + f * 4.0;
-      const cz = -1.8 - f * 0.5;
+    for (let y = 111; y <= 139; y += 1) {
+      const f = (139 - y) / 28;
+      const cx = side < 0 ? -23.0 - f * 4.5 : 22.0 + f * 4.5;
+      const cz = -1.8;
       const puffBoost = f < 0.42 ? Math.sin((f / 0.42) * Math.PI) * 1.4 : 0;
-      const rx = 7.0 + puffBoost;
-      const rz = 8.0 + puffBoost;
+      const rx = 7.0 + puffBoost - f * 0.4;
+      const rz = 8.0 + puffBoost - f * 0.9;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
           const d = (dx / rx) ** 2 + (dz / rz) ** 2;
           if (d > 1.0 || d < 0.72) continue;
-          if (side < 0 && x > -24 && y >= 120 && y <= 138) continue;
-          if (side > 0 && x < 23 && y >= 120 && y <= 138) continue;
-          if (y <= 119 && side < 0 && x > -29) continue;
-          if (y <= 119 && side > 0 && x < 28) continue;
           const isPane = f < 0.55 && ((Math.round(Math.atan2(dz, dx) * 3.0) & 1) === 0);
           const isGoldBand = y === 124 || y === 112;
           emit(
@@ -338,8 +360,6 @@ export function build(options = {}) {
     wearableParts: [...grouped.entries()].filter(([bone]) => bone !== 'pelvis').map(([bone, voxels]) => ({
       bone,
       voxels: voxels.filter((v) => {
-        if ((bone === 'upperArm.L' || bone === 'upperArm.R') && v.y === 112 && v.z >= 2 && Math.abs(v.x) >= 29) return false;
-        if (bone === 'shoulder.R' && v.y === 144 && v.x >= 23 && v.x <= 25 && v.z >= -3 && v.z <= 1) return false;
         if (bone === 'chest' && v.x === 18 && v.y >= 131 && v.y <= 136 && v.z === -9) return false;
         return true;
       }),

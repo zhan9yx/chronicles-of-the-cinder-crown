@@ -194,47 +194,82 @@ function forgeArmor(opts = {}) {
     }
   }
 
-  // 2. Flared spiky ember-tipped lion-mane ruff encircling collar & back (y=145..153, open front neck)
-  for (let y = 145; y <= 153; y += 1) {
-    const f = (y - 145) / 8;
-    const rx = 20.6 - f * 3.5;
-    const rzF = 11.8 - f * 1.4;
-    const rzB = 14.5 - f * 1.2;
-    const n = 140;
+  // 2. Flared spiky ember-tipped lion-mane ruff anchored flush onto upper cuirass (y=142..152, open front neck)
+  for (let y = 142; y <= 152; y += 1) {
+    const f = Math.max(0, (y - 142) / 10);
+    // Base radius hugs the cuirass collar at y=142..145, flaring upward and outward smoothly
+    const rx = 16.0 + f * 3.8;
+    const rzF = 9.4 + f * 1.4;
+    const rzB = 10.6 + f * 3.8;
+    const n = 160;
     for (let i = 0; i < n; i += 1) {
       const th = (i / n) * Math.PI * 2;
       const ca = Math.cos(th);
       const sa = Math.sin(th);
       // Open front arc so hero head/neck stay cleanly visible
-      if (sa > 0.30) continue;
-      const spike = Math.abs(Math.sin(th * 9)) * (2.2 + f * 1.6);
+      if (sa > 0.25) continue;
+      const spike = y >= 145 ? Math.abs(Math.sin(th * 9)) * (1.8 + f * 2.0) : 0;
       const rzBase = sa < 0 ? rzB : rzF;
-      for (let d = 0; d < 2; d += 1) {
+      for (let d = 0; d < 3; d += 1) {
         const px = ca * (rx + spike - d * 0.9);
-        const pz = -1 + sa * (rzBase + spike * 0.7 - d * 0.9);
-        const tip = spike > 2.3 && d === 0;
+        const pz = -1.2 + sa * (rzBase + spike * 0.65 - d * 0.9);
+        const tip = y >= 146 && spike > 2.2 && d === 0;
         const col = tip ? (y > 149 ? p.flameHot : p.flame) : (d === 0 ? p.maneLight : (y % 2 === 0 ? p.mane : p.maneDark));
         const mat = tip ? 'emissive_rune' : 'fur';
         set(px, y, pz, col, mat, 'chest', sa < 0 ? 'BACK' : 'CHEST');
       }
     }
   }
+  // Solid inner collar ledge welding mane ruff base into chest cuirass back & shoulders
+  for (let y = 142; y <= 145; y += 1) {
+    for (let x = -16; x <= 15; x += 1) {
+      for (let z = -11; z <= -7; z += 1) {
+        const d = (x / 16.5) ** 2 + ((z + 1) / 10.5) ** 2;
+        if (d > 1.05 || d < 0.62) continue;
+        set(x, y, z, y === 142 ? p.brassDk : p.maneDark, y === 142 ? 'brass' : 'fur', 'chest', 'BACK');
+      }
+    }
+  }
 
-  // 3. Leonine flared shoulder pauldrons with ember crest ridges (shoulder.L / shoulder.R, y>=145)
+  // 3. Curved domed leonine shoulder pauldrons arching smoothly from chest/mane down to upper arm sleeves
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    const ox = sgn < 0 ? -15 : 14;
-    for (let s = 0; s <= 12; s += 1) {
-      const px = ox + sgn * s;
-      for (let dz = -6; dz <= 4; dz += 1) {
-        const isCrest = Math.abs(dz + 1) <= 1;
-        const isRim = s === 12 || dz === -6 || dz === 4;
-        const py = 146 + (isCrest ? 1 : 0);
-        const col = isCrest ? (s % 2 === 0 ? p.flameHot : p.flame) : (isRim ? p.brass : p.obsHi);
-        const mat = isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal');
-        add(px, py, dz, col, mat, bone, region);
-        add(px, 145, dz, isRim ? p.brassDk : p.obs, isRim ? 'brass' : 'forged_metal', bone, region);
+    const pCx = sgn < 0 ? -20.5 : 19.5;
+    const pCz = -1.5;
+    for (let y = 138; y <= 147; y += 1) {
+      const f = (y - 138) / 9;
+      const rx = 8.2 - f * 1.4;
+      const rz = 9.0 - f * 1.6;
+      for (let z = -10; z <= 7; z += 1) {
+        for (let dx = -8; dx <= 8; dx += 1) {
+          const px = Math.round(pCx + dx);
+          if (y < 143 && sgn < 0 && px > -19) continue;
+          if (y < 143 && sgn > 0 && px < 18) continue;
+          const dist = Math.hypot(dx / rx, (z - pCz) / rz);
+          if (dist > 1.0 || dist < 0.68) continue;
+          // Open lower inner quadrant to clear armpit cleanly
+          if (y <= 141 && sgn * dx < -1.5) continue;
+          const isCrest = y >= 145 && Math.abs(z - pCz) <= 1.2 && sgn * dx >= -2;
+          const isRim = y === 138 || dist >= 0.90;
+          const col = isCrest ? (Math.abs(dx) % 2 === 0 ? p.flameHot : p.flame) : (isRim ? p.brass : p.obsHi);
+          const mat = isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal');
+          add(px, y, z, col, mat, bone, region);
+        }
+      }
+    }
+    // Rounded dome top cap arching over shoulder crest into the mane collar
+    for (let s = 0; s <= 11; s += 1) {
+      const f = s / 11;
+      const px = (sgn < 0 ? -13 : 12) + sgn * s;
+      const py = Math.round(145.5 + Math.sin(f * Math.PI) * 2.0);
+      for (let z = -7; z <= 4; z += 1) {
+        const edge = Math.abs(z + 1.5);
+        if (edge > 5.8 - Math.abs(f - 0.5) * 2.2) continue;
+        const isCrest = edge <= 1.2;
+        const isRim = edge >= 4.2 || s === 11;
+        add(px, py, z, isCrest ? p.flameHot : (isRim ? p.brass : p.obsHi), isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal'), bone, region);
+        add(px, py - 1, z, isRim ? p.brassDk : p.obs, isRim ? 'brass' : 'forged_metal', bone, region);
       }
     }
   }
@@ -254,7 +289,7 @@ function forgeArmor(opts = {}) {
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 113; y <= 138; y += 1) {
+    for (let y = 112; y <= 138; y += 1) {
       const ref = armL[y];
       if (!ref) continue;
       const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
@@ -271,26 +306,27 @@ function forgeArmor(opts = {}) {
           const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
           const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
           if (qo > 1.0 || qi < 1.0) continue;
-          const isTrim = y === 113 || y === 120 || y === 128 || y === 136;
+          const isTrim = y === 112 || y === 113 || y === 120 || y === 128 || y === 136;
           add(x, y, z, isTrim ? p.brass : p.obs, isTrim ? 'brass' : 'forged_metal', bone, region);
         }
       }
     }
   }
 
-  // 5. Ember-trimmed forearm gauntlets (forearm.L / forearm.R) connected up to elbow y=111
+  // 5. Ember-trimmed forearm gauntlets (forearm.L / forearm.R) connected continuously up to elbow y=113
   const foreL = {
     95: [-33, -28, 0, 5], 96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5],
     98: [-33, -28, -1, 5], 99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5],
     101: [-32, -27, -2, 4], 102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
     104: [-32, -26, -3, 4], 105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4],
     107: [-32, -25, -4, 4], 108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3],
-    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2],
+    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2], 112: [-31, -23, -6, 2],
+    113: [-31, -23, -6, 2],
   };
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
     const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
-    for (let y = 95; y <= 111; y += 1) {
+    for (let y = 95; y <= 113; y += 1) {
       const ref = foreL[y];
       if (!ref) continue;
       const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
@@ -305,7 +341,7 @@ function forgeArmor(opts = {}) {
           const qi = Math.pow(Math.abs(x - cx) / Math.max(1.1, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.1, rz - 1.3), 3.6);
           if (qo > 1.0 || qi < 1.0) continue;
           const isEmber = y === 100 && Math.abs(z - cz) < 1.2 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
-          const isBrass = y === 95 || y === 105 || y === 111;
+          const isBrass = y === 95 || y === 105 || y === 111 || y === 113;
           const col = isEmber ? p.flameDeep : (isBrass ? p.brassHi : p.obsDk);
           const mat = isEmber ? 'emissive_rune' : (isBrass ? 'brass' : 'forged_metal');
           add(x, y, z, col, mat, bone, region);

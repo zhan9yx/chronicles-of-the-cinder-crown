@@ -167,7 +167,7 @@ function sculptBatikRobe(options) {
         if (robeRing(dx, dz, Math.max(2, rx - wall), Math.max(2, rz - wall), 2.9) < 1.0) continue;
 
         if (hasSlit && Math.abs(dz) <= 4.2) continue;
-        if (y >= 120 && y <= 144 && Math.abs(dx) > rx - 4.4 && dz >= -10.5 && dz <= 7.5) continue;
+        if (y >= 122 && y <= 141 && Math.abs(dx) > rx - 3.6 && dz >= -9.5 && dz <= 6.5) continue;
         if (y >= 142 && Math.abs(dx) < 8.4 && dz > -7.8 && dz < 4.5) continue;
 
         let col = dyeBlock(x, y, z, c.indigoMid, c.indigoHi, 6);
@@ -208,21 +208,36 @@ function sculptBatikRobe(options) {
     const uaBone = dir < 0 ? 'upperArm.L' : 'upperArm.R';
     const faBone = dir < 0 ? 'forearm.L' : 'forearm.R';
 
-    // Shoulder bridge joining chest to sleeve
-    for (let y = 145; y <= 145; y += 1) {
-      const xs = dir < 0 ? -27 : 20;
-      const xe = dir < 0 ? -21 : 26;
-      for (let x = xs; x <= xe; x += 1) {
-        for (let z = -9; z <= 6; z += 1) {
-          const isOut = dir < 0 ? x === xs : x === xe;
-          if (y < 145 && !isOut && z > -9 && z < 6) continue;
-          add(x, y, z, dyeBlock(x, y, z, c.indigoHi, c.indigoMid, 5), 'silk', shBone);
+    // Rounded sculpted shoulder cap dome connecting chest/shoulder seamlessly down into sleeve top (y=139..146)
+    for (let y = 139; y <= 146; y += 1) {
+      const t = (146 - y) / 7;
+      const cxL = -19.2 - t * 2.8;
+      const cxA = dir < 0 ? cxL : -1.0 - cxL;
+      const czA = -1.8;
+      const rX = 7.4 + Math.sin(t * Math.PI * 0.5) * 1.4;
+      const rZ = 8.4 + Math.sin(t * Math.PI * 0.5) * 1.4;
+      const isTopCap = y >= 144;
+      for (let x = Math.floor(cxA - rX - 2); x <= Math.ceil(cxA + rX + 2); x += 1) {
+        if (dir < 0 ? x > -14 : x < 13) continue;
+        for (let z = Math.floor(czA - rZ - 2); z <= Math.ceil(czA + rZ + 2); z += 1) {
+          const dx = x - cxA;
+          const dz = z - czA;
+          const outer = robeRing(dx, dz, rX, rZ, 2.5);
+          if (outer > 1.0) continue;
+          const inner = robeRing(dx, dz, Math.max(1.5, rX - 1.8), Math.max(1.5, rZ - 1.8), 2.5);
+          // Keep top cap solid so no vertical skylight hole appears above the shoulder
+          if (!isTopCap && inner < 1.0) continue;
+          // At y=144..145, keep the neck-side solid and outer shell dome thick
+          const col = y >= 145
+            ? dyeBlock(x, y, z, c.indigoHi, c.indigoMid, 5)
+            : dyeBlock(x, y, z, c.indigoMid, c.indigoHi, 5);
+          add(x, y, z, col, 'silk', y >= 143 ? shBone : uaBone);
         }
       }
     }
 
-    // Sleeve tube from y=141 down to y=102 (flaring into bell cuff)
-    for (let y = 102; y <= 141; y += 1) {
+    // Sleeve tube from y=142 down to y=102 (flaring into bell cuff), overlapping shoulder cap cleanly
+    for (let y = 102; y <= 142; y += 1) {
       const isFore = y < 112;
       const cxL = isFore ? -27.0 - (112 - y) * 0.22 : -21.5 - (140 - y) * 0.19;
       const cxA = dir < 0 ? cxL : -1.0 - cxL;
@@ -232,12 +247,12 @@ function sculptBatikRobe(options) {
       const rZ = cuff ? 9.6 : 9.2;
       const bone = isFore ? faBone : uaBone;
       for (let x = Math.floor(cxA - rX - 1); x <= Math.ceil(cxA + rX + 1); x += 1) {
-        if (y >= 118 && (dir < 0 ? x > -20 : x < 19)) continue;
+        if (y >= 118 && (dir < 0 ? x > -17 : x < 16)) continue;
         for (let z = Math.floor(czA - rZ - 1); z <= Math.ceil(czA + rZ + 1); z += 1) {
           const dx = x - cxA;
           const dz = z - czA;
           if (robeRing(dx, dz, rX, rZ, 2.8) > 1.0) continue;
-          if (robeRing(dx, dz, rX - 1.5, rZ - 1.5, 2.8) < 1.0) continue;
+          if (robeRing(dx, dz, rX - 1.8, rZ - 1.8, 2.8) < 1.0) continue;
           let col = dyeBlock(x, y, z, c.indigoMid, c.indigoLo, 5);
           let mat = 'silk';
           if (cuff) {

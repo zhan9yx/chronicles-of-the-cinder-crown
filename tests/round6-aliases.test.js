@@ -19,7 +19,7 @@ const pairs = [
 
 test('retired fauna resolve to a single active catalog entry and retain the correct pack', async () => {
   const { descriptors, routes } = await loadAssetCatalog();
-  assert.equal(descriptors.reduce((total, pack) => total + pack.entries.length, 0), 2934);
+  assert.equal(descriptors.reduce((total, pack) => total + pack.entries.length, 0), 3067);
   assert.equal(resolveCanonicalAssetId('unchanged_unknown_asset'), 'unchanged_unknown_asset');
   assert.equal(resolveCanonicalAssetId('constructor'), 'constructor');
 

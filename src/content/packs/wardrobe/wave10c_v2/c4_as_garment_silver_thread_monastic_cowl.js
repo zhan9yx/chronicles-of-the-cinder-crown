@@ -100,7 +100,6 @@ function assembleMonasticCowlVoxels(scheme) {
       const sdz = (iz + 1.0) / 13.8;
       if (sdx * sdx + sdz * sdz < 1.0) return;
     }
-    if (iy >= 172 && iy <= 189 && ix >= -15 && ix <= 14 && iz >= -6 && iz <= 2 && Math.abs(ix + 0.5) >= (iy >= 179 ? 6.0 : 9.0)) return;
     if (iy >= 149 && iy <= 156 && ix >= -6 && ix <= 5 && iz >= -8 && iz <= 3) return;
     if (iy <= 148 && ix >= -10 && ix <= 9 && iz >= -8 && iz <= 5) return;
     const bone = 'head';
@@ -185,20 +184,20 @@ function assembleMonasticCowlVoxels(scheme) {
     }
   }
 
-  // Sweeping pointed monastic tail behind the crown curving backward and down
-  for (let s = 0; s <= 18; s += 1) {
-    const t = s / 18;
-    const tz = -11 - t * 14.0;
-    const ty = 181 - t * 14.0 + Math.sin(t * Math.PI) * 3.5;
-    const radX = Math.max(1.4, 4.6 * (1 - t * 0.70));
-    const radY = Math.max(1.4, 3.8 * (1 - t * 0.65));
+  // Draped pointed monastic hood tail curving softly backward and down
+  for (let s = 0; s <= 16; s += 1) {
+    const t = s / 16;
+    const tz = -11.5 - t * 6.5;
+    const ty = 182 - t * 17.5 + Math.sin(t * Math.PI) * 1.4;
+    const radX = Math.max(1.5, 5.2 * (1 - t * 0.72));
+    const radY = Math.max(1.5, 4.0 * (1 - t * 0.65));
     for (let dy = -Math.ceil(radY); dy <= Math.ceil(radY); dy += 1) {
       for (let dx = -Math.ceil(radX); dx <= Math.ceil(radX); dx += 1) {
         if ((dx / radX) ** 2 + (dy / radY) ** 2 > 1.0) continue;
         const px = Math.round(cx + dx);
         const py = Math.round(ty + dy);
         const pz = Math.round(tz);
-        const isTipThread = s >= 16 || (Math.abs(dx) <= 0.6 && dy > 0);
+        const isTipThread = s >= 14 || (Math.abs(dx) <= 0.6 && dy > 0);
         put(
           px,
           py,

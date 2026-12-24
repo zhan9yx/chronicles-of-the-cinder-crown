@@ -1,0 +1,378 @@
+{
+  "packId": "landform_local_details",
+  "waveId": "BLD-LANDFORM-DETAIL-42",
+  "voxelSizeMeters": 0.0625,
+  "assetCount": 41,
+  "dryShell": true,
+  "assets": [
+    {
+      "id": "lf_det_volcanic_basalt_column_cluster",
+      "name": "",
+      "nameZh": "火山六棱玄武岩柱簇",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_basalt_column_cluster.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_basalt_column_cluster.png"
+    },
+    {
+      "id": "lf_det_volcanic_scoria_boulder_field",
+      "name": "",
+      "nameZh": "赤红熔渣角砾岩堆",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_scoria_boulder_field.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_scoria_boulder_field.png"
+    },
+    {
+      "id": "lf_det_volcanic_obsidian_dyke_outcrop",
+      "name": "",
+      "nameZh": "黑曜石岩脉露头",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_obsidian_dyke_outcrop.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_obsidian_dyke_outcrop.png"
+    },
+    {
+      "id": "lf_det_volcanic_lava_tube_arch_mouth",
+      "name": "",
+      "nameZh": "冷凝固结熔岩管拱口",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_lava_tube_arch_mouth.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_lava_tube_arch_mouth.png"
+    },
+    {
+      "id": "lf_det_volcanic_pumice_scree_apron",
+      "name": "",
+      "nameZh": "浮石碎屑坡脚堆裙",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_pumice_scree_apron.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_pumice_scree_apron.png"
+    },
+    {
+      "id": "lf_det_volcanic_sulfur_vent_chimney_dry",
+      "name": "",
+      "nameZh": "干式硫华喷气岩囱",
+      "subGroup": "volcanic",
+      "landformFamily": "volcanic",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_volcanic_sulfur_vent_chimney_dry.js",
+      "contactSheet": "contact_sheets/lf_det_volcanic_sulfur_vent_chimney_dry.png"
+    },
+    {
+      "id": "lf_det_impact_shatter_cone_outcrop",
+      "name": "",
+      "nameZh": "星陨震裂锥岩层露头",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_shatter_cone_outcrop.js",
+      "contactSheet": "contact_sheets/lf_det_impact_shatter_cone_outcrop.png"
+    },
+    {
+      "id": "lf_det_impact_shocked_breccia_slab",
+      "name": "",
+      "nameZh": "冲击角砾大块岩板",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_shocked_breccia_slab.js",
+      "contactSheet": "contact_sheets/lf_det_impact_shocked_breccia_slab.png"
+    },
+    {
+      "id": "lf_det_impact_vitreous_tektite_ridge",
+      "name": "",
+      "nameZh": "熔融玻璃陨石脊",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_vitreous_tektite_ridge.js",
+      "contactSheet": "contact_sheets/lf_det_impact_vitreous_tektite_ridge.png"
+    },
+    {
+      "id": "lf_det_impact_terraced_ejecta_boulder",
+      "name": "",
+      "nameZh": "阶梯溅射带巨砾组",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_terraced_ejecta_boulder.js",
+      "contactSheet": "contact_sheets/lf_det_impact_terraced_ejecta_boulder.png"
+    },
+    {
+      "id": "lf_det_impact_impact_melt_crust_ledge",
+      "name": "",
+      "nameZh": "星陨熔壳阶状岩台",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_impact_melt_crust_ledge.js",
+      "contactSheet": "contact_sheets/lf_det_impact_impact_melt_crust_ledge.png"
+    },
+    {
+      "id": "lf_det_impact_radial_fissure_marker_rock",
+      "name": "",
+      "nameZh": "放射裂隙玄岩标石",
+      "subGroup": "impact",
+      "landformFamily": "impact",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_impact_radial_fissure_marker_rock.js",
+      "contactSheet": "contact_sheets/lf_det_impact_radial_fissure_marker_rock.png"
+    },
+    {
+      "id": "lf_det_erosion_layered_sandstone_hoodoo",
+      "name": "",
+      "nameZh": "层理红砂岩风蚀石柱",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_layered_sandstone_hoodoo.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_layered_sandstone_hoodoo.png"
+    },
+    {
+      "id": "lf_det_erosion_river_cobble_point_bar",
+      "name": "",
+      "nameZh": "干涸河湾卵石浅滩堆",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_river_cobble_point_bar.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_river_cobble_point_bar.png"
+    },
+    {
+      "id": "lf_det_erosion_undercut_shale_overhang",
+      "name": "",
+      "nameZh": "水蚀掏空页岩悬檐",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_undercut_shale_overhang.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_undercut_shale_overhang.png"
+    },
+    {
+      "id": "lf_det_erosion_alluvial_boulder_fan",
+      "name": "",
+      "nameZh": "山前冲积砾石扇堆",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_alluvial_boulder_fan.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_alluvial_boulder_fan.png"
+    },
+    {
+      "id": "lf_det_erosion_dry_gully_check_ledge",
+      "name": "",
+      "nameZh": "干沟阶梯岩槛断坎",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_dry_gully_check_ledge.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_dry_gully_check_ledge.png"
+    },
+    {
+      "id": "lf_det_erosion_striated_canyon_buttress",
+      "name": "",
+      "nameZh": "水平条纹峡谷岩扶壁",
+      "subGroup": "erosion",
+      "landformFamily": "erosion",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_erosion_striated_canyon_buttress.js",
+      "contactSheet": "contact_sheets/lf_det_erosion_striated_canyon_buttress.png"
+    },
+    {
+      "id": "lf_det_karst_limestone_karst_pinnacle",
+      "name": "",
+      "nameZh": "溶蚀灰岩喀斯特尖峰",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_limestone_karst_pinnacle.js",
+      "contactSheet": "contact_sheets/lf_det_karst_limestone_karst_pinnacle.png"
+    },
+    {
+      "id": "lf_det_karst_fluted_rillenkarren_slab",
+      "name": "",
+      "nameZh": "溶沟纵纹石灰岩斜板",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_fluted_rillenkarren_slab.js",
+      "contactSheet": "contact_sheets/lf_det_karst_fluted_rillenkarren_slab.png"
+    },
+    {
+      "id": "lf_det_karst_dry_sinkhole_rim_rock",
+      "name": "",
+      "nameZh": "干涸天坑边缘崩岩",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_dry_sinkhole_rim_rock.js",
+      "contactSheet": "contact_sheets/lf_det_karst_dry_sinkhole_rim_rock.png"
+    },
+    {
+      "id": "lf_det_karst_stalagmite_cave_portal_frame",
+      "name": "",
+      "nameZh": "溶洞口钟乳石笋岩框",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_stalagmite_cave_portal_frame.js",
+      "contactSheet": "contact_sheets/lf_det_karst_stalagmite_cave_portal_frame.png"
+    },
+    {
+      "id": "lf_det_karst_natural_limestone_arch_mini",
+      "name": "",
+      "nameZh": "灰岩天生小石桥拱",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_natural_limestone_arch_mini.js",
+      "contactSheet": "contact_sheets/lf_det_karst_natural_limestone_arch_mini.png"
+    },
+    {
+      "id": "lf_det_karst_mossy_fissure_pavement_block",
+      "name": "",
+      "nameZh": "青苔裂隙石林岩块",
+      "subGroup": "karst",
+      "landformFamily": "karst",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_karst_mossy_fissure_pavement_block.js",
+      "contactSheet": "contact_sheets/lf_det_karst_mossy_fissure_pavement_block.png"
+    },
+    {
+      "id": "lf_det_glacial_striated_glacial_erratic",
+      "name": "",
+      "nameZh": "冰川擦痕漂砾巨石",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_striated_glacial_erratic.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_striated_glacial_erratic.png"
+    },
+    {
+      "id": "lf_det_glacial_crescent_moraine_boulder_pile",
+      "name": "",
+      "nameZh": "弧形终碛冰碛石堆",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_crescent_moraine_boulder_pile.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_crescent_moraine_boulder_pile.png"
+    },
+    {
+      "id": "lf_det_glacial_frost_shattered_slate_talus",
+      "name": "",
+      "nameZh": "冻融崩解板岩碎石坡",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_frost_shattered_slate_talus.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_frost_shattered_slate_talus.png"
+    },
+    {
+      "id": "lf_det_glacial_roche_moutonnee_hump",
+      "name": "",
+      "nameZh": "羊背石磨光冰蚀岩丘",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_roche_moutonnee_hump.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_roche_moutonnee_hump.png"
+    },
+    {
+      "id": "lf_det_glacial_ice_wedged_granite_split",
+      "name": "",
+      "nameZh": "冰楔劈裂花岗岩块",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_ice_wedged_granite_split.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_ice_wedged_granite_split.png"
+    },
+    {
+      "id": "lf_det_glacial_alpine_lichen_scree_berm",
+      "name": "",
+      "nameZh": "高山地衣碎石冰碛堤",
+      "subGroup": "glacial",
+      "landformFamily": "glacial",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_glacial_alpine_lichen_scree_berm.js",
+      "contactSheet": "contact_sheets/lf_det_glacial_alpine_lichen_scree_berm.png"
+    },
+    {
+      "id": "lf_det_coastal_wave_notched_cliff_foot",
+      "name": "",
+      "nameZh": "海蚀凹槽崖脚基岩",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_wave_notched_cliff_foot.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_wave_notched_cliff_foot.png"
+    },
+    {
+      "id": "lf_det_coastal_intertidal_barnacle_bench",
+      "name": "",
+      "nameZh": "潮间带藤壶阶梯岩台",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_intertidal_barnacle_bench.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_intertidal_barnacle_bench.png"
+    },
+    {
+      "id": "lf_det_coastal_sea_stack_pillar_base",
+      "name": "",
+      "nameZh": "海蚀残柱礁石基座",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_sea_stack_pillar_base.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_sea_stack_pillar_base.png"
+    },
+    {
+      "id": "lf_det_coastal_shingle_storm_berm_ridge",
+      "name": "",
+      "nameZh": "风暴砾石海滩高脊",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_shingle_storm_berm_ridge.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_shingle_storm_berm_ridge.png"
+    },
+    {
+      "id": "lf_det_coastal_salt_pitted_honeycomb_rock",
+      "name": "",
+      "nameZh": "盐风化蜂窝海蚀岩",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_salt_pitted_honeycomb_rock.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_salt_pitted_honeycomb_rock.png"
+    },
+    {
+      "id": "lf_det_coastal_driftwood_tide_line_boulders",
+      "name": "",
+      "nameZh": "高潮线浮木与海礁堆",
+      "subGroup": "coastal",
+      "landformFamily": "coastal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_coastal_driftwood_tide_line_boulders.js",
+      "contactSheet": "contact_sheets/lf_det_coastal_driftwood_tide_line_boulders.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_dry_travertine_rim_terrace",
+      "name": "",
+      "nameZh": "干式阶梯钙华泉台边沿",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_dry_travertine_rim_terrace.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_dry_travertine_rim_terrace.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_silica_sinter_mound_dry",
+      "name": "",
+      "nameZh": "干式硅华喷泉丘壳",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_silica_sinter_mound_dry.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_silica_sinter_mound_dry.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_mineral_crust_stepped_lip",
+      "name": "",
+      "nameZh": "矿盐结晶阶状泉唇",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_mineral_crust_stepped_lip.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_mineral_crust_stepped_lip.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_fumarole_cone_crusted_dry",
+      "name": "",
+      "nameZh": "干式硫盐结壳喷气锥",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_fumarole_cone_crusted_dry.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_fumarole_cone_crusted_dry.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_banded_geyserite_apron",
+      "name": "",
+      "nameZh": "条带间歇泉华岩裙",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_banded_geyserite_apron.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_banded_geyserite_apron.png"
+    }
+  ]
+}

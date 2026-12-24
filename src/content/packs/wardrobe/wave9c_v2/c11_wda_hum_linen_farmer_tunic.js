@@ -100,7 +100,6 @@ function buildWearableData(options = {}) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 94) return;
-    if (bone.startsWith('upperArm.') && iy >= 136 && Math.abs(ix) <= 23) return;
     const outBone = bone === 'pelvis' ? 'spine' : bone;
     const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
     voxels.set(`${ix},${iy},${iz}`, {
@@ -215,59 +214,63 @@ function buildWearableData(options = {}) {
     }
   }
 
-  // Short rolled linen sleeves (y=117..144) with high shoulder bridge
+  // Continuous rounded linen sleeves (y=99..146) with broad shoulder yoke bridge
   for (const sgn of [-1, 1]) {
     const left = sgn < 0;
     const shBone = left ? 'shoulder.L' : 'shoulder.R';
     const upBone = left ? 'upperArm.L' : 'upperArm.R';
+    const fBone = left ? 'forearm.L' : 'forearm.R';
     const reg = left ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const fReg = left ? 'FOREARM_L' : 'FOREARM_R';
 
-    for (let y = 145; y <= 146; y += 1) {
-      for (let z = -6; z <= 3; z += 1) {
-        const xStart = left ? -22 : 16;
-        const xEnd = left ? -17 : 21;
-        for (let x = xStart; x <= xEnd; x += 1) {
-          if (y <= 145 && Math.abs(x) < 20.5) continue;
-          record(x, y, z, blockTone(dyes.raw.yoke, x, y, z, 2, 0.08), 'fabric', shBone, reg);
+    // Broad solid shoulder yoke cap connecting torso rim seamlessly into sleeve
+    for (let y = 141; y <= 146; y += 1) {
+      const k = (y - 141) / 5;
+      const xIn = 14 + Math.round(k * 1);
+      const xOut = 26 - Math.round(k * 4);
+      const zMin = -9 + Math.round(k * 1);
+      const zMax = 6 - Math.round(k * 1);
+      for (let z = zMin; z <= zMax; z += 1) {
+        for (let ax = xIn; ax <= xOut; ax += 1) {
+          const px = left ? -ax : (ax - 1);
+          record(px, y, z, blockTone(dyes.raw.yoke, px, y, z, 2, 0.08), 'fabric', shBone, reg);
         }
       }
     }
 
-    for (let y = 117; y <= 144; y += 1) {
-      const u = (144 - y) / 27;
-      const sx = left ? -22.8 - u * 4.4 : 21.8 + u * 4.4;
-      const sz = -2.0;
-      const isRoll = y <= 120;
-      const rx = y >= 140 ? 6.2 : (isRoll ? 7.9 : 7.4);
-      const rz = y >= 140 ? 7.4 : (isRoll ? 8.8 : 8.4);
-      for (let a = 0; a < 52; a += 1) {
-        const ang = (a / 52) * Math.PI * 2;
-        const c = Math.cos(ang);
-        const s = Math.sin(ang);
-        const px = Math.round(sx + Math.sign(c) * Math.pow(Math.abs(c), 0.78) * rx);
-        const pz = Math.round(sz + Math.sign(s) * Math.pow(Math.abs(s), 0.78) * rz);
-        if (Math.abs(px) < 20) continue;
-        if (y >= 136 && Math.abs(px) < 21 && pz >= -8 && pz <= 5) continue;
-        const base = isRoll ? dyes.raw.yoke : dyes.raw.linen;
-        record(px, y, pz, blockTone(base, px, y, pz, 2, 0.09), isRoll ? 'silk' : 'fabric', upBone, reg);
+    // Solid dense upper-arm sleeve (y=110..144) with zero vertical seam slits
+    for (let y = 110; y <= 144; y += 1) {
+      const u = (144 - y) / 34;
+      const sx = left ? (-22.0 - u * 5.6) : (21.0 + u * 5.6);
+      const sz = -1.8 + u * 0.8;
+      const isRoll = y >= 117 && y <= 120;
+      const rxO = isRoll ? 8.1 : (7.8 - u * 0.8);
+      const rzO = isRoll ? 9.0 : (8.5 - u * 0.9);
+      for (let z = Math.floor(sz - rzO - 1); z <= Math.ceil(sz + rzO + 1); z += 1) {
+        for (let x = Math.floor(sx - rxO - 1); x <= Math.ceil(sx + rxO + 1); x += 1) {
+          const dO = ((x - sx) / rxO) ** 2 + ((z - sz) / rzO) ** 2;
+          const dI = ((x - sx) / (rxO - 1.8)) ** 2 + ((z - sz) / (rzO - 1.8)) ** 2;
+          if (dO > 1.0 || dI < 1.0) continue;
+          if (y >= 116 && y <= 140 && Math.abs(x + 0.5) < 16.5 && z > -8.5 && z < 7.0) continue;
+          const base = isRoll ? dyes.raw.yoke : dyes.raw.linen;
+          record(x, y, z, blockTone(base, x, y, z, 2, 0.09), isRoll ? 'silk' : 'fabric', upBone, reg);
+        }
       }
     }
-  }
 
-  // Matching rolled linen forearm wraps (forearm.L / forearm.R, y=102..109)
-  for (const sgn of [-1, 1]) {
-    const left = sgn < 0;
-    const fBone = left ? 'forearm.L' : 'forearm.R';
-    const fReg = left ? 'FOREARM_L' : 'FOREARM_R';
-    const cxF = left ? -29.0 : 28.0;
-    for (let y = 102; y <= 109; y += 1) {
-      const isCord = y === 103 || y === 108;
-      for (let z = -7; z <= 8; z += 1) {
-        for (let x = Math.floor(cxF - 7); x <= Math.ceil(cxF + 7); x += 1) {
-          const dx = Math.abs(x - cxF);
-          const dz = Math.abs(z - 0.5);
-          const d = Math.max(dx / 5.5, dz / 5.8);
-          if (d < 1.0 || d > 1.22) continue;
+    // Continuous rounded forearm sleeve & cord-trimmed wrist cuff (y=99..112)
+    for (let y = 99; y <= 112; y += 1) {
+      const f = (112 - y) / 13;
+      const cxF = left ? (-27.4 - f * 1.6) : (26.4 + f * 1.6);
+      const czF = -0.8 + f * 1.8;
+      const rxO = 7.0 - f * 0.7;
+      const rzO = 7.7 - f * 0.7;
+      const isCord = y === 100 || y === 101 || y === 108;
+      for (let z = Math.floor(czF - rzO - 1); z <= Math.ceil(czF + rzO + 1); z += 1) {
+        for (let x = Math.floor(cxF - rxO - 1); x <= Math.ceil(cxF + rxO + 1); x += 1) {
+          const dO = ((x - cxF) / rxO) ** 2 + ((z - czF) / rzO) ** 2;
+          const dI = ((x - cxF) / (rxO - 1.6)) ** 2 + ((z - czF) / (rzO - 1.6)) ** 2;
+          if (dO > 1.0 || dI < 1.0) continue;
           const col = isCord ? blockTone(dyes.raw.cord, x, y, z, 2, 0.09) : blockTone(dyes.raw.linen, x, y, z, 2, 0.09);
           record(x, y, z, col, isCord ? 'silk' : 'fabric', fBone, fReg);
         }

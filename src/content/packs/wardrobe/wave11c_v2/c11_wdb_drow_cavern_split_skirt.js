@@ -92,17 +92,15 @@ function weaveSilkSkirt(pal) {
   // Sculpted corset waistband with forged web trim and violet rune clasp: y=89..100
   for (let y = 89; y <= 100; y += 1) {
     const taper = (y - 89) / 11;
-    const rx = 19.4 - taper * 0.8;
-    const rz = (y <= 91 ? 13.8 : 11.8) - taper * 0.5;
+    const rx = 19.6 - taper * 1.0;
+    const rz = 12.6 - taper * 0.9;
     for (let z = -15; z <= 16; z += 1) {
       for (let x = -22; x <= 21; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         const dOut = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const dIn = (dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2;
+        const dIn = (dx / (rx - 2.2)) ** 2 + (dz / (rz - 2.2)) ** 2;
         if (dOut > 1.0 || dIn < 1.0) continue;
-        if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 11 : 8) && y <= 98) continue;
-        if (y <= 92 && x >= 3 && x <= 10 && z >= 9) continue;
 
         const isClaspRune = y >= 94 && y <= 96 && dz > 8.5 && Math.abs(dx) <= 1.6;
         const isWebTrim = y === 99 || y === 91 || (y >= 92 && y <= 98 && dz > 8.5 && Math.abs(dx) <= 3.5);
@@ -123,8 +121,8 @@ function weaveSilkSkirt(pal) {
     const isShin = y <= 44;
     const zShift = isShin ? -3.0 + ((y - 24) / 20) * 2.5 : -0.5;
     const rx = 19.6 + Math.pow(f, 1.3) * 4.4;
-    const rz = 12.2 + Math.pow(f, 1.25) * 3.8;
-    const wall = 2.0;
+    const rz = 12.6 + Math.pow(f, 1.25) * 3.8;
+    const wall = 2.2;
 
     for (let z = -19; z <= 17; z += 1) {
       for (let x = -26; x <= 25; x += 1) {
@@ -134,9 +132,9 @@ function weaveSilkSkirt(pal) {
         const inE = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
         if (outE > 1.0 || inE < 1.0) continue;
 
-        // Ultra-high lateral slits spanning y=24..83
-        const slitHalfZ = 3.8 + f * 2.4;
-        if (y <= 83 && Math.abs(dz) < slitHalfZ && Math.abs(dx) > 11.0) continue;
+        // Ultra-high lateral slits spanning y=24..82 (anchored cleanly to waistband above y=82)
+        const slitHalfZ = 2.8 + f * 2.0;
+        if (y <= 82 && Math.abs(dz) < slitHalfZ && Math.abs(dx) > 13.0) continue;
         // Front panel stops higher as a sleek chevron at y=40
         if (dz >= 0 && y < 40) continue;
         // Asymmetric swallowtail cutout on center rear hem
@@ -144,19 +142,17 @@ function weaveSilkSkirt(pal) {
         // Split center seam cleanly for independent leg animation
         if (y <= 85 && Math.abs(dx) < 0.7 && dz < 6.0 && dz > -6.0) continue;
 
-        // Clearance from HeroBody
+        // Clearance from HeroBody (kept strictly inside the inner wall so no wall punctures occur)
         if (isShin) {
           if (x >= -17 && x <= -7 && z >= -9 && z <= 6) continue;
           if (x >= 6 && x <= 16 && z >= -9 && z <= 6) continue;
-        } else {
-          if (x >= -18 && x <= 17 && z >= -10 && z <= 9) continue;
         }
 
         const isL = x <= -1;
         const bone = isShin ? (isL ? 'shin.L' : 'shin.R') : (isL ? 'thigh.L' : 'thigh.R');
         const reg = isShin ? (isL ? 'SHIN_L' : 'SHIN_R') : (isL ? 'THIGH_L' : 'THIGH_R');
 
-        const nearSlitEdge = y <= 83 && Math.abs(Math.abs(dz) - slitHalfZ) <= 1.5 && Math.abs(dx) > 10.0;
+        const nearSlitEdge = y <= 82 && Math.abs(Math.abs(dz) - slitHalfZ) <= 1.2 && Math.abs(dx) > 12.0;
         const isRunePip = (y === 40 || y === 62 || y === 28) && nearSlitEdge;
         const isWebStripe = nearSlitEdge || (y % 12 === 0 && dz > 7.5);
         const isBrocade = ((y + Math.abs(Math.round(dx))) % 9 < 3);

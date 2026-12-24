@@ -509,6 +509,10 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_megacity_pilot_landmarks: '海港水力巨城核心地标',
   pack_portable_items: '通用硬质便携小件',
   pack_hero_avatar_exemplars: '英雄人形精雕样板',
+  pack_urban_section_kit: '街道断面路沿与排水构件',
+  pack_foundation_edge_kit: '墙脚接地与店前外摆构件',
+  pack_streetwall_connectors: '沿街墙面连接与拱廊构件',
+  pack_landform_local_details: '局部地貌细节与岩石小景',
 });
 
 function hasOwn(obj, key) {
