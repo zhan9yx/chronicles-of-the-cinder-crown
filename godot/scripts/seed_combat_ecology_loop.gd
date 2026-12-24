@@ -19,6 +19,11 @@ extends Node3D
 ## - 6-gate fail-closed [E] Naming Evolution Ritual (`lizardfolk -> dragonkin_warden`,
 ##   `goblin -> hobgoblin_captain`, `wolf -> tempest_direwolf`) with stat/rank/scale/
 ##   emissive aura/title upgrades and bit-exact F5/F9 snapshot/restore (0 orphan leaks).
+## - M3-08 dual-mode bridge to M3-07 `SeedCombatNode` (`RealTime` <-> `TacticalTurns`):
+##   lossless clock switching with a pre/post vitals audit, tactical command staging with
+##   AP / path / hit / damage / status / surface-synergy previews, turn queue, and enemy
+##   intent telegraphs for all 8 archetypes. Falls back to a deterministic GDScript
+##   backend when the GDExtension is not loaded.
 
 signal ecology_state_changed(creature_id: String, clade: String, prev_state: String, next_state: String)
 signal squad_command_issued(squad_id: String, commander_id: String, order: String, member_ids: Array)
@@ -30,6 +35,9 @@ signal player_weapon_swapped(prev_weapon: Dictionary, next_weapon: Dictionary)
 signal trophy_requested(death_id: String, species_id: String, position: Vector3)
 signal weapon_projectile_impact(report: Dictionary)
 signal player_defense_resolved(report: Dictionary)
+signal combat_clock_switched(from_clock: String, to_clock: String, report: Dictionary)
+signal tactical_command_staged(preview: Dictionary)
+signal enemy_intents_telegraphed(intents: Array)
 
 const Armory = preload("res://scripts/seed_armory.gd")
 const WeaponCombat = preload("res://scripts/seed_weapon_combat.gd")
@@ -243,6 +251,82 @@ const CONSTRUCT_SPECIES: Array[String] = ["slag_golem", "golem", "construct"]
 
 const CAMPFIRE_SPECIES: Array[String] = ["goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk"]
 
+const CLOCK_REAL_TIME: String = "real_time"
+const CLOCK_TACTICAL: String = "tactical_turns"
+const DUAL_HERO_ID: String = "hero"
+const TACTICAL_MOVE_METERS_PER_AP: float = 3.0
+
+## Canonical M3-07 archetype ids (`seed_core::combat_tactics::EnemyArchetype::as_str`).
+const DUAL_ARCHETYPES: Array[String] = [
+	"melee_bruiser", "shield_warden", "ranged_archer", "elemental_caster",
+	"skirmisher_mobile", "crowd_controller", "pack_ecology_swarm", "apex_boss",
+]
+
+## Design-brief labels accepted as lookup aliases for the canonical archetype ids.
+const ARCHETYPE_LABEL_ALIASES: Dictionary = {
+	"bruiser": "melee_bruiser",
+	"shieldbearer": "shield_warden",
+	"archer": "ranged_archer",
+	"caster": "elemental_caster",
+	"skirmisher": "skirmisher_mobile",
+	"flanker": "skirmisher_mobile",
+	"controller": "crowd_controller",
+	"beast_charger": "pack_ecology_swarm",
+	"boss_warden": "apex_boss",
+}
+
+## Mirrors `archetype_behavior_profile` (weapons, preferred range band, move step) and
+## adds the telegraph vocabulary the HUD shows before each enemy action.
+const ARCHETYPE_INTENT_PROFILES: Dictionary = {
+	"melee_bruiser": {"primary": "bruiser_cleave", "secondary": "iron_shove", "min_m": 0.0, "max_m": 3.2, "step_m": 3.0, "telegraph": "overhead_cleave"},
+	"shield_warden": {"primary": "warden_bash", "secondary": "iron_shove", "min_m": 0.0, "max_m": 2.8, "step_m": 2.4, "telegraph": "guarded_bash"},
+	"ranged_archer": {"primary": "longbow_shot", "secondary": "skirmish_fang", "min_m": 5.0, "max_m": 18.0, "step_m": 3.5, "telegraph": "aimed_volley"},
+	"elemental_caster": {"primary": "storm_arc", "secondary": "cinder_bolt", "min_m": 4.5, "max_m": 15.0, "step_m": 2.8, "telegraph": "elemental_channel"},
+	"skirmisher_mobile": {"primary": "skirmish_fang", "secondary": "longbow_shot", "min_m": 0.0, "max_m": 3.0, "step_m": 4.5, "telegraph": "flank_lunge"},
+	"crowd_controller": {"primary": "frost_snare", "secondary": "gale_push", "min_m": 3.5, "max_m": 13.0, "step_m": 3.0, "telegraph": "snare_zone"},
+	"pack_ecology_swarm": {"primary": "pack_bite", "secondary": "skirmish_fang", "min_m": 0.0, "max_m": 2.6, "step_m": 4.0, "telegraph": "pack_pounce"},
+	"apex_boss": {"primary": "boss_halberd_sweep", "secondary": "boss_cataclysm_slam", "min_m": 0.0, "max_m": 4.5, "step_m": 3.2, "telegraph": "sweeping_arc"},
+}
+
+## Shared weapon facts (from `default_archetype_weapons`) used for telegraphs and the fallback.
+const DUAL_WEAPON_TABLE: Dictionary = {
+	"cinder_blade": {"range_m": 3.2, "ap": 1, "stamina": 14.0, "mana": 0.0, "cooldown_ms": 800, "windup_ms": 200, "projectile": false, "damage": 24.0, "element": "fire"},
+	"iron_shove": {"range_m": 3.0, "ap": 1, "stamina": 16.0, "mana": 0.0, "cooldown_ms": 1200, "windup_ms": 180, "projectile": false, "damage": 14.0, "element": "physical"},
+	"bruiser_cleave": {"range_m": 3.4, "ap": 2, "stamina": 22.0, "mana": 0.0, "cooldown_ms": 1400, "windup_ms": 350, "projectile": false, "damage": 32.0, "element": "physical"},
+	"warden_bash": {"range_m": 2.8, "ap": 1, "stamina": 16.0, "mana": 0.0, "cooldown_ms": 1000, "windup_ms": 220, "projectile": false, "damage": 18.0, "element": "physical"},
+	"longbow_shot": {"range_m": 20.0, "ap": 1, "stamina": 12.0, "mana": 0.0, "cooldown_ms": 900, "windup_ms": 220, "projectile": true, "damage": 22.0, "element": "physical"},
+	"storm_arc": {"range_m": 16.0, "ap": 2, "stamina": 0.0, "mana": 18.0, "cooldown_ms": 1500, "windup_ms": 360, "projectile": true, "damage": 24.0, "element": "lightning"},
+	"cinder_bolt": {"range_m": 16.0, "ap": 1, "stamina": 0.0, "mana": 14.0, "cooldown_ms": 1100, "windup_ms": 280, "projectile": true, "damage": 22.0, "element": "fire"},
+	"skirmish_fang": {"range_m": 3.0, "ap": 1, "stamina": 10.0, "mana": 0.0, "cooldown_ms": 600, "windup_ms": 140, "projectile": false, "damage": 19.0, "element": "physical"},
+	"frost_snare": {"range_m": 14.0, "ap": 2, "stamina": 0.0, "mana": 16.0, "cooldown_ms": 1300, "windup_ms": 300, "projectile": true, "damage": 18.0, "element": "ice"},
+	"gale_push": {"range_m": 12.0, "ap": 1, "stamina": 0.0, "mana": 14.0, "cooldown_ms": 1100, "windup_ms": 200, "projectile": false, "damage": 12.0, "element": "wind"},
+	"pack_bite": {"range_m": 2.6, "ap": 1, "stamina": 8.0, "mana": 0.0, "cooldown_ms": 550, "windup_ms": 130, "projectile": false, "damage": 15.0, "element": "physical"},
+	"boss_halberd_sweep": {"range_m": 4.5, "ap": 2, "stamina": 22.0, "mana": 0.0, "cooldown_ms": 1400, "windup_ms": 380, "projectile": false, "damage": 36.0, "element": "physical"},
+	"boss_cataclysm_slam": {"range_m": 5.0, "ap": 3, "stamina": 28.0, "mana": 15.0, "cooldown_ms": 2200, "windup_ms": 480, "projectile": false, "damage": 46.0, "element": "fire"},
+	"boss_cinder_nova": {"range_m": 9.0, "ap": 3, "stamina": 15.0, "mana": 30.0, "cooldown_ms": 2600, "windup_ms": 520, "projectile": false, "damage": 52.0, "element": "fire"},
+}
+
+## Element -> status the hit applies (mirrors `resolve_elemental_reaction_full` defaults).
+const ELEMENT_STATUS_PREVIEW: Dictionary = {
+	"fire": "burning", "lightning": "shocked", "water": "wet", "ice": "chilled",
+}
+
+## Player weapon intents (PlayerController.resolve_weapon_combat_intent) -> unified intent.
+const PLAYER_INTENT_BRIDGE: Dictionary = {
+	"melee_slash": {"kind": "use_weapon", "weapon_id": "cinder_blade"},
+	"melee_thrust": {"kind": "use_weapon", "weapon_id": "skirmish_fang"},
+	"melee_heavy_smash": {"kind": "use_weapon", "weapon_id": "bruiser_cleave"},
+	"bow_draw": {"kind": "local"},
+	"bow_release": {"kind": "use_weapon", "weapon_id": "longbow_shot"},
+	"crossbow_reload": {"kind": "local"},
+	"crossbow_fire": {"kind": "use_weapon", "weapon_id": "longbow_shot"},
+	"shield_block": {"kind": "defend", "defense_kind": "guard", "duration_ms": 1200},
+	"shield_parry": {"kind": "defend", "defense_kind": "parry", "duration_ms": 180},
+	"shield_bash": {"kind": "use_weapon", "weapon_id": "warden_bash"},
+	"staff_spellcast": {"kind": "use_weapon", "weapon_id": "cinder_bolt"},
+	"dodge_roll": {"kind": "defend", "defense_kind": "dodge", "duration_ms": 280},
+}
+
 const CLADE_FORBIDDEN_STATES: Dictionary = {
 	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
 	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
@@ -307,6 +391,12 @@ var _creature_death_serials: Dictionary = {}
 var armor_mitigator: Callable
 var staff_mana_spender: Callable
 var weapon_power: Callable
+
+var _dual_backend: Object = null
+var _dual_backend_owned_node: bool = false
+var _dual_backend_name: String = ""
+var _dual_ms_remainder: float = 0.0
+var _staged_commands: Array[Dictionary] = []
 
 
 func _exit_tree() -> void:
@@ -410,6 +500,7 @@ func detach_and_cleanup() -> void:
 	armor_mitigator = Callable()
 	staff_mana_spender = Callable()
 	weapon_power = Callable()
+	detach_dual_mode_combat()
 	_active_player_weapon = {
 		"item_id": "sword",
 		"instance_id": "inst_starter_sword",
@@ -3611,3 +3702,890 @@ func _vec3_from_variant(raw: Variant) -> Vector3:
 		var d: Dictionary = raw as Dictionary
 		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
 	return Vector3.ZERO
+
+
+
+# =============================================================================
+# M3-08 Dual-Mode Bridge: RealTime <-> TacticalTurns over M3-07 SeedCombatNode
+# =============================================================================
+
+## Bind the unified combat backend. Pass an existing `SeedCombatNode` (or any object with the
+## same methods), or leave null to instantiate the GDExtension class, falling back to the
+## deterministic GDScript backend when `libseed_gdext` is not loaded.
+func attach_dual_mode_combat(combat_node: Object = null, allow_fallback: bool = true) -> Dictionary:
+	detach_dual_mode_combat()
+	if combat_node != null and is_instance_valid(combat_node):
+		_dual_backend = combat_node
+		_dual_backend_name = combat_node.get_class() if combat_node.get_class() == "SeedCombatNode" else "external"
+	elif ClassDB.class_exists(&"SeedCombatNode") and ClassDB.can_instantiate(&"SeedCombatNode"):
+		var node: Object = ClassDB.instantiate(&"SeedCombatNode")
+		if node is Node:
+			(node as Node).name = "SeedCombatNode"
+			add_child(node as Node)
+			_dual_backend_owned_node = true
+		_dual_backend = node
+		_dual_backend_name = "SeedCombatNode"
+	elif allow_fallback:
+		_dual_backend = DualModeFallback.new()
+		_dual_backend_name = "gdscript_fallback"
+	else:
+		return {"ok": false, "code": "backend_unavailable"}
+	return {"ok": true, "backend": _dual_backend_name}
+
+
+func detach_dual_mode_combat() -> void:
+	# Deferred free: detach also runs from _exit_tree, where removing children is unsafe.
+	if _dual_backend_owned_node and is_instance_valid(_dual_backend) and _dual_backend is Node:
+		(_dual_backend as Node).queue_free()
+	_dual_backend = null
+	_dual_backend_owned_node = false
+	_dual_backend_name = ""
+	_dual_ms_remainder = 0.0
+	_staged_commands.clear()
+
+
+func has_dual_mode_backend() -> bool:
+	return _dual_backend != null and is_instance_valid(_dual_backend)
+
+
+func get_dual_mode_backend_name() -> String:
+	return _dual_backend_name
+
+
+func start_dual_mode_encounter(seed_val: int, tactical: bool = false) -> Dictionary:
+	if not has_dual_mode_backend():
+		attach_dual_mode_combat()
+	_dual_ms_remainder = 0.0
+	_staged_commands.clear()
+	return _dual_call("start_dual_mode_encounter", [seed_val, tactical])
+
+
+func get_active_combat_clock() -> String:
+	if not has_dual_mode_backend():
+		return CLOCK_REAL_TIME
+	return str(_dual_backend.call("get_active_clock"))
+
+
+func is_tactical_clock() -> bool:
+	return get_active_combat_clock() == CLOCK_TACTICAL
+
+
+## Switch the shared combat clock and audit that nothing was duplicated, lost or moved:
+## combatant set, HP / stamina / mana / AP, positions, cooldowns, statuses and sim time are
+## compared before and after. Staged tactical commands are dropped on leaving tactics.
+func set_combat_clock(target_clock: String) -> Dictionary:
+	if not has_dual_mode_backend():
+		return {"ok": false, "code": "no_backend"}
+	var before: Dictionary = _dual_audit_digest()
+	var receipt: Dictionary = _dual_call("switch_combat_clock", [target_clock])
+	if not bool(receipt.get("ok", false)):
+		return receipt
+	var after: Dictionary = _dual_audit_digest()
+	var drift: Array[String] = []
+	for key: String in ["combatant_ids", "vitals", "positions", "cooldowns", "statuses", "sim_ms"]:
+		if before.get(key) != after.get(key):
+			drift.append(key)
+	var from_clock: String = str(receipt.get("from", ""))
+	var to_clock: String = str(receipt.get("to", receipt.get("active_clock", "")))
+	if to_clock != CLOCK_TACTICAL:
+		_staged_commands.clear()
+	_dual_ms_remainder = 0.0
+	var report: Dictionary = {
+		"ok": true,
+		"from": from_clock,
+		"to": to_clock,
+		"switched": bool(receipt.get("switched", from_clock != to_clock)),
+		"lossless": drift.is_empty(),
+		"drift": drift,
+		"combatant_count": (after.get("combatant_ids", []) as Array).size(),
+		"receipt": receipt,
+	}
+	combat_clock_switched.emit(from_clock, to_clock, report)
+	return report
+
+
+func toggle_combat_clock() -> Dictionary:
+	return set_combat_clock(CLOCK_REAL_TIME if is_tactical_clock() else CLOCK_TACTICAL)
+
+
+## Advance the shared simulation in RealTime only; TacticalTurns stays paused between commands.
+## Whole milliseconds are forwarded and the fractional remainder carried, so variable frame
+## deltas sum to the same sim time.
+func step_dual_combat(delta: float) -> Dictionary:
+	if not has_dual_mode_backend():
+		return {"ok": false, "code": "no_backend"}
+	if is_tactical_clock():
+		return {"ok": true, "paused": true, "events": []}
+	_dual_ms_remainder += maxf(0.0, delta) * 1000.0
+	var whole_ms: int = int(floor(_dual_ms_remainder))
+	if whole_ms <= 0:
+		return {"ok": true, "paused": false, "events": []}
+	_dual_ms_remainder -= float(whole_ms)
+	return _dual_call("step_dual_combat_ms", [whole_ms])
+
+
+## Submit a raw unified intent dictionary (`submit_action_dict` schema).
+func submit_dual_intent(intent: Dictionary) -> Dictionary:
+	return _dual_call("submit_action_dict", [intent])
+
+
+## Translate a PlayerController weapon intent into the unified combat pipeline.
+func submit_player_intent(intent_id: String, target_id: String = "", actor_id: String = DUAL_HERO_ID) -> Dictionary:
+	var bridge: Dictionary = PLAYER_INTENT_BRIDGE.get(intent_id, {})
+	if bridge.is_empty():
+		return {"ok": false, "code": "unknown_intent", "intent_id": intent_id}
+	var kind: String = str(bridge["kind"])
+	if kind == "local":
+		return {"ok": true, "local_only": true, "intent_id": intent_id}
+	var intent: Dictionary = {"actor_id": actor_id, "kind": kind}
+	if kind == "use_weapon":
+		if target_id.is_empty():
+			return {"ok": false, "code": "missing_target", "intent_id": intent_id}
+		intent["weapon_id"] = bridge["weapon_id"]
+		intent["target_id"] = target_id
+	else:
+		intent["defense_kind"] = bridge["defense_kind"]
+		intent["duration_ms"] = bridge["duration_ms"]
+	var receipt: Dictionary = submit_dual_intent(intent)
+	receipt["intent_id"] = intent_id
+	return receipt
+
+
+func capture_dual_combat_state() -> String:
+	if not has_dual_mode_backend():
+		return ""
+	return str(_dual_backend.call("capture_combat_state_json"))
+
+
+func restore_dual_combat_state(snapshot_json: String) -> Dictionary:
+	_staged_commands.clear()
+	_dual_ms_remainder = 0.0
+	return _dual_call("restore_combat_state_json", [snapshot_json])
+
+
+## Compact per-combatant view of the shared state (HUD and tests; not per-frame).
+func get_dual_combat_summary() -> Dictionary:
+	var state: Dictionary = _dual_state()
+	if state.is_empty():
+		return {"ok": false, "code": "no_active_encounter"}
+	var units: Dictionary = {}
+	var combatants: Dictionary = state.get("combatants", {})
+	for id: Variant in combatants:
+		var c: Dictionary = combatants[id]
+		units[str(id)] = {
+			"team": int(c.get("team", 0)),
+			"archetype": str(c.get("archetype", "")) if c.get("archetype") != null else "",
+			"hp": float(c.get("hp", 0.0)),
+			"max_hp": float(c.get("max_hp", 0.0)),
+			"stamina": float(c.get("stamina", 0.0)),
+			"mana": float(c.get("mana", 0.0)),
+			"action_points": int(c.get("action_points", 0)),
+			"max_action_points": int(c.get("max_action_points", 0)),
+			"position": _vec3_from_variant(c.get("position", [])),
+			"cooldowns_ms": (c.get("cooldowns_ms", {}) as Dictionary).duplicate(),
+			"alive": bool(c.get("alive", false)),
+		}
+	var statuses: Array = (state.get("status_store", {}) as Dictionary).get("instances", [])
+	return {
+		"ok": true,
+		"encounter_id": str(state.get("encounter_id", "")),
+		"active_clock": str(state.get("active_clock", "")),
+		"sim_ms": int(state.get("sim_ms", 0)),
+		"mode_switches": int(state.get("mode_switches", 0)),
+		"status_count": statuses.size(),
+		"combatants": units,
+	}
+
+
+## Initiative queue for the tactical HUD.
+func get_turn_queue() -> Dictionary:
+	var state: Dictionary = _dual_state()
+	if state.is_empty():
+		return {"ok": false, "code": "no_active_encounter"}
+	var combatants: Dictionary = state.get("combatants", {})
+	var order: Array[Dictionary] = []
+	for id_raw: Variant in state.get("turn_order", []):
+		var id: String = str(id_raw)
+		var c: Dictionary = combatants.get(id, {})
+		order.append({
+			"actor_id": id,
+			"team": int(c.get("team", 0)),
+			"archetype": str(c.get("archetype", "")) if c.get("archetype") != null else "",
+			"hp": float(c.get("hp", 0.0)),
+			"action_points": int(c.get("action_points", 0)),
+			"alive": bool(c.get("alive", false)),
+		})
+	var idx: int = int(state.get("active_turn_index", 0))
+	return {
+		"ok": true,
+		"round": int(state.get("round_number", 1)),
+		"active_index": idx,
+		"active_actor": order[idx]["actor_id"] if idx >= 0 and idx < order.size() else "",
+		"order": order,
+	}
+
+
+## Reachable movement radius this turn (remaining AP x metres per AP).
+func get_movement_range(actor_id: String = DUAL_HERO_ID) -> Dictionary:
+	var state: Dictionary = _dual_state()
+	var c: Dictionary = (state.get("combatants", {}) as Dictionary).get(actor_id, {})
+	if c.is_empty():
+		return {"ok": false, "code": "unknown_actor"}
+	var ap: int = int(c.get("action_points", 0))
+	return {
+		"ok": true,
+		"actor_id": actor_id,
+		"origin": _vec3_from_variant(c.get("position", [])),
+		"action_points": ap,
+		"meters_per_ap": TACTICAL_MOVE_METERS_PER_AP,
+		"max_move_m": float(ap) * TACTICAL_MOVE_METERS_PER_AP,
+	}
+
+
+## Authoritative preview plus the status the hit would apply and the environment synergy.
+func preview_tactical_command(
+	actor_id: String,
+	weapon_id: String = "",
+	target_id: String = "",
+	move_destination: Variant = null
+) -> Dictionary:
+	var req: Dictionary = {"actor_id": actor_id}
+	if not weapon_id.is_empty():
+		req["weapon_id"] = weapon_id
+	if not target_id.is_empty():
+		req["target_id"] = target_id
+	if move_destination is Vector3:
+		var v: Vector3 = move_destination as Vector3
+		req["move_destination"] = [v.x, v.y, v.z]
+	var preview: Dictionary = _dual_call("get_tactical_preview", [req])
+	if not bool(preview.get("ok", false)):
+		return preview
+	var element: String = str((DUAL_WEAPON_TABLE.get(weapon_id, {}) as Dictionary).get("element", ""))
+	var reaction: Variant = preview.get("elemental_reaction_preview")
+	preview["element"] = element
+	preview["status_preview"] = str(ELEMENT_STATUS_PREVIEW.get(element, ""))
+	preview["recovery_wait_ms"] = get_actor_recovery_wait_ms(actor_id)
+	preview["environment_synergy"] = {
+		"reaction": str(reaction) if reaction != null else "",
+		"surface_chain": preview.get("surface_chain_preview", []),
+		"destructible_cover": preview.get("destructible_cover_ids", []),
+		"ledge_hazard": bool(preview.get("ledge_hazard_preview", false)),
+		"high_ground": bool(preview.get("has_high_ground", false)),
+	}
+	return preview
+
+
+## Preview a command and queue it for commit when it can execute this turn.
+func stage_tactical_command(
+	actor_id: String,
+	weapon_id: String = "",
+	target_id: String = "",
+	move_destination: Variant = null
+) -> Dictionary:
+	var preview: Dictionary = preview_tactical_command(actor_id, weapon_id, target_id, move_destination)
+	var staged: bool = bool(preview.get("can_execute", false)) and is_tactical_clock()
+	preview["staged"] = staged
+	if staged:
+		_staged_commands.append({
+			"actor_id": actor_id,
+			"weapon_id": weapon_id,
+			"target_id": target_id,
+			"move_destination": move_destination,
+			"total_ap_cost": int(preview.get("total_ap_cost", 0)),
+		})
+		tactical_command_staged.emit(preview)
+	return preview
+
+
+func get_staged_commands() -> Array[Dictionary]:
+	return _staged_commands.duplicate(true)
+
+
+func clear_staged_commands() -> void:
+	_staged_commands.clear()
+
+
+## Commit staged commands in order (move first, then the weapon action of each command).
+func commit_staged_commands() -> Dictionary:
+	var receipts: Array[Dictionary] = []
+	var all_ok: bool = true
+	for cmd: Dictionary in _staged_commands:
+		var actor: String = str(cmd["actor_id"])
+		var dest: Variant = cmd.get("move_destination")
+		settle_actor_recovery(actor)
+		if dest is Vector3:
+			var v: Vector3 = dest as Vector3
+			var mv: Dictionary = submit_dual_intent({"actor_id": actor, "kind": "move_to", "destination": [v.x, v.y, v.z]})
+			receipts.append(mv)
+			all_ok = all_ok and bool(mv.get("ok", false))
+		if not str(cmd["weapon_id"]).is_empty():
+			settle_actor_recovery(actor)
+			var atk: Dictionary = submit_dual_intent({
+				"actor_id": actor, "kind": "use_weapon",
+				"weapon_id": cmd["weapon_id"], "target_id": cmd["target_id"],
+			})
+			receipts.append(atk)
+			all_ok = all_ok and bool(atk.get("ok", false))
+	_staged_commands.clear()
+	return {"ok": all_ok, "receipts": receipts}
+
+
+## Telegraph what every living enemy intends next against `target_id`: attack with its
+## primary (or ready secondary) weapon when in range, otherwise advance or kite.
+func get_enemy_intents(target_id: String = DUAL_HERO_ID) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var state: Dictionary = _dual_state()
+	var combatants: Dictionary = state.get("combatants", {})
+	var tgt: Dictionary = combatants.get(target_id, {})
+	if tgt.is_empty():
+		return out
+	var tgt_pos: Vector3 = _vec3_from_variant(tgt.get("position", []))
+	var tgt_team: int = int(tgt.get("team", 0))
+	for id_raw: Variant in state.get("turn_order", combatants.keys()):
+		var id: String = str(id_raw)
+		var c: Dictionary = combatants.get(id, {})
+		if c.is_empty() or not bool(c.get("alive", false)) or int(c.get("team", 0)) == tgt_team:
+			continue
+		var archetype: String = resolve_archetype_id(str(c.get("archetype", "")) if c.get("archetype") != null else "")
+		var prof: Dictionary = ARCHETYPE_INTENT_PROFILES.get(archetype, {})
+		if prof.is_empty():
+			continue
+		var pos: Vector3 = _vec3_from_variant(c.get("position", []))
+		var dist: float = pos.distance_to(tgt_pos)
+		var cds: Dictionary = c.get("cooldowns_ms", {})
+		var weapon_id: String = str(prof["primary"])
+		if int(cds.get(weapon_id, 0)) > 0 and int(cds.get(str(prof["secondary"]), 0)) <= 0:
+			weapon_id = str(prof["secondary"])
+		var w: Dictionary = DUAL_WEAPON_TABLE.get(weapon_id, {})
+		var reach: float = float(w.get("range_m", prof["max_m"]))
+		var intent_kind: String = "attack"
+		var dest: Vector3 = pos
+		if dist < float(prof["min_m"]):
+			intent_kind = "retreat"
+			dest = pos + (pos - tgt_pos).normalized() * float(prof["step_m"])
+		elif dist > reach:
+			intent_kind = "advance"
+			var close_m: float = minf(float(prof["step_m"]), maxf(0.0, dist - reach * 0.8))
+			dest = pos + (tgt_pos - pos).normalized() * close_m
+		out.append({
+			"actor_id": id,
+			"archetype": archetype,
+			"intent_kind": intent_kind,
+			"telegraph": str(prof["telegraph"]),
+			"weapon_id": weapon_id,
+			"target_id": target_id,
+			"position": pos,
+			"destination": dest,
+			"distance_m": dist,
+			"range_m": reach,
+			"windup_ms": int(w.get("windup_ms", 0)),
+			"element": str(w.get("element", "physical")),
+			"base_damage": float(w.get("damage", 0.0)),
+			"projectile": bool(w.get("projectile", false)),
+		})
+	enemy_intents_telegraphed.emit(out)
+	return out
+
+
+## Post enemy intents as CombatFeedback telegraph markers. Returns markers posted.
+func telegraph_enemy_intents(feedback: Object, target_id: String = DUAL_HERO_ID) -> int:
+	if feedback == null or not feedback.has_method("post_telegraph"):
+		return 0
+	var posted: int = 0
+	for it: Dictionary in get_enemy_intents(target_id):
+		var marker_pos: Vector3 = it["destination"] if it["intent_kind"] != "attack" else it["position"]
+		var slot: int = int(feedback.call(
+			"post_telegraph", it["actor_id"], it["archetype"], it["intent_kind"], marker_pos,
+			maxi(int(it["windup_ms"]), 400), float(it["range_m"]), it["target_id"], it["weapon_id"]
+		))
+		if slot >= 0:
+			posted += 1
+	return posted
+
+
+## Play enemy turns in TacticalTurns until it is a player-team actor's turn again. Each enemy
+## acts on its telegraphed intent, then ends its turn.
+func resolve_enemy_turns(max_turns: int = 16, player_team: int = 0) -> Array[Dictionary]:
+	var turn_log: Array[Dictionary] = []
+	for i: int in maxi(0, max_turns):
+		if not is_tactical_clock():
+			break
+		var queue: Dictionary = get_turn_queue()
+		var active: String = str(queue.get("active_actor", ""))
+		var order: Array = queue.get("order", [])
+		var idx: int = int(queue.get("active_index", 0))
+		if active.is_empty() or idx >= order.size() or int((order[idx] as Dictionary)["team"]) == player_team:
+			break
+		var acted: Dictionary = {}
+		settle_actor_recovery(active)
+		for it: Dictionary in get_enemy_intents():
+			if it["actor_id"] != active:
+				continue
+			if it["intent_kind"] == "attack":
+				acted = submit_dual_intent({"actor_id": active, "kind": "use_weapon", "weapon_id": it["weapon_id"], "target_id": it["target_id"]})
+			else:
+				var d: Vector3 = it["destination"]
+				acted = submit_dual_intent({"actor_id": active, "kind": "move_to", "destination": [d.x, d.y, d.z]})
+			break
+		var ended: Dictionary = submit_dual_intent({"actor_id": active, "kind": "end_turn"})
+		turn_log.append({"actor_id": active, "action": acted, "end_turn_ok": bool(ended.get("ok", false))})
+		if not bool(ended.get("ok", false)):
+			break
+	return turn_log
+
+
+## Forward unified combat events into CombatFeedback: elemental reactions and applied or
+## expired statuses drive the wet / shock / burn / freeze hooks. Returns events routed.
+func route_dual_events_to_feedback(events: Array, feedback: Object) -> int:
+	if feedback == null:
+		return 0
+	var routed: int = 0
+	for ev_raw: Variant in events:
+		if not (ev_raw is Dictionary):
+			continue
+		var kind: Dictionary = (ev_raw as Dictionary).get("kind", {}) if (ev_raw as Dictionary).get("kind") is Dictionary else {}
+		var ek: String = str(kind.get("event_kind", ""))
+		var target: String = str(kind.get("target_id", kind.get("actor_id", "")))
+		if ek == "action_resolved":
+			var reaction: Variant = kind.get("elemental_reaction")
+			if reaction != null and feedback.has_method("notify_elemental_reaction"):
+				feedback.call("notify_elemental_reaction", str(reaction), target)
+				routed += 1
+			var applied: Variant = kind.get("applied_status_id")
+			if applied != null and feedback.has_method("set_status_feedback"):
+				feedback.call("set_status_feedback", target, str(applied), true)
+				routed += 1
+		elif ek == "status_expired" and feedback.has_method("set_status_feedback"):
+			feedback.call("set_status_feedback", target, str(kind.get("status_id", "")), false)
+			routed += 1
+	return routed
+
+
+## Milliseconds until `actor_id` finishes its in-flight action (windup + active + recovery).
+func get_actor_recovery_wait_ms(actor_id: String) -> int:
+	var state: Dictionary = _dual_state()
+	var sim_ms: int = int(state.get("sim_ms", 0))
+	var busy_until: int = sim_ms
+	var actions: Variant = (state.get("timeline", {}) as Dictionary).get("actions", {})
+	if actions is Dictionary:
+		for a: Variant in (actions as Dictionary).values():
+			var act: Dictionary = a
+			if str(act.get("actor_id", "")) == actor_id and act.get("cancelled_reason") == null:
+				busy_until = maxi(busy_until, int(act.get("end_ms", 0)))
+	return busy_until - sim_ms
+
+
+## TacticalTurns pauses sim time, so an action started in RealTime (or earlier this turn)
+## would keep its actor busy forever. Before that actor commits, advance the paused clock by
+## exactly its remaining recovery; cooldowns and statuses tick for that real elapsed time.
+func settle_actor_recovery(actor_id: String) -> int:
+	if not is_tactical_clock():
+		return 0
+	var wait_ms: int = get_actor_recovery_wait_ms(actor_id)
+	if wait_ms > 0:
+		_dual_call("step_dual_combat_ms", [wait_ms])
+	return wait_ms
+
+
+static func resolve_archetype_id(label: String) -> String:
+	var key: String = label.strip_edges().to_lower()
+	if DUAL_ARCHETYPES.has(key):
+		return key
+	return str(ARCHETYPE_LABEL_ALIASES.get(key, ""))
+
+
+func _dual_call(method: String, args: Array) -> Dictionary:
+	if not has_dual_mode_backend():
+		return {"ok": false, "code": "no_backend"}
+	var res: Variant = _dual_backend.callv(method, args)
+	return (res as Dictionary) if res is Dictionary else {"ok": false, "code": "invalid_backend_result"}
+
+
+func _dual_state() -> Dictionary:
+	var raw: String = capture_dual_combat_state()
+	if raw.is_empty():
+		return {}
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary) or not (parsed as Dictionary).has("combatants"):
+		return {}
+	return parsed as Dictionary
+
+
+func _dual_audit_digest() -> Dictionary:
+	var state: Dictionary = _dual_state()
+	var ids: Array = (state.get("combatants", {}) as Dictionary).keys()
+	ids.sort()
+	var vitals: Array = []
+	var positions: Array = []
+	var cooldowns: Array = []
+	for id: Variant in ids:
+		var c: Dictionary = state["combatants"][id]
+		vitals.append([c.get("hp"), c.get("max_hp"), c.get("stamina"), c.get("mana"), c.get("poise"), c.get("alive")])
+		positions.append(c.get("position"))
+		cooldowns.append(JSON.stringify(c.get("cooldowns_ms", {}), "", true))
+	return {
+		"combatant_ids": ids,
+		"vitals": vitals,
+		"positions": positions,
+		"cooldowns": cooldowns,
+		"statuses": JSON.stringify(state.get("status_store", {}), "", true),
+		"sim_ms": state.get("sim_ms", 0),
+	}
+
+
+## Deterministic GDScript stand-in for `SeedCombatNode` used when the GDExtension is not
+## loaded (unit harness, CI without a Rust build). Same method names, result keys and
+## showcase roster; simplified damage and hit rules.
+class DualModeFallback extends RefCounted:
+	const ROSTER: Array = [
+		["bruiser_1", "melee_bruiser", Vector3(2.5, 2.0, 0.0), 150.0, 26.0, 10.0],
+		["warden_1", "shield_warden", Vector3(2.8, 2.0, 1.5), 175.0, 18.0, 18.0],
+		["archer_1", "ranged_archer", Vector3(10.0, 2.0, 0.0), 90.0, 22.0, 6.0],
+		["caster_1", "elemental_caster", Vector3(9.0, 0.0, -2.0), 85.0, 25.0, 5.0],
+		["skirmisher_1", "skirmisher_mobile", Vector3(3.0, 2.0, -2.0), 95.0, 23.0, 7.0],
+		["controller_1", "crowd_controller", Vector3(8.0, 0.0, 2.5), 100.0, 19.0, 7.0],
+		["swarm_1", "pack_ecology_swarm", Vector3(2.2, 2.0, -1.2), 55.0, 16.0, 4.0],
+		["apex_boss_1", "apex_boss", Vector3(11.0, 0.0, 0.0), 420.0, 32.0, 14.0],
+	]
+	const STATUS_DURATION_MS: int = 3000
+
+	var _state: Dictionary = {}
+	var _rng := RandomNumberGenerator.new()
+
+	func start_dual_mode_encounter(seed_val: int, tactical: bool) -> Dictionary:
+		_rng.seed = seed_val
+		var combatants: Dictionary = {}
+		var order: Array = ["hero"]
+		combatants["hero"] = _unit("hero", 0, null, Vector3(0.0, 2.0, 0.0), 260.0, 28.0, 12.0)
+		for row: Array in ROSTER:
+			combatants[row[0]] = _unit(row[0], 1, row[1], row[2], row[3], row[4], row[5])
+			order.append(row[0])
+		_state = {
+			"encounter_id": "m3_showcase_%d" % seed_val,
+			"active": true,
+			"active_clock": "tactical_turns" if tactical else "real_time",
+			"sim_ms": 0,
+			"turn_order": order,
+			"active_turn_index": 0,
+			"round_number": 1,
+			"mode_switches": 0,
+			"total_actions": 0,
+			"combatants": combatants,
+			"status_store": {"instances": []},
+			"pending": [],
+		}
+		return {"ok": true, "encounter_id": _state["encounter_id"], "active_clock": _state["active_clock"], "combatant_count": combatants.size()}
+
+	func get_active_clock() -> String:
+		return str(_state.get("active_clock", "real_time"))
+
+	func switch_combat_clock(label: String) -> Dictionary:
+		if _state.is_empty():
+			return {"ok": false, "code": "no_active_encounter"}
+		var from: String = get_active_clock()
+		var to: String = label.strip_edges().to_lower()
+		if to == "toggle":
+			to = "real_time" if from == "tactical_turns" else "tactical_turns"
+		if to not in ["real_time", "tactical_turns"]:
+			return {"ok": false, "code": "invalid_clock"}
+		var switched: bool = from != to
+		if switched:
+			_state["active_clock"] = to
+			_state["mode_switches"] = int(_state["mode_switches"]) + 1
+			if to == "tactical_turns":
+				var cur: Dictionary = _current_actor()
+				if not cur.is_empty() and not bool(cur["alive"]):
+					_advance_turn()
+		var cds: int = 0
+		for c: Dictionary in (_state["combatants"] as Dictionary).values():
+			cds += (c["cooldowns_ms"] as Dictionary).size()
+		return {
+			"ok": true, "from": from, "to": to, "active_clock": to, "switched": switched,
+			"sim_ms": _state["sim_ms"], "mode_switches": _state["mode_switches"],
+			"preserved_cooldowns": cds, "preserved_projectiles": 0, "preserved_windups": (_state["pending"] as Array).size(),
+			"preserved_statuses": (_state["status_store"]["instances"] as Array).size(),
+			"settled_actions_count": _state["total_actions"],
+		}
+
+	func submit_action_dict(intent: Dictionary) -> Dictionary:
+		if _state.is_empty():
+			return {"ok": false, "code": "no_active_encounter"}
+		var actor_id: String = str(intent.get("actor_id", "")).strip_edges()
+		var actor: Dictionary = (_state["combatants"] as Dictionary).get(actor_id, {})
+		if actor.is_empty():
+			return {"ok": false, "code": "action_rejected", "error": "unknown actor"}
+		var clock_req: String = str(intent.get("clock", ""))
+		if not clock_req.is_empty() and clock_req != get_active_clock():
+			switch_combat_clock(clock_req)
+		var tactical: bool = get_active_clock() == "tactical_turns"
+		if tactical and str(_current_actor().get("actor_id", "")) != actor_id:
+			return {"ok": false, "code": "action_rejected", "error": "actor '%s' cannot act out of turn" % actor_id}
+		var receipt: Dictionary = {
+			"ok": true, "action_id": null, "actor_id": actor_id, "clock": get_active_clock(),
+			"sim_ms": _state["sim_ms"], "impact_at_ms": null, "settled_immediately": true,
+			"ap_spent": 0, "stamina_spent": 0.0, "mana_spent": 0.0, "damage_dealt": 0.0,
+			"ledge_fall_damage": 0.0, "elemental_reaction": null, "surface_chain_patches": [],
+			"destroyed_covers": [], "target_defeated": false, "loot_dropped": [], "events": [],
+		}
+		match str(intent.get("kind", "use_weapon")):
+			"use_weapon", "attack", "skill":
+				var wid: String = str(intent.get("weapon_id", ""))
+				var w: Dictionary = SeedCombatEcologyLoop.DUAL_WEAPON_TABLE.get(wid, {})
+				var target: Dictionary = (_state["combatants"] as Dictionary).get(str(intent.get("target_id", "")), {})
+				if w.is_empty() or target.is_empty() or not bool(target["alive"]):
+					return {"ok": false, "code": "action_rejected", "error": "invalid weapon or target"}
+				if int((actor["cooldowns_ms"] as Dictionary).get(wid, 0)) > 0:
+					return {"ok": false, "code": "action_rejected", "error": "weapon on cooldown"}
+				if tactical and int(actor["action_points"]) < int(w["ap"]):
+					return {"ok": false, "code": "action_rejected", "error": "insufficient ap"}
+				if _pos(actor).distance_to(_pos(target)) > float(w["range_m"]) + 0.5:
+					return {"ok": false, "code": "action_rejected", "error": "out of range"}
+				if tactical:
+					actor["action_points"] = int(actor["action_points"]) - int(w["ap"])
+					receipt["ap_spent"] = int(w["ap"])
+				actor["stamina"] = maxf(0.0, float(actor["stamina"]) - float(w["stamina"]))
+				actor["mana"] = maxf(0.0, float(actor["mana"]) - float(w["mana"]))
+				actor["cooldowns_ms"][wid] = int(w["cooldown_ms"])
+				_state["total_actions"] = int(_state["total_actions"]) + 1
+				receipt["action_id"] = _state["total_actions"]
+				receipt["stamina_spent"] = float(w["stamina"])
+				receipt["mana_spent"] = float(w["mana"])
+				receipt["impact_at_ms"] = int(_state["sim_ms"]) + int(w["windup_ms"])
+				var pending: Dictionary = {"action_id": receipt["action_id"], "actor_id": actor_id, "target_id": target["actor_id"], "weapon_id": wid, "impact_at_ms": receipt["impact_at_ms"]}
+				if tactical:
+					var resolved: Dictionary = _resolve_hit(pending)
+					receipt["damage_dealt"] = resolved["damage"]
+					receipt["target_defeated"] = resolved["defeated"]
+					receipt["events"] = resolved["events"]
+				else:
+					receipt["settled_immediately"] = false
+					(_state["pending"] as Array).append(pending)
+			"move_to", "move":
+				var dest: Vector3 = _vec(intent.get("destination", []))
+				var cost: int = _move_ap(_pos(actor).distance_to(dest))
+				if tactical:
+					if int(actor["action_points"]) < cost:
+						return {"ok": false, "code": "action_rejected", "error": "insufficient ap"}
+					actor["action_points"] = int(actor["action_points"]) - cost
+					receipt["ap_spent"] = cost
+				actor["position"] = [dest.x, dest.y, dest.z]
+			"defend", "guard", "parry", "dodge":
+				actor["active_defense"] = {"kind": str(intent.get("defense_kind", "guard")), "end_ms": int(_state["sim_ms"]) + int(intent.get("duration_ms", 1200))}
+			"end_turn":
+				if tactical:
+					_advance_turn()
+			_:
+				return {"ok": false, "code": "invalid_intent", "error": "unsupported intent kind"}
+		return receipt
+
+	func get_tactical_preview(req: Dictionary) -> Dictionary:
+		if _state.is_empty():
+			return {"ok": false, "code": "no_active_encounter"}
+		var actor_id: String = str(req.get("actor_id", ""))
+		var actor: Dictionary = (_state["combatants"] as Dictionary).get(actor_id, {})
+		var p: Dictionary = {
+			"ok": true, "actor_id": actor_id, "target_id": req.get("target_id"), "weapon_id": req.get("weapon_id"),
+			"clock": get_active_clock(), "can_execute": false, "block_reason": null, "path_waypoints": [],
+			"movement_distance_m": 0.0, "movement_ap_cost": 0, "action_ap_cost": 0, "total_ap_cost": 0,
+			"stamina_cost": 0.0, "mana_cost": 0.0, "expected_hit_chance01": 0.0, "expected_crit_chance01": 0.0,
+			"expected_damage_min": 0.0, "expected_damage_max": 0.0, "cover_kind": "None", "elevation_diff_m": 0.0,
+			"has_high_ground": false, "elemental_reaction_preview": null, "surface_chain_preview": [],
+			"ledge_hazard_preview": false, "predicted_fall_damage": 0.0, "destructible_cover_ids": [],
+			"windup_ms": 0, "projectile_flight_ms": 0,
+		}
+		if actor.is_empty():
+			p["block_reason"] = "unknown_actor"
+			return p
+		var origin: Vector3 = _pos(actor)
+		var eff: Vector3 = origin
+		if req.has("move_destination"):
+			eff = _vec(req["move_destination"])
+			p["path_waypoints"] = [[origin.x, origin.y, origin.z], [(origin.x + eff.x) * 0.5, (origin.y + eff.y) * 0.5, (origin.z + eff.z) * 0.5], [eff.x, eff.y, eff.z]]
+			p["movement_distance_m"] = origin.distance_to(eff)
+			p["movement_ap_cost"] = _move_ap(origin.distance_to(eff))
+		else:
+			p["path_waypoints"] = [[origin.x, origin.y, origin.z]]
+		p["total_ap_cost"] = p["movement_ap_cost"]
+		if get_active_clock() == "tactical_turns" and str(_current_actor().get("actor_id", "")) != actor_id:
+			p["block_reason"] = "not_actors_turn"
+			return p
+		var wid: String = str(req.get("weapon_id", ""))
+		if wid.is_empty():
+			p["can_execute"] = get_active_clock() != "tactical_turns" or int(actor["action_points"]) >= int(p["total_ap_cost"])
+			p["block_reason"] = null if p["can_execute"] else "insufficient_ap"
+			return p
+		var w: Dictionary = SeedCombatEcologyLoop.DUAL_WEAPON_TABLE.get(wid, {})
+		if w.is_empty():
+			p["block_reason"] = "unknown_weapon"
+			return p
+		p["action_ap_cost"] = int(w["ap"])
+		p["total_ap_cost"] = int(p["movement_ap_cost"]) + int(w["ap"])
+		p["stamina_cost"] = float(w["stamina"])
+		p["mana_cost"] = float(w["mana"])
+		p["windup_ms"] = int(w["windup_ms"])
+		p["projectile_flight_ms"] = 400 if bool(w["projectile"]) else 0
+		var target: Dictionary = (_state["combatants"] as Dictionary).get(str(req.get("target_id", "")), {})
+		if target.is_empty():
+			p["block_reason"] = "missing_target"
+			return p
+		if not bool(target["alive"]):
+			p["block_reason"] = "target_dead"
+			return p
+		var elev: float = eff.y - _pos(target).y
+		p["elevation_diff_m"] = elev
+		p["has_high_ground"] = elev >= 1.5
+		p["expected_hit_chance01"] = clampf(_hit_chance(target) + (0.08 if elev >= 1.5 else 0.0), 0.05, 0.99)
+		p["expected_crit_chance01"] = float(actor["crit_chance01"])
+		var dmg: float = _damage(w, actor, target)
+		p["expected_damage_min"] = dmg
+		p["expected_damage_max"] = dmg * 1.5
+		if str(w["element"]) == "lightning" and _has_status(str(target["actor_id"]), "wet"):
+			p["elemental_reaction_preview"] = "electro_charged"
+		elif str(w["element"]) == "fire" and _has_status(str(target["actor_id"]), "chilled"):
+			p["elemental_reaction_preview"] = "melt"
+		if eff.distance_to(_pos(target)) > float(w["range_m"]) + 0.5:
+			p["block_reason"] = "out_of_range"
+		elif get_active_clock() == "tactical_turns" and int(actor["action_points"]) < int(p["total_ap_cost"]):
+			p["block_reason"] = "insufficient_ap"
+		else:
+			p["can_execute"] = true
+		return p
+
+	func step_dual_combat_ms(delta_ms: int) -> Dictionary:
+		if _state.is_empty():
+			return {"ok": false, "code": "no_active_encounter"}
+		var dt: int = maxi(0, delta_ms)
+		var events: Array = []
+		for c: Dictionary in (_state["combatants"] as Dictionary).values():
+			var cds: Dictionary = c["cooldowns_ms"]
+			for k: Variant in cds.keys():
+				var rem: int = int(cds[k]) - dt
+				if rem <= 0:
+					cds.erase(k)
+				else:
+					cds[k] = rem
+		var kept: Array = []
+		for inst: Dictionary in _state["status_store"]["instances"]:
+			inst["remaining_ms"] = int(inst["remaining_ms"]) - dt
+			if int(inst["remaining_ms"]) > 0:
+				kept.append(inst)
+			else:
+				events.append({"seq": 0, "sim_ms": _state["sim_ms"], "clock": get_active_clock(), "kind": {"event_kind": "status_expired", "actor_id": inst["target"], "status_id": inst["status_id"]}})
+		_state["status_store"]["instances"] = kept
+		_state["sim_ms"] = int(_state["sim_ms"]) + dt
+		var waiting: Array = []
+		for pending: Dictionary in _state["pending"]:
+			if int(pending["impact_at_ms"]) <= int(_state["sim_ms"]):
+				events.append_array(_resolve_hit(pending)["events"])
+			else:
+				waiting.append(pending)
+		_state["pending"] = waiting
+		return {"ok": true, "sim_ms": _state["sim_ms"], "active_clock": get_active_clock(), "events": events}
+
+	func capture_combat_state_json() -> String:
+		if _state.is_empty():
+			return "{}"
+		var snap: Dictionary = _state.duplicate(true)
+		snap["rng_state"] = str(_rng.state)
+		snap["rng_seed"] = str(_rng.seed)
+		return JSON.stringify(snap, "", true)
+
+	func restore_combat_state_json(raw: String) -> Dictionary:
+		var parsed: Variant = JSON.parse_string(raw)
+		if not (parsed is Dictionary) or not (parsed as Dictionary).has("combatants"):
+			return {"ok": false, "code": "invalid_snapshot_json"}
+		var d: Dictionary = parsed as Dictionary
+		_rng.seed = int(str(d.get("rng_seed", "0")))
+		_rng.state = int(str(d.get("rng_state", "0")))
+		d.erase("rng_seed")
+		d.erase("rng_state")
+		for c: Dictionary in (d["combatants"] as Dictionary).values():
+			c["team"] = int(c["team"])
+			c["action_points"] = int(c["action_points"])
+			var cds: Dictionary = c["cooldowns_ms"]
+			for k: Variant in cds.keys():
+				cds[k] = int(cds[k])
+		for key: String in ["sim_ms", "active_turn_index", "round_number", "mode_switches", "total_actions"]:
+			d[key] = int(d[key])
+		for pending: Dictionary in d.get("pending", []):
+			pending["impact_at_ms"] = int(pending["impact_at_ms"])
+			pending["action_id"] = int(pending["action_id"])
+		_state = d
+		return {"ok": true, "encounter_id": _state["encounter_id"], "active_clock": _state["active_clock"], "sim_ms": _state["sim_ms"], "mode_switches": _state["mode_switches"]}
+
+	func _unit(id: String, team: int, archetype: Variant, pos: Vector3, hp: float, atk: float, def: float) -> Dictionary:
+		return {
+			"actor_id": id, "team": team, "archetype": archetype, "hp": hp, "max_hp": hp,
+			"stamina": 100.0, "max_stamina": 100.0, "mana": 80.0, "max_mana": 80.0,
+			"action_points": 4, "max_action_points": 4, "poise": 60.0, "max_poise": 60.0,
+			"attack_power": atk, "defense": def, "crit_chance01": 0.15,
+			"position": [pos.x, pos.y, pos.z], "cooldowns_ms": {}, "active_defense": null, "alive": true,
+		}
+
+	func _current_actor() -> Dictionary:
+		var order: Array = _state.get("turn_order", [])
+		var idx: int = int(_state.get("active_turn_index", 0))
+		if idx < 0 or idx >= order.size():
+			return {}
+		return (_state["combatants"] as Dictionary).get(str(order[idx]), {})
+
+	func _advance_turn() -> void:
+		var order: Array = _state["turn_order"]
+		for i: int in order.size():
+			var idx: int = int(_state["active_turn_index"]) + 1
+			if idx >= order.size():
+				idx = 0
+				_state["round_number"] = int(_state["round_number"]) + 1
+			_state["active_turn_index"] = idx
+			var nxt: Dictionary = _current_actor()
+			if bool(nxt.get("alive", false)):
+				nxt["action_points"] = int(nxt["max_action_points"])
+				return
+
+	func _resolve_hit(pending: Dictionary) -> Dictionary:
+		var out: Dictionary = {"damage": 0.0, "defeated": false, "events": []}
+		var w: Dictionary = SeedCombatEcologyLoop.DUAL_WEAPON_TABLE[pending["weapon_id"]]
+		var actor: Dictionary = (_state["combatants"] as Dictionary).get(pending["actor_id"], {})
+		var target: Dictionary = (_state["combatants"] as Dictionary).get(pending["target_id"], {})
+		if actor.is_empty() or target.is_empty() or not bool(target["alive"]) or _rng.randf() > _hit_chance(target):
+			return out
+		var dmg: float = _damage(w, actor, target)
+		target["hp"] = maxf(0.0, float(target["hp"]) - dmg)
+		target["alive"] = float(target["hp"]) > 0.0
+		var status_id: String = str(SeedCombatEcologyLoop.ELEMENT_STATUS_PREVIEW.get(str(w["element"]), ""))
+		if not status_id.is_empty():
+			(_state["status_store"]["instances"] as Array).append({"status_id": status_id, "target": target["actor_id"], "remaining_ms": STATUS_DURATION_MS})
+		out["damage"] = dmg
+		out["defeated"] = not bool(target["alive"])
+		out["events"] = [{"seq": pending["action_id"], "sim_ms": _state["sim_ms"], "clock": get_active_clock(), "kind": {
+			"event_kind": "action_resolved", "actor_id": pending["actor_id"], "target_id": target["actor_id"], "weapon_id": pending["weapon_id"],
+			"damage_dealt": dmg, "elemental_reaction": null, "applied_status_id": status_id if not status_id.is_empty() else null,
+		}}]
+		return out
+
+	func _has_status(actor_id: String, status_id: String) -> bool:
+		for inst: Dictionary in _state["status_store"]["instances"]:
+			if inst["target"] == actor_id and inst["status_id"] == status_id:
+				return true
+		return false
+
+	func _hit_chance(target: Dictionary) -> float:
+		return clampf(0.95 - float(target["defense"]) * 0.01, 0.5, 0.95)
+
+	func _damage(w: Dictionary, actor: Dictionary, target: Dictionary) -> float:
+		return maxf(1.0, float(w["damage"]) + float(actor["attack_power"]) * 0.5 - float(target["defense"]) * 0.5)
+
+	func _move_ap(dist: float) -> int:
+		if dist <= 0.05:
+			return 0
+		return maxi(1, int(ceil(dist / SeedCombatEcologyLoop.TACTICAL_MOVE_METERS_PER_AP)))
+
+	func _pos(c: Dictionary) -> Vector3:
+		return _vec(c.get("position", []))
+
+	func _vec(raw: Variant) -> Vector3:
+		if raw is Vector3:
+			return raw as Vector3
+		if raw is Array and (raw as Array).size() >= 3:
+			return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
+		return Vector3.ZERO

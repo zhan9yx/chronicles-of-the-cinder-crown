@@ -13,6 +13,7 @@ const TerrainCollisionService = preload("res://scripts/terrain_services/terrain_
 const SurfacePatchStreamer = preload("res://scripts/terrain_services/surface_patch_streamer.gd")
 const HorizonCoordinator = preload("res://scripts/terrain_services/horizon_coordinator.gd")
 const TerrainDiagnostics = preload("res://scripts/terrain_services/terrain_diagnostics.gd")
+const TerrainFrameBudget = preload("res://scripts/seed_terrain_stream_budget.gd")
 
 ## Top-level terrain streaming coordinator (Astra Blueprint Section 8).
 ##
@@ -30,8 +31,14 @@ const TerrainDiagnostics = preload("res://scripts/terrain_services/terrain_diagn
 ## `activate`, `tick_simulation`, `present`, `capture_state`, `restore_state`,
 ## `shutdown`) with duplicate-state-owner rejection, schema-versioned state
 ## round-trip, reverse-order shutdown, and zero orphan node leaks.
+##
+## Each tick runs under the shared main-thread TerrainFrameBudget: missing tiles are
+## requested in priority-ring order (immediate -> view frustum -> outer) and packet
+## installs are capped per tick (steady quota, raised during fast cross-region travel).
 
 const COORDINATOR_SCHEMA_VERSION: int = 1
+# Fixed simulation step used for travel-speed (burst) detection; never wall clock.
+const SIM_TICK_DT_S: float = 1.0 / 60.0
 
 var demand_planner: TileDemandPlanner = null
 var job_dispatcher: TileJobDispatcher = null
@@ -53,6 +60,9 @@ var _edit_revision: int = 0
 var _configured: bool = false
 var _activated: bool = false
 var _last_error: String = ""
+var _budget: TerrainFrameBudget = TerrainFrameBudget.new()
+var _view_xz: Vector2 = Vector2(0.0, -1.0)
+var _installs_last_tick: int = 0
 
 
 func _init() -> void:
@@ -124,6 +134,9 @@ func configure_terrain(context: TerrainServiceContext) -> Error:
 	_terrain_context = context
 	_quality_tier = context.quality_tier
 	_edit_revision = 0
+	_budget = TerrainFrameBudget.new()
+	_view_xz = Vector2(0.0, -1.0)
+	_installs_last_tick = 0
 
 	var child_ctx: TerrainServiceContext = context
 	if context.terrain_root != null and is_instance_valid(context.terrain_root):
@@ -184,6 +197,13 @@ func set_focus(world_pos: Vector3, quality_tier: String = "") -> void:
 		_quality_tier = quality_tier.strip_edges()
 
 
+## Camera forward used to rank the view-frustum priority ring (XZ projection).
+func set_view_direction(forward: Vector3) -> void:
+	var fwd := Vector2(forward.x, forward.z)
+	if fwd.is_finite() and fwd.length_squared() > 1e-6:
+		_view_xz = fwd.normalized()
+
+
 func notify_terrain_edit(edit_revision: int) -> void:
 	if edit_revision > _edit_revision:
 		_edit_revision = edit_revision
@@ -203,8 +223,10 @@ func tick_simulation(tick: int) -> void:
 	var lru_tick: int = resident_cache.advance_lru_tick()
 	var plan: Dictionary = demand_planner.plan_demand(_focus_pos, _quality_tier, _edit_revision)
 	var desired: Array = plan.get("desired_tiles", []) as Array
+	var focus_tile: Vector2i = plan["focus_tile"] as Vector2i
 
-	var missing_requests: Array[Dictionary] = []
+	var missing: Array = []
+	var immediate_backlog: int = 0
 	for item_v: Variant in desired:
 		var item: Dictionary = item_v as Dictionary
 		var key: String = str(item["key"])
@@ -212,12 +234,21 @@ func tick_simulation(tick: int) -> void:
 		if resident_cache.is_tile_current(key, lod, _edit_revision):
 			resident_cache.touch_tile(key, lru_tick)
 		else:
-			missing_requests.append(item)
+			var ring: int = TerrainFrameBudget.classify_priority(Vector2i(int(item["tx"]), int(item["tz"])), focus_tile, _view_xz)
+			item["ring"] = ring
+			if ring == TerrainFrameBudget.PRIORITY_IMMEDIATE:
+				immediate_backlog += 1
+			missing.append(item)
+	_budget.begin_frame(_focus_pos, SIM_TICK_DT_S, immediate_backlog)
+	var missing_requests: Array[Dictionary] = []
+	for item_v: Variant in TerrainFrameBudget.order_by_priority(missing, focus_tile, _view_xz):
+		missing_requests.append(item_v as Dictionary)
 
 	job_dispatcher.cancel_stale_jobs(_edit_revision)
 	job_dispatcher.enqueue_requests(missing_requests, _edit_revision)
 	job_dispatcher.dispatch_batch(_terrain_context.max_dispatch_per_tick if _terrain_context != null else 16)
-	var completed: Array[Dictionary] = job_dispatcher.poll_completed_packets(8)
+	var completed: Array[Dictionary] = job_dispatcher.poll_completed_packets(_budget.install_quota())
+	_installs_last_tick = completed.size()
 
 	for pkt: Dictionary in completed:
 		var key: String = str(pkt["key"])
@@ -259,6 +290,7 @@ func present(delta: float) -> void:
 	horizon_coordinator.sync_camera(_focus_pos, ring0_m)
 	# Deterministic zero-wall-clock synthetic commit budget check for reproducible replay parity.
 	var budget_ms: float = _terrain_context.frame_commit_budget_ms if _terrain_context != null else 2.0
+	_budget.record_frame_ms(0.0)
 	diagnostics.record_step_sample(
 		0.0,
 		budget_ms,
@@ -285,6 +317,8 @@ func capture_state() -> Dictionary:
 		],
 		"quality_tier": _quality_tier,
 		"edit_revision": _edit_revision,
+		"view_xz": [snappedf(_view_xz.x, 0.0001), snappedf(_view_xz.y, 0.0001)],
+		"budget": _budget.capture_state(),
 		"service_order": order,
 		"services": sub_states,
 	}
@@ -331,6 +365,9 @@ func restore_state(state: Dictionary) -> Error:
 	_focus_pos = Vector3(float(fpos[0]), float(fpos[1]), float(fpos[2]))
 	_quality_tier = str(state.get("quality_tier", "High"))
 	_edit_revision = maxi(0, int(state.get("edit_revision", 0)))
+	var vxz: Array = state.get("view_xz", [0.0, -1.0]) as Array
+	_view_xz = Vector2(float(vxz[0]), float(vxz[1])) if vxz.size() == 2 else Vector2(0.0, -1.0)
+	_budget.restore_state(state.get("budget", {}) as Dictionary)
 	for svc: TerrainServiceBase in _ordered_services:
 		var sid_str: String = String(svc.get_service_id())
 		var err: Error = svc.restore_state(services_map[sid_str] as Dictionary)
@@ -362,7 +399,12 @@ func get_diagnostics_report() -> Dictionary:
 		"uploaded_meshes": mesh_uploader.get_uploaded_tile_count(),
 		"active_colliders": collision_service.get_active_collision_count(),
 		"pending_jobs": job_dispatcher.get_pending_count(),
+		"in_flight_jobs": job_dispatcher.get_in_flight_count(),
 		"completed_jobs": job_dispatcher.get_completed_count(),
+		"installs_last_tick": _installs_last_tick,
+		"install_quota": _budget.install_quota(),
+		"rust_chunk_jobs": job_dispatcher.is_rust_bridge_active(),
+		"budget": _budget.get_telemetry(),
 		"surface_patch": surface_patch_streamer.get_adapter_stats(),
 		"horizon": horizon_coordinator.get_adapter_stats(),
 		"diagnostics": diagnostics.get_summary(),

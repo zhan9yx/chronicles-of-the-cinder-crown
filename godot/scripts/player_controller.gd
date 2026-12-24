@@ -9,6 +9,10 @@ extends CharacterBody3D
 ##   out of attack recovery frames
 ## - 0.045s tactile impact hitstop, directional camera micro-shake, dynamic FOV kick
 ##   (sprint/dodge/heavy hit), SpringArm3D wall collision, and soft combat target lock-on
+## - M3-08 dual-mode combat: weapon-class intents (slash / thrust / heavy smash, bow draw /
+##   release, crossbow reload / fire, shield block / parry / bash, staff spellcast, dodge)
+##   with stamina pacing and buffering, soft lock-on target cycling, and a RealTime <->
+##   TacticalTurns toggle that drives a bound SeedCombatEcologyLoop and the tactical camera.
 ## - Preserves 100% of M1/M2/310A public signals, enums, properties, and methods.
 
 signal combat_mode_toggled(is_turn_based: bool)
@@ -28,6 +32,8 @@ signal equipment_instance_changed(hand_slot: String, instance_id: String, item_i
 signal motion_v2_combat_hint(hint: Dictionary)
 signal catalog_weapon_changed(asset_id: String)
 signal catalog_action_played(action: String, amount: float)
+signal combat_intent_issued(intent: Dictionary)
+signal combat_clock_changed(clock: String, report: Dictionary)
 
 enum LocomotionState {
 	GROUNDED = 0,
@@ -76,6 +82,8 @@ enum LocomotionState {
 @export var walk_bob_amplitude_y: float = 0.032
 @export var walk_bob_amplitude_x: float = 0.014
 @export var soft_lock_max_distance: float = 28.0
+## Engage the tactical overhead camera on TacticalTurns even without a bound combat loop.
+@export var auto_tactical_camera: bool = false
 
 const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
 const FpGrip := preload("res://scripts/seed_fp_grip.gd")
@@ -258,6 +266,26 @@ const MOTION_V2_COMBAT_SETS: Dictionary = {
 	},
 }
 
+const TACTICAL_CAMERA_PRESET_INDEX: int = 3
+
+## Weapon combat intents shared with SeedCombatEcologyLoop.PLAYER_INTENT_BRIDGE and
+## CombatFeedback.WEAPON_INTENT_CUES. `motion` feeds the Motion v2 hint, `catalog` the
+## first-person catalog weapon action.
+const COMBAT_INTENT_SPECS: Dictionary = {
+	"melee_slash": {"stamina": 10.0, "recovery_s": 0.22, "hitstop_s": 0.045, "shake": 0.22, "motion": "swing", "catalog": "light"},
+	"melee_thrust": {"stamina": 9.0, "recovery_s": 0.20, "hitstop_s": 0.040, "shake": 0.16, "motion": "thrust", "catalog": "thrust"},
+	"melee_heavy_smash": {"stamina": 22.0, "recovery_s": 0.42, "hitstop_s": 0.085, "shake": 0.48, "motion": "heavy", "catalog": "heavy"},
+	"bow_draw": {"stamina": 4.0, "recovery_s": 0.0, "hitstop_s": 0.0, "shake": 0.0, "motion": "bow_draw", "catalog": "draw"},
+	"bow_release": {"stamina": 6.0, "recovery_s": 0.18, "hitstop_s": 0.036, "shake": 0.10, "motion": "release", "catalog": "release"},
+	"crossbow_reload": {"stamina": 0.0, "recovery_s": 0.60, "hitstop_s": 0.0, "shake": 0.0, "motion": "aim_hold", "catalog": "reload"},
+	"crossbow_fire": {"stamina": 4.0, "recovery_s": 0.25, "hitstop_s": 0.042, "shake": 0.20, "motion": "release", "catalog": "fire"},
+	"shield_block": {"stamina": 0.0, "recovery_s": 0.0, "hitstop_s": 0.050, "shake": 0.26, "motion": "raised_guard", "catalog": "guard"},
+	"shield_parry": {"stamina": 8.0, "recovery_s": 0.18, "hitstop_s": 0.070, "shake": 0.34, "motion": "parry", "catalog": "parry"},
+	"shield_bash": {"stamina": 14.0, "recovery_s": 0.30, "hitstop_s": 0.060, "shake": 0.30, "motion": "shield_bash", "catalog": "bash"},
+	"staff_spellcast": {"stamina": 0.0, "recovery_s": 0.30, "hitstop_s": 0.038, "shake": 0.18, "motion": "cast", "catalog": "cast"},
+	"dodge_roll": {"stamina": 0.0, "recovery_s": 0.0, "hitstop_s": 0.0, "shake": 0.10, "motion": "dodge", "catalog": ""},
+}
+
 const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	0: {"id": "empty", "name_zh": "空手"},
 	1: {"id": "sword", "name_zh": "晨曦长剑"},
@@ -405,6 +433,16 @@ var _lock_target_pos: Vector3 = Vector3.ZERO
 var _player_input: Node = null
 var _combat_camera: Node = null
 
+# M3-08 dual-mode combat state
+var _combat_loop: Node = null
+var _combat_feedback: Node = null
+var _tactical_cam_restore: Dictionary = {}
+var _combat_intent_seq: int = 0
+var _buffered_combat_action: String = ""
+var _buffered_combat_target: String = ""
+var _crossbow_loaded: bool = false
+var _last_combat_intent: Dictionary = {}
+
 
 func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
@@ -425,6 +463,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	clear_lock_on_target()
 	_input_buffers.clear()
+	_combat_loop = null
+	_combat_feedback = null
+	_tactical_cam_restore.clear()
+	_last_combat_intent.clear()
+	_buffered_combat_action = ""
 	_clear_fp_catalog_weapon()
 	if _avatar_root != null and is_instance_valid(_avatar_root):
 		if _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
@@ -669,6 +712,19 @@ func step_coyote_and_buffer(delta: float, grounded_override: int = -1) -> Dictio
 		if consume_buffered_input("interact"):
 			buffered_interact_executed.emit()
 			executed.append("interact")
+
+	# 5. Buffered weapon combat intent (fires on the first frame out of recovery / hit-stop / roll)
+	if not _buffered_combat_action.is_empty() and has_buffered_input("combat_action") and _attack_recovery_timer <= 0.0 and _hit_stop_timer <= 0.0 and _locomotion_state != LocomotionState.ROLLING and not _ui_focused:
+		if consume_buffered_input("combat_action"):
+			var queued_action: String = _buffered_combat_action
+			var queued_target: String = _buffered_combat_target
+			_buffered_combat_action = ""
+			_buffered_combat_target = ""
+			if bool(request_combat_action(queued_action, queued_target).get("ok", false)):
+				executed.append("combat_action")
+	elif not _buffered_combat_action.is_empty() and not has_buffered_input("combat_action"):
+		_buffered_combat_action = ""
+		_buffered_combat_target = ""
 
 	return {
 		"grounded": grounded,
@@ -3878,6 +3934,8 @@ func _step_soft_lock_camera(delta: float) -> void:
 	# Soft bias (gentle magnetic framing without fighting player look)
 	_yaw_rad = lerp_angle(_yaw_rad, desired_yaw, clampf(delta * 5.2, 0.0, 1.0))
 	_pitch_rad = lerpf(_pitch_rad, desired_pitch, clampf(delta * 3.8, 0.0, 1.0))
+	if _combat_camera != null and _combat_camera.has_method("set_orbit_angles"):
+		_combat_camera.call("set_orbit_angles", _yaw_rad, _pitch_rad)
 	_apply_camera_angles()
 
 
@@ -3930,8 +3988,291 @@ func _get_forward_xz() -> Vector3:
 
 
 func toggle_combat_mode() -> void:
-	_is_turn_based = not _is_turn_based
+	set_turn_based_mode(not _is_turn_based)
+
+
+## Switch RealTime <-> TacticalTurns. With a bound combat loop the shared SeedCombatNode clock
+## is switched losslessly; with a bound loop (or `auto_tactical_camera`) the camera moves to the
+## tactical overhead orbit and is restored exactly on return. The player is never moved.
+func set_turn_based_mode(enabled: bool) -> Dictionary:
+	var clock: String = "tactical_turns" if enabled else "real_time"
+	if enabled == _is_turn_based:
+		return {"ok": true, "changed": false, "clock": clock}
+	var bridge: Dictionary = {}
+	if _combat_loop != null and is_instance_valid(_combat_loop) and _combat_loop.has_method("set_combat_clock"):
+		if bool(_combat_loop.call("has_dual_mode_backend")):
+			bridge = _combat_loop.call("set_combat_clock", clock)
+	_is_turn_based = enabled
+	if _dual_mode_engaged():
+		_input_buffers.clear()
+		_buffered_combat_action = ""
+		_buffered_combat_target = ""
+		if enabled:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_enter_tactical_camera()
+		else:
+			_exit_tactical_camera()
 	combat_mode_toggled.emit(_is_turn_based)
+	combat_clock_changed.emit(clock, bridge)
+	return {"ok": true, "changed": true, "clock": clock, "bridge": bridge, "camera": get_camera_mode_info()}
+
+
+func bind_combat_loop(loop: Node) -> void:
+	_combat_loop = loop if loop != null and is_instance_valid(loop) else null
+
+
+func bind_combat_feedback(feedback: Node) -> void:
+	_combat_feedback = feedback if feedback != null and is_instance_valid(feedback) else null
+
+
+func is_tactical_camera_active() -> bool:
+	return not _tactical_cam_restore.is_empty()
+
+
+## Orbit / zoom the tactical overhead camera (no-op outside tactical framing).
+func orbit_tactical_camera(yaw_delta: float, zoom_delta: float = 0.0) -> void:
+	if not is_tactical_camera_active():
+		return
+	if _combat_camera != null and _combat_camera.has_method("orbit_tactical"):
+		_combat_camera.call("orbit_tactical", yaw_delta, 0.0, zoom_delta)
+		var cs: Dictionary = _combat_camera.call("get_camera_state")
+		_yaw_rad = float(cs.get("yaw_rad", _yaw_rad))
+		if spring_arm != null:
+			spring_arm.spring_length = float(cs.get("tactical_arm_length", spring_arm.spring_length))
+	else:
+		_yaw_rad = wrapf(_yaw_rad + yaw_delta, -PI, PI)
+	_apply_camera_angles()
+
+
+func get_dual_mode_state() -> Dictionary:
+	return {
+		"turn_based": _is_turn_based,
+		"clock": "tactical_turns" if _is_turn_based else "real_time",
+		"loop_bound": _combat_loop != null and is_instance_valid(_combat_loop),
+		"tactical_camera": is_tactical_camera_active(),
+		"crossbow_loaded": _crossbow_loaded,
+		"buffered_combat_action": _buffered_combat_action,
+		"last_intent": _last_combat_intent.duplicate(true),
+	}
+
+
+## Map a raw combat action (`attack`, `heavy`, `thrust`, `release`, `reload`, `block`, `parry`,
+## `bash`, `cast`, `dodge`) onto the held weapon class and return the intent spec.
+func resolve_weapon_combat_intent(action: String) -> Dictionary:
+	var act: String = action.strip_edges().to_lower()
+	var hint: Dictionary = resolve_motion_v2_combat_hint("guard" if act == "block" else act)
+	var set_id: String = str(hint.get("set_id", "unarmed"))
+	var family: String = "melee"
+	if set_id == "bow_ranged":
+		family = "crossbow" if _is_crossbow_held(hint) else "bow"
+	elif set_id in ["magic_staff", "magic_wand", "magic_hands"]:
+		family = "staff"
+	elif set_id == "sword_shield":
+		family = "shield"
+	var intent_id: String = ""
+	if act in ["dodge", "roll"]:
+		intent_id = "dodge_roll"
+	else:
+		match family:
+			"bow":
+				intent_id = "bow_release" if act in ["release", "fire"] else "bow_draw"
+			"crossbow":
+				if act == "reload" or not _crossbow_loaded:
+					intent_id = "crossbow_reload"
+				else:
+					intent_id = "crossbow_fire"
+			"staff":
+				intent_id = "staff_spellcast"
+			"shield":
+				match act:
+					"block", "guard":
+						intent_id = "shield_block"
+					"parry":
+						intent_id = "shield_parry"
+					"bash":
+						intent_id = "shield_bash"
+					"heavy":
+						intent_id = "melee_heavy_smash"
+					_:
+						intent_id = "melee_slash"
+			_:
+				match act:
+					"heavy", "smash":
+						intent_id = "melee_heavy_smash"
+					"thrust", "stab":
+						intent_id = "melee_thrust"
+					_:
+						intent_id = "melee_thrust" if set_id in ["polearm_spear", "dagger_dual"] and act == "attack" else "melee_slash"
+	var spec: Dictionary = (COMBAT_INTENT_SPECS[intent_id] as Dictionary).duplicate()
+	spec["intent_id"] = intent_id
+	spec["family"] = family
+	spec["set_id"] = set_id
+	spec["action"] = act
+	return spec
+
+
+## Real-time / tactical weapon action entry point. Buffers for `input_buffer_window_sec` while
+## in recovery, hit-stop or a roll; rejects on UI focus or insufficient stamina; otherwise
+## spends stamina, starts recovery, drives the viewmodel and forwards to the bound loop.
+func request_combat_action(action: String, target_id: String = "") -> Dictionary:
+	if _ui_focused:
+		var ui_res: Dictionary = {"ok": false, "reason": "ui_focus_active", "action": action}
+		attack_rejected.emit("ui_focus_active", ui_res)
+		return ui_res
+	var spec: Dictionary = resolve_weapon_combat_intent(action)
+	var intent_id: String = str(spec["intent_id"])
+	if intent_id == "dodge_roll":
+		if not trigger_roll(_get_forward_xz()):
+			return {"ok": false, "reason": "roll_unavailable", "intent_id": intent_id, "buffered": has_buffered_input("roll")}
+		return _issue_combat_intent(spec, target_id)
+	if _attack_recovery_timer > 0.0 or _hit_stop_timer > 0.0 or _locomotion_state == LocomotionState.ROLLING:
+		_buffered_combat_action = action
+		_buffered_combat_target = target_id
+		buffer_input_action("combat_action")
+		return {"ok": true, "buffered": true, "intent_id": intent_id}
+	var cost: float = float(spec["stamina"])
+	if _stamina < cost:
+		var st_res: Dictionary = {"ok": false, "reason": "insufficient_stamina", "intent_id": intent_id, "stamina": _stamina, "cost": cost}
+		attack_rejected.emit("insufficient_stamina", st_res)
+		return st_res
+	_stamina = maxf(0.0, _stamina - cost)
+	if float(spec["recovery_s"]) > 0.0:
+		start_attack_recovery(float(spec["recovery_s"]))
+	if intent_id == "crossbow_reload":
+		_crossbow_loaded = true
+	elif intent_id == "crossbow_fire":
+		_crossbow_loaded = false
+	var catalog_action: String = str(spec["catalog"])
+	if not catalog_action.is_empty():
+		play_catalog_action(catalog_action)
+	_emit_motion_v2_combat_hint(str(spec["motion"]))
+	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
+	return _issue_combat_intent(spec, target_id)
+
+
+## Impact feedback for a resolved hit of `intent_id` (hit-stop micro-freeze, shake, recoil).
+func on_combat_impact(intent_id: String, impact_dir: Vector3 = Vector3.ZERO) -> float:
+	var spec: Dictionary = COMBAT_INTENT_SPECS.get(intent_id, COMBAT_INTENT_SPECS["melee_slash"])
+	var dur: float = float(spec["hitstop_s"])
+	if dur <= 0.0:
+		return 0.0
+	trigger_impact_hitstop(dur, float(spec["shake"]), 3.6, impact_dir)
+	if _combat_feedback != null and is_instance_valid(_combat_feedback) and _combat_feedback.has_method("schedule_hit_stop"):
+		_combat_feedback.call("schedule_hit_stop", dur, intent_id)
+		_combat_feedback.call("push_recoil", impact_dir, float(spec["shake"]))
+	return dur
+
+
+## Cycle soft lock-on across `candidates` (Node3D, or {"id", "node"} dictionaries), ordered
+## left-to-right by bearing from the camera forward. `direction` +1 steps right, -1 left.
+## With no current lock the candidate nearest the crosshair is chosen.
+func cycle_lock_on_target(candidates: Array, direction: int = 1) -> String:
+	var fwd: Vector3 = _get_forward_xz()
+	var ranked: Array[Dictionary] = []
+	for raw: Variant in candidates:
+		var node: Node3D = null
+		var id: String = ""
+		if raw is Node3D:
+			node = raw as Node3D
+			id = str(node.name)
+		elif raw is Dictionary:
+			var n_var: Variant = (raw as Dictionary).get("node")
+			if n_var is Node3D:
+				node = n_var as Node3D
+			id = str((raw as Dictionary).get("id", node.name if node != null else ""))
+		if node == null or not is_instance_valid(node) or id.is_empty():
+			continue
+		var to_t: Vector3 = node.global_position - global_position
+		if to_t.length() > soft_lock_max_distance:
+			continue
+		to_t.y = 0.0
+		var bearing: float = 0.0
+		if to_t.length_squared() > 1e-6:
+			bearing = atan2(fwd.cross(to_t.normalized()).y, fwd.dot(to_t.normalized()))
+		ranked.append({"id": id, "node": node, "bearing": -bearing})
+	if ranked.is_empty():
+		clear_lock_on_target()
+		return ""
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if is_equal_approx(float(a["bearing"]), float(b["bearing"])):
+			return str(a["id"]) < str(b["id"])
+		return float(a["bearing"]) < float(b["bearing"]))
+	var pick: int = -1
+	var current: String = get_locked_target_id()
+	for i: int in ranked.size():
+		if str(ranked[i]["id"]) == current:
+			pick = posmod(i + (1 if direction >= 0 else -1), ranked.size())
+			break
+	if pick < 0:
+		var best: float = INF
+		for i: int in ranked.size():
+			if absf(float(ranked[i]["bearing"])) < best:
+				best = absf(float(ranked[i]["bearing"]))
+				pick = i
+	var chosen: Dictionary = ranked[pick]
+	if not set_lock_on_target(str(chosen["id"]), chosen["node"] as Node3D):
+		return ""
+	return str(chosen["id"])
+
+
+func _issue_combat_intent(spec: Dictionary, target_id: String) -> Dictionary:
+	_combat_intent_seq += 1
+	var intent: Dictionary = spec.duplicate()
+	intent["ok"] = true
+	intent["seq"] = _combat_intent_seq
+	intent["clock"] = "tactical_turns" if _is_turn_based else "real_time"
+	intent["target_id"] = target_id if not target_id.is_empty() else get_locked_target_id()
+	intent["buffered"] = false
+	if _combat_loop != null and is_instance_valid(_combat_loop) and _combat_loop.has_method("submit_player_intent") and bool(_combat_loop.call("has_dual_mode_backend")):
+		intent["receipt"] = _combat_loop.call("submit_player_intent", str(spec["intent_id"]), str(intent["target_id"]))
+	_last_combat_intent = intent.duplicate(true)
+	combat_intent_issued.emit(intent)
+	return intent
+
+
+func _is_crossbow_held(hint: Dictionary) -> bool:
+	if _fp_armory != null and str(_fp_armory.profile.get("kind", "")) == "crossbow":
+		return true
+	return str(hint.get("input_weapon_class", "")).contains("crossbow") or _fp_active_item_id.contains("crossbow")
+
+
+func _dual_mode_engaged() -> bool:
+	return auto_tactical_camera or (_combat_loop != null and is_instance_valid(_combat_loop))
+
+
+func _enter_tactical_camera() -> void:
+	if is_tactical_camera_active():
+		return
+	_tactical_cam_restore = {
+		"preset_index": _arm_preset_index,
+		"last_tp": _last_third_person_preset_index,
+		"yaw": _yaw_rad,
+		"pitch": _pitch_rad,
+	}
+	var pitch_deg: float = -56.0
+	if _combat_camera != null and _combat_camera.has_method("enter_tactical_overhead"):
+		var cs: Dictionary = _combat_camera.call("enter_tactical_overhead", global_position)
+		pitch_deg = rad_to_deg(float(cs.get("pitch_rad", deg_to_rad(pitch_deg))))
+	_apply_camera_preset(TACTICAL_CAMERA_PRESET_INDEX, true)
+	_pitch_rad = deg_to_rad(clampf(pitch_deg, min_pitch_deg, max_pitch_deg))
+	_apply_camera_angles()
+
+
+func _exit_tactical_camera() -> void:
+	if not is_tactical_camera_active():
+		return
+	var restore: Dictionary = _tactical_cam_restore.duplicate()
+	_tactical_cam_restore.clear()
+	if _combat_camera != null and _combat_camera.has_method("exit_tactical_overhead"):
+		_combat_camera.call("exit_tactical_overhead")
+	_apply_camera_preset(int(restore["preset_index"]), true)
+	_last_third_person_preset_index = int(restore["last_tp"])
+	_yaw_rad = float(restore["yaw"])
+	_pitch_rad = float(restore["pitch"])
+	if _combat_camera != null and _combat_camera.has_method("set_orbit_angles"):
+		_combat_camera.call("set_orbit_angles", _yaw_rad, _pitch_rad)
+	_apply_camera_angles()
 
 
 func is_turn_based_mode() -> bool:

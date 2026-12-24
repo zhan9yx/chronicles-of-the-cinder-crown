@@ -10,6 +10,17 @@ const HEAD_SLOTS := ["headwear_hat", "face_accessory"]
 const SLOTS := ["upper_outfit", "lower_outfit", "footwear_shoes", "waist_ornament",
 		"cloak_backpiece", "headwear_hat", "face_accessory", "gloves"]
 
+## Crowd residents (M3-05) wear one fitted item per studio slot. Core layers
+## are always filled when the race has a proven fit; accessories are optional.
+const LOADOUT_ORDER: Array[String] = ["upper_outfit", "lower_outfit", "footwear_shoes",
+		"waist_ornament", "cloak_backpiece", "headwear_hat", "face_accessory"]
+const LOADOUT_WEAR_PERMILLE := {
+	"upper_outfit": 1000, "lower_outfit": 1000, "footwear_shoes": 1000,
+	"waist_ornament": 700, "cloak_backpiece": 450, "headwear_hat": 650, "face_accessory": 350,
+}
+
+static var _slot_options: Dictionary = {} # "race|slot" -> Array[Dictionary]
+
 var _choices: Dictionary = {}
 var _by_race: Dictionary = {}
 
@@ -46,6 +57,54 @@ static func _compatible(race_id: String) -> Array[Dictionary]:
 				result.append(row)
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
 	return result
+
+
+static func slot_options(race_id: String, slot: String) -> Array:
+	var cache_key := race_id + "|" + slot
+	if not _slot_options.has(cache_key):
+		var rows: Array[Dictionary] = []
+		for row: Dictionary in Wardrobe.options_for(race_id, slot):
+			if row.get("ok", false) and row.get("host_slot") == slot:
+				rows.append(row)
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
+		_slot_options[cache_key] = rows
+	return _slot_options[cache_key]
+
+
+## Returns host slot -> asset id. Each pick is fitted for the race on its own
+## slot and never intersects an earlier pick, so validate_outfit always passes.
+static func seven_slot_loadout(race_id: String, culture: String, faction: String, key: String) -> Dictionary:
+	var loadout := {}
+	var chosen: Array[String] = []
+	for slot: String in LOADOUT_ORDER:
+		var wear := ("loadout.%d|%s|%s|wear" % [VERSION, key, slot]).sha256_text().left(8).hex_to_int() % 1000
+		if wear >= int(LOADOUT_WEAR_PERMILLE[slot]):
+			continue
+		var free: Array = slot_options(race_id, slot).duplicate()
+		var attempt := 0
+		while not free.is_empty():
+			var pick := _pick(free, culture, faction, "loadout|%s|%s|%d" % [key, slot, attempt], [])
+			var clear := true
+			for prior: String in chosen:
+				if not Wardrobe.conflict_reason(prior, pick.id).is_empty():
+					clear = false
+					break
+			if clear:
+				loadout[slot] = pick.id
+				chosen.append(pick.id)
+				break
+			free.erase(pick)
+			attempt += 1
+	return loadout
+
+
+static func validate_loadout(race_id: String, loadout: Dictionary) -> Dictionary:
+	var outfit := {}
+	for slot: String in loadout:
+		if not slot in LOADOUT_ORDER:
+			return {"ok": false, "reason": "wardrobe_host_slot_mismatch", "host_slot": slot}
+		outfit[slot] = {"asset_id": loadout[slot]}
+	return Wardrobe.validate_outfit({"raceId": race_id, "bodyProfile": {}}, outfit)
 
 
 static func _pick(options: Array, culture: String, faction: String, key: String, base: Array) -> Dictionary:

@@ -9,6 +9,7 @@ pub mod hero_fit_node;
 mod micro_landscape_node;
 pub mod npc_agent_node;
 pub mod runtime_node;
+pub mod settlement_node;
 mod surface_patch_node;
 mod trophy;
 pub mod voxel_chunk_node;

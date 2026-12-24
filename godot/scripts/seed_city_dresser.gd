@@ -570,6 +570,26 @@ var _owns_prop_dresser_v7: bool = false
 var _prop_v7_bearing_provider: Object = null
 var _v7_capital_summary: Dictionary = {}
 
+# M2-08 district grammar (live for full Capital plans; towns via dress_town_precincts)
+const GRAMMAR_PATHS := {
+	"profiles": "res://data/district_grammar/district_profiles_v1.json",
+	"roles": "res://data/district_grammar/socket_roles_v1.json",
+	"capital": "res://data/district_grammar/capital_precincts_v1.json",
+	"towns": "res://data/district_grammar/town_precincts_v1.json",
+}
+const GRAMMAR_REGISTRY_PATH := "res://data/full_catalog_registry.json"
+const GRAMMAR_FRONTS := {"+x": Vector2(1, 0), "-x": Vector2(-1, 0), "+z": Vector2(0, 1), "-z": Vector2(0, -1)}
+static var _grammar_docs: Dictionary = {}
+static var _grammar_registry: Dictionary = {}
+static var _grammar_registry_loaded := false
+var district_grammar_enabled: bool = true
+var district_grammar_world_seed: int = 20261221
+var _grammar_dresser: SeedPropDresser = null
+var _grammar_pool: SeedWorldAssetPool = null
+var _grammar_reports: Dictionary = {}
+var _grammar_palettes: Dictionary = {}
+var _grammar_summary: Dictionary = {}
+
 
 func _exit_tree() -> void:
 	clear_dressing(true)
@@ -585,6 +605,7 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 	_multimesh_root = null
 	_interactive_root = null
 	_collision_body = null
+	clear_district_grammar()
 
 	_building_exclusions.clear()
 	_soft_exclusions.clear()
@@ -1551,6 +1572,13 @@ func dress_capital(
 		"v05_skipped_cut_props": _v5_skipped_cut_props,
 		"v05_max_grounding_gap_mm": _v5_max_grounding_gap_mm,
 	}
+
+	# 5. M2-08 functional socket grammar for the L01..L20 landmark forecourts (full plans only).
+	if district_grammar_enabled and not (plan.get("landmarks", []) as Array).is_empty():
+		var grammar_ctx := _grammar_live_context(effective_hydrator)
+		for op: Dictionary in extra_occupied_points:
+			grammar_ctx.obstacles.append({"pos": _vec3(op.get("pos", Vector3.ZERO)), "radius": maxf(float(op.get("radius", 1.25)), 0.5)})
+		_stats["district_grammar"] = dress_capital_precincts(district_grammar_world_seed, plan, effective_hydrator, grammar_ctx)
 	return _stats
 
 
@@ -3905,3 +3933,871 @@ func _v5_distance_to_polygon_edges_xz(p: Vector2, pts: Array[Vector2]) -> float:
 		var t: float = 0.0 if len_sq < 1e-8 else clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
 		best = minf(best, p.distance_to(a + ab * t))
 	return best
+
+
+# ============================================================================
+# M2-08 District & Town Functional Socket Grammar (L01..L20 + 6 profiles)
+# ============================================================================
+#
+# Declarative grammar lives in `res://data/district_grammar/**`:
+#   - district_profiles_v1.json: harbor / market / artisan / inner_city / high_city / village
+#     zones, reserved circulation, keep-away relations and Rust profile parameters.
+#   - socket_roles_v1.json: functional socket roles resolved strictly through reviewed
+#     world_asset_pool_v1 semantics (category/role, zones, surface, bounds, tags, fluid, cloth).
+#   - capital_precincts_v1.json / town_precincts_v1.json: L01..L20 forecourts and town greens.
+# Planning is pure data; mounting goes through a dedicated SeedPropDresser (<= 5 static
+# draw calls per precinct, interactive stalls / dry-shell vessels hydrated individually).
+
+static func load_district_grammar(force: bool = false) -> Dictionary:
+	if not force and not _grammar_docs.is_empty():
+		return _grammar_docs
+	var docs: Dictionary = {}
+	for key: String in GRAMMAR_PATHS.keys():
+		var path: String = GRAMMAR_PATHS[key]
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		if not parsed is Dictionary or parsed.get("schemaVersion") != 1:
+			return {"ok": false, "error": "invalid_district_grammar", "path": path}
+		docs[key] = parsed
+	docs["ok"] = true
+	_grammar_docs = docs
+	return docs
+
+
+static func _grammar_registry_row(asset_id: String) -> Dictionary:
+	if not _grammar_registry_loaded:
+		_grammar_registry_loaded = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GRAMMAR_REGISTRY_PATH)) \
+				if FileAccess.file_exists(GRAMMAR_REGISTRY_PATH) else null
+		if parsed is Dictionary:
+			for row: Dictionary in parsed.get("entries", []):
+				_grammar_registry[str(row.get("id", ""))] = row
+	return _grammar_registry.get(asset_id, {})
+
+
+static func _grammar_hash(text: String) -> int:
+	return text.sha256_text().substr(0, 12).hex_to_int()
+
+
+func get_capital_precincts() -> Array:
+	var g := load_district_grammar()
+	return (g.get("capital", {}) as Dictionary).get("precincts", []) if g.get("ok", false) else []
+
+
+func get_town_precincts() -> Array:
+	var g := load_district_grammar()
+	return (g.get("towns", {}) as Dictionary).get("precincts", []) if g.get("ok", false) else []
+
+
+func get_grammar_dresser() -> SeedPropDresser:
+	return _grammar_dresser
+
+
+func get_district_grammar_summary() -> Dictionary:
+	return _grammar_summary.duplicate(true)
+
+
+func get_district_grammar_report(district_id: String) -> Dictionary:
+	return _grammar_reports.get(district_id, {})
+
+
+func clear_district_grammar() -> void:
+	if _grammar_dresser != null and is_instance_valid(_grammar_dresser):
+		_grammar_dresser.cleanup()
+		if _grammar_dresser.get_parent() == self:
+			remove_child(_grammar_dresser)
+		_grammar_dresser.free()
+	_grammar_dresser = null
+	_grammar_reports.clear()
+	_grammar_palettes.clear()
+	_grammar_summary.clear()
+
+
+## Resolve every L01..L20 precinct against the site plan and mount the accepted sockets.
+func dress_capital_precincts(world_seed: int, plan: Dictionary, hydrator: SeedAssetHydrator, context: Dictionary = {}) -> Dictionary:
+	var ctx := context.duplicate()
+	ctx["plan"] = plan
+	return _dress_precinct_list(get_capital_precincts(), world_seed, hydrator, ctx, "capital")
+
+
+## Dress procedural town greens with the village profile (anchors from world_atlas_v1.json).
+func dress_town_precincts(world_seed: int, atlas: Dictionary, hydrator: SeedAssetHydrator, context: Dictionary = {}) -> Dictionary:
+	var ctx := context.duplicate()
+	ctx["atlas"] = atlas
+	return _dress_precinct_list(get_town_precincts(), world_seed, hydrator, ctx, "towns")
+
+
+func _dress_precinct_list(precincts: Array, world_seed: int, hydrator: SeedAssetHydrator, ctx: Dictionary, scope: String) -> Dictionary:
+	var by_district: Dictionary = {}
+	var placed := 0
+	var rejected := 0
+	var max_dc := 0
+	for precinct: Dictionary in precincts:
+		var res := dress_district_precinct(precinct, world_seed, hydrator, ctx)
+		var did := str(res.get("district_id", precinct.get("id", "")))
+		by_district[did] = {
+			"ok": res.get("ok", false),
+			"profile": res.get("profile", ""),
+			"placed": res.get("placement_count", 0),
+			"rejected": res.get("rejected_count", 0),
+			"static_draw_calls": res.get("static_draw_calls", 0),
+			"interactive_count": res.get("interactive_count", 0),
+			"digest": res.get("layout_digest_sha256", ""),
+		}
+		placed += int(res.get("placement_count", 0))
+		rejected += int(res.get("rejected_count", 0))
+		max_dc = maxi(max_dc, int(res.get("static_draw_calls", 0)))
+	var summary := {
+		"ok": true,
+		"scope": scope,
+		"world_seed": world_seed,
+		"precinct_count": by_district.size(),
+		"placed": placed,
+		"rejected": rejected,
+		"max_static_draw_calls": max_dc,
+		"by_district": by_district,
+	}
+	_grammar_summary[scope] = summary
+	return summary
+
+
+## Plan + mount one precinct. Mounting is skipped (plan only) when `context.mount == false`.
+func dress_district_precinct(precinct: Dictionary, world_seed: int, hydrator: SeedAssetHydrator, context: Dictionary = {}) -> Dictionary:
+	var ctx := context.duplicate()
+	if hydrator != null and not ctx.has("hydrator"):
+		ctx["hydrator"] = hydrator
+	var report := plan_district_precinct(precinct, world_seed, ctx)
+	if not report.get("ok", false):
+		return report
+	var did: String = report.district_id
+	_grammar_reports[did] = report
+	if not bool(ctx.get("mount", true)):
+		return report
+	var dresser := _ensure_grammar_dresser(hydrator)
+	var placements: Array = []
+	for socket: Dictionary in report.sockets:
+		placements.append({
+			"placement_id": socket.placement_id,
+			"entry_id": socket.entry_id,
+			"position": socket.position + Vector3.UP * float(socket.mount_lift),
+			"yaw_rad": socket.yaw_rad,
+			"scale": 1.0,
+			"role": "m208_" + str(socket.role),
+			"layer": "m208_" + str(socket.zone_id),
+			"mount_interactive": socket.mount == "interactive",
+			"dry_fluid_container": socket.dry_fluid_container,
+			"collision_enabled": true,
+			"priority_rank": int(socket.priority),
+		})
+	var mounted := dresser.mount_grammar_district(did, placements, report.layout_digest_sha256)
+	report["static_draw_calls"] = int(mounted.get("static_draw_calls", 0))
+	report["interactive_count"] = int(mounted.get("interactive_count", 0))
+	report["static_instance_count"] = int(mounted.get("static_instance_count", 0))
+	report["skipped_unbaked"] = int(mounted.get("skipped_unbaked", 0))
+	report["mounted"] = mounted.get("ok", false)
+	return report
+
+
+func _ensure_grammar_dresser(hydrator: SeedAssetHydrator) -> SeedPropDresser:
+	if _grammar_dresser == null or not is_instance_valid(_grammar_dresser):
+		_grammar_dresser = SeedPropDresser.new()
+		_grammar_dresser.name = "DistrictGrammarDresser"
+		add_child(_grammar_dresser)
+	if hydrator != null:
+		_grammar_dresser.set_hydrator(hydrator)
+	return _grammar_dresser
+
+
+## Pure-data precinct solve. Context keys (all optional):
+##   plan / atlas, support_fn(x, z, ref_y) -> {ok, y}, building_rects, soft_rects, corridors,
+##   obstacles [{pos, radius}], extra_reject(pos, radius) -> String, pool, hydrator.
+func plan_district_precinct(precinct: Dictionary, world_seed: int, context: Dictionary = {}) -> Dictionary:
+	var grammar := load_district_grammar()
+	if not grammar.get("ok", false):
+		return grammar
+	var profiles: Dictionary = grammar.profiles.profiles
+	var profile_id := str(precinct.get("profile", ""))
+	if not profiles.has(profile_id):
+		return {"ok": false, "error": "unknown_profile", "profile": profile_id}
+	var profile: Dictionary = profiles[profile_id]
+	var frame := _grammar_frame(precinct, context)
+	if not frame.get("ok", false):
+		return frame
+	var did: String = frame.district_id
+	var settings: Dictionary = grammar.profiles.frame
+	var reserved := _grammar_reserved(profile, frame)
+	var raw := _grammar_expand(profile, frame, reserved)
+	var pool: SeedWorldAssetPool = context.get("pool", null)
+	if pool == null:
+		if _grammar_pool == null:
+			_grammar_pool = Expansion.WorldPool.shared()
+		pool = _grammar_pool
+	var support: Callable = context.get("support_fn", Callable())
+	var hydrator: Object = context.get("hydrator", null)
+	var keep_away: Dictionary = grammar.profiles.get("keep_away", {})
+	var budget := int(settings.get("interactive_budget", 24))
+	var setback: float = float(settings.wall_setback_m) if not frame.footprint.is_empty() else 0.0
+	var accepted: Array[Dictionary] = []
+	var rejected: Array[Dictionary] = []
+	var zone_filled: Dictionary = {}
+	var interactive := 0
+	for socket: Dictionary in raw:
+		var only_if: String = socket.get("only_if_unfilled", "")
+		if not only_if.is_empty() and zone_filled.has(only_if):
+			continue
+		var role_id: String = socket.role
+		var spec := _grammar_role_spec(grammar, role_id)
+		if spec.is_empty():
+			rejected.append(_grammar_reject(socket, "unknown_role"))
+			continue
+		var zone_tags: Array = socket.get("zone_tags", spec.get("zone_tags", profile.zone_tags))
+		var palette := _grammar_palette(pool, spec, role_id, zone_tags, socket.covered, did, world_seed, hydrator)
+		if palette.is_empty():
+			rejected.append(_grammar_reject(socket, "no_semantic_candidate"))
+			continue
+		var entry: String = palette[_grammar_hash("%d|%s|%s" % [world_seed, did, socket.socket_id]) % palette.size()]
+		var row := pool.get_entry(entry)
+		var bounds: Array = row.get("boundsM", [1.0, 1.0, 1.0])
+		var half := Vector2(float(bounds[0]) * 0.5, float(bounds[2]) * 0.5)
+		var placed := _grammar_pose(socket, half, reserved, frame, settings)
+		var uv: Vector2 = placed.uv
+		var axes: Array = placed.axes
+		var ext := _grammar_obb_extent(axes, half)
+		var clearance := float(spec.get("clearance_m", 0.25))
+		var reason := ""
+		if absf(uv.x) + ext.x > float(frame.H) + 0.01 or uv.y - ext.y < setback - 0.001 or uv.y + ext.y > float(frame.D) + 0.01:
+			reason = "outside_precinct"
+		var anchors_ring: bool = spec.get("rust_socket_role", "") == "focal_landmark"
+		if reason.is_empty():
+			for shape: Dictionary in reserved:
+				# A focal centred inside an event ring anchors it; the annulus stays open.
+				if anchors_ring and shape.shape == "ring" and uv.distance_to(shape.center) <= float(shape.inner_r):
+					continue
+				if _grammar_shape_hits(shape, uv, axes, half, clearance):
+					reason = str(shape.kind)
+					break
+		if reason.is_empty():
+			for other: Dictionary in accepted:
+				if _grammar_obb_overlap(uv, axes, half + Vector2.ONE * clearance * 0.5,
+						other.local_uv, other.local_axes, other.half_extents + Vector2.ONE * 0.125):
+					reason = "prop_overlap"
+					break
+				var away := float((keep_away.get(role_id, {}) as Dictionary).get(other.role,
+						(keep_away.get(other.role, {}) as Dictionary).get(role_id, 0.0)))
+				if away > 0.0 and uv.distance_to(other.local_uv) < away:
+					reason = "keep_away"
+					break
+		var world_xz := _grammar_to_world(frame, uv)
+		var radius := half.length()
+		if reason.is_empty():
+			reason = _grammar_world_reject(context, frame, world_xz, radius)
+		var ground := {}
+		if reason.is_empty():
+			ground = _grammar_ground(support, frame, world_xz, uv, axes, half, settings)
+			reason = str(ground.get("reason", ""))
+		var mount: String = spec.get("mount", "static")
+		if reason.is_empty() and mount == "interactive" and interactive >= budget:
+			reason = "interactive_budget"
+		if not reason.is_empty():
+			rejected.append(_grammar_reject(socket, reason, entry))
+			continue
+		if mount == "interactive":
+			interactive += 1
+		zone_filled[socket.zone_id] = true
+		var world_dir: Vector2 = frame.R * placed.facing.x + frame.F * placed.facing.y
+		accepted.append({
+			"socket_id": socket.socket_id,
+			"placement_id": "%s/%s" % [did, socket.socket_id],
+			"district_id": did,
+			"profile": profile_id,
+			"zone_id": socket.zone_id,
+			"priority": socket.priority,
+			"role": role_id,
+			"rust_socket_role": spec.get("rust_socket_role", ""),
+			"activity": spec.get("activity", ""),
+			"entry_id": entry,
+			"category": row.get("category", ""),
+			"semantic_role": (row.get("world", {}) as Dictionary).get("role", ""),
+			"mount": mount,
+			"dry_fluid_container": spec.get("fluid", "forbid") == "dry_shell",
+			"covered": socket.covered,
+			"local_uv": uv,
+			"local_axes": axes,
+			"half_extents": half,
+			"radius": radius,
+			"position": Vector3(world_xz.x, float(ground.y), world_xz.y),
+			"yaw_rad": atan2(world_dir.x, world_dir.y),
+			"support_gap_m": float(ground.gap),
+			"mount_lift": _grammar_mount_lift(hydrator, entry),
+		})
+	var lines := PackedStringArray()
+	for socket: Dictionary in accepted:
+		lines.append("%s|%s|%.3f|%.3f|%.3f|%.4f" % [socket.placement_id, socket.entry_id,
+			socket.position.x, socket.position.y, socket.position.z, socket.yaw_rad])
+	var reasons: Dictionary = {}
+	for rec: Dictionary in rejected:
+		reasons[rec.reason] = int(reasons.get(rec.reason, 0)) + 1
+	return {
+		"ok": true,
+		"district_id": did,
+		"profile": profile_id,
+		"rust_archetype": profile.get("rust_archetype", ""),
+		"zone_tags": profile.zone_tags,
+		"world_seed": world_seed,
+		"frame": frame,
+		"reserved": reserved,
+		"sockets": accepted,
+		"placement_count": accepted.size(),
+		"interactive_planned": interactive,
+		"rejected": rejected,
+		"rejected_count": rejected.size(),
+		"rejected_by_reason": reasons,
+		"layout_digest_sha256": "\n".join(lines).sha256_text(),
+	}
+
+
+func _grammar_reject(socket: Dictionary, reason: String, entry: String = "") -> Dictionary:
+	return {"socket_id": socket.socket_id, "role": socket.role, "zone_id": socket.zone_id, "reason": reason, "entry_id": entry}
+
+
+func _grammar_role_spec(grammar: Dictionary, role_id: String) -> Dictionary:
+	var roles: Dictionary = grammar.roles.roles
+	if not roles.has(role_id):
+		return {}
+	var spec: Dictionary = (grammar.roles.defaults as Dictionary).duplicate(true)
+	var own: Dictionary = roles[role_id]
+	for key: String in own.keys():
+		if key == "tags_deny":
+			spec[key] = (spec.get(key, []) as Array) + (own[key] as Array)
+		else:
+			spec[key] = own[key]
+	return spec
+
+
+## Local precinct frame: origin at the anchor facade centre, F = outward front, R = along facade.
+func _grammar_frame(precinct: Dictionary, context: Dictionary) -> Dictionary:
+	var front := str(precinct.get("front", "+z"))
+	if not GRAMMAR_FRONTS.has(front):
+		return {"ok": false, "error": "invalid_front", "front": front}
+	var f: Vector2 = GRAMMAR_FRONTS[front]
+	var frame := {
+		"ok": true,
+		"district_id": "m208_" + str(precinct.get("id", "")),
+		"precinct_id": str(precinct.get("id", "")),
+		"front": front,
+		"F": f,
+		"R": Vector2(f.y, -f.x),
+		"H": float(precinct.get("frontage_half_width_m", 20.0)),
+		"D": float(precinct.get("forecourt_depth_m", 20.0)),
+		"water_edge": bool(precinct.get("water_edge", false)),
+		"respect_hero_slice": bool(precinct.get("respect_hero_slice", false)),
+		"door": precinct.get("door", {}),
+		"footprint": {},
+		"landmark_id": str(precinct.get("landmark_id", "")),
+	}
+	if precinct.has("origin"):
+		var o := _vec3(precinct.origin)
+		frame["origin"] = Vector2(o.x, o.z)
+		frame["ref_y"] = o.y
+		return frame
+	if precinct.has("landmark_id"):
+		var plan: Dictionary = context.get("plan", {})
+		for lm: Dictionary in plan.get("landmarks", []):
+			if str(lm.get("id", "")) != frame.landmark_id:
+				continue
+			var c := _vec3(lm.get("godot_pos", [0.0, 0.0, 0.0]))
+			var env := _vec3(lm.get("envelope_m", [24.0, 16.0, 24.0]))
+			var half_depth: float = env.z * 0.5 if absf(f.y) > 0.5 else env.x * 0.5
+			frame["origin"] = Vector2(c.x, c.z) + f * half_depth
+			frame["ref_y"] = c.y
+			frame["footprint"] = {"x0": c.x - env.x * 0.5, "x1": c.x + env.x * 0.5, "z0": c.z - env.z * 0.5, "z1": c.z + env.z * 0.5}
+			return frame
+		return {"ok": false, "error": "landmark_not_in_plan", "landmark_id": frame.landmark_id}
+	if precinct.has("site_id"):
+		var atlas: Dictionary = context.get("atlas", {})
+		for site: Dictionary in atlas.get("sites", []):
+			if str(site.get("id", "")) != str(precinct.site_id):
+				continue
+			var off: Array = precinct.get("origin_offset_m", [0.0, 0.0])
+			frame["origin"] = Vector2(float(site.get("x", 0.0)) + float(off[0]), float(site.get("z", 0.0)) + float(off[1]))
+			frame["ref_y"] = float(site.get("elevation_m", 0.0))
+			return frame
+		return {"ok": false, "error": "site_not_in_atlas", "site_id": precinct.site_id}
+	return {"ok": false, "error": "precinct_has_no_anchor"}
+
+
+func _grammar_to_world(frame: Dictionary, uv: Vector2) -> Vector2:
+	return frame.origin + frame.R * uv.x + frame.F * uv.y
+
+
+static func _grammar_param(profile: Dictionary, raw: Variant) -> float:
+	if raw is String:
+		return float((profile.get("params", {}) as Dictionary).get(raw, 0.0))
+	return float(raw)
+
+
+## Reserved circulation, door aprons and event space as local axis-aligned rects or rings.
+func _grammar_reserved(profile: Dictionary, frame: Dictionary) -> Array[Dictionary]:
+	var h: float = frame.H
+	var d: float = frame.D
+	var out: Array[Dictionary] = []
+	var door: Dictionary = frame.door if not (frame.door as Dictionary).is_empty() else profile.get("door_apron", {})
+	if not frame.footprint.is_empty() or not (frame.door as Dictionary).is_empty():
+		var du := float(door.get("u_m", 0.0))
+		var dhw := float(door.get("half_width_m", 3.0))
+		out.append({"id": "door_apron", "kind": "door_apron", "shape": "rect",
+			"u0": du - dhw, "u1": du + dhw, "v0": -1.0, "v1": float(door.get("depth_m", 4.0))})
+	for raw: Dictionary in profile.get("reserved", []):
+		if raw.get("requires", "") == "water_edge" and not frame.water_edge:
+			continue
+		var shape := {"id": raw.id, "kind": raw.kind, "surface_hint": raw.get("surface_hint", "")}
+		if raw.has("axis"):
+			var hw := _grammar_param(profile, raw.get("half_width_m", 2.0))
+			shape["half_width_m"] = hw
+			shape["axis"] = raw.axis
+			shape["shape"] = "rect"
+			if raw.axis == "u":
+				var cv: float = float(raw.at_v_m) if raw.has("at_v_m") else float(raw.get("at_v", 0.5)) * d
+				shape["center"] = cv
+				shape.merge({"u0": -h - 8.0, "u1": h + 8.0, "v0": cv - hw, "v1": cv + hw}, true)
+			else:
+				var cu: float = float(raw.at_u_m) if raw.has("at_u_m") else float(raw.get("at_u", 0.0)) * h
+				shape["center"] = cu
+				shape.merge({"u0": cu - hw, "u1": cu + hw,
+					"v0": float(raw.get("v_from", 0.0)) * d - (1.0 if float(raw.get("v_from", 0.0)) <= 0.0 else 0.0),
+					"v1": float(raw.get("v_to", 1.0)) * d + (8.0 if float(raw.get("v_to", 1.0)) >= 1.0 else 0.0)}, true)
+		elif raw.has("rect_u"):
+			shape["shape"] = "rect"
+			shape.merge({"u0": float(raw.rect_u[0]) * h, "u1": float(raw.rect_u[1]) * h,
+				"v0": float(raw.rect_v[0]) * d, "v1": float(raw.rect_v[1]) * d + (8.0 if float(raw.rect_v[1]) >= 1.0 else 0.0)}, true)
+		else:
+			shape["shape"] = "ring"
+			shape["center"] = Vector2(float(raw.center[0]) * h, float(raw.center[1]) * d)
+			shape["inner_r"] = _grammar_param(profile, raw.get("inner_r_m", 0.0))
+			shape["outer_r"] = _grammar_param(profile, raw.get("outer_r_m", raw.get("radius_m", 3.0)))
+		out.append(shape)
+	return out
+
+
+func _grammar_reserved_by_id(reserved: Array, id: String) -> Dictionary:
+	for shape: Dictionary in reserved:
+		if shape.id == id:
+			return shape
+	return {}
+
+
+## Expand zone patterns into ordered raw sockets (zone priority, pattern order, index).
+func _grammar_expand(profile: Dictionary, frame: Dictionary, reserved: Array[Dictionary]) -> Array[Dictionary]:
+	var h: float = frame.H
+	var d: float = frame.D
+	var zones: Array = (profile.get("zones", []) as Array).duplicate()
+	var order: Array = range(zones.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var pa := int(zones[a].get("priority", 100))
+		var pb := int(zones[b].get("priority", 100))
+		return pa < pb or (pa == pb and a < b))
+	var focal_raw: Array = profile.get("focal", [0.0, 0.5])
+	var focal := Vector2(float(focal_raw[0]) * h, float(focal_raw[1]) * d)
+	var out: Array[Dictionary] = []
+	for zi: int in order:
+		var zone: Dictionary = zones[zi]
+		if zone.get("requires", "") == "water_edge" and not frame.water_edge:
+			continue
+		var covered: bool = bool(zone.get("covered", false)) and bool(profile.get("colonnade_enclosure", false))
+		var patterns: Array = zone.get("patterns", [])
+		for pi: int in patterns.size():
+			var pat: Dictionary = patterns[pi]
+			var pts := _grammar_pattern_points(profile, pat, h, d, reserved)
+			for k: int in pts.size():
+				var pt: Dictionary = pts[k]
+				var socket := {
+					"socket_id": "%s.p%d.%02d" % [zone.id, pi, k],
+					"zone_id": zone.id,
+					"priority": int(zone.get("priority", 100)),
+					"role": pat.role,
+					"covered": covered,
+					"uv": pt.uv,
+					"facing": pat.get("facing", "away_from_facade"),
+					"center": pt.get("center", Vector2.ZERO),
+					"focal": focal,
+				}
+				for key: String in ["zone_tags", "only_if_unfilled"]:
+					if pat.has(key):
+						socket[key] = pat[key]
+				if pat.has("at_v_lane_edge"):
+					socket["lane_edge"] = {"lane": pat.at_v_lane_edge, "side": int(pat.get("lane_side", -1))}
+				out.append(socket)
+	return out
+
+
+func _grammar_pattern_points(profile: Dictionary, pat: Dictionary, h: float, d: float, reserved: Array[Dictionary]) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	var mirror := bool(pat.get("mirror", false))
+	var at_v := func() -> float:
+		if pat.has("at_v_edge_m"):
+			return d - float(pat.at_v_edge_m)
+		if pat.has("at_v_m"):
+			return float(pat.at_v_m)
+		return float(pat.get("at_v", 0.5)) * d
+	match str(pat.get("type", "point")):
+		"row":
+			var pitch := maxf(_grammar_param(profile, pat.get("pitch_m", 4.0)), 0.5)
+			var along_u: bool = pat.get("axis", "u") == "u"
+			var scale: float = h if along_u else d
+			var a := float(pat.get("from", -1.0)) * scale
+			var b := float(pat.get("to", 1.0)) * scale
+			if b + 1e-6 < a:
+				return pts
+			var n := int(floor((b - a) / pitch + 1e-6)) + 1
+			var start := a + ((b - a) - float(n - 1) * pitch) * 0.5
+			var fixed: float = at_v.call() if along_u else (float(pat.at_u_m) if pat.has("at_u_m") else float(pat.get("at_u", 0.0)) * h)
+			for i: int in n:
+				var s := start + float(i) * pitch
+				pts.append({"uv": Vector2(s, fixed) if along_u else Vector2(fixed, s)})
+			if mirror and not along_u:
+				for i: int in n:
+					pts.append({"uv": Vector2(-fixed, start + float(i) * pitch)})
+			elif mirror:
+				for i: int in n:
+					pts.append({"uv": Vector2(-(start + float(i) * pitch), fixed)})
+		"pairs":
+			var axis_shape := _grammar_reserved_by_id(reserved, str(pat.get("offset_from_reserved", "")))
+			var offset: float = float(axis_shape.get("half_width_m", 0.0)) + float(pat.get("offset_extra_m", 0.0)) \
+					if not axis_shape.is_empty() else float(pat.get("offset_u_m", 3.0))
+			var vs: Array[float] = []
+			if pat.has("at_v_m"):
+				vs.append(float(pat.at_v_m))
+			else:
+				var pitch_v := maxf(_grammar_param(profile, pat.get("pitch_m", 8.0)), 0.5)
+				var a_v := float(pat.get("from", 0.0)) * d
+				var b_v := float(pat.get("to", 1.0)) * d
+				var n_v := int(floor((b_v - a_v) / pitch_v + 1e-6)) + 1 if b_v >= a_v else 0
+				for i: int in n_v:
+					vs.append(a_v + float(i) * pitch_v)
+			for v: float in vs:
+				pts.append({"uv": Vector2(-offset, v)})
+				pts.append({"uv": Vector2(offset, v)})
+		"ring":
+			var c := Vector2(float(pat.center[0]) * h, float(pat.center[1]) * d)
+			var r := _grammar_param(profile, pat.get("radius_m", 5.0))
+			var count := maxi(int(pat.get("count_per_arc", 1)), 1)
+			for arc: Array in pat.get("arcs", [[0.0, 360.0]]):
+				for i: int in count:
+					var t := 0.5 if count == 1 else float(i) / float(count - 1)
+					var ang := deg_to_rad(lerpf(float(arc[0]), float(arc[1]), t))
+					pts.append({"uv": c + Vector2(sin(ang), cos(ang)) * r, "center": c})
+		"cluster":
+			var grid: Array = pat.get("grid", [1, 1])
+			var spacing: Array = pat.get("spacing_m", [2.0, 2.0])
+			var centers: Array[Vector2] = [Vector2(float(pat.center[0]) * h, float(pat.center[1]) * d)]
+			if mirror:
+				centers.append(Vector2(-centers[0].x, centers[0].y))
+			for cc: Vector2 in centers:
+				for i: int in int(grid[0]):
+					for j: int in int(grid[1]):
+						pts.append({"uv": cc + Vector2((float(i) - (float(grid[0]) - 1.0) * 0.5) * float(spacing[0]),
+							(float(j) - (float(grid[1]) - 1.0) * 0.5) * float(spacing[1]))})
+		_:
+			var u: float = float(pat.at_m[0]) if pat.has("at_m") else float(pat.get("at", [0.0, 0.5])[0]) * h
+			var v: float = at_v.call() if (pat.has("at_v_edge_m") or pat.has("at_v_m")) \
+					else (float(pat.at_m[1]) if pat.has("at_m") else float(pat.get("at", [0.0, 0.5])[1]) * d)
+			pts.append({"uv": Vector2(u, v)})
+			if mirror:
+				pts.append({"uv": Vector2(-u, v)})
+	return pts
+
+
+func _grammar_facing(socket: Dictionary, uv: Vector2, reserved: Array) -> Vector2:
+	var mode: String = socket.facing
+	var dir := Vector2(0.0, 1.0)
+	if mode.begins_with("toward_lane:"):
+		var lane := _grammar_reserved_by_id(reserved, mode.get_slice(":", 1))
+		if lane.get("axis", "") == "u":
+			dir = Vector2(0.0, signf(float(lane.center) - uv.y))
+		elif lane.get("axis", "") == "v":
+			dir = Vector2(signf(float(lane.center) - uv.x), 0.0)
+	else:
+		match mode:
+			"toward_facade":
+				dir = Vector2(0.0, -1.0)
+			"away_from_facade", "along_v":
+				dir = Vector2(0.0, 1.0)
+			"along_u":
+				dir = Vector2(1.0, 0.0)
+			"toward_axis":
+				dir = Vector2(-signf(uv.x), 0.0)
+			"away_from_axis":
+				dir = Vector2(signf(uv.x), 0.0)
+			"inward":
+				dir = (socket.center as Vector2) - uv
+			"toward_focal":
+				dir = (socket.focal as Vector2) - uv
+	if dir.length_squared() < 1e-8:
+		dir = Vector2(0.0, -1.0)
+	return dir.normalized()
+
+
+## Final local pose: facing axes plus lane-edge snapping that depends on the chosen footprint.
+func _grammar_pose(socket: Dictionary, half: Vector2, reserved: Array, frame: Dictionary, settings: Dictionary) -> Dictionary:
+	var uv: Vector2 = socket.uv
+	var lane_edge: Dictionary = socket.get("lane_edge", {})
+	var lane := _grammar_reserved_by_id(reserved, str(lane_edge.get("lane", ""))) if not lane_edge.is_empty() else {}
+	if not lane.is_empty() and lane.get("axis", "") == "u":
+		var side := float(lane_edge.side)
+		uv.y = float(lane.center) + side * (float(lane.half_width_m) + 1.0)
+		var facing0 := _grammar_facing(socket, uv, reserved)
+		var axes0 := [Vector2(facing0.y, -facing0.x), facing0]
+		var ext0 := _grammar_obb_extent(axes0, half)
+		uv.y = float(lane.center) + side * (float(lane.half_width_m) + float(settings.get("lane_edge_gap_m", 0.3)) + ext0.y)
+	var facing := _grammar_facing(socket, uv, reserved)
+	return {"uv": uv, "facing": facing, "axes": [Vector2(facing.y, -facing.x), facing]}
+
+
+## Half extents of an oriented footprint along the local u / v axes. axes = [right, forward].
+static func _grammar_obb_extent(axes: Array, half: Vector2) -> Vector2:
+	var right: Vector2 = axes[0]
+	var fwd: Vector2 = axes[1]
+	return Vector2(absf(right.x) * half.x + absf(fwd.x) * half.y, absf(right.y) * half.x + absf(fwd.y) * half.y)
+
+
+static func _grammar_obb_overlap(ca: Vector2, axes_a: Array, ha: Vector2, cb: Vector2, axes_b: Array, hb: Vector2) -> bool:
+	var delta := cb - ca
+	for axis: Vector2 in [axes_a[0], axes_a[1], axes_b[0], axes_b[1]]:
+		var ra := absf((axes_a[0] as Vector2).dot(axis)) * ha.x + absf((axes_a[1] as Vector2).dot(axis)) * ha.y
+		var rb := absf((axes_b[0] as Vector2).dot(axis)) * hb.x + absf((axes_b[1] as Vector2).dot(axis)) * hb.y
+		if absf(delta.dot(axis)) >= ra + rb:
+			return false
+	return true
+
+
+static func _grammar_shape_hits(shape: Dictionary, uv: Vector2, axes: Array, half: Vector2, clearance: float) -> bool:
+	if shape.shape == "rect":
+		var c := Vector2((float(shape.u0) + float(shape.u1)) * 0.5, (float(shape.v0) + float(shape.v1)) * 0.5)
+		var h := Vector2((float(shape.u1) - float(shape.u0)) * 0.5, (float(shape.v1) - float(shape.v0)) * 0.5)
+		return _grammar_obb_overlap(uv, axes, half + Vector2.ONE * clearance, c, [Vector2.RIGHT, Vector2.DOWN], h)
+	# Nearest footprint point uses the extent along the radial direction; the farthest
+	# point (inner disc test) uses the circumscribed radius.
+	var to_c: Vector2 = uv - (shape.center as Vector2)
+	var dist := to_c.length()
+	var n := to_c / dist if dist > 1e-4 else Vector2(0.0, 1.0)
+	var radial := absf((axes[0] as Vector2).dot(n)) * half.x + absf((axes[1] as Vector2).dot(n)) * half.y + clearance
+	return dist + half.length() + clearance > float(shape.inner_r) and dist - radial < float(shape.outer_r)
+
+
+## World-space context gates: other buildings (doorstep strip), soft exclusions, connector
+## corridors, existing props and caller-supplied street / hero-slice rejections.
+func _grammar_world_reject(context: Dictionary, frame: Dictionary, xz: Vector2, radius: float) -> String:
+	var ref_y: float = frame.ref_y
+	var own: String = frame.landmark_id
+	for rect: Dictionary in context.get("building_rects", []):
+		if not own.is_empty() and str(rect.get("id", "")) == own:
+			continue
+		if absf(ref_y - float(rect.get("y", ref_y))) > 4.0:
+			continue
+		var cx := clampf(xz.x, float(rect.x0), float(rect.x1))
+		var cz := clampf(xz.y, float(rect.z0), float(rect.z1))
+		if Vector2(xz.x - cx, xz.y - cz).length() < radius + 1.6:
+			return "building_apron"
+	for rect: Dictionary in context.get("soft_rects", []):
+		if absf(ref_y - float(rect.get("y", ref_y))) > HEIGHT_OVERLAP_TOLERANCE_M:
+			continue
+		if xz.x >= float(rect.x0) - radius and xz.x <= float(rect.x1) + radius \
+				and xz.y >= float(rect.z0) - radius and xz.y <= float(rect.z1) + radius:
+			return "soft_exclusion"
+	for cor: Dictionary in context.get("corridors", []):
+		if ref_y < float(cor.y_min) or ref_y > float(cor.y_max):
+			continue
+		var rel: Vector2 = xz - (cor.from_xz as Vector2)
+		var along: float = rel.dot(cor.dir)
+		var across: float = absf(rel.dot(cor.perp))
+		if along >= -3.8 - radius and along <= float(cor.len) + 3.8 + radius and across <= float(cor.half_width) + radius:
+			return "vehicle_lane"
+	for ob: Dictionary in context.get("obstacles", []):
+		var op: Vector3 = ob.pos
+		if absf(op.y - ref_y) > 4.0:
+			continue
+		if Vector2(op.x, op.z).distance_to(xz) < float(ob.radius) + radius + 0.25:
+			return "occupied"
+	var extra: Callable = context.get("extra_reject", Callable())
+	if extra.is_valid():
+		var why := str(extra.call(Vector3(xz.x, ref_y, xz.y), radius))
+		if not why.is_empty():
+			return why
+	if frame.respect_hero_slice and xz.x >= HYDROMILL_SLICE_X_MIN and xz.x <= HYDROMILL_SLICE_X_MAX \
+			and xz.y >= HYDROMILL_SLICE_Z_MIN and xz.y <= HYDROMILL_SLICE_Z_MAX \
+			and SeedHydromillSliceComposer.point_in_protected_sightline(xz.x, xz.y, radius * 0.5):
+		return "hero_sightline"
+	return ""
+
+
+## Footprint grounding: centre + 4 corners must be supported within the gap tolerance.
+func _grammar_ground(support: Callable, frame: Dictionary, xz: Vector2, uv: Vector2, axes: Array, half: Vector2, settings: Dictionary) -> Dictionary:
+	var ref_y: float = frame.ref_y
+	if not support.is_valid():
+		return {"y": ref_y, "gap": 0.0}
+	var probes: Array[Vector2] = [uv]
+	for su: float in [-0.9, 0.9]:
+		for sv: float in [-0.9, 0.9]:
+			probes.append(uv + (axes[0] as Vector2) * half.x * su + (axes[1] as Vector2) * half.y * sv)
+	var lo := INF
+	var hi := -INF
+	for p: Vector2 in probes:
+		var w := _grammar_to_world(frame, p)
+		var s: Variant = support.call(w.x, w.y, ref_y)
+		if not s is Dictionary or not bool(s.get("ok", false)) or not is_finite(float(s.get("y", NAN))):
+			return {"reason": "unsupported"}
+		lo = minf(lo, float(s.y))
+		hi = maxf(hi, float(s.y))
+	if hi - lo > float(settings.get("max_grounding_gap_m", 0.025)):
+		return {"reason": "uneven_footing"}
+	if absf(hi - ref_y) > float(settings.get("max_deck_offset_m", 3.0)):
+		return {"reason": "off_deck"}
+	return {"y": hi, "gap": hi - lo}
+
+
+func _grammar_mount_lift(hydrator: Object, entry: String) -> float:
+	if hydrator == null or not hydrator.has_method("get_formal_asset_metadata"):
+		return 0.0
+	var meta: Dictionary = hydrator.call("get_formal_asset_metadata", entry)
+	var lo: Dictionary = meta.get("bounds", {}).get("min", {})
+	var min_y := float(lo.get("y", 0.0))
+	return -min_y if is_finite(min_y) else 0.0
+
+
+## Reviewed semantic palette for one role inside one precinct. The eligible set depends only
+## on the role, zone tags and colonnade cover; the palette subset is keyed by seed + district.
+func _grammar_palette(pool: SeedWorldAssetPool, spec: Dictionary, role_id: String, zone_tags: Array, covered: bool,
+		district_id: String, world_seed: int, hydrator: Object = null) -> PackedStringArray:
+	var zones := PackedStringArray(zone_tags)
+	var eligible_key := "%s|%s|%s|%s" % [role_id, ",".join(zones), covered, hydrator != null]
+	if not _grammar_palettes.has(eligible_key):
+		_grammar_palettes[eligible_key] = _grammar_eligible(pool, spec, zones, covered, hydrator)
+	var eligible: PackedStringArray = _grammar_palettes[eligible_key]
+	var limit := maxi(int(spec.get("palette_size", 2)), 1)
+	if eligible.size() <= limit:
+		return eligible
+	var ranked: Array = Array(eligible)
+	var key_of := func(id: String) -> int:
+		return _grammar_hash("%d|%s|%s|%s" % [world_seed, district_id, role_id, id])
+	ranked.sort_custom(func(a: String, b: String) -> bool:
+		var ka: int = key_of.call(a)
+		var kb: int = key_of.call(b)
+		return ka < kb or (ka == kb and a < b))
+	var palette := PackedStringArray(ranked.slice(0, limit))
+	palette.sort()
+	return palette
+
+
+## With a hydrator, rows also need a current bake (`SeedWorldAssetPool.bake_rejection`), the
+## same evidence SeedCityExpansion measures before it mounts reviewed geometry.
+func _grammar_eligible(pool: SeedWorldAssetPool, spec: Dictionary, zones: PackedStringArray, covered: bool, hydrator: Object = null) -> PackedStringArray:
+	var surfaces: Array = (spec.get("surfaces", ["ground"]) as Array).duplicate()
+	var covered_surface := str(spec.get("covered_surface", ""))
+	if not covered_surface.is_empty() and not covered:
+		surfaces.erase(covered_surface)
+	var max_b: Array = spec.get("max_bounds_m", [3.4, 4.6, 3.4])
+	var deny: Array = spec.get("tags_deny", [])
+	var any_of: Array = spec.get("tags_any", [])
+	var canonical: Array = spec.get("canonical", [])
+	var fluid := str(spec.get("fluid", "forbid"))
+	var static_mount: bool = spec.get("mount", "static") == "static"
+	var mode := str(spec.get("integration_mode", "socket"))
+	var seen: Dictionary = {}
+	var found := PackedStringArray()
+	for query_spec: String in spec.get("queries", []):
+		for zone: String in zones:
+			var query := {"category": query_spec.get_slice("/", 0), "role": query_spec.get_slice("/", 1), "zone": zone, "mode": mode}
+			for row: Dictionary in pool.query_candidates(query):
+				var id: String = row.get("assetId", "")
+				if seen.has(id):
+					continue
+				seen[id] = true
+				if not _grammar_row_eligible(pool, row, surfaces, max_b, deny, any_of, canonical, fluid, static_mount, mode):
+					continue
+				if hydrator != null and hydrator.has_method("get_formal_asset_metadata") \
+						and not pool.bake_rejection(row, hydrator.call("get_formal_asset_metadata", id)).is_empty():
+					continue
+				found.append(id)
+	var preferred := PackedStringArray()
+	for id: String in canonical:
+		if found.has(id):
+			preferred.append(id)
+	if not preferred.is_empty():
+		return preferred
+	found.sort()
+	return found
+
+
+func _grammar_row_eligible(pool: SeedWorldAssetPool, row: Dictionary, surfaces: Array, max_b: Array, deny: Array,
+		any_of: Array, canonical: Array, fluid: String, static_mount: bool, mode: String) -> bool:
+	var id: String = row.get("assetId", "")
+	var world: Dictionary = row.get("world", {})
+	var placement: Dictionary = world.get("placement", {})
+	if row.get("reviewStatus") != "reviewed" or bool(row.get("previewOnlyMesh", true)) or row.get("scaleSemantic") != null:
+		return false
+	if pool.world_mesh_route(id) != Expansion.WorldPool.WORLD_MESH:
+		return false
+	if (world.get("integration", {}) as Dictionary).get("mode") != mode or world.get("rarity") == "unique":
+		return false
+	if not str(placement.get("surface", "")) in surfaces:
+		return false
+	var bounds: Array = row.get("boundsM", [])
+	if bounds.size() != 3:
+		return false
+	for i: int in 3:
+		if float(bounds[i]) <= 0.0 or float(bounds[i]) > float(max_b[i]):
+			return false
+	var reg := _grammar_registry_row(id)
+	if reg.is_empty() or str(reg.get("glbRelPath", "")).is_empty() or reg.get("worldBakeRoute", "") != Expansion.WorldPool.WORLD_MESH:
+		return false
+	var has_fluid := bool(reg.get("hasFluidContainers", false))
+	if (fluid == "forbid" and has_fluid) or (fluid == "dry_shell" and not has_fluid):
+		return false
+	if static_mount and bool(reg.get("hasClothParts", false)):
+		return false
+	var tags: Array = reg.get("tags", [])
+	for tag: String in deny:
+		if tag in tags:
+			return false
+	if not any_of.is_empty() and not id in canonical:
+		var hit := false
+		for tag: String in any_of:
+			if tag in tags:
+				hit = true
+				break
+		if not hit:
+			return false
+	return true
+
+
+## Live context derived from the legacy Capital dressing state (exclusions, corridors, props).
+func _grammar_live_context(hydrator: SeedAssetHydrator) -> Dictionary:
+	var obstacles: Array = []
+	for rec: Dictionary in _placed_props:
+		obstacles.append({"pos": rec.pos, "radius": float(rec.get("footprint_radius", 0.8))})
+	var terraces: Array = _terraces_ref
+	var support := func(px: float, pz: float, ref_y: float) -> Dictionary:
+		if _relief_v5_active:
+			return _v5_query_support(px, pz, ref_y)
+		var t := _find_terrace_at(px, pz, ref_y, terraces)
+		if t.is_empty() or _has_strictly_higher_terrace_at(px, pz, float(t.top_y), terraces):
+			return {"ok": false}
+		return {"ok": true, "y": float(t.top_y)}
+	var extra := func(pos: Vector3, radius: float) -> String:
+		if not _relief_v5_active:
+			return ""
+		if _v5_point_in_cut_polygons(pos.x, pos.z, radius + 0.35):
+			return "relief_cut"
+		if _v5_point_in_protected_volumes(pos, radius) or _v5_point_in_underpass_clearances(pos, radius):
+			return "protected_volume"
+		if _v5_point_on_any_street_carriageway(pos, radius):
+			return "vehicle_lane"
+		return ""
+	return {
+		"hydrator": hydrator,
+		"support_fn": support,
+		"building_rects": _building_exclusions,
+		"soft_rects": _soft_exclusions,
+		"corridors": _connector_corridors,
+		"obstacles": obstacles,
+		"extra_reject": extra,
+	}

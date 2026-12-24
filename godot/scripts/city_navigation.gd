@@ -997,3 +997,443 @@ static func _v5_closest_point_on_polyline3(p: Vector3, pts: Array) -> Vector3:
 
 static func _v5_heuristic(a: Vector3, b: Vector3) -> float:
 	return Vector2(b.x - a.x, b.z - a.z).length() + absf(b.y - a.y) * 1.0
+
+
+
+# ============================================================================
+# M2-07 Structural Bearing Navigation Parity (native NavigationServer3D)
+# ============================================================================
+#
+# Consumes the Rust `seed_core::relief::bearing_graph::BearingNavDescriptor`
+# (structural heightfield, building pads, stoop treads / landings, wall and
+# prop / terrace obstructions, door portals) and bakes a native Recast
+# `NavigationMesh` through `NavigationServer3D.bake_from_source_geometry_data`.
+# No custom grid or A* is built here: all pathing queries go through
+# `NavigationServer3D.map_get_path` on a server-owned map + region, and props
+# are mirrored as native avoidance obstacles. Every RID is owned by this node
+# and freed by `reset_bearing_navigation_m2_07()` and on NOTIFICATION_PREDELETE.
+
+const M2_07_NAV_SCHEMA: String = "m2_07_bearing_nav_v1"
+const M2_07_CELL_SIZE: float = 0.1
+const M2_07_CELL_HEIGHT: float = 0.05
+const M2_07_AGENT_RADIUS: float = 0.3
+const M2_07_AGENT_HEIGHT: float = 1.8
+const M2_07_AGENT_MAX_CLIMB: float = 0.3
+const M2_07_AGENT_MAX_SLOPE_DEG: float = 40.0
+const M2_07_HEIGHT_TOLERANCE_M: float = 0.2
+const M2_07_JAMB_TOLERANCE_M: float = 0.05
+const M2_07_PORTAL_SNAP_M: float = 0.5
+
+var _m207_map: RID = RID()
+var _m207_region: RID = RID()
+var _m207_obstacles: Array[RID] = []
+var _m207_navmesh: NavigationMesh = null
+var _m207_descriptor: Dictionary = {}
+var _m207_report: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		reset_bearing_navigation_m2_07()
+
+
+## Free every NavigationServer3D RID owned by the M2-07 bearing navigation layer.
+func reset_bearing_navigation_m2_07() -> void:
+	for ob: RID in _m207_obstacles:
+		if ob.is_valid():
+			NavigationServer3D.free_rid(ob)
+	_m207_obstacles.clear()
+	if _m207_region.is_valid():
+		NavigationServer3D.free_rid(_m207_region)
+	_m207_region = RID()
+	if _m207_map.is_valid():
+		NavigationServer3D.free_rid(_m207_map)
+	_m207_map = RID()
+	_m207_navmesh = null
+	_m207_descriptor = {}
+	_m207_report = {}
+
+
+func get_bearing_navigation_map_m2_07() -> RID:
+	return _m207_map
+
+
+func get_bearing_navigation_mesh_m2_07() -> NavigationMesh:
+	return _m207_navmesh
+
+
+func get_bearing_navigation_report_m2_07() -> Dictionary:
+	return _m207_report.duplicate(true)
+
+
+func owned_rid_count_m2_07() -> int:
+	var n: int = _m207_obstacles.size()
+	if _m207_region.is_valid():
+		n += 1
+	if _m207_map.is_valid():
+		n += 1
+	return n
+
+
+## Build the native navigation map from a Rust bearing descriptor. The descriptor's
+## `parity_digest` must be reproduced byte-for-byte from its integer content first.
+func configure_bearing_navigation_m2_07(desc: Dictionary) -> Dictionary:
+	reset_bearing_navigation_m2_07()
+	if str(desc.get("schema", "")) != M2_07_NAV_SCHEMA:
+		return {"ok": false, "reason": "schema_mismatch"}
+	var digest: String = compute_bearing_parity_digest_m2_07(desc)
+	if digest != str(desc.get("parity_digest", "")):
+		return {"ok": false, "reason": "parity_digest_mismatch", "computed": digest}
+
+	var source := NavigationMeshSourceGeometryData3D.new()
+	var ground_tris: int = _m207_add_ground_faces(source, desc)
+	var patch_tris: int = 0
+	for key: String in ["pads", "treads"]:
+		for patch_v: Variant in desc.get(key, []) as Array:
+			patch_tris += _m207_add_patch_faces(source, (patch_v as Dictionary).get("vertices", []) as Array)
+	var obstruction_count: int = 0
+	for key: String in ["walls", "obstacles"]:
+		for ob_v: Variant in desc.get(key, []) as Array:
+			var ob: Dictionary = ob_v as Dictionary
+			var outline := PackedVector3Array()
+			var base_m: float = _m207_q(ob.get("base_y_q", 0))
+			for pt_v: Variant in ob.get("polygon", []) as Array:
+				var pt: Array = pt_v as Array
+				outline.append(Vector3(_m207_q(pt[0]), base_m, _m207_q(pt[1])))
+			source.add_projected_obstruction(outline, base_m, _m207_q(ob.get("height_q", 0)), false)
+			obstruction_count += 1
+
+	var navmesh := NavigationMesh.new()
+	navmesh.cell_size = M2_07_CELL_SIZE
+	navmesh.cell_height = M2_07_CELL_HEIGHT
+	navmesh.agent_radius = M2_07_AGENT_RADIUS
+	navmesh.agent_height = M2_07_AGENT_HEIGHT
+	navmesh.agent_max_climb = M2_07_AGENT_MAX_CLIMB
+	navmesh.agent_max_slope = M2_07_AGENT_MAX_SLOPE_DEG
+	NavigationServer3D.bake_from_source_geometry_data(navmesh, source)
+	if navmesh.get_polygon_count() == 0:
+		return {"ok": false, "reason": "empty_navigation_mesh"}
+
+	_m207_navmesh = navmesh
+	_m207_descriptor = desc
+	_m207_map = NavigationServer3D.map_create()
+	NavigationServer3D.map_set_up(_m207_map, Vector3.UP)
+	NavigationServer3D.map_set_cell_size(_m207_map, M2_07_CELL_SIZE)
+	NavigationServer3D.map_set_cell_height(_m207_map, M2_07_CELL_HEIGHT)
+	NavigationServer3D.map_set_active(_m207_map, true)
+	_m207_region = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(_m207_region, _m207_map)
+	NavigationServer3D.region_set_transform(_m207_region, Transform3D.IDENTITY)
+	NavigationServer3D.region_set_navigation_mesh(_m207_region, navmesh)
+
+	# Native avoidance obstacles for dynamic NPC steering around props and pillars.
+	for ob_v: Variant in desc.get("obstacles", []) as Array:
+		var ob: Dictionary = ob_v as Dictionary
+		if str(ob.get("kind", "")) == "terrace":
+			continue
+		var verts := PackedVector3Array()
+		for pt_v: Variant in ob.get("polygon", []) as Array:
+			var pt: Array = pt_v as Array
+			verts.append(Vector3(_m207_q(pt[0]), 0.0, _m207_q(pt[1])))
+		var rid: RID = NavigationServer3D.obstacle_create()
+		NavigationServer3D.obstacle_set_map(rid, _m207_map)
+		NavigationServer3D.obstacle_set_position(rid, Vector3(0.0, _m207_q(ob.get("base_y_q", 0)), 0.0))
+		NavigationServer3D.obstacle_set_height(rid, _m207_q(ob.get("height_q", 0)))
+		NavigationServer3D.obstacle_set_vertices(rid, verts)
+		NavigationServer3D.obstacle_set_avoidance_enabled(rid, true)
+		_m207_obstacles.append(rid)
+
+	_m207_report = {
+		"ok": true,
+		"digest": digest,
+		"ground_triangles": ground_tris,
+		"patch_triangles": patch_tris,
+		"projected_obstructions": obstruction_count,
+		"avoidance_obstacles": _m207_obstacles.size(),
+		"polygon_count": navmesh.get_polygon_count(),
+		"vertex_count": navmesh.get_vertices().size(),
+		"door_count": (desc.get("doors", []) as Array).size(),
+	}
+	return _m207_report.duplicate(true)
+
+
+## True once the server map has integrated the region polygons (async in 4.7).
+func is_bearing_navigation_ready_m2_07() -> bool:
+	if not _m207_map.is_valid() or NavigationServer3D.map_get_iteration_id(_m207_map) <= 0:
+		return false
+	var doors: Array = _m207_descriptor.get("doors", []) as Array
+	if doors.is_empty():
+		return false
+	var probe: Vector3 = _m207_v3((doors[0] as Dictionary).get("interior", [0, 0, 0]) as Array)
+	return NavigationServer3D.map_get_closest_point(_m207_map, probe).distance_to(probe) < M2_07_PORTAL_SNAP_M
+
+
+func find_path_m2_07(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if not _m207_map.is_valid():
+		return PackedVector3Array()
+	return NavigationServer3D.map_get_path(_m207_map, from, to, true)
+
+
+func closest_point_m2_07(p: Vector3) -> Vector3:
+	if not _m207_map.is_valid():
+		return p
+	return NavigationServer3D.map_get_closest_point(_m207_map, p)
+
+
+## Navigation parity audit against the Rust bearing graph descriptor:
+## - every pad surface exists at the Rust pad elevation,
+## - every door portal routes landing -> interior through its own opening,
+## - every path stays clear of props / pillars / terraces,
+## - stoop tread and landing surfaces sit at the Rust structural elevations.
+func audit_bearing_parity_m2_07() -> Dictionary:
+	var out: Dictionary = {
+		"ok": false,
+		"doors_checked": 0,
+		"blocked_doors": [],
+		"wall_crossings": 0,
+		"pad_mismatches": [],
+		"tread_mismatches": [],
+		"obstacle_intrusions": 0,
+	}
+	if not is_bearing_navigation_ready_m2_07():
+		out["reason"] = "navigation_not_ready"
+		return out
+	var desc: Dictionary = _m207_descriptor
+	var blocked: Array = []
+	var pad_bad: Array = []
+	var tread_bad: Array = []
+	var crossings_bad: int = 0
+	var intrusions: int = 0
+	var footprints: Dictionary = {}
+	for pad_v: Variant in desc.get("pads", []) as Array:
+		var pad: Dictionary = pad_v as Dictionary
+		footprints[str(pad["id"])] = pad
+	for door_v: Variant in desc.get("doors", []) as Array:
+		var door: Dictionary = door_v as Dictionary
+		out["doors_checked"] = int(out["doors_checked"]) + 1
+		var door_id: String = str(door["door_id"])
+		var interior: Vector3 = _m207_v3(door["interior"] as Array)
+		var landing: Vector3 = _m207_v3(door["landing"] as Array)
+		var pad_hit: Vector3 = closest_point_m2_07(interior)
+		if absf(pad_hit.y - interior.y) > M2_07_HEIGHT_TOLERANCE_M or pad_hit.distance_to(interior) > M2_07_PORTAL_SNAP_M:
+			pad_bad.append(door_id)
+		var land_hit: Vector3 = closest_point_m2_07(landing)
+		if absf(land_hit.y - landing.y) > M2_07_HEIGHT_TOLERANCE_M:
+			tread_bad.append(door_id + "#landing")
+		# An obstructed landing snaps elsewhere (possibly through the opening onto the pad),
+		# so the street-side approach itself must lie on the navigation mesh.
+		if Vector2(land_hit.x - landing.x, land_hit.z - landing.z).length() > M2_07_PORTAL_SNAP_M:
+			blocked.append(door_id)
+			continue
+		var path: PackedVector3Array = find_path_m2_07(landing, interior)
+		if path.size() < 2 or path[path.size() - 1].distance_to(interior) > M2_07_PORTAL_SNAP_M:
+			blocked.append(door_id)
+			continue
+		var fp: Dictionary = footprints.get(str(door["footprint_id"]), {}) as Dictionary
+		crossings_bad += count_wall_crossings_m2_07(path, fp, desc.get("doors", []) as Array)
+		intrusions += count_obstacle_intrusions_m2_07(path, desc)
+	for tread_v: Variant in desc.get("treads", []) as Array:
+		var tread: Dictionary = tread_v as Dictionary
+		var verts: Array = tread.get("vertices", []) as Array
+		if verts.is_empty() or str(tread.get("kind", "")) == "ramp":
+			continue
+		var c := Vector3.ZERO
+		for v_v: Variant in verts:
+			c += _m207_v3(v_v as Array)
+		c /= float(verts.size())
+		var hit: Vector3 = closest_point_m2_07(c + Vector3.UP * 0.1)
+		if absf(hit.y - c.y) > M2_07_HEIGHT_TOLERANCE_M:
+			tread_bad.append(str(tread["id"]))
+	out["blocked_doors"] = blocked
+	out["pad_mismatches"] = pad_bad
+	out["tread_mismatches"] = tread_bad
+	out["wall_crossings"] = crossings_bad
+	out["obstacle_intrusions"] = intrusions
+	out["ok"] = blocked.is_empty() and pad_bad.is_empty() and tread_bad.is_empty() and crossings_bad == 0 and intrusions == 0
+	return out
+
+
+## Number of path crossings of a footprint boundary that do NOT pass through one of
+## that footprint's door openings (must be 0: walls are never walked through).
+func count_wall_crossings_m2_07(path: PackedVector3Array, footprint: Dictionary, doors: Array) -> int:
+	var poly: Array = footprint.get("vertices", []) as Array
+	if poly.size() < 3:
+		return 0
+	var fp_id: String = str(footprint.get("id", ""))
+	var bad: int = 0
+	for i: int in range(path.size() - 1):
+		var a := Vector2(path[i].x, path[i].z)
+		var b := Vector2(path[i + 1].x, path[i + 1].z)
+		for k: int in range(poly.size()):
+			var p0: Array = poly[k] as Array
+			var p1: Array = poly[(k + 1) % poly.size()] as Array
+			var e0 := Vector2(_m207_q(p0[0]), _m207_q(p0[2]))
+			var e1 := Vector2(_m207_q(p1[0]), _m207_q(p1[2]))
+			var hit: Variant = Geometry2D.segment_intersects_segment(a, b, e0, e1)
+			if hit == null:
+				continue
+			var x: Vector2 = hit as Vector2
+			var through_door: bool = false
+			for door_v: Variant in doors:
+				var door: Dictionary = door_v as Dictionary
+				if str(door.get("footprint_id", "")) != fp_id:
+					continue
+				var s: Array = door["sill"] as Array
+				var sill := Vector2(_m207_q(s[0]), _m207_q(s[2]))
+				var half_w: float = _m207_q(door["width_q"]) * 0.5
+				if x.distance_to(sill) <= half_w + M2_07_JAMB_TOLERANCE_M:
+					through_door = true
+					break
+			if not through_door:
+				bad += 1
+	return bad
+
+
+## Number of path vertices / segment midpoints inside any prop, pillar, or terrace footprint.
+func count_obstacle_intrusions_m2_07(path: PackedVector3Array, desc: Dictionary) -> int:
+	var polys: Array[PackedVector2Array] = []
+	for ob_v: Variant in desc.get("obstacles", []) as Array:
+		var poly := PackedVector2Array()
+		for pt_v: Variant in (ob_v as Dictionary).get("polygon", []) as Array:
+			var pt: Array = pt_v as Array
+			poly.append(Vector2(_m207_q(pt[0]), _m207_q(pt[1])))
+		polys.append(poly)
+	var n: int = 0
+	for i: int in range(path.size()):
+		var samples: Array[Vector2] = [Vector2(path[i].x, path[i].z)]
+		if i + 1 < path.size():
+			samples.append(Vector2((path[i].x + path[i + 1].x) * 0.5, (path[i].z + path[i + 1].z) * 0.5))
+		for s: Vector2 in samples:
+			for poly: PackedVector2Array in polys:
+				if Geometry2D.is_point_in_polygon(s, poly):
+					n += 1
+	return n
+
+
+## Canonical integer text identical to Rust `bearing_nav_canonical_text`.
+static func bearing_parity_canonical_text_m2_07(desc: Dictionary) -> String:
+	var lines := PackedStringArray()
+	lines.append(str(desc.get("schema", "")))
+	lines.append("grid|%d|%d|%d|%d|%d" % [
+		_m207_i(desc.get("cell_q", 0)), _m207_i(desc.get("origin_x_q", 0)), _m207_i(desc.get("origin_z_q", 0)),
+		_m207_i(desc.get("nx", 0)), _m207_i(desc.get("nz", 0)),
+	])
+	var hs := PackedStringArray()
+	for h_v: Variant in desc.get("heights_q", []) as Array:
+		hs.append(str(_m207_i(h_v)))
+	lines.append("h|" + ",".join(hs))
+	lines.append("m|" + str(desc.get("walkable_cells", "")))
+	for patch_v: Variant in desc.get("pads", []) as Array:
+		var pd: Dictionary = patch_v as Dictionary
+		lines.append("pad|%s|%s|%s|%s" % [pd["id"], pd["owner_id"], pd["kind"], _m207_join_xyz(pd["vertices"] as Array)])
+	for patch_v: Variant in desc.get("treads", []) as Array:
+		var td: Dictionary = patch_v as Dictionary
+		lines.append("tread|%s|%s|%s|%s" % [td["id"], td["owner_id"], td["kind"], _m207_join_xyz(td["vertices"] as Array)])
+	for ob_v: Variant in desc.get("walls", []) as Array:
+		var wd: Dictionary = ob_v as Dictionary
+		lines.append("wall|%s|%s|%d|%d|%s" % [wd["id"], wd["kind"], _m207_i(wd["base_y_q"]), _m207_i(wd["height_q"]), _m207_join_xz(wd["polygon"] as Array)])
+	for ob_v: Variant in desc.get("obstacles", []) as Array:
+		var od: Dictionary = ob_v as Dictionary
+		lines.append("obs|%s|%s|%d|%d|%s" % [od["id"], od["kind"], _m207_i(od["base_y_q"]), _m207_i(od["height_q"]), _m207_join_xz(od["polygon"] as Array)])
+	for door_v: Variant in desc.get("doors", []) as Array:
+		var dd: Dictionary = door_v as Dictionary
+		var s: Array = dd["sill"] as Array
+		var n: Array = dd["outward_permille"] as Array
+		var l: Array = dd["landing"] as Array
+		var it: Array = dd["interior"] as Array
+		lines.append("door|%s|%s|%s|%d,%d,%d|%d,%d|%d|%d,%d,%d|%d,%d,%d|%d|%d|%d" % [
+			dd["door_id"], dd["building_id"], dd["footprint_id"],
+			_m207_i(s[0]), _m207_i(s[1]), _m207_i(s[2]),
+			_m207_i(n[0]), _m207_i(n[1]),
+			_m207_i(dd["width_q"]),
+			_m207_i(l[0]), _m207_i(l[1]), _m207_i(l[2]),
+			_m207_i(it[0]), _m207_i(it[1]), _m207_i(it[2]),
+			_m207_i(dd["street_y_q"]), _m207_i(dd["riser_count"]), _m207_i(dd["stoop_run_q"]),
+		])
+	return "\n".join(lines)
+
+
+static func compute_bearing_parity_digest_m2_07(desc: Dictionary) -> String:
+	return bearing_parity_canonical_text_m2_07(desc).sha256_text()
+
+
+func _m207_add_ground_faces(source: NavigationMeshSourceGeometryData3D, desc: Dictionary) -> int:
+	var nx: int = _m207_i(desc.get("nx", 0))
+	var nz: int = _m207_i(desc.get("nz", 0))
+	var cell: float = _m207_q(desc.get("cell_q", 0))
+	var ox: float = _m207_q(desc.get("origin_x_q", 0))
+	var oz: float = _m207_q(desc.get("origin_z_q", 0))
+	var heights: Array = desc.get("heights_q", []) as Array
+	var mask: String = str(desc.get("walkable_cells", ""))
+	if nx < 2 or nz < 2 or heights.size() != nx * nz or mask.length() != (nx - 1) * (nz - 1):
+		return 0
+	var faces := PackedVector3Array()
+	var tris: int = 0
+	for j: int in range(nz - 1):
+		for i: int in range(nx - 1):
+			if mask[j * (nx - 1) + i] != "1":
+				continue
+			var v00 := Vector3(ox + i * cell, _m207_q(heights[j * nx + i]), oz + j * cell)
+			var v10 := Vector3(ox + (i + 1) * cell, _m207_q(heights[j * nx + i + 1]), oz + j * cell)
+			var v11 := Vector3(ox + (i + 1) * cell, _m207_q(heights[(j + 1) * nx + i + 1]), oz + (j + 1) * cell)
+			var v01 := Vector3(ox + i * cell, _m207_q(heights[(j + 1) * nx + i]), oz + (j + 1) * cell)
+			_m207_push_up_tri(faces, v00, v10, v11)
+			_m207_push_up_tri(faces, v00, v11, v01)
+			tris += 2
+	source.add_faces(faces, Transform3D.IDENTITY)
+	return tris
+
+
+func _m207_add_patch_faces(source: NavigationMeshSourceGeometryData3D, verts_raw: Array) -> int:
+	if verts_raw.size() < 3:
+		return 0
+	var verts: Array[Vector3] = []
+	var poly2 := PackedVector2Array()
+	for v_v: Variant in verts_raw:
+		var v: Vector3 = _m207_v3(v_v as Array)
+		verts.append(v)
+		poly2.append(Vector2(v.x, v.z))
+	var idx: PackedInt32Array = Geometry2D.triangulate_polygon(poly2)
+	var faces := PackedVector3Array()
+	for t: int in range(0, idx.size(), 3):
+		_m207_push_up_tri(faces, verts[idx[t]], verts[idx[t + 1]], verts[idx[t + 2]])
+	source.add_faces(faces, Transform3D.IDENTITY)
+	return idx.size() / 3
+
+
+## Godot source faces are clockwise-front; normalize so every walkable face points up.
+static func _m207_push_up_tri(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3) -> void:
+	if (b - a).cross(c - a).y > 0.0:
+		faces.append_array([a, c, b])
+	else:
+		faces.append_array([a, b, c])
+
+
+static func _m207_i(v: Variant) -> int:
+	if v is int:
+		return int(v)
+	return roundi(float(v))
+
+
+static func _m207_q(v: Variant) -> float:
+	return float(_m207_i(v)) * METERS_PER_Q
+
+
+static func _m207_v3(a: Array) -> Vector3:
+	return Vector3(_m207_q(a[0]), _m207_q(a[1]), _m207_q(a[2]))
+
+
+static func _m207_join_xyz(pts: Array) -> String:
+	var parts := PackedStringArray()
+	for p_v: Variant in pts:
+		var p: Array = p_v as Array
+		parts.append("%d,%d,%d" % [_m207_i(p[0]), _m207_i(p[1]), _m207_i(p[2])])
+	return ";".join(parts)
+
+
+static func _m207_join_xz(pts: Array) -> String:
+	var parts := PackedStringArray()
+	for p_v: Variant in pts:
+		var p: Array = p_v as Array
+		parts.append("%d,%d" % [_m207_i(p[0]), _m207_i(p[1])])
+	return ";".join(parts)

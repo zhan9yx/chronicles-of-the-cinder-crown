@@ -1,0 +1,426 @@
+{
+  "schemaVersion": 1,
+  "grammarId": "m2_08_district_profiles_v1",
+  "rustSource": "rust/seed_core/src/urban_grammar/district_profile.rs",
+  "description": "Declarative functional dressing grammar for the six urban and town district archetypes. Local frame: u runs along the anchor facade (fraction of frontage_half_width_m), v runs outward from the facade (fraction of forecourt_depth_m) unless a *_m key gives meters. Reserved spaces always win over sockets; zones resolve in ascending priority.",
+  "frame": {
+    "u": "fraction of frontage_half_width_m, -1 .. 1",
+    "v": "fraction of forecourt_depth_m, 0 at the facade .. 1 at the forecourt edge",
+    "wall_setback_m": 0.35,
+    "max_grounding_gap_m": 0.025,
+    "max_deck_offset_m": 3.0,
+    "interactive_budget": 24,
+    "lane_edge_gap_m": 0.3,
+    "keys": {
+      "at_v_m": "meters from the facade",
+      "at_v_edge_m": "meters inward from the forecourt edge",
+      "at_v_lane_edge": "snap beside a reserved lane; lane_side -1 keeps the facade side, +1 the far side",
+      "only_if_unfilled": "emit only when the named zone has no accepted socket yet",
+      "offset_from_reserved": "pairs flank the reserved axis at its half width plus offset_extra_m"
+    }
+  },
+  "keep_away": {
+    "fuel_rack": {"artisan_forge": 4.0},
+    "raw_material_stack": {"artisan_forge": 3.5},
+    "tree_pit_planter": {"artisan_forge": 3.0},
+    "guild_sign": {"artisan_forge": 3.0},
+    "woodpile": {"doorstep_lamp": 2.5}
+  },
+  "profiles": {
+    "harbor": {
+      "rust_archetype": "harbor",
+      "zone_tags": ["harbor"],
+      "road_grade": "commercial",
+      "focal_kind": "harbor_beacon",
+      "facade_story_range": [2, 3],
+      "colonnade_enclosure": false,
+      "params": {
+        "lamp_spacing_m": 10.0,
+        "stall_bay_spacing_m": 4.8,
+        "seating_ring_radius_m": 5.8,
+        "combat_event_radius_m": 4.5,
+        "greenbelt_width_m": 0.0,
+        "frontage_apron_width_m": 1.8
+      },
+      "door_apron": {"half_width_m": 3.5, "depth_m": 4.5},
+      "focal": [0.0, 0.74],
+      "reserved": [
+        {"id": "quay_haul_lane", "kind": "vehicle_lane", "axis": "u", "at_v": 0.56, "half_width_m": 2.6},
+        {"id": "quay_promenade", "kind": "pedestrian_lane", "axis": "u", "at_v": 0.86, "half_width_m": 1.1, "requires": "water_edge"},
+        {"id": "loading_bay_w", "kind": "loading_zone", "rect_u": [-0.62, -0.40], "rect_v": [0.0, 0.30]},
+        {"id": "loading_bay_e", "kind": "loading_zone", "rect_u": [0.40, 0.62], "rect_v": [0.0, 0.30]},
+        {"id": "landing_steps", "kind": "landing_steps", "rect_u": [-0.08, 0.08], "rect_v": [0.90, 1.0], "requires": "water_edge", "surface_hint": "wet_stone_steps"}
+      ],
+      "zones": [
+        {
+          "id": "harbor_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "harbor_beacon", "at": [0.0, 0.74], "facing": "toward_facade"}
+          ]
+        },
+        {
+          "id": "quay_edge",
+          "priority": 10,
+          "requires": "water_edge",
+          "patterns": [
+            {"type": "row", "role": "mooring_bollard", "axis": "u", "at_v_edge_m": 0.9, "from": -0.95, "to": 0.95, "pitch_m": 7.0, "facing": "away_from_facade"},
+            {"type": "row", "role": "quay_lamp", "axis": "u", "at_v_edge_m": 2.6, "from": -0.9, "to": 0.9, "pitch_m": "lamp_spacing_m", "facing": "toward_facade"}
+          ]
+        },
+        {
+          "id": "cargo_staging",
+          "priority": 20,
+          "patterns": [
+            {"type": "point", "role": "cargo_crane", "at": [0.51, 0.40], "facing": "toward_lane:quay_haul_lane", "mirror": true},
+            {"type": "cluster", "role": "cargo_stack", "center": [0.80, 0.20], "grid": [1, 2], "spacing_m": [2.6, 2.4], "facing": "toward_axis", "mirror": true},
+            {"type": "cluster", "role": "cargo_stack", "center": [0.27, 0.36], "grid": [2, 1], "spacing_m": [2.6, 2.4], "facing": "along_v", "mirror": true}
+          ]
+        },
+        {
+          "id": "warehouse_frontage",
+          "priority": 30,
+          "patterns": [
+            {"type": "row", "role": "quay_work_rack", "axis": "u", "at_v_m": 1.4, "from": -0.96, "to": 0.96, "pitch_m": "stall_bay_spacing_m", "facing": "away_from_facade"}
+          ]
+        },
+        {
+          "id": "harbor_wayfinding",
+          "priority": 40,
+          "patterns": [
+            {"type": "point", "role": "harbor_signal", "at": [0.93, 0.74], "facing": "toward_axis"},
+            {"type": "row", "role": "quay_lamp", "axis": "u", "at_v": 0.40, "from": -0.98, "to": 0.98, "pitch_m": 19.6, "facing": "toward_axis"}
+          ]
+        }
+      ]
+    },
+    "market": {
+      "rust_archetype": "market",
+      "zone_tags": ["market"],
+      "road_grade": "commercial",
+      "focal_kind": "fountain",
+      "facade_story_range": [3, 5],
+      "colonnade_enclosure": true,
+      "params": {
+        "lamp_spacing_m": 9.0,
+        "stall_bay_spacing_m": 4.2,
+        "seating_ring_radius_m": 5.5,
+        "combat_event_radius_m": 4.6,
+        "greenbelt_width_m": 1.0,
+        "frontage_apron_width_m": 1.6
+      },
+      "door_apron": {"half_width_m": 3.2, "depth_m": 4.0},
+      "focal": [0.0, 0.66],
+      "reserved": [
+        {"id": "delivery_lane", "kind": "vehicle_lane", "axis": "u", "at_v_m": 6.6, "half_width_m": 2.3},
+        {"id": "shopper_lane_w", "kind": "pedestrian_lane", "axis": "v", "at_u": -0.62, "v_from": 0.30, "v_to": 1.0, "half_width_m": 1.4},
+        {"id": "shopper_lane_e", "kind": "pedestrian_lane", "axis": "v", "at_u": 0.62, "v_from": 0.30, "v_to": 1.0, "half_width_m": 1.4},
+        {"id": "market_entry", "kind": "pedestrian_lane", "axis": "v", "at_u": 0.0, "v_from": 0.86, "v_to": 1.0, "half_width_m": 2.2},
+        {"id": "plaza_event_ring", "kind": "event_space", "center": [0.0, 0.66], "inner_r_m": 1.7, "outer_r_m": "combat_event_radius_m"}
+      ],
+      "zones": [
+        {
+          "id": "market_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "focal_fountain_dry", "at": [0.0, 0.66], "facing": "toward_facade"},
+            {"type": "point", "role": "focal_marker", "at": [0.0, 0.66], "facing": "toward_facade", "only_if_unfilled": "market_focal"}
+          ]
+        },
+        {
+          "id": "perimeter_stalls",
+          "priority": 10,
+          "patterns": [
+            {"type": "row", "role": "market_stall", "axis": "v", "at_u": -0.88, "from": 0.40, "to": 0.96, "pitch_m": "stall_bay_spacing_m", "facing": "toward_axis", "mirror": true},
+            {"type": "row", "role": "market_stall", "axis": "u", "at_v_edge_m": 1.2, "from": -0.46, "to": -0.22, "pitch_m": "stall_bay_spacing_m", "facing": "toward_facade", "mirror": true},
+            {"type": "point", "role": "street_food_cart", "at": [-0.36, 0.42], "facing": "toward_focal", "mirror": true}
+          ]
+        },
+        {
+          "id": "seating_ring",
+          "priority": 20,
+          "patterns": [
+            {"type": "ring", "role": "plaza_bench", "center": [0.0, 0.66], "radius_m": "seating_ring_radius_m", "arcs": [[55.0, 125.0], [-125.0, -55.0]], "count_per_arc": 2, "facing": "inward"}
+          ]
+        },
+        {
+          "id": "lamps_and_signage",
+          "priority": 30,
+          "patterns": [
+            {"type": "point", "role": "market_signpost", "at_m": [3.4, 0.0], "at_v_edge_m": 1.0, "facing": "toward_axis", "mirror": true},
+            {"type": "row", "role": "market_signpost", "axis": "v", "at_u": -0.44, "from": 0.36, "to": 0.94, "pitch_m": "lamp_spacing_m", "facing": "toward_lane:shopper_lane_w", "mirror": true}
+          ]
+        },
+        {
+          "id": "facade_edging",
+          "priority": 40,
+          "covered": true,
+          "patterns": [
+            {"type": "row", "role": "rain_barrel_dry", "axis": "u", "at_v_m": 0.9, "from": -0.92, "to": 0.92, "pitch_m": 12.0, "facing": "away_from_facade"},
+            {"type": "point", "role": "street_well_dry", "at": [0.80, 0.22], "facing": "toward_axis"}
+          ]
+        }
+      ]
+    },
+    "artisan": {
+      "rust_archetype": "guild",
+      "zone_tags": ["guild"],
+      "road_grade": "commercial",
+      "focal_kind": "guild_stele",
+      "facade_story_range": [2, 4],
+      "colonnade_enclosure": true,
+      "params": {
+        "lamp_spacing_m": 9.5,
+        "stall_bay_spacing_m": 4.6,
+        "seating_ring_radius_m": 5.6,
+        "combat_event_radius_m": 4.4,
+        "greenbelt_width_m": 0.8,
+        "frontage_apron_width_m": 1.5
+      },
+      "door_apron": {"half_width_m": 3.0, "depth_m": 4.0},
+      "focal": [-0.15, 0.84],
+      "reserved": [
+        {"id": "material_cart_lane", "kind": "vehicle_lane", "axis": "u", "at_v": 0.60, "half_width_m": 2.4},
+        {"id": "craft_gathering", "kind": "event_space", "center": [-0.15, 0.84], "inner_r_m": 1.5, "outer_r_m": "combat_event_radius_m"}
+      ],
+      "zones": [
+        {
+          "id": "guild_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "guild_stele", "at": [-0.15, 0.84], "facing": "toward_facade"}
+          ]
+        },
+        {
+          "id": "hot_yard",
+          "priority": 10,
+          "covered": true,
+          "notes": "Forges and kilns share one downwind yard; flammable stock keeps away via keep_away rules.",
+          "patterns": [
+            {"type": "point", "role": "artisan_forge", "at": [0.74, 0.18], "facing": "toward_axis"},
+            {"type": "point", "role": "artisan_forge", "at": [0.74, 0.40], "facing": "toward_axis"},
+            {"type": "point", "role": "quench_trough_dry", "at": [0.50, 0.24], "facing": "toward_axis"}
+          ]
+        },
+        {
+          "id": "workshop_frontage",
+          "priority": 20,
+          "covered": true,
+          "patterns": [
+            {"type": "row", "role": "artisan_workbench", "axis": "u", "at_v_m": 1.5, "from": -0.96, "to": 0.32, "pitch_m": "stall_bay_spacing_m", "facing": "away_from_facade"}
+          ]
+        },
+        {
+          "id": "material_yard",
+          "priority": 30,
+          "patterns": [
+            {"type": "cluster", "role": "raw_material_stack", "center": [-0.70, 0.40], "grid": [2, 1], "spacing_m": [2.8, 2.6], "facing": "along_v"},
+            {"type": "point", "role": "fuel_rack", "at": [-0.94, 0.26], "facing": "toward_axis"},
+            {"type": "point", "role": "fuel_rack", "at": [0.20, 0.42], "facing": "toward_facade"}
+          ]
+        },
+        {
+          "id": "guild_wayfinding",
+          "priority": 40,
+          "patterns": [
+            {"type": "point", "role": "guild_sign", "at": [-0.94, 0.86], "facing": "toward_axis", "mirror": true},
+            {"type": "row", "role": "tree_pit_planter", "axis": "u", "at_v": 0.86, "from": 0.30, "to": 0.80, "pitch_m": 6.0, "facing": "toward_facade"}
+          ]
+        }
+      ]
+    },
+    "inner_city": {
+      "rust_archetype": "inner_city",
+      "zone_tags": ["inner_city"],
+      "road_grade": "ceremonial",
+      "focal_kind": "monument",
+      "facade_story_range": [3, 5],
+      "colonnade_enclosure": true,
+      "params": {
+        "lamp_spacing_m": 8.5,
+        "stall_bay_spacing_m": 4.5,
+        "seating_ring_radius_m": 6.0,
+        "combat_event_radius_m": 5.0,
+        "greenbelt_width_m": 1.2,
+        "frontage_apron_width_m": 1.6
+      },
+      "door_apron": {"half_width_m": 3.4, "depth_m": 4.5},
+      "focal": [0.0, 0.82],
+      "reserved": [
+        {"id": "ceremonial_axis", "kind": "ceremonial_axis", "axis": "v", "at_u": 0.0, "v_from": 0.0, "v_to": 0.70, "half_width_m": 3.4},
+        {"id": "carriage_lane", "kind": "vehicle_lane", "axis": "u", "at_v": 0.52, "half_width_m": 3.0},
+        {"id": "civic_event_ring", "kind": "event_space", "center": [0.0, 0.82], "inner_r_m": 1.8, "outer_r_m": "combat_event_radius_m"}
+      ],
+      "zones": [
+        {
+          "id": "civic_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "civic_monument", "at": [0.0, 0.82], "facing": "toward_facade"}
+          ]
+        },
+        {
+          "id": "walkway_lamps",
+          "priority": 10,
+          "patterns": [
+            {"type": "pairs", "role": "civic_lamp", "axis": "v", "offset_from_reserved": "ceremonial_axis", "offset_extra_m": 1.2, "from": 0.24, "to": 0.68, "pitch_m": "lamp_spacing_m", "facing": "toward_axis"},
+            {"type": "pairs", "role": "entrance_post_lamp", "axis": "v", "offset_from_reserved": "ceremonial_axis", "offset_extra_m": 0.9, "at_v_m": 1.2, "facing": "away_from_facade"}
+          ]
+        },
+        {
+          "id": "greenbelt",
+          "priority": 20,
+          "patterns": [
+            {"type": "row", "role": "tree_pit_planter", "axis": "u", "at_v": 0.34, "from": -0.95, "to": 0.95, "pitch_m": 6.0, "facing": "toward_lane:carriage_lane"},
+            {"type": "row", "role": "tree_pit_planter", "axis": "u", "at_v": 0.70, "from": -0.95, "to": 0.95, "pitch_m": 6.0, "facing": "toward_lane:carriage_lane"}
+          ]
+        },
+        {
+          "id": "civic_seating",
+          "priority": 30,
+          "patterns": [
+            {"type": "ring", "role": "plaza_bench", "zone_tags": ["inner_city", "market"], "center": [0.0, 0.82], "radius_m": "seating_ring_radius_m", "arcs": [[60.0, 120.0], [-120.0, -60.0]], "count_per_arc": 2, "facing": "inward"}
+          ]
+        },
+        {
+          "id": "facade_edging",
+          "priority": 40,
+          "covered": true,
+          "patterns": [
+            {"type": "row", "role": "facade_planter", "axis": "u", "at_v_m": 0.9, "from": -0.95, "to": 0.95, "pitch_m": 5.0, "facing": "away_from_facade"},
+            {"type": "row", "role": "hitching_bollard", "axis": "u", "at_v": 0.52, "at_v_lane_edge": "carriage_lane", "from": -0.95, "to": 0.95, "pitch_m": 7.0, "facing": "toward_lane:carriage_lane"}
+          ]
+        }
+      ]
+    },
+    "high_city": {
+      "rust_archetype": "citadel",
+      "zone_tags": ["citadel"],
+      "road_grade": "ceremonial",
+      "focal_kind": "assembly_dais",
+      "facade_story_range": [3, 5],
+      "colonnade_enclosure": true,
+      "params": {
+        "lamp_spacing_m": 8.0,
+        "stall_bay_spacing_m": 5.2,
+        "seating_ring_radius_m": 6.5,
+        "combat_event_radius_m": 5.5,
+        "greenbelt_width_m": 1.2,
+        "frontage_apron_width_m": 1.8
+      },
+      "door_apron": {"half_width_m": 4.0, "depth_m": 5.0},
+      "focal": [0.0, 0.92],
+      "reserved": [
+        {"id": "ceremonial_axis", "kind": "ceremonial_axis", "axis": "v", "at_u": 0.0, "v_from": 0.0, "v_to": 1.0, "half_width_m": 4.2},
+        {"id": "processional_carriage_lane", "kind": "vehicle_lane", "axis": "u", "at_v": 0.24, "half_width_m": 2.2},
+        {"id": "assembly_court", "kind": "event_space", "rect_u": [-0.50, 0.50], "rect_v": [0.36, 0.76]}
+      ],
+      "zones": [
+        {
+          "id": "assembly_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "assembly_memorial", "at": [-0.42, 0.92], "facing": "toward_axis", "mirror": true}
+          ]
+        },
+        {
+          "id": "processional_braziers",
+          "priority": 10,
+          "patterns": [
+            {"type": "pairs", "role": "ceremonial_brazier", "axis": "v", "offset_from_reserved": "ceremonial_axis", "offset_extra_m": 1.0, "from": 0.10, "to": 0.96, "pitch_m": "lamp_spacing_m", "facing": "toward_axis"}
+          ]
+        },
+        {
+          "id": "court_edges",
+          "priority": 20,
+          "patterns": [
+            {"type": "row", "role": "civic_lamp", "zone_tags": ["citadel", "inner_city"], "axis": "v", "at_u": -0.62, "from": 0.36, "to": 0.76, "pitch_m": "lamp_spacing_m", "facing": "toward_axis", "mirror": true},
+            {"type": "row", "role": "plaza_bench", "zone_tags": ["citadel", "inner_city", "market"], "axis": "v", "at_u": -0.78, "from": 0.38, "to": 0.74, "pitch_m": "stall_bay_spacing_m", "facing": "toward_axis", "mirror": true}
+          ]
+        },
+        {
+          "id": "high_greenbelt",
+          "priority": 30,
+          "patterns": [
+            {"type": "row", "role": "tree_pit_planter", "zone_tags": ["citadel", "inner_city"], "axis": "u", "at_v": 0.82, "from": -0.95, "to": 0.95, "pitch_m": 7.0, "facing": "toward_axis"},
+            {"type": "point", "role": "guard_display", "at": [-0.90, 0.10], "facing": "toward_axis", "mirror": true}
+          ]
+        }
+      ]
+    },
+    "village": {
+      "rust_archetype": "village",
+      "zone_tags": ["trade_route", "settlement_edge", "rural_outskirts"],
+      "road_grade": "residential",
+      "focal_kind": "waypost_shrine",
+      "facade_story_range": [1, 2],
+      "colonnade_enclosure": false,
+      "params": {
+        "lamp_spacing_m": 12.0,
+        "stall_bay_spacing_m": 4.5,
+        "seating_ring_radius_m": 5.0,
+        "combat_event_radius_m": 4.2,
+        "greenbelt_width_m": 0.0,
+        "frontage_apron_width_m": 1.1
+      },
+      "door_apron": {"half_width_m": 2.2, "depth_m": 3.0},
+      "focal": [0.40, 0.82],
+      "reserved": [
+        {"id": "dirt_lane", "kind": "vehicle_lane", "axis": "u", "at_v": 0.50, "half_width_m": 2.2},
+        {"id": "village_green", "kind": "event_space", "center": [0.40, 0.82], "inner_r_m": 1.4, "outer_r_m": "combat_event_radius_m"}
+      ],
+      "zones": [
+        {
+          "id": "village_focal",
+          "priority": 5,
+          "patterns": [
+            {"type": "point", "role": "waypost_shrine", "at": [0.40, 0.82], "facing": "toward_lane:dirt_lane"},
+            {"type": "point", "role": "village_well_dry", "at": [-0.30, 0.80], "facing": "toward_lane:dirt_lane"}
+          ]
+        },
+        {
+          "id": "lane_frontage_stalls",
+          "priority": 10,
+          "patterns": [
+            {"type": "row", "role": "peddler_stall", "axis": "u", "at_v": 0.50, "at_v_lane_edge": "dirt_lane", "lane_side": 1, "from": -0.85, "to": -0.05, "pitch_m": 6.5, "facing": "toward_lane:dirt_lane"},
+            {"type": "row", "role": "peddler_stall", "axis": "u", "at_v": 0.50, "at_v_lane_edge": "dirt_lane", "lane_side": -1, "from": 0.15, "to": 0.85, "pitch_m": 6.5, "facing": "toward_lane:dirt_lane"},
+            {"type": "point", "role": "traveler_bench", "at": [-0.70, 0.88], "facing": "toward_lane:dirt_lane"}
+          ]
+        },
+        {
+          "id": "water_and_tethering",
+          "priority": 20,
+          "patterns": [
+            {"type": "point", "role": "hitching_rail", "at": [0.80, 0.30], "facing": "toward_lane:dirt_lane"},
+            {"type": "point", "role": "trough_dry", "at": [0.60, 0.30], "facing": "toward_lane:dirt_lane"}
+          ]
+        },
+        {
+          "id": "woodpile_yards",
+          "priority": 30,
+          "patterns": [
+            {"type": "cluster", "role": "woodpile", "center": [-0.78, 0.16], "grid": [2, 1], "spacing_m": [2.9, 2.0], "facing": "toward_lane:dirt_lane"},
+            {"type": "point", "role": "woodpile", "at": [0.25, 0.14], "facing": "toward_lane:dirt_lane"}
+          ]
+        },
+        {
+          "id": "field_fences",
+          "priority": 40,
+          "patterns": [
+            {"type": "row", "role": "rural_fence", "axis": "u", "at_v_edge_m": 0.6, "from": -0.98, "to": -0.10, "pitch_m": 3.1, "facing": "toward_lane:dirt_lane"},
+            {"type": "row", "role": "rural_fence", "axis": "u", "at_v_m": 0.6, "from": -0.40, "to": 0.10, "pitch_m": 3.1, "facing": "toward_lane:dirt_lane"}
+          ]
+        },
+        {
+          "id": "wayside",
+          "priority": 50,
+          "patterns": [
+            {"type": "point", "role": "wayside_sign", "at": [-0.97, 0.66], "facing": "along_u"},
+            {"type": "point", "role": "wayside_sign", "at": [0.97, 0.34], "facing": "along_u"},
+            {"type": "row", "role": "doorstep_lamp", "axis": "u", "at_v": 0.50, "at_v_lane_edge": "dirt_lane", "lane_side": -1, "from": -0.80, "to": 0.80, "pitch_m": "lamp_spacing_m", "facing": "toward_lane:dirt_lane"}
+          ]
+        }
+      ]
+    }
+  }
+}

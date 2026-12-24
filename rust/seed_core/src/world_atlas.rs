@@ -497,3 +497,285 @@ pub fn sample(seed: u64, x: f64, z: f64) -> (Influence, MultiNoiseSample, u64) {
     let region_seed = mix_region_seed(seed, (x / 64.0).floor() as i32, (z / 64.0).floor() as i32);
     (f, s, region_seed)
 }
+
+// ---------------------------------------------------------------------------
+// M2-05 settlement hierarchy survey helpers (additive; no existing symbol changes).
+// All coordinates stay in the authored Godot meter chart above: +X east, -Z north.
+// ---------------------------------------------------------------------------
+
+/// Site `kind` value of the five fixed capital cities.
+pub const SITE_KIND_CAPITAL: &str = "capital";
+/// Site `kind` value of the nine anchored towns.
+pub const SITE_KIND_TOWN: &str = "town";
+
+/// Orthogonal projection of a world point onto a surveyed route polyline.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RouteProjection {
+    /// Index of the polyline segment carrying the foot point.
+    pub segment: usize,
+    /// Arc length from the first route vertex to the foot point.
+    pub s_m: f64,
+    /// Foot point on the centerline.
+    pub point: [f64; 2],
+    /// Planar distance from the query point to the foot point.
+    pub distance_m: f64,
+}
+
+impl WorldAtlas {
+    /// East-west extent of the chart (`21 km`).
+    pub fn width_m(&self) -> f64 {
+        self.bounds[2] - self.bounds[0]
+    }
+
+    /// North-south extent of the chart (`15 km`).
+    pub fn depth_m(&self) -> f64 {
+        self.bounds[3] - self.bounds[1]
+    }
+
+    /// Charted surface area in square kilometers (`315 km^2`).
+    pub fn area_km2(&self) -> f64 {
+        self.width_m() * self.depth_m() / 1.0e6
+    }
+
+    /// Half-open containment `[min, max)` so adjacent tiles never double count.
+    pub fn contains_xz(&self, x: f64, z: f64) -> bool {
+        let [min_x, min_z, max_x, max_z] = self.bounds;
+        x >= min_x && x < max_x && z >= min_z && z < max_z
+    }
+
+    pub fn site(&self, id: &str) -> Option<&Site> {
+        self.sites.iter().find(|site| site.id == id)
+    }
+
+    pub fn sites_of_kind<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a Site> + 'a {
+        self.sites.iter().filter(move |site| site.kind == kind)
+    }
+
+    pub fn road(&self, id: &str) -> Option<&Route> {
+        self.roads.iter().find(|road| road.id == id)
+    }
+
+    pub fn river(&self, id: &str) -> Option<&Route> {
+        self.rivers.iter().find(|river| river.id == id)
+    }
+
+    /// Nearest surveyed road within `reach_m`, ties broken by declaration order.
+    pub fn nearest_road(&self, x: f64, z: f64, reach_m: f64) -> Option<(&Route, f64)> {
+        nearest_route(&self.roads, x, z, reach_m)
+    }
+
+    /// Nearest surveyed river within `reach_m`, ties broken by declaration order.
+    pub fn nearest_river(&self, x: f64, z: f64, reach_m: f64) -> Option<(&Route, f64)> {
+        nearest_route(&self.rivers, x, z, reach_m)
+    }
+
+    /// Roads that pass exactly through a site's surveyed center vertex.
+    pub fn roads_at_site<'a>(&'a self, site: &'a Site) -> impl Iterator<Item = &'a Route> + 'a {
+        self.roads
+            .iter()
+            .filter(move |road| road.vertex_index(site.x, site.z).is_some())
+    }
+}
+
+fn nearest_route(routes: &[Route], x: f64, z: f64, reach_m: f64) -> Option<(&Route, f64)> {
+    let mut best: Option<(&Route, f64)> = None;
+    for route in routes {
+        let d = route.distance_within(x, z, reach_m);
+        if d <= reach_m && best.is_none_or(|(_, b)| d < b) {
+            best = Some((route, d));
+        }
+    }
+    best
+}
+
+impl Site {
+    pub fn is_capital(&self) -> bool {
+        self.kind == SITE_KIND_CAPITAL
+    }
+
+    pub fn is_town(&self) -> bool {
+        self.kind == SITE_KIND_TOWN
+    }
+
+    /// Footprint test against the surveyed landmark radius plus `pad_m`.
+    pub fn contains_xz(&self, x: f64, z: f64, pad_m: f64) -> bool {
+        (x - self.x).powi(2) + (z - self.z).powi(2) <= (self.radius_m + pad_m).powi(2)
+    }
+}
+
+impl Route {
+    /// Total centerline arc length in meters.
+    pub fn length_m(&self) -> f64 {
+        self.points
+            .windows(2)
+            .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+            .sum()
+    }
+
+    /// Unbounded planar distance to the centerline.
+    pub fn distance_to(&self, x: f64, z: f64) -> f64 {
+        distance(x, z, &self.points, &self.bounds, f64::INFINITY)
+    }
+
+    /// Planar distance to the centerline, or `INFINITY` beyond `reach_m`.
+    pub fn distance_within(&self, x: f64, z: f64, reach_m: f64) -> f64 {
+        distance(x, z, &self.points, &self.bounds, reach_m)
+    }
+
+    /// Surveyed centerline elevation along the monotone survey axis.
+    pub fn surveyed_grade_m(&self, x: f64, z: f64) -> f64 {
+        self.grade(x, z)
+    }
+
+    /// Index of a polyline vertex exactly matching `(x, z)`.
+    pub fn vertex_index(&self, x: f64, z: f64) -> Option<usize> {
+        self.points.iter().position(|p| *p == [x, z])
+    }
+
+    /// Closest centerline foot point; ties keep the earliest segment.
+    pub fn project(&self, x: f64, z: f64) -> RouteProjection {
+        let mut best = RouteProjection {
+            segment: 0,
+            s_m: 0.0,
+            point: self.points.first().copied().unwrap_or([x, z]),
+            distance_m: f64::INFINITY,
+        };
+        let mut start_s = 0.0;
+        for (i, pair) in self.points.windows(2).enumerate() {
+            let [ax, az] = pair[0];
+            let [bx, bz] = pair[1];
+            let (dx, dz) = (bx - ax, bz - az);
+            let len2 = dx * dx + dz * dz;
+            let len = len2.sqrt();
+            let t = if len2 > 0.0 {
+                (((x - ax) * dx + (z - az) * dz) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let foot = [ax + t * dx, az + t * dz];
+            let d = (x - foot[0]).hypot(z - foot[1]);
+            if d < best.distance_m {
+                best = RouteProjection {
+                    segment: i,
+                    s_m: start_s + t * len,
+                    point: foot,
+                    distance_m: d,
+                };
+            }
+            start_s += len;
+        }
+        if !best.distance_m.is_finite() {
+            best.distance_m = (x - best.point[0]).hypot(z - best.point[1]);
+        }
+        best
+    }
+
+    /// Centerline point at arc length `s_m` (clamped to the route ends).
+    pub fn point_at(&self, s_m: f64) -> [f64; 2] {
+        let mut remaining = s_m.max(0.0);
+        for pair in self.points.windows(2) {
+            let len = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+            if remaining <= len && len > 0.0 {
+                // Snap accumulated float drift onto the surveyed vertex itself.
+                if len - remaining <= 1e-9 {
+                    return pair[1];
+                }
+                let t = remaining / len;
+                return [
+                    blend(pair[0][0], pair[1][0], t),
+                    blend(pair[0][1], pair[1][1], t),
+                ];
+            }
+            remaining -= len;
+        }
+        self.points.last().copied().unwrap_or([0.0, 0.0])
+    }
+
+    /// Unit centerline tangent at arc length `s_m`.
+    pub fn tangent_at(&self, s_m: f64) -> [f64; 2] {
+        let mut remaining = s_m.max(0.0);
+        let mut last = [1.0, 0.0];
+        for pair in self.points.windows(2) {
+            let (dx, dz) = (pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]);
+            let len = dx.hypot(dz);
+            if len > 0.0 {
+                last = [dx / len, dz / len];
+                if remaining <= len {
+                    return last;
+                }
+            }
+            remaining -= len;
+        }
+        last
+    }
+
+    /// Centerline polyline between two arc lengths, including interior vertices.
+    pub fn polyline_between(&self, s_a: f64, s_b: f64) -> Vec<[f64; 2]> {
+        let (lo, hi, reversed) = if s_a <= s_b {
+            (s_a, s_b, false)
+        } else {
+            (s_b, s_a, true)
+        };
+        let mut out = vec![self.point_at(lo)];
+        let mut s = 0.0;
+        for pair in self.points.windows(2) {
+            s += (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+            if s > lo && s < hi {
+                out.push(pair[1]);
+            }
+        }
+        out.push(self.point_at(hi));
+        out.dedup();
+        if reversed {
+            out.reverse();
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod world_atlas_m2_05_tests {
+    use super::*;
+
+    #[test]
+    fn m2_05_atlas_chart_is_315_km2_with_five_capitals_and_nine_towns() {
+        let chart = atlas();
+        assert_eq!(chart.width_m(), 21_000.0);
+        assert_eq!(chart.depth_m(), 15_000.0);
+        assert!((chart.area_km2() - 315.0).abs() < 1e-9);
+        assert_eq!(chart.sites_of_kind(SITE_KIND_CAPITAL).count(), 5);
+        assert_eq!(chart.sites_of_kind(SITE_KIND_TOWN).count(), 9);
+        for site in &chart.sites {
+            assert!(chart.contains_xz(site.x, site.z), "{}", site.id);
+            assert!(chart.roads_at_site(site).count() >= 1, "{} off network", site.id);
+        }
+    }
+
+    #[test]
+    fn m2_05_atlas_route_projection_round_trips() {
+        let chart = atlas();
+        for road in &chart.roads {
+            let length = road.length_m();
+            assert!(length > 0.0);
+            for k in 0..=16 {
+                let s = length * f64::from(k) / 16.0;
+                let p = road.point_at(s);
+                let proj = road.project(p[0], p[1]);
+                assert!(proj.distance_m < 1e-6, "{} {s}", road.id);
+                assert!((road.point_at(proj.s_m)[0] - p[0]).abs() < 1e-6);
+                assert!(road.distance_to(p[0], p[1]) < 1e-6);
+                let t = road.tangent_at(s);
+                assert!((t[0].hypot(t[1]) - 1.0).abs() < 1e-9);
+            }
+            let full = road.polyline_between(0.0, length);
+            assert_eq!(full.first(), road.points.first());
+            assert_eq!(full.last(), road.points.last());
+            let back = road.polyline_between(length, 0.0);
+            assert_eq!(back.first(), road.points.last());
+        }
+        let (road, d) = chart.nearest_road(-1660.0, -590.0, 50.0).expect("caravan road");
+        assert_eq!(road.id, "west_trade");
+        assert!(d < 1e-9);
+        assert!(chart.nearest_river(-1660.0, -590.0, 1.0).is_none());
+    }
+}

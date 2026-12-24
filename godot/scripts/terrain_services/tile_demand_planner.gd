@@ -4,9 +4,81 @@ extends "res://scripts/terrain_services/terrain_service_base.gd"
 ## Terrain Service 1/8: Pure deterministic tile demand, LOD ring assignment,
 ## and eviction hysteresis planner (zero Godot scene mutation).
 ##
-## Migrates from seed_terrain_streamer.gd:
-## - V5_QUALITY_CONFIGS, _get_v5_immediate_offsets, _compute_v5_target_lod,
-##   _compute_v5_neighbor_lods, request_visual_focus ring ordering.
+## Migrated from seed_terrain_streamer.gd (static, consumed by SeedTerrainStreamer):
+## - V5_QUALITY_CONFIGS / QUALITY_*_RADII / V6_NEAR_FIELD_RADIUS_TILES, legacy Ring 0
+##   ordering, relief quality resolution, immediate offsets, hero / multi-span / v7
+##   feature envelope extraction (plan + city solution + v6 composition packet).
+
+const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
+
+# Keep one 49-tile local habitat window at every quality tier. Regional
+# ecotones and the Horizon canopy supply the outer landscape.
+const V5_HABITAT_RADIUS_TILES: int = 4
+
+# Reserve the inner two rings for canonical collisions and hero refinement.
+# The 96 m mid ring keeps headroom for the 320 m High disk at cliff sites.
+const V5_QUALITY_CONFIGS: Dictionary = {
+	"Low": {
+		"lod0_hero_radius": 2,
+		"lod1_radius": 2,
+		"lod2_radius": 3,
+		"lod3_radius": 5,
+		"evict_pad": 2,
+		"max_resident_tiles": 120,
+	},
+	"Medium": {
+		"lod0_hero_radius": 2,
+		"lod1_radius": 2,
+		"lod2_radius": 3,
+		"lod3_radius": 7,
+		"evict_pad": 2,
+		"max_resident_tiles": 190,
+	},
+	"High": {
+		"lod0_hero_radius": 2,
+		"lod1_radius": 2,
+		"lod2_radius": 3,
+		"lod3_radius": 10,
+		"evict_pad": 2,
+		"max_resident_tiles": 380,
+	},
+	"Ultra": {
+		"lod0_hero_radius": 2,
+		"lod1_radius": 2,
+		"lod2_radius": 4,
+		"lod3_radius": 12,
+		"evict_pad": 2,
+		"max_resident_tiles": 520,
+	},
+}
+
+const QUALITY_STREAM_RADII: Dictionary = {
+	"Low": 4,
+	"Medium": 6,
+	"High": 8,
+	"Ultra": 10,
+}
+
+const QUALITY_PHYSICS_RADII: Dictionary = {
+	"Low": 3,
+	"Medium": 4,
+	"High": 4,
+	"Ultra": 5,
+}
+
+const QUALITY_MAX_RESIDENT: Dictionary = {
+	"Low": 120,
+	"Medium": 220,
+	"High": 320,
+	"Ultra": 460,
+}
+
+const V6_NEAR_FIELD_RADIUS_TILES: Dictionary = {
+	"Low": 2,
+	"Medium": 2,
+	"High": 3,
+	"Ultra": 4,
+}
 
 const QUALITY_PROFILES: Dictionary = {
 	"Low": {"lod0_r": 1, "lod1_r": 2, "lod2_r": 2, "evict_pad": 1, "max_resident": 120},
@@ -154,3 +226,325 @@ func _on_restore_state(data: Dictionary) -> Error:
 func _on_shutdown() -> void:
 	_desired_tiles.clear()
 	_ring_cache.clear()
+
+
+# ------------------------------------------------------------------------------
+# SeedTerrainStreamer demand slice (static, state-free)
+# ------------------------------------------------------------------------------
+
+## Normalizes a quality tier name onto the four supported legacy/relief tiers.
+static func normalize_quality(tier: String) -> String:
+	var clean: String = tier.strip_edges()
+	if QUALITY_STREAM_RADII.has(clean):
+		return clean
+	return "High"
+
+
+## Contiguous legacy Ring 0 disk around `center`, ordered nearest-first (x, z, d2).
+static func legacy_ring_coords(center: Vector2i, stream_r: int) -> Array[Vector3i]:
+	var stream_r_sq: int = stream_r * stream_r
+	var coords: Array[Vector3i] = []
+	for dz: int in range(-stream_r, stream_r + 1):
+		for dx: int in range(-stream_r, stream_r + 1):
+			var d2: int = dx * dx + dz * dz
+			if d2 <= stream_r_sq:
+				coords.append(Vector3i(center.x + dx, center.y + dz, d2))
+	coords.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.z < b.z)
+	return coords
+
+
+## Relief (v5) quality ring configuration with per-caller overrides applied.
+static func resolve_relief_quality_config(tier: String, overrides: Dictionary) -> Dictionary:
+	var base: Dictionary = (V5_QUALITY_CONFIGS.get(tier, V5_QUALITY_CONFIGS["High"]) as Dictionary).duplicate()
+	for k: String in overrides:
+		if base.has(k):
+			base[k] = overrides[k]
+	base["lod3_radius"] = clampi(int(base["lod3_radius"]), 1, 12)
+	base["habitat_radius"] = clampi(int(overrides.get("habitat_radius", V5_HABITAT_RADIUS_TILES)), 0, int(base["lod3_radius"]))
+	return base
+
+
+## Full square immediate ring (x, z, d2) sorted by distance; used for synchronous support.
+static func build_immediate_offsets(radius: int) -> Array[Vector3i]:
+	var offsets: Array[Vector3i] = []
+	for dz: int in range(-radius, radius + 1):
+		for dx: int in range(-radius, radius + 1):
+			offsets.append(Vector3i(dx, dz, dx * dx + dz * dz))
+	offsets.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.z < b.z)
+	return offsets
+
+
+static func tile_overlaps_any(aabbs: Array[Array], tx: int, tz: int) -> bool:
+	for aabb: Array in aabbs:
+		if tile_overlaps_aabb(tx, tz, aabb):
+			return true
+	return false
+
+
+static func tile_overlaps_aabb(tx: int, tz: int, aabb: Array) -> bool:
+	var x0: float = float(tx) * FALLBACK.CHUNK_SIZE_M
+	var z0: float = float(tz) * FALLBACK.CHUNK_SIZE_M
+	var x1: float = x0 + FALLBACK.CHUNK_SIZE_M
+	var z1: float = z0 + FALLBACK.CHUNK_SIZE_M
+	return x1 >= float(aabb[0]) and x0 <= float(aabb[2]) and z1 >= float(aabb[1]) and z0 <= float(aabb[3])
+
+
+static func polygon_or_polyline_to_aabb_xz(raw_pts: Variant, pad_m: float = 0.0) -> Array:
+	if not (raw_pts is Array):
+		return []
+	var pts: Array = raw_pts as Array
+	if pts.is_empty():
+		return []
+	var min_x: float = INF
+	var min_z: float = INF
+	var max_x: float = -INF
+	var max_z: float = -INF
+	var found: bool = false
+	for p_v: Variant in pts:
+		var px: float = 0.0
+		var pz: float = 0.0
+		if p_v is Array and (p_v as Array).size() >= 2:
+			var pa: Array = p_v as Array
+			px = float(pa[0])
+			pz = float(pa[2]) if pa.size() >= 3 else float(pa[1])
+		elif p_v is Vector3:
+			px = (p_v as Vector3).x
+			pz = (p_v as Vector3).z
+		elif p_v is Vector2:
+			px = (p_v as Vector2).x
+			pz = (p_v as Vector2).y
+		else:
+			continue
+		if is_nan(px) or is_inf(px) or is_nan(pz) or is_inf(pz):
+			continue
+		min_x = minf(min_x, px)
+		max_x = maxf(max_x, px)
+		min_z = minf(min_z, pz)
+		max_z = maxf(max_z, pz)
+		found = true
+	if not found:
+		return []
+	return [min_x - pad_m, min_z - pad_m, max_x + pad_m, max_z + pad_m]
+
+
+static func append_polyline_segment_aabbs(raw_pts: Variant, pad_m: float, out_list: Array[Array]) -> void:
+	if not (raw_pts is Array):
+		return
+	var pts: Array = raw_pts as Array
+	if pts.is_empty():
+		return
+	var parsed: Array[Vector2] = []
+	for p_v: Variant in pts:
+		var px: float = 0.0
+		var pz: float = 0.0
+		if p_v is Array and (p_v as Array).size() >= 2:
+			var pa: Array = p_v as Array
+			px = float(pa[0])
+			pz = float(pa[2]) if pa.size() >= 3 else float(pa[1])
+		elif p_v is Vector3:
+			px = (p_v as Vector3).x
+			pz = (p_v as Vector3).z
+		elif p_v is Vector2:
+			px = (p_v as Vector2).x
+			pz = (p_v as Vector2).y
+		else:
+			continue
+		if is_nan(px) or is_inf(px) or is_nan(pz) or is_inf(pz):
+			continue
+		parsed.append(Vector2(px, pz))
+	if parsed.size() == 1:
+		var p0: Vector2 = parsed[0]
+		out_list.append([p0.x - pad_m, p0.y - pad_m, p0.x + pad_m, p0.y + pad_m])
+		return
+	for i: int in range(parsed.size() - 1):
+		var a: Vector2 = parsed[i]
+		var b: Vector2 = parsed[i + 1]
+		out_list.append([
+			minf(a.x, b.x) - pad_m,
+			minf(a.y, b.y) - pad_m,
+			maxf(a.x, b.x) + pad_m,
+			maxf(a.y, b.y) + pad_m,
+		])
+
+
+## Extracts the LOD 0 (0.5 m) hero / multi-span envelopes and the v7 refinement feature
+## AABBs (C_edge, C_contact, C_road, C_shore) from the relief site plan and the solved
+## Rust city (arches & sea caves). Pure function of its inputs.
+static func extract_relief_envelopes(plan_dict: Dictionary, city_solution: Variant) -> Dictionary:
+	var hero: Array[Array] = []
+	var multispan: Array[Array] = []
+	var edge: Array[Array] = []
+	var seating: Array[Array] = []
+	var road: Array[Array] = []
+	var shore: Array[Array] = []
+	var pilot_bounds: Array[float] = [-460.0, -610.0, -140.0, -310.0]
+
+	var b_v: Variant = plan_dict.get("boundsXZ", null)
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		pilot_bounds = [float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3])]
+
+	# Focal South Bluff cliff & sea-gate arch corridor for LOD 0 (0.5 m) hero detail
+	hero.append([-350.0, -440.0, -290.0, -360.0])
+	edge.append([-350.0, -440.0, -290.0, -360.0])
+
+	# Include solved arches & sea caves from Rust city solution
+	if city_solution is Dictionary and bool((city_solution as Dictionary).get("ok", false)):
+		var city: Dictionary = city_solution as Dictionary
+		for list_key: String in ["arches", "sea_caves"]:
+			var arr_v: Variant = city.get(list_key, [])
+			if arr_v is Array:
+				for feat_v: Variant in (arr_v as Array):
+					if feat_v is Dictionary:
+						var fb_v: Variant = (feat_v as Dictionary).get("bounds_xz", null)
+						if fb_v is Array and (fb_v as Array).size() >= 4:
+							var fb: Array = fb_v as Array
+							var box: Array = [
+								float(fb[0]) - 2.0,
+								float(fb[1]) - 2.0,
+								float(fb[2]) + 2.0,
+								float(fb[3]) + 2.0,
+							]
+							hero.append(box)
+							edge.append(box)
+							multispan.append([
+								float(fb[0]) - 0.5,
+								float(fb[1]) - 0.5,
+								float(fb[2]) + 0.5,
+								float(fb[3]) + 0.5,
+							])
+
+	# Include explicit cliffEdge polylines (for C_edge priority ONLY, not base LOD 0 inflation)
+	# and passageways (for base LOD 0 multi-span support).
+	var edges_v: Variant = plan_dict.get("cliffEdges", [])
+	if edges_v is Array:
+		for ce_v: Variant in (edges_v as Array):
+			if not (ce_v is Dictionary):
+				continue
+			var ce: Dictionary = ce_v as Dictionary
+			append_polyline_segment_aabbs(ce.get("polylineXZ", null), 4.0, edge)
+			var pass_v: Variant = ce.get("passageways", [])
+			if pass_v is Array:
+				for p_v: Variant in (pass_v as Array):
+					if not (p_v is Dictionary):
+						continue
+					var pd: Dictionary = p_v as Dictionary
+					var c_v: Variant = pd.get("centerXYZ", null)
+					if c_v is Array and (c_v as Array).size() >= 3:
+						var cx: float = float((c_v as Array)[0])
+						var cz: float = float((c_v as Array)[2])
+						var rad: float = maxf(float(pd.get("widthM", 8.0)), float(pd.get("lengthM", 16.0))) * 0.5 + 2.0
+						var pbox: Array = [cx - rad, cz - rad, cx + rad, cz + rad]
+						hero.append(pbox)
+						edge.append(pbox)
+						multispan.append(pbox)
+
+	# Key building seating parcels (C_contact)
+	var parcels_v: Variant = plan_dict.get("parcels", [])
+	if parcels_v is Array:
+		for pv: Variant in (parcels_v as Array):
+			if pv is Dictionary:
+				var pbox: Array = polygon_or_polyline_to_aabb_xz((pv as Dictionary).get("polygonXZ", null), 2.0)
+				if pbox.size() == 4:
+					seating.append(pbox)
+
+	# Road graph nodes (C_road)
+	var rg_v: Variant = plan_dict.get("roadGraph", null)
+	if rg_v is Dictionary:
+		var nodes_v: Variant = (rg_v as Dictionary).get("nodes", [])
+		if nodes_v is Array:
+			for nv: Variant in (nodes_v as Array):
+				if nv is Dictionary:
+					var nd: Dictionary = nv as Dictionary
+					var pos_v: Variant = nd.get("posXYZ", nd.get("posXZ", null))
+					if pos_v is Array and (pos_v as Array).size() >= 2:
+						var pa: Array = pos_v as Array
+						var rx: float = float(pa[0])
+						var rz: float = float(pa[2]) if pa.size() >= 3 else float(pa[1])
+						road.append([rx - 6.0, rz - 6.0, rx + 6.0, rz + 6.0])
+
+	# Watershed outlets / channels (C_shore)
+	var ws_v: Variant = plan_dict.get("watershedOutlets", [])
+	if ws_v is Array:
+		for wv: Variant in (ws_v as Array):
+			if wv is Dictionary:
+				var wd: Dictionary = wv as Dictionary
+				append_polyline_segment_aabbs(wd.get("centerlineXYZ", null), maxf(4.0, float(wd.get("channelWidthM", 6.0)) * 0.5), shore)
+	return {
+		"pilot_bounds": pilot_bounds,
+		"hero": hero,
+		"multispan": multispan,
+		"edge": edge,
+		"seating": seating,
+		"road": road,
+		"shore": shore,
+	}
+
+
+## Near-field refinement envelopes from a solved v6 composition packet (rock formations,
+## urban blocks, streets, waterfront, arcades); callers append them to the relief sets.
+static func extract_near_field_envelopes(comp_pkt: Dictionary) -> Dictionary:
+	var hero: Array[Array] = []
+	var edge: Array[Array] = []
+	var seating: Array[Array] = []
+	var road: Array[Array] = []
+	var shore: Array[Array] = []
+	var rf_v: Variant = comp_pkt.get("rock_formations", null)
+	if rf_v is Dictionary:
+		var forms_v: Variant = (rf_v as Dictionary).get("formations", [])
+		if forms_v is Array:
+			for f_raw: Variant in (forms_v as Array):
+				if f_raw is Dictionary:
+					var b_v: Variant = (f_raw as Dictionary).get("bounds_xz", null)
+					if b_v is Array and (b_v as Array).size() >= 4:
+						var ba: Array = b_v as Array
+						var rbox: Array = [float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3])]
+						hero.append(rbox)
+						edge.append(rbox)
+
+	# Solved urban blocks -> key seating areas (C_contact)
+	var blks_v: Variant = comp_pkt.get("blocks", [])
+	if blks_v is Array:
+		for blk_raw: Variant in (blks_v as Array):
+			if blk_raw is Dictionary:
+				var bbox: Array = polygon_or_polyline_to_aabb_xz((blk_raw as Dictionary).get("polygon_xz", null), 2.0)
+				if bbox.size() == 4:
+					seating.append(bbox)
+
+	# Solved streets -> C_road (tight per-segment AABBs)
+	var st_v: Variant = comp_pkt.get("streets", null)
+	if st_v is Dictionary:
+		var se_v: Variant = (st_v as Dictionary).get("edges", [])
+		if se_v is Array:
+			for e_raw: Variant in (se_v as Array):
+				if e_raw is Dictionary:
+					var ed: Dictionary = e_raw as Dictionary
+					append_polyline_segment_aabbs(ed.get("polyline_xz", ed.get("points_xz", null)), 4.0, road)
+
+	# Solved waterfront quays & bridges -> C_shore
+	var wf_v: Variant = comp_pkt.get("waterfront", null)
+	if wf_v is Dictionary:
+		var wfd: Dictionary = wf_v as Dictionary
+		for wk: String in ["quays", "stone_piers", "bridges", "boat_launch_steps"]:
+			var warr_v: Variant = wfd.get(wk, [])
+			if warr_v is Array:
+				for wi_raw: Variant in (warr_v as Array):
+					if wi_raw is Dictionary:
+						var wid: Dictionary = wi_raw as Dictionary
+						var wbox: Array = polygon_or_polyline_to_aabb_xz(wid.get("polygon_xz", wid.get("polyline_xz", null)), 4.0)
+						if wbox.size() == 4:
+							shore.append(wbox)
+						else:
+							var b_v2: Variant = wid.get("bounds_xz", null)
+							if b_v2 is Array and (b_v2 as Array).size() >= 4:
+								var ba2: Array = b_v2 as Array
+								shore.append([float(ba2[0]) - 4.0, float(ba2[1]) - 4.0, float(ba2[2]) + 4.0, float(ba2[3]) + 4.0])
+
+	# Solved arcades -> C_edge priority ONLY (never inflate base LOD 0 tile count!)
+	var arc_v: Variant = comp_pkt.get("arcades", [])
+	if arc_v is Array:
+		for ar_raw: Variant in (arc_v as Array):
+			if ar_raw is Dictionary:
+				var ard: Dictionary = ar_raw as Dictionary
+				append_polyline_segment_aabbs(ard.get("polyline_xz", null), 4.0, edge)
+	return {"hero": hero, "edge": edge, "seating": seating, "road": road, "shore": shore}

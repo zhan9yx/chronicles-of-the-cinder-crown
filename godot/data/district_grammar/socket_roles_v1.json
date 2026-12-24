@@ -1,0 +1,903 @@
+{
+  "schemaVersion": 1,
+  "grammarId": "m2_08_socket_roles_v1",
+  "description": "Functional socket role library consumed by SeedCityDresser district grammar. Every role resolves to reviewed world_asset_pool_v1 rows through category/role, zone, placement surface, bounds, registry tags and fluid/cloth flags. Canonical ids only skip the tags_any gate; every other gate still applies.",
+  "rustSocketRoles": [
+    "focal_landmark",
+    "market_stall",
+    "seating",
+    "lamp",
+    "tree_pit",
+    "foundation_edging",
+    "signage",
+    "cargo_staging",
+    "workstation"
+  ],
+  "defaults": {
+    "surfaces": [
+      "ground",
+      "road_shoulder"
+    ],
+    "max_bounds_m": [
+      3.4,
+      4.6,
+      3.4
+    ],
+    "fluid": "forbid",
+    "palette_size": 2,
+    "clearance_m": 0.25,
+    "integration_mode": "socket",
+    "tags_deny": [
+      "quest_chain",
+      "bounty_board",
+      "random_encounter",
+      "journey_clue",
+      "living_story",
+      "faction_territory",
+      "staff_contract",
+      "premises_staff",
+      "festival",
+      "warfront",
+      "siege_engine",
+      "portable_item"
+    ]
+  },
+  "roles": {
+    "mooring_bollard": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "mooring",
+      "mount": "static",
+      "queries": [
+        "prop/prop",
+        "furnishing/decoration"
+      ],
+      "tags_any": [
+        "bollard",
+        "mooring_post",
+        "piling"
+      ],
+      "canonical": [
+        "mc_hrb_castiron_mooring_bollard_pair",
+        "c9_exh_quay_bronze_bollard",
+        "c10_cst_hawser_wrapped_piling"
+      ],
+      "palette_size": 2
+    },
+    "quay_lamp": {
+      "rust_socket_role": "lamp",
+      "activity": "ambient_lighting",
+      "mount": "static",
+      "queries": [
+        "prop/lighting"
+      ],
+      "tags_any": [
+        "lighting"
+      ],
+      "canonical": [
+        "mc_lit_harbor_stone_bollard_lamp",
+        "mc_lit_canal_quay_ring_lamp_post",
+        "mc_lit_dockside_crane_storm_lantern"
+      ],
+      "palette_size": 2
+    },
+    "harbor_beacon": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/lighting",
+        "furnishing/decoration",
+        "prop/decoration"
+      ],
+      "tags_any": [
+        "lighting"
+      ],
+      "canonical": [
+        "mc_lit_gatehouse_stone_fire_bowl",
+        "c9_exh_quay_bronze_bollard",
+        "mc_civ_statue_harbor_navigator"
+      ],
+      "palette_size": 1
+    },
+    "cargo_stack": {
+      "rust_socket_role": "cargo_staging",
+      "activity": "freight_handling",
+      "mount": "static",
+      "queries": [
+        "prop/container",
+        "furnishing/storage"
+      ],
+      "tags_any": [
+        "crate_stack",
+        "crab_pots",
+        "supply_crates"
+      ],
+      "canonical": [
+        "mc_hrb_cargo_net_crate_pallet",
+        "c8_str_backalley_crate_pile",
+        "c10_cst_bamboo_crabpot_stack"
+      ],
+      "palette_size": 2
+    },
+    "cargo_crane": {
+      "rust_socket_role": "cargo_staging",
+      "activity": "freight_handling",
+      "mount": "interactive",
+      "queries": [
+        "furnishing/seat",
+        "prop/mechanism"
+      ],
+      "zone_tags": [
+        "harbor",
+        "settlement_edge"
+      ],
+      "tags_any": [
+        "crane_hoist",
+        "hoist_frame"
+      ],
+      "canonical": [
+        "c9_exh_dockside_jib_hoist",
+        "c8_war_wall_repair_hoist_frame"
+      ],
+      "surfaces": [
+        "ground",
+        "road_shoulder",
+        "floor"
+      ],
+      "covered_surface": "floor",
+      "palette_size": 1
+    },
+    "quay_work_rack": {
+      "rust_socket_role": "workstation",
+      "activity": "net_and_rope_work",
+      "mount": "static",
+      "queries": [
+        "prop/prop"
+      ],
+      "tags_any": [
+        "dried_fish",
+        "harbor_prop",
+        "dockside"
+      ],
+      "canonical": [
+        "mc_hrb_coiled_hawser_rope_rack",
+        "mc_hrb_hanging_fish_drying_rack",
+        "mc_hrb_wooden_drydock_trestle",
+        "c10_cst_sunfish_bamboo_trestle"
+      ],
+      "palette_size": 3
+    },
+    "harbor_signal": {
+      "rust_socket_role": "signage",
+      "activity": "wayfinding",
+      "mount": "static",
+      "queries": [
+        "prop/sign"
+      ],
+      "tags_any": [],
+      "canonical": [
+        "mc_hrb_harbor_bell_signal_post"
+      ],
+      "palette_size": 1
+    },
+    "market_stall": {
+      "rust_socket_role": "market_stall",
+      "activity": "vending",
+      "mount": "interactive",
+      "queries": [
+        "furnishing/display",
+        "furnishing/table",
+        "furnishing/storage"
+      ],
+      "tags_any": [
+        "market_stall",
+        "pottery_stall",
+        "curio_stall",
+        "vegetable_stall"
+      ],
+      "canonical": [
+        "mc_mkt_covered_arcade_stall_bay",
+        "c8_str_pottery_wicker_stall",
+        "c8_str_used_book_curio_stall",
+        "c8_str_dawn_veggie_stalls",
+        "c10_urb_slanted_veggie_stall",
+        "c10_urb_bamboo_redfruit_stand"
+      ],
+      "palette_size": 4
+    },
+    "street_food_cart": {
+      "rust_socket_role": "market_stall",
+      "activity": "vending",
+      "mount": "interactive",
+      "queries": [
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "street_food"
+      ],
+      "canonical": [
+        "c8_str_flatbread_soup_stall",
+        "c9_exh_charcoal_chestnut_cart"
+      ],
+      "palette_size": 1
+    },
+    "plaza_bench": {
+      "rust_socket_role": "seating",
+      "activity": "resting",
+      "mount": "static",
+      "queries": [
+        "furnishing/seat",
+        "prop/workstation",
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "bench",
+        "seating"
+      ],
+      "canonical": [
+        "mc_civ_curved_plaza_bench_pair",
+        "c10_urb_stoneslab_alley_bench"
+      ],
+      "palette_size": 2
+    },
+    "focal_fountain_dry": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "prop/decoration",
+        "furnishing/decoration",
+        "prop/prop"
+      ],
+      "tags_any": [
+        "fountain",
+        "basin"
+      ],
+      "canonical": [
+        "mc_civ_dry_tiered_lion_fountain",
+        "mc_civ_dry_wall_spout_basin"
+      ],
+      "palette_size": 1
+    },
+    "focal_marker": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/roadside_landmark",
+        "prop/decoration"
+      ],
+      "tags_any": [
+        "plaza_focus",
+        "sundial",
+        "guild_pillar"
+      ],
+      "canonical": [
+        "c8_str_sundial_shadow_altar",
+        "c8_str_guild_crest_pillar"
+      ],
+      "palette_size": 1
+    },
+    "market_signpost": {
+      "rust_socket_role": "signage",
+      "activity": "wayfinding",
+      "mount": "static",
+      "queries": [
+        "prop/sign"
+      ],
+      "tags_any": [
+        "price_board",
+        "signpost",
+        "lighting"
+      ],
+      "canonical": [
+        "mc_lit_glowing_tavern_sign_post",
+        "mc_lit_glowing_apothecary_sign_post",
+        "mc_lit_glowing_smithy_sign_post",
+        "c8_chr_grain_price_board"
+      ],
+      "palette_size": 2
+    },
+    "rain_barrel_dry": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "streetwall_edging",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "prop/container"
+      ],
+      "tags_any": [
+        "rain_barrel"
+      ],
+      "canonical": [
+        "c8_str_barrel_rain_gutter"
+      ],
+      "palette_size": 1
+    },
+    "street_well_dry": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "water_drawing",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "furnishing/decoration",
+        "prop/workstation"
+      ],
+      "tags_any": [
+        "well",
+        "neighborhood_well",
+        "pump_well"
+      ],
+      "canonical": [
+        "c8_str_stepped_stone_well",
+        "c10_frm_castiron_lever_pump_well"
+      ],
+      "palette_size": 1
+    },
+    "artisan_workbench": {
+      "rust_socket_role": "workstation",
+      "activity": "crafting",
+      "mount": "static",
+      "queries": [
+        "furnishing/workstation",
+        "furnishing/seat"
+      ],
+      "tags_any": [
+        "workshop",
+        "workbench",
+        "hide_frame",
+        "planing_bench",
+        "wire_drawing",
+        "artisan_lane"
+      ],
+      "tags_deny": [
+        "cooking_hearth",
+        "bellows_forge",
+        "coal_forge",
+        "forge_hammer",
+        "kiln",
+        "malt_kiln",
+        "pottery_kiln",
+        "brick_oven",
+        "tavern",
+        "counter",
+        "planter_box",
+        "planter"
+      ],
+      "canonical": [
+        "c6_home_hide_stretching_frame",
+        "c6_home_carpenter_planing_bench",
+        "c11_mch_copper_wire_drawbench",
+        "c8_str_cobbler_tinker_rig",
+        "c11_mch_pottery_kick_throw_wheel",
+        "c11_mch_treadle_shuttle_loom"
+      ],
+      "surfaces": [
+        "ground",
+        "floor"
+      ],
+      "covered_surface": "floor",
+      "palette_size": 4
+    },
+    "artisan_forge": {
+      "rust_socket_role": "workstation",
+      "activity": "smithing",
+      "mount": "interactive",
+      "queries": [
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "bellows_forge",
+        "coal_forge",
+        "kiln",
+        "glassblowing"
+      ],
+      "canonical": [
+        "c11_mch_twin_gear_bellows_forge",
+        "c5_furn_smithy_leather_bellows_coal_forge",
+        "c11_mch_redbrick_glass_kiln"
+      ],
+      "surfaces": [
+        "ground",
+        "floor"
+      ],
+      "covered_surface": "floor",
+      "palette_size": 2
+    },
+    "quench_trough_dry": {
+      "rust_socket_role": "workstation",
+      "activity": "quenching",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "quenching",
+        "quenching_trough",
+        "water_trough"
+      ],
+      "canonical": [
+        "c11_mch_quench_fume_hood_trough"
+      ],
+      "palette_size": 1
+    },
+    "raw_material_stack": {
+      "rust_socket_role": "cargo_staging",
+      "activity": "material_staging",
+      "mount": "static",
+      "queries": [
+        "prop/container",
+        "furnishing/storage"
+      ],
+      "zone_tags": [
+        "guild",
+        "harbor",
+        "inner_city"
+      ],
+      "tags_any": [
+        "crate_stack",
+        "supply_crates"
+      ],
+      "canonical": [
+        "c8_str_backalley_crate_pile",
+        "mc_hrb_cargo_net_crate_pallet"
+      ],
+      "palette_size": 2
+    },
+    "fuel_rack": {
+      "rust_socket_role": "cargo_staging",
+      "activity": "fuel_storage",
+      "mount": "static",
+      "queries": [
+        "prop/container",
+        "furnishing/storage",
+        "prop/prop"
+      ],
+      "zone_tags": [
+        "guild",
+        "inner_city",
+        "settlement_edge",
+        "rural_outskirts"
+      ],
+      "tags_any": [
+        "firewood_stack",
+        "cordwood"
+      ],
+      "canonical": [
+        "c10_frm_split_firewood_stack",
+        "mc_wild_stacked_cordwood_shelter"
+      ],
+      "palette_size": 1
+    },
+    "guild_sign": {
+      "rust_socket_role": "signage",
+      "activity": "wayfinding",
+      "mount": "static",
+      "queries": [
+        "prop/sign"
+      ],
+      "tags_any": [
+        "price_board",
+        "almanac_stele",
+        "pasture_post",
+        "chronicle_rack",
+        "winery_placard"
+      ],
+      "canonical": [
+        "mc_lit_glowing_smithy_sign_post",
+        "c8_chr_grain_price_board",
+        "c8_chr_solar_almanac_stele",
+        "c8_chr_pasture_charter_post"
+      ],
+      "palette_size": 2,
+      "zone_tags": [
+        "guild",
+        "market",
+        "inner_city"
+      ]
+    },
+    "guild_stele": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/decoration",
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "waystone_stele",
+        "guild_pillar"
+      ],
+      "canonical": [
+        "mc_civ_statue_guild_smith_plinth",
+        "c5_qf_saga_weathered_crossroads_oath_stele",
+        "c8_str_guild_crest_pillar"
+      ],
+      "palette_size": 1,
+      "zone_tags": [
+        "guild",
+        "market",
+        "inner_city"
+      ]
+    },
+    "civic_lamp": {
+      "rust_socket_role": "lamp",
+      "activity": "ambient_lighting",
+      "mount": "static",
+      "queries": [
+        "prop/lighting",
+        "furnishing/lighting"
+      ],
+      "tags_any": [
+        "lighting",
+        "lamppost",
+        "streetlamp"
+      ],
+      "tags_deny": [
+        "lantern_arch"
+      ],
+      "canonical": [
+        "mc_lit_single_arm_iron_streetlamp",
+        "c9_exh_castiron_promenade_lamp",
+        "c10_urb_twinarm_iron_lamppost",
+        "mc_lit_arched_boulevard_streetlamp"
+      ],
+      "palette_size": 2
+    },
+    "entrance_post_lamp": {
+      "rust_socket_role": "lamp",
+      "activity": "ambient_lighting",
+      "mount": "static",
+      "queries": [
+        "prop/lighting",
+        "furnishing/lighting"
+      ],
+      "tags_any": [
+        "lighting"
+      ],
+      "tags_deny": [
+        "lantern_arch"
+      ],
+      "canonical": [
+        "mc_lit_bridge_parapet_stone_lamp",
+        "mc_lit_plaza_tripod_iron_brazier",
+        "c10_urb_bluestone_low_bollard"
+      ],
+      "palette_size": 1
+    },
+    "tree_pit_planter": {
+      "rust_socket_role": "tree_pit",
+      "activity": "shade_gathering",
+      "mount": "static",
+      "queries": [
+        "furnishing/workstation",
+        "furnishing/decoration",
+        "furnishing/storage"
+      ],
+      "tags_any": [
+        "planter",
+        "stone_planter",
+        "planter_steps"
+      ],
+      "canonical": [
+        "c9_exh_stepped_bloom_planter",
+        "c10_urb_stone_step_planter_pair",
+        "c10_urb_claypot_geranium_box"
+      ],
+      "palette_size": 2
+    },
+    "civic_monument": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/roadside_landmark",
+        "furnishing/decoration",
+        "prop/lighting",
+        "prop/decoration"
+      ],
+      "tags_any": [
+        "plaza_focus",
+        "sundial",
+        "compass"
+      ],
+      "canonical": [
+        "c8_str_sundial_shadow_altar",
+        "c9_exh_carved_compass_fountain",
+        "mc_lit_town_square_fourway_lamp_clock"
+      ],
+      "palette_size": 1
+    },
+    "facade_planter": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "streetwall_edging",
+      "mount": "static",
+      "queries": [
+        "furnishing/decoration",
+        "furnishing/storage",
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "planter",
+        "stone_planter",
+        "planter_steps",
+        "decor"
+      ],
+      "tags_deny": [
+        "fountain",
+        "basin",
+        "pergola",
+        "flower_arch"
+      ],
+      "canonical": [
+        "c10_urb_stone_step_planter_pair",
+        "c10_urb_claypot_geranium_box"
+      ],
+      "palette_size": 2
+    },
+    "hitching_bollard": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "streetwall_edging",
+      "mount": "static",
+      "queries": [
+        "furnishing/decoration",
+        "furnishing/lighting"
+      ],
+      "tags_any": [
+        "bollard",
+        "hitching_post"
+      ],
+      "canonical": [
+        "c10_urb_alley_hitching_bollard",
+        "c10_urb_bluestone_low_bollard"
+      ],
+      "palette_size": 1
+    },
+    "ceremonial_brazier": {
+      "rust_socket_role": "lamp",
+      "activity": "ambient_lighting",
+      "mount": "static",
+      "queries": [
+        "prop/lighting"
+      ],
+      "tags_any": [
+        "lighting",
+        "purifying_brazier"
+      ],
+      "canonical": [
+        "mc_lit_gatehouse_stone_fire_bowl"
+      ],
+      "palette_size": 1
+    },
+    "assembly_memorial": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/roadside_landmark",
+        "prop/lighting"
+      ],
+      "tags_any": [
+        "memorial_stele",
+        "purifying_brazier"
+      ],
+      "canonical": [
+        "c8_war_fallen_heroes_memorial",
+        "c8_war_purifying_brazier_array"
+      ],
+      "palette_size": 1
+    },
+    "guard_display": {
+      "rust_socket_role": "signage",
+      "activity": "guard_post",
+      "mount": "static",
+      "queries": [
+        "furnishing/display"
+      ],
+      "tags_any": [
+        "armory_stand"
+      ],
+      "canonical": [
+        "c4_it_furn_halberd_shield_armory_stand"
+      ],
+      "palette_size": 1
+    },
+    "peddler_stall": {
+      "rust_socket_role": "market_stall",
+      "activity": "vending",
+      "mount": "interactive",
+      "queries": [
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "peddler_stall"
+      ],
+      "canonical": [
+        "c10_rdw_peddler_awning_pack_stall"
+      ],
+      "palette_size": 1
+    },
+    "rural_fence": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "field_boundary",
+      "mount": "static",
+      "queries": [
+        "prop/prop",
+        "prop/decoration"
+      ],
+      "tags_any": [
+        "rural_fence",
+        "corral_rail",
+        "wattle_hurdle"
+      ],
+      "tags_deny": [
+        "double_gate",
+        "village_wall",
+        "stake_palisade",
+        "pasture_defense"
+      ],
+      "canonical": [
+        "mc_wild_split_rail_pasture_fence",
+        "c10_frm_crossed_log_corral_fence",
+        "c10_frm_birch_wattle_hurdle",
+        "c10_frm_morningglory_bamboo_fence"
+      ],
+      "palette_size": 2
+    },
+    "woodpile": {
+      "rust_socket_role": "cargo_staging",
+      "activity": "fuel_storage",
+      "mount": "static",
+      "queries": [
+        "prop/container",
+        "prop/prop",
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "firewood_stack",
+        "chopping_block",
+        "cordwood"
+      ],
+      "canonical": [
+        "c10_frm_split_firewood_stack",
+        "mc_wild_stacked_cordwood_shelter",
+        "c6_home_wood_chopping_block"
+      ],
+      "palette_size": 2
+    },
+    "trough_dry": {
+      "rust_socket_role": "workstation",
+      "activity": "livestock_watering",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "prop/container",
+        "furnishing/workstation"
+      ],
+      "tags_any": [
+        "horse_trough",
+        "trough",
+        "water_trough"
+      ],
+      "canonical": [
+        "c10_rdw_roadside_horse_trough",
+        "c8_rnch_long_timber_water_trough"
+      ],
+      "palette_size": 1
+    },
+    "village_well_dry": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "water_drawing",
+      "mount": "interactive",
+      "fluid": "dry_shell",
+      "queries": [
+        "prop/workstation",
+        "furnishing/decoration"
+      ],
+      "tags_any": [
+        "pump_well",
+        "well",
+        "neighborhood_well"
+      ],
+      "canonical": [
+        "c10_frm_castiron_lever_pump_well",
+        "c8_str_stepped_stone_well"
+      ],
+      "zone_tags": [
+        "trade_route",
+        "settlement_edge",
+        "rural_outskirts",
+        "market"
+      ],
+      "palette_size": 1
+    },
+    "hitching_rail": {
+      "rust_socket_role": "foundation_edging",
+      "activity": "mount_tethering",
+      "mount": "static",
+      "queries": [
+        "prop/decoration"
+      ],
+      "tags_any": [
+        "hitching_rail"
+      ],
+      "canonical": [
+        "c10_frm_stonepost_hitching_rail"
+      ],
+      "palette_size": 1
+    },
+    "wayside_sign": {
+      "rust_socket_role": "signage",
+      "activity": "wayfinding",
+      "mount": "static",
+      "queries": [
+        "prop/sign",
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "signpost",
+        "milestone",
+        "milestone_stele",
+        "waymarker",
+        "boundary_marker"
+      ],
+      "canonical": [
+        "c10_rdw_fourway_wood_signpost",
+        "c8_chr_salt_road_milestone",
+        "c10_rdw_carved_granite_milestone"
+      ],
+      "palette_size": 2
+    },
+    "waypost_shrine": {
+      "rust_socket_role": "focal_landmark",
+      "activity": "gathering",
+      "mount": "static",
+      "queries": [
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "milestone_stele",
+        "waystone_stele"
+      ],
+      "canonical": [
+        "c8_chr_salt_road_milestone",
+        "mc_wild_wayside_timber_mile_shrine"
+      ],
+      "palette_size": 1
+    },
+    "doorstep_lamp": {
+      "rust_socket_role": "lamp",
+      "activity": "ambient_lighting",
+      "mount": "static",
+      "queries": [
+        "prop/lighting"
+      ],
+      "tags_any": [
+        "lighting"
+      ],
+      "canonical": [
+        "mc_lit_cottage_doorstep_post_lamp",
+        "mc_lit_roadside_milestone_lantern"
+      ],
+      "palette_size": 1
+    },
+    "traveler_bench": {
+      "rust_socket_role": "seating",
+      "activity": "resting",
+      "mount": "static",
+      "queries": [
+        "prop/roadside_landmark"
+      ],
+      "tags_any": [
+        "bench",
+        "wayfarer_rest"
+      ],
+      "canonical": [
+        "c10_rdw_shaded_traveler_bench"
+      ],
+      "palette_size": 1
+    }
+  }
+}

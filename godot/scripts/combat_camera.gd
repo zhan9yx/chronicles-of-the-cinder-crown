@@ -5,9 +5,14 @@ extends Node3D
 ## anti-wall-clip spring tightening, target lock-on with LOS grace timeout,
 ## and mandatory muzzle-origin line-of-sight verification for over-the-shoulder aiming
 ## (M3 Wave 310 Seat 310A).
+##
+## M3-08: damped 1P / 3P framing with soft lock-on yaw bias, and an elevated tactical
+## overhead orbit for `TacticalTurns` that clamps against walls and terrain, then restores
+## the exact pre-tactical mode, yaw and pitch on exit.
 
 signal mode_changed(mode: int, mode_name: String)
 signal lock_changed(locked: bool, target_id: String)
+signal tactical_overhead_changed(active: bool)
 
 enum CameraMode {
 	FIRST_PERSON = 0,
@@ -48,6 +53,15 @@ const MODE_PRESETS: Dictionary = {
 @export var wall_skin_margin: float = 0.18
 @export var max_lock_distance: float = 28.0
 @export var lock_los_grace_sec: float = 0.65
+@export var framing_arm_rate: float = 9.0
+@export var framing_fov_rate: float = 10.0
+@export var lock_bias_rate: float = 4.5
+@export var tactical_pitch_deg: float = -56.0
+@export var tactical_min_pitch_deg: float = -80.0
+@export var tactical_max_pitch_deg: float = -32.0
+@export var tactical_min_arm: float = 5.0
+@export var tactical_max_arm: float = 14.0
+@export var tactical_ground_clearance: float = 1.2
 
 var _mode: int = CameraMode.THIRD_PERSON
 var _yaw_rad: float = 0.0
@@ -60,6 +74,13 @@ var _ghost_frames_cleared: int = 0
 var _locked_target_id: String = ""
 var _locked_target_pos: Vector3 = Vector3.ZERO
 var _lock_los_lost_timer: float = 0.0
+
+var _smoothed_arm_length: float = 3.4
+var _smoothed_fov: float = 68.0
+var _tactical_active: bool = false
+var _tactical_arm_length: float = 7.6
+var _tactical_focus: Vector3 = Vector3.ZERO
+var _tactical_restore: Dictionary = {}
 
 
 func set_mode(new_mode: int) -> Dictionary:
@@ -124,6 +145,11 @@ func get_camera_state() -> Dictionary:
 		"avatar_visible": _avatar_visible,
 		"locked_target_id": _locked_target_id,
 		"ghost_frames_cleared": _ghost_frames_cleared,
+		"smoothed_arm_length": _smoothed_arm_length,
+		"smoothed_fov": _smoothed_fov,
+		"tactical_overhead": _tactical_active,
+		"tactical_arm_length": _tactical_arm_length,
+		"tactical_focus": _tactical_focus,
 	}
 
 
@@ -254,6 +280,130 @@ func verify_aim_line_of_sight(
 		"blocked_point": Vector3.ZERO,
 		"aim_point": camera_hit_point,
 	}
+
+
+## Damped real-time framing step. Wall pull-in is instant (never clips), push-out eases back;
+## FOV eases toward the preset, and an active lock gently biases yaw toward the target.
+## Returns the framed arm length; allocates nothing.
+func step_framing(
+	delta: float,
+	wall_hit_distance: float = -1.0,
+	actor_pos: Vector3 = Vector3.ZERO,
+	target_pos: Vector3 = Vector3.ZERO,
+	has_target: bool = false
+) -> float:
+	var dt: float = maxf(0.0, delta)
+	var preset: Dictionary = MODE_PRESETS.get(_mode, MODE_PRESETS[CameraMode.THIRD_PERSON])
+	var desired: float = _tactical_arm_length if _tactical_active else float(preset.get("arm_length", 3.4))
+	if desired > 0.0 and wall_hit_distance >= 0.0 and wall_hit_distance < desired:
+		desired = minf(desired, maxf(min_wall_clearance, wall_hit_distance - wall_skin_margin))
+	if desired < _smoothed_arm_length:
+		_smoothed_arm_length = desired
+	else:
+		_smoothed_arm_length = lerpf(_smoothed_arm_length, desired, clampf(dt * framing_arm_rate, 0.0, 1.0))
+	_smoothed_fov = lerpf(_smoothed_fov, float(preset.get("fov", 68.0)), clampf(dt * framing_fov_rate, 0.0, 1.0))
+	if has_target and not _tactical_active and not _locked_target_id.is_empty():
+		var d: Vector3 = target_pos - actor_pos
+		d.y = 0.0
+		if d.length_squared() > 0.0001:
+			_yaw_rad = lerp_angle(_yaw_rad, atan2(-d.x, -d.z), clampf(dt * lock_bias_rate, 0.0, 1.0))
+	return _smoothed_arm_length
+
+
+func is_tactical_overhead() -> bool:
+	return _tactical_active
+
+
+## Enter the elevated tactical overhead orbit centred on `focus_point`, snapshotting the
+## current mode / yaw / pitch / lock so `exit_tactical_overhead` restores them exactly.
+func enter_tactical_overhead(focus_point: Vector3) -> Dictionary:
+	_tactical_focus = focus_point
+	if _tactical_active:
+		return get_camera_state()
+	_tactical_restore = {
+		"mode": _mode,
+		"yaw_rad": _yaw_rad,
+		"pitch_rad": _pitch_rad,
+		"locked_target_id": _locked_target_id,
+	}
+	set_mode(CameraMode.TACTICAL)
+	_tactical_arm_length = clampf(float(MODE_PRESETS[CameraMode.TACTICAL]["arm_length"]), tactical_min_arm, tactical_max_arm)
+	_pitch_rad = deg_to_rad(clampf(tactical_pitch_deg, tactical_min_pitch_deg, tactical_max_pitch_deg))
+	_tactical_active = true
+	tactical_overhead_changed.emit(true)
+	return get_camera_state()
+
+
+func exit_tactical_overhead() -> Dictionary:
+	if not _tactical_active:
+		return get_camera_state()
+	_tactical_active = false
+	set_mode(int(_tactical_restore.get("mode", CameraMode.THIRD_PERSON)))
+	_yaw_rad = float(_tactical_restore.get("yaw_rad", _yaw_rad))
+	_pitch_rad = float(_tactical_restore.get("pitch_rad", _pitch_rad))
+	_smoothed_arm_length = _effective_arm_length
+	_tactical_restore.clear()
+	tactical_overhead_changed.emit(false)
+	var out: Dictionary = get_camera_state()
+	out["restored"] = true
+	return out
+
+
+func set_tactical_focus(focus_point: Vector3) -> void:
+	_tactical_focus = focus_point
+
+
+## Orbit / zoom the tactical camera (yaw free, pitch and arm clamped to overhead ranges).
+func orbit_tactical(yaw_delta: float, pitch_delta: float = 0.0, zoom_delta: float = 0.0) -> void:
+	if not _tactical_active:
+		return
+	_yaw_rad = wrapf(_yaw_rad + yaw_delta, -PI, PI)
+	_pitch_rad = clampf(_pitch_rad + pitch_delta, deg_to_rad(tactical_min_pitch_deg), deg_to_rad(tactical_max_pitch_deg))
+	_tactical_arm_length = clampf(_tactical_arm_length + zoom_delta, tactical_min_arm, tactical_max_arm)
+
+
+## Resolve the tactical camera pose around the focus point. Pulls the arm in against walls
+## (`wall_hit_distance`) and lifts the camera above `ground_height` + clearance so it never
+## sinks into terrain.
+func resolve_tactical_camera(wall_hit_distance: float = -1.0, ground_height: float = -INF) -> Dictionary:
+	var yaw_basis: Basis = Basis(Vector3.UP, _yaw_rad)
+	var orbit_basis: Basis = yaw_basis * Basis(Vector3.RIGHT, _pitch_rad)
+	var pivot_pos: Vector3 = _tactical_focus + Vector3(0.0, float(MODE_PRESETS[CameraMode.TACTICAL]["pivot_height"]), 0.0)
+	var arm: float = _tactical_arm_length
+	var wall_clipped: bool = false
+	if wall_hit_distance >= 0.0 and wall_hit_distance < arm:
+		arm = maxf(min_wall_clearance, wall_hit_distance - wall_skin_margin)
+		wall_clipped = true
+	var cam_pos: Vector3 = pivot_pos + orbit_basis * Vector3(0.0, 0.0, 1.0) * arm
+	var terrain_clamped: bool = false
+	if is_finite(ground_height) and cam_pos.y < ground_height + tactical_ground_clearance:
+		cam_pos.y = ground_height + tactical_ground_clearance
+		terrain_clamped = true
+	_effective_arm_length = arm
+	return {
+		"pivot_pos": pivot_pos,
+		"camera_pos": cam_pos,
+		"effective_arm_length": arm,
+		"wall_clipped": wall_clipped,
+		"terrain_clamped": terrain_clamped,
+		"forward_dir": (pivot_pos - cam_pos).normalized(),
+		"pitch_deg": rad_to_deg(_pitch_rad),
+	}
+
+
+## Measure the free distance from `pivot` toward `desired_camera_pos` using synthetic AABB
+## blockers and/or live physics. Returns -1.0 when the segment is clear.
+func probe_wall_distance(
+	pivot: Vector3,
+	desired_camera_pos: Vector3,
+	world_space_state: Variant = null,
+	synthetic_blockers: Array = [],
+	exclude_rids: Array = []
+) -> float:
+	var hit: Dictionary = _trace_segment(pivot, desired_camera_pos, world_space_state, synthetic_blockers, exclude_rids)
+	if not bool(hit.get("blocked", false)):
+		return -1.0
+	return pivot.distance_to(hit.get("hit_point", desired_camera_pos) as Vector3)
 
 
 func _aim_yaw_towards(from_pos: Vector3, to_pos: Vector3) -> void:

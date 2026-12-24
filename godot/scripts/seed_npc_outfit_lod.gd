@@ -6,6 +6,16 @@ const NEAR_M := 12.0
 const MID_M := 35.0
 const FAR_M := 80.0
 enum Band { NEAR, MID, FAR, CULLED }
+## Crowd presentation (M3-05): hero rigs wear the whole 7-slot loadout, mid
+## range rigs keep only the silhouette-defining layers.
+const HERO_SLOTS: Array[String] = ["upper_outfit", "lower_outfit", "footwear_shoes",
+		"waist_ornament", "cloak_backpiece", "headwear_hat", "face_accessory"]
+const REDUCED_SLOTS: Array[String] = ["upper_outfit", "lower_outfit", "headwear_hat"]
+const REDUCED_ANIM_STEP_S := 1.0 / 10.0
+
+
+static func presentation_slots(hero: bool) -> Array[String]:
+	return HERO_SLOTS if hero else REDUCED_SLOTS
 
 
 static func band(distance: float) -> int:

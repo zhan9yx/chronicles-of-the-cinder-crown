@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "grammarId": "m2_08_capital_precincts_v1",
+  "sitePlan": "res://data/capital_site_plan.json",
+  "description": "Greyharbor L01-L20 landmark forecourt precincts. Anchor position and envelope come from capital_site_plan.json landmarks at runtime; profile follows seed_core::urban_grammar::capital_landmark_archetype. front is the facade the forecourt opens from; water_edge marks forecourts whose outer edge is a quay face.",
+  "precincts": [
+    {"id": "L01", "landmark_id": "L01", "profile": "harbor", "front": "+z", "frontage_half_width_m": 20.0, "forecourt_depth_m": 22.0, "water_edge": true, "door": {"u_m": 0.0, "half_width_m": 7.0, "depth_m": 6.0}},
+    {"id": "L02", "landmark_id": "L02", "profile": "harbor", "front": "+x", "frontage_half_width_m": 30.0, "forecourt_depth_m": 22.0, "water_edge": false},
+    {"id": "L03", "landmark_id": "L03", "profile": "harbor", "front": "+z", "frontage_half_width_m": 18.0, "forecourt_depth_m": 14.0, "water_edge": false},
+    {"id": "L04", "landmark_id": "L04", "profile": "harbor", "front": "-z", "frontage_half_width_m": 28.0, "forecourt_depth_m": 55.5, "water_edge": true, "door": {"u_m": 0.0, "half_width_m": 5.0, "depth_m": 5.0}},
+    {"id": "L05", "landmark_id": "L05", "profile": "harbor", "front": "-z", "frontage_half_width_m": 26.0, "forecourt_depth_m": 18.0, "water_edge": false, "door": {"u_m": 0.0, "half_width_m": 8.0, "depth_m": 5.0}},
+    {"id": "L06", "landmark_id": "L06", "profile": "market", "front": "+z", "frontage_half_width_m": 30.0, "forecourt_depth_m": 24.0, "water_edge": false},
+    {"id": "L07", "landmark_id": "L07", "profile": "market", "front": "+z", "frontage_half_width_m": 18.0, "forecourt_depth_m": 22.0, "water_edge": false},
+    {"id": "L08", "landmark_id": "L08", "profile": "market", "front": "+x", "frontage_half_width_m": 20.0, "forecourt_depth_m": 22.0, "water_edge": false, "respect_hero_slice": true},
+    {"id": "L09", "landmark_id": "L09", "profile": "artisan", "front": "-z", "frontage_half_width_m": 36.0, "forecourt_depth_m": 24.0, "water_edge": false},
+    {"id": "L10", "landmark_id": "L10", "profile": "artisan", "front": "+x", "frontage_half_width_m": 20.0, "forecourt_depth_m": 26.0, "water_edge": false},
+    {"id": "L11", "landmark_id": "L11", "profile": "artisan", "front": "+z", "frontage_half_width_m": 36.0, "forecourt_depth_m": 22.0, "water_edge": false},
+    {"id": "L12", "landmark_id": "L12", "profile": "artisan", "front": "+x", "frontage_half_width_m": 26.0, "forecourt_depth_m": 24.0, "water_edge": false},
+    {"id": "L13", "landmark_id": "L13", "profile": "inner_city", "front": "+z", "frontage_half_width_m": 22.0, "forecourt_depth_m": 24.0, "water_edge": false},
+    {"id": "L14", "landmark_id": "L14", "profile": "inner_city", "front": "+z", "frontage_half_width_m": 36.0, "forecourt_depth_m": 24.0, "water_edge": false},
+    {"id": "L15", "landmark_id": "L15", "profile": "inner_city", "front": "+z", "frontage_half_width_m": 24.0, "forecourt_depth_m": 30.0, "water_edge": false, "door": {"u_m": 0.0, "half_width_m": 6.0, "depth_m": 6.0}},
+    {"id": "L16", "landmark_id": "L16", "profile": "inner_city", "front": "+z", "frontage_half_width_m": 22.0, "forecourt_depth_m": 26.0, "water_edge": false},
+    {"id": "L17", "landmark_id": "L17", "profile": "high_city", "front": "+z", "frontage_half_width_m": 30.0, "forecourt_depth_m": 34.0, "water_edge": false},
+    {"id": "L18", "landmark_id": "L18", "profile": "high_city", "front": "+z", "frontage_half_width_m": 24.0, "forecourt_depth_m": 28.0, "water_edge": false},
+    {"id": "L19", "landmark_id": "L19", "profile": "high_city", "front": "+z", "frontage_half_width_m": 24.0, "forecourt_depth_m": 26.0, "water_edge": false},
+    {"id": "L20", "landmark_id": "L20", "profile": "high_city", "front": "-x", "frontage_half_width_m": 26.0, "forecourt_depth_m": 34.0, "water_edge": false}
+  ]
+}

@@ -4,9 +4,9 @@ extends "res://scripts/terrain_services/terrain_service_base.gd"
 ## Terrain Service 3/8: Authoritative resident tile ledger, LRU access tracking,
 ## and deterministic eviction candidate selection.
 ##
-## Migrates from seed_terrain_streamer.gd:
-## - _chunks / _v5_resident_tiles ledger, _lru_tick, _evict_chunk / _evict_v5_tile,
-##   and _v6_mesh_cache resident cap enforcement.
+## Migrated from seed_terrain_streamer.gd (static, consumed by SeedTerrainStreamer):
+## - legacy out-of-radius + LRU resident-cap eviction selection and the bounded
+##   relief tile mesh deduplication cache (`_store_v6_cached_mesh`).
 
 var _resident_tiles: Dictionary = {} # tile_key -> Dictionary{tx, tz, lod, edit_revision, last_used, has_collision, triangle_count}
 var _lru_tick: int = 0
@@ -119,6 +119,12 @@ func get_resident_count() -> int:
 	return _resident_tiles.size()
 
 
+func get_resident_keys() -> PackedStringArray:
+	var keys: Array = _resident_tiles.keys()
+	keys.sort()
+	return PackedStringArray(keys)
+
+
 func get_eviction_count() -> int:
 	return _eviction_count
 
@@ -148,3 +154,80 @@ func _on_restore_state(data: Dictionary) -> Error:
 
 func _on_shutdown() -> void:
 	_resident_tiles.clear()
+
+
+# ------------------------------------------------------------------------------
+# SeedTerrainStreamer residency slice (static, state-free)
+# ------------------------------------------------------------------------------
+
+## Legacy chunks outside the eviction hysteresis band around `center`.
+static func legacy_out_of_radius_keys(chunks: Dictionary, center: Vector2i, evict_r_sq: int) -> Array[String]:
+	var to_evict: Array[String] = []
+	for key_v: Variant in chunks.keys():
+		var key: String = str(key_v)
+		var rec: Dictionary = chunks[key] as Dictionary
+		var dcx: int = int(rec["cx"]) - center.x
+		var dcz: int = int(rec["cz"]) - center.y
+		if dcx * dcx + dcz * dcz > evict_r_sq:
+			to_evict.append(key)
+	return to_evict
+
+
+## Least-recently-used legacy chunks (never touched this tick) beyond the resident cap.
+static func legacy_lru_overflow_keys(chunks: Dictionary, max_res: int, lru_tick: int) -> Array[String]:
+	var out: Array[String] = []
+	if chunks.size() <= max_res:
+		return out
+	var candidates: Array[Dictionary] = []
+	for key_v: Variant in chunks.keys():
+		var key: String = str(key_v)
+		var rec: Dictionary = chunks[key] as Dictionary
+		if int(rec.get("last_used", 0)) < lru_tick:
+			candidates.append({"key": key, "last_used": int(rec.get("last_used", 0))})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["last_used"]) < int(b["last_used"])
+	)
+	var excess: int = chunks.size() - max_res
+	for i: int in range(mini(excess, candidates.size())):
+		out.append(str(candidates[i]["key"]))
+	return out
+
+
+## Stores a relief tile ArrayMesh in the bounded deduplication cache (oldest use evicted
+## first). Returns how many duplicate model loads this store revealed.
+static func store_cached_mesh(
+	cache: Dictionary,
+	built_keys: Dictionary,
+	cache_key: String,
+	amesh: ArrayMesh,
+	vcount: int,
+	tri_count: int,
+	lru_tick: int,
+	max_entries: int
+) -> int:
+	var duplicates: int = 0
+	if cache.has(cache_key):
+		duplicates += 1
+	if cache.size() >= max_entries:
+		var oldest_key: String = ""
+		var oldest_tick: int = 2147483647
+		for k_v: Variant in cache.keys():
+			var rec: Dictionary = cache[k_v] as Dictionary
+			var lu: int = int(rec.get("last_used", 0))
+			if lu < oldest_tick:
+				oldest_tick = lu
+				oldest_key = str(k_v)
+		if not oldest_key.is_empty():
+			cache.erase(oldest_key)
+			built_keys.erase(oldest_key)
+	cache[cache_key] = {
+		"mesh": amesh,
+		"vcount": vcount,
+		"tri_count": tri_count,
+		"last_used": lru_tick,
+	}
+	var prev_cnt: int = int(built_keys.get(cache_key, 0))
+	built_keys[cache_key] = prev_cnt + 1
+	if prev_cnt >= 1:
+		duplicates += 1
+	return duplicates

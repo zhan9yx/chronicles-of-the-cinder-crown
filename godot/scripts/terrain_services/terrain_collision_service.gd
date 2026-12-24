@@ -4,9 +4,17 @@ extends "res://scripts/terrain_services/terrain_service_base.gd"
 ## Terrain Service 5/8: Jolt collision mounting, zero-gap LOD handover,
 ## underfoot readiness queries, and zero-orphan collider teardown.
 ##
-## Migrates from seed_terrain_streamer.gd:
-## - _attach_chunk_physics, _detach_chunk_physics, prepare_terrain_destination,
-##   is_terrain_collision_ready, _verify_v5_underfoot_resident, _is_body_collider_active.
+## Migrated from seed_terrain_streamer.gd (static, consumed by SeedTerrainStreamer):
+## - _attach_chunk_physics / _detach_chunk_physics, _is_body_collider_active, the
+##   relief collider body build, and the time-sliced staging collider stage machine
+##   (heightmap probe/attach, overlapping XZ partition, per-cell concave attach).
+
+const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
+const HEIGHTMAP_SCRIPT = preload("res://scripts/seed_terrain_heightmap.gd")
+
+const COLLIDER_SLICE_THRESHOLD_TRIS: int = 1200
+const COLLIDER_PART_TRIS_PER_STEP: int = 128
+const HEIGHTMAP_PROBE_STEPS: int = 80
 
 var _collision_root: Node3D = null
 var _active_colliders: Dictionary = {}  # tile_key -> Dictionary{tx, tz, lod, edit_revision}
@@ -149,3 +157,226 @@ func _on_shutdown() -> void:
 	_clear_all_collider_nodes()
 	_active_colliders.clear()
 	_collision_root = null
+
+
+# ------------------------------------------------------------------------------
+# SeedTerrainStreamer collision slice (static, state-free)
+# ------------------------------------------------------------------------------
+
+static func attach_chunk_physics(rec: Dictionary) -> void:
+	if bool(rec.get("has_physics", false)):
+		return
+	var chunk_node: Node3D = rec.get("node", null) as Node3D
+	if chunk_node == null or not is_instance_valid(chunk_node):
+		return
+	var faces: PackedVector3Array = rec.get("collider_faces", PackedVector3Array()) as PackedVector3Array
+	if faces.is_empty():
+		return
+
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "TerrainJoltBody"
+	var col: CollisionShape3D = CollisionShape3D.new()
+	col.name = "TerrainConcaveShape"
+	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	col.shape = shape
+	body.add_child(col)
+	chunk_node.add_child(body)
+
+	rec["body"] = body
+	rec["has_physics"] = true
+
+
+static func detach_chunk_physics(rec: Dictionary) -> void:
+	if not bool(rec.get("has_physics", false)):
+		return
+	var body_v: Variant = rec.get("body", null)
+	if body_v is Node and is_instance_valid(body_v):
+		var body_node: Node = body_v as Node
+		if body_node.get_parent() != null:
+			body_node.get_parent().remove_child(body_node)
+		body_node.free()
+	rec["body"] = null
+	rec["has_physics"] = false
+
+
+static func estimate_staging_step_ms(job: Dictionary) -> float:
+	var stage: String = str(job.get("stage", "finalize"))
+	if stage == "heightmap_probe":
+		return 0.75
+	if stage == "heightmap_attach":
+		return 0.90
+	if stage == "partition":
+		return 0.85
+	if stage == "attach":
+		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
+		var idx: int = int(job.get("attach_cell_idx", 0))
+		while idx < buckets.size() and buckets[idx].size() < 3:
+			idx += 1
+		if idx < buckets.size():
+			var cell_tris: int = buckets[idx].size() / 3
+			return 0.30 + float(cell_tris) * 0.00080
+	return 0.45
+
+
+## Collision is live only when the body has shapes, a non-zero layer, and (when the
+## owning streamer is in the tree) is itself inside the tree.
+static func is_body_collider_active(body: StaticBody3D, require_in_tree: bool) -> bool:
+	if body == null or not is_instance_valid(body):
+		return false
+	if body.collision_layer == 0 or body.get_child_count() == 0:
+		return false
+	if require_in_tree and not body.is_inside_tree():
+		return false
+	return true
+
+
+## Builds the complete relief tile collider off-tree: an exact HeightMapShape3D when the
+## probe proves the faces form a single-valued grid, else one concave Jolt shape.
+static func build_relief_collider_body(
+	collider_tris: PackedVector3Array,
+	tx: int,
+	tz: int,
+	heightmap: HEIGHTMAP_SCRIPT.Candidate
+) -> StaticBody3D:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "TerrainJoltBody"
+	body.set_meta("relief_category", "terrain")
+	body.set_meta("tile_x", tx)
+	body.set_meta("tile_z", tz)
+	if heightmap != null:
+		heightmap.advance((collider_tris.size() / 3) * 2)
+	if heightmap != null and heightmap.is_complete():
+		heightmap.attach_to(body)
+		body.set_meta("collision_kind", "heightmap")
+	else:
+		var col_shape := CollisionShape3D.new()
+		col_shape.name = "TerrainConcaveShape"
+		var concave := ConcavePolygonShape3D.new()
+		concave.backface_collision = false
+		concave.set_faces(collider_tris)
+		col_shape.shape = concave
+		body.add_child(col_shape)
+		body.set_meta("collision_kind", "concave")
+	return body
+
+
+## Dormant (layer 0) staging body plus overlapping XZ partition buckets, so every interior
+## grid vertex shares all 4 adjacent quads inside a single Jolt MeshShape (eliminating
+## cross-shape quantization pinholes; 3969/3969 watertight).
+static func new_staging_collider(collider_tris: PackedVector3Array, tx: int, tz: int, lod: int) -> Dictionary:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "TerrainJoltBody"
+	body.collision_layer = 0
+	body.collision_mask = 0
+	body.set_meta("relief_category", "terrain")
+	body.set_meta("tile_x", tx)
+	body.set_meta("tile_z", tz)
+	var grid_n: int = 6 if collider_tris.size() / 3 > 4500 else 3
+	var cell_step_m: float = 0.5 * float(1 << lod)
+	var cell_buckets: Array[PackedVector3Array] = []
+	cell_buckets.resize(grid_n * grid_n)
+	for bi: int in range(cell_buckets.size()):
+		cell_buckets[bi] = PackedVector3Array()
+	return {
+		"body": body,
+		"grid_n": grid_n,
+		"pad_m": cell_step_m + 0.10,
+		"cell_buckets": cell_buckets,
+	}
+
+
+## Advances one time-sliced collider stage of a staging job. Returns false once the job
+## reached `finalize` (the caller then performs the atomic swap).
+static func advance_staging_collider(job: Dictionary) -> bool:
+	var stage: String = str(job.get("stage", "finalize"))
+	if stage == "heightmap_probe":
+		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
+		heightmap.advance(HEIGHTMAP_PROBE_STEPS)
+		if heightmap.failed:
+			job.erase("heightmap")
+			job["stage"] = "partition"
+		elif heightmap.is_complete():
+			job["stage"] = "heightmap_attach"
+		return true
+	if stage == "heightmap_attach":
+		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
+		var body: StaticBody3D = job["body"]
+		heightmap.attach_to(body)
+		body.set_meta("collision_kind", "heightmap")
+		job.erase("heightmap")
+		job["stage"] = "finalize"
+		return true
+	if stage == "partition":
+		var faces: PackedVector3Array = job["collider_tris"] as PackedVector3Array
+		var total_tris: int = faces.size() / 3
+		var t_start: int = int(job.get("part_tri_idx", 0))
+		var t_end: int = mini(total_tris, t_start + COLLIDER_PART_TRIS_PER_STEP)
+		var deadline_usec := Time.get_ticks_usec() + 650
+		var grid_n: int = int(job.get("grid_n", 6))
+		var pad_m: float = float(job.get("pad_m", 0.6))
+		var cell_size: float = FALLBACK.CHUNK_SIZE_M / float(grid_n)
+		var inv_cell: float = 1.0 / cell_size
+		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
+
+		for t: int in range(t_start, t_end):
+			# Wide cliff faces can cross many cells. Keep the shared overlap
+			# for Jolt, but yield the remainder of this partition on a busy CPU.
+			if t > t_start and (t - t_start) % 16 == 0 and Time.get_ticks_usec() >= deadline_usec:
+				t_end = t
+				break
+			var b3: int = t * 3
+			var a: Vector3 = faces[b3]
+			var b: Vector3 = faces[b3 + 1]
+			var c: Vector3 = faces[b3 + 2]
+			var min_x: float = minf(a.x, minf(b.x, c.x)) - pad_m
+			var max_x: float = maxf(a.x, maxf(b.x, c.x)) + pad_m
+			var min_z: float = minf(a.z, minf(b.z, c.z)) - pad_m
+			var max_z: float = maxf(a.z, maxf(b.z, c.z)) + pad_m
+			var cx0: int = clampi(int(floor(min_x * inv_cell)), 0, grid_n - 1)
+			var cx1: int = clampi(int(floor(max_x * inv_cell)), 0, grid_n - 1)
+			var cz0: int = clampi(int(floor(min_z * inv_cell)), 0, grid_n - 1)
+			var cz1: int = clampi(int(floor(max_z * inv_cell)), 0, grid_n - 1)
+			for cz: int in range(cz0, cz1 + 1):
+				var row_base: int = cz * grid_n
+				for cx: int in range(cx0, cx1 + 1):
+					var cidx: int = row_base + cx
+					buckets[cidx].append(a)
+					buckets[cidx].append(b)
+					buckets[cidx].append(c)
+
+		job["part_tri_idx"] = t_end
+		if t_end >= total_tris:
+			job["stage"] = "attach"
+			job["attach_cell_idx"] = 0
+		return true
+
+	if stage == "attach":
+		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
+		var idx: int = int(job.get("attach_cell_idx", 0))
+		while idx < buckets.size() and buckets[idx].size() < 3:
+			idx += 1
+		if idx < buckets.size():
+			var sub_faces: PackedVector3Array = buckets[idx]
+			buckets[idx] = PackedVector3Array()
+			var body: StaticBody3D = job["body"] as StaticBody3D
+			var sidx: int = int(job.get("slice_index", 0))
+			var cs: CollisionShape3D = CollisionShape3D.new()
+			cs.name = "TerrainConcaveShape_%d" % sidx
+			var concave: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+			concave.backface_collision = false
+			concave.set_faces(sub_faces)
+			cs.shape = concave
+			body.add_child(cs)
+			body.set_meta("collision_kind", "concave")
+			job["slice_index"] = sidx + 1
+			idx += 1
+			while idx < buckets.size() and buckets[idx].size() < 3:
+				idx += 1
+			job["attach_cell_idx"] = idx
+			if idx >= buckets.size():
+				job["stage"] = "finalize"
+			return true
+		job["stage"] = "finalize"
+	return false
