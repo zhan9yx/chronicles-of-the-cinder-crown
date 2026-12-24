@@ -11,6 +11,7 @@ pub mod body_cage;
 pub mod clearance;
 pub mod diversity;
 pub mod fit;
+pub mod garment_fit;
 pub mod generator;
 pub mod hero_fit;
 pub mod identity_store;
@@ -19,6 +20,15 @@ pub mod migration;
 pub mod transactions;
 pub mod types;
 
+pub use garment_fit::{
+    evaluate_body_occlusion, evaluate_garment_fit, fit_garment, AnatomicalLandmarks,
+    BodyCage as GarmentBodyCage, BodyOcclusionReport, BoneCageSegment, BoneLocalTransform,
+    EquipmentLayer, EquippedLayerEnvelope, EquippedLayers, FitFailure, FittedGarment,
+    GarmentBonePart, GarmentFitStatus, GarmentFitVerdict, GarmentRigidity, GarmentSlot,
+    GarmentTemplate, GarmentVoxelSample, JointPoseKind, LayeredFitProof, Morphology,
+    OcclusionRejectionReason, ProtectedOrganKind, ProtectedOrganRegion, RawIntersectionDiagnostic,
+    RegionOcclusionProof, SpeciesCagePreset, SurfaceMaskClass, SurfaceRegionClassification,
+};
 pub use types::*;
 
 use std::collections::{BTreeMap, BTreeSet};

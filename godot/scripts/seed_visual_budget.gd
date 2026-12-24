@@ -33,46 +33,17 @@ const TARGET_FRAME_BUDGET_MS: float = 16.67
 const MIN_REAL_GPU_SAMPLES_FOR_60FPS_CLAIM: int = 30
 const MAX_RING_SAMPLES: int = 240
 
-const TARGET_HARDWARE_PLATFORMS: Array[String] = [
-	"nvidia_rtx_3060_1080p_high",
-	"apple_m5_pro_1080p_high",
-]
+const TARGET_HARDWARE_PLATFORMS: Array[String] = SeedQualityProfile.TARGET_HARDWARE_PLATFORMS
 
-const QUALITY_TIERS: Array[String] = [
-	"Low",
-	"Medium",
-	"High",
-	"Ultra",
-]
+const QUALITY_TIERS: Array[String] = SeedQualityProfile.QUALITY_TIERS
 
-const STAGE_ORDER: Array[String] = [
-	"base_geometry",
-	"shadows",
-	"lighting_ao_gi",
-	"water_reflections",
-	"sky_clouds_aerial",
-	"post_aa_ui",
-	"headroom",
-]
+const STAGE_ORDER: Array[String] = SeedQualityProfile.STAGE_ORDER
 
-## Authoritative 1080p High 16.67 ms GPU stage budget ledger (Astra Plan Section 10).
-const HIGH_STAGE_BUDGET_MS: Dictionary = {
-	"base_geometry": 4.5,
-	"shadows": 2.0,
-	"lighting_ao_gi": 2.5,
-	"water_reflections": 1.8,
-	"sky_clouds_aerial": 1.5,
-	"post_aa_ui": 1.2,
-	"headroom": 3.17,
-}
+## Authoritative 1080p High 16.67 ms GPU stage budget ledger (delegated to SeedQualityProfile).
+const HIGH_STAGE_BUDGET_MS: Dictionary = SeedQualityProfile.HIGH_STAGE_BUDGET_MS
 
 ## Authoritative CPU frame, terrain commit, and collision continuity targets.
-const CPU_BUDGET_TARGETS: Dictionary = {
-	"main_p95_ms": 8.0,
-	"terrain_commit_p95_ms": 2.0,
-	"single_commit_stall_ms_max": 8.0,
-	"collision_gap_frames_max": 0,
-}
+const CPU_BUDGET_TARGETS: Dictionary = SeedQualityProfile.CPU_BUDGET_TARGETS
 
 ## Structural, gameplay, and composition guarantees that MUST remain 100% invariant
 ## across Low / Medium / High / Ultra quality tiers and under every degradation step.
@@ -88,226 +59,9 @@ const COMPOSITION_INVARIANTS: Dictionary = {
 	"legacy_single_entity_340k_cap_removed": true,
 }
 
-## Authoritative Low / Medium / High / Ultra visual-only tier policies aligned with
-## Astra Plan Section 10, SeedLightingFrame, SeedWaterDomainRenderer, and SeedHabitatRenderer.
-const TIER_VISUAL_POLICIES: Dictionary = {
-	"Low": {
-		"quality_tier": "Low",
-		"tier_index": 0,
-		"near_terrain_voxel_m": 0.25,
-		"near_terrain_focus_voxel_m": 0.25,
-		"near_terrain_high_precision_radius_m": 48.0,
-		"ssao_mode": "simplified",
-		"ssao_enabled": false,
-		"ssil_mode": "off",
-		"ssil_enabled": false,
-		"sdfgi_mode": "off",
-		"sdfgi_enabled": false,
-		"reflection_mode": "sky_probe",
-		"planar_reflection_enabled": false,
-		"ssr_enabled": false,
-		"foliage_mode": "simplified_density",
-		"foliage_density_scale": 0.45,
-		"foliage_draw_distance_m": 220.0,
-		"district_cull_distance_m": 900.0,
-		"citadel_cull_distance_m": 2800.0,
-		"hlod_distances_m": [40.0, 110.0, 280.0],
-		"district_shadow_distance_m": 90.0,
-		"citadel_shadow_distance_m": 160.0,
-		"detail_trim_cull_distance_m": 140.0,
-		"arcade_trim_vis_end_m": 140.0,
-		"arcade_macro_vis_end_m": 450.0,
-		"plinth_vis_end_m": 180.0,
-		"plinth_shadow_distance_m": 75.0,
-		"prop_medium_vis_end_m": 120.0,
-		"prop_small_vis_end_m": 65.0,
-		"prop_shadow_distance_m": 60.0,
-		"citadel_far_lod_tier": 2,
-		"shadow_max_distance_m": 120.0,
-		"shadow_splits": 1,
-		"volumetric_fog_enabled": false,
-		"volumetric_fog_samples": 0,
-		"district_occluder_culling_enabled": true,
-		"internal_hidden_face_culling_enabled": true,
-		"shared_material_atlas_required": true,
-		"soft_draw_call_target": 550,
-		"soft_triangle_target": 700000,
-		"soft_visible_triangle_target": 2600000,
-		"soft_shadow_triangle_target": 1200000,
-		"soft_shadow_draw_call_target": 700,
-		"stage_budget_ms": {
-			"base_geometry": 3.2,
-			"shadows": 1.1,
-			"lighting_ao_gi": 1.3,
-			"water_reflections": 0.9,
-			"sky_clouds_aerial": 0.9,
-			"post_aa_ui": 0.8,
-			"headroom": 8.47,
-		},
-	},
-	"Medium": {
-		"quality_tier": "Medium",
-		"tier_index": 1,
-		"near_terrain_voxel_m": 0.25,
-		"near_terrain_focus_voxel_m": 0.125,
-		"near_terrain_high_precision_radius_m": 72.0,
-		"ssao_mode": "standard",
-		"ssao_enabled": true,
-		"ssil_mode": "optional",
-		"ssil_enabled": false,
-		"sdfgi_mode": "off",
-		"sdfgi_enabled": false,
-		"reflection_mode": "probe",
-		"planar_reflection_enabled": false,
-		"ssr_enabled": false,
-		"foliage_mode": "standard",
-		"foliage_density_scale": 0.72,
-		"foliage_draw_distance_m": 320.0,
-		"district_cull_distance_m": 1250.0,
-		"citadel_cull_distance_m": 2800.0,
-		"hlod_distances_m": [56.0, 160.0, 420.0],
-		"district_shadow_distance_m": 115.0,
-		"citadel_shadow_distance_m": 210.0,
-		"detail_trim_cull_distance_m": 180.0,
-		"arcade_trim_vis_end_m": 170.0,
-		"arcade_macro_vis_end_m": 650.0,
-		"plinth_vis_end_m": 260.0,
-		"plinth_shadow_distance_m": 100.0,
-		"prop_medium_vis_end_m": 155.0,
-		"prop_small_vis_end_m": 85.0,
-		"prop_shadow_distance_m": 85.0,
-		"citadel_far_lod_tier": 2,
-		"shadow_max_distance_m": 240.0,
-		"shadow_splits": 2,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 48,
-		"district_occluder_culling_enabled": true,
-		"internal_hidden_face_culling_enabled": true,
-		"shared_material_atlas_required": true,
-		"soft_draw_call_target": 950,
-		"soft_triangle_target": 1050000,
-		"soft_visible_triangle_target": 3600000,
-		"soft_shadow_triangle_target": 1800000,
-		"soft_shadow_draw_call_target": 950,
-		"stage_budget_ms": {
-			"base_geometry": 3.9,
-			"shadows": 1.6,
-			"lighting_ao_gi": 2.0,
-			"water_reflections": 1.3,
-			"sky_clouds_aerial": 1.2,
-			"post_aa_ui": 1.0,
-			"headroom": 5.67,
-		},
-	},
-	"High": {
-		"quality_tier": "High",
-		"tier_index": 2,
-		"near_terrain_voxel_m": 0.125,
-		"near_terrain_focus_voxel_m": 0.0625,
-		"near_terrain_high_precision_radius_m": 96.0,
-		"ssao_mode": "standard",
-		"ssao_enabled": true,
-		"ssil_mode": "on",
-		"ssil_enabled": true,
-		"sdfgi_mode": "measured_pending",
-		"sdfgi_enabled": false,
-		"reflection_mode": "local_realtime",
-		"planar_reflection_enabled": true,
-		"ssr_enabled": true,
-		"foliage_mode": "full_near",
-		"foliage_density_scale": 1.0,
-		"foliage_draw_distance_m": 460.0,
-		"district_cull_distance_m": 1800.0,
-		"citadel_cull_distance_m": 2800.0,
-		"hlod_distances_m": [72.0, 220.0, 650.0],
-		"district_shadow_distance_m": 140.0,
-		"citadel_shadow_distance_m": 260.0,
-		"detail_trim_cull_distance_m": 220.0,
-		"arcade_trim_vis_end_m": 200.0,
-		"arcade_macro_vis_end_m": 900.0,
-		"plinth_vis_end_m": 380.0,
-		"plinth_shadow_distance_m": 130.0,
-		"prop_medium_vis_end_m": 190.0,
-		"prop_small_vis_end_m": 100.0,
-		"prop_shadow_distance_m": 110.0,
-		"citadel_far_lod_tier": 2,
-		"shadow_max_distance_m": 420.0,
-		"shadow_splits": 4,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 64,
-		"district_occluder_culling_enabled": true,
-		"internal_hidden_face_culling_enabled": true,
-		"shared_material_atlas_required": true,
-		"soft_draw_call_target": 1500,
-		"soft_triangle_target": 1500000,
-		"soft_visible_triangle_target": 5000000,
-		"soft_shadow_triangle_target": 2500000,
-		"soft_shadow_draw_call_target": 1200,
-		"stage_budget_ms": {
-			"base_geometry": 4.5,
-			"shadows": 2.0,
-			"lighting_ao_gi": 2.5,
-			"water_reflections": 1.8,
-			"sky_clouds_aerial": 1.5,
-			"post_aa_ui": 1.2,
-			"headroom": 3.17,
-		},
-	},
-	"Ultra": {
-		"quality_tier": "Ultra",
-		"tier_index": 3,
-		"near_terrain_voxel_m": 0.0625,
-		"near_terrain_focus_voxel_m": 0.0625,
-		"near_terrain_high_precision_radius_m": 160.0,
-		"ssao_mode": "high",
-		"ssao_enabled": true,
-		"ssil_mode": "on",
-		"ssil_enabled": true,
-		"sdfgi_mode": "on",
-		"sdfgi_enabled": true,
-		"reflection_mode": "high_quality",
-		"planar_reflection_enabled": true,
-		"ssr_enabled": true,
-		"foliage_mode": "extended_distance",
-		"foliage_density_scale": 1.25,
-		"foliage_draw_distance_m": 640.0,
-		"district_cull_distance_m": 2600.0,
-		"citadel_cull_distance_m": 3200.0,
-		"hlod_distances_m": [110.0, 320.0, 1100.0],
-		"district_shadow_distance_m": 190.0,
-		"citadel_shadow_distance_m": 360.0,
-		"detail_trim_cull_distance_m": 320.0,
-		"arcade_trim_vis_end_m": 260.0,
-		"arcade_macro_vis_end_m": 1400.0,
-		"plinth_vis_end_m": 600.0,
-		"plinth_shadow_distance_m": 180.0,
-		"prop_medium_vis_end_m": 240.0,
-		"prop_small_vis_end_m": 130.0,
-		"prop_shadow_distance_m": 150.0,
-		"citadel_far_lod_tier": 1,
-		"shadow_max_distance_m": 600.0,
-		"shadow_splits": 4,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 96,
-		"district_occluder_culling_enabled": true,
-		"internal_hidden_face_culling_enabled": true,
-		"shared_material_atlas_required": true,
-		"soft_draw_call_target": 2600,
-		"soft_triangle_target": 2600000,
-		"soft_visible_triangle_target": 7500000,
-		"soft_shadow_triangle_target": 4200000,
-		"soft_shadow_draw_call_target": 1700,
-		"stage_budget_ms": {
-			"base_geometry": 4.5,
-			"shadows": 2.0,
-			"lighting_ao_gi": 2.5,
-			"water_reflections": 1.8,
-			"sky_clouds_aerial": 1.5,
-			"post_aa_ui": 1.2,
-			"headroom": 3.17,
-		},
-	},
-}
+## Single authoritative Low / Medium / High / Ultra visual-only tier policies.
+## Reads directly from `SeedQualityProfile.TIER_PROFILES` (zero duplicated tables).
+const TIER_VISUAL_POLICIES: Dictionary = SeedQualityProfile.TIER_PROFILES
 
 ## Visual-only degradation ladder: NEVER alters foundations, bearings, building placement,
 ## walkability, collision shapes, or city composition.
@@ -368,18 +122,7 @@ var _last_shadow_draw_calls: int = 0
 # ============================================================================
 
 static func normalize_quality_tier(raw_tier: String) -> String:
-	var clean: String = raw_tier.strip_edges().to_lower()
-	match clean:
-		"low":
-			return "Low"
-		"med", "medium":
-			return "Medium"
-		"high":
-			return "High"
-		"ultra":
-			return "Ultra"
-		_:
-			return TARGET_TIER
+	return SeedQualityProfile.normalize_quality_tier(raw_tier)
 
 
 static func get_high_stage_budget_ledger() -> Dictionary:
@@ -397,9 +140,8 @@ static func get_cpu_budget_targets() -> Dictionary:
 	return CPU_BUDGET_TARGETS.duplicate(true)
 
 
-static func get_tier_visual_policy(tier: String) -> Dictionary:
-	var norm: String = normalize_quality_tier(tier)
-	var pol: Dictionary = (TIER_VISUAL_POLICIES[norm] as Dictionary).duplicate(true)
+static func get_tier_visual_policy(tier: String, options: Dictionary = {}) -> Dictionary:
+	var pol: Dictionary = SeedQualityProfile.get_profile(tier, options)
 	pol["invariants"] = COMPOSITION_INVARIANTS.duplicate(true)
 	pol["cpu_targets"] = CPU_BUDGET_TARGETS.duplicate(true)
 	pol["target_frame_budget_ms"] = TARGET_FRAME_BUDGET_MS

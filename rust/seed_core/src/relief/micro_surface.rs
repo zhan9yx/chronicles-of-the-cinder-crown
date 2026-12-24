@@ -2,21 +2,32 @@
 //! An owned half-open 160 x 160 tile has one extra sample on *each* side.
 //! Meshers can use the higher cell's side face at a step without querying
 //! another tile or synthesizing a skirt. X varies fastest in every raster.
+//!
+//! M1-04 elevation authority split:
+//! - `structural_delta_mm` carries real structural geometry (100-150 mm curbs,
+//!   -50..-100 mm gutters, -25..-75 mm wheel ruts, 50-150 mm shoulders, 50 mm natural
+//!   terraces) and feeds [`SurfaceCell::structural_height_q`] and collision spans.
+//! - `cosmetic_delta_mm` carries bounded micro-detail (`±12 mm <= V07_WALKABLE_VISUAL_ERROR_MAX_Q`)
+//!   for fine stone wear/bevels without polluting walkable collision.
+
+use serde::Serialize;
 
 use super::road_detail::{noise, DetailedRoad};
 use super::stamp_blend::StampPlacement;
+use super::street_section::{road_sample_flags, SurfaceZone, MAX_COSMETIC_DETAIL_MM};
 use super::surface::{default_surface_sample, encode_surface, PackedSurfaceChannels};
 use super::{
     PointQ, ReliefMaterialId as Mat, SiteError, SiteSample, SiteSurface, SpanFlags, SurfaceClass,
     SurfaceHit, SurfaceLayer, Q, Q_PER_MM, V07_WALKABLE_VISUAL_ERROR_MAX_Q,
 };
-use serde::Serialize;
 
 pub const MICRO_STEP_Q: Q = Q(50 * Q_PER_MM);
 pub const PATCH_SIDE: i64 = 160;
 pub const PATCH_STRIDE: usize = PATCH_SIDE as usize + 2;
 pub const PATCH_SIZE_Q: Q = Q(PATCH_SIDE * MICRO_STEP_Q.0);
 pub const MAX_DELTA_MM: i16 = 300;
+/// Maximum bounded cosmetic micro-detail in mm (`12 mm < 16 mm = V07_WALKABLE_VISUAL_ERROR_MAX_Q`).
+pub const MAX_COSMETIC_DELTA_MM: i16 = MAX_COSMETIC_DETAIL_MM;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceMasks {
@@ -28,7 +39,7 @@ pub struct SurfaceMasks {
 }
 
 impl SurfaceMasks {
-    fn locked(self) -> bool {
+    pub fn locked(self) -> bool {
         self.doorway || self.bridge || self.water || self.stairs || self.protected
     }
 }
@@ -97,8 +108,16 @@ fn paving(mat: Mat) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SurfaceCell {
     pub base_y_q: Q,
+    /// Combined total height delta in mm (`structural_delta_mm + cosmetic_delta_mm`, clamped).
     pub height_delta_mm: i16,
+    /// Authoritative structural elevation delta in mm (curbs, gutters, ruts, sidewalks, terraces).
+    /// Enters [`Self::structural_height_q`] and collision spans.
+    pub structural_delta_mm: i16,
+    /// Bounded cosmetic micro-detail in mm (`±MAX_COSMETIC_DELTA_MM`). Never enters collision.
+    pub cosmetic_delta_mm: i16,
     pub material: Mat,
+    /// Frozen semantic surface zone (`0..=14`).
+    pub zone: SurfaceZone,
     /// Winner's stamp weight or road influence, 0..=255.
     pub coverage: u8,
     pub flags: u8,
@@ -110,11 +129,39 @@ impl SurfaceCell {
     pub const STAMP: u8 = 4;
     pub const PAVED: u8 = 8;
     pub const NO_GRASS: u8 = 16;
+    /// Drainage gutter covered by a walkable bridge grate.
+    pub const GUTTER_GRATE: u8 = 32;
+    /// Raised curb step-up lip (`+100..+150 mm`).
+    pub const CURB_STEP: u8 = 64;
+    /// Lies on a `SurfaceZone` transition seam (vertex split hint for M1-05).
+    pub const ZONE_SEAM: u8 = 128;
 
-    /// Physical top for both the stepped collider and its matching mesh.
+    /// Combined physical/visual top (`base_y_q + height_delta_mm`).
     pub fn height_q(self) -> Q {
         self.base_y_q
             .saturating_add(Q(i64::from(self.height_delta_mm) * Q_PER_MM))
+    }
+
+    /// Authoritative structural elevation for collision, character foot support, and navigation.
+    /// Preserves real 100-150 mm curbs, -50..-100 mm gutters, and -25..-75 mm ruts without squashing.
+    pub fn structural_height_q(self) -> Q {
+        self.base_y_q
+            .saturating_add(Q(i64::from(self.structural_delta_mm) * Q_PER_MM))
+    }
+
+    /// Bounded cosmetic micro-detail offset in `Q` (clamped within `±MAX_COSMETIC_DELTA_MM`).
+    pub fn cosmetic_offset_q(self) -> Q {
+        let clamped = self
+            .cosmetic_delta_mm
+            .clamp(-MAX_COSMETIC_DELTA_MM, MAX_COSMETIC_DELTA_MM);
+        Q(i64::from(clamped) * Q_PER_MM)
+    }
+
+    /// Full render elevation (`structural_height_q() + cosmetic_offset_q()`), for M1-05 meshes
+    /// paired with authoritative structural collision.
+    pub fn render_height_q(self) -> Q {
+        self.structural_height_q()
+            .saturating_add(self.cosmetic_offset_q())
     }
 
     /// For legacy meshes whose collider still follows the v0.7 grading plan.
@@ -154,7 +201,10 @@ impl SurfaceField<'_> {
         let mut cell = SurfaceCell {
             base_y_q: base.y_q,
             height_delta_mm: 0,
+            structural_delta_mm: 0,
+            cosmetic_delta_mm: 0,
             material: base.material,
+            zone: SurfaceZone::Natural,
             coverage: 0,
             flags: if paving(base.material) {
                 SurfaceCell::PAVED
@@ -185,6 +235,15 @@ impl SurfaceField<'_> {
                     | Mat::AIR
             )
         {
+            cell.zone = if base.masks.bridge {
+                SurfaceZone::Bridge
+            } else if base.masks.stairs {
+                SurfaceZone::Stairs
+            } else if let Some(r) = road {
+                r.zone
+            } else {
+                SurfaceZone::Natural
+            };
             cell.flags |= SurfaceCell::PROTECTED | SurfaceCell::NO_GRASS;
             return cell;
         }
@@ -199,11 +258,24 @@ impl SurfaceField<'_> {
             // shoulder is applied, so weight -> 0 recovers exactly this top.
             (relief / 50.).round() * 50.
         };
-        let mut delta = natural;
+        let mut structural = natural;
+        let mut cosmetic = 0.0_f64;
+
         if let Some(r) = road {
             cell.flags |= SurfaceCell::ROAD;
+            cell.zone = r.zone;
             cell.coverage = (255. * r.weight).round() as u8;
-            delta = (1. - r.weight) * natural + r.delta_mm;
+            structural = (1. - r.weight) * natural + r.structural_delta_mm;
+            cosmetic = r.weight * r.cosmetic_delta_mm;
+            if r.sample_flags & road_sample_flags::GUTTER_GRATE != 0 {
+                cell.flags |= SurfaceCell::GUTTER_GRATE;
+            }
+            if r.sample_flags & road_sample_flags::CURB_EDGE != 0 {
+                cell.flags |= SurfaceCell::CURB_STEP;
+            }
+            if r.sample_flags & road_sample_flags::ZONE_BOUNDARY != 0 {
+                cell.flags |= SurfaceCell::ZONE_SEAM;
+            }
             // Grading uses COBBLE as a generic roadbed. Explicitly laid tile
             // and dressed ashlar must survive even a trail crossing them.
             if r.weight >= 0.5 && !matches!(base.material, Mat::TILE | Mat::ASHLAR) {
@@ -222,7 +294,7 @@ impl SurfaceField<'_> {
         {
             cell.flags |= SurfaceCell::STAMP;
             cell.coverage = hit.weight;
-            delta += f64::from(hit.delta_mm.clamp(-MAX_DELTA_MM, MAX_DELTA_MM))
+            structural += f64::from(hit.delta_mm.clamp(-MAX_DELTA_MM, MAX_DELTA_MM))
                 * f64::from(hit.weight)
                 / 255.;
             if hit.weight >= 128 && (cell.flags & SurfaceCell::PAVED == 0 || paving(hit.material)) {
@@ -233,19 +305,31 @@ impl SurfaceField<'_> {
             cell.flags |= SurfaceCell::PAVED;
         }
         if cell.flags & SurfaceCell::PAVED != 0
+            || cell.zone.is_hardscape()
             || !matches!(
                 cell.material,
                 Mat::GRASS_MEADOW | Mat::FOREST_DUFF | Mat::SOIL | Mat::FOLIAGE
             )
-            || (road.is_some_and(|r| r.weight == 1.) && cell.material != Mat::GRASS_MEADOW)
+            || (road.is_some_and(|r| r.weight == 1.)
+                && cell.material != Mat::GRASS_MEADOW
+                && cell.zone != SurfaceZone::Greenbelt)
         {
             cell.flags |= SurfaceCell::NO_GRASS;
         }
-        // Loam has already been stepped to 50 mm. Keep the finer cobble
-        // and rut offsets at 5 mm without quantizing away a graded slope.
-        cell.height_delta_mm = ((delta / 5.).round() * 5.)
-            .clamp(-f64::from(MAX_DELTA_MM), f64::from(MAX_DELTA_MM))
-            as i16;
+
+        let structural_mm = structural
+            .round()
+            .clamp(-f64::from(MAX_DELTA_MM), f64::from(MAX_DELTA_MM)) as i16;
+        let cosmetic_mm = cosmetic.round().clamp(
+            -f64::from(MAX_COSMETIC_DELTA_MM),
+            f64::from(MAX_COSMETIC_DELTA_MM),
+        ) as i16;
+        let combined_mm = (i32::from(structural_mm) + i32::from(cosmetic_mm))
+            .clamp(-i32::from(MAX_DELTA_MM), i32::from(MAX_DELTA_MM)) as i16;
+
+        cell.structural_delta_mm = structural_mm;
+        cell.cosmetic_delta_mm = cosmetic_mm;
+        cell.height_delta_mm = combined_mm;
         cell
     }
 }
@@ -257,7 +341,10 @@ pub struct SurfacePatch {
     pub pitch_mm: u16,
     pub base_y_q: Vec<Q>,
     pub height_delta_mm: Vec<i16>,
+    pub structural_delta_mm: Vec<i16>,
+    pub cosmetic_delta_mm: Vec<i16>,
     pub material_ids: Vec<u16>,
+    pub zones: Vec<u8>,
     pub coverage: Vec<u8>,
     pub flags: Vec<u8>,
 }
@@ -309,7 +396,10 @@ impl SurfacePatch {
             pitch_mm: (MICRO_STEP_Q.0 / Q_PER_MM) as u16,
             base_y_q: Vec::with_capacity(n),
             height_delta_mm: Vec::with_capacity(n),
+            structural_delta_mm: Vec::with_capacity(n),
+            cosmetic_delta_mm: Vec::with_capacity(n),
             material_ids: Vec::with_capacity(n),
+            zones: Vec::with_capacity(n),
             coverage: Vec::with_capacity(n),
             flags: Vec::with_capacity(n),
         };
@@ -320,7 +410,10 @@ impl SurfacePatch {
                 let c = field.sample(p, sample(p)?);
                 out.base_y_q.push(c.base_y_q);
                 out.height_delta_mm.push(c.height_delta_mm);
+                out.structural_delta_mm.push(c.structural_delta_mm);
+                out.cosmetic_delta_mm.push(c.cosmetic_delta_mm);
                 out.material_ids.push(c.material.raw());
+                out.zones.push(c.zone.as_u8());
                 out.coverage.push(c.coverage);
                 out.flags.push(c.flags);
             }
@@ -337,7 +430,10 @@ impl SurfacePatch {
         Some(SurfaceCell {
             base_y_q: *self.base_y_q.get(i)?,
             height_delta_mm: *self.height_delta_mm.get(i)?,
+            structural_delta_mm: *self.structural_delta_mm.get(i)?,
+            cosmetic_delta_mm: *self.cosmetic_delta_mm.get(i)?,
             material: Mat(*self.material_ids.get(i)?),
+            zone: SurfaceZone::from_u8(*self.zones.get(i)?).unwrap_or(SurfaceZone::Natural),
             coverage: *self.coverage.get(i)?,
             flags: *self.flags.get(i)?,
         })

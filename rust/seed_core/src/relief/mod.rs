@@ -21,6 +21,8 @@ pub mod road_detail;
 pub mod site_contract;
 pub mod stamp_blend;
 pub mod stitch;
+pub mod street_collision;
+pub mod street_section;
 pub mod streets;
 pub mod surface;
 pub mod surface_patch_render;
@@ -29,6 +31,7 @@ pub mod watershed;
 
 pub use composition_spec::*;
 pub use site_contract::*;
+pub use street_section::{RoadSurfaceField, RoadSurfaceSample, SurfaceZone, sample_road_surface};
 pub use types::*;
 
 /// Deterministic multi-span test fixtures (`SurfaceQuery`, `ColumnTile`, `MacroField`,

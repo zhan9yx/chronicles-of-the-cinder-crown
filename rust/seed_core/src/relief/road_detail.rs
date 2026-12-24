@@ -1,12 +1,21 @@
-//! Physical road detail in centreline coordinates. The grading solver owns the
-//! underlying elevation. These offsets are relative to it, even on a slope.
+//! Physical road detail in continuous centreline `(s_mm, d_mm)` coordinates.
+//!
+//! The grading solver owns the underlying elevation. Cross-section structural offsets
+//! (parabolic crown, gutters, curbs, sidewalks, wheel ruts, shoulder banks) are evaluated
+//! relative to it by [`super::street_section`], with zero per-stone 50/50 coin-flip camo hashes.
+
+use serde::{Deserialize, Serialize};
 
 use super::columns::{quintic_smoothstep, RoadSection};
 use super::habitat::{hash_cell, u64_to_unit_f64};
-use super::{PointQ, ReliefMaterialId as Mat, SiteError, StreetKind};
-use serde::{Deserialize, Serialize};
+use super::micro_surface::MAX_DELTA_MM;
+use super::street_section::{
+    evaluate_cross_section, RoadSurfaceSample, StreetCrossSectionProfile, SurfaceZone,
+    MAX_COSMETIC_DETAIL_MM,
+};
+use super::{PointQ, ReliefMaterialId as Mat, SiteError, StreetKind, Q};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RoadGrade {
     Ceremonial,
@@ -17,31 +26,17 @@ pub enum RoadGrade {
     Trail,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Profile {
-    paving: f64,
-    rut_mm: f64,
-    sigma_m: f64,
-    shoulder_mm: f64,
-    erosion_m: f64,
-}
-
 impl RoadGrade {
-    fn profile(self) -> Profile {
-        let (paving, rut_mm, sigma_m, shoulder_mm, erosion_m) = match self {
-            Self::Ceremonial => (0.98, 3., 0.08, 50., 0.02),
-            Self::Commercial => (0.88, 22., 0.10, 85., 0.08),
-            Self::Residential => (0.63, 38., 0.11, 140., 0.16),
-            Self::Post => (0.48, 72., 0.13, 210., 0.25),
-            Self::Rural => (0.28, 80., 0.16, 260., 0.32),
-            Self::Trail => (0.06, 12., 0.09, 300., 0.40),
-        };
-        Profile {
-            paving,
-            rut_mm,
-            sigma_m,
-            shoulder_mm,
-            erosion_m,
+    /// Numeric grade ID for vertex ABI packing (`CUSTOM2.w`).
+    #[inline]
+    pub const fn as_u8(self) -> u8 {
+        match self {
+            Self::Ceremonial => 0,
+            Self::Commercial => 1,
+            Self::Residential => 2,
+            Self::Post => 3,
+            Self::Rural => 4,
+            Self::Trail => 5,
         }
     }
 }
@@ -65,37 +60,104 @@ pub(super) fn noise(seed: u64, x: f64, z: f64) -> f64 {
 #[derive(Debug, Clone)]
 struct Segment {
     start: [f64; 2],
+    end: [f64; 2],
     axis: [f64; 2],
     length: f64,
     station: f64,
+    start_y_q: Q,
+    end_y_q: Q,
 }
 
-/// Precompute tangent and chainage once per segment, never per sample.
+/// Continuous projection of a world XZ point onto a polyline road centerline.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PolylineProjection {
+    /// Cumulative arc length from start of centerline in meters.
+    pub s_m: f64,
+    /// Signed transverse offset from centerline in meters (`+` right/starboard, `-` left/port).
+    pub d_m: f64,
+    /// Linearly interpolated graded centerline elevation in fixed-point `Q`.
+    pub base_height_q: Q,
+    /// Closest centerline segment index.
+    pub segment_index: usize,
+}
+
+/// Precompute tangent, elevation interpolation, and chainage once per segment, never per sample.
 #[derive(Debug, Clone)]
 pub struct DetailedRoad {
     segments: Vec<Segment>,
+    total_length_m: f64,
     owner: u64,
-    half_width: f64,
-    shoulder: f64,
-    grade: RoadGrade,
+    profile: StreetCrossSectionProfile,
+    kind: StreetKind,
     traffic: f64,
     protected: bool,
     layer: i8,
+    explicit_crossings: Vec<(f64, f64)>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RoadDetail {
     pub weight: f64,
-    pub delta_mm: f64,
+    pub structural_delta_mm: f64,
+    pub cosmetic_delta_mm: f64,
     pub material: Mat,
+    pub zone: SurfaceZone,
+    pub kit_primary: u16,
+    pub kit_secondary: u16,
+    pub blend: u8,
+    pub sample_flags: u16,
     pub protected: bool,
     pub grade: RoadGrade,
     pub owner: u64,
+    pub s_mm: i64,
+    pub d_mm: i32,
+    pub base_height_q: Q,
+}
+
+impl RoadDetail {
+    pub(super) fn into_surface_sample(self) -> RoadSurfaceSample {
+        let structural_delta_mm = self
+            .structural_delta_mm
+            .round()
+            .clamp(-f64::from(MAX_DELTA_MM), f64::from(MAX_DELTA_MM))
+            as i16;
+        let cosmetic_delta_mm = self.cosmetic_delta_mm.round().clamp(
+            -f64::from(MAX_COSMETIC_DETAIL_MM),
+            f64::from(MAX_COSMETIC_DETAIL_MM),
+        ) as i16;
+        let relief_mm = (i32::from(structural_delta_mm) + i32::from(cosmetic_delta_mm))
+            .clamp(-i32::from(MAX_DELTA_MM), i32::from(MAX_DELTA_MM))
+            as i16;
+        RoadSurfaceSample {
+            s_mm: self.s_mm,
+            d_mm: self.d_mm,
+            zone: self.zone,
+            grade: self.grade,
+            base_height_q: self.base_height_q,
+            structural_delta_mm,
+            cosmetic_delta_mm,
+            relief_mm,
+            kit_primary: self.kit_primary,
+            kit_secondary: self.kit_secondary,
+            blend: self.blend,
+            flags: self.sample_flags,
+        }
+    }
 }
 
 impl DetailedRoad {
     /// Traffic is a normalized byte, from unused to heavily travelled.
     pub fn new(section: &RoadSection, grade: RoadGrade, traffic: u8) -> Result<Self, SiteError> {
+        let profile = StreetCrossSectionProfile::from_section(section, grade);
+        Self::with_profile(section, profile, traffic)
+    }
+
+    /// Construct a `DetailedRoad` with an explicit architectural [`StreetCrossSectionProfile`].
+    pub fn with_profile(
+        section: &RoadSection,
+        profile: StreetCrossSectionProfile,
+        traffic: u8,
+    ) -> Result<Self, SiteError> {
         section.validate()?;
         let mut station = 0.;
         let mut segments = Vec::with_capacity(section.centerline.len() - 1);
@@ -112,22 +174,146 @@ impl DetailedRoad {
             }
             segments.push(Segment {
                 start,
+                end,
                 axis: [dx / length, dz / length],
                 length,
                 station,
+                start_y_q: pair[0].y_q,
+                end_y_q: pair[1].y_q,
             });
             station += length;
         }
         Ok(Self {
             segments,
+            total_length_m: station,
             owner: section.effective_owner_id(),
-            half_width: section.width_q.to_meters() * 0.5,
-            shoulder: section.transition_width_q.to_meters().min(2.),
-            grade,
+            profile,
+            kind: section.kind,
             traffic: f64::from(traffic) / 255.,
             protected: section.is_elevated_deck() || section.kind == StreetKind::StairStreet,
             layer: section.layer,
+            explicit_crossings: Vec::new(),
         })
+    }
+
+    /// Attach explicit pedestrian crossing station intervals `(s_start_m, s_end_m)`.
+    pub fn with_crossings(mut self, crossings: Vec<(f64, f64)>) -> Self {
+        self.explicit_crossings = crossings;
+        self
+    }
+
+    #[inline]
+    pub fn profile(&self) -> &StreetCrossSectionProfile {
+        &self.profile
+    }
+
+    #[inline]
+    pub fn grade(&self) -> RoadGrade {
+        self.profile.grade
+    }
+
+    #[inline]
+    pub fn layer(&self) -> i8 {
+        self.layer
+    }
+
+    #[inline]
+    pub fn owner(&self) -> u64 {
+        self.owner
+    }
+
+    #[inline]
+    pub fn total_half_width_m(&self) -> f64 {
+        self.profile.total_half_width_m()
+    }
+
+    #[inline]
+    pub fn total_length_m(&self) -> f64 {
+        self.total_length_m
+    }
+
+    /// Project a world point onto this road's polyline with mitered vertex sign continuity.
+    pub fn project_xz(&self, p: PointQ) -> Option<PolylineProjection> {
+        if self.segments.is_empty() {
+            return None;
+        }
+        let [x, z] = p.to_meters();
+        let mut best_dist = f64::INFINITY;
+        let mut best_idx = 0usize;
+        let mut best_along = 0.0_f64;
+
+        for (idx, segment) in self.segments.iter().enumerate() {
+            let [tx, tz] = segment.axis;
+            let (dx, dz) = (x - segment.start[0], z - segment.start[1]);
+            let along = (tx * dx + tz * dz).clamp(0.0, segment.length);
+            let r = (dx - along * tx).hypot(dz - along * tz);
+            if r < best_dist {
+                best_dist = r;
+                best_idx = idx;
+                best_along = along;
+            }
+        }
+
+        let seg = &self.segments[best_idx];
+        let s_m = seg.station + best_along;
+
+        // Compute consistent signed transverse distance across shared polyline bends using
+        // the miter/bisector tangent whenever the projection lands on an interior vertex.
+        let cross = if best_along <= 1e-6 && best_idx > 0 {
+            let prev = &self.segments[best_idx - 1];
+            let bx = prev.axis[0] + seg.axis[0];
+            let bz = prev.axis[1] + seg.axis[1];
+            let blen = bx.hypot(bz);
+            let [tx, tz] = if blen > 1e-9 {
+                [bx / blen, bz / blen]
+            } else {
+                seg.axis
+            };
+            tx * (z - seg.start[1]) - tz * (x - seg.start[0])
+        } else if (seg.length - best_along) <= 1e-6 && best_idx + 1 < self.segments.len() {
+            let next = &self.segments[best_idx + 1];
+            let bx = seg.axis[0] + next.axis[0];
+            let bz = seg.axis[1] + next.axis[1];
+            let blen = bx.hypot(bz);
+            let [tx, tz] = if blen > 1e-9 {
+                [bx / blen, bz / blen]
+            } else {
+                seg.axis
+            };
+            tx * (z - seg.end[1]) - tz * (x - seg.end[0])
+        } else {
+            let [tx, tz] = seg.axis;
+            tx * (z - seg.start[1]) - tz * (x - seg.start[0])
+        };
+
+        let d_m = if best_dist <= 1e-12 {
+            0.0
+        } else {
+            best_dist.copysign(cross)
+        };
+
+        let frac = (best_along / seg.length).clamp(0.0, 1.0);
+        let dy_q = (seg.end_y_q.0 - seg.start_y_q.0) as f64;
+        let base_height_q = Q(seg.start_y_q.0 + (dy_q * frac).round() as i64);
+
+        Some(PolylineProjection {
+            s_m,
+            d_m,
+            base_height_q,
+            segment_index: best_idx,
+        })
+    }
+
+    /// Sample the full [`RoadSurfaceSample`] contract directly on this road.
+    pub fn sample_surface(
+        &self,
+        seed: u64,
+        p: PointQ,
+        layer: i8,
+        moisture: u8,
+    ) -> Option<RoadSurfaceSample> {
+        self.sample(seed, p, layer, moisture)
+            .map(RoadDetail::into_surface_sample)
     }
 
     pub(super) fn sample(
@@ -140,99 +326,42 @@ impl DetailedRoad {
         if layer != self.layer {
             return None;
         }
-        let [x, z] = p.to_meters();
-        let profile = self.grade.profile();
-        let mut distance = f64::INFINITY;
-        let mut s = 0.;
-        let mut d = 0.;
-        for segment in &self.segments {
-            let [tx, tz] = segment.axis;
-            let (dx, dz) = (x - segment.start[0], z - segment.start[1]);
-            let along = (tx * dx + tz * dz).clamp(0., segment.length);
-            let r = (dx - along * tx).hypot(dz - along * tz);
-            if r < distance {
-                distance = r;
-                s = segment.station + along;
-                d = r.copysign(tx * dz - tz * dx);
-            }
-        }
-        if distance > self.half_width + self.shoulder + profile.erosion_m {
+        let proj = self.project_xz(p)?;
+        if proj.d_m.abs() > self.profile.total_half_width_m() {
             return None;
-        }
-        if self.protected {
-            return (distance <= self.half_width).then_some(RoadDetail {
-                protected: true,
-                delta_mm: 0.,
-                material: Mat::COBBLE,
-                weight: 1.,
-                grade: self.grade,
-                owner: self.owner,
-            });
         }
         let key = seed ^ self.owner;
-        let edge = self.half_width
-            + profile.erosion_m.min(self.half_width * 0.3) * noise(key, s * 0.7, d.signum());
-        let excursion = distance - edge;
-        if excursion > 0. && excursion >= self.shoulder {
-            return None;
-        }
-        let (weight, delta_mm, material) = if excursion > 0. {
-            let t = excursion / self.shoulder;
-            let w = 1. - quintic_smoothstep(t);
-            let rise =
-                (0.55 + 0.32 * noise(key ^ 1, s * 0.82, d) + 0.13 * noise(key ^ 2, s * 4., d * 4.))
-                    * profile.shoulder_mm;
-            let mat = if noise(key ^ 3, s * 3., d * 4.) > 0.28 {
-                Mat::SCREE
-            } else {
-                Mat::SOIL
-            };
-            (w, 4. * t * (1. - t) * rise, mat)
-        } else {
-            // Pair of Gaussian wheel troughs. Wheel spacing narrows on a path.
-            let b = 0.70_f64.min(self.half_width * 0.53);
-            let sigma = profile.sigma_m.min(b * 0.5);
-            let track = |offset: f64| (-0.5 * ((d - offset) / sigma).powi(2)).exp();
-            let amplitude = profile.rut_mm
-                * self.traffic
-                * (0.65 + 0.35 * f64::from(moisture) / 255.)
-                * (0.85 + 0.15 * noise(key ^ 4, s * 0.5, 0.));
-            let ruts = -amplitude * (track(b) + track(-b)).min(1.);
-            // Stagger courses in road space, so erosion removes whole stones,
-            // not isolated 5 cm pixels or a world-axis-aligned checkerboard.
-            let row = (d / 0.25).floor() as i64;
-            let col = (s / 0.45 + 0.5 * (row & 1) as f64).floor() as i64;
-            let intact = u64_to_unit_f64(hash_cell(key, 5, col, row, 0)) < profile.paving;
-            let stone = if self.grade == RoadGrade::Ceremonial {
-                Mat::ASHLAR
-            } else {
-                Mat::COBBLE
-            };
-            let material = if intact {
-                stone
-            } else if self.grade >= RoadGrade::Rural && d.abs() < 0.23 * b {
-                Mat::GRASS_MEADOW
-            } else if noise(key ^ 6, s * 3., d * 4.) > 0.45 {
-                Mat::SCREE
-            } else if self.grade == RoadGrade::Trail {
-                Mat::FOREST_DUFF
-            } else {
-                Mat::SOIL
-            };
-            let wear = if intact {
-                -5. * u64_to_unit_f64(hash_cell(key, 7, col, row, 0))
-            } else {
-                -8. + 12. * noise(key ^ 8, s * 2., d * 3.)
-            };
-            (1., ruts + wear, material)
-        };
+        let eval = evaluate_cross_section(
+            &self.profile,
+            self.kind,
+            self.protected,
+            self.traffic,
+            moisture,
+            key,
+            proj.s_m,
+            proj.d_m,
+            &self.explicit_crossings,
+        )?;
+        let s_mm = (proj.s_m * 1000.0).round() as i64;
+        let d_mm = (proj.d_m * 1000.0)
+            .round()
+            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
         Some(RoadDetail {
-            weight,
-            delta_mm,
-            material,
-            protected: false,
-            grade: self.grade,
+            weight: eval.weight,
+            structural_delta_mm: eval.structural_delta_mm,
+            cosmetic_delta_mm: eval.cosmetic_delta_mm,
+            material: eval.material,
+            zone: eval.zone,
+            kit_primary: eval.kit_primary,
+            kit_secondary: eval.kit_secondary,
+            blend: eval.blend,
+            sample_flags: eval.flags,
+            protected: eval.protected,
+            grade: self.profile.grade,
             owner: self.owner,
+            s_mm,
+            d_mm,
+            base_height_q: proj.base_height_q,
         })
     }
 }

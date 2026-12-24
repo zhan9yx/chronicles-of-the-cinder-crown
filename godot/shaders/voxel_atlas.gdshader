@@ -2,8 +2,9 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
 #include "res://shaders/seed_regional_material.gdshaderinc"
+#include "res://shaders/seed_voxel_response.gdshaderinc"
 
-// WP-060-G + Blueprint 1.3 Multi-Page Voxel Atlas Shader - Pure Forward+ Opaque Pass
+// WP-060-G + M1-08 + Blueprint 1.3 Multi-Page Voxel Atlas Shader - Pure Forward+ Opaque Pass
 // (ZERO ALPHA assignment in this opaque shader so Forward+ Depth Pre-Pass, SSAO,
 // SDFGI, and crisp opaque shadow maps stay active on all solid/emissive voxel geometry.
 // Translucent & alpha-cutout buckets use dedicated shader passes derived from this contract.)
@@ -43,6 +44,12 @@ uniform float ao_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float emissive_strength : hint_range(0.0, 8.0) = 2.0;
 uniform float wetness_factor : hint_range(0.0, 1.0) = 0.0;
 instance uniform float instance_wetness : hint_range(0.0, 1.0) = 0.0;
+// Dynamic weather/combat/exposure/RTX quality channels (default off = strict zero-cost no-op).
+uniform float snow_cover_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float char_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float heat_glow_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float exposure_factor : hint_range(0.05, 3.0) = 1.0;
+uniform int quality_tier : hint_range(0, 3) = 2;
 // Opt in only on the urban building batch. Other users of this atlas retain
 // their own INSTANCE_CUSTOM layout (including creatures and vegetation).
 instance uniform bool urban_finish_enabled = false;
@@ -89,11 +96,15 @@ uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 v_world_pos;
+varying vec3 v_local_pos;
+varying vec3 v_world_normal;
 varying flat vec4 v_urban_finish;
 varying float v_building_height;
 
 void vertex() {
+	v_local_pos = VERTEX;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_urban_finish = INSTANCE_CUSTOM;
 	v_building_height = dot(urban_height_plane, vec4(VERTEX, 1.0));
 }
@@ -122,7 +133,6 @@ void fragment() {
 	vec3 base_albedo = albedo_ao.rgb * albedo_tint.rgb;
 
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float detail_aa = seed_eval_procedural_aa_weight(v_world_pos.xz * 2.0, cam_dist);
 
 	int semantic_mat_id = 0;
 	float roughness_val = default_roughness;
@@ -199,14 +209,22 @@ void fragment() {
 		clearcoat_rough = 0.11;
 	}
 
-	// Distance-filtered subtle micro-roughness variation on architectural masonry & roofs
+	// M1-08: Unified micro-voxel material response (shared with ground/terrain shaders)
+	vec3 world_n = normalize(v_world_normal) * (FRONT_FACING ? 1.0 : -1.0);
+	float wet = clamp(max(wetness_factor, instance_wetness), 0.0, 1.0);
+	float eff_exposure = clamp(exposure_factor * mix(0.26, 1.0, clamp(daylight_factor, 0.0, 1.0)), 0.12, 2.5);
+	float vr_ao_mul = 1.0;
+	bool is_living_eye_or_skin = (semantic_mat_id == 30 || semantic_mat_id == 31 || semantic_mat_id == 32);
+	bool is_liquid_or_magma = (semantic_mat_id == 19 || semantic_mat_id == 20 || semantic_mat_id == 21);
+	bool is_arch_or_prop_voxel = (!is_living_eye_or_skin && !is_liquid_or_magma && emission_mask < 0.35);
 	bool is_arch_or_nature = (
 		semantic_mat_id == 2 || semantic_mat_id == 3 || semantic_mat_id == 4 ||
 		semantic_mat_id == 5 || semantic_mat_id == 6 || semantic_mat_id == 22 ||
 		semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 29
 	);
-	if (is_arch_or_nature && emission_mask < 0.05) {
-		if (urban_finish_enabled) {
+
+	if (is_arch_or_prop_voxel) {
+		if (is_arch_or_nature && urban_finish_enabled) {
 			// Preserve painted value, wear and seams across the building's atlas pages.
 			// Older opaque house pages use matte_voxel (29) for both wall and
 			// roof. Ease in a weaker tint on the upper courses of those pages.
@@ -223,19 +241,58 @@ void fragment() {
 				base_albedo = mix(base_albedo, min(tile, vec3(1.0)), tile_mix);
 			}
 		}
-		float micro_r = seed_reg_noise2(v_world_pos.xz * 2.4 + vec2(v_world_pos.y * 1.9, -v_world_pos.y * 1.3));
-		roughness_val = clamp(roughness_val + (micro_r - 0.5) * 0.06 * detail_aa, 0.18, 0.84);
-		vec3 macro_arch = seed_eval_macro_geological_breakup(
-			v_world_pos.xz,
-			v_world_pos.y,
-			regional_macro_breakup_strength * 0.35
-		);
-		base_albedo *= macro_arch;
-		base_albedo = seed_regional_apply_value_harmony(base_albedo, regional_style_preset, regional_harmony_strength);
-	}
 
-	float wet = clamp(max(wetness_factor, instance_wetness), 0.0, 1.0);
-	if (wet > 0.001) {
+		vec3 local_cell = v_local_pos / max(seed_vr_voxel_size_m, 0.015625);
+		SeedSurfaceResponse vr = seed_surface_response(
+			semantic_mat_id,
+			local_cell,
+			v_world_pos,
+			world_n,
+			wet,
+			eff_exposure
+		);
+
+		float emit_atten = 1.0 - smoothstep(0.05, 0.35, emission_mask);
+		base_albedo *= mix(vec3(1.0), vr.albedo_mul * vr.wet_darken, emit_atten);
+		float target_rough = mix(vr.roughness, vr.wet_roughness, clamp(max(wet, 1.0 - vr.wet_darken) * 1.15, 0.0, 1.0));
+		roughness_val = mix(roughness_val, target_rough, 0.72 * emit_atten);
+		specular_val = mix(specular_val, vr.specular, 0.75 * emit_atten);
+		if (vr.metallic > 0.5) {
+			metallic_val = max(metallic_val, vr.metallic);
+		}
+		vr_ao_mul = mix(1.0, vr.ao_mul, emit_atten);
+
+		// Distance-filtered micro-bevel normal perturbation (fades cleanly 18-28 m; disabled on Low tier)
+		if (quality_tier >= 1) {
+			float cam_bevel_fade = seed_vr_distance_bevel_fade(cam_dist) * emit_atten;
+			vec3 bevel_delta = vr.normal_bevel * cam_bevel_fade;
+			if (dot(bevel_delta, bevel_delta) > 1e-6) {
+				vec3 perturbed_world_n = normalize(world_n + bevel_delta);
+				NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_world_n, 0.0)).xyz);
+			}
+		}
+
+		if (is_arch_or_nature) {
+			vec3 macro_arch = seed_eval_macro_geological_breakup(
+				v_world_pos.xz,
+				v_world_pos.y,
+				regional_macro_breakup_strength * 0.35
+			);
+			base_albedo *= macro_arch;
+			base_albedo = seed_regional_exposure_albedo_guard(
+				base_albedo,
+				eff_exposure,
+				regional_style_preset,
+				regional_harmony_strength
+			);
+		}
+
+		float eff_wet_sheen = clamp(max(wet, (1.0 - vr.wet_darken) * 1.65), 0.0, 1.0);
+		if (eff_wet_sheen > 0.02) {
+			clearcoat_val = max(clearcoat_val, eff_wet_sheen * 0.62);
+			clearcoat_rough = min(clearcoat_rough, mix(0.24, 0.06, eff_wet_sheen));
+		}
+	} else if (wet > 0.001) {
 		float porous_darken = mix(1.0, 0.54, wet * (1.0 - metallic_val));
 		base_albedo *= porous_darken;
 		vec2 wet_pbr = seed_calibrate_stone_pbr(roughness_val, 0.5, wet);
@@ -246,6 +303,32 @@ void fragment() {
 	}
 
 	vec3 extra_emission = vec3(0.0);
+
+	// Dynamic weather & thermal surface states (strict no-op when default 0.0)
+	if (snow_cover_01 > 0.001 && !is_living_eye_or_skin) {
+		float up_mask = smoothstep(0.45, 0.82, world_n.y);
+		float snow_w = clamp(snow_cover_01 * up_mask, 0.0, 1.0);
+		vec3 snow_col = srgb_to_linear(vec3(0.84, 0.87, 0.91));
+		base_albedo = mix(base_albedo, snow_col, snow_w);
+		roughness_val = mix(roughness_val, 0.56, snow_w);
+		metallic_val = mix(metallic_val, 0.0, snow_w);
+		specular_val = mix(specular_val, 0.58, snow_w);
+	}
+	if (char_01 > 0.001 && !is_living_eye_or_skin) {
+		float c_w = clamp(char_01, 0.0, 1.0);
+		base_albedo = mix(base_albedo, srgb_to_linear(vec3(0.06, 0.055, 0.05)), c_w * 0.88);
+		roughness_val = mix(roughness_val, 0.86, c_w);
+		metallic_val = mix(metallic_val, 0.0, c_w);
+	}
+	if (heat_glow_01 > 0.001 && !is_living_eye_or_skin) {
+		float h = clamp(heat_glow_01, 0.0, 1.0);
+		vec3 c_lo = srgb_to_linear(vec3(0.45, 0.05, 0.015));
+		vec3 c_mid = srgb_to_linear(vec3(1.0, 0.36, 0.06));
+		vec3 c_hi = srgb_to_linear(vec3(1.0, 0.86, 0.45));
+		vec3 ember = mix(mix(vec3(0.0), c_lo, smoothstep(0.0, 0.35, h)), c_mid, smoothstep(0.25, 0.72, h));
+		ember = mix(ember, c_hi, smoothstep(0.68, 1.0, h));
+		extra_emission += ember * (h * h * 4.4);
+	}
 
 	// Living eye cornea (ID 30): Distance-Adaptive Option 2 (Near LOD0 Rev C3) +
 	// Option 1 (Far LOD1 Luminous Micro-Iris) with strictly bounded pupil (<= 60% span),
@@ -349,7 +432,8 @@ void fragment() {
 	}
 
 	// Single-pass physically grounded AO: ALBEDO stays un-occluded so AO never double-darkens crevices.
-	vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, 1.0, ao_weight);
+	vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, vr_ao_mul, ao_weight);
+	baked_ao = ao_cal.x;
 
 	ALBEDO = base_albedo;
 	ROUGHNESS = clamp(roughness_val, 0.04, 1.0);

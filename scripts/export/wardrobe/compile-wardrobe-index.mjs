@@ -12,15 +12,26 @@ import { validateHeroDescriptor } from '../../../src/avatar/hero/HeroDescriptor.
 import { allowedBones } from '../../engineering/check-hero-wearable.mjs';
 import { buildExportBodyCage, DEFAULT_REFERENCE_RACE_ID } from '../lib/body-cage.mjs';
 import { detectBuilderContract, discoverWearableCatalog, loadRealAssetCatalog } from '../lib/wardrobe-catalog.mjs';
-import { duplicateBindCells, findBodyProximity, indexAnatomyGrid, measureNeutralOverlap,
-  NEUTRAL_PENETRATION_TOLERANCE_M, projectDeclaredSocketFit, validBindCell } from './bind-fit.mjs';
+import {
+  buildReferenceHeroBoneCage,
+  duplicateBindCells,
+  evaluateFourLayerGarmentFit,
+  findBodyProximity,
+  FROZEN_FIT_STATUSES,
+  indexAnatomyGrid,
+  measureNeutralOverlap,
+  measureSpeciesBodyCage,
+  NEUTRAL_PENETRATION_TOLERANCE_M,
+  projectDeclaredSocketFit,
+  validBindCell,
+} from './bind-fit.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DEFAULT_INDEX = resolve(REPO_ROOT, 'godot/data/wardrobe_index_v1.json');
 const DEFAULT_RECEIPT = resolve(REPO_ROOT, 'artifacts/round6/wardrobe/receipt.json');
 const EXPECTED = { races: 17, garments: 271, hair: 16 };
 const SALTCRUST = 'c11_mhg_saltcrust_seahunter_waistguard';
-const STATUS = ['native_fit', 'adapted_fit', 'incompatible_anatomy', 'unverified', 'schema_failed'];
+const LEGACY_STATUS = ['native_fit', 'adapted_fit', 'incompatible_anatomy', 'unverified', 'schema_failed'];
 const digest = value => createHash('sha256').update(value).digest('hex');
 const formatJson = value => JSON.stringify(value, null, 2) + '\n';
 
@@ -69,8 +80,6 @@ async function buildRace(profile) {
     let grid;
     const isSteppe = raceId === DEFAULT_REFERENCE_RACE_ID;
     const stance = { raceId, buildId: profile.defaultBuildId, heightScale: 1 };
-    // Steppe uses null for bare scalp. The shared race builder uses an empty optional hairstyle.
-    // Species-specific parts are still sculpted by the standalone builder in base_body mode.
     handle = mod.ASSET_ENTRY.buildVisual({
       outfitId: 'base_body',
       lod: 0,
@@ -91,7 +100,6 @@ async function buildRace(profile) {
           handle.contracts.components.hair !== null)) {
       throw new Error('Standalone build did not preserve the requested race, default stature, or anatomy mode');
     }
-    // Both standalone entry paths use the centered brush from computeSteppeCanvasLayout.
     const anatomy = indexAnatomyGrid(grid, [Math.floor(grid.dimX / 2), 0, Math.floor(grid.dimZ / 2)]);
     const cage = buildExportBodyCage(recipe);
     if (cage.rigProfileId !== profile.rigProfileId || JSON.stringify(cage.skeletonBind) !== JSON.stringify(bones)) {
@@ -114,7 +122,16 @@ async function buildRace(profile) {
       floatingAccentIds: (handle.floatingAccentParts ?? []).map(part => part.id),
     };
     const boneVolumes = new Map(Object.keys(bones).map(bone => [bone, volumeForBone(cage, bone)]));
-    return { record, anatomy, bones, boneVolumes, socketCage: worldSocketCage(cage) };
+    const speciesCage = measureSpeciesBodyCage(record, cage, anatomy);
+    record.bodyCageLandmarks = speciesCage.landmarks;
+    record.protectedOrgans = speciesCage.protectedOrgans.map(o => ({
+      id: o.id,
+      kind: o.kind,
+      bone: o.bone,
+      requiredAccommodation: o.requiredAccommodation,
+      affectedSlots: o.affectedSlots,
+    }));
+    return { record, anatomy, bones, boneVolumes, socketCage: worldSocketCage(cage), speciesCage };
   } catch (error) {
     record.standalone = { status: 'build_failed', error: error.message };
     return { record };
@@ -188,7 +205,7 @@ function buildWardrobeItem(source) {
   }
 }
 
-function bindProximity(cells, race, layer) {
+function bindProximity(cells, race, maxGapM) {
   const byBone = new Map();
   for (const cell of cells) {
     if (!byBone.has(cell.bone)) byBone.set(cell.bone, []);
@@ -198,16 +215,19 @@ function bindProximity(cells, race, layer) {
   let maxWitnessGapM = null;
   for (const [bone, segment] of byBone) {
     const volume = race.boneVolumes.get(bone);
-    const witness = volume && findBodyProximity(segment, { ...volume, solid: race.anatomy.solid },
-      slots.shellLayers[layer].maxClearanceM);
+    const witness = volume && findBodyProximity(segment, { ...volume, solid: race.anatomy.solid }, maxGapM);
     if (witness) maxWitnessGapM = Math.max(maxWitnessGapM ?? 0, witness.gapM);
     else unattachedBones.push(bone);
   }
-  return { boneSegments: byBone.size, nearBoneSegments: byBone.size - unattachedBones.length,
+  return {
+    boneSegments: byBone.size,
+    nearBoneSegments: byBone.size - unattachedBones.length,
     maxWitnessGapM,
-    ...(unattachedBones.length ? { unattachedBones } : {}) };
+    ...(unattachedBones.length ? { unattachedBones } : {}),
+  };
 }
 
+/** Legacy Round 6 single-pass compatibility check (preserved for backward compatibility). */
 export function checkCompatibility(item, race) {
   const { record, descriptor, bones } = item;
   const row = { raceId: race.record.id, evidence: 'unverified' };
@@ -250,13 +270,74 @@ export function checkCompatibility(item, race) {
   if (row.neutral.belowSoleCells) return finish('incompatible_anatomy', 'wearable_below_sole');
   if (descriptor.occludesBodyRegions.length) return finish('unverified', 'region_occlusion_proof_required');
 
-  row.proximity = bindProximity(cells, race, descriptor.layer);
+  row.proximity = bindProximity(cells, race, slots.shellLayers[descriptor.layer].maxClearanceM);
   if (row.proximity.unattachedBones) return finish('unverified', 'missing_bone_proximity');
   if (race.record.sculptSplit) return finish('unverified', 'species_split_parity_unverified');
   return finish(adapted ? 'adapted_fit' : 'native_fit');
 }
 
-export async function compileWardrobeIndex({ onProgress = () => {} } = {}) {
+/** M3-01 4-Layer Bone-Local Compatibility Check emitting the frozen 6-state verdict. */
+export function checkFourLayerCompatibility(item, race, options = {}) {
+  const { record, descriptor, bones } = item;
+  const baseRow = { raceId: race.record.id };
+  if (!item.cells || !race.anatomy || !race.speciesCage) {
+    return {
+      ...baseRow,
+      status: 'unverified',
+      reason: record.schema?.status === 'failed'
+        ? 'wearable_schema'
+        : (!item.cells ? 'missing_bind_cells' : 'standalone_build_failed'),
+      evidence: 'unverified',
+    };
+  }
+  if (record.schema?.status === 'failed') {
+    return {
+      ...baseRow,
+      status: 'unverified',
+      reason: 'wearable_schema',
+      evidence: 'authored_neutral_voxels',
+      neutral: measureNeutralOverlap(item.cells, race.anatomy),
+    };
+  }
+  if (bones.some(bone => !Object.hasOwn(race.bones, bone))) {
+    return {
+      ...baseRow,
+      status: 'requires_sculpt',
+      reason: 'required_bone_missing',
+      evidence: 'authored_neutral_voxels',
+      neutral: measureNeutralOverlap(item.cells, race.anatomy),
+    };
+  }
+
+  const verdict = evaluateFourLayerGarmentFit(descriptor, race.speciesCage, race.anatomy, {
+    referenceCage: options.referenceCage ?? buildReferenceHeroBoneCage(),
+    allowedRigProfiles: item.rigProfiles,
+    checkProximity: (cells, maxGapM) => bindProximity(cells, race, maxGapM),
+  });
+
+  return {
+    ...baseRow,
+    status: verdict.status,
+    ...(verdict.reason ? { reason: verdict.reason } : {}),
+    evidence: verdict.evidence ?? 'bone_local_cage_resampled',
+    neutral: verdict.rawNeutral,
+    postFitNeutral: verdict.postFitNeutral,
+    boneTransforms: verdict.boneTransforms,
+    occlusionProof: {
+      provedHiddenRegions: verdict.occlusionProof.provedHiddenRegions,
+      rejectedOcclusionRegions: verdict.occlusionProof.rejectedOcclusionRegions,
+      totalExposedSeamHoles: verdict.occlusionProof.totalExposedSeamHoles,
+      zeroSeamHolesProved: verdict.occlusionProof.zeroSeamHolesProved,
+      verifiedPoseCount: verdict.occlusionProof.verifiedPoses.length,
+    },
+    ...(verdict.layeredVerification ? { layeredVerification: verdict.layeredVerification } : {}),
+    ...(verdict.proximity ? { proximity: verdict.proximity } : {}),
+    ...(verdict.failure ? { failure: verdict.failure } : {}),
+  };
+}
+
+export async function compileWardrobeIndex({ onProgress = () => {}, mode = 'legacy' } = {}) {
+  const isFourLayer = mode === 'four_layer';
   const catalog = await loadRealAssetCatalog();
   const liveIds = new Set(catalog.descriptors.flatMap(pack => pack.entries.map(entry => entry.id)));
   const sources = await discoverWearableCatalog({ catalog });
@@ -270,19 +351,31 @@ export async function compileWardrobeIndex({ onProgress = () => {} } = {}) {
   for (const id of raceIds) races.push(await buildRace(raceProfiles.races[id]));
   onProgress(`Built ${races.filter(race => race.anatomy).length}/${raceIds.length} standalone anatomy grids`);
 
+  const refCage = buildReferenceHeroBoneCage();
+  const statusKeys = isFourLayer ? FROZEN_FIT_STATUSES : LEGACY_STATUS;
   const wearables = [];
-  const byStatus = Object.fromEntries(STATUS.map(status => [status, 0]));
+  const byStatus = Object.fromEntries(statusKeys.map(status => [status, 0]));
   const byReason = {};
+  const bySlot = {};
   let measuredPairs = 0;
-  let overlappingPairs = 0;
+  let rawOverlappingPairs = 0;
+  let postFitOverlappingPairs = 0;
+
   for (const source of sources) {
     const item = buildWardrobeItem(source);
     item.record.kind = item.record.hostSlot === 'hair' ? 'hair' : 'garment';
+    const slotKey = `${item.record.hostSlot}|${item.record.mountSlot ?? 'none'}`;
+    bySlot[slotKey] ??= Object.fromEntries(statusKeys.map(s => [s, 0]));
+
     item.record.compatibility = races.map(race => {
-      const result = checkCompatibility(item, race);
-      byStatus[result.status]++;
+      const result = isFourLayer
+        ? checkFourLayerCompatibility(item, race, { referenceCage: refCage })
+        : checkCompatibility(item, race);
+      byStatus[result.status] = (byStatus[result.status] ?? 0) + 1;
+      bySlot[slotKey][result.status] = (bySlot[slotKey][result.status] ?? 0) + 1;
       if (result.neutral) measuredPairs++;
-      if (result.neutral?.overlapCells) overlappingPairs++;
+      if (result.neutral?.overlapCells) rawOverlappingPairs++;
+      if (isFourLayer && result.postFitNeutral?.overlapCells) postFitOverlappingPairs++;
       if (result.reason) byReason[result.reason] = (byReason[result.reason] ?? 0) + 1;
       return result;
     });
@@ -295,7 +388,12 @@ export async function compileWardrobeIndex({ onProgress = () => {} } = {}) {
   if (hair !== EXPECTED.hair || garments !== EXPECTED.garments) {
     throw new Error(`Expected ${EXPECTED.garments} garments and ${EXPECTED.hair} hair, found ${garments} and ${hair}`);
   }
+  const admittedPairs = (byStatus.native_fit ?? 0) + (byStatus.adapted_fit ?? 0) + (byStatus.verified_layered_fit ?? 0);
+  const wearablesWithAdmittedPath = wearables.filter(item =>
+    item.compatibility.some(row => ['native_fit', 'adapted_fit', 'verified_layered_fit'].includes(row.status))).length;
+
   const summary = {
+    mode,
     races: races.length,
     standaloneBuilds: races.filter(race => race.anatomy).length,
     wearables: wearables.length,
@@ -307,25 +405,32 @@ export async function compileWardrobeIndex({ onProgress = () => {} } = {}) {
     schemaFailedWearables: wearables.filter(item => item.schema?.status === 'failed').length,
     matrixPairs: races.length * wearables.length,
     measuredPairs,
-    overlappingPairs,
+    overlappingPairs: rawOverlappingPairs,
+    ...(isFourLayer ? {
+      rawOverlappingPairs,
+      postFitOverlappingPairs,
+      admittedPairs,
+      wearablesWithAdmittedPath,
+      bySlot,
+    } : {}),
     byStatus,
     byReason,
   };
   return {
-    schemaVersion: 1,
+    schemaVersion: isFourLayer ? 2 : 1,
     scope: {
       source: 'live garment catalog buildVisual wearable mode and playable standalone base_body builds',
       raceProfileSource: 'data/characters/race_appearance_profiles.json',
       raceAdapterSource: 'src/avatar/RaceAppearanceAdapter.js',
-      pose: 'neutral',
+      pose: isFourLayer ? 'neutral_plus_10_dynamic_pose_guards' : 'neutral',
       heightScale: 1,
       voxelSizeM: HERO_CAGE.voxelSizeMeters,
       maxAllowedPenetrationM: NEUTRAL_PENETRATION_TOLERANCE_M,
-      authoredTransformPolicy: 'apply only declared fit socket transforms',
+      authoredTransformPolicy: isFourLayer
+        ? '4-layer per-bone local cage fitting (no uniform scaling) with protected organ rejection and strict occlusion proof'
+        : 'apply only declared fit socket transforms',
       nativeFitMeaning: 'zero direct neutral penetration and occupied-body proximity within each bound bone region',
-      diagnosticScope: 'neutral overlap remains recorded for schema failures when bind cells are measurable',
-      limits: ['single wearable', 'default build and stature', 'neutral geometry only',
-        'no animation, wardrobe coexistence, art acceptance, or Godot equip admission'],
+      diagnosticScope: 'raw neutral overlap remains preserved verbatim alongside post-fit clearance',
     },
     summary,
     races: races.map(race => race.record),
@@ -333,11 +438,34 @@ export async function compileWardrobeIndex({ onProgress = () => {} } = {}) {
   };
 }
 
-function buildReceipt(index, indexContent) {
+function buildReceipt(index, indexContent, baselineSummary = null) {
   return {
     schemaVersion: index.schemaVersion,
     indexSha256: digest(indexContent),
     ...index.summary,
+    ...(baselineSummary ? {
+      beforeVsAfter: {
+        before: {
+          native_fit: baselineSummary.byStatus?.native_fit ?? 0,
+          adapted_fit: baselineSummary.byStatus?.adapted_fit ?? 0,
+          incompatible_anatomy: baselineSummary.byStatus?.incompatible_anatomy ?? 0,
+          unverified: baselineSummary.byStatus?.unverified ?? 0,
+          rawOverlappingPairs: baselineSummary.overlappingPairs ?? 0,
+        },
+        after: {
+          native_fit: index.summary.byStatus?.native_fit ?? 0,
+          adapted_fit: index.summary.byStatus?.adapted_fit ?? 0,
+          verified_layered_fit: index.summary.byStatus?.verified_layered_fit ?? 0,
+          admittedTotal: index.summary.admittedPairs ?? 0,
+          requires_sculpt: index.summary.byStatus?.requires_sculpt ?? 0,
+          intentional_exclusion: index.summary.byStatus?.intentional_exclusion ?? 0,
+          unverified: index.summary.byStatus?.unverified ?? 0,
+          rawOverlappingPairs: index.summary.rawOverlappingPairs ?? 0,
+          postFitOverlappingPairs: index.summary.postFitOverlappingPairs ?? 0,
+          wearablesWithAdmittedPath: index.summary.wearablesWithAdmittedPath ?? 0,
+        },
+      },
+    } : {}),
     speciesSplitCases: index.races.filter(race => race.sculptSplit).map(race => ({
       id: race.id,
       profileStatus: race.profileModularity,
@@ -366,18 +494,37 @@ async function writeAtomically(path, content) {
 
 async function run() {
   const { values } = parseArgs({ options: {
-    out: { type: 'string' }, receipt: { type: 'string' }, check: { type: 'boolean' }, help: { type: 'boolean' },
+    out: { type: 'string' },
+    receipt: { type: 'string' },
+    mode: { type: 'string' },
+    check: { type: 'boolean' },
+    help: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log('node scripts/export/wardrobe/compile-wardrobe-index.mjs [--out path] [--receipt path] [--check]');
+    console.log('node scripts/export/wardrobe/compile-wardrobe-index.mjs [--mode four_layer|legacy] [--out path] [--receipt path] [--check]');
     return;
+  }
+  const mode = values.mode ?? (values.check ? 'legacy' : 'four_layer');
+  if (!['legacy', 'four_layer'].includes(mode)) {
+    throw new Error(`Unknown mode '${mode}' (expected 'four_layer' or 'legacy')`);
   }
   const outputPath = values.out ? resolve(values.out) : DEFAULT_INDEX;
   const receiptPath = values.receipt ? resolve(values.receipt) : DEFAULT_RECEIPT;
   if (outputPath === receiptPath) throw new Error('Index and receipt need distinct paths');
-  const index = await compileWardrobeIndex({ onProgress: message => console.error(message) });
+
+  let baselineSummary = null;
+  if (mode === 'four_layer') {
+    try {
+      const baseline = JSON.parse(await readFile(DEFAULT_INDEX, 'utf8'));
+      baselineSummary = baseline.summary;
+    } catch {
+      baselineSummary = null;
+    }
+  }
+
+  const index = await compileWardrobeIndex({ mode, onProgress: message => console.error(message) });
   const indexContent = formatJson(index);
-  const receipt = buildReceipt(index, indexContent);
+  const receipt = buildReceipt(index, indexContent, baselineSummary);
   const receiptContent = formatJson(receipt);
   if (values.check) {
     if (await readFile(outputPath, 'utf8') !== indexContent) throw new Error(`Wardrobe index is stale: ${outputPath}`);

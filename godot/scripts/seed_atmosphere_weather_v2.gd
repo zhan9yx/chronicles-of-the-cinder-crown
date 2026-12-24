@@ -40,6 +40,82 @@ const PARTICLE_DRAW_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdsh
 const MIST_SHADER_PATH: String = "res://shaders/seed_mist.gdshader"
 const MIST_VISIBILITY_DENSITY_EPSILON: float = 0.0005
 
+const CONDITION_IDS: Array[String] = [
+	"dawn_clear",
+	"noon_clear",
+	"overcast",
+	"rain",
+	"dusk",
+	"night",
+]
+
+const CONDITION_PRESETS: Dictionary = {
+	"dawn_clear": {
+		"day_phase01": 7.25 / 24.0,
+		"everyday_weather": EverydayWeather.CLEAR,
+		"wetness_01": 0.0,
+		"puddle_fill_01": 0.0,
+		"rain_intensity_01": 0.0,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.14,
+	},
+	"noon_clear": {
+		"day_phase01": 12.25 / 24.0,
+		"everyday_weather": EverydayWeather.CLEAR,
+		"wetness_01": 0.0,
+		"puddle_fill_01": 0.0,
+		"rain_intensity_01": 0.0,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.10,
+	},
+	"overcast": {
+		"day_phase01": 13.5 / 24.0,
+		"everyday_weather": EverydayWeather.OVERCAST,
+		"wetness_01": 0.08,
+		"puddle_fill_01": 0.0,
+		"rain_intensity_01": 0.0,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.78,
+	},
+	"rain": {
+		"day_phase01": 15.0 / 24.0,
+		"everyday_weather": EverydayWeather.RAIN,
+		"wetness_01": 0.88,
+		"puddle_fill_01": 0.76,
+		"rain_intensity_01": 0.85,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.88,
+	},
+	"dusk": {
+		"day_phase01": 18.1 / 24.0,
+		"everyday_weather": EverydayWeather.CLEAR,
+		"wetness_01": 0.0,
+		"puddle_fill_01": 0.0,
+		"rain_intensity_01": 0.0,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.24,
+	},
+	"night": {
+		"day_phase01": 23.0 / 24.0,
+		"everyday_weather": EverydayWeather.CLEAR,
+		"wetness_01": 0.0,
+		"puddle_fill_01": 0.0,
+		"rain_intensity_01": 0.0,
+		"snow_cover_01": 0.0,
+		"sky_overcast_01": 0.16,
+	},
+}
+
+const SHELTER_KIND_PROTECTION: Dictionary = {
+	"interior": 1.0,
+	"arcade": 0.86,
+	"colonnade": 0.86,
+	"porch": 0.82,
+	"eave": 0.72,
+	"overhang": 0.72,
+	"awning": 0.70,
+}
+
 @export_range(0.0, 1.0, 0.001) var day_phase01: float = SeedLightingFrame.DEFAULT_HERO_DAY_PHASE01
 @export var sun_azimuth_degrees: float = SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
 @export var everyday_weather: EverydayWeather = EverydayWeather.CLEAR
@@ -85,6 +161,9 @@ var _anomalous_quad: QuadMesh = null
 var _water_materials: Array[ShaderMaterial] = []
 var _waterfall_materials: Array[ShaderMaterial] = []
 var _flora_materials: Array[ShaderMaterial] = []
+var _surface_materials: Array[ShaderMaterial] = []
+var _surface_uniform_cache: Dictionary = {}
+var _shelter_zones: Dictionary = {}
 var _lantern_lights: Array[OmniLight3D] = []
 var _lantern_base_energies: Dictionary = {}
 
@@ -103,11 +182,18 @@ var _sun_direction: Vector3 = SeedLightingFrame.compute_sun_direction(
 	SeedLightingFrame.compute_solar_elevation_rad_from_hour(SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H),
 	SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
 )
+var _solar_elevation_rad: float = SeedLightingFrame.compute_solar_elevation_rad_from_hour(SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H)
 var _sun_color: Color = Color(1.0, 0.851, 0.651, 1.0)
 var _daylight_factor: float = 1.0
 var _lantern_lift_multiplier: float = 1.0
 var _snow_dusting_01: float = 0.0
 var _wet_gloss_01: float = 0.0
+var _puddle_fill_01: float = 0.0
+var _rain_intensity_01: float = 0.0
+var _gutter_runoff_01: float = 0.0
+var _specular_response_01: float = 0.0
+var _sky_overcast_01: float = 0.18
+var _explicit_condition_id: String = ""
 var _last_lighting_frame: Dictionary = {}
 var _is_shut_down: bool = false
 
@@ -213,6 +299,197 @@ func register_flora_material(mat: ShaderMaterial) -> void:
 		_push_flora_uniforms(mat)
 
 
+func register_surface_material(mat: ShaderMaterial) -> void:
+	if mat != null and not _surface_materials.has(mat):
+		_surface_materials.append(mat)
+		_cache_surface_uniforms(mat)
+		_push_surface_uniforms(mat)
+
+
+func register_shelter_zone(
+	zone_id: String,
+	bounds: AABB,
+	shelter_kind: String = "arcade",
+	protection_01: float = -1.0,
+	drip_margin_m: float = 0.65
+) -> Dictionary:
+	var clean_id := zone_id.strip_edges()
+	if clean_id.is_empty() or not bounds.position.is_finite() or not bounds.size.is_finite():
+		return {"ok": false, "zone_id": clean_id}
+	var norm_kind := shelter_kind.strip_edges().to_lower()
+	if not SHELTER_KIND_PROTECTION.has(norm_kind):
+		norm_kind = "arcade"
+	var resolved_prot: float = clampf(
+		protection_01 if protection_01 >= 0.0 else float(SHELTER_KIND_PROTECTION[norm_kind]),
+		0.0,
+		1.0
+	)
+	var rec := {
+		"zone_id": clean_id,
+		"bounds": bounds.abs(),
+		"shelter_kind": norm_kind,
+		"protection_01": resolved_prot,
+		"drip_margin_m": maxf(0.0, drip_margin_m),
+	}
+	_shelter_zones[clean_id] = rec
+	return {"ok": true, "zone_id": clean_id, "shelter_kind": norm_kind, "protection_01": resolved_prot}
+
+
+func unregister_shelter_zone(zone_id: String) -> bool:
+	return _shelter_zones.erase(zone_id)
+
+
+func clear_shelter_zones() -> void:
+	_shelter_zones.clear()
+
+
+func get_shelter_zone_count() -> int:
+	return _shelter_zones.size()
+
+
+## Spatial shelter query helper: evaluates registered eaves/arcades/interiors
+## (and optional live upward physics raycast) so sheltered walkways and interiors
+## remain drier than exposed carriageways during rainfall.
+func query_spatial_shelter(world_pos: Vector3, use_physics_raycast: bool = false) -> Dictionary:
+	var best_shelter: float = 0.0
+	var best_kind: String = "exposed"
+	var best_zone_id: String = ""
+	var drip_boost: float = 0.0
+
+	if world_pos.is_finite():
+		var wind_xz := Vector2(_wind_vector.x, _wind_vector.z)
+		var wind_slant_penetration: float = clampf(wind_xz.length() * 0.035, 0.0, 0.45)
+		for rec: Dictionary in _shelter_zones.values():
+			var b: AABB = rec["bounds"]
+			var kind: String = str(rec["shelter_kind"])
+			var prot: float = float(rec["protection_01"])
+			var drip_m: float = float(rec["drip_margin_m"])
+
+			if b.has_point(world_pos):
+				var effective_prot: float = prot
+				if kind != "interior":
+					var inset_x: float = minf(world_pos.x - b.position.x, b.end.x - world_pos.x)
+					var inset_z: float = minf(world_pos.z - b.position.z, b.end.z - world_pos.z)
+					var edge_inset: float = minf(inset_x, inset_z)
+					var edge_feather: float = maxf(0.35, 0.55 + wind_slant_penetration)
+					var inset_factor: float = clampf(edge_inset / edge_feather, 0.0, 1.0)
+					# Open-sided eaves/arcades stay mostly dry near rim, drier deeper inside
+					effective_prot = prot * lerpf(0.76, 1.0, inset_factor)
+				if effective_prot > best_shelter:
+					best_shelter = effective_prot
+					best_kind = kind
+					best_zone_id = str(rec["zone_id"])
+			elif kind in ["eave", "overhang", "awning"] and drip_m > 0.0 and world_pos.y >= b.position.y - 0.5 and world_pos.y <= b.end.y:
+				var dx: float = maxf(0.0, maxf(b.position.x - world_pos.x, world_pos.x - b.end.x))
+				var dz: float = maxf(0.0, maxf(b.position.z - world_pos.z, world_pos.z - b.end.z))
+				var horiz_dist: float = sqrt(dx * dx + dz * dz)
+				if horiz_dist > 0.0 and horiz_dist <= drip_m:
+					var band_t: float = 1.0 - (horiz_dist / drip_m)
+					drip_boost = maxf(drip_boost, 0.14 * band_t * _gutter_runoff_01)
+
+		if use_physics_raycast and best_shelter < 0.85 and is_inside_tree() and get_world_3d() != null:
+			var space := get_world_3d().direct_space_state
+			if space != null:
+				var rain_slant := Vector3(-_wind_vector.x * 0.08, 1.0, -_wind_vector.z * 0.08).normalized()
+				var from_p: Vector3 = world_pos + Vector3(0.0, 0.25, 0.0)
+				var to_p: Vector3 = from_p + rain_slant * 18.0
+				var query := PhysicsRayQueryParameters3D.create(from_p, to_p)
+				var hit: Dictionary = space.intersect_ray(query)
+				if not hit.is_empty():
+					var ray_prot: float = 0.80
+					if ray_prot > best_shelter:
+						best_shelter = ray_prot
+						best_kind = "overhead_roof"
+						best_zone_id = "physics_roof"
+
+	best_shelter = clampf(best_shelter, 0.0, 1.0)
+	var effective_drip: float = 0.0 if best_shelter >= 0.45 else drip_boost
+	var local_wetness: float = 0.0 if best_shelter >= 0.99 else clampf(_wet_gloss_01 * (1.0 - best_shelter * 0.90) + effective_drip, 0.0, 1.0)
+	var local_puddle: float = 0.0 if best_shelter >= 0.65 else clampf(_puddle_fill_01 * (1.0 - best_shelter * 1.15) + effective_drip * 0.45, 0.0, 1.0)
+	var local_rain_exp: float = clampf(_rain_intensity_01 * (1.0 - best_shelter), 0.0, 1.0)
+	var local_specular: float = clampf(local_wetness * 0.72 + local_puddle * 0.28, 0.0, 1.0)
+
+	return {
+		"world_pos": world_pos,
+		"shelter_01": best_shelter,
+		"is_sheltered": best_shelter >= 0.45,
+		"shelter_kind": best_kind,
+		"zone_id": best_zone_id,
+		"in_drip_line": effective_drip > 0.001,
+		"local_wetness_01": local_wetness,
+		"local_puddle_fill_01": local_puddle,
+		"local_rain_exposure_01": local_rain_exp,
+		"local_specular_response_01": local_specular,
+		"global_wetness_01": _wet_gloss_01,
+		"global_puddle_fill_01": _puddle_fill_01,
+	}
+
+
+## Switch directly to one of the 6 canonical M1 lighting/weather acceptance conditions:
+## `dawn_clear`, `noon_clear`, `overcast`, `rain`, `dusk`, `night`.
+func apply_condition(condition_id: String, immediate: bool = true) -> Dictionary:
+	var key := condition_id.strip_edges().to_lower()
+	if not CONDITION_PRESETS.has(key):
+		key = "noon_clear"
+	var preset: Dictionary = CONDITION_PRESETS[key]
+	_explicit_condition_id = key
+	day_phase01 = float(preset["day_phase01"])
+	everyday_weather = int(preset["everyday_weather"]) as EverydayWeather
+	_sky_overcast_01 = float(preset["sky_overcast_01"])
+	if immediate:
+		_wet_gloss_01 = float(preset["wetness_01"])
+		_puddle_fill_01 = float(preset["puddle_fill_01"])
+		_rain_intensity_01 = float(preset["rain_intensity_01"])
+		_snow_dusting_01 = float(preset["snow_cover_01"])
+		_recompute_hydrology_metrics()
+	_apply_atmosphere_state(true, true, false)
+	return get_weather_telemetry()
+
+
+func get_active_condition_id() -> String:
+	if not _explicit_condition_id.is_empty() and _explicit_condition_id in CONDITION_IDS:
+		return _explicit_condition_id
+	if everyday_weather == EverydayWeather.RAIN or everyday_weather == EverydayWeather.STORM:
+		return "rain"
+	if everyday_weather == EverydayWeather.OVERCAST:
+		return "overcast"
+	var hour: float = fposmod(day_phase01 * 24.0, 24.0)
+	if hour < 5.5 or hour >= 20.5:
+		return "night"
+	if hour >= 17.5:
+		return "dusk"
+	if hour < 9.25:
+		return "dawn_clear"
+	return "noon_clear"
+
+
+func get_weather_telemetry() -> Dictionary:
+	_sync_from_authoritative_frame()
+	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var fog_density: float = _resolve_effective_fog_density()
+	var sun_elev_deg: float = rad_to_deg(_solar_elevation_rad)
+	return {
+		"condition_id": get_active_condition_id(),
+		"everyday_weather": get_everyday_weather_name(),
+		"weather_id": _everyday_weather_to_id(everyday_weather),
+		"wetness_01": _wet_gloss_01,
+		"puddle_fill_01": _puddle_fill_01,
+		"rain_intensity_01": _rain_intensity_01,
+		"snow_cover_01": _snow_dusting_01,
+		"fog_density": fog_density,
+		"sky_overcast_01": _sky_overcast_01 if _sky_overcast_01 >= 0.0 else float(ev["cloud_cover"]),
+		"daylight_factor": _daylight_factor,
+		"gutter_runoff_01": _gutter_runoff_01,
+		"specular_response_01": _specular_response_01,
+		"roughness_wet_scale": lerpf(1.0, 0.34, _wet_gloss_01),
+		"sun_elevation_deg": sun_elev_deg,
+		"day_phase01": day_phase01,
+		"sky_sheltered": _sky_sheltered,
+		"wind_vector": _wind_vector,
+		"wind_speed_mps": _wind_vector.length(),
+	}
+
+
 func register_lantern_light(light: OmniLight3D) -> void:
 	if light == null or not is_instance_valid(light):
 		return
@@ -242,6 +519,7 @@ func get_water_render_style() -> int:
 
 
 func set_day_phase(phase01: float) -> void:
+	_explicit_condition_id = ""
 	day_phase01 = fposmod(phase01, 1.0)
 	_apply_atmosphere_state(true, false, false)
 
@@ -275,12 +553,17 @@ func set_base_wind_direction(dir_xz: Vector3) -> void:
 
 ## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
 func set_everyday_weather(weather: Variant) -> Dictionary:
+	_explicit_condition_id = ""
 	var next: EverydayWeather = _parse_everyday_weather(weather)
 	if next != everyday_weather:
 		# A wet surface alone is insufficient evidence of suspended liquid droplets.
 		# Storm includes ash in the desktop weather mapping, so only Rain seeds mist.
 		_post_rain_s = AtmosphereController.POST_RAIN_SUNBREAK_SEC if everyday_weather == EverydayWeather.RAIN and next == EverydayWeather.CLEAR else 0.0
 	everyday_weather = next
+	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	_sky_overcast_01 = float(ev["cloud_cover"])
+	_rain_intensity_01 = _target_rain_intensity(everyday_weather)
+	_recompute_hydrology_metrics()
 	_apply_atmosphere_state(false, true, false)
 	return get_weather_state()
 
@@ -337,11 +620,37 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 		# Synchronize cached lighting readout from single authoritative SeedLightingFrame
 		_sync_from_authoritative_frame()
 
-	# Smoothly accumulate/melt snow dusting and surface wet gloss
+	# Smoothly accumulate/melt snow dusting, rainfall intensity, surface wetness, and puddles
+	var ev: Dictionary = _get_everyday_profile(everyday_weather)
 	var target_snow: float = 0.85 if everyday_weather == EverydayWeather.SNOW else 0.0
-	var target_wet: float = 0.85 if (everyday_weather == EverydayWeather.RAIN or everyday_weather == EverydayWeather.STORM) else (0.35 if everyday_weather == EverydayWeather.VALLEY_MIST else 0.0)
+	var target_rain: float = _target_rain_intensity(everyday_weather)
+	var target_wet: float = float(ev["wetness_target"])
+	var target_overcast: float = float(ev["cloud_cover"])
+
+	_rain_intensity_01 = lerpf(_rain_intensity_01, target_rain, clampf(dt * 2.4, 0.0, 1.0))
+	_sky_overcast_01 = lerpf(_sky_overcast_01, target_overcast, clampf(dt * 1.2, 0.0, 1.0))
 	_snow_dusting_01 = lerpf(_snow_dusting_01, target_snow, clampf(dt * 0.65, 0.0, 1.0))
-	_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * 1.15, 0.0, 1.0))
+
+	# Wetting is faster in rain/storm; drying accelerates under bright sun and wind
+	var wet_rate: float = 1.15
+	if target_wet < _wet_gloss_01:
+		wet_rate = 0.20 + 0.35 * _daylight_factor + 0.025 * _wind_speed_mps
+	elif everyday_weather == EverydayWeather.STORM:
+		wet_rate = 1.45
+	_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * wet_rate, 0.0, 1.0))
+	if target_wet <= 0.001 and _wet_gloss_01 < 0.005:
+		_wet_gloss_01 = 0.0
+
+	# Puddles only pool once surface saturates during active precipitation, and drain slower
+	var target_puddle: float = 0.0
+	if _rain_intensity_01 > 0.15 and _wet_gloss_01 > 0.30:
+		target_puddle = 0.90 if everyday_weather == EverydayWeather.STORM else 0.76
+	var puddle_rate: float = 0.45 if target_puddle > _puddle_fill_01 else (0.14 + 0.24 * _daylight_factor)
+	_puddle_fill_01 = lerpf(_puddle_fill_01, target_puddle, clampf(dt * puddle_rate, 0.0, 1.0))
+	if target_puddle <= 0.001 and _puddle_fill_01 < 0.005:
+		_puddle_fill_01 = 0.0
+
+	_recompute_hydrology_metrics()
 
 	_recompute_wind_vector()
 	# Integrate once in world units. Camera motion, a wind turn or a pause cannot
@@ -441,8 +750,10 @@ func get_weather_state() -> Dictionary:
 	var sun_vol_energy: float = _sun_light.light_volumetric_fog_energy if (_sun_light != null and is_instance_valid(_sun_light)) else 0.0
 	var precip_emitting: bool = _precip_particles != null and is_instance_valid(_precip_particles) and _precip_particles.emitting
 	var anom_emitting: bool = _anomalous_particles != null and is_instance_valid(_anomalous_particles) and _anomalous_particles.emitting
+	var fog_density: float = _resolve_effective_fog_density()
 	return {
 		"atmosphere_tier": "Opt3_AnomalousEvent" if _anomalous_mode != AnomalousEventMode.NONE else "Opt2_Everyday",
+		"condition_id": get_active_condition_id(),
 		"everyday_weather": get_everyday_weather_name(),
 		"anomalous_mode": get_anomalous_mode_name(),
 		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
@@ -460,6 +771,7 @@ func get_weather_state() -> Dictionary:
 		"wind_speed_mps": _wind_vector.length(),
 		"volumetric_fog_enabled": _environment.volumetric_fog_enabled if _environment != null else false,
 		"volumetric_fog_density": vol_density,
+		"fog_density": fog_density,
 		"volumetric_fog_anisotropy": vol_aniso,
 		"god_ray_energy": sun_vol_energy,
 		"lantern_lift_multiplier": _lantern_lift_multiplier,
@@ -471,7 +783,14 @@ func get_weather_state() -> Dictionary:
 		"uses_particle_process_material": false,
 		"water_render_style": _water_render_style,
 		"snow_dusting_01": _snow_dusting_01,
+		"snow_cover_01": _snow_dusting_01,
 		"wet_gloss_01": _wet_gloss_01,
+		"wetness_01": _wet_gloss_01,
+		"puddle_fill_01": _puddle_fill_01,
+		"rain_intensity_01": _rain_intensity_01,
+		"sky_overcast_01": _sky_overcast_01,
+		"gutter_runoff_01": _gutter_runoff_01,
+		"specular_response_01": _specular_response_01,
 		"quality_tier": get_quality_tier(),
 		"lighting_writer": SeedLightingFrame.WRITER_ID,
 	}
@@ -548,9 +867,17 @@ func shutdown() -> Dictionary:
 	_water_materials.clear()
 	_waterfall_materials.clear()
 	_flora_materials.clear()
+	_surface_materials.clear()
+	_surface_uniform_cache.clear()
+	_shelter_zones.clear()
 	_lantern_lights.clear()
 	_lantern_base_energies.clear()
 	_last_lighting_frame.clear()
+	_puddle_fill_01 = 0.0
+	_rain_intensity_01 = 0.0
+	_gutter_runoff_01 = 0.0
+	_specular_response_01 = 0.0
+	_explicit_condition_id = ""
 	_is_shut_down = true
 
 	return {
@@ -689,6 +1016,10 @@ func _sync_from_authoritative_frame() -> void:
 	var sun_d: Dictionary = live_frame.get("sun", {}) as Dictionary
 	if sun_d.has("direction") and sun_d["direction"] is Vector3:
 		_sun_direction = sun_d["direction"] as Vector3
+	if sun_d.has("solar_elevation_rad"):
+		_solar_elevation_rad = float(sun_d["solar_elevation_rad"])
+	else:
+		_solar_elevation_rad = SeedLightingFrame.compute_solar_elevation_rad_from_hour(day_phase01 * 24.0)
 	if sun_d.has("color") and sun_d["color"] is Color:
 		_sun_color = sun_d["color"] as Color
 	var metrics_d: Dictionary = live_frame.get("metrics", {}) as Dictionary
@@ -738,6 +1069,10 @@ func _apply_atmosphere_state(
 		var sun_d: Dictionary = resolved_frame.get("sun", {}) as Dictionary
 		if sun_d.has("direction") and sun_d["direction"] is Vector3:
 			_sun_direction = sun_d["direction"] as Vector3
+		if sun_d.has("solar_elevation_rad"):
+			_solar_elevation_rad = float(sun_d["solar_elevation_rad"])
+		else:
+			_solar_elevation_rad = SeedLightingFrame.compute_solar_elevation_rad_from_hour(day_phase01 * 24.0)
 		if sun_d.has("color") and sun_d["color"] is Color:
 			_sun_color = sun_d["color"] as Color
 		var metrics_d: Dictionary = resolved_frame.get("metrics", {}) as Dictionary
@@ -1037,6 +1372,68 @@ func _sync_downstream_materials() -> void:
 	for fmat: ShaderMaterial in _flora_materials:
 		if fmat != null:
 			_push_flora_uniforms(fmat)
+	for smat: ShaderMaterial in _surface_materials:
+		if smat != null:
+			_push_surface_uniforms(smat)
+
+
+func _target_rain_intensity(mode: EverydayWeather) -> float:
+	match mode:
+		EverydayWeather.RAIN:
+			return 0.85
+		EverydayWeather.STORM:
+			return 1.0
+		_:
+			return 0.0
+
+
+func _recompute_hydrology_metrics() -> void:
+	_gutter_runoff_01 = clampf(_rain_intensity_01 * 0.85 + _puddle_fill_01 * 0.22, 0.0, 1.0)
+	_specular_response_01 = clampf(_wet_gloss_01 * 0.72 + _puddle_fill_01 * 0.28, 0.0, 1.0)
+
+
+func _resolve_effective_fog_density() -> float:
+	if _environment != null:
+		if _environment.volumetric_fog_enabled and _environment.volumetric_fog_density > 0.0:
+			return _environment.volumetric_fog_density
+		if _environment.fog_enabled and _environment.fog_density > 0.0:
+			return _environment.fog_density
+	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	return clampf(0.0018 + float(ev["fog_bias"]) * 0.012, 0.0012, 0.032)
+
+
+func _cache_surface_uniforms(mat: ShaderMaterial) -> void:
+	if mat == null or mat.shader == null:
+		return
+	var sid := mat.shader.get_instance_id()
+	if _surface_uniform_cache.has(sid):
+		return
+	var names: Dictionary = {}
+	for entry: Variant in mat.shader.get_shader_uniform_list():
+		if entry is Dictionary and entry.has("name"):
+			names[str(entry["name"])] = true
+	_surface_uniform_cache[sid] = names
+
+
+func _push_surface_uniforms(mat: ShaderMaterial) -> void:
+	if mat == null or mat.shader == null:
+		return
+	var sid := mat.shader.get_instance_id()
+	if not _surface_uniform_cache.has(sid):
+		_cache_surface_uniforms(mat)
+	var names: Dictionary = _surface_uniform_cache.get(sid, {})
+	if names.has("wetness_global"):
+		mat.set_shader_parameter("wetness_global", _wet_gloss_01)
+	if names.has("wetness_factor"):
+		mat.set_shader_parameter("wetness_factor", _wet_gloss_01)
+	if names.has("wetness_01"):
+		mat.set_shader_parameter("wetness_01", _wet_gloss_01)
+	if names.has("puddle_fill_01"):
+		mat.set_shader_parameter("puddle_fill_01", _puddle_fill_01)
+	if names.has("rain_intensity_01"):
+		mat.set_shader_parameter("rain_intensity_01", _rain_intensity_01)
+	if names.has("snow_cover_01"):
+		mat.set_shader_parameter("snow_cover_01", _snow_dusting_01)
 
 
 func _push_water_uniforms(mat: ShaderMaterial) -> void:

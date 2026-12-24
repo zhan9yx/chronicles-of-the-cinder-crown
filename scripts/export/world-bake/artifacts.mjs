@@ -42,6 +42,104 @@ export function hasArtifactHeader(filename, type) {
   }
 }
 
+export function inspectDiskWorldGlb(entry, catalogDir, cacheEntry = null) {
+  const id = entry.id;
+  const glbPath = path.join(catalogDir, `${id}.glb`);
+  const metaPath = path.join(catalogDir, `${id}.meta.json`);
+  const cvoxPath = path.join(catalogDir, `${id}.cvox`);
+  const hasGlb = Boolean(fileStamp(glbPath));
+  const hasMeta = Boolean(fileStamp(metaPath));
+  if (!hasGlb || !hasMeta) {
+    return {
+      ok: false,
+      hasGlb,
+      hasMeta,
+      hasCvox: false,
+      cacheVerified: false,
+      reason: 'glb_or_sidecar_absent',
+      meta: null,
+    };
+  }
+  try {
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    if (meta.entryId !== id || meta.category !== entry.category || meta.packId !== entry.packId) {
+      return {
+        ok: false,
+        hasGlb,
+        hasMeta,
+        hasCvox: false,
+        cacheVerified: false,
+        reason: 'sidecar_identity_mismatch',
+        meta,
+      };
+    }
+    const glbStamp = fileStamp(glbPath);
+    if (!hasArtifactHeader(glbPath, 'glb') || !glbStamp || glbStamp.size !== meta.stats?.glbBytes) {
+      return {
+        ok: false,
+        hasGlb,
+        hasMeta,
+        hasCvox: false,
+        cacheVerified: false,
+        reason: 'glb_header_or_size_mismatch',
+        meta,
+      };
+    }
+    const hasCvox = Boolean(meta.stats?.cvoxWritten);
+    if (hasCvox) {
+      const cvoxStamp = fileStamp(cvoxPath);
+      if (!hasArtifactHeader(cvoxPath, 'cvox') || !cvoxStamp || cvoxStamp.size !== meta.stats?.cvoxBytes) {
+        return {
+          ok: false,
+          hasGlb,
+          hasMeta,
+          hasCvox: false,
+          cacheVerified: false,
+          reason: 'cvox_mismatch',
+          meta,
+        };
+      }
+    }
+    let cacheVerified = false;
+    if (cacheEntry?.artifacts) {
+      const glbOk = artifactIntact(glbPath, cacheEntry.artifacts.glb);
+      const metaOk = artifactIntact(metaPath, cacheEntry.artifacts.meta);
+      const cvoxOk = !cacheEntry.artifacts.cvox || artifactIntact(cvoxPath, cacheEntry.artifacts.cvox);
+      if (!glbOk || !metaOk || !cvoxOk) {
+        return {
+          ok: false,
+          hasGlb,
+          hasMeta,
+          hasCvox,
+          cacheVerified: false,
+          reason: 'source_digest_mismatch',
+          meta,
+        };
+      }
+      cacheVerified = true;
+    }
+    return {
+      ok: true,
+      hasGlb,
+      hasMeta,
+      hasCvox,
+      cacheVerified,
+      reason: null,
+      meta,
+    };
+  } catch {
+    return {
+      ok: false,
+      hasGlb,
+      hasMeta,
+      hasCvox: false,
+      cacheVerified: false,
+      reason: 'invalid_sidecar_json',
+      meta: null,
+    };
+  }
+}
+
 export function publishStagedAsset(result, outDir) {
   const glb = fs.readFileSync(result.glbPath);
   const { valid, errors } = inspectGlb(glb);

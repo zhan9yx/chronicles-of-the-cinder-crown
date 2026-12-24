@@ -1,10 +1,13 @@
-// WP-060-G: Regional Material Unity, Linear Color-Space, Distance AA & Post-Lighting FOG Include
+// WP-060-G + M1-08: Regional Material Unity, Linear Color-Space, Distance AA & Post-Lighting FOG Include
 //
 // Shared across all 4 core Godot 4.7 Forward+ PBR shaders:
 //   - seed_terrain_triplanar_pbr.gdshader
 //   - capital_cobble_relief.gdshader
 //   - voxel_atlas.gdshader
 //   - seed_surface.gdshader
+//
+// Pairs cleanly with `seed_voxel_response.gdshaderinc` (M1-08 unified micro-voxel response)
+// with zero uniform or symbol collisions.
 //
 // Key contracts:
 //   1. Exact IEC 61966-2-1 srgb_to_linear() for ALL vertex colors & hardcoded sRGB palette literals.
@@ -240,6 +243,27 @@ vec3 seed_regional_apply_value_harmony(vec3 lin_albedo, int preset, float streng
 	return clamp(harmonized, vec3(0.004), vec3(0.95));
 }
 
+// Exposure-aware regional value harmony (M1-08):
+// Keeps sunlit limestone/plaster from chalking under bright noon exposure (> 1.0) while
+// protecting midtone/shadow separation under overcast, rain, dusk, and night lighting (< 0.8).
+vec3 seed_regional_exposure_albedo_guard(vec3 lin_albedo, float exposure, int preset, float strength) {
+	vec3 harmonized = seed_regional_apply_value_harmony(lin_albedo, preset, strength);
+	float exp_f = clamp(exposure, 0.15, 2.5);
+	float bright_t = smoothstep(1.05, 1.55, exp_f);
+	float dim_t = 1.0 - smoothstep(0.25, 0.85, exp_f);
+	float luma = seed_linear_luma(harmonized);
+	if (bright_t > 0.001 && luma > 0.46) {
+		float excess = luma - 0.46;
+		float capped = 0.46 + excess / (1.0 + excess * 1.4 * bright_t);
+		harmonized *= capped / max(luma, 1e-5);
+	}
+	if (dim_t > 0.001) {
+		// Gentle toe lift prevents dark timber/basalt from crushing flat at dusk/night
+		harmonized = max(harmonized, vec3(0.008 * dim_t));
+	}
+	return clamp(harmonized, vec3(0.004), vec3(0.95));
+}
+
 // -----------------------------------------------------------------------------
 // 4. Distance-Filtered Procedural Anti-Aliasing (fwidth + 60-180 m Attenuation)
 // -----------------------------------------------------------------------------
@@ -409,6 +433,30 @@ vec2 seed_calibrate_semantic_pbr(int semantic_mat_id, float in_rough, float in_s
 	return vec2(r, s);
 }
 
+// Unified semantic metallic calibration (coherent with seed_voxel_response.gdshaderinc).
+float seed_calibrate_semantic_metallic(int semantic_mat_id, float in_metal) {
+	if (semantic_mat_id == 8 || semantic_mat_id == 9 || semantic_mat_id == 11) {
+		return clamp(max(in_metal, 0.80), 0.75, 0.92);
+	}
+	if (semantic_mat_id == 10) {
+		return clamp(max(in_metal, 0.88), 0.82, 0.95);
+	}
+	if (semantic_mat_id == 27) {
+		return clamp(in_metal, 0.0, 0.08);
+	}
+	if (
+		semantic_mat_id == 2 || semantic_mat_id == 3 || semantic_mat_id == 4 ||
+		semantic_mat_id == 5 || semantic_mat_id == 6 || semantic_mat_id == 7 ||
+		semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 ||
+		semantic_mat_id == 22 || semantic_mat_id == 23 || semantic_mat_id == 24 ||
+		semantic_mat_id == 26 || semantic_mat_id == 28 || semantic_mat_id == 29 ||
+		semantic_mat_id == 31 || semantic_mat_id == 32
+	) {
+		return 0.0;
+	}
+	return clamp(in_metal, 0.0, 1.0);
+}
+
 // -----------------------------------------------------------------------------
 // 7. Single-Pass Contact AO Modulation (ZERO Double-Darkening)
 // -----------------------------------------------------------------------------
@@ -417,7 +465,7 @@ vec2 seed_calibrate_single_pass_ao(float baked_ao, float proc_ao, float strength
 	float w = clamp(strength, 0.0, 1.0);
 	float combined = clamp(min(baked_ao, proc_ao) * 0.70 + (baked_ao * proc_ao) * 0.30, 0.22, 1.0);
 	float ao_val = mix(1.0, combined, w);
-	float ao_light_affect = clamp(0.24 * w, 0.0, 0.28);
+	float ao_light_affect = clamp(0.24 * w, 0.0, 0.24);
 	return vec2(ao_val, ao_light_affect);
 }
 

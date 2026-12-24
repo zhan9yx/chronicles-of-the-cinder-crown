@@ -1,0 +1,1145 @@
+{
+  "schemaVersion": 1,
+  "description": "Declarative semantic role consistency constraints for Chronicles of the Cinder Crown world asset pool and new cloud deliveries. Cross-checks assetId, display names (zh/en), tags, boundsM, fluidContainers/fluidSources, atomicSpec ports, category, world.role, world.integration.mode, world.placement.surface, and world.zones.",
+  "allowlistSchema": {
+    "description": "Explicit, reasoned per-ID allowlist map. Default empty so every exception is audited transparently instead of silenced.",
+    "entryShape": {
+      "ruleIds": ["RULE_ID"],
+      "reason": "Human-readable justification for the semantic exception",
+      "approvedBy": "Reviewer or milestone reference"
+    }
+  },
+  "allowlist": {},
+  "purposeRules": [
+    {
+      "id": "SEM_WATER_FEATURE_ROLE",
+      "severity": "error",
+      "description": "Fountains, wells, water basins, troughs, birdbaths, and cisterns must not be classified as storage, seat, bed, table, or lighting; they must use a water-feature or civic/landmark/container/workstation role.",
+      "match": {
+        "headTokens": [
+          "fountain",
+          "fount",
+          "well",
+          "wellhead",
+          "basin",
+          "trough",
+          "birdbath",
+          "cistern",
+          "water_basin",
+          "water_trough",
+          "water_pump"
+        ],
+        "zhSuffixes": [
+          "喷泉",
+          "水井",
+          "井口",
+          "水池",
+          "水盆",
+          "水槽",
+          "饮马槽",
+          "蓄水池"
+        ],
+        "excludeTokens": [
+          "inkwell",
+          "stairwell",
+          "deepwell",
+          "farewell",
+          "dwell",
+          "dwelling",
+          "wellspring_tea",
+          "dish",
+          "soup",
+          "stew",
+          "broth"
+        ],
+        "excludeCategories": [
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "creature",
+          "fauna",
+          "pet",
+          "narrative",
+          "weather_curtain",
+          "flora"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "storage",
+          "seat",
+          "bed",
+          "table",
+          "lighting"
+        ],
+        "allowedRoles": [
+          "decoration",
+          "roadside_landmark",
+          "natural_landmark",
+          "civic_building",
+          "infrastructure",
+          "container",
+          "workstation",
+          "landform",
+          "precinct",
+          "settlement",
+          "shrine",
+          "monument",
+          "ritual_object",
+          "artifact",
+          "prop"
+        ]
+      },
+      "suggestion": {
+        "role": "decoration",
+        "mode": "socket",
+        "zones": [
+          "inner_city",
+          "market",
+          "harbor"
+        ],
+        "note": "Reclassify water feature to decoration, roadside_landmark, civic_building, infrastructure, or container (water-feature role) with plaza/street/civic zones."
+      },
+      "suggestionByCategory": {
+        "furnishing": {
+          "category": "furnishing",
+          "role": "decoration",
+          "mode": "socket"
+        },
+        "prop": {
+          "category": "prop",
+          "role": "decoration",
+          "mode": "socket"
+        },
+        "building": {
+          "category": "building",
+          "role": "civic_building",
+          "mode": "building_lot"
+        },
+        "biome_wonder": {
+          "category": "biome_wonder",
+          "role": "roadside_landmark",
+          "mode": "embedded_landmark"
+        }
+      }
+    },
+    {
+      "id": "SEM_WATER_FEATURE_ZONE",
+      "severity": "error",
+      "description": "Civic/plaza fountains and street wells must declare at least one valid plaza, street, civic, settlement, or waterway zone (not not_applicable).",
+      "match": {
+        "headTokens": [
+          "fountain",
+          "street_well",
+          "plaza_fountain",
+          "compass_fountain",
+          "lion_fountain"
+        ],
+        "zhSuffixes": [
+          "喷泉",
+          "街井"
+        ],
+        "excludeTokens": [
+          "deepwell",
+          "inkwell"
+        ],
+        "excludeCategories": [
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "creature",
+          "fauna",
+          "pet",
+          "narrative",
+          "weather_curtain",
+          "flora"
+        ]
+      },
+      "constraint": {
+        "forbiddenZones": [
+          "not_applicable"
+        ],
+        "requiredAnyZones": [
+          "inner_city",
+          "market",
+          "guild",
+          "harbor",
+          "citadel",
+          "settlement_edge",
+          "rural_outskirts",
+          "trade_route",
+          "rural_road",
+          "waterway",
+          "hydro_mill",
+          "interior",
+          "universal"
+        ]
+      },
+      "suggestion": {
+        "zones": [
+          "inner_city",
+          "market"
+        ],
+        "note": "Assign plaza, street, civic, or waterway zones to fountain/well assets."
+      }
+    },
+    {
+      "id": "SEM_LIGHTING_ROLE",
+      "severity": "error",
+      "description": "Lighting fixtures (lanterns, streetlamps, lampposts, sconces, braziers, chandeliers, candelabras, torches) must not be classified as storage, seat, bed, or table.",
+      "match": {
+        "headTokens": [
+          "lantern",
+          "streetlamp",
+          "lamp",
+          "lamppost",
+          "sconce",
+          "brazier",
+          "chandelier",
+          "candelabra",
+          "candelabrum",
+          "torch",
+          "waylamp",
+          "oil_lamp",
+          "street_light"
+        ],
+        "zhSuffixes": [
+          "路灯",
+          "灯笼",
+          "壁灯",
+          "吊灯",
+          "火盆",
+          "烛台",
+          "火把",
+          "提灯"
+        ],
+        "excludeTokens": [
+          "boot_bench",
+          "candle_bench",
+          "lantern_pier",
+          "lantern_bridge",
+          "lantern_tavern",
+          "lantern_waystation",
+          "lantern_shark",
+          "lantern_arch",
+          "lantern_stall",
+          "lantern_stand",
+          "notice_board",
+          "signpost",
+          "hearth",
+          "forge",
+          "kiln",
+          "stove",
+          "oven",
+          "furnace",
+          "smelter",
+          "cauldron"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "storage",
+          "seat",
+          "bed",
+          "table",
+          "workstation"
+        ],
+        "allowedRoles": [
+          "lighting",
+          "decoration",
+          "ritual_object",
+          "artifact",
+          "collectible",
+          "roadside_landmark"
+        ]
+      },
+      "suggestion": {
+        "role": "lighting",
+        "mode": "socket",
+        "note": "Reclassify lighting fixture to world.role = lighting."
+      },
+      "suggestionByCategory": {
+        "furnishing": {
+          "category": "furnishing",
+          "role": "lighting",
+          "mode": "socket"
+        },
+        "prop": {
+          "category": "prop",
+          "role": "lighting",
+          "mode": "socket"
+        }
+      }
+    },
+    {
+      "id": "SEM_SEATING_ROLE",
+      "severity": "error",
+      "description": "Seating furniture (benches, chairs, stools, thrones, sofas, pews, armchairs) must not be classified as bed, storage, lighting, or sign.",
+      "match": {
+        "headTokens": [
+          "bench",
+          "chair",
+          "stool",
+          "throne",
+          "sofa",
+          "couch",
+          "pew",
+          "armchair",
+          "settee"
+        ],
+        "zhSuffixes": [
+          "长椅",
+          "座椅",
+          "椅子",
+          "板凳",
+          "矮凳",
+          "王座",
+          "沙发"
+        ],
+        "excludeTokens": [
+          "workbench",
+          "drawbench",
+          "water_bench",
+          "tool_bench",
+          "anvil_bench",
+          "craft_bench",
+          "potting_bench",
+          "butcher_bench",
+          "cobbler_bench",
+          "smith_bench",
+          "alchemy_bench",
+          "carpenter_bench",
+          "footstool_step"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "bed",
+          "storage",
+          "lighting",
+          "sign"
+        ]
+      },
+      "suggestion": {
+        "category": "furnishing",
+        "role": "seat",
+        "mode": "socket",
+        "note": "Reclassify seating asset to furnishing/seat."
+      }
+    },
+    {
+      "id": "SEM_BED_ROLE",
+      "severity": "error",
+      "description": "Beds, bunks, cots, hammocks, cradles, and daybeds must not be classified as storage, lighting, table, sign, or workstation.",
+      "match": {
+        "headTokens": [
+          "bed",
+          "bunk",
+          "cot",
+          "hammock",
+          "daybed",
+          "mattress",
+          "crib",
+          "divan"
+        ],
+        "zhSuffixes": [
+          "床",
+          "木床",
+          "吊床",
+          "行军床",
+          "卧榻"
+        ],
+        "excludeTokens": [
+          "flowerbed",
+          "seedbed",
+          "riverbed",
+          "reedbed",
+          "seabed",
+          "streambed",
+          "creekbed",
+          "flatbed",
+          "cart",
+          "wagon"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder",
+          "vessel"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "storage",
+          "lighting",
+          "table",
+          "sign",
+          "workstation"
+        ]
+      },
+      "suggestion": {
+        "category": "furnishing",
+        "role": "bed",
+        "mode": "socket",
+        "note": "Reclassify sleeping furniture to furnishing/bed."
+      }
+    },
+    {
+      "id": "SEM_NON_BED_TAGGED_AS_BED",
+      "severity": "error",
+      "description": "Non-sleeping structures or props (pallets, henhouses, livestock pens, paddocks, benches, water basins, notices, signposts) must not be tagged as world.role = bed.",
+      "match": {
+        "headTokens": [
+          "pallet",
+          "henhouse",
+          "pen",
+          "paddock",
+          "bench",
+          "basin",
+          "fountain",
+          "sign",
+          "signpost",
+          "notice",
+          "noticeboard",
+          "billboard",
+          "crate",
+          "barrel",
+          "anvil",
+          "wagon",
+          "cart"
+        ],
+        "zhSuffixes": [
+          "托盘",
+          "鸡舍",
+          "畜栏",
+          "围栏",
+          "长椅",
+          "水盆",
+          "喷泉",
+          "告示牌",
+          "路牌"
+        ],
+        "excludeTokens": [
+          "pet_bed",
+          "dog_bed",
+          "cat_bed",
+          "bunk_bed",
+          "daybed"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "bed"
+        ]
+      },
+      "suggestion": {
+        "role": "decoration",
+        "mode": "socket",
+        "note": "Remove erroneous bed role and assign the true functional role (seat, storage, decoration, sign, or workstation)."
+      }
+    },
+    {
+      "id": "SEM_WORKSTATION_AS_SEAT_OR_BED",
+      "severity": "error",
+      "description": "Workstations (workbenches, drawbenches, anvils, forges, lathes, looms, kilns, presses, lecterns, vats, kitboxes) must not be classified as seat or bed.",
+      "match": {
+        "headTokens": [
+          "workbench",
+          "drawbench",
+          "water_bench",
+          "anvil",
+          "anvil_station",
+          "forge",
+          "lathe",
+          "loom",
+          "kiln",
+          "press",
+          "lectern",
+          "kitbox",
+          "grinder",
+          "grindstone",
+          "crucible",
+          "alembic",
+          "smelter",
+          "furnace",
+          "spinning_wheel"
+        ],
+        "zhSuffixes": [
+          "工作台",
+          "铁砧",
+          "锻炉",
+          "车床",
+          "织布机",
+          "窑炉",
+          "压榨机",
+          "讲台",
+          "工具箱"
+        ],
+        "excludeTokens": [
+          "feast_bench",
+          "dining_bench",
+          "park_bench",
+          "alley_bench",
+          "seaview_bench"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "seat",
+          "bed"
+        ]
+      },
+      "suggestion": {
+        "role": "workstation",
+        "mode": "socket",
+        "note": "Reclassify crafting/industrial apparatus to world.role = workstation."
+      }
+    },
+    {
+      "id": "SEM_TABLE_AS_SEAT_OR_BED",
+      "severity": "error",
+      "description": "Tables, desks, and shop counters must not be classified as seat, bed, or lighting.",
+      "match": {
+        "headTokens": [
+          "table",
+          "desk",
+          "counter",
+          "dining_table",
+          "banquet_table",
+          "chart_table",
+          "high_desk",
+          "copyist_desk"
+        ],
+        "zhSuffixes": [
+          "餐桌",
+          "书桌",
+          "写字台",
+          "柜台",
+          "圆桌",
+          "长桌"
+        ],
+        "excludeTokens": [
+          "bench_table",
+          "picnic_bench",
+          "tablecloth",
+          "tableware"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "seat",
+          "bed",
+          "lighting"
+        ]
+      },
+      "suggestion": {
+        "category": "furnishing",
+        "role": "table",
+        "mode": "socket",
+        "note": "Reclassify table/desk/counter asset to furnishing/table."
+      }
+    },
+    {
+      "id": "SEM_SIGN_NOTICE_ROLE",
+      "severity": "error",
+      "description": "Signs, signposts, signboards, noticeboards, billboards, and notice pillars must not be classified as bed, seat, storage, table, or lighting.",
+      "match": {
+        "headTokens": [
+          "sign",
+          "signpost",
+          "signboard",
+          "notice",
+          "noticeboard",
+          "notice_board",
+          "notice_pillar",
+          "billboard",
+          "placard",
+          "bulletin",
+          "milestone",
+          "waystone",
+          "marker_post",
+          "guidepost"
+        ],
+        "zhSuffixes": [
+          "告示牌",
+          "公告栏",
+          "路牌",
+          "指示牌",
+          "招牌",
+          "里程碑"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain",
+          "flora",
+          "biome_wonder"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "bed",
+          "seat",
+          "storage",
+          "table",
+          "lighting"
+        ],
+        "allowedRoles": [
+          "sign",
+          "display",
+          "decoration",
+          "roadside_landmark",
+          "prop"
+        ]
+      },
+      "suggestion": {
+        "category": "prop",
+        "role": "sign",
+        "mode": "socket",
+        "note": "Reclassify signage or notice board to prop/sign or furnishing/display."
+      },
+      "suggestionByCategory": {
+        "furnishing": {
+          "category": "furnishing",
+          "role": "display",
+          "mode": "socket"
+        },
+        "prop": {
+          "category": "prop",
+          "role": "sign",
+          "mode": "socket"
+        }
+      }
+    },
+    {
+      "id": "SEM_MONUMENT_STATUE_ROLE",
+      "severity": "error",
+      "description": "Statues, monuments, obelisks, busts, memorials, and sculptures must not be classified as storage, seat, bed, or table.",
+      "match": {
+        "headTokens": [
+          "statue",
+          "monument",
+          "obelisk",
+          "memorial",
+          "bust",
+          "sculpture",
+          "totem"
+        ],
+        "zhSuffixes": [
+          "雕像",
+          "纪念碑",
+          "方尖碑",
+          "雕塑",
+          "图腾柱"
+        ],
+        "excludeCategories": [
+          "creature",
+          "fauna",
+          "pet",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "narrative",
+          "weather_curtain"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "storage",
+          "seat",
+          "bed",
+          "table"
+        ]
+      },
+      "suggestion": {
+        "role": "decoration",
+        "mode": "socket",
+        "note": "Reclassify statue/monument/obelisk to decoration, monument, roadside_landmark, or civic_building."
+      },
+      "suggestionByCategory": {
+        "furnishing": {
+          "category": "furnishing",
+          "role": "decoration",
+          "mode": "socket"
+        },
+        "prop": {
+          "category": "prop",
+          "role": "decoration",
+          "mode": "socket"
+        },
+        "complex": {
+          "category": "complex",
+          "role": "monument",
+          "mode": "building_lot"
+        }
+      }
+    },
+    {
+      "id": "SEM_VEHICLE_AS_FURNISHING",
+      "severity": "error",
+      "description": "Vehicles and watercraft (carts, handcarts, wagons, carriages, ships, boats, skiffs, barges, galleons, airships, aerostats, sleighs) must not be classified as furnishing roles (seat, bed, table, storage, workstation, lighting).",
+      "match": {
+        "headTokens": [
+          "cart",
+          "handcart",
+          "wagon",
+          "carriage",
+          "ship",
+          "boat",
+          "skiff",
+          "barge",
+          "galleon",
+          "airship",
+          "aerostat",
+          "sleigh",
+          "sled",
+          "wheelbarrow"
+        ],
+        "zhSuffixes": [
+          "马车",
+          "手推车",
+          "货车",
+          "蓬车",
+          "帆船",
+          "小船",
+          "驳船",
+          "飞艇",
+          "雪橇"
+        ],
+        "excludeTokens": [
+          "model_ship",
+          "toy_cart",
+          "ship_in_bottle",
+          "serving_cart",
+          "tea_cart",
+          "bar_cart",
+          "food_cart",
+          "chestnut_cart",
+          "stall",
+          "booth",
+          "wharfhouse",
+          "camp",
+          "shipyard"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "narrative",
+          "dish_tableware",
+          "garment",
+          "weapon_tool",
+          "weather_curtain",
+          "relic"
+        ]
+      },
+      "constraint": {
+        "forbiddenCategories": [
+          "furnishing"
+        ],
+        "forbiddenRoles": [
+          "seat",
+          "bed",
+          "table",
+          "storage",
+          "lighting",
+          "workstation"
+        ]
+      },
+      "suggestion": {
+        "category": "vessel",
+        "role": "cart",
+        "mode": "vehicle",
+        "note": "Reclassify vehicle/watercraft asset to category = vessel (or prop/decoration for static exhibit) with vehicle role."
+      }
+    },
+    {
+      "id": "SEM_FLORA_AS_BUILDING",
+      "severity": "error",
+      "description": "Botanical specimens (trees, shrubs, bushes, ferns, flowers, grass tufts, hedges) must not be classified as building or complex building_lot.",
+      "match": {
+        "headTokens": [
+          "tree",
+          "sapling",
+          "shrub",
+          "bush",
+          "fern",
+          "flower",
+          "wildflower",
+          "grass",
+          "tuft",
+          "hedge",
+          "thicket",
+          "cactus",
+          "pine",
+          "oak",
+          "birch",
+          "maple",
+          "willow",
+          "cypress",
+          "spruce",
+          "larch",
+          "poplar",
+          "beech",
+          "elm",
+          "palm"
+        ],
+        "zhSuffixes": [
+          "树",
+          "灌木",
+          "草丛",
+          "花丛",
+          "树篱",
+          "仙人掌",
+          "蕨类"
+        ],
+        "excludeTokens": [
+          "treehouse",
+          "lodge",
+          "house",
+          "hall",
+          "tower",
+          "gate",
+          "bridge",
+          "mill",
+          "barn",
+          "court",
+          "pavilion",
+          "belvedere",
+          "corral",
+          "portal",
+          "door",
+          "shrine",
+          "temple",
+          "inn",
+          "tavern",
+          "camp",
+          "outpost"
+        ]
+      },
+      "constraint": {
+        "forbiddenCategories": [
+          "building",
+          "complex"
+        ],
+        "forbiddenModes": [
+          "building_lot"
+        ]
+      },
+      "suggestion": {
+        "category": "flora",
+        "role": "tree",
+        "mode": "ecology_cluster",
+        "note": "Reclassify botanical specimen to flora (or biome_wonder/vegetation_cluster) with ecology_cluster mode."
+      }
+    },
+    {
+      "id": "SEM_DECOR_STRUCTURAL_AS_STORAGE",
+      "severity": "error",
+      "description": "Architectural drapes, banners, canopies, awnings, trellises, arches, drains, gongs, and docks must not be classified as storage or table.",
+      "match": {
+        "headTokens": [
+          "banner",
+          "bunting",
+          "canopy",
+          "awning",
+          "trellis",
+          "arch",
+          "drain",
+          "gong",
+          "dock",
+          "planter",
+          "planter_pair"
+        ],
+        "zhSuffixes": [
+          "旗帜",
+          "彩旗",
+          "遮阳棚",
+          "雨棚",
+          "花架",
+          "拱门",
+          "排水口",
+          "铜锣",
+          "码头",
+          "花坛"
+        ],
+        "excludeTokens": [
+          "banner_rack",
+          "canopy_bed",
+          "canopy_cradle",
+          "storage",
+          "chest",
+          "crate",
+          "box"
+        ],
+        "excludeCategories": [
+          "building",
+          "complex",
+          "biome_wonder",
+          "narrative",
+          "weather_curtain",
+          "garment",
+          "weapon_tool",
+          "flora"
+        ]
+      },
+      "constraint": {
+        "forbiddenRoles": [
+          "storage",
+          "table",
+          "bed",
+          "seat"
+        ]
+      },
+      "suggestion": {
+        "role": "decoration",
+        "mode": "socket",
+        "note": "Reclassify non-container decorative/architectural prop to world.role = decoration."
+      }
+    }
+  ],
+  "scaleRules": [
+    {
+      "id": "SCALE_LARGE_ON_TABLE_OR_SHELF",
+      "severity": "error",
+      "description": "Assets with max dimension >= 2.0m (including 10m+ buildings or towers) must not be placed on a table or shelf surface.",
+      "minMaxDimM": 2.0,
+      "forbiddenSurfaces": [
+        "table",
+        "shelf"
+      ],
+      "suggestion": {
+        "surface": "ground",
+        "note": "Place large asset on ground or floor surface rather than table/shelf."
+      }
+    },
+    {
+      "id": "SCALE_MASSIVE_AS_FURNISHING_OR_TABLEWARE",
+      "severity": "error",
+      "description": "Massive structures (>= 10.0m max dimension) must not be classified as furnishing or dish_tableware.",
+      "minMaxDimM": 10.0,
+      "forbiddenCategories": [
+        "furnishing",
+        "dish_tableware"
+      ],
+      "suggestion": {
+        "category": "building",
+        "mode": "building_lot",
+        "note": "Structures >= 10m should be classified as building, complex, biome_wonder, or vessel."
+      }
+    },
+    {
+      "id": "SCALE_TINY_BUILDING_LOT",
+      "severity": "error",
+      "description": "Tiny assets (< 1.0m max dimension, e.g. 0.3m food or tableware) must not be classified as building_lot or building/complex.",
+      "maxMaxDimM": 1.0,
+      "forbiddenModes": [
+        "building_lot"
+      ],
+      "forbiddenCategories": [
+        "building",
+        "complex"
+      ],
+      "suggestion": {
+        "category": "prop",
+        "mode": "socket",
+        "note": "Assets under 1.0m should use socket/equipment/wardrobe mode, never building_lot."
+      }
+    },
+    {
+      "id": "SCALE_OVERSIZED_TABLEWARE",
+      "severity": "error",
+      "description": "Dish/tableware assets must not exceed 2.5m in any dimension or use building_lot mode.",
+      "minMaxDimM": 2.5,
+      "categories": [
+        "dish_tableware"
+      ],
+      "suggestion": {
+        "category": "furnishing",
+        "mode": "socket",
+        "note": "Verify physical boundsM or reclassify oversized asset out of dish_tableware."
+      }
+    },
+    {
+      "id": "SCALE_OVERSIZED_FURNISHING_WARN",
+      "severity": "warning",
+      "description": "Furnishing assets >= 6.0m in max dimension should be audited to confirm they are not buildings, complexes, or vehicles.",
+      "minMaxDimM": 6.0,
+      "categories": [
+        "furnishing"
+      ],
+      "suggestion": {
+        "note": "Verify whether this >= 6m furnishing belongs in building, complex, or vessel."
+      }
+    },
+    {
+      "id": "SCALE_TINY_TREE_WARN",
+      "severity": "warning",
+      "description": "Tree assets shorter than 1.0m should be audited to confirm they are not shrubs, flowers, or bonsai props.",
+      "maxHeightM": 1.0,
+      "roles": [
+        "tree"
+      ],
+      "suggestion": {
+        "role": "shrub",
+        "note": "Trees under 1.0m tall may be misclassified shrubs or groundcover."
+      }
+    }
+  ],
+  "portRules": [
+    {
+      "id": "PORT_FLUID_CONTAINER_AS_BED_OR_SEAT",
+      "severity": "error",
+      "description": "Assets declaring fluidContainers or fluidSources (or hasFluidContainers on furnishing/prop) must not be classified as bed or seat.",
+      "requiresFluidContract": true,
+      "categories": [
+        "furnishing",
+        "prop"
+      ],
+      "forbiddenRoles": [
+        "bed",
+        "seat"
+      ],
+      "suggestion": {
+        "role": "decoration",
+        "mode": "socket",
+        "note": "Fluid-bearing furnishing/prop must use decoration, container, or workstation role rather than bed/seat."
+      }
+    },
+    {
+      "id": "PORT_SEAT_ON_STORAGE_OR_LIGHTING",
+      "severity": "error",
+      "description": "Assets whose atomicSpec declares a seat/sit interaction port must not be classified as storage or lighting.",
+      "atomicPortKinds": [
+        "seat",
+        "sit",
+        "chair_seat",
+        "bench_seat"
+      ],
+      "forbiddenRoles": [
+        "storage",
+        "lighting",
+        "sign"
+      ],
+      "suggestion": {
+        "role": "seat",
+        "mode": "socket",
+        "note": "Asset declares seat port in atomicSpec and should use world.role = seat."
+      }
+    },
+    {
+      "id": "PORT_SLEEP_ON_NON_BED",
+      "severity": "error",
+      "description": "Assets whose atomicSpec declares a sleep/rest_bed port must not be classified as storage, lighting, table, or sign.",
+      "atomicPortKinds": [
+        "sleep",
+        "bed",
+        "rest_bed"
+      ],
+      "forbiddenRoles": [
+        "storage",
+        "lighting",
+        "table",
+        "sign"
+      ],
+      "suggestion": {
+        "role": "bed",
+        "mode": "socket",
+        "note": "Asset declares sleep/bed port in atomicSpec and should use world.role = bed."
+      }
+    },
+    {
+      "id": "PORT_LIGHT_EMITTER_ON_STORAGE_OR_SEAT",
+      "severity": "error",
+      "description": "Assets whose atomicSpec declares a primary light/lantern/flame emitter port (without seat/storage ports) must not be classified as storage or seat.",
+      "atomicPortKinds": [
+        "light",
+        "light_emitter",
+        "lantern",
+        "flame",
+        "lamp"
+      ],
+      "forbiddenRoles": [
+        "storage",
+        "seat",
+        "bed"
+      ],
+      "suggestion": {
+        "role": "lighting",
+        "mode": "socket",
+        "note": "Asset declares light emitter port in atomicSpec and should use world.role = lighting."
+      }
+    }
+  ]
+}

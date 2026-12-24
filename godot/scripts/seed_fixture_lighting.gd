@@ -4,13 +4,122 @@ const Solar = preload("res://scripts/city_lighting.gd")
 const GROUP := &"seed_fixture_lighting"
 const CELL_M := 24.0
 const RESELECT_DISTANCE_M := 1.5
+const SHADOW_HYSTERESIS_M := 2.5
+const SAME_PLACEMENT_SHADOW_DEDUP_M := 1.8
+const VOLUMETRIC_FOG_ENERGY_MIN := 0.65
+const VOLUMETRIC_FOG_ENERGY_MAX := 1.10
+
 const TIER_POLICY := {
-	"Low": {"omni_cap": 6, "visual_cap": 18, "omni_distance": 25.0, "visual_distance": 36.0},
-	"Medium": {"omni_cap": 10, "visual_cap": 28, "omni_distance": 32.0, "visual_distance": 46.0},
-	"High": {"omni_cap": 16, "visual_cap": 44, "omni_distance": 42.0, "visual_distance": 62.0},
-	"Ultra": {"omni_cap": 24, "visual_cap": 64, "omni_distance": 52.0, "visual_distance": 76.0},
+	"Low": {
+		"omni_cap": 6,
+		"visual_cap": 18,
+		"omni_distance": 25.0,
+		"visual_distance": 36.0,
+		"shadow_cap": 0,
+		"shadow_distance": 0.0,
+	},
+	"Medium": {
+		"omni_cap": 10,
+		"visual_cap": 28,
+		"omni_distance": 32.0,
+		"visual_distance": 46.0,
+		"shadow_cap": 1,
+		"shadow_distance": 18.0,
+	},
+	"High": {
+		"omni_cap": 16,
+		"visual_cap": 44,
+		"omni_distance": 42.0,
+		"visual_distance": 62.0,
+		"shadow_cap": 3,
+		"shadow_distance": 24.0,
+	},
+	"Ultra": {
+		"omni_cap": 24,
+		"visual_cap": 64,
+		"omni_distance": 52.0,
+		"visual_distance": 76.0,
+		"shadow_cap": 4,
+		"shadow_distance": 30.0,
+	},
 }
 const MAX_VISUALS := 64
+
+const SHADOW_ELIGIBLE_KINDS := [
+	"street_lamp",
+	"brazier",
+	"road_lantern",
+	"wall_sconce",
+	"lantern",
+	"chandelier",
+	"fixture",
+]
+
+const CONDITION_IDS := [
+	"dawn_clear",
+	"noon_clear",
+	"overcast",
+	"rain",
+	"dusk",
+	"night",
+]
+
+const CONDITION_DEFAULTS := {
+	"dawn_clear": {
+		"sun_elevation_deg": 14.0,
+		"weather_id": "clear",
+		"rain_intensity_01": 0.0,
+		"wetness_01": 0.0,
+		"fog_density": 0.0024,
+		"sky_overcast_01": 0.14,
+		"daylight_factor": 0.62,
+	},
+	"noon_clear": {
+		"sun_elevation_deg": 56.0,
+		"weather_id": "clear",
+		"rain_intensity_01": 0.0,
+		"wetness_01": 0.0,
+		"fog_density": 0.0016,
+		"sky_overcast_01": 0.10,
+		"daylight_factor": 1.0,
+	},
+	"overcast": {
+		"sun_elevation_deg": 38.0,
+		"weather_id": "overcast",
+		"rain_intensity_01": 0.0,
+		"wetness_01": 0.08,
+		"fog_density": 0.0038,
+		"sky_overcast_01": 0.78,
+		"daylight_factor": 0.68,
+	},
+	"rain": {
+		"sun_elevation_deg": 28.0,
+		"weather_id": "rain",
+		"rain_intensity_01": 0.85,
+		"wetness_01": 0.88,
+		"fog_density": 0.0068,
+		"sky_overcast_01": 0.88,
+		"daylight_factor": 0.44,
+	},
+	"dusk": {
+		"sun_elevation_deg": -1.5,
+		"weather_id": "clear",
+		"rain_intensity_01": 0.0,
+		"wetness_01": 0.0,
+		"fog_density": 0.0034,
+		"sky_overcast_01": 0.24,
+		"daylight_factor": 0.24,
+	},
+	"night": {
+		"sun_elevation_deg": -14.0,
+		"weather_id": "clear",
+		"rain_intensity_01": 0.0,
+		"wetness_01": 0.0,
+		"fog_density": 0.0036,
+		"sky_overcast_01": 0.16,
+		"daylight_factor": 0.02,
+	},
+}
 
 const LENS_SHADER := """
 shader_type spatial;
@@ -55,18 +164,40 @@ var _lenses: MultiMeshInstance3D
 var _halos: MultiMeshInstance3D
 var _materials: Dictionary = {}
 var _active: Array[Dictionary] = []
+var _shadow_keys: Dictionary = {}
 var _policy: Dictionary = TIER_POLICY.High
 var _tier := "High"
 var _last_viewer := Vector3.INF
 var _solar_elevation_deg := 90.0
 var _fixture_power := 0.0
+var _volumetric_fog_energy := 0.0
+var _condition_id := "noon_clear"
+var _weather_context: Dictionary = {
+	"weather_id": "clear",
+	"rain_intensity_01": 0.0,
+	"wetness_01": 0.0,
+	"fog_density": 0.0016,
+	"sky_overcast_01": 0.10,
+	"daylight_factor": 1.0,
+}
+var _emissive_response: Dictionary = {
+	"lantern_01": 0.0,
+	"window_01": 0.06,
+	"shopfront_01": 0.10,
+	"warm_tint": Color(1.0, 0.88, 0.70, 1.0),
+}
 var _dirty := true
 var _deferred_refresh := false
 var _selection_updates := 0
+var _shadow_swaps := 0
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
+
+
+func _exit_tree() -> void:
+	shutdown()
 
 
 func register_fixture(owner: Node3D, entry_id: String, placement_id: String, placement: Transform3D,
@@ -116,6 +247,7 @@ func _remove_owner(owner_id: int) -> void:
 	for key: String in _owners.get(owner_id, []):
 		_unindex_socket(_sockets[key])
 		_sockets.erase(key)
+		_shadow_keys.erase(key)
 	_owners.erase(owner_id)
 	_queue_refresh()
 
@@ -160,32 +292,251 @@ func _refresh_after_streaming() -> void:
 		_refresh(_last_viewer)
 
 
-func update_viewer(viewer: Vector3, quality_tier: String, sun_elevation_deg: float) -> void:
+static func compute_condition_profile(sun_elevation_deg: float, weather_context: Dictionary = {}) -> Dictionary:
+	var explicit_cond: String = str(weather_context.get("condition_id", "")).strip_edges().to_lower()
+	var weather_id: String = str(weather_context.get("weather_id", weather_context.get("everyday_weather", "clear"))).strip_edges().to_lower()
+	var rain_01: float = clampf(float(weather_context.get("rain_intensity_01", 0.85 if weather_id in ["rain", "storm"] else 0.0)), 0.0, 1.0)
+	var wetness_01: float = clampf(float(weather_context.get("wetness_01", weather_context.get("wet_gloss_01", rain_01))), 0.0, 1.0)
+	var overcast_01: float = clampf(float(weather_context.get("sky_overcast_01", 0.78 if weather_id == "overcast" else (0.88 if weather_id in ["rain", "storm"] else 0.14))), 0.0, 1.0)
+	var fog_density: float = maxf(0.0, float(weather_context.get("fog_density", weather_context.get("volumetric_fog_density", 0.002))))
+	var solar_power: float = Solar.fixture_power(sun_elevation_deg)
+
+	var condition_id := explicit_cond
+	if condition_id not in CONDITION_IDS:
+		if rain_01 >= 0.25 or weather_id in ["rain", "storm"]:
+			condition_id = "rain"
+		elif sun_elevation_deg <= Solar.FIXTURE_TWILIGHT_END_DEG:
+			condition_id = "night"
+		elif sun_elevation_deg < Solar.FIXTURE_TWILIGHT_START_DEG:
+			condition_id = "dusk"
+		elif overcast_01 >= 0.55 or weather_id == "overcast":
+			condition_id = "overcast"
+		elif sun_elevation_deg < 24.0:
+			condition_id = "dawn_clear"
+		else:
+			condition_id = "noon_clear"
+
+	var exterior_power: float = solar_power
+	var lantern_emissive: float = solar_power
+	var window_emissive: float = 0.06
+	var shopfront_emissive: float = 0.10
+	var warm_tint := Color(1.0, 0.88, 0.70, 1.0)
+
+	match condition_id:
+		"dawn_clear":
+			exterior_power = solar_power
+			lantern_emissive = solar_power
+			window_emissive = lerpf(0.10, 0.55, solar_power)
+			shopfront_emissive = lerpf(0.14, 0.62, solar_power)
+			warm_tint = Color(1.0, 0.84, 0.62, 1.0)
+		"noon_clear":
+			exterior_power = solar_power
+			lantern_emissive = solar_power
+			window_emissive = 0.06
+			shopfront_emissive = 0.10
+			warm_tint = Color(0.95, 0.90, 0.82, 1.0)
+		"overcast":
+			# Shadows-of-Doubt style warm shopfront/window contrast even in overcast daytime
+			var overcast_floor: float = clampf(0.18 + 0.14 * overcast_01, 0.18, 0.32)
+			exterior_power = maxf(solar_power, overcast_floor)
+			lantern_emissive = maxf(solar_power, overcast_floor)
+			window_emissive = maxf(solar_power, 0.38)
+			shopfront_emissive = maxf(solar_power, 0.56)
+			warm_tint = Color(1.0, 0.80, 0.54, 1.0)
+		"rain":
+			var rain_floor: float = clampf(0.58 + 0.24 * rain_01, 0.58, 0.82)
+			exterior_power = maxf(solar_power, rain_floor)
+			lantern_emissive = maxf(solar_power, clampf(rain_floor + 0.06, 0.64, 0.88))
+			window_emissive = maxf(solar_power, 0.66)
+			shopfront_emissive = maxf(solar_power, 0.82)
+			warm_tint = Color(1.0, 0.77, 0.48, 1.0)
+		"dusk":
+			exterior_power = clampf(solar_power, 0.0, 1.0)
+			if explicit_cond == "dusk" and exterior_power < 0.50:
+				exterior_power = 0.68
+			lantern_emissive = clampf(maxf(exterior_power, 0.62 if explicit_cond == "dusk" else exterior_power), 0.0, 1.0)
+			window_emissive = clampf(lerpf(0.55, 0.92, exterior_power), 0.55, 0.92)
+			shopfront_emissive = clampf(lerpf(0.68, 0.96, exterior_power), 0.68, 0.96)
+			warm_tint = Color(1.0, 0.75, 0.46, 1.0)
+		"night":
+			exterior_power = 1.0
+			lantern_emissive = 1.0
+			window_emissive = 1.0
+			shopfront_emissive = 1.0
+			warm_tint = Color(1.0, 0.74, 0.44, 1.0)
+
+	# Weather/time-scaled volumetric fog scatter in [0.65, 1.10] when lamps are active;
+	# strictly 0.0 when exterior lamps are off in clear daylight (zero daytime fog bloom).
+	var vol_fog_energy: float = 0.0
+	if exterior_power > 0.001:
+		var fog_norm: float = clampf((fog_density - 0.0018) / 0.0085, 0.0, 1.0)
+		var moisture_t: float = clampf(rain_01 * 0.65 + wetness_01 * 0.15 + fog_norm * 0.35 + overcast_01 * 0.12, 0.0, 1.0)
+		var night_t: float = clampf(solar_power, 0.0, 1.0)
+		if condition_id == "night":
+			night_t = 1.0
+		elif condition_id == "dusk":
+			night_t = maxf(night_t, 0.55)
+		vol_fog_energy = clampf(
+			VOLUMETRIC_FOG_ENERGY_MIN + 0.23 * night_t + 0.22 * moisture_t,
+			VOLUMETRIC_FOG_ENERGY_MIN,
+			VOLUMETRIC_FOG_ENERGY_MAX
+		)
+
+	return {
+		"condition_id": condition_id,
+		"weather_id": weather_id,
+		"exterior_lamp_power_01": exterior_power,
+		"volumetric_fog_energy": vol_fog_energy,
+		"emissive_response": {
+			"lantern_01": lantern_emissive,
+			"window_01": window_emissive,
+			"shopfront_01": shopfront_emissive,
+			"warm_tint": warm_tint,
+		},
+	}
+
+
+func set_weather_context(weather_context: Dictionary) -> Dictionary:
+	_weather_context = weather_context.duplicate(true)
+	var sun_deg: float = float(weather_context.get("sun_elevation_deg", _solar_elevation_deg))
+	var viewer: Vector3 = _last_viewer if _last_viewer.is_finite() else Vector3.ZERO
+	update_viewer(viewer, _tier, sun_deg, _weather_context)
+	return get_stats()
+
+
+func apply_condition(condition_id: String, viewer: Vector3 = Vector3.INF, quality_tier: String = "") -> Dictionary:
+	var key := condition_id.strip_edges().to_lower()
+	if not CONDITION_DEFAULTS.has(key):
+		key = "noon_clear"
+	var cfg: Dictionary = (CONDITION_DEFAULTS[key] as Dictionary).duplicate(true)
+	cfg["condition_id"] = key
+	var target_tier: String = quality_tier if not quality_tier.strip_edges().is_empty() else _tier
+	var target_viewer: Vector3 = viewer if viewer.is_finite() else (_last_viewer if _last_viewer.is_finite() else Vector3.ZERO)
+	update_viewer(target_viewer, target_tier, float(cfg["sun_elevation_deg"]), cfg)
+	return get_stats()
+
+
+func update_viewer(
+	viewer: Vector3,
+	quality_tier: String,
+	sun_elevation_deg: float,
+	weather_context: Dictionary = {}
+) -> void:
 	if not viewer.is_finite() or not is_finite(sun_elevation_deg):
 		return
 	var normalized_tier := quality_tier.capitalize()
 	if not TIER_POLICY.has(normalized_tier):
 		normalized_tier = "High"
+	if not weather_context.is_empty():
+		_weather_context = weather_context.duplicate(true)
+	else:
+		# Explicit sun-only calls keep existing weather unless none set; preserve default clear
+		_weather_context.erase("condition_id")
+	var profile: Dictionary = compute_condition_profile(sun_elevation_deg, _weather_context)
 	var tier_changed := _tier != normalized_tier
-	var next_power := Solar.fixture_power(sun_elevation_deg)
+	var next_power: float = float(profile["exterior_lamp_power_01"])
+	var next_fog_energy: float = float(profile["volumetric_fog_energy"])
+	var next_condition: String = str(profile["condition_id"])
+	var next_emissive: Dictionary = profile["emissive_response"] as Dictionary
+
 	var power_changed := absf(next_power - _fixture_power) >= 0.01 or (
 		next_power != _fixture_power and next_power in [0.0, 1.0]
 	)
+	var fog_changed := absf(next_fog_energy - _volumetric_fog_energy) >= 0.01
+	var condition_changed := next_condition != _condition_id
+	var emissive_changed := (
+		absf(float(next_emissive["lantern_01"]) - float(_emissive_response.get("lantern_01", 0.0))) >= 0.01
+		or absf(float(next_emissive["window_01"]) - float(_emissive_response.get("window_01", 0.0))) >= 0.01
+		or absf(float(next_emissive["shopfront_01"]) - float(_emissive_response.get("shopfront_01", 0.0))) >= 0.01
+	)
+
 	_solar_elevation_deg = sun_elevation_deg
+	_condition_id = next_condition
+	_volumetric_fog_energy = next_fog_energy
 	if tier_changed:
 		_tier = normalized_tier
 		_policy = TIER_POLICY[_tier]
 		while _omnis.size() > int(_policy["omni_cap"]):
 			_omnis.pop_back().free()
-	if power_changed:
+		if int(_policy["shadow_cap"]) == 0:
+			_shadow_keys.clear()
+	if power_changed or emissive_changed or condition_changed:
 		_fixture_power = next_power
+		_emissive_response = next_emissive.duplicate(true)
 		for rec: Dictionary in _materials.values():
 			_apply_material_power(rec)
 	var moved := not _last_viewer.is_finite() or _last_viewer.distance_squared_to(viewer) > RESELECT_DISTANCE_M * RESELECT_DISTANCE_M
-	if _dirty or tier_changed or power_changed or (moved and _fixture_power > 0.0):
+	if _dirty or tier_changed or power_changed or fog_changed or condition_changed or (moved and _fixture_power > 0.0):
 		_refresh(viewer)
 	elif moved:
 		_last_viewer = viewer
+
+
+func _is_shadow_eligible(rec: Dictionary) -> bool:
+	if rec.has("cast_shadow"):
+		return bool(rec["cast_shadow"])
+	var kind: String = str(rec.get("kind", "fixture")).strip_edges().to_lower()
+	return kind in SHADOW_ELIGIBLE_KINDS
+
+
+func _select_shadow_casters(omni_entries: Array[Dictionary]) -> Dictionary:
+	var shadow_cap: int = int(_policy.get("shadow_cap", 0))
+	var shadow_distance: float = float(_policy.get("shadow_distance", 0.0))
+	var omni_distance: float = float(_policy.get("omni_distance", 42.0))
+	if shadow_cap <= 0 or shadow_distance <= 0.0 or _fixture_power <= 0.001 or omni_entries.is_empty():
+		return {}
+
+	var eligible: Array[Dictionary] = []
+	for item: Dictionary in omni_entries:
+		var rec: Dictionary = item["socket"]
+		if not _is_shadow_eligible(rec):
+			continue
+		var key: String = str(rec["key"])
+		var dist: float = float(item["distance"])
+		var was_shadow: bool = _shadow_keys.has(key)
+		var max_dist: float = minf(omni_distance, shadow_distance + (SHADOW_HYSTERESIS_M if was_shadow else 0.0))
+		if dist > max_dist:
+			continue
+		var effective_dist: float = maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist
+		eligible.append({
+			"key": key,
+			"socket": rec,
+			"distance": dist,
+			"effective_dist": effective_dist,
+			"was_shadow": was_shadow,
+			"position": (rec["world_transform"] as Transform3D).origin,
+			"placement_group": "%d/%s" % [(rec["owner"] as Node3D).get_instance_id(), str(rec["placement_id"])],
+		})
+
+	eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if not is_equal_approx(float(a["effective_dist"]), float(b["effective_dist"])):
+			return float(a["effective_dist"]) < float(b["effective_dist"])
+		if bool(a["was_shadow"]) != bool(b["was_shadow"]):
+			return bool(a["was_shadow"])
+		return str(a["socket"]["order_key"]) < str(b["socket"]["order_key"])
+	)
+
+	var selected: Dictionary = {}
+	var selected_positions_by_group: Dictionary = {}
+	var dedup_sq: float = SAME_PLACEMENT_SHADOW_DEDUP_M * SAME_PLACEMENT_SHADOW_DEDUP_M
+	for cand: Dictionary in eligible:
+		if selected.size() >= shadow_cap:
+			break
+		var group_id: String = str(cand["placement_group"])
+		var pos: Vector3 = cand["position"]
+		var too_close_same_prop: bool = false
+		if selected_positions_by_group.has(group_id):
+			for prev_pos: Vector3 in selected_positions_by_group[group_id]:
+				if pos.distance_squared_to(prev_pos) < dedup_sq:
+					too_close_same_prop = true
+					break
+		if too_close_same_prop:
+			continue
+		selected[str(cand["key"])] = true
+		if not selected_positions_by_group.has(group_id):
+			selected_positions_by_group[group_id] = []
+		selected_positions_by_group[group_id].append(pos)
+	return selected
 
 
 func _refresh(viewer: Vector3) -> void:
@@ -194,14 +545,33 @@ func _refresh(viewer: Vector3) -> void:
 	_selection_updates += 1
 	_active.clear()
 	var omni_count := 0
+	var next_shadow_keys: Dictionary = {}
 	if _fixture_power > 0.0 and not _sockets.is_empty():
 		var visual_distance: float = _policy["visual_distance"]
 		var omni_distance: float = _policy["omni_distance"]
+		var shadow_distance: float = float(_policy.get("shadow_distance", 0.0))
 		var local_inverse := global_transform.affine_inverse()
 		var candidates := _nearby_sockets(viewer, visual_distance)
 		if not candidates.is_empty():
 			_ensure_visual_buffers()
-		for index in mini(candidates.size(), int(_policy["visual_cap"])):
+
+		var capped_count: int = mini(candidates.size(), int(_policy["visual_cap"]))
+		var omni_entries: Array[Dictionary] = []
+		var omni_by_index: Dictionary = {}
+		for index in capped_count:
+			var candidate: Dictionary = candidates[index]
+			var rec: Dictionary = candidate["socket"]
+			var distance := sqrt(float(candidate["distance_sq"]))
+			if distance < omni_distance and float(rec["energy"]) > 0.0 and omni_entries.size() < int(_policy["omni_cap"]):
+				var entry := {"socket": rec, "distance": distance, "visual_index": index}
+				omni_entries.append(entry)
+				omni_by_index[index] = entry
+
+		next_shadow_keys = _select_shadow_casters(omni_entries)
+		if not _same_key_set(next_shadow_keys, _shadow_keys):
+			_shadow_swaps += 1
+
+		for index in capped_count:
 			var candidate: Dictionary = candidates[index]
 			var rec: Dictionary = candidate["socket"]
 			var distance := sqrt(float(candidate["distance_sq"]))
@@ -221,14 +591,27 @@ func _refresh(viewer: Vector3) -> void:
 			_lenses.multimesh.set_instance_custom_data(index, data)
 			_halos.multimesh.set_instance_custom_data(index, data)
 
-			var native := distance < omni_distance and float(rec["energy"]) > 0.0 and omni_count < int(_policy["omni_cap"])
+			var native: bool = omni_by_index.has(index)
+			var casts_shadow: bool = false
 			if native:
 				var light := _ensure_omni(omni_count)
+				casts_shadow = next_shadow_keys.has(str(rec["key"]))
 				light.global_position = world_transform.origin
 				light.light_color = tint
 				light.omni_range = clampf(float(rec["radius"]) * float(rec["max_scale"]), 0.25, 26.0)
 				light.light_energy = float(rec["energy"]) * _fixture_power * (1.0 - smoothstep(omni_distance * 0.76, omni_distance, distance))
+				light.light_volumetric_fog_energy = _volumetric_fog_energy
+				light.shadow_enabled = casts_shadow
+				light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+				light.shadow_bias = 0.06
+				light.shadow_normal_bias = 1.2
+				light.shadow_blur = 1.15
+				light.distance_fade_enabled = true
+				light.distance_fade_begin = omni_distance * 0.72
+				light.distance_fade_shadow = maxf(2.0, shadow_distance * 0.85)
+				light.distance_fade_length = maxf(4.0, omni_distance * 0.28)
 				light.set_meta("fixture_socket_id", rec["id"])
+				light.set_meta("fixture_socket_key", rec["key"])
 				light.show()
 				omni_count += 1
 
@@ -236,6 +619,7 @@ func _refresh(viewer: Vector3) -> void:
 				"entry_id": rec["entry_id"],
 				"placement_id": rec["placement_id"],
 				"socket_id": rec["id"],
+				"socket_key": rec["key"],
 				"area": rec["area"],
 				"kind": rec["kind"],
 				"source": rec["source"],
@@ -244,10 +628,15 @@ func _refresh(viewer: Vector3) -> void:
 				"halo_position": _vector_data(rec["world_halo_pos"]),
 				"strength_01": strength,
 				"active_omni": native,
+				"casts_shadow": casts_shadow,
+				"volumetric_fog_energy": _volumetric_fog_energy if native else 0.0,
 			})
+	_shadow_keys = next_shadow_keys
 	for index in range(omni_count, _omnis.size()):
 		_omnis[index].hide()
 		_omnis[index].light_energy = 0.0
+		_omnis[index].shadow_enabled = false
+		_omnis[index].light_volumetric_fog_energy = 0.0
 	if _lenses != null:
 		_lenses.multimesh.visible_instance_count = _active.size()
 		_halos.multimesh.visible_instance_count = _active.size()
@@ -280,9 +669,13 @@ func _ensure_omni(index: int) -> OmniLight3D:
 		var light := OmniLight3D.new()
 		light.name = "FixtureLight_%02d" % index
 		light.shadow_enabled = false
+		light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		light.shadow_bias = 0.06
+		light.shadow_normal_bias = 1.2
+		light.shadow_blur = 1.15
 		light.light_bake_mode = Light3D.BAKE_DISABLED
-		light.light_volumetric_fog_energy = 0.14
-		light.light_specular = 0.28
+		light.light_volumetric_fog_energy = _volumetric_fog_energy
+		light.light_specular = 0.34
 		light.omni_attenuation = 1.55
 		add_child(light)
 		_omnis.append(light)
@@ -316,20 +709,50 @@ func _create_visual_batch(label: String, mesh: PrimitiveMesh, shader_code: Strin
 	return batch
 
 
+static func _normalize_emissive_role(role: String, source: Material = null) -> String:
+	var clean := role.strip_edges().to_lower()
+	if clean.is_empty() and source != null:
+		clean = str(source.get_meta("emissive_role", source.get_meta("fixture_role", ""))).strip_edges().to_lower()
+	match clean:
+		"window", "windows", "residential_window":
+			return "window"
+		"shopfront", "storefront", "shop_window", "tavern_window":
+			return "shopfront"
+		_:
+			return "lantern"
+
+
 ## Keep shared hydrator materials isolated from the time of day in this world.
-func fixture_material(source: Material) -> Material:
+func fixture_material(source: Material, role: String = "") -> Material:
 	if source == null:
 		return source
-	var key := source.get_instance_id()
+	var resolved_role := _normalize_emissive_role(role, source)
+	var key := "%d/%s" % [source.get_instance_id(), resolved_role]
 	if _materials.has(key):
 		return _materials[key]["material"]
 	var energy := baked_emission_energy(source)
+	if energy <= 0.0 and not role.is_empty() and source is ShaderMaterial:
+		var raw_e: Variant = (source as ShaderMaterial).get_shader_parameter("emissive_strength")
+		if raw_e is float or raw_e is int:
+			energy = float(raw_e)
 	if energy <= 0.0:
 		return source
-	var rec := {"source": source, "material": source.duplicate(false), "emission": energy}
+	var dup: Material = source.duplicate(false)
+	var rec := {
+		"source": source,
+		"material": dup,
+		"emission": energy,
+		"role": resolved_role,
+	}
+	if dup is BaseMaterial3D:
+		rec["base_emission_color"] = (dup as BaseMaterial3D).emission
 	_materials[key] = rec
 	_apply_material_power(rec)
-	return rec["material"]
+	return dup
+
+
+func register_emissive_material(source: Material, role: String = "lantern") -> Material:
+	return fixture_material(source, role)
 
 
 static func baked_emission_energy(source: Material) -> float:
@@ -343,23 +766,76 @@ static func baked_emission_energy(source: Material) -> float:
 
 func _apply_material_power(rec: Dictionary) -> void:
 	var material: Material = rec["material"]
-	var strength: float = float(rec["emission"]) * _fixture_power
+	var role: String = str(rec.get("role", "lantern"))
+	var response_key: String = "%s_01" % role
+	var mult: float = float(_emissive_response.get(response_key, _fixture_power))
+	var strength: float = float(rec["emission"]) * mult
 	if material is ShaderMaterial:
 		material.set_shader_parameter("emissive_strength", strength)
 	elif material is BaseMaterial3D:
-		material.emission_energy_multiplier = strength
+		var bm := material as BaseMaterial3D
+		bm.emission_energy_multiplier = strength
+		if rec.has("base_emission_color") and role in ["window", "shopfront"]:
+			var base_col: Color = rec["base_emission_color"] as Color
+			var warm_tint: Color = _emissive_response.get("warm_tint", Color(1.0, 0.84, 0.58, 1.0)) as Color
+			bm.emission = base_col.lerp(base_col * warm_tint, clampf(mult, 0.0, 1.0) * 0.45)
 
 
-func fixture_mesh(source: Mesh) -> Mesh:
+func fixture_mesh(source: Mesh, role: String = "") -> Mesh:
 	var fixture: Mesh = source
 	for surface in source.get_surface_count():
 		var original := source.surface_get_material(surface)
-		var material := fixture_material(original)
+		var material := fixture_material(original, role)
 		if material != original:
 			if fixture == source:
 				fixture = source.duplicate(false)
 			fixture.surface_set_material(surface, material)
 	return fixture
+
+
+func get_shadow_caster_keys() -> Array[String]:
+	var keys: Array[String] = []
+	for k: Variant in _shadow_keys.keys():
+		keys.append(str(k))
+	keys.sort()
+	return keys
+
+
+func get_emissive_response() -> Dictionary:
+	return _emissive_response.duplicate(true)
+
+
+func get_volumetric_fog_energy() -> float:
+	return _volumetric_fog_energy
+
+
+func shutdown() -> Dictionary:
+	for light: OmniLight3D in _omnis:
+		if light != null and is_instance_valid(light):
+			if light.get_parent() != null:
+				light.get_parent().remove_child(light)
+			light.free()
+	_omnis.clear()
+	if _lenses != null and is_instance_valid(_lenses):
+		if _lenses.get_parent() != null:
+			_lenses.get_parent().remove_child(_lenses)
+		_lenses.free()
+	_lenses = null
+	if _halos != null and is_instance_valid(_halos):
+		if _halos.get_parent() != null:
+			_halos.get_parent().remove_child(_halos)
+		_halos.free()
+	_halos = null
+	_owners.clear()
+	_sockets.clear()
+	_cells.clear()
+	_materials.clear()
+	_active.clear()
+	_shadow_keys.clear()
+	return {
+		"shutdown_complete": true,
+		"remaining_children": get_child_count(),
+	}
 
 
 func get_stats() -> Dictionary:
@@ -375,11 +851,16 @@ func get_stats() -> Dictionary:
 		kinds[kind] = int(kinds.get(kind, 0)) + 1
 		sources[source] = int(sources.get(source, 0)) + 1
 	var active_omni := 0
+	var active_shadow := 0
 	for light: OmniLight3D in _omnis:
 		if light.visible:
 			active_omni += 1
+			if light.shadow_enabled:
+				active_shadow += 1
 	return {
 		"phase": Solar.fixture_phase(_solar_elevation_deg),
+		"condition_id": _condition_id,
+		"weather_id": str(_weather_context.get("weather_id", "clear")),
 		"power_01": _fixture_power,
 		"sun_elevation_deg": _solar_elevation_deg,
 		"quality_tier": _tier,
@@ -388,6 +869,15 @@ func get_stats() -> Dictionary:
 		"registered_by_kind": kinds,
 		"registered_by_source": sources,
 		"active_omni_lights": active_omni,
+		"active_shadow_lights": active_shadow,
+		"shadow_cap": int(_policy.get("shadow_cap", 0)),
+		"shadow_distance_m": float(_policy.get("shadow_distance", 0.0)),
+		"shadow_hysteresis_m": SHADOW_HYSTERESIS_M,
+		"shadow_caster_keys": get_shadow_caster_keys(),
+		"shadow_swaps": _shadow_swaps,
+		"volumetric_fog_energy": _volumetric_fog_energy,
+		"emissive_response": _emissive_response.duplicate(true),
+		"registered_emissive_materials": _materials.size(),
 		"active_emissive_lenses": _active.size(),
 		"active_halos": _active.size(),
 		"omni_pool_size": _omnis.size(),
@@ -396,6 +886,15 @@ func get_stats() -> Dictionary:
 		"selection_updates": _selection_updates,
 		"active_fixtures": _active.duplicate(true),
 	}
+
+
+func _same_key_set(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for key: Variant in a.keys():
+		if not b.has(key):
+			return false
+	return true
 
 
 func _vector_data(value: Vector3) -> Array[float]:

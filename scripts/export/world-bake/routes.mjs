@@ -8,6 +8,9 @@ export const LANDFORM_CATALOG_PATH = fileURLToPath(new URL(
 export const QUALITY_FINDINGS_PATH = fileURLToPath(new URL(
   '../../../data/asset_standards/quality_findings.v1.json', import.meta.url,
 ));
+export const WORLD_TAG_REVIEWS_PATH = fileURLToPath(new URL(
+  '../../../data/asset_standards/world_tag_reviews.v1.json', import.meta.url,
+));
 export const WORLD_GLB_ROUTE = 'world_glb';
 export const LANDFORM_ROUTE = 'landform_recipe';
 export const UNCLASSIFIED_LANDFORM_ROUTE = 'unclassified_landform';
@@ -15,6 +18,20 @@ export const MISSING_BUILD_ROUTE = 'missing_build';
 export const CALIBRATION_ROUTE = 'calibration_only';
 export const QUALITY_BLOCKED_ROUTE = 'quality_blocked';
 export const WORLD_REVIEW_PENDING = 'pending_cloud_review';
+export const VALID_WORLD_BAKE_ROUTES = Object.freeze([
+  'world_glb',
+  'landform_recipe',
+  'layout',
+  'polity_ui',
+  'weather_fx',
+  'water_weather_fx',
+  'story_data',
+  'avatar_expression',
+  'wardrobe_ui',
+  'calibration_only',
+  'quality_blocked',
+]);
+export const VALID_WORLD_BAKE_ROUTE_SET = new Set(VALID_WORLD_BAKE_ROUTES);
 
 export function readLandformRecipes(filename = LANDFORM_CATALOG_PATH) {
   if (!fs.existsSync(filename)) return new Map();
@@ -48,6 +65,11 @@ export function readWorldTags(filename) {
     byId.set(row.assetId, row);
   }
   return byId;
+}
+
+export function readWorldTagReviews(filename = WORLD_TAG_REVIEWS_PATH) {
+  if (!fs.existsSync(filename)) return new Map();
+  return readWorldTags(filename);
 }
 
 export function readQualityFindings(filename = QUALITY_FINDINGS_PATH) {

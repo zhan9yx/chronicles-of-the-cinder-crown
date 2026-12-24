@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/surface_kit.v1.schema.json",
+  "title": "0.05m Micro-Voxel Surface Kit Sidecar Schema v1",
+  "description": "Canonical sidecar contract for 4m x 4m (80x80 @ 0.05m) micro-voxel ground surface kits compiled into Godot 4.7 Texture2DArray PBR layers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "sizeM",
+    "grid",
+    "voxelSizeM",
+    "zones",
+    "grades",
+    "orientation",
+    "seamlessMode",
+    "edgeCodes",
+    "semanticMaterials",
+    "heightRangeMm",
+    "supportsWetness",
+    "supportsSnow",
+    "layerIndex"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,95}$",
+      "description": "Unique canonical surface kit entry ID."
+    },
+    "sizeM": {
+      "type": "array",
+      "prefixItems": [
+        { "const": 4 },
+        { "const": 4 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Physical footprint in meters, permanently locked to [4, 4]."
+    },
+    "grid": {
+      "type": "array",
+      "prefixItems": [
+        { "const": 80 },
+        { "const": 80 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Horizontal micro-voxel column count [widthX, depthZ], permanently locked to [80, 80]."
+    },
+    "voxelSizeM": {
+      "const": 0.05,
+      "description": "Physical voxel pitch in meters (0.05m = 50mm)."
+    },
+    "zones": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/surfaceZone"
+      },
+      "description": "Frozen SurfaceZone 0..14 names supported by this kit."
+    },
+    "grades": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/roadGrade"
+      },
+      "description": "Optional RoadGrade qualifiers for road-affiliated kits."
+    },
+    "orientation": {
+      "enum": ["world_xz", "road_sd", "polar_plaza"],
+      "description": "Coordinate domain used by the shader to sample this kit."
+    },
+    "seamlessMode": {
+      "enum": ["tile_xz", "strip_z", "hub_4way"],
+      "description": "Border wrap/symmetry contract validated by the surface kit compiler."
+    },
+    "edgeCodes": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_]{1,16}$"
+      },
+      "description": "Edge matching codes in [north(-Z), east(+X), south(+Z), west(-X)] order."
+    },
+    "semanticMaterials": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "Canonical semantic material keys present on the top surface (no fluid placeholders)."
+    },
+    "heightRangeMm": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": -500,
+        "maximum": 500
+      },
+      "description": "Relative micro-relief height bounds [minMm, maxMm] encoded into ORMH.A."
+    },
+    "supportsWetness": {
+      "type": "boolean",
+      "description": "Whether weather wetness and puddle darkening apply to this kit."
+    },
+    "supportsSnow": {
+      "type": "boolean",
+      "description": "Whether seasonal/weather snow accumulation applies to this kit."
+    },
+    "layerIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "description": "Deterministic Texture2DArray slice index matching Rust kit_primary/kit_secondary."
+    }
+  },
+  "$defs": {
+    "surfaceZone": {
+      "enum": [
+        "natural",
+        "carriageway",
+        "gutter",
+        "curb",
+        "sidewalk",
+        "greenbelt",
+        "tree_pit",
+        "frontage",
+        "plaza",
+        "quay",
+        "trail",
+        "shoulder",
+        "crossing",
+        "stairs",
+        "bridge"
+      ]
+    },
+    "roadGrade": {
+      "enum": [
+        "ceremonial",
+        "commercial",
+        "residential",
+        "post",
+        "rural",
+        "trail"
+      ]
+    }
+  }
+}

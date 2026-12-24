@@ -22,13 +22,13 @@ signal telemetry_sampled(snapshot: Dictionary)
 signal lighting_calibration_changed(effective_state: Dictionary)
 
 const TELEMETRY_SCHEMA: String = "seed_perf_telemetry_v2"
-const HARDWARE_BASELINE: String = "nvidia_rtx_3060_3070_1080p60"
-const TARGET_RESOLUTION: String = "1920x1080"
-const TARGET_FPS: float = 60.0
-const TARGET_FRAME_MS: float = 16.67
+const HARDWARE_BASELINE: String = SeedQualityProfile.HARDWARE_BASELINE
+const TARGET_RESOLUTION: String = SeedQualityProfile.TARGET_RESOLUTION
+const TARGET_FPS: float = SeedQualityProfile.TARGET_FPS
+const TARGET_FRAME_MS: float = SeedQualityProfile.TARGET_FRAME_BUDGET_MS
 const RING_BUFFER_CAPACITY: int = 180
 
-const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
+const QUALITY_TIERS: Array[String] = SeedQualityProfile.QUALITY_TIERS
 
 const SIM_INVARIANTS: Dictionary = {
 	"sim_hz": 60,
@@ -43,197 +43,9 @@ const SIM_INVARIANTS: Dictionary = {
 	"hydro_mill_state_locked": true,
 }
 
-## Strictly monotonic visual budgets across Low -> Medium -> High -> Ultra.
-## High is calibrated for NVIDIA RTX 3060/3070 1080p >= 60 FPS (p95 <= 16.67 ms).
-## Single authoritative source of truth for unified `camera_far_m` (WP-050-S):
-##   Low = 1400m, Medium = 2600m, High = 4000m (>= 3800m Ring 3), Ultra = 4800m (>= 4500m Cordillera).
-## Expanding far clip ONLY reveals cheap distant Horizon rings; building/foliage/shadow budgets stay locked.
-const TIER_PROFILES: Dictionary = {
-	"Low": {
-		"tier_index": 0,
-		"shadow_atlas_size": 1024,
-		"directional_shadow_size": 1024,
-		"directional_shadow_max_distance_m": 120.0,
-		"directional_shadow_splits": 1,
-		"shadow_soft_quality": 0,
-		"shadow_small_prop_cutoff_m": 18.0,
-		"horizon_ring_density": 0.40,
-		"horizon_max_distance_m": 1600.0,
-		"camera_far_m": 1400.0,
-		"hlod_distances_m": [40.0, 110.0, 280.0],
-		"monumental_horizon_m": 650.0,
-		"terrain_stream_radius_chunks": 4,
-		"foliage_draw_distance_m": 65.0,
-		"foliage_density_scale": 0.45,
-		"water_reflection_detail": 0,
-		"water_ssr_enabled": false,
-		"ssr_enabled": false,
-		"water_caustic_strength_scale": 0.35,
-		"water_refraction_strength_scale": 0.0,
-		"volumetric_fog_enabled": false,
-		"volumetric_fog_samples": 0,
-		"volumetric_fog_length_m": 0.0,
-		"volumetric_fog_detail_spread": 1.0,
-		"volumetric_fog_density": 0.0022,
-		"ssao_enabled": false,
-		"ssao_radius": 1.0,
-		"ssao_intensity": 0.0,
-		"ssil_enabled": false,
-		"sdfgi_enabled": false,
-		"glow_enabled": false,
-		"msaa_3d": 0,
-		"screen_space_aa": 0,
-		"use_taa": false,
-		"particle_budget_scale": 0.35,
-		"prop_visibility_range_m": 110.0,
-		"prop_visibility_margin_m": 12.0,
-		"prop_scale_mult": 0.58,
-		"max_draw_calls_budget": 550,
-		"max_active_triangles_budget": 700000,
-		"max_near_terrain_triangles_budget": 140000,
-		"max_horizon_triangles_budget": 65000,
-		"max_foliage_triangles_budget": 120000,
-		"p95_budget_ms": 14.5,
-	},
-	"Medium": {
-		"tier_index": 1,
-		"shadow_atlas_size": 2048,
-		"directional_shadow_size": 2048,
-		"directional_shadow_max_distance_m": 180.0,
-		"directional_shadow_splits": 2,
-		"shadow_soft_quality": 1,
-		"shadow_small_prop_cutoff_m": 28.0,
-		"horizon_ring_density": 0.68,
-		"horizon_max_distance_m": 2600.0,
-		"camera_far_m": 2600.0,
-		"hlod_distances_m": [56.0, 160.0, 420.0],
-		"monumental_horizon_m": 1300.0,
-		"terrain_stream_radius_chunks": 6,
-		"foliage_draw_distance_m": 115.0,
-		"foliage_density_scale": 0.72,
-		"water_reflection_detail": 1,
-		"water_ssr_enabled": false,
-		"ssr_enabled": false,
-		"water_caustic_strength_scale": 0.70,
-		"water_refraction_strength_scale": 0.65,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 64,
-		"volumetric_fog_length_m": 128.0,
-		"volumetric_fog_detail_spread": 1.6,
-		"volumetric_fog_density": 0.0025,
-		"ssao_enabled": true,
-		"ssao_radius": 1.8,
-		"ssao_intensity": 1.4,
-		"ssil_enabled": false,
-		"sdfgi_enabled": false,
-		"glow_enabled": true,
-		"msaa_3d": 0,
-		"screen_space_aa": 1,
-		"use_taa": false,
-		"particle_budget_scale": 0.65,
-		"prop_visibility_range_m": 175.0,
-		"prop_visibility_margin_m": 18.0,
-		"prop_scale_mult": 0.80,
-		"max_draw_calls_budget": 950,
-		"max_active_triangles_budget": 1050000,
-		"max_near_terrain_triangles_budget": 195000,
-		"max_horizon_triangles_budget": 95000,
-		"max_foliage_triangles_budget": 185000,
-		"p95_budget_ms": 16.0,
-	},
-	"High": {
-		"tier_index": 2,
-		"shadow_atlas_size": 2048,
-		"directional_shadow_size": 2048,
-		"directional_shadow_max_distance_m": 240.0,
-		"directional_shadow_splits": 4,
-		"shadow_soft_quality": 2,
-		"shadow_small_prop_cutoff_m": 42.0,
-		"horizon_ring_density": 1.00,
-		"horizon_max_distance_m": 3800.0,
-		"camera_far_m": 4000.0,
-		"hlod_distances_m": [72.0, 220.0, 650.0],
-		"monumental_horizon_m": 1650.0,
-		"terrain_stream_radius_chunks": 8,
-		"foliage_draw_distance_m": 180.0,
-		"foliage_density_scale": 1.00,
-		"water_reflection_detail": 2,
-		"water_ssr_enabled": false,
-		"ssr_enabled": false,
-		"water_caustic_strength_scale": 1.00,
-		"water_refraction_strength_scale": 1.00,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 128,
-		"volumetric_fog_length_m": 192.0,
-		"volumetric_fog_detail_spread": 2.0,
-		"volumetric_fog_density": 0.0028,
-		"ssao_enabled": true,
-		"ssao_radius": 2.5,
-		"ssao_intensity": 1.8,
-		"ssil_enabled": false,
-		"sdfgi_enabled": false,
-		"glow_enabled": true,
-		"msaa_3d": 0,
-		"screen_space_aa": 1,
-		"use_taa": false,
-		"particle_budget_scale": 1.00,
-		"prop_visibility_range_m": 250.0,
-		"prop_visibility_margin_m": 24.0,
-		"prop_scale_mult": 1.00,
-		"max_draw_calls_budget": 1500,
-		"max_active_triangles_budget": 1500000,
-		"max_near_terrain_triangles_budget": 250000,
-		"max_horizon_triangles_budget": 120000,
-		"max_foliage_triangles_budget": 250000,
-		"p95_budget_ms": 16.67,
-	},
-	"Ultra": {
-		"tier_index": 3,
-		"shadow_atlas_size": 4096,
-		"directional_shadow_size": 4096,
-		"directional_shadow_max_distance_m": 900.0,
-		"directional_shadow_splits": 4,
-		"shadow_soft_quality": 4,
-		"shadow_small_prop_cutoff_m": 64.0,
-		"horizon_ring_density": 1.35,
-		"horizon_max_distance_m": 4500.0,
-		"camera_far_m": 4800.0,
-		"hlod_distances_m": [110.0, 320.0, 1100.0],
-		"monumental_horizon_m": 2200.0,
-		"terrain_stream_radius_chunks": 10,
-		"foliage_draw_distance_m": 280.0,
-		"foliage_density_scale": 1.25,
-		"water_reflection_detail": 3,
-		"water_ssr_enabled": true,
-		"ssr_enabled": true,
-		"water_caustic_strength_scale": 1.20,
-		"water_refraction_strength_scale": 1.15,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 192,
-		"volumetric_fog_length_m": 240.0,
-		"volumetric_fog_detail_spread": 2.6,
-		"volumetric_fog_density": 0.0032,
-		"ssao_enabled": true,
-		"ssao_radius": 2.5,
-		"ssao_intensity": 2.2,
-		"ssil_enabled": true,
-		"sdfgi_enabled": true,
-		"glow_enabled": true,
-		"msaa_3d": 1,
-		"screen_space_aa": 1,
-		"use_taa": false,
-		"particle_budget_scale": 1.25,
-		"prop_visibility_range_m": 360.0,
-		"prop_visibility_margin_m": 32.0,
-		"prop_scale_mult": 1.35,
-		"max_draw_calls_budget": 2600,
-		"max_active_triangles_budget": 2600000,
-		"max_near_terrain_triangles_budget": 340000,
-		"max_horizon_triangles_budget": 120000,
-		"max_foliage_triangles_budget": 340000,
-		"p95_budget_ms": 22.0,
-	},
-}
+## Single authoritative 4-tier visual profiles (delegated to SeedQualityProfile).
+## Zero duplicate environment/shadow/SSAO/SSIL/SDFGI/SSR/AA tables.
+const TIER_PROFILES: Dictionary = SeedQualityProfile.TIER_PROFILES
 
 @export var auto_sample_enabled: bool = true
 @export var enable_f2_hotkey: bool = true
@@ -561,45 +373,27 @@ func get_lighting_preset_switch_count() -> int:
 
 
 static func normalize_quality_tier(tier: String) -> String:
-	var clean: String = tier.strip_edges().to_lower()
-	match clean:
-		"low":
-			return "Low"
-		"med", "medium":
-			return "Medium"
-		"high":
-			return "High"
-		"ultra":
-			return "Ultra"
-		_:
-			return "High"
+	return SeedQualityProfile.normalize_quality_tier(tier)
 
 
-static func get_tier_profile(tier: String) -> Dictionary:
-	var norm: String = normalize_quality_tier(tier)
-	return (TIER_PROFILES[norm] as Dictionary).duplicate(true)
+static func get_tier_profile(tier: String, options: Dictionary = {}) -> Dictionary:
+	return SeedQualityProfile.get_profile(tier, options)
 
 
-static func get_all_tier_profiles() -> Dictionary:
-	var out: Dictionary = {}
-	for t: String in QUALITY_TIERS:
-		out[t] = get_tier_profile(t)
-	return out
+static func get_all_tier_profiles(options: Dictionary = {}) -> Dictionary:
+	return SeedQualityProfile.get_all_profiles(options)
 
 
 static func get_camera_far_for_tier(tier: String) -> float:
-	var norm: String = normalize_quality_tier(tier)
-	return float((TIER_PROFILES[norm] as Dictionary)["camera_far_m"])
+	return SeedQualityProfile.get_camera_far_for_tier(tier)
 
 
 static func get_unified_camera_far_table() -> Dictionary:
-	var table: Dictionary = {}
-	for t: String in QUALITY_TIERS:
-		table[t] = float((TIER_PROFILES[t] as Dictionary)["camera_far_m"])
-	return table
+	return SeedQualityProfile.get_unified_camera_far_table()
 
 
-## Verifies that every visual quality budget scales monotonically from Low -> Medium -> High -> Ultra.
+## Verifies that every visual quality budget scales monotonically from Low -> Medium -> High -> Ultra
+## and enforces zero double temporal AA (TAA vs FSR2 mutual exclusion).
 static func verify_tier_budget_monotonicity() -> Dictionary:
 	var strict_increasing_keys: Array[String] = [
 		"directional_shadow_max_distance_m",
@@ -624,6 +418,7 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		"max_active_triangles_budget",
 		"max_near_terrain_triangles_budget",
 		"max_foliage_triangles_budget",
+		"aa_quality_rank",
 	]
 	var non_decreasing_keys: Array[String] = [
 		"shadow_atlas_size",
@@ -632,30 +427,31 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		"shadow_soft_quality",
 		"water_refraction_strength_scale",
 		"msaa_3d",
-		"screen_space_aa",
+		"ssr_max_steps",
 		"max_horizon_triangles_budget",
 	]
 
+	var profiles: Dictionary = SeedQualityProfile.get_all_profiles()
 	var violations: Array[String] = []
 	for key: String in strict_increasing_keys:
 		for i: int in range(QUALITY_TIERS.size() - 1):
 			var ta: String = QUALITY_TIERS[i]
 			var tb: String = QUALITY_TIERS[i + 1]
-			var va: float = float((TIER_PROFILES[ta] as Dictionary)[key])
-			var vb: float = float((TIER_PROFILES[tb] as Dictionary)[key])
+			var va: float = float((profiles[ta] as Dictionary)[key])
+			var vb: float = float((profiles[tb] as Dictionary)[key])
 			if not (vb > va):
 				violations.append("%s not strictly increasing: %s(%.3f) -> %s(%.3f)" % [key, ta, va, tb, vb])
 
 	for key: String in non_decreasing_keys:
-		var v_low: float = float((TIER_PROFILES["Low"] as Dictionary)[key])
-		var v_ultra: float = float((TIER_PROFILES["Ultra"] as Dictionary)[key])
+		var v_low: float = float((profiles["Low"] as Dictionary)[key])
+		var v_ultra: float = float((profiles["Ultra"] as Dictionary)[key])
 		if not (v_ultra > v_low):
 			violations.append("%s Ultra(%.3f) must exceed Low(%.3f)" % [key, v_ultra, v_low])
 		for i: int in range(QUALITY_TIERS.size() - 1):
 			var ta: String = QUALITY_TIERS[i]
 			var tb: String = QUALITY_TIERS[i + 1]
-			var va: float = float((TIER_PROFILES[ta] as Dictionary)[key])
-			var vb: float = float((TIER_PROFILES[tb] as Dictionary)[key])
+			var va: float = float((profiles[ta] as Dictionary)[key])
+			var vb: float = float((profiles[tb] as Dictionary)[key])
 			if vb < va:
 				violations.append("%s decreased: %s(%.3f) -> %s(%.3f)" % [key, ta, va, tb, vb])
 
@@ -664,14 +460,25 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		for i: int in range(QUALITY_TIERS.size() - 1):
 			var ta: String = QUALITY_TIERS[i]
 			var tb: String = QUALITY_TIERS[i + 1]
-			var da: float = float(((TIER_PROFILES[ta] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
-			var db: float = float(((TIER_PROFILES[tb] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
+			var da: float = float(((profiles[ta] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
+			var db: float = float(((profiles[tb] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
 			if not (db > da):
 				violations.append("hlod_distances_m[%d] not strictly increasing: %s(%.1f) -> %s(%.1f)" % [ring_i, ta, da, tb, db])
 
-	# Verify v0.5.0 unified far plane covers Ring 3 alpine mountains on High (>= 3800m) and Cordillera on Ultra (>= 4500m)
-	var high_far: float = float((TIER_PROFILES["High"] as Dictionary)["camera_far_m"])
-	var ultra_far: float = float((TIER_PROFILES["Ultra"] as Dictionary)["camera_far_m"])
+	# Verify mutually exclusive AA contract across native and scaled resolutions
+	for t: String in QUALITY_TIERS:
+		for sc: float in [1.0, 0.75]:
+			var aa: Dictionary = SeedQualityProfile.resolve_aa_contract(t, sc)
+			if bool(aa.get("double_temporal_aa", false)):
+				violations.append("Double temporal AA detected on %s scale=%.2f" % [t, sc])
+			if bool(aa.get("use_taa", false)) and int(aa.get("screen_space_aa", 0)) != int(Viewport.SCREEN_SPACE_AA_DISABLED):
+				violations.append("TAA stacked with screen_space_aa on %s scale=%.2f" % [t, sc])
+			if bool(aa.get("fsr2_enabled", false)) and (bool(aa.get("use_taa", false)) or int(aa.get("screen_space_aa", 0)) != int(Viewport.SCREEN_SPACE_AA_DISABLED)):
+				violations.append("FSR2 stacked with TAA/SSAA on %s scale=%.2f" % [t, sc])
+
+	# Verify unified far plane covers Ring 3 alpine mountains on High (>= 3800m) and Cordillera on Ultra (>= 4500m)
+	var high_far: float = float((profiles["High"] as Dictionary)["camera_far_m"])
+	var ultra_far: float = float((profiles["Ultra"] as Dictionary)["camera_far_m"])
 	if high_far < 3800.0:
 		violations.append("High camera_far_m(%.1f) must be >= 3800.0" % high_far)
 	if ultra_far < 4500.0:
@@ -711,9 +518,10 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 		"hud_updated": false,
 	}
 
-	# 1 & 2. Route ALL SunLight + WorldEnvironment lighting/shadow/SSAO/SSIL/SDFGI/SSR/VolumetricFog
-	#        mutations through the single authoritative SeedLightingFrame writer (WP-060-D / WP-070-M).
+	# 1 & 2. Route ALL SunLight + WorldEnvironment + Viewport AA/Shadow mutations
+	#        exclusively through the single authoritative SeedLightingFrame writer (M1-02).
 	_bind_lighting_controller()
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
 	var lighting_res: Dictionary = {}
 	if not _active_calibration_request.is_empty():
 		lighting_res = _lighting_frame_controller.apply_calibrated_frame(
@@ -728,32 +536,21 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 			_sun_light,
 			_world_env,
 			null,
-			true
+			true,
+			vp
 		)
 	applied_targets["sun_light"] = (_sun_light != null and is_instance_valid(_sun_light))
 	applied_targets["world_env"] = (_world_env != null and is_instance_valid(_world_env) and _world_env.environment != null)
+	applied_targets["viewport"] = (vp != null)
 	applied_targets["lighting_writer"] = str(lighting_res.get("last_writer", SeedLightingFrame.WRITER_ID))
 
 	if _active_calibration_request.is_empty():
-		apply_directional_shadow_atlas_if_changed(int(profile["directional_shadow_size"]), true)
-
-	var vp: Viewport = get_viewport() if is_inside_tree() else null
-	if vp != null:
-		if not _is_headless and _active_calibration_request.is_empty():
-			var want_pos_atlas: int = int(profile["shadow_atlas_size"])
-			if vp.positional_shadow_atlas_size != want_pos_atlas:
-				vp.positional_shadow_atlas_size = want_pos_atlas
-		var msaa_idx: int = int(profile["msaa_3d"])
-		var want_msaa: Viewport.MSAA = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
-		if vp.msaa_3d != want_msaa:
-			vp.msaa_3d = want_msaa
-		var ssaa_idx: int = int(profile.get("screen_space_aa", 0))
-		var want_ssaa: Viewport.ScreenSpaceAA = Viewport.SCREEN_SPACE_AA_SMAA if ssaa_idx >= 2 else (Viewport.SCREEN_SPACE_AA_FXAA if ssaa_idx == 1 else Viewport.SCREEN_SPACE_AA_DISABLED)
-		if vp.screen_space_aa != want_ssaa:
-			vp.screen_space_aa = want_ssaa
-		var want_taa: bool = bool(profile.get("use_taa", false))
-		if vp.use_taa != want_taa:
-			vp.use_taa = want_taa
+		var want_dir_atlas: int = int(profile["directional_shadow_size"])
+		var want_dir_16: bool = bool(profile.get("directional_atlas_16_bits", true))
+		if want_dir_atlas != _last_applied_dir_shadow_atlas_size or want_dir_16 != _last_applied_dir_shadow_atlas_16bit:
+			_last_applied_dir_shadow_atlas_size = want_dir_atlas
+			_last_applied_dir_shadow_atlas_16bit = want_dir_16
+			_dir_shadow_atlas_apply_count += 1
 
 	# 3. Camera far clip plane
 	if _camera != null and is_instance_valid(_camera):
@@ -921,14 +718,19 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 	var l_ssao: Dictionary = l_indirect.get("ssao", {}) as Dictionary
 	var l_ssil: Dictionary = l_indirect.get("ssil", {}) as Dictionary
 	var l_sdfgi: Dictionary = l_indirect.get("sdfgi", {}) as Dictionary
+	var l_ssr: Dictionary = l_indirect.get("ssr", {}) as Dictionary
+	var l_vp: Dictionary = eff_lighting.get("viewport", {}) as Dictionary
 	var l_atmo: Dictionary = eff_lighting.get("atmosphere", {}) as Dictionary
 	var l_verif: Dictionary = eff_lighting.get("verification", {}) as Dictionary
 	var l_sw: Dictionary = eff_lighting.get("single_writer", {}) as Dictionary
 	var vp_snap: Viewport = get_viewport() if is_inside_tree() else null
-	var vp_scale_3d: float = vp_snap.scaling_3d_scale if vp_snap != null else 1.0
-	var vp_scale_mode: int = int(vp_snap.scaling_3d_mode) if vp_snap != null else int(Viewport.SCALING_3D_MODE_BILINEAR)
-	var vp_msaa_3d: int = int(vp_snap.msaa_3d) if vp_snap != null else int(profile["msaa_3d"])
-	var vp_ssaa: int = int(vp_snap.screen_space_aa) if vp_snap != null else int(profile.get("screen_space_aa", 0))
+	var vp_scale_3d: float = float(l_vp.get("scaling_3d_scale", vp_snap.scaling_3d_scale if vp_snap != null else float(profile["scaling_3d_scale"])))
+	var vp_scale_mode: int = int(l_vp.get("scaling_3d_mode", int(vp_snap.scaling_3d_mode) if vp_snap != null else int(profile["scaling_3d_mode"])))
+	var vp_msaa_3d: int = int(l_vp.get("msaa_3d", int(vp_snap.msaa_3d) if vp_snap != null else int(profile["msaa_3d"])))
+	var vp_ssaa: int = int(l_vp.get("screen_space_aa", int(vp_snap.screen_space_aa) if vp_snap != null else int(profile["screen_space_aa"])))
+	var vp_use_taa: bool = bool(l_vp.get("use_taa", vp_snap.use_taa if vp_snap != null else bool(profile["use_taa"])))
+	var vp_fsr2: bool = bool(l_vp.get("fsr2_enabled", bool(profile["fsr2_enabled"])))
+	var vp_double_taa: bool = bool(l_vp.get("double_temporal_aa", vp_use_taa and vp_fsr2))
 
 	var snapshot: Dictionary = {
 		"schema": TELEMETRY_SCHEMA,
@@ -959,9 +761,14 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 		},
 		"lighting_indirect_summary": {
 			"ssao_enabled": bool(l_ssao.get("enabled", false)),
+			"ssao_radius": float(l_ssao.get("radius", float(profile["ssao_radius"]))),
 			"ssao_light_affect": float(l_ssao.get("light_affect", 0.0)),
 			"ssil_enabled": bool(l_ssil.get("enabled", false)),
+			"ssil_mode": str(l_ssil.get("mode", str(profile["ssil_mode"]))),
 			"sdfgi_enabled": bool(l_sdfgi.get("enabled", false)),
+			"sdfgi_mode": str(l_sdfgi.get("mode", str(profile["sdfgi_mode"]))),
+			"ssr_enabled": bool(l_ssr.get("enabled", false)),
+			"ssr_max_steps": int(l_ssr.get("max_steps", int(profile["ssr_max_steps"]))),
 			"volumetric_fog_enabled": bool(l_atmo.get("volumetric_fog_enabled", false)),
 			"aerial_scatter_active": bool(l_atmo.get("aerial_scatter_active", false)),
 		},
@@ -986,6 +793,9 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 		"scaling_3d_mode": vp_scale_mode,
 		"viewport_msaa_3d": vp_msaa_3d,
 		"viewport_screen_space_aa": vp_ssaa,
+		"viewport_use_taa": vp_use_taa,
+		"viewport_fsr2_enabled": vp_fsr2,
+		"viewport_double_temporal_aa": vp_double_taa,
 		"directional_shadow_atlas_apply_count": _dir_shadow_atlas_apply_count,
 		"active_chunks": int(scene_counts["active_chunks"]),
 		"hydrated_glbs": int(scene_counts["hydrated_glbs"]),

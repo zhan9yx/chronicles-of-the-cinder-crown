@@ -19,6 +19,7 @@ const LAUNCH_MENU_SCENE_PATH: String = "res://scenes/launch_menu.tscn"
 const SEED_WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 const QUICKSAVE_PATH: String = "user://saves/quicksave.json"
 const VISUAL_TOUR_V07_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const VISUAL_TOUR_DELIVERY_CONFIG_PATH: String = "res://data/visual_tour_delivery.json"
 const REQUIRED_EXTENSION_CLASSES: Array[String] = ["SeedRuntimeNode", "SeedSaveNode"]
 const HIDPI_3D_CAP_MAX_HEIGHT_PX: int = 1080
 const HIDPI_3D_CAP_MIN_SCALE: float = 0.5
@@ -46,6 +47,7 @@ var _hidpi_3d_cap_applied_scale: float = 1.0
 var _hidpi_3d_cap_applied_mode: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
 var _hidpi_3d_cap_last_vp_size: Vector2i = Vector2i.ZERO
 var _visual_tour_scaling_bypass: bool = false
+var _active_visual_tour_profile: String = ""
 var _viewport_size_signal_connected: bool = false
 var _connected_viewport: Viewport = null
 
@@ -72,9 +74,13 @@ func _ready() -> void:
 	var requested_tour: String = str(cli.get("visual_tour", "")).strip_edges()
 	if not requested_tour.is_empty():
 		boot_opts["visual_tour"] = requested_tour
+		boot_opts["visual_tour_profile"] = str(cli.get("visual_tour_profile", ""))
 		boot_opts["visual_tour_out"] = str(cli.get("visual_tour_out", ""))
 		boot_opts["visual_tour_quit"] = bool(cli.get("visual_tour_quit", false))
 		boot_opts["visual_tour_cameras"] = cli.get("visual_tour_cameras", [])
+		boot_opts["visual_tour_conditions"] = cli.get("visual_tour_conditions", [])
+		boot_opts["visual_tour_commit"] = str(cli.get("visual_tour_commit", ""))
+		boot_opts["visual_tour_build_hash"] = str(cli.get("visual_tour_build_hash", ""))
 
 	boot_interactive(boot_opts)
 
@@ -126,9 +132,13 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 	var quick_play: bool = false
 	var quality: String = ""
 	var visual_tour: String = ""
+	var visual_tour_profile: String = ""
 	var visual_tour_out: String = ""
 	var visual_tour_quit: bool = false
 	var visual_tour_cameras: Array[String] = []
+	var visual_tour_conditions: Array[String] = []
+	var visual_tour_commit: String = ""
+	var visual_tour_build_hash: String = ""
 
 	for raw_list: Variant in arg_lists:
 		var args: PackedStringArray = PackedStringArray()
@@ -153,6 +163,12 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 				visual_tour = args[i + 1].strip_edges()
 			elif tok.begins_with("--visual-tour="):
 				visual_tour = tok.substr("--visual-tour=".length()).strip_edges()
+			elif (tok == "--tour-profile" or tok == "--visual-tour-profile") and i + 1 < args.size():
+				visual_tour_profile = args[i + 1].strip_edges()
+			elif tok.begins_with("--tour-profile="):
+				visual_tour_profile = tok.substr("--tour-profile=".length()).strip_edges()
+			elif tok.begins_with("--visual-tour-profile="):
+				visual_tour_profile = tok.substr("--visual-tour-profile=".length()).strip_edges()
 			elif tok == "--visual-tour-out" and i + 1 < args.size():
 				visual_tour_out = args[i + 1].strip_edges()
 			elif tok.begins_with("--visual-tour-out="):
@@ -162,10 +178,26 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 			elif tok.begins_with("--visual-tour-quit="):
 				var qval: String = tok.substr("--visual-tour-quit=".length()).strip_edges().to_lower()
 				visual_tour_quit = (qval == "1" or qval == "true" or qval == "yes")
-			elif tok == "--visual-tour-cameras" and i + 1 < args.size():
+			elif (tok == "--visual-tour-cameras" or tok == "--cameras") and i + 1 < args.size():
 				visual_tour_cameras = _parse_csv_list(args[i + 1])
 			elif tok.begins_with("--visual-tour-cameras="):
 				visual_tour_cameras = _parse_csv_list(tok.substr("--visual-tour-cameras=".length()))
+			elif tok.begins_with("--cameras="):
+				visual_tour_cameras = _parse_csv_list(tok.substr("--cameras=".length()))
+			elif (tok == "--conditions" or tok == "--visual-tour-conditions") and i + 1 < args.size():
+				visual_tour_conditions = _parse_csv_list(args[i + 1])
+			elif tok.begins_with("--conditions="):
+				visual_tour_conditions = _parse_csv_list(tok.substr("--conditions=".length()))
+			elif tok.begins_with("--visual-tour-conditions="):
+				visual_tour_conditions = _parse_csv_list(tok.substr("--visual-tour-conditions=".length()))
+			elif tok == "--commit" and i + 1 < args.size():
+				visual_tour_commit = args[i + 1].strip_edges()
+			elif tok.begins_with("--commit="):
+				visual_tour_commit = tok.substr("--commit=".length()).strip_edges()
+			elif tok == "--build-hash" and i + 1 < args.size():
+				visual_tour_build_hash = args[i + 1].strip_edges()
+			elif tok.begins_with("--build-hash="):
+				visual_tour_build_hash = tok.substr("--build-hash=".length()).strip_edges()
 
 	return {
 		"no_auto_boot": no_auto_boot,
@@ -173,9 +205,13 @@ func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 		"quick_play": quick_play,
 		"quality": quality,
 		"visual_tour": visual_tour,
+		"visual_tour_profile": visual_tour_profile,
 		"visual_tour_out": visual_tour_out,
 		"visual_tour_quit": visual_tour_quit,
 		"visual_tour_cameras": visual_tour_cameras,
+		"visual_tour_conditions": visual_tour_conditions,
+		"visual_tour_commit": visual_tour_commit,
+		"visual_tour_build_hash": visual_tour_build_hash,
 	}
 
 
@@ -330,7 +366,9 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 		(banner as CanvasItem).visible = false
 
 	var requested_tour: String = str(opts.get("visual_tour", "")).strip_edges()
-	_visual_tour_scaling_bypass = not requested_tour.is_empty()
+	var requested_profile: String = _normalize_visual_tour_profile(requested_tour, str(opts.get("visual_tour_profile", opts.get("tour_profile", ""))))
+	_active_visual_tour_profile = requested_profile
+	_visual_tour_scaling_bypass = _resolve_visual_tour_scaling_bypass(requested_tour, requested_profile)
 	_connect_viewport_resize_signal()
 	apply_hidpi_3d_resolution_cap()
 	if not requested_tour.is_empty():
@@ -346,6 +384,7 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 			"world_seed_id": tour_seed_id,
 			"generator_version": tour_gen_ver,
 			"visual_tour_mode": true,
+			"visual_tour_profile": requested_profile,
 		})
 		if not bool(world_res_tour.get("ok", false)):
 			return {
@@ -357,11 +396,15 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 			}
 		var tour_res: Dictionary = start_visual_tour({
 			"tour_id": requested_tour,
+			"tour_profile": requested_profile,
 			"tour_config_path": cfg_path,
 			"quality_tier": active_quality_tier,
 			"output_dir": str(opts.get("visual_tour_out", "")),
 			"quit_on_complete": bool(opts.get("visual_tour_quit", false)),
 			"camera_ids": opts.get("visual_tour_cameras", []),
+			"condition_ids": opts.get("visual_tour_conditions", []),
+			"commit": str(opts.get("visual_tour_commit", "")),
+			"build_hash": str(opts.get("visual_tour_build_hash", "")),
 			"mock_renderer_hook": opts.get("mock_renderer_hook", {}),
 		})
 		return {
@@ -477,7 +520,8 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 	_connect_world_signals()
 	var is_visual_tour_mount: bool = bool(opts.get("visual_tour_mode", false))
 	if is_visual_tour_mount:
-		_visual_tour_scaling_bypass = true
+		var mount_profile: String = str(opts.get("visual_tour_profile", _active_visual_tour_profile)).strip_edges().to_lower()
+		_visual_tour_scaling_bypass = (mount_profile != "default_player_scaling")
 	_connect_viewport_resize_signal()
 	apply_hidpi_3d_resolution_cap()
 	_attach_live_controls_for_world(inst, is_visual_tour_mount)
@@ -620,6 +664,7 @@ func pause_session(next_paused: bool) -> Dictionary:
 func shutdown_clean() -> Dictionary:
 	_disconnect_viewport_resize_signal()
 	_visual_tour_scaling_bypass = false
+	_active_visual_tour_profile = ""
 	cancel_visual_tour()
 	unmount_seed_world(true)
 	unmount_launch_menu(true)
@@ -801,7 +846,10 @@ func apply_hidpi_3d_resolution_cap(
 			var rsz: Vector2 = vp.get_visible_rect().size
 			vp_size = Vector2i(int(rsz.x), int(rsz.y))
 
-	var tour_active: bool = _visual_tour_scaling_bypass or bool(get_visual_tour_status().get("active", false))
+	var tour_active: bool = _visual_tour_scaling_bypass or (
+		bool(get_visual_tour_status().get("active", false))
+		and _active_visual_tour_profile != "default_player_scaling"
+	)
 	var plan: Dictionary = compute_hidpi_3d_scaling_plan(vp_size, active_quality_tier, tour_active)
 	var want_mode: Viewport.Scaling3DMode = int(plan["scaling_3d_mode"]) as Viewport.Scaling3DMode
 	var want_scale: float = float(plan["scaling_3d_scale"])
@@ -901,9 +949,30 @@ func _on_viewport_size_changed() -> void:
 
 func _resolve_visual_tour_config_path(tour_arg: String) -> String:
 	var clean: String = tour_arg.strip_edges()
+	var low: String = clean.to_lower()
+	if low == "delivery" or low == "m1" or low == "all_conditions":
+		return VISUAL_TOUR_DELIVERY_CONFIG_PATH
 	if clean.ends_with(".json") and FileAccess.file_exists(clean):
 		return clean
 	return VISUAL_TOUR_V07_CONFIG_PATH
+
+
+func _normalize_visual_tour_profile(tour_arg: String, raw_profile: String) -> String:
+	var clean: String = raw_profile.strip_edges().to_lower()
+	if clean == "native_1080p" or clean == "default_player_scaling":
+		return clean
+	var tour_low: String = tour_arg.strip_edges().to_lower()
+	if tour_low == "delivery" or tour_low == "m1" or tour_low == "all_conditions":
+		return "native_1080p"
+	return ""
+
+
+func _resolve_visual_tour_scaling_bypass(tour_arg: String, normalized_profile: String) -> bool:
+	if tour_arg.strip_edges().is_empty():
+		return false
+	if normalized_profile == "default_player_scaling":
+		return false
+	return true
 
 
 func _get_delegated_visual_tour_world() -> Node:
@@ -927,19 +996,33 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		_last_visual_tour_receipt = fail_rec
 		return fail_rec
 
-	_visual_tour_scaling_bypass = true
-	apply_hidpi_3d_resolution_cap()
+	var tour_id_str: String = str(opts.get("tour_id", "v07")).strip_edges()
+	var tour_profile_str: String = _normalize_visual_tour_profile(tour_id_str, str(opts.get("tour_profile", opts.get("visual_tour_profile", ""))))
+	_active_visual_tour_profile = tour_profile_str
+	_visual_tour_scaling_bypass = _resolve_visual_tour_scaling_bypass(tour_id_str, tour_profile_str)
+	var scaling_summary: Dictionary = apply_hidpi_3d_resolution_cap()
 	_visual_tour_quit_on_done = bool(opts.get("quit_on_complete", false))
+	var default_cfg_path: String = _resolve_visual_tour_config_path(tour_id_str)
 	var cap_opts: Dictionary = {
-		"tour_id": str(opts.get("tour_id", "v07")),
-		"tour_config_path": str(opts.get("tour_config_path", VISUAL_TOUR_V07_CONFIG_PATH)),
+		"tour_id": tour_id_str,
+		"tour_config_path": str(opts.get("tour_config_path", default_cfg_path)),
 		"quality_tier": str(opts.get("quality_tier", active_quality_tier)),
+		"scaling_summary": scaling_summary,
 	}
+	if not tour_profile_str.is_empty():
+		cap_opts["tour_profile"] = tour_profile_str
+		cap_opts["scaling_mode"] = tour_profile_str
 	var out_dir: String = str(opts.get("output_dir", "")).strip_edges()
 	if not out_dir.is_empty():
 		cap_opts["output_dir"] = out_dir
 	if opts.has("camera_ids"):
 		cap_opts["camera_ids"] = opts["camera_ids"]
+	if opts.has("condition_ids"):
+		cap_opts["condition_ids"] = opts["condition_ids"]
+	for meta_k: String in ["commit", "build_hash", "asset_manifest_hash"]:
+		var mv: String = str(opts.get(meta_k, "")).strip_edges()
+		if not mv.is_empty():
+			cap_opts[meta_k] = mv
 	if opts.has("tour_config") and opts["tour_config"] is Dictionary:
 		cap_opts["tour_config"] = opts["tour_config"]
 	if opts.has("mock_renderer_hook") and opts["mock_renderer_hook"] is Dictionary and not (opts["mock_renderer_hook"] as Dictionary).is_empty():
@@ -960,6 +1043,7 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 			_last_visual_tour_receipt = wrec
 			_visual_tour_world_ref = null
 			_visual_tour_scaling_bypass = false
+			_active_visual_tour_profile = ""
 			if _interactive_booted:
 				apply_hidpi_3d_resolution_cap()
 			set_process(false)
@@ -1000,6 +1084,7 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		_last_visual_tour_receipt = rec.duplicate(true)
 		_visual_capture = null
 		_visual_tour_scaling_bypass = false
+		_active_visual_tour_profile = ""
 		if _interactive_booted:
 			apply_hidpi_3d_resolution_cap()
 		set_process(false)
@@ -1047,6 +1132,7 @@ func cancel_visual_tour() -> void:
 		_visual_capture = null
 	_visual_tour_quit_on_done = false
 	_visual_tour_scaling_bypass = false
+	_active_visual_tour_profile = ""
 	if _interactive_booted and _mounted_world != null and is_instance_valid(_mounted_world):
 		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
@@ -1100,6 +1186,7 @@ func _finish_visual_tour(step: Dictionary) -> void:
 	_visual_capture = null
 	_visual_tour_world_ref = null
 	_visual_tour_scaling_bypass = false
+	_active_visual_tour_profile = ""
 	if _interactive_booted and _mounted_world != null and is_instance_valid(_mounted_world):
 		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):

@@ -54,29 +54,254 @@ const MAX_SOLAR_SIN: float = 0.85
 const PRIMARY_RAINBOW_RADIUS_DEG: float = 42.0
 const SECONDARY_RAINBOW_RADIUS_DEG: float = 51.0
 
-const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0022
-const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0034
+const VOLUMETRIC_FOG_DENSITY_CLEAR_MIN: float = 0.0018
+const VOLUMETRIC_FOG_DENSITY_CLEAR_MAX: float = 0.0025
+const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0018
+const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0085
 
-const PRESET_IDS: Array[String] = [
+## Six independent M1-02 all-conditions lighting presets (dawn_clear, noon_clear,
+## overcast, rain, dusk, night). Noon and overcast must each reach release quality
+## standalone without leaning on dusk-only contrast.
+const CONDITION_PRESET_IDS: Array[String] = [
+	"dawn_clear",
+	"noon_clear",
+	"overcast",
+	"rain",
+	"dusk",
+	"night",
+]
+
+const LEGACY_PRESET_IDS: Array[String] = [
 	"dawn_golden",
 	"day_clear",
 	"sundown_golden",
 	"overcast",
 ]
 
-const QUALITY_TIERS: Array[String] = [
-	"Low",
-	"Medium",
-	"High",
-	"Ultra",
-]
+const PRESET_IDS: Array[String] = CONDITION_PRESET_IDS
 
-## Calibrated cinematic presets targeting Aldermere / Nest Capital golden-hour contrast.
+const QUALITY_TIERS: Array[String] = SeedQualityProfile.QUALITY_TIERS
+
+## Physically grounded AgX lighting presets for all 6 independent conditions
+## plus backwards-compatible legacy golden-hour aliases.
 const PRESET_CONFIGS: Dictionary = {
+	"dawn_clear": {
+		"preset_id": "dawn_clear",
+		"condition_id": "dawn_clear",
+		"default_hour": 7.0,
+		"default_elevation_deg": 17.5,
+		"default_azimuth_deg": 108.0,
+		"sun_color": Color(1.0, 0.855, 0.665, 1.0),
+		"sun_energy": 2.55,
+		"sun_angular_distance_deg": 0.75,
+		"ambient_energy": 0.44,
+		"ambient_sky_contribution": 0.78,
+		"ambient_color": Color(0.38, 0.58, 0.88, 1.0),
+		"sky_top_color": Color(0.14, 0.36, 0.72, 1.0),
+		"sky_horizon_color": Color(0.95, 0.76, 0.58, 1.0),
+		"ground_bottom_color": Color(0.11, 0.12, 0.11, 1.0),
+		"ground_horizon_color": Color(0.44, 0.42, 0.39, 1.0),
+		"sky_energy_multiplier": 0.98,
+		"tonemap_exposure": 1.00,
+		"tonemap_white": 6.0,
+		"adjustment_brightness": 1.0,
+		"adjustment_contrast": 1.06,
+		"adjustment_saturation": 1.04,
+		"volumetric_fog_density": 0.0023,
+		"volumetric_fog_albedo": Color(0.86, 0.88, 0.93, 1.0),
+		"volumetric_fog_anisotropy": 0.68,
+		"god_ray_energy": 0.95,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.18,
+		"glow_intensity": 0.32,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.08,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 1.15,
+	},
+	"noon_clear": {
+		"preset_id": "noon_clear",
+		"condition_id": "noon_clear",
+		"default_hour": 12.5,
+		"default_elevation_deg": 56.0,
+		"default_azimuth_deg": 208.0,
+		"sun_color": Color(1.0, 0.952, 0.862, 1.0),
+		"sun_energy": 2.85,
+		"sun_angular_distance_deg": 0.55,
+		"ambient_energy": 0.48,
+		"ambient_sky_contribution": 0.82,
+		"ambient_color": Color(0.30, 0.56, 0.92, 1.0),
+		"sky_top_color": Color(0.11, 0.39, 0.84, 1.0),
+		"sky_horizon_color": Color(0.64, 0.81, 0.96, 1.0),
+		"ground_bottom_color": Color(0.14, 0.15, 0.12, 1.0),
+		"ground_horizon_color": Color(0.46, 0.51, 0.47, 1.0),
+		"sky_energy_multiplier": 1.04,
+		"tonemap_exposure": 0.98,
+		"tonemap_white": 6.0,
+		"adjustment_brightness": 1.0,
+		"adjustment_contrast": 1.07,
+		"adjustment_saturation": 1.05,
+		"volumetric_fog_density": 0.0019,
+		"volumetric_fog_albedo": Color(0.82, 0.89, 0.97, 1.0),
+		"volumetric_fog_anisotropy": 0.58,
+		"god_ray_energy": 0.80,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.22,
+		"glow_intensity": 0.28,
+		"ssao_intensity_scale": 1.04,
+		"wetness_default": 0.0,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 0.0,
+	},
+	"overcast": {
+		"preset_id": "overcast",
+		"condition_id": "overcast",
+		"default_hour": 13.5,
+		"default_elevation_deg": 38.0,
+		"default_azimuth_deg": 220.0,
+		"sun_color": Color(0.84, 0.89, 0.96, 1.0),
+		"sun_energy": 1.15,
+		"sun_angular_distance_deg": 2.2,
+		"ambient_energy": 0.58,
+		"ambient_sky_contribution": 0.86,
+		"ambient_color": Color(0.44, 0.53, 0.65, 1.0),
+		"sky_top_color": Color(0.29, 0.36, 0.46, 1.0),
+		"sky_horizon_color": Color(0.58, 0.64, 0.71, 1.0),
+		"ground_bottom_color": Color(0.12, 0.13, 0.14, 1.0),
+		"ground_horizon_color": Color(0.39, 0.43, 0.47, 1.0),
+		"sky_energy_multiplier": 0.86,
+		"tonemap_exposure": 1.00,
+		"tonemap_white": 5.5,
+		"adjustment_brightness": 1.0,
+		"adjustment_contrast": 1.06,
+		"adjustment_saturation": 0.97,
+		"volumetric_fog_density": 0.0034,
+		"volumetric_fog_albedo": Color(0.75, 0.80, 0.86, 1.0),
+		"volumetric_fog_anisotropy": 0.48,
+		"god_ray_energy": 0.50,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.20,
+		"glow_intensity": 0.28,
+		"ssao_intensity_scale": 1.18,
+		"wetness_default": 0.18,
+		"roughness_bias": -0.06,
+		"specular_scale": 1.08,
+		"lantern_lift_multiplier": 0.35,
+	},
+	"rain": {
+		"preset_id": "rain",
+		"condition_id": "rain",
+		"default_hour": 14.5,
+		"default_elevation_deg": 32.0,
+		"default_azimuth_deg": 228.0,
+		"sun_color": Color(0.74, 0.82, 0.92, 1.0),
+		"sun_energy": 0.78,
+		"sun_angular_distance_deg": 2.8,
+		"ambient_energy": 0.46,
+		"ambient_sky_contribution": 0.84,
+		"ambient_color": Color(0.34, 0.44, 0.58, 1.0),
+		"sky_top_color": Color(0.20, 0.26, 0.35, 1.0),
+		"sky_horizon_color": Color(0.44, 0.50, 0.58, 1.0),
+		"ground_bottom_color": Color(0.09, 0.10, 0.12, 1.0),
+		"ground_horizon_color": Color(0.30, 0.34, 0.39, 1.0),
+		"sky_energy_multiplier": 0.72,
+		"tonemap_exposure": 1.01,
+		"tonemap_white": 5.2,
+		"adjustment_brightness": 0.99,
+		"adjustment_contrast": 1.07,
+		"adjustment_saturation": 0.94,
+		"volumetric_fog_density": 0.0052,
+		"volumetric_fog_albedo": Color(0.64, 0.71, 0.80, 1.0),
+		"volumetric_fog_anisotropy": 0.44,
+		"god_ray_energy": 0.35,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.16,
+		"glow_intensity": 0.34,
+		"ssao_intensity_scale": 1.15,
+		"wetness_default": 0.82,
+		"roughness_bias": -0.28,
+		"specular_scale": 1.40,
+		"lantern_lift_multiplier": 0.85,
+	},
+	"dusk": {
+		"preset_id": "dusk",
+		"condition_id": "dusk",
+		"default_hour": 17.5,
+		"default_elevation_deg": 14.5,
+		"default_azimuth_deg": 252.0,
+		"sun_color": Color(1.0, 0.780, 0.520, 1.0),
+		"sun_energy": 2.20,
+		"sun_angular_distance_deg": 0.90,
+		"ambient_energy": 0.36,
+		"ambient_sky_contribution": 0.74,
+		"ambient_color": Color(0.26, 0.44, 0.78, 1.0),
+		"sky_top_color": Color(0.10, 0.22, 0.52, 1.0),
+		"sky_horizon_color": Color(0.94, 0.62, 0.38, 1.0),
+		"ground_bottom_color": Color(0.09, 0.09, 0.10, 1.0),
+		"ground_horizon_color": Color(0.36, 0.29, 0.26, 1.0),
+		"sky_energy_multiplier": 0.82,
+		"tonemap_exposure": 1.02,
+		"tonemap_white": 5.8,
+		"adjustment_brightness": 1.0,
+		"adjustment_contrast": 1.08,
+		"adjustment_saturation": 1.06,
+		"volumetric_fog_density": 0.0026,
+		"volumetric_fog_albedo": Color(0.86, 0.80, 0.76, 1.0),
+		"volumetric_fog_anisotropy": 0.72,
+		"god_ray_energy": 1.0,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.15,
+		"glow_intensity": 0.35,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.05,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 1.25,
+	},
+	"night": {
+		"preset_id": "night",
+		"condition_id": "night",
+		"default_hour": 22.5,
+		"default_elevation_deg": -32.0,
+		"default_azimuth_deg": 215.0,
+		"sun_color": Color(0.52, 0.66, 0.92, 1.0),
+		"sun_energy": 0.30,
+		"sun_angular_distance_deg": 0.70,
+		"ambient_energy": 0.14,
+		"ambient_sky_contribution": 0.66,
+		"ambient_color": Color(0.12, 0.18, 0.32, 1.0),
+		"sky_top_color": Color(0.025, 0.045, 0.11, 1.0),
+		"sky_horizon_color": Color(0.065, 0.095, 0.18, 1.0),
+		"ground_bottom_color": Color(0.04, 0.045, 0.06, 1.0),
+		"ground_horizon_color": Color(0.07, 0.085, 0.12, 1.0),
+		"sky_energy_multiplier": 0.30,
+		"tonemap_exposure": 0.98,
+		"tonemap_white": 5.0,
+		"adjustment_brightness": 0.98,
+		"adjustment_contrast": 1.06,
+		"adjustment_saturation": 0.96,
+		"volumetric_fog_density": 0.0024,
+		"volumetric_fog_albedo": Color(0.24, 0.31, 0.44, 1.0),
+		"volumetric_fog_anisotropy": 0.48,
+		"god_ray_energy": 0.35,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.10,
+		"glow_intensity": 0.40,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.10,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 1.65,
+	},
+	# Legacy aliases preserved for backwards-compatibility with v0.6 / v0.7 callers
 	"dawn_golden": {
 		"preset_id": "dawn_golden",
+		"condition_id": "dawn_clear",
 		"default_hour": 7.5,
 		"default_elevation_deg": 19.5,
+		"default_azimuth_deg": DEFAULT_SUN_AZIMUTH_DEG,
 		"sun_color": Color(1.0, 0.851, 0.651, 1.0),
 		"sun_energy": 2.55,
 		"sun_angular_distance_deg": 0.8,
@@ -88,51 +313,65 @@ const PRESET_CONFIGS: Dictionary = {
 		"ground_bottom_color": Color(0.11, 0.11, 0.10, 1.0),
 		"ground_horizon_color": Color(0.44, 0.40, 0.36, 1.0),
 		"sky_energy_multiplier": 0.98,
-		"tonemap_exposure": 1.05,
+		"tonemap_exposure": 1.00,
 		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
 		"adjustment_contrast": 1.08,
 		"adjustment_saturation": 1.05,
-		"volumetric_fog_density": 0.0030,
+		"volumetric_fog_density": 0.0024,
 		"volumetric_fog_albedo": Color(0.86, 0.88, 0.92, 1.0),
 		"volumetric_fog_anisotropy": 0.70,
 		"god_ray_energy": 1.0,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.15,
 		"glow_intensity": 0.35,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.0,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 1.15,
 	},
 	"day_clear": {
 		"preset_id": "day_clear",
+		"condition_id": "noon_clear",
 		"default_hour": 11.5,
 		"default_elevation_deg": 46.0,
-		"sun_color": Color(1.0, 0.945, 0.855, 1.0),
-		"sun_energy": 2.45,
-		"sun_angular_distance_deg": 0.65,
-		"ambient_energy": 0.46,
-		"ambient_sky_contribution": 0.74,
-		"ambient_color": Color(0.35, 0.57, 0.88, 1.0),
-		"sky_top_color": Color(0.15, 0.40, 0.78, 1.0),
-		"sky_horizon_color": Color(0.66, 0.80, 0.93, 1.0),
+		"default_azimuth_deg": DEFAULT_SUN_AZIMUTH_DEG,
+		"sun_color": Color(1.0, 0.950, 0.860, 1.0),
+		"sun_energy": 2.75,
+		"sun_angular_distance_deg": 0.60,
+		"ambient_energy": 0.47,
+		"ambient_sky_contribution": 0.80,
+		"ambient_color": Color(0.31, 0.56, 0.90, 1.0),
+		"sky_top_color": Color(0.12, 0.39, 0.82, 1.0),
+		"sky_horizon_color": Color(0.65, 0.81, 0.95, 1.0),
 		"ground_bottom_color": Color(0.14, 0.15, 0.12, 1.0),
 		"ground_horizon_color": Color(0.45, 0.50, 0.47, 1.0),
 		"sky_energy_multiplier": 1.02,
-		"tonemap_exposure": 1.04,
+		"tonemap_exposure": 0.99,
 		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
 		"adjustment_contrast": 1.07,
 		"adjustment_saturation": 1.05,
-		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.84, 0.88, 0.93, 1.0),
-		"volumetric_fog_anisotropy": 0.62,
-		"god_ray_energy": 0.90,
+		"volumetric_fog_density": 0.0020,
+		"volumetric_fog_albedo": Color(0.83, 0.89, 0.95, 1.0),
+		"volumetric_fog_anisotropy": 0.60,
+		"god_ray_energy": 0.85,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.15,
 		"glow_intensity": 0.35,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.0,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 0.0,
 	},
 	"sundown_golden": {
 		"preset_id": "sundown_golden",
+		"condition_id": "dusk",
 		"default_hour": 16.5,
 		"default_elevation_deg": 19.0,
+		"default_azimuth_deg": DEFAULT_SUN_AZIMUTH_DEG,
 		"sun_color": Color(1.0, 0.851, 0.651, 1.0),
 		"sun_energy": 2.60,
 		"sun_angular_distance_deg": 0.8,
@@ -144,273 +383,29 @@ const PRESET_CONFIGS: Dictionary = {
 		"ground_bottom_color": Color(0.11, 0.10, 0.09, 1.0),
 		"ground_horizon_color": Color(0.42, 0.35, 0.29, 1.0),
 		"sky_energy_multiplier": 0.95,
-		"tonemap_exposure": 1.05,
+		"tonemap_exposure": 1.01,
 		"tonemap_white": 6.0,
 		"adjustment_brightness": 1.0,
 		"adjustment_contrast": 1.08,
 		"adjustment_saturation": 1.05,
-		"volumetric_fog_density": 0.0028,
+		"volumetric_fog_density": 0.0024,
 		"volumetric_fog_albedo": Color(0.88, 0.85, 0.82, 1.0),
 		"volumetric_fog_anisotropy": 0.70,
 		"god_ray_energy": 1.0,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.15,
 		"glow_intensity": 0.35,
-	},
-	"overcast": {
-		"preset_id": "overcast",
-		"default_hour": 13.0,
-		"default_elevation_deg": 32.0,
-		"sun_color": Color(0.84, 0.88, 0.94, 1.0),
-		"sun_energy": 1.40,
-		"sun_angular_distance_deg": 1.6,
-		"ambient_energy": 0.50,
-		"ambient_sky_contribution": 0.76,
-		"ambient_color": Color(0.46, 0.53, 0.62, 1.0),
-		"sky_top_color": Color(0.32, 0.38, 0.46, 1.0),
-		"sky_horizon_color": Color(0.58, 0.63, 0.69, 1.0),
-		"ground_bottom_color": Color(0.13, 0.14, 0.13, 1.0),
-		"ground_horizon_color": Color(0.40, 0.44, 0.47, 1.0),
-		"sky_energy_multiplier": 0.80,
-		"tonemap_exposure": 1.03,
-		"tonemap_white": 6.0,
-		"adjustment_brightness": 1.0,
-		"adjustment_contrast": 1.06,
-		"adjustment_saturation": 0.98,
-		"volumetric_fog_density": 0.0032,
-		"volumetric_fog_albedo": Color(0.76, 0.80, 0.85, 1.0),
-		"volumetric_fog_anisotropy": 0.52,
-		"god_ray_energy": 0.65,
-		"glow_bloom": 0.0,
-		"glow_hdr_threshold": 1.15,
-		"glow_intensity": 0.35,
+		"ssao_intensity_scale": 1.0,
+		"wetness_default": 0.0,
+		"roughness_bias": 0.0,
+		"specular_scale": 1.0,
+		"lantern_lift_multiplier": 1.20,
 	},
 }
 
-## City-scale shadow cascades, SSAO/SSIL, SDFGI, SSR, and volumetric fog per tier.
-## Strictly aligned with `SeedPerfTelemetryV2.TIER_PROFILES`.
-const TIER_LIGHTING_PROFILES: Dictionary = {
-	"Low": {
-		"quality_tier": "Low",
-		"directional_shadow_size": 1024,
-		"directional_atlas_16_bits": false,
-		"positional_shadow_atlas_size": 1024,
-		"directional_shadow_max_distance_m": 120.0,
-		"directional_shadow_splits": 1,
-		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"shadow_split_1": 0.10,
-		"shadow_split_2": 0.25,
-		"shadow_split_3": 0.55,
-		"shadow_blend_splits": false,
-		"shadow_fade_start": 0.80,
-		"shadow_bias": 0.035,
-		"shadow_normal_bias": 1.4,
-		"shadow_blur": 1.0,
-		"shadow_pancake_size": 20.0,
-		"shadow_soft_quality": 0,
-		"volumetric_fog_enabled": false,
-		"volumetric_fog_density_scale": 0.80,
-		"volumetric_fog_length_m": 0.0,
-		"volumetric_fog_detail_spread": 1.0,
-		"temporal_reprojection_enabled": false,
-		"temporal_reprojection_amount": 0.0,
-		"secondary_god_rays_enabled": false,
-		"ssao_enabled": false,
-		"ssao_radius": 1.0,
-		"ssao_intensity": 0.0,
-		"ssao_power": 1.5,
-		"ssao_detail": 0.4,
-		"ssao_horizon": 0.06,
-		"ssao_sharpness": 0.95,
-		"ssao_light_affect": 0.15,
-		"ssao_ao_channel_affect": 0.5,
-		"ssil_enabled": false,
-		"ssil_radius": 4.0,
-		"ssil_intensity": 0.0,
-		"ssil_sharpness": 0.95,
-		"ssil_normal_rejection": 1.0,
-		"sdfgi_enabled": false,
-		"sdfgi_cascades": 4,
-		"sdfgi_min_cell_size": 0.5,
-		"sdfgi_use_occlusion": true,
-		"sdfgi_energy": 0.85,
-		"sdfgi_bounce_feedback": 0.35,
-		"ssr_enabled": false,
-		"ssr_max_steps": 16,
-		"ssr_fade_in": 0.15,
-		"ssr_fade_out": 2.0,
-		"ssr_depth_tolerance": 0.2,
-		"glow_enabled": false,
-		"cloud_steps": 4,
-		"fog_steps": 24,
-		"cloud_shadow_quality": 0,
-	},
-	"Medium": {
-		"quality_tier": "Medium",
-		"directional_shadow_size": 2048,
-		"directional_atlas_16_bits": true,
-		"positional_shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 180.0,
-		"directional_shadow_splits": 2,
-		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"shadow_split_1": 0.12,
-		"shadow_split_2": 0.30,
-		"shadow_split_3": 0.60,
-		"shadow_blend_splits": true,
-		"shadow_fade_start": 0.85,
-		"shadow_bias": 0.03,
-		"shadow_normal_bias": 1.3,
-		"shadow_blur": 1.1,
-		"shadow_pancake_size": 22.0,
-		"shadow_soft_quality": 1,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_density_scale": 0.88,
-		"volumetric_fog_length_m": 128.0,
-		"volumetric_fog_detail_spread": 1.6,
-		"temporal_reprojection_enabled": true,
-		"temporal_reprojection_amount": 0.78,
-		"secondary_god_rays_enabled": true,
-		"ssao_enabled": true,
-		"ssao_radius": 1.8,
-		"ssao_intensity": 1.4,
-		"ssao_power": 1.5,
-		"ssao_detail": 0.5,
-		"ssao_horizon": 0.06,
-		"ssao_sharpness": 0.96,
-		"ssao_light_affect": 0.15,
-		"ssao_ao_channel_affect": 0.55,
-		"ssil_enabled": false,
-		"ssil_radius": 5.0,
-		"ssil_intensity": 0.0,
-		"ssil_sharpness": 0.96,
-		"ssil_normal_rejection": 1.0,
-		"sdfgi_enabled": false,
-		"sdfgi_cascades": 4,
-		"sdfgi_min_cell_size": 0.45,
-		"sdfgi_use_occlusion": true,
-		"sdfgi_energy": 0.88,
-		"sdfgi_bounce_feedback": 0.38,
-		"ssr_enabled": false,
-		"ssr_max_steps": 32,
-		"ssr_fade_in": 0.15,
-		"ssr_fade_out": 2.0,
-		"ssr_depth_tolerance": 0.2,
-		"glow_enabled": true,
-		"cloud_steps": 8,
-		"fog_steps": 48,
-		"cloud_shadow_quality": 1,
-	},
-	"High": {
-		"quality_tier": "High",
-		"directional_shadow_size": 2048,
-		"directional_atlas_16_bits": true,
-		"positional_shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 240.0,
-		"directional_shadow_splits": 4,
-		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"shadow_split_1": 0.083333,
-		"shadow_split_2": 0.333333,
-		"shadow_split_3": 0.625,
-		"shadow_blend_splits": false,
-		"shadow_fade_start": 0.85,
-		"shadow_bias": 0.03,
-		"shadow_normal_bias": 1.2,
-		"shadow_blur": 1.2,
-		"shadow_pancake_size": 24.0,
-		"shadow_soft_quality": 2,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_density_scale": 1.0,
-		"volumetric_fog_length_m": 192.0,
-		"volumetric_fog_detail_spread": 2.0,
-		"temporal_reprojection_enabled": true,
-		"temporal_reprojection_amount": 0.88,
-		"secondary_god_rays_enabled": true,
-		"ssao_enabled": true,
-		"ssao_radius": 2.5,
-		"ssao_intensity": 1.8,
-		"ssao_power": 1.6,
-		"ssao_detail": 0.6,
-		"ssao_horizon": 0.06,
-		"ssao_sharpness": 0.98,
-		"ssao_light_affect": 0.15,
-		"ssao_ao_channel_affect": 0.6,
-		"ssil_enabled": false,
-		"ssil_radius": 6.0,
-		"ssil_intensity": 0.0,
-		"ssil_sharpness": 0.98,
-		"ssil_normal_rejection": 1.0,
-		"sdfgi_enabled": false,
-		"sdfgi_cascades": 6,
-		"sdfgi_min_cell_size": 0.4,
-		"sdfgi_use_occlusion": true,
-		"sdfgi_energy": 0.9,
-		"sdfgi_bounce_feedback": 0.4,
-		"ssr_enabled": false,
-		"ssr_max_steps": 64,
-		"ssr_fade_in": 0.15,
-		"ssr_fade_out": 2.0,
-		"ssr_depth_tolerance": 0.2,
-		"glow_enabled": true,
-		"cloud_steps": 16,
-		"fog_steps": 64,
-		"cloud_shadow_quality": 2,
-	},
-	"Ultra": {
-		"quality_tier": "Ultra",
-		"directional_shadow_size": 4096,
-		"directional_atlas_16_bits": true,
-		"positional_shadow_atlas_size": 4096,
-		"directional_shadow_max_distance_m": 900.0,
-		"directional_shadow_splits": 4,
-		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"shadow_split_1": 0.05,
-		"shadow_split_2": 0.14,
-		"shadow_split_3": 0.36,
-		"shadow_blend_splits": true,
-		"shadow_fade_start": 0.88,
-		"shadow_bias": 0.03,
-		"shadow_normal_bias": 1.2,
-		"shadow_blur": 1.2,
-		"shadow_pancake_size": 28.0,
-		"shadow_soft_quality": 4,
-		"volumetric_fog_enabled": true,
-		"volumetric_fog_density_scale": 1.12,
-		"volumetric_fog_length_m": 240.0,
-		"volumetric_fog_detail_spread": 2.6,
-		"temporal_reprojection_enabled": true,
-		"temporal_reprojection_amount": 0.94,
-		"secondary_god_rays_enabled": true,
-		"ssao_enabled": true,
-		"ssao_radius": 2.5,
-		"ssao_intensity": 2.2,
-		"ssao_power": 1.6,
-		"ssao_detail": 0.6,
-		"ssao_horizon": 0.06,
-		"ssao_sharpness": 0.98,
-		"ssao_light_affect": 0.15,
-		"ssao_ao_channel_affect": 0.6,
-		"ssil_enabled": true,
-		"ssil_radius": 6.0,
-		"ssil_intensity": 1.2,
-		"ssil_sharpness": 0.98,
-		"ssil_normal_rejection": 1.0,
-		"sdfgi_enabled": true,
-		"sdfgi_cascades": 6,
-		"sdfgi_min_cell_size": 0.4,
-		"sdfgi_use_occlusion": true,
-		"sdfgi_energy": 0.9,
-		"sdfgi_bounce_feedback": 0.4,
-		"ssr_enabled": true,
-		"ssr_max_steps": 96,
-		"ssr_fade_in": 0.15,
-		"ssr_fade_out": 2.0,
-		"ssr_depth_tolerance": 0.2,
-		"glow_enabled": true,
-		"cloud_steps": 24,
-		"fog_steps": 96,
-		"cloud_shadow_quality": 3,
-	},
-}
+## Single authoritative 4-tier lighting/environment profiles (delegated to SeedQualityProfile).
+## Eliminates all multi-table contradictions across SeedVisualBudget and SeedPerfTelemetryV2.
+const TIER_LIGHTING_PROFILES: Dictionary = SeedQualityProfile.TIER_PROFILES
 
 ## Rare Opt 3 Anomalous Event overlays (strictly gated behind explicit world event_id).
 const ANOMALOUS_PROFILES: Dictionary = {
@@ -505,18 +500,37 @@ var _bound_target_key: int = 0
 # ------------------------------------------------------------------------------
 
 static func normalize_quality_tier(tier: String) -> String:
-	var clean: String = tier.strip_edges().to_lower()
+	return SeedQualityProfile.normalize_quality_tier(tier)
+
+
+static func get_condition_preset_names() -> Array[String]:
+	return CONDITION_PRESET_IDS.duplicate()
+
+
+static func normalize_condition_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
 	match clean:
-		"low":
-			return "Low"
-		"med", "medium":
-			return "Medium"
-		"high":
-			return "High"
-		"ultra":
-			return "Ultra"
+		"dawn_clear", "dawn_golden", "dawn", "morning":
+			return "dawn_clear"
+		"noon_clear", "day_clear", "noon", "midday", "day":
+			return "noon_clear"
+		"overcast", "cloudy":
+			return "overcast"
+		"rain", "storm", "drizzle", "rainstorm", "thunderstorm":
+			return "rain"
+		"dusk", "sundown_golden", "sunset", "evening":
+			return "dusk"
+		"night", "midnight", "nocturnal":
+			return "night"
 		_:
-			return "High"
+			return ""
+
+
+static func get_condition_preset_config(condition_id: String) -> Dictionary:
+	var norm: String = normalize_condition_id(condition_id)
+	if not norm.is_empty() and PRESET_CONFIGS.has(norm):
+		return (PRESET_CONFIGS[norm] as Dictionary).duplicate(true)
+	return (PRESET_CONFIGS["noon_clear"] as Dictionary).duplicate(true)
 
 
 static func get_preset_names() -> Array[String]:
@@ -527,35 +541,22 @@ static func get_preset_config(preset_id: String) -> Dictionary:
 	var key: String = preset_id.strip_edges().to_lower()
 	if PRESET_CONFIGS.has(key):
 		return (PRESET_CONFIGS[key] as Dictionary).duplicate(true)
+	var cond: String = normalize_condition_id(key)
+	if not cond.is_empty() and PRESET_CONFIGS.has(cond):
+		return (PRESET_CONFIGS[cond] as Dictionary).duplicate(true)
 	return (PRESET_CONFIGS[DEFAULT_PRESET_ID] as Dictionary).duplicate(true)
 
 
-static func get_tier_lighting_profile(quality_tier: String) -> Dictionary:
-	var norm: String = normalize_quality_tier(quality_tier)
-	return (TIER_LIGHTING_PROFILES[norm] as Dictionary).duplicate(true)
+static func get_tier_lighting_profile(quality_tier: String, options: Dictionary = {}) -> Dictionary:
+	return SeedQualityProfile.get_profile(quality_tier, options)
 
 
 static func get_preferred_tonemap_mode() -> int:
-	if ClassDB.class_has_integer_constant(&"Environment", &"TONE_MAPPER_AGX"):
-		return ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX")
-	return Environment.TONE_MAPPER_ACES
+	return SeedQualityProfile.get_preferred_tonemap_mode()
 
 
 static func get_tonemap_mode_name(mode: int) -> String:
-	if ClassDB.class_has_integer_constant(&"Environment", &"TONE_MAPPER_AGX"):
-		if mode == ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX"):
-			return "AGX"
-	match mode:
-		Environment.TONE_MAPPER_LINEAR:
-			return "LINEAR"
-		Environment.TONE_MAPPER_REINHARDT:
-			return "REINHARDT"
-		Environment.TONE_MAPPER_FILMIC:
-			return "FILMIC"
-		Environment.TONE_MAPPER_ACES:
-			return "ACES"
-		_:
-			return "UNKNOWN"
+	return SeedQualityProfile.get_tonemap_mode_name(mode)
 
 
 static func compute_solar_elevation_rad_from_hour(time_of_day_h: float) -> float:
@@ -724,6 +725,50 @@ static func normalize_anomalous_mode(raw_mode: Variant) -> String:
 			return "none"
 
 
+static func resolve_condition_id(
+	clock_state: Dictionary,
+	weather_state: Dictionary,
+	options: Dictionary = {}
+) -> String:
+	var explicit_cond: String = normalize_condition_id(str(
+		options.get("condition_id", options.get("condition", options.get("preset",
+			clock_state.get("condition_id", clock_state.get("condition",
+			weather_state.get("condition_id", weather_state.get("preset", "")))))))
+	))
+	if not explicit_cond.is_empty():
+		return explicit_cond
+
+	var has_explicit_elev: bool = (
+		(clock_state.has("solar_elevation_rad") and bool(clock_state.get("has_explicit_solar_elevation", true)))
+		or (weather_state.has("solar_elevation_rad") and bool(weather_state.get("has_explicit_solar_elevation", true)))
+	)
+	var tod: float = fposmod(float(clock_state.get("time_of_day_h", DEFAULT_HERO_TIME_OF_DAY_H)), 24.0)
+	var solar_elev_rad: float = compute_solar_elevation_rad_from_hour(tod)
+	if clock_state.has("solar_elevation_rad") and bool(clock_state.get("has_explicit_solar_elevation", true)):
+		solar_elev_rad = float(clock_state["solar_elevation_rad"])
+	elif weather_state.has("solar_elevation_rad") and bool(weather_state.get("has_explicit_solar_elevation", true)):
+		solar_elev_rad = float(weather_state["solar_elevation_rad"])
+
+	var sun_h: float = sin(solar_elev_rad)
+	var is_night_clock: bool = (sun_h < -0.05) if has_explicit_elev else (tod < 5.2 or tod >= 19.5)
+	if is_night_clock:
+		return "night"
+
+	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", "clear")))
+	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.15))), 0.0, 1.0)
+	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", weather_state.get("rain_flux_mm_h", 0.0) / 10.0)), 0.0, 1.0)
+	if weather_id in ["rain", "storm"] or rain_intensity >= 0.25:
+		return "rain"
+	if weather_id != "clear" or cloud_cover >= 0.62:
+		return "overcast"
+
+	if tod >= 5.2 and tod < 9.25:
+		return "dawn_clear"
+	if tod >= 9.25 and tod < 15.5:
+		return "noon_clear"
+	return "dusk"
+
+
 static func resolve_preset_id(
 	time_of_day_h: float,
 	weather_state: Dictionary,
@@ -732,69 +777,177 @@ static func resolve_preset_id(
 	var explicit_preset: String = str(options.get("preset", weather_state.get("preset", ""))).strip_edges().to_lower()
 	if PRESET_CONFIGS.has(explicit_preset):
 		return explicit_preset
-
-	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", "clear")))
-	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.15))), 0.0, 1.0)
-	if weather_id != "clear" or cloud_cover >= 0.62:
-		return "overcast"
-
-	var tod: float = fposmod(time_of_day_h, 24.0)
-	if tod >= 5.2 and tod < 9.25:
-		return "dawn_golden"
-	if tod >= 9.25 and tod < 15.25:
-		return "day_clear"
-	return "sundown_golden"
+	return resolve_condition_id({"time_of_day_h": time_of_day_h}, weather_state, options)
 
 
 # ------------------------------------------------------------------------------
 # Authoritative Pure Resolver (`resolve_lighting_frame`)
 # ------------------------------------------------------------------------------
 
+## Unified M1-02 deterministic resolver supporting BOTH:
+## 1. Canonical M1-02 5-argument call:
+##    `resolve_lighting_frame(quality_tier, clock_state, weather_state, biome_atmo, interior_exposure)`
+## 2. Legacy 2/3/4-argument call (preserved for backwards compatibility):
+##    `resolve_lighting_frame(time_of_day_h, weather_state, quality_tier = "High", options = {})`
 static func resolve_lighting_frame(
-	time_of_day_h: float,
-	weather_state: Dictionary,
-	quality_tier: String = "High",
+	arg0: Variant,
+	arg1: Variant = {},
+	arg2: Variant = "High",
+	arg3: Variant = {},
+	arg4: Variant = {}
+) -> Dictionary:
+	# Canonical M1-02 signature: first arg is quality_tier String or SeedQualityProfile Dictionary
+	if arg0 is String or arg0 is Dictionary:
+		var tier_str: String = "High"
+		var extra_opts: Dictionary = {}
+		if arg0 is Dictionary:
+			var prof_in: Dictionary = arg0 as Dictionary
+			tier_str = str(prof_in.get("quality_tier", "High"))
+			if prof_in.has("sdfgi_mode"):
+				extra_opts["sdfgi_mode"] = prof_in["sdfgi_mode"]
+			if prof_in.has("scaling_3d_scale"):
+				extra_opts["scaling_3d_scale"] = float(prof_in["scaling_3d_scale"])
+		else:
+			tier_str = str(arg0)
+
+		var clock_dict: Dictionary = {}
+		if arg1 is Dictionary:
+			clock_dict = (arg1 as Dictionary).duplicate(true)
+		elif arg1 is float or arg1 is int:
+			clock_dict["time_of_day_h"] = float(arg1)
+
+		var weather_dict: Dictionary = (arg2 as Dictionary).duplicate(true) if arg2 is Dictionary else {}
+		var biome_dict: Dictionary = (arg3 as Dictionary).duplicate(true) if arg3 is Dictionary else {}
+		var interior_dict: Dictionary = {}
+		if arg4 is Dictionary:
+			interior_dict = (arg4 as Dictionary).duplicate(true)
+		elif arg4 is bool:
+			interior_dict["is_indoors"] = bool(arg4)
+		elif arg4 is float or arg4 is int:
+			interior_dict["exposure_offset"] = float(arg4)
+
+		return resolve_all_conditions_frame(tier_str, clock_dict, weather_dict, biome_dict, interior_dict, extra_opts)
+
+	# Legacy signature: (time_of_day_h: float, weather_state: Dictionary, quality_tier: String, options: Dictionary)
+	var tod_in: float = float(arg0)
+	var weather_in: Dictionary = (arg1 as Dictionary).duplicate(true) if arg1 is Dictionary else {}
+	var tier_in: String = str(arg2) if arg2 is String else "High"
+	var opts_in: Dictionary = (arg3 as Dictionary).duplicate(true) if arg3 is Dictionary else {}
+	var clock_leg: Dictionary = {"time_of_day_h": tod_in}
+	if weather_in.has("day_phase01") and tod_in < 0.0:
+		clock_leg["day_phase01"] = float(weather_in["day_phase01"])
+	var biome_leg: Dictionary = opts_in.get("biome_atmo", weather_in.get("biome_atmo", {})) as Dictionary
+	var interior_leg: Dictionary = {}
+	if opts_in.has("interior_exposure") and opts_in["interior_exposure"] is Dictionary:
+		interior_leg = (opts_in["interior_exposure"] as Dictionary).duplicate(true)
+	elif weather_in.has("interior_exposure") and weather_in["interior_exposure"] is Dictionary:
+		interior_leg = (weather_in["interior_exposure"] as Dictionary).duplicate(true)
+	if weather_in.has("is_indoors") and not interior_leg.has("is_indoors"):
+		interior_leg["is_indoors"] = bool(weather_in["is_indoors"])
+	return resolve_all_conditions_frame(tier_in, clock_leg, weather_in, biome_leg, interior_leg, opts_in)
+
+
+## Pure deterministic M1-02 all-conditions resolver:
+## QualityProfile + WorldClock + WeatherState + BiomeAtmosphere + InteriorExposure
+## -> ResolvedLightingFrame
+static func resolve_all_conditions_frame(
+	quality_tier: String,
+	clock_state: Dictionary = {},
+	weather_state: Dictionary = {},
+	biome_atmo: Dictionary = {},
+	interior_exposure: Dictionary = {},
 	options: Dictionary = {}
 ) -> Dictionary:
 	var norm_tier: String = normalize_quality_tier(quality_tier)
-	var tier_profile: Dictionary = get_tier_lighting_profile(norm_tier)
+	var profile_opts: Dictionary = {}
+	if options.has("sdfgi_mode"):
+		profile_opts["sdfgi_mode"] = options["sdfgi_mode"]
+	elif weather_state.has("sdfgi_mode"):
+		profile_opts["sdfgi_mode"] = weather_state["sdfgi_mode"]
+	if options.has("scaling_3d_scale"):
+		profile_opts["scaling_3d_scale"] = float(options["scaling_3d_scale"])
+	elif weather_state.has("scaling_3d_scale"):
+		profile_opts["scaling_3d_scale"] = float(weather_state["scaling_3d_scale"])
+	var tier_profile: Dictionary = SeedQualityProfile.get_profile(norm_tier, profile_opts)
 
-	var explicit_preset: String = str(options.get("preset", weather_state.get("preset", ""))).strip_edges().to_lower()
-	var use_preset_hour: bool = time_of_day_h < 0.0
-	var preset_id: String = resolve_preset_id(
-		DEFAULT_HERO_TIME_OF_DAY_H if use_preset_hour else time_of_day_h,
-		weather_state,
-		options
-	)
+	var explicit_preset_raw: String = str(
+		options.get("preset", options.get("condition_id", options.get("condition",
+		clock_state.get("condition_id", clock_state.get("condition",
+		weather_state.get("preset", weather_state.get("condition_id", "")))))))
+	).strip_edges().to_lower()
+	var has_explicit_preset: bool = PRESET_CONFIGS.has(explicit_preset_raw)
+
+	var has_clock_time: bool = clock_state.has("time_of_day_h") or clock_state.has("day_phase01")
+	var raw_time_h: float = -1.0
+	if clock_state.has("time_of_day_h"):
+		raw_time_h = float(clock_state["time_of_day_h"])
+	elif clock_state.has("day_phase01"):
+		raw_time_h = fposmod(float(clock_state["day_phase01"]), 1.0) * 24.0
+	var use_preset_hour: bool = (not has_clock_time) or (raw_time_h < 0.0)
+
+	var lookup_clock: Dictionary = clock_state.duplicate(true)
+	if use_preset_hour:
+		lookup_clock["time_of_day_h"] = DEFAULT_HERO_TIME_OF_DAY_H
+	else:
+		lookup_clock["time_of_day_h"] = fposmod(raw_time_h, 24.0)
+
+	var condition_id: String = resolve_condition_id(lookup_clock, weather_state, options)
+	var preset_id: String = explicit_preset_raw if has_explicit_preset else condition_id
 	var preset_cfg: Dictionary = get_preset_config(preset_id)
+	condition_id = str(preset_cfg.get("condition_id", condition_id))
 
-	var tod_h: float = float(preset_cfg["default_hour"]) if use_preset_hour else fposmod(time_of_day_h, 24.0)
+	var tod_h: float = float(preset_cfg["default_hour"]) if use_preset_hour else fposmod(raw_time_h, 24.0)
 	var day_phase01: float = fposmod(tod_h / 24.0, 1.0)
 
-	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", "clear")))
-	var wetness: float = clampf(float(weather_state.get("wetness", weather_state.get("wet_gloss_01", 0.0))), 0.0, 1.0)
-	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.55 if weather_id != "clear" else 0.18))), 0.0, 1.0)
+	var default_weather_for_cond: String = "rain" if condition_id == "rain" else ("overcast" if condition_id == "overcast" else "clear")
+	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", default_weather_for_cond)))
+	var default_wet: float = float(preset_cfg.get("wetness_default", 0.0))
+	var wetness: float = clampf(float(weather_state.get("wetness", weather_state.get("wet_gloss_01", default_wet))), 0.0, 1.0)
+	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", 0.75 if weather_id in ["rain", "storm"] else (float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0))), 0.0, 1.0)
+	var default_cloud: float = 0.85 if condition_id == "rain" else (0.72 if condition_id == "overcast" else 0.16)
+	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", default_cloud))), 0.0, 1.0)
 	var fog_bias: float = clampf(float(weather_state.get("fog_bias", 0.0)), -0.5, 1.0)
-	var temperature_c: float = float(weather_state.get("temperature_c", 16.0))
+	var temperature_c: float = float(weather_state.get("temperature_c", biome_atmo.get("temperature_c", 16.0)))
 	if is_nan(temperature_c) or is_inf(temperature_c):
 		temperature_c = 16.0
-	var is_indoors: bool = bool(weather_state.get("is_indoors", false))
-	var wind_vec: Vector3 = _extract_vector3(weather_state.get("wind_vec", weather_state.get("wind_vector", Vector3(3.2, 0.0, -1.2))))
 
+	# InteriorExposure resolution
+	var is_indoors: bool = bool(interior_exposure.get("is_indoors", weather_state.get("is_indoors", false)))
+	var enclosure_01: float = clampf(float(interior_exposure.get("enclosure_01", 1.0 if is_indoors else 0.0)), 0.0, 1.0)
+	if enclosure_01 > 0.05:
+		is_indoors = true
+	var interior_exp_offset: float = clampf(float(interior_exposure.get("exposure_offset", lerpf(0.0, 0.04, enclosure_01))), -0.35, 0.35)
+	var interior_amb_scale: float = clampf(float(interior_exposure.get("ambient_scale", lerpf(1.0, 0.68, enclosure_01))), 0.25, 1.25)
+	var interior_fog_damp: float = clampf(float(interior_exposure.get("fog_damp", lerpf(1.0, 0.35, enclosure_01))), 0.0, 1.0)
+	var interior_ssao_scale: float = clampf(float(interior_exposure.get("ssao_scale", lerpf(1.0, 1.12, enclosure_01))), 0.75, 1.35)
+	var voxel_gi_preferred: bool = bool(interior_exposure.get("voxel_gi_preferred", enclosure_01 >= 0.5 and bool(tier_profile.get("voxel_gi_indoor_candidate", false))))
+
+	# BiomeAtmosphere resolution
+	var biome_id: String = str(biome_atmo.get("biome_id", "temperate_coastal")).strip_edges().to_lower()
+	var biome_fog_mult: float = clampf(float(biome_atmo.get("fog_density_mult", 1.0)), 0.5, 2.0)
+	var biome_altitude_m: float = clampf(float(biome_atmo.get("altitude_m", 0.0)), -100.0, 4000.0)
+	var altitude_clarity: float = clampf(1.0 - maxf(biome_altitude_m - 200.0, 0.0) / 6000.0, 0.72, 1.0)
+	var biome_sky_tint_w: float = clampf(float(biome_atmo.get("sky_tint_weight", 0.0)), 0.0, 0.35)
+	var biome_amb_tint_w: float = clampf(float(biome_atmo.get("ambient_tint_weight", 0.0)), 0.0, 0.35)
+
+	var wind_vec: Vector3 = _extract_vector3(weather_state.get("wind_vec", weather_state.get("wind_vector", Vector3(3.2, 0.0, -1.2))))
 	var anomalous_mode: String = normalize_anomalous_mode(weather_state.get("anomalous_mode", "none"))
 	var anomalous_active: bool = bool(weather_state.get("anomalous_active", false)) and anomalous_mode != "none"
 
-	var azimuth_deg: float = float(options.get("sun_azimuth_degrees", weather_state.get("sun_azimuth_degrees", DEFAULT_SUN_AZIMUTH_DEG)))
+	var default_az: float = float(preset_cfg.get("default_azimuth_deg", DEFAULT_SUN_AZIMUTH_DEG))
+	var azimuth_deg: float = float(options.get("sun_azimuth_degrees", clock_state.get("sun_azimuth_degrees", weather_state.get("sun_azimuth_degrees", default_az))))
 	var solar_elev_rad: float = 0.0
-	if weather_state.has("solar_elevation_rad") and bool(weather_state.get("has_explicit_solar_elevation", true)):
+	if clock_state.has("solar_elevation_rad") and bool(clock_state.get("has_explicit_solar_elevation", true)):
+		solar_elev_rad = clampf(float(clock_state["solar_elevation_rad"]), -PI * 0.5, PI * 0.5)
+	elif weather_state.has("solar_elevation_rad") and bool(weather_state.get("has_explicit_solar_elevation", true)):
 		solar_elev_rad = clampf(float(weather_state["solar_elevation_rad"]), -PI * 0.5, PI * 0.5)
-	elif PRESET_CONFIGS.has(explicit_preset) and (use_preset_hour or bool(options.get("use_preset_sun_elevation", false))):
+	elif use_preset_hour or bool(options.get("use_preset_sun_elevation", false)):
 		solar_elev_rad = deg_to_rad(float(preset_cfg["default_elevation_deg"]))
 	else:
 		solar_elev_rad = compute_solar_elevation_rad_from_hour(tod_h)
 
 	var sun_height: float = sin(solar_elev_rad)
-	var is_night: bool = (not anomalous_active) and (sun_height < -0.05)
+	var is_night: bool = (not anomalous_active) and (sun_height < -0.05 or (condition_id == "night" and use_preset_hour))
 	var raw_daylight: float = clampf((sun_height + 0.08) / 0.52, 0.0, 1.0)
 	if is_night:
 		raw_daylight = clampf((sun_height + 0.14) / 0.18, 0.0, 0.04)
@@ -805,12 +958,12 @@ static func resolve_lighting_frame(
 		var an_p: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary
 		light_elev_rad = deg_to_rad(float(an_p["sun_elevation_deg"]))
 	elif is_night:
-		light_elev_rad = asin(clampf(-sun_height, 0.18, 0.72))
+		light_elev_rad = asin(clampf(maxf(-sun_height, 0.25), 0.18, 0.72))
 
 	var sun_dir: Vector3 = compute_sun_direction(light_elev_rad, azimuth_deg)
 	var sun_rot_deg: Vector3 = compute_sun_rotation_degrees(light_elev_rad, azimuth_deg)
 
-	# Start from calibrated preset parameters
+	# Start from calibrated condition preset parameters
 	var sun_color: Color = preset_cfg["sun_color"] as Color
 	var sun_energy: float = float(preset_cfg["sun_energy"])
 	var sun_angular_dist: float = float(preset_cfg["sun_angular_distance_deg"])
@@ -839,28 +992,23 @@ static func resolve_lighting_frame(
 	var glow_bloom: float = float(preset_cfg["glow_bloom"])
 	var glow_hdr_threshold: float = float(preset_cfg["glow_hdr_threshold"])
 	var glow_intensity: float = float(preset_cfg["glow_intensity"])
-	var lantern_lift: float = lerpf(1.25, 1.0, raw_daylight)
+	var preset_ssao_scale: float = float(preset_cfg.get("ssao_intensity_scale", 1.0))
+	var lantern_lift: float = float(preset_cfg.get("lantern_lift_multiplier", lerpf(1.25, 1.0, raw_daylight)))
 	var effective_daylight: float = raw_daylight
 
-	# Subtle weather modulation (never collapses clear/golden contrast below 4:1 or fog above 0.0035)
 	if not anomalous_active:
 		if is_night:
 			effective_daylight = 0.02
 		else:
-			if preset_id == "overcast":
-				var storm_w: float = 0.0
-				match weather_id:
-					"rain":
-						storm_w = 0.45
-					"storm", "ash_storm":
-						storm_w = 0.80
-					"snow":
-						storm_w = 0.30
-					"valley_mist":
-						storm_w = 0.20
-				sun_energy = lerpf(sun_energy, 1.05, storm_w)
-				ambient_energy = lerpf(ambient_energy, 0.44, storm_w * 0.5)
-				effective_daylight = raw_daylight * lerpf(0.82, 0.62, storm_w)
+			if condition_id == "rain":
+				var storm_w: float = clampf(0.35 + rain_intensity * 0.55 + (0.20 if weather_id == "storm" else 0.0), 0.0, 1.0)
+				sun_energy = lerpf(sun_energy, 0.58, storm_w * 0.5)
+				ambient_energy = lerpf(ambient_energy, 0.40, storm_w * 0.35)
+				effective_daylight = raw_daylight * lerpf(0.62, 0.44, storm_w)
+			elif condition_id == "overcast":
+				var overcast_w: float = clampf((cloud_cover - 0.55) / 0.45, 0.0, 1.0)
+				sun_energy = lerpf(sun_energy, 0.96, overcast_w * 0.4)
+				effective_daylight = raw_daylight * lerpf(0.78, 0.64, overcast_w)
 				if weather_id == "snow":
 					sky_horizon = sky_horizon.lerp(Color(0.82, 0.87, 0.93, 1.0), 0.45)
 					vf_albedo = Color(0.84, 0.89, 0.94, 1.0)
@@ -869,10 +1017,9 @@ static func resolve_lighting_frame(
 					vf_albedo = Color(0.58, 0.46, 0.38, 1.0)
 					vf_anisotropy = 0.38
 			else:
-				# Clear / dawn_golden / sundown_golden: keep crisp >= 4.0:1 sun-to-ambient contrast
-				var cloud_damp: float = clampf(maxf(cloud_cover - 0.20, 0.0) * 0.22, 0.0, 0.12)
+				# Clear conditions (`dawn_clear`, `noon_clear`, `dusk`): preserve strong sun-to-sky bounce contrast
+				var cloud_damp: float = clampf(maxf(cloud_cover - 0.20, 0.0) * 0.20, 0.0, 0.12)
 				sun_energy = maxf(sun_energy * (1.0 - cloud_damp), ambient_energy * 4.5)
-				# Subtle temperature hue shift (cold crisp blue vs warm amber)
 				var cold_w: float = clampf((2.0 - temperature_c) / 22.0, 0.0, 0.18)
 				var hot_w: float = clampf((temperature_c - 28.0) / 22.0, 0.0, 0.18)
 				if cold_w > 0.0:
@@ -880,39 +1027,44 @@ static func resolve_lighting_frame(
 				elif hot_w > 0.0:
 					sky_horizon = sky_horizon.lerp(Color(0.98, 0.76, 0.52, 1.0), hot_w)
 
-			# Everyday volumetric fog density strictly clamped to [0.0022, 0.0035]
+			# Weather-driven volumetric fog density:
+			# - Clear midday stays ultra-crisp in [0.0018, 0.0025] (zero milky washout).
+			# - Overcast, rain, and valley mist scale cleanly via WeatherState & BiomeAtmosphere.
 			var tier_vf_scale: float = float(tier_profile["volumetric_fog_density_scale"])
-			var weather_vf_mult: float = 1.0 + clampf(fog_bias, -0.35, 0.35) * 0.35 + wetness * 0.12
-			if is_indoors:
-				weather_vf_mult *= 0.80
-			base_vf_density = clampf(
-				base_vf_density * tier_vf_scale * weather_vf_mult,
-				VOLUMETRIC_FOG_DENSITY_MIN,
-				VOLUMETRIC_FOG_DENSITY_MAX
-			)
-			# Cap High tier everyday volumetric fog density <= 0.0032
-			if norm_tier == "High":
-				base_vf_density = minf(base_vf_density, 0.0032)
+			var weather_vf_mult: float = 1.0 + clampf(fog_bias, -0.35, 0.65) * 0.45
+			if weather_id == "valley_mist":
+				base_vf_density = maxf(base_vf_density, 0.0056)
+			elif condition_id == "rain":
+				weather_vf_mult += rain_intensity * 0.25 + wetness * 0.12
+			elif condition_id == "overcast":
+				weather_vf_mult += wetness * 0.10
+			var scaled_vf: float = base_vf_density * tier_vf_scale * weather_vf_mult * biome_fog_mult * altitude_clarity * interior_fog_damp
+			if condition_id == "noon_clear" and weather_id == "clear" and not is_indoors and absf(biome_fog_mult - 1.0) < 0.05 and absf(fog_bias) < 0.05:
+				base_vf_density = clampf(scaled_vf, VOLUMETRIC_FOG_DENSITY_CLEAR_MIN, VOLUMETRIC_FOG_DENSITY_CLEAR_MAX)
+			elif is_indoors:
+				base_vf_density = clampf(scaled_vf, 0.0004, VOLUMETRIC_FOG_DENSITY_MAX)
+			else:
+				base_vf_density = clampf(scaled_vf, VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-		# Fade the last ten degrees into the same blue-hour endpoints used
-		# by the moon. Otherwise the sky and direct light jump from the
-		# full golden preset to midnight as the light changes direction.
-		if is_night or (sun_height < 0.17 and not PRESET_CONFIGS.has(explicit_preset)):
+		# Smooth dusk-to-night twilight endpoints so solar elevation crossing -0.05 has zero flash
+		if is_night or (sun_height < 0.17 and not has_explicit_preset):
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
+			if is_night and condition_id == "night" and use_preset_hour:
+				twilight = 0.0
 			sun_energy = lerpf(0.30, sun_energy, twilight)
-			sun_color = Color(0.52, 0.66, 0.92).lerp(sun_color, twilight)
-			ambient_energy = lerpf(0.16, ambient_energy, twilight)
-			ambient_color = Color(0.14, 0.20, 0.34).lerp(ambient_color, twilight)
-			ambient_sky_contrib = lerpf(0.68, ambient_sky_contrib, twilight)
-			sky_top = Color(0.03, 0.05, 0.12).lerp(sky_top, twilight)
-			sky_horizon = Color(0.07, 0.10, 0.19).lerp(sky_horizon, sqrt(twilight))
-			ground_bottom = Color(0.05, 0.05, 0.07).lerp(ground_bottom, twilight)
-			ground_horizon = Color(0.08, 0.09, 0.12).lerp(ground_horizon, twilight)
-			sky_energy_mult = lerpf(0.32, sky_energy_mult, twilight)
-			vf_albedo = Color(0.24, 0.30, 0.42).lerp(vf_albedo, twilight)
+			sun_color = Color(0.52, 0.66, 0.92, 1.0).lerp(sun_color, twilight)
+			ambient_energy = lerpf(0.14, ambient_energy, twilight)
+			ambient_color = Color(0.12, 0.18, 0.32, 1.0).lerp(ambient_color, twilight)
+			ambient_sky_contrib = lerpf(0.66, ambient_sky_contrib, twilight)
+			sky_top = Color(0.025, 0.045, 0.11, 1.0).lerp(sky_top, twilight)
+			sky_horizon = Color(0.065, 0.095, 0.18, 1.0).lerp(sky_horizon, sqrt(twilight))
+			ground_bottom = Color(0.04, 0.045, 0.06, 1.0).lerp(ground_bottom, twilight)
+			ground_horizon = Color(0.07, 0.085, 0.12, 1.0).lerp(ground_horizon, twilight)
+			sky_energy_mult = lerpf(0.30, sky_energy_mult, twilight)
+			vf_albedo = Color(0.24, 0.31, 0.44, 1.0).lerp(vf_albedo, twilight)
 			vf_anisotropy = lerpf(0.48, vf_anisotropy, twilight)
 			god_ray_energy = lerpf(0.35, god_ray_energy, twilight)
-			lantern_lift = lerpf(1.38, lantern_lift, twilight)
+			lantern_lift = lerpf(1.65, lantern_lift, twilight)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
 		var an: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary
@@ -938,7 +1090,22 @@ static func resolve_lighting_frame(
 
 	if is_night and not anomalous_active:
 		var night_scale: float = float(tier_profile["volumetric_fog_density_scale"])
-		base_vf_density = clampf(0.0026 * night_scale, VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+		var night_vf: float = 0.0024 * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
+		base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+
+	# Apply optional BiomeAtmosphere tints
+	if biome_sky_tint_w > 0.0 and biome_atmo.has("sky_tint"):
+		var b_sky: Color = _extract_color(biome_atmo["sky_tint"], sky_horizon)
+		sky_horizon = sky_horizon.lerp(b_sky, biome_sky_tint_w)
+	if biome_amb_tint_w > 0.0 and biome_atmo.has("ambient_tint"):
+		var b_amb: Color = _extract_color(biome_atmo["ambient_tint"], ambient_color)
+		ambient_color = ambient_color.lerp(b_amb, biome_amb_tint_w)
+
+	# Apply InteriorExposure modulation cleanly
+	ambient_energy = maxf(ambient_energy * interior_amb_scale, 0.05)
+	exposure = clampf(exposure + interior_exp_offset, 0.70, 1.35)
+	var base_ssao_intensity: float = float(tier_profile["ssao_intensity"])
+	var eff_ssao_intensity: float = snappedf(base_ssao_intensity * preset_ssao_scale * interior_ssao_scale, 0.001) if bool(tier_profile["ssao_enabled"]) else 0.0
 
 	# Tier-governed toggles (never clobbered by weather ticks!)
 	var allow_vol_fog_opt: bool = bool(options.get("enable_volumetric_fog", weather_state.get("enable_volumetric_fog", true)))
@@ -963,6 +1130,7 @@ static func resolve_lighting_frame(
 		"schema": SCHEMA_VERSION,
 		"writer": WRITER_ID,
 		"preset_id": preset_id,
+		"condition_id": condition_id,
 		"time_of_day_h": tod_h,
 		"day_phase01": day_phase01,
 		"quality_tier": norm_tier,
@@ -982,7 +1150,7 @@ static func resolve_lighting_frame(
 			"shadow_bias": float(tier_profile["shadow_bias"]),
 			"shadow_normal_bias": float(tier_profile["shadow_normal_bias"]),
 			"shadow_blur": float(tier_profile["shadow_blur"]),
-			"shadow_pancake_size": float(tier_profile.get("shadow_pancake_size", 24.0)),
+			"shadow_pancake_size": float(tier_profile.get("shadow_pancake_size", 22.0)),
 			"shadow_mode": int(tier_profile["shadow_mode"]),
 			"shadow_splits": int(tier_profile["directional_shadow_splits"]),
 			"shadow_size": int(tier_profile["directional_shadow_size"]),
@@ -995,9 +1163,10 @@ static func resolve_lighting_frame(
 			"shadow_blend_splits": bool(tier_profile["shadow_blend_splits"]),
 			"shadow_fade_start": float(tier_profile["shadow_fade_start"]),
 			"shadow_soft_quality": int(tier_profile["shadow_soft_quality"]),
-			"contact_shadows_enabled": norm_tier != "Low",
-			"contact_shadow_range_m": 28.0 if norm_tier == "High" else (40.0 if norm_tier == "Ultra" else (18.0 if norm_tier == "Medium" else 0.0)),
-			"contact_shadow_strength": 0.72 if norm_tier == "High" else (0.78 if norm_tier == "Ultra" else (0.55 if norm_tier == "Medium" else 0.0)),
+			"contact_shadows_enabled": bool(tier_profile.get("contact_shadows_enabled", norm_tier != "Low")),
+			"contact_shadow_range_m": float(tier_profile.get("contact_shadow_range_m", 0.0)),
+			"contact_shadow_strength": float(tier_profile.get("contact_shadow_strength", 0.0)),
+			"fixture_shadow_lights_max": int(tier_profile.get("fixture_shadow_lights_max", 0)),
 		},
 		"ambient": {
 			"source": Environment.AMBIENT_SOURCE_SKY,
@@ -1034,6 +1203,7 @@ static func resolve_lighting_frame(
 			"fog_sun_scatter": 0.35,
 			"fog_aerial_perspective": 0.85,
 			"volumetric_fog_enabled": vf_enabled,
+			"volumetric_fog_samples": int(tier_profile.get("volumetric_fog_samples", 64)) if vf_enabled else 0,
 			"volumetric_fog_density": base_vf_density,
 			"volumetric_fog_length_m": vf_length_m,
 			"volumetric_fog_detail_spread": vf_detail_spread,
@@ -1057,25 +1227,30 @@ static func resolve_lighting_frame(
 			"blend_mode": Environment.GLOW_BLEND_MODE_SOFTLIGHT,
 		},
 		"post_fx": {
+			"ssao_mode": str(tier_profile["ssao_mode"]),
 			"ssao_enabled": bool(tier_profile["ssao_enabled"]),
 			"ssao_radius": float(tier_profile["ssao_radius"]),
-			"ssao_intensity": float(tier_profile["ssao_intensity"]),
+			"ssao_base_intensity": base_ssao_intensity,
+			"ssao_condition_scale": snappedf(preset_ssao_scale * interior_ssao_scale, 0.001),
+			"ssao_intensity": eff_ssao_intensity,
 			"ssao_power": float(tier_profile["ssao_power"]),
 			"ssao_detail": float(tier_profile["ssao_detail"]),
 			"ssao_horizon": float(tier_profile["ssao_horizon"]),
 			"ssao_sharpness": float(tier_profile["ssao_sharpness"]),
 			"ssao_light_affect": float(tier_profile["ssao_light_affect"]),
 			"ssao_ao_channel_affect": float(tier_profile["ssao_ao_channel_affect"]),
+			"ssil_mode": str(tier_profile["ssil_mode"]),
 			"ssil_enabled": bool(tier_profile["ssil_enabled"]),
 			"ssil_radius": float(tier_profile["ssil_radius"]),
 			"ssil_intensity": float(tier_profile["ssil_intensity"]),
 			"ssil_sharpness": float(tier_profile["ssil_sharpness"]),
 			"ssil_normal_rejection": float(tier_profile["ssil_normal_rejection"]),
+			"sdfgi_mode": str(tier_profile["sdfgi_mode"]),
 			"sdfgi_enabled": bool(tier_profile["sdfgi_enabled"]),
 			"sdfgi_cascades": int(tier_profile["sdfgi_cascades"]),
 			"sdfgi_min_cell_size": float(tier_profile["sdfgi_min_cell_size"]),
 			"sdfgi_use_occlusion": bool(tier_profile["sdfgi_use_occlusion"]),
-			"sdfgi_read_sky_light": true,
+			"sdfgi_read_sky_light": bool(tier_profile.get("sdfgi_read_sky_light", true)),
 			"sdfgi_energy": float(tier_profile["sdfgi_energy"]),
 			"sdfgi_bounce_feedback": float(tier_profile["sdfgi_bounce_feedback"]),
 			"ssr_enabled": bool(tier_profile["ssr_enabled"]),
@@ -1084,6 +1259,34 @@ static func resolve_lighting_frame(
 			"ssr_fade_out": float(tier_profile["ssr_fade_out"]),
 			"ssr_depth_tolerance": float(tier_profile["ssr_depth_tolerance"]),
 			"material_ao_enabled": true,
+		},
+		"viewport": {
+			"aa_mode": str(tier_profile.get("aa_mode", "off")),
+			"aa_quality_rank": int(tier_profile.get("aa_quality_rank", 0)),
+			"scaling_3d_scale": float(tier_profile.get("scaling_3d_scale", 1.0)),
+			"scaling_3d_mode": int(tier_profile.get("scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR)),
+			"scaling_3d_mode_name": str(tier_profile.get("scaling_3d_mode_name", "BILINEAR")),
+			"fsr2_enabled": bool(tier_profile.get("fsr2_enabled", false)),
+			"use_taa": bool(tier_profile.get("use_taa", false)),
+			"screen_space_aa": int(tier_profile.get("screen_space_aa", 0)),
+			"msaa_3d": int(tier_profile.get("msaa_3d", 0)),
+			"double_temporal_aa": bool(tier_profile.get("double_temporal_aa", false)),
+			"positional_shadow_atlas_size": int(tier_profile.get("positional_shadow_atlas_size", 2048)),
+		},
+		"biome_atmo": {
+			"biome_id": biome_id,
+			"fog_density_mult": biome_fog_mult,
+			"altitude_m": biome_altitude_m,
+			"temperature_c": temperature_c,
+		},
+		"interior_exposure": {
+			"is_indoors": is_indoors,
+			"enclosure_01": enclosure_01,
+			"exposure_offset": interior_exp_offset,
+			"ambient_scale": interior_amb_scale,
+			"fog_damp": interior_fog_damp,
+			"ssao_scale": interior_ssao_scale,
+			"voxel_gi_preferred": voxel_gi_preferred,
 		},
 		"cloud_budget": {
 			"cloud_steps": int(tier_profile["cloud_steps"]),
@@ -1098,6 +1301,7 @@ static func resolve_lighting_frame(
 			"anomalous_active": anomalous_active,
 			"anomalous_mode": anomalous_mode,
 			"weather_id": weather_id,
+			"condition_id": condition_id,
 			"lantern_lift_multiplier": lantern_lift,
 			"fog_transmittance_150m": snappedf(transmittance_150m, 0.0001),
 		},
@@ -1106,6 +1310,7 @@ static func resolve_lighting_frame(
 			"day_phase01": day_phase01,
 			"weather_id": weather_id,
 			"wetness": wetness,
+			"rain_intensity": rain_intensity,
 			"wind_vec": wind_vec,
 			"cloud_cover": cloud_cover,
 			"fog_bias": fog_bias,
@@ -1130,16 +1335,16 @@ static func resolve_lighting_frame(
 				float(tier_profile["shadow_split_2"]),
 				float(tier_profile["shadow_split_3"])
 			),
-			"contact_shadows_enabled": norm_tier != "Low",
-			"contact_shadow_range_m": 28.0 if norm_tier == "High" else (40.0 if norm_tier == "Ultra" else (18.0 if norm_tier == "Medium" else 0.0)),
-			"contact_shadow_strength": 0.72 if norm_tier == "High" else (0.78 if norm_tier == "Ultra" else (0.55 if norm_tier == "Medium" else 0.0)),
+			"contact_shadows_enabled": bool(tier_profile.get("contact_shadows_enabled", norm_tier != "Low")),
+			"contact_shadow_range_m": float(tier_profile.get("contact_shadow_range_m", 0.0)),
+			"contact_shadow_strength": float(tier_profile.get("contact_shadow_strength", 0.0)),
 			"material_ao_enabled": true,
 			"aerial_scatter_active": unified_aerial_active,
 			"sdfgi_override_applied": false,
 			"surface_calibration": {
-				"wetness_bias": 0.0,
-				"material_roughness_bias": 0.0,
-				"material_specular_scale": 1.0,
+				"wetness_bias": wetness,
+				"material_roughness_bias": float(preset_cfg.get("roughness_bias", 0.0)),
+				"material_specular_scale": float(preset_cfg.get("specular_scale", 1.0)),
 			},
 			"aerial_calibration": {
 				"beta0_scale": 1.0,
@@ -1544,16 +1749,33 @@ static func resolve_calibrated_frame(
 			sun_d["shadow_split_3"] = clampf(minf(custom_dist * 0.55, maxf(160.0, custom_dist * 0.42)) / custom_dist, sun_d["shadow_split_2"] + 0.08, 0.82)
 		eff_shadow_exp_id = "custom_%dm" % int(round(custom_dist))
 
-	# Explicit calibrated overrides (optional High SDFGI experiment, SSAO light_affect, contact shadows)
+	# Explicit calibrated overrides (optional High SDFGI experiment, sdfgi_mode, SSAO light_affect, contact shadows)
 	var sdfgi_override_applied: bool = false
-	if calibration.has("sdfgi_enabled"):
+	if calibration.has("sdfgi_mode"):
+		var req_sdfgi_mode: String = SeedQualityProfile.normalize_sdfgi_mode(calibration["sdfgi_mode"])
+		var allow_opt_m: bool = bool(t_ov.get("sdfgi_optional_allowed", norm_tier in ["High", "Ultra"]))
+		if req_sdfgi_mode == "candidate_4cascade" and allow_opt_m:
+			var cand_m: Dictionary = SeedQualityProfile.get_sdfgi_candidate_config(norm_tier)
+			fx_d["sdfgi_mode"] = "candidate_4cascade"
+			fx_d["sdfgi_enabled"] = true
+			fx_d["sdfgi_cascades"] = int(cand_m["sdfgi_cascades"])
+			fx_d["sdfgi_min_cell_size"] = float(cand_m["sdfgi_min_cell_size"])
+			fx_d["sdfgi_use_occlusion"] = bool(cand_m["sdfgi_use_occlusion"])
+			sdfgi_override_applied = true
+		else:
+			fx_d["sdfgi_mode"] = "off"
+			fx_d["sdfgi_enabled"] = false
+			sdfgi_override_applied = true
+	elif calibration.has("sdfgi_enabled"):
 		var want_sdfgi: bool = bool(calibration["sdfgi_enabled"])
 		var allow_opt_sdfgi: bool = bool(t_ov.get("sdfgi_optional_allowed", norm_tier in ["High", "Ultra"]))
 		if want_sdfgi and allow_opt_sdfgi:
 			fx_d["sdfgi_enabled"] = true
+			fx_d["sdfgi_mode"] = "candidate_4cascade"
 			sdfgi_override_applied = true
 		elif not want_sdfgi:
 			fx_d["sdfgi_enabled"] = false
+			fx_d["sdfgi_mode"] = "off"
 			sdfgi_override_applied = true
 
 	if calibration.has("ssao_light_affect"):
@@ -1805,12 +2027,13 @@ func apply_frame(frame: Dictionary, allow_calibration_transition: bool = false) 
 	var sun: DirectionalLight3D = _resolve_weak_node(_bound_sun_ref) as DirectionalLight3D
 	var wenv: WorldEnvironment = _resolve_weak_node(_bound_env_ref) as WorldEnvironment
 	var root_n: Node = _resolve_weak_node(_bound_root_ref)
+	var vp: Viewport = _resolve_weak_node(_bound_viewport_ref) as Viewport
 	var target_key: int = _resolve_target_key(wenv, sun)
 	var state: Dictionary = _ensure_target_state(target_key)
 	var prev_flag: bool = bool(state.get("_allow_calibration_transition_this_apply", false))
 	if allow_calibration_transition:
 		state["_allow_calibration_transition_this_apply"] = true
-	var res: Dictionary = apply_lighting_frame(frame, sun, wenv, root_n)
+	var res: Dictionary = apply_lighting_frame(frame, sun, wenv, root_n, vp)
 	state["_allow_calibration_transition_this_apply"] = prev_flag
 	if target_key != 0:
 		_bound_target_key = target_key
@@ -1869,6 +2092,7 @@ static func capture_effective_lighting_state_for_targets(
 	var lf_fog: Dictionary = last_frame.get("fog", {}) as Dictionary
 	var lf_glow: Dictionary = last_frame.get("glow", {}) as Dictionary
 	var lf_fx: Dictionary = last_frame.get("post_fx", {}) as Dictionary
+	var lf_vp: Dictionary = last_frame.get("viewport", {}) as Dictionary
 	var lf_cloud: Dictionary = last_frame.get("cloud_budget", {}) as Dictionary
 	var lf_intent: Dictionary = last_frame.get("intent", {}) as Dictionary
 	var lf_cal: Dictionary = last_frame.get("calibration", {}) as Dictionary
@@ -1884,6 +2108,7 @@ static func capture_effective_lighting_state_for_targets(
 
 	var quality_tier: String = str(state.get("quality_tier", last_frame.get("quality_tier", "High")))
 	var preset_id: String = str(last_frame.get("preset_id", ""))
+	var condition_id: String = str(last_frame.get("condition_id", normalize_condition_id(preset_id)))
 	var cal_preset_id: String = str(lf_cal.get("preset_id", ""))
 	var base_preset_id: String = str(lf_cal.get("base_preset_id", preset_id))
 	var ablation_id: String = str(lf_cal.get("ablation_profile_id", "plus_ssil_sdfgi_volfog"))
@@ -1980,8 +2205,13 @@ static func capture_effective_lighting_state_for_targets(
 	var ssil_nrej: float = float(lf_fx.get("ssil_normal_rejection", 1.0))
 
 	var sdfgi_en: bool = bool(lf_fx.get("sdfgi_enabled", false))
-	var sdfgi_casc: int = int(lf_fx.get("sdfgi_cascades", 6))
-	var sdfgi_cell: float = float(lf_fx.get("sdfgi_min_cell_size", 0.4))
+	var sdfgi_mode: String = str(lf_fx.get("sdfgi_mode", "candidate_4cascade" if sdfgi_en else "off"))
+	var sdfgi_env_en: bool = false
+	var sdfgi_hw_active: bool = bool(state.get("sdfgi_hardware_active", false))
+	var sdfgi_skipped: bool = bool(state.get("sdfgi_skipped_on_renderer", false))
+	var sdfgi_skip_reason: String = str(state.get("sdfgi_skip_reason", ""))
+	var sdfgi_casc: int = int(lf_fx.get("sdfgi_cascades", 4))
+	var sdfgi_cell: float = float(lf_fx.get("sdfgi_min_cell_size", 0.25))
 	var sdfgi_occ: bool = bool(lf_fx.get("sdfgi_use_occlusion", true))
 	var sdfgi_sky: bool = bool(lf_fx.get("sdfgi_read_sky_light", true))
 	var sdfgi_eng: float = float(lf_fx.get("sdfgi_energy", 0.0))
@@ -2049,7 +2279,11 @@ static func capture_effective_lighting_state_for_targets(
 		ssil_shrp = env.ssil_sharpness
 		ssil_nrej = env.ssil_normal_rejection
 
-		sdfgi_en = env.sdfgi_enabled
+		sdfgi_env_en = env.sdfgi_enabled
+		if state.has("sdfgi_configured_enabled"):
+			sdfgi_en = bool(state["sdfgi_configured_enabled"])
+		else:
+			sdfgi_en = env.sdfgi_enabled or bool(lf_fx.get("sdfgi_enabled", false))
 		sdfgi_casc = env.sdfgi_cascades
 		sdfgi_cell = env.sdfgi_min_cell_size
 		sdfgi_occ = env.sdfgi_use_occlusion
@@ -2124,12 +2358,27 @@ static func capture_effective_lighting_state_for_targets(
 			"material_specular_scale": 1.0,
 		}
 
+	var vp_scale_3d: float = float(lf_vp.get("scaling_3d_scale", 1.0))
+	var vp_scale_mode: int = int(lf_vp.get("scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR))
+	var vp_use_taa: bool = bool(lf_vp.get("use_taa", false))
+	var vp_ssaa: int = int(lf_vp.get("screen_space_aa", 0))
+	var vp_msaa: int = int(lf_vp.get("msaa_3d", 0))
+	if eff_vp != null:
+		vp_scale_3d = eff_vp.scaling_3d_scale
+		vp_scale_mode = int(eff_vp.scaling_3d_mode)
+		vp_use_taa = eff_vp.use_taa
+		vp_ssaa = int(eff_vp.screen_space_aa)
+		vp_msaa = int(eff_vp.msaa_3d)
+	var vp_fsr2_en: bool = (vp_scale_mode == SeedQualityProfile.get_fsr2_scaling_mode() and vp_scale_mode != int(Viewport.SCALING_3D_MODE_BILINEAR))
+	var vp_double_taa: bool = vp_use_taa and vp_fsr2_en
+
 	return {
 		"schema_version": CALIBRATION_SCHEMA_VERSION,
 		"readback_source": readback_source,
 		"bound_targets": has_live_sun or has_live_env,
 		"quality_tier": quality_tier,
 		"preset_id": preset_id,
+		"condition_id": condition_id,
 		"calibration_preset_id": cal_preset_id,
 		"base_preset_id": base_preset_id,
 		"ablation_profile_id": ablation_id,
@@ -2189,9 +2438,11 @@ static func capture_effective_lighting_state_for_targets(
 		},
 		"indirect": {
 			"ssao": {
+				"mode": str(lf_fx.get("ssao_mode", "micro_contact" if ssao_en else "off")),
 				"enabled": ssao_en,
 				"radius": snappedf(ssao_rad, 0.001),
 				"intensity": snappedf(ssao_int, 0.001),
+				"base_intensity": snappedf(float(lf_fx.get("ssao_base_intensity", ssao_int)), 0.001),
 				"effective_intensity": snappedf(ssao_int if ssao_en else 0.0, 0.001),
 				"power": snappedf(ssao_pow, 0.001),
 				"detail": snappedf(ssao_det, 0.001),
@@ -2201,6 +2452,7 @@ static func capture_effective_lighting_state_for_targets(
 				"ao_channel_affect": snappedf(ssao_ao_ch, 0.001),
 			},
 			"ssil": {
+				"mode": str(lf_fx.get("ssil_mode", "medium" if ssil_en else "off")),
 				"enabled": ssil_en,
 				"radius": snappedf(ssil_rad, 0.001),
 				"intensity": snappedf(ssil_int, 0.001),
@@ -2209,7 +2461,12 @@ static func capture_effective_lighting_state_for_targets(
 				"normal_rejection": snappedf(ssil_nrej, 0.001),
 			},
 			"sdfgi": {
+				"mode": sdfgi_mode,
 				"enabled": sdfgi_en,
+				"environment_sdfgi_enabled": sdfgi_env_en,
+				"hardware_active": sdfgi_hw_active,
+				"skipped_on_renderer": sdfgi_skipped,
+				"skip_reason": sdfgi_skip_reason,
 				"cascades": sdfgi_casc,
 				"min_cell_size": snappedf(sdfgi_cell, 0.001),
 				"use_occlusion": sdfgi_occ,
@@ -2224,6 +2481,18 @@ static func capture_effective_lighting_state_for_targets(
 			},
 			"material_ao_enabled": bool(lf_fx.get("material_ao_enabled", true)),
 			"contact_shadows_enabled": bool(lf_sun.get("contact_shadows_enabled", false)) and sh_enabled,
+		},
+		"viewport": {
+			"aa_mode": str(lf_vp.get("aa_mode", "fsr2" if vp_fsr2_en else ("taa" if vp_use_taa else ("fxaa" if vp_ssaa == int(Viewport.SCREEN_SPACE_AA_FXAA) else "off")))),
+			"scaling_3d_scale": snappedf(vp_scale_3d, 0.001),
+			"scaling_3d_mode": vp_scale_mode,
+			"scaling_3d_mode_name": SeedQualityProfile.get_scaling_mode_name(vp_scale_mode),
+			"fsr2_enabled": vp_fsr2_en,
+			"use_taa": vp_use_taa,
+			"screen_space_aa": vp_ssaa,
+			"msaa_3d": vp_msaa,
+			"double_temporal_aa": vp_double_taa,
+			"positional_shadow_atlas_size": eff_pos_atlas,
 		},
 		"tonemap": {
 			"mode": tm_mode,
@@ -2491,7 +2760,8 @@ static func apply_lighting_frame(
 	frame: Dictionary,
 	sun_light: DirectionalLight3D,
 	world_env: WorldEnvironment,
-	env_root: Node = null
+	env_root: Node = null,
+	viewport: Viewport = null
 ) -> Dictionary:
 	if frame.is_empty():
 		return {"ok": false, "error": "empty_lighting_frame", "applied": false}
@@ -2517,6 +2787,7 @@ static func apply_lighting_frame(
 	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
 	var glow_d: Dictionary = frame.get("glow", {}) as Dictionary
 	var fx_d: Dictionary = frame.get("post_fx", {}) as Dictionary
+	var vp_d: Dictionary = frame.get("viewport", {}) as Dictionary
 	var incoming_tier: String = normalize_quality_tier(str(frame.get("quality_tier", state["quality_tier"])))
 	var incoming_sig: String = str(frame.get("frame_signature", _compute_frame_signature(frame)))
 	var incoming_sun_dir: Vector3 = _extract_vector3(sun_d.get("direction", compute_sun_direction(deg_to_rad(19.0))))
@@ -2633,13 +2904,31 @@ static func apply_lighting_frame(
 		state["hardware_atlas_applied"] = true
 	else:
 		state["hardware_atlas_applied"] = false
-	var target_vp: Viewport = null
-	if world_env != null and is_instance_valid(world_env) and world_env.is_inside_tree():
+	var target_vp: Viewport = viewport if (viewport != null and is_instance_valid(viewport)) else null
+	if target_vp == null and world_env != null and is_instance_valid(world_env) and world_env.is_inside_tree():
 		target_vp = world_env.get_viewport()
-	elif sun_light != null and is_instance_valid(sun_light) and sun_light.is_inside_tree():
+	elif target_vp == null and sun_light != null and is_instance_valid(sun_light) and sun_light.is_inside_tree():
 		target_vp = sun_light.get_viewport()
-	if target_vp != null and pos_atlas_sz > 0 and target_vp.positional_shadow_atlas_size != pos_atlas_sz:
-		target_vp.positional_shadow_atlas_size = pos_atlas_sz
+	if target_vp != null:
+		if pos_atlas_sz > 0 and target_vp.positional_shadow_atlas_size != pos_atlas_sz:
+			target_vp.positional_shadow_atlas_size = pos_atlas_sz
+		if not vp_d.is_empty():
+			var want_scale: float = clampf(float(vp_d.get("scaling_3d_scale", 1.0)), 0.5, 1.0)
+			var want_aa: Dictionary = SeedQualityProfile.resolve_aa_contract(incoming_tier, want_scale)
+			var want_scale_mode: int = int(want_aa["scaling_3d_mode"])
+			var want_use_taa: bool = bool(want_aa["use_taa"])
+			var want_ssaa: int = int(want_aa["screen_space_aa"])
+			var want_msaa: int = int(want_aa["msaa_3d"])
+			if absf(target_vp.scaling_3d_scale - float(want_aa["scaling_3d_scale"])) > 0.0005:
+				target_vp.scaling_3d_scale = float(want_aa["scaling_3d_scale"])
+			if int(target_vp.scaling_3d_mode) != want_scale_mode:
+				target_vp.scaling_3d_mode = want_scale_mode as Viewport.Scaling3DMode
+			if int(target_vp.msaa_3d) != want_msaa:
+				target_vp.msaa_3d = want_msaa as Viewport.MSAA
+			if int(target_vp.screen_space_aa) != want_ssaa:
+				target_vp.screen_space_aa = want_ssaa as Viewport.ScreenSpaceAA
+			if target_vp.use_taa != want_use_taa:
+				target_vp.use_taa = want_use_taa
 
 	# 2. Mutate WorldEnvironment (Sky, Ambient, Tonemap, Fog, VolumetricFog, Glow, SSAO/SSIL/SDFGI/SSR)
 	var env_applied: bool = false
@@ -2725,13 +3014,21 @@ static func apply_lighting_frame(
 		env.ssil_sharpness = float(fx_d.get("ssil_sharpness", 0.98))
 		env.ssil_normal_rejection = float(fx_d.get("ssil_normal_rejection", 1.0))
 
-		env.sdfgi_enabled = bool(fx_d.get("sdfgi_enabled", false))
-		env.sdfgi_cascades = int(fx_d.get("sdfgi_cascades", 6))
-		env.sdfgi_min_cell_size = float(fx_d.get("sdfgi_min_cell_size", 0.4))
+		var want_sdfgi_en: bool = bool(fx_d.get("sdfgi_enabled", false))
+		var sdfgi_probe: Dictionary = SeedQualityProfile.probe_sdfgi_renderer_support()
+		var sdfgi_hw_ok: bool = bool(sdfgi_probe.get("supported", false))
+		var env_sdfgi_en: bool = want_sdfgi_en and sdfgi_hw_ok
+		env.sdfgi_enabled = env_sdfgi_en
+		env.sdfgi_cascades = int(fx_d.get("sdfgi_cascades", 4))
+		env.sdfgi_min_cell_size = float(fx_d.get("sdfgi_min_cell_size", 0.25))
 		env.sdfgi_use_occlusion = bool(fx_d.get("sdfgi_use_occlusion", true))
 		env.sdfgi_read_sky_light = bool(fx_d.get("sdfgi_read_sky_light", true))
 		env.sdfgi_energy = float(fx_d.get("sdfgi_energy", 0.9))
 		env.sdfgi_bounce_feedback = float(fx_d.get("sdfgi_bounce_feedback", 0.4))
+		state["sdfgi_configured_enabled"] = want_sdfgi_en
+		state["sdfgi_hardware_active"] = env_sdfgi_en
+		state["sdfgi_skipped_on_renderer"] = want_sdfgi_en and (not sdfgi_hw_ok)
+		state["sdfgi_skip_reason"] = str(sdfgi_probe.get("skip_reason", "")) if (want_sdfgi_en and not sdfgi_hw_ok) else ""
 
 		env.ssr_enabled = bool(fx_d.get("ssr_enabled", true))
 		env.ssr_max_steps = int(fx_d.get("ssr_max_steps", 64))
@@ -2896,6 +3193,11 @@ static func submit_producer_intent(
 			active_tier = new_t2
 			state["quality_tier"] = active_tier
 
+	if intent.has("sdfgi_mode"):
+		state["sdfgi_mode_override"] = SeedQualityProfile.normalize_sdfgi_mode(intent["sdfgi_mode"])
+	if intent.has("scaling_3d_scale"):
+		state["scaling_3d_scale_override"] = clampf(float(intent["scaling_3d_scale"]), 0.5, 1.0)
+
 	state["merged_intent"] = merged
 
 	var tod_h: float = float(merged.get("time_of_day_h", DEFAULT_HERO_TIME_OF_DAY_H))
@@ -2905,6 +3207,10 @@ static func submit_producer_intent(
 		"enable_volumetric_fog": bool(merged.get("enable_volumetric_fog", true)),
 		"temporal_reprojection_reset": bool(merged.get("temporal_reprojection_reset", false)),
 	}
+	if state.has("sdfgi_mode_override") and not str(state["sdfgi_mode_override"]).is_empty():
+		resolve_opts["sdfgi_mode"] = str(state["sdfgi_mode_override"])
+	if state.has("scaling_3d_scale_override"):
+		resolve_opts["scaling_3d_scale"] = float(state["scaling_3d_scale_override"])
 	if merged.has("preset") and not str(merged["preset"]).is_empty():
 		resolve_opts["preset"] = str(merged["preset"])
 	if options.has("use_physical_sky"):
@@ -2926,8 +3232,9 @@ static func submit_producer_intent(
 			"frame": resolved,
 		}
 
+	var opt_vp: Viewport = options.get("viewport", null) as Viewport
 	state["_allow_tier_transition_this_apply"] = tier_transition
-	var apply_res: Dictionary = apply_lighting_frame(resolved, sun_light, world_env, env_root)
+	var apply_res: Dictionary = apply_lighting_frame(resolved, sun_light, world_env, env_root, opt_vp)
 	state["_allow_tier_transition_this_apply"] = false
 	# One-shot temporal reset consumed after apply
 	if bool(merged.get("temporal_reprojection_reset", false)):
@@ -2960,12 +3267,21 @@ static func set_authoritative_quality_tier(
 	sun_light: DirectionalLight3D = null,
 	world_env: WorldEnvironment = null,
 	env_root: Node = null,
-	apply_immediately: bool = true
+	apply_immediately: bool = true,
+	viewport: Viewport = null,
+	tier_options: Dictionary = {}
 ) -> Dictionary:
 	var norm: String = normalize_quality_tier(tier)
 	var target_key: int = _resolve_target_key(world_env, sun_light)
 	var state: Dictionary = _ensure_target_state(target_key)
 	var prev_tier: String = str(state["quality_tier"])
+
+	if tier_options.has("sdfgi_mode"):
+		state["sdfgi_mode_override"] = SeedQualityProfile.normalize_sdfgi_mode(tier_options["sdfgi_mode"])
+	elif prev_tier != norm:
+		state.erase("sdfgi_mode_override")
+	if tier_options.has("scaling_3d_scale"):
+		state["scaling_3d_scale_override"] = clampf(float(tier_options["scaling_3d_scale"]), 0.5, 1.0)
 
 	if not apply_immediately or (sun_light == null and world_env == null):
 		state["quality_tier"] = norm
@@ -2978,12 +3294,18 @@ static func set_authoritative_quality_tier(
 			"last_writer": str(state["last_writer"]),
 		}
 
+	var intent_payload: Dictionary = {
+		"quality_tier": norm,
+		"temporal_reprojection_reset": (prev_tier != norm),
+	}
+	if tier_options.has("sdfgi_mode"):
+		intent_payload["sdfgi_mode"] = tier_options["sdfgi_mode"]
+	if tier_options.has("scaling_3d_scale"):
+		intent_payload["scaling_3d_scale"] = float(tier_options["scaling_3d_scale"])
+
 	return submit_producer_intent(
 		"SeedPerfTelemetryV2",
-		{
-			"quality_tier": norm,
-			"temporal_reprojection_reset": (prev_tier != norm),
-		},
+		intent_payload,
 		sun_light,
 		world_env,
 		env_root,
@@ -2993,6 +3315,7 @@ static func set_authoritative_quality_tier(
 			"update_anomalous": false,
 			"update_tier": true,
 			"telemetry_authority": true,
+			"viewport": viewport,
 		}
 	)
 
@@ -3401,11 +3724,14 @@ static func _live_targets_match_frame(
 			return false
 		if absf(env.ssil_intensity - float(fx_d.get("ssil_intensity", 1.2))) > 0.002:
 			return false
-		if env.sdfgi_enabled != bool(fx_d.get("sdfgi_enabled", false)):
+		var want_sdfgi_live: bool = bool(fx_d.get("sdfgi_enabled", false)) and bool(SeedQualityProfile.probe_sdfgi_renderer_support().get("supported", false))
+		if env.sdfgi_enabled != want_sdfgi_live:
 			return false
 		if absf(env.sdfgi_energy - float(fx_d.get("sdfgi_energy", 0.9))) > 0.002:
 			return false
 		if env.ssr_enabled != bool(fx_d.get("ssr_enabled", true)):
+			return false
+		if env.ssr_max_steps != int(fx_d.get("ssr_max_steps", 48)):
 			return false
 		if bool(sky_d.get("use_native_physical_sky", false)):
 			if env.sky == null or not env.sky.sky_material is PhysicalSkyMaterial:
@@ -3435,14 +3761,16 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
 	var glow_d: Dictionary = frame.get("glow", {}) as Dictionary
 	var fx_d: Dictionary = frame.get("post_fx", {}) as Dictionary
+	var vp_d: Dictionary = frame.get("viewport", {}) as Dictionary
 	var cal_d: Dictionary = frame.get("calibration", {}) as Dictionary
 	var srot: Vector3 = _extract_vector3(sun_d.get("rotation_degrees", Vector3.ZERO))
 	var scol: Color = sun_d.get("color", Color.WHITE) as Color
 	var acol: Color = amb_d.get("color", Color.WHITE) as Color
 	var stop: Color = sky_d.get("top_color", Color.BLACK) as Color
 	var shor: Color = sky_d.get("horizon_color", Color.BLACK) as Color
-	return "%s|%s|cal=%s,%s,%s|rot=%.3f,%.3f|se=%.3f,%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f,%.3f|ac=%.3f,%.3f,%.3f|sky=%.3f,%.3f,%.3f/%.3f,%.3f,%.3f/%.3f|tm=%d,%.3f,%.2f,%.3f,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f,%.3f|fx=%d,%.3f,%.3f,%.3f|%d,%.3f|%d,%.3f|%d|mao=%d|sh=%d,%.1f,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f|cs=%d,%.1f" % [
+	return "%s|%s|%s|cal=%s,%s,%s|rot=%.3f,%.3f|se=%.3f,%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f,%.3f|ac=%.3f,%.3f,%.3f|sky=%.3f,%.3f,%.3f/%.3f,%.3f,%.3f/%.3f|tm=%d,%.3f,%.2f,%.3f,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f,%.3f|fx=%d,%.3f,%.3f,%.3f,%.3f|%d,%.3f|%d,%s,%.3f|%d,%d|mao=%d|sh=%d,%.1f,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f|cs=%d,%.1f|vp=%.3f,%d,%d,%d,%d" % [
 		str(frame.get("preset_id", "")),
+		str(frame.get("condition_id", "")),
 		str(frame.get("quality_tier", "")),
 		str(cal_d.get("preset_id", "")),
 		str(cal_d.get("ablation_profile_id", "")),
@@ -3482,14 +3810,17 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 		float(glow_d.get("intensity", 0.0)),
 		float(glow_d.get("hdr_threshold", 1.15)),
 		1 if bool(fx_d.get("ssao_enabled", false)) else 0,
+		float(fx_d.get("ssao_radius", 0.65)),
 		float(fx_d.get("ssao_intensity", 0.0)),
 		float(fx_d.get("ssao_light_affect", 0.0)),
 		float(fx_d.get("ssao_ao_channel_affect", 0.0)),
 		1 if bool(fx_d.get("ssil_enabled", false)) else 0,
 		float(fx_d.get("ssil_intensity", 0.0)),
 		1 if bool(fx_d.get("sdfgi_enabled", false)) else 0,
+		str(fx_d.get("sdfgi_mode", "off")),
 		float(fx_d.get("sdfgi_energy", 0.0)),
 		1 if bool(fx_d.get("ssr_enabled", false)) else 0,
+		int(fx_d.get("ssr_max_steps", 0)),
 		1 if bool(fx_d.get("material_ao_enabled", true)) else 0,
 		1 if bool(sun_d.get("shadow_enabled", true)) else 0,
 		float(sun_d.get("shadow_max_distance_m", 0.0)),
@@ -3502,6 +3833,11 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 		float(sun_d.get("shadow_normal_bias", 0.0)),
 		1 if bool(sun_d.get("contact_shadows_enabled", false)) else 0,
 		float(sun_d.get("contact_shadow_range_m", 0.0)),
+		float(vp_d.get("scaling_3d_scale", 1.0)),
+		int(vp_d.get("scaling_3d_mode", 0)),
+		1 if bool(vp_d.get("use_taa", false)) else 0,
+		int(vp_d.get("screen_space_aa", 0)),
+		int(vp_d.get("msaa_3d", 0)),
 	]
 
 

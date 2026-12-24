@@ -43,6 +43,7 @@ import {
   REQUIRED_CATEGORIES,
 } from './build-full-catalog-registry.mjs';
 import { artifactIntact, publishStagedAsset } from './world-bake/artifacts.mjs';
+import { parseBatchSpec, sliceBatch } from './world-bake/batch.mjs';
 import { loadHabitatProfiles, verifyHabitatAsset } from './world-bake/habitat-policy.mjs';
 import {
   LANDFORM_CATALOG_PATH,
@@ -1312,10 +1313,10 @@ function selectBakeTargets(options, all, categories) {
     throw new Error(`Unknown catalog bundle "${bundle}" (supported: "seed_world", "all")`);
   } else if (options.ids?.length) {
     candidates = [...new Set(options.ids.map(canonicalBakeId))].map(entryId => resolveTarget({ entryId }));
-  } else if (bundle === 'all' || options.all || options.bakeAll || options.changed || categories) {
+  } else if (bundle === 'all' || options.all || options.bakeAll || options.changed || options.missing || categories) {
     candidates = all;
   } else {
-    throw new Error('Specify --bundle seed_world, --changed, --all, --categories <csv>, or --ids id1,id2,...');
+    throw new Error('Specify --bundle seed_world, --changed, --missing, --all, --categories <csv>, or --ids id1,id2,...');
   }
   if (missing.length > 0) {
     throw new Error(`Unresolved catalog IDs (${missing.length}): ${missing.slice(0, 10).join(', ')}`);
@@ -1379,7 +1380,9 @@ async function runCatalogBake(options) {
   const categories = normalizeCategoriesOption(options.categories);
   const chunkSize = positiveInteger(options.chunkSize, '--chunk-size', DEFAULT_BAKE_CHUNK_SIZE);
   const limit = positiveInteger(options.limit, '--limit', null);
-  const bundle = options.bundle ?? (options.all || options.bakeAll || options.changed ? 'all' : 'custom_ids');
+  const batchSpec = options.batch ? parseBatchSpec(options.batch) : null;
+  const missingMode = Boolean(options.missing);
+  const bundle = options.bundle ?? (options.all || options.bakeAll || options.changed || missingMode ? 'all' : 'custom_ids');
   const resPrefix = deriveResPrefix(outDir, options.resPrefix);
   const registry = options.registry ?? tryLoadRegistry() ?? await buildFullCatalogRegistry();
   const recipes = readLandformRecipes();
@@ -1387,7 +1390,10 @@ async function runCatalogBake(options) {
   const all = makeBakeTargets(registry, recipes, tags, readQualityFindings());
   const { selected, optionalResolvedIds, optionalSkippedIds } = selectBakeTargets(options, all, categories);
   const eligible = selected.filter(target => target.route === WORLD_GLB_ROUTE);
-  const targets = eligible.slice(0, limit ?? eligible.length);
+  const preSlicedEligible = missingMode
+    ? [...eligible].sort((a, b) => asciiCompare(a.entryId, b.entryId))
+    : (batchSpec ? sliceBatch([...eligible].sort((a, b) => asciiCompare(a.entryId, b.entryId)), batchSpec) : eligible);
+  let targets = missingMode ? preSlicedEligible : preSlicedEligible.slice(0, limit ?? preSlicedEligible.length);
   const blockedRoutes = new Set([QUALITY_BLOCKED_ROUTE, MISSING_BUILD_ROUTE, UNCLASSIFIED_LANDFORM_ROUTE,
     'engineering_stub']);
   const blocked = selected.filter(target => blockedRoutes.has(target.route)).map(target => ({
@@ -1413,7 +1419,7 @@ async function runCatalogBake(options) {
     if (!profiles.has(id)) profiles.set(id, profile);
   }
   const sources = targets.length > 0 ? packSourceDigests() : null;
-  const pending = [];
+  let pending = [];
   let skippedCount = 0;
   let metadataUpdatedCount = 0;
   for (const target of targets) {
@@ -1439,18 +1445,28 @@ async function runCatalogBake(options) {
     }
   }
 
+  const totalPendingBeforeSlice = pending.length;
+  if (missingMode) {
+    if (batchSpec) pending = sliceBatch(pending, batchSpec);
+    if (limit !== null) pending = pending.slice(0, limit);
+    targets = pending.map(row => row.target);
+  }
+
   const categoryCounts = summarizeGroups(targets, 'category');
   const plan = {
     bundle, outDir, chunkSize, totalChunks: Math.ceil(targets.length / chunkSize),
+    missingMode, batch: batchSpec,
     eligibleCount: eligible.length, selectedCount: targets.length, typedCount: typed.length,
     blockedCount: blocked.length, blocked,
     typedRouteCounts: summarizeGroups(typed, 'route'),
-    pendingCount: pending.length, missingIds: [], optionalResolvedIds, optionalSkippedIds,
+    pendingCount: pending.length, totalPendingBeforeSlice,
+    missingIds: [], optionalResolvedIds, optionalSkippedIds,
     pendingReasons: summarizeGroups(pending, 'reason'),
     prunedIds: prunedIds.sort(asciiCompare), skippedCount, metadataUpdatedCount,
   };
   if (options.dryRun) {
     return { ...plan, ok: !explicitlyBlocked, dryRun: true, totalAssets: targets.length, failedCount: 0,
+      pendingIds: pending.map(row => row.target.entryId),
       categories: Object.keys(categoryCounts), categoryCounts, groupCounts: summarizeGroups(targets, 'sampleGroup'),
       elapsedMs: Date.now() - startedAt };
   }
@@ -1546,6 +1562,9 @@ function parseBakerCliArgs(argv) {
     bundle: null,
     all: false,
     bakeAll: false,
+    changed: false,
+    missing: false,
+    batch: null,
     categories: null,
     chunkSize: DEFAULT_BAKE_CHUNK_SIZE,
     resume: false,
@@ -1594,6 +1613,12 @@ function parseBakerCliArgs(argv) {
       args.mode = 'catalog';
       args.changed = true;
       args.worldMetadata = true;
+    } else if (tok === '--missing') {
+      args.mode = 'catalog';
+      args.missing = true;
+      args.worldMetadata = true;
+    } else if (tok === '--batch') {
+      args.batch = argv[++i];
     } else if (tok === '--bake-all') {
       args.mode = 'catalog';
       args.all = true;
@@ -1662,7 +1687,7 @@ function parseBakerCliArgs(argv) {
   }
 
   if (!args.mode) {
-    throw new Error('Specify --bundle seed_world, --bake-all, --all, --categories <csv>, --ids a,b,c, or --fixture');
+    throw new Error('Specify --bundle seed_world, --changed, --missing, --bake-all, --all, --categories <csv>, --ids a,b,c, or --fixture');
   }
   return args;
 }
@@ -1687,6 +1712,8 @@ async function runCli() {
     all: args.all,
     bakeAll: args.bakeAll,
     changed: args.changed,
+    missing: args.missing,
+    batch: args.batch,
     worldMetadata: args.worldMetadata,
     tagPath: args.tagPath,
     categories: args.categories,

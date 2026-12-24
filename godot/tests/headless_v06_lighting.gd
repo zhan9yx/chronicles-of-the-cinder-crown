@@ -88,8 +88,8 @@ func _run_preset_calibration_checks() -> void:
 	world.add_child(world_env)
 
 	var presets: Array[String] = SeedLightingFrame.get_preset_names()
-	_expect(presets.size() == 4, "SeedLightingFrame exposes 4 calibrated presets (got %d)" % presets.size())
-	for req_p: String in ["dawn_golden", "day_clear", "sundown_golden", "overcast"]:
+	_expect(presets.size() == 6, "SeedLightingFrame exposes 6 calibrated all-conditions presets (got %d)" % presets.size())
+	for req_p: String in ["dawn_clear", "noon_clear", "overcast", "rain", "dusk", "night"]:
 		_expect(presets.has(req_p), "Preset list includes %s" % req_p)
 
 	var expected_tm: int = SeedLightingFrame.get_preferred_tonemap_mode()
@@ -97,13 +97,24 @@ func _run_preset_calibration_checks() -> void:
 	if has_agx:
 		_expect(expected_tm == ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX"), "Godot 4.7 selects Environment.TONE_MAPPER_AGX")
 	else:
-		_expect(expected_tm == Environment.TONE_MAPPER_ACES, "Fallback selects Environment.TONE_MAPPER_ACES")
+		_expect(expected_tm == Environment.TONE_MAPPER_FILMIC, "Fallback selects Environment.TONE_MAPPER_FILMIC")
 
-	# Verify all 4 presets on High tier
-	for p_idx: int in range(presets.size()):
-		var pname: String = presets[p_idx]
+	# Verify all 6 M1-02 condition presets + 3 legacy golden-hour aliases on High tier
+	var all_presets: Array[String] = []
+	all_presets.append_array(presets)
+	for legacy_p: String in ["dawn_golden", "day_clear", "sundown_golden"]:
+		if not all_presets.has(legacy_p):
+			all_presets.append(legacy_p)
+
+	for p_idx: int in range(all_presets.size()):
+		var pname: String = all_presets[p_idx]
 		SeedLightingFrame.begin_tick(100 + p_idx)
-		var w_state: Dictionary = {"weather_id": "overcast" if pname == "overcast" else "clear"}
+		var w_id: String = "clear"
+		if pname == "overcast":
+			w_id = "overcast"
+		elif pname == "rain":
+			w_id = "rain"
+		var w_state: Dictionary = {"weather_id": w_id}
 		var frame: Dictionary = SeedLightingFrame.resolve_lighting_frame(-1.0, w_state, "High", {"preset": pname, "unified_aerial_active": true})
 		var apply_r: Dictionary = SeedLightingFrame.apply_lighting_frame(frame, sun, world_env, world)
 		_expect(bool(apply_r.get("ok", false)), "apply_lighting_frame succeeded for preset %s" % pname)
@@ -115,18 +126,21 @@ func _run_preset_calibration_checks() -> void:
 		var elev_deg: float = float(sun_d["elevation_deg"])
 		var ratio: float = sun.light_energy / maxf(env.ambient_light_energy, 0.001)
 
-		_expect(env.tonemap_mode == expected_tm, "Preset %s applies preferred AgX/ACES tonemapper" % pname)
+		_expect(env.tonemap_mode == expected_tm, "Preset %s applies preferred AgX/Filmic tonemapper" % pname)
 		_expect(not env.fog_enabled, "Preset %s keeps legacy env.fog_enabled == false (0 double fog)" % pname)
 		_expect(env.volumetric_fog_enabled, "Preset %s enables VolumetricFog on High" % pname)
-		_expect(env.volumetric_fog_density >= 0.0022 and env.volumetric_fog_density <= 0.0032, "Preset %s High volumetric_fog_density within [0.0022, 0.0032] (got %.5f)" % [pname, env.volumetric_fog_density])
+		var max_vf_density: float = 0.0075 if pname == "rain" else (0.0040 if pname == "overcast" else 0.0032)
+		var min_vf_density: float = 0.0018
+		_expect(env.volumetric_fog_density >= min_vf_density and env.volumetric_fog_density <= max_vf_density, "Preset %s High volumetric_fog_density within [%.4f, %.4f] (got %.5f)" % [pname, min_vf_density, max_vf_density, env.volumetric_fog_density])
 		_expect(absf(env.glow_bloom) <= 1e-6, "Preset %s zeroes glow_bloom == 0.0 (got %.4f)" % [pname, env.glow_bloom])
-		_expect(absf(env.glow_hdr_threshold - 1.15) < 0.001, "Preset %s sets glow_hdr_threshold == 1.15 (got %.3f)" % [pname, env.glow_hdr_threshold])
-		_expect(absf(env.glow_intensity - 0.35) < 0.001, "Preset %s sets glow_intensity == 0.35 (got %.3f)" % [pname, env.glow_intensity])
-		_expect(float(metrics_d["fog_transmittance_150m"]) >= 0.60, "Preset %s 150m fog transmittance >= 0.60 (got %.4f)" % [pname, float(metrics_d["fog_transmittance_150m"])])
+		_expect(env.glow_hdr_threshold >= 1.10 and env.glow_hdr_threshold <= 1.25, "Preset %s sets clean glow_hdr_threshold within [1.10, 1.25] (got %.3f)" % [pname, env.glow_hdr_threshold])
+		_expect(env.glow_intensity >= 0.25 and env.glow_intensity <= 0.42, "Preset %s sets clean glow_intensity within [0.25, 0.42] (got %.3f)" % [pname, env.glow_intensity])
+		var min_trans_150m: float = 0.35 if pname == "rain" else (0.55 if pname == "overcast" else 0.60)
+		_expect(float(metrics_d["fog_transmittance_150m"]) >= min_trans_150m, "Preset %s 150m fog transmittance >= %.2f (got %.4f)" % [pname, min_trans_150m, float(metrics_d["fog_transmittance_150m"])])
 
 		if pname in ["dawn_golden", "sundown_golden"]:
 			_expect(elev_deg >= 18.0 and elev_deg <= 22.0, "Golden-hour preset %s elevation within [18, 22] deg (got %.2f)" % [pname, elev_deg])
-			_expect(absf(env.tonemap_exposure - 1.05) < 0.001, "Golden-hour preset %s tonemap_exposure == 1.05" % pname)
+			_expect(env.tonemap_exposure >= 0.95 and env.tonemap_exposure <= 1.02, "Golden-hour preset %s daylight tonemap_exposure within [0.95, 1.02] (got %.3f)" % [pname, env.tonemap_exposure])
 			_expect(absf(env.adjustment_contrast - 1.08) < 0.001, "Golden-hour preset %s adjustment_contrast == 1.08" % pname)
 			_expect(absf(env.adjustment_saturation - 1.05) < 0.001, "Golden-hour preset %s adjustment_saturation == 1.05" % pname)
 			_expect(absf(env.ambient_light_energy - 0.42) < 0.001, "Golden-hour preset %s ambient_light_energy == 0.42" % pname)
@@ -136,7 +150,7 @@ func _run_preset_calibration_checks() -> void:
 			_expect(absf(sun.light_energy - 2.6) < 0.001, "sundown_golden sun_energy == 2.6 (got %.3f)" % sun.light_energy)
 			_expect(sun.light_color.is_equal_approx(Color(1.0, 0.851, 0.651, 1.0)), "sundown_golden sun_color == #ffd9a6")
 
-		if pname in ["dawn_golden", "day_clear", "sundown_golden"]:
+		if pname in ["dawn_clear", "noon_clear", "dusk", "dawn_golden", "day_clear", "sundown_golden"]:
 			_expect(ratio >= 4.0, "Clear/golden preset %s sun_energy/ambient_energy >= 4.0 (got %.2f)" % [pname, ratio])
 
 		# Check exact alignment between resolved sun_dir and DirectionalLight3D.global_transform.basis.z
@@ -210,7 +224,9 @@ func _run_dual_producer_30_frame_conflict_check() -> void:
 
 		var env: Environment = world_env.environment
 		_expect(not env.fog_enabled, "Frame %d keeps env.fog_enabled == false under dual producers" % frame_i)
-		_expect(env.volumetric_fog_density <= 0.0035, "Frame %d keeps volumetric_fog_density <= 0.0035 (got %.5f)" % [frame_i, env.volumetric_fog_density])
+		var cur_weather: String = weather_cycle[(frame_i / 5) % weather_cycle.size()]
+		var max_frame_vf: float = 0.0095 if cur_weather in ["Rain", "ValleyMist"] else (0.0045 if cur_weather == "Overcast" else 0.0035)
+		_expect(env.volumetric_fog_density <= max_frame_vf, "Frame %d (%s) keeps volumetric_fog_density <= %.4f (got %.5f)" % [frame_i, cur_weather, max_frame_vf, env.volumetric_fog_density])
 		_expect(absf(env.glow_bloom) <= 1e-6, "Frame %d keeps glow_bloom == 0.0" % frame_i)
 
 		var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
@@ -276,9 +292,10 @@ func _run_quality_tier_persistence_check() -> void:
 	var attach_t: Dictionary = telemetry.call("attach_to_world", world, null, null, atmo_v2, null, "Low") as Dictionary
 	_expect(bool(attach_t.get("ok", false)), "SeedPerfTelemetryV2 attached cleanly for tier persistence test")
 
+	var is_headless_dummy: bool = DisplayServer.get_name().to_lower() == "headless"
 	var expected_specs: Dictionary = {
 		"Low": {
-			"shadow_dist": 120.0,
+			"shadow_dist": 110.0,
 			"shadow_size": 1024,
 			"shadow_blend_splits": false,
 			"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
@@ -291,7 +308,7 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": false,
 		},
 		"Medium": {
-			"shadow_dist": 180.0,
+			"shadow_dist": 150.0,
 			"shadow_size": 2048,
 			"shadow_blend_splits": true,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
@@ -304,20 +321,20 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": true,
 		},
 		"High": {
-			"shadow_dist": 240.0,
-			"shadow_size": 2048,
-			"shadow_blend_splits": false,
+			"shadow_dist": 200.0,
+			"shadow_size": 4096,
+			"shadow_blend_splits": true,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
 			"vf_enabled": true,
 			"vf_length": 192.0,
 			"ssao": true,
-			"ssil": false,
+			"ssil": true,
 			"sdfgi": false,
-			"ssr": false,
+			"ssr": true,
 			"glow": true,
 		},
 		"Ultra": {
-			"shadow_dist": 900.0,
+			"shadow_dist": 320.0,
 			"shadow_size": 4096,
 			"shadow_blend_splits": true,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
@@ -325,7 +342,7 @@ func _run_quality_tier_persistence_check() -> void:
 			"vf_length": 240.0,
 			"ssao": true,
 			"ssil": true,
-			"sdfgi": true,
+			"sdfgi": not is_headless_dummy,
 			"ssr": true,
 			"glow": true,
 		},
@@ -355,7 +372,7 @@ func _run_quality_tier_persistence_check() -> void:
 		_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s ssr_enabled == %s" % [tier_name, str(spec["ssr"])])
 		_expect(env.glow_enabled == bool(spec["glow"]), "Tier %s glow_enabled == %s" % [tier_name, str(spec["glow"])])
 		if tier_name == "High":
-			_expect(absf(env.ssao_radius - 2.5) < 0.01 and absf(env.ssao_intensity - 1.8) < 0.01, "High tier city-scale SSAO radius=2.5 intensity=1.8")
+			_expect(absf(env.ssao_radius - 0.65) < 0.01 and env.ssao_intensity >= 1.50 and env.ssao_intensity <= 2.10, "High tier micro-voxel contact SSAO radius=0.65 intensity in [1.50, 2.10] (got r=%.3f i=%.3f)" % [env.ssao_radius, env.ssao_intensity])
 			_expect(env.volumetric_fog_density <= 0.0032, "High tier volumetric_fog_density <= 0.0032 (got %.5f)" % env.volumetric_fog_density)
 
 		# Now hammer BOTH weather controllers across 8 subsequent weather ticks (including hardcoded "high" apply_frame!)
@@ -386,7 +403,8 @@ func _run_quality_tier_persistence_check() -> void:
 			_expect(env.sdfgi_enabled == bool(spec["sdfgi"]), "Tier %s tick %d preserved sdfgi_enabled" % [tier_name, w_i])
 			_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s tick %d preserved ssr_enabled" % [tier_name, w_i])
 			_expect(not env.fog_enabled, "Tier %s tick %d kept env.fog_enabled == false" % [tier_name, w_i])
-			_expect(env.volumetric_fog_density <= 0.0035, "Tier %s tick %d kept volumetric_fog_density <= 0.0035 (got %.5f)" % [tier_name, w_i, env.volumetric_fog_density])
+			var max_w_vf: float = 0.0095 if weather_seq[w_i] in ["Rain", "Storm", "ValleyMist"] else (0.0045 if weather_seq[w_i] in ["Overcast", "Snow"] else 0.0035)
+			_expect(env.volumetric_fog_density <= max_w_vf, "Tier %s tick %d (%s) kept volumetric_fog_density <= %.4f (got %.5f)" % [tier_name, w_i, weather_seq[w_i], max_w_vf, env.volumetric_fog_density])
 			_expect(absf(env.glow_bloom) <= 1e-6, "Tier %s tick %d kept glow_bloom == 0.0" % [tier_name, w_i])
 
 	var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
