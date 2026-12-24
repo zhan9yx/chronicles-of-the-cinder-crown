@@ -150,3 +150,11 @@
   - **`agy-sg` `claude-opus-5-5-high`**：必要时对重大架构方案、Godot 组件选型或关键技术决策执行独立评审（review）。
   - **`Astra`（`gpt-6.3-astra xhigh / high`）+ `gpt-6.2-sol max`**：大方向规划与核心引擎主线由 `Astra 6.3` 掌舵（重度规划/关键架构 `xhigh`，清晰续跑/设计修订 `high`）；具体实现代码可由 Astra 直接派发 **`gpt-6.2-sol max`** 或交本地 **`Neon (Medium/High/XHigh)`** 执行，按当周 `agy` 与 `GPT` 实际余量与任务复杂度动态分配。
   - **按需升档**：低/中档执行若遇意外深层根因或跨层难题，立即升档处理，不硬扛、不降质。
+
+---
+
+## 5. 前端与游戏 UI 设计铁律（2026-12-24 用户强制规范）
+- **核心原则（适用全仓 Web 展馆前端与 Godot 桌面端游戏 UI / HUD / 角色工坊 / 面板）**：
+  - **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.**（严禁堆砌多余的次级小标签、副标题、眉标和冗长解释文案；靠清晰的空间留白、对齐、层级与视觉分组自然传达含义。）
+  - **Avoid using mono font in UI.**（UI 界面中禁止使用等宽字体 `monospace` / `ui-monospace` / Godot 等宽字体资源，统一使用 `--cc-display` 衬线标题与 `--cc-copy` 无衬线正文及原生界面字体；仅原始代码/日志/显式开发者调试台可按需例外，且默认对玩家隐藏。）
+- 同步落盘于 [`CLAUDE.md`](CLAUDE.md) §7、[`docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md`](docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md) §1.1 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md)。

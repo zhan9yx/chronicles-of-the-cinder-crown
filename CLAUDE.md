@@ -142,3 +142,11 @@
   - **`agy-sg` `claude-opus-5-5-high`**: Independent architectural / design / trade-off review whenever major plans or pivotal decisions warrant a second deep opinion (strictly via `agy-sg`, never `claude` CLI).
   - **`Astra` (`gpt-6.3-astra xhigh / high`) + `gpt-6.2-sol max`**: Major architectural direction and core engine execution are led by `Astra 6.3` (`xhigh` for big direction/complex design, `high` for well-scoped follow-ups). Implementation work can be delegated directly by Astra to **`gpt-6.2-sol max`** or handed to local **`Gemini Neon (Medium / High / XHigh)`** based on task difficulty and real-time `agy` vs `GPT` budget headroom.
   - **Escalate promptly when reality demands it**: If a `Medium` or `High` pass hits an unexpectedly deep root cause or cross-layer conflict, immediately escalate to `High` / `XHigh` / `Opus 5.5 High` rather than forcing a lower tier to struggle.
+
+---
+
+## 7. Frontend & Game UI Design Mandate (2026-12-24 User Policy)
+Applies to ALL Web showcase frontend pages (`src/dev/**`, `src/ui/**`, `*.html`) AND ALL Godot desktop game UI (`godot/scripts/player_ui/**`, `seed_hud.gd`, `seed_event_log.gd`, Character Studio, panels, overlays):
+- **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.** Do not clutter controls, cards, headers, or HUD clusters with redundant eyebrows, sub-labels, helper paragraphs, or verbose tooltips when visual hierarchy, alignment, grouping, and spacing communicate intent directly.
+- **Avoid using mono font in UI.** Do NOT use `monospace` / `ui-monospace` / fixed-width fonts in player-facing or showcase UI (use `--cc-display` serif headings and `--cc-copy` sans-serif UI typography, or proportional Godot theme fonts; monospace is restricted strictly to hidden developer debug/code surfaces).
+- Mirrored in [`AGENTS.md`](AGENTS.md) §5, [`docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md`](docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md) §1.1, and [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md).

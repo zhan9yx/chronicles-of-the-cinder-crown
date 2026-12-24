@@ -43,7 +43,8 @@
 
 #### 排版、纹章与动效规范
 
-- **字族**：标题用 `--cc-display`（宋体衬线），正文与控件用 `--cc-copy`（无衬线），字号使用 `--cc-label` (`12px`)、`--cc-reading` (`clamp(14px,1.02vw,17px)`)、`--cc-heading` (`clamp(20px,1.7vw,29px)`)。
+- **字族与禁等宽红线（2026-12-24 用户强制规范）**：标题用 `--cc-display`（宋体衬线），正文与控件用 `--cc-copy`（无衬线），字号使用 `--cc-label` (`12px`)、`--cc-reading` (`clamp(14px,1.02vw,17px)`)、`--cc-heading` (`clamp(20px,1.7vw,29px)`)。**Avoid using mono font in UI.** 全仓玩家向游戏界面与 Web 展馆前端均**禁止使用等宽字体（`monospace` / `ui-monospace` / 等宽主题字体）**，仅默认隐藏的开发者调试日志/代码视图可例外。
+- **信息克制与布局自解释红线（2026-12-24 用户强制规范）**：**Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.** 禁止在面板、卡片、控件、HUD 与角色工坊中堆砌多余的次级小标签、副标眉注与解释性说明文字；必须通过清晰的网格对齐、留白、分组与层级关系让界面自己说话。
 - **冠火纹章复用**：标题屏与卷宗脊柱共享 [`src/ui/design/CrownMark.js`](../src/ui/design/CrownMark.js) 的 `crownMark()` 单一 SVG 轮廓，禁止在各面板重复复制粘贴多份变体 SVG。
 - **低开销合成动效**：交互过渡统一采用 `--cc-ease` (`170ms cubic-bezier(.22,.86,.32,1)`)，仅驱动 GPU 合成属性（`transform`、`opacity`、`background`、`box-shadow` 微线），不触发布局重排，且受 `accessibility.css` 中的 `@media (prefers-reduced-motion: reduce)` 全局约束。
 - **Z-Index 阶梯**：严格遵守 `tokens.css` 与 `src/contracts/UI.d.ts` 的 `0..800` 阶梯（`canvas: 0` / `world-markers: 100` / `hud: 200` / `panel: 300` / `modal-backdrop: 400` / `modal: 500` / `popover: 600` / `toast: 700` / `system-overlay: 800`），严禁写 `z-index: 99999`。
