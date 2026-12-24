@@ -1,9 +1,21 @@
 //! Multi-region deterministic event scheduler, dormant boundary-preserving aggregation,
 //! and strict two-phase single-identity entity migration (Blueprint §3.4, Seat 302B).
 
-use crate::dormant_region::DormantRegionState;
+use crate::daily_jobs::{
+    DailyActivity, Occupation, SOCIETY_MINUTES_PER_DAY as DAY, SOCIETY_MINUTES_PER_HOUR as HOUR,
+    ScheduleConditions, SocietyWeather, WarAlert, daily_activity,
+};
+use crate::dormant_region::{
+    DormantRegionState, SocietyEvent, SocietyEventKind, SocietyJournal, next_society_boundary,
+};
+use crate::quest_graph::QuestGraphRuntime;
+use crate::resident_authority::{
+    ResidentAuthority, ResidentLifecycle, ResidentPlace, ResidentRecord,
+};
+use crate::resident_protocol::{ResidentPosition, sha256_hex};
+use crate::settlements::{Settlement, SettlementWorld};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use thiserror::Error;
 
 /// Default simulation ticks per calendar day boundary.
@@ -19,6 +31,8 @@ pub enum RegionTier {
     NearFineStep,
     /// Distant off-screen region advanced via boundary-preserving dormant aggregation.
     FarDormantAggregate,
+    /// Mid-field regions sample presentation on the coarse-step grid.
+    MidCoarseStep,
 }
 
 /// Monotonic per-region synchronization watermark.
@@ -96,6 +110,7 @@ pub enum RegionEventKind {
     EconomicBoundary,
     RegionActivated,
     EntityMigrated,
+    CoarseStep,
 }
 
 /// Deterministic event record ordered strictly by `(tick, region_id, seq)`.
@@ -320,7 +335,10 @@ impl RegionScheduler {
         let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
         for (region_id, rec) in &self.regions {
             for entity_id in &rec.entities {
-                if seen.insert(entity_id.as_str(), region_id.as_str()).is_some() {
+                if seen
+                    .insert(entity_id.as_str(), region_id.as_str())
+                    .is_some()
+                {
                     return false;
                 }
             }
@@ -483,13 +501,26 @@ impl RegionScheduler {
 
             match tier {
                 RegionTier::NearFineStep => {
-                    let mut t = start_tick.saturating_add(self.fine_step_interval);
-                    while t <= target_tick {
-                        self.schedule_entry(t, &region_id, RegionEventKind::FineStep);
-                        t = t.saturating_add(self.fine_step_interval);
+                    let mut tick = start_tick;
+                    while let Some(next) = tick.checked_add(self.fine_step_interval) {
+                        if next > target_tick {
+                            break;
+                        }
+                        self.schedule_entry(next, &region_id, RegionEventKind::FineStep);
+                        tick = next;
                     }
                     if target_tick.saturating_sub(start_tick) % self.fine_step_interval != 0 {
                         self.schedule_entry(target_tick, &region_id, RegionEventKind::FineStep);
+                    }
+                }
+                RegionTier::MidCoarseStep => {
+                    let coarse = self.fine_step_interval.saturating_mul(8);
+                    for index in (start_tick / coarse + 1)..=(target_tick / coarse) {
+                        self.schedule_entry(
+                            index * coarse,
+                            &region_id,
+                            RegionEventKind::CoarseStep,
+                        );
                     }
                 }
                 RegionTier::FarDormantAggregate => {
@@ -551,6 +582,7 @@ impl RegionScheduler {
 
             let detail = match kind {
                 RegionEventKind::FineStep => format!("fine_step@{}", key.tick),
+                RegionEventKind::CoarseStep => format!("coarse_step@{}", key.tick),
                 RegionEventKind::DormantAggregate => {
                     format!("dormant_aggregate@{}", key.tick)
                 }
@@ -572,6 +604,12 @@ impl RegionScheduler {
             });
         }
 
+        for rec in self.regions.values_mut() {
+            if rec.tier == RegionTier::MidCoarseStep && rec.watermark.tick < target_tick {
+                rec.watermark.tick = target_tick;
+                rec.dormant.last_active_tick = target_tick;
+            }
+        }
         self.current_tick = target_tick;
         emitted
     }
@@ -752,4 +790,888 @@ impl RegionScheduler {
             kind,
         );
     }
+}
+
+/// A region's stock and daily production, denominated in whole units and
+/// copper. Stock transferred to a stall or a workshop leaves this ledger.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionalGood {
+    pub stock: u64,
+    pub daily_supply: u64,
+    pub demand: u64,
+    pub base_price_cp: u64,
+    pub price_adjustment_bps: i32,
+}
+
+impl RegionalGood {
+    pub fn unit_price_cp(&self) -> u64 {
+        let scarcity =
+            (u128::from(self.demand) * 5_000 / u128::from(self.stock.max(1))).clamp(0, 25_000);
+        let basis_points =
+            (7_500 + scarcity as i32 + self.price_adjustment_bps.clamp(-30_000, 30_000))
+                .clamp(1_000, 60_000);
+        (u128::from(self.base_price_cp) * basis_points as u128 / 10_000)
+            .clamp(1, u128::from(u64::MAX)) as u64
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SocietyRegion {
+    pub shelter: ResidentPlace,
+    pub market: ResidentPlace,
+    pub tavern: ResidentPlace,
+    pub muster_point: ResidentPlace,
+    pub neighbors: BTreeSet<String>,
+    pub goods: BTreeMap<String, RegionalGood>,
+    pub factions: BTreeMap<String, i16>,
+    pub rumors: BTreeMap<String, u16>,
+    pub weather: SocietyWeather,
+    pub alert: WarAlert,
+    pub journal: SocietyJournal,
+    /// Staple whose shortage interrupts errands and travelers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staple_item: Option<String>,
+}
+
+impl SocietyRegion {
+    pub fn new(
+        shelter: ResidentPlace,
+        market: ResidentPlace,
+        tavern: ResidentPlace,
+        muster_point: ResidentPlace,
+    ) -> Self {
+        Self {
+            shelter,
+            market,
+            tavern,
+            muster_point,
+            neighbors: BTreeSet::new(),
+            goods: BTreeMap::new(),
+            factions: BTreeMap::new(),
+            rumors: BTreeMap::new(),
+            weather: SocietyWeather::Clear,
+            alert: WarAlert::Peace,
+            journal: SocietyJournal::default(),
+            staple_item: None,
+        }
+    }
+
+    /// Start from M2-05's authored anchors and supply hook. Per-item prices
+    /// and quantities can be replaced by the world economy via input events.
+    pub fn from_settlement(settlement: &Settlement) -> Self {
+        let place = |kind: &str| {
+            let landmark = settlement
+                .layout
+                .landmarks
+                .iter()
+                .find(|landmark| landmark.kind == kind);
+            let [x, z] = landmark.map_or(settlement.center(), |landmark| landmark.position);
+            ResidentPlace {
+                id: landmark.map_or_else(
+                    || format!("{}/{kind}", settlement.id),
+                    |landmark| landmark.id.clone(),
+                ),
+                position: ResidentPosition {
+                    x,
+                    y: settlement.elevation_m,
+                    z,
+                },
+            }
+        };
+        let mut region = Self::new(
+            place("shelter"),
+            place("market"),
+            place("inn"),
+            place("guard_post"),
+        );
+        for resource in &settlement.supply.produces {
+            region.goods.insert(
+                resource.as_str().into(),
+                RegionalGood {
+                    stock: u64::from(settlement.supply.storage_capacity),
+                    daily_supply: u64::from(settlement.population).div_ceil(20),
+                    demand: u64::from(settlement.supply.food_demand_per_day),
+                    base_price_cp: 10,
+                    price_adjustment_bps: 0,
+                },
+            );
+        }
+        if region.goods.contains_key("grain") {
+            region.staple_item = Some("grain".into());
+        }
+        region
+    }
+
+    fn is_safe(&self) -> bool {
+        self.alert < WarAlert::Raid && self.weather != SocietyWeather::Storm
+    }
+}
+
+/// Inputs must be queued before their effective minute. At equal minutes
+/// event IDs sort lexically, the last update to the same fact wins, then
+/// migration, economic settlement and schedule resolution run in that order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SocietyInput {
+    Weather {
+        region: String,
+        weather: SocietyWeather,
+    },
+    Warfront {
+        region: String,
+        alert: WarAlert,
+    },
+    PriceShock {
+        region: String,
+        item: String,
+        market: RegionalGood,
+    },
+    QuestFlag {
+        flag: String,
+        enabled: bool,
+    },
+    Rumor {
+        region: String,
+        id: String,
+        confidence_bps: u16,
+    },
+    Faction {
+        region: String,
+        id: String,
+        delta: i16,
+    },
+}
+
+impl SocietyInput {
+    fn region(&self) -> Option<&str> {
+        match self {
+            Self::Weather { region, .. }
+            | Self::Warfront { region, .. }
+            | Self::PriceShock { region, .. }
+            | Self::Rumor { region, .. }
+            | Self::Faction { region, .. } => Some(region),
+            Self::QuestFlag { .. } => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum SocietyError {
+    #[error("unknown society region {0}")]
+    UnknownRegion(String),
+    #[error("region {0} already exists")]
+    DuplicateRegion(String),
+    #[error("invalid society assignment for {0}")]
+    InvalidAssignment(String),
+    #[error("society input {0} conflicts with the queued input")]
+    ConflictingInput(String),
+    #[error("society input is not in the future")]
+    PastInput,
+    #[error("shop is closed or the requested stock is unavailable")]
+    ShopUnavailable,
+    #[error("insufficient copper for the purchase")]
+    InsufficientFunds,
+    #[error("the purchase does not fit the resident or buyer ledgers")]
+    TradeOverflow,
+    #[error(transparent)]
+    Migration(#[from] MigrationError),
+    #[error(transparent)]
+    Authority(#[from] crate::resident_authority::AuthorityError),
+}
+
+/// Authoritative minute clock and causal replay. Region tiers control
+/// presentation cadence. The same causal boundaries and entity order apply
+/// to every tier, including unloaded regions with no presentation objects.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LivingSociety {
+    scheduler: RegionScheduler,
+    authority: ResidentAuthority,
+    regions: BTreeMap<String, SocietyRegion>,
+    pending: BTreeMap<u64, BTreeMap<String, SocietyInput>>,
+    quest_flags: BTreeSet<String>,
+}
+
+impl Default for LivingSociety {
+    fn default() -> Self {
+        Self {
+            scheduler: RegionScheduler::new(DAY, HOUR),
+            authority: ResidentAuthority::default(),
+            regions: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            quest_flags: BTreeSet::new(),
+        }
+    }
+}
+
+impl LivingSociety {
+    pub fn minute(&self) -> u64 {
+        self.scheduler.current_tick()
+    }
+
+    pub fn scheduler(&self) -> &RegionScheduler {
+        &self.scheduler
+    }
+
+    pub fn authority(&self) -> &ResidentAuthority {
+        &self.authority
+    }
+
+    pub fn region(&self, id: &str) -> Option<&SocietyRegion> {
+        self.regions.get(id)
+    }
+
+    pub fn register_region(
+        &mut self,
+        id: String,
+        tier: RegionTier,
+        region: SocietyRegion,
+    ) -> Result<(), SocietyError> {
+        if self.regions.contains_key(&id) {
+            return Err(SocietyError::DuplicateRegion(id));
+        }
+        self.scheduler.register_region(&id, tier, self.minute());
+        self.regions.insert(id, region);
+        Ok(())
+    }
+
+    /// Import every resolved M2-05 settlement and its connected trade links.
+    /// The duplicate check precedes all registration.
+    pub fn register_settlement_world(
+        &mut self,
+        world: &SettlementWorld,
+        tier: RegionTier,
+    ) -> Result<(), SocietyError> {
+        let mut regions = BTreeMap::new();
+        for settlement in &world.settlements {
+            if self.regions.contains_key(&settlement.id) || regions.contains_key(&settlement.id) {
+                return Err(SocietyError::DuplicateRegion(settlement.id.clone()));
+            }
+            regions.insert(
+                settlement.id.clone(),
+                SocietyRegion::from_settlement(settlement),
+            );
+        }
+        for route in world.trade_routes.iter().filter(|route| route.connected) {
+            if regions.contains_key(&route.from_id) && regions.contains_key(&route.to_id) {
+                regions
+                    .get_mut(&route.from_id)
+                    .unwrap()
+                    .neighbors
+                    .insert(route.to_id.clone());
+                regions
+                    .get_mut(&route.to_id)
+                    .unwrap()
+                    .neighbors
+                    .insert(route.from_id.clone());
+            }
+        }
+        for (id, region) in regions {
+            self.register_region(id, tier, region)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_region_tier(&mut self, id: &str, tier: RegionTier) -> bool {
+        self.scheduler.set_region_tier(id, tier)
+    }
+
+    pub fn register_resident(&mut self, record: ResidentRecord) -> Result<(), SocietyError> {
+        let id = &record.npc_id;
+        let Some(plan) = record.society.as_ref() else {
+            return Err(SocietyError::InvalidAssignment(id.clone()));
+        };
+        if id.is_empty()
+            || plan.home.id.is_empty()
+            || plan.workplace.id.is_empty()
+            || !plan.hours().is_valid()
+            || !valid_place(&plan.home)
+            || !valid_place(&plan.workplace)
+            || !plan.quest_duties.values().all(valid_place)
+            || !plan.duty_waypoints.iter().all(valid_place)
+            || (plan.occupation == Occupation::Merchant) != plan.shop.is_some()
+            || (plan.occupation == Occupation::Artisan) != plan.craft.is_some()
+            || plan.shop.as_ref().is_some_and(|shop| {
+                shop.restock_every_hours == 0
+                    || shop.lines.is_empty()
+                    || shop
+                        .lines
+                        .iter()
+                        .any(|(item, line)| item.is_empty() || line.desired_stock == 0)
+            })
+            || plan.craft.as_ref().is_some_and(|craft| {
+                craft.batch_every_hours == 0
+                    || craft.inputs.is_empty()
+                    || craft.output_quantity == 0
+                    || craft.output_item.is_empty()
+                    || craft
+                        .inputs
+                        .iter()
+                        .any(|(item, qty)| item.is_empty() || *qty == 0)
+            })
+        {
+            return Err(SocietyError::InvalidAssignment(id.clone()));
+        }
+        let region = &plan.home_region;
+        if !self.regions.contains_key(region) {
+            return Err(SocietyError::UnknownRegion(region.clone()));
+        }
+        self.scheduler.spawn_entity(region, id)?;
+        let id = id.clone();
+        self.authority.register_resident(record)?;
+        self.refresh_resident(&id, false, self.minute());
+        Ok(())
+    }
+
+    /// Settle a stall purchase against the same stock and revision as
+    /// ResidentAuthority. All checks precede the first mutation.
+    pub fn buy_at_stall(
+        &mut self,
+        npc_id: &str,
+        item: &str,
+        quantity: u64,
+        buyer_copper: &mut u64,
+        buyer_inventory: &mut BTreeMap<String, u64>,
+    ) -> Result<u64, SocietyError> {
+        let resident = self
+            .authority
+            .resident_mut(npc_id)
+            .ok_or(SocietyError::ShopUnavailable)?;
+        let shop = resident
+            .society
+            .as_ref()
+            .and_then(|society| society.shop.as_ref())
+            .ok_or(SocietyError::ShopUnavailable)?;
+        let available = resident.inventory.get(item).copied().unwrap_or(0);
+        if !resident.shop_is_open()
+            || !shop.lines.contains_key(item)
+            || quantity == 0
+            || quantity > available
+        {
+            return Err(SocietyError::ShopUnavailable);
+        }
+        let price = resident
+            .prices_cp
+            .get(item)
+            .ok_or(SocietyError::ShopUnavailable)?;
+        let total = price
+            .checked_mul(quantity)
+            .ok_or(SocietyError::TradeOverflow)?;
+        let new_balance = buyer_copper
+            .checked_sub(total)
+            .ok_or(SocietyError::InsufficientFunds)?;
+        let received = buyer_inventory
+            .get(item)
+            .copied()
+            .unwrap_or(0)
+            .checked_add(quantity)
+            .ok_or(SocietyError::TradeOverflow)?;
+        *buyer_copper = new_balance;
+        buyer_inventory.insert(item.into(), received);
+        resident.inventory.insert(item.into(), available - quantity);
+        resident.revision = resident.revision.saturating_add(1);
+        resident.inventory_revision = resident.inventory_revision.saturating_add(1);
+        self.refresh_resident(npc_id, false, self.minute());
+        Ok(total)
+    }
+
+    /// Move completed output from a workshop to its local wholesale
+    /// market. A unit belongs to exactly one inventory during the transfer.
+    pub fn deliver_craft_output(&mut self, npc_id: &str, quantity: u64) -> bool {
+        let Some(region) = self
+            .scheduler
+            .entity_region(npc_id)
+            .and_then(|id| self.regions.get_mut(id))
+        else {
+            return false;
+        };
+        let Some(resident) = self.authority.resident_mut(npc_id) else {
+            return false;
+        };
+        let Some(craft) = resident
+            .society
+            .as_ref()
+            .and_then(|plan| plan.craft.as_ref())
+        else {
+            return false;
+        };
+        let Some(good) = region.goods.get_mut(&craft.output_item) else {
+            return false;
+        };
+        let Some(stock) = resident.inventory.get_mut(&craft.output_item) else {
+            return false;
+        };
+        let Some(delivered) = good.stock.checked_add(quantity) else {
+            return false;
+        };
+        if quantity == 0 || quantity > *stock || resident.lifecycle != ResidentLifecycle::Active {
+            return false;
+        }
+        *stock -= quantity;
+        good.stock = delivered;
+        resident.inventory_revision = resident.inventory_revision.saturating_add(1);
+        resident.revision = resident.revision.saturating_add(1);
+        true
+    }
+
+    /// Replayed submissions at the same minute and ID are idempotent.
+    pub fn queue_input(
+        &mut self,
+        minute: u64,
+        id: String,
+        input: SocietyInput,
+    ) -> Result<(), SocietyError> {
+        if minute <= self.minute() {
+            return Err(SocietyError::PastInput);
+        }
+        if let Some(region) = input
+            .region()
+            .filter(|region| !self.regions.contains_key(*region))
+        {
+            return Err(SocietyError::UnknownRegion(region.into()));
+        }
+        let batch = self.pending.entry(minute).or_default();
+        if let Some(previous) = batch.get(&id) {
+            return if previous == &input {
+                Ok(())
+            } else {
+                Err(SocietyError::ConflictingInput(id))
+            };
+        }
+        batch.insert(id, input);
+        Ok(())
+    }
+
+    /// Snapshot M3-06 unlock flags for the same upcoming causal boundary.
+    /// The caller submits the authoritative flags before advancing the clock.
+    pub fn queue_quest_flags(
+        &mut self,
+        minute: u64,
+        quests: &QuestGraphRuntime,
+    ) -> Result<(), SocietyError> {
+        if minute <= self.minute() {
+            return Err(SocietyError::PastInput);
+        }
+        let mut projected = self.quest_flags.clone();
+        for (_, batch) in self.pending.range(..=minute) {
+            for event in batch.values() {
+                if let SocietyInput::QuestFlag { flag, enabled } = event {
+                    apply_flag(&mut projected, flag, *enabled);
+                }
+            }
+        }
+        let mut candidate = self.pending.get(&minute).cloned().unwrap_or_default();
+        for flag in projected.symmetric_difference(quests.unlock_flags()) {
+            let id = format!("quest_graph/{flag}");
+            let event = SocietyInput::QuestFlag {
+                flag: flag.clone(),
+                enabled: quests.unlock_flags().contains(flag),
+            };
+            if let Some(previous) = candidate.insert(id.clone(), event.clone()) {
+                if previous != event {
+                    return Err(SocietyError::ConflictingInput(id));
+                }
+            }
+        }
+        if !candidate.is_empty() {
+            self.pending.insert(minute, candidate);
+        }
+        Ok(())
+    }
+
+    /// Advance across at most seven in-game days per call. Returns the actual
+    /// clock so callers can resume to the same target without duplicating work.
+    /// Intermediate request endpoints have no causal effects.
+    pub fn advance_until(&mut self, target_minute: u64) -> u64 {
+        let target = target_minute.min(self.minute().saturating_add(7 * DAY));
+        while self.minute() < target {
+            let next =
+                next_society_boundary(self.minute(), target, self.pending.keys().next().copied());
+            let old_minute = self.minute();
+            self.scheduler.current_tick = next;
+            for region in self.scheduler.regions.values_mut() {
+                let boundaries = next / HOUR - old_minute / HOUR + next / DAY - old_minute / DAY;
+                region.watermark.tick = next;
+                region.watermark.day_boundary_index = next / DAY;
+                region.last_economic_boundary_index = next / HOUR;
+                region.watermark.revision = region.watermark.revision.saturating_add(boundaries);
+                if region.tier == RegionTier::FarDormantAggregate {
+                    region.dormant.advance_dormant(next - old_minute, DAY);
+                } else {
+                    region.dormant.last_active_tick = next;
+                }
+            }
+            let batch = self.pending.remove(&next);
+            let hourly = next % HOUR == 0;
+            if !hourly && batch.is_none() {
+                continue;
+            }
+            for (id, input) in batch.into_iter().flatten() {
+                self.apply_input(next, id, input);
+            }
+            if next % DAY == 0 {
+                self.advance_day(next);
+            }
+            let ids: Vec<_> = self.scheduler.entity_owner.keys().cloned().collect();
+            for id in ids {
+                self.refresh_resident(&id, hourly, next);
+            }
+        }
+        self.minute()
+    }
+
+    /// Canonical simulation bytes. Presentation tier and dormant diagnostics
+    /// are excluded, while all causal state and future external inputs persist.
+    pub fn canonical_bytes(&self) -> serde_json::Result<Vec<u8>> {
+        serde_json::to_vec(&(
+            self.minute(),
+            &self.authority,
+            &self.regions,
+            &self.scheduler.entity_owner,
+            &self.pending,
+            &self.quest_flags,
+        ))
+    }
+
+    pub fn state_digest(&self) -> serde_json::Result<String> {
+        Ok(sha256_hex(&self.canonical_bytes()?))
+    }
+
+    fn apply_input(&mut self, minute: u64, id: String, input: SocietyInput) {
+        if let SocietyInput::QuestFlag { flag, enabled } = input {
+            apply_flag(&mut self.quest_flags, &flag, enabled);
+            for region in self.regions.values_mut() {
+                record(region, minute, SocietyEventKind::WorldInput, &id, &flag, 1);
+            }
+            return;
+        }
+        let region = self
+            .regions
+            .get_mut(input.region().expect("regional input"))
+            .expect("registered region");
+        match input {
+            SocietyInput::Weather { weather, .. } => region.weather = weather,
+            SocietyInput::Warfront { alert, .. } => region.alert = alert,
+            SocietyInput::PriceShock { item, market, .. } => {
+                region.goods.insert(item, market);
+            }
+            SocietyInput::Rumor {
+                id, confidence_bps, ..
+            } => {
+                let confidence = region.rumors.entry(id).or_default();
+                *confidence = (*confidence).max(confidence_bps.min(10_000));
+            }
+            SocietyInput::Faction { id, delta, .. } => {
+                let standing = region.factions.entry(id).or_default();
+                *standing = standing.saturating_add(delta).clamp(-100, 100);
+            }
+            SocietyInput::QuestFlag { .. } => unreachable!(),
+        }
+        record(region, minute, SocietyEventKind::WorldInput, &id, "", 1);
+    }
+
+    fn advance_day(&mut self, minute: u64) {
+        for (id, region) in &mut self.regions {
+            for good in region.goods.values_mut() {
+                let supply = match (region.alert, region.weather) {
+                    (WarAlert::Raid, _) => 0,
+                    (_, SocietyWeather::Storm | SocietyWeather::Snow) => good.daily_supply / 2,
+                    _ => good.daily_supply,
+                };
+                good.stock = good.stock.saturating_add(supply);
+            }
+            let mut changed = 0;
+            for standing in region.factions.values_mut() {
+                if *standing != 0 {
+                    *standing -= standing.signum();
+                    changed += 1;
+                }
+            }
+            if changed > 0 {
+                record(
+                    region,
+                    minute,
+                    SocietyEventKind::FactionDrift,
+                    id,
+                    "",
+                    changed,
+                );
+            }
+            region.rumors.retain(|_, confidence| {
+                *confidence = (u32::from(*confidence) * 9 / 10) as u16;
+                *confidence >= 500
+            });
+        }
+        let mut moves = Vec::new();
+        for (npc_id, current) in &self.scheduler.entity_owner {
+            let Some(resident) = self.authority.resident(npc_id) else {
+                continue;
+            };
+            let Some(plan) = &resident.society else {
+                continue;
+            };
+            if resident.lifecycle != ResidentLifecycle::Active
+                || plan.occupation == Occupation::Guard
+            {
+                continue;
+            }
+            let region = &self.regions[current];
+            let home = &plan.home_region;
+            let destination = if current != home {
+                self.safe_return_hop(current, home)
+            } else {
+                None
+            }
+            .or_else(|| {
+                (!region.is_safe())
+                    .then(|| {
+                        region
+                            .neighbors
+                            .iter()
+                            .find(|id| self.regions.get(*id).is_some_and(SocietyRegion::is_safe))
+                    })
+                    .flatten()
+            });
+            if let Some(destination) = destination {
+                moves.push((npc_id.clone(), current.clone(), destination.clone()));
+            }
+        }
+        for (npc, from, to) in moves {
+            if self.scheduler.migrate_entity(&npc, &from, &to).is_ok() {
+                record(
+                    self.regions.get_mut(&from).unwrap(),
+                    minute,
+                    SocietyEventKind::Departure,
+                    &npc,
+                    &to,
+                    1,
+                );
+                record(
+                    self.regions.get_mut(&to).unwrap(),
+                    minute,
+                    SocietyEventKind::Arrival,
+                    &npc,
+                    &from,
+                    1,
+                );
+            }
+        }
+    }
+
+    // Trace a safe return path, retaining the first hop. One boundary
+    // consumes one hop even if the whole route is clear.
+    fn safe_return_hop<'a>(&'a self, from: &str, home: &str) -> Option<&'a String> {
+        if !self.regions.get(home).is_some_and(SocietyRegion::is_safe) {
+            return None;
+        }
+        let mut seen = BTreeSet::from([from]);
+        let mut frontier = VecDeque::new();
+        for id in &self.regions[from].neighbors {
+            frontier.push_back((id, id));
+        }
+        while let Some((id, first)) = frontier.pop_front() {
+            if !seen.insert(id) {
+                continue;
+            }
+            let Some(region) = self.regions.get(id).filter(|region| region.is_safe()) else {
+                continue;
+            };
+            if id == home {
+                return Some(first);
+            }
+            frontier.extend(region.neighbors.iter().map(|next| (next, first)));
+        }
+        None
+    }
+
+    fn refresh_resident(&mut self, id: &str, hourly: bool, minute: u64) {
+        let Some(current) = self.scheduler.entity_region(id) else {
+            return;
+        };
+        let Some(resident) = self.authority.resident_mut(id) else {
+            return;
+        };
+        if resident.lifecycle != ResidentLifecycle::Active {
+            return;
+        }
+        let Some(plan) = resident.society.as_mut() else {
+            return;
+        };
+        let region = self.regions.get_mut(current).expect("registered region");
+        let hour = ((minute % DAY) / HOUR) as u8;
+        let quest = plan
+            .quest_duties
+            .iter()
+            .find(|(flag, _)| self.quest_flags.contains(*flag))
+            .map(|(_, place)| place);
+        let hours = plan.hours();
+        let mut activity = daily_activity(
+            hour,
+            plan.occupation,
+            hours,
+            ScheduleConditions {
+                weather: region.weather,
+                alert: region.alert,
+                displaced: current != plan.home_region,
+                supply_blocked: matches!(
+                    plan.occupation,
+                    Occupation::Traveler | Occupation::Townsfolk
+                ) && region
+                    .staple_item
+                    .as_ref()
+                    .and_then(|item| region.goods.get(item))
+                    .is_some_and(|good| {
+                        good.stock == 0
+                            || good.unit_price_cp() > good.base_price_cp.saturating_mul(2)
+                    }),
+                quest_duty: quest.is_some(),
+            },
+        );
+        let mut changed_stock = false;
+        if activity == DailyActivity::Shop {
+            let shop = plan.shop.as_ref().expect("merchant duty");
+            let restock = hourly && hours.is_due(hour, shop.restock_every_hours);
+            let mut available = false;
+            for (item, line) in &shop.lines {
+                let in_stock = resident.inventory.entry(item.clone()).or_default();
+                if let Some(good) = region.goods.get_mut(item) {
+                    let price = good.unit_price_cp();
+                    changed_stock |= resident.prices_cp.insert(item.clone(), price) != Some(price);
+                    if restock && price <= line.max_wholesale_cp {
+                        let quantity = line.desired_stock.saturating_sub(*in_stock).min(good.stock);
+                        if quantity > 0 {
+                            *in_stock += quantity;
+                            good.stock -= quantity;
+                            changed_stock = true;
+                            record(
+                                region,
+                                minute,
+                                SocietyEventKind::Restock,
+                                id,
+                                item,
+                                quantity,
+                            );
+                        }
+                    }
+                }
+                available |= *in_stock > 0;
+            }
+            if !available {
+                activity = DailyActivity::SeekSupplies;
+            }
+        } else if activity == DailyActivity::Craft {
+            let craft = plan.craft.as_ref().expect("artisan duty");
+            let ready = craft.inputs.iter().all(|(item, quantity)| {
+                let own = resident.inventory.get(item).copied().unwrap_or(0);
+                let regional = region.goods.get(item).map_or(0, |good| good.stock);
+                own.saturating_add(regional) >= *quantity
+            });
+            if !ready {
+                activity = DailyActivity::SeekSupplies;
+            } else if hourly
+                && hours.is_due(hour, craft.batch_every_hours)
+                && resident
+                    .inventory
+                    .get(&craft.output_item)
+                    .copied()
+                    .unwrap_or(0)
+                    .checked_add(craft.output_quantity)
+                    .is_some()
+            {
+                for (item, quantity) in &craft.inputs {
+                    let own = resident.inventory.entry(item.clone()).or_default();
+                    let used = (*own).min(*quantity);
+                    *own -= used;
+                    if used < *quantity {
+                        region
+                            .goods
+                            .get_mut(item)
+                            .expect("validated raw materials")
+                            .stock -= quantity - used;
+                    }
+                }
+                let output = resident
+                    .inventory
+                    .entry(craft.output_item.clone())
+                    .or_default();
+                *output = output.saturating_add(craft.output_quantity);
+                changed_stock = true;
+                record(
+                    region,
+                    minute,
+                    SocietyEventKind::Production,
+                    id,
+                    &craft.output_item,
+                    craft.output_quantity,
+                );
+            }
+        }
+        if hourly && activity == DailyActivity::Social {
+            for (rumor, confidence) in &region.rumors {
+                let heard = (u32::from(*confidence) * 3 / 4) as u16;
+                if heard >= 500 && heard > plan.known_rumors.get(rumor).copied().unwrap_or(0) {
+                    plan.known_rumors.insert(rumor.clone(), heard);
+                    region.journal.record(SocietyEvent {
+                        minute,
+                        kind: SocietyEventKind::Rumor,
+                        subject: id.into(),
+                        detail: rumor.clone(),
+                        quantity: 1,
+                    });
+                }
+            }
+        }
+        let destination = match activity {
+            DailyActivity::Sleep | DailyActivity::CommuteHome => &plan.home,
+            DailyActivity::Market | DailyActivity::SeekSupplies => &region.market,
+            DailyActivity::Social => &region.tavern,
+            DailyActivity::Evacuate | DailyActivity::Shelter => &region.shelter,
+            DailyActivity::RespondToAlert => &region.muster_point,
+            DailyActivity::QuestDuty => quest.expect("active quest duty"),
+            DailyActivity::Patrol | DailyActivity::Travel if !plan.duty_waypoints.is_empty() => {
+                &plan.duty_waypoints[usize::from(hour) % plan.duty_waypoints.len()]
+            }
+            _ => &plan.workplace,
+        };
+        if changed_stock {
+            resident.inventory_revision = resident.inventory_revision.saturating_add(1);
+        }
+        if changed_stock || plan.activity != activity || &plan.destination != destination {
+            if &plan.destination != destination {
+                plan.destination = destination.clone();
+            }
+            plan.activity = activity;
+            resident.position = plan.destination.position;
+            resident.revision = resident.revision.saturating_add(1);
+        }
+    }
+}
+
+fn valid_place(place: &ResidentPlace) -> bool {
+    let ResidentPosition { x, y, z } = place.position;
+    !place.id.is_empty() && x.is_finite() && y.is_finite() && z.is_finite()
+}
+
+fn apply_flag(flags: &mut BTreeSet<String>, flag: &str, enabled: bool) {
+    if enabled {
+        flags.insert(flag.into());
+    } else {
+        flags.remove(flag);
+    }
+}
+
+fn record(
+    region: &mut SocietyRegion,
+    minute: u64,
+    kind: SocietyEventKind,
+    subject: &str,
+    detail: &str,
+    quantity: u64,
+) {
+    region.journal.record(SocietyEvent {
+        minute,
+        kind,
+        subject: subject.into(),
+        detail: detail.into(),
+        quantity,
+    });
 }

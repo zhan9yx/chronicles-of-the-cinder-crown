@@ -302,6 +302,68 @@ const NPC_ROSTER_SPECS: Array[Dictionary] = [
 	},
 ]
 
+## A society-controlled view uses the existing M3-05 registry, pool and
+## classification. Authority remains available even for culled residents.
+class SocietyPopulation extends "res://scripts/npc_population/npc_population_runtime.gd":
+	var society: WeakRef
+
+	func authoritative_position(index: int) -> Vector3:
+		var source: Node = society.get_ref() if society != null else null
+		if source != null and source._npc_states.has(registry.ids[index]):
+			return source._population_position(registry.ids[index])
+		return super.authoritative_position(index)
+
+	func schedule_phase(index: int) -> int:
+		var source: Node = society.get_ref() if society != null else null
+		if source == null or not source._npc_states.has(registry.ids[index]):
+			return super.schedule_phase(index)
+		match str(source._npc_states[registry.ids[index]].activity):
+			"commute_out", "travel", "patrol": return Schedule.Phase.COMMUTE_OUT
+			"commute_home", "evacuate": return Schedule.Phase.COMMUTE_HOME
+			"sleep": return Schedule.Phase.SLEEP
+			"social": return Schedule.Phase.LEISURE
+		return Schedule.Phase.WORK
+
+	func _apply_sim(index: int, tier: int) -> void:
+		var source: Node = society.get_ref() if society != null else null
+		if source != null:
+			match source._population_region_tier(registry.ids[index]):
+				"dormant": tier = Tier.Sim.ABSTRACT
+				"mid": tier = maxi(tier, Tier.Sim.MEDIUM)
+		if _sim[index] != tier:
+			super._apply_sim(index, tier)
+
+	func _allot(candidates: Array[int], tier: int, cap: int, limit: float, out: PackedByteArray) -> Array[int]:
+		var source: Node = society.get_ref() if society != null else null
+		if source == null:
+			return super._allot(candidates, tier, cap, limit, out)
+		var eligible: Array[int] = []
+		var spill: Array[int] = []
+		for index in candidates:
+			var region_tier: String = source._population_region_tier(registry.ids[index])
+			if region_tier == "dormant":
+				continue
+			if region_tier == "mid" and tier == Tier.Vis.HERO_7SLOT and not _focus.has(registry.ids[index]):
+				spill.append(index)
+			else:
+				eligible.append(index)
+		spill.append_array(super._allot(eligible, tier, cap, limit, out))
+		return spill
+
+	func refresh_region_fidelity() -> void:
+		if not is_ready():
+			return
+		var source: Node = society.get_ref() if society != null else null
+		if source != null:
+			for index: int in registry.count:
+				var tier: String = source._population_region_tier(registry.ids[index])
+				if tier == "dormant" and _sim[index] != Tier.Sim.ABSTRACT:
+					_apply_sim(index, Tier.Sim.ABSTRACT)
+				elif tier == "mid" and _sim[index] == Tier.Sim.FULL:
+					_apply_sim(index, Tier.Sim.MEDIUM)
+		classify(_player)
+
+
 var _subsystem_hub: Node = null
 var _hydrator: RefCounted = null
 var _npc_states: Dictionary = {} # npc_id -> Dictionary
@@ -317,7 +379,22 @@ var _caravan_progress_01: float = 0.0
 var _caravan_direction: int = 1 # +1 wilds -> market, -1 market -> wilds
 var _caravan_trip_count: int = 0
 var _sim_time_s: float = 0.0
-var _gossip_accum_s: float = 0.0
+var _minute: int = 510
+var _minute_fraction: float = 0.0
+var _mid_view_accum: float = 0.0
+var _regions: Dictionary = {}
+var _region_tiers: Dictionary = {}
+var _world_inputs: Dictionary = {}
+var _quest_flags: Dictionary = {}
+var _navigation: WeakRef
+var _waypoints: Dictionary = {}
+var _population: WeakRef
+var _population_digest: String = ""
+var _owned_population: SocietyPopulation = null
+
+const MINUTES_PER_DAY := 1440
+const CATCH_UP_LIMIT := 7 * MINUTES_PER_DAY
+const REGIONAL_STOCK_LIMIT := 1000000000
 var _initialized: bool = false
 
 
@@ -345,6 +422,29 @@ func bind_subsystem_hub(subsystem_hub: Node) -> void:
 
 
 func _reset_state() -> void:
+	_minute = 510
+	_minute_fraction = 0.0
+	_time_of_day_hours = 8.5
+	_weather_id = "clear"
+	_caravan_progress_01 = 0.0
+	_caravan_direction = 1
+	_caravan_trip_count = 0
+	_sim_time_s = 0.0
+	_regions.clear()
+	_region_tiers.clear()
+	_world_inputs.clear()
+	_quest_flags.clear()
+	_population_digest = ""
+	for district: String in DISTRICTS:
+		var adjacent: Array[String] = ["market_plaza", "wilds_camp"]
+		if district == "wilds_camp":
+			adjacent.assign(["hydro_mill", "market_plaza"])
+		adjacent.erase(district)
+		register_society_region(district, {
+			"market": DISTRICT_ANCHORS[district],
+			"shelter": SHELTER_ANCHORS[district],
+			"tavern": TAVERN_ANCHORS[district],
+		}, adjacent)
 	_factions.clear()
 	for fid in FACTION_DEFAULTS.keys():
 		var src: Dictionary = FACTION_DEFAULTS[fid]
@@ -397,6 +497,13 @@ func _reset_state() -> void:
 			"patrol_phase": float(idx) * 0.45,
 			"affinity": 10,
 		}
+		var resident: Dictionary = _npc_states[npc_id]
+		if npc_id == "npc_guard_citadel_03":
+			resident["schedule_offset_minutes"] = 12 * 60
+		var district: String = spec.district
+		var station: Vector3 = DISTRICT_ANCHORS[district] + Vector3(float(idx % 5) * 2.0, 0.0, float(idx % 3) * 2.0)
+		_configure_resident(resident, home, station, "home/%s" % npc_id, "work/%s" % npc_id,
+			(npc_id + "|wardrobe").sha256_text())
 		_npc_known_rumors[npc_id] = {}
 
 	_rumors.clear()
@@ -412,6 +519,8 @@ func _reset_state() -> void:
 		"水车磨坊本周水势充沛，新磨麦粉产量大增，集市麦包价格下调。",
 		0.90
 	)
+	bind_resident_quest_duty("npc_mill_overseer_tomas", "flag_hydro_mill_restored", DISTRICT_ANCHORS.hydro_mill)
+	_refresh_schedule(false)
 	_recompute_market_prices()
 
 
@@ -420,6 +529,8 @@ func _spawn_resident_nodes() -> void:
 		if _npc_nodes.has(npc_id) and is_instance_valid(_npc_nodes[npc_id]):
 			continue
 		var st: Dictionary = _npc_states[npc_id]
+		if st.get("population", false) or _region_tiers.get(st.current_district) == "dormant":
+			continue
 		var anchor: Node3D = Node3D.new()
 		anchor.name = "LivingNpc_%s" % npc_id
 		anchor.position = st["pos"]
@@ -428,6 +539,7 @@ func _spawn_resident_nodes() -> void:
 		anchor.set_meta("role", st["role"])
 		anchor.set_meta("entry_id", st["entry_id"])
 		anchor.set_meta("wearable_id", st["wearable_id"])
+		anchor.set_meta("wardrobe_seed", st.wardrobe_seed)
 		# Hydrate real voxel model if hydrator has catalog available
 		if _hydrator != null and _hydrator.has_method("hydrate_asset_entry"):
 			var entry_id: String = str(st["entry_id"])
@@ -442,112 +554,39 @@ func _spawn_resident_nodes() -> void:
 func step_society(dt_s: float, time_of_day_hours: float = -1.0, weather_id: String = "") -> Dictionary:
 	if not _initialized:
 		initialize(_subsystem_hub, _hydrator)
-	var safe_dt: float = clampf(dt_s, 0.0, 10.0)
+	var safe_dt := clampf(dt_s, 0.0, 10.0)
 	_sim_time_s += safe_dt
+	var target := _minute
 	if time_of_day_hours >= 0.0:
-		_time_of_day_hours = fposmod(time_of_day_hours, 24.0)
+		var day_minute := int(floor(fposmod(time_of_day_hours, 24.0) * 60.0 + 0.000001)) % MINUTES_PER_DAY
+		target = _minute - _minute % MINUTES_PER_DAY + day_minute
+		if target < _minute and _minute % MINUTES_PER_DAY - day_minute > MINUTES_PER_DAY / 2.0:
+			target += MINUTES_PER_DAY
 	else:
-		_time_of_day_hours = fposmod(_time_of_day_hours + safe_dt * (1.0 / 60.0), 24.0)
-	if not weather_id.is_empty():
-		_weather_id = weather_id
-
-	var is_inclement: bool = (_weather_id == "rain" or _weather_id == "ash_storm")
-	var shift: String = _compute_shift(_time_of_day_hours)
-
-	# 1. Advance traveling merchant caravan between Outer Wilds and Market Plaza
-	var caravan_speed: float = 0.032 if not is_inclement else 0.018
-	_caravan_progress_01 += float(_caravan_direction) * safe_dt * caravan_speed
-	if _caravan_progress_01 >= 1.0:
-		_caravan_progress_01 = 1.0
-		_caravan_direction = -1
-		_caravan_trip_count += 1
-		_on_caravan_arrival("market_plaza")
-	elif _caravan_progress_01 <= 0.0:
-		_caravan_progress_01 = 0.0
-		_caravan_direction = 1
-		_caravan_trip_count += 1
-		_on_caravan_arrival("wilds_camp")
-
-	var caravan_pos: Vector3 = _sample_caravan_corridor(_caravan_progress_01)
-	var caravan_district: String = _caravan_district_for_progress(_caravan_progress_01)
-
-	# 2. Update all 26 NPC positions, shifts, and rain-shelter seeking
-	var sheltered_count: int = 0
-	for npc_id in _npc_states.keys():
-		var st: Dictionary = _npc_states[npc_id]
-		var is_guard: bool = bool(st["is_guard"])
-		var is_caravan: bool = bool(st["is_caravan"])
-		var district: String = str(st["district"])
-		var home_pos: Vector3 = st["home_pos"]
-		var target_pos: Vector3 = home_pos
-		var npc_shift: String = shift
-		var sheltered: bool = false
-
-		if is_caravan:
-			var offset: Vector3 = Vector3.ZERO if npc_id == "npc_caravan_master_orrin" else Vector3(-2.6, 0.0, -2.2)
-			target_pos = caravan_pos + offset
-			st["current_district"] = caravan_district
-			npc_shift = "caravan_transit"
-			if is_inclement and (_caravan_progress_01 <= 0.05 or _caravan_progress_01 >= 0.95):
-				sheltered = true
-		elif is_inclement and not is_guard:
-			var shelter_base: Vector3 = SHELTER_ANCHORS.get(district, home_pos)
-			var phase: float = float(st["patrol_phase"])
-			target_pos = shelter_base + Vector3(cos(phase) * 2.2, 0.0, sin(phase) * 2.2)
-			npc_shift = "rain_shelter"
-			sheltered = true
-			st["current_district"] = district
-		else:
-			if is_guard and shift == "night_rest":
-				npc_shift = "night_torch_patrol"
-			st["current_district"] = district
-			var phase: float = float(st["patrol_phase"]) + _sim_time_s * (0.45 if is_guard else 0.18)
-			match npc_shift:
-				"morning_work":
-					target_pos = home_pos + Vector3(cos(phase) * 1.4, 0.0, sin(phase) * 1.4)
-				"midday_market_meal":
-					var anchor: Vector3 = DISTRICT_ANCHORS.get(district, home_pos)
-					target_pos = anchor.lerp(home_pos, 0.35) + Vector3(cos(phase) * 2.4, 0.0, sin(phase) * 2.4)
-				"afternoon_trade":
-					target_pos = home_pos + Vector3(sin(phase) * 2.6, 0.0, cos(phase) * 2.2)
-				"evening_tavern":
-					var tav: Vector3 = TAVERN_ANCHORS.get(district, home_pos)
-					target_pos = tav + Vector3(cos(phase) * 3.0, 0.0, sin(phase) * 3.0)
-				"night_torch_patrol":
-					target_pos = home_pos + Vector3(cos(phase) * 8.5, 0.0, sin(phase) * 6.5)
-				_:
-					target_pos = SHELTER_ANCHORS.get(district, home_pos)
-					sheltered = true
-
-		if sheltered:
-			sheltered_count += 1
-
-		var cur_pos: Vector3 = st["pos"]
-		var move_alpha: float = clampf(safe_dt * 1.8, 0.0, 1.0)
-		var next_pos: Vector3 = cur_pos.lerp(target_pos, move_alpha)
-		st["shift"] = npc_shift
-		st["sheltered"] = sheltered
-		st["target_pos"] = target_pos
-		st["pos"] = next_pos
-		if _npc_nodes.has(npc_id) and is_instance_valid(_npc_nodes[npc_id]):
-			var node3d: Node3D = _npc_nodes[npc_id]
-			node3d.position = next_pos
-
-	# 3. Periodic rumor gossip propagation during social shifts
-	_gossip_accum_s += safe_dt
-	if _gossip_accum_s >= 2.0:
-		_gossip_accum_s = 0.0
-		_tick_gossip_propagation()
-
+		_minute_fraction += safe_dt
+		var elapsed := int(floor(_minute_fraction))
+		_minute_fraction -= float(elapsed)
+		target += elapsed
+	if not weather_id.is_empty() and weather_id != _weather_id:
+		on_weather_changed(weather_id, "", target if target > _minute else -1)
+	if target > _minute:
+		catch_up_region("", target)
+	if _navigation == null and is_inside_tree() and get_parent() != null:
+		var world := get_parent().get_parent()
+		if world != null and world.has_method("get_city_navigation"):
+			var navigation: Node = world.call("get_city_navigation")
+			if is_instance_valid(navigation):
+				bind_society_navigation(navigation)
+	_step_resident_views(safe_dt)
 	return {
 		"npc_count": _npc_states.size(),
 		"time_of_day_hours": _time_of_day_hours,
 		"weather_id": _weather_id,
-		"shift": shift,
-		"sheltered_count": sheltered_count,
+		"shift": _compute_shift(_time_of_day_hours),
+		"sheltered_count": _sheltered_count,
 		"caravan_progress_01": _caravan_progress_01,
-		"caravan_district": caravan_district,
-		"caravan_pos": caravan_pos,
+		"caravan_district": _caravan_district_for_progress(_caravan_progress_01),
+		"caravan_pos": _sample_caravan_corridor(_caravan_progress_01),
 		"caravan_trip_count": _caravan_trip_count,
 	}
 
@@ -586,7 +625,6 @@ func _on_caravan_arrival(destination_district: String) -> void:
 		_adjust_commodity_supply("fir_timber", 12, 0)
 		_adjust_commodity_supply("wild_herbs", 8, 0)
 		_adjust_commodity_supply("flour_sacks", 6, 4)
-		propagate_rumor("npc_caravan_master_orrin", "npc_market_broker_mira", "npc_caravan_master_orrin", "wilds_wolf_pack_sighting")
 	else:
 		_adjust_commodity_supply("harbor_spices", 0, 5)
 		_adjust_commodity_supply("iron_ingots", 0, 4)
@@ -636,7 +674,7 @@ func propagate_rumor(from_npc: String, to_npc: String, origin_npc: String, event
 
 
 func _tick_gossip_propagation() -> void:
-	var ids: Array = _npc_states.keys()
+	var ids := get_all_npc_ids()
 	for i in range(ids.size()):
 		var a_id: String = str(ids[i])
 		var a_known: Dictionary = _npc_known_rumors.get(a_id, {})
@@ -644,18 +682,23 @@ func _tick_gossip_propagation() -> void:
 			continue
 		var a_st: Dictionary = _npc_states[a_id]
 		var a_dist: String = str(a_st["current_district"])
+		if a_st.get("activity") != "social":
+			continue
 		for j in range(ids.size()):
 			if i == j:
 				continue
 			var b_id: String = str(ids[j])
 			var b_st: Dictionary = _npc_states[b_id]
-			if str(b_st["current_district"]) != a_dist:
+			if str(b_st["current_district"]) != a_dist or b_st.get("activity") != "social":
 				continue
-			for rkey in a_known.keys():
+			var rumor_ids := a_known.keys()
+			rumor_ids.sort()
+			for rkey in rumor_ids:
 				if not _npc_known_rumors[b_id].has(rkey):
 					var rec: Dictionary = _rumors[rkey]
-					propagate_rumor(a_id, b_id, str(rec["origin"]), str(rec["event_id"]))
-					return
+					if propagate_rumor(a_id, b_id, str(rec["origin"]), str(rec["event_id"])).ok:
+						_record_region_event(a_dist, "rumor", str(rec.event_id), 1)
+						return
 
 
 func adjust_faction_reputation(faction_id: String, delta: int) -> Dictionary:
@@ -706,6 +749,7 @@ func execute_market_trade(item_id: String, qty: int, is_buy: bool, faction_id: S
 		adjust_faction_reputation(faction_id, 2)
 	else:
 		c["supply"] = int(c["supply"]) + qty
+		@warning_ignore("integer_division")
 		c["demand"] = maxi(4, int(c["demand"]) - maxi(1, qty / 2))
 		unit_price = maxi(1, int(round(float(unit_price) * 0.85)))
 		adjust_faction_reputation(faction_id, 1)
@@ -862,6 +906,7 @@ func export_state() -> Dictionary:
 		"rumors": _rumors.duplicate(true),
 		"npc_known_rumors": _npc_known_rumors.duplicate(true),
 		"npcs": npcs_ser,
+		"living_society": capture_society_state(),
 	}
 
 
@@ -870,8 +915,15 @@ func import_state(data: Dictionary) -> bool:
 		initialize(_subsystem_hub, _hydrator)
 	if int(data.get("schema_version", 0)) != SCHEMA_VERSION:
 		return false
+	if data.has("living_society") and not restore_society_state(data.living_society):
+		return false
 	_time_of_day_hours = float(data.get("time_of_day_hours", 8.5))
 	_weather_id = str(data.get("weather_id", "clear"))
+	if not data.has("living_society"):
+		_minute = int(_time_of_day_hours * 60.0)
+		for region: Dictionary in _regions.values():
+			region.weather = _weather_id
+		_refresh_schedule(false)
 	_caravan_progress_01 = float(data.get("caravan_progress_01", 0.0))
 	_caravan_direction = int(data.get("caravan_direction", 1))
 	_caravan_trip_count = int(data.get("caravan_trip_count", 0))
@@ -906,6 +958,12 @@ func import_state(data: Dictionary) -> bool:
 
 
 func cleanup() -> void:
+	if is_instance_valid(_owned_population):
+		_owned_population.free()
+	_owned_population = null
+	_population = null
+	_navigation = null
+	_waypoints.clear()
 	for npc_id in _npc_nodes.keys():
 		var n: Variant = _npc_nodes[npc_id]
 		if n is Node and is_instance_valid(n):
@@ -917,3 +975,828 @@ func cleanup() -> void:
 	_subsystem_hub = null
 	_hydrator = null
 	_initialized = false
+
+
+# Society updates use the world clock. Nodes, navigation paths and population
+# fidelity are process-local projections and never drive economic outcomes.
+var _sheltered_count: int = 0
+
+
+func register_society_region(id: String, sites: Dictionary, neighbors: Array[String] = []) -> bool:
+	if id.is_empty() or _regions.has(id):
+		return false
+	var market: Vector3 = sites.get("market", Vector3.ZERO)
+	var goods: Dictionary = {}
+	for item: String in BASE_COMMODITIES:
+		var base: Dictionary = BASE_COMMODITIES[item]
+		goods[item] = {"supply": int(base.supply), "demand": int(base.demand),
+			"base_price": int(base.base_price), "price_bps": 0, "daily_supply": 6}
+	for item: String in ["ore", "grain", "healing_draught"]:
+		goods[item] = {"supply": 24, "demand": 12, "base_price": 40, "price_bps": 0, "daily_supply": 4}
+	var links := neighbors.duplicate()
+	links.sort()
+	_regions[id] = {
+		"market": market, "shelter": sites.get("shelter", market),
+		"tavern": sites.get("tavern", market), "muster": sites.get("muster", market),
+		"weather": _weather_id, "alert": "peace", "neighbors": links, "staple": "flour_sacks",
+		"goods": goods, "counts": {}, "recent": [],
+	}
+	_region_tiers[id] = "near"
+	return true
+
+
+## Accept the layout and supply payload returned by SeedSettlementNode.
+func register_settlement_region(settlement: Dictionary, neighbors: Array[String] = []) -> bool:
+	if not settlement.has_all(["id", "x", "z", "elevation_m", "population", "layout", "supply"]):
+		return false
+	var id: String = settlement.id
+	var center := Vector3(float(settlement.x), float(settlement.elevation_m), float(settlement.z))
+	var sites: Dictionary = {"market": center, "tavern": center, "shelter": center, "muster": center}
+	var uses := {"market": "market", "inn": "tavern", "shelter": "shelter", "guard_post": "muster"}
+	for landmark: Dictionary in settlement.layout.get("landmarks", []):
+		if uses.has(landmark.kind):
+			sites[uses[landmark.kind]] = _settlement_position(landmark.position, center.y)
+	if not register_society_region(id, sites, neighbors):
+		return false
+	var supply: Dictionary = settlement.supply
+	var goods: Dictionary = _regions[id].goods
+	for item: String in supply.get("produces", []):
+		goods[item] = {"supply": int(supply.get("storage_capacity", 0)),
+			"demand": int(supply.get("food_demand_per_day", 0)), "price_bps": 0, "base_price": 10,
+			"daily_supply": ceili(float(settlement.population) / 20.0)}
+	if goods.has("grain"):
+		_regions[id].staple = "grain"
+	return true
+
+
+func bind_resident_settlement_plots(id: String, dwelling: Dictionary, workplace: Dictionary, floor_height_m: float) -> bool:
+	for plot: Dictionary in [dwelling, workplace]:
+		if not plot.get("id") is String or not plot.get("position") is Array or plot.position.size() != 2:
+			return false
+	return bind_resident_places(id, dwelling.id, _settlement_position(dwelling.position, floor_height_m),
+		workplace.id, _settlement_position(workplace.position, floor_height_m))
+
+
+static func _settlement_position(point: Array, floor_height_m: float) -> Vector3:
+	return Vector3(float(point[0]), floor_height_m, float(point[1]))
+
+
+func set_society_region_tier(id: String, tier: String) -> bool:
+	if not _regions.has(id) or not tier in ["near", "mid", "dormant"]:
+		return false
+	var returning: bool = _region_tiers.get(id) == "dormant" and tier != "dormant"
+	_region_tiers[id] = tier
+	if returning:
+		for resident: Dictionary in _npc_states.values():
+			if resident.current_district == id:
+				resident.pos = resident.target_pos
+	_sync_resident_nodes()
+	if is_instance_valid(_owned_population):
+		_owned_population.refresh_region_fidelity()
+	return true
+
+
+func bind_society_navigation(navigation: Object) -> void:
+	_navigation = weakref(navigation) if is_instance_valid(navigation) else null
+	_waypoints.clear()
+
+
+## Imports M3-05's canonical registry rows. Explicit bindings can use M2-05
+## lot/station IDs and positions. Population presentation stays with M3-05.
+func bind_population(population: Node, assignments: Dictionary = {}) -> bool:
+	if not is_instance_valid(population) or not population.has_method("get_identity") or not population.is_ready():
+		return false
+	var registry: RefCounted = population.registry
+	if not _population_digest.is_empty() and _population_digest != registry.digest:
+		return false
+	for id: String in registry.ids:
+		var binding: Dictionary = assignments.get(id, {})
+		if not binding.is_empty() and not _regions.has(str(binding.get("region", ""))):
+			return false
+		if _npc_states.has(id):
+			var identity: Dictionary = population.get_identity(id)
+			var saved: Dictionary = _npc_states[id]
+			if saved.wardrobe_seed != str(identity.outfit_seed) or saved.appearance.loadout != identity.loadout:
+				return false
+	_population = weakref(population)
+	_population_digest = registry.digest
+	for id: String in registry.ids:
+		if _npc_states.has(id):
+			continue
+		var identity: Dictionary = population.get_identity(id)
+		var binding: Dictionary = assignments.get(id, {})
+		var home: Vector3 = binding.get("home", identity.home)
+		var work: Vector3 = binding.get("work", identity.work)
+		var district: String = str(binding.get("region", _nearest_society_region(home)))
+		var role: String = str(identity.occupation)
+		var st := {
+			"npc_id": id, "name_zh": id, "name_en": id, "district": district,
+			"current_district": district, "role": role, "archetype": role, "faction_id": identity.faction_id,
+			"trade_item": str(binding.get("trade_item", "flour_sacks")), "greeting_zh": "",
+			"entry_id": "", "wearable_id": "", "wearable_slot": "", "is_guard": role == "guard",
+			"is_caravan": false, "affinity": 10, "population": true,
+			"appearance": {"race_id": identity.race_id, "loadout": identity.loadout,
+				"dye_palette_id": identity.dye_palette_id, "height_permille": identity.height_permille},
+			"schedule_offset_minutes": roundi(float(identity.schedule_offset_h) * 60.0),
+		}
+		_configure_resident(st, home, work, str(binding.get("home_lot_id", "home/" + id)),
+			str(binding.get("workplace_id", "work/" + id)), str(identity.outfit_seed))
+		_npc_states[id] = st
+		_npc_known_rumors[id] = {}
+	_refresh_schedule(false)
+	return true
+
+
+func _nearest_society_region(point: Vector3) -> String:
+	var ids := _regions.keys()
+	ids.sort()
+	var best: String = ids[0]
+	var distance := INF
+	for id: String in ids:
+		var site: Vector3 = _regions[id].market
+		var candidate := site.distance_squared_to(point)
+		if candidate < distance:
+			best = id
+			distance = candidate
+	return best
+
+
+func _configure_resident(st: Dictionary, home: Vector3, work: Vector3, lot: String, workplace: String, seed_value: String) -> void:
+	var occupation := "townsfolk"
+	var role: String = st.role
+	if st.is_guard:
+		occupation = "guard"
+	elif st.is_caravan or role in ["scout", "ranger", "wilds_ranger"]:
+		occupation = "traveler"
+	elif role in ["merchant", "market_merchant", "harbor_merchant", "harbor"]:
+		occupation = "merchant"
+	elif st.archetype in ["artisan", "apprentice"] or role in ["smith", "alchemist", "mill_overseer"]:
+		occupation = "artisan"
+	st.merge({
+		"home_pos": home, "work_pos": work, "home_lot_id": lot, "workplace_id": workplace,
+		"wardrobe_seed": seed_value, "occupation": occupation, "profession": role,
+		"relationships": {}, "inventory": {}, "quest_duties": {}, "activity": "sleep",
+		"shift": "night_rest", "sheltered": false, "pos": home, "target_pos": home,
+		"opens": 8, "closes": 17, "cadence": 3,
+	}, true)
+	if occupation == "merchant" or role == "caravan_merchant":
+		st["shop"] = {"item": st.trade_item, "capacity": 12, "max_price": int(BASE_COMMODITIES.get(st.trade_item, {}).get("base_price", 100)) * 3}
+	elif occupation == "artisan":
+		if role.begins_with("baker"):
+			st["craft"] = {"input": "flour_sacks", "output": "hearth_bread"}
+		elif role.begins_with("alchemist"):
+			st["craft"] = {"input": "wild_herbs", "output": "healing_draught"}
+		elif role == "mill_overseer":
+			st["craft"] = {"input": "grain", "output": "flour_sacks"}
+		else:
+			st["craft"] = {"input": "ore", "output": "iron_ingots"}
+
+
+func bind_resident_places(id: String, lot_id: String, home: Vector3, station_id: String, work: Vector3) -> bool:
+	if not _npc_states.has(id) or lot_id.is_empty() or station_id.is_empty() or not home.is_finite() or not work.is_finite():
+		return false
+	var st: Dictionary = _npc_states[id]
+	st.home_lot_id = lot_id
+	st.home_pos = home
+	st.workplace_id = station_id
+	st.work_pos = work
+	_waypoints.erase(id)
+	_refresh_schedule(false)
+	return true
+
+
+func bind_resident_quest_duty(id: String, flag: String, destination: Vector3) -> bool:
+	if not _npc_states.has(id) or flag.is_empty() or not destination.is_finite():
+		return false
+	_npc_states[id].quest_duties[flag] = destination
+	return true
+
+
+func set_resident_relationship(id: String, other_id: String, standing: int) -> bool:
+	if id == other_id or not _npc_states.has(id) or not _npc_states.has(other_id):
+		return false
+	_npc_states[id].relationships[other_id] = clampi(standing, -100, 100)
+	return true
+
+
+func on_weather_changed(weather_id: String, region_id: String = "", at_minute: int = -1, event_id: String = "") -> bool:
+	return _submit_world_input(region_id, at_minute, event_id,
+		{"kind": "weather", "value": weather_id, "subject": "weather"})
+
+
+func on_warfront_changed(region_id: String, alert: String, at_minute: int = -1, event_id: String = "") -> bool:
+	return alert in ["peace", "alert", "raid"] and _submit_world_input(region_id, at_minute, event_id,
+		{"kind": "warfront", "value": alert, "subject": "warfront"})
+
+
+func on_price_shock(region_id: String, item_id: String, supply: int, demand: int, price_bps: int = 0, at_minute: int = -1, event_id: String = "") -> bool:
+	if not _regions.has(region_id) or not _regions[region_id].goods.has(item_id) or supply < 0 or demand < 0:
+		return false
+	return _submit_world_input(region_id, at_minute, event_id, {"kind": "price", "subject": item_id,
+		"supply": mini(supply, REGIONAL_STOCK_LIMIT), "demand": mini(demand, REGIONAL_STOCK_LIMIT),
+		"value": clampi(price_bps, -30000, 30000)})
+
+
+func on_quest_flag_changed(flag: String, enabled: bool, at_minute: int = -1, event_id: String = "") -> bool:
+	return not flag.is_empty() and _submit_world_input("", at_minute, event_id,
+		{"kind": "quest", "subject": flag, "value": enabled})
+
+
+func _submit_world_input(region: String, minute: int, id: String, event: Dictionary) -> bool:
+	if (not region.is_empty() and not _regions.has(region)) or (minute != -1 and minute <= _minute):
+		return false
+	event["region"] = region
+	if minute == -1:
+		_apply_world_input(event)
+		_refresh_schedule(false)
+		_sync_resident_nodes()
+		return true
+	var key := str(minute)
+	var batch: Dictionary = _world_inputs.get_or_add(key, {})
+	var event_id := id if not id.is_empty() else "%s/%s/%s" % [region, event.kind, event.subject]
+	if batch.has(event_id):
+		return batch[event_id] == event
+	batch[event_id] = event
+	return true
+
+
+func _apply_world_input(event: Dictionary) -> void:
+	var region_id: String = event.region
+	if event.kind == "quest":
+		if event.value:
+			_quest_flags[event.subject] = true
+		else:
+			_quest_flags.erase(event.subject)
+	elif event.kind == "weather" and region_id.is_empty():
+		_weather_id = str(event.value)
+		for region: Dictionary in _regions.values():
+			region.weather = event.value
+		_recompute_market_prices()
+	elif not region_id.is_empty():
+		var region: Dictionary = _regions[region_id]
+		match str(event.kind):
+			"weather": region.weather = event.value
+			"warfront": region.alert = event.value
+			"price":
+				var good: Dictionary = region.goods[event.subject]
+				good.supply = event.supply
+				good.demand = event.demand
+				good.price_bps = event.value
+	if region_id.is_empty():
+		for id: String in _regions:
+			_record_region_event(id, "world_input", event.subject, 1)
+	else:
+		_record_region_event(region_id, "world_input", event.subject, 1)
+
+
+## All regions share one causal clock because migration and trade cross
+## boundaries. A region ID selects the returned journal. Retry the same
+## target when a request exceeds the per-call seven-day budget.
+func catch_up_region(region_id: String, target_minute: int) -> Dictionary:
+	if not region_id.is_empty() and not _regions.has(region_id):
+		return {"ok": false, "reason": "unknown_region"}
+	var target := mini(target_minute, _minute + CATCH_UP_LIMIT)
+	var event_minutes: Array[int] = []
+	for key: String in _world_inputs:
+		var minute := int(key)
+		if minute <= target:
+			event_minutes.append(minute)
+	event_minutes.sort()
+	var next_event := 0
+	while _minute < target:
+		@warning_ignore("integer_division")
+		var next := mini(target, (_minute / 60 + 1) * 60)
+		if next_event < event_minutes.size():
+			next = mini(next, event_minutes[next_event])
+		_minute = next
+		_time_of_day_hours = float(_minute % MINUTES_PER_DAY) / 60.0
+		var has_input := next_event < event_minutes.size() and next == event_minutes[next_event]
+		if has_input:
+			var batch: Dictionary = _world_inputs[str(next)]
+			var ids := batch.keys()
+			ids.sort()
+			_world_inputs.erase(str(next))
+			next_event += 1
+			for id: String in ids:
+				_apply_world_input(batch[id])
+		if _minute % MINUTES_PER_DAY == 0:
+			_advance_society_day()
+		if _minute % 60 == 0 or has_input:
+			_refresh_schedule(_minute % 60 == 0)
+		_update_caravan_projection()
+	_sync_resident_nodes()
+	_sync_population_clock()
+	return {"ok": true, "minute": _minute, "complete": _minute >= target_minute,
+		"summary": get_society_region_summary(region_id)}
+
+
+func get_society_region_summary(id: String) -> Dictionary:
+	if not _regions.has(id):
+		return {}
+	var region: Dictionary = _regions[id]
+	return {"counts": region.counts.duplicate(true), "recent": region.recent.duplicate(true),
+		"weather": region.weather, "alert": region.alert}
+
+
+func _record_region_event(id: String, kind: String, subject: String, quantity: int) -> void:
+	var region: Dictionary = _regions[id]
+	region.counts[kind] = int(region.counts.get(kind, 0)) + quantity
+	var recent: Array = region.recent
+	if recent.size() >= 128:
+		recent.pop_front()
+	recent.append({"minute": _minute, "kind": kind, "subject": subject, "quantity": quantity})
+
+
+func _advance_society_day() -> void:
+	for id: String in _regions:
+		var region: Dictionary = _regions[id]
+		for good: Dictionary in region.goods.values():
+			var delivered := int(good.daily_supply)
+			if region.alert == "raid":
+				delivered = 0
+			elif region.weather in ["storm", "ash_storm", "snow"]:
+				@warning_ignore("integer_division")
+				delivered /= 2
+			good.supply = mini(REGIONAL_STOCK_LIMIT, int(good.supply) + delivered)
+	var faction_ids := _factions.keys()
+	faction_ids.sort()
+	for id: String in faction_ids:
+		var standing := get_faction_standing(id)
+		_factions[id].standing = standing - signi(standing)
+		if standing != 0:
+			_record_region_event("market_plaza", "faction_drift", id, 1)
+	_recompute_market_prices()
+	for id: String in get_all_npc_ids():
+		var st: Dictionary = _npc_states[id]
+		if st.is_guard:
+			continue
+		var current: String = st.current_district
+		var region: Dictionary = _regions[current]
+		var home: String = st.district
+		var destination := _safe_return_hop(current, home) if current != home else ""
+		if destination.is_empty() and not _safe_region(current):
+			for neighbor: String in region.neighbors:
+				if _safe_region(neighbor):
+					destination = neighbor
+					break
+		if not destination.is_empty():
+			st.current_district = destination
+			_record_region_event(current, "departure", id, 1)
+			_record_region_event(destination, "arrival", id, 1)
+
+
+func _safe_return_hop(current: String, home: String) -> String:
+	if not _safe_region(home):
+		return ""
+	var queue: Array[String] = []
+	var visited: Dictionary = {current: ""}
+	for neighbor: String in _regions[current].neighbors:
+		if not visited.has(neighbor) and _safe_region(neighbor):
+			queue.append(neighbor)
+			visited[neighbor] = neighbor
+	var index := 0
+	while index < queue.size():
+		var id := queue[index]
+		index += 1
+		if id == home:
+			return visited[id]
+		for neighbor: String in _regions[id].neighbors:
+			if not visited.has(neighbor) and _safe_region(neighbor):
+				queue.append(neighbor)
+				visited[neighbor] = visited[id]
+	return ""
+
+
+func _safe_region(id: String) -> bool:
+	return _regions.has(id) and _regions[id].alert != "raid" and not _regions[id].weather in ["storm", "ash_storm"]
+
+
+func _refresh_schedule(hourly: bool) -> void:
+	_sheltered_count = 0
+	for id: String in get_all_npc_ids():
+		var st: Dictionary = _npc_states[id]
+		var region: Dictionary = _regions[st.current_district]
+		@warning_ignore("integer_division")
+		var hour := posmod(_minute + int(st.get("schedule_offset_minutes", 0)), MINUTES_PER_DAY) / 60
+		var task := _resident_activity(st, region, hour)
+		var target: Vector3 = st.work_pos
+		var shift := _compute_shift(_time_of_day_hours)
+		var sheltered := false
+		match task:
+			"sleep", "commute_home":
+				target = st.home_pos
+			"market", "seek_supplies":
+				target = region.market
+			"social":
+				target = region.tavern
+			"shelter", "evacuate":
+				sheltered = true
+				target = region.shelter
+				shift = "rain_shelter" if task == "shelter" else "evacuate"
+			"respond_to_alert":
+				target = region.muster
+			"patrol":
+				target = [st.work_pos, region.muster, region.market][hour % 3]
+				if shift == "night_rest":
+					shift = "night_torch_patrol"
+			"quest_duty":
+				target = st.quest_duties[_active_resident_quest(st)]
+			"travel":
+				if st.is_caravan:
+					shift = "caravan_transit"
+				else:
+					target = region.market if hour % 2 == 0 else st.work_pos
+		var work_due := hourly and (hour - int(st.opens)) % int(st.cadence) == 0
+		if task == "shop":
+			if not _update_shop(st, region, work_due):
+				task = "seek_supplies"
+				target = region.market
+		elif task == "craft" and not _update_craft(st, region, work_due):
+			task = "seek_supplies"
+			target = region.market
+		st.activity = task
+		st.shift = shift
+		st.target_pos = target
+		st.sheltered = sheltered
+		_sheltered_count += int(sheltered)
+	if hourly and _minute % MINUTES_PER_DAY >= 20 * 60 and _minute % MINUTES_PER_DAY < 22 * 60:
+		_tick_gossip_propagation()
+
+
+func _active_resident_quest(st: Dictionary) -> String:
+	var flags: Array = st.quest_duties.keys()
+	flags.sort()
+	for flag: String in flags:
+		if _quest_flags.has(flag):
+			return flag
+	return ""
+
+
+func _resident_activity(st: Dictionary, region: Dictionary, hour: int) -> String:
+	if st.is_guard and region.alert != "peace":
+		return "respond_to_alert"
+	if st.current_district != st.district or region.alert == "raid":
+		return "evacuate"
+	if hour < 5 or hour >= 22:
+		return "sleep"
+	if region.weather in ["snow", "ash_storm", "storm"] or (region.weather == "rain" and not st.is_guard):
+		return "shelter"
+	if not _active_resident_quest(st).is_empty():
+		return "quest_duty"
+	if hour < int(st.opens):
+		return "commute_out"
+	if hour == int(st.closes):
+		return "commute_home"
+	if hour > int(st.closes):
+		return "social"
+	if st.occupation in ["townsfolk", "traveler"]:
+		var staple: Dictionary = region.goods.get(region.get("staple", ""), {})
+		if not staple.is_empty() and (int(staple.supply) == 0 or _regional_price(staple) > 2 * int(staple.base_price)):
+			return "seek_supplies"
+	match str(st.occupation):
+		"merchant": return "shop"
+		"artisan": return "craft"
+		"guard": return "patrol"
+		"traveler": return "travel"
+	return "market" if hour == 12 else "work"
+
+
+func _regional_price(good: Dictionary) -> int:
+	@warning_ignore("integer_division")
+	var scarcity := mini(25000, int(good.demand) * 5000 / maxi(1, int(good.supply)))
+	@warning_ignore("integer_division")
+	return maxi(1, int(good.base_price) * clampi(7500 + scarcity + int(good.price_bps), 1000, 60000) / 10000)
+
+
+func _update_shop(st: Dictionary, region: Dictionary, due: bool) -> bool:
+	var shop: Dictionary = st.shop
+	var item: String = shop.item
+	var good: Dictionary = region.goods.get(item, {})
+	var quantity := int(st.inventory.get(item, 0))
+	if due and not good.is_empty() and _regional_price(good) <= int(shop.max_price):
+		var delivered := mini(maxi(0, int(shop.capacity) - quantity), int(good.supply))
+		if delivered > 0:
+			good.supply -= delivered
+			quantity += delivered
+			st.inventory[item] = quantity
+			_record_region_event(st.current_district, "restock", item, delivered)
+	return quantity > 0
+
+
+func _update_craft(st: Dictionary, region: Dictionary, due: bool) -> bool:
+	var recipe: Dictionary = st.craft
+	var material: Dictionary = region.goods.get(recipe.input, {})
+	if material.is_empty() or int(material.supply) < 2:
+		return false
+	if due:
+		material.supply -= 2
+		st.inventory[recipe.output] = int(st.inventory.get(recipe.output, 0)) + 3
+		_record_region_event(st.current_district, "production", recipe.output, 3)
+	return true
+
+
+func deliver_craft_output(id: String, quantity: int) -> bool:
+	var st: Dictionary = _npc_states.get(id, {})
+	if not st.has("craft") or quantity <= 0:
+		return false
+	var item: String = st.craft.output
+	var available := int(st.inventory.get(item, 0))
+	var good: Dictionary = _regions[st.current_district].goods.get(item, {})
+	if quantity > available or good.is_empty() or quantity > REGIONAL_STOCK_LIMIT - int(good.supply):
+		return false
+	st.inventory[item] = available - quantity
+	good.supply += quantity
+	return true
+
+
+func get_resident_shop(id: String) -> Dictionary:
+	var st: Dictionary = _npc_states.get(id, {})
+	if not st.has("shop"):
+		return {}
+	var item: String = st.shop.item
+	var good: Dictionary = _regions[st.current_district].goods.get(item, {})
+	return {"stall_id": st.workplace_id, "opens": st.opens, "closes": st.closes, "item_id": item,
+		"open": st.activity == "shop", "stock": int(st.inventory.get(item, 0)),
+		"unit_price": _regional_price(good) if not good.is_empty() else 0}
+
+
+func execute_resident_shop_purchase(id: String, quantity: int) -> Dictionary:
+	var offer := get_resident_shop(id)
+	if offer.is_empty() or not offer.open or quantity <= 0 or quantity > int(offer.stock):
+		return {"ok": false, "reason": "shop_unavailable"}
+	var st: Dictionary = _npc_states[id]
+	st.inventory[offer.item_id] -= quantity
+	_refresh_schedule(false)
+	return {"ok": true, "item_id": offer.item_id, "qty": quantity, "total_price": quantity * int(offer.unit_price)}
+
+
+func _update_caravan_projection() -> void:
+	var hour := _time_of_day_hours
+	_caravan_progress_01 = clampf((hour - 8.0) / 2.0, 0.0, 1.0) if hour < 15.0 else clampf((17.0 - hour) / 2.0, 0.0, 1.0)
+	_caravan_direction = 1 if hour < 15.0 or hour >= 17.0 else -1
+	if _minute % MINUTES_PER_DAY in [600, 1020] and _safe_region("wilds_camp") and _safe_region("market_plaza"):
+		_caravan_trip_count += 1
+		_on_caravan_arrival("market_plaza" if hour < 15.0 else "wilds_camp")
+
+
+func _sync_resident_nodes() -> void:
+	for id: String in _npc_nodes.keys():
+		var st: Dictionary = _npc_states.get(id, {})
+		if st.is_empty() or _region_tiers.get(st.current_district) == "dormant":
+			var node: Node = _npc_nodes[id]
+			_npc_nodes.erase(id)
+			_waypoints.erase(id)
+			if is_instance_valid(node):
+				node.free()
+	_spawn_resident_nodes()
+
+
+func _sync_population_clock() -> void:
+	var population: Object = _population.get_ref() if _population != null else null
+	if is_instance_valid(population):
+		population.world_hours = float(_minute) / 60.0
+
+
+func _step_resident_views(delta: float) -> void:
+	var nav: Object = _navigation.get_ref() if _navigation != null else null
+	var has_navigation: bool = _navigation_ready(nav)
+	_mid_view_accum += delta
+	var mid_delta := 0.0
+	if _mid_view_accum >= 0.25:
+		mid_delta = _mid_view_accum
+		_mid_view_accum = 0.0
+	for id: String in _npc_nodes:
+		var st: Dictionary = _npc_states[id]
+		var here: Vector3 = st.pos
+		var target: Vector3 = st.target_pos
+		if st.activity == "travel" and st.is_caravan:
+			target = _sample_caravan_corridor(_caravan_progress_01)
+		var view_delta := mid_delta if _region_tiers.get(st.current_district) == "mid" else delta
+		if view_delta == 0.0:
+			continue
+		if has_navigation and here.distance_to(target) > 0.25:
+			var route: Dictionary = _waypoints.get(id, {})
+			if route.get("target") != target:
+				route = {"target": target, "points": nav.find_path_m2_07(to_global(here), to_global(target)), "index": 0}
+				_waypoints[id] = route
+			var points: PackedVector3Array = route.points
+			var index: int = route.index
+			if index < points.size():
+				var waypoint := to_local(points[index])
+				here = here.move_toward(waypoint, 3.0 * view_delta)
+				if here.distance_to(waypoint) < 0.1:
+					route.index += 1
+		else:
+			here = here.lerp(target, clampf(view_delta * 1.8, 0.0, 1.0))
+		st.pos = here
+		(_npc_nodes[id] as Node3D).position = here
+
+
+func create_population(world_seed: int, count: int = 1000, options: Dictionary = {}, assignments: Dictionary = {}) -> Node:
+	if is_instance_valid(_owned_population):
+		return null
+	var view := SocietyPopulation.new()
+	view.name = "SocietyPopulation"
+	view.society = weakref(self)
+	add_child(view)
+	var setup_options := options.merged({"world_hours": float(_minute) / 60.0, "hours_per_second": 0.0}, true)
+	if not view.setup(world_seed, count, setup_options) or not bind_population(view, assignments):
+		view.free()
+		return null
+	_owned_population = view
+	return view
+
+
+func step_population_view(delta: float, player_position: Vector3, wind: Vector3 = Vector3.ZERO) -> void:
+	if is_instance_valid(_owned_population):
+		_sync_population_clock()
+		_owned_population.step(delta, player_position, wind)
+
+
+func _population_region_tier(id: String) -> String:
+	var st: Dictionary = _npc_states.get(id, {})
+	return str(_region_tiers.get(st.get("current_district", ""), "near"))
+
+
+func _population_position(id: String) -> Vector3:
+	var st: Dictionary = _npc_states[id]
+	var target: Vector3 = st.target_pos
+	if not st.activity in ["commute_out", "commute_home"]:
+		return target
+	var outward: bool = st.activity == "commute_out"
+	var start: Vector3 = st.home_pos if outward else st.work_pos
+	var local_hour := float(posmod(_minute + int(st.get("schedule_offset_minutes", 0)), MINUTES_PER_DAY)) / 60.0
+	var progress := inverse_lerp(5.0, float(st.opens), local_hour) if outward else local_hour - float(st.closes)
+	progress = clampf(progress, 0.0, 1.0)
+	var nav: Object = _navigation.get_ref() if _navigation != null else null
+	if not _navigation_ready(nav):
+		return start.lerp(target, progress)
+	var route: Dictionary = _waypoints.get(id, {})
+	if route.get("target") != target:
+		route = {"target": target, "points": nav.find_path_m2_07(to_global(start), to_global(target))}
+		_waypoints[id] = route
+	var points: PackedVector3Array = route.points
+	if points.is_empty():
+		return start
+	var scaled := progress * float(points.size() - 1)
+	var index := floori(scaled)
+	return to_local(points[index].lerp(points[mini(index + 1, points.size() - 1)], scaled - float(index)))
+
+
+static func _encode_point(point: Vector3) -> Array:
+	return [point.x, point.y, point.z]
+
+
+static func _valid_point(value: Variant) -> bool:
+	if not value is Array or value.size() != 3:
+		return false
+	for coordinate: Variant in value:
+		if not (coordinate is int or coordinate is float) or not is_finite(float(coordinate)):
+			return false
+	return true
+
+
+static func _decode_point(point: Array) -> Vector3:
+	return Vector3(float(point[0]), float(point[1]), float(point[2]))
+
+
+## JSON.parse_string represents every number as a float. Encode exact whole
+## values consistently before hashing or writing the same snapshot again.
+static func _canonical_numbers(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out: Dictionary = {}
+		for key: Variant in value:
+			out[key] = _canonical_numbers(value[key])
+		return out
+	if value is Array:
+		var out: Array = []
+		out.resize(value.size())
+		for index: int in value.size():
+			out[index] = _canonical_numbers(value[index])
+		return out
+	if value is float and absf(value) <= 9007199254740991.0 and value == floor(value):
+		return int(value)
+	return value
+
+
+## JSON-safe canonical state. Export_state also keeps the original per-frame
+## positions so older hub saves and consumers can retain their view continuity.
+func capture_society_state() -> Dictionary:
+	var residents: Dictionary = _npc_states.duplicate(true)
+	for st: Dictionary in residents.values():
+		for field: String in ["home_pos", "work_pos", "target_pos"]:
+			st[field] = _encode_point(st[field])
+		for flag: String in st.quest_duties:
+			st.quest_duties[flag] = _encode_point(st.quest_duties[flag])
+		st.erase("pos")
+		st.erase("patrol_phase")
+	var regions: Dictionary = _regions.duplicate(true)
+	for region: Dictionary in regions.values():
+		for field: String in ["market", "shelter", "tavern", "muster"]:
+			region[field] = _encode_point(region[field])
+	return _canonical_numbers({
+		"version": 1, "minute": _minute, "minute_fraction": _minute_fraction, "weather": _weather_id,
+		"caravan_trip_count": _caravan_trip_count, "regions": regions,
+		"residents": residents, "quest_flags": _quest_flags.duplicate(true),
+		"world_inputs": _world_inputs.duplicate(true), "population_digest": _population_digest,
+		"factions": _factions.duplicate(true), "commodities": _commodities.duplicate(true),
+		"rumors": _rumors.duplicate(true), "knowledge": _npc_known_rumors.duplicate(true),
+	})
+
+
+func restore_society_state(data: Dictionary) -> bool:
+	if data.get("version") != 1 or not data.get("minute") is int and not data.get("minute") is float:
+		return false
+	var minute := int(data.minute)
+	if minute < 0 or float(data.minute) != float(minute):
+		return false
+	for field: String in ["regions", "residents", "quest_flags", "world_inputs", "factions", "commodities", "rumors", "knowledge"]:
+		if not data.get(field) is Dictionary:
+			return false
+	var fraction := float(data.get("minute_fraction", 0.0))
+	if not is_finite(fraction) or fraction < 0.0 or fraction >= 1.0:
+		return false
+	if not _population_digest.is_empty() and str(data.get("population_digest", "")) != _population_digest:
+		return false
+	var regions: Dictionary = data.regions.duplicate(true)
+	for id: String in DISTRICTS:
+		if not regions.has(id):
+			return false
+	for id: Variant in regions:
+		if not id is String or not regions[id] is Dictionary:
+			return false
+		var region: Dictionary = regions[id]
+		for field: String in ["market", "shelter", "tavern", "muster"]:
+			if not _valid_point(region.get(field)):
+				return false
+			region[field] = _decode_point(region[field])
+		if not region.get("goods") is Dictionary or not region.get("neighbors") is Array 				or not region.get("counts") is Dictionary or not region.get("recent") is Array 				or not region.get("weather") is String or not region.get("alert") in ["peace", "alert", "raid"]:
+			return false
+		for good: Variant in region.goods.values():
+			if not good is Dictionary or not good.has_all(["supply", "demand", "daily_supply", "base_price", "price_bps"]):
+				return false
+	var residents: Dictionary = data.residents.duplicate(true)
+	for spec: Dictionary in NPC_ROSTER_SPECS:
+		if not residents.has(spec.npc_id):
+			return false
+	for id: Variant in residents:
+		if not id is String or not residents[id] is Dictionary:
+			return false
+		var st: Dictionary = residents[id]
+		if st.get("npc_id") != id or not regions.has(st.get("district")) or not regions.has(st.get("current_district")) 				or not st.get("inventory") is Dictionary or not st.get("relationships") is Dictionary 				or not st.get("quest_duties") is Dictionary or int(st.get("cadence", 0)) < 1 				or not data.knowledge.get(id) is Dictionary 				or not st.has_all(["home_lot_id", "workplace_id", "wardrobe_seed", "occupation", "activity",
+					"shift", "sheltered", "opens", "closes", "entry_id", "wearable_id", "role", "is_guard", "is_caravan"]):
+			return false
+		for field: String in ["home_pos", "work_pos", "target_pos"]:
+			if not _valid_point(st.get(field)):
+				return false
+			st[field] = _decode_point(st[field])
+		for flag: String in st.quest_duties:
+			if not _valid_point(st.quest_duties[flag]):
+				return false
+			st.quest_duties[flag] = _decode_point(st.quest_duties[flag])
+		st["pos"] = st.target_pos
+	for key: Variant in data.world_inputs:
+		if not key is String or not key.is_valid_int() or int(key) <= minute or not data.world_inputs[key] is Dictionary:
+			return false
+		for event: Variant in data.world_inputs[key].values():
+			if not event is Dictionary or not event.has_all(["kind", "region", "subject", "value"]):
+				return false
+			if event.region != "" and not regions.has(event.region):
+				return false
+			if event.kind == "price" and (event.region == "" or not regions[event.region].goods.has(event.subject)
+					or not event.has_all(["supply", "demand"])):
+				return false
+	if is_instance_valid(_owned_population) and _owned_population.registry.digest != data.get("population_digest"):
+		return false
+
+	_minute = minute
+	_minute_fraction = fraction
+	_time_of_day_hours = float(_minute % MINUTES_PER_DAY) / 60.0
+	_weather_id = str(data.get("weather", "clear"))
+	_caravan_trip_count = int(data.get("caravan_trip_count", 0))
+	_regions = regions
+	_npc_states = residents
+	_factions = data.factions.duplicate(true)
+	_commodities = data.commodities.duplicate(true)
+	_rumors = data.rumors.duplicate(true)
+	_npc_known_rumors = data.knowledge.duplicate(true)
+	_world_inputs = data.world_inputs.duplicate(true)
+	_quest_flags = data.quest_flags.duplicate(true)
+	_population_digest = str(data.get("population_digest", ""))
+	_sheltered_count = 0
+	for st: Dictionary in _npc_states.values():
+		_sheltered_count += int(st.sheltered)
+	for id: String in _npc_nodes:
+		var node: Node = _npc_nodes[id]
+		if is_instance_valid(node):
+			node.free()
+	_npc_nodes.clear()
+	_waypoints.clear()
+	_sync_resident_nodes()
+	_sync_population_clock()
+	return true
+
+
+static func _navigation_ready(nav: Object) -> bool:
+	return is_instance_valid(nav) and nav.has_method("find_path_m2_07") \
+		and nav.has_method("is_bearing_navigation_ready_m2_07") and nav.is_bearing_navigation_ready_m2_07()
