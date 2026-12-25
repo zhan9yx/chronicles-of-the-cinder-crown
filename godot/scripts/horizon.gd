@@ -28,6 +28,8 @@ const NEAR_GRID_SIZE := 64
 const V5_MAX_TOTAL_TRIANGLES: int = 120000
 const V5_DEFAULT_ERROR_THRESHOLD_PX: float = 1.85
 const V5_RING3_FAR_CLIP_MARGIN_M: float = 50.0
+const V5_ANCHOR_STALE_TOLERANCE_M: float = 64.0
+const V5_MAX_SEAM_DELTA_M: float = 0.0001
 const V5_RING_SPECS: Array[Dictionary] = [
 	{
 		"ring_index": 1,
@@ -227,6 +229,23 @@ var _m2_weather_state: Dictionary = {
 	"aerial_strength": 0.0,
 }
 
+# V5-01: Atomic 3-ring commit, per-ring structured telemetry, stale-anchor guard, and test injection.
+var _commit_generation: int = 0
+var _committed_generation: int = 0
+var _committed_anchor: Vector3 = Vector3.ZERO
+var _has_committed_rings: bool = false
+var _requested_anchor: Vector3 = Vector3.ZERO
+var _has_requested_anchor: bool = false
+var _last_commit_ready: bool = false
+var _last_failure_reason: String = "not_built"
+var _ring_telemetry: Dictionary = {}  # ring_index (1..3) -> Dictionary (committed)
+var _last_attempt_telemetry: Dictionary = {}  # ring_index (1..3) -> Dictionary (latest attempt)
+var _ring_job_generation: int = 0
+var _ring_job_telemetry: Dictionary = {}
+var _test_injected_failure_ring: int = 0  # 0 = off, 1..3 = specific ring, -1 = all rings
+var _test_injected_failure_reason: String = ""
+var _test_injected_failure_one_shot: bool = true
+
 
 func _init() -> void:
 	_load_builtin_defaults()
@@ -343,18 +362,57 @@ func attach_to_world(
 		add_child(_horizon_root)
 
 	var t0: int = Time.get_ticks_usec()
+	_commit_generation += 1
+	var attempt_gen: int = _commit_generation
+	_requested_anchor = initial_camera_pos
+	_has_requested_anchor = true
 	var rebuilt: Array[int] = []
+	var attempt_telem: Dictionary = {}
+	var fail_reason: String = ""
 	for spec: Dictionary in RING_SPECS:
 		var ridx: int = int(spec["ring_index"])
 		var eff_inner: float = _last_ring0_outer_m if ridx == 1 else float(spec["inner_m"])
 		_rebuild_ring(spec, initial_camera_pos, eff_inner)
 		rebuilt.append(ridx)
+		var rec_r: Dictionary = _rings.get(ridx, {}) as Dictionary
+		var rtris: int = int(rec_r.get("triangle_count", 0))
+		var rfail: String = "" if rtris > 0 else ("empty_ring_%d" % ridx)
+		if not rfail.is_empty() and fail_reason.is_empty():
+			fail_reason = rfail
+		var a_xz: Vector2 = rec_r.get("anchor_xz", Vector2(initial_camera_pos.x, initial_camera_pos.z)) as Vector2
+		attempt_telem[ridx] = _make_ring_telemetry(
+			ridx,
+			V5_MAX_TOTAL_TRIANGLES / 3,
+			rtris,
+			rfail,
+			attempt_gen,
+			initial_camera_pos,
+			a_xz,
+			0.0,
+			false,
+			"legacy_rust" if _rust_active else "legacy_fallback"
+		)
 
 	var build_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	_attached = true
+	_last_attempt_telemetry = attempt_telem.duplicate(true)
+	if fail_reason.is_empty() and _rings.size() == 3:
+		_committed_generation = attempt_gen
+		_committed_anchor = initial_camera_pos
+		_has_committed_rings = true
+		_last_commit_ready = true
+		_last_failure_reason = ""
+		_ring_telemetry = attempt_telem.duplicate(true)
+	else:
+		if fail_reason.is_empty():
+			fail_reason = "incomplete_legacy_ring_set"
+		_last_commit_ready = false
+		_last_failure_reason = fail_reason
 
 	var stats: Dictionary = get_ring_stats()
-	stats["ok"] = _rings.size() == 3 and int(stats["total_vertices"]) > 0
+	stats["ok"] = _last_commit_ready and _rings.size() == 3 and int(stats["total_vertices"]) > 0 and int(stats["total_triangles"]) > 0
+	stats["ready"] = _last_commit_ready
+	stats["failure_reason"] = _last_failure_reason
 	stats["seed"] = _world_seed
 	stats["attached"] = _attached
 	stats["rebuilt_rings"] = rebuilt
@@ -367,18 +425,54 @@ func attach_to_world(
 ## stitched tightly to Ring 0's outer radius (`ring0_outer_m`) with hysteresis so
 ## distant rings only rebuild when camera travel exceeds each ring's recenter stride.
 func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> Dictionary:
-	if not _attached or _horizon_root == null or not is_instance_valid(_horizon_root):
+	if not camera_pos.is_finite():
+		_commit_generation += 1
+		_last_commit_ready = false
+		_last_failure_reason = "non_finite_camera_pos"
 		return {
 			"ok": false,
+			"ready": false,
+			"error": _last_failure_reason,
+			"failure_reason": _last_failure_reason,
+			"generation": _commit_generation,
+			"committed_generation": _committed_generation,
+			"attached": _attached,
+			"rebuilt_rings": [],
+			"ring_count": 0,
+			"total_triangles": 0,
+			"anchor_matches_requested": false,
+			"physics_activated": false,
+		}
+	if not _attached or _horizon_root == null or not is_instance_valid(_horizon_root):
+		_last_commit_ready = false
+		_last_failure_reason = "horizon_not_attached"
+		return {
+			"ok": false,
+			"ready": false,
+			"error": _last_failure_reason,
+			"failure_reason": _last_failure_reason,
 			"attached": false,
 			"rebuilt_rings": [],
+			"ring_count": 0,
+			"total_triangles": 0,
+			"anchor_matches_requested": false,
 			"physics_activated": false,
 		}
 
 	if _relief_v5_enabled:
 		var eff_r0_v5: float = clampf(ring0_outer_m, 96.0, 384.0)
 		var r0_changed_v5: bool = absf(eff_r0_v5 - _last_ring0_outer_m) > 8.0
-		var needs_v5_rebuild: bool = _rings.size() < 3 or r0_changed_v5
+		var needs_v5_rebuild: bool = (
+			_rings.size() < 3
+			or r0_changed_v5
+			or not _last_commit_ready
+			or not _has_committed_rings
+			or not _last_failure_reason.is_empty()
+		)
+		if not needs_v5_rebuild:
+			var anchor_drift_v5: float = maxf(absf(camera_pos.x - _committed_anchor.x), absf(camera_pos.z - _committed_anchor.z))
+			if anchor_drift_v5 >= V5_ANCHOR_STALE_TOLERANCE_M:
+				needs_v5_rebuild = true
 		if not needs_v5_rebuild:
 			for spec_v5: Dictionary in V5_RING_SPECS:
 				var ridx_v5: int = int(spec_v5["ring_index"])
@@ -386,6 +480,9 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 					needs_v5_rebuild = true
 					break
 				var rec_v5: Dictionary = _rings[ridx_v5] as Dictionary
+				if int(rec_v5.get("triangle_count", 0)) <= 0:
+					needs_v5_rebuild = true
+					break
 				var anchor_v5: Vector2 = rec_v5.get("anchor_xz", Vector2.ZERO) as Vector2
 				var drift_v5: float = maxf(absf(camera_pos.x - anchor_v5.x), absf(camera_pos.z - anchor_v5.y))
 				if drift_v5 >= float(spec_v5["recenter_m"]):
@@ -393,9 +490,15 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 					break
 		if needs_v5_rebuild:
 			return rebuild_relief_rings_atomic(camera_pos, eff_r0_v5)
+		_requested_anchor = camera_pos
+		_has_requested_anchor = true
 		_last_camera_pos = camera_pos
+		var rd_v5: Dictionary = get_horizon_readiness(camera_pos)
 		var st_v5: Dictionary = get_ring_stats()
-		st_v5["ok"] = _rings.size() == 3
+		st_v5["ok"] = bool(rd_v5.get("ready", false))
+		st_v5["ready"] = bool(rd_v5.get("ready", false))
+		st_v5["failure_reason"] = str(rd_v5.get("failure_reason", ""))
+		st_v5["anchor_matches_requested"] = bool(rd_v5.get("anchor_matches_requested", false))
 		st_v5["rebuilt_rings"] = []
 		st_v5["camera_pos"] = camera_pos
 		st_v5["physics_activated"] = false
@@ -403,6 +506,8 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 
 	var eff_r0: float = clampf(ring0_outer_m, 96.0, 384.0)
 	var r0_changed: bool = absf(eff_r0 - _last_ring0_outer_m) > 8.0
+	_requested_anchor = camera_pos
+	_has_requested_anchor = true
 	_last_camera_pos = camera_pos
 	_last_ring0_outer_m = eff_r0
 
@@ -422,8 +527,36 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 			_rebuild_ring(spec, camera_pos, eff_inner)
 			rebuilt.append(ridx)
 
+	if not rebuilt.is_empty():
+		_commit_generation += 1
+		var legacy_ok: bool = _rings.size() == 3
+		for ridx_l: int in [1, 2, 3]:
+			var lrec: Dictionary = _rings.get(ridx_l, {}) as Dictionary
+			var ltris: int = int(lrec.get("triangle_count", 0))
+			if ltris <= 0:
+				legacy_ok = false
+			var la: Vector2 = lrec.get("anchor_xz", Vector2(camera_pos.x, camera_pos.z)) as Vector2
+			_last_attempt_telemetry[ridx_l] = _make_ring_telemetry(
+				ridx_l, V5_MAX_TOTAL_TRIANGLES / 3, ltris, "" if ltris > 0 else ("empty_ring_%d" % ridx_l),
+				_commit_generation, camera_pos, la, 0.0, false,
+				"legacy_rust" if _rust_active else "legacy_fallback"
+			)
+		if legacy_ok:
+			_committed_generation = _commit_generation
+			_committed_anchor = camera_pos
+			_has_committed_rings = true
+			_last_commit_ready = true
+			_last_failure_reason = ""
+			_ring_telemetry = _last_attempt_telemetry.duplicate(true)
+		else:
+			_last_commit_ready = false
+			_last_failure_reason = "empty_legacy_ring_set"
+
+	var rd_leg: Dictionary = get_horizon_readiness(camera_pos)
 	var stats: Dictionary = get_ring_stats()
-	stats["ok"] = _rings.size() == 3
+	stats["ok"] = bool(rd_leg.get("ready", false))
+	stats["ready"] = bool(rd_leg.get("ready", false))
+	stats["failure_reason"] = str(rd_leg.get("failure_reason", ""))
 	stats["rebuilt_rings"] = rebuilt
 	stats["camera_pos"] = camera_pos
 	stats["physics_activated"] = false
@@ -587,6 +720,7 @@ func get_ring_stats() -> Dictionary:
 		total_verts += vc
 		total_tris += tc
 		water_tris += wtc
+		var telem_r: Dictionary = _ring_telemetry.get(ridx, _last_attempt_telemetry.get(ridx, {})) as Dictionary
 		ring_summaries["ring_%d" % ridx] = {
 			"ring_index": ridx,
 			"inner_radius_m": float(rec.get("inner_radius_m", 0.0)),
@@ -598,9 +732,26 @@ func get_ring_stats() -> Dictionary:
 			"vertex_count": vc,
 			"triangle_count": tc,
 			"water_triangle_count": wtc,
+			"requested_budget": int(telem_r.get("requested_budget", 0)),
+			"returned_triangles": int(telem_r.get("returned_triangles", tc)),
+			"failure_reason": str(telem_r.get("failure_reason", "")),
+			"generation": int(telem_r.get("generation", _committed_generation)),
+			"anchor": telem_r.get("anchor", [_committed_anchor.x, _committed_anchor.y, _committed_anchor.z] if _has_committed_rings else []),
+			"degraded": bool(telem_r.get("degraded", false)),
+			"source": str(telem_r.get("source", "")),
 		}
+	var readiness: Dictionary = get_horizon_readiness()
 	return {
 		"attached": _attached,
+		"ready": bool(readiness.get("ready", false)),
+		"failure_reason": str(readiness.get("failure_reason", "")),
+		"generation": _commit_generation,
+		"committed_generation": _committed_generation,
+		"anchor": [_requested_anchor.x, _requested_anchor.y, _requested_anchor.z] if _has_requested_anchor else [],
+		"committed_anchor": [_committed_anchor.x, _committed_anchor.y, _committed_anchor.z] if _has_committed_rings else [],
+		"anchor_matches_requested": bool(readiness.get("anchor_matches_requested", false)),
+		"ring_telemetry": _serialize_ring_telemetry(_last_attempt_telemetry),
+		"committed_ring_telemetry": _serialize_ring_telemetry(_ring_telemetry),
 		"rust_active": _rust_active,
 		"ring_count": _rings.size(),
 		"total_rings_with_streamer": _rings.size() + 1,
@@ -636,6 +787,170 @@ func get_ring_stats() -> Dictionary:
 		"rings": ring_summaries,
 		"physics_activated": false,
 	}
+
+
+func get_ring_telemetry() -> Dictionary:
+	var rd: Dictionary = get_horizon_readiness()
+	return {
+		"ready": bool(rd.get("ready", false)),
+		"failure_reason": str(rd.get("failure_reason", "")),
+		"generation": _commit_generation,
+		"committed_generation": _committed_generation,
+		"anchor": [_requested_anchor.x, _requested_anchor.y, _requested_anchor.z] if _has_requested_anchor else [],
+		"committed_anchor": [_committed_anchor.x, _committed_anchor.y, _committed_anchor.z] if _has_committed_rings else [],
+		"anchor_matches_requested": bool(rd.get("anchor_matches_requested", false)),
+		"rings": _serialize_ring_telemetry(_last_attempt_telemetry),
+		"committed_rings": _serialize_ring_telemetry(_ring_telemetry),
+	}
+
+
+## Strict readiness evaluation: NEVER allows empty rings, failed builds, over-budget totals,
+## or stale-anchor rings to report `ready == true`.
+func get_horizon_readiness(expected_anchor: Variant = null) -> Dictionary:
+	var check_anchor: Vector3 = _committed_anchor
+	var has_check_anchor: bool = _has_committed_rings
+	if expected_anchor is Vector3:
+		check_anchor = expected_anchor as Vector3
+		has_check_anchor = true
+	elif _has_requested_anchor:
+		check_anchor = _requested_anchor
+		has_check_anchor = true
+
+	var mounted_valid: int = 0
+	var mounted_tris: int = 0
+	var ring_issue: String = ""
+	if is_attached():
+		for ridx: int in [1, 2, 3]:
+			if not _rings.has(ridx):
+				if ring_issue.is_empty():
+					ring_issue = "missing_ring_%d" % ridx
+				continue
+			var rec: Dictionary = _rings[ridx] as Dictionary
+			var terrain: MeshInstance3D = rec.get("terrain_mesh_inst", null) as MeshInstance3D
+			var tc: int = int(rec.get("triangle_count", 0))
+			if terrain == null or not is_instance_valid(terrain) or not _horizon_root.is_ancestor_of(terrain):
+				if ring_issue.is_empty():
+					ring_issue = "unmounted_ring_%d" % ridx
+				continue
+			if terrain.mesh == null or terrain.mesh.get_surface_count() == 0 or tc <= 0:
+				if ring_issue.is_empty():
+					ring_issue = "empty_ring_%d" % ridx
+				continue
+			mounted_valid += 1
+			mounted_tris += tc
+	else:
+		ring_issue = "horizon_not_attached"
+
+	var anchor_matches: bool = false
+	var anchor_drift_m: float = INF
+	if _has_committed_rings and mounted_valid == 3 and has_check_anchor and check_anchor.is_finite():
+		anchor_drift_m = maxf(absf(check_anchor.x - _committed_anchor.x), absf(check_anchor.z - _committed_anchor.z))
+		anchor_matches = anchor_drift_m < V5_ANCHOR_STALE_TOLERANCE_M
+		if anchor_matches:
+			var specs_check: Array[Dictionary] = V5_RING_SPECS if _relief_v5_enabled else RING_SPECS
+			for sp_c: Dictionary in specs_check:
+				var ri_c: int = int(sp_c["ring_index"])
+				var rec_c: Dictionary = _rings.get(ri_c, {}) as Dictionary
+				var a_xz: Vector2 = rec_c.get("anchor_xz", Vector2.ZERO) as Vector2
+				var r_drift: float = maxf(absf(check_anchor.x - a_xz.x), absf(check_anchor.z - a_xz.y))
+				if r_drift >= float(sp_c["recenter_m"]) + float(sp_c.get("root_step_m", sp_c.get("step_m", 32.0))):
+					anchor_matches = false
+					break
+
+	var budget_limit: int = _v5_max_total_triangles if _relief_v5_enabled else (V5_MAX_TOTAL_TRIANGLES * 4)
+	var budget_ok: bool = mounted_tris > 0 and mounted_tris <= budget_limit
+	var reason: String = ""
+	if not is_attached():
+		reason = "horizon_not_attached"
+	elif has_pending_ring_job():
+		reason = "ring_job_pending"
+	elif not _last_failure_reason.is_empty():
+		reason = _last_failure_reason
+	elif not _last_commit_ready:
+		reason = "commit_not_ready"
+	elif not ring_issue.is_empty():
+		reason = ring_issue
+	elif mounted_valid != 3 or mounted_tris <= 0:
+		reason = "empty_horizon_ring_set"
+	elif not budget_ok:
+		reason = "total_triangle_budget_exceeded"
+	elif not anchor_matches:
+		reason = "stale_anchor_mismatch"
+
+	var is_ready_now: bool = (
+		reason.is_empty()
+		and is_attached()
+		and not has_pending_ring_job()
+		and _last_commit_ready
+		and _has_committed_rings
+		and mounted_valid == 3
+		and budget_ok
+		and anchor_matches
+	)
+	return {
+		"ready": is_ready_now,
+		"failure_reason": "" if is_ready_now else reason,
+		"ring_count": mounted_valid,
+		"total_triangles": mounted_tris,
+		"generation": _commit_generation,
+		"committed_generation": _committed_generation,
+		"anchor": [check_anchor.x, check_anchor.y, check_anchor.z] if (has_check_anchor and check_anchor.is_finite()) else [],
+		"committed_anchor": [_committed_anchor.x, _committed_anchor.y, _committed_anchor.z] if _has_committed_rings else [],
+		"anchor_matches_requested": anchor_matches,
+		"anchor_drift_m": anchor_drift_m if is_finite(anchor_drift_m) else -1.0,
+		"ring_telemetry": _serialize_ring_telemetry(_last_attempt_telemetry),
+	}
+
+
+## Deterministic failure injection hook for verification tests (exercises real atomic rollback).
+func set_test_failure_injection(
+	ring_index: int,
+	reason: String = "injected_ring_failure",
+	one_shot: bool = true
+) -> void:
+	_test_injected_failure_ring = ring_index
+	_test_injected_failure_reason = reason if not reason.is_empty() else "injected_ring_failure"
+	_test_injected_failure_one_shot = one_shot
+
+
+func clear_test_failure_injection() -> void:
+	_test_injected_failure_ring = 0
+	_test_injected_failure_reason = ""
+	_test_injected_failure_one_shot = true
+
+
+static func _make_ring_telemetry(
+	ridx: int,
+	requested_budget: int,
+	returned_triangles: int,
+	failure_reason: String,
+	generation: int,
+	anchor: Vector3,
+	snapped_anchor_xz: Vector2 = Vector2.ZERO,
+	error_threshold_px: float = 0.0,
+	degraded: bool = false,
+	source: String = ""
+) -> Dictionary:
+	return {
+		"ring_index": ridx,
+		"requested_budget": requested_budget,
+		"returned_triangles": returned_triangles,
+		"failure_reason": failure_reason,
+		"generation": generation,
+		"anchor": [anchor.x, anchor.y, anchor.z] if anchor.is_finite() else [],
+		"snapped_anchor_xz": [snapped_anchor_xz.x, snapped_anchor_xz.y],
+		"error_threshold_px": error_threshold_px,
+		"degraded": degraded,
+		"source": source,
+	}
+
+
+static func _serialize_ring_telemetry(telem_map: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for ridx: int in [1, 2, 3]:
+		if telem_map.has(ridx):
+			out["ring_%d" % ridx] = (telem_map[ridx] as Dictionary).duplicate(true)
+	return out
 
 
 func get_horizon_root() -> Node3D:
@@ -866,8 +1181,17 @@ func verify_horizon_continuity(camera_pos: Vector3 = _last_camera_pos) -> Dictio
 
 	var cov: Dictionary = verify_ring_coverage(camera_pos, [500.0, 1200.0, 2500.0])
 	var void_gaps: int = int(cov.get("void_gap_count", 0))
+	var seam_delta_rep: Dictionary = _measure_inter_ring_seam_delta()
+	var max_seam_delta_m: float = float(seam_delta_rep.get("max_seam_delta_m", 0.0))
+	var seam_vertices_checked: int = int(seam_delta_rep.get("seam_vertices_checked", 0))
+	var seam_delta_ok: bool = bool(seam_delta_rep.get("ok", false))
+	var readiness: Dictionary = get_horizon_readiness(camera_pos)
+	var ready_ok: bool = bool(readiness.get("ready", false))
 	return {
-		"ok": within_budget and cross_ring_seam_errors == 0 and void_gaps == 0 and invalid_vertex_count == 0 and _rings.size() == 3,
+		"ok": ready_ok and within_budget and cross_ring_seam_errors == 0 and void_gaps == 0 and invalid_vertex_count == 0 and seam_delta_ok and _rings.size() == 3,
+		"ready": ready_ok,
+		"failure_reason": str(readiness.get("failure_reason", "")),
+		"anchor_matches_requested": bool(readiness.get("anchor_matches_requested", false)),
 		"total_triangles": total_tris,
 		"max_triangles": _v5_max_total_triangles,
 		"within_budget": within_budget,
@@ -875,9 +1199,135 @@ func verify_horizon_continuity(camera_pos: Vector3 = _last_camera_pos) -> Dictio
 		"void_gap_count": void_gaps,
 		"invalid_vertex_count": invalid_vertex_count,
 		"custom_channels_rings": custom_channels_rings,
+		"max_seam_delta_m": max_seam_delta_m,
+		"max_seam_delta_mm": max_seam_delta_m * 1000.0,
+		"seam_vertices_checked": seam_vertices_checked,
+		"seam_delta_ok": seam_delta_ok,
+		"seam_pairs": seam_delta_rep.get("pairs", {}),
 		"ring_seams": seam_reports,
 		"feature_refinement": _m2_last_refinement_stats.duplicate(true),
 		"physics_activated": false,
+	}
+
+
+func _measure_inter_ring_seam_delta() -> Dictionary:
+	var pair_specs: Array[Array] = [[1, 2], [2, 3]]
+	var max_delta_m: float = 0.0
+	var total_checked: int = 0
+	var pair_reports: Dictionary = {}
+
+	for pair: Array in pair_specs:
+		var in_r: int = int(pair[0])
+		var out_r: int = int(pair[1])
+		var pkey: String = "ring%d_ring%d" % [in_r, out_r]
+		if not _rings.has(in_r) or not _rings.has(out_r):
+			pair_reports[pkey] = {"checked": 0, "max_delta_m": INF, "ok": false}
+			return {"ok": false, "max_seam_delta_m": INF, "seam_vertices_checked": total_checked, "pairs": pair_reports}
+
+		var in_rec: Dictionary = _rings[in_r] as Dictionary
+		var out_rec: Dictionary = _rings[out_r] as Dictionary
+		var in_mi: MeshInstance3D = in_rec.get("terrain_mesh_inst", null) as MeshInstance3D
+		var out_mi: MeshInstance3D = out_rec.get("terrain_mesh_inst", null) as MeshInstance3D
+		var in_node: Node3D = in_rec.get("node", null) as Node3D
+		var out_node: Node3D = out_rec.get("node", null) as Node3D
+		if in_mi == null or out_mi == null or in_mi.mesh == null or out_mi.mesh == null or in_mi.mesh.get_surface_count() == 0 or out_mi.mesh.get_surface_count() == 0:
+			pair_reports[pkey] = {"checked": 0, "max_delta_m": INF, "ok": false}
+			return {"ok": false, "max_seam_delta_m": INF, "seam_vertices_checked": total_checked, "pairs": pair_reports}
+
+		var in_arrs: Array = in_mi.mesh.surface_get_arrays(0)
+		var out_arrs: Array = out_mi.mesh.surface_get_arrays(0)
+		var in_verts: PackedVector3Array = in_arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var in_nrms: PackedVector3Array = in_arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var out_verts: PackedVector3Array = out_arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var out_nrms: PackedVector3Array = out_arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array
+
+		var in_off: Vector3 = in_node.position if in_node != null else Vector3.ZERO
+		var out_off: Vector3 = out_node.position if out_node != null else Vector3.ZERO
+		var in_anchor: Vector2 = in_rec.get("anchor_xz", Vector2.ZERO) as Vector2
+		var out_anchor: Vector2 = out_rec.get("anchor_xz", Vector2.ZERO) as Vector2
+		var in_inner: float = float(in_rec.get("inner_radius_m", 0.0))
+		var out_inner: float = float(out_rec.get("inner_radius_m", 0.0))
+		var out_band_max: float = out_inner + maxf(float(out_rec.get("step_m", 16.0)) * 4.0, 128.0)
+
+		# Map un-tucked surface vertices (normal.y > 0.05 excludes vertical skirt vertices)
+		# on the inner ring near the outer ring's inner seam boundary.
+		var skip_capital_terrace_rim: bool = _relief_v5_enabled and in_r <= 2 and out_r == 3
+		var inner_surface_y: Dictionary = {}
+		for vi: int in range(in_verts.size()):
+			if vi < in_nrms.size() and in_nrms[vi].y <= 0.05:
+				continue
+			var wp: Vector3 = in_verts[vi] + in_off
+			if skip_capital_terrace_rim and _point_in_city_cutout(wp.x, wp.z, 92.0):
+				continue
+			var cheb_in: float = maxf(absf(wp.x - in_anchor.x), absf(wp.z - in_anchor.y))
+			if cheb_in < in_inner - 0.01:
+				continue
+			var cheb_out: float = maxf(absf(wp.x - out_anchor.x), absf(wp.z - out_anchor.y))
+			if cheb_out < out_inner - 0.01 or cheb_out > out_band_max:
+				continue
+			var qx: int = int(round(wp.x * 100.0))
+			var qz: int = int(round(wp.z * 100.0))
+			var k: Vector2i = Vector2i(qx, qz)
+			if not inner_surface_y.has(k):
+				inner_surface_y[k] = wp.y
+
+		var pair_checked: int = 0
+		var pair_max_delta: float = 0.0
+		for vo: int in range(out_verts.size()):
+			if vo < out_nrms.size() and out_nrms[vo].y <= 0.05:
+				continue
+			var wp_o: Vector3 = out_verts[vo] + out_off
+			if skip_capital_terrace_rim and _point_in_city_cutout(wp_o.x, wp_o.z, 92.0):
+				continue
+			var cheb_o: float = maxf(absf(wp_o.x - out_anchor.x), absf(wp_o.z - out_anchor.y))
+			if cheb_o < out_inner - 0.01 or cheb_o > out_band_max:
+				continue
+			var qxo: int = int(round(wp_o.x * 100.0))
+			var qzo: int = int(round(wp_o.z * 100.0))
+			var ko: Vector2i = Vector2i(qxo, qzo)
+			if inner_surface_y.has(ko):
+				var dy: float = absf(wp_o.y - float(inner_surface_y[ko]))
+				pair_max_delta = maxf(pair_max_delta, dy)
+				pair_checked += 1
+
+		# Fallback authoritative-height seam check on un-tucked outer boundary vertices if snapped anchors
+		# shifted such that no exact lattice pair overlapped on that side.
+		if pair_checked == 0:
+			var stride_o: int = maxi(1, out_verts.size() / 128)
+			var vo2: int = 0
+			while vo2 < out_verts.size() and pair_checked < 48:
+				if vo2 < out_nrms.size() and out_nrms[vo2].y > 0.05:
+					var wp2: Vector3 = out_verts[vo2] + out_off
+					var cheb2: float = maxf(absf(wp2.x - out_anchor.x), absf(wp2.z - out_anchor.y))
+					if cheb2 >= out_inner + 0.01 and cheb2 <= out_band_max:
+						if not _point_in_city_cutout(wp2.x, wp2.z, 96.0):
+							var hs: Dictionary = sample_horizon_height(wp2.x, wp2.z)
+							if bool(hs.get("ok", false)):
+								var auth_y: float = float(hs.get("height_m", wp2.y))
+								var dy2: float = absf(wp2.y - auth_y)
+								pair_max_delta = maxf(pair_max_delta, dy2)
+								pair_checked += 1
+				vo2 += stride_o
+
+		max_delta_m = maxf(max_delta_m, pair_max_delta)
+		total_checked += pair_checked
+		pair_reports[pkey] = {
+			"checked": pair_checked,
+			"max_delta_m": pair_max_delta,
+			"max_delta_mm": pair_max_delta * 1000.0,
+			"ok": pair_checked > 0 and pair_max_delta <= V5_MAX_SEAM_DELTA_M,
+		}
+
+	var all_pairs_ok: bool = total_checked > 0 and max_delta_m <= V5_MAX_SEAM_DELTA_M
+	for pk: String in pair_reports.keys():
+		if not bool((pair_reports[pk] as Dictionary).get("ok", false)):
+			all_pairs_ok = false
+	return {
+		"ok": all_pairs_ok,
+		"max_seam_delta_m": max_delta_m,
+		"max_seam_delta_mm": max_delta_m * 1000.0,
+		"seam_vertices_checked": total_checked,
+		"pairs": pair_reports,
 	}
 
 
@@ -1149,6 +1599,21 @@ func detach_from_world() -> void:
 	}
 	_relief_v5_enabled = false
 	_attached = false
+	_commit_generation = 0
+	_committed_generation = 0
+	_committed_anchor = Vector3.ZERO
+	_has_committed_rings = false
+	_requested_anchor = Vector3.ZERO
+	_has_requested_anchor = false
+	_last_commit_ready = false
+	_last_failure_reason = "detached"
+	_ring_telemetry.clear()
+	_last_attempt_telemetry.clear()
+	_ring_job_generation = 0
+	_ring_job_telemetry.clear()
+	_test_injected_failure_ring = 0
+	_test_injected_failure_reason = ""
+	_test_injected_failure_one_shot = true
 
 
 func cleanup() -> void:
@@ -1838,6 +2303,8 @@ func configure_relief_v5(
 ## Atomically builds all 3 adaptive v0.5/v0.6 relief horizon rings off-tree, swaps them into
 ## `_horizon_root` in one clean step, and frees previous ring nodes only after the swap
 ## (0 blank-frame flashes, 0 orphan node leaks, strictly <= 120,000 visible horizon tris).
+## On any ring failure, retains the previous valid ring set unchanged, marks `ready = false`
+## with a non-empty `failure_reason`, and NEVER overwrites `_committed_anchor` / `_last_camera_pos`.
 func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
 	if not _relief_v5_enabled:
 		configure_relief_v5({}, _world_gen_node, {})
@@ -1849,28 +2316,174 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 		add_child(_horizon_root)
 		_attached = true
 
+	_commit_generation += 1
+	var attempt_gen: int = _commit_generation
+	if not camera_pos.is_finite():
+		var bad_telem: Dictionary = {}
+		for sp_b: Dictionary in V5_RING_SPECS:
+			var r_b: int = int(sp_b["ring_index"])
+			bad_telem[r_b] = _make_ring_telemetry(r_b, int(sp_b["max_tris"]), 0, "non_finite_camera_pos", attempt_gen, camera_pos)
+		_last_commit_ready = false
+		_last_failure_reason = "non_finite_camera_pos"
+		_last_attempt_telemetry = bad_telem
+		return _build_atomic_failure_result(attempt_gen, camera_pos, "non_finite_camera_pos", bad_telem)
+
 	var eff_r0: float = _last_ring0_outer_m if ring0_outer_m <= 0.0 else clampf(ring0_outer_m, 96.0, 384.0)
-	_last_camera_pos = camera_pos
-	_last_ring0_outer_m = eff_r0
+	_requested_anchor = camera_pos
+	_has_requested_anchor = true
 
 	var t0: int = Time.get_ticks_usec()
 	_finish_ring_job()
-	var result := _prepare_ring_arrays(camera_pos, eff_r0)
-	if result.size() != V5_RING_SPECS.size():
-		return {"ok": false, "error": "horizon_generation_failed"}
-	var staged := {}
+
+	# Snapshot committed live telemetry before attempting build so any failure rolls back cleanly
+	# without corrupting `_last_camera_pos`, `_last_ring0_outer_m`, or retained ring stats!
+	var saved_state: Dictionary = _snapshot_live_build_state()
+	_last_camera_pos = camera_pos
+	_last_ring0_outer_m = eff_r0
+
+	var prep: Dictionary = _prepare_ring_arrays(camera_pos, eff_r0, attempt_gen)
+	var prep_telem: Dictionary = prep.get("ring_telemetry", {}) as Dictionary
+	var prep_rings: Dictionary = prep.get("rings", {}) as Dictionary
+	var prep_ok: bool = bool(prep.get("ok", false)) and prep_rings.size() == V5_RING_SPECS.size()
+	var fail_reason: String = str(prep.get("failure_reason", ""))
+
+	if not prep_ok:
+		if fail_reason.is_empty():
+			fail_reason = "horizon_generation_failed"
+		_restore_live_build_state(saved_state)
+		_last_commit_ready = false
+		_last_failure_reason = fail_reason
+		_last_attempt_telemetry = prep_telem.duplicate(true)
+		return _build_atomic_failure_result(attempt_gen, camera_pos, fail_reason, prep_telem)
+
+	var staged: Dictionary = {}
+	var staged_tris: int = 0
+	var stage_fail: String = ""
 	for spec: Dictionary in V5_RING_SPECS:
-		var ridx: int = spec.ring_index
-		staged[ridx] = _instantiate_v5_ring_off_tree(spec, result[ridx], float(result[ridx].effective_inner))
-	return _mount_ring_arrays(staged, camera_pos, t0)
+		var ridx: int = int(spec["ring_index"])
+		if not prep_rings.has(ridx):
+			stage_fail = "missing_prepared_ring_%d" % ridx
+			break
+		var rdata: Dictionary = prep_rings[ridx] as Dictionary
+		var rec_staged: Dictionary = _instantiate_v5_ring_off_tree(spec, rdata, float(rdata.get("effective_inner", eff_r0)))
+		staged[ridx] = rec_staged
+		var check_err: String = _validate_staged_ring_record(rec_staged, ridx)
+		if not check_err.is_empty():
+			stage_fail = check_err
+			if prep_telem.has(ridx):
+				(prep_telem[ridx] as Dictionary)["failure_reason"] = check_err
+				(prep_telem[ridx] as Dictionary)["returned_triangles"] = 0
+			break
+		staged_tris += int(rec_staged.get("triangle_count", 0))
+
+	if stage_fail.is_empty() and (staged.size() != V5_RING_SPECS.size() or staged_tris <= 0 or staged_tris > _v5_max_total_triangles):
+		stage_fail = "empty_horizon_ring_set" if staged_tris <= 0 else "total_triangle_budget_exceeded"
+
+	if not stage_fail.is_empty():
+		_free_staged_rings(staged)
+		_restore_live_build_state(saved_state)
+		_last_commit_ready = false
+		_last_failure_reason = stage_fail
+		_last_attempt_telemetry = prep_telem.duplicate(true)
+		return _build_atomic_failure_result(attempt_gen, camera_pos, stage_fail, prep_telem)
+
+	return _mount_ring_arrays(staged, camera_pos, eff_r0, attempt_gen, prep_telem, t0)
+
+
+func _snapshot_live_build_state() -> Dictionary:
+	return {
+		"last_camera_pos": _last_camera_pos,
+		"last_ring0_outer_m": _last_ring0_outer_m,
+		"rust_used": _v5_rust_horizon_used,
+		"rust_rings": _v5_last_rust_rings_used.duplicate(),
+		"rust_opts": _v5_last_rust_options_by_ring.duplicate(true),
+		"refined": _v5_last_refined_cells_by_ring.duplicate(true),
+		"cutout": _v5_last_cutout_quads_skipped,
+		"sightline": _v5_last_sightline_clamped,
+		"passes": _v5_last_budget_passes,
+		"hard_edge": _last_hard_edge_stats.duplicate(true),
+		"forest": _last_forest_belt_stats.duplicate(true),
+		"m2": _m2_last_refinement_stats.duplicate(true),
+	}
+
+
+func _restore_live_build_state(snap: Dictionary) -> void:
+	_last_camera_pos = snap["last_camera_pos"] as Vector3
+	_last_ring0_outer_m = float(snap["last_ring0_outer_m"])
+	_v5_rust_horizon_used = bool(snap["rust_used"])
+	_v5_last_rust_rings_used = (snap["rust_rings"] as Array[int]).duplicate()
+	_v5_last_rust_options_by_ring = (snap["rust_opts"] as Dictionary).duplicate(true)
+	_v5_last_refined_cells_by_ring = (snap["refined"] as Dictionary).duplicate(true)
+	_v5_last_cutout_quads_skipped = int(snap["cutout"])
+	_v5_last_sightline_clamped = int(snap["sightline"])
+	_v5_last_budget_passes = int(snap["passes"])
+	_last_hard_edge_stats = (snap["hard_edge"] as Dictionary).duplicate(true)
+	_last_forest_belt_stats = (snap["forest"] as Dictionary).duplicate(true)
+	_m2_last_refinement_stats = (snap["m2"] as Dictionary).duplicate(true)
+
+
+func _validate_staged_ring_record(rec: Dictionary, ridx: int) -> String:
+	var rnode_v: Variant = rec.get("node", null)
+	var tmi_v: Variant = rec.get("terrain_mesh_inst", null)
+	if not (rnode_v is Node3D) or not is_instance_valid(rnode_v):
+		return "invalid_ring_node_%d" % ridx
+	if not (tmi_v is MeshInstance3D) or not is_instance_valid(tmi_v):
+		return "invalid_ring_mesh_inst_%d" % ridx
+	var tmi: MeshInstance3D = tmi_v as MeshInstance3D
+	if tmi.mesh == null or tmi.mesh.get_surface_count() == 0:
+		return "empty_ring_mesh_%d" % ridx
+	var tc: int = int(rec.get("triangle_count", 0))
+	var vc: int = int(rec.get("vertex_count", 0))
+	if tc <= 0 or vc < 3:
+		return "empty_ring_%d" % ridx
+	return ""
+
+
+func _free_staged_rings(staged: Dictionary) -> void:
+	for rec_v: Variant in staged.values():
+		if rec_v is Dictionary:
+			var rnode_v: Variant = (rec_v as Dictionary).get("node", null)
+			if rnode_v is Node and is_instance_valid(rnode_v):
+				var rn: Node = rnode_v as Node
+				if rn.get_parent() != null:
+					rn.get_parent().remove_child(rn)
+				rn.free()
+			(rec_v as Dictionary).clear()
+	staged.clear()
+
+
+func _build_atomic_failure_result(
+	attempt_gen: int,
+	camera_pos: Vector3,
+	fail_reason: String,
+	attempt_telem: Dictionary
+) -> Dictionary:
+	var safe_reason: String = fail_reason if not fail_reason.is_empty() else "horizon_generation_failed"
+	return {
+		"ok": false,
+		"ready": false,
+		"error": safe_reason,
+		"failure_reason": safe_reason,
+		"generation": attempt_gen,
+		"committed_generation": _committed_generation,
+		"anchor": [camera_pos.x, camera_pos.y, camera_pos.z] if camera_pos.is_finite() else [],
+		"committed_anchor": [_committed_anchor.x, _committed_anchor.y, _committed_anchor.z] if _has_committed_rings else [],
+		"anchor_matches_requested": false,
+		"retained_previous_rings": _has_committed_rings and _rings.size() == 3,
+		"committed_ring_count": _rings.size(),
+		"ring_count": 0,
+		"total_triangles": 0,
+		"ring_telemetry": _serialize_ring_telemetry(attempt_telem),
+		"physics_activated": false,
+	}
 
 
 # The detached job handles only mesh arrays, never GDExtension bindings,
 # RenderingServer or scene objects. Godot-Rust is main-thread only.
-func _prepare_async(camera_pos: Vector3, radius: float) -> Dictionary:
+func _prepare_async(camera_pos: Vector3, radius: float, attempt_gen: int = 0) -> Dictionary:
 	_last_camera_pos = camera_pos
 	_async_worker = true
-	return _prepare_ring_arrays(camera_pos, radius)
+	return _prepare_ring_arrays(camera_pos, radius, attempt_gen)
 
 
 func _request_packet(ridx: int, camera_pos: Vector3, opts: Dictionary) -> Dictionary:
@@ -1930,19 +2543,10 @@ func has_pending_ring_job() -> bool:
 	return _ring_job != null
 
 
-## The old rings can remain visible during a swap. Only a complete, published
-## set is ready for a geometry probe, including when its world is off-tree.
-func is_geometry_ready() -> bool:
-	if not is_attached() or has_pending_ring_job() or _rings.size() != 3:
-		return false
-	for ridx: int in [1, 2, 3]:
-		var rec: Dictionary = _rings.get(ridx, {})
-		var terrain: MeshInstance3D = rec.get("terrain_mesh_inst")
-		if not is_instance_valid(terrain) or not _horizon_root.is_ancestor_of(terrain):
-			return false
-		if terrain.mesh == null or terrain.mesh.get_surface_count() == 0 or int(rec.get("triangle_count", 0)) <= 0:
-			return false
-	return true
+## The old rings can remain visible during a swap. Only a complete, published,
+## non-failed set matching the requested/current anchor is ready for a geometry probe.
+func is_geometry_ready(expected_anchor: Variant = null) -> bool:
+	return bool(get_horizon_readiness(expected_anchor).get("ready", false))
 
 
 func _finish_ring_job() -> void:
@@ -1959,22 +2563,33 @@ func _finish_ring_job() -> void:
 	if _ring_job != null:
 		_ring_job.free()
 		_ring_job = null
-	for rec: Dictionary in _ring_staged.values():
-		rec.node.free()
-	_ring_staged.clear()
+	_free_staged_rings(_ring_staged)
 	_ring_payload.clear()
+	_ring_job_telemetry.clear()
+	_ring_job_generation = 0
 
 
 # Called only for a new focus or an unfinished job. Each pump commits at
 # most one ring; the previous complete set stays visible until atomic swap.
 func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 	if not _relief_v5_enabled or not _attached:
-		return {"ok": false, "pending": false}
-	var pending := {"ok": false, "pending": true}
+		return {"ok": false, "ready": false, "pending": false, "failure_reason": "horizon_not_attached"}
+	if not camera_pos.is_finite():
+		_commit_generation += 1
+		_last_commit_ready = false
+		_last_failure_reason = "non_finite_camera_pos"
+		var nf_res: Dictionary = _build_atomic_failure_result(_commit_generation, camera_pos, "non_finite_camera_pos", {})
+		nf_res["pending"] = false
+		return nf_res
+	var pending := {"ok": false, "ready": false, "pending": true}
 	if _ring_job == null:
 		if _v5_rust_horizon_available and not _world_gen_node.has_method("request_relief_horizon"):
 			# An older installed runtime still owns its synchronous ABI.
 			return rebuild_relief_rings_atomic(camera_pos, ring0_outer_m)
+		_commit_generation += 1
+		_ring_job_generation = _commit_generation
+		_requested_anchor = camera_pos
+		_has_requested_anchor = true
 		_ring_job = Horizon.new()
 		_ring_job._world_seed = _world_seed
 		_ring_job._native_atmosphere = _native_atmosphere
@@ -1993,14 +2608,24 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 		_ring_job._canopy_patches = _canopy_patches.duplicate(true)
 		_ring_job._forest_exclusions = _forest_exclusions.duplicate()
 		_ring_job._forest_corridors = _forest_corridors.duplicate(true)
+		if _test_injected_failure_ring != 0:
+			_ring_job._test_injected_failure_ring = _test_injected_failure_ring
+			_ring_job._test_injected_failure_reason = _test_injected_failure_reason
+			_ring_job._test_injected_failure_one_shot = _test_injected_failure_one_shot
+			if _test_injected_failure_one_shot:
+				clear_test_failure_injection()
 		_ring_job_focus = camera_pos
 		_ring_job_radius = ring0_outer_m
 		_ring_started_usec = Time.get_ticks_usec()
 		_ring_thread = Thread.new()
-		if _ring_thread.start(_ring_job._prepare_async.bind(camera_pos, ring0_outer_m)) != OK:
+		if _ring_thread.start(_ring_job._prepare_async.bind(camera_pos, ring0_outer_m, _ring_job_generation)) != OK:
 			_ring_thread = null
 			_finish_ring_job()
-			return {"ok": false, "error": "horizon_worker_unavailable"}
+			_last_commit_ready = false
+			_last_failure_reason = "horizon_worker_unavailable"
+			var w_fail: Dictionary = _build_atomic_failure_result(_commit_generation, camera_pos, "horizon_worker_unavailable", {})
+			w_fail["pending"] = false
+			return w_fail
 		return pending
 
 	if _ring_thread != null:
@@ -2014,20 +2639,74 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 			return pending
 		var result: Variant = _ring_thread.wait_to_finish()
 		_ring_thread = null
-		if not result is Dictionary or result.size() != 3:
+		var prep_ok: bool = false
+		var prep_rings: Dictionary = {}
+		var prep_telem: Dictionary = {}
+		var prep_reason: String = "horizon_generation_failed"
+		if result is Dictionary:
+			var rdict: Dictionary = result as Dictionary
+			prep_rings = rdict.get("rings", {}) as Dictionary
+			prep_telem = rdict.get("ring_telemetry", {}) as Dictionary
+			prep_reason = str(rdict.get("failure_reason", "horizon_generation_failed"))
+			prep_ok = bool(rdict.get("ok", false)) and prep_rings.size() == 3
+		if not prep_ok:
+			var failed_gen: int = _ring_job_generation
+			var failed_focus: Vector3 = _ring_job_focus
 			_finish_ring_job()
-			return {"ok": false, "error": "horizon_generation_failed"}
-		_ring_payload = result
+			_last_commit_ready = false
+			_last_failure_reason = prep_reason if not prep_reason.is_empty() else "horizon_generation_failed"
+			_last_attempt_telemetry = prep_telem.duplicate(true)
+			var fail_rep: Dictionary = _build_atomic_failure_result(failed_gen, failed_focus, _last_failure_reason, prep_telem)
+			fail_rep["pending"] = false
+			return fail_rep
+		_ring_payload = prep_rings
+		_ring_job_telemetry = prep_telem
 	if camera_pos.distance_to(_ring_job_focus) > RING_1_OUTER_M * 0.5:
 		_finish_ring_job()
 		return pending
 	var ridx: int = _ring_staged.size() + 1
 	var data: Dictionary = _ring_payload[ridx]
-	_ring_staged[ridx] = _instantiate_v5_ring_off_tree(V5_RING_SPECS[ridx - 1], data, data.effective_inner)
+	var staged_rec: Dictionary = _instantiate_v5_ring_off_tree(V5_RING_SPECS[ridx - 1], data, float(data.get("effective_inner", _ring_job_radius)))
+	_ring_staged[ridx] = staged_rec
+	var stage_err: String = _validate_staged_ring_record(staged_rec, ridx)
+	if not stage_err.is_empty():
+		var fgen: int = _ring_job_generation
+		var ffocus: Vector3 = _ring_job_focus
+		var ftelem: Dictionary = _ring_job_telemetry.duplicate(true)
+		if ftelem.has(ridx):
+			(ftelem[ridx] as Dictionary)["failure_reason"] = stage_err
+			(ftelem[ridx] as Dictionary)["returned_triangles"] = 0
+		_finish_ring_job()
+		_last_commit_ready = false
+		_last_failure_reason = stage_err
+		_last_attempt_telemetry = ftelem
+		var sfail: Dictionary = _build_atomic_failure_result(fgen, ffocus, stage_err, ftelem)
+		sfail["pending"] = false
+		return sfail
 	if ridx < 3:
 		return pending
-	_last_camera_pos = _ring_job_focus
-	_last_ring0_outer_m = _ring_job_radius
+
+	var staged_tris_total: int = 0
+	for ri_chk: int in [1, 2, 3]:
+		staged_tris_total += int((_ring_staged[ri_chk] as Dictionary).get("triangle_count", 0))
+	if staged_tris_total <= 0 or staged_tris_total > _v5_max_total_triangles:
+		var b_err: String = "empty_horizon_ring_set" if staged_tris_total <= 0 else "total_triangle_budget_exceeded"
+		var bgen: int = _ring_job_generation
+		var bfocus: Vector3 = _ring_job_focus
+		var btelem: Dictionary = _ring_job_telemetry.duplicate(true)
+		_finish_ring_job()
+		_last_commit_ready = false
+		_last_failure_reason = b_err
+		_last_attempt_telemetry = btelem
+		var bfail: Dictionary = _build_atomic_failure_result(bgen, bfocus, b_err, btelem)
+		bfail["pending"] = false
+		return bfail
+
+	var commit_gen: int = _ring_job_generation
+	var commit_focus: Vector3 = _ring_job_focus
+	var commit_radius: float = _ring_job_radius
+	var commit_started_usec: int = _ring_started_usec
+	var commit_telem: Dictionary = _ring_job_telemetry.duplicate(true)
 	_v5_rust_horizon_used = _ring_job._v5_rust_horizon_used
 	_v5_last_refined_cells_by_ring = _ring_job._v5_last_refined_cells_by_ring
 	_v5_last_rust_options_by_ring = _ring_job._v5_last_rust_options_by_ring
@@ -2038,13 +2717,15 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 	_last_hard_edge_stats = _ring_job._last_hard_edge_stats
 	_last_forest_belt_stats = _ring_job._last_forest_belt_stats
 	_m2_last_refinement_stats = _ring_job._m2_last_refinement_stats
-	var report := _mount_ring_arrays(_ring_staged, _ring_job_focus, _ring_started_usec)
+	# Finish the background job handle BEFORE `_mount_ring_arrays` so `has_pending_ring_job()`
+	# is already `false` when readiness is evaluated for the atomic commit report!
+	var staged_to_mount: Dictionary = _ring_staged.duplicate()
 	_ring_staged.clear()
 	_finish_ring_job()
-	return report
+	return _mount_ring_arrays(staged_to_mount, commit_focus, commit_radius, commit_gen, commit_telem, commit_started_usec)
 
 
-func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
+func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float, attempt_gen: int = 0) -> Dictionary:
 	if _near_residency_enabled:
 		# Resident tile fragments are culled in the shader. Generate the entire
 		# inner square to keep ground visible through pending or evicted tiles.
@@ -2088,39 +2769,137 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
 		"by_ring": {},
 	}
 
-	# Scale fallback ring budgets proportionally if caller configured a tighter total triangle cap
+	# Consume one-shot test failure injection cleanly up front.
+	var inj_ring: int = _test_injected_failure_ring
+	var inj_reason: String = _test_injected_failure_reason
+	if inj_ring != 0 and _test_injected_failure_one_shot:
+		clear_test_failure_injection()
+
+	# Scale ring base budgets proportionally if caller configured a tighter total triangle cap.
 	var base_budget_sum: float = 0.0
 	for sp: Dictionary in V5_RING_SPECS:
 		base_budget_sum += float(sp["max_tris"])
 	var budget_scale: float = minf(1.0, float(_v5_max_total_triangles) / maxf(base_budget_sum, 1.0))
 
+	var ring_req_budgets: Dictionary = {}
+	var ring_failure_reasons: Dictionary = {1: "", 2: "", 3: ""}
+	var ring_degraded: Dictionary = {1: false, 2: false, 3: false}
+	var ring_telemetry: Dictionary = {}
+	for sp_b: Dictionary in V5_RING_SPECS:
+		var ri_b: int = int(sp_b["ring_index"])
+		ring_req_budgets[ri_b] = maxi(2000, int(floor(float(sp_b["max_tris"]) * budget_scale)))
+		ring_telemetry[ri_b] = _make_ring_telemetry(ri_b, int(ring_req_budgets[ri_b]), 0, "", attempt_gen, camera_pos)
+
+	# Deterministic test failure injection short-circuits cleanly before heavy mesh work,
+	# exercising the exact atomic rollback, per-ring telemetry, and ready=false path.
+	if inj_ring != 0:
+		var safe_inj: String = inj_reason if not inj_reason.is_empty() else "injected_ring_failure"
+		for sp_inj: Dictionary in V5_RING_SPECS:
+			var ri_inj: int = int(sp_inj["ring_index"])
+			var is_target: bool = (inj_ring == ri_inj or inj_ring == -1)
+			var r_msg: String = safe_inj if is_target else "aborted_peer_ring_failure"
+			ring_telemetry[ri_inj] = _make_ring_telemetry(
+				ri_inj,
+				int(ring_req_budgets[ri_inj]),
+				0,
+				r_msg,
+				attempt_gen,
+				camera_pos,
+				Vector2.ZERO,
+				_v5_error_threshold_px,
+				false,
+				"none"
+			)
+		return {
+			"ok": false,
+			"rings": {},
+			"ring_telemetry": ring_telemetry,
+			"failure_reason": safe_inj,
+			"generation": attempt_gen,
+		}
+
 	# Phase 1A: Query live Rust `build_relief_horizon` across ALL 3 rings at `_v5_error_threshold_px`
-	# (default 1.85 px) and converge cleanly under `_v5_max_total_triangles` (120,000) while
-	# protecting primary alpine ridges & peaks (Ring 3) and near headlands (Ring 1) from degradation
-	# or silent fallback to GDScript.
+	# (default 1.85 px) and converge cleanly under `_v5_max_total_triangles` (120,000) using
+	# outer-ring-first non-feature degradation (Ring 3 -> Ring 2 -> Ring 1) so no ring deadlocks
+	# or gets dropped to empty on extreme volcanic relief (e.g., `macro_near`).
 	var rust_meshes: Dictionary = {}
 	var rust_errs: Dictionary = {
 		1: _v5_error_threshold_px,
 		2: _v5_error_threshold_px,
 		3: _v5_error_threshold_px,
 	}
+	var rust_sh: Dictionary = {
+		1: _v5_screen_height_px,
+		2: _v5_screen_height_px,
+		3: _v5_screen_height_px,
+	}
+	var rust_fov: Dictionary = {
+		1: _v5_fov_y_deg,
+		2: _v5_fov_y_deg,
+		3: _v5_fov_y_deg,
+	}
 	var rust_ok: Dictionary = {1: false, 2: false, 3: false}
+	var rust_saturated: Dictionary = {1: false, 2: false, 3: false}
 	var rust_total_tris: int = 0
+	var phase1a_hard_failure: String = ""
 
 	if _v5_rust_horizon_available and (_async_worker or is_instance_valid(_world_gen_node)):
 		for spec: Dictionary in V5_RING_SPECS:
 			var ridx: int = int(spec["ring_index"])
+			if _async_worker and _is_cancelled():
+				phase1a_hard_failure = "async_cancelled"
+				ring_failure_reasons[ridx] = phase1a_hard_failure
+				break
 			var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
-			var md: Dictionary = _try_build_rust_relief_horizon(spec, camera_pos, eff_inner, float(rust_errs[ridx]))
+			var md: Dictionary = _try_build_rust_relief_horizon(
+				spec, camera_pos, eff_inner, float(rust_errs[ridx]), float(rust_sh[ridx]), float(rust_fov[ridx])
+			)
 			if bool(md.get("ok", false)):
 				rust_meshes[ridx] = md
 				rust_ok[ridx] = true
 				rust_total_tris += int(md.get("triangle_count", 0))
+			else:
+				var r_err: String = str(md.get("failure_reason", "rust_ring_build_failed"))
+				ring_failure_reasons[ridx] = r_err
+				if _r6_landforms_enabled and phase1a_hard_failure.is_empty():
+					phase1a_hard_failure = r_err
+					break
 
-		# Budget convergence loop (runs 0 times when total <= 120k, e.g. V1; 1 pass on H1/H2/H3/V4)
-		var target_tris: int = maxi(6000, int(floor(float(_v5_max_total_triangles) * 0.985)))
+		if not phase1a_hard_failure.is_empty():
+			for sp_f: Dictionary in V5_RING_SPECS:
+				var ri_f: int = int(sp_f["ring_index"])
+				var ret_f: int = int((rust_meshes.get(ri_f, {}) as Dictionary).get("triangle_count", 0))
+				var msg_f: String = str(ring_failure_reasons[ri_f])
+				if msg_f.is_empty() and not bool(rust_ok[ri_f]):
+					msg_f = "aborted_peer_ring_failure"
+				ring_telemetry[ri_f] = _make_ring_telemetry(
+					ri_f,
+					int(ring_req_budgets[ri_f]),
+					ret_f,
+					msg_f,
+					attempt_gen,
+					camera_pos,
+					Vector2.ZERO,
+					float(rust_errs[ri_f]),
+					false,
+					"rust" if bool(rust_ok[ri_f]) else "none"
+				)
+			return {
+				"ok": false,
+				"rings": {},
+				"ring_telemetry": ring_telemetry,
+				"failure_reason": phase1a_hard_failure,
+				"generation": attempt_gen,
+			}
+
+		# Non-deadlocking outer-first budget convergence loop (up to 8 passes).
+		var target_tris: int = maxi(6000, int(floor(float(_v5_max_total_triangles) * 0.98)))
 		var pass_iter: int = 0
-		while rust_total_tris > _v5_max_total_triangles and pass_iter < 3:
+		var all_rust_ok: bool = bool(rust_ok[1]) and bool(rust_ok[2]) and bool(rust_ok[3])
+		while all_rust_ok and rust_total_tris > _v5_max_total_triangles and pass_iter < 8:
+			if _async_worker and _is_cancelled():
+				ring_failure_reasons[1] = "async_cancelled"
+				break
 			pass_iter += 1
 			var r1_t: int = int((rust_meshes.get(1, {}) as Dictionary).get("triangle_count", 0))
 			var r2_t: int = int((rust_meshes.get(2, {}) as Dictionary).get("triangle_count", 0))
@@ -2128,94 +2907,246 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
 			var excess: int = rust_total_tris - target_tris
 
 			# Pass 1 fast path: absorb modest overflow purely on mid-foothill Ring 2 so Ring 1 (near
-			# headlands) and Ring 3 (primary alpine ridges & peaks) BOTH remain at exact 1.85 px!
+			# headlands) and Ring 3 (primary alpine ridges & peaks) BOTH remain at exact 1.85 px (H2/H3 parity).
 			if pass_iter == 1 and bool(rust_ok[2]) and r2_t > 0 and (r2_t - excess) >= maxi(18000, int(floor(float(r2_t) * 0.62))):
 				var desired_r2: int = r2_t - excess
+				ring_req_budgets[2] = desired_r2
 				var ratio_r2: float = float(r2_t) / maxf(float(desired_r2), 1.0)
 				var cur_e2: float = float(rust_errs[2])
-				var new_e2: float = clampf(cur_e2 * pow(ratio_r2, 1.0 / 0.72), cur_e2 * 1.06, 8.0)
+				var new_e2: float = clampf(cur_e2 * pow(ratio_r2, 1.0 / 0.72), cur_e2 * 1.06, 12.0)
 				var spec2: Dictionary = V5_RING_SPECS[1]
-				var md2: Dictionary = _try_build_rust_relief_horizon(spec2, camera_pos, float(spec2["inner_m"]), new_e2)
+				var md2: Dictionary = _try_build_rust_relief_horizon(
+					spec2, camera_pos, float(spec2["inner_m"]), new_e2, float(rust_sh[2]), float(rust_fov[2])
+				)
 				if bool(md2.get("ok", false)):
 					rust_errs[2] = new_e2
 					rust_meshes[2] = md2
+					ring_degraded[2] = true
 					rust_total_tris = r1_t + int(md2.get("triangle_count", 0)) + r3_t
+					if rust_total_tris <= _v5_max_total_triangles:
+						break
 					continue
 
-			# Alpine-priority dynamic budget allocation: Ring 3 (56%) > Ring 2 (27%) > Ring 1 (17%),
-			# redistributing any unused Ring 1 headroom directly into Ring 3 & Ring 2.
-			var cap_1: int = maxi(2000, int(floor(float(target_tris) * 0.17)))
-			var cap_2: int = maxi(2000, int(floor(float(target_tris) * 0.27)))
-			var cap_3: int = maxi(2000, target_tris - cap_1 - cap_2)
-			if bool(rust_ok[1]) and r1_t < cap_1:
-				var surplus_1: int = cap_1 - r1_t
-				var give_r3: int = mini(surplus_1, maxi(0, r3_t - cap_3))
-				cap_3 += give_r3
-				cap_2 += (surplus_1 - give_r3)
-				cap_1 = r1_t
-			var ring_caps: Dictionary = {1: cap_1, 2: cap_2, 3: cap_3}
+			# Check if any ring still has coarsening headroom.
+			if bool(rust_saturated[3]) and bool(rust_saturated[2]) and bool(rust_saturated[1]):
+				break
 
-			var new_total: int = 0
-			for spec: Dictionary in V5_RING_SPECS:
-				var ridx: int = int(spec["ring_index"])
-				if not bool(rust_ok[ridx]):
+			# Compute outer-first reduction targets: Ring 3 (outermost) -> Ring 2 -> Ring 1.
+			# Protects near caldera/volcano silhouette while shedding distant non-feature triangles first,
+			# and rolls any saturated ring's unabsorbed excess cleanly to remaining unsaturated rings!
+			var cur_by_ring: Dictionary = {1: r1_t, 2: r2_t, 3: r3_t}
+			var desired_by_ring: Dictionary = {1: r1_t, 2: r2_t, 3: r3_t}
+			var floors_by_ring: Dictionary = {
+				3: maxi(8000, int(floor(float(target_tris) * 0.24))),
+				2: maxi(6000, int(floor(float(target_tris) * 0.16))),
+				1: maxi(10000, int(floor(float(target_tris) * 0.24))),
+			}
+			var rem_excess: int = excess
+			# Stage 1: Shed excess down to soft per-ring floors strictly outer-first [3, 2, 1].
+			for ridx_o: int in [3, 2, 1]:
+				if rem_excess <= 0:
+					break
+				if bool(rust_saturated[ridx_o]):
 					continue
-				var cur_t: int = int((rust_meshes[ridx] as Dictionary).get("triangle_count", 0))
-				var desired_t: int = int(ring_caps[ridx])
-				if cur_t <= desired_t:
-					new_total += cur_t
+				var avail: int = maxi(0, int(cur_by_ring[ridx_o]) - int(floors_by_ring[ridx_o]))
+				if avail <= 0:
 					continue
-				var ratio: float = float(cur_t) / maxf(float(desired_t), 1.0)
-				var cur_e: float = float(rust_errs[ridx])
-				var new_e: float = clampf(cur_e * pow(ratio, 1.0 / 0.74), cur_e * 1.08, 12.0)
-				var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
-				var md_new: Dictionary = _try_build_rust_relief_horizon(spec, camera_pos, eff_inner, new_e)
-				if bool(md_new.get("ok", false)):
-					rust_errs[ridx] = new_e
-					rust_meshes[ridx] = md_new
-					new_total += int(md_new.get("triangle_count", 0))
+				var take: int = mini(rem_excess, avail)
+				desired_by_ring[ridx_o] = int(cur_by_ring[ridx_o]) - take
+				rem_excess -= take
+			# Stage 2: If excess still remains, push further outer-first [3, 2, 1] down to hard floor 2500.
+			if rem_excess > 0:
+				for ridx_o2: int in [3, 2, 1]:
+					if rem_excess <= 0:
+						break
+					if bool(rust_saturated[ridx_o2]):
+						continue
+					var cur_des: int = int(desired_by_ring[ridx_o2])
+					var avail2: int = maxi(0, cur_des - 2500)
+					if avail2 <= 0:
+						continue
+					var take2: int = mini(rem_excess, avail2)
+					desired_by_ring[ridx_o2] = cur_des - take2
+					rem_excess -= take2
+
+			var any_reduced: bool = false
+			for ridx_u: int in [3, 2, 1]:
+				if rust_total_tris <= _v5_max_total_triangles:
+					break
+				if bool(rust_saturated[ridx_u]):
+					continue
+				var cur_t: int = int(cur_by_ring[ridx_u])
+				var des_t: int = int(desired_by_ring[ridx_u])
+				if des_t >= cur_t:
+					continue
+				ring_req_budgets[ridx_u] = des_t
+				var spec_u: Dictionary = V5_RING_SPECS[ridx_u - 1]
+				var eff_inner_u: float = eff_r0 if ridx_u == 1 else float(spec_u["inner_m"])
+				var cur_e: float = float(rust_errs[ridx_u])
+				var cur_sh: float = float(rust_sh[ridx_u])
+				var cur_fov: float = float(rust_fov[ridx_u])
+				var next_e: float = cur_e
+				var next_sh: float = cur_sh
+				var next_fov: float = cur_fov
+
+				if cur_e < 11.99:
+					var ratio: float = float(cur_t) / maxf(float(des_t), 1.0)
+					next_e = clampf(cur_e * pow(ratio, 1.0 / 0.72), cur_e * 1.15, 12.0)
+				elif cur_sh > 360.5:
+					# Secondary outer-first non-feature coarsening once error_threshold_px reaches 12 px
+					# (Rust still preserves high peaks >= 490m, landform footprints, and coastlines).
+					next_sh = maxf(360.0, cur_sh * 0.62)
+				elif cur_fov < 119.5:
+					next_fov = minf(120.0, cur_fov + 24.0)
 				else:
-					new_total += cur_t
-			rust_total_tris = new_total
+					rust_saturated[ridx_u] = true
+					continue
+
+				var md_new: Dictionary = _try_build_rust_relief_horizon(
+					spec_u, camera_pos, eff_inner_u, next_e, next_sh, next_fov
+				)
+				if bool(md_new.get("ok", false)):
+					var new_t: int = int(md_new.get("triangle_count", cur_t))
+					rust_errs[ridx_u] = next_e
+					rust_sh[ridx_u] = next_sh
+					rust_fov[ridx_u] = next_fov
+					if new_t < cur_t:
+						rust_meshes[ridx_u] = md_new
+						ring_degraded[ridx_u] = true
+						rust_total_tris = rust_total_tris - cur_t + new_t
+						cur_by_ring[ridx_u] = new_t
+						any_reduced = true
+					elif next_e >= 11.99 and next_sh <= 360.5 and next_fov >= 119.5:
+						rust_saturated[ridx_u] = true
+				else:
+					rust_saturated[ridx_u] = true
+			if not any_reduced and bool(rust_saturated[3]) and bool(rust_saturated[2]) and bool(rust_saturated[1]):
+				break
 		_v5_last_budget_passes = pass_iter
 
-	# Phase 1B: Build ALL 3 new ring subtrees strictly OFF-TREE
+	# Phase 1B: Build/collect ALL 3 ring payloads strictly OFF-TREE with per-ring structured telemetry.
 	var staged_rings: Dictionary = {}
 	var staged_total_tris: int = 0
 	var used_rust_any: bool = false
 	var remaining_budget: int = _v5_max_total_triangles
+	var first_failure: String = ""
+
+	# Compute exact per-ring triangle allocations when all 3 Rust rings already converged within budget.
+	var rust_converged_ok: bool = (
+		bool(rust_ok[1])
+		and bool(rust_ok[2])
+		and bool(rust_ok[3])
+		and rust_total_tris > 0
+		and rust_total_tris <= _v5_max_total_triangles
+	)
 
 	for spec_i: int in range(V5_RING_SPECS.size()):
 		var spec: Dictionary = V5_RING_SPECS[spec_i]
 		var ridx: int = int(spec["ring_index"])
 		var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
+		var reserve_later: int = (V5_RING_SPECS.size() - 1 - spec_i) * 2000
 		var ring_cap: int = mini(
 			int(floor(float(spec["max_tris"]) * budget_scale)),
 			maxi(2000, remaining_budget - (V5_RING_SPECS.size() - 1 - spec_i) * 4000)
 		)
 
 		if _async_worker and _is_cancelled():
-			return {}
+			var cancel_r: String = "async_cancelled"
+			ring_telemetry[ridx] = _make_ring_telemetry(ridx, int(ring_req_budgets[ridx]), 0, cancel_r, attempt_gen, camera_pos)
+			return {
+				"ok": false,
+				"rings": {},
+				"ring_telemetry": ring_telemetry,
+				"failure_reason": cancel_r,
+				"generation": attempt_gen,
+			}
+
 		var mesh_data: Dictionary = {}
+		var ring_source: String = "none"
+		var used_budget: int = int(ring_req_budgets[ridx])
 		if bool(rust_ok[ridx]) and rust_meshes.has(ridx):
 			var cand: Dictionary = rust_meshes[ridx] as Dictionary
 			var cand_tris: int = int(cand.get("triangle_count", 0))
-			var reserve_later: int = (V5_RING_SPECS.size() - 1 - spec_i) * 2000
-			if cand_tris > 0 and cand_tris <= maxi(2000, remaining_budget - reserve_later):
+			var budget_limit_r: int = cand_tris if rust_converged_ok else maxi(2000, remaining_budget - reserve_later)
+			if cand_tris > 0 and cand_tris <= budget_limit_r:
 				mesh_data = cand
 				used_rust_any = true
+				ring_source = "rust"
+				used_budget = maxi(used_budget, cand_tris) if rust_converged_ok else budget_limit_r
 				_v5_last_rust_rings_used.append(ridx)
+			else:
+				ring_failure_reasons[ridx] = "ring_triangle_budget_exceeded:%d>%d" % [cand_tris, budget_limit_r]
+
 		if not bool(mesh_data.get("ok", false)):
 			if _r6_landforms_enabled:
-				return {}
-			mesh_data = _build_v5_ring_quadtree(spec, camera_pos, eff_inner, ring_cap)
+				var f_r6: String = str(ring_failure_reasons[ridx])
+				if f_r6.is_empty():
+					f_r6 = "rust_r6_ring_%d_unavailable" % ridx
+				if first_failure.is_empty():
+					first_failure = f_r6
+				var ret_t: int = int((rust_meshes.get(ridx, {}) as Dictionary).get("triangle_count", 0))
+				ring_telemetry[ridx] = _make_ring_telemetry(ridx, used_budget, ret_t, f_r6, attempt_gen, camera_pos, Vector2.ZERO, float(rust_errs[ridx]), bool(ring_degraded[ridx]), "rust")
+				continue
+			# GDScript quadtree fallback with outer-ring non-feature degradation if budget is tight.
+			var nf_scale_gd: float = 1.0
+			if budget_scale < 0.85:
+				nf_scale_gd = 2.6 if ridx == 3 else (1.8 if ridx == 2 else 1.2)
+				ring_degraded[ridx] = true
+			used_budget = ring_cap
+			mesh_data = _build_v5_ring_quadtree(spec, camera_pos, eff_inner, ring_cap, nf_scale_gd)
+			ring_source = "gdscript_quadtree"
+
+		if not bool(mesh_data.get("ok", false)) or int(mesh_data.get("triangle_count", 0)) <= 0:
+			var f_empty: String = str(mesh_data.get("failure_reason", "empty_ring_%d" % ridx))
+			if first_failure.is_empty():
+				first_failure = f_empty
+			ring_telemetry[ridx] = _make_ring_telemetry(ridx, used_budget, 0, f_empty, attempt_gen, camera_pos, Vector2.ZERO, float(rust_errs[ridx]), bool(ring_degraded[ridx]), ring_source)
+			continue
 
 		_prepare_surface_arrays(mesh_data, ridx)
 		mesh_data["effective_inner"] = eff_inner
 		var rtris: int = int(mesh_data.get("triangle_count", 0))
+		if rtris <= 0:
+			var f_post: String = "empty_ring_after_surface_prep_%d" % ridx
+			if first_failure.is_empty():
+				first_failure = f_post
+			ring_telemetry[ridx] = _make_ring_telemetry(ridx, used_budget, 0, f_post, attempt_gen, camera_pos, Vector2.ZERO, float(rust_errs[ridx]), bool(ring_degraded[ridx]), ring_source)
+			continue
+
+		var is_ws: bool = bool(mesh_data.get("world_space", false))
+		var snap_x: float = float(mesh_data.get("ring_center_x", camera_pos.x)) if is_ws else float(mesh_data.get("snapped_anchor_x", camera_pos.x))
+		var snap_z: float = float(mesh_data.get("ring_center_z", camera_pos.z)) if is_ws else float(mesh_data.get("snapped_anchor_z", camera_pos.z))
 		staged_total_tris += rtris
 		remaining_budget = maxi(0, _v5_max_total_triangles - staged_total_tris)
 		staged_rings[ridx] = mesh_data
+		ring_telemetry[ridx] = _make_ring_telemetry(
+			ridx,
+			used_budget,
+			rtris,
+			"",
+			attempt_gen,
+			camera_pos,
+			Vector2(snap_x, snap_z),
+			float(rust_errs[ridx]),
+			bool(ring_degraded[ridx]),
+			ring_source
+		)
+
+	if not first_failure.is_empty() or staged_rings.size() != V5_RING_SPECS.size() or staged_total_tris <= 0 or staged_total_tris > _v5_max_total_triangles:
+		if first_failure.is_empty():
+			if staged_rings.size() != V5_RING_SPECS.size():
+				first_failure = "incomplete_ring_set:%d/3" % staged_rings.size()
+			elif staged_total_tris <= 0:
+				first_failure = "empty_horizon_ring_set"
+			else:
+				first_failure = "total_triangle_budget_exceeded:%d>%d" % [staged_total_tris, _v5_max_total_triangles]
+		return {
+			"ok": false,
+			"rings": {},
+			"ring_telemetry": ring_telemetry,
+			"failure_reason": first_failure,
+			"generation": attempt_gen,
+		}
 
 	_v5_rust_horizon_used = used_rust_any
 
@@ -2227,10 +3158,49 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
 	var fb_tot: int = int(_last_forest_belt_stats.get("total_cluster_instances", 0))
 	_last_forest_belt_stats["mean_canopy_height_m"] = (float(_last_forest_belt_stats.get("canopy_height_sum_m", 0.0)) / float(fb_tot)) if fb_tot > 0 else 0.0
 
-	return staged_rings
+	return {
+		"ok": true,
+		"rings": staged_rings,
+		"ring_telemetry": ring_telemetry,
+		"failure_reason": "",
+		"generation": attempt_gen,
+	}
 
 
-func _mount_ring_arrays(staged_rings: Dictionary, camera_pos: Vector3, t0: int) -> Dictionary:
+func _mount_ring_arrays(
+	staged_rings: Dictionary,
+	camera_pos: Vector3,
+	eff_r0: float,
+	attempt_gen: int,
+	attempt_telem: Dictionary,
+	t0: int
+) -> Dictionary:
+	# Final atomic gate BEFORE touching `_rings` or `_horizon_root`: ALL 3 staged rings must be valid!
+	var check_tris: int = 0
+	for ridx_v: int in [1, 2, 3]:
+		if not staged_rings.has(ridx_v):
+			_free_staged_rings(staged_rings)
+			_last_commit_ready = false
+			_last_failure_reason = "missing_staged_ring_%d" % ridx_v
+			_last_attempt_telemetry = attempt_telem.duplicate(true)
+			return _build_atomic_failure_result(attempt_gen, camera_pos, _last_failure_reason, attempt_telem)
+		var srec: Dictionary = staged_rings[ridx_v] as Dictionary
+		var verr: String = _validate_staged_ring_record(srec, ridx_v)
+		if not verr.is_empty():
+			_free_staged_rings(staged_rings)
+			_last_commit_ready = false
+			_last_failure_reason = verr
+			_last_attempt_telemetry = attempt_telem.duplicate(true)
+			return _build_atomic_failure_result(attempt_gen, camera_pos, verr, attempt_telem)
+		check_tris += int(srec.get("triangle_count", 0))
+	if check_tris <= 0 or check_tris > _v5_max_total_triangles:
+		var berr: String = "empty_horizon_ring_set" if check_tris <= 0 else "total_triangle_budget_exceeded"
+		_free_staged_rings(staged_rings)
+		_last_commit_ready = false
+		_last_failure_reason = berr
+		_last_attempt_telemetry = attempt_telem.duplicate(true)
+		return _build_atomic_failure_result(attempt_gen, camera_pos, berr, attempt_telem)
+
 	flush_near_tile_residency()
 	# Phase 2: Atomic swap! Mount ALL new rings BEFORE removing old rings -> 0 blank-frame flashes.
 	var old_nodes: Array[Node] = []
@@ -2261,12 +3231,29 @@ func _mount_ring_arrays(staged_rings: Dictionary, camera_pos: Vector3, t0: int) 
 				old_n.get_parent().remove_child(old_n)
 			old_n.free()
 
+	_last_camera_pos = camera_pos
+	_last_ring0_outer_m = eff_r0
+	_committed_anchor = camera_pos
+	_has_committed_rings = true
+	_committed_generation = attempt_gen
+	_last_commit_ready = true
+	_last_failure_reason = ""
+	_ring_telemetry = attempt_telem.duplicate(true)
+	_last_attempt_telemetry = attempt_telem.duplicate(true)
+
 	_v5_swap_count += 1
 	_total_rebuilds += 3
 	var build_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 
 	var stats: Dictionary = get_ring_stats()
-	stats["ok"] = _rings.size() == 3 and int(stats["total_triangles"]) > 0 and int(stats["total_triangles"]) <= _v5_max_total_triangles
+	var final_ok: bool = (
+		bool(stats.get("ready", false))
+		and _rings.size() == 3
+		and int(stats["total_triangles"]) > 0
+		and int(stats["total_triangles"]) <= _v5_max_total_triangles
+	)
+	stats["ok"] = final_ok
+	stats["ready"] = final_ok
 	stats["mode"] = "relief_v5"
 	stats["rebuilt_rings"] = [1, 2, 3]
 	stats["camera_pos"] = camera_pos
@@ -3160,10 +4147,12 @@ func _try_build_rust_relief_horizon(
 	spec: Dictionary,
 	camera_pos: Vector3,
 	eff_inner_m: float,
-	error_threshold_px: float
+	error_threshold_px: float,
+	screen_h_override: float = -1.0,
+	fov_y_override: float = -1.0
 ) -> Dictionary:
 	if not _async_worker and not (is_instance_valid(_world_gen_node) and _world_gen_node.has_method("build_relief_horizon")):
-		return {"ok": false}
+		return {"ok": false, "failure_reason": "rust_horizon_method_unavailable"}
 
 	var ridx: int = int(spec["ring_index"])
 	var outer_m: float = float(spec["outer_m"])
@@ -3172,6 +4161,8 @@ func _try_build_rust_relief_horizon(
 	var overlap_m: float = float(spec["overlap_m"])
 	var apply_cutout: bool = bool(spec.get("apply_city_cutout", false))
 	var eff_err_px: float = clampf(error_threshold_px, 0.4, 12.0)
+	var eff_screen_h: float = _v5_screen_height_px if screen_h_override <= 0.0 else clampf(screen_h_override, 360.0, 4320.0)
+	var eff_fov_y: float = _v5_fov_y_deg if fov_y_override <= 0.0 else clampf(fov_y_override, 25.0, 120.0)
 
 	# Inspect exact GDExtension signature dynamically so Rust WP-050-M bindings match seamlessly
 	var arg_count: int = 3 if _async_worker else -1
@@ -3190,8 +4181,8 @@ func _try_build_rust_relief_horizon(
 			"inner_radius_m": eff_inner_m,
 			"outer_radius_m": outer_m,
 			"inner_overlap_m": overlap_m,
-			"fov_y_deg": _v5_fov_y_deg,
-			"screen_height_px": _v5_screen_height_px,
+			"fov_y_deg": eff_fov_y,
+			"screen_height_px": eff_screen_h,
 			"error_threshold_px": eff_err_px,
 			"include_skirts": true,
 			"trim_city_sightline": (ridx == 1),
@@ -3215,8 +4206,8 @@ func _try_build_rust_relief_horizon(
 			"base_step_m": base_step,
 			"min_step_m": min_step,
 			"overlap_m": overlap_m,
-			"fov_y_deg": _v5_fov_y_deg,
-			"screen_height_px": _v5_screen_height_px,
+			"fov_y_deg": eff_fov_y,
+			"screen_height_px": eff_screen_h,
 			"error_threshold_px": eff_err_px,
 			"include_skirts": true,
 			"trim_city_sightline": (ridx == 1),
@@ -3240,15 +4231,16 @@ func _try_build_rust_relief_horizon(
 			overlap_m
 		)
 	else:
-		return {"ok": false}
+		return {"ok": false, "failure_reason": "rust_horizon_signature_mismatch"}
 
 	if not (res_v is Dictionary):
-		return {"ok": false}
+		return {"ok": false, "failure_reason": "rust_horizon_non_dict_reply"}
 	var res: Dictionary = res_v as Dictionary
 	var positions: PackedVector3Array = res.get("positions", PackedVector3Array()) as PackedVector3Array
 	var indices: PackedInt32Array = res.get("indices", PackedInt32Array()) as PackedInt32Array
 	if not bool(res.get("ok", false)) or positions.is_empty() or indices.is_empty():
-		return {"ok": false}
+		var rust_err: String = str(res.get("error", ""))
+		return {"ok": false, "failure_reason": rust_err if not rust_err.is_empty() else "rust_horizon_empty_packet"}
 
 	var is_world_space: bool = bool(res.get("world_space", false))
 	var ax: float = float(res.get("anchor_x", 0.0)) if is_world_space else float(res.get("snapped_anchor_x", camera_pos.x))
@@ -3305,7 +4297,7 @@ func _try_build_rust_relief_horizon(
 
 	var tri_count: int = indices.size() / 3
 	if tri_count <= 0:
-		return {"ok": false}
+		return {"ok": false, "failure_reason": "rust_horizon_post_trim_empty"}
 
 	# Enforce sightline corridor ceiling & outer Capital terrace rim clearance on Rust vertices,
 	# and unpack Rust `custom1.a` slope-aware high-altitude snow weight (y >= 230 m) into `COLOR.a`.
@@ -3346,7 +4338,8 @@ func _build_v5_ring_quadtree(
 	spec: Dictionary,
 	camera_pos: Vector3,
 	eff_inner_m: float,
-	ring_tri_cap: int
+	ring_tri_cap: int,
+	non_feature_error_scale: float = 1.0
 ) -> Dictionary:
 	var ridx: int = int(spec["ring_index"])
 	var outer_m: float = float(spec["outer_m"])
@@ -3415,7 +4408,7 @@ func _build_v5_ring_quadtree(
 			var gz: int = rz * root_span_units
 			var err: float = _eval_v5_cell_screen_error(
 				ax, az, gx, gz, 0, root_step, min_step, hole_r, outer_m, apply_cutout,
-				camera_pos, proj_factor, base_level, h_cache, lith_cache
+				camera_pos, proj_factor, base_level, h_cache, lith_cache, non_feature_error_scale
 			)
 			var cid: int = c_gx.size()
 			c_gx.append(gx)
@@ -3474,7 +4467,7 @@ func _build_v5_ring_quadtree(
 				if child_lvl < max_level:
 					cerr = _eval_v5_cell_screen_error(
 						ax, az, cgx, cgz, child_lvl, child_step, min_step, hole_r, outer_m, apply_cutout,
-						camera_pos, proj_factor, base_level, h_cache, lith_cache
+						camera_pos, proj_factor, base_level, h_cache, lith_cache, non_feature_error_scale
 					)
 				var child_id: int = c_gx.size()
 				c_gx.append(cgx)
@@ -3980,7 +4973,8 @@ func _eval_v5_cell_screen_error(
 	proj_factor: float,
 	base_level: int,
 	h_cache: Dictionary,
-	lith_cache: Dictionary
+	lith_cache: Dictionary,
+	non_feature_error_scale: float = 1.0
 ) -> float:
 	var unit: int = int(round(cell_step / min_step))
 	var half_u: int = maxi(1, unit >> 1)
@@ -4096,8 +5090,11 @@ func _eval_v5_cell_screen_error(
 			if cell_step > maxf(float(fm["diameter_m"]) / 14.0, min_step):
 				force_floor_px = maxf(force_floor_px, 10.0 - float(lvl) * 1.2)
 
-	# Exact Astra Section 6.1 screen-projection error weighted by curvature & landform importance
-	var e_px: float = ((dh_eff * proj_factor) / dist) * feature_weight
+	# Exact Astra Section 6.1 screen-projection error weighted by curvature & landform importance.
+	# Under tight budgets (`non_feature_error_scale > 1.0`), non-feature cells shed priority FIRST
+	# while protected caldera rims, cliffs, shorelines, and high ridges retain full priority.
+	var nf_div: float = maxf(non_feature_error_scale, 1.0) if (feature_weight <= 1.05 and force_floor_px <= 0.0) else 1.0
+	var e_px: float = (((dh_eff * proj_factor) / dist) * feature_weight) / nf_div
 	if force_floor_px > 0.0:
 		e_px = maxf(e_px, force_floor_px)
 

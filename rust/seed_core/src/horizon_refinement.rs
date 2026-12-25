@@ -8,6 +8,7 @@
 //! All terrain elevations are sampled strictly from the caller-provided authoritative
 //! world geological field (zero decorative fake mountains).
 
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet, VecDeque};
 
@@ -831,6 +832,421 @@ impl PartialOrd for HeapCandidate {
     }
 }
 
+/// Default anchor drift tolerance (meters) before committed rings are considered stale
+/// relative to a requested camera anchor (matches Ring 1 recenter stride).
+pub const DEFAULT_ANCHOR_STALE_TOLERANCE_M: f64 = 64.0;
+
+/// Per-ring structured telemetry captured for every horizon build attempt (success or failure).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HorizonRingTelemetry {
+    pub ring_index: u8,
+    pub requested_budget: usize,
+    pub returned_triangles: usize,
+    pub failure_reason: String,
+    pub generation: u64,
+    pub anchor: [f64; 3],
+    pub snapped_anchor_xz: [f64; 2],
+    pub non_feature_degrade_scale: f64,
+    pub caldera_inner_rim_leaves: usize,
+    pub caldera_outer_rim_leaves: usize,
+    pub ridge_crest_leaves: usize,
+    pub degraded: bool,
+}
+
+impl HorizonRingTelemetry {
+    pub fn failed(
+        ring_index: u8,
+        requested_budget: usize,
+        failure_reason: impl Into<String>,
+        generation: u64,
+        anchor: [f64; 3],
+    ) -> Self {
+        Self {
+            ring_index,
+            requested_budget,
+            returned_triangles: 0,
+            failure_reason: failure_reason.into(),
+            generation,
+            anchor,
+            snapped_anchor_xz: [0.0, 0.0],
+            non_feature_degrade_scale: 1.0,
+            caldera_inner_rim_leaves: 0,
+            caldera_outer_rim_leaves: 0,
+            ridge_crest_leaves: 0,
+            degraded: false,
+        }
+    }
+
+    pub fn from_mesh(
+        mesh: &HorizonRingMesh,
+        requested_budget: usize,
+        generation: u64,
+        anchor: [f64; 3],
+        non_feature_degrade_scale: f64,
+        ridge_crest_leaves: usize,
+    ) -> Self {
+        Self {
+            ring_index: mesh.ring_index,
+            requested_budget,
+            returned_triangles: mesh.total_triangle_count,
+            failure_reason: String::new(),
+            generation,
+            anchor,
+            snapped_anchor_xz: mesh.anchor_xz,
+            non_feature_degrade_scale,
+            caldera_inner_rim_leaves: mesh.caldera_inner_rim_leaves,
+            caldera_outer_rim_leaves: mesh.caldera_outer_rim_leaves,
+            ridge_crest_leaves,
+            degraded: non_feature_degrade_scale > 1.001,
+        }
+    }
+}
+
+/// Complete, validated 3-ring horizon bundle produced atomically within budget.
+#[derive(Debug, Clone)]
+pub struct HorizonThreeRingBundle {
+    pub rings: [HorizonRingMesh; 3],
+    pub ring_telemetry: [HorizonRingTelemetry; 3],
+    pub total_triangles: usize,
+    pub max_total_triangles: usize,
+    pub generation: u64,
+    pub anchor: [f64; 3],
+    pub degradation_passes: u32,
+    pub outer_first_degraded_rings: Vec<u8>,
+}
+
+/// Structured failure report returned when any ring fails or total budget cannot be satisfied.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HorizonBuildFailure {
+    pub failure_reason: String,
+    pub failed_rings: Vec<u8>,
+    pub ring_telemetry: [HorizonRingTelemetry; 3],
+    pub generation: u64,
+    pub anchor: [f64; 3],
+}
+
+/// Result of attempting an atomic 3-ring horizon commit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtomicCommitOutcome {
+    pub ok: bool,
+    pub ready: bool,
+    pub failure_reason: String,
+    pub generation: u64,
+    pub committed_generation: u64,
+    pub requested_anchor: [f64; 3],
+    pub committed_anchor: Option<[f64; 3]>,
+    pub anchor_matches_requested: bool,
+    pub retained_previous_rings: bool,
+    pub total_triangles: usize,
+    pub ring_count: usize,
+    pub ring_telemetry: [HorizonRingTelemetry; 3],
+}
+
+/// Atomic 3-ring horizon commit state machine.
+///
+/// Guarantees:
+/// - Live rings swap ONLY when all 3 rings build cleanly and satisfy `1..=max_total_triangles`.
+/// - On any ring failure, the previous valid 3-ring set is retained unchanged, `ready` is set to
+///   `false` with a non-empty `failure_reason`, and `committed_anchor` is NEVER overwritten with
+///   the failed request's anchor.
+/// - An empty ring set can NEVER report `ready == true`.
+/// - Stale-anchor rings can NEVER pass as ready for a new anchor beyond `anchor_tolerance_m`.
+#[derive(Debug, Clone)]
+pub struct AtomicHorizonCommitState {
+    live: Option<HorizonThreeRingBundle>,
+    ready: bool,
+    last_failure_reason: String,
+    generation: u64,
+    committed_generation: u64,
+    requested_anchor: Option<[f64; 3]>,
+    committed_anchor: Option<[f64; 3]>,
+    anchor_tolerance_m: f64,
+    last_ring_telemetry: [HorizonRingTelemetry; 3],
+}
+
+impl AtomicHorizonCommitState {
+    pub fn new(anchor_tolerance_m: f64) -> Self {
+        let tol = if anchor_tolerance_m.is_finite() && anchor_tolerance_m > 0.0 {
+            anchor_tolerance_m
+        } else {
+            DEFAULT_ANCHOR_STALE_TOLERANCE_M
+        };
+        let empty_anchor = [0.0, 0.0, 0.0];
+        Self {
+            live: None,
+            ready: false,
+            last_failure_reason: "not_built".to_owned(),
+            generation: 0,
+            committed_generation: 0,
+            requested_anchor: None,
+            committed_anchor: None,
+            anchor_tolerance_m: tol,
+            last_ring_telemetry: [
+                HorizonRingTelemetry::failed(1, 0, "not_built", 0, empty_anchor),
+                HorizonRingTelemetry::failed(2, 0, "not_built", 0, empty_anchor),
+                HorizonRingTelemetry::failed(3, 0, "not_built", 0, empty_anchor),
+            ],
+        }
+    }
+
+    #[inline]
+    pub fn live_bundle(&self) -> Option<&HorizonThreeRingBundle> {
+        self.live.as_ref()
+    }
+
+    #[inline]
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    #[inline]
+    pub fn committed_generation(&self) -> u64 {
+        self.committed_generation
+    }
+
+    #[inline]
+    pub fn committed_anchor(&self) -> Option<[f64; 3]> {
+        self.committed_anchor
+    }
+
+    #[inline]
+    pub fn last_failure_reason(&self) -> &str {
+        &self.last_failure_reason
+    }
+
+    #[inline]
+    pub fn last_ring_telemetry(&self) -> &[HorizonRingTelemetry; 3] {
+        &self.last_ring_telemetry
+    }
+
+    /// Returns `true` ONLY if a valid non-empty 3-ring bundle is live, the last commit succeeded,
+    /// and the committed anchor matches the latest requested anchor within `anchor_tolerance_m`.
+    pub fn is_ready(&self) -> bool {
+        let Some(req) = self.requested_anchor else {
+            return false;
+        };
+        self.is_ready_for_anchor(req)
+    }
+
+    /// Strictly checks readiness against an explicit camera `anchor`.
+    /// Never allows an empty ring set or stale-anchor rings to report `ready == true`.
+    pub fn is_ready_for_anchor(&self, anchor: [f64; 3]) -> bool {
+        if !self.ready || !self.last_failure_reason.is_empty() {
+            return false;
+        }
+        if !anchor.iter().all(|v| v.is_finite()) {
+            return false;
+        }
+        let Some(bundle) = self.live.as_ref() else {
+            return false;
+        };
+        let Some(committed) = self.committed_anchor else {
+            return false;
+        };
+        if bundle.total_triangles == 0 || bundle.total_triangles > bundle.max_total_triangles {
+            return false;
+        }
+        if bundle.rings.iter().any(|r| {
+            r.total_triangle_count == 0
+                || r.positions.len() < 3
+                || r.indices.len() < 3
+                || r.leaves.is_empty()
+        }) {
+            return false;
+        }
+        let drift_xz = (anchor[0] - committed[0])
+            .abs()
+            .max((anchor[2] - committed[2]).abs());
+        drift_xz < self.anchor_tolerance_m
+    }
+
+    /// Build and atomically commit a 3-ring horizon bundle for `ctx.camera_pos`.
+    pub fn commit_attempt<F>(
+        &mut self,
+        specs: &[HorizonRingSpec; 3],
+        ctx: &RefinementContext,
+        landforms: &[LandformDescriptor],
+        max_total_triangles: usize,
+        authoritative_height: &F,
+    ) -> AtomicCommitOutcome
+    where
+        F: Fn(f64, f64) -> f64,
+    {
+        self.generation += 1;
+        let gen = self.generation;
+        let res = build_three_ring_horizon_budgeted(
+            specs,
+            ctx,
+            landforms,
+            max_total_triangles,
+            gen,
+            authoritative_height,
+        );
+        self.apply_commit_result(ctx.camera_pos, gen, res)
+    }
+
+    /// Apply a pre-built (or failure-injected) 3-ring result atomically.
+    pub fn commit_bundle_result(
+        &mut self,
+        requested_anchor: [f64; 3],
+        result: Result<HorizonThreeRingBundle, HorizonBuildFailure>,
+    ) -> AtomicCommitOutcome {
+        self.generation += 1;
+        let gen = self.generation;
+        self.apply_commit_result(requested_anchor, gen, result)
+    }
+
+    fn apply_commit_result(
+        &mut self,
+        requested_anchor: [f64; 3],
+        gen: u64,
+        result: Result<HorizonThreeRingBundle, HorizonBuildFailure>,
+    ) -> AtomicCommitOutcome {
+        self.requested_anchor = Some(requested_anchor);
+        match result {
+            Ok(mut bundle) => {
+                // Final atomic validation gate: never swap in an empty, non-finite, or over-budget set.
+                let mut invalid_reason = String::new();
+                let mut failed_idx: Option<usize> = None;
+                let sum_tris: usize = bundle.rings.iter().map(|r| r.total_triangle_count).sum();
+                if !requested_anchor.iter().all(|v| v.is_finite()) {
+                    invalid_reason = "non_finite_anchor".to_owned();
+                } else if sum_tris == 0 {
+                    invalid_reason = "empty_horizon_ring_set".to_owned();
+                } else if sum_tris > bundle.max_total_triangles
+                    || bundle.max_total_triangles > MAX_HORIZON_TRIANGLES
+                {
+                    invalid_reason = "total_triangle_budget_exceeded".to_owned();
+                } else {
+                    for (idx, ring) in bundle.rings.iter().enumerate() {
+                        if ring.total_triangle_count == 0
+                            || ring.positions.len() < 3
+                            || ring.indices.len() < 3
+                            || ring.leaves.is_empty()
+                        {
+                            invalid_reason = format!("empty_ring_{}", ring.ring_index);
+                            failed_idx = Some(idx);
+                            break;
+                        }
+                        if ring
+                            .positions
+                            .iter()
+                            .any(|p| !(p[0].is_finite() && p[1].is_finite() && p[2].is_finite()))
+                        {
+                            invalid_reason = format!("non_finite_vertex_ring_{}", ring.ring_index);
+                            failed_idx = Some(idx);
+                            break;
+                        }
+                    }
+                }
+
+                if !invalid_reason.is_empty() {
+                    let mut telem = bundle.ring_telemetry;
+                    if let Some(fi) = failed_idx {
+                        telem[fi].failure_reason = invalid_reason.clone();
+                        telem[fi].returned_triangles = 0;
+                    } else {
+                        for t in &mut telem {
+                            if t.failure_reason.is_empty() {
+                                t.failure_reason = invalid_reason.clone();
+                            }
+                        }
+                    }
+                    self.ready = false;
+                    self.last_failure_reason = invalid_reason.clone();
+                    self.last_ring_telemetry = telem.clone();
+                    return AtomicCommitOutcome {
+                        ok: false,
+                        ready: false,
+                        failure_reason: invalid_reason,
+                        generation: gen,
+                        committed_generation: self.committed_generation,
+                        requested_anchor,
+                        committed_anchor: self.committed_anchor,
+                        anchor_matches_requested: false,
+                        retained_previous_rings: self.live.is_some(),
+                        total_triangles: 0,
+                        ring_count: 0,
+                        ring_telemetry: telem,
+                    };
+                }
+
+                bundle.generation = gen;
+                bundle.total_triangles = sum_tris;
+                bundle.anchor = requested_anchor;
+                for t in &mut bundle.ring_telemetry {
+                    t.generation = gen;
+                    t.anchor = requested_anchor;
+                }
+                let telem = bundle.ring_telemetry.clone();
+                self.live = Some(bundle);
+                self.ready = true;
+                self.last_failure_reason.clear();
+                self.committed_generation = gen;
+                self.committed_anchor = Some(requested_anchor);
+                self.last_ring_telemetry = telem.clone();
+                AtomicCommitOutcome {
+                    ok: true,
+                    ready: true,
+                    failure_reason: String::new(),
+                    generation: gen,
+                    committed_generation: gen,
+                    requested_anchor,
+                    committed_anchor: Some(requested_anchor),
+                    anchor_matches_requested: true,
+                    retained_previous_rings: false,
+                    total_triangles: sum_tris,
+                    ring_count: 3,
+                    ring_telemetry: telem,
+                }
+            }
+            Err(mut fail) => {
+                if fail.failure_reason.is_empty() {
+                    fail.failure_reason = "horizon_ring_build_failed".to_owned();
+                }
+                for t in &mut fail.ring_telemetry {
+                    t.generation = gen;
+                    t.anchor = requested_anchor;
+                }
+                // Retain `self.live` and `self.committed_anchor` untouched!
+                self.ready = false;
+                self.last_failure_reason = fail.failure_reason.clone();
+                self.last_ring_telemetry = fail.ring_telemetry.clone();
+                AtomicCommitOutcome {
+                    ok: false,
+                    ready: false,
+                    failure_reason: fail.failure_reason,
+                    generation: gen,
+                    committed_generation: self.committed_generation,
+                    requested_anchor,
+                    committed_anchor: self.committed_anchor,
+                    anchor_matches_requested: false,
+                    retained_previous_rings: self.live.is_some(),
+                    total_triangles: 0,
+                    ring_count: 0,
+                    ring_telemetry: fail.ring_telemetry,
+                }
+            }
+        }
+    }
+}
+
+#[inline]
+fn is_protected_silhouette_feature(score: &CellRefinementScore) -> bool {
+    score.preserves_caldera_inner_rim
+        || score.preserves_caldera_outer_rim
+        || matches!(
+            score.primary_feature,
+            FeaturePriorityKind::VolcanicCalderaInnerRim
+                | FeaturePriorityKind::VolcanicCalderaOuterRim
+                | FeaturePriorityKind::VolcanicRimPlateau
+                | FeaturePriorityKind::AlpineRidgeCrest
+                | FeaturePriorityKind::SteepCliffCrest
+                | FeaturePriorityKind::ImpactRim
+                | FeaturePriorityKind::Shoreline
+        )
+}
+
 #[inline]
 fn cell_bounds_world(anchor_xz: [f64; 2], root_step_m: f64, k: QuadCellKey) -> [f64; 4] {
     let step = root_step_m / f64::from(1_u32 << k.depth);
@@ -859,17 +1275,111 @@ fn cell_in_annulus(bounds: [f64; 4], anchor_xz: [f64; 2], hole_r: f64, outer_m: 
     true
 }
 
-/// Build one feature-preserving, 2:1 balanced, crack-free horizon ring from an authoritative
-/// height sampler closure.
-pub fn build_feature_preserving_ring<F>(
+fn count_exact_mesh_triangles(leaves: &BTreeMap<QuadCellKey, CellRefinementScore>, max_depth: u8) -> (usize, usize) {
+    let mut surface_tris = 0usize;
+    let mut skirt_tris = 0usize;
+    for &k in leaves.keys() {
+        let has_finer = |edge: u8| -> bool {
+            if k.depth >= max_depth {
+                return false;
+            }
+            let d1 = k.depth + 1;
+            let x2 = k.ix * 2;
+            let z2 = k.iz * 2;
+            let pair = match edge {
+                0 => [
+                    QuadCellKey { depth: d1, ix: x2, iz: z2 - 1 },
+                    QuadCellKey { depth: d1, ix: x2 + 1, iz: z2 - 1 },
+                ],
+                1 => [
+                    QuadCellKey { depth: d1, ix: x2 + 2, iz: z2 },
+                    QuadCellKey { depth: d1, ix: x2 + 2, iz: z2 + 1 },
+                ],
+                2 => [
+                    QuadCellKey { depth: d1, ix: x2, iz: z2 + 2 },
+                    QuadCellKey { depth: d1, ix: x2 + 1, iz: z2 + 2 },
+                ],
+                _ => [
+                    QuadCellKey { depth: d1, ix: x2 - 1, iz: z2 },
+                    QuadCellKey { depth: d1, ix: x2 - 1, iz: z2 + 1 },
+                ],
+            };
+            leaves.contains_key(&pair[0]) || leaves.contains_key(&pair[1])
+        };
+        let has_same_or_coarser = |dx: i32, dz: i32| -> bool {
+            let nx = k.ix + dx;
+            let nz = k.iz + dz;
+            if leaves.contains_key(&QuadCellKey { depth: k.depth, ix: nx, iz: nz }) {
+                return true;
+            }
+            if k.depth > 0 {
+                let pk = QuadCellKey {
+                    depth: k.depth - 1,
+                    ix: nx.div_euclid(2),
+                    iz: nz.div_euclid(2),
+                };
+                if leaves.contains_key(&pk) {
+                    return true;
+                }
+            }
+            false
+        };
+
+        let fn_n = has_finer(0);
+        let fn_e = has_finer(1);
+        let fn_s = has_finer(2);
+        let fn_w = has_finer(3);
+        let fine_count = usize::from(fn_n) + usize::from(fn_e) + usize::from(fn_s) + usize::from(fn_w);
+        if fine_count == 0 {
+            surface_tris += 2;
+        } else {
+            surface_tris += 4 + fine_count;
+        }
+        if !fn_n && !has_same_or_coarser(0, -1) {
+            skirt_tris += 2;
+        }
+        if !fn_e && !has_same_or_coarser(1, 0) {
+            skirt_tris += 2;
+        }
+        if !fn_s && !has_same_or_coarser(0, 1) {
+            skirt_tris += 2;
+        }
+        if !fn_w && !has_same_or_coarser(-1, 0) {
+            skirt_tris += 2;
+        }
+    }
+    (surface_tris, skirt_tris)
+}
+
+fn build_feature_preserving_ring_internal<F>(
     spec: &HorizonRingSpec,
     ctx: &RefinementContext,
     landforms: &[LandformDescriptor],
     authoritative_height: &F,
-) -> HorizonRingMesh
+    non_feature_error_scale: f64,
+    max_triangles_cap: usize,
+) -> Result<(HorizonRingMesh, usize), String>
 where
     F: Fn(f64, f64) -> f64,
 {
+    if !ctx.camera_pos.iter().all(|v| v.is_finite()) {
+        return Err("non_finite_anchor".to_owned());
+    }
+    if !(spec.outer_m.is_finite()
+        && spec.inner_m.is_finite()
+        && spec.root_step_m.is_finite()
+        && spec.min_step_m.is_finite()
+        && spec.outer_m > spec.inner_m
+        && spec.root_step_m > 0.0
+        && spec.min_step_m > 0.0
+        && spec.root_step_m >= spec.min_step_m)
+    {
+        return Err("invalid_ring_spec".to_owned());
+    }
+    if max_triangles_cap == 0 {
+        return Err("zero_triangle_budget".to_owned());
+    }
+
     let max_depth = spec.max_depth();
     let base_depth = spec.base_depth();
     let hole_r = (spec.inner_m - spec.overlap_m).max(0.0);
@@ -887,15 +1397,27 @@ where
     // Memoized lattice height cache keyed by integer finest-step coordinates.
     let fine_step = spec.min_step_m;
     let mut elev_cache: HashMap<(i64, i64), f64> = HashMap::with_capacity(4096);
+    let saw_non_finite = Cell::new(false);
     let mut sample_grid = |gx: i64, gz: i64| -> f64 {
-        *elev_cache.entry((gx, gz)).or_insert_with(|| {
-            let wx = ax + (gx as f64) * fine_step;
-            let wz = az + (gz as f64) * fine_step;
-            authoritative_height(wx, wz)
-        })
+        if let Some(&h) = elev_cache.get(&(gx, gz)) {
+            return h;
+        }
+        let wx = ax + (gx as f64) * fine_step;
+        let wz = az + (gz as f64) * fine_step;
+        let h = authoritative_height(wx, wz);
+        if !h.is_finite() {
+            saw_non_finite.set(true);
+            elev_cache.insert((gx, gz), 0.0);
+            return 0.0;
+        }
+        elev_cache.insert((gx, gz), h);
+        h
     };
 
-    let eval_key = |k: QuadCellKey, sample_grid: &mut dyn FnMut(i64, i64) -> f64| -> CellRefinementScore {
+    let eval_key = |k: QuadCellKey,
+                    nf_scale: f64,
+                    sample_grid: &mut dyn FnMut(i64, i64) -> f64|
+     -> CellRefinementScore {
         let bounds = cell_bounds_world(anchor_xz, spec.root_step_m, k);
         let step = bounds[2] - bounds[0];
         let fine_span = 1_i64 << (max_depth - k.depth);
@@ -928,7 +1450,14 @@ where
         );
 
         // Enforce shared boundary edge-sampling resolution along ring inner & outer seam bands.
-        if k.depth < base_depth {
+        let seam_depth_target = if nf_scale <= 1.5 {
+            base_depth
+        } else if nf_scale <= 4.0 {
+            base_depth.min(2)
+        } else {
+            base_depth.min(1)
+        };
+        if k.depth < seam_depth_target {
             let lx0 = bounds[0] - ax;
             let lz0 = bounds[1] - az;
             let lx1 = bounds[2] - ax;
@@ -938,7 +1467,8 @@ where
             let straddles_inner = hole_r > 0.0 && min_cheb <= spec.inner_m && max_cheb >= hole_r;
             let straddles_outer = min_cheb <= spec.outer_m && max_cheb >= spec.outer_m - step;
             if straddles_inner || straddles_outer {
-                let seam_boost = (14.0 - f64::from(k.depth) * 1.5).max(ctx.error_threshold_px * 1.5);
+                let seam_boost =
+                    (14.0 - f64::from(k.depth) * 1.5).max(ctx.error_threshold_px * 1.5);
                 score.combined_priority = score.combined_priority.max(seam_boost);
                 score.force_refine = true;
             }
@@ -946,11 +1476,8 @@ where
         score
     };
 
-    // Reserve triangle headroom for 2:1 balance fans (~2.65 tris/leaf) and boundary skirts (~12%).
-    let max_leaves = ((spec.max_triangles as f64) * 0.86 / 2.85).floor().max(64.0) as usize;
-    let mut leaves: BTreeMap<QuadCellKey, CellRefinementScore> = BTreeMap::new();
-    let mut heap: BinaryHeap<HeapCandidate> = BinaryHeap::new();
-
+    // Build root annulus template once to verify minimum coarse triangle floor.
+    let mut root_keys: Vec<QuadCellKey> = Vec::new();
     for rz in -half_roots..half_roots {
         for rx in -half_roots..half_roots {
             let k = QuadCellKey {
@@ -959,83 +1486,178 @@ where
                 iz: rz,
             };
             let bounds = cell_bounds_world(anchor_xz, spec.root_step_m, k);
-            if !cell_in_annulus(bounds, anchor_xz, hole_r, spec.outer_m) {
-                continue;
-            }
-            let score = eval_key(k, &mut sample_grid);
-            leaves.insert(k, score);
-            if max_depth > 0 && (score.force_refine || score.combined_priority > ctx.error_threshold_px) {
-                heap.push(HeapCandidate::new(score.combined_priority, k));
+            if cell_in_annulus(bounds, anchor_xz, hole_r, spec.outer_m) {
+                root_keys.push(k);
             }
         }
     }
+    if root_keys.is_empty() {
+        return Err("empty_annulus_root_grid".to_owned());
+    }
+    let root_surface_tris = root_keys.len() * 2;
+    if root_surface_tris > max_triangles_cap {
+        return Err(format!(
+            "budget_below_coarse_root_minimum:{max_triangles_cap}<{root_surface_tris}"
+        ));
+    }
 
-    // Best-first refinement loop respecting triangle budget.
-    while let Some(cand) = heap.pop() {
-        if leaves.len() + 3 > max_leaves {
-            break;
-        }
-        let Some(&score) = leaves.get(&cand.key) else {
-            continue;
+    // Attempt refinement & exact 2:1 balance; if balanced surface triangles exceed the budget,
+    // tighten non-feature degradation and leaf headroom cleanly so ZERO cells are truncated mid-loop
+    // (preserving 100% annulus coverage, 0 T-junction cracks, and caldera/ridge silhouettes).
+    let mut attempt_nf_scale = non_feature_error_scale.max(1.0);
+    let mut attempt_max_leaves = ((max_triangles_cap as f64) * 0.84 / 2.85)
+        .floor()
+        .max(root_keys.len() as f64) as usize;
+    let mut chosen_leaves: Option<BTreeMap<QuadCellKey, CellRefinementScore>> = None;
+
+    for retry in 0..7 {
+        let allow_non_feature_depth: u8 = if attempt_nf_scale >= 8.0 {
+            0
+        } else if attempt_nf_scale >= 4.0 {
+            1
+        } else if attempt_nf_scale >= 2.0 {
+            max_depth.saturating_sub(2)
+        } else {
+            max_depth
         };
-        if cand.key.depth >= max_depth {
-            continue;
+        let allow_any_split = retry < 6;
+
+        let mut leaves: BTreeMap<QuadCellKey, CellRefinementScore> = BTreeMap::new();
+        let mut heap: BinaryHeap<HeapCandidate> = BinaryHeap::new();
+
+        let should_enqueue = |k: QuadCellKey, score: &CellRefinementScore| -> Option<f64> {
+            if !allow_any_split || k.depth >= max_depth {
+                return None;
+            }
+            let protected = is_protected_silhouette_feature(score);
+            if protected {
+                if score.force_refine || score.combined_priority > ctx.error_threshold_px {
+                    // Strongly boost protected caldera rims & ridge silhouettes above background
+                    // so tight budgets always shed non-feature background triangles first.
+                    let boost = if score.preserves_caldera_inner_rim || score.preserves_caldera_outer_rim {
+                        4.0
+                    } else {
+                        2.2
+                    };
+                    return Some(score.combined_priority * boost);
+                }
+                return None;
+            }
+            if k.depth >= allow_non_feature_depth {
+                return None;
+            }
+            let eff_thresh = ctx.error_threshold_px * attempt_nf_scale;
+            if score.force_refine && attempt_nf_scale <= 2.5 {
+                return Some(score.combined_priority / attempt_nf_scale);
+            }
+            if score.combined_priority > eff_thresh {
+                return Some(score.combined_priority / attempt_nf_scale);
+            }
+            None
+        };
+
+        for &k in &root_keys {
+            let score = eval_key(k, attempt_nf_scale, &mut sample_grid);
+            leaves.insert(k, score);
+            if let Some(prio) = should_enqueue(k, &score) {
+                heap.push(HeapCandidate::new(prio, k));
+            }
         }
-        if !score.force_refine && score.combined_priority <= ctx.error_threshold_px {
-            break;
-        }
-        leaves.remove(&cand.key);
-        for child in cand.key.children() {
-            let cb = cell_bounds_world(anchor_xz, spec.root_step_m, child);
-            if !cell_in_annulus(cb, anchor_xz, hole_r, spec.outer_m) {
+
+        while let Some(cand) = heap.pop() {
+            if leaves.len() + 3 > attempt_max_leaves {
+                break;
+            }
+            let Some(&score) = leaves.get(&cand.key) else {
+                continue;
+            };
+            if cand.key.depth >= max_depth {
                 continue;
             }
-            let cscore = eval_key(child, &mut sample_grid);
-            leaves.insert(child, cscore);
-            if child.depth < max_depth
-                && (cscore.force_refine || cscore.combined_priority > ctx.error_threshold_px)
-            {
-                heap.push(HeapCandidate::new(cscore.combined_priority, child));
+            if should_enqueue(cand.key, &score).is_none() {
+                continue;
             }
-        }
-    }
-
-    // Strict 2:1 neighbor balance pass: split any ancestor leaf >= 2 levels coarser than a neighbor.
-    let mut balance_q: VecDeque<QuadCellKey> = leaves.keys().copied().collect();
-    while let Some(k) = balance_q.pop_front() {
-        if !leaves.contains_key(&k) || k.depth < 2 {
-            continue;
-        }
-        for (dx, dz) in [(-1_i32, 0_i32), (1, 0), (0, -1), (0, 1)] {
-            let nx = k.ix + dx;
-            let nz = k.iz + dz;
-            let mut ax_i = nx.div_euclid(2);
-            let mut az_i = nz.div_euclid(2);
-            let mut ad = k.depth - 1;
-            while ad > 0 {
-                ax_i = ax_i.div_euclid(2);
-                az_i = az_i.div_euclid(2);
-                ad -= 1;
-                let anc = QuadCellKey {
-                    depth: ad,
-                    ix: ax_i,
-                    iz: az_i,
-                };
-                if leaves.remove(&anc).is_some() {
-                    for child in anc.children() {
-                        let cb = cell_bounds_world(anchor_xz, spec.root_step_m, child);
-                        if !cell_in_annulus(cb, anchor_xz, hole_r, spec.outer_m) {
-                            continue;
-                        }
-                        let cscore = eval_key(child, &mut sample_grid);
-                        leaves.insert(child, cscore);
-                        balance_q.push_back(child);
-                    }
-                    break;
+            leaves.remove(&cand.key);
+            for child in cand.key.children() {
+                let cb = cell_bounds_world(anchor_xz, spec.root_step_m, child);
+                if !cell_in_annulus(cb, anchor_xz, hole_r, spec.outer_m) {
+                    continue;
+                }
+                let cscore = eval_key(child, attempt_nf_scale, &mut sample_grid);
+                leaves.insert(child, cscore);
+                if let Some(prio) = should_enqueue(child, &cscore) {
+                    heap.push(HeapCandidate::new(prio, child));
                 }
             }
         }
+
+        // Strict 2:1 neighbor balance pass: split any ancestor leaf >= 2 levels coarser than a neighbor.
+        let mut balance_q: VecDeque<QuadCellKey> = leaves.keys().copied().collect();
+        while let Some(k) = balance_q.pop_front() {
+            if !leaves.contains_key(&k) || k.depth < 2 {
+                continue;
+            }
+            for (dx, dz) in [(-1_i32, 0_i32), (1, 0), (0, -1), (0, 1)] {
+                let nx = k.ix + dx;
+                let nz = k.iz + dz;
+                let mut ax_i = nx.div_euclid(2);
+                let mut az_i = nz.div_euclid(2);
+                let mut ad = k.depth - 1;
+                while ad > 0 {
+                    ax_i = ax_i.div_euclid(2);
+                    az_i = az_i.div_euclid(2);
+                    ad -= 1;
+                    let anc = QuadCellKey {
+                        depth: ad,
+                        ix: ax_i,
+                        iz: az_i,
+                    };
+                    if leaves.remove(&anc).is_some() {
+                        for child in anc.children() {
+                            let cb = cell_bounds_world(anchor_xz, spec.root_step_m, child);
+                            if !cell_in_annulus(cb, anchor_xz, hole_r, spec.outer_m) {
+                                continue;
+                            }
+                            let cscore = eval_key(child, attempt_nf_scale, &mut sample_grid);
+                            leaves.insert(child, cscore);
+                            balance_q.push_back(child);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        if saw_non_finite.get() {
+            return Err("non_finite_height_sample".to_owned());
+        }
+
+        let (surf_tris, skirt_tris) = count_exact_mesh_triangles(&leaves, max_depth);
+        // Prefer fitting surface + skirts cleanly inside cap; on final retries accept surface fit
+        // (with partial skirts) so we never fail unnecessarily when root grid fits.
+        let need_full_skirts = retry < 4;
+        let fits = if need_full_skirts {
+            surf_tris + skirt_tris <= max_triangles_cap
+        } else {
+            surf_tris <= max_triangles_cap
+        };
+        if fits {
+            chosen_leaves = Some(leaves);
+            break;
+        }
+
+        // Tighten non-feature degradation and leaf cap cleanly for next pass.
+        attempt_nf_scale = (attempt_nf_scale * 2.1).clamp(1.8, 32.0);
+        let extra = attempt_max_leaves.saturating_sub(root_keys.len());
+        attempt_max_leaves = root_keys.len() + ((extra as f64) * 0.58).floor() as usize;
     }
+
+    let Some(leaves) = chosen_leaves else {
+        return Err(format!(
+            "ring_budget_exhausted:ring={}:cap={max_triangles_cap}",
+            spec.ring_index
+        ));
+    };
 
     // Emit crack-free triangulated mesh with deduplicated lattice vertices and center-fan T-stitching.
     let mut positions: Vec<[f64; 3]> = Vec::with_capacity(leaves.len() * 2);
@@ -1102,15 +1724,11 @@ where
     let mut caldera_inner_rim_leaves = 0usize;
     let mut caldera_outer_rim_leaves = 0usize;
     let mut cliff_crest_leaves = 0usize;
+    let mut ridge_crest_leaves = 0usize;
     let mut shoreline_river_leaves = 0usize;
     let mut leaf_list: Vec<QuadCellKey> = Vec::with_capacity(leaves.len());
 
-    let surface_idx_cap = ((spec.max_triangles as f64) * 0.90).floor() as usize * 3;
-
     for (&k, &score) in &leaves {
-        if indices.len() + 24 > surface_idx_cap {
-            break;
-        }
         leaf_list.push(k);
         if score.preserves_caldera_inner_rim {
             caldera_inner_rim_leaves += 1;
@@ -1119,7 +1737,13 @@ where
             caldera_outer_rim_leaves += 1;
         }
         match score.primary_feature {
-            FeaturePriorityKind::SteepCliffCrest => cliff_crest_leaves += 1,
+            FeaturePriorityKind::SteepCliffCrest => {
+                cliff_crest_leaves += 1;
+                ridge_crest_leaves += 1;
+            }
+            FeaturePriorityKind::AlpineRidgeCrest => {
+                ridge_crest_leaves += 1;
+            }
             FeaturePriorityKind::Shoreline | FeaturePriorityKind::Riverbank => {
                 shoreline_river_leaves += 1;
             }
@@ -1195,8 +1819,12 @@ where
         }
     }
 
+    if saw_non_finite.get() {
+        return Err("non_finite_height_sample".to_owned());
+    }
+
     let surface_triangle_count = indices.len() / 3;
-    let max_idx = spec.max_triangles * 3;
+    let max_idx = max_triangles_cap * 3;
     for (va, vb) in skirt_edges {
         if indices.len() + 6 > max_idx {
             break;
@@ -1214,27 +1842,315 @@ where
     let total_triangle_count = indices.len() / 3;
     let skirt_triangle_count = total_triangle_count.saturating_sub(surface_triangle_count);
 
-    HorizonRingMesh {
-        ring_index: spec.ring_index,
-        anchor_xz,
-        inner_m: spec.inner_m,
-        outer_m: spec.outer_m,
-        overlap_m: spec.overlap_m,
-        root_step_m: spec.root_step_m,
-        min_step_m: spec.min_step_m,
-        max_depth,
-        positions,
-        grid_coords,
-        indices,
-        leaves: leaf_list,
-        surface_triangle_count,
-        skirt_triangle_count,
-        total_triangle_count,
-        caldera_inner_rim_leaves,
-        caldera_outer_rim_leaves,
-        cliff_crest_leaves,
-        shoreline_river_leaves,
+    if total_triangle_count == 0 || positions.len() < 3 || leaf_list.is_empty() {
+        return Err(format!("empty_ring_mesh:ring={}", spec.ring_index));
     }
+    if total_triangle_count > max_triangles_cap {
+        return Err(format!(
+            "ring_triangle_cap_exceeded:ring={}:{total_triangle_count}>{max_triangles_cap}",
+            spec.ring_index
+        ));
+    }
+
+    Ok((
+        HorizonRingMesh {
+            ring_index: spec.ring_index,
+            anchor_xz,
+            inner_m: spec.inner_m,
+            outer_m: spec.outer_m,
+            overlap_m: spec.overlap_m,
+            root_step_m: spec.root_step_m,
+            min_step_m: spec.min_step_m,
+            max_depth,
+            positions,
+            grid_coords,
+            indices,
+            leaves: leaf_list,
+            surface_triangle_count,
+            skirt_triangle_count,
+            total_triangle_count,
+            caldera_inner_rim_leaves,
+            caldera_outer_rim_leaves,
+            cliff_crest_leaves,
+            shoreline_river_leaves,
+        },
+        ridge_crest_leaves,
+    ))
+}
+
+/// Build one feature-preserving, 2:1 balanced, crack-free horizon ring from an authoritative
+/// height sampler closure.
+pub fn build_feature_preserving_ring<F>(
+    spec: &HorizonRingSpec,
+    ctx: &RefinementContext,
+    landforms: &[LandformDescriptor],
+    authoritative_height: &F,
+) -> HorizonRingMesh
+where
+    F: Fn(f64, f64) -> f64,
+{
+    match build_feature_preserving_ring_internal(
+        spec,
+        ctx,
+        landforms,
+        authoritative_height,
+        1.0,
+        spec.max_triangles,
+    ) {
+        Ok((mesh, _)) => mesh,
+        Err(_) => {
+            // Preserve legacy infallible signature without panicking; callers requiring atomic
+            // error handling should use `build_three_ring_horizon_budgeted` or
+            // `AtomicHorizonCommitState`.
+            let ax = (ctx.camera_pos[0] / spec.root_step_m.max(1.0)).round() * spec.root_step_m.max(1.0);
+            let az = (ctx.camera_pos[2] / spec.root_step_m.max(1.0)).round() * spec.root_step_m.max(1.0);
+            HorizonRingMesh {
+                ring_index: spec.ring_index,
+                anchor_xz: [ax, az],
+                inner_m: spec.inner_m,
+                outer_m: spec.outer_m,
+                overlap_m: spec.overlap_m,
+                root_step_m: spec.root_step_m,
+                min_step_m: spec.min_step_m,
+                max_depth: spec.max_depth(),
+                positions: Vec::new(),
+                grid_coords: Vec::new(),
+                indices: Vec::new(),
+                leaves: Vec::new(),
+                surface_triangle_count: 0,
+                skirt_triangle_count: 0,
+                total_triangle_count: 0,
+                caldera_inner_rim_leaves: 0,
+                caldera_outer_rim_leaves: 0,
+                cliff_crest_leaves: 0,
+                shoreline_river_leaves: 0,
+            }
+        }
+    }
+}
+
+/// Build all 3 horizon rings with coordinated outer-first non-feature budget degradation and
+/// structured per-ring telemetry.
+///
+/// When total triangles exceed `max_total_triangles` (<= `MAX_HORIZON_TRIANGLES`), outer rings'
+/// non-feature background cells are degraded FIRST (Ring 3 -> Ring 2 -> Ring 1) while strictly
+/// preserving volcanic caldera inner/outer rims and alpine ridge silhouettes. Never silently drops
+/// any ring to empty: if any ring fails or total budget cannot be satisfied, returns
+/// `Err(HorizonBuildFailure)` with per-ring reasons.
+pub fn build_three_ring_horizon_budgeted<F>(
+    specs: &[HorizonRingSpec; 3],
+    ctx: &RefinementContext,
+    landforms: &[LandformDescriptor],
+    max_total_triangles: usize,
+    generation: u64,
+    authoritative_height: &F,
+) -> Result<HorizonThreeRingBundle, HorizonBuildFailure>
+where
+    F: Fn(f64, f64) -> f64,
+{
+    let anchor = ctx.camera_pos;
+    let init_budgets = [
+        specs[0].max_triangles,
+        specs[1].max_triangles,
+        specs[2].max_triangles,
+    ];
+    let make_all_fail = |reason: &str| HorizonBuildFailure {
+        failure_reason: reason.to_owned(),
+        failed_rings: vec![specs[0].ring_index, specs[1].ring_index, specs[2].ring_index],
+        ring_telemetry: [
+            HorizonRingTelemetry::failed(specs[0].ring_index, init_budgets[0], reason, generation, anchor),
+            HorizonRingTelemetry::failed(specs[1].ring_index, init_budgets[1], reason, generation, anchor),
+            HorizonRingTelemetry::failed(specs[2].ring_index, init_budgets[2], reason, generation, anchor),
+        ],
+        generation,
+        anchor,
+    };
+
+    if !anchor.iter().all(|v| v.is_finite()) {
+        return Err(make_all_fail("non_finite_anchor"));
+    }
+    if max_total_triangles == 0 {
+        return Err(make_all_fail("zero_triangle_budget"));
+    }
+    if max_total_triangles > MAX_HORIZON_TRIANGLES {
+        return Err(make_all_fail("budget_exceeds_global_cap"));
+    }
+
+    // Initial pass at full detail (`non_feature_error_scale = 1.0`).
+    let mut ring_budgets = [
+        specs[0].max_triangles.min(max_total_triangles),
+        specs[1].max_triangles.min(max_total_triangles),
+        specs[2].max_triangles.min(max_total_triangles),
+    ];
+    let mut nf_scales = [1.0_f64; 3];
+    let mut meshes: [Option<HorizonRingMesh>; 3] = [None, None, None];
+    let mut ridge_counts = [0usize; 3];
+    let mut telem = [
+        HorizonRingTelemetry::failed(specs[0].ring_index, ring_budgets[0], "", generation, anchor),
+        HorizonRingTelemetry::failed(specs[1].ring_index, ring_budgets[1], "", generation, anchor),
+        HorizonRingTelemetry::failed(specs[2].ring_index, ring_budgets[2], "", generation, anchor),
+    ];
+
+    let mut failed_rings: Vec<u8> = Vec::new();
+    let mut first_failure = String::new();
+    for i in 0..3 {
+        match build_feature_preserving_ring_internal(
+            &specs[i],
+            ctx,
+            landforms,
+            authoritative_height,
+            nf_scales[i],
+            ring_budgets[i],
+        ) {
+            Ok((mesh, ridges)) => {
+                telem[i] = HorizonRingTelemetry::from_mesh(
+                    &mesh,
+                    ring_budgets[i],
+                    generation,
+                    anchor,
+                    nf_scales[i],
+                    ridges,
+                );
+                ridge_counts[i] = ridges;
+                meshes[i] = Some(mesh);
+            }
+            Err(reason) => {
+                if first_failure.is_empty() {
+                    first_failure = reason.clone();
+                }
+                failed_rings.push(specs[i].ring_index);
+                telem[i] = HorizonRingTelemetry::failed(
+                    specs[i].ring_index,
+                    ring_budgets[i],
+                    reason,
+                    generation,
+                    anchor,
+                );
+            }
+        }
+    }
+
+    if !failed_rings.is_empty() {
+        return Err(HorizonBuildFailure {
+            failure_reason: first_failure,
+            failed_rings,
+            ring_telemetry: telem,
+            generation,
+            anchor,
+        });
+    }
+
+    // Outer-first non-feature degradation when total triangles exceed `max_total_triangles`.
+    // Degrades Ring 3 non-feature background FIRST, then Ring 2, and Ring 1 ONLY as last resort,
+    // strictly protecting caldera inner/outer rim and ridge silhouette cells throughout.
+    let mut degradation_passes: u32 = 0;
+    let mut outer_first_degraded_rings: Vec<u8> = Vec::new();
+    let scale_ladder = [1.8_f64, 3.2, 6.0, 12.0, 24.0];
+
+    let current_total = |ms: &[Option<HorizonRingMesh>; 3]| -> usize {
+        ms.iter()
+            .map(|m| m.as_ref().map_or(0, |r| r.total_triangle_count))
+            .sum()
+    };
+
+    for &ring_pos in &[2_usize, 1, 0] {
+        if current_total(&meshes) <= max_total_triangles {
+            break;
+        }
+        for &next_scale in &scale_ladder {
+            let total_now = current_total(&meshes);
+            if total_now <= max_total_triangles {
+                break;
+            }
+            let excess = total_now - max_total_triangles;
+            let cur_tris = meshes[ring_pos]
+                .as_ref()
+                .map_or(0, |m| m.total_triangle_count);
+            // Estimate coarse root minimum for this ring so we never starve it to 0.
+            let half_roots = (specs[ring_pos].outer_m / specs[ring_pos].root_step_m)
+                .ceil()
+                .max(2.0) as usize;
+            let rough_floor = (half_roots * 8).max(256);
+            let target_cap = cur_tris.saturating_sub(excess).max(rough_floor);
+            degradation_passes += 1;
+            match build_feature_preserving_ring_internal(
+                &specs[ring_pos],
+                ctx,
+                landforms,
+                authoritative_height,
+                next_scale,
+                target_cap,
+            ) {
+                Ok((new_mesh, new_ridges)) => {
+                    nf_scales[ring_pos] = next_scale;
+                    ring_budgets[ring_pos] = target_cap;
+                    ridge_counts[ring_pos] = new_ridges;
+                    if !outer_first_degraded_rings.contains(&specs[ring_pos].ring_index) {
+                        outer_first_degraded_rings.push(specs[ring_pos].ring_index);
+                    }
+                    let improved = new_mesh.total_triangle_count < cur_tris;
+                    telem[ring_pos] = HorizonRingTelemetry::from_mesh(
+                        &new_mesh,
+                        target_cap,
+                        generation,
+                        anchor,
+                        next_scale,
+                        new_ridges,
+                    );
+                    meshes[ring_pos] = Some(new_mesh);
+                    if !improved && next_scale >= 6.0 {
+                        // Saturated at coarse feature floor for this ring; move inward to next ring.
+                        break;
+                    }
+                }
+                Err(_) => {
+                    // This ring hit its structural coarse minimum floor; stop squeezing it and
+                    // shed remaining excess from the next ring inward.
+                    break;
+                }
+            }
+        }
+    }
+
+    let final_total = current_total(&meshes);
+    if final_total == 0 || final_total > max_total_triangles {
+        let reason = if final_total == 0 {
+            "empty_horizon_ring_set".to_owned()
+        } else {
+            format!("total_triangle_budget_exceeded:{final_total}>{max_total_triangles}")
+        };
+        let mut over_rings = Vec::new();
+        for i in 0..3 {
+            telem[i].failure_reason = reason.clone();
+            over_rings.push(specs[i].ring_index);
+        }
+        return Err(HorizonBuildFailure {
+            failure_reason: reason,
+            failed_rings: over_rings,
+            ring_telemetry: telem,
+            generation,
+            anchor,
+        });
+    }
+
+    let [m0, m1, m2] = meshes;
+    let rings = [
+        m0.expect("ring 1 validated"),
+        m1.expect("ring 2 validated"),
+        m2.expect("ring 3 validated"),
+    ];
+    let _ = ridge_counts;
+
+    Ok(HorizonThreeRingBundle {
+        rings,
+        ring_telemetry: telem,
+        total_triangles: final_total,
+        max_total_triangles,
+        generation,
+        anchor,
+        degradation_passes,
+        outer_first_degraded_rings,
+    })
 }
 
 /// Build all 3 horizon rings (Ring 1, Ring 2, Ring 3) strictly within `MAX_HORIZON_TRIANGLES`.
@@ -1247,10 +2163,22 @@ pub fn build_three_ring_horizon<F>(
 where
     F: Fn(f64, f64) -> f64,
 {
-    let r1 = build_feature_preserving_ring(&specs[0], ctx, landforms, authoritative_height);
-    let r2 = build_feature_preserving_ring(&specs[1], ctx, landforms, authoritative_height);
-    let r3 = build_feature_preserving_ring(&specs[2], ctx, landforms, authoritative_height);
-    [r1, r2, r3]
+    match build_three_ring_horizon_budgeted(
+        specs,
+        ctx,
+        landforms,
+        MAX_HORIZON_TRIANGLES,
+        1,
+        authoritative_height,
+    ) {
+        Ok(bundle) => bundle.rings,
+        Err(_) => {
+            let r1 = build_feature_preserving_ring(&specs[0], ctx, landforms, authoritative_height);
+            let r2 = build_feature_preserving_ring(&specs[1], ctx, landforms, authoritative_height);
+            let r3 = build_feature_preserving_ring(&specs[2], ctx, landforms, authoritative_height);
+            [r1, r2, r3]
+        }
+    }
 }
 
 /// Verification report for interior quadtree 2:1 balance and T-junction elimination.
