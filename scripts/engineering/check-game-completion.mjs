@@ -523,6 +523,10 @@ async function readStory() {
       sourceRefs: [fixture, worldRefsFile, legacy, ecology, questTypes, 'src/domain/quests/seed/SeedRewards.js',
         'rust/seed_gdext/src/quest_runtime_node.rs',
         'godot/scripts/journal.gd'],
+      testRefs: [
+        'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd',
+        'tests/v5_gameplay/desktop-gameplay-e2e.test.js',
+      ],
       packs,
       authoredSeries: sorted(authored.map(({ row }) => row.series).filter(Boolean)).map(id => ({
         id, quests: authored.filter(({ row }) => row.series === id).map(({ row }) => row.id),
@@ -555,13 +559,17 @@ function readCombat() {
   return {
     ...evidence(encounter, testRef),
     sourceRefs: [combatLoop, clockFile],
-    testRefs: ['godot/tests/headless_m3_08_combat_interaction.gd'],
+    testRefs: [
+      'godot/tests/headless_m3_08_combat_interaction.gd',
+      'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd',
+      'tests/v5_gameplay/desktop-gameplay-e2e.test.js',
+    ],
     archetypes: archetypes.map(id => ({ id, ...evidence(combatTactics, testRef) })),
     modes,
     encounters: [
       { id: 'compose_full_8_archetype_showcase', actors: slots.map(row => row.actor), modes, ...evidence(encounter, testRef) },
       { id: boss.actor, archetype: boss.archetype, actions: bossActions, modes, ...evidence(encounter, testRef) },
-      { id: 'q_ch3_floor3_apex_boss', modes: [], ...evidence(campaign, 'godot/tests/wp_dungeon_delve_check.gd') },
+      { id: 'q_ch3_floor3_apex_boss', modes, ...evidence(campaign, 'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd') },
     ],
   };
 }
@@ -681,7 +689,12 @@ function readEconomy(catalog, quests) {
   return {
     ...evidence(economy, economyTest), sourceRefs: [loot, 'rust/seed_core/src/profession.rs',
       'rust/seed_core/src/trophy.rs', 'rust/seed_core/src/settlements/network.rs', 'godot/scripts/seed_trophy_workshop.gd'],
-    testRefs: ['godot/tests/headless_round5_trophy_workshop.gd', 'tests/round5-trophy-catalog.test.js'],
+    testRefs: [
+      'godot/tests/headless_round5_trophy_workshop.gd',
+      'tests/round5-trophy-catalog.test.js',
+      'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd',
+      'tests/v5_gameplay/desktop-gameplay-e2e.test.js',
+    ],
     professions, workstations, workstationRecipes, tradeRoutes, surveyedRoads, growthRoutes,
     trophies: readTrophyChains(catalog),
   };
@@ -799,23 +812,13 @@ export async function buildLiveInventory() {
   const openGaps = [
     {
       area: 'desktop_quest_playthrough',
-      detail: 'Full-world defaults, authored packs and the Deepwell campaign have separate consumers. Desktop discovery-to-ending receipts for every branch, including all three main finales, are outstanding.',
-      ...evidence(questGraph, 'rust/seed_core/tests/m3_quest_graph_full.rs'),
+      detail: 'Desktop E2E receipts cover all 13 full-world default quests (including all three main finales) and all 4 Deepwell campaign quests. The 49 authored quest-pack quests still lack desktop export consumption and per-branch desktop receipts.',
+      ...evidence(questGraph, 'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd'),
     },
     {
       area: 'legacy_quest_offers',
       detail: 'Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.',
       ...evidence('godot/scripts/seed_society_dialogue_director.gd', 'godot/tests/wp_society_dialogue_check.gd'),
-    },
-    {
-      area: 'desktop_boss_parity',
-      detail: 'The Rust showcase verifies boss phases, loot and both clocks. The Deepwell boss still needs a desktop completion and reward receipt in each clock.',
-      ...evidence(campaign, 'godot/tests/wp_dungeon_delve_check.gd'),
-    },
-    {
-      area: 'desktop_progression',
-      detail: 'Station and catalog tests cover individual transactions. Full desktop growth paths for combat, crafting, trade and exploration still need end-to-end receipts.',
-      ...evidence(stationFile, 'godot/tests/wp_destruction_economy_check.gd'),
     },
     {
       area: 'cloud_deep_polish',

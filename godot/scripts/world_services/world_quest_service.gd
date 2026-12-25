@@ -13,6 +13,8 @@ var _mill_contract_state: Dictionary = {"accepted": false, "settled": false, "fl
 # M3-06 Native Rust SeedQuestRuntimeNode handle (strictly untyped Node)
 var _quest_runtime_node: Node = null
 var _owns_quest_runtime_node: bool = false
+var _applied_ledger_gold: int = 0
+var _applied_ledger_xp: int = 0
 
 # Playable world journal & hydro-mill contract mirror (single owner)
 var _mill_contract_settled: bool = false
@@ -69,7 +71,11 @@ func get_quest_runtime_node() -> Node:
 func load_compiled_quests(compiled_json: String = "") -> Dictionary:
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("load_compiled_quests"):
 		var raw: Variant = _quest_runtime_node.call("load_compiled_quests", compiled_json)
-		return _parse_json_reply(raw, "load_compiled_quests")
+		var parsed: Dictionary = _parse_json_reply(raw, "load_compiled_quests")
+		if bool(parsed.get("ok", false)):
+			_applied_ledger_gold = 0
+			_applied_ledger_xp = 0
+		return parsed
 	return {
 		"ok": true,
 		"fallback": true,
@@ -98,13 +104,67 @@ func dispatch_world_event(event_payload: Dictionary) -> Dictionary:
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("dispatch_world_event"):
 		var raw: Variant = _quest_runtime_node.call("dispatch_world_event", JSON.stringify(event_payload))
 		var parsed: Dictionary = _parse_json_reply(raw, "dispatch_world_event")
-		if bool(parsed.get("ok", false)) and _context != null:
-			_context.emit_domain_event(&"quest.world_event_dispatched", {
-				"kind": str(event_payload.get("kind", "")),
-				"delta_count": int(parsed.get("delta_count", 0)),
-			}, _last_tick)
+		if bool(parsed.get("ok", false)):
+			_sync_native_quest_rewards(parsed)
+			if _context != null:
+				_context.emit_domain_event(&"quest.world_event_dispatched", {
+					"kind": str(event_payload.get("kind", "")),
+					"delta_count": int(parsed.get("delta_count", 0)),
+					"world_gold_credited": int(parsed.get("world_gold_credited", 0)),
+					"world_xp_credited": int(parsed.get("world_xp_credited", 0)),
+				}, _last_tick)
 		return parsed
-	return {"ok": true, "fallback": true, "delta_count": 0, "deltas": []}
+	return {"ok": true, "fallback": true, "delta_count": 0, "deltas": [], "world_gold_credited": 0, "world_xp_credited": 0}
+
+
+func _sync_native_quest_rewards(parsed: Dictionary) -> void:
+	var cum_gold: int = maxi(0, int(parsed.get("cumulative_gold", _applied_ledger_gold)))
+	var cum_xp: int = maxi(0, int(parsed.get("cumulative_xp", _applied_ledger_xp)))
+	var gold_delta: int = maxi(0, cum_gold - _applied_ledger_gold)
+	var xp_delta: int = maxi(0, cum_xp - _applied_ledger_xp)
+	_applied_ledger_gold += gold_delta
+	_applied_ledger_xp += xp_delta
+	parsed["world_gold_credited"] = gold_delta
+	parsed["world_xp_credited"] = xp_delta
+
+	var w: Variant = _world()
+	if w != null:
+		if gold_delta > 0:
+			w._inventory["copper"] = int(w._inventory.get("copper", 0)) + gold_delta
+		if xp_delta > 0 and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("get_rpg_progression"):
+			var rpg: Variant = w._subsystem_hub.call("get_rpg_progression")
+			if rpg != null and is_instance_valid(rpg) and rpg.has_method("award_sub_profession_xp"):
+				rpg.call("award_sub_profession_xp", xp_delta)
+		if gold_delta > 0:
+			w.call("_refresh_hud_panels")
+
+	var deltas_v: Variant = parsed.get("deltas", [])
+	if deltas_v is Array:
+		for d_raw: Variant in (deltas_v as Array):
+			if not (d_raw is Dictionary):
+				continue
+			var d: Dictionary = d_raw as Dictionary
+			var dkind: String = str(d.get("kind", "")).to_lower()
+			var qid: String = str(d.get("quest_id", ""))
+			if not qid.is_empty() and (dkind == "completed" or dkind == "ending_recorded"):
+				if not _completed_quests.has(qid):
+					_completed_quests.append(qid)
+				_active_quests.erase(qid)
+				for i: int in range(_quests.size()):
+					if str(_quests[i].get("id", "")) == qid:
+						_quests[i]["completed"] = true
+						break
+
+
+func get_reward_ledger_summary() -> Dictionary:
+	return {
+		"ok": true,
+		"has_native_quest_runtime": has_native_quest_runtime(),
+		"applied_world_gold": _applied_ledger_gold,
+		"applied_world_xp": _applied_ledger_xp,
+		"completed_endings": get_completed_endings(),
+		"active_journal": get_active_journal(),
+	}
 
 
 func get_active_journal() -> Dictionary:
@@ -333,6 +393,8 @@ func _on_configure(context: WorldContext) -> Error:
 	_completed_quests = PackedStringArray()
 	_mill_contract_state = {"accepted": false, "settled": false, "flour_units": 0}
 	_mill_contract_settled = false
+	_applied_ledger_gold = 0
+	_applied_ledger_xp = 0
 	_instantiate_native_quest_node(context)
 	return OK
 
@@ -342,6 +404,8 @@ func _on_capture_state() -> Dictionary:
 		"active_quests": _active_quests.duplicate(true),
 		"completed_quests": Array(_completed_quests),
 		"mill_contract_state": _mill_contract_state.duplicate(true),
+		"applied_ledger_gold": _applied_ledger_gold,
+		"applied_ledger_xp": _applied_ledger_xp,
 	}
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("capture_state_json"):
 		out["native_quest_state_json"] = str(_quest_runtime_node.call("capture_state_json"))
@@ -355,11 +419,16 @@ func _on_restore_state(data: Dictionary) -> Error:
 		_completed_quests.append(str(q_v))
 	_mill_contract_state = (data.get("mill_contract_state", {}) as Dictionary).duplicate(true)
 	_mill_contract_settled = bool(_mill_contract_state.get("settled", false))
+	_applied_ledger_gold = maxi(0, int(data.get("applied_ledger_gold", 0)))
+	_applied_ledger_xp = maxi(0, int(data.get("applied_ledger_xp", 0)))
 	var native_json: String = str(data.get("native_quest_state_json", ""))
 	if not native_json.is_empty() and has_native_quest_runtime() and _quest_runtime_node.has_method("restore_state_json"):
 		var rres: Dictionary = _parse_json_reply(_quest_runtime_node.call("restore_state_json", native_json), "restore_state_json")
 		if not bool(rres.get("ok", false)):
 			return ERR_INVALID_DATA
+	for i: int in range(_quests.size()):
+		var qid: String = str(_quests[i].get("id", ""))
+		_quests[i]["completed"] = _completed_quests.has(qid)
 	return OK
 
 

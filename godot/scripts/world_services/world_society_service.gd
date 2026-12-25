@@ -418,6 +418,9 @@ func execute_station_recipe(recipe_id: String) -> Dictionary:
 				float(abuff.get("duration_s", 180.0)),
 				Color(0.46, 0.88, 0.44, 1.0)
 			)
+		var craft_xp: int = int(res.get("xp_reward", res.get("profession_xp", 0)))
+		if craft_xp > 0:
+			_forward_rpg_sub_profession_xp(w, str(res.get("profession", "")), craft_xp)
 		w.call("_play_sfx", "craft_anvil")
 		if w.hud != null:
 			var cam: Camera3D = w.player.camera if w.player != null else null
@@ -444,6 +447,7 @@ func execute_world_market_trade(item_id: String, qty: int, is_buy: bool, distric
 	if bool(res.get("ok", false)):
 		_trade_count += 1
 		_inventory["copper"] = int(res.get("coins", coins_before))
+		_forward_rpg_sub_profession_xp(w, "mercantile", maxi(6, qty * 4))
 		w.call("_play_sfx", "coin_clink")
 		if w.hud != null:
 			w.hud.push_log("%s %s x%d，结余 %d 铜币。" % ["买入" if is_buy else "售出", item_id, qty, _inventory["copper"]], "action")
@@ -467,6 +471,26 @@ func upgrade_player_estate() -> Dictionary:
 	else:
 		w.call("_play_sfx", "ui_error")
 	return res
+
+
+func _forward_rpg_sub_profession_xp(w: Variant, station_profession: String, xp_delta: int) -> void:
+	if w == null or xp_delta <= 0 or w._subsystem_hub == null or not is_instance_valid(w._subsystem_hub):
+		return
+	if not w._subsystem_hub.has_method("get_rpg_progression"):
+		return
+	var rpg: Variant = w._subsystem_hub.call("get_rpg_progression")
+	if rpg == null or not is_instance_valid(rpg) or not rpg.has_method("award_sub_profession_xp"):
+		return
+	var sub_map: Dictionary = {
+		"blacksmithing": "Blacksmith",
+		"alchemy": "Alchemist",
+		"cooking": "Chef",
+		"mercantile": "Merchant",
+	}
+	var target_sub: String = str(sub_map.get(station_profession.strip_edges().to_lower(), ""))
+	if not target_sub.is_empty() and rpg.has_method("select_sub_profession"):
+		rpg.call("select_sub_profession", target_sub)
+	rpg.call("award_sub_profession_xp", xp_delta)
 
 
 func map_station_kind(raw_kind: String) -> String:

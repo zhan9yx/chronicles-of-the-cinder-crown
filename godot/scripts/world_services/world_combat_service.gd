@@ -9,7 +9,9 @@ extends "res://scripts/world_services/world_service_base.gd"
 const CombatCameraScript = preload("res://scripts/combat_camera.gd")
 const CombatFeedbackScript = preload("res://scripts/combat_feedback.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
+const WorldServiceRegistryScript = preload("res://scripts/world_services/world_service_registry.gd")
 const TRACK_B8_DESTRUCTION_FIRE_PATH: String = "res://scripts/seed_destruction_fire_runtime.gd"
+const DEEPWELL_BOSS_BOUNTY_COPPER: int = 150
 
 const DUAL_ARCHETYPES: Array[String] = [
 	"melee_bruiser", "shield_warden", "ranged_archer", "elemental_caster",
@@ -88,6 +90,7 @@ var _focus_target_pos: Vector3 = Vector3.ZERO
 var _braziers: Array[Dictionary] = []
 var _fallback_creatures: Array[Dictionary] = []
 var _night_eye_materials: Array[StandardMaterial3D] = []
+var _deepwell_boss_session: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -220,6 +223,466 @@ func submit_combat_action(action_kind: String, payload: Dictionary = {}) -> Dict
 	if _context != null:
 		_context.emit_domain_event(&"combat.action_submitted", receipt, _last_tick)
 	return receipt
+
+
+# ------------------------------------------------------------------------------
+# M4-05 Deepwell Floor Boss Dual-Clock Encounter Bridge (RealTime & TacticalTurns)
+# ------------------------------------------------------------------------------
+
+func start_deepwell_boss_encounter(clock_mode: String = "real_time", seed_override: int = -1) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	if w._dungeon_delve == null or not is_instance_valid(w._dungeon_delve):
+		return {"ok": false, "reason": "dungeon_delve_unavailable"}
+	if not bool(w._dungeon_delve.call("is_in_dungeon")):
+		return {"ok": false, "reason": "not_in_dungeon"}
+	if _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop):
+		return {"ok": false, "reason": "combat_loop_unavailable"}
+
+	var norm_clock: String = clock_mode.strip_edges().to_lower()
+	if norm_clock in ["realtime", "real_time"]:
+		norm_clock = "real_time"
+	elif norm_clock in ["tactical", "turn_based", "tactical_turns"]:
+		norm_clock = "tactical_turns"
+	else:
+		return {"ok": false, "reason": "invalid_clock_mode", "clock_mode": clock_mode}
+
+	var boss_rec: Dictionary = {}
+	var d_mons: Array = w._dungeon_delve.call("get_active_monsters") as Array
+	for m_raw: Variant in d_mons:
+		if m_raw is Dictionary and bool((m_raw as Dictionary).get("is_boss", false)) and bool((m_raw as Dictionary).get("alive", true)):
+			boss_rec = m_raw as Dictionary
+			break
+	if boss_rec.is_empty():
+		return {"ok": false, "reason": "no_living_deepwell_boss"}
+
+	if not bool(_combat_ecology_loop.call("has_dual_mode_backend")):
+		_combat_ecology_loop.call("attach_dual_mode_combat")
+	var backend_name: String = str(_combat_ecology_loop.call("get_dual_mode_backend_name"))
+	var floor_idx: int = int(w._dungeon_delve.call("get_current_floor"))
+	var boss_id: String = str(boss_rec.get("id", "dw_boss"))
+	var boss_node: Node3D = boss_rec.get("node", null) as Node3D
+	var boss_pos: Vector3 = boss_node.global_position if (boss_node != null and is_instance_valid(boss_node)) else Vector3(0.0, -180.0, -50.5)
+
+	var tactical: bool = (norm_clock == "tactical_turns")
+	var enc_seed: int = seed_override if seed_override >= 0 else (int(w._world_seed) + floor_idx * 977)
+	var started: Dictionary = _combat_ecology_loop.call("start_dual_mode_encounter", enc_seed, tactical) as Dictionary
+	if not bool(started.get("ok", false)):
+		return {"ok": false, "reason": "dual_encounter_start_failed", "detail": started}
+
+	set_turn_based_mode(tactical, boss_pos)
+	if str(_combat_ecology_loop.call("get_active_combat_clock")) != norm_clock:
+		_combat_ecology_loop.call("set_combat_clock", norm_clock)
+
+	var initial_state: Dictionary = _read_dual_combat_state()
+	var boss_unit: Dictionary = (initial_state.get("combatants", {}) as Dictionary).get("apex_boss_1", {}) as Dictionary
+	var init_phase: int = maxi(1, int(boss_unit.get("boss_phase", 1)))
+	var coins_before: int = int(w._inventory.get("copper", 0))
+
+	_deepwell_boss_session = {
+		"active": true,
+		"floor_index": floor_idx,
+		"boss_id": boss_id,
+		"boss_name_zh": str(boss_rec.get("name_zh", boss_id)),
+		"encounter_id": str(started.get("encounter_id", "")),
+		"clock_mode": norm_clock,
+		"tactical_overhead_engaged": get_combat_camera().is_tactical_overhead(),
+		"seed": enc_seed,
+		"backend": backend_name,
+		"initial_boss_hp": float(boss_unit.get("hp", 420.0)),
+		"current_boss_hp": float(boss_unit.get("hp", 420.0)),
+		"current_phase": init_phase,
+		"phases_observed": [init_phase],
+		"phase_transitions": [],
+		"boss_actions_observed": [],
+		"loot_items": [],
+		"exchanges": 0,
+		"boss_defeated": false,
+		"floor_settlement": {},
+		"coins_before": coins_before,
+		"coins_after": coins_before,
+		"coins_awarded": 0,
+		"conservation_ok": false,
+		"receipt_digest_sha256": "",
+	}
+	return {
+		"ok": true,
+		"floor_index": floor_idx,
+		"boss_id": boss_id,
+		"clock_mode": norm_clock,
+		"backend": backend_name,
+		"seed": enc_seed,
+		"tactical_overhead": get_combat_camera().is_tactical_overhead(),
+		"initial_boss_hp": float(_deepwell_boss_session["initial_boss_hp"]),
+		"initial_phase": init_phase,
+	}
+
+
+func step_deepwell_boss_exchange(weapon_id: String = "cinder_bolt") -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _deepwell_boss_session.is_empty() or not bool(_deepwell_boss_session.get("active", false)):
+		return {"ok": false, "reason": "no_active_deepwell_boss_session"}
+	if _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop):
+		return {"ok": false, "reason": "combat_loop_unavailable"}
+
+	var clock_mode: String = str(_deepwell_boss_session.get("clock_mode", "real_time"))
+	var tactical: bool = (clock_mode == "tactical_turns")
+	var fb: CombatFeedback = get_combat_feedback()
+	var events_accum: Array = []
+
+	# Pick an affordable weapon natively from hero's current stamina/mana pool
+	var chosen_weapon: String = _pick_affordable_hero_weapon(weapon_id)
+	var preview_ok: bool = true
+	var hero_receipt: Dictionary = {}
+	if tactical:
+		_combat_ecology_loop.call("settle_actor_recovery", "hero")
+		var pv: Dictionary = _combat_ecology_loop.call("preview_tactical_command", "hero", chosen_weapon, "apex_boss_1") as Dictionary
+		preview_ok = bool(pv.get("ok", false)) and bool(pv.get("can_execute", false))
+		hero_receipt = _combat_ecology_loop.call("submit_dual_intent", {
+			"actor_id": "hero",
+			"kind": "use_weapon",
+			"weapon_id": chosen_weapon,
+			"target_id": "apex_boss_1",
+			"clock": "tactical_turns",
+			"resolve_immediately_in_turn": true,
+		}) as Dictionary
+		events_accum.append_array(hero_receipt.get("events", []) as Array)
+		# Hero raises Guard stance natively before boss turn to brace against boss signature attacks
+		var grd_tac: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+			"actor_id": "hero",
+			"kind": "defend",
+			"defense_kind": "guard",
+			"duration_ms": 2500,
+			"clock": "tactical_turns",
+		}) as Dictionary
+		events_accum.append_array(grd_tac.get("events", []) as Array)
+	else:
+		hero_receipt = _combat_ecology_loop.call("submit_dual_intent", {
+			"actor_id": "hero",
+			"kind": "use_weapon",
+			"weapon_id": chosen_weapon,
+			"target_id": "apex_boss_1",
+			"clock": "real_time",
+		}) as Dictionary
+		events_accum.append_array(hero_receipt.get("events", []) as Array)
+		for _s: int in range(28):
+			var step_res: Dictionary = _combat_ecology_loop.call("step_dual_combat", 0.05) as Dictionary
+			events_accum.append_array(step_res.get("events", []) as Array)
+
+	_combat_ecology_loop.call("route_dual_events_to_feedback", events_accum, fb)
+	_record_boss_events(events_accum)
+
+	var state_after_hero: Dictionary = _read_dual_combat_state()
+	var boss_unit: Dictionary = (state_after_hero.get("combatants", {}) as Dictionary).get("apex_boss_1", {}) as Dictionary
+	var boss_alive: bool = bool(boss_unit.get("alive", false))
+	var boss_phase: int = maxi(1, int(boss_unit.get("boss_phase", 1)))
+	_record_boss_phase(boss_phase)
+
+	# Boss counter-action using its phase-canonical signature weapon (once per phase to exercise all 3 signature attacks)
+	var boss_action_weapon: String = ""
+	if boss_alive:
+		var phase_weapon: String = _boss_weapon_for_phase(boss_phase)
+		var actions_seen: Array = _deepwell_boss_session.get("boss_actions_observed", []) as Array
+		var should_fire_sig: bool = not actions_seen.has(phase_weapon)
+		if tactical:
+			var end_h: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+				"actor_id": "hero",
+				"kind": "end_turn",
+				"clock": "tactical_turns",
+			}) as Dictionary
+			events_accum.append_array(end_h.get("events", []) as Array)
+			boss_action_weapon = _advance_tactical_round_with_boss(phase_weapon, should_fire_sig, events_accum)
+			if _combat_ecology_loop.get("_dual_backend") != null:
+				var cd_step: Dictionary = _combat_ecology_loop.get("_dual_backend").call("step_dual_combat_ms", 1600) as Dictionary
+				events_accum.append_array(cd_step.get("events", []) as Array)
+		else:
+			if should_fire_sig:
+				# Hero raises Guard stance natively before boss signature attack lands
+				var grd_rt: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+					"actor_id": "hero",
+					"kind": "defend",
+					"defense_kind": "guard",
+					"duration_ms": 2500,
+					"clock": "real_time",
+				}) as Dictionary
+				events_accum.append_array(grd_rt.get("events", []) as Array)
+				boss_action_weapon = _execute_realtime_boss_counter(phase_weapon, events_accum)
+		_combat_ecology_loop.call("route_dual_events_to_feedback", events_accum, fb)
+		_record_boss_events(events_accum)
+
+	var final_state: Dictionary = _read_dual_combat_state()
+	var final_boss: Dictionary = (final_state.get("combatants", {}) as Dictionary).get("apex_boss_1", {}) as Dictionary
+	var final_phase: int = maxi(1, int(final_boss.get("boss_phase", boss_phase)))
+	_record_boss_phase(final_phase)
+	var final_hp: float = float(final_boss.get("hp", 0.0))
+	var final_max_hp: float = maxf(1.0, float(final_boss.get("max_hp", 420.0)))
+	var defeated: bool = not bool(final_boss.get("alive", false))
+
+	_deepwell_boss_session["exchanges"] = int(_deepwell_boss_session.get("exchanges", 0)) + 1
+	_deepwell_boss_session["current_boss_hp"] = final_hp
+	_deepwell_boss_session["current_phase"] = final_phase
+
+	# Sync live HP ratio back onto the underground Deepwell Floor boss monster record
+	var target_boss_id: String = str(_deepwell_boss_session.get("boss_id", ""))
+	if w._dungeon_delve != null and is_instance_valid(w._dungeon_delve):
+		for m_raw: Variant in (w._dungeon_delve.call("get_active_monsters") as Array):
+			if m_raw is Dictionary and str((m_raw as Dictionary).get("id", "")) == target_boss_id:
+				var m: Dictionary = m_raw as Dictionary
+				m["hp"] = float(m.get("max_hp", 280.0)) * clampf(final_hp / final_max_hp, 0.0, 1.0)
+				m["boss_phase"] = final_phase
+				break
+
+	if defeated and not bool(_deepwell_boss_session.get("boss_defeated", false)):
+		_finalize_deepwell_boss_victory(w, final_state)
+
+	return {
+		"ok": bool(hero_receipt.get("ok", false)),
+		"hero_error": str(hero_receipt.get("error", hero_receipt.get("code", ""))),
+		"clock_mode": clock_mode,
+		"preview_ok": preview_ok,
+		"hero_weapon": chosen_weapon,
+		"boss_action_weapon": boss_action_weapon,
+		"boss_hp": final_hp,
+		"boss_phase": final_phase,
+		"phases_observed": (_deepwell_boss_session.get("phases_observed", []) as Array).duplicate(),
+		"boss_defeated": bool(_deepwell_boss_session.get("boss_defeated", false)),
+		"receipt": get_deepwell_boss_receipt() if bool(_deepwell_boss_session.get("boss_defeated", false)) else {},
+	}
+
+
+func get_deepwell_boss_receipt() -> Dictionary:
+	return _deepwell_boss_session.duplicate(true)
+
+
+func _boss_weapon_for_phase(phase: int) -> String:
+	if phase >= 3:
+		return "boss_cinder_nova"
+	if phase >= 2:
+		return "boss_cataclysm_slam"
+	return "boss_halberd_sweep"
+
+
+func _pick_affordable_hero_weapon(preferred: String) -> String:
+	var st: Dictionary = _read_dual_combat_state()
+	var hero: Dictionary = (st.get("combatants", {}) as Dictionary).get("hero", {}) as Dictionary
+	if hero.is_empty():
+		return preferred
+	var stam: float = float(hero.get("stamina", 0.0))
+	var mana_v: float = float(hero.get("mana", 0.0))
+	var cds: Dictionary = hero.get("cooldowns_ms", {}) as Dictionary
+	var order: Array[String] = [preferred, "cinder_bolt", "longbow_shot", "storm_arc"]
+	for wid: String in order:
+		if int(cds.get(wid, 0)) > 0:
+			continue
+		if wid == "longbow_shot" and stam >= 12.0:
+			return wid
+		if wid == "cinder_bolt" and mana_v >= 14.0:
+			return wid
+		if wid == "storm_arc" and mana_v >= 18.0:
+			return wid
+	return preferred
+
+
+func _read_dual_combat_state() -> Dictionary:
+	if _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop):
+		return {}
+	var raw: String = str(_combat_ecology_loop.call("capture_dual_combat_state"))
+	if raw.is_empty():
+		return {}
+	var parsed: Variant = JSON.parse_string(raw)
+	return (parsed as Dictionary) if (parsed is Dictionary) else {}
+
+
+func _record_boss_phase(phase: int) -> void:
+	var observed: Array = _deepwell_boss_session.get("phases_observed", []) as Array
+	if not observed.has(phase):
+		observed.append(phase)
+		observed.sort()
+		_deepwell_boss_session["phases_observed"] = observed
+
+
+func _record_boss_events(events: Array) -> void:
+	var transitions: Array = _deepwell_boss_session.get("phase_transitions", []) as Array
+	for ev_raw: Variant in events:
+		if not (ev_raw is Dictionary):
+			continue
+		var kind_v: Variant = (ev_raw as Dictionary).get("kind", {})
+		if not (kind_v is Dictionary):
+			continue
+		var kind: Dictionary = kind_v as Dictionary
+		var ek: String = str(kind.get("event_kind", ""))
+		if ek == "boss_phase_changed" and str(kind.get("actor_id", "")) == "apex_boss_1":
+			var np: int = int(kind.get("new_phase", 1))
+			_record_boss_phase(np)
+			transitions.append({
+				"previous_phase": int(kind.get("previous_phase", 1)),
+				"new_phase": np,
+				"sim_ms": int((ev_raw as Dictionary).get("sim_ms", 0)),
+			})
+	_deepwell_boss_session["phase_transitions"] = transitions
+
+
+func _execute_realtime_boss_counter(phase_weapon: String, events_accum: Array) -> String:
+	var st: Dictionary = _read_dual_combat_state()
+	var cmbs: Dictionary = st.get("combatants", {}) as Dictionary
+	var boss: Dictionary = cmbs.get("apex_boss_1", {}) as Dictionary
+	var hero: Dictionary = cmbs.get("hero", {}) as Dictionary
+	if boss.is_empty() or hero.is_empty() or not bool(boss.get("alive", false)):
+		return ""
+	var bpos_arr: Array = boss.get("position", [11.0, 0.0, 0.0]) as Array
+	var hpos_arr: Array = hero.get("position", [0.0, 2.0, 0.0]) as Array
+	var bpos := Vector3(float(bpos_arr[0]), float(bpos_arr[1]), float(bpos_arr[2]))
+	var hpos := Vector3(float(hpos_arr[0]), float(hpos_arr[1]), float(hpos_arr[2]))
+	var req_range: float = 8.5 if phase_weapon == "boss_cinder_nova" else 4.2
+	if bpos.distance_to(hpos) > req_range:
+		var dir: Vector3 = (hpos - bpos).normalized()
+		var step_pos: Vector3 = hpos - dir * maxf(2.6, req_range - 0.8)
+		step_pos.y = 0.0
+		_combat_ecology_loop.call("submit_dual_intent", {
+			"actor_id": "apex_boss_1",
+			"kind": "move_to",
+			"destination": [step_pos.x, step_pos.y, step_pos.z],
+			"clock": "real_time",
+		})
+	var atk: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+		"actor_id": "apex_boss_1",
+		"kind": "use_weapon",
+		"weapon_id": phase_weapon,
+		"target_id": "hero",
+		"clock": "real_time",
+	}) as Dictionary
+	events_accum.append_array(atk.get("events", []) as Array)
+	if bool(atk.get("ok", false)):
+		var actions_seen: Array = _deepwell_boss_session.get("boss_actions_observed", []) as Array
+		if not actions_seen.has(phase_weapon):
+			actions_seen.append(phase_weapon)
+			_deepwell_boss_session["boss_actions_observed"] = actions_seen
+		for _i: int in range(20):
+			var sr: Dictionary = _combat_ecology_loop.call("step_dual_combat", 0.05) as Dictionary
+			events_accum.append_array(sr.get("events", []) as Array)
+		return phase_weapon
+	return ""
+
+
+func _advance_tactical_round_with_boss(phase_weapon: String, should_fire_sig: bool, events_accum: Array) -> String:
+	var recorded_weapon: String = ""
+	for _t: int in range(12):
+		var q: Dictionary = _combat_ecology_loop.call("get_turn_queue") as Dictionary
+		var active_actor: String = str(q.get("active_actor", ""))
+		if active_actor.is_empty() or active_actor == "hero":
+			break
+		_combat_ecology_loop.call("settle_actor_recovery", active_actor)
+		if active_actor == "apex_boss_1":
+			var st: Dictionary = _read_dual_combat_state()
+			var cmbs: Dictionary = st.get("combatants", {}) as Dictionary
+			var boss: Dictionary = cmbs.get("apex_boss_1", {}) as Dictionary
+			var hero: Dictionary = cmbs.get("hero", {}) as Dictionary
+			if not boss.is_empty() and not hero.is_empty() and bool(boss.get("alive", false)):
+				var bpos_arr: Array = boss.get("position", [11.0, 0.0, 0.0]) as Array
+				var hpos_arr: Array = hero.get("position", [0.0, 2.0, 0.0]) as Array
+				var bpos := Vector3(float(bpos_arr[0]), float(bpos_arr[1]), float(bpos_arr[2]))
+				var hpos := Vector3(float(hpos_arr[0]), float(hpos_arr[1]), float(hpos_arr[2]))
+				var req_range: float = 8.5 if phase_weapon == "boss_cinder_nova" else 4.2
+				if bpos.distance_to(hpos) > req_range:
+					var dir: Vector3 = (hpos - bpos).normalized()
+					var move_step: float = minf(bpos.distance_to(hpos) - (req_range - 0.5), 3.0)
+					if move_step > 0.2:
+						var dest: Vector3 = bpos + dir * move_step
+						dest.y = 0.0
+						var mv: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+							"actor_id": "apex_boss_1",
+							"kind": "move_to",
+							"destination": [dest.x, dest.y, dest.z],
+							"clock": "tactical_turns",
+						}) as Dictionary
+						events_accum.append_array(mv.get("events", []) as Array)
+				if should_fire_sig:
+					var atk: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+						"actor_id": "apex_boss_1",
+						"kind": "use_weapon",
+						"weapon_id": phase_weapon,
+						"target_id": "hero",
+						"clock": "tactical_turns",
+						"resolve_immediately_in_turn": true,
+					}) as Dictionary
+					events_accum.append_array(atk.get("events", []) as Array)
+					if bool(atk.get("ok", false)):
+						recorded_weapon = phase_weapon
+						var actions_seen: Array = _deepwell_boss_session.get("boss_actions_observed", []) as Array
+						if not actions_seen.has(phase_weapon):
+							actions_seen.append(phase_weapon)
+							_deepwell_boss_session["boss_actions_observed"] = actions_seen
+		var end_e: Dictionary = _combat_ecology_loop.call("submit_dual_intent", {
+			"actor_id": active_actor,
+			"kind": "end_turn",
+			"clock": "tactical_turns",
+		}) as Dictionary
+		events_accum.append_array(end_e.get("events", []) as Array)
+		if not bool(end_e.get("ok", false)):
+			break
+	return recorded_weapon
+
+
+func _finalize_deepwell_boss_victory(w: Variant, final_state: Dictionary) -> void:
+	var loot_items: Array[String] = []
+	for drop_raw: Variant in (final_state.get("loot_drops", []) as Array):
+		if drop_raw is Dictionary and str((drop_raw as Dictionary).get("source_actor_id", "")) == "apex_boss_1":
+			for item_v: Variant in ((drop_raw as Dictionary).get("item_ids", []) as Array):
+				var item_id: String = str(item_v)
+				if not item_id.is_empty():
+					loot_items.append(item_id)
+					w._inventory[item_id] = int(w._inventory.get(item_id, 0)) + 1
+	loot_items.sort()
+
+	var boss_id: String = str(_deepwell_boss_session.get("boss_id", ""))
+	var defeat_res: Dictionary = {}
+	if w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("defeat_dungeon_monster"):
+		defeat_res = w._dungeon_delve.call("defeat_dungeon_monster", boss_id) as Dictionary
+
+	var coins_before: int = int(_deepwell_boss_session.get("coins_before", int(w._inventory.get("copper", 0))))
+	w._inventory["copper"] = int(w._inventory.get("copper", 0)) + DEEPWELL_BOSS_BOUNTY_COPPER
+	var coins_after: int = int(w._inventory.get("copper", 0))
+	var conservation_ok: bool = (coins_after - coins_before) == DEEPWELL_BOSS_BOUNTY_COPPER
+
+	var settlement: Dictionary = defeat_res.get("settlement", {}) as Dictionary
+	var floor_idx: int = int(_deepwell_boss_session.get("floor_index", 3))
+	var clock_mode: String = str(_deepwell_boss_session.get("clock_mode", "real_time"))
+	var phases_obs: Array = (_deepwell_boss_session.get("phases_observed", []) as Array).duplicate()
+	phases_obs.sort()
+
+	var digest_body: Dictionary = {
+		"floor_index": floor_idx,
+		"boss_id": boss_id,
+		"clock_mode": clock_mode,
+		"phases_observed": phases_obs,
+		"loot_items": loot_items,
+		"coins_awarded": DEEPWELL_BOSS_BOUNTY_COPPER,
+		"floor_cleared": bool(defeat_res.get("floor_cleared", false)),
+		"settlement_encounter_id": str(settlement.get("encounter_id", "")),
+	}
+	var receipt_digest: String = WorldServiceRegistryScript.compute_digest_sha256(digest_body)
+
+	_deepwell_boss_session["active"] = false
+	_deepwell_boss_session["boss_defeated"] = true
+	_deepwell_boss_session["loot_items"] = loot_items
+	_deepwell_boss_session["floor_settlement"] = settlement.duplicate(true)
+	_deepwell_boss_session["floor_cleared"] = bool(defeat_res.get("floor_cleared", false))
+	_deepwell_boss_session["coins_after"] = coins_after
+	_deepwell_boss_session["coins_awarded"] = DEEPWELL_BOSS_BOUNTY_COPPER
+	_deepwell_boss_session["conservation_ok"] = conservation_ok
+	_deepwell_boss_session["receipt_digest_sha256"] = receipt_digest
+
+	w.call("_refresh_hud_panels")
+	if _context != null:
+		_context.emit_domain_event(&"combat.deepwell_boss_settled", {
+			"floor_index": floor_idx,
+			"boss_id": boss_id,
+			"clock_mode": clock_mode,
+			"loot_count": loot_items.size(),
+			"coins_awarded": DEEPWELL_BOSS_BOUNTY_COPPER,
+			"receipt_digest_sha256": receipt_digest,
+		}, _last_tick)
 
 
 # ------------------------------------------------------------------------------
@@ -1488,6 +1951,7 @@ func cleanup_combat_runtime() -> void:
 	_night_eye_materials.clear()
 	_hud_buffs.clear()
 	_locked_creature_ref.clear()
+	_deepwell_boss_session.clear()
 
 
 # ------------------------------------------------------------------------------
@@ -1499,6 +1963,7 @@ func _on_configure(context: WorldContext) -> Error:
 	_lock_target_id = ""
 	_active_buffs.clear()
 	_command_seq = 0
+	_deepwell_boss_session.clear()
 	_combat_camera = CombatCameraScript.new()
 	_combat_camera.name = "CombatCamera"
 	_combat_feedback = CombatFeedbackScript.new()

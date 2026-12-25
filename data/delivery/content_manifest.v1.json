@@ -349,6 +349,10 @@
       "rust/seed_gdext/src/quest_runtime_node.rs",
       "godot/scripts/journal.gd"
     ],
+    "testRefs": [
+      "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd",
+      "tests/v5_gameplay/desktop-gameplay-e2e.test.js"
+    ],
     "packs": [
       {
         "id": "artisan_guilds_pack10",
@@ -9237,7 +9241,9 @@
       "rust/seed_core/src/combat.rs"
     ],
     "testRefs": [
-      "godot/tests/headless_m3_08_combat_interaction.gd"
+      "godot/tests/headless_m3_08_combat_interaction.gd",
+      "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd",
+      "tests/v5_gameplay/desktop-gameplay-e2e.test.js"
     ],
     "archetypes": [
       {
@@ -9322,9 +9328,12 @@
       },
       {
         "id": "q_ch3_floor3_apex_boss",
-        "modes": [],
+        "modes": [
+          "real_time",
+          "tactical_turns"
+        ],
         "sourceFile": "rust/seed_gdext/src/world_director_node.rs",
-        "testRef": "godot/tests/wp_dungeon_delve_check.gd"
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd"
       }
     ]
   },
@@ -9340,7 +9349,9 @@
     ],
     "testRefs": [
       "godot/tests/headless_round5_trophy_workshop.gd",
-      "tests/round5-trophy-catalog.test.js"
+      "tests/round5-trophy-catalog.test.js",
+      "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd",
+      "tests/v5_gameplay/desktop-gameplay-e2e.test.js"
     ],
     "professions": [
       {
@@ -12985,27 +12996,15 @@
   "openGaps": [
     {
       "area": "desktop_quest_playthrough",
-      "detail": "Full-world defaults, authored packs and the Deepwell campaign have separate consumers. Desktop discovery-to-ending receipts for every branch, including all three main finales, are outstanding.",
+      "detail": "Desktop E2E receipts cover all 13 full-world default quests (including all three main finales) and all 4 Deepwell campaign quests. The 49 authored quest-pack quests still lack desktop export consumption and per-branch desktop receipts.",
       "sourceFile": "rust/seed_core/src/quest_graph.rs",
-      "testRef": "rust/seed_core/tests/m3_quest_graph_full.rs"
+      "testRef": "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd"
     },
     {
       "area": "legacy_quest_offers",
       "detail": "Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.",
       "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
       "testRef": "godot/tests/wp_society_dialogue_check.gd"
-    },
-    {
-      "area": "desktop_boss_parity",
-      "detail": "The Rust showcase verifies boss phases, loot and both clocks. The Deepwell boss still needs a desktop completion and reward receipt in each clock.",
-      "sourceFile": "rust/seed_gdext/src/world_director_node.rs",
-      "testRef": "godot/tests/wp_dungeon_delve_check.gd"
-    },
-    {
-      "area": "desktop_progression",
-      "detail": "Station and catalog tests cover individual transactions. Full desktop growth paths for combat, crafting, trade and exploration still need end-to-end receipts.",
-      "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
-      "testRef": "godot/tests/wp_destruction_economy_check.gd"
     },
     {
       "area": "cloud_deep_polish",

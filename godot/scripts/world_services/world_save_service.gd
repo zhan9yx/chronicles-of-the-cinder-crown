@@ -355,6 +355,18 @@ func quick_save(custom_path: String = "") -> Dictionary:
 	elif w._prop_dresser != null and is_instance_valid(w._prop_dresser):
 		prop_dresser_v7_snapshot = {"prop_dresser_snapshot": w._prop_dresser.export_state_snapshot()}
 
+	var world_quest_state: Dictionary = {}
+	var q_svc: Variant = _peer(&"world_quest")
+	if q_svc != null and q_svc.has_method("capture_state"):
+		var q_snap: Variant = q_svc.call("capture_state")
+		if q_snap is Dictionary:
+			world_quest_state = (q_snap as Dictionary).duplicate(true)
+	var visited_districts: Array[String] = []
+	for d_key: Variant in w._visited_districts.keys():
+		if bool(w._visited_districts[d_key]):
+			visited_districts.append(str(d_key))
+	visited_districts.sort()
+
 	var save_gen_ver: int = int(w._generator_version)
 	var save_site_ver: int = RELIEF_V5_SITE_PLAN_VERSION if save_gen_ver == DEFAULT_GENERATOR_VERSION else LEGACY_SITE_PLAN_VERSION
 	var save_plan_digest: String = str(w.call("get_terrain_plan_digest"))
@@ -411,6 +423,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 			"active_hotbar_slot": int(w._active_hotbar_slot),
 			"district_id": str(w._active_district_id),
 			"district_label": str(w.call("_get_district_label", str(w._active_district_id))),
+			"visited_districts": visited_districts,
 		},
 		"hydro_mill": {
 			"sluice_open": bool(w._sluice_open),
@@ -424,6 +437,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"hunt_contract": w._hunt.contracts.save_state() if is_instance_valid(w._hunt) else {},
 		"weapon_bonus_pct": int(w._weapon_bonus_pct),
 		"quests": w._quests.duplicate(true),
+		"world_quest_state": world_quest_state,
 		"brazier_states": brazier_states,
 		"creature_states": creature_states,
 		"quality_tier": str(w._quality_tier),
@@ -673,6 +687,15 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		w._mana = clampf(float(p_data.get("mana", float(w._mana))), 0.0, float(w._max_mana))
 		w.call("select_hotbar_slot", int(p_data.get("active_hotbar_slot", 1)))
 		w._active_district_id = str(p_data.get("district_id", "hydro_mill"))
+		var saved_visited_v: Variant = p_data.get("visited_districts", null)
+		if saved_visited_v is Array:
+			var restored_visited: Dictionary = {}
+			for dv: Variant in (saved_visited_v as Array):
+				var ds: String = str(dv).strip_edges()
+				if not ds.is_empty():
+					restored_visited[ds] = true
+			if not restored_visited.is_empty():
+				w._visited_districts = restored_visited
 		if w.atmo_ctrl != null:
 			w.atmo_ctrl.notify_teleport(w.player.global_position)
 		if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("update_around"):
@@ -728,6 +751,14 @@ func quick_load(custom_path: String = "") -> Dictionary:
 				restored_q.append((item as Dictionary).duplicate(true))
 		if not restored_q.is_empty():
 			w._quests = restored_q
+
+	var wq_state_v: Variant = env.get("world_quest_state", null)
+	if wq_state_v is Dictionary and not (wq_state_v as Dictionary).is_empty():
+		var q_svc_r: Variant = _peer(&"world_quest")
+		if q_svc_r != null and q_svc_r.has_method("restore_state"):
+			var q_err: Error = int(q_svc_r.call("restore_state", wq_state_v as Dictionary)) as Error
+			if q_err != OK:
+				return make_rollback_failure("world_quest_restore_failed", "Failed to restore WorldQuestService state", target_path)
 
 	var b_states: Variant = env.get("brazier_states", null)
 	if b_states is Dictionary:
