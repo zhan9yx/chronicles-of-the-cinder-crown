@@ -1,0 +1,4385 @@
+{
+  "schemaVersion": 1,
+  "bindingContractId": "seed_facade_binding_v1",
+  "bindingPath": "data/asset_standards/facade_binding.v1.json",
+  "bindingSha256": "60dc1b6544a41d8c4893f20915d9661d2f08e727c50e5c8a7081b6b960612bfb",
+  "forbidBaseLayerOverwrite": true,
+  "isolatedArray": true,
+  "generator": "scripts/export/surface-kit/compile-facade-kits.mjs",
+  "footprintM": [
+    4,
+    4
+  ],
+  "voxelGrid": [
+    80,
+    80
+  ],
+  "voxelSizeM": 0.05,
+  "resolution": 320,
+  "texelsPerVoxel": 4,
+  "layerCount": 16,
+  "mipCount": 9,
+  "filterTarget": "filter_nearest_mipmap_anisotropic",
+  "textureArrays": {
+    "facade_albedo": {
+      "format": "RGBA8_SRGB",
+      "width": 320,
+      "height": 320,
+      "layers": [
+        "layers/00_facade_ashlar_dressed_limestone_albedo.png",
+        "layers/01_facade_ashlar_plinth_damp_moss_albedo.png",
+        "layers/02_facade_rubble_fieldstone_mortar_albedo.png",
+        "layers/03_facade_red_brick_flemish_bond_albedo.png",
+        "layers/04_facade_half_timber_lime_plaster_albedo.png",
+        "layers/05_facade_chipped_plaster_exposed_stone_albedo.png",
+        "layers/06_facade_vertical_weathered_timber_planks_albedo.png",
+        "layers/07_facade_stone_quoin_cornice_band_albedo.png",
+        "layers/08_facade_slate_roof_shingles_layered_albedo.png",
+        "layers/09_facade_terracotta_barrel_roof_tiles_albedo.png",
+        "layers/10_ext_plaza_fan_cobble_medallion_albedo.png",
+        "layers/11_ext_retaining_cyclopean_buttress_stone_albedo.png",
+        "layers/12_ext_market_worn_flagstone_repaired_albedo.png",
+        "layers/13_geo_volcanic_columnar_basalt_strata_albedo.png",
+        "layers/14_geo_volcanic_scoria_tuff_layers_albedo.png",
+        "layers/15_geo_alpine_weathered_granite_snow_ledge_albedo.png"
+      ]
+    },
+    "facade_normal": {
+      "format": "RGBA8_UNORM",
+      "width": 320,
+      "height": 320,
+      "renormalizedMips": true,
+      "bevelTexels": 1,
+      "layers": [
+        "layers/00_facade_ashlar_dressed_limestone_normal.png",
+        "layers/01_facade_ashlar_plinth_damp_moss_normal.png",
+        "layers/02_facade_rubble_fieldstone_mortar_normal.png",
+        "layers/03_facade_red_brick_flemish_bond_normal.png",
+        "layers/04_facade_half_timber_lime_plaster_normal.png",
+        "layers/05_facade_chipped_plaster_exposed_stone_normal.png",
+        "layers/06_facade_vertical_weathered_timber_planks_normal.png",
+        "layers/07_facade_stone_quoin_cornice_band_normal.png",
+        "layers/08_facade_slate_roof_shingles_layered_normal.png",
+        "layers/09_facade_terracotta_barrel_roof_tiles_normal.png",
+        "layers/10_ext_plaza_fan_cobble_medallion_normal.png",
+        "layers/11_ext_retaining_cyclopean_buttress_stone_normal.png",
+        "layers/12_ext_market_worn_flagstone_repaired_normal.png",
+        "layers/13_geo_volcanic_columnar_basalt_strata_normal.png",
+        "layers/14_geo_volcanic_scoria_tuff_layers_normal.png",
+        "layers/15_geo_alpine_weathered_granite_snow_ledge_normal.png"
+      ]
+    },
+    "facade_ormh": {
+      "format": "RGBA8_UNORM",
+      "width": 320,
+      "height": 320,
+      "channels": [
+        "ao",
+        "roughness",
+        "puddle_mask",
+        "relative_height"
+      ],
+      "layers": [
+        "layers/00_facade_ashlar_dressed_limestone_ormh.png",
+        "layers/01_facade_ashlar_plinth_damp_moss_ormh.png",
+        "layers/02_facade_rubble_fieldstone_mortar_ormh.png",
+        "layers/03_facade_red_brick_flemish_bond_ormh.png",
+        "layers/04_facade_half_timber_lime_plaster_ormh.png",
+        "layers/05_facade_chipped_plaster_exposed_stone_ormh.png",
+        "layers/06_facade_vertical_weathered_timber_planks_ormh.png",
+        "layers/07_facade_stone_quoin_cornice_band_ormh.png",
+        "layers/08_facade_slate_roof_shingles_layered_ormh.png",
+        "layers/09_facade_terracotta_barrel_roof_tiles_ormh.png",
+        "layers/10_ext_plaza_fan_cobble_medallion_ormh.png",
+        "layers/11_ext_retaining_cyclopean_buttress_stone_ormh.png",
+        "layers/12_ext_market_worn_flagstone_repaired_ormh.png",
+        "layers/13_geo_volcanic_columnar_basalt_strata_ormh.png",
+        "layers/14_geo_volcanic_scoria_tuff_layers_ormh.png",
+        "layers/15_geo_alpine_weathered_granite_snow_ledge_ormh.png"
+      ]
+    }
+  },
+  "groupLookup": {
+    "building_wall_stone_brick": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "building_wall_timber_trim_roof": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "urban_ground_retaining_ext": [
+      10,
+      11,
+      12
+    ],
+    "geology_strata_ext": [
+      13,
+      14,
+      15
+    ]
+  },
+  "coordModeLookup": {
+    "wall_uv": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "wall_triplanar": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "layers": [
+    {
+      "schemaVersion": 1,
+      "layerIndex": 0,
+      "id": "facade_ashlar_dressed_limestone",
+      "kitId": "facade_ashlar_dressed_limestone",
+      "shaderConst": "SEED_FA_KIT_ASHLAR_DRESSED_LIMESTONE",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Coursed running-bond dressed harbor limestone blocks with recessed mortar joints, subtle chisel striation, and gentle course-height variation",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F00",
+        "F00",
+        "F00",
+        "F00"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "town"
+      ],
+      "architecturalRoles": [
+        "wall_primary",
+        "wall_upper",
+        "civic_facade"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1374,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.225,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 17.49,
+          "maxColorDeltaRgb": 109.24
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.55,
+          "maxColorDeltaRgb": 31.89
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/00_facade_ashlar_dressed_limestone_albedo.png",
+          "sha256": "261b67cf9ad959f8f34f252a647703f4ad65c53f9db822e03bbabca011408bf1",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/00_facade_ashlar_dressed_limestone_normal.png",
+          "sha256": "29fcd95bfdf4099f9cc31a2795c5d192b3c7dc0914bd94125f6eb82feec78ae6",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/00_facade_ashlar_dressed_limestone_ormh.png",
+          "sha256": "81ae46f217e9dd200c90d0e4825c52d0ba986bafce32309de91b786235608885",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_facade_ashlar_dressed_limestone_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_facade_ashlar_dressed_limestone_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/00_facade_ashlar_dressed_limestone_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 1,
+      "id": "facade_ashlar_plinth_damp_moss",
+      "kitId": "facade_ashlar_plinth_damp_moss",
+      "shaderConst": "SEED_FA_KIT_ASHLAR_PLINTH_DAMP_MOSS",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Heavy rusticated stone wall-base sockle plinth with darker rising-damp band, mossy mortar crevices, and salt-efflorescence specks",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F01",
+        "F01",
+        "F01",
+        "F01"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "ashlar",
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "canal",
+        "town"
+      ],
+      "architecturalRoles": [
+        "wall_plinth",
+        "foundation_sockle",
+        "damp_base"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 870,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.4875,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 23.05,
+          "maxColorDeltaRgb": 81.44
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 8.3,
+          "maxColorDeltaRgb": 28.09
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/01_facade_ashlar_plinth_damp_moss_albedo.png",
+          "sha256": "00ba5f4051f7829ab2a76e47e470e5bbf116c40a4a787e397f7c30658aba6332",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/01_facade_ashlar_plinth_damp_moss_normal.png",
+          "sha256": "f8d826df2f64d1ffa73e77bf4c5a33440cd4ecbe98432f394da13ba64744a1fa",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/01_facade_ashlar_plinth_damp_moss_ormh.png",
+          "sha256": "8f6b275cc596a756026bc8d7cd33adc74c758eb2d065cfadc58af5eda04f9eb8",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/01_facade_ashlar_plinth_damp_moss_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 2,
+      "id": "facade_rubble_fieldstone_mortar",
+      "kitId": "facade_rubble_fieldstone_mortar",
+      "shaderConst": "SEED_FA_KIT_RUBBLE_FIELDSTONE_MORTAR",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Interlocking irregular fieldstone rubble masonry with wide recessed lime mortar and weathered slate wedges",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F02",
+        "F02",
+        "F02",
+        "F02"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "plaster"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "rural",
+        "highland",
+        "town",
+        "harbor"
+      ],
+      "architecturalRoles": [
+        "wall_primary",
+        "cottage_wall",
+        "garden_wall"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1625,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.325,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 28.18,
+          "maxColorDeltaRgb": 136.4
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.4375,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 26.22,
+          "maxColorDeltaRgb": 119.22
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/02_facade_rubble_fieldstone_mortar_albedo.png",
+          "sha256": "3d87c44b70b7cdcf77d8d3c3b63a1dffd1efcb08c7f9cf672a633a48c979f6c6",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/02_facade_rubble_fieldstone_mortar_normal.png",
+          "sha256": "74c0385b1d4fd08da9256022bd1123f10c24aba708fffd59e35e9280ba2b510d",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/02_facade_rubble_fieldstone_mortar_ormh.png",
+          "sha256": "d45a82ffc91ca784cd0d5692b8c25959bdcee4ae3b518f198a7c5659895bb2af",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/02_facade_rubble_fieldstone_mortar_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 3,
+      "id": "facade_red_brick_flemish_bond",
+      "kitId": "facade_red_brick_flemish_bond",
+      "shaderConst": "SEED_FA_KIT_RED_BRICK_FLEMISH_BOND",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Alternating stretcher and header Flemish-bond weathered kiln brick with soot darkening, chipped edges, and recessed lime joints",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F03",
+        "F03",
+        "F03",
+        "F03"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile",
+        "plaster"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "industrial",
+        "town"
+      ],
+      "architecturalRoles": [
+        "wall_primary",
+        "warehouse_facade",
+        "chimney"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1626,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 7.68,
+          "maxColorDeltaRgb": 28.95
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.56,
+          "maxColorDeltaRgb": 26.65
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/03_facade_red_brick_flemish_bond_albedo.png",
+          "sha256": "5767e5219c7a463c4351aa88606cef1418de9d90ed534e5fbea62065f4ba1972",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/03_facade_red_brick_flemish_bond_normal.png",
+          "sha256": "6907599bb312362c4b082773b4a59061bcbe86d6b61a2483a8259d8b4b09e87f",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/03_facade_red_brick_flemish_bond_ormh.png",
+          "sha256": "2a0158e27504fb473dd3e6b1c568a98fbbef4745da19984df3de2db7385ac9f9",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_facade_red_brick_flemish_bond_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_facade_red_brick_flemish_bond_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/03_facade_red_brick_flemish_bond_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 4,
+      "id": "facade_half_timber_lime_plaster",
+      "kitId": "facade_half_timber_lime_plaster",
+      "shaderConst": "SEED_FA_KIT_HALF_TIMBER_LIME_PLASTER",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Medieval oak post-and-beam timber framing with diagonal braces, iron peg accents, and subtly troweled cream lime infill plaster",
+      "semanticId": 4,
+      "semanticMaterial": "plaster",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F04",
+        "F04",
+        "F04",
+        "F04"
+      ],
+      "semanticMaterials": [
+        "iron",
+        "plaster",
+        "timber"
+      ],
+      "detectedMaterials": [
+        "iron",
+        "plaster",
+        "timber"
+      ],
+      "requiredMaterials": [
+        "plaster",
+        "timber",
+        "iron"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "town",
+        "village"
+      ],
+      "architecturalRoles": [
+        "wall_upper",
+        "commercial_facade",
+        "inn_facade"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 887,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.17,
+          "maxColorDeltaRgb": 13.75
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.45,
+          "maxColorDeltaRgb": 16.16
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/04_facade_half_timber_lime_plaster_albedo.png",
+          "sha256": "cdd1693de83297db4d9fde5e128c29b5a65217f9d3b23b91d151a2697a517d23",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/04_facade_half_timber_lime_plaster_normal.png",
+          "sha256": "e5eaa96b00063e64187e0b35b68857a7815644f91a63c1d73a3afef4ee260f8e",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/04_facade_half_timber_lime_plaster_ormh.png",
+          "sha256": "3dbe58248be4093b695ea593c56987184d1d27d993bb8bd3468c9118c11436fc",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_facade_half_timber_lime_plaster_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_facade_half_timber_lime_plaster_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/04_facade_half_timber_lime_plaster_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 5,
+      "id": "facade_chipped_plaster_exposed_stone",
+      "kitId": "facade_chipped_plaster_exposed_stone",
+      "shaderConst": "SEED_FA_KIT_CHIPPED_PLASTER_EXPOSED_STONE",
+      "group": "building_wall_stone_brick",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Weathered warm ochre and cream lime stucco showing localized rain-runoff spalling revealing underlying stone and brick courses",
+      "semanticId": 4,
+      "semanticMaterial": "plaster",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F05",
+        "F05",
+        "F05",
+        "F05"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "stone",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "stone",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "plaster",
+        "stone",
+        "tile"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "harbor",
+        "capital",
+        "alley",
+        "town"
+      ],
+      "architecturalRoles": [
+        "wall_primary",
+        "alley_facade",
+        "weathered_stucco"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1542,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 16.38,
+          "maxColorDeltaRgb": 214.2
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0375,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 12.56,
+          "maxColorDeltaRgb": 228.75
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/05_facade_chipped_plaster_exposed_stone_albedo.png",
+          "sha256": "e13a1b47b08f5c37fd3d7ba282d55436230644b3bfc694f976013c3b7bf7a39f",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/05_facade_chipped_plaster_exposed_stone_normal.png",
+          "sha256": "b15928781a53b1bd2e23aed7ad84a7555382942b5e44cc0334a27fa798c7b47f",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/05_facade_chipped_plaster_exposed_stone_ormh.png",
+          "sha256": "302f1d07e62a0bf4bd8fb4ad767258f46cde570c3e1b1df59e0350928c25c7c5",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/05_facade_chipped_plaster_exposed_stone_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 6,
+      "id": "facade_vertical_weathered_timber_planks",
+      "kitId": "facade_vertical_weathered_timber_planks",
+      "shaderConst": "SEED_FA_KIT_VERTICAL_WEATHERED_TIMBER_PLANKS",
+      "group": "building_wall_timber_trim_roof",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Vertical tongue-and-groove harbor cedar and oak siding with wood-grain relief, plank gaps, iron nail rows, and rain streaking",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F06",
+        "F06",
+        "F06",
+        "F06"
+      ],
+      "semanticMaterials": [
+        "iron",
+        "timber"
+      ],
+      "detectedMaterials": [
+        "iron",
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber",
+        "iron"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "harbor",
+        "dock",
+        "village",
+        "forest"
+      ],
+      "architecturalRoles": [
+        "wall_siding",
+        "boathouse",
+        "shed_facade"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1758,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 15.56,
+          "maxColorDeltaRgb": 48.45
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 13.85,
+          "maxColorDeltaRgb": 41.15
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/06_facade_vertical_weathered_timber_planks_albedo.png",
+          "sha256": "31b3090f31d865ad9fa7fbed5aa1b3f6005fe391a2b2ca869b7100d3237b3ca6",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/06_facade_vertical_weathered_timber_planks_normal.png",
+          "sha256": "a1a2668099bd37fcda9656f0fdad9dfa66d6cf0c4ba3af8578809f848cb35582",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/06_facade_vertical_weathered_timber_planks_ormh.png",
+          "sha256": "927f6c801e61ad6fd82014f5c454ea55acc56a4e96b8f1e8d27753001162376b",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/06_facade_vertical_weathered_timber_planks_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 7,
+      "id": "facade_stone_quoin_cornice_band",
+      "kitId": "facade_stone_quoin_cornice_band",
+      "shaderConst": "SEED_FA_KIT_STONE_QUOIN_CORNICE_BAND",
+      "group": "building_wall_timber_trim_roof",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Architectural horizontal stringcourse and moulded dentil cornice trim with alternating chamfered corner quoin blocks",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F07",
+        "F07",
+        "F07",
+        "F07"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "civic"
+      ],
+      "architecturalRoles": [
+        "floor_divider",
+        "cornice_trim",
+        "quoin_corner",
+        "retaining_cap"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 886,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.68,
+          "maxColorDeltaRgb": 27.75
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.29,
+          "maxColorDeltaRgb": 24.29
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/07_facade_stone_quoin_cornice_band_albedo.png",
+          "sha256": "a4625f1bb6310651d28187aa2fe73be5258e73769858f5e2e3e65cf6b7cc6597",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/07_facade_stone_quoin_cornice_band_normal.png",
+          "sha256": "0f0fa26e5d9d3f3816933e3b6ad5b2a6f9c0c2d168e1f8e3aa02f070d4ad2426",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/07_facade_stone_quoin_cornice_band_ormh.png",
+          "sha256": "20d1cde2539b3352f55a10a7ddac655583d6157ffae98b85b46673d9913b2a3a",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_facade_stone_quoin_cornice_band_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_facade_stone_quoin_cornice_band_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/07_facade_stone_quoin_cornice_band_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 8,
+      "id": "facade_slate_roof_shingles_layered",
+      "kitId": "facade_slate_roof_shingles_layered",
+      "shaderConst": "SEED_FA_KIT_SLATE_ROOF_SHINGLES_LAYERED",
+      "group": "building_wall_timber_trim_roof",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Overlapping directional fish-scale and stepped slate roof shingles with lichen edges and crisp shadowed overhang steps",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F08",
+        "F08",
+        "F08",
+        "F08"
+      ],
+      "semanticMaterials": [
+        "foliage",
+        "stone",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "foliage",
+        "stone",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile",
+        "stone",
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "highland",
+        "town"
+      ],
+      "architecturalRoles": [
+        "roof_pitch",
+        "dormer_roof",
+        "mansard"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1834,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.375,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 17.05,
+          "maxColorDeltaRgb": 76.9
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 24.05,
+          "maxColorDeltaRgb": 100.54
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/08_facade_slate_roof_shingles_layered_albedo.png",
+          "sha256": "7b5e2c44bcd284fc7a6ea532f88ab0f18301cc46ae251d7977e913e25ebbc291",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/08_facade_slate_roof_shingles_layered_normal.png",
+          "sha256": "31ae16dd2767be8adf243168e7634617704db849f051f3e7ce62803c393f5eaa",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/08_facade_slate_roof_shingles_layered_ormh.png",
+          "sha256": "4c037dfc7766da7a5ba0ebe5478fe48026d6c1d9780f4c161164782208853009",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_facade_slate_roof_shingles_layered_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_facade_slate_roof_shingles_layered_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/08_facade_slate_roof_shingles_layered_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 9,
+      "id": "facade_terracotta_barrel_roof_tiles",
+      "kitId": "facade_terracotta_barrel_roof_tiles",
+      "shaderConst": "SEED_FA_KIT_TERRACOTTA_BARREL_ROOF_TILES",
+      "group": "building_wall_timber_trim_roof",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Curved harbor clay barrel roof tiles with alternating arched ridge and shadowed valley troughs plus sun-bleached gradient",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "wall_uv",
+      "supportedCoordModes": [
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F09",
+        "F09",
+        "F09",
+        "F09"
+      ],
+      "semanticMaterials": [
+        "tile"
+      ],
+      "detectedMaterials": [
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "harbor",
+        "capital",
+        "coastal",
+        "town"
+      ],
+      "architecturalRoles": [
+        "roof_pitch",
+        "arcade_roof",
+        "awning_tile"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 2008,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 7.46,
+          "maxColorDeltaRgb": 23.04
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.69,
+          "maxColorDeltaRgb": 23.04
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/09_facade_terracotta_barrel_roof_tiles_albedo.png",
+          "sha256": "bc6ccd862079077fe3dbb81e4c5aab1669fbae3eb13187c44530b7f1ce4c319e",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/09_facade_terracotta_barrel_roof_tiles_normal.png",
+          "sha256": "f70f6d3770ebc8b59b9d1359b3ff58f1be4064ba92f9d35067686c8a321a3c98",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/09_facade_terracotta_barrel_roof_tiles_ormh.png",
+          "sha256": "9351e035586728b6daf81e825ad598ba104732ad02da1f996b5feed964d54f54",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/09_facade_terracotta_barrel_roof_tiles_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 10,
+      "id": "ext_plaza_fan_cobble_medallion",
+      "kitId": "ext_plaza_fan_cobble_medallion",
+      "shaderConst": "SEED_FA_KIT_EXT_PLAZA_FAN_COBBLE_MEDALLION",
+      "group": "urban_ground_retaining_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Interlocking fan-arch porphyry and granite plaza paving setts with limestone keystone borders, crown polish, and sandy joints",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F10",
+        "F10",
+        "F10",
+        "F10"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "sand",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "sand",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "ashlar",
+        "sand"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "plaza"
+      ],
+      "architecturalRoles": [
+        "plaza_paving",
+        "courtyard",
+        "colonnade_floor"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 867,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.275,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 30.18,
+          "maxColorDeltaRgb": 146.69
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.3,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 23.19,
+          "maxColorDeltaRgb": 141.46
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/10_ext_plaza_fan_cobble_medallion_albedo.png",
+          "sha256": "044ee461ce3eaf04824033a035ec3ea51dffe7bca249e2a7d464f0c0124f0dbf",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/10_ext_plaza_fan_cobble_medallion_normal.png",
+          "sha256": "711f3e66e44ed93fe904ee9fbf0f99e5f442e10d1f60cb6999a84f88f5005f10",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/10_ext_plaza_fan_cobble_medallion_ormh.png",
+          "sha256": "c6661950076ec3417c6a611b173fadbc71c60a3785e3b67bd9c9aa871ad2adea",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/10_ext_plaza_fan_cobble_medallion_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 11,
+      "id": "ext_retaining_cyclopean_buttress_stone",
+      "kitId": "ext_retaining_cyclopean_buttress_stone",
+      "shaderConst": "SEED_FA_KIT_EXT_RETAINING_CYCLOPEAN_BUTTRESS_STONE",
+      "group": "urban_ground_retaining_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Massive battered harbor retaining masonry with horizontal tie-courses, stone-framed drainage weep-slots, and tidal algae patina",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F11",
+        "F11",
+        "F11",
+        "F11"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "foliage",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "foliage",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "ashlar",
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "harbor",
+        "capital",
+        "quay",
+        "citadel"
+      ],
+      "architecturalRoles": [
+        "retaining_wall",
+        "buttress",
+        "seawall"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 771,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 7.96,
+          "maxColorDeltaRgb": 19.05
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 7.11,
+          "maxColorDeltaRgb": 23.15
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/11_ext_retaining_cyclopean_buttress_stone_albedo.png",
+          "sha256": "4f32efd6d45c120298d61058cc0e8316bca40195164a9e63f6b20e1ba8f6821a",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/11_ext_retaining_cyclopean_buttress_stone_normal.png",
+          "sha256": "1d1775836da401fd70f04e66559048f94d36877db8e2ef8c3ca925e4d6d5c0b1",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/11_ext_retaining_cyclopean_buttress_stone_ormh.png",
+          "sha256": "4d3be14b875f756302435a40d80a8bd1ab57f9120f86330a9873a337b5daece5",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/11_ext_retaining_cyclopean_buttress_stone_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 12,
+      "id": "ext_market_worn_flagstone_repaired",
+      "kitId": "ext_market_worn_flagstone_repaired",
+      "shaderConst": "SEED_FA_KIT_EXT_MARKET_WORN_FLAGSTONE_REPAIRED",
+      "group": "urban_ground_retaining_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Mixed worn limestone market flagstones with localized dark basalt cobble repair patches, swept grit joints, and runoff staining",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_uv",
+        "wall_triplanar"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F12",
+        "F12",
+        "F12",
+        "F12"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "soil",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "soil",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "ashlar",
+        "stone",
+        "soil"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "capital",
+        "harbor",
+        "market",
+        "town"
+      ],
+      "architecturalRoles": [
+        "market_ground",
+        "alley_paving",
+        "courtyard"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 957,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.075,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 12.61,
+          "maxColorDeltaRgb": 114.56
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 9.13,
+          "maxColorDeltaRgb": 48.05
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/12_ext_market_worn_flagstone_repaired_albedo.png",
+          "sha256": "bb9c369ad2cba257e9b9ff4e7d22a0afd97bf30cc200fd599890c9b4ef91a7ec",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/12_ext_market_worn_flagstone_repaired_normal.png",
+          "sha256": "7d4b23f87085c0acac2260c43448c475adba92e168fc4c7d2afcb5a9278620c7",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/12_ext_market_worn_flagstone_repaired_ormh.png",
+          "sha256": "94c90339d688258c6a853b2cece2ccf983c3bfb1b8142f4cea4c8829dda1834b",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/12_ext_market_worn_flagstone_repaired_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 13,
+      "id": "geo_volcanic_columnar_basalt_strata",
+      "kitId": "geo_volcanic_columnar_basalt_strata",
+      "shaderConst": "SEED_FA_KIT_GEO_VOLCANIC_COLUMNAR_BASALT_STRATA",
+      "group": "geology_strata_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Prismatic hexagonal vertical fractured dark basalt columns with hydrothermal iron-oxide fissure staining and volcanic ash pockets",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_triplanar",
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F13",
+        "F13",
+        "F13",
+        "F13"
+      ],
+      "semanticMaterials": [
+        "soil",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "soil",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "soil"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "volcanic",
+        "caldera",
+        "ashlands",
+        "basalt_cliff"
+      ],
+      "architecturalRoles": [
+        "cliff_face",
+        "volcanic_outcrop",
+        "geology_strata"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1403,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.15,
+          "maxColorDeltaRgb": 15.65
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.78,
+          "maxColorDeltaRgb": 19.1
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/13_geo_volcanic_columnar_basalt_strata_albedo.png",
+          "sha256": "4dd075a89f102e8c05bd5c88bb948fc74ade19e33aacc8658e7548e64d9fedfc",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/13_geo_volcanic_columnar_basalt_strata_normal.png",
+          "sha256": "c7a8f0005a8032684a951b928fc9cc036032487188ba277c05fc0b87f3be40aa",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/13_geo_volcanic_columnar_basalt_strata_ormh.png",
+          "sha256": "4d2e2900a293b12242ef21fca85d071d1fa52d4c73c571841461b3acc97f8e4a",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/13_geo_volcanic_columnar_basalt_strata_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 14,
+      "id": "geo_volcanic_scoria_tuff_layers",
+      "kitId": "geo_volcanic_scoria_tuff_layers",
+      "shaderConst": "SEED_FA_KIT_GEO_VOLCANIC_SCORIA_TUFF_LAYERS",
+      "group": "geology_strata_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Angled pyroclastic tuff, porous reddish-black vesicular scoria, and pale pumice tephra bedding planes",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_triplanar",
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F14",
+        "F14",
+        "F14",
+        "F14"
+      ],
+      "semanticMaterials": [
+        "sand",
+        "soil",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "sand",
+        "soil",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "soil",
+        "sand"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "volcanic",
+        "caldera",
+        "ashlands",
+        "cinder_ridge"
+      ],
+      "architecturalRoles": [
+        "cliff_face",
+        "caldera_rim",
+        "geology_strata"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1148,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.275,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 23.08,
+          "maxColorDeltaRgb": 198.47
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.475,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 33.7,
+          "maxColorDeltaRgb": 236.1
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/14_geo_volcanic_scoria_tuff_layers_albedo.png",
+          "sha256": "7fd850eacc722a9f306476354092f0a29d84e1d469ba0351ead1ba81fe329cdd",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/14_geo_volcanic_scoria_tuff_layers_normal.png",
+          "sha256": "5edc22966b83b53803949d47ca2486a2e985e640a86aeaf81c5d472bdec70d68",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/14_geo_volcanic_scoria_tuff_layers_ormh.png",
+          "sha256": "c34b271e98f3cdb3a0d00df8d7fda7456637a19733a2df0d63224c6521f10102",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/14_geo_volcanic_scoria_tuff_layers_ormh_m8.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 15,
+      "id": "geo_alpine_weathered_granite_snow_ledge",
+      "kitId": "geo_alpine_weathered_granite_snow_ledge",
+      "shaderConst": "SEED_FA_KIT_GEO_ALPINE_WEATHERED_GRANITE_SNOW_LEDGE",
+      "group": "geology_strata_ext",
+      "sourceKind": "facade_generator",
+      "sourceModule": "scripts/export/surface-kit/facade-kits.mjs",
+      "purpose": "Fractured grey highland granite cliff ledges with directional horizontal strata and wind-packed snow crevice shelves",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_triplanar",
+      "supportedCoordModes": [
+        "wall_triplanar",
+        "wall_uv"
+      ],
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "F15",
+        "F15",
+        "F15",
+        "F15"
+      ],
+      "semanticMaterials": [
+        "snow",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "snow",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "snow"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "biomes": [
+        "alpine",
+        "highland",
+        "glacier",
+        "mountain_peak"
+      ],
+      "architecturalRoles": [
+        "cliff_face",
+        "alpine_crag",
+        "geology_strata"
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 918,
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.3,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 37.96,
+          "maxColorDeltaRgb": 209.59
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.225,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 34.4,
+          "maxColorDeltaRgb": 156.47
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/15_geo_alpine_weathered_granite_snow_ledge_albedo.png",
+          "sha256": "97ec6aa1dd2d15161fc569e066b5ddaf159772d720779f8c2f168c25b4ec6992",
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "file": "layers/15_geo_alpine_weathered_granite_snow_ledge_normal.png",
+          "sha256": "c3078a1a07425ceee9cecfbec1bd08050204bf1a08b01d74efc452ec6151c6d0",
+          "colorSpace": "linear"
+        },
+        "ormh": {
+          "file": "layers/15_geo_alpine_weathered_granite_snow_ledge_ormh.png",
+          "sha256": "0d921b08c674af9aad172b3b4fb277142d2c69012d8f67e7bfd6fab29106e760",
+          "colorSpace": "linear"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_albedo_m8.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_normal_m8.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m3.png"
+          },
+          {
+            "level": 4,
+            "width": 20,
+            "height": 20,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m4.png"
+          },
+          {
+            "level": 5,
+            "width": 10,
+            "height": 10,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m5.png"
+          },
+          {
+            "level": 6,
+            "width": 5,
+            "height": 5,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m6.png"
+          },
+          {
+            "level": 7,
+            "width": 2,
+            "height": 2,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m7.png"
+          },
+          {
+            "level": 8,
+            "width": 1,
+            "height": 1,
+            "file": "mips/15_geo_alpine_weathered_granite_snow_ledge_ormh_m8.png"
+          }
+        ]
+      }
+    }
+  ]
+}
