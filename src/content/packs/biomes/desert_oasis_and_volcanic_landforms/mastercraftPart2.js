@@ -858,22 +858,22 @@ function buildRedEarthWhiteThornV3(id, ctx) {
         const isCrack = crackA < 0.08;
         const y0 = bestH >= 8 ? 0 : 7;
         const topH = sink + (isCrack ? Math.max(2, bestH - 2) : bestH);
-        fillCol(g, x, y0, topH, z, isCrack ? redClayCrack : redClay);
+        fillCol(g, x, y0, topH, z, isCrack ? redClayCrack : redClay, 'soil');
       }
     }
   }
 
   // Subterranean woody desert-thorn anchor roots plunging to y = 0 (-0.364m)
-  strand(g, [[68, sink + 14, 64], [58, 5, 58], [52, 0, 54]], rootWood, 2.4);
-  strand(g, [[38, sink + 12, 76], [34, 4, 80], [30, 0, 82]], rootWood, 2.0);
-  strand(g, [[88, sink + 12, 42], [92, 4, 38], [94, 0, 36]], rootWood, 2.0);
+  strand(g, [[68, sink + 14, 64], [58, 5, 58], [52, 0, 54]], rootWood, 2.4, 'timber');
+  strand(g, [[38, sink + 12, 76], [34, 4, 80], [30, 0, 82]], rootWood, 2.0, 'timber');
+  strand(g, [[88, sink + 12, 42], [92, 4, 38], [94, 0, 36]], rootWood, 2.0, 'timber');
 
   for (let y = 10; y <= 68; y += 1) {
     const t = (y - 10) / 58;
     const r = Math.max(6, 20 * (1 - t * 0.55) + Math.sin(y * 0.35) * 1.5);
-    g.ellipsoid(34, sink + y, 36, r * 1.15, 1.0, r * 0.95, y > 62 ? creamCap : strata);
+    g.ellipsoid(34, sink + y, 36, r * 1.15, 1.0, r * 0.95, y > 62 ? creamCap : strata, 'stone');
   }
-  g.ellipsoid(52, sink + 18, 32, 11, 7, 9, ochreRock);
+  g.ellipsoid(52, sink + 18, 32, 11, 7, 9, ochreRock, 'stone');
 
   const shrubs = [
     { cx: 68, cz: 64, rx: 22, ry: 16, rz: 20, spines: 18 },
@@ -881,8 +881,8 @@ function buildRedEarthWhiteThornV3(id, ctx) {
     { cx: 88, cz: 42, rx: 14, ry: 11, rz: 13, spines: 10 },
   ];
   for (const sh of shrubs) {
-    g.ellipsoid(sh.cx, sink + 16 + sh.ry * 0.45, sh.cz, sh.rx, sh.ry, sh.rz, scrubOlive);
-    g.ellipsoid(sh.cx + 2, sink + 18 + sh.ry * 0.55, sh.cz - 1, sh.rx * 0.78, sh.ry * 0.75, sh.rz * 0.78, scrubSage);
+    g.ellipsoid(sh.cx, sink + 16 + sh.ry * 0.45, sh.cz, sh.rx, sh.ry, sh.rz, scrubOlive, 'foliage');
+    g.ellipsoid(sh.cx + 2, sink + 18 + sh.ry * 0.55, sh.cz - 1, sh.rx * 0.78, sh.ry * 0.75, sh.rz * 0.78, scrubSage, 'foliage');
     for (let i = 0; i < sh.spines; i += 1) {
       const yaw = i * 2.39996;
       const pitch = 0.25 + (i % 4) * 0.24;
@@ -894,9 +894,9 @@ function buildRedEarthWhiteThornV3(id, ctx) {
       const x1 = sh.cx + Math.cos(yaw) * Math.cos(pitch) * r1;
       const y1 = sink + 18 + Math.sin(pitch) * (sh.ry + 9);
       const z1 = sh.cz + Math.sin(yaw) * Math.cos(pitch) * r1;
-      strand(g, [[x0, y0, z0], [x1, y1, z1]], thornIvory, 1.05);
+      strand(g, [[x0, y0, z0], [x1, y1, z1]], thornIvory, 1.05, 'timber');
       if (i % 4 === 0) {
-        g.ellipsoid((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 1, (z0 + z1) * 0.5, 2.0, 1.8, 2.0, bloomRose);
+        g.ellipsoid((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 1, (z0 + z1) * 0.5, 2.0, 1.8, 2.0, bloomRose, 'foliage');
       }
     }
   }
@@ -909,7 +909,8 @@ function buildRedEarthWhiteThornV3(id, ctx) {
         [88, sink + 11, 78, 3.2, 2.2, 3.2],
         [88 + Math.cos(a) * 11, sink + 16, 78 + Math.sin(a) * 11, 2.0, 1.6, 2.0],
       ],
-      succulentTeal
+      succulentTeal,
+      'foliage'
     );
   }
 

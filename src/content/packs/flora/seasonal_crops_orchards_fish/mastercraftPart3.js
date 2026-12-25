@@ -19,7 +19,7 @@ import {
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-const MAT_GLOW = 'emissive_glint';
+const MAT_GLOW = 'emissive_rune';
 
 /* ==========================================================================
  * Quantized Directional Agricultural, Orchard, Stone, Timber & Crop Painters
@@ -115,6 +115,12 @@ const CREVICE_SHROOM_ORIGIN_Y = -0.299; // 13 cells * 0.023m = -0.299m <= -0.25m
 
 function finalizeFlora(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (y <= 14 && ((r < 115 && gr < 85 && b < 70) || (r > gr + 25 && b < 75))) return 'soil';
+    if (r > gr + 12 && r > 85 && b < 95 && y > 12) return 'timber';
+    return 'foliage';
+  });
   const h = finish(id, g, ctx);
   if (originY !== 0) {
     for (const buf of h.object3D.buffers || []) {
@@ -261,13 +267,13 @@ function buildSweetCornStalks(id, ctx) {
 
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 12 && r > 175 && gr > 135 && b < 85) return 'crop_grain';
-    if (y >= 34 && r > 110 && r > gr + 40 && b < 50) return 'crop_grain';
+    if (y > 12 && r > 175 && gr > 135 && b < 85) return 'foliage';
+    if (y >= 34 && r > 110 && r > gr + 40 && b < 50) return 'foliage';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
-    if (y >= 11 && y <= 23 && x >= 62 && z <= 32 && r > 130 && gr > 100 && b < 100) return 'bamboo';
+    if (y >= 11 && y <= 23 && x >= 62 && z <= 32 && r > 130 && gr > 100 && b < 100) return 'timber';
     if (r > gr + 14 && r > 80 && y > 10) return 'timber';
     if (y <= 14 && b >= gr && gr >= r && b - r <= 40) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }
@@ -338,9 +344,9 @@ function buildRipeTomatoTrellis(id, ctx) {
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (y > 12 && r > gr + 40 && r > 140) return 'crop_fruit';
     if (gr > r + 6 && gr > b + 4 && y > 10) return 'foliage_leaf';
-    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'bamboo';
+    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'timber';
     if (y <= 12 && Math.abs(r - b) < 28 && r > 70) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }
@@ -471,11 +477,11 @@ function buildSunflowerPlot(id, ctx) {
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (y > 24 && r > 180 && gr > 135 && b < 75) return 'petal_blossom';
-    if (y >= 44 && r < 115 && gr < 65 && b < 45 && r > gr + 14) return 'crop_grain';
+    if (y >= 44 && r < 115 && gr < 65 && b < 45 && r > gr + 14) return 'foliage';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y <= 10 && Math.abs(r - b) <= 28 && r >= 80) return 'stone';
     if (r > gr + 14 && r > 75 && y > 12) return 'timber';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }
@@ -826,11 +832,11 @@ function buildRipeRicePaddyPlot(id, ctx) {
 
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 12 && r > 155 && gr > 125 && b < 95) return 'crop_grain';
-    if (gr > r + 6 && gr > b + 4) return y >= 41 && y <= 45 && z <= 18 && x >= 66 ? 'bamboo' : 'foliage_leaf';
+    if (y > 12 && r > 155 && gr > 125 && b < 95) return 'foliage';
+    if (gr > r + 6 && gr > b + 4) return y >= 41 && y <= 45 && z <= 18 && x >= 66 ? 'timber' : 'foliage_leaf';
     if (y > 12 && x >= 75 && z <= 18 && r > gr + 12 && r < 145) return 'timber';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   const handle = finalizeFlora(id, g, ctx);
   if (handle && typeof handle === 'object') {
@@ -842,6 +848,8 @@ function buildRipeRicePaddyPlot(id, ctx) {
         bounds: Object.freeze({ min: [-0.888, 0.096, -0.696], max: [0.864, 0.288, 0.672] }),
         fillRatioDefault: 0,
         dryShell: true,
+        closedShell: true,
+        initialMass: 0,
       }),
     ]);
   }
@@ -926,7 +934,7 @@ function buildPurpleWineGrapeRack(id, ctx) {
     if (y <= 11 && b >= gr && gr >= r && b - r <= 40) return 'stone';
     if (y <= 6 && Math.abs(r - b) <= 28 && r >= 80) return 'stone';
     if (y > 8 && r > gr + 12 && r > 60) return 'timber';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }
@@ -1547,7 +1555,7 @@ function buildCreviceGlowMushroom(id, ctx) {
               const iz = Math.round(pz + dz);
               if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) continue;
               const col = t > 0.72 ? stemLight : t > 0.28 ? stemMid : stemBase;
-              g.set(ix, iy, iz, col, t > 0.82 ? 'glaze' : 'fungus_stem');
+              g.set(ix, iy, iz, col, t > 0.82 ? 'glaze' : 'foliage');
             }
           }
         }

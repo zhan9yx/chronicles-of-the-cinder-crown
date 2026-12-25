@@ -430,6 +430,47 @@ function buildPurpleElderberryThicket(id, ctx) {
   return finish(id, g, ctx);
 }
 
+function _l1RetagBirchFlora(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let mid = newIndex.get(key);
+    if (!mid) {
+      newKeys.push(key);
+      mid = newKeys.length;
+      newIndex.set(key, mid);
+    }
+    return mid;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const r = (rgb >>> 16) & 255;
+      const gr = (rgb >>> 8) & 255;
+      const b = rgb & 255;
+      if (y <= 5 && r < 95 && gr < 75 && b < 65) key = 'soil';
+      else if (Math.abs(r - b) < 18 && Math.abs(r - gr) < 18 && r > 65 && r < 165 && y < 38) key = 'stone';
+      else if (r > gr + 12 && r > 70 && b < 95 && y < 48) key = 'timber';
+      else key = 'foliage';
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}
+
 // 5. c10_bir_amber_barberry_thicket (黄叶小檗丛)
 function buildAmberBarberryThicket(id, ctx) {
   const vs = 0.02;
@@ -465,6 +506,7 @@ function buildAmberBarberryThicket(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 2, cz);
+  _l1RetagBirchFlora(g);
   return finish(id, g, ctx);
 }
 
@@ -714,6 +756,7 @@ function buildCloverWildflowerSward(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 2, cz);
+  _l1RetagBirchFlora(g);
   return finish(id, g, ctx);
 }
 
@@ -835,6 +878,7 @@ function buildGladeWhiteDaisyPatch(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 2, cz);
+  _l1RetagBirchFlora(g);
   return finish(id, g, ctx);
 }
 
@@ -1135,6 +1179,7 @@ function buildCreekbankSweetflagClump(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 2, cz);
+  _l1RetagBirchFlora(g);
   return finish(id, g, ctx);
 }
 
@@ -1263,6 +1308,7 @@ function measureW02P2Span(g) {
 }
 
 function finishW02P2Submerged(id, g, ctx, originY) {
+  if (id === 'c10_bir_amber_barberry_thicket') _l1RetagBirchFlora(g);
   const span = measureW02P2Span(g);
   const h = finish(id, g, ctx);
   for (const buf of h.object3D.buffers) {

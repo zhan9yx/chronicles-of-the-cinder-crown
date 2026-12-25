@@ -325,6 +325,11 @@ function buildHighlandBarleySheafPatch(id, ctx) {
   }
 
   pruneSingleComponent(g);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 6 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (y <= 10 && r < 105 && gr < 80 && b < 65) return 'soil';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -377,6 +382,12 @@ function buildApothecarySageHerbBed(id, ctx) {
   }
 
   pruneSingleComponent(g);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 4 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (y <= 17 && (x <= 10 || x >= 65 || z <= 11 || z >= 48) && r > gr + 12 && b < 85) return 'timber';
+    if (y <= 14 && r < 115 && gr < 85 && b < 70) return 'soil';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1352,6 +1363,11 @@ function buildFarmlandSunflowerPumpkinRidge(id, ctx) {
   }
 
   pruneSingleComponent(g);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 8 && r < 105 && gr < 80 && b < 65) return 'soil';
+    if (y <= 10 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1396,6 +1412,11 @@ function buildAlpineEdelweissMossOutcrop(id, ctx) {
   }
 
   pruneSingleComponent(g);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 14 && r > 205 && gr > 210 && b > 215) return 'snow';
+    if (y <= 20 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 

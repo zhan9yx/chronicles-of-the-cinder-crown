@@ -130,6 +130,15 @@ const ICICLE_PILLAR_ORIGIN_Y = -0.374; // 11 cells * 0.034m = -0.374m <= -0.30m
 
 function finalizeAlpineV3(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 205 && gr > 210 && b > 215) return 'snow';
+    if (b > 185 && b > r + 22) return 'ice';
+    if (gr > r + 4 && gr > b + 4) return 'foliage';
+    if (y > 6 && r > gr + 12 && b < 90 && r < 150) return 'timber';
+    if (y <= 14 && r < 100 && gr < 78 && b < 68) return 'soil';
+    if (Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    return 'foliage';
+  });
   const h = finish(id, g, ctx);
   if (originY !== 0) {
     for (const buf of h.object3D.buffers || []) {
@@ -413,7 +422,7 @@ function buildHighlandRhododendron(id, ctx) {
     if (y > 26 && ((r > gr + 20 && r > 130 && (b > 90 || r > 175)) || (r > 190 && gr > 155 && b < 80))) return 'petal_blossom';
     if (gr > r + 6 && gr > b + 4) return y <= 5 ? 'moss_tuft' : 'foliage_leaf';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
-    if (y <= 18 && r < 82 && gr < 64 && r > gr + 6) return 'soil_loam';
+    if (y <= 18 && r < 82 && gr < 64 && r > gr + 6) return 'soil';
     return 'bark_rough';
   });
   return finalizeAlpineV3(id, g, ctx);
@@ -692,7 +701,7 @@ function buildHardyThornScrub(id, ctx) {
     if (y > 20 && r > 165 && gr > 130 && b < 95) return 'foliage_leaf';
     if (gr > r + 6 && gr > b + 4) return y <= 5 ? 'moss_tuft' : 'foliage_leaf';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
-    if (y <= 14 && r < 82 && gr < 64 && r > gr + 6) return 'soil_loam';
+    if (y <= 14 && r < 82 && gr < 64 && r > gr + 6) return 'soil';
     if (y <= 16 && r >= 80 && r <= 145 && r > b + 12 && r < gr + 32) return 'stone';
     return 'bark_rough';
   });
@@ -948,7 +957,7 @@ function buildColdwindTussockGrass(id, ctx) {
     if (gr > r + 4 && gr > b + 4) return 'foliage_leaf';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
     if (y <= 32 && r >= 80 && r <= 145 && r > b + 12 && r < gr + 32) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeAlpineV3(id, g, ctx);
 }

@@ -930,7 +930,7 @@ function buildDuneColumnarCactusV3(id, ctx) {
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y > 16 && r > 195 && gr > 190 && b > 175) return 'bark_rough';
     if (y <= 17 && ((r > 95 && gr < 105 && r > gr + 35) || (Math.abs(r - gr) < 24 && Math.abs(gr - b) < 30 && r < 185))) return 'stone';
-    return 'sand_dune';
+    return 'sand';
   });
   return finalizeSingleGrounded(id, g, ctx);
 }
@@ -1010,7 +1010,7 @@ function buildDesertTamariskThicketV3(id, ctx) {
       if (bestH >= 2) {
         const saltNoise = Math.sin(x * 0.41 + z * 0.37) * Math.cos(x * 0.23 - z * 0.29);
         const isSalt = bestH <= 3 && saltNoise > 0.45;
-        const mat = isSalt ? 'stone' : 'sand_dune';
+        const mat = isSalt ? 'stone' : 'sand';
         const fn = isSalt ? saltFrost : z > 78 && bestH < 10 ? sandShade : sand;
         for (let y = 0; y <= Math.min(g.dimY - 1, bestH); y += 1) {
           g.set(x, y, z, typeof fn === 'function' ? fn(x, y, z) : fn, mat);
@@ -1550,7 +1550,7 @@ function buildCamelthornScrubPatchV3(id, ctx) {
     if (y > 12 && r > 195 && gr > 190 && b > 180) return 'bark_rough';
     if (r > gr + 14 && r < 130 && gr < 95 && y > 3) return 'bark_rough';
     if (y <= 9 && ((r > 125 && gr < 95 && r > gr + 40) || (Math.abs(r - b) < 42 && r < 175))) return 'stone';
-    return 'sand_dune';
+    return 'sand';
   });
   return finalizeSingleGrounded(id, g, ctx);
 }

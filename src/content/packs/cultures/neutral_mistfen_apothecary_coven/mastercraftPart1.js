@@ -2313,8 +2313,9 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
       for (let dx = -28; dx <= 28; dx += 1) {
         const lobe = 1.0 + 0.16 * Math.sin(Math.atan2(dz, dx) * 3 + 0.7);
         if (Math.hypot(dx / rx, dz / rz) <= lobe) {
-          const col = y >= 10 ? mossTurf : (dx + dz) % 5 === 0 ? bogStone : mossTurf;
-          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz));
+          const isStone = !(y >= 10) && (dx + dz) % 5 === 0;
+          const col = isStone ? bogStone : mossTurf;
+          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz), isStone ? 'stone' : 'foliage');
         }
       }
     }
@@ -2329,7 +2330,8 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
       [58, 9, 38],
     ],
     rottenWood,
-    4.2
+    4.2,
+    'timber'
   );
   const rootPaths = [
     [[22, 16, 30], [17, 10, 22], [14, 3, 19]],
@@ -2338,7 +2340,7 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
     [[48, 17, 36], [53, 11, 45], [56, 4, 49]],
   ];
   for (const rp of rootPaths) {
-    strand(g, rp, aerialRoot, 1.5);
+    strand(g, rp, aerialRoot, 1.5, 'foliage');
   }
 
   // 2. 宽叶深青蓼蓝共生药草丛（围绕基座四周放射舒展 10 片宽阔带叶脉蓼蓝叶片）
@@ -2353,13 +2355,13 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
       const lz = Math.round(cz + Math.sin(ang) * (6 + s * 0.92));
       const ly = Math.round(13 + Math.sin(t * Math.PI * 0.82) * lift);
       const halfW = Math.max(1.0, Math.sin(t * Math.PI) * 3.2);
-      g.ellipsoid(lx, ly, lz, halfW, 1.1, halfW, s % 4 === 0 ? indigoGlowCore : leafCol);
+      g.ellipsoid(lx, ly, lz, halfW, 1.1, halfW, s % 4 === 0 ? indigoGlowCore : leafCol, s % 4 === 0 ? 'emissive_rune' : 'foliage');
     }
   }
 
   // 两株破苔而出的鲜嫩苦竹春笋
-  lathe(g, cx - 14, cz - 8, [[11, 3.2], [16, 2.5], [21, 1.6], [24, 0.8]], bambooShoot);
-  lathe(g, cx + 15, cz + 7, [[10, 2.8], [15, 2.1], [19, 1.2]], bambooShoot);
+  lathe(g, cx - 14, cz - 8, [[11, 3.2], [16, 2.5], [21, 1.6], [24, 0.8]], bambooShoot, 'foliage');
+  lathe(g, cx + 15, cz + 7, [[10, 2.8], [15, 2.1], [19, 1.2]], bambooShoot, 'foliage');
 
   // 3. 五株高挑垂弧花莛与靛光半透明雾沼幽灵兰花朵（含细长双燕尾垂瓣 drape）
   const orchids = [
@@ -2382,14 +2384,15 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
         [o.tx, o.ty, o.tz],
       ],
       orchidStem,
-      1.4
+      1.4,
+      'foliage'
     );
 
     // 靛蓝发光花蕊柱与三枚舒展幽白上萼瓣
-    g.ellipsoid(o.tx, o.ty, o.tz, 2.8, 2.6, 2.8, indigoGlowCore);
-    strand(g, [[o.tx, o.ty + 1, o.tz], [o.tx, o.ty + 6, o.tz - 2]], ghostPetal, 1.4);
-    strand(g, [[o.tx, o.ty, o.tz], [o.tx - 6, o.ty + 3, o.tz + 1]], ghostPetal, 1.4);
-    strand(g, [[o.tx, o.ty, o.tz], [o.tx + 6, o.ty + 3, o.tz + 1]], ghostPetal, 1.4);
+    g.ellipsoid(o.tx, o.ty, o.tz, 2.8, 2.6, 2.8, indigoGlowCore, 'emissive_rune');
+    strand(g, [[o.tx, o.ty + 1, o.tz], [o.tx, o.ty + 6, o.tz - 2]], ghostPetal, 1.4, 'foliage');
+    strand(g, [[o.tx, o.ty, o.tz], [o.tx - 6, o.ty + 3, o.tz + 1]], ghostPetal, 1.4, 'foliage');
+    strand(g, [[o.tx, o.ty, o.tz], [o.tx + 6, o.ty + 3, o.tz + 1]], ghostPetal, 1.4, 'foliage');
 
     // 幽灵兰标志性双分叉细长飘逸燕尾垂唇瓣（drape 直接锚定于花萼中心 o.tx, o.ty - 1, o.tz！）
     for (const sx of [-1, 1]) {
@@ -2406,9 +2409,9 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
           ];
         },
         (x, y, z) => (y >= o.ty - 5 ? indigoGlowCore(x, y, z) : ghostPetal(x, y, z)),
-        MAT_SOLID
+        'foliage'
       );
-      weldLatestDrape(g, 2, o.tailLen, null, ghostPetal, MAT_SOLID);
+      weldLatestDrape(g, 2, o.tailLen, null, ghostPetal, 'foliage');
     }
   }
 

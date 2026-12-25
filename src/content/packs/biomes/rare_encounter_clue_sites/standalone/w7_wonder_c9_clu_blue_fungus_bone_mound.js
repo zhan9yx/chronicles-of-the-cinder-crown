@@ -107,14 +107,15 @@ function buildGrid() {
       const h = Math.max(3, Math.round(4 + (1 - d) * 6 + fbm2(x, z, 9, 43) * 3));
       for (let y = 0; y <= h; y++) {
         let col;
-        let mat = 'fungus';
+        let mat = 'soil';
         if (y === h) {
           const sp = fbm2(x, z, 6, 131);
           if (sp > 0.72 && d < 0.78) {
             col = paintFungiGlow(x, y, z);
-            mat = 'crystal';
+            mat = 'emissive_rune';
           } else if (sp > 0.52) {
             col = paintMoss(x, y, z);
+            mat = 'foliage';
           } else {
             col = paintMire(x, y, z);
           }
@@ -139,7 +140,7 @@ function buildGrid() {
         const inEye = dx > 1 && dx < 9 && dy > 0 && dy < 7 && Math.abs(dz) > 6;
         if (inEye) continue;
         const c = dy > 2 ? paintBonePale(sx + dx, sy + dy, sz + dz) : paintBoneShade(sx + dx, sy + dy, sz + dz);
-        g.set(sx + dx, sy + dy, sz + dz, c, 'fungus');
+        g.set(sx + dx, sy + dy, sz + dz, c, 'stone');
       }
     }
   }
@@ -154,7 +155,7 @@ function buildGrid() {
       ],
       0xe5dfd0,
       3,
-      'fungus'
+      'stone'
     );
   }
 
@@ -173,7 +174,7 @@ function buildGrid() {
         ],
         0xe5dfd0,
         3,
-        'fungus'
+        'stone'
       );
     }
   }
@@ -201,7 +202,7 @@ function buildGrid() {
             : (hash3i(Math.round(c.x + dx), Math.round(c.y + dy), Math.round(c.z + dz), 317 + ci) > 0.4 ? paintFungiGlow(c.x + dx, c.y + dy, c.z + dz) : paintFungiDeep(c.x + dx, c.y + dy, c.z + dz));
           const wx = Math.round(c.x + dx), wy = Math.round(c.y + dy), wz = Math.round(c.z + dz);
           if (wx >= 0 && wx < W && wy >= 0 && wy < H && wz >= 0 && wz < D) {
-            g.set(wx, wy, wz, col, 'fungus');
+            g.set(wx, wy, wz, col, 'foliage');
           }
         }
       }
@@ -218,7 +219,7 @@ function buildGrid() {
     ],
     0x5c422c,
     1,
-    'fungus'
+    'timber'
   );
   g.set(Math.round(cx + 5), 11, Math.round(cz + 3), paintRust(0, 0, 0), 'metal');
   g.set(Math.round(cx + 6), 11, Math.round(cz + 3), paintRust(0, 0, 0), 'metal');

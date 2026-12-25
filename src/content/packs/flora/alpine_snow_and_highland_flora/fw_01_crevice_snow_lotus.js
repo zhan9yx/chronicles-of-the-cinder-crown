@@ -127,12 +127,12 @@ function hexDist(dx, dz) {
   return Math.max(ax, ax * 0.5 + az * 0.866);
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'foliage') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'foliage') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -289,7 +289,7 @@ function buildGlacialIceCrystals(g) {
 function buildSnowLotus(g, cx, baseY, cz, scale = 1.0) {
   // Stout velvety alpine stem & root collar anchored in the cleft scree
   const stemR = Math.max(2, Math.round(3.2 * scale));
-  boxSafe(g, cx - stemR, baseY - 2, cz - stemR, cx + stemR, baseY + Math.round(4 * scale), cz + stemR, PAL.bractDark, 'matte');
+  boxSafe(g, cx - stemR, baseY - 2, cz - stemR, cx + stemR, baseY + Math.round(4 * scale), cz + stemR, PAL.bractDark, 'foliage');
 
   // A. Basal rosette of velvety silver-green serrated bracts (10 radiating leaves)
   const bractCount = scale >= 0.8 ? 10 : 6;
@@ -313,9 +313,9 @@ function buildSnowLotus(g, cx, baseY, cz, scale = 1.0) {
         const vz = Math.round(lz + pz * w);
         const isEdge = Math.abs(w) === halfW || t > 0.8;
         const col = isEdge ? PAL.bractSilver : t < 0.35 ? PAL.bractDark : PAL.bractVelvet;
-        setSafe(g, vx, ly, vz, col, 'matte');
+        setSafe(g, vx, ly, vz, col, 'foliage');
         if (Math.abs(w) < halfW) {
-          setSafe(g, vx, ly - 1, vz, PAL.bractDark, 'matte');
+          setSafe(g, vx, ly - 1, vz, PAL.bractDark, 'foliage');
         }
       }
     }
@@ -324,12 +324,12 @@ function buildSnowLotus(g, cx, baseY, cz, scale = 1.0) {
   // B. Three concentric upward-cupped tiers of translucent-white & pale-jade lotus petals
   const tiers = scale >= 0.8
     ? [
-        { count: 10, len: 16, lift: 15, baseSpread: 4, phase: 0.0, colBase: PAL.petalJade, colTip: PAL.petalPaleJade, matTip: 'matte' },
-        { count: 8, len: 14, lift: 21, baseSpread: 3, phase: 0.38, colBase: PAL.petalPaleJade, colTip: PAL.petalWhite, matTip: 'matte' },
+        { count: 10, len: 16, lift: 15, baseSpread: 4, phase: 0.0, colBase: PAL.petalJade, colTip: PAL.petalPaleJade, matTip: 'foliage' },
+        { count: 8, len: 14, lift: 21, baseSpread: 3, phase: 0.38, colBase: PAL.petalPaleJade, colTip: PAL.petalWhite, matTip: 'foliage' },
         { count: 6, len: 11, lift: 25, baseSpread: 2, phase: 0.75, colBase: PAL.petalWhite, colTip: PAL.petalLuminous, matTip: 'emissive_glass' },
       ]
     : [
-        { count: 6, len: Math.round(13 * scale), lift: Math.round(15 * scale), baseSpread: 2, phase: 0.2, colBase: PAL.petalJade, colTip: PAL.petalWhite, matTip: 'matte' },
+        { count: 6, len: Math.round(13 * scale), lift: Math.round(15 * scale), baseSpread: 2, phase: 0.2, colBase: PAL.petalJade, colTip: PAL.petalWhite, matTip: 'foliage' },
         { count: 5, len: Math.round(10 * scale), lift: Math.round(19 * scale), baseSpread: 1, phase: 0.6, colBase: PAL.petalPaleJade, colTip: PAL.petalLuminous, matTip: 'emissive_glass' },
       ];
 
@@ -353,10 +353,10 @@ function buildSnowLotus(g, cx, baseY, cz, scale = 1.0) {
           const vz = Math.round(cz + sa * radial + pz * w);
           const isTip = t > 0.72;
           const col = isTip ? tier.colTip : tier.colBase;
-          const mat = isTip ? tier.matTip : 'matte';
+          const mat = isTip ? tier.matTip : 'foliage';
           setSafe(g, vx, ly, vz, col, mat);
           if (Math.abs(w) < halfW && t < 0.85) {
-            setSafe(g, vx, ly - 1, vz, tier.colBase, 'matte');
+            setSafe(g, vx, ly - 1, vz, tier.colBase, 'foliage');
           }
         }
       }
@@ -381,7 +381,7 @@ function buildSnowLotus(g, cx, baseY, cz, scale = 1.0) {
         } else {
           col = PAL.stamenVioletDeep;
         }
-        setSafe(g, cx + ox, heartBaseY + oy, cz + oz, col, 'matte');
+        setSafe(g, cx + ox, heartBaseY + oy, cz + oz, col, 'foliage');
       }
     }
   }

@@ -657,6 +657,12 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 6, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 6 && r < 95 && gr < 75 && b < 65) return 'soil';
+    if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22 && r < 145) return 'stone';
+    if (r > gr + 12 && r > 65 && b < 80 && y <= 14) return 'timber';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -898,6 +904,12 @@ export function buildFrostspineEdelweissTuft(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 9, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 205 && gr > 210 && b > 215 && y < 18) return 'snow';
+    if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (r > gr + 12 && b < 85 && y <= 14) return 'soil';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -958,6 +970,11 @@ export function buildMistfenGlowCattailReed(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 5, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 8 && r < 95 && gr < 75 && b < 65) return 'soil';
+    if (y <= 10 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1012,6 +1029,11 @@ export function buildAmberChanterelleCluster(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, 33, 4, 29);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 7 && r < 95 && gr < 75 && b < 65) return 'soil';
+    if (y <= 15 && r > gr + 12 && b < 85 && r < 145) return 'timber';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1076,6 +1098,11 @@ export function buildAzureSporeParasolFungus(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 7, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 10 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22 && r < 115) return 'stone';
+    if (y <= 10 && r > gr + 12 && b < 85 && r < 140) return 'timber';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1171,6 +1198,11 @@ export function buildCinnabarEmberCrystalNode(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 5, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 8 && r < 95 && gr < 75 && b < 65) return 'soil';
+    if (y <= 10 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1231,11 +1263,11 @@ export function buildGoldenWheatRidgeRow(id, ctx = {}) {
   ensureSingleComponent(g, 43, 3, 30);
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 11 && r > 145 && gr > 110 && (b < 115 || (r > 200 && gr > 180))) return 'crop_grain';
+    if (y > 11 && r > 145 && gr > 110 && (b < 115 || (r > 200 && gr > 180))) return 'foliage';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y <= 10 && Math.abs(r - b) <= 26 && r > 60) return 'stone';
     if (y <= 10 && b >= gr && gr >= r && b - r <= 40) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finish(id, g, ctx);
 }
@@ -1301,6 +1333,12 @@ export function buildTrellisWineGrapeVine(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, 44, 3, cz);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 8 && r < 95 && gr < 75 && b < 65) return 'soil';
+    if (r > gr + 14 && r > 70 && b < 85 && y >= 8) return 'timber';
+    if (Math.abs(r - b) < 22 && Math.abs(r - gr) < 22 && y <= 12) return 'stone';
+    return 'foliage';
+  });
   return finish(id, g, ctx);
 }
 

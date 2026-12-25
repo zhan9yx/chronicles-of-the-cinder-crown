@@ -238,12 +238,12 @@ function pickMoss(x, y, z) {
   return PAL.mossBright;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -285,13 +285,16 @@ function buildSteppedWellheadBase(g) {
         const bedTop = FLOOR_VY - 1;
         for (let y = 0; y <= bedTop; y++) {
           let col = pickBasalt(x, y, z, true);
+          let mat = 'stone';
           if (y === bedTop) {
             const h = hash2(x, z);
-            if (h < 0.38) col = PAL.siltBed;
-            else if (h < 0.72) col = PAL.pebbleGrey;
+            if (h < 0.38) {
+              col = PAL.siltBed;
+              mat = 'soil';
+            } else if (h < 0.72) col = PAL.pebbleGrey;
             else col = PAL.basaltWet;
           }
-          g.set(x, y, z, col, 'matte');
+          g.set(x, y, z, col, mat);
         }
         continue;
       }
@@ -417,12 +420,12 @@ function buildSteppedWellheadBase(g) {
           col = band ? PAL.basaltLight : pickBasalt(x, y, z, false);
         }
 
-        g.set(x, y, z, col, 'matte');
+        g.set(x, y, z, col, isCopedLimestone && y >= topY - 1 && !isRunnel ? 'ashlar' : 'stone');
       }
 
       // Mossy tufts along runnel banks and lower stair crevices
       if (isRunnel && hCell < 0.35 && topY + 1 < DIM_Y) {
-        setSafe(g, x, topY + 1, z, pickMoss(x, topY + 1, z), 'matte');
+        setSafe(g, x, topY + 1, z, pickMoss(x, topY + 1, z), 'foliage');
       }
     }
   }
@@ -431,7 +434,7 @@ function buildSteppedWellheadBase(g) {
   for (let z = CZ + 22; z <= CZ + 36; z++) {
     for (let x = CX - 2; x <= CX + 2; x++) {
       g.clearBox(x, RIM_VY - 2, z, x, RIM_VY + 2, z);
-      setSafe(g, x, RIM_VY - 3, z, PAL.basaltWet, 'matte');
+      setSafe(g, x, RIM_VY - 3, z, PAL.basaltWet, 'stone');
     }
   }
 }
@@ -479,8 +482,8 @@ function buildCatenaryChain(g, a, b, sag = 4.2) {
  */
 function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
   // Stepped mossy plinth
-  boxSafe(g, cx - 4, baseY, cz - 4, cx + 4, baseY + 2, cz + 4, PAL.basaltMid, 'matte');
-  boxSafe(g, cx - 3, baseY + 3, cz - 3, cx + 3, baseY + 5, cz + 3, PAL.limestoneDark, 'matte');
+  boxSafe(g, cx - 4, baseY, cz - 4, cx + 4, baseY + 2, cz + 4, PAL.basaltMid, 'stone');
+  boxSafe(g, cx - 3, baseY + 3, cz - 3, cx + 3, baseY + 5, cz + 3, PAL.limestoneDark, 'ashlar');
 
   // Tapered weathered monolith shaft
   for (let dy = 6; dy <= height; dy++) {
@@ -493,10 +496,12 @@ function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
         if (dy > height - 4 && ox === hw && oz === hd) continue;
         let col = hash3(cx + ox, baseY + (dy >> 1), cz + oz) > 0.6 ? pickLimestone(cx + ox, baseY + dy, cz + oz) : pickBasalt(cx + ox, baseY + dy, cz + oz, false);
         // Mossy cap ledges
+        let mat = 'stone';
         if (dy === 6 && Math.abs(ox) === hw && hash2(cx + ox, cz + oz) < 0.55) {
           col = pickMoss(cx + ox, baseY + dy, cz + oz);
+          mat = 'foliage';
         }
-        setSafe(g, cx + ox, baseY + dy, cz + oz, col, 'matte');
+        setSafe(g, cx + ox, baseY + dy, cz + oz, col, mat);
       }
     }
 
@@ -507,13 +512,13 @@ function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
       if (isRuneLine) {
         const isBrightGlyph = glyphWave > 0.78;
         const glyphCol = isBrightGlyph ? PAL.runeGlow : PAL.runeCarve;
-        const mat = isBrightGlyph ? 'emissive_glass' : 'matte';
+        const mat = isBrightGlyph ? 'emissive_glass' : 'stone';
         setSafe(g, cx, baseY + dy, cz + hd, glyphCol, mat);
         if (isBrightGlyph) {
-          setSafe(g, cx - 1, baseY + dy, cz + hd, PAL.runeCarve, 'matte');
-          setSafe(g, cx + 1, baseY + dy, cz + hd, PAL.runeCarve, 'matte');
+          setSafe(g, cx - 1, baseY + dy, cz + hd, PAL.runeCarve, 'stone');
+          setSafe(g, cx + 1, baseY + dy, cz + hd, PAL.runeCarve, 'stone');
         }
-        setSafe(g, cx, baseY + dy, cz - hd, PAL.runeCarve, 'matte');
+        setSafe(g, cx, baseY + dy, cz - hd, PAL.runeCarve, 'stone');
       }
     }
   }
@@ -524,8 +529,8 @@ function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
  */
 function buildLanternBollard(g, cx, baseY, cz) {
   // Carved basalt bollard pedestal
-  boxSafe(g, cx - 2, baseY, cz - 2, cx + 2, baseY + 2, cz + 2, PAL.basaltMid, 'matte');
-  boxSafe(g, cx - 1, baseY + 3, cz - 1, cx + 1, baseY + 10, cz + 1, PAL.limestoneMid, 'matte');
+  boxSafe(g, cx - 2, baseY, cz - 2, cx + 2, baseY + 2, cz + 2, PAL.basaltMid, 'stone');
+  boxSafe(g, cx - 1, baseY + 3, cz - 1, cx + 1, baseY + 10, cz + 1, PAL.limestoneMid, 'ashlar');
   boxSafe(g, cx - 2, baseY + 11, cz - 2, cx + 2, baseY + 12, cz + 2, PAL.ironDark, 'metal');
 
   // Forged iron lantern corner posts
@@ -560,10 +565,10 @@ function buildMossAndRubble(g) {
     [114, 43, 66],
   ];
   for (const [rx, ry, rz] of rubbleSpots) {
-    boxSafe(g, rx - 1, ry, rz - 1, rx + 1, ry + 1, rz + 1, PAL.limestoneDark, 'matte');
-    setSafe(g, rx, ry + 2, rz, PAL.mossMid, 'matte');
-    setSafe(g, rx + 2, ry, rz, PAL.basaltLight, 'matte');
-    setSafe(g, rx - 2, ry, rz + 1, PAL.lichenPale, 'matte');
+    boxSafe(g, rx - 1, ry, rz - 1, rx + 1, ry + 1, rz + 1, PAL.limestoneDark, 'stone');
+    setSafe(g, rx, ry + 2, rz, PAL.mossMid, 'foliage');
+    setSafe(g, rx + 2, ry, rz, PAL.basaltLight, 'stone');
+    setSafe(g, rx - 2, ry, rz + 1, PAL.lichenPale, 'foliage');
   }
 }
 

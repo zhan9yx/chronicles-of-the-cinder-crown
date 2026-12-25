@@ -161,7 +161,7 @@ export function build(id = entryId, ctx = {}) {
           if (py >= H - 2) continue;
           const n3 = hash3i(mx + dx, py, mz + dz, seed + 17);
           if (dy <= 0) {
-            g.set(mx + dx, py, mz + dz, norm > 0.85 ? 0xf0abfc : gillColor, norm > 0.85 ? 'emissive_glass' : 'fungus');
+            g.set(mx + dx, py, mz + dz, norm > 0.85 ? 0xf0abfc : gillColor, norm > 0.85 ? 'emissive_glass' : 'foliage');
           } else if (dy === domeY && n3 > 0.78) {
             g.set(mx + dx, py, mz + dz, pickPalette(n3, capEdge), 'emissive_glass');
           } else if (norm < 0.45) {

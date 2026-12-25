@@ -401,9 +401,9 @@ export function build(ctx = {}) {
   g.clearBox(71, FLOOR_VY, 24, 112, RIM_VY + 2, 96);
 
     _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 195 && gr > 195 && b > 185) return 'crystal';
+    if (r > 195 && gr > 195 && b > 185) return 'glass';
     if (gr > r + 6 && gr > b + 6) return y <= 8 ? 'moss' : 'foliage';
-    if (r > gr + 32 && r > 100 && b < 90) return 'sandstone';
+    if (r > gr + 32 && r > 100 && b < 90) return 'stone';
     if (r > gr + 8 && r > b + 14 && r < 185 && b < 105) return 'timber';
     if (y <= 5 && r < 110 && gr < 95) return 'soil';
     return 'stone';

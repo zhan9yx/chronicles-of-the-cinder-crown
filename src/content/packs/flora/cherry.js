@@ -28,17 +28,18 @@ export function cherry(id, ctx) {
       g,
       [p(reach, rootTipY), p(reach * 0.6, 6), p(8, 17), p(3, 30)],
       i % 2 === 0 ? bark : barkDark,
-      2.6
+      2.6,
+      'timber'
     );
     if (i % 2 === 0) {
       const [mx, , mz] = p(reach * 0.52, 7);
-      g.ellipsoid(mx, 7, mz, 3.0, 1.5, 2.8, i % 4 === 0 ? moss : blossomHex[5]);
+      g.ellipsoid(mx, 7, mz, 3.0, 1.5, 2.8, i % 4 === 0 ? moss : blossomHex[5], 'foliage');
     }
   }
 
   // Gnarled ancient cherry trunk with three organic bends (y = 5..76)
-  strand(g, [[88, 5, 78], [82, 32, 79], [91, 57, 81], [86, 76, 77]], bark, 6.8);
-  strand(g, [[90, 8, 77], [84, 33, 78], [92, 55, 80]], barkDark, 4.4);
+  strand(g, [[88, 5, 78], [82, 32, 79], [91, 57, 81], [86, 76, 77]], bark, 6.8, 'timber');
+  strand(g, [[90, 8, 77], [84, 33, 78], [92, 55, 80]], barkDark, 4.4, 'timber');
 
   // 8 spreading crooked boughs & billowing multi-depth sakura blossom clouds
   for (let i = 0; i < 8; i += 1) {
@@ -50,10 +51,10 @@ export function cherry(id, ctx) {
       h,
       78 + k * Math.sin(a) + t * Math.cos(a),
     ];
-    strand(g, [[88, 50 + i * 3, 79], p(r * 0.46, y - 25, -5), p(r * 0.82, y - 18, 4), p(r, y)], bark, 2.8);
+    strand(g, [[88, 50 + i * 3, 79], p(r * 0.46, y - 25, -5), p(r * 0.82, y - 18, 4), p(r, y)], bark, 2.8, 'timber');
     for (const s of [-1, 1]) {
       const tip = p(r + s * 4, y + 6 * s, s * 13);
-      strand(g, [p(r * 0.82, y - 18, 4), tip], barkDark, 1.5);
+      strand(g, [p(r * 0.82, y - 18, 4), tip], barkDark, 1.5, 'timber');
       const puffs = (i + (s > 0 ? 1 : 0)) % 3 === 0 ? 1 : 2;
       for (let j = 0; j < puffs; j += 1) {
         const x = tip[0] + Math.sin(j * 2.5 + i) * 6;
@@ -66,16 +67,16 @@ export function cherry(id, ctx) {
             Math.max(0, Math.floor((v - tip[1] + 7) / 3.4) + k - 1)
           );
           return blossomHex[idx];
-        });
+        }, 'foliage');
       }
     }
   }
   // High airy crown blossom cluster
-  strand(g, [[86, 76, 77], [85, 132, 76]], bark, 2.4);
+  strand(g, [[86, 76, 77], [85, 132, 76]], bark, 2.4, 'timber');
   g.ellipsoid(85, 136, 76, 13.5, 8.5, 12.5, (u, v, w) => {
     const idx = Math.min(7, Math.max(2, Math.floor((v - 127) / 2.8)));
     return blossomHex[idx];
-  });
+  }, 'foliage');
 
   const h = finish(id, g, ctx);
   for (const buf of h.object3D.buffers) {

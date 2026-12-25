@@ -1343,7 +1343,7 @@ function buildBlueberryBush(id, ctx) {
     if (b > r + 14 && b > gr + 10) return 'crop_fruit';
     if (r > gr + 22 && r > 120 && y > 10) return 'foliage_leaf';
     if (gr > r + 6 && gr > b + 4) return y <= 4 ? 'moss_tuft' : 'foliage_leaf';
-    if (y <= 4 && r < 95 && gr < 75) return 'soil_loam';
+    if (y <= 4 && r < 95 && gr < 75) return 'soil';
     return 'bark_rough';
   });
   return finish(id, g, ctx);
@@ -1409,7 +1409,7 @@ function buildHazelnutShrub(id, ctx) {
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (y > 12 && r > 130 && gr > 90 && b < 90) return 'crop_fruit';
     if (gr > r + 6 && gr > b + 4) return y <= 4 ? 'moss_tuft' : 'foliage_leaf';
-    if (y <= 4 && r < 95 && gr < 75) return 'soil_loam';
+    if (y <= 4 && r < 95 && gr < 75) return 'soil';
     return 'bark_rough';
   });
   return finish(id, g, ctx);
@@ -1493,7 +1493,7 @@ function buildWitchHazelClump(id, ctx) {
     if (y > 12 && r > 170 && gr > 135 && b < 90) return 'petal_blossom';
     if (y > 12 && r > 215 && gr > 210 && b > 200) return 'petal_blossom';
     if (gr > r + 6 && gr > b + 4) return y <= 4 ? 'moss_tuft' : 'foliage_leaf';
-    if (y <= 4 && r < 95 && gr < 75) return 'soil_loam';
+    if (y <= 4 && r < 95 && gr < 75) return 'soil';
     return 'bark_rough';
   });
   return finish(id, g, ctx);

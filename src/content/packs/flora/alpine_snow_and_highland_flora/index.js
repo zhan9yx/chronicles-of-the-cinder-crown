@@ -113,20 +113,20 @@ function _w25e2BuildColdwindTussockGrass(id, ctx) {
         const rockZone = isRockShoulder || bDist < 0.9 || (rNorm > 0.65 && n1 > 0.55);
         if (y === topY) {
           if (rockZone && y >= 7 && n1 > 0.58) {
-            g.set(x, y, z, n2 > 0.1 ? pSnow(x, y, z) : pSnowSh(x, y, z), 2);
+            g.set(x, y, z, n2 > 0.1 ? pSnow(x, y, z) : pSnowSh(x, y, z), 'snow');
           } else if (rockZone) {
-            g.set(x, y, z, n1 > 0.62 ? pSlateLt(x, y, z) : n1 > 0.28 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 2);
+            g.set(x, y, z, n1 > 0.62 ? pSlateLt(x, y, z) : n1 > 0.28 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 'stone');
           } else if (n1 > 0.78 && rNorm > 0.45 && y <= 5) {
-            g.set(x, y, z, pSnowSh(x, y, z), 2);
+            g.set(x, y, z, pSnowSh(x, y, z), 'snow');
           } else if (n2 > -0.15) {
-            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 3);
+            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 'foliage');
           } else {
-            g.set(x, y, z, n1 > 0.5 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 3);
+            g.set(x, y, z, n1 > 0.5 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 'soil');
           }
         } else if (rockZone || y < topY - 2) {
-          g.set(x, y, z, n1 > 0.5 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 2);
+          g.set(x, y, z, n1 > 0.5 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 'stone');
         } else {
-          g.set(x, y, z, n1 > 0.4 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 3);
+          g.set(x, y, z, n1 > 0.4 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 'soil');
         }
       }
     }
@@ -197,14 +197,14 @@ function _w25e2BuildColdwindTussockGrass(id, ctx) {
             : isSage
               ? t < 0.35 ? pSageDk(px, py, pz) : pSageMd(px, py, pz)
               : t < 0.28 ? pStrawDk(px, py, pz) : t < 0.68 ? pStrawMd(px, py, pz) : pStrawHi(px, py, pz);
-        g.set(px, py, pz, col, 4);
+        g.set(px, py, pz, col, 'foliage');
         if (t < 0.38) {
-          g.set(Math.min(82, px + (s % 2)), py, pz, col, 4);
+          g.set(Math.min(82, px + (s % 2)), py, pz, col, 'foliage');
         }
         if (s > 0) {
           const [ox, oy, oz] = pts[s - 1];
           if (Math.abs(px - ox) > 1 || Math.abs(py - oy) > 1 || Math.abs(pz - oz) > 1) {
-            strand(g, [[ox, oy, oz], [px, py, pz]], col, 0, 4);
+            strand(g, [[ox, oy, oz], [px, py, pz]], col, 0, 'foliage');
           }
         }
       }
@@ -276,14 +276,14 @@ function _w25e2BuildHighlandRhododendron(id, ctx) {
       for (let y = 0; y <= topY; y++) {
         if (y === topY) {
           if (y >= 8 && crag > 0.18 && n1 > 0.46) {
-            g.set(x, y, z, n1 > 0.7 ? pSnow(x, y, z) : pSnowSh(x, y, z), 2);
+            g.set(x, y, z, n1 > 0.7 ? pSnow(x, y, z) : pSnowSh(x, y, z), 'snow');
           } else if (crag < -0.22 && rNorm < 0.85) {
-            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 3);
+            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 'foliage');
           } else {
-            g.set(x, y, z, n1 > 0.65 ? pGranLt(x, y, z) : n1 > 0.3 ? pGranMd(x, y, z) : pGranDk(x, y, z), 2);
+            g.set(x, y, z, n1 > 0.65 ? pGranLt(x, y, z) : n1 > 0.3 ? pGranMd(x, y, z) : pGranDk(x, y, z), 'stone');
           }
         } else {
-          g.set(x, y, z, n1 > 0.52 ? pGranMd(x, y, z) : pGranDk(x, y, z), 2);
+          g.set(x, y, z, n1 > 0.52 ? pGranMd(x, y, z) : pGranDk(x, y, z), 'stone');
         }
       }
     }
@@ -314,7 +314,7 @@ function _w25e2BuildHighlandRhododendron(id, ctx) {
           if (px < 1 || px > 80 || py < 1 || py > 62 || pz < 1 || pz > 76) continue;
           const col =
             t < 0.35 ? pLeafDk(px, py, pz) : t > 0.72 ? pLeafHi(px, py, pz) : pLeafMd(px, py, pz);
-          g.set(px, py, pz, col, 4);
+          g.set(px, py, pz, col, 'foliage');
         }
       }
     }
@@ -351,7 +351,7 @@ function _w25e2BuildHighlandRhododendron(id, ctx) {
             } else {
               col = variant === 1 ? pPetVi(px, py, pz) : pPetMd(px, py, pz);
             }
-            g.set(px, py, pz, col, 4);
+            g.set(px, py, pz, col, 'foliage');
           }
         }
       }
@@ -383,8 +383,8 @@ function _w25e2BuildHighlandRhododendron(id, ctx) {
     const midX = Math.round((startX + hd.x) * 0.5 + (rnd() - 0.5) * 6);
     const midY = Math.round((startY + hd.y) * 0.5 + (rnd() - 0.5) * 3);
     const midZ = Math.round((startZ + hd.z) * 0.5 + (rnd() - 0.5) * 6);
-    strand(g, [[startX, startY, startZ], [midX, midY, midZ], [hd.x, hd.y - 3, hd.z]], pBarkDk, 1, 3);
-    strand(g, [[startX, startY + 2, startZ], [midX, midY + 1, midZ]], pBarkMd, 0, 3);
+    strand(g, [[startX, startY, startZ], [midX, midY, midZ], [hd.x, hd.y - 3, hd.z]], pBarkDk, 1, 'timber');
+    strand(g, [[startX, startY + 2, startZ], [midX, midY + 1, midZ]], pBarkMd, 0, 'timber');
 
     addLeafRosette(hd.x, hd.y - 3, hd.z, 11, hd.l);
     addFlowerCluster(hd.x, hd.y + 1, hd.z, hd.r, hd.v);

@@ -550,11 +550,11 @@ export function build(options = {}) {
 
     _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 140 && gr > 85 && b < 95 && y > 10) return 'fungus_cap';
-    if (r > 170 && gr > 155 && b > 110 && y > 6) return 'fungus_cap';
+    if (r > 140 && gr > 85 && b < 95 && y > 10) return 'foliage';
+    if (r > 170 && gr > 155 && b > 110 && y > 6) return 'foliage';
     if (gr > r + 6 && gr > b + 4) return y <= 8 ? 'moss_tuft' : 'foliage_leaf';
     if (y <= 6 && b >= gr && gr >= r && b - r <= 35) return 'stone';
-    if (y <= 5 && r < 90 && gr < 75) return 'soil_loam';
+    if (y <= 5 && r < 90 && gr < 75) return 'soil';
     return 'bark_rough';
   });
   return finish(ITEM_ID, g, options, {

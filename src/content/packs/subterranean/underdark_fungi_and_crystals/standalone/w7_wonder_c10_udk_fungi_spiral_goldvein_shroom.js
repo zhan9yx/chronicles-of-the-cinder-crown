@@ -170,7 +170,7 @@ function buildVoxelGrid() {
         const vz = Math.round(capCz + dz);
         const vein = Math.sin(ang * 6 + r * 7.5);
         if (y === yMin && r > 0.25) {
-          setV(vx, y, vz, pick(PAL.gillWarm, hash2i(vx, vz, 419)), 'fungus');
+          setV(vx, y, vz, pick(PAL.gillWarm, hash2i(vx, vz, 419)), 'foliage');
         } else if (y >= domeY - 1 && vein > 0.72) {
           setV(vx, y, vz, PAL.goldVein[1], 'emissive_glass');
         } else {

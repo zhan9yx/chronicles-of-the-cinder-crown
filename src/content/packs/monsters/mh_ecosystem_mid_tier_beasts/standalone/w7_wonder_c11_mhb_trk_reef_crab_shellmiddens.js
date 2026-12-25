@@ -152,7 +152,7 @@ export const atmosphereProfile = Object.freeze({
 function buildVoxelGrid() {
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  const setV = (x, y, z, col, mat = 'coral') => {
+  const setV = (x, y, z, col, mat = 'stone') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -178,14 +178,17 @@ function buildVoxelGrid() {
       for (let y = 0; y <= hTop; y++) {
         const hn = hash3i(x, y, z, 3301);
         let col;
+        let mat = 'sand';
         if (moundDist < 0.85 && y >= hTop - 3) {
           col = hn > 0.65 ? pick(PAL.shellOyster, hn) : hn > 0.3 ? pick(PAL.shellCream, hn) : pick(PAL.coralBank, hn);
+          mat = 'stone';
         } else if (isPocket) {
           col = pick(PAL.sandDamp, hn);
         } else {
           col = hn > 0.82 ? pick(PAL.kelpDark, hn) : PAINT_SAND(x, y, z);
+          if (hn > 0.82) mat = 'foliage';
         }
-        setV(x, y, z, col, 'coral');
+        setV(x, y, z, col, mat);
       }
     }
   }
@@ -206,7 +209,7 @@ function buildVoxelGrid() {
             const vx = Math.round(ox + dx);
             const vy = Math.round(oy + dy);
             const vz = Math.round(oz + dz);
-            setV(vx, vy, vz, PAINT_CRAB(vx, vy, vz), 'coral');
+            setV(vx, vy, vz, PAINT_CRAB(vx, vy, vz), 'scale');
           }
         }
       }

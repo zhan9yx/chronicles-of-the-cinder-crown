@@ -504,7 +504,7 @@ export function build(options = {}) {
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (b >= gr && gr >= r && b - r <= 35) return 'stone';
     if (Math.abs(r - b) < 20 && r > 70 && r < 150) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finish(ITEM_ID, g, options, {
     spec,

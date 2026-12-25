@@ -452,7 +452,7 @@ function addReedTuft(g, cx, baseY, cz, height, P) {
       ],
       dh === 0 ? P.reedMid : P.reedDark,
       0,
-      'foliage_reed'
+      'foliage'
     );
     clampBox(
       g,
@@ -697,7 +697,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         y,
         48,
         ((y & 1) === 0) ? P.ironDark : P.hempDark,
-        ((y & 1) === 0) ? 'forged_metal' : 'rope_hemp'
+        ((y & 1) === 0) ? 'forged_metal' : 'thatch'
       );
     }
   }
@@ -763,7 +763,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       }
     }
   }
-  strand(g, [[ropeCx - 4, 3, ropeCz + 3], [ropeCx - 9, 3, ropeCz + 5], [ropeCx - 13, 4, ropeCz + 3]], P.hempRope, 0, 'rope_hemp');
+  strand(g, [[ropeCx - 4, 3, ropeCz + 3], [ropeCx - 9, 3, ropeCz + 5], [ropeCx - 13, 4, ropeCz + 3]], P.hempRope, 0, 'thatch');
 
   clampBox(g, 76, 3, 24, 86, 11, 34, P.timberBody);
   clampBox(g, 75, 5, 23, 87, 6, 35, P.ironDark, 'forged_metal');
@@ -792,7 +792,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         y,
         48,
         ((y & 1) === 0) ? P.ironDark : P.hempDark,
-        ((y & 1) === 0) ? 'forged_metal' : 'rope_hemp'
+        ((y & 1) === 0) ? 'forged_metal' : 'thatch'
       );
     }
   }

@@ -52,7 +52,7 @@ import * as _atFwMod12 from './hm_03_brick_wood_pottery_kiln.js';
 import * as _atFwMod13 from './hm_03_hearthside_bookcase.js';
 import * as _atFwMod14 from './hm_03_sugar_cauldron_stove.js';
 
-const MAT_IRON = 'hammered_iron';
+const MAT_IRON = 'iron';
 const MAT_GLASS = 'translucent_glass';
 const MAT_EMBER = 'emissive_ember';
 
@@ -2139,22 +2139,22 @@ function buildLushTeaRidge(id, ctx) {
 
   // Stratified hillside landform base: lower bedrock & dry-stacked bluestone retaining walls + red laterite tea soil!
   // Lower terrace platform (z = 4..78, x = 4..94, y = 0..14)
-  g.box(4, 0, 4, 94, 4, 78, T.bluestoneDark, 1);
+  g.box(4, 0, 4, 94, 4, 78, T.bluestoneDark, 'stone');
   // Front dry-stacked bluestone retaining wall (z = 68..78, y = 4..14) + upper retaining wall (z = 38..42, y = 14..23)
   for (let x = 4; x <= 94; x += 1) {
     const wave1 = Math.round(Math.sin(x * 0.09) * 1.5);
-    g.box(x, 4, 4, x, 13, 75 + wave1, T.redEarth, 1);
-    g.box(x, 4, 72 + wave1, x, 14, 76 + wave1, (x % 7 === 0) ? M.cobbleGrey : M.bluestone, 1);
+    g.box(x, 4, 4, x, 13, 75 + wave1, T.redEarth, 'soil');
+    g.box(x, 4, 72 + wave1, x, 14, 76 + wave1, (x % 7 === 0) ? M.cobbleGrey : M.bluestone, 'stone');
 
     // Upper terraced step (z = 4..41, y = 13..23)
     const wave2 = Math.round(Math.cos(x * 0.08) * 1.5);
-    g.box(x, 13, 4, x, 22, 40 + wave2, T.redEarth, 1);
-    g.box(x, 13, 38 + wave2, x, 23, 41 + wave2, (x % 6 === 0) ? M.bluestoneDark : M.bluestone, 1);
+    g.box(x, 13, 4, x, 22, 40 + wave2, T.redEarth, 'soil');
+    g.box(x, 13, 38 + wave2, x, 23, 41 + wave2, (x % 6 === 0) ? M.bluestoneDark : M.bluestone, 'stone');
   }
 
   // Flagstone tea-picker steps ascending along left terrace path (x = 8..20)
-  g.box(8, 4, 62, 20, 9, 75, T.cobbleGrey, 1);
-  g.box(8, 13, 35, 20, 18, 46, T.cobbleGrey, 1);
+  g.box(8, 4, 62, 20, 9, 75, T.cobbleGrey, 'stone');
+  g.box(8, 13, 35, 20, 18, 46, T.cobbleGrey, 'stone');
 
   // Two contoured rounded manicured spring-tea hedgerows!
   // Front tea ridge (z = 56, x = 22..90, base y = 14..35) & Rear upper tea ridge (z = 22, x = 10..90, base y = 22..46)
@@ -2170,19 +2170,19 @@ function buildLushTeaRidge(id, ctx) {
   // woody tea trunks gripping red earth under both ridges
   for (let tx = 26; tx <= 86; tx += 10) {
     const cz1 = 56 + Math.round(Math.sin(tx * 0.08) * 2);
-    g.box(tx - 1, 13, cz1 - 2, tx + 2, 21, cz1 + 2, M.appleBark, 1);
-    g.ellipsoid(tx, 25, cz1, 8.5, 10.5, 9.5, teaPaint(35), 1);
+    g.box(tx - 1, 13, cz1 - 2, tx + 2, 21, cz1 + 2, M.appleBark, 'timber');
+    g.ellipsoid(tx, 25, cz1, 8.5, 10.5, 9.5, teaPaint(35), 'foliage');
   }
   for (let tx = 14; tx <= 86; tx += 9) {
     const cz2 = 22 + Math.round(Math.cos(tx * 0.08) * 2);
-    g.box(tx - 1, 21, cz2 - 2, tx + 2, 30, cz2 + 2, M.appleBark, 1);
-    g.ellipsoid(tx, 35, cz2, 9.0, 11.5, 10.5, teaPaint(46), 1);
+    g.box(tx - 1, 21, cz2 - 2, tx + 2, 30, cz2 + 2, M.appleBark, 'timber');
+    g.ellipsoid(tx, 35, cz2, 9.0, 11.5, 10.5, teaPaint(46), 'foliage');
   }
 
   // Bamboo tea-estate varietal marker post on upper terrace corner (x = 14, z = 12, reaching y = 52!)
-  sweepLimb(g, [[14, 22, 12, 1.6, 1.6, 1.6], [14, 52, 12, 1.4, 1.4, 1.4]], M.bambooGreen, 1);
-  g.box(10, 42, 11, 19, 50, 13, M.oakHoney, 1);
-  g.box(11, 43, 13, 18, 49, 13, M.birchCream, 1);
+  sweepLimb(g, [[14, 22, 12, 1.6, 1.6, 1.6], [14, 52, 12, 1.4, 1.4, 1.4]], M.bambooGreen, 'timber');
+  g.box(10, 42, 11, 19, 50, 13, M.oakHoney, 'timber');
+  g.box(11, 43, 13, 18, 49, 13, M.birchCream, 'timber');
 
   // Woven bamboo tea-plucking basket brimming with tender yellow-green spring tea shoots on stone step!
   latheHollow(g, {
@@ -2193,9 +2193,9 @@ function buildLushTeaRidge(id, ctx) {
     floorTopY: 16,
     outerColor: M.bambooGold,
     innerColor: M.willowWicker,
-    mat: 1,
+    mat: 'timber',
   });
-  g.ellipsoid(14, 26, 53, 5.8, 3.2, 5.8, M.teaShoot, 1);
+  g.ellipsoid(14, 26, 53, 5.8, 3.2, 5.8, M.teaShoot, 'foliage');
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -2207,11 +2207,11 @@ function buildPumpkinVeggieBed(id, ctx) {
   const g = grid(102, 66, 82, 0.026);
 
   // Heavy mortised railway-sleeper pine raised garden bed frame (x = 4..97, z = 4..77, y = 0..14)
-  g.box(4, 0, 4, 97, 13, 77, T.cedarWarm, 1);
+  g.box(4, 0, 4, 97, 13, 77, T.cedarWarm, 'timber');
   // Corner timber posts & forged iron corner brackets
   for (const cx of [4, 93]) {
     for (const cz of [4, 73]) {
-      g.box(cx, 0, cz, cx + 4, 16, cz + 4, M.cedarDark, 1);
+      g.box(cx, 0, cz, cx + 4, 16, cz + 4, M.cedarDark, 'timber');
       g.box(cx, 10, cz, cx + 4, 12, cz + 4, M.wroughtIron, MAT_IRON);
     }
   }
@@ -2219,11 +2219,11 @@ function buildPumpkinVeggieBed(id, ctx) {
   g.clearBox(8, 12, 8, 93, 14, 73);
   for (let z = 8; z <= 73; z += 1) {
     const furrow = Math.round(Math.sin(((z - 8) / 14) * Math.PI * 2) * 1.6);
-    g.box(8, 4, z, 93, 13 + furrow, z, (furrow < 0) ? M.humusBlack : T.soilRich, 1);
+    g.box(8, 4, z, 93, 13 + furrow, z, (furrow < 0) ? M.humusBlack : T.soilRich, 'soil');
   }
   // Center bluestone stepping stones between front pumpkin ridge & rear tomato trellis
   for (let sx = 14; sx <= 84; sx += 16) {
-    g.box(sx, 13, 41, sx + 10, 15, 47, T.bluestone, 1);
+    g.box(sx, 13, 41, sx + 10, 15, 47, T.bluestone, 'stone');
   }
 
   // Front sunny ridge (z = 12..39): sprawling pumpkin vines, broad scalloped leaves & 5 ribbed heirloom pumpkins!
@@ -2232,10 +2232,10 @@ function buildPumpkinVeggieBed(id, ctx) {
     [38, 15, 20, 1.6, 1.2, 1.6],
     [64, 15, 30, 1.5, 1.2, 1.5],
     [88, 15, 22, 1.3, 1.1, 1.3],
-  ], M.bambooGreen, 1);
+  ], M.bambooGreen, 'foliage');
 
   for (const [lx, lz] of [[18, 31], [32, 16], [48, 33], [56, 18], [76, 32], [86, 17]]) {
-    g.ellipsoid(lx, 17, lz, 6.2, 2.0, 5.5, M.leafMid, 1);
+    g.ellipsoid(lx, 17, lz, 6.2, 2.0, 5.5, M.leafMid, 'foliage');
   }
 
   // Helper to sculpt a plump 8-ribbed golden-orange heirloom pumpkin with curling green peduncle stem
@@ -2250,14 +2250,14 @@ function buildPumpkinVeggieBed(id, ctx) {
         h * 0.62,
         r * 0.68,
         (k % 2 === 0) ? mainCol : M.pumpkinGold,
-        1
+        'foliage'
       );
     }
-    g.ellipsoid(px, 14 + h * 0.48, pz, r * 0.5, h * 0.5, r * 0.5, M.pumpkinRib, 1);
+    g.ellipsoid(px, 14 + h * 0.48, pz, r * 0.5, h * 0.5, r * 0.5, M.pumpkinRib, 'foliage');
     sweepLimb(g, [
       [px, 14 + h * 0.95, pz, 1.6, 1.6, 1.6],
       [px + 2, 14 + h * 1.35, pz + 1, 1.1, 1.1, 1.1],
-    ], M.bambooGreen, 1);
+    ], M.bambooGreen, 'foliage');
   }
 
   sculptPumpkin(27, 25, 8.8, 10.5, M.pumpkinOrange);
@@ -2268,13 +2268,13 @@ function buildPumpkinVeggieBed(id, ctx) {
 
   // Rear ridge (z = 49..71): A-frame lashed golden-bamboo climbing tomato & bean trellis (reaching y = 63!)
   for (let tx = 14; tx <= 88; tx += 18) {
-    sweepLimb(g, [[tx, 12, 50, 1.4, 1.4, 1.4], [tx, 62, 60, 1.2, 1.2, 1.2]], M.bambooGold, 1);
-    sweepLimb(g, [[tx, 12, 70, 1.4, 1.4, 1.4], [tx, 62, 60, 1.2, 1.2, 1.2]], M.bambooGold, 1);
+    sweepLimb(g, [[tx, 12, 50, 1.4, 1.4, 1.4], [tx, 62, 60, 1.2, 1.2, 1.2]], M.bambooGold, 'timber');
+    sweepLimb(g, [[tx, 12, 70, 1.4, 1.4, 1.4], [tx, 62, 60, 1.2, 1.2, 1.2]], M.bambooGold, 'timber');
   }
   // Horizontal bamboo cross-poles along trellis ridge & mid-bars
-  g.box(11, 59, 59, 91, 61, 61, M.bambooGold, 1);
-  g.box(11, 36, 54, 91, 38, 56, M.bambooGold, 1);
-  g.box(11, 36, 64, 91, 38, 66, M.bambooGold, 1);
+  g.box(11, 59, 59, 91, 61, 61, M.bambooGold, 'timber');
+  g.box(11, 36, 54, 91, 38, 56, M.bambooGold, 'timber');
+  g.box(11, 36, 64, 91, 38, 66, M.bambooGold, 'timber');
 
   // Lush climbing green tomato foliage & bright scarlet-red tomato clusters up the A-frame!
   for (let vx = 16; vx <= 86; vx += 14) {
@@ -2282,12 +2282,12 @@ function buildPumpkinVeggieBed(id, ctx) {
       [vx, 14, 52, 2.8, 2.8, 2.8],
       [vx + 3, 35, 56, 4.5, 4.5, 4.0],
       [vx + 1, 53, 59, 4.0, 4.5, 3.8],
-    ], (vx % 28 === 16) ? M.leafMid : M.leafSun, 1);
+    ], (vx % 28 === 16) ? M.leafMid : M.leafSun, 'foliage');
     // Ripe scarlet & orange-blush tomatoes clinging to vines
-    g.ellipsoid(vx - 2, 29, 53, 2.2, 2.1, 2.2, M.tomatoRed, 1);
-    g.ellipsoid(vx + 4, 38, 53, 2.3, 2.2, 2.3, M.tomatoRed, 1);
-    g.ellipsoid(vx + 2, 48, 56, 2.0, 2.0, 2.0, M.appleBlush, 1);
-    g.ellipsoid(vx, 34, 66, 2.2, 2.1, 2.2, M.tomatoRed, 1);
+    g.ellipsoid(vx - 2, 29, 53, 2.2, 2.1, 2.2, M.tomatoRed, 'foliage');
+    g.ellipsoid(vx + 4, 38, 53, 2.3, 2.2, 2.3, M.tomatoRed, 'foliage');
+    g.ellipsoid(vx + 2, 48, 56, 2.0, 2.0, 2.0, M.appleBlush, 'foliage');
+    g.ellipsoid(vx, 34, 66, 2.2, 2.1, 2.2, M.tomatoRed, 'foliage');
   }
 
   // Long-handled hammered copper watering dipper resting across front-right pine sleeper wall!
@@ -2299,9 +2299,9 @@ function buildPumpkinVeggieBed(id, ctx) {
     floorTopY: 14,
     outerColor: M.copperBright,
     innerColor: M.waterSuds,
-    mat: MAT_IRON,
+    mat: 'brass',
   });
-  strand(g, [[84, 17, 9], [70, 20, 6]], M.oakHoney, 1.1, 1);
+  strand(g, [[84, 17, 9], [70, 20, 6]], M.oakHoney, 1.1, 'timber');
 
   return finalizeHomestead(id, g, ctx);
 }

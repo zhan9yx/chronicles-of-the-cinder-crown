@@ -98,8 +98,23 @@ function attachRuralVoxelStats(h, g, prunedCount = 0) {
   return h;
 }
 
+const _L1_RURAL_FLORA_IDS = new Set([
+  'c10_frm_cucumber_bamboo_trellis',
+  'c10_frm_golden_wheat_plot',
+  'c10_frm_sunflower_ridge_border',
+  'c10_frm_sweetpotato_redearth_bed',
+]);
+
 function finishPart2RuralV3(id, g, ctx) {
   const pruneRes = g.pruneFloatingVoxels({ policy: 'ground' });
+  if (_L1_RURAL_FLORA_IDS.has(id)) {
+    _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+      if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+      if (y <= 14 && ((r < 115 && gr < 85 && b < 70) || (r > gr + 25 && b < 75))) return 'soil';
+      if (r > gr + 12 && r > 85 && b < 95 && y > 12) return 'timber';
+      return 'foliage';
+    });
+  }
   const h = finish(id, g, ctx);
   return attachRuralVoxelStats(h, g, pruneRes.pruned);
 }
@@ -137,7 +152,7 @@ function buildSplitFirewoodStackV3(id, ctx) {
     g.box(px, 10, 18, px + 4, 98, 22, oakPost);
     g.box(px, 10, 72, px + 4, 86, 76, oakPost);
     g.box(px, 82, 20, px + 4, 86, 76, oakPost);
-    g.box(px - 1, 78, 17, px + 5, 82, 22, ironDark, 'metal_voxel');
+    g.box(px - 1, 78, 17, px + 5, 82, 22, ironDark, 'iron');
   }
 
   // Sloped overlapping cedar rain-shed roof (y = 84..112, shedding toward +Z)
@@ -184,8 +199,8 @@ function buildSplitFirewoodStackV3(id, ctx) {
   sweepTaper(g, [[132, 9, 60], [128, 25, 54]], 2.5, 2.2, birchBark);
 
   // Forged iron splitting axe bitten into top of chopping block + curved ash handle
-  g.box(116, 39, 44, 124, 49, 52, ironDark, 'metal_voxel');
-  g.box(115, 38, 43, 125, 42, 53, steelEdge, 'metal_voxel');
+  g.box(116, 39, 44, 124, 49, 52, ironDark, 'iron');
+  g.box(115, 38, 43, 125, 42, 53, steelEdge, 'iron');
   sweepTaper(g, [[120, 48, 48], [126, 66, 56], [133, 84, 64]], 2.1, 1.7, ashHandle);
 
   return finishPart2RuralV3(id, g, ctx);
@@ -232,29 +247,29 @@ function buildCastironLeverPumpWellV3(id, ctx) {
       [113, 11],
     ],
     pumpGreen,
-    'metal_voxel'
+    'iron'
   );
   // Base flange bolts & brass pressure-dome inspection plug
   for (const [bx, bz] of [[33, 55], [55, 55], [44, 44], [44, 66]]) {
-    g.box(bx - 1, 20, bz - 1, bx + 1, 23, bz + 1, brass, 'metal_voxel');
+    g.box(bx - 1, 20, bz - 1, bx + 1, 23, bz + 1, brass, 'brass');
   }
-  g.box(42, 74, 66, 46, 78, 69, brass, 'metal_voxel');
+  g.box(42, 74, 66, 46, 78, 69, brass, 'brass');
 
   // Curved cast-iron discharge spout (x = 48..70, y = 74..82) + falling water arc into tin bucket
-  sweepTaper(g, [[50, 78, 55], [63, 79, 55], [69, 73, 55]], 3.6, 2.8, pumpGreen, 'metal_voxel');
+  sweepTaper(g, [[50, 78, 55], [63, 79, 55], [69, 73, 55]], 3.6, 2.8, pumpGreen, 'iron');
   g.box(67, 42, 54, 71, 73, 57, water);
   g.ellipsoid(69, 43, 55, 5, 2.5, 5, foam);
 
   // Galvanized tin water bucket resting on stone drain grate beneath spout (cx = 69, cz = 55, y = 16..45)
-  g.box(56, 15, 42, 82, 17, 68, darkIron, 'metal_voxel');
-  lathe(g, 69, 55, [[17, 9.5], [43, 12.5]], tinBucket, 'metal_voxel');
+  g.box(56, 15, 42, 82, 17, 68, darkIron, 'iron');
+  lathe(g, 69, 55, [[17, 9.5], [43, 12.5]], tinBucket, 'iron');
   g.clearBox(62, 24, 48, 76, 44, 62);
   lathe(g, 69, 55, [[24, 1], [41, 10.2]], water);
-  sweepTaper(g, [[57, 42, 55], [69, 53, 55], [81, 42, 55]], 1.2, 1.2, darkIron, 'metal_voxel');
+  sweepTaper(g, [[57, 42, 55], [69, 53, 55], [81, 42, 55]], 1.2, 1.2, darkIron, 'iron');
 
   // Forked pivot yoke, vertical brass plunger rod & long counterweighted cast-iron pump lever (y = 76..138)
-  g.box(34, 113, 51, 39, 126, 59, pumpGreen, 'metal_voxel');
-  g.box(42, 110, 53, 46, 128, 57, brass, 'metal_voxel');
+  g.box(34, 113, 51, 39, 126, 59, pumpGreen, 'iron');
+  g.box(42, 110, 53, 46, 128, 57, brass, 'brass');
   sweepTaper(
     g,
     [
@@ -266,10 +281,10 @@ function buildCastironLeverPumpWellV3(id, ctx) {
     2.6,
     2.2,
     pumpGreen,
-    'metal_voxel'
+    'iron'
   );
-  g.ellipsoid(56, 136, 55, 4.5, 4.5, 4.5, darkIron, 'metal_voxel');
-  g.ellipsoid(12, 80, 55, 3.6, 3.6, 3.6, brass, 'metal_voxel');
+  g.ellipsoid(56, 136, 55, 4.5, 4.5, 4.5, darkIron, 'iron');
+  g.ellipsoid(12, 80, 55, 3.6, 3.6, 3.6, brass, 'brass');
 
   return finishPart2RuralV3(id, g, ctx);
 }
@@ -387,13 +402,13 @@ function buildStoneRollerThreshYardV3(id, ctx) {
     }
   }
   // Iron axle gudgeon pins & mortised oak draw-frame yoke with resting forward draft tongue
-  g.box(37, 24, 52, 99, 28, 56, iron, 'metal_voxel');
+  g.box(37, 24, 52, 99, 28, 56, iron, 'iron');
   g.box(38, 23, 51, 42, 29, 92, oakYoke);
   g.box(94, 23, 51, 98, 29, 92, oakYoke);
   g.box(38, 23, 88, 98, 29, 93, oakYoke);
   sweepTaper(g, [[68, 26, 92], [68, 17, 114]], 2.6, 2.0, oakYoke);
   g.box(66, 8, 108, 70, 18, 112, oakYoke);
-  g.box(66, 15, 113, 70, 19, 117, brass, 'metal_voxel');
+  g.box(66, 15, 113, 70, 19, 117, brass, 'brass');
 
   // Tall bound golden wheat shock on West corner (cx = 24, cz = 36, y = 9..64) + leaning 3-prong wooden pitchfork
   lathe(g, 24, 36, [[9, 13], [26, 11], [36, 7.5], [40, 8.5], [58, 11], [64, 5]], wheatSheaf);
@@ -472,9 +487,9 @@ function buildClayRainwaterCisternV3(id, ctx) {
   g.box(47, 83, 34, 51, 97, 38, water);
 
   // Lower brass spigot tap & trickling water stream into front drip-basin (z = 61..76)
-  g.box(53, 25, 61, 59, 30, 75, brass, 'metal_voxel');
-  g.box(54, 30, 69, 58, 35, 72, brass, 'metal_voxel');
-  g.box(52, 34, 67, 60, 36, 74, brass, 'metal_voxel');
+  g.box(53, 25, 61, 59, 30, 75, brass, 'brass');
+  g.box(54, 30, 69, 58, 35, 72, brass, 'brass');
+  g.box(52, 34, 67, 60, 36, 74, brass, 'brass');
   g.box(55, 13, 73, 57, 25, 75, water);
 
   return finishPart2RuralV3(id, g, ctx);
@@ -519,7 +534,7 @@ function buildStoneMillGrindingDeckV3(id, ctx) {
   // Stationary lower grooved bedstone (y = 30..43, r = 21) & rotating upper runner millstone (y = 44..58, r = 20.5)
   lathe(g, 54, 48, [[30, 21], [42, 21], [43, 19.5]], millStone);
   lathe(g, 54, 48, [[44, 20.5], [58, 20.5]], millStone);
-  lathe(g, 54, 48, [[49, 21.2], [53, 21.2]], iron, 'metal_voxel');
+  lathe(g, 54, 48, [[49, 21.2], [53, 21.2]], iron, 'iron');
   for (let a = 0; a < 8; a += 1) {
     const rad = (a * Math.PI) / 4;
     strand(
@@ -534,7 +549,7 @@ function buildStoneMillGrindingDeckV3(id, ctx) {
   }
   g.box(46, 56, 45, 50, 60, 51, wheatKernel);
   g.box(58, 56, 45, 62, 60, 51, wheatKernel);
-  g.box(52, 59, 46, 56, 63, 50, iron, 'metal_voxel');
+  g.box(52, 59, 46, 56, 63, 50, iron, 'iron');
 
   // Mortised oak push-arm lug on runner stone + inclined ash push-lever & overhead pivot rope post
   g.box(72, 48, 44, 86, 54, 52, oakFrame);
@@ -731,7 +746,7 @@ function buildGoldenWheatPlotV3(id, ctx) {
   g.box(114, 54, 95, 127, 65, 98, signBoard);
   g.box(113, 65, 94, 132, 67, 100, oakPost);
   lathe(g, 118, 96, [[14, 6], [24, 5], [30, 3.5], [38, 5.5]], earGold);
-  sweepTaper(g, [[110, 15, 101], [105, 21, 104], [109, 27, 103]], 1.2, 0.8, iron, 'metal_voxel');
+  sweepTaper(g, [[110, 15, 101], [105, 21, 104], [109, 27, 103]], 1.2, 0.8, iron, 'iron');
 
   return finishPart2RuralV3(id, g, ctx);
 }
@@ -829,7 +844,7 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
 
   _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (r > 155 && gr < 90 && b < 80 && y > 55) return 'cloth';
-    if (r > 160 && gr > 125 && b < 95 && y > 14) return 'crop_grain';
+    if (r > 160 && gr > 125 && b < 95 && y > 14) return 'foliage';
     if (gr > r + 8 && gr > b + 6) return 'foliage';
     if (r > gr + 16 && r > 85 && b < 80 && y > 12) return 'timber';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
@@ -915,9 +930,9 @@ function buildCucumberBambooTrellisV3(id, ctx) {
         const distAlong = u * len;
         const isNode = distAlong > 3 && Math.abs((distAlong % nodeInterval) - 0.5) < 0.9;
         if (isNode) {
-          g.ellipsoid(px, py, pz, r + 0.55, r + 0.45, r + 0.55, bambooNode, 'bamboo');
+          g.ellipsoid(px, py, pz, r + 0.55, r + 0.45, r + 0.55, bambooNode, 'timber');
         } else {
-          g.ellipsoid(px, py, pz, r, r, r, bambooPole, 'bamboo');
+          g.ellipsoid(px, py, pz, r, r, r, bambooPole, 'timber');
         }
       }
     }
@@ -1027,7 +1042,7 @@ function buildCucumberBambooTrellisV3(id, ctx) {
   }
 
   // Woven bamboo harvest basket filled with freshly picked cucumbers on East path
-  lathe(g, 126, 56, [[13, 7], [22, 10]], basket, 'bamboo');
+  lathe(g, 126, 56, [[13, 7], [22, 10]], basket, 'timber');
   stampCucumber(122, 27, 54, 10, 1);
   sweepTaper(g, [[120, 23, 52], [130, 25, 58]], 2.1, 1.7, cukeMid, 'foliage');
   sweepTaper(g, [[124, 24, 60], [132, 25, 53]], 1.9, 1.6, cukeDark, 'foliage');
@@ -1130,11 +1145,11 @@ function buildCabbageGardenRidgeV3(id, ctx) {
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (y > 18 && gr > r + 3 && gr > b + 12) return 'foliage_leaf';
-    if (y > 12 && r > 130 && gr > 110 && b < 115 && r > gr + 8) return 'bamboo';
+    if (y > 12 && r > 130 && gr > 110 && b < 115 && r > gr + 8) return 'timber';
     if (y > 12 && r > gr + 14 && r < 140 && b < 85) return 'timber';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 70) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finishPart2RuralV3(id, g, ctx);
 }
@@ -1371,7 +1386,7 @@ function buildGrapeTimberPergolaV3(id, ctx) {
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 70) return 'stone';
     if (r > gr + 12 && r > 60 && y > 10) return 'timber';
-    return 'soil_loam';
+    return 'soil';
   });
   return finishPart2RuralV3(id, g, ctx);
 }
@@ -1477,7 +1492,7 @@ function buildSweetpotatoRedearthBedV3(id, ctx) {
   g.box(122, 14, 34, 127, 66, 39, oakPost);
   g.box(114, 54, 35, 127, 62, 38, paint('timber', 0x9e744a));
   // Iron-bladed digging hoe propped solidly against marker post
-  g.box(112, 14, 42, 119, 20, 44, iron, 'metal_voxel');
+  g.box(112, 14, 42, 119, 20, 44, iron, 'iron');
   sweepTaper(g, [[115, 19, 43], [120, 42, 39], [123, 58, 37]], 1.4, 1.2, ashHandle);
 
   return finishPart2RuralV3(id, g, ctx);
@@ -1548,7 +1563,7 @@ function buildHerbStonegridBedV3(id, ctx) {
   g.box(46, 21, 44, 52, 34, 50, copingStone);
   g.box(47, 34, 45, 51, 65, 49, oakPost);
   g.box(43, 56, 46, 57, 63, 48, paint('timber', 0xa67c52));
-  g.ellipsoid(49, 66, 47, 2.5, 2.5, 2.5, brass, 'metal_voxel');
+  g.ellipsoid(49, 66, 47, 2.5, 2.5, 2.5, brass, 'brass');
 
   // Small terracotta watering pot resting on front stone coping (cx = 86, cz = 118, y = 21..33)
   lathe(g, 86, 118, [[21, 4.2], [27, 5.5], [32, 3.8]], terracotta);
@@ -1564,7 +1579,7 @@ function buildHerbStonegridBedV3(id, ctx) {
     if (y >= 18 && y <= 36 && r > 125 && gr < 105 && r > gr + 40 && b < 80) return 'stone';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
     if (Math.abs(r - gr) < 14 && Math.abs(gr - b) < 14 && Math.abs(r - b) < 18 && r > 80) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finishPart2RuralV3(id, g, ctx);
 }
@@ -2142,7 +2157,7 @@ function buildW04SplitFirewoodStackV3(id, ctx) {
     g.box(px, 7, 14, px + 3, 82, 17, oakPost);
     g.box(px, 7, 59, px + 3, 70, 62, oakPost);
     g.box(px, 68, 15, px + 3, 71, 62, oakPost);
-    g.box(px - 1, 65, 13, px + 4, 68, 18, ironDark, 'metal_voxel');
+    g.box(px - 1, 65, 13, px + 4, 68, 18, ironDark, 'iron');
   }
 
   // Faceted 6-plank sloped cedar rain-shed roof (merges into clean board quads!)
@@ -2176,8 +2191,8 @@ function buildW04SplitFirewoodStackV3(id, ctx) {
   // Octagonal seasoned oak chopping stump (cx = 98, cz = 39, y = 7..34) + embedded splitting axe
   g.box(90, 7, 31, 106, 33, 47, oakBark);
   g.box(92, 34, 33, 104, 34, 45, heartGold);
-  g.box(95, 32, 36, 101, 40, 42, ironDark, 'metal_voxel');
-  g.box(94, 31, 35, 102, 34, 43, steelEdge, 'metal_voxel');
+  g.box(95, 32, 36, 101, 40, 42, ironDark, 'iron');
+  g.box(94, 31, 35, 102, 34, 43, steelEdge, 'iron');
   g.box(98, 40, 39, 101, 56, 42, ashHandle);
   g.box(100, 54, 41, 104, 68, 44, ashHandle);
 
@@ -2297,13 +2312,13 @@ function buildW04StoneRollerThreshYardV3(id, ctx) {
   }
 
   // Iron axle gudgeon pins & mortised oak draft yoke resting forward
-  g.box(32, 19, 43, 86, 23, 47, iron, 'metal_voxel');
+  g.box(32, 19, 43, 86, 23, 47, iron, 'iron');
   g.box(33, 18, 42, 37, 24, 78, oakYoke);
   g.box(81, 18, 42, 85, 24, 78, oakYoke);
   g.box(33, 18, 74, 85, 24, 79, oakYoke);
   g.box(57, 13, 78, 61, 20, 91, oakYoke);
   g.box(57, 6, 88, 61, 15, 92, oakYoke);
-  g.box(57, 12, 91, 61, 16, 95, brass, 'metal_voxel');
+  g.box(57, 12, 91, 61, 16, 95, brass, 'brass');
 
   // Bound golden wheat shock on West corner + upright 3-prong wooden pitchfork
   g.box(13, 6, 22, 27, 30, 36, wheatSheaf);
@@ -2463,9 +2478,15 @@ function buildW04GoldenWheatPlotV3(id, ctx) {
   g.box(111, 71, 96, 130, 73, 102, oakPost);
   g.box(113, 21, 94, 122, 44, 103, earGold);
   g.box(112, 31, 93, 123, 33, 104, oakPost);
-  g.box(104, 22, 101, 111, 25, 105, iron, 'metal_voxel');
+  g.box(104, 22, 101, 111, 25, 105, iron, 'iron');
 
   const pruneRes = g.pruneFloatingVoxels({ policy: 'largest_component' });
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 22 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (y <= 24 && r < 115 && gr < 85 && b < 70) return 'soil';
+    if (x >= 111 && y >= 21 && r > gr + 12 && b < 95) return 'timber';
+    return 'foliage';
+  });
   const h = finish(id, g, ctx);
   for (const buf of h.object3D.buffers) {
     const pos = buf.positions;

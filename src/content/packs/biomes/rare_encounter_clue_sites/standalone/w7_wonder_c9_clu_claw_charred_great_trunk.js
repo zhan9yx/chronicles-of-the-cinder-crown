@@ -160,7 +160,7 @@ function buildVoxelGrid() {
   strand(g, [[CX + 5, 29, CZ + 15], [CX + 4, 21, CZ + 16]], PAL.amber[1], 0.9, 'emissive_glass');
 
   // 4. White bone talon tip embedded in the amber bead
-  strand(g, [[CX - 2, 22, CZ + 16], [CX - 1, 20, CZ + 19], [CX + 1, 19, CZ + 20]], PAL.bone[0], 0.95, 'bone');
+  strand(g, [[CX - 2, 22, CZ + 16], [CX - 1, 20, CZ + 19], [CX + 1, 19, CZ + 20]], PAL.bone[0], 0.95, 'scale');
 
   return g;
 }

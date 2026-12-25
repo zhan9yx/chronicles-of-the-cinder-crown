@@ -177,8 +177,64 @@ function stampArtisanPlinth(g, x0, z0, x1, z1, topY, woodHex, inlayHex, brassHex
   }
 }
 
+const _L1_RARE_CROP_IDS = new Set([
+  'c9_har_amber_resin_fungus',
+  'c9_har_azure_nightglow_mushroom',
+  'c9_har_coral_seasalt_eggplant',
+  'c9_har_crimson_sunwarm_pepper',
+  'c9_har_emerald_honey_melon',
+  'c9_har_gilded_sunflower_crown',
+  'c9_har_goldvein_cloud_tea',
+  'c9_har_silvermirror_moon_grape',
+  'c9_har_violet_vanilla_orchid',
+]);
+
+function _l1RetagRareCrop(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let mid = newIndex.get(key);
+    if (!mid) {
+      newKeys.push(key);
+      mid = newKeys.length;
+      newIndex.set(key, mid);
+    }
+    return mid;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const r = (rgb >>> 16) & 255;
+      const gr = (rgb >>> 8) & 255;
+      const b = rgb & 255;
+      if (y <= 16 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) key = 'stone';
+      else if (y <= 12 && r < 115 && gr < 85 && b < 70) key = 'soil';
+      else if (r > gr + 12 && r > 65 && b < 90 && y >= 9) key = 'timber';
+      else key = 'foliage';
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}
+
 function finishPart2Asset(id, g, ctx, extraUserData = {}) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
+  if (_L1_RARE_CROP_IDS.has(id)) _l1RetagRareCrop(g);
   const h = finish(id, g, ctx);
   h.object3D.userData = {
     ...h.object3D.userData,

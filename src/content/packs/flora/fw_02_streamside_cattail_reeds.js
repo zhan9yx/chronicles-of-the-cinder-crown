@@ -124,12 +124,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'foliage') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'foliage') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -159,16 +159,20 @@ function buildStreamsideBank(g) {
 
       for (let y = 0; y <= moundH; y++) {
         let col = y < moundH - 1 ? PAL.siltWet : h < 0.4 ? PAL.siltMid : PAL.siltWarm;
+        let mat = 'soil';
         if (y === moundH) {
           if (z > 58 && h < 0.55) {
             col = h < 0.2 ? PAL.pebbleDark : h < 0.4 ? PAL.pebbleMid : PAL.pebbleLight;
+            mat = 'stone';
           } else if (h > 0.65 && z < 60) {
             col = h > 0.85 ? PAL.mossBright : PAL.mossMid;
+            mat = 'foliage';
           } else if (h < 0.25) {
             col = PAL.mossDeep;
+            mat = 'foliage';
           }
         }
-        g.set(x, y, z, col, 'matte');
+        g.set(x, y, z, col, mat);
       }
     }
   }
@@ -188,8 +192,12 @@ function buildStreamsideBank(g) {
           if (e > 1.0) continue;
           const h = hash2((bx + ox) >> 1, (bz + oz) >> 1);
           let col = oy < 2 ? PAL.pebbleDark : h < 0.5 ? PAL.pebbleMid : PAL.pebbleLight;
-          if (oy >= ry - 2 && h > 0.42) col = h > 0.72 ? PAL.mossBright : PAL.mossMid;
-          setSafe(g, bx + ox, by + oy, bz + oz, col, 'matte');
+          let mat = 'stone';
+          if (oy >= ry - 2 && h > 0.42) {
+            col = h > 0.72 ? PAL.mossBright : PAL.mossMid;
+            mat = 'foliage';
+          }
+          setSafe(g, bx + ox, by + oy, bz + oz, col, mat);
         }
       }
     }
@@ -202,11 +210,11 @@ function buildStreamsideBank(g) {
     const z = Math.round(52 + s * 0.22);
     const r = s < 14 ? 2 : 1;
     const col = s % 3 === 0 ? PAL.driftDark : s % 2 === 0 ? PAL.driftMid : PAL.driftPale;
-    boxSafe(g, x - r, y - 1, z - r, x + r, y + 1, z + r, col, 'matte');
+    boxSafe(g, x - r, y - 1, z - r, x + r, y + 1, z + r, col, 'timber');
     if (s === 12) {
       for (let b = 1; b <= 6; b++) {
-        setSafe(g, x - b, y + b, z - 1, PAL.driftPale, 'matte');
-        setSafe(g, x - b, y + b - 1, z - 1, PAL.driftMid, 'matte');
+        setSafe(g, x - b, y + b, z - 1, PAL.driftPale, 'timber');
+        setSafe(g, x - b, y + b - 1, z - 1, PAL.driftMid, 'timber');
       }
     }
   }
@@ -223,9 +231,9 @@ function drawReedBlade(g, bx, by, bz, height, dirX, dirZ, bend) {
     const z = Math.round(bz + dirZ * arch);
     const y = by + Math.round(s * (1.0 - t * 0.22));
     const col = t < 0.25 ? PAL.reedDark : t < 0.65 ? PAL.reedOlive : t < 0.88 ? PAL.reedSage : PAL.reedTip;
-    setSafe(g, x, y, z, col, 'matte');
+    setSafe(g, x, y, z, col, 'foliage');
     if (t < 0.55) {
-      setSafe(g, x + 1, y, z, PAL.reedOlive, 'matte');
+      setSafe(g, x + 1, y, z, PAL.reedOlive, 'foliage');
     }
   }
 }
@@ -264,24 +272,24 @@ function buildCattailSpikes(g) {
         // Plump velvety dark-brown cattail cylinder (3x3 rounded cross section)
         const isCap = s === spikeStart || s === spikeEnd;
         const colCore = s % 3 === 0 ? PAL.cattailDeep : s % 2 === 0 ? PAL.cattailVelvet : PAL.cattailWarm;
-        setSafe(g, px, py, pz, colCore, 'matte');
-        setSafe(g, px - 1, py, pz, PAL.cattailVelvet, 'matte');
-        setSafe(g, px + 1, py, pz, PAL.cattailWarm, 'matte');
-        setSafe(g, px, py, pz - 1, PAL.cattailDeep, 'matte');
-        setSafe(g, px, py, pz + 1, PAL.cattailVelvet, 'matte');
+        setSafe(g, px, py, pz, colCore, 'foliage');
+        setSafe(g, px - 1, py, pz, PAL.cattailVelvet, 'foliage');
+        setSafe(g, px + 1, py, pz, PAL.cattailWarm, 'foliage');
+        setSafe(g, px, py, pz - 1, PAL.cattailDeep, 'foliage');
+        setSafe(g, px, py, pz + 1, PAL.cattailVelvet, 'foliage');
         if (!isCap) {
-          setSafe(g, px - 1, py, pz - 1, PAL.cattailDeep, 'matte');
-          setSafe(g, px + 1, py, pz + 1, PAL.cattailVelvet, 'matte');
+          setSafe(g, px - 1, py, pz - 1, PAL.cattailDeep, 'foliage');
+          setSafe(g, px + 1, py, pz + 1, PAL.cattailVelvet, 'foliage');
         }
       } else if (s > spikeEnd) {
         // Slender tapered pale-green / straw tip above the velvet spike
-        setSafe(g, px, py, pz, s > h - 3 ? PAL.reedTip : PAL.reedSage, 'matte');
+        setSafe(g, px, py, pz, s > h - 3 ? PAL.reedTip : PAL.reedSage, 'foliage');
       } else {
         // Sturdy upright olive-green stalk
         const col = t < 0.25 ? PAL.reedDark : PAL.reedOlive;
-        setSafe(g, px, py, pz, col, 'matte');
+        setSafe(g, px, py, pz, col, 'foliage');
         if (s < spikeStart * 0.6) {
-          setSafe(g, px + 1, py, pz, PAL.reedDark, 'matte');
+          setSafe(g, px + 1, py, pz, PAL.reedDark, 'foliage');
         }
       }
     }
@@ -317,10 +325,10 @@ function buildFeatheryReedPlumes(g) {
         const pt = (s - plumeStart) / Math.max(1, len - plumeStart);
         const w = pt < 0.55 ? 2 : 1;
         const col = pt > 0.65 ? PAL.plumeCream : pt > 0.3 ? PAL.plumeTan : PAL.plumeGold;
-        boxSafe(g, px - w + 1, py, pz - 1, px + w, py + 1, pz + 1, col, 'matte');
-        setSafe(g, px + w + 1, py, pz, PAL.plumeCream, 'matte');
+        boxSafe(g, px - w + 1, py, pz - 1, px + w, py + 1, pz + 1, col, 'foliage');
+        setSafe(g, px + w + 1, py, pz, PAL.plumeCream, 'foliage');
       } else {
-        setSafe(g, px, py, pz, t < 0.3 ? PAL.reedDark : PAL.reedSage, 'matte');
+        setSafe(g, px, py, pz, t < 0.3 ? PAL.reedDark : PAL.reedSage, 'foliage');
       }
     }
   }
@@ -362,15 +370,15 @@ function buildReedBladesAndMarigolds(g) {
         const vx = Math.round(mx + Math.cos(a) * s);
         const vz = Math.round(mz + Math.sin(a) * s);
         const vy = my + (s <= 3 ? s : 6 - s);
-        setSafe(g, vx, vy, vz, s <= 2 ? PAL.mossDeep : PAL.mossBright, 'matte');
+        setSafe(g, vx, vy, vz, s <= 2 ? PAL.mossDeep : PAL.mossBright, 'foliage');
       }
     }
     // Bright butter-yellow marsh marigold blossoms
-    boxSafe(g, mx - 2, my + 3, mz - 1, mx - 1, my + 4, mz, PAL.marigoldYellow, 'matte');
-    setSafe(g, mx - 1, my + 5, mz, PAL.marigoldBright, 'matte');
-    boxSafe(g, mx + 1, my + 3, mz + 1, mx + 2, my + 4, mz + 2, PAL.marigoldDeep, 'matte');
-    setSafe(g, mx + 2, my + 5, mz + 1, PAL.marigoldBright, 'matte');
-    setSafe(g, mx, my + 4, mz - 2, PAL.marigoldYellow, 'matte');
+    boxSafe(g, mx - 2, my + 3, mz - 1, mx - 1, my + 4, mz, PAL.marigoldYellow, 'foliage');
+    setSafe(g, mx - 1, my + 5, mz, PAL.marigoldBright, 'foliage');
+    boxSafe(g, mx + 1, my + 3, mz + 1, mx + 2, my + 4, mz + 2, PAL.marigoldDeep, 'foliage');
+    setSafe(g, mx + 2, my + 5, mz + 1, PAL.marigoldBright, 'foliage');
+    setSafe(g, mx, my + 4, mz - 2, PAL.marigoldYellow, 'foliage');
   }
 }
 

@@ -22,7 +22,7 @@ import {
 
 const MAT_MATTE = 1;
 const MAT_METAL = 'forged_metal';
-const MAT_GLOW = 'emissive_glint';
+const MAT_GLOW = 'emissive_rune';
 
 // Marine & subterranean fauna directional painters
 const seaBassSlate = paint('scale', 0x38495c);
@@ -127,6 +127,12 @@ const q2 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 1) << 1, (z >> 2) << 2);
 
 function finalizeFlora(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+    if (y <= 14 && ((r < 115 && gr < 85 && b < 70) || (r > gr + 25 && b < 75))) return 'soil';
+    if (r > gr + 12 && r > 85 && b < 95 && y > 12) return 'timber';
+    return 'foliage';
+  });
   const h = finish(id, g, ctx);
   if (originY !== 0) {
     for (const buf of h.object3D.buffers || []) {
@@ -1673,10 +1679,10 @@ function buildSpringGoldWheatPlot(id, ctx) {
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (y > 35 && r > 155 && r > gr + 55) return 'cloth';
-    if (y > 10 && r > 155 && gr > 118 && (b < 115 || r > 220)) return 'crop_grain';
+    if (y > 10 && r > 155 && gr > 118 && (b < 115 || r > 220)) return 'foliage';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y > 8 && x >= 78 && z >= 62 && r > gr + 14 && r > 80 && r < 215) return 'timber';
-    return 'soil_loam';
+    return 'soil';
   });
   const handle = finalizeFlora(id, g, ctx);
   if (handle && typeof handle === 'object') {
@@ -1688,6 +1694,8 @@ function buildSpringGoldWheatPlot(id, ctx) {
         bounds: Object.freeze({ min: [-1.04, 0.13, 0.754], max: [1.014, 0.208, 0.858] }),
         fillRatioDefault: 0,
         dryShell: true,
+        closedShell: true,
+        initialMass: 0,
       }),
     ]);
   }
@@ -1746,9 +1754,9 @@ function buildCrispWhiteRadish(id, ctx) {
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (r > 180 && gr > 180 && b > 175 && y > 8) return 'crop_fruit';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
-    if (r > gr + 14 && r > 120 && y > 12 && x >= 62 && z >= 49) return 'bamboo';
+    if (r > gr + 14 && r > 120 && y > 12 && x >= 62 && z >= 49) return 'timber';
     if (r > gr + 14 && r > 80 && y > 10) return 'timber';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }
@@ -1818,9 +1826,9 @@ function buildPurplePeaTrellis(id, ctx) {
     if (y > 12 && b > gr + 10 && r > 95) return 'petal_blossom';
     if (y > 14 && r > 190 && gr > 180 && b > 170) return 'petal_blossom';
     if (gr > r + 6 && gr > b + 4 && y > 10) return 'foliage_leaf';
-    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'bamboo';
+    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'timber';
     if (y <= 14 && b >= gr && gr >= r && b - r <= 40) return 'stone';
-    return 'soil_loam';
+    return 'soil';
   });
   return finalizeFlora(id, g, ctx);
 }

@@ -220,7 +220,7 @@ function buildGrid() {
         : hash2i(Math.floor(x / 2), Math.floor(z / 3), 9883) > 0.5
           ? paintBarkLite(x, deckY, z)
           : paintBarkWarm(x, deckY, z);
-      g.set(x, deckY, z, c, isLash ? 'rope' : 'wood');
+      g.set(x, deckY, z, c, isLash ? 'thatch' : 'wood');
       g.set(x, deckY - 1, z, paintBarkDark(x, deckY - 1, z), 'wood');
     }
   }
