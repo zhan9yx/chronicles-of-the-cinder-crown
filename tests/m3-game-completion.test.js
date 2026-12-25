@@ -53,7 +53,21 @@ test('v1 ledger matches the real inventory and has resolvable source and test pa
     }
     if (row.reachabilityVerified) assert.ok(row.branchesAndEndings.some(outcome => outcome.type === 'ending'), row.id);
   }
-  assert.ok(story.legacyOffers.every(row => !row.reachabilityVerified && row.branchesAndEndings.length === 0));
+  assert.equal(story.legacyOffers.length, 0, 'all 7 legacy NPC offers are migrated into authoritative graph quests');
+  for (const migratedId of [
+    'quest_hydro_quench_sample',
+    'quest_sluice_waterwheel_test',
+    'quest_harbor_customs_manifest',
+    'quest_frontier_wilds_bounty',
+    'quest_harbor_night_lanterns',
+    'quest_market_patrol_report',
+    'quest_citadel_beacon_check',
+  ]) {
+    const row = quest(manifest, migratedId);
+    assert.equal(row.reachabilityVerified, true, migratedId);
+    assert.ok(row.branchesAndEndings.filter(outcome => outcome.type === 'ending').length >= 2, migratedId);
+    assert.ok(row.branchesAndEndings.some(outcome => outcome.type === 'failure'), migratedId);
+  }
   assert.deepEqual([catalog.totalEntries, catalog.reviewedTags, catalog.creatures, catalog.garments], [3092, 3092, 408, 287]);
   assert.equal(catalog.wardrobe.admittedItems + catalog.wardrobe.noRuntimeAdmission.length, 287);
   assert.deepEqual(manifest.economyAndProgression.trophies.recipesByKind, { armor: 32, dish: 10, weapon: 64 });
@@ -77,8 +91,9 @@ test('strict JSON passes from another working directory and reports release evid
   assert.ok(report.worldCoverage.composed_or_consumed <= report.worldCoverage.runtime_resolvable);
   assert.ok(report.worldCoverage.runtime_resolvable <= report.worldCoverage.compiled);
   const gaps = new Set(report.openGaps.map(gap => gap.area));
-  assert.equal(gaps.has('desktop_quest_playthrough'), false, 'desktop_quest_playthrough is closed by 66/66 desktop E2E receipts');
-  for (const area of ['legacy_quest_offers', 'cloud_deep_polish', 'wardrobe_clearance']) {
+  assert.equal(gaps.has('desktop_quest_playthrough'), false, 'desktop_quest_playthrough is closed by 73/73 desktop E2E receipts');
+  assert.equal(gaps.has('legacy_quest_offers'), false, 'legacy_quest_offers is closed by M4-05C 7/7 authoritative NPC quest graph migration');
+  for (const area of ['cloud_deep_polish', 'wardrobe_clearance']) {
     assert.ok(gaps.has(area), area);
   }
 });

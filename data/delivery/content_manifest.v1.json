@@ -343,6 +343,8 @@
       "rust/seed_core/fixtures/native/307a.json",
       "scripts/export/export-quest-packs.mjs",
       "godot/data/quest_packs_v1.json",
+      "godot/data/legacy_npc_quests_v1.json",
+      "godot/scripts/seed_society_dialogue_director.gd",
       "src/content/world_registry/40_local/quests.json",
       "godot/scripts/world_services/world_quest_service.gd",
       "godot/scripts/seed_npc_ecology_runtime.gd",
@@ -354,6 +356,8 @@
     "testRefs": [
       "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd",
       "godot/tests/v5_gameplay/headless_m4_05b_authored_quest_packs_e2e.gd",
+      "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+      "godot/tests/wp_society_dialogue_check.gd",
       "tests/v5_gameplay/desktop-gameplay-e2e.test.js"
     ],
     "packs": [
@@ -634,6 +638,27 @@
             "testRef": "godot/tests/wp_dungeon_delve_check.gd"
           }
         ]
+      },
+      {
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "storylines": [
+          {
+            "id": "sl_capital_commissions",
+            "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+            "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd"
+          }
+        ],
+        "arcs": [
+          {
+            "id": "arc_capital_npc_commissions",
+            "storyline": "sl_capital_commissions",
+            "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+            "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd"
+          }
+        ],
+        "series": [],
+        "proceduralGenerators": []
       }
     ],
     "worldRegistryReferences": [
@@ -726,148 +751,7 @@
         "kind": "item"
       }
     ],
-    "legacyOffers": [
-      {
-        "id": "quest_hydro_quench_sample",
-        "region": [
-          "hydro_mill"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_blacksmith_bren"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 60
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_sluice_waterwheel_test",
-        "region": [
-          "hydro_mill"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_mill_overseer_tomas"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 50
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_harbor_customs_manifest",
-        "region": [
-          "harbor_quay"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_harbor_merchant_selene"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 45
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_frontier_wilds_bounty",
-        "region": [
-          "guild_terrace"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_guild_master_aldric"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 120
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_harbor_night_lanterns",
-        "region": [
-          "harbor_quay"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_guard_harbor_01"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 40
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_market_patrol_report",
-        "region": [
-          "market_plaza"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_guard_market_02"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 40
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      },
-      {
-        "id": "quest_citadel_beacon_check",
-        "region": [
-          "citadel_crown"
-        ],
-        "kind": "legacy_npc_offer",
-        "actors": [
-          "npc_guard_citadel_03"
-        ],
-        "prerequisites": [],
-        "rewards": [
-          {
-            "gold": 65
-          }
-        ],
-        "branchesAndEndings": [],
-        "reachabilityVerified": false,
-        "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-        "testRef": "godot/tests/wp_society_dialogue_check.gd"
-      }
-    ],
+    "legacyOffers": [],
     "quests": [
       {
         "id": "ag_cloak_has_three_sleeves",
@@ -9233,6 +9117,713 @@
         "storyline": "sl_cinder_crown",
         "endingEvidence": "selected_routes",
         "reachabilityVerified": true
+      },
+      {
+        "id": "quest_citadel_beacon_check",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "citadel_crown",
+        "prerequisites": [],
+        "actors": [
+          "cinder_garrison",
+          "npc_guard_citadel_03"
+        ],
+        "rewards": [
+          "rw_citadel_beacon_ration",
+          "rw_citadel_beacon_ready"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_citadel_beacon_ready",
+            "type": "ending",
+            "reward": "rw_citadel_beacon_ready",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 15,
+            "unlockFlag": "raine_citadel_beacon_certified"
+          },
+          {
+            "id": "end_citadel_reserve_ration",
+            "type": "ending",
+            "reward": "rw_citadel_beacon_ration",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 10,
+            "unlockFlag": "raine_cistern_ration_active"
+          },
+          {
+            "id": "fail_beacon_false_signal",
+            "type": "failure",
+            "event": "citadel_beacon_misfire",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": -7,
+            "unlockFlag": "raine_beacon_recalibration_needed",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "inspect_high_cistern_and_beacon",
+        "branches": [
+          {
+            "from": "inspect_high_cistern_and_beacon",
+            "event": "citadel_beacon_inspected",
+            "to": "report_citadel_readiness",
+            "target": "citadel_high_beacon",
+            "route": "inspect_cistern_and_brazier"
+          },
+          {
+            "from": "inspect_high_cistern_and_beacon",
+            "event": "citadel_beacon_misfire",
+            "to": "fail_beacon_false_signal",
+            "target": "citadel_high_beacon",
+            "route": "failure:citadel_beacon_false_alarm_lit"
+          },
+          {
+            "from": "report_citadel_readiness",
+            "event": "npc_quest_turnin",
+            "to": "end_citadel_beacon_ready",
+            "target": "end_citadel_beacon_ready",
+            "route": "primary_beacon_and_cistern_ready"
+          },
+          {
+            "from": "report_citadel_readiness",
+            "event": "npc_quest_turnin",
+            "to": "end_citadel_reserve_ration",
+            "target": "end_citadel_reserve_ration",
+            "route": "alternate_cistern_ration_protocol"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_citadel_beacon_ration",
+            "track": "combat"
+          },
+          {
+            "reward": "rw_citadel_beacon_ready",
+            "track": "stewardship"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_frontier_wilds_bounty",
+        "kind": "faction_arc",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "guild_terrace",
+        "prerequisites": [],
+        "actors": [
+          "morningstar_guild",
+          "npc_guild_master_aldric"
+        ],
+        "rewards": [
+          "rw_frontier_bounty_cordon",
+          "rw_frontier_bounty_full"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_bounty_full_dossier",
+            "type": "ending",
+            "reward": "rw_frontier_bounty_full",
+            "spawnFollowupHook": null,
+            "faction": "morningstar_guild",
+            "factionDelta": 18,
+            "unlockFlag": "aldric_apex_dossier_verified"
+          },
+          {
+            "id": "end_bounty_cordon_advisory",
+            "type": "ending",
+            "reward": "rw_frontier_bounty_cordon",
+            "spawnFollowupHook": null,
+            "faction": "morningstar_guild",
+            "factionDelta": 11,
+            "unlockFlag": "aldric_west_gate_cordon"
+          },
+          {
+            "id": "fail_bounty_retreat",
+            "type": "failure",
+            "event": "frontier_patrol_routed",
+            "spawnFollowupHook": null,
+            "faction": "morningstar_guild",
+            "factionDelta": -8,
+            "unlockFlag": "aldric_bounty_reinforcements_needed",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "sweep_west_frontier",
+        "branches": [
+          {
+            "from": "sweep_west_frontier",
+            "event": "frontier_raiders_cleared",
+            "to": "report_drake_tracks",
+            "target": "west_gate_wilds",
+            "route": "clear_raiders_and_track_drake"
+          },
+          {
+            "from": "sweep_west_frontier",
+            "event": "frontier_patrol_routed",
+            "to": "fail_bounty_retreat",
+            "target": "west_gate_wilds",
+            "route": "failure:frontier_bounty_expedition_routed"
+          },
+          {
+            "from": "report_drake_tracks",
+            "event": "npc_quest_turnin",
+            "to": "end_bounty_full_dossier",
+            "target": "end_bounty_full_dossier",
+            "route": "primary_full_apex_dossier"
+          },
+          {
+            "from": "report_drake_tracks",
+            "event": "npc_quest_turnin",
+            "to": "end_bounty_cordon_advisory",
+            "target": "end_bounty_cordon_advisory",
+            "route": "alternate_cordon_warning"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_frontier_bounty_cordon",
+            "track": "exploration"
+          },
+          {
+            "reward": "rw_frontier_bounty_full",
+            "track": "combat"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_harbor_customs_manifest",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "harbor_quay",
+        "prerequisites": [],
+        "actors": [
+          "harbor_merchants",
+          "npc_harbor_merchant_selene"
+        ],
+        "rewards": [
+          "rw_harbor_manifest_clean",
+          "rw_harbor_manifest_escrow"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_clean_tariff_clearance",
+            "type": "ending",
+            "reward": "rw_harbor_manifest_clean",
+            "spawnFollowupHook": null,
+            "faction": "harbor_merchants",
+            "factionDelta": 14,
+            "unlockFlag": "selene_customs_fastlane"
+          },
+          {
+            "id": "end_bonded_escrow_hold",
+            "type": "ending",
+            "reward": "rw_harbor_manifest_escrow",
+            "spawnFollowupHook": null,
+            "faction": "harbor_merchants",
+            "factionDelta": 9,
+            "unlockFlag": "selene_escrow_audit_filed"
+          },
+          {
+            "id": "fail_manifest_forged",
+            "type": "failure",
+            "event": "manifest_seal_broken",
+            "spawnFollowupHook": null,
+            "faction": "harbor_merchants",
+            "factionDelta": -7,
+            "unlockFlag": "selene_tariff_dispute_open",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "audit_harbor_crates",
+        "branches": [
+          {
+            "from": "audit_harbor_crates",
+            "event": "customs_crates_tallied",
+            "to": "deliver_market_manifest",
+            "target": "twin_arch_quay",
+            "route": "tally_frost_cargo"
+          },
+          {
+            "from": "audit_harbor_crates",
+            "event": "manifest_seal_broken",
+            "to": "fail_manifest_forged",
+            "target": "harbor_customs_ledger",
+            "route": "failure:customs_manifest_tampered"
+          },
+          {
+            "from": "deliver_market_manifest",
+            "event": "npc_quest_turnin",
+            "to": "end_clean_tariff_clearance",
+            "target": "end_clean_tariff_clearance",
+            "route": "primary_clean_clearance"
+          },
+          {
+            "from": "deliver_market_manifest",
+            "event": "npc_quest_turnin",
+            "to": "end_bonded_escrow_hold",
+            "target": "end_bonded_escrow_hold",
+            "route": "alternate_bonded_escrow"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_harbor_manifest_clean",
+            "track": "trade"
+          },
+          {
+            "reward": "rw_harbor_manifest_escrow",
+            "track": "diplomacy"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_harbor_night_lanterns",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "harbor_quay",
+        "prerequisites": [],
+        "actors": [
+          "cinder_garrison",
+          "npc_guard_harbor_01"
+        ],
+        "rewards": [
+          "rw_harbor_lanterns_curfew",
+          "rw_harbor_lanterns_secured"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_harbor_watch_secured",
+            "type": "ending",
+            "reward": "rw_harbor_lanterns_secured",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 12,
+            "unlockFlag": "cass_harbor_watch_lit"
+          },
+          {
+            "id": "end_harbor_quiet_curfew",
+            "type": "ending",
+            "reward": "rw_harbor_lanterns_curfew",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 7,
+            "unlockFlag": "cass_harbor_curfew_active"
+          },
+          {
+            "id": "fail_lanterns_extinguished",
+            "type": "failure",
+            "event": "harbor_watch_darkened",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": -5,
+            "unlockFlag": "cass_harbor_watch_alert",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "inspect_harbor_lanterns",
+        "branches": [
+          {
+            "from": "inspect_harbor_lanterns",
+            "event": "harbor_lanterns_checked",
+            "to": "report_night_watch",
+            "target": "harbor_watch_posts",
+            "route": "verify_harbor_lantern_line"
+          },
+          {
+            "from": "inspect_harbor_lanterns",
+            "event": "harbor_watch_darkened",
+            "to": "fail_lanterns_extinguished",
+            "target": "harbor_watch_posts",
+            "route": "failure:harbor_lantern_line_darkened"
+          },
+          {
+            "from": "report_night_watch",
+            "event": "npc_quest_turnin",
+            "to": "end_harbor_watch_secured",
+            "target": "end_harbor_watch_secured",
+            "route": "primary_full_watch_secured"
+          },
+          {
+            "from": "report_night_watch",
+            "event": "npc_quest_turnin",
+            "to": "end_harbor_quiet_curfew",
+            "target": "end_harbor_quiet_curfew",
+            "route": "alternate_quiet_curfew"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_harbor_lanterns_curfew",
+            "track": "exploration"
+          },
+          {
+            "reward": "rw_harbor_lanterns_secured",
+            "track": "stewardship"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_hydro_quench_sample",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "hydro_mill",
+        "prerequisites": [],
+        "actors": [
+          "iron_anvil_guild",
+          "npc_blacksmith_bren"
+        ],
+        "rewards": [
+          "rw_hydro_quench_blend",
+          "rw_hydro_quench_pure"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_tempered_quench",
+            "type": "ending",
+            "reward": "rw_hydro_quench_pure",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": 14,
+            "unlockFlag": "bren_quench_calibrated"
+          },
+          {
+            "id": "end_reserve_oil_blend",
+            "type": "ending",
+            "reward": "rw_hydro_quench_blend",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": 9,
+            "unlockFlag": "bren_oil_reserve_logged"
+          },
+          {
+            "id": "fail_slag_contaminated",
+            "type": "failure",
+            "event": "quench_trough_contaminated",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": -6,
+            "unlockFlag": "bren_trough_needs_purge",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "inspect_quench_trough",
+        "branches": [
+          {
+            "from": "inspect_quench_trough",
+            "event": "quench_water_drawn",
+            "to": "deliver_quench_sample",
+            "target": "hydro_mill_trough",
+            "route": "draw_cold_canal_water"
+          },
+          {
+            "from": "inspect_quench_trough",
+            "event": "quench_trough_contaminated",
+            "to": "fail_slag_contaminated",
+            "target": "slag_overflow",
+            "route": "failure:quench_trough_slag_contaminated"
+          },
+          {
+            "from": "deliver_quench_sample",
+            "event": "npc_quest_turnin",
+            "to": "end_tempered_quench",
+            "target": "end_tempered_quench",
+            "route": "primary_pure_water_quench"
+          },
+          {
+            "from": "deliver_quench_sample",
+            "event": "npc_quest_turnin",
+            "to": "end_reserve_oil_blend",
+            "target": "end_reserve_oil_blend",
+            "route": "alternate_oil_blend_quench"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_hydro_quench_blend",
+            "track": "stewardship"
+          },
+          {
+            "reward": "rw_hydro_quench_pure",
+            "track": "crafting"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_market_patrol_report",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "market_plaza",
+        "prerequisites": [],
+        "actors": [
+          "cinder_garrison",
+          "npc_guard_market_02"
+        ],
+        "rewards": [
+          "rw_market_patrol_calm",
+          "rw_market_patrol_shutter"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_market_order_confirmed",
+            "type": "ending",
+            "reward": "rw_market_patrol_calm",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 10,
+            "unlockFlag": "lin_market_order_steady"
+          },
+          {
+            "id": "end_market_early_shutter",
+            "type": "ending",
+            "reward": "rw_market_patrol_shutter",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": 6,
+            "unlockFlag": "lin_market_early_curfew"
+          },
+          {
+            "id": "fail_market_false_alarm",
+            "type": "failure",
+            "event": "market_panic_rumor",
+            "spawnFollowupHook": null,
+            "faction": "cinder_garrison",
+            "factionDelta": -5,
+            "unlockFlag": "lin_market_rumor_control",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "scout_west_meadow",
+        "branches": [
+          {
+            "from": "scout_west_meadow",
+            "event": "west_meadow_scouted",
+            "to": "deliver_market_briefing",
+            "target": "west_gate_meadow",
+            "route": "scout_meadow_tracks"
+          },
+          {
+            "from": "scout_west_meadow",
+            "event": "market_panic_rumor",
+            "to": "fail_market_false_alarm",
+            "target": "market_plaza_crowd",
+            "route": "failure:market_plaza_panic_triggered"
+          },
+          {
+            "from": "deliver_market_briefing",
+            "event": "npc_quest_turnin",
+            "to": "end_market_order_confirmed",
+            "target": "end_market_order_confirmed",
+            "route": "primary_calm_patrol_report"
+          },
+          {
+            "from": "deliver_market_briefing",
+            "event": "npc_quest_turnin",
+            "to": "end_market_early_shutter",
+            "target": "end_market_early_shutter",
+            "route": "alternate_precautionary_shutter"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_market_patrol_calm",
+            "track": "diplomacy"
+          },
+          {
+            "reward": "rw_market_patrol_shutter",
+            "track": "exploration"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
+      },
+      {
+        "id": "quest_sluice_waterwheel_test",
+        "kind": "regional_side",
+        "sourceFile": "godot/data/legacy_npc_quests_v1.json",
+        "testRef": "godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd",
+        "region": [
+          "hub_grand_freeport"
+        ],
+        "district": "hydro_mill",
+        "prerequisites": [],
+        "actors": [
+          "iron_anvil_guild",
+          "npc_mill_overseer_tomas"
+        ],
+        "rewards": [
+          "rw_sluice_full_torque",
+          "rw_sluice_safe_throttle"
+        ],
+        "branchesAndEndings": [
+          {
+            "id": "end_steady_flour_output",
+            "type": "ending",
+            "reward": "rw_sluice_full_torque",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": 12,
+            "unlockFlag": "tomas_mill_peak_certified"
+          },
+          {
+            "id": "end_throttled_safe_flow",
+            "type": "ending",
+            "reward": "rw_sluice_safe_throttle",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": 8,
+            "unlockFlag": "tomas_mill_safe_mode"
+          },
+          {
+            "id": "fail_axle_overstress",
+            "type": "failure",
+            "event": "waterwheel_axle_jammed",
+            "spawnFollowupHook": null,
+            "faction": "iron_anvil_guild",
+            "factionDelta": -5,
+            "unlockFlag": "tomas_sluice_maintenance_hold",
+            "unlockFallback": null
+          }
+        ],
+        "startStage": "open_west_sluice",
+        "branches": [
+          {
+            "from": "open_west_sluice",
+            "event": "sluice_gate_verified",
+            "to": "calibrate_mill_torque",
+            "target": "west_canyon_sluice",
+            "route": "verify_sluice_pressure"
+          },
+          {
+            "from": "open_west_sluice",
+            "event": "waterwheel_axle_jammed",
+            "to": "fail_axle_overstress",
+            "target": "mill_gearbox",
+            "route": "failure:waterwheel_gearbox_jammed"
+          },
+          {
+            "from": "calibrate_mill_torque",
+            "event": "npc_quest_turnin",
+            "to": "end_steady_flour_output",
+            "target": "end_steady_flour_output",
+            "route": "primary_full_torque_mill"
+          },
+          {
+            "from": "calibrate_mill_torque",
+            "event": "npc_quest_turnin",
+            "to": "end_throttled_safe_flow",
+            "target": "end_throttled_safe_flow",
+            "route": "alternate_safe_throttle"
+          }
+        ],
+        "afterHook": null,
+        "repeatable": false,
+        "cooldownHours": 0,
+        "minDelayHours": 0,
+        "discovery": "npc_hail",
+        "series": null,
+        "arc": "arc_capital_npc_commissions",
+        "storyline": "sl_capital_commissions",
+        "worldEnding": false,
+        "payoutTracks": [
+          {
+            "reward": "rw_sluice_full_torque",
+            "track": "stewardship"
+          },
+          {
+            "reward": "rw_sluice_safe_throttle",
+            "track": "crafting"
+          }
+        ],
+        "endingEvidence": "desktop_e2e_native_graph",
+        "reachabilityVerified": true
       }
     ]
   },
@@ -9718,6 +10309,14 @@
           {
             "questId": "q_contract_frontier_patrol",
             "reward": "rew_contract_patrol"
+          },
+          {
+            "questId": "quest_citadel_beacon_check",
+            "reward": "rw_citadel_beacon_ration"
+          },
+          {
+            "questId": "quest_frontier_wilds_bounty",
+            "reward": "rw_frontier_bounty_full"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -9733,6 +10332,14 @@
           {
             "questId": "q_side_harbor_bell",
             "reward": "rew_side_bell_craft"
+          },
+          {
+            "questId": "quest_hydro_quench_sample",
+            "reward": "rw_hydro_quench_pure"
+          },
+          {
+            "questId": "quest_sluice_waterwheel_test",
+            "reward": "rw_sluice_safe_throttle"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -9752,6 +10359,10 @@
           {
             "questId": "q_side_harbor_bell",
             "reward": "rew_side_bell_trade"
+          },
+          {
+            "questId": "quest_harbor_customs_manifest",
+            "reward": "rw_harbor_manifest_clean"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -9775,6 +10386,18 @@
           {
             "questId": "q_main_03_crown_reckoning",
             "reward": "rew_ending_exile"
+          },
+          {
+            "questId": "quest_frontier_wilds_bounty",
+            "reward": "rw_frontier_bounty_cordon"
+          },
+          {
+            "questId": "quest_harbor_night_lanterns",
+            "reward": "rw_harbor_lanterns_curfew"
+          },
+          {
+            "questId": "quest_market_patrol_report",
+            "reward": "rw_market_patrol_shutter"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -9790,6 +10413,14 @@
           {
             "questId": "q_faction_wardens_accord",
             "reward": "rew_faction_accord_diplomacy"
+          },
+          {
+            "questId": "quest_harbor_customs_manifest",
+            "reward": "rw_harbor_manifest_escrow"
+          },
+          {
+            "questId": "quest_market_patrol_report",
+            "reward": "rw_market_patrol_calm"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -9813,6 +10444,22 @@
           {
             "questId": "q_eco_flood_relief",
             "reward": "rew_eco_flood_relief"
+          },
+          {
+            "questId": "quest_citadel_beacon_check",
+            "reward": "rw_citadel_beacon_ready"
+          },
+          {
+            "questId": "quest_harbor_night_lanterns",
+            "reward": "rw_harbor_lanterns_secured"
+          },
+          {
+            "questId": "quest_hydro_quench_sample",
+            "reward": "rw_hydro_quench_blend"
+          },
+          {
+            "questId": "quest_sluice_waterwheel_test",
+            "reward": "rw_sluice_full_torque"
           }
         ],
         "sourceFile": "rust/seed_core/src/quest_graph.rs",
@@ -12997,12 +13644,6 @@
     }
   },
   "openGaps": [
-    {
-      "area": "legacy_quest_offers",
-      "detail": "Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.",
-      "sourceFile": "godot/scripts/seed_society_dialogue_director.gd",
-      "testRef": "godot/tests/wp_society_dialogue_check.gd"
-    },
     {
       "area": "cloud_deep_polish",
       "detail": "The creature and garment waves require returned visual and fit evidence.",

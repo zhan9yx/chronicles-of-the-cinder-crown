@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { buildWorldCoverageReport } from './check-world-coverage.mjs';
+import { canonicalJson, sha256Hex } from '../export/lib/story-graph.mjs';
 import { seedRewardCatalog } from '../../src/domain/quests/seed/SeedRewards.js';
 import { validateTopology } from '../../src/domain/quests/seed/QuestTopology.js';
 import { professionCatalog } from '../../src/domain/professions/ProfessionCatalog.js';
@@ -20,6 +21,8 @@ const questDir = 'src/content/quest_packs/';
 const questPacksExportFile = 'godot/data/quest_packs_v1.json';
 const questPacksExporter = 'scripts/export/export-quest-packs.mjs';
 const questPacksDesktopE2e = 'godot/tests/v5_gameplay/headless_m4_05b_authored_quest_packs_e2e.gd';
+const legacyNpcQuestsFile = 'godot/data/legacy_npc_quests_v1.json';
+const legacyNpcDesktopE2e = 'godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd';
 const worldRefsFile = 'src/content/world_registry/40_local/quests.json';
 const questTypes = 'rust/seed_core/src/quest.rs';
 const questGraph = 'rust/seed_core/src/quest_graph.rs';
@@ -458,9 +461,9 @@ async function readStory() {
   const campaignQuests = readRustQuests(campaign, director, false);
   const godotQuestData = fs.readdirSync(path.join(root, 'godot/data'), { recursive: true })
     .map(file => path.posix.join('godot/data', file.replaceAll('\\', '/')))
-    .filter(file => /^(quest|storyline|campaign).*\.json$/i.test(path.basename(file)))
+    .filter(file => /^(quest|storyline|campaign|legacy_npc_quests).*\.json$/i.test(path.basename(file)))
     .sort();
-  sameIds(godotQuestData, [questPacksExportFile], 'Godot quest exports vs. accounted desktop quest pack export');
+  sameIds(godotQuestData, [questPacksExportFile, legacyNpcQuestsFile], 'Godot quest exports vs. accounted desktop quest exports');
 
   const desktopPackExport = json(questPacksExportFile);
   assert.equal(desktopPackExport.schema_version, 1, 'unsupported desktop quest_packs_v1 schema');
@@ -491,23 +494,140 @@ async function readStory() {
     native.filter(({ row }) => row.kind === 'starter_guide').map(({ row }) => row.id), 'desktop starter IDs');
   assert(legacySource.includes('res://data/quest_packs_v1.json') && legacySource.includes('load_authored_quest_packs'),
     'WorldQuestService must consume res://data/quest_packs_v1.json');
+  assert(legacySource.includes('res://data/legacy_npc_quests_v1.json') && legacySource.includes('load_legacy_npc_quests'),
+    'WorldQuestService must consume res://data/legacy_npc_quests_v1.json');
 
   const society = 'godot/scripts/seed_society_dialogue_director.gd';
   const ecology = 'godot/scripts/seed_npc_ecology_runtime.gd';
   const societySource = read(society);
-  const legacyOffers = [...societySource.matchAll(/"npc_id": "(\w+)",([\s\S]*?)"quest":\s*\{([\s\S]*?)\n\s*\},/g)]
+  assert(societySource.includes('bind_quest_service') && societySource.includes('accept_legacy_npc_quest') &&
+    societySource.includes('complete_legacy_npc_quest') && societySource.includes('fail_legacy_npc_quest'),
+  'SeedSocietyDialogueDirector must route NPC offers through authoritative WorldQuestService quest graph');
+  const societyOffers = [...societySource.matchAll(/"npc_id": "(\w+)",([\s\S]*?)"quest":\s*\{([\s\S]*?)\n\s*\},/g)]
     .map(([, actor, context, offer]) => ({
       id: offer.match(/"quest_id":\s*"([^"]+)"/)?.[1],
-      region: [context.match(/"district":\s*"([^"]+)"/)?.[1]],
-      kind: 'legacy_npc_offer', actors: [actor], prerequisites: [],
-      rewards: [{ gold: Number(offer.match(/"reward_gold":\s*(\d+)/)?.[1]) }],
-      branchesAndEndings: [], reachabilityVerified: false, ...evidence(society, 'godot/tests/wp_society_dialogue_check.gd'),
+      actor,
+      district: context.match(/"district":\s*"([^"]+)"/)?.[1],
+      factionId: context.match(/"faction_id":\s*"([^"]+)"/)?.[1],
+      rewardGold: Number(offer.match(/"reward_gold":\s*(\d+)/)?.[1]),
+      factionDelta: Number(offer.match(/"faction_delta":\s*(\d+)/)?.[1]),
+      contributionCredits: Number(offer.match(/"contribution_credits":\s*(\d+)/)?.[1]),
     }));
-  const offerIds = [...index(legacyOffers, row => row.id, 'legacy NPC offers').keys()];
-  sameIds(offerIds, find(societySource, /"quest_id":\s*"(quest_\w+)"/g), 'legacy NPC offers vs. society declarations');
+  const offerById = index(societyOffers, row => row.id, 'society NPC offers');
+  const offerIds = [...offerById.keys()];
+  sameIds(offerIds, find(societySource, /"quest_id":\s*"(quest_\w+)"/g), 'society NPC offers vs. declarations');
   for (const id of find(read(ecology), /"id":\s*"(quest_\w+)"/g)) {
     assert(offerIds.includes(id), `unaccounted ecology quest offer ${id}`);
   }
+
+  const legacyNpcBundle = json(legacyNpcQuestsFile);
+  assert.equal(legacyNpcBundle.schema_version, 1, 'unsupported legacy_npc_quests_v1 schema');
+  assert.match(legacyNpcBundle.content_digest_sha256, /^[a-f0-9]{64}$/, 'invalid legacy NPC quest bundle digest');
+  const { content_digest_sha256: declaredLegacyDigest, ...legacyBody } = legacyNpcBundle;
+  assert.equal(sha256Hex(canonicalJson(legacyBody)), declaredLegacyDigest, 'legacy_npc_quests_v1 digest mismatch');
+  sameIds(offerIds, Object.keys(legacyNpcBundle.quests), 'legacy NPC bundle quests vs. society offers');
+  sameIds(offerIds, legacyNpcBundle.compiled_bundle.topology.quests.map(q => q.id),
+    'legacy NPC Rust UnifiedQuestBundle IDs vs. society offers');
+  sameIds(offerIds, Object.keys(legacyNpcBundle.compiled_bundle.quest_meta),
+    'legacy NPC Rust QuestCatalogMeta IDs vs. society offers');
+
+  const legacyNpcQuests = legacyNpcBundle.compiled_bundle.topology.quests.map(spec => {
+    const id = spec.id;
+    const meta = legacyNpcBundle.compiled_bundle.quest_meta[id];
+    const rich = legacyNpcBundle.quests[id];
+    const socOffer = offerById.get(id);
+    assert(meta && rich && socOffer, `${id}: incomplete migrated legacy NPC quest declaration`);
+    assert.equal(rich.npc_id, socOffer.actor, `${id}: NPC actor mismatch vs. society director`);
+    assert.equal(rich.district, socOffer.district, `${id}: district mismatch vs. society director`);
+    assert.equal(rich.faction_id, socOffer.factionId, `${id}: faction mismatch vs. society director`);
+    assert.equal(rich.primary_reward_gold, socOffer.rewardGold, `${id}: primary gold mismatch vs. society director`);
+    assert.equal(rich.primary_faction_delta, socOffer.factionDelta, `${id}: primary faction_delta mismatch vs. society director`);
+    assert.equal(rich.contribution_credits, socOffer.contributionCredits, `${id}: contribution_credits mismatch vs. society director`);
+
+    const graphStages = spec.stages.map(stage => ({
+      id: stage.id,
+      next: [...(stage.next_stages ?? [])],
+      ending: stage.kind === 'ending',
+    }));
+    const nonFailureRules = meta.stage_event_rules.filter(rule => !rule.is_failure_transition);
+    for (const stage of graphStages) {
+      const neighbors = nonFailureRules.filter(rule => rule.from_stage === stage.id).map(rule => rule.to_stage);
+      sameIds(sorted(neighbors), stage.next, `${id}/${stage.id}: legacy NPC stage edges vs. event rules`);
+    }
+    for (const rule of meta.stage_event_rules) {
+      assert(graphStages.some(stage => !stage.ending && stage.id === rule.from_stage),
+        `${id}: unreachable legacy NPC event-rule origin`);
+    }
+    const endings = spec.stages.filter(stage => stage.kind === 'ending').map(stage => ({
+      id: stage.id,
+      type: 'ending',
+      reward: stage.reward_id,
+      spawnFollowupHook: stage.spawn_followup_hook ?? null,
+      faction: stage.faction_id ?? null,
+      factionDelta: Number(stage.faction_delta ?? 0),
+      unlockFlag: stage.unlock_flag ?? null,
+    }));
+    const failRules = meta.stage_event_rules.filter(rule => rule.is_failure_transition);
+    for (const rule of failRules) {
+      assert(meta.failure_consequence, `${id}: legacy NPC failure rule missing failure_consequence`);
+      endings.push({
+        id: rule.to_stage,
+        type: 'failure',
+        event: rule.event_kind,
+        spawnFollowupHook: meta.failure_consequence.spawn_followup_hook ?? null,
+        faction: meta.failure_consequence.faction_id ?? null,
+        factionDelta: Number(meta.failure_consequence.faction_delta ?? 0),
+        unlockFlag: meta.failure_consequence.unlock_flag ?? null,
+        unlockFallback: meta.failure_consequence.unlock_fallback_quest_id ?? null,
+      });
+    }
+    const rewardIds = [...spec.declared_rewards];
+    sameIds(Object.keys(meta.reward_specs), rewardIds, `${id}: legacy NPC declared vs. payable rewards`);
+    return {
+      row: {
+        id,
+        kind: meta.category,
+        ...evidence(legacyNpcQuestsFile, legacyNpcDesktopE2e),
+        region: [meta.region_id],
+        district: rich.district,
+        prerequisites: [],
+        actors: sorted([rich.npc_id, meta.faction_id].filter(Boolean)),
+        rewards: rewardIds,
+        branchesAndEndings: endings,
+        startStage: spec.start_stage,
+        branches: meta.stage_event_rules.map(rule => ({
+          from: rule.from_stage,
+          event: rule.event_kind,
+          to: rule.to_stage,
+          target: rule.target_match ?? null,
+          route: rule.route_label ?? null,
+        })),
+        afterHook: spec.after_hook ?? null,
+        repeatable: Boolean(spec.repeatable),
+        cooldownHours: Number(spec.cooldown_hours ?? 0),
+        minDelayHours: Number(spec.min_delay_hours ?? 0),
+        discovery: spec.discovery.mode,
+        series: spec.series_id ?? null,
+        arc: spec.arc_id ?? null,
+        storyline: spec.storyline_id ?? null,
+        worldEnding: Boolean(meta.is_world_ending),
+        payoutTracks: Object.values(meta.reward_specs)
+          .sort((a, b) => a.reward_id.localeCompare(b.reward_id))
+          .map(payout => ({ reward: payout.reward_id, track: payout.growth_track })),
+        endingEvidence: 'desktop_e2e_native_graph',
+      },
+      start: spec.start_stage,
+      stages: graphStages,
+    };
+  });
+  assert.equal(legacyNpcBundle.summary.quest_count, legacyNpcQuests.length, 'stale legacy NPC quest_count');
+  assert.equal(legacyNpcBundle.summary.ending_count,
+    legacyNpcQuests.flatMap(({ row }) => row.branchesAndEndings.filter(e => e.type === 'ending')).length,
+    'stale legacy NPC ending_count');
+  assert.equal(legacyNpcBundle.summary.failure_outcome_count,
+    legacyNpcQuests.flatMap(({ row }) => row.branchesAndEndings.filter(e => e.type === 'failure')).length,
+    'stale legacy NPC failure_outcome_count');
+  const legacyOffers = [];
 
   const refs = json(worldRefsFile);
   const worldRegistryReferences = refs.map(row => ({ id: row.id, kind: row.kind }));
@@ -536,7 +656,19 @@ async function readStory() {
       })),
     };
   });
-  for (const [i, quests] of [native, campaignQuests].entries()) {
+  const legacyNpcTopology = {
+    ...evidence(legacyNpcQuestsFile, legacyNpcDesktopE2e),
+    storylines: legacyNpcBundle.compiled_bundle.topology.storylines.map(row => ({
+      id: row.id, ...evidence(legacyNpcQuestsFile, legacyNpcDesktopE2e),
+    })),
+    arcs: legacyNpcBundle.compiled_bundle.topology.arcs.map(row => ({
+      id: row.id, storyline: row.storyline_id, ...evidence(legacyNpcQuestsFile, legacyNpcDesktopE2e),
+    })),
+    series: [],
+    proceduralGenerators: [],
+  };
+  topology.push(legacyNpcTopology);
+  for (const [i, quests] of [native, campaignQuests, legacyNpcQuests].entries()) {
     const { storylines, arcs, series } = topology[i];
     for (const { row } of quests) {
       const arc = arcs.find(item => item.id === row.arc);
@@ -546,17 +678,19 @@ async function readStory() {
         `${row.id}: broken series`);
     }
   }
-  const all = [...authored, ...native, ...campaignQuests];
+  const all = [...authored, ...native, ...campaignQuests, ...legacyNpcQuests];
   return {
     inventory: {
       ...evidence('scripts/export/export-quests.mjs', testRef),
-      sourceRefs: [fixture, questPacksExporter, questPacksExportFile, worldRefsFile, legacy, ecology, questTypes,
+      sourceRefs: [fixture, questPacksExporter, questPacksExportFile, legacyNpcQuestsFile, society, worldRefsFile, legacy, ecology, questTypes,
         'src/domain/quests/seed/SeedRewards.js',
         'rust/seed_gdext/src/quest_runtime_node.rs',
         'godot/scripts/journal.gd'],
       testRefs: [
         'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd',
         questPacksDesktopE2e,
+        legacyNpcDesktopE2e,
+        'godot/tests/wp_society_dialogue_check.gd',
         'tests/v5_gameplay/desktop-gameplay-e2e.test.js',
       ],
       packs,
@@ -567,7 +701,7 @@ async function readStory() {
       topology, worldRegistryReferences, legacyOffers,
       quests: all.map(({ row }) => ({ ...row, reachabilityVerified: true })),
     },
-    graphs: [authored, native, campaignQuests],
+    graphs: [authored, native, campaignQuests, legacyNpcQuests],
   };
 }
 
@@ -842,11 +976,11 @@ export async function buildLiveInventory() {
   const { catalog, inventory: catalogAndWardrobeAccounting } = readCatalog();
   const economyAndProgression = readEconomy(catalog, questsAndStorylines.quests);
   const openGaps = [
-    {
+    ...(questsAndStorylines.legacyOffers.length > 0 ? [{
       area: 'legacy_quest_offers',
       detail: 'Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.',
       ...evidence('godot/scripts/seed_society_dialogue_director.gd', 'godot/tests/wp_society_dialogue_check.gd'),
-    },
+    }] : []),
     {
       area: 'cloud_deep_polish',
       detail: 'The creature and garment waves require returned visual and fit evidence.',
@@ -940,6 +1074,7 @@ export async function checkGameCompletion(manifest) {
       biomeTypes: geography.biomes.length, macroLandformFamilies: geography.macroLandformFamilies.length,
       areaKm2: geography.areaKm2, authoredPacks: story.packs.length,
       authoredQuests: graphs[0].length, fullWorldQuests: graphs[1].length, deepwellCampaignQuests: graphs[2].length,
+      legacyNpcQuests: graphs[3].length,
       quests: story.quests.length,
       reachableEndings: story.quests.flatMap(row => row.branchesAndEndings).filter(row => row.type === 'ending').length,
       worldEndings: story.quests.filter(row => row.worldEnding).flatMap(row => row.branchesAndEndings).length,
@@ -997,7 +1132,7 @@ function summary(report) {
   if (counts) {
     lines.push(
       `World: ${counts.areaKm2} km², ${counts.capitals} capitals, ${counts.anchoredTowns} towns, ${counts.proceduralArchetypes} procedural tiers, ${counts.biomeRegions} biome belts, ${counts.macroLandformFamilies} landform families`,
-      `Story: ${counts.quests} graph quests (${counts.authoredQuests} authored, ${counts.fullWorldQuests} full-world, ${counts.deepwellCampaignQuests} Deepwell), ${counts.reachableEndings} graph-reachable endings, ${counts.worldEndings} world endings, ${counts.legacyOffers} legacy offers`,
+      `Story: ${counts.quests} graph quests (${counts.authoredQuests} authored, ${counts.fullWorldQuests} full-world, ${counts.deepwellCampaignQuests} Deepwell, ${counts.legacyNpcQuests} capital NPC), ${counts.reachableEndings} graph-reachable endings, ${counts.worldEndings} world endings, ${counts.legacyOffers} legacy offers`,
       `Combat: ${counts.combatArchetypes} archetypes, ${counts.combatModes} clocks | Economy: ${counts.trophySpecies} trophy species, ${counts.trophyParts} parts, ${counts.trophyRecipes} recipes`,
       `Catalog: ${counts.reviewedTags}/${counts.catalogEntries} reviewed tags, ${counts.creatures} creatures, ${counts.garments} garments | Wardrobe: ${counts.wardrobeAdmittedItems} admitted items, ${counts.wardrobeAdmittedPairs} pairs, ${counts.capeCandidates} cape candidates`,
     );

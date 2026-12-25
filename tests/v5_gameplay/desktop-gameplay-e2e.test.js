@@ -13,8 +13,12 @@ const E2E_GDSCRIPT_REL = 'godot/tests/v5_gameplay/headless_m4_05_desktop_gamepla
 const E2E_GDSCRIPT_ABS = path.join(REPO_ROOT, E2E_GDSCRIPT_REL);
 const E2E_PACKS_GDSCRIPT_REL = 'godot/tests/v5_gameplay/headless_m4_05b_authored_quest_packs_e2e.gd';
 const E2E_PACKS_GDSCRIPT_ABS = path.join(REPO_ROOT, E2E_PACKS_GDSCRIPT_REL);
+const E2E_LEGACY_NPC_GDSCRIPT_REL = 'godot/tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd';
+const E2E_LEGACY_NPC_GDSCRIPT_ABS = path.join(REPO_ROOT, E2E_LEGACY_NPC_GDSCRIPT_REL);
 const QUEST_PACKS_EXPORT_REL = 'godot/data/quest_packs_v1.json';
 const QUEST_PACKS_EXPORT_ABS = path.join(REPO_ROOT, QUEST_PACKS_EXPORT_REL);
+const LEGACY_NPC_EXPORT_REL = 'godot/data/legacy_npc_quests_v1.json';
+const LEGACY_NPC_EXPORT_ABS = path.join(REPO_ROOT, LEGACY_NPC_EXPORT_REL);
 const QUEST_PACKS_EXPORTER_REL = 'scripts/export/export-quest-packs.mjs';
 const MANIFEST_ABS = path.join(REPO_ROOT, 'data/delivery/content_manifest.v1.json');
 
@@ -42,20 +46,28 @@ function hasGodotBinary() {
   return probe.status === 0;
 }
 
-test('M4-05 and M4-05B desktop gameplay E2E suites, quest export, and gameplay services satisfy hygiene and structural contracts', async () => {
+test('M4-05, M4-05B, and M4-05C desktop gameplay E2E suites, quest exports, and gameplay services satisfy hygiene and structural contracts', async () => {
   assert.ok(fs.existsSync(E2E_GDSCRIPT_ABS), `missing ${E2E_GDSCRIPT_REL}`);
   assert.equal(fs.existsSync(`${E2E_GDSCRIPT_ABS}.uid`), false, 'stray .uid file next to M4-05 E2E script');
   assert.ok(fs.existsSync(E2E_PACKS_GDSCRIPT_ABS), `missing ${E2E_PACKS_GDSCRIPT_REL}`);
   assert.equal(fs.existsSync(`${E2E_PACKS_GDSCRIPT_ABS}.uid`), false, 'stray .uid file next to M4-05B E2E script');
+  assert.ok(fs.existsSync(E2E_LEGACY_NPC_GDSCRIPT_ABS), `missing ${E2E_LEGACY_NPC_GDSCRIPT_REL}`);
+  assert.equal(fs.existsSync(`${E2E_LEGACY_NPC_GDSCRIPT_ABS}.uid`), false, 'stray .uid file next to M4-05C E2E script');
   assert.ok(fs.existsSync(QUEST_PACKS_EXPORT_ABS), `missing ${QUEST_PACKS_EXPORT_REL}`);
   assert.equal(fs.existsSync(`${QUEST_PACKS_EXPORT_ABS}.uid`), false, 'stray .uid file next to quest_packs_v1.json');
   assert.equal(fs.existsSync(`${QUEST_PACKS_EXPORT_ABS}.import`), false, 'stray .import file next to quest_packs_v1.json');
+  assert.ok(fs.existsSync(LEGACY_NPC_EXPORT_ABS), `missing ${LEGACY_NPC_EXPORT_REL}`);
+  assert.equal(fs.existsSync(`${LEGACY_NPC_EXPORT_ABS}.uid`), false, 'stray .uid file next to legacy_npc_quests_v1.json');
+  assert.equal(fs.existsSync(`${LEGACY_NPC_EXPORT_ABS}.import`), false, 'stray .import file next to legacy_npc_quests_v1.json');
 
   const filesToAudit = [
     E2E_GDSCRIPT_REL,
     E2E_PACKS_GDSCRIPT_REL,
+    E2E_LEGACY_NPC_GDSCRIPT_REL,
     QUEST_PACKS_EXPORTER_REL,
     QUEST_PACKS_EXPORT_REL,
+    LEGACY_NPC_EXPORT_REL,
+    'godot/scripts/seed_society_dialogue_director.gd',
     'godot/scripts/world_services/world_quest_service.gd',
     'godot/scripts/world_services/world_combat_service.gd',
     'godot/scripts/world_services/world_society_service.gd',
@@ -134,28 +146,51 @@ test('M4-05 and M4-05B desktop gameplay E2E suites, quest export, and gameplay s
       `${E2E_PACKS_GDSCRIPT_REL} missing required coverage token: ${requiredToken}`
     );
   }
+  const legacyNpcE2eSrc = fs.readFileSync(E2E_LEGACY_NPC_GDSCRIPT_ABS, 'utf8');
+  for (const requiredToken of [
+    'res://scenes/seed_world_main.tscn',
+    'legacy_npc_boot_and_manifest',
+    'all_7_quests_all_21_terminal_outcomes',
+    'f5_f9_save_load_and_idempotency',
+    'quest_hydro_quench_sample',
+    'quest_sluice_waterwheel_test',
+    'quest_harbor_customs_manifest',
+    'quest_frontier_wilds_bounty',
+    'quest_harbor_night_lanterns',
+    'quest_market_patrol_report',
+    'quest_citadel_beacon_check',
+    'orphan_delta == 0',
+    'rid_delta == 0',
+  ]) {
+    assert.ok(
+      legacyNpcE2eSrc.includes(requiredToken),
+      `${E2E_LEGACY_NPC_GDSCRIPT_REL} missing required coverage token: ${requiredToken}`
+    );
+  }
 });
 
-test('game completion ledger honestly closes desktop_quest_playthrough (66/66), desktop_boss_parity, and desktop_progression while preserving open gaps', async () => {
+test('game completion ledger honestly closes desktop_quest_playthrough (73/73), legacy_quest_offers (0 unmigrated), desktop_boss_parity, and desktop_progression while preserving open gaps', async () => {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_ABS, 'utf8'));
   const report = await checkGameCompletion(manifest);
   assert.equal(report.ok, true, `checkGameCompletion errors: ${JSON.stringify(report.errors)}`);
   assert.deepEqual(report.errors, []);
   assert.equal(report.releaseReady, false, 'releaseReady must remain false while genuine non-gameplay gaps remain open');
 
-  assert.equal(report.counts.quests, 66);
+  assert.equal(report.counts.quests, 73);
   assert.equal(report.counts.authoredQuests, 49);
   assert.equal(report.counts.fullWorldQuests, 13);
   assert.equal(report.counts.deepwellCampaignQuests, 4);
-  assert.equal(report.counts.reachableEndings, 173);
+  assert.equal(report.counts.legacyNpcQuests, 7);
+  assert.equal(report.counts.legacyOffers, 0);
+  assert.equal(report.counts.reachableEndings, 187);
 
   const gaps = new Set(report.openGaps.map(gap => gap.area));
-  assert.equal(gaps.has('desktop_quest_playthrough'), false, 'desktop_quest_playthrough should be closed by 66/66 desktop E2E receipts');
+  assert.equal(gaps.has('desktop_quest_playthrough'), false, 'desktop_quest_playthrough should be closed by 73/73 desktop E2E receipts');
+  assert.equal(gaps.has('legacy_quest_offers'), false, 'legacy_quest_offers should be closed by M4-05C 7/7 authoritative NPC quest migration');
   assert.equal(gaps.has('desktop_boss_parity'), false, 'desktop_boss_parity should be closed by M4-05 E2E receipts');
   assert.equal(gaps.has('desktop_progression'), false, 'desktop_progression should be closed by M4-05 E2E receipts');
 
   for (const honestOpenGap of [
-    'legacy_quest_offers',
     'cloud_deep_polish',
     'wardrobe_clearance',
   ]) {
@@ -259,6 +294,59 @@ test('headless Godot 4.7 M4-05B authored quest packs E2E covers all 49/49 quests
     'authored_pack_boot_and_manifest',
     'all_49_quests_all_147_endings_and_branches',
     'mechanics_gates_and_edge_cases',
+    'f5_f9_save_load_and_idempotency',
+    'teardown_and_leaks',
+  ]) {
+    assert.ok(typeof sections[name] === 'string', `missing section ${name}`);
+    const [passed, total] = sections[name].split('/').map(Number);
+    assert.ok(total > 0 && passed === total, `section ${name} not 100% green: ${sections[name]}`);
+  }
+});
+
+test('headless Godot 4.7 M4-05C legacy NPC quest migration E2E covers all 7/7 quests and 21/21 terminal outcomes with 0 leaks', t => {
+  const gdext = findNativeGdextLibrary();
+  if (!hasGodotBinary() || !gdext) {
+    t.skip('Skipping live Godot headless run because godot binary or native libseed_gdext library is unavailable');
+    return;
+  }
+
+  const result = spawnSync(
+    'godot',
+    ['--headless', '--path', 'godot', '--script', 'res://tests/v5_gameplay/headless_m4_05c_legacy_npc_quests_e2e.gd'],
+    {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      timeout: 180_000,
+      maxBuffer: 16 * 1024 * 1024,
+    }
+  );
+  assert.equal(result.status, 0, `Godot M4-05C E2E failed:\nSTDOUT:\n${result.stdout}\nSTDERR:\n${result.stderr}`);
+  const match = result.stdout.match(
+    /PASS M4-05C legacy_npc_quests_e2e \| checks=(\d+) \| quests=(\d+)\/7 \| endings=(\d+)\/14 \| failures=(\d+)\/7 \| outcomes=(\d+)\/21 \| sections=(\{[^\n]+\}) \| orphan_delta=(\d+) \| node_delta=(\d+) \| rid_delta=(\d+)/
+  );
+  assert.ok(match, `Missing PASS M4-05C receipt line in stdout:\n${result.stdout}`);
+
+  const checks = Number(match[1]);
+  const quests = Number(match[2]);
+  const endings = Number(match[3]);
+  const failures = Number(match[4]);
+  const outcomes = Number(match[5]);
+  const sections = JSON.parse(match[6]);
+  const orphanDelta = Number(match[7]);
+  const nodeDelta = Number(match[8]);
+  const ridDelta = Number(match[9]);
+
+  assert.ok(checks >= 400, `expected >= 400 live checks across all 7 migrated NPC quests & 21 outcomes, got ${checks}`);
+  assert.equal(quests, 7);
+  assert.equal(endings, 14);
+  assert.equal(failures, 7);
+  assert.equal(outcomes, 21);
+  assert.equal(orphanDelta, 0, `orphan_delta must be 0, got ${orphanDelta}`);
+  assert.equal(nodeDelta, 0, `node_delta must be 0, got ${nodeDelta}`);
+  assert.equal(ridDelta, 0, `rid_delta must be 0, got ${ridDelta}`);
+  for (const name of [
+    'legacy_npc_boot_and_manifest',
+    'all_7_quests_all_21_terminal_outcomes',
     'f5_f9_save_load_and_idempotency',
     'teardown_and_leaks',
   ]) {

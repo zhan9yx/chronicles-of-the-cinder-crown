@@ -441,6 +441,9 @@ var _dialogue_http: DialogueHttp = null
 var _local_dialogue_native: Node = null
 var _owns_local_llm_nodes: bool = false
 
+# M4-05C authoritative quest graph bridge (WorldQuestService owning native Rust SeedQuestRuntimeNode)
+var _quest_service: Object = null
+
 
 func _init() -> void:
 	_reset_default_state()
@@ -452,6 +455,7 @@ func _exit_tree() -> void:
 
 func clear_director() -> void:
 	_teardown_local_llm_nodes()
+	_quest_service = null
 	_factions.clear()
 	_relationships.clear()
 	_memories.clear()
@@ -470,6 +474,55 @@ func clear_director() -> void:
 
 func reset_society() -> void:
 	_reset_default_state()
+	sync_npc_quests_from_quest_service()
+
+
+func bind_quest_service(quest_service: Object) -> void:
+	_quest_service = quest_service
+	sync_npc_quests_from_quest_service()
+
+
+func get_bound_quest_service() -> Object:
+	return _quest_service
+
+
+func has_authoritative_quest_graph() -> bool:
+	return _quest_service != null \
+		and is_instance_valid(_quest_service) \
+		and _quest_service.has_method(&"has_legacy_npc_quests") \
+		and bool(_quest_service.call(&"has_legacy_npc_quests"))
+
+
+func sync_npc_quests_from_quest_service() -> void:
+	if not has_authoritative_quest_graph() or not _quest_service.has_method(&"get_legacy_npc_quest_state"):
+		return
+	for npc_id: String in CAPITAL_NPC_IDS:
+		if not _npc_quests.has(npc_id):
+			continue
+		var qrec: Dictionary = (_npc_quests[npc_id] as Dictionary).duplicate(true)
+		var qid: String = str(qrec.get("quest_id", ""))
+		if qid.is_empty():
+			continue
+		var st_v: Variant = _quest_service.call(&"get_legacy_npc_quest_state", qid)
+		if st_v is Dictionary and bool((st_v as Dictionary).get("ok", false)):
+			var st: Dictionary = st_v as Dictionary
+			qrec["state"] = str(st.get("state", qrec.get("state", "available")))
+			qrec["stage"] = str(st.get("current_stage", ""))
+			qrec["ending_id"] = str(st.get("ending_id", ""))
+			qrec["failed"] = bool(st.get("failed", false))
+			qrec["authoritative_graph"] = bool(st.get("authoritative_graph", true))
+			_npc_quests[npc_id] = qrec
+
+
+func get_npc_quest_state(npc_id: String) -> Dictionary:
+	var cid: String = resolve_npc_id(npc_id)
+	if not _npc_quests.has(cid):
+		return {"ok": false, "reason": "unknown_npc", "npc_id": npc_id}
+	sync_npc_quests_from_quest_service()
+	var out: Dictionary = (_npc_quests[cid] as Dictionary).duplicate(true)
+	out["ok"] = true
+	out["npc_id"] = cid
+	return out
 
 
 func _reset_default_state() -> void:
@@ -2073,12 +2126,33 @@ func choose_option(
 			trigger = "none"
 
 		"quest_commission":
+			sync_npc_quests_from_quest_service()
 			var qrec: Dictionary = (_npc_quests.get(cid, {}) as Dictionary).duplicate(true)
 			var qid: String = str(qrec.get("quest_id", ""))
 			var qstate: String = str(qrec.get("state", "available"))
 			var ready_to_turn_in: bool = bool(world_ctx.get("quest_objective_complete", false))
+			var want_stage_advance: bool = bool(world_ctx.get("quest_stage_advance", false))
+			var outcome_req: String = str(world_ctx.get("quest_outcome", "primary")).strip_edges()
+			var want_fail: bool = bool(world_ctx.get("quest_failed", false)) or outcome_req.to_lower() == "fail"
+			var actor_id_q: int = int(world_ctx.get("actor_id", 1))
+			var ev_tick_q: int = int(world_ctx.get("tick", _tick))
+			var has_auth_graph: bool = has_authoritative_quest_graph()
 
 			if qstate == "available":
+				var graph_acc: Dictionary = {}
+				if has_auth_graph:
+					graph_acc = _quest_service.call(&"accept_legacy_npc_quest", actor_id_q, qid, ev_tick_q) as Dictionary
+					if not bool(graph_acc.get("ok", false)):
+						return {
+							"ok": false,
+							"reason": str(graph_acc.get("reason", "authoritative_accept_failed")),
+							"npc_id": cid,
+							"option_id": norm_opt,
+							"trigger": "none",
+							"graph_result": graph_acc,
+						}
+					qrec["stage"] = str(graph_acc.get("stage_id", ""))
+					qrec["authoritative_graph"] = true
 				qrec["state"] = "active"
 				_npc_quests[cid] = qrec
 				var mem_q: Dictionary = record_npc_memory(cid, "accepted_" + qid, "旅人承接了委托：%s。" % str(qrec.get("title_zh", qid)), "direct_hearing", 0.95, cid, 0)
@@ -2089,6 +2163,8 @@ func choose_option(
 				rewards["faction_standing_delta"] = 3
 				rewards["contribution_credits"] = 5
 				rewards["quest"] = qrec
+				if not graph_acc.is_empty():
+					rewards["graph_result"] = graph_acc
 				response_zh = "%s郑重递过委任木牌：好！就托付给你了——%s（%s）。完成后务必回来复命。" % [
 					str(prof["name_zh"]),
 					str(qrec.get("title_zh", qid)),
@@ -2102,12 +2178,124 @@ func choose_option(
 					"faction_id": faction_id,
 					"action": "accept_quest",
 				}
-			elif qstate == "active" and ready_to_turn_in:
-				qrec["state"] = "completed"
+			elif qstate == "active" and want_fail:
+				var fail_fdelta: int = -5
+				var fail_reason: String = "commission_failed"
+				var graph_fail: Dictionary = {}
+				if has_auth_graph:
+					graph_fail = _quest_service.call(&"fail_legacy_npc_quest", actor_id_q, qid, ev_tick_q, true) as Dictionary
+					if not bool(graph_fail.get("ok", false)):
+						return {
+							"ok": false,
+							"reason": str(graph_fail.get("reason", "authoritative_fail_failed")),
+							"npc_id": cid,
+							"option_id": norm_opt,
+							"trigger": "none",
+							"graph_result": graph_fail,
+						}
+					fail_fdelta = int(graph_fail.get("faction_delta", fail_fdelta))
+					fail_reason = str(graph_fail.get("reason_code", fail_reason))
+					qrec["stage"] = ""
+					qrec["failed"] = true
+					qrec["authoritative_graph"] = true
+				qrec["state"] = "failed"
 				_npc_quests[cid] = qrec
+				var mem_f: Dictionary = record_npc_memory(cid, "failed_" + qid, "旅人在委托「%s」中失利：%s。" % [str(qrec.get("title_zh", qid)), fail_reason], "direct_hearing", 0.95, cid, 0)
+				adjust_npc_relationship(cid, -0.04, -0.05, 0.0, str(mem_f.get("evidence_id", "")))
+				adjust_faction_standing(faction_id, fail_fdelta, "fail_quest:" + qid, 0)
+				rewards["affinity_delta"] = -0.04
+				rewards["trust_delta"] = -0.05
+				rewards["faction_standing_delta"] = fail_fdelta
+				rewards["contribution_credits"] = 0
+				rewards["gold"] = 0
+				rewards["xp"] = 0
+				rewards["reason_code"] = fail_reason
+				rewards["quest"] = qrec
+				if not graph_fail.is_empty():
+					rewards["graph_result"] = graph_fail
+				response_zh = "%s叹了口气收起委任牌：委托「%s」未能如期达成（%s），此事已记入行会账册。" % [
+					str(prof["name_zh"]),
+					str(qrec.get("title_zh", qid)),
+					fail_reason,
+				]
+				trigger = "fail_quest"
+				cmd_kind = "npc_intent"
+				cmd_body["action"] = "fail_quest"
+				cmd_body["quest_id"] = qid
+				cmd_body["reason_code"] = fail_reason
+			elif qstate == "active" and want_stage_advance:
+				var graph_adv: Dictionary = {}
+				if has_auth_graph:
+					graph_adv = _quest_service.call(
+						&"advance_legacy_npc_quest",
+						actor_id_q,
+						qid,
+						str(world_ctx.get("quest_event_kind", "")),
+						str(world_ctx.get("quest_event_target", "")),
+						ev_tick_q
+					) as Dictionary
+					if not bool(graph_adv.get("ok", false)):
+						return {
+							"ok": false,
+							"reason": str(graph_adv.get("reason", "authoritative_advance_failed")),
+							"npc_id": cid,
+							"option_id": norm_opt,
+							"trigger": "none",
+							"graph_result": graph_adv,
+						}
+					qrec["stage"] = str(graph_adv.get("to_stage", qrec.get("stage", "")))
+					qrec["authoritative_graph"] = true
+					_npc_quests[cid] = qrec
+				rewards["quest"] = qrec
+				if not graph_adv.is_empty():
+					rewards["graph_result"] = graph_adv
+				response_zh = "%s颔首查验进展：委托「%s」已推进至下一阶段（%s），请继续完成最终回报。" % [
+					str(prof["name_zh"]),
+					str(qrec.get("title_zh", qid)),
+					str(qrec.get("stage", "verify")),
+				]
+				trigger = "advance_quest"
+				cmd_body["action"] = "advance_quest"
+				cmd_body["quest_id"] = qid
+				cmd_body["stage_id"] = str(qrec.get("stage", ""))
+			elif qstate == "active" and ready_to_turn_in:
 				var gold_r: int = int(qrec.get("reward_gold", 50))
+				var xp_r: int = 0
 				var f_delta: int = int(qrec.get("faction_delta", 12))
 				var c_credits: int = int(qrec.get("contribution_credits", 20))
+				var ending_id_s: String = ""
+				var reward_id_s: String = ""
+				var graph_comp: Dictionary = {}
+				if has_auth_graph:
+					graph_comp = _quest_service.call(
+						&"complete_legacy_npc_quest",
+						actor_id_q,
+						qid,
+						outcome_req,
+						ev_tick_q,
+						true
+					) as Dictionary
+					if not bool(graph_comp.get("ok", false)) or not bool(graph_comp.get("completed", false)):
+						return {
+							"ok": false,
+							"reason": str(graph_comp.get("reason", "authoritative_complete_failed")),
+							"npc_id": cid,
+							"option_id": norm_opt,
+							"trigger": "none",
+							"graph_result": graph_comp,
+						}
+					gold_r = int(graph_comp.get("world_gold_credited", 0))
+					xp_r = int(graph_comp.get("world_xp_credited", 0))
+					f_delta = int(graph_comp.get("faction_delta", f_delta))
+					c_credits = int(graph_comp.get("contribution_credits", c_credits))
+					ending_id_s = str(graph_comp.get("ending_id", ""))
+					reward_id_s = str(graph_comp.get("reward_id", ""))
+					qrec["ending_id"] = ending_id_s
+					qrec["stage"] = ""
+					qrec["authoritative_graph"] = true
+					rewards["world_gold_already_credited"] = true
+				qrec["state"] = "completed"
+				_npc_quests[cid] = qrec
 				record_player_deed("completed_quest", {
 					"npc_id": cid,
 					"faction_id": faction_id,
@@ -2123,6 +2311,13 @@ func choose_option(
 				rewards["faction_standing_delta"] = f_delta
 				rewards["contribution_credits"] = c_credits
 				rewards["gold"] = gold_r
+				rewards["xp"] = xp_r
+				if not ending_id_s.is_empty():
+					rewards["ending_id"] = ending_id_s
+				if not reward_id_s.is_empty():
+					rewards["reward_id"] = reward_id_s
+				if not graph_comp.is_empty():
+					rewards["graph_result"] = graph_comp
 				rewards["quest"] = qrec
 				response_zh = "%s抚掌大笑：干得漂亮！这 %d 枚铜币与%s声望记功归你了。" % [
 					str(prof["name_zh"]),
@@ -2134,6 +2329,8 @@ func choose_option(
 				cmd_body["action"] = "complete_quest"
 				cmd_body["quest_id"] = qid
 				cmd_body["reward_gold"] = gold_r
+				if not ending_id_s.is_empty():
+					cmd_body["ending_id"] = ending_id_s
 			elif qstate == "active":
 				response_zh = "%s点头提醒：委托「%s」仍在进行中，目标为：%s。" % [
 					str(prof["name_zh"]),
@@ -2143,6 +2340,11 @@ func choose_option(
 				rewards["quest"] = qrec
 				cmd_body["action"] = "quest_progress_check"
 				cmd_body["quest_id"] = qid
+				trigger = "none"
+			elif qstate == "failed":
+				response_zh = "%s沉声道：先前那桩委托已登记失利，不必再反复呈报。" % str(prof["name_zh"])
+				rewards["quest"] = qrec
+				cmd_body["action"] = "quest_failed_ack"
 				trigger = "none"
 			else:
 				response_zh = "%s笑道：先前的委托已经圆满结案，整个城区都记得你的功劳。" % str(prof["name_zh"])
@@ -2472,6 +2674,7 @@ func _build_dialogue_choices(
 	faction: Dictionary,
 	world_ctx: Dictionary
 ) -> Array[Dictionary]:
+	sync_npc_quests_from_quest_service()
 	var qrec: Dictionary = _npc_quests.get(npc_id, {}) as Dictionary
 	var qstate: String = str(qrec.get("state", "available"))
 	var quest_label: String = "承接委托：%s" % str(qrec.get("title_zh", "城区委托"))
@@ -2479,6 +2682,8 @@ func _build_dialogue_choices(
 		quest_label = "汇报或查看委托：%s" % str(qrec.get("title_zh", "城区委托"))
 	elif qstate == "completed":
 		quest_label = "回顾已完成委托"
+	elif qstate == "failed":
+		quest_label = "回顾已失利委托"
 
 	var choices: Array[Dictionary] = [
 		{

@@ -267,6 +267,9 @@ func init_society_director() -> void:
 	_society_director = sc_inst as Node
 	_society_director.name = "SeedSocietyDialogueDirector"
 	w.add_child(_society_director)
+	var q_svc: Variant = _peer(&"world_quest")
+	if q_svc != null and _society_director.has_method("bind_quest_service"):
+		_society_director.call("bind_quest_service", q_svc)
 	build_npc_station_anchors()
 	if _society_director.has_method("compute_npc_schedule_targets"):
 		var sched: Variant = _society_director.call(
@@ -623,6 +626,11 @@ func choose_society_dialogue_option(npc_id: String, option_id: String, extra_ctx
 	return res
 
 
+func sync_society_director_quests() -> void:
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("sync_npc_quests_from_quest_service"):
+		_society_director.call("sync_npc_quests_from_quest_service")
+
+
 func handle_society_dialogue_result(res: Dictionary) -> void:
 	var w: Variant = _world()
 	if w == null:
@@ -634,8 +642,10 @@ func handle_society_dialogue_result(res: Dictionary) -> void:
 	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
 
 	var gold_delta: int = int(rewards.get("gold", 0))
+	var already_credited: bool = bool(rewards.get("world_gold_already_credited", false))
 	if gold_delta > 0:
-		_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_delta
+		if not already_credited:
+			_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_delta
 		w.call("_play_sfx", "coin_clink", p_pos)
 		if w.hud != null:
 			w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % gold_delta, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
@@ -673,7 +683,7 @@ func handle_society_dialogue_result(res: Dictionary) -> void:
 		"complete_quest":
 			var qrec_c: Dictionary = rewards.get("quest", {}) as Dictionary
 			var qid_c: String = str(qrec_c.get("quest_id", ""))
-			if qid_c == "q_hydro_mill" or qid_c == "quest_sluice_waterwheel_test":
+			if qid_c == "q_hydro_mill":
 				var settle_try: Dictionary = w.call("mill_settle_contract") as Dictionary
 				if bool(settle_try.get("ok", false)) and w.hud != null:
 					w.hud.close_npc_dialogue()
@@ -684,6 +694,16 @@ func handle_society_dialogue_result(res: Dictionary) -> void:
 				if w.hud != null:
 					w.hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
 					w.hud.close_npc_dialogue()
+		"fail_quest":
+			var qrec_f: Dictionary = rewards.get("quest", {}) as Dictionary
+			w.call("_play_sfx", "ui_error")
+			if w.hud != null:
+				w.hud.show_toast("委托失利: %s" % str(qrec_f.get("title_zh", "")), 2.4)
+				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+		"advance_quest":
+			w.call("_play_sfx", "quest_chime")
+			if w.hud != null:
+				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
 		"grant_evolution_name":
 			w.call("_play_sfx", "evolution_fanfare")
 			var evo: Dictionary = rewards.get("evolution_receipt", {}) as Dictionary

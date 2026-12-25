@@ -1,0 +1,2137 @@
+{
+  "schema_version": 1,
+  "bundle_id": "legacy_npc_quests_v1",
+  "source_dialogue_script": "godot/scripts/seed_society_dialogue_director.gd",
+  "summary": {
+    "quest_count": 7,
+    "ending_count": 14,
+    "failure_outcome_count": 7,
+    "total_terminal_outcomes": 21,
+    "stage_rule_count": 28,
+    "unique_reward_count": 14
+  },
+  "rewards": {
+    "rw_citadel_beacon_ready": {
+      "reward_id": "rw_citadel_beacon_ready",
+      "quest_id": "quest_citadel_beacon_check",
+      "ending_id": "end_citadel_beacon_ready",
+      "gold": 65,
+      "xp": 110,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 15,
+      "contribution_credits": 30,
+      "growth_track": "stewardship",
+      "items": [
+        [
+          "ember_shards",
+          1
+        ]
+      ],
+      "label_zh": "高位蓄水与上城烽火台均通过战备核验，禁卫录功嘉奖"
+    },
+    "rw_citadel_beacon_ration": {
+      "reward_id": "rw_citadel_beacon_ration",
+      "quest_id": "quest_citadel_beacon_check",
+      "ending_id": "end_citadel_reserve_ration",
+      "gold": 48,
+      "xp": 90,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 10,
+      "contribution_credits": 20,
+      "growth_track": "combat",
+      "items": [
+        [
+          "iron_ingots",
+          1
+        ]
+      ],
+      "label_zh": "启用高位蓄水池分时配水与备勤火油轮换预案，稳固长周期防务"
+    },
+    "rw_frontier_bounty_full": {
+      "reward_id": "rw_frontier_bounty_full",
+      "quest_id": "quest_frontier_wilds_bounty",
+      "ending_id": "end_bounty_full_dossier",
+      "gold": 120,
+      "xp": 180,
+      "faction_id": "morningstar_guild",
+      "faction_delta": 18,
+      "contribution_credits": 40,
+      "growth_track": "combat",
+      "items": [
+        [
+          "redsand_frill_crest",
+          1
+        ]
+      ],
+      "label_zh": "清剿游荡魔物并带回赤砂扇颈龙详尽生态卷宗，获行会高额悬赏"
+    },
+    "rw_frontier_bounty_cordon": {
+      "reward_id": "rw_frontier_bounty_cordon",
+      "quest_id": "quest_frontier_wilds_bounty",
+      "ending_id": "end_bounty_cordon_advisory",
+      "gold": 85,
+      "xp": 135,
+      "faction_id": "morningstar_guild",
+      "faction_delta": 11,
+      "contribution_credits": 26,
+      "growth_track": "exploration",
+      "items": [
+        [
+          "ember_shards",
+          2
+        ]
+      ],
+      "label_zh": "以最小伤亡布设西门荒野警戒线并封存兽踪情报"
+    },
+    "rw_harbor_manifest_clean": {
+      "reward_id": "rw_harbor_manifest_clean",
+      "quest_id": "quest_harbor_customs_manifest",
+      "ending_id": "end_clean_tariff_clearance",
+      "gold": 45,
+      "xp": 85,
+      "faction_id": "harbor_merchants",
+      "faction_delta": 14,
+      "contribution_credits": 22,
+      "growth_track": "trade",
+      "items": [
+        [
+          "frost_crystals",
+          1
+        ]
+      ],
+      "label_zh": "双拱海门货单账实相符，商船货箱获批快速清关入市"
+    },
+    "rw_harbor_manifest_escrow": {
+      "reward_id": "rw_harbor_manifest_escrow",
+      "quest_id": "quest_harbor_customs_manifest",
+      "ending_id": "end_bonded_escrow_hold",
+      "gold": 35,
+      "xp": 70,
+      "faction_id": "harbor_merchants",
+      "faction_delta": 9,
+      "contribution_credits": 15,
+      "growth_track": "diplomacy",
+      "items": [
+        [
+          "water_vials",
+          2
+        ]
+      ],
+      "label_zh": "将存疑货箱转入保税监管仓，按契约稳妥完结账务"
+    },
+    "rw_harbor_lanterns_secured": {
+      "reward_id": "rw_harbor_lanterns_secured",
+      "quest_id": "quest_harbor_night_lanterns",
+      "ending_id": "end_harbor_watch_secured",
+      "gold": 40,
+      "xp": 80,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 12,
+      "contribution_credits": 20,
+      "growth_track": "stewardship",
+      "items": [
+        [
+          "hearth_bread",
+          1
+        ]
+      ],
+      "label_zh": "海门灯阵与夜哨全线就位，港湾商旅夜间航道安然无虞"
+    },
+    "rw_harbor_lanterns_curfew": {
+      "reward_id": "rw_harbor_lanterns_curfew",
+      "quest_id": "quest_harbor_night_lanterns",
+      "ending_id": "end_harbor_quiet_curfew",
+      "gold": 30,
+      "xp": 65,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 7,
+      "contribution_credits": 14,
+      "growth_track": "exploration",
+      "items": [
+        [
+          "water_vials",
+          1
+        ]
+      ],
+      "label_zh": "启用港湾静默宵禁预案，减少暴露并严控栈道出入"
+    },
+    "rw_hydro_quench_pure": {
+      "reward_id": "rw_hydro_quench_pure",
+      "quest_id": "quest_hydro_quench_sample",
+      "ending_id": "end_tempered_quench",
+      "gold": 60,
+      "xp": 95,
+      "faction_id": "iron_anvil_guild",
+      "faction_delta": 14,
+      "contribution_credits": 25,
+      "growth_track": "crafting",
+      "items": [
+        [
+          "quench_oil_flask",
+          1
+        ]
+      ],
+      "label_zh": "洁净渠水注满淬火槽，锻炉水压与淬火韧度全面达标"
+    },
+    "rw_hydro_quench_blend": {
+      "reward_id": "rw_hydro_quench_blend",
+      "quest_id": "quest_hydro_quench_sample",
+      "ending_id": "end_reserve_oil_blend",
+      "gold": 45,
+      "xp": 80,
+      "faction_id": "iron_anvil_guild",
+      "faction_delta": 9,
+      "contribution_credits": 18,
+      "growth_track": "stewardship",
+      "items": [
+        [
+          "iron_ingots",
+          1
+        ]
+      ],
+      "label_zh": "改用油水混淬应急方案稳住早班锻打，留作后备工艺"
+    },
+    "rw_market_patrol_calm": {
+      "reward_id": "rw_market_patrol_calm",
+      "quest_id": "quest_market_patrol_report",
+      "ending_id": "end_market_order_confirmed",
+      "gold": 40,
+      "xp": 75,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 10,
+      "contribution_credits": 18,
+      "growth_track": "diplomacy",
+      "items": [
+        [
+          "hearth_bread",
+          1
+        ]
+      ],
+      "label_zh": "查明虚惊并安抚集市商户，广场交易秩序稳步如常"
+    },
+    "rw_market_patrol_shutter": {
+      "reward_id": "rw_market_patrol_shutter",
+      "quest_id": "quest_market_patrol_report",
+      "ending_id": "end_market_early_shutter",
+      "gold": 30,
+      "xp": 60,
+      "faction_id": "cinder_garrison",
+      "faction_delta": 6,
+      "contribution_credits": 12,
+      "growth_track": "exploration",
+      "items": [
+        [
+          "herbs",
+          2
+        ]
+      ],
+      "label_zh": "建议商户提前收摊并加派阶梯口哨兵，以防夜幕兽群逼近"
+    },
+    "rw_sluice_full_torque": {
+      "reward_id": "rw_sluice_full_torque",
+      "quest_id": "quest_sluice_waterwheel_test",
+      "ending_id": "end_steady_flour_output",
+      "gold": 50,
+      "xp": 90,
+      "faction_id": "iron_anvil_guild",
+      "faction_delta": 12,
+      "contribution_credits": 20,
+      "growth_track": "stewardship",
+      "items": [
+        [
+          "flour_sacks",
+          2
+        ]
+      ],
+      "label_zh": "九米水轮满载稳态运转，首批精磨面粉顺畅出仓"
+    },
+    "rw_sluice_safe_throttle": {
+      "reward_id": "rw_sluice_safe_throttle",
+      "quest_id": "quest_sluice_waterwheel_test",
+      "ending_id": "end_throttled_safe_flow",
+      "gold": 38,
+      "xp": 75,
+      "faction_id": "iron_anvil_guild",
+      "faction_delta": 8,
+      "contribution_credits": 14,
+      "growth_track": "crafting",
+      "items": [
+        [
+          "flour_sacks",
+          1
+        ]
+      ],
+      "label_zh": "设定稳压限流档位保护齿轮轴承，维持低耗稳定磨粉"
+    }
+  },
+  "quests": {
+    "quest_citadel_beacon_check": {
+      "id": "quest_citadel_beacon_check",
+      "npc_id": "npc_guard_citadel_03",
+      "npc_name_zh": "上城禁卫雷恩",
+      "district": "citadel_crown",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "cinder_garrison",
+      "title_zh": "上城烽火与高台蓄水巡检",
+      "objective_zh": "巡检高位蓄水池闸口与上城烽火台",
+      "category": "regional_side",
+      "growth_tracks": [
+        "combat",
+        "stewardship"
+      ],
+      "start_stage": "inspect_high_cistern_and_beacon",
+      "verify_stage": "report_citadel_readiness",
+      "advance_event": "citadel_beacon_inspected",
+      "advance_target": "citadel_high_beacon",
+      "failure_event": "citadel_beacon_misfire",
+      "failure_target": "citadel_high_beacon",
+      "failure_stage_id": "fail_beacon_false_signal",
+      "failure_label_zh": "烽火台误燃火信惊动各城区，禁卫紧急通报解除警报",
+      "primary_ending": "end_citadel_beacon_ready",
+      "alternate_ending": "end_citadel_reserve_ration",
+      "primary_reward_gold": 65,
+      "primary_faction_delta": 15,
+      "contribution_credits": 30,
+      "stages": [
+        {
+          "id": "inspect_high_cistern_and_beacon",
+          "kind": "objective",
+          "objective_zh": "核查上城高位蓄水池阀门密封度与烽火台引燃火油储量",
+          "next_stages": [
+            "report_citadel_readiness"
+          ]
+        },
+        {
+          "id": "report_citadel_readiness",
+          "kind": "dialogue",
+          "objective_zh": "向上城禁卫雷恩递交巡检签册，确认满备战备或启动蓄水节流预案",
+          "next_stages": [
+            "end_citadel_beacon_ready",
+            "end_citadel_reserve_ration"
+          ]
+        },
+        {
+          "id": "end_citadel_beacon_ready",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "高位蓄水与上城烽火台均通过战备核验，禁卫录功嘉奖",
+          "reward_id": "rw_citadel_beacon_ready",
+          "gold": 65,
+          "xp": 110,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 15,
+          "contribution_credits": 30,
+          "unlock_flag": "raine_citadel_beacon_certified",
+          "growth_track": "stewardship"
+        },
+        {
+          "id": "end_citadel_reserve_ration",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "启用高位蓄水池分时配水与备勤火油轮换预案，稳固长周期防务",
+          "reward_id": "rw_citadel_beacon_ration",
+          "gold": 48,
+          "xp": 90,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 10,
+          "contribution_credits": 20,
+          "unlock_flag": "raine_cistern_ration_active",
+          "growth_track": "combat"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "citadel_beacon_false_alarm_lit",
+        "faction_id": "cinder_garrison",
+        "faction_delta": -7,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "raine_beacon_recalibration_needed"
+      },
+      "rewards": [
+        "rw_citadel_beacon_ration",
+        "rw_citadel_beacon_ready"
+      ]
+    },
+    "quest_frontier_wilds_bounty": {
+      "id": "quest_frontier_wilds_bounty",
+      "npc_id": "npc_guild_master_aldric",
+      "npc_name_zh": "行会大掌柜奥德里克",
+      "district": "guild_terrace",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "morningstar_guild",
+      "title_zh": "城外荒野清剿与生态调查",
+      "objective_zh": "经西城门清剿荒野哥布林与灰狼，查明赤砂扇颈龙踪迹",
+      "category": "faction_arc",
+      "growth_tracks": [
+        "combat",
+        "exploration"
+      ],
+      "start_stage": "sweep_west_frontier",
+      "verify_stage": "report_drake_tracks",
+      "advance_event": "frontier_raiders_cleared",
+      "advance_target": "west_gate_wilds",
+      "failure_event": "frontier_patrol_routed",
+      "failure_target": "west_gate_wilds",
+      "failure_stage_id": "fail_bounty_retreat",
+      "failure_label_zh": "城外清剿遇阻撤回，晨星公会改派重装小队增援西门",
+      "primary_ending": "end_bounty_full_dossier",
+      "alternate_ending": "end_bounty_cordon_advisory",
+      "primary_reward_gold": 120,
+      "primary_faction_delta": 18,
+      "contribution_credits": 40,
+      "stages": [
+        {
+          "id": "sweep_west_frontier",
+          "kind": "combat",
+          "objective_zh": "出西城门清剿林缘游荡哥布林与灰狼，勘查赤砂扇颈龙巢迹",
+          "next_stages": [
+            "report_drake_tracks"
+          ]
+        },
+        {
+          "id": "report_drake_tracks",
+          "kind": "dialogue",
+          "objective_zh": "向行会大掌柜奥德里克呈报完整霸主战报或划设警戒隔离带",
+          "next_stages": [
+            "end_bounty_cordon_advisory",
+            "end_bounty_full_dossier"
+          ]
+        },
+        {
+          "id": "end_bounty_full_dossier",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "清剿游荡魔物并带回赤砂扇颈龙详尽生态卷宗，获行会高额悬赏",
+          "reward_id": "rw_frontier_bounty_full",
+          "gold": 120,
+          "xp": 180,
+          "faction_id": "morningstar_guild",
+          "faction_delta": 18,
+          "contribution_credits": 40,
+          "unlock_flag": "aldric_apex_dossier_verified",
+          "growth_track": "combat"
+        },
+        {
+          "id": "end_bounty_cordon_advisory",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "以最小伤亡布设西门荒野警戒线并封存兽踪情报",
+          "reward_id": "rw_frontier_bounty_cordon",
+          "gold": 85,
+          "xp": 135,
+          "faction_id": "morningstar_guild",
+          "faction_delta": 11,
+          "contribution_credits": 26,
+          "unlock_flag": "aldric_west_gate_cordon",
+          "growth_track": "exploration"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "frontier_bounty_expedition_routed",
+        "faction_id": "morningstar_guild",
+        "faction_delta": -8,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "aldric_bounty_reinforcements_needed"
+      },
+      "rewards": [
+        "rw_frontier_bounty_cordon",
+        "rw_frontier_bounty_full"
+      ]
+    },
+    "quest_harbor_customs_manifest": {
+      "id": "quest_harbor_customs_manifest",
+      "npc_id": "npc_harbor_merchant_selene",
+      "npc_name_zh": "灰港海商塞琳",
+      "district": "harbor_quay",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "harbor_merchants",
+      "title_zh": "港埠货栈关税清单",
+      "objective_zh": "核验双拱海门新抵货箱并送交市集掌柜台",
+      "category": "regional_side",
+      "growth_tracks": [
+        "diplomacy",
+        "trade"
+      ],
+      "start_stage": "audit_harbor_crates",
+      "verify_stage": "deliver_market_manifest",
+      "advance_event": "customs_crates_tallied",
+      "advance_target": "twin_arch_quay",
+      "failure_event": "manifest_seal_broken",
+      "failure_target": "harbor_customs_ledger",
+      "failure_stage_id": "fail_manifest_forged",
+      "failure_label_zh": "关税铅封遭损毁引发货栈争议，本批货箱被迫扣留复审",
+      "primary_ending": "end_clean_tariff_clearance",
+      "alternate_ending": "end_bonded_escrow_hold",
+      "primary_reward_gold": 45,
+      "primary_faction_delta": 14,
+      "contribution_credits": 22,
+      "stages": [
+        {
+          "id": "audit_harbor_crates",
+          "kind": "objective",
+          "objective_zh": "前往双拱海门栈桥清点寒霜货箱铅封与随船关税单",
+          "next_stages": [
+            "deliver_market_manifest"
+          ]
+        },
+        {
+          "id": "deliver_market_manifest",
+          "kind": "dialogue",
+          "objective_zh": "向灰港海商塞琳递交清关账册，选择即刻放行或保税暂存复核",
+          "next_stages": [
+            "end_bonded_escrow_hold",
+            "end_clean_tariff_clearance"
+          ]
+        },
+        {
+          "id": "end_clean_tariff_clearance",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "双拱海门货单账实相符，商船货箱获批快速清关入市",
+          "reward_id": "rw_harbor_manifest_clean",
+          "gold": 45,
+          "xp": 85,
+          "faction_id": "harbor_merchants",
+          "faction_delta": 14,
+          "contribution_credits": 22,
+          "unlock_flag": "selene_customs_fastlane",
+          "growth_track": "trade"
+        },
+        {
+          "id": "end_bonded_escrow_hold",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "将存疑货箱转入保税监管仓，按契约稳妥完结账务",
+          "reward_id": "rw_harbor_manifest_escrow",
+          "gold": 35,
+          "xp": 70,
+          "faction_id": "harbor_merchants",
+          "faction_delta": 9,
+          "contribution_credits": 15,
+          "unlock_flag": "selene_escrow_audit_filed",
+          "growth_track": "diplomacy"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "customs_manifest_tampered",
+        "faction_id": "harbor_merchants",
+        "faction_delta": -7,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "selene_tariff_dispute_open"
+      },
+      "rewards": [
+        "rw_harbor_manifest_clean",
+        "rw_harbor_manifest_escrow"
+      ]
+    },
+    "quest_harbor_night_lanterns": {
+      "id": "quest_harbor_night_lanterns",
+      "npc_id": "npc_guard_harbor_01",
+      "npc_name_zh": "港门卫队长卡斯",
+      "district": "harbor_quay",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "cinder_garrison",
+      "title_zh": "海门夜防与巡哨核验",
+      "objective_zh": "协助核查港湾哨卡并通报荒野异常动向",
+      "category": "regional_side",
+      "growth_tracks": [
+        "exploration",
+        "stewardship"
+      ],
+      "start_stage": "inspect_harbor_lanterns",
+      "verify_stage": "report_night_watch",
+      "advance_event": "harbor_lanterns_checked",
+      "advance_target": "harbor_watch_posts",
+      "failure_event": "harbor_watch_darkened",
+      "failure_target": "harbor_watch_posts",
+      "failure_stage_id": "fail_lanterns_extinguished",
+      "failure_label_zh": "港门灯阵意外熄灭，卫戍不得不紧急调班封锁外码头",
+      "primary_ending": "end_harbor_watch_secured",
+      "alternate_ending": "end_harbor_quiet_curfew",
+      "primary_reward_gold": 40,
+      "primary_faction_delta": 12,
+      "contribution_credits": 20,
+      "stages": [
+        {
+          "id": "inspect_harbor_lanterns",
+          "kind": "objective",
+          "objective_zh": "沿双拱海门与栈道逐一核验夜防灯柱与换岗签牌",
+          "next_stages": [
+            "report_night_watch"
+          ]
+        },
+        {
+          "id": "report_night_watch",
+          "kind": "dialogue",
+          "objective_zh": "向港门卫队长卡斯汇报哨卡状态，选择全线亮灯守夜或静默宵禁",
+          "next_stages": [
+            "end_harbor_quiet_curfew",
+            "end_harbor_watch_secured"
+          ]
+        },
+        {
+          "id": "end_harbor_watch_secured",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "海门灯阵与夜哨全线就位，港湾商旅夜间航道安然无虞",
+          "reward_id": "rw_harbor_lanterns_secured",
+          "gold": 40,
+          "xp": 80,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 12,
+          "contribution_credits": 20,
+          "unlock_flag": "cass_harbor_watch_lit",
+          "growth_track": "stewardship"
+        },
+        {
+          "id": "end_harbor_quiet_curfew",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "启用港湾静默宵禁预案，减少暴露并严控栈道出入",
+          "reward_id": "rw_harbor_lanterns_curfew",
+          "gold": 30,
+          "xp": 65,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 7,
+          "contribution_credits": 14,
+          "unlock_flag": "cass_harbor_curfew_active",
+          "growth_track": "exploration"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "harbor_lantern_line_darkened",
+        "faction_id": "cinder_garrison",
+        "faction_delta": -5,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "cass_harbor_watch_alert"
+      },
+      "rewards": [
+        "rw_harbor_lanterns_curfew",
+        "rw_harbor_lanterns_secured"
+      ]
+    },
+    "quest_hydro_quench_sample": {
+      "id": "quest_hydro_quench_sample",
+      "npc_id": "npc_blacksmith_bren",
+      "npc_name_zh": "铜砧铁匠布伦",
+      "district": "hydro_mill",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "iron_anvil_guild",
+      "title_zh": "淬火油槽与水车试炼",
+      "objective_zh": "启动磨坊水轮并将清水注入铁匠淬火槽",
+      "category": "regional_side",
+      "growth_tracks": [
+        "crafting",
+        "stewardship"
+      ],
+      "start_stage": "inspect_quench_trough",
+      "verify_stage": "deliver_quench_sample",
+      "advance_event": "quench_water_drawn",
+      "advance_target": "hydro_mill_trough",
+      "failure_event": "quench_trough_contaminated",
+      "failure_target": "slag_overflow",
+      "failure_stage_id": "fail_slag_contaminated",
+      "failure_label_zh": "炉渣倒灌污染淬火槽，布伦不得不停炉清槽重整",
+      "primary_ending": "end_tempered_quench",
+      "alternate_ending": "end_reserve_oil_blend",
+      "primary_reward_gold": 60,
+      "primary_faction_delta": 14,
+      "contribution_credits": 25,
+      "stages": [
+        {
+          "id": "inspect_quench_trough",
+          "kind": "objective",
+          "objective_zh": "检查锻炉淬火槽水位并从西峡谷水渠引取洁净冷水",
+          "next_stages": [
+            "deliver_quench_sample"
+          ]
+        },
+        {
+          "id": "deliver_quench_sample",
+          "kind": "dialogue",
+          "objective_zh": "向铜砧铁匠布伦回报水质，选择纯净水淬火或储备油水混淬方案",
+          "next_stages": [
+            "end_reserve_oil_blend",
+            "end_tempered_quench"
+          ]
+        },
+        {
+          "id": "end_tempered_quench",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "洁净渠水注满淬火槽，锻炉水压与淬火韧度全面达标",
+          "reward_id": "rw_hydro_quench_pure",
+          "gold": 60,
+          "xp": 95,
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": 14,
+          "contribution_credits": 25,
+          "unlock_flag": "bren_quench_calibrated",
+          "growth_track": "crafting"
+        },
+        {
+          "id": "end_reserve_oil_blend",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "改用油水混淬应急方案稳住早班锻打，留作后备工艺",
+          "reward_id": "rw_hydro_quench_blend",
+          "gold": 45,
+          "xp": 80,
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": 9,
+          "contribution_credits": 18,
+          "unlock_flag": "bren_oil_reserve_logged",
+          "growth_track": "stewardship"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "quench_trough_slag_contaminated",
+        "faction_id": "iron_anvil_guild",
+        "faction_delta": -6,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "bren_trough_needs_purge"
+      },
+      "rewards": [
+        "rw_hydro_quench_blend",
+        "rw_hydro_quench_pure"
+      ]
+    },
+    "quest_market_patrol_report": {
+      "id": "quest_market_patrol_report",
+      "npc_id": "npc_guard_market_02",
+      "npc_name_zh": "市集巡城卫兵琳",
+      "district": "market_plaza",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "cinder_garrison",
+      "title_zh": "市集秩序与西门警讯",
+      "objective_zh": "查探西城门外草甸异响并回禀市集卫戍",
+      "category": "regional_side",
+      "growth_tracks": [
+        "diplomacy",
+        "exploration"
+      ],
+      "start_stage": "scout_west_meadow",
+      "verify_stage": "deliver_market_briefing",
+      "advance_event": "west_meadow_scouted",
+      "advance_target": "west_gate_meadow",
+      "failure_event": "market_panic_rumor",
+      "failure_target": "market_plaza_crowd",
+      "failure_stage_id": "fail_market_false_alarm",
+      "failure_label_zh": "未经核实的警讯引发市集短时慌乱，卫戍忙于维持秩序",
+      "primary_ending": "end_market_order_confirmed",
+      "alternate_ending": "end_market_early_shutter",
+      "primary_reward_gold": 40,
+      "primary_faction_delta": 10,
+      "contribution_credits": 18,
+      "stages": [
+        {
+          "id": "scout_west_meadow",
+          "kind": "objective",
+          "objective_zh": "探明西城门外草甸异响来源并核实是否危及商贩通道",
+          "next_stages": [
+            "deliver_market_briefing"
+          ]
+        },
+        {
+          "id": "deliver_market_briefing",
+          "kind": "dialogue",
+          "objective_zh": "向市集巡城卫兵琳回报实情，决定安抚集市照常营业或提前收摊避险",
+          "next_stages": [
+            "end_market_early_shutter",
+            "end_market_order_confirmed"
+          ]
+        },
+        {
+          "id": "end_market_order_confirmed",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "查明虚惊并安抚集市商户，广场交易秩序稳步如常",
+          "reward_id": "rw_market_patrol_calm",
+          "gold": 40,
+          "xp": 75,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 10,
+          "contribution_credits": 18,
+          "unlock_flag": "lin_market_order_steady",
+          "growth_track": "diplomacy"
+        },
+        {
+          "id": "end_market_early_shutter",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "建议商户提前收摊并加派阶梯口哨兵，以防夜幕兽群逼近",
+          "reward_id": "rw_market_patrol_shutter",
+          "gold": 30,
+          "xp": 60,
+          "faction_id": "cinder_garrison",
+          "faction_delta": 6,
+          "contribution_credits": 12,
+          "unlock_flag": "lin_market_early_curfew",
+          "growth_track": "exploration"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "market_plaza_panic_triggered",
+        "faction_id": "cinder_garrison",
+        "faction_delta": -5,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "lin_market_rumor_control"
+      },
+      "rewards": [
+        "rw_market_patrol_calm",
+        "rw_market_patrol_shutter"
+      ]
+    },
+    "quest_sluice_waterwheel_test": {
+      "id": "quest_sluice_waterwheel_test",
+      "npc_id": "npc_mill_overseer_tomas",
+      "npc_name_zh": "磨坊总监托马斯",
+      "district": "hydro_mill",
+      "region_id": "hub_grand_freeport",
+      "faction_id": "iron_anvil_guild",
+      "title_zh": "引水渠闸门与水轮转矩校验",
+      "objective_zh": "开启西峡谷水闸并验证磨坊稳定输出面粉",
+      "category": "regional_side",
+      "growth_tracks": [
+        "crafting",
+        "stewardship"
+      ],
+      "start_stage": "open_west_sluice",
+      "verify_stage": "calibrate_mill_torque",
+      "advance_event": "sluice_gate_verified",
+      "advance_target": "west_canyon_sluice",
+      "failure_event": "waterwheel_axle_jammed",
+      "failure_target": "mill_gearbox",
+      "failure_stage_id": "fail_axle_overstress",
+      "failure_label_zh": "水轮主轴超载卡滞，磨坊暂闭检修齿轮箱",
+      "primary_ending": "end_steady_flour_output",
+      "alternate_ending": "end_throttled_safe_flow",
+      "primary_reward_gold": 50,
+      "primary_faction_delta": 12,
+      "contribution_credits": 20,
+      "stages": [
+        {
+          "id": "open_west_sluice",
+          "kind": "objective",
+          "objective_zh": "开启西峡谷引水主闸并观察九米水轮转速与轴压读数",
+          "next_stages": [
+            "calibrate_mill_torque"
+          ]
+        },
+        {
+          "id": "calibrate_mill_torque",
+          "kind": "dialogue",
+          "objective_zh": "向磨坊总监托马斯核定满载出粉或稳压限流运转档位",
+          "next_stages": [
+            "end_steady_flour_output",
+            "end_throttled_safe_flow"
+          ]
+        },
+        {
+          "id": "end_steady_flour_output",
+          "kind": "ending",
+          "outcome_role": "primary",
+          "label_zh": "九米水轮满载稳态运转，首批精磨面粉顺畅出仓",
+          "reward_id": "rw_sluice_full_torque",
+          "gold": 50,
+          "xp": 90,
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": 12,
+          "contribution_credits": 20,
+          "unlock_flag": "tomas_mill_peak_certified",
+          "growth_track": "stewardship"
+        },
+        {
+          "id": "end_throttled_safe_flow",
+          "kind": "ending",
+          "outcome_role": "alternate",
+          "label_zh": "设定稳压限流档位保护齿轮轴承，维持低耗稳定磨粉",
+          "reward_id": "rw_sluice_safe_throttle",
+          "gold": 38,
+          "xp": 75,
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": 8,
+          "contribution_credits": 14,
+          "unlock_flag": "tomas_mill_safe_mode",
+          "growth_track": "crafting"
+        }
+      ],
+      "failure_consequence": {
+        "reason_code": "waterwheel_gearbox_jammed",
+        "faction_id": "iron_anvil_guild",
+        "faction_delta": -5,
+        "spawn_followup_hook": null,
+        "unlock_fallback_quest_id": null,
+        "unlock_flag": "tomas_sluice_maintenance_hold"
+      },
+      "rewards": [
+        "rw_sluice_full_torque",
+        "rw_sluice_safe_throttle"
+      ]
+    }
+  },
+  "compiled_bundle": {
+    "topology": {
+      "ticks_per_hour": 3600,
+      "storylines": [
+        {
+          "id": "sl_capital_commissions",
+          "title_zh": "烬冠王城居民委托线"
+        }
+      ],
+      "arcs": [
+        {
+          "id": "arc_capital_npc_commissions",
+          "title_zh": "王城七席专责委托",
+          "storyline_id": "sl_capital_commissions"
+        }
+      ],
+      "series": [],
+      "quests": [
+        {
+          "id": "quest_citadel_beacon_check",
+          "title_zh": "上城烽火与高台蓄水巡检",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "inspect_high_cistern_and_beacon",
+          "stages": [
+            {
+              "id": "inspect_high_cistern_and_beacon",
+              "kind": "objective",
+              "next_stages": [
+                "report_citadel_readiness"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "report_citadel_readiness",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_citadel_beacon_ready",
+                "end_citadel_reserve_ration"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_citadel_beacon_ready",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_citadel_beacon_ready",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 15,
+              "unlock_flag": "raine_citadel_beacon_certified"
+            },
+            {
+              "id": "end_citadel_reserve_ration",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_citadel_beacon_ration",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 10,
+              "unlock_flag": "raine_cistern_ration_active"
+            }
+          ],
+          "declared_rewards": [
+            "rw_citadel_beacon_ration",
+            "rw_citadel_beacon_ready"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_frontier_wilds_bounty",
+          "title_zh": "城外荒野清剿与生态调查",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "sweep_west_frontier",
+          "stages": [
+            {
+              "id": "sweep_west_frontier",
+              "kind": "combat",
+              "next_stages": [
+                "report_drake_tracks"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "report_drake_tracks",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_bounty_cordon_advisory",
+                "end_bounty_full_dossier"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_bounty_full_dossier",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_frontier_bounty_full",
+              "spawn_followup_hook": null,
+              "faction_id": "morningstar_guild",
+              "faction_delta": 18,
+              "unlock_flag": "aldric_apex_dossier_verified"
+            },
+            {
+              "id": "end_bounty_cordon_advisory",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_frontier_bounty_cordon",
+              "spawn_followup_hook": null,
+              "faction_id": "morningstar_guild",
+              "faction_delta": 11,
+              "unlock_flag": "aldric_west_gate_cordon"
+            }
+          ],
+          "declared_rewards": [
+            "rw_frontier_bounty_cordon",
+            "rw_frontier_bounty_full"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_harbor_customs_manifest",
+          "title_zh": "港埠货栈关税清单",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "audit_harbor_crates",
+          "stages": [
+            {
+              "id": "audit_harbor_crates",
+              "kind": "objective",
+              "next_stages": [
+                "deliver_market_manifest"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "deliver_market_manifest",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_bonded_escrow_hold",
+                "end_clean_tariff_clearance"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_clean_tariff_clearance",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_harbor_manifest_clean",
+              "spawn_followup_hook": null,
+              "faction_id": "harbor_merchants",
+              "faction_delta": 14,
+              "unlock_flag": "selene_customs_fastlane"
+            },
+            {
+              "id": "end_bonded_escrow_hold",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_harbor_manifest_escrow",
+              "spawn_followup_hook": null,
+              "faction_id": "harbor_merchants",
+              "faction_delta": 9,
+              "unlock_flag": "selene_escrow_audit_filed"
+            }
+          ],
+          "declared_rewards": [
+            "rw_harbor_manifest_clean",
+            "rw_harbor_manifest_escrow"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_harbor_night_lanterns",
+          "title_zh": "海门夜防与巡哨核验",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "inspect_harbor_lanterns",
+          "stages": [
+            {
+              "id": "inspect_harbor_lanterns",
+              "kind": "objective",
+              "next_stages": [
+                "report_night_watch"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "report_night_watch",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_harbor_quiet_curfew",
+                "end_harbor_watch_secured"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_harbor_watch_secured",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_harbor_lanterns_secured",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 12,
+              "unlock_flag": "cass_harbor_watch_lit"
+            },
+            {
+              "id": "end_harbor_quiet_curfew",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_harbor_lanterns_curfew",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 7,
+              "unlock_flag": "cass_harbor_curfew_active"
+            }
+          ],
+          "declared_rewards": [
+            "rw_harbor_lanterns_curfew",
+            "rw_harbor_lanterns_secured"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_hydro_quench_sample",
+          "title_zh": "淬火油槽与水车试炼",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "inspect_quench_trough",
+          "stages": [
+            {
+              "id": "inspect_quench_trough",
+              "kind": "objective",
+              "next_stages": [
+                "deliver_quench_sample"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "deliver_quench_sample",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_reserve_oil_blend",
+                "end_tempered_quench"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_tempered_quench",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_hydro_quench_pure",
+              "spawn_followup_hook": null,
+              "faction_id": "iron_anvil_guild",
+              "faction_delta": 14,
+              "unlock_flag": "bren_quench_calibrated"
+            },
+            {
+              "id": "end_reserve_oil_blend",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_hydro_quench_blend",
+              "spawn_followup_hook": null,
+              "faction_id": "iron_anvil_guild",
+              "faction_delta": 9,
+              "unlock_flag": "bren_oil_reserve_logged"
+            }
+          ],
+          "declared_rewards": [
+            "rw_hydro_quench_blend",
+            "rw_hydro_quench_pure"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_market_patrol_report",
+          "title_zh": "市集秩序与西门警讯",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "scout_west_meadow",
+          "stages": [
+            {
+              "id": "scout_west_meadow",
+              "kind": "objective",
+              "next_stages": [
+                "deliver_market_briefing"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "deliver_market_briefing",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_market_early_shutter",
+                "end_market_order_confirmed"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_market_order_confirmed",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_market_patrol_calm",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 10,
+              "unlock_flag": "lin_market_order_steady"
+            },
+            {
+              "id": "end_market_early_shutter",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_market_patrol_shutter",
+              "spawn_followup_hook": null,
+              "faction_id": "cinder_garrison",
+              "faction_delta": 6,
+              "unlock_flag": "lin_market_early_curfew"
+            }
+          ],
+          "declared_rewards": [
+            "rw_market_patrol_calm",
+            "rw_market_patrol_shutter"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        },
+        {
+          "id": "quest_sluice_waterwheel_test",
+          "title_zh": "引水渠闸门与水轮转矩校验",
+          "layer": "Quest",
+          "origin": "fixed_authored",
+          "series_id": null,
+          "arc_id": "arc_capital_npc_commissions",
+          "storyline_id": "sl_capital_commissions",
+          "discovery": {
+            "mode": "npc_hail",
+            "initial_status": "offered",
+            "guidance_mode": "region_hint",
+            "can_decline": true,
+            "reoffer_hours": null
+          },
+          "cooldown_hours": 0,
+          "min_delay_hours": 0,
+          "repeatable": false,
+          "scarce_unique": false,
+          "after_hook": null,
+          "prereq_quests": [],
+          "prereq_endings": [],
+          "start_stage": "open_west_sluice",
+          "stages": [
+            {
+              "id": "open_west_sluice",
+              "kind": "objective",
+              "next_stages": [
+                "calibrate_mill_torque"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "calibrate_mill_torque",
+              "kind": "dialogue",
+              "next_stages": [
+                "end_steady_flour_output",
+                "end_throttled_safe_flow"
+              ],
+              "reward_id": null,
+              "spawn_followup_hook": null,
+              "faction_id": null,
+              "faction_delta": 0,
+              "unlock_flag": null
+            },
+            {
+              "id": "end_steady_flour_output",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_sluice_full_torque",
+              "spawn_followup_hook": null,
+              "faction_id": "iron_anvil_guild",
+              "faction_delta": 12,
+              "unlock_flag": "tomas_mill_peak_certified"
+            },
+            {
+              "id": "end_throttled_safe_flow",
+              "kind": "ending",
+              "next_stages": [],
+              "reward_id": "rw_sluice_safe_throttle",
+              "spawn_followup_hook": null,
+              "faction_id": "iron_anvil_guild",
+              "faction_delta": 8,
+              "unlock_flag": "tomas_mill_safe_mode"
+            }
+          ],
+          "declared_rewards": [
+            "rw_sluice_full_torque",
+            "rw_sluice_safe_throttle"
+          ],
+          "custom_asset_requests": [],
+          "time_limit": null
+        }
+      ],
+      "procedural_generators": []
+    },
+    "quest_meta": {
+      "quest_citadel_beacon_check": {
+        "quest_id": "quest_citadel_beacon_check",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "cinder_garrison",
+        "companion_id": null,
+        "growth_tracks": [
+          "combat",
+          "stewardship"
+        ],
+        "summary_zh": "巡检高位蓄水池闸口与上城烽火台",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_guard_citadel_03",
+        "stage_event_rules": [
+          {
+            "from_stage": "inspect_high_cistern_and_beacon",
+            "event_kind": "citadel_beacon_inspected",
+            "target_match": "citadel_high_beacon",
+            "to_stage": "report_citadel_readiness",
+            "route_label": "inspect_cistern_and_brazier",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "inspect_high_cistern_and_beacon",
+            "event_kind": "citadel_beacon_misfire",
+            "target_match": "citadel_high_beacon",
+            "to_stage": "fail_beacon_false_signal",
+            "route_label": "failure:citadel_beacon_false_alarm_lit",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "report_citadel_readiness",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_citadel_beacon_ready",
+            "to_stage": "end_citadel_beacon_ready",
+            "route_label": "primary_beacon_and_cistern_ready",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "report_citadel_readiness",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_citadel_reserve_ration",
+            "to_stage": "end_citadel_reserve_ration",
+            "route_label": "alternate_cistern_ration_protocol",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "citadel_beacon_false_alarm_lit",
+          "faction_id": "cinder_garrison",
+          "faction_delta": -7,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "raine_beacon_recalibration_needed"
+        },
+        "reward_specs": {
+          "rw_citadel_beacon_ready": {
+            "reward_id": "rw_citadel_beacon_ready",
+            "gold": 65,
+            "xp": 110,
+            "items": [
+              [
+                "ember_shards",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "raine_citadel_beacon_certified"
+            ],
+            "growth_track": "stewardship"
+          },
+          "rw_citadel_beacon_ration": {
+            "reward_id": "rw_citadel_beacon_ration",
+            "gold": 48,
+            "xp": 90,
+            "items": [
+              [
+                "iron_ingots",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "raine_cistern_ration_active"
+            ],
+            "growth_track": "combat"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_citadel_beacon_ready": "高位蓄水与上城烽火台均通过战备核验，禁卫录功嘉奖",
+          "end_citadel_reserve_ration": "启用高位蓄水池分时配水与备勤火油轮换预案，稳固长周期防务"
+        }
+      },
+      "quest_frontier_wilds_bounty": {
+        "quest_id": "quest_frontier_wilds_bounty",
+        "category": "faction_arc",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "morningstar_guild",
+        "companion_id": null,
+        "growth_tracks": [
+          "combat",
+          "exploration"
+        ],
+        "summary_zh": "经西城门清剿荒野哥布林与灰狼，查明赤砂扇颈龙踪迹",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_guild_master_aldric",
+        "stage_event_rules": [
+          {
+            "from_stage": "sweep_west_frontier",
+            "event_kind": "frontier_raiders_cleared",
+            "target_match": "west_gate_wilds",
+            "to_stage": "report_drake_tracks",
+            "route_label": "clear_raiders_and_track_drake",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "sweep_west_frontier",
+            "event_kind": "frontier_patrol_routed",
+            "target_match": "west_gate_wilds",
+            "to_stage": "fail_bounty_retreat",
+            "route_label": "failure:frontier_bounty_expedition_routed",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "report_drake_tracks",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_bounty_full_dossier",
+            "to_stage": "end_bounty_full_dossier",
+            "route_label": "primary_full_apex_dossier",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "report_drake_tracks",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_bounty_cordon_advisory",
+            "to_stage": "end_bounty_cordon_advisory",
+            "route_label": "alternate_cordon_warning",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "frontier_bounty_expedition_routed",
+          "faction_id": "morningstar_guild",
+          "faction_delta": -8,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "aldric_bounty_reinforcements_needed"
+        },
+        "reward_specs": {
+          "rw_frontier_bounty_full": {
+            "reward_id": "rw_frontier_bounty_full",
+            "gold": 120,
+            "xp": 180,
+            "items": [
+              [
+                "redsand_frill_crest",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "aldric_apex_dossier_verified"
+            ],
+            "growth_track": "combat"
+          },
+          "rw_frontier_bounty_cordon": {
+            "reward_id": "rw_frontier_bounty_cordon",
+            "gold": 85,
+            "xp": 135,
+            "items": [
+              [
+                "ember_shards",
+                2
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "aldric_west_gate_cordon"
+            ],
+            "growth_track": "exploration"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_bounty_full_dossier": "清剿游荡魔物并带回赤砂扇颈龙详尽生态卷宗，获行会高额悬赏",
+          "end_bounty_cordon_advisory": "以最小伤亡布设西门荒野警戒线并封存兽踪情报"
+        }
+      },
+      "quest_harbor_customs_manifest": {
+        "quest_id": "quest_harbor_customs_manifest",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "harbor_merchants",
+        "companion_id": null,
+        "growth_tracks": [
+          "diplomacy",
+          "trade"
+        ],
+        "summary_zh": "核验双拱海门新抵货箱并送交市集掌柜台",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_harbor_merchant_selene",
+        "stage_event_rules": [
+          {
+            "from_stage": "audit_harbor_crates",
+            "event_kind": "customs_crates_tallied",
+            "target_match": "twin_arch_quay",
+            "to_stage": "deliver_market_manifest",
+            "route_label": "tally_frost_cargo",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "audit_harbor_crates",
+            "event_kind": "manifest_seal_broken",
+            "target_match": "harbor_customs_ledger",
+            "to_stage": "fail_manifest_forged",
+            "route_label": "failure:customs_manifest_tampered",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "deliver_market_manifest",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_clean_tariff_clearance",
+            "to_stage": "end_clean_tariff_clearance",
+            "route_label": "primary_clean_clearance",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "deliver_market_manifest",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_bonded_escrow_hold",
+            "to_stage": "end_bonded_escrow_hold",
+            "route_label": "alternate_bonded_escrow",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "customs_manifest_tampered",
+          "faction_id": "harbor_merchants",
+          "faction_delta": -7,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "selene_tariff_dispute_open"
+        },
+        "reward_specs": {
+          "rw_harbor_manifest_clean": {
+            "reward_id": "rw_harbor_manifest_clean",
+            "gold": 45,
+            "xp": 85,
+            "items": [
+              [
+                "frost_crystals",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "selene_customs_fastlane"
+            ],
+            "growth_track": "trade"
+          },
+          "rw_harbor_manifest_escrow": {
+            "reward_id": "rw_harbor_manifest_escrow",
+            "gold": 35,
+            "xp": 70,
+            "items": [
+              [
+                "water_vials",
+                2
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "selene_escrow_audit_filed"
+            ],
+            "growth_track": "diplomacy"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_clean_tariff_clearance": "双拱海门货单账实相符，商船货箱获批快速清关入市",
+          "end_bonded_escrow_hold": "将存疑货箱转入保税监管仓，按契约稳妥完结账务"
+        }
+      },
+      "quest_harbor_night_lanterns": {
+        "quest_id": "quest_harbor_night_lanterns",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "cinder_garrison",
+        "companion_id": null,
+        "growth_tracks": [
+          "exploration",
+          "stewardship"
+        ],
+        "summary_zh": "协助核查港湾哨卡并通报荒野异常动向",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_guard_harbor_01",
+        "stage_event_rules": [
+          {
+            "from_stage": "inspect_harbor_lanterns",
+            "event_kind": "harbor_lanterns_checked",
+            "target_match": "harbor_watch_posts",
+            "to_stage": "report_night_watch",
+            "route_label": "verify_harbor_lantern_line",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "inspect_harbor_lanterns",
+            "event_kind": "harbor_watch_darkened",
+            "target_match": "harbor_watch_posts",
+            "to_stage": "fail_lanterns_extinguished",
+            "route_label": "failure:harbor_lantern_line_darkened",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "report_night_watch",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_harbor_watch_secured",
+            "to_stage": "end_harbor_watch_secured",
+            "route_label": "primary_full_watch_secured",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "report_night_watch",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_harbor_quiet_curfew",
+            "to_stage": "end_harbor_quiet_curfew",
+            "route_label": "alternate_quiet_curfew",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "harbor_lantern_line_darkened",
+          "faction_id": "cinder_garrison",
+          "faction_delta": -5,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "cass_harbor_watch_alert"
+        },
+        "reward_specs": {
+          "rw_harbor_lanterns_secured": {
+            "reward_id": "rw_harbor_lanterns_secured",
+            "gold": 40,
+            "xp": 80,
+            "items": [
+              [
+                "hearth_bread",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "cass_harbor_watch_lit"
+            ],
+            "growth_track": "stewardship"
+          },
+          "rw_harbor_lanterns_curfew": {
+            "reward_id": "rw_harbor_lanterns_curfew",
+            "gold": 30,
+            "xp": 65,
+            "items": [
+              [
+                "water_vials",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "cass_harbor_curfew_active"
+            ],
+            "growth_track": "exploration"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_harbor_watch_secured": "海门灯阵与夜哨全线就位，港湾商旅夜间航道安然无虞",
+          "end_harbor_quiet_curfew": "启用港湾静默宵禁预案，减少暴露并严控栈道出入"
+        }
+      },
+      "quest_hydro_quench_sample": {
+        "quest_id": "quest_hydro_quench_sample",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "iron_anvil_guild",
+        "companion_id": null,
+        "growth_tracks": [
+          "crafting",
+          "stewardship"
+        ],
+        "summary_zh": "启动磨坊水轮并将清水注入铁匠淬火槽",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_blacksmith_bren",
+        "stage_event_rules": [
+          {
+            "from_stage": "inspect_quench_trough",
+            "event_kind": "quench_water_drawn",
+            "target_match": "hydro_mill_trough",
+            "to_stage": "deliver_quench_sample",
+            "route_label": "draw_cold_canal_water",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "inspect_quench_trough",
+            "event_kind": "quench_trough_contaminated",
+            "target_match": "slag_overflow",
+            "to_stage": "fail_slag_contaminated",
+            "route_label": "failure:quench_trough_slag_contaminated",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "deliver_quench_sample",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_tempered_quench",
+            "to_stage": "end_tempered_quench",
+            "route_label": "primary_pure_water_quench",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "deliver_quench_sample",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_reserve_oil_blend",
+            "to_stage": "end_reserve_oil_blend",
+            "route_label": "alternate_oil_blend_quench",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "quench_trough_slag_contaminated",
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": -6,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "bren_trough_needs_purge"
+        },
+        "reward_specs": {
+          "rw_hydro_quench_pure": {
+            "reward_id": "rw_hydro_quench_pure",
+            "gold": 60,
+            "xp": 95,
+            "items": [
+              [
+                "quench_oil_flask",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "bren_quench_calibrated"
+            ],
+            "growth_track": "crafting"
+          },
+          "rw_hydro_quench_blend": {
+            "reward_id": "rw_hydro_quench_blend",
+            "gold": 45,
+            "xp": 80,
+            "items": [
+              [
+                "iron_ingots",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "bren_oil_reserve_logged"
+            ],
+            "growth_track": "stewardship"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_tempered_quench": "洁净渠水注满淬火槽，锻炉水压与淬火韧度全面达标",
+          "end_reserve_oil_blend": "改用油水混淬应急方案稳住早班锻打，留作后备工艺"
+        }
+      },
+      "quest_market_patrol_report": {
+        "quest_id": "quest_market_patrol_report",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "cinder_garrison",
+        "companion_id": null,
+        "growth_tracks": [
+          "diplomacy",
+          "exploration"
+        ],
+        "summary_zh": "查探西城门外草甸异响并回禀市集卫戍",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_guard_market_02",
+        "stage_event_rules": [
+          {
+            "from_stage": "scout_west_meadow",
+            "event_kind": "west_meadow_scouted",
+            "target_match": "west_gate_meadow",
+            "to_stage": "deliver_market_briefing",
+            "route_label": "scout_meadow_tracks",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "scout_west_meadow",
+            "event_kind": "market_panic_rumor",
+            "target_match": "market_plaza_crowd",
+            "to_stage": "fail_market_false_alarm",
+            "route_label": "failure:market_plaza_panic_triggered",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "deliver_market_briefing",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_market_order_confirmed",
+            "to_stage": "end_market_order_confirmed",
+            "route_label": "primary_calm_patrol_report",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "deliver_market_briefing",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_market_early_shutter",
+            "to_stage": "end_market_early_shutter",
+            "route_label": "alternate_precautionary_shutter",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "market_plaza_panic_triggered",
+          "faction_id": "cinder_garrison",
+          "faction_delta": -5,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "lin_market_rumor_control"
+        },
+        "reward_specs": {
+          "rw_market_patrol_calm": {
+            "reward_id": "rw_market_patrol_calm",
+            "gold": 40,
+            "xp": 75,
+            "items": [
+              [
+                "hearth_bread",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "lin_market_order_steady"
+            ],
+            "growth_track": "diplomacy"
+          },
+          "rw_market_patrol_shutter": {
+            "reward_id": "rw_market_patrol_shutter",
+            "gold": 30,
+            "xp": 60,
+            "items": [
+              [
+                "herbs",
+                2
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "lin_market_early_curfew"
+            ],
+            "growth_track": "exploration"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_market_order_confirmed": "查明虚惊并安抚集市商户，广场交易秩序稳步如常",
+          "end_market_early_shutter": "建议商户提前收摊并加派阶梯口哨兵，以防夜幕兽群逼近"
+        }
+      },
+      "quest_sluice_waterwheel_test": {
+        "quest_id": "quest_sluice_waterwheel_test",
+        "category": "regional_side",
+        "region_id": "hub_grand_freeport",
+        "faction_id": "iron_anvil_guild",
+        "companion_id": null,
+        "growth_tracks": [
+          "crafting",
+          "stewardship"
+        ],
+        "summary_zh": "开启西峡谷水闸并验证磨坊稳定输出面粉",
+        "discovery_event_kinds": [
+          "quest_discover",
+          "npc_talk",
+          "npc_hail"
+        ],
+        "discovery_target_filter": "npc_mill_overseer_tomas",
+        "stage_event_rules": [
+          {
+            "from_stage": "open_west_sluice",
+            "event_kind": "sluice_gate_verified",
+            "target_match": "west_canyon_sluice",
+            "to_stage": "calibrate_mill_torque",
+            "route_label": "verify_sluice_pressure",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "open_west_sluice",
+            "event_kind": "waterwheel_axle_jammed",
+            "target_match": "mill_gearbox",
+            "to_stage": "fail_axle_overstress",
+            "route_label": "failure:waterwheel_gearbox_jammed",
+            "is_failure_transition": true
+          },
+          {
+            "from_stage": "calibrate_mill_torque",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_steady_flour_output",
+            "to_stage": "end_steady_flour_output",
+            "route_label": "primary_full_torque_mill",
+            "is_failure_transition": false
+          },
+          {
+            "from_stage": "calibrate_mill_torque",
+            "event_kind": "npc_quest_turnin",
+            "target_match": "end_throttled_safe_flow",
+            "to_stage": "end_throttled_safe_flow",
+            "route_label": "alternate_safe_throttle",
+            "is_failure_transition": false
+          }
+        ],
+        "failure_consequence": {
+          "reason_code": "waterwheel_gearbox_jammed",
+          "faction_id": "iron_anvil_guild",
+          "faction_delta": -5,
+          "spawn_followup_hook": null,
+          "unlock_fallback_quest_id": null,
+          "unlock_flag": "tomas_sluice_maintenance_hold"
+        },
+        "reward_specs": {
+          "rw_sluice_full_torque": {
+            "reward_id": "rw_sluice_full_torque",
+            "gold": 50,
+            "xp": 90,
+            "items": [
+              [
+                "flour_sacks",
+                2
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "tomas_mill_peak_certified"
+            ],
+            "growth_track": "stewardship"
+          },
+          "rw_sluice_safe_throttle": {
+            "reward_id": "rw_sluice_safe_throttle",
+            "gold": 38,
+            "xp": 75,
+            "items": [
+              [
+                "flour_sacks",
+                1
+              ]
+            ],
+            "faction_standing": {},
+            "unlock_flags": [
+              "tomas_mill_safe_mode"
+            ],
+            "growth_track": "crafting"
+          }
+        },
+        "is_world_ending": false,
+        "ending_labels_zh": {
+          "end_steady_flour_output": "九米水轮满载稳态运转，首批精磨面粉顺畅出仓",
+          "end_throttled_safe_flow": "设定稳压限流档位保护齿轮轴承，维持低耗稳定磨粉"
+        }
+      }
+    },
+    "known_assets": [],
+    "allow_fallback_assets": false
+  },
+  "content_digest_sha256": "678d379c582094dc2eb7cb9f12e26065a70fce2aafe39cc827b1c52bca0802dd"
+}

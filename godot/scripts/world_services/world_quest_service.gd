@@ -4,16 +4,24 @@ extends "res://scripts/world_services/world_service_base.gd"
 ## Service 6/11: Unified quest graph runtime (M3-06 SeedQuestRuntimeNode with
 ## pure-script fallback), M4-05B desktop authored quest packs runtime
 ## (res://data/quest_packs_v1.json -> 12 packs / 49 quests / 147 endings),
+## M4-05C migrated capital NPC commissions runtime
+## (res://data/legacy_npc_quests_v1.json -> 7 quests / 14 endings / 7 failure outcomes),
 ## campaign milestones, journal mirror, and hydro-mill contract lifecycle
 ## synchronized with Rust quest runtime.
 
 const AUTHORED_QUEST_PACKS_PATH: String = "res://data/quest_packs_v1.json"
+const LEGACY_NPC_QUESTS_PATH: String = "res://data/legacy_npc_quests_v1.json"
 const AUTHORED_TICKS_PER_HOUR: int = 3600
 
 # Cached parsed read-only authored quest pack catalog (pure Variant data, 0 nodes/RIDs)
 static var _cached_authored_path: String = ""
 static var _cached_authored_data: Dictionary = {}
 static var _cached_authored_bundle_json: String = ""
+
+# Cached parsed read-only migrated legacy NPC commissions catalog (pure Variant data, 0 nodes/RIDs)
+static var _cached_legacy_npc_path: String = ""
+static var _cached_legacy_npc_data: Dictionary = {}
+static var _cached_legacy_npc_bundle_json: String = ""
 
 # M1-11 canonical state keys
 var _active_quests: Dictionary = {} # quest_id -> Dictionary{stage, accepted_tick}
@@ -45,6 +53,24 @@ var _authored_trade_price_deltas: Dictionary = {}
 var _authored_claimed_rewards: Array = []
 var _authored_quest_regions: Dictionary = {}
 var _authored_expired_quests: Dictionary = {}
+
+# M4-05C Native Rust SeedQuestRuntimeNode for all 7 migrated capital NPC quests
+var _legacy_npc_runtime_node: Node = null
+var _owns_legacy_npc_runtime_node: bool = false
+var _legacy_npc_loaded: bool = false
+var _legacy_npc_path: String = LEGACY_NPC_QUESTS_PATH
+var _legacy_npc_digest: String = ""
+var _legacy_npc_native_digest: String = ""
+var _legacy_npc_summary: Dictionary = {}
+var _legacy_npc_quests_by_id: Dictionary = {}
+var _legacy_npc_by_actor_id: Dictionary = {}
+var _legacy_npc_rewards_by_id: Dictionary = {}
+var _legacy_npc_applied_ledger_gold: int = 0
+var _legacy_npc_applied_ledger_xp: int = 0
+var _legacy_npc_event_seq: int = 1
+var _legacy_npc_unlock_flags: Dictionary = {}
+var _legacy_npc_claimed_rewards: Array = []
+var _legacy_npc_failed_quests: Dictionary = {}
 
 # Playable world journal & hydro-mill contract mirror (single owner)
 var _mill_contract_settled: bool = false
@@ -80,6 +106,7 @@ func get_state_owner_keys() -> PackedStringArray:
 		"quest.completed_quests",
 		"quest.mill_contract_state",
 		"quest.authored_pack_state",
+		"quest.legacy_npc_state",
 	])
 
 
@@ -197,15 +224,21 @@ func get_reward_ledger_summary() -> Dictionary:
 		"ok": true,
 		"has_native_quest_runtime": has_native_quest_runtime(),
 		"has_authored_quest_packs": has_authored_quest_packs(),
-		"applied_world_gold": _applied_ledger_gold + _authored_applied_ledger_gold,
-		"applied_world_xp": _applied_ledger_xp + _authored_applied_ledger_xp,
+		"has_legacy_npc_quests": has_legacy_npc_quests(),
+		"applied_world_gold": _applied_ledger_gold + _authored_applied_ledger_gold + _legacy_npc_applied_ledger_gold,
+		"applied_world_xp": _applied_ledger_xp + _authored_applied_ledger_xp + _legacy_npc_applied_ledger_xp,
 		"default_applied_world_gold": _applied_ledger_gold,
 		"default_applied_world_xp": _applied_ledger_xp,
 		"authored_applied_world_gold": _authored_applied_ledger_gold,
 		"authored_applied_world_xp": _authored_applied_ledger_xp,
 		"authored_claimed_reward_count": _authored_claimed_rewards.size(),
+		"legacy_npc_applied_world_gold": _legacy_npc_applied_ledger_gold,
+		"legacy_npc_applied_world_xp": _legacy_npc_applied_ledger_xp,
+		"legacy_npc_claimed_reward_count": _legacy_npc_claimed_rewards.size(),
 		"completed_endings": get_completed_endings(),
 		"authored_completed_endings": get_authored_completed_endings(),
+		"legacy_npc_completed_endings": get_legacy_npc_completed_endings(),
+		"legacy_npc_failed_quests": _legacy_npc_failed_quests.duplicate(true),
 		"active_journal": get_active_journal(),
 	}
 
@@ -278,10 +311,13 @@ func get_all_loaded_quest_counts() -> Dictionary:
 			if comp_v is Dictionary and (comp_v as Dictionary).get("quests", null) is Dictionary:
 				default_count = ((comp_v as Dictionary)["quests"] as Dictionary).size()
 	var authored_count: int = _authored_quests_by_id.size()
+	var legacy_npc_count: int = _legacy_npc_quests_by_id.size()
 	return {
 		"default_quests": default_count,
 		"authored_quests": authored_count,
 		"total_service_quests": default_count + authored_count,
+		"legacy_npc_quests": legacy_npc_count,
+		"total_desktop_service_quests": default_count + authored_count + legacy_npc_count,
 	}
 
 
@@ -1132,6 +1168,657 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 
 
 # ------------------------------------------------------------------------------
+# M4-05C Migrated Capital NPC Commissions Runtime (7 Quests / 14 Endings / 7 Failures)
+# ------------------------------------------------------------------------------
+
+func has_native_legacy_npc_quest_runtime() -> bool:
+	return _legacy_npc_runtime_node != null and is_instance_valid(_legacy_npc_runtime_node)
+
+
+func has_legacy_npc_quests() -> bool:
+	return _legacy_npc_loaded and not _legacy_npc_quests_by_id.is_empty()
+
+
+func get_legacy_npc_quest_runtime_node() -> Node:
+	return _legacy_npc_runtime_node
+
+
+func get_legacy_npc_quest_summary() -> Dictionary:
+	return {
+		"ok": _legacy_npc_loaded,
+		"path": _legacy_npc_path,
+		"has_native_runtime": has_native_legacy_npc_quest_runtime(),
+		"content_digest_sha256": _legacy_npc_digest,
+		"native_digest": _legacy_npc_native_digest,
+		"summary": _legacy_npc_summary.duplicate(true),
+		"quest_count": _legacy_npc_quests_by_id.size(),
+		"reward_count": _legacy_npc_rewards_by_id.size(),
+	}
+
+
+func get_legacy_npc_quest_ids() -> PackedStringArray:
+	var keys: Array = _legacy_npc_quests_by_id.keys()
+	keys.sort()
+	var out: PackedStringArray = PackedStringArray()
+	for k: Variant in keys:
+		out.append(str(k))
+	return out
+
+
+func get_legacy_npc_quest_id_for_actor(npc_id: String) -> String:
+	return str(_legacy_npc_by_actor_id.get(npc_id.strip_edges(), ""))
+
+
+func get_legacy_npc_quest_spec(quest_id: String) -> Dictionary:
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {}
+	return (_legacy_npc_quests_by_id[quest_id] as Dictionary).duplicate(true)
+
+
+func get_legacy_npc_reward_spec(reward_id: String) -> Dictionary:
+	if not _legacy_npc_rewards_by_id.has(reward_id):
+		return {}
+	return (_legacy_npc_rewards_by_id[reward_id] as Dictionary).duplicate(true)
+
+
+func load_legacy_npc_quests(json_path: String = LEGACY_NPC_QUESTS_PATH) -> Dictionary:
+	var target_path: String = json_path if not json_path.strip_edges().is_empty() else LEGACY_NPC_QUESTS_PATH
+	if _cached_legacy_npc_path != target_path or _cached_legacy_npc_data.is_empty() or _cached_legacy_npc_bundle_json.is_empty():
+		if not FileAccess.file_exists(target_path):
+			return {"ok": false, "reason": "legacy_npc_quests_not_found", "path": target_path}
+		var raw_text: String = FileAccess.get_file_as_string(target_path)
+		var parsed_v: Variant = JSON.parse_string(raw_text)
+		if not (parsed_v is Dictionary):
+			return {"ok": false, "reason": "invalid_legacy_npc_quests_json", "path": target_path}
+		var parsed_doc: Dictionary = parsed_v as Dictionary
+		if not (parsed_doc.get("quests", null) is Dictionary) or not (parsed_doc.get("compiled_bundle", null) is Dictionary):
+			return {"ok": false, "reason": "missing_quests_or_compiled_bundle", "path": target_path}
+		_cached_legacy_npc_path = target_path
+		_cached_legacy_npc_data = parsed_doc
+		_cached_legacy_npc_bundle_json = JSON.stringify(_coerce_bundle_ints(parsed_doc["compiled_bundle"]))
+
+	_legacy_npc_path = target_path
+	_legacy_npc_digest = str(_cached_legacy_npc_data.get("content_digest_sha256", ""))
+	_legacy_npc_summary = (_cached_legacy_npc_data.get("summary", {}) as Dictionary).duplicate(true)
+	_legacy_npc_quests_by_id = _cached_legacy_npc_data.get("quests", {}) as Dictionary
+	_legacy_npc_rewards_by_id = _cached_legacy_npc_data.get("rewards", {}) as Dictionary
+	_legacy_npc_by_actor_id.clear()
+	for qid_v: Variant in _legacy_npc_quests_by_id.keys():
+		var qid_s: String = str(qid_v)
+		var qd: Dictionary = _legacy_npc_quests_by_id[qid_v] as Dictionary
+		var actor_id_s: String = str(qd.get("npc_id", ""))
+		if not actor_id_s.is_empty():
+			_legacy_npc_by_actor_id[actor_id_s] = qid_s
+
+	_reset_legacy_npc_mutable_ledger()
+
+	if has_native_legacy_npc_quest_runtime() and _legacy_npc_runtime_node.has_method("load_compiled_quests"):
+		var raw_load: Variant = _legacy_npc_runtime_node.call("load_compiled_quests", _cached_legacy_npc_bundle_json)
+		var loaded: Dictionary = _parse_json_reply(raw_load, "legacy_npc_load_compiled_quests")
+		if not bool(loaded.get("ok", false)):
+			_legacy_npc_loaded = false
+			return {
+				"ok": false,
+				"reason": "native_legacy_npc_bundle_load_failed",
+				"error": str(loaded.get("error", "")),
+				"path": target_path,
+			}
+		_legacy_npc_native_digest = str(loaded.get("content_digest", ""))
+		_legacy_npc_loaded = true
+		return {
+			"ok": true,
+			"path": target_path,
+			"quest_count": int(loaded.get("quest_count", _legacy_npc_quests_by_id.size())),
+			"ending_count": int(_legacy_npc_summary.get("ending_count", 0)),
+			"failure_outcome_count": int(_legacy_npc_summary.get("failure_outcome_count", 0)),
+			"total_terminal_outcomes": int(_legacy_npc_summary.get("total_terminal_outcomes", 0)),
+			"content_digest_sha256": _legacy_npc_digest,
+			"native_digest": _legacy_npc_native_digest,
+		}
+
+	_legacy_npc_loaded = true
+	return {
+		"ok": true,
+		"fallback": true,
+		"path": target_path,
+		"quest_count": _legacy_npc_quests_by_id.size(),
+		"ending_count": int(_legacy_npc_summary.get("ending_count", 0)),
+		"failure_outcome_count": int(_legacy_npc_summary.get("failure_outcome_count", 0)),
+		"total_terminal_outcomes": int(_legacy_npc_summary.get("total_terminal_outcomes", 0)),
+		"content_digest_sha256": _legacy_npc_digest,
+	}
+
+
+func reset_legacy_npc_quest_runtime() -> Dictionary:
+	for qid_v: Variant in _legacy_npc_quests_by_id.keys():
+		var qid_s: String = str(qid_v)
+		_active_quests.erase(qid_s)
+		var c_idx: int = _completed_quests.find(qid_s)
+		if c_idx >= 0:
+			_completed_quests.remove_at(c_idx)
+	var res: Dictionary = load_legacy_npc_quests(_legacy_npc_path)
+	_sync_society_director_npc_quests()
+	return res
+
+
+func discover_legacy_npc_quests(actor_id: int, npc_id: String = "", tick: int = -1) -> Dictionary:
+	if not has_legacy_npc_quests() or not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable", "offer_count": 0, "offers": []}
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+	var clean_npc: String = npc_id.strip_edges()
+	var payload: Dictionary = {"region_id": "hub_grand_freeport"}
+	if not clean_npc.is_empty():
+		payload["npc_id"] = clean_npc
+		payload["target"] = clean_npc
+	var ev: Dictionary = {
+		"domain": "quest",
+		"kind": "npc_hail" if not clean_npc.is_empty() else "quest_discover",
+		"tick": eff_tick,
+		"actor_id": actor_id,
+		"entity_key": clean_npc if not clean_npc.is_empty() else "hub_grand_freeport",
+		"payload": payload,
+	}
+	return _parse_json_reply(
+		_legacy_npc_runtime_node.call("discover_offers", actor_id, JSON.stringify(ev)),
+		"legacy_npc_discover_offers"
+	)
+
+
+func accept_legacy_npc_quest(actor_id: int, quest_id: String, tick: int = -1) -> Dictionary:
+	if not has_legacy_npc_quests() or not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_legacy_npc_quest", "quest_id": quest_id}
+	var st_now: Dictionary = get_legacy_npc_quest_state(quest_id)
+	var cur_state: String = str(st_now.get("state", "available"))
+	if cur_state != "available":
+		return {"ok": false, "reason": "quest_not_available", "state": cur_state, "quest_id": quest_id}
+
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+	var ev: Dictionary = {
+		"seq": _alloc_legacy_npc_seq(),
+		"tick": eff_tick,
+		"domain": "quest",
+		"kind": "quest_accept",
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {"quest_id": quest_id},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_legacy_npc_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"legacy_npc_accept_quest"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+
+	var q: Dictionary = _legacy_npc_quests_by_id[quest_id] as Dictionary
+	var entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	var stage_id: String = str(entry.get("current_stage", str(q.get("start_stage", ""))))
+	_active_quests[quest_id] = {
+		"stage": stage_id,
+		"accepted_tick": eff_tick,
+		"source": "legacy_npc_graph",
+	}
+	if _context != null:
+		_context.emit_domain_event(&"quest.legacy_npc_accepted", {
+			"quest_id": quest_id,
+			"npc_id": str(q.get("npc_id", "")),
+			"stage_id": stage_id,
+		}, eff_tick)
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"npc_id": str(q.get("npc_id", "")),
+		"stage_id": stage_id,
+		"state": "active",
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func advance_legacy_npc_quest(
+	actor_id: int,
+	quest_id: String,
+	event_kind: String = "",
+	target: String = "",
+	tick: int = -1
+) -> Dictionary:
+	if not has_legacy_npc_quests() or not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_legacy_npc_quest", "quest_id": quest_id}
+	var entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	if entry.is_empty():
+		return {"ok": false, "reason": "quest_not_active", "quest_id": quest_id}
+
+	var q: Dictionary = _legacy_npc_quests_by_id[quest_id] as Dictionary
+	var from_stage: String = str(entry.get("current_stage", ""))
+	var eff_kind: String = event_kind.strip_edges()
+	var eff_target: String = target.strip_edges()
+	if eff_kind.is_empty():
+		eff_kind = str(q.get("advance_event", ""))
+	if eff_target.is_empty():
+		eff_target = str(q.get("advance_target", ""))
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+
+	var ev: Dictionary = {
+		"seq": _alloc_legacy_npc_seq(),
+		"tick": eff_tick,
+		"domain": "quest",
+		"kind": eff_kind,
+		"actor_id": actor_id,
+		"entity_key": eff_target,
+		"payload": {
+			"quest_id": quest_id,
+			"target": eff_target,
+		},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_legacy_npc_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"legacy_npc_advance_quest"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+
+	var sync_info: Dictionary = _sync_legacy_npc_deltas(parsed, quest_id, eff_tick)
+	var post_entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	var to_stage: String = str(sync_info.get("to_stage", str(post_entry.get("current_stage", from_stage))))
+	if not bool(sync_info.get("completed", false)) and not bool(sync_info.get("failed", false)) and _active_quests.has(quest_id):
+		(_active_quests[quest_id] as Dictionary)["stage"] = to_stage
+
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"from_stage": from_stage,
+		"to_stage": to_stage,
+		"completed": bool(sync_info.get("completed", false)),
+		"failed": bool(sync_info.get("failed", false)),
+		"ending_id": str(sync_info.get("ending_id", "")),
+		"reward_id": str(sync_info.get("reward_id", "")),
+		"unlock_flag": str(sync_info.get("unlock_flag", "")),
+		"reason_code": str(sync_info.get("reason_code", "")),
+		"faction_id": str(sync_info.get("faction_id", str(q.get("faction_id", "")))),
+		"faction_delta": int(sync_info.get("faction_delta", 0)),
+		"contribution_credits": int(sync_info.get("contribution_credits", 0)),
+		"world_gold_credited": int(parsed.get("world_gold_credited", 0)),
+		"world_xp_credited": int(parsed.get("world_xp_credited", 0)),
+		"cumulative_gold": int(parsed.get("cumulative_gold", 0)),
+		"cumulative_xp": int(parsed.get("cumulative_xp", 0)),
+		"faction_standings": parsed.get("faction_standings", {}),
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func complete_legacy_npc_quest(
+	actor_id: int,
+	quest_id: String,
+	outcome: String = "primary",
+	tick: int = -1,
+	auto_advance_if_at_start: bool = true
+) -> Dictionary:
+	if not has_legacy_npc_quests() or not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_legacy_npc_quest", "quest_id": quest_id}
+
+	var q: Dictionary = _legacy_npc_quests_by_id[quest_id] as Dictionary
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+	var clean_out: String = outcome.strip_edges()
+	var target_ending: String = ""
+	if clean_out.is_empty() or clean_out == "primary":
+		target_ending = str(q.get("primary_ending", ""))
+	elif clean_out == "alternate":
+		target_ending = str(q.get("alternate_ending", ""))
+	else:
+		if clean_out == str(q.get("primary_ending", "")) or clean_out == str(q.get("alternate_ending", "")):
+			target_ending = clean_out
+	if target_ending.is_empty():
+		return {"ok": false, "reason": "unknown_legacy_npc_ending", "quest_id": quest_id, "outcome": outcome}
+
+	var entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	if entry.is_empty():
+		return {"ok": false, "reason": "quest_not_active", "quest_id": quest_id}
+
+	var cur_stage: String = str(entry.get("current_stage", ""))
+	var start_stage: String = str(q.get("start_stage", ""))
+	if cur_stage == start_stage:
+		if not auto_advance_if_at_start:
+			return {"ok": false, "reason": "stage_not_ready_for_turnin", "quest_id": quest_id, "stage_id": cur_stage}
+		var adv: Dictionary = advance_legacy_npc_quest(actor_id, quest_id, "", "", eff_tick)
+		if not bool(adv.get("ok", false)):
+			return adv
+		eff_tick += 1
+
+	return advance_legacy_npc_quest(actor_id, quest_id, "npc_quest_turnin", target_ending, eff_tick)
+
+
+func fail_legacy_npc_quest(
+	actor_id: int,
+	quest_id: String,
+	tick: int = -1,
+	use_stage_event: bool = true
+) -> Dictionary:
+	if not has_legacy_npc_quests() or not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_legacy_npc_quest", "quest_id": quest_id}
+
+	var q: Dictionary = _legacy_npc_quests_by_id[quest_id] as Dictionary
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+	var entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	if entry.is_empty():
+		if _legacy_npc_failed_quests.has(quest_id):
+			var fc_id: String = str((q.get("failure_consequence", {}) as Dictionary).get("reason_code", "explicit_failure"))
+			var replay_ev: Dictionary = {
+				"seq": _alloc_legacy_npc_seq(),
+				"tick": eff_tick,
+				"domain": "quest",
+				"kind": "quest_fail",
+				"actor_id": actor_id,
+				"entity_key": quest_id,
+				"payload": {"quest_id": quest_id, "reason": fc_id},
+			}
+			var rep_parsed: Dictionary = _parse_json_reply(
+				_legacy_npc_runtime_node.call("dispatch_world_event", JSON.stringify(replay_ev)),
+				"legacy_npc_fail_replay"
+			)
+			_sync_legacy_npc_deltas(rep_parsed, quest_id, eff_tick)
+			rep_parsed["failed"] = true
+			rep_parsed["idempotent_replay"] = true
+			return rep_parsed
+		return {"ok": false, "reason": "quest_not_active", "quest_id": quest_id}
+
+	var cur_stage: String = str(entry.get("current_stage", ""))
+	if use_stage_event and cur_stage == str(q.get("start_stage", "")):
+		return advance_legacy_npc_quest(
+			actor_id,
+			quest_id,
+			str(q.get("failure_event", "")),
+			str(q.get("failure_target", "")),
+			eff_tick
+		)
+
+	var reason_code: String = str((q.get("failure_consequence", {}) as Dictionary).get("reason_code", "explicit_failure"))
+	var ev: Dictionary = {
+		"seq": _alloc_legacy_npc_seq(),
+		"tick": eff_tick,
+		"domain": "quest",
+		"kind": "quest_fail",
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {"quest_id": quest_id, "reason": reason_code},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_legacy_npc_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"legacy_npc_fail_quest"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+	var sync_info: Dictionary = _sync_legacy_npc_deltas(parsed, quest_id, eff_tick)
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"from_stage": cur_stage,
+		"to_stage": str(q.get("failure_stage_id", "")),
+		"completed": false,
+		"failed": bool(sync_info.get("failed", true)),
+		"reason_code": str(sync_info.get("reason_code", reason_code)),
+		"unlock_flag": str(sync_info.get("unlock_flag", "")),
+		"faction_id": str(sync_info.get("faction_id", str(q.get("faction_id", "")))),
+		"faction_delta": int(sync_info.get("faction_delta", 0)),
+		"world_gold_credited": int(parsed.get("world_gold_credited", 0)),
+		"world_xp_credited": int(parsed.get("world_xp_credited", 0)),
+		"faction_standings": parsed.get("faction_standings", {}),
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func replay_legacy_npc_completion_event(actor_id: int, quest_id: String, ending_id: String, tick: int = -1) -> Dictionary:
+	if not has_native_legacy_npc_quest_runtime():
+		return {"ok": false, "reason": "legacy_npc_quest_runtime_unavailable"}
+	var eff_tick: int = maxi(0, tick if tick >= 0 else _last_tick)
+	var ev: Dictionary = {
+		"seq": _alloc_legacy_npc_seq(),
+		"tick": eff_tick,
+		"domain": "quest",
+		"kind": "quest_complete_ending",
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {
+			"quest_id": quest_id,
+			"ending_id": ending_id,
+		},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_legacy_npc_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"legacy_npc_replay_completion"
+	)
+	if bool(parsed.get("ok", false)):
+		_sync_legacy_npc_deltas(parsed, quest_id, eff_tick)
+	return parsed
+
+
+func get_legacy_npc_quest_state(quest_id: String) -> Dictionary:
+	if not _legacy_npc_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_legacy_npc_quest", "quest_id": quest_id}
+	var q: Dictionary = _legacy_npc_quests_by_id[quest_id] as Dictionary
+	var state_str: String = "available"
+	var current_stage: String = ""
+	var ending_id: String = ""
+	var available_routes: Array = []
+	var failed: bool = false
+	var failure_rec: Dictionary = {}
+
+	var active_entry: Dictionary = _find_legacy_npc_active_entry(quest_id)
+	if not active_entry.is_empty():
+		state_str = "active"
+		current_stage = str(active_entry.get("current_stage", ""))
+		available_routes = (active_entry.get("available_routes", []) as Array).duplicate()
+	elif _legacy_npc_failed_quests.has(quest_id):
+		state_str = "failed"
+		failed = true
+		failure_rec = (_legacy_npc_failed_quests[quest_id] as Dictionary).duplicate(true)
+	else:
+		var endings: Dictionary = get_legacy_npc_completed_endings()
+		for raw: Variant in (endings.get("endings", []) as Array):
+			if raw is Dictionary and str((raw as Dictionary).get("quest_id", "")) == quest_id:
+				state_str = "completed"
+				ending_id = str((raw as Dictionary).get("ending_id", ""))
+				break
+
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"npc_id": str(q.get("npc_id", "")),
+		"state": state_str,
+		"current_stage": current_stage,
+		"ending_id": ending_id,
+		"failed": failed,
+		"failure_record": failure_rec,
+		"available_routes": available_routes,
+		"authoritative_graph": has_native_legacy_npc_quest_runtime(),
+	}
+
+
+func get_legacy_npc_active_journal() -> Dictionary:
+	if has_native_legacy_npc_quest_runtime() and _legacy_npc_runtime_node.has_method("get_active_journal"):
+		return _parse_json_reply(_legacy_npc_runtime_node.call("get_active_journal"), "legacy_npc_get_active_journal")
+	return {"ok": true, "fallback": true, "entry_count": 0, "entries": []}
+
+
+func get_legacy_npc_completed_endings() -> Dictionary:
+	if has_native_legacy_npc_quest_runtime() and _legacy_npc_runtime_node.has_method("get_completed_endings"):
+		return _parse_json_reply(_legacy_npc_runtime_node.call("get_completed_endings"), "legacy_npc_get_completed_endings")
+	return {"ok": true, "fallback": true, "ending_count": 0, "world_ending_count": 0, "endings": [], "world_endings": []}
+
+
+func get_legacy_npc_aftermath_summary() -> Dictionary:
+	var flags: Array = _legacy_npc_unlock_flags.keys()
+	flags.sort()
+	return {
+		"ok": true,
+		"applied_world_gold": _legacy_npc_applied_ledger_gold,
+		"applied_world_xp": _legacy_npc_applied_ledger_xp,
+		"unlock_flags": flags,
+		"claimed_rewards": _legacy_npc_claimed_rewards.duplicate(true),
+		"failed_quests": _legacy_npc_failed_quests.duplicate(true),
+		"completed_endings": get_legacy_npc_completed_endings(),
+	}
+
+
+func _reset_legacy_npc_mutable_ledger() -> void:
+	_legacy_npc_applied_ledger_gold = 0
+	_legacy_npc_applied_ledger_xp = 0
+	_legacy_npc_event_seq = 1
+	_legacy_npc_unlock_flags.clear()
+	_legacy_npc_claimed_rewards.clear()
+	_legacy_npc_failed_quests.clear()
+
+
+func _alloc_legacy_npc_seq() -> int:
+	var seq: int = _legacy_npc_event_seq
+	_legacy_npc_event_seq += 1
+	return seq
+
+
+func _find_legacy_npc_active_entry(quest_id: String) -> Dictionary:
+	var journal: Dictionary = get_legacy_npc_active_journal()
+	for raw: Variant in (journal.get("entries", []) as Array):
+		if raw is Dictionary and str((raw as Dictionary).get("quest_id", "")) == quest_id:
+			return raw as Dictionary
+	return {}
+
+
+func _find_legacy_npc_stage(q: Dictionary, stage_id: String) -> Dictionary:
+	for s_raw: Variant in (q.get("stages", []) as Array):
+		if s_raw is Dictionary and str((s_raw as Dictionary).get("id", "")) == stage_id:
+			return s_raw as Dictionary
+	return {}
+
+
+func _sync_legacy_npc_deltas(parsed: Dictionary, fallback_quest_id: String, tick: int) -> Dictionary:
+	var cum_gold: int = maxi(0, int(parsed.get("cumulative_gold", _legacy_npc_applied_ledger_gold)))
+	var cum_xp: int = maxi(0, int(parsed.get("cumulative_xp", _legacy_npc_applied_ledger_xp)))
+	var gold_delta: int = maxi(0, cum_gold - _legacy_npc_applied_ledger_gold)
+	var xp_delta: int = maxi(0, cum_xp - _legacy_npc_applied_ledger_xp)
+	_legacy_npc_applied_ledger_gold += gold_delta
+	_legacy_npc_applied_ledger_xp += xp_delta
+	parsed["world_gold_credited"] = gold_delta
+	parsed["world_xp_credited"] = xp_delta
+
+	_credit_world_gold_and_xp(gold_delta, xp_delta)
+
+	var out: Dictionary = {
+		"to_stage": "",
+		"completed": false,
+		"failed": false,
+		"ending_id": "",
+		"reward_id": "",
+		"unlock_flag": "",
+		"reason_code": "",
+		"faction_id": "",
+		"faction_delta": 0,
+		"contribution_credits": 0,
+	}
+	var soc: Variant = _peer(&"world_society")
+	var deltas_v: Variant = parsed.get("deltas", [])
+	if not (deltas_v is Array):
+		return out
+
+	for d_raw: Variant in (deltas_v as Array):
+		if not (d_raw is Dictionary):
+			continue
+		var d: Dictionary = d_raw as Dictionary
+		var dkind: String = str(d.get("kind", "")).to_lower()
+		var qid: String = str(d.get("quest_id", fallback_quest_id))
+
+		if dkind == "stage_advanced" or dkind == "alternate_route_taken":
+			out["to_stage"] = str(d.get("to_stage", ""))
+		elif dkind == "faction_standing_changed":
+			out["faction_id"] = str(d.get("faction_id", ""))
+			out["faction_delta"] = int(d.get("faction_delta", 0))
+		elif dkind == "reward_paid":
+			var rcpt_v: Variant = d.get("reward_receipt", null)
+			if rcpt_v is Dictionary:
+				var rcpt: Dictionary = rcpt_v as Dictionary
+				if bool(rcpt.get("newly_paid", false)):
+					var r_id: String = str(rcpt.get("reward_id", ""))
+					out["reward_id"] = r_id
+					_legacy_npc_claimed_rewards.append({
+						"quest_id": qid,
+						"ending_id": str(rcpt.get("ending_id", "")),
+						"reward_id": r_id,
+						"gold": int(rcpt.get("gold", 0)),
+						"xp": int(rcpt.get("xp", 0)),
+						"tick": tick,
+					})
+		elif dkind == "completed":
+			var eid: String = str(d.get("ending_id", ""))
+			out["completed"] = true
+			out["ending_id"] = eid
+			if not eid.is_empty():
+				out["to_stage"] = eid
+			if not qid.is_empty():
+				if not _completed_quests.has(qid):
+					_completed_quests.append(qid)
+				_active_quests.erase(qid)
+				if _legacy_npc_quests_by_id.has(qid):
+					var q: Dictionary = _legacy_npc_quests_by_id[qid] as Dictionary
+					var end_stage: Dictionary = _find_legacy_npc_stage(q, eid)
+					if not end_stage.is_empty():
+						if str(out.get("reward_id", "")).is_empty():
+							out["reward_id"] = str(end_stage.get("reward_id", ""))
+						if str(out.get("faction_id", "")).is_empty():
+							out["faction_id"] = str(end_stage.get("faction_id", str(q.get("faction_id", ""))))
+						if int(out.get("faction_delta", 0)) == 0:
+							out["faction_delta"] = int(end_stage.get("faction_delta", 0))
+						out["contribution_credits"] = int(end_stage.get("contribution_credits", int(q.get("contribution_credits", 0))))
+						var uflag: String = str(end_stage.get("unlock_flag", ""))
+						if not uflag.is_empty():
+							_legacy_npc_unlock_flags[uflag] = true
+							out["unlock_flag"] = uflag
+							if soc != null and soc.has_method("notify_quest_flag_changed"):
+								soc.call("notify_quest_flag_changed", "flag_" + uflag, true)
+		elif dkind == "failed":
+			out["failed"] = true
+			if not qid.is_empty():
+				_active_quests.erase(qid)
+				var qf: Dictionary = _legacy_npc_quests_by_id.get(qid, {}) as Dictionary
+				var fc: Dictionary = qf.get("failure_consequence", {}) as Dictionary
+				var rcode: String = str(fc.get("reason_code", str(d.get("detail", "failed"))))
+				var f_fid: String = str(fc.get("faction_id", str(qf.get("faction_id", ""))))
+				var f_delta: int = int(fc.get("faction_delta", 0))
+				var f_flag: String = str(fc.get("unlock_flag", ""))
+				out["reason_code"] = rcode
+				out["faction_id"] = f_fid
+				out["faction_delta"] = f_delta
+				out["unlock_flag"] = f_flag
+				out["to_stage"] = str(qf.get("failure_stage_id", ""))
+				if not f_flag.is_empty():
+					_legacy_npc_unlock_flags[f_flag] = true
+					if soc != null and soc.has_method("notify_quest_flag_changed"):
+						soc.call("notify_quest_flag_changed", "flag_" + f_flag, true)
+				_legacy_npc_failed_quests[qid] = {
+					"quest_id": qid,
+					"failed_at_tick": tick,
+					"reason_code": rcode,
+					"faction_id": f_fid,
+					"faction_delta": f_delta,
+					"unlock_flag": f_flag,
+				}
+
+	return out
+
+
+func _sync_society_director_npc_quests() -> void:
+	var soc: Variant = _peer(&"world_society")
+	if soc != null and soc.has_method("sync_society_director_quests"):
+		soc.call("sync_society_director_quests")
+
+
+# ------------------------------------------------------------------------------
 # M1-11 Service Contract API
 # ------------------------------------------------------------------------------
 
@@ -1359,6 +2046,26 @@ func _instantiate_authored_pack_node(context: WorldContext) -> void:
 		_owns_authored_pack_runtime_node = true
 
 
+func _instantiate_legacy_npc_node(context: WorldContext) -> void:
+	_legacy_npc_runtime_node = null
+	_owns_legacy_npc_runtime_node = false
+	if context.world_root == null or not is_instance_valid(context.world_root):
+		return
+	var target_cls: StringName = &""
+	if ClassDB.class_exists(&"SeedQuestRuntimeNode"):
+		target_cls = &"SeedQuestRuntimeNode"
+	elif ClassDB.class_exists(&"QuestRuntimeNode"):
+		target_cls = &"QuestRuntimeNode"
+	if target_cls == &"":
+		return
+	var raw_node: Variant = ClassDB.instantiate(target_cls)
+	if raw_node is Node:
+		_legacy_npc_runtime_node = raw_node as Node
+		_legacy_npc_runtime_node.name = "SeedLegacyNpcQuestRuntimeNode"
+		attach_owned_node(_legacy_npc_runtime_node, context.world_root)
+		_owns_legacy_npc_runtime_node = true
+
+
 # ------------------------------------------------------------------------------
 # Unified Service Lifecycle
 # ------------------------------------------------------------------------------
@@ -1378,12 +2085,26 @@ func _on_configure(context: WorldContext) -> Error:
 	_authored_quests_by_id = {}
 	_authored_rewards_by_id = {}
 	_reset_authored_mutable_ledger()
+	_legacy_npc_loaded = false
+	_legacy_npc_path = LEGACY_NPC_QUESTS_PATH
+	_legacy_npc_digest = ""
+	_legacy_npc_native_digest = ""
+	_legacy_npc_summary = {}
+	_legacy_npc_quests_by_id = {}
+	_legacy_npc_by_actor_id = {}
+	_legacy_npc_rewards_by_id = {}
+	_reset_legacy_npc_mutable_ledger()
 	_instantiate_native_quest_node(context)
 	_instantiate_authored_pack_node(context)
+	_instantiate_legacy_npc_node(context)
 	if FileAccess.file_exists(AUTHORED_QUEST_PACKS_PATH):
 		var load_res: Dictionary = load_authored_quest_packs(AUTHORED_QUEST_PACKS_PATH)
 		if not bool(load_res.get("ok", false)):
 			push_error("WorldQuestService failed to load authored quest packs: %s" % str(load_res))
+	if FileAccess.file_exists(LEGACY_NPC_QUESTS_PATH):
+		var legacy_res: Dictionary = load_legacy_npc_quests(LEGACY_NPC_QUESTS_PATH)
+		if not bool(legacy_res.get("ok", false)):
+			push_error("WorldQuestService failed to load legacy NPC quests: %s" % str(legacy_res))
 	return OK
 
 
@@ -1403,11 +2124,19 @@ func _on_capture_state() -> Dictionary:
 		"authored_claimed_rewards": _authored_claimed_rewards.duplicate(true),
 		"authored_quest_regions": _authored_quest_regions.duplicate(true),
 		"authored_expired_quests": _authored_expired_quests.duplicate(true),
+		"legacy_npc_applied_ledger_gold": _legacy_npc_applied_ledger_gold,
+		"legacy_npc_applied_ledger_xp": _legacy_npc_applied_ledger_xp,
+		"legacy_npc_event_seq": _legacy_npc_event_seq,
+		"legacy_npc_unlock_flags": _legacy_npc_unlock_flags.duplicate(true),
+		"legacy_npc_claimed_rewards": _legacy_npc_claimed_rewards.duplicate(true),
+		"legacy_npc_failed_quests": _legacy_npc_failed_quests.duplicate(true),
 	}
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("capture_state_json"):
 		out["native_quest_state_json"] = str(_quest_runtime_node.call("capture_state_json"))
 	if has_native_authored_quest_runtime() and _authored_packs_loaded and _authored_pack_runtime_node.has_method("capture_state_json"):
 		out["authored_quest_state_json"] = str(_authored_pack_runtime_node.call("capture_state_json"))
+	if has_native_legacy_npc_quest_runtime() and _legacy_npc_loaded and _legacy_npc_runtime_node.has_method("capture_state_json"):
+		out["legacy_npc_quest_state_json"] = str(_legacy_npc_runtime_node.call("capture_state_json"))
 	return out
 
 
@@ -1429,6 +2158,12 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_authored_claimed_rewards = (data.get("authored_claimed_rewards", []) as Array).duplicate(true)
 	_authored_quest_regions = (data.get("authored_quest_regions", {}) as Dictionary).duplicate(true)
 	_authored_expired_quests = (data.get("authored_expired_quests", {}) as Dictionary).duplicate(true)
+	_legacy_npc_applied_ledger_gold = maxi(0, int(data.get("legacy_npc_applied_ledger_gold", 0)))
+	_legacy_npc_applied_ledger_xp = maxi(0, int(data.get("legacy_npc_applied_ledger_xp", 0)))
+	_legacy_npc_event_seq = maxi(1, int(data.get("legacy_npc_event_seq", 1)))
+	_legacy_npc_unlock_flags = (data.get("legacy_npc_unlock_flags", {}) as Dictionary).duplicate(true)
+	_legacy_npc_claimed_rewards = (data.get("legacy_npc_claimed_rewards", []) as Array).duplicate(true)
+	_legacy_npc_failed_quests = (data.get("legacy_npc_failed_quests", {}) as Dictionary).duplicate(true)
 
 	var native_json: String = str(data.get("native_quest_state_json", ""))
 	if not native_json.is_empty() and has_native_quest_runtime() and _quest_runtime_node.has_method("restore_state_json"):
@@ -1442,9 +2177,16 @@ func _on_restore_state(data: Dictionary) -> Error:
 		if not bool(ares.get("ok", false)):
 			return ERR_INVALID_DATA
 
+	var legacy_npc_json: String = str(data.get("legacy_npc_quest_state_json", ""))
+	if not legacy_npc_json.is_empty() and has_native_legacy_npc_quest_runtime() and _legacy_npc_runtime_node.has_method("restore_state_json"):
+		var lres: Dictionary = _parse_json_reply(_legacy_npc_runtime_node.call("restore_state_json", legacy_npc_json), "legacy_npc_restore_state_json")
+		if not bool(lres.get("ok", false)):
+			return ERR_INVALID_DATA
+
 	for i: int in range(_quests.size()):
 		var qid: String = str(_quests[i].get("id", ""))
 		_quests[i]["completed"] = _completed_quests.has(qid)
+	_sync_society_director_npc_quests()
 	return OK
 
 
@@ -1456,3 +2198,6 @@ func _on_shutdown() -> void:
 	_authored_pack_runtime_node = null
 	_owns_authored_pack_runtime_node = false
 	_authored_packs_loaded = false
+	_legacy_npc_runtime_node = null
+	_owns_legacy_npc_runtime_node = false
+	_legacy_npc_loaded = false
