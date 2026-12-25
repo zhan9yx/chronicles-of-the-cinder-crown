@@ -23,6 +23,14 @@ extends RefCounted
 ##   5. foliage_stability
 ##   6. horizon_stability
 
+const QualityProfileScript = preload("res://scripts/seed_quality_profile.gd")
+const PassBudgetModelScript = preload("res://scripts/performance/pass_budget_model.gd")
+const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
+
+const PRIORITY_NEAR_PLAYER_INTERACTION: int = StreamingGovernorScript.PRIORITY_NEAR_PLAYER_INTERACTION
+const PRIORITY_VISIBLE_FOREGROUND: int = StreamingGovernorScript.PRIORITY_VISIBLE_FOREGROUND
+const PRIORITY_BACKGROUND_PREWARM: int = StreamingGovernorScript.PRIORITY_BACKGROUND_PREWARM
+
 const CHUNK_SIZE_M: float = 32.0
 const FOCUS_BAND_RADIUS_M: float = 12.0
 const NEAR_BAND_RADIUS_M: float = 40.0
@@ -102,6 +110,13 @@ var _total_refinement_attempts: int = 0
 var _total_refinement_successes: int = 0
 var _total_refinement_failures: int = 0
 
+# M4-02: Deterministic CPU budget, adaptive load throttling, and priority governor
+var _governor: StreamingGovernorScript = StreamingGovernorScript.new()
+var _adaptive_throttling_enabled: bool = false
+var _default_candidate_cost_ms: float = 0.45
+var _budget_deferred_picks: int = 0
+var _throttle_deferred_picks: int = 0
+
 
 func configure(options: Dictionary = {}) -> void:
 	clear()
@@ -118,6 +133,9 @@ func configure(options: Dictionary = {}) -> void:
 		_near_field_radius_tiles = default_radius_tiles_for_tier(_quality_tier)
 	_max_retries = clampi(int(options.get("max_retries", DEFAULT_MAX_RETRIES)), 1, 6)
 	_cooldown_pumps = clampi(int(options.get("cooldown_pumps", DEFAULT_COOLDOWN_PUMPS)), 1, 16)
+	_adaptive_throttling_enabled = bool(options.get("adaptive_throttling_enabled", false))
+	_default_candidate_cost_ms = clampf(float(options.get("candidate_cost_ms", 0.45)), 0.05, 8.0)
+	_governor.configure(_quality_tier, float(options.get("frame_cpu_budget_ms", -1.0)))
 	_recompute_focal_y_px()
 
 
@@ -161,6 +179,12 @@ func clear() -> void:
 	_total_refinement_attempts = 0
 	_total_refinement_successes = 0
 	_total_refinement_failures = 0
+	_adaptive_throttling_enabled = false
+	_default_candidate_cost_ms = 0.45
+	_budget_deferred_picks = 0
+	_throttle_deferred_picks = 0
+	if _governor != null:
+		_governor.clear()
 
 
 func set_enabled(enabled: bool) -> void:
@@ -190,6 +214,8 @@ func set_quality_tier(tier: String, explicit_radius_tiles: int = -1) -> void:
 		_near_field_radius_tiles = _near_field_radius_override
 	else:
 		_near_field_radius_tiles = default_radius_tiles_for_tier(_quality_tier)
+	if _governor != null:
+		_governor.set_quality_tier(_quality_tier)
 	if changed:
 		_focus_revision += 1
 		_pumps_for_focus = 0
@@ -245,15 +271,18 @@ static func world_to_tile(world_pos: Vector3) -> Vector2i:
 
 
 static func near_field_radius_m_for_tier(tier: String) -> float:
-	return float(NEAR_FIELD_RADIUS_M_BY_TIER.get(tier, 96.0))
+	var norm: String = QualityProfileScript.normalize_quality_tier(tier)
+	return float(NEAR_FIELD_RADIUS_M_BY_TIER.get(norm, 96.0))
 
 
 static func default_radius_tiles_for_tier(tier: String) -> int:
-	return int(NEAR_FIELD_RADIUS_TILES_BY_TIER.get(tier, 3))
+	var norm: String = QualityProfileScript.normalize_quality_tier(tier)
+	return int(NEAR_FIELD_RADIUS_TILES_BY_TIER.get(norm, 3))
 
 
 static func target_voxel_size_for_distance(distance_m: float, quality_tier: String) -> float:
-	var is_hi: bool = (quality_tier == "High" or quality_tier == "Ultra")
+	var norm: String = QualityProfileScript.normalize_quality_tier(quality_tier)
+	var is_hi: bool = (norm == "High" or norm == "Ultra")
 	if distance_m <= FOCUS_BAND_RADIUS_M:
 		return 0.0625 if is_hi else 0.125
 	if distance_m <= NEAR_BAND_RADIUS_M:
@@ -744,8 +773,14 @@ func pick_next_candidate(
 	if not _enabled or not _has_focus:
 		return {"ok": false}
 
+	var enforce_governor: bool = _adaptive_throttling_enabled or bool(_governor.get_frame_budget_status().get("active", false))
+	if not record_selection and _adaptive_throttling_enabled and not _governor.is_priority_allowed_under_throttle(PRIORITY_BACKGROUND_PREWARM):
+		return {"ok": false, "deferred_reason": "prefetch_paused_under_load"}
+
 	var fresh_list: Array[Dictionary] = []
 	var retry_list: Array[Dictionary] = []
+	var throttled_any: bool = false
+	var budget_blocked_any: bool = false
 	for k_v: Variant in _candidates.keys():
 		var k: String = str(k_v)
 		var rec: Dictionary = _candidates[k] as Dictionary
@@ -762,6 +797,15 @@ func pick_next_candidate(
 			if record_selection:
 				rec["state"] = STATE_REFINED
 			continue
+		var pclass: int = int(rec.get("priority_class", PRIORITY_VISIBLE_FOREGROUND))
+		if enforce_governor:
+			if not _governor.is_priority_allowed_under_throttle(pclass):
+				throttled_any = true
+				continue
+			var est_ms: float = float(rec.get("estimated_cost_ms", _default_candidate_cost_ms))
+			if not _governor.can_spend(pclass, est_ms):
+				budget_blocked_any = true
+				continue
 		if not record_selection:
 			rec = rec.duplicate()
 		rec["old_tile_tris"] = int(res_rec.get("triangle_count", 0))
@@ -772,9 +816,22 @@ func pick_next_candidate(
 
 	var pool: Array[Dictionary] = fresh_list if not fresh_list.is_empty() else retry_list
 	if pool.is_empty():
-		return {"ok": false}
+		if record_selection and budget_blocked_any:
+			_budget_deferred_picks += 1
+			_governor.record_deferred()
+		elif record_selection and throttled_any:
+			_throttle_deferred_picks += 1
+			_governor.record_deferred()
+		return {
+			"ok": false,
+			"deferred_reason": "frame_cpu_budget_exhausted" if budget_blocked_any else ("adaptive_throttle_active" if throttled_any else ""),
+		}
 
 	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pca: int = int(a.get("priority_class", PRIORITY_VISIBLE_FOREGROUND))
+		var pcb: int = int(b.get("priority_class", PRIORITY_VISIBLE_FOREGROUND))
+		if pca != pcb:
+			return pca < pcb
 		var pa: float = float(a.get("priority", 0.0))
 		var pb: float = float(b.get("priority", 0.0))
 		if absf(pa - pb) > 1e-4:
@@ -1043,6 +1100,8 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 			"tile_z": int(rec.get("tile_z", 0)),
 			"state": st,
 			"priority": snappedf(float(rec.get("priority", 0.0)), 0.001),
+			"priority_class": int(rec.get("priority_class", PRIORITY_VISIBLE_FOREGROUND)),
+			"priority_class_name": str(rec.get("priority_class_name", StreamingGovernorScript.get_priority_name(PRIORITY_VISIBLE_FOREGROUND))),
 			"distance_m": snappedf(float(rec.get("distance_m", 0.0)), 0.01),
 			"target_voxel_size_m": float(rec.get("target_voxel_size_m", 0.25)),
 			"finest_voxel_size_m": voxel_m,
@@ -1267,7 +1326,94 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 		"collision_handoff": col_section,
 		"foliage_stability": fol_section,
 		"horizon_stability": hz_section,
+		"governor": {
+			"adaptive_throttling_enabled": _adaptive_throttling_enabled,
+			"throttle": get_adaptive_throttle_state(),
+			"frame_budget": get_frame_budget_status(),
+			"budget_deferred_picks": _budget_deferred_picks,
+			"throttle_deferred_picks": _throttle_deferred_picks,
+			"determinism_invariants": get_determinism_invariants(),
+		},
 	}
+
+
+# ------------------------------------------------------------------------------
+# M4-02: Per-Frame CPU Budget, Adaptive Throttling, Priority Queue & Determinism
+# ------------------------------------------------------------------------------
+
+func get_governor() -> StreamingGovernorScript:
+	return _governor
+
+
+func set_adaptive_throttling_enabled(enabled: bool) -> void:
+	_adaptive_throttling_enabled = enabled
+
+
+func is_adaptive_throttling_enabled() -> bool:
+	return _adaptive_throttling_enabled
+
+
+func begin_frame_budget(cpu_budget_ms: float = -1.0) -> Dictionary:
+	return _governor.begin_frame(cpu_budget_ms)
+
+
+func consume_frame_budget(
+	spent_ms: float,
+	priority_class: int = PRIORITY_VISIBLE_FOREGROUND
+) -> void:
+	_governor.record_spend(priority_class, spent_ms)
+
+
+func has_frame_budget_remaining(
+	priority_class: int = PRIORITY_VISIBLE_FOREGROUND,
+	estimated_ms: float = 0.0
+) -> bool:
+	return _governor.can_spend(priority_class, estimated_ms)
+
+
+func get_frame_budget_status() -> Dictionary:
+	return _governor.get_frame_budget_status()
+
+
+func report_frame_load(cpu_frame_ms: float, gpu_frame_ms: Variant = "unknown") -> Dictionary:
+	_adaptive_throttling_enabled = true
+	return _governor.observe_frame_load(cpu_frame_ms, gpu_frame_ms)
+
+
+func get_adaptive_throttle_state() -> Dictionary:
+	return _governor.get_throttle_state()
+
+
+func enqueue_streaming_task(task: Dictionary) -> bool:
+	return _governor.enqueue_task(task)
+
+
+func dequeue_streaming_tasks_within_budget(max_tasks: int = 16) -> Array[Dictionary]:
+	return _governor.dequeue_runnable_tasks(max_tasks)
+
+
+func request_threaded_asset_hydration(
+	res_path: String,
+	type_hint: String = "",
+	priority_class: int = PRIORITY_VISIBLE_FOREGROUND
+) -> Dictionary:
+	return _governor.request_threaded_hydration(res_path, type_hint, priority_class)
+
+
+func poll_threaded_asset_hydration(max_completions: int = 2) -> Dictionary:
+	return _governor.poll_threaded_hydration(max_completions)
+
+
+static func get_determinism_invariants() -> Dictionary:
+	return StreamingGovernorScript.get_determinism_invariants()
+
+
+static func compute_determinism_digest(world_probe: Dictionary) -> String:
+	return StreamingGovernorScript.compute_determinism_digest(world_probe)
+
+
+static func verify_determinism_invariance(probes_by_label: Dictionary) -> Dictionary:
+	return StreamingGovernorScript.verify_cross_tier_determinism(probes_by_label)
 
 
 # ------------------------------------------------------------------------------
@@ -1275,10 +1421,7 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------------------
 
 func _normalize_quality(tier: String) -> String:
-	var clean: String = tier.strip_edges()
-	if NEAR_FIELD_RADIUS_M_BY_TIER.has(clean):
-		return clean
-	return "High"
+	return QualityProfileScript.normalize_quality_tier(tier)
 
 
 func _recompute_focal_y_px() -> void:
@@ -1418,3 +1561,14 @@ func _score_candidate(
 	rec["priority"] = e_px * context_mult * frustum_w * band_boost
 	rec["e_px"] = e_px
 	rec["frustum_weight"] = frustum_w
+
+	var pclass: int = PRIORITY_BACKGROUND_PREWARM
+	if distance_m <= FOCUS_BAND_RADIUS_M or (distance_m <= 20.0 and (bool(rec.get("is_hero", false)) or bool(rec.get("is_seating", false)))):
+		pclass = PRIORITY_NEAR_PLAYER_INTERACTION
+	elif frustum_w >= 1.2 and distance_m <= NEAR_BAND_RADIUS_M:
+		pclass = PRIORITY_VISIBLE_FOREGROUND
+	elif frustum_w >= 1.0 and (bool(rec.get("is_hero", false)) or bool(rec.get("is_seating", false)) or bool(rec.get("is_road", false)) or bool(rec.get("is_shore", false))):
+		pclass = PRIORITY_VISIBLE_FOREGROUND
+	rec["priority_class"] = pclass
+	rec["priority_class_name"] = StreamingGovernorScript.get_priority_name(pclass)
+	rec["estimated_cost_ms"] = _default_candidate_cost_ms
