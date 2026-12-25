@@ -59,13 +59,18 @@ Aligned with `docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md` and `ASTRA_POST
 - **Corner & Back-Alley Realism**: Corner parcels MUST author dual street-facing facades, corner entrances or chamfered bays, and continuous eaves/cornices. Rear elevations MUST include service doors, lean-to sheds, drainpipes/spouts, and storage alcoves — never blank slabs.
 - **Dry Fluid Vessels & Open Doorways**: Fountains, troughs, and basins stay dry closed shells with fluid ports; doorways have unobstructed walkthrough clearance (`>= 2.2m` clear height) with zero overlapping columns or solid-filled glazing.
 
-### 4.2 Pure-Data Modular Frontage & Join Sidecar Contract
-Reuse existing equivalent fields on `atomicSpec` / world-integration metadata (never duplicate facts); where buildings participate in urban streetwall assembly (`V5-07`, `V5-08`, `V5-09`, `V5-13`), expose clean pure-data descriptors:
+### 4.2 Pure-Data Modular Frontage & Join Sidecar Contract (`frontageSpec`)
+`src/world/interaction/AtomicSpec.js` enforces a strict closed 3-key whitelist on `atomicSpec` (`['version', 'ports', 'item']`). NEVER attach custom keys onto `atomicSpec` directly; instead keep `atomicSpec` clean and expose the frozen pure-data `frontageSpec` (zero `three` dependency) via `export const frontageSpec`, `moduleMeta.frontageSpec`, `spec.frontageSpec`, and `handle.frontageSpec` / `handle.object3D.userData.frontageSpec`:
 
 - `frontageWidthM`, `depthM`, `storeyHeightsM[]`
 - `streetNormal`, `joinEdges[]` (left/right party-wall flush faces and corner types)
-- `entranceSockets[]`, `foundationFootprint[]`
-- `wallSurfaceBindings[]`, `fixtureSockets[]`, `awningClearanceM`
+- `entranceSockets[]` (reuse existing `interactionSockets` / `atomicSpec.ports` IDs so coordinates never diverge), `foundationFootprint[]`
+- `wallSurfaceBindings[]`, `fixtureSockets[]`, `awningClearanceM` (measured from actual arcade/plinth floor, `>= 2.4m` pedestrian headroom)
+
+### 4.3 Verified Architectural Engine Traps (Batch L2-Arch)
+- **`_pbDownsampleGridSmart` `materialKeys` & Emissive Voting**: Legacy `_pbDownsampleGridSmart(g, 2)` read `src._matKeys` (undefined) instead of `src.materialKeys`, corrupting `100%` of vertices to `matte_voxel`. Always clone `materialKeys: [...src.materialKeys]`, use 1-based emissive IDs (`i + 1`), require `emissiveCount >= 2 && emissiveCount >= topCount` before overriding mullions, call `ctx.inspectGrid?.(gRaw, ...)` BEFORE downsampling, and preserve `voxelSizeMeters: 0.0625` in `handle.stats`.
+- **Carve Apertures *After* Outer Frames**: Draw outer timber/stone window frames first, then `clearBox` the window opening, then place 2-vox luminous panes behind 2-vox mullions so 2x downsampling never seals windows or swallows mullions.
+- **Orthogonal Face-Tangent Painters**: Separate `plane: 'xy'` (front/rear), `'zy'` (side returns), and `'xz'` (horizontal paving) painters to eliminate barcode striping and 45-degree paving chevrons.
 
 ---
 
@@ -170,6 +175,8 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 
 ## 10. Evolution Changelog
 
+- **`v1.3` (`2026-12-25`, Batch L2-Arch `71eac410`)**:
+  - Encoded Tier-S architectural craft invariants proven across `mc08`, `mc11`, `mc12`, `mc13` (`+22%..+37%` verts, `+20%..+40%` colors, `0` `matte_voxel`, `4/4` strict GLB bake & quality regression PASS): fixed `_pbDownsampleGridSmart` (`src.materialKeys` cloning + 1-based `emissiveCount >= 2` voting preserving mullions); locked `frontageSpec` sidecar export pattern outside `AtomicSpec.js`'s 3-key whitelist; enforced carving window apertures after outer timber frames, aligning arcade bays directly onto portal sockets, measuring `awningClearanceM` from plinth floor, `4.0m` retaining-wall sub-buttress + drainage scupper damp/moss weathering, and separating orthogonal `plane: 'xy'|'zy'|'xz'` painters.
 - **`v1.2` (`2026-12-25`, Batch L2-Tex `f5dbf7bf`)**:
   - Added 3 micro-voxel surface/wall/geology texture kit craft invariants proven across `16/16` `320x320` facade & geology kits (`facade_binding.v1.json`): (1) apply half-course toroidal phase shifting (`sz = mod(z + courseH/2, 80)`, `sx = mod(x + blockW/2, 80)`) so `x=0`/`x=79` and `z=0`/`z=79` land symmetrically inside interior stone/brick/plank faces instead of recessed mortar edges; (2) decouple quantized integer voxel `topY` (`<= 2` vox step) from continuous sub-voxel `heightDeltaMm` (`-80..+75mm`) to satisfy strict wrap validation while baking deep sculpted barrel tiles, rusticated pillows, and weep-slots into `320x320` Normal/ORMH maps; (3) never drive geological strata or basalt columns with a single synchronized `sin()` wave (use independent stepped block-offset hashes + Voronoi rock cleavage, rigid prismatic basalt columns, connected diagonal half-timber braces, and split dry/wet lit preview verification).
 - **`v1.1` (`2026-12-25`, Batch L1 `3dffc872`)**:
