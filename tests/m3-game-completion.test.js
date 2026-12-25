@@ -77,7 +77,8 @@ test('strict JSON passes from another working directory and reports release evid
   assert.ok(report.worldCoverage.composed_or_consumed <= report.worldCoverage.runtime_resolvable);
   assert.ok(report.worldCoverage.runtime_resolvable <= report.worldCoverage.compiled);
   const gaps = new Set(report.openGaps.map(gap => gap.area));
-  for (const area of ['desktop_quest_playthrough', 'cloud_deep_polish', 'wardrobe_clearance']) {
+  assert.equal(gaps.has('desktop_quest_playthrough'), false, 'desktop_quest_playthrough is closed by 66/66 desktop E2E receipts');
+  for (const area of ['legacy_quest_offers', 'cloud_deep_polish', 'wardrobe_clearance']) {
     assert.ok(gaps.has(area), area);
   }
 });

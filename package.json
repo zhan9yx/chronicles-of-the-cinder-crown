@@ -61,6 +61,7 @@
     "eng:game-completion": "node scripts/engineering/check-game-completion.mjs --strict",
     "test:delivery": "node --test tests/delivery/m4-delivery-regression.test.js tests/m4-delivery-visuals.test.js tests/m3-game-completion.test.js",
     "godot:world-pool": "node scripts/export/export-world-pool.mjs",
+    "godot:export-quests": "node scripts/export/export-quest-packs.mjs",
     "godot:studio-assets": "node scripts/export/wardrobe/package-character-data.mjs && node scripts/export/wardrobe/bake-runtime-wardrobe.mjs && node scripts/export/wardrobe/compile-studio-parts.mjs",
     "godot:bake-round5": "node scripts/export/bake-round5.mjs",
     "godot:bake-all": "node scripts/export/bake-world-catalog.mjs --all",

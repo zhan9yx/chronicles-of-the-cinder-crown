@@ -341,6 +341,8 @@
     "testRef": "tests/seed-quest-packs-q1.test.js",
     "sourceRefs": [
       "rust/seed_core/fixtures/native/307a.json",
+      "scripts/export/export-quest-packs.mjs",
+      "godot/data/quest_packs_v1.json",
       "src/content/world_registry/40_local/quests.json",
       "godot/scripts/world_services/world_quest_service.gd",
       "godot/scripts/seed_npc_ecology_runtime.gd",
@@ -351,6 +353,7 @@
     ],
     "testRefs": [
       "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd",
+      "godot/tests/v5_gameplay/headless_m4_05b_authored_quest_packs_e2e.gd",
       "tests/v5_gameplay/desktop-gameplay-e2e.test.js"
     ],
     "packs": [
@@ -1001,7 +1004,7 @@
           "cooldownHours": 54,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1160,7 +1163,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1293,7 +1296,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1443,7 +1446,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1589,7 +1592,7 @@
           "cooldownHours": 48,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1734,7 +1737,7 @@
           "cooldownHours": 60,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -1871,7 +1874,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2026,7 +2029,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2185,7 +2188,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2325,7 +2328,7 @@
           "cooldownHours": 60,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2461,7 +2464,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2608,7 +2611,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2758,7 +2761,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -2903,7 +2906,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3044,7 +3047,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3178,7 +3181,7 @@
           "repeatable": false,
           "afterHook": "families_paid"
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3312,7 +3315,7 @@
           "repeatable": false,
           "afterHook": "half_watch"
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3468,7 +3471,7 @@
           "repeatable": false,
           "afterHook": "winter_tracks"
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3612,7 +3615,7 @@
           "repeatable": false,
           "afterHook": "open_workshop"
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3783,7 +3786,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -3914,7 +3917,7 @@
           "cooldownHours": 48,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4064,7 +4067,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4211,7 +4214,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4351,7 +4354,7 @@
           "cooldownHours": 48,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4501,7 +4504,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4640,7 +4643,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4776,7 +4779,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -4918,7 +4921,7 @@
           "cooldownHours": 48,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5057,7 +5060,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5203,7 +5206,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5346,7 +5349,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5523,7 +5526,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5682,7 +5685,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -5871,7 +5874,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6006,7 +6009,7 @@
           "cooldownHours": 72,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6147,7 +6150,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6287,7 +6290,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6399,7 +6402,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6507,7 +6510,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6627,7 +6630,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6777,7 +6780,7 @@
             "unlockFlag": "north_cut_sealed"
           }
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -6955,7 +6958,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7088,7 +7091,7 @@
           "cooldownHours": 54,
           "repeatable": true
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7231,7 +7234,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7370,7 +7373,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7532,7 +7535,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7726,7 +7729,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -7894,7 +7897,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -8088,7 +8091,7 @@
           "cooldownHours": 0,
           "repeatable": false
         },
-        "endingEvidence": "js_binder",
+        "endingEvidence": "desktop_e2e_and_js_binder",
         "reachabilityVerified": true
       },
       {
@@ -12994,12 +12997,6 @@
     }
   },
   "openGaps": [
-    {
-      "area": "desktop_quest_playthrough",
-      "detail": "Desktop E2E receipts cover all 13 full-world default quests (including all three main finales) and all 4 Deepwell campaign quests. The 49 authored quest-pack quests still lack desktop export consumption and per-branch desktop receipts.",
-      "sourceFile": "rust/seed_core/src/quest_graph.rs",
-      "testRef": "godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd"
-    },
     {
       "area": "legacy_quest_offers",
       "detail": "Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.",

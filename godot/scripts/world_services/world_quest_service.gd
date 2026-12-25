@@ -2,8 +2,18 @@ class_name WorldQuestService
 extends "res://scripts/world_services/world_service_base.gd"
 
 ## Service 6/11: Unified quest graph runtime (M3-06 SeedQuestRuntimeNode with
-## pure-script fallback), campaign milestones, journal mirror, and hydro-mill
-## contract lifecycle synchronized with Rust quest runtime.
+## pure-script fallback), M4-05B desktop authored quest packs runtime
+## (res://data/quest_packs_v1.json -> 12 packs / 49 quests / 147 endings),
+## campaign milestones, journal mirror, and hydro-mill contract lifecycle
+## synchronized with Rust quest runtime.
+
+const AUTHORED_QUEST_PACKS_PATH: String = "res://data/quest_packs_v1.json"
+const AUTHORED_TICKS_PER_HOUR: int = 3600
+
+# Cached parsed read-only authored quest pack catalog (pure Variant data, 0 nodes/RIDs)
+static var _cached_authored_path: String = ""
+static var _cached_authored_data: Dictionary = {}
+static var _cached_authored_bundle_json: String = ""
 
 # M1-11 canonical state keys
 var _active_quests: Dictionary = {} # quest_id -> Dictionary{stage, accepted_tick}
@@ -15,6 +25,26 @@ var _quest_runtime_node: Node = null
 var _owns_quest_runtime_node: bool = false
 var _applied_ledger_gold: int = 0
 var _applied_ledger_xp: int = 0
+
+# M4-05B Native Rust SeedQuestRuntimeNode for all 49 authored quest-pack quests
+var _authored_pack_runtime_node: Node = null
+var _owns_authored_pack_runtime_node: bool = false
+var _authored_packs_loaded: bool = false
+var _authored_packs_path: String = AUTHORED_QUEST_PACKS_PATH
+var _authored_packs_digest: String = ""
+var _authored_native_digest: String = ""
+var _authored_pack_summary: Dictionary = {}
+var _authored_quests_by_id: Dictionary = {}
+var _authored_rewards_by_id: Dictionary = {}
+var _authored_applied_ledger_gold: int = 0
+var _authored_applied_ledger_xp: int = 0
+var _authored_event_seq: int = 1
+var _authored_unlock_flags: Dictionary = {}
+var _authored_active_hooks: Dictionary = {}
+var _authored_trade_price_deltas: Dictionary = {}
+var _authored_claimed_rewards: Array = []
+var _authored_quest_regions: Dictionary = {}
+var _authored_expired_quests: Dictionary = {}
 
 # Playable world journal & hydro-mill contract mirror (single owner)
 var _mill_contract_settled: bool = false
@@ -49,6 +79,7 @@ func get_state_owner_keys() -> PackedStringArray:
 		"quest.active_quests",
 		"quest.completed_quests",
 		"quest.mill_contract_state",
+		"quest.authored_pack_state",
 	])
 
 
@@ -127,16 +158,7 @@ func _sync_native_quest_rewards(parsed: Dictionary) -> void:
 	parsed["world_gold_credited"] = gold_delta
 	parsed["world_xp_credited"] = xp_delta
 
-	var w: Variant = _world()
-	if w != null:
-		if gold_delta > 0:
-			w._inventory["copper"] = int(w._inventory.get("copper", 0)) + gold_delta
-		if xp_delta > 0 and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("get_rpg_progression"):
-			var rpg: Variant = w._subsystem_hub.call("get_rpg_progression")
-			if rpg != null and is_instance_valid(rpg) and rpg.has_method("award_sub_profession_xp"):
-				rpg.call("award_sub_profession_xp", xp_delta)
-		if gold_delta > 0:
-			w.call("_refresh_hud_panels")
+	_credit_world_gold_and_xp(gold_delta, xp_delta)
 
 	var deltas_v: Variant = parsed.get("deltas", [])
 	if deltas_v is Array:
@@ -156,13 +178,34 @@ func _sync_native_quest_rewards(parsed: Dictionary) -> void:
 						break
 
 
+func _credit_world_gold_and_xp(gold_delta: int, xp_delta: int) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if gold_delta > 0:
+		w._inventory["copper"] = int(w._inventory.get("copper", 0)) + gold_delta
+	if xp_delta > 0 and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("get_rpg_progression"):
+		var rpg: Variant = w._subsystem_hub.call("get_rpg_progression")
+		if rpg != null and is_instance_valid(rpg) and rpg.has_method("award_sub_profession_xp"):
+			rpg.call("award_sub_profession_xp", xp_delta)
+	if gold_delta > 0:
+		w.call("_refresh_hud_panels")
+
+
 func get_reward_ledger_summary() -> Dictionary:
 	return {
 		"ok": true,
 		"has_native_quest_runtime": has_native_quest_runtime(),
-		"applied_world_gold": _applied_ledger_gold,
-		"applied_world_xp": _applied_ledger_xp,
+		"has_authored_quest_packs": has_authored_quest_packs(),
+		"applied_world_gold": _applied_ledger_gold + _authored_applied_ledger_gold,
+		"applied_world_xp": _applied_ledger_xp + _authored_applied_ledger_xp,
+		"default_applied_world_gold": _applied_ledger_gold,
+		"default_applied_world_xp": _applied_ledger_xp,
+		"authored_applied_world_gold": _authored_applied_ledger_gold,
+		"authored_applied_world_xp": _authored_applied_ledger_xp,
+		"authored_claimed_reward_count": _authored_claimed_rewards.size(),
 		"completed_endings": get_completed_endings(),
+		"authored_completed_endings": get_authored_completed_endings(),
 		"active_journal": get_active_journal(),
 	}
 
@@ -194,6 +237,898 @@ func get_completed_endings() -> Dictionary:
 		"endings": Array(_completed_quests),
 		"world_endings": [],
 	}
+
+
+# ------------------------------------------------------------------------------
+# M4-05B Desktop Authored Quest Packs Runtime (12 Packs / 49 Quests / 147 Endings)
+# ------------------------------------------------------------------------------
+
+func has_native_authored_quest_runtime() -> bool:
+	return _authored_pack_runtime_node != null and is_instance_valid(_authored_pack_runtime_node)
+
+
+func has_authored_quest_packs() -> bool:
+	return _authored_packs_loaded and not _authored_quests_by_id.is_empty()
+
+
+func get_authored_quest_runtime_node() -> Node:
+	return _authored_pack_runtime_node
+
+
+func get_authored_quest_pack_summary() -> Dictionary:
+	return {
+		"ok": _authored_packs_loaded,
+		"path": _authored_packs_path,
+		"has_native_runtime": has_native_authored_quest_runtime(),
+		"content_digest_sha256": _authored_packs_digest,
+		"native_digest": _authored_native_digest,
+		"summary": _authored_pack_summary.duplicate(true),
+		"quest_count": _authored_quests_by_id.size(),
+		"reward_count": _authored_rewards_by_id.size(),
+	}
+
+
+func get_all_loaded_quest_counts() -> Dictionary:
+	var default_count: int = _quests.size()
+	if has_native_quest_runtime() and _quest_runtime_node.has_method("capture_state_json"):
+		var snap: Dictionary = _parse_json_reply(_quest_runtime_node.call("capture_state_json"), "capture_state_json")
+		var rt_v: Variant = snap.get("runtime", null)
+		if rt_v is Dictionary:
+			var comp_v: Variant = (rt_v as Dictionary).get("compiled", null)
+			if comp_v is Dictionary and (comp_v as Dictionary).get("quests", null) is Dictionary:
+				default_count = ((comp_v as Dictionary)["quests"] as Dictionary).size()
+	var authored_count: int = _authored_quests_by_id.size()
+	return {
+		"default_quests": default_count,
+		"authored_quests": authored_count,
+		"total_service_quests": default_count + authored_count,
+	}
+
+
+func get_authored_quest_ids() -> PackedStringArray:
+	var keys: Array = _authored_quests_by_id.keys()
+	keys.sort()
+	var out: PackedStringArray = PackedStringArray()
+	for k: Variant in keys:
+		out.append(str(k))
+	return out
+
+
+func get_authored_quest_spec(quest_id: String) -> Dictionary:
+	if not _authored_quests_by_id.has(quest_id):
+		return {}
+	return (_authored_quests_by_id[quest_id] as Dictionary).duplicate(true)
+
+
+func get_authored_reward_spec(reward_id: String) -> Dictionary:
+	if not _authored_rewards_by_id.has(reward_id):
+		return {}
+	return (_authored_rewards_by_id[reward_id] as Dictionary).duplicate(true)
+
+
+func load_authored_quest_packs(json_path: String = AUTHORED_QUEST_PACKS_PATH) -> Dictionary:
+	var target_path: String = json_path if not json_path.strip_edges().is_empty() else AUTHORED_QUEST_PACKS_PATH
+	if _cached_authored_path != target_path or _cached_authored_data.is_empty() or _cached_authored_bundle_json.is_empty():
+		if not FileAccess.file_exists(target_path):
+			return {"ok": false, "reason": "authored_quest_packs_not_found", "path": target_path}
+		var raw_text: String = FileAccess.get_file_as_string(target_path)
+		var parsed_v: Variant = JSON.parse_string(raw_text)
+		if not (parsed_v is Dictionary):
+			return {"ok": false, "reason": "invalid_authored_quest_packs_json", "path": target_path}
+		var parsed_doc: Dictionary = parsed_v as Dictionary
+		if not (parsed_doc.get("quests", null) is Dictionary) or not (parsed_doc.get("compiled_bundle", null) is Dictionary):
+			return {"ok": false, "reason": "missing_quests_or_compiled_bundle", "path": target_path}
+		_cached_authored_path = target_path
+		_cached_authored_data = parsed_doc
+		_cached_authored_bundle_json = JSON.stringify(_coerce_bundle_ints(parsed_doc["compiled_bundle"]))
+
+	_authored_packs_path = target_path
+	_authored_packs_digest = str(_cached_authored_data.get("content_digest_sha256", ""))
+	_authored_pack_summary = (_cached_authored_data.get("summary", {}) as Dictionary).duplicate(true)
+	_authored_quests_by_id = _cached_authored_data.get("quests", {}) as Dictionary
+	_authored_rewards_by_id = _cached_authored_data.get("rewards", {}) as Dictionary
+
+	_reset_authored_mutable_ledger()
+
+	if has_native_authored_quest_runtime() and _authored_pack_runtime_node.has_method("load_compiled_quests"):
+		var raw_load: Variant = _authored_pack_runtime_node.call("load_compiled_quests", _cached_authored_bundle_json)
+		var loaded: Dictionary = _parse_json_reply(raw_load, "authored_load_compiled_quests")
+		if not bool(loaded.get("ok", false)):
+			_authored_packs_loaded = false
+			return {
+				"ok": false,
+				"reason": "native_authored_bundle_load_failed",
+				"error": str(loaded.get("error", "")),
+				"path": target_path,
+			}
+		_authored_native_digest = str(loaded.get("content_digest", ""))
+		_authored_packs_loaded = true
+		return {
+			"ok": true,
+			"path": target_path,
+			"pack_count": int(_authored_pack_summary.get("pack_count", 0)),
+			"quest_count": int(loaded.get("quest_count", _authored_quests_by_id.size())),
+			"ending_count": int(_authored_pack_summary.get("ending_count", 0)),
+			"branch_count": int(_authored_pack_summary.get("total_directed_branches", 0)),
+			"content_digest_sha256": _authored_packs_digest,
+			"native_digest": _authored_native_digest,
+		}
+
+	_authored_packs_loaded = true
+	return {
+		"ok": true,
+		"fallback": true,
+		"path": target_path,
+		"pack_count": int(_authored_pack_summary.get("pack_count", 0)),
+		"quest_count": _authored_quests_by_id.size(),
+		"ending_count": int(_authored_pack_summary.get("ending_count", 0)),
+		"branch_count": int(_authored_pack_summary.get("total_directed_branches", 0)),
+		"content_digest_sha256": _authored_packs_digest,
+	}
+
+
+func reset_authored_quest_runtime() -> Dictionary:
+	return load_authored_quest_packs(_authored_packs_path)
+
+
+func evaluate_authored_trigger(quest_id: String, context: Dictionary = {}) -> Dictionary:
+	if not _authored_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_authored_quest", "quest_id": quest_id, "weight": 0.0}
+	var q: Dictionary = _authored_quests_by_id[quest_id] as Dictionary
+	var trig: Dictionary = q.get("trigger", {}) as Dictionary
+	var alloc: Dictionary = q.get("allocation", {}) as Dictionary
+	var tl_v: Variant = q.get("time_limit", null)
+
+	var region_id: String = str(context.get("region_id", ""))
+	var biome: String = str(context.get("biome", ""))
+	var weather: String = str(context.get("weather", ""))
+	var time_of_day: String = str(context.get("time_of_day", ""))
+	var hidden_luck: float = clampf(float(context.get("hidden_luck", 0.0)), 0.0, 1.0)
+	var recent_behaviors: Array = context.get("recent_behaviors", []) as Array
+	var item_tags: Array = context.get("item_tags", []) as Array
+	var world_state: Dictionary = context.get("world_state", {}) as Dictionary
+
+	if tl_v is Dictionary and str((tl_v as Dictionary).get("deadline_window", "")) == "storm_clears" and weather != "storm":
+		return {"ok": false, "reason": "storm_weather_required", "quest_id": quest_id, "weight": 0.0}
+
+	var req_hook: Variant = q.get("after_hook", null)
+	if req_hook is String and not (req_hook as String).is_empty():
+		if not bool(_authored_active_hooks.get(req_hook as String, false)):
+			return {"ok": false, "reason": "missing_after_hook", "required_hook": req_hook, "quest_id": quest_id, "weight": 0.0}
+
+	var alloc_regions: Array = alloc.get("regions", []) as Array
+	var trig_regions: Array = trig.get("regions", []) as Array
+	if not alloc_regions.is_empty() and not alloc_regions.has(region_id):
+		return {"ok": false, "reason": "region_not_allowed", "quest_id": quest_id, "weight": 0.0}
+	if not trig_regions.is_empty() and not trig_regions.has(region_id):
+		return {"ok": false, "reason": "region_not_allowed", "quest_id": quest_id, "weight": 0.0}
+
+	var trig_biomes: Array = trig.get("biomes", []) as Array
+	if not trig_biomes.is_empty() and not trig_biomes.has(biome):
+		return {"ok": false, "reason": "biome_not_allowed", "quest_id": quest_id, "weight": 0.0}
+
+	var trig_weather: Array = trig.get("weather", []) as Array
+	if not trig_weather.is_empty() and not trig_weather.has(weather):
+		return {"ok": false, "reason": "weather_not_allowed", "quest_id": quest_id, "weight": 0.0}
+
+	var trig_tod: Array = trig.get("time_of_day", []) as Array
+	if not trig_tod.is_empty() and not trig_tod.has(time_of_day):
+		return {"ok": false, "reason": "time_of_day_not_allowed", "quest_id": quest_id, "weight": 0.0}
+
+	var min_luck: float = float(trig.get("min_hidden_luck", 0.0))
+	if hidden_luck < min_luck:
+		return {"ok": false, "reason": "hidden_luck_below_min", "quest_id": quest_id, "weight": 0.0}
+
+	var beh_hooks: Array = trig.get("behavioral_hooks", []) as Array
+	var item_tag_str: String = str(trig.get("item_tag", ""))
+	var w: Variant = _world()
+	for h_raw: Variant in beh_hooks:
+		var h: String = str(h_raw)
+		if h == "carried_item_tag":
+			var has_tag: bool = item_tags.has(item_tag_str)
+			if not has_tag and w != null and not item_tag_str.is_empty():
+				has_tag = int(w._inventory.get(item_tag_str, 0)) > 0
+			if not has_tag:
+				return {"ok": false, "reason": "missing_item_tag", "item_tag": item_tag_str, "quest_id": quest_id, "weight": 0.0}
+		elif not recent_behaviors.has(h):
+			return {"ok": false, "reason": "missing_behavioral_hook", "hook": h, "quest_id": quest_id, "weight": 0.0}
+
+	var preds: Array = trig.get("world_state_predicates", []) as Array
+	for p_raw: Variant in preds:
+		if not (p_raw is Dictionary):
+			continue
+		var p: Dictionary = p_raw as Dictionary
+		var pkey: String = str(p.get("key", ""))
+		var pop: String = str(p.get("op", ""))
+		var pval: float = float(p.get("value", 0.0))
+		if not world_state.has(pkey):
+			return {"ok": false, "reason": "missing_world_state_predicate", "predicate": pkey, "quest_id": quest_id, "weight": 0.0}
+		var actual_val: float = float(world_state.get(pkey, 0.0))
+		var pred_ok: bool = false
+		if pop == "gte":
+			pred_ok = actual_val >= pval
+		elif pop == "lte":
+			pred_ok = actual_val <= pval
+		elif pop == "eq":
+			pred_ok = is_equal_approx(actual_val, pval)
+		if not pred_ok:
+			return {"ok": false, "reason": "world_state_predicate_failed", "predicate": pkey, "quest_id": quest_id, "weight": 0.0}
+
+	var curve: Dictionary = trig.get("luck_weight_curve", {}) as Dictionary
+	var base_w: float = float(curve.get("base", 1.0))
+	var gain_w: float = float(curve.get("gain", 0.0))
+	var exp_w: float = float(curve.get("exponent", 1.0))
+	var weight: float = clampf(base_w + gain_w * pow(hidden_luck, exp_w), 0.0, 1.0)
+	return {"ok": true, "quest_id": quest_id, "weight": weight}
+
+
+func discover_authored_quests(actor_id: int, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs():
+		return {"ok": false, "reason": "authored_quest_packs_not_loaded", "offer_count": 0, "offers": []}
+	if not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "native_authored_quest_runtime_unavailable", "offer_count": 0, "offers": []}
+
+	var tick: int = maxi(0, int(context.get("tick", maxi(0, _last_tick))))
+	var payload: Dictionary = {}
+	var explicit_qid: String = str(context.get("quest_id", "")).strip_edges()
+	if not explicit_qid.is_empty():
+		payload["quest_id"] = explicit_qid
+
+	var ev: Dictionary = {
+		"domain": "quest",
+		"kind": "quest_discover",
+		"tick": tick,
+		"actor_id": actor_id,
+		"entity_key": explicit_qid if not explicit_qid.is_empty() else "authored_world",
+		"payload": payload,
+	}
+	var native_res: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("discover_offers", actor_id, JSON.stringify(ev)),
+		"authored_discover_offers"
+	)
+	if not bool(native_res.get("ok", false)):
+		return native_res
+
+	var eligible: Array = []
+	for raw_offer: Variant in (native_res.get("offers", []) as Array):
+		if not (raw_offer is Dictionary):
+			continue
+		var offer: Dictionary = raw_offer as Dictionary
+		var qid: String = str(offer.get("quest_id", ""))
+		if qid.is_empty() or not _authored_quests_by_id.has(qid):
+			continue
+		var trig_eval: Dictionary = evaluate_authored_trigger(qid, context)
+		if not bool(trig_eval.get("ok", false)):
+			continue
+		var q: Dictionary = _authored_quests_by_id[qid] as Dictionary
+		var enriched: Dictionary = offer.duplicate(true)
+		enriched["pack_id"] = str(q.get("pack_id", ""))
+		enriched["tier"] = str(q.get("tier", ""))
+		enriched["trigger_weight"] = float(trig_eval.get("weight", 1.0))
+		enriched["allowed_regions"] = (q.get("trigger", {}) as Dictionary).get("regions", []).duplicate()
+		eligible.append(enriched)
+
+	return {
+		"ok": true,
+		"actor_id": actor_id,
+		"tick": tick,
+		"offer_count": eligible.size(),
+		"offers": eligible,
+	}
+
+
+func start_authored_quest(actor_id: int, quest_id: String, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs() or not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _authored_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_authored_quest", "quest_id": quest_id}
+
+	var tick: int = maxi(0, int(context.get("tick", maxi(0, _last_tick))))
+	var skip_trigger: bool = bool(context.get("skip_trigger_check", false))
+	if not skip_trigger:
+		var trig_eval: Dictionary = evaluate_authored_trigger(quest_id, context)
+		if not bool(trig_eval.get("ok", false)):
+			return trig_eval
+
+	# Confirm native Rust runtime agrees prerequisites, cooldowns, and unique locks are satisfied.
+	var probe_ctx: Dictionary = context.duplicate(true)
+	probe_ctx["quest_id"] = quest_id
+	probe_ctx["tick"] = tick
+	var probe_ev: Dictionary = {
+		"domain": "quest",
+		"kind": "quest_discover",
+		"tick": tick,
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {"quest_id": quest_id},
+	}
+	var native_probe: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("discover_offers", actor_id, JSON.stringify(probe_ev)),
+		"authored_discover_probe"
+	)
+	if not bool(native_probe.get("ok", false)) or int(native_probe.get("offer_count", 0)) <= 0:
+		var reason: String = "prerequisite_or_cooldown_not_met"
+		if _authored_expired_quests.has(quest_id):
+			reason = "quest_expired"
+		elif _has_authored_completed_ending(quest_id):
+			var q_spec: Dictionary = _authored_quests_by_id[quest_id] as Dictionary
+			var trig: Dictionary = q_spec.get("trigger", {}) as Dictionary
+			if not bool(trig.get("repeatable", false)):
+				reason = "already_completed"
+			else:
+				reason = "cooldown_active"
+		return {"ok": false, "reason": reason, "quest_id": quest_id, "tick": tick}
+
+	var accept_ev: Dictionary = {
+		"seq": _alloc_authored_seq(),
+		"tick": tick,
+		"domain": "quest",
+		"kind": "quest_accept",
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {"quest_id": quest_id},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("dispatch_world_event", JSON.stringify(accept_ev)),
+		"authored_start_quest"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+
+	var q: Dictionary = _authored_quests_by_id[quest_id] as Dictionary
+	var start_region: String = str(context.get("region_id", ""))
+	if start_region.is_empty():
+		var regs: Array = (q.get("trigger", {}) as Dictionary).get("regions", []) as Array
+		start_region = str(regs[0]) if not regs.is_empty() else "unrestricted"
+	_authored_quest_regions[quest_id] = start_region
+
+	var entry: Dictionary = _find_authored_active_entry(quest_id)
+	var stage_id: String = str(entry.get("current_stage", str(q.get("start_stage", ""))))
+	var deadline_tick: Variant = entry.get("deadline_tick", null)
+	_active_quests[quest_id] = {
+		"stage": stage_id,
+		"accepted_tick": tick,
+		"source": "authored_pack",
+	}
+	if _context != null:
+		_context.emit_domain_event(&"quest.authored_started", {
+			"quest_id": quest_id,
+			"stage_id": stage_id,
+			"region_id": start_region,
+		}, tick)
+
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"stage_id": stage_id,
+		"region_id": start_region,
+		"deadline_tick": deadline_tick,
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func get_authored_stage_view(quest_id: String, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs() or not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _authored_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_authored_quest", "quest_id": quest_id}
+
+	var entry: Dictionary = _find_authored_active_entry(quest_id)
+	if entry.is_empty():
+		return {"ok": false, "reason": "quest_not_active", "quest_id": quest_id}
+
+	var stage_id: String = str(entry.get("current_stage", ""))
+	var q: Dictionary = _authored_quests_by_id[quest_id] as Dictionary
+	var stage: Dictionary = _find_authored_stage(q, stage_id)
+	if stage.is_empty():
+		return {"ok": false, "reason": "unknown_stage", "quest_id": quest_id, "stage_id": stage_id}
+
+	var missing: Array[String] = _evaluate_stage_requirements(q, stage, context)
+	if not missing.is_empty():
+		return {
+			"ok": true,
+			"quest_id": quest_id,
+			"stage_id": stage_id,
+			"waiting": true,
+			"missing_requires": missing,
+			"objective_zh": str(stage.get("objective_zh", "")),
+			"deadline_tick": entry.get("deadline_tick", null),
+		}
+
+	if str(stage.get("kind", "")) == "combat":
+		return {
+			"ok": true,
+			"quest_id": quest_id,
+			"stage_id": stage_id,
+			"waiting": false,
+			"is_combat": true,
+			"combat": (stage.get("combat", {}) as Dictionary).duplicate(true),
+			"objective_zh": str(stage.get("objective_zh", "")),
+			"journal_zh": str(stage.get("journal_zh", "")),
+			"deadline_tick": entry.get("deadline_tick", null),
+		}
+
+	var dlg_id: String = str(stage.get("dialogue", ""))
+	var dialogues: Dictionary = q.get("dialogues", {}) as Dictionary
+	var dlg: Dictionary = dialogues.get(dlg_id, {}) as Dictionary
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"stage_id": stage_id,
+		"waiting": false,
+		"is_combat": false,
+		"speaker": str(dlg.get("speaker", "")),
+		"text": str(dlg.get("text", "")),
+		"choices": (dlg.get("choices", []) as Array).duplicate(true),
+		"objective_zh": str(stage.get("objective_zh", "")),
+		"journal_zh": str(stage.get("journal_zh", "")),
+		"clue_flavor_zh": stage.get("clue_flavor_zh", null),
+		"deadline_tick": entry.get("deadline_tick", null),
+	}
+
+
+func choose_authored_branch(actor_id: int, quest_id: String, choice_id: String, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs() or not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _authored_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_authored_quest", "quest_id": quest_id}
+
+	var tick: int = maxi(0, int(context.get("tick", maxi(0, _last_tick))))
+	var q: Dictionary = _authored_quests_by_id[quest_id] as Dictionary
+	var entry: Dictionary = _find_authored_active_entry(quest_id)
+	if entry.is_empty():
+		return {"ok": false, "reason": "quest_not_active", "quest_id": quest_id}
+
+	# Enforce deadline expiry before accepting a choice on or past deadline tick.
+	var deadline_v: Variant = entry.get("deadline_tick", null)
+	if deadline_v != null and tick >= int(deadline_v):
+		var exp_res: Dictionary = advance_authored_tick(actor_id, tick, context)
+		return {
+			"ok": false,
+			"expired": true,
+			"reason": "deadline_expired",
+			"quest_id": quest_id,
+			"tick": tick,
+			"tick_result": exp_res,
+		}
+
+	var view: Dictionary = get_authored_stage_view(quest_id, context)
+	if not bool(view.get("ok", false)):
+		return view
+	if bool(view.get("waiting", false)):
+		return {
+			"ok": false,
+			"waiting": true,
+			"reason": "stage_requirement_not_met",
+			"quest_id": quest_id,
+			"stage_id": str(view.get("stage_id", "")),
+			"missing_requires": view.get("missing_requires", []),
+		}
+	if bool(view.get("is_combat", false)):
+		return {
+			"ok": false,
+			"is_combat": true,
+			"reason": "combat_stage_requires_resolution",
+			"quest_id": quest_id,
+			"stage_id": str(view.get("stage_id", "")),
+		}
+
+	var from_stage: String = str(view.get("stage_id", ""))
+	var chosen: Dictionary = {}
+	for c_raw: Variant in (view.get("choices", []) as Array):
+		if c_raw is Dictionary and str((c_raw as Dictionary).get("id", "")) == choice_id:
+			chosen = c_raw as Dictionary
+			break
+	if chosen.is_empty():
+		return {"ok": false, "reason": "unknown_choice_id", "quest_id": quest_id, "stage_id": from_stage, "choice_id": choice_id}
+
+	var event_kind: String = "quest_choice"
+	var check_evaluated: bool = false
+	var check_passed: bool = true
+	var check_v: Variant = chosen.get("check", null)
+	if check_v is Dictionary:
+		check_evaluated = true
+		check_passed = _evaluate_choice_check(check_v as Dictionary, context)
+		event_kind = "quest_choice_pass" if check_passed else "quest_choice_fail"
+
+	var ev: Dictionary = {
+		"seq": _alloc_authored_seq(),
+		"tick": tick,
+		"domain": "quest",
+		"kind": event_kind,
+		"actor_id": actor_id,
+		"entity_key": choice_id,
+		"payload": {
+			"quest_id": quest_id,
+			"target": choice_id,
+		},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"authored_choose_branch"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+
+	var sync_info: Dictionary = _sync_authored_quest_deltas(parsed, quest_id, tick, context)
+	var expected_to: String = str(chosen.get("to", "")) if check_passed else str(chosen.get("fail_to", ""))
+	var to_stage: String = str(sync_info.get("to_stage", expected_to))
+	if not bool(sync_info.get("completed", false)) and _active_quests.has(quest_id):
+		(_active_quests[quest_id] as Dictionary)["stage"] = to_stage
+
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"choice_id": choice_id,
+		"event_kind": event_kind,
+		"from_stage": from_stage,
+		"to_stage": to_stage,
+		"check_evaluated": check_evaluated,
+		"check_passed": check_passed,
+		"completed": bool(sync_info.get("completed", false)),
+		"ending_id": str(sync_info.get("ending_id", "")),
+		"reward_id": str(sync_info.get("reward_id", "")),
+		"unlock_flag": str(sync_info.get("unlock_flag", "")),
+		"spawn_followup_hook": str(sync_info.get("spawn_followup_hook", "")),
+		"trade_price_delta": float(sync_info.get("trade_price_delta", 0.0)),
+		"world_gold_credited": int(parsed.get("world_gold_credited", 0)),
+		"world_xp_credited": int(parsed.get("world_xp_credited", 0)),
+		"cumulative_gold": int(parsed.get("cumulative_gold", 0)),
+		"cumulative_xp": int(parsed.get("cumulative_xp", 0)),
+		"faction_standings": parsed.get("faction_standings", {}),
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func resolve_authored_combat(actor_id: int, quest_id: String, victory: bool, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs() or not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable", "quest_id": quest_id}
+	if not _authored_quests_by_id.has(quest_id):
+		return {"ok": false, "reason": "unknown_authored_quest", "quest_id": quest_id}
+
+	var tick: int = maxi(0, int(context.get("tick", maxi(0, _last_tick))))
+	var view: Dictionary = get_authored_stage_view(quest_id, context)
+	if not bool(view.get("ok", false)):
+		return view
+	if bool(view.get("waiting", false)):
+		return {"ok": false, "waiting": true, "reason": "stage_requirement_not_met", "quest_id": quest_id}
+	if not bool(view.get("is_combat", false)):
+		return {"ok": false, "reason": "current_stage_is_not_combat", "quest_id": quest_id, "stage_id": str(view.get("stage_id", ""))}
+
+	var combat: Dictionary = view.get("combat", {}) as Dictionary
+	var archetype: String = str(combat.get("archetype", ""))
+	var from_stage: String = str(view.get("stage_id", ""))
+	var event_kind: String = "quest_combat_victory" if victory else "quest_combat_defeat"
+	var ev: Dictionary = {
+		"seq": _alloc_authored_seq(),
+		"tick": tick,
+		"domain": "quest",
+		"kind": event_kind,
+		"actor_id": actor_id,
+		"entity_key": archetype,
+		"payload": {
+			"quest_id": quest_id,
+			"target": archetype,
+		},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"authored_resolve_combat"
+	)
+	if not bool(parsed.get("ok", false)):
+		return parsed
+
+	var sync_info: Dictionary = _sync_authored_quest_deltas(parsed, quest_id, tick, context)
+	var expected_to: String = str(combat.get("victory_to", "")) if victory else str(combat.get("defeat_to", ""))
+	var to_stage: String = str(sync_info.get("to_stage", expected_to))
+	if not bool(sync_info.get("completed", false)) and _active_quests.has(quest_id):
+		(_active_quests[quest_id] as Dictionary)["stage"] = to_stage
+
+	return {
+		"ok": true,
+		"quest_id": quest_id,
+		"from_stage": from_stage,
+		"to_stage": to_stage,
+		"combat_archetype": archetype,
+		"victory": victory,
+		"completed": bool(sync_info.get("completed", false)),
+		"ending_id": str(sync_info.get("ending_id", "")),
+		"reward_id": str(sync_info.get("reward_id", "")),
+		"unlock_flag": str(sync_info.get("unlock_flag", "")),
+		"world_gold_credited": int(parsed.get("world_gold_credited", 0)),
+		"world_xp_credited": int(parsed.get("world_xp_credited", 0)),
+		"faction_standings": parsed.get("faction_standings", {}),
+		"delta_count": int(parsed.get("delta_count", 0)),
+		"deltas": parsed.get("deltas", []),
+	}
+
+
+func advance_authored_tick(actor_id: int, tick: int, context: Dictionary = {}) -> Dictionary:
+	if not has_authored_quest_packs() or not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable"}
+	var safe_tick: int = maxi(0, tick)
+	var ev: Dictionary = {
+		"seq": _alloc_authored_seq(),
+		"tick": safe_tick,
+		"domain": "quest",
+		"kind": "world_tick",
+		"actor_id": actor_id,
+		"entity_key": "clock",
+		"payload": {},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"authored_world_tick"
+	)
+	if bool(parsed.get("ok", false)):
+		_sync_authored_quest_deltas(parsed, "", safe_tick, context)
+	return parsed
+
+
+func replay_authored_completion_event(actor_id: int, quest_id: String, ending_id: String, tick: int = 0) -> Dictionary:
+	if not has_native_authored_quest_runtime():
+		return {"ok": false, "reason": "authored_quest_runtime_unavailable"}
+	var ev: Dictionary = {
+		"seq": _alloc_authored_seq(),
+		"tick": maxi(0, tick),
+		"domain": "quest",
+		"kind": "quest_complete_ending",
+		"actor_id": actor_id,
+		"entity_key": quest_id,
+		"payload": {
+			"quest_id": quest_id,
+			"ending_id": ending_id,
+		},
+	}
+	var parsed: Dictionary = _parse_json_reply(
+		_authored_pack_runtime_node.call("dispatch_world_event", JSON.stringify(ev)),
+		"authored_replay_completion"
+	)
+	if bool(parsed.get("ok", false)):
+		_sync_authored_quest_deltas(parsed, quest_id, maxi(0, tick), {})
+	return parsed
+
+
+func get_authored_active_journal() -> Dictionary:
+	if has_native_authored_quest_runtime() and _authored_pack_runtime_node.has_method("get_active_journal"):
+		return _parse_json_reply(_authored_pack_runtime_node.call("get_active_journal"), "authored_get_active_journal")
+	return {"ok": true, "fallback": true, "entry_count": 0, "entries": []}
+
+
+func get_authored_completed_endings() -> Dictionary:
+	if has_native_authored_quest_runtime() and _authored_pack_runtime_node.has_method("get_completed_endings"):
+		return _parse_json_reply(_authored_pack_runtime_node.call("get_completed_endings"), "authored_get_completed_endings")
+	return {"ok": true, "fallback": true, "ending_count": 0, "world_ending_count": 0, "endings": [], "world_endings": []}
+
+
+func get_authored_aftermath_summary() -> Dictionary:
+	var flags: Array = _authored_unlock_flags.keys()
+	flags.sort()
+	var hooks: Array = _authored_active_hooks.keys()
+	hooks.sort()
+	return {
+		"ok": true,
+		"applied_world_gold": _authored_applied_ledger_gold,
+		"applied_world_xp": _authored_applied_ledger_xp,
+		"unlock_flags": flags,
+		"active_hooks": hooks,
+		"trade_price_deltas": _authored_trade_price_deltas.duplicate(true),
+		"claimed_rewards": _authored_claimed_rewards.duplicate(true),
+		"expired_quests": _authored_expired_quests.duplicate(true),
+		"completed_endings": get_authored_completed_endings(),
+	}
+
+
+func _reset_authored_mutable_ledger() -> void:
+	_authored_applied_ledger_gold = 0
+	_authored_applied_ledger_xp = 0
+	_authored_event_seq = 1
+	_authored_unlock_flags.clear()
+	_authored_active_hooks.clear()
+	_authored_trade_price_deltas.clear()
+	_authored_claimed_rewards.clear()
+	_authored_quest_regions.clear()
+	_authored_expired_quests.clear()
+
+
+func _alloc_authored_seq() -> int:
+	var seq: int = _authored_event_seq
+	_authored_event_seq += 1
+	return seq
+
+
+func _find_authored_active_entry(quest_id: String) -> Dictionary:
+	var journal: Dictionary = get_authored_active_journal()
+	for raw: Variant in (journal.get("entries", []) as Array):
+		if raw is Dictionary and str((raw as Dictionary).get("quest_id", "")) == quest_id:
+			return raw as Dictionary
+	return {}
+
+
+func _has_authored_completed_ending(quest_id: String) -> bool:
+	var endings: Dictionary = get_authored_completed_endings()
+	for raw: Variant in (endings.get("endings", []) as Array):
+		if raw is Dictionary and str((raw as Dictionary).get("quest_id", "")) == quest_id:
+			return true
+	return false
+
+
+func _find_authored_stage(q: Dictionary, stage_id: String) -> Dictionary:
+	for s_raw: Variant in (q.get("stages", []) as Array):
+		if s_raw is Dictionary and str((s_raw as Dictionary).get("id", "")) == stage_id:
+			return s_raw as Dictionary
+	return {}
+
+
+func _find_authored_scene(q: Dictionary, scene_id: String) -> Dictionary:
+	for sc_raw: Variant in (q.get("scenes", []) as Array):
+		if sc_raw is Dictionary and str((sc_raw as Dictionary).get("id", "")) == scene_id:
+			return sc_raw as Dictionary
+	return {}
+
+
+func _evaluate_stage_requirements(q: Dictionary, stage: Dictionary, context: Dictionary) -> Array[String]:
+	var missing: Array[String] = []
+	var world_state: Dictionary = context.get("world_state", {}) as Dictionary
+	var is_private: bool = bool(context.get("private_world", false))
+	var tod: String = str(context.get("time_of_day", ""))
+
+	for req_raw: Variant in (stage.get("requires", []) as Array):
+		var req: String = str(req_raw)
+		if req == "lowTide":
+			if int(world_state.get("lowTide", 0)) != 1:
+				missing.append("lowTide")
+		elif req == "privateWorld":
+			if not is_private:
+				missing.append("privateWorld")
+		elif req == "night":
+			if tod != "night":
+				missing.append("night")
+
+	var scene_id: String = str(stage.get("scene", ""))
+	if not scene_id.is_empty():
+		var sc: Dictionary = _find_authored_scene(q, scene_id)
+		var anchor: String = str(sc.get("anchor", ""))
+		if (anchor == "private_trail" or anchor == "glade") and not is_private and not missing.has("privateWorld"):
+			missing.append("privateWorld")
+
+	return missing
+
+
+func _evaluate_choice_check(check: Dictionary, context: Dictionary) -> bool:
+	var ctype: String = str(check.get("type", ""))
+	var ckey: String = str(check.get("key", ""))
+	var needed: float = float(check.get("value", 0.0))
+	if ctype == "skill":
+		var skills: Dictionary = context.get("skills", {}) as Dictionary
+		if not skills.has(ckey):
+			return false
+		return float(skills.get(ckey, 0.0)) >= needed
+	if ctype == "item":
+		var items: Dictionary = context.get("items", {}) as Dictionary
+		if items.has(ckey):
+			return float(items.get(ckey, 0.0)) >= needed
+		var w: Variant = _world()
+		if w != null and w._inventory.has(ckey):
+			return float(w._inventory.get(ckey, 0.0)) >= needed
+		return false
+	if ctype == "luck":
+		return float(context.get("hidden_luck", 0.0)) >= needed
+	return false
+
+
+func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, tick: int, context: Dictionary) -> Dictionary:
+	var cum_gold: int = maxi(0, int(parsed.get("cumulative_gold", _authored_applied_ledger_gold)))
+	var cum_xp: int = maxi(0, int(parsed.get("cumulative_xp", _authored_applied_ledger_xp)))
+	var gold_delta: int = maxi(0, cum_gold - _authored_applied_ledger_gold)
+	var xp_delta: int = maxi(0, cum_xp - _authored_applied_ledger_xp)
+	_authored_applied_ledger_gold += gold_delta
+	_authored_applied_ledger_xp += xp_delta
+	parsed["world_gold_credited"] = gold_delta
+	parsed["world_xp_credited"] = xp_delta
+
+	_credit_world_gold_and_xp(gold_delta, xp_delta)
+
+	var out: Dictionary = {
+		"to_stage": "",
+		"completed": false,
+		"ending_id": "",
+		"reward_id": "",
+		"unlock_flag": "",
+		"spawn_followup_hook": "",
+		"trade_price_delta": 0.0,
+	}
+	var soc: Variant = _peer(&"world_society")
+	var deltas_v: Variant = parsed.get("deltas", [])
+	if not (deltas_v is Array):
+		return out
+
+	for d_raw: Variant in (deltas_v as Array):
+		if not (d_raw is Dictionary):
+			continue
+		var d: Dictionary = d_raw as Dictionary
+		var dkind: String = str(d.get("kind", "")).to_lower()
+		var qid: String = str(d.get("quest_id", fallback_quest_id))
+
+		if dkind == "stage_advanced" or dkind == "alternate_route_taken":
+			out["to_stage"] = str(d.get("to_stage", ""))
+		elif dkind == "reward_paid":
+			var rcpt_v: Variant = d.get("reward_receipt", null)
+			if rcpt_v is Dictionary:
+				var rcpt: Dictionary = rcpt_v as Dictionary
+				if bool(rcpt.get("newly_paid", false)):
+					out["reward_id"] = str(rcpt.get("reward_id", ""))
+					_authored_claimed_rewards.append({
+						"quest_id": qid,
+						"ending_id": str(rcpt.get("ending_id", "")),
+						"reward_id": str(rcpt.get("reward_id", "")),
+						"gold": int(rcpt.get("gold", 0)),
+						"xp": int(rcpt.get("xp", 0)),
+						"tick": tick,
+					})
+		elif dkind == "completed":
+			var eid: String = str(d.get("ending_id", ""))
+			out["completed"] = true
+			out["ending_id"] = eid
+			if not eid.is_empty():
+				out["to_stage"] = eid
+			if not qid.is_empty():
+				if not _completed_quests.has(qid):
+					_completed_quests.append(qid)
+				_active_quests.erase(qid)
+				if _authored_quests_by_id.has(qid):
+					var q: Dictionary = _authored_quests_by_id[qid] as Dictionary
+					var end_stage: Dictionary = _find_authored_stage(q, eid)
+					if not end_stage.is_empty():
+						if str(out.get("reward_id", "")).is_empty():
+							out["reward_id"] = str(end_stage.get("reward", ""))
+						var aft: Dictionary = end_stage.get("aftermath", {}) as Dictionary
+						var uflag: Variant = aft.get("unlock_flag", null)
+						if uflag is String and not (uflag as String).is_empty():
+							_authored_unlock_flags[uflag as String] = true
+							out["unlock_flag"] = uflag as String
+							if soc != null and soc.has_method("notify_quest_flag_changed"):
+								soc.call("notify_quest_flag_changed", "flag_" + (uflag as String), true)
+						var fhook: Variant = aft.get("spawn_followup_hook", null)
+						if fhook is String and not (fhook as String).is_empty():
+							_authored_active_hooks[fhook as String] = true
+							out["spawn_followup_hook"] = fhook as String
+						var pdelta: float = float(aft.get("trade_price_delta", 0.0))
+						out["trade_price_delta"] = pdelta
+						var reg: String = str(_authored_quest_regions.get(qid, str(context.get("region_id", "unrestricted"))))
+						var cur_p: float = float(_authored_trade_price_deltas.get(reg, 0.0))
+						_authored_trade_price_deltas[reg] = clampf(cur_p + pdelta, -0.25, 0.25)
+		elif dkind == "expired":
+			if not qid.is_empty():
+				_active_quests.erase(qid)
+				if _authored_quests_by_id.has(qid):
+					var q_exp: Dictionary = _authored_quests_by_id[qid] as Dictionary
+					var tl_v: Variant = q_exp.get("time_limit", null)
+					if tl_v is Dictionary:
+						var exp_aft: Dictionary = (tl_v as Dictionary).get("expired_aftermath", {}) as Dictionary
+						var uflag_e: Variant = exp_aft.get("unlock_flag", null)
+						if uflag_e is String and not (uflag_e as String).is_empty():
+							_authored_unlock_flags[uflag_e as String] = true
+							if soc != null and soc.has_method("notify_quest_flag_changed"):
+								soc.call("notify_quest_flag_changed", "flag_" + (uflag_e as String), true)
+						var fhook_e: Variant = exp_aft.get("spawn_followup_hook", null)
+						if fhook_e is String and not (fhook_e as String).is_empty():
+							_authored_active_hooks[fhook_e as String] = true
+						var pdelta_e: float = float(exp_aft.get("price_delta", 0.0))
+						var reg_e: String = str(_authored_quest_regions.get(qid, str(context.get("region_id", "unrestricted"))))
+						var cur_pe: float = float(_authored_trade_price_deltas.get(reg_e, 0.0))
+						_authored_trade_price_deltas[reg_e] = clampf(cur_pe + pdelta_e, -0.25, 0.25)
+						_authored_expired_quests[qid] = {
+							"expired_at_tick": tick,
+							"unlock_flag": str(uflag_e) if uflag_e is String else "",
+							"faction_id": str(exp_aft.get("faction_id", "")),
+							"faction_rep_delta": int(exp_aft.get("faction_rep_delta", 0)),
+							"price_delta": pdelta_e,
+						}
+
+	return out
 
 
 # ------------------------------------------------------------------------------
@@ -360,6 +1295,26 @@ func _parse_json_reply(raw: Variant, method_name: String) -> Dictionary:
 	return {"ok": false, "reason": "invalid_%s_reply" % method_name}
 
 
+func _coerce_bundle_ints(v: Variant) -> Variant:
+	if v is float:
+		var f: float = v as float
+		if is_equal_approx(f, round(f)):
+			return int(round(f))
+		return f
+	if v is Array:
+		var out_arr: Array = []
+		for item: Variant in (v as Array):
+			out_arr.append(_coerce_bundle_ints(item))
+		return out_arr
+	if v is Dictionary:
+		var out_dict: Dictionary = {}
+		var d: Dictionary = v as Dictionary
+		for k: Variant in d.keys():
+			out_dict[k] = _coerce_bundle_ints(d[k])
+		return out_dict
+	return v
+
+
 func _instantiate_native_quest_node(context: WorldContext) -> void:
 	_quest_runtime_node = null
 	_owns_quest_runtime_node = false
@@ -384,6 +1339,26 @@ func _instantiate_native_quest_node(context: WorldContext) -> void:
 		context.quest_runtime_node = _quest_runtime_node
 
 
+func _instantiate_authored_pack_node(context: WorldContext) -> void:
+	_authored_pack_runtime_node = null
+	_owns_authored_pack_runtime_node = false
+	if context.world_root == null or not is_instance_valid(context.world_root):
+		return
+	var target_cls: StringName = &""
+	if ClassDB.class_exists(&"SeedQuestRuntimeNode"):
+		target_cls = &"SeedQuestRuntimeNode"
+	elif ClassDB.class_exists(&"QuestRuntimeNode"):
+		target_cls = &"QuestRuntimeNode"
+	if target_cls == &"":
+		return
+	var raw_node: Variant = ClassDB.instantiate(target_cls)
+	if raw_node is Node:
+		_authored_pack_runtime_node = raw_node as Node
+		_authored_pack_runtime_node.name = "SeedAuthoredQuestRuntimeNode"
+		attach_owned_node(_authored_pack_runtime_node, context.world_root)
+		_owns_authored_pack_runtime_node = true
+
+
 # ------------------------------------------------------------------------------
 # Unified Service Lifecycle
 # ------------------------------------------------------------------------------
@@ -395,7 +1370,20 @@ func _on_configure(context: WorldContext) -> Error:
 	_mill_contract_settled = false
 	_applied_ledger_gold = 0
 	_applied_ledger_xp = 0
+	_authored_packs_loaded = false
+	_authored_packs_path = AUTHORED_QUEST_PACKS_PATH
+	_authored_packs_digest = ""
+	_authored_native_digest = ""
+	_authored_pack_summary = {}
+	_authored_quests_by_id = {}
+	_authored_rewards_by_id = {}
+	_reset_authored_mutable_ledger()
 	_instantiate_native_quest_node(context)
+	_instantiate_authored_pack_node(context)
+	if FileAccess.file_exists(AUTHORED_QUEST_PACKS_PATH):
+		var load_res: Dictionary = load_authored_quest_packs(AUTHORED_QUEST_PACKS_PATH)
+		if not bool(load_res.get("ok", false)):
+			push_error("WorldQuestService failed to load authored quest packs: %s" % str(load_res))
 	return OK
 
 
@@ -406,9 +1394,20 @@ func _on_capture_state() -> Dictionary:
 		"mill_contract_state": _mill_contract_state.duplicate(true),
 		"applied_ledger_gold": _applied_ledger_gold,
 		"applied_ledger_xp": _applied_ledger_xp,
+		"authored_applied_ledger_gold": _authored_applied_ledger_gold,
+		"authored_applied_ledger_xp": _authored_applied_ledger_xp,
+		"authored_event_seq": _authored_event_seq,
+		"authored_unlock_flags": _authored_unlock_flags.duplicate(true),
+		"authored_active_hooks": _authored_active_hooks.duplicate(true),
+		"authored_trade_price_deltas": _authored_trade_price_deltas.duplicate(true),
+		"authored_claimed_rewards": _authored_claimed_rewards.duplicate(true),
+		"authored_quest_regions": _authored_quest_regions.duplicate(true),
+		"authored_expired_quests": _authored_expired_quests.duplicate(true),
 	}
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("capture_state_json"):
 		out["native_quest_state_json"] = str(_quest_runtime_node.call("capture_state_json"))
+	if has_native_authored_quest_runtime() and _authored_packs_loaded and _authored_pack_runtime_node.has_method("capture_state_json"):
+		out["authored_quest_state_json"] = str(_authored_pack_runtime_node.call("capture_state_json"))
 	return out
 
 
@@ -421,11 +1420,28 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_mill_contract_settled = bool(_mill_contract_state.get("settled", false))
 	_applied_ledger_gold = maxi(0, int(data.get("applied_ledger_gold", 0)))
 	_applied_ledger_xp = maxi(0, int(data.get("applied_ledger_xp", 0)))
+	_authored_applied_ledger_gold = maxi(0, int(data.get("authored_applied_ledger_gold", 0)))
+	_authored_applied_ledger_xp = maxi(0, int(data.get("authored_applied_ledger_xp", 0)))
+	_authored_event_seq = maxi(1, int(data.get("authored_event_seq", 1)))
+	_authored_unlock_flags = (data.get("authored_unlock_flags", {}) as Dictionary).duplicate(true)
+	_authored_active_hooks = (data.get("authored_active_hooks", {}) as Dictionary).duplicate(true)
+	_authored_trade_price_deltas = (data.get("authored_trade_price_deltas", {}) as Dictionary).duplicate(true)
+	_authored_claimed_rewards = (data.get("authored_claimed_rewards", []) as Array).duplicate(true)
+	_authored_quest_regions = (data.get("authored_quest_regions", {}) as Dictionary).duplicate(true)
+	_authored_expired_quests = (data.get("authored_expired_quests", {}) as Dictionary).duplicate(true)
+
 	var native_json: String = str(data.get("native_quest_state_json", ""))
 	if not native_json.is_empty() and has_native_quest_runtime() and _quest_runtime_node.has_method("restore_state_json"):
 		var rres: Dictionary = _parse_json_reply(_quest_runtime_node.call("restore_state_json", native_json), "restore_state_json")
 		if not bool(rres.get("ok", false)):
 			return ERR_INVALID_DATA
+
+	var authored_json: String = str(data.get("authored_quest_state_json", ""))
+	if not authored_json.is_empty() and has_native_authored_quest_runtime() and _authored_pack_runtime_node.has_method("restore_state_json"):
+		var ares: Dictionary = _parse_json_reply(_authored_pack_runtime_node.call("restore_state_json", authored_json), "authored_restore_state_json")
+		if not bool(ares.get("ok", false)):
+			return ERR_INVALID_DATA
+
 	for i: int in range(_quests.size()):
 		var qid: String = str(_quests[i].get("id", ""))
 		_quests[i]["completed"] = _completed_quests.has(qid)
@@ -437,3 +1453,6 @@ func _on_shutdown() -> void:
 		_context.quest_runtime_node = null
 	_quest_runtime_node = null
 	_owns_quest_runtime_node = false
+	_authored_pack_runtime_node = null
+	_owns_authored_pack_runtime_node = false
+	_authored_packs_loaded = false

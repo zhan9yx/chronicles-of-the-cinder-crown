@@ -17,6 +17,9 @@ const settlements = 'rust/seed_core/src/settlements/';
 const landforms = 'rust/seed_core/src/world_gen/landforms/';
 const landformFile = 'data/worldgen/landforms/catalog.v1.json';
 const questDir = 'src/content/quest_packs/';
+const questPacksExportFile = 'godot/data/quest_packs_v1.json';
+const questPacksExporter = 'scripts/export/export-quest-packs.mjs';
+const questPacksDesktopE2e = 'godot/tests/v5_gameplay/headless_m4_05b_authored_quest_packs_e2e.gd';
 const worldRefsFile = 'src/content/world_registry/40_local/quests.json';
 const questTypes = 'rust/seed_core/src/quest.rs';
 const questGraph = 'rust/seed_core/src/quest_graph.rs';
@@ -189,7 +192,7 @@ function readPackQuest(quest, sourceFile, pack) {
       afterHook: series?.afterHook ?? trigger.afterHook ?? null,
       ...(series ? { series: series.seriesId, chapter: series.chapterIndex, minDelayHours: series.minDelayHours ?? 0 } : {}),
       trigger, ...(time ? { timeLimit: time } : {}),
-      endingEvidence: 'js_binder',
+      endingEvidence: 'desktop_e2e_and_js_binder',
     },
     start: quest.start, stages, authored: quest,
   };
@@ -454,13 +457,40 @@ async function readStory() {
   const native = readRustQuests(questGraph, full, true);
   const campaignQuests = readRustQuests(campaign, director, false);
   const godotQuestData = fs.readdirSync(path.join(root, 'godot/data'), { recursive: true })
-    .filter(file => /^(quest|storyline|campaign).*\.json$/i.test(path.basename(file)));
-  assert.equal(godotQuestData.length, 0, 'Unaccounted Godot quest export: ' + godotQuestData.join(', '));
+    .map(file => path.posix.join('godot/data', file.replaceAll('\\', '/')))
+    .filter(file => /^(quest|storyline|campaign).*\.json$/i.test(path.basename(file)))
+    .sort();
+  sameIds(godotQuestData, [questPacksExportFile], 'Godot quest exports vs. accounted desktop quest pack export');
 
-  // The desktop starter list mirrors the Rust identities in WorldQuestService (migrated from seed_world_main.gd in M4-01).
+  const desktopPackExport = json(questPacksExportFile);
+  assert.equal(desktopPackExport.schema_version, 1, 'unsupported desktop quest_packs_v1 schema');
+  sameIds(files, desktopPackExport.pack_files, 'desktop quest export pack files vs. live packs');
+  sameIds(authored.map(({ row }) => row.id), Object.keys(desktopPackExport.quests), 'desktop quest export IDs vs. live authored quests');
+  sameIds(authored.map(({ row }) => row.id), desktopPackExport.compiled_bundle.topology.quests.map(q => q.id),
+    'desktop Rust UnifiedQuestBundle IDs vs. live authored quests');
+  assert.equal(desktopPackExport.summary.pack_count, packs.length, 'stale desktop quest export pack_count');
+  assert.equal(desktopPackExport.summary.quest_count, authored.length, 'stale desktop quest export quest_count');
+  assert.equal(desktopPackExport.summary.ending_count,
+    authored.flatMap(({ row }) => row.branchesAndEndings.filter(e => e.type === 'ending')).length,
+    'stale desktop quest export ending_count');
+  assert.match(desktopPackExport.content_digest_sha256, /^[a-f0-9]{64}$/, 'invalid desktop quest export digest');
+  for (const { row } of authored) {
+    const expQuest = desktopPackExport.quests[row.id];
+    assert(expQuest, `${row.id}: missing from desktop quest export`);
+    sameIds(expQuest.endings.map(e => e.id),
+      row.branchesAndEndings.filter(e => e.type === 'ending').map(e => e.id),
+      `${row.id}: desktop quest export endings vs. live authored endings`);
+    sameIds(expQuest.rewards, row.rewards, `${row.id}: desktop quest export rewards vs. live authored rewards`);
+  }
+
+  // The desktop starter list mirrors the Rust identities in WorldQuestService (migrated from seed_world_main.gd in M4-01),
+  // and WorldQuestService loads res://data/quest_packs_v1.json for all 49 authored quest-pack quests (M4-05B).
   const legacy = 'godot/scripts/world_services/world_quest_service.gd';
-  sameIds(find(bodyAfter(read(legacy), /var _quests: Array\[Dictionary\] = \[/), /"id":\s*"([^"]+)"/g),
+  const legacySource = read(legacy);
+  sameIds(find(bodyAfter(legacySource, /var _quests: Array\[Dictionary\] = \[/), /"id":\s*"([^"]+)"/g),
     native.filter(({ row }) => row.kind === 'starter_guide').map(({ row }) => row.id), 'desktop starter IDs');
+  assert(legacySource.includes('res://data/quest_packs_v1.json') && legacySource.includes('load_authored_quest_packs'),
+    'WorldQuestService must consume res://data/quest_packs_v1.json');
 
   const society = 'godot/scripts/seed_society_dialogue_director.gd';
   const ecology = 'godot/scripts/seed_npc_ecology_runtime.gd';
@@ -520,11 +550,13 @@ async function readStory() {
   return {
     inventory: {
       ...evidence('scripts/export/export-quests.mjs', testRef),
-      sourceRefs: [fixture, worldRefsFile, legacy, ecology, questTypes, 'src/domain/quests/seed/SeedRewards.js',
+      sourceRefs: [fixture, questPacksExporter, questPacksExportFile, worldRefsFile, legacy, ecology, questTypes,
+        'src/domain/quests/seed/SeedRewards.js',
         'rust/seed_gdext/src/quest_runtime_node.rs',
         'godot/scripts/journal.gd'],
       testRefs: [
         'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd',
+        questPacksDesktopE2e,
         'tests/v5_gameplay/desktop-gameplay-e2e.test.js',
       ],
       packs,
@@ -810,11 +842,6 @@ export async function buildLiveInventory() {
   const { catalog, inventory: catalogAndWardrobeAccounting } = readCatalog();
   const economyAndProgression = readEconomy(catalog, questsAndStorylines.quests);
   const openGaps = [
-    {
-      area: 'desktop_quest_playthrough',
-      detail: 'Desktop E2E receipts cover all 13 full-world default quests (including all three main finales) and all 4 Deepwell campaign quests. The 49 authored quest-pack quests still lack desktop export consumption and per-branch desktop receipts.',
-      ...evidence(questGraph, 'godot/tests/v5_gameplay/headless_m4_05_desktop_gameplay_e2e.gd'),
-    },
     {
       area: 'legacy_quest_offers',
       detail: 'Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.',
