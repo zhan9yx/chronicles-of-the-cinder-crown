@@ -1,5 +1,6 @@
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_echo_resonance_seal_pillar';
 
@@ -165,27 +166,93 @@ function shiftHandleY(handle, shiftY) {
   return handle;
 }
 
-function buildEchoLamp(g, cx, cy, cz, color) {
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 1, cz + 2, PALETTE.bronzeBright, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 5, cz + 2, PALETTE.bronzeBright, 'metal');
-  for (const dx of [-2, 2]) {
-    for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 4, cz + dz, PALETTE.basaltDark, 'metal');
+const P_BASALT_DARK_XY = paint('ashlar', PALETTE.basaltDark, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: true });
+const P_BASALT_DARK_ZY = paint('ashlar', PALETTE.basaltDark, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.045, mortar: true });
+const P_BASALT_DARK_XZ = paint('ashlar', PALETTE.basaltDark, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_BASALT_MID_XY = paint('ashlar', PALETTE.basaltMid, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: true });
+const P_BASALT_MID_ZY = paint('ashlar', PALETTE.basaltMid, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.045, mortar: true });
+const P_BASALT_MID_XZ = paint('ashlar', PALETTE.basaltMid, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_BASALT_LIGHT_XY = paint('ashlar', PALETTE.basaltLight, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.04, mortar: true });
+const P_BASALT_LIGHT_ZY = paint('ashlar', PALETTE.basaltLight, { plane: 'zy', courseH: 6, blockD: 12, variance: 0.04, mortar: true });
+const P_BASALT_LIGHT_XZ = paint('ashlar', PALETTE.basaltLight, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_SLATE_PALE_XY = paint('ashlar', PALETTE.slatePale, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.035, mortar: true });
+const P_SLATE_PALE_ZY = paint('ashlar', PALETTE.slatePale, { plane: 'zy', courseH: 6, blockD: 12, variance: 0.035, mortar: true });
+const P_SLATE_PALE_XZ = paint('ashlar', PALETTE.slatePale, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.035, mortar: true });
+const P_SLATE_IVORY_XY = paint('ashlar', PALETTE.slateIvory, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.03, mortar: false });
+const P_SLATE_IVORY_ZY = paint('ashlar', PALETTE.slateIvory, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.03, mortar: false });
+const P_SLATE_IVORY_XZ = paint('ashlar', PALETTE.slateIvory, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.03, mortar: false });
+const P_INDIGO_DARK_XZ = paint('tile', PALETTE.indigoSlateDark, { plane: 'xz', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_INDIGO_DARK_XY = paint('tile', PALETTE.indigoSlateDark, { plane: 'xy', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_INDIGO_MID_XZ = paint('tile', PALETTE.indigoSlateMid, { plane: 'xz', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_INDIGO_MID_XY = paint('tile', PALETTE.indigoSlateMid, { plane: 'xy', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_RUNE_TEAL = paint('glaze', PALETTE.runeTeal, { variance: 0.04 });
+const P_BRONZE_DARK = paint('metal', PALETTE.bronzeDark, { variance: 0.04 });
+const P_BRONZE_BRIGHT = paint('metal', PALETTE.bronzeBright, { variance: 0.04 });
+const P_IRON_DARK = paint('metal', PALETTE.basaltDark, { variance: 0.035 });
+
+const BRUSH_BASALT_DARK = { xy: P_BASALT_DARK_XY, zy: P_BASALT_DARK_ZY, xz: P_BASALT_DARK_XZ };
+const BRUSH_BASALT_MID = { xy: P_BASALT_MID_XY, zy: P_BASALT_MID_ZY, xz: P_BASALT_MID_XZ };
+const BRUSH_BASALT_LIGHT = { xy: P_BASALT_LIGHT_XY, zy: P_BASALT_LIGHT_ZY, xz: P_BASALT_LIGHT_XZ };
+const BRUSH_SLATE_PALE = { xy: P_SLATE_PALE_XY, zy: P_SLATE_PALE_ZY, xz: P_SLATE_PALE_XZ };
+const BRUSH_SLATE_IVORY = { xy: P_SLATE_IVORY_XY, zy: P_SLATE_IVORY_ZY, xz: P_SLATE_IVORY_XZ };
+const BRUSH_INDIGO_DARK = { xy: P_INDIGO_DARK_XY, zy: P_INDIGO_DARK_XY, xz: P_INDIGO_DARK_XZ };
+const BRUSH_INDIGO_MID = { xy: P_INDIGO_MID_XY, zy: P_INDIGO_MID_XY, xz: P_INDIGO_MID_XZ };
+
+function semanticWallFrame(g, face, plane, defaultMat = 'ashlar') {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => raw(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function paintBox(g, x0, y0, z0, x1, y1, z1, brush, mat = 'ashlar', weatherDais = false) {
+  const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
+  const bx = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
+  const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
+  const by = Math.min(g.dimY - 1, Math.floor(Math.max(y0, y1)));
+  const az = Math.max(0, Math.floor(Math.min(z0, z1)));
+  const bz = Math.min(g.dimZ - 1, Math.floor(Math.max(z0, z1)));
+  const resolvedMat = mat || 'ashlar';
+  for (let y = ay; y <= by; y += 1) {
+    const isTopBot = y === ay || y === by;
+    for (let z = az; z <= bz; z += 1) {
+      const isZFace = z === az || z === bz;
+      for (let x = ax; x <= bx; x += 1) {
+        const isXFace = x === ax || x === bx;
+        const fn = (isTopBot && !isXFace && !isZFace)
+          ? brush.xz
+          : (isXFace && !isZFace)
+            ? brush.zy
+            : brush.xy;
+        let col = fn(x, y, z);
+        if (weatherDais && y <= FLOOR_Y + 4) {
+          col = shadeColorHex(col, 0.86, -0.01);
+        }
+        g.set(x, y, z, col, resolvedMat);
+      }
     }
   }
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, color, 'emissive_lamp');
+}
+
+function buildEchoLamp(g, cx, cy, cz, color) {
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 1, cz + 2, P_BRONZE_BRIGHT, 'brass');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 5, cz + 2, P_BRONZE_BRIGHT, 'brass');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 4, cz + dz, P_IRON_DARK, 'iron');
+    }
+  }
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, color, 'emissive_rune');
 }
 
 function carveEchoWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
-  g.clear(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.slateIvory);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.basaltLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.runeTeal);
-  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.bronzeBright, 'metal');
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.runeTeal);
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.runeTeal);
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.bronzeBright, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.bronzeBright, 'metal');
+  g.clearBox(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
+  paintBox(g, wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, BRUSH_SLATE_IVORY, 'ashlar');
+  paintBox(g, wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, BRUSH_BASALT_LIGHT, 'ashlar');
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, P_RUNE_TEAL, 'glaze');
+  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, P_BRONZE_BRIGHT, 'brass');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, P_RUNE_TEAL, 'glaze');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, P_RUNE_TEAL, 'glaze');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, P_BRONZE_BRIGHT, 'brass');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, P_BRONZE_BRIGHT, 'brass');
 
   paneRecords.push({
     x: wx,
@@ -199,15 +266,15 @@ function carveEchoWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 }
 
 function carveEchoWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
-  g.clear(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.slateIvory);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.basaltLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.runeTeal);
-  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.bronzeBright, 'metal');
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.runeTeal);
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.runeTeal);
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.bronzeBright, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.bronzeBright, 'metal');
+  g.clearBox(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
+  paintBox(g, wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, BRUSH_SLATE_IVORY, 'ashlar');
+  paintBox(g, wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, BRUSH_BASALT_LIGHT, 'ashlar');
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, P_RUNE_TEAL, 'glaze');
+  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, P_BRONZE_BRIGHT, 'brass');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, P_RUNE_TEAL, 'glaze');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, P_RUNE_TEAL, 'glaze');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, P_BRONZE_BRIGHT, 'brass');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, P_BRONZE_BRIGHT, 'brass');
 
   paneRecords.push({
     x: wx,
@@ -227,52 +294,52 @@ export function build(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Multi-Tier Stepped Acoustic Stone Dais & Cardinal Approach Stairs (gy = 0)
-  g.box(A - 10, 0, C - 10, B + 10, GRADE, D_WALL + 10, PALETTE.basaltDark);
-  g.box(A - 8, GRADE + 1, C - 8, B + 8, FLOOR_Y - 4, D_WALL + 8, PALETTE.basaltMid);
-  g.box(A - 6, FLOOR_Y - 3, C - 6, B + 6, FLOOR_Y - 1, D_WALL + 6, PALETTE.slatePale);
-  g.box(A - 7, FLOOR_Y - 1, C - 7, B + 7, FLOOR_Y, D_WALL + 7, PALETTE.slateIvory);
+  paintBox(g, A - 10, 0, C - 10, B + 10, GRADE, D_WALL + 10, BRUSH_BASALT_DARK, 'stone');
+  paintBox(g, A - 8, GRADE + 1, C - 8, B + 8, FLOOR_Y - 4, D_WALL + 8, BRUSH_BASALT_MID, 'ashlar');
+  paintBox(g, A - 6, FLOOR_Y - 3, C - 6, B + 6, FLOOR_Y - 1, D_WALL + 6, BRUSH_SLATE_PALE, 'ashlar');
+  paintBox(g, A - 7, FLOOR_Y - 1, C - 7, B + 7, FLOOR_Y, D_WALL + 7, BRUSH_SLATE_IVORY, 'ashlar');
 
   // Cardinal stepped stone stairs grounded to gy = 0 on front & rear
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 4;
     const szF0 = D_WALL + 8 + s * 2;
     const szR1 = C - 8 - s * 2;
-    const col = s % 2 === 0 ? PALETTE.slatePale : PALETTE.slateIvory;
-    g.box(MID_X - 18, 0, szF0, MID_X + 18, Math.max(2, syTop), szF0 + 2, col);
-    g.box(MID_X - 18, 0, szR1 - 2, MID_X + 18, Math.max(2, syTop), szR1, col);
+    const brush = s % 2 === 0 ? BRUSH_SLATE_PALE : BRUSH_SLATE_IVORY;
+    paintBox(g, MID_X - 18, 0, szF0, MID_X + 18, Math.max(2, syTop), szF0 + 2, brush, 'ashlar');
+    paintBox(g, MID_X - 18, 0, szR1 - 2, MID_X + 18, Math.max(2, syTop), szR1, brush, 'ashlar');
   }
   // Resonance boundary stele pedestals flanking front & rear stairs (grounded to gy = 0)
   for (const side of [-1, 1]) {
     for (const sz of [D_WALL + 12, C - 12]) {
       const sx = MID_X + side * 21;
-      g.box(sx - 3, 0, sz - 3, sx + 3, FLOOR_Y + 10, sz + 3, PALETTE.basaltDark);
-      g.box(sx - 2, FLOOR_Y + 10, sz - 2, sx + 2, FLOOR_Y + 18, sz + 2, PALETTE.basaltLight);
-      g.box(sx - 1, FLOOR_Y + 12, sz - 1, sx + 1, FLOOR_Y + 16, sz + 1, PALETTE.lampEchoCyan, 'emissive_lamp');
-      g.box(sx - 3, FLOOR_Y + 18, sz - 3, sx + 3, FLOOR_Y + 20, sz + 3, PALETTE.bronzeBright, 'metal');
+      paintBox(g, sx - 3, 0, sz - 3, sx + 3, FLOOR_Y + 10, sz + 3, BRUSH_BASALT_DARK, 'stone');
+      paintBox(g, sx - 2, FLOOR_Y + 10, sz - 2, sx + 2, FLOOR_Y + 18, sz + 2, BRUSH_BASALT_LIGHT, 'ashlar');
+      g.box(sx - 1, FLOOR_Y + 12, sz - 1, sx + 1, FLOOR_Y + 16, sz + 1, PALETTE.lampEchoCyan, 'emissive_rune');
+      g.box(sx - 3, FLOOR_Y + 18, sz - 3, sx + 3, FLOOR_Y + 20, sz + 3, P_BRONZE_BRIGHT, 'brass');
     }
   }
 
   // 2. Central Openwork Basalt & Bronze-Ring Echo Resonance Seal Pillar (gy = 0..162)
   // Grounded octagonal basalt pedestal
-  g.box(MID_X - 16, 0, MID_Z - 16, MID_X + 16, FLOOR_Y + 4, MID_Z + 16, PALETTE.basaltDark);
-  g.box(MID_X - 13, FLOOR_Y + 4, MID_Z - 13, MID_X + 13, FLOOR_Y + 8, MID_Z + 13, PALETTE.basaltLight);
-  g.box(MID_X - 14, FLOOR_Y + 7, MID_Z - 14, MID_X + 14, FLOOR_Y + 8, MID_Z + 14, PALETTE.bronzeBright, 'metal');
+  paintBox(g, MID_X - 16, 0, MID_Z - 16, MID_X + 16, FLOOR_Y + 4, MID_Z + 16, BRUSH_BASALT_DARK, 'stone');
+  paintBox(g, MID_X - 13, FLOOR_Y + 4, MID_Z - 13, MID_X + 13, FLOOR_Y + 8, MID_Z + 13, BRUSH_BASALT_LIGHT, 'ashlar');
+  g.box(MID_X - 14, FLOOR_Y + 7, MID_Z - 14, MID_X + 14, FLOOR_Y + 8, MID_Z + 14, P_BRONZE_BRIGHT, 'brass');
 
   // Towering openwork basalt seal pillar (4 corner basalt ribs enclosing glowing rune core)
   const PILLAR_TOP = PLATE + 66; // 160
   for (const dx of [-8, 8]) {
     for (const dz of [-8, 8]) {
-      g.box(MID_X + dx - 2, FLOOR_Y + 8, MID_Z + dz - 2, MID_X + dx + 2, PILLAR_TOP, MID_Z + dz + 2, PALETTE.basaltDark);
-      g.box(MID_X + dx - 1, FLOOR_Y + 10, MID_Z + dz - 1, MID_X + dx + 1, PILLAR_TOP - 2, MID_Z + dz + 1, PALETTE.slatePale);
+      paintBox(g, MID_X + dx - 2, FLOOR_Y + 8, MID_Z + dz - 2, MID_X + dx + 2, PILLAR_TOP, MID_Z + dz + 2, BRUSH_BASALT_DARK, 'stone');
+      paintBox(g, MID_X + dx - 1, FLOOR_Y + 10, MID_Z + dz - 1, MID_X + dx + 1, PILLAR_TOP - 2, MID_Z + dz + 1, BRUSH_SLATE_PALE, 'ashlar');
     }
   }
   // Recessed glowing cyan-violet resonance rune core spine inside the openwork pillar
   for (let ry = FLOOR_Y + 12; ry <= PILLAR_TOP - 8; ry += 10) {
     const rCol = (ry / 10) % 2 === 0 ? PALETTE.lampEchoCyan : PALETTE.lampEchoViolet;
-    g.box(MID_X - 3, ry, MID_Z - 3, MID_X + 3, ry + 5, MID_Z + 3, rCol, 'emissive_lamp');
+    g.box(MID_X - 3, ry, MID_Z - 3, MID_X + 3, ry + 5, MID_Z + 3, rCol, 'emissive_rune');
     // Transverse basalt baffle collar
-    g.box(MID_X - 9, ry + 6, MID_Z - 9, MID_X + 9, ry + 8, MID_Z + 9, PALETTE.basaltMid);
-    g.clear(MID_X - 5, ry + 6, MID_Z - 5, MID_X + 5, ry + 8, MID_Z + 5);
+    paintBox(g, MID_X - 9, ry + 6, MID_Z - 9, MID_X + 9, ry + 8, MID_Z + 9, BRUSH_BASALT_MID, 'ashlar');
+    g.clearBox(MID_X - 5, ry + 6, MID_Z - 5, MID_X + 5, ry + 8, MID_Z + 5);
   }
   // 3 Cantilevered Concentric Bronze Acoustic Resonance Rings around the pillar
   for (const [ringY, rHalf] of [
@@ -280,8 +347,8 @@ export function build(id = entryId, ctx = {}) {
     [FLOOR_Y + 42, 14],
     [FLOOR_Y + 62, 13],
   ]) {
-    g.box(MID_X - rHalf, ringY, MID_Z - rHalf, MID_X + rHalf, ringY + 2, MID_Z + rHalf, PALETTE.bronzeBright, 'metal');
-    g.clear(MID_X - rHalf + 3, ringY, MID_Z - rHalf + 3, MID_X + rHalf - 3, ringY + 2, MID_Z + rHalf - 3);
+    g.box(MID_X - rHalf, ringY, MID_Z - rHalf, MID_X + rHalf, ringY + 2, MID_Z + rHalf, P_BRONZE_BRIGHT, 'brass');
+    g.clearBox(MID_X - rHalf + 3, ringY, MID_Z - rHalf + 3, MID_X + rHalf - 3, ringY + 2, MID_Z + rHalf - 3);
   }
   // 4 Static Suspended Bronze Tuning Forks mounted on cardinal faces of the pillar
   for (const [fx, fz] of [
@@ -290,41 +357,48 @@ export function build(id = entryId, ctx = {}) {
     [MID_X - 14, MID_Z],
     [MID_X + 14, MID_Z],
   ]) {
-    g.box(fx - 1, FLOOR_Y + 30, fz - 1, fx + 1, FLOOR_Y + 34, fz + 1, PALETTE.bronzeDark, 'metal');
-    g.box(fx - 2, FLOOR_Y + 34, fz - 2, fx - 1, FLOOR_Y + 42, fz - 1, PALETTE.bronzeBright, 'metal');
-    g.box(fx + 1, FLOOR_Y + 34, fz + 1, fx + 2, FLOOR_Y + 42, fz + 2, PALETTE.bronzeBright, 'metal');
+    g.box(fx - 1, FLOOR_Y + 30, fz - 1, fx + 1, FLOOR_Y + 34, fz + 1, P_BRONZE_DARK, 'brass');
+    g.box(fx - 2, FLOOR_Y + 34, fz - 2, fx - 1, FLOOR_Y + 42, fz - 1, P_BRONZE_BRIGHT, 'brass');
+    g.box(fx + 1, FLOOR_Y + 34, fz + 1, fx + 2, FLOOR_Y + 42, fz + 2, P_BRONZE_BRIGHT, 'brass');
   }
 
   // 3. Four-Face Fluted Acoustic Reflector Walls & Stepped Arched Colonnade (FLOOR_Y..PLATE)
-  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.basaltMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.basaltMid);
-  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.basaltMid);
-  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.basaltMid);
+  paintBox(g, A, FLOOR_Y, C, B, PLATE, C + 3, BRUSH_BASALT_MID, 'ashlar', true);
+  paintBox(g, A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, BRUSH_BASALT_MID, 'ashlar', true);
+  paintBox(g, A, FLOOR_Y, C, A + 3, PLATE, D_WALL, BRUSH_BASALT_MID, 'ashlar', true);
+  paintBox(g, B - 3, FLOOR_Y, C, B, PLATE, D_WALL, BRUSH_BASALT_MID, 'ashlar', true);
 
   // Horizontal acoustic frieze, bronze resonance band & pale-slate cornice around all 4 faces
-  for (const [bandY, bandCol, mat] of [
-    [FLOOR_Y + 12, PALETTE.slatePale, undefined],
-    [MID_Y, PALETTE.bronzeBright, 'metal'],
-    [PLATE - 3, PALETTE.slateIvory, undefined],
+  for (const [bandY, bandBrush, mat] of [
+    [FLOOR_Y + 12, BRUSH_SLATE_PALE, 'ashlar'],
+    [MID_Y, null, 'brass'],
+    [PLATE - 3, BRUSH_SLATE_IVORY, 'ashlar'],
   ]) {
-    g.box(A - 3, bandY, C - 3, B + 3, bandY + 2, C + 1, bandCol, mat);
-    g.box(A - 3, bandY, D_WALL - 1, B + 3, bandY + 2, D_WALL + 3, bandCol, mat);
-    g.box(A - 3, bandY, C - 3, A + 1, bandY + 2, D_WALL + 3, bandCol, mat);
-    g.box(B - 1, bandY, C - 3, B + 3, bandY + 2, D_WALL + 3, bandCol, mat);
+    if (bandBrush) {
+      paintBox(g, A - 3, bandY, C - 3, B + 3, bandY + 2, C + 1, bandBrush, mat);
+      paintBox(g, A - 3, bandY, D_WALL - 1, B + 3, bandY + 2, D_WALL + 3, bandBrush, mat);
+      paintBox(g, A - 3, bandY, C - 3, A + 1, bandY + 2, D_WALL + 3, bandBrush, mat);
+      paintBox(g, B - 1, bandY, C - 3, B + 3, bandY + 2, D_WALL + 3, bandBrush, mat);
+    } else {
+      g.box(A - 3, bandY, C - 3, B + 3, bandY + 2, C + 1, P_BRONZE_BRIGHT, mat);
+      g.box(A - 3, bandY, D_WALL - 1, B + 3, bandY + 2, D_WALL + 3, P_BRONZE_BRIGHT, mat);
+      g.box(A - 3, bandY, C - 3, A + 1, bandY + 2, D_WALL + 3, P_BRONZE_BRIGHT, mat);
+      g.box(B - 1, bandY, C - 3, B + 3, bandY + 2, D_WALL + 3, P_BRONZE_BRIGHT, mat);
+    }
   }
 
   // Vertical acoustic reflector fluted stone piers grounded to gy = 0 on all 4 facades
   for (const px of [A + 20, A + 42, MID_X - 18, MID_X + 18, B - 42, B - 20]) {
-    g.box(px - 2, 0, D_WALL - 1, px + 2, FLOOR_Y + 6, D_WALL + 5, PALETTE.basaltDark);
-    g.box(px - 2, FLOOR_Y + 6, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.slatePale);
-    g.box(px - 2, 0, C - 5, px + 2, FLOOR_Y + 6, C + 1, PALETTE.basaltDark);
-    g.box(px - 2, FLOOR_Y + 6, C - 3, px + 2, PLATE, C + 1, PALETTE.slatePale);
+    paintBox(g, px - 2, 0, D_WALL - 1, px + 2, FLOOR_Y + 6, D_WALL + 5, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, px - 2, FLOOR_Y + 6, D_WALL - 1, px + 2, PLATE, D_WALL + 3, BRUSH_SLATE_PALE, 'ashlar');
+    paintBox(g, px - 2, 0, C - 5, px + 2, FLOOR_Y + 6, C + 1, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, px - 2, FLOOR_Y + 6, C - 3, px + 2, PLATE, C + 1, BRUSH_SLATE_PALE, 'ashlar');
   }
   for (const pz of [C + 20, C + 42, MID_Z - 18, MID_Z + 18, D_WALL - 42, D_WALL - 20]) {
-    g.box(A - 5, 0, pz - 2, A + 1, FLOOR_Y + 6, pz + 2, PALETTE.basaltDark);
-    g.box(A - 3, FLOOR_Y + 6, pz - 2, A + 1, PLATE, pz + 2, PALETTE.slatePale);
-    g.box(B - 1, 0, pz - 2, B + 5, FLOOR_Y + 6, pz + 2, PALETTE.basaltDark);
-    g.box(B - 1, FLOOR_Y + 6, pz - 2, B + 3, PLATE, pz + 2, PALETTE.slatePale);
+    paintBox(g, A - 5, 0, pz - 2, A + 1, FLOOR_Y + 6, pz + 2, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, A - 3, FLOOR_Y + 6, pz - 2, A + 1, PLATE, pz + 2, BRUSH_SLATE_PALE, 'ashlar');
+    paintBox(g, B - 1, 0, pz - 2, B + 5, FLOOR_Y + 6, pz + 2, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, B - 1, FLOOR_Y + 6, pz - 2, B + 3, PLATE, pz + 2, BRUSH_SLATE_PALE, 'ashlar');
   }
   // Heavy corner acoustic bastion piers grounded to gy = 0 with bronze resonance capitals
   for (const [cx, cz] of [
@@ -333,9 +407,9 @@ export function build(id = entryId, ctx = {}) {
     [A, D_WALL],
     [B, D_WALL],
   ]) {
-    g.box(cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 8, cz + 5, PALETTE.basaltDark);
-    g.box(cx - 4, FLOOR_Y + 8, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.slatePale);
-    g.box(cx - 5, PLATE - 5, cz - 5, cx + 5, PLATE - 2, cz + 5, PALETTE.bronzeBright, 'metal');
+    paintBox(g, cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 8, cz + 5, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, cx - 4, FLOOR_Y + 8, cz - 4, cx + 4, PLATE + 2, cz + 4, BRUSH_SLATE_PALE, 'ashlar');
+    g.box(cx - 5, PLATE - 5, cz - 5, cx + 5, PLATE - 2, cz + 5, P_BRONZE_BRIGHT, 'brass');
   }
 
   // 4. Four Cardinal Arched Portals / Acoustic Niches using wallFrame + steppedPier + archRing
@@ -346,23 +420,23 @@ export function build(id = entryId, ctx = {}) {
     ['front', D_WALL],
     ['rear', C],
   ]) {
-    const stamp = wallFrame(g, faceName, planeZ);
-    g.clear(MID_X - DOOR_HW, FLOOR_Y + 1, planeZ - 5, MID_X + DOOR_HW, DOOR_TOP, planeZ + 5);
+    const stamp = semanticWallFrame(g, faceName, planeZ, 'ashlar');
+    g.clearBox(MID_X - DOOR_HW, FLOOR_Y + 1, planeZ - 5, MID_X + DOOR_HW, DOOR_TOP, planeZ + 5);
     steppedPier(stamp, {
       center: MID_X - DOOR_HW - 2,
       base: FLOOR_Y,
       spring: DOOR_SPRING,
       half: 2,
-      stone: PALETTE.slatePale,
-      trim: PALETTE.slateIvory,
+      stone: P_SLATE_PALE_XY,
+      trim: P_SLATE_IVORY_XY,
     });
     steppedPier(stamp, {
       center: MID_X + DOOR_HW + 2,
       base: FLOOR_Y,
       spring: DOOR_SPRING,
       half: 2,
-      stone: PALETTE.slatePale,
-      trim: PALETTE.slateIvory,
+      stone: P_SLATE_PALE_XY,
+      trim: P_SLATE_IVORY_XY,
     });
     archRing(stamp, {
       center: MID_X,
@@ -370,9 +444,9 @@ export function build(id = entryId, ctx = {}) {
       radius: DOOR_HW,
       thickness: 4,
       depth: 4,
-      stone: PALETTE.slateIvory,
-      joint: PALETTE.runeTeal,
-      key: PALETTE.bronzeBright,
+      stone: P_SLATE_IVORY_XY,
+      joint: P_RUNE_TEAL,
+      key: P_BRONZE_BRIGHT,
     });
   }
   // Left & Right cardinal acoustic reflector arches framing tall central windows
@@ -380,22 +454,22 @@ export function build(id = entryId, ctx = {}) {
     ['left', A],
     ['right', B],
   ]) {
-    const stamp = wallFrame(g, faceName, planeX);
+    const stamp = semanticWallFrame(g, faceName, planeX, 'ashlar');
     steppedPier(stamp, {
       center: MID_Z - 14,
       base: FLOOR_Y,
       spring: DOOR_SPRING,
       half: 2,
-      stone: PALETTE.slatePale,
-      trim: PALETTE.slateIvory,
+      stone: P_SLATE_PALE_ZY,
+      trim: P_SLATE_IVORY_ZY,
     });
     steppedPier(stamp, {
       center: MID_Z + 14,
       base: FLOOR_Y,
       spring: DOOR_SPRING,
       half: 2,
-      stone: PALETTE.slatePale,
-      trim: PALETTE.slateIvory,
+      stone: P_SLATE_PALE_ZY,
+      trim: P_SLATE_IVORY_ZY,
     });
     archRing(stamp, {
       center: MID_Z,
@@ -403,9 +477,9 @@ export function build(id = entryId, ctx = {}) {
       radius: 12,
       thickness: 4,
       depth: 4,
-      stone: PALETTE.slateIvory,
-      joint: PALETTE.runeTeal,
-      key: PALETTE.bronzeBright,
+      stone: P_SLATE_IVORY_ZY,
+      joint: P_RUNE_TEAL,
+      key: P_BRONZE_BRIGHT,
     });
   }
 
@@ -441,24 +515,27 @@ export function build(id = entryId, ctx = {}) {
   for (let step = 0; step <= 26; step += 2) {
     const ry = PLATE + step;
     const hw = CANOPY_SPAN - Math.round(step * 1.7);
-    const col = (step === 0 || step === 26) ? PALETTE.bronzeBright : step % 4 === 0 ? PALETTE.indigoSlateDark : PALETTE.indigoSlateMid;
-    const mat = (step === 0 || step === 26) ? 'metal' : undefined;
-    g.box(MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, col, mat);
+    if (step === 0 || step === 26) {
+      g.box(MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, P_BRONZE_BRIGHT, 'brass');
+    } else {
+      const roofBrush = step % 4 === 0 ? BRUSH_INDIGO_DARK : BRUSH_INDIGO_MID;
+      paintBox(g, MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, roofBrush, 'tile');
+    }
     if (hw > 14) {
-      g.clear(MID_X - hw + 5, ry, MID_Z - hw + 5, MID_X + hw - 5, ry + 2, MID_Z + hw - 5);
+      g.clearBox(MID_X - hw + 5, ry, MID_Z - hw + 5, MID_X + hw - 5, ry + 2, MID_Z + hw - 5);
     }
   }
   // Upper Acoustic Clerestory Drum (PLATE + 26..PLATE + 44) with 4 cardinal glass panes
   const DRUM_Y0 = PLATE + 26; // 120
   const DRUM_Y1 = PLATE + 44; // 138
   const DRUM_HW = 32;
-  g.box(MID_X - DRUM_HW, DRUM_Y0, MID_Z - DRUM_HW, MID_X + DRUM_HW, DRUM_Y1, MID_Z + DRUM_HW, PALETTE.basaltLight);
-  g.clear(MID_X - DRUM_HW + 4, DRUM_Y0 + 1, MID_Z - DRUM_HW + 4, MID_X + DRUM_HW - 4, DRUM_Y1 - 2, MID_Z + DRUM_HW - 4);
+  paintBox(g, MID_X - DRUM_HW, DRUM_Y0, MID_Z - DRUM_HW, MID_X + DRUM_HW, DRUM_Y1, MID_Z + DRUM_HW, BRUSH_BASALT_LIGHT, 'ashlar');
+  g.clearBox(MID_X - DRUM_HW + 4, DRUM_Y0 + 1, MID_Z - DRUM_HW + 4, MID_X + DRUM_HW - 4, DRUM_Y1 - 2, MID_Z + DRUM_HW - 4);
   // 4 Clerestory daylight openings + real glass panes
-  g.clear(MID_X - 10, DRUM_Y0 + 4, MID_Z + DRUM_HW - 5, MID_X + 10, DRUM_Y1 - 4, MID_Z + DRUM_HW + 1);
-  g.clear(MID_X - 10, DRUM_Y0 + 4, MID_Z - DRUM_HW - 1, MID_X + 10, DRUM_Y1 - 4, MID_Z - DRUM_HW + 5);
-  g.clear(MID_X - DRUM_HW - 1, DRUM_Y0 + 4, MID_Z - 10, MID_X - DRUM_HW + 5, DRUM_Y1 - 4, MID_Z + 10);
-  g.clear(MID_X + DRUM_HW - 5, DRUM_Y0 + 4, MID_Z - 10, MID_X + DRUM_HW + 1, DRUM_Y1 - 4, MID_Z + 10);
+  g.clearBox(MID_X - 10, DRUM_Y0 + 4, MID_Z + DRUM_HW - 5, MID_X + 10, DRUM_Y1 - 4, MID_Z + DRUM_HW + 1);
+  g.clearBox(MID_X - 10, DRUM_Y0 + 4, MID_Z - DRUM_HW - 1, MID_X + 10, DRUM_Y1 - 4, MID_Z - DRUM_HW + 5);
+  g.clearBox(MID_X - DRUM_HW - 1, DRUM_Y0 + 4, MID_Z - 10, MID_X - DRUM_HW + 5, DRUM_Y1 - 4, MID_Z + 10);
+  g.clearBox(MID_X + DRUM_HW - 5, DRUM_Y0 + 4, MID_Z - 10, MID_X + DRUM_HW + 1, DRUM_Y1 - 4, MID_Z + 10);
   paneRecords.push({ x: MID_X, y: DRUM_Y0 + 9, z: MID_Z + DRUM_HW - 1, w: +(20 * VS).toFixed(4), h: +(10 * VS).toFixed(4), rotY: 0, tint: 0xc2d8ff });
   paneRecords.push({ x: MID_X, y: DRUM_Y0 + 9, z: MID_Z - DRUM_HW + 1, w: +(20 * VS).toFixed(4), h: +(10 * VS).toFixed(4), rotY: 0, tint: 0xc2d8ff });
   paneRecords.push({ x: MID_X - DRUM_HW + 1, y: DRUM_Y0 + 9, z: MID_Z, w: +(20 * VS).toFixed(4), h: +(10 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xc2d8ff });
@@ -469,21 +546,23 @@ export function build(id = entryId, ctx = {}) {
     const ry = DRUM_Y1 + s;
     const t = s / 24;
     const r = Math.max(4, Math.round(34 * Math.sqrt(Math.max(0, 1 - t * t))));
-    const dCol = (s === 0 || s === 24) ? PALETTE.bronzeBright : PALETTE.indigoSlateDark;
-    const mat = (s === 0 || s === 24) ? 'metal' : undefined;
-    g.box(MID_X - r, ry, MID_Z - r, MID_X + r, ry + 2, MID_Z + r, dCol, mat);
+    if (s === 0 || s === 24) {
+      g.box(MID_X - r, ry, MID_Z - r, MID_X + r, ry + 2, MID_Z + r, P_BRONZE_BRIGHT, 'brass');
+    } else {
+      paintBox(g, MID_X - r, ry, MID_Z - r, MID_X + r, ry + 2, MID_Z + r, BRUSH_INDIGO_DARK, 'tile');
+    }
     if (r > 8) {
-      g.clear(MID_X - r + 4, ry, MID_Z - r + 4, MID_X + r - 4, ry + 2, MID_Z + r - 4);
+      g.clearBox(MID_X - r + 4, ry, MID_Z - r + 4, MID_X + r - 4, ry + 2, MID_Z + r - 4);
     }
   }
   const SPIRE_Y = DRUM_Y1 + 26; // 164
-  g.box(MID_X - 4, SPIRE_Y, MID_Z - 4, MID_X + 4, SPIRE_Y + 4, MID_Z + 4, PALETTE.bronzeBright, 'metal');
+  g.box(MID_X - 4, SPIRE_Y, MID_Z - 4, MID_X + 4, SPIRE_Y + 4, MID_Z + 4, P_BRONZE_BRIGHT, 'brass');
   // Twin vertical bronze tuning-fork tines cradling glowing cyan-violet resonance crystal
-  g.box(MID_X - 5, SPIRE_Y + 4, MID_Z - 1, MID_X - 3, SPIRE_Y + 18, MID_Z + 1, PALETTE.bronzeBright, 'metal');
-  g.box(MID_X + 3, SPIRE_Y + 4, MID_Z - 1, MID_X + 5, SPIRE_Y + 18, MID_Z + 1, PALETTE.bronzeBright, 'metal');
-  g.box(MID_X - 2, SPIRE_Y + 6, MID_Z - 2, MID_X + 2, SPIRE_Y + 14, MID_Z + 2, PALETTE.lampEchoViolet, 'emissive_lamp');
+  g.box(MID_X - 5, SPIRE_Y + 4, MID_Z - 1, MID_X - 3, SPIRE_Y + 18, MID_Z + 1, P_BRONZE_BRIGHT, 'brass');
+  g.box(MID_X + 3, SPIRE_Y + 4, MID_Z - 1, MID_X + 5, SPIRE_Y + 18, MID_Z + 1, P_BRONZE_BRIGHT, 'brass');
+  g.box(MID_X - 2, SPIRE_Y + 6, MID_Z - 2, MID_X + 2, SPIRE_Y + 14, MID_Z + 2, PALETTE.lampEchoViolet, 'emissive_rune');
 
-  // 7. Interior Diagonal Acoustic Chime Steles & Cyan-Violet Resonance Lamps (emissive_lamp)
+  // 7. Interior Diagonal Acoustic Chime Steles & Cyan-Violet Resonance Lamps (emissive_rune)
   for (const [sx, sz] of [
     [-1, -1],
     [1, -1],
@@ -492,9 +571,9 @@ export function build(id = entryId, ctx = {}) {
   ]) {
     const px = MID_X + sx * 34;
     const pz = MID_Z + sz * 34;
-    g.box(px - 4, FLOOR_Y + 1, pz - 4, px + 4, FLOOR_Y + 14, pz + 4, PALETTE.basaltDark);
-    g.box(px - 3, FLOOR_Y + 14, pz - 3, px + 3, FLOOR_Y + 26, pz + 3, PALETTE.basaltLight);
-    g.box(px - 4, FLOOR_Y + 26, pz - 4, px + 4, FLOOR_Y + 28, pz + 4, PALETTE.bronzeBright, 'metal');
+    paintBox(g, px - 4, FLOOR_Y + 1, pz - 4, px + 4, FLOOR_Y + 14, pz + 4, BRUSH_BASALT_DARK, 'stone');
+    paintBox(g, px - 3, FLOOR_Y + 14, pz - 3, px + 3, FLOOR_Y + 26, pz + 3, BRUSH_BASALT_LIGHT, 'ashlar');
+    g.box(px - 4, FLOOR_Y + 26, pz - 4, px + 4, FLOOR_Y + 28, pz + 4, P_BRONZE_BRIGHT, 'brass');
     const lCol = (sx + sz) === 0 ? PALETTE.lampEchoCyan : PALETTE.lampEchoViolet;
     buildEchoLamp(g, px, FLOOR_Y + 30, pz, lCol);
   }
@@ -508,7 +587,7 @@ export function build(id = entryId, ctx = {}) {
     buildEchoLamp(g, lx, FLOOR_Y + 36, lz, lCol);
   }
 
-  // 8. Acoustic Rune Silk Banners & Long Seal Curtains (16 clothParts, all pin: 'top')
+  // 8. Acoustic Rune Silk Banners & Long Seal Curtains (all pin: 'top')
   // 4 Corner acoustic rune silk banners clear of portals and side windows
   for (const [bx, bz, col] of [
     [A - 5, C + 12, PALETTE.clothGold],
@@ -516,7 +595,7 @@ export function build(id = entryId, ctx = {}) {
     [A - 5, D_WALL - 12, PALETTE.clothSilver],
     [B + 5, D_WALL - 12, PALETTE.clothGold],
   ]) {
-    g.box(bx - 1, PLATE - 7, bz - 1, bx + 1, PLATE - 6, bz + 1, PALETTE.bronzeBright, 'metal');
+    g.box(bx - 1, PLATE - 7, bz - 1, bx + 1, PLATE - 6, bz + 1, P_BRONZE_BRIGHT, 'brass');
     clothRecords.push({ x: bx, y: PLATE - 15, z: bz, w: 0.48, h: 1.25, tint: col });
   }
   // 4 Interior seal banners framing the central pillar

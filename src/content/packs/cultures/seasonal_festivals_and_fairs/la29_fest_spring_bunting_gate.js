@@ -25,7 +25,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_spring_bunting_gate';
@@ -34,8 +34,14 @@ const VS = 1 / 16; // 0.0625m architectural grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid limestone foundation skirt -> minY = -1.00m
 const ORIGIN_Y = -(GRADE * VS);
 
-const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_FOLIAGE = 'foliage';
+const MAT_IRON = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 200;
 const DIM_Y = 172;
@@ -251,17 +257,74 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
+const P_LIME_XY = paint('ashlar', PAL.limestoneA, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.045, mortar: true });
+const P_LIME_ZY = paint('ashlar', PAL.limestoneA, { plane: 'zy', courseH: 6, blockD: 12, variance: 0.045, mortar: true });
+const P_LIME_XZ = paint('ashlar', PAL.limestoneB, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_LIME_TRIM_XY = paint('ashlar', PAL.limestoneTrim, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.03, mortar: false });
+const P_LIME_TRIM_ZY = paint('ashlar', PAL.limestoneTrim, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.03, mortar: false });
+const P_LIME_TRIM_XZ = paint('ashlar', PAL.limestoneTrim, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.03, mortar: false });
+const P_PLINTH_XY = paint('ashlar', PAL.stoneDeep, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: true });
+const P_PLINTH_ZY = paint('ashlar', PAL.stoneDeep, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.045, mortar: true });
+const P_COBBLE_XZ = paint('ashlar', PAL.cobbleA, { plane: 'xz', blockW: 6, blockD: 6, variance: 0.05, mortar: true });
+const P_OAK_DARK_XY = paint('timber', PAL.oakDark, { plane: 'xy', plankW: 4, plankLen: 22, variance: 0.045, mortar: true });
+const P_OAK_DARK_ZY = paint('timber', PAL.oakDark, { plane: 'zy', plankW: 4, plankLen: 22, variance: 0.045, mortar: true });
+const P_OAK_DARK_XZ = paint('timber', PAL.oakDark, { plane: 'xz', plankW: 4, plankLen: 22, variance: 0.04, mortar: true });
+const P_OAK_WARM_XY = paint('timber', PAL.oakWarm, { plane: 'xy', plankW: 4, plankLen: 20, variance: 0.045, mortar: true });
+const P_OAK_WARM_ZY = paint('timber', PAL.oakWarm, { plane: 'zy', plankW: 4, plankLen: 20, variance: 0.045, mortar: true });
+const P_OAK_WARM_XZ = paint('timber', PAL.oakWarm, { plane: 'xz', plankW: 4, plankLen: 20, variance: 0.04, mortar: true });
+const P_ROOF_SAGE_XY = paint('tile', PAL.roofSage, { plane: 'xy', courseH: 4, blockW: 8, variance: 0.05, mortar: true });
+const P_ROOF_SAGE_XZ = paint('tile', PAL.roofSage, { plane: 'xz', courseH: 4, blockW: 8, variance: 0.05, mortar: true });
+const P_ROOF_TERRA_XY = paint('tile', PAL.roofTerracotta, { plane: 'xy', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_ROOF_TERRA_XZ = paint('tile', PAL.roofTerracotta, { plane: 'xz', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_GOLD = paint('metal', PAL.goldBronze, { variance: 0.04 });
+const P_IRON = paint('metal', PAL.iron, { variance: 0.035 });
+const P_VINE = paint('plaster', PAL.vineGreen, { variance: 0.06 });
+const P_PINK = paint('plaster', PAL.blossomPink, { variance: 0.05 });
+const P_MARIGOLD = paint('plaster', PAL.marigoldGold, { variance: 0.05 });
+
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => raw(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function box(g, x0, x1, y0, y1, z0, z1, col, mat = MAT_ASHLAR) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const isFn = typeof col === 'function';
+  const resolvedMat = mat || MAT_ASHLAR;
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, isFn ? col(x, y, z) : col, resolvedMat);
+      }
+    }
+  }
+}
+
+function paintBox(g, x0, x1, y0, y1, z0, z1, fnXY, fnZY, fnXZ, mat = MAT_ASHLAR) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const resolvedMat = mat || MAT_ASHLAR;
+  for (let y = ya; y <= yb; y += 1) {
+    const isTopBot = y === ya || y === yb;
+    for (let z = za; z <= zb; z += 1) {
+      const isZFace = z === za || z === zb;
+      for (let x = xa; x <= xb; x += 1) {
+        const isXFace = x === xa || x === xb;
+        const c = (isTopBot && !isXFace && !isZFace)
+          ? fnXZ(x, y, z)
+          : (isXFace && !isZFace)
+            ? fnZY(x, y, z)
+            : fnXY(x, y, z);
+        g.set(x, y, z, c, resolvedMat);
       }
     }
   }
@@ -283,13 +346,11 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-function limestoneTone(x, y, z) {
-  const course = Math.floor(y / 6);
-  const block = Math.floor((x + z + (course % 2) * 4) / 10);
-  const h = (course * 19 + block * 13) & 7;
-  if (h === 0) return PAL.limestoneTrim;
-  if (h < 5) return PAL.limestoneA;
-  return PAL.limestoneB;
+function limestoneTone(x, y, z, side = false) {
+  const base = side ? P_LIME_ZY(x, y, z) : P_LIME_XY(x, y, z);
+  if (y <= FLOOR1_Y + 6) return shadeColorHex(base, 0.88, -0.01);
+  if (y >= GALLERY_Y - 8) return shadeColorHex(base, 1.04, 0.01);
+  return base;
 }
 
 function measureOccupied(g) {
@@ -327,33 +388,42 @@ function buildFoundationAndWelcomingBasins(g) {
   // 1. Dressed limestone foundation skirt (y = 0 .. GRADE) -> minY = -1.00m
   for (let y = 0; y <= GRADE; y += 1) {
     for (let z = 24; z <= 106; z += 1) {
+      const isZFace = z === 24 || z === 106;
       for (let x = 16; x <= 184; x += 1) {
-        g.set(x, y, z, y < GRADE - 4 ? PAL.stoneDeep : limestoneTone(x, y, z));
+        const isXFace = x === 16 || x === 184;
+        const side = isXFace && !isZFace;
+        const col = y < GRADE - 4
+          ? (side ? P_PLINTH_ZY(x, y, z) : P_PLINTH_XY(x, y, z))
+          : limestoneTone(x, y, z, side);
+        g.set(x, y, z, col, y < GRADE - 4 ? MAT_STONE : MAT_ASHLAR);
       }
     }
   }
   // Ceremonial cobbled boulevard deck (y = GRADE + 1 .. FLOOR1_Y)
   for (let y = GRADE + 1; y <= FLOOR1_Y; y += 1) {
     for (let z = 28; z <= 102; z += 1) {
+      const isZFace = z === 28 || z === 102;
       for (let x = 20; x <= 180; x += 1) {
-        const checker = (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0;
-        g.set(x, y, z, y === FLOOR1_Y ? (checker ? PAL.cobbleA : PAL.cobbleB) : limestoneTone(x, y, z));
+        const isXFace = x === 20 || x === 180;
+        const side = isXFace && !isZFace;
+        const col = y === FLOOR1_Y ? P_COBBLE_XZ(x, y, z) : limestoneTone(x, y, z, side);
+        g.set(x, y, z, col, y === FLOOR1_Y ? MAT_STONE : MAT_ASHLAR);
       }
     }
   }
 
   // 2. Twin Front (+Z) Dry-Carved Limestone Welcoming Basins (STRICTLY ZERO BAKED WATER VOXELS)
   for (const b of [WEST_BASIN, EAST_BASIN]) {
-    box(g, b.x0, b.x1, GRADE + 1, b.rimY, b.z0, b.z1, PAL.limestoneB);
-    box(g, b.x0, b.x1, b.rimY, b.rimY, b.z0, b.z1, PAL.limestoneTrim);
+    paintBox(g, b.x0, b.x1, GRADE + 1, b.rimY, b.z0, b.z1, P_LIME_XY, P_LIME_ZY, P_LIME_XZ, MAT_ASHLAR);
+    paintBox(g, b.x0, b.x1, b.rimY, b.rimY, b.z0, b.z1, P_LIME_TRIM_XY, P_LIME_TRIM_ZY, P_LIME_TRIM_XZ, MAT_ASHLAR);
     clearBox(g, b.x0 + 2, b.x1 - 2, b.floorY + 1, b.rimY + 2, b.z0 + 2, b.z1 - 2);
   }
   // Rear (-Z) Twin Lush Blossom Urn Planters
   for (const px of [33, 167]) {
-    box(g, px - 8, px + 8, GRADE + 1, GRADE + 8, 24, 32, PAL.limestoneB);
-    box(g, px - 6, px + 6, GRADE + 9, GRADE + 12, 25, 31, PAL.vineGreen);
-    box(g, px - 4, px - 1, GRADE + 13, GRADE + 14, 26, 29, PAL.blossomPink);
-    box(g, px + 1, px + 4, GRADE + 13, GRADE + 14, 27, 30, PAL.marigoldGold);
+    paintBox(g, px - 8, px + 8, GRADE + 1, GRADE + 8, 24, 32, P_LIME_XY, P_LIME_ZY, P_LIME_XZ, MAT_ASHLAR);
+    box(g, px - 6, px + 6, GRADE + 9, GRADE + 12, 25, 31, P_VINE, MAT_FOLIAGE);
+    box(g, px - 4, px - 1, GRADE + 13, GRADE + 14, 26, 29, P_PINK, MAT_FOLIAGE);
+    box(g, px + 1, px + 4, GRADE + 13, GRADE + 14, 27, 30, P_MARIGOLD, MAT_FOLIAGE);
   }
 }
 
@@ -362,8 +432,14 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
   for (let y = FLOOR1_Y + 1; y <= GALLERY_Y; y += 1) {
     const isCornice = y >= GALLERY_Y - 3;
     for (let z = C; z <= D; z += 1) {
+      const isZFace = z === C || z === D;
       for (let x = A; x <= B; x += 1) {
-        g.set(x, y, z, isCornice ? PAL.limestoneTrim : limestoneTone(x, y, z));
+        const isXFace = x === A || x === B;
+        const side = isXFace && !isZFace;
+        const col = isCornice
+          ? (side ? P_LIME_TRIM_ZY(x, y, z) : P_LIME_TRIM_XY(x, y, z))
+          : limestoneTone(x, y, z, side);
+        g.set(x, y, z, col, MAT_ASHLAR);
       }
     }
   }
@@ -377,8 +453,9 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
   for (let d = -27; d <= 27; d += 1) {
     const archH = Math.round(27 * Math.sqrt(Math.max(0, 1 - (d / 27) * (d / 27))));
     const y = 58 + archH;
+    const isGold = Math.abs(d) % 6 >= 3;
     for (const zFace of [C - 2, D + 1]) {
-      box(g, MID_X + d, MID_X + d, y - 1, y + 2, zFace, zFace + 1, Math.abs(d) % 6 < 3 ? PAL.limestoneTrim : PAL.goldBronze);
+      box(g, MID_X + d, MID_X + d, y - 1, y + 2, zFace, zFace + 1, isGold ? P_GOLD : P_LIME_TRIM_XY, isGold ? MAT_BRASS : MAT_ASHLAR);
     }
   }
   // Sculpted 3D Green-Vine & Blossom Garland Swags draping across Front & Rear arch crowns
@@ -386,10 +463,10 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
     const sag = Math.round(6 * (1 - (d / 30) * (d / 30)));
     const gy = 84 - sag;
     for (const zFace of [C - 3, D + 2]) {
-      box(g, MID_X + d - 1, MID_X + d + 1, gy - 1, gy + 1, zFace, zFace + 1, d % 4 === 0 ? PAL.vineLight : PAL.vineGreen);
+      box(g, MID_X + d - 1, MID_X + d + 1, gy - 1, gy + 1, zFace, zFace + 1, P_VINE, MAT_FOLIAGE);
       if (Math.abs(d) % 6 === 0) {
-        const flowerCol = Math.abs(d) % 12 === 0 ? PAL.blossomPink : PAL.marigoldGold;
-        box(g, MID_X + d, MID_X + d + 1, gy, gy + 1, zFace + (zFace > MID_Z ? 1 : -1), zFace + (zFace > MID_Z ? 1 : -1), flowerCol);
+        const flowerFn = Math.abs(d) % 12 === 0 ? P_PINK : P_MARIGOLD;
+        box(g, MID_X + d, MID_X + d + 1, gy, gy + 1, zFace + (zFace > MID_Z ? 1 : -1), zFace + (zFace > MID_Z ? 1 : -1), flowerFn, MAT_FOLIAGE);
       }
     }
   }
@@ -404,9 +481,9 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
     const sideX = ax < MID_X ? A : B;
     const dir = ax < MID_X ? -1 : 1;
     clearBox(g, sideX - 6, sideX + 6, FLOOR1_Y + 16, FLOOR1_Y + 42, MID_Z - 11, MID_Z + 11);
-    box(g, sideX + dir, sideX + dir * 2, FLOOR1_Y + 14, FLOOR1_Y + 16, MID_Z - 13, MID_Z + 13, PAL.limestoneTrim);
-    box(g, sideX + dir, sideX + dir * 2, FLOOR1_Y + 42, FLOOR1_Y + 44, MID_Z - 13, MID_Z + 13, PAL.goldBronze, MAT_METAL);
-    box(g, sideX, sideX, FLOOR1_Y + 16, FLOOR1_Y + 42, MID_Z, MID_Z, PAL.oakWarm);
+    box(g, sideX + dir, sideX + dir * 2, FLOOR1_Y + 14, FLOOR1_Y + 16, MID_Z - 13, MID_Z + 13, P_LIME_TRIM_ZY, MAT_ASHLAR);
+    box(g, sideX + dir, sideX + dir * 2, FLOOR1_Y + 42, FLOOR1_Y + 44, MID_Z - 13, MID_Z + 13, P_GOLD, MAT_BRASS);
+    box(g, sideX, sideX, FLOOR1_Y + 16, FLOOR1_Y + 42, MID_Z, MID_Z, P_OAK_WARM_ZY, MAT_TIMBER);
     glassRaw.push({
       gx: sideX + dir * 0.5,
       gy: FLOOR1_Y + 29,
@@ -416,8 +493,8 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
       tint: 0xffd275,
     });
     // Spring blossom offering bench inside each pedestrian alcove
-    box(g, ax - 6, ax + 6, FLOOR1_Y + 1, FLOOR1_Y + 8, MID_Z - 18, MID_Z - 12, PAL.oakWarm);
-    box(g, ax - 4, ax + 4, FLOOR1_Y + 9, FLOOR1_Y + 11, MID_Z - 17, MID_Z - 13, PAL.blossomPink);
+    paintBox(g, ax - 6, ax + 6, FLOOR1_Y + 1, FLOOR1_Y + 8, MID_Z - 18, MID_Z - 12, P_OAK_WARM_XY, P_OAK_WARM_ZY, P_OAK_WARM_XZ, MAT_TIMBER);
+    box(g, ax - 4, ax + 4, FLOOR1_Y + 9, FLOOR1_Y + 11, MID_Z - 17, MID_Z - 13, P_PINK, MAT_FOLIAGE);
   }
 
   // Hanging Warm Amber Festival Lanterns inside Central Arch & Flanking Piers
@@ -429,24 +506,24 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
     [70, 56, C - 3],
     [130, 56, C - 3],
   ]) {
-    box(g, lx - 1, lx + 1, ly + 3, ly + 8, lz - 1, lz + 1, PAL.iron, MAT_METAL);
+    box(g, lx - 1, lx + 1, ly + 3, ly + 8, lz - 1, lz + 1, P_IRON, MAT_IRON);
     box(g, lx - 2, lx + 2, ly - 2, ly + 2, lz - 2, lz + 2, PAL.lanternGlow, MAT_LAMP);
-    box(g, lx - 2, lx + 2, ly + 3, ly + 4, lz - 2, lz + 2, PAL.goldBronze, MAT_METAL);
+    box(g, lx - 2, lx + 2, ly + 3, ly + 4, lz - 2, lz + 2, P_GOLD, MAT_BRASS);
     glassRaw.push({ gx: lx, gy: ly, gz: lz + (lz > MID_Z ? 2.5 : -2.5), rot: [0, lz > MID_Z ? 0 : Math.PI, 0], size: [0.3125, 0.3125], tint: 0xffd275 });
   }
 
   // 2. Stepped Limestone Buttress Piers on all 4 Elevations
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const frontStamp = semanticWallFrame(g, 'front', D, MAT_ASHLAR);
+  const rearStamp = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
+  const leftStamp = semanticWallFrame(g, 'left', A, MAT_ASHLAR);
+  const rightStamp = semanticWallFrame(g, 'right', B, MAT_ASHLAR);
   for (const px of [A + 4, 68, 132, B - 4]) {
-    steppedPier(frontStamp, { center: px, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: PAL.limestoneB, trim: PAL.limestoneTrim });
-    steppedPier(rearStamp, { center: px, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: PAL.limestoneB, trim: PAL.limestoneTrim });
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: P_LIME_XY, trim: P_LIME_TRIM_XY });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: P_LIME_XY, trim: P_LIME_TRIM_XY });
   }
   for (const pz of [C + 5, D - 5]) {
-    steppedPier(leftStamp, { center: pz, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: PAL.limestoneB, trim: PAL.limestoneTrim });
-    steppedPier(rightStamp, { center: pz, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: PAL.limestoneB, trim: PAL.limestoneTrim });
+    steppedPier(leftStamp, { center: pz, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: P_LIME_ZY, trim: P_LIME_TRIM_ZY });
+    steppedPier(rightStamp, { center: pz, base: GRADE, spring: GALLERY_Y - 2, half: 4, stone: P_LIME_ZY, trim: P_LIME_TRIM_ZY });
   }
 
   // 3. Upper Ceremonial Oak-and-Limestone Garland Gallery (y = GALLERY_Y .. PLATE_Y)
@@ -454,41 +531,41 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
   const gB = B + 3;
   const gC = C - 3;
   const gD = D + 3;
-  box(g, gA, gB, GALLERY_Y - 2, GALLERY_Y + 1, gC, gD, PAL.oakDark);
+  paintBox(g, gA, gB, GALLERY_Y - 2, GALLERY_Y + 1, gC, gD, P_OAK_DARK_XY, P_OAK_DARK_ZY, P_OAK_DARK_XZ, MAT_TIMBER);
   // Open colonnaded festival gallery posts & carved oak balustrades on all 4 sides
   for (const px of [gA + 2, 46, 72, 100, 128, 154, gB - 2]) {
-    box(g, px - 2, px + 2, GALLERY_Y + 2, PLATE_Y, gC, gC + 3, PAL.oakWarm);
-    box(g, px - 2, px + 2, GALLERY_Y + 2, PLATE_Y, gD - 3, gD, PAL.oakWarm);
+    paintBox(g, px - 2, px + 2, GALLERY_Y + 2, PLATE_Y, gC, gC + 3, P_OAK_WARM_XY, P_OAK_WARM_ZY, P_OAK_WARM_XZ, MAT_TIMBER);
+    paintBox(g, px - 2, px + 2, GALLERY_Y + 2, PLATE_Y, gD - 3, gD, P_OAK_WARM_XY, P_OAK_WARM_ZY, P_OAK_WARM_XZ, MAT_TIMBER);
   }
   for (const pz of [gC + 16, MID_Z, gD - 16]) {
-    box(g, gA, gA + 3, GALLERY_Y + 2, PLATE_Y, pz - 2, pz + 2, PAL.oakWarm);
-    box(g, gB - 3, gB, GALLERY_Y + 2, PLATE_Y, pz - 2, pz + 2, PAL.oakWarm);
+    paintBox(g, gA, gA + 3, GALLERY_Y + 2, PLATE_Y, pz - 2, pz + 2, P_OAK_WARM_XY, P_OAK_WARM_ZY, P_OAK_WARM_XZ, MAT_TIMBER);
+    paintBox(g, gB - 3, gB, GALLERY_Y + 2, PLATE_Y, pz - 2, pz + 2, P_OAK_WARM_XY, P_OAK_WARM_ZY, P_OAK_WARM_XZ, MAT_TIMBER);
   }
   // Carved wooden gallery rail & glowing amber glass gallery panels
-  box(g, gA, gB, GALLERY_Y + 10, GALLERY_Y + 12, gC, gC + 2, PAL.oakDark);
-  box(g, gA, gB, GALLERY_Y + 10, GALLERY_Y + 12, gD - 2, gD, PAL.oakDark);
-  box(g, gA, gA + 2, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, PAL.oakDark);
-  box(g, gB - 2, gB, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, PAL.oakDark);
+  box(g, gA, gB, GALLERY_Y + 10, GALLERY_Y + 12, gC, gC + 2, P_OAK_DARK_XY, MAT_TIMBER);
+  box(g, gA, gB, GALLERY_Y + 10, GALLERY_Y + 12, gD - 2, gD, P_OAK_DARK_XY, MAT_TIMBER);
+  box(g, gA, gA + 2, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, P_OAK_DARK_ZY, MAT_TIMBER);
+  box(g, gB - 2, gB, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, P_OAK_DARK_ZY, MAT_TIMBER);
   for (let sx = gA + 6; sx <= gB - 6; sx += 4) {
-    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gD - 1, gD, PAL.oakWarm);
-    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gC, gC + 1, PAL.oakWarm);
+    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gD - 1, gD, P_OAK_WARM_XY, MAT_TIMBER);
+    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gC, gC + 1, P_OAK_WARM_XY, MAT_TIMBER);
     if (sx % 8 === 0) {
-      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gD + 1, gD + 2, PAL.goldBronze, MAT_METAL);
-      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gC - 2, gC - 1, PAL.goldBronze, MAT_METAL);
+      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gD + 1, gD + 2, P_GOLD, MAT_BRASS);
+      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gC - 2, gC - 1, P_GOLD, MAT_BRASS);
     }
   }
   for (let sz = gC + 6; sz <= gD - 6; sz += 4) {
-    box(g, gA, gA + 1, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, PAL.oakWarm);
-    box(g, gB - 1, gB, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, PAL.oakWarm);
+    box(g, gA, gA + 1, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, P_OAK_WARM_ZY, MAT_TIMBER);
+    box(g, gB - 1, gB, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, P_OAK_WARM_ZY, MAT_TIMBER);
   }
-  box(g, gA, gB, PLATE_Y - 3, PLATE_Y, gC - 1, gD + 1, PAL.oakDark);
+  paintBox(g, gA, gB, PLATE_Y - 3, PLATE_Y, gC - 1, gD + 1, P_OAK_DARK_XY, P_OAK_DARK_ZY, P_OAK_DARK_XZ, MAT_TIMBER);
   // Upper frieze vine & blossom garland band
   for (let x = gA + 4; x <= gB - 4; x += 6) {
-    box(g, x - 2, x + 2, GALLERY_Y + 12, GALLERY_Y + 14, gD + 1, gD + 2, PAL.vineGreen);
-    box(g, x - 2, x + 2, GALLERY_Y + 12, GALLERY_Y + 14, gC - 2, gC - 1, PAL.vineGreen);
+    box(g, x - 2, x + 2, GALLERY_Y + 12, GALLERY_Y + 14, gD + 1, gD + 2, P_VINE, MAT_FOLIAGE);
+    box(g, x - 2, x + 2, GALLERY_Y + 12, GALLERY_Y + 14, gC - 2, gC - 1, P_VINE, MAT_FOLIAGE);
     if (x % 12 === 0) {
-      box(g, x, x + 1, GALLERY_Y + 13, GALLERY_Y + 14, gD + 2, gD + 3, PAL.blossomPink);
-      box(g, x, x + 1, GALLERY_Y + 13, GALLERY_Y + 14, gC - 3, gC - 2, PAL.marigoldGold);
+      box(g, x, x + 1, GALLERY_Y + 13, GALLERY_Y + 14, gD + 2, gD + 3, P_PINK, MAT_FOLIAGE);
+      box(g, x, x + 1, GALLERY_Y + 13, GALLERY_Y + 14, gC - 3, gC - 2, P_MARIGOLD, MAT_FOLIAGE);
     }
   }
   for (const lx of [59, 86, 114, 141]) {
@@ -525,19 +602,20 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
   const halfZ = Math.floor((rD - rC) / 2); // 38
   const rise = RIDGE_Y - PLATE_Y; // 34
 
-  box(g, A - 3, B + 3, PLATE_Y - 1, PLATE_Y + 1, C - 3, D + 3, PAL.oakDark);
+  paintBox(g, A - 3, B + 3, PLATE_Y - 1, PLATE_Y + 1, C - 3, D + 3, P_OAK_DARK_XY, P_OAK_DARK_ZY, P_OAK_DARK_XZ, MAT_TIMBER);
   for (let dz = 0; dz <= halfZ; dz += 1) {
     const t = 1 - dz / halfZ;
     const roofY = PLATE_Y + Math.round(t * rise);
     const shrinkX = Math.round(t * 16);
-    const col = dz < 6 ? PAL.roofTerracotta : dz % 4 === 0 ? PAL.roofSageDark : PAL.roofSage;
+    const roofFn = dz < 6 ? P_ROOF_TERRA_XZ : P_ROOF_SAGE_XZ;
+    const roofFaceFn = dz < 6 ? P_ROOF_TERRA_XY : P_ROOF_SAGE_XY;
     for (const z of [MID_Z - dz, MID_Z + dz]) {
-      box(g, rA + shrinkX, rB - shrinkX, roofY - 1, roofY + 1, z, z, col);
+      paintBox(g, rA + shrinkX, rB - shrinkX, roofY - 1, roofY + 1, z, z, roofFaceFn, roofFaceFn, roofFn, MAT_TILE);
       if (roofY > PLATE_Y + 1 && z >= C - 4 && z <= D + 4) {
-        box(g, rA + shrinkX + 2, rA + shrinkX + 6, PLATE_Y, roofY - 1, z, z, PAL.oakWarm);
-        box(g, rB - shrinkX - 6, rB - shrinkX - 2, PLATE_Y, roofY - 1, z, z, PAL.oakWarm);
-        box(g, rA + shrinkX, rA + shrinkX + 1, PLATE_Y, roofY - 1, z, z, PAL.oakDark);
-        box(g, rB - shrinkX - 1, rB - shrinkX, PLATE_Y, roofY - 1, z, z, PAL.oakDark);
+        box(g, rA + shrinkX + 2, rA + shrinkX + 6, PLATE_Y, roofY - 1, z, z, P_OAK_WARM_ZY, MAT_TIMBER);
+        box(g, rB - shrinkX - 6, rB - shrinkX - 2, PLATE_Y, roofY - 1, z, z, P_OAK_WARM_ZY, MAT_TIMBER);
+        box(g, rA + shrinkX, rA + shrinkX + 1, PLATE_Y, roofY - 1, z, z, P_OAK_DARK_ZY, MAT_TIMBER);
+        box(g, rB - shrinkX - 1, rB - shrinkX, PLATE_Y, roofY - 1, z, z, P_OAK_DARK_ZY, MAT_TIMBER);
       }
     }
   }
@@ -546,21 +624,21 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
     for (const cz of [rC, rD]) {
       const sz = cz === rC ? -1 : 1;
       for (let k = 0; k < 5; k += 1) {
-        box(g, cx + sx * k, cx + sx * k, PLATE_Y + k, PLATE_Y + k + 1, cz + sz * Math.floor(k * 0.5), cz + sz * Math.floor(k * 0.5) + 1, PAL.goldBronze, MAT_METAL);
+        box(g, cx + sx * k, cx + sx * k, PLATE_Y + k, PLATE_Y + k + 1, cz + sz * Math.floor(k * 0.5), cz + sz * Math.floor(k * 0.5) + 1, P_GOLD, MAT_BRASS);
       }
     }
   }
   for (const side of [-1, 1]) {
     const pz = side > 0 ? D + 3 : C - 3;
-    box(g, MID_X - 8, MID_X + 8, PLATE_Y - 2, PLATE_Y + 3, pz, pz, PAL.limestoneTrim);
-    box(g, MID_X - 4, MID_X + 4, PLATE_Y - 1, PLATE_Y + 2, pz + side, pz + side, PAL.goldBronze, MAT_METAL);
-    box(g, MID_X - 2, MID_X + 2, PLATE_Y, PLATE_Y + 1, pz + side * 2, pz + side * 2, PAL.marigoldGold);
+    box(g, MID_X - 8, MID_X + 8, PLATE_Y - 2, PLATE_Y + 3, pz, pz, P_LIME_TRIM_XY, MAT_ASHLAR);
+    box(g, MID_X - 4, MID_X + 4, PLATE_Y - 1, PLATE_Y + 2, pz + side, pz + side, P_GOLD, MAT_BRASS);
+    box(g, MID_X - 2, MID_X + 2, PLATE_Y, PLATE_Y + 1, pz + side * 2, pz + side * 2, P_MARIGOLD, MAT_FOLIAGE);
   }
 
   // Gilded Bronze Ridge Crest & Central Vernal Sunburst Finial (reaches y = RIDGE_Y + 16 = +9.25m)
-  box(g, rA + 14, rB - 14, RIDGE_Y + 1, RIDGE_Y + 4, MID_Z - 2, MID_Z + 2, PAL.goldBronze, MAT_METAL);
-  box(g, MID_X - 4, MID_X + 4, RIDGE_Y + 4, RIDGE_Y + 8, MID_Z - 4, MID_Z + 4, PAL.goldBronze, MAT_METAL);
-  box(g, MID_X - 2, MID_X + 2, RIDGE_Y + 9, RIDGE_Y + 16, MID_Z - 2, MID_Z + 2, PAL.goldBronze, MAT_METAL);
+  box(g, rA + 14, rB - 14, RIDGE_Y + 1, RIDGE_Y + 4, MID_Z - 2, MID_Z + 2, P_GOLD, MAT_BRASS);
+  box(g, MID_X - 4, MID_X + 4, RIDGE_Y + 4, RIDGE_Y + 8, MID_Z - 4, MID_Z + 4, P_GOLD, MAT_BRASS);
+  box(g, MID_X - 2, MID_X + 2, RIDGE_Y + 9, RIDGE_Y + 16, MID_Z - 2, MID_Z + 2, P_GOLD, MAT_BRASS);
   box(g, MID_X - 3, MID_X + 3, RIDGE_Y + 11, RIDGE_Y + 14, MID_Z - 1, MID_Z + 1, PAL.lanternGlow, MAT_LAMP);
 }
 

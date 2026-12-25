@@ -1,5 +1,6 @@
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_portcullis_lift_gate';
 
@@ -184,29 +185,96 @@ function shiftHandleY(handle, shiftY) {
   return handle;
 }
 
-function buildAlarmLantern(g, cx, cy, cz) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.ironMid, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
-  for (const dx of [-2, 2]) {
-    for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+const P_STONE_DARK_XY = paint('ashlar', PALETTE.stoneDark, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: true });
+const P_STONE_DARK_ZY = paint('ashlar', PALETTE.stoneDark, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.045, mortar: true });
+const P_STONE_DARK_XZ = paint('ashlar', PALETTE.stoneDark, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_STONE_MID_XY = paint('ashlar', PALETTE.stoneMid, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: true });
+const P_STONE_MID_ZY = paint('ashlar', PALETTE.stoneMid, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.045, mortar: true });
+const P_STONE_MID_XZ = paint('ashlar', PALETTE.stoneMid, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: true });
+const P_STONE_LIGHT_XY = paint('ashlar', PALETTE.stoneLight, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.04, mortar: true });
+const P_STONE_LIGHT_ZY = paint('ashlar', PALETTE.stoneLight, { plane: 'zy', courseH: 6, blockD: 12, variance: 0.04, mortar: true });
+const P_STONE_LIGHT_XZ = paint('ashlar', PALETTE.stoneLight, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.035, mortar: true });
+const P_STONE_TRIM_XY = paint('ashlar', PALETTE.stoneTrim, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.03, mortar: false });
+const P_STONE_TRIM_ZY = paint('ashlar', PALETTE.stoneTrim, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.03, mortar: false });
+const P_STONE_TRIM_XZ = paint('ashlar', PALETTE.stoneTrim, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.03, mortar: false });
+const P_TIMBER_DARK_XY = paint('timber', PALETTE.timberDark, { plane: 'xy', plankW: 4, plankLen: 22, variance: 0.045, mortar: true });
+const P_TIMBER_DARK_ZY = paint('timber', PALETTE.timberDark, { plane: 'zy', plankW: 4, plankLen: 22, variance: 0.045, mortar: true });
+const P_TIMBER_DARK_XZ = paint('timber', PALETTE.timberDark, { plane: 'xz', plankW: 4, plankLen: 22, variance: 0.04, mortar: true });
+const P_TIMBER_MID_XY = paint('timber', PALETTE.timberMid, { plane: 'xy', plankW: 4, plankLen: 20, variance: 0.045, mortar: true });
+const P_TIMBER_MID_ZY = paint('timber', PALETTE.timberMid, { plane: 'zy', plankW: 4, plankLen: 20, variance: 0.045, mortar: true });
+const P_TIMBER_MID_XZ = paint('timber', PALETTE.timberMid, { plane: 'xz', plankW: 4, plankLen: 20, variance: 0.04, mortar: true });
+const P_SLATE_XZ = paint('tile', PALETTE.slateDark, { plane: 'xz', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_SLATE_XY = paint('tile', PALETTE.slateDark, { plane: 'xy', courseH: 4, blockW: 8, variance: 0.045, mortar: true });
+const P_IRON_DARK = paint('metal', PALETTE.ironDark, { variance: 0.04 });
+const P_IRON_MID = paint('metal', PALETTE.ironMid, { variance: 0.04 });
+const P_IRON_RIVET = paint('metal', PALETTE.ironRivet, { variance: 0.04 });
+const P_BRONZE = paint('metal', PALETTE.bronzeBell, { variance: 0.04 });
+
+const BRUSH_STONE_DARK = { xy: P_STONE_DARK_XY, zy: P_STONE_DARK_ZY, xz: P_STONE_DARK_XZ };
+const BRUSH_STONE_MID = { xy: P_STONE_MID_XY, zy: P_STONE_MID_ZY, xz: P_STONE_MID_XZ };
+const BRUSH_STONE_LIGHT = { xy: P_STONE_LIGHT_XY, zy: P_STONE_LIGHT_ZY, xz: P_STONE_LIGHT_XZ };
+const BRUSH_STONE_TRIM = { xy: P_STONE_TRIM_XY, zy: P_STONE_TRIM_ZY, xz: P_STONE_TRIM_XZ };
+const BRUSH_TIMBER_DARK = { xy: P_TIMBER_DARK_XY, zy: P_TIMBER_DARK_ZY, xz: P_TIMBER_DARK_XZ };
+const BRUSH_TIMBER_MID = { xy: P_TIMBER_MID_XY, zy: P_TIMBER_MID_ZY, xz: P_TIMBER_MID_XZ };
+const BRUSH_SLATE = { xy: P_SLATE_XY, zy: P_SLATE_XY, xz: P_SLATE_XZ };
+
+function semanticWallFrame(g, face, plane, defaultMat = 'ashlar') {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => raw(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function paintBox(g, x0, y0, z0, x1, y1, z1, brush, mat = 'ashlar', weatherPlinth = false) {
+  const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
+  const bx = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
+  const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
+  const by = Math.min(g.dimY - 1, Math.floor(Math.max(y0, y1)));
+  const az = Math.max(0, Math.floor(Math.min(z0, z1)));
+  const bz = Math.min(g.dimZ - 1, Math.floor(Math.max(z0, z1)));
+  const resolvedMat = mat || 'ashlar';
+  for (let y = ay; y <= by; y += 1) {
+    const isTopBot = y === ay || y === by;
+    for (let z = az; z <= bz; z += 1) {
+      const isZFace = z === az || z === bz;
+      for (let x = ax; x <= bx; x += 1) {
+        const isXFace = x === ax || x === bx;
+        const fn = (isTopBot && !isXFace && !isZFace)
+          ? brush.xz
+          : (isXFace && !isZFace)
+            ? brush.zy
+            : brush.xy;
+        let col = fn(x, y, z);
+        if (weatherPlinth && y <= FLOOR_Y + 8) {
+          col = shadeColorHex(col, 0.86, -0.01);
+        }
+        g.set(x, y, z, col, resolvedMat);
+      }
     }
   }
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampAlarm, 'emissive_lamp');
+}
+
+function buildAlarmLantern(g, cx, cy, cz) {
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, P_IRON_DARK, 'iron');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, P_IRON_MID, 'iron');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, P_IRON_DARK, 'iron');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, P_IRON_DARK, 'iron');
+    }
+  }
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampAlarm, 'emissive_rune');
 }
 
 function carveIronSentryWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clearBox(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.stoneTrim);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.stoneLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.stoneTrim);
-  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 5, PALETTE.stoneDark);
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
+  paintBox(g, wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, BRUSH_STONE_TRIM, 'ashlar');
+  paintBox(g, wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, BRUSH_STONE_LIGHT, 'ashlar');
+  paintBox(g, wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, BRUSH_STONE_TRIM, 'ashlar');
+  paintBox(g, wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 5, BRUSH_STONE_DARK, 'stone');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, P_IRON_DARK, 'iron');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, P_IRON_DARK, 'iron');
   // Iron grille mullions
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.ironMid, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.ironMid, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, P_IRON_MID, 'iron');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, P_IRON_MID, 'iron');
 
   paneRecords.push({
     x: wx,
@@ -221,14 +289,14 @@ function carveIronSentryWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords
 
 function carveIronSentryWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clearBox(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.stoneTrim);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.stoneLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.stoneTrim);
-  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 5, wy + halfH + 4, wz + halfW + 3, PALETTE.stoneDark);
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.ironDark, 'metal');
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.ironDark, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.ironMid, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.ironMid, 'metal');
+  paintBox(g, wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, BRUSH_STONE_TRIM, 'ashlar');
+  paintBox(g, wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, BRUSH_STONE_LIGHT, 'ashlar');
+  paintBox(g, wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, BRUSH_STONE_TRIM, 'ashlar');
+  paintBox(g, wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 5, wy + halfH + 4, wz + halfW + 3, BRUSH_STONE_DARK, 'stone');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, P_IRON_DARK, 'iron');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, P_IRON_DARK, 'iron');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, P_IRON_MID, 'iron');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, P_IRON_MID, 'iron');
 
   paneRecords.push({
     x: wx,
@@ -249,17 +317,17 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Massive Grounded Stone Gate Piers, Battered Plinth & Threshold Roadway (gy = 0)
   // Full grounded base slab including roadway threshold
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.stoneDark);
-  g.box(A - 2, GRADE + 1, C - 2, B + 2, FLOOR_Y, D_WALL + 2, PALETTE.stoneMid);
+  paintBox(g, A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, BRUSH_STONE_DARK, 'stone');
+  paintBox(g, A - 2, GRADE + 1, C - 2, B + 2, FLOOR_Y, D_WALL + 2, BRUSH_STONE_MID, 'ashlar', true);
   // Central stone threshold sill with recessed portcullis spike-slot groove across roadway
-  g.box(MID_X - PASS_HW - 2, FLOOR_Y - 1, C - 4, MID_X + PASS_HW + 2, FLOOR_Y, D_WALL + 4, PALETTE.stoneLight);
+  paintBox(g, MID_X - PASS_HW - 2, FLOOR_Y - 1, C - 4, MID_X + PASS_HW + 2, FLOOR_Y, D_WALL + 4, BRUSH_STONE_LIGHT, 'ashlar');
   g.clearBox(MID_X - PASS_HW + 2, FLOOR_Y - 1, MID_Z - 1, MID_X + PASS_HW - 2, FLOOR_Y, MID_Z + 1);
   // Iron threshold slot rails
-  g.box(MID_X - PASS_HW + 1, FLOOR_Y, MID_Z - 2, MID_X + PASS_HW - 1, FLOOR_Y, MID_Z - 2, PALETTE.ironDark, 'metal');
-  g.box(MID_X - PASS_HW + 1, FLOOR_Y, MID_Z + 2, MID_X + PASS_HW - 1, FLOOR_Y, MID_Z + 2, PALETTE.ironDark, 'metal');
+  g.box(MID_X - PASS_HW + 1, FLOOR_Y, MID_Z - 2, MID_X + PASS_HW - 1, FLOOR_Y, MID_Z - 2, P_IRON_DARK, 'iron');
+  g.box(MID_X - PASS_HW + 1, FLOOR_Y, MID_Z + 2, MID_X + PASS_HW - 1, FLOOR_Y, MID_Z + 2, P_IRON_DARK, 'iron');
 
   // 2. Main Gatehouse Masonry Shell (FLOOR_Y..PLATE) & Hollow Guardrooms + Vaulted Passage
-  g.box(A, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.stoneMid);
+  paintBox(g, A, FLOOR_Y, C, B, PLATE, D_WALL, BRUSH_STONE_MID, 'ashlar', true);
   // Carve West & East Guardrooms
   g.clearBox(A + 5, FLOOR_Y + 1, C + 5, MID_X - PASS_HW - 5, PLATE - 5, D_WALL - 5);
   g.clearBox(MID_X + PASS_HW + 5, FLOOR_Y + 1, C + 5, B - 5, PLATE - 5, D_WALL - 5);
@@ -280,30 +348,30 @@ export function build(id = entryId, ctx = {}) {
   const frontButtressX = [A + 6, A + 30, MID_X - PASS_HW - 8, MID_X + PASS_HW + 8, B - 30, B - 6];
   for (const bx of frontButtressX) {
     // Grounded buttress piers down to gy = 0 on front & rear
-    g.box(bx - 4, 0, D_WALL + 1, bx + 4, FLOOR_Y + 12, D_WALL + 7, PALETTE.stoneDark);
-    g.box(bx - 3, FLOOR_Y + 12, D_WALL + 1, bx + 3, MID_Y + 6, D_WALL + 5, PALETTE.stoneMid);
-    g.box(bx - 2, MID_Y + 6, D_WALL + 1, bx + 2, PLATE, D_WALL + 4, PALETTE.stoneLight);
-    g.box(bx - 4, 0, C - 7, bx + 4, FLOOR_Y + 12, C - 1, PALETTE.stoneDark);
-    g.box(bx - 3, FLOOR_Y + 12, C - 5, bx + 3, MID_Y + 6, C - 1, PALETTE.stoneMid);
-    g.box(bx - 2, MID_Y + 6, C - 4, bx + 2, PLATE, C - 1, PALETTE.stoneLight);
+    paintBox(g, bx - 4, 0, D_WALL + 1, bx + 4, FLOOR_Y + 12, D_WALL + 7, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, bx - 3, FLOOR_Y + 12, D_WALL + 1, bx + 3, MID_Y + 6, D_WALL + 5, BRUSH_STONE_MID, 'ashlar');
+    paintBox(g, bx - 2, MID_Y + 6, D_WALL + 1, bx + 2, PLATE, D_WALL + 4, BRUSH_STONE_LIGHT, 'ashlar');
+    paintBox(g, bx - 4, 0, C - 7, bx + 4, FLOOR_Y + 12, C - 1, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, bx - 3, FLOOR_Y + 12, C - 5, bx + 3, MID_Y + 6, C - 1, BRUSH_STONE_MID, 'ashlar');
+    paintBox(g, bx - 2, MID_Y + 6, C - 4, bx + 2, PLATE, C - 1, BRUSH_STONE_LIGHT, 'ashlar');
   }
   const sideButtressZ = [C + 6, C + 30, MID_Z, D_WALL - 30, D_WALL - 6];
   for (const bz of sideButtressZ) {
-    g.box(A - 7, 0, bz - 4, A - 1, FLOOR_Y + 12, bz + 4, PALETTE.stoneDark);
-    g.box(A - 5, FLOOR_Y + 12, bz - 3, A - 1, MID_Y + 6, bz + 3, PALETTE.stoneMid);
-    g.box(A - 4, MID_Y + 6, bz - 2, A - 1, PLATE, bz + 2, PALETTE.stoneLight);
-    g.box(B + 1, 0, bz - 4, B + 7, FLOOR_Y + 12, bz + 4, PALETTE.stoneDark);
-    g.box(B + 1, FLOOR_Y + 12, bz - 3, B + 5, MID_Y + 6, bz + 3, PALETTE.stoneMid);
-    g.box(B + 1, MID_Y + 6, bz - 2, B + 4, PLATE, bz + 2, PALETTE.stoneLight);
+    paintBox(g, A - 7, 0, bz - 4, A - 1, FLOOR_Y + 12, bz + 4, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, A - 5, FLOOR_Y + 12, bz - 3, A - 1, MID_Y + 6, bz + 3, BRUSH_STONE_MID, 'ashlar');
+    paintBox(g, A - 4, MID_Y + 6, bz - 2, A - 1, PLATE, bz + 2, BRUSH_STONE_LIGHT, 'ashlar');
+    paintBox(g, B + 1, 0, bz - 4, B + 7, FLOOR_Y + 12, bz + 4, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, B + 1, FLOOR_Y + 12, bz - 3, B + 5, MID_Y + 6, bz + 3, BRUSH_STONE_MID, 'ashlar');
+    paintBox(g, B + 1, MID_Y + 6, bz - 2, B + 4, PLATE, bz + 2, BRUSH_STONE_LIGHT, 'ashlar');
   }
 
   // Horizontal dressed stone stringcourses & iron tie-rod plates around all 4 facades
   for (const sy of [FLOOR_Y + 2, MID_Y - 1, PLATE - 4, PLATE]) {
-    const col = sy === PLATE ? PALETTE.stoneTrim : PALETTE.stoneLight;
-    g.box(A - 4, sy, C - 4, B + 4, sy + 2, C + 1, col);
-    g.box(A - 4, sy, D_WALL - 1, B + 4, sy + 2, D_WALL + 4, col);
-    g.box(A - 4, sy, C - 4, A + 1, sy + 2, D_WALL + 4, col);
-    g.box(B - 1, sy, C - 4, B + 4, sy + 2, D_WALL + 4, col);
+    const brush = sy === PLATE ? BRUSH_STONE_TRIM : BRUSH_STONE_LIGHT;
+    paintBox(g, A - 4, sy, C - 4, B + 4, sy + 2, C + 1, brush, 'ashlar');
+    paintBox(g, A - 4, sy, D_WALL - 1, B + 4, sy + 2, D_WALL + 4, brush, 'ashlar');
+    paintBox(g, A - 4, sy, C - 4, A + 1, sy + 2, D_WALL + 4, brush, 'ashlar');
+    paintBox(g, B - 1, sy, C - 4, B + 4, sy + 2, D_WALL + 4, brush, 'ashlar');
   }
   // Keep archway clean where lower stringcourses crossed
   g.clearBox(MID_X - PASS_HW, FLOOR_Y + 1, C - 5, MID_X + PASS_HW, ARCH_SPRING, C + 2);
@@ -311,9 +379,9 @@ export function build(id = entryId, ctx = {}) {
 
   // Exterior vertical iron chain chases on left & right walls
   for (const cx of [A - 3, B + 3]) {
-    g.box(cx - 1, FLOOR_Y + 6, MID_Z - 3, cx + 1, PLATE + 8, MID_Z + 3, PALETTE.ironDark, 'metal');
+    g.box(cx - 1, FLOOR_Y + 6, MID_Z - 3, cx + 1, PLATE + 8, MID_Z + 3, P_IRON_DARK, 'iron');
     for (let cy = FLOOR_Y + 10; cy <= PLATE + 4; cy += 6) {
-      g.box(cx - 2, cy, MID_Z - 1, cx + 2, cy + 2, MID_Z + 1, PALETTE.ironRivet, 'metal');
+      g.box(cx - 2, cy, MID_Z - 1, cx + 2, cy + 2, MID_Z + 1, P_IRON_RIVET, 'iron');
     }
   }
 
@@ -322,22 +390,22 @@ export function build(id = entryId, ctx = {}) {
     ['front', D_WALL],
     ['rear', C],
   ]) {
-    const stamp = wallFrame(g, faceName, planeZ);
+    const stamp = semanticWallFrame(g, faceName, planeZ, 'ashlar');
     steppedPier(stamp, {
       center: MID_X - PASS_HW - 3,
       base: FLOOR_Y,
       spring: ARCH_SPRING,
       half: 3,
-      stone: PALETTE.stoneMid,
-      trim: PALETTE.stoneTrim,
+      stone: P_STONE_MID_XY,
+      trim: P_STONE_TRIM_XY,
     });
     steppedPier(stamp, {
       center: MID_X + PASS_HW + 3,
       base: FLOOR_Y,
       spring: ARCH_SPRING,
       half: 3,
-      stone: PALETTE.stoneMid,
-      trim: PALETTE.stoneTrim,
+      stone: P_STONE_MID_XY,
+      trim: P_STONE_TRIM_XY,
     });
     archRing(stamp, {
       center: MID_X,
@@ -345,9 +413,9 @@ export function build(id = entryId, ctx = {}) {
       radius: PASS_HW,
       thickness: 5,
       depth: 5,
-      stone: PALETTE.stoneLight,
-      joint: PALETTE.stoneDark,
-      key: PALETTE.bronzeBell,
+      stone: P_STONE_LIGHT_XY,
+      joint: P_STONE_DARK_XY,
+      key: P_BRONZE,
     });
   }
 
@@ -358,79 +426,79 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(MID_X - PASS_HW + 1, ARCH_SPRING + 16, MID_Z - 2, MID_X + PASS_HW - 1, PLATE + 2, MID_Z + 2);
   // Vertical iron spear bars with sharp lower spikes
   for (let px = MID_X - PASS_HW + 3; px <= MID_X + PASS_HW - 3; px += 5) {
-    g.box(px - 1, PORT_BOT, MID_Z - 1, px + 1, PORT_TOP, MID_Z + 1, PALETTE.ironDark, 'metal');
+    g.box(px - 1, PORT_BOT, MID_Z - 1, px + 1, PORT_TOP, MID_Z + 1, P_IRON_DARK, 'iron');
     // Lower iron spike point
-    g.box(px, PORT_BOT - 4, MID_Z, px, PORT_BOT - 1, MID_Z, PALETTE.ironRivet, 'metal');
+    g.box(px, PORT_BOT - 4, MID_Z, px, PORT_BOT - 1, MID_Z, P_IRON_RIVET, 'iron');
   }
   // Horizontal riveted iron crossbars
   for (let py = PORT_BOT + 2; py <= PORT_TOP - 2; py += 9) {
-    g.box(MID_X - PASS_HW + 2, py, MID_Z - 1, MID_X + PASS_HW - 2, py + 2, MID_Z + 1, PALETTE.ironMid, 'metal');
+    g.box(MID_X - PASS_HW + 2, py, MID_Z - 1, MID_X + PASS_HW - 2, py + 2, MID_Z + 1, P_IRON_MID, 'iron');
   }
 
   // 6. Crenellated Battlements, Corbelled Machicolations, Flank Watch Turrets & Winch/Bell Gantry
   const PARA_TOP = PLATE + 12;
   // Corbel brackets around parapet eaves
   for (let mx = A; mx <= B; mx += 8) {
-    g.box(mx - 1, PLATE - 6, D_WALL + 1, mx + 1, PLATE, D_WALL + 5, PALETTE.stoneDark);
-    g.box(mx - 1, PLATE - 6, C - 5, mx + 1, PLATE, C - 1, PALETTE.stoneDark);
+    paintBox(g, mx - 1, PLATE - 6, D_WALL + 1, mx + 1, PLATE, D_WALL + 5, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, mx - 1, PLATE - 6, C - 5, mx + 1, PLATE, C - 1, BRUSH_STONE_DARK, 'stone');
   }
   for (let mz = C; mz <= D_WALL; mz += 8) {
-    g.box(A - 5, PLATE - 6, mz - 1, A - 1, PLATE, mz + 1, PALETTE.stoneDark);
-    g.box(B + 1, PLATE - 6, mz - 1, B + 5, PLATE, mz + 1, PALETTE.stoneDark);
+    paintBox(g, A - 5, PLATE - 6, mz - 1, A - 1, PLATE, mz + 1, BRUSH_STONE_DARK, 'stone');
+    paintBox(g, B + 1, PLATE - 6, mz - 1, B + 5, PLATE, mz + 1, BRUSH_STONE_DARK, 'stone');
   }
   // Parapet base wall
-  g.box(A - 2, PLATE + 1, C - 2, B + 2, PLATE + 6, C + 2, PALETTE.stoneMid);
-  g.box(A - 2, PLATE + 1, D_WALL - 2, B + 2, PLATE + 6, D_WALL + 2, PALETTE.stoneMid);
-  g.box(A - 2, PLATE + 1, C - 2, A + 2, PLATE + 6, D_WALL + 2, PALETTE.stoneMid);
-  g.box(B - 2, PLATE + 1, C - 2, B + 2, PLATE + 6, D_WALL + 2, PALETTE.stoneMid);
+  paintBox(g, A - 2, PLATE + 1, C - 2, B + 2, PLATE + 6, C + 2, BRUSH_STONE_MID, 'ashlar');
+  paintBox(g, A - 2, PLATE + 1, D_WALL - 2, B + 2, PLATE + 6, D_WALL + 2, BRUSH_STONE_MID, 'ashlar');
+  paintBox(g, A - 2, PLATE + 1, C - 2, A + 2, PLATE + 6, D_WALL + 2, BRUSH_STONE_MID, 'ashlar');
+  paintBox(g, B - 2, PLATE + 1, C - 2, B + 2, PLATE + 6, D_WALL + 2, BRUSH_STONE_MID, 'ashlar');
   // Crenellated merlons
   for (let mx = A; mx <= B - 6; mx += 12) {
-    g.box(mx, PLATE + 7, D_WALL - 2, mx + 6, PARA_TOP, D_WALL + 3, PALETTE.stoneLight);
-    g.box(mx, PLATE + 7, C - 3, mx + 6, PARA_TOP, C + 2, PALETTE.stoneLight);
+    paintBox(g, mx, PLATE + 7, D_WALL - 2, mx + 6, PARA_TOP, D_WALL + 3, BRUSH_STONE_LIGHT, 'ashlar');
+    paintBox(g, mx, PLATE + 7, C - 3, mx + 6, PARA_TOP, C + 2, BRUSH_STONE_LIGHT, 'ashlar');
   }
   for (let mz = C + 6; mz <= D_WALL - 12; mz += 12) {
-    g.box(A - 3, PLATE + 7, mz, A + 2, PARA_TOP, mz + 6, PALETTE.stoneLight);
-    g.box(B - 2, PLATE + 7, mz, B + 3, PARA_TOP, mz + 6, PALETTE.stoneLight);
+    paintBox(g, A - 3, PLATE + 7, mz, A + 2, PARA_TOP, mz + 6, BRUSH_STONE_LIGHT, 'ashlar');
+    paintBox(g, B - 2, PLATE + 7, mz, B + 3, PARA_TOP, mz + 6, BRUSH_STONE_LIGHT, 'ashlar');
   }
 
   // Twin Raised Stepped Guardhouse Bastion Turrets at West & East Flanks
   for (const tx of [A + 18, B - 18]) {
-    g.box(tx - 14, PLATE + 1, MID_Z - 18, tx + 14, PLATE + 24, MID_Z + 18, PALETTE.stoneMid);
+    paintBox(g, tx - 14, PLATE + 1, MID_Z - 18, tx + 14, PLATE + 24, MID_Z + 18, BRUSH_STONE_MID, 'ashlar');
     g.clearBox(tx - 10, PLATE + 2, MID_Z - 14, tx + 10, PLATE + 21, MID_Z + 14);
-    g.box(tx - 15, PLATE + 22, MID_Z - 19, tx + 15, PLATE + 24, MID_Z + 19, PALETTE.stoneTrim);
+    paintBox(g, tx - 15, PLATE + 22, MID_Z - 19, tx + 15, PLATE + 24, MID_Z + 19, BRUSH_STONE_TRIM, 'ashlar');
     // Stepped pyramidal slate cap
     for (let s = 0; s < 12; s++) {
       const rx = 15 - s;
       const rz = 19 - s;
-      g.box(tx - rx, PLATE + 25 + s, MID_Z - rz, tx + rx, PLATE + 25 + s, MID_Z + rz, s % 2 === 0 ? PALETTE.slateDark : PALETTE.stoneDark);
+      paintBox(g, tx - rx, PLATE + 25 + s, MID_Z - rz, tx + rx, PLATE + 25 + s, MID_Z + rz, s % 2 === 0 ? BRUSH_SLATE : BRUSH_STONE_DARK, 'tile');
     }
-    g.box(tx - 1, PLATE + 37, MID_Z - 1, tx + 1, PLATE + 43, MID_Z + 1, PALETTE.ironDark, 'metal');
+    g.box(tx - 1, PLATE + 37, MID_Z - 1, tx + 1, PLATE + 43, MID_Z + 1, P_IRON_DARK, 'iron');
   }
 
   // Central Overhead Counterweight Winch Beam Frame, Geared Windlass & Bronze Alarm Bell
   const WINCH_Y = PLATE + 26;
   for (const wx of [MID_X - 24, MID_X + 24]) {
     for (const wz of [MID_Z - 10, MID_Z + 10]) {
-      g.box(wx - 2, PLATE + 1, wz - 2, wx + 2, WINCH_Y + 8, wz + 2, PALETTE.timberDark);
-      g.box(wx - 3, PLATE + 1, wz - 3, wx + 3, PLATE + 6, wz + 3, PALETTE.ironDark, 'metal');
+      paintBox(g, wx - 2, PLATE + 1, wz - 2, wx + 2, WINCH_Y + 8, wz + 2, BRUSH_TIMBER_DARK, 'timber');
+      g.box(wx - 3, PLATE + 1, wz - 3, wx + 3, PLATE + 6, wz + 3, P_IRON_DARK, 'iron');
     }
-    g.box(wx - 2, WINCH_Y + 4, MID_Z - 12, wx + 2, WINCH_Y + 8, MID_Z + 12, PALETTE.timberMid);
+    paintBox(g, wx - 2, WINCH_Y + 4, MID_Z - 12, wx + 2, WINCH_Y + 8, MID_Z + 12, BRUSH_TIMBER_MID, 'timber');
   }
   // Overhead timber gantry crossbeams & roof canopy over winch
-  g.box(MID_X - 27, WINCH_Y + 6, MID_Z - 12, MID_X + 27, WINCH_Y + 10, MID_Z + 12, PALETTE.timberDark);
+  paintBox(g, MID_X - 27, WINCH_Y + 6, MID_Z - 12, MID_X + 27, WINCH_Y + 10, MID_Z + 12, BRUSH_TIMBER_DARK, 'timber');
   for (let rs = 0; rs < 8; rs++) {
-    g.box(MID_X - 28 + rs, WINCH_Y + 10 + rs, MID_Z - 14 + rs, MID_X + 28 - rs, WINCH_Y + 10 + rs, MID_Z + 14 - rs, rs % 2 === 0 ? PALETTE.slateDark : PALETTE.timberMid);
+    paintBox(g, MID_X - 28 + rs, WINCH_Y + 10 + rs, MID_Z - 14 + rs, MID_X + 28 - rs, WINCH_Y + 10 + rs, MID_Z + 14 - rs, rs % 2 === 0 ? BRUSH_SLATE : BRUSH_TIMBER_MID, rs % 2 === 0 ? 'tile' : 'timber');
   }
   // Iron windlass drum, gear wheels & vertical lift chains connected to portcullis
-  g.box(MID_X - 22, PLATE + 14, MID_Z - 2, MID_X + 22, PLATE + 18, MID_Z + 2, PALETTE.ironMid, 'metal');
+  g.box(MID_X - 22, PLATE + 14, MID_Z - 2, MID_X + 22, PLATE + 18, MID_Z + 2, P_IRON_MID, 'iron');
   for (const gx of [MID_X - 18, MID_X + 18]) {
-    g.box(gx - 2, PLATE + 10, MID_Z - 6, gx + 2, PLATE + 22, MID_Z + 6, PALETTE.ironDark, 'metal');
-    g.box(gx - 1, PORT_TOP, MID_Z - 1, gx + 1, PLATE + 16, MID_Z + 1, PALETTE.ironRivet, 'metal');
+    g.box(gx - 2, PLATE + 10, MID_Z - 6, gx + 2, PLATE + 22, MID_Z + 6, P_IRON_DARK, 'iron');
+    g.box(gx - 1, PORT_TOP, MID_Z - 1, gx + 1, PLATE + 16, MID_Z + 1, P_IRON_RIVET, 'iron');
   }
   // Hanging Bronze Alarm Bell in center of winch gantry
-  g.box(MID_X - 1, WINCH_Y, MID_Z - 1, MID_X + 1, WINCH_Y + 6, MID_Z + 1, PALETTE.ironDark, 'metal');
-  g.box(MID_X - 3, WINCH_Y - 5, MID_Z - 3, MID_X + 3, WINCH_Y, MID_Z + 3, PALETTE.bronzeBell, 'metal');
-  g.box(MID_X - 4, WINCH_Y - 7, MID_Z - 4, MID_X + 4, WINCH_Y - 5, MID_Z + 4, PALETTE.bronzeBell, 'metal');
+  g.box(MID_X - 1, WINCH_Y, MID_Z - 1, MID_X + 1, WINCH_Y + 6, MID_Z + 1, P_IRON_DARK, 'iron');
+  g.box(MID_X - 3, WINCH_Y - 5, MID_Z - 3, MID_X + 3, WINCH_Y, MID_Z + 3, P_BRONZE, 'brass');
+  g.box(MID_X - 4, WINCH_Y - 7, MID_Z - 4, MID_X + 4, WINCH_Y - 5, MID_Z + 4, P_BRONZE, 'brass');
 
   // 7. Iron-Framed Pass-Through Real Glass Guard Windows on All 4 Facades (18 glassPanes)
   // Front facade (4 windows: 2 lower + 2 upper on flank bastions)
@@ -458,14 +526,14 @@ export function build(id = entryId, ctx = {}) {
 
   // 8. Interior Guardroom Furnishings (Winch Counterweights, Gear Racks & Duty Table)
   // West guardroom counterweight stone block & iron winch wheel
-  g.box(A + 12, FLOOR_Y + 1, MID_Z - 6, A + 24, FLOOR_Y + 18, MID_Z + 6, PALETTE.stoneDark);
-  g.box(A + 16, FLOOR_Y + 18, MID_Z - 2, A + 20, PLATE - 5, MID_Z + 2, PALETTE.ironDark, 'metal');
+  paintBox(g, A + 12, FLOOR_Y + 1, MID_Z - 6, A + 24, FLOOR_Y + 18, MID_Z + 6, BRUSH_STONE_DARK, 'stone');
+  g.box(A + 16, FLOOR_Y + 18, MID_Z - 2, A + 20, PLATE - 5, MID_Z + 2, P_IRON_DARK, 'iron');
   // East guardroom duty table & iron weapon rack
-  g.box(B - 28, FLOOR_Y + 1, MID_Z + 4, B - 12, FLOOR_Y + 11, MID_Z + 18, PALETTE.timberDark);
-  g.box(B - 29, FLOOR_Y + 11, MID_Z + 3, B - 11, FLOOR_Y + 13, MID_Z + 19, PALETTE.timberMid);
-  g.box(B - 24, FLOOR_Y + 1, C + 10, B - 12, FLOOR_Y + 20, C + 14, PALETTE.ironMid, 'metal');
+  paintBox(g, B - 28, FLOOR_Y + 1, MID_Z + 4, B - 12, FLOOR_Y + 11, MID_Z + 18, BRUSH_TIMBER_DARK, 'timber');
+  paintBox(g, B - 29, FLOOR_Y + 11, MID_Z + 3, B - 11, FLOOR_Y + 13, MID_Z + 19, BRUSH_TIMBER_MID, 'timber');
+  g.box(B - 24, FLOOR_Y + 1, C + 10, B - 12, FLOOR_Y + 20, C + 14, P_IRON_MID, 'iron');
 
-  // 9. Iron-Caged Alarm Lanterns (emissive_lamp)
+  // 9. Iron-Caged Alarm Lanterns (emissive_rune)
   for (const [lx, ly, lz] of [
     [MID_X - PASS_HW - 6, FLOOR_Y + 34, D_WALL + 5],
     [MID_X + PASS_HW + 6, FLOOR_Y + 34, D_WALL + 5],
@@ -479,7 +547,7 @@ export function build(id = entryId, ctx = {}) {
     buildAlarmLantern(g, lx, ly, lz);
   }
 
-  // 10. Legion Banners & Damp-Proof Archway Curtains (14 clothParts, all pin: 'top')
+  // 10. Legion Banners & Damp-Proof Archway Curtains (all pin: 'top')
   // 4 Tall legion banners flanking front & rear archways
   for (const [bx, bz] of [
     [MID_X - PASS_HW - 12, D_WALL + 5],
@@ -487,7 +555,7 @@ export function build(id = entryId, ctx = {}) {
     [MID_X - PASS_HW - 12, C - 5],
     [MID_X + PASS_HW + 12, C - 5],
   ]) {
-    g.box(bx - 5, PLATE - 6, bz - 1, bx + 5, PLATE - 5, bz + 1, PALETTE.ironDark, 'metal');
+    g.box(bx - 5, PLATE - 6, bz - 1, bx + 5, PLATE - 5, bz + 1, P_IRON_DARK, 'iron');
     clothRecords.push({
       x: bx,
       y: PLATE - 24,
