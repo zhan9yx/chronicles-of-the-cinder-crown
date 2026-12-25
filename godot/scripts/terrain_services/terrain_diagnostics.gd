@@ -151,6 +151,7 @@ static func legacy_chunk_counts(chunks: Dictionary) -> Dictionary:
 ## `SeedTerrainStreamer.get_stats()` for the legacy chunk streamer `s`.
 static func build_legacy_stats(s) -> Dictionary:
 	var counts: Dictionary = legacy_chunk_counts(s._chunks)
+	var leg = s._legacy_svc
 	var h_stats: Dictionary = s._horizon.get_ring_stats() if (s._horizon != null and is_instance_valid(s._horizon)) else {}
 	return {
 		"world_seed": s._world_seed,
@@ -161,18 +162,18 @@ static func build_legacy_stats(s) -> Dictionary:
 		"near_1m_chunk_count": int(counts["near"]),
 		"mid_2m_chunk_count": int(counts["mid"]),
 		"physics_chunk_count": int(counts["physics"]),
-		"total_chunks_built": s._total_chunks_built,
-		"total_chunks_evicted": s._total_chunks_evicted,
-		"avg_chunk_build_ms": s._total_build_time_ms / float(maxi(1, s._total_chunks_built)),
-		"max_chunk_build_ms": s._max_chunk_build_ms,
+		"total_chunks_built": leg.total_chunks_built,
+		"total_chunks_evicted": leg.total_chunks_evicted,
+		"avg_chunk_build_ms": leg.total_build_time_ms / float(maxi(1, leg.total_chunks_built)),
+		"max_chunk_build_ms": leg.max_chunk_build_ms,
 		"vertex_count": int(counts["vertices"]),
 		"triangle_count": int(counts["triangles"]),
 		"overhang_count": int(counts["overhangs"]),
 		"scatter_instance_count": int(counts["scatter"]),
 		"ore_vein_count": int(counts["ores"]),
-		"capital_mask_count": s._capital_masks.size(),
-		"edit_count": s._terrain_edits.size(),
-		"edit_revision": s._edit_revision,
+		"capital_mask_count": leg.capital_masks.size(),
+		"edit_count": leg.terrain_edits.size(),
+		"edit_revision": leg.edit_revision,
 		"horizon_attached": bool(h_stats.get("attached", false)),
 		"horizon_ring_count": int(h_stats.get("ring_count", 0)),
 		"horizon_total_triangles": int(h_stats.get("total_triangles", 0)),
@@ -184,18 +185,22 @@ static func build_legacy_stats(s) -> Dictionary:
 
 ## `SeedTerrainStreamer.get_relief_streaming_stats()` for the relief streamer `s`.
 static func build_relief_streaming_stats(s) -> Dictionary:
+	var store = s._resident_store
+	var hab = s._habitat_ctrl
+	var ref_ctrl = s._refinement_ctrl
+	var rd = s._readiness_tracker
 	var qstats: Dictionary = s._v5_queue.get_stats() if s._v5_queue != null else {}
 	var total_dropped: int = int(qstats.get("dropped_stale", 0)) + s._v5_rust_dropped_stale
-	var hab_tiles: int = s._v5_loaded_habitat_keys.size()
-	if s._v5_micro_runtime != null and is_instance_valid(s._v5_micro_runtime) and s._v5_micro_runtime.has_method("get_habitat_stats"):
-		var hst: Dictionary = s._v5_micro_runtime.call("get_habitat_stats") as Dictionary
+	var hab_tiles: int = hab.loaded_habitat_keys.size()
+	if hab.micro_runtime != null and is_instance_valid(hab.micro_runtime) and hab.micro_runtime.has_method("get_habitat_stats"):
+		var hst: Dictionary = hab.micro_runtime.call("get_habitat_stats") as Dictionary
 		hab_tiles = maxi(hab_tiles, int(hst.get("tile_count", 0)))
 
 	var lod_counts: Dictionary = {"lod0": 0, "lod1": 0, "lod2": 0, "lod3": 0}
 	var collider_counts: Dictionary = {"heightmap": 0, "concave": 0}
 	var total_collider_tris: int = 0
 	var refined_tile_count: int = 0
-	for rec_v: Variant in s._v5_resident_tiles.values():
+	for rec_v: Variant in store.resident_tiles.values():
 		var rec: Dictionary = rec_v as Dictionary
 		var lkey: String = "lod%d" % clampi(int(rec.get("lod", 1)), 0, 3)
 		lod_counts[lkey] = int(lod_counts.get(lkey, 0)) + 1
@@ -207,83 +212,85 @@ static func build_relief_streaming_stats(s) -> Dictionary:
 			var kind: String = str(body.get_meta("collision_kind", "concave"))
 			collider_counts[kind] = int(collider_counts.get(kind, 0)) + 1
 
-	var base_pending: int = int(qstats.get("pending_tiles", 0)) + s._v5_ring_backlog_size() + s._v5_pending_evictions.size()
-	var ref_pending: int = s._v7_scheduler.get_refinement_pending_count() if (s._v6_refinement_enabled and s._v7_scheduler != null) else 0
+	var base_pending: int = int(qstats.get("pending_tiles", 0)) + s._v5_ring_backlog_size() + store.pending_evictions.size()
+	var ref_pending: int = ref_ctrl.scheduler.get_refinement_pending_count() if (ref_ctrl.enabled and ref_ctrl.scheduler != null) else 0
 	var total_pending: int = base_pending + ref_pending
 
 	return {
 		"active": s._relief_v5_active,
-		"v6_active": s._v6_refinement_enabled,
+		"v6_active": ref_ctrl.enabled,
 		"revision": s._v5_revision,
-		"loaded_tiles": s._v5_resident_tiles.size(),
+		"loaded_tiles": store.resident_tiles.size(),
 		"refined_tiles": refined_tile_count,
 		"pending_tiles": total_pending,
 		"base_pending_tiles": base_pending,
 		"refinement_pending_candidates": ref_pending,
 		"has_pending_visual_work": s.has_pending_visual_work() if s._relief_v5_active else false,
 		"dropped_stale": total_dropped,
-		"underfoot_missing_count": s._v5_underfoot_missing_count,
-		"collision_gap_frames": s._v6_collision_gap_frames,
-		"duplicate_model_loads": s._v6_duplicate_model_loads,
+		"underfoot_missing_count": store.underfoot_missing_count,
+		"collision_gap_frames": store.collision_gap_frames,
+		"duplicate_model_loads": store.duplicate_model_loads,
 		"last_commit_ms": float(qstats.get("last_commit_ms", 0.0)),
 		"p95_commit_ms": float(qstats.get("p95_commit_ms", 0.0)),
 		"terrain_tris": int(qstats.get("terrain_tris", 0)),
 		"habitat_tiles": hab_tiles,
-		"habitat_pending": s._v5_habitat_candidates.size() + s._v5_dirty_habitat_keys.size() + s._v5_pending_habitat_evictions.size(),
+		"habitat_pending": hab.habitat_candidates.size() + hab.dirty_habitat_keys.size() + hab.pending_habitat_evictions.size(),
 		"lru_evictions": int(qstats.get("lru_evictions", 0)),
-		"pending_evictions": s._v5_pending_evictions.size(),
+		"pending_evictions": store.pending_evictions.size(),
 		"quality_tier": s._quality_tier,
 		"lod_counts": lod_counts,
 		"collider_counts": collider_counts,
 		"collider_tris": total_collider_tris,
 		"ring_request_backlog": s._v5_ring_backlog_size(),
 		"ring0_outer_m": s._get_v5_ring0_outer_m(),
-		"last_live_pump_ms": s._v5_last_pump_ms,
-		"peak_live_pump_ms": s._v5_peak_pump_ms,
+		"last_live_pump_ms": rd.last_pump_ms,
+		"peak_live_pump_ms": rd.peak_pump_ms,
 		"estimated_memory_mib": float(qstats.get("estimated_memory_mib", 0.0)),
 		"queued_tiles": int(qstats.get("queued_tiles", 0)),
 		"inflight_tiles": int(qstats.get("inflight_tiles", 0)),
 		"ready_to_commit": int(qstats.get("ready_to_commit", 0)),
-		"staging_tiles": s._v5_staging_tiles.size(),
-		"sync_builds": s._v5_sync_builds,
-		"async_commits": s._v5_async_commits,
-		"atomic_swaps": s._v5_atomic_swaps,
+		"staging_tiles": store.staging_tiles.size(),
+		"sync_builds": store.sync_builds,
+		"async_commits": store.async_commits,
+		"atomic_swaps": store.atomic_swaps,
 		"horizon_rebuilds": s._v5_horizon_rebuilds,
 	}
 
 
 ## `SeedTerrainStreamer.get_v6_streaming_stats()` for the relief streamer `s`.
 static func build_v6_streaming_stats(s) -> Dictionary:
+	var store = s._resident_store
+	var ref_ctrl = s._refinement_ctrl
 	var base: Dictionary = s.get_relief_streaming_stats()
 	var refined_tris_total: int = 0
 	var refined_count: int = 0
-	for rec_v: Variant in s._v5_resident_tiles.values():
+	for rec_v: Variant in store.resident_tiles.values():
 		var rec: Dictionary = rec_v as Dictionary
 		if bool(rec.get("refined", false)):
 			refined_count += 1
 			refined_tris_total += int(rec.get("triangle_count", 0))
-	base["v6_active"] = s._v6_refinement_enabled
+	base["v6_active"] = ref_ctrl.enabled
 	base["refined_tiles"] = refined_count
 	base["refined_tris_total"] = refined_tris_total
-	base["refined_budget_tris"] = s._v6_tile_tri_budget
-	base["refined_total_budget_tris"] = s._v6_total_tri_budget
-	base["cached_meshes"] = s._v6_mesh_cache.size()
-	base["v6_cache_hits"] = s._v6_cache_hits
-	base["v6_cache_misses"] = s._v6_cache_misses
-	base["duplicate_model_loads"] = s._v6_duplicate_model_loads
-	base["collision_gap_frames"] = s._v6_collision_gap_frames
-	base["handover_count"] = s._v6_handover_count
-	base["refined_swap_count"] = s._v6_refined_swap_count
-	base["fallback_v5_tiles"] = s._v6_fallback_v5_tiles
-	base["v6_last_commit_ms"] = s._v6_commit_window.last_ms
-	base["v6_p95_commit_ms"] = s._v6_commit_window.p95_ms()
-	base["v6_last_rust_refine_ms"] = s._v6_last_rust_refine_ms
-	base["composition_packet_hash"] = str(s._v6_composition_packet.get("packet_hash", ""))
-	if s._v7_scheduler != null:
+	base["refined_budget_tris"] = ref_ctrl.tile_tri_budget
+	base["refined_total_budget_tris"] = ref_ctrl.total_tri_budget
+	base["cached_meshes"] = store.mesh_cache.size()
+	base["v6_cache_hits"] = store.cache_hits
+	base["v6_cache_misses"] = store.cache_misses
+	base["duplicate_model_loads"] = store.duplicate_model_loads
+	base["collision_gap_frames"] = store.collision_gap_frames
+	base["handover_count"] = store.handover_count
+	base["refined_swap_count"] = store.refined_swap_count
+	base["fallback_v5_tiles"] = store.fallback_v5_tiles
+	base["v6_last_commit_ms"] = store.commit_window.last_ms
+	base["v6_p95_commit_ms"] = store.commit_window.p95_ms()
+	base["v6_last_rust_refine_ms"] = ref_ctrl.last_rust_refine_ms
+	base["composition_packet_hash"] = str(ref_ctrl.composition_packet.get("packet_hash", ""))
+	if ref_ctrl.scheduler != null:
 		var base_p: int = int(base.get("base_pending_tiles", 0))
-		var b_state: Dictionary = s._v7_scheduler.compute_budget_state(
-			s._v5_resident_tiles,
-			s._v5_staging_tiles,
+		var b_state: Dictionary = ref_ctrl.scheduler.compute_budget_state(
+			store.resident_tiles,
+			store.staging_tiles,
 			int(base.get("terrain_tris", 0)),
 			base_p
 		)
