@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.5`, evolved `2026-12-25` across **`120` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `32` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.6`, evolved `2026-12-25` across **`124` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `36` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.6` (`2026-12-25`, Batch L2-Arch #31 `471b003e`, crossing `124` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **Cloth Tint RGB Channel Ceiling (`<= 0xf0` / `240`) Against Jet-Black Collapse**: `addSurfaceSheet()` multiplies cloth vertex colors by `topShade = 1.04`; any RGB channel `>= 0xf7` (`247/255 * 1.04 > 1.01`) triggers downstream `0..255` byte auto-normalization (`col / 255`) and renders the banner jet black! Cap every channel of `clothParts[].tint` at `<= 0xf0` (e.g., `0xb67ee6` instead of `0xc084fc`, `0xdce4ee` instead of `0xf8fafc`).
+  - **Verandah Canopy & Clerestory Cupola Clearance**: When a front verandah roof attaches below `PLATE`, mount main-wall pier banners strictly below `canopyWallMeetY - 6` (`declipped: 0`, `pinGap: 0.00`); on rooftop clerestory cupolas, stamp corner posts outside the glazing envelope, `g.clearBox()` the full cupola interior strictly *after* posts and roof slopes, and inset cupola `glassPanes` >= 1 vox inside the cleared cavity.
 
 - **`v2.5` (`2026-12-25`, Batch L2-Arch #30 `488fab48`, crossing `120` Single-Gold `0.0625m` 5-Capital Buildings — `1.46M` `matte_voxel` eliminated across `#29+#30`)**:
   - **Slope-Ready Plinth Double-Shift Trap (`handle.bounds === handle.object3D.bounds` Alias)**: `finish()` aliases `handle.bounds === handle.object3D.bounds`, so subtracting `gradeMeters` from both double-shifts `bounds.min.y` to `-1.75m`. Pass `groundOffsetY: 0` to `finish()`, guard `handle.object3D.bounds !== handle.bounds`, shift `handle.bounds` and `handle.object3D.buffers` once, and author separable kinetic child groups directly in grade-shifted `(gy - GRADE) * VS` coordinates.
