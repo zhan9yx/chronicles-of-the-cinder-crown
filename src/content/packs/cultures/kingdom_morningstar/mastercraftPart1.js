@@ -2082,7 +2082,7 @@ function _upgradeLa28Entry(entry, cfg) {
 
 const _LA28_SPECS = Object.freeze({
   c3_ms_bld_abbey_meadery_cloister: _la28Spec(_la28_la31MsBldAbbeyMeaderyCloister, [171, 187, 157]),
-  c3_ms_bld_griffin_chancery_manor: _la28Spec(_la28_la32MsBldGriffinChanceryManor, [174, 155, 128]),
+  c3_ms_bld_griffin_chancery_manor: _la28Spec(_la28_la32MsBldGriffinChanceryManor, [174, 155, 127]),
 });
 
 

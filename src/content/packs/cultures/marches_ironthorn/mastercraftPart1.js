@@ -2776,7 +2776,7 @@ function _upgradeLa28Entry(entry, cfg) {
 
 const _LA28_SPECS = Object.freeze({
   c3_it_bld_crenellated_signal_watchhouse: _la28Spec(_la28_la32ItBldCrenellatedSignalWatchhouse, [169, 202, 137]),
-  c3_it_bld_smoked_larch_pelt_storehouse: _la28Spec(_la28_la32ItBldSmokedLarchPeltStorehouse, [179, 164, 133]),
+  c3_it_bld_smoked_larch_pelt_storehouse: _la28Spec(_la28_la32ItBldSmokedLarchPeltStorehouse, [179, 166, 133]),
 });
 
 export function upgradeIronthornEntry(entry) {
