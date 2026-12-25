@@ -664,6 +664,8 @@ function sculptorWithHeadMat(r) {
     loft(BODY_PROFILE, 20, 30, shadeMiasmaNewt);
     neckToTorsoPlug.draw(loft, SKIN_DARK);
     neckToHeadPlug.draw(loft, SKIN_DARK);
+    // Recessed inner collar overlapping into head (avoids coplanar side stripe at z=30)
+    fillTaperedTube(point, 0, 17, 27, 0, 17, 32, 4.4, 3.8, SKIN_DARK);
 
     addPaleBoneSpike(point, 0, 23, 24, 0, 6, -2, 1.5, true);
     for (const sx of [-1, 1]) {
@@ -673,7 +675,7 @@ function sculptorWithHeadMat(r) {
     }
   });
 
-  // 4. Head: Broad Flattened Newt Skull, Bulging Venom Eyes & Upper Fang Row
+  // 4. Head: Broad Flattened Newt Skull, Bold Bright Sickly-Lime Eyes & Upper Fang Row
   add('head', 'neck', [0, 17, 30], [-12, 11, 28], [12, 27, 51], ({ point, loft, clear}) => {
     const isOralNewt = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
     loft(BODY_PROFILE, 30, 49, (x, y, z, v, u, depth) => {
@@ -695,37 +697,24 @@ function sculptorWithHeadMat(r) {
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SKIN_DARK);
 
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [-1, 1]) {
-        for (let _ey = 20; _ey <= 21; _ey++) {
-          for (let _ez = 39; _ez <= 40; _ez++) {
-            for (let _ex = 6; _ex <= 7; _ex++) clear(_es * _ex, _ey, _ez);
-            point(_es * 5, _ey, _ez, 0x111014);
+    // Bold bright high-contrast sickly-lime 2x2x2 eye_cornea bins aligned to lodStep=2 (head lo[0]=-12, even)
+    const EYE_LIME_BRIGHT = 0xb4ff39;
+    for (const [x0, x1] of [[-8, -7], [6, 7]]) {
+      for (let x = x0; x <= x1; x += 1) {
+        for (let ey = 20; ey <= 21; ey += 1) {
+          for (let ez = 38; ez <= 41; ez += 1) {
+            point(x, ey, ez, EYE_LIME_BRIGHT, 'eye_cornea');
           }
-          point(_es * 6, _ey, 38, 0x111014);
+          clear(x, ey, 42);
         }
-        for (let _ex = 6; _ex <= 7; _ex++) {
-          for (let _ez = 39; _ez <= 40; _ez++) {
-            point(_es * _ex, 22, _ez, 0x2f3b36, 'eyelid_skin');
-          }
+        // Subtle low brow ridge behind the glowing eye so it pops sharply from the dark skull
+        for (let ez = 38; ez <= 39; ez += 1) {
+          point(x, 22, ez, 0x2f3b36, 'eyelid_skin');
         }
       }
+    }
     for (const sx of [-1, 1]) {
-      // Raised amphibian eye sockets ('eyelid_skin') with luminous venom-mint eyes ('eye_cornea')
-      addMiasmaSac(point, sx * 6, 21, 37, 2.2, 1.8, 2.4);
-      for (let z = 38; z <= 41; z += 1) {
-        for (let dx = 6; dx <= 7; dx += 1) {
-          point(sx * dx, 22, z, SKIN_DARK(sx * dx, 22, z), 'eyelid_skin');
-          point(sx * dx, 19, z, SKIN_DARK(sx * dx, 19, z), 'eyelid_skin');
-        }
-      }
-      for (let dx = 6; dx <= 7; dx += 1) {
-        point(sx * dx, 21, 39, EYE_TOXIN, 'eye_cornea');
-        point(sx * dx, 20, 39, EYE_TOXIN, 'eye_cornea');
-        point(sx * dx, 21, 40, dx === 7 ? EYE_PUPIL : EYE_TOXIN, 'eye_cornea');
-        point(sx * dx, 20, 40, EYE_TOXIN, 'eye_cornea');
-      }
-
+      addMiasmaSac(point, sx * 6, 21, 35, 2.0, 1.6, 2.0);
       // Small swept rear skull bone horns
       addPaleBoneSpike(point, sx * 6, 21, 32, sx * 3, 3, -3, 1.2, false);
 
@@ -738,13 +727,15 @@ function sculptorWithHeadMat(r) {
     }
   });
 
-  // 5. Jaw: Wide Articulated Toothy Lower Amphibian Mandible
-  add('jaw', 'head', [0, 15, 35], [-9, 10, 34], [9, 17, 49], ({ point, rod, loft }) => {
+  // 5. Jaw: Wide Articulated Toothy Lower Amphibian Mandible (stray dark chin nub removed)
+  add('jaw', 'head', [0, 15, 35], [-9, 12, 34], [9, 17, 49], ({ point, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     __w17cSweep(point, [[-3.099, 15.6, 35, 2.5], [3.099, 15.6, 35, 2.5]], mouth.meta.gum);
     const isOralNewtJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
     loft(BODY_PROFILE, 35, 48, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(MOUTH_LIP(z));
+      // Trim stray single-voxel chin nub beneath lower jaw
+      if (y <= 12 && z >= 40) return null;
       if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 47)) return shadeMiasmaNewt(x, y, z, v, u);
       if (z >= 42 && z <= 45 && Math.abs(x) <= 2 && y < lipZ) {
         if (Math.abs(x) <= 1) {
@@ -763,7 +754,7 @@ function sculptorWithHeadMat(r) {
       const lipZ = Math.round(MOUTH_LIP(z));
       for (let x = -1; x <= 1; x++) {
         point(x, lipZ - 3, z, ORAL_TONGUE);
-        point(x, lipZ - 4, z, SKIN_DARK(x, lipZ - 4, z));
+        if (lipZ - 4 >= 13) point(x, lipZ - 4, z, SKIN_DARK(x, lipZ - 4, z));
       }
       for (const s of [-2, 2]) {
         point(s, lipZ - 1, z, SKIN_DARK(s, lipZ - 1, z));

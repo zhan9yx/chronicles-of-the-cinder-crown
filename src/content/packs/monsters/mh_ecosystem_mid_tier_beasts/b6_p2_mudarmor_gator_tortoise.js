@@ -682,12 +682,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
   });
 
-  // 6. JAW (powerful long crocodilian lower jaw with interlocking upward fangs)
-  part('jaw', 'head', hinge, [-7, 9, 26], [7, 15, 42], (draw) => {
+  // 6. JAW (powerful long crocodilian lower jaw inset inside upper profile to eliminate coplanar tooth/gum z-fighting)
+  const jawInsetProfile = (z) => {
+    const [cy, rx, ry] = gatorTortoiseProfile(z);
+    return [cy, Math.max(1.2, rx - 0.85), Math.max(1.0, ry - 0.65)];
+  };
+  part('jaw', 'head', hinge, [-8, 9, 26], [8, 15, 42], (draw) => {
     const isOralGatorJaw = (c) => c === PAL.gumDusky || c === PAL.palateDark || c === PAL.tonguePink || c === mouth.meta.throat;
-    draw.loft(gatorTortoiseProfile, 27, 41, (x, y, z, v, u, depth) => {
+    draw.loft(jawInsetProfile, 27, 40, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(13.0 - Math.max(0, z - 27) * 0.04);
-      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 39)) return shadeGatorHide(x, y, z, v, u);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 38)) return PAL.oliveDark;
       if (z >= 34 && z <= 38 && Math.abs(x) <= 2 && y < lipZ) {
         if (Math.abs(x) <= 1) {
           if (y > lipZ - 3) return null;
@@ -698,7 +702,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOralGatorJaw(c) && (Math.abs(u) >= 0.50 || z >= 39)) return shadeGatorHide(x, y, z, v, u);
+      if (isOralGatorJaw(c) && (Math.abs(u) >= 0.50 || z >= 38)) return PAL.oliveDark;
       return c;
     });
     for (let z = 34; z <= 38; z++) {
@@ -713,12 +717,18 @@ function _w7b_orig_buildVisual(ctx = {}) {
         }
       }
     }
-    mouth.dentition(draw, false);
+    // Symmetric dark-olive outer chin rim (clears asymmetric tan/cream patch on lower jaw edge in +Z)
+    for (let z = 36; z <= 40; z++) {
+      for (let x = -4; x <= 4; x++) {
+        draw.point(x, 10, z, PAL.oliveDark);
+        if (Math.abs(x) >= 2 && z >= 37) draw.point(x, 11, z, PAL.oliveDark);
+      }
+    }
 
-    // Interlocking upward lower crocodilian fangs (offset between upper fangs)
+    // Interlocking upward lower crocodilian fangs (single-owner, cleanly recessed inside upper fangs)
     for (const s of [-1, 1]) {
-      for (let z = 32; z <= 39; z += 2) {
-        const w = Math.max(2, Math.round(4.6 - (z - 32) * 0.32));
+      for (let z = 32; z <= 38; z += 2) {
+        const w = Math.max(2, Math.round(4.0 - (z - 32) * 0.28));
         draw.point(s * w, 13, z, PAL.toothIvory);
       }
     }

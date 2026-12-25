@@ -108,18 +108,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.05,
+        0.04,
         0.02,
         0.04
       ],
       "max": [
-        0.06,
+        0.05,
         0.04,
         0.06
       ]
     },
     "center": [
-      0.055,
+      0.045,
       0.03,
       0.05
     ],
@@ -747,7 +747,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         if (z >= 26 && z <= 27 && Math.abs(x) <= 1 && y < 33) return null;
         if (z >= 26) {
           if (y < 31) return null;
-          if (z >= 35 && Math.abs(x) <= 1) return PAL.billNail;
+          if (z >= 35 && Math.abs(x) <= 2 && y <= 32) return PAL.billNail;
           return y >= 32 ? PAL.billBright : PAL.billGold;
         }
         return shadeEmeraldHead(x, y, z);
@@ -787,9 +787,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         eyeBox(s * 4, 33, 21, s * 6, 33, 24, PAL.emeraldDark, 'eyelid_skin');
         eyeBox(s * 5, 34, 21, s * 6, 35, 21, PAL.emeraldDark, 'eyelid_skin');
         eyeBox(s * 5, 34, 24, s * 6, 35, 24, PAL.emeraldDark, 'eyelid_skin');
-        eyeBox(s * 5, 34, 22, s * 5, 35, 23, (x, y, z) => (
-          y === 35 && z === 23 ? PAL.eyeGlint : PAL.eyeDark
-        ), 'eye_cornea');
+        eyeBox(s * 5, 34, 22, s * 5, 35, 23, PAL.eyeDark, 'eye_cornea');
       }
     }
   );

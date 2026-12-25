@@ -67,20 +67,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.033,
-        0.022,
-        0.033
+        -0.044,
+        0.033,
+        0.022
       ],
       "max": [
         -0.022,
-        0.044,
+        0.055,
         0.055
       ]
     },
     "center": [
-      -0.0275,
-      0.033,
-      0.044
+      -0.033,
+      0.044,
+      0.0385
     ],
     "facing": [
       -1,
@@ -106,20 +106,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.033,
         0.022,
-        0.033
+        0.033,
+        0.022
       ],
       "max": [
         0.044,
-        0.044,
+        0.055,
         0.055
       ]
     },
     "center": [
-      0.0385,
       0.033,
-      0.044
+      0.044,
+      0.0385
     ],
     "facing": [
       1,
@@ -405,12 +405,12 @@ function makePalette(look) {
     plumageUnder: paint('fur', frost ? 0x353b46 : 0x252732),
     hackleFrost: paint('fur', frost ? 0x5c6676 : 0x2a2d3a),
     beakDark: paint('glaze', 0x1e2026),
-    beakRidge: paint('glaze', 0x323640),
-    beakTip: paint('glaze', 0x121318),
+    beakRidge: paint('glaze', 0x525a6a),
+    beakTip: paint('glaze', 0x0c0d12),
     legScale: paint('ashlar', 0x242329),
     talonBlack: paint('glaze', 0x111116),
     socketDark: 0x0b0b10,
-    irisDark: 0x1c1a24,
+    irisDark: 0xf59e0b,
     pupilBlack: 0x07070a,
     eyeGlint: 0xe8edf5,
     eyelidObsidian: 0x181a24,
@@ -461,10 +461,10 @@ const HEAD_PROFILE = axialProfile([
   [8, 33.8, 4.2, 4.0],
   [11, 35.4, 4.8, 4.6],
   [14, 35.6, 4.4, 4.2],
-  [16, 35.0, 2.4, 2.5],
-  [19, 34.4, 1.5, 1.8],
-  [22, 33.7, 0.9, 1.1],
-  [24, 33.0, 0.5, 0.6],
+  [16, 35.0, 2.2, 2.3],
+  [19, 34.4, 1.3, 1.5],
+  [22, 33.7, 0.8, 0.9],
+  [24, 33.0, 0.4, 0.5],
 ]);
 
 function evalColor(shader, x, y, z) {
@@ -622,12 +622,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
   });
 
-  // 4. Head (corvid cranium, heavy charcoal upper beak, native Option B recessed eye sockets)
-  part('head', 'neck_0', [0, 33, 10], [-7, 30, 6], [7, 42, 25], ({ point, loft, rod }) => {
-    // Loft skull & upper beak, carving a true 1-voxel recessed orbital socket cavity on outer lateral faces (|x| >= 4)
+  // 4. Head (corvid cranium, heavy charcoal upper beak, exact lodStep:2 mirror-symmetric amber eyes)
+  part('head', 'neck_0', [0, 33, 10], [-8, 30, 6], [8, 42, 25], ({ point, loft, rod }) => {
+    // Loft skull & upper beak, carving lateral orbital recess (|x| >= 4) so BOTH eyes stay visible in +Z and +X
     // and keeping maroon oral palate/throat colors strictly inside the enclosed beak cavity (zero exterior chin/hinge bleed)
     loft(HEAD_PROFILE, 8, 24, (x, y, z, ny, nx, depth) => {
-      if (Math.abs(x) >= 4 && y >= 35 && y <= 36 && z >= 13 && z <= 14) return null;
+      if (y >= 36 && y <= 37 && z >= 12 && z <= 15 && (x <= -4 || x >= 3)) return null;
       const c = mouth.upper(x, y, z, ny, nx, depth);
       if (c === pal.throat || c === pal.tongue || c === mouth.meta.throat) {
         if (z <= 16 || z >= 20 || y <= 33 || Math.abs(x) >= 2) {
@@ -646,31 +646,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
       pal.plumageVioletSheen,
     );
 
-    // Native Option B eyes: solid dark socket backing (|x|=2) + 1-voxel recessed cornea (|x|=3, air recess at |x|=4)
-    // + 1-voxel overhanging brow/upper eyelid shutter (`eyelid_skin` at |x|=3..4, y=37) + zero residual old eye voxels.
+    // Exact lodStep:2-aligned mirror-symmetric amber eyes (head lo=[-8,30,6] even):
+    // L bin x=[-4,-3] <-> R bin x=[2,3], y=[36,37], z=[12,15] (uniform iris, zero competing pupil/glint in same bin!)
     for (const s of [-1, 1]) {
-      // Solid dark orbital socket backing (|x| = 2) so skull is never hollow behind the recessed eye
-      for (let y = 34; y <= 37; y++) {
-        for (let z = 12; z <= 14; z++) {
-          point(s * 2, y, z, pal.socketDark);
+      const eyeXs = s < 0 ? [-4, -3] : [2, 3];
+      for (let dy = 36; dy <= 37; dy++) {
+        for (let dz = 12; dz <= 15; dz++) {
+          for (const ex of eyeXs) {
+            point(ex, dy, dz, pal.irisDark, 'eye_cornea');
+          }
         }
       }
-      // Layered eye_cornea sitting cleanly recessed 1 voxel inside the lateral skull face (|x| = 3, y = 35..36, z = 13..14)
-      for (let dy = 35; dy <= 36; dy++) {
-        for (let dz = 13; dz <= 14; dz++) {
-          const isGlint = dy === 36 && dz === 14;
-          const isPupil = dy === 35 && dz === 14;
-          const col = isGlint ? pal.eyeGlint : (isPupil ? pal.pupilBlack : pal.irisDark);
-          point(s * 3, dy, dz, col, 'eye_cornea');
-        }
-      }
-      // Hard-edge upper eyelid shutter (y = 37) overhanging the recessed cornea by 1 voxel + lower lid rim (y = 34)
-      for (let dz = 12; dz <= 14; dz++) {
-        point(s * 3, 37, dz, pal.eyelidObsidian, 'eyelid_skin');
-        point(s * 4, 37, dz, pal.eyelidObsidian, 'eyelid_skin');
-        point(s * 4, 38, dz, pal.plumageObsidian(s * 4, 38, dz));
-        if (dz >= 13) {
-          point(s * 4, 34, dz, pal.eyelidObsidian, 'eyelid_skin');
+      // Subtle dark brow cap above each eye (y = 38..39, aligned to even bin [38,39])
+      for (let dz = 12; dz <= 15; dz++) {
+        for (const ex of eyeXs) {
+          point(ex, 38, dz, pal.eyelidObsidian, 'eyelid_skin');
         }
       }
       // Charcoal cere & nostril pit at beak base
@@ -946,7 +936,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

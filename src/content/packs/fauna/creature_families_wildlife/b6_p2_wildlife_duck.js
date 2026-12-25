@@ -551,6 +551,55 @@ function applyDuckMotion(joints, t, clip, params) {
     if (rz != null) j.rotation.z = rz;
     commitJoint(j);
   };
+  if (clip === 'swim') {
+    const stroke = Math.sin(elapsed * Math.PI * 2 * 1.45);
+    const bob = Math.sin(elapsed * Math.PI * 2 * 0.9);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y - 0.015 + 0.008 * bob;
+      pelvis.rotation.x = 0.06 + 0.04 * bob;
+      pelvis.rotation.z = 0.05 * stroke;
+      commitJoint(pelvis);
+    }
+    set('torso', 0.04 + 0.03 * bob, 0.04 * stroke, null);
+    set('neck_0', -0.06 + 0.08 * bob, 0.06 * stroke, null);
+    set('neck_1', 0.08 - 0.06 * bob, null, null);
+    set('head', 0.04 * Math.cos(elapsed * 2.8), 0.1 * Math.sin(elapsed * 1.8), null);
+    set('tail_0', 0.16 + 0.06 * bob, 0.18 * stroke, null);
+    set('leg_L_upper', 0.55 + 0.48 * stroke, 0, 0);
+    set('leg_L_lower', 0.35 + 0.25 * Math.max(0, stroke), 0, 0);
+    set('foot_L', -0.35 - 0.22 * stroke, 0, 0);
+    set('leg_R_upper', 0.55 - 0.48 * stroke, 0, 0);
+    set('leg_R_lower', 0.35 + 0.25 * Math.max(0, -stroke), 0, 0);
+    set('foot_R', -0.35 + 0.22 * stroke, 0, 0);
+    return;
+  }
+  if (clip === 'dive') {
+    const plunge = 0.5 + 0.5 * Math.sin(elapsed * Math.PI * 2 * 0.75);
+    const kick = Math.sin(elapsed * Math.PI * 2 * 2.2);
+    const pelvis = byName.pelvis;
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.01 * plunge;
+      pelvis.rotation.x = 0.36 + 0.24 * plunge;
+      pelvis.rotation.z = 0.03 * kick;
+      commitJoint(pelvis);
+    }
+    set('torso', 0.24 + 0.16 * plunge, null, null);
+    set('neck_0', 0.28 + 0.22 * plunge, null, null);
+    set('neck_1', 0.2 + 0.18 * plunge, null, null);
+    set('head', 0.14 + 0.12 * plunge, null, null);
+    set('tail_0', 0.45 + 0.2 * plunge, 0.1 * kick, null);
+    set('leg_L_upper', 0.7 + 0.38 * kick, 0, 0);
+    set('leg_L_lower', 0.42 + 0.2 * Math.max(0, kick), 0, 0);
+    set('foot_L', -0.4 - 0.2 * kick, 0, 0);
+    set('leg_R_upper', 0.7 - 0.38 * kick, 0, 0);
+    set('leg_R_lower', 0.42 + 0.2 * Math.max(0, -kick), 0, 0);
+    set('foot_R', -0.4 + 0.2 * kick, 0, 0);
+    for (const [tag, s] of [['L', -1], ['R', 1]]) {
+      set(`wing_${tag}_shoulder`, -0.22 * plunge, 0, s * -0.18);
+    }
+    return;
+  }
   if (isWalk) {
     const step = Math.sin(phase);
     const liftL = Math.max(0, -step);
@@ -701,7 +750,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 6. Iridescent Emerald Head + Upper Broad Flat Orange Bill (clean keratin, zero pink cheeks)
   const headPlug = loftSocketPlug(headProfile, 19, -1, 0.40, 2);
-  sculptBoneWithMat(model, 'head', 'neck_1', [0, 32, 19], [-7, 27, 13], [7, 39, 41], (draw) => {
+  sculptBoneWithMat(model, 'head', 'neck_1', [0, 32, 19], [-8, 26, 12], [8, 39, 41], (draw) => {
     draw.loft(headProfile, 16, 39, (x, y, z, v, u) => {
       if (z >= 26 && y < billLip(z)) return null;
       return shadeDuckHead(x, y, z, v, u);
@@ -710,30 +759,30 @@ function _w7b_orig_buildVisual(ctx = {}) {
     // Nostrils near the upper bill base
     draw.point(-1, 33, 29, PALETTE.billNail);
     draw.point(1, 33, 29, PALETTE.billNail);
-    // Option B Living Eyes at exact original coordinates
-    for (const s of [-1, 1]) {
-      for (const dx of [5, 6]) {
-        for (let y = 34; y <= 37; y++) {
-          for (let z = 22; z <= 24; z++) draw.clear(s * dx, y, z);
+    // Exact mirror-symmetric lodStep: 2 dark obsidian eyes around x=0 border (lo=[-8,26,12]):
+    // L: x=[-4,-3] (bin 2, [-0.048,-0.024]), R: x=[2,3] (bin 5, [+0.024,+0.048]), y=[34,35], z=[22,24].
+    for (const [x0, x1] of [[-4, -3], [2, 3]]) {
+      const s = x0 < 0 ? -1 : 1;
+      for (let y = 34; y <= 38; y++) {
+        for (let z = 22; z <= 26; z++) {
+          for (const dx of [2, 3, 4, 5, 6]) draw.clear(s * dx, y, z);
         }
       }
-      for (let y = 34; y <= 37; y++) {
-        for (let z = 22; z <= 23; z++) draw.point(s * 3, y, z, PALETTE.eyeDark);
-      }
-      for (const dx of [3, 4]) {
+      for (let x = x0; x <= x1; x++) {
         for (let y = 34; y <= 35; y++) {
-          for (let z = 22; z <= 23; z++) {
-            const col = (y === 35 && z === 23 && dx === 4) ? 0xe6eef6 : (z === 23 ? PALETTE.eyeDark : 0x3b2a1c);
-            draw.point(s * dx, y, z, col, 'eye_cornea');
+          for (let z = 22; z <= 24; z++) {
+            draw.point(x, y, z, PALETTE.eyeDark, 'eye_cornea');
           }
         }
       }
-      for (const dx of [4, 5]) {
+      // Clean symmetric emerald brow cap flush with eye bin (no protruding notch)
+      for (let x = x0; x <= x1; x++) {
         for (let y = 36; y <= 37; y++) {
-          for (let z = 22; z <= 23; z++) draw.point(s * dx, y, z, PALETTE.eyeRim, 'eyelid_skin');
+          for (let z = 22; z <= 23; z++) {
+            draw.point(x, y, z, PALETTE.headGreenDeep, 'eyelid_skin');
+          }
         }
       }
-      for (let z = 22; z <= 23; z++) draw.point(s * 5, 38, z, PALETTE.headGreenDeep);
     }
     // Interior-only throat bulkhead at z = 24 (enclosed in emerald skull) + vaulted interior palate at bill base z = 27..28
     for (let x = -2; x <= 2; x++) {

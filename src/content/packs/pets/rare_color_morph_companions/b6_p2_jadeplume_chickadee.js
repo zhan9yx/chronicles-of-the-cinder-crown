@@ -626,22 +626,24 @@ function _w7b_orig_build(ctx = {}) {
       point(0, 35, z, CAP_CHARCOAL(0, 35, z));
     }
 
-    // Option B locked living chickadee eyes at exact original coordinates (sx*6..7, y=34..36, z=22..23)
+    // High-contrast bright amber chickadee eyes (`eye_cornea`, uniform 2x2x2 lodStep:2 bins, clear against black cap)
     for (const sx of [-1, 1]) {
-      for (let dz = 22; dz <= 23; dz++) {
-        for (let dy = 34; dy <= 36; dy++) {
+      for (let dz = 24; dz <= 25; dz++) {
+        for (let dy = 34; dy <= 35; dy++) {
+          clear(sx * 6, dy, dz);
           clear(sx * 7, dy, dz);
-          clear(sx * 8, dy, dz);
         }
       }
       for (let dz = 22; dz <= 23; dz++) {
         for (let dy = 34; dy <= 35; dy++) {
           point(sx * 5, dy, dz, 0x0c1018);
-          const isGlint = dy === 35 && dz === 23;
-          const isPupil = dy === 34 && dz === 22;
-          point(sx * 6, dy, dz, isGlint ? EYE_SPARKLE : isPupil ? 0x070a10 : EYE_DARK, 'eye_cornea');
-          point(sx * 7, dy, dz, isGlint ? EYE_SPARKLE : isPupil ? 0x070a10 : EYE_DARK, 'eye_cornea');
+          point(sx * 6, dy, dz, 0xffc233, 'eye_cornea');
+          point(sx * 7, dy, dz, 0xffc233, 'eye_cornea');
         }
+        // Crisp snowy white rim framing underside & outer edge against dark cap
+        point(sx * 6, 33, dz, 0xf4f8fc, 1);
+        point(sx * 7, 33, dz, 0xf4f8fc, 1);
+        // Flush charcoal upper eyelid strictly at z=22..23
         point(sx * 6, 36, dz, 0x262f34, 'eyelid_skin');
         point(sx * 7, 36, dz, 0x262f34, 'eyelid_skin');
         point(sx * 6, 37, dz, 0x1a2024, 'eyelid_skin');

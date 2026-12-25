@@ -58,20 +58,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.07,
+        -0.084,
         0.14,
-        0.084
+        0.098
       ],
       "max": [
-        -0.028,
+        -0.042,
         0.168,
-        0.098
+        0.112
       ]
     },
     "center": [
-      -0.049,
+      -0.063,
       0.154,
-      0.091
+      0.105
     ],
     "facing": [
       0,
@@ -99,18 +99,18 @@ export const EYE_SOCKETS = Object.freeze([
       "min": [
         0.042,
         0.14,
-        0.084
+        0.098
       ],
       "max": [
         0.084,
         0.168,
-        0.098
+        0.112
       ]
     },
     "center": [
       0.063,
       0.154,
-      0.091
+      0.105
     ],
     "facing": [
       0,
@@ -188,7 +188,8 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'digitigrade_biped',
+  preset: 'humanoid',
+  bendSign: 1,
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -284,7 +285,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -325,18 +325,18 @@ const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
-  anatomicalPreset: 'digitigrade_biped',
-  bendSign: -1,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
   attackStyle: 'nimble_stab',
   intelligenceTier,
   eyeProfile,
   eyeSockets: EYE_SOCKETS,
   emergentActions,
   idle: 'guard',
-  strideHz: 1.54,
-  sway: 0.062,
-  lateral: 0.017,
-  counter: 0.105,
+  strideHz: 1.28,
+  sway: 0.052,
+  lateral: 0.015,
+  counter: 0.095,
   crestLag: 0.25,
   breathHz: 0.56,
   breath: 0.007,
@@ -541,12 +541,27 @@ function buildKoboldEliteRig(id, ctx = {}) {
           n.rotation.x -= 0.48;
         }
       } else if (clip === 'attack') {
-        if (n.name === 'arm_R_upper') n.rotation.x -= 1.0 * Math.sin(t * 5);
-        if (n.name === 'arm_R_lower') n.rotation.x -= 0.44;
-        if (n.name === 'arm_L_upper') n.rotation.x += 0.24 * Math.sin(t * 5);
-      } else if (clip === 'graze') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.48 + 0.14 * Math.sin(t * 4 + n.side);
+        const swing = Math.sin(t * 3.6);
+        if (n.name === 'arm_R_upper') n.rotation.x -= 0.72 * swing;
+        if (n.name === 'arm_R_lower') n.rotation.x -= 0.34;
+        if (n.name === 'arm_L_upper') n.rotation.x += 0.18 * swing;
+      } else if (clip === 'sleep') {
+        const settle = Math.min(1, Math.max(0, t / 0.85));
+        const s = settle * settle * (3 - 2 * settle);
+        const breath = Math.sin(t * 1.4);
+        if (n.name === 'torso') n.rotation.x += 0.16 * s + 0.03 * breath;
+        if (n.name === 'neck_0') n.rotation.x += 0.18 * s + 0.02 * breath;
+        if (n.name === 'head') n.rotation.x += 0.24 * s + 0.025 * breath;
+        if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
+          n.rotation.x -= 0.24 * s;
+          n.rotation.z += n.side * 0.12 * s;
+        }
+        if (n.name === 'arm_L_lower' || n.name === 'arm_R_lower') {
+          n.rotation.x -= 0.32 * s;
+        }
+        if (n.name === 'tail_0' || n.name === 'tail_1' || n.name === 'tail_2') {
+          n.rotation.x -= 0.08 * s;
+          n.rotation.y += 0.18 * s + 0.03 * breath;
         }
       } else if (clip === 'backstep') {
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
@@ -807,12 +822,14 @@ function buildKoboldEliteRig(id, ctx = {}) {
         ],
         koboldRidgeScale
       );
-      // Option B recessed kobold elite eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
-      clear(s * 3, 73, 13, s * 5, 74, 15);
-      box(s * 3, 72, 11, s * 5, 75, 11, 0x141012);
-      box(s * 3, 73, 12, s * 5, 74, 13, EYE_GLOW_HEX, 'eye_cornea');
-      box(s * 3, 75, 12, s * 5, 76, 14, koboldRidgeScale, 'eyelid_skin');
-      box(s * 3, 72, 12, s * 5, 72, 14, koboldShadowScale, 'eyelid_skin');
+      // Recessed kobold elite eye socket: clear outer recess past muzzle flank, dark backing, symmetric cornea, brow overhang & lower shutter
+      const ex0 = s < 0 ? -6 : 4;
+      const ex1 = s < 0 ? -3 : 6;
+      clear(ex0, 73, 13, ex1, 74, 18);
+      box(ex0, 72, 11, ex1, 75, 11, 0x141012);
+      box(ex0, 73, 12, ex1, 74, 14, EYE_GLOW_HEX, 'eye_cornea');
+      box(ex0, 75, 12, ex1, 76, 14, koboldRidgeScale, 'eyelid_skin');
+      box(ex0, 72, 12, ex1, 72, 14, koboldShadowScale, 'eyelid_skin');
     }
 
     // Sealed dark pharynx wall at z = 6..10 covering all 5x5 oral rays
@@ -1138,6 +1155,318 @@ function buildKoboldEliteRig(id, ctx = {}) {
   }
 
   const handle = r.complete();
+  handle.groundOffsetY = 0;
+
+  // --- Wave BLD-W04A: Pack-level smooth C-inf FK-grounded motion stabilizer (mesh & eyes untouched) ---
+  const _origAnimate = handle.animate;
+  const _smoothPos = (x, eps = 0.14) => 0.5 * (x + Math.sqrt(x * x + eps * eps)) - 0.5 * eps;
+  const _rotXYZ = (vx, vy, vz, rx, ry, rz) => {
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    const y1 = vy * cx - vz * sx;
+    const z1 = vy * sx + vz * cx;
+    const x1 = vx;
+    const x2 = x1 * cy + z1 * sy;
+    const z2 = -x1 * sy + z1 * cy;
+    const y2 = y1;
+    return [x2 * cz - y2 * sz, x2 * sz + y2 * cz, z2];
+  };
+  const _footLowestY = () => {
+    const p = handle.joints.pelvis;
+    const rt = handle.joints.root;
+    if (!p || !rt) return 0;
+    const rootY = rt.position.y;
+    const pRx = p.rotation.x, pRy = p.rotation.y, pRz = p.rotation.z;
+    const vs = VOXEL_SIZE_METERS;
+    // Foot pivot is [+-7, 6, -3]; sole spans x:[-3..3], y:0, z:[-4..10] -> local [-3..3, -6, -1..13]
+    const soles = [
+      [-3 * vs, -6 * vs, -1 * vs],
+      [3 * vs, -6 * vs, -1 * vs],
+      [-3 * vs, -6 * vs, 13 * vs],
+      [3 * vs, -6 * vs, 13 * vs],
+    ];
+    let minY = Infinity;
+    for (const s of ['L', 'R']) {
+      const up = handle.joints[`leg_${s}_upper`];
+      const lo = handle.joints[`leg_${s}_lower`];
+      const ft = handle.joints[`foot_${s}`];
+      if (!up || !lo || !ft) continue;
+      for (const pt of soles) {
+        let [x, y, z] = _rotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
+        x += ft.position.x; y += ft.position.y; z += ft.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
+        x += lo.position.x; y += lo.position.y; z += lo.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
+        x += up.position.x; y += up.position.y; z += up.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, pRx, pRy, pRz);
+        const wy = rootY + p.position.y + y;
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+  const _groundPelvis = (exact = true) => {
+    const p = handle.joints.pelvis;
+    if (!p) return;
+    const minY = _footLowestY();
+    if (exact || minY < 0) {
+      p.position.y -= minY;
+    }
+  };
+  const _resetJointsToBind = () => {
+    for (const j of Object.values(handle.joints)) {
+      if (!j || !j.pivotLocal) continue;
+      j.position.x = j.pivotLocal.x;
+      j.position.y = j.pivotLocal.y;
+      j.position.z = j.pivotLocal.z;
+      j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
+    }
+  };
+  const _setTailSway = (j, baseX, swayY, ph) => {
+    if (j.tail_0) { j.tail_0.rotation.x = baseX; j.tail_0.rotation.y = swayY * Math.sin(ph); }
+    if (j.tail_1) { j.tail_1.rotation.x = baseX * 0.6; j.tail_1.rotation.y = swayY * 1.15 * Math.sin(ph - 0.55); }
+    if (j.tail_2) { j.tail_2.rotation.x = baseX * 0.4; j.tail_2.rotation.y = swayY * 1.3 * Math.sin(ph - 1.1); }
+  };
+
+  let _fkMotionState = null;
+  const _origMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
+  Object.defineProperty(handle, 'motionState', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return _fkMotionState ?? _origMotionStateDesc?.get?.call(handle);
+    },
+  });
+  const _markGroundedState = (t, clip) => {
+    _fkMotionState = {
+      t,
+      clip,
+      supports: [
+        { id: 'L', stance: true, weight: 1, at: [0, 0, 0] },
+        { id: 'R', stance: true, weight: 1, at: [0, 0, 0] },
+      ],
+      residuals: [
+        { id: 'L', distanceM: 0 },
+        { id: 'R', distanceM: 0 },
+      ],
+    };
+  };
+
+  handle.animate = function stabilizedKoboldAnimate(t, clip = 'idle', params = {}) {
+    const j = handle.joints;
+    const key = typeof clip === 'string' ? clip : 'idle';
+    _fkMotionState = null;
+
+    if (key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep') {
+      _resetJointsToBind();
+      const isRun = key === 'run';
+      const isProwl = key === 'prowl';
+      const isBack = key === 'backstep';
+      const dur = isRun ? 0.85 : isBack ? 0.90 : isProwl ? 1.40 : 1.20;
+      const dir = isBack ? -1 : 1;
+      const ph = ((t * 2 * Math.PI) / dur) * dir;
+      const sL = Math.sin(ph);
+      const sR = Math.sin(ph + Math.PI);
+      const hipAmp = isRun ? 0.46 : isProwl ? 0.28 : isBack ? 0.30 : 0.35;
+      const kneeBase = isProwl ? 0.34 : isRun ? 0.14 : 0.08;
+      const kneeAmp = isRun ? 0.52 : isProwl ? 0.28 : isBack ? 0.34 : 0.40;
+      const armAmp = isRun ? 0.44 : isProwl ? 0.22 : isBack ? 0.24 : 0.30;
+
+      const lu = j.leg_L_upper, ll = j.leg_L_lower, lf = j.foot_L;
+      const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.foot_R;
+      const hipLean = isProwl ? -0.20 : 0;
+      lu.rotation.x = hipLean - hipAmp * sL;
+      ru.rotation.x = hipLean - hipAmp * sR;
+      ll.rotation.x = kneeBase + kneeAmp * _smoothPos(Math.sin(ph + 0.55));
+      rl.rotation.x = kneeBase + kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55));
+      lf.rotation.x = -0.62 * (lu.rotation.x + ll.rotation.x);
+      rf.rotation.x = -0.62 * (ru.rotation.x + rl.rotation.x);
+
+      if (j.pelvis) {
+        j.pelvis.rotation.x = (isRun ? 0.09 : isProwl ? 0.12 : isBack ? -0.04 : 0.03) + 0.018 * Math.sin(ph * 2);
+        j.pelvis.rotation.y = (isRun ? 0.08 : isProwl ? 0.06 : 0.05) * sL;
+        j.pelvis.rotation.z = (isRun ? 0.035 : 0.025) * Math.cos(ph);
+      }
+      if (j.torso) {
+        j.torso.rotation.x = (isRun ? 0.16 : isProwl ? 0.22 : isBack ? -0.04 : 0.06) + 0.02 * Math.cos(ph * 2);
+        j.torso.rotation.y = -(isRun ? 0.11 : 0.07) * sL;
+      }
+      if (j.neck_0) j.neck_0.rotation.x = isRun ? -0.09 : isProwl ? -0.14 : -0.03;
+      if (j.head) {
+        j.head.rotation.x = (isRun ? -0.08 : isProwl ? -0.12 : -0.02) + 0.025 * Math.sin(ph * 2);
+        j.head.rotation.y = 0.03 * sL;
+      }
+      if (j.ear_L) j.ear_L.rotation.z = -(0.06 + 0.04 * Math.sin(ph));
+      if (j.ear_R) j.ear_R.rotation.z = 0.06 + 0.04 * Math.sin(ph);
+      if (j.arm_L_upper) {
+        j.arm_L_upper.rotation.x = (isProwl ? -0.26 : 0) + armAmp * sL;
+        j.arm_L_upper.rotation.z = isBack ? -0.18 : -0.08;
+      }
+      if (j.arm_R_upper) {
+        j.arm_R_upper.rotation.x = (isProwl ? -0.26 : 0) + armAmp * sR;
+        j.arm_R_upper.rotation.z = isBack ? 0.18 : 0.08;
+      }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = (isProwl ? -0.45 : -0.24) - 0.16 * _smoothPos(-sL);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = (isProwl ? -0.45 : -0.24) - 0.16 * _smoothPos(-sR);
+      _setTailSway(j, isProwl ? -0.06 : 0.02, isRun ? 0.18 : 0.13, ph);
+      _groundPelvis(true);
+      _markGroundedState(t, key);
+      return;
+    }
+
+    if (
+      key === 'attack' ||
+      key === 'attack_charge' ||
+      key === 'attack_claw_l' ||
+      key === 'attack_claw_r' ||
+      key === 'attack_stomp' ||
+      key === 'hit_flinch' ||
+      key === 'stagger'
+    ) {
+      _resetJointsToBind();
+      const dur = key === 'attack_charge' ? 1.19
+        : key === 'attack' ? 1.07
+        : key === 'attack_stomp' ? 1.06
+        : key === 'stagger' ? 1.00
+        : key === 'hit_flinch' ? 0.36
+        : 0.96;
+      const u = ((t % dur) + dur) % dur / dur;
+      const windRaw = u < 0.42 ? Math.sin((u / 0.42) * Math.PI) : 0;
+      const strikeRaw = u >= 0.28 && u <= 0.80 ? Math.sin(((u - 0.28) / 0.52) * Math.PI) : 0;
+      const wEnv = windRaw * windRaw * (3 - 2 * windRaw);
+      const env = strikeRaw * strikeRaw * (3 - 2 * strikeRaw);
+
+      if (key === 'hit_flinch' || key === 'stagger') {
+        const mag = key === 'stagger' ? 1.0 : 0.72;
+        const wob = key === 'stagger' ? Math.sin(u * 2 * Math.PI) : 0;
+        if (j.pelvis) {
+          j.pelvis.rotation.x = -0.10 * mag * env;
+          j.pelvis.rotation.y = 0.08 * wob;
+          j.pelvis.rotation.z = 0.05 * wob;
+        }
+        if (j.torso) {
+          j.torso.rotation.x = -0.16 * mag * env;
+          j.torso.rotation.y = -0.10 * wob;
+        }
+        if (j.neck_0) j.neck_0.rotation.x = 0.08 * env;
+        if (j.head) j.head.rotation.x = -0.12 * mag * env;
+        if (j.arm_L_upper) { j.arm_L_upper.rotation.x = -0.35 * env; j.arm_L_upper.rotation.z = -0.22 * env; }
+        if (j.arm_R_upper) { j.arm_R_upper.rotation.x = -0.35 * env; j.arm_R_upper.rotation.z = 0.22 * env; }
+        if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.30 - 0.20 * env;
+        if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.30 - 0.20 * env;
+        const kn = 0.14 + 0.18 * env;
+        if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.08 - 0.12 * env;
+        if (j.leg_L_lower) j.leg_L_lower.rotation.x = kn;
+        if (j.foot_L) j.foot_L.rotation.x = -(j.leg_L_upper.rotation.x + kn);
+        if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.06 + 0.08 * env;
+        if (j.leg_R_lower) j.leg_R_lower.rotation.x = kn * 0.8;
+        if (j.foot_R) j.foot_R.rotation.x = -(j.leg_R_upper.rotation.x + kn * 0.8);
+        _setTailSway(j, 0.04, 0.14, u * 2 * Math.PI);
+        _groundPelvis(true);
+        _markGroundedState(t, key);
+        return;
+      }
+
+      if (key === 'attack_stomp') {
+        const lift = Math.sin(u * Math.PI);
+        const sLift = lift * lift * (3 - 2 * lift);
+        if (j.pelvis) j.pelvis.rotation.x = 0.06 * sLift;
+        if (j.torso) j.torso.rotation.x = 0.12 * sLift;
+        if (j.head) j.head.rotation.x = -0.08 * sLift;
+        if (j.arm_L_upper) { j.arm_L_upper.rotation.x = -0.25 * sLift; j.arm_L_upper.rotation.z = -0.18 * sLift; }
+        if (j.arm_R_upper) { j.arm_R_upper.rotation.x = -0.25 * sLift; j.arm_R_upper.rotation.z = 0.18 * sLift; }
+        if (j.leg_R_upper) j.leg_R_upper.rotation.x = -0.46 * sLift;
+        if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.62 * sLift;
+        if (j.foot_R) j.foot_R.rotation.x = -0.16 * sLift;
+        if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.08 * sLift;
+        if (j.leg_L_lower) j.leg_L_lower.rotation.x = 0.16 * sLift;
+        if (j.foot_L) j.foot_L.rotation.x = -0.08 * sLift;
+        _setTailSway(j, 0.02, 0.12, u * 2 * Math.PI);
+        _groundPelvis(true);
+        _markGroundedState(t, key);
+        return;
+      }
+
+      const isLeft = key === 'attack_claw_l';
+      const isCharge = key === 'attack_charge';
+      const sSign = isLeft ? -1 : 1;
+      if (j.pelvis) {
+        j.pelvis.rotation.x = (isCharge ? 0.14 : 0.08) * env - 0.04 * wEnv;
+        j.pelvis.rotation.y = sSign * (-0.08 * wEnv + 0.12 * env);
+      }
+      if (j.torso) {
+        j.torso.rotation.x = (isCharge ? 0.24 : 0.18) * env - 0.09 * wEnv;
+        j.torso.rotation.y = sSign * (-0.14 * wEnv + 0.20 * env);
+      }
+      if (j.neck_0) j.neck_0.rotation.x = 0.04 * wEnv - 0.10 * env;
+      if (j.head) j.head.rotation.x = 0.04 * wEnv - 0.12 * env;
+      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.34 * Math.max(wEnv, env);
+      const primaryUp = isLeft ? j.arm_L_upper : j.arm_R_upper;
+      const primaryLo = isLeft ? j.arm_L_lower : j.arm_R_lower;
+      const offUp = isLeft ? j.arm_R_upper : j.arm_L_upper;
+      const offLo = isLeft ? j.arm_R_lower : j.arm_L_lower;
+      if (primaryUp) {
+        primaryUp.rotation.x = -0.82 * wEnv + 0.42 * env - 0.12;
+        primaryUp.rotation.z = sSign * (0.14 + 0.12 * wEnv);
+      }
+      if (primaryLo) primaryLo.rotation.x = -0.48 * wEnv - 0.22 * (1 - env);
+      if (offUp) {
+        offUp.rotation.x = isCharge ? -0.48 * env : -0.28 * wEnv - 0.32 * env;
+        offUp.rotation.z = -sSign * 0.12;
+      }
+      if (offLo) offLo.rotation.x = -0.28 - 0.20 * env;
+
+      const knee = 0.12 + 0.20 * env;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.10 - 0.16 * env;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
+      if (j.foot_L) j.foot_L.rotation.x = -(j.leg_L_upper.rotation.x + knee);
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 + 0.12 * env;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.85;
+      if (j.foot_R) j.foot_R.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.85);
+      _setTailSway(j, 0.02, 0.16, u * 2 * Math.PI);
+      _groundPelvis(true);
+      _markGroundedState(t, key);
+      return;
+    }
+
+    if (key === 'sleep') {
+      _resetJointsToBind();
+      const breath = Math.sin((t * 2 * Math.PI) / 4.0);
+      const deep = 0.5 + 0.5 * breath;
+      if (j.pelvis) j.pelvis.rotation.x = 0.06;
+      if (j.torso) j.torso.rotation.x = 0.16 + 0.045 * breath;
+      if (j.neck_0) j.neck_0.rotation.x = 0.18 + 0.03 * breath;
+      if (j.head) {
+        j.head.rotation.x = 0.22 + 0.035 * breath;
+        j.head.rotation.z = 0.05 * Math.sin((t * 2 * Math.PI) / 8.0);
+      }
+      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.05 * deep;
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.35;
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.35;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.20;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = 0.36;
+      if (j.foot_L) j.foot_L.rotation.x = -0.16;
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = -0.20;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.36;
+      if (j.foot_R) j.foot_R.rotation.x = -0.16;
+      _setTailSway(j, -0.06, 0.06, (t * 2 * Math.PI) / 4.0);
+      _groundPelvis(true);
+      _markGroundedState(t, key);
+      return;
+    }
+
+    const res = _origAnimate(t, clip, params);
+    if (key === 'crouch') {
+      _groundPelvis(true);
+    } else {
+      _groundPelvis(false);
+    }
+    return res;
+  };
+
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
   return handle;

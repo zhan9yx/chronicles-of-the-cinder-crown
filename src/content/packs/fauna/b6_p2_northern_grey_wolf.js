@@ -309,6 +309,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.4,
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
+  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
@@ -550,9 +551,7 @@ export function build(ctx = {}) {
     for (const s of [-1, 1]) {
       eyeBox(s * 5, 51, 39, s * 7, 52, 42, FUR_SADDLE, 'eyelid_skin');
       eyeBox(s * 5, 48, 39, s * 7, 48, 42, FUR_SADDLE, 'eyelid_skin');
-      eyeBox(s * 6, 49, 40, s * 7, 50, 41, (x, y, z) => (
-        z === 41 && Math.abs(x) === 7 && y === 50 ? EYE_PUPIL : EYE_AMBER
-      ), 'eye_cornea');
+      eyeBox(s * 5, 49, 40, s * 7, 50, 42, EYE_AMBER, 'eye_cornea');
     }
   });
 

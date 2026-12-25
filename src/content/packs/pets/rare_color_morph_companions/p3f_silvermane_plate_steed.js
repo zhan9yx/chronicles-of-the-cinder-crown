@@ -170,15 +170,15 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: 'Medium',
   attackStyle: 'hoof_kick',
   anatomicalPreset: 'ungulate',
-  strideHz: 1.78,
+  strideHz: 1.55,
   breathHz: 0.50,
   breath: 0.007,
   sway: 0.014,
-  lateral: 0.018,
-  counter: 0.022,
+  lateral: 0.016,
+  counter: 0.020,
   tailLag: 0.44,
   crestLag: 0.22,
-  curiosity: 0.36,
+  curiosity: 0.34,
   windup: 0.24,
   strike: 0.14,
   recovery: 0.28,
@@ -189,11 +189,12 @@ export const MOTION_PROFILE = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
     Object.freeze({ id: 'saddle', bone: 'torso', at: Object.freeze([0, 32 * VOXEL_SIZE, 0]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
@@ -201,7 +202,7 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const STEED_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.20, 0.22], ry: [-0.18, 0.18], rz: [-0.14, 0.14] }),
+  torso: jointLimits('torso', true, { rx: [-0.18, 0.20], ry: [-0.16, 0.16], rz: [-0.12, 0.12] }),
   neck_0: jointLimits('neck', true, { rx: [-0.44, 0.74], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
   head: jointLimits('head', true, { rx: [-0.36, 0.52], ry: [-0.40, 0.40], rz: [-0.20, 0.20] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.36], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
@@ -209,18 +210,18 @@ const STEED_LIMITS = Object.freeze({
   ear_R: jointLimits('ear', true, { rx: [-0.22, 0.22], ry: [-0.20, 0.20], rz: [-0.14, 0.20] }),
   tail_0: jointLimits('tail', true, { rx: [-0.48, 0.56], ry: [-0.44, 0.44], rz: [-0.28, 0.28] }),
   tail_1: jointLimits('tail', true, { rx: [-0.40, 0.48], ry: [-0.42, 0.42], rz: [-0.26, 0.26] }),
-  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.74, 0.80], ry: [-0.10, 0.10], rz: [-0.12, 0.12] }),
-  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.74, 0.80], ry: [-0.10, 0.10], rz: [-0.12, 0.12] }),
-  leg_BL_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.10, 0.10], rz: [-0.12, 0.12] }),
-  leg_BR_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.10, 0.10], rz: [-0.12, 0.12] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.92], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.92], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.88, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.88, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.62, 0.68], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.62, 0.68], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.66, 0.62], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.66, 0.62], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.85], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.85], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.82, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.82, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  hoof_FL: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  hoof_FR: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  hoof_BL: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  hoof_BR: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
 });
 
 const SPAL = Object.freeze({
@@ -478,7 +479,7 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
         : { color: SPAL.ironDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_F${side}_foot`, `leg_F${side}_lower`, [fx, 12, 26], [fx - 7, 0, 18], [fx + 7, 15, 36], ({ hoof }) => {
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 12, 26], [fx - 7, 0, 18], [fx + 7, 15, 36], ({ hoof }) => {
       hoof({
         cx: fx,
         cz: 26,
@@ -527,7 +528,7 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
         : { color: SPAL.ironDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_B${side}_foot`, `leg_B${side}_lower`, [bx, 12, -30], [bx - 7, 0, -38], [bx + 7, 15, -20], ({ hoof }) => {
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [bx, 12, -30], [bx - 7, 0, -38], [bx + 7, 15, -20], ({ hoof }) => {
       hoof({
         cx: bx,
         cz: -30,

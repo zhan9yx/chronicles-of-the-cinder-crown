@@ -143,14 +143,28 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const BOAR_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.56], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
-  head: jointLimits('head', false, { rx: [-0.34, 0.5], ry: [-0.42, 0.42], rz: [-0.2, 0.2] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.48], ry: [0, 0], rz: [0, 0] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.14, 0.14], ry: [-0.20, 0.20], rz: [-1.58, 1.58] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.38], ry: [-0.34, 0.34], rz: [-0.16, 0.16] }),
+  head: jointLimits('head', false, { rx: [-0.26, 0.34], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  tusk_L: jointLimits('tusk_L', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  tusk_R: jointLimits('tusk_R', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.32], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.90], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.90], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.90, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.90, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 export const JOINT_LIMITS = BOAR_JOINT_LIMITS;
 
@@ -159,10 +173,10 @@ export const MOTION_FIT = Object.freeze({
   preset: 'ungulate',
   bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.099, 0.01]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.099, 0.01]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.099, 0.01]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.099, 0.01]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
     Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
@@ -307,6 +321,33 @@ function buildBoarRig(assetId = ASSET_ID, ctx = {}) {
       catchlightHex: PAL.catchlight, eyelidHex: PAL.eyelid,
       browHex: PAL.bristle, nocturnal: false,
     });
+    // Symmetric +Z specular eye highlights aligned across LOD0 and lodStep:2 bins
+    // (head lo=[-14,30,30]: -X bin 3 is {-8,-7}, +X bin 11 is {8,9}; eliminate competing matte_voxel pupil in -X bin)
+    for (const [ex0, ex1] of [[-8, -7], [7, 8]]) {
+      for (let z = 46; z <= 54; z += 1) {
+        for (let x = ex0; x <= ex1; x += 1) {
+          clear(x, 46, z);
+          clear(x, 47, z);
+        }
+      }
+      for (let z = 46; z <= 50; z += 1) {
+        for (let x = ex0; x <= ex1; x += 1) {
+          point(x, 46, z, PAL.catchlight, 'eye_cornea');
+          point(x, 47, z, PAL.catchlight, 'eye_cornea');
+        }
+      }
+      for (let x = ex0; x <= ex1; x += 1) {
+        point(x, 46, 45, PAL.pupil, 'eye_cornea');
+        point(x, 47, 45, PAL.pupil, 'eye_cornea');
+      }
+    }
+    // Clear competing dark matte_voxel backing at upper catchlight row so -X and +X lodStep:2 bins both show eye_cornea
+    for (const x of [-8, -7, 8, 9]) {
+      for (let z = 46; z <= 47; z += 1) {
+        clear(x, 48, z);
+        point(x, 48, z, PAL.catchlight, 'eye_cornea');
+      }
+    }
   });
 
   part('jaw', 'head', jawPivot, [-9, 30, 38], [9, 44, 62], ({ sweep }) => {
@@ -417,6 +458,127 @@ function buildBoarRig(assetId = ASSET_ID, ctx = {}) {
   }
 
   const out = rigH.complete();
+  const baseAnimate = out.animate;
+  if (typeof baseAnimate === 'function') {
+    const pelvisRest = out.joints?.pelvis?.pivotLocal
+      ? { x: out.joints.pelvis.pivotLocal.x, y: out.joints.pelvis.pivotLocal.y, z: out.joints.pelvis.pivotLocal.z }
+      : { x: 0, y: 0.451, z: -0.22 };
+    const hoofIds = ['hoof_FL', 'hoof_FR', 'hoof_BL', 'hoof_BR'];
+    const cacheBoneMinY = (node) => {
+      let minY = 0;
+      let found = false;
+      for (const buf of node?.buffers || []) {
+        const ps = buf?.positions;
+        if (!ps) continue;
+        for (let i = 1; i < ps.length; i += 3) {
+          if (!found || ps[i] < minY) {
+            minY = ps[i];
+            found = true;
+          }
+        }
+      }
+      return found ? minY : 0;
+    };
+    const buildChain = (id) => {
+      const chain = [];
+      let cur = out.joints?.[id];
+      const byName = new Map();
+      const walk = (n) => {
+        if (!n) return;
+        if (n.name) byName.set(n.name, n);
+        for (const c of n.children || []) walk(c);
+      };
+      walk(out.object3D);
+      cur = byName.get(id);
+      while (cur) {
+        chain.push(cur);
+        cur = cur.parentId ? byName.get(cur.parentId) : null;
+      }
+      chain.reverse();
+      return { chain, localMinY: cacheBoneMinY(byName.get(id)) };
+    };
+    const groundTargets = [...hoofIds, 'head'].map(buildChain).filter((t) => t.chain.length > 0);
+    const eulerToMat3 = (rx, ry, rz) => {
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const cz = Math.cos(rz), sz = Math.sin(rz);
+      // Three.js intrinsic XYZ order: R = Rx * Ry * Rz
+      return [
+        cy * cz, -cy * sz, sy,
+        sx * sy * cz + cx * sz, -sx * sy * sz + cx * cz, -sx * cy,
+        -cx * sy * cz + sx * sz, cx * sy * sz + sx * cz, cx * cy,
+      ];
+    };
+    const mulMat3 = (a, b) => [
+      a[0]*b[0] + a[1]*b[3] + a[2]*b[6], a[0]*b[1] + a[1]*b[4] + a[2]*b[7], a[0]*b[2] + a[1]*b[5] + a[2]*b[8],
+      a[3]*b[0] + a[4]*b[3] + a[5]*b[6], a[3]*b[1] + a[4]*b[4] + a[5]*b[7], a[3]*b[2] + a[4]*b[5] + a[5]*b[8],
+      a[6]*b[0] + a[7]*b[3] + a[8]*b[6], a[6]*b[1] + a[7]*b[4] + a[8]*b[7], a[6]*b[2] + a[7]*b[5] + a[8]*b[8],
+    ];
+    const computeLowestY = () => {
+      let lowest = Infinity;
+      for (const target of groundTargets) {
+        let m = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        let tx = 0, ty = 0, tz = 0;
+        for (const node of target.chain) {
+          const p = node.position || { x: 0, y: 0, z: 0 };
+          const r = node.rotation || { x: 0, y: 0, z: 0 };
+          tx += m[0]*p.x + m[1]*p.y + m[2]*p.z;
+          ty += m[3]*p.x + m[4]*p.y + m[5]*p.z;
+          tz += m[6]*p.x + m[7]*p.y + m[8]*p.z;
+          m = mulMat3(m, eulerToMat3(r.x || 0, r.y || 0, r.z || 0));
+        }
+        const y = ty + m[4] * target.localMinY;
+        if (y < lowest) lowest = y;
+      }
+      return lowest;
+    };
+
+    const DAMP_Z = Object.freeze({ attack: 0.22, attack_charge: 0.20, stagger: 0.35 });
+    const DAMP_Y = Object.freeze({ attack: 0.45, attack_charge: 0.45, stagger: 0.55 });
+    let lastPelvisZ = null;
+    let lastPelvisY = null;
+    let lastAction = null;
+
+    out.animate = function boarSmoothAnimate(a, b, c) {
+      const res = baseAnimate(a, b, c);
+      const action = typeof a === 'string' ? a : (typeof b === 'string' ? b : '');
+      const pelvis = out.joints?.pelvis;
+      if (pelvis && pelvis.position && action in DAMP_Z) {
+        const dz = pelvis.position.z - pelvisRest.z;
+        const dy = pelvis.position.y - pelvisRest.y;
+        let nextZ = pelvisRest.z + dz * DAMP_Z[action];
+        let nextY = pelvisRest.y + dy * DAMP_Y[action];
+        if (lastAction === action && lastPelvisZ !== null && lastPelvisY !== null) {
+          const maxStepZ = 0.018;
+          const maxStepY = 0.015;
+          if (Math.abs(nextZ - lastPelvisZ) > maxStepZ) {
+            nextZ = lastPelvisZ + Math.sign(nextZ - lastPelvisZ) * maxStepZ;
+          }
+          if (Math.abs(nextY - lastPelvisY) > maxStepY) {
+            nextY = lastPelvisY + Math.sign(nextY - lastPelvisY) * maxStepY;
+          }
+        }
+        pelvis.position.z = nextZ;
+        pelvis.position.y = nextY;
+        lastPelvisZ = nextZ;
+        lastPelvisY = nextY;
+        lastAction = action;
+      } else {
+        lastPelvisZ = pelvis?.position?.z ?? null;
+        lastPelvisY = pelvis?.position?.y ?? null;
+        lastAction = action;
+      }
+
+      if (action === 'graze' || action === 'attack' || action === 'attack_charge' || action === 'stagger') {
+        const minY = computeLowestY();
+        if (Number.isFinite(minY) && minY < 0 && out.object3D?.position) {
+          out.object3D.position.y += -minY;
+        }
+      }
+      return res;
+    };
+  }
+
   out.speciesTaxonomy = SPECIES_TAXONOMY;
   out.expressionSpec = EXPRESSION_SPEC;
   out.eyeProfile = EYE_PROFILE;

@@ -542,18 +542,33 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
         stampSem(0, 39, z, PAL.cereWarm, 1);
       }
       for (let z = 18; z <= 21; z++) clearSem(0, 35, z);
-      for (const s of [-1, 1]) {
-        const ex = s * 4;
-        for (let oy = 0; oy <= 1; oy++) {
-          for (let oz = 0; oz <= 1; oz++) {
-            const isPupil = oy === 0 && oz === 1;
-            stampSem(ex, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
+      // Mirror-symmetric 2x2x2 obsidian eye_cornea bins aligned to lodStep=2 (head lo[0]=-8, even)
+      for (const [x0, x1] of [[-6, -5], [4, 5]]) {
+        for (let x = x0; x <= x1; x++) {
+          for (let y = 38; y <= 39; y++) {
+            for (let z = 12; z <= 15; z++) {
+              stampSem(x, y, z, 0x16141a, 'eye_cornea');
+            }
+          }
+          // Subtle upper brow framing in yellow
+          for (let z = 12; z <= 15; z++) {
+            stampSem(x, 40, z, PAL.yellowMain, 'eyelid_skin');
+          }
+          // Mirror-symmetric orange cheek patch tucked below/behind the eyes
+          for (let y = 36; y <= 37; y++) {
+            for (let z = 11; z <= 13; z++) {
+              stampSem(x, y, z, PAL.cheekOrange, 'eyelid_skin');
+            }
           }
         }
-        for (let ox = -1; ox <= 1; ox++) {
-          for (let oz = 0; oz <= 1; oz++) {
-            stampSem(ex + ox, 39 + 2, 13 + oz, 0xe6e0c8, 'eyelid_skin');
-            stampSem(ex + ox, 39 - 1, 13 + oz, 0xe6e0c8, 'eyelid_skin');
+      }
+      // Solid inner eye backing so no light leaks through orbital sockets in lod0/lod1
+      for (const [x0, x1] of [[-4, -3], [2, 3]]) {
+        for (let x = x0; x <= x1; x++) {
+          for (let y = 38; y <= 39; y++) {
+            for (let z = 12; z <= 14; z++) {
+              stampSem(x, y, z, 0x16141a, 'eye_cornea');
+            }
           }
         }
       }
@@ -862,6 +877,31 @@ function toJointMap(src) {
 
 function applyParakeetWalkGait(joints, t, clip) {
   const key = typeof clip === 'string' ? clip : 'idle';
+  if (key === 'sleep') {
+    const breath = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.45);
+    const touched = [];
+    const touch = (name) => {
+      const j = joints[name];
+      if (j) touched.push(j);
+      return j;
+    };
+    const torso = touch('torso');
+    if (torso) {
+      torso.position.y = torso.pivotLocal.y - 0.008 + 0.006 * breath;
+      torso.rotation.x = 0.12 + 0.04 * breath;
+    }
+    const neck = touch('neck_0');
+    if (neck) neck.rotation.x = 0.18 + 0.05 * breath;
+    const head = touch('head');
+    if (head) {
+      head.rotation.x = 0.22 + 0.04 * breath;
+      head.rotation.y = 0.18 * Math.sin(t * Math.PI * 2 * 0.15);
+    }
+    const tail0 = touch('tail_0');
+    if (tail0) tail0.rotation.x = -0.06 - 0.04 * breath;
+    for (const j of touched) commitJoint(j);
+    return;
+  }
   if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
   const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
   const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
@@ -1005,7 +1045,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 164,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emerald_plumage', 'keratin_beak', 'brass_ring']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'emerald_plumage', 'keratin_beak', 'brass_ring']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

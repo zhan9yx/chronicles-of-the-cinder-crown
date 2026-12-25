@@ -558,20 +558,19 @@ export function buildVisual(ctx = {}) {
         shadePheasantHead(x, y, Math.min(z, 22))
       );
 
-      // Compact slightly curved pale ivory-horn galliform upper beak (z = 22..30)
-      for (let z = 22; z <= 30; z++) {
-        const t = (z - 22) / 8;
-        const halfW = t < 0.32 ? 2 : t < 0.72 ? 1 : 0;
-        const yBot = z === 30 ? 34 : 35;
-        const yTop = Math.round(37.0 - t * 2.2);
+      // Compact symmetric ivory-horn galliform upper beak (z = 22..29; halfW>=1 avoids lopsided x=0 LOD1 cell snap)
+      for (let z = 22; z <= 29; z++) {
+        const t = (z - 22) / 7;
+        const halfW = t < 0.35 ? 2 : 1;
+        const yBot = z === 29 ? 34 : 35;
+        const yTop = Math.round(37.0 - t * 1.8);
         for (let x = -halfW; x <= halfW; x++) {
           if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
           for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
-            point(x, y, z, z >= 28 ? PAL.beakTip : PAL.beakHorn);
+            point(x, y, z, z >= 27 ? PAL.beakTip : PAL.beakHorn);
           }
         }
       }
-      point(0, 33, 30, PAL.beakTip);
 
       // Interior-only throat bulkhead (z = 22) wrapped below/sides in emerald head plumage + vaulted upper beak palate
       for (let x = -3; x <= 3; x++) point(x, 31, 22, PAL.headEmerald);
@@ -596,13 +595,20 @@ export function buildVisual(ctx = {}) {
         point(s * 3, 41, 13, PAL.headIndigo);
       }
 
-      // Amber-ringed alert pheasant eyes (`eye_cornea`) set inside scarlet wattle lids (`eyelid_skin`)
-      for (const s of [-1, 1]) {
-        eyeBox(s * 4, 35, 19, s * 5, 36, 22, PAL.wattleRed, 'eyelid_skin');
-        eyeBox(s * 4, 39, 19, s * 5, 39, 22, PAL.wattleRed, 'eyelid_skin');
-        eyeBox(s * 4, 37, 20, s * 5, 38, 21, (x, y, z) => (
-          y === 38 && z === 20 ? PAL.eyeGlint : z === 21 ? PAL.eyeAmber : PAL.eyeDark
-        ), 'eye_cornea');
+      // Exact lodStep: 2 aligned scarlet wattles & uniform dark eyes (lo=[-8,28,even]):
+      // L: x=[-4,-3] (bin 2), R: x=[4,5] (bin 6); eye y=[36,37] (bin 4), z=[20,21].
+      for (const [x0, x1] of [[-4, -3], [4, 5]]) {
+        eyeClear(x0 < 0 ? -5 : 6, 35, 19);
+        for (let y = 34; y <= 39; y++) {
+          for (let z = 19; z <= 22; z++) {
+            eyeClear(x0, y, z);
+            eyeClear(x1, y, z);
+          }
+        }
+        eyeBox(x0, 34, 19, x1, 35, 22, PAL.wattleRed, 'eyelid_skin');
+        eyeBox(x0, 38, 19, x1, 39, 22, PAL.wattleRed, 'eyelid_skin');
+        eyeBox(x0, 36, 19, x1, 37, 19, PAL.wattleRed, 'eyelid_skin');
+        eyeBox(x0, 36, 20, x1, 37, 21, PAL.eyeDark, 'eye_cornea');
       }
     }
   );

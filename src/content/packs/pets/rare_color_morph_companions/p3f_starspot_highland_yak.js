@@ -114,26 +114,47 @@ export const eyeSockets = EYE_SOCKETS;
 
 export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'quadruped', idle: 'forage', strideHz: 1.28, sway: 0.04, lateral: 0.026,
-  counter: 0.026, tailLag: 0.68, breathHz: 0.30, breath: 0.016,
+  archetype: 'quadruped', idle: 'forage', strideHz: 1.18, sway: 0.032, lateral: 0.020,
+  counter: 0.022, tailLag: 0.58, breathHz: 0.30, breath: 0.016,
   anatomicalPreset: 'heavy', eyeProfile: EYE_PROFILE, eyeSockets: EYE_SOCKETS,
 });
 
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const MOTION_FIT = Object.freeze({
   version: 1, preset: 'heavy',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.145, 0.01]), ...UP }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.145, 0.01]), ...UP }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.145, 0.01]), ...UP }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.145, 0.01]), ...UP }),
   ]),
   anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.33]), ...UP })]),
 });
 
 const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.54], ry: [-0.38, 0.38], rz: [-0.15, 0.15] }),
-  head: jointLimits('head', false, { rx: [-0.26, 0.44], ry: [-0.40, 0.40], rz: [-0.15, 0.15] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.14, 0.14], ry: [-0.20, 0.20], rz: [-1.58, 1.58] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.14, 0.14] }),
+  head: jointLimits('head', false, { rx: [-0.22, 0.28], ry: [-0.34, 0.34], rz: [-0.14, 0.14] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  horn_L: jointLimits('horn_L', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  horn_R: jointLimits('horn_R', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.28], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.90, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.90, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.38, 0.38], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 const SY_TORSO = anatomicalProfile([
@@ -229,6 +250,22 @@ export function buildStarspotHighlandYakRig(ctx = {}) {
       pupilHex: SYAK.pupil, scleraHex: SYAK.sclera, catchlightHex: SYAK.catchlight,
       eyelidHex: SYAK.eyelid, browHex: SYAK.coatDeep, nocturnal: false,
     });
+    // Symmetric +Z specular eye highlights aligned to lodStep:2 bins (head lo=[-17,52,40])
+    // L: x=[-11,-10] (lx=6..7, bin 3), R: x=[9,10] (lx=26..27, bin 13), y=[72,73] (bin 10), z=[58,62]
+    for (const [ex0, ex1] of [[-11, -10], [9, 10]]) {
+      for (let z = 58; z <= 62; z += 1) {
+        for (let x = ex0; x <= ex1; x += 1) {
+          point(x, 70, z, SYAK.irisBright, 'eye_cornea');
+          point(x, 71, z, SYAK.irisBright, 'eye_cornea');
+          point(x, 72, z, SYAK.catchlight, 'eye_cornea');
+          point(x, 73, z, SYAK.catchlight, 'eye_cornea');
+        }
+      }
+      for (let x = ex0; x <= ex1; x += 1) {
+        point(x, 72, 57, SYAK.pupil, 'eye_cornea');
+        point(x, 73, 57, SYAK.pupil, 'eye_cornea');
+      }
+    }
   });
 
   part('jaw', 'head', jawPivot, [-10, 53, 46], [10, 65, 73], ({ sweep }) => {

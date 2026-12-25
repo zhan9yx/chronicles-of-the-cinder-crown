@@ -227,10 +227,10 @@ const oralProfile = axialProfile([
 ]);
 
 function shadeOralStalk(x, y, z, ny = 0) {
-  const n = bellHash(x + 5, y + 11, z + 17);
-  if (Math.abs(x) <= 1 && ny > 0.25) return PALETTE.cyanGlow;
-  if ((y + z) % 3 === 0) return PALETTE.magentaGlow;
-  return n > 0.50 ? PALETTE.stalkGlow : PALETTE.stalkDeep;
+  if (Math.abs(x) <= 1 && ny > 0.35) return PALETTE.cyanGlow;
+  if (y <= 16) return PALETTE.magentaGlow;
+  if (y >= 28) return PALETTE.stalkGlow;
+  return (Math.abs(x) + Math.abs(z)) % 4 === 0 ? PALETTE.stalkGlow : PALETTE.stalkDeep;
 }
 
 function shadeBellDome(x, y, z) {
@@ -244,12 +244,12 @@ function shadeBellDome(x, y, z) {
     return r <= 2.2 ? PALETTE.cyanCore : PALETTE.nucleusCore;
   }
   if (onVein) {
-    return y % 2 === 0 ? PALETTE.cyanGlow : PALETTE.magentaGlow;
+    return y >= 38 ? PALETTE.cyanGlow : PALETTE.magentaGlow;
   }
-  const n = bellHash(x + 13, y + 29, z + 41);
-  if (y >= 44) return n > 0.50 ? PALETTE.violetLight : PALETTE.indigoMid;
-  if (y <= 31) return n > 0.48 ? PALETTE.violetTranslucent : PALETTE.indigoMid;
-  return n > 0.55 ? PALETTE.indigoDeep : PALETTE.indigoMid;
+  if (y >= 44) return PALETTE.violetLight;
+  if (y >= 36) return PALETTE.indigoMid;
+  if (y <= 31) return PALETTE.violetTranslucent;
+  return PALETTE.indigoDeep;
 }
 
 function resolveActionName(action) {
@@ -314,15 +314,15 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. BELL RIM (`bell_rim`, scalloped pulsing fluorescent umbrella skirt parented to `bell_dome`)
-  part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 22, -20], [20, 36, 20], (draw) => {
-    // Deep inner bell collar overlapping inside bell_dome so tail_sweep never splits at LOD0/LOD1
-    draw.rod([[0, 29, 0, 5.2], [0, 34, 0, 5.2]], PALETTE.skirtEdge);
+  part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 22, -20], [20, 35, 20], (draw) => {
+    // Nested inner collar (narrower & capped below y=33 to prevent coplanar z-fighting with bell_dome)
+    draw.rod([[0, 28.5, 0, 4.4], [0, 32.5, 0, 4.4]], PALETTE.skirtEdge);
     for (let deg = 0; deg < 360; deg += 4) {
       const rad = (deg * Math.PI) / 180;
       const scallop = Math.sin(rad * 8);
-      const rMid = 16.2 + scallop * 1.4;
+      const rMid = 16.8 + scallop * 1.4;
       const yBot = Math.round(25.0 - scallop * 1.6);
-      for (let y = yBot; y <= 34; y++) {
+      for (let y = yBot; y <= 32; y++) {
         for (let dr = -1; dr <= 1; dr++) {
           const r = rMid + dr;
           const x = Math.round(Math.cos(rad) * r);
@@ -344,13 +344,13 @@ export function buildVisual(ctx = {}) {
 
   // 3. CENTRAL GLOWING ORAL STALK (`oral_stalk`, parented to `bell_dome`)
   part('oral_stalk', 'bell_dome', [0, 29, 0], [-7, 13, -8], [7, 36, 11], (draw) => {
-    // Upper glowing stalk column connecting central nucleus down to oral mouth
+    // Upper glowing stalk column connecting central nucleus down to oral mouth (stopped above y=20 to avoid jaw coplanar overlap)
     draw.rod(
       [
-        [0, 34.0, 0, 3.2],
-        [0, 28.0, 0, 3.6],
-        [0, 22.0, 0, 3.8],
-        [0, 18.5, 0, 3.4],
+        [0, 33.0, 0, 3.0],
+        [0, 27.5, 0, 3.4],
+        [0, 22.0, 0, 3.5],
+        [0, 19.5, 0, 3.1],
       ],
       shadeOralStalk,
     );
@@ -359,49 +359,36 @@ export function buildVisual(ctx = {}) {
     draw.loft(oralProfile, -2, 9, (x, y, z, v, u, depth) => {
       if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const yRoof = 19 + (ax === 0 ? 2 : ax === 1 ? 1 : 0);
         if (y < yRoof) return null;
         if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
       }
       return mouth.upper(x, y, z, v, u, depth);
     });
-    for (let z = 4; z <= 8; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
-      }
-    }
     for (let z = 0; z <= 3; z++) {
-      for (let y = 14; y <= 20; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+      for (let y = 15; y <= 20; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
   });
 
   // 4. ARTICULATED LOWER ORAL FEEDING LOBE (`jaw`, parented to `oral_stalk`)
-  part('jaw', 'oral_stalk', hinge, [-5, 13, 0], [5, 20, 11], (draw) => {
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.141, 17, 2, 1.75], [1.141, 17, 2, 1.75]], mouth.meta.gum);
-    draw.loft(oralProfile, 2, 9, (x, y, z, v, u, depth) => {
+  part('jaw', 'oral_stalk', hinge, [-5, 12, 0], [5, 19, 10], (draw) => {
+    // Inset TMJ hinge pin across the jaw pivot to avoid coplanar face-fighting with oral_stalk
+    draw.rod([[-1.0, 16.8, 2, 1.45], [1.0, 16.8, 2, 1.45]], mouth.meta.gum);
+    draw.loft(oralProfile, 3, 9, (x, y, z, v, u, depth) => {
       if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const troughY = 15 - (ax === 0 ? 2 : ax === 1 ? 1 : 0);
         if (y > troughY) return null;
         if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
       }
       return mouth.lower(x, y, z, v, u, depth);
     });
-    for (let z = 4; z <= 8; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
-      }
-    }
   });
 
   // 5-16. FOUR 3-SEGMENT FLEXIBLE VENOMOUS TENTACLES (`tentacle_{FL,FR,BL,BR}_{0,1,2}`), tips grounded at y = 0
+  // Stepped/nested segment radii eliminate coplanar z-fighting at joints and thicken lower stems against LOD1 thinning.
   for (const { id, sx, sz } of TENTACLE_DIRS) {
     const baseX = sx * 9;
     const baseZ = sz * 9;
@@ -426,16 +413,16 @@ export function buildVisual(ctx = {}) {
       (draw) => {
         draw.rod(
           [
-            [baseX, 27.5, baseZ, 2.2],
-            [(baseX + midX) * 0.5, 22.5, (baseZ + midZ) * 0.5, 1.9],
-            [midX, 17.5, midZ, 1.7],
+            [baseX, 27.5, baseZ, 2.5],
+            [(baseX + midX) * 0.5, 22.5, (baseZ + midZ) * 0.5, 2.2],
+            [midX, 17.5, midZ, 2.05],
           ],
-          (x, y) => (y % 3 === 0 ? PALETTE.nematocystCyan : y % 3 === 1 ? PALETTE.tentacleMid : PALETTE.tentacleDark),
+          (x, y) => (y >= 25 ? PALETTE.tentacleDark : y % 3 === 0 ? PALETTE.nematocystCyan : PALETTE.tentacleMid),
         );
       },
     );
 
-    // Mid undulating venomous whip segment (y = 8..18)
+    // Mid undulating venomous whip segment (y = 8..18), nested inside seg0 joint to prevent z-fighting
     part(
       seg1,
       seg0,
@@ -445,16 +432,16 @@ export function buildVisual(ctx = {}) {
       (draw) => {
         draw.rod(
           [
-            [midX, 17.5, midZ, 1.7],
-            [(midX + lowX) * 0.5 + sx * 1.2, 12.8, (midZ + lowZ) * 0.5 - sz * 0.8, 1.5],
-            [lowX, 8.5, lowZ, 1.4],
+            [midX, 17.2, midZ, 1.75],
+            [(midX + lowX) * 0.5 + sx * 0.8, 12.6, (midZ + lowZ) * 0.5 - sz * 0.5, 1.85],
+            [lowX, 8.6, lowZ, 1.75],
           ],
-          (x, y) => (y % 3 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
+          (x, y) => (y % 4 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
         );
       },
     );
 
-    // Lower trailing stinging tip with glowing paralytic bulb grounded flush at y = 0
+    // Lower trailing stinging tip with thickened >=2-voxel stem and glowing paralytic bulb grounded flush at y = 0
     part(
       seg2,
       seg1,
@@ -464,16 +451,17 @@ export function buildVisual(ctx = {}) {
       (draw) => {
         draw.rod(
           [
-            [lowX, 8.5, lowZ, 1.4],
-            [(lowX + tipX) * 0.5, 4.5, (lowZ + tipZ) * 0.5, 1.2],
-            [tipX, 1.4, tipZ, 1.3],
+            [lowX, 8.2, lowZ, 1.5],
+            [(lowX + tipX) * 0.5, 4.6, (lowZ + tipZ) * 0.5, 1.65],
+            [tipX, 1.6, tipZ, 1.75],
           ],
-          (x, y) => (y <= 2 ? PALETTE.nematocystCyan : y % 2 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
+          (x, y) => (y <= 2 ? PALETTE.nematocystCyan : y % 3 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
         );
-        // Paralytic glowing cnidocyte pad touching y = 0 cleanly across both LOD0 and LOD1
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const isCenter = dx === 0 && dz === 0;
+        // Solid paralytic glowing cnidocyte pad touching y = 0 cleanly across both LOD0 and LOD1
+        for (let dx = -2; dx <= 2; dx++) {
+          for (let dz = -2; dz <= 2; dz++) {
+            if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
+            const isCenter = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
             draw.point(tipX + dx, 0, tipZ + dz, isCenter ? PALETTE.cyanCore : PALETTE.nematocystCyan);
             draw.point(tipX + dx, 1, tipZ + dz, PALETTE.nematocystCyan);
           }
@@ -487,24 +475,32 @@ export function buildVisual(ctx = {}) {
 
   // Graceful umbrella-pulse and phase-lagged trailing tentacle sway layered cleanly on top of aquatic rig
   handle.animate = (timeSec, action = 'idle', dtSec) => {
+    const isPulse = action === 'pulse';
     const resolved = resolveActionName(action);
     const res = baseAnimate(timeSec, resolved, dtSec);
     const t = Number.isFinite(timeSec) ? timeSec : 0;
-    const freq = resolved === 'run' || resolved === 'attack' || resolved === 'special' ? 3.2 : 1.7;
+    const freq = isPulse
+      ? 2.8
+      : resolved === 'run' || resolved === 'attack' || resolved === 'special'
+        ? 3.2
+        : 1.7;
     const pulse = Math.sin(t * freq);
 
     const dome = handle.joints.bell_dome;
-    if (dome?.position && dome?.pivotLocal && (resolved === 'attack' || resolved === 'special')) {
-      const minY = dome.pivotLocal.y - 0.16;
+    if (dome?.position && dome?.pivotLocal && (resolved === 'attack' || resolved === 'special' || resolved === 'bank' || resolved === 'hit_flinch' || resolved === 'stagger')) {
+      const minY = dome.pivotLocal.y - 0.015;
       if (dome.position.y < minY) dome.position.y = minY;
     }
     const rim = handle.joints.bell_rim;
     const rimNode = rim?.group ?? rim;
     if (rimNode?.scale?.set) {
-      const sXZ = 1 + pulse * 0.06;
-      const sY = 1 - pulse * 0.05;
+      const ampXZ = isPulse ? 0.11 : 0.06;
+      const ampY = isPulse ? 0.09 : 0.05;
+      const sXZ = 1 + pulse * ampXZ;
+      const sY = 1 - pulse * ampY;
       rimNode.scale.set(sXZ, sY, sXZ);
     }
+    const swayScale = isPulse ? 1.35 : resolved === 'attack' || resolved === 'bank' || resolved === 'hit_flinch' ? 0.65 : 1.0;
     for (let i = 0; i < TENTACLE_DIRS.length; i++) {
       const { id, sx, sz } = TENTACLE_DIRS[i];
       const ph = i * 1.15;
@@ -512,16 +508,16 @@ export function buildVisual(ctx = {}) {
       const n1 = handle.joints[`tentacle_${id}_1`]?.group ?? handle.joints[`tentacle_${id}_1`];
       const n2 = handle.joints[`tentacle_${id}_2`]?.group ?? handle.joints[`tentacle_${id}_2`];
       if (n0?.rotation) {
-        n0.rotation.x = Math.sin(t * freq - 0.3 + ph) * 0.16 * sz;
-        n0.rotation.z = Math.cos(t * freq - 0.3 + ph) * 0.16 * sx;
+        n0.rotation.x = Math.sin(t * freq - 0.3 + ph) * 0.14 * swayScale * sz;
+        n0.rotation.z = Math.cos(t * freq - 0.3 + ph) * 0.14 * swayScale * sx;
       }
       if (n1?.rotation) {
-        n1.rotation.x = Math.sin(t * freq - 0.9 + ph) * 0.24 * sz;
-        n1.rotation.z = Math.cos(t * freq - 0.9 + ph) * 0.24 * sx;
+        n1.rotation.x = Math.sin(t * freq - 0.9 + ph) * 0.2 * swayScale * sz;
+        n1.rotation.z = Math.cos(t * freq - 0.9 + ph) * 0.2 * swayScale * sx;
       }
       if (n2?.rotation) {
-        n2.rotation.x = Math.sin(t * freq - 1.5 + ph) * 0.32 * sz;
-        n2.rotation.z = Math.cos(t * freq - 1.5 + ph) * 0.32 * sx;
+        n2.rotation.x = Math.sin(t * freq - 1.5 + ph) * 0.26 * swayScale * sz;
+        n2.rotation.z = Math.cos(t * freq - 1.5 + ph) * 0.26 * swayScale * sx;
       }
     }
     return res;

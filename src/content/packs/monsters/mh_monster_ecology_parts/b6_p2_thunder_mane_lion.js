@@ -47,6 +47,7 @@ function __thunderLionLoft(point, profile, start, end, shade) {
   });
 }
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -450,21 +451,31 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
 }
 
 function addElectricManeRing(point, zCenter, yCenter, rBase, spikeLen, count) {
-  for (let i = 0; i < count; i += 1) {
-    const ang = (i / count) * Math.PI * 2;
-    const dx = Math.cos(ang);
-    const dy = Math.sin(ang);
+  const halfPairs = Math.max(1, Math.floor((count - 2) / 2));
+  const drawSpike = (dx, dy, idx) => {
     const x0 = dx * rBase;
     const y0 = yCenter + dy * rBase;
     const x1 = dx * (rBase + spikeLen);
     const y1 = yCenter + dy * (rBase + spikeLen);
-    const z1 = zCenter - 4.5 - (i % 2) * 2.0;
-    const isCyan = i % 3 === 0;
+    const z1 = zCenter - 4.5 - (idx % 2) * 2.0;
+    const isCyan = idx % 3 === 0;
     fillTaperedTube(point, x0, y0, zCenter, x1, y1, z1, 2.3, 0.7, (x, y, z, t) => {
       if (t > 0.72) return isCyan ? ARC_CYAN : LIGHTNING_GOLD;
       if (t > 0.35) return MANE_DEEP_GOLD(x, y, z);
       return MANE_STORM(x, y, z);
     });
+  };
+  // Unpaired vertical centerline spikes (top and bottom)
+  drawSpike(0, 1, 0);
+  drawSpike(0, -1, 1);
+  // Explicit mirror-symmetric left/right pairs
+  for (let i = 1; i <= halfPairs; i += 1) {
+    const theta = (i / (halfPairs + 1)) * Math.PI;
+    const dx = Math.sin(theta);
+    const dy = Math.cos(theta);
+    const pairIdx = i + 1;
+    drawSpike(-dx, dy, pairIdx);
+    drawSpike(dx, dy, pairIdx);
   }
 }
 
@@ -514,10 +525,36 @@ function _w7b_orig_build(ctx = {}) {
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 32, 1, 0.2, 2);
   const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 32, -1, 0.2, 2);
 
+  const lionLimits = {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.28, 0.30], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.26, 0.30], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+    neck: jointLimits('neck', false, { rx: [-0.45, 0.65], ry: [-0.45, 0.45], rz: [-0.22, 0.22] }),
+    head: jointLimits('head', false, { rx: [-0.40, 0.55], ry: [-0.45, 0.45], rz: [-0.20, 0.20] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.48], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.22, 0.22] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.22, 0.22] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.55, 0.55], ry: [-0.60, 0.60], rz: [-0.28, 0.28] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.55, 0.55], ry: [-0.60, 0.60], rz: [-0.28, 0.28] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.55, 0.55], ry: [-0.60, 0.60], rz: [-0.28, 0.28] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    foot_FL: jointLimits('foot_FL', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    foot_FR: jointLimits('foot_FR', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    foot_BL: jointLimits('foot_BL', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    foot_BR: jointLimits('foot_BR', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  };
+
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
+    limits: ctx.limits ?? lionLimits,
     oral: mouth.meta,
     solve(n, t, clip) {
       const isRoar = clip === 'roar' || clip === 'special';
@@ -571,31 +608,43 @@ function _w7b_orig_build(ctx = {}) {
   });
 
   // 4. Head: Regal Lion Cranium, Glowing Electric-Blue Eyes, Cheek Ruffs & Upper Fangs
-  sculptMatBone(builder, 'head', 'neck', [0, 36, 32], [-13, 27, 29], [13, 47, 51], ({ point, clear, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 36, 32], [-14, 26, 28], [14, 48, 52], ({ point, clear, loft }) => {
     __thunderLionLoft(point, BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_DEEP_GOLD);
 
-    // Option B micro-recessed electric-cyan feline eyes with vertical slit & eyelid shutter
-    for (const sx of [-1, 1]) {
-      for (let z = 40; z <= 42; z += 1) {
-        for (let y = 38; y <= 39; y += 1) {
-          clear(sx * 6, y, z);
-          clear(sx * 7, y, z);
-          point(sx * 4, y, z, EYE_PUPIL);
+    // Clear dark brow overhang above and in front of both +Z eyes; paint exact lodStep:2-aligned symmetric electric-cyan eyes
+    // head lo = [-14, 26, 28]: bin(x=-6..-5) = 4, bin(x=4..5) = 9, symmetric around nose center bins 6..7 (x=-2..1)
+    for (const [x0, x1] of [[-6, -5], [4, 5]]) {
+      for (let ex = x0 - 1; ex <= x1 + 1; ex += 1) {
+        for (let ey = 38; ey <= 40; ey += 1) {
+          for (let ez = 40; ez <= 46; ez += 1) {
+            clear(ex, ey, ez);
+          }
         }
       }
-      for (let z = 40; z <= 42; z += 1) {
-        point(sx * 5, 38, z, z === 41 ? EYE_PUPIL : EYE_ELECTRIC, 'eye_cornea');
-        point(sx * 5, 39, z, z === 41 ? EYE_PUPIL : (z === 42 ? 0xe0ffff : EYE_ELECTRIC), 'eye_cornea');
+      // Dark eye-socket backing strictly behind the cornea plane (z<=41)
+      for (let ex = x0; ex <= x1; ex += 1) {
+        for (let ey = 38; ey <= 39; ey += 1) {
+          point(ex, ey, 40, EYE_PUPIL);
+          point(ex, ey, 41, EYE_PUPIL);
+        }
       }
-      for (let z = 40; z <= 42; z += 1) {
-        point(sx * 5, 40, z, FUR_DARK_SLATE(sx * 5, 40, z), 'eyelid_skin');
-        point(sx * 6, 40, z, FUR_DARK_SLATE(sx * 6, 40, z), 'eyelid_skin');
+      // Exact 2x2x2 uniform electric-cyan eye cornea aligned to lodStep:2 bins (no competing tie-break voxels)
+      for (let ex = x0; ex <= x1; ex += 1) {
+        for (let ey = 38; ey <= 39; ey += 1) {
+          for (let ez = 42; ez <= 43; ez += 1) {
+            point(ex, ey, ez, EYE_ELECTRIC, 'eye_cornea');
+          }
+        }
       }
-      for (let z = 39; z <= 43; z += 1) {
-        point(sx * 6, 41, z, FUR_DARK_SLATE(sx * 6, 41, z));
+      // Thin raised brow ridge behind eye plane (never occluding +Z closeup)
+      for (let ex = x0; ex <= x1; ex += 1) {
+        point(ex, 40, 41, FUR_DARK_SLATE(ex, 40, 41), 'eyelid_skin');
+        point(ex, 41, 40, FUR_DARK_SLATE(ex, 41, 40));
       }
+    }
+    for (const sx of [-1, 1]) {
 
       // Swept jagged electric cheek whiskers/ruffs
       fillTaperedTube(point, sx * 7, 35, 36, sx * 12, 34, 31, 1.8, 0.7, (x, y, z, t) =>

@@ -18,6 +18,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -237,7 +238,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -262,10 +262,31 @@ export const emergentActions = Object.freeze([
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
+const GOBLIN_BASE_JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-1.58, 1.58] }),
+  torso: jointLimits('torso', false, { rx: [-0.32, 0.36], ry: [-0.38, 0.38], rz: [-0.26, 0.26] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.35, 0.38], ry: [-0.45, 0.45], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.42], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.58], ry: [0, 0], rz: [0, 0] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.26, 0.26] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.26, 0.26] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.35, 0.85], ry: [-0.42, 0.42], rz: [-0.48, 0.28] }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.18, 0.16], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.35, 0.85], ry: [-0.42, 0.42], rz: [-0.28, 0.48] }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.18, 0.16], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.88, 0.80], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.88, 0.80], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+});
+
 // Foot pivots sit at [+/-7, 5, -1] vox; flat soles rest at y = 0 (-5 vox), mid-sole at z = +2.5 vox.
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -553,6 +574,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
     oral: ORAL_META,
+    limits: GOBLIN_BASE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
@@ -571,13 +593,6 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         if (n.name === 'arm_R_upper') n.rotation.x -= 1.12 * Math.sin(t * 5);
         if (n.name === 'arm_R_lower') n.rotation.x -= 0.42;
         if (n.name === 'arm_L_upper') n.rotation.x += 0.28 * Math.sin(t * 5);
-      } else if (clip === 'graze') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.48 + 0.16 * Math.sin(t * 4 + n.side);
-        }
-        if (n.name === 'arm_R_lower' || n.name === 'arm_L_lower') {
-          n.rotation.x -= 0.35;
-        }
       } else if (clip === 'backstep') {
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
           n.rotation.x -= 0.42;

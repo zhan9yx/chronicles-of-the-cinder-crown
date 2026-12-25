@@ -233,6 +233,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -373,7 +374,7 @@ const ORAL_META = Object.freeze({
 
 const ANTFOLK_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true),
-  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
+  torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
   neck_0: jointLimits('neck', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
   head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
   mandible_L: jointLimits('jaw', false, { rx: [-0.12, 0.12], ry: [-0.42, 0.26], rz: [-0.10, 0.10] }),
@@ -382,10 +383,10 @@ const ANTFOLK_JOINT_LIMITS = Object.freeze({
   antenna_R: jointLimits('ear', false, { rx: [-0.36, 0.36], ry: [-0.30, 0.30], rz: [-0.20, 0.30] }),
   abdomen_0: jointLimits('tail', false, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
   abdomen_1: jointLimits('tail', false, { rx: [-0.26, 0.30], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
-  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.60, 0.28] }),
-  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.05, 0.88], ry: [-0.42, 0.42], rz: [-0.28, 0.60] }),
-  arm_L_lower: jointLimits('elbow', false, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', false, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.95, 0.78], ry: [-0.38, 0.38], rz: [-0.55, 0.24] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.95, 0.78], ry: [-0.38, 0.38], rz: [-0.24, 0.55] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-0.95, 0.14], ry: [-0.20, 0.20], rz: [-0.14, 0.14] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-0.95, 0.14], ry: [-0.20, 0.20], rz: [-0.14, 0.14] }),
   leg_L_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.18] }),
   leg_R_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.18, 0.24] }),
   leg_L_lower: jointLimits('knee', false, { rx: [0, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
@@ -520,12 +521,12 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
       ],
       (x, y, z) => (y >= 46 ? jointOchre(x, y, z) : chitinDark(x, y, z)),
     );
-    // Lateral hip socket bosses overlapping leg_L_upper & leg_R_upper pivots
+    // Lateral hip socket bosses tucked inside pelvis rim to avoid coplanar z-fighting with leg_upper
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 4.5, 40.5, 0, 3.8],
-          [s * 8.2, 40.0, 0, 3.4],
+          [s * 4.5, 41.0, -0.5, 3.2],
+          [s * 6.8, 40.5, -0.5, 2.9],
         ],
         (x, y, z) => chitinDark(x, y, z),
       );
@@ -578,12 +579,12 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
       carapaceShade,
     );
 
-    // Chitinous segmented breastplates & pronotum shoulder shields (L = -X, R = +X)
+    // Chitinous segmented breastplates & pronotum shoulder shields raised clear of arm_upper plugs
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 8.5, 66, 0, 4.4],
-          [s * 12.5, 67, 0, 3.8],
+          [s * 8.5, 67.5, -0.5, 4.4],
+          [s * 12.0, 68.5, -0.5, 4.1],
         ],
         (x, y, z) => (isVeteran && y >= 68 ? bronzePin(x, y, z) : chitinDark(x, y, z)),
       );
@@ -697,8 +698,8 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     part(`arm_${side}_upper`, 'torso', [sx, 66, 0.5], [armXLo, 46, -5], [armXHi, 72, 6], (draw) => {
       draw.rod(
         [
-          [plugX, 66.5, 0.5, 3.2],
-          [sx, 66.0, 0.5, 3.6],
+          [plugX, 65.5, 0.5, 2.7],
+          [sx, 65.5, 0.5, 3.4],
           [elbowX, 58.0, 0.0, 2.8],
           [elbowX, 49.0, 0.5, 2.6],
         ],
@@ -736,8 +737,8 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     part(`leg_${side}_upper`, 'pelvis', [hx, 40, 0], [legXLo, 18, -6], [legXHi, 46, 8], (draw) => {
       draw.rod(
         [
-          [hipPlugX, 42.0, 0.0, 3.6],
-          [hx, 40.5, 0.0, 4.2],
+          [hipPlugX, 41.5, 0.5, 3.0],
+          [hx, 40.0, 0.5, 4.0],
           [kneeX, 31.0, 2.0, 3.3],
           [kneeX, 20.5, 3.0, 2.8],
         ],
@@ -943,7 +944,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 42000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze([]),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

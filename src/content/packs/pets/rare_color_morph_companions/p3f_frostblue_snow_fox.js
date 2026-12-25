@@ -212,7 +212,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
   'attack_bite',
   'attack_pounce',
-  'graze',
   'sleep',
   'hit_flinch',
   'stagger',
@@ -324,6 +323,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -483,35 +483,35 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }, { capStart: true, capEnd: 'dome' });
     const builtSockets = [];
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 4;
+      const xs = s < 0 ? [-4, -3] : [2, 3];
+      const ex = s < 0 ? -3.5 : 2.5;
       const ey = 37;
       const ez = 31;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          clear(ex + dx, ey + dy, ez + 2);
-          clear(ex + dx, ey + dy, ez + 1);
-          clear(ex + dx, ey + dy, ez);
+      // Clear forward sightline so eyes read crisply in +Z, FRONT 3/4, and SIDE (+X)
+      for (const px of xs) {
+        for (let py = 36; py <= 37; py++) {
+          clear(px, py, 32);
+          clear(px, py, 33);
+          clear(px, py, 34);
         }
+        // High-contrast dark charcoal eyelid above eye (separate y bin by=5)
+        point(px, 38, 30, 0x161c26, 'eyelid_skin');
+        point(px, 38, 31, 0x161c26, 'eyelid_skin');
+        // Solid bright ice-cyan eye_cornea filling full by=4 (y=36..37) & bz=6 (z=30..31)
+        point(px, 36, 30, 0x0284c7, 'eye_cornea');
+        point(px, 37, 30, 0x38bdf8, 'eye_cornea');
+        point(px, 36, 31, 0x0ea5e9, 'eye_cornea');
+        point(px, 37, 31, 0x7dd3fc, 'eye_cornea');
       }
-      for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, 0x6287b0, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, 0x6287b0, 'eyelid_skin');
-      }
-      point(ex + s, ey, ez, 0x6287b0, 'eyelid_skin');
-      point(ex - s, ey, ez, 0x0ea5e9, 'eye_cornea');
-      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xa8e8ff, 'eye_cornea');
-      point(ex, ey - 1, ez, 0x0ea5e9, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
         center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+((xs[0]) * vs).toFixed(4), +((36 - HEAD_PIVOT[1]) * vs).toFixed(4), +((30 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((xs[1]) * vs).toFixed(4), +((37 - HEAD_PIVOT[1]) * vs).toFixed(4), +((31 - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
-        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#0ea5e9', eyelidHex: '#6287b0', nocturnal: true,
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#0ea5e9', eyelidHex: '#161c26', nocturnal: true,
       });
     }
     eyeSocketsOut = builtSockets;
@@ -525,13 +525,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
     ], () => ({ color: white, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // Compact rounded arctic snow-fox ears
+  // Compact rounded arctic snow-fox ears (symmetric integer X centerline)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    bone(`ear_${tag}`, 'head', [s * 4.4, 41, 23], [s < 0 ? -10 : 2, 39, 19], [s < 0 ? -2 : 10, 50, 27], ({ sweep }) => {
+    bone(`ear_${tag}`, 'head', [s * 4.0, 41, 23], [s < 0 ? -10 : 2, 39, 19], [s < 0 ? -2 : 10, 50, 27], ({ sweep }) => {
       sweep([
-        { x: s * 4.4, y: 40, z: 23, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
-        { x: s * 5.6, y: 44, z: 23, rx: 1.9, ryTop: 1.7, ryBot: 1.6 },
-        { x: s * 6.0, y: 47, z: 23, rx: 1.2, ryTop: 1.2, ryBot: 1.1 },
+        { x: s * 4, y: 40, z: 23, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        { x: s * 5, y: 44, z: 23, rx: 1.9, ryTop: 1.7, ryBot: 1.6 },
+        { x: s * 6, y: 47, z: 23, rx: 1.2, ryTop: 1.2, ryBot: 1.1 },
       ], (x, y, z) => ({ color: z > 23.4 ? white : peri, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
     });
   }

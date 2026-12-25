@@ -74,20 +74,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.02845,
+        -0.038,
         0.0285,
-        0.04745
+        0.0475
       ],
       "max": [
-        -0.01895,
+        -0.0285,
         0.0475,
-        0.06645
+        0.0665
       ]
     },
     "center": [
-      -0.0237,
+      -0.03325,
       0.038,
-      0.05695
+      0.057
     ],
     "facing": [
       -1,
@@ -96,14 +96,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.0095,
     "pupilShape": "Round",
-    "irisHex": "#f0c452",
+    "irisHex": "#101318",
     "eyelidHex": 16053751,
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#f0c452",
+      "ringHex": "#101318",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -113,20 +113,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.02855,
         0.0285,
-        0.04745
+        0.0285,
+        0.0475
       ],
       "max": [
-        0.03805,
+        0.038,
         0.0475,
-        0.06645
+        0.0665
       ]
     },
     "center": [
-      0.0333,
+      0.03325,
       0.038,
-      0.05695
+      0.057
     ],
     "facing": [
       1,
@@ -135,14 +135,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.0095,
     "pupilShape": "Round",
-    "irisHex": "#f0c452",
+    "irisHex": "#101318",
     "eyelidHex": 16053751,
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#f0c452",
+      "ringHex": "#101318",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -655,30 +655,29 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       point(0, 33, 34, PAL.billGold);
 
-      // Option B recessed yellow gull iris & dark pupil (`eye_cornea`) seated 1v inside white head with flush white brow (`eyelid_skin`)
-      for (const s of [-1, 1]) {
-        for (let y = 35; y <= 39; y++) {
-          for (let z = 19; z <= 22; z++) {
+      // Exact lodStep: 2 aligned high-contrast obsidian eyes (lo=[-8,28,even]):
+      // L: x=[-4,-3] (bin 2), R: x=[4,5] (bin 6), y=[36,37] (bin 4), z=[20,21].
+      // Clear white cheek voxels in front (z=22..23) so BOTH dark eyes stay crisp & unoccluded in +Z.
+      for (const [x0, x1] of [[-4, -3], [4, 5]]) {
+        const s = x0 < 0 ? -1 : 1;
+        for (let y = 34; y <= 38; y++) {
+          for (let z = 19; z <= 23; z++) {
+            eyeClear(s * 3, y, z);
+            eyeClear(s * 4, y, z);
             eyeClear(s * 5, y, z);
           }
         }
-        for (let y = 37; y <= 38; y++) {
-          for (let z = 20; z <= 21; z++) {
-            eyeClear(s * 4, y, z);
-            eyeSet(s * 2, y, z, 0x111014, 1);
-            const col = y === 37 && z === 20 ? PAL.eyePupil : PAL.eyeIris;
-            eyeSet(s * 3, y, z, col, 'eye_cornea');
+        for (let x = x0; x <= x1; x++) {
+          for (let y = 36; y <= 37; y++) {
+            for (let z = 20; z <= 21; z++) {
+              eyeSet(x, y, z, PAL.eyePupil, 'eye_cornea');
+            }
           }
         }
-        for (let z = 20; z <= 21; z++) {
-          eyeSet(s * 4, 39, z, PAL.whiteSnow, 'eyelid_skin');
-          eyeSet(s * 3, 39, z, PAL.whiteSnow, 'eyelid_skin');
-          eyeSet(s * 4, 36, z, PAL.whiteSnow, 'eyelid_skin');
-          eyeSet(s * 3, 36, z, PAL.whiteSnow, 'eyelid_skin');
-        }
-        for (let y = 37; y <= 38; y++) {
+        // Dark backing behind eye only (z=19)
+        for (let y = 36; y <= 37; y++) {
+          eyeSet(s * 3, y, 19, PAL.whiteSnow, 1);
           eyeSet(s * 4, y, 19, PAL.whiteSnow, 1);
-          eyeSet(s * 4, y, 22, PAL.whiteSnow, 1);
         }
       }
 
@@ -714,13 +713,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
           for (let y = 33; y <= 35; y++) point(x, y, z, PAL.whiteSnow);
         }
       }
-      // Interior-only cupped tongue trough at z = 22 enclosed by white throat feathers
-      point(0, 31, 22, PAL.whiteSnow);
-      point(0, 32, 22, 0xe29892);
+      // Interior-only cupped tongue trough at z = 22 enclosed by white throat feathers (no hanging chin tab)
       for (const s of [-1, 1]) {
-        for (let y = 31; y <= 34; y++) point(s, y, 22, PAL.whiteSnow);
+        for (let y = 33; y <= 34; y++) point(s, y, 22, PAL.whiteSnow);
       }
-      point(0, 32, 23, PAL.whiteSnow);
+      point(0, 33, 22, PAL.whiteSnow);
       // Clean untouched lower yellow gull bill (z = 23..32)
       for (let z = 23; z <= 32; z++) {
         const t = (z - 21) / 11;
@@ -821,7 +818,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const lx = s * 4;
+    const lx = s * 5;
 
     part(
       `leg_${side}_upper`,

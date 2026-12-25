@@ -379,9 +379,8 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
       return shadeSparrowHead(x, y, z, ny, nx);
     });
 
-    // Sharp conical beak tip voxel (zero overhanging throat box)
-    draw.point(0, 25, 24, PAL.beakTip);
-    draw.point(0, 25, 25, PAL.beakTip);
+    // Sharp attached conical beak tip voxel (zero detached floating voxel)
+    draw.point(0, 25, 23, PAL.beakTip);
     draw.point(0, 26, 22, PAL.beakDark);
 
     // Compact internal throat bulkhead strictly inside the wide skull (z=12..13, zero exterior bleed)
@@ -420,20 +419,23 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Stylized avian eyes (`eye_cornea`) with chestnut/lore orbital lids (`eyelid_skin`)
-    // Near LOD0 = Option 2 (warm catchlight + dark pupil + chestnut-amber iris); Far LOD1 = Option 1
+    // Stylized avian eyes (`eye_cornea`) with crisp cheek contrast so both eyes pop cleanly in +Z, 3/4, and +X
     const isNearLod = (ctx.lodLevel ?? ctx.lod ?? 0) < 1;
     for (const s of [-1, 1]) {
       eyeBox(s * 4, 28, 14, s * 5, 29, 17, PAL.chestnutDeep, 'eyelid_skin');
-      eyeBox(s * 4, 25, 14, s * 5, 25, 17, PAL.jetBlack, 'eyelid_skin');
+      eyeBox(s * 4, 25, 14, s * 5, 25, 17, PAL.cheekWhite, 'eyelid_skin');
+      eyeClear(s * 4, 26, 17);
+      eyeClear(s * 4, 27, 17);
+      eyeClear(s * 5, 26, 17);
+      eyeClear(s * 5, 27, 17);
       eyeBox(s * 4, 26, 15, s * 5, 27, 16, (x, y, z) => {
         if (isNearLod) {
-          if (Math.abs(x) === 5 && y === 27 && z === 16) return 0xf4eee2; // warm ivory catchlight
+          if (y === 27 && z === 16) return PAL.eyeGlint; // crisp bright ivory catchlight
           if (y === 27 && z === 15) return 0x141216; // bounded dark pupil
-          if (y === 26 && z === 16) return 0xeab04e; // warm sunlit amber iris
-          return 0xc98b34; // shaded amber iris
+          if (y === 26 && z === 16) return 0xf2be54; // bright warm gold iris
+          return 0xd89636; // warm amber iris
         }
-        return (Math.abs(x) === 5 && y === 27 && z === 16) ? PAL.eyeGlint : PAL.eyePupil;
+        return (y === 27 && z === 16) ? PAL.eyeGlint : 0xf2be54;
       }, 'eye_cornea');
     }
   });
@@ -656,9 +658,31 @@ function toJointMap(src) {
 
 function applyRidgeSparrowHopGait(joints, t, clip) {
   const key = typeof clip === 'string' ? clip : 'idle';
+  if (key === 'graze') {
+    const peckPhase = t * Math.PI * 2 * 1.1;
+    const dip = 0.5 + 0.5 * Math.sin(peckPhase);
+    const touched = [];
+    const touch = (name) => {
+      const j = joints[name];
+      if (j) touched.push(j);
+      return j;
+    };
+    const torso = touch('torso');
+    if (torso) torso.rotation.x = 0.14 + 0.18 * dip;
+    const neck = touch('neck_0');
+    if (neck) neck.rotation.x = 0.22 + 0.26 * dip;
+    const head = touch('head');
+    if (head) head.rotation.x = 0.18 + 0.24 * dip;
+    const jaw = touch('jaw');
+    if (jaw) jaw.rotation.x = 0.16 * Math.pow(dip, 2);
+    const tail = touch('tail_0');
+    if (tail) tail.rotation.x = -0.18 - 0.14 * dip;
+    for (const j of touched) commitJoint(j);
+    return;
+  }
   if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
   const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
-  const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
+  const amp = key === 'prowl' ? 0.6 : key === 'run' ? 1.0 : 0.85;
   const phi = t * Math.PI * 2 * MOTION_PROFILE.strideHz * speed + 4.65;
   const u = 0.5 + 0.5 * Math.sin(phi);
   const arc = Math.sin(u * Math.PI);
@@ -670,28 +694,28 @@ function applyRidgeSparrowHopGait(joints, t, clip) {
   };
   const torso = touch('torso');
   if (torso) {
-    torso.position.y = torso.pivotLocal.y + (0.003 + 0.046 * Math.pow(u, 1.05)) * amp;
-    torso.rotation.x = (-0.30 * arc + 0.10 * u * u) * amp;
-    torso.rotation.z = 0.08 * Math.cos(phi) * amp * u;
+    torso.position.y = torso.pivotLocal.y + (0.002 + 0.014 * Math.pow(u, 1.05)) * amp;
+    torso.rotation.x = (-0.20 * arc + 0.06 * u * u) * amp;
+    torso.rotation.z = 0.06 * Math.cos(phi) * amp * u;
   }
   const neck = touch('neck_0');
-  if (neck) neck.rotation.x = (-0.10 * (1 - u) + 0.16 * u) * amp;
+  if (neck) neck.rotation.x = (-0.08 * (1 - u) + 0.12 * u) * amp;
   const head = touch('head');
   if (head) {
-    head.rotation.x = (0.10 * (1 - u) - 0.14 * arc) * amp;
-    head.rotation.z = 0.10 * Math.cos(phi) * amp;
+    head.rotation.x = (0.08 * (1 - u) - 0.10 * arc) * amp;
+    head.rotation.z = 0.08 * Math.cos(phi) * amp;
   }
   const tail = touch('tail_0');
-  if (tail) tail.rotation.x = (-0.30 * (1 - u) + 0.36 * u) * amp;
+  if (tail) tail.rotation.x = (-0.22 * (1 - u) + 0.26 * u) * amp;
   for (const [side, s] of [['L', -1], ['R', 1]]) {
     const up = touch(`leg_${side}_upper`);
     const lo = touch(`leg_${side}_lower`);
     const ft = touch(`foot_${side}`);
-    if (up) up.rotation.x = -0.72 * u * amp;
-    if (lo) lo.rotation.x = 0.86 * u * amp;
-    if (ft) ft.rotation.x = -0.34 * u * amp;
+    if (up) up.rotation.x = -0.38 * u * amp;
+    if (lo) lo.rotation.x = 0.44 * u * amp;
+    if (ft) ft.rotation.x = -0.18 * u * amp;
     const ws = touch(`wing_${side}_shoulder`);
-    if (ws) ws.rotation.z += s * 0.28 * arc * amp;
+    if (ws) ws.rotation.z += s * 0.22 * arc * amp;
   }
   for (const j of touched) commitJoint(j);
 }

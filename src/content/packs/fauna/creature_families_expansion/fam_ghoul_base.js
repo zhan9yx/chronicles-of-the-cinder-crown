@@ -284,6 +284,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -658,44 +659,52 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Option B recessed eye sockets: 1-voxel recessed cornea at z = 13 behind z = 14 gaunt skull brow/cheekbones
+    // Sculpted gaunt skull brow, cheekbones & deep-set eye sockets (no flat sticker mask)
+    // Heavy recessed shadow crypt-hide brow & nose bridge
+    fillBox(draw, -4, 85, 11, 4, 86, 13, shadowHide, 1);
+    fillBox(draw, -1, 81, 11, 1, 85, 13, shadowHide, 1);
+    // Subtle dark cheekbones framing gaunt sunken cheeks
     for (const s of [-1, 1]) {
-      const ex = s * 3;
-      const exLo = Math.min(ex, ex - s);
-      const exHi = Math.max(ex, ex - s);
-      // Reinforce gaunt skull brow/cheekbone/bridge rim flush at z = 14 (normal bone/skin)
-      fillBox(draw, exLo - 1, 86, 13, exHi + 1, 86, 14, boneGrime, 1);
-      fillBox(draw, exLo, 81, 13, exHi, 81, 14, hideColor, 1);
-      for (let y = 82; y <= 85; y++) {
-        draw.point(s * 1, y, 14, hideColor(s * 1, y, 14), 1);
-        draw.point(s * 4, y, 14, boneGrime(s * 4, y, 14), 1);
-      }
-      // Carve open z = 13..16 aperture so z = 14 is true hollow socket air
-      for (let x = exLo; x <= exHi; x++) {
-        for (let y = 83; y <= 84; y++) {
-          for (let z = 13; z <= 16; z++) draw.clear(x, y, z);
-        }
-      }
-      // Solid dark socket backing behind eyeball (z = 11)
-      fillBox(draw, exLo, 82, 11, exHi, 85, 11, PAL.socketDark);
-      // Flush bony brow ridge (y = 85) & lower rim (y = 82) at z = 13..14 (zero z = 15..16 protrusion)
-      fillBox(draw, exLo, 85, 13, exHi, 85, 14, boneGrime, 'eyelid_skin');
-      fillBox(draw, exLo, 82, 13, exHi, 82, 14, PAL.socketDark, 'eyelid_skin');
-      // Layered eye_cornea recessed 1 voxel at z = 12..13 for LOD0; flush micro-iris at z = 14 for LOD1 so brow does not occlude downsample(2)
-      const eyeFrontZ = lodLevel >= 1 ? 14 : 13;
-      fillBox(draw, exLo, 83, 12, exHi, 84, eyeFrontZ, PAL.eyeGhost, 'eye_cornea');
-      draw.point(ex - s, 84, 12, PAL.eyeCore, 'eye_cornea');
-      draw.point(ex - s, 84, 13, PAL.eyeCore, 'eye_cornea');
-      if (lodLevel >= 1) draw.point(ex - s, 84, 14, PAL.eyeCore, 'eye_cornea');
+      fillBox(draw, s * 4, 80, 10, s * 5, 83, 12, hideColor, 1);
     }
 
-    // Directly voxel-sculpted wide snarling carrion maw with jagged stained teeth
+    // Mirror-symmetric recessed eye sockets aligned to lodStep:2 floor(x/2) bins ([-4,-3] & [2,3])
+    for (const [exLo, exHi] of [[-4, -3], [2, 3]]) {
+      // Deep dark orbital recess backing
+      fillBox(draw, exLo, 82, 10, exHi, 85, 11, PAL.socketDark, 'eyelid_skin');
+      // Carve full front aperture through z=16 so no rod hide occludes either eye bin
+      for (let x = exLo; x <= exHi; x++) {
+        for (let y = 82; y <= 85; y++) {
+          for (let z = 12; z <= 16; z++) draw.clear(x, y, z);
+        }
+      }
+      // Dark orbital frame & brow/lower lid framing the glowing cornea
+      fillBox(draw, exLo, 82, 12, exHi, 82, 13, shadowHide, 1);
+      fillBox(draw, exLo, 85, 12, exHi, 85, 13, shadowHide, 1);
+      fillBox(draw, exLo, 84, 12, exHi, 84, 14, PAL.socketDark, 'eyelid_skin');
+      // Compact eerie pale-green/ghost-white undead eyes (mirror-symmetric across LOD0 & LOD1)
+      fillBox(draw, exLo, 83, 12, exHi, 83, 14, PAL.eyeGhost, 'eye_cornea');
+    }
+
+    // Organic recessed snarling carrion jaw & hollow maw (no protruding flat rectangle)
     const jawW = isFrenzy ? 3 : 2;
-    fillBox(draw, -jawW, 77, 13, jawW, 79, 15, PAL.mawDark);
+    // Outer hide lip/chin frame blending into lower skull
+    fillBox(draw, -jawW - 1, 76, 10, jawW + 1, 80, 13, hideColor, 1);
+    fillBox(draw, -jawW, 76, 13, jawW, 76, 13, shadowHide, 1);
+    // Carve dark recessed mouth cavity (z = 11..13) with narrow corners
+    for (let x = -jawW; x <= jawW; x++) {
+      const yMin = Math.abs(x) === jawW ? 78 : 77;
+      for (let y = yMin; y <= 79; y++) {
+        draw.point(x, y, 12, PAL.mawDark);
+        draw.point(x, y, 13, PAL.mawDark);
+        draw.clear(x, y, 14);
+        draw.clear(x, y, 15);
+      }
+    }
+    // Staggered bone fangs inside upper & lower recessed rim
     for (let tx = -jawW; tx <= jawW; tx += 2) {
-      draw.point(tx, 79, 15, PAL.toothBone);
-      draw.point(tx, 77, 15, PAL.toothBone);
-      if (isFrenzy) draw.point(tx, 78, 16, PAL.toothBone);
+      draw.point(tx, 79, 13, PAL.toothBone);
+      if (Math.abs(tx) < jawW) draw.point(tx, 77, 13, PAL.toothBone);
     }
   });
 
@@ -969,7 +978,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 40000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

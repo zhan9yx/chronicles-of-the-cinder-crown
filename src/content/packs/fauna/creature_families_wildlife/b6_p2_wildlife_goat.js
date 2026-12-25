@@ -122,12 +122,15 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
   strideHz: 1.95,
-  sway: 0.036,
-  lateral: 0.025,
-  counter: 0.035,
+  sway: 0.024,
+  lateral: 0.014,
+  counter: 0.022,
   tailLag: 0.35,
   breathHz: 0.5,
   breath: 0.011,
+  windup: 0.42,
+  strike: 0.24,
+  recovery: 0.50,
   anatomicalPreset: 'ungulate',
   bendSign: 1,
   eyeProfile,
@@ -146,7 +149,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.025, 0.24]), ...UP }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.025, 0.18]), ...UP }),
   ]),
 });
 
@@ -169,8 +172,28 @@ const GOAT_HEAD = anatomicalProfile([
 const goatRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.85, 0.18, 101);
 
 export const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.35, 0.62], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.48], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
+  head: jointLimits('head', false, { rx: [-0.28, 0.38], ry: [-0.40, 0.40], rz: [-0.18, 0.18] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.42, 0.08], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  horn_L: jointLimits('horn_L', false, { rx: [-0.05, 0.05], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  horn_R: jointLimits('horn_R', false, { rx: [-0.05, 0.05], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.18, 0.18], ry: [-0.18, 0.18], rz: [-0.22, 0.22] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.18, 0.18], ry: [-0.18, 0.18], rz: [-0.22, 0.22] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.42, 0.42], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.10, 0.10], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.10, 0.10], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.10, 0.10], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.10, 0.10], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.06, 0.06], rz: [-0.08, 0.08] }),
 });
 
 export function buildVisual(ctx = {}) {

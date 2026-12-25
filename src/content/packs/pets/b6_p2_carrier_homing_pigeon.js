@@ -628,25 +628,31 @@ function _w7b_orig_buildVisual(ctx = {}) {
         stampSem(0, 28, 25, PAL.beakDark, 1);
         return;
       }
-      // Option B recessed pigeon eyes seated 1v inward at |x| = 4 with flush slate-grey rim (zero proud goggles)
+      // Symmetric bright orange-amber pigeon eyes aligned to lodStep:2 bins with clear +Z sightline
       for (const s of [-1, 1]) {
+        const ex0 = s < 0 ? -4 : 4;
+        const ex1 = s < 0 ? -3 : 5;
         for (let oy = 0; oy <= 1; oy++) {
           for (let oz = 0; oz <= 1; oz++) {
             clearSem(s * 6, 32 + oy, 20 + oz);
-            clearSem(s * 5, 32 + oy, 20 + oz);
-            stampSem(s * 3, 32 + oy, 20 + oz, 0x111014, 1);
-            const isPupil = oy === 0 && oz === 1;
-            stampSem(s * 4, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
+            stampSem(s * 2, 32 + oy, 20 + oz, 0x111014, 1);
+            for (let x = ex0; x <= ex1; x++) {
+              stampSem(x, 32 + oy, 20 + oz, PAL.eyeOrange, 'eye_cornea');
+            }
+          }
+          // Clear front face overhang along +Z so BOTH eyes read cleanly from front
+          for (let x = ex0; x <= ex1; x++) {
+            clearSem(x, 32 + oy, 22);
+            clearSem(x, 32 + oy, 23);
           }
           stampSem(s * 4, 32 + oy, 19, PAL.slateDeep, 1);
         }
+        // Subtle top/bottom lid without front +Z occlusion
         for (let oz = 0; oz <= 1; oz++) {
-          clearSem(s * 6, 34, 20 + oz);
-          clearSem(s * 6, 31, 20 + oz);
-          stampSem(s * 4, 34, 20 + oz, PAL.slateMid, 'eyelid_skin');
-          stampSem(s * 5, 34, 20 + oz, PAL.slateMid, 'eyelid_skin');
-          stampSem(s * 4, 31, 20 + oz, PAL.slateMid, 'eyelid_skin');
-          stampSem(s * 5, 31, 20 + oz, PAL.slateMid, 'eyelid_skin');
+          for (let x = ex0; x <= ex1; x++) {
+            stampSem(x, 34, 20 + oz, PAL.slateMid, 'eyelid_skin');
+            stampSem(x, 31, 20 + oz, PAL.slateMid, 'eyelid_skin');
+          }
         }
       }
       // Strictly enclosed interior throat bulkhead (z = 20..21) + interior-only vaulted palate (z = 23..24)
@@ -751,8 +757,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     'head',
     'neck_0',
     [0, 31, 15],
-    [evenLo(-9), evenLo(23), evenLo(Math.min(10, headPlug.from))],
-    [9, 39, 33],
+    [-10, evenLo(23), evenLo(Math.min(10, headPlug.from))],
+    [10, 39, 33],
     ({ point, loft }) => {
       headPlug.draw(loft, PAL.slateDeep);
       // Rounded slate-blue cranium & nape (zero purple cap)

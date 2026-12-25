@@ -86,9 +86,9 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
 export const expressionSpec = EXPRESSION_SPEC;
 
 const HEAD_PIVOT = [0, 38, 30];
-const EYE_X = 10;
+const EYE_X = 9;
 const EYE_Y = 42;
-const EYE_Z = 38;
+const EYE_Z = 42;
 
 function pigEyeSock(side, s) {
   const m = (v, p) => Math.round((v - p) * VS * 10000) / 10000;
@@ -120,18 +120,37 @@ export const motionProfile = Object.freeze({
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const motionFit = Object.freeze({
   version: 1, preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
     Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
     Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
   ]),
-  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.24]), ...UP })]),
+  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 0.0, 0.22]), ...UP })]),
 });
 
 const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.44], ry: [-0.32, 0.32], rz: [-0.12, 0.12] }),
-  head: jointLimits('head', false, { rx: [-0.24, 0.40], ry: [-0.34, 0.34], rz: [-0.12, 0.12] }),
+  pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.20, 0.20], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.20, 0.20], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.38], ry: [-0.30, 0.30], rz: [-0.12, 0.12] }),
+  head: jointLimits('head', false, { rx: [-0.22, 0.34], ry: [-0.32, 0.32], rz: [-0.12, 0.12] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.32], ry: [-0.22, 0.22], rz: [-0.22, 0.28] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.32], ry: [-0.22, 0.22], rz: [-0.28, 0.22] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.28, 0.28] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.44, 0.44], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.68], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.44, 0.44], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.68], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.44, 0.44], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.44, 0.44], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
 });
 
 const PIG_TORSO = anatomicalProfile([
@@ -228,6 +247,33 @@ export function buildVisual(ctx = {}) {
       pupilHex: PIG.pupil, scleraHex: PIG.sclera, catchlightHex: PIG.catchlight,
       eyelidHex: PIG.eyelid, browHex: PIG.pinkShade, nocturnal: false,
     });
+    // Crisp forward-facing (+Z) strictly symmetric eye read brought forward to z=47 with clear contrast
+    for (const s of [-1, 1]) {
+      const innerX = s * 5;
+      const outerX = s * 6;
+      // Clear any loft voxels directly in front of the +Z eye window
+      for (const y of [41, 42, 43]) {
+        clear(innerX, y, 48);
+        clear(outerX, y, 48);
+        clear(innerX, y, 49);
+        clear(outerX, y, 49);
+      }
+      // Solid dark backing at z=46 to prevent any gaps from oblique angles
+      point(innerX, 41, 46, PIG.pupil, 'eye_cornea');
+      point(outerX, 41, 46, PIG.irisDark, 'eye_cornea');
+      point(innerX, 42, 46, PIG.pupil, 'eye_cornea');
+      point(outerX, 42, 46, PIG.irisDark, 'eye_cornea');
+      // Forward +Z high-contrast eye face at z=47
+      point(innerX, 41, 47, PIG.irisDark, 'eye_cornea');
+      point(outerX, 41, 47, PIG.sclera, 'eye_cornea');
+      point(innerX, 42, 47, PIG.pupil, 'eye_cornea');
+      point(outerX, 42, 47, PIG.catchlight, 'eye_cornea');
+      // Crisp eyelid/brow ridge above the eye for clear silhouette contrast
+      point(innerX, 43, 46, PIG.pinkShade, 'eyelid_skin');
+      point(outerX, 43, 46, PIG.pinkShade, 'eyelid_skin');
+      point(innerX, 43, 47, PIG.pinkShade, 'eyelid_skin');
+      point(outerX, 43, 47, PIG.pinkShade, 'eyelid_skin');
+    }
   });
 
   part('jaw', 'head', jawPivot, [-9, 27, 30], [9, 38, 54], ({ sweep }) => {
@@ -315,6 +361,136 @@ export function buildVisual(ctx = {}) {
   const h = rigH.complete();
   h.eyeSockets = sockets;
   h.expressionSpec = EXPRESSION_SPEC;
+  if (typeof h.animate === 'function' && h.joints?.pelvis && h.joints?.root) {
+    const baseAnimate = h.animate.bind(h);
+    const j = h.joints;
+    const restPelvisY = j.pelvis.position.y;
+    const restPelvisZ = j.pelvis.position.z;
+    const clampVal = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const clampGroundClearance = (minClearM = 0.004) => {
+      const rY = j.root.position.y;
+      const pY = j.pelvis.position.y;
+      const pRx = j.pelvis.rotation.x;
+      const tRx = j.torso ? j.torso.rotation.x : 0;
+      const a0 = pRx + tRx;
+      const c0 = Math.cos(a0);
+      const s0 = Math.sin(a0);
+      const cp = Math.cos(pRx);
+      const sp = Math.sin(pRx);
+
+      // Analytical hoof-bottom world Y estimates
+      const legMinY = (u, l, f, dy, dz, baseA, baseC, baseS) => {
+        if (!u || !l) return Infinity;
+        const yHip = rY + pY + dy * baseC - dz * baseS;
+        const a1 = baseA + u.rotation.x;
+        const a2 = a1 + l.rotation.x;
+        const a3 = a2 + (f ? f.rotation.x : 0);
+        const yKnee = yHip - 0.1125 * Math.cos(a1);
+        const yAnkle = yKnee - 0.1125 * Math.cos(a2);
+        return yAnkle - 0.052 * Math.cos(a3);
+      };
+
+      let minY = Math.min(
+        legMinY(j.leg_FL_upper, j.leg_FL_lower, j.hoof_FL, -0.125, 0.425, a0, c0, s0),
+        legMinY(j.leg_FR_upper, j.leg_FR_lower, j.hoof_FR, -0.125, 0.425, a0, c0, s0),
+        legMinY(j.leg_BL_upper, j.leg_BL_lower, j.hoof_BL, -0.125, -0.050, pRx, cp, sp),
+        legMinY(j.leg_BR_upper, j.leg_BR_lower, j.hoof_BR, -0.125, -0.050, pRx, cp, sp),
+      );
+
+      // Analytical snout/chin world Y estimate so head-dip clips never sink nose below y=0
+      if (j.neck_0 && j.head) {
+        const yNeck = rY + pY + 0.025 * c0 - 0.55 * s0;
+        const aN = a0 + j.neck_0.rotation.x;
+        const aH = aN + j.head.rotation.x;
+        const yHead = yNeck - 0.05 * Math.sin(aN);
+        const ySnout = yHead - 0.32 * Math.sin(aH) - 0.068 * Math.cos(aH);
+        if (ySnout < minY) minY = ySnout;
+      }
+
+      if (minY < minClearM) {
+        j.pelvis.position.y += minClearM - minY;
+      }
+    };
+
+    h.animate = function animatePig(t, clip = 'idle', params) {
+      baseAnimate(t, clip, params);
+      const name = String(clip || 'idle').toLowerCase();
+      const tt = Number.isFinite(t) ? t : 0;
+
+      if (name === 'graze') {
+        if (j.neck_0) j.neck_0.rotation.x = clampVal(j.neck_0.rotation.x, -0.22, 0.24);
+        if (j.head) j.head.rotation.x = clampVal(j.head.rotation.x, -0.18, 0.22);
+        if (j.leg_FL_upper) j.leg_FL_upper.rotation.x = clampVal(j.leg_FL_upper.rotation.x, -0.24, 0.24);
+        if (j.leg_FR_upper) j.leg_FR_upper.rotation.x = clampVal(j.leg_FR_upper.rotation.x, -0.24, 0.24);
+        if (j.leg_FL_lower) j.leg_FL_lower.rotation.x = clampVal(j.leg_FL_lower.rotation.x, 0, 0.42);
+        if (j.leg_FR_lower) j.leg_FR_lower.rotation.x = clampVal(j.leg_FR_lower.rotation.x, 0, 0.42);
+        if (j.pelvis.position.y < restPelvisY) j.pelvis.position.y = restPelvisY;
+        clampGroundClearance(0.004);
+      } else if (name === 'backstep') {
+        // Smooth, C1-continuous cautious reverse-trot cycle eliminating pop & sink
+        const phase = tt * Math.PI * 2.2;
+        const sA = Math.sin(phase);
+        const sB = Math.sin(phase + Math.PI);
+        const lA = Math.max(0, Math.sin(phase + 0.5));
+        const lB = Math.max(0, Math.sin(phase + Math.PI + 0.5));
+        const bob = Math.abs(Math.sin(phase)) * 0.012;
+        j.pelvis.position.y = restPelvisY + bob;
+        j.pelvis.position.z = restPelvisZ - (0.02 + 0.015 * Math.sin(phase * 0.5));
+        j.pelvis.rotation.x = 0.015 * Math.sin(phase);
+        if (j.torso) j.torso.rotation.x = -0.012 * Math.sin(phase);
+        if (j.neck_0) j.neck_0.rotation.x = -0.04 + 0.025 * Math.cos(phase);
+        if (j.head) j.head.rotation.x = 0.03 - 0.02 * Math.cos(phase);
+        if (j.leg_FL_upper) j.leg_FL_upper.rotation.x = 0.20 * sA;
+        if (j.leg_FR_upper) j.leg_FR_upper.rotation.x = 0.20 * sB;
+        if (j.leg_BL_upper) j.leg_BL_upper.rotation.x = 0.18 * sB;
+        if (j.leg_BR_upper) j.leg_BR_upper.rotation.x = 0.18 * sA;
+        if (j.leg_FL_lower) j.leg_FL_lower.rotation.x = 0.18 * lA;
+        if (j.leg_FR_lower) j.leg_FR_lower.rotation.x = 0.18 * lB;
+        if (j.leg_BL_lower) j.leg_BL_lower.rotation.x = -0.18 * lB;
+        if (j.leg_BR_lower) j.leg_BR_lower.rotation.x = -0.18 * lA;
+        if (j.hoof_FL) j.hoof_FL.rotation.x = -0.10 * sA;
+        if (j.hoof_FR) j.hoof_FR.rotation.x = -0.10 * sB;
+        if (j.hoof_BL) j.hoof_BL.rotation.x = -0.08 * sB;
+        if (j.hoof_BR) j.hoof_BR.rotation.x = -0.08 * sA;
+        clampGroundClearance(0.004);
+      } else if (name === 'attack' || name === 'attack_charge') {
+        // Smooth, grounded pig headbutt/charge arc (no 78cm jump or 14cm frame pop)
+        const u = ((tt % 1.0) + 1.0) % 1.0;
+        const smooth = (x) => {
+          const c = clampVal(x, 0, 1);
+          return c * c * (3 - 2 * c);
+        };
+        let env;
+        if (u < 0.35) {
+          env = -0.45 * smooth(u / 0.35); // smooth wind-up crouch back
+        } else if (u < 0.62) {
+          env = -0.45 + 1.45 * smooth((u - 0.35) / 0.27); // smooth forward headbutt lunge
+        } else {
+          env = 1.0 - smooth((u - 0.62) / 0.38); // smooth recovery to rest
+        }
+        const hop = Math.max(0, Math.sin(clampVal((u - 0.32) / 0.36, 0, 1) * Math.PI)) * 0.025;
+        j.pelvis.position.z = restPelvisZ + env * 0.095;
+        j.pelvis.position.y = restPelvisY + hop;
+        j.pelvis.rotation.x = -env * 0.08;
+        if (j.torso) j.torso.rotation.x = env * 0.03;
+        if (j.neck_0) j.neck_0.rotation.x = env * 0.14;
+        if (j.head) j.head.rotation.x = env * 0.16;
+        if (j.leg_FL_upper) j.leg_FL_upper.rotation.x = -env * 0.22;
+        if (j.leg_FR_upper) j.leg_FR_upper.rotation.x = -env * 0.22;
+        if (j.leg_BL_upper) j.leg_BL_upper.rotation.x = env * 0.20;
+        if (j.leg_BR_upper) j.leg_BR_upper.rotation.x = env * 0.20;
+        if (j.leg_FL_lower) j.leg_FL_lower.rotation.x = Math.max(0, env * 0.24);
+        if (j.leg_FR_lower) j.leg_FR_lower.rotation.x = Math.max(0, env * 0.24);
+        if (j.leg_BL_lower) j.leg_BL_lower.rotation.x = -Math.max(0, -env * 0.22);
+        if (j.leg_BR_lower) j.leg_BR_lower.rotation.x = -Math.max(0, -env * 0.22);
+        if (j.hoof_FL) j.hoof_FL.rotation.x = 0;
+        if (j.hoof_FR) j.hoof_FR.rotation.x = 0;
+        if (j.hoof_BL) j.hoof_BL.rotation.x = 0;
+        if (j.hoof_BR) j.hoof_BR.rotation.x = 0;
+        clampGroundClearance(0.004);
+      }
+    };
+  }
   return h;
 }
 

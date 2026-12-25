@@ -13,7 +13,7 @@
  *   loot pouches at the waist, twin heavy curved forged-iron scimitars
  *   (`metallic_forged`) gripped in both gauntlets, and armored shin greaves
  *   over heavy boots resting strictly flush at y = 0.
- * - Directly binds Skill 13 `metallic_forged` and `matte_voxel` material
+ * - Directly binds Skill 13 `metallic_forged` and `opaque_voxel` material
  *   channels onto compiled mesh buffers, with strict `L = -X, R = +X`
  *   mirroring, detachable sockets (`hand.R`, `hand.L`, `back.high`, `head`),
  *   `biped` locomotor (`strideHz = 1.52`), and `motionFit` (`preset: 'humanoid'`).
@@ -303,6 +303,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -404,27 +405,27 @@ const CLOAK_PROFILE = axialProfile([
 
 function buildJointLimits() {
   return {
-    torso: jointLimits('torso', false, { rx: [-0.18, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.22 }),
-    neck_0: jointLimits('neck_0', false, { rx: [-0.24, 0.34], ry: [-0.38, 0.38], rz: [-0.16, 0.16], bend: 0.32 }),
-    head: jointLimits('head', false, { rx: [-0.24, 0.34], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.34 }),
+    torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.22, 0.22], rz: [-0.10, 0.10], bend: 0.18 }),
+    neck_0: jointLimits('neck_0', false, { rx: [-0.20, 0.28], ry: [-0.32, 0.32], rz: [-0.14, 0.14], bend: 0.26 }),
+    head: jointLimits('head', false, { rx: [-0.20, 0.28], ry: [-0.36, 0.36], rz: [-0.14, 0.14], bend: 0.28 }),
     // Billowing highwayman cloak
-    tail_0: jointLimits('tail_0', false, { rx: [-0.16, 0.14], ry: [-0.22, 0.22], rz: [-0.12, 0.12], bend: 0.22 }),
-    tail_1: jointLimits('tail_1', false, { rx: [-0.16, 0.14], ry: [-0.26, 0.26], rz: [-0.12, 0.12], bend: 0.26 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.18, 0.14], ry: [-0.3, 0.3], rz: [-0.14, 0.14], bend: 0.3 }),
-    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.72, 0.72], ry: [-0.34, 0.34], rz: [-0.28, 0.28], bend: 0.52 }),
-    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.74, 0.26], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.5 }),
-    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.72], ry: [-0.34, 0.34], rz: [-0.28, 0.28], bend: 0.52 }),
-    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.74, 0.26], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.5 }),
-    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
-    foot_L: jointLimits('foot_L', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
-    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
-    foot_R: jointLimits('foot_R', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.14, 0.12], ry: [-0.18, 0.18], rz: [-0.10, 0.10], bend: 0.18 }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.14, 0.12], ry: [-0.22, 0.22], rz: [-0.10, 0.10], bend: 0.22 }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.16, 0.12], ry: [-0.24, 0.24], rz: [-0.12, 0.12], bend: 0.24 }),
+    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.62, 0.62], ry: [-0.28, 0.28], rz: [-0.24, 0.24], bend: 0.44 }),
+    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.62, 0.22], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.42 }),
+    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.62, 0.62], ry: [-0.28, 0.28], rz: [-0.24, 0.24], bend: 0.44 }),
+    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.62, 0.22], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.42 }),
+    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.46, 0.48], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.58], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.38 }),
+    foot_L: jointLimits('foot_L', false, { rx: [-0.28, 0.28], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.24 }),
+    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.46, 0.48], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.58], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.38 }),
+    foot_R: jointLimits('foot_R', false, { rx: [-0.28, 0.28], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.24 }),
   };
 }
 
-// Material-aware bone sculptor: binds `metallic_forged` and `matte_voxel` directly onto mesh buffers
+// Material-aware bone sculptor: binds `metallic_forged` and `opaque_voxel` directly onto mesh buffers
 function createMaterialPart(rigHandle) {
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);

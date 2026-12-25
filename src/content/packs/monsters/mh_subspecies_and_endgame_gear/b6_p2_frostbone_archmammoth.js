@@ -130,12 +130,15 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
   strideHz: 0.96,
-  sway: 0.052,
-  lateral: 0.036,
-  counter: 0.04,
+  sway: 0.028,
+  lateral: 0.018,
+  counter: 0.024,
   tailLag: 0.4,
   breathHz: 0.28,
   breath: 0.016,
+  windup: 0.42,
+  strike: 0.24,
+  recovery: 0.50,
   anatomicalPreset: 'ungulate',
   bendSign: 1,
   eyeProfile: EYE_PROFILE,
@@ -146,13 +149,28 @@ export const MAMMOTH_AVAILABLE_ACTIONS = AVAILABLE_ACTIONS;
 export const MAMMOTH_MOTION_PROFILE = MOTION_PROFILE;
 
 export const MAMMOTH_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.16, 0.2], ry: [-0.18, 0.18], rz: [-0.1, 0.1] }),
-  head: jointLimits('head', false, { rx: [-0.24, 0.28], ry: [-0.3, 0.3], rz: [-0.14, 0.14] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.08, 0.04], ry: [-0.18, 0.18], rz: [-1.58, 1.58] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.18, 0.18], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.24, 0.30], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
+  head: jointLimits('head', false, { rx: [-0.22, 0.28], ry: [-0.30, 0.30], rz: [-0.14, 0.14] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.10, 0.36], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
+  tusk_L: jointLimits('tusk_L', false, { rx: [-0.08, 0.08], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  tusk_R: jointLimits('tusk_R', false, { rx: [-0.08, 0.08], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.25, 0.25], ry: [-0.25, 0.25], rz: [-0.20, 0.20] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.25, 0.25], ry: [-0.25, 0.25], rz: [-0.20, 0.20] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 export const JOINT_LIMITS = MAMMOTH_JOINT_LIMITS;
 
@@ -167,7 +185,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.144, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.36]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.30]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
 });
 export const MAMMOTH_MOTION_FIT = MOTION_FIT;
@@ -196,11 +214,11 @@ function hash3(x, y, z) {
 }
 
 const TORSO = anatomicalProfile([
-  { z: -42, cy: 64, rx: 14, ryTop: 14, ryBot: 14 },
-  { z: -24, cy: 68, rx: 24.5, ryTop: 22.5, ryBot: 22.5 },
-  { z: 0, cy: 73, rx: 28.5, ryTop: 26.5, ryBot: 25.5 },
-  { z: 24, cy: 79, rx: 30.5, ryTop: 31.5, ryBot: 26.5 },
-  { z: 38, cy: 79, rx: 22.5, ryTop: 23.5, ryBot: 22.0 },
+  { z: -42, cy: 64, rx: 14, ryTop: 14, ryBot: 16 },
+  { z: -24, cy: 68, rx: 25.5, ryTop: 22.5, ryBot: 26.0 },
+  { z: 0, cy: 73, rx: 29.0, ryTop: 26.5, ryBot: 28.0 },
+  { z: 24, cy: 79, rx: 31.5, ryTop: 31.5, ryBot: 31.0 },
+  { z: 38, cy: 79, rx: 23.0, ryTop: 23.5, ryBot: 24.0 },
 ]);
 
 const HEAD = anatomicalProfile([
@@ -241,11 +259,11 @@ function buildArchMammothRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 66, -22], [-34, 34, -48], [34, 100, -2], ({ loft }) => {
+  part('pelvis', 'root', [0, 66, -22], [-34, 30, -48], [34, 100, -2], ({ loft }) => {
     loft(TORSO, -42, -4, shadeArch, { relief: woolRel, maxReliefPad: 2.2 });
   });
 
-  part('torso', 'pelvis', [0, 74, -4], [-36, 36, -16], [36, 126, 44], ({ loft, plug, sweep }) => {
+  part('torso', 'pelvis', [0, 74, -4], [-36, 32, -16], [36, 126, 44], ({ loft, plug, sweep }) => {
     plug(TORSO, -4, -1, 0.35, PAL.woolDark, 2);
     loft(TORSO, -4, 38, shadeArch, { relief: woolRel, maxReliefPad: 2.4 });
     // Crystalline frost-bone dorsal spires embedded deeply into spine
@@ -375,7 +393,7 @@ function buildArchMammothRig(assetId = ASSET_ID, ctx = {}) {
     part(`leg_${id}_upper`, parent, [x, 56, topZ], [x - 14, 28, Math.min(topZ, midZ) - 14], [x + 14, 70, Math.max(topZ, midZ) + 14], ({ limb }) => {
       limb(
         [
-          { x, y: 60, z: topZ, rxLat: 9.8, rxMed: 8.8, rFront: 10.2, rBack: 10.2 },
+          { x, y: 60, z: topZ, rxLat: 10.2, rxMed: 10.6, rFront: 10.8, rBack: 10.8 },
           { x, y: 45, z: midZ, rxLat: 8.2, rxMed: 7.4, rFront: 8.4, rBack: 8.6 },
           { x, y: 32, z: kneeZ, rxLat: 7.2, rxMed: 6.8, rFront: 7.2, rBack: 7.4 },
         ],

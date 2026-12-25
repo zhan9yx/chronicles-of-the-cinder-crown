@@ -595,7 +595,9 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
       for (let z = -4; z <= 17; z++) {
         const tz = (z + 4) / 21;
         // Wider at the rear armored temples, tapering toward the heavy mandible sockets
-        const rx = (11.2 - tz * 3.8) * Math.sin(Math.max(0.15, Math.min(0.95, ty)) * Math.PI);
+        let rx = (11.2 - tz * 3.8) * Math.sin(Math.max(0.15, Math.min(0.95, ty)) * Math.PI);
+        // Slightly narrow the anterior face plate in the eye band so both amber compound eyes read symmetrically in +Z
+        if (y >= 93 && y <= 98 && z >= 12) rx = Math.min(rx, 5.8);
         for (let x = -13; x <= 13; x++) {
           if (Math.abs(x) <= rx) {
             const isRim = y >= 101 || Math.abs(x) >= rx - 1.2;
@@ -623,18 +625,23 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
 
     // Multifaceted glowing amber compound eyes & heavy direct-voxel upper soldier-ant mandibles
     for (const s of [-1, 1]) {
-      // Compound eye dome on outer brow (x = s * 8..10, y = 93..98, z = 9..14)
+      // Compound eye dome on outer/forward brow (x = s * 7..9, y = 93..98, z = 10..15)
       // Orbital rim written with 'eyelid_skin', compound eye cornea written with 'eye_cornea'
       for (let y = 93; y <= 98; y++) {
-        for (let z = 9; z <= 14; z++) {
-          const isRim = y === 93 || y === 98 || z === 9 || z === 14;
-          const isGlint = (y === 96 && z === 12) || (y === 95 && z === 11);
+        for (let z = 10; z <= 15; z++) {
+          const isRim = y === 93 || y === 98 || z === 10 || z === 15;
+          const isGlint = (y === 96 && (z === 13 || z === 14)) || (y === 95 && z === 13);
           if (isRim) {
-            if (y === 98 && z >= 10 && z <= 13) draw.point(s * 9, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+            if (y === 98 && z >= 11 && z <= 14) {
+              draw.point(s * 7, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+              draw.point(s * 8, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+              draw.point(s * 9, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+            }
           } else {
             const col = isGlint ? PAL.amberCore : PAL.amberGlow;
-            draw.point(s * 9, y, z, col, 'eye_cornea');
-            draw.point(s * 10, y, z, PAL.amberDeep, 'eye_cornea');
+            draw.point(s * 7, y, z, col, 'eye_cornea');
+            draw.point(s * 8, y, z, col, 'eye_cornea');
+            draw.point(s * 9, y, z, PAL.amberDeep, 'eye_cornea');
           }
         }
       }
@@ -1041,7 +1048,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 148,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'obsidian_chitin', 'copper_armor']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'obsidian_chitin', 'copper_armor']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),

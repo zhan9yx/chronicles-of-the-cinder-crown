@@ -184,6 +184,7 @@ const MOTION_PROFILE = Object.freeze({
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 const MOTION_FIT = Object.freeze({
   version: 1, preset: 'heavy',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
     Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
@@ -194,8 +195,23 @@ const MOTION_FIT = Object.freeze({
 });
 
 const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.18, 0.18], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.56], ry: [-0.38, 0.38], rz: [-0.15, 0.15] }),
   head: jointLimits('head', false, { rx: [-0.28, 0.46], ry: [-0.40, 0.40], rz: [-0.15, 0.15] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.65, 0.65], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
 });
 
 const DOX_TORSO = anatomicalProfile([
@@ -383,10 +399,10 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 10], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 12, 0, footZ - 12], [x + 12, 14, footZ + 12], ({ hoof }) => {
       hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.8, hoofRadiusX: 5.8,
-        hoofLenBack: 5.4, hoofLenFront: 6.5, hoofHeight: 5, pasternFwd: 0.9,
+        cx: x, cz: footZ, fetlockY: 11, pasternR: front ? 5.2 : 5.6, hoofRadiusX: front ? 6.6 : 7.4,
+        hoofLenBack: 5.8, hoofLenFront: 6.8, hoofHeight: 5, pasternFwd: 0.9,
         cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {
           pastern: { color: DOX.fawnDark, mat: 'hide' },

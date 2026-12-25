@@ -101,7 +101,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'prowl',
   'attack_charge',
   'backstep',
-  'graze',
   'attack_claw_l',
   'attack_claw_r',
 ]);
@@ -129,7 +128,7 @@ export const INTELLIGENCE_TIER = 'Medium';
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'lizardfolk_reptile',
-  archetype: 'digitigrade_predator',
+  archetype: 'biped',
   intelligenceTier: 'Medium',
   dignityTier: 'WildPredator',
 });
@@ -193,6 +192,7 @@ const BACK_AXIS = Object.freeze([0, 0, -1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: 1,
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -200,6 +200,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
+      bendSign: 1,
     }),
     Object.freeze({
       id: 'R',
@@ -207,6 +208,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
+      bendSign: 1,
     }),
   ]),
   anchors: Object.freeze([
@@ -263,9 +265,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.1144
     ],
     "facing": [
-      -1,
+      -0.7071,
       0,
-      0
+      0.7071
     ],
     "voxelSize": 0.0176,
     "pupilShape": "VerticalSlit",
@@ -288,25 +290,25 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.1232,
+        0.1056,
         0.1408,
         0.088
       ],
       "max": [
-        0.1408,
+        0.1232,
         0.1936,
         0.1408
       ]
     },
     "center": [
-      0.132,
+      0.1144,
       0.1672,
       0.1144
     ],
     "facing": [
-      1,
+      0.7071,
       0,
-      0
+      0.7071
     ],
     "voxelSize": 0.0176,
     "pupilShape": "VerticalSlit",
@@ -328,8 +330,10 @@ export const EYE_SOCKETS = Object.freeze([
 export const eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
+  topology: 'humanoid',
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
+  bendSign: 1,
   attackStyle: 'tail_whip',
   intelligenceTier: INTELLIGENCE_TIER,
   speciesTaxonomy: SPECIES_TAXONOMY,
@@ -583,8 +587,6 @@ function solveLizardfolkPose(n, t, clip) {
   } else if (clip === 'attack' || clip === 'attack_claw_r' || clip === 'attack_claw_l') {
     if (name === 'arm_R_upper') n.rotation.x -= 0.96 * Math.sin(t * 5.2);
     if (name === 'arm_L_upper') n.rotation.x -= 0.54 * Math.cos(t * 5.2);
-  } else if (clip === 'graze') {
-    if (name === 'neck_0') n.rotation.x += 0.32 + 0.08 * Math.sin(t * 3);
   }
 }
 
@@ -834,11 +836,12 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
         scaleRidgeMoss
       );
       // Option B recessed reptilian eye socket: clear outer recess, solid dark backing, layered cornea + slit, 2-vox brow overhang & lower shutter
-      clear(s * 7, 92, 10, s * 7, 94, 12);
+      clear(s * 7, 92, 10, s * 7, 94, 13);
       box(s * 4, 91, 9, s * 4, 95, 12, 0x141012);
-      box(s * 5, 92, 10, s * 7, 94, 12, EYE_IRIS_HEX, 'eye_cornea');
-      box(s * 6, 92, 11, s * 7, 94, 11, EYE_SLIT_HEX, 'eye_cornea');
-      box(s * 7, 94, 12, s * 7, 94, 12, 0xeef6ff, 'eye_cornea');
+      box(s * 5, 92, 10, s * 7, 94, 13, EYE_IRIS_HEX, 'eye_cornea');
+      box(s * 7, 92, 11, s * 7, 94, 11, EYE_SLIT_HEX, 'eye_cornea');
+      set(s * 7, 94, 12, 0xeef6ff, 'eye_cornea');
+      set(s * 7, 94, 13, 0xeef6ff, 'eye_cornea');
       // Wave-16C: Sculpted reptilian supraorbital brow & snout ridge via AnatomyLoft sweepTransportTube
       const _ptLiz = (x, y, z, col) => box(Math.round(x), Math.round(y), Math.round(z), Math.round(x), Math.round(y), Math.round(z), col);
       __w16cSweep(_ptLiz, [
@@ -1056,12 +1059,12 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       spine(
         [
           [s * 8, 42, 0, 5.2],
-          [s * 9, 32, 0, 4.8],
-          [s * 9, 23, -2, 4.6],
+          [s * 9, 32, 1, 4.8],
+          [s * 9, 23, 1, 4.6],
         ],
         scaleShade
       );
-      ellipsoid(s * 9, 23, -2, 4.6, 4.6, 4.6, scaleDeepTeal);
+      ellipsoid(s * 9, 23, 1, 4.6, 4.6, 4.6, scaleDeepTeal);
       if (isVeteran) {
         box(s * 11, 27, -3, s * 13, 37, 4, turtleShellDark);
         box(s * 8, 22, 2, s * 11, 26, 4, boneIvory);
@@ -1071,12 +1074,12 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
     // Calf ([s * 9, 23, -2] -> ankle [s * 8, 6, 0])
     const legLoX = s < 0 ? -16 : 2;
     const legHiX = s < 0 ? -2 : 16;
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 23, -2], [legLoX, 3, -9], [legHiX, 29, 7], ({ box, clear, ellipsoid, spine }) => {
-      ellipsoid(s * 9, 23, -2, 4.5, 4.5, 4.5, scaleDeepTeal);
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 23, 1], [legLoX, 3, -9], [legHiX, 29, 8], ({ box, clear, ellipsoid, spine }) => {
+      ellipsoid(s * 9, 23, 1, 4.5, 4.5, 4.5, scaleDeepTeal);
       spine(
         [
-          [s * 9, 23, -2, 4.2],
-          [s * 8.5, 14, -2, 3.8],
+          [s * 9, 23, 1, 4.2],
+          [s * 8.5, 14, 0, 3.8],
           [s * 8, 6, 0, 4.0],
         ],
         scaleShade

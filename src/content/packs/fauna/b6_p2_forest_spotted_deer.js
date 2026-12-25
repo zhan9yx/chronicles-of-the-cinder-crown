@@ -174,6 +174,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -208,11 +209,23 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -6.5 * VOXEL_SIZE_M, 23.5 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6.5 * VOXEL_SIZE_M, 18.0 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
   ]),
+});
+
+const JOINT_LIMITS = Object.freeze({
+  torso: Object.freeze({ rx: Object.freeze([-0.08, 0.04]), ry: Object.freeze([-0.25, 0.25]), rz: Object.freeze([-1.58, 1.58]) }),
+  leg_FL_lower: Object.freeze({ rx: Object.freeze([0, 1.05]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_FR_lower: Object.freeze({ rx: Object.freeze([0, 1.05]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_BL_lower: Object.freeze({ rx: Object.freeze([-1.05, 0]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_BR_lower: Object.freeze({ rx: Object.freeze([-1.05, 0]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  hoof_FL: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_FR: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_BL: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_BR: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
 });
 
 const PALETTE = Object.freeze({
@@ -550,6 +563,7 @@ export function buildVisual(ctx = {}) {
     motionFit: ctx.motionFit ?? motionFit,
     motionProfile: { ...motionProfile, attackStyle: 'hoof_kick' },
     availableActions,
+    limits: JOINT_LIMITS,
   });
 
   const cinn = 0xb56d32;
@@ -624,13 +638,14 @@ export function buildVisual(ctx = {}) {
       color: z >= 58 ? 0x221b17 : (vNorm < -0.42 ? cream : (vNorm > 0.60 ? cinnDeep : cinn)),
       mat: z >= 58 ? 'hide' : 'fur',
     }), { capStart: true, capEnd: 'dome' });
-    builtSockets = sculptOptionBLateralEyes({
+    sculptOptionBLateralEyes({
       point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
       eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
       halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
       irisHex: 0x8a521f, irisBrightHex: 0xd49644, pupilHex: 0x101114,
       scleraHex: 0xe7e0d4, catchlightHex: 0xf8fbff, eyelidHex: cinnDeep, browHex: ridge, nocturnal: false,
     });
+    builtSockets = EYE_SOCKETS;
   });
 
   bone('jaw', 'head', [0, 99, 47], [-5, 93, 45], [5, 101, 60], ({ sweep }) => {
@@ -773,18 +788,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.055,
+        -0.0495,
         0,
         0.044
       ],
       "max": [
-        -0.033,
+        -0.0385,
         0.033,
         0.099
       ]
     },
     "center": [
-      -0.0385,
+      -0.044,
       0.0165,
       0.0715
     ],
@@ -808,18 +823,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.044,
+        0.0385,
         0,
         0.044
       ],
       "max": [
-        0.066,
+        0.0495,
         0.033,
         0.099
       ]
     },
     "center": [
-      0.0495,
+      0.044,
       0.0165,
       0.0715
     ],

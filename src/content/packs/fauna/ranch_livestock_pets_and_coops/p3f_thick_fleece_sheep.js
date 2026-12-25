@@ -135,8 +135,23 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.7], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', false, { rx: [-0.35, 0.6], ry: [-0.48, 0.48], rz: [-0.2, 0.2] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58], bend: 0.14 }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58], bend: 0.14 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.32], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.36 }),
+  head: jointLimits('head', false, { rx: [-0.3, 0.36], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.42 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
 });
 
 const MERINO_AXES = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });

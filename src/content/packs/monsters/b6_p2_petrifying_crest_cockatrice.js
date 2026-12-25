@@ -547,7 +547,7 @@ function sculptorWithEyeMat(r) {
   });
 
   // 4. HEAD (oralSculpt hooked beak + serrated crimson petrifying rooster comb + hypnotic eyes)
-  part('head', 'neck_1', [0, 63, 26], [-10, 56, 19], [10, 80, 45], (draw) => {
+  part('head', 'neck_1', [0, 63, 26], [-10, 56, 18], [10, 80, 45], (draw) => {
     plugNeck1Head.draw(draw.loft, PAL.hackleCopper);
     draw.loft(head, 23, 43, mouth.upper);
     mouth.dentition(draw, true);
@@ -588,34 +588,34 @@ function sculptorWithEyeMat(r) {
       }
     }
 
-    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
-    for (const _es of [-1, 1]) {
-      for (let _ox = 0; _ox <= 1; _ox++) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            if (typeof draw.clear === 'function') draw.clear(_es * (5 + _ox), 65 + _oy, 30 + _oz);
-          }
-        }
-      }
-      for (let _oy = 0; _oy <= 1; _oy++) {
-        for (let _oz = -1; _oz <= 1; _oz++) {
-          draw.point(_es * (5 - 1), 65 + _oy, 30 + _oz, 0x0e0f12, 1);
-        }
-      }
-    }
-    // Glowing petrifying eyes ('eye_cornea') framed by orbital rim ('eyelid_skin')
-    for (const side of [-1, 1]) {
-      for (let z = 29; z <= 33; z++) {
+    // Symmetric glowing lime-green petrifying eyes ('eye_cornea') aligned to even lodStep: 2 bins
+    // Head lo=[-10, 56, 18]: x bins are [-6,-5] and [4,5]; clear forward sightlines so zero black/recessed eye in +Z
+    for (const [x0, x1] of [[-6, -5], [4, 5]]) {
+      for (let z = 29; z <= 35; z++) {
         for (let y = 64; y <= 67; y++) {
-          for (let ax = 4; ax <= 7; ax++) {
-            const x = side * ax;
-            const isEye = y >= 65 && y <= 66 && z >= 30 && z <= 32 && ax >= 5;
+          for (let x = x0; x <= x1; x++) {
+            const isEye = y >= 65 && y <= 66 && z >= 30 && z <= 33;
             if (isEye) {
               draw.point(x, y, z, PAL.eyeGlow, 'eye_cornea');
-            } else if (ax <= 6) {
+            } else if (z >= 34 && y >= 65 && y <= 66) {
+              draw.clear(x, y, z);
+            } else if (z <= 29) {
               draw.point(x, y, z, PAL.eyeRim, 'eyelid_skin');
             }
           }
+        }
+      }
+      // Also clear outer edge at z=34..35 so no brow/cheek shadow hides the glowing eye from +Z or 3/4
+      for (let z = 34; z <= 35; z++) {
+        for (let y = 65; y <= 66; y++) {
+          draw.clear(x0 < 0 ? x0 - 1 : x1 + 1, y, z);
+        }
+      }
+      // Mirror glowing eye onto outer cheek layer for crisp +X side readability
+      const xOut = x0 < 0 ? x0 - 1 : x1 + 1;
+      for (let z = 30; z <= 32; z++) {
+        for (let y = 65; y <= 66; y++) {
+          draw.point(xOut, y, z, PAL.eyeGlow, 'eye_cornea');
         }
       }
     }
@@ -851,7 +851,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 144,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'iridescent_feather', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'iridescent_feather', 'emissive_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -467,6 +467,7 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
     draw.loft(BODY_PROFILE, 17, 29, (x, y, z, v) => {
       if (z >= 23 && y < 12) return null;
       if (z >= 24 && z <= 25 && x === 0 && y < 15) return null;
+      if (z >= 24 && z <= 25 && y >= 14 && y <= 15 && Math.abs(x) >= 4) return null;
       return lizardScaleShade(x, y, z, v);
     });
     // Strictly enclosed interior throat bulkhead (z = 20..21, x = -2..2, y = 10..14)
@@ -485,16 +486,25 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
       draw.point(0, 16, z, lizardScaleShade(0, 16, z, 0.7));
     }
 
-    // Ridged supraorbital brow scales (`eyelid_skin`) & golden reptilian eyes (`eye_cornea`)
+    // Exact lodStep=2 mirror-symmetric bold dark obsidian eyes (lo[0]=-8 even:
+    //   [-6,-5](-5) <-> [4,5](+5)) visible straight-on in +Z, FRONT 3/4, and SIDE (+X).
+    eyeBox(-6, 16, 20, -5, 17, 23, PAL.canyonBand, 'eyelid_skin');
+    eyeBox(4, 16, 20, 5, 17, 23, PAL.canyonBand, 'eyelid_skin');
+    eyeBox(-6, 13, 20, -5, 13, 23, PAL.scaleDark, 'eyelid_skin');
+    eyeBox(4, 13, 20, 5, 13, 23, PAL.scaleDark, 'eyelid_skin');
+    // Clear occluding brow/cheek voxels immediately in front (+Z) so eyes read cleanly straight-on
+    for (const x of [-6, -5, 4, 5]) {
+      for (let y = 14; y <= 15; y += 1) {
+        for (let z = 24; z <= 25; z += 1) {
+          eyeBox(x, y, z, x, y, z, null);
+        }
+      }
+    }
+    // Bold uniform high-contrast dark obsidian 2x2x2 eye_cornea bins (zero competing pupil/glint noise)
+    eyeBox(-6, 14, 22, -5, 15, 23, 0x151210, 'eye_cornea');
+    eyeBox(4, 14, 22, 5, 15, 23, 0x151210, 'eye_cornea');
     for (const s of [-1, 1]) {
       draw.rod([[s * 3.8, 16.5, 19.5, 1.3], [s * 4.4, 16.4, 22.8, 1.1]], PAL.canyonBand);
-      eyeBox(s * 4, 16, 20, s * 5, 17, 23, PAL.canyonBand, 'eyelid_skin');
-      eyeBox(s * 4, 13, 20, s * 5, 13, 22, PAL.scaleDark, 'eyelid_skin');
-      eyeBox(s * 4, 14, 20, s * 5, 15, 22, (x, y, z) => {
-        if (z === 21 && y === 14) return PAL.eyePupil;
-        if (z === 22 && y === 15) return PAL.eyeGlint;
-        return PAL.eyeGold;
-      }, 'eye_cornea');
       // Tiny recessed nostrils near snout tip
       draw.point(s * 2, 13, 27, PAL.scaleDark);
     }
@@ -741,7 +751,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 60,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'rough_scale']),
+    sharedMaterialKeys: Object.freeze(['rough_scale']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

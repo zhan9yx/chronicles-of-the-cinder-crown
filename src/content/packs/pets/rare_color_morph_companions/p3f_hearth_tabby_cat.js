@@ -214,7 +214,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_pounce',
   'attack_claw_l',
   'attack_claw_r',
-  'graze',
   'sleep',
   'hit_flinch',
   'death',
@@ -273,7 +272,7 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: 'Medium',
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
-  idle: 'graze',
+  idle: 'prowl',
   hearing: 'cat',
   strideHz: 1.92,
   breathHz: 0.72,
@@ -295,6 +294,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -355,8 +355,8 @@ const CAT_JOINT_LIMITS = Object.freeze({
   tail_2: jointLimits('tail', true, { rx: [-0.48, 0.48], ry: [-0.55, 0.55], rz: [-0.30, 0.30] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.82, 0.80], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.82, 0.80], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.80, 0.78], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
@@ -520,14 +520,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
     solve(n, t, clip) {
-      if (clip === 'graze') {
-        if (n.name === 'torso') n.rotation.x += 0.16;
-        else if (n.name === 'neck_0') n.rotation.x += 0.56;
-        else if (n.name === 'head') {
-          n.rotation.x += 0.36 + 0.05 * Math.sin(4.0 * t);
-          n.rotation.y += 0.10 * Math.sin(2.6 * t);
-        }
-      } else if (clip === 'prowl') {
+      if (clip === 'prowl') {
         if (n.name === 'torso') n.rotation.x += 0.08;
         else if (n.name === 'neck_0') n.rotation.x += 0.24;
         else if (n.name === 'tail_0') n.rotation.x -= 0.16;
@@ -631,43 +624,59 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
     draw.point(0, 31, 32, PAL.cinnamonMain);
     mouth.dentition(draw, true);
 
-    // Option B locked living feline eyes at exact original coordinates (s*3..4, y=31..33, z=30..31)
+    // Symmetric feline living eyes aligned to complete 2x2x2 lodStep:2 bins
+    // head lo = [-8, 24, 18]:
+    //   s=-1 -> x=-4,-3 (ix=4,5), s=+1 -> x=2,3 (ix=10,11)
+    //   y=30,31 (iy=6,7), z=30,31 (iz=12,13)
+    // Uniform PAL.amberBright (eye_cornea) fills EVERY voxel in both bins so downsample(step=2) cannot pick a dark voxel.
     for (const s of [-1, 1]) {
-      const ex = s * 4;
-      for (const dx of [s * 3, ex, s * 5]) {
-        draw.clear(dx, 31, 31);
-        draw.clear(dx, 32, 31);
-        draw.clear(dx, 31, 32);
-        draw.clear(dx, 32, 32);
+      const xs = s < 0 ? [-4, -3] : [2, 3];
+      const clearX = s < 0 ? [-5, -4, -3] : [2, 3, 4];
+      for (const dx of clearX) {
+        for (let dy = 30; dy <= 33; dy++) {
+          for (let dz = 32; dz <= 36; dz++) {
+            draw.clear(dx, dy, dz);
+          }
+        }
       }
-      // Solid dark orbital backing behind eye
-      for (const dx of [s * 3, ex]) {
-        draw.point(dx, 31, 29, 0x160f0a);
-        draw.point(dx, 32, 29, 0x160f0a);
+      // Solid dark orbital backing strictly behind the 2x2x2 eye bin (z=29)
+      for (const dx of xs) {
+        for (const dy of [30, 31]) {
+          draw.point(dx, dy, 29, 0x160f0a);
+        }
       }
-      // Recessed layered amber iris + vertical slit pupil + glint
-      draw.point(ex, 31, 30, PAL.amberEye, 'eye_cornea');
-      draw.point(ex, 32, 30, PAL.amberBright, 'eye_cornea');
-      draw.point(s * 3, 31, 30, PAL.pupilDark, 'eye_cornea');
-      draw.point(s * 3, 32, 30, PAL.pupilDark, 'eye_cornea');
-      draw.point(ex, 31, 31, PAL.amberBright, 'eye_cornea');
-      draw.point(s * 3, 32, 31, PAL.eyeGlint, 'eye_cornea');
-      // Upper sliding eyelid shutter + 1-voxel brow ridge
-      for (const dx of [s * 3, ex]) {
-        draw.point(dx, 33, 30, 0x6b4226, 'eyelid_skin');
-        draw.point(dx, 33, 31, 0x6b4226, 'eyelid_skin');
-        draw.point(dx, 34, 30, 0x4a2c18, 'eyelid_skin');
+      // Complete uniform bright yellow-amber 2x2x2 eye_cornea bin
+      for (const dx of xs) {
+        for (const dy of [30, 31]) {
+          for (const dz of [30, 31]) {
+            draw.point(dx, dy, dz, PAL.amberBright, 'eye_cornea');
+          }
+        }
+      }
+      // Upper eyelid ridge strictly ABOVE the eye bin (y=32,33 -> iy=8,9)
+      for (const dx of xs) {
+        draw.point(dx, 32, 30, 0x6b4226, 'eyelid_skin');
+        draw.point(dx, 32, 31, 0x6b4226, 'eyelid_skin');
+        draw.point(dx, 33, 30, 0x4a2c18, 'eyelid_skin');
       }
       // Cream cheek whisker puffs
-      draw.point(s * 2, 29, 33, PAL.creamBelly);
-      draw.point(s * 3, 29, 32, PAL.creamBelly);
+      draw.point(s < 0 ? -2 : 1, 29, 33, PAL.creamBelly);
+      draw.point(s < 0 ? -3 : 2, 29, 32, PAL.creamBelly);
     }
 
-    // Cute rosy-pink triangular nose tip
-    draw.point(0, 30, 34, PAL.nosePink);
+    // Centered symmetric rosy-pink nose tip (x = -1..0, y = 30, z = 34..35)
+    for (let nx = -1; nx <= 1; nx++) {
+      draw.clear(nx, 30, 35);
+      draw.clear(nx, 29, 35);
+      draw.clear(nx, 30, 36);
+    }
     draw.point(-1, 30, 34, PAL.nosePink);
+    draw.point(0, 30, 34, PAL.nosePink);
     draw.point(1, 30, 34, PAL.nosePink);
-    draw.point(0, 29, 34, PAL.nosePink);
+    draw.point(-1, 30, 35, PAL.nosePink);
+    draw.point(0, 30, 35, PAL.nosePink);
+    draw.point(1, 30, 35, PAL.nosePink);
+    draw.point(0, 29, 35, PAL.nosePink);
   });
 
   // 5. JAW: Articulated feline lower jaw carved by oralSculpt

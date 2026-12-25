@@ -143,9 +143,23 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.18, 0.18], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.52, 0.56], ry: [-0.45, 0.45], rz: [-0.21, 0.21] }),
   head: jointLimits('head', false, { rx: [-0.52, 0.45], ry: [-0.45, 0.45], rz: [-0.21, 0.21] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.38, 0.52], ry: [-0.45, 0.45], rz: [-0.18, 0.18] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.18, 0.18] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.18, 0.18] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.18, 0.18] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.14, 0.14], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [0, 0], rz: [0, 0] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [0, 0], rz: [0, 0] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [0, 0], rz: [0, 0] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [0, 0], rz: [0, 0] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [0, 0], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [0, 0], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [0, 0], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [0, 0], rz: [-0.12, 0.12] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -380,16 +394,17 @@ function buildBurroRig(assetId = ASSET_ID, ctx = {}) {
 
   for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
     const x = s * 11;
-    part(`leg_${id}_upper`, parent, [x, 48, topZ], [x - 10, 24, Math.min(topZ, midZ) - 10], [x + 10, 60, Math.max(topZ, midZ) + 10], ({ limb }) => {
+    const hipX = s * 9.5;
+    part(`leg_${id}_upper`, parent, [hipX, 51, topZ], [x - 10, 24, Math.min(topZ, midZ) - 10], [x + 10, 64, Math.max(topZ, midZ) + 10], ({ limb }) => {
       limb(
         front
           ? [
-            { x, y: 52, z: topZ, rxLat: 6.2, rxMed: 5.6, rFront: 6.6, rBack: 6.8 },
+            { x: hipX, y: 57, z: topZ, rxLat: 7.4, rxMed: 6.8, rFront: 7.2, rBack: 7.4 },
             { x, y: 40, z: midZ + 1, rxLat: 4.9, rxMed: 4.5, rFront: 5.0, rBack: 5.2 },
             { x, y: 28, z: kneeZ, rxLat: 4.3, rxMed: 4.0, rFront: 4.3, rBack: 4.4 },
           ]
           : [
-            { x, y: 50, z: topZ, rxLat: 7.0, rxMed: 6.2, rFront: 7.6, rBack: 7.8 },
+            { x: hipX, y: 56, z: topZ, rxLat: 7.8, rxMed: 7.0, rFront: 8.0, rBack: 8.2 },
             { x, y: 39, z: midZ + 2, rxLat: 5.0, rxMed: 4.6, rFront: 5.3, rBack: 5.5 },
             { x, y: 28, z: kneeZ, rxLat: 4.4, rxMed: 4.1, rFront: 4.4, rBack: 4.6 },
           ],

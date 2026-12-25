@@ -77,18 +77,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.14,
+        -0.15,
         0.04,
         0.14
       ],
       "max": [
-        -0.08,
+        -0.09,
         0.1,
         0.2
       ]
     },
     "center": [
-      -0.11,
+      -0.12,
       0.07,
       0.17
     ],
@@ -110,18 +110,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.1,
+        0.09,
         0.04,
         0.14
       ],
       "max": [
-        0.16,
+        0.15,
         0.1,
         0.2
       ]
     },
     "center": [
-      0.13,
+      0.12,
       0.07,
       0.17
     ],
@@ -253,7 +253,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -329,24 +328,24 @@ function normalizeLook(raw) {
 }
 
 export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.35, 0.48], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', false, { rx: [-0.36, 0.48], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.56], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.26], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.35, 0.48], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.48], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.56], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.28], ry: [-0.3, 0.3], rz: [-0.24, 0.32] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.28], ry: [-0.3, 0.3], rz: [-0.32, 0.24] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.38], ry: [-0.44, 0.44], rz: [-0.3, 0.3] }),
-  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.48, 0.96], ry: [-0.42, 0.42], rz: [-0.54, 0.32] }),
-  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.48, 0.96], ry: [-0.42, 0.42], rz: [-0.32, 0.54] }),
-  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.8, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.8, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.48, 0.96], ry: [-0.36, 0.36], rz: [-0.48, 0.28] }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.32, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.48, 0.96], ry: [-0.36, 0.36], rz: [-0.28, 0.48] }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.8, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.1, 0.1] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.8, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.1, 0.1] }),
 });
 
 // Humanoid bipedal motionFit: 2 grounded studded war-boot chains strictly flush at y = 0
@@ -362,6 +361,7 @@ const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'flee_panic
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -1083,6 +1083,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  jointLimits: JOINT_LIMITS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,

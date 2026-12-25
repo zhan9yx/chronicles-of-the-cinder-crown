@@ -88,9 +88,8 @@ function shadeGooseWhite(x, y, z, v = 0) {
 
 function shadeGooseHead(x, y, z) {
   const n = hash3(x, y, z);
-  // Broad orange-red goose bill (z >= 28)
+  // Broad orange-red goose bill (z >= 28), clean uniform orange/amber tip
   if (z >= 28) {
-    if (z >= 38 && Math.abs(x) <= 2) return PAL.billNail;
     if (y >= 55) return PAL.billBright;
     return y <= 52 ? PAL.billShadow : PAL.billOrange;
   }
@@ -529,19 +528,17 @@ export function buildVisual(ctx = {}) {
         clearMat(0, 52, z);
       }
 
-      // Alert sky-blue eyes with dark pupil & crisp glint (semantic eyelid + cornea)
+      // Symmetric alert sky-blue eyes with clean white cheeks (no protruding -X tab under lodStep=2)
       for (const s of [-1, 1]) {
-        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
-          for (let y = 55; y <= 58; y++) {
-            for (let z = 24; z <= 27; z++) {
-              const isCore = y >= 56 && y <= 57 && z >= 25 && z <= 26;
-              if (isCore) {
-                const col = (y === 57 && z === 26 && Math.abs(x) === 5) ? PAL.eyeGlint
-                  : (y === 57 && z === 25 ? PAL.eyePupil : 0x5cb8eb);
-                setMat(x, y, z, col, 'eye_cornea');
-              } else if (y === 58 || y === 55 || z === 24 || z === 27) {
-                setMat(x, y, z, PAL.whiteWarm, 'eyelid_skin');
-              }
+        const ex = s * 4;
+        for (let y = 55; y <= 58; y++) {
+          for (let z = 24; z <= 27; z++) {
+            const isCore = y >= 56 && y <= 57 && z >= 25 && z <= 26;
+            if (isCore) {
+              setMat(s * 4, y, z, 0x5cb8eb, 'eye_cornea');
+              setMat(s * 5, y, z, 0x5cb8eb, 'eye_cornea');
+            } else if (y === 58 || y === 55 || z === 24 || z === 27) {
+              setMat(ex, y, z, PAL.whiteBright, 'eyelid_skin');
             }
           }
         }
@@ -813,18 +810,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.06,
+        0.048,
         0.036,
         0.048
       ],
       "max": [
-        0.072,
+        0.06,
         0.06,
         0.072
       ]
     },
     "center": [
-      0.066,
+      0.054,
       0.048,
       0.06
     ],

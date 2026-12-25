@@ -12,6 +12,7 @@ import {
   sculptOptionBLateralEyes,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
@@ -203,6 +204,20 @@ function shadeIronBoar(x, y, z) {
   return { color: h > 0.55 ? PAL.hideDark : PAL.hide, mat: 'hide' };
 }
 
+const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.42], ry: [-0.30, 0.30], rz: [-0.14, 0.14] }),
+  head: jointLimits('head', false, { rx: [-0.24, 0.38], ry: [-0.32, 0.32], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+});
+
 function buildIronmaneRig(assetId = ASSET_ID, ctx = {}) {
   const jawPivot = [0, 44, 48];
   const mouth = oralSculpt(
@@ -216,6 +231,7 @@ function buildIronmaneRig(assetId = ASSET_ID, ctx = {}) {
   const rigH = rig(assetId, VOXEL_SIZE, 'quadruped', ctx, {
     lodStep: 2,
     oral: mouth.meta,
+    limits: JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -399,8 +415,8 @@ function buildIronmaneRig(assetId = ASSET_ID, ctx = {}) {
 
     part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
       hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.2,
-        hoofRadiusX: 4.9, hoofLenBack: 4.7, hoofLenFront: 5.3, hoofHeight: 5,
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.8,
+        hoofRadiusX: 6.2, hoofLenBack: 5.6, hoofLenFront: 6.4, hoofHeight: 5,
         pasternFwd: 0.7, cloven: true, dewclaws: true,
         horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {

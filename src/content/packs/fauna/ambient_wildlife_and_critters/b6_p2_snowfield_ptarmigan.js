@@ -332,22 +332,27 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     draw.loft(body, 9, 14, shadePtarmiganBody);
   });
 
-  // 3. HEAD (pure white head, crimson supraorbital eyebrow combs, black lore stripe, stout black beak)
-  part('head', 'neck_0', [0, 27, 13], [-7, 22, plugHeadNeck.from], [7, 36, 29], (draw) => {
+  // 3. HEAD (pure white head, crimson supraorbital eyebrow combs, black lore stripe, neat tapered black beak)
+  part('head', 'neck_0', [0, 27, 13], [-8, 22, plugHeadNeck.from], [8, 36, 29], (draw) => {
     plugHeadNeck.draw(draw.loft, PAL.snowMain);
     const lipAt = (z) => 26.5 - 0.04 * (z - 19);
-    draw.loft(head, 12, 26, (x, y, z, ny, nx) => {
+    draw.loft(head, 12, 24, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 17) ** 2 + (y - 29) ** 2 <= 2) return null;
       if (z >= 21) {
         if (y < lipAt(z)) return null;
-        return z >= 25 ? PAL.beakTip : PAL.beakBlack;
+        // Taper beak width & height sharply so eyes stay completely unobstructed
+        const maxX = z <= 22 ? 1 : 0;
+        if (Math.abs(x) > maxX) return null;
+        if (y > 28) return null;
+        return z >= 24 ? PAL.beakTip : PAL.beakBlack;
       }
       if (z >= 16 && z <= 21 && y >= 27 && y <= 29 && Math.abs(nx) > 0.45) return PAL.loreBlack;
       return shadePtarmiganBody(x, y, z, ny);
     });
-    draw.point(0, 27, 26, PAL.beakTip);
-    draw.point(0, 26, 27, PAL.beakTip);
+    // Compact tapered beak tip
+    draw.point(0, 27, 24, PAL.beakBlack);
+    draw.point(0, 26, 25, PAL.beakTip);
 
     // Solid internal throat bulkhead strictly behind mouth back (z = 16..20, enclosed inside white head plumage)
     for (let z = hinge[2]; z <= hinge[2] + 4; z++) {
@@ -366,23 +371,20 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Internal vaulted palate strictly on interior slice z = 23 (fully enclosed by solid black beak at z = 24, |x| = 2, dorsal roof)
+    // Internal vaulted palate strictly inside tapered beak (z = 21..22), capped by neat narrow upper beak
     {
-      const z = 23;
+      const z = 22;
       const ly = Math.round(lipAt(z));
-      for (const sx of [-2, 2]) {
-        for (let y = ly; y <= ly + 3; y++) draw.point(sx, y, z, PAL.beakBlack);
+      draw.point(0, ly + 1, z, PAL.palate);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, ly + 2, z, PAL.beakBlack);
       }
       for (let x = -1; x <= 1; x++) {
-        const vaultY = x === 0 ? ly + 3 : ly + 2;
-        for (let y = ly; y < vaultY; y++) eyeClear(x, y, z);
-        draw.point(x, vaultY, z, PAL.palate);
-        draw.point(x, vaultY + 1, z, PAL.beakBlack);
+        draw.point(x, ly, z, PAL.beakBlack);
       }
-      // Solid black beak front cap at z = 24 covering upper beak
-      for (let x = -2; x <= 2; x++) {
-        for (let y = ly; y <= ly + 2; y++) draw.point(x, y, 24, PAL.beakBlack);
-      }
+      // Compact narrow upper-beak front cap at z = 23
+      draw.point(0, ly, 23, PAL.beakBlack);
+      draw.point(0, ly + 1, 23, PAL.beakBlack);
     }
 
     // Signature bright crimson eyebrow combs (supraorbital wattles) above both eyes
@@ -395,53 +397,42 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
           draw.point(s * 3, 32, z, isCrest ? PAL.combBright : PAL.combDeep);
         }
       }
-      // Stylized RPG alpine eye (`eye_cornea`: LOD0 Option 2 / LOD1 Option 1) + crimson/lore orbital rim (`eyelid_skin`)
+      // Uniform high-contrast obsidian 2x2 eye (`eye_cornea`) aligned for lodStep: 2 parity + clean orbital rim
       eyeBox(s * 4, 30, 16, s * 5, 31, 19, PAL.combCrimson, 'eyelid_skin');
       eyeBox(s * 4, 27, 16, s * 5, 27, 19, PAL.loreBlack, 'eyelid_skin');
-      eyeBox(s * 4, 28, 17, s * 5, 29, 18, (x, y, z) => {
-        const isOuter = Math.abs(x) === 5;
-        if (!isOuter) return 0xe4ded3;
-        if ((ctx?.lod ?? 0) >= 1) return y === 29 && z === 18 ? PAL.eyeGlint : PAL.eyePupil;
-        if (y === 29 && z === 18) return 0xfaf8f2;
-        if (y === 29 && z === 17) return 0x131720;
-        if (y === 28 && z === 17) return 0xe8a846;
-        return 0xe4ded3;
-      }, 'eye_cornea');
-      // Black lore stripe connecting eye to beak base
+      eyeBox(s * 4, 28, 17, s * 5, 29, 18, PAL.eyePupil, 'eye_cornea');
+      // Subtle lower-front snow cheek border so eyes have crisp contrast and clear +Z sightline
+      draw.point(s * 4, 28, 19, PAL.snowMain);
       draw.point(s * 4, 29, 19, PAL.loreBlack);
-      draw.point(s * 3, 28, 20, PAL.loreBlack);
     }
   });
 
-  // 4. JAW (stout articulated black lower beak with recessed internal tongue trough, zero exterior bleed)
-  part('jaw', 'head', hinge, [-4, 21, hinge[2]], [4, 28, 26], (draw) => {
+  // 4. JAW (compact tapered black lower beak matching upper beak, zero giant block)
+  part('jaw', 'head', hinge, [-4, 22, hinge[2]], [4, 27, 25], (draw) => {
     const lipAt = (z) => 26.5 - 0.04 * (z - 19);
     draw.rod([[-0.9, hinge[1], hinge[2], 0.7], [0.9, hinge[1], hinge[2], 0.7]], PAL.beakBlack);
-    draw.loft(head, hinge[2] + 1, 25, (x, y, z) => {
+    draw.loft(head, hinge[2] + 1, 24, (x, y, z) => {
       if (y >= lipAt(z)) return null;
-      return z >= 24 ? PAL.beakTip : PAL.beakBlack;
+      if (z <= 20 && Math.abs(x) >= 3) return null;
+      if (z >= 21) {
+        const maxX = z <= 22 ? 1 : 0;
+        if (Math.abs(x) > maxX) return null;
+        if (y < lipAt(z) - 2.2) return null;
+      }
+      return z >= 23 ? PAL.beakTip : PAL.beakBlack;
     });
-    // Recessed tongue trough strictly on interior slice z = 23, completely enclosed in black lower beak (zero exterior pink)
+    // Compact interior tongue sealed inside narrow lower beak at z = 21..22
     {
-      const z = 23;
+      const z = 22;
       const ly = Math.round(lipAt(z));
-      // Solid black side walls at |x| = 2 from bottom to rim
-      for (const sx of [-2, 2]) {
-        for (let y = ly - 4; y <= ly - 1; y++) draw.point(sx, y, z, PAL.beakBlack);
-      }
+      draw.point(0, ly - 1, z, PAL.tongue);
       for (let x = -1; x <= 1; x++) {
-        const floorY = x === 0 ? ly - 4 : ly - 3;
-        for (let y = floorY + 1; y <= ly; y++) eyeClear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
-        draw.point(x, floorY - 1, z, PAL.beakBlack);
+        draw.point(x, ly - 2, z, PAL.beakBlack);
       }
-      // Solid black lower-beak front cap at z = 24 and back seal at z = 22 so tongue is 100% hidden when closed
-      for (let x = -2; x <= 2; x++) {
-        for (let y = ly - 4; y <= ly - 1; y++) {
-          draw.point(x, y, 24, PAL.beakBlack);
-          draw.point(x, y, 22, PAL.beakBlack);
-        }
-      }
+      draw.point(-1, ly - 1, z, PAL.beakBlack);
+      draw.point(1, ly - 1, z, PAL.beakBlack);
+      // Narrow lower-beak front cap at z = 23
+      draw.point(0, ly - 1, 23, PAL.beakBlack);
     }
   });
 
@@ -655,7 +646,7 @@ function applyPtarmiganWalkGait(joints, t, clip) {
   };
   const torso = touch('torso');
   if (torso) {
-    torso.position.y = torso.pivotLocal.y + (0.010 + 0.022 * bob) * amp;
+    torso.position.y = torso.pivotLocal.y + 0.008 * bob * amp;
     torso.rotation.x = (0.06 + 0.08 * bob) * amp;
     torso.rotation.z = -0.16 * s * amp;
     torso.rotation.y = -0.10 * s * amp;

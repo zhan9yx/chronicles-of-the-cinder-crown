@@ -79,7 +79,7 @@ export const EYE_SOCKETS = Object.freeze([
       ]
     },
     "center": [
-      -0.136,
+      -0.144,
       0.04,
       0.2
     ],
@@ -101,18 +101,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.144,
+        0.128,
         0.016,
         0.16
       ],
       "max": [
-        0.176,
+        0.16,
         0.064,
         0.24
       ]
     },
     "center": [
-      0.152,
+      0.144,
       0.04,
       0.2
     ],
@@ -151,9 +151,29 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.24, 0.24], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.49], ry: [-0.42, 0.42], rz: [-0.18, 0.18] }),
   head: jointLimits('head', false, { rx: [-0.45, 0.38], ry: [-0.42, 0.42], rz: [-0.21, 0.21] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
+  horn_L: jointLimits('horn_L', false, { rx: [-0.08, 0.08], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  horn_R: jointLimits('horn_R', false, { rx: [-0.08, 0.08], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.35, 0.35], rz: [-0.4, 0.4] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.35, 0.35], rz: [-0.4, 0.4] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.45], ry: [-0.45, 0.45], rz: [-0.18, 0.18] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.35, 0.45], ry: [-0.45, 0.45], rz: [-0.18, 0.18] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -167,7 +187,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.176, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -6.5 * VOXEL_SIZE, 18.0 * VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
 });
 
@@ -419,15 +439,15 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 9, 0, footZ - 9], [x + 9, 14, footZ + 9], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 10], [x + 11, 14, footZ + 11], ({ hoof }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 11,
-        pasternR: 4.0,
-        hoofRadiusX: 4.8,
-        hoofLenBack: 4.6,
-        hoofLenFront: 5.2,
+        pasternR: front ? 4.6 : 4.8,
+        hoofRadiusX: front ? 6.2 : 6.8,
+        hoofLenBack: front ? 5.4 : 5.8,
+        hoofLenFront: front ? 6.4 : 6.8,
         hoofHeight: 5,
         pasternFwd: 0.7,
         cloven: true,

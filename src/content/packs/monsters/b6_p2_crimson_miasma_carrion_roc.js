@@ -640,7 +640,7 @@ function sculptorWithEyeMat(r) {
   }
 
   // 2. Carrion Roc Head with Hooked Iron-Bone Beak, Miasma Crest, Eyes and Interior-Only Oral Cavity
-  part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point }) => {
+  part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point, clear }) => {
     loftSocketPlug(rocProfile, 62, -1, 0.44).draw(loft, PALETTE.skinWrinkle);
     rod([[0, 84, 62, 7.6], [0, 83, 61, 6.8]], PALETTE.skinWrinkle);
     const lipAt = (z) => Math.round(82.5 - Math.max(0, z - 69) * 0.22);
@@ -683,21 +683,29 @@ function sculptorWithEyeMat(r) {
       );
     }
 
-    // Fierce overhanging brow ridge and piercing amber raptor eyes
+    // Fierce overhanging brow ridge and piercing symmetric amber raptor eyes
     for (const s of [-1, 1]) {
-      rod([[s * 7.0, 89.5, 74.0, 1.8], [s * 8.6, 89.0, 68.0, 1.5]], PALETTE.skinWrinkle);
-      for (let bz = 71; bz <= 76; bz++) {
+      rod([[s * 7.0, 90.0, 74.0, 1.8], [s * 8.6, 89.5, 68.0, 1.5]], PALETTE.skinWrinkle);
+      for (let bz = 71; bz <= 75; bz++) {
         for (let dx = 7; dx <= 8; dx++) {
           point(s * dx, 88, bz, PALETTE.skinWrinkle, 'eyelid_skin');
           point(s * dx, 89, bz, PALETTE.skinWrinkle, 'eyelid_skin');
           point(s * dx, 85, bz, PALETTE.skinWrinkle, 'eyelid_skin');
         }
       }
-      for (let dx = 7; dx <= 8; dx++) {
-        point(s * dx, 87, 73, PALETTE.eyeAmber, 'eye_cornea');
-        point(s * dx, 87, 74, PALETTE.eyeAmber, 'eye_cornea');
-        point(s * dx, 86, 73, dx === 8 ? PALETTE.eyePupil : PALETTE.eyeAmber, 'eye_cornea');
-        point(s * dx, 86, 74, PALETTE.eyeAmber, 'eye_cornea');
+      // Clear forward sightline so both eyes read cleanly in +Z
+      for (let bz = 76; bz <= 79; bz++) {
+        for (let dy = 86; dy <= 87; dy++) {
+          for (let dx = 6; dx <= 8; dx++) {
+            clear(s * dx, dy, bz);
+          }
+        }
+      }
+      for (let dx = 6; dx <= 8; dx++) {
+        for (let dz = 73; dz <= 75; dz++) {
+          point(s * dx, 87, dz, PALETTE.eyeAmber, 'eye_cornea');
+          point(s * dx, 86, dz, dx === 8 && dz === 73 ? PALETTE.eyePupil : PALETTE.eyeAmber, 'eye_cornea');
+        }
       }
     }
   });

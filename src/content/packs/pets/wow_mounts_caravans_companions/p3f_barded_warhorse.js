@@ -188,11 +188,12 @@ function makeMotionFit() {
   return Object.freeze({
     version: 1,
     preset: 'ungulate',
+    bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
     contacts: Object.freeze(
       ['FL', 'FR', 'BL', 'BR'].map((id) =>
         Object.freeze({
           id,
-          chain: Object.freeze([`leg_${id}_upper`, `leg_${id}_lower`, `leg_${id}_hoof`]),
+          chain: Object.freeze([`leg_${id}_upper`, `leg_${id}_lower`, `hoof_${id}`]),
           at: Object.freeze([0, -12 * VOXEL_SIZE, VOXEL_SIZE]),
           up,
           forward: fwd,
@@ -223,10 +224,10 @@ const WARHORSE_LIMITS = Object.freeze({
   leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.90], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_BL_lower: jointLimits('knee', true, { rx: [-0.88, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_BR_lower: jointLimits('knee', true, { rx: [-0.88, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FL_hoof: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_FR_hoof: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BL_hoof: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BR_hoof: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FR: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BL: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BR: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
 });
 
 const PAL = Object.freeze({
@@ -508,7 +509,7 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
         : { color: PAL.coatDark, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_F${side}_hoof`, `leg_F${side}_lower`, [fx, 12, 27], [fx - 8, 0, 18], [fx + 8, 16, 38], ({ hoof }) => {
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 12, 27], [fx - 8, 0, 18], [fx + 8, 16, 38], ({ hoof }) => {
       hoof({
         cx: fx,
         cz: 27,
@@ -557,7 +558,7 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
         : { color: PAL.coatDark, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_B${side}_hoof`, `leg_B${side}_lower`, [bx, 12, -31], [bx - 8, 0, -40], [bx + 8, 16, -20], ({ hoof }) => {
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [bx, 12, -31], [bx - 8, 0, -40], [bx + 8, 16, -20], ({ hoof }) => {
       hoof({
         cx: bx,
         cz: -31,

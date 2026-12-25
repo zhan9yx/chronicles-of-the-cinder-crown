@@ -253,7 +253,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -304,7 +303,7 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'fle
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'humanoid',
-  bendSign: 1,
+  bendSign: -1,
   attackStyle: 'horn_butt',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -391,10 +390,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.44, 0.44], rz: [-0.32, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.34, 0.24], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 

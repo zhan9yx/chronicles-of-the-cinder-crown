@@ -266,6 +266,7 @@ const BACK_AXIS = Object.freeze([0, 0, -1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -869,7 +870,7 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
   });
 
   // 4. HEAD ([0, 91, 4]) - Gaunt undead cranium, vaulted oral cavity, sealed dark pharynx, sunken cheeks
-  part('head', 'neck_0', [0, 91, 4], [-11, 86, -8], [11, 108, 17], ({ set, box, clear, ellipsoid, spine }) => {
+  part('head', 'neck_0', [0, 91, 4], [-12, 86, -8], [12, 108, 17], ({ set, box, clear, ellipsoid, spine }) => {
     // Neck condyle overlap at [0, 91, 4]
     ellipsoid(0, 91, 4, 4.6, 4.5, 4.5, fleshShade);
 
@@ -909,17 +910,16 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
     }
 
     // Heavy supraorbital brow ridge & deeply sunken milky-clouded undead eyes
+    // Aligned to exact lodStep: 2 floor(x/2) bins ([-4,-3] -> -2, [2,3] -> 1) and z=[12,13] -> 6
     box(-6, 100, 9, 6, 102, 12, fleshBruise);
     for (const s of [-1, 1]) {
-      const x0 = s < 0 ? -5 : 2;
-      const x1 = s < 0 ? -2 : 5;
-      clear(x0, 98, 11, x1, 99, 14);
-      box(x0, 98, 10, x1, 99, 10, EYE_HOLLOW_HEX);
-      const cx0 = s < 0 ? -4 : 3;
-      const cx1 = s < 0 ? -3 : 4;
-      box(cx0, 98, 11, cx1, 99, 12, EYE_CLOUD_HEX, 'eye_cornea');
-      box(x0, 100, 11, x1, 100, 12, fleshNecrotic, 'eyelid_skin');
-      box(x0, 97, 11, x1, 97, 12, fleshNecrotic, 'eyelid_skin');
+      const x0 = s < 0 ? -4 : 2;
+      const x1 = s < 0 ? -3 : 3;
+      clear(x0, 98, 11, x1, 99, 16);
+      box(x0, 98, 10, x1, 99, 11, EYE_HOLLOW_HEX);
+      box(x0, 98, 12, x1, 99, 13, EYE_CLOUD_HEX, 'eye_cornea');
+      box(x0, 100, 11, x1, 100, 13, fleshNecrotic, 'eyelid_skin');
+      box(x0, 97, 11, x1, 97, 13, fleshNecrotic, 'eyelid_skin');
     }
 
     // Decayed nasal bridge & exposed dark piriform cavity

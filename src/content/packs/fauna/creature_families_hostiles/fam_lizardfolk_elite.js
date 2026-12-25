@@ -90,7 +90,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'prowl',
   'attack_charge',
   'backstep',
-  'graze',
   'attack_claw_l',
   'attack_claw_r',
 ]);
@@ -118,7 +117,7 @@ export const INTELLIGENCE_TIER = 'High';
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'lizardfolk_reptile',
-  archetype: 'digitigrade_predator',
+  archetype: 'biped',
   intelligenceTier: 'Medium',
   dignityTier: 'WildPredator',
 });
@@ -137,6 +136,7 @@ const BACK_AXIS = Object.freeze([0, 0, -1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: 1,
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -144,6 +144,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
+      bendSign: 1,
     }),
     Object.freeze({
       id: 'R',
@@ -151,6 +152,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
+      bendSign: 1,
     }),
   ]),
   anchors: Object.freeze([
@@ -207,9 +209,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.1105
     ],
     "facing": [
-      -1,
+      -0.7071,
       0,
-      0
+      0.7071
     ],
     "voxelSize": 0.017,
     "pupilShape": "VerticalSlit",
@@ -228,25 +230,25 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.119,
+        0.102,
         0.136,
         0.085
       ],
       "max": [
-        0.136,
+        0.119,
         0.187,
         0.136
       ]
     },
     "center": [
-      0.1275,
+      0.1105,
       0.1615,
       0.1105
     ],
     "facing": [
-      1,
+      0.7071,
       0,
-      0
+      0.7071
     ],
     "voxelSize": 0.017,
     "pupilShape": "VerticalSlit",
@@ -307,6 +309,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
 });
 
 export const MOTION_PROFILE = Object.freeze({
+  topology: 'humanoid',
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
   bendSign: 1,
@@ -537,8 +540,6 @@ function solveLizardfolkElitePose(n, t, clip) {
   } else if (clip === 'attack' || clip === 'attack_claw_r' || clip === 'attack_claw_l') {
     if (name === 'arm_R_upper') n.rotation.x -= 1.02 * Math.sin(t * 5.0);
     if (name === 'arm_L_upper') n.rotation.x -= 0.56 * Math.cos(t * 5.0);
-  } else if (clip === 'graze') {
-    if (name === 'neck_0') n.rotation.x += 0.30 + 0.08 * Math.sin(t * 3);
   }
 }
 
@@ -854,11 +855,12 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
         scaleRidgeMoss
       );
       // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered amber iris + slit + catchlight, 2-vox brow overhang & lower shutter
-      clear(s * 7, 93, 10, s * 7, 95, 12);
+      clear(s * 7, 93, 10, s * 7, 95, 13);
       box(s * 4, 92, 9, s * 4, 96, 12, 0x141012);
-      box(s * 5, 93, 10, s * 7, 95, 12, EYE_IRIS_HEX, 'eye_cornea');
-      box(s * 6, 93, 11, s * 7, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
+      box(s * 5, 93, 10, s * 7, 95, 13, EYE_IRIS_HEX, 'eye_cornea');
+      box(s * 7, 93, 11, s * 7, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
       set(s * 7, 95, 12, EYE_CATCHLIGHT_HEX, 'eye_cornea');
+      set(s * 7, 95, 13, EYE_CATCHLIGHT_HEX, 'eye_cornea');
       box(s * 5, 96, 10, s * 7, 97, 13, scaleRidgeMoss, 'eyelid_skin');
       box(s * 5, 92, 10, s * 7, 92, 12, scaleRidgeMoss, 'eyelid_skin');
       box(s * 6, 93, 9, s * 7, 95, 9, scaleRidgeMoss, 'eyelid_skin');
@@ -1092,12 +1094,12 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       spine(
         [
           [s * 8, 42, 0, 5.4],
-          [s * 9, 32, 0, 4.9],
-          [s * 9, 23, -2, 4.7],
+          [s * 9, 32, 1, 4.9],
+          [s * 9, 23, 1, 4.7],
         ],
         scaleShade
       );
-      ellipsoid(s * 9, 23, -2, 4.7, 4.7, 4.7, scaleDeepTeal);
+      ellipsoid(s * 9, 23, 1, 4.7, 4.7, 4.7, scaleDeepTeal);
       if (specialty === 'heavy' || isChief) {
         box(s * 11, 27, -4, s * 14, 37, 4, turtleShellDark);
         box(s * 8, 22, 2, s * 11, 26, 5, boneIvory);
@@ -1106,12 +1108,12 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
     const legLoX = s < 0 ? -16 : 2;
     const legHiX = s < 0 ? -2 : 16;
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 23, -2], [legLoX, 3, -9], [legHiX, 29, 7], ({ box, clear, ellipsoid, spine }) => {
-      ellipsoid(s * 9, 23, -2, 4.6, 4.6, 4.6, scaleDeepTeal);
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 23, 1], [legLoX, 3, -9], [legHiX, 29, 8], ({ box, clear, ellipsoid, spine }) => {
+      ellipsoid(s * 9, 23, 1, 4.6, 4.6, 4.6, scaleDeepTeal);
       spine(
         [
-          [s * 9, 23, -2, 4.3],
-          [s * 8.5, 14, -2, 3.9],
+          [s * 9, 23, 1, 4.3],
+          [s * 8.5, 14, 0, 3.9],
           [s * 8, 6, 0, 4.1],
         ],
         scaleShade
@@ -1379,7 +1381,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

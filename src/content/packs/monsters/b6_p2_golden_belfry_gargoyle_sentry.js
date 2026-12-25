@@ -31,7 +31,7 @@ import {
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
-import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
@@ -306,6 +306,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'avian',
+  bendSign: Object.freeze({ L: -1, R: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -331,6 +332,18 @@ export const MOTION_FIT = Object.freeze({
       forward: FWD_AXIS,
     }),
   ]),
+});
+
+const GARGOYLE_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.12, 0.14], ry: [-0.16, 0.16], rz: [-0.10, 0.10], bend: 0.16 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.14, 0.14], bend: 0.26 }),
+  head: jointLimits('head', false, { rx: [-0.22, 0.26], ry: [-0.32, 0.32], rz: [-0.14, 0.14], bend: 0.24 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.38, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.56, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.24, 0.24], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.38, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.56, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.24, 0.24], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
 });
 
 /* ============================================================================
@@ -557,6 +570,7 @@ function _w8aOrig_build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
+    limits: GARGOYLE_JOINT_LIMITS,
     oral: mouth.meta,
   });
 
@@ -880,21 +894,21 @@ function sculptorWithEyeMat(r) {
       `leg_${sideName}_upper`,
       'pelvis',
       [lx, 42, 0],
-      [lx - 6, 22, -6],
-      [lx + 6, 47, 10],
+      [lx - 6, 22, -8],
+      [lx + 6, 47, 6],
       ({ point }) => {
-        fillTaperedLimb(point, lx, 44, 0, lx, 25, 5, 4.6, 3.6, (x, y, z) => STONE_MAIN(x, y, z));
+        fillTaperedLimb(point, lx, 44, 0, lx, 25, -2, 4.6, 3.6, (x, y, z) => STONE_MAIN(x, y, z));
       },
     );
 
     add(
       `leg_${sideName}_lower`,
       `leg_${sideName}_upper`,
-      [lx, 25, 5],
-      [lx - 5, 4, -6],
-      [lx + 5, 29, 9],
+      [lx, 25, -2],
+      [lx - 5, 4, -8],
+      [lx + 5, 29, 6],
       ({ point }) => {
-        fillTaperedLimb(point, lx, 26, 5, lx, 6, 0, 3.6, 2.8, (x, y, z, t) =>
+        fillTaperedLimb(point, lx, 26, -2, lx, 6, 0, 3.6, 2.8, (x, y, z, t) =>
           t < 0.2 ? GILDED_GOLD(x, y, z) : STONE_LIGHT(x, y, z),
         );
       },

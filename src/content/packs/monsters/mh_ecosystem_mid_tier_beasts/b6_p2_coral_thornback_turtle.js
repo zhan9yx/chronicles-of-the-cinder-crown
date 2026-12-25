@@ -632,7 +632,7 @@ function sculptorWithHeadMat(r) {
   });
 
   // 5. HEAD (armored snapping-turtle skull with hooked ivory beak & amber eyes)
-  part('head', 'spine_3', [0, 14, 24], [-9, 9, 19], [9, 22, 38], (draw) => {
+  part('head', 'spine_3', [0, 14, 24], [-10, 8, 18], [10, 22, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.skinSlate);
     draw.loft(turtleProfile, 24, 35, mouth.upper);
     mouth.dentition(draw, true);
@@ -654,33 +654,34 @@ function sculptorWithHeadMat(r) {
         ],
         PAL.boneSpur,
       );
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [s]) {
-        for (let _ey = 16; _ey <= 17; _ey++) {
-          for (let _ez = 29; _ez <= 30; _ez++) {
-            for (let _ex = 4; _ex <= 5; _ex++) draw.clear(_es * _ex, _ey, _ez);
-            draw.point(_es * 3, _ey, _ez, 0x111014);
-          }
-          draw.point(_es * 4, _ey, 28, 0x111014);
+      // Clear eye socket cavity + solid dark backing + clear +Z sightline
+      const eyeXs = s < 0 ? [-6, -5] : [4, 5];
+      for (let _ey = 16; _ey <= 17; _ey++) {
+        for (let _ez = 28; _ez <= 31; _ez++) {
+          for (const _ex of eyeXs) draw.clear(_ex, _ey, _ez);
+          draw.point(s < 0 ? -4 : 3, _ey, _ez, 0x111014);
         }
-        for (let _ex = 4; _ex <= 5; _ex++) {
-          for (let _ez = 29; _ez <= 30; _ez++) {
-            draw.point(_es * _ex, 18, _ez, 0x3a4a52, 'eyelid_skin');
-          }
+        draw.point(s < 0 ? -5 : 4, _ey, 27, 0x111014);
+      }
+      // Clear front (+Z) brow overhang occluding either eye
+      for (let _ey = 16; _ey <= 17; _ey++) {
+        for (let _ez = 32; _ez <= 33; _ez++) {
+          for (const _ex of eyeXs) draw.clear(_ex, _ey, _ez);
         }
       }
-      // Orbital eyelid rim ('eyelid_skin') & sea-amber eyes ('eye_cornea')
+      // Orbital eyelid rim ('eyelid_skin') & exact mirror-symmetric 2x2x2 uniform yellow eyes ('eye_cornea')
       for (let z = 28; z <= 31; z++) {
-        for (let dx = 4; dx <= 5; dx++) {
-          draw.point(s * dx, 18, z, PAL.skinSlate, 'eyelid_skin');
-          draw.point(s * dx, 15, z, PAL.skinSlate, 'eyelid_skin');
+        for (const ex of eyeXs) {
+          draw.point(ex, 18, z, PAL.skinSlate, 'eyelid_skin');
+          draw.point(ex, 15, z, PAL.skinSlate, 'eyelid_skin');
         }
       }
-      for (let dx = 4; dx <= 5; dx++) {
-        draw.point(s * dx, 16, 29, PAL.eyeAmber, 'eye_cornea');
-        draw.point(s * dx, 16, 30, dx === 5 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
-        draw.point(s * dx, 17, 29, PAL.eyeAmber, 'eye_cornea');
-        draw.point(s * dx, 17, 30, PAL.eyeAmber, 'eye_cornea');
+      for (const ex of eyeXs) {
+        for (let ey = 16; ey <= 17; ey++) {
+          for (let ez = 28; ez <= 31; ez++) {
+            draw.point(ex, ey, ez, PAL.eyeAmber, 'eye_cornea');
+          }
+        }
       }
       // Serrated upper keratinous beak rim
       for (let z = 29; z <= 34; z += 2) {
@@ -720,7 +721,12 @@ function sculptorWithHeadMat(r) {
 
   // 6. JAW (powerful lower snapping beak jaw)
   part('jaw', 'head', hinge, [-7, 9, 24], [7, 15, 36], (draw) => {
-    draw.loft(turtleProfile, 25, 35, mouth.lower);
+    // Recess jaw slightly inward & lower at the cheek/underside seam to eliminate z-fighting
+    draw.loft(turtleProfile, 26, 35, (x, y, z, v, u, depth) => {
+      if (y >= 14) return null;
+      if (Math.abs(u) > 0.86 && y >= 12) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     mouth.dentition(draw, false);
     // Strictly interior tongue trough (z=31..32, x=-2..2), enclosed by solid lower beak & chin
     for (let z = 28; z <= 33; z++) {
@@ -775,8 +781,8 @@ function sculptorWithHeadMat(r) {
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [ex, 8, 12], [minX, 2, 7], [maxX, 12, 18], (draw) => {
       draw.rod(
         [
-          [ex, 8.4, 12.4, 3.6],
-          [wx, 4.0, 13.0, 3.4],
+          [ex, 7.6, 12.4, 3.0],
+          [wx, 4.0, 13.0, 3.0],
         ],
         shadeTurtleSkin,
       );

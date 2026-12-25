@@ -677,7 +677,8 @@ function sculptorWithHeadMat(r) {
           [0, 51.4, 37.2, 0.56],
         ],
         (x, y, z) => {
-          if (z >= 35 || y <= 54) return PAL.beakTip;
+          if (z >= 37 && y <= 52) return PAL.beakTip;
+          if (y <= 54) return PAL.beakGold;
           if (z <= 28 && y >= 59) return PAL.bronzeTrim;
           return y >= 59 ? PAL.beakBright : PAL.beakGold;
         }
@@ -686,37 +687,38 @@ function sculptorWithHeadMat(r) {
       for (let z = 28; z <= 35; z++) {
         const t = (z - 28) / 7;
         const ry = Math.round(61 - t * 3.2);
-        point(0, ry, z, z >= 34 ? PAL.beakTip : PAL.beakBright);
+        point(0, ry, z, z >= 35 ? PAL.beakGold : PAL.beakBright);
       }
 
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [-1, 1]) {
-        for (let _ey = 59; _ey <= 60; _ey++) {
-          for (let _ez = 23; _ez <= 25; _ez++) {
-            for (let _ex = 6; _ex <= 7; _ex++) clear(_es * _ex, _ey, _ez);
-            point(_es * 5, _ey, _ez, 0x111014);
-          }
-          point(_es * 6, _ey, 22, 0x111014);
-        }
-        for (let _ex = 6; _ex <= 7; _ex++) {
-          for (let _ez = 23; _ez <= 25; _ez++) {
-            point(_es * _ex, 61, _ez, 0x363d48, 'eyelid_skin');
+      // Exact lodStep: 2 aligned fiery-amber raptor eyes (lo=[-12,46,12]):
+      // L: x=[-6,-5] (bin 3), R: x=[6,7] (bin 9), y=[58,59] (bin 6), z=[24,25] (bin 6).
+      // Clear overhanging cheek/brow voxels in front (z=26..27) so BOTH eyes pop cleanly in +Z, 3/4, and +X.
+      for (const [x0, x1] of [[-6, -5], [6, 7]]) {
+        const s = x0 < 0 ? -1 : 1;
+        for (let ey = 58; ey <= 60; ey++) {
+          for (let ez = 22; ez <= 27; ez++) {
+            for (let ex = x0; ex <= x1; ex++) clear(ex, ey, ez);
           }
         }
-      }
-      // Blazing fiery-amber raptor eyes ('eye_cornea') under fierce steel-and-bronze brow ridge ('eyelid_skin')
-      for (const s of [-1, 1]) {
-        for (let bz = 22; bz <= 27; bz++) {
-          point(s * 6, 61, bz, PAL.ironDeep, 'eyelid_skin');
-          point(s * 7, 61, bz, PAL.bronzeTrim, 'eyelid_skin');
-          point(s * 6, 58, bz, PAL.ironDeep, 'eyelid_skin');
+        // Solid dark backing behind eye (z=23) and medial wall
+        for (let ey = 58; ey <= 59; ey++) {
+          for (let ex = x0; ex <= x1; ex++) point(ex, ey, 23, 0x111014);
+          point(s * 4, ey, 24, 0x111014);
+          point(s * 4, ey, 25, 0x111014);
         }
-        const dx = 6;
-        point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
-        point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
-        point(s * dx, 59, 25, PAL.eyePupil, 'eye_cornea');
-        point(s * dx, 60, 24, PAL.eyeGlint, 'eye_cornea');
-        point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
+        // Uniform fiery-amber cornea inside exact 2x2x2 bin (no competing dark pupil/glint voxel)
+        for (let ex = x0; ex <= x1; ex++) {
+          for (let ey = 58; ey <= 59; ey++) {
+            for (let ez = 24; ez <= 25; ez++) {
+              point(ex, ey, ez, PAL.eyeAmber, 'eye_cornea');
+            }
+          }
+        }
+        // Fierce steel-and-bronze brow ridge behind front sightline (z=22..25 only)
+        for (let bz = 22; bz <= 25; bz++) {
+          point(x0, 61, bz, PAL.ironDeep, 'eyelid_skin');
+          point(x1, 61, bz, PAL.bronzeTrim, 'eyelid_skin');
+        }
       }
       // Compact interior-only throat bulkhead at z = 24 + vaulted interior palate at beak base z = 28
       for (let x = -2; x <= 2; x++) {
@@ -753,7 +755,7 @@ function sculptorWithHeadMat(r) {
           [0, 54.7, 29.8, 1.5],
           [0, 54.5, 34.4, 0.9],
         ],
-        (x, y, z) => (z >= 32.5 ? PAL.beakTip : PAL.beakGold)
+        () => PAL.beakGold
       );
       // Interior-only cupped tongue trough at z = 28 strictly enclosed by iron chin & golden beak walls
       for (let x = -2; x <= 2; x++) {

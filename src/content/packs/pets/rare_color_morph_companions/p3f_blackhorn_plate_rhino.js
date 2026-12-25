@@ -117,18 +117,33 @@ export const motionProfile = Object.freeze({
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const motionFit = Object.freeze({
   version: 1, preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.14, 0.03]), ...UP }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.14, 0.03]), ...UP }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.14, 0.03]), ...UP }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.14, 0.03]), ...UP }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
   ]),
-  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.06, 0.52]), ...UP })]),
+  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.48]), ...UP })]),
 });
 
 const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.42], ry: [-0.30, 0.30], rz: [-0.10, 0.10] }),
   head: jointLimits('head', false, { rx: [-0.24, 0.38], ry: [-0.32, 0.32], rz: [-0.10, 0.10] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.48] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 const RHN_TORSO = anatomicalProfile([

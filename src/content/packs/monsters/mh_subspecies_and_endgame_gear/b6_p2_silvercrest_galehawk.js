@@ -82,13 +82,13 @@ export const EYE_SOCKETS = Object.freeze([
         0.144
       ],
       "max": [
-        -0.12,
+        -0.096,
         0.072,
         0.24
       ]
     },
     "center": [
-      -0.132,
+      -0.12,
       0.048,
       0.192
     ],
@@ -116,18 +116,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.144,
+        0.096,
         0.024,
         0.144
       ],
       "max": [
-        0.168,
+        0.144,
         0.072,
         0.24
       ]
     },
     "center": [
-      0.156,
+      0.12,
       0.048,
       0.192
     ],
@@ -485,6 +485,24 @@ function _w8aOrig_buildVisual(ctx = {}) {
       const isStrike = clip === 'attack' || clip === 'roar' || clip === 'special';
 
 
+      if (clip === 'sleep') {
+        if (n.name === 'pelvis') {
+          n.position.y -= 0.088;
+        } else if (n.name === 'wing_L_shoulder') {
+          n.rotation.z += 0.62;
+          n.rotation.y += 0.28;
+        } else if (n.name === 'wing_R_shoulder') {
+          n.rotation.z -= 0.62;
+          n.rotation.y -= 0.28;
+        } else if (n.name === 'wing_L_inner') {
+          n.rotation.z += 0.35;
+        } else if (n.name === 'wing_R_inner') {
+          n.rotation.z -= 0.35;
+        } else if (n.name === 'neck_0' || n.name === 'head') {
+          n.rotation.x += 0.14;
+        }
+      }
+
       if (clip === 'walk' || clip === 'run') {
         if (n.name === 'neck_1' || n.name === 'head') {
           n.rotation.x += 0.08 * Math.sin(t * 8.8);
@@ -655,31 +673,35 @@ function _w8aOrig_buildVisual(ctx = {}) {
           ],
           (x, y, z) => (z <= 13 ? PAL.galeEdge : y >= 66 ? PAL.galeCyan : PAL.silverPale)
         );
-        // Option B micro-recessed piercing gale-cyan hawk eyes under brow ridge
+        // Exact lodStep:2-aligned mirror-symmetric gale-cyan hawk eyes under brow ridge
+        // head lo[0] = -12 (even): L bin [-6, -5] <-> R bin [4, 5] mirror cleanly around x = 0
+        const eyeXs = s < 0 ? [-6, -5] : [4, 5];
+        const browXs = s < 0 ? [-6, -5] : [4, 5];
         for (let ey = 58; ey <= 61; ey++) {
-          for (let ez = 23; ez <= 26; ez++) {
+          for (let ez = 22; ez <= 28; ez++) {
             clear(s * 7, ey, ez);
-            clear(s * 6, ey, ez);
+            for (const ex of eyeXs) {
+              if (ez >= 24) clear(ex, ey, ez);
+            }
           }
         }
+        // Uniform bright cyan-blue eye_cornea (no competing dark pupil in same lodStep:2 bin)
         for (let ey = 58; ey <= 59; ey++) {
-          for (let ez = 23; ez <= 26; ez++) {
-            point(s * 5, ey, ez, 0x0f172a);
-            const isPupil = ey === 59 && ez === 25;
-            const isGlint = ey === 59 && ez === 24;
-            const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeCyan;
-            point(s * 6, ey, ez, col, 'eye_cornea');
+          for (let ez = 24; ez <= 27; ez++) {
+            for (const ex of eyeXs) {
+              point(ex, ey, ez, PAL.eyeCyan, 'eye_cornea');
+            }
           }
-        }
-        for (let bz = 23; bz <= 26; bz++) {
-          point(s * 6, 60, bz, 0x334155, 'eyelid_skin');
-          point(s * 7, 60, bz, 0x334155, 'eyelid_skin');
-          point(s * 6, 61, bz, 0x334155, 'eyelid_skin');
-          point(s * 7, 61, bz, 0x334155, 'eyelid_skin');
         }
         for (let bz = 22; bz <= 27; bz++) {
-          point(s * 6, 62, bz, PAL.slateDeep);
-          point(s * 7, 62, bz, PAL.snowWhite);
+          for (const bx of browXs) {
+            point(bx, 60, bz, 0x334155, 'eyelid_skin');
+            point(bx, 61, bz, 0x334155, 'eyelid_skin');
+          }
+        }
+        for (let bz = 22; bz <= 27; bz++) {
+          point(s * 5, 62, bz, PAL.slateDeep);
+          point(s * 6, 62, bz, PAL.snowWhite);
         }
       }
     }

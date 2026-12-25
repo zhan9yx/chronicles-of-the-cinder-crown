@@ -93,18 +93,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.088,
+        0.077,
         0.022,
         0.099
       ],
       "max": [
-        0.11,
+        0.099,
         0.055,
         0.154
       ]
     },
     "center": [
-      0.0935,
+      0.0825,
       0.0385,
       0.1265
     ],
@@ -143,26 +143,26 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.26], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.95], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', false, { rx: [-0.36, 0.72], ry: [-0.46, 0.46], rz: [-0.25, 0.25] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.20, 0.20], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.20, 0.20], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.65], ry: [-0.36, 0.36], rz: [-0.18, 0.18] }),
+  head: jointLimits('head', false, { rx: [-0.28, 0.52], ry: [-0.38, 0.38], rz: [-0.20, 0.20] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.48], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.3, 0.35], ry: [-0.25, 0.25], rz: [-0.24, 0.32] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.3, 0.35], ry: [-0.25, 0.25], rz: [-0.32, 0.24] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-0.32, 0.32] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.65], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.65], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.7], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.7], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.46, 0.46], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.68], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.46, 0.46], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.68], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.46, 0.46], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.46, 0.46], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.10, 0.10] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -176,7 +176,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 0.0, 0.25]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
 });
 
@@ -282,7 +282,7 @@ function buildPigRig(assetId = ASSET_ID, ctx = {}) {
 
   part('head', 'neck_0', HEAD_PIVOT, [-14, 26, 28], [14, 52, 60], ({ point, clear, loft }) => {
     loft(HEAD, 32, 56, (x, y, z) => ({
-      color: z > 52 ? PAL.snout : (z < 42 && x < -4 ? PAL.spot : PAL.pink),
+      color: z > 52 ? PAL.snout : (z < 37 && y > 44 && x < -6 ? PAL.spot : PAL.pink),
       mat: 'hide',
     }), { maxReliefPad: 1.0 });
     // Softly beveled fleshy snout disc face + twin recessed dark nostril slits + mouth crease
@@ -354,7 +354,7 @@ function buildPigRig(assetId = ASSET_ID, ctx = {}) {
           { x: s * 12, y: 45, z: 39, rx: 2.8, ry: 1.8 },
           { x: s * 13, y: 42, z: 42, rx: 1.8, ry: 1.2 },
         ],
-        () => ({ color: s < 0 ? PAL.spot : PAL.pinkDark, mat: 'hide' }),
+        () => ({ color: PAL.pinkDark, mat: 'hide' }),
         { capStart: true, capEnd: true }
       );
     });

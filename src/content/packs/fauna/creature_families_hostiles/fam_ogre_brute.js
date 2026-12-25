@@ -58,19 +58,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.15,
-        0.2,
-        0.275
+        0.225,
+        0.375
       ],
       "max": [
-        -0.05,
-        0.25,
-        0.3
+        -0.075,
+        0.275,
+        0.45
       ]
     },
     "center": [
-      -0.1,
-      0.225,
-      0.2875
+      -0.1125,
+      0.25,
+      0.4125
     ],
     "facing": [
       0,
@@ -91,19 +91,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.075,
-        0.2,
-        0.275
+        0.225,
+        0.375
       ],
       "max": [
-        0.175,
-        0.25,
-        0.3
+        0.15,
+        0.275,
+        0.45
       ]
     },
     "center": [
-      0.125,
-      0.225,
-      0.2875
+      0.1125,
+      0.25,
+      0.4125
     ],
     "facing": [
       0,
@@ -228,7 +228,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_stomp',
   'attack_claw_l',
   'attack_claw_r',
-  'graze',
   'backstep',
 ]);
 
@@ -531,10 +530,6 @@ function buildOgreBruteRig(id, ctx = {}) {
       } else if (clip === 'attack_stomp') {
         if (n.name === 'leg_R_upper') n.rotation.x -= 0.46 * Math.max(0, Math.sin(t * 5));
         if (n.name === 'leg_R_lower') n.rotation.x += 0.38 * Math.max(0, Math.sin(t * 5));
-      } else if (clip === 'graze') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.38 + 0.12 * Math.sin(t * 3 + n.side);
-        }
       } else if (clip === 'backstep') {
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
           n.rotation.x -= 0.35;
@@ -749,23 +744,30 @@ function buildOgreBruteRig(id, ctx = {}) {
       set(s * 2, 90, 20, THROAT_HEX);
     }
 
-    // Heavy overhanging ape-like brow ridge & deep-set fierce amber eyes
+    // Heavy overhanging ape-like brow ridge & clearly readable deep-set amber Option B eyes
     for (const s of [-1, 1]) {
+      const x0 = Math.min(s * 3, s * 6);
+      const x1 = Math.max(s * 3, s * 6);
       spine(
         [
-          [0, 94.5, 13.5, 2.8],
-          [s * 5.5, 95.5, 12.0, 3.0],
-          [s * 9.0, 94.5, 8.0, 2.4],
+          [0, 96.0, 14.5, 2.4],
+          [s * 5.0, 96.5, 13.5, 2.4],
+          [s * 8.8, 95.0, 9.5, 2.2],
         ],
         ogreCallusSkin
       );
-      clear(s * 3, 91, 14, s * 6, 94, 16);
-      box(s * 3, 91, 12, s * 6, 94, 12, EYE_PUPIL_HEX);
-      box(s * 3, 91, 13, s * 6, 91, 14, ogreCallusSkin, 'eyelid_skin');
-      box(s * 3, 94, 13, s * 6, 94, 14, ogreCallusSkin, 'eyelid_skin');
-      box(s * 3, 92, 13, s * 6, 93, 14, EYE_SCLERA_HEX, 'eye_cornea');
-      box(s * 4, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
-      set(s * 5, 93, 14, 0xfaf5e4, 'eye_cornea');
+      // Clear forward snout aperture so eyes are unobstructed from +Z front closeup
+      clear(x0, 91, 16, x1, 95, 22);
+      // Solid dark orbital backing wall (z = 16)
+      box(x0, 92, 16, x1, 95, 16, EYE_PUPIL_HEX);
+      // Lower eyelid rim (y = 91..92) & upper brow eyelid rim (y = 95)
+      box(x0, 91, 17, x1, 92, 19, ogreCallusSkin, 'eyelid_skin');
+      box(x0, 95, 17, x1, 95, 20, ogreCallusSkin, 'eyelid_skin');
+      // Amber cornea aligned cleanly on y = 93..94 (survives both LOD0 and LOD1 downsample)
+      box(x0, 93, 17, x1, 94, 19, EYE_SCLERA_HEX, 'eye_cornea');
+      // Crisp dark pupil & catchlight
+      box(s * 4, 93, 19, s * 4, 94, 19, EYE_PUPIL_HEX, 'eye_cornea');
+      set(s * 5, 94, 19, 0xfaf5e4, 'eye_cornea');
     }
 
     // Carve lower aperture under upper jaw so open mouth rays clear cleanly
@@ -786,13 +788,13 @@ function buildOgreBruteRig(id, ctx = {}) {
           set(x, 87 + vault, z, PALATE_HEX);
           set(x, 87 + vault + 1, z, ogreOchreHide);
         } else {
-          set(x, 87, z, GUM_HEX);
+          set(x, 87, z, z >= 19 ? ogreOchreHide : GUM_HEX);
         }
       }
-      set(-outerHw, 87, z, GUM_HEX);
-      set(outerHw, 87, z, GUM_HEX);
+      set(-outerHw, 87, z, z >= 19 ? ogreOchreHide : GUM_HEX);
+      set(outerHw, 87, z, z >= 19 ? ogreOchreHide : GUM_HEX);
     }
-    box(-3, 87, 20, 3, 89, 20, GUM_HEX);
+    box(-3, 87, 20, 3, 89, 20, ogreOchreHide);
 
     // Upper teeth & blunt canines
     for (const s of [-1, 1]) {
@@ -838,7 +840,7 @@ function buildOgreBruteRig(id, ctx = {}) {
         const onRim = ax >= hw - 1 || z >= 21;
         if (onRim) {
           box(x, botY, z, x, 85, z, z >= 19 ? ogreOchreHide : hideShade);
-          set(x, 86, z, z >= 21 ? ogreOchreHide : GUM_HEX);
+          set(x, 86, z, z >= 18 || ax >= hw - 1 ? ogreOchreHide : GUM_HEX);
         } else {
           box(x, botY, z, x, botY + 1, z, ogreBellyHide);
           if (ax === 0) {

@@ -296,6 +296,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -662,6 +663,18 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(ex, 98, 15, PAL.eyeCore, 'eye_cornea');
       draw.point(ex, 99, 14, PAL.eyeSlit, 'eye_cornea');
       draw.point(ex, 99, 15, PAL.eyeEmber, 'eye_cornea');
+    }
+    // Mirror-symmetric lodStep:2-aligned amber eye read in +Z and 3/4 views
+    for (const [x0, x1] of [[-8, -7], [6, 7]]) {
+      for (let x = x0; x <= x1; x++) {
+        for (let z = 14; z <= 16; z++) {
+          draw.point(x, 98, z, PAL.eyeEmber, 'eye_cornea');
+          draw.point(x, 99, z, PAL.eyeEmber, 'eye_cornea');
+          draw.point(x, 100, z, scaleObsidianPaint(x, 100, z), 'eyelid_skin');
+        }
+      }
+    }
+    for (const s of [-1, 1]) {
       // Heavy sweeping obsidian brow horn-ridge
       draw.rod(
         [
@@ -1161,7 +1174,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 152,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'obsidian_scales', 'molten_gold']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'obsidian_scales', 'molten_gold']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),

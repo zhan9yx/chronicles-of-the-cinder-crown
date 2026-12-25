@@ -112,18 +112,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.0204,
+        0.0136,
         0.0136,
         0.0272
       ],
       "max": [
-        0.0272,
+        0.0204,
         0.0272,
         0.0408
       ]
     },
     "center": [
-      0.0238,
+      0.017,
       0.0204,
       0.034
     ],
@@ -318,8 +318,12 @@ export const WOODPECKER_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-1.15, 0.85] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.85, 1.15] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-1.15, 0.85] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.85, 0.1], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.85, 0.1], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.3, 0.35], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.3, 0.35], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
 });
 
 // Continuous upright woodpecker axial profile [z, centreY, rx, ry] from stiff pointed prop tail (-26) to straight chisel beak (+32)
@@ -599,14 +603,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
   // --------------------------------------------------------------------------
   const axialSpecs = [
-    { name: 'pelvis', parent: 'root', pivot: -6, from: -11, to: -2, plugDir: 0 },
-    { name: 'tail_0', parent: 'pelvis', pivot: -11, from: -26, to: -11, plugDir: 1, isTail: true },
-    { name: 'torso', parent: 'pelvis', pivot: -2, from: -2, to: 8, plugDir: -1 },
-    { name: 'neck_0', parent: 'torso', pivot: 8, from: 8, to: 15, plugDir: -1 },
+    { name: 'pelvis', parent: 'root', pivot: -6, from: -11, to: -3, plugDir: 0 },
+    { name: 'tail_0', parent: 'pelvis', pivot: -11, from: -26, to: -12, plugDir: 1, isTail: true },
+    { name: 'torso', parent: 'pelvis', pivot: -2, from: -2, to: 7, plugDir: -1 },
+    { name: 'neck_0', parent: 'torso', pivot: 8, from: 8, to: 12, plugDir: -1 },
   ];
 
   for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
-    const plug = plugDir !== 0 ? loftSocketPlug(WOODPECKER_SECTIONS, pivot, plugDir, 0.36, 2) : null;
+    const plug = plugDir !== 0 ? loftSocketPlug(WOODPECKER_SECTIONS, pivot, plugDir, 0.55, 2) : null;
     const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
     const zHi = Math.max(to, plug ? plug.to : to) + (name === 'pelvis' ? 4 : 2);
     const [py] = WOODPECKER_SECTIONS(pivot);
@@ -618,7 +622,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [evenLo(-11), evenLo(4), zLo],
       [11, 40, zHi],
       ({ loft, rod, point }) => {
-        plug?.draw(loft, PAL.underCore);
+        if (plug) {
+          const recessedProfile = (z) => {
+            const [cy, rx, ry] = WOODPECKER_SECTIONS(z);
+            return [cy, Math.max(1.0, rx - 1.2), Math.max(1.0, ry - 1.2)];
+          };
+          loft(recessedProfile, plug.from, plug.to, (_x, _y, _z, v) =>
+            v < -0.05 ? PAL.whiteSnow : PAL.underCore
+          );
+        }
         if (parent !== 'root') {
           const [cy, w, h] = WOODPECKER_SECTIONS(pivot);
           const hubR = Math.max(1.8, Math.min(w, h) - 0.7);
@@ -667,14 +679,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 2. HEAD & SLEEK STRAIGHT CHISEL DRUMMING BEAK (no protruding maroon throat or teeth)
   // --------------------------------------------------------------------------
-  const headPlug = loftSocketPlug(WOODPECKER_SECTIONS, 15, -1, 0.36, 2);
+  const headPlug = loftSocketPlug(WOODPECKER_SECTIONS, 14, -1, 0.55, 2);
   partEye('head',
     'neck_0',
     [0, 35, 15],
     [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
     [8, 42, 35], ({ point, loft }, setMat, clearMat) => {
-      headPlug.draw(loft, PAL.blackJet);
-      // Clean rounded pied woodpecker head (z = 13..22)
+      // Recessed socket plug strictly inside neck_0 with matching white ventral / black dorsal plumage
+      loft(
+        (z) => {
+          const [cy, rx, ry] = WOODPECKER_SECTIONS(z);
+          return [cy, Math.max(1.0, rx - 1.2), Math.max(1.0, ry - 1.2)];
+        },
+        headPlug.from,
+        headPlug.to,
+        (_x, _y, _z, v) => (v < -0.05 ? PAL.whiteSnow : PAL.blackJet)
+      );
+      // Clean rounded pied woodpecker head (z = 13..22) owning cheek/face cleanly ahead of neck_0 (to=12)
       fillEllipsoid(point, 0, 35.8, 17.5, 5.1, 4.9, 5.2, (x, y, z) =>
         shadeWoodpeckerHead(x, y, Math.min(z, 21))
       );
@@ -714,24 +735,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
       }
 
-      // Option B recessed dark woodpecker eyes seated 1v inside skull contour with flush pied plumage rim (no goggle box)
+      // Aligned single lodStep:2 bin (y=36..37 -> iy=8..9, z=18..19 -> iz=8..9) with symmetric bright amber iris
+      // and untouched outer cheek contour (y=38..39, z=20..21) so both cheeks mirror cleanly in +Z.
       for (const s of [-1, 1]) {
-        for (let y = 36; y <= 39; y++) {
-          for (let z = 18; z <= 21; z++) {
-            const isCore = y >= 37 && y <= 38 && z >= 19 && z <= 20;
+        for (let y = 36; y <= 37; y++) {
+          for (let z = 18; z <= 19; z++) {
+            setMat(s * 5, y, z, PAL.blackJet, 'eyelid_skin');
+            setMat(s * 4, y, z, 0xf0c452, 'eye_cornea');
+            setMat(s * 3, y, z, 0xf0c452, 'eye_cornea');
+            setMat(s * 2, y, z, 0x161414, 1);
+          }
+        }
+        // Clear outer cover strictly over the 2x2 eye bin only
+        for (let y = 36; y <= 37; y++) {
+          for (let z = 18; z <= 19; z++) {
             clearMat(s * 5, y, z);
-            if (isCore) {
-              clearMat(s * 4, y, z);
-              const col = (y === 38 && z === 19) ? PAL.eyeGlint : PAL.eyeDark;
-              setMat(s * 3, y, z, col, 'eye_cornea');
-              setMat(s * 2, y, z, 0x161414, 1);
-            } else if ((y === 39 || y === 36) && z >= 19 && z <= 20) {
-              const lidCol = y === 39 ? PAL.blackJet : PAL.whiteSnow;
-              setMat(s * 4, y, z, lidCol, 'eyelid_skin');
-              setMat(s * 3, y, z, lidCol, 'eyelid_skin');
-            } else if ((z === 18 || z === 21) && y >= 37 && y <= 38) {
-              setMat(s * 4, y, z, shadeWoodpeckerHead(s * 4, y, z), 1);
-            }
           }
         }
       }
@@ -836,7 +854,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const xPad = (a, b) => (s < 0 ? [evenLo(-b), -a] : [evenLo(a), b]);
 
-    const [sx0, sx1] = xPad(4, 11);
+    const [sx0, sx1] = xPad(5, 11);
     part(`wing_${side}_shoulder`, 'torso', [s * 7, 23, 3], [sx0, 18, -3], [sx1, 29, 8], ({ point }) => {
       for (let z = -2; z <= 6; z++) {
         const t = (6 - z) / 8;
@@ -845,16 +863,16 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const yTop = Math.round(cy + 4.4 - t * 0.4);
         for (let y = yBot; y <= yTop; y++) {
           const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
-          const xOut = Math.round(rx + 0.5 + bulge);
+          const xOut = Math.round(rx + 1.0 + bulge);
           const isPatch = z >= -1 && z <= 3 && y >= yBot + 2 && y <= yTop - 1;
-          for (let d = 0; d <= 2; d++) {
+          for (let d = 0; d <= 1; d++) {
             point(s * (xOut - d), y, z, isPatch && d === 0 ? PAL.whiteSnow : PAL.blackJet);
           }
         }
       }
     });
 
-    const [ix0, ix1] = xPad(4, 11);
+    const [ix0, ix1] = xPad(5, 11);
     part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 7, 21, -1], [ix0, 15, -9], [ix1, 27, 1], ({ point }) => {
       for (let z = -8; z <= 0; z++) {
         const t = (0 - z) / 8;
@@ -863,26 +881,26 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const yTop = Math.round(cy + 4.0 - t * 0.8);
         for (let y = yBot; y <= yTop; y++) {
           const bulge = Math.max(0, 1.3 - Math.abs(y - (yBot + yTop) * 0.5) * 0.28);
-          const xOut = Math.round(rx + 0.6 + bulge);
+          const xOut = Math.round(rx + 1.1 + bulge);
           const isBar = (Math.abs(z) % 3 === 1) && y >= yBot + 1 && y <= yTop - 1;
-          for (let d = 0; d <= 2; d++) {
+          for (let d = 0; d <= 1; d++) {
             point(s * (xOut - d), y, z, isBar && d === 0 ? PAL.whiteSnow : PAL.blackJet);
           }
         }
       }
     });
 
-    const [wx0, wx1] = xPad(3, 10);
+    const [wx0, wx1] = xPad(4, 10);
     part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 6, 17, -7], [wx0, 11, -15], [wx1, 22, -5], ({ point }) => {
       for (let z = -14; z <= -6; z++) {
         const t = (-6 - z) / 8;
         const [cy, rx] = WOODPECKER_SECTIONS(z);
         const yBot = Math.round(cy - 1.8 + t * 0.6);
         const yTop = Math.round(cy + 3.2 - t * 1.2);
-        const xOut = Math.round(rx + 0.8 - t * 0.4);
+        const xOut = Math.round(rx + 1.2 - t * 0.4);
         for (let y = yBot; y <= yTop; y++) {
           const isBar = (Math.abs(z) % 3 === 0) && y === Math.round((yBot + yTop) * 0.5);
-          for (let d = 0; d <= 2; d++) {
+          for (let d = 0; d <= 1; d++) {
             point(s * (xOut - d), y, z, isBar && d === 0 ? PAL.whiteSnow : PAL.blackSlate);
           }
         }

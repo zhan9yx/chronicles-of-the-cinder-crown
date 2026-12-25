@@ -12,6 +12,7 @@ import {
   sculptOptionBLateralEyes,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
@@ -146,14 +147,38 @@ export const MOTION_FIT = Object.freeze({
   preset: 'ungulate',
   bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.14, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.14, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.14, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.14, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
     Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
+});
+
+const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.16, 0.16], rz: [-1.58, 1.58] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.48], ry: [-0.34, 0.34], rz: [-0.14, 0.14] }),
+  head: jointLimits('head', false, { rx: [-0.26, 0.42], ry: [-0.36, 0.36], rz: [-0.14, 0.14] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.48], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  tusk_L: jointLimits('tusk_L', false, { rx: [0, 0], ry: [0, 0], rz: [0, 0] }),
+  tusk_R: jointLimits('tusk_R', false, { rx: [0, 0], ry: [0, 0], rz: [0, 0] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.20, 0.20], ry: [-0.15, 0.15], rz: [-0.20, 0.20] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.20, 0.20], ry: [-0.15, 0.15], rz: [-0.20, 0.20] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.55, 0.55], ry: [-0.40, 0.40], rz: [-0.22, 0.22] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
 });
 
 const PAL = Object.freeze({
@@ -217,6 +242,7 @@ function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
   const rigH = rig(assetId, VOXEL_SIZE, 'quadruped', ctx, {
     lodStep: 2,
     oral: mouth.meta,
+    limits: JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -225,13 +251,14 @@ function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, 12], ({ loft }) => {
+  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, 12], ({ loft, plug }) => {
+    plug(TORSO, -2, 1, 0.35, PAL.obsDeep, 2);
     loft(TORSO, -42, -2, shadeObsidian, { relief: coatRel, maxReliefPad: 1.8, capStart: true, capEnd: true });
   });
 
   part('torso', 'pelvis', [0, 49, -2], [-28, 26, -14], [28, 86, 40], ({ loft, plug, sweep }) => {
-    plug(TORSO, -2, -1, 0.35, PAL.obsDeep, 2);
-    loft(TORSO, -2, 36, shadeObsidian, { relief: coatRel, maxReliefPad: 2.0 });
+    plug(TORSO, -2, -1, 0.38, PAL.obsDeep, 3);
+    loft(TORSO, -2, 36, shadeObsidian, { relief: coatRel, maxReliefPad: 2.0, capStart: true, capEnd: true });
     // Glowing obsidian-shard dorsal ridge
     for (const sp of [
       { z: 30, y0: 71, y1: 84, r: 3.6 },
@@ -367,10 +394,10 @@ function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 13, footZ + 10], ({ hoof }) => {
       hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.2,
-        hoofRadiusX: 4.9, hoofLenBack: 4.7, hoofLenFront: 5.3, hoofHeight: 5,
+        cx: x, cz: footZ, fetlockY: 11, pasternR: front ? 4.4 : 4.8,
+        hoofRadiusX: front ? 5.8 : 6.4, hoofLenBack: front ? 5.3 : 5.7, hoofLenFront: front ? 5.8 : 6.2, hoofHeight: 5,
         pasternFwd: 0.7, cloven: true, dewclaws: true,
         horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {

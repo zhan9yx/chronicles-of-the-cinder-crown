@@ -217,7 +217,6 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'graze',
   'backstep',
   'takeoff',
   'fly_flap',
@@ -312,8 +311,11 @@ function shadeSnowyOwlPlumage(x, y, z, v, u) {
     if (dist > 6.2 && dist < 7.6) return DISC_RING(x, y, z);
     return PLUME_SNOW(x, y, z);
   }
-  // Snow-white fluffy breast with sparse subtle dark barring on lower flanks
+  // Snow-white fluffy breast & upper-chest throat collar (zero dark barring on front chest/neck corners)
   if (z >= 4 && y >= 20 && y <= 38 && Math.abs(x) <= 5) {
+    return PLUME_SNOW(x, y, z);
+  }
+  if (z >= 6 && y >= 30 && y <= 40 && Math.abs(x) <= 7) {
     return PLUME_SNOW(x, y, z);
   }
   // Signature snowy owl dark brown-charcoal horizontal barring across mantle, crown & flanks
@@ -455,11 +457,12 @@ const OWL_JOINT_LIMITS = Object.freeze({
 });
 
 export function build(ctx = {}) {
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 7, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 7, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 11, 1, 0.2, 4);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 11, -1, 0.2, 4);
-  const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -12, 1, 0.2, 2);
+  // Recessed interior socket lofts (2.2 voxels inset) prevent coplanar z-fighting on chest/neck seams
+  const recessedBody = (inset = 2.2) => (z) => {
+    const [cy, rx, ry] = BODY_PROFILE(z);
+    return [cy, Math.max(1, rx - inset), Math.max(1, ry - inset)];
+  };
+  const bodyInset = recessedBody(2.2);
 
   const OWL_ORAL = Object.freeze({ back: 15, tip: 22, palate: 0x7c3f44, tongue: 0x9e4c52, throat: 0x2a1418 });
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
@@ -480,7 +483,7 @@ export function build(ctx = {}) {
       const isWalk = clip === 'walk' || clip === 'run';
 
       if (n.name === 'head') {
-        if (clip === 'idle' || clip === 'graze') {
+        if (clip === 'idle') {
           n.rotation.y += 0.58 * Math.sin(t * 0.9);
           n.rotation.z += 0.1 * Math.sin(t * 1.3);
         } else if (isWalk) {
@@ -492,8 +495,6 @@ export function build(ctx = {}) {
       } else if (n.name === 'neck') {
         if (isAir) {
           n.rotation.x += 0.36;
-        } else if (clip === 'graze') {
-          n.rotation.x += 0.42;
         } else if (isWalk) {
           n.rotation.x += 0.14 * Math.sin(t * 14.0);
         } else if (isStrike) {
@@ -512,23 +513,23 @@ export function build(ctx = {}) {
 
   // 1. Torso: Plump Upright Arctic Owl Thorax & Thick Snow-White Breast
   add('torso', 'root', [0, 26, -1], [-12, 13, -17], [12, 41, 13], ({ loft }) => {
-    loft(BODY_PROFILE, -14, 7, shadeSnowyOwlPlumage);
-    torsoToNeckPlug.draw(loft, PLUME_SNOW);
+    loft(BODY_PROFILE, -14, 6, shadeSnowyOwlPlumage);
+    loft(bodyInset, 7, 9, PLUME_SNOW);
   });
 
   // 2. Neck: Thick Plush Snow-White Owl Collar Ruff
   add('neck', 'torso', [0, 35, 7], [-9, 31, 1], [9, 47, 17], ({ rod, loft }) => {
-    loft(BODY_PROFILE, 7, 11, shadeSnowyOwlPlumage);
-    neckToTorsoPlug.draw(loft, PLUME_SNOW);
-    neckToHeadPlug.draw(loft, PLUME_SNOW);
-    rod([[0, 39, 9, 5.2], [0, 43, 11, 5.0]], PLUME_SNOW);
+    loft(BODY_PROFILE, 7, 10, shadeSnowyOwlPlumage);
+    loft(bodyInset, 5, 6, PLUME_SNOW);
+    loft(bodyInset, 11, 14, PLUME_SNOW);
+    rod([[0, 39, 9, 4.6], [0, 43, 11, 4.4]], PLUME_SNOW);
   });
 
   // 3. Head: Broad Rounded Facial Disc, Golden Eyes, Brow Feathers & Clean Hooked Black Beak
   add('head', 'neck', [0, 43, 11], [-10, 35, 4], [10, 54, 24], ({ point, rod, loft }) => {
     loft(BODY_PROFILE, 11, 18, shadeSnowyOwlPlumage);
-    headToNeckPlug.draw(loft, PLUME_SNOW);
-    rod([[0, 43, 11, 5.2], [0, 39, 9, 4.8]], PLUME_SNOW);
+    loft(bodyInset, 8, 10, PLUME_SNOW);
+    rod([[0, 43, 11, 4.6], [0, 39, 9, 4.2]], PLUME_SNOW);
 
     // Sculpt broad rounded facial disc rim and fluffy white cheek ruffs
     for (const sx of [-1, 1]) {
@@ -619,7 +620,7 @@ export function build(ctx = {}) {
 
   // 5. Tail: Broad Layered White Owl Tail with Crisp Dark Brown Barring
   add('tail', 'torso', [0, 19, -14], [-8, 10, -27], [8, 23, -10], ({ point, loft }) => {
-    tailToTorsoPlug.draw(loft, PLUME_DOWN);
+    loft(bodyInset, -12, -10, PLUME_DOWN);
     for (const [ox, oy, oz, r0, r1] of [
       [0, 14, -25, 3.0, 1.8],
       [-3, 14, -24, 2.6, 1.6],
@@ -649,15 +650,15 @@ export function build(ctx = {}) {
 
     const [sx0, sx1] = xPad(7, 14);
     add(`wing_${sideName}_shoulder`, 'torso', [sx * 10, 30, 3], [sx0, 21, -4], [sx1, 38, 8], ({ point }) => {
-      for (let z = -3; z <= 6; z += 1) {
-        const t = (6 - z) / 9;
+      for (let z = -3; z <= 5; z += 1) {
+        const t = (5 - z) / 8;
         const [cy, rx] = BODY_PROFILE(z);
         const yBot = Math.round(cy - 3.6 - t * 1.4);
         const yTop = Math.round(cy + 6.4 - t * 0.4);
         for (let y = yBot; y <= yTop; y += 1) {
           const bulge = Math.max(0, 1.8 - Math.abs(y - (yBot + yTop) * 0.5) * 0.24);
-          const xOut = Math.round(rx + 0.4 + bulge);
-          for (let d = 0; d <= 2; d += 1) {
+          const xOut = Math.round(rx + 1.4 + bulge);
+          for (let d = 0; d <= 1; d += 1) {
             point(sx * (xOut - d), y, z, shadeOwlWing(sx * (xOut - d), y, z, d === 0));
           }
         }

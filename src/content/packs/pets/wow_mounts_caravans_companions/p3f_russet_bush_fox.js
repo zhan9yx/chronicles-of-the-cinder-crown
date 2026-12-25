@@ -207,7 +207,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_pounce',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -286,6 +285,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -530,34 +530,29 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
       return { color: russet, mat: 'fur' };
     }, { capStart: true, capEnd: 'dome' });
     const builtSockets = [];
+    // Aligned to lodStep: 2 bins ([-4,-3] -> -2, [2,3] -> 1) with clear +Z sightline and luminous amber iris
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 4;
+      const x0 = s < 0 ? -4 : 2;
+      const x1 = s < 0 ? -3 : 3;
+      const ex = (x0 + x1) * 0.5;
       const ey = 42;
       const ez = 34;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          clear(ex + dx, ey + dy, ez + 2);
-          clear(ex + dx, ey + dy, ez + 1);
-          clear(ex + dx, ey + dy, ez);
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 42; y <= 43; y++) {
+          for (let z = 34; z <= 40; z++) clear(x, y, z);
+          point(x, y, ez, 0xf59e0b, 'eye_cornea');
+          point(x, y, ez - 1, 0xfef08a, 'eye_cornea');
         }
+        point(x, 44, ez, 0x1d1716, 'eyelid_skin');
+        point(x, 41, ez, 0x1d1716, 'eyelid_skin');
       }
-      for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, 0x1d1716, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, 0x1d1716, 'eyelid_skin');
-      }
-      point(ex + s, ey, ez, 0x1d1716, 'eyelid_skin');
-      point(ex - s, ey, ez, 0xf59e0b, 'eye_cornea');
-      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xfef08a, 'eye_cornea');
-      point(ex, ey - 1, ez, 0xf59e0b, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
-        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        center: [+(ex * vs).toFixed(4), +((ey + 0.5 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+(x0 * vs).toFixed(4), +((41 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+(x1 * vs).toFixed(4), +((44 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
         voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#1d1716', nocturnal: true,
       });
@@ -716,7 +711,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 52,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'soft_fur', 'metallic_forged']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

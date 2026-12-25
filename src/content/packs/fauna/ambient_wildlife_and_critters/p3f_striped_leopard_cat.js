@@ -176,7 +176,6 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'roar',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -265,7 +264,7 @@ function makePalette() {
     stripeDark: paint('fur', 0x261a12),
     creamBelly: paint('fur', 0xf0e4cc),
     earBackWhite: paint('fur', 0xede5d4),
-    eyeAmberGreen: paint('glaze', 0x9bd63c),
+    eyeAmberGreen: paint('glaze', 0xf5c032),
     noseBrick: paint('glaze', 0xb8665e),
     pawPad: paint('ashlar', 0x2b201c),
     clawIvory: paint('ashlar', 0xeae4d8),
@@ -318,27 +317,27 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', 'x', { x: [-0.32, 0.36], y: [-0.32, 0.32], z: [-0.20, 0.20] }),
-    torso: jointLimits('torso', 'x', { x: [-0.32, 0.36], y: [-0.36, 0.36], z: [-0.22, 0.22] }),
-    neck: jointLimits('neck', 'x', { x: [-0.50, 0.95], y: [-0.58, 0.58], z: [-0.28, 0.28] }),
-    head: jointLimits('head', 'x', { x: [-0.45, 0.72], y: [-0.58, 0.58], z: [-0.28, 0.28] }),
-    jaw: jointLimits('jaw', 'x', { x: [-0.06, 0.55], y: [-0.10, 0.10], z: [-0.06, 0.06] }),
-    tail_0: jointLimits('tail_0', 'x', { x: [-0.65, 0.75], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
-    tail_1: jointLimits('tail_1', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
-    tail_2: jointLimits('tail_2', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
-    tail_3: jointLimits('tail_3', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
-    leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.25, 1.20], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_FL_paw: jointLimits('leg_FL_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
-    leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.25, 1.20], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_FR_paw: jointLimits('leg_FR_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
-    leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-1.05, 0.40], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_BL_paw: jointLimits('leg_BL_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
-    leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-1.05, 0.40], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_BR_paw: jointLimits('leg_BR_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    pelvis: jointLimits('pelvis', 'x', { x: [-0.24, 0.26], y: [-0.26, 0.26], z: [-0.14, 0.14] }),
+    torso: jointLimits('torso', 'x', { x: [-0.24, 0.26], y: [-0.28, 0.28], z: [-0.16, 0.16] }),
+    neck: jointLimits('neck', 'x', { x: [-0.42, 0.72], y: [-0.48, 0.48], z: [-0.22, 0.22] }),
+    head: jointLimits('head', 'x', { x: [-0.38, 0.56], y: [-0.48, 0.48], z: [-0.22, 0.22] }),
+    jaw: jointLimits('jaw', 'x', { x: [-0.06, 0.48], y: [-0.08, 0.08], z: [-0.05, 0.05] }),
+    tail_0: jointLimits('tail_0', 'x', { x: [-0.52, 0.58], y: [-0.56, 0.56], z: [-0.28, 0.28] }),
+    tail_1: jointLimits('tail_1', 'x', { x: [-0.52, 0.52], y: [-0.56, 0.56], z: [-0.28, 0.28] }),
+    tail_2: jointLimits('tail_2', 'x', { x: [-0.52, 0.52], y: [-0.56, 0.56], z: [-0.28, 0.28] }),
+    tail_3: jointLimits('tail_3', 'x', { x: [-0.52, 0.52], y: [-0.56, 0.56], z: [-0.28, 0.28] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.62, 0.62], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.18, 0.85], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
+    leg_FL_paw: jointLimits('leg_FL_paw', 'x', { x: [-0.42, 0.42], y: [-0.10, 0.10], z: [-0.10, 0.10] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.62, 0.62], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.18, 0.85], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
+    leg_FR_paw: jointLimits('leg_FR_paw', 'x', { x: [-0.42, 0.42], y: [-0.10, 0.10], z: [-0.10, 0.10] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.62, 0.62], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-0.78, 0.28], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
+    leg_BL_paw: jointLimits('leg_BL_paw', 'x', { x: [-0.42, 0.42], y: [-0.10, 0.10], z: [-0.10, 0.10] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.62, 0.62], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-0.78, 0.28], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
+    leg_BR_paw: jointLimits('leg_BR_paw', 'x', { x: [-0.42, 0.42], y: [-0.10, 0.10], z: [-0.10, 0.10] }),
   };
 }
 
@@ -527,24 +526,20 @@ function _w7b_orig_buildVisual(ctx = {}) {
     headPlug.draw(loft, pal.coatTawny);
     mouth.dentition(ops, true);
     for (const side of [-1, 1]) {
-      // Rounded wildcat ears with dark outer back & signature white ocelli spot
+      // Rounded wildcat ears with dark outer back & symmetric inner cream tufts + white ocelli
       rod([[side * 3.8, 36.5, 31, 1.8], [side * 4.6, 41.0, 31, 1.1]], pal.stripeDark);
-      box(point, side * 4, 38, 30, side * 5, 39, 30, pal.earBackWhite);
-      box(point, side * 4, 37, 32, side * 4, 39, 32, pal.creamBelly);
-      // Option B recessed nocturnal yellow-green cat eyes strictly inside skull contour (zero protruding goggles)
+      box(point, side * 3, 38, 30, side * 5, 39, 30, pal.earBackWhite);
+      box(point, side * 3, 37, 32, side * 4, 39, 32, pal.creamBelly);
+      // Crisp bright amber-gold nocturnal cat eyes visible in +Z, FRONT 3/4, and SIDE (+X)
       for (let z = 34; z <= 37; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let y = 31; y <= 35; y++) {
+        for (let y = 31; y <= 34; y++) {
           for (let ax = 2; ax <= 5; ax++) {
             const x = side * ax;
-            const ell = (x / rx) ** 2 + ((y - cy) / ry) ** 2;
-            if (ell > 1.0) continue;
-            const isCore = ax >= 3 && ax <= 4 && y >= 32 && y <= 33 && z >= 35 && z <= 36;
-            if (isCore) {
-              const col = (ax === 3 && z === 36) ? pal.stripeDark(x, y, z) : pal.eyeAmberGreen(x, y, z);
-              eyeBox(x, y, z, x, y, z, col, 'eye_cornea');
-            } else if (ax >= 2 && ax <= 5 && y >= 31 && y <= 34 && z >= 34 && z <= 37) {
-              eyeBox(x, y, z, x, y, z, pal.stripeDark(x, y, z), 'eyelid_skin');
+            const isEye = ax >= 3 && ax <= 4 && y >= 32 && y <= 33 && z >= 35 && z <= 37;
+            if (isEye) {
+              eyeBox(x, y, z, x, y, z, pal.eyeAmberGreen, 'eye_cornea');
+            } else if (y === 34 && ax >= 3 && ax <= 4 && z >= 35 && z <= 36) {
+              eyeBox(x, y, z, x, y, z, pal.stripeDark, 'eyelid_skin');
             }
           }
         }
@@ -552,8 +547,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       // Fine ivory upper fangs
       rod([[side * 2.0, 29.5, 38.5, 0.7], [side * 2.0, 27.5, 38.8, 0.5]], pal.clawIvory);
     }
-    // Brick-pink wildcat nose tip
-    box(point, -1, 30, 40, 1, 31, 41, pal.noseBrick);
+    // Centered brick-pink wildcat nose tip (even span aligns symmetrically under lodStep: 2)
+    box(point, -2, 30, 40, 1, 31, 41, pal.noseBrick);
   });
 
   // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)

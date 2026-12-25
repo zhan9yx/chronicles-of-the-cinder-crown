@@ -192,7 +192,6 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'roar',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -310,6 +309,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'canid',
+    bendSign: { FL: 1, FR: 1, BL: -1, BR: -1 },
     contacts: [
       { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -344,13 +344,7 @@ function applySheepdogMotion(n, t, clip) {
     }
   }
 
-  // Graze brings muzzle low toward ground to sniff or eat from oat-broth bowl
-  if (a === 'graze') {
-    const lap = Math.sin(t * 4.2);
-    if (n.neck) n.neck.rotation.x += 0.66 + 0.08 * Math.sin(t * 1.2);
-    if (n.head) n.head.rotation.x += 0.32 - 0.05 * Math.sin(t * 1.2);
-    if (n.jaw) n.jaw.rotation.x += 0.12 + 0.10 * Math.abs(lap);
-  } else if (a === 'prowl') {
+  if (a === 'prowl') {
     // Classic border-collie herding crouch
     if (n.neck) n.neck.rotation.x += 0.28;
     if (n.head) n.head.rotation.x -= 0.16;
@@ -488,7 +482,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const c = mouth.upper(x, y, z, ny, nx, depth);
         if (c == null) return null;
         if ((Math.abs(x) >= 3 || z >= 40) && (c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex)) {
-          return dogHeadSkin(x, y, z);
+          return dogHeadSkin(x, y, z, ny, nx);
         }
         return c;
       });

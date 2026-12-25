@@ -37,7 +37,7 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "dragon",
+  clade: "humanoid",
   archetype: "heavy_biped",
   intelligenceTier: "High",
   dignityTier: "WildPredator",
@@ -72,18 +72,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.114,
+        -0.1235,
         0.076,
         0.133
       ],
       "max": [
-        -0.095,
+        -0.1045,
         0.114,
         0.171
       ]
     },
     "center": [
-      -0.1045,
+      -0.114,
       0.095,
       0.152
     ],
@@ -111,18 +111,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.114,
+        0.1045,
         0.076,
         0.133
       ],
       "max": [
-        0.133,
+        0.1235,
         0.114,
         0.171
       ]
     },
     "center": [
-      0.1235,
+      0.114,
       0.095,
       0.152
     ],
@@ -250,6 +250,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -367,25 +368,26 @@ export const VARIANT_MATRIX = Object.freeze({
 });
 
 const DRAGONKIN_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-  neck_0: jointLimits('neck', false, { rx: [-0.40, 0.46], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
+  pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  neck_0: jointLimits('neck', false, { rx: [-0.40, 0.46], ry: [-0.40, 0.40], rz: [-0.20, 0.20] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
-  tail_0: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  tail_1: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.50, 0.50], rz: [-0.22, 0.22] }),
-  tail_2: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.54, 0.54], rz: [-0.22, 0.22] }),
-  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.30, 0.24] }),
-  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.24, 0.30] }),
-  arm_L_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_R_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_L_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_R_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  tail_0: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
+  tail_1: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.46, 0.46], rz: [-0.20, 0.20] }),
+  tail_2: jointLimits('tail', false, { rx: [-0.30, 0.34], ry: [-0.50, 0.50], rz: [-0.20, 0.20] }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.28, 0.28], rz: [-0.26, 0.20] }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.68, 0.68], ry: [-0.28, 0.28], rz: [-0.20, 0.26] }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.14, 0.14], rz: [-0.12, 0.12] }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.14, 0.14], rz: [-0.12, 0.12] }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
+export const JOINT_LIMITS = DRAGONKIN_JOINT_LIMITS;
 
 // Paint shaders (ALWAYS evaluated via fn(x, y, z) before passing to voxel draws)
 const scaleRusset = paint('scale', 0x62261e);
@@ -656,24 +658,33 @@ export function buildDragonkinBaseRig(id = ASSET_ID, ctx = {}) {
     // Glowing amber-gold vertical-slit reptilian eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
     for (const s of [-1, 1]) {
       const ex = s * 6;
-      // Orbital rim / eyelid skin surrounding eye socket
-      for (const ez of [8, 9, 10, 11]) {
+      // Orbital rim / eyelid skin above, below, and behind eye socket (no z=11 front wall blocking +Z)
+      for (const ez of [8, 9, 10, 11, 12]) {
         draw.point(ex, 92, ez, scaleObsidian(ex, 92, ez), 'eyelid_skin');
         draw.point(ex, 89, ez, scaleShadow(ex, 89, ez), 'eyelid_skin');
       }
       for (const ey of [90, 91]) {
         draw.point(ex, ey, 8, scaleObsidian(ex, ey, 8), 'eyelid_skin');
-        draw.point(ex, ey, 11, scaleObsidian(ex, ey, 11), 'eyelid_skin');
       }
-      // Cornea + vertical slit pupil
+      // Lateral cornea + vertical slit pupil (SIDE +X and FRONT 3/4)
       draw.point(ex, 90, 9, PAL.eyeAmber, 'eye_cornea');
       draw.point(ex, 90, 10, PAL.pupilDark, 'eye_cornea');
       draw.point(ex, 91, 9, PAL.eyeBright, 'eye_cornea');
       draw.point(ex, 91, 10, PAL.eyeGlint, 'eye_cornea');
-      // Heavy brow ridge scale over eye
-      fillBox(draw, ex - s, 93, 7, ex + s, 94, 11, scaleObsidian);
+      // Heavy brow ridge scale over eye (recessed behind z=11 so it does not overhang +Z eye plane)
+      fillBox(draw, ex - s, 93, 7, ex + s, 94, 10, scaleObsidian);
       // Flared dragon nostrils near snout tip
       draw.point(s * 2, 84, 21, PAL.obsidianRidge);
+    }
+    // Mirror-symmetric front-facing (+Z) amber eye read flush at z=11..12 (unoccluded in lodStep:2)
+    for (const [x0, x1] of [[-7, -5], [5, 7]]) {
+      for (let x = x0; x <= x1; x++) {
+        for (let z = 11; z <= 12; z++) {
+          draw.point(x, 90, z, PAL.eyeAmber, 'eye_cornea');
+          draw.point(x, 91, z, PAL.eyeBright, 'eye_cornea');
+          draw.point(x, 92, z, scaleObsidian(x, 92, z), 'eyelid_skin');
+        }
+      }
     }
 
     // Nasal hornlet crest on snout bridge
@@ -1012,7 +1023,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 48000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
@@ -1036,6 +1047,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  jointLimits: JOINT_LIMITS,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
   intelligenceTier: 'High',

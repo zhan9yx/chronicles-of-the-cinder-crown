@@ -240,7 +240,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -630,20 +629,16 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
           n.rotation.x -= 0.52;
         }
       } else if (clip === 'attack' || clip === 'attack_charge') {
-        if (n.name === 'arm_R_upper') n.rotation.x -= 1.05 * Math.sin(t * 4.5);
-        if (n.name === 'arm_R_lower') n.rotation.x -= 0.44;
+        if (n.name === 'arm_R_upper') n.rotation.x -= 0.55 * Math.sin(t * 3.0);
+        if (n.name === 'arm_R_lower') n.rotation.x -= 0.28;
         if (n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.32;
-          n.rotation.z -= 0.22;
-        }
-      } else if (clip === 'graze') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.36 + 0.12 * Math.sin(t * 3.5 + n.side);
+          n.rotation.x -= 0.24;
+          n.rotation.z -= 0.16;
         }
       } else if (clip === 'backstep') {
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
-          n.rotation.x -= 0.38;
-          n.rotation.z += n.side * 0.24;
+          n.rotation.x -= 0.26;
+          n.rotation.z += n.side * 0.18;
         }
       }
     },
@@ -882,13 +877,15 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
         ],
         orcCallusTone
       );
-      // Option B recessed orc eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
-      clear(s * 3, 91, 14, s * 7, 94, 17);
-      box(s * 3, 91, 12, s * 7, 94, 12, 0x141012);
-      box(s * 4, 92, 13, s * 6, 93, 14, EYE_GLOW_HEX, 'eye_cornea');
-      box(s * 5, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
-      box(s * 3, 94, 13, s * 7, 95, 15, orcCallusTone, 'eyelid_skin');
-      box(s * 3, 91, 13, s * 7, 91, 15, orcCallusTone, 'eyelid_skin');
+      // Mirror-symmetric recessed orc eye sockets at the proven visible orbital coordinates:
+      // full 3x2x2 glowing amber eye_cornea blocks (zero competing black pupil voxel under lodStep: 2).
+      const ex0 = s < 0 ? -6 : 4;
+      const ex1 = s < 0 ? -4 : 6;
+      clear(s < 0 ? -7 : 3, 91, 13, s < 0 ? -3 : 7, 94, 17);
+      box(s < 0 ? -7 : 3, 91, 12, s < 0 ? -3 : 7, 94, 12, 0x141012);
+      box(ex0, 92, 13, ex1, 93, 15, EYE_GLOW_HEX, 'eye_cornea');
+      box(s < 0 ? -7 : 3, 94, 13, s < 0 ? -3 : 7, 95, 15, orcCallusTone, 'eyelid_skin');
+      box(s < 0 ? -7 : 3, 91, 13, s < 0 ? -3 : 7, 91, 15, orcCallusTone, 'eyelid_skin');
     }
 
     // Coarse braided orc warrior scalp lock / bristle crest

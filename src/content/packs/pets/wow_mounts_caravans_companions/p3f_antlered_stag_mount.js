@@ -291,6 +291,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -325,7 +326,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -13 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 18 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -340,12 +341,28 @@ export const motionFit = Object.freeze({
 });
 
 const STAG_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.22, 0.20], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 0.24 }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58], bend: 0.24 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.42], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
   neck_1: jointLimits('neck_1', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
-  head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.42], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
+  antler_L: jointLimits('antler_L', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  antler_R: jointLimits('antler_R', false, { rx: [-0.12, 0.12], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
+  leg_FL_upper: jointLimits('shoulder', false, { rx: [-0.72, 0.78], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('shoulder', false, { rx: [-0.72, 0.78], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('hip', false, { rx: [-0.76, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('hip', false, { rx: [-0.76, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('elbow', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('elbow', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('knee', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('knee', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('ankle', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FR: jointLimits('ankle', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BL: jointLimits('ankle', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BR: jointLimits('ankle', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
 });
 
 const PALETTE = Object.freeze({
@@ -703,6 +720,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const vs = VOXEL_SIZE;
   const model = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
+    limits: STAG_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? motionFit,
     motionProfile: { ...motionProfile, attackStyle: 'hoof_kick' },
     availableActions,

@@ -52,6 +52,7 @@ function __w13aLoft(point, profile, start, end, shade) {
   });
 }
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -300,6 +301,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -529,6 +531,19 @@ function _w7b_orig_build(ctx = {}) {
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 32, 1, 0.2, 2);
   const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 32, -1, 0.2, 2);
 
+  const JOINT_LIMITS = Object.freeze({
+    pelvis: jointLimits('pelvis', false, { rx: [-0.22, 0.24], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.24, 0.26], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+    neck: jointLimits('neck', false, { rx: [-0.42, 0.45], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+    head: jointLimits('head', false, { rx: [-0.38, 0.36], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.65], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.22], rz: [-0.18, 0.24] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.22, 0.18], rz: [-0.24, 0.18] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.48, 0.45], ry: [-0.52, 0.52], rz: [-0.35, 0.35] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.45, 0.45], ry: [-0.56, 0.56], rz: [-0.35, 0.35] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.45, 0.45], ry: [-0.58, 0.58], rz: [-0.35, 0.35] }),
+  });
+
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -669,24 +684,21 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     addGlacierIceCrystal(point, 0, 44, 37, 0, 4, -3, 1.4);
 
     for (const sx of [-1, 1]) {
-      // Option B micro-recessed glacier eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
-      for (let z = 39; z <= 44; z += 1) {
-        point(sx * 6, 40, z, FUR_ROSETTE(sx * 6, 40, z), 'eyelid_skin');
-        point(sx * 7, 40, z, FUR_ROSETTE(sx * 7, 40, z), 'eyelid_skin');
-        point(sx * 6, 41, z, FUR_ROSETTE(sx * 6, 41, z), 1);
+      // Option B glacier eyes aligned to lodStep: 2 bins ([-6,-5] -> 4, [4,5] -> 9 with loX=-14)
+      // Pull dark brow back to z=39..42 and clear forward sightline z=41..47 so both eyes glow cyan in +Z, 3/4, +X
+      const x0 = sx < 0 ? -6 : 4;
+      const x1 = sx < 0 ? -5 : 5;
+      for (let z = 39; z <= 42; z += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          point(x, 40, z, FUR_ROSETTE(x, 40, z), 'eyelid_skin');
+        }
       }
-      // Wave-18C Option B front-contrast polish: dark socket border + luminous glacier iris + specular catchlight
-      for (const dz of [40, 43]) {
-        for (const dy of [37, 38, 39, 40]) point(sx * 5, dy, dz, 0x0c0e14);
-      }
-      for (const dz of [41, 42]) {
-        for (const dy of [38, 39]) {
-          clear(sx * 7, dy, dz);
-          point(sx * 5, dy, dz, 0x0c0e14, 1);
-          const isPupil = (dz === 42 && dy === 39);
-          const isCatchlight = (dz === 41 && dy === 39);
-          const col = isPupil ? 0x0e121a : isCatchlight ? 0xfcfdff : 0x72ebff;
-          point(sx * 6, dy, dz, col, 'eye_cornea');
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 38; y <= 39; y += 1) {
+          for (let z = 41; z <= 47; z += 1) clear(x, y, z);
+          for (let z = 41; z <= 43; z += 1) {
+            point(x, y, z, EYE_GLACIER, 'eye_cornea');
+          }
         }
       }
 

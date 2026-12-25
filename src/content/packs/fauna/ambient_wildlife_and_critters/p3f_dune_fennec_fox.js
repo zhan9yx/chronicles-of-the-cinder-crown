@@ -184,7 +184,6 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'roar',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -297,9 +296,11 @@ function makeLimits() {
   return {
     pelvis: jointLimits('pelvis', true, { rx: [-0.30, 0.34], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
     torso: jointLimits('torso', false, { rx: [-0.30, 0.34], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-    neck: jointLimits('neck', false, { rx: [-0.50, 0.95], ry: [-0.58, 0.58], rz: [-0.30, 0.30] }),
+    neck_0: jointLimits('neck_0', false, { rx: [-0.50, 0.95], ry: [-0.58, 0.58], rz: [-0.30, 0.30] }),
     head: jointLimits('head', false, { rx: [-0.45, 0.72], ry: [-0.60, 0.60], rz: [-0.34, 0.34] }),
     jaw: jointLimits('jaw', false, { rx: [-0.06, 0.48], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.60, 0.70], ry: [-0.65, 0.65], rz: [-0.30, 0.30] }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.60, 0.60], ry: [-0.65, 0.65], rz: [-0.30, 0.30] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.60, 0.60], ry: [-0.65, 0.65], rz: [-0.30, 0.30] }),
@@ -323,6 +324,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'canid',
+    bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
     contacts: [
       { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -359,13 +361,7 @@ function applyFennecMotion(n, t, clip) {
     }
   }
 
-  // Graze lowers delicate snout toward sand to listen & forage for desert beetles
-  if (a === 'graze') {
-    const sniff = Math.sin(t * 4.5);
-    if (n.neck) n.neck.rotation.x += 0.66 + 0.08 * sniff;
-    if (n.head) n.head.rotation.x += 0.34 - 0.05 * sniff;
-    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.08 * Math.abs(sniff);
-  } else if (a === 'special' || a === 'prowl') {
+  if (a === 'special' || a === 'prowl') {
     // Alert desert ear-listening head tilt
     if (n.head) {
       n.head.rotation.z += 0.24 * Math.sin(t * 2.4);
@@ -375,7 +371,7 @@ function applyFennecMotion(n, t, clip) {
     const snap = Math.max(0, Math.sin(t * 6.5));
     if (n.jaw) n.jaw.rotation.x += 0.36 * snap;
   } else if (a === 'sleep') {
-    if (n.neck) n.neck.rotation.x += 0.42;
+    if (n.neck_0) n.neck_0.rotation.x += 0.42;
     if (n.head) n.head.rotation.x += 0.24;
   }
 }
@@ -444,37 +440,35 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }, { capStart: true, capEnd: 'dome' });
 
     // Forward-facing carved recessed Option B predator eyes (eye_cornea ID 30 + eyelid_skin ID 31)
+    // Aligned to lodStep: 2 floor(x/2) bins ([-4,-3] -> -2, [2,3] -> 1) and fully cleared forward
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 4;
+      const x0 = s < 0 ? -4 : 2;
+      const x1 = s < 0 ? -3 : 3;
+      const ex = (x0 + x1) * 0.5;
       const ey = 35;
-      const ez = 30;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          clear(ex + dx, ey + dy, ez + 1);
-          clear(ex + dx, ey + dy, ez);
+      const ez = 29;
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 35; y <= 36; y++) {
+          for (let z = ez; z <= 36; z++) {
+            clear(x, y, z);
+          }
+          // High-contrast dark obsidian pupil/iris seated cleanly in socket
+          point(x, y, ez, 0x0e0a08, 'eye_cornea');
+          point(x, y, ez - 1, 0x0e0a08, 'eye_cornea');
         }
+        // Darkened upper brow/eyelid rim for crisp contrast against sand fur
+        point(x, 37, ez, 0x6e5032, 'eyelid_skin');
+        point(x, 34, ez, sandDeep, 'eyelid_skin');
       }
-      // Eyelid rim (ID 31)
-      for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, sandDeep, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, sandDeep, 'eyelid_skin');
-      }
-      point(ex + s, ey, ez, sandDeep, 'eyelid_skin');
-      // Cornea (ID 30): bright warm amber iris + catchlight seated visibly in socket
-      point(ex - s, ey, ez, 0xc27e35, 'eye_cornea');
-      point(ex, ey, ez, 0x120d0a, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xffffff, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xe09a44, 'eye_cornea');
-      point(ex, ey - 1, ez, 0xb8732a, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
-        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        center: [+(ex * vs).toFixed(4), +((ey + 0.5 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+(x0 * vs).toFixed(4), +((34 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+(x1 * vs).toFixed(4), +((37 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
-        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#9e6328', eyelidHex: '#b89668', nocturnal: true,
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#0e0a08', eyelidHex: '#6e5032', nocturnal: true,
       });
     }
   });

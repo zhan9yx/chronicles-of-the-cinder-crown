@@ -80,18 +80,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.044,
+        -0.0495,
         0,
         0.044
       ],
       "max": [
-        -0.033,
+        -0.0385,
         0.033,
         0.099
       ]
     },
     "center": [
-      -0.0385,
+      -0.044,
       0.0165,
       0.0715
     ],
@@ -119,18 +119,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.044,
+        0.0385,
         0,
         0.044
       ],
       "max": [
-        0.055,
+        0.0495,
         0.033,
         0.099
       ]
     },
     "center": [
-      0.0495,
+      0.044,
       0.0165,
       0.0715
     ],
@@ -361,6 +361,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -395,11 +396,23 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -6.5 * VOXEL_SIZE_M, 23.5 * VOXEL_SIZE_M]),
+      at: Object.freeze([0, -6.5 * VOXEL_SIZE_M, 18.0 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
   ]),
+});
+
+const JOINT_LIMITS = Object.freeze({
+  torso: Object.freeze({ rx: Object.freeze([-0.08, 0.04]), ry: Object.freeze([-0.25, 0.25]), rz: Object.freeze([-1.58, 1.58]) }),
+  leg_FL_lower: Object.freeze({ rx: Object.freeze([0, 1.05]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_FR_lower: Object.freeze({ rx: Object.freeze([0, 1.05]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_BL_lower: Object.freeze({ rx: Object.freeze([-1.05, 0]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  leg_BR_lower: Object.freeze({ rx: Object.freeze([-1.05, 0]), ry: Object.freeze([-0.08, 0.08]), rz: Object.freeze([-0.08, 0.08]) }),
+  hoof_FL: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_FR: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_BL: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
+  hoof_BR: Object.freeze({ rx: Object.freeze([-0.45, 0.45]), ry: Object.freeze([-0.12, 0.12]), rz: Object.freeze([-0.12, 0.12]) }),
 });
 
 const PALETTE = Object.freeze({
@@ -751,6 +764,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     motionFit: ctx.motionFit ?? motionFit,
     motionProfile: { ...motionProfile, attackStyle: 'hoof_kick' },
     availableActions,
+    limits: JOINT_LIMITS,
   });
 
   const russet = 0x8e4b22;
@@ -837,12 +851,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       color: z >= 62 ? 0x201916 : (vNorm < -0.42 ? bellyPale : (vNorm > 0.62 ? russetDark : russet)),
       mat: z >= 62 ? 'hide' : 'fur',
     }), { capStart: true, capEnd: 'dome' });
-    builtSockets = sculptOptionBLateralEyes({
+    sculptOptionBLateralEyes({
       point,
       clear,
       headPivot: HEAD_PIVOT,
       voxelSize: vs,
-      eyeXAbs: EYE_X_ABS,
+      eyeXAbs: 5,
       eyeY: EYE_Y,
       eyeZ: EYE_Z,
       bone: 'head',
@@ -858,6 +872,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
       browHex: stripe,
       nocturnal: false,
     });
+    // Guarantee strict front-facing L/R mirror symmetry under LOD0 and lodStep=2 downsampling
+    for (const s of [-1, 1]) {
+      for (let z = EYE_Z - 1; z <= EYE_Z + 1; z++) {
+        point(s * 4, EYE_Y, z, 0x101114, 'eye_cornea');
+        point(s * 4, EYE_Y + 1, z, 0x101114, 'eye_cornea');
+      }
+      point(s * 4, EYE_Y - 1, EYE_Z + 1, 0x824c1e, 'eye_cornea');
+    }
+    builtSockets = EYE_SOCKETS;
   });
 
   bone('jaw', 'head', [0, 104, 50], [-5, 98, 48], [5, 106, 64], ({ sweep }) => {
@@ -914,10 +937,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const [side, s] of [['L', -1], ['R', 1]]) {
     const fx = s * 8.2;
     const hx = s * 8.4;
-    bone(`leg_F${side}_upper`, 'torso', [fx, 60, 25], [fx - 9, 24, 15], [fx + 9, 76, 35], ({ limb }) => {
+    bone(`leg_F${side}_upper`, 'torso', [fx, 64, 25], [fx - 9, 24, 15], [fx + 9, 80, 35], ({ limb }) => {
       limb([
-        { x: fx, y: 72, z: 23, rxLat: 4.8, rxMed: 5.0, rFront: 6.4, rBack: 6.0 },
-        { x: fx, y: 56, z: 25, rxLat: 4.3, rxMed: 4.3, rFront: 5.4, rBack: 5.6 },
+        { x: fx, y: 76, z: 23, rxLat: 4.8, rxMed: 5.0, rFront: 6.4, rBack: 6.0 },
+        { x: fx, y: 58, z: 25, rxLat: 4.3, rxMed: 4.3, rFront: 5.4, rBack: 5.6 },
         { x: fx, y: 40, z: 24, rxLat: 3.7, rxMed: 3.6, rFront: 4.2, rBack: 4.6 },
         { x: fx, y: 26, z: 25, rxLat: 3.4, rxMed: 3.3, rFront: 3.6, rBack: 3.8 },
       ], (x, y, z, vNorm) => (y < 36 ? { color: 0x5c3015, mat: 'fur' } : buckShade(x, y, z, vNorm)), { sideSign: s });
@@ -957,10 +980,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
       });
     });
 
-    bone(`leg_B${side}_upper`, 'torso', [hx, 64, -25], [hx - 10, 24, -44], [hx + 10, 82, -14], ({ limb }) => {
+    bone(`leg_B${side}_upper`, 'torso', [hx, 68, -25], [hx - 10, 24, -44], [hx + 10, 86, -14], ({ limb }) => {
       limb([
-        { x: hx, y: 74, z: -24, rxLat: 5.5, rxMed: 5.7, rFront: 7.6, rBack: 7.2 },
-        { x: hx, y: 58, z: -28, rxLat: 4.8, rxMed: 4.8, rFront: 6.2, rBack: 6.2 },
+        { x: hx, y: 78, z: -24, rxLat: 5.5, rxMed: 5.7, rFront: 7.6, rBack: 7.2 },
+        { x: hx, y: 60, z: -28, rxLat: 4.8, rxMed: 4.8, rFront: 6.2, rBack: 6.2 },
         { x: hx, y: 42, z: -34, rxLat: 4.0, rxMed: 3.8, rFront: 4.6, rBack: 5.2 },
         { x: hx, y: 27, z: -31, rxLat: 3.4, rxMed: 3.3, rFront: 3.7, rBack: 3.9 },
       ], (x, y, z, vNorm) => (y < 36 ? { color: 0x5c3015, mat: 'fur' } : buckShade(x, y, z, vNorm)), { sideSign: s });

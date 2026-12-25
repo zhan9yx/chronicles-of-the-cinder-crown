@@ -589,7 +589,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 }
 
   // 5. HEAD (fierce apex firebird skull, tall blazing crown crest, Option B living eyes, hooked obsidian beak)
-  sculptBoneWithMat(model, 'head', 'neck', [0, 35, 23], [-7, 29, 13], [7, 46, 38], (draw) => {
+  sculptBoneWithMat(model, 'head', 'neck', [0, 35, 23], [-8, 29, 13], [8, 46, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.ashDark);
     draw.loft(firebirdProfile, 23, 34, (x, y, z, ny, nx) => {
       if (z >= 28 && y < 35) return null;
@@ -635,18 +635,24 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         ],
         (x, y, z) => (z < 19 ? PAL.moltenGold : (z < 23 ? PAL.moltenOrange : PAL.ashMid)),
       );
-      // Option B micro-recessed molten-gold apex raptor eyes (eye_cornea) + ash brow shutter (eyelid_skin)
+      // Exact mirror-symmetric lodStep:2 bins (L: [-6,-5], R: [4,5]) with uniform molten-gold eye_cornea
+    }
+    for (const xs of [[-6, -5], [4, 5]]) {
+      const innerX = xs[0] < 0 ? -4 : 3;
+      const outerX = xs[0] < 0 ? -7 : 6;
       for (const dz of [28, 29]) {
         for (const dy of [36, 37]) {
-          draw.clear(s * 5, dy, dz);
-          draw.point(s * 3, dy, dz, PAL.eyePupil, 1);
-          const col = (dy === 36 && dz === 29) ? PAL.eyePupil : PAL.eyeGold;
-          draw.point(s * 4, dy, dz, col, 'eye_cornea');
+          draw.clear(outerX, dy, dz);
+          draw.point(innerX, dy, dz, PAL.eyePupil, 1);
+          for (const x of xs) {
+            draw.clear(x, dy, 30);
+            draw.point(x, dy, dz, PAL.eyeGold, 'eye_cornea');
+          }
         }
-        draw.point(s * 4, 38, dz, PAL.ashDark, 'eyelid_skin');
-        draw.point(s * 5, 38, dz, PAL.ashDark, 'eyelid_skin');
-        draw.point(s * 4, 39, dz, PAL.ashDark, 'eyelid_skin');
-        draw.point(s * 5, 39, dz, PAL.ashDark, 'eyelid_skin');
+        for (const x of xs) {
+          draw.point(x, 38, dz, PAL.ashDark, 'eyelid_skin');
+          draw.point(x, 39, dz, PAL.ashDark, 'eyelid_skin');
+        }
       }
     }
 
@@ -850,6 +856,43 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   const handle = model.complete();
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+
+  const applyFirebirdFlightLift = (joints, clip) => {
+    if (clip !== 'fly' && clip !== 'bank') return;
+    const jmap = Array.isArray(joints)
+      ? Object.fromEntries(joints.filter((j) => j?.name).map((j) => [j.name, j]))
+      : (joints && typeof joints.get === 'function'
+          ? { spine_0: joints.get('spine_0') }
+          : (joints || {}));
+    const rootBone = jmap.spine_0;
+    if (!rootBone || !rootBone.position) return;
+    rootBone.position.y += 0.08;
+    if (typeof rootBone.updateMatrix === 'function') rootBone.updateMatrix();
+    if (typeof rootBone.updateMatrixWorld === 'function') rootBone.updateMatrixWorld(true);
+  };
+  if (typeof handle.animate === 'function') {
+    const baseAnimate = handle.animate.bind(handle);
+    handle.animate = function animateFirebird(t, clip = 'idle', params) {
+      const res = baseAnimate(t, clip, params);
+      if (res === false) return false;
+      applyFirebirdFlightLift(handle.joints, clip);
+      return res;
+    };
+  }
+  if (typeof handle.bindMotion === 'function') {
+    const baseBindMotion = handle.bindMotion.bind(handle);
+    handle.bindMotion = function bindFirebirdMotion(group, dna, instanceId) {
+      const driver = baseBindMotion(group, dna, instanceId);
+      const baseUpdate = driver.update.bind(driver);
+      driver.update = function updateFirebird(t, clip = 'idle', params) {
+        const res = baseUpdate(t, clip, params);
+        if (res === false) return false;
+        applyFirebirdFlightLift(driver.handle?.joints ?? handle.joints, clip);
+        return res;
+      };
+      return driver;
+    };
+  }
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);

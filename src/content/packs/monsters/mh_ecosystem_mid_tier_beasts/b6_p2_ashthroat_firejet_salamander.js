@@ -646,33 +646,34 @@ function sculptorWithHeadMat(r) {
         ],
         PAL.obsidianClaw,
       );
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [s]) {
-        for (let _ey = 18; _ey <= 19; _ey++) {
-          for (let _ez = 33; _ez <= 34; _ez++) {
-            for (let _ex = 5; _ex <= 6; _ex++) draw.clear(_es * _ex, _ey, _ez);
-            draw.point(_es * 4, _ey, _ez, 0x111014);
-          }
-          draw.point(_es * 5, _ey, 32, 0x111014);
+      // Clear eye socket cavity + solid dark backing + uniform brow rim
+      for (let _ey = 18; _ey <= 19; _ey++) {
+        for (let _ez = 32; _ez <= 35; _ez++) {
+          for (const _ex of (s < 0 ? [-6, -5] : [4, 5])) draw.clear(_ex, _ey, _ez);
+          draw.point(s < 0 ? -4 : 3, _ey, _ez, 0x111014);
         }
-        for (let _ex = 5; _ex <= 6; _ex++) {
-          for (let _ez = 33; _ez <= 34; _ez++) {
-            draw.point(_es * _ex, 20, _ez, 0x2b282c, 'eyelid_skin');
-          }
+        draw.point(s < 0 ? -5 : 4, _ey, 31, 0x111014);
+      }
+      // Clear front (+Z) brow/snout voxels occluding either eye
+      for (let _ey = 18; _ey <= 19; _ey++) {
+        for (let _ez = 36; _ez <= 37; _ez++) {
+          for (const _ex of (s < 0 ? [-6, -5] : [4, 5])) draw.clear(_ex, _ey, _ez);
         }
       }
-      // Orbital eyelid rim ('eyelid_skin') & molten-gold predator eyes ('eye_cornea')
+      // Orbital eyelid rim ('eyelid_skin') & exact mirror-symmetric 2x2x2 uniform amber eyes ('eye_cornea')
+      const eyeXs = s < 0 ? [-6, -5] : [4, 5];
       for (let z = 32; z <= 35; z++) {
-        for (let dx = 5; dx <= 6; dx++) {
-          draw.point(s * dx, 20, z, PAL.basaltDark, 'eyelid_skin');
-          draw.point(s * dx, 17, z, PAL.basaltDark, 'eyelid_skin');
+        for (const ex of eyeXs) {
+          draw.point(ex, 20, z, PAL.basaltDark, 'eyelid_skin');
+          draw.point(ex, 17, z, PAL.basaltDark, 'eyelid_skin');
         }
       }
-      for (let dx = 5; dx <= 6; dx++) {
-        draw.point(s * dx, 18, 33, PAL.eyeGold, 'eye_cornea');
-        draw.point(s * dx, 18, 34, dx === 6 ? PAL.eyeSlit : PAL.eyeGold, 'eye_cornea');
-        draw.point(s * dx, 19, 33, PAL.eyeGold, 'eye_cornea');
-        draw.point(s * dx, 19, 34, PAL.eyeGold, 'eye_cornea');
+      for (const ex of eyeXs) {
+        for (let ey = 18; ey <= 19; ey++) {
+          for (let ez = 32; ez <= 35; ez++) {
+            draw.point(ex, ey, ez, PAL.eyeGold, 'eye_cornea');
+          }
+        }
       }
       // Glowing ember-vent nostrils near snout tip
       draw.point(s * 2, 17, 41, PAL.moltenOrange);
@@ -729,16 +730,26 @@ function sculptorWithHeadMat(r) {
     };
     for (let z = 30; z <= 32; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 14; y <= 16; y++) draw.point(x, y, z, PAL.basaltDark);
+        for (let y = 12; y <= 14; y++) draw.point(x, y, z, PAL.basaltDark);
       }
     }
-    draw.loft(salamanderProfile, 30, 43, (x, y, z, v, u, depth) => {
+    // Recess jaw slightly inward & lower at the cheek/lip/snout seam so head & jaw never z-fight coplanarly
+    draw.loft(salamanderProfile, 31, 43, (x, y, z, v, u, depth) => {
+      if (y >= 14) return null;
+      if (z >= 37 && y >= 13) return null;
+      if (Math.abs(u) > 0.78 && y >= 12) return null;
       if (z >= 34 && z <= 36 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       return isOral(c) ? shadeBasaltHide(x, y, z, v, u, depth) : c;
     });
-    mouth.dentition({ ...draw, point: safePt }, false);
+    // Skip duplicate outer lower dentition at the exact coplanar seam where head upper fangs sit
+    for (const s of [-1, 1]) {
+      for (let z = 34; z <= 40; z += 2) {
+        const w = Math.max(2, Math.round(4.6 - (z - 34) * 0.32));
+        safePt(s * w, 12, z, PAL.fireTooth);
+      }
+    }
 
     // Lower curved fire-fangs & glowing ember chin seam
     for (const s of [-1, 1]) {

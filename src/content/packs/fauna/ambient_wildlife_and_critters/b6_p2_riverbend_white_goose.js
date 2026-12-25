@@ -517,26 +517,26 @@ export function buildVisual(ctx = {}) {
     // Near LOD0 = Option 2 (warm catchlight + dark pupil + steel-blue iris); Far LOD1 = Option 1
     const isNearLod = (ctx.lodLevel ?? ctx.lod ?? 0) < 1;
     for (const s of [-1, 1]) {
-      // Carve 1-voxel socket recess inside the white skull cheek at z=18..19, y=38..39
-      for (const y of [38, 39]) {
-        for (const z of [18, 19]) {
-          eyeClear(s * 4, y, z);
+      // Clear compact cheek/brow recess outside the frontal orange knob in +Z
+      for (const y of [39, 40]) {
+        for (const z of [20, 21]) {
+          eyeClear(s * 3, y, z);
         }
       }
-      // Recessed glossy goose eye cornea (x = s*2..3 so LOD1 even voxel ±2,38,18 survives cleanly)
-      eyeBox(s * 2, 38, 18, s * 3, 39, 19, (x, y, z) => {
+      // Cleanly seated glossy goose eye cornea (x = s*3, y = 39..40, z = 20..21) — clear of knob, zero protruding forehead corners
+      eyeBox(s * 3, 39, 20, s * 3, 40, 21, (x, y, z) => {
         if (isNearLod) {
-          if (y === 39 && z === 19 && Math.abs(x) === 3) return 0xf4eee2; // warm ivory catchlight
-          if (y === 39 && z === 18) return 0x121822; // bounded dark pupil
-          if (y === 38 && z === 19) return 0x38648f; // vivid steel-blue iris
+          if (y === 40 && z === 21) return 0x121822; // crisp dark pupil visible in +Z and 3/4
+          if (y === 39 && z === 21) return 0x38648f; // vivid steel-blue iris
+          if (y === 40 && z === 20) return 0xf4eee2; // warm ivory catchlight visible in side view
           return 0x1f3854; // shaded blue iris
         }
-        return (y === 39 && z === 19 && Math.abs(x) === 3) ? 0xf4eee2 : PALETTE.eyeBlueDark;
+        return (y === 40 && z === 21) ? 0x121822 : PALETTE.eyeBlueDark;
       }, 'eye_cornea');
-      // Flush feathered white eyelid_skin strictly inside skull contour (zero protruding frames)
-      eyeBox(s * 2, 40, 18, s * 3, 40, 19, PALETTE.creamWhite, 'eyelid_skin');
-      eyeBox(s * 3, 37, 18, s * 3, 37, 19, PALETTE.wingCream, 'eyelid_skin');
-      eyeBox(s * 4, 38, 17, s * 4, 39, 17, PALETTE.creamWhite, 'eyelid_skin');
+      // Flush feathered white eyelid_skin strictly around socket contour
+      eyeBox(s * 3, 41, 20, s * 3, 41, 21, PALETTE.creamWhite, 'eyelid_skin');
+      eyeBox(s * 3, 38, 20, s * 3, 38, 21, PALETTE.wingCream, 'eyelid_skin');
+      eyeBox(s * 4, 39, 19, s * 4, 40, 20, PALETTE.creamWhite, 'eyelid_skin');
     }
   });
 
@@ -633,6 +633,100 @@ function toJointMap(src) {
 
 function applyGooseWalkGait(joints, t, clip) {
   const key = typeof clip === 'string' ? clip : 'idle';
+  const touched = [];
+  const touch = (name) => {
+    const j = joints[name];
+    if (j) touched.push(j);
+    return j;
+  };
+  if (key === 'swim') {
+    const phi = t * Math.PI * 2 * 1.15;
+    const s = Math.sin(phi);
+    const bob = Math.sin(phi * 2 + 0.4);
+    const pelvis = touch('pelvis');
+    if (pelvis) {
+      pelvis.rotation.x = 0.04 + 0.03 * bob;
+      pelvis.rotation.z = 0.08 * s;
+      pelvis.rotation.y = 0.06 * s;
+      pelvis.position.y = pelvis.pivotLocal.y + 0.022 + 0.010 * (0.5 + 0.5 * bob);
+    }
+    const torso = touch('torso');
+    if (torso) torso.rotation.z = -0.05 * s;
+    const neck0 = touch('neck_0');
+    if (neck0) {
+      neck0.rotation.x = -0.10 + 0.14 * bob;
+      neck0.rotation.z = 0.08 * s;
+    }
+    const neck1 = touch('neck_1');
+    if (neck1) {
+      neck1.rotation.x = 0.08 - 0.12 * bob;
+      neck1.rotation.z = 0.06 * s;
+    }
+    const head = touch('head');
+    if (head) head.rotation.x = -0.06 + 0.08 * bob;
+    const tail = touch('tail_0');
+    if (tail) {
+      tail.rotation.x = -0.18 + 0.08 * bob;
+      tail.rotation.y = 0.24 * s;
+    }
+    for (const [side, dir] of [['L', 1], ['R', -1]]) {
+      const kick = 0.5 + 0.5 * Math.sin(phi * 2 + (dir > 0 ? 0 : Math.PI));
+      const up = touch(`leg_${side}_upper`);
+      const lo = touch(`leg_${side}_lower`);
+      const ft = touch(`foot_${side}`);
+      if (up) up.rotation.x = 0.42 + 0.28 * kick;
+      if (lo) lo.rotation.x = 0.55 - 0.22 * kick;
+      if (ft) ft.rotation.x = -0.25 + 0.35 * kick;
+      const ws = touch(`wing_${side}_shoulder`);
+      if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.08 * (0.5 + 0.5 * bob);
+    }
+    for (const j of touched) commitJoint(j);
+    return;
+  }
+  if (key === 'dive') {
+    const phi = t * Math.PI * 2 * 1.35;
+    const s = Math.sin(phi);
+    const bob = Math.sin(phi * 2);
+    const plunge = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.7 - 0.6);
+    const pelvis = touch('pelvis');
+    if (pelvis) {
+      pelvis.rotation.x = 0.46 + 0.20 * plunge + 0.04 * bob;
+      pelvis.rotation.z = 0.07 * s;
+      pelvis.rotation.y = 0.05 * s;
+      pelvis.position.y = pelvis.pivotLocal.y + 0.036 + 0.018 * plunge;
+    }
+    const torso = touch('torso');
+    if (torso) torso.rotation.x = 0.14 + 0.08 * plunge;
+    const neck0 = touch('neck_0');
+    if (neck0) {
+      neck0.rotation.x = 0.30 + 0.14 * plunge;
+      neck0.rotation.z = 0.06 * s;
+    }
+    const neck1 = touch('neck_1');
+    if (neck1) {
+      neck1.rotation.x = 0.22 + 0.08 * plunge;
+    }
+    const head = touch('head');
+    if (head) head.rotation.x = 0.16;
+    const tail = touch('tail_0');
+    if (tail) {
+      tail.rotation.x = -0.54 - 0.14 * plunge;
+      tail.rotation.y = 0.22 * s;
+    }
+    for (const [side, dir] of [['L', 1], ['R', -1]]) {
+      const kick = 0.5 + 0.5 * Math.sin(phi * 2 + (dir > 0 ? 0 : Math.PI));
+      const up = touch(`leg_${side}_upper`);
+      const lo = touch(`leg_${side}_lower`);
+      const ft = touch(`foot_${side}`);
+      if (up) up.rotation.x = 0.58 + 0.30 * kick;
+      if (lo) lo.rotation.x = 0.65 - 0.20 * kick;
+      if (ft) ft.rotation.x = 0.20 * kick;
+      const ws = touch(`wing_${side}_shoulder`);
+      if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.20 * plunge;
+    }
+    for (const j of touched) commitJoint(j);
+    return;
+  }
   if (key !== 'walk' && key !== 'run' && key !== 'prowl' && key !== 'backstep') return;
   const speed = key === 'run' ? 1.55 : key === 'prowl' ? 0.68 : key === 'backstep' ? -0.75 : 1.0;
   const amp = key === 'prowl' ? 0.65 : key === 'run' ? 1.2 : 1.0;
@@ -640,12 +734,6 @@ function applyGooseWalkGait(joints, t, clip) {
   const s = Math.sin(phi);
   const bob = Math.abs(Math.sin(phi));
   const nod = Math.sin(phi * 2 + 0.35);
-  const touched = [];
-  const touch = (name) => {
-    const j = joints[name];
-    if (j) touched.push(j);
-    return j;
-  };
   const pelvis = touch('pelvis');
   if (pelvis) {
     pelvis.rotation.x = (0.04 + 0.05 * bob) * amp;

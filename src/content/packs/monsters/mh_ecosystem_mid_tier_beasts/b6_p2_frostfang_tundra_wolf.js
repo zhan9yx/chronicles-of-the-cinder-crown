@@ -301,6 +301,7 @@ const WOLF_JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -747,7 +748,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 142,
     maxPrimitives: 202,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'tundra_fur', 'frost_crystal', 'obsidian_claw']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'tundra_fur', 'frost_crystal', 'obsidian_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -320,6 +320,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -550,7 +551,7 @@ function _w7b_orig_build(ctx = {}) {
   });
 
   let eyeSocketsOut = EYE_SOCKETS;
-  bone('head', 'neck_0', HEAD_PIVOT, [-13, 50, 28], [13, 75, 56], ({ sweep, point, clear }) => {
+  bone('head', 'neck_0', HEAD_PIVOT, [-14, 50, 28], [14, 76, 56], ({ sweep, point, clear }) => {
     sweep([
       { x: 0, y: 62, z: 33, rx: 9.8, ryTop: 9.2, ryBot: 8.6 },
       { x: 0, y: 62, z: 39, rx: 9.4, ryTop: 8.8, ryBot: 8.2 },
@@ -563,11 +564,13 @@ function _w7b_orig_build(ctx = {}) {
     }, { capStart: true, capEnd: 'dome' });
     const builtSockets = [];
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 5;
+      const ex = s < 0 ? -6 : 5;
       const ey = 64;
       const ez = 44;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
+          clear(ex + dx, ey + dy, ez + 4);
+          clear(ex + dx, ey + dy, ez + 3);
           clear(ex + dx, ey + dy, ez + 2);
           clear(ex + dx, ey + dy, ez + 1);
           clear(ex + dx, ey + dy, ez);
@@ -579,17 +582,19 @@ function _w7b_orig_build(ctx = {}) {
       }
       point(ex + s, ey, ez, 0x16161b, 'eyelid_skin');
       point(ex - s, ey, ez, 0xf59e0b, 'eye_cornea');
-      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xfef08a, 'eye_cornea');
+      point(ex, ey, ez, 0xf59e0b, 'eye_cornea');
+      point(ex - s, ey - 1, ez, 0xf59e0b, 'eye_cornea');
       point(ex, ey - 1, ez, 0xf59e0b, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      const cxV = s < 0 ? -5.0 : 5.0;
+      const cyV = (ey - 1 + ey + 2) * 0.5 - HEAD_PIVOT[1];
+      const czV = ez + 0.5 - HEAD_PIVOT[2];
       builtSockets.push({
         side, bone: 'head',
-        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        center: [+(cxV * vs).toFixed(4), +(cyV * vs).toFixed(4), +(czV * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+((cxV - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((cxV + 1) * vs).toFixed(4), +((ey + 2 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez + 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
         voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#16161b', nocturnal: true,
       });
@@ -606,10 +611,10 @@ function _w7b_orig_build(ctx = {}) {
   });
 
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    bone(`ear_${tag}`, 'head', [s * 6.4, 69, 34], [s < 0 ? -13 : 3, 66, 30], [s < 0 ? -3 : 13, 78, 39], ({ sweep }) => {
+    bone(`ear_${tag}`, 'head', [s * 6, 69, 34], [s < 0 ? -12 : 0, 66, 30], [s < 0 ? 0 : 12, 78, 40], ({ sweep }) => {
       sweep([
-        { x: s * 6.4, y: 68, z: 34, rx: 2.3, ryTop: 2.2, ryBot: 2.2 },
-        { x: s * 7.6, y: 73, z: 34, rx: 1.5, ryTop: 1.4, ryBot: 1.4 },
+        { x: s * 6.0, y: 68, z: 34, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        { x: s * 6.0, y: 73, z: 34, rx: 1.5, ryTop: 1.6, ryBot: 1.6 },
       ], () => ({ color: obsDeep, mat: 'hide' }), { capStart: true, capEnd: 'dome' });
     });
   }

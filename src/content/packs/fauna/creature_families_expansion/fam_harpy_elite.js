@@ -112,18 +112,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.06,
+        0.04,
         0.04,
         0.2
       ],
       "max": [
-        0.1,
+        0.08,
         0.08,
         0.28
       ]
     },
     "center": [
-      0.08,
+      0.06,
       0.06,
       0.24
     ],
@@ -289,10 +289,10 @@ const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.04, 0.02, 0.2]),
-      max: Object.freeze([0.12, 0.1, 0.28]),
+      min: Object.freeze([0.02, 0.02, 0.2]),
+      max: Object.freeze([0.1, 0.1, 0.28]),
     }),
-    center: Object.freeze([0.08, 0.06, 0.24]),
+    center: Object.freeze([0.06, 0.06, 0.24]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Round',
@@ -402,6 +402,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'avian',
+  bendSign: Object.freeze({ L: -1, R: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -429,13 +430,13 @@ const TORSO_PROFILE = axialProfile([
   [8, 56.5, 6.4, 7.2],
 ]);
 
-// Fierce crowned harpy queen head profile along z (-5..+14) for oralSculpt
+// Fierce crowned harpy queen head profile tapering smoothly into a hooked avian beak along z (-5..+15)
 const HEAD_PROFILE = axialProfile([
-  [-5, 73.8, 5.4, 6.0],
-  [0, 74.0, 7.0, 7.8],
-  [6, 73.4, 6.8, 7.6],
-  [12, 72.4, 5.6, 6.4],
-  [18, 71.6, 3.8, 4.4],
+  [-5, 74.0, 5.4, 6.0],
+  [0, 74.2, 6.8, 7.6],
+  [6, 73.6, 6.4, 7.2],
+  [11, 72.8, 4.4, 5.2],
+  [15, 71.8, 2.4, 3.0],
 ]);
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
@@ -547,27 +548,27 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
   const isCrestBoost = look.form === 'storm_crest' || look.rank === 'lord';
 
   const shadeStormPlume = (x, y, z, goldBias = 0) => {
-    const n = hash3(x >> 2, y >> 2, z >> 2) + goldBias;
-    if (n > 0.82) return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherGold(x, y, z);
-    if (n > 0.45) return paintFeatherSlate(x, y, z);
+    // Clean painterly tonal planes (eliminates noisy 4x4 gold/navy checkerboard)
+    if (goldBias >= 0.32) return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherGold(x, y, z);
+    if (y >= 60 || (y >= 46 && Math.abs(x) >= 12) || z >= 5) {
+      return paintFeatherSlate(x, y, z);
+    }
     return paintFeatherObsidian(x, y, z);
   };
 
   const shadeGildedBronze = (x, y, z) => {
-    const n = hash3(x >> 2, y >> 2, z >> 2);
-    return n > 0.52 ? paintGoldTrim(x, y, z) : paintBronze(x, y, z);
+    return y >= 58 || z >= 7 ? paintGoldTrim(x, y, z) : paintBronze(x, y, z);
   };
 
   const shadeSteel = (x, y, z) => {
-    const n = hash3(x >> 2, y >> 2, z >> 2);
-    return n > 0.62 ? paintSteelBright(x, y, z) : paintSteelDark(x, y, z);
+    return y >= 15 || z >= 3 ? paintSteelBright(x, y, z) : paintSteelDark(x, y, z);
   };
 
   // Siren-raptor mouth wired via oralSculpt (strictly NO oralSculpt.condyle call)
   const mouth = oralSculpt(HEAD_PROFILE, {
     hinge: [0, 72, 0],
     lip: () => 72,
-    tip: 17.5,
+    tip: 14.5,
     baleen: false,
     skin: (x, y, z) => paintSkinDusk(x, y, z),
     gum: PAL.gum,
@@ -864,7 +865,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     rod([[-5.4, 72.0, 0.0, 4.6], [5.4, 72.0, 0.0, 4.6]], (x, y, z) => paintSkinDusk(x, y, z));
     plugHead.draw(loft, (x, y, z) => paintSkinDusk(x, y, z));
 
-    loft(HEAD_PROFILE, -5, 18, (x, y, z, v, u, depth) => {
+    loft(HEAD_PROFILE, -5, 15, (x, y, z, v, u, depth) => {
       if (z >= 0) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -876,22 +877,38 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 1];
     });
 
+    // Sculpted hooked avian raptor beak (replaces boxy muzzle & wide flat mouth bar)
+    rod(
+      [
+        [0, 74.0, 10.5, 2.5],
+        [0, 73.2, 13.5, 2.0],
+        [0, 72.2, 16.0, 1.4],
+        [0, 70.6, 17.5, 1.0],
+      ],
+      (x, y, z) => (z >= 15 || y <= 71 ? paintGoldTrim(x, y, z) : paintFeatherAmber(x, y, z)),
+      1
+    );
+    // Crisp dark beak tomium edge tucked strictly under the hooked upper bill
+    fillBox(point, -1, 72, 11, 1, 72, 15, PAL.talonSteel, 1);
+
     // Fierce glowing storm-gold predator eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim — L = -X, R = +X
     for (const sx of [-1, 1]) {
       for (let x = 2; x <= 4; x++) {
-        for (let z = 12; z <= 15; z++) {
+        for (let z = 10; z <= 12; z++) {
           point(sx * x, 77, z, PAL.hairNight, 'eyelid_skin');
           point(sx * x, 74, z, paintSkinShadow(sx * x, 74, z), 'eyelid_skin');
         }
       }
       for (const y of [75, 76]) {
-        point(sx * 2, y, 15, paintSkinShadow(sx * 2, y, 15), 'eyelid_skin');
-        point(sx * 5, y, 14, PAL.hairNight, 'eyelid_skin');
+        point(sx * 2, y, 12, paintSkinShadow(sx * 2, y, 12), 'eyelid_skin');
+        point(sx * 5, y, 11, PAL.hairNight, 'eyelid_skin');
       }
-      fillBox(point, sx * 3, 75, 12, sx * 4, 76, 15, (x, y, z) => [
-        z === 15 && Math.abs(x) === 3 && y === 76 ? PAL.eyeBright : PAL.eyeGold,
+      fillBox(point, sx * 3, 75, 10, sx * 4, 76, 12, (x, y) => [
+        y === 76 ? PAL.eyeGold : PAL.eyeBright,
         'eye_cornea',
       ]);
+      // Deep dark pupil core across upper eye row for symmetric LOD1 survival
+      fillBox(point, sx * 3, 76, 12, sx * 4, 76, 12, PAL.hairNight, 'eye_cornea');
     }
 
     // Flowing dark-plumage hair & cheek-feathers sweeping back
@@ -945,9 +962,17 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 7. JAW: Fierce harpy lower jaw wired cleanly (NO oralSculpt.condyle)
-  partMat('jaw', 'head', [0, 72, 0], [-7, 63, -1], [7, 76, 19], ({ loft }) => {
-    loft(HEAD_PROFILE, 0, 18, mouth.lower);
+  // 7. JAW: Fierce harpy lower beak/jaw wired cleanly (NO oralSculpt.condyle)
+  partMat('jaw', 'head', [0, 72, 0], [-7, 63, -1], [7, 76, 17], ({ loft, rod }) => {
+    loft(HEAD_PROFILE, 0, 15, mouth.lower);
+    rod(
+      [
+        [0, 71.2, 11, 1.8],
+        [0, 70.8, 14.5, 1.2],
+      ],
+      (x, y, z) => paintBronze(x, y, z),
+      1
+    );
   });
 
   // 8. ARMS: Sleek raptor-clawed forearms with bronze bracers & feathered elbows (`L = -X, R = +X`)

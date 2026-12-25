@@ -603,35 +603,39 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 5. Rounded Dove Head (`head`) with Glossy Eyes, Pale Cere & Slender Tapered Upper Beak
   const headPlug = loftSocketPlug(headProfile, 12, -1, 0.34, 2);
   const lipAt = (z) => 25.6 - Math.max(0, z - 20) * 0.08;
-  partEye('head', 'neck_0', [0, 26, 13], [-6, 21, 7], [6, 33, 29], (draw, setMat, clearMat) => {
+  partEye('head', 'neck_0', [0, 26, 13], [-6, 20, 6], [6, 34, 30], (draw, setMat, clearMat) => {
     draw.loft(headProfile, 11, 27, (x, y, z, v, u) => {
       if (z >= 21 && y < lipAt(z)) return null;
       return shadeDoveHead(x, y, z, v, u);
     });
     headPlug.draw(draw.loft, PALETTE.pearlLight);
-    // Clean slender tapered beak tip
+    // Clean centered slender tapered upper beak tip
     draw.point(0, 26, 24, PALETTE.beakPale);
     draw.point(0, 26, 25, PALETTE.beakPale);
     draw.point(0, 25, 26, PALETTE.beakTip);
     draw.point(0, 25, 27, PALETTE.beakTip);
-    // Option B recessed dark glossy dove eyes seated 1v inside white head contour with flush subtle ivory lid (no orange goggle)
+    // Symmetric glossy dark dove eyes clearly visible in BOTH +Z and side views (matched lodStep: 2 bins)
     for (const s of [-1, 1]) {
-      for (let y = 26; y <= 29; y++) {
-        for (let z = 15; z <= 18; z++) {
-          const isCore = y >= 27 && y <= 28 && z >= 16 && z <= 17;
+      // Clear any overhanging ivory cheek/brow voxels strictly in front of eye plane (z = 18..20)
+      for (let y = 27; y <= 28; y++) {
+        for (let z = 18; z <= 20; z++) {
+          clearMat(s * 3, y, z);
+          clearMat(s * 4, y, z);
           clearMat(s * 5, y, z);
-          if (isCore) {
-            clearMat(s * 4, y, z);
-            const col = (y === 28 && z === 17) ? 0xfff8ec : PALETTE.eyeDark;
-            setMat(s * 3, y, z, col, 'eye_cornea');
-            setMat(s * 2, y, z, 0x161414, 1);
-          } else if ((y === 29 || y === 26) && z >= 16 && z <= 17) {
-            setMat(s * 4, y, z, PALETTE.ivoryWarm, 'eyelid_skin');
-            setMat(s * 3, y, z, PALETTE.ivoryWarm, 'eyelid_skin');
-          } else if ((z === 15 || z === 18) && y >= 27 && y <= 28) {
-            setMat(s * 4, y, z, PALETTE.ivoryBright, 1);
-          }
         }
+      }
+      // Mirror-symmetric solid dark eye block at x = s * (3..4), y = 27..28, z = 16..18
+      for (let y = 27; y <= 28; y++) {
+        for (let z = 16; z <= 18; z++) {
+          setMat(s * 3, y, z, PALETTE.eyeDark, 'eye_cornea');
+          setMat(s * 4, y, z, PALETTE.eyeDark, 'eye_cornea');
+          setMat(s * 2, y, z, PALETTE.eyeDark, 1);
+        }
+      }
+      // Clean flush upper/lower ivory lid rim (never occluding +Z eye face)
+      for (let z = 16; z <= 17; z++) {
+        setMat(s * 3, 29, z, PALETTE.ivoryWarm, 'eyelid_skin');
+        setMat(s * 4, 29, z, PALETTE.ivoryWarm, 'eyelid_skin');
       }
     }
     // Interior-only throat bulkhead at z = 16 (enclosed in white skull) + vaulted interior palate at z = 19
@@ -653,7 +657,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 6. Articulated Slender Lower Beak (`jaw`) with tiny tucked hinge (no oversized pink condyle)
-  part('jaw', 'head', hinge, [-3, 22, 16], [3, 27, 27], (draw) => {
+  part('jaw', 'head', hinge, [-4, 22, 16], [4, 28, 28], (draw) => {
     // Solid TMJ hinge anchor inside head throat bulkhead
     for (let z = 16; z <= 18; z++) {
       for (let x = -1; x <= 1; x++) {

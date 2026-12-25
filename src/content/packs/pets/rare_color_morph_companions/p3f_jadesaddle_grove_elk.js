@@ -85,18 +85,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.056,
+        -0.07,
         0,
         0.07
       ],
       "max": [
-        -0.042,
+        -0.056,
         0.042,
         0.14
       ]
     },
     "center": [
-      -0.049,
+      -0.063,
       0.021,
       0.105
     ],
@@ -290,6 +290,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -324,7 +325,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 19 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -471,27 +472,29 @@ const TAIL_PROFILE = axialProfile([
 
 function buildJointLimits() {
   return {
-    torso: jointLimits('torso', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.1, 0.1], bend: 0.18 }),
+    torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58], bend: 0.18 }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.56], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.38 }),
     neck_1: jointLimits('neck_1', false, { rx: [-0.26, 0.52], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
     head: jointLimits('head', false, { rx: [-0.28, 0.48], ry: [-0.38, 0.38], rz: [-0.2, 0.2], bend: 0.36 }),
-    jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+    jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
     ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
+    antler_L: jointLimits('antler_L', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+    antler_R: jointLimits('antler_R', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.22, 0.22], bend: 0.36 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.4 }),
-    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
-    hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
-    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
-    hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
-    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.74, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
-    hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
-    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.74, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
-    hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.38 }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.38 }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.6], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.38 }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.6], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.46 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.38 }),
   };
 }
 
@@ -499,6 +502,7 @@ function buildElkRig(id = ASSET_ID, ctx = {}) {
   const vs = VOXEL_SIZE;
   const model = rig(id, vs, 'quadruped', ctx, {
     lodStep: 2,
+    limits: buildJointLimits(),
     motionFit: ctx.motionFit ?? motionFit,
     motionProfile: { ...motionProfile, attackStyle: 'hoof_kick' },
     availableActions,
@@ -748,7 +752,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 144,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'moss_dapple_coat', 'ivory_antler', 'jade_saddle']),
+    sharedMaterialKeys: Object.freeze(['leather', 'moss_dapple_coat', 'ivory_antler', 'jade_saddle']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

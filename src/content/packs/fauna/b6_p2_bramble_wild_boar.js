@@ -114,6 +114,7 @@ export const BOAR_MOTION_PROFILE = Object.freeze({
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const BOAR_MOTION_FIT = Object.freeze({
   version: 1, preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.09, 0.03]), ...UP }),
     Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.09, 0.03]), ...UP }),
@@ -126,8 +127,17 @@ export const MOTION_FIT = BOAR_MOTION_FIT;
 export const motionFit = BOAR_MOTION_FIT;
 
 const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.48], ry: [-0.34, 0.34], rz: [-0.14, 0.14] }),
   head: jointLimits('head', false, { rx: [-0.26, 0.42], ry: [-0.36, 0.36], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 const BOAR_TORSO = anatomicalProfile([
@@ -166,12 +176,13 @@ export function buildVisual(ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 40, -22], [-26, 20, -46], [26, 68, 4], ({ loft }) => {
+  part('pelvis', 'root', [0, 40, -22], [-26, 20, -46], [26, 68, 4], ({ loft, plug }) => {
     loft(BOAR_TORSO, -38, 0, shadeBoar, { relief: boarRelief, maxReliefPad: 2.0 });
+    plug(BOAR_TORSO, 0, 1, 0.28, BOAR.coatDark, 2);
   });
 
   part('torso', 'pelvis', [0, 44, 0], [-28, 20, -14], [28, 76, 38], ({ loft, plug, sweep }) => {
-    plug(BOAR_TORSO, 0, -1, 0.28, BOAR.coatDark, 2);
+    plug(BOAR_TORSO, 0, -1, 0.36, BOAR.coatDark, 3);
     loft(BOAR_TORSO, 0, 32, shadeBoar, { relief: boarRelief, maxReliefPad: 2.0 });
     // Spiked dorsal bristle mane crest
     sweep(

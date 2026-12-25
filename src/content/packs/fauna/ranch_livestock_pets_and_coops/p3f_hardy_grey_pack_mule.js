@@ -145,7 +145,7 @@ export const MOTION_PROFILE = Object.freeze({
 
 const MULE_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.2, 0.2], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.24, 0.24], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.66], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
   head: jointLimits('head', false, { rx: [-0.38, 0.6], ry: [-0.52, 0.52], rz: [-0.25, 0.25] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
@@ -153,17 +153,17 @@ const MULE_JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.35, 0.35], rz: [-0.4, 0.4] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.45], ry: [-0.48, 0.48], rz: [-0.35, 0.35] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.96, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.96, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
 });
 export const JOINT_LIMITS = MULE_JOINT_LIMITS;
 
@@ -178,7 +178,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -6.5 * VOXEL_SIZE, 18.0 * VOXEL_SIZE]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
 });
 
@@ -370,17 +370,17 @@ function buildHardyMuleRig(assetId = ASSET_ID, ctx = {}) {
 
   for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
     const x = s * 11;
-    part(`leg_${id}_upper`, parent, [x, 52, topZ], [x - 10, 26, Math.min(topZ, midZ) - 10], [x + 10, 64, Math.max(topZ, midZ) + 10], ({ limb }) => {
+    part(`leg_${id}_upper`, parent, [x, 58, topZ], [x - 10, 26, Math.min(topZ, midZ) - 10], [x + 10, 72, Math.max(topZ, midZ) + 10], ({ limb }) => {
       limb(
         front
           ? [
-            { x, y: 56, z: topZ, rxLat: 6.4, rxMed: 5.8, rFront: 6.8, rBack: 7.0 },
-            { x, y: 42, z: midZ + 1, rxLat: 5.0, rxMed: 4.6, rFront: 5.1, rBack: 5.3 },
+            { x, y: 63, z: topZ, rxLat: 6.4, rxMed: 5.8, rFront: 6.8, rBack: 7.0 },
+            { x, y: 46, z: midZ + 1, rxLat: 5.0, rxMed: 4.6, rFront: 5.1, rBack: 5.3 },
             { x, y: 30, z: kneeZ, rxLat: 4.3, rxMed: 4.0, rFront: 4.3, rBack: 4.4 },
           ]
           : [
-            { x, y: 54, z: topZ, rxLat: 7.2, rxMed: 6.4, rFront: 7.8, rBack: 8.0 },
-            { x, y: 41, z: midZ + 2, rxLat: 5.1, rxMed: 4.7, rFront: 5.4, rBack: 5.6 },
+            { x, y: 62, z: topZ, rxLat: 7.2, rxMed: 6.4, rFront: 7.8, rBack: 8.0 },
+            { x, y: 45, z: midZ + 2, rxLat: 5.1, rxMed: 4.7, rFront: 5.4, rBack: 5.6 },
             { x, y: 30, z: kneeZ, rxLat: 4.4, rxMed: 4.1, rFront: 4.4, rBack: 4.6 },
           ],
         () => ({ color: PAL.coat, mat: 'fur' }),

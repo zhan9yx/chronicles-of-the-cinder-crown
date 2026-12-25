@@ -466,8 +466,8 @@ function _w7b_orig_build(ctx = {}) {
     );
   });
 
-  // 3. Head: Scalloped Red Comb, Compact Red Wattles, Amber Eyes & Protruding Golden Conical Upper Beak
-  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft, clear }) => {
+  // 3. Head: Scalloped Red Comb, Compact Red Wattles, Dark Obsidian Eyes & Protruding Golden Conical Upper Beak
+  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 15], [-6, 28, 10], [6, 47, 28], ({ point, loft, clear }) => {
     loft(BODY_PROFILE, 15, 26, (x, y, z, v, u) => {
       if (z >= 20 && y < MOUTH_LIP(z)) return null;
       return shadeChickenPlumage(x, y, z, v, u);
@@ -504,31 +504,31 @@ function _w7b_orig_build(ctx = {}) {
           point(sx, y, z, WATTLE_RED);
         }
       }
-      // Option B Living Eyes at exact original coordinates
-      for (const dx of [4, 5]) {
-        for (let y = 36; y <= 39; y += 1) {
-          for (let z = 18; z <= 20; z += 1) clear(sx * dx, y, z);
+    }
+    // Exact lodStep: 2 aligned dark obsidian eyes (lo=[-6,28,10]):
+    // L: x=[-4,-3] (bin 1), R: x=[2,3] (bin 4), y=[36,37] (bin 4), z=[18,19] (bin 4).
+    // Eliminates blank white 0xfaf5e8 glint winning LOD1 tie-break.
+    for (const [x0, x1] of [[-4, -3], [4, 5]]) {
+      const s = x0 < 0 ? -1 : 1;
+      for (let y = 36; y <= 39; y += 1) {
+        for (let z = 18; z <= 21; z += 1) {
+          for (const dx of [3, 4, 5]) clear(s * dx, y, z);
         }
       }
-      for (let y = 36; y <= 39; y += 1) {
-        for (let z = 18; z <= 19; z += 1) point(sx * 2, y, z, EYE_PUPIL);
-      }
-      for (const dx of [2, 3]) {
+      for (let x = x0; x <= x1; x += 1) {
         for (let y = 36; y <= 37; y += 1) {
           for (let z = 18; z <= 19; z += 1) {
-            const col = (y === 37 && z === 19 && dx === 3) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
-            point(sx * dx, y, z, col, 'eye_cornea');
+            point(x, y, z, EYE_PUPIL, 'eye_cornea');
           }
         }
       }
-      for (const dx of [3, 4]) {
+      for (let x = x0; x <= x1; x += 1) {
         for (let y = 38; y <= 39; y += 1) {
           for (let z = 18; z <= 19; z += 1) {
-            point(sx * dx, y, z, FEATHER_AMBER(sx * dx, y, z), 'eyelid_skin');
+            point(x, y, z, FEATHER_AMBER(x, y, z), 'eyelid_skin');
           }
         }
       }
-      for (let z = 18; z <= 19; z += 1) point(sx * 4, 40, z, FEATHER_RUSSET(sx * 4, 40, z));
     }
     // Interior-only throat bulkhead at z = 18 (enclosed in amber head) + vaulted interior palate at z = 21
     for (let x = -2; x <= 2; x += 1) {
@@ -806,7 +806,7 @@ function applyChickenWalkGait(joints, t, clip) {
     torso.rotation.x = (0.06 + 0.08 * bob) * amp;
     torso.rotation.z = -0.14 * s * amp;
     torso.rotation.y = -0.09 * s * amp;
-    torso.position.y = torso.pivotLocal.y + (0.012 + 0.020 * bob) * amp;
+    torso.position.y = torso.pivotLocal.y + 0.004 * bob * amp;
   }
   const neck = touch('neck');
   if (neck) neck.rotation.x = (0.14 + 0.34 * nod) * amp;

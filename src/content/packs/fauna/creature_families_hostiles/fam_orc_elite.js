@@ -286,7 +286,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -559,14 +558,12 @@ function solveOrcElitePose(node, t, clip) {
       r.z = node.side * 0.38;
     } else if (clip === 'attack' || clip === 'attack_charge') {
       if (node.side > 0) {
-        r.x -= 0.84 * Math.pow((1 - Math.cos(4.5 * t)) * 0.5, 2);
-        r.y -= 0.22;
+        r.x -= 0.56 * Math.pow((1 - Math.cos(3.6 * t)) * 0.5, 2);
+        r.y -= 0.16;
       } else {
-        r.x -= 0.3;
-        r.z = -0.28;
+        r.x -= 0.24;
+        r.z = -0.22;
       }
-    } else if (clip === 'graze') {
-      r.x = -0.46 + 0.1 * Math.sin(3 * t + node.side);
     }
   } else if (key === 'arm_L_lower' || key === 'arm_R_lower') {
     const swing = Math.sin(t * 3.8 + (node.side < 0 ? 0 : Math.PI));
@@ -1547,7 +1544,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'forged_metal', 'emissive_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),

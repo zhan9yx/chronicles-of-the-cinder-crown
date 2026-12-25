@@ -107,18 +107,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.096,
+        0.072,
         0.048,
         0.12
       ],
       "max": [
-        0.144,
+        0.12,
         0.096,
         0.168
       ]
     },
     "center": [
-      0.12,
+      0.096,
       0.072,
       0.144
     ],
@@ -583,38 +583,37 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
           }
         }
         for (let z = 24; z <= 27; z++) clearSem(0, 29, z);
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
-        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        // Symmetric lodStep:2-aligned eyes: fill ENTIRE 2x2x2 bin (y=34..35, z=20..21) with a single uniform
+        // high-contrast amber-gold iris color (0xf2b632) so both eyes match identically in +Z and 3/4.
         for (const s of [-1, 1]) {
           const ex = s * 4;
           for (let ox = -1; ox <= 1; ox++) {
             for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
+              for (let oz = -1; oz <= 1; oz++) {
                 clearSem(ex + s * ox, 34 + oy, 21 + oz);
               }
             }
           }
           for (let oy = 0; oy <= 1; oy++) {
             for (let oz = -1; oz <= 1; oz++) {
-              stampSem(ex - s, 34 + oy, 21 + oz, 0x0e0f12, 1);
+              stampSem(ex - s, 34 + oy, 21 + oz, evalColor(PAL.bareFold, ex - s, 34 + oy, 21 + oz), 1);
             }
           }
           for (let ox = 0; ox <= 1; ox++) {
             for (let oy = 0; oy <= 1; oy++) {
               for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 34 + oy, 21 + oz, isPupil ? 0x141010 : 0xd93829, 'eye_cornea');
+                stampSem(ex + s * ox, 34 + oy, 20 + oz, 0xf2b632, 'eye_cornea');
               }
             }
           }
           for (let ox = -1; ox <= 2; ox++) {
             for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + s * ox, 34 + 2, 21 + oz, 0x3b3533, 'eyelid_skin');
+              stampSem(ex + s * ox, 34 + 2, 20 + oz, 0x3b3533, 'eyelid_skin');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {
             for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + s * ox, 34 - 1, 21 + oz, 0x3b3533, 'eyelid_skin');
+              stampSem(ex + s * ox, 34 - 1, 20 + oz, 0x3b3533, 'eyelid_skin');
             }
           }
         }
@@ -713,21 +712,16 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
       draw,
       [0, 30.2, 30.8],
       [0, 26.2, 31.8],
-      1.55,
-      0.65,
+      1.6,
+      1.05,
       (x, y, z, t) => (t > 0.45 ? PAL.beakTip(x, y, z) : PAL.beakGold(x, y, z)),
       8
     );
 
-    // Overhanging rocky-slate brow ridges & fierce crimson eyes
+    // Overhanging rocky-slate brow ridges (eyes owned exclusively by aligned stampSem pass)
     for (const sx of [-1, 1]) {
       fillEllipsoid(draw, sx * 4.0, 35.6, 20.6, 2.0, 1.3, 3.0, PAL.bareFold);
-      draw.point(sx * 4.4, 34.0, 21.4, PAL.eyeRed);
-      draw.point(sx * 4.4, 34.0, 22.2, PAL.eyePupil);
-      draw.point(sx * 4.5, 34.6, 21.6, PAL.eyeGlint, 'eye_cornea');
     }
-    // Sparse bristled crown tuft at back of skull
-    paintFeatherBlade(draw, [0, 36.2, 16.5], [0, 39.2, 13.5], 1.6, 0.9, PAL.inkDark, 6);
   });
 
   // 6. Articulated lower beak mandible
@@ -1044,7 +1038,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 164,
     maxPrimitives: 228,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'vulture_plumage', 'hooked_beak', 'obsidian_talon']),
+    sharedMaterialKeys: Object.freeze(['vulture_plumage', 'hooked_beak', 'obsidian_talon']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

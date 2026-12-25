@@ -150,9 +150,24 @@ export const motionProfile = Object.freeze({
 });
 
 export const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.52], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
-  head: jointLimits('head', false, { rx: [-0.49, 0.38], ry: [-0.44, 0.44], rz: [-0.21, 0.21] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58], bend: 0.14 }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58], bend: 0.14 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.32], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.36 }),
+  head: jointLimits('head', false, { rx: [-0.3, 0.36], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.42 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.45], ry: [-0.42, 0.42], rz: [-0.18, 0.18] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.56], ry: [-0.18, 0.18], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.55 }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.14, 0.14], bend: 0.36 }),
 });
 
 export const motionFit = Object.freeze({
@@ -422,8 +437,8 @@ function buildSulfurTwinhornBullRig(assetId = ITEM_ID, ctx = {}) {
   const limbs = [
     { id: 'FL', s: -1, parent: 'torso', topZ: 24, midZ: 20, kneeZ: 21, footZ: 22, front: true },
     { id: 'FR', s: 1, parent: 'torso', topZ: 24, midZ: 20, kneeZ: 21, footZ: 22, front: true },
-    { id: 'BL', s: -1, parent: 'pelvis', topZ: -28, midZ: -34, kneeZ: -33, footZ: -28, front: false },
-    { id: 'BR', s: 1, parent: 'pelvis', topZ: -28, midZ: -34, kneeZ: -33, footZ: -28, front: false },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -28, midZ: -32, kneeZ: -31, footZ: -28, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -28, midZ: -32, kneeZ: -31, footZ: -28, front: false },
   ];
 
   for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
@@ -458,15 +473,15 @@ function buildSulfurTwinhornBullRig(assetId = ITEM_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 9, 0, footZ - 9], [x + 9, 14, footZ + 9], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 11], [x + 11, 14, footZ + 11], ({ hoof }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 11,
-        pasternR: 4.0,
-        hoofRadiusX: 4.8,
-        hoofLenBack: 4.6,
-        hoofLenFront: 5.2,
+        pasternR: front ? 4.4 : 4.8,
+        hoofRadiusX: front ? 5.6 : 6.4,
+        hoofLenBack: front ? 5.4 : 6.4,
+        hoofLenFront: front ? 6.0 : 6.8,
         hoofHeight: 5,
         pasternFwd: 0.7,
         cloven: true,

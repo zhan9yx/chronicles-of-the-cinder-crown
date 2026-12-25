@@ -333,16 +333,16 @@ export const COCKATOO_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
   crest_0: jointLimits('crest_0', false, { rx: [-0.55, 0.45], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.35, 0.95] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.95, 0.35] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.35, 0.35], ry: [-0.35, 0.35], rz: [-0.35, 1.55] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.35, 0.35], ry: [-0.35, 0.35], rz: [-1.55, 0.35] }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.24, 0.45] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.45, 0.24] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.2, 0.32] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.32, 0.2] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
 });
 
 // Continuous upright cockatoo axial profile [z, centreY, rx, ry] from square tail (-27) to hooked beak (+32)
@@ -454,6 +454,30 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
       if (clip === 'special' && n.name === 'jaw') {
         n.rotation.x = 0.22 * Math.max(0, Math.sin(t * 7.5));
+      }
+      const isFly = clip === 'fly' || clip === 'fly_flap' || clip === 'fly_glide';
+      if (isFly) {
+        const freq = clip === 'fly_glide' ? 2.4 : 12.5;
+        const flap = Math.sin(t * freq);
+        if (n.name === 'pelvis') {
+          n.position.y += 0.08 + 0.016 * Math.sin(t * freq - 0.8);
+        } else if (n.name === 'wing_L_shoulder') {
+          n.rotation.z = 1.12 + 0.36 * flap;
+          n.rotation.y = 0.22;
+        } else if (n.name === 'wing_R_shoulder') {
+          n.rotation.z = -1.12 - 0.36 * flap;
+          n.rotation.y = -0.22;
+        } else if (n.name === 'wing_L_inner') {
+          n.rotation.z = 0.24 + 0.16 * flap;
+        } else if (n.name === 'wing_R_inner') {
+          n.rotation.z = -0.24 - 0.16 * flap;
+        } else if (n.name === 'wing_L_wrist') {
+          n.rotation.z = 0.16 + 0.12 * flap;
+        } else if (n.name === 'wing_R_wrist') {
+          n.rotation.z = -0.16 - 0.12 * flap;
+        } else if (n.name === 'leg_L_upper' || n.name === 'leg_R_upper') {
+          n.rotation.x += 0.42;
+        }
       }
     },
   });

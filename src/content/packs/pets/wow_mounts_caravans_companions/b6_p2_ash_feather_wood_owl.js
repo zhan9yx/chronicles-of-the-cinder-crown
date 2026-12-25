@@ -748,7 +748,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         draw.clear(x, y, 18);
       }
     }
-    for (let y = 25; y <= 29; y++) {
+    for (let y = 27; y <= 29; y++) {
       for (const s of [-2, 2]) {
         draw.point(s, y, 17, PALETTE.discShade);
         draw.point(s, y, 18, PALETTE.discShade);
@@ -756,7 +756,6 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
     for (let x = -1; x <= 1; x++) {
       draw.point(x, 25, 17, PALETTE.ashDark);
-      draw.point(x, 26, 19, PALETTE.beakHorn);
     }
     draw.point(0, 30, 18, oralMeta.palate);
     draw.point(-1, 29, 18, oralMeta.palate);
@@ -784,7 +783,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     draw.point(0, 26, 21, PALETTE.beakTip);
   });
 
-  // 6. Articulated Compact Lower Hooked Owl Mandible (`jaw`) with recessed inner trough & sealed dark beak
+  // 6. Articulated Compact Lower Hooked Owl Mandible (`jaw`) with recessed inner trough & non-overlapping front beak cap
   part('jaw', 'head', hinge, [-3, 24, 13], [3, 30, 22], (draw) => {
     // Tucked interior hinge core strictly inside skull (z=14..17)
     for (let z = 14; z <= 17; z++) {
@@ -797,10 +796,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
       draw.point(x, 25, 18, oralMeta.tongue);
       draw.point(x, 24, 18, PALETTE.beakTip);
     }
+    // Recessed lower cheek struts strictly at z=17 (clear of head's z=18 discRim/discShade)
     for (const s of [-2, 2]) {
-      for (let y = 24; y <= 27; y++) draw.point(s, y, 18, PALETTE.beakHorn);
+      for (let y = 24; y <= 26; y++) draw.point(s, y, 17, PALETTE.ashDark);
     }
-    // Solid front dark horn lower beak cap at z=19..20
+    // Solid front dark horn lower beak cap exclusively owned at z=19..20
     for (let x = -1; x <= 1; x++) {
       draw.point(x, 25, 19, PALETTE.beakTip);
       draw.point(x, 26, 19, PALETTE.beakHorn);
@@ -861,12 +861,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
         ],
         PALETTE.legFeather,
       );
-      if (tag === 'R') {
-        draw.point(cx, 6, -1, PALETTE.strapLeather);
-        draw.point(cx + 1, 6, -1, PALETTE.brassRing);
-        draw.point(cx + 1, 5, -1, PALETTE.brassRing);
-        draw.point(cx + 1, 7, -1, PALETTE.strapLeather);
-      }
+      // Symmetric leather-and-brass message band on both shins (mirrored outward via s)
+      draw.point(cx, 6, -1, PALETTE.strapLeather);
+      draw.point(cx + s, 6, -1, PALETTE.brassRing);
+      draw.point(cx + s, 5, -1, PALETTE.brassRing);
+      draw.point(cx + s, 7, -1, PALETTE.strapLeather);
     });
 
     part(footName, lowerName, [cx, 3, footZ], [cx - 4, 0, footZ - 4], [cx + 4, 5, footZ + 6], (draw) => {

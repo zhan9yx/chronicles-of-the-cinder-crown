@@ -246,7 +246,8 @@ export const emergentActions = Object.freeze([
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
-  idle: 'graze',
+  idle: 'guard',
+  bendSign: 1,
   strideHz: 1.65,
   breathHz: 0.45,
   breath: 0.008,
@@ -280,7 +281,6 @@ export const availableActions = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -558,6 +558,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const vs = VOXEL_SIZE;
   const model = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
+    limits: HOUND_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? motionFit,
     motionProfile,
     availableActions,
@@ -717,7 +718,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         { x: hx, y: 43, z: -17, rxLat: 5.1, rxMed: 5.1, rFront: 6.6, rBack: 6.2 },
         { x: hx, y: 28, z: -21, rxLat: 4.2, rxMed: 4.2, rFront: 5.0, rBack: 5.0 },
         { x: hx, y: 14, z: -22, rxLat: 3.4, rxMed: 3.4, rFront: 3.8, rBack: 4.0 },
-      ], (x, y, z, vNorm) => shade(x, y, z, vNorm), { sideSign: s });
+      ], (_x, _y, _z, vNorm) => ({ color: vNorm < -0.35 ? cream : ochre, mat: 'fur' }), { sideSign: s });
     });
     bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 14, -22], [hx - 7, 5, -29], [hx + 7, 17, -14], ({ limb }) => {
       limb([

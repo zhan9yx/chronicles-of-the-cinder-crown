@@ -912,6 +912,204 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
   const handle = rigHandle.complete();
   handle.groundOffsetY = 0;
 
+  // --- Wave BLD-W04A: Pack-level smooth FK-grounded motion stabilizer (mesh untouched) ---
+  const _origAnimate = handle.animate;
+  const _smoothPos = (x, eps = 0.14) => 0.5 * (x + Math.sqrt(x * x + eps * eps)) - 0.5 * eps;
+  const _rotXYZ = (vx, vy, vz, rx, ry, rz) => {
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    // Apply X, then Y, then Z (matches Three.js Euler 'XYZ' default)
+    const y1 = vy * cx - vz * sx;
+    const z1 = vy * sx + vz * cx;
+    const x1 = vx;
+    const x2 = x1 * cy + z1 * sy;
+    const z2 = -x1 * sy + z1 * cy;
+    const y2 = y1;
+    return [x2 * cz - y2 * sz, x2 * sz + y2 * cz, z2];
+  };
+  const _footLowestY = () => {
+    const p = handle.joints.pelvis;
+    const r = handle.joints.root;
+    if (!p || !r) return 0;
+    const rootY = r.position.y;
+    const pRx = p.rotation.x, pRy = p.rotation.y, pRz = p.rotation.z;
+    let minY = Infinity;
+    for (const s of ['L', 'R']) {
+      const up = handle.joints[`leg_${s}_upper`];
+      const lo = handle.joints[`leg_${s}_lower`];
+      const ft = handle.joints[`leg_${s}_foot`];
+      if (!up || !lo || !ft) continue;
+      // Foot sole corners in foot-local space (sole at y = -5*VS, heel z = -4*VS, toe z = 9*VS)
+      const soles = [
+        [-4 * VOXEL_SIZE, -5 * VOXEL_SIZE, -4 * VOXEL_SIZE],
+        [4 * VOXEL_SIZE, -5 * VOXEL_SIZE, -4 * VOXEL_SIZE],
+        [-4 * VOXEL_SIZE, -5 * VOXEL_SIZE, 9 * VOXEL_SIZE],
+        [4 * VOXEL_SIZE, -5 * VOXEL_SIZE, 9 * VOXEL_SIZE],
+      ];
+      for (const pt of soles) {
+        let [x, y, z] = _rotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
+        x += ft.position.x; y += ft.position.y; z += ft.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
+        x += lo.position.x; y += lo.position.y; z += lo.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
+        x += up.position.x; y += up.position.y; z += up.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, pRx, pRy, pRz);
+        const wy = rootY + p.position.y + y;
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+  const _groundPelvis = (exact = true) => {
+    const p = handle.joints.pelvis;
+    if (!p) return;
+    const minY = _footLowestY();
+    if (exact || minY < 0) {
+      p.position.y -= minY;
+    }
+  };
+  const _resetJointsToBind = () => {
+    for (const j of Object.values(handle.joints)) {
+      if (!j || !j.pivotLocal) continue;
+      j.position.x = j.pivotLocal.x;
+      j.position.y = j.pivotLocal.y;
+      j.position.z = j.pivotLocal.z;
+      j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
+    }
+  };
+
+  handle.animate = function stabilizedTrollAnimate(t, clip = 'idle', params = {}) {
+    const j = handle.joints;
+    const key = typeof clip === 'string' ? clip : 'idle';
+    if (key === 'walk' || key === 'run' || key === 'backstep') {
+      _resetJointsToBind();
+      const isRun = key === 'run';
+      const isBack = key === 'backstep';
+      const dur = isRun ? 0.85 : isBack ? 0.90 : 1.20;
+      const dir = isBack ? -1 : 1;
+      const ph = ((t * 2 * Math.PI) / dur) * dir;
+      const sL = Math.sin(ph);
+      const sR = Math.sin(ph + Math.PI);
+      const hipAmp = isRun ? 0.44 : isBack ? 0.28 : 0.34;
+      const kneeAmp = isRun ? 0.54 : isBack ? 0.34 : 0.40;
+      const armAmp = isRun ? 0.42 : isBack ? 0.24 : 0.28;
+
+      const lu = j.leg_L_upper, ll = j.leg_L_lower, lf = j.leg_L_foot;
+      const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.leg_R_foot;
+      lu.rotation.x = -hipAmp * sL;
+      ru.rotation.x = -hipAmp * sR;
+      ll.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + 0.55));
+      rl.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55));
+      lf.rotation.x = -0.55 * (lu.rotation.x + ll.rotation.x);
+      rf.rotation.x = -0.55 * (ru.rotation.x + rl.rotation.x);
+
+      if (j.pelvis) {
+        j.pelvis.rotation.x = (isRun ? 0.08 : isBack ? -0.04 : 0.03) + 0.02 * Math.sin(ph * 2);
+        j.pelvis.rotation.y = (isRun ? 0.07 : 0.05) * sL;
+        j.pelvis.rotation.z = (isRun ? 0.035 : 0.025) * Math.cos(ph);
+      }
+      if (j.torso) {
+        j.torso.rotation.x = (isRun ? 0.14 : isBack ? -0.03 : 0.06) + 0.02 * Math.cos(ph * 2);
+        j.torso.rotation.y = -(isRun ? 0.10 : 0.07) * sL;
+      }
+      if (j.neck_0) j.neck_0.rotation.x = isRun ? -0.08 : -0.03;
+      if (j.head) {
+        j.head.rotation.x = (isRun ? -0.06 : -0.02) + 0.03 * Math.sin(ph * 2);
+        j.head.rotation.y = 0.03 * sL;
+      }
+      if (j.arm_L_upper) {
+        j.arm_L_upper.rotation.x = armAmp * sL;
+        j.arm_L_upper.rotation.z = -0.08;
+      }
+      if (j.arm_R_upper) {
+        j.arm_R_upper.rotation.x = armAmp * sR;
+        j.arm_R_upper.rotation.z = 0.08;
+      }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sL);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
+      _groundPelvis(true);
+      return;
+    }
+
+    if (key === 'attack') {
+      _resetJointsToBind();
+      const dur = 1.07;
+      const u = ((t % dur) + dur) % dur / dur;
+      // Smooth C1/C2 windup -> strike -> recovery envelope
+      const windup = Math.sin(Math.min(1, u / 0.42) * Math.PI) * (u < 0.42 ? 1 : 0);
+      const strike = u >= 0.30 && u <= 0.78 ? Math.sin(((u - 0.30) / 0.48) * Math.PI) : 0;
+      const env = strike * strike * (3 - 2 * strike);
+      const wEnv = windup * windup * (3 - 2 * windup);
+
+      if (j.pelvis) {
+        j.pelvis.rotation.x = -0.05 * wEnv + 0.09 * env;
+        j.pelvis.rotation.y = -0.08 * wEnv + 0.10 * env;
+      }
+      if (j.torso) {
+        j.torso.rotation.x = -0.10 * wEnv + 0.22 * env;
+        j.torso.rotation.y = -0.14 * wEnv + 0.18 * env;
+      }
+      if (j.neck_0) j.neck_0.rotation.x = 0.04 * wEnv - 0.08 * env;
+      if (j.head) j.head.rotation.x = 0.04 * wEnv - 0.10 * env;
+      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.38 * Math.max(wEnv, env);
+      if (j.arm_R_upper) {
+        j.arm_R_upper.rotation.x = -0.78 * wEnv + 0.38 * env - 0.16;
+        j.arm_R_upper.rotation.z = 0.14 + 0.12 * wEnv;
+      }
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.52 * wEnv - 0.24 * (1 - env);
+      if (j.arm_L_upper) {
+        j.arm_L_upper.rotation.x = -0.32 * wEnv - 0.44 * env;
+        j.arm_L_upper.rotation.z = -0.12;
+      }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.30 - 0.22 * env;
+      // Planted wide-ish knee flex during heavy maul strike (no foot pop)
+      const knee = 0.14 + 0.22 * env;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.10 - 0.16 * env;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
+      if (j.leg_L_foot) j.leg_L_foot.rotation.x = -(j.leg_L_upper.rotation.x + knee);
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 + 0.12 * env;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.85;
+      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.85);
+      _groundPelvis(true);
+      return;
+    }
+
+    if (key === 'sleep') {
+      _resetJointsToBind();
+      const breath = Math.sin((t * 2 * Math.PI) / 4.0);
+      const deep = 0.5 + 0.5 * breath;
+      if (j.pelvis) j.pelvis.rotation.x = 0.06;
+      if (j.torso) j.torso.rotation.x = 0.14 + 0.055 * breath;
+      if (j.neck_0) j.neck_0.rotation.x = 0.16 + 0.03 * breath;
+      if (j.head) {
+        j.head.rotation.x = 0.20 + 0.04 * breath;
+        j.head.rotation.z = 0.06 * Math.sin((t * 2 * Math.PI) / 8.0);
+      }
+      if (j.jaw) j.jaw.rotation.x = 0.08 + 0.06 * deep;
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.35;
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.35;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.18;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = 0.34;
+      if (j.leg_L_foot) j.leg_L_foot.rotation.x = -0.16;
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = -0.18;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.34;
+      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -0.16;
+      _groundPelvis(true);
+      return;
+    }
+
+    const res = _origAnimate(t, clip, params);
+    if (key === 'crouch') {
+      _groundPelvis(true);
+    } else {
+      _groundPelvis(false);
+    }
+    return res;
+  };
+
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

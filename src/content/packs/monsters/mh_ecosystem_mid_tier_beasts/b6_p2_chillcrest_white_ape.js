@@ -243,20 +243,29 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const CHILLCREST_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.16, 0.18], ry: [-0.16, 0.16], rz: [-0.12, 0.12] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.16, 0.16], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.12, 0.12], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.35], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.35], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.65, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.65, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.3, 0.34], ry: [-0.3, 0.3], rz: [-0.18, 0.18], bend: 0.32 }),
 });
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'plantigrade',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',

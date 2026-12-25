@@ -341,6 +341,8 @@ export const HIPPOGRIFF_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.36, 0.46], ry: [-0.58, 0.58], rz: [-0.22, 0.22] }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-1.15, 0.95] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.95, 1.15] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.08, 1.35], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.08, 1.35], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.55], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
 });
 
@@ -657,15 +659,22 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
       mouth.dentition({ point }, true);
 
-      // Option B micro-recessed fierce golden eagle eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
+      // Bold, uniform bright golden-amber eagle eyes (`eye_cornea`, lodStep:2-aligned 2x2 bins, zero competing dark/white pixels)
       for (const s of [-1, 1]) {
-        for (const dz of [33, 34]) {
-          for (const dy of [70, 71]) {
+        // Clear any occluding skull/tuft voxels in front (+Z) of BOTH eyes so +Z view reads bright golden-amber
+        for (const dy of [70, 71]) {
+          for (const dz of [36, 37, 38]) {
+            clear(s * 6, dy, dz);
             clear(s * 7, dy, dz);
-            point(s * 5, dy, dz, PAL.eyePupil, 1);
-            const col = (dy === 71 && dz === 34) ? PAL.eyeGlint : (dy === 70 && dz === 34) ? PAL.eyePupil : PAL.eyeGold;
-            point(s * 6, dy, dz, col, 'eye_cornea');
           }
+          // Uniform glowing golden-amber eye cornea fully exposed in +Z, FRONT 3/4, and SIDE (+X)
+          for (const dz of [34, 35]) {
+            point(s * 6, dy, dz, PAL.eyeGold, 'eye_cornea');
+            point(s * 7, dy, dz, PAL.eyeGold, 'eye_cornea');
+          }
+        }
+        // Flush upper eyelid / brow ridge strictly at z=33..34 (zero +Z overhang blocking golden eyes)
+        for (const dz of [33, 34]) {
           point(s * 6, 72, dz, PAL.stormDeep, 'eyelid_skin');
           point(s * 7, 72, dz, PAL.stormDeep, 'eyelid_skin');
           point(s * 6, 73, dz, PAL.stormDeep, 1);
@@ -674,7 +683,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     }
   );
 
-  // 3. JAW: Independent hinged lower eagle beak (`oralSculpt.lower` + condyle)
+  // 3. JAW: Independent hinged lower eagle beak (`oralSculpt.lower` + condyle, inset inside upper cheek walls to eliminate +Z coplanar z-fighting)
+  const jawInsetSections = (z) => {
+    const [cy, rx, ry] = HIPPOGRIFF_SECTIONS(z);
+    return [cy, Math.max(0.8, rx - 0.85), Math.max(0.8, ry - 0.65)];
+  };
   part(
     'jaw',
     'head',
@@ -682,7 +695,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     [evenLo(-9), evenLo(57), evenLo(21)],
     [9, 71, 45],
     ({ point, loft }) => {
-      loft(HIPPOGRIFF_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
+      loft(jawInsetSections, jawHinge[2], 42, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
       mouth.dentition({ point }, false);

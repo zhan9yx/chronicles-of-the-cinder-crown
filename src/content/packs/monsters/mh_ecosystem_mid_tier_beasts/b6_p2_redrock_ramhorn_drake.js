@@ -408,8 +408,8 @@ function shadeDrakeHead(x, y, z) {
   if (y >= 38 && z >= 23 && z <= 33 && ax <= 6) {
     return (z & 2) === 0 ? PAL.ridgeEdge : PAL.ridgeOchre;
   }
-  // Sandy lower jaw underside
-  if (y <= 29) return PAL.bellySand;
+  // Sandy lower jaw underside (kept behind front chin tip to avoid blocky +Z cream stripes)
+  if (y <= 29 && z <= 34) return PAL.bellySand;
   if (y >= 36) return n > 0.45 ? PAL.redrockBright : PAL.redrockDeep;
   return n > 0.48 ? PAL.redrockMid : PAL.canyonRust;
 }
@@ -503,39 +503,36 @@ function _w7b_orig_buildVisual(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
-        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
-        for (const s of [-1, 1]) {
-          const ex = s * 8;
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                clearSem(ex + s * ox, 36 + oy, 30 + oz);
-              }
-            }
-          }
+        // Exact mirror-symmetric lodStep:2 bins (head lo[0]=-12 -> L: [-10,-9] & [-8,-7], R: [6,7] & [8,9])
+        // Uniform high-contrast bright amber eye_cornea at y=36..37, z=30..32 + clear +Z sightline z=33..36
+        for (const eye of [
+          { xs: [-10, -9, -8, -7], innerX: -6, outerX: -11 },
+          { xs: [6, 7, 8, 9], innerX: 5, outerX: 10 },
+        ]) {
+          const { xs, innerX, outerX } = eye;
           for (let oy = 0; oy <= 1; oy++) {
+            const wy = 36 + oy;
             for (let oz = -1; oz <= 1; oz++) {
-              stampSem(ex - s, 36 + oy, 30 + oz, 0x0e0f12, 1);
+              stampSem(innerX, wy, 30 + oz, 0x0e0f12, 1);
             }
-          }
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 36 + oy, 30 + oz, isPupil ? 0x1a0c06 : 0xf5a623, 'eye_cornea');
+            for (let wz = 33; wz <= 36; wz++) {
+              for (const wx of xs) clearSem(wx, wy, wz);
+            }
+            for (let wz = 30; wz <= 32; wz++) {
+              clearSem(outerX, wy, wz);
+              for (const wx of xs) {
+                stampSem(wx, wy, wz, 0xf5a623, 'eye_cornea');
               }
             }
           }
-          for (let ox = -1; ox <= 2; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + s * ox, 36 + 2, 30 + oz, 0x8c3e26, 'eyelid_skin');
+          // Clean upper terracotta eyelid only (seated behind z<=32, clear front brow overhang)
+          for (let wz = 30; wz <= 32; wz++) {
+            for (const wx of xs) {
+              stampSem(wx, 38, wz, 0x8c3e26, 'eyelid_skin');
             }
           }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + s * ox, 36 - 1, 30 + oz, 0x8c3e26, 'eyelid_skin');
-            }
+          for (let wz = 33; wz <= 35; wz++) {
+            for (const wx of xs) clearSem(wx, 38, wz);
           }
         }
       }
@@ -661,34 +658,23 @@ function _w7b_orig_buildVisual(ctx = {}) {
         }
       }
 
-      // Prominent ivory drake fangs along upper jaw lip
+      // Clean staggered solid 1-voxel-deep ivory fangs along side upper lip (no front '=' double-stripe)
       for (const s of [-1, 1]) {
-        for (const fz of [32, 36, 40]) {
-          const fx = fz === 40 ? s * 3 : s * 4;
-          point(fx, 33, fz, PAL.fangIvory);
-          point(fx, 32, fz, PAL.fangIvory);
+        for (const fz of [32, 36]) {
+          point(s * 4, 33, fz, PAL.fangIvory);
+          point(s * 4, 32, fz, PAL.fangIvory);
         }
       }
-
-      // Fierce amber drake eyes tucked beneath armored sandstone brow ridges
-      for (const s of [-1, 1]) {
-        point(s * 7, 36, 30, PAL.eyeAmber, 'eye_cornea');
-        point(s * 7, 36, 31, PAL.eyePupil);
-        point(s * 7, 37, 31, PAL.eyeGlint, 'eye_cornea');
-        point(s * 8, 36, 30, PAL.eyeAmber, 'eye_cornea');
-        for (let bz = 28; bz <= 32; bz++) {
-          point(s * 7, 38, bz, PAL.ridgeOchre);
-          point(s * 8, 38, bz, PAL.ridgeEdge);
-        }
-      }
-
-      mouth.dentition({ point }, true);
     }
   );
 
   // --------------------------------------------------------------------------
   // 3. JAW: Heavy Fanged Lower Drake Jaw (`jaw` on `head`)
   // --------------------------------------------------------------------------
+  const jawInsetSections = (z) => {
+    const [cy, rx, ry] = DRAKE_SECTIONS(z);
+    return [cy, Math.max(1.2, rx - 1.5), Math.max(1.0, ry - 1.2)];
+  };
   part(
     'jaw',
     'head',
@@ -698,10 +684,17 @@ function _w7b_orig_buildVisual(ctx = {}) {
     ({ point, loft, rod }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
       rod([[-3.812, 33, 24, 4], [3.812, 33, 24, 4]], mouth.meta.gum);
-      loft(DRAKE_SECTIONS, jawHinge[2], 42, (x, y, z, v, u, depth) =>
+      loft(jawInsetSections, jawHinge[2], 41, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
-      mouth.dentition({ point }, false);
+      // Sculpted terracotta lip rim & clean staggered solid ivory lower fangs (no coplanar dentition stripes)
+      for (let x = -2; x <= 2; x++) {
+        point(x, 31, 42, x === 0 ? PAL.redrockDeep : PAL.redrockMid);
+      }
+      for (const s of [-1, 1]) {
+        point(s * 4, 32, 34, PAL.fangIvory);
+        point(s * 4, 33, 34, PAL.fangIvory);
+      }
     }
   );
 

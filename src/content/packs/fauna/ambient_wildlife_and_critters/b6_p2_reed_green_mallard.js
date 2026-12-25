@@ -408,12 +408,20 @@ export function build(ctx = {}) {
         clip === 'fly_glide' ||
         clip === 'takeoff';
       const isQuack = clip === 'roar' || clip === 'special' || clip === 'attack_wing_gust';
-      const isDabble = clip === 'graze' || clip === 'dive' || clip === 'attack_bite' || clip === 'attack';
+      const isDive = clip === 'dive';
+      const isDabble = clip === 'graze';
+      const isAttackBite = clip === 'attack_bite' || clip === 'attack';
       const isWalk = clip === 'walk' || clip === 'run';
 
-      if (n.name === 'neck') {
-        if (isDabble) {
+      if (n.name === 'torso' && isDive) {
+        n.rotation.x += 0.62 + 0.10 * Math.sin(t * 4.5);
+      } else if (n.name === 'neck') {
+        if (isDive) {
+          n.rotation.x += 0.85 + 0.14 * Math.sin(t * 4.5);
+        } else if (isDabble) {
           n.rotation.x += 0.56 + 0.12 * Math.sin(t * 5.0);
+        } else if (isAttackBite) {
+          n.rotation.x += 0.36 * Math.sin(t * 6.0);
         } else if (isAir) {
           n.rotation.x += 0.52;
         } else if (isWalk) {
@@ -421,10 +429,17 @@ export function build(ctx = {}) {
         }
       } else if (n.name === 'head' && isWalk) {
         n.rotation.x -= 0.14 * Math.sin(t * 14.0);
-      } else if (n.name === 'jaw' && (isQuack || isDabble)) {
-        n.rotation.x += 0.28 * (0.5 + 0.5 * Math.sin(t * 8.0));
+      } else if (n.name === 'head' && isDive) {
+        n.rotation.x += 0.38;
+      } else if (n.name === 'jaw' && (isQuack || isDabble || isAttackBite)) {
+        n.rotation.x += 0.24 * (0.5 + 0.5 * Math.sin(t * 8.0));
+      } else if (n.name === 'tail' && isDive) {
+        n.rotation.x -= 0.48;
       } else if (n.name === 'tail' && (clip === 'swim' || clip === 'idle' || isWalk)) {
         n.rotation.y += (isWalk ? 0.18 : 0.14) * Math.sin(t * 7.0);
+      } else if ((n.name === 'wing_L_shoulder' || n.name === 'wing_R_shoulder') && isDive) {
+        const s = n.name.includes('_L_') ? -1 : 1;
+        n.rotation.z += s * 0.22;
       }
     },
   });
@@ -448,22 +463,22 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Glossy Iridescent Emerald Head, Dark Eyes & Clean Flat Golden-Yellow Upper Bill
-  add('head', 'neck', [0, 35, 18], [-7, 30, 13], [7, 41, 34], ({ point, loft }) => {
+  add('head', 'neck', [0, 35, 18], [-8, 30, 12], [8, 42, 34], ({ point, loft }) => {
     const roofAt = (x) => (Math.abs(x) <= 1 ? 36 : 34);
     const inRoofCut = (x, y, z) => z >= 23 && z <= 24 && Math.abs(x) <= 2 && y < roofAt(x);
     loft(BODY_PROFILE, 18, 25, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : shadeMallardPlumage(x, y, z, v, u, d)));
     headToNeckPlug.draw(loft, HEAD_EMERALD);
 
-    // Clean broad flat spatulate golden-yellow upper duck bill (no pink condyle or dentition strips)
+    // Clean broad flat spatulate golden-yellow upper duck bill with refined rounded nail tip
     for (let z = 25; z <= 33; z += 1) {
       const t = (z - 25) / 8;
-      const halfW = t < 0.7 ? 3 : 2;
+      const halfW = t < 0.72 ? 3 : z === 33 ? 1 : 2;
       const yTop = z <= 27 ? 36 : 35;
       for (let x = -halfW; x <= halfW; x += 1) {
-        if (z === 33 && Math.abs(x) === 2) continue;
         for (let y = 34; y <= yTop; y += 1) {
-          const isNail = z === 33 && Math.abs(x) <= 1 && y === 34;
-          point(x, y, z, isNail ? BILL_NAIL(x, y, z) : BILL_YELLOW(x, y, z));
+          const isNail = z === 33 && x === 0 && y === 34;
+          const isTipShade = z === 32 && Math.abs(x) <= 1 && y === 34;
+          point(x, y, z, isNail ? BILL_NAIL(x, y, z) : isTipShade ? BILL_SHADOW(x, y, z) : BILL_YELLOW(x, y, z));
         }
       }
     }
@@ -503,7 +518,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Jaw: Articulated Clean Flat Lower Duck Bill
-  add('jaw', 'head', [0, 33, 20], [-3, 29, 20], [3, 34, 33], ({ point }) => {
+  add('jaw', 'head', [0, 33, 20], [-4, 28, 20], [4, 34, 34], ({ point }) => {
     // Solid TMJ hinge anchor inside head throat bulkhead
     for (let z = 20; z <= 22; z += 1) {
       for (let x = -1; x <= 1; x += 1) {
@@ -559,17 +574,17 @@ export function build(ctx = {}) {
   ]) {
     const xPad = (a, b) => (sx < 0 ? [-b, -a] : [a, b]);
 
-    const [sx0, sx1] = xPad(7, 14);
-    add(`wing_${sideName}_shoulder`, 'torso', [sx * 10, 19, 4], [sx0, 13, -3], [sx1, 26, 10], ({ point }) => {
-      for (let z = -2; z <= 8; z += 1) {
-        const t = (8 - z) / 10;
+    const [sx0, sx1] = xPad(8, 15);
+    add(`wing_${sideName}_shoulder`, 'torso', [sx * 10, 19, 4], [sx0, 13, -3], [sx1, 26, 8], ({ point }) => {
+      for (let z = -2; z <= 6; z += 1) {
+        const t = (6 - z) / 8;
         const [, rx] = BODY_PROFILE(z);
         const yBot = Math.round(15.2 - t * 0.8);
         const yTop = Math.round(22.6 + Math.sin(t * Math.PI) * 1.4);
         for (let y = yBot; y <= yTop; y += 1) {
           const bulge = Math.max(0, 1.4 - Math.abs(y - 19) * 0.25);
-          const xOut = Math.round(rx + 0.5 + bulge);
-          for (let d = 0; d <= 2; d += 1) {
+          const xOut = Math.round(rx + 1.0 + bulge);
+          for (let d = 0; d <= 1; d += 1) {
             const px = sx * (xOut - d);
             const col = y >= yTop - 1 ? BACK_BROWN(px, y, z) : FLANK_SPECKLE(px, y, z);
             point(px, y, z, col);

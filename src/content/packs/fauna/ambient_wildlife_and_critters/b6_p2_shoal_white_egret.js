@@ -437,7 +437,7 @@ export function build(ctx = {}) {
           const snap = Math.pow(Math.max(0, Math.sin(t * 5.4)), 2);
           n.rotation.x += 0.66 * snap;
         } else if (isGraze) {
-          n.rotation.x += 0.58 + 0.1 * Math.sin(t * 2.8);
+          n.rotation.x += 0.34 + 0.08 * Math.sin(t * 2.8);
         } else if (isAir) {
           // Classic egret/heron retracted S-curve neck in flight
           n.rotation.x -= 0.32;
@@ -447,7 +447,7 @@ export function build(ctx = {}) {
           const snap = Math.pow(Math.max(0, Math.sin(t * 5.4)), 2);
           n.rotation.x += 0.38 * snap;
         } else if (isGraze) {
-          n.rotation.x += 0.42 + 0.08 * Math.sin(t * 3.6);
+          n.rotation.x += 0.22 + 0.06 * Math.sin(t * 3.6);
         } else if (isAir) {
           n.rotation.x += 0.48;
         }
@@ -515,7 +515,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Sleek Crown, Delicate Trailing Occipital Aigrettes & Clean Upper Dagger Bill
-  add('head', 'neck_2', [0, 76, 19], [-5, 72, 6], [5, 83, 37], ({ point, loft }) => {
+  add('head', 'neck_2', [0, 76, 19], [-6, 72, 6], [6, 84, 38], ({ point, loft }) => {
     const roofAt = (x) => (Math.abs(x) <= 1 ? 78 : 76);
     const inRoofCut = (x, y, z) => z >= 23 && z <= 24 && Math.abs(x) <= 2 && y < roofAt(x);
     loft(BODY_PROFILE, 19, 36, (x, y, z, v, u, d) => {
@@ -525,32 +525,30 @@ export function build(ctx = {}) {
     });
     headToNeck2Plug.draw(loft, PLUME_SNOW);
 
-    // Vivid yellow-green lores (`eyelid_skin`) & stylized RPG golden eyes (`eye_cornea`: LOD0 Option 2 / LOD1 Option 1)
+    // Vivid yellow-green lores (`eyelid_skin`) & symmetric uniform glossy obsidian eyes (`eye_cornea`)
+    // Single uniform color per eye bin ensures identical rendering on both sides under lodStep: 2.
     for (const sx of [-1, 1]) {
       eyeBox(sx * 2, 79, 22, sx * 3, 80, 25, LORE_LIME, 'eyelid_skin');
       eyeBox(sx * 2, 76, 22, sx * 3, 76, 25, LORE_LIME, 'eyelid_skin');
-      eyeBox(sx * 2, 77, 23, sx * 3, 78, 24, (x, y, z) => {
-        const isOuter = Math.abs(x) === 3;
-        if (!isOuter) return 0xe4ded3;
-        if ((ctx?.lod ?? 0) >= 1) return y === 78 && z === 24 ? EYE_PUPIL : EYE_IRIS;
-        if (y === 78 && z === 24) return 0xfaf8f2;
-        if (y === 78 && z === 23) return EYE_PUPIL;
-        if (y === 77 && z === 23) return EYE_IRIS;
-        return 0xe4ded3;
-      }, 'eye_cornea');
+      eyeBox(sx * 2, 77, 24, sx * 3, 78, 25, EYE_PUPIL, 'eye_cornea');
     }
 
-    // Two delicate trailing occipital crown plumes (nape aigrettes) streaming backward
-    for (let i = 1; i <= 12; i += 1) {
-      const z = 19 - i;
-      const droop = Math.floor(i * i * 0.042);
-      const y = 79 - droop;
-      const spread = i > 5 ? 1 : 0;
-      point(-spread, y, z, AIGRETTE_SILK(-spread, y, z));
-      point(spread, y, z, AIGRETTE_SILK(spread, y, z));
-      if (i <= 4) {
-        point(0, y + 1, z + 1, PLUME_SNOW(0, y + 1, z + 1));
+    // Thick (2x2+ cross-section), 6-connected solid occipital crown plume sweep rooted inside the skull
+    // (z = 21..10) so lodStep: 2 downsampling never drops the bridge or leaves a floating island.
+    let prevY = 79;
+    for (let z = 21; z >= 10; z -= 1) {
+      const i = Math.max(0, 21 - z);
+      const droop = Math.floor(i * i * 0.032);
+      const yBase = Math.max(75, 79 - droop);
+      const yHi = Math.max(prevY, yBase);
+      const yLo = Math.min(prevY, yBase);
+      for (let yy = yLo; yy <= yHi + 1; yy += 1) {
+        const col = z <= 17 ? AIGRETTE_SILK : PLUME_SNOW;
+        point(-1, yy, z, col(-1, yy, z));
+        point(0, yy, z, col(0, yy, z));
+        point(1, yy, z, col(1, yy, z));
       }
+      prevY = yBase;
     }
 
     // Strictly enclosed interior throat bulkhead + interior-only vaulted palate inside egret skull

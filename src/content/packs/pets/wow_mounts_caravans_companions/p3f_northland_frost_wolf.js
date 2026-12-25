@@ -221,7 +221,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -370,6 +369,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -560,7 +560,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Sculpted wolf skull, dark snout tip, cheek ruff, oralSculpt upper palate & ice-blue eyes
-  partMat('head', 'neck_0', [0, 46, 28], [-11, 37, 22], [11, 55, 49], ({ point, clear, loft }) => {
+  partMat('head', 'neck_0', [0, 46, 28], [-12, 37, 22], [12, 55, 49], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeWolfCoat(x, y, z, 0));
     __w13aLoft(point, WOLF_PROFILE, 28, 47, (x, y, z, v, u, depth) => {
       if (z >= 33) {
@@ -600,15 +600,20 @@ function _w7b_orig_buildVisual(ctx = {}) {
       clear(0, 41, z);
     }
 
-    // Option B micro-recessed ice-blue northland wolf eyes with vertical slit & eyelid shutter
+    // Option B micro-recessed ice-blue northland wolf eyes aligned to lodStep: 2 bins ([-6,-5] -> -3, [4,5] -> 2)
+    // Pure symmetric PAL.eyeIce cornea across z=36..37 so both eyes glow identically cyan in +Z, 3/4, and +X
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 46, 35, s * 5 + 1, 47, 37, (x, y, z) => {
-        if (z === 35) return PAL.eyeRim;
-        if (x === s * 5 && z === 37) return [y === 47 ? PAL.eyeGlint : 0x0e1824, 'eye_cornea'];
-        return [PAL.eyeIce, 'eye_cornea'];
-      });
-      fillBox(point, s * 5 - 1, 48, 35, s * 5 + 1, 48, 38, () => [PAL.eyeRim, 'eyelid_skin']);
-      fillBox(point, s * 5 - 1, 49, 36, s * 5 + 1, 49, 38, PAL.furDeep);
+      const x0 = s < 0 ? -6 : 4;
+      const x1 = s < 0 ? -5 : 5;
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 46; y <= 47; y++) {
+          for (let z = 36; z <= 40; z++) clear(x, y, z);
+        }
+      }
+      fillBox(point, x0, 46, 35, x1, 47, 35, PAL.eyeRim);
+      fillBox(point, x0, 46, 36, x1, 47, 38, () => [PAL.eyeIce, 'eye_cornea']);
+      fillBox(point, x0, 48, 35, x1, 48, 37, () => [PAL.eyeRim, 'eyelid_skin']);
+      fillBox(point, x0, 49, 36, x1, 49, 37, PAL.furDeep);
       // Fluffy frost-white cheek ruff flare
       fillBox(point, s * 8, 42, 30, s * 9, 45, 34, PAL.frostWhite);
     }

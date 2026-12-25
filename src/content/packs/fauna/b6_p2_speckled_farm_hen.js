@@ -383,16 +383,28 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     draw.loft(body, -15, 11, speckledFeatherShade);
   });
 
-  // 2. NECK_0 (speckled curved avian neck)
-  part('neck_0', 'torso', [0, 23, 11], [-8, 16, 6], [8, 33, 19], (draw) => {
-    plugTorsoNeck.draw(draw.loft, PAL.umberDeep);
-    draw.loft(body, 10, 17, speckledFeatherShade);
+  // 2. NECK_0 (speckled curved avian neck, recessed inner socket rod to prevent z-fighting)
+  part('neck_0', 'torso', [0, 23, 11], [-8, 16, 6], [8, 34, 19], (draw) => {
+    draw.rod(
+      [
+        [0, 21.0, 10, 3.0],
+        [0, 22.8, 12, 3.0],
+      ],
+      PAL.umberDeep,
+    );
+    draw.loft(body, 12, 16, speckledFeatherShade);
   });
 
-  // 3. HEAD (clean sharp yellow beak + bright scarlet comb + recessed amber eyes)
-  part('head', 'neck_0', [0, 29, 16], [-7, 23, 11], [7, 40, 29], (draw) => {
-    plugNeckHead.draw(draw.loft, PAL.umberDeep);
-    draw.loft(head, 13, 27, (x, y, z, ny) => {
+  // 3. HEAD (even lodStep:2 bounds, sharp yellow beak, bright scarlet comb, high-contrast amber eyes)
+  part('head', 'neck_0', [0, 29, 16], [-8, 22, 10], [8, 40, 30], (draw) => {
+    draw.rod(
+      [
+        [0, 27.6, 14, 3.2],
+        [0, 29.0, 17, 3.2],
+      ],
+      PAL.umberDeep,
+    );
+    draw.loft(head, 17, 27, (x, y, z, ny) => {
       if (z >= 20 && y < 28) return null;
       if (z >= 21 && z <= 22 && Math.abs(x) <= 1 && y < 30) return null;
       return shadeHenHead(x, y, z, ny);
@@ -429,22 +441,21 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Option B recessed bright amber hen eyes seated 1v inward at |x|=3 with flush speckled plumage rim (zero protruding goggles)
+    // Crisp high-contrast lodStep:2-aligned amber-gold eyes with dark obsidian core & clear front sightline
     for (const side of [-1, 1]) {
+      const ex0 = side < 0 ? -4 : 3;
+      const ex1 = side < 0 ? -3 : 4;
       for (let y = 30; y <= 31; y++) {
-        for (let z = 17; z <= 18; z++) {
+        for (let z = 18; z <= 20; z++) {
           eyeClear(side * 5, y, z);
-          eyeClear(side * 4, y, z);
-          draw.point(side * 2, y, z, PAL.eyePupil);
         }
+        draw.point(side * 2, y, 18, PAL.eyePupil);
       }
-      eyeBox(side * 3, 30, 17, side * 3, 31, 18, (x, y, z) => {
-        if (y === 30 && z === 18) return PAL.eyePupil;
-        if (y === 31 && z === 18) return PAL.eyeGlint;
-        return PAL.eyeAmber;
+      eyeBox(ex0, 30, 18, ex1, 31, 19, (x, y, z) => {
+        if (y === 30 && z === 19) return PAL.eyePupil;
+        return 0xf5a820;
       }, 'eye_cornea');
-      eyeBox(side * 3, 32, 17, side * 4, 32, 18, (x, y, z) => speckledFeatherShade(x, y, z, 0.35), 'eyelid_skin');
-      eyeBox(side * 4, 29, 17, side * 4, 29, 18, (x, y, z) => speckledFeatherShade(x, y, z, -0.1), 'eyelid_skin');
+      eyeBox(ex0, 32, 18, ex1, 32, 19, () => PAL.umberDeep, 'eyelid_skin');
     }
   });
 
@@ -558,16 +569,16 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       draw.rod(
         [
           [lx, 14, -1, 3.0],
-          [lx, 9, 1, 2.0],
+          [lx, 9, -2, 2.0],
         ],
         PAL.russetMid,
       );
     });
 
-    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 9, 1], [lx - 3, 2, -4], [lx + 3, 11, 4], (draw) => {
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 9, -2], [lx - 3, 2, -5], [lx + 3, 11, 3], (draw) => {
       draw.rod(
         [
-          [lx, 9, 1, 1.5],
+          [lx, 9, -2, 1.5],
           [lx, 3, -1, 1.3],
         ],
         PAL.shankGold,
@@ -630,7 +641,7 @@ function applyHenWalkGait(joints, t, clip) {
     torso.rotation.x = (0.06 + 0.08 * bob) * amp;
     torso.rotation.z = -0.14 * s * amp;
     torso.rotation.y = -0.09 * s * amp;
-    torso.position.y = torso.pivotLocal.y + (0.010 + 0.018 * bob) * amp;
+    torso.position.y = torso.pivotLocal.y + (0.002 + 0.006 * bob) * amp;
   }
   const neck = touch('neck_0');
   if (neck) neck.rotation.x = (0.14 + 0.36 * nod) * amp;
@@ -650,7 +661,7 @@ function applyHenWalkGait(joints, t, clip) {
     const lo = touch(`leg_${side}_lower`);
     const ft = touch(`foot_${side}`);
     if (up) up.rotation.x = (-0.72 * lift + 0.42 * back) * amp;
-    if (lo) lo.rotation.x = 0.90 * lift * amp;
+    if (lo) lo.rotation.x = 0.55 * lift * amp;
     if (ft) ft.rotation.x = -(mainRx + (up ? up.rotation.x : 0) + (lo ? lo.rotation.x : 0) * 0.75) - 0.14 * lift * amp;
     const ws = touch(`wing_${side}_shoulder`);
     if (ws) ws.rotation.z += (side === 'L' ? -1 : 1) * 0.16 * bob * amp;
@@ -795,7 +806,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'speckled_feather', 'amber_eye']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'speckled_feather', 'amber_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

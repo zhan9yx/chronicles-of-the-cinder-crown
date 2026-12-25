@@ -183,11 +183,12 @@ export const motionProfile = Object.freeze({
 export const motionFit = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -12 * VOXEL_SIZE_M, VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
     Object.freeze({ id: 'saddle', bone: 'torso', at: Object.freeze([0, 31 * VOXEL_SIZE_M, 0]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
@@ -216,10 +217,10 @@ const DAPPLE_LIMITS = Object.freeze({
   leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.94], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_BL_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_BR_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FR: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BL: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_BR: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
 });
 
 const GRAY_PAL = Object.freeze({
@@ -481,7 +482,7 @@ function buildDappleSaddleHorse(ctx = {}) {
       ], () => ({ color: GRAY_PAL.stocking, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_F${side}_foot`, `leg_F${side}_lower`, [fx, 12, 25], [fx - 7, 0, 17], [fx + 7, 15, 35], ({ hoof }) => {
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 12, 25], [fx - 7, 0, 17], [fx + 7, 15, 35], ({ hoof }) => {
       hoof({
         cx: fx,
         cz: 25,
@@ -531,7 +532,7 @@ function buildDappleSaddleHorse(ctx = {}) {
       ], () => ({ color: GRAY_PAL.stocking, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
 
-    bone(`leg_B${side}_foot`, `leg_B${side}_lower`, [bx, 12, -29], [bx - 7, 0, -37], [bx + 7, 15, -19], ({ hoof }) => {
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [bx, 12, -29], [bx - 7, 0, -37], [bx + 7, 15, -19], ({ hoof }) => {
       hoof({
         cx: bx,
         cz: -29,

@@ -90,18 +90,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.132,
+        -0.154,
         0.044,
         0.198
       ],
       "max": [
-        -0.088,
+        -0.11,
         0.088,
         0.242
       ]
     },
     "center": [
-      -0.11,
+      -0.132,
       0.066,
       0.22
     ],
@@ -562,13 +562,16 @@ function _w7b_orig_build(ctx = {}) {
       const isRoar = clip === 'roar' || clip === 'special';
       const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce';
       const isFast = clip === 'run' || clip === 'attack_charge' || clip === 'attack_pounce';
+      const isSleep = clip === 'sleep';
 
       if (n.name === 'jaw') {
-        n.rotation.x += isRoar || isBite
-          ? 0.58 * (0.5 + 0.5 * Math.sin(t * 6.2))
-          : 0.05 * (0.5 + 0.5 * Math.sin(t * 1.7));
+        n.rotation.x += isSleep
+          ? 0.02
+          : isRoar || isBite
+            ? 0.42 * (0.5 + 0.5 * Math.sin(t * 6.2))
+            : 0.04 * (0.5 + 0.5 * Math.sin(t * 1.7));
       } else if (n.name === 'neck' && isRoar) {
-        n.rotation.x -= 0.24 * (0.5 + 0.5 * Math.sin(t * 3.6));
+        n.rotation.x -= 0.22 * (0.5 + 0.5 * Math.sin(t * 3.6));
       } else if (n.name === 'tail_0') {
         n.rotation.y += (isFast ? 0.25 : 0.15) * Math.sin(t * (isFast ? 5.8 : 2.3));
       } else if (n.name === 'tail_1') {
@@ -578,7 +581,7 @@ function _w7b_orig_build(ctx = {}) {
         n.rotation.x += 0.11 * Math.sin(t * 3.0);
       } else if (n.name === 'ear_L' || n.name === 'ear_R') {
         const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isRoar ? -0.24 : 0.09 * Math.sin(t * 2.6 + (s > 0 ? 0.5 : 0)));
+        n.rotation.z += s * (isSleep ? -0.06 : isRoar ? -0.22 : 0.07 * Math.sin(t * 2.6 + (s > 0 ? 0.5 : 0)));
       }
     },
   });
@@ -667,15 +670,13 @@ function sculptorWithHeadMat(r) {
     // Crag keratin nasal-brow crest plate
     addCragRidgePlate(point, 0, 44, 38, 3, 3, 4);
 
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      // Recessed eye socket cavity + solid dark backing strictly behind z<=40 + symmetric 1-vox brow overhang
       for (const _es of [-1, 1]) {
         for (let _ey = 38; _ey <= 39; _ey++) {
           for (let _ez = 41; _ez <= 44; _ez++) {
             for (let _ex = 5; _ex <= 9; _ex++) clear(_es * _ex, _ey, _ez);
           }
-          for (let _ez = 41; _ez <= 42; _ez++) {
-            point(_es * 4, _ey, _ez, 0x111014);
-          }
+          point(_es * 4, _ey, 40, 0x111014);
           point(_es * 5, _ey, 40, 0x111014);
           point(_es * 6, _ey, 40, 0x111014);
         }
@@ -685,22 +686,19 @@ function sculptorWithHeadMat(r) {
           }
         }
       }
-    // Fierce amber eyes, crag brow ridges, crimson cheek ruffs & upper fangs
+    // Fierce symmetric amber eyes, crag brow ridges, crimson cheek ruffs & upper fangs
     for (const sx of [-1, 1]) {
       for (let z = 40; z <= 43; z += 1) {
         point(sx * 6, 40, z, CRAG_PLATE_DARK(sx * 6, 40, z), 'eyelid_skin');
         point(sx * 5, 40, z, CRAG_PLATE_MID(sx * 5, 40, z), 'eyelid_skin');
       }
-      // Wave-18C Option B front-contrast polish: crisp dark socket backing + bright amber iris + specular catchlight
-      for (let _sy = 37; _sy <= 40; _sy += 1) {
-        point(sx * 4, _sy, 40, 0x0c0b0e);
-        point(sx * 4, _sy, 43, 0x0c0b0e);
-      }
-      for (let dx = 5; dx <= 6; dx += 1) {
-        point(sx * dx, 39, 41, dx === 5 ? 0xfcfdff : 0xffcb3d, 'eye_cornea');
-        point(sx * dx, 38, 41, 0xf2a51a, 'eye_cornea');
-        point(sx * dx, 39, 42, dx === 6 ? 0x100d0c : 0xffcb3d, 'eye_cornea');
-        point(sx * dx, 38, 42, dx === 6 ? 0x100d0c : 0xf2a51a, 'eye_cornea');
+      // Uniform bright amber iris across BOTH eye blocks so lodStep:2 never drops or darkens either eye
+      for (let z = 41; z <= 43; z += 1) {
+        for (let y = 38; y <= 39; y += 1) {
+          for (let dx = 5; dx <= 6; dx += 1) {
+            point(sx * dx, y, z, EYE_AMBER, 'eye_cornea');
+          }
+        }
       }
 
       // Swept dark-crimson cheek ruffs
@@ -716,7 +714,7 @@ function sculptorWithHeadMat(r) {
     // Strictly interior oral roof vault (z=44..46) & throat bulkhead (z=42..43), enclosed by muzzle
     for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
-        for (let y = 31; y <= 37; y++) point(x, y, z, mouth.meta.throat);
+        for (let y = 32; y <= 37; y++) point(x, y, z, mouth.meta.throat);
       }
     }
     for (let z = 44; z <= 46; z++) {
@@ -727,6 +725,12 @@ function sculptorWithHeadMat(r) {
         point(sx, 36, z, ORAL_PALATE);
         clear(sx * 2, 33, z);
         point(sx * 2, 34, z, ORAL_GUM);
+      }
+    }
+    // Clear lower chin overlap on head so it never z-fights with jaw's sandy-cream chin
+    for (let z = 41; z <= 49; z++) {
+      for (let x = -5; x <= 5; x++) {
+        for (let y = 27; y <= 30; y++) clear(x, y, z);
       }
     }
   });
@@ -751,8 +755,14 @@ function sculptorWithHeadMat(r) {
       point(sx * 2, 34, 46, FANG_IVORY);
       point(sx * 2, 35, 46, FANG_IVORY);
     }
-    // Small crimson chin beard tuft
-    fillTaperedTube(point, 0, 30, 44, 0, 28, 41, 1.8, 0.8, (x, y, z) =>
+    // Solid sandy-cream front chin cap to eliminate stray dark/z-fighting chin voxel
+    for (let z = 44; z <= 47; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 30, z, BELLY_SAND(x, 30, z));
+      }
+    }
+    // Small crimson chin beard tuft tucked symmetrically beneath the chin
+    fillTaperedTube(point, 0, 29, 43, 0, 28, 40, 1.5, 0.8, (x, y, z) =>
       MANE_DEEP_CRIMSON(x, y, z),
     );
   });

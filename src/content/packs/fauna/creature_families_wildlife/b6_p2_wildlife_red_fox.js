@@ -50,6 +50,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -300,7 +301,6 @@ export const MOTION_PROFILE = Object.freeze({
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'prowl',
-  'graze',
   'backstep',
   'attack_bite',
   'attack_pounce',
@@ -319,9 +319,28 @@ const SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
+export const FOX_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.20, 0.22], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.50], ry: [-0.40, 0.40], rz: [-0.20, 0.20] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.44], ry: [-0.44, 0.44], rz: [-0.22, 0.22] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.54], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.62, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.54], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.62, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.56], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.28, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.56], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.28, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+});
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -546,8 +565,8 @@ function _w7b_orig_build(ctx = {}) {
   bone('neck_0', 'torso', [0, 34, 19], [-10, 24, 12], [10, 49, 31], ({ sweep }) => {
     sweep([
       { x: 0, y: 34, z: 17, rx: 7.4, ryTop: 7.8, ryBot: 7.8 },
-      { x: 0, y: 38, z: 22, rx: 6.4, ryTop: 6.8, ryBot: 6.6 },
-      { x: 0, y: 41, z: 26, rx: 5.8, ryTop: 6.0, ryBot: 5.8 },
+      { x: 0, y: 38, z: 21, rx: 6.4, ryTop: 6.8, ryBot: 6.6 },
+      { x: 0, y: 40, z: 24, rx: 5.6, ryTop: 5.8, ryBot: 5.6 },
     ], (x, y, z, vNorm) => ({ color: vNorm < -0.22 ? cream : russet, mat: 'fur' }), { capStart: true, capEnd: true });
   });
 
@@ -565,35 +584,35 @@ function _w7b_orig_build(ctx = {}) {
     }, { capStart: true, capEnd: 'dome' });
     const builtSockets = [];
     for (const [side, s] of [['L', -1], ['R', 1]]) {
-      const ex = s * 4;
+      const xs = s < 0 ? [-4, -3] : [2, 3];
+      const ex = s < 0 ? -3.5 : 2.5;
       const ey = 42;
       const ez = 34;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          clear(ex + dx, ey + dy, ez + 2);
-          clear(ex + dx, ey + dy, ez + 1);
-          clear(ex + dx, ey + dy, ez);
+      // Clear forward sightline so eyes read crisply in +Z, FRONT 3/4, and SIDE (+X)
+      for (const px of xs) {
+        for (let py = 42; py <= 43; py++) {
+          clear(px, py, 35);
+          clear(px, py, 36);
+          clear(px, py, 37);
         }
+        // High-contrast dark charcoal eyelid above eye (separate y bin by=6)
+        point(px, 44, 33, 0x16181e, 'eyelid_skin');
+        point(px, 44, 34, 0x16181e, 'eyelid_skin');
+        // Solid bright golden-amber eye_cornea filling full by=5 (y=42..43) & bz=6 (z=33..34)
+        point(px, 42, 33, 0xffaa18, 'eye_cornea');
+        point(px, 43, 33, 0xffcc38, 'eye_cornea');
+        point(px, 42, 34, 0xffb424, 'eye_cornea');
+        point(px, 43, 34, 0xffd447, 'eye_cornea');
       }
-      for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, 0x8a3412, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, 0x8a3412, 'eyelid_skin');
-      }
-      point(ex + s, ey, ez, 0x8a3412, 'eyelid_skin');
-      point(ex - s, ey, ez, 0xd97706, 'eye_cornea');
-      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xfde047, 'eye_cornea');
-      point(ex, ey - 1, ez, 0xd97706, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
         center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
-          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          min: [+((xs[0]) * vs).toFixed(4), +((42 - HEAD_PIVOT[1]) * vs).toFixed(4), +((33 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((xs[1]) * vs).toFixed(4), +((43 - HEAD_PIVOT[1]) * vs).toFixed(4), +((34 - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
-        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#d97706', eyelidHex: '#8a3412', nocturnal: true,
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#ffb424', eyelidHex: '#16181e', nocturnal: true,
       });
     }
     eyeSocketsOut = builtSockets;
@@ -602,8 +621,8 @@ function _w7b_orig_build(ctx = {}) {
   bone('jaw', 'head', [0, 38, 30], [-4, 34, 28], [4, 40, 42], ({ sweep }) => {
     sweep([
       { x: 0, y: 38.4, z: 29, rx: 3.4, ryTop: 1.5, ryBot: 1.7 },
-      { x: 0, y: 37.5, z: 35, rx: 2.3, ryTop: 1.1, ryBot: 1.3 },
-      { x: 0, y: 36.8, z: 40, rx: 1.6, ryTop: 0.9, ryBot: 1.0 },
+      { x: 0, y: 37.5, z: 35, rx: 2.4, ryTop: 1.1, ryBot: 1.3 },
+      { x: 0, y: 36.8, z: 40, rx: 1.8, ryTop: 0.9, ryBot: 1.0 },
     ], () => ({ color: cream, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 

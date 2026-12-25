@@ -88,18 +88,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.028,
+        0.021,
         0.021,
         0.028
       ],
       "max": [
-        0.042,
+        0.035,
         0.035,
         0.042
       ]
     },
     "center": [
-      0.035,
+      0.028,
       0.028,
       0.035
     ],
@@ -521,59 +521,68 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (Math.abs(x) % 3 === 0 && y > 16) return wingDark(x, y, z);
       return mantle(x, y, z);
     });
-    // Throat bib & upper breast puff
-    wg.ellipsoid(0, 16, 9, 4.2, 3.5, 2.8, isYoung ? belly : bibBlack);
+    // Throat bib & upper breast puff (exact symmetric 4-bin range x=-3..3 under even wx0)
+    wg.ellipsoid(0, 16, 9, 3.3, 3.5, 2.8, isYoung ? belly : bibBlack);
     // Deep socket collar toward pelvis and neck
     wg.ellipsoid(0, 14, -1, 3.8, 3.4, 3.2, mantle);
     wg.ellipsoid(0, 19, 7, 3.8, 3.4, 3.4, mantle);
   });
 
-  // Short feathered neck (pivot [0, 19, 7]).
-  wBone('neck', 'torso', [0, 19, 7], [-7, 7, 15, 25, 2, 13], (wg) => {
+  // Short feathered neck (pivot [0, 19, 7], even wx0=-8 to match head/torso lodStep=2 bins).
+  wBone('neck', 'torso', [0, 19, 7], [-8, 8, 15, 25, 2, 13], (wg) => {
     wg.sweep(
       [
         [0, 18, 6, 4.6, 4.2, 4.2],
         [0, 22, 9, 4.2, 4.0, 4.0],
       ],
-      (x, y, z) => (z > 9 && y < 21 ? (isYoung ? belly(x, y, z) : bibBlack(x, y, z)) : crown(x, y, z))
+      (x, y, z) => (z > 9 && y < 21 && Math.abs(x) <= 3 ? (isYoung ? belly(x, y, z) : bibBlack(x, y, z)) : crown(x, y, z))
     );
   });
 
-  // Head with chestnut crown, white cheeks, black ear spot, dark eyes & integral conical beak.
+  // Head with chestnut crown, smooth white cheeks, dark eyes & integral conical beak.
+  // With wx0=-8 (even), lodStep=2 dx=1 winners mirror across x=0 as:
+  //   [-6,-5](-5) <-> [4,5](+5),  [-4,-3](-3) <-> [2,3](+3),  [-2,-1](-1) <-> [0,1](+1).
   wBone('head', 'neck', [0, 22, 9], [-8, 8, 18, 31, 4, 21], (wg) => {
-    const hRad = isYoung ? 5.5 : 5.1;
+    const hRad = isYoung ? 5.2 : 4.9;
     wg.ellipsoid(0, 24, 11, hRad, hRad, 5.5, (x, y, z) => {
       if (y >= 25) return crown(x, y, z);
       if (Math.abs(x) >= 3 && z >= 9 && z <= 14) return cheekWhite(x, y, z);
-      if (z >= 14 && y <= 22) return isYoung ? belly(x, y, z) : bibBlack(x, y, z);
+      if (z >= 14 && y <= 22 && Math.abs(x) <= 3) return isYoung ? belly(x, y, z) : bibBlack(x, y, z);
       return mantle(x, y, z);
     });
     // Socket core into neck
     wg.ellipsoid(0, 21, 8, 3.6, 3.2, 3.2, crown);
 
-    // Iconic black cheek spots and Option B Living Eyes at exact original coordinates
-    for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 4.5, 23, 11, 1.4, 1.5, 1.7, bibBlack);
-      for (const dx of [5, 6]) {
-        for (let y = 25; y <= 28; y += 1) {
-          for (let z = 13; z <= 15; z += 1) wg.clear(s * dx, y, z);
-        }
+    // Clear any stray outer voxel at |x| >= 6 so no extra [6,7] bin protrudes on +X.
+    for (const dx of [-8, -7, -6, 6, 7, 8]) {
+      for (let y = 20; y <= 30; y += 1) {
+        for (let z = 6; z <= 18; z += 1) wg.clear(dx, y, z);
       }
-      for (let y = 25; y <= 28; y += 1) {
-        for (let z = 13; z <= 14; z += 1) wg.set(s * 3, y, z, 0x161416);
+    }
+
+    // Exact lodStep=2 mirror-symmetric white cheeks, Living Eyes, and continuous chestnut crown.
+    // Eye bins: [-6,-5] (-5) <-> [4,5] (+5), y=25..26, z=13..14 (single uniform color, zero bleed).
+    for (let y = 25; y <= 26; y += 1) {
+      for (let z = 13; z <= 14; z += 1) {
+        for (const x of [-4, -3, -2, -1, 0, 1, 2, 3]) wg.set(x, y, z, cheekWhite);
+        for (const x of [-6, -5, 4, 5]) wg.set(x, y, z, 0x161416, 'eye_cornea');
       }
-      for (let y = 25; y <= 26; y += 1) {
-        for (let z = 13; z <= 14; z += 1) {
-          const col = (y === 26 && z === 14) ? 0xffffff : (z === 14 ? 0x161416 : 0x2b1e16);
-          wg.set(s * 4, y, z, col, 'eye_cornea');
-        }
+    }
+    // Smooth white cheeks below eyes (y=23..24) across full symmetric span
+    for (let y = 23; y <= 24; y += 1) {
+      for (let z = 11; z <= 14; z += 1) {
+        for (const x of [-5, -4, -3, 3, 4, 5]) wg.set(x, y, z, cheekWhite);
       }
-      for (const dx of [4, 5]) {
-        for (let y = 27; y <= 28; y += 1) {
-          for (let z = 13; z <= 14; z += 1) wg.set(s * dx, y, z, crown, 'eyelid_skin');
-        }
+    }
+    // Continuous chestnut crown above eyes (y=27..29)
+    for (let y = 27; y <= 28; y += 1) {
+      for (let z = 13; z <= 14; z += 1) {
+        for (const x of [-4, -3, 2, 3]) wg.set(x, y, z, crown);
+        for (const x of [-6, -5, 4, 5]) wg.set(x, y, z, crown, 'eyelid_skin');
       }
-      for (let z = 13; z <= 14; z += 1) wg.set(s * 5, 29, z, crown);
+    }
+    for (let z = 13; z <= 14; z += 1) {
+      for (const x of [-4, -3, 2, 3]) wg.set(x, 29, z, crown);
     }
 
     // Integral short conical seed-cracking beak (no separate jaw bone -> 0 oral cavity issues)

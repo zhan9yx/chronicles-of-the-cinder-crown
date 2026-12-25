@@ -353,9 +353,9 @@ export function buildVisual(ctx = {}) {
   // 1. AXIAL SONGBIRD BODY: pelvis -> torso -> neck_0 + notched forked tail_0
   const axialSpecs = [
     { name: 'pelvis', parent: 'root', from: -15, to: -3, pivot: -9, bend: 0.28 },
-    { name: 'torso', parent: 'pelvis', from: -3, to: 11, pivot: -3, bend: 0.26 },
-    { name: 'neck_0', parent: 'torso', from: 11, to: 15, pivot: 11, bend: 0.42 },
-    { name: 'tail_0', parent: 'pelvis', from: -24, to: -15, pivot: -15, bend: 0.45 },
+    { name: 'torso', parent: 'pelvis', from: -2, to: 11, pivot: -3, bend: 0.26 },
+    { name: 'neck_0', parent: 'torso', from: 12, to: 15, pivot: 11, bend: 0.42 },
+    { name: 'tail_0', parent: 'pelvis', from: -24, to: -16, pivot: -15, bend: 0.45 },
   ];
 
   for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
@@ -376,25 +376,24 @@ export function buildVisual(ctx = {}) {
       [evenLo(-12), evenLo(5), zLo],
       [12, 34, zHi],
       ({ point, loft, rod }) => {
-        plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = SPARROW_SECTIONS(pivot);
-          const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
+          const hubR = Math.max(1.5, Math.min(w, h) - 1.6);
           const dir = isTail ? 1 : -1;
           const pZ = Math.max(-24, Math.min(27, pivot + dir * 3));
           const [pCy] = SPARROW_SECTIONS(pZ);
           rod(
             [
               [0, cy, pivot, hubR],
-              [0, pCy, pZ, hubR * 0.9],
+              [0, pCy, pZ, hubR * 0.85],
             ],
             PAL.underCore
           );
         }
 
         if (isTail) {
-          // Tapered sepia tail base with subtle notched forked tip (微凹剪尾羽)
-          loft(SPARROW_SECTIONS, -20, -15, (x, y, z) => {
+          // Tapered sepia tail base with subtle notched forked tip
+          loft(SPARROW_SECTIONS, -20, -16, (x, y, z) => {
             if (Math.abs(x) >= 3) return PAL.tailEdge;
             return y >= 17 ? PAL.tailDark : PAL.tailMid;
           });
@@ -435,12 +434,19 @@ export function buildVisual(ctx = {}) {
     'head',
     'neck_0',
     [0, 26, 14],
-    [evenLo(-9), evenLo(19), evenLo(Math.min(9, headPlug.from))],
-    [9, 36, 29],
-    ({ point, loft }, setMat, clearMat) => {
-      headPlug.draw(loft, PAL.crownDark);
+    [-10, evenLo(19), evenLo(Math.min(10, headPlug.from))],
+    [10, 36, 29],
+    ({ point, loft, rod }, setMat, clearMat) => {
+      // Recessed inner neck socket rod (no coplanar outer shell overlap)
+      rod(
+        [
+          [0, 26.2, 13, 3.0],
+          [0, 27.0, 16, 3.2],
+        ],
+        PAL.crownDark
+      );
 
-      loft(SPARROW_SECTIONS, 14, 27, (x, y, z) => {
+      loft(SPARROW_SECTIONS, 16, 27, (x, y, z) => {
         if (z >= 21 && y < mouthLip(z)) return null;
         return shadeSparrowHead(x, y, z);
       });
@@ -471,20 +477,26 @@ export function buildVisual(ctx = {}) {
         clearMat(0, 25, z);
       }
 
-      // Bright glossy black songbird eyes with crisp catchlight (semantic eyelid + cornea)
+      // Bright high-contrast warm gold-amber songbird eyes visible against dark face mask
       for (const s of [-1, 1]) {
-        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
-          for (let y = 27; y <= 30; y++) {
-            for (let z = 17; z <= 20; z++) {
-              const isCore = y >= 28 && y <= 29 && z >= 18 && z <= 19;
-              if (isCore) {
-                const col = (y === 29 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : (y === 29 && z === 18 ? 0x161418 : 0xe5a44c);
-                setMat(x, y, z, col, 'eye_cornea');
-              } else if (y === 30 || y === 27 || z === 17 || z === 20) {
-                setMat(x, y, z, PAL.crownDark, 'eyelid_skin');
+        const ex0 = s < 0 ? -5 : 4;
+        const ex1 = s < 0 ? -4 : 5;
+        for (let x = ex0; x <= ex1; x++) {
+          for (let y = 28; y <= 29; y++) {
+            for (let z = 18; z <= 20; z++) {
+              if (z <= 19) {
+                setMat(x, y, z, 0xf5b432, 'eye_cornea');
+              } else {
+                // Keep front sightline clear of dark mask occlusion
+                clearMat(x, y, z);
               }
             }
           }
+        }
+        // Subtle dark lid on top only (no front occlusion)
+        for (let x = ex0; x <= ex1; x++) {
+          setMat(x, 30, 18, PAL.crownDark, 'eyelid_skin');
+          setMat(x, 30, 19, PAL.crownDark, 'eyelid_skin');
         }
       }
     }
@@ -515,8 +527,8 @@ export function buildVisual(ctx = {}) {
           for (let y = 21; y < floorY; y++) point(x, y, z, PAL.spotBlack);
         }
       }
-      // Solid jet-black throat bib front seal at z=20 (zero pink bleed on front bib)
-      for (let x = -2; x <= 2; x++) {
+      // Recessed jet-black throat bib seal at z=20 (avoid coplanar outer cheek/chin overlap)
+      for (let x = -1; x <= 1; x++) {
         point(x, 22, 20, PAL.spotBlack);
         point(x, 23, 20, PAL.spotBlack);
         point(x, 24, 20, PAL.spotBlack);
@@ -740,7 +752,7 @@ function applySparrowHopGait(joints, t, clip) {
   if (pelvis) {
     pelvis.rotation.x = (-0.30 * arc + 0.10 * u * u) * amp;
     pelvis.rotation.z = 0.08 * Math.cos(phi) * amp * u;
-    pelvis.position.y = pelvis.pivotLocal.y + (0.002 + 0.052 * Math.pow(u, 1.05)) * amp;
+    pelvis.position.y = pelvis.pivotLocal.y + (0.001 + 0.003 * Math.pow(u, 1.05)) * amp;
   }
   const torso = touch('torso');
   if (torso) torso.rotation.x = (-0.12 * arc + 0.08 * u) * amp;
@@ -757,9 +769,9 @@ function applySparrowHopGait(joints, t, clip) {
     const up = touch(`leg_${side}_upper`);
     const lo = touch(`leg_${side}_lower`);
     const ft = touch(`foot_${side}`);
-    if (up) up.rotation.x = (-0.72 * u) * amp;
-    if (lo) lo.rotation.x = (0.86 * u) * amp;
-    if (ft) ft.rotation.x = (-0.34 * u) * amp;
+    if (up) up.rotation.x = (-0.22 * u) * amp;
+    if (lo) lo.rotation.x = (0.28 * u) * amp;
+    if (ft) ft.rotation.x = (-0.10 * u) * amp;
     const ws = touch(`wing_${side}_shoulder`);
     if (ws) ws.rotation.z += s * 0.28 * arc * amp;
   }

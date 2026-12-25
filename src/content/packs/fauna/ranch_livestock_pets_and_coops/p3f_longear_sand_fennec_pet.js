@@ -212,7 +212,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_pounce',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -232,6 +231,7 @@ const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
+  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -427,6 +427,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const vs = VOXEL_SIZE;
   const rigHandle = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
+    limits: JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
@@ -502,16 +503,19 @@ function _w7b_orig_buildVisual(ctx = {}) {
           clear(ex + dx, ey + dy, ez);
         }
       }
-      for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, 0xc49f6e, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, 0xc49f6e, 'eyelid_skin');
+      for (let dz = 0; dz <= 1; dz++) {
+        const z = ez + dz;
+        for (let dx = 0; dx <= 1; dx++) {
+          const x = ex - s * dx;
+          // Crisp dark obsidian upper pupil + glowing desert-amber lower iris (2-voxel thick Z for LOD1 parity)
+          point(x, ey + 1, z, dx === 0 ? 0x161210 : 0x2b1d12, 'eye_cornea');
+          point(x, ey, z, dx === 0 ? 0x161210 : 0xf2b434, 'eye_cornea');
+        }
+        point(ex + s, ey + 1, z, 0xc49f6e, 'eyelid_skin');
+        point(ex + s, ey, z, 0xc49f6e, 'eyelid_skin');
+        point(ex - s, ey + 2, z, 0xc49f6e, 'eyelid_skin');
+        point(ex, ey + 2, z, 0xc49f6e, 'eyelid_skin');
       }
-      point(ex + s, ey, ez, 0xc49f6e, 'eyelid_skin');
-      point(ex - s, ey, ez, 0xa86424, 'eye_cornea');
-      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xf2aa4b, 'eye_cornea');
-      point(ex, ey - 1, ez, 0xa86424, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
         center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],

@@ -560,8 +560,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
         }
       }
-      // Option B Living Eyes at exact original coordinates
+      // Crisp high-contrast lodStep:2 mirror golden-amber eyes clearly visible against dark green head
       for (const s of [-1, 1]) {
+        const ex0 = s < 0 ? -6 : 4;
+        const ex1 = s < 0 ? -5 : 5;
         for (const dx of [6, 7]) {
           for (let y = 35; y <= 38; y++) {
             for (let z = 22; z <= 23; z++) clear(s * dx, y, z);
@@ -570,13 +572,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (let y = 35; y <= 36; y++) {
           for (let z = 22; z <= 23; z++) {
             point(s * 4, y, z, 0x111014);
-            const col = (y === 36 && z === 23) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
-            point(s * 5, y, z, col, 'eye_cornea');
+            for (let x = ex0; x <= ex1; x++) {
+              point(x, y, z, 0xf5b432, 'eye_cornea');
+            }
+          }
+          // Clear front emerald overhang along +Z
+          for (let x = ex0; x <= ex1; x++) {
+            clear(x, y, 24);
+            clear(x, y, 25);
           }
         }
-        for (const dx of [5, 6]) {
+        for (let x = ex0; x <= ex1; x++) {
           for (let y = 37; y <= 38; y++) {
-            for (let z = 22; z <= 23; z++) point(s * dx, y, z, 0x157355, 'eyelid_skin');
+            for (let z = 22; z <= 23; z++) point(x, y, z, 0x157355, 'eyelid_skin');
           }
         }
       }
@@ -654,15 +662,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     const [sx0, sx1] = xPad(8, 15);
     part(`wing_${side}_shoulder`, 'torso', [s * 11, 20, 4], [sx0, 14, -4], [sx1, 27, 11], ({ point }) => {
-      for (let z = -3; z <= 9; z++) {
-        const t = (9 - z) / 12;
+      for (let z = -3; z <= 7; z++) {
+        const t = (7 - z) / 10;
         const [, rx] = DUCK_SECTIONS(z);
         const yBot = Math.round(16.0 - t * 1.2);
         const yTop = Math.round(23.5 + Math.sin(t * Math.PI) * 1.6);
         for (let y = yBot; y <= yTop; y++) {
           const bulge = Math.max(0, 1.4 - Math.abs(y - 20) * 0.25);
-          const xOut = Math.round(rx + 0.6 + bulge);
-          for (let d = 0; d <= 2; d++) {
+          const xOut = Math.round(rx + 0.8 + bulge);
+          for (let d = 0; d <= 1; d++) {
             const px = s * (xOut - d);
             const col = y >= yTop - 1 ? PAL.backBrown : d === 0 ? PAL.bodySilver : PAL.bodySlate;
             point(px, y, z, col);

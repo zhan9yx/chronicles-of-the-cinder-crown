@@ -504,11 +504,43 @@ function applyFalconMotion(joints, t, clip, params) {
     set('head', -0.06 * Math.cos(phase * 2) * strut, 0.14 * Math.sin(elapsed * 2.1), null);
     set('tail', -0.08 * Math.abs(step), 0.12 * step * strut, null);
   }
+  if (isDive) {
+    const stoop = 0.5 + 0.5 * Math.sin(elapsed * 2.6 - 0.5);
+    const torso = byName.torso;
+    if (torso) {
+      torso.position.y = torso.pivotLocal.y + 0.052 + 0.018 * stoop;
+      torso.rotation.x = 0.86 + 0.16 * stoop;
+      torso.rotation.z = 0.06 * Math.sin(elapsed * 4.2);
+      torso.rotation.y = 0;
+      commitJoint(torso);
+    }
+    set('neck', 0.22 + 0.08 * stoop, 0, 0);
+    set('head', -0.20, 0, 0);
+    set('tail', -0.34 - 0.10 * stoop, 0, 0);
+    for (const tag of ['L', 'R']) {
+      set(`leg_${tag}_upper`, 0.82 + 0.12 * stoop, 0, 0);
+      set(`leg_${tag}_lower`, 0.52, 0, 0);
+      set(`foot_${tag}`, 0.34, 0, 0);
+    }
+  } else if (isAir) {
+    const torso = byName.torso;
+    if (torso) {
+      const lift = clip === 'takeoff' ? 0.038 * air : 0.044;
+      torso.position.y = torso.pivotLocal.y + lift;
+      if (clip === 'bank') torso.rotation.z = 0.34 * Math.sin(elapsed * 1.8);
+      commitJoint(torso);
+    }
+    for (const tag of ['L', 'R']) {
+      set(`leg_${tag}_upper`, 0.48 * air, 0, 0);
+      set(`leg_${tag}_lower`, 0.36 * air, 0, 0);
+      set(`foot_${tag}`, 0.18 * air, 0, 0);
+    }
+  }
   const flap =
     clip === 'fly_glide' || clip === 'bank'
       ? 0.06 * Math.sin(elapsed * 2.0)
       : isDive
-        ? -0.22
+        ? -0.32
         : air > 0.01
           ? 0.6 * Math.sin(elapsed * 10.8)
           : 0.03 * Math.sin(phase);
@@ -520,12 +552,19 @@ function applyFalconMotion(joints, t, clip, params) {
         sh.rotation.x = 0.14 * preenWave;
         sh.rotation.y = s * (0.28 + 0.12 * preenWave);
         sh.rotation.z = s * (-0.36 - 0.18 * preenWave);
+      } else if (isDive) {
+        // Dramatic peregrine-style swept delta wing tuck for high-speed stoop
+        const tremble = 0.04 * Math.sin(elapsed * 14.0);
+        const _we = _composeWingEulerXYZ(s * (0.36 + tremble), -s * 1.48, s * 0.62);
+        sh.rotation.x = _we.x;
+        sh.rotation.y = _we.y;
+        sh.rotation.z = _we.z;
       } else if (spreadAmt <= 0.01) {
         sh.rotation.x = 0.02 * Math.sin(phase) * strut;
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.025 * flap);
       } else {
-        const sweep = isDive ? 0.58 : 1.38;
+        const sweep = 1.38;
         const _we = _composeWingEulerXYZ(s * (0.18 * air + flap * spreadAmt), -s * sweep * spreadAmt, s * 1.4 * Math.min(1, spreadAmt * 1.1));
         sh.rotation.x = _we.x;
         sh.rotation.y = _we.y;
@@ -533,9 +572,9 @@ function applyFalconMotion(joints, t, clip, params) {
       }
       commitJoint(sh);
     }
-    set(`wing_${tag}_inner`, 0, 0, clip === 'preen' && tag === 'L' ? s * (0.32 + 0.14 * Math.sin(elapsed * 4.2)) : spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
-    set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
-    set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
+    set(`wing_${tag}_inner`, 0, isDive ? -s * 0.28 : 0, clip === 'preen' && tag === 'L' ? s * (0.32 + 0.14 * Math.sin(elapsed * 4.2)) : isDive ? s * 0.34 : spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_wrist`, 0, isDive ? -s * 0.24 : 0, isDive ? s * 0.26 : spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
+    set(`wing_${tag}_tip`, 0, 0, isDive ? s * 0.18 : spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
   }
   if (isAttack) {
     set('jaw', 0.24 * strikeWave, 0, 0);

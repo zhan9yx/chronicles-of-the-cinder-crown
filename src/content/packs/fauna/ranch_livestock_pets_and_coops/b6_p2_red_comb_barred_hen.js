@@ -554,9 +554,9 @@ function _w7b_orig_buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.barCharcoal);
   });
 
-  // 6. Barred Hen Head + Bright Crimson Serrated Comb + Sharp Golden Upper Beak + Amber Eyes
+  // 6. Barred Hen Head + Bright Crimson Serrated Comb + Sharp Golden Upper Beak + Symmetric Dark Obsidian Eyes
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
-  sculptMatBone(model, 'head', 'neck_1', [0, 33, 14], [-6, 28, 9], [6, 44, 28], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 33, 14], [-6, 28, 8], [6, 44, 28], (draw) => {
     draw.loft(headProfile, 11, 20, shadeHenHead);
     headPlug.draw(draw.loft, PALETTE.barSlate);
     // Clean, compact, sharply tapered golden upper pecking beak
@@ -587,28 +587,28 @@ function _w7b_orig_buildVisual(ctx = {}) {
         draw.point(0, y, cz, y === cy ? PALETTE.combHi : PALETTE.combRed);
       }
     }
-    // Option B micro-recessed amber hen eyes + upper eyelid shutter + crimson cheek earlobes
+    // Exact mirror-symmetric bold dark obsidian eye_cornea bins (lodStep:2 parity) + pale cheek framing
     for (const s of [-1, 1]) {
-      for (let ey = 33; ey <= 36; ey++) {
-        for (let ez = 15; ez <= 18; ez++) {
-          draw.clear(s * 4, ey, ez);
-          draw.clear(s * 3, ey, ez);
-        }
-      }
+      const ex0 = s < 0 ? -4 : 2;
+      const ex1 = s < 0 ? -3 : 3;
       for (let ey = 33; ey <= 34; ey++) {
         for (let ez = 15; ez <= 18; ez++) {
-          draw.point(s * 2, ey, ez, 0x0f172a);
-          const isPupil = ey === 34 && (ez === 16 || ez === 17);
-          const isGlint = ey === 34 && ez === 15;
-          const col = isGlint ? 0xffffff : isPupil ? PALETTE.eyeDark : PALETTE.eyeAmber;
-          draw.point(s * 3, ey, ez, col, 'eye_cornea');
+          for (let x = ex0; x <= ex1; x++) {
+            draw.point(x, ey, ez, PALETTE.eyeDark, 'eye_cornea');
+          }
+        }
+        // Clear front +Z overhang so BOTH eyes read identically
+        for (let x = ex0; x <= ex1; x++) {
+          draw.clear(x, ey, 19);
+          draw.clear(x, ey, 20);
         }
       }
-      for (let ez = 15; ez <= 18; ez++) {
-        draw.point(s * 3, 35, ez, 0x475569, 'eyelid_skin');
-        draw.point(s * 4, 35, ez, 0x475569, 'eyelid_skin');
-        draw.point(s * 3, 36, ez, 0x475569, 'eyelid_skin');
-        draw.point(s * 4, 36, ez, 0x475569, 'eyelid_skin');
+      // Pale cheek framing beneath both eyes so neither blends into barred plumage
+      for (let x = ex0; x <= ex1; x++) {
+        for (let ez = 15; ez <= 18; ez++) {
+          draw.point(x, 32, ez, PALETTE.barWhite);
+          draw.point(x, 35, ez, 0x475569, 'eyelid_skin');
+        }
       }
       draw.point(s * 4, 32, 15, PALETTE.combRed);
     }

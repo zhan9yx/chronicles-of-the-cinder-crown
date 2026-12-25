@@ -55,18 +55,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.03405,
+        -0.0425,
         0.0085,
         0.034
       ],
       "max": [
-        -0.02555,
+        -0.034,
         0.034,
         0.0595
       ]
     },
     "center": [
-      -0.0298,
+      -0.03825,
       0.02125,
       0.04675
     ],
@@ -94,18 +94,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.03395,
+        0.034,
         0.0085,
         0.034
       ],
       "max": [
-        0.04245,
+        0.0425,
         0.034,
         0.0595
       ]
     },
     "center": [
-      0.0382,
+      0.03825,
       0.02125,
       0.04675
     ],
@@ -481,9 +481,9 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
-  // 1. TORSO (slate-grey rockdove body with bright white rump patch)
+  // 1. TORSO (slate-grey rockdove body with bright white rump patch; trimmed at z=8 to avoid coplanar z-fighting with neck_0 at z=9)
   part('torso', 'root', [0, 19, 0], [-11, 10, -20], [11, 30, 12], (draw) => {
-    draw.loft(body, -18, 10, shadeDoveBody);
+    draw.loft(body, -18, 8, shadeDoveBody);
   });
 
   // 2. NECK_0 (iridescent emerald-green & violet-magenta neck sheen collar)
@@ -496,7 +496,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (slate-grey dove head, white waxy cere, slender dark upper beak, amber-orange eyes)
-  partEye('head', 'neck_0', [0, 29, 13], [-7, 24, plugHeadNeck.from], [7, 37, 33], (draw, setMat, clearMat) => {
+  partEye('head', 'neck_0', [0, 29, 13], [-8, 24, plugHeadNeck.from], [8, 37, 33], (draw, setMat, clearMat) => {
     plugHeadNeck.draw(draw.loft, (x, y, z) => (y <= 29 ? shadeIridescentNeck(x, y, z) : PAL.slateMain));
     draw.loft(head, 12, 31, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
@@ -511,23 +511,31 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
     draw.point(1, 32, 23, PAL.cereWhite);
     draw.point(0, 32, 24, PAL.cereWhite);
 
-    // Option B recessed amber-orange rockdove eyes beneath slate brow rim (recess >= 1.0 vox)
+    // Flush uniform amber-orange rockdove eyes aligned to lodStep: 2 bins for +X and +Z readability
     for (const s of [-1, 1]) {
       for (let y = 29; y <= 33; y++) {
-        for (let z = 16; z <= 20; z++) {
-          const isCore = y >= 30 && y <= 32 && z >= 17 && z <= 19;
+        for (let z = 16; z <= 22; z++) {
           clearMat(s * 4, y, z);
           clearMat(s * 5, y, z);
-          if (isCore) {
-            setMat(s * 3, y, z, 0x161414, 1);
-            const col = (y === 31 && z === 19) ? PAL.eyeGlint
-              : (y === 31 && z === 18) ? PAL.eyePupil : PAL.eyeAmber;
-            setMat(s * 4, y, z, col, 'eye_cornea');
-          } else if (y === 33 || y === 29 || z === 16 || z === 20) {
-            setMat(s * 4, y, z, PAL.slateMain, 'eyelid_skin');
-            setMat(s * 5, y, z, PAL.slateMain, 'eyelid_skin');
-          }
         }
+      }
+      // Solid dark orbital backing behind eye
+      for (let y = 30; y <= 31; y++) {
+        for (let z = 17; z <= 20; z++) {
+          setMat(s * 3, y, z, 0x161414, 1);
+        }
+      }
+      // Uniform bright amber-orange eye cornea across s*4..s*5, y=30..31, z=18..20 (no competing dark pupil in bin)
+      for (let y = 30; y <= 31; y++) {
+        for (let z = 18; z <= 20; z++) {
+          setMat(s * 4, y, z, PAL.eyeAmber, 'eye_cornea');
+          setMat(s * 5, y, z, PAL.eyeAmber, 'eye_cornea');
+        }
+      }
+      // Clean upper/lower eyelid framing behind front face only (never protruding at z=20+)
+      for (let z = 16; z <= 19; z++) {
+        setMat(s * 4, 32, z, PAL.slateMain, 'eyelid_skin');
+        setMat(s * 4, 29, z, PAL.slateMain, 'eyelid_skin');
       }
     }
     // Interior-only throat bulkhead at z = 20 (enclosed in slate skull) + vaulted interior palate at z = 23
@@ -815,7 +823,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 164,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'slate_plumage', 'iridescent_neck', 'coral_foot']),
+    sharedMaterialKeys: Object.freeze(['slate_plumage', 'iridescent_neck', 'coral_foot']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

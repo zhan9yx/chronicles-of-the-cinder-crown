@@ -804,19 +804,25 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
       `arm_${side}_upper`,
       'torso',
       [shX, 63, 0],
-      [Math.min(shX - 7, shX + s * 5), 40, -8],
-      [Math.max(shX + 7, shX + s * 5), 70, 9],
-      ({ point, rod }) => {
+      [Math.min(shX - 7, shX + s * 8), 40, -8],
+      [Math.max(shX + 7, shX + s * 8), 70, 9],
+      ({ point, clear, rod }) => {
         rod(
           [
-            [shX, 63, 0, 5.4],
-            [shX + s * 2, 53, 1, 4.8],
+            [shX, 63, 0, 5.2],
+            [shX + s * 2, 53, 1, 4.6],
             [shX + s * 3, 43, 2, 4.4],
           ],
           (x, y, z) => shadeBark(x, y, z, 0.1)
         );
-        // Emerald rune channel carved into upper ironwood arm
-        fillBox(point, shX + s * 6, 48, 0, shX + s * 6, 57, 2, [PAL.runeEmerald, 'emissive_rune']);
+        // Emerald rune channel recessed cleanly on outer upper ironwood arm (no coplanar z-fighting)
+        const runeX = shX + s * 7;
+        for (let y = 48; y <= 57; y += 1) {
+          for (let z = 0; z <= 2; z += 1) {
+            clear(shX + s * 6, y, z);
+            point(runeX, y, z, PAL.runeEmerald, 'emissive_rune');
+          }
+        }
       }
     );
 

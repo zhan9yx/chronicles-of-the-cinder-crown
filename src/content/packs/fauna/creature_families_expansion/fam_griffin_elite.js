@@ -103,18 +103,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.11,
+        0.088,
         0.11,
         0.154
       ],
       "max": [
-        0.154,
+        0.132,
         0.154,
         0.198
       ]
     },
     "center": [
-      0.132,
+      0.11,
       0.132,
       0.176
     ],
@@ -406,10 +406,12 @@ function makeGriffinShaders(look) {
   const isCanyon = look.regional === 'canyon_bronze';
 
   const shadePlumage = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isSun && (x + y) % 5 === 0) return gildedGoldPaint(x, y, z);
-    if (n > 0.52) return platinumFeatherPaint(x, y, z);
-    if (n > 0.22) return silverFeatherPaint(x, y, z);
+    if (isSun && (y + z) % 8 === 0) return gildedGoldPaint(x, y, z);
+    // Clean tonal plumage bands (no high-contrast per-voxel random speckle)
+    const band = y * 0.65 + z * 0.35;
+    const row = Math.floor(band / 5);
+    if (y >= 72 || row % 3 === 0) return platinumFeatherPaint(x, y, z);
+    if (row % 3 === 1 || y >= 56) return silverFeatherPaint(x, y, z);
     return slateFeatherPaint(x, y, z);
   };
 
@@ -629,7 +631,9 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (noble platinum-crested eagle head, direct-voxel hooked golden beak, gilded brow circlet & amber eyes)
-  partMat('head', 'neck_0', [0, 74, 28], [-11, 68, 12], [11, 98, 49], (draw) => {
+  // lo[0]=-12 (even) so lodStep=2 dx=1 winners mirror symmetrically around x=0:
+  //   [-6,-5](-5) <-> [4,5](+5),  [-4,-3](-3) <-> [2,3](+3),  [-2,-1](-1) <-> [0,1](+1).
+  partMat('head', 'neck_0', [0, 74, 28], [-12, 68, 12], [11, 98, 49], (draw) => {
     // Broad eagle cranium in platinum-white plumage (y = 71..86, z = 22..38)
     for (let y = 71; y <= 86; y++) {
       const ty = (y - 71) / 15;
@@ -647,48 +651,40 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Direct-voxel sculpted hooked golden eagle beak (z = 36..48, y = 70..81)
+    // Direct-voxel sculpted hooked golden eagle beak (z = 36..47, y = 70..81)
+    // Centered symmetric spans under lo[0]=-12: x in [-4..3] (base) -> [-2..1] (tip).
     for (let z = 36; z <= 47; z++) {
       const t = (z - 36) / 11;
-      const rx = Math.max(1.1, 4.2 * (1 - t * 0.78));
+      const xLo = t < 0.45 ? -4 : -2;
+      const xHi = t < 0.45 ? 3 : 1;
       const yTop = Math.round(80.5 - t * t * 6.5);
       const yBot = Math.round(72.5 - Math.max(0, t - 0.55) * 6.5);
-      for (let x = -4; x <= 4; x++) {
+      for (let x = xLo; x <= xHi; x++) {
         for (let y = yBot; y <= yTop; y++) {
-          if (Math.abs(x) <= rx) {
-            const isSlit = y === 74 && z <= 43 && Math.abs(x) >= rx - 1.2;
-            const isTip = z >= 45 || y <= 71;
-            const col = isSlit ? PAL.beakSlit : isTip ? PAL.beakTip : PAL.beakGold;
-            draw.point(x, y, z, col);
-          }
+          const isSlit = y === 74 && z <= 40 && (x <= xLo + 1 || x >= xHi - 1);
+          const isTip = z >= 45 || y <= 71;
+          const col = isSlit ? PAL.beakSlit : isTip ? PAL.beakTip : PAL.beakGold;
+          draw.point(x, y, z, col);
         }
       }
     }
 
-    // Option B recessed royal eagle eyes: dark backing inward, 1-voxel brow overhang,
-    // 2x2x2 layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim
-    for (const s of [-1, 1]) {
-      const exLo = Math.min(s * 5, s * 6);
-      const exHi = Math.max(s * 5, s * 6);
-      // Solid dark socket backing inward
+    // Exact lodStep=2 mirror-symmetric uniform golden-amber eyes ([-6,-5] <-> [4,5], y=79..80, z=35..36)
+    for (const [exLo, exHi, backX] of [[-6, -5, -4], [4, 5, 3]]) {
       for (let y = 79; y <= 80; y += 1) {
-        for (let z = 35; z <= 36; z += 1) draw.point(s * 4, y, z, 0x1e1814);
+        for (let z = 35; z <= 36; z += 1) draw.point(backX, y, z, 0x1e1814);
       }
-      // 1-voxel brow ridge overhang & upper/lower eyelid rim
       for (let x = exLo; x <= exHi; x += 1) {
         for (let z = 34; z <= 37; z += 1) draw.point(x, 81, z, PAL.eyeRim, 'eyelid_skin');
         for (let z = 35; z <= 36; z += 1) draw.point(x, 78, z, PAL.eyeRim, 'eyelid_skin');
       }
-      draw.point(s * 6, 79, 34, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 80, 34, PAL.eyeRim, 'eyelid_skin');
-      // Layered eye_cornea (2x2x2 for LOD1 preservation)
       for (let x = exLo; x <= exHi; x += 1) {
         for (let y = 79; y <= 80; y += 1) {
           for (let z = 35; z <= 36; z += 1) draw.point(x, y, z, PAL.eyeAmber, 'eye_cornea');
         }
       }
-      draw.point(s * 6, 79, 36, PAL.eyeCore, 'eye_cornea');
-      draw.point(s * 6, 80, 35, PAL.eyeCore, 'eye_cornea');
+    }
+    for (const s of [-1, 1]) {
       draw.point(s * 5, 81, 35, gildedGoldPaint(s * 5, 81, 35));
       // Towering swept-back platinum-gold ear-tuft crown plumes (y = 82..96, z = 14..32)
       draw.sweep([

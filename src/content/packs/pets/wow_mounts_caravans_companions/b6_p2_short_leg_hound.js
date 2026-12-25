@@ -194,7 +194,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
   'attack_bite',
   'hit_flinch',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -237,6 +236,7 @@ export const MOTION_PROFILE = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'canid',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',

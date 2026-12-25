@@ -77,18 +77,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.175,
+        -0.1875,
         0.05,
         0.225
       ],
       "max": [
-        -0.1,
+        -0.1125,
         0.125,
         0.25
       ]
     },
     "center": [
-      -0.1375,
+      -0.15,
       0.0875,
       0.2375
     ],
@@ -116,18 +116,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.125,
+        0.1125,
         0.05,
         0.225
       ],
       "max": [
-        0.2,
+        0.1875,
         0.125,
         0.25
       ]
     },
     "center": [
-      0.1625,
+      0.15,
       0.0875,
       0.2375
     ],
@@ -343,16 +343,26 @@ export const STRIGIBEAR_AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const STRIGIBEAR_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.28], ry: [-0.22, 0.22], rz: [-0.15, 0.15] }),
+  pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.4, 0.52], ry: [-0.62, 0.62], rz: [-0.26, 0.26] }),
   head: jointLimits('head', false, { rx: [-0.42, 0.46], ry: [-0.72, 0.72], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.42], ry: [-0.35, 0.35], rz: [-0.18, 0.18] }),
   mantle_L: jointLimits('mantle_L', false, { rx: [-0.35, 0.35], ry: [-0.48, 0.32], rz: [-0.78, 0.38] }),
   mantle_R: jointLimits('mantle_R', false, { rx: [-0.35, 0.35], ry: [-0.32, 0.48], rz: [-0.38, 0.78] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 // Heavy hunched plantigrade owlbear axial profile [z, centreY, rx, ry] from tail (-32) to hooked beak (+42)
@@ -379,6 +389,7 @@ const FIT_FRAME = Object.freeze({
 export const STRIGIBEAR_MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'plantigrade',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -409,7 +420,7 @@ export const STRIGIBEAR_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -0.02, 0.44]),
+      at: Object.freeze([0, -2 * VOXEL_SIZE_M, 14 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
   ]),
@@ -654,23 +665,23 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Option B micro-recessed nocturnal amber owl eyes with sliding eyelid shutter
+      // Symmetrical micro-recessed luminous amber owl eyes with sliding eyelid shutter
       for (const s of [-1, 1]) {
         for (let bx = 5; bx <= 7; bx++) {
           for (let by = 48; by <= 50; by++) {
-            clear(s * bx, by, 34);
             clear(s * bx, by, 35);
-            point(s * bx, by, 31, PAL.eyeCore);
+            clear(s * bx, by, 36);
+            point(s * bx, by, 32, PAL.eyeCore);
           }
         }
-        for (let dz = 32; dz <= 33; dz++) {
+        for (let dz = 33; dz <= 34; dz++) {
           for (let dy = 0; dy <= 2; dy++) {
             point(s * 5, 48 + dy, dz, PAL.eyeAmber, 'eye_cornea');
             point(s * 6, 48 + dy, dz, PAL.eyeCore, 'eye_cornea');
             point(s * 7, 48 + dy, dz, PAL.eyeAmber, 'eye_cornea');
           }
         }
-        point(s * 6, 50, 33, PAL.eyeGlint, 'eye_cornea');
+        point(s * 6, 50, 34, PAL.eyeGlint, 'eye_cornea');
         // Hard-edge sliding upper eyelid shutter + dark brow ridge
         for (let bx = 5; bx <= 7; bx++) {
           point(s * bx, 51, 33, PAL.plumageInk, 'eyelid_skin');

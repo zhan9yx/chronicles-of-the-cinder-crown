@@ -634,21 +634,20 @@ function _w8aOrig_buildVisual(ctx = {}) {
     // Radiant fan-shaped sunburst golden crown feather crest
     const crestPlumes = [
       [0, 28.4, 19.5, 0, 33.2, 17.5],
-      [0, 28.6, 17.8, 0, 34.2, 14.5],
-      [0, 28.0, 16.0, 0, 32.4, 11.2],
-      [1.8, 28.0, 17.5, 3.0, 31.8, 13.8],
-      [-1.8, 28.0, 17.5, -3.0, 31.8, 13.8],
+      [0, 28.6, 17.8, 0, 34.0, 15.0],
+      [0, 28.0, 16.0, 0, 31.8, 12.8],
+      [1.8, 28.0, 17.5, 2.8, 31.6, 14.4],
+      [-1.8, 28.0, 17.5, -2.8, 31.6, 14.4],
     ];
     for (const [x0, y0, z0, x1, y1, z1] of crestPlumes) {
       draw.rod(
         [
-          [x0, y0, z0, 1.15],
-          [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 0.85],
-          [x1, y1, z1, 0.50],
+          [x0, y0, z0, 1.25],
+          [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 1.05],
+          [x1, y1, z1, 0.95],
         ],
-        (x, y) => (y > y1 - 1.2 ? PAL.CREST_TIP : PAL.CREST_GOLD)
+        (x, y) => (y > y1 - 1.0 ? PAL.CREST_TIP : PAL.CREST_GOLD)
       );
-      draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_TIP);
     }
     // Option B locked living songbird eyes at exact original coordinates (side*4..5, y=25..26, z=19..21)
     for (const side of [-1, 1]) {

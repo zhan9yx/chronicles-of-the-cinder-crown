@@ -13,7 +13,7 @@
  * - Direct Skill 13 multi-material mesh buffer binding:
  *   - `metallic_forged`: forged weapon blades, belt buckle, shoulder studs,
  *     and crossbow steel prod.
- *   - `matte_voxel`: weathered leather armor, cloth hood/mask, satchel, and
+ *   - `opaque_voxel`: weathered leather armor, cloth hood/mask, satchel, and
  *     wrapped boots.
  * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
  *   (`jointLimits`) and `MOTION_FIT` (`preset: 'humanoid'`).
@@ -435,12 +435,12 @@ function makeMaterialSculptor(boneFn) {
     if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
     boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'matte_voxel') => {
+      const point = (x, y, z, color, matKey = 'opaque_voxel') => {
         if (color == null || color === 0) return;
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
       };
-      const rod = (nodes, color, matKey = 'matte_voxel') => {
+      const rod = (nodes, color, matKey = 'opaque_voxel') => {
         const colorFn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
@@ -449,7 +449,7 @@ function makeMaterialSculptor(boneFn) {
           { color: typeof color === 'number' ? color : 0x5c3e2c, colorFn, matKey, stepsPerSeg: 44 },
         );
       };
-      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'matte_voxel') => {
+      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'opaque_voxel') => {
         const ix0 = Math.round(Math.min(x0, x1));
         const ix1 = Math.round(Math.max(x0, x1));
         const iy0 = Math.round(Math.min(y0, y1));
@@ -521,32 +521,32 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         [0, 53, 0, 7.0],
       ],
       trousersSlate,
-      'matte_voxel',
+      'opaque_voxel',
     );
     // Heavy studded bandit belt with forged brass buckle (`metallic_forged`)
     box(-9, 49, -7, 9, 52, 7, (x, y, z) => {
       if (Math.abs(x) < 7 && Math.abs(z) < 6) return null;
       if (z >= 6 && Math.abs(x) <= 2) return [brassBuckle(x, y, z), 'metallic_forged'];
       if (isVeteran && y === 50 && (x + z) % 3 === 0) return [steelDark(x, y, z), 'metallic_forged'];
-      return [leatherDark(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [leatherDark(x, y, z), 'opaque_voxel'];
+    }, 'opaque_voxel');
 
     // Slung leather loot satchel on left hip (-X)
     box(-11, 41, -3, -8, 49, 3, (x, y, z) => {
       if (y === 45 && x === -11 && Math.abs(z) <= 1) return [brassBuckle(x, y, z), 'metallic_forged'];
-      return [jerkinLeather(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [jerkinLeather(x, y, z), 'opaque_voxel'];
+    }, 'opaque_voxel');
 
     // Bulging drawstring coin pouch on right hip (+X)
     box(8, 42, -2, 11, 48, 3, (x, y, z) => {
       if (y === 47) return [PAL.pouchGold, 'metallic_forged'];
-      return [clothSand(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [clothSand(x, y, z), 'opaque_voxel'];
+    }, 'opaque_voxel');
 
     // Weathered leather hip-tasset skirt flaps
-    box(-8, 39, -7, 8, 49, -5, jerkinLeather, 'matte_voxel');
-    box(-8, 40, 5, -3, 49, 7, jerkinLeather, 'matte_voxel');
-    box(3, 40, 5, 8, 49, 7, jerkinLeather, 'matte_voxel');
+    box(-8, 39, -7, 8, 49, -5, jerkinLeather, 'opaque_voxel');
+    box(-8, 40, 5, -3, 49, 7, jerkinLeather, 'opaque_voxel');
+    box(3, 40, 5, 8, 49, 7, jerkinLeather, 'opaque_voxel');
   });
 
   // 2. TORSO ([0, 54, 0]): Patched leather jerkin, diagonal satchel strap, scarf & studded shoulders
@@ -568,7 +568,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         // Patched worn leather jerkin panels
         return ((x + y) % 7 === 0) ? leatherDark(x, y, z) : jerkinLeather(x, y, z);
       },
-      'matte_voxel',
+      'opaque_voxel',
     );
 
     // Forged steel diagonal strap buckle & chest studs (`metallic_forged`)
@@ -576,7 +576,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
 
     // Asymmetric weathered leather or veteran riveted steel shoulder pauldrons
     for (const s of [-1, 1]) {
-      const mat = (isVeteran || s < 0) ? 'metallic_forged' : 'matte_voxel';
+      const mat = (isVeteran || s < 0) ? 'metallic_forged' : 'opaque_voxel';
       rod(
         [
           [s * 8.5, 74, 0, 3.8],
@@ -596,7 +596,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
       const zBack = Math.round(-8 - (75 - y) * 0.12);
       box(-halfW, y, zBack - 1, halfW, y, zBack, (x, yy, z) =>
         (yy <= hemY + 2 ? scarfCloth(x, yy, z) : hoodCloth(x, yy, z)),
-        'matte_voxel',
+        'opaque_voxel',
       );
     }
   });
@@ -609,7 +609,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         [0, 83, 1.0, 3.0],
       ],
       (x, y, z) => (y <= 81 ? scarfCloth(x, y, z) : skinTanned(x, y, z)),
-      'matte_voxel',
+      'opaque_voxel',
     );
   });
 
@@ -628,7 +628,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         if (y >= 94 || z <= -1) return PAL.hairDark;
         return z <= 1 ? skinShade(x, y, z) : skinTanned(x, y, z);
       },
-      'matte_voxel',
+      'opaque_voxel',
     );
 
     // Sharp alert eyes (L = -X, R = +X) with Turn 24 eye_cornea / eyelid_skin separation
@@ -638,7 +638,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
       box(ex - 1, 91, 6, ex + 1, 91, 7, skinShade, 'eyelid_skin');
       box(ex, 89, 6, ex, 90, 7, PAL.eyeDark, 'eye_cornea');
       box(ex - s, 89, 6, ex - s, 90, 7, PAL.eyeWhite, 'eye_cornea');
-      box(ex - 1, 92, 6, ex + 1, 92, 7, PAL.hairDark, 'matte_voxel');
+      box(ex - 1, 92, 6, ex + 1, 92, 7, PAL.hairDark, 'opaque_voxel');
     }
 
     // Pulled-up deep road hood framing head on hooded_dagger variant (or veteran steel brow-band on masked_axe)
@@ -646,8 +646,8 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
       box(-7, 84, -7, 7, 98, 6, (x, y, z) => {
         if (z >= 2 && Math.abs(x) <= 5 && y >= 85 && y <= 94) return null;
         if (Math.hypot(x / 7.2, (y - 91) / 7.4, (z + 0.5) / 7.2) > 1.05) return null;
-        return [hoodCloth(x, y, z), 'matte_voxel'];
-      }, 'matte_voxel');
+        return [hoodCloth(x, y, z), 'opaque_voxel'];
+      }, 'opaque_voxel');
     } else if (isVeteran) {
       // Riveted iron brow headband over masked raider's forehead (`metallic_forged`)
       box(-6, 93, -4, 6, 94, 7, (x, y, z) => {
@@ -675,7 +675,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
           [elbowX, 54.0, 0.5, 2.7],
         ],
         hoodCloth,
-        'matte_voxel',
+        'opaque_voxel',
       );
     });
 
@@ -688,24 +688,24 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
           [elbowX, 42.0, 4.0, 2.2],
         ],
         (x, y, z) => (y <= 50 ? leatherDark(x, y, z) : hoodCloth(x, y, z)),
-        'matte_voxel',
+        'opaque_voxel',
       );
 
       const hx = Math.round(elbowX);
       // Gloved fist
-      box(hx - 2, 39, 3, hx + 2, 43, 6, leatherDark, 'matte_voxel');
+      box(hx - 2, 39, 3, hx + 2, 43, 6, leatherDark, 'opaque_voxel');
 
       if (s > 0) {
         // RIGHT HAND WEAPON: Forged Curved Short Dagger (`hooded_dagger`) OR Bearded Hand-Axe (`masked_axe`)
         if (!isMaskedAxe) {
           // Wooden hilt + forged brass crossguard + curved steel blade (`metallic_forged`)
-          box(hx - 1, 39, 5, hx + 1, 42, 8, woodHaft, 'matte_voxel');
+          box(hx - 1, 39, 5, hx + 1, 42, 8, woodHaft, 'opaque_voxel');
           box(hx - 2, 39, 8, hx + 2, 43, 9, brassBuckle, 'metallic_forged');
           box(hx, 40, 9, hx + 1, 42, 16, steelBlade, 'metallic_forged');
           box(hx, 41, 16, hx + 1, 42, 19, steelBlade, 'metallic_forged');
         } else {
           // Bearded Bandit Hand-Axe: stout timber haft + forged crescent steel axehead (`metallic_forged`)
-          box(hx, 37, 5, hx + 1, 48, 7, woodHaft, 'matte_voxel');
+          box(hx, 37, 5, hx + 1, 48, 7, woodHaft, 'opaque_voxel');
           box(hx, 46, 7, hx + 1, 51, 13, steelDark, 'metallic_forged');
           box(hx, 44, 12, hx + 1, 52, 14, steelBlade, 'metallic_forged');
         }
@@ -713,7 +713,7 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         // LEFT HAND: Compact Hand-Crossbow (`masked_axe`) OR Veteran off-hand parrying dagger (`hooded_dagger`)
         if (isMaskedAxe) {
           // Wooden tiller stock + forged steel crossbow prod & bolt (`metallic_forged`)
-          box(hx - 1, 41, 5, hx + 1, 43, 13, woodHaft, 'matte_voxel');
+          box(hx - 1, 41, 5, hx + 1, 43, 13, woodHaft, 'opaque_voxel');
           box(hx - 6, 42, 11, hx + 6, 43, 13, steelDark, 'metallic_forged');
           box(hx, 43, 8, hx, 44, 16, steelBlade, 'metallic_forged');
         } else if (isVeteran) {
@@ -737,18 +737,17 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
           [hx, 48.0, 0.0, 4.2],
           [hx, 44.5, 0.0, 3.9],
           [hx, 34.0, 0.5, 3.3],
-          [hx, 23.0, 0.5, 2.9],
+          [hx, 24.5, 0.5, 2.9],
         ],
-        trousersSlate,
-        'matte_voxel',
+        (x, y, z) => ((y === 34 || y === 35) ? leatherDark(x, y, z) : trousersSlate(x, y, z)),
+        'opaque_voxel',
       );
     });
 
     part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 24.5, 0.5], [xLegLo, 4, -6], [xLegHi, 30, 6], ({ rod }) => {
       rod(
         [
-          [hx, 27.0, 0.5, 2.9],
-          [hx, 24.5, 0.5, 2.8],
+          [hx, 24.5, 0.5, 2.85],
           [hx, 15.0, 0.0, 2.5],
           [hx, 5.5, 0.0, 2.4],
         ],
@@ -757,15 +756,15 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
           if (y >= 13 && y <= 21) return (y % 2 === 0 ? clothSand(x, y, z) : leatherDark(x, y, z));
           return leatherWorn(x, y, z);
         },
-        'matte_voxel',
+        'opaque_voxel',
       );
     });
 
     // Sturdy strapped leather road boot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
     part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [xLegLo, 0, -5], [xLegHi, 9, 9], ({ box, point }) => {
       const fx = Math.round(hx);
-      box(fx - 2, 2, -2, fx + 2, 7, 4, leatherWorn, 'matte_voxel');
-      box(fx - 2, 0, -2, fx + 2, 1, 7, leatherDark, 'matte_voxel');
+      box(fx - 2, 2, -2, fx + 2, 7, 4, leatherWorn, 'opaque_voxel');
+      box(fx - 2, 0, -2, fx + 2, 1, 7, leatherDark, 'opaque_voxel');
       point(fx, 4, 4, brassBuckle(fx, 4, 4), 'metallic_forged');
     });
   }
@@ -942,7 +941,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 42000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'metallic_forged']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

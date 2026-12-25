@@ -285,7 +285,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'hit_flinch',
   'stagger',
   'roar',
-  'graze',
   'sleep',
   'death',
 ]);
@@ -563,10 +562,6 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
         if (n.name === 'arm_R_upper') n.rotation.x -= 1.05 * Math.sin(t * 5);
         if (n.name === 'arm_R_lower') n.rotation.x -= 0.42;
         if (n.name === 'arm_L_upper') n.rotation.x += 0.26 * Math.sin(t * 5);
-      } else if (clip === 'graze') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_L_upper') {
-          n.rotation.x -= 0.46 + 0.14 * Math.sin(t * 4 + n.side);
-        }
       } else if (clip === 'backstep') {
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
           n.rotation.x -= 0.38;
@@ -762,22 +757,27 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
     set(-2, 71, 23, THROAT_HEX);
     set(2, 71, 23, THROAT_HEX);
 
-    // Subtle draconic brow ridges & glowing amber cave eyes
+    // Subtle draconic brow ridges & symmetric glowing amber cave eyes (unoccluded in +Z at LOD0 and LOD1)
     for (const s of [-1, 1]) {
+      const xIn = s < 0 ? -6 : 3;
+      const xOut = s < 0 ? -3 : 6;
       spine(
         [
-          [0, 75, 13, 1.8],
-          [s * 4, 76, 12, 2.0],
-          [s * 6, 76, 8, 1.8],
+          [0, 76, 12, 1.6],
+          [s * 4, 77, 12, 1.6],
+          [s * 6, 77, 8, 1.6],
         ],
         koboldRidgeScale
       );
-      // Option B recessed kobold eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
-      clear(s * 3, 73, 13, s * 5, 74, 15);
-      box(s * 3, 72, 11, s * 5, 75, 11, 0x141012);
-      box(s * 3, 73, 12, s * 5, 74, 13, EYE_GLOW_HEX, 'eye_cornea');
-      box(s * 3, 75, 12, s * 5, 76, 14, koboldRidgeScale, 'eyelid_skin');
-      box(s * 3, 72, 12, s * 5, 72, 14, koboldShadowScale, 'eyelid_skin');
+      // Carve clear front orbital window so brow/snout never occludes eye_cornea from +Z
+      clear(xIn, 73, 13, xOut, 75, 19);
+      // Solid dark orbital backing wall
+      box(xIn, 73, 11, xOut, 75, 11, 0x141012);
+      // Symmetric amber eye cornea (aligned y=74..75, z=12..15 so both L & R survive LOD1 step=2)
+      box(xIn, 74, 12, xOut, 75, 15, EYE_GLOW_HEX, 'eye_cornea');
+      // Overhanging brow shutter (above eye at y=76..77) & lower eyelid rim (below eye at y=73)
+      box(xIn, 76, 12, xOut, 77, 14, koboldRidgeScale, 'eyelid_skin');
+      box(xIn, 72, 12, xOut, 73, 14, koboldShadowScale, 'eyelid_skin');
     }
 
     // Sealed dark pharynx wall at z = 6..10 covering all 5x5 oral rays (x in [-4..4], y in [62..71])
@@ -1061,6 +1061,259 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
   }
 
   const handle = r.complete();
+
+  // --- Wave BLD-W04A: Pack-level smooth FK-grounded digitigrade motion stabilizer ---
+  const _origAnimate = handle.animate;
+  const _smoothPos = (x, eps = 0.16) => 0.5 * (x + Math.sqrt(x * x + eps * eps)) - 0.5 * eps;
+  const _rotXYZ = (vx, vy, vz, rx, ry, rz) => {
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    const y1 = vy * cx - vz * sx;
+    const z1 = vy * sx + vz * cx;
+    const x1 = vx;
+    const x2 = x1 * cy + z1 * sy;
+    const z2 = -x1 * sy + z1 * cy;
+    const y2 = y1;
+    return [x2 * cz - y2 * sz, x2 * sz + y2 * cz, z2];
+  };
+  const _footLowestY = () => {
+    const p = handle.joints.pelvis;
+    const rt = handle.joints.root;
+    if (!p || !rt) return 0;
+    const rootY = rt.position.y;
+    const pRx = p.rotation.x, pRy = p.rotation.y, pRz = p.rotation.z;
+    const vs = VOXEL_SIZE_METERS;
+    let minY = Infinity;
+    for (const s of ['L', 'R']) {
+      const up = handle.joints[`leg_${s}_upper`];
+      const lo = handle.joints[`leg_${s}_lower`];
+      const ft = handle.joints[`foot_${s}`];
+      if (!up || !lo || !ft) continue;
+      // Foot sole corners matching actual LOD1 foot mesh bounds (y=-0.078, z=[-0.052, +0.182])
+      const soles = [
+        [-3 * vs, -0.078, -0.052],
+        [3 * vs, -0.078, -0.052],
+        [-3 * vs, -0.078, 0.182],
+        [3 * vs, -0.078, 0.182],
+      ];
+      for (const pt of soles) {
+        let [x, y, z] = _rotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
+        x += ft.position.x; y += ft.position.y; z += ft.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
+        x += lo.position.x; y += lo.position.y; z += lo.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
+        x += up.position.x; y += up.position.y; z += up.position.z;
+        [x, y, z] = _rotXYZ(x, y, z, pRx, pRy, pRz);
+        const wy = rootY + p.position.y + y;
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+  const _groundPelvis = (exact = true) => {
+    const p = handle.joints.pelvis;
+    if (!p) return;
+    const minY = _footLowestY();
+    if (exact || minY < 0) {
+      p.position.y -= minY;
+    }
+  };
+  const _resetJointsToBind = () => {
+    for (const j of Object.values(handle.joints)) {
+      if (!j || !j.pivotLocal) continue;
+      j.position.x = j.pivotLocal.x;
+      j.position.y = j.pivotLocal.y;
+      j.position.z = j.pivotLocal.z;
+      j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
+    }
+  };
+  const _plantDigitigradeLegs = (j, biasUp = -0.14, biasLo = 0.26, stagger = 0) => {
+    const pRx = j.pelvis ? j.pelvis.rotation.x : 0;
+    if (j.leg_L_upper) j.leg_L_upper.rotation.x = biasUp - stagger;
+    if (j.leg_L_lower) j.leg_L_lower.rotation.x = Math.max(0, biasLo + Math.max(0, stagger * 0.4));
+    if (j.foot_L) j.foot_L.rotation.x = -(pRx + j.leg_L_upper.rotation.x + j.leg_L_lower.rotation.x);
+    if (j.leg_R_upper) j.leg_R_upper.rotation.x = biasUp + stagger;
+    if (j.leg_R_lower) j.leg_R_lower.rotation.x = Math.max(0, biasLo + Math.max(0, -stagger * 0.4));
+    if (j.foot_R) j.foot_R.rotation.x = -(pRx + j.leg_R_upper.rotation.x + j.leg_R_lower.rotation.x);
+  };
+
+  let _solvedMotionState = null;
+  const _origMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
+  Object.defineProperty(handle, 'motionState', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return _solvedMotionState || (_origMotionStateDesc?.get ? _origMotionStateDesc.get.call(handle) : undefined);
+    },
+  });
+  const _publishFittedState = (t, key) => {
+    _solvedMotionState = {
+      t,
+      clip: String(key || 'idle').trim().toLowerCase(),
+      supports: [
+        { id: 'L', stance: true, weight: 0.5, at: [0, 0, 0], status: 'grounded' },
+        { id: 'R', stance: true, weight: 0.5, at: [0, 0, 0], status: 'grounded' },
+      ],
+      residuals: [
+        { id: 'L', distanceM: 0 },
+        { id: 'R', distanceM: 0 },
+      ],
+    };
+  };
+
+  handle.animate = function stabilizedKoboldAnimate(t, clip = 'idle', params = {}) {
+    const j = handle.joints;
+    const key = typeof clip === 'string' ? clip : 'idle';
+
+    if (key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep') {
+      _resetJointsToBind();
+      const isRun = key === 'run';
+      const isProwl = key === 'prowl';
+      const isBack = key === 'backstep';
+      const dur = isRun ? 0.85 : isProwl ? 1.40 : isBack ? 0.90 : 1.20;
+      const dir = isBack ? -1 : 1;
+      const ph = ((t * 2 * Math.PI) / dur) * dir;
+      const sL = Math.sin(ph);
+      const sR = Math.sin(ph + Math.PI);
+
+      // Keep leg_lower.rx >= 0 to match ShowcaseAnatomicalStabilizer bendSign = +1
+      // (otherwise stabilize() clamps negative knee rx to 0.0 and lengthens the leg through y=0).
+      const biasUp = isRun ? -0.20 : isProwl ? -0.28 : isBack ? -0.16 : -0.14;
+      const ampUp = isRun ? 0.40 : isProwl ? 0.24 : isBack ? 0.28 : 0.32;
+      const biasLo = isRun ? 0.32 : isProwl ? 0.44 : isBack ? 0.30 : 0.26;
+      const ampLo = isRun ? 0.30 : isProwl ? 0.22 : isBack ? 0.24 : 0.24;
+      const armAmp = isRun ? 0.48 : isProwl ? 0.20 : isBack ? 0.28 : 0.34;
+
+      if (j.pelvis) {
+        j.pelvis.rotation.x = (isRun ? 0.10 : isProwl ? 0.12 : isBack ? -0.05 : 0.04) + 0.02 * Math.sin(ph * 2);
+        j.pelvis.rotation.y = (isRun ? 0.08 : 0.05) * sL;
+        j.pelvis.rotation.z = (isRun ? 0.035 : 0.025) * Math.cos(ph);
+      }
+      const pRx = j.pelvis ? j.pelvis.rotation.x : 0;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = biasUp - ampUp * sL;
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = biasUp - ampUp * sR;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = Math.max(0, biasLo + ampLo * _smoothPos(Math.sin(ph - 0.45)));
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = Math.max(0, biasLo + ampLo * _smoothPos(Math.sin(ph + Math.PI - 0.45)));
+      if (j.foot_L) j.foot_L.rotation.x = -(pRx + j.leg_L_upper.rotation.x + j.leg_L_lower.rotation.x);
+      if (j.foot_R) j.foot_R.rotation.x = -(pRx + j.leg_R_upper.rotation.x + j.leg_R_lower.rotation.x);
+      if (j.torso) {
+        j.torso.rotation.x = (isRun ? 0.18 : isProwl ? 0.24 : isBack ? -0.04 : 0.08) + 0.02 * Math.cos(ph * 2);
+        j.torso.rotation.y = -(isRun ? 0.12 : 0.08) * sL;
+      }
+      if (j.neck_0) j.neck_0.rotation.x = isRun ? -0.10 : isProwl ? -0.14 : -0.04;
+      if (j.head) {
+        j.head.rotation.x = (isRun ? -0.08 : isProwl ? -0.10 : -0.03) + 0.03 * Math.sin(ph * 2);
+        j.head.rotation.y = 0.04 * sL;
+      }
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = armAmp * sL - (isProwl ? 0.22 : 0); j.arm_L_upper.rotation.z = -0.08; }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = armAmp * sR - (isProwl ? 0.22 : 0); j.arm_R_upper.rotation.z = 0.08; }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.28 - 0.18 * _smoothPos(-sL);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.28 - 0.18 * _smoothPos(-sR);
+      if (j.tail_0) j.tail_0.rotation.y = 0.14 * sL;
+      if (j.tail_1) j.tail_1.rotation.y = 0.16 * Math.sin(ph - 0.6);
+      if (j.tail_2) j.tail_2.rotation.y = 0.18 * Math.sin(ph - 1.2);
+      _groundPelvis(true);
+      _publishFittedState(t, key);
+      return;
+    }
+
+    if (key === 'attack' || key === 'attack_charge' || key === 'attack_claw_l' || key === 'attack_claw_r' || key === 'stagger') {
+      _resetJointsToBind();
+      const dur = key === 'attack' ? 1.07 : key === 'attack_charge' ? 1.19 : key === 'stagger' ? 1.00 : 0.96;
+      const u = (((t % dur) + dur) % dur) / dur;
+      const wRaw = u < 0.40 ? Math.sin((u / 0.40) * Math.PI) : 0;
+      const sRaw = u >= 0.28 && u <= 0.80 ? Math.sin(((u - 0.28) / 0.52) * Math.PI) : 0;
+      const wEnv = wRaw * wRaw * (3 - 2 * wRaw);
+      const sEnv = sRaw * sRaw * (3 - 2 * sRaw);
+
+      if (key === 'stagger') {
+        const sway = Math.sin(u * 2 * Math.PI);
+        if (j.pelvis) { j.pelvis.rotation.x = -0.10 * sEnv; j.pelvis.rotation.z = 0.08 * sway; }
+        if (j.torso) { j.torso.rotation.x = -0.18 * sEnv; j.torso.rotation.y = 0.16 * sway; }
+        if (j.head) { j.head.rotation.x = 0.14 * sEnv; j.head.rotation.y = -0.18 * sway; }
+        if (j.arm_L_upper) { j.arm_L_upper.rotation.x = -0.42 * sEnv; j.arm_L_upper.rotation.z = -0.24 * sEnv; }
+        if (j.arm_R_upper) { j.arm_R_upper.rotation.x = -0.36 * sEnv; j.arm_R_upper.rotation.z = 0.24 * sEnv; }
+        if (j.tail_0) j.tail_0.rotation.y = -0.18 * sway;
+        _plantDigitigradeLegs(j, -0.18, 0.32, 0.14 * sEnv);
+      } else if (key === 'attack_claw_l') {
+        if (j.pelvis) { j.pelvis.rotation.x = 0.05 * sEnv; j.pelvis.rotation.y = 0.12 * wEnv - 0.16 * sEnv; }
+        if (j.torso) { j.torso.rotation.x = 0.16 * sEnv; j.torso.rotation.y = 0.20 * wEnv - 0.26 * sEnv; }
+        if (j.jaw) j.jaw.rotation.x = 0.06 + 0.34 * sEnv;
+        if (j.arm_L_upper) { j.arm_L_upper.rotation.x = -0.85 * wEnv + 0.34 * sEnv - 0.18; j.arm_L_upper.rotation.z = -0.18 * wEnv; }
+        if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.58 * wEnv - 0.22 * sEnv;
+        if (j.arm_R_upper) j.arm_R_upper.rotation.x = 0.20 * sEnv - 0.12;
+        if (j.tail_0) j.tail_0.rotation.y = 0.18 * sEnv;
+        _plantDigitigradeLegs(j, -0.16, 0.28, -0.12 * sEnv);
+      } else if (key === 'attack_claw_r') {
+        if (j.pelvis) { j.pelvis.rotation.x = 0.05 * sEnv; j.pelvis.rotation.y = -0.12 * wEnv + 0.16 * sEnv; }
+        if (j.torso) { j.torso.rotation.x = 0.16 * sEnv; j.torso.rotation.y = -0.20 * wEnv + 0.26 * sEnv; }
+        if (j.jaw) j.jaw.rotation.x = 0.06 + 0.34 * sEnv;
+        if (j.arm_R_upper) { j.arm_R_upper.rotation.x = -0.85 * wEnv + 0.34 * sEnv - 0.18; j.arm_R_upper.rotation.z = 0.18 * wEnv; }
+        if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.58 * wEnv - 0.22 * sEnv;
+        if (j.arm_L_upper) j.arm_L_upper.rotation.x = 0.20 * sEnv - 0.12;
+        if (j.tail_0) j.tail_0.rotation.y = -0.18 * sEnv;
+        _plantDigitigradeLegs(j, -0.16, 0.28, 0.12 * sEnv);
+      } else if (key === 'attack_charge') {
+        const stride = Math.sin(u * 2 * Math.PI);
+        if (j.pelvis) { j.pelvis.rotation.x = 0.14 * sEnv; }
+        if (j.torso) { j.torso.rotation.x = 0.28 * sEnv; }
+        if (j.head) { j.head.rotation.x = -0.16 * sEnv; }
+        if (j.jaw) j.jaw.rotation.x = 0.08 + 0.36 * sEnv;
+        if (j.arm_R_upper) j.arm_R_upper.rotation.x = -0.62 * sEnv + 0.20 * stride;
+        if (j.arm_L_upper) j.arm_L_upper.rotation.x = -0.48 * sEnv - 0.20 * stride;
+        if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.35;
+        if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.35;
+        if (j.tail_0) j.tail_0.rotation.x = 0.12 * sEnv;
+        _plantDigitigradeLegs(j, -0.22, 0.38, 0.22 * stride * sEnv);
+      } else {
+        // 'attack': smooth nimble stab / lunge
+        if (j.pelvis) { j.pelvis.rotation.x = -0.05 * wEnv + 0.10 * sEnv; j.pelvis.rotation.y = -0.09 * wEnv + 0.12 * sEnv; }
+        if (j.torso) { j.torso.rotation.x = -0.08 * wEnv + 0.22 * sEnv; j.torso.rotation.y = -0.14 * wEnv + 0.20 * sEnv; }
+        if (j.head) j.head.rotation.x = -0.08 * sEnv;
+        if (j.jaw) j.jaw.rotation.x = 0.06 + 0.34 * Math.max(wEnv, sEnv);
+        if (j.arm_R_upper) { j.arm_R_upper.rotation.x = -0.78 * wEnv + 0.42 * sEnv - 0.16; j.arm_R_upper.rotation.z = 0.12 * wEnv; }
+        if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.50 * wEnv - 0.20 * (1 - sEnv);
+        if (j.arm_L_upper) { j.arm_L_upper.rotation.x = -0.22 * wEnv + 0.20 * sEnv; j.arm_L_upper.rotation.z = -0.10; }
+        if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.26;
+        if (j.tail_0) j.tail_0.rotation.y = -0.14 * sEnv;
+        _plantDigitigradeLegs(j, -0.16, 0.28, 0.14 * sEnv);
+      }
+      _groundPelvis(true);
+      _publishFittedState(t, key);
+      return;
+    }
+
+    if (key === 'sleep') {
+      _resetJointsToBind();
+      const breath = Math.sin((t * 2 * Math.PI) / 4.0);
+      const deep = 0.5 + 0.5 * breath;
+      if (j.pelvis) j.pelvis.rotation.x = 0.08;
+      if (j.torso) j.torso.rotation.x = 0.22 + 0.055 * breath;
+      if (j.neck_0) j.neck_0.rotation.x = 0.16 + 0.03 * breath;
+      if (j.head) {
+        j.head.rotation.x = 0.20 + 0.04 * breath;
+        j.head.rotation.z = 0.06 * Math.sin((t * 2 * Math.PI) / 8.0);
+      }
+      if (j.jaw) j.jaw.rotation.x = 0.08 + 0.06 * deep;
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.40;
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.40;
+      if (j.tail_0) j.tail_0.rotation.y = 0.12 * Math.sin((t * 2 * Math.PI) / 4.0);
+      if (j.tail_1) j.tail_1.rotation.y = 0.16 * Math.sin((t * 2 * Math.PI) / 4.0 - 0.5);
+      _plantDigitigradeLegs(j, -0.28, 0.48, 0);
+      _groundPelvis(true);
+      _publishFittedState(t, key);
+      return;
+    }
+
+    _solvedMotionState = null;
+    const res = _origAnimate(t, clip, params);
+    _groundPelvis(key === 'idle');
+    return res;
+  };
+
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
   return handle;

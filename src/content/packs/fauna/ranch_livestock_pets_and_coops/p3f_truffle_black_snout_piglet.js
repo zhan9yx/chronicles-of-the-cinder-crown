@@ -111,18 +111,32 @@ export const MOTION_PROFILE = Object.freeze({
 const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const MOTION_FIT = Object.freeze({
   version: 1, preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
     Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.07, 0.02]), ...UP }),
     Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.07, 0.02]), ...UP }),
     Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.07, 0.02]), ...UP }),
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.07, 0.02]), ...UP }),
   ]),
-  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.18]), ...UP })]),
+  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.01, 0.14]), ...UP })]),
 });
 
 const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.44], ry: [-0.34, 0.34], rz: [-0.14, 0.14] }),
-  head: jointLimits('head', false, { rx: [-0.24, 0.40], ry: [-0.36, 0.36], rz: [-0.14, 0.14] }),
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.08], ry: [-0.10, 0.10], rz: [-0.06, 0.06], bend: 0.10 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.20, 0.30], ry: [-0.28, 0.28], rz: [-0.12, 0.12], bend: 0.24 }),
+  head: jointLimits('head', false, { rx: [-0.18, 0.26], ry: [-0.30, 0.30], rz: [-0.12, 0.12], bend: 0.22 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.38, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.56], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.26, 0.26], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.38, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.56], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.26, 0.26], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.36, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.52, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.26, 0.26], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.36, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.32 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.52, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.36 }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.26, 0.26], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.24 }),
 });
 
 const PGL_TORSO = anatomicalProfile([
@@ -212,7 +226,7 @@ export function buildTruffleBlackSnoutPigletRig(ctx = {}) {
     );
   });
 
-  part('head', 'neck_0', HEAD_PIVOT, [-14, 21, 15], [14, 46, 46], ({ point, clear, loft, sweep }) => {
+  part('head', 'neck_0', HEAD_PIVOT, [-14, 20, 14], [14, 46, 46], ({ point, clear, loft, sweep }) => {
     loft(PGL_HEAD, 18, 41, (_x, _y, z) => {
       if (z >= 35) return { color: PGL.snoutBlack, mat: 'hide' };
       return { color: PGL.creamHi, mat: 'hide' };
@@ -233,6 +247,24 @@ export function buildTruffleBlackSnoutPigletRig(ctx = {}) {
       pupilHex: PGL.pupil, scleraHex: PGL.sclera, catchlightHex: PGL.catchlight,
       eyelidHex: PGL.eyelid, browHex: PGL.creamShade, nocturnal: false,
     });
+    // Mirror-symmetric 2x2 eye blocks aligned to lo=[-14,20,14] lodStep:2 bins
+    // Clear stray sclera/catchlight voxels from sculptOptionBLateralEyes on both sides
+    // so both eyes read identically in +Z front closeup.
+    for (const s of [-1, 1]) {
+      for (let by = 34; by <= 36; by++) {
+        for (let bz = 27; bz <= 32; bz++) {
+          clear(s * 9, by, bz);
+          clear(s * 8, by, bz);
+        }
+      }
+      for (const bx of [8, 9]) {
+        for (const bz of [28, 29, 30, 31]) {
+          point(s * bx, 34, bz, PGL.pupil, 'eye_cornea');
+          point(s * bx, 35, bz, PGL.irisDark, 'eye_cornea');
+          point(s * bx, 36, bz, PGL.eyelid, 'eyelid_skin');
+        }
+      }
+    }
   });
 
   part('jaw', 'head', jawPivot, [-8, 22, 21], [8, 32, 41], ({ sweep }) => {
@@ -290,12 +322,12 @@ export function buildTruffleBlackSnoutPigletRig(ctx = {}) {
       );
     });
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 15, kneeZ], [x - 7, 5, Math.min(kneeZ, footZ) - 7], [x + 7, 19, Math.max(kneeZ, footZ) + 7], ({ limb }) => {
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 15, kneeZ], [x - 7, 10, Math.min(kneeZ, footZ) - 7], [x + 7, 19, Math.max(kneeZ, footZ) + 7], ({ limb }) => {
       limb(
         [
-          { x, y: 16, z: kneeZ, rxLat: 4.1, rxMed: 4.0, rFront: 4.3, rBack: 4.4 },
-          { x, y: 11, z: (kneeZ + footZ) * 0.5, rxLat: 3.9, rxMed: 3.8, rFront: 4.1, rBack: 4.2 },
-          { x, y: 8, z: footZ, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.3 },
+          { x, y: 16, z: kneeZ, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.3 },
+          { x, y: 13, z: (kneeZ + footZ) * 0.5, rxLat: 3.8, rxMed: 3.7, rFront: 4.0, rBack: 4.1 },
+          { x, y: 10.5, z: footZ, rxLat: 3.7, rxMed: 3.6, rFront: 3.9, rBack: 4.0 },
         ],
         () => ({ color: PGL.creamMid, mat: 'hide' }),
         { sideSign: s, capStart: true, capEnd: true }
@@ -308,10 +340,10 @@ export function buildTruffleBlackSnoutPigletRig(ctx = {}) {
         hoofLenBack: 4.0, hoofLenFront: 4.8, hoofHeight: 4, pasternFwd: 0.8,
         cloven: true, dewclaws: false, horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {
-          pastern: { color: PGL.earDark, mat: 'hide' },
-          coronet: { color: PGL.hoofEdge, mat: 'hoof' },
+          pastern: { color: 0x2c282c, mat: 'hide' },
+          coronet: { color: 0x2a262a, mat: 'hoof' },
           hoofWall: { color: PGL.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: PGL.hoofEdge, mat: 'hoof' },
+          hoofEdge: { color: 0x332e33, mat: 'hoof' },
         },
       });
     });

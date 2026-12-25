@@ -144,13 +144,13 @@ export const MOTION_FIT = Object.freeze({
   preset: 'ungulate',
   bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.12, 0.02]), ...AXES }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.12, 0.02]), ...AXES }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.12, 0.02]), ...AXES }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.12, 0.02]), ...AXES }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), ...AXES }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.0504, 0.312]), ...AXES }),
   ]),
 });
 
@@ -173,8 +173,27 @@ const cragWool = (x, y, z) => woolLockField(x, y, z, { amp: 1.9, lockSize: 4.8, 
 const cragCoat = (x, y, z) => coatFlowRelief(x, y, z, 0.8, 0.16, 83);
 
 export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.22, 0.22], rz: [-1.58, 1.58] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.4, 0.68], ry: [-0.5, 0.5], rz: [-0.2, 0.2] }),
   head: jointLimits('head', false, { rx: [-0.35, 0.58], ry: [-0.48, 0.48], rz: [-0.2, 0.2] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.28], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  horn_L: jointLimits('horn_L', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  horn_R: jointLimits('horn_R', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.20, 0.20], ry: [-0.25, 0.25], rz: [-0.20, 0.20] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.20, 0.20], ry: [-0.25, 0.25], rz: [-0.20, 0.20] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.35], ry: [-0.40, 0.40], rz: [-0.20, 0.20] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 export function buildVisual(ctx = {}) {
@@ -357,15 +376,15 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 8, 0, footZ - 8], [x + 8, 13, footZ + 8], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 11,
-        pasternR: 3.9,
-        hoofRadiusX: 4.6,
-        hoofLenBack: 4.5,
-        hoofLenFront: 5.2,
+        pasternR: front ? 4.1 : 4.3,
+        hoofRadiusX: front ? 5.6 : 6.2,
+        hoofLenBack: front ? 5.2 : 5.8,
+        hoofLenFront: front ? 5.8 : 6.4,
         hoofHeight: 5,
         pasternFwd: 0.7,
         cloven: true,
