@@ -2981,7 +2981,7 @@ export const PART1_C6_GUILD_SPECS = Object.freeze({
   c6_guild_stonemason_ashlar_yard: laSubmergedGuildSpec(la13StonemasonAshlarYard, [221, 147, 169]),
   c6_guild_loom_indigo_dyeworks: laSubmergedGuildSpec(la13LoomIndigoDyeworks, [177, 167, 167]),
   c6_guild_beast_tamer_paddock: laSubmergedGuildSpec(la12BeastTamerPaddock, [193, 162, 181]),
-  c6_guild_mercenary_drill_hall: laSubmergedGuildSpec(la13MercenaryDrillHall, [141, 171, 135]),
+  c6_guild_mercenary_drill_hall: laSubmergedGuildSpec(la13MercenaryDrillHall, [165, 155, 139]),
   c6_guild_caravan_customs_hall: laSubmergedGuildSpec(la12CaravanCustomsHall, [201, 177, 164]),
   c6_guild_belltower_sentry_post: laSubmergedGuildSpec(la12BelltowerSentryPost, [111, 233, 113]),
   c6_guild_adventurer_mess_hall: laSubmergedGuildSpec(la12AdventurerMessHall, [193, 188, 154]),

@@ -2657,7 +2657,7 @@ function _upgradeLa28Entry(entry, cfg) {
 
 const _LA28_SPECS = Object.freeze({
   c4_eb_bld_silverloom_brocade_atelier: _la28Spec(_la28_la33EbBldSilverloomBrocadeAtelier, [183, 180, 142]),
-  c4_eb_prem_moonpetal_perfumery_boutique: _la28Spec(_la28_la33EbPremMoonpetalPerfumeryBoutique, [157, 157, 133]),
+  c4_eb_prem_moonpetal_perfumery_boutique: _la28Spec(_la28_la33EbPremMoonpetalPerfumeryBoutique, [157, 157, 134]),
 });
 
 export function upgradeStarlightSanctumEntry(entry) {

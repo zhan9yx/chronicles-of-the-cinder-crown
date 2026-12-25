@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.2`, evolved `2026-12-25` across **`108` 5-Capital flagship & top-frequency street buildings** [`88/88` flagship landmarks + `20` top-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.3`, evolved `2026-12-25` across **`112` 5-Capital flagship & top-frequency street buildings** [`88/88` flagship landmarks + `24` top-frequency capital street buildings = `100%` of all `>= 3`-placement capital buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,11 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.3` (`2026-12-25`, Batch L2-Arch #28 `21bd2c77`, crossing `112` Single-Gold `0.0625m` 5-Capital Buildings — `100%` of all `>= 3`-placement capital buildings done!)**:
+  - **`_buildRoomKitBase(idArg, ctx)` Arity Bug Silently Disables LOD1**: Legacy `la08`/`la09` modules declared `_buildRoomKitBase(ctx = {})` (1 arg) while `build(...args)` invoked `_buildRoomKitBase(entryId, ctx)` (2 args), making `ctx.lodLevel === undefined` and emitting full `228k-305k` LOD0 meshes at LOD1 (`lod1Verts === lod0Verts`). Always declare `_buildRoomKitBase(idArg = entryId, ctx = {})` and forward `{ ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }`.
+  - **Dual Cloth Gate (`evaluateAssetQaParity` + `sanitizeBuildingClothPartsWithReport`)**: Even when pin-to-solid proximity is `0.00 vox`, `clothPlacementSanitizer.js` can drop or shift banners on thin pergola posts lacking solid wall backing (`droppedBlocked > 0`, `shiftedOffOpening > 0`). Always assert `droppedBlocked === 0 && shiftedOffOpening === 0 && declipped === 0` and keep wall banners strictly on solid stepped masonry piers (`bannerWidth <= pierWidth`).
+  - **Separable Kinetic Submeshes & Display Bay Side-Glass Margins**: Never bake kinetic submeshes into the root grid using node names as `materialKey` — author compact separable `VoxelCraftGrid` child groups with canonical materials (`timber`, `forged_metal`, `iron`, `brass`, `thatch`) and exact integer voxel offsets to `ctx.inspectGrid(subGrid, nodeName, voxelOffset)`; center projecting display bays with `>= 2-3` vox clearance from flanking masonry piers; strip industrial static brine fills into dry closed-shell `fluidContainers`.
 
 - **`v2.2` (`2026-12-25`, Batch L2-Wardrobe #1 `ceb85304`, Tier-S 17-Race Fit & Clearance — `4/4 PASS_VISUAL_CHECK`, `59/59` Zero-Push)**:
   - **Single-Bone `pelvis` Seam Continuity for `waist_ornament`/`belt`**: Splitting a narrow waist sash (`y = 90..105`) across `pelvis` and `spine` creates a `1-2 cm` horizontal gap on standalone NPCs even at `push = [0,0,0]`. Bind narrow waist belts solely to `pelvis` (`requiredBones: ['pelvis']`, `y <= 101`) and seat hip scabbard frogs on the rear-lateral hip (`z <= -5`, clearing hanging dwarf/halfling/gnome hands) to hit the `15/17` zero-push ceiling.
