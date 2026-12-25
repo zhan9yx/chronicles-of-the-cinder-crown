@@ -1129,6 +1129,334 @@ inline int mapCapitalV1Kit(int mat_id, float role) {
     return 7;
 }
 
+// ============================================================================
+// Distant Horizon 7-Family Geological & Multi-Biome PBR Evaluator
+// Locked 1:1 with `godot/shaders/seed_distant_relief.gdshader`
+// ============================================================================
+inline float distantHash21(float px, float py) {
+    float hx = floorf(px) * 0.1031f;
+    float hy = floorf(py) * 0.1030f;
+    float hz = floorf(px) * 0.0973f;
+    hx = hx - floorf(hx);
+    hy = hy - floorf(hy);
+    hz = hz - floorf(hz);
+    float d = hx * (hy + 33.33f) + hy * (hz + 33.33f) + hz * (hx + 33.33f);
+    hx += d;
+    hy += d;
+    hz += d;
+    float v = (hx + hy) * hz;
+    return v - floorf(v);
+}
+
+inline float distantField(float px, float py) {
+    float ix = floorf(px), iy = floorf(py);
+    float fx = px - ix, fy = py - iy;
+    float ux = fx * fx * (3.0f - 2.0f * fx);
+    float uy = fy * fy * (3.0f - 2.0f * fy);
+    float a = distantHash21(ix, iy);
+    float b = distantHash21(ix + 1.0f, iy);
+    float c = distantHash21(ix, iy + 1.0f);
+    float d = distantHash21(ix + 1.0f, iy + 1.0f);
+    return mixF(mixF(a, b, ux), mixF(c, d, ux), uy);
+}
+
+inline float distantLithWeight(float lith_f, float target_id) {
+    return 1.0f - smoothstepF(0.18f, 0.62f, fabsf(lith_f - target_id));
+}
+
+inline void evaluateDistantHorizonPbr(
+    const Config& cfg,
+    V world_pos,
+    V dp_dx,
+    V dp_dy,
+    V geom_n,
+    V4 col4_lin,
+    V4 c0,
+    V4 c1,
+    SurfaceEval& out
+) {
+    V raw_srgb = linearToSrgbV({sat(col4_lin.x), sat(col4_lin.y), sat(col4_lin.z)});
+    if (raw_srgb.x + raw_srgb.y + raw_srgb.z < 0.005f) {
+        raw_srgb = {0.36f, 0.42f, 0.34f};
+    }
+    V soil_lin = srgbToLinearV(raw_srgb);
+
+    float sem_sum = c1.x + c1.y + c1.z + c1.w + c0.x + c0.y + c0.z + c0.w;
+    float has_sem = (sem_sum >= 0.01f) ? 1.0f : 0.0f;
+    float lith_f = clamp(c0.x * 7.0f, 0.0f, 7.0f);
+    float vert_wet = sat(c0.y);
+
+    float w_limestone = distantLithWeight(lith_f, 0.0f) * has_sem;
+    float w_basalt    = distantLithWeight(lith_f, 1.0f) * has_sem;
+    float w_granite   = distantLithWeight(lith_f, 2.0f) * has_sem;
+    float w_shale     = distantLithWeight(lith_f, 3.0f) * has_sem;
+    float w_sandstone = distantLithWeight(lith_f, 4.0f) * has_sem;
+    float w_alluvium  = distantLithWeight(lith_f, 5.0f) * has_sem;
+    float w_scree     = distantLithWeight(lith_f, 6.0f) * has_sem;
+    float w_coastal   = distantLithWeight(lith_f, 7.0f) * has_sem;
+
+    // Guard against linear barycentric interpolation of discrete CUSTOM0.x lithology enum
+    // sweeping through lith_id=1 (Basalt) or lith_id=4 (Sandstone) on flat vegetated plains
+    // straddling Limestone (0) <-> Alluvium (5) Voronoi geology cell borders!
+    if (has_sem >= 0.5f) {
+        float sem_veg_raw = sat(c1.x + c1.z);
+        float plain_veg_guard = smoothstepF(0.50f, 0.78f, sem_veg_raw)
+            * smoothstepF(0.76f, 0.92f, geom_n.y)
+            * (1.0f - smoothstepF(115.0f, 175.0f, world_pos.y));
+        float green_plain = smoothstepF(0.035f, 0.11f, raw_srgb.y - raw_srgb.z)
+            * (1.0f - smoothstepF(0.06f, 0.14f, raw_srgb.x - raw_srgb.y));
+        float enum_interp_mask = plain_veg_guard * green_plain;
+        w_alluvium += (w_basalt + w_sandstone * 0.85f) * enum_interp_mask;
+        w_basalt *= (1.0f - enum_interp_mask);
+        w_sandstone *= (1.0f - enum_interp_mask * 0.85f);
+    }
+
+    if (has_sem < 0.5f) {
+        float luma = raw_srgb.x * 0.299f + raw_srgb.y * 0.587f + raw_srgb.z * 0.114f;
+        float warm_rg = raw_srgb.x - raw_srgb.z;
+        float cool_bg = raw_srgb.z - raw_srgb.x;
+        float green_ex = raw_srgb.y - max(raw_srgb.x, raw_srgb.z);
+        w_basalt = (1.0f - smoothstepF(0.24f, 0.38f, luma)) * (1.0f - smoothstepF(0.01f, 0.08f, green_ex));
+        w_sandstone = smoothstepF(0.11f, 0.24f, warm_rg) * smoothstepF(0.32f, 0.55f, raw_srgb.x);
+        w_limestone = smoothstepF(0.47f, 0.62f, luma) * (1.0f - smoothstepF(0.05f, 0.15f, fabsf(warm_rg))) * (1.0f - smoothstepF(0.01f, 0.07f, green_ex));
+        w_coastal = (1.0f - smoothstepF(4.0f, 42.0f, world_pos.y)) * (1.0f - smoothstepF(0.45f, 0.78f, geom_n.y));
+        w_granite = sat(smoothstepF(0.01f, 0.10f, cool_bg) + smoothstepF(160.0f, 320.0f, world_pos.y) * (1.0f - w_basalt));
+        w_alluvium = smoothstepF(0.01f, 0.09f, green_ex);
+    }
+    float lith_sum = max(w_limestone + w_basalt + w_granite + w_shale + w_sandstone + w_alluvium + w_scree + w_coastal, 0.001f);
+    w_limestone /= lith_sum; w_basalt /= lith_sum; w_granite /= lith_sum; w_shale /= lith_sum;
+    w_sandstone /= lith_sum; w_alluvium /= lith_sum; w_scree /= lith_sum; w_coastal /= lith_sum;
+
+    float px_foot = max(dp_dx.len(), dp_dy.len());
+    float detail = 1.0f - smoothstepF(1.7f, 7.5f, px_foot);
+
+    float green_ex_raw = raw_srgb.y - max(raw_srgb.x, raw_srgb.z);
+    float green_cue = smoothstepF(0.002f, 0.095f, green_ex_raw);
+    float warm_rb = raw_srgb.x - raw_srgb.z;
+    float road_cue = smoothstepF(0.055f, 0.145f, raw_srgb.x - raw_srgb.y)
+        * smoothstepF(0.065f, 0.18f, warm_rb)
+        * smoothstepF(0.36f, 0.52f, raw_srgb.x)
+        * smoothstepF(0.72f, 0.90f, geom_n.y)
+        * (1.0f - smoothstepF(190.0f, 255.0f, world_pos.y))
+        * (1.0f - w_sandstone * 0.75f)
+        * (1.0f - w_basalt * 0.75f);
+    float warm_steppe_cue = smoothstepF(0.03f, 0.14f, warm_rb)
+        * smoothstepF(0.02f, 0.12f, raw_srgb.y - raw_srgb.z)
+        * (1.0f - smoothstepF(0.035f, 0.11f, green_ex_raw));
+    float deep_wood_cue = smoothstepF(0.02f, 0.11f, green_ex_raw)
+        * (1.0f - smoothstepF(0.24f, 0.40f, raw_srgb.y));
+
+    float steep_strata = (1.0f - smoothstepF(0.42f, 0.78f, geom_n.y)) * smoothstepF(2.0f, 18.0f, world_pos.y);
+    float bed_thick_m = clamp(
+        3.0f * (w_basalt * 1.12f + w_sandstone * 0.78f + w_limestone * 0.90f + w_shale * 0.72f
+            + w_coastal * 0.86f + (w_granite + w_scree + w_alluvium) * 1.22f),
+        2.0f, 4.0f
+    );
+    float tilt_strength = mixF(0.36f, 1.0f, w_basalt + w_shale + w_coastal * 0.8f + w_granite * 0.6f);
+    float strata_aa = 1.0f - smoothstepF(0.24f, 0.82f, px_foot / bed_thick_m);
+    float sem_veg = sat(c1.x + c1.z * 0.85f);
+    float non_rock_veg_cue = smoothstepF(0.035f, 0.125f, raw_srgb.y - raw_srgb.z)
+        * (1.0f - smoothstepF(0.055f, 0.135f, raw_srgb.x - raw_srgb.y));
+    float veg_weight = mixF(green_cue, min(sem_veg, non_rock_veg_cue), has_sem);
+
+    struct ReliefSample {
+        float basin, spur, gully, fine, biome_tapestry, grove_macro, stand_mid, crown_dapple;
+        float canopy_density, wood_mask, bed_phase, band_id_tone, strata_riser, strata_step_height, relief;
+    };
+
+    auto evalReliefAt = [&](V wp) -> ReliefSample {
+        ReliefSample rs;
+        float rx = 0.80f * wp.x - 0.60f * wp.z;
+        float rz = 0.60f * wp.x + 0.80f * wp.z;
+        float qx = rx + wp.y * 0.30f;
+        float qz = rz - wp.y * 0.20f;
+        rs.basin = distantField(qx / 178.0f, qz / 178.0f);
+        float fold_x = qx + 42.0f * (rs.basin - 0.5f);
+        float fold_z = qz - 28.0f * (rs.basin - 0.5f);
+        rs.spur = 1.0f - fabsf(2.0f * distantField(fold_x / 37.0f, fold_z / 68.0f) - 1.0f);
+        rs.gully = distantField(fold_x / 13.0f + 4.2f * rs.spur, fold_z / 24.0f + 4.2f * rs.spur);
+        rs.fine = distantField((qx + rs.gully * 4.0f) / 5.0f, (qz + rs.spur * 4.0f) / 5.0f);
+
+        rs.biome_tapestry = distantField(wp.x / 290.0f + 17.3f, wp.z / 290.0f - 23.1f);
+        rs.grove_macro = distantField(fold_x / 74.0f + 3.7f, fold_z / 74.0f - 9.1f);
+        rs.stand_mid = distantField(fold_x / 24.0f - 5.2f, fold_z / 24.0f + 11.4f);
+        rs.crown_dapple = distantField((wp.x + rs.gully * 3.5f) / 8.5f, (wp.z + rs.spur * 3.5f) / 8.5f);
+        float canopy_signal = rs.biome_tapestry * 0.36f + rs.grove_macro * 0.34f + rs.stand_mid * 0.20f + rs.crown_dapple * 0.10f
+            + deep_wood_cue * 0.26f - warm_steppe_cue * 0.18f;
+        rs.canopy_density = smoothstepF(0.24f, 0.60f, canopy_signal);
+
+        float strata_suppress = (1.0f - w_basalt * 0.90f) * (0.35f + 0.65f * rs.spur);
+        float fold_warp = (rs.basin - 0.5f) * 6.4f + (rs.spur - 0.5f) * 2.2f;
+        float dip_y = (0.022f * wp.x + 0.015f * wp.z) * tilt_strength + fold_warp;
+        float strata_coord = (wp.y - dip_y) / bed_thick_m;
+        float bed_idx = floorf(strata_coord);
+        rs.bed_phase = strata_coord - bed_idx;
+        float bed_hash = distantHash21(bed_idx, floorf(rs.basin * 5.0f) + w_basalt * 11.0f + w_sandstone * 23.0f);
+        float macro_bed_hash = distantHash21(floorf(strata_coord * 0.25f), floorf(rs.basin * 3.0f) + 7.0f);
+        rs.band_id_tone = mixF(macro_bed_hash, bed_hash, 0.35f + 0.65f * strata_aa);
+        float bed_riser = smoothstepF(0.62f, 0.86f, rs.bed_phase) * (1.0f - smoothstepF(0.94f, 1.0f, rs.bed_phase));
+        rs.strata_riser = bed_riser * strata_aa * steep_strata * strata_suppress;
+        rs.strata_step_height = (smoothstepF(0.58f, 0.88f, rs.bed_phase) * 0.85f + 0.15f * bed_hash) * strata_aa * strata_suppress;
+
+        float treeline_m = 218.0f + 38.0f * (rs.basin - 0.5f) - w_basalt * 68.0f;
+        float piedmont_band = smoothstepF(3.5f, 16.0f, wp.y)
+            * (1.0f - smoothstepF(treeline_m - 52.0f, treeline_m + 14.0f, wp.y))
+            * smoothstepF(0.46f, 0.78f, geom_n.y);
+        rs.wood_mask = sat(veg_weight * piedmont_band * (1.0f - w_basalt * 0.78f) * (1.0f - road_cue * 0.95f));
+        float canopy_relief = rs.wood_mask * rs.canopy_density * (2.85f * rs.crown_dapple + 1.55f * rs.stand_mid);
+        rs.relief = 6.8f * rs.spur * rs.spur
+            + 2.05f * rs.gully
+            + 0.45f * detail * rs.fine
+            + 0.10f * rs.strata_step_height * steep_strata * 0.94f
+            + canopy_relief;
+        return rs;
+    };
+
+    ReliefSample rs = evalReliefAt(world_pos);
+
+    // Analytic tangent-plane gradient of relief field (clean, zero 2x2 quad artifacts)
+    V t_ref = (fabsf(geom_n.y) < 0.95f) ? V{0.0f, 1.0f, 0.0f} : V{1.0f, 0.0f, 0.0f};
+    V T = (t_ref - geom_n * t_ref.dot(geom_n)).unit();
+    V B = geom_n.cross(T).unit();
+    float eps = clamp(px_foot * 0.55f, 0.45f, 7.5f);
+    float r_tp = evalReliefAt(world_pos + T * eps).relief;
+    float r_tn = evalReliefAt(world_pos - T * eps).relief;
+    float r_bp = evalReliefAt(world_pos + B * eps).relief;
+    float r_bn = evalReliefAt(world_pos - B * eps).relief;
+    float gr_t = (r_tp - r_tn) / (2.0f * eps);
+    float gr_b = (r_bp - r_bn) / (2.0f * eps);
+    V grad = T * gr_t + B * gr_b;
+    float g_len = grad.len();
+    if (g_len * 1.55f > 1.0f) grad = grad * (1.0f / (g_len * 1.55f));
+    float normal_gain = max(0.20f + 0.80f * steep_strata, rs.wood_mask * rs.canopy_density * 0.72f);
+    V n = (geom_n - grad * (0.68f * normal_gain)).unit();
+
+    // 7-family geological rock palettes (linear space, 1:1 with seed_distant_relief.gdshader)
+    V basalt_dark{0.022f, 0.024f, 0.030f};
+    V basalt_mid{0.064f, 0.068f, 0.078f};
+    V scoria_rust{0.195f, 0.056f, 0.024f};
+    V ash_pale{0.235f, 0.192f, 0.146f};
+    float scoria_chute = smoothstepF(0.42f, 0.78f, 0.48f * rs.grove_macro + 0.34f * rs.gully + 0.18f * rs.basin)
+        * smoothstepF(55.0f, 210.0f, world_pos.y);
+    float ash_apron = (1.0f - smoothstepF(135.0f, 285.0f, world_pos.y))
+        * (0.42f + 0.58f * rs.gully)
+        * (0.48f + 0.52f * (1.0f - steep_strata));
+    V volcanic_rock = mixV(basalt_dark, basalt_mid, sat(rs.spur * 0.74f + rs.fine * 0.26f));
+    volcanic_rock = mixV(volcanic_rock, scoria_rust, scoria_chute * 0.66f);
+    volcanic_rock = mixV(volcanic_rock, ash_pale, ash_apron * 0.68f);
+
+    V sandstone_rock = mixV(V{0.265f, 0.105f, 0.052f}, V{0.365f, 0.212f, 0.104f}, smoothstepF(0.18f, 0.62f, rs.band_id_tone));
+    sandstone_rock = mixV(sandstone_rock, V{0.435f, 0.328f, 0.205f}, smoothstepF(0.64f, 0.90f, rs.band_id_tone));
+
+    V karst_pale = mixV(V{0.295f, 0.285f, 0.252f}, V{0.455f, 0.438f, 0.392f}, sat(rs.band_id_tone * 0.45f + rs.spur * 0.55f));
+    V limestone_rock = mixV(karst_pale, V{0.465f, 0.405f, 0.285f}, smoothstepF(0.32f, 0.78f, vert_wet) * 0.55f);
+
+    V glacial_rock = mixV(V{0.088f, 0.110f, 0.152f}, V{0.225f, 0.258f, 0.312f}, sat(rs.spur * 0.68f + rs.band_id_tone * 0.32f));
+    V shale_rock = mixV(V{0.088f, 0.098f, 0.118f}, V{0.185f, 0.198f, 0.222f}, sat(rs.spur * 0.55f + rs.band_id_tone * 0.45f));
+    V scree_rock = mixV(V{0.145f, 0.132f, 0.118f}, V{0.258f, 0.238f, 0.208f}, sat(rs.gully * 0.6f + rs.fine * 0.4f));
+
+    float splash_zone = 1.0f - smoothstepF(1.5f, 9.5f, world_pos.y);
+    V coastal_rock = mixV(V{0.165f, 0.162f, 0.148f}, V{0.285f, 0.272f, 0.240f}, sat(rs.spur * 0.5f + rs.band_id_tone * 0.5f));
+    coastal_rock = mixV(coastal_rock, V{0.068f, 0.072f, 0.078f}, splash_zone * 0.65f);
+
+    V lith_rock = volcanic_rock * w_basalt
+        + sandstone_rock * w_sandstone
+        + limestone_rock * w_limestone
+        + glacial_rock * w_granite
+        + shale_rock * w_shale
+        + scree_rock * (w_scree + w_alluvium * 0.5f)
+        + coastal_rock * (w_coastal + w_alluvium * 0.5f);
+
+    float strata_suppress_c = (1.0f - w_basalt * 0.90f) * (0.35f + 0.65f * rs.spur);
+    float strata_shade = mixF(1.0f, 0.94f, rs.strata_riser * 0.94f);
+    float strata_ledge_hi = smoothstepF(0.12f, 0.45f, rs.bed_phase) * (1.0f - smoothstepF(0.55f, 0.72f, rs.bed_phase))
+        * strata_aa * steep_strata * strata_suppress_c;
+    lith_rock = lith_rock * (strata_shade * (1.0f + 0.04f * strata_ledge_hi * 0.94f));
+
+    // Rich multi-biome conifer/broadleaf woodland canopies + sunlit meadows + golden steppe glades
+    float elev_conifer = smoothstepF(48.0f, 142.0f, world_pos.y + (rs.basin - 0.5f) * 42.0f);
+    V conifer_deep{0.009f, 0.032f, 0.017f};
+    V conifer_mid{0.016f, 0.058f, 0.022f};
+    V broadleaf_emerald{0.024f, 0.082f, 0.018f};
+    V broadleaf_sun{0.056f, 0.122f, 0.024f};
+    V meadow_lush{0.092f, 0.148f, 0.034f};
+    V meadow_golden{0.205f, 0.172f, 0.048f};
+
+    V broadleaf_col = mixV(broadleaf_emerald, broadleaf_sun, smoothstepF(0.42f, 0.85f, rs.crown_dapple));
+    V canopy_col = mixV(
+        mixV(broadleaf_col, conifer_mid, elev_conifer),
+        conifer_deep,
+        sat(0.26f + 0.56f * (1.0f - rs.crown_dapple) + 0.22f * elev_conifer)
+    );
+    float steppe_mix = sat(warm_steppe_cue * 0.80f + smoothstepF(0.52f, 0.84f, 1.0f - rs.biome_tapestry) * 0.48f);
+    V clearing_col = mixV(meadow_lush, meadow_golden, steppe_mix) * (0.82f + 0.30f * rs.stand_mid);
+    V piedmont_col = mixV(clearing_col, canopy_col * (0.76f + 0.38f * rs.crown_dapple), rs.canopy_density);
+    piedmont_col = mixV(piedmont_col, soil_lin * mixF(0.74f, 1.16f, rs.crown_dapple), 0.18f);
+
+    float ridge_outcrop = smoothstepF(0.58f, 0.84f, rs.spur)
+        * smoothstepF(0.08f, 0.30f, 1.0f - geom_n.y)
+        * smoothstepF(24.0f, 82.0f, world_pos.y)
+        * (1.0f - road_cue);
+
+    float rock_blend = sat(
+        steep_strata * 0.88f
+        + ridge_outcrop * 0.62f
+        + smoothstepF(145.0f, 245.0f, world_pos.y) * 0.52f
+        + w_basalt * 0.56f
+        + w_sandstone * 0.38f
+    );
+    V surface = mixV(soil_lin, lith_rock, rock_blend);
+    surface = mixV(surface, piedmont_col, rs.wood_mask * (1.0f - ridge_outcrop * 0.68f) * 0.90f);
+
+    if (road_cue > 0.01f) {
+        V road_col = mixV(V{0.24f, 0.18f, 0.105f}, V{0.35f, 0.27f, 0.165f}, 0.45f + 0.55f * rs.fine);
+        surface = mixV(surface, mixV(soil_lin, road_col, 0.55f), road_cue * 0.85f);
+    }
+
+    float beach_mask = (1.0f - smoothstepF(0.6f, 4.2f, world_pos.y)) * smoothstepF(0.62f, 0.88f, geom_n.y);
+    V beach_col = mixV(V{0.22f, 0.19f, 0.13f}, V{0.36f, 0.31f, 0.22f}, rs.gully);
+    surface = mixV(surface, beach_col, beach_mask * 0.65f);
+
+    // Aspect- and lithology-aware snowdrifts (volcanic basalt peaks resist ALL snow whitewash!)
+    float exposure = max(0.0f, n.dot(cfg.sun_dir)) * smoothstepF(0.0f, 0.42f, cfg.sun_dir.y);
+    float volcanic_snow_resist = w_basalt * 650.0f + w_sandstone * 95.0f;
+    float line = 260.0f + volcanic_snow_resist + 72.0f * steep_strata + 24.0f * exposure
+        + 48.0f * (rs.basin - 0.5f) + 30.0f * (rs.gully - 0.5f) - 18.0f * rs.spur;
+    float snow_from_alt = smoothstepF(line - 24.0f, line + 62.0f, world_pos.y);
+    float vert_snow_in = max(col4_lin.w, (world_pos.y >= 230.0f) ? c1.w : 0.0f);
+    float vert_snow = sat(vert_snow_in) * (1.0f - w_basalt * 0.99f) * (1.0f - w_sandstone * 0.75f);
+    float snow = sat(max(vert_snow * 0.72f, snow_from_alt)
+        * smoothstepF(0.36f, 0.78f, n.y + (rs.gully - 0.5f) * 0.20f)
+        * (1.0f - w_basalt * 0.99f));
+
+    float crag_tonal = 0.84f + 0.16f * rs.gully + 0.14f * rs.spur + 0.08f * (rs.fine - 0.5f) * detail;
+    surface = surface * crag_tonal;
+
+    V snow_albedo = mixV(V{0.62f, 0.71f, 0.82f}, V{0.76f, 0.81f, 0.86f}, sat(0.45f + 0.55f * exposure));
+    V final_albedo = mixV(surface, snow_albedo, snow);
+
+    float total_wet = sat(max(cfg.rain_intensity, max(vert_wet * 0.65f, splash_zone * 0.85f))) * (1.0f - snow);
+    final_albedo = final_albedo * mixF(1.0f, 0.74f, total_wet);
+
+    float crag_crevice = (1.0f - rs.spur) * (1.0f - rs.gully);
+    float canopy_crevice = rs.wood_mask * rs.canopy_density * (1.0f - rs.crown_dapple) * 0.45f;
+    float strata_crevice = rs.strata_riser * 0.42f;
+    float final_ao = clamp(1.0f - (crag_crevice * (0.16f + 0.28f * steep_strata) + canopy_crevice + strata_crevice), 0.44f, 1.0f);
+    float base_rough = mixF(0.88f, 0.94f, rs.wood_mask);
+    base_rough = mixF(base_rough, 0.62f, snow);
+
+    out.albedo = {clamp(final_albedo.x, 0.012f, 0.94f), clamp(final_albedo.y, 0.012f, 0.94f), clamp(final_albedo.z, 0.012f, 0.94f)};
+    out.world_normal = n;
+    out.roughness = clamp(mixF(base_rough, 0.36f, total_wet), 0.30f, 0.96f);
+    out.metallic = 0.0f;
+    out.specular = clamp(mixF(mixF(0.32f, 0.24f, rs.wood_mask), 0.54f, max(snow, total_wet)), 0.20f, 0.62f);
+    out.ao = final_ao;
+    out.ao_light_affect = 0.22f;
+    out.clearcoat = 0.0f;
+    out.clearcoat_rough = 0.16f;
+    out.kit_id = -1;
+}
+
 // Cook-Torrance GGX Microfacet Direct Light Evaluation
 inline V evalGgxDirect(
     V N, V Vdir, V Ldir, V light_radiance,
@@ -1648,7 +1976,10 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                     float blend_w = 0.0f;
                     mapTerrainV1Kits(c0, c1, world_pos.y, pri_k, sec_k, blend_w);
                     int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
-                    bool steep_retaining_wall = (wn.y < 0.56f) && (pri_k == 7 || (pri_k == 3 && (lith_id == 0 || lith_id == 7)));
+                    bool in_greyharbor_bounds = (world_pos.x >= -760.0f && world_pos.x <= 760.0f
+                        && world_pos.z >= -1480.0f && world_pos.z <= 140.0f);
+                    bool steep_retaining_wall = (wn.y < 0.56f)
+                        && (pri_k == 7 || (in_greyharbor_bounds && pri_k == 3 && (lith_id == 0 || lith_id == 7)));
                     if (steep_retaining_wall) {
                         // Capital terraced retaining walls & steep limestone cuts render as warm dressed
                         // limestone ashlar (Kit 6) + cornice stone (Kit 12) with rhythmic architectural
@@ -1690,8 +2021,47 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         float cor_slope = (tier_v < 0.13f ? -1.0f : (tier_v > 0.87f ? 1.0f : 0.0f)) * cornice * 0.28f;
                         surf.world_normal = (surf.world_normal + tang_h * pil_slope + V{0.0f, cor_slope, 0.0f}).unit();
                         surf.kit_id = 6;
-                    } else if (col4.x + col4.y + col4.z > 0.01f) {
-                        surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.25f);
+                    } else {
+                        if (col4.x + col4.y + col4.z > 0.01f) {
+                            surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.22f);
+                        }
+                        // Organic BotW/Teardown wilderness ground micro-biome modulation (sunlit meadow
+                        // glades, rich mossy forest duff, and weathered alpine limestone/granite strata).
+                        float patch_a = distantField(world_pos.x / 34.0f + 5.1f, world_pos.z / 34.0f - 8.3f);
+                        float patch_b = distantField(world_pos.x / 11.5f - 13.7f, world_pos.z / 11.5f + 4.9f);
+                        float patch_m = 0.62f * patch_a + 0.38f * patch_b;
+                        float is_veg_kit = (pri_k == 0 || pri_k == 4) ? 1.0f : ((sec_k == 0 || sec_k == 4) ? blend_w * 0.65f : 0.0f);
+                        bool gentle_turf_bank = (is_veg_kit > 0.05f) && (wn.y >= 0.55f || (wn.y >= -0.05f && c0.z < 0.36f));
+                        if (gentle_turf_bank) {
+                            V lush_em{0.78f, 1.18f, 0.72f};
+                            V warm_sun{1.16f, 1.14f, 0.78f};
+                            V moss_pine_duff{0.095f, 0.148f, 0.048f};
+                            V humus_warm{0.138f, 0.114f, 0.064f};
+                            V veg_mul = mixV(lush_em, warm_sun, smoothstepF(0.28f, 0.78f, patch_m));
+                            V base_veg = surf.albedo * veg_mul;
+                            if (pri_k == 4) {
+                                // Enrich forest duff / mossy highland terrain with organic moss & warm needle humus
+                                // instead of flat dark grey-brown blocks.
+                                V duff_col = mixV(humus_warm, moss_pine_duff, smoothstepF(0.20f, 0.72f, patch_m));
+                                base_veg = mixV(base_veg, duff_col * (0.86f + 0.28f * patch_b), 0.58f);
+                            }
+                            if (wn.y < 0.55f) {
+                                // Gentle-slope 1m voxel turf bank side: mossy earth/grass rim instead of bare slate wall
+                                V bank_moss = mixV(V{0.088f, 0.132f, 0.044f}, V{0.132f, 0.105f, 0.062f}, 0.42f + 0.35f * (1.0f - patch_m));
+                                base_veg = mixV(base_veg, bank_moss * (0.88f + 0.24f * patch_b), 0.55f);
+                            }
+                            surf.albedo = satV(mixV(surf.albedo, base_veg, is_veg_kit * 0.80f));
+                        } else if ((pri_k == 2 || pri_k == 3) && lith_id != 1) {
+                            // Subtle stratified alpine rock warmth & moss crevices on wilderness ledges
+                            float bed_m = distantField(world_pos.x / 18.0f + world_pos.y * 0.16f, world_pos.z / 18.0f);
+                            V rock_mul = mixV(V{0.88f, 0.90f, 0.95f}, V{1.14f, 1.10f, 1.02f}, bed_m);
+                            surf.albedo = satV(surf.albedo * rock_mul);
+                            if (wn.y >= 0.75f && world_pos.y < 155.0f && c0.z < 0.65f) {
+                                // Moss/lichen dusting on horizontal sub-alpine rocky shelves
+                                float moss_shelf = smoothstepF(0.45f, 0.82f, patch_m) * (1.0f - smoothstepF(110.0f, 155.0f, world_pos.y));
+                                surf.albedo = mixV(surf.albedo, V{0.095f, 0.145f, 0.052f}, moss_shelf * 0.42f);
+                            }
+                        }
                     }
                 } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_CAPITAL) {
                     V2 tag_uv{interp1(v0.uv[0], v1.uv[0], v2.uv[0]), interp1(v0.uv[1], v1.uv[1], v2.uv[1])};
@@ -1736,6 +2106,29 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                             clamp(surf.albedo.y * warm_mul.y, 0.0f, 0.96f),
                             clamp(surf.albedo.z * warm_mul.z, 0.0f, 0.96f),
                         };
+                    }
+                } else if (tri.category == 3) {
+                    float sem_sum = c0.x + c0.y + c0.z + c0.w + c1.x + c1.y + c1.z + c1.w;
+                    if (sem_sum < 0.005f) {
+                        // ForestBeltCanopyClusters (`seed_distant_forest.gdshader` parity):
+                        // MultiMesh conifer clusters with per-instance pine/emerald linear color in col4.
+                        float sunward = max(wn.dot(cfg.sun_dir), 0.0f);
+                        float crown = sat(0.26f + 0.74f * sat(wn.y));
+                        V needles{sat(col4.x), sat(col4.y), sat(col4.z)};
+                        if (needles.x + needles.y + needles.z < 0.005f) {
+                            needles = srgbToLinearV({0.14f, 0.32f, 0.14f});
+                        }
+                        V warm_scale = mixV(V{0.64f, 0.76f, 0.71f}, V{1.24f, 1.12f, 0.93f}, crown * (0.79f + 0.21f * sunward));
+                        surf.albedo = satV(needles * warm_scale);
+                        surf.world_normal = wn;
+                        surf.roughness = 0.95f;
+                        surf.metallic = 0.0f;
+                        surf.specular = 0.24f;
+                        surf.ao = mixF(0.56f, 1.0f, crown);
+                        surf.ao_light_affect = 0.22f;
+                        surf.kit_id = -1;
+                    } else {
+                        evaluateDistantHorizonPbr(cfg, world_pos, dp_dx, dp_dy, wn, col4, c0, c1, surf);
                     }
                 } else {
                     if ((tri.mat_flags & FLAG_DOUBLE_SIDED) || wn.dot(ray_dir) > 0.0f) {

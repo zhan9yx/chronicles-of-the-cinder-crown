@@ -2066,16 +2066,16 @@ pub fn classify_surface_material(macro_sample: &MacroSample, elevation_m: f64) -
             ReliefMaterialId::SAND
         };
     }
-    if slope >= 0.50 {
-        return if macro_sample.wetness >= 0.55 {
+    if slope >= 0.76 {
+        return if macro_sample.wetness >= 0.48 {
             ReliefMaterialId::MOSSY_ROCK
         } else {
             ReliefMaterialId::SCREE
         };
     }
-    if macro_sample.wetness >= 0.72 {
+    if macro_sample.wetness >= 0.74 {
         ReliefMaterialId::ALLUVIAL_SILT
-    } else if elevation_m >= 42.0 && macro_sample.wetness >= 0.38 {
+    } else if elevation_m >= 52.0 && elevation_m < 145.0 && macro_sample.wetness >= 0.66 {
         ReliefMaterialId::FOREST_DUFF
     } else {
         ReliefMaterialId::GRASS_MEADOW

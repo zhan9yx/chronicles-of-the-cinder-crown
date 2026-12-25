@@ -1309,7 +1309,7 @@ pub fn sample_surface_with_config(
     let is_masonry = is_masonry_material(base_mat);
     let slope_retain = 1.0
         - smoothstep_f32(
-            12.0_f32.to_radians(),
+            18.0_f32.to_radians(),
             39.0_f32.to_radians(),
             regional_macro_rad,
         );
@@ -1889,9 +1889,11 @@ fn compute_semantic_weights(
         + (regional_macro_rad / FRAC_PI_2) * 42.0;
     let snow_slope_hold =
         1.0 - smoothstep_f32(36.0_f32.to_radians(), 54.0_f32.to_radians(), regional_macro_rad);
+    let basalt_snow_resist = if lithology == LithologyId::Basalt { 0.0 } else { 1.0 };
     let natural_alpine_snow = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 32.0, y_m)
         * snow_slope_hold
-        * smoothstep_f32(0.35, 0.72, face_up);
+        * smoothstep_f32(0.35, 0.72, face_up)
+        * basalt_snow_resist;
 
     // Explicit SNOW / ICE spans.
     if matches!(base_mat, ReliefMaterialId::SNOW | ReliefMaterialId::ICE) {
@@ -1904,10 +1906,10 @@ fn compute_semantic_weights(
     }
 
     // 4. Spec Section 3.4 physically grounded rock exposure equation:
-    //    `w_rock = saturate(S(22 deg, 48 deg, theta) + 0.25 * C+ + 0.30 * E - 0.35 * T)`
+    //    `w_rock = saturate(S(26 deg, 46 deg, theta) + 0.25 * C+ + 0.30 * E - 0.35 * T)`
     let w_rock_spec = (smoothstep_f32(
-        22.0_f32.to_radians(),
-        48.0_f32.to_radians(),
+        26.0_f32.to_radians(),
+        46.0_f32.to_radians(),
         effective_slope_rad,
     ) + 0.25 * c_plus
         + 0.30 * exposure

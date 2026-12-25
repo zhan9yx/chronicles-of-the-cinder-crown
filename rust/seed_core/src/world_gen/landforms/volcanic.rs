@@ -129,7 +129,7 @@ impl Volcanic {
             ellipticity: random_between(rng, 0.90, 1.10),
             caldera_radius: random_between(rng, 0.165, 0.235),
             rim_plateau_width: random_between(rng, 0.084, 0.144),
-            caldera_depth_ratio: random_between(rng, 0.42, 0.50),
+            caldera_depth_ratio: random_between(rng, 0.36, 0.44),
             rim_lip_boost: random_between(rng, 0.062, 0.098),
             rim_breach_angle: random_between(rng, -PI, PI),
             rim_breach_depth: random_between(rng, 0.05, 0.18),
@@ -217,34 +217,68 @@ impl Volcanic {
         let rim_width_mod = (0.96 + 0.10 * (0.5 + 0.5 * self.fbm2(wu * 3.1, wv * 3.1)))
             .clamp(0.96, 1.08);
 
-        // Organic asymmetric serrated caldera rim elevation profile:
-        // combines a primary eroded outflow breach/saddle, a secondary opposite high col,
-        // and 3-4 broad geologically-supported basalt summit peaks/massifs (wavelength >> rim_w)
-        // so the summit reads as a craggy stratovolcano crown rather than a flat circular donut
-        // while keeping radial crest slopes gentle (< 0.20) and protrusion/support_width <= 0.45.
+        // Organic asymmetric jagged stratovolcano caldera crown:
+        // combines a primary eroded outflow breach/amphitheater, a secondary high col,
+        // a minor tertiary saddle notch, and 4 hierarchical basalt crag massifs with
+        // soft tanh peak shaping (ZERO flat tabletop clamping!) so summit horns read as
+        // naturally eroded jagged volcanic peaks while keeping radial crest slopes gentle
+        // (< 0.25) and protrusion/support_width <= 0.60.
         let primary_breach_ang = wrap_angle(angle - self.rim_breach_angle).abs();
-        let primary_breach = 1.0 - smoothstep(0.14, 0.56, primary_breach_ang);
+        let primary_breach = 1.0 - smoothstep(0.12, 0.56, primary_breach_ang);
         let secondary_saddle_center =
             self.rim_breach_angle + 2.38 + 0.34 * self.rim_harmonics[1].sin();
         let secondary_saddle_ang = wrap_angle(angle - secondary_saddle_center).abs();
-        let secondary_saddle = 1.0 - smoothstep(0.10, 0.40, secondary_saddle_ang);
+        let secondary_saddle = 1.0 - smoothstep(0.09, 0.39, secondary_saddle_ang);
+        let tertiary_notch_center =
+            self.rim_breach_angle - 2.18 + 0.26 * self.rim_harmonics[3].cos();
+        let tertiary_notch_ang = wrap_angle(angle - tertiary_notch_center).abs();
+        let tertiary_notch = 1.0 - smoothstep(0.07, 0.30, tertiary_notch_ang);
 
-        let peak_a = (0.5 + 0.5 * (angle - (self.rim_breach_angle + 1.15 + 0.22 * self.rim_harmonics[0].cos())).cos()).powf(4.2);
-        let peak_b = (0.5 + 0.5 * (angle - (self.rim_breach_angle - 1.22 + 0.20 * self.rim_harmonics[2].sin())).cos()).powf(4.8);
-        let peak_c = (0.5 + 0.5 * (angle - (self.rim_breach_angle + 3.12 + 0.24 * self.rim_harmonics[3].cos())).cos()).powf(4.0);
-        let peak_d = (0.5 + 0.5 * (angle - (self.rim_breach_angle - 2.30 + 0.18 * self.rim_harmonics[1].cos())).cos()).powf(5.2);
-        let crag_harmonic = 0.024 * (3.0 * angle + self.rim_harmonics[0] * 1.3).sin()
-            + 0.018 * (4.0 * angle - self.rim_harmonics[2] * 0.9).cos()
-            + 0.013 * (5.0 * angle + self.rim_harmonics[3]).sin()
-            + 0.009 * (7.0 * angle - self.rim_harmonics[1] * 1.4).cos();
-        let rim_elev_delta_frac = (0.072 * peak_a
-            + 0.062 * peak_b
-            + 0.052 * peak_c
-            + 0.038 * peak_d
-            + crag_harmonic
-            - (0.175 + 0.48 * self.rim_breach_depth) * primary_breach
-            - 0.115 * secondary_saddle)
-            .clamp(-0.24, 0.088);
+        let ang_a = self.rim_breach_angle + 1.12 + 0.22 * self.rim_harmonics[0].cos();
+        let ang_b = self.rim_breach_angle - 1.24 + 0.20 * self.rim_harmonics[2].sin();
+        let ang_c = self.rim_breach_angle + 3.08 + 0.24 * self.rim_harmonics[3].cos();
+        let ang_d = self.rim_breach_angle - 2.58 + 0.18 * self.rim_harmonics[1].cos();
+        let ang_e = ang_a + 0.42 + 0.08 * self.rim_harmonics[2].cos();
+        let ang_f = ang_b - 0.38 + 0.08 * self.rim_harmonics[0].sin();
+        let peak_a = (0.5 + 0.5 * (angle - ang_a).cos()).powf(8.0);
+        let peak_b = (0.5 + 0.5 * (angle - ang_b).cos()).powf(9.2);
+        let peak_c = (0.5 + 0.5 * (angle - ang_c).cos()).powf(7.4);
+        let peak_d = (0.5 + 0.5 * (angle - ang_d).cos()).powf(9.6);
+        let peak_e = (0.5 + 0.5 * (angle - ang_e).cos()).powf(11.0);
+        let peak_f = (0.5 + 0.5 * (angle - ang_f).cos()).powf(11.5);
+        // Non-5-petal multi-harmonic crag serration for jagged eroded basalt ridge outlines.
+        let crag_harmonic = 0.032 * (3.0 * angle + self.rim_harmonics[0] * 1.3).sin()
+            + 0.028 * (4.0 * angle - self.rim_harmonics[2] * 0.9).cos()
+            + 0.020 * (6.0 * angle + self.rim_harmonics[3] * 1.1).sin()
+            + 0.018 * (7.0 * angle - self.rim_harmonics[1] * 1.4).cos()
+            + 0.012 * (9.0 * angle + self.rim_harmonics[0] * 0.7).cos()
+            + 0.008 * (11.0 * angle - self.rim_harmonics[2] * 1.2).sin();
+        let raw_peak_lift = 0.132 * peak_a
+            + 0.112 * peak_b
+            + 0.090 * peak_c
+            + 0.068 * peak_d
+            + 0.052 * peak_e
+            + 0.044 * peak_f
+            + crag_harmonic;
+        // Smooth soft-knee compression prevents flat tabletop slicing while bounding peak elevation.
+        let shaped_peak_lift = if raw_peak_lift > 0.0 {
+            0.162 * (raw_peak_lift / 0.162).tanh()
+        } else {
+            raw_peak_lift
+        };
+        let rim_elev_delta_frac = (shaped_peak_lift
+            - (0.195 + 0.50 * self.rim_breach_depth) * primary_breach
+            - 0.138 * secondary_saddle
+            - 0.078 * tertiary_notch)
+            .max(-0.255);
+        // Radial lava-buttress dike prominence descending from each summit crag peak down the flanks.
+        let buttress_crest = (1.08 * peak_a
+            + 0.92 * peak_b
+            + 0.78 * peak_c
+            + 0.66 * peak_d
+            + 0.45 * peak_e
+            + 0.40 * peak_f)
+            .clamp(0.0, 1.45);
 
         // Zone radial boundaries (in units of landform radius R = diameter / 2).
         // Keep annular rim thickness strictly within 3%-8% of diameter (`0.06..0.16` in radius units)
@@ -304,23 +338,35 @@ impl Volcanic {
                 shoulder_blend * u_out + (1.0 - shoulder_blend) * (u_out * u_out / 0.18);
             let base_flank = (1.0 - u_curved).max(0.0).powf(self.flank_power);
 
-            // Concave talus scree apron adds depositional footing at lower slope.
+            // Concave talus scree apron adds sweeping depositional footing at lower slope.
             let apron_env =
-                smoothstep(0.42, 0.72, u_out) * (1.0 - smoothstep(0.76, 1.0, u_out));
-            let talus_skirt = 0.095 * apron_env * (1.0 - u_out);
+                smoothstep(0.38, 0.70, u_out) * (1.0 - smoothstep(0.76, 1.0, u_out));
+            let talus_skirt = 0.118 * apron_env * (1.0 - u_out);
 
-            // Broad radial buttress & breach-shoulder continuity descending from the asymmetric
-            // caldera summit massifs into the upper flanks (keeps rim plateau gentle radially
-            // while giving dramatic serrated basalt peaks + eroded saddles in silhouette).
+            // Broad radial lava-buttress & breach-shoulder continuity descending from the asymmetric
+            // caldera summit crag massifs down the flanks into the concave volcanic apron.
+            // Uses a wandering radial ridge-crest taper so summit peaks arch naturally into
+            // chiseled basalt crags instead of flat-topped mesa shelves.
+            let crest_t = (0.42 + 0.14 * self.fbm2(wu * 3.9 + 1.3, wv * 3.9 - 0.8)).clamp(0.28, 0.58);
+            let crest_arch = (1.0 - 0.19 * ((t_rim - crest_t) / 0.58).abs().powf(1.50)).clamp(0.77, 1.0);
             let summit_shoulder_env = if has_caldera {
                 smoothstep(r_basin_end * 0.75, r_rim_inner * 0.96, r)
-                    * (1.0 - smootherstep(r_rim_outer + 0.02, r_flank_end + 0.08, r))
+                    * (1.0 - smootherstep(r_rim_outer + 0.02, r_flank_end + 0.10, r))
             } else {
                 1.0 - smootherstep(0.08, r_flank_end, r)
             };
             let summit_sculpture =
-                origin_damp * summit_shoulder_env * rim_elev_delta_frac * rim_weathering;
-            let mut h_cone = self.cone_height * (base_flank + talus_skirt + summit_sculpture).max(0.0);
+                origin_damp * summit_shoulder_env * rim_elev_delta_frac * crest_arch * rim_weathering;
+
+            // Pronounced radial lava-buttress dike spurs descending from summit crags into the apron.
+            let buttress_env = smoothstep(r_rim_inner + rim_w * 0.28, r_rim_outer + 0.04, r)
+                * (1.0 - smootherstep(r_flank_end - 0.02, r_apron_end * 0.96, r));
+            let rib_warp = 0.74 + 0.26 * self.fbm2(wu * 4.4 - 1.1, wv * 4.4 + 2.3);
+            let radial_buttresses =
+                origin_damp * buttress_env * 0.086 * buttress_crest * rib_warp * rim_weathering;
+
+            let mut h_cone = self.cone_height
+                * (base_flank + talus_skirt + summit_sculpture + radial_buttresses).max(0.0);
 
             // Without a caldera cutout, crown the broad summit gently.
             if !has_caldera {
@@ -377,11 +423,11 @@ impl Volcanic {
             let fan_env = smoothstep(r_flank_end - 0.02, r_flank_end + 0.09, r)
                 * (1.0 - smoothstep(r_apron_end - 0.06, r_apron_end + 0.04, r));
             let incision =
-                gully_env * self.cone_height * 0.058 * gully_mult * best_gully;
+                gully_env * self.cone_height * 0.066 * gully_mult * best_gully;
             let interfluve_lift =
-                gully_env * self.cone_height * 0.014 * gully_mult * best_interfluve;
+                gully_env * self.cone_height * 0.020 * gully_mult * best_interfluve;
             let debris_fan =
-                fan_env * self.cone_height * 0.024 * best_gully;
+                fan_env * self.cone_height * 0.028 * best_gully;
 
             h_cone = (h_cone - incision + interfluve_lift + debris_fan).max(0.0);
             gully_intensity = (gully_env * best_gully).clamp(0.0, 1.0);
@@ -412,14 +458,18 @@ impl Volcanic {
             let breach_notch = 1.0 - smoothstep(0.14, 0.44, breach_ang);
             let breach_scale = 1.0 - self.rim_breach_depth * breach_notch;
 
-            // Thick chunky annular crater rim shelf across [r_rim_inner, r_rim_outer] with
-            // flared inner and outer rock buttress shoulders so the crest never pinches into a spike.
-            let rim_plateau =
-                smootherstep(-0.26, 0.16, t_rim) * (1.0 - smootherstep(0.84, 1.32, t_rim));
+            // Sculpted craggy annular crater rim ridge across [r_rim_inner, r_rim_outer] with
+            // flared inner and outer rock buttress shoulders and a wandering gently arched crest
+            // spine (eliminating flat plateau tabletops while keeping radial slope < 0.24).
+            let rim_shelf =
+                smootherstep(-0.26, 0.14, t_rim) * (1.0 - smootherstep(0.86, 1.32, t_rim));
+            let rim_crest_t = (0.42 + 0.14 * self.fbm2(wu * 3.9 + 1.3, wv * 3.9 - 0.8)).clamp(0.28, 0.58);
+            let rim_ridge_arch = (1.0 - 0.33 * ((t_rim - rim_crest_t) / 0.58).abs().powf(1.50)).clamp(0.62, 1.0);
+            let rim_plateau = rim_shelf * rim_ridge_arch;
             // Broad crag modulation (wavelength >= rim width) reinforces asymmetric peaks & saddles
             // without introducing isolated needle spikes.
-            let rim_micro = (0.94 + 0.06 * self.fbm2(wu * 3.8, wv * 3.8) + 0.55 * rim_elev_delta_frac)
-                .clamp(0.72, 1.18);
+            let rim_micro = (0.94 + 0.08 * self.fbm2(wu * 3.8, wv * 3.8) + 0.68 * rim_elev_delta_frac)
+                .clamp(0.65, 1.28);
             let rim_lip = if has_cone {
                 ref_height * self.rim_lip_boost * rim_weathering * rim_plateau * breach_scale * rim_micro
             } else {

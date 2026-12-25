@@ -5924,7 +5924,8 @@ func _load_forest_exclusions(options: Dictionary) -> void:
 		if site.get("region_id", "") == "hub_grand_freeport":
 			continue
 		var center := Vector2(site.x, site.z)
-		var size := Vector2.ONE * (float(site.radius_m) + 12.0)
+		var pad: float = 32.0 if str(site.get("kind", "")) == "capital" else 14.0
+		var size := Vector2.ONE * (float(site.radius_m) + pad)
 		_forest_exclusions.append(Rect2(center - size, 2.0 * size))
 	for layer: String in ["roads", "rivers"]:
 		for road: Dictionary in atlas.get(layer, []):
@@ -6076,13 +6077,13 @@ func _prepare_forest_instances(
 	if _canopy_patches.is_empty():
 		return {}
 
-	var max_instances: int = 320 if ridx == 1 else 420
+	var max_instances: int = 720 if ridx == 1 else 1040
 	var transforms: Array[Transform3D] = []
 	var inst_cols: PackedColorArray = PackedColorArray()
 	var n_verts: int = positions.size()
 	var stride: int = maxi(1, n_verts / (max_instances * 4))
 	var used_cells: Dictionary = {}
-	var cell_size_m: float = 24.0 if ridx == 1 else 44.0
+	var cell_size_m: float = 16.0 if ridx == 1 else 28.0
 
 	var band_120_450: int = 0
 	var band_450_1400: int = 0
@@ -6115,7 +6116,7 @@ func _prepare_forest_instances(
 			continue
 
 		var dist_cam: float = Vector2(wx - _last_camera_pos.x, wz - _last_camera_pos.z).length()
-		if dist_cam < 120.0 or dist_cam > 1400.0:
+		if dist_cam < 120.0 or dist_cam > 2400.0:
 			vi += stride
 			continue
 		if _point_in_city_cutout(wx, wz, 12.0):
@@ -6133,15 +6134,25 @@ func _prepare_forest_instances(
 
 		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.1)
 		var cp: Dictionary = _sample_v07_canopy_patch_at(wx, wz, wy, slope_grad)
-		if cp.is_empty() and _native_atmosphere and slope_grad < 0.6 and wy < 185.0:
+		if cp.is_empty() and _native_atmosphere and slope_grad < 0.62 and wy < 205.0:
 			# Beyond the surveyed capital, follow the native field's turf and
-			# moss albedo. Break woodland into world-locked copses and glades.
-			var green := smoothstep(-0.025, 0.105, col_v.g - maxf(col_v.r, col_v.b))
-			var wet := _v5_vnoise(wx, wz, 146.0, _world_seed + 651)
-			var density := green * smoothstep(-0.52, 0.4, wet) * (1.0 - smoothstep(135.0, 185.0, wy))
-			cp = {"active": density > 0.1, "density": density, "age_variance": 0.46,
-				"canopy_height_m": 10.5 + 2.0 * wet, "dominant_species": 1 if wy < 90.0 else 2,
-				"foliage_color": Color(0.25, 0.41, 0.21) if wy < 90.0 else Color(0.18, 0.34, 0.23)}
+			# moss albedo. Form cohesive multi-tone conifer & broadleaf forest stands
+			# framing ~30% open sunlit meadow glades.
+			var green := smoothstep(-0.015, 0.085, col_v.g - maxf(col_v.r, col_v.b))
+			var macro_grove := _v5_vnoise(wx, wz, 220.0, _world_seed + 419)
+			var stand_wet := _v5_vnoise(wx, wz, 96.0, _world_seed + 651)
+			var grove_signal := 0.58 * macro_grove + 0.42 * stand_wet
+			var density := green * smoothstep(-0.34, 0.36, grove_signal) * (1.0 - smoothstep(148.0, 205.0, wy))
+			var sp_col: Color
+			if wy >= 105.0:
+				sp_col = Color(0.11, 0.25, 0.14)
+			elif macro_grove > 0.15:
+				sp_col = Color(0.14, 0.34, 0.13)
+			else:
+				sp_col = Color(0.22, 0.39, 0.14)
+			cp = {"active": density > 0.12, "density": clampf(density * 1.24, 0.0, 0.94), "age_variance": 0.42,
+				"canopy_height_m": 11.4 + 2.4 * grove_signal, "dominant_species": 1 if wy < 105.0 else 2,
+				"foliage_color": sp_col}
 		if not bool(cp.get("active", false)):
 			vi += stride
 			continue
@@ -6169,7 +6180,7 @@ func _prepare_forest_instances(
 			continue
 
 		used_cells[ckey] = true
-		var radius_scale: float = clampf(final_h * 0.91, 6.0, 11.5) * lerpf(0.82, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
+		var radius_scale: float = clampf(final_h * 1.04, 6.8, 12.8) * lerpf(0.84, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
 		var yaw: float = _v5_hash2(gx + 3, gz + 7, _world_seed + 997) * TAU
 		var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(radius_scale, final_h, radius_scale))
 		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 0.65, lp.z)))
