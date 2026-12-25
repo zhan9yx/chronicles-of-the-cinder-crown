@@ -127,50 +127,47 @@ function isSuncrestRay(dx, dy) {
 function layMorningstarMantle(ledger, pal) {
   const s = pal.swatches;
 
-  // 1. Regal stand-up asymmetric collar (y=146..152) cleanly outside neck/chest
-  for (let y = 146; y <= 152; y += 1) {
-    const rx = 12.2 + (y - 146) * 0.2;
-    const rz = 7.2 + (y - 146) * 0.14;
-    for (let deg = 135; deg <= 405; deg += 3) {
+  // 1. Rear-only regal collar (y=142..145) cleanly behind neck/head
+  for (let y = 142; y <= 145; y += 1) {
+    const rx = 11.2 + (y - 142) * 0.2;
+    const rz = 8.2 + (y - 142) * 0.14;
+    for (let deg = 212; deg <= 328; deg += 3) {
       const a = (deg * Math.PI) / 180;
       const x = -0.5 + Math.cos(a) * rx;
-      const z = -3.8 + Math.sin(a) * rz;
-      if (z > 2.4 && x > -3) continue;
-      if (y <= 147 && z > -2.0 && Math.abs(x + 0.5) < 12.2) continue;
-      const trim = y === 152;
+      const z = -6.2 + Math.sin(a) * rz;
+      if (z > -11) continue;
+      const trim = y === 145;
       ledger.stamp(x, y, z, trim ? s.gold : s.crimson, trim ? 'brass' : 'silk', 'chest', 'BACK', false);
     }
   }
 
-  // 2. Left-shoulder sculpted mantle anchor (shoulder.L) cleanly above/outside body
-  for (let y = 143; y <= 147; y += 1) {
-    const xSpan = y >= 146 ? [-21, -13] : y === 145 ? [-23, -14] : [-25, -23];
+  // 2. Left-shoulder sculpted mantle accent pulled inward/rearward to clear upperArm.L overhead swing
+  for (let y = 141; y <= 144; y += 1) {
+    const xSpan = y >= 143 ? [-16, -11] : [-17, -12];
     for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
-      for (let z = -11; z <= 6; z += 1) {
-        if (y <= 144 && x >= -22 && z >= -7 && z <= 4) continue;
-        const rim = y === 143 || x === xSpan[0] || z === -11;
+      for (let z = -15; z <= -11; z += 1) {
+        const rim = y === 141 || x === xSpan[0] || z === -15;
         const col = rim ? s.gold : (x % 2 === 0 ? s.crimsonHi : s.crimson);
-        ledger.stamp(x, y, z, col, rim ? 'brass' : 'silk', 'shoulder.L', 'UPPER_ARM_L', false);
+        ledger.stamp(x, y, z, col, rim ? 'brass' : 'silk', 'chest', 'BACK', false);
       }
     }
   }
 
-  // 3. Chest rear yoke bridge from collar base down to cloth panel top (y=135..146)
-  for (let y = 135; y <= 146; y += 1) {
-    const t = (146 - y) / 11;
-    const xR = 11 + Math.round(t * 5);
-    const zOuter = -11 - Math.round(t * 3.2);
-    const zMin = Math.min(zOuter, -14);
-    for (let x = -21; x <= xR; x += 1) {
+  // 3. Chest rear yoke bridge from collar base down to cloth panel top (y=135..143)
+  for (let y = 135; y <= 143; y += 1) {
+    const t = (143 - y) / 8;
+    const xR = 11 + Math.round(t * 4);
+    const zOuter = -13 - Math.round(t * 3.0);
+    const zMin = Math.min(zOuter, -16);
+    for (let x = -17; x <= xR; x += 1) {
       for (let z = zMin; z <= zOuter; z += 1) {
-        const minSafe = y <= 141 ? -13 : y <= 143 ? -12 : -10;
-        const zz = Math.min(z, minSafe);
-        const trim = y === 146 || x === xR;
+        const zz = Math.min(z, -14);
+        const trim = y === 143 || x === xR;
         ledger.stamp(
           x,
           y,
           zz,
-          trim ? s.goldDk : (x < -12 ? s.navy : s.crimson),
+          trim ? s.goldDk : (x < -11 ? s.navy : s.crimson),
           trim ? 'brass' : 'silk',
           'chest',
           'BACK',
@@ -180,45 +177,45 @@ function layMorningstarMantle(ledger, pal) {
     }
   }
 
-  // 4. Braided gold diagonal cord sweeping from left medallion to right collar pin
-  for (let x = -14; x <= 14; x += 1) {
-    const t = (x + 14) / 28;
-    const yCord = Math.round(140 - Math.sin(t * Math.PI) * 1.4 + t * 2.0);
-    const zCord = 10;
+  // 4. Braided gold diagonal cord sweeping flush across upper sternum (z=9)
+  for (let x = -10; x <= 10; x += 1) {
+    const t = (x + 10) / 20;
+    const yCord = Math.round(139 - Math.sin(t * Math.PI) * 1.0 + t * 1.5);
+    const zCord = 9;
     const braid = (x & 1) === 0 ? s.goldHi : s.goldDk;
     ledger.stamp(x, yCord, zCord, braid, 'brass', 'chest', 'CHEST', false);
-    if (x >= -10 && x <= 10 && x % 3 === 0) {
+    if (x >= -8 && x <= 8 && x % 3 === 0) {
       ledger.stamp(x, yCord - 1, zCord, s.ivoryDk, 'fabric', 'chest', 'CHEST', false);
     }
   }
-  // Over-shoulder gold connecting straps linking front cord directly to rear yoke (zero floaters)
-  for (const xPos of [-14, 13]) {
-    for (let z = -11; z <= 10; z += 1) {
-      const yTop = z <= 1 ? 146 : z <= 6 ? 145 : z <= 8 ? 144 : 143;
+  // Slender over-shoulder gold connecting straps linking front cord directly to rear yoke
+  for (const xPos of [-10, 10]) {
+    for (let z = -14; z <= 9; z += 1) {
+      const yTop = z <= -9 ? 143 : z <= 5 ? 144 : z <= 7 ? 143 : 142;
       ledger.stamp(xPos, yTop, z, z % 2 === 0 ? s.gold : s.goldDk, 'brass', 'chest', z > 0 ? 'CHEST' : 'BACK', false);
     }
-    for (let y = 140; y <= 143; y += 1) {
-      ledger.stamp(xPos, y, 10, s.goldDk, 'brass', 'chest', 'CHEST', false);
+    for (let y = 139; y <= 142; y += 1) {
+      ledger.stamp(xPos, y, 9, s.goldDk, 'brass', 'chest', 'CHEST', false);
     }
   }
-  // Small right-side heraldic pin (shoulder.R) bridged directly to right strap at x=14
+  // Small right-side heraldic pin anchored flush on right strap
   for (let dy = -1; dy <= 1; dy += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
-      ledger.stamp(15 + dx, 145 + dy, 6, dx === 0 && dy === 0 ? s.goldHi : s.goldDk, 'brass', 'shoulder.R', 'UPPER_ARM_R', false);
+      ledger.stamp(10 + dx, 141 + dy, 9, dx === 0 && dy === 0 ? s.goldHi : s.goldDk, 'brass', 'chest', 'CHEST', false);
     }
   }
 
-  // 5. Ornate brass suncrest medallion brooch anchored on left upper chest
-  for (let dy = -3; dy <= 3; dy += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
+  // 5. Slim brass suncrest medallion brooch flush on left upper sternum
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
       const d2 = dx * dx + dy * dy;
-      if (d2 > 10) continue;
-      const mx = -13 + dx;
-      const my = 140 + dy;
-      const col = d2 <= 2 ? s.crimsonHi : d2 <= 6 ? s.goldHi : s.goldDk;
-      const mat = d2 <= 2 ? 'silk' : 'brass';
-      ledger.stamp(mx, my, 10, col, mat, 'chest', 'CHEST', false);
-      if (d2 <= 4) ledger.stamp(mx, my, 11, s.goldHi, 'brass', 'chest', 'CHEST', false);
+      if (d2 > 5) continue;
+      const mx = -9 + dx;
+      const my = 139 + dy;
+      const col = d2 <= 1 ? s.crimsonHi : d2 <= 3 ? s.goldHi : s.goldDk;
+      const mat = d2 <= 1 ? 'silk' : 'brass';
+      ledger.stamp(mx, my, 9, col, mat, 'chest', 'CHEST', false);
+      if (d2 <= 2) ledger.stamp(mx, my, 10, s.goldHi, 'brass', 'chest', 'CHEST', false);
     }
   }
 }
@@ -227,15 +224,15 @@ function layAsymmetricBackDrape(ledger, pal) {
   const s = pal.swatches;
   for (let y = 66; y <= 135; y += 1) {
     const f = (135 - y) / 69;
-    const xLeft = Math.round(-22 - f * 5.0);
-    const xRight = Math.round(15 - f * 24.0);
+    const xLeft = Math.round(-19 - f * 5.5);
+    const xRight = Math.round(14 - f * 22.0);
     if (xRight <= xLeft + 2) continue;
 
     for (let x = xLeft; x <= xRight; x += 1) {
       const span = Math.max(1, xRight - xLeft);
       const u = (x - xLeft) / span;
       const zFold = Math.round(Math.sin(u * Math.PI * 2.5 + f * 1.2) * 0.9);
-      const zBack = Math.min(-14, -14 - Math.round(f * 3.0) + zFold);
+      const zBack = Math.min(-16, -16.5 - Math.round(f * 5.0) + zFold);
 
       const scallop = 66 + Math.round(Math.abs(Math.sin(u * Math.PI * 4.0)) * 4.5);
       if (y < scallop) continue;

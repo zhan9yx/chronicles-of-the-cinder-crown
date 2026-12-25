@@ -311,6 +311,7 @@ function rasterizeToGrid(wearableParts, lodLevel) {
     const gz = Math.floor((v.z - minZ) / step) + 1;
     grid.set(gx, gy, gz, v.color, matIndex.get(v.material) || 1);
   }
+  grid.pruneFloatingVoxels();
   return grid;
 }
 

@@ -112,59 +112,43 @@ function sculptCarapaceCape(c) {
     vmap.set(`${gx},${gy},${gz}`, rec);
   };
 
-  // Cream-coral glazed shoulder yoke & scalloped collar (y=145..150)
-  for (let side = -1; side <= 1; side += 2) {
-    for (let xa = 5; xa <= 18; xa += 1) {
-      const x = side * xa;
-      for (let z = -15; z <= 9; z += 1) {
-        if (xa <= 12 && z >= -8 && z <= 5) continue;
-        const isRim = xa === 18 || z === 9;
-        const col = isRim ? c.cr1 : (xa % 3 === 0 ? c.sh2 : c.sh0);
-        putVoxel(x, 146, z, col, isRim ? 'glaze' : 'scale', 'BACK', z <= -14);
-        if (z <= -8 && xa <= 14) {
-          putVoxel(x, 147, z, z === -8 ? c.cr0 : c.sh1, z === -8 ? 'glaze' : 'scale', 'BACK', false);
-        }
+  // Cream-coral glazed rear shoulder yoke & scalloped collar (y=143..146, |x|<=12, z=-16..-14)
+  for (let y = 143; y <= 146; y += 1) {
+    const hw = y === 146 ? 9 : 12;
+    for (let x = -hw; x <= hw; x += 1) {
+      for (let z = -16; z <= -14; z += 1) {
+        const isRim = y === 146 || Math.abs(x) === hw;
+        const col = isRim ? c.cr1 : (Math.abs(x) % 3 === 0 ? c.sh2 : c.sh0);
+        putVoxel(x, y, z, col, isRim ? 'glaze' : 'scale', 'BACK', false);
       }
-    }
-  }
-  for (let y = 148; y <= 151; y += 1) {
-    for (let x = -8; x <= 7; x += 1) {
-      putVoxel(x, y, -9, y === 151 ? c.cr1 : c.cl0, y === 151 ? 'glaze' : 'fabric', 'BACK', false);
-      putVoxel(x, y, -10, y === 151 ? c.br0 : c.cl2, y === 151 ? 'brass' : 'fabric', 'BACK', false);
     }
   }
 
-  // Front shell-disc toggle clasp & cord straps (y=139..145, z=10..11)
-  for (let y = 139; y <= 144; y += 1) {
+  // Rear shell-disc toggle emblem & cord bar (y=140..145, z=-17..-16)
+  for (let y = 140; y <= 145; y += 1) {
     for (let x = -3; x <= 3; x += 1) {
-      const r = Math.hypot(x, y - 141.5);
+      const r = Math.hypot(x, y - 142.5);
       if (r <= 2.9) {
-        putVoxel(x, y, 11, r < 1.2 ? c.br1 : (r < 2.2 ? c.sh1 : c.cr0), r < 1.2 ? 'brass' : (r < 2.2 ? 'scale' : 'glaze'), 'CHEST', false);
+        putVoxel(x, y, -17, r < 1.2 ? c.br1 : (r < 2.2 ? c.sh1 : c.cr0), r < 1.2 ? 'brass' : (r < 2.2 ? 'scale' : 'glaze'), 'BACK', false);
       }
-    }
-  }
-  for (const sx of [-6, 6]) {
-    for (let y = 142; y <= 145; y += 1) {
-      putVoxel(sx, y, 10, c.cr2, 'glaze', 'CHEST', false);
-      putVoxel(sx, y, 11, c.cr0, 'glaze', 'CHEST', false);
     }
   }
   for (let x = -5; x <= 5; x += 1) {
-    putVoxel(x, 142, 11, Math.abs(x) <= 2 ? c.br0 : c.cr2, Math.abs(x) <= 2 ? 'brass' : 'glaze', 'CHEST', false);
+    putVoxel(x, 142, -16, Math.abs(x) <= 2 ? c.br0 : c.cr2, Math.abs(x) <= 2 ? 'brass' : 'glaze', 'BACK', false);
   }
 
-  // Curved ribbed turtle carapace dome mounted on upper back (y=106..145, z<=-14)
-  for (let y = 106; y <= 145; y += 1) {
-    const ny = (y - 125.5) / 19.5;
-    const wMax = Math.round(18.5 * Math.sqrt(Math.max(0.08, 1 - ny * ny * 0.72)));
+  // Curved ribbed turtle carapace dome mounted on upper back (y=106..144, z<=-14)
+  for (let y = 106; y <= 144; y += 1) {
+    const ny = (y - 125.0) / 19.0;
+    const wMax = Math.round(14.5 * Math.sqrt(Math.max(0.08, 1 - ny * ny * 0.68)));
     for (let x = -wMax; x <= wMax; x += 1) {
       const nx = x / Math.max(1, wMax);
       const bulge = Math.sqrt(Math.max(0, 1 - nx * nx * 0.65 - ny * ny * 0.65)) * 7.2;
-      const zShell = Math.min(-14, Math.round(-14 - bulge));
+      const zShell = Math.min(-15, Math.round(-15 - bulge));
 
       // Polygonal scute groove pattern
       const isEdge = y <= 108 || Math.abs(x) >= wMax - 1;
-      const scuteLine = (Math.abs(x) === 5 || Math.abs(x) === 12) || (Math.abs(y - 118) <= 0 || Math.abs(y - 131) <= 0);
+      const scuteLine = (Math.abs(x) === 5 || Math.abs(x) === 10) || (Math.abs(y - 118) <= 0 || Math.abs(y - 131) <= 0);
       const brassStud = isEdge && (Math.abs(x) === wMax - 1 && (y === 112 || y === 126 || y === 138));
 
       let col;
@@ -183,29 +167,29 @@ function sculptCarapaceCape(c) {
       }
 
       putVoxel(x, y, zShell, col, mat, 'BACK', true);
-      // Solid inner backing plate tying dome flush to z=-14
-      for (let zf = zShell + 1; zf <= -14; zf += 1) {
-        if (zf === -14 || zf === zShell + 1) {
+      // Solid inner backing plate tying dome flush to z=-15
+      for (let zf = zShell + 1; zf <= -15; zf += 1) {
+        if (zf === -15 || zf === zShell + 1) {
           putVoxel(x, y, zf, isEdge ? c.cr2 : c.sh3, isEdge ? 'glaze' : 'scale', 'BACK', true);
         }
       }
     }
   }
 
-  // Asymmetric billowing ocean-weave cape sweeping slightly to the right (y=56..112, z<=-14)
+  // Asymmetric billowing ocean-weave cape sweeping slightly to the right (y=56..112, z<=-16.5)
   for (let y = 56; y <= 112; y += 1) {
     const u = (112 - y) / 56;
     const sway = u * 4.5;
-    const leftEdge = -16 - u * 4 + sway;
-    const rightEdge = 16 + u * 7 + sway;
-    const zBase = -14.8 - u * 8.5;
+    const leftEdge = -14 - u * 5 + sway;
+    const rightEdge = 14 + u * 8 + sway;
+    const zBase = -16.8 - u * 10.5;
 
     for (let x = Math.round(leftEdge); x <= Math.round(rightEdge); x += 1) {
       const waveY = Math.round(Math.sin((x - sway) * 0.45) * 2.2);
       if (y < 58 + waveY) continue;
 
       const t = (x - leftEdge) / Math.max(1, rightEdge - leftEdge);
-      const zFold = Math.min(-14, Math.round(zBase + Math.sin(t * Math.PI * 5) * 1.1));
+      const zFold = Math.min(-15, Math.round(zBase + Math.sin(t * Math.PI * 5) * 1.1));
       const isTrim = y <= 61 + waveY || x <= Math.round(leftEdge) + 1 || x >= Math.round(rightEdge) - 1;
       const isCompassStripe = y >= 70 && y <= 72 && !isTrim;
 
@@ -224,7 +208,7 @@ function sculptCarapaceCape(c) {
       }
 
       putVoxel(x, y, zFold, col, mat, 'BACK', true);
-      const zIn = Math.min(-14, zFold + 1);
+      const zIn = Math.min(-15, zFold + 1);
       if (zIn !== zFold) {
         putVoxel(x, y, zIn, c.cl2, 'fabric', 'BACK', true);
       }
@@ -257,6 +241,7 @@ function buildGrid(voxels, lodLevel) {
       matOrder[v.material] || 1,
     );
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

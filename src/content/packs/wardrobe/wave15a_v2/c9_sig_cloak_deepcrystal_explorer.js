@@ -130,7 +130,7 @@ function weaveCavernMantle(canvas, t) {
   for (let y = 52; y <= 144; y += 1) {
     const v = (144 - y) / 92;
     const halfSpan = Math.round(17 + v * 7 + Math.sin(v * Math.PI) * 1.5);
-    const baseDepth = -15 - Math.floor(v * 4.5);
+    const baseDepth = -16 - Math.floor(v * 5.8);
 
     for (let x = -halfSpan; x <= halfSpan; x += 1) {
       const u = x / Math.max(1, halfSpan);
@@ -140,7 +140,7 @@ function weaveCavernMantle(canvas, t) {
       if (y < minY) continue;
 
       const pleat = Math.round(Math.sin(x * 0.45) * 0.6);
-      const backZ = Math.min(-15, baseDepth + Math.floor(u * u * 2.2) + pleat);
+      const backZ = Math.min(-16, baseDepth + Math.floor(u * u * 2.2) + pleat);
       const isBeltRow = y >= 106 && y <= 109;
       const isBuckle = isBeltRow && Math.abs(x) <= 3;
       const isSeam = Math.abs(x) === 0 || Math.abs(x) === 10;
@@ -209,19 +209,19 @@ function growCrystalCluster(canvas, t, side, specs) {
 }
 
 function stitchExplorerClasp(canvas, t) {
-  // Back mantle yoke (y=142..146, strictly z <= -12)
-  for (let x = -18; x <= 17; x += 1) {
+  // Narrow back mantle yoke (y=142..146, strictly z <= -12)
+  for (let x = -15; x <= 14; x += 1) {
     const ridgeY = 145 + (Math.abs(x) <= 7 ? 1 : 0);
     for (let y = 142; y <= ridgeY; y += 1) {
-      const zEnd = y >= 146 ? -10 : -12;
+      const zEnd = y >= 146 ? -11 : -12;
       for (let z = -16; z <= zEnd; z += 1) {
-        const isTrim = y === ridgeY || Math.abs(x) >= 16;
+        const isTrim = y === ridgeY || Math.abs(x) >= 14;
         canvas.stamp(
           x,
           y,
           z,
           isTrim ? t.brassBright : (x % 4 === 0 ? t.packWood : t.slateLow),
-          isTrim ? 'brass' : (x % 4 === 0 ? 'fabric' : 'fabric'),
+          isTrim ? 'brass' : 'fabric',
           'chest',
           'BACK',
           false,
@@ -230,39 +230,37 @@ function stitchExplorerClasp(canvas, t) {
     }
   }
 
-  // Shoulder expedition straps curving cleanly over shoulders to front compass clasp
+  // Narrow shoulder expedition straps curving cleanly over shoulders to front compass clasp
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 'shoulder.L' : 'shoulder.R';
     const region = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let z = -16; z <= 11; z += 1) {
-      const y = z <= -11 ? 145 : (z <= 5 ? 146 : Math.round(146 - ((z - 5) / 6) * 6));
-      const xBase = side < 0 ? -13 : 12;
-      for (let w = 0; w < 5; w += 1) {
+    for (let z = -16; z <= 10; z += 1) {
+      const y = z <= -11 ? 145 : (z <= 5 ? 146 : Math.round(146 - ((z - 5) / 5) * 6));
+      const xBase = side < 0 ? -12 : 11;
+      for (let w = 0; w < 3; w += 1) {
         const px = xBase + side * w;
-        const rim = w === 0 || w === 4;
-        const targetBone = (Math.abs(px) >= 16 && z >= -7 && z <= 3 && y >= 145) ? bone : 'chest';
-        const targetReg = targetBone === 'chest' ? (z < 0 ? 'BACK' : 'CHEST') : region;
+        const rim = w === 0 || w === 2;
         canvas.stamp(
           px,
           y,
           z,
           rim ? t.brassMid : ((z % 3 === 0) ? t.packWood : t.slateMid),
-          rim ? 'brass' : ((z % 3 === 0) ? 'fabric' : 'fabric'),
-          targetBone,
-          targetReg,
+          rim ? 'brass' : 'fabric',
+          'chest',
+          z < 0 ? 'BACK' : 'CHEST',
           false,
         );
-        if (z <= -12 || z >= 9) {
+        if (z <= -12 || z >= 5) {
           canvas.stamp(px, y - 1, z, t.slateShadow, 'fabric', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
         }
       }
     }
 
-    // Small shoulder mount pad sitting cleanly above shoulder.L/R (y=145..146)
-    for (let x = 14; x <= 19; x += 1) {
-      for (let z = -7; z <= 2; z += 1) {
+    // Compact rear-superior shoulder mount pad (kept behind upperArm.L/R sweep)
+    for (let x = 11; x <= 14; x += 1) {
+      for (let z = -12; z <= -6; z += 1) {
         const px = side < 0 ? -x - 1 : x;
-        const isEdge = x === 19 || z === -7 || z === 2;
+        const isEdge = x === 14 || z === -12 || z === -6;
         canvas.stamp(
           px,
           145,
@@ -277,42 +275,38 @@ function stitchExplorerClasp(canvas, t) {
       }
     }
 
-    // Vertical strap connector down to front compass bridge (z=10..11, y=139..141)
-    const connX = side < 0 ? -13 : 12;
+    // Vertical strap connector down to front compass bridge (z=10, y=139..141)
+    const connX = side < 0 ? -12 : 11;
     for (let y = 139; y <= 141; y += 1) {
-      canvas.stamp(connX, y, 10, t.packWood, 'fabric', 'chest', 'CHEST', false);
-      canvas.stamp(connX, y, 11, t.brassMid, 'brass', 'chest', 'CHEST', false);
+      canvas.stamp(connX, y, 10, t.brassMid, 'brass', 'chest', 'CHEST', false);
     }
   }
 
-  // Front compass-lantern medallion bridge (y=137..141, z=10..12)
-  for (let x = -13; x <= 12; x += 1) {
-    const isDisc = Math.abs(x) <= 3;
+  // Slim front compass-lantern medallion bridge (y=136..142, z=10..11)
+  for (let x = -12; x <= 11; x += 1) {
+    const isDisc = Math.abs(x) <= 2.5;
     canvas.stamp(x, 139, 10, t.brassDark, 'brass', 'chest', 'CHEST', false);
     canvas.stamp(x, 140, 10, t.packWood, 'fabric', 'chest', 'CHEST', false);
     if (isDisc) {
-      for (let y = 136; y <= 142; y += 1) {
+      for (let y = 137; y <= 141; y += 1) {
         const dist = Math.hypot(x + 0.5, y - 139);
-        if (dist > 3.2) continue;
-        const isCore = dist <= 1.5;
-        canvas.stamp(x, y, 11, isCore ? t.ameBright : t.brassBright, isCore ? 'glaze' : 'brass', 'chest', 'CHEST', false);
-        if (isCore) {
-          canvas.stamp(x, y, 12, dist < 0.9 ? t.lilacPale : t.lilacGlow, 'emissive_rune', 'chest', 'CHEST', false);
-        }
+        if (dist > 2.4) continue;
+        const isCore = dist <= 1.2;
+        canvas.stamp(x, y, 11, isCore ? t.lilacGlow : t.brassBright, isCore ? 'emissive_rune' : 'brass', 'chest', 'CHEST', false);
       }
     }
   }
 
-  // Asymmetric crystal clusters sprouting from both shoulder pads
+  // Asymmetric crystal clusters anchored rearward on the back-shoulder yoke, leaning back (-Z)
   growCrystalCluster(canvas, t, -1, [
-    { ox: 17, oy: 147, oz: -2, h: 9, r: 2.1, leanX: 2.0, leanZ: -1.0 },
-    { ox: 19, oy: 147, oz: -5, h: 6, r: 1.6, leanX: 1.8, leanZ: -1.5 },
-    { ox: 16, oy: 147, oz: 1, h: 5, r: 1.5, leanX: 1.4, leanZ: 0.6 },
+    { ox: 12, oy: 147, oz: -10, h: 6, r: 1.7, leanX: 0.4, leanZ: -2.4 },
+    { ox: 13, oy: 147, oz: -12, h: 5, r: 1.4, leanX: 0.5, leanZ: -2.2 },
+    { ox: 11, oy: 147, oz: -8, h: 4, r: 1.3, leanX: 0.2, leanZ: -1.8 },
   ]);
   growCrystalCluster(canvas, t, 1, [
-    { ox: 16, oy: 147, oz: -3, h: 11, r: 2.2, leanX: 2.4, leanZ: -1.2 },
-    { ox: 18, oy: 147, oz: 0, h: 7, r: 1.7, leanX: 1.6, leanZ: 0.8 },
-    { ox: 15, oy: 147, oz: -6, h: 6, r: 1.5, leanX: 1.2, leanZ: -1.4 },
+    { ox: 11, oy: 147, oz: -10, h: 7, r: 1.8, leanX: 0.5, leanZ: -2.8 },
+    { ox: 13, oy: 147, oz: -9, h: 5, r: 1.4, leanX: 0.3, leanZ: -2.0 },
+    { ox: 10, oy: 147, oz: -12, h: 4, r: 1.3, leanX: 0.2, leanZ: -2.2 },
   ]);
 }
 

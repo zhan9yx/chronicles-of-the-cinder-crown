@@ -293,6 +293,7 @@ function packGrid(voxels, lod) {
     const gz = Math.floor(v.z / step) - lz + 1;
     g.set(gx, gy, gz, v.color, v.material === 'brass' ? 2 : 1);
   }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
   return g;
 }
 

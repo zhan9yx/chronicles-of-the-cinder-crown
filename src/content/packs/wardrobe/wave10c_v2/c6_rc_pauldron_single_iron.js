@@ -292,6 +292,7 @@ function voxelizeToGrid(voxels, step) {
       mLookup.get(v.material) || 1,
     );
   }
+  g.pruneFloatingVoxels();
   return g;
 }
 

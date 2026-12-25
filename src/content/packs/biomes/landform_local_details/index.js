@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/biomes/landform_local_details/index.js
- * Lazy zero-Three.js aggregation pack (`pack_landform_local_details`, 41 dry-shell true-scale local landform details across seven geological families, BLD-LANDFORM-DETAIL-42).
+ * Lazy zero-Three.js aggregation pack (`pack_landform_local_details`, 42 dry-shell true-scale local landform details across seven geological families, BLD-LANDFORM-DETAIL-42).
  */
 
 import {
@@ -51,6 +51,7 @@ import * as _m37 from './lf_det_volcanic_obsidian_dyke_outcrop.js';
 import * as _m38 from './lf_det_volcanic_pumice_scree_apron.js';
 import * as _m39 from './lf_det_volcanic_scoria_boulder_field.js';
 import * as _m40 from './lf_det_volcanic_sulfur_vent_chimney_dry.js';
+import * as _m41 from './lf_det_hydrothermal_iron_ochre_seep_ledge_dry.js';
 
 export const PACK_ID = 'pack_landform_local_details';
 export const PACK_VERSION = '1.0.0';
@@ -117,6 +118,7 @@ const RAW_MODULES = Object.freeze([
   _m38,
   _m39,
   _m40,
+  _m41,
 ]);
 
 const ENTRY_SPECS = Object.freeze([
@@ -160,7 +162,8 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":37,"id":"lf_det_volcanic_obsidian_dyke_outcrop","name":"黑曜石岩脉露头","nameEn":"Volcanic Obsidian Dyke Outcrop","vs":0.0625,"subGroup":"volcanic","bounds":{"min":{"x":-2.25,"y":0,"z":-1.4688},"max":{"x":2.25,"y":3.25,"z":1.4688}},"materialKeys":["stone","soil","foliage","sand"]},
   {"idx":38,"id":"lf_det_volcanic_pumice_scree_apron","name":"浮石碎屑坡脚堆裙","nameEn":"Volcanic Pumice Scree Apron","vs":0.0625,"subGroup":"volcanic","bounds":{"min":{"x":-2.6875,"y":0,"z":-2.375},"max":{"x":2.6875,"y":2.125,"z":2.375}},"materialKeys":["stone","soil","foliage","sand"]},
   {"idx":39,"id":"lf_det_volcanic_scoria_boulder_field","name":"赤红熔渣角砾岩堆","nameEn":"Volcanic Scoria Boulder Field","vs":0.0625,"subGroup":"volcanic","bounds":{"min":{"x":-2.5625,"y":0,"z":-2.1563},"max":{"x":2.5625,"y":1.875,"z":2.1563}},"materialKeys":["stone","soil","foliage","sand"]},
-  {"idx":40,"id":"lf_det_volcanic_sulfur_vent_chimney_dry","name":"干式硫华喷气岩囱","nameEn":"Volcanic Sulfur Vent Chimney Dry","vs":0.0625,"subGroup":"volcanic","bounds":{"min":{"x":-1.5313,"y":0,"z":-1.4688},"max":{"x":1.5313,"y":3.6875,"z":1.4688}},"materialKeys":["stone","soil","foliage","sand"]}
+  {"idx":40,"id":"lf_det_volcanic_sulfur_vent_chimney_dry","name":"干式硫华喷气岩囱","nameEn":"Volcanic Sulfur Vent Chimney Dry","vs":0.0625,"subGroup":"volcanic","bounds":{"min":{"x":-1.5313,"y":0,"z":-1.4688},"max":{"x":1.5313,"y":3.6875,"z":1.4688}},"materialKeys":["stone","soil","foliage","sand"]},
+  {"idx":41,"id":"lf_det_hydrothermal_iron_ochre_seep_ledge_dry","name":"铁赭色矿质渗岩干台","nameEn":"Dry Iron Ochre Seep Ledge","vs":0.0625,"subGroup":"hydrothermal","bounds":{"min":{"x":-2.0313,"y":0,"z":-1.6563},"max":{"x":2.0313,"y":1.625,"z":1.6563}},"materialKeys":["stone","soil","sand","glaze"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

@@ -196,8 +196,11 @@ function generatePeakcrestGeometry(opts) {
     const xOuter = side < 0 ? -9 : 14;
 
     for (let x = xInner; x <= xOuter; x += 1) {
+      add(x, 95, 10, iDark, 'iron', 'pelvis', 'PELVIS');
       add(x, 95, 11, iDark, 'iron', 'pelvis', 'PELVIS');
+      add(x, 95, 12, iDark, 'iron', 'pelvis', 'PELVIS');
       add(x, 96, 11, fMid, 'fabric', 'pelvis', 'PELVIS');
+      add(x, 96, 10, fMid, 'fabric', 'pelvis', 'PELVIS');
     }
 
     for (let y = 90; y <= 94; y += 1) {
@@ -214,6 +217,38 @@ function generatePeakcrestGeometry(opts) {
   };
   attachTasset(-1);
   attachTasset(1);
+
+  // Prune floating / disconnected 6-connected voxels
+  {
+    const visited = new Set();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let best = null;
+    for (const startKey of voxels.keys()) {
+      if (visited.has(startKey)) continue;
+      const comp = [];
+      const q = [startKey];
+      visited.add(startKey);
+      while (q.length) {
+        const k = q.pop();
+        comp.push(k);
+        const v = voxels.get(k);
+        for (const [dx, dy, dz] of dirs) {
+          const nk = `${v.x + dx},${v.y + dy},${v.z + dz}`;
+          if (voxels.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            q.push(nk);
+          }
+        }
+      }
+      if (!best || comp.length > best.length) best = comp;
+    }
+    if (best) {
+      const keep = new Set(best);
+      for (const k of [...voxels.keys()]) {
+        if (!keep.has(k)) voxels.delete(k);
+      }
+    }
+  }
 
   return { voxels: Array.from(voxels.values()), dyePalette };
 }
@@ -256,6 +291,7 @@ function buildLodArtifacts(voxels, lodLevel) {
       idxMap.get(v.material) || 1,
     );
   }
+  grid.pruneFloatingVoxels({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(GIRDLE_ID, grid, {
     lodLevel: lodLevel >= 1 ? 1 : 0,

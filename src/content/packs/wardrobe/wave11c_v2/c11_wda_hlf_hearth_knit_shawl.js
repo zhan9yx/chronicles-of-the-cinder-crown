@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['TORSO', 'BACK']),
+  coverageMask: Object.freeze(['TORSO', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'sleeve.L', 'sleeve.R', 'waist_open']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'timber']),
@@ -90,7 +90,7 @@ function generateShawlGarment(colors) {
   const centerX = -0.5;
   const centerZ = -1.0;
 
-  for (let y = 94; y <= 145; y++) {
+  for (let y = 89; y <= 145; y++) {
     const bone = y <= 115 ? 'spine' : 'chest';
     const [inRx, inRz] = lerpProfile(y);
     const shawlActive = y >= 122 && y <= 145;
@@ -115,11 +115,12 @@ function generateShawlGarment(colors) {
         if ((dx / rxOut) ** 2.4 + (dz / rzOut) ** 2.4 > 1.0) continue;
         if ((dx / rxIn) ** 2.4 + (dz / rzIn) ** 2.4 < 1.0) continue;
 
-        // Open neck collar hole
-        if (y >= 141 && dx < 7.4 && z > -8 && z < 4) continue;
-        // Side cutout for clean arm swing clearance
-        if (y >= 118 && y <= 141 && dx > 16.5 && dz < 10.6) continue;
-        if (y >= 141 && dx > 14.5) continue;
+        // Smooth rounded elliptical knit collar opening (replaces rectangular picture-box cutout)
+        const neckDz = z - (centerZ - 1.0);
+        if (y >= 140 && (dx / 10.2) ** 2 + (neckDz / 7.2) ** 2 < 1.0) continue;
+        // Side cutout for clean arm swing clearance below shoulder cap
+        if (y >= 118 && y <= 136 && dx > 16.5 && dz < 10.6) continue;
+        if (y >= 141 && dx > 15.8) continue;
 
         const n = weaveNoise(x, y, z);
         const region = isFront ? (bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
@@ -136,6 +137,29 @@ function generateShawlGarment(colors) {
           const col = isRib ? colors.espresso : (y % 7 === 0 ? colors.cream : colors.rust);
           plot(x, y, z, tint(col, n + (isRib ? 0 : cableRidge)), isRib ? 'fur' : 'fabric', bone, region);
         }
+      }
+    }
+  }
+
+  // Smooth rounded elliptical knit collar ring closing the top opening cleanly (y=142..146)
+  for (let y = 142; y <= 146; y += 1) {
+    const t = (y - 142) / 4;
+    const rxIn = 9.4 - t * 1.0;
+    const rzIn = 6.4 - t * 0.6;
+    const rxOut = rxIn + 3.2 + (1 - t) * 1.4;
+    const rzOut = rzIn + 2.8 + (1 - t) * 1.2;
+    const collarCenterZ = centerZ - 0.8;
+    for (let x = -18; x <= 17; x += 1) {
+      for (let z = -14; z <= 12; z += 1) {
+        const dx = Math.abs(x - centerX);
+        const dz = Math.abs(z - collarCenterZ);
+        const dOut = (dx / rxOut) ** 2 + (dz / rzOut) ** 2;
+        const dIn = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
+        if (dOut > 1.0 || dIn < 1.0) continue;
+        const isCream = y >= 144 || dIn < 1.28;
+        const col = isCream ? colors.cream : colors.rust;
+        const mat = isCream ? 'fur' : 'fabric';
+        plot(x, y, z, tint(col, weaveNoise(x, y, z)), mat, 'chest', z < centerZ ? 'BACK' : 'CHEST');
       }
     }
   }
@@ -158,70 +182,69 @@ function generateShawlGarment(colors) {
     const uReg = dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const fReg = dir < 0 ? 'FOREARM_L' : 'FOREARM_R';
 
-    // Upper shoulder bridge strictly above chest/shoulder bones
-    for (let y = 146; y <= 147; y++) {
-      for (let z = -4; z <= 2; z++) {
-        for (let bx = 11; bx <= 23; bx++) {
-          const x = dir < 0 ? -bx : bx - 1;
-          if (y === 146 && bx <= 21) continue;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
+    // Smooth curved & sloped shoulder cap overlapping solidly into torso and upper sleeve
+    for (let bx = 11; bx <= 26; bx += 1) {
+      const s = (bx - 11) / 15; // 0 at inner torso overlap, 1 at outer sleeve shoulder
+      const x = dir < 0 ? -bx : bx - 1;
+      const topY = Math.round(145 - Math.pow(s, 1.35) * 5.2);
+      const botY = 134;
+      const rzBase = 9.8 + Math.sin(s * Math.PI) * 1.6;
+      for (let y = botY; y <= topY; y += 1) {
+        const ty = (topY - y) / Math.max(1, topY - botY);
+        const rz = rzBase - Math.pow(1 - ty, 2.2) * (s > 0.65 ? 2.4 : 0.8);
+        for (let z = -13; z <= 11; z += 1) {
+          const dz = z - centerZ;
+          if (Math.abs(dz) > rz) continue;
+          const isTop = y >= topY - 2;
+          const isOuter = bx >= 24;
+          const isInner = bx <= 13;
+          const isFrontBack = Math.abs(dz) >= rz - 2.0;
+          if (!isTop && !isOuter && !isInner && !isFrontBack) continue;
+          // Preserve smooth rounded elliptical inner neck collar opening
+          if (y >= 140) {
+            const dxAbs = Math.abs(x - centerX);
+            const neckDz = z - (centerZ - 0.8);
+            if ((dxAbs / 9.2) ** 2 + (neckDz / 6.2) ** 2 < 1.0) continue;
+          }
+          const isTrim = y >= topY - 1 || (y === 136 || y === 137);
+          const col = isTrim ? (y >= topY - 1 ? colors.cream : colors.amber) : colors.rust;
+          const mat = y >= topY - 1 ? 'fur' : 'fabric';
+          const bone = bx >= 20 ? uBone : 'chest';
+          const reg = bx >= 20 ? uReg : (z < centerZ ? 'BACK' : 'CHEST');
+          plot(x, y, z, tint(col, weaveNoise(x, y, z)), mat, bone, reg);
         }
-      }
-    }
-    for (let y = 142; y <= 146; y++) {
-      for (let z = 6; z <= 8; z++) {
-        if (y === 142 && z === 6) continue;
-        for (let bx = 12; bx <= 14; bx++) {
-          const x = dir < 0 ? -bx : bx - 1;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
-        }
-      }
-    }
-    for (let y = 137; y <= 146; y++) {
-      for (let z = 6; z <= 7; z++) {
-        for (let bx = 22; bx <= 23; bx++) {
-          const x = dir < 0 ? -bx : bx - 1;
-          plot(x, y, z, tint(colors.rust, weaveNoise(x, y, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
-        }
-      }
-    }
-    for (let z = 2; z <= 8; z++) {
-      for (let bx = 12; bx <= 23; bx++) {
-        if (bx > 14 && bx < 22) continue;
-        const x = dir < 0 ? -bx : bx - 1;
-        plot(x, 146, z, tint(colors.rust, weaveNoise(x, 146, z)), 'fabric', 'chest', z < -1 ? 'BACK' : 'CHEST');
       }
     }
 
-    // Upper arm sleeve (y=112..138)
-    for (let y = 112; y <= 138; y++) {
-      const t = (138 - y) / 26;
-      const sx = dir < 0 ? -23.0 - t * 4.8 : 22.0 + t * 4.8;
-      const sz = -2.0;
-      const rIn = 7.6;
-      const rOut = 9.2;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x++) {
-        for (let z = -12; z <= 11; z++) {
+    // Upper arm sleeve (y=112..139) joined seamlessly at shoulder cap
+    for (let y = 112; y <= 139; y += 1) {
+      const t = (139 - y) / 27;
+      const sx = dir < 0 ? -21.0 - t * 6.0 : 20.0 + t * 6.0;
+      const sz = -1.5;
+      const rIn = y >= 134 ? 6.4 : 7.0;
+      const rOut = y >= 134 ? 8.8 : 9.0;
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
+        for (let z = -12; z <= 11; z += 1) {
           const d = Math.hypot(x - sx, z - sz);
           if (d > rOut || d < rIn) continue;
-          if (dir < 0 && x > -22) continue;
-          if (dir > 0 && x < 21) continue;
-          const band = (y % 6 === 0) ? colors.cream : colors.espresso;
+          if (y < 131 && dir < 0 && x > -19) continue;
+          if (y < 131 && dir > 0 && x < 18) continue;
+          const band = (y % 6 === 0) ? colors.cream : (y >= 135 ? colors.rust : colors.espresso);
           plot(x, y, z, tint(band, weaveNoise(x, y, z)), 'fabric', uBone, uReg);
         }
       }
     }
 
     // Forearm cuff sleeve (y=101..111)
-    for (let y = 101; y <= 111; y++) {
+    for (let y = 101; y <= 111; y += 1) {
       const t = (111 - y) / 10;
-      const sx = dir < 0 ? -27.5 - t * 1.5 : 26.5 + t * 1.5;
-      const sz = -2.0 + t * 2.2;
+      const sx = dir < 0 ? -26.8 - t * 1.4 : 25.8 + t * 1.4;
+      const sz = -1.5 + t * 2.0;
       const isCuff = y <= 104;
-      const rIn = 6.4;
+      const rIn = 6.2;
       const rOut = isCuff ? 8.1 : 7.8;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x++) {
-        for (let z = -11; z <= 11; z++) {
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
+        for (let z = -11; z <= 11; z += 1) {
           const d = Math.hypot(x - sx, z - sz);
           if (d > rOut || d < rIn) continue;
           plot(
@@ -271,6 +294,7 @@ function voxelizeGrid(voxels, decimate) {
       MATS.indexOf(p.material) + 1,
     );
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

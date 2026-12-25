@@ -243,6 +243,7 @@ function compileGrid(wearable, lodLevel) {
   for (const v of rows) {
     grid.set(v.x - minX, v.y - minY, v.z - minZ, v.color, MAT_IDS[v.material] || 1);
   }
+  grid.pruneFloatingVoxels();
   return grid;
 }
 

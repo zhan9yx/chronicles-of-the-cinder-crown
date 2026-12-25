@@ -117,45 +117,31 @@ function assembleWindsailVoxels(palette) {
   const store = createSailStore();
   const { canvasHex, navyHex, trimHex, brassHex } = palette;
 
-  // Low weathered canvas collar wrapping behind and beside neck
-  for (let y = 148; y <= 153; y += 1) {
-    for (let x = -10; x <= 9; x += 1) {
-      for (let z = -14; z <= 5; z += 1) {
-        const rx = x + 0.5;
-        const rz = z + 2.5;
-        const dist = (rx / 9.2) ** 2 + (rz / 8.0) ** 2;
-        if (dist < 0.84 || dist > 1.2) continue;
-        if (z > 2 && Math.abs(rx) < 4.5) continue;
-        const isRim = y === 153;
-        const col = isRim
-          ? sailBlockTone(navyHex, x, y, z, 2)
-          : sailBlockTone(canvasHex, x, y, z, 3);
-        const collarRegion = z < -1 ? 'BACK' : 'CHEST';
-        store.put(x, y, z, col, isRim ? 'silk' : 'fabric', 'chest', collarRegion, false);
+  // Low weathered canvas collar sloped behind neck (y=143..146, z=-15..-13) clearing head/beard
+  for (let y = 143; y <= 146; y += 1) {
+    for (let x = -8; x <= 7; x += 1) {
+      const rx = x + 0.5;
+      const isRim = y === 146 || Math.abs(rx) >= 6.8;
+      const col = isRim
+        ? sailBlockTone(navyHex, x, y, -14, 2)
+        : sailBlockTone(canvasHex, x, y, -14, 3);
+      store.put(x, y, -14, col, isRim ? 'silk' : 'fabric', 'chest', 'BACK', false);
+      if (y <= 145) {
+        store.put(x, y, -15, sailBlockTone(navyHex, x, y, -15, 2), 'fabric', 'chest', 'BACK', false);
       }
     }
   }
 
-  // Rigid shoulder yoke bridging neck collar over shoulders to front rope clasp (strictly outside body)
-  for (let y = 138; y <= 148; y += 1) {
-    for (let x = -20; x <= 19; x += 1) {
+  // Rearward compact shoulder yoke (|x|<=12, z=-15..-13) clear of overhead upperArm & bow_draw forearm
+  for (let y = 138; y <= 144; y += 1) {
+    const maxW = y >= 143 ? 10 : 12;
+    for (let x = -maxW; x <= maxW - 1; x += 1) {
       const rx = x + 0.5;
       const absX = Math.abs(rx);
-      if (absX > 19.5) continue;
-      for (let z = -15; z <= 12; z += 1) {
-        const dzFront = z >= 10 && z <= 12 && absX <= 12 && y >= 138 && y <= 143;
-        const dzFrontUpper = y >= 144 && y <= 146 && z >= 7 && z <= 10 && absX <= 12;
-        const dzBack = z >= -15 && z <= -12 && absX <= 19 && y >= 139 && y <= 146;
-        const dzOverShoulder = (y >= 145 && absX >= 14 && absX <= 19 && z >= -12 && z <= 7)
-          || (y >= 148 && absX >= 9 && absX <= 14 && z >= -12 && z <= 7)
-          || (y >= 147 && absX >= 11 && absX <= 14 && z >= -12 && z <= 7)
-          || (y >= 145 && absX >= 11 && absX <= 14 && z >= 6 && z <= 8);
-        if (!dzFront && !dzFrontUpper && !dzBack && !dzOverShoulder) continue;
-        if (z >= 10 && absX < 3.5 && y !== 139 && y !== 140) continue;
-
-        const isClasp = z >= 10 && absX <= 5 && y >= 138 && y <= 141;
-        const isGrommet = y >= 141 && y <= 143 && z <= -13 && (Math.abs(x) % 7 === 0);
-        const isPiping = y === 138 || y === 148;
+      for (let z = -15; z <= -13; z += 1) {
+        const isClasp = z === -15 && absX <= 4 && y >= 140 && y <= 142;
+        const isGrommet = y === 141 && z === -15 && (Math.abs(x) % 5 === 0);
+        const isPiping = y === 138 || y === 144;
 
         let mat = 'fabric';
         let col = sailBlockTone(canvasHex, x, y, z, 3);
@@ -165,21 +151,20 @@ function assembleWindsailVoxels(palette) {
         } else if (isPiping) {
           mat = 'silk';
           col = sailBlockTone(trimHex, x, y, z, 2);
-        } else if ((dzFront || dzFrontUpper) && absX > 5) {
+        } else if (absX > 6 && y >= 140) {
           col = sailBlockTone(navyHex, x, y, z, 3);
         }
-        const region = (dzFront || dzFrontUpper) ? 'CHEST' : 'BACK';
-        store.put(x, y, z, col, mat, 'chest', region, false);
+        store.put(x, y, z, col, mat, 'chest', 'BACK', false);
       }
     }
   }
 
   // Asymmetric windsail rear drape: long left tail sweeping up toward right side
-  for (let y = 84; y <= 142; y += 1) {
-    const t = (142 - y) / 58;
-    const halfWidth = 14 + t * 7.5;
+  for (let y = 84; y <= 141; y += 1) {
+    const t = (141 - y) / 57;
+    const halfWidth = 12 + t * 9.5;
     const shiftX = -t * 4.0;
-    const backCurveZ = -14 - Math.round(t * 5.5 + Math.sin(t * Math.PI) * 2.2);
+    const backCurveZ = -15 - Math.round(t * 6.0 + Math.sin(t * Math.PI) * 2.2);
 
     for (let x = -25; x <= 21; x += 1) {
       const localX = x - shiftX;
@@ -200,7 +185,7 @@ function assembleWindsailVoxels(palette) {
         const edgeRight = localX >= halfWidth - 1.8;
         const nearHem = y <= cutBase + flutterWave + 2.5;
         const diagStripe = ((y + Math.round(x * 0.65)) % 13) < 3 && !nearHem;
-        const grommetPin = y <= 140 && y >= 138 && (x === -11 || x === 0 || x === 10);
+        const grommetPin = y <= 140 && y >= 138 && (x === -9 || x === 0 || x === 8);
         const cornerEyelet = y >= 87 && y <= 90 && x >= -16 && x <= -13;
 
         let mat = 'fabric';
@@ -220,13 +205,10 @@ function assembleWindsailVoxels(palette) {
   }
 
   // Rear vertical connector ensuring 26-connectivity and contiguous Z interval on cape sheet
-  for (let y = 139; y <= 144; y += 1) {
-    for (let x = -12; x <= 11; x += 1) {
+  for (let y = 138; y <= 143; y += 1) {
+    for (let x = -10; x <= 9; x += 1) {
       store.put(x, y, -14, sailBlockTone(navyHex, x, y, -14, 2), 'fabric', 'chest', 'BACK', true);
-      if (y === 139) {
-        store.put(x, y, -15, sailBlockTone(navyHex, x, y, -15, 2), 'fabric', 'chest', 'BACK', true);
-      }
-      store.put(x, y, -13, sailBlockTone(canvasHex, x, y, -13, 2), 'fabric', 'chest', 'BACK', false);
+      store.put(x, y, -15, sailBlockTone(navyHex, x, y, -15, 2), 'fabric', 'chest', 'BACK', true);
     }
   }
 
@@ -279,6 +261,7 @@ function packGridFromVoxels(voxels, decimate) {
     const matIdx = MAT_PALETTE.indexOf(v.material);
     grid.set(gx, gy, gz, v.color, matIdx >= 0 ? matIdx + 1 : 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

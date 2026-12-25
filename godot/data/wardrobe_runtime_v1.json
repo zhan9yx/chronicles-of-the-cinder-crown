@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "m3_schema_version": 2,
-  "phase1_sha256": "716347c71a5e7fc7ca767315263d9d3049f31805c41992968ea124c0e5dab77a",
+  "phase1_sha256": "5dbe9f5cf271b5e7a54d17a2591d0a33089d37e1df4c54ebd3065e593a90bb98",
   "admission_scope": "M3-02 multi-bone, multi-layer 7-slot runtime wardrobe (native_fit + adapted_fit + verified_layered_fit; cloth capes gated for M3-03)",
   "layer_clearances_m": {
     "1": 0.008,
@@ -20979,7 +20979,7 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -21014,13 +21014,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21049,13 +21049,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21096,7 +21096,7 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -21131,13 +21131,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21166,13 +21166,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21213,13 +21213,13 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.01,
-                0.02
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21248,13 +21248,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21283,13 +21283,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21330,13 +21330,13 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.01,
-                0.02
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21365,13 +21365,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21400,13 +21400,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21447,13 +21447,13 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.01,
-                0.02
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21482,13 +21482,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21517,13 +21517,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21564,13 +21564,13 @@
               "radial_scale_z_front": 1.52381,
               "radial_scale_z_back": 1.45455,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.02,
-                0.03
+                0.04
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21599,13 +21599,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21634,13 +21634,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21681,13 +21681,13 @@
               "radial_scale_z_front": 1.52381,
               "radial_scale_z_back": 1.45455,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.02,
-                0.03
+                0.04
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21716,13 +21716,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
-                0,
+                0.02,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.02,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21751,13 +21751,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
-                0,
+                0.02,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.02,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21798,13 +21798,13 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.01
+                -0.02
               ],
               "radial_push_z": [
                 0.01,
-                0.02
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21833,13 +21833,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21868,13 +21868,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21915,13 +21915,13 @@
               "radial_scale_z_front": 1.57143,
               "radial_scale_z_back": 1.5,
               "radial_push": [
-                0.02,
+                0.03,
                 0,
-                0
+                -0.02
               ],
               "radial_push_z": [
                 0.02,
-                0.02
+                0.04
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21950,13 +21950,13 @@
               "radial_scale_z_front": 1.30682,
               "radial_scale_z_back": 1.30682,
               "radial_push": [
-                0,
+                0.02,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.02,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -21985,13 +21985,13 @@
               "radial_scale_z_front": 1.30682,
               "radial_scale_z_back": 1.30682,
               "radial_push": [
-                0,
+                0.02,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.02,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22032,7 +22032,7 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -22067,13 +22067,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22102,13 +22102,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22149,7 +22149,7 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.02
               ],
@@ -22184,13 +22184,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0,
+                0.02,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.02,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22219,13 +22219,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22266,13 +22266,13 @@
               "radial_scale_z_front": 1.2381,
               "radial_scale_z_back": 1.18182,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
               "radial_push_z": [
-                0.01,
-                0.02
+                0.02,
+                0.03
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22301,13 +22301,13 @@
               "radial_scale_z_front": 1.02273,
               "radial_scale_z_back": 1.02273,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -22336,13 +22336,13 @@
               "radial_scale_z_front": 1.02273,
               "radial_scale_z_back": 1.02273,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33281,12 +33281,12 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.02
+                -0.01
               ],
               "radial_push_z": [
-                0,
+                0.01,
                 0.02
               ],
               "clearance_m": 0.018,
@@ -33316,13 +33316,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33351,13 +33351,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33398,7 +33398,7 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -33433,13 +33433,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33468,13 +33468,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33515,7 +33515,7 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -33550,13 +33550,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33585,13 +33585,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33632,7 +33632,7 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -33667,13 +33667,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33702,13 +33702,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33749,7 +33749,7 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -33784,13 +33784,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33819,13 +33819,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33866,12 +33866,12 @@
               "radial_scale_z_front": 1.52381,
               "radial_scale_z_back": 1.45455,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.02
+                0.03
               ],
               "radial_push_z": [
-                0.01,
+                0.06,
                 0.03
               ],
               "clearance_m": 0.018,
@@ -33901,13 +33901,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33936,13 +33936,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -33983,12 +33983,12 @@
               "radial_scale_z_front": 1.52381,
               "radial_scale_z_back": 1.45455,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.02
+                0.02
               ],
               "radial_push_z": [
-                0.01,
+                0.05,
                 0.03
               ],
               "clearance_m": 0.018,
@@ -34018,13 +34018,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34053,13 +34053,13 @@
               "radial_scale_z_front": 1.25,
               "radial_scale_z_back": 1.25,
               "radial_push": [
+                0.02,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34100,7 +34100,7 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -34135,13 +34135,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34170,13 +34170,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34217,12 +34217,12 @@
               "radial_scale_z_front": 1.57143,
               "radial_scale_z_back": 1.5,
               "radial_push": [
-                0.01,
+                0.03,
                 0,
-                -0.02
+                -0.01
               ],
               "radial_push_z": [
-                0.01,
+                0.02,
                 0.03
               ],
               "clearance_m": 0.018,
@@ -34252,13 +34252,13 @@
               "radial_scale_z_front": 1.30682,
               "radial_scale_z_back": 1.30682,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34287,13 +34287,13 @@
               "radial_scale_z_front": 1.30682,
               "radial_scale_z_back": 1.30682,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34334,12 +34334,12 @@
               "radial_scale_z_front": 1.19048,
               "radial_scale_z_back": 1.13636,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.02
+                -0.01
               ],
               "radial_push_z": [
-                0,
+                0.01,
                 0.02
               ],
               "clearance_m": 0.018,
@@ -34369,13 +34369,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34404,13 +34404,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34451,13 +34451,13 @@
               "radial_scale_z_front": 1.14286,
               "radial_scale_z_back": 1.09091,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
-                -0.02
+                -0.01
               ],
               "radial_push_z": [
                 0.01,
-                0.03
+                0.02
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34486,13 +34486,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34521,13 +34521,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0,
+                0.01,
                 0,
                 0
               ],
               "radial_push_z": [
-                0,
-                0
+                0.01,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34568,7 +34568,7 @@
               "radial_scale_z_front": 1.2381,
               "radial_scale_z_back": 1.18182,
               "radial_push": [
-                0.01,
+                0.02,
                 0,
                 -0.01
               ],
@@ -34603,13 +34603,13 @@
               "radial_scale_z_front": 1.02273,
               "radial_scale_z_back": 1.02273,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -34638,13 +34638,13 @@
               "radial_scale_z_front": 1.02273,
               "radial_scale_z_back": 1.02273,
               "radial_push": [
+                0.01,
                 0,
-                0,
-                0
+                -0.01
               ],
               "radial_push_z": [
                 0,
-                0
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140199,13 +140199,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0.01,
                 0,
-                -0.01
+                0,
+                0
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140234,13 +140234,13 @@
               "radial_scale_z_front": 0.96591,
               "radial_scale_z_back": 0.96591,
               "radial_push": [
-                0.01,
                 0,
-                -0.01
+                0,
+                0
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140649,11 +140649,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                0.01
               ],
               "radial_push_z": [
                 0.01,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140684,11 +140684,11 @@
               "radial_push": [
                 0,
                 0,
-                0
+                0.01
               ],
               "radial_push_z": [
                 0.01,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140705,7 +140705,7 @@
         },
         "c2_rc_race_deepforge_gold_dwarf": {
           "ok": true,
-          "status": "verified_layered_fit",
+          "status": "adapted_fit",
           "bone_transforms": {
             "pelvis": {
               "ref_origin": [
@@ -140838,11 +140838,11 @@
               "radial_push": [
                 0,
                 0,
-                -0.01
+                0
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -140873,11 +140873,11 @@
               "radial_push": [
                 0,
                 0,
-                -0.01
+                0
               ],
               "radial_push_z": [
                 0,
-                0.01
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -141489,11 +141489,11 @@
               "radial_push": [
                 0,
                 0,
-                -0.04
+                -0.06
               ],
               "radial_push_z": [
                 0,
-                0.04
+                0.06
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -175264,41 +175264,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.90023,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.03077,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                1.01338,
-                1.16342
-              ],
-              "radial_scale_z_front": 1.19048,
-              "radial_scale_z_back": 1.13636,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.03,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -175329,6 +175294,41 @@
               ],
               "radial_push_z": [
                 0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.90023,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.03077,
+                -0.003
+              ],
+              "scale": [
+                1.02339,
+                1.01338,
+                1.16342
+              ],
+              "radial_scale_z_front": 1.19048,
+              "radial_scale_z_back": 1.13636,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.03,
                 0
               ],
               "clearance_m": 0.018,
@@ -175453,41 +175453,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.89,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.041,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                1,
-                1.16342
-              ],
-              "radial_scale_z_front": 1.19048,
-              "radial_scale_z_back": 1.13636,
-              "radial_push": [
-                0.02,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.03,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -175518,6 +175483,41 @@
               ],
               "radial_push_z": [
                 0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.89,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.041,
+                -0.003
+              ],
+              "scale": [
+                1.02339,
+                1,
+                1.16342
+              ],
+              "radial_scale_z_front": 1.19048,
+              "radial_scale_z_back": 1.13636,
+              "radial_push": [
+                0.02,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.03,
                 0
               ],
               "clearance_m": 0.018,
@@ -175642,41 +175642,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.92069,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.01031,
-                -0.003
-              ],
-              "scale": [
-                0.90643,
-                0.93123,
-                1.11688
-              ],
-              "radial_scale_z_front": 1.14286,
-              "radial_scale_z_back": 1.09091,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.04,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -175707,6 +175672,41 @@
               ],
               "radial_push_z": [
                 0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.92069,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.01031,
+                -0.003
+              ],
+              "scale": [
+                0.90643,
+                0.93123,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.14286,
+              "radial_scale_z_back": 1.09091,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.04,
                 0.01
               ],
               "clearance_m": 0.018,
@@ -175831,41 +175831,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.95138,
-                0
-              ],
-              "origin_delta": [
-                0,
-                0.02038,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                0.97153,
-                1.11688
-              ],
-              "radial_scale_z_front": 1.14286,
-              "radial_scale_z_back": 1.09091,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.04,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -175897,6 +175862,41 @@
               "radial_push_z": [
                 0.01,
                 0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.95138,
+                0
+              ],
+              "origin_delta": [
+                0,
+                0.02038,
+                -0.003
+              ],
+              "scale": [
+                1.02339,
+                0.97153,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.14286,
+              "radial_scale_z_back": 1.09091,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.04,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -176020,41 +176020,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.91046,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.02054,
-                -0.003
-              ],
-              "scale": [
-                0.90643,
-                0.91783,
-                1.11688
-              ],
-              "radial_scale_z_front": 1.14286,
-              "radial_scale_z_back": 1.09091,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.04,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -176085,6 +176050,41 @@
               ],
               "radial_push_z": [
                 0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.91046,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.02054,
+                -0.003
+              ],
+              "scale": [
+                0.90643,
+                0.91783,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.14286,
+              "radial_scale_z_back": 1.09091,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.04,
                 0.01
               ],
               "clearance_m": 0.018,
@@ -176209,41 +176209,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.91046,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.02054,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                0.98705,
-                1.11688
-              ],
-              "radial_scale_z_front": 1.14286,
-              "radial_scale_z_back": 1.09091,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.04,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -176275,6 +176240,41 @@
               "radial_push_z": [
                 0,
                 0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.91046,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.02054,
+                -0.003
+              ],
+              "scale": [
+                1.02339,
+                0.98705,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.14286,
+              "radial_scale_z_back": 1.09091,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.04,
+                0.01
               ],
               "clearance_m": 0.018,
               "is_identity": false
@@ -176398,41 +176398,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.98207,
-                0
-              ],
-              "origin_delta": [
-                0,
-                0.05107,
-                -0.003
-              ],
-              "scale": [
-                1.31579,
-                1.16121,
-                1.53572
-              ],
-              "radial_scale_z_front": 1.57143,
-              "radial_scale_z_back": 1.5,
-              "radial_push": [
-                0.02,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.03,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -176463,6 +176428,41 @@
               ],
               "radial_push_z": [
                 0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.98207,
+                0
+              ],
+              "origin_delta": [
+                0,
+                0.05107,
+                -0.003
+              ],
+              "scale": [
+                1.31579,
+                1.16121,
+                1.53572
+              ],
+              "radial_scale_z_front": 1.57143,
+              "radial_scale_z_back": 1.5,
+              "radial_push": [
+                0.02,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.03,
                 0
               ],
               "clearance_m": 0.018,
@@ -176587,41 +176587,6 @@
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.94115,
-                0
-              ],
-              "origin_delta": [
-                0,
-                0.01015,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                1.03755,
-                1.16342
-              ],
-              "radial_scale_z_front": 1.19048,
-              "radial_scale_z_back": 1.13636,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.03,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -176652,6 +176617,41 @@
               ],
               "radial_push_z": [
                 0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.94115,
+                0
+              ],
+              "origin_delta": [
+                0,
+                0.01015,
+                -0.003
+              ],
+              "scale": [
+                1.02339,
+                1.03755,
+                1.16342
+              ],
+              "radial_scale_z_front": 1.19048,
+              "radial_scale_z_back": 1.13636,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.03,
                 0
               ],
               "clearance_m": 0.018,
@@ -176772,233 +176772,10 @@
           ],
           "layer_clearance_m": 0.018
         },
-        "c2_rc_race_cinder_tiefling": {
-          "ok": true,
-          "status": "verified_layered_fit",
-          "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.92069,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.01031,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                0.99606,
-                1.16342
-              ],
-              "radial_scale_z_front": 1.19048,
-              "radial_scale_z_back": 1.13636,
-              "radial_push": [
-                0.01,
-                0,
-                -0.03
-              ],
-              "radial_push_z": [
-                0.03,
-                0.06
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.L": {
-              "ref_origin": [
-                -0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                -0.092,
-                0.87414,
-                0.00394
-              ],
-              "origin_delta": [
-                -0.007,
-                -0.03986,
-                -0.00006
-              ],
-              "scale": [
-                0.97561,
-                0.82572,
-                0.96591
-              ],
-              "radial_scale_z_front": 0.96591,
-              "radial_scale_z_back": 0.96591,
-              "radial_push": [
-                0,
-                0,
-                0
-              ],
-              "radial_push_z": [
-                0,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.R": {
-              "ref_origin": [
-                0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                0.092,
-                0.87414,
-                0.00394
-              ],
-              "origin_delta": [
-                0.007,
-                -0.03986,
-                -0.00006
-              ],
-              "scale": [
-                0.97561,
-                0.82572,
-                0.96591
-              ],
-              "radial_scale_z_front": 0.96591,
-              "radial_scale_z_back": 0.96591,
-              "radial_push": [
-                0,
-                0,
-                0
-              ],
-              "radial_push_z": [
-                0,
-                0
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.L": {
-              "ref_origin": [
-                -0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                -0.102,
-                0.49138,
-                0.00788
-              ],
-              "origin_delta": [
-                0.006,
-                0.04038,
-                -0.00812
-              ],
-              "scale": [
-                1.07143,
-                1.07692,
-                1.04839
-              ],
-              "radial_scale_z_front": 1.04839,
-              "radial_scale_z_back": 1.04839,
-              "radial_push": [
-                0,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.R": {
-              "ref_origin": [
-                0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                0.102,
-                0.49138,
-                0.00788
-              ],
-              "origin_delta": [
-                -0.006,
-                0.04038,
-                -0.00812
-              ],
-              "scale": [
-                1.07143,
-                1.07692,
-                1.04839
-              ],
-              "radial_scale_z_front": 1.04839,
-              "radial_scale_z_back": 1.04839,
-              "radial_push": [
-                0,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            }
-          },
-          "occlusion_regions": [
-            "SHIN_L",
-            "SHIN_R",
-            "THIGH_L",
-            "THIGH_R"
-          ],
-          "layer_clearance_m": 0.018
-        },
         "c2_rc_race_astral_bladekin": {
           "ok": true,
           "status": "verified_layered_fit",
           "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.97184,
-                0
-              ],
-              "origin_delta": [
-                0,
-                0.04084,
-                -0.003
-              ],
-              "scale": [
-                0.96491,
-                1.00871,
-                1.11688
-              ],
-              "radial_scale_z_front": 1.14286,
-              "radial_scale_z_back": 1.09091,
-              "radial_push": [
-                0.01,
-                0,
-                0.03
-              ],
-              "radial_push_z": [
-                0.04,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
             "thigh.L": {
               "ref_origin": [
                 -0.085,
@@ -177029,6 +176806,41 @@
               ],
               "radial_push_z": [
                 0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.97184,
+                0
+              ],
+              "origin_delta": [
+                0,
+                0.04084,
+                -0.003
+              ],
+              "scale": [
+                0.96491,
+                1.00871,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.14286,
+              "radial_scale_z_back": 1.09091,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.04,
                 0.01
               ],
               "clearance_m": 0.018,
@@ -177148,20 +176960,209 @@
             "THIGH_R"
           ],
           "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_sporelight_myconid_kin": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "thigh.L": {
+              "ref_origin": [
+                -0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                -0.09726,
+                0.81586,
+                0.00416
+              ],
+              "origin_delta": [
+                -0.01226,
+                -0.09814,
+                0.00016
+              ],
+              "scale": [
+                1.03659,
+                0.77075,
+                1.02273
+              ],
+              "radial_scale_z_front": 1.02273,
+              "radial_scale_z_back": 1.02273,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.85931,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.07169,
+                -0.003
+              ],
+              "scale": [
+                1.08187,
+                0.98976,
+                1.20996
+              ],
+              "radial_scale_z_front": 1.2381,
+              "radial_scale_z_back": 1.18182,
+              "radial_push": [
+                0.01,
+                0,
+                0.03
+              ],
+              "radial_push_z": [
+                0.03,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "thigh.R": {
+              "ref_origin": [
+                0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                0.09726,
+                0.81586,
+                0.00416
+              ],
+              "origin_delta": [
+                0.01226,
+                -0.09814,
+                0.00016
+              ],
+              "scale": [
+                1.03659,
+                0.77075,
+                1.02273
+              ],
+              "radial_scale_z_front": 1.02273,
+              "radial_scale_z_back": 1.02273,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.L": {
+              "ref_origin": [
+                -0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                -0.10783,
+                0.45862,
+                0.00832
+              ],
+              "origin_delta": [
+                0.00017,
+                0.00762,
+                -0.00768
+              ],
+              "scale": [
+                1.07143,
+                1.00566,
+                1.04839
+              ],
+              "radial_scale_z_front": 1.04839,
+              "radial_scale_z_back": 1.04839,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0.02
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.R": {
+              "ref_origin": [
+                0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                0.10783,
+                0.45862,
+                0.00832
+              ],
+              "origin_delta": [
+                -0.00017,
+                0.00762,
+                -0.00768
+              ],
+              "scale": [
+                1.07143,
+                1.00566,
+                1.04839
+              ],
+              "radial_scale_z_front": 1.04839,
+              "radial_scale_z_back": 1.04839,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0.02
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "PELVIS",
+            "SHIN_L",
+            "SHIN_R",
+            "THIGH_L",
+            "THIGH_R"
+          ],
+          "layer_clearance_m": 0.018
         }
       },
       "bake": "res://assets/wardrobe_r6/c7_wzone_forge_miner_canvas_suit.json",
-      "bind_bone": "pelvis",
+      "bind_bone": "thigh.L",
       "bind_bones": [
-        "pelvis",
         "thigh.L",
+        "pelvis",
         "thigh.R",
         "shin.L",
         "shin.R"
       ],
       "part_bones": {
-        "Part_pelvis_0": "pelvis",
-        "Part_thigh_L_1": "thigh.L",
+        "Part_thigh_L_0": "thigh.L",
+        "Part_pelvis_1": "pelvis",
         "Part_thigh_R_2": "thigh.R",
         "Part_shin_L_3": "shin.L",
         "Part_shin_R_4": "shin.R"
@@ -179305,6 +179306,384 @@
           ],
           "layer_clearance_m": 0.018
         },
+        "c2_rc_race_copperanvil_shield_dwarf": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.63425,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.29675,
+                -0.003
+              ],
+              "scale": [
+                1.37427,
+                0.81234,
+                1.48918
+              ],
+              "radial_scale_z_front": 1.52381,
+              "radial_scale_z_back": 1.45455,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "thigh.L": {
+              "ref_origin": [
+                -0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                -0.12659,
+                0.60218,
+                0.00519
+              ],
+              "origin_delta": [
+                -0.04159,
+                -0.31182,
+                0.00119
+              ],
+              "scale": [
+                1.15854,
+                0.56949,
+                1.25
+              ],
+              "radial_scale_z_front": 1.25,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "thigh.R": {
+              "ref_origin": [
+                0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                0.12659,
+                0.60218,
+                0.00519
+              ],
+              "origin_delta": [
+                0.04159,
+                -0.31182,
+                0.00119
+              ],
+              "scale": [
+                1.15854,
+                0.56949,
+                1.25
+              ],
+              "radial_scale_z_front": 1.25,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.L": {
+              "ref_origin": [
+                -0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                -0.14035,
+                0.3385,
+                0.01038
+              ],
+              "origin_delta": [
+                -0.03235,
+                -0.1125,
+                -0.00562
+              ],
+              "scale": [
+                1.25,
+                0.74553,
+                1.37097
+              ],
+              "radial_scale_z_front": 1.37097,
+              "radial_scale_z_back": 1.37097,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.R": {
+              "ref_origin": [
+                0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                0.14035,
+                0.3385,
+                0.01038
+              ],
+              "origin_delta": [
+                0.03235,
+                -0.1125,
+                -0.00562
+              ],
+              "scale": [
+                1.25,
+                0.74553,
+                1.37097
+              ],
+              "radial_scale_z_front": 1.37097,
+              "radial_scale_z_back": 1.37097,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "PELVIS",
+            "SHIN_L",
+            "SHIN_R",
+            "THIGH_L",
+            "THIGH_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_deepforge_gold_dwarf": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "pelvis": {
+              "ref_origin": [
+                0,
+                0.931,
+                0.003
+              ],
+              "target_origin": [
+                0,
+                0.62402,
+                0
+              ],
+              "origin_delta": [
+                0,
+                -0.30698,
+                -0.003
+              ],
+              "scale": [
+                1.31579,
+                0.79824,
+                1.48918
+              ],
+              "radial_scale_z_front": 1.52381,
+              "radial_scale_z_back": 1.45455,
+              "radial_push": [
+                0.01,
+                0,
+                0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "thigh.L": {
+              "ref_origin": [
+                -0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                -0.12365,
+                0.59247,
+                0.00519
+              ],
+              "origin_delta": [
+                -0.03865,
+                -0.32153,
+                0.00119
+              ],
+              "scale": [
+                1.09756,
+                0.5603,
+                1.25
+              ],
+              "radial_scale_z_front": 1.25,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "thigh.R": {
+              "ref_origin": [
+                0.085,
+                0.914,
+                0.004
+              ],
+              "target_origin": [
+                0.12365,
+                0.59247,
+                0.00519
+              ],
+              "origin_delta": [
+                0.03865,
+                -0.32153,
+                0.00119
+              ],
+              "scale": [
+                1.09756,
+                0.5603,
+                1.25
+              ],
+              "radial_scale_z_front": 1.25,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.L": {
+              "ref_origin": [
+                -0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                -0.13709,
+                0.33304,
+                0.01038
+              ],
+              "origin_delta": [
+                -0.02909,
+                -0.11796,
+                -0.00562
+              ],
+              "scale": [
+                1.16071,
+                0.73369,
+                1.37097
+              ],
+              "radial_scale_z_front": 1.37097,
+              "radial_scale_z_back": 1.37097,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "shin.R": {
+              "ref_origin": [
+                0.108,
+                0.451,
+                0.016
+              ],
+              "target_origin": [
+                0.13709,
+                0.33304,
+                0.01038
+              ],
+              "origin_delta": [
+                0.02909,
+                -0.11796,
+                -0.00562
+              ],
+              "scale": [
+                1.16071,
+                0.73369,
+                1.37097
+              ],
+              "radial_scale_z_front": 1.37097,
+              "radial_scale_z_back": 1.37097,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "PELVIS",
+            "SHIN_L",
+            "SHIN_R",
+            "THIGH_L",
+            "THIGH_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
         "c2_rc_race_diplomat_half_elf": {
           "ok": true,
           "status": "verified_layered_fit",
@@ -179865,194 +180244,6 @@
           },
           "occlusion_regions": [
             "PELVIS",
-            "SHIN_L",
-            "SHIN_R",
-            "THIGH_L",
-            "THIGH_R"
-          ],
-          "layer_clearance_m": 0.018
-        },
-        "c2_rc_race_cinder_tiefling": {
-          "ok": true,
-          "status": "verified_layered_fit",
-          "bone_transforms": {
-            "pelvis": {
-              "ref_origin": [
-                0,
-                0.931,
-                0.003
-              ],
-              "target_origin": [
-                0,
-                0.92069,
-                0
-              ],
-              "origin_delta": [
-                0,
-                -0.01031,
-                -0.003
-              ],
-              "scale": [
-                1.02339,
-                0.99606,
-                1.16342
-              ],
-              "radial_scale_z_front": 1.19048,
-              "radial_scale_z_back": 1.13636,
-              "radial_push": [
-                0,
-                0,
-                -0.05
-              ],
-              "radial_push_z": [
-                0,
-                0.05
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.L": {
-              "ref_origin": [
-                -0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                -0.092,
-                0.87414,
-                0.00394
-              ],
-              "origin_delta": [
-                -0.007,
-                -0.03986,
-                -0.00006
-              ],
-              "scale": [
-                0.97561,
-                0.82572,
-                0.96591
-              ],
-              "radial_scale_z_front": 0.96591,
-              "radial_scale_z_back": 0.96591,
-              "radial_push": [
-                0.01,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "thigh.R": {
-              "ref_origin": [
-                0.085,
-                0.914,
-                0.004
-              ],
-              "target_origin": [
-                0.092,
-                0.87414,
-                0.00394
-              ],
-              "origin_delta": [
-                0.007,
-                -0.03986,
-                -0.00006
-              ],
-              "scale": [
-                0.97561,
-                0.82572,
-                0.96591
-              ],
-              "radial_scale_z_front": 0.96591,
-              "radial_scale_z_back": 0.96591,
-              "radial_push": [
-                0.01,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.L": {
-              "ref_origin": [
-                -0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                -0.102,
-                0.49138,
-                0.00788
-              ],
-              "origin_delta": [
-                0.006,
-                0.04038,
-                -0.00812
-              ],
-              "scale": [
-                1.07143,
-                1.07692,
-                1.04839
-              ],
-              "radial_scale_z_front": 1.04839,
-              "radial_scale_z_back": 1.04839,
-              "radial_push": [
-                0.01,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            },
-            "shin.R": {
-              "ref_origin": [
-                0.108,
-                0.451,
-                0.016
-              ],
-              "target_origin": [
-                0.102,
-                0.49138,
-                0.00788
-              ],
-              "origin_delta": [
-                -0.006,
-                0.04038,
-                -0.00812
-              ],
-              "scale": [
-                1.07143,
-                1.07692,
-                1.04839
-              ],
-              "radial_scale_z_front": 1.04839,
-              "radial_scale_z_back": 1.04839,
-              "radial_push": [
-                0.01,
-                0,
-                -0.01
-              ],
-              "radial_push_z": [
-                0,
-                0.01
-              ],
-              "clearance_m": 0.018,
-              "is_identity": false
-            }
-          },
-          "occlusion_regions": [
             "SHIN_L",
             "SHIN_R",
             "THIGH_L",
@@ -196465,8 +196656,7 @@
     ],
     "c6_rc_pauldron_hide_mantle": [
       "c7_cloth_sash_belted_long_streamers",
-      "c7_wzone_cook_double_button_apron",
-      "c7_wzone_forge_oxhide_apron"
+      "c7_wzone_cook_double_button_apron"
     ],
     "c6_rc_pauldron_single_iron": [
       "c7_cloth_sash_belted_long_streamers"

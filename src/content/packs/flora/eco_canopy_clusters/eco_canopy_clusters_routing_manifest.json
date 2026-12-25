@@ -1,0 +1,251 @@
+{
+  "packId": "eco_canopy_clusters",
+  "waveId": "BLD-ECO-CANOPY-24",
+  "category": "flora",
+  "voxelSizeMeters": 0.0625,
+  "itemCount": 24,
+  "dryShell": true,
+  "targetDir": "src/content/packs/flora/eco_canopy_clusters",
+  "items": [
+    {
+      "id": "eco_can_broadleaf_edge_sapling_trio",
+      "name": "eco_can_broadleaf_edge_sapling_trio",
+      "nameZh": "林缘阔叶幼树三株丛",
+      "subGroup": "forest_edge",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_broadleaf_edge_sapling_trio.js",
+      "contactSheet": "contact_sheets/eco_can_broadleaf_edge_sapling_trio.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_birch_grove_slender_clump",
+      "name": "eco_can_birch_grove_slender_clump",
+      "nameZh": "细干白桦林缘树丛",
+      "subGroup": "forest_edge",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_birch_grove_slender_clump.js",
+      "contactSheet": "contact_sheets/eco_can_birch_grove_slender_clump.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_hawthorn_hedgerow_dense",
+      "name": "eco_can_hawthorn_hedgerow_dense",
+      "nameZh": "乡野浓密山楂树篱段",
+      "subGroup": "forest_edge",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_hawthorn_hedgerow_dense.js",
+      "contactSheet": "contact_sheets/eco_can_hawthorn_hedgerow_dense.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_bramble_blackberry_thicket",
+      "name": "eco_can_bramble_blackberry_thicket",
+      "nameZh": "林下黑莓荆棘灌木丛",
+      "subGroup": "undergrowth",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_bramble_blackberry_thicket.js",
+      "contactSheet": "contact_sheets/eco_can_bramble_blackberry_thicket.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_woodland_fern_moss_mound",
+      "name": "eco_can_woodland_fern_moss_mound",
+      "nameZh": "林荫高蕨与苔藓土丘",
+      "subGroup": "undergrowth",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_woodland_fern_moss_mound.js",
+      "contactSheet": "contact_sheets/eco_can_woodland_fern_moss_mound.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_fallen_oak_log_bracket_fungi",
+      "name": "eco_can_fallen_oak_log_bracket_fungi",
+      "nameZh": "倒伏橡木枯干与层孔菌",
+      "subGroup": "deadwood",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_fallen_oak_log_bracket_fungi.js",
+      "contactSheet": "contact_sheets/eco_can_fallen_oak_log_bracket_fungi.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_hollow_stump_sprout_cluster",
+      "name": "eco_can_hollow_stump_sprout_cluster",
+      "nameZh": "空心古树桩与新抽嫩枝",
+      "subGroup": "deadwood",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_hollow_stump_sprout_cluster.js",
+      "contactSheet": "contact_sheets/eco_can_hollow_stump_sprout_cluster.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_mossy_deadwood_snag_tall",
+      "name": "eco_can_mossy_deadwood_snag_tall",
+      "nameZh": "风化苔皮枯立木残干",
+      "subGroup": "deadwood",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_mossy_deadwood_snag_tall.js",
+      "contactSheet": "contact_sheets/eco_can_mossy_deadwood_snag_tall.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_spruce_conifer_tiered_tall",
+      "name": "eco_can_spruce_conifer_tiered_tall",
+      "nameZh": "高大层叠针叶云杉",
+      "subGroup": "conifer",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_spruce_conifer_tiered_tall.js",
+      "contactSheet": "contact_sheets/eco_can_spruce_conifer_tiered_tall.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_scots_pine_windswept_crown",
+      "name": "eco_can_scots_pine_windswept_crown",
+      "nameZh": "迎风斜冠赤松古木",
+      "subGroup": "conifer",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_scots_pine_windswept_crown.js",
+      "contactSheet": "contact_sheets/eco_can_scots_pine_windswept_crown.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_juniper_low_rock_shrub",
+      "name": "eco_can_juniper_low_rock_shrub",
+      "nameZh": "岩缝低矮匍匐桧柏丛",
+      "subGroup": "conifer",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_juniper_low_rock_shrub.js",
+      "contactSheet": "contact_sheets/eco_can_juniper_low_rock_shrub.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_snow_laden_fir_boughs",
+      "name": "eco_can_snow_laden_fir_boughs",
+      "nameZh": "覆雪冷杉垂枝针叶树",
+      "subGroup": "snow_canopy",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_snow_laden_fir_boughs.js",
+      "contactSheet": "contact_sheets/eco_can_snow_laden_fir_boughs.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_frosted_pine_sapling_cluster",
+      "name": "eco_can_frosted_pine_sapling_cluster",
+      "nameZh": "霜雪覆盖高山小松丛",
+      "subGroup": "snow_canopy",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_frosted_pine_sapling_cluster.js",
+      "contactSheet": "contact_sheets/eco_can_frosted_pine_sapling_cluster.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_alpine_krummholz_dwarf_pine",
+      "name": "eco_can_alpine_krummholz_dwarf_pine",
+      "nameZh": "林线矮曲风雕雪松丛",
+      "subGroup": "snow_canopy",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_alpine_krummholz_dwarf_pine.js",
+      "contactSheet": "contact_sheets/eco_can_alpine_krummholz_dwarf_pine.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_highland_heather_gorse_patch",
+      "name": "eco_can_highland_heather_gorse_patch",
+      "nameZh": "高地石楠与金雀花灌丛",
+      "subGroup": "moorland",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_highland_heather_gorse_patch.js",
+      "contactSheet": "contact_sheets/eco_can_highland_heather_gorse_patch.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_steppe_sagebrush_tussock_group",
+      "name": "eco_can_steppe_sagebrush_tussock_group",
+      "nameZh": "荒原蒿草与干草丛簇",
+      "subGroup": "moorland",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_steppe_sagebrush_tussock_group.js",
+      "contactSheet": "contact_sheets/eco_can_steppe_sagebrush_tussock_group.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_volcanic_ash_charred_snag",
+      "name": "eco_can_volcanic_ash_charred_snag",
+      "nameZh": "火山灰焦枯扭曲死木",
+      "subGroup": "volcanic_flora",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_volcanic_ash_charred_snag.js",
+      "contactSheet": "contact_sheets/eco_can_volcanic_ash_charred_snag.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_volcanic_pioneer_fern_cinder",
+      "name": "eco_can_volcanic_pioneer_fern_cinder",
+      "nameZh": "熔岩隙先锋蕨草簇",
+      "subGroup": "volcanic_flora",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_volcanic_pioneer_fern_cinder.js",
+      "contactSheet": "contact_sheets/eco_can_volcanic_pioneer_fern_cinder.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_wetland_willow_roots_dry_bank",
+      "name": "eco_can_wetland_willow_roots_dry_bank",
+      "nameZh": "湿岸垂柳盘根木丛",
+      "subGroup": "riparian",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_wetland_willow_roots_dry_bank.js",
+      "contactSheet": "contact_sheets/eco_can_wetland_willow_roots_dry_bank.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_cattail_sedge_reed_clump",
+      "name": "eco_can_cattail_sedge_reed_clump",
+      "nameZh": "干岸香蒲芦苇莎草簇",
+      "subGroup": "riparian",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_cattail_sedge_reed_clump.js",
+      "contactSheet": "contact_sheets/eco_can_cattail_sedge_reed_clump.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_coastal_sea_buckthorn_windbent",
+      "name": "eco_can_coastal_sea_buckthorn_windbent",
+      "nameZh": "海岸迎风沙棘矮灌木",
+      "subGroup": "coastal_flora",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_coastal_sea_buckthorn_windbent.js",
+      "contactSheet": "contact_sheets/eco_can_coastal_sea_buckthorn_windbent.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_dune_marram_grass_tuft_cluster",
+      "name": "eco_can_dune_marram_grass_tuft_cluster",
+      "nameZh": "沙丘滨草与鹅卵石簇",
+      "subGroup": "coastal_flora",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_dune_marram_grass_tuft_cluster.js",
+      "contactSheet": "contact_sheets/eco_can_dune_marram_grass_tuft_cluster.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_orchard_apple_tree_gnarled",
+      "name": "eco_can_orchard_apple_tree_gnarled",
+      "nameZh": "农庄苍劲挂果苹果树",
+      "subGroup": "farmland",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_orchard_apple_tree_gnarled.js",
+      "contactSheet": "contact_sheets/eco_can_orchard_apple_tree_gnarled.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    },
+    {
+      "id": "eco_can_farmland_stone_hedge_corner",
+      "name": "eco_can_farmland_stone_hedge_corner",
+      "nameZh": "田埂矮石墙与野生灌木角",
+      "subGroup": "farmland",
+      "modulePath": "src/content/packs/flora/eco_canopy_clusters/eco_can_farmland_stone_hedge_corner.js",
+      "contactSheet": "contact_sheets/eco_can_farmland_stone_hedge_corner.png",
+      "voxelSizeMeters": 0.0625,
+      "dryShell": true
+    }
+  ]
+}

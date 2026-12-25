@@ -95,88 +95,81 @@ function buildCaptainData(options) {
 
   const cx = -0.5;
 
-  // A) Tall naval stand-up officer collar (y=146..154) open in front, clearing chest envelope
-  for (let y = 146; y <= 154; y += 1) {
-    const rx = 12.6;
-    const rz = 10.6;
-    const steps = 96;
+  // A) Lowered naval stand-up officer collar strictly behind neck (y=145..149)
+  for (let y = 145; y <= 149; y += 1) {
+    const rx = 11.4;
+    const rz = 7.2;
+    const steps = 64;
     for (let i = 0; i < steps; i += 1) {
-      const ang = Math.PI * 0.68 + (i / steps) * Math.PI * 1.64;
+      const ang = Math.PI * 1.15 + (i / steps) * Math.PI * 0.70;
       for (let t = 0; t < 2; t += 1) {
         const px = cx + Math.cos(ang) * (rx + t);
-        const pz = -1.5 + Math.sin(ang) * (rz + t);
-        const isTrim = y === 154 || y === 146;
-        const isButton = y === 150 && (i === 2 || i === steps - 3);
-        const reg = pz >= -0.5 ? 'CHEST' : 'BACK';
-        if (isTrim || isButton) {
-          write(px, y, pz, y === 154 ? c.goldBright : c.goldMid, 'brass', 'chest', reg);
+        const pz = -5.5 + Math.sin(ang) * (rz + t);
+        if (pz > -4) continue;
+        const isTrim = y === 149 || y === 145;
+        if (isTrim) {
+          write(px, y, pz, y === 149 ? c.goldBright : c.goldMid, 'brass', 'chest', 'BACK');
         } else {
-          write(px, y, pz, t === 1 ? c.navyMid : c.navyDeep, 'fabric', 'chest', reg);
+          write(px, y, pz, t === 1 ? c.navyMid : c.navyDeep, 'fabric', 'chest', 'BACK');
         }
       }
     }
   }
 
-  // B) Rigid shoulder yoke shell connecting collar to epaulets & back cape (y=145..148)
-  for (let y = 145; y <= 148; y += 1) {
-    for (let z = -16; z <= 12; z += 1) {
-      for (let x = -23; x <= 22; x += 1) {
+  // B) Narrow rigid shoulder yoke shell connecting collar to epaulets & back cape (y=144..146)
+  for (let y = 144; y <= 146; y += 1) {
+    for (let z = -16; z <= 10; z += 1) {
+      for (let x = -15; x <= 14; x += 1) {
         const dx = x - cx;
-        const dz = z + 1.5;
-        const dOut = (dx / 22.0) ** 2 + (dz / 13.5) ** 2;
-        const dIn = (dx / 15.0) ** 2 + (dz / 9.8) ** 2;
+        const dz = z + 2.5;
+        const dOut = (dx / 14.5) ** 2 + (dz / 13.0) ** 2;
+        const dIn = (dx / 10.5) ** 2 + (dz / 9.8) ** 2;
         if (dOut > 1.0 || dIn < 1.0) continue;
-        if (dz > 5 && Math.abs(dx) < 6.0) continue;
+        if (dz > 5 && Math.abs(dx) < 7.0) continue;
         const reg = dz >= -0.5 ? 'CHEST' : 'BACK';
-        write(x, y, z, y === 148 ? c.redBright : c.redMid, 'fabric', 'chest', reg);
+        write(x, y, z, y === 146 ? c.redBright : c.redMid, 'fabric', 'chest', reg);
       }
     }
   }
   // Connect rear of rigid yoke down to rear drape top (y=140..145, z=-15..-14)
   for (let y = 140; y <= 145; y += 1) {
-    for (let dx = -18; dx <= 18; dx += 1) {
+    for (let dx = -15; dx <= 15; dx += 1) {
       write(cx + dx, y, -14, c.ivoryMid, 'silk', 'chest', 'BACK');
       write(cx + dx, y, -15, c.redMid, 'fabric', 'chest', 'BACK');
     }
   }
 
-  // C) Structured officer shoulder-board epaulets + hanging gold bullion fringe
+  // C) Compact rearward officer shoulder-board epaulets (clear of upperArm.L/R overhead swing)
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const reg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let dx = 12; dx <= 25; dx += 1) {
-      for (let dz = -8; dz <= 4; dz += 1) {
+    for (let dx = 10; dx <= 14; dx += 1) {
+      for (let dz = -9; dz <= -2; dz += 1) {
         const px = cx + sgn * dx;
-        const pz = dz;
-        const border = Math.abs(dz + 2) >= 5.5 || dx >= 23;
-        write(px, 149, pz, border ? c.goldBright : c.navyLit, border ? 'brass' : 'fabric', bone, reg);
-        write(px, 148, pz, c.redMid, 'fabric', bone, reg);
+        const border = dz === -9 || dz === -2 || dx === 14;
+        write(px, 147, dz, border ? c.goldBright : c.navyLit, border ? 'brass' : 'fabric', bone, reg);
+        write(px, 146, dz, c.redMid, 'fabric', bone, reg);
       }
     }
-    // Bullion fringe tassels hanging off outer edge (y=144..148, clear of upperArm in raise pose)
-    for (let dz = -7; dz <= 3; dz += 1) {
-      for (let y = 144; y <= 148; y += 1) {
-        const col = (dz % 2 === 0) ? (y <= 145 ? c.goldDark : c.goldBright) : c.goldMid;
-        write(cx + sgn * 26, y, dz, col, 'brass', bone, reg);
-      }
+    // Slim over-shoulder strap bridging epaulet/yoke cleanly forward to front frog studs
+    for (let z = -2; z <= 10; z += 1) {
+      const py = z <= 6 ? 145 : 144;
+      write(cx + sgn * 9, py, z, z % 2 === 0 ? c.goldMid : c.redMid, z % 2 === 0 ? 'brass' : 'fabric', 'chest', z >= 0 ? 'CHEST' : 'BACK');
     }
-    // Medallion frog anchor studs on front chest (y=142..146)
-    for (let y = 142; y <= 146; y += 1) {
-      for (let dx = 9; dx <= 12; dx += 1) {
-        for (let z = 10; z <= 12; z += 1) {
-          write(cx + sgn * dx, y, z, y === 144 && dx === 10 ? c.goldBright : c.goldMid, 'brass', 'chest', 'CHEST');
-        }
+    // Medallion frog anchor studs on front chest (y=142..144, flush z=10)
+    for (let y = 142; y <= 144; y += 1) {
+      for (let dx = 8; dx <= 10; dx += 1) {
+        write(cx + sgn * dx, y, 10, y === 143 && dx === 9 ? c.goldBright : c.goldMid, 'brass', 'chest', 'CHEST');
       }
     }
   }
 
-  // D) Double-chain gilded front clasp spanning between medallion studs (y=142..145)
-  for (let dx = -10; dx <= 10; dx += 1) {
-    const zChain = Math.round(12.2 - (dx * dx) * 0.018);
-    const yTop = Math.round(145 - (1 - (dx * dx) / 100) * 1.1);
-    const yBot = Math.round(142 - (1 - (dx * dx) / 100) * 1.4);
-    write(cx + dx, yTop, zChain, dx % 2 === 0 ? c.goldBright : c.goldMid, 'brass', 'chest', 'CHEST');
-    write(cx + dx, yBot, zChain, dx % 2 === 0 ? c.goldMid : c.goldDark, 'brass', 'chest', 'CHEST');
+  // D) Flush double-chain gilded front clasp spanning between medallion studs (y=141..144, z=10)
+  for (let dx = -9; dx <= 9; dx += 1) {
+    const yTop = Math.round(144 - (1 - (dx * dx) / 81) * 1.0);
+    const yBot = Math.round(142 - (1 - (dx * dx) / 81) * 1.2);
+    write(cx + dx, yTop, 10, dx % 2 === 0 ? c.goldBright : c.goldMid, 'brass', 'chest', 'CHEST');
+    write(cx + dx, yBot, 10, dx % 2 === 0 ? c.goldMid : c.goldDark, 'brass', 'chest', 'CHEST');
   }
 
   // E) Military box-pleated scarlet broadcloth rear drape with ivory silk lining (y=68..142)

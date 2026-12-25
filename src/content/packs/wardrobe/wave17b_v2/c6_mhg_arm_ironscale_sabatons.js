@@ -337,6 +337,7 @@ export function buildVisual(opts = {}) {
       g.set(v.x + 32, v.y, v.z + 24, v.color, v.material);
     }
   }
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
 
   const handle = buildCraftAssetHandle(SAB_ID, g, {
     lodLevel,

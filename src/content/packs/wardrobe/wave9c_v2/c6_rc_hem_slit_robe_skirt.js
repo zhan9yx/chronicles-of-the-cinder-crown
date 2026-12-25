@@ -156,7 +156,7 @@ function buildSlitRobeVoxels(pal) {
   // Sculpted dangling sash ribbon tails at front waist (y=72..92)
   for (let y = 72; y <= 92; y += 1) {
     const sway = Math.floor((92 - y) * 0.14);
-    const zPos = Math.round(cz + 12.2 + (92 - y) * 0.1);
+    const zPos = Math.round(cz + 14.0 + (92 - y) * 0.1);
     const bone = y >= 89 ? 'pelvis' : 'thigh.R';
     const region = y >= 89 ? 'hip' : 'thigh_r';
     for (const dx of [-1, 0, 1]) {
@@ -169,6 +169,38 @@ function buildSlitRobeVoxels(pal) {
         bone,
         region,
       );
+    }
+  }
+
+  // Prune floating / disconnected 6-connected voxels
+  {
+    const visited = new Set();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let best = null;
+    for (const startKey of store.keys()) {
+      if (visited.has(startKey)) continue;
+      const comp = [];
+      const q = [startKey];
+      visited.add(startKey);
+      while (q.length) {
+        const k = q.pop();
+        comp.push(k);
+        const v = store.get(k);
+        for (const [dx, dy, dz] of dirs) {
+          const nk = `${v.x + dx},${v.y + dy},${v.z + dz}`;
+          if (store.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            q.push(nk);
+          }
+        }
+      }
+      if (!best || comp.length > best.length) best = comp;
+    }
+    if (best) {
+      const keep = new Set(best);
+      for (const k of [...store.keys()]) {
+        if (!keep.has(k)) store.delete(k);
+      }
     }
   }
 
@@ -204,6 +236,7 @@ function buildSilkGrid(voxels, lodLevel) {
     const mi = SKIRT_MATS.indexOf(v.material) + 1;
     g.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, mi > 0 ? mi : 1);
   }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
   return g;
 }
 

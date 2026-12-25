@@ -113,7 +113,8 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D]),
-  minY: +(-(GRADE * VS)).toFixed(5),
+  minY: 0,
+  dryShell: true,
 });
 
 function makeMossyStone(loHex, hiHex) {
@@ -151,7 +152,7 @@ function makeGridMapper(g) {
   const halfD = g.dimZ / 2;
   return {
     toX: (gx) => +((gx - halfW) * VS).toFixed(5),
-    toY: (gy) => +((gy - GRADE) * VS).toFixed(5),
+    toY: (gy) => +(gy * VS).toFixed(5),
     toZ: (gz) => +((gz - halfD) * VS).toFixed(5),
   };
 }
@@ -195,17 +196,29 @@ function buildShellSpec(mapper, glassSpecs) {
   });
 }
 
-function drawSporeLantern(g, cx, topY, cz, stemFn, capHex, lampHex) {
-  g.box(cx, topY - 3, cz, cx, topY, cz, stemFn);
-  g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, capHex);
-  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_lamp');
+function drawSporeLantern(g, cx, topY, cz, stemFn, capHex, lampHex, anchorX = null, anchorZ = null) {
+  if (anchorX !== null && anchorX !== cx) {
+    const x0 = Math.min(cx, anchorX);
+    const x1 = Math.max(cx, anchorX);
+    g.box(x0, topY - 1, cz, x1, topY, cz, stemFn, 'timber');
+    g.box(anchorX, topY - 4, cz, anchorX, topY, cz, stemFn, 'timber');
+  }
+  if (anchorZ !== null && anchorZ !== cz) {
+    const z0 = Math.min(cz, anchorZ);
+    const z1 = Math.max(cz, anchorZ);
+    g.box(cx, topY - 1, z0, cx, topY, z1, stemFn, 'timber');
+    g.box(cx, topY - 4, anchorZ, cx, topY, anchorZ, stemFn, 'timber');
+  }
+  g.box(cx, topY - 3, cz, cx, topY, cz, stemFn, 'timber');
+  g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, capHex, 'tile');
+  g.box(cx - 1, topY - 9, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_rune');
 }
 
 function drawSporeLampPost(g, cx, cz, height, stoneFn, stemFn, capFn, lampHex) {
-  g.box(cx - 3, 0, cz - 3, cx + 3, GRADE + 4, cz + 3, stoneFn);
-  g.box(cx - 1, GRADE + 5, cz - 1, cx + 1, GRADE + height, cz + 1, stemFn);
-  g.box(cx - 4, GRADE + height + 1, cz - 4, cx + 4, GRADE + height + 3, cz + 4, capFn);
-  g.box(cx - 2, GRADE + height - 3, cz - 2, cx + 2, GRADE + height, cz + 2, lampHex, 'emissive_lamp');
+  g.box(cx - 3, 0, cz - 3, cx + 3, GRADE + 4, cz + 3, stoneFn, 'stone');
+  g.box(cx - 1, GRADE + 5, cz - 1, cx + 1, GRADE + height, cz + 1, stemFn, 'timber');
+  g.box(cx - 4, GRADE + height + 1, cz - 4, cx + 4, GRADE + height + 3, cz + 4, capFn, 'tile');
+  g.box(cx - 2, GRADE + height - 3, cz - 2, cx + 2, GRADE + height, cz + 2, lampHex, 'emissive_rune');
 }
 
 function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, frameFn, mullionFn, glassSpecs) {
@@ -214,7 +227,7 @@ function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, fr
   const isZFace = face === 'front' || face === 'rear';
   const outSign = (face === 'front' || face === 'right') ? 1 : -1;
 
-  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind) => {
+  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind = 'timber') => {
     const pA = plane - outSign * dIn;
     const pB = plane + outSign * dOut;
     const p0 = Math.min(pA, pB);
@@ -236,12 +249,12 @@ function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, fr
     g.clearBox(c0, yBot, uCenter - wHalf, c1, yTop, uCenter + wHalf);
   }
 
-  spanBox(uCenter - wHalf - 3, yBot - 3, uCenter + wHalf + 3, yBot, 2, 4, frameFn);
-  spanBox(uCenter - wHalf - 3, yTop, uCenter + wHalf + 3, yTop + 3, 2, 4, frameFn);
-  spanBox(uCenter - wHalf - 2, yBot, uCenter - wHalf, yTop, 2, 3, frameFn);
-  spanBox(uCenter + wHalf, yBot, uCenter + wHalf + 2, yTop, 2, 3, frameFn);
-  spanBox(uCenter, yBot, uCenter, yTop, 1, 1, mullionFn);
-  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, 1, 1, mullionFn);
+  spanBox(uCenter - wHalf - 3, yBot - 3, uCenter + wHalf + 3, yBot, 2, 4, frameFn, 'timber');
+  spanBox(uCenter - wHalf - 3, yTop, uCenter + wHalf + 3, yTop + 3, 2, 4, frameFn, 'timber');
+  spanBox(uCenter - wHalf - 2, yBot, uCenter - wHalf, yTop, 2, 3, frameFn, 'timber');
+  spanBox(uCenter + wHalf, yBot, uCenter + wHalf + 2, yTop, 2, 3, frameFn, 'timber');
+  spanBox(uCenter, yBot, uCenter, yTop, 1, 1, mullionFn, 'timber');
+  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, 1, 1, mullionFn, 'timber');
 
   glassSpecs.push({
     face,
@@ -254,7 +267,22 @@ function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, fr
 }
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, {
+    voxelSizeMeters: VS,
+    materialKeys: [
+      'ashlar',
+      'stone',
+      'plaster',
+      'timber',
+      'tile',
+      'fabric',
+      'brass',
+      'iron',
+      'forged_metal',
+      'emissive_rune',
+      'sand',
+    ],
+  });
 
   // Deepwell Bioluminescent Spore Safe Lodge Palette
   const mossyStone = makeMossyStone(0x3f4e4c, 0x586b68);
@@ -277,15 +305,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // ---------------------------------------------------------------------------
   // 1. SOLID GROUNDED MOSSY-STONE PLINTH & ENTRY STEPS (100% solid down to gy = 0)
   // ---------------------------------------------------------------------------
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, mossyStone);
-  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, mossyDark);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, mossyStone, 'stone');
+  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, mossyDark, 'ashlar');
   // Interior fungal-wood plank floor
-  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, fungalLight);
+  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, fungalLight, 'timber');
 
   // Front stone porch & stepped entry down to gy = 0
-  g.box(A + 6, 0, D + 4, B - 6, GRADE, D + 14, mossyStone);
-  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, mossyDark);
-  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, mossyDark);
+  g.box(A + 6, 0, D + 4, B - 6, GRADE, D + 14, mossyStone, 'stone');
+  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, mossyDark, 'ashlar');
+  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, mossyDark, 'ashlar');
 
   // Twin bioluminescent spore-lamp posts flanking front entry (grounded to gy = 0)
   drawSporeLampPost(g, A + 10, D + 12, 38, mossyDark, fungalLight, capCrown, lampHex);
@@ -294,20 +322,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // ---------------------------------------------------------------------------
   // 2. MOSSY-STONE & MYCELIUM-PLASTER WALLS WITH FUNGAL-TIMBER BELTS
   // ---------------------------------------------------------------------------
-  g.box(A, GRADE + 1, D - 4, B, GRADE + 16, D, mossyStone);
-  g.box(A, GRADE + 17, D - 4, B, PLATE, D, wallPlaster);
-  g.box(A, GRADE + 1, C, B, GRADE + 16, C + 4, mossyStone);
-  g.box(A, GRADE + 17, C, B, PLATE, C + 4, wallPlaster);
-  g.box(A, GRADE + 1, C, A + 4, GRADE + 16, D, mossyStone);
-  g.box(A, GRADE + 17, C, A + 4, PLATE, D, wallPlaster);
-  g.box(B - 4, GRADE + 1, C, B, GRADE + 16, D, mossyStone);
-  g.box(B - 4, GRADE + 17, C, B, PLATE, D, wallPlaster);
+  g.box(A, GRADE + 1, D - 4, B, GRADE + 16, D, mossyStone, 'stone');
+  g.box(A, GRADE + 17, D - 4, B, PLATE, D, wallPlaster, 'plaster');
+  g.box(A, GRADE + 1, C, B, GRADE + 16, C + 4, mossyStone, 'stone');
+  g.box(A, GRADE + 17, C, B, PLATE, C + 4, wallPlaster, 'plaster');
+  g.box(A, GRADE + 1, C, A + 4, GRADE + 16, D, mossyStone, 'stone');
+  g.box(A, GRADE + 17, C, A + 4, PLATE, D, wallPlaster, 'plaster');
+  g.box(B - 4, GRADE + 1, C, B, GRADE + 16, D, mossyStone, 'stone');
+  g.box(B - 4, GRADE + 17, C, B, PLATE, D, wallPlaster, 'plaster');
 
   for (const by of [GRADE + 16, GRADE + 42, PLATE - 3]) {
-    g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, fungalTimber);
-    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, fungalTimber);
-    g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, fungalTimber);
-    g.box(B - 5, by, C - 2, B + 2, by + 2, D + 2, fungalTimber);
+    g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, fungalTimber, 'timber');
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, fungalTimber, 'timber');
+    g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, fungalTimber, 'timber');
+    g.box(B - 5, by, C - 2, B + 2, by + 2, D + 2, fungalTimber, 'timber');
   }
 
   // ---------------------------------------------------------------------------
@@ -342,38 +370,38 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     key: gillCream,
   });
 
-  // Left flank 1: Mycelium-woven respirator mask rack (菌丝编织防毒面具架, grounded to gy = 0)
-  g.box(A - 10, 0, C + 12, A - 6, GRADE + 4, C + 16, mossyDark);
-  g.box(A - 10, 0, MID_Z - 6, A - 6, GRADE + 4, MID_Z - 2, mossyDark);
-  g.box(A - 9, GRADE + 5, C + 13, A - 7, GRADE + 34, C + 15, fungalTimber);
-  g.box(A - 9, GRADE + 5, MID_Z - 5, A - 7, GRADE + 34, MID_Z - 3, fungalTimber);
-  g.box(A - 9, GRADE + 30, C + 11, A - 7, GRADE + 32, MID_Z - 1, fungalLight);
+  // Left flank 1: Mycelium-woven respirator mask rack (grounded to gy = 0)
+  g.box(A - 10, 0, C + 12, A - 6, GRADE + 4, C + 16, mossyDark, 'stone');
+  g.box(A - 10, 0, MID_Z - 6, A - 6, GRADE + 4, MID_Z - 2, mossyDark, 'stone');
+  g.box(A - 9, GRADE + 5, C + 13, A - 7, GRADE + 34, C + 15, fungalTimber, 'timber');
+  g.box(A - 9, GRADE + 5, MID_Z - 5, A - 7, GRADE + 34, MID_Z - 3, fungalTimber, 'timber');
+  g.box(A - 9, GRADE + 30, C + 11, A - 7, GRADE + 32, MID_Z - 1, fungalLight, 'timber');
   // Hanging respirator masks with brass filter canisters
   for (const mz of [C + 18, C + 25, C + 32]) {
-    g.box(A - 9, GRADE + 23, mz, A - 7, GRADE + 29, mz + 3, maskCanvas);
-    g.box(A - 10, GRADE + 24, mz + 1, A - 9, GRADE + 26, mz + 2, brassHex, 'forged_metal');
+    g.box(A - 9, GRADE + 23, mz, A - 7, GRADE + 29, mz + 3, maskCanvas, 'fabric');
+    g.box(A - 10, GRADE + 24, mz + 1, A - 9, GRADE + 26, mz + 2, brassHex, 'brass');
   }
 
-  // Left flank 2: Spore-powder drying rack (孢粉烘干架, grounded to gy = 0)
-  g.box(A - 11, 0, MID_Z + 4, A - 4, GRADE + 4, D - 12, mossyDark);
-  g.box(A - 10, GRADE + 5, MID_Z + 6, A - 5, GRADE + 26, MID_Z + 8, fungalTimber);
-  g.box(A - 10, GRADE + 5, D - 16, A - 5, GRADE + 26, D - 14, fungalTimber);
+  // Left flank 2: Spore-powder drying rack (grounded to gy = 0)
+  g.box(A - 11, 0, MID_Z + 4, A - 4, GRADE + 4, D - 12, mossyDark, 'stone');
+  g.box(A - 10, GRADE + 5, MID_Z + 6, A - 5, GRADE + 26, MID_Z + 8, fungalTimber, 'timber');
+  g.box(A - 10, GRADE + 5, D - 16, A - 5, GRADE + 26, D - 14, fungalTimber, 'timber');
   // Two slatted drying trays with golden spore powder
-  g.box(A - 10, GRADE + 14, MID_Z + 6, A - 5, GRADE + 15, D - 14, fungalLight);
-  g.box(A - 9, GRADE + 16, MID_Z + 8, A - 6, GRADE + 16, D - 16, sporeGold);
-  g.box(A - 10, GRADE + 24, MID_Z + 6, A - 5, GRADE + 25, D - 14, fungalLight);
-  g.box(A - 9, GRADE + 26, MID_Z + 8, A - 6, GRADE + 26, D - 16, sporeGold);
+  g.box(A - 10, GRADE + 14, MID_Z + 6, A - 5, GRADE + 15, D - 14, fungalLight, 'timber');
+  g.box(A - 9, GRADE + 16, MID_Z + 8, A - 6, GRADE + 16, D - 16, sporeGold, 'sand');
+  g.box(A - 10, GRADE + 24, MID_Z + 6, A - 5, GRADE + 25, D - 14, fungalLight, 'timber');
+  g.box(A - 9, GRADE + 26, MID_Z + 8, A - 6, GRADE + 26, D - 16, sporeGold, 'sand');
 
   // Right flank exterior expedition supply crate bench (grounded to gy = 0)
-  g.box(B + 2, 0, MID_Z + 2, B + 10, GRADE + 4, D - 12, mossyDark);
-  g.box(B + 3, GRADE + 5, MID_Z + 4, B + 9, GRADE + 16, MID_Z + 14, fungalLight);
-  g.box(B + 3, GRADE + 5, D - 24, B + 9, GRADE + 14, D - 14, fungalTimber);
+  g.box(B + 2, 0, MID_Z + 2, B + 10, GRADE + 4, D - 12, mossyDark, 'stone');
+  g.box(B + 3, GRADE + 5, MID_Z + 4, B + 9, GRADE + 16, MID_Z + 14, fungalLight, 'timber');
+  g.box(B + 3, GRADE + 5, D - 24, B + 9, GRADE + 14, D - 14, fungalTimber, 'timber');
 
   // Rear exterior dry-herb & spore-jar shelter (grounded to gy = 0)
-  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 4, C - 3, mossyDark);
-  g.box(MID - 14, GRADE + 5, C - 9, MID - 12, GRADE + 24, C - 7, fungalTimber);
-  g.box(MID + 12, GRADE + 5, C - 9, MID + 14, GRADE + 24, C - 7, fungalTimber);
-  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, capCrown);
+  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 4, C - 3, mossyDark, 'stone');
+  g.box(MID - 14, GRADE + 5, C - 9, MID - 12, GRADE + 24, C - 7, fungalTimber, 'timber');
+  g.box(MID + 12, GRADE + 5, C - 9, MID + 14, GRADE + 24, C - 7, fungalTimber, 'timber');
+  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, capCrown, 'tile');
 
   // ---------------------------------------------------------------------------
   // 4. 18 WOODEN-MULLION PENETRATING WINDOWS (glassPanes >= 16)
@@ -402,101 +430,111 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   carveWoodMullionWindow(g, 'right', B, D - 16, GRADE + 46, 5, 10, fungalTimber, fungalLight, glassSpecs);
 
   // ---------------------------------------------------------------------------
-  // 5. GIANT BLUE-VIOLET BIOLUMINESCENT MUSHROOM-CAP DOME ROOF + 3 DORMERS (18)
+  // 5. SEALED BLUE-VIOLET BIOLUMINESCENT MUSHROOM-CAP DOME ROOF + 3 DORMERS (18)
+  //    Uses superellipse skirt so all 4 rectangular lodge corners are covered with zero gaps.
   // ---------------------------------------------------------------------------
+  // Solid eaves fascia collar sealing wall tops to the mushroom dome
+  g.box(A - 7, PLATE - 2, C - 7, B + 7, PLATE + 1, D + 7, fungalTimber, 'timber');
+  g.box(A - 6, PLATE - 3, C - 6, B + 6, PLATE - 2, D + 6, gillCream, 'plaster');
+
   const capRx = 68;
   const capRz = 60;
   const capPeakH = 40;
 
   for (let gx = MID - capRx; gx <= MID + capRx; gx += 1) {
-    const nx = (gx - MID) / capRx;
-    const nx2 = nx * nx;
+    const nx = Math.abs((gx - MID) / capRx);
+    const nxP = Math.pow(nx, 2.8);
     for (let gz = MID_Z - capRz; gz <= MID_Z + capRz; gz += 1) {
-      const nz = (gz - MID_Z) / capRz;
-      const r2 = nx2 + nz * nz;
-      if (r2 > 1.0) continue;
-      const r = Math.sqrt(r2);
+      const nz = Math.abs((gz - MID_Z) / capRz);
+      const rPow = nxP + Math.pow(nz, 2.8);
+      if (rPow > 1.0) continue;
+      const r = Math.pow(rPow, 1 / 2.8);
       const dome = Math.cos(r * Math.PI * 0.5);
-      const ySurf = Math.round(PLATE + Math.pow(dome, 0.74) * capPeakH);
+      const ySurf = Math.round(PLATE + Math.pow(dome, 0.72) * capPeakH);
       const matFn = r < 0.36 ? capCrown : capBlueViolet;
-      g.box(gx, ySurf, gz, gx, ySurf + 2, gz, matFn);
+      g.box(gx, Math.max(PLATE - 1, ySurf - 1), gz, gx, ySurf + 2, gz, matFn, 'tile');
       if (r > 0.72 && (((gx + gz) % 8) === 0)) {
-        g.set(gx, ySurf - 1, gz, gillCream);
+        g.set(gx, Math.max(PLATE - 2, ySurf - 2), gz, gillCream, 'plaster');
       }
     }
   }
 
   // Secondary overlapping shelf-mushroom porch canopy over front doorway
-  for (let gx = MID - 26; gx <= MID + 26; gx += 1) {
-    const nx = (gx - MID) / 26;
-    for (let gz = D + 1; gz <= D + 15; gz += 1) {
-      const nz = (gz - D) / 15;
+  // Supported by twin grounded timber porch columns rising from stone porch (gy = GRADE)
+  g.box(MID - 21, GRADE + 1, D + 10, MID - 19, PLATE - 3, D + 12, fungalTimber, 'timber');
+  g.box(MID + 19, GRADE + 1, D + 10, MID + 21, PLATE - 3, D + 12, fungalTimber, 'timber');
+  g.box(MID - 21, PLATE - 5, D, MID - 19, PLATE - 3, D + 12, fungalTimber, 'timber');
+  g.box(MID + 19, PLATE - 5, D, MID + 21, PLATE - 3, D + 12, fungalTimber, 'timber');
+  for (let gx = MID - 27; gx <= MID + 27; gx += 1) {
+    const nx = (gx - MID) / 27;
+    for (let gz = D; gz <= D + 16; gz += 1) {
+      const nz = (gz - D) / 16;
       const r2 = nx * nx + nz * nz;
       if (r2 > 1.0) continue;
-      const yShelf = Math.round(PLATE - 6 + (1 - Math.sqrt(r2)) * 7);
-      g.box(gx, yShelf, gz, gx, yShelf + 2, gz, capCrown);
+      const yShelf = Math.round(PLATE - 5 + (1 - Math.sqrt(r2)) * 6);
+      g.box(gx, yShelf, gz, gx, yShelf + 2, gz, capCrown, 'tile');
     }
   }
 
   // Left, Right & Rear roof-cap dormer windows (+3 panes -> 18 total)
-  g.box(A - 4, PLATE + 4, MID_Z - 9, A + 8, PLATE + 19, MID_Z + 9, wallPlaster);
-  g.box(A - 6, PLATE + 19, MID_Z - 11, A + 10, PLATE + 22, MID_Z + 11, capCrown);
+  g.box(A - 4, PLATE + 2, MID_Z - 9, A + 8, PLATE + 19, MID_Z + 9, wallPlaster, 'plaster');
+  g.box(A - 6, PLATE + 19, MID_Z - 11, A + 10, PLATE + 22, MID_Z + 11, capCrown, 'tile');
   carveWoodMullionWindow(g, 'left', A - 4, MID_Z, PLATE + 6, 5, 10, fungalTimber, fungalLight, glassSpecs);
 
-  g.box(B - 8, PLATE + 4, MID_Z - 9, B + 4, PLATE + 19, MID_Z + 9, wallPlaster);
-  g.box(B - 10, PLATE + 19, MID_Z - 11, B + 6, PLATE + 22, MID_Z + 11, capCrown);
+  g.box(B - 8, PLATE + 2, MID_Z - 9, B + 4, PLATE + 19, MID_Z + 9, wallPlaster, 'plaster');
+  g.box(B - 10, PLATE + 19, MID_Z - 11, B + 6, PLATE + 22, MID_Z + 11, capCrown, 'tile');
   carveWoodMullionWindow(g, 'right', B + 4, MID_Z, PLATE + 6, 5, 10, fungalTimber, fungalLight, glassSpecs);
 
-  g.box(MID - 10, PLATE + 4, C - 2, MID + 10, PLATE + 19, C + 10, wallPlaster);
-  g.box(MID - 12, PLATE + 19, C - 4, MID + 12, PLATE + 22, C + 12, capCrown);
+  g.box(MID - 10, PLATE + 2, C - 2, MID + 10, PLATE + 19, C + 10, wallPlaster, 'plaster');
+  g.box(MID - 12, PLATE + 19, C - 4, MID + 12, PLATE + 22, C + 12, capCrown, 'tile');
   carveWoodMullionWindow(g, 'rear', C - 2, MID, PLATE + 6, 5, 10, fungalTimber, fungalLight, glassSpecs);
 
   // ---------------------------------------------------------------------------
   // 6. DAMP-PROOF DRYING STOVE & CONTINUOUS HOLLOW CHIMNEY FLUE (gy = 0)
   //    (Real hollow firebox & continuous unobstructed vertical flue; zero static flame/smoke)
   // ---------------------------------------------------------------------------
-  g.box(STOVE_X - 7, 0, STOVE_Z - 7, CHIM_X + 6, GRADE + 4, STOVE_Z + 7, mossyDark);
-  g.box(STOVE_X - 6, GRADE + 5, STOVE_Z - 6, STOVE_X + 6, GRADE + 24, STOVE_Z + 6, ironHex, 'forged_metal');
-  g.box(CHIM_X - 5, GRADE + 5, STOVE_Z - 5, CHIM_X + 5, CHIM_TOP_Y, STOVE_Z + 5, mossyStone);
+  g.box(STOVE_X - 7, 0, STOVE_Z - 7, CHIM_X + 6, GRADE + 4, STOVE_Z + 7, mossyDark, 'stone');
+  g.box(STOVE_X - 6, GRADE + 5, STOVE_Z - 6, STOVE_X + 6, GRADE + 24, STOVE_Z + 6, ironHex, 'iron');
+  g.box(CHIM_X - 5, GRADE + 5, STOVE_Z - 5, CHIM_X + 5, CHIM_TOP_Y, STOVE_Z + 5, mossyStone, 'stone');
   // Carve REAL HOLLOW FIREBOX opening toward lodge (-x / +z, zero static flame)
   g.clearBox(STOVE_X - 7, GRADE + 6, STOVE_Z - 3, CHIM_X + 1, GRADE + 17, STOVE_Z + 3);
   // Carve REAL CONTINUOUS HOLLOW FLUE shaft all the way out chimney top (zero static smoke)
   g.clearBox(CHIM_X - 2, GRADE + 15, STOVE_Z - 2, CHIM_X + 2, CHIM_TOP_Y + 4, STOVE_Z + 2);
   // Elevated vented stone chimney cap
-  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, STOVE_Z - 5, CHIM_X - 4, CHIM_TOP_Y + 6, STOVE_Z - 4, mossyDark);
-  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, STOVE_Z - 5, CHIM_X + 5, CHIM_TOP_Y + 6, STOVE_Z - 4, mossyDark);
-  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, STOVE_Z + 4, CHIM_X - 4, CHIM_TOP_Y + 6, STOVE_Z + 5, mossyDark);
-  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, STOVE_Z + 4, CHIM_X + 5, CHIM_TOP_Y + 6, STOVE_Z + 5, mossyDark);
-  g.box(CHIM_X - 6, CHIM_TOP_Y + 6, STOVE_Z - 6, CHIM_X + 6, CHIM_TOP_Y + 8, STOVE_Z + 6, capCrown);
+  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, STOVE_Z - 5, CHIM_X - 4, CHIM_TOP_Y + 6, STOVE_Z - 4, mossyDark, 'stone');
+  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, STOVE_Z - 5, CHIM_X + 5, CHIM_TOP_Y + 6, STOVE_Z - 4, mossyDark, 'stone');
+  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, STOVE_Z + 4, CHIM_X - 4, CHIM_TOP_Y + 6, STOVE_Z + 5, mossyDark, 'stone');
+  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, STOVE_Z + 4, CHIM_X + 5, CHIM_TOP_Y + 6, STOVE_Z + 5, mossyDark, 'stone');
+  g.box(CHIM_X - 6, CHIM_TOP_Y + 6, STOVE_Z - 6, CHIM_X + 6, CHIM_TOP_Y + 8, STOVE_Z + 6, capCrown, 'tile');
 
   // ---------------------------------------------------------------------------
   // 7. WALKABLE INTERIOR (Refuge Bunk Bed & Herbalist Antidote Table)
   // ---------------------------------------------------------------------------
   // Expedition refuge bunk bed in rear-left alcove (x = A+10..A+36, z = C+8..C+22)
-  g.box(A + 10, GRADE + 1, C + 8, A + 36, GRADE + 8, C + 22, fungalTimber);
-  g.box(A + 12, GRADE + 9, C + 9, A + 34, GRADE + 12, C + 21, blanketTeal);
-  g.box(A + 12, GRADE + 13, C + 10, A + 18, GRADE + 15, C + 20, gillCream);
+  g.box(A + 10, GRADE + 1, C + 8, A + 36, GRADE + 8, C + 22, fungalTimber, 'timber');
+  g.box(A + 12, GRADE + 9, C + 9, A + 34, GRADE + 12, C + 21, blanketTeal, 'fabric');
+  g.box(A + 12, GRADE + 13, C + 10, A + 18, GRADE + 15, C + 20, gillCream, 'fabric');
   // Bunk headboard & footboard posts
-  g.box(A + 10, GRADE + 1, C + 8, A + 12, GRADE + 18, C + 22, fungalTimber);
+  g.box(A + 10, GRADE + 1, C + 8, A + 12, GRADE + 18, C + 22, fungalTimber, 'timber');
 
   // Herbalist antidote table in front-left hall (x = A+16..A+42, z = D-34..D-20)
-  g.box(A + 16, GRADE + 1, D - 34, A + 42, GRADE + 14, D - 20, fungalTimber);
-  g.box(A + 15, GRADE + 15, D - 35, A + 43, GRADE + 16, D - 19, fungalLight);
+  g.box(A + 16, GRADE + 1, D - 34, A + 42, GRADE + 14, D - 20, fungalTimber, 'timber');
+  g.box(A + 15, GRADE + 15, D - 35, A + 43, GRADE + 16, D - 19, fungalLight, 'timber');
   // Antidote mortar & brass apothecary flasks on table
-  g.box(A + 22, GRADE + 17, D - 29, A + 26, GRADE + 20, D - 25, brassHex, 'forged_metal');
-  g.box(A + 32, GRADE + 17, D - 28, A + 35, GRADE + 22, D - 25, lampHex, 'emissive_lamp');
+  g.box(A + 22, GRADE + 17, D - 29, A + 26, GRADE + 20, D - 25, brassHex, 'brass');
+  g.box(A + 32, GRADE + 17, D - 28, A + 35, GRADE + 22, D - 25, lampHex, 'emissive_rune');
 
   // ---------------------------------------------------------------------------
-  // 8. CYAN-BLUE BIOLUMINESCENT SPORE LANTERNS (emissive_lamp)
+  // 8. CYAN-BLUE BIOLUMINESCENT SPORE LANTERNS (emissive_rune, physically bracketed)
   // ---------------------------------------------------------------------------
-  drawSporeLantern(g, MID - 18, PLATE - 7, D + 11, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, MID + 18, PLATE - 7, D + 11, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, A - 8, PLATE - 4, MID_Z, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, B + 8, PLATE - 4, D - 18, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, A + 27, PLATE - 4, C - 6, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, B - 27, PLATE - 4, C - 6, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, MID, PLATE - 5, D - 26, fungalTimber, 0x4e4286, lampHex);
-  drawSporeLantern(g, MID - 8, PLATE - 5, C + 22, fungalTimber, 0x4e4286, lampHex);
+  drawSporeLantern(g, MID - 16, PLATE - 5, D + 11, fungalTimber, 0x4e4286, lampHex, MID - 20, null);
+  drawSporeLantern(g, MID + 16, PLATE - 5, D + 11, fungalTimber, 0x4e4286, lampHex, MID + 20, null);
+  drawSporeLantern(g, A - 7, PLATE - 4, MID_Z, fungalTimber, 0x4e4286, lampHex, A, null);
+  drawSporeLantern(g, B + 7, PLATE - 4, D - 18, fungalTimber, 0x4e4286, lampHex, B, null);
+  drawSporeLantern(g, A + 27, PLATE - 4, C - 6, fungalTimber, 0x4e4286, lampHex, null, C);
+  drawSporeLantern(g, B - 27, PLATE - 4, C - 6, fungalTimber, 0x4e4286, lampHex, null, C);
+  drawSporeLantern(g, MID, PLATE - 4, D - 24, fungalTimber, 0x4e4286, lampHex, null, D - 4);
+  drawSporeLantern(g, MID - 8, PLATE - 4, C + 20, fungalTimber, 0x4e4286, lampHex, null, C + 4);
 
   // ---------------------------------------------------------------------------
   // 9. GLASS PANES, SPORE-FILTER CURTAINS & CAMP FLAGS (clothParts = 14) & HEARTH
@@ -556,17 +594,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 22), mapper.toY(PLATE - 8), mapper.toZ(D + 14)]),
-      size: Object.freeze([1.15, 0.9]),
-      tint: 0xc8d8d0,
+      position: Object.freeze([mapper.toX(MID - 20), mapper.toY(PLATE - 12), mapper.toZ(D + 12)]),
+      size: Object.freeze([0.45, 1.05]),
+      tint: 0x3b8e94,
       pin: 'top',
       amplitude: 0.12,
       phase: 0.7,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 22), mapper.toY(PLATE - 8), mapper.toZ(D + 14)]),
-      size: Object.freeze([1.15, 0.9]),
-      tint: 0xc8d8d0,
+      position: Object.freeze([mapper.toX(MID + 20), mapper.toY(PLATE - 12), mapper.toZ(D + 12)]),
+      size: Object.freeze([0.45, 1.05]),
+      tint: 0x3b8e94,
       pin: 'top',
       amplitude: 0.12,
       phase: 1.9,
@@ -662,7 +700,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const shellSpec = buildShellSpec(mapper, glassSpecs);
   const foundationMeta = Object.freeze({
     gradeCells: GRADE,
-    minY: +(-(GRADE * VS)).toFixed(5),
+    minY: 0,
     solidToGy0: true,
   });
 
@@ -676,6 +714,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     facilities,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
+    dryShell: true,
     glassPanes,
     clothParts,
   };
@@ -690,7 +729,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const nx = sinY;
     const nz = cosY;
     const gx0 = wx / VS + g.dimX * 0.5;
-    const gy0 = wy / VS + GRADE;
+    const gy0 = wy / VS;
     const gz0 = wz / VS + g.dimZ * 0.5;
     const uw = (w * 1.2) / VS + 1;
     const vh = (h * 1.2) / VS + 1;
@@ -711,46 +750,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }
   }
 
+  g.pruneFloatingVoxels({ policy: 'ground' });
   const handle = finish(id, g, ctx, extra);
 
-  // Strict Y-offset shift directly on handle.object3D.buffers[i].positions[k + 1] + buf.bounds + object3D.bounds + handle.bounds
-  const yShift = -(GRADE * VS);
-  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-    const buf = handle.object3D.buffers[i];
-    const pos = buf.positions;
-    for (let k = 0; k < pos.length; k += 3) {
-      pos[k + 1] += yShift;
-    }
-    if (buf.bounds) {
-      buf.bounds = {
-        min: {
-          x: buf.bounds.min.x,
-          y: +(buf.bounds.min.y + yShift).toFixed(5),
-          z: buf.bounds.min.z,
-        },
-        max: {
-          x: buf.bounds.max.x,
-          y: +(buf.bounds.max.y + yShift).toFixed(5),
-          z: buf.bounds.max.z,
-        },
-      };
-    }
-  }
-  const shiftedBounds = {
-    min: {
-      x: handle.bounds.min.x,
-      y: +(handle.bounds.min.y + yShift).toFixed(5),
-      z: handle.bounds.min.z,
-    },
-    max: {
-      x: handle.bounds.max.x,
-      y: +(handle.bounds.max.y + yShift).toFixed(5),
-      z: handle.bounds.max.z,
-    },
-  };
-  handle.bounds = shiftedBounds;
-  handle.object3D.bounds = shiftedBounds;
   handle.groundOffsetY = 0;
+  handle.dryShell = true;
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = extra.interiorMeta;

@@ -128,27 +128,26 @@ function makeOilskinStore() {
 
 function sculptStormCollar(store, pal) {
   const r = pal.raw;
-  // Upturned storm collar encircling back and sides of neck, strictly outside neck/chest top
-  for (let y = 146; y <= 155; y += 1) {
-    const t = (y - 146) / 9;
-    const rx = 12.6 + t * 2.0;
-    const rz = 7.4 + t * 1.4;
-    const cz = -3.8 - t * 0.4;
-    for (let deg = 125; deg <= 415; deg += 3) {
+  // Lowered rear storm collar strictly behind neck to clear head/chin in crouch_stealth
+  for (let y = 145; y <= 150; y += 1) {
+    const t = (y - 145) / 5;
+    const rx = 12.2 + t * 1.4;
+    const rz = 7.4 + t * 1.0;
+    const cz = -5.6 - t * 0.8;
+    for (let deg = 195; deg <= 345; deg += 3) {
       const rad = (deg * Math.PI) / 180;
       const sx = -0.5 + Math.cos(rad) * rx;
       const sz = cz + Math.sin(rad) * rz;
-      if (sz > 3.2 && Math.abs(sx + 0.5) < 6.2) continue;
-      if (y <= 147 && sz > -1.0 && Math.abs(sx + 0.5) < 12.2) continue;
-      const isTopRim = y === 155;
+      if (sz > -4) continue;
+      const isTopRim = y === 150;
       const col = isTopRim
         ? r.ochre
         : mixHex(r.oil, r.oilHi, harborHash(sx, y, sz) * 0.6);
       store.put(sx, y, sz, col, 'fabric', 'chest', 'BACK', false);
       const ix = -0.5 + Math.cos(rad) * (rx - 1.0);
       const iz = cz + Math.sin(rad) * (rz - 1.0);
-      if (Math.abs(ix + 0.5) >= 11.4 || iz <= -8.4 || iz >= 3.4) {
-        store.put(ix, y, iz, y >= 152 ? r.flannel : r.flannelDk, 'silk', 'chest', 'BACK', false);
+      if (iz <= -6) {
+        store.put(ix, y, iz, y >= 149 ? r.flannel : r.flannelDk, 'silk', 'chest', 'BACK', false);
       }
     }
   }
@@ -156,40 +155,35 @@ function sculptStormCollar(store, pal) {
 
 function sculptShoulderYoke(store, pal) {
   const r = pal.raw;
-  // Rear rigid shoulder yoke spanning from collar base (y=146) down to drape top (y=135)
-  for (let y = 135; y <= 146; y += 1) {
-    const t = (146 - y) / 11;
-    const halfW = 13 + Math.round(t * 6);
-    const zOuter = -11 - Math.round(t * 3.5);
-    const zMin = Math.min(zOuter, -14);
+  // Rear rigid shoulder yoke spanning from collar base (y=145) down to drape top (y=135)
+  for (let y = 135; y <= 145; y += 1) {
+    const t = (145 - y) / 10;
+    const halfW = 12 + Math.round(t * 4);
+    const zOuter = -12 - Math.round(t * 3.0);
+    const zMin = Math.min(zOuter, -15);
     for (let x = Math.round(-0.5 - halfW); x <= Math.round(-0.5 + halfW); x += 1) {
       const edgeX = Math.abs(x + 0.5) >= halfW - 1;
       const seam = y === 139 || y === 140;
       const salt = harborHash(x, y, zOuter) > 0.84;
       const col = seam ? r.ochre : edgeX ? r.oilDk : salt ? r.oilSalt : r.oil;
       for (let z = zMin; z <= zOuter; z += 1) {
-        const minSafe = y <= 141 ? -13 : y <= 143 ? -12 : -10;
+        const minSafe = y <= 141 ? -14 : y <= 143 ? -13 : -12;
         const zz = Math.min(z, minSafe);
         store.put(x, y, zz, col, 'fabric', 'chest', 'BACK', false);
       }
     }
   }
 
-  // Left and right rigid shoulder pauldrons / rain flaps (shoulder.L / shoulder.R)
+  // Compact left/right shoulder flaps kept narrow & rearward to clear upperArm.L/R overhead swing
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 'shoulder.L' : 'shoulder.R';
     const region = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 144; y <= 147; y += 1) {
-      for (let z = -12; z <= 6; z += 1) {
-        const xSpan = y >= 146
-          ? (side < 0 ? [-21, -12] : [11, 20])
-          : y >= 145
-            ? (side < 0 ? [-23, -14] : [13, 22])
-            : (side < 0 ? [-25, -23] : [22, 24]);
+    for (let y = 144; y <= 145; y += 1) {
+      for (let z = -13; z <= -2; z += 1) {
+        const xSpan = side < 0 ? [-15, -11] : [10, 14];
         for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
-          if (y <= 144 && Math.abs(x) <= 22 && z >= -7 && z <= 4) continue;
-          const isRim = y === 144 || z === -12 || z === 6;
-          const isGrommet = y === 144 && (z === -4 || z === 2) && Math.abs(x) >= 22;
+          const isRim = y === 144 || z === -13 || z === -2;
+          const isGrommet = y === 144 && (z === -8 || z === -4) && Math.abs(x) >= 13;
           store.put(
             x, y, z,
             isGrommet ? r.brass : isRim ? r.ochreDk : r.oil,
@@ -199,33 +193,31 @@ function sculptShoulderYoke(store, pal) {
         }
       }
     }
-    // Bridge shoulder cap inner edge to rear chest yoke at y=146, z=-12..-9
-    const bx0 = side < 0 ? -19 : 12;
-    const bx1 = side < 0 ? -13 : 18;
+    // Bridge shoulder cap inner edge to rear chest yoke at y=145, z=-13..-10
+    const bx0 = side < 0 ? -15 : 10;
+    const bx1 = side < 0 ? -11 : 14;
     for (let x = bx0; x <= bx1; x += 1) {
-      for (let z = -12; z <= -9; z += 1) {
-        store.put(x, 146, z, r.oilDk, 'fabric', 'chest', 'BACK', false);
+      for (let z = -13; z <= -10; z += 1) {
+        store.put(x, 145, z, r.oilDk, 'fabric', 'chest', 'BACK', false);
       }
     }
-    // Front shoulder strap connecting cap forward to chest storm clasp
-    const sx = side < 0 ? -14 : 13;
+    // Slim front shoulder strap connecting cap forward to chest storm clasp
+    const sx = side < 0 ? -12 : 11;
     for (let z = -11; z <= 10; z += 1) {
-      const yTop = z <= 1 ? 146 : z <= 6 ? 145 : z <= 8 ? 144 : 143;
+      const yTop = z <= 1 ? 145 : z <= 6 ? 144 : z <= 8 ? 143 : 142;
       const col = z % 3 === 0 ? r.ochre : r.oil;
       store.put(sx, yTop, z, col, 'fabric', 'chest', z > 0 ? 'CHEST' : 'BACK', false);
-      store.put(sx + side, yTop, z, r.oilDk, 'fabric', 'chest', z > 0 ? 'CHEST' : 'BACK', false);
     }
-    // Vertical drop directly at z=10 down to clasp bar at y=140..143
-    for (let y = 140; y <= 143; y += 1) {
+    // Vertical drop directly at z=10 down to clasp bar at y=140..142
+    for (let y = 140; y <= 142; y += 1) {
       store.put(sx, y, 10, r.ochreDk, 'fabric', 'chest', 'CHEST', false);
-      store.put(sx + side, y, 10, r.oilDk, 'fabric', 'chest', 'CHEST', false);
     }
   }
 
-  // Front storm clasp bridge across upper sternum (y=140..142, z=10)
-  for (let x = -14; x <= 13; x += 1) {
-    const isClasp = Math.abs(x + 0.5) <= 2.6;
-    const isToggle = x === -5 || x === 4;
+  // Slim front storm clasp bridge across upper sternum (y=139..141, z=10)
+  for (let x = -12; x <= 11; x += 1) {
+    const isClasp = Math.abs(x + 0.5) <= 2.2;
+    const isToggle = x === -4 || x === 3;
     const col = isClasp ? r.brassHi : isToggle ? r.brassDk : r.ochreDk;
     const mat = isClasp || isToggle ? 'brass' : 'fabric';
     store.put(x, 140, 10, col, mat, 'chest', 'CHEST', false);
@@ -235,16 +227,16 @@ function sculptShoulderYoke(store, pal) {
 
 function sculptOilskinDrape(store, pal) {
   const r = pal.raw;
-  // Long storm oilskin rear drape: cloth: true, bound to chest (BACK), strictly z <= -14
+  // Long storm oilskin rear drape: cloth: true, bound to chest (BACK), shifted back for thigh/foot clearance
   for (let y = 58; y <= 135; y += 1) {
     const f = (135 - y) / 77;
     const halfWidth = 17.5 + f * 9.5;
-    const zOuter = -14 - Math.round(f * 3.8);
+    const zOuter = -15 - Math.round(f * 5.8);
     const waveAmp = 0.6 + f * 1.1;
     for (let x = Math.round(-0.5 - halfWidth); x <= Math.round(-0.5 + halfWidth); x += 1) {
       const nx = (x + 0.5) / halfWidth;
       const pleat = Math.round(Math.sin(nx * Math.PI * 3.0) * waveAmp);
-      const zBack = Math.min(-14, zOuter + pleat);
+      const zBack = Math.min(-15, zOuter + pleat);
       const hemCut = 58 + Math.round((1 - Math.abs(nx)) * 3.0);
       if (y < hemCut) continue;
 

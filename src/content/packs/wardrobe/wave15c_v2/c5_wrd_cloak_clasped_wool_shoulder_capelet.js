@@ -142,107 +142,92 @@ function sculptCapelet(sw) {
     }
   }
 
-  // Over-shoulder weather cap yoke resting above chest/shoulder envelope (y=145..146)
-  for (let x = -19; x <= 18; x += 1) {
+  // Narrow over-shoulder weather cap yoke kept rearward and clear of upperArm.L/R (y=145..146)
+  for (let x = -14; x <= 13; x += 1) {
     const ax = Math.abs(x + 0.5);
-    for (let z = -14; z <= 5; z += 1) {
-      if (ax < 14 && z > -9 && z < 5) continue;
-      if (ax < 9 && z === 5) continue;
-      if (ax > 16 && z > 2) continue;
-      const outerRim = ax >= 17 || z === 5 || z === -14;
+    for (let z = -14; z <= 3; z += 1) {
+      if (ax < 10.5 && z > -10 && z < 3) continue;
+      if (ax < 9 && z === 3) continue;
+      const outerRim = ax >= 12.5 || z === 3 || z === -14;
       const col = outerRim ? sw.binding : (z < -4 ? sw.peat : sw.heatherLt);
       w.stamp(x, 145, z, col, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST', false);
-      if (ax <= 17 && z >= -13 && z <= 4 && !(ax < 12.5 && z > -9 && z < 4)) {
+      if (ax <= 13 && z >= -13 && z <= 2 && !(ax < 10.5 && z > -10 && z < 2)) {
         w.stamp(x, 146, z, z === -13 ? sw.furTrim : sw.heather, z === -13 ? 'fur' : 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST', false);
       }
     }
   }
   // Rear yoke bridge connecting y=144 back drape to y=145..146 collar
-  for (let x = -14; x <= 13; x += 1) {
+  for (let x = -13; x <= 12; x += 1) {
     w.stamp(x, 145, -14, sw.binding, 'fabric', 'chest', 'BACK', false);
     w.stamp(x, 146, -13, sw.peat, 'fabric', 'chest', 'BACK', false);
-    for (let z = -12; z <= -9; z += 1) {
+    for (let z = -12; z <= -10; z += 1) {
       w.stamp(x, 146, z, sw.peat, 'fabric', 'chest', 'BACK', false);
     }
   }
 
-  // Curved standing wool collar framing neck (y=147..152, clear of neck x[-6,5], z[-7,2] and chest top)
-  for (let y = 147; y <= 152; y += 1) {
+  // Lowered rear standing wool collar (y=146..149, open forward to clear head/chin in crouch_stealth)
+  for (let y = 146; y <= 149; y += 1) {
     const steps = 60;
     for (let i = 0; i < steps; i += 1) {
       const th = (i / steps) * Math.PI * 2;
-      const rx = 10.6 - (y - 147) * 0.25;
-      const rz = 8.4 - (y - 147) * 0.2;
+      if (Math.sin(th) > -0.15) continue;
+      const rx = 11.2 - (y - 146) * 0.25;
+      const rz = 8.4 - (y - 146) * 0.2;
       const px = Math.round(Math.cos(th) * rx - 0.5);
-      const pz = Math.round(Math.sin(th) * rz - 2.6);
-      if (Math.sin(th) > 0.50 && Math.abs(Math.cos(th)) < 0.45) continue;
-      const col = y === 152 ? sw.furTrim : (y === 151 ? sw.binding : sw.peat);
-      const mat = y === 152 ? 'fur' : 'fabric';
-      w.stamp(px, y, pz, col, mat, 'chest', pz < -3 ? 'BACK' : 'CHEST', false);
+      const pz = Math.round(Math.sin(th) * rz - 4.5);
+      if (pz > -4) continue;
+      const col = y === 149 ? sw.furTrim : (y === 148 ? sw.binding : sw.peat);
+      const mat = y === 149 ? 'fur' : 'fabric';
+      w.stamp(px, y, pz, col, mat, 'chest', 'BACK', false);
     }
   }
-  // Collar side connectors down to y=146 shoulder cap
+  // Collar side connectors down to y=145 shoulder cap
   for (const side of [-1, 1]) {
-    const cx = side < 0 ? -13 : 12;
-    for (let z = -9; z <= 5; z += 1) {
-      w.stamp(cx, 146, z, sw.peat, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST', false);
+    const cx = side < 0 ? -12 : 11;
+    for (let z = -10; z <= 3; z += 1) {
+      w.stamp(cx, 145, z, sw.peat, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST', false);
     }
   }
 
-  // Front mantle lappets curving cleanly across upper chest to meet the clasp (y=139..145, z=10)
+  // Slim front mantle lappets curving cleanly across upper chest to meet clasp (y=140..145, z=10)
   for (const side of [-1, 1]) {
-    for (let y = 139; y <= 145; y += 1) {
+    for (let y = 140; y <= 145; y += 1) {
       const drop = 145 - y;
       const xStart = side < 0 ? -10 : 3;
       const xEnd = side < 0 ? -4 : 9;
       for (let x = xStart; x <= xEnd; x += 1) {
-        if (drop >= 5 && Math.abs(x + 0.5) < 5) continue;
-        const isEdge = y === 139 || x === xStart || x === xEnd;
+        if (drop >= 4 && Math.abs(x + 0.5) < 5) continue;
+        const isEdge = y === 140 || x === xStart || x === xEnd;
         w.stamp(x, y, 10, isEdge ? sw.binding : sw.heather, 'fabric', 'chest', 'CHEST', false);
       }
     }
     // Bridge front lappets continuously back into the y=145 shoulder yoke
     const bx = side < 0 ? -10 : 9;
     const bx2 = side < 0 ? -11 : 10;
-    for (let z = 6; z <= 10; z += 1) {
+    for (let z = 3; z <= 10; z += 1) {
       w.stamp(bx, 145, z, sw.binding, 'fabric', 'chest', 'CHEST', false);
       w.stamp(bx2, 145, z, sw.heather, 'fabric', 'chest', 'CHEST', false);
     }
-    for (let xx = 11; xx <= 14; xx += 1) {
-      w.stamp(side < 0 ? -xx - 1 : xx, 145, 5, sw.binding, 'fabric', 'chest', 'CHEST', false);
-    }
   }
 
-  // Embossed bronze medallion throat clasp (center x=-0.5, y=142, z=10..11)
-  for (let y = 139; y <= 145; y += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
+  // Flush embossed bronze medallion throat clasp (center x=-0.5, y=142, z=10)
+  for (let y = 140; y <= 144; y += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
       const dist = Math.hypot(dx, y - 142);
-      if (dist > 3.2) continue;
+      if (dist > 2.35) continue;
       const px = Math.round(dx - 0.5);
-      const isBoss = dist <= 1.25;
-      const isRing = dist > 2.2;
+      const isBoss = dist <= 1.1;
+      const isRing = dist > 1.7;
       w.stamp(
         px,
         y,
         10,
-        isRing ? sw.bronzeDk : sw.bronze,
+        isBoss ? sw.bronzeHi : (isRing ? sw.bronzeDk : sw.bronze),
         'brass',
         'chest',
         'CHEST',
         false,
       );
-      if (dist <= 2.3) {
-        w.stamp(
-          px,
-          y,
-          11,
-          isBoss ? sw.bronzeHi : sw.bronze,
-          'brass',
-          'chest',
-          'CHEST',
-          false,
-        );
-      }
     }
   }
 

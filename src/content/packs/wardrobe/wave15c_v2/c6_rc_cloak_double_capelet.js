@@ -93,13 +93,13 @@ function assembleCapelet(sh) {
 
   const cellVar = (x, y, n = 3) => Math.abs((Math.floor(x / 3) * 19 + Math.floor(y / 3) * 7) % n);
 
-  // High flared scholar stand-up collar (y=147..156, z=-14..-16)
-  for (let y = 147; y <= 156; y += 1) {
-    const lift = (y - 147) / 9;
-    const span = Math.round(11 + lift * 2.5);
-    const zBack = -14 - Math.round(lift * 1.5);
+  // Lowered flared scholar stand-up collar sloped rearward behind neck (y=146..151, z=-15..-17)
+  for (let y = 146; y <= 151; y += 1) {
+    const lift = (y - 146) / 5;
+    const span = Math.round(10 + lift * 2.0);
+    const zBack = -15 - Math.round(lift * 1.5);
     for (let x = -span; x <= span; x += 1) {
-      const topTrim = y === 156;
+      const topTrim = y === 151;
       const sideTrim = Math.abs(x) === span;
       const col = topTrim ? sh.brassHi : (sideTrim ? sh.brassMid : (cellVar(x, y, 2) === 0 ? sh.burgHi : sh.burgMid));
       const mat = (topTrim || sideTrim) ? 'brass' : 'silk';
@@ -108,39 +108,38 @@ function assembleCapelet(sh) {
     }
   }
 
-  // Stepped burgundy shoulder straps connecting collar to front brooches (y=150..151)
+  // Narrow burgundy shoulder straps connecting rear collar to front brooches (y=147..148)
   for (const side of [-1, 1]) {
-    for (let z = -15; z <= 11; z += 1) {
-      const f = (z + 15) / 26;
-      const capX = Math.round(16 - f * 5);
-      for (let ax = 7; ax <= capX; ax += 1) {
-        const outer = ax === capX;
-        putVoxel(side * ax, 150, z, outer ? sh.brassMid : sh.burgMid, outer ? 'brass' : 'silk', 'CHEST', false);
-        if (!outer && z <= 8) {
-          putVoxel(side * ax, 151, z, sh.burgHi, 'silk', 'CHEST', false);
+    for (let z = -15; z <= 10; z += 1) {
+      const axMin = 9;
+      const axMax = z < -10 ? 12 : 11;
+      for (let ax = axMin; ax <= axMax; ax += 1) {
+        const outer = ax === axMax;
+        putVoxel(side * ax, 147, z, outer ? sh.brassMid : sh.burgMid, outer ? 'brass' : 'silk', 'CHEST', false);
+        if (!outer && z <= 6) {
+          putVoxel(side * ax, 148, z, sh.burgHi, 'silk', 'CHEST', false);
         }
       }
     }
   }
 
-  // Front collar lapels, twin brass lion brooches, and sagging brass chain (z=11..13)
-  for (let y = 139; y <= 150; y += 1) {
+  // Slim front collar lapels, flush twin brass brooches, and catenary brass chain (z=10..11)
+  for (let y = 140; y <= 147; y += 1) {
     const hw = y >= 145 ? 11 : 9;
     for (let x = -hw; x <= hw; x += 1) {
-      if (y >= 146 && Math.abs(x) <= 5) continue;
+      if (y >= 144 && Math.abs(x) <= 7) continue;
       if (y <= 141 && Math.abs(x) <= 4) continue;
-      const trim = y === 139 || Math.abs(x) === hw;
-      putVoxel(x, y, 11, trim ? sh.brassMid : sh.burgMid, trim ? 'brass' : 'silk', 'CHEST', false);
+      const trim = y === 140 || Math.abs(x) === hw;
+      putVoxel(x, y, 10, trim ? sh.brassMid : sh.burgMid, trim ? 'brass' : 'silk', 'CHEST', false);
     }
   }
   for (let dx = -6; dx <= 6; dx += 1) {
-    const sag = Math.round((1 - (dx / 6) ** 2) * 2.5);
+    const sag = Math.round((1 - (dx / 6) ** 2) * 2.0);
     const cy = 143 - sag;
-    putVoxel(dx, cy, 12, Math.abs(dx) % 2 === 0 ? sh.brassHi : sh.brassMid, 'brass', 'CHEST', false);
+    putVoxel(dx, cy, 11, Math.abs(dx) % 2 === 0 ? sh.brassHi : sh.brassMid, 'brass', 'CHEST', false);
     if (Math.abs(dx) >= 5) {
-      putVoxel(dx, 144, 12, sh.brassHi, 'brass', 'CHEST', false);
-      putVoxel(dx, 142, 12, sh.brassLow, 'brass', 'CHEST', false);
-      putVoxel(dx, 143, 13, sh.brassHi, 'brass', 'CHEST', false);
+      putVoxel(dx, 144, 11, sh.brassHi, 'brass', 'CHEST', false);
+      putVoxel(dx, 142, 11, sh.brassLow, 'brass', 'CHEST', false);
     }
   }
 

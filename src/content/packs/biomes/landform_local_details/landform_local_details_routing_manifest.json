@@ -2,7 +2,7 @@
   "packId": "landform_local_details",
   "waveId": "BLD-LANDFORM-DETAIL-42",
   "voxelSizeMeters": 0.0625,
-  "assetCount": 41,
+  "assetCount": 42,
   "dryShell": true,
   "assets": [
     {
@@ -373,6 +373,15 @@
       "landformFamily": "hydrothermal",
       "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_banded_geyserite_apron.js",
       "contactSheet": "contact_sheets/lf_det_hydrothermal_banded_geyserite_apron.png"
+    },
+    {
+      "id": "lf_det_hydrothermal_iron_ochre_seep_ledge_dry",
+      "name": "Dry Iron Ochre Seep Ledge",
+      "nameZh": "铁赭色矿质渗岩干台",
+      "subGroup": "hydrothermal",
+      "landformFamily": "hydrothermal",
+      "module": "src/content/packs/biomes/landform_local_details/lf_det_hydrothermal_iron_ochre_seep_ledge_dry.js",
+      "contactSheet": "contact_sheets/lf_det_hydrothermal_iron_ochre_seep_ledge_dry.png"
     }
   ]
 }

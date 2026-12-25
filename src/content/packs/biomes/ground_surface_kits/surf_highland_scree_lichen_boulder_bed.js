@@ -1,5 +1,4 @@
-import { normalizeSurfaceKitGrid } from './lib/surfaceKitNormalize.js';
-import { grid, paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'surf_highland_scree_lichen_boulder_bed';
 
@@ -9,6 +8,8 @@ const D = 80;
 const VOXEL_SIZE = 0.05;
 const PERIOD = 80;
 
+const EMPTY = Object.freeze([]);
+
 export const spec = Object.freeze({
   id: entryId,
   title: 'Highland Layered Slate Scree & Golden-Lichen Rockbed',
@@ -16,8 +17,9 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   dimensionsVoxels: Object.freeze([W, H, D]),
   groundOffsetY: 0,
-  fluidContainers: Object.freeze([]),
-  fluidSources: Object.freeze([]),
+  dryShell: true,
+  fluidContainers: EMPTY,
+  fluidSources: EMPTY,
 });
 
 export const surfaceZoneSpec = Object.freeze({
@@ -67,10 +69,10 @@ function valueNoiseP(x, z, freq, seed) {
 
 function fbmP(x, z, seed) {
   return (
-    valueNoiseP(x, z, 2, seed) * 0.40 +
+    valueNoiseP(x, z, 2, seed) * 0.42 +
     valueNoiseP(x, z, 4, seed + 23) * 0.30 +
     valueNoiseP(x, z, 8, seed + 53) * 0.18 +
-    valueNoiseP(x, z, 16, seed + 89) * 0.12
+    valueNoiseP(x, z, 16, seed + 89) * 0.10
   );
 }
 
@@ -86,8 +88,8 @@ function voronoiP(x, z, cells, seed) {
     for (let dx = -1; dx <= 1; dx++) {
       const gx = cx + dx;
       const gz = cz + dz;
-      const px = gx + 0.12 + hash2P(gx, gz, cells, seed) * 0.76;
-      const pz = gz + 0.12 + hash2P(gx, gz, cells, seed + 37) * 0.76;
+      const px = gx + 0.15 + hash2P(gx, gz, cells, seed) * 0.7;
+      const pz = gz + 0.15 + hash2P(gx, gz, cells, seed + 37) * 0.7;
       const dist = Math.hypot(px - u, pz - v);
       if (dist < bestD) {
         secondD = bestD;
@@ -101,98 +103,81 @@ function voronoiP(x, z, cells, seed) {
   return { dist: bestD, edge: secondD - bestD, id: bestId };
 }
 
+function mixHex(a, b, t) {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+  return (Math.round(ar + (br - ar) * k) << 16)
+    | (Math.round(ag + (bg - ag) * k) << 8)
+    | Math.round(ab + (bb - ab) * k);
+}
+
 function pick(arr, t) {
   const idx = Math.max(0, Math.min(arr.length - 1, Math.floor(t * arr.length)));
   return arr[idx];
 }
 
-const SLATE_DARK = Object.freeze([0x39434d, 0x414c57, 0x485460, 0x353f48, 0x4e5a67, 0x3d4852]);
-const SLATE_MID = Object.freeze([0x576370, 0x606d7a, 0x697684, 0x525e6b, 0x717f8d, 0x64707d, 0x788592]);
-const GRANITE_LIGHT = Object.freeze([0x848d94, 0x90999f, 0x9ca4a8, 0x7d858b, 0xa5acb0, 0x8a9297]);
-const LICHEN_GOLD = Object.freeze([0xb8963e, 0xc9a749, 0xa38231, 0xd4b558, 0x95772e]);
-const LICHEN_SAGE = Object.freeze([0x7a8d6e, 0x899c7b, 0x6d7f63, 0x96a887]);
-const TUSSOCK_DRY = Object.freeze([0x7d7a47, 0x8f884c, 0x6c6a3e, 0x9d9452, 0x5e6239]);
-const GRIT_SHADOW = Object.freeze([0x3f4347, 0x484d52, 0x373a3e, 0x51565b]);
-
-const slateLayerPaint = paint('ashlar', 0x596572, { plane: 'xz', blockW: 8, blockD: 8, mortar: false, variance: 0.09 });
-
-
-export const surfaceKit = Object.freeze({
-  "schemaVersion": 1,
-  "id": "surf_highland_scree_lichen_boulder_bed",
-  "sizeM": [
-    4,
-    4
-  ],
-  "grid": [
-    80,
-    80
-  ],
-  "voxelSizeM": 0.05,
-  "zones": [
-    "natural"
-  ],
-  "grades": [],
-  "orientation": "world_xz",
-  "seamlessMode": "tile_xz",
-  "edgeCodes": [
-    "N2",
-    "N2",
-    "N2",
-    "N2"
-  ],
-  "semanticMaterials": [
-    "foliage",
-    "stone"
-  ],
-  "heightRangeMm": [
-    -100,
-    150
-  ],
-  "supportsWetness": true,
-  "supportsSnow": true,
-  "layerIndex": 2
-});
+// Natural highland slate, granite, lichen, and dry alpine tussock palettes
+const SLATE_DARK = Object.freeze([0x3b444e, 0x424c57, 0x495460, 0x363f48, 0x4f5a66]);
+const SLATE_MID = Object.freeze([0x57626e, 0x606c79, 0x697582, 0x525d69, 0x707d8a]);
+const GRANITE_LIGHT = Object.freeze([0x828a91, 0x8d959b, 0x979fa4, 0x7b838a, 0xa0a7ab]);
+const LICHEN_GOLD = Object.freeze([0xb49440, 0xc4a34b, 0xa18234, 0xcfb059]);
+const LICHEN_SAGE = Object.freeze([0x7a8c6e, 0x889a7b, 0x6e7f63, 0x94a686]);
+const TUSSOCK_DRY = Object.freeze([0x737043, 0x837d4b, 0x63623a, 0x8f8850]);
+const TALUS_GRIT = Object.freeze([0x4c4d4a, 0x565753, 0x424340, 0x5e5f5a]);
+const CREVICE_SOIL = Object.freeze([0x3d3a34, 0x34312c, 0x47433c]);
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
   const topArr = new Int16Array(W * D);
   const kindArr = new Uint8Array(W * D);
-  // 0 = bedrock slate rib, 1 = scree chip, 2 = golden lichen, 3 = sage lichen, 4 = crevice tussock
+  const boulderIdArr = new Float32Array(W * D);
+  const screeEdgeArr = new Float32Array(W * D);
+  const macroArr = new Float32Array(W * D);
+  // 0 = bedrock outcrop / boulder, 1 = fractured scree slope
 
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const idx = z * W + x;
+
+      // Domain-warped periodic coordinates to eliminate straight Voronoi & sine-wave banding
+      const warpX = (fbmP(x, z, 101) - 0.5) * 14.0;
+      const warpZ = (fbmP(x, z, 157) - 0.5) * 14.0;
+      const wx = wrap(x + warpX, PERIOD);
+      const wz = wrap(z + warpZ, PERIOD);
+
       const macro = fbmP(x, z, 201);
-      // Periodic diagonal bedrock rib wave (exact integer cycles over PERIOD=80)
-      const ribWave = Math.sin(((x + z) / PERIOD) * Math.PI * 2 * 2 + macro * 2.2) * 0.5 + 0.5;
-      const ribWave2 = Math.cos(((x - 2 * z) / PERIOD) * Math.PI * 2 * 1 + macro * 1.6) * 0.5 + 0.5;
+      const ridgeNoise = valueNoiseP(wx, wz, 4, 241) * 0.6 + valueNoiseP(wx, wz, 8, 277) * 0.4;
 
-      const screeCell = voronoiP(x, z, 10, 311);
-      const boulderCell = voronoiP(x, z, 5, 409);
+      const boulderCell = voronoiP(wx, wz, 4, 409);
+      const screeCell = voronoiP(wx, wz, 9, 311);
 
-      // Stepped bedrock ribs (y ~ 4..11)
-      let rawH = 4.2 + macro * 3.4 + ribWave * 2.5 + (ribWave2 - 0.5) * 1.2;
-      if (ribWave > 0.62) {
-        // Layered slate ledge step
-        rawH = Math.round(rawH * 0.7) / 0.7 + 0.6;
-      }
+      // Natural undulating highland profile
+      let rawH = 4.2 + macro * 3.8 + (ridgeNoise - 0.5) * 2.6;
 
-      // Angular scree chips cascading on lower slopes
-      let h = Math.round(rawH);
-      const isRib = ribWave > 0.58 || boulderCell.id > 0.68;
-      if (!isRib) {
-        const chipHeight = screeCell.edge < 0.11 ? -1 : (screeCell.id > 0.58 ? 1 : 0);
-        h = Math.max(4, Math.min(9, h + chipHeight));
-        kindArr[idx] = 1;
-      } else {
-        // Stepped bedrock / boulder rib
-        h = Math.max(6, Math.min(11, h + (boulderCell.edge < 0.08 ? -1 : 0)));
+      // Rounded boulder mounds rising organically out of the scree bed
+      const isBoulder = boulderCell.id > 0.58 && boulderCell.dist < 0.46;
+      if (isBoulder) {
+        const dome = Math.max(0, 1 - (boulderCell.dist / 0.46));
+        rawH += dome * dome * 3.4 + (boulderCell.id - 0.58) * 2.2;
         kindArr[idx] = 0;
+      } else {
+        // Gentle layered slate strata steps in scree zones
+        const screeBump = (screeCell.id - 0.5) * 1.1;
+        rawH += screeBump;
+        kindArr[idx] = 1;
       }
 
-      topArr[idx] = Math.max(4, Math.min(11, h));
+      // Soften height slightly along boulder borders so they sit nested in scree
+      if (boulderCell.edge < 0.06) {
+        rawH -= 0.45;
+      }
+
+      topArr[idx] = Math.max(4, Math.min(12, Math.round(rawH)));
+      boulderIdArr[idx] = boulderCell.id;
+      screeEdgeArr[idx] = screeCell.edge;
+      macroArr[idx] = macro;
     }
   }
 
@@ -201,6 +186,9 @@ export function build(id = entryId, ctx = {}) {
       const idx = z * W + x;
       const top = topArr[idx];
       const baseKind = kindArr[idx];
+      const bId = boulderIdArr[idx];
+      const sEdge = screeEdgeArr[idx];
+      const macro = macroArr[idx];
 
       const hL = topArr[z * W + wrap(x - 1, W)];
       const hR = topArr[z * W + wrap(x + 1, W)];
@@ -208,80 +196,87 @@ export function build(id = entryId, ctx = {}) {
       const hD = topArr[wrap(z + 1, D) * W + x];
       const minN = Math.min(hL, hR, hU, hD);
       const maxN = Math.max(hL, hR, hU, hD);
-      const isCrevice = maxN - top >= 2;
+      const slope = maxN - minN;
+      const isHollow = maxN - top >= 2;
 
-      const screeCell = voronoiP(x, z, 10, 311);
-      const boulderCell = voronoiP(x, z, 5, 409);
       const micro = hash2P(x, z, PERIOD, 521);
-      const lichenNoise = valueNoiseP(x, z, 8, 617) * 0.6 + valueNoiseP(x, z, 16, 653) * 0.4;
+      // Clustered crustose lichen colonies (periodic, organic patches instead of noise pixels)
+      const lichenPatch = valueNoiseP(x, z, 4, 617) * 0.55 + valueNoiseP(x, z, 8, 653) * 0.30 + valueNoiseP(x, z, 16, 683) * 0.15;
       const patchTone = valueNoiseP(x, z, 8, 709);
+      const tussockPatch = valueNoiseP(x, z, 8, 919) * 0.65 + valueNoiseP(x, z, 16, 947) * 0.35;
 
-      // Solid filled base y = 0 .. top - 1
+      // Solid grounded fill y = 0 .. top - 1 with organic undulating slate strata
       for (let y = 0; y < top; y++) {
-        if (y <= 2) {
-          g.set(x, y, z, pick(SLATE_DARK, hash2P(x, z + y, PERIOD, 811)), 'bedrock');
+        if (y <= 1) {
+          g.set(x, y, z, pick(SLATE_DARK, hash2P(x, z + y, PERIOD, 811)), 'stone');
         } else {
-          const stratum = (y % 3 === 0) ? 0.15 : 0.55;
-          const base = slateLayerPaint(x, y, z);
-          const tone = ((base & 0xff) / 255) * 0.35 + stratum * 0.35 + patchTone * 0.3;
-          g.set(x, y, z, pick(y === top - 1 && top > minN ? SLATE_DARK : SLATE_MID, tone), 'slate');
+          const stratumWave = Math.sin((y + macro * 2.2) * 1.15) * 0.5 + 0.5;
+          const t = stratumWave * 0.5 + patchTone * 0.35 + hash2P(x, z + y, PERIOD, 829) * 0.15;
+          const sideDark = (y === top - 1 && top > minN) ? SLATE_DARK : SLATE_MID;
+          g.set(x, y, z, pick(sideDark, t), 'stone');
         }
       }
 
-      // Surface voxel classification & painting
-      if (isCrevice && top <= 7 && hash2P(x, z, PERIOD, 919) > 0.72) {
-        // Sparse dry alpine tussock grass in crevices
-        g.set(x, top, z, pick(TUSSOCK_DRY, micro), 'tussock');
-        kindArr[idx] = 4;
-      } else if (baseKind === 0 && top >= 8 && lichenNoise > 0.67) {
-        // Crustose golden-ochre lichen clinging to elevated rock faces
-        g.set(x, top, z, pick(LICHEN_GOLD, (lichenNoise - 0.67) * 3.0 + micro * 0.2), 'lichen');
-        kindArr[idx] = 2;
-      } else if (baseKind === 0 && top >= 7 && lichenNoise < 0.27) {
-        // Pale sage lichen patches
-        g.set(x, top, z, pick(LICHEN_SAGE, micro * 0.6 + patchTone * 0.4), 'lichen');
-        kindArr[idx] = 3;
+      // Surface classification using canonical semantic materials ONLY
+      if ((isHollow || (top <= 5 && slope >= 1)) && tussockPatch > 0.66) {
+        // Clustered dry alpine tussock grass in damp crevices
+        g.set(x, top, z, pick(TUSSOCK_DRY, micro * 0.5 + patchTone * 0.5), 'foliage');
+      } else if (baseKind === 0 && top >= 7 && lichenPatch > 0.64) {
+        // Coherent golden-ochre crustose lichen colonies on elevated rock faces
+        const lt = (lichenPatch - 0.64) * 2.6 + micro * 0.18;
+        g.set(x, top, z, pick(LICHEN_GOLD, lt), 'foliage');
+      } else if (baseKind === 0 && top >= 6 && lichenPatch < 0.30) {
+        // Pale sage crustose lichen patches on cooler shoulders
+        g.set(x, top, z, pick(LICHEN_SAGE, micro * 0.45 + patchTone * 0.55), 'foliage');
       } else if (baseKind === 0) {
-        // Bedrock rib: layered slate & pale granite highlights on crests
-        if (boulderCell.edge < 0.07) {
-          g.set(x, top, z, pick(GRIT_SHADOW, micro), 'gravel');
-        } else if (top >= 9 || (boulderCell.id > 0.62 && patchTone > 0.5)) {
-          g.set(x, top, z, pick(GRANITE_LIGHT, boulderCell.id * 0.5 + micro * 0.25 + patchTone * 0.25), 'granite');
+        // Rounded boulder / slate outcrop with weathered granite crests
+        if (top >= 9 || (bId > 0.72 && patchTone > 0.46)) {
+          const col = mixHex(pick(GRANITE_LIGHT, patchTone * 0.7 + micro * 0.3), 0x6c747c, slope >= 2 ? 0.25 : 0);
+          g.set(x, top, z, col, 'stone');
         } else {
-          g.set(x, top, z, pick(SLATE_MID, boulderCell.id * 0.45 + patchTone * 0.35 + micro * 0.2), 'slate');
+          const col = mixHex(pick(SLATE_MID, bId * 0.5 + patchTone * 0.35 + micro * 0.15), 0x3b444e, slope >= 2 ? 0.2 : 0);
+          g.set(x, top, z, col, 'stone');
         }
       } else {
-        // Angular fractured scree chips
-        if (screeCell.edge < 0.09) {
-          g.set(x, top, z, pick(GRIT_SHADOW, micro), 'gravel');
-        } else if (screeCell.id > 0.74) {
-          g.set(x, top, z, pick(GRANITE_LIGHT, screeCell.id * 0.5 + micro * 0.5), 'scree');
-        } else if (screeCell.id < 0.32) {
-          g.set(x, top, z, pick(SLATE_DARK, screeCell.id * 2.0 + micro * 0.3), 'scree');
+        // Fractured scree slope: mix of talus grit, soil hollows, and slate chips (NO harsh black ditches)
+        if (isHollow && micro > 0.45) {
+          g.set(x, top, z, pick(CREVICE_SOIL, micro), 'soil');
+        } else if (sEdge < 0.08) {
+          g.set(x, top, z, pick(TALUS_GRIT, micro * 0.6 + patchTone * 0.4), 'sand');
+        } else if (macro > 0.6 && micro > 0.55) {
+          g.set(x, top, z, pick(GRANITE_LIGHT, patchTone * 0.6 + micro * 0.4), 'stone');
+        } else if (patchTone < 0.34) {
+          g.set(x, top, z, pick(SLATE_DARK, patchTone * 2.0 + micro * 0.25), 'stone');
         } else {
-          g.set(x, top, z, pick(SLATE_MID, screeCell.id * 0.6 + micro * 0.4), 'scree');
+          g.set(x, top, z, pick(SLATE_MID, patchTone * 0.65 + micro * 0.35), 'stone');
         }
       }
     }
   }
 
-  // Occasional dry tussock flecks right along crevice edges
+  // Grounded low alpine tussock tufts nestled strictly in sheltered crevices
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const idx = z * W + x;
-      if (kindArr[idx] === 1 && topArr[idx] <= 6 && hash2P(x, z, PERIOD, 1021) > 0.965) {
-        strand(g, [[x, topArr[idx], z]], pick(TUSSOCK_DRY, hash2P(x, z, PERIOD, 1049)), 0, 'tussock');
+      const top = topArr[idx];
+      if (kindArr[idx] === 1 && top <= 6 && top + 1 < H) {
+        const tuftNoise = valueNoiseP(x, z, 8, 1021);
+        if (tuftNoise > 0.78 && hash2P(x, z, PERIOD, 1049) > 0.72) {
+          g.set(x, top + 1, z, pick(TUSSOCK_DRY, hash2P(x, z, PERIOD, 1061)), 'foliage');
+        }
       }
     }
   }
 
-  normalizeSurfaceKitGrid(g, surfaceKit);
+  g.pruneFloatingVoxels();
+
   return finish(id, g, ctx, {
     entryId,
     spec,
     surfaceZoneSpec,
-    fluidContainers: Object.freeze([]),
-    fluidSources: Object.freeze([]),
+    dryShell: true,
+    fluidContainers: EMPTY,
+    fluidSources: EMPTY,
   });
 }
 

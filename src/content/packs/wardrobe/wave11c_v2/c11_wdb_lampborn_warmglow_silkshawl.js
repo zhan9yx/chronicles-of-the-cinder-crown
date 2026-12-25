@@ -92,45 +92,44 @@ function buildShawlCloud(hues) {
     pts.set(`${xi},${yi},${zi}`, obj);
   };
 
-  // Rolled silk collar lip framing neck base (outside neck)
-  for (let y = 148; y <= 152; y += 1) {
-    for (let x = -10; x <= 9; x += 1) {
-      for (let z = -14; z <= 5; z += 1) {
+  // Rolled silk collar lip framing rear/sides of neck (lowered and opened forward for head/beard clearance)
+  for (let y = 145; y <= 148; y += 1) {
+    for (let x = -11; x <= 10; x += 1) {
+      for (let z = -15; z <= -3; z += 1) {
         const dx = x + 0.5;
-        const dz = z + 2.5;
-        const ell = (dx / 9.2) ** 2 + (dz / 8.0) ** 2;
-        if (ell < 0.85 || ell > 1.2) continue;
-        if (z > 2 && Math.abs(dx) < 4.5) continue;
-        const trim = y === 152;
+        const dz = z + 5.5;
+        const ell = (dx / 10.2) ** 2 + (dz / 8.8) ** 2;
+        if (ell < 0.80 || ell > 1.18) continue;
+        if (z > -4) continue;
+        const trim = y === 148;
         emit(
           x, y, z,
           mixShade(trim ? hues.brass : hues.cream, x, y, z, 2),
           trim ? 'brass' : 'silk',
-          z >= 0 ? 'CHEST' : 'BACK',
+          'BACK',
           false,
         );
       }
     }
   }
 
-  // Puffed shoulder shawl wrap & front brass sunburst clasp (outside torso/arms)
-  for (let y = 138; y <= 148; y += 1) {
-    for (let x = -22; x <= 21; x += 1) {
+  // Slim shoulder shawl straps & flush front brass sunburst clasp (cleared of upperArm.L/R and forearm.R)
+  for (let y = 138; y <= 146; y += 1) {
+    for (let x = -15; x <= 14; x += 1) {
       const ax = Math.abs(x + 0.5);
-      if (ax > 21.5) continue;
-      for (let z = -15; z <= 12; z += 1) {
-        const topWrap = (y >= 145 && ax >= 14 && ax <= 21 && z >= -12 && z <= 7)
-          || (y >= 148 && ax >= 9 && ax <= 14 && z >= -12 && z <= 7)
-          || (y >= 147 && ax >= 11 && ax <= 14 && z >= -12 && z <= 7);
-        const backSeam = z >= -15 && z <= -12 && ax <= 21 && y >= 139 && y <= 146;
-        const frontBridge = z >= 6 && z <= 10 && ax >= 6 && ax <= 12 && y >= 144 && y <= 147
-          && !(y <= 145 && z <= 8);
-        const frontSun = z >= 10 && z <= 12 && ax <= 9 && y >= 138 && y <= 143;
-        if (!topWrap && !backSeam && !frontBridge && !frontSun) continue;
+      if (ax > 14.5) continue;
+      for (let z = -15; z <= 10; z += 1) {
+        const topWrap = (y >= 145 && y <= 146 && ax >= 8.5 && ax <= 13.5 && z >= -13 && z <= 6);
+        const backSeam = z >= -15 && z <= -12 && ax <= 14.5 && y >= 139 && y <= 145;
+        const frontBridge = z >= 6 && z <= 10 && ax >= 7.5 && ax <= 11.5 && y >= 142 && y <= 145
+          && !(y <= 144 && z <= 9);
+        const claspBar = z === 10 && ax <= 8.5 && y >= 139 && y <= 141;
+        const frontSun = z === 10 && ax <= 4.5 && y >= 138 && y <= 142;
+        if (!topWrap && !backSeam && !frontBridge && !claspBar && !frontSun) continue;
 
-        const isSunburst = z >= 11 && ax <= 3.5 && y >= 138 && y <= 142;
-        const isSunGem = z === 12 && ax <= 1.2 && y === 140;
-        const isBorder = y === 138 || y === 148;
+        const isSunburst = z === 10 && ax <= 3.5 && y >= 138 && y <= 142;
+        const isSunGem = z === 10 && ax <= 1.2 && y === 140;
+        const isBorder = y === 138 || y === 146;
         let mat = 'silk';
         let base = hues.cream;
         if (isSunGem) {
@@ -142,7 +141,7 @@ function buildShawlCloud(hues) {
         } else if (y <= 141 && z < 0) {
           base = hues.apricot;
         }
-        emit(x, y, z, mixShade(base, x, y, z, 3), mat, (frontSun || frontBridge) ? 'CHEST' : 'BACK', false);
+        emit(x, y, z, mixShade(base, x, y, z, 3), mat, (frontSun || frontBridge || claspBar) ? 'CHEST' : 'BACK', false);
       }
     }
   }

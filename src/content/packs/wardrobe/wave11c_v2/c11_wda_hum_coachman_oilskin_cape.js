@@ -138,21 +138,27 @@ function assembleOilskinVoxels(oilHex, trimHex, brassHex) {
   for (let y = 64; y <= 146; y += 1) {
     const f = (146 - y) / 82;
     const halfW = 15.0 + f * 7.2;
-    const zBase = -14.8 - f * 5.2;
+    const zBase = -14.0 - f * 5.2;
     for (let x = -23; x <= 22; x += 1) {
       const dx = x + 0.5;
       const ax = Math.abs(dx);
       if (ax > halfW) continue;
       const arch = Math.cos((dx / halfW) * Math.PI * 0.5) * 1.4;
       const z = Math.min(-14, Math.round(zBase - arch * 0.4));
+      const zInner = Math.min(-14, z + 1);
       const shade = Math.abs(Math.floor((x + 24) / 3) + Math.floor(y / 5)) % 5;
       const isBottomBorder = y <= 67;
       const isSideBorder = ax >= halfW - 1.2;
       const isVentPiping = ax <= 0.8 && y <= 92;
-      if (isBottomBorder || isSideBorder || isVentPiping) {
-        write(x, y, z, trimTones[shade % trimTones.length], 'fabric', 'BACK', true);
-      } else {
-        write(x, y, z, oilTones[shade], 'silk', 'BACK', true);
+      const col = (isBottomBorder || isSideBorder || isVentPiping) ? trimTones[shade % trimTones.length] : oilTones[shade];
+      const mat = (isBottomBorder || isSideBorder || isVentPiping) ? 'fabric' : 'silk';
+      write(x, y, z, col, mat, 'BACK', true);
+      if (zInner !== z) {
+        write(x, y, zInner, col, mat, 'BACK', true);
+      }
+      // Guarantee 6-connected weld at top edge directly into rigid back yoke (z=-14)
+      if (y >= 145) {
+        write(x, y, -14, trimTones[shade % trimTones.length], 'fabric', 'BACK', false);
       }
     }
   }
@@ -166,20 +172,26 @@ function assembleOilskinVoxels(oilHex, trimHex, brassHex) {
     for (let y = rt.bot; y <= rt.top; y += 1) {
       const p = (rt.top - y) / (rt.top - rt.bot);
       const halfW = rt.w0 + p * (rt.w1 - rt.w0);
-      const baseZ = -14.8 - ((146 - y) / 82) * 5.2 + rt.zOff;
+      const baseZ = -14.0 - ((146 - y) / 82) * 5.2 + rt.zOff;
       for (let x = -21; x <= 20; x += 1) {
         const ax = Math.abs(x + 0.5);
         if (ax > halfW) continue;
         const z = Math.min(-14, Math.round(baseZ));
+        const zAnchor = Math.min(-14, Math.round(baseZ - rt.zOff));
+        const isTopJoin = y >= rt.top - 1;
         const b = Math.abs(Math.floor((x + 22) / 3) + Math.floor(y / 3)) % 5;
         const isTrim = y <= rt.bot + 1 || ax >= halfW - 1.2;
         const isRivet = y === rt.bot + 2 && (Math.abs(x) === 5 || Math.abs(x) === 11);
-        if (isRivet) {
-          write(x, y, z, brassTones[b % brassTones.length], 'brass', 'BACK', true);
-        } else if (isTrim) {
-          write(x, y, z, trimTones[b % trimTones.length], 'fabric', 'BACK', true);
-        } else {
-          write(x, y, z, oilTones[b], 'silk', 'BACK', true);
+        const zStart = isTopJoin ? Math.min(z, zAnchor) : z;
+        const zEnd = isTopJoin ? Math.max(z, zAnchor) : Math.min(-14, z + 1);
+        for (let zz = zStart; zz <= zEnd; zz += 1) {
+          if (isRivet && zz === z) {
+            write(x, y, zz, brassTones[b % brassTones.length], 'brass', 'BACK', true);
+          } else if (isTrim) {
+            write(x, y, zz, trimTones[b % trimTones.length], 'fabric', 'BACK', true);
+          } else {
+            write(x, y, zz, oilTones[b], 'silk', 'BACK', true);
+          }
         }
       }
     }
@@ -216,6 +228,7 @@ function buildGrid(voxels, matList, lodLevel) {
       mMap.get(v.material) || 1,
     );
   }
+  g.pruneFloatingVoxels();
   return g;
 }
 

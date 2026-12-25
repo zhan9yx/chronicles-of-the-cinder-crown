@@ -119,23 +119,19 @@ function buildHussarVoxels(pal) {
     gridMap.set(`${rx},${ry},${rz}`, obj);
   };
 
-  // Upright tailored mandarin military collar (y=149..156)
-  for (let y = 149; y <= 156; y += 1) {
-    for (let deg = 135; deg <= 405; deg += 6) {
-      const ang = (deg * Math.PI) / 180;
-      const dx = Math.cos(ang) * 10.6;
-      const dz = Math.sin(ang) * 6.4 - 3.6;
-      if (dz > 1.8 && Math.abs(dx) < 6.0) continue;
-      const isBraid = y === 156 || y === 155 || deg <= 145 || deg >= 395;
+  // Low tailored rear mandarin collar (y=143..147, |x|<=9, z=-16..-14) clearing head/beard
+  for (let y = 143; y <= 147; y += 1) {
+    for (let x = -9; x <= 8; x += 1) {
+      const isBraid = y === 147 || Math.abs(x + 0.5) >= 7.8;
       plot(
-        dx, y, dz,
-        isBraid ? pal.brassArr[y === 156 ? 3 : 2] : pal.navyArr[y <= 151 ? 1 : 3],
+        x, y, -15,
+        isBraid ? pal.brassArr[y === 147 ? 3 : 2] : pal.navyArr[y <= 144 ? 1 : 3],
         isBraid ? 'brass' : 'fabric',
         'BACK',
         false
       );
       plot(
-        dx, y, dz - 1,
+        x, y, -14,
         isBraid ? pal.brassArr[1] : pal.scarletArr[2],
         isBraid ? 'brass' : 'silk',
         'BACK',
@@ -144,69 +140,54 @@ function buildHussarVoxels(pal) {
     }
   }
 
-  // Crisp angled cavalry shoulder yoke bridging back mantle to twin front lion-head clasps
-  for (let x = -18; x <= 17; x += 1) {
+  // Compact angled rear cavalry shoulder yoke (y=140..144, |x|<=13, z=-16..-14)
+  for (let x = -13; x <= 12; x += 1) {
     const ax = Math.abs(x + 0.5);
-    const zBackLimit = ax <= 13 ? -9 : -6;
-    for (let z = -15; z <= zBackLimit; z += 1) {
+    for (let z = -16; z <= -14; z += 1) {
       const isTrim = yCheck(ax, z);
-      const yMin = z <= -10 ? 145 : 147;
-      for (let y = yMin; y <= 148; y += 1) {
-        const useGold = (y === 148 && (ax >= 14 || z === zBackLimit)) || isTrim;
+      for (let y = 140; y <= 144; y += 1) {
+        const useGold = (y === 144 && ax >= 10) || isTrim;
         plot(
           x, y, z,
-          useGold ? pal.brassArr[y === 148 ? 3 : 2] : pal.navyArr[ax < 6 ? 4 : 3],
+          useGold ? pal.brassArr[y === 144 ? 3 : 2] : pal.navyArr[ax < 6 ? 4 : 3],
           useGold ? 'brass' : 'fabric',
           'BACK',
           false
         );
       }
     }
-    // Tailored over-shoulder straps (stay y>=146 until z>=10 to avoid chest/arm clipping)
-    if (ax >= 12 && ax <= 16.5) {
-      for (let z = -6; z <= 11; z += 1) {
-        const isStripe = Math.abs(ax - 14) <= 0.6;
-        plot(x, 146, z, isStripe ? pal.brassArr[3] : pal.navyArr[0], isStripe ? 'brass' : 'fabric', 'CHEST', false);
-        plot(x, 147, z, isStripe ? pal.brassArr[2] : pal.navyArr[5], isStripe ? 'brass' : 'fabric', 'CHEST', false);
+  }
+
+  // Twin gilded lion-head medallions on rear upper yoke (z=-17)
+  for (const cx of [-8, 7]) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let dy = -2; dy <= 2; dy += 1) {
+        const y = 142 + dy;
+        const r = Math.hypot(dx, dy);
+        if (r > 2.2) continue;
+        const bShade = r < 1.0 ? 3 : (r < 1.7 ? 2 : 0);
+        plot(cx + dx, y, -17, pal.brassArr[bShade], 'brass', 'BACK', false);
       }
     }
   }
 
-  // Twin gilded lion-head shoulder clasp medallions (front +Z)
-  for (const cx of [-13, 12]) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      for (let dy = -2; dy <= 3; dy += 1) {
-        const y = 145 + dy;
-        const r = Math.hypot(dx / 2.8, (dy - 0.3) / 2.4);
-        if (r > 1.0) continue;
-        const z = 11;
-        const bShade = r < 0.45 ? 3 : (r < 0.78 ? 2 : 0);
-        plot(cx + dx, y, z, pal.brassArr[bShade], 'brass', 'CHEST', false);
-        if (r < 0.75) {
-          plot(cx + dx, y, z + 1, pal.brassArr[r < 0.4 ? 3 : 2], 'brass', 'CHEST', false);
-        }
-      }
-    }
+  // Double-looped braided brass aiguillette swag across rear yoke with central drop tassel (z=-17)
+  for (let x = -7; x <= 6; x += 1) {
+    const u = (x + 0.5) / 7;
+    const yLoop1 = Math.round(139 + u * u * 3.0);
+    const yLoop2 = Math.round(137 + u * u * 4.5);
+    plot(x, yLoop1, -17, pal.brassArr[Math.abs(x) % 2 === 0 ? 3 : 1], 'brass', 'BACK', false);
+    plot(x, yLoop2, -17, pal.brassArr[Math.abs(x) % 2 === 0 ? 2 : 0], 'brass', 'BACK', false);
   }
+  plot(0, 136, -17, pal.brassArr[3], 'brass', 'BACK', false);
+  plot(-1, 135, -17, pal.brassArr[2], 'brass', 'BACK', false);
+  plot(0, 135, -17, pal.brassArr[3], 'brass', 'BACK', false);
 
-  // Double-looped braided brass aiguillette chest chain with central drop tassel
-  for (let x = -11; x <= 10; x += 1) {
-    const u = (x + 0.5) / 11;
-    const zChain = Math.round(12 - u * u * 0.8);
-    const yLoop1 = Math.round(138 + u * u * 6.5);
-    const yLoop2 = Math.round(135 + u * u * 9.5);
-    plot(x, yLoop1, zChain, pal.brassArr[Math.abs(x) % 2 === 0 ? 3 : 1], 'brass', 'CHEST', false);
-    plot(x, yLoop2, zChain, pal.brassArr[Math.abs(x) % 2 === 0 ? 2 : 0], 'brass', 'CHEST', false);
-  }
-  plot(0, 134, 12, pal.brassArr[3], 'brass', 'CHEST', false);
-  plot(-1, 133, 12, pal.brassArr[2], 'brass', 'CHEST', false);
-  plot(0, 133, 12, pal.brassArr[3], 'brass', 'CHEST', false);
-
-  // Mid-length hussar cavalry rear cape with twin-point arched cavalier hem (y=76..145, cloth: true, z<=-14)
-  for (let y = 76; y <= 145; y += 1) {
-    const f = (145 - y) / 69;
-    const halfW = 18.0 + f * 9.5;
-    const zRear = -14.2 - f * 4.5;
+  // Mid-length hussar cavalry rear cape with twin-point arched cavalier hem (y=76..143, cloth: true, z<=-15)
+  for (let y = 76; y <= 143; y += 1) {
+    const f = (143 - y) / 67;
+    const halfW = 13.0 + f * 14.0;
+    const zRear = -15.5 - f * 4.5;
 
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       const nx = x / halfW; // -1..1
@@ -217,12 +198,12 @@ function buildHussarVoxels(pal) {
       // Subtle crisp dorsal pleat and slight swept wind curve
       const dart = Math.cos(nx * Math.PI * 3.0) * (0.4 + f * 1.1);
       const windArch = (nx * nx) * (1.0 + f * 1.6);
-      const zOut = Math.min(-14, Math.round(zRear + windArch + dart - 1));
-      const zIn = Math.min(-14, zOut + 1);
+      const zOut = Math.min(-15, Math.round(zRear + windArch + dart - 1));
+      const zIn = Math.min(-15, zOut + 1);
 
       const isOuterPiping = Math.abs(Math.abs(x) - halfW) <= 1.6 || y <= hemFloor + 2.0;
       const isDoubleStripe = y >= hemFloor + 4.5 && y <= hemFloor + 6.0;
-      const isBackDart = Math.abs(x) <= 1 && y >= 102 && y <= 142;
+      const isBackDart = Math.abs(x) <= 1 && y >= 102 && y <= 140;
       const isGold = isOuterPiping || isDoubleStripe || isBackDart;
 
       const checker = (Math.abs(Math.floor(x / 2)) + Math.abs(Math.floor(y / 3))) % 3;
@@ -276,6 +257,7 @@ function buildLodGrid(voxels, lodLevel) {
       idxMap.get(v.material) || 1
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

@@ -20,7 +20,7 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'hero_body_stout_114';
 export const PACK_ID = 'pack_fauna_hero_avatar_exemplars';
@@ -43,10 +43,10 @@ export const eyeSockets = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.09, 0.072]),
-      max: Object.freeze([-0.018, 0.144, 0.108]),
+      min: Object.freeze([-0.072, 0.09, 0.09]),
+      max: Object.freeze([-0.018, 0.144, 0.126]),
     }),
-    center: Object.freeze([-0.036, 0.126, 0.09]),
+    center: Object.freeze([-0.045, 0.117, 0.108]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
@@ -58,10 +58,10 @@ export const eyeSockets = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.09, 0.072]),
-      max: Object.freeze([0.09, 0.144, 0.108]),
+      min: Object.freeze([0.018, 0.09, 0.09]),
+      max: Object.freeze([0.072, 0.144, 0.126]),
     }),
-    center: Object.freeze([0.054, 0.126, 0.09]),
+    center: Object.freeze([0.045, 0.117, 0.108]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
@@ -601,140 +601,148 @@ export function buildWearableParts(ctx = {}) {
   const vs = Number(ctx.voxelSizeMeters ?? VOXEL_SIZE);
   const parts = {};
 
-  // 1. CHEST: Heavy forged Vanguard breastplate + backplate cuirass (+2 voxel clearance)
+  // 1. CHEST: Heavy forged Vanguard barrel breastplate + broad backplate cuirass (+2 voxel clearance)
   // Neckline stops at y = 89 so NECK and HEAD remain 100% uncovered.
   parts.chest = meshWearableBone(
     'chest',
     [0, 75, 0],
-    [-14, 73, -10],
-    [14, 92, 10],
+    [-17, 73, -16],
+    [17, 94, 18],
     (b) => {
       b.shellTube(
         75,
         89,
         () => 0,
-        (u) => 0.3 * Math.sin(u * Math.PI),
-        (u) => 9.3 + 1.3 * Math.sin(u * Math.PI * 0.85),
-        (u) => 6.0 + 1.0 * Math.sin(u * Math.PI * 0.85),
-        (u) => 11.4 + 1.3 * Math.sin(u * Math.PI * 0.85),
-        (u) => 8.1 + 1.0 * Math.sin(u * Math.PI * 0.85),
+        (u) => 0.45 * Math.sin(u * Math.PI),
+        (u) => 10.6 + 1.4 * Math.sin(u * Math.PI * 0.85),
+        (u) => 10.6 + 1.7 * Math.sin(u * Math.PI * 0.85),
+        (u) => 12.6 + 1.5 * Math.sin(u * Math.PI * 0.85),
+        (u) => 12.9 + 1.8 * Math.sin(u * Math.PI * 0.85),
         (x, y, z, u) => {
           if (y === 89 || y === 75) return paintBrass(x, y, z);
-          if (Math.abs(x) <= 1 && z > 5 && y >= 78 && y <= 87) return PAL.steelBright;
-          if ((y === 81 || y === 85) && (Math.abs(x) === 7 || Math.abs(x) === 4) && z > 4) return PAL.brassRivet;
-          if (z < -5 && Math.abs(x) <= 2 && y >= 77 && y <= 88) return paintDarkSteel(x, y, z);
+          if (Math.abs(x) <= 1 && z > 10 && y >= 78 && y <= 87) return PAL.steelBright;
+          if ((y === 81 || y === 85) && (Math.abs(x) === 7 || Math.abs(x) === 4) && z > 9) return PAL.brassRivet;
+          if (z < -10 && Math.abs(x) <= 2 && y >= 77 && y <= 88) return paintDarkSteel(x, y, z);
           return u > 0.72 ? paintSteel(x, y, z) : paintDarkSteel(x, y, z);
         }
       );
-      // Heavy beveled chest ridge, upper armor yoke & shoulder strap buckles (sealing shoulders around bare neck)
-      b.box(-2, 78, 8, 2, 86, 9, paintSteel);
-      b.box(-1, 80, 9, 1, 84, 9, paintBrass);
+      // Heavy beveled chest keel, rounded pectoral dome & sculpted backplate spine ridge
+      b.lobe(0, 82.0, 12.2, 4.4, 4.8, 2.8, paintSteel);
+      b.box(-1, 80, 13, 1, 85, 14, paintBrass);
+      b.lobe(0, 82.5, -11.4, 5.2, 5.4, 2.6, paintDarkSteel);
+      b.box(-1, 78, -13, 1, 87, -12, paintSteel);
+      // Organic sloped trapezius shoulder yoke straps rounding into neck collar
       for (const s of [-1, 1]) {
-        b.box(s * 4, 88, -5, s * 11, 90, 5, paintSteel);
-        b.box(s * 6, 89, -4, s * 9, 91, 4, paintLeather);
-        b.set(s * 7, 89, 5, PAL.brassRivet);
+        b.lobe(s * 8.4, 88.2, 0, 4.2, 2.4, 7.6, paintSteel);
+        b.lobe(s * 7.6, 89.6, 0, 2.4, 1.6, 6.2, paintLeather);
+        b.set(s * 7, 89, 7, PAL.brassRivet);
       }
     },
     step,
     vs
   );
 
-  // 2. SPINE: Articulated lumbar steel fauld lamellae + boiled-leather kidney belt (+2 clearance)
+  // 2. SPINE: Articulated rounded-belly lumbar steel fauld lamellae + boiled-leather kidney belt (+2 clearance)
   parts.spine = meshWearableBone(
     'spine',
     [0, 65, 0],
-    [-13, 62, -10],
-    [13, 76, 10],
+    [-16, 62, -16],
+    [16, 76, 17],
     (b) => {
       b.shellTube(
         64,
         75,
         () => 0,
-        () => 0,
-        (u) => 8.5 + 0.8 * u,
-        (u) => 5.7 + 0.4 * u,
-        (u) => 10.6 + 0.8 * u,
-        (u) => 7.8 + 0.4 * u,
+        (u) => 0.65 * Math.sin(u * Math.PI * 0.9),
+        (u) => 9.8 + 0.8 * u,
+        (u) => 10.0 + 0.8 * Math.sin(u * Math.PI * 0.85),
+        (u) => 12.0 + 0.8 * u,
+        (u) => 12.3 + 0.9 * Math.sin(u * Math.PI * 0.85),
         (x, y, z) => {
           if (y === 68 || y === 72) return paintDarkSteel(x, y, z);
           if (y === 65 || y === 66) return paintLeather(x, y, z);
-          if (y === 66 && Math.abs(x) % 4 === 0 && z > 5) return PAL.brassRivet;
+          if (y === 66 && Math.abs(x) % 4 === 0 && z > 8) return PAL.brassRivet;
           return paintSteel(x, y, z);
         }
       );
+      // Forward rounded belly armor swell & back kidney guard contour
+      b.lobe(0, 69.5, 11.4, 6.0, 4.6, 2.8, paintSteel);
+      b.lobe(0, 69.0, -10.8, 5.8, 4.2, 2.2, paintDarkSteel);
     },
     step,
     vs
   );
 
-  // 3. PELVIS: Heavy war-belt, brass front buckle, iron-rimmed hip tassets & war-pants waistband (+2 clearance)
+  // 3. PELVIS: Heavy war-belt, brass front buckle, rounded hip tassets & deeper war-pants seat (+2 clearance)
   parts.pelvis = meshWearableBone(
     'pelvis',
     [0, 57, 0],
-    [-14, 50, -10],
-    [14, 65, 10],
+    [-16, 50, -16],
+    [16, 65, 16],
     (b) => {
       b.shellTube(
         53,
         64,
         () => 0,
-        () => 0,
-        (u) => 9.0 + 0.4 * Math.sin(u * Math.PI),
-        (u) => 6.0 + 0.3 * Math.sin(u * Math.PI),
-        (u) => 11.2 + 0.4 * Math.sin(u * Math.PI),
-        (u) => 8.2 + 0.3 * Math.sin(u * Math.PI),
+        (u) => -0.6 + 0.6 * u,
+        (u) => 9.8 + 0.5 * Math.sin(u * Math.PI),
+        (u) => 9.5 + 0.7 * Math.sin(u * Math.PI),
+        (u) => 11.9 + 0.6 * Math.sin(u * Math.PI),
+        (u) => 11.8 + 0.8 * Math.sin(u * Math.PI),
         (x, y, z) => {
           if (y >= 61) return paintLeather(x, y, z);
           if (y === 53) return paintBrass(x, y, z);
-          if (Math.abs(x) >= 8 && y <= 60) return paintSteel(x, y, z);
+          if (Math.abs(x) >= 9 && y <= 60) return paintSteel(x, y, z);
           return paintWarCloth(x, y, z);
         }
       );
-      // Heavy forged war-belt buckle at center front
-      b.box(-2, 60, 8, 2, 64, 9, paintBrass);
-      b.box(-1, 61, 9, 1, 63, 9, PAL.steelDark);
-      // Side tasset plates overhanging upper hips
+      // Heavy forged war-belt buckle sitting flush on rounded front belly/waist
+      b.box(-2, 60, 11, 2, 64, 13, paintBrass);
+      b.box(-1, 61, 13, 1, 63, 13, PAL.steelDark);
+      // Contoured rounded hip tasset plates overhanging upper hips
       for (const s of [-1, 1]) {
-        b.box(s * 10, 51, -4, s * 12, 60, 4, paintSteel);
-        b.box(s * 11, 51, -3, s * 12, 52, 3, paintBrass);
+        b.lobe(s * 11.8, 56.0, 0, 2.0, 5.2, 6.2, paintSteel);
+        b.box(s * 12, 51, -4, s * 13, 52, 4, paintBrass);
       }
     },
     step,
     vs
   );
 
-  // 4-7. ARMS: Heavy Pauldrons / Rerebraces (`upper_arm_L/R`) and Steel Vambraces (`forearm_L/R`)
+  // 4-7. ARMS: Rounded Heavy Pauldrons (`upper_arm_L/R`) and Steel Vambraces (`forearm_L/R`)
+  // Positioned outward for crisp daylight separation from the torso flanks.
   // Vambrace ends at y = 60 so wrist & HAND_L/R (y = 51..58) remain 100% uncovered!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const armX = s * 12;
-    const elX = s * 13;
+    const armX = s * 15;
+    const elX = s * 16;
 
     parts[`upper_arm_${side}`] = meshWearableBone(
       `upper_arm_${side}`,
       [armX, 87, 0],
-      [s < 0 ? -19 : 6, 71, -7],
-      [s < 0 ? -6 : 19, 92, 7],
+      [s < 0 ? -23 : 8, 71, -9],
+      [s < 0 ? -8 : 23, 94, 9],
       (b) => {
         b.shellTube(
           74,
-          89,
+          88,
           (u) => elX + (armX - elX) * u,
           () => 0,
-          (u) => 3.0 + 0.6 * u,
-          (u) => 3.0 + 0.6 * u,
-          (u) => 5.1 + 0.7 * u,
-          (u) => 5.1 + 0.7 * u,
+          (u) => 3.2 + 0.6 * u,
+          (u) => 3.4 + 0.7 * u,
+          (u) => 5.3 + 0.7 * u,
+          (u) => 5.6 + 0.8 * u,
           (x, y, z) => {
-            if (y >= 87 || y === 74) return paintBrass(x, y, z);
-            if (y === 80 || y === 84) return paintDarkSteel(x, y, z);
-            if (y === 82 && Math.abs(x - armX) >= 3) return PAL.brassRivet;
+            if (y >= 86 || y === 74) return paintBrass(x, y, z);
+            if (y === 80 || y === 83) return paintDarkSteel(x, y, z);
+            if (y === 81 && Math.abs(x - armX) >= 3) return PAL.brassRivet;
             return paintSteel(x, y, z);
           }
         );
-        // Outer shoulder pauldron ridge cap
-        b.lobe(armX + s * 1.4, 88.2, 0, 4.4, 3.2, 4.8, paintSteel);
-        b.lobe(armX + s * 1.8, 89.2, 0, 2.2, 1.4, 4.6, paintBrass);
+        // Smooth domed rounded shoulder pauldron cap curving organically over the deltoid
+        b.lobe(armX + s * 0.4, 87.2, 0, 5.2, 4.0, 5.8, paintSteel);
+        b.lobe(armX + s * 0.8, 88.8, 0, 3.8, 2.0, 5.0, paintDarkSteel);
+        b.lobe(armX + s * 0.2, 89.4, 0, 2.0, 1.4, 4.8, paintBrass);
       },
       step,
       vs
@@ -743,18 +751,18 @@ export function buildWearableParts(ctx = {}) {
     parts[`forearm_${side}`] = meshWearableBone(
       `forearm_${side}`,
       [elX, 72, 0],
-      [s < 0 ? -19 : 7, 59, -6],
-      [s < 0 ? -7 : 19, 74, 7],
+      [s < 0 ? -23 : 9, 59, -8],
+      [s < 0 ? -9 : 23, 74, 8],
       (b) => {
         b.shellTube(
           60,
           72,
           () => elX,
           (u) => 0.8 * (1 - u),
-          (u) => 2.5 + 0.5 * u,
-          (u) => 2.5 + 0.5 * u,
-          (u) => 4.5 + 0.6 * u,
-          (u) => 4.5 + 0.6 * u,
+          (u) => 2.7 + 0.5 * u,
+          (u) => 3.0 + 0.6 * u,
+          (u) => 4.7 + 0.6 * u,
+          (u) => 5.1 + 0.7 * u,
           (x, y, z) => {
             if (y === 60 || y === 72) return paintBrass(x, y, z);
             if (y === 64 || y === 68) return paintLeather(x, y, z);
@@ -768,38 +776,37 @@ export function buildWearableParts(ctx = {}) {
     );
   }
 
-  // 8-11. LEGS: Heavy War-Pants Cuisses (`thigh_L/R`) and Fluted Steel Greaves (`shin_L/R`)
+  // 8-11. LEGS: Deeper Heavy War-Pants Cuisses (`thigh_L/R`) and Calf-Curved Steel Greaves (`shin_L/R`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const hipX = s * 6;
+    const hipX = s * 6.5;
 
     parts[`thigh_${side}`] = meshWearableBone(
       `thigh_${side}`,
       [hipX, 56, 0],
-      [s < 0 ? -13 : -1, 29, -8],
-      [s < 0 ? 1 : 13, 58, 8],
+      [s < 0 ? -15 : -1, 29, -11],
+      [s < 0 ? 1 : 15, 58, 12],
       (b) => {
         b.shellTube(
           31,
           55,
           () => hipX,
-          (u) => 0.2 * Math.sin(u * Math.PI),
-          (u) => 3.5 + 1.0 * u,
-          (u) => 3.6 + 1.0 * u,
-          (u) => 5.6 + 1.1 * u,
-          (u) => 5.7 + 1.1 * u,
+          (u) => 0.4 * Math.sin(u * Math.PI),
+          (u) => 3.7 + 1.0 * u,
+          (u) => 4.7 + 1.2 * u,
+          (u) => 5.9 + 1.1 * u,
+          (u) => 7.0 + 1.3 * u,
           (x, y, z) => {
-            // Front thigh cuisse armor plate + heavy quilted war-pants rear/sides
             if (y <= 34) return paintSteel(x, y, z);
-            if (z >= 3 && y >= 35 && y <= 50) return paintSteel(x, y, z);
+            if (z >= 4 && y >= 35 && y <= 50) return paintSteel(x, y, z);
             if ((y === 41 || y === 48) && Math.abs(x - hipX) >= 4) return paintLeather(x, y, z);
-            if (y === 34 && z >= 4) return paintBrass(x, y, z);
+            if (y === 34 && z >= 5) return paintBrass(x, y, z);
             return paintWarCloth(x, y, z);
           }
         );
         // Sculpted bronze-trimmed knee-cop (poleyn) guarding knee joint
-        b.lobe(hipX, 31.5, 4.6, 3.4, 2.4, 2.0, paintSteel);
-        b.box(hipX - 2, 31, 6, hipX + 2, 32, 6, paintBrass);
+        b.lobe(hipX, 31.5, 6.2, 3.6, 2.7, 2.6, paintSteel);
+        b.box(hipX - 2, 31, 8, hipX + 2, 32, 8, paintBrass);
       },
       step,
       vs
@@ -808,22 +815,22 @@ export function buildWearableParts(ctx = {}) {
     parts[`shin_${side}`] = meshWearableBone(
       `shin_${side}`,
       [hipX, 30, 0],
-      [s < 0 ? -12 : 0, 6, -7],
-      [s < 0 ? 0 : 12, 31, 8],
+      [s < 0 ? -14 : -1, 6, -10],
+      [s < 0 ? 1 : 14, 31, 10],
       (b) => {
         b.shellTube(
           8,
           29,
           () => hipX,
-          (u) => -0.3 * Math.sin(u * Math.PI),
-          (u) => 2.6 + 0.9 * u,
-          (u) => 2.7 + 0.9 * u,
-          (u) => 4.7 + 0.9 * u,
-          (u) => 4.8 + 0.9 * u,
+          (u) => -1.1 * Math.sin(u * Math.PI),
+          (u) => 2.9 + 1.0 * Math.sin(u * Math.PI * 0.78),
+          (u) => 3.5 + 1.3 * Math.sin(u * Math.PI * 0.78),
+          (u) => 5.0 + 1.0 * Math.sin(u * Math.PI * 0.78),
+          (u) => 5.8 + 1.4 * Math.sin(u * Math.PI * 0.78),
           (x, y, z) => {
             if (y === 8 || y === 29) return paintBrass(x, y, z);
             if (y === 14 || y === 22) return paintLeather(x, y, z);
-            if (Math.abs(x - hipX) <= 1 && z > 3) return PAL.steelBright;
+            if (Math.abs(x - hipX) <= 1 && z > 4) return PAL.steelBright;
             return z >= -1 ? paintSteel(x, y, z) : paintDarkSteel(x, y, z);
           }
         );
@@ -930,17 +937,17 @@ function solveStoutHeroPose(node, t, clip) {
     if (isWalk || isRun) {
       const amp = isRun ? 0.58 : 0.30;
       r.x = amp * Math.sin(t * freq + phase);
-      r.z = s * 0.12;
+      r.z = s * 0.16;
     } else if (isAttack) {
       const sw = Math.sin(t * 5.8);
       r.x = s > 0 ? -1.02 - 0.58 * sw : -0.42 + 0.16 * sw;
-      r.z = s * 0.24;
+      r.z = s * 0.26;
     } else if (isSleep) {
       r.x = -0.06;
-      r.z = s * 0.14;
+      r.z = s * 0.18;
     } else {
       r.x = 0.025 * Math.sin(t * 1.6 + s);
-      r.z = s * (0.10 + 0.015 * breath);
+      r.z = s * (0.14 + 0.015 * breath);
     }
     return;
   }
@@ -974,97 +981,124 @@ export function buildVisual(ctx = {}) {
 
   const part = createBodyPartBuilder(rigHandle);
 
-  // 1. PELVIS ([0, 57, 0]) - Broad stout iliac basin & fitted dark under-shorts
-  part('pelvis', 'root', [0, 57, 0], [-11, 51, -8], [11, 66, 8], (b) => {
+  // 1. PELVIS ([0, 57, 0]) - Broad stout iliac basin, fuller seat/glutes & fitted dark under-shorts
+  part('pelvis', 'root', [0, 57, 0], [-13, 50, -13], [13, 66, 13], (b) => {
     b.spine(
       [
-        [0, 53, 0, 7.6, 3.4, 5.0],
-        [0, 57, 0, 8.8, 3.8, 5.8],
-        [0, 63, 0, 8.2, 3.6, 5.5],
+        [0, 53, -0.8, 8.6, 3.8, 8.2],
+        [0, 57, -1.0, 9.8, 4.4, 9.4],
+        [0, 63, -0.2, 9.5, 4.0, 9.2],
       ],
       PAL.underShorts
     );
     for (const s of [-1, 1]) {
-      b.lobe(s * 6, 55, 0, 3.8, 3.8, 3.8, PAL.underShorts);
+      b.lobe(s * 6.5, 55, 0, 4.5, 4.3, 5.8, PAL.underShorts);
+      b.lobe(s * 5.0, 55.5, -4.0, 4.6, 4.4, 5.0, PAL.underShorts);
     }
   }, PAL.underShorts, 1);
 
-  // 2. SPINE ([0, 65, 0]) - Thick stout lumbar core in rugged under-tunic
-  part('spine', 'pelvis', [0, 65, 0], [-10, 63, -7], [10, 77, 7], (b) => {
+  // 2. SPINE ([0, 65, 0]) - Deep stout lumbar core & rounded belly in rugged under-tunic
+  part('spine', 'pelvis', [0, 65, 0], [-13, 62, -13], [13, 77, 15], (b) => {
     b.spine(
       [
-        [0, 64, 0, 8.1, 3.2, 5.4],
-        [0, 69, 0, 8.2, 3.4, 5.5],
-        [0, 75, 0, 8.9, 3.6, 5.8],
+        [0, 64, -0.1, 9.4, 3.8, 9.2],
+        [0, 69, 0.8, 10.2, 4.4, 10.6],
+        [0, 75, 0.3, 10.4, 4.2, 10.4],
       ],
       shadeTunic
     );
+    b.lobe(0, 69.5, 3.2, 8.4, 5.0, 7.6, shadeTunic);
   }, PAL.tunicBase, 1);
 
-  // 3. CHEST ([0, 75, 0]) - Broad barrel ribcage, heavy pectorals & trapezius sloping into neck
-  part('chest', 'spine', [0, 75, 0], [-12, 73, -8], [12, 92, 8], (b) => {
+  // 3. CHEST ([0, 75, 0]) - Broad barrel ribcage, heavy pectorals, broad upper back & trapezius slope
+  part('chest', 'spine', [0, 75, 0], [-15, 73, -15], [15, 93, 16], (b) => {
     b.spine(
       [
-        [0, 75, 0, 8.9, 3.4, 5.8],
-        [0, 81, 0.5, 9.8, 4.0, 6.4],
-        [0, 87, 0.3, 10.2, 3.0, 6.0],
-        [0, 89, 0, 6.2, 1.4, 4.2],
+        [0, 75, 0.2, 10.3, 4.0, 10.3],
+        [0, 81, 0.6, 11.4, 4.8, 11.4],
+        [0, 86.5, 0.0, 11.2, 3.6, 10.0],
+        [0, 89.5, -0.1, 7.6, 2.2, 7.2],
       ],
       shadeTunic
     );
-    // Broad sculpted pectoral contour & inner neck-base skin strictly inside armor gorget
-    b.lobe(0, 83, 3.4, 7.2, 3.2, 3.0, shadeTunic);
-    b.lobe(0, 89.2, 0.2, 3.4, 1.2, 3.0, shadeSkin, 'skin_living');
+    // Broad sculpted pectoral shelf & rounded upper back/scapula fullness
+    b.lobe(0, 82.2, 5.6, 8.8, 4.0, 5.4, shadeTunic);
+    b.lobe(0, 82.5, -5.0, 8.8, 4.6, 5.2, shadeTunic);
+    // Inner neck-base skin collar strictly inside armor gorget
+    b.lobe(0, 89.4, 0.2, 5.0, 2.0, 4.8, shadeSkin, 'skin_living');
+    // Organic trapezius slope blending neck base into rounded shoulders
     for (const s of [-1, 1]) {
-      b.lobe(s * 9, 87.5, 0, 3.2, 2.2, 3.2, shadeTunic);
+      b.spine(
+        [
+          [s * 3.8, 91.0, -0.2, 2.8, 2.0, 3.2],
+          [s * 7.8, 88.8, -0.2, 3.6, 2.4, 4.0],
+          [s * 11.0, 87.2, 0.0, 3.4, 2.3, 3.8],
+        ],
+        shadeTunic
+      );
     }
   }, PAL.tunicBase, 1);
 
-  // 4. NECK ([0, 90, 0]) - Thick sturdy living-skin cervical column (100% uncovered)
-  part('neck', 'chest', [0, 90, 0], [-5, 89, -5], [5, 100, 5], (b) => {
+  // 4. NECK ([0, 90, 0]) - Thick proportional cylindrical living-skin neck matching stout shoulders (100% uncovered)
+  part('neck', 'chest', [0, 90, 0], [-7, 88, -7], [7, 100, 7], (b) => {
     b.spine(
       [
-        [0, 90, 0, 3.9, 2.6, 3.6],
-        [0, 93, 0.2, 3.6, 2.4, 3.4],
-        [0, 95.8, 0.35, 3.0, 1.9, 2.8],
-        [0, 97.6, 0.4, 1.9, 1.2, 1.8],
-        [0, 98.7, 0.4, 1.0, 0.7, 1.0],
+        [0, 89.2, -0.2, 5.4, 2.6, 5.1],
+        [0, 92.0, 0.0, 4.9, 2.5, 4.7],
+        [0, 94.6, 0.15, 4.6, 2.3, 4.4],
+        [0, 97.2, 0.2, 4.4, 2.0, 4.2],
+        [0, 98.4, 0.15, 4.2, 1.5, 4.0],
       ],
       shadeSkin,
       'skin_living'
     );
   }, PAL.skinBase, 'skin_living');
 
-  // 5. HEAD ([0, 96, 0]) - Sculpted Stout hero head (crown at y = 111 -> 2.016 m, 100% uncovered)
-  part('head', 'neck', [0, 96, 0], [-8, 95, -8], [8, 112, 8], (b) => {
-    // Cranial vault + strong broad facial structure (living skin)
-    b.lobe(0, 103.5, -0.4, 5.4, 6.2, 5.8, shadeSkin, 'skin_living');
-    b.lobe(0, 100.4, 1.6, 4.8, 3.8, 4.4, shadeSkin, 'skin_living');
-    // Broad sculpted cheekbones, rugged stubble cheeks & outer ears
+  // 5. HEAD ([0, 96, 0]) - Sculpted Stout hero head (crown at y = 111 -> ~2.01 m, 100% uncovered)
+  part('head', 'neck', [0, 96, 0], [-9, 95, -9], [9, 112, 9], (b) => {
+    // Full rounded cranial vault + strong broad facial structure (living skin)
+    b.lobe(0, 103.6, -0.5, 6.0, 6.3, 6.4, shadeSkin, 'skin_living');
+    b.lobe(0, 100.3, 1.5, 5.3, 3.9, 5.1, shadeSkin, 'skin_living');
+    // Broad sculpted cheekbones, solid warm beard-backed cheeks & outer ears
     for (const s of [-1, 1]) {
-      b.lobe(s * 3.8, 101.2, 3.2, 1.6, 1.4, 1.7, PAL.skinCheek, 'skin_living');
-      b.lobe(s * 3.6, 98.8, 2.6, 1.5, 1.5, 1.8, shadeStubble, 'skin_living');
-      b.lobe(s * 5.6, 102.6, -0.2, 1.0, 1.9, 1.3, shadeSkin, 'skin_living');
+      b.lobe(s * 3.9, 101.2, 3.2, 1.8, 1.5, 1.9, PAL.skinCheek, 'skin_living');
+      b.lobe(s * 3.6, 98.6, 2.9, 1.9, 1.8, 2.2, shadeStubble, 'skin_living');
+      b.lobe(s * 6.0, 102.6, -0.3, 1.0, 1.9, 1.3, shadeSkin, 'skin_living');
     }
+    // Solid continuous lower face fill so mouth/beard never shows a dark open cavity
+    b.box(-3, 97, 3, 3, 100, 5, shadeSkin, 'skin_living');
     // Straight prominent nose bridge & nostrils
-    b.line([[0, 103.8, 5.2], [0, 101.4, 6.5], [0, 100.6, 5.9]], shadeSkin, 0.9, 'skin_living');
-    // Firm upper lip & trimmed moustache
-    b.box(-2, 99, 5, 2, 99, 5, shadeStubble, 'skin_living');
+    b.line([[0, 103.8, 5.4], [0, 101.4, 6.8], [0, 100.6, 6.2]], shadeSkin, 0.95, 'skin_living');
+    // Trim cohesive mustache & calm neutral closed mouth with warm skin under-lip (no open-cavity contrast)
+    b.box(-2, 99, 5, 2, 99, 5, PAL.hairMid, 'skin_living');
+    b.set(0, 99, 6, PAL.skinWarm, 'skin_living');
     b.box(-1, 98, 5, 1, 98, 5, PAL.lipTint, 'skin_living');
+    b.box(-2, 97, 5, 2, 97, 5, shadeSkin, 'skin_living');
+    b.set(0, 97, 5, PAL.skinWarm, 'skin_living');
+    for (const s of [-1, 1]) {
+      b.set(s * 3, 98, 5, shadeStubble, 'skin_living');
+      b.set(s * 3, 97, 5, shadeStubble, 'skin_living');
+    }
 
-    // Option B deep-set 3D eye sockets: solid dark backing, 1-voxel brow overhang,
-    // layered eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
+    // Deep-set 3D eye sockets cleanly cleared out in front so live eyelid shutters visibly close
     for (const s of [-1, 1]) {
       b.clear(s * 2, 102, 6);
       b.clear(s * 3, 102, 6);
       b.clear(s * 2, 103, 6);
       b.clear(s * 3, 103, 6);
-      // Solid dark orbital backing behind eyeball & clean upper lid socket recess (zero z-fight with eyelid_L/R)
-      b.box(s * 2, 102, 3, s * 3, 103, 3, 0x261d1a, 'skin_living');
+      b.clear(s * 2, 102, 7);
+      b.clear(s * 3, 102, 7);
+      b.clear(s * 2, 103, 7);
+      b.clear(s * 3, 103, 7);
       b.clear(s * 2, 104, 5);
       b.clear(s * 3, 104, 5);
       b.clear(s * 2, 104, 6);
       b.clear(s * 3, 104, 6);
+      b.clear(s * 2, 104, 7);
+      b.clear(s * 3, 104, 7);
+
+      // Solid dark orbital backing behind eyeball & clean upper lid socket recess
+      b.box(s * 2, 102, 3, s * 3, 103, 3, 0x261d1a, 'skin_living');
       b.box(s * 2, 104, 4, s * 3, 104, 4, PAL.skinShadow, 'skin_living');
 
       // Lower eyelid / orbital crease (`eyelid_skin`)
@@ -1072,7 +1106,7 @@ export function buildVisual(ctx = {}) {
       b.set(s * 3, 101, 5, PAL.eyelidTone, 'eyelid_skin');
       b.set(s * 4, 102, 5, PAL.eyelidCrease, 'eyelid_skin');
 
-      // Living glossy eyeball (`eye_cornea`, 2v deep for LOD1 survival)
+      // Living glossy eyeball (`eye_cornea`, recessed at z = 4..5)
       b.box(s * 2, 102, 4, s * 3, 103, 4, PAL.irisSteel, 'eye_cornea');
       b.set(s * 3, 102, 5, PAL.sclera, 'eye_cornea');
       b.set(s * 2, 102, 5, PAL.irisSteel, 'eye_cornea');
@@ -1080,10 +1114,10 @@ export function buildVisual(ctx = {}) {
       b.set(s * 3, 103, 5, PAL.eyeCatch, 'eye_cornea');
     }
 
-    // Rugged cropped warrior hairstyle reaching y = 111
-    b.lobe(0, 107.6, -0.8, 5.8, 4.1, 6.0, shadeHair);
-    b.lobe(0, 103.6, -3.6, 5.4, 4.8, 3.0, shadeHair);
-    b.line([[-4.2, 106.8, 4.2], [-1.5, 107.5, 4.9], [1.5, 107.5, 4.9], [4.2, 106.8, 4.2]], shadeHair, 1.15);
+    // Fuller rugged cropped warrior hairstyle reaching y = 111
+    b.lobe(0, 107.6, -0.9, 6.3, 4.1, 6.5, shadeHair);
+    b.lobe(0, 103.6, -3.9, 5.8, 4.8, 3.3, shadeHair);
+    b.line([[-4.4, 106.8, 4.4], [-1.5, 107.5, 5.1], [1.5, 107.5, 5.1], [4.4, 106.8, 4.4]], shadeHair, 1.15);
     for (const s of [-1, 1]) {
       b.box(s * 5, 101, -2, s * 5, 106, 2, shadeHair);
     }
@@ -1095,9 +1129,9 @@ export function buildVisual(ctx = {}) {
     part(
       `eyelid_${side}`,
       'head',
-      [s * 2.5, 104.0, 5.5],
-      [s < 0 ? -5 : 2, 103, 5],
-      [s < 0 ? -2 : 5, 106, 8],
+      [s * 2.5, 104.0, 5.0],
+      [s < 0 ? -4 : 2, 102, 5],
+      [s < 0 ? -2 : 4, 105, 7],
       (b) => {
         b.box(s * 2, 104, 5, s * 3, 104, 6, PAL.eyelidTone, 'eyelid_skin');
         b.set(s * 2, 104, 6, PAL.eyelidCrease, 'eyelid_skin');
@@ -1110,7 +1144,7 @@ export function buildVisual(ctx = {}) {
     part(
       `brow_${side}`,
       'head',
-      [s * 2.5, 105.0, 5.6],
+      [s * 2.5, 105.0, 5.8],
       [s < 0 ? -4 : 1, 105, 5],
       [s < 0 ? -1 : 4, 108, 8],
       (b) => {
@@ -1122,34 +1156,41 @@ export function buildVisual(ctx = {}) {
   }
 
   part('jaw', 'head', [0, 98, 1], [-5, 95, 0], [5, 100, 7], (b) => {
-    b.lobe(0, 97.6, 2.8, 3.6, 1.8, 2.8, shadeSkin, 'skin_living');
-    b.box(-2, 96, 4, 2, 97, 5, shadeStubble, 'skin_living');
+    // Solid warm-skin chin framed cleanly by trimmed jawline beard (zero dark cavity below mouth)
+    b.lobe(0, 97.6, 2.7, 4.1, 2.0, 3.3, shadeSkin, 'skin_living');
+    b.box(-2, 96, 4, 2, 97, 5, shadeSkin, 'skin_living');
     b.box(-1, 98, 5, 1, 98, 5, PAL.lipTint, 'skin_living');
+    for (const s of [-1, 1]) {
+      b.box(s * 3, 96, 2, s * 3, 98, 5, shadeStubble, 'skin_living');
+      b.set(s * 2, 96, 5, shadeStubble, 'skin_living');
+    }
+    b.box(-2, 95, 4, 2, 95, 5, shadeStubble, 'skin_living');
   }, PAL.skinBase, 'skin_living');
 
   // 11-18. PAIRED ARMS: shoulder_L/R -> upper_arm_L/R -> forearm_L/R -> hand_L/R
+  // Positioned outward for clear daylight separation from the stout torso flanks.
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const shX = s * 10;
-    const armX = s * 12;
-    const elX = s * 13;
+    const shX = s * 12;
+    const armX = s * 15;
+    const elX = s * 16;
 
     part(
       `shoulder_${side}`,
       'chest',
       [shX, 88, 0],
-      [s < 0 ? -16 : 6, 83, -5],
-      [s < 0 ? -6 : 16, 92, 5],
+      [s < 0 ? -19 : 8, 83, -6],
+      [s < 0 ? -8 : 19, 92, 6],
       (b) => {
         b.spine(
           [
-            [shX, 87.2, 0, 3.1, 2.1, 3.1],
-            [armX, 86.6, 0, 3.0, 2.1, 3.0],
+            [shX, 87.2, 0, 3.5, 2.3, 3.8],
+            [armX, 86.4, 0, 3.4, 2.4, 3.7],
           ],
           shadeSkin,
           'skin_living'
         );
-        b.lobe(shX + s * 0.5, 87.8, 0, 3.2, 1.9, 3.2, shadeTunic);
+        b.lobe(shX + s * 0.8, 87.6, 0, 3.8, 2.2, 4.0, shadeTunic);
       },
       PAL.skinBase,
       'skin_living'
@@ -1159,14 +1200,14 @@ export function buildVisual(ctx = {}) {
       `upper_arm_${side}`,
       `shoulder_${side}`,
       [armX, 87, 0],
-      [s < 0 ? -17 : 8, 70, -5],
-      [s < 0 ? -8 : 17, 90, 5],
+      [s < 0 ? -20 : 11, 70, -6],
+      [s < 0 ? -11 : 20, 90, 6],
       (b) => {
         b.spine(
           [
-            [armX, 87, 0, 3.2, 3.2, 3.2],
-            [armX + s * 0.5, 80, 0, 3.0, 3.0, 3.0],
-            [elX, 72, 0, 2.7, 2.7, 2.7],
+            [armX, 87, 0, 3.6, 3.6, 3.9],
+            [armX + s * 0.5, 80, 0, 3.4, 3.4, 3.7],
+            [elX, 72, 0, 3.0, 3.0, 3.2],
           ],
           shadeSkin,
           'skin_living'
@@ -1180,14 +1221,14 @@ export function buildVisual(ctx = {}) {
       `forearm_${side}`,
       `upper_arm_${side}`,
       [elX, 72, 0],
-      [s < 0 ? -17 : 9, 56, -4],
-      [s < 0 ? -9 : 17, 74, 5],
+      [s < 0 ? -20 : 12, 56, -5],
+      [s < 0 ? -12 : 20, 74, 5],
       (b) => {
         b.spine(
           [
-            [elX, 72, 0, 2.7, 2.7, 2.7],
-            [elX, 65, 0.5, 2.5, 2.5, 2.5],
-            [elX, 58, 1.0, 2.1, 2.1, 2.2],
+            [elX, 72, 0, 3.0, 3.0, 3.2],
+            [elX, 65, 0.5, 2.8, 2.8, 3.0],
+            [elX, 58, 1.0, 2.4, 2.4, 2.5],
           ],
           shadeSkin,
           'skin_living'
@@ -1202,11 +1243,10 @@ export function buildVisual(ctx = {}) {
       `hand_${side}`,
       `forearm_${side}`,
       [elX, 58, 1],
-      [s < 0 ? -17 : 9, 51, -3],
-      [s < 0 ? -9 : 17, 60, 6],
+      [s < 0 ? -20 : 12, 51, -3],
+      [s < 0 ? -12 : 20, 60, 6],
       (b) => {
-        b.lobe(elX, 56.0, 1.3, 1.9, 2.3, 2.1, shadeSkin, 'skin_living');
-        // Sturdy thumb and curled knuckles
+        b.lobe(elX, 56.0, 1.3, 2.1, 2.3, 2.3, shadeSkin, 'skin_living');
         b.box(elX - s * 2, 54, 2, elX - s, 55, 3, shadeSkin, 'skin_living');
         for (const fz of [0, 1, 2, 3]) {
           b.set(elX, 53, fz, shadeSkin, 'skin_living');
@@ -1221,20 +1261,20 @@ export function buildVisual(ctx = {}) {
   // 19-24. PAIRED LEGS: thigh_L/R -> shin_L/R -> foot_L/R (grounded flush at exact y = 0)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const hipX = s * 6;
+    const hipX = s * 6.5;
 
     part(
       `thigh_${side}`,
       'pelvis',
       [hipX, 56, 0],
-      [s < 0 ? -11 : 1, 28, -6],
-      [s < 0 ? -1 : 11, 59, 6],
+      [s < 0 ? -13 : 0, 28, -9],
+      [s < 0 ? 0 : 13, 59, 9],
       (b) => {
         b.spine(
           [
-            [hipX, 56, 0, 4.3, 4.3, 4.4],
-            [hipX, 43, 0.2, 3.9, 3.9, 4.0],
-            [hipX, 30, 0, 3.3, 3.3, 3.4],
+            [hipX, 56, 0, 4.7, 4.7, 5.6],
+            [hipX, 43, 0.3, 4.3, 4.3, 5.1],
+            [hipX, 30, 0, 3.6, 3.6, 4.2],
           ],
           (x, y, z) => (y >= 49 ? PAL.underShorts : shadeSkin(x, y, z)),
           'skin_living'
@@ -1248,15 +1288,15 @@ export function buildVisual(ctx = {}) {
       `shin_${side}`,
       `thigh_${side}`,
       [hipX, 30, 0],
-      [s < 0 ? -11 : 1, 4, -6],
-      [s < 0 ? -1 : 11, 32, 6],
+      [s < 0 ? -13 : 0, 4, -9],
+      [s < 0 ? 0 : 13, 32, 9],
       (b) => {
         b.spine(
           [
-            [hipX, 30, 0, 3.3, 3.3, 3.4],
-            [hipX, 22, -0.5, 3.4, 3.4, 3.5],
-            [hipX, 13, -0.3, 2.7, 2.7, 2.8],
-            [hipX, 5, 0, 2.5, 2.5, 2.6],
+            [hipX, 30, 0, 3.6, 3.6, 4.2],
+            [hipX, 22, -1.1, 3.8, 3.8, 4.6],
+            [hipX, 13, -0.5, 3.0, 3.0, 3.5],
+            [hipX, 5, 0, 2.7, 2.7, 3.2],
           ],
           (x, y, z) => (y <= 10 ? shadeBoot(x, y, z) : shadeSkin(x, y, z)),
           'skin_living'
@@ -1270,15 +1310,15 @@ export function buildVisual(ctx = {}) {
       `foot_${side}`,
       `shin_${side}`,
       [hipX, 5, 0],
-      [s < 0 ? -11 : 1, 0, -5],
-      [s < 0 ? -1 : 11, 7, 8],
+      [s < 0 ? -13 : 0, 0, -6],
+      [s < 0 ? 0 : 13, 7, 10],
       (b) => {
-        b.lobe(hipX, 4.4, 0, 2.6, 2.4, 2.8, shadeBoot);
-        // Sturdy grounded heavy boot sole resting flush at y = 0
-        b.box(hipX - 3, 0, -4, hipX + 3, 1, 6, shadeBoot);
-        b.box(hipX - 2, 0, 7, hipX + 2, 1, 7, shadeBoot);
-        b.box(hipX - 2, 2, -3, hipX + 2, 4, 5, PAL.bootMid);
-        b.box(hipX - 2, 2, 5, hipX + 2, 3, 6, PAL.steelDark);
+        b.lobe(hipX, 4.4, -0.3, 2.9, 2.4, 3.5, shadeBoot);
+        // Sturdy grounded heavy boot sole resting flush at y = 0 with solid heel and toe
+        b.box(hipX - 3, 0, -5, hipX + 3, 1, 7, shadeBoot);
+        b.box(hipX - 2, 0, 8, hipX + 2, 1, 9, shadeBoot);
+        b.box(hipX - 2, 2, -4, hipX + 2, 4, 6, PAL.bootMid);
+        b.box(hipX - 2, 2, 6, hipX + 2, 3, 8, PAL.steelDark);
       },
       PAL.bootDark,
       1
@@ -1343,15 +1383,31 @@ export function buildVisual(ctx = {}) {
     }
   }
 
-  const baseAnimate = typeof handle.animate === 'function' ? handle.animate.bind(handle) : null;
-  handle.animate = (t = 0, state = 'idle', extra) => {
-    const res = baseAnimate ? baseAnimate(t, state, extra) : undefined;
-    const facialBones = ['eyelid_L', 'eyelid_R', 'brow_L', 'brow_R', 'jaw'];
-    for (const fb of facialBones) {
-      const node = handle.joints?.[fb];
-      if (node) solveStoutHeroPose(node, t, state);
+  const applyFacialAndActionOverlay = (joints, t, clip = 'idle') => {
+    if (!joints) return;
+    const list = Array.isArray(joints) ? joints : Object.values(joints);
+    for (const j of list) {
+      if (!j?.rotation) continue;
+      solveStoutHeroPose(j, t, clip);
+      commitJoint(j);
     }
-    return res;
+  };
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateStoutHero(t = 0, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applyFacialAndActionOverlay(handle.joints, t, clip);
+    return out;
+  };
+  handle.bindMotion = function bindStoutHeroMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateStoutHero(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applyFacialAndActionOverlay(driver.handle?.joints, t, clip);
+      return out;
+    };
+    return driver;
   };
 
   handle.wearableParts = wearableParts;

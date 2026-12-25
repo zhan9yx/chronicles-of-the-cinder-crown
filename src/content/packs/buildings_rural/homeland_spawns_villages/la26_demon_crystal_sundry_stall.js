@@ -9,7 +9,7 @@ const GRADE = 14;
 const MIN_Y = -(GRADE * VS); // -0.875 m
 
 const W = 196;
-const H = 152;
+const H = 168;
 const D = 184;
 
 const A = 32;
@@ -32,14 +32,17 @@ const PALETTE = Object.freeze({
   silverTrim: paint('metal', 0xb8bcc9), // chased_silver_trim
   violetRoof: paint('tile', 0x4a3161), // glazed_violet_slate_tile
   violetDark: paint('tile', 0x332045), // dark_violet_ridge
-  amethystBright: 0xb566e8, // crystal_amethyst_bright
-  amethystDeep: 0x7a3ba8, // crystal_amethyst_deep
-  cyanDust: 0x64c2d4, // alchemical_cyan_powder
-  goldDust: 0xe3b854, // alchemical_gold_powder
+  violetTileHi: paint('tile', 0x5c3e78), // highlighted_violet_tile
+  awningViolet: paint('silk', 0x4c2b6d), // stall_awning_violet
+  awningLilac: paint('silk', 0x7d4ca8), // stall_awning_lilac
+  amethystBright: paint('glaze', 0xb566e8), // crystal_amethyst_bright
+  amethystDeep: paint('glaze', 0x7a3ba8), // crystal_amethyst_deep
+  cyanDust: paint('glaze', 0x64c2d4), // alchemical_cyan_powder
+  goldDust: paint('glaze', 0xe3b854), // alchemical_gold_powder
   woodDark: paint('timber', 0x4a3540), // dark_plum_timber
   woodWarm: paint('timber', 0x6e4e59), // counter_timber_plank
   parchment: paint('plaster', 0xe6dac2), // vellum_label_scroll
-  lampGlow: 0xe3b5ff, // emissive_lamp
+  lampGlow: 0xe3b5ff, // emissive_rune
 });
 
 export const facadePlan = Object.freeze({
@@ -209,29 +212,93 @@ function buildPointedArchWindow(g, { face, plane, centerU, y0, halfW, height, pa
   }
 }
 
-function buildIronGlowLantern(g, cx, cy, cz) {
-  g.box(cx, cy + 4, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
+function buildIronGlowLantern(g, cx, cy, cz, hangToY = cy + 8) {
+  const topY = Math.max(cy + 4, hangToY);
+  g.box(cx, cy + 4, cz, cx, topY, cz, PALETTE.ironDark, 'iron');
   g.box(cx - 2, cy + 3, cz - 2, cx + 2, cy + 3, cz + 2, PALETTE.silverTrim, 'metal');
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.lampGlow, 'emissive_lamp');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.lampGlow, 'emissive_rune');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'iron');
+  // Corner iron cage bars connecting top & bottom frames
+  g.box(cx - 2, cy - 1, cz - 2, cx - 2, cy + 2, cz - 2, PALETTE.ironDark, 'iron');
+  g.box(cx + 2, cy - 1, cz - 2, cx + 2, cy + 2, cz - 2, PALETTE.ironDark, 'iron');
+  g.box(cx - 2, cy - 1, cz + 2, cx - 2, cy + 2, cz + 2, PALETTE.ironDark, 'iron');
+  g.box(cx + 2, cy - 1, cz + 2, cx + 2, cy + 2, cz + 2, PALETTE.ironDark, 'iron');
+}
+
+function buildFacetedCrystalCluster(g, cx, baseY, cz, h, matPrimary, matSecondary) {
+  // Base shard socket
+  g.box(cx - 1, baseY, cz - 1, cx + 1, baseY + Math.max(1, h - 3), cz + 1, matSecondary, 'glaze');
+  // Glowing core & tapered tip
+  g.box(cx, baseY + 1, cz, cx, baseY + Math.max(2, h - 2), cz + 1, matPrimary, 'glaze');
+  g.box(cx, baseY + Math.max(2, h - 1), cz, cx, baseY + h, cz, PALETTE.lampGlow, 'emissive_rune');
 }
 
 function buildCurioDisplayCounter(g, x0, x1, zWall) {
   // Grounded dark-slate display counter base solid to gy = 0
-  g.box(x0, 0, zWall - 2, x1, FLOOR_Y + 12, zWall + 5, PALETTE.slateDeep);
-  g.box(x0 - 1, FLOOR_Y + 11, zWall - 2, x1 + 1, FLOOR_Y + 13, zWall + 6, PALETTE.stoneTrim);
+  g.box(x0, 0, zWall - 2, x1, FLOOR_Y + 11, zWall + 7, PALETTE.slateDeep, 'ashlar');
+  // Front recessed decorative timber wainscot panel
+  g.box(x0 + 2, FLOOR_Y + 2, zWall + 7, x1 - 2, FLOOR_Y + 9, zWall + 7, PALETTE.woodDark, 'timber');
+  g.box(x0 - 1, FLOOR_Y + 11, zWall - 2, x1 + 1, FLOOR_Y + 13, zWall + 8, PALETTE.stoneTrim, 'ashlar');
   // Stepped wooden curio tiers on top of counter
-  g.box(x0 + 1, FLOOR_Y + 14, zWall - 1, x1 - 1, FLOOR_Y + 18, zWall + 2, PALETTE.woodDark);
-  g.box(x0 + 1, FLOOR_Y + 14, zWall + 3, x1 - 1, FLOOR_Y + 15, zWall + 5, PALETTE.woodWarm);
+  g.box(x0 + 1, FLOOR_Y + 14, zWall - 1, x1 - 1, FLOOR_Y + 17, zWall + 2, PALETTE.woodDark, 'timber');
+  g.box(x0 + 1, FLOOR_Y + 14, zWall + 3, x1 - 1, FLOOR_Y + 15, zWall + 7, PALETTE.woodWarm, 'timber');
   // Crystal-dust jars, faceted amethyst clusters & parchment scrolls
-  for (let gx = x0 + 3; gx <= x1 - 3; gx += 5) {
-    const idx = Math.floor((gx - x0) / 5);
-    const col = idx % 3 === 0 ? PALETTE.amethystBright : (idx % 3 === 1 ? PALETTE.cyanDust : PALETTE.goldDust);
-    // Upper tier crystal clusters / jars
-    g.box(gx - 1, FLOOR_Y + 19, zWall, gx + 1, FLOOR_Y + 23, zWall + 1, col);
-    g.box(gx, FLOOR_Y + 24, zWall, gx, FLOOR_Y + 26, zWall + 1, PALETTE.silverTrim, 'metal');
+  for (let gx = x0 + 3; gx <= x1 - 3; gx += 6) {
+    const idx = Math.floor((gx - x0) / 6);
+    if (idx % 3 === 0) {
+      buildFacetedCrystalCluster(g, gx, FLOOR_Y + 18, zWall, 7 + (idx % 2) * 2, PALETTE.amethystBright, PALETTE.amethystDeep);
+    } else {
+      const col = idx % 3 === 1 ? PALETTE.cyanDust : PALETTE.goldDust;
+      g.box(gx - 1, FLOOR_Y + 18, zWall, gx + 1, FLOOR_Y + 22, zWall + 1, col, 'sand');
+      g.box(gx, FLOOR_Y + 23, zWall, gx, FLOOR_Y + 24, zWall + 1, PALETTE.silverTrim, 'metal');
+    }
     // Lower tier rolled parchment scrolls & violet crystal shards
-    g.box(gx - 1, FLOOR_Y + 16, zWall + 3, gx + 1, FLOOR_Y + 17, zWall + 5, idx % 2 === 0 ? PALETTE.parchment : PALETTE.amethystDeep);
+    if (idx % 2 === 0) {
+      g.box(gx - 1, FLOOR_Y + 16, zWall + 4, gx + 1, FLOOR_Y + 17, zWall + 6, PALETTE.parchment, 'plaster');
+    } else {
+      buildFacetedCrystalCluster(g, gx, FLOOR_Y + 16, zWall + 4, 3, PALETTE.amethystBright, PALETTE.amethystDeep);
+    }
+  }
+}
+
+function buildSlopedAwningCanopy(g, x0, x1, zWall, outDepth, yWallTop) {
+  const zOut = zWall + outDepth;
+  const frontEaveY = yWallTop - 8;
+  // Horizontal iron header bar anchored firmly into front facade
+  g.box(x0 - 1, yWallTop, zWall - 1, x1 + 1, yWallTop + 1, zWall + 1, PALETTE.ironDark, 'iron');
+  // Grounded front porch posts resting on stone plinth bases down to gy = 0
+  for (const px of [x0, x1]) {
+    g.box(px - 2, 0, zOut - 2, px + 2, FLOOR_Y + 5, zOut + 2, PALETTE.slateDeep, 'ashlar');
+    g.box(px - 2, FLOOR_Y + 5, zOut - 2, px + 2, FLOOR_Y + 6, zOut + 2, PALETTE.stoneTrim, 'ashlar');
+    g.box(px - 1, FLOOR_Y + 7, zOut - 1, px + 1, frontEaveY, zOut + 1, PALETTE.ironDark, 'iron');
+    // Silver collar rings for craft relief
+    g.box(px - 1, FLOOR_Y + 12, zOut - 1, px + 1, FLOOR_Y + 13, zOut + 1, PALETTE.silverTrim, 'metal');
+    g.box(px - 1, frontEaveY - 4, zOut - 1, px + 1, frontEaveY - 3, zOut + 1, PALETTE.silverTrim, 'metal');
+    // Diagonal iron knee-braces tying post to outer eave beam
+    for (let s = 1; s <= 4; s++) {
+      const sign = px === x0 ? 1 : -1;
+      g.box(px + sign * s, frontEaveY - 5 + s, zOut - 1, px + sign * s, frontEaveY - 4 + s, zOut + 1, PALETTE.ironDark, 'iron');
+    }
+    // Side iron tie-beam from post top straight back to wall
+    g.box(px - 1, frontEaveY, zWall, px + 1, frontEaveY + 1, zOut + 1, PALETTE.ironDark, 'iron');
+  }
+  // Front canopy beam connecting both posts
+  g.box(x0 - 1, frontEaveY, zOut - 1, x1 + 1, frontEaveY + 1, zOut + 1, PALETTE.ironDark, 'iron');
+  // Sloped striped plum-violet fabric canopy (thick 2-voxel shell, zero gaps)
+  for (let dz = 0; dz <= outDepth + 1; dz++) {
+    const sy = yWallTop - Math.round((dz / (outDepth + 1)) * 8);
+    const sz = zWall + dz;
+    for (let sx = x0 - 1; sx <= x1 + 1; sx++) {
+      const stripe = Math.floor((sx - x0 + 1) / 4) % 2 === 0;
+      g.box(sx, sy, sz, sx, sy + 1, sz, stripe ? PALETTE.awningViolet : PALETTE.awningLilac, 'fabric');
+    }
+  }
+  // Scalloped front valance fringe hanging from outer lip
+  for (let sx = x0 - 1; sx <= x1 + 1; sx++) {
+    const isDrop = Math.floor((sx - x0 + 1) / 2) % 2 === 0;
+    const isBorder = sx === x0 - 1 || sx === x1 + 1;
+    const dropH = isDrop ? 3 : 2;
+    g.box(sx, frontEaveY - dropH, zOut + 1, sx, frontEaveY, zOut + 1, isBorder || isDrop ? PALETTE.silverTrim : PALETTE.awningViolet, isBorder || isDrop ? 'metal' : 'fabric');
   }
 }
 
@@ -363,12 +430,29 @@ function _s2w6BaseBuild(id, ctx = {}) {
   // Twin grounded front stepped curio & crystal-dust display counters flanking portal
   buildCurioDisplayCounter(g, A + 8, MID_X - 18, D_WALL);
   buildCurioDisplayCounter(g, MID_X + 18, B - 8, D_WALL);
+  // Real sloped striped plum-violet awning canopies on grounded iron porch posts
+  buildSlopedAwningCanopy(g, A + 7, MID_X - 18, D_WALL, 13, MID_Y + 1);
+  buildSlopedAwningCanopy(g, MID_X + 18, B - 7, D_WALL, 13, MID_Y + 1);
 
-  // Wrought-iron hanging crystal shop signboard cantilevered above Front portal
-  g.box(MID_X - 1, PLATE - 10, D_WALL + 1, MID_X + 1, PLATE - 8, D_WALL + 14, PALETTE.ironDark, 'metal');
-  g.box(MID_X - 9, PLATE - 20, D_WALL + 10, MID_X + 9, PLATE - 11, D_WALL + 12, PALETTE.violetDark);
-  g.box(MID_X - 10, PLATE - 21, D_WALL + 10, MID_X + 10, PLATE - 20, D_WALL + 12, PALETTE.silverTrim, 'metal');
-  g.box(MID_X - 3, PLATE - 19, D_WALL + 12, MID_X + 3, PLATE - 13, D_WALL + 13, PALETTE.amethystBright);
+  // Wrought-iron hanging crystal shop signboard cantilevered above Front portal (no overlapping banners)
+  g.box(MID_X - 1, PLATE - 9, D_WALL - 1, MID_X + 1, PLATE - 7, D_WALL + 14, PALETTE.ironDark, 'iron');
+  // Diagonal iron scroll brace back to facade wall
+  for (let s = 0; s < 5; s++) {
+    g.box(MID_X - 1, PLATE - 10 - s, D_WALL + 6 - s, MID_X + 1, PLATE - 9 - s, D_WALL + 7 - s, PALETTE.ironDark, 'iron');
+  }
+  // Dual iron suspension chains down to sign frame
+  g.box(MID_X - 6, PLATE - 11, D_WALL + 11, MID_X - 6, PLATE - 9, D_WALL + 11, PALETTE.silverTrim, 'metal');
+  g.box(MID_X + 6, PLATE - 11, D_WALL + 11, MID_X + 6, PLATE - 9, D_WALL + 11, PALETTE.silverTrim, 'metal');
+  // Carved plum-wood signboard with silver trim border & glowing faceted amethyst emblem
+  g.box(MID_X - 9, PLATE - 21, D_WALL + 10, MID_X + 9, PLATE - 11, D_WALL + 12, PALETTE.violetDark, 'timber');
+  g.box(MID_X - 10, PLATE - 22, D_WALL + 10, MID_X + 10, PLATE - 21, D_WALL + 12, PALETTE.silverTrim, 'metal');
+  g.box(MID_X - 10, PLATE - 11, D_WALL + 10, MID_X + 10, PLATE - 10, D_WALL + 12, PALETTE.silverTrim, 'metal');
+  g.box(MID_X - 10, PLATE - 21, D_WALL + 10, MID_X - 9, PLATE - 11, D_WALL + 12, PALETTE.silverTrim, 'metal');
+  g.box(MID_X + 9, PLATE - 21, D_WALL + 10, MID_X + 10, PLATE - 11, D_WALL + 12, PALETTE.silverTrim, 'metal');
+  // Diamond amethyst crystal emblem on signboard front
+  g.box(MID_X - 4, PLATE - 17, D_WALL + 13, MID_X + 4, PLATE - 15, D_WALL + 13, PALETTE.amethystDeep, 'glaze');
+  g.box(MID_X - 3, PLATE - 18, D_WALL + 13, MID_X + 3, PLATE - 14, D_WALL + 13, PALETTE.amethystBright, 'glaze');
+  g.box(MID_X - 1, PLATE - 19, D_WALL + 13, MID_X + 1, PLATE - 13, D_WALL + 13, PALETTE.lampGlow, 'emissive_rune');
 
   // Rear service door arch into stockroom
   for (let dx = -8; dx <= 8; dx++) {
@@ -463,79 +547,132 @@ function _s2w6BaseBuild(id, ctx = {}) {
     });
   }
 
-  // 5. Upturned-Eaves Violet-Slate Pitched Roof + Silver-Iron Spire Cresting
+  // 5. Layered Violet-Slate Pitched Roof + Front Gable Dormer + Sculpted Ridge Finials
   const roofStartY = PLATE + 1;
   const roofPeakH = 42;
   for (let dy = 0; dy <= roofPeakH; dy++) {
     const halfD = Math.max(3, Math.floor((D_WALL - C) * 0.5) + 7 - Math.round(dy * 1.45));
     const gy = roofStartY + dy;
-    const isSilverRib = dy % 6 === 0 || dy >= roofPeakH - 1;
-    const col = isSilverRib ? PALETTE.silverTrim : (dy % 2 === 0 ? PALETTE.violetRoof : PALETTE.violetDark);
-    g.box(A - 6, gy, MID_Z - halfD, B + 6, gy, MID_Z + halfD, col, isSilverRib ? 'metal' : undefined);
+    const isEaveTrim = dy === 0;
+    const isRidgeBeam = dy >= roofPeakH - 2;
+    const col = isEaveTrim || isRidgeBeam ? PALETTE.ironDark : (dy % 2 === 0 ? PALETTE.violetRoof : PALETTE.violetDark);
+    const mat = isEaveTrim || isRidgeBeam ? 'iron' : 'tile';
+    g.box(A - 6, gy, MID_Z - halfD, B + 6, gy, MID_Z + halfD, col, mat);
+    // Subtle staggered slate shingle courses (avoid flat zebra striping)
+    if (!isEaveTrim && !isRidgeBeam && dy % 3 === 1) {
+      const offset = (dy * 3) % 8;
+      for (let sx = A - 4 + offset; sx <= B + 2; sx += 10) {
+        g.box(sx, gy, MID_Z + halfD, Math.min(B + 6, sx + 4), gy, MID_Z + halfD, PALETTE.violetTileHi, 'tile');
+        g.box(sx, gy, MID_Z - halfD, Math.min(B + 6, sx + 4), gy, MID_Z - halfD, PALETTE.violetTileHi, 'tile');
+      }
+    }
     if (halfD > 5 && dy < roofPeakH - 2) {
       g.clearBox(A + 4, gy, MID_Z - halfD + 4, B - 4, gy, MID_Z + halfD - 4);
     }
     const gableHalf = Math.max(0, halfD - 5);
     if (gableHalf > 0) {
-      g.box(A, gy, MID_Z - gableHalf, A + 4, gy, MID_Z + gableHalf, PALETTE.slateMid);
-      g.box(B - 4, gy, MID_Z - gableHalf, B, gy, MID_Z + gableHalf, PALETTE.slateMid);
+      g.box(A, gy, MID_Z - gableHalf, A + 4, gy, MID_Z + gableHalf, PALETTE.slateMid, 'ashlar');
+      g.box(B - 4, gy, MID_Z - gableHalf, B, gy, MID_Z + gableHalf, PALETTE.slateMid, 'ashlar');
       g.box(A - 2, gy, MID_Z - gableHalf - 2, A, gy, MID_Z - gableHalf, PALETTE.silverTrim, 'metal');
       g.box(A - 2, gy, MID_Z + gableHalf, A, gy, MID_Z + gableHalf + 2, PALETTE.silverTrim, 'metal');
       g.box(B, gy, MID_Z - gableHalf - 2, B + 2, gy, MID_Z - gableHalf, PALETTE.silverTrim, 'metal');
       g.box(B, gy, MID_Z + gableHalf, B + 2, gy, MID_Z + gableHalf + 2, PALETTE.silverTrim, 'metal');
     }
   }
-  // Upturned violet-and-silver gothic eave tips at all 4 roof corners
-  for (const [cx, dxSign] of [[A - 7, -1], [B + 7, 1]]) {
-    for (const [cz, dzSign] of [[C - 7, -1], [D_WALL + 7, 1]]) {
+  // Crisp silver cornice line only at the eave edge and ridge cap
+  g.box(A - 6, roofStartY + 1, MID_Z + Math.floor((D_WALL - C) * 0.5) + 6, B + 6, roofStartY + 1, MID_Z + Math.floor((D_WALL - C) * 0.5) + 7, PALETTE.silverTrim, 'metal');
+  g.box(A - 6, roofStartY + 1, MID_Z - Math.floor((D_WALL - C) * 0.5) - 7, B + 6, roofStartY + 1, MID_Z - Math.floor((D_WALL - C) * 0.5) - 6, PALETTE.silverTrim, 'metal');
+
+  // Front central peaked gothic gable dormer over portal (breaks rectangular silhouette)
+  const dormerHalfW = 17;
+  const dormerZ0 = MID_Z + 12;
+  const dormerZ1 = D_WALL + 4;
+  for (let dy = 0; dy <= 24; dy++) {
+    const span = Math.max(1, dormerHalfW - Math.round(dy * 0.68));
+    const gy = roofStartY + 2 + dy;
+    g.box(MID_X - span, gy, dormerZ0, MID_X + span, gy, dormerZ1, dy % 2 === 0 ? PALETTE.violetDark : PALETTE.violetRoof, 'tile');
+    // Front dormer face in dressed slate with silver verge trim
+    g.box(MID_X - span + 2, gy, dormerZ1 - 2, MID_X + span - 2, gy, dormerZ1, PALETTE.slateMid, 'ashlar');
+    g.box(MID_X - span - 1, gy, dormerZ1 - 1, MID_X - span + 1, gy, dormerZ1 + 1, PALETTE.silverTrim, 'metal');
+    g.box(MID_X + span - 1, gy, dormerZ1 - 1, MID_X + span + 1, gy, dormerZ1 + 1, PALETTE.silverTrim, 'metal');
+  }
+  // Glowing amethyst crystal rose-oculus medallion in front gable dormer
+  const ocY = roofStartY + 12;
+  g.box(MID_X - 5, ocY - 5, dormerZ1 + 1, MID_X + 5, ocY + 5, dormerZ1 + 1, PALETTE.ironDark, 'iron');
+  g.box(MID_X - 4, ocY - 4, dormerZ1 + 1, MID_X + 4, ocY + 4, dormerZ1 + 1, PALETTE.silverTrim, 'metal');
+  g.box(MID_X - 2, ocY - 2, dormerZ1 + 1, MID_X + 2, ocY + 2, dormerZ1 + 1, PALETTE.amethystBright, 'glaze');
+  g.box(MID_X - 1, ocY - 1, dormerZ1 + 1, MID_X + 1, ocY + 1, dormerZ1 + 1, PALETTE.lampGlow, 'emissive_rune');
+  // Dormer peak finial spire
+  g.box(MID_X - 1, roofStartY + 27, dormerZ1 - 1, MID_X + 1, roofStartY + 32, dormerZ1 + 1, PALETTE.silverTrim, 'metal');
+  g.box(MID_X, roofStartY + 33, dormerZ1, MID_X, roofStartY + 36, dormerZ1, PALETTE.amethystBright, 'glaze');
+
+  // Upturned violet-and-silver gothic eave tips at all 4 roof corners (thickened & connected)
+  for (const [cx, dxSign] of [[A - 6, -1], [B + 6, 1]]) {
+    for (const [cz, dzSign] of [[C - 6, -1], [D_WALL + 6, 1]]) {
       for (let step = 0; step < 5; step++) {
         const ex = cx + dxSign * step;
         const ez = cz + dzSign * step;
         const ey = roofStartY + Math.floor((step * step) / 3);
-        g.box(ex - 2, ey, ez - 2, ex + 2, ey + 2, ez + 2, step >= 3 ? PALETTE.silverTrim : PALETTE.violetDark, step >= 3 ? 'metal' : undefined);
+        g.box(ex - 2, ey - 1, ez - 2, ex + 2, ey + 2, ez + 2, step >= 3 ? PALETTE.silverTrim : PALETTE.violetDark, step >= 3 ? 'metal' : 'tile');
       }
     }
   }
-  // Silver-iron gothic spire finials along roof ridge
+
+  // Sculpted ridge beam, low continuous iron cresting, central amethyst lantern spire & twin gable horns
   const ridgeY = roofStartY + roofPeakH + 1;
-  for (let sx = A + 8; sx <= B - 8; sx += 18) {
-    g.box(sx, ridgeY, MID_Z, sx + 1, ridgeY + 7, MID_Z, PALETTE.silverTrim, 'metal');
-    g.box(sx, ridgeY + 8, MID_Z, sx + 1, ridgeY + 10, MID_Z, PALETTE.amethystBright);
+  g.box(A - 5, ridgeY - 1, MID_Z - 2, B + 5, ridgeY + 1, MID_Z + 2, PALETTE.silverTrim, 'metal');
+  // Low connected iron cresting bar along ridge
+  g.box(A + 4, ridgeY + 2, MID_Z, B - 4, ridgeY + 3, MID_Z, PALETTE.ironDark, 'iron');
+  for (let rx = A + 12; rx <= B - 12; rx += 12) {
+    if (Math.abs(rx - MID_X) < 10) continue;
+    g.box(rx - 1, ridgeY + 4, MID_Z, rx + 1, ridgeY + 5, MID_Z, PALETTE.silverTrim, 'metal');
+  }
+  // Tall central amethyst crystal lantern spire
+  g.box(MID_X - 4, ridgeY + 1, MID_Z - 3, MID_X + 4, ridgeY + 3, MID_Z + 3, PALETTE.ironDark, 'iron');
+  g.box(MID_X - 3, ridgeY + 4, MID_Z - 2, MID_X + 3, ridgeY + 6, MID_Z + 2, PALETTE.silverTrim, 'metal');
+  g.box(MID_X - 2, ridgeY + 7, MID_Z - 2, MID_X + 2, ridgeY + 11, MID_Z + 2, PALETTE.lampGlow, 'emissive_rune');
+  g.box(MID_X - 3, ridgeY + 7, MID_Z - 3, MID_X - 2, ridgeY + 11, MID_Z - 2, PALETTE.ironDark, 'iron');
+  g.box(MID_X + 2, ridgeY + 7, MID_Z - 3, MID_X + 3, ridgeY + 11, MID_Z - 2, PALETTE.ironDark, 'iron');
+  g.box(MID_X - 3, ridgeY + 7, MID_Z + 2, MID_X - 2, ridgeY + 11, MID_Z + 3, PALETTE.ironDark, 'iron');
+  g.box(MID_X + 2, ridgeY + 7, MID_Z + 2, MID_X + 3, ridgeY + 11, MID_Z + 3, PALETTE.ironDark, 'iron');
+  g.box(MID_X - 2, ridgeY + 12, MID_Z - 2, MID_X + 2, ridgeY + 14, MID_Z + 2, PALETTE.silverTrim, 'metal');
+  g.box(MID_X - 1, ridgeY + 15, MID_Z - 1, MID_X + 1, ridgeY + 19, MID_Z + 1, PALETTE.amethystBright, 'glaze');
+  g.box(MID_X, ridgeY + 20, MID_Z, MID_X, ridgeY + 22, MID_Z, PALETTE.lampGlow, 'emissive_rune');
+  // Twin solid demonkin gable horn finials at left & right ridge ends
+  for (const [hx, sign] of [[A - 2, -1], [B + 2, 1]]) {
+    g.box(hx - 2, ridgeY + 1, MID_Z - 2, hx + 2, ridgeY + 5, MID_Z + 2, PALETTE.ironDark, 'iron');
+    g.box(hx + sign * 1, ridgeY + 6, MID_Z - 1, hx + sign * 3, ridgeY + 9, MID_Z + 1, PALETTE.silverTrim, 'metal');
+    g.box(hx + sign * 2, ridgeY + 10, MID_Z - 1, hx + sign * 4, ridgeY + 12, MID_Z + 1, PALETTE.amethystBright, 'glaze');
   }
 
-  // 6. Deep-Purple Silver-Edged Awning Canopies & Demonkin Merchant Banners (12 clothParts >= 10)
-  for (const [cx, cy, cz, cw, ch, tint] of [
-    // 4 Front stall deep-purple canopies & silver-violet merchant banners
-    [52, MID_Y - 6, D_WALL + 3, 20, 16, 0x4b2c6b],
-    [144, MID_Y - 6, D_WALL + 3, 20, 16, 0x4b2c6b],
-    [MID_X - 16, PLATE - 18, D_WALL + 3, 10, 24, 0x8a56b8],
-    [MID_X + 16, PLATE - 18, D_WALL + 3, 10, 24, 0x8a56b8],
-    // 2 Front upper silver-trimmed pennants
-    [62, PLATE - 14, D_WALL + 3, 9, 18, 0xc7c9d6],
-    [134, PLATE - 14, D_WALL + 3, 9, 18, 0xc7c9d6],
-    // 2 Left side canopies
-    [A - 3, PLATE - 12, 62, 16, 18, 0x4b2c6b],
-    [A - 3, PLATE - 12, 122, 16, 18, 0x8a56b8],
-    // 2 Right side canopies
-    [B + 3, PLATE - 12, 62, 16, 18, 0x8a56b8],
-    [B + 3, PLATE - 12, 122, 16, 18, 0x4b2c6b],
-    // 2 Rear merchant pennants
-    [54, PLATE - 14, C - 3, 12, 20, 0x4b2c6b],
-    [142, PLATE - 14, C - 3, 12, 20, 0xc7c9d6],
+  // 6. Clean Properly-Oriented Demonkin Merchant Banners (8 clothParts, zero window/signboard clipping)
+  for (const [cx, cy, cz, cw, ch, tint, rotY] of [
+    // 2 Front outer corner pier pennants (clear of windows and signboard)
+    [A + 4, PLATE - 15, D_WALL + 4, 9, 20, 0x4b2c6b, 0],
+    [B - 4, PLATE - 15, D_WALL + 4, 9, 20, 0x4b2c6b, 0],
+    // 2 Left side central pier banners (rotY = PI/2, between windows)
+    [A - 4, PLATE - 14, MID_Z, 11, 22, 0x6b3f96, Math.PI / 2],
+    [A - 4, FLOOR_Y + 28, MID_Z, 10, 18, 0x4b2c6b, Math.PI / 2],
+    // 2 Right side central pier banners (rotY = PI/2, between windows)
+    [B + 4, PLATE - 14, MID_Z, 11, 22, 0x6b3f96, Math.PI / 2],
+    [B + 4, FLOOR_Y + 28, MID_Z, 10, 18, 0x4b2c6b, Math.PI / 2],
+    // 2 Rear outer corner pier pennants
+    [A + 4, PLATE - 15, C - 4, 9, 20, 0x4b2c6b, 0],
+    [B - 4, PLATE - 15, C - 4, 9, 20, 0x4b2c6b, 0],
   ]) {
     const topY = Math.round(cy + ch * 0.5);
     const halfW = Math.ceil(cw * 0.5);
     if (cz > D_WALL) {
-      g.box(cx - halfW, topY - 1, D_WALL, cx + halfW, topY, cz, PALETTE.ironDark, 'metal');
+      g.box(cx - halfW, topY - 1, D_WALL, cx + halfW, topY, cz, PALETTE.ironDark, 'iron');
       g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
     } else if (cz < C) {
-      g.box(cx - halfW, topY - 1, cz, cx + halfW, topY, C, PALETTE.ironDark, 'metal');
+      g.box(cx - halfW, topY - 1, cz, cx + halfW, topY, C, PALETTE.ironDark, 'iron');
       g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
     } else if (cx < A) {
-      g.box(cx, topY - 1, cz - halfW, A, topY, cz + halfW, PALETTE.ironDark, 'metal');
+      g.box(cx, topY - 1, cz - halfW, A, topY, cz + halfW, PALETTE.ironDark, 'iron');
       g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
     } else if (cx > B) {
-      g.box(B, topY - 1, cz - halfW, cx, topY, cz + halfW, PALETTE.ironDark, 'metal');
+      g.box(B, topY - 1, cz - halfW, cx, topY, cz + halfW, PALETTE.ironDark, 'iron');
       g.box(cx, topY, cz, cx, topY, cz, PALETTE.silverTrim, 'metal');
     }
     clothRecords.push({
@@ -545,38 +682,45 @@ function _s2w6BaseBuild(id, ctx = {}) {
       w: +(cw * VS).toFixed(4),
       h: +(ch * VS).toFixed(4),
       tint,
+      rotY,
     });
   }
 
   // 7. Walkable Interior: Front Curio Stall Passage + Rear Stockroom & Accounting Chamber
   // Front Arcade side crystal-ore showcase pedestals
   for (const sx of [A + 10, B - 16]) {
-    g.box(sx, FLOOR_Y + 1, 102, sx + 8, FLOOR_Y + 10, 134, PALETTE.woodDark);
-    g.box(sx + 2, FLOOR_Y + 11, 106, sx + 6, FLOOR_Y + 16, 114, PALETTE.amethystBright);
-    g.box(sx + 2, FLOOR_Y + 11, 120, sx + 6, FLOOR_Y + 15, 128, PALETTE.cyanDust);
+    g.box(sx, FLOOR_Y + 1, 102, sx + 8, FLOOR_Y + 10, 134, PALETTE.woodDark, 'timber');
+    buildFacetedCrystalCluster(g, sx + 4, FLOOR_Y + 11, 110, 6, PALETTE.amethystBright, PALETTE.amethystDeep);
+    g.box(sx + 2, FLOOR_Y + 11, 120, sx + 6, FLOOR_Y + 15, 128, PALETTE.cyanDust, 'sand');
   }
   // Rear Stockroom: Accounting ledger desk + crystal scale + tall sundry shelves
-  g.box(52, FLOOR_Y + 1, 56, 82, FLOOR_Y + 11, 70, PALETTE.woodDark);
-  g.box(51, FLOOR_Y + 12, 55, 83, FLOOR_Y + 13, 71, PALETTE.woodWarm);
-  g.box(58, FLOOR_Y + 14, 60, 68, FLOOR_Y + 15, 66, PALETTE.parchment);
+  g.box(52, FLOOR_Y + 1, 56, 82, FLOOR_Y + 11, 70, PALETTE.woodDark, 'timber');
+  g.box(51, FLOOR_Y + 12, 55, 83, FLOOR_Y + 13, 71, PALETTE.woodWarm, 'timber');
+  g.box(58, FLOOR_Y + 14, 60, 68, FLOOR_Y + 15, 66, PALETTE.parchment, 'plaster');
   g.box(74, FLOOR_Y + 14, 62, 76, FLOOR_Y + 20, 64, PALETTE.silverTrim, 'metal');
   // Tall crystal-dust & crate storage racks along Rear-East wall
   for (const bx of [118, 138]) {
-    g.box(bx - 6, FLOOR_Y + 1, C + 8, bx + 6, FLOOR_Y + 22, C + 18, PALETTE.woodDark);
-    g.box(bx - 4, FLOOR_Y + 12, C + 10, bx + 4, FLOOR_Y + 16, C + 16, bx === 118 ? PALETTE.amethystBright : PALETTE.goldDust);
+    g.box(bx - 6, FLOOR_Y + 1, C + 8, bx + 6, FLOOR_Y + 22, C + 18, PALETTE.woodDark, 'timber');
+    g.box(bx - 4, FLOOR_Y + 12, C + 10, bx + 4, FLOOR_Y + 16, C + 16, bx === 118 ? PALETTE.amethystBright : PALETTE.goldDust, bx === 118 ? 'glaze' : 'sand');
   }
 
-  // Wrought-iron ghostly-glow lanterns (emissive_lamp) inside & along front stall portal
+  // Wrought-iron ghostly-glow lanterns (emissive_rune) hung from ceiling beams & bracketed to portal
   for (const [lx, lz] of [
     [66, 62],
     [130, 62],
     [66, 118],
     [130, 118],
   ]) {
-    buildIronGlowLantern(g, lx, PLATE - 15, lz);
+    buildIronGlowLantern(g, lx, PLATE - 15, lz, PLATE);
   }
-  buildIronGlowLantern(g, MID_X - 15, FLOOR_Y + 34, D_WALL + 4);
-  buildIronGlowLantern(g, MID_X + 15, FLOOR_Y + 34, D_WALL + 4);
+  // Bracketed exterior portal lanterns (anchored solidly back into facade at D_WALL)
+  for (const lx of [MID_X - 15, MID_X + 15]) {
+    g.box(lx - 1, FLOOR_Y + 42, D_WALL, lx + 1, FLOOR_Y + 43, D_WALL + 5, PALETTE.ironDark, 'iron');
+    buildIronGlowLantern(g, lx, FLOOR_Y + 34, D_WALL + 4, FLOOR_Y + 42);
+  }
+
+  // Prune any disconnected/floating voxels against ground
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
@@ -600,9 +744,10 @@ function _s2w6BaseBuild(id, ctx = {}) {
     : clothRecords.map((b, idx) => ({
         position: toLocal(b.x, b.y, b.z),
         size: [b.w, b.h],
+        rotation: [0, b.rotY || 0, 0],
         tint: b.tint,
         pin: 'top',
-        amplitude: 0.055,
+        amplitude: 0.045,
         phase: idx * 0.58,
       }));
 
@@ -632,6 +777,7 @@ function _s2w6BaseBuild(id, ctx = {}) {
     foundationMeta,
     glassPanes,
     clothParts,
+    dryShell: true,
     groundOffsetY: 0,
   });
 

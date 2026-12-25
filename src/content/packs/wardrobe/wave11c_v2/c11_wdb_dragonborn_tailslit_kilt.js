@@ -86,16 +86,17 @@ function forgeKiltGeometry(dyes) {
   // Heavy bronze-studded war belt around pelvis: y=89..98
   for (let y = 89; y <= 98; y += 1) {
     const isTopRim = y === 98 || y === 90;
-    const radX = isTopRim ? 19.8 : 19.2;
-    const radZ = y <= 91 ? 13.8 : (isTopRim ? 12.6 : 12.0);
+    const radX = isTopRim ? 20.4 : 19.8;
+    const radZ = y <= 91 ? 13.8 : (isTopRim ? 13.0 : 12.6);
     for (let z = -16; z <= 16; z += 1) {
       for (let x = -22; x <= 21; x += 1) {
         const ax = x - xMid;
         const az = z - zMid;
         const outside = (ax / radX) ** 2 + (az / radZ) ** 2;
-        const inside = (ax / (radX - 2.3)) ** 2 + (az / (radZ - 2.3)) ** 2;
+        const inside = (ax / (radX - 2.6)) ** 2 + (az / (radZ - 2.6)) ** 2;
         if (outside > 1.0 || inside < 1.0) continue;
-        if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 11 : 8) && y <= 98) continue;
+        // Smooth elliptical inner bore clearance (no rectangular corner holes)
+        if ((ax / (radX - 2.6)) ** 2 + (az / (radZ - 2.6)) ** 2 < 1.0) continue;
 
         const isBuckle = az > 8.5 && Math.abs(ax) <= 3.5 && y >= 91 && y <= 97;
         const isStud = (y === 94 && Math.abs(Math.round(ax)) % 5 === 0) || (az > 8.5 && (y === 91 || y === 97) && Math.abs(Math.round(ax)) % 6 === 0);
@@ -111,13 +112,13 @@ function forgeKiltGeometry(dyes) {
     }
   }
 
-  // Tiered overlapping war-kilt plates below y=89 with deep side slits and rear tail notch
-  for (let y = 50; y <= 88; y += 1) {
-    const f = (88 - y) / 38;
-    const tierStep = Math.floor(f * 3) * 0.8;
-    const rx = 19.6 + f * 3.8 + tierStep;
-    const rz = 12.6 + f * 3.2 + tierStep * 0.6;
-    const wall = 2.4;
+  // Tiered overlapping war-kilt plates below y=89 with clean side slits and rear tail notch
+  for (let y = 52; y <= 88; y += 1) {
+    const f = (88 - y) / 36;
+    const tierStep = Math.floor(f * 3) * 0.6;
+    const rx = 20.2 + f * 3.6 + tierStep;
+    const rz = 13.0 + f * 3.0 + tierStep * 0.5;
+    const wall = 2.6;
 
     for (let z = -19; z <= 18; z += 1) {
       for (let x = -26; x <= 25; x += 1) {
@@ -128,17 +129,17 @@ function forgeKiltGeometry(dyes) {
         if (outE > 1.0 || inE < 1.0) continue;
 
         // Distinct rear tail-slit notch carved up into the back of the kilt
-        if (y <= 82 && az < -7.5 && Math.abs(ax) <= 4.2) continue;
-        // Deep lateral battle slits
-        if (y <= 79 && Math.abs(az) < 4.5 && Math.abs(ax) > 13.0) continue;
+        if (y <= 80 && az < -7.5 && Math.abs(ax) <= 4.0) continue;
+        // Clean lateral battle slits starting below hip band
+        if (y <= 76 && Math.abs(az) < 3.6 && Math.abs(ax) > 13.0) continue;
         // Split cleanly at center seam below y=86
         if (y <= 86 && Math.abs(ax) < 0.7 && az < 6.0 && az > -6.0) continue;
-        // Jagged chevron hem cutouts
+        // Smooth chevron hem cutouts without detached teeth
         const zig = Math.abs((Math.round(ax) % 6));
-        if (y < 53 + (zig > 3 ? 6 - zig : zig)) continue;
+        if (y < 54 + Math.min(2, zig > 3 ? 6 - zig : zig)) continue;
 
-        // Strict body clearance
-        if (z >= -10 && z <= 9 && x >= -18 && x <= 17) continue;
+        // Smooth elliptical inner bore clearance keeping outer hip wall solid
+        if ((ax / (rx - wall)) ** 2 + (az / (rz - wall)) ** 2 < 1.0) continue;
 
         const leftSide = x <= -1;
         const bone = leftSide ? 'thigh.L' : 'thigh.R';
@@ -147,7 +148,7 @@ function forgeKiltGeometry(dyes) {
 
         const isScaleBand = y <= 68 || (Math.abs(ax) > 14.5 && y <= 76);
         const isBronzeRivet = (y === 82 || y === 70 || y === 58) && (Math.round(Math.abs(ax)) % 4 === 0) && Math.abs(az) > 6.5;
-        const isTabard = az > 8.0 && Math.abs(ax) <= 4.2 && y >= 54;
+        const isTabard = az > 8.0 && Math.abs(ax) <= 4.2 && y >= 55;
         const isTabardBorder = isTabard && (Math.abs(ax) >= 3.2 || y <= 57);
 
         if (isBronzeRivet || isTabardBorder) {
@@ -214,6 +215,7 @@ export function build(options = {}) {
     if (lodLevel >= 1 && (v.y & 1)) continue;
     grid.set(v.x - mnX + 1, v.y - mnY + 1, v.z - mnZ + 1, v.color, KILT_MATS.indexOf(v.material) + 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(KILT_ID, grid, {
     lodLevel,

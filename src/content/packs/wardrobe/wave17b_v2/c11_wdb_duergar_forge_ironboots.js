@@ -304,6 +304,7 @@ export function buildVisual(options = {}) {
     if (lodLevel >= 1 && (v.y & 1)) continue;
     vg.set(v.x - x0 + 1, v.y - y0 + 1, v.z - z0 + 1, v.color, mMap.get(v.material) || 1);
   }
+  vg.pruneFloatingVoxels({ policy: 'ground' });
   const h = buildCraftAssetHandle(FORGE_BOOT_ID, vg, {
     lodLevel,
     id: FORGE_BOOT_ID,

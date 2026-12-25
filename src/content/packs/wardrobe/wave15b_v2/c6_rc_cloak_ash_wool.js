@@ -96,64 +96,48 @@ function forgeAshCloak(sw) {
     return [sw.furLight, sw.furMid, sw.furDark][q];
   };
 
-  // Thick folded traveler's hood bunched behind upper back (y=146..158, z=-14..-21)
-  for (let y = 146; y <= 158; y += 1) {
-    const k = (y - 146) / 12;
-    const span = Math.round(12 - Math.abs(k - 0.45) * 4.5);
-    const zBack = -14 - Math.round(Math.sin(k * Math.PI) * 6.5);
+  // Compact folded traveler's hood bunched behind upper back (y=141..149, z=-15..-22)
+  for (let y = 141; y <= 149; y += 1) {
+    const k = (y - 141) / 8;
+    const span = Math.round(10 - Math.abs(k - 0.45) * 3.5);
+    const zBack = -16 - Math.round(Math.sin(k * Math.PI) * 5.5);
     for (let x = -span; x <= span; x += 1) {
-      const zFold = zBack + Math.round((x / Math.max(1, span)) ** 2 * 2.5);
-      const cuff = y >= 156 || Math.abs(x) >= span - 1;
-      for (let z = -14; z >= zFold; z -= 1) {
+      const zFold = zBack + Math.round((x / Math.max(1, span)) ** 2 * 2.0);
+      const cuff = y >= 148 || Math.abs(x) >= span - 1;
+      for (let z = -15; z >= zFold; z -= 1) {
         add(x, y, z, cuff ? sw.sandTrim : woolBlock(x, y), 'fabric', 'BACK', false);
       }
     }
   }
 
-  // Rugged wolf-ash fur collar draped over shoulders (y=150..152)
-  for (const s of [-1, 1]) {
-    for (let z = -15; z <= 11; z += 1) {
-      const f = (z + 15) / 26;
-      const limit = Math.round(15.5 - f * 4.5);
-      for (let ax = 7; ax <= limit; ax += 1) {
-        const x = s * ax;
-        const thick = (ax >= 9 && ax <= limit - 1 && z <= 6) ? 1 : 0;
-        for (let dy = 0; dy <= thick; dy += 1) {
-          add(x, 150 + dy, z, furTone(x, 150 + dy, z), 'fur', 'CHEST', false);
-        }
+  // Rugged wolf-ash fur collar draped strictly behind shoulders (y=143..146, |x|<=12, z=-17..-15)
+  for (let y = 143; y <= 146; y += 1) {
+    const hw = y === 146 ? 10 : 12;
+    for (let x = -hw; x <= hw; x += 1) {
+      for (let z = -17; z <= -15; z += 1) {
+        add(x, y, z, furTone(x, y, z), 'fur', 'BACK', false);
       }
     }
   }
 
-  // Front wool mantle & diagonal iron ring-pin clasp (y=138..150, z=11..12)
-  for (let y = 138; y <= 150; y += 1) {
-    const half = y >= 146 ? 12 : 10;
-    for (let x = -half; x <= half; x += 1) {
-      if (y >= 147 && Math.abs(x) <= 5) continue;
-      if (y <= 140 && Math.abs(x) <= 3) continue;
-      const isFur = y >= 146;
-      const col = isFur ? furTone(x, y, 11) : woolBlock(x, y);
-      add(x, y, 11, col, isFur ? 'fur' : 'fabric', 'CHEST', false);
-    }
-  }
-  // Diagonal forged iron ring-pin across collarbone
+  // Rear diagonal forged iron ring-pin clasp anchoring collar into drape (y=140..145, z=-18..-16)
   for (let x = -6; x <= 6; x += 1) {
-    const y = Math.round(143 + x * 0.16);
+    const y = Math.round(142 + x * 0.16);
     const isRing = Math.abs(x - 2) <= 2;
     const isCenterPin = x === 2;
-    add(x, y, 12, isCenterPin ? sw.ironBright : (isRing ? sw.ironMid : sw.ironDark), 'iron', 'CHEST', false);
+    add(x, y, -18, isCenterPin ? sw.ironBright : (isRing ? sw.ironMid : sw.ironDark), 'iron', 'BACK', false);
     if (isRing) {
-      add(x, y + 1, 12, sw.ironMid, 'iron', 'CHEST', false);
-      add(x, y - 1, 12, sw.ironDark, 'iron', 'CHEST', false);
+      add(x, y + 1, -18, sw.ironMid, 'iron', 'BACK', false);
+      add(x, y - 1, -18, sw.ironDark, 'iron', 'BACK', false);
     }
   }
 
-  // Deep pleated A-line ash wool rear drape with weathered stepped hem (y=60..145, z <= -14)
-  for (let y = 60; y <= 145; y += 1) {
-    const f = (145 - y) / 85;
-    const hw = Math.round(16 + f * 9.5);
-    const flare = y < 94 ? Math.round((94 - y) * 0.22) : 0;
-    const zIn = -14 - Math.round(f * 2.0) - flare;
+  // Deep pleated A-line ash wool rear drape with weathered stepped hem (y=60..144, z <= -15)
+  for (let y = 60; y <= 144; y += 1) {
+    const f = (144 - y) / 84;
+    const hw = Math.round(13 + f * 11.5);
+    const flare = y < 98 ? Math.round((98 - y) * 0.28) : 0;
+    const zIn = -16 - Math.round(f * 3.5) - flare;
     for (let x = -hw; x <= hw; x += 1) {
       // Weathered stepped lower hem edge
       const jag = Math.round(Math.abs(Math.sin(x * 0.72)) * 4.5 + Math.abs(Math.cos(x * 0.35)) * 2.5);
@@ -164,7 +148,7 @@ function forgeAshCloak(sw) {
       const isTrimHem = y <= 63 + jag;
       const isSideBorder = Math.abs(x) >= hw - 1;
       const isWeftBand = y === 120 || y === 121 || y === 84;
-      const isCloth = y <= 142;
+      const isCloth = y <= 140;
 
       for (let z = zIn; z >= zOut; z -= 1) {
         let col = woolBlock(x, y);
@@ -206,6 +190,7 @@ function toGrid(voxels) {
     const k = ASH_MATS.indexOf(v.material) + 1;
     g.set(v.x - minX + 1, v.y - minY + 1, v.z - minZ + 1, v.color, k > 0 ? k : 1);
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

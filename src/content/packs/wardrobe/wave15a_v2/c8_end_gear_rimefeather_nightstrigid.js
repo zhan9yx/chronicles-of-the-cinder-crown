@@ -96,69 +96,46 @@ function assembleNightstrigid(opts) {
 
   const cx = -0.5;
 
-  // 1) Rigid owl-ruff shoulder yoke & crescent throat clasp (y=145..151, clear of chest/shoulders/arms)
-  for (let y = 145; y <= 151; y += 1) {
-    const u = (151 - y) / 6;
-    const outerX = 16.5 + u * 8.5;
-    const outerZ = 11.2 + u * 4.5;
-    const innerX = Math.max(11.5, outerX - 3.6);
-    const innerZ = Math.max(8.5, outerZ - 3.4);
-    for (let z = -17; z <= 14; z += 1) {
-      for (let x = -26; x <= 25; x += 1) {
-        const dx = x - cx;
-        const dz = z + 1.5;
-        const out = (dx / outerX) ** 2 + (dz / outerZ) ** 2;
-        const inn = (dx / innerX) ** 2 + (dz / innerZ) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
-        // Front open below throat clasp
-        if (y < 146 && dz > 5 && Math.abs(dx) < 5.5) continue;
-
-        const isMoonClasp = dz > 9.0 && y >= 145 && y <= 149 && Math.hypot(dx, y - 147) <= 3.1;
-        const isClaspRim = dz > 9.0 && y >= 145 && y <= 149 && Math.hypot(dx, y - 147) <= 4.0;
-        const region = dz >= -0.5 ? 'CHEST' : 'BACK';
-
+  // 1) Compact rear owl-ruff shoulder yoke & crescent moon clasp (y=140..146, |x|<=13, z=-17..-15)
+  for (let y = 140; y <= 146; y += 1) {
+    const hw = y >= 145 ? 10 : 13;
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      for (let z = -17; z <= -15; z += 1) {
+        const isMoonClasp = z === -17 && y >= 141 && y <= 145 && Math.hypot(dx, y - 143) <= 2.6;
+        const isClaspRim = z === -17 && y >= 141 && y <= 145 && Math.hypot(dx, y - 143) <= 3.5;
         if (isMoonClasp) {
-          const core = Math.hypot(dx, y - 147) <= 1.4;
-          put(x, y, z, core ? t.iceCore : t.silvBright, core ? 'ice' : 'metal', 'chest', region);
+          const core = Math.hypot(dx, y - 143) <= 1.2;
+          put(cx + dx, y, z, core ? t.iceCore : t.silvBright, core ? 'ice' : 'metal', 'chest', 'BACK');
         } else if (isClaspRim) {
-          put(x, y, z, t.silvMid, 'metal', 'chest', region);
-        } else if (y >= 148) {
-          put(x, y, z, (x + y) % 2 === 0 ? t.snowBright : t.snowMid, 'fur', 'chest', region);
+          put(cx + dx, y, z, t.silvMid, 'metal', 'chest', 'BACK');
+        } else if (y >= 144) {
+          put(cx + dx, y, z, (dx + y) % 2 === 0 ? t.snowBright : t.snowMid, 'fur', 'chest', 'BACK');
         } else {
-          put(x, y, z, (z % 2 === 0) ? t.snowCool : t.plumeSlate, (z % 2 === 0) ? 'fur' : 'feather', 'chest', region);
+          put(cx + dx, y, z, (z % 2 === 0) ? t.snowCool : t.plumeSlate, (z % 2 === 0) ? 'fur' : 'feather', 'chest', 'BACK');
         }
       }
     }
   }
-  // Connect back of rigid yoke down to rear drape top (y=140..145, z=-15..-14)
-  for (let y = 140; y <= 145; y += 1) {
-    for (let dx = -16; dx <= 16; dx += 1) {
-      put(cx + dx, y, -14, t.snowMid, 'fur', 'chest', 'BACK');
-      put(cx + dx, y, -15, t.snowBright, 'fur', 'chest', 'BACK');
-    }
-  }
 
-  // 2) Twin jagged rime-ice shoulder horns anchored on outer yoke (y=147..161)
+  // 2) Twin jagged rime-ice horns anchored rearward on back yoke, sweeping back & up clear of arms/head
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let k = 0; k <= 14; k += 1) {
-      const f = k / 14;
-      const hx = cx + sgn * (19.0 + f * 7.0);
-      const hy = 147 + f * 13.5;
-      const hz = -5.5 - f * 5.0;
-      const r = 2.6 * (1 - f * 0.65);
+    for (let k = 0; k <= 12; k += 1) {
+      const f = k / 12;
+      const hx = cx + sgn * (10.5 + f * 6.0);
+      const hy = 142 + f * 10.0;
+      const hz = -16.5 - f * 6.5;
+      const r = 2.2 * (1 - f * 0.62);
       for (let dy = -2; dy <= 2; dy += 1) {
-        for (let dx = -3; dx <= 3; dx += 1) {
-          for (let dz = -3; dz <= 3; dz += 1) {
+        for (let dx = -2; dx <= 2; dx += 1) {
+          for (let dz = -2; dz <= 2; dz += 1) {
             if (Math.hypot(dx, dy, dz) > r) continue;
             const px = Math.round(hx + dx);
             const py = Math.round(hy + dy);
             const pz = Math.round(hz + dz);
             if (f < 0.28) {
-              put(px, py, pz, py % 2 === 0 ? t.silvMid : t.silvDark, 'metal', bone, region);
+              put(px, py, pz, py % 2 === 0 ? t.silvMid : t.silvDark, 'metal', 'chest', 'BACK');
             } else {
-              put(px, py, pz, f > 0.72 ? t.iceCore : (f > 0.45 ? t.iceMid : t.iceDeep), 'ice', bone, region);
+              put(px, py, pz, f > 0.72 ? t.iceCore : (f > 0.45 ? t.iceMid : t.iceDeep), 'ice', 'chest', 'BACK');
             }
           }
         }
@@ -166,10 +143,10 @@ function assembleNightstrigid(opts) {
     }
   }
 
-  // 3) Rear serrated owl-wing plumage drape (cloth: true, chest/BACK, strictly z <= -14)
+  // 3) Rear serrated owl-wing plumage drape (cloth: true, chest/BACK, strictly z <= -15)
   for (let y = 74; y <= 141; y += 1) {
     const f = (141 - y) / 67;
-    const halfSpan = 16.5 + Math.pow(f, 0.78) * 12.5;
+    const halfSpan = 13.0 + Math.pow(f, 0.78) * 15.5;
     for (let dx = -Math.ceil(halfSpan); dx <= Math.ceil(halfSpan); dx += 1) {
       const nx = dx / Math.max(1, halfSpan);
       // 7 pointed owl primary feather tips along hem
@@ -177,7 +154,7 @@ function assembleNightstrigid(opts) {
       const tipFloor = 74 + featherWave * 14.0 + Math.abs(nx) * 4.5;
       if (y < tipFloor) continue;
 
-      const zOuter = Math.round(-15.2 - f * 4.8 + nx * nx * 2.2);
+      const zOuter = Math.round(-16.5 - f * 6.0 + nx * nx * 2.2);
       const isFeatherTip = y <= tipFloor + 5.0;
       const isEdgeGlow = Math.abs(nx) > 0.88 && y < 126;
       const isMidShaft = Math.abs((dx + 60) % 7 - 3.5) <= 0.6;
@@ -187,7 +164,7 @@ function assembleNightstrigid(opts) {
       // Connect top edge solidly to rigid back yoke
       const isCloth = y <= 139;
       for (let tLayer = 0; tLayer < 2; tLayer += 1) {
-        const pz = Math.min(-14, zOuter + tLayer);
+        const pz = Math.min(-15, zOuter + tLayer);
         if (isUpperSnow && tLayer === 0) {
           put(cx + dx, y, pz, y >= 138 ? t.snowBright : t.snowMid, 'fur', 'chest', 'BACK', isCloth);
         } else if (isFeatherTip || isEdgeGlow) {
@@ -270,6 +247,7 @@ function makeOwlGrid(voxels, lodLevel) {
   for (const v of voxels) {
     g.set(v.x + ox, v.y + oy, v.z + oz, v.color, matMap.get(v.material) || 1);
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

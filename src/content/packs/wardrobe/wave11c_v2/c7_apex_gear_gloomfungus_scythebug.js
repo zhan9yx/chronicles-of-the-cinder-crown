@@ -104,10 +104,10 @@ function generateScythebugVoxels(shades) {
   // Pelvis carapace girdle (y=89..98)
   for (let y = 89; y <= 98; y++) {
     const beltBand = y >= 94;
-    const swingFlare = y <= 92 ? 3.2 : 0;
-    const rxIn = beltBand ? 18.8 : 19.6;
-    const rzIn = (beltBand ? 11.6 : 12.2) + swingFlare;
-    const thick = beltBand ? 2.4 : 2.1;
+    const swingFlare = y <= 93 ? ((94 - y) / 5) * 3.0 : 0;
+    const rxIn = beltBand ? 18.8 : 19.2 + (94 - y) * 0.1;
+    const rzIn = (beltBand ? 11.6 : 12.0) + swingFlare;
+    const thick = beltBand ? 2.4 : 2.2;
     for (let z = -19; z <= 18; z++) {
       for (let x = -24; x <= 23; x++) {
         const dx = x + 0.5;
@@ -211,13 +211,13 @@ function generateScythebugVoxels(shades) {
     const isLeft = side < 0;
     const bone = isLeft ? 'shin.L' : 'shin.R';
     const region = isLeft ? 'SHIN_L' : 'SHIN_R';
-    for (let y = 16; y <= 43; y++) {
+    for (let y = 16; y <= 45; y++) {
       const cx = isLeft ? -12.0 : 11.0;
-      const cz = y <= 28 ? -3.8 : (-3.8 + ((y - 28) / 16) * 4.6);
-      const rxIn = y <= 22 ? 5.6 : (y <= 36 ? 7.0 : 6.6);
-      const rzIn = y <= 22 ? 5.8 : (y <= 36 ? 7.4 : 7.2);
+      const cz = y <= 28 ? -3.8 : (-3.8 + ((y - 28) / 17) * 4.6);
+      const rxIn = y <= 22 ? 5.6 : (y <= 36 ? 7.0 : 7.4);
+      const rzIn = y <= 22 ? 5.8 : (y <= 36 ? 7.4 : 8.2);
       const plate = (y >= 26 && y <= 40) ? 0.9 : 0;
-      const thick = 1.9 + plate * 0.6;
+      const thick = 2.0 + plate * 0.6;
       for (let z = -16; z <= 14; z++) {
         for (let x = isLeft ? -24 : 2; x <= (isLeft ? -3 : 23); x++) {
           const dx = x - cx;
@@ -227,7 +227,7 @@ function generateScythebugVoxels(shades) {
           if (dIn < 1.0 || dOut > 1.0) continue;
 
           const isAnkleBand = y <= 19;
-          const isFrontShin = dz > 2.5 && y >= 22 && y <= 42;
+          const isFrontShin = dz > 2.5 && y >= 22 && y <= 44;
           const isGlowLine = isFrontShin && Math.abs(dx) <= 1.2 && (y % 6 < 2);
           let mat = 'fabric';
           let col = quantShade(shades.under, x, y, z);
@@ -297,6 +297,7 @@ function buildGridFromVoxels(voxels, lodLevel) {
     if (lodLevel >= 1 && (v.y & 1)) continue;
     grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, matIndex[v.material] || 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

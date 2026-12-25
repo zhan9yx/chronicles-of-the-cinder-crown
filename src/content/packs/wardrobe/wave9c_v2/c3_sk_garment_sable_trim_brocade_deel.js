@@ -118,7 +118,7 @@ function generateDeelWearable(options) {
   };
 
   // Floor-skimming split riding deel robe (y = 58..148)
-  for (let y = 94; y <= 148; y += 1) {
+  for (let y = 58; y <= 148; y += 1) {
     const bone = y <= 115 ? 'spine' : 'chest';
     let rx = 20.0;
     let rzF = 12.6;
@@ -211,21 +211,27 @@ function generateDeelWearable(options) {
     const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
     const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
 
-    // Shoulder bridge joining chest to sleeve
-    for (let y = 145; y <= 145; y += 1) {
-      const x0 = side < 0 ? -27 : 20;
-      const x1 = side < 0 ? -21 : 26;
-      for (let x = x0; x <= x1; x += 1) {
-        for (let z = -9; z <= 6; z += 1) {
-          const isOut = side < 0 ? x === x0 : x === x1;
-          if (y < 145 && !isOut && z > -9 && z < 6) continue;
+    // Rounded organic shoulder transition sloping from collar/chest down to sleeve top
+    const xBase = side < 0 ? -19 : 18;
+    for (let k = 0; k <= 8; k += 1) {
+      const f = k / 8;
+      const x = xBase + side * k;
+      const yTop = Math.round(146 - f * f * 5);
+      const yBot = yTop - 2;
+      const zHalf = 9.2 - f * 1.4;
+      const zMid = -1.6;
+      for (let z = -11; z <= 8; z += 1) {
+        const dz = z - zMid;
+        if (Math.abs(dz) > zHalf) continue;
+        const drop = Math.round(Math.pow(Math.abs(dz) / Math.max(1, zHalf), 2.4) * 2);
+        for (let y = yBot - drop; y <= yTop - drop; y += 1) {
           put(x, y, z, weaveTone(x, y, z, p.jadeHi, p.jadeMid, 5), 'silk', shBone);
         }
       }
     }
 
-    // Sleeve shell (y=98..141)
-    for (let y = 98; y <= 141; y += 1) {
+    // Sleeve shell (y=98..144)
+    for (let y = 98; y <= 144; y += 1) {
       const isFore = y < 112;
       const cxL = isFore ? -27.0 - (112 - y) * 0.22 : -21.5 - (140 - y) * 0.19;
       const cxS = side < 0 ? cxL : -1.0 - cxL;
@@ -250,6 +256,38 @@ function generateDeelWearable(options) {
           }
           put(x, y, z, col, mat, bone);
         }
+      }
+    }
+  }
+
+  // Prune floating / disconnected 6-connected voxels
+  {
+    const visited = new Set();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let best = null;
+    for (const startKey of store.keys()) {
+      if (visited.has(startKey)) continue;
+      const comp = [];
+      const q = [startKey];
+      visited.add(startKey);
+      while (q.length) {
+        const k = q.pop();
+        comp.push(k);
+        const v = store.get(k);
+        for (const [dx, dy, dz] of dirs) {
+          const nk = `${v.x + dx},${v.y + dy},${v.z + dz}`;
+          if (store.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            q.push(nk);
+          }
+        }
+      }
+      if (!best || comp.length > best.length) best = comp;
+    }
+    if (best) {
+      const keep = new Set(best);
+      for (const k of [...store.keys()]) {
+        if (!keep.has(k)) store.delete(k);
       }
     }
   }
@@ -301,6 +339,7 @@ function buildDeelGrid(voxels, lodLevel) {
       DEEL_MAT_NUM[v.material] || 1
     );
   }
+  vol.pruneFloatingVoxels({ policy: 'largest_component' });
   return vol;
 }
 

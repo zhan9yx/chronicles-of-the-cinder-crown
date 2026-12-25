@@ -119,21 +119,21 @@ function assembleStarweave(cfg) {
     cells.set(`${px},${py},${pz}`, rec);
   };
 
-  // Swallowtail sweeping dorsal cape (y=26..150, strictly z <= -14, cloth: true)
-  for (let y = 26; y <= 150; y += 1) {
-    const drop = (150 - y) / 124;
+  // Swallowtail sweeping dorsal cape (y=26..148, strictly z <= -15, cloth: true)
+  for (let y = 26; y <= 148; y += 1) {
+    const drop = (148 - y) / 122;
     const halfSpan = 14 + drop * 12;
-    const zBack = -18 - drop * 8;
+    const zBack = -19 - drop * 9;
     for (let x = -Math.ceil(halfSpan); x <= Math.ceil(halfSpan); x += 1) {
       const ratio = x / Math.max(1, halfSpan);
       const swallowFloor = 26 + Math.round(Math.abs(ratio) * 14);
       if (y < swallowFloor) continue;
-      const curveZ = Math.round(zBack + ratio * ratio * 4.5 + Math.sin(ratio * Math.PI * 3) * drop * 1.1);
+      const curveZ = Math.round(zBack + ratio * ratio * 4.2 + Math.sin(ratio * Math.PI * 3) * drop * 1.0);
       const edgeTrim = y <= swallowFloor + 1 || Math.abs(Math.abs(x) - halfSpan) <= 1.3;
       const hitStar = starCoords.some(([sx, sy]) => Math.abs(x - sx) + Math.abs(y - sy) <= 1);
       const innerNebula = Math.abs(ratio) < 0.58 && ((y + x * 2) % 13 < 4);
 
-      const pz = Math.min(-14, curveZ);
+      const pz = Math.min(-15, curveZ);
       if (hitStar) {
         const core = starCoords.some(([sx, sy]) => x === sx && y === sy);
         stamp(x, y, pz, core ? runeCore : runeCyan, 'emissive_rune', true);
@@ -147,34 +147,34 @@ function assembleStarweave(cfg) {
     }
   }
 
-  // Tall upturned crescent sorcerous collar behind neck and lower head (y=150..176)
-  for (let y = 150; y <= 176; y += 1) {
-    const rise = (y - 150) / 26;
-    const widthX = 13 + rise * 7;
-    const backZ = -14 - rise * 4;
+  // Lowered upturned crescent collar swept rearward behind neck (y=147..156, z <= -16)
+  for (let y = 147; y <= 156; y += 1) {
+    const rise = (y - 147) / 9;
+    const widthX = 11 + rise * 4;
+    const backZ = -18 - rise * 3.5;
     for (let x = -Math.ceil(widthX); x <= Math.ceil(widthX); x += 1) {
-      const hornPeak = 171 + Math.round(Math.min(5, Math.abs(x) * 0.25));
+      const hornPeak = 153 + Math.round(Math.min(3, Math.abs(x) * 0.22));
       if (y > hornPeak) continue;
       const nx = x / Math.max(1, widthX);
-      const pz = Math.round(backZ + nx * nx * 5.0);
+      const pz = Math.min(-16, Math.round(backZ + nx * nx * 2.5));
       const isCollarRim = y >= hornPeak - 1 || Math.abs(Math.abs(x) - widthX) <= 1.2;
       if (isCollarRim) {
         stamp(x, y, pz, astralCellTint(trimBrass, x, y, pz, 2), 'brass', false);
       } else {
-        const col = pz <= -16 ? nebula : midnight;
+        const col = pz <= -19 ? nebula : midnight;
         stamp(x, y, pz, astralCellTint(col, x, y, pz, 3), 'silk', false);
       }
       stamp(x, y, pz - 1, astralCellTint(midnight, x, y, pz - 1, 3), 'silk', false);
     }
   }
 
-  // Shoulder silk ribbons curving cleanly forward over the chest shoulder crest
+  // Slim shoulder silk ribbons curving cleanly forward over the chest shoulder crest
   for (const sgn of [-1, 1]) {
-    for (let z = -15; z <= 12; z += 1) {
-      const sy = z >= -6 && z <= 4 ? 151 : 150;
-      for (let w = 9; w <= 13; w += 1) {
+    for (let z = -19; z <= 10; z += 1) {
+      const sy = z >= -6 && z <= 4 ? 148 : 147;
+      for (let w = 9; w <= 11; w += 1) {
         const px = sgn * w;
-        const border = w === 13;
+        const border = w === 11;
         stamp(
           px,
           sy,
@@ -183,30 +183,25 @@ function assembleStarweave(cfg) {
           border ? 'brass' : 'silk',
           false,
         );
-        stamp(px, sy + 1, z, astralCellTint(midnight, px, sy + 1, z, 3), 'silk', false);
       }
     }
-    // Front drop straps descending to crescent moon brooch
-    for (let y = 142; y <= 150; y += 1) {
-      for (let w = 9; w <= 11; w += 1) {
-        stamp(sgn * w, y, 11, astralCellTint(midnight, sgn * w, y, 11, 2), 'silk', false);
-        stamp(sgn * w, y, 12, astralCellTint(trimSteel, sgn * w, y, 12, 2), 'forged_metal', false);
+    // Front drop straps descending to crescent moon brooch (flush z=10)
+    for (let y = 141; y <= 147; y += 1) {
+      for (let w = 9; w <= 10; w += 1) {
+        stamp(sgn * w, y, 10, astralCellTint(w === 10 ? trimSteel : midnight, sgn * w, y, 10, 2), w === 10 ? 'forged_metal' : 'silk', false);
       }
     }
   }
 
-  // Crescent moon astral throat clasp spanning chest (y=141..145, z=12..13)
-  for (let x = -9; x <= 9; x += 1) {
+  // Flush crescent moon astral throat clasp spanning upper chest (y=140..142, z=10)
+  for (let x = -8; x <= 8; x += 1) {
     const midStar = Math.abs(x) <= 2;
-    for (let y = 142; y <= 144; y += 1) {
-      if (Math.abs(x) <= 4 && y === 142) {
-        stamp(x, y, 13, runeCyan, 'emissive_rune', false);
-      }
+    for (let y = 140; y <= 142; y += 1) {
       stamp(
         x,
         y,
-        12,
-        midStar ? runeCore : astralCellTint(trimSteel, x, y, 12, 2),
+        10,
+        midStar ? (y === 141 ? runeCore : runeCyan) : astralCellTint(trimSteel, x, y, 10, 2),
         midStar ? 'emissive_rune' : 'forged_metal',
         false,
       );

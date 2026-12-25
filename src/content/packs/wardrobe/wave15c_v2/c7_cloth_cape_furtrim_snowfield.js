@@ -128,40 +128,29 @@ function sculptSnowfieldCape(pal) {
     store.set(`${ix},${iy},${iz}`, node);
   };
 
-  // Plush sculpted snow-fox fur shoulder cowl & hooded nape (y=145..158)
-  for (let y = 145; y <= 158; y += 1) {
-    const isUpperNape = y >= 151;
-    const radX = isUpperNape ? 11.2 - (y - 151) * 0.45 : 21.0 - (y - 145) * 1.1;
-    const radZ = isUpperNape ? 8.2 : 12.6 - (y - 145) * 0.35;
+  // Rear-only snow-fox fur nape ruff (y=141..146, strictly z <= -11 to clear head/upperArm.R)
+  for (let y = 141; y <= 146; y += 1) {
+    const radX = 14.5 - (y - 141) * 0.6;
+    const radZ = 12.2 - (y - 141) * 0.3;
     for (let x = -Math.ceil(radX) - 1; x <= Math.ceil(radX) + 1; x += 1) {
-      for (let z = -Math.ceil(radZ) - 4; z <= 12; z += 1) {
-        // Keep neck & upper chest body completely clear
-        if (y >= 149 && Math.abs(x + 0.5) <= 7.2 && z >= -7.8 && z <= 3.5) continue;
-        if (y <= 148 && Math.abs(x + 0.5) <= 13.5 && z >= -9.2 && z <= 8.5) continue;
-        if (y <= 148 && z > 6) continue;
-        if (y <= 144 && z < 10) continue;
-
-        const qOuter = ((x + 0.5) / radX) ** 2 + ((z + 2.5) / radZ) ** 2;
+      for (let z = -Math.ceil(radZ) - 5; z <= -11; z += 1) {
+        const qOuter = ((x + 0.5) / radX) ** 2 + ((z + 4.5) / radZ) ** 2;
         if (qOuter > 1.05) continue;
-        // Front fur collar slit
-        if (z > 4 && Math.abs(x + 0.5) < (y >= 150 ? 6.5 : 5.5)) continue;
-        if (y >= 152 && z > -2) continue;
-
-        const qInner = ((x + 0.5) / Math.max(3, radX - 4.0)) ** 2 + ((z + 2.5) / Math.max(3, radZ - 4.2)) ** 2;
-        if (qInner < 0.85 && z > -11) continue;
+        const qInner = ((x + 0.5) / Math.max(3, radX - 3.2)) ** 2 + ((z + 4.5) / Math.max(3, radZ - 3.0)) ** 2;
+        if (qInner < 0.85 && z > -13) continue;
 
         const tuft = Math.abs((x * 7 + y * 5 + z * 3) % 5);
-        const fIdx = tuft === 0 ? 0 : (tuft <= 2 ? 2 : (y >= 152 ? 4 : 3));
+        const fIdx = tuft === 0 ? 0 : (tuft <= 2 ? 2 : (y >= 145 ? 4 : 3));
         add(x, y, z, pal.furShades[fIdx], 'fur', 'BACK', false);
       }
     }
   }
 
-  // Broad rear shoulder bridge ensuring solid 26-connectivity to the cloth drape at z<=-14
-  for (let x = -18; x <= 17; x += 1) {
-    for (let y = 145; y <= 148; y += 1) {
-      for (let z = -15; z <= -11; z += 1) {
-        const edge = Math.abs(x) >= 15 || y >= 147;
+  // Rear shoulder bridge ensuring solid 26-connectivity to the cloth drape at z<=-16
+  for (let x = -13; x <= 12; x += 1) {
+    for (let y = 141; y <= 144; y += 1) {
+      for (let z = -17; z <= -13; z += 1) {
+        const edge = Math.abs(x) >= 11 || y >= 144;
         const idx = (Math.abs(x) + y + Math.abs(z)) % 3;
         add(
           x, y, z,
@@ -174,17 +163,16 @@ function sculptSnowfieldCape(pal) {
     }
   }
 
-  // Front fur lapels + three horizontal forged-metal winter frog-clasp closures (y=134..147, z=11..13)
-  for (let y = 134; y <= 147; y += 1) {
+  // Slim front fur lapels (y=135..143, z=9..10) clear of arm sweep
+  for (let y = 135; y <= 143; y += 1) {
     for (const side of [-1, 1]) {
-      const lapelCenter = side * 11.5;
-      for (let dx = -3; dx <= 3; dx += 1) {
+      const lapelCenter = side * 9.0;
+      for (let dx = -1; dx <= 1; dx += 1) {
         const px = Math.round(lapelCenter + dx);
-        const isTrim = Math.abs(dx) >= 2;
-        const pz = 11 + (Math.abs(dx) <= 1 ? 1 : 0);
+        const isTrim = dx === side;
         const shade = ((Math.abs(px) + y) % 3 === 0) ? 1 : 3;
         add(
-          px, y, pz,
+          px, y, 9,
           isTrim ? pal.furShades[shade] : pal.woolShades[2],
           isTrim ? 'fur' : 'fabric',
           'CHEST',
@@ -193,53 +181,52 @@ function sculptSnowfieldCape(pal) {
       }
     }
   }
-  // Over-shoulder fur strap bridges connecting lapels solidly to the shoulder cowl (y=146..148)
+  // Slender over-shoulder fur strap bridges connecting lapels solidly to rear ruff (|x|=9..10, y=144)
   for (const side of [-1, 1]) {
-    const xStart = side > 0 ? 11 : -12;
-    for (let x = xStart; side > 0 ? x <= 17 : x >= -17; x += side) {
-      for (let z = -12; z <= 11; z += 1) {
-        const edge = Math.abs(x) >= 16 || Math.abs(x) <= 12;
-        add(x, 146, z, pal.furShades[edge ? 2 : 3], 'fur', z > 0 ? 'CHEST' : 'BACK', false);
-        add(x, 147, z, pal.furShades[edge ? 3 : 4], 'fur', z > 0 ? 'CHEST' : 'BACK', false);
+    for (const x of [side * 9, side * 10]) {
+      for (let z = -14; z <= 9; z += 1) {
+        const edge = Math.abs(x) === 10;
+        add(x, 144, z, pal.furShades[edge ? 2 : 3], 'fur', z > 0 ? 'CHEST' : 'BACK', false);
       }
+      add(x, 143, 9, pal.furShades[3], 'fur', 'CHEST', false);
     }
   }
 
-  for (const fy of [135, 139, 143]) {
-    for (let x = -10; x <= 10; x += 1) {
-      const isKnot = Math.abs(x) <= 1 || Math.abs(x) === 6 || Math.abs(x) === 7;
-      const mIdx = Math.abs(x) === 0 ? 3 : (Math.abs(x) === 6 ? 2 : 1);
+  // Three slim forged-metal frog-clasp closures flush at z=9..10
+  for (const fy of [136, 139, 142]) {
+    for (let x = -8; x <= 8; x += 1) {
+      const isKnot = Math.abs(x) <= 1 || Math.abs(x) === 5 || Math.abs(x) === 6;
+      const mIdx = Math.abs(x) === 0 ? 3 : (Math.abs(x) === 5 ? 2 : 1);
       add(
-        x, fy, 12,
+        x, fy, 9,
         isKnot ? pal.metalShades[mIdx] : pal.woolShades[4],
         isKnot ? 'forged_metal' : 'fabric',
         'CHEST',
         false
       );
-      if (Math.abs(x) <= 1 || Math.abs(x) === 7) {
-        add(x, fy, 13, pal.metalShades[mIdx], 'forged_metal', 'CHEST', false);
+      if (Math.abs(x) <= 1) {
+        add(x, fy, 10, pal.metalShades[mIdx], 'forged_metal', 'CHEST', false);
       }
     }
   }
 
-  // Wide flared A-line arctic winter cloak rear drape (y=42..145, cloth: true, strictly z <= -14)
-  for (let y = 42; y <= 145; y += 1) {
-    const progress = (145 - y) / 103;
-    const halfSpan = 18.5 + Math.pow(progress, 0.92) * 14.5;
-    const zCurve = -15.5 - progress * 10.5;
-    const isFurHem = y <= 52;
-    const isFrostBand = y >= 56 && y <= 65;
+  // Wide flared A-line arctic winter cloak rear drape (y=44..143, cloth: true, strictly z <= -17)
+  for (let y = 44; y <= 143; y += 1) {
+    const progress = (143 - y) / 99;
+    const halfSpan = 16.5 + Math.pow(progress, 0.92) * 14.5;
+    const zCurve = -18.0 - progress * 12.0;
+    const isFurHem = y <= 53;
+    const isFrostBand = y >= 57 && y <= 66;
 
     for (let x = -Math.ceil(halfSpan); x <= Math.ceil(halfSpan); x += 1) {
       const nx = x / halfSpan; // -1..1
-      // Gentle arched wrap toward sides while keeping rear clearance z<=-15
       const arch = (nx * nx) * (1.2 + progress * 1.4);
       const wave = Math.sin(nx * Math.PI * 3.5) * (0.4 + progress * 1.1);
-      const outerZ = Math.min(-15, Math.round(zCurve + arch + wave - 1));
-      const innerZ = Math.min(-14, outerZ + 1);
+      const outerZ = Math.min(-18, Math.round(zCurve + arch + wave - 1));
+      const innerZ = Math.min(-17, outerZ + 1);
 
       const isSideFur = Math.abs(x) >= halfSpan - 3.6;
-      const tuftCut = isFurHem && y <= 44 && ((Math.abs(x) % 3) === 1);
+      const tuftCut = isFurHem && y <= 46 && ((Math.abs(x) % 3) === 1);
       if (tuftCut) continue;
 
       const isFur = isFurHem || isSideFur;

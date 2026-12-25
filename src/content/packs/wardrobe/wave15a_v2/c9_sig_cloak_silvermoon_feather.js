@@ -123,20 +123,19 @@ function engraveCrescentSeal(dx, y) {
 }
 
 function layerPlumeTrain(writer, c) {
-  // Tapered moon-petal ceremonial feather train from y=44..144
-  for (let y = 44; y <= 144; y += 1) {
-    const t = (144 - y) / 100;
-    // Graceful petal swell around mid-back, tapering cleanly to a point near y=44
+  // Tapered moon-petal ceremonial feather train from y=44..143 (pulled rearward to clear pelvis/thigh)
+  for (let y = 44; y <= 143; y += 1) {
+    const t = (143 - y) / 99;
     const envelope = t < 0.45
-      ? 18 + Math.sin((t / 0.45) * (Math.PI * 0.5)) * 7
-      : Math.max(3, 25 * Math.cos(((t - 0.45) / 0.55) * (Math.PI * 0.47)));
+      ? 15 + Math.sin((t / 0.45) * (Math.PI * 0.5)) * 7
+      : Math.max(3, 22 * Math.cos(((t - 0.45) / 0.55) * (Math.PI * 0.47)));
     const halfSpan = Math.round(envelope);
-    const zBase = -15 - Math.floor(Math.sin(t * Math.PI * 0.9) * 4.5);
+    const zBase = -17 - Math.floor(Math.sin(t * Math.PI * 0.9) * 5.5);
 
     for (let x = -halfSpan; x <= halfSpan; x += 1) {
       const u = Math.abs(x) / Math.max(1, halfSpan);
       const flute = Math.round(Math.cos(u * Math.PI * 4) * 0.65);
-      const backZ = Math.min(-15, zBase + Math.floor(u * u * 2.5) + flute);
+      const backZ = Math.min(-17, zBase + Math.floor(u * u * 2.5) + flute);
 
       const isTierEdge = (y === 128 || y === 116 || y === 104) && Math.abs(Math.sin(x * 0.55)) < 0.65;
       const isCrescent = engraveCrescentSeal(x, y);
@@ -165,7 +164,7 @@ function layerPlumeTrain(writer, c) {
         writer.write(x, y, backZ - 1, featherTone === 0 ? c.silvBright : c.pearlBright, featherTone === 0 ? 'metal' : 'feather', 'chest', 'BACK', true);
       }
 
-      if (y >= 52 && y <= 142 && u < 0.82 && ((x + y) % 2 === 0)) {
+      if (y >= 52 && y <= 141 && u < 0.82 && ((x + y) % 2 === 0)) {
         writer.write(x, y, backZ + 1, c.twilDeep, 'silk', 'chest', 'BACK', true);
       }
     }
@@ -173,82 +172,72 @@ function layerPlumeTrain(writer, c) {
 }
 
 function fanWingTips(writer, c) {
-  // Back mantle neck-arc yoke (strictly z <= -12 below y=146)
-  for (let x = -17; x <= 16; x += 1) {
-    const capY = 145 + (Math.abs(x) <= 7 ? 2 : 0);
-    for (let y = 142; y <= capY; y += 1) {
-      const zFront = y >= 146 ? -10 : -12;
-      for (let z = -16; z <= zFront; z += 1) {
+  // Back mantle neck-arc yoke pulled rearward (x=-13..12, y=141..144, z=-17..-13)
+  for (let x = -13; x <= 12; x += 1) {
+    const capY = 143 + (Math.abs(x) <= 6 ? 1 : 0);
+    for (let y = 141; y <= capY; y += 1) {
+      for (let z = -17; z <= -13; z += 1) {
         const trim = y === capY;
         writer.write(x, y, z, trim ? c.silvBright : c.pearlPure, trim ? 'metal' : 'feather', 'chest', 'BACK', false);
       }
     }
   }
 
-  // Sweeping swan-wing shoulder crests & delicate straps to front sapphire clasp
+  // Slender over-shoulder straps (|x|=8..9) & rear-swept swan-wing feather crests (clear of upperArm.R/L)
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-
-    for (let z = -16; z <= 11; z += 1) {
-      const sy = z <= -11 ? 145 : (z <= 5 ? 146 : Math.round(146 - ((z - 5) / 6) * 6));
-      const xEdge = sgn < 0 ? -13 : 12;
-      for (let w = 0; w < 4; w += 1) {
+    for (let z = -16; z <= 9; z += 1) {
+      const sy = z <= -12 ? 143 : (z <= 5 ? 144 : Math.round(144 - ((z - 5) / 4) * 4));
+      const xEdge = sgn < 0 ? -9 : 8;
+      for (let w = 0; w < 2; w += 1) {
         const px = xEdge + sgn * w;
-        const targetBone = (Math.abs(px) >= 16 && z >= -7 && z <= 3 && sy >= 145) ? bone : 'chest';
-        const targetReg = targetBone === 'chest' ? (z < 0 ? 'BACK' : 'CHEST') : region;
-        const col = w === 0 ? c.silvBright : (w === 3 ? c.pearlMist : c.pearlPure);
-        writer.write(px, sy, z, col, w === 0 ? 'metal' : 'feather', targetBone, targetReg, false);
-        if (z <= -12 || z >= 9) {
-          writer.write(px, sy - 1, z, c.twilMid, 'silk', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
-        }
+        const col = w === 0 ? c.silvBright : c.pearlPure;
+        writer.write(px, sy, z, col, w === 0 ? 'metal' : 'feather', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
       }
     }
 
-    // Feathered curved wing tips sweeping upward & outward from shoulders (anchored at y=146)
-    for (let step = 0; step <= 11; step += 1) {
-      const u = step / 11;
-      const wx = sgn * (16 + u * 6.5);
-      const wy = 146 + u * 8.5;
-      const wz = -4 - u * 6.0;
-      const span = 3 - Math.floor(u * 2);
+    // Feathered curved wing tips rooted behind upper back shoulder blades, sweeping upward & rearward
+    for (let step = 0; step <= 10; step += 1) {
+      const u = step / 10;
+      const wx = sgn * (10 + u * 5.5);
+      const wy = 142 + u * 9.0;
+      const wz = -16 - u * 7.5;
+      const span = 2 - Math.floor(u * 1.5);
       for (let dz = -span; dz <= span; dz += 1) {
-        const isTip = step >= 9 || dz === -span;
+        const isTip = step >= 8 || dz === -span;
         writer.write(
           wx,
           wy,
           wz + dz,
           isTip ? c.silvBright : (dz > 0 ? c.pearlBright : c.pearlMist),
           isTip ? 'metal' : 'feather',
-          bone,
-          region,
+          'chest',
+          'BACK',
           false,
         );
-        if (step <= 6 && dz <= 0) {
-          writer.write(wx + sgn, wy - 1, wz + dz, c.twilLight, 'silk', bone, region, false);
+        if (step <= 5 && dz <= 0) {
+          writer.write(wx + sgn, wy - 1, wz + dz, c.twilLight, 'silk', 'chest', 'BACK', false);
         }
       }
     }
 
     // Vertical silver chain connector down to front clasp bar
-    const connX = sgn < 0 ? -13 : 12;
-    for (let y = 139; y <= 141; y += 1) {
-      writer.write(connX, y, 10, c.silvDark, 'metal', 'chest', 'CHEST', false);
-      writer.write(connX, y, 11, c.silvBright, 'metal', 'chest', 'CHEST', false);
+    const connX = sgn < 0 ? -9 : 8;
+    for (let y = 138; y <= 140; y += 1) {
+      writer.write(connX, y, 9, c.silvBright, 'metal', 'chest', 'CHEST', false);
     }
   }
 
-  // Front silver-bezel sapphire crescent medallion clasp (y=135..141, z=10..12)
-  for (let x = -13; x <= 12; x += 1) {
-    writer.write(x, 139, 10, c.silvDark, 'metal', 'chest', 'CHEST', false);
-    if (Math.abs(x) <= 4) {
-      for (let y = 136; y <= 142; y += 1) {
-        const d = Math.hypot(x + 0.5, y - 139);
-        if (d > 3.4) continue;
-        const inner = d <= 1.7;
-        writer.write(x, y, 11, inner ? c.sapphMid : c.silvBright, inner ? 'metal' : 'metal', 'chest', 'CHEST', false);
-        if (inner && d <= 1.1) {
-          writer.write(x, y, 12, c.sapphGlow, 'emissive_rune', 'chest', 'CHEST', false);
+  // Slim front silver-bezel sapphire crescent medallion clasp flush at z=9..10 (clear of braided_beard)
+  for (let x = -9; x <= 8; x += 1) {
+    writer.write(x, 138, 9, c.silvDark, 'metal', 'chest', 'CHEST', false);
+    if (Math.abs(x) <= 3) {
+      for (let y = 136; y <= 140; y += 1) {
+        const d = Math.hypot(x + 0.5, y - 138);
+        if (d > 2.6) continue;
+        const inner = d <= 1.3;
+        writer.write(x, y, 9, inner ? c.sapphMid : c.silvBright, 'metal', 'chest', 'CHEST', false);
+        if (inner && d <= 0.9) {
+          writer.write(x, y, 10, c.sapphGlow, 'emissive_rune', 'chest', 'CHEST', false);
         }
       }
     }
