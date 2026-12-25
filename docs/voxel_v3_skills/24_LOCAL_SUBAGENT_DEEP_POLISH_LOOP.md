@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.9`, evolved `2026-12-25` across **`136` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `48` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.10`, evolved `2026-12-25` across **`140` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `52` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.10` (`2026-12-25`, Batch L2-Arch #35 `acc00298`, crossing `140` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **`2x2` Crossbar Interior-Center `1.41 vox` Pin-Gap Trap**: On a `2`-vox tall by `2`-vox deep crossbar, anchoring a cloth top edge at exact midpoint `(y, z)` sits inside the greedy-meshed quad interior (`1.41 vox` from outer vertices). Anchor at voxel-face-adjacent `(rodY + 0.5, rodFrontZ + 0.5)` with `2`-vox contrasting brass collars at `t = -0.4, 0, +0.4` for `maxClothPinGapVoxels: 0.00`.
+  - **Showcase Bow-Window Split-Pane & Interior Bookstack/Staircase Clearance**: Split bow-window glazing into left/right `glassPanes` clearing the central mullion (`d = outerMullion - 1.5`), keep display mannequins/pastries behind the wall plane, inset floor-to-ceiling interior bookcases `>= 10-12` vox from outer wall planes (or on window-free piers), and keep perimeter staircases clear of side window cavities (`0/90` occluded glass).
 
 - **`v2.9` (`2026-12-25`, Batch L2-Arch #34 `8396f245`, crossing `136` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **1-Vox-Thick Collars on Freestanding `+X`/`-X` Racks (`0.00` Asymmetric Pin Gap)**: On freestanding drying racks, stamp a 1-vox-thick brass collar strictly at `outX` and anchor the cloth pin at `outX + (outSide < 0 ? 0.25 : 0.75)` so greedy-meshed crossbars emit vertices at `0.00 vox` on both `-X` and `+X` sides; mount wall banners strictly inside flat shaft zones below stepped-pier necking caps (`rodY <= spring - 12`, `width <= pierWidth`) for `declipped: 0`.

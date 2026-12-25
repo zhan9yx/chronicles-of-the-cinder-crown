@@ -3811,7 +3811,7 @@ function laShopSpec(mod, span) {
 export const PART1_SHOP_CONFIGS = Object.freeze({
   c8_shop_hundred_herb_apothecary: laShopSpec(la21ShopHundredHerbApothecary, [172, 174, 157]),
   c8_shop_heavy_armor_fitting_hall: laShopSpec(la21ShopHeavyArmorFittingHall, [181, 181, 131]),
-  c8_shop_tiered_archive_bookhall: laShopSpec(la21ShopTieredArchiveBookhall, [159, 188, 138]),
+  c8_shop_tiered_archive_bookhall: laShopSpec(la21ShopTieredArchiveBookhall, [159, 188, 139]),
   c8_shop_redbrick_hearth_bakery: laShopSpec(la21ShopRedbrickHearthBakery, [175, 179, 135]),
   c8_shop_brocade_tailor_atelier: laShopSpec(la22ShopBrocadeTailorAtelier, [141, 152, 104]),
   c8_shop_chord_lute_atelier: laShopSpec(la22ShopChordLuteAtelier, [172, 174, 157]),
