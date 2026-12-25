@@ -30,8 +30,16 @@ pub mod surface_patch_render;
 pub mod types;
 pub mod watershed;
 
+pub use columns::site_grading;
 pub use composition_spec::*;
 pub use foundation::bearing_graph;
+pub use habitat::habitat_community;
+pub use mesher::refined_surface;
+pub use parcels::urban_blocks;
+pub use retaining::{
+    audit_retaining_articulation_plan, audit_retaining_wall_articulation,
+    solve_retaining_wall_articulation,
+};
 pub use site_contract::*;
 pub use street_section::{RoadSurfaceField, RoadSurfaceSample, SurfaceZone, sample_road_surface};
 pub use types::*;

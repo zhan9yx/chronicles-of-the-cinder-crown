@@ -681,6 +681,8 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 						"world_root": w,
 						"camera_pos": get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0)),
 						"strict_drift_check": true,
+						"enable_v5_streetwalls": true,
+						"v5_building_sidecars": _build_v5_building_sidecars(),
 					}
 					_v7_prepared_site = _city_composition_runtime.prepare_visual_site(v7_site_packet, v7_settings)
 					v7_prepared = bool(_v7_prepared_site.get("ok", false))
@@ -750,6 +752,8 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 		_v7_shoreline_active = bool(sh_rep.get("ok", false)) and int(sh_rep.get("section_count", 0)) > 0
 		if _v7_visual_site_active or _v6_composition_active:
 			refresh_v07_bearing_audit()
+			if w._svc_presentation != null and w._svc_presentation.has_method("register_v5_streetwall_fixture_lights"):
+				w._svc_presentation.register_v5_streetwall_fixture_lights()
 			w._v5_init_order_trace.append("v7_visual_site_mounted:%d" % _v7_site_revision_id)
 	elif v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
@@ -1566,7 +1570,129 @@ func get_visual_readiness() -> Dictionary:
 	rd["visual_site_mounted"] = _v7_visual_site_active
 	rd["shoreline_active"] = _v7_shoreline_active
 	rd["style_preset"] = str(w._v7_style_preset_code) if w != null else "B"
+	rd["horizon_v5_readiness"] = get_v5_horizon_readiness()
 	return rd
+
+
+func _resolve_active_horizon_node() -> Horizon:
+	if _v5_horizon != null and is_instance_valid(_v5_horizon):
+		return _v5_horizon
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_horizon"):
+		var hz_v: Variant = _terrain_streamer.call("get_horizon")
+		if hz_v is Horizon and is_instance_valid(hz_v):
+			return hz_v as Horizon
+	return null
+
+
+func get_v5_horizon_readiness(expected_anchor: Variant = null) -> Dictionary:
+	if _terrain_coordinator != null and _terrain_coordinator.has_method("get_horizon_coordinator"):
+		var hc: Variant = _terrain_coordinator.call("get_horizon_coordinator")
+		if hc != null and hc.has_method("get_readiness_report"):
+			var rep: Dictionary = hc.call("get_readiness_report", expected_anchor) as Dictionary
+			if bool(rep.get("ready", false)) or int(rep.get("ring_count", 0)) > 0:
+				return rep
+	var hz: Horizon = _resolve_active_horizon_node()
+	if hz != null and hz.has_method("get_horizon_readiness"):
+		return hz.call("get_horizon_readiness", expected_anchor) as Dictionary
+	return {
+		"ready": false,
+		"failure_reason": "horizon_unavailable",
+		"ring_count": 0,
+		"total_triangles": 0,
+		"anchor_matches_requested": false,
+	}
+
+
+func rebuild_v5_horizon_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
+	if _terrain_coordinator != null and _terrain_coordinator.has_method("get_horizon_coordinator"):
+		var hc: Variant = _terrain_coordinator.call("get_horizon_coordinator")
+		if hc != null and hc.has_method("rebuild_atomic") and bool(hc.call("has_bound_horizon")):
+			return hc.call("rebuild_atomic", camera_pos, ring0_outer_m) as Dictionary
+	var hz: Horizon = _resolve_active_horizon_node()
+	if hz != null and hz.has_method("rebuild_relief_rings_atomic"):
+		return hz.call("rebuild_relief_rings_atomic", camera_pos, ring0_outer_m) as Dictionary
+	return {"ok": false, "ready": false, "failure_reason": "horizon_unavailable"}
+
+
+static func _build_v5_building_sidecars() -> Array:
+	return [
+		{
+			"assetId": "mc11_lower_town_arcaded_shophouse",
+			"frontageWidthM": 12.0,
+			"depthM": 10.0,
+			"storeyHeightsM": [4.5, 3.5, 4.0],
+			"streetNormal": [0.0, 0.0, 1.0],
+			"awningClearanceM": 2.5,
+			"joinEdges": [
+				{"side": "left", "kind": "party_wall", "planeCoordM": -6.0, "normal": [-1.0, 0.0, 0.0], "spanM": 10.0, "flushFace": true, "cornerType": "flush_party_join"},
+				{"side": "right", "kind": "party_wall", "planeCoordM": 6.0, "normal": [1.0, 0.0, 0.0], "spanM": 10.0, "flushFace": true, "cornerType": "flush_party_join"},
+			],
+			"entranceSockets": [
+				{"socketId": "sock_shophouse_front_door", "role": "primary_shop_entrance", "at": [0.0, 0.25, 2.25], "normal": [0.0, 0.0, 1.0], "clearWidthM": 2.0, "clearHeightM": 2.75, "thresholdY": 0.25},
+			],
+			"foundationFootprint": [{"id": "plinth_shophouse_lot", "minX": -6.0, "maxX": 6.0, "minZ": -5.0, "maxZ": 5.0, "baseY": 0.0, "topY": 0.25, "profile": "street_curb_plinth"}],
+			"wallSurfaceBindings": [
+				{"zone": "ground_arcade_sandstone", "coordMode": "wall_uv", "facadeKitId": "facade_harbor_sandstone_ashlar", "semanticMaterial": "ashlar", "yRangeM": [0.25, 4.75], "forbidBaseLayerOverwrite": true},
+				{"zone": "upper_jetty_timber_plaster", "coordMode": "wall_uv", "facadeKitId": "facade_half_timber_lime_plaster", "semanticMaterial": "plaster", "yRangeM": [4.75, 8.25], "forbidBaseLayerOverwrite": true},
+			],
+			"fixtureSockets": [
+				{"id": "fix_shophouse_arcade_lantern_center", "kind": "lantern", "at": [0.0, 3.875, 3.5], "normal": [0.0, -1.0, 0.0], "clearanceM": 3.25},
+			],
+		},
+		{
+			"assetId": "mc12_corner_inn_and_guildhouse",
+			"frontageWidthM": 16.0,
+			"depthM": 16.0,
+			"storeyHeightsM": [4.5, 3.5, 3.0],
+			"streetNormal": [0.0, 0.0, 1.0],
+			"awningClearanceM": 3.125,
+			"joinEdges": [
+				{"side": "front", "kind": "street_primary", "planeCoordM": 8.0, "normal": [0.0, 0.0, 1.0], "spanM": 16.0, "flushFace": false, "cornerType": "corner_chamfer_turret"},
+				{"side": "left", "kind": "street_secondary", "planeCoordM": -8.0, "normal": [-1.0, 0.0, 0.0], "spanM": 16.0, "flushFace": false, "cornerType": "corner_chamfer_turret"},
+				{"side": "right", "kind": "party_wall", "planeCoordM": 8.0, "normal": [1.0, 0.0, 0.0], "spanM": 16.0, "flushFace": true, "cornerType": "square_quoin"},
+			],
+			"entranceSockets": [
+				{"socketId": "sock_inn_south_portal", "role": "primary_inn_portal", "at": [3.5, 0.5, 5.5], "normal": [0.0, 0.0, 1.0], "clearWidthM": 2.25, "clearHeightM": 3.25, "thresholdY": 0.5},
+				{"socketId": "sock_inn_corner_vestibule", "role": "corner_chamfer_entrance", "at": [-6.25, 0.5, 6.25], "normal": [-0.7071, 0.0, 0.7071], "clearWidthM": 2.0, "clearHeightM": 3.0, "thresholdY": 0.5},
+			],
+			"foundationFootprint": [{"id": "plinth_corner_inn_full", "minX": -8.0, "maxX": 8.0, "minZ": -8.0, "maxZ": 8.0, "baseY": 0.0, "topY": 0.5, "profile": "corner_street_plinth"}],
+			"wallSurfaceBindings": [
+				{"zone": "ground_arcade_ashlar", "coordMode": "wall_uv", "facadeKitId": "facade_dressed_limestone_ashlar", "semanticMaterial": "ashlar", "yRangeM": [0.5, 5.0], "forbidBaseLayerOverwrite": true},
+				{"zone": "upper_guild_half_timber", "coordMode": "wall_uv", "facadeKitId": "facade_half_timber_lime_plaster", "semanticMaterial": "plaster", "yRangeM": [5.0, 11.5], "forbidBaseLayerOverwrite": true},
+			],
+			"fixtureSockets": [
+				{"id": "fix_south_portal_lantern", "kind": "lantern", "at": [3.5, 4.0, 6.25], "normal": [0.0, 0.0, 1.0], "clearanceM": 3.25},
+			],
+		},
+		{
+			"assetId": "mc07_terraced_waterwheel_millhouse",
+			"frontageWidthM": 16.0,
+			"depthM": 16.0,
+			"storeyHeightsM": [4.5, 3.5],
+			"streetNormal": [0.0, 0.0, 1.0],
+			"awningClearanceM": 2.875,
+			"entranceSockets": [
+				{"socketId": "sock_mill_south_entry", "role": "primary_mill_courtyard_door", "at": [1.25, 1.0, 5.75], "normal": [0.0, 0.0, 1.0], "clearWidthM": 1.625, "clearHeightM": 2.5625, "thresholdY": 1.0},
+			],
+			"fixtureSockets": [
+				{"id": "fix_mill_entry_lantern", "kind": "lantern", "at": [2.875, 2.875, 6.25], "normal": [0.0, 0.0, 1.0], "clearanceM": 1.875},
+			],
+		},
+		{
+			"assetId": "mc08_customs_colonnade_hall",
+			"frontageWidthM": 24.0,
+			"depthM": 16.0,
+			"storeyHeightsM": [4.5, 4.0],
+			"streetNormal": [0.0, 0.0, 1.0],
+			"awningClearanceM": 3.25,
+			"entranceSockets": [
+				{"socketId": "sock_customs_civic_portal", "role": "primary_civic_portal", "at": [0.0, 0.5, 2.5], "normal": [0.0, 0.0, 1.0], "clearWidthM": 4.0, "clearHeightM": 4.0, "thresholdY": 0.5},
+			],
+			"fixtureSockets": [
+				{"id": "fix_customs_fascia_sign", "kind": "sign_bracket", "at": [0.0, 4.875, 4.5], "normal": [0.0, 0.0, 1.0], "clearanceM": 4.125},
+			],
+		},
+	]
 
 
 func get_site_revision_v7() -> Dictionary:

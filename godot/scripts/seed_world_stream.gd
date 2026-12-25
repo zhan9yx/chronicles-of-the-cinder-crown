@@ -2261,25 +2261,28 @@ func _append_adjacent_border_retaining_masonry(
 				terrace_tier_count = maxi(terrace_tier_count, tier_cnt)
 
 				# A. Rhythmic stepped masonry buttress/pilaster at bay boundary (spacing <= 5.2m <= 6.0m!)
+				#    Rise cleanly to the underside of the exterior cornice cap (top_y - 0.14m) so zero
+				#    buttress vertices protrude into the top terrace paving skin (top_y + 0.003m).
 				var butt_proj: float = 1.65 if is_tall else 0.95
 				var butt_w: float = 1.15 if is_tall else 0.78
-				var butt_h: float = (top_y - base_embed_y)
-				var butt_ctr2: Vector2 = b_start + out_n * (butt_proj * 0.5)
+				var butt_h: float = maxf((top_y - 0.14) - base_embed_y, 0.50)
+				var butt_ctr2: Vector2 = b_start + out_n * (butt_proj * 0.5 + 0.005)
 				var butt_sz: Vector3 = Vector3(butt_w, butt_h, butt_proj) if is_x_aligned else Vector3(butt_proj, butt_h, butt_w)
 				_append_terrace_box(st, Vector3(butt_ctr2.x, base_embed_y + butt_h * 0.5, butt_ctr2.y), butt_sz, wall_col.darkened(0.14), Vector2(mat_id, 0.50))
-				# Battered base plinth footing on buttress (wider + deeper)
+				# Battered base plinth footing on buttress (wider + deeper, strictly outside terrace edge)
 				var foot_h: float = minf(1.25, butt_h * 0.25)
 				var foot_proj: float = butt_proj + 0.42
-				var foot_ctr2: Vector2 = b_start + out_n * (foot_proj * 0.5)
+				var foot_ctr2: Vector2 = b_start + out_n * (foot_proj * 0.5 + 0.005)
 				var foot_sz: Vector3 = Vector3(butt_w + 0.34, foot_h, foot_proj) if is_x_aligned else Vector3(foot_proj, foot_h, butt_w + 0.34)
 				_append_terrace_box(st, Vector3(foot_ctr2.x, base_embed_y + foot_h * 0.5, foot_ctr2.y), foot_sz, wall_col.darkened(0.22), Vector2(mat_id, 0.50))
 				buttresses += 1
 
-				# B. Projecting dressed coping cap along top crest of bay
-				var cap_proj: float = 0.85
-				var cap_ctr2: Vector2 = bmid + out_n * (cap_proj * 0.35)
-				var cap_sz: Vector3 = Vector3(bay_len + 0.12, 0.36, cap_proj) if is_x_aligned else Vector3(cap_proj, 0.36, bay_len + 0.12)
-				_append_terrace_box(st, Vector3(cap_ctr2.x, top_y + 0.10, cap_ctr2.y), cap_sz, cap_stone, Vector2(9.0, 0.50))
+				# B. Projecting dressed coping cornice flush along the outer wall crest (strictly outside
+				#    walkable terrace paving footprint so it never intrudes onto paving skin or inlays)
+				var cap_proj: float = 0.72
+				var cap_ctr2: Vector2 = bmid + out_n * (cap_proj * 0.5 + 0.005)
+				var cap_sz: Vector3 = Vector3(bay_len + 0.12, 0.24, cap_proj) if is_x_aligned else Vector3(cap_proj, 0.24, bay_len + 0.12)
+				_append_terrace_box(st, Vector3(cap_ctr2.x, top_y - 0.02, cap_ctr2.y), cap_sz, cap_stone, Vector2(9.0, 0.50))
 
 				# C. Dry drainage weep outlet scupper near toe of wall (zero static water!)
 				var weep_ctr2: Vector2 = bmid + out_n * 0.18
@@ -2299,19 +2302,25 @@ func _append_adjacent_border_retaining_masonry(
 					var crown_y: float = adj_y + clear_h
 					var deck_top_y: float = maxf(adj_y + tier_h, crown_y + 0.48)
 					var clear_w: float = maxf(bay_len - butt_w, 1.85)
-					var shelf_ctr2: Vector2 = bmid + out_n * (shelf_d * 0.5)
+					var shelf_ctr2: Vector2 = bmid + out_n * (shelf_d * 0.5 + 0.005)
 
-					# Grounded threshold floor apron inside bay (embedded below adj_y!)
-					var apron_sz: Vector3 = Vector3(clear_w + 0.24, 0.42, shelf_d + 0.16) if is_x_aligned else Vector3(shelf_d + 0.16, 0.42, clear_w + 0.24)
-					_append_terrace_box(st, Vector3(shelf_ctr2.x, adj_y - 0.19, shelf_ctr2.y), apron_sz, wall_col.darkened(0.16), Vector2(mat_id, 0.25))
+					# Grounded threshold floor apron inside bay (embedded below adj_y, strictly outside wall face)
+					var apron_d: float = shelf_d + 0.08
+					var apron_ctr2: Vector2 = bmid + out_n * (apron_d * 0.5 + 0.005)
+					var apron_sz: Vector3 = Vector3(clear_w + 0.24, 0.42, apron_d) if is_x_aligned else Vector3(apron_d, 0.42, clear_w + 0.24)
+					_append_terrace_box(st, Vector3(apron_ctr2.x, adj_y - 0.19, apron_ctr2.y), apron_sz, wall_col.darkened(0.16), Vector2(mat_id, 0.25))
 
 					# Overhead gallery arch crown / terrace shelf slab strictly ABOVE crown_y (hollow below!)
 					var deck_h: float = maxf(deck_top_y - crown_y, 0.42)
-					var deck_sz: Vector3 = Vector3(bay_len + 0.10, deck_h, shelf_d + 0.12) if is_x_aligned else Vector3(shelf_d + 0.12, deck_h, bay_len + 0.10)
-					_append_terrace_box(st, Vector3(shelf_ctr2.x, crown_y + deck_h * 0.5, shelf_ctr2.y), deck_sz, wall_col.lightened(0.04), Vector2(9.0, 0.50))
+					var deck_d: float = shelf_d + 0.06
+					var deck_ctr2: Vector2 = bmid + out_n * (deck_d * 0.5 + 0.005)
+					var deck_sz: Vector3 = Vector3(bay_len + 0.10, deck_h, deck_d) if is_x_aligned else Vector3(deck_d, deck_h, bay_len + 0.10)
+					_append_terrace_box(st, Vector3(deck_ctr2.x, crown_y + deck_h * 0.5, deck_ctr2.y), deck_sz, wall_col.lightened(0.04), Vector2(9.0, 0.50))
 					# Projecting dressed coping cap on ground-tier terrace shelf
-					var s_cap_sz: Vector3 = Vector3(bay_len + 0.16, 0.18, shelf_d + 0.26) if is_x_aligned else Vector3(shelf_d + 0.26, 0.18, bay_len + 0.16)
-					_append_terrace_box(st, Vector3(shelf_ctr2.x, deck_top_y + 0.09, shelf_ctr2.y), s_cap_sz, cap_stone, Vector2(9.0, 0.50))
+					var s_cap_d: float = shelf_d + 0.18
+					var s_cap_ctr2: Vector2 = bmid + out_n * (s_cap_d * 0.5 + 0.005)
+					var s_cap_sz: Vector3 = Vector3(bay_len + 0.16, 0.18, s_cap_d) if is_x_aligned else Vector3(s_cap_d, 0.18, bay_len + 0.16)
+					_append_terrace_box(st, Vector3(s_cap_ctr2.x, deck_top_y + 0.09, s_cap_ctr2.y), s_cap_sz, cap_stone, Vector2(9.0, 0.50))
 
 					# Stepped planter bed (stone kerb + topsoil + moss/herb strip) along terrace shelf ledge
 					var kerb_ctr2: Vector2 = bmid + out_n * (shelf_d - 0.18)
@@ -2363,8 +2372,9 @@ func _append_adjacent_border_retaining_masonry(
 						var t_y0: float = adj_y + float(ti) * tier_h
 						var t_y1: float = minf(adj_y + float(ti + 1) * tier_h, top_y)
 						var t_proj: float = maxf(0.40, 1.05 - float(ti) * 0.16)
-						var band_ctr2: Vector2 = bmid + out_n * (t_proj * 0.5)
-						var band_sz: Vector3 = Vector3(bay_len + 0.10, 0.28, t_proj + 0.18) if is_x_aligned else Vector3(t_proj + 0.18, 0.28, bay_len + 0.10)
+						var band_d: float = t_proj + 0.18
+						var band_ctr2: Vector2 = bmid + out_n * (band_d * 0.5 + 0.005)
+						var band_sz: Vector3 = Vector3(bay_len + 0.10, 0.28, band_d) if is_x_aligned else Vector3(band_d, 0.28, bay_len + 0.10)
 						_append_terrace_box(st, Vector3(band_ctr2.x, t_y0 + 0.14, band_ctr2.y), band_sz, cap_stone, Vector2(9.0, 0.50))
 						# Recessed dark relieving arch panel framed between bay buttresses
 						var panel_h: float = maxf((t_y1 - t_y0) * 0.65, 0.85)

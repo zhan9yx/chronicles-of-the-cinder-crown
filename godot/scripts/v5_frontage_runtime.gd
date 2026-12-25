@@ -1113,10 +1113,11 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 			var cont_run: float = 0.0
 			var slot_idx: int = 0
 			var guard: int = 0
+			var max_guard: int = maxi(96, int(ceilf((end_u - cur_u) * 2.0)) + 32)
 			var alley_w: float = float(pol["planned_alley_width_m"])
 			var alley_cad: float = float(pol["planned_alley_cadence_m"])
 
-			while cur_u + minf(min_conn_w, min_main_w) <= end_u + 0.0001 and guard < 96:
+			while cur_u + minf(min_conn_w, min_main_w) <= end_u + 0.0001 and guard < max_guard:
 				guard += 1
 				var rem: float = end_u - cur_u
 				if enable_alley_depth and cont_run >= alley_cad and rem >= alley_w + minf(min_main_w, 10.0) + 4.0 and float(span["available_depth_m"]) >= 16.0:

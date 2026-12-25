@@ -630,6 +630,79 @@ func get_last_perf_receipt() -> Dictionary:
 	return _last_perf_receipt.duplicate(true)
 
 
+func get_v5_visual_parity_status() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	var horizon_rd: Dictionary = w._svc_streaming.get_v5_horizon_readiness() if (w._svc_streaming != null and w._svc_streaming.has_method("get_v5_horizon_readiness")) else {}
+	var ground_bind: Dictionary = w._v7_last_ground_bind_report.duplicate(true)
+	var streetwalls: Dictionary = w._city_composition_runtime.get_v5_frontage_report() if (w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime) and w._city_composition_runtime.has_method("get_v5_frontage_report")) else {}
+
+	var plaza_mat: Dictionary = {}
+	var retaining_stats: Dictionary = {}
+	if w._world_stream != null and is_instance_valid(w._world_stream):
+		if w._world_stream.has_method("get_city_dresser"):
+			var cd: Variant = w._world_stream.call("get_city_dresser")
+			if cd != null and is_instance_valid(cd) and cd.has_method("get_stats"):
+				var cd_st: Dictionary = cd.call("get_stats") as Dictionary
+				var r6: Dictionary = cd_st.get("round6_city", {}) as Dictionary
+				if r6.get("plaza_materialization", null) is Dictionary:
+					plaza_mat = (r6["plaza_materialization"] as Dictionary).duplicate(true)
+		var cap_mesh: Node = w._world_stream.get_node_or_null("CapitalTerraceMesh")
+		if cap_mesh != null and cap_mesh.has_meta("retaining_articulation_stats"):
+			retaining_stats = (cap_mesh.get_meta("retaining_articulation_stats", {}) as Dictionary).duplicate(true)
+
+	var surface_ownership: Dictionary = {}
+	if w._svc_streaming != null and w._svc_streaming._surface_patches != null and is_instance_valid(w._svc_streaming._surface_patches) and w._svc_streaming._surface_patches.has_method("get_ownership_stats"):
+		surface_ownership = (w._svc_streaming._surface_patches.call("get_ownership_stats") as Dictionary).duplicate(true)
+
+	var env_audit: Dictionary = w._svc_presentation.audit_v5_environment() if (w._svc_presentation != null and w._svc_presentation.has_method("audit_v5_environment")) else {}
+	var rust_caps: Dictionary = {}
+	if w._world_gen_node != null and is_instance_valid(w._world_gen_node) and w._world_gen_node.has_method("get_v5_parity_capabilities"):
+		rust_caps = (w._world_gen_node.call("get_v5_parity_capabilities") as Dictionary).duplicate(true)
+
+	var market_plaza: Dictionary = plaza_mat.get("market_plaza", {}) as Dictionary
+	var sw_metrics: Dictionary = streetwalls.get("metrics", {}) as Dictionary
+	var ok_all: bool = (
+		bool(ground_bind.get("ok", false))
+		and int(ground_bind.get("surface_array_layers", 0)) == 24
+		and int(ground_bind.get("facade_array_layers", 0)) == 16
+		and bool(ground_bind.get("isolated_arrays", false))
+		and bool(streetwalls.get("mounted", false))
+		and int(streetwalls.get("placement_count", 0)) > 0
+		and bool(market_plaza.get("ok", false))
+		and bool(env_audit.get("ok", false))
+	)
+	return {
+		"ok": ok_all,
+		"v5_01_horizon": horizon_rd,
+		"v5_02_v5_13_materials": {
+			"ok": bool(ground_bind.get("ok", false)),
+			"surface_array_verdict": str(ground_bind.get("surface_array_verdict", "")),
+			"surface_array_layers": int(ground_bind.get("surface_array_layers", 0)),
+			"facade_array_verdict": str(ground_bind.get("facade_array_verdict", "")),
+			"facade_array_layers": int(ground_bind.get("facade_array_layers", 0)),
+			"isolated_arrays": bool(ground_bind.get("isolated_arrays", false)),
+			"total_bound_count": int(ground_bind.get("total_bound_count", 0)),
+		},
+		"v5_07_streetwalls": {
+			"mounted": bool(streetwalls.get("mounted", false)),
+			"placement_count": int(streetwalls.get("placement_count", 0)),
+			"commercial_coverage_ratio": float(sw_metrics.get("commercial_buildable_coverage_01", sw_metrics.get("commercial_coverage_ratio", 0.0))),
+			"urban_coverage_ratio": float(sw_metrics.get("general_urban_buildable_coverage_01", sw_metrics.get("urban_coverage_ratio", 0.0))),
+			"overall_coverage_ratio": float(sw_metrics.get("overall_buildable_coverage_01", 0.0)),
+			"max_unplanned_gap_m": float(sw_metrics.get("max_unplanned_gap_m", 0.0)),
+			"all_hard_gates_passed": bool(sw_metrics.get("all_hard_gates_passed", false)),
+			"digest_hex": str(streetwalls.get("digest_hex", "")),
+		},
+		"v5_08_plaza": plaza_mat,
+		"v5_09_retaining": retaining_stats,
+		"v5_10_surface_ownership": surface_ownership,
+		"v5_14_environment": env_audit,
+		"rust_v5_capabilities": rust_caps,
+	}
+
+
 func cleanup_diagnostics_runtime() -> void:
 	if _perf_capture != null and is_instance_valid(_perf_capture):
 		if _perf_capture.has_method("cleanup"):

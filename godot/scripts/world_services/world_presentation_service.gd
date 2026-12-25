@@ -13,6 +13,7 @@ const FieldLoadout = preload("res://scripts/seed_field_loadout.gd")
 const ConversationCamera = preload("res://scripts/seed_conversation_camera.gd")
 const FixtureLighting = preload("res://scripts/seed_fixture_lighting.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
+const V5EnvironmentDiagnosticsScript = preload("res://scripts/v5_environment_diagnostics.gd")
 
 const VALID_STYLE_PRESETS: Array[String] = ["A", "B", "C"]
 const V07_DEFAULT_STYLE_PRESET: String = "B"
@@ -75,6 +76,10 @@ var _v7_visual_tour_external_poll: bool = false
 var _v7_visual_tour_quit_on_done: bool = false
 var _v7_last_tour_receipt: Dictionary = {}
 var _v7_cli_tour_config: Dictionary = {}
+var _v5_active_baseline_id: String = "noon_clear"
+var _v5_last_environment_frame: Dictionary = {}
+var _v5_last_environment_audit: Dictionary = {}
+var _v5_streetwall_fixtures_registered: int = 0
 
 var _cursor_locked: bool = false
 var _footstep_accum: float = 0.0
@@ -1413,37 +1418,81 @@ func bind_v7_ground_materials_in_scene(style_code: String) -> Dictionary:
 	var bound_terrain: int = 0
 	var bound_cobble: int = 0
 	var all_ok: bool = true
+	var surface_array_verdict: String = ""
+	var surface_array_layers: int = 0
+	var facade_array_verdict: String = ""
+	var facade_array_layers: int = 0
+	var isolated_arrays: bool = false
 
 	if not terrain_mats.is_empty() and not cobble_mats.is_empty():
-		var pair_err: Error = _v7_ground_material_binding.bind_material_pair(
+		var pair_res: Dictionary = _v7_ground_material_binding.bind_world_surface_and_facade_pair(
 			terrain_mats[0] as ShaderMaterial,
 			cobble_mats[0] as ShaderMaterial,
 			packet
 		)
-		if pair_err == OK:
+		if bool(pair_res.get("ok", false)):
 			bound_terrain += 1
 			bound_cobble += 1
+			surface_array_verdict = str(pair_res.get("surface_array_verdict", ""))
+			surface_array_layers = int(pair_res.get("surface_array_layers", 0))
+			facade_array_verdict = str(pair_res.get("facade_array_verdict", ""))
+			facade_array_layers = int(pair_res.get("facade_array_layers", 0))
+			isolated_arrays = bool(pair_res.get("isolated_arrays", false))
 		else:
 			all_ok = false
 		for ti: int in range(1, terrain_mats.size()):
-			if _v7_ground_material_binding.bind_ground_cover(terrain_mats[ti] as ShaderMaterial, packet) == OK:
-				bound_terrain += 1
+			var tm: ShaderMaterial = terrain_mats[ti] as ShaderMaterial
+			if _v7_ground_material_binding.bind_ground_cover(tm, packet) == OK:
+				var sa_t: Dictionary = _v7_ground_material_binding.bind_strict_surface_array(tm, true, 2)
+				var fa_t: Dictionary = _v7_ground_material_binding.bind_facade_cliff_strata(tm)
+				if bool(sa_t.get("ok", false)) and bool(fa_t.get("ok", false)):
+					bound_terrain += 1
+				else:
+					all_ok = false
 			else:
 				all_ok = false
 		for ci: int in range(1, cobble_mats.size()):
-			if _v7_ground_material_binding.bind_ground_cover(cobble_mats[ci] as ShaderMaterial, packet) == OK:
-				bound_cobble += 1
+			var cm: ShaderMaterial = cobble_mats[ci] as ShaderMaterial
+			if _v7_ground_material_binding.bind_ground_cover(cm, packet) == OK:
+				var sa_c: Dictionary = _v7_ground_material_binding.bind_strict_surface_array(cm, true, 2)
+				var fa_c: Dictionary = _v7_ground_material_binding.bind_retaining_wall_facade(cm)
+				if bool(sa_c.get("ok", false)) and bool(fa_c.get("ok", false)):
+					bound_cobble += 1
+				else:
+					all_ok = false
 			else:
 				all_ok = false
 	else:
 		for tm_v: Variant in terrain_mats:
-			if _v7_ground_material_binding.bind_ground_cover(tm_v as ShaderMaterial, packet) == OK:
-				bound_terrain += 1
+			var tm_s: ShaderMaterial = tm_v as ShaderMaterial
+			if _v7_ground_material_binding.bind_ground_cover(tm_s, packet) == OK:
+				var sa_ts: Dictionary = _v7_ground_material_binding.bind_strict_surface_array(tm_s, true, 2)
+				var fa_ts: Dictionary = _v7_ground_material_binding.bind_facade_cliff_strata(tm_s)
+				if bool(sa_ts.get("ok", false)) and bool(fa_ts.get("ok", false)):
+					bound_terrain += 1
+					surface_array_verdict = str(sa_ts.get("verdict", surface_array_verdict))
+					surface_array_layers = int(sa_ts.get("layer_count", surface_array_layers))
+					facade_array_verdict = str(fa_ts.get("verdict", facade_array_verdict))
+					facade_array_layers = int(fa_ts.get("layer_count", facade_array_layers))
+					isolated_arrays = bool(fa_ts.get("isolated_array", isolated_arrays))
+				else:
+					all_ok = false
 			else:
 				all_ok = false
 		for cm_v: Variant in cobble_mats:
-			if _v7_ground_material_binding.bind_ground_cover(cm_v as ShaderMaterial, packet) == OK:
-				bound_cobble += 1
+			var cm_s: ShaderMaterial = cm_v as ShaderMaterial
+			if _v7_ground_material_binding.bind_ground_cover(cm_s, packet) == OK:
+				var sa_cs: Dictionary = _v7_ground_material_binding.bind_strict_surface_array(cm_s, true, 2)
+				var fa_cs: Dictionary = _v7_ground_material_binding.bind_retaining_wall_facade(cm_s)
+				if bool(sa_cs.get("ok", false)) and bool(fa_cs.get("ok", false)):
+					bound_cobble += 1
+					surface_array_verdict = str(sa_cs.get("verdict", surface_array_verdict))
+					surface_array_layers = int(sa_cs.get("layer_count", surface_array_layers))
+					facade_array_verdict = str(fa_cs.get("verdict", facade_array_verdict))
+					facade_array_layers = int(fa_cs.get("layer_count", facade_array_layers))
+					isolated_arrays = bool(fa_cs.get("isolated_array", isolated_arrays))
+				else:
+					all_ok = false
 			else:
 				all_ok = false
 
@@ -1473,11 +1522,235 @@ func bind_v7_ground_materials_in_scene(style_code: String) -> Dictionary:
 		"bound_terrain_count": bound_terrain,
 		"bound_cobble_count": bound_cobble,
 		"total_bound_count": bound_terrain + bound_cobble,
+		"surface_array_verdict": surface_array_verdict,
+		"surface_array_layers": surface_array_layers,
+		"facade_array_verdict": facade_array_verdict,
+		"facade_array_layers": facade_array_layers,
+		"isolated_arrays": isolated_arrays,
 		"stone_scale_parity": parity,
 		"terrain_uniforms": terrain_snap,
 		"cobble_uniforms": cobble_snap,
 	}
 	return _v7_last_ground_bind_report.duplicate(true)
+
+
+func apply_v5_environment_baseline(
+	baseline_id: String,
+	viewer_pos: Vector3 = Vector3.INF,
+	overrides: Dictionary = {}
+) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	var norm_id: String = SeedLightingFrame.normalize_v5_baseline_id(baseline_id)
+	var tier_s: String = str(overrides.get("quality_tier", str(w._quality_tier)))
+	var frame: Dictionary = SeedLightingFrame.resolve_v5_baseline_frame(norm_id, tier_s, overrides)
+	if _v7_lighting_controller == null:
+		_v7_lighting_controller = SeedLightingFrame.new()
+	_v7_lighting_controller.bind_targets(w.sun_light, w.world_env, w, w.get_viewport())
+
+	var apply_res: Dictionary = _v7_lighting_controller.apply_frame(frame, true)
+	var effective_frame: Dictionary = apply_res.get("frame", frame) as Dictionary
+	if effective_frame.is_empty():
+		effective_frame = frame
+
+	var intent_d: Dictionary = effective_frame.get("intent", {}) as Dictionary
+	var sun_d: Dictionary = effective_frame.get("sun", {}) as Dictionary
+	var fog_d: Dictionary = effective_frame.get("fog", {}) as Dictionary
+	var tod_h: float = float(intent_d.get("time_of_day_h", 12.5))
+	var cond_id: String = str(effective_frame.get("condition_id", norm_id))
+	var w_id: String = str(intent_d.get("weather_id", "clear"))
+	var day_phase: float = fposmod(tod_h / 24.0, 1.0)
+
+	_v5_active_baseline_id = norm_id
+	_v5_last_environment_frame = effective_frame.duplicate(true)
+	_weather_mode_id = w_id
+	w._world_minutes = tod_h * 60.0
+
+	if sun_d.has("azimuth_deg"):
+		var az_deg: float = float(sun_d["azimuth_deg"])
+		if w.atmo_ctrl != null and is_instance_valid(w.atmo_ctrl):
+			w.atmo_ctrl.sun_azimuth_degrees = az_deg
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", az_deg)
+
+	var aerial_rep: Dictionary = publish_environment_frame(effective_frame)
+	record_atmo_quantized_state(day_phase)
+	_sync_anchored_world_fixture_lights(w)
+
+	var eff_viewer: Vector3 = viewer_pos
+	if not eff_viewer.is_finite():
+		if w.player != null and is_instance_valid(w.player):
+			eff_viewer = w.player.global_position
+		else:
+			eff_viewer = Vector3(48.5, 13.7, -452.2)
+
+	var fix_diag: Dictionary = {}
+	if _fixture_lighting != null and is_instance_valid(_fixture_lighting):
+		var solar_deg: float = rad_to_deg(float(sun_d.get("solar_elevation_rad", deg_to_rad(float(sun_d.get("elevation_deg", 45.0))))))
+		_fixture_solar_deg = solar_deg
+		var w_ctx: Dictionary = {
+			"condition_id": cond_id,
+			"weather_id": w_id,
+			"rain_intensity_01": float(intent_d.get("rain_intensity", 0.0)),
+			"wetness_01": float(intent_d.get("wetness", 0.0)),
+			"sky_overcast_01": float(intent_d.get("cloud_cover", 0.14)),
+			"fog_density": float(fog_d.get("volumetric_fog_density", fog_d.get("fog_density", 0.002))),
+		}
+		_fixture_lighting.apply_condition(cond_id, eff_viewer, tier_s)
+		_fixture_lighting.update_viewer(eff_viewer, tier_s, solar_deg, w_ctx)
+		if _fixture_lighting.has_method("get_diagnostics"):
+			fix_diag = _fixture_lighting.call("get_diagnostics") as Dictionary
+
+	var audit: Dictionary = audit_v5_environment({
+		"frame": effective_frame,
+		"quality_tier": tier_s,
+	})
+	return {
+		"ok": bool(apply_res.get("ok", false)) and bool(audit.get("ok", false)),
+		"requested_baseline_id": baseline_id,
+		"baseline_id": norm_id,
+		"condition_id": cond_id,
+		"time_of_day_h": tod_h,
+		"weather_id": w_id,
+		"quality_tier": tier_s,
+		"frame": effective_frame,
+		"lighting_apply": apply_res,
+		"aerial_sync": aerial_rep,
+		"fixture_diagnostics": fix_diag,
+		"audit": audit,
+	}
+
+
+func audit_v5_environment(options: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	_sync_anchored_world_fixture_lights(w)
+	var frame: Dictionary = options.get("frame", _v5_last_environment_frame) as Dictionary
+	var tier_s: String = str(options.get("quality_tier", str(w._quality_tier)))
+	if frame.is_empty():
+		frame = SeedLightingFrame.resolve_v5_baseline_frame(_v5_active_baseline_id, tier_s)
+	var audit_opts: Dictionary = {
+		"frame": frame,
+		"quality_tier": tier_s,
+		"scene_root": w,
+	}
+	var res: Dictionary = V5EnvironmentDiagnosticsScript.audit_environment_state(
+		w.sun_light,
+		w.world_env,
+		_fixture_lighting,
+		audit_opts
+	)
+	_v5_last_environment_audit = res.duplicate(true)
+	return res
+
+
+func register_v5_streetwall_fixture_lights() -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _fixture_lighting == null or not is_instance_valid(_fixture_lighting):
+		return {"ok": false, "registered": 0, "reason": "fixture_lighting_unavailable"}
+	if w._city_composition_runtime == null or not is_instance_valid(w._city_composition_runtime):
+		return {"ok": false, "registered": 0, "reason": "composition_runtime_unavailable"}
+	var host: Node3D = w._city_composition_runtime.call("get_v5_frontage_host") as Node3D
+	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
+		return {"ok": false, "registered": 0, "reason": "v5_frontage_host_not_mounted"}
+	var sol: Dictionary = w._city_composition_runtime.call("get_v5_frontage_solution") as Dictionary
+	var placements: Array = sol.get("placements", []) as Array
+	var added_total: int = 0
+	var inv_host: Transform3D = host.global_transform.affine_inverse()
+	for idx: int in range(placements.size()):
+		if not (placements[idx] is Dictionary):
+			continue
+		var pl: Dictionary = placements[idx] as Dictionary
+		var aid: String = str(pl.get("asset_id", "v5_streetwall_building"))
+		var pid: String = str(pl.get("placement_id", "v5_sw_%04d" % idx))
+		var entrances_in: Array[Dictionary] = []
+		var raw_fix: Variant = pl.get("fixture_sockets_world", [])
+		if raw_fix is Array:
+			for fi: int in range((raw_fix as Array).size()):
+				var f_v: Variant = (raw_fix as Array)[fi]
+				if not (f_v is Dictionary):
+					continue
+				var fd: Dictionary = f_v as Dictionary
+				var kind_s: String = str(fd.get("kind", "")).strip_edges().to_lower()
+				if not (kind_s.contains("lantern") or kind_s.contains("brazier") or kind_s.contains("lamp") or kind_s.contains("sconce")):
+					continue
+				var pos_v: Variant = fd.get("world_pos", fd.get("at", null))
+				var wp: Vector3 = Vector3.INF
+				if pos_v is Vector3:
+					wp = pos_v as Vector3
+				elif pos_v is Array and (pos_v as Array).size() >= 3:
+					wp = Vector3(float(pos_v[0]), float(pos_v[1]), float(pos_v[2]))
+				if not wp.is_finite():
+					continue
+				var lp: Vector3 = inv_host * wp
+				entrances_in.append({
+					"id": str(fd.get("id", "sw_fix_%02d" % fi)),
+					"position": lp,
+					"kind": "entrance_lantern" if kind_s.contains("lantern") else "brazier",
+					"hierarchy_role": "shopfront_window" if not kind_s.contains("brazier") else "corner_fill",
+				})
+		if entrances_in.is_empty():
+			var raw_ent: Variant = pl.get("entrance_world_positions", [])
+			if raw_ent is Array and not (raw_ent as Array).is_empty():
+				var ep_v: Variant = (raw_ent as Array)[0]
+				var ewp: Vector3 = Vector3.INF
+				if ep_v is Vector3:
+					ewp = ep_v as Vector3
+				elif ep_v is Array and (ep_v as Array).size() >= 3:
+					ewp = Vector3(float(ep_v[0]), float(ep_v[1]), float(ep_v[2]))
+				if ewp.is_finite():
+					var elp: Vector3 = inv_host * (ewp + Vector3(0.0, 2.6, 0.0))
+					entrances_in.append({
+						"id": "sw_ent_spill_00",
+						"position": elp,
+						"kind": "shopfront_window",
+						"hierarchy_role": "shopfront_window",
+					})
+		if not entrances_in.is_empty():
+			added_total += _fixture_lighting.register_building_entrance_lights(
+				host,
+				aid,
+				pid,
+				Transform3D.IDENTITY,
+				entrances_in,
+				str(pl.get("district_id", "city"))
+			)
+	_v5_streetwall_fixtures_registered = added_total
+	return {"ok": true, "registered": added_total, "placements_scanned": placements.size()}
+
+
+func _sync_anchored_world_fixture_lights(w: Node) -> void:
+	if w == null or not is_instance_valid(w):
+		return
+	var stack: Array[Node] = [w]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == _fixture_lighting:
+			continue
+		if cur is OmniLight3D or cur is SpotLight3D:
+			var l3d: Light3D = cur as Light3D
+			var nname: String = str(l3d.name)
+			if nname == "SeedWarmLanternLiftFill":
+				# Under V5-14 single-writer lighting, SeedFixtureLighting owns local fixture illumination.
+				l3d.light_energy = 0.0
+				l3d.visible = false
+				continue
+			var existing_key: String = str(l3d.get_meta("fixture_socket_key", "")).strip_edges()
+			if existing_key.is_empty():
+				var parent_name: String = str(l3d.get_parent().name) if l3d.get_parent() != null else ""
+				var is_anchored_prop_light: bool = (
+					nname in ["HearthGlow", "PortalBeaconLight", "ShrineLanternLight", "CampfireLight"]
+					or parent_name.begins_with("Station_")
+					or parent_name.begins_with("Interact_")
+					or parent_name.begins_with("Brazier_")
+					or parent_name == "DeepwellEntrancePortal"
+				)
+				if is_anchored_prop_light:
+					l3d.set_meta("fixture_socket_key", "anchored_world_fixture:%s" % String(l3d.get_path()))
+		for ch: Node in cur.get_children():
+			stack.append(ch)
 
 
 func apply_v7_calibrated_lighting_state(style_code: String, ablation_id: String = "plus_ssil_sdfgi_volfog") -> Dictionary:
@@ -2077,6 +2350,10 @@ func cleanup_presentation_runtime() -> void:
 	_v7_lighting_controller = null
 	_v7_ground_material_binding = null
 	_v7_last_ground_bind_report.clear()
+	_v5_active_baseline_id = "noon_clear"
+	_v5_last_environment_frame.clear()
+	_v5_last_environment_audit.clear()
+	_v5_streetwall_fixtures_registered = 0
 	_v7_style_override_active = false
 	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
 		_audio_director.call("clear_audio")

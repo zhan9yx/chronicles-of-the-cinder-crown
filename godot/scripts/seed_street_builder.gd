@@ -164,20 +164,42 @@ static func resolve_street_cross_section(
 		curb_w = 0.15
 		curb_h = 0.12 if is_underpass_floor else 0.13
 		var is_boulevard_profile: bool = profile in ["market", "inner_city", "citadel", "commercial"]
-		if not is_underpass_floor and (width_m >= 10.5 or is_boulevard_profile):
+		if not is_underpass_floor and width_m >= 10.5:
 			sidewalk_w = 1.80
-			greenbelt_w = 0.85 if (profile in ["market", "inner_city", "citadel"] or width_m >= 13.0) else 0.0
+			greenbelt_w = 0.85 if ((profile in ["market", "inner_city", "citadel"] and width_m >= 12.5) or width_m >= 13.0) else 0.0
 			frontage_w = 1.10
-			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + greenbelt_w + frontage_w), 4.5)
-		elif not is_underpass_floor and (width_m >= 7.2 or profile in ["guild", "harbor"]):
+			var min_cw_b: float = 4.5 if width_m >= 11.5 else 3.8
+			var opt_flank_b: float = sidewalk_w + greenbelt_w + frontage_w
+			var avail_opt_b: float = maxf(0.0, 0.5 * (width_m - min_cw_b) - (gutter_w + curb_w))
+			if opt_flank_b > avail_opt_b and opt_flank_b > 0.001:
+				var s_b: float = avail_opt_b / opt_flank_b
+				sidewalk_w *= s_b
+				greenbelt_w *= s_b
+				frontage_w *= s_b
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + greenbelt_w + frontage_w), min_cw_b)
+		elif not is_underpass_floor and (width_m >= 7.2 or is_boulevard_profile or profile in ["guild", "harbor"]):
 			sidewalk_w = 1.15
 			frontage_w = 0.90
-			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), 3.6)
+			var min_cw_m: float = 3.6
+			var opt_flank_m: float = sidewalk_w + frontage_w
+			var avail_opt_m: float = maxf(0.0, 0.5 * (width_m - min_cw_m) - (gutter_w + curb_w))
+			if opt_flank_m > avail_opt_m and opt_flank_m > 0.001:
+				var s_m: float = avail_opt_m / opt_flank_m
+				sidewalk_w *= s_m
+				frontage_w *= s_m
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), min_cw_m)
 		else:
 			# Compact narrow lane / underpass: stay strictly within surveyed width_m
 			sidewalk_w = 0.45 if (not is_underpass_floor and width_m >= 4.8) else 0.0
 			frontage_w = 0.35 if (not is_underpass_floor and width_m >= 4.8) else 0.0
-			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), 2.4)
+			var min_cw_n: float = 2.4
+			var opt_flank_n: float = sidewalk_w + frontage_w
+			var avail_opt_n: float = maxf(0.0, 0.5 * (width_m - min_cw_n) - (gutter_w + curb_w))
+			if opt_flank_n > avail_opt_n and opt_flank_n > 0.001:
+				var s_n: float = avail_opt_n / opt_flank_n
+				sidewalk_w *= s_n
+				frontage_w *= s_n
+			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), min_cw_n)
 
 	if bands.is_empty():
 		var cw_kit: int = SURFACE_KIT_IDS["ashlar_ceremonial"] if kind == "main_axis" else (

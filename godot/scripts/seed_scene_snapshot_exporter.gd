@@ -8035,7 +8035,15 @@ func _serialize_dump_mesh_surfaces(
 			secondary_kit_layers.append(int(sk))
 		secondary_kit_layers.sort()
 
-		var is_v2_surface: bool = (
+		var is_water_surface: bool = (
+			nname.to_lower().begins_with("water_")
+			or parent_name.contains("Water")
+			or node_path.contains("WaterfrontShoreline")
+			or node_path.contains("SeedContinuousWaterSections")
+			or (mat_res is ShaderMaterial and (mat_res as ShaderMaterial).shader != null and str((mat_res as ShaderMaterial).shader.resource_path).to_lower().contains("water"))
+			or (mi != null and bool(mi.get_meta("is_water_surface", false)))
+		)
+		var is_v2_surface: bool = (not is_water_surface) and (
 			has_raw_c2
 			or has_raw_uv2
 			or has_c2

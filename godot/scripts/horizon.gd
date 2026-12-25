@@ -2892,11 +2892,11 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float, attempt_gen: int =
 				"generation": attempt_gen,
 			}
 
-		# Non-deadlocking outer-first budget convergence loop (up to 8 passes).
+		# Non-deadlocking outer-first budget convergence loop (up to 12 passes).
 		var target_tris: int = maxi(6000, int(floor(float(_v5_max_total_triangles) * 0.98)))
 		var pass_iter: int = 0
 		var all_rust_ok: bool = bool(rust_ok[1]) and bool(rust_ok[2]) and bool(rust_ok[3])
-		while all_rust_ok and rust_total_tris > _v5_max_total_triangles and pass_iter < 8:
+		while all_rust_ok and rust_total_tris > _v5_max_total_triangles and pass_iter < 12:
 			if _async_worker and _is_cancelled():
 				ring_failure_reasons[1] = "async_cancelled"
 				break
@@ -2989,11 +2989,11 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float, attempt_gen: int =
 				var next_sh: float = cur_sh
 				var next_fov: float = cur_fov
 
-				if cur_e < 11.99:
+				if cur_e < 63.99:
 					var ratio: float = float(cur_t) / maxf(float(des_t), 1.0)
-					next_e = clampf(cur_e * pow(ratio, 1.0 / 0.72), cur_e * 1.15, 12.0)
+					next_e = clampf(cur_e * pow(ratio, 1.0 / 0.72), cur_e * 1.25, 64.0)
 				elif cur_sh > 360.5:
-					# Secondary outer-first non-feature coarsening once error_threshold_px reaches 12 px
+					# Secondary outer-first non-feature coarsening once error_threshold_px reaches ceiling
 					# (Rust still preserves high peaks >= 490m, landform footprints, and coastlines).
 					next_sh = maxf(360.0, cur_sh * 0.62)
 				elif cur_fov < 119.5:
@@ -3016,7 +3016,7 @@ func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float, attempt_gen: int =
 						rust_total_tris = rust_total_tris - cur_t + new_t
 						cur_by_ring[ridx_u] = new_t
 						any_reduced = true
-					elif next_e >= 11.99 and next_sh <= 360.5 and next_fov >= 119.5:
+					elif next_e >= 63.99 and next_sh <= 360.5 and next_fov >= 119.5:
 						rust_saturated[ridx_u] = true
 				else:
 					rust_saturated[ridx_u] = true
@@ -4160,7 +4160,7 @@ func _try_build_rust_relief_horizon(
 	var min_step: float = float(spec["min_step_m"])
 	var overlap_m: float = float(spec["overlap_m"])
 	var apply_cutout: bool = bool(spec.get("apply_city_cutout", false))
-	var eff_err_px: float = clampf(error_threshold_px, 0.4, 12.0)
+	var eff_err_px: float = clampf(error_threshold_px, 0.4, 64.0)
 	var eff_screen_h: float = _v5_screen_height_px if screen_h_override <= 0.0 else clampf(screen_h_override, 360.0, 4320.0)
 	var eff_fov_y: float = _v5_fov_y_deg if fov_y_override <= 0.0 else clampf(fov_y_override, 25.0, 120.0)
 

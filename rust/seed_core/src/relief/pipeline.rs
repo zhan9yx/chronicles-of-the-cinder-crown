@@ -2256,7 +2256,8 @@ fn build_adaptive_horizon_ring_mesh(
     let screen_h = options.screen_height_px.clamp(360.0, 4320.0);
     let fov_y_rad = options.fov_y_deg.clamp(25.0, 120.0).to_radians();
     let proj_scale = screen_h / (2.0 * (0.5 * fov_y_rad).tan());
-    let err_thresh = options.error_threshold_px.clamp(0.4, 12.0);
+    let err_thresh = options.error_threshold_px.clamp(0.4, 64.0);
+    let emergency_step_mult = (err_thresh / 12.0).clamp(1.0, 4.0);
 
     // Step 1: Recursive top-down quadtree subdivision driven by screen-space geometric error `E_px`,
     // ridge/cliff/peak silhouette prominence, coastline zero-crossing, and Ring 1 exclusion boundary.
@@ -2357,7 +2358,8 @@ fn build_adaptive_horizon_ring_mesh(
             // A small contour can lie between all nine coarse error samples.
             // Sample the footprint at a proportional pitch before using projected error.
             let contains_unsampled_form = ring_landforms.iter().any(|form| {
-                step > (form.diameter_m() / 12.0).max(spec.min_step_m) && form.intersects_xz(b)
+                step > ((form.diameter_m() / 12.0) * emergency_step_mult).max(spec.min_step_m * emergency_step_mult)
+                    && form.intersects_xz(b)
             });
             if (straddles_excl && step > excl_refine_step)
                 || (straddles_hole && step > spec.base_land_step_m * 4.0)
@@ -2485,11 +2487,11 @@ fn build_adaptive_horizon_ring_mesh(
                         && crest_tip * proj_scale > dist * err_thresh;
                     if exposed_tip || e_px > level_thresh {
                         split = true;
-                    } else if crosses_coast && step > spec.base_land_step_m * 2.0 {
+                    } else if crosses_coast && step > spec.base_land_step_m * 2.0 * emergency_step_mult {
                         split = true;
-                    } else if is_steep_cliff && step > spec.base_land_step_m && e_px > level_thresh * 0.65 {
+                    } else if is_steep_cliff && step > spec.base_land_step_m * emergency_step_mult && e_px > level_thresh * 0.65 {
                         split = true;
-                    } else if is_high_peak && step > spec.min_step_m * 2.0 {
+                    } else if is_high_peak && step > spec.min_step_m * 2.0 * emergency_step_mult {
                         // Preserve crisp 24 m / 12 m northern alpine peak silhouettes!
                         split = true;
                     }

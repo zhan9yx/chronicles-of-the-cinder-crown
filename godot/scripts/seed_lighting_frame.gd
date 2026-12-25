@@ -579,9 +579,9 @@ static func normalize_v5_baseline_id(raw_id: String) -> String:
 			return "noon_clear"
 		"overcast_rain", "overcast", "rain", "wet_overcast", "cloudy", "storm", "drizzle":
 			return "overcast_rain"
-		"dusk", "sundown_golden", "sunset", "evening", "twilight":
+		"dusk", "golden_dusk", "sundown_golden", "sunset", "evening", "twilight":
 			return "dusk"
-		"night", "midnight", "nocturnal":
+		"night", "night_lanterns", "midnight", "nocturnal":
 			return "night"
 		_:
 			return "noon_clear"

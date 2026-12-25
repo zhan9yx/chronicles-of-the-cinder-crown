@@ -303,6 +303,70 @@ static func measure_composition(
 	return probe._measure(root, camera_dict, roi)
 
 
+## Wave 5 V5-15 Real-Mesh Visual Parity Probe wrapping `measure_composition` with explicit
+## streetwall/blank-wall/base-slab/horizon/live-wiring metrics over real scene-tree meshes.
+static func measure_v5_visual_parity(
+	root: Node,
+	camera_dict: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var roi: Dictionary = options.get("roi", {}) as Dictionary if (options.get("roi", null) is Dictionary) else {}
+	if not roi.has("width"):
+		roi["width"] = int(options.get("width", DEFAULT_WIDTH))
+	if not roi.has("height"):
+		roi["height"] = int(options.get("height", DEFAULT_HEIGHT))
+	var base: Dictionary = measure_composition(root, camera_dict, roi)
+	var pcts: Dictionary = base.get("visible_pct_by_semantic_class", base.get("semantic_area_pct", {})) as Dictionary
+	var roof_pct: float = float(pcts.get("ROOF", 0.0))
+	var facade_pct: float = float(pcts.get("BUILDING_FACADE", 0.0))
+	var citadel_pct: float = float(pcts.get("CITADEL", 0.0))
+	var arcade_pct: float = float(pcts.get("ARCADE_WALL", 0.0))
+	var blank_pct: float = float(pcts.get("BLANK_WALL", 0.0))
+	var paving_pct: float = float(pcts.get("OPEN_PAVING", 0.0))
+	var rock_pct: float = float(pcts.get("TERRAIN_ROCK", 0.0))
+	var grass_pct: float = float(pcts.get("TERRAIN_GRASS", 0.0))
+	var horizon_pct: float = float(pcts.get("HORIZON_PEAK", 0.0))
+	var foliage_pct: float = float(pcts.get("FOLIAGE", 0.0))
+	var water_pct: float = float(pcts.get("WATER", 0.0))
+	var sky_pct: float = float(pcts.get("SKY", 0.0))
+
+	var gates: Dictionary = base.get("astra_10_1_gates", {}) as Dictionary
+	var blank_run_pct: float = float((gates.get("max_contiguous_blank_wall_pct", {}) as Dictionary).get("measured", blank_pct))
+	var arch_total_pct: float = _r2(roof_pct + facade_pct + citadel_pct + arcade_pct)
+	var non_sky_pct: float = _r2(maxf(0.0, 100.0 - sky_pct))
+	var witness: Dictionary = base.get("witness_summary", base.get("witness_grounding", {})) as Dictionary
+
+	var live_v5_status: Dictionary = {}
+	if bool(options.get("include_live_v5_status", true)) and root != null and is_instance_valid(root) and root.has_method("get_v5_visual_parity_status"):
+		live_v5_status = root.call("get_v5_visual_parity_status") as Dictionary
+
+	return {
+		"ok": bool(base.get("ok", true)),
+		"schema": "v5_15_visual_parity_probe_v1",
+		"camera_id": str(camera_dict.get("id", base.get("camera_id", "CAM"))),
+		"resolution": base.get("resolution", {}),
+		"architecture_coverage_pct": arch_total_pct,
+		"facade_and_arcade_pct": _r2(facade_pct + arcade_pct),
+		"roof_area_pct": _r2(roof_pct),
+		"citadel_area_pct": _r2(citadel_pct),
+		"blank_wall_area_pct": _r2(blank_pct),
+		"max_contiguous_blank_wall_pct": _r2(blank_run_pct),
+		"open_paving_pct": _r2(paving_pct),
+		"terrain_rock_pct": _r2(rock_pct),
+		"terrain_grass_pct": _r2(grass_pct),
+		"horizon_visible_pct": _r2(horizon_pct),
+		"foliage_visible_pct": _r2(foliage_pct),
+		"water_visible_pct": _r2(water_pct),
+		"sky_pct": _r2(sky_pct),
+		"non_sky_coverage_pct": non_sky_pct,
+		"visible_building_count": int(witness.get("visible_building_count", 0)),
+		"visible_instance_count": int(witness.get("visible_instance_count", 0)),
+		"floating_gap_detected_count": int(witness.get("floating_gap_detected_count", 0)),
+		"semantic_area_pct": pcts,
+		"live_v5_status": live_v5_status,
+	}
+
+
 ## Reads the exact 7-channel semantic depth record at pixel `(px, py)` from a `measure_composition` result.
 static func read_pixel(report: Dictionary, px: int, py: int) -> Dictionary:
 	var sdb: Dictionary = report.get("semantic_depth_buffer", {}) as Dictionary

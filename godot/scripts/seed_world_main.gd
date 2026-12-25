@@ -2594,3 +2594,18 @@ func get_room_stream() -> RoomStream:
 
 func get_city_wilderness_richness_status() -> Dictionary:
 	return _svc_diagnostics.get_city_wilderness_richness_status()
+
+func apply_v5_environment_baseline(baseline_id: String, viewer_pos: Vector3 = Vector3.INF, overrides: Dictionary = {}) -> Dictionary:
+	return _svc_presentation.apply_v5_environment_baseline(baseline_id, viewer_pos, overrides)
+
+func audit_v5_environment(options: Dictionary = {}) -> Dictionary:
+	return _svc_presentation.audit_v5_environment(options)
+
+func get_v5_horizon_readiness(expected_anchor: Variant = null) -> Dictionary:
+	return _svc_streaming.get_v5_horizon_readiness(expected_anchor)
+
+func rebuild_v5_horizon_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
+	return _svc_streaming.rebuild_v5_horizon_atomic(camera_pos, ring0_outer_m)
+
+func get_v5_visual_parity_status() -> Dictionary:
+	return _svc_diagnostics.get_v5_visual_parity_status()

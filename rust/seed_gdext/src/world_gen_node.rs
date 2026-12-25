@@ -2813,6 +2813,50 @@ impl SeedWorldGenNode {
         d.set("site_revision_v7", &site_revision_to_dict(site_rev));
         d
     }
+
+    /// Report active Wave 5 Rust kernel capabilities linked into `libseed_gdext`.
+    #[func]
+    pub fn get_v5_parity_capabilities(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let configured = self.relief_v5.is_some();
+        d.set("ok", true);
+        d.set("schema", "seed_v5_rust_capabilities_v1");
+        d.set("relief_v5_configured", configured);
+        d.set("horizon_atomic_3ring_refiner", true);
+        d.set("urban_streetwall_solver", true);
+        d.set("greyharbor_plaza_materializer", true);
+        d.set("retaining_articulation_auditor", true);
+        d.set("surface_ownership_clipping", true);
+        d.set("volcanic_rim_morphology_guard", true);
+        d.set("coherent_macro_cordillera", true);
+        let market_policy = seed_core::urban_grammar::streetwall_policy_for(
+            seed_core::urban_grammar::DistrictArchetype::Market,
+        );
+        d.set(
+            "commercial_coverage_floor_01",
+            market_policy.min_frontage_coverage_01,
+        );
+        d.set(
+            "max_unplanned_frontage_gap_m",
+            market_policy.max_unplanned_gap_m,
+        );
+        let plaza_plan = seed_core::urban_grammar::greyharbor_market_plaza_materialization(
+            self.world_gen.world_seed,
+        );
+        d.set(
+            "greyharbor_plaza_paving_rings",
+            plaza_plan.paving_surfaces.len() as i64,
+        );
+        d.set(
+            "greyharbor_plaza_frontage_bays",
+            plaza_plan.frontage_bays.len() as i64,
+        );
+        d.set(
+            "greyharbor_plaza_life_clusters",
+            plaza_plan.life_clusters.len() as i64,
+        );
+        d
+    }
 }
 
 // =============================================================================

@@ -1249,9 +1249,10 @@ func _restore_clipped_terrain_chunk(chunk_coord: Vector2i) -> void:
 		return
 	var saved: Dictionary = _clipped_terrain_chunks[chunk_coord] as Dictionary
 	_clipped_terrain_chunks.erase(chunk_coord)
-	var mesh_node: MeshInstance3D = saved.get("mesh_node") as MeshInstance3D
-	var orig_mesh: ArrayMesh = saved.get("original_mesh") as ArrayMesh
-	if is_instance_valid(mesh_node):
+	var mesh_node_v: Variant = saved.get("mesh_node")
+	if is_instance_valid(mesh_node_v) and mesh_node_v is MeshInstance3D:
+		var mesh_node: MeshInstance3D = mesh_node_v as MeshInstance3D
+		var orig_mesh: ArrayMesh = saved.get("original_mesh") as ArrayMesh
 		if orig_mesh != null:
 			mesh_node.mesh = orig_mesh
 		mesh_node.visible = bool(saved.get("original_visible", true))

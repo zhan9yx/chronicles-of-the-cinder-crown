@@ -846,11 +846,20 @@ func mount_visual_site(
 		var t_mat: ShaderMaterial = gm_d.get("terrain_material", null) as ShaderMaterial
 		var c_mat: ShaderMaterial = gm_d.get("cobble_material", null) as ShaderMaterial
 		if t_mat != null and c_mat != null:
-			ground_bind_ok = (_ground_material_binding.bind_material_pair(t_mat, c_mat, g_pkt) == OK)
+			var dual_res: Dictionary = _ground_material_binding.bind_world_surface_and_facade_pair(t_mat, c_mat, g_pkt)
+			ground_bind_ok = bool(dual_res.get("ok", false))
 		elif t_mat != null:
 			ground_bind_ok = (_ground_material_binding.bind_ground_cover(t_mat, g_pkt) == OK)
+			if ground_bind_ok:
+				var sa_t: Dictionary = _ground_material_binding.bind_strict_surface_array(t_mat, true, 2)
+				var fa_t: Dictionary = _ground_material_binding.bind_facade_cliff_strata(t_mat)
+				ground_bind_ok = bool(sa_t.get("ok", false)) and bool(fa_t.get("ok", false))
 		elif c_mat != null:
 			ground_bind_ok = (_ground_material_binding.bind_ground_cover(c_mat, g_pkt) == OK)
+			if ground_bind_ok:
+				var sa_c: Dictionary = _ground_material_binding.bind_strict_surface_array(c_mat, true, 2)
+				var fa_c: Dictionary = _ground_material_binding.bind_retaining_wall_facade(c_mat)
+				ground_bind_ok = bool(sa_c.get("ok", false)) and bool(fa_c.get("ok", false))
 
 	# 6. Configure lighting & single-pass aerial compositor if targets are provided
 	var sun_light: DirectionalLight3D = settings.get("sun_light", null) as DirectionalLight3D
@@ -3075,6 +3084,14 @@ func unmount_v5_streetwalls() -> void:
 	_last_frontage_mount_report.clear()
 
 
+func get_v5_frontage_host() -> Node3D:
+	return _frontage_host if (_frontage_host != null and is_instance_valid(_frontage_host)) else null
+
+
+func get_v5_frontage_solution() -> Dictionary:
+	return _last_frontage_solution.duplicate(true)
+
+
 func get_v5_frontage_report() -> Dictionary:
 	if _last_frontage_mount_report.is_empty() and _last_frontage_solution.is_empty():
 		return {"mounted": false, "placement_count": 0}
@@ -3092,10 +3109,38 @@ func _build_default_v5_streetwall_request_from_packet(comp_pkt: Dictionary, sett
 	if not (raw_streets is Array) or (raw_streets as Array).is_empty():
 		return {}
 	var street_inputs: Array = []
+	var auto_exclusions: Array = []
+	var user_exclusions: Variant = settings.get("v5_streetwall_exclusions", [])
+	if user_exclusions is Array:
+		auto_exclusions.append_array(user_exclusions as Array)
 	for st_v: Variant in (raw_streets as Array):
 		if not (st_v is Dictionary):
 			continue
 		var st: Dictionary = st_v as Dictionary
+		var kind_s: String = str(st.get("kind", "normal_street")).strip_edges().to_lower()
+		if kind_s == "stair_street":
+			# Monumental stair ascents are open stepped corridors, not building-lined lots;
+			# carve their landing mouths as planned civic axis openings.
+			var sp_raw: Variant = st.get("polylineXZ", st.get("polyline_xz", []))
+			if sp_raw is Array and not (sp_raw as Array).is_empty():
+				var sp_a: Array = sp_raw as Array
+				auto_exclusions.append({
+					"id": "civic_stair_mouth_start_%s" % str(st.get("id", "stair")),
+					"kind": "civic_axis",
+					"positionXZ": sp_a[0],
+					"halfExtentM": 12.0,
+					"lateralReachM": 12.0,
+					"sideFilter": 0,
+				})
+				auto_exclusions.append({
+					"id": "civic_stair_mouth_end_%s" % str(st.get("id", "stair")),
+					"kind": "civic_axis",
+					"positionXZ": sp_a[sp_a.size() - 1],
+					"halfExtentM": 12.0,
+					"lateralReachM": 12.0,
+					"sideFilter": 0,
+				})
+			continue
 		var did: String = str(st.get("districtId", st.get("district_id", "market")))
 		var low_d: String = did.to_lower()
 		var arch: String = "market"
@@ -3109,24 +3154,90 @@ func _build_default_v5_streetwall_request_from_packet(comp_pkt: Dictionary, sett
 			arch = "inner_city"
 		var w_m: float = float(st.get("widthM", st.get("width_m", 8.0)))
 		var half_w: float = maxf(2.0, 0.5 * w_m)
-		street_inputs.append({
-			"street_id": str(st.get("id", "st_%d" % street_inputs.size())),
-			"district_id": did,
-			"archetype": arch,
-			"is_commercial_main_street": arch in ["market", "harbor", "guild"],
-			"polyline_xz": st.get("polylineXZ", st.get("polyline_xz", [])),
-			"elevation_band_m": st.get("elevationBandM", st.get("elevation_band_m", [0.0, 0.0])),
-			"carriageway_half_width_m": minf(half_w, 3.6),
-			"sidewalk_outer_offset_m": maxf(half_w, 3.5),
-			"frontage_setback_m": 0.35,
-			"buildable_depth_m": [20.0, 20.0],
-			"active_sides": [true, true],
-		})
+		var base_sid: String = str(st.get("id", "st_%d" % street_inputs.size()))
+		var raw_poly: Variant = st.get("polylineXZ", st.get("polyline_xz", []))
+		var raw_elev: Variant = st.get("elevationBandM", st.get("elevation_band_m", [0.0, 0.0]))
+		var elev_a: float = float((raw_elev as Array)[0]) if (raw_elev is Array and (raw_elev as Array).size() >= 1) else 0.0
+		var elev_b: float = float((raw_elev as Array)[1]) if (raw_elev is Array and (raw_elev as Array).size() >= 2) else elev_a
+		if bool(st.get("isCeremonialAxis", false)) and raw_poly is Array and (raw_poly as Array).size() >= 2:
+			var cp_a: Array = raw_poly as Array
+			auto_exclusions.append({
+				"id": "civic_axis_terminus_%s" % base_sid,
+				"kind": "civic_axis",
+				"positionXZ": cp_a[cp_a.size() - 1],
+				"halfExtentM": 14.0,
+				"lateralReachM": 14.0,
+				"sideFilter": 0,
+			})
+		var needs_curve_split: bool = false
+		if raw_poly is Array and (raw_poly as Array).size() >= 3:
+			var pts_chk: Array = raw_poly as Array
+			var p0: Vector2 = _parse_xz(pts_chk[0])
+			var p1: Vector2 = _parse_xz(pts_chk[pts_chk.size() - 1])
+			var chord: Vector2 = p1 - p0
+			var clen: float = chord.length()
+			if clen > 1.0:
+				var cdir: Vector2 = chord / clen
+				for k: int in range(1, pts_chk.size() - 1):
+					var pk: Vector2 = _parse_xz(pts_chk[k]) - p0
+					var perp: float = absf(pk.x * cdir.y - pk.y * cdir.x)
+					if perp > 0.35:
+						needs_curve_split = true
+						break
+		if needs_curve_split and raw_poly is Array:
+			var pts: Array = raw_poly as Array
+			var seg_lens: Array[float] = []
+			var total_len: float = 0.0
+			for pi: int in range(pts.size() - 1):
+				var pa: Vector2 = _parse_xz(pts[pi])
+				var pb: Vector2 = _parse_xz(pts[pi + 1])
+				var sl: float = pa.distance_to(pb)
+				seg_lens.append(sl)
+				total_len += sl
+			var acc_len: float = 0.0
+			for pi: int in range(pts.size() - 1):
+				var sl: float = seg_lens[pi]
+				var t0: float = acc_len / maxf(total_len, 0.001)
+				acc_len += sl
+				var t1: float = acc_len / maxf(total_len, 0.001)
+				if sl < 8.0:
+					continue
+				street_inputs.append({
+					"street_id": "%s_seg%02d" % [base_sid, pi],
+					"district_id": did,
+					"archetype": arch,
+					"is_commercial_main_street": arch in ["market", "harbor", "guild"],
+					"polyline_xz": [pts[pi], pts[pi + 1]],
+					"elevation_band_m": [lerpf(elev_a, elev_b, t0), lerpf(elev_a, elev_b, t1)],
+					"carriageway_half_width_m": minf(half_w, 3.6),
+					"sidewalk_outer_offset_m": maxf(half_w, 3.5),
+					"frontage_setback_m": 0.35,
+					"buildable_depth_m": [20.0, 20.0],
+					"active_sides": [true, true],
+				})
+		else:
+			var out_poly: Variant = raw_poly
+			if raw_poly is Array and (raw_poly as Array).size() >= 3:
+				var rp: Array = raw_poly as Array
+				out_poly = [rp[0], rp[rp.size() - 1]]
+			street_inputs.append({
+				"street_id": base_sid,
+				"district_id": did,
+				"archetype": arch,
+				"is_commercial_main_street": arch in ["market", "harbor", "guild"],
+				"polyline_xz": out_poly,
+				"elevation_band_m": [elev_a, elev_b],
+				"carriageway_half_width_m": minf(half_w, 3.6),
+				"sidewalk_outer_offset_m": maxf(half_w, 3.5),
+				"frontage_setback_m": 0.35,
+				"buildable_depth_m": [20.0, 20.0],
+				"active_sides": [true, true],
+			})
 	return {
 		"world_seed": int(settings.get("world_seed", _world_seed)),
 		"region_id": str(comp_pkt.get("region_id", "capital_v5_streetwalls")),
 		"streets": street_inputs,
-		"exclusions": settings.get("v5_streetwall_exclusions", []),
+		"exclusions": auto_exclusions,
 		"sidecars": settings.get("v5_building_sidecars", []),
 		"enable_alley_depth": true,
 	}

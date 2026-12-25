@@ -12,11 +12,19 @@ pub mod plaza_plan;
 pub mod street_grammar;
 
 pub use district_profile::{
-    archetype_for_district_key, capital_landmark_archetype, profile_for, DistrictArchetype,
-    DistrictUrbanProfile, FocalLandmarkKind,
+    archetype_for_district_key, capital_landmark_archetype, classify_frontage_tier, profile_for,
+    streetwall_policy_for, DistrictArchetype, DistrictUrbanProfile, FocalLandmarkKind,
+    FrontageCoverageTier, StreetwallDistrictPolicy,
 };
 pub use plaza_plan::{
-    solve_plaza, Corridor, CorridorKind, CorridorQ, FrontageArc, FunctionalSocket, PavingRing,
-    PavingRingKind, PavingUvMode, PlazaPlan, PlazaSolveInput, PlazaValidationReport, PolygonQ,
+    greyharbor_market_plaza_materialization, materialize_plaza_plan, solve_plaza, Corridor,
+    CorridorKind, CorridorQ, FrontageArc, FrontageArcBay, FunctionalLifeCluster, FunctionalSocket,
+    LifeClusterKind, LifeClusterMember, PavingRing, PavingRingKind, PavingUvMode,
+    PlazaMaterializationPlan, PlazaMaterializationReport, PlazaPlan, PlazaSolveInput,
+    PlazaValidationReport, PolygonQ, ReservedEventRingSpec, SurfaceRingBinding,
 };
-pub use street_grammar::{SocketRole, StreetBandSpec, StreetSectionGrammar};
+pub use street_grammar::{
+    extract_buildable_frontage_spans, BuildableFrontageSpan, CornerTurnSpec,
+    ExcludedFrontageInterval, FrontageExclusionKind, FrontageExclusionZone, SocketRole,
+    StreetBandSpec, StreetEdgeExtractionResult, StreetFrontageEdgeInput, StreetSectionGrammar,
+};
