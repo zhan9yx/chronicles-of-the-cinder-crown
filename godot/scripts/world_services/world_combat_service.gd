@@ -30,6 +30,8 @@ const ARCHETYPE_LABEL_ALIASES: Dictionary = {
 	"boss_warden": "apex_boss",
 }
 
+const COMPANION_STANCES: Array[String] = ["aggressive", "defensive", "support", "hold"]
+
 const DISTRICT_BIOMES: Dictionary = {
 	"hydro_mill": {"name": "水磨坊峡谷", "base_temp_c": 16.5},
 	"harbor_quay": {"name": "灰港海湾", "base_temp_c": 18.0},
@@ -52,6 +54,7 @@ var _combat_ecology_loop: Node3D = null
 var _using_v04_combat_ecology: bool = false
 var _bound_player_for_combat: Node = null
 var _hunt: Node = null
+var _companion_stances: Dictionary = {} # companion_id -> stance
 
 # Destruction / Fire runtime
 var _destruction_fire: Node = null
@@ -136,6 +139,7 @@ func bind_combat_loop(loop: Node, player_node: Node = null) -> Dictionary:
 		target_player.call("bind_combat_loop", loop)
 		_bound_player_for_combat = target_player
 		player_bound = true
+	sync_companions_from_dungeon_party()
 	if _context != null:
 		_context.emit_domain_event(&"combat.loop_bound", {
 			"loop_bound": loop != null and is_instance_valid(loop),
@@ -145,6 +149,134 @@ func bind_combat_loop(loop: Node, player_node: Node = null) -> Dictionary:
 		"ok": loop != null and is_instance_valid(loop),
 		"player_bound": player_bound,
 	}
+
+
+func recruit_combat_companion(spec: Dictionary) -> Dictionary:
+	var cid: String = str(spec.get("id", spec.get("companion_id", ""))).strip_edges()
+	if cid.is_empty():
+		return {"ok": false, "reason": "missing_companion_id"}
+	var stance: String = str(spec.get("stance", "defensive")).strip_edges().to_lower()
+	if not COMPANION_STANCES.has(stance):
+		stance = "defensive"
+	var res: Dictionary = {"ok": true, "companion": {"id": cid, "stance": stance}}
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("register_party_companion"):
+		var r_v: Variant = _combat_ecology_loop.call("register_party_companion", spec)
+		if r_v is Dictionary:
+			res = r_v as Dictionary
+	if bool(res.get("ok", false)):
+		_companion_stances[cid] = stance
+		if _context != null:
+			_context.emit_domain_event(&"combat.companion_recruited", {
+				"companion_id": cid,
+				"stance": stance,
+			}, _last_tick)
+	return res
+
+
+func dismiss_combat_companion(companion_id: String) -> bool:
+	var clean: String = companion_id.strip_edges()
+	var removed: bool = _companion_stances.erase(clean)
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("dismiss_party_companion"):
+		removed = bool(_combat_ecology_loop.call("dismiss_party_companion", clean)) or removed
+	if removed and _context != null:
+		_context.emit_domain_event(&"combat.companion_dismissed", {"companion_id": clean}, _last_tick)
+	return removed
+
+
+func set_party_companion_stance(companion_id: String, stance: String, hold_pos: Vector3 = Vector3.ZERO) -> Dictionary:
+	var norm_stance: String = stance.strip_edges().to_lower()
+	if not COMPANION_STANCES.has(norm_stance):
+		return {"ok": false, "reason": "invalid_stance", "valid_stances": COMPANION_STANCES.duplicate()}
+	var res: Dictionary = {"ok": false, "reason": "unknown_companion"}
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_companion_stance"):
+		var r_v: Variant = _combat_ecology_loop.call("set_companion_stance", companion_id, norm_stance, hold_pos)
+		if r_v is Dictionary:
+			res = r_v as Dictionary
+	elif companion_id.strip_edges().to_lower() == "all":
+		for ck: Variant in _companion_stances.keys():
+			_companion_stances[str(ck)] = norm_stance
+		res = {"ok": not _companion_stances.is_empty(), "stance": norm_stance, "updated_ids": _companion_stances.keys()}
+	elif _companion_stances.has(companion_id):
+		_companion_stances[companion_id] = norm_stance
+		res = {"ok": true, "stance": norm_stance, "updated_ids": [companion_id]}
+	if bool(res.get("ok", false)):
+		for uid_v: Variant in (res.get("updated_ids", []) as Array):
+			_companion_stances[str(uid_v)] = norm_stance
+		if _context != null:
+			_context.emit_domain_event(&"combat.companion_stance_changed", {
+				"companion_id": companion_id,
+				"stance": norm_stance,
+				"updated_ids": res.get("updated_ids", []),
+			}, _last_tick)
+	return res
+
+
+func get_party_companions() -> Array[Dictionary]:
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("get_party_companions"):
+		var raw: Variant = _combat_ecology_loop.call("get_party_companions")
+		if raw is Array:
+			var out: Array[Dictionary] = []
+			for item: Variant in (raw as Array):
+				if item is Dictionary:
+					out.append((item as Dictionary).duplicate(true))
+			return out
+	var fb: Array[Dictionary] = []
+	var keys: Array = _companion_stances.keys()
+	keys.sort()
+	for k: Variant in keys:
+		fb.append({"id": str(k), "stance": str(_companion_stances[str(k)])})
+	return fb
+
+
+func sync_companions_from_dungeon_party() -> int:
+	var w: Variant = _world()
+	if w == null or _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop):
+		return 0
+	var delve: Variant = w.get("_dungeon_delve")
+	if delve == null or not is_instance_valid(delve) or not delve.has_method("manage_companion_party"):
+		return 0
+	var party_status: Variant = delve.call("manage_companion_party", {"cmd": "status"})
+	if not (party_status is Dictionary):
+		return 0
+	var members: Variant = (party_status as Dictionary).get("members", [])
+	if not (members is Array):
+		return 0
+	var synced: int = 0
+	var p_pos: Vector3 = w.player.global_position if (w.player != null and is_instance_valid(w.player)) else Vector3.ZERO
+	for m_v: Variant in (members as Array):
+		var mid: String = str(m_v).strip_edges()
+		if mid.is_empty():
+			continue
+		var res: Dictionary = recruit_combat_companion({
+			"id": mid,
+			"name_zh": mid,
+			"role": "Warrior",
+			"rank": "Normal",
+			"source": "recruited_npc",
+			"stance": str(_companion_stances.get(mid, "defensive")),
+			"pos": p_pos + Vector3(2.2 + float(synced) * 1.4, 0.0, 1.5),
+		})
+		if bool(res.get("ok", false)):
+			synced += 1
+	return synced
+
+
+func resolve_tactical_companion_turns(target_id_override: String = "") -> Array[Dictionary]:
+	if _combat_ecology_loop == null or not is_instance_valid(_combat_ecology_loop) or not _combat_ecology_loop.has_method("resolve_companion_tactical_turns"):
+		return []
+	var actions: Array[Dictionary] = _combat_ecology_loop.call("resolve_companion_tactical_turns", target_id_override) as Array[Dictionary]
+	if _context != null and not actions.is_empty():
+		_context.emit_domain_event(&"combat.companion_turns_resolved", {
+			"count": actions.size(),
+			"target_override": target_id_override,
+		}, _last_tick)
+	return actions
+
+
+func get_evolution_paths() -> Dictionary:
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("get_evolution_paths"):
+		return _combat_ecology_loop.call("get_evolution_paths") as Dictionary
+	return {}
 
 
 func get_combat_camera() -> CombatCamera:
@@ -219,6 +351,8 @@ func submit_combat_action(action_kind: String, payload: Dictionary = {}) -> Dict
 		"tick": _last_tick,
 		"payload": normalized_payload,
 	}
+	if clean == "end_turn" and _mode_turn_based and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		receipt["companion_actions"] = resolve_tactical_companion_turns(_lock_target_id)
 	get_combat_feedback().publish_action(_command_seq, {"action_kind": clean, "turn_based": _mode_turn_based})
 	if _context != null:
 		_context.emit_domain_event(&"combat.action_submitted", receipt, _last_tick)
@@ -1952,6 +2086,7 @@ func cleanup_combat_runtime() -> void:
 	_hud_buffs.clear()
 	_locked_creature_ref.clear()
 	_deepwell_boss_session.clear()
+	_companion_stances.clear()
 
 
 # ------------------------------------------------------------------------------
@@ -1964,6 +2099,7 @@ func _on_configure(context: WorldContext) -> Error:
 	_active_buffs.clear()
 	_command_seq = 0
 	_deepwell_boss_session.clear()
+	_companion_stances.clear()
 	_combat_camera = CombatCameraScript.new()
 	_combat_camera.name = "CombatCamera"
 	_combat_feedback = CombatFeedbackScript.new()
@@ -1987,12 +2123,15 @@ func _on_tick_simulation(_tick: int) -> void:
 
 
 func _on_capture_state() -> Dictionary:
-	return {
+	var out: Dictionary = {
 		"mode_turn_based": _mode_turn_based,
 		"lock_target_id": _lock_target_id,
 		"active_buffs": _active_buffs.duplicate(true),
 		"command_seq": _command_seq,
 	}
+	if not _companion_stances.is_empty():
+		out["companion_stances"] = _companion_stances.duplicate(true)
+	return out
 
 
 func _on_restore_state(data: Dictionary) -> Error:
@@ -2000,6 +2139,10 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_lock_target_id = str(data.get("lock_target_id", ""))
 	_active_buffs = (data.get("active_buffs", {}) as Dictionary).duplicate(true)
 	_command_seq = maxi(0, int(data.get("command_seq", 0)))
+	_companion_stances = (data.get("companion_stances", {}) as Dictionary).duplicate(true)
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_companion_stance"):
+		for cid_v: Variant in _companion_stances.keys():
+			_combat_ecology_loop.call("set_companion_stance", str(cid_v), str(_companion_stances[cid_v]))
 	if _combat_camera != null:
 		if _mode_turn_based:
 			_combat_camera.enter_tactical_overhead(Vector3.ZERO)

@@ -18,7 +18,13 @@ var _trade_count: int = 0
 
 # M3-04 SeedLivingSocietyV2 + M3-11 regional market disruption ledger
 var _living_society_v2: SeedLivingSocietyV2 = null
+var _settlement_node: Node = null # untyped SeedSettlementNode (zero static GDExt type)
 var _market_disruptions: Dictionary = {} # "region_id:item_id" -> Dictionary
+var _npc_population_active: bool = false
+var _npc_population_quality: String = "High"
+var _npc_population_count: int = 0
+var _region_proximity_accum: float = 0.0
+var _last_proximity_pos: Vector3 = Vector3(INF, INF, INF)
 
 # Track A3/B8/B9 single-owner society, economy & inventory state
 var _npc_ecology: Node = null
@@ -178,6 +184,129 @@ func notify_quest_flag_changed(flag_id: String, enabled: bool) -> bool:
 	return false
 
 
+func _quality_to_settlement_code(tier: String) -> int:
+	match tier.strip_edges().to_lower():
+		"low":
+			return 0
+		"medium", "med":
+			return 1
+		"ultra":
+			return 3
+		_:
+			return 2
+
+
+func _build_population_anchors() -> Dictionary:
+	var freeport_anchor: Vector3 = _npc_station_anchors.get("market_plaza", Vector3(68.0, 12.0, -438.0)) as Vector3
+	return {
+		"freeport": freeport_anchor,
+		"morningstar": Vector3(4020.0, 18.0, 880.0),
+		"emerald_bough": Vector3(4360.0, 52.0, -2020.0),
+		"copperanvil": Vector3(-4370.0, 128.0, -1790.0),
+		"ironthorn": Vector3(-950.0, 208.0, -5440.0),
+		"steppe_nomad": Vector3(-3200.0, 112.0, -2600.0),
+		"mistfen": Vector3(1580.0, 14.0, -515.0),
+	}
+
+
+func activate_npc_population_crowd(count: int = 1000, options: Dictionary = {}) -> Dictionary:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("spawn_npc_population"):
+		return {"ok": false, "reason": "npc_ecology_unavailable"}
+	var w: Variant = _world()
+	var seed_val: int = int(options.get("world_seed", int(w._world_seed) if w != null else (_context.world_seed if _context != null else 20261221)))
+	var quality_tier: String = str(options.get("quality", str(w._quality_tier) if w != null else (_context.quality_tier if _context != null else "High")))
+	var hour_f: float = float(options.get("world_hours", float(w._world_minutes) / 60.0 if w != null else 8.5))
+	var spawn_opts: Dictionary = {
+		"world_seed": seed_val,
+		"quality": quality_tier,
+		"world_hours": hour_f,
+		"hours_per_second": 0.0,
+		"district_anchors": _build_population_anchors(),
+	}
+	for k: Variant in options.keys():
+		spawn_opts[k] = options[k]
+	var res: Variant = _npc_ecology.call("spawn_npc_population", maxi(1, count), spawn_opts)
+	if res is Dictionary and bool((res as Dictionary).get("ok", false)):
+		_npc_population_active = true
+		_npc_population_quality = quality_tier
+		var summary: Dictionary = (res as Dictionary).get("summary", {}) as Dictionary
+		_npc_population_count = int(summary.get("resident_count", count))
+		if _context != null:
+			_context.emit_domain_event(&"society.npc_population_activated", {
+				"resident_count": _npc_population_count,
+				"quality": _npc_population_quality,
+				"world_seed": seed_val,
+			}, _last_tick)
+		return res as Dictionary
+	_npc_population_active = false
+	_npc_population_count = 0
+	return res as Dictionary if res is Dictionary else {"ok": false, "reason": "spawn_failed"}
+
+
+func set_npc_population_quality(tier: String) -> bool:
+	var clean: String = tier.strip_edges()
+	if clean.is_empty():
+		return false
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("set_npc_population_quality"):
+		if bool(_npc_ecology.call("set_npc_population_quality", clean)):
+			_npc_population_quality = clean
+			return true
+	return false
+
+
+func get_npc_population_summary() -> Dictionary:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_population"):
+		var pop: Variant = _npc_ecology.call("get_npc_population")
+		if pop != null and is_instance_valid(pop) and pop.has_method("get_summary"):
+			return pop.call("get_summary") as Dictionary
+	return {}
+
+
+func get_world_settlement_summary() -> Dictionary:
+	var summary: Dictionary = _living_society_v2.get_world_settlement_summary() if is_living_society_v2_active() else {}
+	summary["npc_population_active"] = _npc_population_active
+	summary["npc_population_count"] = _npc_population_count
+	summary["npc_population_quality"] = _npc_population_quality
+	summary["native_settlement_node"] = _settlement_node != null and is_instance_valid(_settlement_node)
+	return summary
+
+
+func get_trade_caravan_statuses() -> Array[Dictionary]:
+	if is_living_society_v2_active():
+		return _living_society_v2.get_trade_caravan_statuses()
+	return []
+
+
+func dispatch_regional_caravan(corridor_id: String, stormy: bool = false) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	return _living_society_v2.dispatch_trade_caravan_now(corridor_id, stormy)
+
+
+func get_regional_faction_standing(region_id: String) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	var fid: String = _living_society_v2.get_region_controlling_faction(region_id)
+	return {
+		"ok": true,
+		"region_id": region_id,
+		"faction_id": fid,
+		"standing": _living_society_v2.get_faction_standing(fid),
+		"price_multiplier": _living_society_v2.get_faction_price_multiplier(fid),
+	}
+
+
+func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy: bool) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	var res: Dictionary = _living_society_v2.execute_regional_market_trade(region_id, item_id, qty, is_buy)
+	if bool(res.get("ok", false)):
+		_trade_count += 1
+		if _context != null:
+			_context.emit_domain_event(&"society.regional_trade_settled", res, _last_tick)
+	return res
+
+
 # ------------------------------------------------------------------------------
 # M1-11 Service Contract API
 # ------------------------------------------------------------------------------
@@ -227,6 +356,10 @@ func get_society_summary() -> Dictionary:
 		"npc_count": _npc_schedules.size(),
 		"living_society_v2_active": is_living_society_v2_active(),
 		"living_society_v2_npcs": _living_society_v2.get_npc_count() if is_living_society_v2_active() else 0,
+		"living_society_v2_regional_npcs": _living_society_v2.get_regional_resident_count() if is_living_society_v2_active() else 0,
+		"living_society_v2_total_named_npcs": _living_society_v2.get_total_named_npc_count() if is_living_society_v2_active() else 0,
+		"npc_population_active": _npc_population_active,
+		"npc_population_count": _npc_population_count,
 		"dialogue_flag_count": _dialogue_flags.size(),
 		"estate_level": _estate_level,
 		"trade_count": _trade_count,
@@ -282,8 +415,30 @@ func init_society_director() -> void:
 		if sched is Dictionary:
 			_npc_schedule_targets = sched as Dictionary
 	_using_track_b9_society = true
-	if is_living_society_v2_active() and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub):
-		_living_society_v2.bind_subsystem_hub(w._subsystem_hub)
+	if is_living_society_v2_active():
+		if w._subsystem_hub != null and is_instance_valid(w._subsystem_hub):
+			if w._subsystem_hub.has_method("bind_living_society"):
+				w._subsystem_hub.call("bind_living_society", _living_society_v2)
+			var rust_hub: Variant = w._subsystem_hub.call("get_rust_hub_node") if w._subsystem_hub.has_method("get_rust_hub_node") else w._subsystem_hub
+			if rust_hub is Node and is_instance_valid(rust_hub):
+				_living_society_v2.bind_subsystem_hub(rust_hub as Node)
+		if _settlement_node == null and ClassDB.class_exists(&"SeedSettlementNode") and ClassDB.can_instantiate(&"SeedSettlementNode"):
+			var sn_inst: Variant = ClassDB.instantiate(&"SeedSettlementNode")
+			if sn_inst is Node:
+				_settlement_node = sn_inst as Node
+				_settlement_node.name = "SeedSettlementNode"
+				attach_owned_node(_settlement_node, _context.world_root if _context != null else w)
+		_living_society_v2.register_world_settlement_hierarchy(
+			_settlement_node,
+			int(w._world_seed),
+			_quality_to_settlement_code(str(w._quality_tier))
+		)
+	if not _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
+		activate_npc_population_crowd(1000, {
+			"world_seed": int(w._world_seed),
+			"quality": str(w._quality_tier),
+			"world_hours": float(w._world_minutes) / 60.0,
+		})
 
 
 func build_npc_station_anchors() -> void:
@@ -317,6 +472,27 @@ func step_society_schedules(delta: float) -> void:
 	var w_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
 	if is_living_society_v2_active():
 		_living_society_v2.step_society(clampf(delta, 0.0, 0.1), hour_f, w_id)
+
+	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
+		var cur_q: String = str(w._quality_tier)
+		if cur_q != _npc_population_quality:
+			set_npc_population_quality(cur_q)
+		if _npc_ecology.has_method("get_npc_population"):
+			var pop: Variant = _npc_ecology.call("get_npc_population")
+			if pop != null and is_instance_valid(pop):
+				pop.set("world_hours", hour_f)
+
+	_region_proximity_accum += delta
+	if w.player != null and is_instance_valid(w.player):
+		var p_pos: Vector3 = w.player.global_position
+		var moved_far: bool = not _last_proximity_pos.is_finite() or p_pos.distance_to(_last_proximity_pos) >= 48.0
+		if _region_proximity_accum >= 1.0 or moved_far:
+			_region_proximity_accum = 0.0
+			_last_proximity_pos = p_pos
+			if is_living_society_v2_active() and _living_society_v2.is_regional_world_active():
+				_living_society_v2.update_region_proximity_tiers(p_pos)
+			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("update_biome_ecology_streaming"):
+				_npc_ecology.call("update_biome_ecology_streaming", w._hydrator, p_pos, str(w._quality_tier))
 
 	if _society_director == null or not is_instance_valid(_society_director):
 		return
@@ -902,16 +1078,26 @@ func cleanup_society_runtime() -> void:
 	if _living_society_v2 != null and is_instance_valid(_living_society_v2):
 		if _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
 			_living_society_v2.caravan_arrived.disconnect(_on_living_caravan_arrived)
+		if _living_society_v2.regional_caravan_disrupted.is_connected(_on_regional_caravan_disrupted):
+			_living_society_v2.regional_caravan_disrupted.disconnect(_on_regional_caravan_disrupted)
 		if _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.disconnect(_on_living_rumor_propagated)
 		_living_society_v2.cleanup()
 	_living_society_v2 = null
+	_settlement_node = null
+	_npc_population_active = false
+	_npc_population_count = 0
+	_region_proximity_accum = 0.0
+	_last_proximity_pos = Vector3(INF, INF, INF)
 	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
 		_society_director.call("clear_director")
-	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
-		_npc_ecology.call("clear_actors")
+	if _npc_ecology != null and is_instance_valid(_npc_ecology):
+		if _npc_ecology.has_method("clear_npc_population"):
+			_npc_ecology.call("clear_npc_population")
+		if _npc_ecology.has_method("clear_actors"):
+			_npc_ecology.call("clear_actors")
 	_active_dialogue_npc.clear()
 	_npc_station_anchors.clear()
 	_npc_schedule_targets.clear()
@@ -921,11 +1107,34 @@ func cleanup_society_runtime() -> void:
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
+	# Relieve active supply disruptions at the destination when a trade caravan delivers cargo.
+	var cleared_keys: Array[String] = []
+	for dk_v: Variant in _market_disruptions.keys():
+		var dk: String = str(dk_v)
+		var rec: Dictionary = _market_disruptions[dk] as Dictionary
+		if str(rec.get("region_id", "")) == destination_district:
+			var next_bps: int = int(rec.get("price_bps", 0)) - 1000
+			if next_bps <= 0:
+				cleared_keys.append(dk)
+			else:
+				rec["price_bps"] = next_bps
+	for ck: String in cleared_keys:
+		_market_disruptions.erase(ck)
 	if _context != null:
 		_context.emit_domain_event(&"society.caravan_arrived", {
 			"caravan_id": caravan_id,
 			"destination_district": destination_district,
 			"trip_count": trip_count,
+			"disruptions_relieved": cleared_keys.size(),
+		}, _last_tick)
+
+
+func _on_regional_caravan_disrupted(corridor_id: String, reason: String, region_id: String) -> void:
+	if _context != null:
+		_context.emit_domain_event(&"society.caravan_disrupted", {
+			"corridor_id": corridor_id,
+			"reason": reason,
+			"region_id": region_id,
 		}, _last_tick)
 
 
@@ -962,6 +1171,8 @@ func _on_configure(context: WorldContext) -> Error:
 		_living_society_v2.initialize(null, null)
 		if not _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
 			_living_society_v2.caravan_arrived.connect(_on_living_caravan_arrived)
+		if not _living_society_v2.regional_caravan_disrupted.is_connected(_on_regional_caravan_disrupted):
+			_living_society_v2.regional_caravan_disrupted.connect(_on_regional_caravan_disrupted)
 		if not _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.connect(_on_living_rumor_propagated)
 	return OK
@@ -989,6 +1200,10 @@ func _on_capture_state() -> Dictionary:
 	}
 	if is_living_society_v2_active():
 		out["living_society_v2"] = _living_society_v2.capture_society_state()
+	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("export_npc_population"):
+		var pop_snap: Variant = _npc_ecology.call("export_npc_population")
+		if pop_snap is Dictionary and not (pop_snap as Dictionary).is_empty():
+			out["npc_population"] = (pop_snap as Dictionary).duplicate(true)
 	return out
 
 
@@ -1003,6 +1218,11 @@ func _on_restore_state(data: Dictionary) -> Error:
 	if is_living_society_v2_active() and ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
 		if not _living_society_v2.restore_society_state(ls_v as Dictionary):
 			return ERR_INVALID_DATA
+	var pop_v: Variant = data.get("npc_population", null)
+	if pop_v is Dictionary and not (pop_v as Dictionary).is_empty() and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("restore_npc_population"):
+		if bool(_npc_ecology.call("restore_npc_population", pop_v as Dictionary)):
+			_npc_population_active = true
+			_npc_population_count = int((pop_v as Dictionary).get("count", _npc_population_count))
 	return OK
 
 

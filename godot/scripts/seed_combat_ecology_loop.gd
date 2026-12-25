@@ -38,6 +38,7 @@ signal player_defense_resolved(report: Dictionary)
 signal combat_clock_switched(from_clock: String, to_clock: String, report: Dictionary)
 signal tactical_command_staged(preview: Dictionary)
 signal enemy_intents_telegraphed(intents: Array)
+signal companion_action_resolved(companion_id: String, report: Dictionary)
 
 const Armory = preload("res://scripts/seed_armory.gd")
 const WeaponCombat = preload("res://scripts/seed_weapon_combat.gd")
@@ -116,6 +117,26 @@ const SPECIES_LOOT_TABLES: Dictionary = {
 	"lizardfolk": {"monster_fang": 2, "slime_core": 1},
 	"dragonkin_warden": {"monster_fang": 4, "slime_core": 2},
 	"boarfolk": {"monster_fang": 2, "iron_scrap": 1, "wild_herb": 2},
+	"boarfolk_tuskguard": {"monster_fang": 4, "iron_scrap": 3, "wild_herb": 2},
+	"kobold": {"iron_scrap": 2, "monster_fang": 1},
+	"kobold_warren_chief": {"iron_scrap": 4, "monster_fang": 2},
+	"orc": {"iron_scrap": 3, "monster_fang": 2},
+	"orc_warlord_champion": {"iron_scrap": 5, "monster_fang": 4},
+	"spider": {"slime_core": 2, "monster_fang": 1},
+	"venomsilk_matriarch": {"slime_core": 4, "monster_fang": 3},
+	"dryad": {"wild_herb": 3, "slime_core": 1},
+	"sanctum_elder_dryad": {"wild_herb": 5, "slime_core": 3},
+	"treant": {"wild_herb": 4, "iron_scrap": 2},
+	"ancient_ironbark_treant": {"wild_herb": 6, "iron_scrap": 4},
+	"griffin": {"monster_fang": 3, "wild_herb": 2},
+	"skycrown_griffin_king": {"monster_fang": 5, "wild_herb": 4},
+	"snow_leopard": {"monster_fang": 3, "wild_herb": 1},
+	"frostfang_alpha_leopard": {"monster_fang": 5, "wild_herb": 2},
+	"wind_sprite": {"slime_core": 2, "wild_herb": 2},
+	"zephyr_tempest_archsprite": {"slime_core": 4, "wild_herb": 4},
+	"crow": {"wild_herb": 1, "iron_scrap": 1},
+	"omen_raven_harbinger": {"wild_herb": 3, "slime_core": 2},
+	"amber_royal_slime": {"slime_core": 4, "wild_herb": 3},
 	"mossback_bear": {"monster_fang": 3, "wild_herb": 3},
 	"slag_golem": {"iron_scrap": 4, "slime_core": 2},
 	"frilldrake": {"monster_fang": 5, "slime_core": 3},
@@ -230,26 +251,277 @@ const EVOLUTION_PATHS: Dictionary = {
 		"required_clearance_m": 2.4,
 		"min_bond": 0.60,
 	},
+	"kobold": {
+		"from_species": "kobold",
+		"to_species": "kobold_warren_chief",
+		"to_family_id": "kobold",
+		"to_entry_id": "cfam_kobold_warren_hierarchy",
+		"title_zh": "地脉狗头人酋长",
+		"promoted_rank": "Elite",
+		"promoted_role": "Ranger",
+		"is_commander": true,
+		"hp_mult": 2.10,
+		"atk_mult": 1.72,
+		"def_mult": 1.60,
+		"scale_mult": 1.28,
+		"aura_color": Color(0.95, 0.72, 0.24, 1.0),
+		"aura_energy": 1.8,
+		"mana_cost": 35,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.2,
+		"min_bond": 0.60,
+	},
+	"orc": {
+		"from_species": "orc",
+		"to_species": "orc_warlord_champion",
+		"to_family_id": "orc",
+		"to_entry_id": "cfam_orc_warband_hierarchy",
+		"title_zh": "铁牙兽人督军",
+		"promoted_rank": "Elite",
+		"promoted_role": "Warrior",
+		"is_commander": true,
+		"hp_mult": 2.45,
+		"atk_mult": 1.92,
+		"def_mult": 1.78,
+		"scale_mult": 1.36,
+		"aura_color": Color(0.92, 0.28, 0.16, 1.0),
+		"aura_energy": 2.1,
+		"mana_cost": 45,
+		"min_authority_tier": 2,
+		"required_clearance_m": 2.8,
+		"min_bond": 0.60,
+	},
+	"boarfolk": {
+		"from_species": "boarfolk",
+		"to_species": "boarfolk_tuskguard",
+		"to_family_id": "boarfolk",
+		"to_entry_id": "cfam_boarfolk_elite",
+		"title_zh": "铁棘野猪卫长",
+		"promoted_rank": "Elite",
+		"promoted_role": "Tank",
+		"is_commander": true,
+		"hp_mult": 2.40,
+		"atk_mult": 1.70,
+		"def_mult": 1.95,
+		"scale_mult": 1.34,
+		"aura_color": Color(0.84, 0.52, 0.24, 1.0),
+		"aura_energy": 1.9,
+		"mana_cost": 40,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.6,
+		"min_bond": 0.60,
+	},
+	"slime": {
+		"from_species": "slime",
+		"to_species": "amber_royal_slime",
+		"to_family_id": "slime",
+		"to_entry_id": "c2_mon_stalactite_amber_gel_slime",
+		"title_zh": "琥珀王冠史莱姆",
+		"promoted_rank": "Elite",
+		"promoted_role": "Healer",
+		"is_commander": true,
+		"hp_mult": 2.30,
+		"atk_mult": 1.55,
+		"def_mult": 1.85,
+		"scale_mult": 1.42,
+		"aura_color": Color(0.98, 0.78, 0.20, 1.0),
+		"aura_energy": 2.0,
+		"mana_cost": 35,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.2,
+		"min_bond": 0.60,
+	},
+	"spider": {
+		"from_species": "spider",
+		"to_species": "venomsilk_matriarch",
+		"to_family_id": "spider",
+		"to_entry_id": "c11_mhb_mon_biolume_venomsilk_spider",
+		"title_zh": "毒丝蛛母",
+		"promoted_rank": "Elite",
+		"promoted_role": "Assassin",
+		"is_commander": true,
+		"hp_mult": 2.15,
+		"atk_mult": 1.88,
+		"def_mult": 1.55,
+		"scale_mult": 1.36,
+		"aura_color": Color(0.42, 0.94, 0.56, 1.0),
+		"aura_energy": 2.1,
+		"mana_cost": 42,
+		"min_authority_tier": 2,
+		"required_clearance_m": 2.6,
+		"min_bond": 0.60,
+	},
+	"dryad": {
+		"from_species": "dryad",
+		"to_species": "sanctum_elder_dryad",
+		"to_family_id": "dryad",
+		"to_entry_id": "cfam_dryad_elite",
+		"title_zh": "圣林古树精",
+		"promoted_rank": "Elite",
+		"promoted_role": "Healer",
+		"is_commander": true,
+		"hp_mult": 2.25,
+		"atk_mult": 1.65,
+		"def_mult": 1.75,
+		"scale_mult": 1.32,
+		"aura_color": Color(0.36, 0.92, 0.54, 1.0),
+		"aura_energy": 2.2,
+		"mana_cost": 45,
+		"min_authority_tier": 2,
+		"required_clearance_m": 2.6,
+		"min_bond": 0.60,
+	},
+	"treant": {
+		"from_species": "treant",
+		"to_species": "ancient_ironbark_treant",
+		"to_family_id": "treant",
+		"to_entry_id": "cfam_treant_elite",
+		"title_zh": "古铁皮树人",
+		"promoted_rank": "Boss",
+		"promoted_role": "Tank",
+		"is_commander": true,
+		"hp_mult": 2.65,
+		"atk_mult": 1.85,
+		"def_mult": 2.15,
+		"scale_mult": 1.45,
+		"aura_color": Color(0.45, 0.86, 0.34, 1.0),
+		"aura_energy": 2.4,
+		"mana_cost": 55,
+		"min_authority_tier": 2,
+		"required_clearance_m": 3.2,
+		"min_bond": 0.65,
+	},
+	"griffin": {
+		"from_species": "griffin",
+		"to_species": "skycrown_griffin_king",
+		"to_family_id": "griffin",
+		"to_entry_id": "cfam_griffin_elite",
+		"title_zh": "苍穹狮鹫王",
+		"promoted_rank": "Boss",
+		"promoted_role": "Warrior",
+		"is_commander": true,
+		"hp_mult": 2.55,
+		"atk_mult": 2.05,
+		"def_mult": 1.85,
+		"scale_mult": 1.40,
+		"aura_color": Color(0.98, 0.86, 0.42, 1.0),
+		"aura_energy": 2.4,
+		"mana_cost": 55,
+		"min_authority_tier": 2,
+		"required_clearance_m": 3.2,
+		"min_bond": 0.65,
+	},
+	"snow_leopard": {
+		"from_species": "snow_leopard",
+		"to_species": "frostfang_alpha_leopard",
+		"to_family_id": "snow_leopard",
+		"to_entry_id": "cfam_snow_leopard_elite",
+		"title_zh": "霜牙雪豹王",
+		"promoted_rank": "Elite",
+		"promoted_role": "Assassin",
+		"is_commander": true,
+		"hp_mult": 2.25,
+		"atk_mult": 1.98,
+		"def_mult": 1.60,
+		"scale_mult": 1.34,
+		"aura_color": Color(0.56, 0.88, 1.0, 1.0),
+		"aura_energy": 2.1,
+		"mana_cost": 45,
+		"min_authority_tier": 2,
+		"required_clearance_m": 2.6,
+		"min_bond": 0.60,
+	},
+	"wind_sprite": {
+		"from_species": "wind_sprite",
+		"to_species": "zephyr_tempest_archsprite",
+		"to_family_id": "wind_sprite",
+		"to_entry_id": "cfam_wind_sprite_base",
+		"title_zh": "岚风大精灵",
+		"promoted_rank": "Elite",
+		"promoted_role": "Mage",
+		"is_commander": true,
+		"hp_mult": 2.10,
+		"atk_mult": 2.02,
+		"def_mult": 1.65,
+		"scale_mult": 1.36,
+		"aura_color": Color(0.46, 0.96, 0.86, 1.0),
+		"aura_energy": 2.3,
+		"mana_cost": 42,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.4,
+		"min_bond": 0.60,
+	},
+	"crow": {
+		"from_species": "crow",
+		"to_species": "omen_raven_harbinger",
+		"to_family_id": "crow",
+		"to_entry_id": "cfam_crow_base",
+		"title_zh": "星兆渡鸦先驱",
+		"promoted_rank": "Elite",
+		"promoted_role": "Ranger",
+		"is_commander": true,
+		"hp_mult": 2.05,
+		"atk_mult": 1.82,
+		"def_mult": 1.55,
+		"scale_mult": 1.35,
+		"aura_color": Color(0.62, 0.48, 0.98, 1.0),
+		"aura_energy": 2.0,
+		"mana_cost": 35,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.2,
+		"min_bond": 0.60,
+	},
 }
 
 const SPECIES_ALIASES: Dictionary = {
 	"lizardfolk_stalker": "lizardfolk",
 	"cfam_lizardfolk_stalker": "lizardfolk",
+	"cfam_lizardfolk_marsh_stalker": "lizardfolk",
 	"lizardfolk": "lizardfolk",
 	"goblin_scavenger": "goblin",
 	"cfam_goblin_camp_scavenger": "goblin",
 	"goblin": "goblin",
 	"grey_wolf": "wolf",
 	"cfam_wolf_grey_pack": "wolf",
+	"c11_mhb_mon_frostfang_tundra_wolf": "wolf",
 	"wolf": "wolf",
+	"kobold": "kobold",
+	"cfam_kobold_tunnel_scout": "kobold",
+	"orc": "orc",
+	"cfam_orc_camp_raider": "orc",
+	"boarfolk": "boarfolk",
+	"cfam_boarfolk_base": "boarfolk",
+	"cfam_boarfolk_raider": "boarfolk",
+	"cfam_boarfolk_shaman": "boarfolk",
+	"slime": "slime",
+	"cfam_slime_mire_gel": "slime",
+	"c2_mon_stalactite_amber_gel_slime": "slime",
+	"spider": "spider",
+	"cfam_spider_cave_weaver": "spider",
+	"c6_mhe_silversilk_spider": "spider",
+	"dryad": "dryad",
+	"cfam_dryad_base": "dryad",
+	"treant": "treant",
+	"cfam_treant_base": "treant",
+	"griffin": "griffin",
+	"cfam_griffin_base": "griffin",
+	"snow_leopard": "snow_leopard",
+	"cfam_snow_leopard_base": "snow_leopard",
+	"wind_sprite": "wind_sprite",
+	"cfam_wind_sprite_base": "wind_sprite",
+	"crow": "crow",
+	"cfam_crow_base": "crow",
 }
 
+const COMPANION_STANCES: Array[String] = ["aggressive", "defensive", "support", "hold"]
+const MAX_PARTY_COMPANIONS: int = 4
+
 const HERBIVORE_SPECIES: Array[String] = ["deer", "fawn", "hare", "rabbit", "goose", "sheep"]
-const PACK_HOSTILE_SPECIES: Array[String] = ["wolf", "goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "hobgoblin_captain", "tempest_direwolf", "dragonkin_warden"]
-const APEX_SPECIES: Array[String] = ["mossback_bear", "bear", "frilldrake", "drake", "dragon"]
+const PACK_HOSTILE_SPECIES: Array[String] = ["wolf", "goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "hobgoblin_captain", "tempest_direwolf", "dragonkin_warden", "kobold", "orc", "spider", "dryad", "snow_leopard"]
+const APEX_SPECIES: Array[String] = ["mossback_bear", "bear", "frilldrake", "drake", "dragon", "treant", "griffin"]
 const CONSTRUCT_SPECIES: Array[String] = ["slag_golem", "golem", "construct"]
 
-const CAMPFIRE_SPECIES: Array[String] = ["goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk"]
+const CAMPFIRE_SPECIES: Array[String] = ["goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "orc", "kobold"]
 
 const CLOCK_REAL_TIME: String = "real_time"
 const CLOCK_TACTICAL: String = "tactical_turns"
@@ -331,6 +603,7 @@ const CLADE_FORBIDDEN_STATES: Dictionary = {
 	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
 	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
 	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "fire_huddle", "horn_howl_alert"],
+	"ethereal": ["tantrum", "frustrated_stomp", "graze", "stotting_flee", "bipedal_stand_roar", "cackle_taunt"],
 }
 
 var _world_root: Node = null
@@ -397,6 +670,8 @@ var _dual_backend_owned_node: bool = false
 var _dual_backend_name: String = ""
 var _dual_ms_remainder: float = 0.0
 var _staged_commands: Array[Dictionary] = []
+var _party_companions: Dictionary = {} # companion_id -> Dictionary (recruited NPCs + named retainers)
+var _companion_action_log: Array[Dictionary] = []
 
 
 func _exit_tree() -> void:
@@ -495,6 +770,8 @@ func detach_and_cleanup() -> void:
 			body.queue_free()
 	_weapon_hurtboxes.clear()
 	_creature_death_serials.clear()
+	_party_companions.clear()
+	_companion_action_log.clear()
 	_weapon_player = null
 	_weapon_viewmodel = null
 	armor_mitigator = Callable()
@@ -797,6 +1074,9 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 	var player_sprinting: bool = bool(context.get("player_sprinting", false))
 	var ambient_light: float = clampf(float(context.get("ambient_light", 0.78)), 0.0, 1.0)
 	var hour_val: float = float(context.get("hour", 12.0))
+	var weather_id: String = str(context.get("weather", "clear")).strip_edges().to_lower()
+	var is_raining: bool = weather_id in ["rain", "storm", "ash_storm", "snow"]
+	var is_night: bool = hour_val < 5.5 or hour_val >= 21.0
 
 	if context.has("campfire_positions") and context["campfire_positions"] is Array:
 		var idx: int = 0
@@ -810,6 +1090,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 	# 2. Evaluate Emergent Ecology + Squad Tactical Combat per Unit
 	var transitions: Array[Dictionary] = []
 	var squad_heals: Array[Dictionary] = []
+	var companion_actions: Array[Dictionary] = []
 	var stepped_count: int = 0
 
 	var unit_ids: Array = _unit_state.keys()
@@ -853,15 +1134,17 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 			vel = Vector3.ZERO
 			alertness = 0.85
 		elif str(u.get("disposition", "")) == "allied" or bool(u.get("yielded", false)):
-			# Allied evolved retainers / yielded creatures stay composed near player
-			next_state = "idle"
-			alertness = 0.45
-			if dist_player > 4.5 and str(u.get("disposition", "")) == "allied":
-				next_state = "patrol"
-				vel = dir_to_player * float(u["move_speed"]) * 0.85
-				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
-			elif dist_player > 0.2:
-				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+			if str(u.get("disposition", "")) == "allied":
+				var ally_res: Dictionary = _step_allied_retainer_ai(u, cur_pos, player_pos, dt_ms, companion_actions)
+				next_state = str(ally_res["state"])
+				vel = ally_res["velocity"] as Vector3
+				facing_yaw = float(ally_res["facing_yaw"])
+				alertness = float(ally_res["alertness"])
+			else:
+				next_state = "idle"
+				alertness = 0.45
+				if dist_player > 0.2:
+					facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
 		elif clade == "herbivore":
 			var flee_r: float = float(u["sprint_flee_radius"]) if player_sprinting else float(u["flee_radius"])
 			var alert_r: float = float(u["alert_radius"]) + (3.0 if player_sprinting else 0.0)
@@ -877,7 +1160,11 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
 				alertness = 0.72
 			else:
-				next_state = "graze"
+				if is_raining or is_night:
+					var planner_out: Dictionary = query_creature_ecology_plan(cid, {"hour": hour_val, "weather": weather_id, "is_raining": is_raining, "threat01": 0.0})
+					next_state = str(planner_out.get("mapped_state", "seek_shelter_rain" if is_raining else "sleep_rest"))
+				else:
+					next_state = "graze"
 				vel = Vector3.ZERO
 				alertness = 0.20
 		elif clade == "apex" or clade == "construct":
@@ -1031,11 +1318,14 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		if next_state == "combat_lunge" and attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0:
 			_route_creature_strike(u, cur_pos, player_pos, fwd_xz)
 
+	# Step recruited non-creature party companions (e.g., guild/capital NPC companions)
+	_step_recruited_party_companions(dt, dt_ms, player_pos, companion_actions)
+
 	# Advance underlying CreatureAnimator + Option B eye shaders only when standalone
 	# (when mounted inside SeedWorldMain, SeedWorldMain invokes _npc_ecology.step_visuals() ONCE per frame).
 	var should_step_visuals: bool = manage_npc_visuals_stepping and not bool(context.get("skip_npc_visuals", false))
 	if should_step_visuals and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
-		_npc_ecology.call("step_visuals", dt, {"ambient_light": ambient_light, "hour": hour_val}, player_pos)
+		_npc_ecology.call("step_visuals", dt, {"ambient_light": ambient_light, "hour": hour_val, "weather": weather_id}, player_pos)
 
 	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("step_rpg"):
 		_rpg_progression.call("step_rpg", dt)
@@ -1046,6 +1336,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		"stepped_count": stepped_count,
 		"transitions": transitions,
 		"squad_heals": squad_heals,
+		"companion_actions": companion_actions,
 		"dignity_violations_blocked": _dignity_violations_blocked,
 	}
 
@@ -2946,6 +3237,22 @@ func perform_naming_ritual(
 
 	var c_node: Node3D = _get_creature_node(creature_id)
 	var fx_pos: Vector3 = c_node.position if c_node != null else _last_player_pos
+	# Auto-enlist evolved named retainer into active party companion roster
+	register_party_companion({
+		"id": creature_id,
+		"name_zh": display_name,
+		"role": to_role,
+		"rank": to_rank,
+		"species_id": to_species,
+		"source": "named_retainer",
+		"stance": "defensive",
+		"hp": new_max_hp,
+		"max_hp": new_max_hp,
+		"atk": new_atk,
+		"def": new_def,
+		"pos": fx_pos,
+		"is_evolved_retainer": true,
+	})
 	_play_sfx("evolution_fanfare", fx_pos)
 	if _hud != null and is_instance_valid(_hud):
 		if _hud.has_method("show_toast"):
@@ -3191,6 +3498,7 @@ func export_snapshot() -> Dictionary:
 			"swap_count": int(_active_player_weapon.get("swap_count", 0)),
 			"last_swap_sim_ms": int(_active_player_weapon.get("last_swap_sim_ms", 0)),
 		},
+		"party_companions": _export_party_companions_snapshot(),
 	}
 
 
@@ -3418,6 +3726,7 @@ func import_snapshot(data: Dictionary) -> bool:
 			var serial: int = int(death_serials[id])
 			if serial > 0:
 				_creature_death_serials[id] = serial
+	_import_party_companions_snapshot(data.get("party_companions", []))
 	_play_weapon_visual("cancel")
 	sync_weapon_action_visuals()
 	_sync_inventory_to_world_and_hud()
@@ -3441,6 +3750,9 @@ func get_diagnostics() -> Dictionary:
 		"combat_popup_count": _combat_popups.size(),
 		"synergy_count": _synergy_log.size(),
 		"evolution_count": _evolution_history.size(),
+		"evolution_path_count": EVOLUTION_PATHS.size(),
+		"party_companion_count": _party_companions.size(),
+		"companion_action_count": _companion_action_log.size(),
 		"dignity_violations_blocked": _dignity_violations_blocked,
 		"total_gold_earned": _total_gold_earned,
 		"total_xp_earned": _total_xp_earned,
@@ -3617,9 +3929,15 @@ func _canonical_species_key(species_id: String) -> String:
 	var s: String = species_id.strip_edges().to_lower()
 	if SPECIES_ALIASES.has(s):
 		return str(SPECIES_ALIASES[s])
+	if EVOLUTION_PATHS.has(s):
+		return s
+	var tokens: PackedStringArray = s.split("_", false)
 	for k_raw: Variant in EVOLUTION_PATHS.keys():
 		var k: String = str(k_raw)
-		if s.contains(k):
+		if k.contains("_"):
+			if s.contains(k):
+				return k
+		elif tokens.has(k):
 			return k
 	return s
 
@@ -4231,6 +4549,463 @@ func _dual_audit_digest() -> Dictionary:
 		"statuses": JSON.stringify(state.get("status_store", {}), "", true),
 		"sim_ms": state.get("sim_ms", 0),
 	}
+
+
+# =============================================================================
+# 9. Ecology Planner Query Bridge, Evolution Roster & Companion Party Combat AI
+# =============================================================================
+
+func get_evolution_paths() -> Dictionary:
+	return EVOLUTION_PATHS.duplicate(true)
+
+
+func get_supported_evolution_species() -> Array[String]:
+	var out: Array[String] = []
+	for k: Variant in EVOLUTION_PATHS.keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
+func query_creature_ecology_plan(creature_id: String, env_ctx: Dictionary = {}) -> Dictionary:
+	var crec: Dictionary = _get_live_creature_record(creature_id)
+	if crec.is_empty():
+		var u: Dictionary = _unit_state.get(creature_id, {}) as Dictionary
+		if u.is_empty():
+			return {"ok": false, "reason": "unknown_creature"}
+		crec = {
+			"id": creature_id,
+			"family_id": str(u.get("family_id", "wolf")),
+			"species_id": str(u.get("species_id", "wolf")),
+			"clade": str(u.get("clade", "pack_hostile")),
+			"nocturnal": bool(u.get("nocturnal", false)),
+		}
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("evaluate_ecology_planner"):
+		var res: Variant = _npc_ecology.call("evaluate_ecology_planner", crec, env_ctx)
+		if res is Dictionary:
+			return res as Dictionary
+	var weather_s: String = str(env_ctx.get("weather", "clear")).to_lower()
+	var is_rain: bool = bool(env_ctx.get("is_raining", weather_s in ["rain", "storm", "ash_storm", "snow"]))
+	var hour_v: float = float(env_ctx.get("hour", 12.0))
+	var state_fb: String = "seek_shelter_rain" if is_rain else ("sleep_rest" if (hour_v < 5.5 or hour_v >= 21.0) else "patrol")
+	return {"ok": true, "actor_id": creature_id, "backend": "loop_fallback", "intent": state_fb, "mapped_state": state_fb}
+
+
+func register_party_companion(spec: Dictionary) -> Dictionary:
+	var cid: String = str(spec.get("id", spec.get("companion_id", ""))).strip_edges()
+	if cid.is_empty():
+		return {"ok": false, "reason": "missing_companion_id"}
+	if not _party_companions.has(cid) and _party_companions.size() >= MAX_PARTY_COMPANIONS:
+		return {"ok": false, "reason": "party_full", "max_companions": MAX_PARTY_COMPANIONS}
+	var role: String = str(spec.get("role", "Warrior"))
+	if not VALID_ROLES.has(role):
+		role = "Warrior"
+	var rank: String = str(spec.get("rank", "Normal"))
+	if not VALID_RANKS.has(rank):
+		rank = "Normal"
+	var stance: String = str(spec.get("stance", "defensive")).strip_edges().to_lower()
+	if not COMPANION_STANCES.has(stance):
+		stance = "defensive"
+	var pos: Vector3 = _vec3_from_variant(spec.get("pos", _last_player_pos + Vector3(2.0, 0.0, 1.5)))
+	var max_hp: float = maxf(25.0, float(spec.get("max_hp", 110.0)))
+	var hp: float = clampf(float(spec.get("hp", max_hp)), 0.0, max_hp)
+	var rec: Dictionary = {
+		"id": cid,
+		"name_zh": str(spec.get("name_zh", cid)),
+		"role": role,
+		"rank": rank,
+		"species_id": str(spec.get("species_id", "companion_humanoid")),
+		"source": str(spec.get("source", "recruited_npc")),
+		"stance": stance,
+		"hp": hp,
+		"max_hp": max_hp,
+		"atk": maxf(8.0, float(spec.get("atk", 24.0))),
+		"def": maxf(4.0, float(spec.get("def", 12.0))),
+		"move_speed": maxf(2.4, float(spec.get("move_speed", 4.0))),
+		"pos": pos,
+		"hold_pos": _vec3_from_variant(spec.get("hold_pos", pos)),
+		"attack_cooldown_ms": 0,
+		"heal_cooldown_ms": 0,
+		"assist_strikes": int(spec.get("assist_strikes", 0)),
+		"heals_performed": int(spec.get("heals_performed", 0)),
+		"alive": hp > 0.0,
+		"is_evolved_retainer": bool(spec.get("is_evolved_retainer", false)),
+		"target_id": "",
+	}
+	_party_companions[cid] = rec
+	return {"ok": true, "companion": rec.duplicate(true), "party_companion_count": _party_companions.size()}
+
+
+func dismiss_party_companion(companion_id: String) -> bool:
+	return _party_companions.erase(companion_id.strip_edges())
+
+
+func set_companion_stance(companion_id: String, stance: String, hold_pos: Vector3 = Vector3.ZERO) -> Dictionary:
+	var norm_stance: String = stance.strip_edges().to_lower()
+	if not COMPANION_STANCES.has(norm_stance):
+		return {"ok": false, "reason": "invalid_stance", "valid_stances": COMPANION_STANCES.duplicate()}
+	var updated: Array[String] = []
+	var target_all: bool = companion_id.strip_edges().to_lower() == "all"
+	for cid_v: Variant in _party_companions.keys():
+		var cid: String = str(cid_v)
+		if not target_all and cid != companion_id:
+			continue
+		var comp: Dictionary = _party_companions[cid] as Dictionary
+		comp["stance"] = norm_stance
+		if norm_stance == "hold":
+			comp["hold_pos"] = hold_pos if hold_pos != Vector3.ZERO else (comp["pos"] as Vector3)
+		_party_companions[cid] = comp
+		updated.append(cid)
+	if updated.is_empty():
+		return {"ok": false, "reason": "unknown_companion", "companion_id": companion_id}
+	return {"ok": true, "stance": norm_stance, "updated_ids": updated}
+
+
+func get_party_companions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var ids: Array = _party_companions.keys()
+	ids.sort()
+	for cid_v: Variant in ids:
+		out.append((_party_companions[str(cid_v)] as Dictionary).duplicate(true))
+	return out
+
+
+func _find_companion_hostile_target(comp_pos: Vector3, player_pos: Vector3, stance: String, hold_pos: Vector3) -> Dictionary:
+	var max_engage_from_comp: float = 16.0 if stance == "aggressive" else (11.0 if stance == "support" else (3.8 if stance == "hold" else 10.0))
+	var max_engage_from_player: float = 18.0 if stance == "aggressive" else (12.0 if stance == "support" else (999.0 if stance == "hold" else 9.0))
+	var best: Dictionary = {}
+	var best_score: float = INF
+	var ids: Array = _unit_state.keys()
+	ids.sort()
+	for uid_v: Variant in ids:
+		var uid: String = str(uid_v)
+		var enemy: Dictionary = _unit_state[uid] as Dictionary
+		if not bool(enemy.get("alive", false)) or str(enemy.get("disposition", "")) != "hostile" or bool(enemy.get("yielded", false)):
+			continue
+		var epos: Vector3 = _get_creature_pos(uid)
+		var d_comp: float = Vector2(epos.x - comp_pos.x, epos.z - comp_pos.z).length()
+		var d_player: float = Vector2(epos.x - player_pos.x, epos.z - player_pos.z).length()
+		if stance == "hold":
+			if Vector2(epos.x - hold_pos.x, epos.z - hold_pos.z).length() > max_engage_from_comp:
+				continue
+		elif d_comp > max_engage_from_comp and d_player > max_engage_from_player:
+			continue
+		var score: float = d_player * 0.65 + d_comp * 0.35
+		if score < best_score:
+			best_score = score
+			best = {"id": uid, "unit": enemy, "pos": epos, "dist_comp": d_comp, "dist_player": d_player}
+	return best
+
+
+func _try_companion_heal_player(comp: Dictionary, comp_pos: Vector3, actions_out: Array[Dictionary]) -> bool:
+	if int(comp.get("heal_cooldown_ms", 0)) > 0:
+		return false
+	var role: String = str(comp.get("role", "Warrior"))
+	var stance: String = str(comp.get("stance", "defensive"))
+	if role != "Healer" and stance != "support":
+		return false
+	var p_node: Node = _weapon_player
+	if p_node == null and _world_root != null and is_instance_valid(_world_root):
+		var pv: Variant = _world_root.get("player")
+		if pv is Node and is_instance_valid(pv):
+			p_node = pv as Node
+	var needs_heal: bool = false
+	if p_node != null and p_node.has_method("get_vitals"):
+		var vit: Dictionary = p_node.call("get_vitals") as Dictionary
+		var cur_hp: float = float(vit.get("hp", 100.0))
+		var max_hp: float = maxf(1.0, float(vit.get("max_hp", 100.0)))
+		if cur_hp < max_hp * 0.80:
+			needs_heal = true
+			var heal_amt: float = 22.0 if role == "Healer" else 14.0
+			if p_node.has_method("restore_vitals"):
+				p_node.call("restore_vitals", heal_amt, 8.0)
+			comp["heal_cooldown_ms"] = 4500
+			comp["heals_performed"] = int(comp.get("heals_performed", 0)) + 1
+			var rec: Dictionary = {
+				"companion_id": str(comp["id"]),
+				"action": "heal_player",
+				"amount": heal_amt,
+				"stance": stance,
+				"sim_clock_ms": _sim_clock_ms,
+			}
+			actions_out.append(rec)
+			_companion_action_log.append(rec)
+			companion_action_resolved.emit(str(comp["id"]), rec)
+			_emit_directional_popup(comp_pos + Vector3(0.0, 2.0, 0.0), "+%d HP" % roundi(heal_amt), Vector3.UP, Color(0.38, 0.96, 0.56, 1.0), 1.15, false, p_node)
+	return needs_heal
+
+
+func _execute_companion_strike(comp: Dictionary, comp_pos: Vector3, target_info: Dictionary, actions_out: Array[Dictionary]) -> Dictionary:
+	var tid: String = str(target_info["id"])
+	var enemy: Dictionary = target_info["unit"] as Dictionary
+	var epos: Vector3 = target_info["pos"] as Vector3
+	var role: String = str(comp.get("role", "Warrior"))
+	var base_atk: float = float(comp.get("atk", 24.0))
+	var eff_def: float = float(enemy.get("effective_def", enemy.get("def", 8.0)))
+	var role_mult: float = 1.18 if (role == "Assassin" or role == "Mage") else (0.90 if role == "Tank" else 1.0)
+	var dmg: float = maxf(4.0, snappedf(base_atk * role_mult - eff_def * 0.25, 0.1))
+	var horiz: Vector3 = Vector3(epos.x - comp_pos.x, 0.0, epos.z - comp_pos.z)
+	var dir: Vector3 = horiz.normalized() if horiz.length() > 0.05 else Vector3.FORWARD
+	var wound: Dictionary = _apply_weapon_wound(enemy, dmg, 0.35, epos, dir * 0.14, dir * 2.4)
+	comp["attack_cooldown_ms"] = 1400 if role == "Assassin" else 1850
+	comp["assist_strikes"] = int(comp.get("assist_strikes", 0)) + 1
+	comp["target_id"] = tid
+	var report: Dictionary = {
+		"companion_id": str(comp["id"]),
+		"name_zh": str(comp.get("name_zh", comp["id"])),
+		"action": "companion_strike",
+		"role": role,
+		"stance": str(comp.get("stance", "defensive")),
+		"target_id": tid,
+		"damage": dmg,
+		"hp_remaining": float(wound["hp_remaining"]),
+		"defeated": bool(wound["defeated"]),
+		"sim_clock_ms": _sim_clock_ms,
+	}
+	actions_out.append(report)
+	_companion_action_log.append(report)
+	companion_action_resolved.emit(str(comp["id"]), report)
+	_emit_directional_popup(epos + Vector3(0.0, 1.9, 0.0), "-%d" % roundi(dmg), dir, Color(0.55, 0.90, 1.0, 1.0), 1.05, false, _weapon_player)
+	return report
+
+
+func _step_allied_retainer_ai(
+	u: Dictionary,
+	cur_pos: Vector3,
+	player_pos: Vector3,
+	dt_ms: int,
+	actions_out: Array[Dictionary]
+) -> Dictionary:
+	var cid: String = str(u["id"])
+	var comp: Dictionary = _party_companions.get(cid, {}) as Dictionary
+	if comp.is_empty():
+		var reg: Dictionary = register_party_companion({
+			"id": cid,
+			"name_zh": str(u.get("name_zh", cid)),
+			"role": str(u.get("role", "Warrior")),
+			"rank": str(u.get("rank", "Elite")),
+			"species_id": str(u.get("species_id", "wolf")),
+			"source": "named_retainer",
+			"stance": "defensive",
+			"hp": float(u.get("hp", 100.0)),
+			"max_hp": float(u.get("max_hp", 100.0)),
+			"atk": float(u.get("atk", 28.0)),
+			"def": float(u.get("def", 14.0)),
+			"pos": cur_pos,
+			"is_evolved_retainer": true,
+		})
+		comp = reg.get("companion", {}) as Dictionary
+	if not comp.is_empty():
+		comp["pos"] = cur_pos
+		comp["hp"] = float(u.get("hp", comp["hp"]))
+		comp["attack_cooldown_ms"] = maxi(0, int(comp.get("attack_cooldown_ms", 0)) - dt_ms)
+		comp["heal_cooldown_ms"] = maxi(0, int(comp.get("heal_cooldown_ms", 0)) - dt_ms)
+		var stance: String = str(comp.get("stance", "defensive"))
+		var role: String = str(comp.get("role", "Warrior"))
+		var hold_p: Vector3 = comp.get("hold_pos", cur_pos) as Vector3
+		var speed: float = maxf(2.4, float(u.get("move_speed", 3.6)))
+
+		if _try_companion_heal_player(comp, cur_pos, actions_out):
+			_party_companions[cid] = comp
+			return {"state": "horn_howl_alert", "velocity": Vector3.ZERO, "facing_yaw": atan2(player_pos.x - cur_pos.x, player_pos.z - cur_pos.z), "alertness": 0.85}
+
+		var tgt: Dictionary = _find_companion_hostile_target(cur_pos, player_pos, stance, hold_p)
+		if not tgt.is_empty():
+			var epos: Vector3 = tgt["pos"] as Vector3
+			var to_e: Vector3 = Vector3(epos.x - cur_pos.x, 0.0, epos.z - cur_pos.z)
+			var dist_e: float = to_e.length()
+			var dir_e: Vector3 = to_e.normalized() if dist_e > 0.05 else Vector3.FORWARD
+			var pref_range: float = 8.5 if (role == "Ranger" or role == "Mage" or role == "Healer") else 2.8
+			if dist_e <= pref_range + 0.6:
+				if int(comp["attack_cooldown_ms"]) <= 0:
+					_execute_companion_strike(comp, cur_pos, tgt, actions_out)
+					_party_companions[cid] = comp
+					return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_e.x, dir_e.z), "alertness": 0.95}
+				_party_companions[cid] = comp
+				return {"state": "patrol", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_e.x, dir_e.z), "alertness": 0.85}
+			if stance != "hold":
+				_party_companions[cid] = comp
+				return {"state": "patrol", "velocity": dir_e * speed * 1.10, "facing_yaw": atan2(dir_e.x, dir_e.z), "alertness": 0.92}
+
+		_party_companions[cid] = comp
+		if stance == "hold":
+			var to_h: Vector3 = Vector3(hold_p.x - cur_pos.x, 0.0, hold_p.z - cur_pos.z)
+			if to_h.length() > 0.6:
+				var hd: Vector3 = to_h.normalized()
+				return {"state": "patrol", "velocity": hd * speed * 0.75, "facing_yaw": atan2(hd.x, hd.z), "alertness": 0.48}
+			return {"state": "idle", "velocity": Vector3.ZERO, "facing_yaw": _get_creature_yaw(cid), "alertness": 0.45}
+
+	var to_p: Vector3 = Vector3(player_pos.x - cur_pos.x, 0.0, player_pos.z - cur_pos.z)
+	var dist_p: float = to_p.length()
+	var dir_p: Vector3 = to_p.normalized() if dist_p > 0.05 else Vector3.FORWARD
+	if dist_p > 4.5:
+		return {"state": "patrol", "velocity": dir_p * float(u.get("move_speed", 3.4)) * 0.85, "facing_yaw": atan2(dir_p.x, dir_p.z), "alertness": 0.45}
+	return {"state": "idle", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z) if dist_p > 0.2 else _get_creature_yaw(cid), "alertness": 0.45}
+
+
+func _step_recruited_party_companions(dt: float, dt_ms: int, player_pos: Vector3, actions_out: Array[Dictionary]) -> void:
+	var cids: Array = _party_companions.keys()
+	cids.sort()
+	var idx: int = 0
+	for cid_v: Variant in cids:
+		var cid: String = str(cid_v)
+		if _unit_state.has(cid):
+			# Already stepped via _step_allied_retainer_ai inside the unit loop
+			idx += 1
+			continue
+		var comp: Dictionary = _party_companions[cid] as Dictionary
+		if not bool(comp.get("alive", true)):
+			idx += 1
+			continue
+		comp["attack_cooldown_ms"] = maxi(0, int(comp.get("attack_cooldown_ms", 0)) - dt_ms)
+		comp["heal_cooldown_ms"] = maxi(0, int(comp.get("heal_cooldown_ms", 0)) - dt_ms)
+		var cur_pos: Vector3 = comp.get("pos", player_pos) as Vector3
+		var stance: String = str(comp.get("stance", "defensive"))
+		var role: String = str(comp.get("role", "Warrior"))
+		var hold_p: Vector3 = comp.get("hold_pos", cur_pos) as Vector3
+		var speed: float = float(comp.get("move_speed", 4.0))
+
+		if _try_companion_heal_player(comp, cur_pos, actions_out):
+			_party_companions[cid] = comp
+			idx += 1
+			continue
+
+		var tgt: Dictionary = _find_companion_hostile_target(cur_pos, player_pos, stance, hold_p)
+		if not tgt.is_empty():
+			var epos: Vector3 = tgt["pos"] as Vector3
+			var to_e: Vector3 = Vector3(epos.x - cur_pos.x, 0.0, epos.z - cur_pos.z)
+			var dist_e: float = to_e.length()
+			var pref_range: float = 9.0 if (role == "Ranger" or role == "Mage" or role == "Healer") else 3.0
+			if dist_e <= pref_range + 0.6:
+				if int(comp["attack_cooldown_ms"]) <= 0:
+					_execute_companion_strike(comp, cur_pos, tgt, actions_out)
+			elif stance != "hold" and dist_e > 0.05:
+				cur_pos += to_e.normalized() * speed * dt
+				comp["pos"] = cur_pos
+		else:
+			var angle: float = float(idx + 1) * (PI * 0.55)
+			var goal: Vector3 = hold_p if stance == "hold" else (player_pos + Vector3(cos(angle) * 2.8, 0.0, sin(angle) * 2.8))
+			var to_g: Vector3 = Vector3(goal.x - cur_pos.x, 0.0, goal.z - cur_pos.z)
+			if to_g.length() > 0.4:
+				cur_pos += to_g.normalized() * minf(to_g.length(), speed * dt)
+				comp["pos"] = cur_pos
+		_party_companions[cid] = comp
+		idx += 1
+
+
+func resolve_companion_tactical_turns(target_id_override: String = "") -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	var cids: Array = _party_companions.keys()
+	cids.sort()
+	for cid_v: Variant in cids:
+		var cid: String = str(cid_v)
+		var comp: Dictionary = _party_companions[cid] as Dictionary
+		if not bool(comp.get("alive", true)):
+			continue
+		var cur_pos: Vector3 = _get_creature_pos(cid) if _unit_state.has(cid) else (comp.get("pos", _last_player_pos) as Vector3)
+		var stance: String = str(comp.get("stance", "defensive"))
+		comp["heal_cooldown_ms"] = 0
+		if _try_companion_heal_player(comp, cur_pos, results):
+			_party_companions[cid] = comp
+			continue
+
+		var tgt: Dictionary = {}
+		if not target_id_override.is_empty() and _unit_state.has(target_id_override):
+			var eu: Dictionary = _unit_state[target_id_override] as Dictionary
+			if bool(eu.get("alive", false)) and str(eu.get("disposition", "")) == "hostile":
+				var ep: Vector3 = _get_creature_pos(target_id_override)
+				tgt = {"id": target_id_override, "unit": eu, "pos": ep, "dist_comp": cur_pos.distance_to(ep), "dist_player": _last_player_pos.distance_to(ep)}
+		if tgt.is_empty():
+			tgt = _find_companion_hostile_target(cur_pos, _last_player_pos, stance, comp.get("hold_pos", cur_pos) as Vector3)
+		if not tgt.is_empty():
+			comp["attack_cooldown_ms"] = 0
+			_execute_companion_strike(comp, cur_pos, tgt, results)
+		else:
+			var guard_rec: Dictionary = {
+				"companion_id": cid,
+				"name_zh": str(comp.get("name_zh", cid)),
+				"action": "tactical_guard",
+				"stance": stance,
+				"sim_clock_ms": _sim_clock_ms,
+			}
+			results.append(guard_rec)
+			companion_action_resolved.emit(cid, guard_rec)
+		_party_companions[cid] = comp
+	return results
+
+
+func _export_party_companions_snapshot() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var cids: Array = _party_companions.keys()
+	cids.sort()
+	for cid_v: Variant in cids:
+		var cid: String = str(cid_v)
+		var c: Dictionary = _party_companions[cid] as Dictionary
+		var p: Vector3 = c.get("pos", Vector3.ZERO) as Vector3
+		var hp_p: Vector3 = c.get("hold_pos", p) as Vector3
+		out.append({
+			"id": cid,
+			"name_zh": str(c.get("name_zh", cid)),
+			"role": str(c.get("role", "Warrior")),
+			"rank": str(c.get("rank", "Normal")),
+			"species_id": str(c.get("species_id", "companion_humanoid")),
+			"source": str(c.get("source", "recruited_npc")),
+			"stance": str(c.get("stance", "defensive")),
+			"hp_x10": int(round(float(c.get("hp", 100.0)) * 10.0)),
+			"max_hp_x10": int(round(float(c.get("max_hp", 100.0)) * 10.0)),
+			"atk_x10": int(round(float(c.get("atk", 24.0)) * 10.0)),
+			"def_x10": int(round(float(c.get("def", 12.0)) * 10.0)),
+			"pos_mm": [int(round(p.x * POS_QUANT_MM)), int(round(p.y * POS_QUANT_MM)), int(round(p.z * POS_QUANT_MM))],
+			"hold_pos_mm": [int(round(hp_p.x * POS_QUANT_MM)), int(round(hp_p.y * POS_QUANT_MM)), int(round(hp_p.z * POS_QUANT_MM))],
+			"assist_strikes": int(c.get("assist_strikes", 0)),
+			"heals_performed": int(c.get("heals_performed", 0)),
+			"alive": bool(c.get("alive", true)),
+			"is_evolved_retainer": bool(c.get("is_evolved_retainer", false)),
+		})
+	return out
+
+
+func _import_party_companions_snapshot(raw_list: Variant) -> void:
+	_party_companions.clear()
+	if not (raw_list is Array):
+		return
+	for item_v: Variant in (raw_list as Array):
+		if not (item_v is Dictionary):
+			continue
+		var cs: Dictionary = item_v as Dictionary
+		var cid: String = str(cs.get("id", "")).strip_edges()
+		if cid.is_empty():
+			continue
+		var p_arr: Array = cs.get("pos_mm", [0, 0, 0]) as Array
+		var h_arr: Array = cs.get("hold_pos_mm", p_arr) as Array
+		var pos := Vector3(
+			float(int(p_arr[0])) / POS_QUANT_MM if p_arr.size() >= 3 else 0.0,
+			float(int(p_arr[1])) / POS_QUANT_MM if p_arr.size() >= 3 else 0.0,
+			float(int(p_arr[2])) / POS_QUANT_MM if p_arr.size() >= 3 else 0.0
+		)
+		var hold_pos := Vector3(
+			float(int(h_arr[0])) / POS_QUANT_MM if h_arr.size() >= 3 else pos.x,
+			float(int(h_arr[1])) / POS_QUANT_MM if h_arr.size() >= 3 else pos.y,
+			float(int(h_arr[2])) / POS_QUANT_MM if h_arr.size() >= 3 else pos.z
+		)
+		register_party_companion({
+			"id": cid,
+			"name_zh": str(cs.get("name_zh", cid)),
+			"role": str(cs.get("role", "Warrior")),
+			"rank": str(cs.get("rank", "Normal")),
+			"species_id": str(cs.get("species_id", "companion_humanoid")),
+			"source": str(cs.get("source", "recruited_npc")),
+			"stance": str(cs.get("stance", "defensive")),
+			"hp": float(int(cs.get("hp_x10", 1000))) / 10.0,
+			"max_hp": float(int(cs.get("max_hp_x10", 1000))) / 10.0,
+			"atk": float(int(cs.get("atk_x10", 240))) / 10.0,
+			"def": float(int(cs.get("def_x10", 120))) / 10.0,
+			"pos": pos,
+			"hold_pos": hold_pos,
+			"assist_strikes": int(cs.get("assist_strikes", 0)),
+			"heals_performed": int(cs.get("heals_performed", 0)),
+			"is_evolved_retainer": bool(cs.get("is_evolved_retainer", false)),
+		})
 
 
 ## Deterministic GDScript stand-in for `SeedCombatNode` used when the GDExtension is not

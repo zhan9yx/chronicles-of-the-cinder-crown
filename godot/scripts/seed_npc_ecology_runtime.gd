@@ -42,9 +42,22 @@ const VERY_FAR_ANIM_STEP_INTERVAL_S: float = 0.25
 
 const EMERGENT_ANIM_STATES: Dictionary = {
 	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
+	"forage": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.64, "habit": "forage"},
+	"drink": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.56, "habit": "forage"},
 	"ear_flick_alert": {"primitive": "grazing_alert", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "alert"},
 	"sniff": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "forage"},
+	"sniff_loot": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.76, "habit": "forage"},
 	"fire_huddle": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.68, "habit": "rest"},
+	"gather_by_fire": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.70, "habit": "rest"},
+	"warm_self": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.65, "habit": "rest"},
+	"seek_shelter_rain": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.74, "habit": "rest"},
+	"sleep_rest": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.42, "habit": "rest"},
+	"sunbathe": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.48, "habit": "rest"},
+	"groom_shake_water": {"primitive": "preen", "channel": "posture", "loop_mode": "loop", "intensity": 0.66, "habit": "rest"},
+	"greet_ally": {"primitive": "listen", "channel": "social", "loop_mode": "loop", "intensity": 0.64, "habit": "rest"},
+	"quarrel": {"primitive": "scan", "channel": "social", "loop_mode": "loop", "intensity": 0.80, "habit": "alert"},
+	"haul_cargo": {"primitive": "walk", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.68, "habit": "patrol"},
+	"hover_drift": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.64, "habit": "patrol"},
 	"stotting_flee": {"primitive": "stotting_flee", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.94, "habit": "flee"},
 	"wing_mantle": {"primitive": "wing_mantle", "channel": "posture", "loop_mode": "loop", "intensity": 0.92, "habit": "alert"},
 	"territorial_roar": {"primitive": "roar", "channel": "jaw", "loop_mode": "once", "intensity": 0.96, "habit": "pack_call"},
@@ -60,6 +73,152 @@ const CLADE_FORBIDDEN_ACTIONS: Dictionary = {
 	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
 	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
 	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "canid_lunge_bite", "bear_maul", "fire_huddle"],
+	"ethereal": ["tantrum", "frustrated_stomp", "graze", "stotting_flee", "bipedal_stand_roar", "bear_maul", "cackle_taunt"],
+}
+
+const CLADE_PERSONALITY_PROFILES: Dictionary = {
+	"herbivore": {"aggression": 0.12, "curiosity": 0.52, "sociability": 0.68, "intelligence": 0.35, "courage": 0.22, "fire_fearing": true, "aquatic": false},
+	"avian": {"aggression": 0.18, "curiosity": 0.72, "sociability": 0.62, "intelligence": 0.56, "courage": 0.30, "fire_fearing": true, "aquatic": false},
+	"ethereal": {"aggression": 0.25, "curiosity": 0.82, "sociability": 0.45, "intelligence": 0.78, "courage": 0.68, "fire_fearing": false, "aquatic": false},
+	"pack_hostile": {"aggression": 0.76, "curiosity": 0.54, "sociability": 0.72, "intelligence": 0.52, "courage": 0.66, "fire_fearing": false, "aquatic": false},
+	"apex": {"aggression": 0.88, "curiosity": 0.42, "sociability": 0.20, "intelligence": 0.64, "courage": 0.92, "fire_fearing": false, "aquatic": false},
+	"construct": {"aggression": 0.62, "curiosity": 0.25, "sociability": 0.10, "intelligence": 0.48, "courage": 0.98, "fire_fearing": false, "aquatic": false},
+}
+
+## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
+const BIOME_BELT_SPECS: Array[Dictionary] = [
+	{"id": "red_mesa", "name_zh": "赤岩台地", "biome_id": "terracotta_canyon", "center": Vector3(-3862.0, 108.0, -1465.0), "width_m": 1400.0},
+	{"id": "wind_grassland", "name_zh": "苍风高原", "biome_id": "highland_steppe", "center": Vector3(-3797.0, 118.0, -2787.0), "width_m": 1530.0},
+	{"id": "snow_divide", "name_zh": "霜脊雪线", "biome_id": "alpine_snowpeak", "center": Vector3(-198.0, 202.0, -4752.0), "width_m": 1590.0},
+	{"id": "silverwoods", "name_zh": "银镜林海", "biome_id": "whispering_forest", "center": Vector3(3558.0, 48.0, -2242.0), "width_m": 1600.0},
+	{"id": "mist_marsh", "name_zh": "迷雾草泽", "biome_id": "marsh_fen", "center": Vector3(1797.0, 14.0, -103.0), "width_m": 660.0},
+	{"id": "alluvial", "name_zh": "晨辉平原", "biome_id": "wildflower_meadow", "center": Vector3(3387.0, 18.0, 630.0), "width_m": 1470.0},
+	{"id": "windward_meadows", "name_zh": "迎风草甸", "biome_id": "wildflower_meadow", "center": Vector3(-1750.0, 34.0, -637.0), "width_m": 990.0},
+	{"id": "copper_uplands", "name_zh": "铜泉丘陵", "biome_id": "terracotta_canyon", "center": Vector3(-6932.0, 138.0, -3246.0), "width_m": 2050.0},
+	{"id": "windscar_prairie", "name_zh": "风痕草原", "biome_id": "highland_steppe", "center": Vector3(-7262.0, 132.0, -4505.0), "width_m": 2350.0},
+	{"id": "white_horn_foothills", "name_zh": "白角山麓", "biome_id": "highland_steppe", "center": Vector3(-3396.0, 194.0, -8206.0), "width_m": 2060.0},
+	{"id": "white_horn_range", "name_zh": "白角群峰", "biome_id": "alpine_snowpeak", "center": Vector3(-1396.0, 248.0, -8342.0), "width_m": 2250.0},
+	{"id": "eastmere_woods", "name_zh": "东丘林地", "biome_id": "whispering_forest", "center": Vector3(7136.0, 108.0, -3152.0), "width_m": 2240.0},
+	{"id": "eastmere_lowlands", "name_zh": "东丘草谷", "biome_id": "wildflower_meadow", "center": Vector3(7512.0, 62.0, -1548.0), "width_m": 1880.0},
+]
+
+## Curated biome ecology pools backed by verified entries from full_catalog_registry.json
+## (including first-class cfam_crow_base and cfam_wind_sprite_base families).
+const BIOME_ECOLOGY_POOLS: Dictionary = {
+	"coastal_bay": [
+		{"entry_id": "cfam_crow_base", "name_zh": "港湾乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 24.0},
+		{"entry_id": "c10_amb_reef_white_seagull", "name_zh": "礁岸白鸥", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_beach_sand_crabs", "name_zh": "沙滩沙蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
+		{"entry_id": "c10_amb_redclaw_fiddler_crab", "name_zh": "红钳招潮蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
+		{"entry_id": "c2_pet_harbor_river_otter", "name_zh": "港湾河獭", "family_id": "otter", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 36.0},
+		{"entry_id": "c4_gh_pet_harbor_scarlet_macaw", "name_zh": "灰港绯红鹦鹉", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 26.0},
+		{"entry_id": "c11_mhb_mon_coral_thornback_turtle", "name_zh": "珊瑚棘背海龟", "family_id": "tortoise", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 115.0},
+		{"entry_id": "c11_mhb_mon_saltcrust_waterjet_beast", "name_zh": "盐壳水喷兽", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 95.0},
+		{"entry_id": "c11_mhb_mon_sawclaw_reef_giantcrab", "name_zh": "锯螯巨礁蟹", "family_id": "crab", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 145.0},
+		{"entry_id": "c11_mhb_mon_voltfin_tiger_landshark", "name_zh": "电鳍虎纹陆鲨", "family_id": "shark", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 165.0},
+		{"entry_id": "c7_apex_coralback_seaturtle", "name_zh": "珊背沧海巨龟", "family_id": "tortoise", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 290.0},
+	],
+	"wildflower_meadow": [
+		{"entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Fodder", "role": "Warrior", "max_hp": 42.0},
+		{"entry_id": "c2_fauna_meadow_grey_hare", "name_zh": "草甸灰兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_blossom_butterflies", "name_zh": "花甸彩蝶", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 12.0},
+		{"entry_id": "c10_amb_meadow_hedgehog", "name_zh": "草甸刺猬", "family_id": "hedgehog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 24.0},
+		{"entry_id": "c10_amb_ridge_tree_sparrows", "name_zh": "田埂麻雀", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_riverbend_white_goose", "name_zh": "河湾白鹅", "family_id": "goose", "clade": "herbivore", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Warrior", "max_hp": 28.0},
+		{"entry_id": "c2_pet_border_shepherd_dog", "name_zh": "牧场边牧犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 52.0},
+		{"entry_id": "c8_rnch_holstein_dairy_cow", "name_zh": "黑白乳牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 80.0},
+		{"entry_id": "c5_pet_clover_lop_rabbit", "name_zh": "三叶垂耳兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "cfam_crow_base", "name_zh": "商道乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 28.0},
+		{"entry_id": "cfam_bandit_base", "name_zh": "草道劫匪", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 72.0},
+		{"entry_id": "cfam_bandit_elite", "name_zh": "草道劫匪头目", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 125.0},
+		{"entry_id": "cfam_boarfolk_base", "name_zh": "棘牙野猪战士", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 88.0},
+		{"entry_id": "cfam_wolf_grey_pack", "name_zh": "草原灰狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 68.0},
+		{"entry_id": "c6_mhe_redhorn_aurochs", "name_zh": "赤角原牛", "family_id": "cattle", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 175.0},
+	],
+	"whispering_forest": [
+		{"entry_id": "cfam_wind_sprite_base", "name_zh": "林间风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 54.0},
+		{"entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 48.0},
+		{"entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林幼鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 30.0},
+		{"entry_id": "c3_eb_fauna_silver_crest_songbird", "name_zh": "银冠鸣鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
+		{"entry_id": "c10_amb_hollow_woodpecker", "name_zh": "古木啄木鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_nightwood_fireflies", "name_zh": "夜林萤火虫", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "nocturnal": true, "rank": "Fodder", "role": "Mage", "max_hp": 14.0},
+		{"entry_id": "c10_amb_redtail_squirrel", "name_zh": "红尾松鼠", "family_id": "squirrel", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_striped_leopard_cat", "name_zh": "林纹豹猫", "family_id": "fox", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 46.0},
+		{"entry_id": "cfam_dryad_base", "name_zh": "林海树精", "family_id": "dryad", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Healer", "max_hp": 84.0},
+		{"entry_id": "cfam_treant_base", "name_zh": "古柏树人", "family_id": "treant", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 185.0},
+		{"entry_id": "cfam_werewolf_base", "name_zh": "幽林狼人", "family_id": "werewolf", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Assassin", "max_hp": 135.0},
+		{"entry_id": "cfam_spider_cave_weaver", "name_zh": "织网毒蛛", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 74.0},
+		{"entry_id": "c11_mhb_mon_ironmane_splitwood_boar", "name_zh": "铁鬃裂木野猪", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 112.0},
+		{"entry_id": "c11_mhb_mon_mossback_maul_bear", "name_zh": "苔背裂爪熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 175.0},
+		{"entry_id": "c6_mhe_shadow_strigibear", "name_zh": "暗影枭熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 195.0},
+		{"entry_id": "c8_end_thunderhoof_violetstag", "name_zh": "雷蹄紫鹿王", "family_id": "deer", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 280.0},
+	],
+	"marsh_fen": [
+		{"entry_id": "c10_amb_lotus_pond_frogs", "name_zh": "莲池青蛙", "family_id": "frog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
+		{"entry_id": "c10_amb_reed_green_mallard", "name_zh": "芦苇绿头鸭", "family_id": "goose", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_shoal_white_egret", "name_zh": "浅滩白鹭", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 24.0},
+		{"entry_id": "c5_fau_wetland_grey_crane", "name_zh": "湿地灰鹤", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 38.0},
+		{"entry_id": "c2_pet_mistfen_mossback_terrapin", "name_zh": "雾泽苔背龟", "family_id": "tortoise", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 45.0},
+		{"entry_id": "cfam_lizardfolk_marsh_stalker", "name_zh": "沼鳞潜行蜥蜴人", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 86.0},
+		{"entry_id": "cfam_lizardfolk_marsh_hierarchy", "name_zh": "沼泽蜥蜴人首领", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 148.0},
+		{"entry_id": "cfam_slime_mire_gel", "name_zh": "泥沼凝胶史莱姆", "family_id": "slime", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Fodder", "role": "Healer", "max_hp": 65.0},
+		{"entry_id": "cfam_man_eating_plant_base", "name_zh": "沼泽食人花", "family_id": "plant", "clade": "pack_hostile", "archetype": "serpentine", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 96.0},
+		{"entry_id": "c4_mf_mon_lantern_spore_mire_toad", "name_zh": "灯孢泥沼巨蟾", "family_id": "frog", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Tank", "max_hp": 142.0},
+		{"entry_id": "c11_mhb_mon_miasma_bonespike_newt", "name_zh": "瘴气骨棘蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 92.0},
+		{"entry_id": "c11_mhb_mon_mistwood_mimic_mantis", "name_zh": "雾林拟态螳螂", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 124.0},
+		{"entry_id": "c6_mhe_mire_king_crab", "name_zh": "沼泽巨螯蟹王", "family_id": "crab", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 188.0},
+		{"entry_id": "c8_end_blackmire_polyboa", "name_zh": "黑沼多头巨蟒", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 275.0},
+	],
+	"terracotta_canyon": [
+		{"entry_id": "c10_amb_redrock_sun_lizard", "name_zh": "赤岩晒日蜥", "family_id": "lizardfolk", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_gobi_longleg_jerboa", "name_zh": "戈壁长腿跳鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_dune_fennec_fox", "name_zh": "沙丘耳廓狐", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Fodder", "role": "Ranger", "max_hp": 32.0},
+		{"entry_id": "c4_sk_fauna_bactrian_wool_camel", "name_zh": "双峰毛驼", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 92.0},
+		{"entry_id": "c2_pet_copperanvil_mine_badger", "name_zh": "铜砧矿獾", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 48.0},
+		{"entry_id": "cfam_antfolk_base", "name_zh": "赤岩蚁人矿工", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 78.0},
+		{"entry_id": "cfam_kobold_tunnel_scout", "name_zh": "矿道狗头人斥候", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Fodder", "role": "Ranger", "max_hp": 58.0},
+		{"entry_id": "cfam_orc_camp_raider", "name_zh": "赤崖兽人劫掠者", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 108.0},
+		{"entry_id": "cfam_orc_warband_hierarchy", "name_zh": "铁牙兽人酋长", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 172.0},
+		{"entry_id": "cfam_harpy_base", "name_zh": "岩崖鹰身女妖", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 84.0},
+		{"entry_id": "cfam_dragonkin_base", "name_zh": "赤岩龙裔护卫", "family_id": "dragonkin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 160.0},
+		{"entry_id": "c11_mhb_mon_ashthroat_firejet_salamander", "name_zh": "灰喉喷火蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 136.0},
+		{"entry_id": "c11_mhb_mon_sanddive_sickle_scorpion", "name_zh": "潜沙镰尾蝎", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
+		{"entry_id": "c6_mhe_goldhorn_sandwyrm", "name_zh": "金角沙虫", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 210.0},
+		{"entry_id": "c7_apex_goldplate_scorpking", "name_zh": "金甲巨蝎王", "family_id": "spider", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 285.0},
+	],
+	"highland_steppe": [
+		{"entry_id": "cfam_wind_sprite_base", "name_zh": "苍风草原风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 58.0},
+		{"entry_id": "c3_sk_fauna_steppe_wild_mustang", "name_zh": "草原野马", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 74.0},
+		{"entry_id": "c10_amb_slope_little_marmot", "name_zh": "坡地土拨鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_cliff_grey_rockdove", "name_zh": "崖壁灰岩鸽", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c5_fau_cliff_mountain_goat", "name_zh": "峭壁岩羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 54.0},
+		{"entry_id": "c2_pet_steppe_redtail_falcon", "name_zh": "草原红尾隼", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Assassin", "max_hp": 36.0},
+		{"entry_id": "c6_mnt_highland_pack_yak", "name_zh": "高原驮牦牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 96.0},
+		{"entry_id": "cfam_griffin_base", "name_zh": "高崖狮鹫", "family_id": "griffin", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 168.0},
+		{"entry_id": "cfam_goatman_base", "name_zh": "高原羊头怪", "family_id": "goatman", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 92.0},
+		{"entry_id": "cfam_ogre_crag_brute", "name_zh": "岩坡食人魔蛮兵", "family_id": "ogre", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 178.0},
+		{"entry_id": "c11_mhb_mon_crimsonmane_crag_lion", "name_zh": "赤鬃崖狮", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 144.0},
+		{"entry_id": "c11_mhb_mon_ironplume_strike_eagle", "name_zh": "铁羽猛击雕", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
+		{"entry_id": "c11_mhb_mon_windblade_horned_drake", "name_zh": "风刃角龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 192.0},
+		{"entry_id": "c6_mhe_thunder_mane_lion", "name_zh": "雷鬃雄狮", "family_id": "wolf", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 182.0},
+		{"entry_id": "c8_end_silvercrest_galehawk", "name_zh": "银冠疾风巨鹰", "family_id": "harpy", "clade": "apex", "archetype": "avian_winged", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 265.0},
+	],
+	"alpine_snowpeak": [
+		{"entry_id": "c10_amb_alpine_bighorn_sheep", "name_zh": "高山大角羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Tank", "max_hp": 58.0},
+		{"entry_id": "c10_amb_snowfield_ptarmigan", "name_zh": "雪原雷鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_tundra_snowy_owl", "name_zh": "冻原雪鸮", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "nocturnal": true, "rank": "Normal", "role": "Ranger", "max_hp": 34.0},
+		{"entry_id": "c2_fauna_tundra_antler_elk", "name_zh": "雪原巨角驯鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 76.0},
+		{"entry_id": "c2_pet_frost_husky_sled_dog", "name_zh": "霜地雪橇犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 56.0},
+		{"entry_id": "cfam_snow_leopard_base", "name_zh": "雪脊霜豹", "family_id": "snow_leopard", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
+		{"entry_id": "cfam_ice_elemental_base", "name_zh": "寒冰元素灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 138.0},
+		{"entry_id": "cfam_troll_elite", "name_zh": "霜关巨魔长老", "family_id": "troll", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 188.0},
+		{"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "霜皮岩隙温迪戈", "family_id": "ogre", "clade": "apex", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 205.0},
+		{"entry_id": "c11_mhb_mon_frostfang_tundra_wolf", "name_zh": "霜牙冻原狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
+		{"entry_id": "c11_mhb_mon_chillcrest_white_ape", "name_zh": "寒冠白雪巨猿", "family_id": "bear", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 190.0},
+		{"entry_id": "c7_apex_avalanche_sabertooth", "name_zh": "雪崩剑齿虎", "family_id": "snow_leopard", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 270.0},
+		{"entry_id": "c7_apex_frostwing_icedrake", "name_zh": "霜翼冰龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 310.0},
+		{"entry_id": "c7_apex_icecrown_mammoth", "name_zh": "冰冠猛犸", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 340.0},
+	],
 }
 
 ## Deprecated legacy single-garment lookup kept only for backwards metadata queries;
@@ -191,6 +350,10 @@ var _runtime_cmd_seq: int = 0
 var _sim_clock: float = 0.0
 var _dignity_blocks_total: int = 0
 var _population: NpcPopulation = null
+var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt type)
+var _rust_npc_agent_backend: String = "gdscript_fallback"
+var _streamed_biome_creatures: Dictionary = {} # creature_id -> Dictionary{belt_id, biome_id, spawn_pos}
+var _biome_stream_budget_by_tier: Dictionary = {"Low": 12, "Medium": 18, "High": 24, "Ultra": 36}
 
 
 func _exit_tree() -> void:
@@ -419,6 +582,13 @@ func spawn_npc_crowd(
 
 func clear_actors() -> void:
 	clear_npc_population()
+	clear_streamed_biome_creatures()
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() == self:
+			remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+	_rust_npc_agent = null
+	_rust_npc_agent_backend = "gdscript_fallback"
 	if _appearance_presenter != null:
 		_appearance_presenter.teardown_all()
 	for root_node: Node3D in [_npcs_root, _creatures_root]:
@@ -513,16 +683,18 @@ func classify_creature_clade(c: Dictionary) -> String:
 	var eid: String = str(c.get("entry_id", "")).strip_edges().to_lower()
 	var sp: String = str(c.get("species_id", fam)).strip_edges().to_lower()
 	var combined: String = "%s %s %s" % [fam, sp, eid]
-	if combined.contains("golem") or combined.contains("construct") or combined.contains("automaton"):
+	if combined.contains("golem") or combined.contains("construct") or combined.contains("automaton") or combined.contains("colossus") or combined.contains("gargoyle"):
 		return "construct"
-	if combined.contains("frilldrake") or combined.contains("drake") or combined.contains("dragon") or combined.contains("bear") or combined.contains("mossback"):
+	if combined.contains("wind_sprite") or combined.contains("sprite") or combined.contains("elemental") or combined.contains("ghost") or combined.contains("medusa") or combined.contains("firefl"):
+		return "ethereal"
+	if combined.contains("frilldrake") or combined.contains("drake") or combined.contains("dragon") or combined.contains("wyvern") or combined.contains("bear") or combined.contains("mossback") or combined.contains("mammoth") or combined.contains("sabertooth") or combined.contains("tyrant") or combined.contains("behemoth") or combined.contains("chimera") or combined.contains("hydra") or combined.contains("wendigo") or combined.contains("griffin") or combined.contains("treant") or combined.contains("scorpking") or combined.contains("sandwyrm"):
 		return "apex"
-	if combined.contains("deer") or combined.contains("fawn") or combined.contains("hare") or combined.contains("rabbit") or combined.contains("goose") or combined.contains("sheep") or combined.contains("horse"):
-		return "herbivore"
-	if combined.contains("wolf") or combined.contains("goblin") or combined.contains("lizardfolk") or combined.contains("dragonkin") or combined.contains("boarfolk") or combined.contains("hobgoblin") or combined.contains("fox") or combined.contains("slime"):
-		return "pack_hostile"
-	if combined.contains("crow") or combined.contains("dove") or combined.contains("swallow") or combined.contains("sparrow"):
+	if combined.contains("crow") or combined.contains("dove") or combined.contains("swallow") or combined.contains("sparrow") or combined.contains("seagull") or combined.contains("egret") or combined.contains("crane") or combined.contains("owl") or combined.contains("ptarmigan") or combined.contains("woodpecker") or combined.contains("songbird") or combined.contains("macaw") or combined.contains("falcon") or combined.contains("harpy") or combined.contains("hawk") or combined.contains("eagle") or combined.contains("vulture"):
 		return "avian"
+	if combined.contains("deer") or combined.contains("fawn") or combined.contains("elk") or combined.contains("hare") or combined.contains("rabbit") or combined.contains("goose") or combined.contains("sheep") or combined.contains("goat") or combined.contains("horse") or combined.contains("mustang") or combined.contains("camel") or combined.contains("cattle") or combined.contains("cow") or combined.contains("ox") or combined.contains("yak") or combined.contains("marmot") or combined.contains("hedgehog") or combined.contains("squirrel") or combined.contains("otter") or combined.contains("terrapin") or combined.contains("butterfl"):
+		return "herbivore"
+	if combined.contains("wolf") or combined.contains("goblin") or combined.contains("lizardfolk") or combined.contains("dragonkin") or combined.contains("boarfolk") or combined.contains("hobgoblin") or combined.contains("fox") or combined.contains("slime") or combined.contains("kobold") or combined.contains("orc") or combined.contains("antfolk") or combined.contains("goatman") or combined.contains("bandit") or combined.contains("ogre") or combined.contains("troll") or combined.contains("werewolf") or combined.contains("spider") or combined.contains("scorpion") or combined.contains("mantis") or combined.contains("dryad") or combined.contains("leopard") or combined.contains("lion"):
+		return "pack_hostile"
 	return "pack_hostile" if str(c.get("disposition", "passive")) == "hostile" else "herbivore"
 
 
@@ -550,7 +722,9 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 		c["dignity_blocked_count"] = int(c.get("dignity_blocked_count", 0)) + 1
 		var fallback_state: String = "wing_mantle" if (combined.contains("drake") or combined.contains("dragon")) else (
 			"hydraulic_brace" if clade == "construct" else (
-				"territorial_roar" if clade == "apex" else "ear_flick_alert"
+				"hover_drift" if clade == "ethereal" else (
+					"territorial_roar" if clade == "apex" else "ear_flick_alert"
+				)
 			)
 		)
 		var fb_cue: Dictionary = resolve_emergent_animator_cue(c, fallback_state)
@@ -574,21 +748,27 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 
 	# Species-appropriate emergent primitive refinement
 	match norm:
-		"graze":
+		"graze", "forage", "drink":
 			if combined.contains("goose") or clade == "avian":
 				prim = "peck"
+			elif clade == "ethereal":
+				prim = "idle"
 			else:
 				prim = "graze"
 		"ear_flick_alert":
-			if combined.contains("goose") or clade == "avian":
+			if combined.contains("goose") or clade == "avian" or clade == "ethereal":
 				prim = "listen"
 			else:
 				prim = "grazing_alert"
 		"stotting_flee":
 			prim = "stotting_flee"
-		"fire_huddle":
+		"fire_huddle", "gather_by_fire", "warm_self", "seek_shelter_rain":
 			prim = "huddle"
-		"sniff":
+		"groom_shake_water":
+			prim = "preen" if clade == "avian" else "idle"
+		"hover_drift":
+			prim = "idle"
+		"sniff", "sniff_loot":
 			prim = "sniff"
 		"wing_mantle":
 			if combined.contains("drake") or combined.contains("dragon") or str(c.get("archetype", "")) == "avian_winged":
@@ -635,6 +815,324 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 		"habit": habit,
 		"clade": clade,
 	}
+
+
+# ==============================================================================
+# Rust SeedNpcAgentNode Ecology Utility Planner & 13-Biome Wildlife Streamer
+# ==============================================================================
+
+func ensure_rust_npc_agent() -> Node:
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		return _rust_npc_agent
+	if ClassDB.class_exists(&"SeedNpcAgentNode") and ClassDB.can_instantiate(&"SeedNpcAgentNode"):
+		var inst: Variant = ClassDB.instantiate(&"SeedNpcAgentNode")
+		if inst is Node:
+			_rust_npc_agent = inst as Node
+			_rust_npc_agent.name = "SeedNpcAgentNode"
+			add_child(_rust_npc_agent)
+			_rust_npc_agent_backend = "SeedNpcAgentNode"
+			if _runtime_node != null and is_instance_valid(_runtime_node) and _rust_npc_agent.has_method("bind_runtime_epoch"):
+				var ep: int = int(_runtime_node.call("get_epoch")) if _runtime_node.has_method("get_epoch") else 1
+				var rv: int = int(_runtime_node.call("get_revision")) if _runtime_node.has_method("get_revision") else 0
+				_rust_npc_agent.call("bind_runtime_epoch", ep, rv)
+			return _rust_npc_agent
+	_rust_npc_agent_backend = "gdscript_fallback"
+	return null
+
+
+func get_rust_npc_agent_backend() -> String:
+	ensure_rust_npc_agent()
+	return _rust_npc_agent_backend
+
+
+static func _camel_to_snake_intent(raw_intent: String) -> String:
+	var s: String = raw_intent.strip_edges()
+	if s.is_empty():
+		return "patrol"
+	if s.contains("_") or s == s.to_lower():
+		return s.to_lower()
+	var out: String = ""
+	for i: int in range(s.length()):
+		var ch: String = s.substr(i, 1)
+		var lower_ch: String = ch.to_lower()
+		if ch != lower_ch and i > 0:
+			out += "_"
+		out += lower_ch
+	return out
+
+
+func evaluate_ecology_planner(c: Dictionary, env_ctx: Dictionary = {}) -> Dictionary:
+	var cid: String = str(c.get("id", "actor_0"))
+	var fam: String = str(c.get("family_id", "wolf"))
+	var clade: String = classify_creature_clade(c)
+	var prof: Dictionary = CLADE_PERSONALITY_PROFILES.get(clade, CLADE_PERSONALITY_PROFILES["pack_hostile"]) as Dictionary
+	var hour_val: float = fposmod(float(env_ctx.get("hour", 12.0)), 24.0)
+	var day_phase01: float = clampf(hour_val / 24.0, 0.0, 1.0)
+	var weather_s: String = str(env_ctx.get("weather", "clear")).strip_edges().to_lower()
+	var is_raining: bool = bool(env_ctx.get("is_raining", weather_s in ["rain", "storm", "ash_storm", "snow"]))
+	var nearby_fire: bool = bool(env_ctx.get("nearby_fire", false))
+	var tick_val: int = int(env_ctx.get("tick", int(round(_sim_clock * 20.0))))
+	var seed_off: int = int(c.get("seed", 1))
+	var hunger01: float = clampf(float(env_ctx.get("hunger01", 0.28 + 0.36 * (0.5 + 0.5 * sin(_sim_clock * 0.15 + float(seed_off))))), 0.0, 1.0)
+	var thirst01: float = clampf(float(env_ctx.get("thirst01", 0.22 + 0.28 * (0.5 + 0.5 * cos(_sim_clock * 0.11 + float(seed_off))))), 0.0, 1.0)
+	var threat01: float = clampf(float(env_ctx.get("threat01", 0.0)), 0.0, 1.0)
+	var nocturnal: bool = bool(c.get("nocturnal", false))
+	var is_daytime: bool = hour_val >= 6.0 and hour_val < 20.0
+
+	var agent: Node = ensure_rust_npc_agent()
+	var intent_snake: String = "patrol"
+	var score: float = 0.0
+	var reason_tags: Array = []
+	var action_cue: Dictionary = {}
+	var backend: String = "gdscript_fallback"
+
+	if agent != null and agent.has_method("configure_agent") and agent.has_method("decide_ecology_json"):
+		agent.call(
+			"configure_agent",
+			cid,
+			fam,
+			float(prof["aggression"]),
+			float(prof["curiosity"]),
+			float(prof["sociability"]),
+			float(prof["intelligence"])
+		)
+		var dec_raw: String = str(agent.call(
+			"decide_ecology_json",
+			tick_val,
+			day_phase01,
+			is_raining,
+			nearby_fire,
+			hunger01,
+			thirst01,
+			threat01
+		))
+		var dec_parsed: Variant = JSON.parse_string(dec_raw)
+		if dec_parsed is Dictionary and not (dec_parsed as Dictionary).is_empty():
+			var d: Dictionary = dec_parsed as Dictionary
+			intent_snake = _camel_to_snake_intent(str(d.get("intent", "Patrol")))
+			score = float(d.get("score", 0.0))
+			if d.get("reason_tags", null) is Array:
+				reason_tags = (d["reason_tags"] as Array).duplicate()
+			backend = "SeedNpcAgentNode"
+			if agent.has_method("resolve_action_cue_json"):
+				var cue_raw: String = str(agent.call("resolve_action_cue_json", intent_snake, seed_off))
+				var cue_parsed: Variant = JSON.parse_string(cue_raw)
+				if cue_parsed is Dictionary:
+					action_cue = cue_parsed as Dictionary
+
+	if backend != "SeedNpcAgentNode":
+		# Deterministic GDScript parity mirror of Rust seed_core::ecology_ai::EcologyPlanner::decide.
+		var courage: float = float(prof.get("courage", 0.5))
+		var fire_fearing: bool = bool(prof.get("fire_fearing", false))
+		var aquatic: bool = bool(prof.get("aquatic", false))
+		var rest_drive: float = 0.78 if ((nocturnal and is_daytime) or (not nocturnal and not is_daytime)) else 0.12
+		var best_s: float = -1.0
+		var candidates: Array[Array] = [
+			["flee", maxf(threat01 * (1.15 - courage * 0.65), (0.95 + (1.0 - courage) * 0.25) if (nearby_fire and fire_fearing) else 0.0)],
+			["sound_alarm_howl", (threat01 * 0.90 + courage * 0.22 + 0.30) if (threat01 >= 0.45 and clade == "pack_hostile") else 0.0],
+			["seek_shelter_rain", (0.82 + (1.0 - courage) * 0.14) if (is_raining and not aquatic) else 0.0],
+			["groom_shake_water", (0.64 if aquatic else 0.30) if is_raining else 0.12],
+			["forage", hunger01 * 0.85],
+			["drink", thirst01 * 0.92 + (0.12 if aquatic else 0.0)],
+			["gather_by_fire", (0.58 + float(prof["sociability"]) * 0.28 + (0.20 if not is_daytime else 0.0)) if (nearby_fire and not fire_fearing) else 0.0],
+			["warm_self", (0.48 + (0.20 if not is_daytime else 0.0)) if (nearby_fire and not fire_fearing) else 0.0],
+			["sleep_rest", rest_drive * (1.0 - threat01 * 0.75) * (1.0 - hunger01 * 0.35)],
+			["sunbathe", (0.38 + (1.0 - float(prof["aggression"])) * 0.18) if (is_daytime and not is_raining and threat01 < 0.2 and not nocturnal) else 0.0],
+			["patrol", 0.36 + courage * 0.16 + (1.0 - rest_drive) * 0.18],
+		]
+		for row: Array in candidates:
+			var sc: float = float(row[1])
+			if sc > best_s:
+				best_s = sc
+				intent_snake = str(row[0])
+		score = snappedf(maxf(0.0, best_s), 0.0001)
+		if is_raining:
+			reason_tags.append("rain")
+		if nearby_fire:
+			reason_tags.append("fire_fearing" if fire_fearing else "nearby_fire")
+		if nocturnal:
+			reason_tags.append("nocturnal_day_rest" if is_daytime else "nocturnal_active")
+		else:
+			reason_tags.append("diurnal_active" if is_daytime else "diurnal_night_rest")
+
+	var mapped_state: String = intent_snake
+	match intent_snake:
+		"flee":
+			mapped_state = "stotting_flee" if clade == "herbivore" else ("hover_drift" if clade == "ethereal" else "patrol")
+		"sound_alarm_howl":
+			mapped_state = "territorial_roar" if clade == "apex" else ("hydraulic_brace" if clade == "construct" else "horn_howl_alert")
+		"gather_by_fire", "warm_self":
+			mapped_state = "fire_huddle" if clade != "herbivore" and clade != "construct" else ("core_hum_idle" if clade == "construct" else "ear_flick_alert")
+		"forage", "drink":
+			mapped_state = "graze" if clade == "herbivore" or clade == "avian" else ("core_hum_idle" if clade == "construct" else "sniff")
+		"seek_shelter_rain":
+			mapped_state = "core_hum_idle" if clade == "construct" else "seek_shelter_rain"
+
+	var cue: Dictionary = resolve_emergent_animator_cue(c, mapped_state)
+	var decision: Dictionary = {
+		"ok": true,
+		"actor_id": cid,
+		"clade": clade,
+		"backend": backend,
+		"intent": intent_snake,
+		"mapped_state": str(cue["emergent_state"]),
+		"primitive": str(cue["primitive"]),
+		"habit": str(cue["habit"]),
+		"score": score,
+		"reason_tags": reason_tags,
+		"action_cue": action_cue,
+		"dignity_rejected": bool(cue.get("dignity_rejected", false)),
+	}
+	c["last_ecology_decision"] = decision
+	c["ecology_planner_backend"] = backend
+	return decision
+
+
+func get_biome_ecology_pools() -> Dictionary:
+	return BIOME_ECOLOGY_POOLS.duplicate(true)
+
+
+func get_biome_belt_specs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b: Dictionary in BIOME_BELT_SPECS:
+		out.append(b.duplicate(true))
+	return out
+
+
+func resolve_biome_belt_at(world_pos: Vector3) -> Dictionary:
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	if p2.distance_to(Vector2(0.0, -520.0)) <= 680.0:
+		return {"id": "freeport_coast", "name_zh": "灰帆湾岸", "biome_id": "coastal_bay", "center": Vector3(0.0, 34.0, -520.0), "width_m": 680.0}
+	var best: Dictionary = BIOME_BELT_SPECS[0]
+	var best_dist: float = INF
+	for b: Dictionary in BIOME_BELT_SPECS:
+		var c: Vector3 = b["center"] as Vector3
+		var d: float = p2.distance_to(Vector2(c.x, c.z))
+		if d < best_dist:
+			best_dist = d
+			best = b
+	var out: Dictionary = best.duplicate(true)
+	out["distance_m"] = snappedf(best_dist, 0.1)
+	return out
+
+
+func spawn_biome_belt_encounter(
+	hydrator: SeedAssetHydrator,
+	belt_id: String,
+	anchor_pos: Vector3,
+	count: int = 3,
+	seed_offset: int = 0
+) -> Array[Dictionary]:
+	var biome_id: String = "wildflower_meadow"
+	if belt_id == "freeport_coast" or BIOME_ECOLOGY_POOLS.has(belt_id):
+		biome_id = "coastal_bay" if belt_id == "freeport_coast" else belt_id
+	else:
+		for b: Dictionary in BIOME_BELT_SPECS:
+			if str(b["id"]) == belt_id:
+				biome_id = str(b["biome_id"])
+				break
+	var pool: Array = BIOME_ECOLOGY_POOLS.get(biome_id, BIOME_ECOLOGY_POOLS["wildflower_meadow"]) as Array
+	if pool.is_empty():
+		return []
+	var spawned: Array[Dictionary] = []
+	var want: int = clampi(count, 1, 8)
+	for i: int in range(want):
+		var h_key: String = "%d|%s|%d|%d" % [_world_seed, belt_id, seed_offset, i]
+		var roll: int = h_key.sha256_text().left(8).hex_to_int()
+		var tpl: Dictionary = (pool[posmod(roll, pool.size())] as Dictionary).duplicate(true)
+		var cid: String = "biome_%s_%02d_%02d" % [belt_id, seed_offset, i]
+		if _creature_index.has(cid):
+			spawned.append(_creature_index[cid] as Dictionary)
+			continue
+		var angle: float = float(posmod(roll * 37, 360)) * (PI / 180.0)
+		var radius: float = 4.0 + float(posmod(roll * 13, 18))
+		var pos: Vector3 = anchor_pos + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		tpl["id"] = cid
+		tpl["zone"] = belt_id
+		tpl["biome_id"] = biome_id
+		tpl["pos"] = pos
+		tpl["roam_radius"] = 18.0
+		tpl["move_speed"] = 3.2 if str(tpl.get("disposition", "passive")) == "hostile" else 2.2
+		tpl["pack_group"] = "belt_%s_%d" % [belt_id, seed_offset]
+		var rec: Dictionary = register_creature_from_spec(hydrator, tpl)
+		if not rec.is_empty():
+			_streamed_biome_creatures[cid] = {
+				"belt_id": belt_id,
+				"biome_id": biome_id,
+				"spawn_pos": pos,
+			}
+			spawned.append(rec)
+	return spawned
+
+
+func update_biome_ecology_streaming(
+	hydrator: SeedAssetHydrator,
+	player_pos: Vector3,
+	quality_tier: String = "High",
+	spawn_radius_m: float = 280.0,
+	despawn_radius_m: float = 460.0
+) -> Dictionary:
+	if not player_pos.is_finite():
+		return {"ok": false, "reason": "invalid_player_pos"}
+	var p2 := Vector2(player_pos.x, player_pos.z)
+	var despawned: int = 0
+	for cid_v: Variant in _streamed_biome_creatures.keys():
+		var cid: String = str(cid_v)
+		var meta: Dictionary = _streamed_biome_creatures[cid] as Dictionary
+		var sp: Vector3 = meta.get("spawn_pos", Vector3.ZERO) as Vector3
+		var rec: Dictionary = _creature_index.get(cid, {}) as Dictionary
+		if rec.has("world_pos") and rec["world_pos"] is Vector3:
+			sp = rec["world_pos"] as Vector3
+		if p2.distance_to(Vector2(sp.x, sp.z)) > despawn_radius_m:
+			_despawn_streamed_biome_creature(cid)
+			despawned += 1
+
+	var belt: Dictionary = resolve_biome_belt_at(player_pos)
+	var belt_id: String = str(belt.get("id", "freeport_coast"))
+	var budget: int = int(_biome_stream_budget_by_tier.get(quality_tier, 24))
+	var spawned_now: int = 0
+	# Only stream regional biome fauna outside core Freeport terrace (where the 14 canonical actors live)
+	if belt_id != "freeport_coast" and _streamed_biome_creatures.size() < budget:
+		var cell_x: int = int(floor(player_pos.x / 220.0))
+		var cell_z: int = int(floor(player_pos.z / 220.0))
+		var cell_seed: int = abs((cell_x * 73856093) ^ (cell_z * 19349663)) % 997
+		var anchor := Vector3(player_pos.x + 24.0, player_pos.y, player_pos.z - 24.0)
+		var room: int = mini(3, budget - _streamed_biome_creatures.size())
+		if room > 0 and p2.distance_to(Vector2(anchor.x, anchor.z)) <= spawn_radius_m:
+			var batch: Array[Dictionary] = spawn_biome_belt_encounter(hydrator, belt_id, anchor, room, cell_seed)
+			spawned_now = batch.size()
+
+	return {
+		"ok": true,
+		"active_belt_id": belt_id,
+		"active_biome_id": str(belt.get("biome_id", "coastal_bay")),
+		"streamed_active": _streamed_biome_creatures.size(),
+		"budget": budget,
+		"spawned_now": spawned_now,
+		"despawned_now": despawned,
+	}
+
+
+func _despawn_streamed_biome_creature(cid: String) -> void:
+	_streamed_biome_creatures.erase(cid)
+	var rec: Dictionary = _creature_index.get(cid, {}) as Dictionary
+	if rec.is_empty():
+		return
+	_creature_index.erase(cid)
+	_creatures.erase(rec)
+	var node: Variant = rec.get("node", null)
+	if node is Node and is_instance_valid(node):
+		var n: Node = node as Node
+		if n.get_parent() != null:
+			n.get_parent().remove_child(n)
+		n.free()
+
+
+func clear_streamed_biome_creatures() -> int:
+	var ids: Array = _streamed_biome_creatures.keys()
+	for cid_v: Variant in ids:
+		_despawn_streamed_biome_creature(str(cid_v))
+	return ids.size()
 
 
 func _supported_hunt_position(c: Dictionary, requested: Vector3) -> Vector3:
@@ -868,10 +1366,21 @@ func get_ecology_summary() -> Dictionary:
 		rank_counts[rzh] = int(rank_counts.get(rzh, 0)) + 1
 		role_counts[rrole] = int(role_counts.get(rrole, 0)) + 1
 
+	var pool_species_set: Dictionary = {}
+	for b_pool_v: Variant in BIOME_ECOLOGY_POOLS.values():
+		if b_pool_v is Array:
+			for entry_v: Variant in (b_pool_v as Array):
+				if entry_v is Dictionary:
+					pool_species_set[str((entry_v as Dictionary).get("entry_id", ""))] = true
+
 	return {
 		"npc_count": _npcs.size(),
 		"outfitted_npc_count": outfitted_npcs,
 		"creature_count": _creatures.size(),
+		"streamed_biome_creature_count": _streamed_biome_creatures.size(),
+		"biome_belt_count": BIOME_BELT_SPECS.size(),
+		"biome_pool_species_count": pool_species_set.size(),
+		"ecology_planner_backend": _rust_npc_agent_backend,
 		"supported_habits": SUPPORTED_ECOLOGY_HABITS.duplicate(),
 		"habit_counts": habit_counts,
 		"rank_counts": rank_counts,
@@ -1180,10 +1689,40 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			if dist_player > 0.15:
 				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 4.0, 0.0, 1.0))
 		else:
-			var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
-			desired_prim = str(eco_out["primitive"])
-			desired_vel = eco_out["velocity"] as Vector3
-			next_habit = str(eco_out["habit"])
+			var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - dt)
+			if planner_cd <= 0.0:
+				c["_planner_timer"] = 1.25
+				var weather_now: String = str(sim_state.get("weather", "clear")).to_lower()
+				var hour_now: float = float(sim_state.get("hour", 12.0))
+				var plan: Dictionary = evaluate_ecology_planner(c, {
+					"hour": hour_now,
+					"weather": weather_now,
+					"is_raining": weather_now in ["rain", "storm", "ash_storm", "snow"],
+					"nearby_fire": bool(c.get("nearby_fire", false)),
+					"threat01": 0.0,
+				})
+				var p_intent: String = str(plan.get("intent", "patrol"))
+				if p_intent in ["seek_shelter_rain", "sleep_rest", "groom_shake_water", "gather_by_fire", "warm_self", "sunbathe"]:
+					desired_prim = str(plan.get("primitive", "idle"))
+					desired_vel = Vector3.ZERO
+					next_habit = str(plan.get("habit", "rest"))
+					c["_planner_hold_prim"] = desired_prim
+					c["_planner_hold_habit"] = next_habit
+				else:
+					c["_planner_hold_prim"] = ""
+			else:
+				c["_planner_timer"] = planner_cd
+
+			var hold_prim: String = str(c.get("_planner_hold_prim", ""))
+			if not hold_prim.is_empty():
+				desired_prim = hold_prim
+				desired_vel = Vector3.ZERO
+				next_habit = str(c.get("_planner_hold_habit", "rest"))
+			else:
+				var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
+				desired_prim = str(eco_out["primitive"])
+				desired_vel = eco_out["velocity"] as Vector3
+				next_habit = str(eco_out["habit"])
 
 		# Final clade dignity safeguard before driving CreatureAnimator
 		if not is_action_allowed_for_clade(clade, desired_prim):
