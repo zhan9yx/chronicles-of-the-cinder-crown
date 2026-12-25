@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.17`, evolved `2026-12-25` across **`168` 5-Capital flagship & high-frequency street buildings** [`80.0%` of all 210 capital buildings: `88/88` flagship landmarks + `80` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.18`, evolved `2026-12-25` across **`176` 5-Capital flagship & high-frequency street buildings** [`83.8%` of all 210 capital buildings: `88/88` flagship landmarks + `88` capital street/cultural/guild buildings — **100% of ALL `>= 2`-placement buildings DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.18` (`2026-12-25`, Batches L2-Arch #41 `e0d97033` & #44 `e9b0c9b6`, crossing `176` Single-Gold `0.0625m` 5-Capital Buildings — **`83.8%`** of ALL 210 capital buildings!)**:
+  - **Watertight Curved Ship-Hull / Barrel Roofs & `_la28Spec` `aliasDims: false`**: Never multiply `t * t` by `< 1.0` in curved shell loops (leaves a longitudinal crown slit in top-down 3/4) — use `Math.sqrt(Math.max(0, 1 - t * t))` and bridge each horizontal layer inward to `nextHalfZ + 2`. Flip `aliasDims` to `false` in culture-pack `_la28Spec` entries so 3-arg `inspectGrid(subGrid, nodeName, voxelOffset)` is never dropped, and always apply orthogonal `orthoPaint()` painters (never flat hex) onto large kinetic subgrids to avoid `[large_flat_color_box]`.
+  - **Horizontal Course Roof Parity, Ridge Monitor End Clearance & High-Baseline `la13` Retention**: Use pure vertical course parity (`Math.floor(y / 3) % 2`) instead of `(y + x)` parity on steep gables to eliminate checkerboard pediments; clear smoke-monitor interiors all the way across `mx0 + 1 .. mx1 - 1` after roof/post stamping (`0` end-clerestory occlusion); keep inner cloister colonnade piers `>= 10` vox behind outer windows and banners `>= 13` vox from flanking window openings; use thickness-quantized (`d & ~3`) `paint(..., { plane })` on dense `280k` `la13` buildings for `91-96%` LOD0 retention and `2.2-3.5 MB` strict Atlas GLB.
 
 - **`v2.17` (`2026-12-25`, Batch L2-Arch #43 `c5b3da8b`, crossing `168` Single-Gold `0.0625m` 5-Capital Buildings — **`80.0%`** of ALL 210 capital buildings!)**:
   - **Pitched Roof Overhang vs. Recessed Gable Enclosure Trap**: In X-sloping roof loops across `C - 4 .. D_WALL + 4`, stamping a full horizontal slab and clearing only the interior seals front/rear gable triangles and attic arched windows behind solid roof overhang (`D_WALL + 1 .. D_WALL + 4`). Stamp strictly the left/right sloped roof shells (`4` vox thick) + ridge cap so recessed gables & arched attic windows shine unobstructed under overhanging verges.

@@ -3455,7 +3455,7 @@ const LA_RURAL_SPECS = Object.freeze({
   c5_rur_lakeside_angler_net_boathouse: laRuralSpec(la29RurLakesideAnglerNetBoathouse, [192, 169, 128]),
   c5_rur_orchard_cider_press_barn: laRuralSpec(la29RurOrchardCiderPressBarn, [191, 195, 147]),
   c5_rur_stilted_timber_granary: laRuralSpec(la29RurStiltedTimberGranary, [175, 177, 138]),
-  c5_rur_waterwheel_grain_mill: laRuralSpec(la29RurWaterwheelGrainMill, [165, 147, 127]),
+  c5_rur_waterwheel_grain_mill: laRuralSpec(la29RurWaterwheelGrainMill, [176, 153, 133]),
 });
 
 function makeLaRuralSocket(prev, socketId, x, y, z) {

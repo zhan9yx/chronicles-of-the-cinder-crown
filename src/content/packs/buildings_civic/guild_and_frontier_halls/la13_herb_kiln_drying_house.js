@@ -1,19 +1,32 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/la13_herb_kiln_drying_house.js
- * Session 4 LA13 Batch A #5: `c6_guild_herb_kiln_drying_house` (药草烘房).
- * Authentic 2-story walkable frontier herb-drying kiln house (`VS = 1/16`, `GRADE = 14`,
- * `minY = -0.875m`) with a towering stepped brick-and-stone kiln chimney containing a true
- * continuous hollow flue and empty arched firebox (zero static fire or fake smoke), copper
- * rain ventilation cowl, front herb-receiving porch, cantilevered side herb-drying racks,
- * tiered louvered eaves, 20 transparent timber-lattice glass panes, warm lanterns, and
- * 6 herb guild banners.
+ * Unified Single Gold Version (Batch L2-Arch #44) — Emerald Bough Capital Craft Workshop:
+ * `c6_guild_herb_kiln_drying_house` (Guild Herb Kiln & Drying House / 药草烘房).
+ *
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` (ID 29) and zero non-canonical material keys (`stone`, `ashlar`, `plaster`,
+ *   `timber`, `tile`, `thatch`, `foliage`, `fabric`, `silk`, `iron`, `forged_metal`, `brass`,
+ *   `emissive_lamp`).
+ * - Flush-grounded mossy frontier stone plinth (`minY = 0`, `GRADE = 14`), 1F cut-stone herb
+ *   sorting & charcoal kiln hall, 2F half-timbered warm plaster ventilated drying loft, steep
+ *   slate gable roof (native semantic tile/plaster, zero matte `lockRoof`) with louvered ridge
+ *   moisture-exhaust cupola & verdigris copper cresting.
+ * - Towering stepped kiln-firebrick chimney (`MAT_TILE`, true continuous hollow vertical flue
+ *   from arched firebox through open-sided verdigris & bright copper rain ventilation cowl),
+ *   cantilevered side herb-drying racks with semantic `MAT_FOLIAGE` & `MAT_THATCH` dried herb
+ *   bundles, organic climbing `MAT_FOLIAGE` ivy vines, and 20 unobstructed timber-lattice
+ *   `glassPanes` with below-sill flower boxes (`0` occluded glass).
+ * - Six brass-collared Emerald Bough herb guild banners (`kind: 'bunting'`, `pinGap = 0.00`,
+ *   `0/0/0` sanitizer, RGB <= `0xf0`), reconciled 10-socket/10-port union (`la13 + p3b`),
+ *   2-arg `_buildRoomKitBase(idArg, ctx)`, enterable `roomKit`, and frozen 10-field `frontageSpec`.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-export const entryId = 'c6_guild_herb_kiln_drying_house';
+export const id = 'c6_guild_herb_kiln_drying_house';
+export const entryId = id;
 
 const VS = 1 / 16; // 0.0625m
 const W = 224;
@@ -27,9 +40,43 @@ const D_WALL = 146;
 const MID = 112;
 const MIDZ = 93;
 
-const GRADE = 14;
-const FLOOR2 = 66; // Story 1 clear height 14..64 (50 cells = 3.125m)
-const PLATE = 114; // Story 2 clear height 66..114 (48 cells = 3.0m)
+const GRADE = 14; // 0.875m raised stone floor above flush-grounded plinth (minY = 0)
+const FLOOR2 = 66; // 2F ventilated drying loft
+const PLATE = 114; // Roof eaves plate
+
+const KILN_X = 160;
+const KILN_Z = 30;
+const KILN_TOP = PLATE + 82; // 196 (cowl reaches 224 -> 14.0m)
+
+// Canonical semantic material keys (zero matte_voxel)
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_THATCH = 'thatch';
+const MAT_FOLIAGE = 'foliage';
+const MAT_FABRIC = 'fabric';
+const MAT_SILK = 'silk';
+const MAT_IRON = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_LAMP = 'emissive_lamp';
+
+// Reference occupied center (x = 22..202 -> cx = 112.5; z = 14..175 -> cz = 95.0)
+const REF_CX = 112.5;
+const REF_CZ = 95.0;
+const r4 = (n) => Number(n.toFixed(4));
+const refX = (gx) => r4((gx - REF_CX) * VS);
+const refY = (gy) => r4(gy * VS);
+const refZ = (gz) => r4((gz - REF_CZ) * VS);
+
+function makePose(gx, gy, gz, facingAngleRad = 0) {
+  const half = facingAngleRad * 0.5;
+  return Object.freeze({
+    position: Object.freeze({ x: refX(gx), y: refY(gy), z: refZ(gz) }),
+    rotation: Object.freeze({ x: 0, y: +Math.sin(half).toFixed(6), z: 0, w: +Math.cos(half).toFixed(6) }),
+  });
+}
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -37,47 +84,453 @@ export const facadePlan = Object.freeze({
   c: C,
   d: D_WALL,
   mid: MID,
+  midZ: MIDZ,
   grade: GRADE,
+  floor2: FLOOR2,
   plate: PLATE,
+  stories: 2,
+  voxelSizeMeters: VS,
+  dimensionsVoxels: Object.freeze([W, H, D]),
+});
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  // LA13 canonical sockets
+  Object.freeze({
+    id: 'sock_main_threshold_door',
+    kind: 'door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: refY(GRADE), z: refZ(D_WALL + 22) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: refY(GRADE), z: refZ(D_WALL) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: refY(GRADE), z: refZ(D_WALL - 14) }), yaw: 3.1416 }),
+  }),
+  Object.freeze({
+    id: 'sock_primary_work_station',
+    kind: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(80), y: refY(GRADE), z: refZ(MIDZ + 14) }), yaw: 3.1416 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(80), y: refY(GRADE + 12), z: refZ(MIDZ) }), yaw: 3.1416 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(80), y: refY(GRADE), z: refZ(MIDZ + 18) }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_supply_storage_chest',
+    kind: 'storage',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(132), y: refY(GRADE), z: refZ(MIDZ + 14) }), yaw: 3.1416 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(132), y: refY(GRADE + 10), z: refZ(MIDZ) }), yaw: 3.1416 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(132), y: refY(GRADE), z: refZ(MIDZ + 18) }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_hearth_lantern_light',
+    kind: 'light',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(KILN_X), y: refY(GRADE), z: refZ(C + 26) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(KILN_X), y: refY(GRADE + 12), z: refZ(C + 14) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(KILN_X), y: refY(GRADE), z: refZ(C + 30) }), yaw: 3.1416 }),
+  }),
+  // P3B reconciled sockets
+  Object.freeze({
+    id: 'sock_kiln_south_portal',
+    kind: 'door_entry',
+    label: '药草烘干房南向收草正门',
+    approachLocal: makePose(MID, GRADE, D_WALL + 22, Math.PI),
+    contactLocal: makePose(MID, GRADE, D_WALL, Math.PI),
+    exitLocal: makePose(MID, GRADE, D_WALL - 14, 0),
+  }),
+  Object.freeze({
+    id: 'sock_charcoal_herb_kiln',
+    kind: 'workstation',
+    label: '红砖草药烘干炭窑',
+    approachLocal: makePose(KILN_X, GRADE, C + 26, Math.PI),
+    contactLocal: makePose(KILN_X, GRADE + 12, C + 14, Math.PI),
+    exitLocal: makePose(KILN_X, GRADE, C + 30, 0),
+  }),
+  Object.freeze({
+    id: 'sock_kiln_ember_lanterns',
+    kind: 'hearth_light',
+    label: '炭窑余烬与门廊草药灯笼',
+    approachLocal: makePose(MID + 22, GRADE, D_WALL + 20, Math.PI),
+    contactLocal: makePose(MID + 22, GRADE + 26, D_WALL + 17, Math.PI),
+    exitLocal: makePose(MID + 22, GRADE, D_WALL + 24, 0),
+  }),
+  Object.freeze({
+    id: 'sock_herb_sorting_tally',
+    kind: 'text_lectern',
+    label: '药草收储分拣牌匾',
+    approachLocal: makePose(80, GRADE, MIDZ + 14, Math.PI),
+    contactLocal: makePose(80, GRADE + 12, MIDZ, Math.PI),
+    exitLocal: makePose(80, GRADE, MIDZ + 18, 0),
+  }),
+  Object.freeze({
+    id: 'sock_loft_drying_ledger',
+    kind: 'clue_desk',
+    label: '二层草药批次与火候手札案',
+    approachLocal: makePose(MID, FLOOR2, 68, Math.PI),
+    contactLocal: makePose(MID, FLOOR2 + 12, 56, Math.PI),
+    exitLocal: makePose(MID, FLOOR2, 72, 0),
+  }),
+  Object.freeze({
+    id: 'sock_herbalist_loft_cot',
+    kind: 'bed_rest',
+    label: '二层守窑草药师木榻',
+    approachLocal: makePose(72, FLOOR2, 114, -Math.PI * 0.5),
+    contactLocal: makePose(58, FLOOR2 + 8, 114, -Math.PI * 0.5),
+    exitLocal: makePose(76, FLOOR2, 114, Math.PI * 0.5),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  culture: 'emerald_bough',
+  wealthTier: 2,
+  theme: 'guild_herb_kiln_drying_house',
+  stories: 2,
+  floors: 2,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'main_threshold_door', kind: 'door', socket: 'sock_main_threshold_door', at: Object.freeze([refX(MID), refY(GRADE), refZ(D_WALL)]) }),
+    Object.freeze({ id: 'primary_work_station', kind: 'station', domain: 'alchemy', socket: 'sock_primary_work_station', at: Object.freeze([refX(80), refY(GRADE + 12), refZ(MIDZ)]) }),
+    Object.freeze({ id: 'supply_storage_chest', kind: 'storage', accepts: Object.freeze(['goods', 'supplies']), slots: 12, socket: 'sock_supply_storage_chest', at: Object.freeze([refX(132), refY(GRADE + 10), refZ(MIDZ)]) }),
+    Object.freeze({ id: 'hearth_lantern_light', kind: 'light', socket: 'sock_hearth_lantern_light', at: Object.freeze([refX(KILN_X), refY(GRADE + 12), refZ(C + 14)]) }),
+    Object.freeze({ id: 'kiln_south_portal', kind: 'door', socket: 'sock_kiln_south_portal', at: Object.freeze([refX(MID), refY(GRADE), refZ(D_WALL)]) }),
+    Object.freeze({ id: 'charcoal_herb_kiln', kind: 'station', domain: 'alchemy', socket: 'sock_charcoal_herb_kiln', at: Object.freeze([refX(KILN_X), refY(GRADE + 12), refZ(C + 14)]) }),
+    Object.freeze({ id: 'kiln_ember_lanterns', kind: 'light', socket: 'sock_kiln_ember_lanterns', at: Object.freeze([refX(MID + 22), refY(GRADE + 26), refZ(D_WALL + 17)]) }),
+    Object.freeze({ id: 'herb_sorting_tally', kind: 'text', socket: 'sock_herb_sorting_tally', at: Object.freeze([refX(80), refY(GRADE + 12), refZ(MIDZ)]) }),
+    Object.freeze({ id: 'loft_drying_ledger', kind: 'clue', socket: 'sock_loft_drying_ledger', at: Object.freeze([refX(MID), refY(FLOOR2 + 12), refZ(56)]) }),
+    Object.freeze({ id: 'herbalist_loft_cot', kind: 'rest', socket: 'sock_herbalist_loft_cot', at: Object.freeze([refX(58), refY(FLOOR2 + 8), refZ(114)]) }),
+  ]),
+});
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 11.375,
+  depthM: 10.125,
+  storeyHeightsM: Object.freeze([r4((FLOOR2 - 2 - GRADE) * VS), r4((PLATE - FLOOR2) * VS)]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.5,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'herb_receiving_porch_and_louvered_eave_frontage',
+      planeCoordM: 5.0625,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 11.375,
+      flushFace: false,
+      cornerType: 'emerald_bough_stepped_stone_pier',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'stepped_brick_kiln_chimney_and_service_door_elevation',
+      planeCoordM: -5.0625,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 11.375,
+      flushFace: false,
+      cornerType: 'emerald_bough_stepped_stone_pier',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'cantilevered_west_herb_drying_rack_elevation',
+      planeCoordM: -5.6875,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 10.125,
+      flushFace: false,
+      cornerType: 'cantilevered_drying_rack',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'cantilevered_east_herb_drying_rack_elevation',
+      planeCoordM: 5.6875,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 10.125,
+      flushFace: false,
+      cornerType: 'cantilevered_drying_rack',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_main_threshold_door',
+      portId: 'main_threshold_door',
+      role: 'south_herb_receiving_portal',
+      at: Object.freeze([refX(MID), refY(GRADE), refZ(D_WALL)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: r4(24 * VS),
+      clearHeightM: r4(38 * VS),
+      thresholdY: refY(GRADE),
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_herb_kiln_drying_house',
+      minX: -5.6875,
+      maxX: 5.6875,
+      minZ: -5.0625,
+      maxZ: 5.0625,
+      baseY: 0,
+      topY: refY(GRADE),
+      profile: 'flush_grounded_frontier_kiln_stone_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'frontier_kiln_stone_1f',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_emerald_bough_moss_ashlar',
+      semanticMaterial: MAT_ASHLAR,
+      yRangeM: Object.freeze([0, refY(FLOOR2)]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'half_timber_herb_loft_plaster_2f',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_emerald_bough_half_timber_plaster',
+      semanticMaterial: MAT_PLASTER,
+      yRangeM: Object.freeze([refY(FLOOR2), refY(PLATE)]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({
+      id: 'fix_front_porch_lantern_west',
+      kind: 'door_lantern',
+      at: Object.freeze([refX(MID - 22), refY(FLOOR2 - 14), refZ(D_WALL + 17)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.375,
+    }),
+    Object.freeze({
+      id: 'fix_front_porch_lantern_east',
+      kind: 'door_lantern',
+      at: Object.freeze([refX(MID + 22), refY(FLOOR2 - 14), refZ(D_WALL + 17)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.375,
+    }),
+    Object.freeze({
+      id: 'fix_rear_door_lantern_west',
+      kind: 'door_lantern',
+      at: Object.freeze([refX(A + 50), refY(GRADE + 28), refZ(C - 5)]),
+      normal: Object.freeze([0, 0, -1]),
+      clearanceM: 1.75,
+    }),
+    Object.freeze({
+      id: 'fix_rear_door_lantern_east',
+      kind: 'door_lantern',
+      at: Object.freeze([refX(A + 70), refY(GRADE + 28), refZ(C - 5)]),
+      normal: Object.freeze([0, 0, -1]),
+      clearanceM: 1.75,
+    }),
+  ]),
 });
 
 export const spec = Object.freeze({
   id: entryId,
+  name: '药草窑烘干房',
+  nameEn: 'Guild Herb Kiln Drying House',
   shortName: 'herb_kiln_drying_house',
   category: 'building',
+  polityId: 'concord_emerald_bough',
+  buildingRole: 'herb_kiln_drying_house',
   stories: 2,
   voxelSizeMeters: VS,
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
+  doorClearWidthM: r4(24 * VS),
+  doorClearHeightM: r4(38 * VS),
+  frontageSpec,
 });
 
-// Semantic material surface craft (VoxelV3SurfaceCraft.paint, 1-voxel native sampling):
-// stone_masonry: coursedStone, solidTone; brick_masonry: kilnBrick; roof_tile: roofTile; timber_frame: floorPlank
-function coursedStone(lowHex, highHex) {
-  return paint('ashlar', highHex);
+export const moduleMeta = Object.freeze({
+  id: entryId,
+  entryId,
+  voxelSizeMeters: VS,
+  stories: 2,
+  frontageSpec,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  walkable: true,
+  storyHeightsMeters: Object.freeze([r4((FLOOR2 - 2 - GRADE) * VS), r4((PLATE - FLOOR2) * VS)]),
+  door: Object.freeze({
+    x: refX(MID),
+    y: refY(GRADE),
+    z: refZ(D_WALL),
+    widthM: r4(24 * VS),
+    heightM: r4(38 * VS),
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      id: 'ground_kiln_sorting_hall',
+      name: '一层砖拱热风烘窑室与药草分拣台',
+      story: 1,
+      floorY: refY(GRADE),
+      heightM: r4((FLOOR2 - 2 - GRADE) * VS),
+      center: Object.freeze({ x: refX(MID), y: refY(GRADE), z: refZ(MIDZ) }),
+      halfExtents: Object.freeze({ x: r4((B - A - 10) * 0.5 * VS), y: r4((FLOOR2 - 2 - GRADE) * 0.5 * VS), z: r4((D_WALL - C - 10) * 0.5 * VS) }),
+      features: Object.freeze(['砖拱空腔热风烘窑膛', '贯通净烟道', '重木药草分拣台', '西翼登阁木阶梯']),
+    }),
+    Object.freeze({
+      roomId: 2,
+      id: 'second_ventilated_drying_loft',
+      name: '二层透风木格烘干阁楼与药包陈列架',
+      story: 2,
+      floorY: refY(FLOOR2),
+      heightM: r4((PLATE - FLOOR2) * VS),
+      center: Object.freeze({ x: refX(MID), y: refY(FLOOR2), z: refZ(MIDZ) }),
+      halfExtents: Object.freeze({ x: r4((B - A - 10) * 0.5 * VS), y: r4((PLATE - FLOOR2) * 0.5 * VS), z: r4((D_WALL - C - 10) * 0.5 * VS) }),
+      features: Object.freeze(['透风木格烘干楼板', '双列药包陈列烘干架', '高窗通风百叶檐', '山墙采光木桁架']),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0.875, 0], yaw: 0, sizeM: [11.375, 14.0, 10.125], options: ['plan_primary', 'plan_alt'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2.4, 0.875, 0], yaw: 0, sizeM: [0.8, 1.4, 0.25], options: ['trim_standard', 'trim_weathered'] },
+    { id: 'stair_plan_primary_f0_f1', kind: 'stair', at: [-2.1, 0.875, 0], yaw: 0, sizeM: [0.93, 3.25, 3.27], options: ['stair_plan_primary_f0_f1_flight'] },
+    { id: 'stair_plan_alt_f0_f1', kind: 'stair', at: [-2.4, 0.875, 0], yaw: 0, sizeM: [0.93, 3.25, 3.27], options: ['stair_plan_alt_f0_f1_flight'] },
+  ],
+  variants: [
+    { id: 'stair_plan_primary_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.25, 1.15]] },
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'workshop',
+      rooms: [
+        { roomId: 'f0_kiln_sorting_hall', floorId: 0, kind: 'hall', x: -2.0, z: 0, hx: 2.2, hz: 3.1, floorY: 0.875, ceiling: 3.125 },
+        { roomId: 'f0_kiln_hearth_bay', floorId: 0, kind: 'storage', x: 2.2, z: 0, hx: 2.0, hz: 3.1, floorY: 0.875, ceiling: 3.125 },
+        { roomId: 'f1_drying_loft_west', floorId: 1, kind: 'storage', x: -2.0, z: 0, hx: 2.2, hz: 3.1, floorY: 4.125, ceiling: 3.0 },
+        { roomId: 'f1_drying_loft_east', floorId: 1, kind: 'bedroom', x: 2.2, z: 0, hx: 2.0, hz: 3.1, floorY: 4.125, ceiling: 3.0 },
+      ],
+      connectors: [
+        { id: 'door_plan_primary_f0', kind: 'doorway', from: 'f0_kiln_sorting_hall', to: 'f0_kiln_hearth_bay', points: [[-0.9, 0.875, 0], [1.2, 0.875, 0]] },
+        { id: 'door_plan_primary_f1', kind: 'doorway', from: 'f1_drying_loft_west', to: 'f1_drying_loft_east', points: [[-0.9, 4.125, 0], [1.2, 4.125, 0]] },
+        { id: 'stair_plan_primary_f0_f1', kind: 'stair', from: 'f0_kiln_sorting_hall', to: 'f1_drying_loft_west' },
+      ],
+      targets: [
+        { id: 'target_f0_kiln_sorting_hall', kind: 'room', at: [-2.0, 0.875, 0] },
+        { id: 'target_f0_kiln_hearth_bay', kind: 'room', at: [2.2, 0.875, 0] },
+        { id: 'target_f1_drying_loft_west', kind: 'room', at: [-2.0, 4.125, 0] },
+        { id: 'target_f1_drying_loft_east', kind: 'room', at: [2.2, 4.125, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'f0_kiln_sorting_hall' }],
+    },
+    { id: 'stair_plan_alt_f0_f1_flight', kind: 'stair', widthM: 0.85, points: [[0, 0, -1.15], [0, 3.25, 1.15]] },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'workshop',
+      rooms: [
+        { roomId: 'f0_kiln_sorting_hall', floorId: 0, kind: 'hall', x: -2.3, z: 0, hx: 1.9, hz: 3.1, floorY: 0.875, ceiling: 3.125 },
+        { roomId: 'f0_kiln_hearth_bay', floorId: 0, kind: 'storage', x: 1.9, z: 0, hx: 2.3, hz: 3.1, floorY: 0.875, ceiling: 3.125 },
+        { roomId: 'f1_drying_loft_west', floorId: 1, kind: 'storage', x: -2.3, z: 0, hx: 1.9, hz: 3.1, floorY: 4.125, ceiling: 3.0 },
+        { roomId: 'f1_drying_loft_east', floorId: 1, kind: 'bedroom', x: 1.9, z: 0, hx: 2.3, hz: 3.1, floorY: 4.125, ceiling: 3.0 },
+      ],
+      connectors: [
+        { id: 'door_plan_alt_f0', kind: 'doorway', from: 'f0_kiln_sorting_hall', to: 'f0_kiln_hearth_bay', points: [[-1.3, 0.875, 0], [0.8, 0.875, 0]] },
+        { id: 'door_plan_alt_f1', kind: 'doorway', from: 'f1_drying_loft_west', to: 'f1_drying_loft_east', points: [[-1.3, 4.125, 0], [0.8, 4.125, 0]] },
+        { id: 'stair_plan_alt_f0_f1', kind: 'stair', from: 'f0_kiln_sorting_hall', to: 'f1_drying_loft_west' },
+      ],
+      targets: [
+        { id: 'target_f0_kiln_sorting_hall', kind: 'room', at: [-2.3, 0.875, 0] },
+        { id: 'target_f0_kiln_hearth_bay', kind: 'room', at: [1.9, 0.875, 0] },
+        { id: 'target_f1_drying_loft_west', kind: 'room', at: [-2.3, 4.125, 0] },
+        { id: 'target_f1_drying_loft_east', kind: 'room', at: [1.9, 4.125, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'f0_kiln_sorting_hall' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
+
+// ============================================================================
+// Orthogonal Emerald Bough Surface Craft Painters
+// ============================================================================
+
+const PAL = Object.freeze({
+  plinthStone: 0x7b776e,
+  wallStone: 0xb6ac9b,
+  upperPlaster: 0xdcd3c1,
+  trimStone: 0xd6cec0,
+  jointStone: 0x847d71,
+  redBrick: 0x9b503e,
+  darkTimber: 0x523926,
+  oakTimber: 0x7e593a,
+  floorOak: 0x96724e,
+  flagStone: 0x89847a,
+  slateTile: 0x485159,
+  slateDark: 0x374048,
+  forgedIron: 0x2d3136,
+  verdigrisCopper: 0x4b8072,
+  brightCopper: 0xb56d3c,
+  brassPin: 0xb88b3a,
+  herbGreen: 0x496d43,
+  sageHerb: 0x5d8255,
+  driedHerbGold: 0xa98b47,
+  lavender: 0x7a689e,
+  marigold: 0xd29c38,
+  lampWarm: 0xffcc66,
+  emberGlow: 0xff6e24,
+  windowTint: 0xd8e2d8,
+  bannerGreen: 0x3b6e47, // RGB <= 0xf0
+  bannerGold: 0xb88635, // RGB <= 0xf0
+  bannerRust: 0x7c362c, // RGB <= 0xf0
+});
+
+// Orthogonal quantized paint() wrappers: rich tonal variation + clean greedy meshing (<= 4 MB GLB)
+function makeAshlar(baseHex, plane, { step = 2 } = {}) {
+  const fn = paint('ashlar', baseHex, { plane });
+  return (x, y, z) => {
+    const qx = step > 1 ? Math.floor(x / step) * step : x;
+    const qy = step > 1 ? Math.floor(y / step) * step : y;
+    const qz = step > 1 ? Math.floor(z / step) * step : z;
+    return fn(qx, qy, qz);
+  };
 }
 
-function kilnBrick(lowHex, highHex) {
-  return paint('ashlar', highHex);
+function makePlaster(baseHex, plane, { step = 2 } = {}) {
+  const fn = paint('plaster', baseHex, { plane });
+  return (x, y, z) => {
+    const qx = step > 1 ? Math.floor(x / step) * step : x;
+    const qy = step > 1 ? Math.floor(y / step) * step : y;
+    const qz = step > 1 ? Math.floor(z / step) * step : z;
+    const col = fn(qx, qy, qz);
+    return (y >= PLATE - 5 && y <= PLATE) ? shadeColorHex(col, 0.9) : col;
+  };
 }
 
-function solidTone(baseHex) {
-  return paint('plaster', baseHex);
+function makeBrick(baseHex, plane) {
+  const fn = paint('ashlar', baseHex, { plane });
+  return (x, y, z) => fn(Math.floor(x / 2) * 2, Math.floor(y / 2) * 2, Math.floor(z / 2) * 2);
 }
 
-function roofTile(baseHex) {
-  return paint('tile', baseHex);
+function makeSlateRoof(baseHex, altHex) {
+  const fnA = paint('tile', baseHex);
+  const fnB = paint('tile', altHex);
+  return (x, y, z) => {
+    const qx = Math.floor(x / 2) * 2;
+    const qy = Math.floor(y / 2) * 2;
+    const qz = Math.floor(z / 2) * 2;
+    return ((Math.floor(y / 3) + Math.floor(z / 4)) & 1) === 0 ? fnA(qx, qy, qz) : fnB(qx, qy, qz);
+  };
 }
 
-function floorPlank(baseHex) {
-  return paint('timber', baseHex);
+function makeTimber(baseHex, plane = 'xy') {
+  const fn = paint('timber', baseHex, { plane });
+  return (x, y, z) => fn(Math.floor(x / 2) * 2, Math.floor(y / 2) * 2, Math.floor(z / 2) * 2);
 }
 
-function measureOccupied(g) {
-  const { cells, dimX, dimY, dimZ } = g;
-  const strideY = dimX * dimZ;
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => wf(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function measureOccupiedBounds(g) {
+  const { dimX, dimY, dimZ, cells } = g;
   let minX = dimX;
   let maxX = -1;
   let minY = dimY;
@@ -85,11 +538,11 @@ function measureOccupied(g) {
   let minZ = dimZ;
   let maxZ = -1;
   for (let y = 0; y < dimY; y += 1) {
-    const yOff = y * strideY;
+    const yOff = y * dimZ * dimX;
     for (let z = 0; z < dimZ; z += 1) {
       const zOff = yOff + z * dimX;
       for (let x = 0; x < dimX; x += 1) {
-        if (cells[zOff + x] !== 0) {
+        if (cells[zOff + x]) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -100,660 +553,508 @@ function measureOccupied(g) {
       }
     }
   }
-  return { minX, maxX, minY, maxY, minZ, maxZ };
-}
-
-function makeMapper(g, gradeCells) {
-  const occ = measureOccupied(g);
-  const vs = g.voxelSizeMeters;
-  const midX = (occ.minX + occ.maxX + 1) * 0.5;
-  const midZ = (occ.minZ + occ.maxZ + 1) * 0.5;
   return {
-    occ,
-    vs,
-    toX: (c) => +((c - midX) * vs).toFixed(4),
-    toY: (c) => +((c - gradeCells) * vs).toFixed(4),
-    toZ: (c) => +((c - midZ) * vs).toFixed(4),
-    sizeW: +((occ.maxX - occ.minX + 1) * vs).toFixed(4),
-    sizeD: +((occ.maxZ - occ.minZ + 1) * vs).toFixed(4),
-    minYM: +(-(gradeCells * vs)).toFixed(5),
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
   };
 }
 
-function stampBracket(g, x0, y0, z0, x1, y1, z1, fn) {
+// Semantic botanical ivy vine helper (zero matte_voxel, organic clustered leaves)
+function stampBotanicalVine(g, x, y0, y1, z, outAxis, outSign, seed = 0) {
+  for (let y = y0; y <= y1; y += 2) {
+    const sway = Math.round(Math.sin((y + seed) * 0.35) * 1.6);
+    const px = outAxis === 'z' ? x + sway : x + outSign;
+    const pz = outAxis === 'z' ? z + outSign : z + sway;
+    const col = ((y + seed) % 6 === 0) ? PAL.sageHerb : PAL.herbGreen;
+    g.box(px - 1, y, pz - 1, px + 1, y + 1, pz + 1, col, MAT_FOLIAGE);
+    if ((y + seed) % 10 === 0) {
+      g.set(px, y + 1, pz + (outAxis === 'z' ? outSign : 0), PAL.lavender, MAT_FOLIAGE);
+    }
+  }
+}
+
+function stampBracket(g, x0, y0, z0, x1, y1, z1, col, mat = MAT_TIMBER) {
   const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 1);
   for (let i = 0; i <= steps; i += 2) {
     const t = i / steps;
     const x = Math.round(x0 + (x1 - x0) * t);
     const y = Math.round(y0 + (y1 - y0) * t);
     const z = Math.round(z0 + (z1 - z0) * t);
-    g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, fn);
+    g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, col, mat);
   }
 }
 
-function stampDoorLantern(g, cx, topY, cz, ironFn, copperFn) {
-  g.box(cx, topY - 3, cz, cx, topY, cz, ironFn);
-  g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, copperFn);
-  g.box(cx - 1, topY - 9, cz - 1, cx + 1, topY - 6, cz + 1, 0xffcc66, 'emissive_lamp');
-  g.box(cx - 2, topY - 11, cz - 2, cx + 2, topY - 10, cz + 2, ironFn);
+function stampDoorLantern(g, cx, topY, cz) {
+  g.box(cx, topY - 3, cz, cx, topY, cz, PAL.forgedIron, MAT_IRON);
+  g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, PAL.brightCopper, MAT_BRASS);
+  g.box(cx - 1, topY - 9, cz - 1, cx + 1, topY - 6, cz + 1, PAL.lampWarm, MAT_LAMP);
+  g.box(cx - 2, topY - 11, cz - 2, cx + 2, topY - 10, cz + 2, PAL.forgedIron, MAT_IRON);
 }
 
-function cutTimberLatticeWindow(
-  g,
-  glassSpecs,
-  { axis, wallOuter, inwardSign, centerU, y0, halfU = 8, height = 24, frameFn, latticeFn, sillFn, tint = 0xd6e2dc }
-) {
-  const d0 = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * 5);
-  const d1 = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * 5);
+// Recessed timber-lattice window with optional flower box strictly <= y0 - 1 (`0` occluded glass!)
+function cutTimberLatticeWindow(g, rawPanes, { face, plane, centerU, y0, halfU = 8, height = 22, flower = false, tint = PAL.windowTint }) {
+  const isSide = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const wf = semanticWallFrame(g, face, plane, MAT_TIMBER);
   const u0 = centerU - halfU;
   const u1 = centerU + halfU;
-  const mullionPlane = wallOuter + inwardSign * 1;
-  const trimOut = wallOuter - inwardSign * 2;
-  const sillOut = wallOuter - inwardSign * 3;
+  const y1 = y0 + height;
   const transomY = y0 + Math.floor(height * 0.52);
 
-  if (axis === 'z') {
-    g.clearBox(u0, y0, d0, u1, y0 + height, d1);
-    g.box(u0 - 2, y0 - 2, Math.min(sillOut, wallOuter), u1 + 2, y0 - 1, Math.max(sillOut, wallOuter), sillFn);
-    g.box(u0 - 2, y0 + height + 1, Math.min(sillOut, wallOuter), u1 + 2, y0 + height + 3, Math.max(sillOut, wallOuter), frameFn);
-    g.box(u0 - 2, y0, Math.min(trimOut, wallOuter), u0 - 1, y0 + height, Math.max(trimOut, wallOuter), frameFn);
-    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 2, y0 + height, Math.max(trimOut, wallOuter), frameFn);
-    g.box(centerU, y0, mullionPlane, centerU, y0 + height, mullionPlane, latticeFn);
-    g.box(u0, transomY, mullionPlane, u1, transomY, mullionPlane, latticeFn);
+  // Outer surround, stone sill & timber lintel
+  wf(u0 - 2, y0 - 2, -1, u1 + 2, y0 - 1, 3, PAL.trimStone, MAT_ASHLAR);
+  wf(u0 - 2, y1 + 1, -1, u1 + 2, y1 + 3, 3, PAL.darkTimber, MAT_TIMBER);
+  wf(u0 - 2, y0, -1, u0 - 1, y1, 2, PAL.darkTimber, MAT_TIMBER);
+  wf(u1 + 1, y0, -1, u1 + 2, y1, 2, PAL.darkTimber, MAT_TIMBER);
 
-    glassSpecs.push({
-      axis: 'z',
-      cellX: centerU + 0.5,
-      cellY: y0 + height * 0.5,
-      cellZ: wallOuter + inwardSign * 2.2 + 0.5,
-      wCells: u1 - u0 + 1,
-      hCells: height + 1,
-      tint,
-    });
+  // Flower box seated cleanly BELOW sill (`y0 - 5 .. y0 - 2`), foliage capped strictly at `y0 - 1`!
+  if (flower) {
+    wf(u0 + 1, y0 - 5, 2, u1 - 1, y0 - 3, 5, PAL.darkTimber, MAT_TIMBER);
+    wf(u0 + 2, y0 - 2, 2, u1 - 2, y0 - 1, 5, PAL.herbGreen, MAT_FOLIAGE);
+    for (let fu = u0 + 3; fu <= u1 - 3; fu += 4) {
+      wf(fu, y0 - 1, 4, fu + 1, y0 - 1, 5, fu % 8 === 0 ? PAL.lavender : PAL.marigold, MAT_FOLIAGE);
+    }
+  }
+
+  // Carve full unobstructed opening strictly AFTER outer trim (`plane - sign*6 .. plane + sign*2`)
+  if (isSide) {
+    const xA = Math.min(plane - sign * 6, plane + sign * 2);
+    const xB = Math.max(plane - sign * 6, plane + sign * 2);
+    g.clearBox(xA, y0, u0, xB, y1, u1);
   } else {
-    g.clearBox(d0, y0, u0, d1, y0 + height, u1);
-    g.box(Math.min(sillOut, wallOuter), y0 - 2, u0 - 2, Math.max(sillOut, wallOuter), y0 - 1, u1 + 2, sillFn);
-    g.box(Math.min(sillOut, wallOuter), y0 + height + 1, u0 - 2, Math.max(sillOut, wallOuter), y0 + height + 3, u1 + 2, frameFn);
-    g.box(Math.min(trimOut, wallOuter), y0, u0 - 2, Math.max(trimOut, wallOuter), y0 + height, u0 - 1, frameFn);
-    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), y0 + height, u1 + 2, frameFn);
-    g.box(mullionPlane, y0, centerU, mullionPlane, y0 + height, centerU, latticeFn);
-    g.box(mullionPlane, transomY, u0, mullionPlane, transomY, u1, latticeFn);
+    const zA = Math.min(plane - sign * 6, plane + sign * 2);
+    const zB = Math.max(plane - sign * 6, plane + sign * 2);
+    g.clearBox(u0, y0, zA, u1, y1, zB);
+  }
 
-    glassSpecs.push({
-      axis: 'x',
-      cellX: wallOuter + inwardSign * 2.2 + 0.5,
-      cellY: y0 + height * 0.5,
-      cellZ: centerU + 0.5,
-      wCells: u1 - u0 + 1,
-      hCells: height + 1,
-      tint,
-    });
+  // Exterior timber mullion & transom strictly at d = 0 (clear of recessed glass at d = -2.5)
+  wf(centerU, y0, 0, centerU, y1, 0, PAL.oakTimber, MAT_TIMBER);
+  wf(u0, transomY, 0, u1, transomY, 0, PAL.oakTimber, MAT_TIMBER);
+
+  // Recessed glass pane at exact `plane + 0.5 - sign * 2.5` (symmetric on front/rear/left/right!)
+  const glassPlane = plane + 0.5 - sign * 2.5;
+  const spanW = Math.max(4, u1 - u0 - 1) * VS;
+  const spanH = Math.max(4, y1 - y0 - 1) * VS;
+  const rotY = isSide ? (sign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5) : (sign > 0 ? 0 : Math.PI);
+  if (isSide) {
+    rawPanes.push({ gx: glassPlane, gy: (y0 + y1 + 1) * 0.5, gz: centerU + 0.5, size: [spanW, spanH], rotY, tint });
+  } else {
+    rawPanes.push({ gx: centerU + 0.5, gy: (y0 + y1 + 1) * 0.5, gz: glassPlane, size: [spanW, spanH], rotY, tint });
   }
 }
 
-function buildInteriorMeta(mapper) {
-  const story1H = +((FLOOR2 - 2 - GRADE) * VS).toFixed(4); // 3.125m
-  const story2H = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.0m
-
-  const roomCx = mapper.toX(MID);
-  const roomCz = mapper.toZ(MIDZ);
-  const roomHx = +(((B - A - 10) * 0.5) * VS).toFixed(4);
-  const roomHz = +(((D_WALL - C - 10) * 0.5) * VS).toFixed(4);
-
-  return Object.freeze({
-    plan: facadePlan,
-    storyHeightsMeters: Object.freeze([story1H, story2H]),
-    door: Object.freeze({
-      x: mapper.toX(MID),
-      y: 0,
-      z: mapper.toZ(D_WALL),
-      widthM: +(22 * VS).toFixed(4),
-      heightM: +(32 * VS).toFixed(4),
-    }),
-    rooms: Object.freeze([
-      Object.freeze({
-        roomId: 1,
-        name: '一层砖拱热风烘窑室与药草分拣台',
-        story: 1,
-        floorY: 0,
-        heightM: story1H,
-        center: Object.freeze({ x: roomCx, y: 0, z: roomCz }),
-        halfExtents: Object.freeze({ x: roomHx, y: +(story1H * 0.5).toFixed(4), z: roomHz }),
-        features: Object.freeze(['砖拱空腔热风烘窑膛', '贯通净烟道', '重木药草分拣台', '西翼登阁木阶梯']),
-      }),
-      Object.freeze({
-        roomId: 2,
-        name: '二层透风木格烘干阁楼与药包陈列架',
-        story: 2,
-        floorY: +((FLOOR2 - GRADE) * VS).toFixed(4),
-        heightM: story2H,
-        center: Object.freeze({ x: roomCx, y: +((FLOOR2 - GRADE) * VS).toFixed(4), z: roomCz }),
-        halfExtents: Object.freeze({ x: roomHx, y: +(story2H * 0.5).toFixed(4), z: roomHz }),
-        features: Object.freeze(['透风木格烘干楼板', '双列药包陈列烘干架', '高窗通风百叶檐', '山墙采光木桁架']),
-      }),
-    ]),
-  });
+function stampHerbBannerBar(g, bs) {
+  const { x, rodY, barZ, wallZ, wVox } = bs;
+  const half = Math.ceil(wVox * 0.5);
+  const collarOffsets = new Set([-0.4, 0, 0.4].map((t) => Math.round(t * wVox)));
+  const zMin = Math.min(wallZ, barZ);
+  const zMax = Math.max(wallZ, barZ);
+  g.box(x - half + 1, rodY, zMin, x - half + 1, rodY + 1, zMax, PAL.forgedIron, MAT_IRON);
+  g.box(x + half - 1, rodY, zMin, x + half - 1, rodY + 1, zMax, PAL.forgedIron, MAT_IRON);
+  g.box(x - half, rodY, barZ, x + half, rodY + 1, barZ, PAL.forgedIron, MAT_IRON);
+  for (const off of collarOffsets) {
+    g.set(x + off, rodY, barZ, PAL.brassPin, MAT_BRASS);
+  }
 }
 
-export const interiorMeta = buildInteriorMeta({
-  toX: (c) => +((c - MID) * VS).toFixed(4),
-  toY: (c) => +(c * VS).toFixed(4),
-  toZ: (c) => +((c - MIDZ) * VS).toFixed(4),
-});
+// ============================================================================
+// Core Sculptor (`_buildRoomKitBase(idArg, ctx)` 2-arg signature)
+// ============================================================================
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
-  const g = grid(W, H, D, VS);
-  const glassSpecs = [];
+function _buildRoomKitBase(idArg = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
 
-  // Palette: frontier weathered masonry + terracotta kiln brick + warm timber + verdigris copper cowl + dried herbs
-  const plinthStone = coursedStone(0x747068, 0x8d887e);
-  const wallStone = coursedStone(0xa99e8e, 0xc2b7a6);
-  const upperPlaster = coursedStone(0xcfc5b2, 0xe0d7c5);
-  const trimStone = solidTone(0xd8d0c1);
-  const jointStone = solidTone(0x888175);
-  const redBrick = kilnBrick(0x8c4738, 0xa85845);
-  const darkTimber = solidTone(0x553b27);
-  const oakTimber = solidTone(0x7d5839);
-  const floorOak = floorPlank(0x9a7550);
-  const flagStone = floorPlank(0x8c877c);
-  const slateTile = roofTile(0x4a5259);
-  const forgedIron = solidTone(0x2e3236);
-  const verdigrisCopper = roofTile(0x4b8072);
-  const brightCopper = solidTone(0xb06b3b);
-  const driedHerbGreen = solidTone(0x4e6e48);
-  const driedHerbGold = solidTone(0xa88b47);
+  const pal = {
+    plinthXY: makeAshlar(PAL.plinthStone, 'xy', { courseH: 6, blockW: 14 }),
+    plinthZY: makeAshlar(PAL.plinthStone, 'zy', { courseH: 6, blockW: 14 }),
+    stoneXY: makeAshlar(PAL.wallStone, 'xy', { courseH: 8, blockW: 16 }),
+    stoneZY: makeAshlar(PAL.wallStone, 'zy', { courseH: 8, blockW: 16 }),
+    plasterXY: makePlaster(PAL.upperPlaster, 'xy'),
+    plasterZY: makePlaster(PAL.upperPlaster, 'zy'),
+    brickXY: makeBrick(PAL.redBrick, 'xy'),
+    brickZY: makeBrick(PAL.redBrick, 'zy'),
+    darkTimber: makeTimber(PAL.darkTimber, 'xy'),
+    oakTimber: makeTimber(PAL.oakTimber, 'xy'),
+    floorOak: makeTimber(PAL.floorOak, 'xz'),
+    flagStone: makeAshlar(PAL.flagStone, 'xy', { courseH: 6, blockW: 12 }),
+    slateRoof: makeSlateRoof(PAL.slateTile, PAL.slateDark),
+    verdigris: makeSlateRoof(PAL.verdigrisCopper, shadeColorHex(PAL.verdigrisCopper, 0.88)),
+    herbGreen: paint('thatch', PAL.herbGreen),
+    herbGold: paint('thatch', PAL.driedHerbGold),
+  };
 
-  // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
-  // Main building foundation, front herb-receiving porch stone terrace, and rear kiln base
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, plinthStone);
-  // Front porch stone platform & approach steps grounded to gy = 0
-  g.box(MID - 28, 0, D_WALL + 4, MID + 28, GRADE, D_WALL + 20, plinthStone);
-  g.box(MID - 24, 0, D_WALL + 20, MID + 24, GRADE - 4, D_WALL + 25, plinthStone);
-  g.box(MID - 22, 0, D_WALL + 25, MID + 22, GRADE - 8, D_WALL + 29, plinthStone);
-  // Rear service step & kiln chimney deep masonry plinth grounded to gy = 0
-  g.box(A + 44, 0, C - 14, A + 80, GRADE, C - 4, plinthStone);
-  g.box(144, 0, 14, 176, GRADE + 6, C + 6, plinthStone);
+  const rawPanes = [];
+
+  // 1. Flush-Grounded Deep Stone Plinth (`y = 0..GRADE`, `minY = 0`)
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, pal.plinthXY, MAT_STONE);
+  // Front herb-receiving porch terrace & grounded approach steps
+  g.box(MID - 28, 0, D_WALL + 4, MID + 28, GRADE, D_WALL + 20, pal.plinthXY, MAT_STONE);
+  g.box(MID - 24, 0, D_WALL + 20, MID + 24, GRADE - 4, D_WALL + 25, pal.plinthXY, MAT_STONE);
+  g.box(MID - 22, 0, D_WALL + 25, MID + 22, GRADE - 8, D_WALL + 29, pal.plinthXY, MAT_STONE);
+  // Rear service step & kiln chimney stone plinth grounded to y = 0
+  g.box(A + 44, 0, C - 14, A + 80, GRADE, C - 4, pal.plinthXY, MAT_STONE);
+  g.box(144, 0, 14, 176, GRADE + 6, C + 6, pal.plinthZY, MAT_STONE);
 
   // 2. Main 2-Story Structural Shell (5-cell thick walls)
-  g.box(A, GRADE, C, B, FLOOR2, D_WALL, wallStone);
-  g.box(A, FLOOR2 + 1, C, B, PLATE, D_WALL, upperPlaster);
+  const WT = 5;
+  g.box(A, GRADE, C, B, FLOOR2, C + WT - 1, pal.stoneXY, MAT_ASHLAR);
+  g.box(A, GRADE, D_WALL - WT + 1, B, FLOOR2, D_WALL, pal.stoneXY, MAT_ASHLAR);
+  g.box(A, GRADE, C, A + WT - 1, FLOOR2, D_WALL, pal.stoneZY, MAT_ASHLAR);
+  g.box(B - WT + 1, GRADE, C, B, FLOOR2, D_WALL, pal.stoneZY, MAT_ASHLAR);
 
-  // Carve authentic walkable interiors for Story 1 & Story 2
-  g.clearBox(A + 5, GRADE + 1, C + 5, B - 5, FLOOR2 - 2, D_WALL - 5);
-  g.clearBox(A + 5, FLOOR2 + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT - 1, pal.plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, D_WALL - WT + 1, B, PLATE, D_WALL, pal.plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, C, A + WT - 1, PLATE, D_WALL, pal.plasterZY, MAT_PLASTER);
+  g.box(B - WT + 1, FLOOR2 + 1, C, B, PLATE, D_WALL, pal.plasterZY, MAT_PLASTER);
 
-  // Floors: Story 1 flagstone, Story 2 slatted oak drying floor with warm-air vents
-  g.box(A + 5, GRADE, C + 5, B - 5, GRADE, D_WALL - 5, flagStone);
-  g.box(A + 5, FLOOR2 - 1, C + 5, B - 5, FLOOR2, D_WALL - 5, floorOak);
-  // Warm-air drying floor grille slots over the kiln zone on Story 2
+  // Walkable Story 1 & Story 2 interior floors (with warm-air drying slots over kiln bay!)
+  g.box(A + WT, GRADE, C + WT, B - WT, GRADE, D_WALL - WT, pal.flagStone, MAT_STONE);
+  g.box(A + WT, FLOOR2 - 1, C + WT, B - WT, FLOOR2, D_WALL - WT, pal.floorOak, MAT_TIMBER);
   for (let gx = B - 48; gx <= B - 16; gx += 6) {
     g.clearBox(gx, FLOOR2 - 1, C + 12, gx + 1, FLOOR2, C + 44);
   }
 
   // 3. Four-Sided Wall Frames, Timber Framing & Graded Stepped Stone Buttresses
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const frontStamp = semanticWallFrame(g, 'front', D_WALL, MAT_ASHLAR);
+  const rearStamp = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
+  const leftStamp = semanticWallFrame(g, 'left', A, MAT_ASHLAR);
+  const rightStamp = semanticWallFrame(g, 'right', B, MAT_ASHLAR);
+  const frontTimber = semanticWallFrame(g, 'front', D_WALL, MAT_TIMBER);
+  const rearTimber = semanticWallFrame(g, 'rear', C, MAT_TIMBER);
+  const leftTimber = semanticWallFrame(g, 'left', A, MAT_TIMBER);
+  const rightTimber = semanticWallFrame(g, 'right', B, MAT_TIMBER);
 
   const frontPiers = [A + 4, A + 42, MID - 26, MID + 26, B - 42, B - 4];
   const rearPiers = [A + 4, A + 40, A + 78, A + 108, B - 4];
   const sidePiers = [C + 4, MIDZ - 22, MIDZ + 22, D_WALL - 4];
 
   for (const stamp of [frontStamp, rearStamp]) {
-    stamp(A, GRADE, 0, B, GRADE + 2, 3, trimStone);
-    stamp(A, FLOOR2 - 2, 0, B, FLOOR2 + 1, 3, darkTimber);
-    stamp(A, PLATE - 3, 0, B, PLATE, 4, darkTimber);
+    stamp(A, GRADE, 0, B, GRADE + 2, 3, PAL.trimStone, MAT_ASHLAR);
+    stamp(A, FLOOR2 - 2, 0, B, FLOOR2 + 1, 3, PAL.darkTimber, MAT_TIMBER);
+    stamp(A, PLATE - 3, 0, B, PLATE, 4, PAL.darkTimber, MAT_TIMBER);
   }
   for (const u of frontPiers) {
-    steppedPier(frontStamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: wallStone, trim: trimStone });
-    steppedPier(frontStamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: darkTimber, trim: oakTimber });
+    steppedPier(frontStamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: PAL.wallStone, trim: PAL.trimStone });
+    steppedPier(frontTimber, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: PAL.darkTimber, trim: PAL.oakTimber });
   }
   for (const u of rearPiers) {
-    steppedPier(rearStamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: wallStone, trim: trimStone });
-    steppedPier(rearStamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: darkTimber, trim: oakTimber });
+    steppedPier(rearStamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: PAL.wallStone, trim: PAL.trimStone });
+    steppedPier(rearTimber, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: PAL.darkTimber, trim: PAL.oakTimber });
   }
-
-  for (const stamp of [leftStamp, rightStamp]) {
-    stamp(C, GRADE, 0, D_WALL, GRADE + 2, 3, trimStone);
-    stamp(C, FLOOR2 - 2, 0, D_WALL, FLOOR2 + 1, 3, darkTimber);
-    stamp(C, PLATE - 3, 0, D_WALL, PLATE, 4, darkTimber);
+  for (const [stamp, tStamp] of [[leftStamp, leftTimber], [rightStamp, rightTimber]]) {
+    stamp(C, GRADE, 0, D_WALL, GRADE + 2, 3, PAL.trimStone, MAT_ASHLAR);
+    stamp(C, FLOOR2 - 2, 0, D_WALL, FLOOR2 + 1, 3, PAL.darkTimber, MAT_TIMBER);
+    stamp(C, PLATE - 3, 0, D_WALL, PLATE, 4, PAL.darkTimber, MAT_TIMBER);
     for (const u of sidePiers) {
-      steppedPier(stamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: wallStone, trim: trimStone });
-      steppedPier(stamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: darkTimber, trim: oakTimber });
+      steppedPier(stamp, { center: u, base: 0, spring: FLOOR2 - 2, half: 4, stone: PAL.wallStone, trim: PAL.trimStone });
+      steppedPier(tStamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: PAL.darkTimber, trim: PAL.oakTimber });
     }
   }
 
-  // 4. Front Herb-Receiving Porch (`采药收货门廊`) & Main Arched Portal
-  g.clearBox(MID - 11, GRADE + 1, D_WALL - 6, MID + 11, GRADE + 26, D_WALL + 6);
-  for (let x = MID - 11; x <= MID + 11; x += 1) {
-    const dx = (x - MID) / 11;
-    const archTop = GRADE + 25 + Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * 9);
-    g.clearBox(x, GRADE + 25, D_WALL - 6, x, archTop, D_WALL + 6);
+  // 4. Front Herb-Receiving Porch & Unobstructed Arched Portal (`24` vox x `38` vox = `1.50m x 2.375m`)
+  g.clearBox(MID - 12, GRADE + 1, D_WALL - 6, MID + 12, GRADE + 30, D_WALL + 6);
+  for (let x = MID - 12; x <= MID + 12; x += 1) {
+    const dx = (x - MID) / 12;
+    const archTop = GRADE + 28 + Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * 10);
+    g.clearBox(x, GRADE + 28, D_WALL - 6, x, archTop, D_WALL + 6);
   }
   archRing(frontStamp, {
     center: MID,
-    spring: GRADE + 24,
-    radius: 11,
+    spring: GRADE + 28,
+    radius: 12,
     thickness: 4,
     depth: 4,
-    stone: trimStone,
-    joint: jointStone,
-    key: oakTimber,
+    stone: PAL.trimStone,
+    joint: PAL.jointStone,
+    key: PAL.oakTimber,
   });
 
-  // Front porch timber posts grounded on stone plinths + sloped rain-shedding porch roof
-  for (const px of [MID - 24, MID - 10, MID + 10, MID + 24]) {
-    g.box(px - 2, GRADE + 1, D_WALL + 15, px + 2, GRADE + 6, D_WALL + 19, trimStone);
-    g.box(px - 1, GRADE + 7, D_WALL + 16, px + 1, FLOOR2 - 6, D_WALL + 18, darkTimber);
-    stampBracket(g, px, FLOOR2 - 14, D_WALL + 16, px, FLOOR2 - 6, D_WALL + 5, oakTimber);
+  for (const px of [MID - 24, MID - 12, MID + 12, MID + 24]) {
+    g.box(px - 2, GRADE + 1, D_WALL + 15, px + 2, GRADE + 6, D_WALL + 19, PAL.trimStone, MAT_ASHLAR);
+    g.box(px - 1, GRADE + 7, D_WALL + 16, px + 1, FLOOR2 - 6, D_WALL + 18, pal.darkTimber, MAT_TIMBER);
+    stampBracket(g, px, FLOOR2 - 14, D_WALL + 16, px, FLOOR2 - 6, D_WALL + 5, PAL.oakTimber, MAT_TIMBER);
   }
-  g.box(MID - 26, FLOOR2 - 8, D_WALL + 15, MID + 26, FLOOR2 - 5, D_WALL + 19, darkTimber);
+  g.box(MID - 26, FLOOR2 - 8, D_WALL + 15, MID + 26, FLOOR2 - 5, D_WALL + 19, pal.darkTimber, MAT_TIMBER);
   for (let step = 0; step <= 16; step += 2) {
     const pz = D_WALL + 20 - step;
     const py = FLOOR2 - 8 + Math.floor(step * 0.65);
-    g.box(MID - 28, py, pz - 1, MID + 28, py + 1, pz, slateTile);
+    g.box(MID - 28, py, pz - 1, MID + 28, py + 1, pz, pal.slateRoof, MAT_TILE);
   }
 
-  // Rear firewood/herb service arched doorway (west of kiln chimney)
+  // Rear firewood/herb service arched doorway (`18` vox x `36` vox = `2.25m` tall)
   const rearDoorX = A + 60;
-  g.clearBox(rearDoorX - 7, GRADE + 1, C - 6, rearDoorX + 7, GRADE + 24, C + 6);
+  g.clearBox(rearDoorX - 9, GRADE + 1, C - 6, rearDoorX + 9, GRADE + 36, C + 6);
   archRing(rearStamp, {
     center: rearDoorX,
-    spring: GRADE + 21,
-    radius: 7,
+    spring: GRADE + 26,
+    radius: 9,
     thickness: 3,
     depth: 4,
-    stone: trimStone,
-    joint: jointStone,
-    key: redBrick,
+    stone: PAL.trimStone,
+    joint: PAL.jointStone,
+    key: PAL.redBrick,
   });
 
-  // 5. Towering Stepped Brick-and-Stone Kiln Chimney with True Continuous Hollow Flue & Empty Hearth
-  // Centered at (cx = 160, cz = 30), grounded solidly to gy = 0
-  const kilX = 160;
-  const kilZ = 30;
-  // Lower heavy brick kiln chamber & stepped base (y = GRADE..FLOOR2+8)
-  g.box(kilX - 14, GRADE, kilZ - 14, kilX + 14, FLOOR2 + 6, C + 4, redBrick);
-  g.box(kilX - 15, GRADE + 14, kilZ - 15, kilX + 15, GRADE + 16, C + 2, trimStone);
-  g.box(kilX - 15, FLOOR2 + 5, kilZ - 15, kilX + 15, FLOOR2 + 7, C + 2, trimStone);
-  // Mid stepped kiln shaft (y = FLOOR2+7..PLATE+24)
-  g.box(kilX - 11, FLOOR2 + 7, kilZ - 11, kilX + 11, PLATE + 4, kilZ + 11, redBrick);
-  g.box(kilX - 12, PLATE + 3, kilZ - 12, kilX + 12, PLATE + 5, kilZ + 12, trimStone);
-  g.box(kilX - 9, PLATE + 5, kilZ - 9, kilX + 9, PLATE + 34, kilZ + 9, redBrick);
-  g.box(kilX - 10, PLATE + 33, kilZ - 10, kilX + 10, PLATE + 35, kilZ + 10, trimStone);
-  // Upper towering flue stack (y = PLATE+35..PLATE+82 = 196)
-  g.box(kilX - 7, PLATE + 35, kilZ - 7, kilX + 7, PLATE + 82, kilZ + 7, redBrick);
-  // Brick corbelled crown collar + forged iron flue straps
-  g.box(kilX - 9, PLATE + 80, kilZ - 9, kilX + 9, PLATE + 83, kilZ + 9, trimStone);
-  g.box(kilX - 8, PLATE + 56, kilZ - 8, kilX + 8, PLATE + 57, kilZ + 8, forgedIron);
-  // Open-sided Copper Rain & Ventilation Cowl (`顶部铜质防雨通风帽`, y = 197..216)
-  for (const [dx, dz] of [
-    [-6, -6],
-    [6, -6],
-    [-6, 6],
-    [6, 6],
-  ]) {
-    g.box(kilX + dx - 1, PLATE + 84, kilZ + dz - 1, kilX + dx + 1, PLATE + 94, kilZ + dz + 1, forgedIron);
+  // 5. Towering Stepped Brick-and-Stone Kiln Chimney (`MAT_TILE`) + Open Copper Rain Cowl (`MAT_BRASS`)
+  g.box(KILN_X - 14, GRADE, KILN_Z - 14, KILN_X + 14, FLOOR2 + 6, C + 4, pal.brickXY, MAT_TILE);
+  g.box(KILN_X - 15, GRADE + 14, KILN_Z - 15, KILN_X + 15, GRADE + 16, C + 2, PAL.trimStone, MAT_ASHLAR);
+  g.box(KILN_X - 15, FLOOR2 + 5, KILN_Z - 15, KILN_X + 15, FLOOR2 + 7, C + 2, PAL.trimStone, MAT_ASHLAR);
+  g.box(KILN_X - 11, FLOOR2 + 7, KILN_Z - 11, KILN_X + 11, PLATE + 4, KILN_Z + 11, pal.brickXY, MAT_TILE);
+  g.box(KILN_X - 12, PLATE + 3, KILN_Z - 12, KILN_X + 12, PLATE + 5, KILN_Z + 12, PAL.trimStone, MAT_ASHLAR);
+  g.box(KILN_X - 9, PLATE + 5, KILN_Z - 9, KILN_X + 9, PLATE + 34, KILN_Z + 9, pal.brickXY, MAT_TILE);
+  g.box(KILN_X - 10, PLATE + 33, KILN_Z - 10, KILN_X + 10, PLATE + 35, KILN_Z + 10, PAL.trimStone, MAT_ASHLAR);
+  g.box(KILN_X - 7, PLATE + 35, KILN_Z - 7, KILN_X + 7, KILN_TOP, KILN_Z + 7, pal.brickXY, MAT_TILE);
+  g.box(KILN_X - 9, KILN_TOP - 2, KILN_Z - 9, KILN_X + 9, KILN_TOP + 1, KILN_Z + 9, PAL.trimStone, MAT_ASHLAR);
+  g.box(KILN_X - 8, PLATE + 56, KILN_Z - 8, KILN_X + 8, PLATE + 57, KILN_Z + 8, PAL.forgedIron, MAT_IRON);
+  for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) {
+    g.box(KILN_X + dx - 1, KILN_TOP + 2, KILN_Z + dz - 1, KILN_X + dx + 1, KILN_TOP + 12, KILN_Z + dz + 1, PAL.forgedIron, MAT_IRON);
   }
   for (let dy = 0; dy <= 12; dy += 2) {
     const r = Math.max(1, 10 - Math.floor(dy * 0.75));
-    g.box(kilX - r, PLATE + 94 + dy, kilZ - r, kilX + r, PLATE + 95 + dy, kilZ + r, dy % 4 === 0 ? brightCopper : verdigrisCopper);
+    g.box(KILN_X - r, KILN_TOP + 12 + dy, KILN_Z - r, KILN_X + r, KILN_TOP + 13 + dy, KILN_Z + r, dy % 4 === 0 ? PAL.brightCopper : pal.verdigris, MAT_BRASS);
   }
-  g.box(kilX, PLATE + 106, kilZ, kilX, PLATE + 112, kilZ, brightCopper);
+  g.box(KILN_X, KILN_TOP + 24, KILN_Z, KILN_X, KILN_TOP + 29, KILN_Z, PAL.brightCopper, MAT_BRASS);
 
-  // 6. Tiered Louvered Ventilation Eaves (`阶梯通风百叶檐`) & Cantilevered Side Herb-Drying Racks (`侧墙悬挑晾草木架`)
-  // Louvered ventilation eaves along Front & Rear at FLOOR2 and PLATE
-  for (const [eaveY, proj] of [
-    [FLOOR2 + 2, 7],
-    [PLATE + 1, 8],
-  ]) {
+  // 6. Tiered Louvered Ventilation Eaves & Cantilevered Side Herb-Drying Racks
+  for (const [eaveY, proj] of [[FLOOR2 + 2, 7], [PLATE + 1, 8]]) {
     for (let s = 2; s <= proj; s += 2) {
       const yc = eaveY - Math.floor(s * 0.45);
-      // Front louvers
-      g.box(A + 2, yc, D_WALL + s, B - 2, yc + 1, D_WALL + s + 1, s % 4 === 0 ? darkTimber : oakTimber);
-      // Rear louvers (stopping west of kiln shaft)
-      g.box(A + 2, yc, C - s - 1, kilX - 15, yc + 1, C - s, s % 4 === 0 ? darkTimber : oakTimber);
+      g.box(A + 2, yc, D_WALL + s, B - 2, yc + 1, D_WALL + s + 1, s % 4 === 0 ? PAL.darkTimber : PAL.oakTimber, MAT_TIMBER);
+      g.box(A + 2, yc, C - s - 1, KILN_X - 15, yc + 1, C - s, s % 4 === 0 ? PAL.darkTimber : PAL.oakTimber, MAT_TIMBER);
     }
     for (const px of frontPiers) {
-      stampBracket(g, px, eaveY - 8, D_WALL + 1, px, eaveY - 2, D_WALL + proj - 1, darkTimber);
+      stampBracket(g, px, eaveY - 8, D_WALL + 1, px, eaveY - 2, D_WALL + proj - 1, PAL.darkTimber, MAT_TIMBER);
     }
     for (const px of [A + 4, A + 40, A + 78, A + 108]) {
-      stampBracket(g, px, eaveY - 8, C - 1, px, eaveY - 2, C - proj + 1, darkTimber);
+      stampBracket(g, px, eaveY - 8, C - 1, px, eaveY - 2, C - proj + 1, PAL.darkTimber, MAT_TIMBER);
     }
   }
 
-  // Cantilevered Side Herb-Drying Racks (`侧墙悬挑晾草木架`) with hanging dried herb bundles on Left & Right
-  for (const [sx, sDir] of [
-    [A, -1],
-    [B, 1],
-  ]) {
+  for (const [sx, sDir] of [[A, -1], [B, 1]]) {
     for (const rackY of [FLOOR2 - 2, PLATE - 2]) {
       const rxOut = sx + sDir * 9;
-      // Timber brackets & horizontal drying rails
       for (const rz of sidePiers) {
-        stampBracket(g, sx + sDir, rackY - 10, rz, rxOut, rackY - 1, rz, darkTimber);
+        stampBracket(g, sx + sDir, rackY - 10, rz, rxOut, rackY - 1, rz, PAL.darkTimber, MAT_TIMBER);
       }
-      g.box(Math.min(sx + sDir * 2, rxOut), rackY, C + 6, Math.max(sx + sDir * 2, rxOut), rackY + 1, D_WALL - 6, oakTimber);
-      // Sloped rain-cover eave over the drying rack
+      g.box(Math.min(sx + sDir * 2, rxOut), rackY, C + 6, Math.max(sx + sDir * 2, rxOut), rackY + 1, D_WALL - 6, PAL.oakTimber, MAT_TIMBER);
       for (let s = 2; s <= 10; s += 2) {
         const ex = sx + sDir * s;
         const ey = rackY + 8 - Math.floor(s * 0.5);
-        g.box(ex, ey, C + 4, ex + sDir, ey + 1, D_WALL - 4, slateTile);
+        g.box(ex, ey, C + 4, ex + sDir, ey + 1, D_WALL - 4, pal.slateRoof, MAT_TILE);
       }
-      // Hanging dried herb bundles suspended beneath the drying rail
+      // Hanging dried herb bundles (`MAT_FOLIAGE` + `MAT_THATCH`!)
       for (let hz = C + 16; hz <= D_WALL - 16; hz += 14) {
         const hx = sx + sDir * 6;
-        g.box(hx - 1, rackY - 7, hz - 2, hx + 1, rackY - 1, hz + 2, (hz / 14) % 2 === 0 ? driedHerbGreen : driedHerbGold);
+        const isGreen = (hz / 14) % 2 === 0;
+        g.box(hx - 1, rackY - 7, hz - 2, hx + 1, rackY - 1, hz + 2, isGreen ? pal.herbGreen : pal.herbGold, isGreen ? MAT_FOLIAGE : MAT_THATCH);
       }
     }
   }
 
-  // 7. Deeply Recessed Timber-Lattice Windows (20 real transparent glassPanes across all 4 faces)
-  // Front Story 1 (2 flanking porch) + Front Story 2 (3) = 5 panes
+  // Organic Emerald Bough climbing botanical ivy along front/rear stone corners (`MAT_FOLIAGE`)
+  if (!isLod1) {
+    stampBotanicalVine(g, A + 8, GRADE + 1, FLOOR2 - 6, D_WALL + 2, 'z', 1, 1);
+    stampBotanicalVine(g, B - 8, GRADE + 1, FLOOR2 - 6, D_WALL + 2, 'z', 1, 7);
+    stampBotanicalVine(g, A + 10, GRADE + 1, FLOOR2 - 8, C - 2, 'z', -1, 13);
+  }
+
+  // 7. 20 Deeply Recessed Timber-Lattice Windows across all 4 faces (`0` occluded glass!)
+  // Front S1 (2) + S2 (3) = 5
   for (const ux of [A + 23, B - 23]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: D_WALL,
-      inwardSign: -1,
-      centerU: ux,
-      y0: GRADE + 16,
-      halfU: 8,
-      height: 24,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'front', plane: D_WALL, centerU: ux, y0: GRADE + 16, halfU: 8, height: 24, flower: true });
   }
   for (const ux of [A + 23, MID, B - 23]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: D_WALL,
-      inwardSign: -1,
-      centerU: ux,
-      y0: FLOOR2 + 12,
-      halfU: 8,
-      height: 22,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'front', plane: D_WALL, centerU: ux, y0: FLOOR2 + 12, halfU: 8, height: 22, flower: true });
   }
-
-  // Rear Story 1 (2 west of kiln) + Rear Story 2 (3) = 5 panes
+  // Rear S1 (2) + S2 (3) = 5
   for (const ux of [A + 22, A + 93]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: C,
-      inwardSign: 1,
-      centerU: ux,
-      y0: GRADE + 16,
-      halfU: 8,
-      height: 24,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'rear', plane: C, centerU: ux, y0: GRADE + 16, halfU: 8, height: 24 });
   }
   for (const ux of [A + 22, A + 60, A + 93]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'z',
-      wallOuter: C,
-      inwardSign: 1,
-      centerU: ux,
-      y0: FLOOR2 + 12,
-      halfU: 8,
-      height: 22,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'rear', plane: C, centerU: ux, y0: FLOOR2 + 12, halfU: 8, height: 22 });
   }
-
-  // Left & Right Story 1 (2 each) + Story 2 (3 each) = 10 panes -> Grand total = 20 glassPanes (>= 18)
+  // Left & Right S1 (2 each) + S2 (3 each) = 10 -> Total = 20 glassPanes
   for (const uz of [C + 26, D_WALL - 26]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'x',
-      wallOuter: A,
-      inwardSign: 1,
-      centerU: uz,
-      y0: GRADE + 16,
-      halfU: 8,
-      height: 24,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'x',
-      wallOuter: B,
-      inwardSign: -1,
-      centerU: uz,
-      y0: GRADE + 16,
-      halfU: 8,
-      height: 24,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'left', plane: A, centerU: uz, y0: GRADE + 16, halfU: 8, height: 24 });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'right', plane: B, centerU: uz, y0: GRADE + 16, halfU: 8, height: 24 });
   }
   for (const uz of [C + 24, MIDZ, D_WALL - 24]) {
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'x',
-      wallOuter: A,
-      inwardSign: 1,
-      centerU: uz,
-      y0: FLOOR2 + 12,
-      halfU: 8,
-      height: 22,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
-    cutTimberLatticeWindow(g, glassSpecs, {
-      axis: 'x',
-      wallOuter: B,
-      inwardSign: -1,
-      centerU: uz,
-      y0: FLOOR2 + 12,
-      halfU: 8,
-      height: 22,
-      frameFn: darkTimber,
-      latticeFn: oakTimber,
-      sillFn: trimStone,
-    });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'left', plane: A, centerU: uz, y0: FLOOR2 + 12, halfU: 8, height: 22 });
+    cutTimberLatticeWindow(g, rawPanes, { face: 'right', plane: B, centerU: uz, y0: FLOOR2 + 12, halfU: 8, height: 22 });
   }
 
-  // 8. Authentic 2-Story Walkable Interior (Brick-Arched Kiln Hearth, Herb Sorting Tables, Drying Racks, Staircase)
-  // Interior timber nave posts supporting Story 2 loft
+  // 8. Authentic 2-Story Walkable Interior (Kiln Hearth, Sorting Tables, Drying Racks, Ledger Desk, Cot, Staircase)
   for (const px of [A + 34, MID, B - 34]) {
     for (const pz of [C + 32, D_WALL - 32]) {
-      g.box(px - 2, GRADE + 1, pz - 2, px + 2, PLATE - 1, pz + 2, darkTimber);
-      g.box(px - 3, GRADE + 1, pz - 3, px + 3, GRADE + 4, pz + 3, trimStone);
+      g.box(px - 2, GRADE + 1, pz - 2, px + 2, PLATE - 1, pz + 2, pal.darkTimber, MAT_TIMBER);
+      g.box(px - 3, GRADE + 1, pz - 3, px + 3, GRADE + 4, pz + 3, PAL.trimStone, MAT_ASHLAR);
     }
   }
-
-  // Story 1 Brick-Arched Kiln Firebox Hood projecting into interior (EMPTY inside, zero fire/smoke!)
-  g.box(kilX - 14, GRADE + 1, C + 5, kilX + 14, GRADE + 30, C + 16, redBrick);
-  g.box(kilX - 15, GRADE + 28, C + 4, kilX + 15, GRADE + 31, C + 17, trimStone);
-
-  // Story 1 Herb Sorting Tables (`药草分拣台`)
+  g.box(KILN_X - 14, GRADE + 1, C + 5, KILN_X + 14, GRADE + 30, C + 16, pal.brickXY, MAT_TILE);
+  g.box(KILN_X - 15, GRADE + 28, C + 4, KILN_X + 15, GRADE + 31, C + 17, PAL.trimStone, MAT_ASHLAR);
   for (const tx of [A + 48, MID - 8]) {
-    g.box(tx - 12, GRADE + 1, MIDZ - 8, tx + 12, GRADE + 9, MIDZ + 8, oakTimber);
-    g.box(tx - 9, GRADE + 10, MIDZ - 5, tx + 9, GRADE + 13, MIDZ + 5, driedHerbGreen);
+    g.box(tx - 12, GRADE + 1, MIDZ - 8, tx + 12, GRADE + 9, MIDZ + 8, pal.oakTimber, MAT_TIMBER);
+    g.box(tx - 9, GRADE + 10, MIDZ - 5, tx + 9, GRADE + 13, MIDZ + 5, pal.herbGreen, MAT_FOLIAGE);
   }
-
-  // Story 2 Herb-Bundle Display & Drying Racks (`药包陈列架`)
   for (const rx of [A + 48, MID, B - 48]) {
-    g.box(rx - 10, FLOOR2 + 1, MIDZ - 14, rx + 10, FLOOR2 + 24, MIDZ - 10, oakTimber);
-    g.box(rx - 8, FLOOR2 + 8, MIDZ - 13, rx + 8, FLOOR2 + 12, MIDZ - 11, driedHerbGold);
-    g.box(rx - 8, FLOOR2 + 17, MIDZ - 13, rx + 8, FLOOR2 + 21, MIDZ - 11, driedHerbGreen);
+    g.box(rx - 10, FLOOR2 + 1, MIDZ - 14, rx + 10, FLOOR2 + 24, MIDZ - 10, pal.oakTimber, MAT_TIMBER);
+    g.box(rx - 8, FLOOR2 + 8, MIDZ - 13, rx + 8, FLOOR2 + 12, MIDZ - 11, pal.herbGold, MAT_THATCH);
+    g.box(rx - 8, FLOOR2 + 17, MIDZ - 13, rx + 8, FLOOR2 + 21, MIDZ - 11, pal.herbGreen, MAT_FOLIAGE);
   }
+  // 2F Ledger desk & night-watch herbalist cot
+  g.box(MID - 8, FLOOR2 + 1, 50, MID + 8, FLOOR2 + 10, 60, pal.darkTimber, MAT_TIMBER);
+  g.box(MID - 9, FLOOR2 + 11, 49, MID + 9, FLOOR2 + 12, 61, pal.oakTimber, MAT_TIMBER);
+  g.box(50, FLOOR2 + 1, 106, 68, FLOOR2 + 6, 122, pal.darkTimber, MAT_TIMBER);
+  g.box(52, FLOOR2 + 7, 108, 66, FLOOR2 + 9, 120, pal.herbGold, MAT_THATCH);
+  g.box(56, FLOOR2 + 9, 108, 66, FLOOR2 + 10, 120, PAL.bannerGreen, MAT_FABRIC);
 
-  // Interior Timber Staircase: Story 1 -> Story 2 along West wall with stairwell cutout
+  // Solid continuous interior oak staircase along West wall
   g.clearBox(A + 7, FLOOR2 - 1, C + 24, A + 20, FLOOR2 + 2, D_WALL - 24);
-  for (let s = 0; s < 50; s += 2) {
+  for (let s = 0; s < 52; s += 2) {
     const sy = GRADE + 1 + s;
     const sz = C + 26 + s;
-    g.box(A + 7, sy, sz, A + 18, sy + 1, sz + 2, oakTimber);
+    g.box(A + 7, GRADE + 1, sz, A + 18, sy, sz + 1, pal.darkTimber, MAT_TIMBER);
+    g.box(A + 7, sy + 1, sz, A + 18, sy + 1, sz + 1, pal.oakTimber, MAT_TIMBER);
   }
-  g.box(A + 18, FLOOR2 + 1, C + 24, A + 20, FLOOR2 + 10, D_WALL - 24, darkTimber);
+  g.box(A + 18, FLOOR2 + 1, C + 24, A + 20, FLOOR2 + 10, D_WALL - 24, pal.darkTimber, MAT_TIMBER);
 
-  // 9. Pitched Frontier Slate Roof (`lockRoof`) + Ridge Ventilation Louver Cupola
-  lockRoof(g, {
-    x0: A,
-    x1: B,
-    z0: C,
-    z1: D_WALL,
-    plate: PLATE,
-    rise: 36,
-    hip: false,
-    kick: 0,
-    sag: 0,
-    cover: slateTile,
-    wall: upperPlaster,
-    over: 4,
-  });
-  // Ridge ventilation louver cupola (`屋脊通风气楼`)
-  g.box(A + 28, PLATE + 34, MIDZ - 8, B - 38, PLATE + 46, MIDZ + 8, darkTimber);
-  g.clearBox(A + 32, PLATE + 36, MIDZ - 9, B - 42, PLATE + 43, MIDZ + 9);
-  for (let lx = A + 36; lx <= B - 46; lx += 8) {
-    g.box(lx, PLATE + 36, MIDZ - 7, lx + 1, PLATE + 43, MIDZ + 7, oakTimber);
-  }
-  g.box(A + 25, PLATE + 46, MIDZ - 10, B - 35, PLATE + 49, MIDZ + 10, verdigrisCopper);
-
-  // 10. FINAL MANDATORY CLEAR: True Continuous Hollow Flue & Empty Arched Firebox (zero fire/smoke!)
-  // Clear vertical flue from hearth floor (GRADE+1) straight up to under the copper rain cowl (PLATE+93)
-  g.clearBox(kilX - 4, GRADE + 1, kilZ - 4, kilX + 4, PLATE + 93, kilZ + 4);
-  // Clear empty arched kiln firebox opening into Story 1 interior (z = kilZ-4 .. C+17)
-  for (let fx = kilX - 8; fx <= kilX + 8; fx += 1) {
-    const dx = (fx - kilX) / 8;
-    const archTop = GRADE + 18 + Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * 6);
-    g.clearBox(fx, GRADE + 1, kilZ - 4, fx, archTop, C + 17);
-  }
-
-  // 11. Warm Frontier Door Lanterns (`emissive_lamp`) + 6 Herb Guild Banners (`clothParts`)
-  stampDoorLantern(g, MID - 22, FLOOR2 - 8, D_WALL + 17, forgedIron, brightCopper);
-  stampDoorLantern(g, MID + 22, FLOOR2 - 8, D_WALL + 17, forgedIron, brightCopper);
-  stampDoorLantern(g, rearDoorX - 10, GRADE + 34, C - 5, forgedIron, brightCopper);
-  stampDoorLantern(g, rearDoorX + 10, GRADE + 34, C - 5, forgedIron, brightCopper);
-  stampDoorLantern(g, A - 8, FLOOR2 - 2, MIDZ, forgedIron, brightCopper);
-  stampDoorLantern(g, B + 8, FLOOR2 - 2, MIDZ, forgedIron, brightCopper);
-
-  const bannerAnchors = [
-    { x: A + 42, y: PLATE - 6, z: D_WALL + 7, axis: 'z', tint: 0x3b6e47, w: 0.95, h: 2.5, phase: 0.2 },
-    { x: B - 42, y: PLATE - 6, z: D_WALL + 7, axis: 'z', tint: 0x3b6e47, w: 0.95, h: 2.5, phase: 0.9 },
-    { x: MID - 26, y: PLATE - 6, z: D_WALL + 7, axis: 'z', tint: 0xb88635, w: 0.9, h: 2.4, phase: 1.6 },
-    { x: MID + 26, y: PLATE - 6, z: D_WALL + 7, axis: 'z', tint: 0xb88635, w: 0.9, h: 2.4, phase: 2.3 },
-    { x: A - 8, y: PLATE - 6, z: MIDZ - 22, axis: 'x', tint: 0x7c362c, w: 0.9, h: 2.3, phase: 3.1 },
-    { x: B + 8, y: PLATE - 6, z: MIDZ - 22, axis: 'x', tint: 0x7c362c, w: 0.9, h: 2.3, phase: 3.9 },
-  ];
-  for (const b of bannerAnchors) {
-    if (b.axis === 'z') {
-      g.box(b.x - 6, b.y, b.z - 2, b.x + 6, b.y + 1, b.z + 1, forgedIron);
-    } else {
-      g.box(b.x - 2, b.y, b.z - 6, b.x + 1, b.y + 1, b.z + 6, forgedIron);
+  // 9. Native Semantic Pitched Frontier Slate Roof (`MAT_TILE` + `MAT_PLASTER`) & Ridge Cupola
+  const roofRise = 38;
+  const halfZ = (D_WALL - C) * 0.5 + 5;
+  for (let z = C - 5; z <= D_WALL + 5; z += 1) {
+    const dz = Math.abs(z - MIDZ);
+    const ry = PLATE + 1 + Math.round((1 - dz / halfZ) * roofRise);
+    g.box(A - 4, ry - 2, z, B + 4, ry, z, pal.slateRoof, MAT_TILE);
+    // West & East plastered gable pediments + timber verge bargeboards
+    if (z >= C && z <= D_WALL && ry > PLATE + 1) {
+      g.box(A, PLATE + 1, z, A + 4, ry - 2, z, pal.plasterZY, MAT_PLASTER);
+      g.box(B - 4, PLATE + 1, z, B, ry - 2, z, pal.plasterZY, MAT_PLASTER);
     }
+    g.box(A - 4, ry - 2, z, A - 3, ry, z, PAL.darkTimber, MAT_TIMBER);
+    g.box(B + 3, ry - 2, z, B + 4, ry, z, PAL.darkTimber, MAT_TIMBER);
+  }
+  const ridgeY = PLATE + roofRise + 1;
+  g.box(A - 4, ridgeY, MIDZ - 2, B + 4, ridgeY + 2, MIDZ + 2, PAL.slateDark, MAT_TILE);
+
+  // Ridge ventilation louver cupola (`屋脊通风气楼`) crowned with verdigris copper
+  g.box(A + 28, ridgeY - 3, MIDZ - 8, B - 38, ridgeY + 9, MIDZ + 8, pal.darkTimber, MAT_TIMBER);
+  g.clearBox(A + 32, ridgeY - 1, MIDZ - 9, B - 42, ridgeY + 6, MIDZ + 9);
+  for (let lx = A + 36; lx <= B - 46; lx += 8) {
+    g.box(lx, ridgeY - 1, MIDZ - 7, lx + 1, ridgeY + 6, MIDZ + 7, pal.oakTimber, MAT_TIMBER);
+  }
+  g.box(A + 25, ridgeY + 9, MIDZ - 10, B - 35, ridgeY + 12, MIDZ + 10, pal.verdigris, MAT_BRASS);
+  g.box(A + 27, ridgeY + 13, MIDZ - 5, B - 37, ridgeY + 14, MIDZ + 5, PAL.brightCopper, MAT_BRASS);
+
+  // 10. FINAL MANDATORY CLEAR: Continuous Hollow Flue & Arched Kiln Firebox (warm embers at bed)
+  g.clearBox(KILN_X - 4, GRADE + 1, KILN_Z - 4, KILN_X + 4, KILN_TOP + 11, KILN_Z + 4);
+  for (let fx = KILN_X - 8; fx <= KILN_X + 8; fx += 1) {
+    const dx = (fx - KILN_X) / 8;
+    const archTop = GRADE + 18 + Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * 6);
+    g.clearBox(fx, GRADE + 1, KILN_Z - 4, fx, archTop, C + 17);
+  }
+  g.box(KILN_X - 4, GRADE + 1, KILN_Z - 2, KILN_X + 4, GRADE + 2, KILN_Z + 4, PAL.forgedIron, MAT_IRON);
+  g.box(KILN_X - 3, GRADE + 3, KILN_Z - 1, KILN_X + 3, GRADE + 4, KILN_Z + 3, PAL.emberGlow, MAT_LAMP);
+
+  // 11. Warm Frontier Door Lanterns & 6 Brass-Collared Emerald Bough Guild Banners (`kind: 'bunting'`)
+  stampDoorLantern(g, MID - 22, FLOOR2 - 8, D_WALL + 17);
+  stampDoorLantern(g, MID + 22, FLOOR2 - 8, D_WALL + 17);
+  stampDoorLantern(g, rearDoorX - 10, GRADE + 34, C - 5);
+  stampDoorLantern(g, rearDoorX + 10, GRADE + 34, C - 5);
+  stampDoorLantern(g, A - 8, FLOOR2 - 2, MIDZ);
+  stampDoorLantern(g, B + 8, FLOOR2 - 2, MIDZ);
+
+  // 6 banners strictly on solid window-free piers (`d = +5` outside `steppedPier`, below eaves louvers!)
+  const bannerSpecs = [
+    { x: A + 4, rodY: PLATE - 12, barZ: D_WALL + 5, wallZ: D_WALL, wVox: 8, hVox: 22, tint: PAL.bannerGreen, phase: 0.2 },
+    { x: A + 42, rodY: PLATE - 12, barZ: D_WALL + 5, wallZ: D_WALL, wVox: 8, hVox: 22, tint: PAL.bannerGold, phase: 1.0 },
+    { x: B - 42, rodY: PLATE - 12, barZ: D_WALL + 5, wallZ: D_WALL, wVox: 8, hVox: 22, tint: PAL.bannerGold, phase: 1.8 },
+    { x: B - 4, rodY: PLATE - 12, barZ: D_WALL + 5, wallZ: D_WALL, wVox: 8, hVox: 22, tint: PAL.bannerGreen, phase: 2.6 },
+    { x: MID - 24, rodY: FLOOR2 - 9, barZ: D_WALL + 21, wallZ: D_WALL + 18, wVox: 8, hVox: 20, tint: PAL.bannerRust, phase: 3.4 },
+    { x: MID + 24, rodY: FLOOR2 - 9, barZ: D_WALL + 21, wallZ: D_WALL + 18, wVox: 8, hVox: 20, tint: PAL.bannerRust, phase: 4.2 },
+  ];
+  for (const bs of bannerSpecs) {
+    stampHerbBannerBar(g, bs);
   }
 
-  // 12. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
-  const mapper = makeMapper(g, 0);
+  // Exact post-sculpt occupied center for 0.0000m glass & cloth parity
+  const occ = measureOccupiedBounds(g);
+  const toLocal = (gx, gy, gz) => Object.freeze([
+    r4((gx - occ.cx) * VS),
+    r4((gy - occ.minY) * VS),
+    r4((gz - occ.cz) * VS),
+  ]);
 
   const glassPanes = Object.freeze(
-    glassSpecs.map((s) =>
+    rawPanes.map((p) =>
       Object.freeze({
-        position: Object.freeze([mapper.toX(s.cellX), mapper.toY(s.cellY), mapper.toZ(s.cellZ)]),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
-        ...(s.axis === 'x' ? { rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) } : {}),
-        tint: s.tint,
-      })
-    )
+        position: toLocal(p.gx, p.gy, p.gz),
+        size: Object.freeze([r4(p.size[0]), r4(p.size[1])]),
+        rotation: Object.freeze([0, Number(p.rotY.toFixed(6)), 0]),
+        tint: p.tint,
+      }),
+    ),
   );
 
   const clothParts = Object.freeze(
-    bannerAnchors.map((b) =>
+    bannerSpecs.map((bs) =>
       Object.freeze({
-        position: Object.freeze([
-          mapper.toX(b.axis === 'x' ? b.x + (b.x < MID ? -0.5 : 0.5) : b.x),
-          mapper.toY(b.y) - b.h * 0.5,
-          mapper.toZ(b.axis === 'z' ? b.z + (b.z > MIDZ ? 0.5 : -0.5) : b.z),
-        ]),
-        size: Object.freeze([b.w, b.h]),
-        ...(b.axis === 'x' ? { rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) } : {}),
-        tint: b.tint,
+        kind: 'bunting',
+        position: toLocal(bs.x + 0.5, bs.rodY - bs.hVox * 0.5, bs.barZ + 0.5),
+        size: Object.freeze([r4(bs.wVox * VS), r4(bs.hVox * VS)]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: bs.tint,
         pin: 'top',
-        amplitude: 0.11,
-        phase: b.phase,
-      })
-    )
+        amplitude: 0.075,
+        phase: bs.phase,
+      }),
+    ),
   );
 
-  const resolvedInteriorMeta = buildInteriorMeta(mapper);
-
-  const hw = +(mapper.sizeW * 0.5).toFixed(4);
-  const hd = +(mapper.sizeD * 0.5).toFixed(4);
-  const foundationMeta = Object.freeze({
-    plinthDepthM: +(-mapper.minYM).toFixed(4),
-    slopeAnchors: Object.freeze([
-      Object.freeze({ x: -hw, y: mapper.minYM, z: -hd }),
-      Object.freeze({ x: hw, y: mapper.minYM, z: -hd }),
-      Object.freeze({ x: -hw, y: mapper.minYM, z: hd }),
-      Object.freeze({ x: hw, y: mapper.minYM, z: hd }),
-    ]),
-  });
-
-  const shellSpec = Object.freeze({
-    mode: 'procedural',
-    culture: 'frontier',
-    wealthTier: 3,
-    rooms: resolvedInteriorMeta.rooms,
-  });
-
-  const yShift = 0;
-  const h = finish(id, g, ctx, {
+  const effectiveCtx = { ...ctx, lodLevel };
+  const handle = finish(idArg || entryId, g, effectiveCtx, {
+    spec,
+    moduleMeta,
+    frontageSpec,
     interiorMode: 'procedural',
-    interiorMeta: resolvedInteriorMeta,
+    interiorMeta,
     facadePlan,
-    shellSpec,
-    foundationMeta,
     glassPanes,
     clothParts,
+    kineticParts,
+    groundOffsetY: 0,
   });
 
-  for (const buf of h.object3D.buffers) {
-    const pos = buf.positions;
-    for (let i = 1; i < pos.length; i += 3) {
-      pos[i] += yShift;
-    }
+  handle.entryId = entryId;
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.moduleMeta = moduleMeta;
+  handle.frontageSpec = frontageSpec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.kineticParts = kineticParts;
+  handle.roomKit = roomKit;
+  if (handle.object3D && typeof handle.object3D === 'object') {
+    handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
   }
-  const shiftedBounds = {
-    min: {
-      x: h.bounds.min.x,
-      y: +(h.bounds.min.y + yShift).toFixed(5),
-      z: h.bounds.min.z,
-    },
-    max: {
-      x: h.bounds.max.x,
-      y: +(h.bounds.max.y + yShift).toFixed(5),
-      z: h.bounds.max.z,
-    },
-  };
-  h.bounds = shiftedBounds;
-  h.object3D.bounds = shiftedBounds;
-
-  return h;
+  return handle;
 }
 
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.8125},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.9125},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.8125},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.2009,"y":0,"z":-0.0094},"yaw":3.1416},"contactLocal":{"position":{"x":-1.2009,"y":0,"z":-0.7594},"yaw":3.1416},"exitLocal":{"position":{"x":-1.2009,"y":0,"z":-0.0094},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.2009,"y":0,"z":-0.2113},"yaw":3.1416},"contactLocal":{"position":{"x":1.2009,"y":0,"z":-0.9112},"yaw":3.1416},"exitLocal":{"position":{"x":1.2009,"y":0,"z":-0.2113},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.9125]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.2009,0,-0.7594],"domain":"smithing"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.2009,0,-0.9112],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.2376,14.9875,10.925],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.434,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.0862,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.434,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.0862,"z":0,"hx":2.2601,"hz":3.8475,"floorY":0,"ceiling":3.1},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.3001,"z":0,"hx":2.0462,"hz":3.8475,"floorY":0,"ceiling":3.1},{"roomId":"f1_pattern_loft","floorId":1,"kind":"storage","x":-2.0862,"z":0,"hx":2.2601,"hz":3.8475,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_smith_quarters","floorId":1,"kind":"bedroom","x":2.3001,"z":0,"hx":2.0462,"hz":3.8475,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-0.9561,0,0],[1.277,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_pattern_loft","to":"f1_smith_quarters","points":[[-0.9561,3.25,0],[1.277,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_forge_hall","to":"f1_pattern_loft"}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.0862,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.3001,0,0]},{"id":"target_f1_pattern_loft","kind":"room","at":[-2.0862,3.25,0]},{"id":"target_f1_smith_quarters","kind":"room","at":[2.3001,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.434,"z":0,"hx":1.9124,"hz":3.8475,"floorY":0,"ceiling":3.1},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":1.9524,"z":0,"hx":2.3939,"hz":3.8475,"floorY":0,"ceiling":3.1},{"roomId":"f1_pattern_loft","floorId":1,"kind":"storage","x":-2.434,"z":0,"hx":1.9124,"hz":3.8475,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_smith_quarters","floorId":1,"kind":"bedroom","x":1.9524,"z":0,"hx":2.3939,"hz":3.8475,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.4778,0,0],[0.7555,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_pattern_loft","to":"f1_smith_quarters","points":[[-1.4778,3.25,0],[0.7555,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_forge_hall","to":"f1_pattern_loft"}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.434,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[1.9524,0,0]},{"id":"target_f1_pattern_loft","kind":"room","at":[-2.434,3.25,0]},{"id":"target_f1_smith_quarters","kind":"room","at":[1.9524,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+  const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _buildRoomKitBase(resolvedId, ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
@@ -762,9 +1063,7 @@ export function build(...args) {
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
           const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
@@ -778,57 +1077,34 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
-        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
-        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
-        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
-        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        const pin = cp.pin ?? cp.pinnedEdge;
-        if (pin === 'top' || pin === 'left') out.pin = pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
     handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
+    handle.furnishingMeta = furnishingMeta;
+    handle.kineticParts = kineticParts;
+    handle.frontageSpec = frontageSpec;
+    handle.moduleMeta = moduleMeta;
+    handle.spec = spec;
   }
   return handle;
 }
 export const buildVisual = build;
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  build,
+  buildVisual,
+});
