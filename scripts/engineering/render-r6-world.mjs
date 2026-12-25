@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * Capture live Godot meshes, then replay them with the existing Round 4 CPU
- * rasterizer. No display, GPU framebuffer, scene substitute or art preset.
+ * Capture live Godot meshes, then replay them with the V5-04 Offline CPU PBR
+ * Material & Lighting Diagnostic Replay engine across beauty + diagnostic AOVs.
+ * No display, GPU framebuffer, scene substitute or art preset.
+ *
  * node scripts/engineering/render-r6-world.mjs [--shots city_fill,road_5cm,post_road,macro_near,macro_far]
- * Add --replay to reuse the exported snapshots without starting Godot.
+ *   [--replay | --verify-only] [--aovs beauty,albedo,normal,roughness,kit_id,owner_id,depth]
+ *   [--scale 1] [--width 1920 --height 1080]
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -16,7 +19,13 @@ import { parseArgs } from 'node:util';
 import { Vector3 } from 'three';
 import { readRound4Snapshots, getRound4Camera } from './lib/round4-replay-data.mjs';
 import { matrixFromGodot12 } from './lib/round4-triangles.mjs';
-import { captureHeadless } from './render-r6-capture.mjs';
+import { captureHeadless, validateWorldDumpIntegrity } from './render-r6-capture.mjs';
+import {
+  HONEST_LIMITATIONS,
+  V5_RENDER_BACKEND,
+  WATERMARK_LINES,
+  parseAovList,
+} from './lib/v5-preview/provenance.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const shots = ['city_fill', 'road_5cm', 'post_road', 'macro_near', 'macro_far'];
@@ -24,21 +33,37 @@ const { values: args } = parseArgs({ options: {
   'snapshot-dir': { type: 'string', default: path.join(root, 'scratch/r6-world') },
   'out-dir': { type: 'string', default: path.join(root, 'artifacts/round6/phase2_proof/world') },
   shots: { type: 'string', default: shots.join(',') },
+  aovs: { type: 'string', default: 'all' },
+  pass: { type: 'string' },
+  scale: { type: 'string', default: '1' },
+  width: { type: 'string', default: '1920' },
+  height: { type: 'string', default: '1080' },
   replay: { type: 'boolean' },
   'verify-only': { type: 'boolean' },
   help: { type: 'boolean' },
 } });
 if (args.help) {
-  console.log('render-r6-world.mjs [--replay | --verify-only] [--shots ' + shots.join(',') + '] [--snapshot-dir DIR] [--out-dir DIR]');
+  console.log(
+    'render-r6-world.mjs [--replay | --verify-only] [--shots ' + shots.join(',') + ']'
+    + ' [--aovs beauty,albedo,normal,roughness,kit_id,owner_id,depth | --pass PASS]'
+    + ' [--scale 1] [--width 1920 --height 1080] [--snapshot-dir DIR] [--out-dir DIR]',
+  );
   process.exit(0);
 }
-const ids = args.shots.split(',');
-assert(ids.every(id => shots.includes(id)) && new Set(ids).size === ids.length, 'Invalid or duplicate shot');
+const ids = args.shots.split(',').filter(Boolean);
+assert(ids.length > 0 && ids.every((id) => shots.includes(id)) && new Set(ids).size === ids.length, 'Invalid or duplicate shot');
+const requestedAovs = parseAovList(args.pass ?? args.aovs);
+const width = Number(args.width);
+const height = Number(args.height);
+const scale = Number(args.scale);
+assert(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0, 'Invalid output dimensions');
+assert(Number.isFinite(scale) && scale >= 1 && scale <= 3, 'Invalid scale (expected 1..3)');
+
 const snapshots = path.resolve(args['snapshot-dir']);
 const output = path.resolve(args['out-dir']);
-const sha256 = data => createHash('sha256').update(data).digest('hex');
-const hashFile = file => sha256(fs.readFileSync(file));
-const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+const hashFile = (file) => sha256(fs.readFileSync(file));
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 function run(command, argv) {
   const result = spawnSync(command, argv, { cwd: root, stdio: 'inherit' });
@@ -55,10 +80,10 @@ function floats(bytes, ref) {
 // asset ID alone could also belong to a pre-existing prop elsewhere in town.
 function verifyCity(dump, bytes, camera) {
   const { slots, placed, by_district } = dump.shot_stage;
-  const instances = dump.hydrated_assets.map(asset => [asset.asset_id, asset.mat4.slice(12, 15)]);
+  const instances = dump.hydrated_assets.map((asset) => [asset.asset_id, asset.mat4.slice(12, 15)]);
   for (const batch of dump.instanced_glb_batches) {
     const xf = floats(bytes, batch.xforms);
-    for (let i = 0; i < batch.count; i++) {
+    for (let i = 0; i < batch.count; i += 1) {
       instances.push([batch.asset_id, Array.from(xf.subarray(i * 12 + 9, i * 12 + 12))]);
     }
   }
@@ -117,7 +142,7 @@ function verifyRoad(dump, bytes) {
     }
     captured.push(mesh.node_path);
   }
-  const steps = coords => [...coords].sort((a, b) => a - b)
+  const steps = (coords) => [...coords].sort((a, b) => a - b)
     .filter((v, i, values) => i && Math.abs(v - values[i - 1] - 50) <= 1).length;
   const measured = { steps_x_50mm: steps(xs), steps_z_50mm: steps(zs), unique_y_mm: ys.size };
   assert(measured.steps_x_50mm && measured.steps_z_50mm && ys.size > 1,
@@ -156,7 +181,7 @@ function verifyMacro(dump, bytes) {
 function verify(id) {
   const [entry] = readRound4Snapshots(snapshots, [id]);
   const { snapshot, dump, binaryPath } = entry;
-  const camera = getRound4Camera(entry, 16 / 9);
+  const camera = getRound4Camera(entry, width / height);
   const bytes = fs.readFileSync(binaryPath);
   const provenance = dump.capture_provenance;
   assert.equal(provenance.geometry_digest, dump.geometry_digest);
@@ -164,9 +189,13 @@ function verify(id) {
   assert.equal(provenance.stream_settle.settled, true, id + ' did not settle');
   assert.equal(provenance.focus_drift_m, 0, id + ' focus drift');
   assert(dump.shot_stage.ok && dump.shot_stage.shot === id, id + ' is missing R6 evidence');
+  if (dump.surface_channels_schema === 'seed_v5_surface_channels_v2') {
+    const integrity = validateWorldDumpIntegrity(dump, bytes);
+    assert.equal(integrity.ok, true, `${id} failed V5-03 dump integrity: ${JSON.stringify(integrity.errors)}`);
+  }
   const prototypes = new Set(readJson(path.join(root, 'data/worldgen/landforms/catalog.v1.json'))
-    .entries.filter(entry => entry.scaleSemantic === 'landform_prototype').map(entry => entry.assetId));
-  const forbidden = dump.exported_asset_ids.filter(asset => prototypes.has(asset));
+    .entries.filter((item) => item.scaleSemantic === 'landform_prototype').map((item) => item.assetId));
+  const forbidden = dump.exported_asset_ids.filter((asset) => prototypes.has(asset));
   assert.deepEqual(forbidden, [], 'Static macro prototype in the live export');
   const inspect = id === 'city_fill' ? verifyCity : ['road_5cm', 'post_road'].includes(id) ? verifyRoad : verifyMacro;
   return {
@@ -174,6 +203,7 @@ function verify(id) {
     camera: dump.camera, scene_digest: snapshot.provenance.scene_digest,
     geometry_digest: dump.geometry_digest, binary_sha256: sha256(bytes),
     snapshot_sha256: hashFile(entry.snapshotPath), world_dump_sha256: hashFile(entry.dumpPath),
+    surface_channels_schema: dump.surface_channels_schema ?? 'legacy_v1',
     stream: provenance.stream_settle, missing_assets: dump.missing_asset_details,
     unsupported_features: dump.unsupported_features, static_macro_prototypes: forbidden,
     evidence: inspect(dump, bytes, camera),
@@ -182,10 +212,10 @@ function verify(id) {
 
 if (!args.replay && !args['verify-only']) {
   await captureHeadless(['--script', 'res://tests/headless_export_r6_world.gd',
-    '--', '--out-dir', snapshots, '--shots', args.shots], ids.map(id => 'R6_CAPTURE_OK ' + id));
+    '--', '--out-dir', snapshots, '--shots', args.shots], ids.map((id) => 'R6_CAPTURE_OK ' + id));
 }
 const records = ids.map(verify);
-const macros = records.filter(row => row.id.startsWith('macro_'));
+const macros = records.filter((row) => row.id.startsWith('macro_'));
 if (macros.length === 2) {
   assert.equal(macros[0].evidence.instance.id, macros[1].evidence.instance.id);
   assert.deepEqual(macros[0].camera.look_at, macros[1].camera.look_at);
@@ -194,36 +224,76 @@ if (args['verify-only']) {
   for (const row of records) console.log(row.id, row.evidence);
   process.exit(0);
 }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r6-world-'));
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r6-world-v5-'));
 try {
   const input = path.join(tmp, 'triangles');
   const renders = path.join(tmp, 'renders');
-  const shared = ['--shots', args.shots, '--snapshot-dir', snapshots];
-  run(process.execPath, ['scripts/engineering/render-round4-cpu-input.mjs', ...shared, '--out-dir', input]);
-  run(process.env.SEED_PROOF_PYTHON || 'python3', ['scripts/engineering/render-round4-cpu.py',
-    '--input', input, '--out', renders, ...ids]);
-  run(process.execPath, ['scripts/engineering/render-round4-proof.mjs', ...shared, '--overlay', renders, '--out-dir', tmp]);
+  run(process.execPath, [
+    'scripts/engineering/render-round4-cpu-input.mjs',
+    '--shots', args.shots,
+    '--snapshot-dir', snapshots,
+    '--out-dir', input,
+    '--width', String(width),
+    '--height', String(height),
+  ]);
+  run(process.env.SEED_PROOF_PYTHON || 'python3', [
+    'scripts/engineering/render-round4-cpu.py',
+    '--input', input,
+    '--out', renders,
+    '--scale', String(scale),
+    '--aovs', requestedAovs.join(','),
+    ...ids,
+  ]);
+
   fs.mkdirSync(output, { recursive: true });
   for (const record of records) {
-    const image = record.id + '.png';
-    const replay = readJson(path.join(input, record.id + '.json'));
+    const replay = readJson(path.join(input, `${record.id}.json`));
+    const shotProv = readJson(path.join(renders, `${record.id}.provenance.json`));
     assert.equal(replay.geometryDigest, record.geometry_digest);
     assert(replay.geometry.written > 0);
-    fs.copyFileSync(path.join(tmp, image), path.join(output, image));
-    record.image = image;
-    record.png_sha256 = hashFile(path.join(output, image));
+    assert.equal(shotProv.render_backend, V5_RENDER_BACKEND);
+    assert.equal(shotProv.is_native_godot_gpu, false);
+
+    for (const aov of requestedAovs) {
+      const aovFile = `${record.id}.${aov}.png`;
+      fs.copyFileSync(path.join(renders, aovFile), path.join(output, aovFile));
+    }
+    if (requestedAovs.includes('beauty')) {
+      const compatFile = `${record.id}.png`;
+      fs.copyFileSync(path.join(renders, compatFile), path.join(output, compatFile));
+      record.image = compatFile;
+      record.png_sha256 = hashFile(path.join(output, compatFile));
+    }
+    fs.copyFileSync(path.join(renders, `${record.id}.provenance.json`), path.join(output, `${record.id}.provenance.json`));
+    record.provenance_file = `${record.id}.provenance.json`;
+    record.aovs = shotProv.aovs;
     record.triangles = replay.geometry.written;
+    record.v2_surface_triangles = replay.geometry.v2SurfaceTriangles ?? 0;
   }
+
   const manifest = {
-    schema: 'seed_r6_offline_world_proof_v1', renderer: 'Round 4 CPU replay of live Godot headless geometry',
-    native_godot_forward_plus: false, dimensions: [1920, 1080],
-    limitations: ['Approximate lighting, materials, shadows and atmosphere', 'No GPU shader execution or Decal pass',
-      'In-frustum placement checks do not determine occlusion'],
+    schema: 'seed_r6_offline_world_proof_v2',
+    render_backend: V5_RENDER_BACKEND,
+    proof_backend: V5_RENDER_BACKEND,
+    renderer: 'V5-04 Offline CPU PBR Material & Lighting Diagnostic Replay of live Godot headless geometry',
+    is_native_godot_gpu: false,
+    native_godot_forward_plus: false,
+    forward_plus_equivalent: false,
+    is_native_gpu_verified: false,
+    is_cpu_replay: true,
+    ssr_simulated: false,
+    gpu_frame_time_available: false,
+    watermark_lines: [...WATERMARK_LINES],
+    dimensions: [width, height],
+    supersample_scale: scale,
+    requested_aovs: requestedAovs,
+    limitations: [...HONEST_LIMITATIONS, 'In-frustum placement checks do not determine occlusion'],
     shots: records,
   };
   const filename = ids.length === shots.length ? 'manifest.json' : ids.join('-') + '.manifest.json';
   fs.writeFileSync(path.join(output, filename), JSON.stringify(manifest, null, 2) + '\n');
-  console.log('R6 world proof: ' + path.join(output, filename));
+  console.log('V5-04 R6 world replay: ' + path.join(output, filename));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
