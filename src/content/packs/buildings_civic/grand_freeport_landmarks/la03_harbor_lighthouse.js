@@ -48,8 +48,22 @@ const LANTERN_TOP_Y = 216;
 const TOWER_CX = 86;
 const TOWER_CZ = 88;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_IRON = 'iron';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_FOLIAGE = 'foliage';
+const MAT_GLASS = 'glass';
 const MAT_LAMP = 'emissive_lamp';
+
+function typedWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key) => raw(u0, v0, d0, u1, v1, d1, color, key ?? defaultMat);
+}
 
 const r3 = (v) => Number(v.toFixed(3));
 const r4 = (v) => Number(v.toFixed(4));
@@ -102,6 +116,11 @@ function makeSplitScaledGridProxy(gLow, gHigh, ySplit, s) {
     dimZ: DIM_Z,
     voxelSize: VS,
     box(x0, y0, z0, x1, y1, z1, col, mat) {
+      if (col === 0 || col == null) {
+        this.clearBox(x0, y0, z0, x1, y1, z1);
+        return;
+      }
+      const effMat = mat || MAT_ASHLAR;
       const a0 = Math.min(x0, x1), a1 = Math.max(x0, x1);
       const b0 = Math.min(y0, y1), b1 = Math.max(y0, y1);
       const c0 = Math.min(z0, z1), c1 = Math.max(z0, z1);
@@ -111,14 +130,14 @@ function makeSplitScaledGridProxy(gLow, gHigh, ySplit, s) {
       if (sy0 < ySplit) {
         const ly0 = Math.max(0, sy0);
         const ly1 = Math.min(ySplit - 1, sy1);
-        if (ly0 <= ly1) gLow.box(sx0, ly0, sz0, sx1, ly1, sz1, col, mat);
+        if (ly0 <= ly1) gLow.box(sx0, ly0, sz0, sx1, ly1, sz1, col, effMat);
       }
       if (sy1 >= ySplit) {
         const hy0 = Math.max(ySplit, sy0) - ySplit;
         const hy1 = Math.min(maxY, sy1) - ySplit;
         if (hy0 <= hy1) {
           const highCol = typeof col === 'function' ? (x, y, z) => col(x, y + ySplit, z) : col;
-          gHigh.box(sx0, hy0, sz0, sx1, hy1, sz1, highCol, mat);
+          gHigh.box(sx0, hy0, sz0, sx1, hy1, sz1, highCol, effMat);
         }
       }
     },
@@ -305,7 +324,7 @@ export const interiorMeta = Object.freeze({
 });
 
 function buildArchedWindow(g, face, plane, uCenter, yBase, radius, sillY, P, panesRaw, includeShutters = true) {
-  const stamp = wallFrame(g, face, plane);
+  const stamp = typedWallFrame(g, face, plane, MAT_ASHLAR);
   const side = face === 'left' || face === 'right';
   const sign = face === 'left' || face === 'rear' ? -1 : 1;
   const springY = yBase + 12;
@@ -326,9 +345,9 @@ function buildArchedWindow(g, face, plane, uCenter, yBase, radius, sillY, P, pan
     if (archH > 0) carve(uCenter + du, springY, -6, uCenter + du, springY + archH, 1);
   }
 
-  stamp(uCenter - halfOpen - 2, sillY, -1, uCenter + halfOpen + 2, yBase - 1, 3, P.cornice);
+  stamp(uCenter - halfOpen - 2, sillY, -1, uCenter + halfOpen + 2, yBase - 1, 3, P.cornice, MAT_ASHLAR);
   for (const s of [-1, 1]) {
-    stamp(uCenter + s * (halfOpen + 1), yBase, -2, uCenter + s * (halfOpen + 2), springY, 2, P.pilaster);
+    stamp(uCenter + s * (halfOpen + 1), yBase, -2, uCenter + s * (halfOpen + 2), springY, 2, P.pilaster, MAT_ASHLAR);
   }
   archRing(stamp, {
     center: uCenter,
@@ -341,8 +360,9 @@ function buildArchedWindow(g, face, plane, uCenter, yBase, radius, sillY, P, pan
     key: P.cornice,
   });
 
-  stamp(uCenter, yBase, -3, uCenter, springY + halfOpen - 1, -2, P.oakDark);
-  stamp(uCenter - halfOpen, yBase + 6, -3, uCenter + halfOpen, yBase + 7, -2, P.oakDark);
+  // Exterior timber mullions cleanly separated in front of recessed glass pane (d = -1..0 vs pane at d = -3)
+  stamp(uCenter, yBase, -1, uCenter, springY + halfOpen - 1, 0, P.oakDark, MAT_TIMBER);
+  stamp(uCenter - halfOpen, yBase + 6, -1, uCenter + halfOpen, yBase + 7, 0, P.oakDark, MAT_TIMBER);
 
   if (includeShutters) {
     for (const s of [-1, 1]) {
@@ -350,14 +370,17 @@ function buildArchedWindow(g, face, plane, uCenter, yBase, radius, sillY, P, pan
       const sh1 = uCenter + s * (halfOpen + 6);
       const uLo = Math.min(sh0, sh1);
       const uHi = Math.max(sh0, sh1);
-      stamp(uLo, yBase, 1, uHi, springY + 1, 2, P.shutter);
+      stamp(uLo, yBase, 1, uHi, springY + 1, 2, P.shutter, MAT_TIMBER);
+      // Forged iron shutter strap hinges
+      stamp(uLo, yBase + 3, 2, uHi, yBase + 3, 2, P.iron, MAT_IRON);
+      stamp(uLo, springY - 2, 2, uHi, springY - 2, 2, P.iron, MAT_IRON);
     }
   }
 
   const paneH = (springY - yBase + Math.floor(halfOpen * 0.7)) * VS;
   const paneW = (halfOpen * 2 + 1) * VS;
   const midY = yBase + (springY - yBase + halfOpen * 0.65) * 0.5;
-  const paneD = plane + sign * (-2.5);
+  const paneD = plane + sign * (-3.0);
   const yaw = side ? Math.PI * 0.5 : 0;
   panesRaw.push({
     gx: side ? paneD : uCenter,
@@ -386,7 +409,7 @@ function buildStorySquareHelixStair(g, yBase, P) {
 
   // Support corner newel piers strictly inside the central 24x24 void (-12..+11), touching inner stair edge at +/-13
   for (const [x0, x1, z0, z1] of [[-12, -10, -12, -10], [9, 11, -12, -10], [9, 11, 9, 11], [-12, -10, 9, 11]]) {
-    g.box(cx + x0, yBase, cz + z0, cx + x1, yBase + 32, cz + z1, P.quoinLight);
+    g.box(cx + x0, yBase, cz + z0, cx + x1, yBase + 32, cz + z1, P.quoinLight, MAT_ASHLAR);
   }
 
   // Flight 1 (West side, ascending North, dx = -23..-13, w=11, 4 steps rise=2, run=6)
@@ -394,13 +417,13 @@ function buildStorySquareHelixStair(g, yBase, P) {
     const syTop = yBase + (s + 1) * 2;
     const dz1 = 11 - s * 6;
     const dz0 = dz1 - 5;
-    g.box(cx - 23, syTop - 2, cz + dz0, cx - 13, syTop - 1, cz + dz1, P.ashlarDeep);
-    g.box(cx - 23, syTop, cz + dz0, cx - 13, syTop, cz + dz1, P.oakPlank);
+    g.box(cx - 23, syTop - 2, cz + dz0, cx - 13, syTop - 1, cz + dz1, P.ashlarDeep, MAT_ASHLAR);
+    g.box(cx - 23, syTop, cz + dz0, cx - 13, syTop, cz + dz1, P.oakPlank, MAT_TIMBER);
     g.clearBox(cx - 23, syTop + 1, cz + dz0, cx - 13, syTop + 28, cz + dz1);
   }
   // NW Corner Landing (11x11, y = yBase + 8)
-  g.box(cx - 23, yBase + 6, cz - 23, cx - 13, yBase + 7, cz - 13, P.ashlarDeep);
-  g.box(cx - 23, yBase + 8, cz - 23, cx - 13, yBase + 8, cz - 13, P.oakLight);
+  g.box(cx - 23, yBase + 6, cz - 23, cx - 13, yBase + 7, cz - 13, P.ashlarDeep, MAT_ASHLAR);
+  g.box(cx - 23, yBase + 8, cz - 23, cx - 13, yBase + 8, cz - 13, P.oakLight, MAT_TIMBER);
   g.clearBox(cx - 23, yBase + 9, cz - 23, cx - 13, yBase + 36, cz - 13);
 
   // Flight 2 (North side, ascending East, dz = -23..-13, w=11, 4 steps rise=2, run=6)
@@ -408,13 +431,13 @@ function buildStorySquareHelixStair(g, yBase, P) {
     const syTop = yBase + 8 + (s + 1) * 2;
     const dx0 = -12 + s * 6;
     const dx1 = dx0 + 5;
-    g.box(cx + dx0, syTop - 2, cz - 23, cx + dx1, syTop - 1, cz - 13, P.ashlarDeep);
-    g.box(cx + dx0, syTop, cz - 23, cx + dx1, syTop, cz - 13, P.oakPlank);
+    g.box(cx + dx0, syTop - 2, cz - 23, cx + dx1, syTop - 1, cz - 13, P.ashlarDeep, MAT_ASHLAR);
+    g.box(cx + dx0, syTop, cz - 23, cx + dx1, syTop, cz - 13, P.oakPlank, MAT_TIMBER);
     g.clearBox(cx + dx0, syTop + 1, cz - 23, cx + dx1, syTop + 28, cz - 13);
   }
   // NE Corner Landing (11x11, y = yBase + 16)
-  g.box(cx + 12, yBase + 14, cz - 23, cx + 22, yBase + 15, cz - 13, P.ashlarDeep);
-  g.box(cx + 12, yBase + 16, cz - 23, cx + 22, yBase + 16, cz - 13, P.oakLight);
+  g.box(cx + 12, yBase + 14, cz - 23, cx + 22, yBase + 15, cz - 13, P.ashlarDeep, MAT_ASHLAR);
+  g.box(cx + 12, yBase + 16, cz - 23, cx + 22, yBase + 16, cz - 13, P.oakLight, MAT_TIMBER);
   g.clearBox(cx + 12, yBase + 17, cz - 23, cx + 22, yBase + 44, cz - 13);
 
   // Flight 3 (East side, ascending South, dx = +12..+22, w=11, 4 steps rise=2, run=6)
@@ -422,13 +445,13 @@ function buildStorySquareHelixStair(g, yBase, P) {
     const syTop = yBase + 16 + (s + 1) * 2;
     const dz0 = -12 + s * 6;
     const dz1 = dz0 + 5;
-    g.box(cx + 12, syTop - 2, cz + dz0, cx + 22, syTop - 1, cz + dz1, P.ashlarDeep);
-    g.box(cx + 12, syTop, cz + dz0, cx + 22, syTop, cz + dz1, P.oakPlank);
+    g.box(cx + 12, syTop - 2, cz + dz0, cx + 22, syTop - 1, cz + dz1, P.ashlarDeep, MAT_ASHLAR);
+    g.box(cx + 12, syTop, cz + dz0, cx + 22, syTop, cz + dz1, P.oakPlank, MAT_TIMBER);
     g.clearBox(cx + 12, syTop + 1, cz + dz0, cx + 22, syTop + 28, cz + dz1);
   }
   // SE Corner Landing (11x11, y = yBase + 24)
-  g.box(cx + 12, yBase + 22, cz + 12, cx + 22, yBase + 23, cz + 22, P.ashlarDeep);
-  g.box(cx + 12, yBase + 24, cz + 12, cx + 22, yBase + 24, cz + 22, P.oakLight);
+  g.box(cx + 12, yBase + 22, cz + 12, cx + 22, yBase + 23, cz + 22, P.ashlarDeep, MAT_ASHLAR);
+  g.box(cx + 12, yBase + 24, cz + 12, cx + 22, yBase + 24, cz + 22, P.oakLight, MAT_TIMBER);
   g.clearBox(cx + 12, yBase + 25, cz + 12, cx + 22, yBase + 52, cz + 22);
 
   // Flight 4 (South side, ascending West, dz = +12..+22, w=11, 4 steps rise=2, run=6)
@@ -436,14 +459,56 @@ function buildStorySquareHelixStair(g, yBase, P) {
     const syTop = yBase + 24 + (s + 1) * 2;
     const dx1 = 11 - s * 6;
     const dx0 = dx1 - 5;
-    g.box(cx + dx0, syTop - 2, cz + 12, cx + dx1, syTop - 1, cz + 22, P.ashlarDeep);
-    g.box(cx + dx0, syTop, cz + 12, cx + dx1, syTop, cz + 22, P.oakPlank);
+    g.box(cx + dx0, syTop - 2, cz + 12, cx + dx1, syTop - 1, cz + 22, P.ashlarDeep, MAT_ASHLAR);
+    g.box(cx + dx0, syTop, cz + 12, cx + dx1, syTop, cz + 22, P.oakPlank, MAT_TIMBER);
     g.clearBox(cx + dx0, syTop + 1, cz + 12, cx + dx1, syTop + 28, cz + 22);
   }
 
   // Ensure SW landing at yBase + 32 is solid (11x11, dx = -23..-13, dz = +12..+22)
-  g.box(cx - 23, yBase + 30, cz + 12, cx - 13, yBase + 31, cz + 22, P.ashlarDeep);
-  g.box(cx - 23, yBase + 32, cz + 12, cx - 13, yBase + 32, cz + 22, P.oakLight);
+  g.box(cx - 23, yBase + 30, cz + 12, cx - 13, yBase + 31, cz + 22, P.ashlarDeep, MAT_ASHLAR);
+  g.box(cx - 23, yBase + 32, cz + 12, cx - 13, yBase + 32, cz + 22, P.oakLight, MAT_TIMBER);
+}
+
+function buildFresnelBeaconSubmesh(P, finishOpts) {
+  // Compact rotating brass & glass Fresnel beacon drum + twin directional reflector hoods
+  const kg = grid(20, 26, 20, VS);
+  const cx = 10;
+  const cy = 13;
+  const cz = 10;
+  // Upper & lower brass crown rings + 4 vertical brass stanchions
+  for (let y = 2; y <= 23; y += 1) {
+    const dy = (y - cy) / 11;
+    const r = Math.max(4, Math.round(7.2 * Math.sqrt(Math.max(0.25, 1 - dy * dy * 0.65))));
+    const isRing = y === 2 || y === 3 || y === 8 || y === 18 || y === 22 || y === 23;
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dz = -r; dz <= r; dz += 1) {
+        const d2 = dx * dx + dz * dz;
+        if (d2 > r * r) continue;
+        if (isRing && d2 >= (r - 2) * (r - 2)) {
+          kg.set(cx + dx, y, cz + dz, P.brass, MAT_BRASS);
+        } else if (d2 <= (r - 2) * (r - 2) && y >= 5 && y <= 20) {
+          const isHot = Math.abs(y - cy) <= 3 && d2 <= 16;
+          kg.set(cx + dx, y, cz + dz, isHot ? P.lanternCore : P.hearthGlow, MAT_LAMP);
+        } else if (d2 >= (r - 2) * (r - 2) && y >= 4 && y <= 21) {
+          // Twin opposing bullseye Fresnel lens apertures along +/-Z, brass ribs along +/-X
+          if (Math.abs(dx) <= 1) {
+            kg.set(cx + dx, y, cz + dz, P.brass, MAT_BRASS);
+          } else if (Math.abs(dz) >= r - 2 && Math.abs(dx) <= 4 && Math.abs(y - cy) <= 5) {
+            kg.set(cx + dx, y, cz + dz, P.lanternCore, MAT_LAMP);
+          } else if (Math.abs(dx) >= r - 2) {
+            kg.set(cx + dx, y, cz + dz, P.bronzeFlat, MAT_FORGED);
+          }
+        }
+      }
+    }
+  }
+  // Top brass cap finial & gear collar
+  kg.box(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2, P.iron, MAT_IRON);
+  kg.box(cx - 3, 24, cz - 3, cx + 3, 24, cz + 3, P.brass, MAT_BRASS);
+  kg.box(cx - 1, 25, cz - 1, cx + 1, 25, cz + 1, P.brass, MAT_BRASS);
+
+  const kh = finish(`${entryId}_fresnel_beacon`, kg, { ...finishOpts, inspectGrid: undefined, pivotOrigin: 'center' });
+  return kh?.object3D?.buffers || [];
 }
 
 function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
@@ -461,58 +526,76 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED SEAWALL PLINTH (y = 0..12) & FRONT ENTRANCE STEPS (rise=2, run=4)
   // =========================================================================
-  g.box(6, 0, 6, 177, 4, 169, P.seawallDark);
-  g.box(8, 5, 8, 175, 8, 167, P.seawallMid);
-  g.box(10, 9, 10, 173, GRADE, 165, P.seawallTrim);
+  g.box(6, 0, 6, 177, 4, 169, P.seawallDark, MAT_STONE);
+  g.box(8, 5, 8, 175, 8, 167, P.seawallMid, MAT_STONE);
+  g.box(10, 9, 10, 173, GRADE, 165, P.seawallTrim, MAT_ASHLAR);
 
-  // Tide-line moss band along lower seawall faces
-  g.box(6, 0, 6, 177, 3, 7, P.mossA);
-  g.box(6, 0, 168, 177, 3, 169, P.mossA);
-  g.box(6, 0, 6, 7, 3, 169, P.mossB);
-  g.box(176, 0, 6, 177, 3, 169, P.mossB);
+  // Undulating tidal algae & kelp weathering band along seawall base (sin/cos modulated)
+  for (let x = 6; x <= 177; x += 2) {
+    const hN = 2 + Math.round(Math.sin(x * 0.11) + Math.cos(x * 0.05));
+    const hS = 2 + Math.round(Math.cos(x * 0.13) + Math.sin(x * 0.06));
+    g.box(x, 0, 6, Math.min(177, x + 1), Math.max(1, hN), 7, P.mossA, MAT_FOLIAGE);
+    g.box(x, 0, 168, Math.min(177, x + 1), Math.max(1, hS), 169, P.mossA, MAT_FOLIAGE);
+  }
+  for (let z = 6; z <= 169; z += 2) {
+    const hW = 2 + Math.round(Math.sin(z * 0.12 + 0.7) + Math.cos(z * 0.05));
+    const hE = 2 + Math.round(Math.cos(z * 0.1 + 1.1) + Math.sin(z * 0.06));
+    g.box(6, 0, z, 7, Math.max(1, hW), Math.min(169, z + 1), P.mossB, MAT_FOLIAGE);
+    g.box(176, 0, z, 177, Math.max(1, hE), Math.min(169, z + 1), P.mossB, MAT_FOLIAGE);
+  }
 
   // 6 even-aligned front entrance stone steps on +Z (z = 153..176, rise=2, run=4)
   for (let s = 0; s < 6; s += 1) {
     const syTop = (s + 1) * 2;
     const sz1 = 176 - s * 4;
     const sz0 = sz1 - 3;
-    g.box(62, 0, sz0, 110, syTop - 1, sz1, P.seawallMid);
-    g.box(62, syTop, sz0, 110, syTop, sz1, P.cornice);
+    g.box(62, 0, sz0, 110, syTop - 1, sz1, P.seawallMid, MAT_STONE);
+    g.box(62, syTop, sz0, 110, syTop, sz1, P.cornice, MAT_ASHLAR);
   }
   for (const bx of [59, 113]) {
-    g.box(bx - 2, 0, 153, bx + 2, 16, 174, P.quoinLight);
-    g.box(bx - 3, 17, 152, bx + 3, 18, 175, P.cornice);
-    g.box(bx - 1, 19, 168, bx + 1, 25, 170, P.bronzeFlat, MAT_METAL);
-    g.box(bx - 2, 26, 167, bx + 2, 27, 171, P.brass, MAT_METAL);
+    g.box(bx - 2, 0, 153, bx + 2, 16, 174, P.quoinLight, MAT_ASHLAR);
+    g.box(bx - 3, 17, 152, bx + 3, 18, 175, P.cornice, MAT_ASHLAR);
+    g.box(bx - 1, 19, 168, bx + 1, 25, 170, P.bronzeFlat, MAT_FORGED);
+    g.box(bx - 2, 26, 167, bx + 2, 27, 171, P.brass, MAT_BRASS);
+    // Warm harbor entry pedestal beacon lanterns
+    g.box(bx - 1, 28, 168, bx + 1, 30, 170, P.hearthGlow, MAT_LAMP);
+    g.box(bx - 2, 31, 167, bx + 2, 31, 171, P.iron, MAT_IRON);
   }
   for (const [bx, bz] of [[14, 14], [169, 14], [14, 161], [169, 161]]) {
-    g.box(bx - 2, GRADE + 1, bz - 2, bx + 2, GRADE + 5, bz + 2, P.iron, MAT_METAL);
-    g.box(bx - 3, GRADE + 6, bz - 3, bx + 3, GRADE + 7, bz + 3, P.bronzeFlat, MAT_METAL);
+    g.box(bx - 2, GRADE + 1, bz - 2, bx + 2, GRADE + 5, bz + 2, P.iron, MAT_IRON);
+    g.box(bx - 3, GRADE + 6, bz - 3, bx + 3, GRADE + 7, bz + 3, P.bronzeFlat, MAT_FORGED);
   }
 
   // =========================================================================
   // 2. TWO-STORY ARCHED CUSTOMS HALL & SIDE KEEPER WING (y = 12..92)
   // =========================================================================
-  g.box(24, FLOOR1_Y, 24, 148, FLOOR3_Y, 152, P.ashlarFlat);
+  g.box(24, FLOOR1_Y, 24, 148, FLOOR3_Y, 152, P.ashlarFlat, MAT_ASHLAR);
   g.clearBox(30, FLOOR1_Y + 1, 30, 142, FLOOR2_Y - 2, 146);
   g.clearBox(30, FLOOR2_Y + 1, 30, 142, FLOOR3_Y - 2, 146);
 
   // Story 1 flagstone floor & Story 2 timber floor slab
-  g.box(30, FLOOR1_Y, 30, 142, FLOOR1_Y, 146, P.ashlarMid);
-  g.box(30, FLOOR2_Y - 1, 30, 142, FLOOR2_Y, 146, P.oakPlank);
+  g.box(30, FLOOR1_Y, 30, 142, FLOOR1_Y, 146, P.ashlarMid, MAT_ASHLAR);
+  g.box(30, FLOOR2_Y - 1, 30, 142, FLOOR2_Y, 146, P.oakPlank, MAT_TIMBER);
   // Customs ledger counter in Story 1 rear-right (clear of center stair shaft)
-  g.box(114, FLOOR1_Y + 1, 40, 136, FLOOR1_Y + 12, 46, P.oakPlank);
-  g.box(113, FLOOR1_Y + 13, 39, 137, FLOOR1_Y + 14, 47, P.oakLight);
+  g.box(114, FLOOR1_Y + 1, 40, 136, FLOOR1_Y + 12, 46, P.oakPlank, MAT_TIMBER);
+  g.box(113, FLOOR1_Y + 13, 39, 137, FLOOR1_Y + 14, 47, P.oakLight, MAT_TIMBER);
+  // Warm interior ceiling lanterns (gives golden interior warmth through glazed windows without blocking walkthrough)
+  for (const [lx, lz] of [[42, 136], [130, 136], [42, 42], [130, 42]]) {
+    g.box(lx, FLOOR2_Y - 5, lz, lx, FLOOR2_Y - 2, lz, P.iron, MAT_IRON);
+    g.box(lx - 1, FLOOR2_Y - 8, lz - 1, lx + 1, FLOOR2_Y - 6, lz + 1, P.hearthGlow, MAT_LAMP);
+    g.box(lx, FLOOR3_Y - 5, lz, lx, FLOOR3_Y - 2, lz, P.iron, MAT_IRON);
+    g.box(lx - 1, FLOOR3_Y - 8, lz - 1, lx + 1, FLOOR3_Y - 6, lz + 1, P.hearthGlow, MAT_LAMP);
+  }
 
   // Side Slate-Roofed Keeper Wing on right (+X): X = 144..168, Z = 38..138, y = 12..72
-  g.box(144, FLOOR1_Y, 38, 168, 64, 138, P.ashlarMid);
+  g.box(144, FLOOR1_Y, 38, 168, 64, 138, P.ashlarMid, MAT_ASHLAR);
   g.clearBox(148, FLOOR1_Y + 1, 44, 162, FLOOR2_Y - 2, 132);
   g.clearBox(148, FLOOR2_Y + 1, 44, 162, 62, 132);
-  g.box(148, FLOOR1_Y, 44, 162, FLOOR1_Y, 132, P.ashlarMid);
-  g.box(148, FLOOR2_Y - 1, 44, 162, FLOOR2_Y, 132, P.oakPlank);
+  g.box(148, FLOOR1_Y, 44, 162, FLOOR1_Y, 132, P.ashlarMid, MAT_ASHLAR);
+  g.box(148, FLOOR2_Y - 1, 44, 162, FLOOR2_Y, 132, P.oakPlank, MAT_TIMBER);
   // Wide interior passage linking Customs Hall to Keeper Wing
   g.clearBox(142, FLOOR1_Y + 1, 77, 150, FLOOR1_Y + 28, 98);
-  g.box(142, FLOOR1_Y + 29, 75, 150, FLOOR1_Y + 30, 100, P.oakDark);
+  g.box(142, FLOOR1_Y + 29, 75, 150, FLOOR1_Y + 30, 100, P.oakDark, MAT_TIMBER);
 
   // Horizontal belt courses, cornice & corner quoins on Customs Hall
   for (const [face, plane, u0, u1] of [
@@ -521,30 +604,36 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     ['left', 24, 24, 152],
     ['right', 148, 24, 152],
   ]) {
-    const st = wallFrame(g, face, plane);
-    st(u0, FLOOR1_Y, 1, u1, FLOOR1_Y + 4, 3, P.seawallTrim);
-    st(u0, FLOOR2_Y - 2, 1, u1, FLOOR2_Y + 1, 3, P.cornice);
-    st(u0, FLOOR3_Y - 2, 1, u1, FLOOR3_Y + 1, 4, P.cornice);
+    const st = typedWallFrame(g, face, plane, MAT_ASHLAR);
+    st(u0, FLOOR1_Y, 1, u1, FLOOR1_Y + 4, 3, P.seawallTrim, MAT_ASHLAR);
+    st(u0, FLOOR2_Y - 2, 1, u1, FLOOR2_Y + 1, 3, P.cornice, MAT_ASHLAR);
+    st(u0, FLOOR3_Y - 2, 1, u1, FLOOR3_Y + 1, 4, P.cornice, MAT_ASHLAR);
     stampQuoins(st, u0 + 3, FLOOR1_Y + 5, FLOOR3_Y - 4, 2, P.quoinLight, P.quoinDark);
     stampQuoins(st, u1 - 3, FLOOR1_Y + 5, FLOOR3_Y - 4, 2, P.quoinLight, P.quoinDark);
   }
 
   // Front Facade (+Z): Monumental Arched Customs Portico
-  const front = wallFrame(g, 'front', 152);
+  const front = typedWallFrame(g, 'front', 152, MAT_ASHLAR);
   for (const px of [58, 114]) {
     steppedPier(front, { center: px, base: FLOOR1_Y, spring: FLOOR2_Y - 2, half: 4, stone: P.pilaster, trim: P.cornice });
-    front(px - 3, FLOOR2_Y, 1, px + 3, FLOOR3_Y - 3, 3, P.pilaster);
+    front(px - 3, FLOOR2_Y, 1, px + 3, FLOOR3_Y - 3, 3, P.pilaster, MAT_ASHLAR);
+    // Forged-iron pier wall sconce lantern flanking the arched portal
+    front(px, FLOOR1_Y + 21, 4, px, FLOOR1_Y + 22, 6, P.iron, MAT_IRON);
+    front(px - 1, FLOOR1_Y + 18, 5, px + 1, FLOOR1_Y + 20, 7, P.hearthGlow, MAT_LAMP);
+    front(px - 1, FLOOR1_Y + 21, 5, px + 1, FLOOR1_Y + 21, 7, P.bronzeFlat, MAT_FORGED);
   }
   g.clearBox(68, FLOOR1_Y + 1, 145, 103, FLOOR1_Y + 28, 156);
   archRing(front, {
     center: 86, spring: FLOOR1_Y + 22, radius: 18, thickness: 4, depth: 4,
     stone: P.pilaster, joint: P.quoinDark, key: P.cornice,
   });
-  // Swung-open oak double doors inside jambs
-  g.box(68, FLOOR1_Y + 1, 142, 70, FLOOR1_Y + 28, 147, P.oakDark);
-  g.box(101, FLOOR1_Y + 1, 142, 103, FLOOR1_Y + 28, 147, P.oakDark);
-  front(78, FLOOR2_Y + 6, 1, 94, FLOOR2_Y + 12, 3, P.bronzeFlat, MAT_METAL);
-  front(82, FLOOR2_Y + 8, 3, 90, FLOOR2_Y + 10, 4, P.brass, MAT_METAL);
+  // Swung-open oak double doors inside jambs + bronze strap hinges
+  g.box(68, FLOOR1_Y + 1, 142, 70, FLOOR1_Y + 28, 147, P.oakDark, MAT_TIMBER);
+  g.box(101, FLOOR1_Y + 1, 142, 103, FLOOR1_Y + 28, 147, P.oakDark, MAT_TIMBER);
+  g.box(68, FLOOR1_Y + 8, 142, 70, FLOOR1_Y + 9, 147, P.iron, MAT_IRON);
+  g.box(101, FLOOR1_Y + 8, 142, 103, FLOOR1_Y + 9, 147, P.iron, MAT_IRON);
+  front(78, FLOOR2_Y + 6, 1, 94, FLOOR2_Y + 12, 3, P.bronzeFlat, MAT_FORGED);
+  front(82, FLOOR2_Y + 8, 3, 90, FLOOR2_Y + 10, 4, P.brass, MAT_BRASS);
 
   // Front windows & nautical signal pennants
   buildArchedWindow(g, 'front', 152, 41, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
@@ -554,8 +643,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   buildArchedWindow(g, 'front', 152, 131, FLOOR2_Y + 10, 6, FLOOR2_Y + 8, P, panesRaw, true);
 
   for (const [bx, tint, phase] of [[58, P.bannerAccent, 0.2], [114, P.awningA, 1.4]]) {
-    front(bx - 1, FLOOR3_Y - 12, 2, bx + 1, FLOOR3_Y - 10, 9, P.bronzeFlat, MAT_METAL);
-    front(bx - 5, FLOOR3_Y - 11, 8, bx + 5, FLOOR3_Y - 10, 9, P.brass, MAT_METAL);
+    front(bx - 1, FLOOR3_Y - 12, 2, bx + 1, FLOOR3_Y - 10, 9, P.bronzeFlat, MAT_FORGED);
+    front(bx - 5, FLOOR3_Y - 11, 8, bx + 5, FLOOR3_Y - 10, 9, P.brass, MAT_BRASS);
     clothRaw.push({
       gx: bx, gy: FLOOR3_Y - 22, gz: 160.5,
       rot: [0, 0, 0], size: [0.8, 1.76], tint, amp: 0.08, phase,
@@ -563,10 +652,10 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   }
 
   // Rear Facade (-Z) & Lookout Balcony
-  const rear = wallFrame(g, 'rear', 24);
+  const rear = typedWallFrame(g, 'rear', 24, MAT_ASHLAR);
   for (const px of [58, 114]) {
     steppedPier(rear, { center: px, base: FLOOR1_Y, spring: FLOOR2_Y - 2, half: 4, stone: P.pilaster, trim: P.cornice });
-    rear(px - 3, FLOOR2_Y, 1, px + 3, FLOOR3_Y - 3, 3, P.pilaster);
+    rear(px - 3, FLOOR2_Y, 1, px + 3, FLOOR3_Y - 3, 3, P.pilaster, MAT_ASHLAR);
   }
   buildArchedWindow(g, 'rear', 24, 41, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'rear', 24, 86, FLOOR1_Y + 10, 8, FLOOR1_Y + 8, P, panesRaw, false);
@@ -574,38 +663,38 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   buildArchedWindow(g, 'rear', 24, 41, FLOOR2_Y + 10, 6, FLOOR2_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'rear', 24, 86, FLOOR2_Y + 10, 7, FLOOR2_Y + 8, P, panesRaw, false);
   buildArchedWindow(g, 'rear', 24, 131, FLOOR2_Y + 10, 6, FLOOR2_Y + 8, P, panesRaw, true);
-  rear(66, FLOOR2_Y - 1, 1, 106, FLOOR2_Y + 2, 9, P.cornice);
+  rear(66, FLOOR2_Y - 1, 1, 106, FLOOR2_Y + 2, 9, P.cornice, MAT_ASHLAR);
   for (let u = 68; u <= 104; u += 9) {
-    rear(u - 1, FLOOR2_Y - 6, 1, u + 1, FLOOR2_Y - 2, 6, P.quoinDark);
-    rear(u, FLOOR2_Y + 3, 8, u, FLOOR2_Y + 12, 8, P.iron, MAT_METAL);
+    rear(u - 1, FLOOR2_Y - 6, 1, u + 1, FLOOR2_Y - 2, 6, P.quoinDark, MAT_ASHLAR);
+    rear(u, FLOOR2_Y + 3, 8, u, FLOOR2_Y + 12, 8, P.iron, MAT_IRON);
   }
-  rear(66, FLOOR2_Y + 12, 8, 106, FLOOR2_Y + 13, 9, P.bronzeFlat, MAT_METAL);
+  rear(66, FLOOR2_Y + 12, 8, 106, FLOOR2_Y + 13, 9, P.bronzeFlat, MAT_FORGED);
 
   // Left Facade (-X): Buttresses, Windows & True Hollow Keeper Hearth Chimney
-  const left = wallFrame(g, 'left', 24);
+  const left = typedWallFrame(g, 'left', 24, MAT_ASHLAR);
   for (const pz of [58, 118]) {
     steppedPier(left, { center: pz, base: FLOOR1_Y, spring: FLOOR2_Y - 2, half: 4, stone: P.pilaster, trim: P.cornice });
-    left(pz - 3, FLOOR2_Y, 1, pz + 3, FLOOR3_Y - 3, 3, P.pilaster);
+    left(pz - 3, FLOOR2_Y, 1, pz + 3, FLOOR3_Y - 3, 3, P.pilaster, MAT_ASHLAR);
   }
   buildArchedWindow(g, 'left', 24, 41, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'left', 24, 135, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'left', 24, 41, FLOOR2_Y + 10, 6, FLOOR2_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'left', 24, 135, FLOOR2_Y + 10, 6, FLOOR2_Y + 8, P, panesRaw, true);
 
-  g.box(14, FLOOR1_Y, 80, 26, FLOOR2_Y + 6, 95, P.quoinDark);
-  g.box(15, FLOOR2_Y + 7, 82, 26, FLOOR3_Y, 93, P.quoinLight);
-  g.box(16, FLOOR3_Y + 1, 83, 25, 126, 92, P.quoinDark);
-  g.box(14, 125, 81, 27, 127, 94, P.cornice);
+  g.box(14, FLOOR1_Y, 80, 26, FLOOR2_Y + 6, 95, P.quoinDark, MAT_STONE);
+  g.box(15, FLOOR2_Y + 7, 82, 26, FLOOR3_Y, 93, P.quoinLight, MAT_ASHLAR);
+  g.box(16, FLOOR3_Y + 1, 83, 25, 126, 92, P.quoinDark, MAT_STONE);
+  g.box(14, 125, 81, 27, 127, 94, P.cornice, MAT_ASHLAR);
   g.clearBox(19, FLOOR1_Y + 4, 86, 22, 129, 89);
   g.clearBox(21, FLOOR1_Y + 1, 83, 30, FLOOR1_Y + 17, 92);
   g.box(21, FLOOR1_Y + 1, 84, 24, FLOOR1_Y + 3, 91, P.hearthGlow, MAT_LAMP);
   for (const [cx, cz] of [[17, 84], [24, 84], [17, 91], [24, 91]]) {
-    g.box(cx, 128, cz, cx, 130, cz, P.iron, MAT_METAL);
+    g.box(cx, 128, cz, cx, 130, cz, P.iron, MAT_IRON);
   }
-  g.box(16, 131, 83, 25, 132, 92, P.bronzeFlat, MAT_METAL);
+  g.box(16, 131, 83, 25, 132, 92, P.bronzeFlat, MAT_FORGED);
 
   // Right Facade (+X): Keeper Wing Windows & Steep Blue-Slate Gable Roof
-  const wingE = wallFrame(g, 'right', 168);
+  const wingE = typedWallFrame(g, 'right', 168, MAT_ASHLAR);
   steppedPier(wingE, { center: 88, base: FLOOR1_Y, spring: FLOOR2_Y - 2, half: 4, stone: P.pilaster, trim: P.cornice });
   buildArchedWindow(g, 'right', 168, 63, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
   buildArchedWindow(g, 'right', 168, 113, FLOOR1_Y + 10, 6, FLOOR1_Y + 8, P, panesRaw, true);
@@ -617,21 +706,38 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     const roofY = Math.max(62, 88 - Math.round(dist * 1.35));
     const lowY = Math.max(61, roofY - 2);
     const col = dist % 4 === 0 ? P.slateLight : (dist % 4 === 2 ? P.slateDeep : P.slate);
-    g.box(x, lowY, 35, x, roofY, 141, col);
+    g.box(x, lowY, 35, x, roofY, 141, col, MAT_TILE);
     if (x >= 148 && x <= 168 && roofY > 64) {
-      g.box(x, 64, 38, x, roofY - 1, 41, P.ashlarMid);
-      g.box(x, 64, 135, x, roofY - 1, 138, P.ashlarMid);
+      g.box(x, 64, 38, x, roofY - 1, 41, P.ashlarMid, MAT_ASHLAR);
+      g.box(x, 64, 135, x, roofY - 1, 138, P.ashlarMid, MAT_ASHLAR);
     }
   }
-  g.box(151, 89, 34, 153, 91, 142, P.ridgeGold, MAT_METAL);
+  g.box(151, 89, 34, 153, 91, 142, P.ridgeGold, MAT_BRASS);
 
-  // Customs Hall roof terrace stone parapet (y = FLOOR3_Y+1 .. FLOOR3_Y+8)
+  // Customs Hall roof terrace stone parapet (y = FLOOR3_Y+1 .. FLOOR3_Y+8) + maritime deck gear
   for (const [x0, z0, x1, z1] of [
     [24, 148, 148, 152], [24, 24, 148, 28], [24, 24, 28, 152], [144, 24, 148, 152],
   ]) {
-    g.box(x0, FLOOR3_Y + 1, z0, x1, FLOOR3_Y + 6, z1, P.ashlarMid);
-    g.box(x0 - 1, FLOOR3_Y + 7, z0 - 1, x1 + 1, FLOOR3_Y + 8, z1 + 1, P.cornice);
+    g.box(x0, FLOOR3_Y + 1, z0, x1, FLOOR3_Y + 6, z1, P.ashlarMid, MAT_ASHLAR);
+    g.box(x0 - 1, FLOOR3_Y + 7, z0 - 1, x1 + 1, FLOOR3_Y + 8, z1 + 1, P.cornice, MAT_ASHLAR);
   }
+  // Corner bronze terrace finials
+  for (const [fx, fz] of [[26, 26], [146, 26], [26, 150], [146, 150]]) {
+    g.box(fx - 1, FLOOR3_Y + 9, fz - 1, fx + 1, FLOOR3_Y + 11, fz + 1, P.bronzeFlat, MAT_FORGED);
+    g.box(fx, FLOOR3_Y + 12, fz, fx, FLOOR3_Y + 13, fz, P.brass, MAT_BRASS);
+  }
+  // NW roof terrace whale-oil barrel rack (visual maritime storytelling on top-down view)
+  g.box(34, FLOOR3_Y + 1, 34, 48, FLOOR3_Y + 2, 42, P.oakDark, MAT_TIMBER);
+  for (const bx of [36, 44]) {
+    g.box(bx - 1, FLOOR3_Y + 3, 35, bx + 2, FLOOR3_Y + 7, 41, P.oakPlank, MAT_TIMBER);
+    g.box(bx - 1, FLOOR3_Y + 4, 35, bx + 2, FLOOR3_Y + 4, 41, P.iron, MAT_IRON);
+    g.box(bx - 1, FLOOR3_Y + 6, 35, bx + 2, FLOOR3_Y + 6, 41, P.iron, MAT_IRON);
+  }
+  // SW roof terrace bronze fog-signal bell frame
+  g.box(34, FLOOR3_Y + 1, 134, 35, FLOOR3_Y + 12, 135, P.iron, MAT_IRON);
+  g.box(44, FLOOR3_Y + 1, 134, 45, FLOOR3_Y + 12, 135, P.iron, MAT_IRON);
+  g.box(34, FLOOR3_Y + 12, 134, 45, FLOOR3_Y + 13, 135, P.bronzeFlat, MAT_FORGED);
+  g.box(38, FLOOR3_Y + 7, 133, 41, FLOOR3_Y + 11, 136, P.brass, MAT_BRASS);
 
   // =========================================================================
   // 3. TAPERING OCTAGONAL LIGHTHOUSE TOWER (y = FLOOR3_Y .. FLOOR5_Y)
@@ -650,7 +756,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     for (let dx = -effOut; dx <= effOut; dx += 1) {
       for (let dz = -effOut; dz <= effOut; dz += 1) {
         if (!inOctagon(dx, dz, effOut) || inOctagon(dx, dz, rIn)) continue;
-        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, isBelt ? P.cornice : bandColor);
+        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, isBelt ? P.cornice : bandColor, MAT_ASHLAR);
       }
     }
   }
@@ -661,8 +767,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     for (let dx = -rSlab; dx <= rSlab; dx += 1) {
       for (let dz = -rSlab; dz <= rSlab; dz += 1) {
         if (!inOctagon(dx, dz, rSlab)) continue;
-        g.set(TOWER_CX + dx, fy - 1, TOWER_CZ + dz, P.oakDark);
-        g.set(TOWER_CX + dx, fy, TOWER_CZ + dz, P.oakPlank);
+        g.set(TOWER_CX + dx, fy - 1, TOWER_CZ + dz, P.oakDark, MAT_TIMBER);
+        g.set(TOWER_CX + dx, fy, TOWER_CZ + dz, P.oakPlank, MAT_TIMBER);
       }
     }
   }
@@ -681,7 +787,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     const r4 = radiusAt(FLOOR4_Y + 24);
     const xBase = TOWER_CX + sign * r4;
     const xTip = TOWER_CX + sign * (r4 + 12);
-    g.box(Math.min(xBase, xTip), FLOOR4_Y + 24, TOWER_CZ - 1, Math.max(xBase, xTip), FLOOR4_Y + 25, TOWER_CZ + 1, P.bronzeFlat, MAT_METAL);
+    g.box(Math.min(xBase, xTip), FLOOR4_Y + 24, TOWER_CZ - 1, Math.max(xBase, xTip), FLOOR4_Y + 25, TOWER_CZ + 1, P.bronzeFlat, MAT_FORGED);
     clothRaw.push({
       gx: xBase + sign * 8, gy: FLOOR4_Y + 16, gz: TOWER_CZ,
       rot: [0, Math.PI * 0.5, 0], size: [0.64, 1.44], tint, amp: 0.09, phase,
@@ -698,7 +804,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       for (let dz = -rOut; dz <= rOut; dz += 1) {
         if (!inOctagon(dx, dz, rOut)) continue;
         if (y < FLOOR5_Y - 1 && inOctagon(dx, dz, 28)) continue;
-        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, y >= FLOOR5_Y - 1 ? P.cornice : P.quoinLight);
+        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, y >= FLOOR5_Y - 1 ? P.cornice : P.quoinLight, MAT_ASHLAR);
       }
     }
   }
@@ -708,10 +814,10 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   for (let dx = -rRail; dx <= rRail; dx += 1) {
     for (let dz = -rRail; dz <= rRail; dz += 1) {
       if (!inOctagon(dx, dz, rRail) || inOctagon(dx, dz, rRail - 2)) continue;
-      g.set(TOWER_CX + dx, FLOOR5_Y + 1, TOWER_CZ + dz, P.iron, MAT_METAL);
-      g.set(TOWER_CX + dx, FLOOR5_Y + 9, TOWER_CZ + dz, P.bronzeFlat, MAT_METAL);
+      g.set(TOWER_CX + dx, FLOOR5_Y + 1, TOWER_CZ + dz, P.iron, MAT_IRON);
+      g.set(TOWER_CX + dx, FLOOR5_Y + 9, TOWER_CZ + dz, P.bronzeFlat, MAT_FORGED);
       if ((Math.abs(dx) + Math.abs(dz)) % 6 === 0) {
-        g.box(TOWER_CX + dx, FLOOR5_Y + 2, TOWER_CZ + dz, TOWER_CX + dx, FLOOR5_Y + 8, TOWER_CZ + dz, P.iron, MAT_METAL);
+        g.box(TOWER_CX + dx, FLOOR5_Y + 2, TOWER_CZ + dz, TOWER_CX + dx, FLOOR5_Y + 8, TOWER_CZ + dz, P.iron, MAT_IRON);
       }
     }
   }
@@ -723,7 +829,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       for (let dz = -rLantern; dz <= rLantern; dz += 1) {
         if (!inOctagon(dx, dz, rLantern) || inOctagon(dx, dz, rLantern - 3)) continue;
         const isTop = y >= FLOOR5_Y + 7;
-        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, isTop ? P.bronzeFlat : P.quoinDark, isTop ? MAT_METAL : undefined);
+        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, isTop ? P.bronzeFlat : P.quoinDark, isTop ? MAT_FORGED : MAT_ASHLAR);
       }
     }
   }
@@ -739,12 +845,12 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     [octCorner, -rLantern], [rLantern, -octCorner],
   ];
   for (const [cx, cz] of corners) {
-    g.box(TOWER_CX + cx - 1, FLOOR5_Y + 9, TOWER_CZ + cz - 1, TOWER_CX + cx + 1, LANTERN_TOP_Y, TOWER_CZ + cz + 1, P.bronzeFlat, MAT_METAL);
+    g.box(TOWER_CX + cx - 1, FLOOR5_Y + 9, TOWER_CZ + cz - 1, TOWER_CX + cx + 1, LANTERN_TOP_Y, TOWER_CZ + cz + 1, P.bronzeFlat, MAT_FORGED);
   }
   for (let dx = -rLantern - 2; dx <= rLantern + 2; dx += 1) {
     for (let dz = -rLantern - 2; dz <= rLantern + 2; dz += 1) {
       if (inOctagon(dx, dz, rLantern + 2) && !inOctagon(dx, dz, rLantern - 3)) {
-        g.box(TOWER_CX + dx, LANTERN_TOP_Y + 1, TOWER_CZ + dz, TOWER_CX + dx, LANTERN_TOP_Y + 3, TOWER_CZ + dz, P.bronzeFlat, MAT_METAL);
+        g.box(TOWER_CX + dx, LANTERN_TOP_Y + 1, TOWER_CZ + dz, TOWER_CX + dx, LANTERN_TOP_Y + 3, TOWER_CZ + dz, P.bronzeFlat, MAT_FORGED);
       }
     }
   }
@@ -776,15 +882,15 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
         if (!inOctagon(dx, dz, rOut)) continue;
         if (rIn > 0 && inOctagon(dx, dz, rIn)) continue;
         const onRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1;
-        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, onRib ? P.brass : P.verdigris, onRib ? MAT_METAL : undefined);
+        g.set(TOWER_CX + dx, y, TOWER_CZ + dz, onRib ? P.brass : P.verdigris, onRib ? MAT_BRASS : MAT_TILE);
       }
     }
   }
   const spireBase = cupBase + 20;
-  g.box(TOWER_CX - 3, spireBase, TOWER_CZ - 3, TOWER_CX + 3, spireBase + 3, TOWER_CZ + 3, P.brass, MAT_METAL);
-  g.box(TOWER_CX, spireBase + 4, TOWER_CZ, TOWER_CX, Math.min(DIM_Y - 2, spireBase + 13), TOWER_CZ, P.bronzeFlat, MAT_METAL);
-  g.box(TOWER_CX - 6, spireBase + 8, TOWER_CZ, TOWER_CX + 6, spireBase + 8, TOWER_CZ, P.brass, MAT_METAL);
-  g.box(TOWER_CX, spireBase + 8, TOWER_CZ - 5, TOWER_CX, spireBase + 8, TOWER_CZ + 5, P.brass, MAT_METAL);
+  g.box(TOWER_CX - 3, spireBase, TOWER_CZ - 3, TOWER_CX + 3, spireBase + 3, TOWER_CZ + 3, P.brass, MAT_BRASS);
+  g.box(TOWER_CX, spireBase + 4, TOWER_CZ, TOWER_CX, Math.min(DIM_Y - 2, spireBase + 13), TOWER_CZ, P.bronzeFlat, MAT_FORGED);
+  g.box(TOWER_CX - 6, spireBase + 8, TOWER_CZ, TOWER_CX + 6, spireBase + 8, TOWER_CZ, P.brass, MAT_BRASS);
+  g.box(TOWER_CX, spireBase + 8, TOWER_CZ - 5, TOWER_CX, spireBase + 8, TOWER_CZ + 5, P.brass, MAT_BRASS);
 
   // =========================================================================
   // 5. CONTINUOUS 5-STORY SQUARE-HELIX STAIRCASE (FLOOR1_Y=12 -> FLOOR5_Y=172)
@@ -804,27 +910,11 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   buildStorySquareHelixStair(g, FLOOR4_Y, P);
   buildStorySquareHelixStair(g, FLOOR4_Y + 32, P);
 
-  // Central ashlar & bronze newel column inside stairwell core (dx=-4..+4, dz=-4..+4) supporting 5F Fresnel lens pedestal without obstructing any stair flight
-  g.box(TOWER_CX - 4, FLOOR1_Y, TOWER_CZ - 4, TOWER_CX + 4, FLOOR5_Y, TOWER_CZ + 4, P.ashlarDark);
-  g.box(TOWER_CX - 6, FLOOR5_Y - 1, TOWER_CZ - 6, TOWER_CX + 6, FLOOR5_Y, TOWER_CZ + 6, P.bronzeFlat, MAT_METAL);
-  // Glowing brass & Fresnel Lens assembly in center of 5F (strictly inside dx=-7..+7, dz=-7..+7)
-  g.box(TOWER_CX - 6, FLOOR5_Y + 1, TOWER_CZ - 6, TOWER_CX + 6, FLOOR5_Y + 10, TOWER_CZ + 6, P.bronzeFlat, MAT_METAL);
-  for (let y = FLOOR5_Y + 11; y <= FLOOR5_Y + 34; y += 1) {
-    const dy = (y - (FLOOR5_Y + 22.5)) / 12;
-    const rLens = Math.max(3, Math.round(7 * Math.sqrt(Math.max(0.2, 1 - dy * dy * 0.72))));
-    const isBrassRing = (y - FLOOR5_Y) % 6 === 0;
-    for (let dx = -rLens; dx <= rLens; dx += 1) {
-      for (let dz = -rLens; dz <= rLens; dz += 1) {
-        if (dx * dx + dz * dz > rLens * rLens) continue;
-        if (isBrassRing && dx * dx + dz * dz >= (rLens - 2) * (rLens - 2)) {
-          g.set(TOWER_CX + dx, y, TOWER_CZ + dz, P.brass, MAT_METAL);
-        } else {
-          const col = Math.abs(y - (FLOOR5_Y + 22.5)) < 5 ? P.lanternCore : P.hearthGlow;
-          g.set(TOWER_CX + dx, y, TOWER_CZ + dz, col, MAT_LAMP);
-        }
-      }
-    }
-  }
+  // Central ashlar & bronze newel column inside stairwell core supporting rotating 5F Fresnel beacon pedestal
+  g.box(TOWER_CX - 4, FLOOR1_Y, TOWER_CZ - 4, TOWER_CX + 4, FLOOR5_Y, TOWER_CZ + 4, P.ashlarDark, MAT_ASHLAR);
+  g.box(TOWER_CX - 6, FLOOR5_Y - 1, TOWER_CZ - 6, TOWER_CX + 6, FLOOR5_Y, TOWER_CZ + 6, P.bronzeFlat, MAT_FORGED);
+  g.box(TOWER_CX - 6, FLOOR5_Y + 1, TOWER_CZ - 6, TOWER_CX + 6, FLOOR5_Y + 10, TOWER_CZ + 6, P.bronzeFlat, MAT_FORGED);
+  g.box(TOWER_CX - 3, FLOOR5_Y + 11, TOWER_CZ - 3, TOWER_CX + 3, FLOOR5_Y + 12, TOWER_CZ + 3, P.brass, MAT_BRASS);
 
   // Ensure unobstructed 1F bottom approach to SW landing & 5F top landing clearance
   g.clearBox(TOWER_CX - 28, FLOOR1_Y + 1, TOWER_CZ + 12, TOWER_CX - 13, FLOOR1_Y + 28, TOWER_CZ + 34);
@@ -942,15 +1032,146 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       hLow.triCount += hHigh.triCount;
     }
   }
+
+  // Mount rotating Fresnel beacon kinetic submesh aligned cleanly to tower axis & seated onto bronze pedestal
+  const beaconPivot = toLocal(TOWER_CX + 0.5, FLOOR5_Y + 20.5, TOWER_CZ + 0.5);
+  const beaconBuffers = buildFresnelBeaconSubmesh(P, finishOpts);
+  if (hLow.object3D) {
+    if (!Array.isArray(hLow.object3D.children)) hLow.object3D.children = [];
+    hLow.object3D.children.push({
+      name: 'lighthouse_fresnel_beacon',
+      position: [...beaconPivot],
+      buffers: beaconBuffers,
+    });
+  }
+  const runtimeKineticParts = Object.freeze([
+    Object.freeze({
+      node: 'lighthouse_fresnel_beacon',
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: beaconPivot,
+      speed: 0.48,
+    }),
+  ]);
+  hLow.kineticParts = runtimeKineticParts;
   return hLow;
 }
 
-export default Object.freeze({
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 9.875,
+  depthM: 9.8125,
+  storeyHeightsM: Object.freeze([2.0, 2.0, 2.0, 4.0, 2.75]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.625,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'harbor_quay_primary',
+      planeCoordM: 4.9063,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 9.875,
+      flushFace: false,
+      cornerType: 'seawall_quoin_return',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'seaward_breakwater',
+      planeCoordM: -4.9063,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 9.875,
+      flushFace: false,
+      cornerType: 'seawall_quoin_return',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'freestanding_side',
+      planeCoordM: -4.9375,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 9.8125,
+      flushFace: false,
+      cornerType: 'hearth_chimney_flank',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'freestanding_side',
+      planeCoordM: 4.9375,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 9.8125,
+      flushFace: false,
+      cornerType: 'keeper_wing_gable',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_main_threshold_door',
+      portId: 'main_threshold_door',
+      role: 'primary_customs_portal',
+      at: Object.freeze([0, 0, 4.8112]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 2.07,
+      clearHeightM: 2.45,
+      thresholdY: 0.75,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_lighthouse_seawall',
+      minX: -4.9375,
+      maxX: 4.9375,
+      minZ: -4.9063,
+      maxZ: 4.9063,
+      baseY: 0.0,
+      topY: 0.75,
+      profile: 'stepped_harbor_seawall_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'seawall_tidal_sockle',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_weathered_harbor_plinth',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 0.75]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'customs_hall_ashlar',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_dressed_limestone_ashlar',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([0.75, 4.75]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'octagonal_beacon_drum',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_dressed_limestone_ashlar',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([4.75, 10.75]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_lighthouse_portico_lantern_w', kind: 'lantern', at: Object.freeze([-1.95, 2.05, 3.85]), normal: Object.freeze([0, 0, 1]), clearanceM: 1.3 }),
+    Object.freeze({ id: 'fix_lighthouse_portico_lantern_e', kind: 'lantern', at: Object.freeze([1.27, 2.05, 3.85]), normal: Object.freeze([0, 0, 1]), clearanceM: 1.3 }),
+    Object.freeze({ id: 'fix_lighthouse_pennant_w', kind: 'banner_bracket', at: Object.freeze([-1.95, 3.74, 4.15]), normal: Object.freeze([0, 0, 1]), clearanceM: 2.625 }),
+    Object.freeze({ id: 'fix_lighthouse_pennant_e', kind: 'banner_bracket', at: Object.freeze([1.27, 3.74, 4.15]), normal: Object.freeze([0, 0, 1]), clearanceM: 2.625 }),
+    Object.freeze({ id: 'fix_lighthouse_fresnel_beacon', kind: 'beacon_optic', at: Object.freeze([-0.34, 11.24, -0.02]), normal: Object.freeze([0, 1, 0]), clearanceM: 10.5 }),
+  ]),
+});
+
+export const moduleMeta = Object.freeze({
   id,
   entryId,
-  facadePlan,
-  interiorMeta,
-  build,
+  name: '海港巨石灯塔',
+  nameEn: 'Monumental Harbor Ashlar Lighthouse',
+  category: 'complex',
+  voxelSizeMeters: VS,
+  frontageSpec,
 });
 
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
@@ -996,12 +1217,24 @@ function _s2w6BaseBuild(...args) {
 export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.458},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.8112},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.458},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.0377,"y":0,"z":-0.1988},"yaw":3.1416},"contactLocal":{"position":{"x":-1.0377,"y":0,"z":-0.7379},"yaw":3.1416},"exitLocal":{"position":{"x":-1.0377,"y":0,"z":-0.1988},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.0377,"y":0,"z":-0.3823},"yaw":3.1416},"contactLocal":{"position":{"x":1.0377,"y":0,"z":-0.8854},"yaw":3.1416},"exitLocal":{"position":{"x":1.0377,"y":0,"z":-0.3823},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.0063,"z":0.4672},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.0063,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.0063,"z":0.4672},"yaw":3.1416}}]);
 export const furnishingMeta = Object.freeze({ interactionSockets });
 export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.8112]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.0377,0,-0.7379],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.0377,0,-0.8854],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.0063,0]}]});
-export const kineticParts = Object.freeze([]);
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'lighthouse_fresnel_beacon',
+    mode: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-0.345, 11.2413, -0.0288]),
+    speed: 0.48,
+  }),
+]);
 function __m18RawBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _s2w6BaseBuild(...args);
   if (handle && typeof handle === 'object') {
     handle.atomicSpec = atomicSpec;
+    handle.frontageSpec = frontageSpec;
+    if (handle.object3D && typeof handle.object3D === 'object') {
+      handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
+    }
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
         const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
@@ -1073,6 +1306,24 @@ export const spec = Object.freeze({
   doorClearHeightM: 3.4,
   voxelSizeMeters: VOXEL,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  frontageSpec,
+});
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  build,
+  buildVisual,
 });
 
 // --- Pure-JS contact sanitizer (BLD-UNI-MERGE18-INLINE) ---
