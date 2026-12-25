@@ -1,8 +1,12 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c2_ward_waist_morningstar_signet_rapier_sash.js
- * Wave-27F Hero Wearable v3 Waist Ornament (L3, belt): Morningstar Signet Rapier Sash.
- * Tilted pleated crimson silk duelist sash, gilded brass 8-point morningstar signet buckle,
- * twin swallowtail sash ends, and left-hip forged iron rapier frog carriage.
+ * Hero Wearable v3 Waist Ornament (L3, belt): Morningstar Signet Rapier Sash.
+ * Tailored anatomically to `body_cage_8head_v1` superellipse contours (torsoPow = 2.40)
+ * for zero-push multi-race fit: tilted pleated crimson silk duelist sash with braided
+ * brass borders, sculpted 8-point morningstar signet buckle, conformal front-right
+ * swallowtail sash ends, right-hip brass tie-ring, and rear-left forged iron & brass
+ * rapier scabbard frog carriage.
+ * Zero three imports. Zero U+00B7/emoji. Lazy build export.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
@@ -22,6 +26,7 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '晨星印章佩剑丝带',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
   layer: 3,
   layerToken: 'L3',
@@ -35,7 +40,7 @@ export const ASSET_ENTRY = Object.freeze({
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine']),
+  requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
   preserveMask: KEEP,
@@ -47,6 +52,37 @@ export const ASSET_ENTRY = Object.freeze({
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
+
+// Exact `body_cage_8head_v1` HeroBody pelvis/hip reference profile (cm):
+// [y, cx, cz, halfW, frontDepth, backDepth]
+const HERO_WAIST_RINGS = Object.freeze([
+  [69, 0, 0.2, 15.8, 8.1, 9.0],
+  [75, 0, 0.2, 16.0, 8.2, 9.2],
+  [84, 0, 0.1, 16.4, 8.5, 9.6],
+  [89, 0, 0.0, 15.9, 8.4, 9.7],
+  [94, 0, -0.1, 17.1, 8.9, 10.0],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
 
 function resolvePalette(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
@@ -76,8 +112,37 @@ function resolvePalette(o) {
   };
 }
 
-function quantTone(arr, idx) {
-  return arr[((idx % arr.length) + arr.length) % arr.length];
+function weaveTone(hex, x, y, z, phase = 0) {
+  const warp = ((x * 3 + z) & 3) === 0 ? 0.96 : 1.03;
+  const weft = (y & 3) === 0 ? 0.96 : 1.02;
+  const sheen = 1 + 0.065 * Math.sin(x * 0.42 + y * 0.55 + phase);
+  const grain = ((((Math.floor(x / 2) * 92837111) ^ (Math.floor(y / 2) * 689287499) ^ (Math.floor(z / 2) * 283923481)) >>> 0) % 5 - 2) * 0.016;
+  return scaleLinearHex(hex, warp * weft * sheen + grain) & 0xffffff;
+}
+
+function sashContourAt(y, ax) {
+  const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_WAIST_RINGS, y);
+  const clearX = y >= 99 ? 1.65 : 1.25;
+  const clearF = y >= 99 ? 1.55 : 1.35;
+  const clearB = y >= 99 ? 1.55 : 1.40;
+  const wall = 1.15;
+
+  const midW = Math.max(0, 1 - (ax / 19.5) ** 2);
+  const boostF = (y >= 98 ? 2.95 : y >= 95 ? 2.15 : 1.35) * midW;
+  const boostB = (y >= 95 ? 1.95 : 1.35) * midW;
+
+  const inRx = bodyRx + clearX;
+  const inFront = bodyFront + clearF + boostF;
+  const inBack = bodyBack + clearB + boostB;
+  return {
+    cz,
+    inRx,
+    inFront,
+    inBack,
+    outRx: inRx + wall,
+    outFront: inFront + wall,
+    outBack: inBack + wall,
+  };
 }
 
 function synthesizeDuelistSash(pal) {
@@ -87,166 +152,210 @@ function synthesizeDuelistSash(pal) {
   const ironTones = [r.ironDk, r.ironBase, r.ironLit, r.ironEdge];
 
   const voxelMap = new Map();
-  const stamp = (x, y, z, color, material, bone, region) => {
+  // Bind the entire waist sash + signet buckle + swallowtail ends + rapier frog seamlessly to `pelvis`
+  // so there is zero horizontal bone-origin split gap across the waist or medallion on any race.
+  const stamp = (x, y, z, color, material) => {
     const ix = Math.round(x);
-    const iy = Math.round(y) + 4;
+    const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 0) return;
-    if (iy < 93 && iz >= 4) return;
-    const outBone = iy >= 99 ? 'spine' : 'pelvis';
-    const outRegion = outBone === 'spine' ? 'ABDOMEN' : 'PELVIS';
-    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
+    voxelMap.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone: 'pelvis',
+      region: 'PELVIS',
+    });
   };
 
-  const cx = -0.5;
-  const cz = -1.0;
+  const torsoPow = 2.4;
 
-  // 1) Asymmetric tilted pleated crimson silk sash wrapping waist (pelvis / spine)
-  for (let y = 90; y <= 106; y += 1) {
-    const lowFlare = y <= 93 ? 1.1 : 0.0;
-    const rxOuter = 19.6 + (y >= 97 ? 0.2 : 0.6) + lowFlare;
-    const rzOuter = 12.2 + lowFlare;
-    const rxInner = 17.6 + lowFlare;
-    const rzInner = 10.2 + lowFlare;
-    for (let z = -15; z <= 14; z += 1) {
-      for (let x = -22; x <= 21; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const tilt = Math.round(dx * 0.14);
+  // 1) Asymmetric tilted pleated crimson silk duelist sash wrapping hip/waist seamlessly on `pelvis` (y = 89..101)
+  for (let y = 89; y <= 101; y += 1) {
+    const cRef = sashContourAt(y, 0);
+    const xLo = Math.floor(-cRef.outRx - 2);
+    const xHi = Math.ceil(cRef.outRx + 2);
+    const zLo = Math.floor(cRef.cz - cRef.outBack - 2);
+    const zHi = Math.ceil(cRef.cz + cRef.outFront + 2);
+
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cRef.cz;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+        const tilt = dx * 0.08;
         const ly = y - tilt;
-        if (ly < 93 || ly > 103) continue;
-        const dOut = (dx / rxOuter) ** 2 + (dz / rzOuter) ** 2;
-        const dIn = (dx / rxInner) ** 2 + (dz / rzInner) ** 2;
-        if (dOut > 1.0 || dIn < 1.0) continue;
+        if (ly < 90.5 || ly > 100.0) continue;
 
-        const bone = y >= 99 ? 'spine' : 'pelvis';
-        const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
-        const isEdgeTrim = ly === 93 || ly === 103;
-        if (isEdgeTrim) {
-          const bCol = quantTone(brassTones, Math.floor((x + z + 40) / 3));
-          stamp(x, y, z, bCol, 'brass', bone, region);
+        const c = sashContourAt(y, ax);
+        const rOutZ = dz >= 0 ? c.outFront : c.outBack;
+        const rInZ = dz >= 0 ? c.inFront : c.inBack;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        const qO = (ax / c.outRx) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / c.inRx) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // Lateral arm-channel clearance on stout/compact races (hanging elbows/wrists)
+        if (ax > 16.4 && dz > -4.5 && dz < 7.5) continue;
+        if (y >= 97 && ax > 13.0 && dz > 3.5 && dz < 9.0) continue;
+        // Localized rear tail-root clearance arch on pelvis (y <= 96) for tailed races
+        if (y <= 96 && ax < 3.0 && dz < -11.2) continue;
+
+        const isTopBorder = ly >= 99.0;
+        const isBotBorder = ly <= 91.5;
+        if (isTopBorder || isBotBorder) {
+          const bIdx = Math.abs(Math.floor((x + z + 40) / 2)) % brassTones.length;
+          stamp(x, y, z, weaveTone(brassTones[bIdx], x, y, z, 0.3), 'brass');
         } else {
-          // Horizontal silk pleat shading in 2-3cm bands
-          const pleat = (ly - 94) % 3;
-          const blockShift = Math.floor((x + 30) / 4) % 2;
-          const tIdx = Math.min(4, Math.max(0, pleat + (dz > 2 ? 1 : 0) + blockShift));
-          stamp(x, y, z, silkTones[tIdx], 'silk', bone, region);
+          const pleat = Math.floor(ly - 91.5) % 3;
+          const sheenBand = dz > 2 ? 1 : 0;
+          const tIdx = Math.min(4, Math.max(0, pleat + sheenBand));
+          stamp(x, y, z, weaveTone(silkTones[tIdx], x, y, z, dz * 0.2), 'silk');
         }
       }
     }
   }
 
-  // 2) Sculpted 8-point morningstar signet buckle on front center (pelvis/spine)
+  // Helper to evaluate front outer Z of the sash at (x, y)
+  const frontOuterZ = (x, y) => {
+    const dx = x + 0.5;
+    const ax = Math.abs(dx);
+    const c = sashContourAt(y, ax);
+    const u = Math.min(0.98, ax / c.outRx);
+    const zSpan = c.outFront * Math.pow(Math.max(0, 1 - u ** torsoPow), 1 / torsoPow);
+    return c.cz + zSpan;
+  };
+
+  // 2) Sculpted 8-point morningstar signet buckle inlaid flush on sash front center (y = 91..100, z = 12..14)
   for (let dy = -5; dy <= 5; dy += 1) {
     for (let dx = -5; dx <= 5; dx += 1) {
       const dist = Math.hypot(dx, dy);
-      if (dist > 5.4) continue;
-      const x = Math.round(cx + dx);
-      const y = 98 + dy;
-      const bone = y >= 99 ? 'spine' : 'pelvis';
-      const region = y >= 99 ? 'ABDOMEN' : 'PELVIS';
+      if (dist > 5.3) continue;
+      const x = Math.round(-0.5 + dx);
+      const y = 95 + dy;
+      const zSurf = Math.max(12, Math.min(13, Math.round(frontOuterZ(x, y))));
       const onAxis = Math.abs(dx) <= 1 || Math.abs(dy) <= 1;
-      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1 && dist <= 4.4;
+      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1 && dist <= 4.3;
       const starRay = onAxis || onDiag;
 
-      // Backing plate seated flush on sash front
-      stamp(x, y, 11, r.ironDk, 'iron', bone, region);
-      // Raised gilded bezel & crisp 8-point morningstar rays over dark iron face
-      if (dist >= 4.2) {
-        stamp(x, y, 12, brassTones[dy >= 0 ? 3 : 2], 'brass', bone, region);
+      if (dist >= 4.1) {
+        stamp(x, y, zSurf, weaveTone(dy >= 0 ? r.brassLit : r.brassBase, x, y, zSurf, 0.2), 'brass');
+        stamp(x, y, zSurf + 1, weaveTone(dy >= 0 ? r.brassLit : r.brassMid, x, y, zSurf + 1, 0.3), 'brass');
       } else if (dist <= 1.5) {
-        stamp(x, y, 12, r.silkPeak, 'silk', bone, region);
-        if (dist <= 1.0) stamp(x, y, 13, r.silkPeak, 'silk', bone, region);
+        stamp(x, y, zSurf, weaveTone(r.silkPeak, x, y, zSurf, 0.5), 'silk');
+        stamp(x, y, zSurf + 1, r.silkPeak, 'silk');
       } else if (starRay) {
-        stamp(x, y, 12, r.brassLit, 'brass', bone, region);
-        if (onAxis && dist >= 1.8 && dist <= 3.6) stamp(x, y, 13, r.brassLit, 'brass', bone, region);
+        stamp(x, y, zSurf, weaveTone(r.brassLit, x, y, zSurf, 0.4), 'brass');
+        if (onAxis && dist >= 1.8 && dist <= 3.6) {
+          stamp(x, y, zSurf + 1, r.brassLit, 'brass');
+        }
       } else {
-        stamp(x, y, 12, r.ironDk, 'iron', bone, region);
+        stamp(x, y, zSurf, weaveTone(r.ironDk, x, y, zSurf, 0), 'iron');
       }
     }
   }
 
-  // 3) Twin front-right swallowtail silk sash ends (pelvis -> thigh.R clearing thigh sweep)
-  for (let t = 0; t <= 16; t += 1) {
-    const y = 94 - t;
-    const bone = y >= 90 ? 'pelvis' : 'thigh.R';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_R';
-    const flare = t > 9 ? 1 : 0;
-    const baseZ = 10 + (t >= 4 ? 1 : 0);
-    // Primary tail
-    const px = 8 + Math.floor(t * 0.18);
+  // 3) Twin conformal front-right swallowtail crimson silk sash ends (y = 70..92, pelvis)
+  for (let t = 0; t <= 21; t += 1) {
+    const y = 91 - t;
+    const flare = t > 11 ? 1 : 0;
+    const px = 7 + Math.round(t * 0.12);
     for (let dx = -1; dx <= 1 + flare; dx += 1) {
-      if (t === 16 && dx === 0) continue; // swallowtail notch
+      if (t >= 20 && dx === 0) continue; // crisp swallowtail notch
+      const x = px + dx;
+      const zFace = Math.max(11, Math.min(12, Math.round(frontOuterZ(x, Math.max(89, y)))));
       const isBorder = dx === -1 || dx === 1 + flare;
-      const col = isBorder && t % 2 === 0 ? r.brassBase : silkTones[(t + Math.abs(dx)) % 4];
-      const mat = isBorder && t % 2 === 0 ? 'brass' : 'silk';
-      stamp(px + dx, y, baseZ, col, mat, bone, region);
-      stamp(px + dx, y, baseZ - 1, r.silkDeep, 'silk', bone, region);
+      const isBrass = isBorder && (t % 2 === 0);
+      const col = isBrass ? r.brassBase : silkTones[(t + Math.abs(dx)) % 4];
+      const mat = isBrass ? 'brass' : 'silk';
+      stamp(x, y, zFace, weaveTone(col, x, y, zFace, 0.2), mat);
+      stamp(x, y, zFace - 1, weaveTone(r.silkDeep, x, y, zFace - 1, 0), 'silk');
     }
-    // Secondary shorter trailing tail
-    if (t <= 12) {
-      const sx = 12 + Math.floor(t * 0.25);
+    if (t <= 15) {
+      const sx = 11 + Math.round(t * 0.12);
       for (let dx = -1; dx <= 1; dx += 1) {
-        if (t === 12 && dx === 0) continue;
-        stamp(sx + dx, y, 9 + (t >= 5 ? 1 : 0), silkTones[Math.min(4, 1 + (t % 3))], 'silk', bone, region);
+        if (t >= 14 && dx === 0) continue;
+        const x = sx + dx;
+        const zFace = Math.max(10, Math.min(11, Math.round(frontOuterZ(x, Math.max(89, y)))));
+        const col = (dx === 1 && t % 3 === 0) ? r.brassMid : silkTones[Math.min(4, 1 + (t % 3))];
+        const mat = (dx === 1 && t % 3 === 0) ? 'brass' : 'silk';
+        stamp(x, y, zFace, weaveTone(col, x, y, zFace, 0.5), mat);
+        stamp(x, y, zFace - 1, weaveTone(r.silkDeep, x, y, zFace - 1, 0), 'silk');
       }
     }
   }
-  // Connect sash ends firmly back to belt front
-  for (let x = 7; x <= 14; x += 1) {
-    for (let y = 92; y <= 95; y += 1) {
-      stamp(x, y, 9, r.silkMid, 'silk', 'pelvis', 'PELVIS');
-      stamp(x, y, 10, r.silkLit, 'silk', 'pelvis', 'PELVIS');
+  // Knotted silk sash anchor joining ends cleanly to front-right belt
+  for (let x = 6; x <= 13; x += 1) {
+    for (let y = 90; y <= 93; y += 1) {
+      const zFace = Math.max(11, Math.min(12, Math.round(frontOuterZ(x, y))));
+      stamp(x, y, zFace - 1, weaveTone(r.silkMid, x, y, zFace - 1, 0), 'silk');
+      stamp(x, y, zFace, weaveTone(r.silkLit, x, y, zFace, 0.3), 'silk');
     }
   }
 
-  // 4) Left-hip forged iron rapier frog carriage (-X side, clearing thigh.L & hand.L)
-  // Upper collar lug joining left side of sash
-  for (let y = 90; y <= 96; y += 1) {
-    for (let z = -3; z <= 3; z += 1) {
-      stamp(-19, y, z, r.ironBase, 'iron', 'pelvis', 'PELVIS');
-      stamp(-20, y, z, Math.abs(z) === 3 ? r.brassMid : r.ironLit, Math.abs(z) === 3 ? 'brass' : 'iron', 'pelvis', 'PELVIS');
+  // Right rear-hip brass keeper clasp & silk knot (z = -9..-5)
+  for (let y = 92; y <= 96; y += 1) {
+    for (let z = -9; z <= -5; z += 1) {
+      const isEdge = z === -9 || z === -5 || y === 92 || y === 96;
+      stamp(17, y, z, weaveTone(isEdge ? r.brassMid : r.silkMid, 17, y, z, 0.1), isEdge ? 'brass' : 'silk');
+      stamp(18, y, z, weaveTone(isEdge ? r.brassLit : r.silkLit, 18, y, z, 0.3), isEdge ? 'brass' : 'silk');
     }
   }
-  // Twin diagonal iron frog carrier straps descending along left hip (bound to thigh.L below y=89)
-  for (let step = 0; step <= 18; step += 1) {
-    const y = 91 - step;
-    const bone = y >= 90 ? 'pelvis' : 'thigh.L';
-    const region = y >= 90 ? 'PELVIS' : 'THIGH_L';
-    const zFront = Math.round(2 - step * 0.22);
-    const zBack = Math.round(-3 - step * 0.48);
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      if (dy === 0 && dz === 0) continue;
+      stamp(19, 94 + dy, -7 + dz, weaveTone(r.brassLit, 19, 94 + dy, -7 + dz, 0.2), 'brass');
+    }
+  }
 
-    // Front carrier strap
-    for (let dx = -21; dx <= -20; dx += 1) {
-      const col = step % 4 === 0 ? r.brassBase : ironTones[(step + 1) % 3];
-      const mat = step % 4 === 0 ? 'brass' : 'iron';
-      stamp(dx, y, zFront, col, mat, bone, region);
-      stamp(dx, y, zFront - 1, r.ironDk, 'iron', bone, region);
-    }
-    // Rear carrier strap
-    for (let dx = -21; dx <= -20; dx += 1) {
-      const col = step % 5 === 0 ? r.brassMid : ironTones[step % 3];
-      const mat = step % 5 === 0 ? 'brass' : 'iron';
-      stamp(dx, y, zBack, col, mat, bone, region);
-      stamp(dx, y, zBack - 1, r.ironDk, 'iron', bone, region);
-    }
-    // Bottom cradle cup uniting both straps
-    if (step >= 12 && step <= 16) {
-      const zMin = Math.min(zBack, zFront);
-      const zMax = Math.max(zBack, zFront);
-      for (let z = zMin; z <= zMax; z += 1) {
-        const isRing = z === zMin || z === zMax || step === 16;
-        stamp(-21, y, z, isRing ? r.brassLit : r.silkDeep, isRing ? 'brass' : 'silk', bone, region);
-        stamp(-22, y, z, isRing ? r.brassBase : r.ironEdge, isRing ? 'brass' : 'iron', bone, region);
-      }
+  // 4) Rear-left forged iron & brass rapier frog carriage (-X rear-lateral hip, z = -13..-5, y = 70..95)
+  for (let y = 90; y <= 95; y += 1) {
+    for (let z = -10; z <= -5; z += 1) {
+      const isBrass = z === -10 || z === -5 || y === 95;
+      stamp(-17, y, z, weaveTone(r.ironDk, -17, y, z, 0), 'iron');
+      stamp(-18, y, z, weaveTone(isBrass ? r.brassMid : r.ironBase, -18, y, z, 0.2), isBrass ? 'brass' : 'iron');
+      stamp(-19, y, z, weaveTone(isBrass ? r.brassLit : r.ironLit, -19, y, z, 0.4), isBrass ? 'brass' : 'iron');
     }
   }
-  // Lateral brass D-ring rosette on left hip buckle
+  // Ornate lateral brass D-ring rosette on left hip mount
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       const dist = Math.hypot(dy, dz);
-      if (dist >= 1.2 && dist <= 2.4) {
-        stamp(-21, 93 + dy, dz, r.brassLit, 'brass', 'pelvis', 'PELVIS');
+      if (dist >= 1.1 && dist <= 2.35) {
+        stamp(-20, 92 + dy, -7 + dz, weaveTone(r.brassLit, -20, 92 + dy, -7 + dz, 0.3), 'brass');
+      }
+    }
+  }
+  // Twin diagonal iron frog carrier straps sweeping down-and-back into the brass-rimmed scabbard cradle
+  for (let step = 0; step <= 21; step += 1) {
+    const y = 91 - step;
+    const zFront = Math.round(-6 - step * 0.11);
+    const zBack = Math.max(-12, Math.round(-9 - step * 0.15));
+    const xBase = -17;
+
+    for (let dx = -1; dx <= 0; dx += 1) {
+      const isRivet = step % 4 === 0;
+      stamp(xBase + dx, y, zFront, weaveTone(isRivet ? r.brassBase : ironTones[(step + 1) % 3], xBase + dx, y, zFront, 0), isRivet ? 'brass' : 'iron');
+      stamp(xBase + dx, y, zFront - 1, weaveTone(r.ironDk, xBase + dx, y, zFront - 1, 0), 'iron');
+
+      const isRearRivet = step % 5 === 0;
+      stamp(xBase + dx, y, zBack, weaveTone(isRearRivet ? r.brassMid : ironTones[step % 3], xBase + dx, y, zBack, 0), isRearRivet ? 'brass' : 'iron');
+      stamp(xBase + dx, y, zBack - 1, weaveTone(r.ironDk, xBase + dx, y, zBack - 1, 0), 'iron');
+    }
+
+    // Bottom scabbard cradle cup uniting both straps (y = 70..76)
+    if (step >= 15 && step <= 21) {
+      const zMin = Math.min(zBack, zFront);
+      const zMax = Math.max(zBack, zFront);
+      for (let z = zMin; z <= zMax; z += 1) {
+        const isRing = z === zMin || z === zMax || step === 15 || step === 21;
+        stamp(xBase, y, z, weaveTone(isRing ? r.brassLit : r.silkDeep, xBase, y, z, 0.2), isRing ? 'brass' : 'silk');
+        stamp(xBase - 1, y, z, weaveTone(isRing ? r.brassBase : r.ironEdge, xBase - 1, y, z, 0.3), isRing ? 'brass' : 'iron');
       }
     }
   }

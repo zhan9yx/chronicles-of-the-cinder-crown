@@ -13373,12 +13373,11 @@
       "indexedItems": 287,
       "races": 17,
       "runtimeItems": 287,
-      "admittedItems": 175,
-      "admittedPairs": 1630,
+      "admittedItems": 176,
+      "admittedPairs": 1651,
       "rejectedPairs": 219,
       "noRuntimeAdmission": [
         "c11_mhg_bonespike_salamander_jerkin",
-        "c11_mhg_crimsonmane_lionking_battlecoat",
         "c11_mhg_glowsilk_spiderweb_mantilla",
         "c11_mhg_ironfeather_eagle_plumecloak",
         "c11_mhg_mudgator_carapace_greatcloak",
@@ -13497,9 +13496,9 @@
         "motion_partial_pass": 42,
         "motion_verified_pass": 1
       },
-      "verifiedMotionPairs": 193,
+      "verifiedMotionPairs": 200,
       "failedMotionPairs": 622,
-      "unmeasuredMotionPairs": 273,
+      "unmeasuredMotionPairs": 266,
       "capeClearancePending": [
         "c11_mhg_glowsilk_spiderweb_mantilla",
         "c11_mhg_ironfeather_eagle_plumecloak",
