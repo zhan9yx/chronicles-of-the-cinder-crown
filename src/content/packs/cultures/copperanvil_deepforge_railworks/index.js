@@ -584,7 +584,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_ca_dish_coal_baked_mushroom_meat_pasty: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([62, 24, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.144, y: 0.0, z: -0.09 }), max: Object.freeze({ x: 0.144, y: 0.132, z: 0.09 }) }) }),
   c4_ca_dish_molten_cheese_stout_fondue_pot: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 34, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.159, y: 0.198, z: 0.111 }) }) }),
   c4_ca_furn_double_horn_mithril_anvil_station: Object.freeze({ mod: _p45Mod2, vs: 0.016, span: Object.freeze([124, 88, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.896, y: 0.0, z: -0.448 }), max: Object.freeze({ x: 0.896, y: 1.072, z: 0.448 }) }) }),
-  c4_ca_lab_minecart_turntable_switchhouse: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([128, 120, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -4.56 }), max: Object.freeze({ x: 4.68, y: 9.6, z: 4.56 }) }) }),
+  c4_ca_lab_minecart_turntable_switchhouse: Object.freeze({ mod: _p45Mod3, vs: 0.0625, span: Object.freeze([169, 189, 165]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2813, y: -1.0, z: -5.1563 }), max: Object.freeze({ x: 5.2813, y: 10.8125, z: 5.1563 }) }), kineticParts: _p45Mod3.kineticParts, furnishingMeta: _p45Mod3.furnishingMeta }),
   c4_ca_staff_master_assay_forgesmith: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([62, 56, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.8594, y: 1.625, z: 0.5156 }) }) }),
 });
 import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';

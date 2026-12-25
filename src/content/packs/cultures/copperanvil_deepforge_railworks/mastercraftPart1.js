@@ -2887,7 +2887,7 @@ function _upgradeLa28Entry(entry, cfg) {
 }
 
 const _LA28_SPECS = Object.freeze({
-  c4_ca_bld_blast_furnace_trip_hammer_foundry: _la28Spec(_la28_la33CaBldBlastFurnaceTripHammerFoundry, [173, 189, 176], true, true),
+  c4_ca_bld_blast_furnace_trip_hammer_foundry: _la28Spec(_la28_la33CaBldBlastFurnaceTripHammerFoundry, [173, 189, 176], false, true),
   c4_ca_lab_minecart_turntable_switchhouse: _la28Spec(_la28_la33CaLabMinecartTurntableSwitchhouse, [169, 189, 165]),
 });
 
