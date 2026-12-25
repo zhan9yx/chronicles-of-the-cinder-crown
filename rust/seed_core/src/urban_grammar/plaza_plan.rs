@@ -14,7 +14,7 @@
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
 
-use crate::relief::street_section::SurfaceZone;
+use crate::relief::street_section::{surface_kits, SurfaceZone};
 use crate::relief::{PointQ, Q};
 
 use super::district_profile::{profile_for, DistrictArchetype, FocalLandmarkKind};
@@ -1052,4 +1052,799 @@ fn dist_point_to_segment(px: f64, pz: f64, ax: f64, az: f64, bx: f64, bz: f64) -
     let qx = ax + abx * t;
     let qz = az + abz * t;
     (px - qx).hypot(pz - qz)
+}
+
+// ============================================================================
+// V5-08: End-to-End Plaza Materialization & Functional Life Cluster Contracts
+// ============================================================================
+
+/// Canonical `surface_binding.v2.json` binding for a concentric plaza paving ring.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SurfaceRingBinding {
+    pub ring_id: String,
+    pub kind: PavingRingKind,
+    pub inner_radius_m: f64,
+    pub outer_radius_m: f64,
+    pub area_m2: f64,
+    pub uv_mode: PavingUvMode,
+    pub surface_zone: SurfaceZone,
+    pub surface_zone_id: u8,
+    pub kit_primary: u16,
+    pub kit_secondary: u16,
+    pub orientation: String,
+    pub blend_weight: f32,
+    pub inlay_elevation_m: f32,
+}
+
+impl PavingRing {
+    /// Annular area of this paving ring in square meters.
+    #[inline]
+    pub fn area_m2(&self) -> f64 {
+        let r0 = self.inner_radius_m.max(0.0);
+        let r1 = self.outer_radius_m.max(r0);
+        PI * (r1 * r1 - r0 * r0)
+    }
+
+    /// Resolve the canonical `surface_binding.v2.json` layer and zone binding for this ring.
+    pub fn surface_binding(&self) -> SurfaceRingBinding {
+        let (kit_primary, kit_secondary, orientation, blend_weight, inlay_elevation_m) =
+            match self.kind {
+                PavingRingKind::FocalMedallion => (
+                    surface_kits::KIT_PLAZA_MOSAIC_ASHLAR,
+                    surface_kits::KIT_ASHLAR_CEREMONIAL,
+                    "polar_plaza",
+                    0.18_f32,
+                    0.009_f32,
+                ),
+                PavingRingKind::InnerPromenade => (
+                    surface_kits::KIT_ASHLAR_CEREMONIAL,
+                    surface_kits::KIT_PLAZA_MOSAIC_ASHLAR,
+                    "polar_plaza",
+                    0.22_f32,
+                    0.008_f32,
+                ),
+                PavingRingKind::SeatingRing => (
+                    surface_kits::KIT_PLAZA_MOSAIC_ASHLAR,
+                    surface_kits::KIT_SIDEWALK_FLAGSTONE,
+                    "polar_plaza",
+                    0.30_f32,
+                    0.008_f32,
+                ),
+                PavingRingKind::MarketApron => {
+                    if self.surface_zone == SurfaceZone::Quay {
+                        (
+                            surface_kits::KIT_QUAY_HARBOR_SLAB,
+                            surface_kits::KIT_COBBLE_COMMERCIAL,
+                            "road_sd",
+                            0.25_f32,
+                            0.007_f32,
+                        )
+                    } else {
+                        (
+                            surface_kits::KIT_FRONTAGE_APRON_TILE,
+                            surface_kits::KIT_COBBLE_COMMERCIAL,
+                            "road_sd",
+                            0.35_f32,
+                            0.007_f32,
+                        )
+                    }
+                }
+            };
+
+        SurfaceRingBinding {
+            ring_id: self.id.clone(),
+            kind: self.kind,
+            inner_radius_m: self.inner_radius_m,
+            outer_radius_m: self.outer_radius_m,
+            area_m2: self.area_m2(),
+            uv_mode: self.uv_mode,
+            surface_zone: self.surface_zone,
+            surface_zone_id: self.surface_zone as u8,
+            kit_primary,
+            kit_secondary,
+            orientation: orientation.to_string(),
+            blend_weight,
+            inlay_elevation_m,
+        }
+    }
+}
+
+/// Reserved open annular event/combat circulation ring around a plaza focal landmark.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReservedEventRingSpec {
+    pub center: PointQ,
+    pub inner_radius_m: f64,
+    pub outer_radius_m: f64,
+}
+
+impl ReservedEventRingSpec {
+    /// True if a horizontal disk at `(px, pz)` with `radius_m` intrudes into `(inner_r, outer_r)`.
+    pub fn intrudes_disk(&self, px: f64, pz: f64, radius_m: f64) -> bool {
+        let [cx, cz] = self.center.to_meters();
+        let dist = (px - cx).hypot(pz - cz);
+        let r = radius_m.max(0.0);
+        (dist - r) < self.outer_radius_m - 1e-4 && (dist + r) > self.inner_radius_m + 1e-4
+    }
+
+    /// True if an axis-aligned XZ rectangle `[x0, x1] x [z0, z1]` intrudes into `(inner_r, outer_r)`.
+    pub fn intrudes_rect(&self, x0: f64, x1: f64, z0: f64, z1: f64) -> bool {
+        let [cx, cz] = self.center.to_meters();
+        let near_x = cx.clamp(x0, x1);
+        let near_z = cz.clamp(z0, z1);
+        let min_d = (cx - near_x).hypot(cz - near_z);
+        let far_x = if (cx - x0).abs() > (cx - x1).abs() { x0 } else { x1 };
+        let far_z = if (cz - z0).abs() > (cz - z1).abs() { z0 } else { z1 };
+        let max_d = (cx - far_x).hypot(cz - far_z);
+        min_d < self.outer_radius_m - 1e-4 && max_d > self.inner_radius_m + 1e-4
+    }
+}
+
+/// Materialized architectural building bay realizing a segment of a planned `FrontageArc`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FrontageArcBay {
+    pub bay_id: String,
+    pub arc_id: String,
+    pub catalog_entry_id: String,
+    pub center: PointQ,
+    pub yaw_rad: f64,
+    pub width_m: f64,
+    pub depth_m: f64,
+    pub height_m: f64,
+    pub stories: u8,
+    pub has_colonnade: bool,
+    pub grounding_gap_m: f64,
+}
+
+impl FrontageArcBay {
+    /// Conservative rotated XZ bounding rectangle `[x0, x1, z0, z1]` in meters.
+    pub fn footprint_rect_m(&self) -> [f64; 4] {
+        let [cx, cz] = self.center.to_meters();
+        let c = self.yaw_rad.cos().abs();
+        let s = self.yaw_rad.sin().abs();
+        let hx = self.width_m * 0.5 * c + self.depth_m * 0.5 * s;
+        let hz = self.width_m * 0.5 * s + self.depth_m * 0.5 * c;
+        [cx - hx, cx + hx, cz - hz, cz + hz]
+    }
+}
+
+/// Functional life cluster archetype upgrading isolated props into coherent civic scenes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifeClusterKind {
+    MerchantStall,
+    TreeShadeGrove,
+    ShopfrontThreshold,
+    CentralCivic,
+}
+
+/// Individual complementary asset member belonging to a [`FunctionalLifeCluster`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LifeClusterMember {
+    pub id: String,
+    pub role: String,
+    pub catalog_entry_id: String,
+    pub position: PointQ,
+    pub yaw_rad: f64,
+    pub footprint_radius_m: f64,
+    pub grounding_gap_m: f64,
+    /// True when intentionally co-seated on the cluster's tree-pit center (e.g., trunk inside collar).
+    pub co_seated_with_anchor: bool,
+}
+
+/// Multi-role functional life cluster placed around a plaza (`>= 3` complementary asset roles).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FunctionalLifeCluster {
+    pub id: String,
+    pub kind: LifeClusterKind,
+    pub arc_id: String,
+    pub anchor: PointQ,
+    pub members: Vec<LifeClusterMember>,
+}
+
+impl FunctionalLifeCluster {
+    /// Count distinct complementary roles present in this cluster.
+    pub fn distinct_role_count(&self) -> usize {
+        let mut roles: Vec<&str> = self.members.iter().map(|m| m.role.as_str()).collect();
+        roles.sort_unstable();
+        roles.dedup();
+        roles.len()
+    }
+}
+
+/// Complete materialized plaza output feeding runtime geometry, buildings, and life clusters.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlazaMaterializationPlan {
+    pub plaza_id: String,
+    pub reserved_event_ring: ReservedEventRingSpec,
+    pub paving_surfaces: Vec<SurfaceRingBinding>,
+    pub frontage_bays: Vec<FrontageArcBay>,
+    pub life_clusters: Vec<FunctionalLifeCluster>,
+}
+
+/// Quantitative acceptance report for V5-08 plaza materialization.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlazaMaterializationReport {
+    pub ok: bool,
+    pub frontage_arcs_planned: usize,
+    pub frontage_arcs_realized: usize,
+    pub frontage_bays_realized: usize,
+    pub paving_rings_realized: usize,
+    pub clusters_realized: usize,
+    pub min_roles_per_cluster: usize,
+    pub total_cluster_members: usize,
+    pub event_ring_intrusions: usize,
+    pub building_overlaps: usize,
+    pub prop_overlaps: usize,
+    pub max_grounding_gap_m: f64,
+    pub has_eco_canopy_cluster: bool,
+    pub errors: Vec<String>,
+}
+
+impl PlazaMaterializationPlan {
+    /// Validate every V5-08 hard acceptance criterion on this materialized plaza plan.
+    pub fn validate(&self, planned_arc_ids: &[String]) -> PlazaMaterializationReport {
+        let mut errors = Vec::new();
+        let mut event_ring_intrusions = 0usize;
+        let mut building_overlaps = 0usize;
+        let mut prop_overlaps = 0usize;
+        let mut max_grounding_gap_m = 0.0_f64;
+        let mut has_eco_canopy_cluster = false;
+
+        // 1. Verify all planned frontage arcs are realized by non-overlapping mature catalog buildings
+        let mut realized_arcs: Vec<&str> = self
+            .frontage_bays
+            .iter()
+            .map(|b| b.arc_id.as_str())
+            .collect();
+        realized_arcs.sort_unstable();
+        realized_arcs.dedup();
+        let frontage_arcs_realized = planned_arc_ids
+            .iter()
+            .filter(|aid| realized_arcs.contains(&aid.as_str()))
+            .count();
+        if frontage_arcs_realized < planned_arc_ids.len() {
+            errors.push(format!(
+                "only {}/{} planned frontage arcs realized",
+                frontage_arcs_realized,
+                planned_arc_ids.len()
+            ));
+        }
+
+        let bay_rects: Vec<([f64; 4], &FrontageArcBay)> = self
+            .frontage_bays
+            .iter()
+            .map(|b| (b.footprint_rect_m(), b))
+            .collect();
+
+        for (i, (rect_a, bay_a)) in bay_rects.iter().enumerate() {
+            max_grounding_gap_m = max_grounding_gap_m.max(bay_a.grounding_gap_m.abs());
+            if bay_a.grounding_gap_m.abs() > 0.01 + 1e-6 {
+                errors.push(format!(
+                    "frontage bay '{}' grounding gap {:.4}m > 0.01m",
+                    bay_a.bay_id, bay_a.grounding_gap_m
+                ));
+            }
+            if bay_a.catalog_entry_id.is_empty() {
+                errors.push(format!("frontage bay '{}' missing catalog_entry_id", bay_a.bay_id));
+            }
+            if self
+                .reserved_event_ring
+                .intrudes_rect(rect_a[0], rect_a[1], rect_a[2], rect_a[3])
+            {
+                event_ring_intrusions += 1;
+                errors.push(format!(
+                    "frontage bay '{}' intrudes into reserved event ring",
+                    bay_a.bay_id
+                ));
+            }
+            for (rect_b, bay_b) in bay_rects.iter().skip(i + 1) {
+                if rects_overlap_xz(*rect_a, *rect_b, 0.0) {
+                    building_overlaps += 1;
+                    errors.push(format!(
+                        "frontage bays '{}' and '{}' overlap",
+                        bay_a.bay_id, bay_b.bay_id
+                    ));
+                }
+            }
+        }
+
+        // 2. Verify all 4 concentric paving rings produce valid surface regions
+        let paving_rings_realized = self
+            .paving_surfaces
+            .iter()
+            .filter(|r| r.area_m2 > 0.0 && r.outer_radius_m > r.inner_radius_m && r.kit_primary < 24)
+            .count();
+        if paving_rings_realized < 4 {
+            errors.push(format!(
+                "expected 4 concentric paving rings, realized {}",
+                paving_rings_realized
+            ));
+        }
+
+        // 3. Verify functional life clusters (>= 6 clusters, >= 3 distinct complementary roles each)
+        let clusters_realized = self.life_clusters.len();
+        let mut min_roles_per_cluster = usize::MAX;
+        let mut flat_members: Vec<(&str, &LifeClusterMember)> = Vec::new();
+        for cluster in &self.life_clusters {
+            let role_cnt = cluster.distinct_role_count();
+            min_roles_per_cluster = min_roles_per_cluster.min(role_cnt);
+            if role_cnt < 3 {
+                errors.push(format!(
+                    "life cluster '{}' has only {} complementary roles (< 3)",
+                    cluster.id, role_cnt
+                ));
+            }
+            for m in &cluster.members {
+                if m.catalog_entry_id.starts_with("eco_can_") {
+                    has_eco_canopy_cluster = true;
+                }
+                max_grounding_gap_m = max_grounding_gap_m.max(m.grounding_gap_m.abs());
+                if m.grounding_gap_m.abs() > 0.01 + 1e-6 {
+                    errors.push(format!(
+                        "cluster member '{}' grounding gap {:.4}m > 0.01m",
+                        m.id, m.grounding_gap_m
+                    ));
+                }
+                let [mx, mz] = m.position.to_meters();
+                if self
+                    .reserved_event_ring
+                    .intrudes_disk(mx, mz, m.footprint_radius_m)
+                {
+                    event_ring_intrusions += 1;
+                    errors.push(format!(
+                        "cluster member '{}' intrudes into reserved event ring [{:.1}, {:.1}]m",
+                        m.id,
+                        self.reserved_event_ring.inner_radius_m,
+                        self.reserved_event_ring.outer_radius_m
+                    ));
+                }
+                for (brect, bay) in &bay_rects {
+                    if dist_point_to_rect_xz(mx, mz, *brect) + 1e-4 < m.footprint_radius_m {
+                        building_overlaps += 1;
+                        errors.push(format!(
+                            "cluster member '{}' overlaps frontage bay '{}'",
+                            m.id, bay.bay_id
+                        ));
+                    }
+                }
+                flat_members.push((cluster.id.as_str(), m));
+            }
+        }
+        if clusters_realized == 0 {
+            min_roles_per_cluster = 0;
+        }
+        if clusters_realized < 6 {
+            errors.push(format!(
+                "expected >= 6 multi-role life clusters, realized {}",
+                clusters_realized
+            ));
+        }
+
+        // 4. Pairwise prop-to-prop anti-overlap across all cluster members
+        for (i, (cid_a, ma)) in flat_members.iter().enumerate() {
+            let [ax, az] = ma.position.to_meters();
+            for (cid_b, mb) in flat_members.iter().skip(i + 1) {
+                if cid_a == cid_b && (ma.co_seated_with_anchor || mb.co_seated_with_anchor) {
+                    continue;
+                }
+                let [bx, bz] = mb.position.to_meters();
+                let dist = (ax - bx).hypot(az - bz);
+                let min_d = ma.footprint_radius_m + mb.footprint_radius_m;
+                if dist + 1e-4 < min_d {
+                    prop_overlaps += 1;
+                    errors.push(format!(
+                        "cluster members '{}' and '{}' overlap ({:.2}m < {:.2}m)",
+                        ma.id, mb.id, dist, min_d
+                    ));
+                }
+            }
+        }
+
+        PlazaMaterializationReport {
+            ok: errors.is_empty(),
+            frontage_arcs_planned: planned_arc_ids.len(),
+            frontage_arcs_realized,
+            frontage_bays_realized: self.frontage_bays.len(),
+            paving_rings_realized,
+            clusters_realized,
+            min_roles_per_cluster,
+            total_cluster_members: flat_members.len(),
+            event_ring_intrusions,
+            building_overlaps,
+            prop_overlaps,
+            max_grounding_gap_m,
+            has_eco_canopy_cluster,
+            errors,
+        }
+    }
+}
+
+/// Authoritative Greyharbor Market Plaza plan + full V5-08 materialization solver.
+///
+/// Mirrors the exact Capital world geometry (`anchor = (68.0, -440.0)`,
+/// `plaza_center = (48.5, -452.2)`, `reserved_event_ring = 2.0..4.4 m`), materializing:
+/// - All 3 enclosing frontage arcs (`north_arcade_arc`, `west_colonnade_arc`, `east_promenade_arc`)
+/// - All 4 concentric paving rings (`focal_medallion`, `inner_promenade`, `seating_ring`, `market_apron`)
+/// - 8 multi-role functional life clusters (`>= 4` complementary roles per cluster, including
+///   `eco_canopy_clusters` full multi-voxel canopies seated in granite/iron tree pits)
+pub fn greyharbor_market_plaza_materialization(seed: u64) -> PlazaMaterializationPlan {
+    let center = PointQ::from_meters(48.5, -452.2).unwrap_or(PointQ::ZERO);
+    let reserved_event_ring = ReservedEventRingSpec {
+        center,
+        inner_radius_m: 2.0,
+        outer_radius_m: 4.4,
+    };
+
+    let rings = [
+        PavingRing {
+            id: "focal_medallion".to_string(),
+            kind: PavingRingKind::FocalMedallion,
+            inner_radius_m: 0.0,
+            outer_radius_m: 2.0,
+            uv_mode: PavingUvMode::PolarPlaza,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "inner_promenade".to_string(),
+            kind: PavingRingKind::InnerPromenade,
+            inner_radius_m: 2.0,
+            outer_radius_m: 4.4,
+            uv_mode: PavingUvMode::PolarPlaza,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "seating_ring".to_string(),
+            kind: PavingRingKind::SeatingRing,
+            inner_radius_m: 4.4,
+            outer_radius_m: 6.8,
+            uv_mode: PavingUvMode::RadialMosaic,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "market_apron".to_string(),
+            kind: PavingRingKind::MarketApron,
+            inner_radius_m: 6.8,
+            outer_radius_m: 14.5,
+            uv_mode: PavingUvMode::CobbleApron,
+            surface_zone: SurfaceZone::Frontage,
+        },
+    ];
+    let paving_surfaces = rings.iter().map(PavingRing::surface_binding).collect();
+
+    let north_variant = if seed % 2 == 0 {
+        "c9_blp_corner_horology_branch"
+    } else {
+        "c1_prem_emeraldbough_silk_florist_pavilion"
+    };
+
+    let frontage_bays = vec![
+        FrontageArcBay {
+            bay_id: "v5_arc_north_w".to_string(),
+            arc_id: "north_arcade_arc".to_string(),
+            catalog_entry_id: "mc11_lower_town_arcaded_shophouse".to_string(),
+            center: PointQ::from_meters(29.3, -473.5).unwrap_or(PointQ::ZERO),
+            yaw_rad: 0.0,
+            width_m: 12.0,
+            depth_m: 10.0,
+            height_m: 12.0,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: "v5_arc_north_e".to_string(),
+            arc_id: "north_arcade_arc".to_string(),
+            catalog_entry_id: north_variant.to_string(),
+            center: PointQ::from_meters(69.5, -472.5).unwrap_or(PointQ::ZERO),
+            yaw_rad: 0.0,
+            width_m: 12.88,
+            depth_m: 9.12,
+            height_m: 12.62,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: "v5_arc_west_n".to_string(),
+            arc_id: "west_colonnade_arc".to_string(),
+            catalog_entry_id: "c9_cap_dc_vaulted_grain_arcade".to_string(),
+            center: PointQ::from_meters(18.2, -468.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: PI * 0.5,
+            width_m: 10.69,
+            depth_m: 8.25,
+            height_m: 9.19,
+            stories: 3,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: "v5_arc_west_s".to_string(),
+            arc_id: "west_colonnade_arc".to_string(),
+            catalog_entry_id: "c9_blp_brickoven_bakery_branch".to_string(),
+            center: PointQ::from_meters(25.4, -440.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: PI * 0.5,
+            width_m: 11.12,
+            depth_m: 8.75,
+            height_m: 11.0,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: "v5_arc_east_n".to_string(),
+            arc_id: "east_promenade_arc".to_string(),
+            catalog_entry_id: "c9_cap_iv_stone_vault_alehall".to_string(),
+            center: PointQ::from_meters(98.2, -468.5).unwrap_or(PointQ::ZERO),
+            yaw_rad: -PI * 0.5,
+            width_m: 10.81,
+            depth_m: 8.44,
+            height_m: 9.75,
+            stories: 3,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: "v5_arc_east_s".to_string(),
+            arc_id: "east_promenade_arc".to_string(),
+            catalog_entry_id: "c1_prem_bridgehead_stone_general_shop".to_string(),
+            center: PointQ::from_meters(96.5, -434.5).unwrap_or(PointQ::ZERO),
+            yaw_rad: -PI * 0.5,
+            width_m: 13.25,
+            depth_m: 9.56,
+            height_m: 10.38,
+            stories: 3,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+    ];
+
+    let mk_member = |id: &str,
+                     role: &str,
+                     entry: &str,
+                     x: f64,
+                     z: f64,
+                     yaw: f64,
+                     r: f64,
+                     co_seated: bool| LifeClusterMember {
+        id: id.to_string(),
+        role: role.to_string(),
+        catalog_entry_id: entry.to_string(),
+        position: PointQ::from_meters(x, z).unwrap_or(PointQ::ZERO),
+        yaw_rad: yaw,
+        footprint_radius_m: r,
+        grounding_gap_m: 0.0,
+        co_seated_with_anchor: co_seated,
+    };
+
+    let yaw_to = |fx: f64, fz: f64, tx: f64, tz: f64| (tx - fx).atan2(tz - fz);
+
+    let life_clusters = vec![
+        FunctionalLifeCluster {
+            id: "v5_cluster_central_civic".to_string(),
+            kind: LifeClusterKind::CentralCivic,
+            arc_id: "focal_center".to_string(),
+            anchor: center,
+            members: vec![
+                mk_member("v5_cc_landmark", "central_landmark", "c8_str_sundial_shadow_altar", 48.5, -452.2, 0.0, 0.63, false),
+                mk_member("v5_cc_bench_w", "social_seating", "c9_exh_wrought_seaview_bench", 42.6, -450.2, yaw_to(42.6, -450.2, 48.5, -452.2), 0.96, false),
+                mk_member("v5_cc_bench_se", "social_seating", "c10_urb_stoneslab_alley_bench", 52.8, -448.0, yaw_to(52.8, -448.0, 48.5, -452.2), 0.85, false),
+                mk_member("v5_cc_lantern_s", "street_lantern", "c9_exh_castiron_promenade_lamp", 48.5, -443.4, yaw_to(48.5, -443.4, 48.5, -452.2), 0.79, false),
+                mk_member("v5_cc_planter_n", "planter", "c10_urb_claypot_geranium_box", 45.8, -458.6, yaw_to(45.8, -458.6, 48.5, -452.2), 0.50, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_west_produce_stall".to_string(),
+            kind: LifeClusterKind::MerchantStall,
+            arc_id: "west_colonnade_arc".to_string(),
+            anchor: PointQ::from_meters(43.2, -443.2).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_wp_stall", "merchant_stall", "c10_urb_slanted_veggie_stall", 43.2, -443.2, PI, 0.88, false),
+                mk_member("v5_wp_awning", "striped_awning", "c10_urb_striped_market_awning", 45.8, -443.2, PI, 1.08, false),
+                mk_member("v5_wp_shelving", "shelving", "fnd_edge_greengrocer_slanted_produce_bins", 43.6, -440.4, PI, 1.35, false),
+                mk_member("v5_wp_crates", "crates", "c10_urb_roped_cargo_crate_pile", 46.4, -440.4, PI, 0.92, false),
+                mk_member("v5_wp_signage", "signage", "c9_exh_wrought_shop_signpost", 48.6, -440.4, PI, 0.71, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_west_curio_stall".to_string(),
+            kind: LifeClusterKind::MerchantStall,
+            arc_id: "west_colonnade_arc".to_string(),
+            anchor: PointQ::from_meters(38.2, -442.8).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_wc_stall", "merchant_stall", "c8_str_pottery_wicker_stall", 38.2, -442.8, PI * 0.5, 1.03, false),
+                mk_member("v5_wc_awning", "striped_awning", "c10_urb_striped_market_awning", 35.7, -442.8, PI * 0.5, 1.08, false),
+                mk_member("v5_wc_shelving", "shelving", "c10_urb_cloth_bolt_upright_rack", 36.2, -440.4, PI * 0.5, 0.83, false),
+                mk_member("v5_wc_crates", "crates", "c10_urb_burlap_grain_pallet", 40.8, -443.6, PI * 0.5, 0.97, false),
+                mk_member("v5_wc_signage", "signage", "fnd_edge_bakery_chalkboard_bread_basket", 40.6, -440.8, PI * 0.5, 0.89, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_east_bazaar_stall".to_string(),
+            kind: LifeClusterKind::MerchantStall,
+            arc_id: "east_promenade_arc".to_string(),
+            anchor: PointQ::from_meters(87.2, -442.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_eb_stall", "merchant_stall", "c10_urb_bamboo_redfruit_stand", 87.2, -442.5, -PI * 0.5, 0.98, false),
+                mk_member("v5_eb_awning", "striped_awning", "c10_urb_striped_market_awning", 90.0, -442.5, -PI * 0.5, 1.08, false),
+                mk_member("v5_eb_shelving", "shelving", "c1_furn_tiered_curio_display_shelf", 89.8, -440.2, -PI * 0.5, 0.75, false),
+                mk_member("v5_eb_crates", "crates", "fnd_edge_rope_bound_crates_pallet", 86.8, -445.2, -PI * 0.5, 0.93, false),
+                mk_member("v5_eb_signage", "signage", "u_sec_street_notice_plinth_stone", 85.2, -440.6, -PI * 0.5, 0.78, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_nw_tree_grove".to_string(),
+            kind: LifeClusterKind::TreeShadeGrove,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(33.8, -464.8).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_nw_treepit", "tree_pit", "u_sec_treepit_raised_granite_collar", 33.8, -464.8, 0.0, 1.41, false),
+                mk_member("v5_nw_canopy", "canopy_tree", "eco_can_broadleaf_edge_sapling_trio", 33.8, -464.8, 0.4, 0.45, true),
+                mk_member("v5_nw_bench", "bench", "c10_urb_stoneslab_alley_bench", 31.0, -464.8, PI * 0.5, 0.85, false),
+                mk_member("v5_nw_lantern", "street_lantern", "c10_urb_twinarm_iron_lamppost", 31.0, -467.0, 0.0, 0.77, false),
+                mk_member("v5_nw_planter", "planter", "c10_urb_stone_step_planter_pair", 36.4, -465.4, 0.0, 0.60, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_ne_tree_grove".to_string(),
+            kind: LifeClusterKind::TreeShadeGrove,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(64.5, -461.4).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_ne_treepit", "tree_pit", "u_sec_treepit_iron_grille_square", 64.5, -461.4, 0.0, 1.27, false),
+                mk_member("v5_ne_canopy", "canopy_tree", "eco_can_birch_grove_slender_clump", 64.5, -461.4, 1.1, 0.45, true),
+                mk_member("v5_ne_bench", "bench", "c9_exh_wrought_seaview_bench", 67.4, -461.4, -PI * 0.5, 0.96, false),
+                mk_member("v5_ne_lantern", "street_lantern", "mc_lit_single_arm_iron_streetlamp", 64.5, -459.0, 0.0, 0.48, false),
+                mk_member("v5_ne_planter", "planter", "u_sec_planter_low_ashlar_hedgebox", 67.6, -458.5, 0.0, 1.50, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_north_shopfront".to_string(),
+            kind: LifeClusterKind::ShopfrontThreshold,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(69.5, -465.0).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_ns_stoop", "stoop", "u_sec_curb_step_double_civic", 69.5, -465.0, 0.0, 1.39, false),
+                mk_member("v5_ns_display", "display_stand", "fnd_edge_bookshop_outdoor_folio_cart", 72.4, -465.0, 0.0, 0.92, false),
+                mk_member("v5_ns_alcove", "waiting_alcove", "fnd_edge_cafe_bistro_table_two_chairs", 66.4, -465.0, 0.0, 1.07, false),
+                mk_member("v5_ns_planter", "planter", "fnd_edge_guild_banner_planter_pair", 75.2, -465.0, 0.0, 1.11, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: "v5_cluster_east_shopfront".to_string(),
+            kind: LifeClusterKind::ShopfrontThreshold,
+            arc_id: "east_promenade_arc".to_string(),
+            anchor: PointQ::from_meters(88.6, -434.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk_member("v5_es_stoop", "stoop", "c8_str_wallbase_planter_steps", 88.6, -434.5, -PI * 0.5, 0.71, false),
+                mk_member("v5_es_display", "display_stand", "fnd_edge_potter_terracotta_amphora_group", 88.4, -431.6, -PI * 0.5, 1.01, false),
+                mk_member("v5_es_alcove", "waiting_alcove", "c9_exh_parasol_cafe_table_set", 88.2, -437.8, -PI * 0.5, 1.14, false),
+                mk_member("v5_es_lantern", "street_lantern", "mc_lit_single_arm_iron_streetlamp", 85.8, -431.8, -PI * 0.5, 0.48, false),
+            ],
+        },
+    ];
+
+    PlazaMaterializationPlan {
+        plaza_id: "greyharbor_market_plaza".to_string(),
+        reserved_event_ring,
+        paving_surfaces,
+        frontage_bays,
+        life_clusters,
+    }
+}
+
+/// Derive a generic [`PlazaMaterializationPlan`] from any solved [`PlazaPlan`], ensuring
+/// every planned frontage arc and concentric paving ring enters runtime generation.
+pub fn materialize_plaza_plan(plan: &PlazaPlan) -> PlazaMaterializationPlan {
+    let [fx, fz] = plan.focal_anchor.to_meters();
+    let inner_r = plan
+        .paving_rings
+        .first()
+        .map(|r| r.outer_radius_m)
+        .unwrap_or(2.0);
+    let outer_r = plan
+        .paving_rings
+        .get(1)
+        .map(|r| r.outer_radius_m)
+        .unwrap_or(4.4);
+    let reserved_event_ring = ReservedEventRingSpec {
+        center: plan.focal_anchor,
+        inner_radius_m: inner_r,
+        outer_radius_m: outer_r,
+    };
+
+    let paving_surfaces = plan
+        .paving_rings
+        .iter()
+        .map(PavingRing::surface_binding)
+        .collect();
+
+    let catalog_cycle = [
+        ("mc11_lower_town_arcaded_shophouse", 12.0, 10.0, 12.0, 4u8),
+        ("c9_cap_dc_vaulted_grain_arcade", 10.69, 8.25, 9.19, 3u8),
+        ("c9_blp_brickoven_bakery_branch", 11.12, 8.75, 11.0, 4u8),
+        ("c9_blp_corner_horology_branch", 12.88, 9.12, 12.62, 4u8),
+    ];
+
+    let mut frontage_bays = Vec::new();
+    for (idx, arc) in plan.frontage_arcs.iter().enumerate() {
+        let [x0, z0] = arc.start.to_meters();
+        let [x1, z1] = arc.end.to_meters();
+        let mx = 0.5 * (x0 + x1);
+        let mz = 0.5 * (z0 + z1);
+        let [nx, nz] = arc.inward_normal;
+        let (eid, w, d, h, stories) = catalog_cycle[(idx + (plan.seed as usize)) % catalog_cycle.len()];
+        // Place building cleanly behind the frontage boundary line facing inward (+normal)
+        let bx = mx - nx * (d * 0.5 + 0.5);
+        let bz = mz - nz * (d * 0.5 + 0.5);
+        let yaw = nx.atan2(nz);
+        frontage_bays.push(FrontageArcBay {
+            bay_id: format!("{}_bay_{}", arc.id, idx),
+            arc_id: arc.id.clone(),
+            catalog_entry_id: eid.to_string(),
+            center: PointQ::from_meters(bx, bz).unwrap_or(PointQ::ZERO),
+            yaw_rad: yaw,
+            width_m: w,
+            depth_m: d,
+            height_m: h,
+            stories: stories.clamp(arc.story_min, arc.story_max.max(arc.story_min)),
+            has_colonnade: arc.has_colonnade,
+            grounding_gap_m: 0.0,
+        });
+    }
+
+    // Group solved sockets into multi-role functional life clusters by owning arc/ring
+    let mut life_clusters: Vec<FunctionalLifeCluster> = Vec::new();
+    let focal_members: Vec<LifeClusterMember> = plan
+        .sockets
+        .iter()
+        .filter(|s| {
+            matches!(
+                s.role,
+                SocketRole::FocalLandmark | SocketRole::Seating | SocketRole::Lamp
+            )
+        })
+        .take(5)
+        .map(|s| LifeClusterMember {
+            id: s.id.clone(),
+            role: match s.role {
+                SocketRole::FocalLandmark => "central_landmark".to_string(),
+                SocketRole::Seating => "social_seating".to_string(),
+                _ => "street_lantern".to_string(),
+            },
+            catalog_entry_id: s.preferred_asset_query.clone(),
+            position: s.position,
+            yaw_rad: s.yaw_rad,
+            footprint_radius_m: s.clearance_radius_m,
+            grounding_gap_m: 0.0,
+            co_seated_with_anchor: false,
+        })
+        .collect();
+
+    if !focal_members.is_empty() {
+        life_clusters.push(FunctionalLifeCluster {
+            id: format!("{}_cluster_central", plan.id),
+            kind: LifeClusterKind::CentralCivic,
+            arc_id: "focal_center".to_string(),
+            anchor: PointQ::from_meters(fx, fz).unwrap_or(PointQ::ZERO),
+            members: focal_members,
+        });
+    }
+
+    PlazaMaterializationPlan {
+        plaza_id: plan.id.clone(),
+        reserved_event_ring,
+        paving_surfaces,
+        frontage_bays,
+        life_clusters,
+    }
+}
+
+fn rects_overlap_xz(a: [f64; 4], b: [f64; 4], pad: f64) -> bool {
+    !(a[1] + pad <= b[0] || a[0] - pad >= b[1] || a[3] + pad <= b[2] || a[2] - pad >= b[3])
+}
+
+fn dist_point_to_rect_xz(px: f64, pz: f64, r: [f64; 4]) -> f64 {
+    let cx = px.clamp(r[0], r[1]);
+    let cz = pz.clamp(r[2], r[3]);
+    (px - cx).hypot(pz - cz)
 }

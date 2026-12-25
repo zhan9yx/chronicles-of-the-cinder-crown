@@ -20,6 +20,7 @@ extends Node3D
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const Round5City = preload("res://scripts/seed_round5_city.gd")
 const Expansion = preload("res://scripts/seed_city_expansion.gd")
+const PlazaRuntime = preload("res://scripts/v5_plaza_runtime.gd")
 const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
@@ -590,13 +591,19 @@ var _grammar_reports: Dictionary = {}
 var _grammar_palettes: Dictionary = {}
 var _grammar_summary: Dictionary = {}
 
+# V5-08 Greyharbor Plaza & Functional Life Clusters runtime state
+var _plaza_root: Node3D = null
+var _plaza_materialization: Dictionary = {}
+var _plaza_reserved_rings: Array[Dictionary] = []
+var _plaza_legacy_yield_rects: Array[Dictionary] = []
+
 
 func _exit_tree() -> void:
 	clear_dressing(true)
 
 
 func clear_dressing(reset_relief_v5: bool = false) -> void:
-	for root_child: Node in [_multimesh_root, _interactive_root, _collision_body]:
+	for root_child: Node in [_multimesh_root, _interactive_root, _collision_body, _plaza_root]:
 		if root_child != null and is_instance_valid(root_child):
 			if root_child.get_parent() == self:
 				remove_child(root_child)
@@ -605,6 +612,10 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 	_multimesh_root = null
 	_interactive_root = null
 	_collision_body = null
+	_plaza_root = null
+	_plaza_materialization.clear()
+	_plaza_reserved_rings.clear()
+	_plaza_legacy_yield_rects.clear()
 	clear_district_grammar()
 
 	_building_exclusions.clear()
@@ -1162,6 +1173,14 @@ func get_interactive_count() -> int:
 	return _interactive_nodes.size()
 
 
+func get_plaza_materialization_report() -> Dictionary:
+	return _plaza_materialization.duplicate(true)
+
+
+func get_plaza_root() -> Node3D:
+	return _plaza_root
+
+
 func apply_quality_tier(quality_tier: String) -> void:
 	var scale_mult: float = 1.0
 	match quality_tier.strip_edges():
@@ -1220,6 +1239,10 @@ func dress_capital(
 	_collision_body.name = "DressedPropCollisionBody"
 	add_child(_collision_body)
 
+	_plaza_root = Node3D.new()
+	_plaza_root.name = "PlazaMaterialization"
+	add_child(_plaza_root)
+
 	# 1. Build strict exclusion geometry from ALL buildings, spawns, NPCs, props, hydro & connectors
 	_build_exclusion_volumes(plan, landmarks_map, connectors, extra_building_exclusions, extra_occupied_points)
 
@@ -1259,6 +1282,7 @@ func dress_capital(
 		_dress_catalog_avenue_and_plaza_trees(terraces, rng)
 
 	# Infill goes last so neither old save IDs nor old entrance locations move.
+	_plaza_legacy_yield_rects.clear()
 	var round6_stats := _plan_expansion(plan, terraces, effective_hydrator)
 
 	# 3. Hydrate interactive Node3D instances & compile batched MultiMeshInstance3D static clutter
@@ -1402,7 +1426,7 @@ func dress_capital(
 				var rec: Dictionary = rec_raw as Dictionary
 				var pos_v: Vector3 = rec["pos"] as Vector3
 				var dist_to_pilot: float = Vector2(pos_v.x, pos_v.z).distance_to(V05_ACTIVE_DISTRICT_CENTER_XZ)
-				if rec.has("round6_slot") or rec.has("round5_district") or not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
+				if rec.has("round6_slot") or rec.has("round5_district") or rec.has("v5_cluster_id") or not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
 					near_recs.append(rec)
 				else:
 					# Keep 1 in 2 distant street props as stylized silhouette proxies
@@ -1553,6 +1577,7 @@ func dress_capital(
 		"total_props": _placed_props.size(),
 		"round5_city": round5_stats,
 		"round6_city": round6_stats,
+		"plaza_materialization": _plaza_materialization.duplicate(true),
 		"hydromill_slice_props": _hydromill_slice_prop_count,
 		"catalog_trees_available": _available_catalog_trees.size(),
 		"catalog_trees_placed": _placed_catalog_trees_count,
@@ -1730,6 +1755,45 @@ func _build_exclusion_volumes(
 		if sd is Dictionary:
 			var pos: Vector3 = _vec3((sd as Dictionary).get("pos", [0.0, 0.0, 0.0]))
 			_soft_exclusions.append({"x0": pos.x - 5.5, "x1": pos.x + 5.5, "z0": pos.z - 5.5, "z1": pos.z + 5.5, "y": pos.y})
+
+	# 4b. V5-08 Greyharbor Market Plaza reserved event ring (2.0-4.4m) & architectural bay yield rects
+	if spawns.has("market_plaza") and spawns["market_plaza"] is Dictionary:
+		var mp_anchor: Vector3 = _vec3((spawns["market_plaza"] as Dictionary).get("pos", [68.0, 12.0, -440.0]))
+		var mp_plan: Dictionary = Expansion.compose_plaza_plan("market_plaza")
+		var ev_ring: Dictionary = mp_plan.get("reserved_event_ring", {}) as Dictionary
+		if not ev_ring.is_empty():
+			var ev_off: Vector2 = ev_ring.get("center", Vector2.ZERO) as Vector2
+			_plaza_reserved_rings.append({
+				"district": "market_plaza",
+				"world_center": Vector2(mp_anchor.x + ev_off.x, mp_anchor.z + ev_off.y),
+				"inner_r": float(ev_ring.get("inner_r", 2.0)),
+				"outer_r": float(ev_ring.get("outer_r", 4.4)),
+				"y": mp_anchor.y,
+			})
+		for arc_raw: Variant in (mp_plan.get("frontage_arcs", []) as Array):
+			if arc_raw is Dictionary:
+				for bay_raw: Variant in ((arc_raw as Dictionary).get("bays", []) as Array):
+					if bay_raw is Dictionary:
+						var boff: Vector2 = (bay_raw as Dictionary).get("offset", Vector2.ZERO) as Vector2
+						var bx: float = mp_anchor.x + boff.x
+						var bz: float = mp_anchor.z + boff.y
+						_plaza_legacy_yield_rects.append({
+							"x0": bx - 7.5, "x1": bx + 7.5,
+							"z0": bz - 7.5, "z1": bz + 7.5,
+							"y": mp_anchor.y,
+						})
+		for clu_raw: Variant in (mp_plan.get("life_clusters", []) as Array):
+			if clu_raw is Dictionary:
+				for m_raw: Variant in ((clu_raw as Dictionary).get("members", []) as Array):
+					if m_raw is Dictionary:
+						var moff: Vector2 = (m_raw as Dictionary).get("offset", Vector2.ZERO) as Vector2
+						var mx: float = mp_anchor.x + moff.x
+						var mz: float = mp_anchor.z + moff.y
+						_plaza_legacy_yield_rects.append({
+							"x0": mx - 2.2, "x1": mx + 2.2,
+							"z0": mz - 2.2, "z1": mz + 2.2,
+							"y": mp_anchor.y,
+						})
 
 	var p_spawn: Vector3 = _vec3(plan.get("player_spawn", [-324.0, 34.0, -468.0]))
 	_soft_exclusions.append({"x0": p_spawn.x - 5.5, "x1": p_spawn.x + 5.5, "z0": p_spawn.z - 5.5, "z1": p_spawn.z + 5.5, "y": p_spawn.y})
@@ -2390,16 +2454,30 @@ func _plan_round5_city(plan: Dictionary, terraces: Array, hydrator: SeedAssetHyd
 
 
 func _plan_expansion(plan: Dictionary, terraces: Array, hydrator: SeedAssetHydrator) -> Dictionary:
+	_plaza_legacy_yield_rects.clear()
 	var expansion := Expansion.new(hydrator)
-	var stats := {"placed": 0, "rejected": 0, "by_district": {}, "rejected_by_reason": {}, "slots": []}
+	var stats := {
+		"placed": 0,
+		"rejected": 0,
+		"by_district": {},
+		"rejected_by_reason": {},
+		"slots": [],
+		"plaza_materialization": {},
+	}
 	var anchors := Expansion.anchors(plan)
 	var seed_value := int(plan.get("world_seed", preload("res://data/world_atlas_v1.json").data.freeport_survey_seed))
 	var stream := get_parent()
 	var ground := Callable(stream, "get_ground_height_at") if stream != null and stream.has_method("get_ground_height_at") else Callable()
+	if _plaza_root == null:
+		_plaza_root = Node3D.new()
+		_plaza_root.name = "PlazaMaterialization"
+		add_child(_plaza_root)
+	_plaza_materialization.clear()
 	for district: String in anchors:
 		var anchor := _vec3(anchors[district])
 		stats.by_district[district] = 0
-		for slot: Dictionary in Expansion.frontage(district):
+		var plaza_plan: Dictionary = Expansion.compose_plaza_plan(district)
+		for slot: Dictionary in plaza_plan.get("slots", []):
 			if stats.by_district[district] >= Expansion.BUDGETS[district]:
 				break
 			var point := anchor + Vector3(slot.offset.x, 0, slot.offset.y)
@@ -2444,6 +2522,22 @@ func _plan_expansion(plan: Dictionary, terraces: Array, hydrator: SeedAssetHydra
 				"district": district, "zone": Expansion.PROFILES[district][0], "support_gap_m": gap})
 			stats.placed += 1
 			stats.by_district[district] += 1
+		# V5-08: Materialize ALL planned frontage_arcs, concentric paving_rings, and functional life_clusters
+		if district == "market_plaza" and not (plaza_plan.get("life_clusters", []) as Array).is_empty():
+			var mat_report: Dictionary = PlazaRuntime.materialize_plaza_for_district(
+				self,
+				district,
+				plaza_plan,
+				anchor,
+				plan,
+				terraces,
+				hydrator,
+				ground,
+				_plaza_root,
+				_collision_body
+			)
+			_plaza_materialization[district] = mat_report
+			stats.plaza_materialization[district] = mat_report
 	return stats
 
 
@@ -2574,6 +2668,26 @@ func _try_place_prop(
 	):
 		if SeedHydromillSliceComposer.point_in_protected_sightline(pos.x, pos.z, radius * 0.5):
 			return false
+
+	# 5c. V5-08: Protect plaza reserved_event_ring (2.0-4.4m) & architectural bay yield rects
+	var is_round5_authored: bool = role.begins_with("round5_")
+	for ring_rec: Dictionary in _plaza_reserved_rings:
+		if absf(pos.y - float(ring_rec.get("y", 0.0))) > 4.0:
+			continue
+		var check_r: float = 0.08 if is_round5_authored else radius
+		if PlazaRuntime.intrudes_reserved_event_ring(Vector2(pos.x, pos.z), check_r, ring_rec):
+			return false
+	if not is_round5_authored:
+		for yr: Dictionary in _plaza_legacy_yield_rects:
+			if absf(pos.y - float(yr.get("y", 0.0))) > 4.0:
+				continue
+			if (
+				pos.x >= float(yr["x0"]) - radius
+				and pos.x <= float(yr["x1"]) + radius
+				and pos.z >= float(yr["z0"]) - radius
+				and pos.z <= float(yr["z1"]) + radius
+			):
+				return false
 
 	# 6. Spatial hash prop-to-prop anti-overlap
 	var cx: int = int(floor(pos.x / SPATIAL_CELL_SIZE_M))
