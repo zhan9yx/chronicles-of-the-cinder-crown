@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v1.8`, evolved `2026-12-25` across **`88/88` 5-Capital flagship buildings** [`64/64` Greyharbor + `24/24` Dawncrest/Whitebirch/Ironvein/Frostgate], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
+> **Status**: Living Engineering & Craft Standard (`v1.9`, evolved `2026-12-25` across **`92` 5-Capital flagship & top-frequency street buildings** [`88/88` flagship landmarks + top-4 street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v1.9` (`2026-12-25`, Batch L2-Arch #23 `f174d15a`, Top-4 Capital Street Buildings = 23 Live Placements)**:
+  - **Cloth Sanitizer `kind` & `pin: 'left'` Flagpole Formula**: Always tag vertical porch valances with `kind: 'awning'` and free-standing clothesline/flagpole cloths with `kind: 'bunting'` so `clothPlacementSanitizer.js` does not reclassify them as wall banners and shift them off openings (`shiftedOffOpening: 0`). For `pin: 'left'` pennants at `rotation: [0, rotY, 0]`, offset the center by `+(w / 2) * (cos(rotY), 0, -sin(rotY))` from the `2x2` pole center and stamp brass halyard rings along the vertical pin line.
+  - **Semantic Roof Loops & Post-Sculpt `measureOccupied(g)`**: Replace legacy `lockRoof()` (which omits semantic material keys and overwrites attic windows) with explicit semantic pitched roof loops (`tile`/`ashlar`/`timber`) carving attic gable windows *after* roof assembly; always compute `occ = measureOccupied(g)` strictly after asymmetric chimneys/porches/cranes are stamped so glass/cloth coordinates match `finish()` to `0.00 vox`.
 
 - **`v1.8` (`2026-12-25`, Batches L2-Arch #19-#22, completing **`88/88` 5-Capital Hero Landmarks** on `main`)**:
   - **Milestone**: Completed **`24/24` (`100%`) `grand_capital_core_plazas`** across Dawncrest, Whitebirch, Ironvein, and Frostgate -> **`88/88` flagship capital landmarks** (`20/20` Megacity + `20/20` Civic + `24/24` Freeport + `24/24` 4-Capitals) unified at single-gold `0.0625m` with `0` `matte_voxel`, `0` occluded glass, `0` floating cloth, `0` static water, and full 10-field `frontageSpec`.
