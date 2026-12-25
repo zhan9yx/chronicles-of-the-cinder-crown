@@ -82,6 +82,7 @@ var _fluid_basins: Array = []
 var _fluid_sources: Array = []
 var _waterwheel_anchors: Array = []
 var _interactables: Array = []
+var _precinct_interactables: Array = []
 var _kinetic_parts: Array = []
 var _npc_stations: Array = []
 var _wilds_anchors: Dictionary = {}
@@ -214,6 +215,7 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_fluid_sources.clear()
 	_waterwheel_anchors.clear()
 	_interactables.clear()
+	_precinct_interactables.clear()
 	_kinetic_parts.clear()
 	_npc_stations.clear()
 	_wilds_anchors.clear()
@@ -405,6 +407,41 @@ func get_hlod() -> MegacityHlod:
 
 func get_city_dresser() -> SeedCityDresser:
 	return _city_dresser
+
+
+func get_interactables() -> Array:
+	return _interactables
+
+
+func get_precinct_interactables() -> Array:
+	return _precinct_interactables.duplicate(true)
+
+
+func register_precinct_interactables(records: Array) -> int:
+	var added: int = 0
+	var seen: Dictionary = {}
+	for existing_v: Variant in _interactables:
+		if existing_v is Dictionary:
+			var eid: String = str((existing_v as Dictionary).get("id", (existing_v as Dictionary).get("placement_id", "")))
+			if not eid.is_empty():
+				seen[eid] = true
+	for raw_v: Variant in records:
+		if not (raw_v is Dictionary):
+			continue
+		var rec: Dictionary = (raw_v as Dictionary).duplicate(true)
+		var rid: String = str(rec.get("id", rec.get("placement_id", "")))
+		if rid.is_empty():
+			rid = "precinct_interactable_%d" % (_interactables.size() + 1)
+			rec["id"] = rid
+		if seen.has(rid):
+			continue
+		if not rec.has("source"):
+			rec["source"] = "m2_08_precinct"
+		seen[rid] = true
+		_precinct_interactables.append(rec)
+		_interactables.append(rec)
+		added += 1
+	return added
 
 
 func get_hydromill_slice_composer() -> SeedHydromillSliceComposer:
@@ -906,6 +943,13 @@ func build_true_scale_world(
 		_interactables.append(di_raw)
 	for df_raw: Variant in _city_dresser.get_fluid_basins():
 		_fluid_basins.append(df_raw)
+	# M2-08: wire capital precinct grammar interactive sockets and dry fluid shells into WorldStream ledgers.
+	var grammar_dresser: SeedPropDresser = _city_dresser.get_grammar_dresser() if _city_dresser.has_method("get_grammar_dresser") else null
+	if grammar_dresser != null and is_instance_valid(grammar_dresser):
+		register_precinct_interactables(grammar_dresser.get_interactables())
+		for gfc_raw: Variant in grammar_dresser.get_dry_fluid_containers():
+			if gfc_raw is Dictionary:
+				_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
 
 	# 8. Extract NPC stations & Wilds ecology anchors
 	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
@@ -1023,6 +1067,7 @@ func build_true_scale_world(
 		"fluid_source_count": _fluid_sources.size(),
 		"waterwheel_anchor_count": _waterwheel_anchors.size(),
 		"interactable_count": _interactables.size(),
+		"precinct_interactable_count": _precinct_interactables.size(),
 		"kinetic_part_count": _kinetic_parts.size(),
 		"hydrated_sources": source_counts.duplicate(true),
 		"hlod_stats": _hlod.get_lod_stats(),
@@ -1045,6 +1090,7 @@ func build_true_scale_world(
 		"fluid_sources": _fluid_sources,
 		"waterwheel_anchors": _waterwheel_anchors,
 		"interactables": _interactables,
+		"precinct_interactables": _precinct_interactables,
 		"player_spawn": player_spawn,
 		"district_spawns": _district_spawns,
 		"district_spawn_info": _district_spawn_info,

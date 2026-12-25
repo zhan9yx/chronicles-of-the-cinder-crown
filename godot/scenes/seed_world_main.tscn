@@ -68,6 +68,7 @@ edge_fade = 0.48
 script = ExtResource("1_world_main")
 metadata/v07_visual_site_enabled = true
 metadata/default_visual_style_preset = "B"
+metadata/m4_world_services_composed = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_Seed")

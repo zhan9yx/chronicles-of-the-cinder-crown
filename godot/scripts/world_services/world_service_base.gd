@@ -26,6 +26,7 @@ enum LifecycleState {
 }
 
 var _context: WorldContext = null
+var _bound_host: Node3D = null
 var _lifecycle_state: int = LifecycleState.UNCONFIGURED
 var _owned_nodes: Array[Node] = []
 var _ticks_executed: int = 0
@@ -60,6 +61,24 @@ func is_active() -> bool:
 
 func get_context() -> WorldContext:
 	return _context
+
+
+func bind_host(host: Node3D) -> void:
+	_bound_host = host
+
+
+func _world() -> Variant:
+	if _bound_host != null and is_instance_valid(_bound_host):
+		return _bound_host
+	if _context != null and _context.world_host != null and is_instance_valid(_context.world_host):
+		return _context.world_host
+	return null
+
+
+func _peer(service_id: StringName) -> Variant:
+	if _context != null:
+		return _context.get_service(service_id)
+	return null
 
 
 func configure(context: WorldContext) -> Error:
@@ -160,6 +179,7 @@ func shutdown() -> void:
 	release_owned_nodes()
 	_lifecycle_state = LifecycleState.SHUTDOWN
 	_context = null
+	_bound_host = null
 
 
 func attach_owned_node(node: Node, parent: Node = null) -> Node:

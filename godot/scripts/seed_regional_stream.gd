@@ -7,6 +7,7 @@ const Expansion = preload("res://scripts/seed_city_expansion.gd")
 const Ecotone = preload("res://scripts/seed_ecotone_stream.gd")
 const Round5Habitat = preload("res://scripts/seed_round5_habitat.gd")
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
+const CityDresser = preload("res://scripts/seed_city_dresser.gd")
 const ROAD_SHADER = preload("res://shaders/capital_cobble_relief.gdshader")
 signal terrain_exclusions_changed(source_id: String, records: Array)
 
@@ -53,6 +54,16 @@ var _tier := ""
 var _bounds: Dictionary = {}
 var _missing: Dictionary = {}
 var _round5_catalog: Dictionary = {}
+var _town_precinct_dresser: Node3D = null
+var _town_precinct_summary: Dictionary = {}
+var _town_precinct_sites: PackedStringArray = PackedStringArray()
+var _town_precinct_interactables: Array[Dictionary] = []
+var _town_precinct_dirty: bool = false
+var _known_town_precinct_ids: Dictionary = {}
+
+
+func _exit_tree() -> void:
+	clear_town_precincts()
 
 
 func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground: Callable,
@@ -67,6 +78,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	for group: Dictionary in _groups.values():
 		group.root.free()
 	_groups.clear()
+	clear_town_precincts()
 	_queue.clear()
 	_wild_cells.clear()
 	_water.clear()
@@ -236,7 +248,10 @@ func pump(allow_blocking: bool = true) -> void:
 			or Time.get_ticks_usec() - _exclusions_dirty_since >= EXCLUSION_REFRESH_USEC):
 		_exclusions_dirty_since = -1
 		_publish_exclusions.call_deferred()
-	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending())
+	if _town_precinct_dirty and _queue.is_empty():
+		_town_precinct_dirty = false
+		_sync_active_town_precincts(allow_blocking)
+	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending() or _town_precinct_dirty)
 
 
 func _new_group(key: String, kind: String, center: Vector2, radius: float, lots: Array) -> void:
@@ -282,11 +297,15 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 	for key: String in _groups.keys():
 		var rec: Dictionary = _groups[key]
 		if p.distance_to(rec.center) > float(rec.radius):
+			if rec.kind == "town":
+				_town_precinct_dirty = true
 			_water.erase(key)
 			rec.root.free()
 			_groups.erase(key)
 			continue
 		if edited:
+			if rec.kind == "town":
+				_town_precinct_dirty = true
 			# Re-probe in the same order, keeping unaffected instances and
 			# their collision bodies alive while neighboring jobs are pending.
 			rec.footprints.clear()
@@ -303,6 +322,11 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 		var center := Vector2(site.x, site.z)
 		if p.distance_to(center) <= SITE_ENTER_M:
 			_new_group(site.id, site.kind, center, SITE_LEAVE_M, _site_lots[site.id])
+			if site.kind == "town":
+				_town_precinct_dirty = true
+	if not _has_active_town_group():
+		clear_town_precincts()
+		_town_precinct_dirty = false
 	var route_reach := ceili(ROAD_ENTER_M / CELL_M)
 	_wild_cells.clear()
 	for z in range(next.y - route_reach, next.y + route_reach + 1):
@@ -331,7 +355,147 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 			item.priority = 0 if p.distance_to(_groups[item.group].center) < 50.0 else 2
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.priority > b.priority if a.priority != b.priority else a.sequence > b.sequence)
-	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending())
+	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending() or _town_precinct_dirty)
+
+
+func _has_active_town_group() -> bool:
+	for rec: Dictionary in _groups.values():
+		if str(rec.get("kind", "")) == "town":
+			return true
+	return false
+
+
+func clear_town_precincts() -> void:
+	if _town_precinct_dresser != null and is_instance_valid(_town_precinct_dresser):
+		if _town_precinct_dresser.has_method("clear_district_grammar"):
+			_town_precinct_dresser.call("clear_district_grammar")
+		if _town_precinct_dresser.get_parent() == self:
+			remove_child(_town_precinct_dresser)
+		_town_precinct_dresser.free()
+	_town_precinct_dresser = null
+	_town_precinct_summary.clear()
+	_town_precinct_sites = PackedStringArray()
+	_town_precinct_interactables.clear()
+
+
+func get_town_precinct_summary() -> Dictionary:
+	return _town_precinct_summary.duplicate(true)
+
+
+func get_town_precinct_interactables() -> Array[Dictionary]:
+	return _town_precinct_interactables.duplicate(true)
+
+
+## M2-08 runtime wiring: dress procedural town greens via SeedCityDresser.dress_town_precincts().
+## Can be invoked explicitly (all_towns=true or filtered to active towns) or automatically
+## when regional town groups finish streaming in.
+func dress_town_precincts(options: Dictionary = {}) -> Dictionary:
+	if _atlas.is_empty() or _hydrator == null:
+		return {"ok": false, "reason": "regional_stream_unconfigured", "precinct_count": 0, "placed": 0}
+	var all_towns: bool = bool(options.get("all_towns", true))
+	var active_ids: Array[String] = []
+	for key: String in _groups.keys():
+		var rec: Dictionary = _groups[key] as Dictionary
+		if str(rec.get("kind", "")) == "town" and int(rec.get("buildings", 0)) > 0:
+			active_ids.append(key)
+	var atlas_for_dress: Dictionary = _atlas
+	if not all_towns:
+		if active_ids.is_empty():
+			clear_town_precincts()
+			return {"ok": true, "scope": "towns", "precinct_count": 0, "placed": 0, "by_district": {}}
+		var filtered_sites: Array = []
+		for site_v: Variant in (_atlas.get("sites", []) as Array):
+			if site_v is Dictionary and active_ids.has(str((site_v as Dictionary).get("id", ""))):
+				filtered_sites.append(site_v)
+		atlas_for_dress = _atlas.duplicate(false)
+		atlas_for_dress["sites"] = filtered_sites
+	clear_town_precincts()
+	var dresser: Node3D = CityDresser.new() as Node3D
+	dresser.name = "TownPrecinctDresser"
+	add_child(dresser)
+	_town_precinct_dresser = dresser
+	var mount_enabled: bool = bool(options.get("mount", true))
+	var sample_ground: Callable = _ground
+	var obstacles: Array = []
+	for tid: String in active_ids:
+		var rec: Dictionary = _groups[tid] as Dictionary
+		for job: Dictionary in (rec.get("jobs", []) as Array):
+			if is_instance_valid(job.get("node", null)):
+				var p2: Vector2 = job.get("point", Vector2.ZERO) as Vector2
+				var r: float = _half_bounds(str(job.get("entry", ""))).length()
+				obstacles.append({"pos": Vector3(p2.x, (job.node as Node3D).position.y, p2.y), "radius": maxf(r, 0.85)})
+	var support_fn := func(px: float, pz: float, ref_y: float) -> Dictionary:
+		if not sample_ground.is_valid():
+			return {"ok": true, "y": ref_y}
+		var g: Variant = sample_ground.call(px, pz)
+		if not (g is Dictionary):
+			return {"ok": false}
+		var gd: Dictionary = g as Dictionary
+		if bool(gd.get("pending", false)):
+			return {"ok": false}
+		if not Plan.dry_site(gd, 28.0, 0.08):
+			return {"ok": false}
+		return {"ok": true, "y": float(gd.get("height_m", ref_y))}
+	var extra_reject := func(pos: Vector3, radius: float) -> String:
+		var xz := Vector2(pos.x, pos.z)
+		if _near_road(xz, radius + 0.45):
+			return "vehicle_lane"
+		if _outside.is_valid() and not bool(_outside.call(xz)):
+			return "capital_exclusion"
+		return ""
+	var ctx: Dictionary = {
+		"hydrator": _hydrator,
+		"mount": mount_enabled,
+		"support_fn": support_fn,
+		"obstacles": obstacles,
+		"extra_reject": extra_reject,
+	}
+	var summary: Dictionary = dresser.call("dress_town_precincts", _seed_value, atlas_for_dress, _hydrator, ctx) as Dictionary
+	_town_precinct_summary = summary.duplicate(true)
+	_town_precinct_sites = PackedStringArray(active_ids)
+	_town_precinct_interactables.clear()
+	var grammar_dresser: Variant = dresser.call("get_grammar_dresser") if dresser.has_method("get_grammar_dresser") else null
+	if grammar_dresser != null and is_instance_valid(grammar_dresser) and grammar_dresser.has_method("get_interactables"):
+		for it_v: Variant in (grammar_dresser.call("get_interactables") as Array):
+			if it_v is Dictionary:
+				var it_copy: Dictionary = (it_v as Dictionary).duplicate(true)
+				it_copy["source"] = "m2_08_town_precinct"
+				_town_precinct_interactables.append(it_copy)
+	if int(summary.get("placed", 0)) == 0 and not mount_enabled:
+		clear_town_precincts()
+		_town_precinct_summary = summary.duplicate(true)
+	return _town_precinct_summary.duplicate(true)
+
+
+func _get_known_town_precinct_ids() -> Dictionary:
+	if _known_town_precinct_ids.is_empty():
+		var probe: Node3D = CityDresser.new() as Node3D
+		if probe.has_method("get_town_precincts"):
+			for p_v: Variant in (probe.call("get_town_precincts") as Array):
+				if p_v is Dictionary:
+					var sid: String = str((p_v as Dictionary).get("site_id", ""))
+					if not sid.is_empty():
+						_known_town_precinct_ids[sid] = true
+		probe.free()
+	return _known_town_precinct_ids
+
+
+func _sync_active_town_precincts(allow_blocking: bool) -> void:
+	if not allow_blocking:
+		return
+	var known_town_ids: Dictionary = _get_known_town_precinct_ids()
+	var active_towns: PackedStringArray = PackedStringArray()
+	for key: String in _groups.keys():
+		var rec: Dictionary = _groups[key] as Dictionary
+		if str(rec.get("kind", "")) == "town" and int(rec.get("buildings", 0)) > 0 and known_town_ids.has(key):
+			active_towns.append(key)
+	active_towns.sort()
+	if active_towns.is_empty():
+		clear_town_precincts()
+		return
+	if active_towns == _town_precinct_sites and _town_precinct_dresser != null and is_instance_valid(_town_precinct_dresser):
+		return
+	dress_town_precincts({"all_towns": false, "mount": true})
 
 
 func _near_site(point: Vector2, margin: float) -> bool:
@@ -1041,4 +1205,6 @@ func status() -> Dictionary:
 		"road_sections": roads, "river_sections": _water.size(), "wild_scenes": scenes, "groups": _groups.size(),
 		"pending": _queue.size() + _wild_cells.size(), "rejected": rejected, "rejected_lots": rejected_lots,
 		"crossings_without_bearing": crossings_without_bearing, "missing": _missing.keys(),
-		"round5_catalog_missing": _round5_catalog.get("missing", PackedStringArray()), "ecology": _ecotone.status()}
+		"round5_catalog_missing": _round5_catalog.get("missing", PackedStringArray()), "ecology": _ecotone.status(),
+		"town_precincts": _town_precinct_summary.duplicate(true),
+		"town_precinct_interactables": _town_precinct_interactables.size()}
