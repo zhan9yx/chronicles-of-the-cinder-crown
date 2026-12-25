@@ -143,12 +143,12 @@ function carveSplitLegFlaps(plot, sw) {
     const f = (90 - y) / 38;
     const hw = 15.2 - f * 0.4;
     const splitHalf = y < 80 ? 1.8 + (80 - y) * 0.16 : 0;
+    const flare = y < 90 ? Math.ceil((90 - y) * 0.18) : 0;
     for (let x = Math.floor(-0.5 - hw); x <= Math.ceil(-0.5 + hw); x += 1) {
       const dx = x + 0.5;
       if (splitHalf > 0 && Math.abs(dx) <= splitHalf) continue;
       const bone = 'pelvis';
       const region = 'PELVIS';
-      const flare = y < 90 ? Math.ceil((90 - y) * 0.55) : 0;
       const zSurf = Math.max(10, Math.round(10.6 - (dx * dx) / 60)) + flare;
       const inKneePlate = y >= 60 && y <= 70 && Math.abs(Math.abs(dx) - 8.5) <= 4.0;
       const plateRim = inKneePlate && (y === 60 || y === 70 || Math.abs(Math.abs(dx) - 8.5) >= 3.2);
@@ -261,6 +261,7 @@ function toCraftGrid(voxels, lod) {
       mi,
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

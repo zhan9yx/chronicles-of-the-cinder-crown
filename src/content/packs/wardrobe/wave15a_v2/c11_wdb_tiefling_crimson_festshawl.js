@@ -213,6 +213,38 @@ function generateFestshawl(dye) {
     }
   }
 
+  // Prune floating / disconnected 6-connected voxels
+  {
+    const visited = new Set();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let best = null;
+    for (const startKey of buckets.keys()) {
+      if (visited.has(startKey)) continue;
+      const comp = [];
+      const q = [startKey];
+      visited.add(startKey);
+      while (q.length) {
+        const k = q.pop();
+        comp.push(k);
+        const v = buckets.get(k);
+        for (const [dx, dy, dz] of dirs) {
+          const nk = `${v.x + dx},${v.y + dy},${v.z + dz}`;
+          if (buckets.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            q.push(nk);
+          }
+        }
+      }
+      if (!best || comp.length > best.length) best = comp;
+    }
+    if (best) {
+      const keep = new Set(best);
+      for (const k of [...buckets.keys()]) {
+        if (!keep.has(k)) buckets.delete(k);
+      }
+    }
+  }
+
   return { voxels: [...buckets.values()], palette };
 }
 
@@ -243,6 +275,7 @@ function buildLodGrid(voxels, matKeys, lod) {
     const p = src[i];
     g.set(p.x - x0 + 2, p.y - y0 + 2, p.z - z0 + 2, p.color, lut.get(p.material) || 1);
   }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
   return g;
 }
 

@@ -530,86 +530,85 @@ export function buildVisual(ctx = {}) {
   const part = createBodyPartBuilder(rigHandle);
 
   // 1. PELVIS ([0, 44, 0]) - Sculpted Petite iliac basin & fitted dark under-shorts
-  part('pelvis', 'root', [0, 44, 0], [-9, 39, -6], [9, 51, 6], (b) => {
+  part('pelvis', 'root', [0, 44, 0], [-10, 39, -7], [10, 51, 7], (b) => {
     b.spine(
       [
-        [0, 41, 0, 5.4, 2.8, 3.8],
-        [0, 44, 0, 6.4, 3.2, 4.4],
-        [0, 48, 0, 5.6, 3.0, 4.0],
+        [0, 41, -0.2, 5.5, 2.9, 4.6],
+        [0, 44, -0.4, 6.5, 3.3, 5.2],
+        [0, 48, -0.2, 5.7, 3.0, 4.7],
       ],
       shadeShorts
     );
     // Warm leather waist belt & small brass buckle
-    b.lobe(0, 48, 0, 5.9, 1.3, 4.3, PAL.beltLeather);
-    b.box(-1, 47, 4, 1, 49, 4, PAL.beltBuckle);
+    b.lobe(0, 48, -0.1, 6.0, 1.3, 5.0, PAL.beltLeather);
+    b.box(-1, 47, 4, 1, 49, 5, PAL.beltBuckle);
     // Smooth hip socket balls for thigh articulation
     for (const s of [-1, 1]) {
-      b.lobe(s * 4, 42, 0, 2.8, 2.8, 2.8, shadeShorts);
+      b.lobe(s * 4, 42, 0, 3.0, 3.0, 3.2, shadeShorts);
     }
   }, PAL.shortsDark, 1);
 
   // 2. SPINE ([0, 49, 0]) - Slender tapered lumbar waist in fitted linen tunic
-  part('spine', 'pelvis', [0, 49, 0], [-7, 47, -5], [7, 59, 5], (b) => {
+  part('spine', 'pelvis', [0, 49, 0], [-8, 47, -7], [8, 59, 7], (b) => {
     b.spine(
       [
-        [0, 48, 0, 5.4, 2.4, 3.8],
-        [0, 52, 0, 4.9, 2.6, 3.5],
-        [0, 57, 0, 5.6, 2.8, 4.0],
+        [0, 48, -0.1, 5.5, 2.6, 4.7],
+        [0, 52, 0.0, 5.0, 2.8, 4.4],
+        [0, 57, 0.1, 5.7, 3.0, 4.9],
       ],
       shadeTunic
     );
   }, PAL.tunicBase, 1);
 
   // 3. CHEST ([0, 57, 0]) - Sculpted thoracic ribcage, refined collarbones & upper sternum
-  part('chest', 'spine', [0, 57, 0], [-9, 55, -6], [9, 71, 6], (b) => {
+  part('chest', 'spine', [0, 57, 0], [-10, 55, -8], [10, 71, 8], (b) => {
     b.spine(
       [
-        [0, 57, 0, 5.6, 2.6, 4.0],
-        [0, 62, 0.4, 6.2, 3.2, 4.4],
-        [0, 66, 0.2, 6.4, 2.6, 4.0],
-        [0, 68, 0, 4.4, 1.8, 3.2],
+        [0, 57, 0.0, 5.7, 2.8, 4.9],
+        [0, 62, 0.4, 6.3, 3.4, 5.5],
+        [0, 66, 0.2, 6.4, 2.8, 5.0],
+        [0, 68, 0.0, 4.4, 2.0, 3.8],
       ],
       shadeTunic
     );
-    // Subtle chest contour & sculpted collarbones (living skin cleanly inside sleeveless neckline)
-    b.lobe(0, 63, 2.4, 4.6, 2.2, 2.2, shadeTunic);
-    b.lobe(0, 68, 0.4, 3.0, 1.5, 2.4, shadeSkin, 'skin_living');
+    // Subtle chest contour, trapezius slope & sculpted collarbones
+    b.lobe(0, 63, 2.6, 4.8, 2.5, 2.8, shadeTunic);
+    b.lobe(0, 68, 0.3, 3.1, 1.7, 2.8, shadeSkin, 'skin_living');
     for (const s of [-1, 1]) {
-      b.line([[s * 1, 67, 2], [s * 3.5, 67, 1.2]], shadeSkin, 0.9, 'skin_living');
-      b.lobe(s * 6, 66, 0, 2.4, 2.4, 2.4, shadeTunic);
+      b.line([[s * 1, 67, 2.3], [s * 3.6, 67, 1.4]], shadeSkin, 0.95, 'skin_living');
+      b.lobe(s * 5.2, 66.8, 0, 2.8, 2.2, 3.4, shadeTunic);
+      b.lobe(s * 6, 65.8, 0, 2.6, 2.5, 2.8, shadeTunic);
     }
   }, PAL.tunicBase, 1);
 
-  // 4. NECK ([0, 68, 0]) - Graceful balanced living-skin cervical column
+  // 4. NECK ([0, 68, 0]) - Graceful balanced cylindrical living-skin cervical column
   part('neck', 'chest', [0, 68, 0], [-4, 67, -4], [4, 75, 4], (b) => {
     b.spine(
       [
-        [0, 67.6, -0.35, 2.35, 1.9, 2.05],
-        [0, 69.2, -0.1, 2.65, 2.0, 2.55],
-        [0, 71.0, 0.25, 2.75, 2.0, 2.95],
-        [0, 72.8, 0.3, 2.55, 1.95, 2.45],
-        [0, 74.4, 0.15, 2.15, 1.75, 1.95],
+        [0, 67.2, -0.1, 2.6, 2.0, 2.5],
+        [0, 69.2, 0.0, 2.45, 2.0, 2.4],
+        [0, 71.2, 0.1, 2.35, 2.0, 2.35],
+        [0, 73.0, 0.15, 2.3, 1.9, 2.3],
+        [0, 74.4, 0.1, 2.15, 1.8, 2.1],
       ],
       shadeSkin,
       'skin_living'
     );
-    // Subtle rounded anterior/posterior cervical dome lugs so end-caps curve cleanly
-    b.lobe(0, 70.9, 0.65, 1.9, 2.2, 2.55, shadeSkin, 'skin_living');
-    b.lobe(0, 71.0, -0.45, 1.85, 2.2, 2.35, shadeSkin, 'skin_living');
+    b.lobe(0, 70.6, 0.1, 2.15, 2.5, 2.2, shadeSkin, 'skin_living');
   }, PAL.skinBase, 'skin_living');
 
   // 5. HEAD ([0, 73, 0]) - Non-blocky sculpted Petite head with recessed eye sockets, nose, cheekbones, ears & layered hair
   part('head', 'neck', [0, 73, 0], [-7, 71, -7], [7, 87, 7], (b) => {
     // Solid occipital-cervical socket plug at pivot [0, 73, 0] for seamless LOD0/LOD1 connectivity
-    b.lobe(0, 74.0, 0.0, 2.5, 2.8, 2.5, shadeSkin, 'skin_living');
+    b.lobe(0, 74.0, 0.0, 2.6, 2.8, 2.6, shadeSkin, 'skin_living');
     // Cranial vault + refined lower facial oval (living skin)
-    b.lobe(0, 80.2, -0.4, 4.7, 5.4, 5.1, shadeSkin, 'skin_living');
-    b.lobe(0, 77.6, 1.4, 4.0, 3.4, 3.8, shadeSkin, 'skin_living');
+    b.lobe(0, 80.2, -0.4, 4.9, 5.4, 5.3, shadeSkin, 'skin_living');
+    b.lobe(0, 77.6, 1.2, 4.3, 3.5, 4.1, shadeSkin, 'skin_living');
     // Subtle sculpted cheekbones & upper lip philtrum
     for (const s of [-1, 1]) {
-      b.lobe(s * 3.1, 78.2, 2.8, 1.4, 1.2, 1.5, PAL.skinBlush, 'skin_living');
+      b.lobe(s * 3.1, 78.2, 2.8, 1.5, 1.3, 1.6, PAL.skinBlush, 'skin_living');
       // Sculpted outer ears
-      b.lobe(s * 4.8, 79.4, -0.2, 0.9, 1.6, 1.1, shadeSkin, 'skin_living');
+      b.lobe(s * 4.9, 79.4, -0.2, 0.9, 1.6, 1.1, shadeSkin, 'skin_living');
     }
     // Delicate sculpted nose bridge & nasal tip
     b.line([[0, 80.2, 4.6], [0, 78.4, 5.6], [0, 77.8, 5.2]], shadeSkin, 0.75, 'skin_living');
@@ -646,15 +645,15 @@ export function buildVisual(ctx = {}) {
     }
 
     // Natural layered chestnut-brown bob hairstyle (crown up to y = 86 -> 1.548 m)
-    b.lobe(0, 82.6, -1.0, 5.2, 3.6, 5.6, shadeHair);
-    b.lobe(0, 79.4, -3.4, 4.8, 5.0, 2.8, shadeHair);
+    b.lobe(0, 82.6, -1.0, 5.4, 3.6, 5.7, shadeHair);
+    b.lobe(0, 79.4, -3.4, 5.0, 5.0, 3.0, shadeHair);
     // Side locks framing temples and jawline
     for (const s of [-1, 1]) {
       b.spine(
         [
-          [s * 4.4, 83.2, 0.6, 1.6, 1.8, 2.2],
-          [s * 4.9, 79.6, -0.8, 1.5, 1.8, 2.4],
-          [s * 4.4, 75.6, -1.6, 1.3, 1.6, 2.0],
+          [s * 4.6, 83.2, 0.6, 1.6, 1.8, 2.2],
+          [s * 5.0, 79.6, -0.8, 1.5, 1.8, 2.4],
+          [s * 4.5, 75.6, -1.6, 1.3, 1.6, 2.0],
         ],
         shadeHair
       );
@@ -671,9 +670,9 @@ export function buildVisual(ctx = {}) {
     part(
       `eyelid_${side}`,
       'head',
-      [s * 2, 81, 4],
+      [s * 2.5, 81, 4],
       [x0, 80, 4],
-      [x1, 81, 5],
+      [x1, 82, 5],
       (b) => {
         b.box(x0, 81, 4, x1, 81, 5, PAL.eyelidTone, 'eyelid_skin');
         b.set(x0, 81, 5, PAL.eyelidCrease, 'eyelid_skin');
@@ -686,7 +685,7 @@ export function buildVisual(ctx = {}) {
     part(
       `brow_${side}`,
       'head',
-      [s * 2, 82, 4],
+      [s * 2.5, 82, 4],
       [x0, 82, 4],
       [x1, 83, 5],
       (b) => {
@@ -698,7 +697,7 @@ export function buildVisual(ctx = {}) {
   }
 
   part('jaw', 'head', [0, 76, 1], [-4, 73, 0], [4, 77, 6], (b) => {
-    b.lobe(0, 75.2, 2.4, 2.8, 1.5, 2.4, shadeSkin, 'skin_living');
+    b.lobe(0, 75.3, 2.0, 3.1, 1.6, 2.7, shadeSkin, 'skin_living');
     b.box(-1, 75, 4, 1, 75, 4, PAL.lipTint, 'skin_living');
     b.set(0, 74, 4, PAL.skinWarm, 'skin_living');
   }, PAL.skinBase, 'skin_living');
@@ -719,14 +718,14 @@ export function buildVisual(ctx = {}) {
       (b) => {
         b.spine(
           [
-            [shX, 66, 0, 2.4, 2.3, 2.5],
-            [armX, 65, 0, 2.3, 2.2, 2.4],
+            [shX, 66, 0, 2.6, 2.4, 2.7],
+            [armX, 65, 0, 2.5, 2.3, 2.6],
           ],
           shadeSkin,
           'skin_living'
         );
         // Short sleeveless tunic shoulder cap
-        b.lobe(shX + s * 0.5, 66.5, 0, 2.4, 1.8, 2.6, shadeTunic);
+        b.lobe(shX + s * 0.5, 66.5, 0, 2.6, 1.9, 2.8, shadeTunic);
       },
       PAL.skinBase,
       'skin_living'
@@ -741,9 +740,9 @@ export function buildVisual(ctx = {}) {
       (b) => {
         b.spine(
           [
-            [armX, 65, 0, 2.2, 2.2, 2.2],
-            [armX + s * 0.5, 59, 0, 1.9, 1.9, 1.9],
-            [elX, 54, 0, 1.8, 1.8, 1.8],
+            [armX, 65, 0, 2.4, 2.4, 2.4],
+            [armX + s * 0.5, 59, 0, 2.1, 2.1, 2.2],
+            [elX, 54, 0, 1.95, 1.95, 2.0],
           ],
           shadeSkin,
           'skin_living'
@@ -757,14 +756,14 @@ export function buildVisual(ctx = {}) {
       `forearm_${side}`,
       `upper_arm_${side}`,
       [elX, 54, 0],
-      [s < 0 ? -12 : 6, 42, -3],
+      [s < 0 ? -12 : 6, 42, -4],
       [s < 0 ? -6 : 12, 56, 4],
       (b) => {
         b.spine(
           [
-            [elX, 54, 0, 1.8, 1.8, 1.8],
-            [elX, 49, 0.5, 1.6, 1.6, 1.6],
-            [elX, 44, 1.0, 1.4, 1.4, 1.5],
+            [elX, 54, 0, 1.95, 1.95, 2.0],
+            [elX, 49, 0.5, 1.75, 1.75, 1.85],
+            [elX, 44, 1.0, 1.55, 1.55, 1.65],
           ],
           shadeSkin,
           'skin_living'
@@ -781,7 +780,7 @@ export function buildVisual(ctx = {}) {
       [s < 0 ? -12 : 6, 38, -2],
       [s < 0 ? -6 : 12, 46, 5],
       (b) => {
-        b.lobe(elX, 42.5, 1.2, 1.3, 1.8, 1.6, shadeSkin, 'skin_living');
+        b.lobe(elX, 42.5, 1.2, 1.4, 1.9, 1.7, shadeSkin, 'skin_living');
         // Thumb & slender fingers
         b.set(elX - s, 41, 2, shadeSkin, 'skin_living');
         b.set(elX - s, 40, 3, shadeSkin, 'skin_living');
@@ -804,14 +803,14 @@ export function buildVisual(ctx = {}) {
       `thigh_${side}`,
       'pelvis',
       [hipX, 43, 0],
-      [s < 0 ? -8 : 0, 21, -5],
-      [s < 0 ? 0 : 8, 46, 5],
+      [s < 0 ? -9 : 0, 21, -6],
+      [s < 0 ? 0 : 9, 46, 6],
       (b) => {
         b.spine(
           [
-            [hipX, 43, 0, 3.1, 3.1, 3.2],
-            [hipX, 33, 0.2, 2.7, 2.7, 2.8],
-            [hipX, 23, 0, 2.3, 2.3, 2.4],
+            [hipX, 43, 0, 3.3, 3.3, 3.6],
+            [hipX, 33, 0.2, 2.9, 2.9, 3.2],
+            [hipX, 23, 0, 2.5, 2.5, 2.7],
           ],
           (x, y, z) => (y >= 37 ? shadeShorts(x, y, z) : shadeSkin(x, y, z)),
           'skin_living'
@@ -825,15 +824,15 @@ export function buildVisual(ctx = {}) {
       `shin_${side}`,
       `thigh_${side}`,
       [hipX, 23, 0],
-      [s < 0 ? -8 : 0, 3, -5],
-      [s < 0 ? 0 : 8, 25, 5],
+      [s < 0 ? -9 : 0, 3, -6],
+      [s < 0 ? 0 : 9, 25, 6],
       (b) => {
         b.spine(
           [
-            [hipX, 23, 0, 2.3, 2.3, 2.4],
-            [hipX, 17, -0.4, 2.3, 2.3, 2.4],
-            [hipX, 10, -0.2, 1.8, 1.8, 1.9],
-            [hipX, 4, 0, 1.7, 1.7, 1.8],
+            [hipX, 23, 0, 2.5, 2.5, 2.7],
+            [hipX, 17, -0.4, 2.45, 2.45, 2.7],
+            [hipX, 10, -0.2, 1.95, 1.95, 2.1],
+            [hipX, 4, 0, 1.8, 1.8, 2.0],
           ],
           (x, y, z) => (y <= 8 ? shadeBoot(x, y, z) : shadeSkin(x, y, z)),
           'skin_living'
@@ -847,10 +846,10 @@ export function buildVisual(ctx = {}) {
       `foot_${side}`,
       `shin_${side}`,
       [hipX, 4, 0],
-      [s < 0 ? -8 : 0, 0, -4],
-      [s < 0 ? 0 : 8, 6, 7],
+      [s < 0 ? -9 : 0, 0, -4],
+      [s < 0 ? 0 : 9, 6, 7],
       (b) => {
-        b.lobe(hipX, 3.5, 0, 1.9, 1.9, 2.0, shadeBoot);
+        b.lobe(hipX, 3.5, 0, 2.0, 2.0, 2.2, shadeBoot);
         // Flat grounded fitted ankle-boot sole resting at exact y = 0
         b.box(hipX - 2, 0, -3, hipX + 2, 1, 5, shadeBoot);
         b.box(hipX - 1, 0, 6, hipX + 1, 1, 6, shadeBoot);

@@ -218,13 +218,13 @@ function constructRucksack(cfg) {
       }
     }
     for (let z = -14; z <= 12; z += 1) {
-      const sy = z >= -6 && z <= 4 ? 151 : 150;
+      const sy = z >= -6 && z <= 4 ? 151 : (z > 4 ? Math.max(148, 151 - Math.floor((z - 4) * 0.35)) : 150);
       for (let dx = -1; dx <= 1; dx += 1) {
         plot(sx + dx, sy, z, mottleHex(strapDark, sx + dx, sy, z), 'timber', false);
         plot(sx + dx, sy + 1, z, mottleHex(oxShade, sx + dx, sy + 1, z), 'timber', false);
       }
     }
-    for (let y = 135; y <= 150; y += 1) {
+    for (let y = 135; y <= 149; y += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         plot(sx + dx, y, 11, mottleHex(strapDark, sx + dx, y, 11), 'timber', false);
         plot(sx + dx, y, 12, mottleHex(oxhide, sx + dx, y, 12), 'timber', false);
@@ -295,6 +295,7 @@ function voxelsToVoxelGrid(voxels, lodLevel) {
   for (const c of cells.values()) {
     vg.set(c.gx - x0 + 1, c.gy - y0 + 1, c.gz - z0 + 1, c.color, c.id);
   }
+  vg.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return vg;
 }
 

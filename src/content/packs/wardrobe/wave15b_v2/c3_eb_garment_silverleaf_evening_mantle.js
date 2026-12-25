@@ -146,27 +146,23 @@ function sculptSilverleafVoxels(shades) {
     }
   }
 
-  // 2. Shoulder yoke arches resting cleanly above shoulders (y=145..147)
+  // 2. Smoothly sloped rounded shoulder yoke draping cleanly into front clasp (no flat shelf)
   for (const side of [-1, 1]) {
-    for (let xAbs = 5; xAbs <= 18; xAbs += 1) {
-      const x = side * xAbs;
-      const droop = xAbs > 14 ? -1 : 0;
-      const yTop = 147 + droop;
-      for (let z = -14; z <= 9; z += 1) {
-        const edgeX = xAbs === 18;
-        const innerNeck = (yTop <= 146 && xAbs <= 12 && z >= -8 && z <= 5)
-          || (yTop === 147 && xAbs <= 11 && z >= -8 && z <= 5);
-        if (innerNeck) continue;
-        const isTrim = edgeX || z === 9;
+    for (let z = -14; z <= 10; z += 1) {
+      const zt = (z + 14) / 24;
+      const ySlope = Math.round(148 - Math.pow(zt, 1.35) * 3.8);
+      const maxX = Math.round(17.5 - zt * 6.5);
+      const minX = z <= -8 ? 5 : (z >= 6 ? 5 : 10);
+      for (let xAbs = minX; xAbs <= maxX; xAbs += 1) {
+        const x = side * xAbs;
+        const isTrim = xAbs === maxX || z === 10;
         const col = isTrim
           ? pickBand(x, z, shades.silBase, shades.silBright, shades.silShade)
           : pickBand(x, z, shades.mistBase, shades.mistLit, shades.mistShade);
         const mat = isTrim ? 'forged_metal' : 'fabric';
         const isCloth = z <= -14;
-        put(x, yTop, z, col, mat, 'chest', 'BACK', isCloth);
-        if (xAbs >= 12 && z >= -14 && z <= -9) {
-          put(x, yTop - 1, z, shades.emDark, 'silk', 'chest', 'BACK', z <= -14);
-        }
+        put(x, ySlope, z, col, mat, 'chest', z < -2 ? 'BACK' : 'CHEST', isCloth);
+        put(x, ySlope - 1, z, shades.emDark, 'silk', 'chest', z < -2 ? 'BACK' : 'CHEST', z <= -14);
       }
     }
   }
@@ -256,11 +252,9 @@ function sculptSilverleafVoxels(shades) {
       }
 
       put(x, y, pz, col, mat, 'chest', 'BACK', true);
-      if (y >= 110 || absX <= 2 || isRim) {
-        const pzIn = Math.min(-14, pz + 1);
-        if (pzIn !== pz) {
-          put(x, y, pzIn, isRim ? shades.silShade : shades.emDeep, isRim ? 'forged_metal' : 'silk', 'chest', 'BACK', true);
-        }
+      const pzIn = Math.min(-14, pz + 1);
+      if (pzIn !== pz) {
+        put(x, y, pzIn, isRim ? shades.silShade : shades.emDeep, isRim ? 'forged_metal' : 'silk', 'chest', 'BACK', true);
       }
     }
   }
@@ -300,6 +294,7 @@ function voxelsToCraftGrid(voxels, lodLevel) {
     const gz = Math.floor(v.z / step) - minZ + 1;
     grid.set(gx, gy, gz, v.color, matIndex.get(v.material) ?? 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

@@ -18,7 +18,7 @@ import {
 
 const RANGER_ID = 'c5_wrd_cloak_bedroll_lantern_ranger_pack_cape';
 const VOXEL_M = 0.01;
-const MAT_LIST = Object.freeze(['fabric', 'fur', 'brass', 'brass', 'emissive_rune', 'emissive_rune']);
+const MAT_LIST = Object.freeze(['fabric', 'fur', 'brass', 'emissive_rune']);
 const DEFAULT_COLORS = Object.freeze({
   primary: 0x2f4f38,
   secondary: 0xbca67e,
@@ -63,6 +63,15 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'strap']),
   expectedConnectedComponents: 1,
   clothPanel: CLOTH_META,
+  clothParts: Object.freeze([
+    Object.freeze({
+      id: 'cape_drape',
+      bone: 'chest',
+      region: 'BACK',
+      pinnedEdge: 'top',
+      minClearanceM: 0.025,
+    }),
+  ]),
   sourceRefPath: 'src/content/packs/wardrobe/wave15c_v2/c5_wrd_cloak_bedroll_lantern_ranger_pack_cape.js',
 });
 
@@ -151,7 +160,7 @@ function packRangerVoxels(raw) {
     }
   }
 
-  // 2. Rigid shoulder yoke wrap connecting back to high collar (all at y >= 136)
+  // 2. Rigid sculpted shoulder yoke drape connecting back over sloped shoulders to high collar (y >= 136)
   for (let y = 136; y <= 145; y += 1) {
     const f = (y - 136) / 9;
     for (let x = -21; x <= 20; x += 1) {
@@ -160,53 +169,61 @@ function packRangerVoxels(raw) {
       if (ax <= 18 - f * 2) {
         put(x, y, -14, y === 145 ? raw.mossTrim : raw.mossDark, 'fabric', 'chest', 'BACK');
       }
-      // Over-shoulder bridges (y=145..146) clear of chest/shoulder envelope
-      if (y === 145 && ax >= 14 && ax <= 20) {
-        for (let z = -14; z <= 4; z += 1) {
-          const trimCol = (ax >= 18 || z === 4) ? raw.strap : raw.moss;
-          put(x, y, z, trimCol, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST');
-        }
-      }
       if (y === 145 && ax >= 9 && ax < 14) {
         for (let z = -14; z <= -9; z += 1) {
           put(x, y, z, raw.moss, 'fabric', 'chest', 'BACK');
         }
-        for (let z = 6; z <= 10; z += 1) {
-          put(x, y, z, raw.moss, 'fabric', 'chest', 'CHEST');
-        }
       }
     }
   }
-  // Upper shoulder mantle sheet (y=146..147) clearing chest top (y<=145 at ax>=12, y<=149 at ax<=7)
-  for (let x = -19; x <= 18; x += 1) {
+  // Sloped draped shoulder mantle (peaks near z=-3, slopes gently down front/back and over outer deltoid)
+  for (let x = -20; x <= 19; x += 1) {
     const ax = Math.abs(x + 0.5);
-    if (ax < 12.5) continue;
-    for (let z = -13; z <= 5; z += 1) {
-      put(x, 146, z, (z === -13 || z === 5) ? raw.strapDark : raw.mossTrim, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST');
+    if (ax < 9) continue;
+    const xDrop = ax > 14 ? ((ax - 14) / 6) * 2.2 : 0;
+    const zMin = -14;
+    const zMax = ax >= 14 ? 5 : (ax >= 11 ? 9 : 10);
+    for (let z = zMin; z <= zMax; z += 1) {
+      // Leave open neck cutout in middle (ax < 12.5, z in [-8, 5])
+      if (ax < 12.5 && z > -9 && z < 6) continue;
+      const zDist = Math.abs(z + 3);
+      const zDrop = z > -3 ? Math.min(2.2, (z + 3) * 0.16) : Math.min(1.6, (-3 - z) * 0.12);
+      const yTop = Math.round(146.4 - zDrop - xDrop);
+      const isTrim = z === zMin || z === zMax || ax >= 18.5;
+      const col = isTrim ? raw.strapDark : (zDist < 3 ? raw.mossTrim : raw.moss);
+      put(x, yTop, z, col, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST');
+      put(x, yTop - 1, z, z < -2 ? raw.mossDark : raw.moss, 'fabric', 'chest', z < -2 ? 'BACK' : 'CHEST');
     }
   }
-  // Back bridge connecting rear yoke (z=-14) to collar rear (z=-9) at y=145..146
+  // Back bridge connecting rear yoke (z=-14) to collar rear (z=-9) cleanly sloped
   for (let x = -12; x <= 11; x += 1) {
     for (let z = -14; z <= -9; z += 1) {
-      put(x, 146, z, z === -14 ? raw.strapDark : raw.mossDark, 'fabric', 'chest', 'BACK');
+      const yTop = z <= -12 ? 145 : 146;
+      put(x, yTop, z, z === -14 ? raw.strapDark : raw.mossDark, 'fabric', 'chest', 'BACK');
+      put(x, yTop - 1, z, raw.mossDark, 'fabric', 'chest', 'BACK');
     }
   }
 
-  // 3. Standing ranger collar around neck (y=147..152, clear of neck x[-6,5], z[-7,2] and chest top y=147..149)
-  for (let y = 147; y <= 152; y += 1) {
-    for (let a = 0; a < 64; a += 1) {
-      const ang = (a / 64) * Math.PI * 2;
-      const dx = Math.cos(ang) * 10.6;
-      const dz = Math.sin(ang) * 8.4;
-      // Open front throat gap
-      if (dz > 3.5 && Math.abs(dx) < 4.5) continue;
-      const px = Math.round(dx - 0.5);
-      const pz = Math.round(dz - 2.5);
+  // 3. Standing ranger collar around neck (y=146..152, 240-step 2-voxel-thick shell eliminating center-back seam)
+  for (let y = 146; y <= 152; y += 1) {
+    for (let a = 0; a < 240; a += 1) {
+      const ang = (a / 240) * Math.PI * 2;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      // Open front throat gap (sinA > 0 is front)
+      if (sinA * 8.4 > 3.5 && Math.abs(cosA * 10.6) < 4.5) continue;
       const col = y === 152 ? raw.mossTrim : (y === 151 ? raw.strap : raw.mossDark);
-      put(px, y, pz, col, y === 152 ? 'fur' : 'fabric', 'chest', pz < -3 ? 'BACK' : 'CHEST');
+      const mat = y === 152 ? 'fur' : 'fabric';
+      for (const dr of [0, 0.9]) {
+        const dx = cosA * (10.6 + dr);
+        const dz = sinA * (8.4 + dr);
+        const px = Math.round(dx - 0.5);
+        const pz = Math.round(dz - 2.5);
+        put(px, y, pz, col, mat, 'chest', pz < -3 ? 'BACK' : 'CHEST');
+      }
     }
   }
-  // Connect collar sides smoothly to y=146 mantle
+  // Connect collar sides smoothly into sloped mantle
   for (const sgn of [-1, 1]) {
     const c1 = sgn < 0 ? -12 : 11;
     const c2 = sgn < 0 ? -13 : 12;
@@ -288,15 +305,18 @@ function packRangerVoxels(raw) {
   // 6. Right-shoulder iron crane bracket & glowing amber brass storm lantern (z <= -14, y >= 132)
   for (let s = 0; s <= 18; s += 1) {
     const f = s / 18;
-    const bx = 13 + f * 9.5;
-    const by = 144 + Math.sin(f * Math.PI) * 7.5;
-    const bz = -15 - f * 4.5;
+    const bx = Math.round(13 + f * 10);
+    const by = Math.round(144 + Math.sin(f * Math.PI) * 7.5);
+    const bz = Math.round(-15 - f * 5);
     put(bx, by, bz, s % 4 === 0 ? raw.ironDark : raw.iron, 'brass', 'chest', 'BACK');
     put(bx, by - 1, bz, raw.ironDark, 'brass', 'chest', 'BACK');
+    put(bx, by, bz + 1, raw.ironDark, 'brass', 'chest', 'BACK');
+    put(bx, by - 1, bz + 1, raw.iron, 'brass', 'chest', 'BACK');
   }
   const lx = 23;
   const lz = -20;
-  // Lantern hanging chain link
+  // Lantern hanging chain link bridged solidly to crane tip
+  put(lx, 145, lz, raw.iron, 'brass', 'chest', 'BACK');
   put(lx, 144, lz, raw.iron, 'brass', 'chest', 'BACK');
   put(lx, 143, lz, raw.ironDark, 'brass', 'chest', 'BACK');
   // Lantern brass cap
@@ -395,11 +415,12 @@ function gridFromVoxels(voxels, lodLevel) {
     const gz = v.z - minZ + pad;
     let p = painters.get(v.color);
     if (!p) {
-      p = makeScaledPaint(v.material === 'brass' || v.material === 'brass' ? 'metal' : 'silk', v.color, VOXEL_M, { blendBase: 0.25 });
+      p = makeScaledPaint(v.material === 'brass' ? 'metal' : 'silk', v.color, VOXEL_M, { blendBase: 0.25 });
       painters.set(v.color, p);
     }
     grid.set(gx, gy, gz, p(gx, gy, gz), matIdx.get(v.material) || 1);
   }
+  grid.pruneFloatingVoxels();
   return grid;
 }
 

@@ -102,12 +102,11 @@ function forgeDunefishVoxels(opts) {
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region: canonRegion });
   };
 
-  // Scale-plated pelvic girdle with flared hip tassets (y=88..98)
+  // Scale-plated pelvic girdle with smoothly tapered hip tassets (y=88..98)
   for (let y = 88; y <= 98; y += 1) {
     const flare = (98 - y) * 0.14;
-    const lowClear = y <= 92 ? (93 - y) * 0.85 : 0;
-    const innerRx = 18.8 + flare + lowClear * 0.35;
-    const innerRz = 11.4 + flare * 0.5 + lowClear;
+    const innerRx = 18.8 + flare;
+    const innerRz = 11.4 + flare * 0.5;
     const rx = innerRx + 2.0;
     const rz = innerRz + 2.0;
     for (let z = -17; z <= 17; z += 1) {
@@ -134,6 +133,31 @@ function forgeDunefishVoxels(opts) {
     }
   }
 
+  // Front & rear groin/pelvis centerline bridge closing the seam below the belt buckle (y=83..89)
+  for (let y = 83; y <= 89; y += 1) {
+    const halfW = y >= 86 ? 4 : 3;
+    for (let x = -halfW; x <= halfW - 1; x += 1) {
+      const isBuckleTip = y >= 88 && Math.abs(x + 0.5) <= 1.8;
+      // Front bridge outer scale plate + inner lining backing strip
+      for (let z = 10; z <= 13; z += 1) {
+        const outer = z >= 12;
+        const col = isBuckleTip && outer
+          ? scalePattern(x, y, z, t.bronze, t.bronzeDk, t.bronzeLt)
+          : outer
+            ? scalePattern(x, y, z, t.sand, t.sandDk, t.sandLt)
+            : t.liningDk;
+        const mat = isBuckleTip && outer ? 'brass' : (outer ? 'scale' : 'fabric');
+        put(x, y, z, col, mat, 'pelvis', 'pelvis_scale');
+      }
+      // Rear bridge seam closure + inner backing strip
+      for (let z = -15; z <= -12; z += 1) {
+        const outer = z <= -14;
+        const col = outer ? scalePattern(x, y, z, t.sand, t.sandDk, t.sandLt) : t.liningDk;
+        put(x, y, z, col, outer ? 'scale' : 'fabric', 'pelvis', 'pelvis_scale');
+      }
+    }
+  }
+
   // Articulated scaled thigh & shin armor with swept lateral turquoise fins
   for (const dir of [-1, 1]) {
     const bThigh = dir < 0 ? 'thigh.L' : 'thigh.R';
@@ -151,8 +175,6 @@ function forgeDunefishVoxels(opts) {
       for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
         for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
           if (y < 88 && ((dir < 0 && x > -1) || (dir > 0 && x < 0))) continue;
-          if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
-          if (y >= 82 && y <= 88 && Math.abs(x + 0.5) <= 2.5 && z >= 3) continue;
           if (y >= 86 && Math.abs(x + 0.5) < 17.5 && z >= -11 && z <= 9) {
             if (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0) continue;
           }
@@ -223,14 +245,17 @@ function forgeDunefishVoxels(opts) {
         }
       }
 
-      // Calf lateral fin crest
+      // Calf lateral fin crest (6-connected Z-stepped sweep)
       if (y >= 22 && y <= 38) {
         const len = Math.round(Math.sin(((y - 22) / 16) * Math.PI) * 3.5) + 1;
         const bx = Math.round(cx + dir * (rx - 1));
         const bz = Math.round(cz - 1.5);
         for (let s = 0; s <= len; s += 1) {
           const fx = bx + dir * s;
-          put(fx, y, bz - Math.floor(s * 0.5), scalePattern(fx, y, bz, t.teal, t.tealDk, t.tealLt), 'glaze', bShin, 'calf_fin');
+          const sz = bz - Math.floor(s * 0.5);
+          const col = scalePattern(fx, y, bz, t.teal, t.tealDk, t.tealLt);
+          put(fx, y, sz, col, 'glaze', bShin, 'calf_fin');
+          put(fx, y, sz - 1, col, 'glaze', bShin, 'calf_fin');
         }
       }
     }
@@ -288,6 +313,7 @@ export function buildVisual(options = {}) {
     const mi = DUNE_MATS.indexOf(v.material) + 1;
     grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, mi > 0 ? mi : 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(DUNE_ID, grid, {
     lodLevel,

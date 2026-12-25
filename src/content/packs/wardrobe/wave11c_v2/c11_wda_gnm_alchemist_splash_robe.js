@@ -119,9 +119,7 @@ function buildAlchemistVoxels(sw) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (bone === 'spine' && iy < 93 && iz > -9) return;
-    if (bone === 'chest' && iy >= 143 && iy <= 145 && Math.abs(ix) >= 18 && iz >= -3 && iz <= 0) return;
-    if ((bone === 'upperArm.L' || bone === 'upperArm.R') && iy >= 141 && iy <= 144 && Math.abs(ix) <= 23 && iz >= 2) return;
+    if (bone === 'chest' && iy >= 143 && iy <= 145 && Math.abs(ix) >= 24 && iz >= -3 && iz <= 0) return;
     cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
@@ -140,9 +138,9 @@ function buildAlchemistVoxels(sw) {
         if (boxEllipse(dx, dz, rx, rz, 2.6) > 1.0) continue;
         if (boxEllipse(dx, dz, Math.max(2, rx - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
         if (isCollar && dz > 2.0 && Math.abs(dx) <= 2.4) continue;
-        if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
-        if (y < 93 && iz > -9.2 && Math.abs(dx) < 14.5 + (93 - y) * 0.65) continue;
-        if (y < 86 && iz > -9.4) continue;
+        if (y >= 119 && y <= 142 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+        // Clean open front walking split on lower skirt (preserves full coat silhouette)
+        if (y < 91 && dz > 5.0 && Math.abs(dx) < 2.2 + (91 - y) * 0.25) continue;
 
         const bone = mapBone(ix, y);
         const region = mapRegion(bone, iz);
@@ -211,37 +209,47 @@ function buildAlchemistVoxels(sw) {
     }
   }
 
-  // Flared gauntlet-style cuffed lab sleeves
+  // Flared gauntlet-style cuffed lab sleeves with smooth curved shoulder caps
   for (const dir of [-1, 1]) {
     const shBone = dir < 0 ? 'shoulder.L' : 'shoulder.R';
     const shReg = dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 97; y <= 144; y += 1) {
-      const f = (144 - y) / 47;
-      const cx = -0.5 + dir * (22.6 + f * 8.4);
+
+    // Smooth rounded shoulder cap joining torso into upper sleeve (replaces flat horizontal slab)
+    for (let y = 136; y <= 145; y += 1) {
+      const f = (145 - y) / 9;
+      const inAx = 12.5 + f * 4.5;
+      const outAx = 18.8 + f * 6.8;
+      const rz = 8.6 + Math.sin(f * Math.PI) * 2.0;
+      for (let iz = -11; iz <= 8; iz += 1) {
+        const dz = iz + 1.5;
+        if (Math.abs(dz) > rz) continue;
+        for (let ax = Math.floor(inAx); ax <= Math.ceil(outAx); ax += 1) {
+          const ix = Math.round(-0.5 + dir * ax);
+          const isShell = y >= 143 || ax >= outAx - 1.6 || ax <= inAx + 1.6 || Math.abs(dz) >= rz - 1.6;
+          if (!isShell) continue;
+          plot(ix, y, iz, patchTone(sw.wax, ix, y, iz), 'fabric', ax >= 19 ? shBone : 'chest', ax >= 19 ? shReg : (dz >= 0 ? 'CHEST' : 'BACK'));
+        }
+      }
+    }
+
+    for (let y = 97; y <= 143; y += 1) {
+      const f = (143 - y) / 46;
+      const cx = -0.5 + dir * (21.4 + f * 8.4);
       const cz = y >= 112 ? -2.0 : -2.0 + ((112 - y) / 15) * 4.5;
       const isGauntlet = y <= 105;
-      const rx = isGauntlet ? 7.2 + (105 - y) * 0.14 : 7.4;
+      const rx = isGauntlet ? 7.2 + (105 - y) * 0.14 : 7.6;
       const rz = isGauntlet ? 7.6 + (105 - y) * 0.14 : 8.4 - f * 1.2;
-      const bone = y >= 144 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
+      const bone = y >= 142 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
       const region = y >= 112 ? (dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (dir < 0 ? 'FOREARM_L' : 'FOREARM_R');
 
       for (let ix = Math.floor(cx - rx - 1); ix <= Math.ceil(cx + rx + 1); ix += 1) {
         for (let iz = Math.floor(cz - rz - 1); iz <= Math.ceil(cz + rz + 1); iz += 1) {
           if (boxEllipse(ix - cx, iz - cz, rx, rz, 2.2) > 1.0) continue;
-          if (boxEllipse(ix - cx, iz - cz, rx - 1.25, rz - 1.25, 2.2) < 1.0) continue;
-          if (dir < 0 && ix >= -25 && y <= 141 && y >= 115) continue;
-          if (dir > 0 && ix <= 24 && y <= 141 && y >= 115) continue;
-          if (dir < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
-          if (dir > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
-          if (y >= 116 && y <= 131 && Math.abs(iz - cz) >= rz - 0.8 && (dir < 0 ? ix >= -25 : ix <= 24)) continue;
+          if (boxEllipse(ix - cx, iz - cz, rx - 1.35, rz - 1.35, 2.2) < 1.0) continue;
+          if (dir < 0 && ix >= -20 && y <= 132 && y >= 115) continue;
+          if (dir > 0 && ix <= 19 && y <= 132 && y >= 115) continue;
           plot(ix, y, iz, isGauntlet ? patchTone(sw.oiled, ix, y, iz) : patchTone(sw.wax, ix, y, iz), isGauntlet ? 'timber' : 'fabric', bone, region);
         }
-      }
-    }
-    for (let dx = 14; dx <= 24; dx += 1) {
-      const ix = Math.round(-0.5 + dir * dx);
-      for (let iz = -7; iz <= 3; iz += 1) {
-        plot(ix, 145, iz, patchTone(sw.wax, ix, 145, iz), 'fabric', shBone, shReg);
       }
     }
   }
@@ -287,6 +295,7 @@ function makeVoxelGrid(voxels, lodLevel) {
       mIdx[v.material] || 1,
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

@@ -111,68 +111,49 @@ function starLattice(x, y) {
 }
 
 function forgeHaloYoke(map, c) {
-  // Rigid collar, raised crescent halo & front clasp strictly at y >= 133 (zero voxels y < 128 && z > -6)
-  for (let y = 135; y <= 159; y += 1) {
-    const isHalo = y >= 145;
-    const f = isHalo ? (y - 145) / 14 : (y - 135) / 10;
-    const rx = isHalo ? (17.5 + Math.sin(f * Math.PI * 0.78) * 6.5) : (22.5 - f * 3.8);
-    const zBack = isHalo ? (-14.2 - f * 2.5) : -14.6;
-    const zFront = isHalo ? -6.5 : 8.5;
+  // Compact rear crescent halo & collar strictly behind neck/arms (y=136..151, z<=-15, |x|<=13.5)
+  for (let y = 136; y <= 151; y += 1) {
+    const isHalo = y >= 143;
+    const f = isHalo ? (y - 143) / 8 : (y - 136) / 7;
+    const halfW = isHalo ? Math.round(13.5 - f * 4.5) : Math.round(14.0 - f * 0.5);
+    const zBase = isHalo ? Math.round(-15.5 - f * 2.5) : -15;
 
-    for (let a = 0; a < 140; a += 1) {
-      const ang = (a / 140) * Math.PI * 2;
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const x = Math.round(-0.5 + ca * rx);
-      const z = Math.round(sa < 0 ? (-1.0 + sa * Math.abs(zBack)) : (-1.0 + sa * zFront));
-
-      // Keep front neck & chest open on halo & wide chest clasp only on high collarbone
-      if (isHalo && sa > -0.18) continue;
-      if (!isHalo && z > 1 && Math.abs(x + 0.5) < 6.5 && y >= 140) continue;
-      if (y >= 135 && y <= 139 && z > -6) continue;
-      if (y >= 135 && y <= 144 && Math.abs(x + 0.5) >= 17 && z > -10) continue;
-      if (y >= 140 && y <= 144 && z > -9 && Math.abs(x + 0.5) < 19) continue;
-      if (y >= 145 && z > -9) continue;
-
-      const isRim = y >= 157 || y === 135 || Math.abs(x + 0.5) >= rx - 1.8;
-      let col = isRim ? c.silverHi : (nebulaWave(x, y) > 0.25 ? c.violetBase : c.indigoBase);
-      let mat = isRim ? 'forged_metal' : 'silk';
-      if (isHalo && y === 158 && Math.abs(x + 0.5) <= 2) {
-        col = c.starBright;
-        mat = 'emissive_rune';
-      }
-      const bone = (!isHalo && Math.abs(x + 0.5) >= 18) ? (x < -0.5 ? 'shoulder.L' : 'shoulder.R') : 'chest';
-      const region = bone === 'chest' ? (z < 0 ? 'BACK' : 'CHEST') : (x < -0.5 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
-      map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone, region });
-    }
-  }
-
-  // Sculpted shoulder yoke bridge connecting raised halo collar straight into rear cloth drape (y=136..147, z=-15..-14)
-  for (let y = 136; y <= 147; y += 1) {
-    const halfW = 20 - Math.floor((y - 136) * 0.4);
     for (let x = Math.round(-0.5 - halfW); x <= Math.round(-0.5 + halfW); x += 1) {
-      for (const z of [-14, -15]) {
-        const rim = y === 147 || Math.abs(x + 0.5) >= halfW - 1;
-        const col = rim ? c.silverBase : c.indigoHi;
-        const mat = rim ? 'forged_metal' : 'silk';
+      const dx = x + 0.5;
+      const curveZ = zBase - Math.round((1 - (dx / Math.max(1, halfW)) ** 2) * (isHalo ? 1.5 : 0.6));
+      for (const z of [curveZ, curveZ - 1]) {
+        if (z > -15) continue;
+        const isRim = y === 151 || y === 136 || Math.abs(dx) >= halfW - 1.2;
+        let col = isRim ? c.silverHi : (nebulaWave(x, y) > 0.25 ? c.violetBase : c.indigoBase);
+        let mat = isRim ? 'forged_metal' : 'silk';
+        if (isHalo && y >= 149 && Math.abs(dx) <= 1.8 && z === curveZ - 1) {
+          col = c.starBright;
+          mat = 'emissive_rune';
+        }
         map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: 'chest', region: 'BACK' });
       }
     }
   }
 
-  // Front twin-crescent silver mantle clasps resting cleanly above shoulders (y=145..147) and connected back to yoke
+  // Twin-crescent silver mantle clasps resting cleanly on rear upper yoke (y=141..144, z=-16..-17)
   for (const sgn of [-1, 1]) {
-    for (let xOff = 12; xOff <= 16; xOff += 1) {
+    for (let xOff = 6; xOff <= 10; xOff += 1) {
       const x = Math.round(-0.5 + sgn * xOff);
-      for (let z = -14; z <= 5; z += 1) {
-        const y = z <= -9 ? 145 : (z <= -3 ? 146 : 145);
-        if (Math.abs(xOff) < 14 && z > -8 && z < 4) continue;
-        map.set(`${x},${y},${z}`, {
-          x, y, z,
-          color: xOff >= 15 || z >= 4 ? c.silverHi : c.silverBase,
+      for (let y = 141; y <= 144; y += 1) {
+        if ((xOff === 6 || xOff === 10) && (y === 141 || y === 144)) continue;
+        map.set(`${x},${y},-16`, {
+          x, y, z: -16,
+          color: xOff >= 9 || y === 144 ? c.silverHi : c.silverBase,
           material: 'forged_metal',
           bone: 'chest',
-          region: z < 0 ? 'BACK' : 'CHEST',
+          region: 'BACK',
+        });
+        map.set(`${x},${y},-17`, {
+          x, y, z: -17,
+          color: xOff === 8 && y === 142 ? c.starBright : c.silverShade,
+          material: xOff === 8 && y === 142 ? 'emissive_rune' : 'forged_metal',
+          bone: 'chest',
+          region: 'BACK',
         });
       }
     }
@@ -180,11 +161,11 @@ function forgeHaloYoke(map, c) {
 }
 
 function weaveRearDrape(map, c) {
-  // Flowing astral rear cape drape strictly at z <= -14, cloth: true, bound to chest (BACK)
-  // Connects seamlessly to yoke at y = 136..140
+  // Flowing astral rear cape drape strictly at z <= -15, cloth: true, bound to chest (BACK)
+  // Connects seamlessly to yoke at y = 136..139
   for (let y = 60; y <= 139; y += 1) {
     const drop = (139 - y) / 79;
-    const halfW = 19.0 + drop * 11.5;
+    const halfW = 13.5 + drop * 15.0;
     // Pointed asymmetric crescent hem silhouette below y = 78
     const hemTrim = y < 78 ? (78 - y) * 1.15 : 0;
     const maxAbsX = halfW - hemTrim;
@@ -193,9 +174,9 @@ function weaveRearDrape(map, c) {
     for (let x = Math.floor(-0.5 - maxAbsX); x <= Math.ceil(-0.5 + maxAbsX); x += 1) {
       const dx = x + 0.5;
       const fracX = Math.abs(dx) / Math.max(1, halfW);
-      // Graceful outward billow curving back as cape descends
-      const curveZ = -14.2 - Math.sin(drop * Math.PI * 0.72) * 3.8 - fracX * fracX * 2.4;
-      const billow = Math.round(curveZ);
+      // Graceful outward billow curving back as cape descends to clear thigh capsules
+      const curveZ = -15.5 - Math.sin(drop * Math.PI * 0.72) * 4.5 - fracX * fracX * 2.4;
+      const billow = Math.min(-15, Math.round(curveZ));
       const isBorder = Math.abs(dx) >= maxAbsX - 1.5 || y <= 62;
       const wave = nebulaWave(x, y);
       const star = starLattice(x, y);
@@ -269,6 +250,7 @@ function buildAstralDisplay(allVoxels, lodLevel) {
       matIdx.get(v.material) || 1,
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

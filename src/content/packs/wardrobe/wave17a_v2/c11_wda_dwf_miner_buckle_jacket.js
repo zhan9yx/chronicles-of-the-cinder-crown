@@ -71,16 +71,16 @@ function createMinerColors(cfg) {
     secondary: hexNumberToString(charcoal),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(iron),
-    canvas: [0x634632, 0x523928, 0x75543c, 0x442f20, 0x6b4c36],
-    padFur: [0x3b3532, 0x2f2a27, 0x4a433f, 0x352f2c],
-    strap: [0x3d281c, 0x4f3424, 0x2e1e14],
-    brassTone: [0xc89d3e, 0xd8b254, 0xa67f2c, 0xe4c468],
-    ironTone: [0x464b52, 0x353940, 0x5c626a],
+    canvas: [0x634733, 0x5d422f, 0x694c37, 0x4b3424, 0x614531],
+    padFur: [0x3b3532, 0x332d2a, 0x453e3a, 0x36302d],
+    strap: [0x362217, 0x422a1d, 0x2a1a11],
+    brassTone: [0xd0a33e, 0xe0b858, 0xb2872b, 0xebcb6c],
+    ironTone: [0x4c5259, 0x3a3f46, 0x646b74],
   };
 }
 
 function tileShade(list, a, b, c) {
-  const idx = Math.abs((Math.floor(a / 4) * 31 + Math.floor(b / 4) * 17 + Math.floor(c / 4) * 13) % list.length);
+  const idx = Math.abs((Math.floor(a / 2) * 3 + Math.floor(b / 3) * 5 + Math.floor(c / 2) * 7) % list.length);
   return list[idx];
 }
 
@@ -99,7 +99,9 @@ function seMetric(x, z, rx, rz, exp) {
 }
 
 function minerTorsoRad(y) {
-  if (y >= 145) return { radX: 15.6, radF: 9.2, radB: 11.2 };
+  if (y >= 146) return { radX: 11.4, radF: 6.8, radB: 9.8 };
+  if (y === 145) return { radX: 14.2, radF: 8.4, radB: 10.8 };
+  if (y === 144) return { radX: 17.6, radF: 10.6, radB: 12.2 };
   if (y >= 140) return { radX: 20.6, radF: 12.6, radB: 13.6 };
   if (y >= 126) return { radX: 21.8, radF: 14.0, radB: 13.8 };
   if (y >= 114) {
@@ -114,16 +116,14 @@ function sculptMinerBody(store, colors) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 94) return;
+    if (iy < 89) return;
     let outBone = bone === 'pelvis' ? 'spine' : bone;
     let outRegion = outBone === 'spine' && bone === 'pelvis' ? 'ABDOMEN' : region;
     if (outBone.startsWith('shoulder.') && Math.abs(ix) >= 24) {
-      if (iy >= 145) return;
       const side = outBone.endsWith('.L') ? 'L' : 'R';
       outBone = 'upperArm.' + side;
       outRegion = 'UPPER_ARM_' + side;
     }
-    if (outBone === 'chest' && iy <= 117 && Math.abs(ix) >= 18) return;
     store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
   };
 
@@ -141,9 +141,10 @@ function sculptMinerBody(store, colors) {
         const dz = iz - cz;
         const rz = dz >= 0 ? radF : radB;
         if (seMetric(dx, dz, radX, rz, 2.6) > 1.0) continue;
-        if (seMetric(dx, dz, Math.max(2, radX - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
+        if (seMetric(dx, dz, Math.max(2, radX - 1.5), Math.max(2, rz - 1.5), 2.6) < 1.0) continue;
         if (isCollarRoll && dz > 2.2 && Math.abs(dx) < 2.2) continue;
-        if (y >= 116 && y <= 144 && Math.abs(dx) >= 16.5 && iz >= -11 && iz <= 8) continue;
+        // Narrower armhole opening sealed completely by the sleeves (eliminates SIDE +X daylight slits)
+        if (y >= 122 && y <= 141 && Math.abs(dx) >= 19.0 && iz >= -7 && iz <= 4) continue;
 
         const bone = jacketBoneAt(y);
         const region = jacketRegionAt(bone, iz);
@@ -174,32 +175,45 @@ function sculptMinerBody(store, colors) {
     }
   }
 
-  // Thick rock-guard charcoal fur shoulder pads with iron rivets (cleanly above shoulder bone)
+  // Thick rock-guard charcoal fur shoulder pads with iron rivets (solidly seated on shoulder yoke)
   for (const dir of [-1, 1]) {
     const bone = dir < 0 ? 'shoulder.L' : 'shoulder.R';
     const region = dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 145; y <= 149; y += 1) {
-      for (let ox = 15; ox <= 26; ox += 1) {
+    for (let y = 144; y <= 148; y += 1) {
+      for (let ox = 12; ox <= 26; ox += 1) {
         for (let oz = -8; oz <= 5; oz += 1) {
-          const e = ((ox - 20.5) / 6.0) ** 2 + ((y - 146.5) / 3.0) ** 2 + ((oz + 1.5) / 6.8) ** 2;
-          if (e > 1.0 || e < 0.42) continue;
+          const e = ((ox - 19.0) / 7.2) ** 2 + ((y - 145.6) / 2.8) ** 2 + ((oz + 1.5) / 6.8) ** 2;
+          if (e > 1.0 || e < 0.35) continue;
           const ix = Math.round(-0.5 + dir * ox);
-          const isRivet = y === 146 && (ox === 17 || ox === 23) && (oz === -5 || oz === 2);
+          const isRivet = y === 146 && (ox === 16 || ox === 22) && (oz === -5 || oz === 2);
           put(ix, y, oz, isRivet ? tileShade(colors.ironTone, ix, y, oz) : tileShade(colors.padFur, ix, y, oz), isRivet ? 'iron' : 'fur', bone, region);
         }
       }
     }
   }
 
-  // Brass lantern hook ring mounted on left chest
+  // Brass lantern hook ring mounted on left chest (6-connected so it survives largest_component pruning)
   const hookX = -8;
   const hookY = 126;
   const hookZ = 14;
-  for (let a = 0; a < 12; a += 1) {
-    const th = (a / 12) * Math.PI * 2;
-    put(hookX + Math.cos(th) * 2.1, hookY + Math.sin(th) * 2.1, hookZ, tileShade(colors.brassTone, hookX, hookY + a, hookZ), 'brass', 'chest', 'CHEST');
+  for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dy = -2; dy <= 2; dy += 1) {
+      const onBorder = Math.abs(dx) === 2 || Math.abs(dy) === 2;
+      if (!onBorder) continue;
+      // Keep chamfered visual ring while keeping 6-connectivity through inner corner risers
+      const isCorner = Math.abs(dx) === 2 && Math.abs(dy) === 2;
+      if (isCorner) {
+        const cx = dx > 0 ? 1 : -1;
+        const cy = dy > 0 ? 1 : -1;
+        put(hookX + cx, hookY + cy, hookZ, colors.brassTone[2], 'brass', 'chest', 'CHEST');
+        continue;
+      }
+      put(hookX + dx, hookY + dy, hookZ, tileShade(colors.brassTone, hookX + dx, hookY + dy, hookZ), 'brass', 'chest', 'CHEST');
+    }
   }
+  // Solid mounting bracket connecting top of ring directly into chest shell
   put(hookX, hookY + 2, hookZ - 1, colors.brassTone[2], 'brass', 'chest', 'CHEST');
+  put(hookX, hookY + 2, hookZ - 2, colors.brassTone[2], 'brass', 'chest', 'CHEST');
 }
 
 function sculptMinerSleeves(store, colors) {
@@ -210,7 +224,6 @@ function sculptMinerSleeves(store, colors) {
     let outBone = bone;
     let outRegion = region;
     if (outBone.startsWith('shoulder.') && Math.abs(ix) >= 24) {
-      if (iy >= 145) return;
       const side = outBone.endsWith('.L') ? 'L' : 'R';
       outBone = 'upperArm.' + side;
       outRegion = 'UPPER_ARM_' + side;
@@ -220,12 +233,33 @@ function sculptMinerSleeves(store, colors) {
 
   for (const dir of [-1, 1]) {
     const shBone = dir < 0 ? 'shoulder.L' : 'shoulder.R';
-    for (let y = 98; y <= 144; y += 1) {
-      const t = (144 - y) / 46;
-      const sx = -0.5 + dir * (22.6 + t * 8.4);
+    const shReg = dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+
+    // Solid rounded shoulder yoke joining torso & collar smoothly into sleeve top (no hollow openings)
+    for (let y = 136; y <= 145; y += 1) {
+      const t = (145 - y) / 9;
+      const inAx = 10.5 + t * 5.0;
+      const outAx = 22.8 + t * 3.8;
+      const rz = 9.0 + Math.sin(t * Math.PI) * 1.4;
+      for (let iz = -11; iz <= 8; iz += 1) {
+        const dz = iz + 1.5;
+        if (Math.abs(dz) > rz) continue;
+        for (let ax = Math.floor(inAx); ax <= Math.ceil(outAx); ax += 1) {
+          const ix = Math.round(-0.5 + dir * ax);
+          const isShell = y >= 142 || ax >= outAx - 2.0 || ax <= inAx + 2.0 || Math.abs(dz) >= rz - 2.0;
+          if (!isShell) continue;
+          const isPad = y >= 144;
+          put(ix, y, iz, tileShade(isPad ? colors.padFur : colors.canvas, ix, y, iz), isPad ? 'fur' : 'fabric', ax >= 19 ? shBone : 'chest', ax >= 19 ? shReg : (dz >= 0 ? 'CHEST' : 'BACK'));
+        }
+      }
+    }
+
+    for (let y = 98; y <= 143; y += 1) {
+      const t = (143 - y) / 45;
+      const sx = -0.5 + dir * (21.6 + t * 8.4);
       const sz = y >= 112 ? -2.0 : -2.0 + ((112 - y) / 14) * 4.2;
       const isRolledCuff = y <= 104;
-      const rx = isRolledCuff ? 7.4 : 7.4 - t * 0.6;
+      const rx = isRolledCuff ? 7.4 : 7.6 - t * 0.6;
       const rz = isRolledCuff ? 7.4 : 8.4 - t * 1.2;
       const bone = y >= 142 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
       const region = y >= 112 ? (dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (dir < 0 ? 'FOREARM_L' : 'FOREARM_R');
@@ -233,20 +267,11 @@ function sculptMinerSleeves(store, colors) {
       for (let ix = Math.floor(sx - rx - 1); ix <= Math.ceil(sx + rx + 1); ix += 1) {
         for (let iz = Math.floor(sz - rz - 1); iz <= Math.ceil(sz + rz + 1); iz += 1) {
           if (seMetric(ix - sx, iz - sz, rx, rz, 2.2) > 1.0) continue;
-          if (seMetric(ix - sx, iz - sz, rx - 1.25, rz - 1.25, 2.2) < 1.0) continue;
-          if (dir < 0 && ix >= -25 && y <= 141 && y >= 105) continue;
-          if (dir > 0 && ix <= 24 && y <= 141 && y >= 105) continue;
-          if (dir < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
-          if (dir > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
-          if (y >= 112 && y <= 130 && Math.abs(iz - sz) >= rz - 0.8 && (dir < 0 ? ix >= -26 : ix <= 25)) continue;
+          if (seMetric(ix - sx, iz - sz, rx - 1.35, rz - 1.35, 2.2) < 1.0) continue;
+          if (dir < 0 && ix >= -19 && y <= 130 && y >= 105) continue;
+          if (dir > 0 && ix <= 18 && y <= 130 && y >= 105) continue;
           put(ix, y, iz, isRolledCuff ? tileShade(colors.padFur, ix, y, iz) : tileShade(colors.canvas, ix, y, iz), isRolledCuff ? 'fur' : 'fabric', bone, region);
         }
-      }
-    }
-    for (let dx = 14; dx <= 24; dx += 1) {
-      const ix = Math.round(-0.5 + dir * dx);
-      for (let iz = -7; iz <= 3; iz += 1) {
-        put(ix, 145, iz, tileShade(colors.padFur, ix, 145, iz), 'fur', shBone, dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
       }
     }
   }
@@ -294,6 +319,7 @@ function rasterizeGrid(voxels, lodLevel) {
       lookup[v.material] || 1,
     );
   }
+  vg.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return vg;
 }
 

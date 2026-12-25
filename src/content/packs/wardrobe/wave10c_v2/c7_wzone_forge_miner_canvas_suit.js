@@ -106,9 +106,8 @@ function sculptMinerOveralls(opts) {
   // Heavy rounded-rect utility waist/hip girdle (y=88..98)
   for (let y = 88; y <= 98; y += 1) {
     const isBelt = y >= 94 && y <= 97;
-    const lowClear = y <= 92 ? (93 - y) * 0.80 : 0;
-    const innerRx = (isBelt ? 19.2 : 18.6) + lowClear * 0.35;
-    const innerRz = (isBelt ? 11.8 : 11.2) + lowClear;
+    const innerRx = isBelt ? 19.0 : 18.6;
+    const innerRz = isBelt ? 11.6 : 11.2;
     const rx = innerRx + 2.0;
     const rz = innerRz + 2.0;
     for (let z = -17; z <= 17; z += 1) {
@@ -139,9 +138,9 @@ function sculptMinerOveralls(opts) {
     }
   }
 
-  // Low-rise miner work apron/bib on spine front (y=99..107) anchored by side flaps
-  for (let y = 99; y <= 107; y += 1) {
-    const innerRx = 18.0;
+  // Smooth continuous miner waistband/bib on spine (y=99..106)
+  for (let y = 99; y <= 106; y += 1) {
+    const innerRx = 18.2;
     const innerRz = 11.2;
     const rx = innerRx + 2.0;
     const rz = innerRz + 2.0;
@@ -152,8 +151,7 @@ function sculptMinerOveralls(opts) {
         const o = (dx / rx) ** 2 + (dz / rz) ** 2;
         const i = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
         if (o > 1.0 || i < 1.0) continue;
-        if (y >= 103 && dz < -5.5 && Math.abs(dx) < 10.5) continue;
-        const isButton = y === 106 && dz > innerRz - 1.5 && Math.abs(Math.abs(dx) - 7.5) <= 1.2;
+        const isButton = y === 105 && dz > innerRz - 1.5 && Math.abs(Math.abs(dx) - 7.5) <= 1.2;
         const isRulePocket = y >= 100 && y <= 104 && dz > innerRz - 1.5 && dx >= 2 && dx <= 7;
         if (isButton) {
           stamp(x, y, z, c.brassLt, 'brass', 'spine', 'brace_stud');
@@ -299,6 +297,7 @@ export function buildVisual(options = {}) {
     const mi = MAT_PAL.indexOf(v.material) + 1;
     grid.set(v.x - x0 + 2, v.y - y0 + 2, v.z - z0 + 2, v.color, mi > 0 ? mi : 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(MINER_ID, grid, {
     lodLevel,

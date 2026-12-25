@@ -135,24 +135,22 @@ function generateCrimsonVelvetVoxels(pal) {
     voxMap.set(`${ix},${iy},${iz}`, entry);
   };
 
-  // High Medici standing collar framing the back and sides of the neck (y=149..156)
-  for (let y = 149; y <= 156; y += 1) {
-    const flare = (y - 149) * 0.28;
+  // Lowered Medici standing collar strictly behind neck (y=146..151, open forward for head clearance)
+  for (let y = 146; y <= 151; y += 1) {
+    const flare = (y - 146) * 0.25;
     const rx = 10.6 + flare;
-    const rz = 6.6 + flare * 0.55;
-    for (let deg = 138; deg <= 402; deg += 5) {
+    const rz = 6.6 + flare * 0.5;
+    for (let deg = 200; deg <= 340; deg += 5) {
       const th = (deg * Math.PI) / 180;
       const dx = Math.cos(th) * rx;
-      const dz = Math.sin(th) * rz - 3.6;
-      // Leave clean front throat opening
-      if (dz > 2.2 && Math.abs(dx) < 6.5) continue;
-      // Higher crest at back-center, tapering at sides
-      const maxH = 156 - Math.max(0, (dz + 4.5) * 0.65);
+      const dz = Math.sin(th) * rz - 5.8;
+      if (dz > -4) continue;
+      const maxH = 151 - Math.max(0, (dz + 6.5) * 0.5);
       if (y > maxH) continue;
       for (let t = 0; t < 2; t += 1) {
         const sx = Math.round(dx + Math.cos(th) * t * 0.8);
         const sz = Math.round(dz + Math.sin(th) * t * 0.8);
-        const isTrim = y >= Math.floor(maxH) - 1 || deg <= 148 || deg >= 392;
+        const isTrim = y >= Math.floor(maxH) - 1 || deg <= 208 || deg >= 332;
         const cIdx = isTrim
           ? (y === Math.floor(maxH) ? 3 : 2)
           : (t === 1 ? 4 : 2 + ((Math.abs(sx) + y) % 2));
@@ -167,17 +165,16 @@ function generateCrimsonVelvetVoxels(pal) {
     }
   }
 
-  // Rigid shoulder yoke & rear anchor shelf (y=145..148) cleanly over shoulders
-  for (let x = -18; x <= 17; x += 1) {
+  // Narrow rigid shoulder yoke & rear anchor shelf (y=144..147) clear of upperArm.L/R
+  for (let x = -15; x <= 14; x += 1) {
     const absX = Math.abs(x + 0.5);
-    // Asymmetric width: fuller velvet over left shoulder (-X)
-    const zBackMin = x < 0 ? -15 : -14;
-    const zBackMax = absX < 12 ? -9 : -6;
+    const zBackMin = x < 0 ? -16 : -15;
+    const zBackMax = absX < 12 ? -10 : -8;
     for (let z = zBackMin; z <= zBackMax; z += 1) {
-      const archY = Math.round(147.8 - (absX / 18) ** 2 * 2.2);
-      for (let y = Math.max(145, archY - 1); y <= archY + 1; y += 1) {
-        const isPipe = y === archY + 1 && z === zBackMax;
-        const sIdx = Math.min(5, Math.max(0, 3 + (x < -8 ? 1 : 0) + (y === archY + 1 ? 1 : -1)));
+      const archY = Math.round(146.2 - (absX / 15) ** 2 * 1.4);
+      for (let y = Math.max(144, archY - 1); y <= archY; y += 1) {
+        const isPipe = y === archY && z === zBackMax;
+        const sIdx = Math.min(5, Math.max(0, 3 + (x < -8 ? 1 : 0) + (y === archY ? 1 : -1)));
         put(
           x, y, z,
           isPipe ? pal.brassRamp[2] : pal.silkRamp[sIdx],
@@ -187,12 +184,12 @@ function generateCrimsonVelvetVoxels(pal) {
         );
       }
     }
-    // Over-shoulder forward straps bridging back mantle to front clasps (stay y>=145 until z>=10)
-    if (x <= -12 || x >= 11) {
-      const zFrontMax = 11;
-      for (let z = -6; z <= zFrontMax; z += 1) {
-        const py = z >= 8 ? 145 : 146;
-        const isEdge = x === -12 || x === 11 || Math.abs(x) === 17 || x === -18;
+    // Slim over-shoulder forward straps bridging back mantle to front clasps
+    if ((x >= -13 && x <= -11) || (x >= 10 && x <= 12)) {
+      const zFrontMax = 10;
+      for (let z = -8; z <= zFrontMax; z += 1) {
+        const py = z >= 8 ? 144 : 145;
+        const isEdge = x === -11 || x === 10 || x === -13 || x === 12;
         put(
           x, py, z,
           isEdge ? pal.brassRamp[2] : pal.silkRamp[x < 0 ? 4 : 3],
@@ -200,70 +197,58 @@ function generateCrimsonVelvetVoxels(pal) {
           'CHEST',
           false
         );
-        put(
-          x, py + 1, z,
-          isEdge ? pal.brassRamp[3] : pal.silkRamp[x < 0 ? 5 : 4],
-          isEdge ? 'brass' : 'silk',
-          'CHEST',
-          false
-        );
       }
     }
   }
 
-  // Left-shoulder crushed velvet puff medallion + brass sun-brooch (x=-18..-11, y=144..149, z=4..12)
-  for (let x = -18; x <= -11; x += 1) {
-    for (let y = 144; y <= 149; y += 1) {
-      for (let z = 4; z <= 12; z += 1) {
-        if (y < 145 && z < 10) continue;
-        const d = Math.hypot((x + 14.5) / 3.6, (y - 146.5) / 2.6, (z - 8.2) / 4.0);
+  // Compact left-shoulder velvet puff medallion + brass brooch (x=-13..-10, y=143..146, z=7..10)
+  for (let x = -13; x <= -10; x += 1) {
+    for (let y = 143; y <= 146; y += 1) {
+      for (let z = 7; z <= 10; z += 1) {
+        if (y < 144 && z < 9) continue;
+        const d = Math.hypot((x + 11.5) / 2.2, (y - 144.5) / 2.0, (z - 8.8) / 2.0);
         if (d > 1.0) continue;
-        const isBrooch = z >= 10 && Math.hypot(x + 14.5, y - 146.5) <= 2.1;
-        const isRim = z >= 11 && Math.hypot(x + 14.5, y - 146.5) <= 1.2;
-        const col = isBrooch
-          ? pal.brassRamp[isRim ? 3 : 2]
-          : pal.silkRamp[d < 0.55 ? 5 : 3];
+        const isBrooch = z >= 9 && Math.hypot(x + 11.5, y - 144.5) <= 1.5;
+        const col = isBrooch ? pal.brassRamp[z === 10 ? 3 : 2] : pal.silkRamp[d < 0.55 ? 5 : 3];
         put(x, y, z, col, isBrooch ? 'brass' : 'silk', 'CHEST', false);
       }
     }
   }
 
-  // Right-shoulder compact brass rosette clasp (x=11..16, y=143..147, z=9..12)
-  for (let x = 11; x <= 16; x += 1) {
-    for (let y = 143; y <= 147; y += 1) {
-      for (let z = 9; z <= 12; z += 1) {
-        if (y < 145 && z < 10) continue;
-        const d = Math.hypot((x - 13.5) / 2.6, (y - 145) / 2.2, (z - 10.6) / 1.8);
+  // Compact right-shoulder brass rosette clasp (x=10..13, y=143..146, z=8..10)
+  for (let x = 10; x <= 13; x += 1) {
+    for (let y = 143; y <= 146; y += 1) {
+      for (let z = 8; z <= 10; z += 1) {
+        if (y < 144 && z < 9) continue;
+        const d = Math.hypot((x - 11.5) / 2.0, (y - 144.5) / 1.8, (z - 9.2) / 1.4);
         if (d > 1.0) continue;
-        const isCenter = Math.hypot(x - 13.5, y - 145) <= 1.0 && z >= 11;
+        const isCenter = Math.hypot(x - 11.5, y - 144.5) <= 0.9 && z === 10;
         put(x, y, z, pal.brassRamp[isCenter ? 3 : (d < 0.65 ? 2 : 1)], 'brass', 'CHEST', false);
       }
     }
   }
 
-  // Front catenary braided brass chain across upper chest (z=11..12, y=135..145)
-  for (let x = -13; x <= 13; x += 1) {
-    const nx = x / 13;
-    const cy = Math.round(136 + nx * nx * 8.5);
-    const cz = Math.round(12 - nx * nx * 0.8);
+  // Flush front catenary braided brass chain across upper chest (z=10, y=136..144)
+  for (let x = -11; x <= 11; x += 1) {
+    const nx = x / 11;
+    const cy = Math.round(137 + nx * nx * 7.0);
+    const cz = 10;
     const linkShade = Math.abs(x) % 2 === 0 ? 3 : 1;
     put(x, cy, cz, pal.brassRamp[linkShade], 'brass', 'CHEST', false);
-    put(x, cy + 1, cz, pal.brassRamp[Math.min(3, linkShade + 1)], 'brass', 'CHEST', false);
-    // Secondary decorative drop charm at center
     if (Math.abs(x) <= 1) {
       put(x, cy - 1, cz, pal.brassRamp[2], 'brass', 'CHEST', false);
       if (x === 0) put(0, cy - 2, cz, pal.brassRamp[3], 'brass', 'CHEST', false);
     }
   }
 
-  // Rear asymmetric flowing duelist velvet drape (cloth: true, strictly z <= -14)
+  // Rear asymmetric flowing duelist velvet drape (cloth: true, strictly z <= -15)
   // Sweeps long on left (-X down to y=62) and rises sharply on right (+X up to y=108)
   for (let y = 62; y <= 145; y += 1) {
     const tDown = (145 - y) / 83;
     // Asymmetric x bounds: expands more on the left side
-    const xLeft = Math.round(-18 - tDown * 10);
-    const xRight = Math.round(17 - tDown * 4 + Math.sin(tDown * Math.PI) * 3);
-    const zBase = -14 - tDown * 5.2;
+    const xLeft = Math.round(-16 - tDown * 11);
+    const xRight = Math.round(15 - tDown * 3 + Math.sin(tDown * Math.PI) * 3);
+    const zBase = -15.5 - tDown * 6.5;
 
     for (let x = xLeft; x <= xRight; x += 1) {
       const nx = (x - xLeft) / Math.max(1, xRight - xLeft); // 0 (left) .. 1 (right)

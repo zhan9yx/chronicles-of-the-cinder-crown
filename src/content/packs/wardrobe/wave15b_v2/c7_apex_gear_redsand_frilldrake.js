@@ -115,83 +115,40 @@ function buildFrillMantle(opts = {}) {
     voxels.set(key, entry);
   };
 
-  // 1. Over-the-shoulder rigid yoke (chest): rear bar at z=-13..-12, high collarbone clasp at front z=8..10
-  for (let x = -17; x <= 16; x += 1) {
-    // Rear upper yoke bar
-    for (let y = 140; y <= 146; y += 1) {
-      if (y === 146 && Math.abs(x) > 13) continue;
-      record(x, y, -12, y === 145 ? pal.brass : pal.terraDark, y === 145 ? 'brass' : 'scale', 'chest', 'BACK', false);
-      record(x, y, -13, y === 144 ? pal.flare : pal.rib, y === 144 ? 'scale' : 'timber', 'chest', 'BACK', false);
-    }
-    // Front collarbone strap & central brass clasp (strictly between arms, x[-14,13])
-    if (x >= -14 && x <= 13) {
-      const zFront = Math.abs(x) <= 7 ? 10 : (Math.abs(x) <= 11 ? 9 : 8);
-      for (let y = 138; y <= 141; y += 1) {
-        if (Math.abs(x) > 11 && y < 140) continue;
-        const isClasp = Math.abs(x) <= 3 && y >= 138 && y <= 140;
-        const col = isClasp ? pal.brassHi : (y === 141 ? pal.flare : pal.rib);
-        const mat = isClasp ? 'brass' : (y === 141 ? 'scale' : 'timber');
-        record(x, y, zFront, col, mat, 'chest', 'CHEST', false);
-        if (isClasp) record(x, y, zFront + 1, pal.brass, 'brass', 'chest', 'CHEST', false);
-      }
-    }
-  }
-  // Curved shoulder straps connecting front collarbone bar (z=8..9) over the clavicle to rear yoke (z=-12..-13)
-  for (const sgn of [-1, 1]) {
-    const xBase = sgn < 0 ? -13 : 12;
-    for (let z = -12; z <= 8; z += 1) {
-      const py = z > 5 ? 142 : (z > -6 ? 146 : 145);
-      for (let w = 0; w < 3; w += 1) {
-        const px = xBase + sgn * w;
-        const isEdge = w === 2;
-        record(px, py, z, isEdge ? pal.brass : pal.terraDark, isEdge ? 'brass' : 'scale', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
-        record(px, py + 1, z, isEdge ? pal.brassHi : pal.rib, isEdge ? 'brass' : 'timber', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
-      }
-    }
-    // Connector ramp from front strap (y=141,z=8) up to clavicle ridge (y=145,z=4)
-    for (let i = 0; i <= 4; i += 1) {
-      const px = xBase + sgn * 0.5;
-      record(px, 141 + i, 8 - i, pal.brass, 'brass', 'chest', 'CHEST', false);
-      record(px + sgn, 141 + i, 8 - i, pal.rib, 'timber', 'chest', 'CHEST', false);
-    }
-  }
-
-  // 2. Shoulder yoke arches sitting cleanly above shoulder.L/R (y=145..147), bonded to chest straps
-  for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let i = 0; i <= 5; i += 1) {
-      const px = sgn < 0 ? -15 - i : 14 + i;
-      for (let z = -11; z <= 4; z += 1) {
-        const isEdge = i === 5 || z === 4 || z === -11;
-        record(px, 146, z, isEdge ? pal.brass : pal.terraDark, isEdge ? 'brass' : 'scale', bone, region, false);
-        record(px, 145, z, pal.rib, 'timber', bone, region, false);
+  // 1. Compact armored rear yoke (chest/BACK, x[-13,12], y=139..144, z=-16..-14) clear of arms & head
+  for (let x = -13; x <= 12; x += 1) {
+    for (let y = 139; y <= 144; y += 1) {
+      if (y === 144 && Math.abs(x) > 10) continue;
+      record(x, y, -14, y === 143 ? pal.brass : pal.terraDark, y === 143 ? 'brass' : 'scale', 'chest', 'BACK', false);
+      record(x, y, -15, y === 142 ? pal.flare : pal.rib, y === 142 ? 'scale' : 'timber', 'chest', 'BACK', false);
+      if (Math.abs(x) <= 3 && y >= 140 && y <= 143) {
+        record(x, y, -16, pal.brassHi, 'brass', 'chest', 'BACK', false);
       }
     }
   }
 
-  // 3. Wide scalloped Frilldrake sun-fan neck crest radiating behind head (chest / BACK, y=140..165, z<=-14)
-  const fanR = 23.5;
-  const fanArcSteps = 110;
+  // 2. Scalloped Frilldrake sun-fan crest radiating strictly rearward behind back yoke (y=137..152, z<=-16)
+  const fanR = 14.5;
+  const fanArcSteps = 96;
   for (let i = 0; i <= fanArcSteps; i += 1) {
     const frac = i / fanArcSteps;
-    const ang = -Math.PI * 0.08 + frac * Math.PI * 1.16;
+    const ang = Math.PI * 0.05 + frac * Math.PI * 0.90;
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
-    const ribHere = (i % 18 <= 2);
-    const scallop = 0.84 + Math.abs(Math.sin(frac * Math.PI * 6)) * 0.16;
+    const ribHere = (i % 16 <= 2);
+    const scallop = 0.85 + Math.abs(Math.sin(frac * Math.PI * 6)) * 0.15;
     const rMax = fanR * scallop;
-    for (let r = 4.0; r <= rMax; r += 0.85) {
-      const px = ca * r * 1.18;
-      const py = 142 + sa * r;
-      if (py < 139 || py > 167) continue;
-      const pz = -14.2 - (r - 4.0) * 0.22 + (ribHere ? 0.5 : 0);
-      const outerBand = r > rMax - 3.0;
-      const midBand = r > rMax - 7.0;
+    for (let r = 3.5; r <= rMax; r += 0.85) {
+      const px = ca * r * 0.95;
+      const py = 137 + sa * r;
+      if (py < 138 || py > 152) continue;
+      const pz = -16.0 - (r - 3.5) * 0.30 + (ribHere ? 0.5 : 0);
+      const outerBand = r > rMax - 2.4;
+      const midBand = r > rMax - 5.2;
       let col = pal.terra;
       let mat = 'scale';
       if (ribHere) {
-        col = r > rMax - 4 ? pal.ribLight : pal.rib;
+        col = r > rMax - 3 ? pal.ribLight : pal.rib;
         mat = 'timber';
       } else if (outerBand) {
         col = frac > 0.3 && frac < 0.7 ? pal.flareHot : pal.flare;
@@ -199,7 +156,7 @@ function buildFrillMantle(opts = {}) {
       } else if (midBand) {
         col = (Math.round(r) % 2 === 0) ? pal.sandLight : pal.sand;
         mat = 'fabric';
-      } else if (r < 9.0) {
+      } else if (r < 7.0) {
         col = pal.terraDeep;
       }
       record(px, py, pz, col, mat, 'chest', 'BACK', false);
@@ -207,26 +164,26 @@ function buildFrillMantle(opts = {}) {
     }
   }
 
-  // Solid bridge connecting yoke directly into the rear cloth drape top row at z=-14, y=139..142
-  for (let x = -17; x <= 16; x += 1) {
-    for (let y = 139; y <= 142; y += 1) {
-      for (let z = -15; z <= -12; z += 1) {
-        record(x, y, z, y === 142 ? pal.brass : pal.rib, y === 142 ? 'brass' : 'timber', 'chest', 'BACK', false);
+  // Solid bridge connecting yoke directly into the rear cloth drape top row at z=-15..-14, y=138..141
+  for (let x = -13; x <= 12; x += 1) {
+    for (let y = 138; y <= 141; y += 1) {
+      for (let z = -16; z <= -14; z += 1) {
+        record(x, y, z, y === 141 ? pal.brass : pal.rib, y === 141 ? 'brass' : 'timber', 'chest', 'BACK', false);
       }
     }
   }
 
-  // 4. Rear forked swallowtail heat-baffle drape (cloth: true, chest / BACK, strictly z <= -14)
+  // 3. Rear forked swallowtail heat-baffle drape (cloth: true, chest / BACK, strictly z <= -15)
   for (let y = 84; y <= 140; y += 1) {
     const f = (140 - y) / 56;
-    const halfW = 16.5 + Math.sin(f * Math.PI * 0.85) * 6.5;
-    const zBase = -14.2 - f * 4.2;
+    const halfW = 13.0 + Math.sin(f * Math.PI * 0.85) * 9.5;
+    const zBase = -15.5 - f * 4.5;
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       // Deep forked swallowtail cutout at bottom center
       if (y < 100 && Math.abs(x) < (100 - y) * 0.82) continue;
       const nx = x / Math.max(1, halfW);
       const baffle = (y % 6 < 3) ? -0.8 : 0.0;
-      const pzFront = Math.min(-14, Math.round(zBase - (1 - nx * nx) * 1.6 + baffle));
+      const pzFront = Math.min(-15, Math.round(zBase - (1 - nx * nx) * 1.6 + baffle));
       const isSpine = Math.abs(x) <= 1;
       const isBaffleRib = (y % 6 === 0);
       const isEdge = Math.abs(Math.abs(x) - halfW) <= 1.8 || (y < 101 && Math.abs(Math.abs(x) - (100 - y) * 0.82) <= 1.8);
@@ -306,6 +263,7 @@ function buildGridFromWearable(wearable, lodLevel) {
     const gz = Math.floor((v.z - minZ + 2) / s);
     if (g.inBounds(gx, gy, gz)) g.set(gx, gy, gz, v.color, MAT_ID[v.material] || 1);
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

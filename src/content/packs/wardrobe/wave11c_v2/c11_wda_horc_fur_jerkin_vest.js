@@ -180,6 +180,7 @@ function rasterize(voxels, coarse) {
       MATERIALS.indexOf(v.material) + 1,
     );
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

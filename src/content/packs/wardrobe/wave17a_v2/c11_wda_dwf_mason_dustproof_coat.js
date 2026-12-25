@@ -72,7 +72,7 @@ function resolveMasonPalette(opts) {
     secondary: hexNumberToString(dust),
     accent: hexNumberToString(chalk),
     metal: hexNumberToString(iron),
-    canvasRamp: [0x6c7275, 0x5f6568, 0x52585b, 0x7a8083, 0x484d50],
+    canvasRamp: [0x646a6e, 0x5d6367, 0x585e62, 0x6b7175, 0x4c5256],
     dustRamp: [0x9aa0a2, 0xa8aeb0, 0x8b9194, 0xb5bbb9],
     strapRamp: [0x5c4330, 0x4d3726, 0x6b4f3a],
     ironRamp: [0x3b4046, 0x4b5159, 0x2f343a],
@@ -91,6 +91,8 @@ function blockPick(ramp, x, y, z, block = 4) {
 
 function masonTorsoExtents(y) {
   if (y >= 148) return { rx: 10.6, rzF: 6.2, rzB: 9.8 };
+  if (y === 147) return { rx: 12.2, rzF: 7.4, rzB: 10.4 };
+  if (y === 146) return { rx: 14.0, rzF: 8.6, rzB: 11.0 };
   if (y >= 145) return { rx: 15.8, rzF: 9.4, rzB: 11.4 };
   if (y >= 140) return { rx: 20.6, rzF: 12.6, rzB: 13.6 };
   if (y >= 126) return { rx: 21.8, rzF: 14.0, rzB: 13.8 };
@@ -100,7 +102,7 @@ function masonTorsoExtents(y) {
   }
   if (y >= 92) return { rx: 19.8, rzF: 12.0, rzB: 12.4 };
   const flare = (92 - y) / 28;
-  return { rx: 20.0 + flare * 3.2, rzF: 12.2 + flare * 2.2, rzB: 12.4 + flare * 2.6 };
+  return { rx: 20.0 + flare * 3.8, rzF: 12.2 + flare * 2.8, rzB: 12.4 + flare * 3.0 };
 }
 
 function masonSleeveFrame(side, y) {
@@ -136,17 +138,16 @@ function buildMasonVoxels(pal) {
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (iy < 64 || iy > 152) return;
-    if (bone.startsWith('upperArm.') && iy >= 141 && iy <= 144 && Math.abs(ix) <= 21 && iz >= 3) return;
-    if (bone === 'chest' && iy >= 143 && iy <= 145 && Math.abs(ix) >= 18 && iz <= -1) return;
+    if (bone.startsWith('upperArm.') && iy >= 141 && iy <= 144 && Math.abs(ix) <= 19 && iz >= 4) return;
     map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // 1. Torso + knee-length coat skirt + tall stand-up collar (y=64..152)
-  for (let y = 94; y <= 152; y += 1) {
+  // 1. Torso + knee-length split coat skirt + tall stand-up collar (y=64..152)
+  for (let y = 64; y <= 152; y += 1) {
     const { rx, rzF, rzB } = masonTorsoExtents(y);
     const isCollar = y >= 146;
     const isBelt = y >= 100 && y <= 104;
-    const isDustHem = y <= 75;
+    const isDustHem = y <= 77;
     const isHemEdge = y <= 65;
     const ox = -0.5;
     const oz = -1.0;
@@ -159,8 +160,10 @@ function buildMasonVoxels(pal) {
         if (superNorm(dx, dz, rx, rz, 2.6) > 1.0) continue;
         if (superNorm(dx, dz, Math.max(2, rx - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
         if (isCollar && dz > 2.5 && Math.abs(dx) <= 1.2) continue;
-        // Open armhole windows clearing shoulder/upperArm cleanly in all poses
-        if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+        // Split coat skirt front/rear walking vent below y=82 for pelvis/thigh clearance
+        if (y <= 82 && Math.abs(dx) <= 0.9 && (dz > 4 || dz < -4)) continue;
+        // Narrower armhole windows so shoulder yoke and sleeves seal cleanly with zero daylight slits
+        if (y >= 123 && y <= 141 && Math.abs(dx) >= 18.8 && iz >= -7 && iz <= 4) continue;
 
         const bone = chooseTorsoBone(ix, y);
         const region = chooseTorsoRegion(bone, iz);
@@ -174,7 +177,7 @@ function buildMasonVoxels(pal) {
         } else if (isCollar && y >= 151) {
           color = blockPick(pal.strapRamp, ix, y, iz, 3);
           mat = 'timber';
-        } else if (dz > rzF - 2.5 && Math.abs(dx) <= 1.6 && !isCollar) {
+        } else if (dz > rzF - 2.5 && Math.abs(dx) <= 1.6 && !isCollar && y > 82) {
           if (y % 8 === 0 || y % 8 === 1) {
             color = blockPick(pal.ironRamp, ix, y, iz, 2);
             mat = 'iron';
@@ -188,15 +191,17 @@ function buildMasonVoxels(pal) {
           color = blockPick(pal.dustRamp, ix, y, iz, 3);
         } else if (dz < -rzB + 2.2 && Math.abs(dx) < 1.2 && y > 105 && y < 144) {
           color = pal.canvasRamp[4];
+        } else if (y <= 83 && Math.abs(dx) <= 1.8 && (dz > 4 || dz < -4)) {
+          color = pal.canvasRamp[4];
         }
         put(ix, y, iz, color, mat, bone, region);
       }
     }
   }
 
-  // 2. Gusseted lower hip tool pockets (chalk left, chisel right) attached to outer front coat
+  // 2. Gusseted lower hip tool pockets (y=78..92; chalk left, chisel right) attached flush to front coat
   for (const side of [-1, 1]) {
-    for (let y = 94; y <= 98; y += 1) {
+    for (let y = 78; y <= 92; y += 1) {
       const { rzF } = masonTorsoExtents(y);
       const pz = Math.round(-1.0 + rzF) + 1;
       for (let dx = 7; dx <= 15; dx += 1) {
@@ -211,17 +216,19 @@ function buildMasonVoxels(pal) {
       }
     }
     const toolX = Math.round(-0.5 + side * 11);
-    for (let y = 94; y <= 99; y += 1) {
+    for (let y = 86; y <= 99; y += 1) {
       const { rzF } = masonTorsoExtents(y);
-      const pz = Math.round(-1.0 + rzF) + 1;
+      const pz = Math.round(-1.0 + rzF) + 2;
       const bone = chooseTorsoBone(toolX, y);
       const region = chooseTorsoRegion(bone, pz);
       if (side < 0) {
         put(toolX, y, pz, blockPick(pal.chalkRamp, toolX, y, pz, 2), 'glaze', bone, region);
         put(toolX + 1, y, pz, blockPick(pal.chalkRamp, toolX + 1, y, pz, 2), 'glaze', bone, region);
+        put(toolX, y, pz - 1, blockPick(pal.chalkRamp, toolX, y, pz - 1, 2), 'glaze', bone, region);
       } else {
         put(toolX, y, pz, blockPick(pal.ironRamp, toolX, y, pz, 2), 'iron', bone, region);
         put(toolX - 1, y, pz, blockPick(pal.ironRamp, toolX - 1, y, pz, 2), 'iron', bone, region);
+        put(toolX, y, pz - 1, blockPick(pal.ironRamp, toolX, y, pz - 1, 2), 'iron', bone, region);
       }
     }
   }
@@ -240,12 +247,8 @@ function buildMasonVoxels(pal) {
         for (let iz = Math.floor(cz - rz - 1); iz <= Math.ceil(cz + rz + 1); iz += 1) {
           if (superNorm(ix - cx, iz - cz, rx, rz, 2.2) > 1.0) continue;
           if (superNorm(ix - cx, iz - cz, rx - 1.25, rz - 1.25, 2.2) < 1.0) continue;
-          if (side < 0 && ix >= -25 && y <= 141 && y >= 105) continue;
-          if (side > 0 && ix <= 24 && y <= 141 && y >= 105) continue;
-          if (side < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
-          if (side > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
-          if (y >= 106 && y <= 130 && Math.abs(iz - cz) >= rz - 0.8 && (side < 0 ? ix >= -27 : ix <= 26)) continue;
-          if (side < 0 && y === 107 && ix >= -27 && iz >= 5) continue;
+          if (side < 0 && ix >= -19 && y <= 139 && y >= 118) continue;
+          if (side > 0 && ix <= 18 && y <= 139 && y >= 118) continue;
           let color = blockPick(pal.canvasRamp, ix, y, iz, 4);
           let mat = 'fabric';
           if (isCuffStrap) {
@@ -258,11 +261,21 @@ function buildMasonVoxels(pal) {
         }
       }
     }
-    // Clean shoulder cap sitting above shoulder bone (y=145) connecting collar/chest to sleeve top
-    for (let dx = 14; dx <= 24; dx += 1) {
+    // Smooth domed shoulder yoke sealing collar/chest seamlessly into sleeve top (no flat shelf or daylight slits)
+    for (let dx = 11; dx <= 28; dx += 1) {
       const ix = Math.round(-0.5 + side * dx);
-      for (let iz = -7; iz <= 3; iz += 1) {
-        put(ix, 145, iz, blockPick(pal.canvasRamp, ix, 145, iz, 4), 'fabric', shBone, shReg);
+      const t = (dx - 11) / 17;
+      const yTop = Math.round(146.4 - t * 2.2);
+      const yBot = dx >= 19 ? 140 : 143;
+      const zHalf = 7.6 - Math.pow(Math.max(0, t - 0.5) / 0.5, 2) * 2.0;
+      for (let iz = -10; iz <= 6; iz += 1) {
+        const dz = iz + 2.0;
+        if (Math.abs(dz) > zHalf) continue;
+        for (let y = yBot; y <= yTop; y += 1) {
+          const isOuterShell = y >= yTop - 1 || dx >= 26 || Math.abs(dz) >= zHalf - 1.3 || (dx <= 13 && y >= 145);
+          if (!isOuterShell) continue;
+          put(ix, y, iz, blockPick(pal.canvasRamp, ix, y, iz, 4), 'fabric', dx >= 19 ? shBone : 'chest', dx >= 19 ? shReg : (dz >= 0 ? 'CHEST' : 'BACK'));
+        }
       }
     }
   }
@@ -308,6 +321,7 @@ function makeGridFromVoxels(voxels, lodLevel) {
       matIndex.get(v.material) || 1,
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

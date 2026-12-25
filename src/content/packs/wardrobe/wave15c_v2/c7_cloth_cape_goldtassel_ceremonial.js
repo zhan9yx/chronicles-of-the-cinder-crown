@@ -127,36 +127,36 @@ function assembleCeremonialVoxels(pal) {
     cells.set(`${ix},${iy},${iz}`, item);
   };
 
-  // Regal stiff upright neck collar band (y=149..156)
-  for (let y = 149; y <= 156; y += 1) {
-    const radiusX = 10.4 + (y - 149) * 0.18;
-    for (let deg = 140; deg <= 400; deg += 6) {
+  // Lowered rear upright neck collar band (y=142..146, strictly rear arc clearing head)
+  for (let y = 142; y <= 146; y += 1) {
+    const radiusX = 9.5 + (y - 142) * 0.12;
+    for (let deg = 195; deg <= 345; deg += 6) {
       const r = (deg * Math.PI) / 180;
       const dx = Math.cos(r) * radiusX;
-      const dz = Math.sin(r) * 6.2 - 3.6;
-      if (dz > 1.8) continue;
-      const isGilded = y >= 155 || y === 149 || deg <= 150 || deg >= 390;
+      const dz = Math.sin(r) * 5.0 - 9.0;
+      if (dz > -11.5) continue;
+      const isGilded = y === 146 || y === 142 || deg <= 207 || deg >= 333;
       const col = isGilded
-        ? pal.goldTones[y >= 155 ? 4 : 2]
+        ? pal.goldTones[y === 146 ? 4 : 2]
         : pal.cobaltTones[2 + ((y + Math.abs(Math.round(dx))) % 2)];
       stamp(dx, y, dz, col, isGilded ? 'brass' : 'silk', 'BACK', false);
       stamp(dx, y, dz - 1, isGilded ? pal.goldTones[2] : pal.cobaltTones[1], isGilded ? 'brass' : 'silk', 'BACK', false);
     }
   }
 
-  // Broad gilded ceremonial shoulder epaulettes & dorsal yoke shelf (y=145..152)
-  for (let x = -22; x <= 21; x += 1) {
-    for (let z = -15; z <= 11; z += 1) {
-      const inBackBridge = z <= -9 && Math.abs(x + 0.5) <= 18;
-      const inEpaulette = Math.abs(x + 0.5) >= 11.5 && Math.abs(x + 0.5) <= 22.0;
+  // Narrowed & pulled-back gilded ceremonial shoulder epaulettes & dorsal yoke shelf (y=141..145)
+  for (let x = -16; x <= 15; x += 1) {
+    for (let z = -15; z <= -9; z += 1) {
+      const inBackBridge = z <= -11 && Math.abs(x + 0.5) <= 15.5;
+      const inEpaulette = Math.abs(x + 0.5) >= 9.5 && Math.abs(x + 0.5) <= 15.5;
       if (!inBackBridge && !inEpaulette) continue;
 
       if (inBackBridge) {
-        for (let y = 145; y <= 148; y += 1) {
-          const isRim = y === 148 && z === -9;
+        for (let y = 141; y <= 144; y += 1) {
+          const isRim = y === 144 && z === -11;
           stamp(
             x, y, z,
-            isRim ? pal.goldTones[3] : pal.cobaltTones[y === 147 ? 3 : 2],
+            isRim ? pal.goldTones[3] : pal.cobaltTones[y === 143 ? 3 : 2],
             isRim ? 'brass' : 'silk',
             'BACK',
             false
@@ -165,42 +165,49 @@ function assembleCeremonialVoxels(pal) {
       }
 
       if (inEpaulette) {
-        const outerEdge = Math.abs(x + 0.5) >= 19.5;
-        const yTop = Math.round(151 - (Math.abs(x + 0.5) - 12) * 0.25);
-        for (let y = 146; y <= yTop; y += 1) {
-          if (y === 146 && outerEdge && ((Math.abs(z) % 2) === 1)) continue; // hanging fringe tips
-          const isGold = y >= 149 || outerEdge || Math.abs(z) >= 9;
+        const outerEdge = Math.abs(x + 0.5) >= 14.0;
+        const yTop = 145;
+        for (let y = 142; y <= yTop; y += 1) {
+          if (y === 142 && outerEdge && ((Math.abs(z) % 2) === 1)) continue;
+          const isGold = y >= 144 || outerEdge || z === -9;
           const col = isGold
             ? pal.goldTones[outerEdge ? 4 : (y === yTop ? 3 : 2)]
-            : pal.ivoryTones[z > 0 ? 2 : 1];
-          stamp(x, y, z, col, isGold ? 'brass' : 'fabric', z > 0 ? 'CHEST' : 'BACK', false);
+            : pal.ivoryTones[1];
+          stamp(x, y, z, col, isGold ? 'brass' : 'fabric', 'BACK', false);
         }
       }
     }
   }
 
-  // Twin draped catenary gold lanyard cords crossing the front chest (z=11..12, y=133..146)
-  for (let x = -14; x <= 14; x += 1) {
-    const f = x / 14;
-    const zCord = Math.round(12 - f * f * 0.8);
-    const yUpper = Math.round(138 + f * f * 7.8);
-    const yLower = Math.round(133 + f * f * 12.6);
-    stamp(x, yUpper, zCord, pal.goldTones[Math.abs(x) % 2 === 0 ? 4 : 2], 'brass', 'CHEST', false);
-    stamp(x, yUpper - 1, zCord, pal.goldTones[2], 'brass', 'CHEST', false);
-    stamp(x, yLower, zCord, pal.goldTones[Math.abs(x) % 2 === 0 ? 3 : 1], 'brass', 'CHEST', false);
+  // Slim twin draped catenary gold lanyard cords flush against sternum (z=9, y=135..143)
+  let prevLower = null;
+  for (let x = -11; x <= 11; x += 1) {
+    const f = x / 11;
+    const yUpper = Math.round(138 + f * f * 5.0);
+    const yLower = Math.round(135 + f * f * 8.0);
+    stamp(x, yUpper, 9, pal.goldTones[Math.abs(x) % 2 === 0 ? 4 : 2], 'brass', 'CHEST', false);
+    stamp(x, yLower, 9, pal.goldTones[Math.abs(x) % 2 === 0 ? 3 : 1], 'brass', 'CHEST', false);
+    if (prevLower !== null && Math.abs(yLower - prevLower) > 1) {
+      const yMin = Math.min(yLower, prevLower);
+      const yMax = Math.max(yLower, prevLower);
+      for (let yy = yMin + 1; yy < yMax; yy += 1) {
+        stamp(x, yy, 9, pal.goldTones[2], 'brass', 'CHEST', false);
+      }
+    }
+    prevLower = yLower;
   }
-  // Vertical connecting links from epaulettes down to cords at sides
-  for (const s of [-14, 14]) {
-    for (let y = 145; y <= 147; y += 1) {
-      stamp(s, y, 11, pal.goldTones[3], 'brass', 'CHEST', false);
+  // Thin gold shoulder straps linking epaulettes (z=-9) forward to cords (z=9)
+  for (const s of [-11, 11]) {
+    for (let z = -10; z <= 9; z += 1) {
+      stamp(s, 143, z, pal.goldTones[3], 'brass', z < 0 ? 'BACK' : 'CHEST', false);
     }
   }
 
-  // Floor-sweeping pleated royal-cobalt ceremonial train (y=20..145, cloth: true, z <= -14)
-  for (let y = 20; y <= 145; y += 1) {
-    const drop = (145 - y) / 125;
-    const halfW = 18.0 + Math.pow(drop, 0.88) * 14.0;
-    const backPlane = -15.2 - drop * 11.5;
+  // Floor-sweeping pleated royal-cobalt ceremonial train (y=20..143, cloth: true, z <= -14)
+  for (let y = 20; y <= 143; y += 1) {
+    const drop = (143 - y) / 123;
+    const halfW = 16.5 + Math.pow(drop, 0.88) * 14.5;
+    const backPlane = -16.2 - drop * 14.5;
 
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       const nx = x / halfW; // -1..1

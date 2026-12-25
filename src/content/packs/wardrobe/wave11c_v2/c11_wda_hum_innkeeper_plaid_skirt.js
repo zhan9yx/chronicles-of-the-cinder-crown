@@ -108,8 +108,6 @@ function generateTartanVoxels(pal) {
         const outer = (dx / rx) ** 2 + (dz / rz) ** 2;
         const inner = (dx / (rx - thickness)) ** 2 + (dz / (rz - thickness)) ** 2;
         if (outer > 1.0 || inner < 1.0) continue;
-        // Keep interior body well cleared at pelvis, including thigh swing at y=89..91
-        if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 11 : 8) && y <= 98) continue;
 
         const bx = x >> 1;
         const by = y >> 1;
@@ -151,15 +149,10 @@ function generateTartanVoxels(pal) {
         const inE = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
         if (outE > 1.0 || inE < 1.0) continue;
 
-        // Open lateral side slits over lower ~68% so legs swing cleanly
-        if (y <= 78 && Math.abs(dz) < 3.4 && Math.abs(dx) > 13.0) continue;
-        // Split cleanly at center seam below y=85 so thigh.L and thigh.R never fuse in stride
-        if (y <= 85 && Math.abs(dx) < 0.7 && dz < 6.0 && dz > -6.0) continue;
+        // Open controlled lateral side slits over lower half so legs swing cleanly
+        if (y <= 68 && Math.abs(dz) < 2.2 && Math.abs(dx) > 13.0) continue;
         // Clean scalloped hem notches on bottom row only
         if (y === 44 && (Math.abs(x) % 4 === 0)) continue;
-
-        // Keep strict radial clearance from HeroBody thighs
-        if (y >= 45 && z >= -10 && z <= 9 && x >= -18 && x <= 17) continue;
 
         const isLeft = x <= -1;
         const bone = isLeft ? 'thigh.L' : 'thigh.R';
@@ -244,6 +237,7 @@ export function build(options = {}) {
     const matIdx = MAT_PALETTE.indexOf(v.material) + 1;
     grid.set(v.x - minX + 1, v.y - minY + 1, v.z - minZ + 1, v.color, matIdx);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(MODULE_ID, grid, {
     lodLevel,

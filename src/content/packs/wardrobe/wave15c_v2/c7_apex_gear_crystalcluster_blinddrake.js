@@ -148,8 +148,7 @@ function generateVestment(opts = {}) {
   const store = {
     put(x, y, z, color, material, bone, region) {
       const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
-      if (bone.startsWith('upperArm.') && iy <= 112) return;
-      if (bone === 'chest' && iy >= 133 && iy <= 141 && ix <= -18 && iz >= 4) return;
+      if (bone.startsWith('upperArm.') && iy < 112) return;
       const k = `${ix},${iy},${iz}`;
       if (!map.has(k)) map.set(k, { x: ix, y: iy, z: iz, color, material, bone, region });
     },
@@ -168,10 +167,10 @@ function generateVestment(opts = {}) {
     const mz = (z0 + z1) * 0.5;
     const bone = y <= 115 ? 'spine' : 'chest';
     const flare = y < 100 ? (100 - y) * 0.30 : 0;
-    const rx = (x1 - x0) * 0.5 + 2.2 + flare;
-    const rzF = (z1 - mz) + 2.2 + flare * 0.5;
-    const rzB = (mz - z0) + 2.3 + flare * 0.5;
-    const thick = 1.65;
+    const rx = (x1 - x0) * 0.5 + 2.4 + flare;
+    const rzF = (z1 - mz) + 2.3 + flare * 0.5;
+    const rzB = (mz - z0) + 2.4 + flare * 0.5;
+    const thick = 1.75;
 
     for (let z = Math.floor(mz - rzB - 1); z <= Math.ceil(mz + rzF + 1); z += 1) {
       for (let x = Math.floor(mx - rx - 1); x <= Math.ceil(mx + rx + 1); x += 1) {
@@ -190,7 +189,7 @@ function generateVestment(opts = {}) {
         if (y <= 92 && Math.abs(dx) > 13 && dz > -7 && dz < 6) continue;
         if (y <= 90 && dz > 8 && Math.abs(dx) > 5) continue;
         // Generous armhole openings for clean shoulder/arm separation
-        if (y >= 123 && y <= 145 && Math.abs(dx) > (x1 - mx) - 2.2 && dz > -10 && dz < 6) continue;
+        if (y >= 123 && y <= 143 && Math.abs(dx) > (x1 - mx) - 2.0 && dz > -9 && dz < 5) continue;
 
         const isBack = dz < -2;
         const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
@@ -228,15 +227,15 @@ function generateVestment(opts = {}) {
     }
   }
 
-  // High flared dorsal collar behind neck (y=145..153, strictly behind z=-9)
-  for (let y = 145; y <= 153; y += 1) {
-    const f = (y - 145) / 8;
-    const rx = 11.5 + f * 3.0;
+  // High flared dorsal collar behind neck (y=144..153, strictly behind z=-9)
+  for (let y = 144; y <= 153; y += 1) {
+    const f = (y - 144) / 9;
+    const rx = 12.0 + f * 3.0;
     const rz = 9.0 + f * 2.5;
     for (let z = -15; z <= -9; z += 1) {
-      for (let x = -14; x <= 14; x += 1) {
+      for (let x = -15; x <= 15; x += 1) {
         const oVal = (x / rx) ** 2 + ((z + 4) / rz) ** 2;
-        const iVal = (x / (rx - 1.6)) ** 2 + ((z + 4) / (rz - 1.6)) ** 2;
+        const iVal = (x / (rx - 1.8)) ** 2 + ((z + 4) / (rz - 1.8)) ** 2;
         if (oVal > 1.0 || iVal < 1.0) continue;
         const rim = y === 153 || z === -9;
         store.put(x, y, z, rim ? c.quartzGlow : c.lining, rim ? 'glass' : 'silk', 'chest', 'BACK');
@@ -249,41 +248,49 @@ function generateVestment(opts = {}) {
   addPrismSpire(store, [-4.5, 130, -15], [-0.25, 0.35, -0.90], 7, 1.6, 'chest', 'BACK', c);
   addPrismSpire(store, [3.5, 131, -15], [0.25, 0.35, -0.90], 8, 1.7, 'chest', 'BACK', c);
 
-  // Asymmetric shoulder crystal clusters (shoulder.L / shoulder.R, y>=145) bridged to chest collar
+  // Asymmetric sloped shoulder caps & crystal clusters smoothly bridging chest yoke down into upperArm sleeves
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    const sx = sgn < 0 ? -15 : 14;
-    for (let k = 0; k <= 8; k += 1) {
-      const px = sx + sgn * k;
-      for (let dz = -5; dz <= 3; dz += 1) {
-        const col = k === 8 ? c.pewterMain : c.silkLit;
-        const mat = k === 8 ? 'forged_metal' : 'silk';
-        store.put(px, 145, dz, col, mat, bone, region);
-        store.put(px, 146, dz, k % 2 === 0 ? c.silkLit : c.pewterDark, k % 2 === 0 ? 'silk' : 'forged_metal', bone, region);
+    // Curved shoulder saddle tapering outward and downward from y=146 (inner) to y=137 (outer sleeve cap)
+    for (let k = 0; k <= 14; k += 1) {
+      const t = k / 14;
+      const x = sgn < 0 ? -(13 + k) : (12 + k);
+      const yTop = Math.round(146 - t * t * 9);
+      const yBot = Math.max(136, yTop - 2);
+      const zSpan = t < 0.7 ? 5 : 4;
+      for (let y = yBot; y <= yTop; y += 1) {
+        for (let dz = -zSpan - 2; dz <= zSpan - 2; dz += 1) {
+          const isEdge = k === 14 || dz === -zSpan - 2 || dz === zSpan - 2;
+          const col = isEdge ? c.pewterMain : (y === yTop ? c.silkLit : c.silkBase);
+          const mat = isEdge ? 'forged_metal' : 'silk';
+          store.put(x, y, dz, col, mat, k <= 3 ? 'chest' : bone, k <= 3 ? 'BACK' : region);
+        }
       }
     }
-    // Bridge shoulder pad behind neck/chest back into dorsal collar without entering chest x[-13,12] z[-7,-3]
-    for (let bx = 14; bx <= 15; bx += 1) {
+    // Bridge shoulder saddle rear edge into dorsal collar & upper torso
+    for (let bx = 11; bx <= 17; bx += 1) {
       const x = sgn < 0 ? -bx : bx - 1;
-      for (let dz = -11; dz <= -5; dz += 1) {
-        store.put(x, 146, dz, c.silkLit, 'silk', 'chest', 'BACK');
-        store.put(x, 145, dz, c.pewterMain, 'forged_metal', 'chest', 'BACK');
+      for (let dz = -11; dz <= -4; dz += 1) {
+        for (let y = 143; y <= 146; y += 1) {
+          store.put(x, y, dz, y === 146 ? c.silkLit : c.silkBase, 'silk', 'chest', 'BACK');
+        }
       }
     }
-    for (let bx = 10; bx <= 14; bx += 1) {
-      const x = sgn < 0 ? -bx : bx - 1;
-      for (let dz = -11; dz <= -9; dz += 1) {
-        store.put(x, 146, dz, c.silkLit, 'silk', 'chest', 'BACK');
-        store.put(x, 145, dz, c.pewterMain, 'forged_metal', 'chest', 'BACK');
+    // Outer deltoid gusset connecting shoulder cap smoothly down onto upperArm sleeve (y=134..139)
+    for (let y = 134; y <= 139; y += 1) {
+      const x = sgn < 0 ? -26 : 25;
+      for (let dz = -6; dz <= 2; dz += 1) {
+        store.put(x, y, dz, y === 139 ? c.pewterMain : c.silkBase, y === 139 ? 'forged_metal' : 'silk', bone, region);
+        store.put(x + sgn, y, dz, c.silkShade, 'silk', bone, region);
       }
     }
     if (sgn < 0) {
-      addPrismSpire(store, [-21, 148, -2], [-0.55, 0.85, -0.15], 11, 2.0, bone, region, c);
-      addPrismSpire(store, [-20, 148, 2], [-0.45, 0.72, 0.32], 8, 1.6, bone, region, c);
+      addPrismSpire(store, [-20, 146, -2], [-0.55, 0.85, -0.15], 11, 2.0, bone, region, c);
+      addPrismSpire(store, [-19, 146, 1], [-0.45, 0.72, 0.32], 8, 1.6, bone, region, c);
     } else {
-      addPrismSpire(store, [20, 148, -1], [0.58, 0.80, -0.18], 10, 1.9, bone, region, c);
-      addPrismSpire(store, [19, 148, -4], [0.32, 0.78, -0.45], 7, 1.5, bone, region, c);
+      addPrismSpire(store, [19, 146, -1], [0.58, 0.80, -0.18], 10, 1.9, bone, region, c);
+      addPrismSpire(store, [18, 146, -4], [0.32, 0.78, -0.45], 7, 1.5, bone, region, c);
     }
   }
 
@@ -418,6 +425,7 @@ function packToGrid(wearable, lodLevel) {
       grid.set(gx, gy, gz, v.color, MAT_CODE[v.material] || 1);
     }
   }
+  grid.pruneFloatingVoxels();
   return grid;
 }
 

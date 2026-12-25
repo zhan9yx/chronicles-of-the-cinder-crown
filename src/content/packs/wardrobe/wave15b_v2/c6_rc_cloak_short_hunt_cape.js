@@ -250,6 +250,7 @@ function voxelsToCraftGrid(voxels) {
   for (const v of voxels) {
     g.set(v.x - minX + pad, v.y - minY + pad, v.z - minZ + pad, v.color, MAT_IDX[v.material] || 1);
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

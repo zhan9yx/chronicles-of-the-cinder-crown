@@ -112,19 +112,23 @@ function assembleWardenCloak(hex) {
     map.set(`${ix},${iy},${iz}`, node);
   };
 
-  // Asymmetric thick shaggy wolf-pelt ruff mounding high around left shoulder & nape
-  for (let y = 145; y <= 155; y += 1) {
-    for (let x = -19; x <= 18; x += 1) {
-      const leftLift = x < 0 ? 3 : 0;
-      if (y > 152 + leftLift) continue;
-      for (let z = -15; z <= 9; z += 1) {
-        if (Math.abs(x) <= 13 && z >= -8 && z <= 6) continue;
-        if (y > 147 && z > -7) continue;
-        if (y >= 151 + leftLift && Math.sin(x * 0.9 + y * 1.1) < -0.15) continue;
+  // Asymmetric sculpted wolf-pelt shoulder ruff sloping gently from nape to front chest clasp
+  for (let z = -15; z <= 10; z += 1) {
+    const zt = (z + 15) / 25;
+    const baseTop = 152 - Math.pow(zt, 1.35) * 6.5;
+    const baseBot = Math.round(145 - Math.pow(zt, 1.35) * 2.5);
+    const halfW = Math.round(18.5 - zt * 6.5);
+    for (let x = -halfW; x <= halfW; x += 1) {
+      if (z >= -8 && z <= 6 && Math.abs(x) <= 9) continue;
+      if (z > 6 && Math.abs(x) > 12) continue;
+      const leftLift = x < 0 && z < -4 ? 2.5 : 0;
+      const yTop = Math.round(baseTop + leftLift);
+      for (let y = baseBot; y <= yTop; y += 1) {
+        if (y >= yTop && Math.sin(x * 0.9 + y * 1.1) < -0.15) continue;
         const shag = Math.sin(x * 0.9 + y * 1.1) + Math.cos(z * 0.8);
-        const frost = y >= 150 && shag > 0.65;
+        const frost = y >= 149 && shag > 0.65;
         const col = frost ? hex.f0 : (shag > 0.25 ? hex.p1 : (shag > -0.35 ? hex.p0 : hex.p2));
-        add(x, y, z, col, 'fur', 'BACK', z <= -14);
+        add(x, y, z, col, 'fur', z < -2 ? 'BACK' : 'CHEST', z <= -14);
       }
     }
   }
@@ -247,6 +251,7 @@ function bakeVoxelGrid(voxels, lodLevel) {
       idx[v.material] || 1,
     );
   }
+  g.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return g;
 }
 

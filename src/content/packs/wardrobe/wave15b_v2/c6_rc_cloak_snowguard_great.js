@@ -115,11 +115,11 @@ function buildWearableData(options = {}) {
     map.set(`${ix},${iy},${iz}`, entry);
   };
 
-  // Rear pleated winter greatcloak drape (y=34..150, strictly z <= -14, cloth: true)
-  for (let y = 34; y <= 150; y += 1) {
-    const t = (150 - y) / 116;
-    const halfW = 15 + t * 11;
-    const zBase = -17 - t * 9;
+  // Rear pleated winter greatcloak drape (y=34..145, strictly z <= -16, cloth: true)
+  for (let y = 34; y <= 145; y += 1) {
+    const t = (145 - y) / 111;
+    const halfW = 13 + t * 13;
+    const zBase = -18 - t * 12;
     const isFurHem = y <= 41;
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       const nx = x / Math.max(1, halfW);
@@ -128,7 +128,7 @@ function buildWearableData(options = {}) {
       const inDeepFold = pleatWave < -0.35;
       const isEdgeTrim = Math.abs(Math.abs(x) - halfW) <= 1.2;
       for (let dz = 0; dz <= 1; dz += 1) {
-        const pz = Math.min(-14, zCenter - dz);
+        const pz = Math.min(-16, zCenter - dz);
         if (isFurHem) {
           const fc = (y <= 36 || dz === 1) ? shadeBlock(snowShade, x, y, pz, 3, 0.05) : shadeBlock(snow, x, y, pz, 3, 0.04);
           put(x, y, pz, fc, 'fur', true);
@@ -142,19 +142,18 @@ function buildWearableData(options = {}) {
     }
   }
 
-  // Broad plush wolf-fur mantle spanning upper back & shoulders (rigid, y=148..162)
-  for (let y = 148; y <= 162; y += 1) {
-    const f = (y - 148) / 14;
-    const rx = 20 - f * 7;
-    const rz = 7 + (1 - f) * 3;
-    for (let x = -21; x <= 20; x += 1) {
-      for (let z = -22; z <= -12; z += 1) {
-        if (y >= 156 && x >= -11 && x <= 10 && z >= -14) continue;
-        const tuft = Math.sin(x * 0.55 + y * 0.65) * 1.1;
-        const dist = (x / Math.max(4, rx + tuft)) ** 2 + ((z + 15) / Math.max(3, rz)) ** 2;
+  // Compact plush wolf-fur mantle spanning upper back (rigid, y=141..149, |x|<=13.5, z=-23..-15)
+  for (let y = 141; y <= 149; y += 1) {
+    const f = (y - 141) / 8;
+    const rx = 13.5 - f * 4.5;
+    const rz = 4.5 + (1 - f) * 2.0;
+    for (let x = -14; x <= 13; x += 1) {
+      for (let z = -23; z <= -15; z += 1) {
+        const tuft = Math.sin(x * 0.55 + y * 0.65) * 0.9;
+        const dist = (x / Math.max(4, rx + tuft)) ** 2 + ((z + 18.5) / Math.max(2.5, rz)) ** 2;
         if (dist > 1.0) continue;
-        const isLower = y <= 151;
-        const isCrest = y >= 159;
+        const isLower = y <= 143;
+        const isCrest = y >= 147;
         const col = isLower
           ? shadeBlock(snowShade, x, y, z, 2, 0.05)
           : shadeBlock(isCrest ? snow : snowShade, x, y, z, 3, 0.05);
@@ -163,49 +162,18 @@ function buildWearableData(options = {}) {
     }
   }
 
-  // Shoulder fur yoke bridging rear mantle cleanly forward to front chest straps (y=150..154)
-  for (const side of [-1, 1]) {
-    for (let z = -15; z <= 12; z += 1) {
-      const arch = z > -5 && z < 5 ? 1 : 0;
-      const yBase = 150 + arch;
-      for (let dx = 8; dx <= 14; dx += 1) {
-        const px = side * dx;
-        put(px, yBase, z, shadeBlock(snow, px, yBase, z, 2, 0.04), 'fur', false);
-        put(px, yBase + 1, z, shadeBlock(snowShade, px, yBase + 1, z, 2, 0.04), 'fur', false);
-        if (Math.abs(z) <= 6) {
-          put(px, yBase + 2, z, shadeBlock(snow, px, yBase + 2, z, 2, 0.04), 'fur', false);
-        }
-      }
-    }
-    // Front vertical leather-like strap anchors (y=136..150, z=11..12)
-    for (let y = 136; y <= 150; y += 1) {
-      for (let dx = 8; dx <= 10; dx += 1) {
-        const px = side * dx;
-        put(px, y, 11, shadeBlock(hide, px, y, 11, 2, 0.06), 'timber', false);
-        put(px, y, 12, shadeBlock(hide, px, y, 12, 2, 0.06), 'timber', false);
-      }
+  // Rear leather-and-steel mantle clasp straps locking fur mantle into pleated drape (y=140..146, z=-19..-16)
+  for (let y = 140; y <= 146; y += 1) {
+    for (let x = -4; x <= 4; x += 1) {
+      const isBuckle = Math.abs(x) <= 2 && y >= 141 && y <= 145;
+      put(x, y, -16, shadeBlock(isBuckle ? steel : hide, x, y, -16, 2, 0.05), isBuckle ? 'forged_metal' : 'timber', false);
+      put(x, y, -17, shadeBlock(isBuckle ? steel : hide, x, y, -17, 2, 0.05), isBuckle ? 'forged_metal' : 'timber', false);
     }
   }
-
-  // Twin horizontal front chest buckle straps (y=138..139, y=144..145, z=12..13)
-  for (const sy of [138, 144]) {
-    for (let x = -10; x <= 10; x += 1) {
-      const isBuckle = Math.abs(x) <= 2;
-      for (let dy = 0; dy <= 1; dy += 1) {
-        if (isBuckle) {
-          put(x, sy + dy, 12, shadeBlock(steel, x, sy + dy, 12, 2, 0.05), 'forged_metal', false);
-          put(x, sy + dy, 13, shadeBlock(steel, x, sy + dy, 13, 2, 0.05), 'forged_metal', false);
-        } else {
-          put(x, sy + dy, 12, shadeBlock(hide, x, sy + dy, 12, 2, 0.06), 'timber', false);
-        }
-      }
-    }
-  }
-
-  // Rear center clasp plate locking mantle into the pleated drape (y=147..152, z=-16..-15)
-  for (let y = 147; y <= 152; y += 1) {
-    for (let x = -3; x <= 3; x += 1) {
-      put(x, y, -16, shadeBlock(steel, x, y, -16, 2, 0.05), 'forged_metal', false);
+  for (const sx of [-7, 7]) {
+    for (let y = 140; y <= 145; y += 1) {
+      put(sx, y, -18, shadeBlock(hide, sx, y, -18, 2, 0.06), 'timber', false);
+      put(sx, y, -19, shadeBlock(steel, sx, y, -19, 2, 0.05), 'forged_metal', false);
     }
   }
 
@@ -254,6 +222,7 @@ function voxelsToGrid(voxels, lodLevel) {
   for (const b of bucketed.values()) {
     vg.set(b.x - minX + 1, b.y - minY + 1, b.z - minZ + 1, b.color, matIdx.get(b.material) || 1);
   }
+  vg.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return vg;
 }
 

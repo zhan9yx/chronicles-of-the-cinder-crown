@@ -101,7 +101,8 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
-  minY: -(GRADE * VS),
+  minY: 0,
+  dryShell: true,
   waterBasin: waterBasinMeta,
 });
 
@@ -162,10 +163,10 @@ function shiftHandleByGrade(handle, gradeMeters) {
 }
 
 function addShopLantern(g, x, y, z, mat) {
-  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron);
-  g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.brass);
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron, 'metal');
+  g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.brass, 'metal');
   g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.lampGlow, 'emissive_lamp');
-  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.brass);
+  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.brass, 'metal');
 }
 
 function carveSilkWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassPanes, local) {
@@ -178,19 +179,19 @@ function carveSilkWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat
     const zMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const zMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
-    g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.trim);
-    g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark);
-    g.box(centerAlong + halfW - 1, y0 - 4, wallCoord, centerAlong + halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark);
+    g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.trim, 'ashlar');
+    g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark, 'ashlar');
+    g.box(centerAlong + halfW - 1, y0 - 4, wallCoord, centerAlong + halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark, 'ashlar');
 
-    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.timberDark);
-    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.timberDark);
-    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 3, wallCoord + out * 3, mat.trim);
+    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.timberDark, 'timber');
+    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.timberDark, 'timber');
+    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 3, wallCoord + out * 3, mat.trim, 'ashlar');
 
     const barZ = wallCoord - out;
-    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.timberDark);
-    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.55), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.55), barZ, mat.timberDark);
+    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.timberDark, 'timber');
+    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.55), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.55), barZ, mat.timberDark, 'timber');
 
     const gz = wallCoord - out * 2;
     glassPanes.push({
@@ -205,19 +206,19 @@ function carveSilkWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat
     const xMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const xMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
-    g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.trim);
-    g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.trimDark);
-    g.box(wallCoord, y0 - 4, centerAlong + halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong + halfW + 1, mat.trimDark);
+    g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.trim, 'ashlar');
+    g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.trimDark, 'ashlar');
+    g.box(wallCoord, y0 - 4, centerAlong + halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong + halfW + 1, mat.trimDark, 'ashlar');
 
-    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.timberDark);
-    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.timberDark);
-    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 3, y1 + 3, centerAlong + halfW + 2, mat.trim);
+    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.timberDark, 'timber');
+    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.timberDark, 'timber');
+    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 3, y1 + 3, centerAlong + halfW + 2, mat.trim, 'ashlar');
 
     const barX = wallCoord - out;
-    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.timberDark);
-    g.box(barX, y0 + Math.floor(height * 0.55), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.55), centerAlong + halfW - 1, mat.timberDark);
+    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.timberDark, 'timber');
+    g.box(barX, y0 + Math.floor(height * 0.55), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.55), centerAlong + halfW - 1, mat.timberDark, 'timber');
 
     const gx = wallCoord - out * 2;
     glassPanes.push({
@@ -238,17 +239,17 @@ function addIndigoDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) {
   const z0 = Math.min(zFace, zBack);
   const z1 = Math.max(zFace, zBack);
 
-  g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.plaster);
-  g.clear(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
-  g.clear(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
+  g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.plaster, 'plaster');
+  g.clearBox(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
+  g.clearBox(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
 
-  g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.trim);
-  g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
+  g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.trim, 'ashlar');
+  g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark, 'timber');
   for (let step = 0; step <= halfW + 2; step += 1) {
     const ry = baseY + h + step;
     const span = halfW + 2 - step;
-    g.box(cx - span, ry, z0 - 1, cx + span, ry, z1 + 1, mat.roofIndigo);
-    g.box(cx - span, ry, zFace + outSign, cx + span, ry, zFace + outSign * 2, mat.timberDark);
+    g.box(cx - span, ry, z0 - 1, cx + span, ry, z1 + 1, mat.roofIndigo, 'tile');
+    g.box(cx - span, ry, zFace + outSign, cx + span, ry, zFace + outSign * 2, mat.timberDark, 'timber');
   }
 
   glassPanes.push({
@@ -261,9 +262,9 @@ function addIndigoDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) {
 }
 
 function addTerracottaJar(g, cx, cz, baseY, mat) {
-  g.box(cx - 3, baseY + 1, cz - 3, cx + 3, baseY + 9, cz + 3, mat.terracotta);
-  g.box(cx - 2, baseY + 10, cz - 2, cx + 2, baseY + 11, cz + 2, mat.terracottaDark);
-  g.clear(cx - 1, baseY + 4, cz - 1, cx + 1, baseY + 12, cz + 1);
+  g.box(cx - 3, baseY + 1, cz - 3, cx + 3, baseY + 9, cz + 3, mat.terracotta, 'ceramic');
+  g.box(cx - 2, baseY + 10, cz - 2, cx + 2, baseY + 11, cz + 2, mat.terracottaDark, 'ceramic');
+  g.clearBox(cx - 1, baseY + 4, cz - 1, cx + 1, baseY + 12, cz + 1);
 }
 
 function addJacquardLoom(g, x0, z0, floorY, mat, warpColor) {
@@ -272,15 +273,15 @@ function addJacquardLoom(g, x0, z0, floorY, mat, warpColor) {
   // 4 tall timber loom frame posts & overhead Jacquard harness crown.
   for (const px of [x0, x1]) {
     for (const pz of [z0, z1]) {
-      g.box(px, floorY + 1, pz, px + 1, floorY + 26, pz + 1, mat.timberDark);
+      g.box(px, floorY + 1, pz, px + 1, floorY + 26, pz + 1, mat.timberDark, 'timber');
     }
   }
-  g.box(x0, floorY + 25, z0, x1 + 1, floorY + 27, z1 + 1, mat.timber);
-  g.clear(x0 + 2, floorY + 25, z0 + 2, x1 - 1, floorY + 27, z1 - 1);
+  g.box(x0, floorY + 25, z0, x1 + 1, floorY + 27, z1 + 1, mat.timber, 'timber');
+  g.clearBox(x0 + 2, floorY + 25, z0 + 2, x1 - 1, floorY + 27, z1 - 1);
   // Warp cloth beam, heddle frame & taut silk warp threads.
-  g.box(x0 + 2, floorY + 10, z0 + 2, x1 - 1, floorY + 11, z1 - 2, warpColor);
-  g.box(x0 + 2, floorY + 12, z0 + 9, x1 - 1, floorY + 20, z0 + 10, mat.timberLight);
-  g.box(x0 + 4, floorY + 1, z1 + 3, x1 - 3, floorY + 7, z1 + 6, mat.timber);
+  g.box(x0 + 2, floorY + 10, z0 + 2, x1 - 1, floorY + 11, z1 - 2, warpColor, 'silk');
+  g.box(x0 + 2, floorY + 12, z0 + 9, x1 - 1, floorY + 20, z0 + 10, mat.timberLight, 'timber');
+  g.box(x0 + 4, floorY + 1, z1 + 3, x1 - 3, floorY + 7, z1 + 6, mat.timber, 'timber');
 }
 
 export const kineticParts = Object.freeze([]);
@@ -289,21 +290,23 @@ export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'north_indigo_vat',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 1190,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -5.5938, y: -0.25, z: -1.75 }),
-      max: Object.freeze({ x: -4.6563, y: 0.5625, z: -0.1875 }),
+      min: Object.freeze({ x: -5.5938, y: BASIN_FLOOR_Y * VS, z: -1.75 }),
+      max: Object.freeze({ x: -4.6563, y: BASIN_RIM_Y * VS, z: -0.1875 }),
     }),
   }),
   Object.freeze({
     id: 'south_crimson_vat',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 1190,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -5.5938, y: -0.25, z: 0.1875 }),
-      max: Object.freeze({ x: -4.6563, y: 0.5625, z: 1.75 }),
+      min: Object.freeze({ x: -5.5938, y: BASIN_FLOOR_Y * VS, z: 0.1875 }),
+      max: Object.freeze({ x: -4.6563, y: BASIN_RIM_Y * VS, z: 1.75 }),
     }),
   }),
 ]);
@@ -338,6 +341,12 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(236, 190, 186, VS);
+  // Replace default non-canonical 'matte_voxel' slot with canonical 'ashlar'.
+  g.materialKeys[0] = 'ashlar';
+  if (g._matIndexByKey) {
+    g._matIndexByKey.delete('matte_voxel');
+    g._matIndexByKey.set('ashlar', 1);
+  }
 
   const mat = {
     plinth: paint('ashlar', 0x525761),
@@ -374,105 +383,105 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 1. CUT-STONE SHOP PLINTH, FRONT STEPS & LEFT COURTYARD HOLLOW DYE BASIN (TO gy=0)
   // =========================================================================
-  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinth);
-  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 6, PLAN_D + 5, mat.plinth);
-  g.box(PLAN_A - 4, GRADE - 2, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinthCap);
+  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinth, 'ashlar');
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 6, PLAN_D + 5, mat.plinth, 'ashlar');
+  g.box(PLAN_A - 4, GRADE - 2, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinthCap, 'ashlar');
 
   // Front stone porch landing & entry steps grounded to gy=0.
-  g.box(PLAN_MID - 18, 0, PLAN_D + 1, PLAN_MID + 18, GRADE, PLAN_D + 11, mat.plinth);
-  g.box(PLAN_MID - 19, GRADE - 1, PLAN_D + 1, PLAN_MID + 19, GRADE, PLAN_D + 11, mat.trim);
+  g.box(PLAN_MID - 18, 0, PLAN_D + 1, PLAN_MID + 18, GRADE, PLAN_D + 11, mat.plinth, 'ashlar');
+  g.box(PLAN_MID - 19, GRADE - 1, PLAN_D + 1, PLAN_MID + 19, GRADE, PLAN_D + 11, mat.trim, 'ashlar');
   for (let step = 0; step < 7; step += 1) {
     const sy = Math.max(2, GRADE - step * 2);
-    g.box(PLAN_MID - 15, 0, PLAN_D + 12 + step * 2, PLAN_MID + 15, sy, PLAN_D + 13 + step * 2, mat.plinth);
-    g.box(PLAN_MID - 15, sy, PLAN_D + 12 + step * 2, PLAN_MID + 15, sy, PLAN_D + 13 + step * 2, mat.plinthCap);
+    g.box(PLAN_MID - 15, 0, PLAN_D + 12 + step * 2, PLAN_MID + 15, sy, PLAN_D + 13 + step * 2, mat.plinth, 'ashlar');
+    g.box(PLAN_MID - 15, sy, PLAN_D + 12 + step * 2, PLAN_MID + 15, sy, PLAN_D + 13 + step * 2, mat.plinthCap, 'ashlar');
   }
   for (const sx of [PLAN_MID - 18, PLAN_MID + 16]) {
-    g.box(sx, 0, PLAN_D + 11, sx + 2, GRADE + 5, PLAN_D + 24, mat.plinthCap);
+    g.box(sx, 0, PLAN_D + 11, sx + 2, GRADE + 5, PLAN_D + 24, mat.plinthCap, 'ashlar');
   }
 
   // Left Courtyard Recessed Stone Dye-Vat Basin (100% solid cofferdam to gy=0, EMPTY HOLLOW TROUGH!).
-  g.box(12, 0, 42, PLAN_A - 1, GRADE, 130, mat.plinth);
-  g.box(12, GRADE - 1, 42, PLAN_A - 1, GRADE, 130, mat.plinthCap);
+  g.box(12, 0, 42, PLAN_A - 1, GRADE, 130, mat.plinth, 'ashlar');
+  g.box(12, GRADE - 1, 42, PLAN_A - 1, GRADE, 130, mat.plinthCap, 'ashlar');
   // Outer stone basin cofferdam curb rising to BASIN_RIM_Y.
-  g.box(BASIN_X0 - 4, 0, BASIN_Z0 - 4, BASIN_X1 + 4, BASIN_RIM_Y, BASIN_Z1 + 4, mat.plinth);
-  g.box(BASIN_X0 - 5, BASIN_RIM_Y - 1, BASIN_Z0 - 5, BASIN_X1 + 5, BASIN_RIM_Y, BASIN_Z1 + 5, mat.trim);
+  g.box(BASIN_X0 - 4, 0, BASIN_Z0 - 4, BASIN_X1 + 4, BASIN_RIM_Y, BASIN_Z1 + 4, mat.plinth, 'ashlar');
+  g.box(BASIN_X0 - 5, BASIN_RIM_Y - 1, BASIN_Z0 - 5, BASIN_X1 + 5, BASIN_RIM_Y, BASIN_Z1 + 5, mat.trim, 'ashlar');
   // Carve completely EMPTY hollow dye-vat stone troughs (STRICTLY ZERO static blue/indigo water blocks!).
-  g.clear(BASIN_X0, BASIN_FLOOR_Y + 1, BASIN_Z0, BASIN_X1, BASIN_RIM_Y + 2, 83);
-  g.clear(BASIN_X0, BASIN_FLOOR_Y + 1, 89, BASIN_X1, BASIN_RIM_Y + 2, BASIN_Z1);
+  g.clearBox(BASIN_X0, BASIN_FLOOR_Y + 1, BASIN_Z0, BASIN_X1, BASIN_RIM_Y + 2, 83);
+  g.clearBox(BASIN_X0, BASIN_FLOOR_Y + 1, 89, BASIN_X1, BASIN_RIM_Y + 2, BASIN_Z1);
   // Stone floor of empty vats at BASIN_FLOOR_Y.
-  g.box(BASIN_X0, BASIN_FLOOR_Y, BASIN_Z0, BASIN_X1, BASIN_FLOOR_Y, BASIN_Z1, mat.stoneDark);
+  g.box(BASIN_X0, BASIN_FLOOR_Y, BASIN_Z0, BASIN_X1, BASIN_FLOOR_Y, BASIN_Z1, mat.stoneDark, 'ashlar');
   // Central stone catwalk divider between the two hollow dye vats.
-  g.box(BASIN_X0 - 4, BASIN_FLOOR_Y, 84, BASIN_X1 + 4, BASIN_RIM_Y, 88, mat.plinthCap);
+  g.box(BASIN_X0 - 4, BASIN_FLOOR_Y, 84, BASIN_X1 + 4, BASIN_RIM_Y, 88, mat.plinthCap, 'ashlar');
 
   // Terracotta dye jars lined at north & south ends of dye courtyard.
   for (const [jx, jz] of [[20, 47], [30, 47], [20, 124], [30, 124]]) {
     addTerracottaJar(g, jx, jz, GRADE, mat);
   }
 
-  // Tall 2-Tier Timber Silk-Drying Rack (高耸双层木质彩绸晾晒架) grounded on stone piers to gy=0!
+  // Tall 2-Tier Timber Silk-Drying Rack grounded on stone piers to gy=0.
   for (const rz of [54, 86, 118]) {
-    g.box(13, 0, rz - 2, 17, GRADE + 6, rz + 2, mat.plinthCap);
-    g.box(14, GRADE + 6, rz - 1, 16, 102, rz + 1, mat.timberDark);
-    g.box(37, 0, rz - 2, 41, GRADE + 6, rz + 2, mat.plinthCap);
-    g.box(38, GRADE + 6, rz - 1, 40, 102, rz + 1, mat.timberDark);
+    g.box(13, 0, rz - 2, 17, GRADE + 6, rz + 2, mat.plinthCap, 'ashlar');
+    g.box(14, GRADE + 6, rz - 1, 16, 102, rz + 1, mat.timberDark, 'timber');
+    g.box(37, 0, rz - 2, 41, GRADE + 6, rz + 2, mat.plinthCap, 'ashlar');
+    g.box(38, GRADE + 6, rz - 1, 40, 102, rz + 1, mat.timberDark, 'timber');
     // Horizontal cross-beams & drying poles at lower tier (y=64) & upper tier (y=98).
-    g.box(14, 62, rz - 1, 40, 64, rz + 1, mat.timber);
-    g.box(14, 96, rz - 1, 40, 98, rz + 1, mat.timber);
+    g.box(14, 62, rz - 1, 40, 64, rz + 1, mat.timber, 'timber');
+    g.box(14, 96, rz - 1, 40, 98, rz + 1, mat.timber, 'timber');
   }
   // Longitudinal bamboo silk-hanging poles along Z on both tiers.
   for (const px of [15, 27, 39]) {
-    g.box(px, 64, 52, px, 65, 120, mat.bamboo);
-    g.box(px, 98, 52, px, 99, 120, mat.bamboo);
+    g.box(px, 64, 52, px, 65, 120, mat.bamboo, 'timber');
+    g.box(px, 98, 52, px, 99, 120, mat.bamboo, 'timber');
   }
 
   // Rear service stone landing grounded to gy=0.
-  g.box(PLAN_MID - 14, 0, PLAN_C - 12, PLAN_MID + 14, GRADE, PLAN_C - 1, mat.plinth);
-  g.box(PLAN_MID - 15, GRADE - 1, PLAN_C - 12, PLAN_MID + 15, GRADE, PLAN_C - 1, mat.plinthCap);
+  g.box(PLAN_MID - 14, 0, PLAN_C - 12, PLAN_MID + 14, GRADE, PLAN_C - 1, mat.plinth, 'ashlar');
+  g.box(PLAN_MID - 15, GRADE - 1, PLAN_C - 12, PLAN_MID + 15, GRADE, PLAN_C - 1, mat.plinthCap, 'ashlar');
 
   // =========================================================================
   // 2. MAIN 2-STORY STONE & HALF-TIMBER SILK DYEWORKS SHELL + FLOOR SLABS
   // =========================================================================
-  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone);
-  g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster);
+  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone, 'ashlar');
+  g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster, 'plaster');
 
-  g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
-  g.clear(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
 
-  g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone);
-  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
+  g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone, 'ashlar');
+  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood, 'timber');
   for (let bx = PLAN_A + 12; bx <= PLAN_B - 12; bx += 16) {
-    g.box(bx - 1, FLOOR_2 - 4, PLAN_C + 4, bx + 1, FLOOR_2 - 3, PLAN_D - 4, mat.timberDark);
-    g.box(bx - 1, PLATE - 3, PLAN_C + 4, bx + 1, PLATE - 1, PLAN_D - 4, mat.timberDark);
+    g.box(bx - 1, FLOOR_2 - 4, PLAN_C + 4, bx + 1, FLOOR_2 - 3, PLAN_D - 4, mat.timberDark, 'timber');
+    g.box(bx - 1, PLATE - 3, PLAN_C + 4, bx + 1, PLATE - 1, PLAN_D - 4, mat.timberDark, 'timber');
   }
 
   // Belt course & eaves cornice with projecting timber brackets.
   for (const by of [FLOOR_2, PLATE]) {
-    g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark);
-    g.clear(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
+    g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark, 'timber');
+    g.clearBox(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
   }
-  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
+  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood, 'timber');
 
   for (let jx = PLAN_A + 6; jx <= PLAN_B - 6; jx += 10) {
-    g.box(jx - 1, FLOOR_2 - 5, PLAN_D + 1, jx + 1, FLOOR_2 - 2, PLAN_D + 4, mat.timber);
-    g.box(jx - 1, FLOOR_2 - 5, PLAN_C - 4, jx + 1, FLOOR_2 - 2, PLAN_C - 1, mat.timber);
-    g.box(jx - 1, PLATE - 5, PLAN_D + 1, jx + 1, PLATE - 2, PLAN_D + 5, mat.timberDark);
-    g.box(jx - 1, PLATE - 5, PLAN_C - 5, jx + 1, PLATE - 2, PLAN_C - 1, mat.timberDark);
+    g.box(jx - 1, FLOOR_2 - 5, PLAN_D + 1, jx + 1, FLOOR_2 - 2, PLAN_D + 4, mat.timber, 'timber');
+    g.box(jx - 1, FLOOR_2 - 5, PLAN_C - 4, jx + 1, FLOOR_2 - 2, PLAN_C - 1, mat.timber, 'timber');
+    g.box(jx - 1, PLATE - 5, PLAN_D + 1, jx + 1, PLATE - 2, PLAN_D + 5, mat.timberDark, 'timber');
+    g.box(jx - 1, PLATE - 5, PLAN_C - 5, jx + 1, PLATE - 2, PLAN_C - 1, mat.timberDark, 'timber');
   }
   for (let jz = PLAN_C + 6; jz <= PLAN_D - 6; jz += 10) {
-    g.box(PLAN_A - 4, FLOOR_2 - 5, jz - 1, PLAN_A - 1, FLOOR_2 - 2, jz + 1, mat.timber);
-    g.box(PLAN_B + 1, FLOOR_2 - 5, jz - 1, PLAN_B + 4, FLOOR_2 - 2, jz + 1, mat.timber);
-    g.box(PLAN_A - 5, PLATE - 5, jz - 1, PLAN_A - 1, PLATE - 2, jz + 1, mat.timberDark);
-    g.box(PLAN_B + 1, PLATE - 5, jz - 1, PLAN_B + 5, PLATE - 2, jz + 1, mat.timberDark);
+    g.box(PLAN_A - 4, FLOOR_2 - 5, jz - 1, PLAN_A - 1, FLOOR_2 - 2, jz + 1, mat.timber, 'timber');
+    g.box(PLAN_B + 1, FLOOR_2 - 5, jz - 1, PLAN_B + 4, FLOOR_2 - 2, jz + 1, mat.timber, 'timber');
+    g.box(PLAN_A - 5, PLATE - 5, jz - 1, PLAN_A - 1, PLATE - 2, jz + 1, mat.timberDark, 'timber');
+    g.box(PLAN_B + 1, PLATE - 5, jz - 1, PLAN_B + 5, PLATE - 2, jz + 1, mat.timberDark, 'timber');
   }
 
   // 2F Vertical half-timber studs around all 4 facades.
   for (let tx = PLAN_A; tx <= PLAN_B; tx += 23) {
-    g.box(tx - 1, FLOOR_2 + 1, PLAN_D - 1, tx + 1, PLATE - 2, PLAN_D + 2, mat.timberDark);
-    g.box(tx - 1, FLOOR_2 + 1, PLAN_C - 2, tx + 1, PLATE - 2, PLAN_C + 1, mat.timberDark);
+    g.box(tx - 1, FLOOR_2 + 1, PLAN_D - 1, tx + 1, PLATE - 2, PLAN_D + 2, mat.timberDark, 'timber');
+    g.box(tx - 1, FLOOR_2 + 1, PLAN_C - 2, tx + 1, PLATE - 2, PLAN_C + 1, mat.timberDark, 'timber');
   }
   for (let tz = PLAN_C; tz <= PLAN_D; tz += 26) {
-    g.box(PLAN_A - 2, FLOOR_2 + 1, tz - 1, PLAN_A + 1, PLATE - 2, tz + 1, mat.timberDark);
-    g.box(PLAN_B - 1, FLOOR_2 + 1, tz - 1, PLAN_B + 2, PLATE - 2, tz + 1, mat.timberDark);
+    g.box(PLAN_A - 2, FLOOR_2 + 1, tz - 1, PLAN_A + 1, PLATE - 2, tz + 1, mat.timberDark, 'timber');
+    g.box(PLAN_B - 1, FLOOR_2 + 1, tz - 1, PLAN_B + 2, PLATE - 2, tz + 1, mat.timberDark, 'timber');
   }
 
   // =========================================================================
@@ -498,7 +507,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. FRONT ARCHED SHOP PORTAL, BROCADE DISPLAY WINDOWS, SHUTTLE SIGN & 2F DRYING GALLERY
   // =========================================================================
-  g.clear(PLAN_MID - 10, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 10, FLOOR_1 + 24, PLAN_D + 5);
+  g.clearBox(PLAN_MID - 10, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 10, FLOOR_1 + 24, PLAN_D + 5);
   archRing(stampFront, {
     center: PLAN_MID,
     spring: FLOOR_1 + 22,
@@ -511,7 +520,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   });
   for (let dx = -10; dx <= 10; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 22, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, PLAN_D + 2);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 22, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, PLAN_D + 2);
   }
   for (const wx of [PLAN_A + 30, PLAN_B - 30]) {
     archRing(stampFront, {
@@ -528,39 +537,39 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   addShopLantern(g, PLAN_MID - 15, FLOOR_1 + 24, PLAN_D + 3, mat);
   addShopLantern(g, PLAN_MID + 15, FLOOR_1 + 24, PLAN_D + 3, mat);
 
-  // Projecting Wrought-Iron & Brass Weaving Shuttle Signboard (织梭悬招).
+  // Projecting Wrought-Iron & Brass Weaving Shuttle Signboard.
   const signX = PLAN_B - 10;
   const signY = FLOOR_2 - 4;
-  g.box(signX - 1, signY - 2, PLAN_D + 1, signX + 1, signY + 7, PLAN_D + 3, mat.iron);
-  g.box(signX, signY + 5, PLAN_D + 2, signX, signY + 6, PLAN_D + 22, mat.iron);
-  g.box(signX, signY - 1, PLAN_D + 10, signX, signY + 5, PLAN_D + 10, mat.iron);
-  g.box(signX, signY - 1, PLAN_D + 18, signX, signY + 5, PLAN_D + 18, mat.iron);
+  g.box(signX - 1, signY - 2, PLAN_D + 1, signX + 1, signY + 7, PLAN_D + 3, mat.iron, 'metal');
+  g.box(signX, signY + 5, PLAN_D + 2, signX, signY + 6, PLAN_D + 22, mat.iron, 'metal');
+  g.box(signX, signY - 1, PLAN_D + 10, signX, signY + 5, PLAN_D + 10, mat.iron, 'metal');
+  g.box(signX, signY - 1, PLAN_D + 18, signX, signY + 5, PLAN_D + 18, mat.iron, 'metal');
   // Boat-shaped wooden/brass weaving shuttle emblem.
-  g.box(signX - 1, signY - 6, PLAN_D + 7, signX + 1, signY - 1, PLAN_D + 21, mat.brass);
-  g.box(signX - 1, signY - 5, PLAN_D + 10, signX + 1, signY - 2, PLAN_D + 18, mat.silkIndigo);
+  g.box(signX - 1, signY - 6, PLAN_D + 7, signX + 1, signY - 1, PLAN_D + 21, mat.brass, 'metal');
+  g.box(signX - 1, signY - 5, PLAN_D + 10, signX + 1, signY - 2, PLAN_D + 18, mat.silkIndigo, 'silk');
 
-  // 2F Projecting Front Silk-Drying Gallery Balcony (二层挑廊晾绸架).
+  // 2F Projecting Front Silk-Drying Gallery Balcony.
   const galX0 = PLAN_A + 14;
   const galX1 = PLAN_B - 14;
   const galZ1 = PLAN_D + 12;
-  g.box(galX0, FLOOR_2 - 2, PLAN_D + 1, galX1, FLOOR_2, galZ1, mat.floorWood);
-  g.box(galX0 - 1, FLOOR_2 - 2, galZ1 - 1, galX1 + 1, FLOOR_2, galZ1 + 1, mat.timberDark);
+  g.box(galX0, FLOOR_2 - 2, PLAN_D + 1, galX1, FLOOR_2, galZ1, mat.floorWood, 'timber');
+  g.box(galX0 - 1, FLOOR_2 - 2, galZ1 - 1, galX1 + 1, FLOOR_2, galZ1 + 1, mat.timberDark, 'timber');
   // Gallery posts, balustrade & overhead bamboo silk-drying pole.
   for (const gx of [galX0 + 2, PLAN_MID - 24, PLAN_MID + 24, galX1 - 2]) {
-    g.box(gx - 1, FLOOR_2 + 1, galZ1 - 2, gx + 1, PLATE - 2, galZ1, mat.timber);
+    g.box(gx - 1, FLOOR_2 + 1, galZ1 - 2, gx + 1, PLATE - 2, galZ1, mat.timber, 'timber');
     for (let s = 0; s < 8; s += 1) {
-      g.box(gx - 1, FLOOR_2 - 10 + s, PLAN_D + 1 + s, gx + 1, FLOOR_2 - 9 + s, PLAN_D + 2 + s, mat.timberDark);
+      g.box(gx - 1, FLOOR_2 - 10 + s, PLAN_D + 1 + s, gx + 1, FLOOR_2 - 9 + s, PLAN_D + 2 + s, mat.timberDark, 'timber');
     }
   }
-  g.box(galX0, FLOOR_2 + 1, galZ1 - 1, galX1, FLOOR_2 + 2, galZ1, mat.timberDark);
-  g.box(galX0, FLOOR_2 + 11, galZ1 - 1, galX1, FLOOR_2 + 12, galZ1, mat.timberLight);
+  g.box(galX0, FLOOR_2 + 1, galZ1 - 1, galX1, FLOOR_2 + 2, galZ1, mat.timberDark, 'timber');
+  g.box(galX0, FLOOR_2 + 11, galZ1 - 1, galX1, FLOOR_2 + 12, galZ1, mat.timberLight, 'timber');
   for (let rx = galX0 + 5; rx <= galX1 - 5; rx += 6) {
-    g.box(rx, FLOOR_2 + 2, galZ1 - 1, rx, FLOOR_2 + 11, galZ1, mat.timber);
+    g.box(rx, FLOOR_2 + 2, galZ1 - 1, rx, FLOOR_2 + 11, galZ1, mat.timber, 'timber');
   }
-  g.box(galX0, PLATE - 5, galZ1 - 1, galX1, PLATE - 4, galZ1 + 1, mat.bamboo);
+  g.box(galX0, PLATE - 5, galZ1 - 1, galX1, PLATE - 4, galZ1 + 1, mat.bamboo, 'timber');
 
   // Rear delivery arch.
-  g.clear(PLAN_MID - 9, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 9, FLOOR_1 + 22, PLAN_C + 5);
+  g.clearBox(PLAN_MID - 9, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 9, FLOOR_1 + 22, PLAN_C + 5);
   archRing(stampRear, {
     center: PLAN_MID,
     spring: FLOOR_1 + 20,
@@ -573,7 +582,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   });
   for (let dx = -9; dx <= 9; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 81 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 20, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 20 + dyMax, PLAN_C + 4);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 20, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 20 + dyMax, PLAN_C + 4);
   }
 
   // =========================================================================
@@ -581,46 +590,46 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   for (const px of [82, 146]) {
     for (const pz of [68, 104]) {
-      g.box(px - 2, FLOOR_1 + 1, pz - 2, px + 2, FLOOR_2 - 3, pz + 2, mat.timberDark);
-      g.box(px - 2, FLOOR_2 + 1, pz - 2, px + 2, PLATE - 2, pz + 2, mat.timber);
+      g.box(px - 2, FLOOR_1 + 1, pz - 2, px + 2, FLOOR_2 - 3, pz + 2, mat.timberDark, 'timber');
+      g.box(px - 2, FLOOR_2 + 1, pz - 2, px + 2, PLATE - 2, pz + 2, mat.timber, 'timber');
     }
   }
 
   // 1F Silk Showroom: Long Fabric-Cutting Counter & Bolt Display Shelves.
-  g.box(92, FLOOR_1 + 1, 78, 136, FLOOR_1 + 12, 86, mat.timberDark);
-  g.box(91, FLOOR_1 + 12, 77, 137, FLOOR_1 + 13, 87, mat.timberLight);
-  g.box(96, FLOOR_1 + 14, 80, 114, FLOOR_1 + 14, 84, mat.silkCrimson);
-  g.box(118, FLOOR_1 + 14, 80, 132, FLOOR_1 + 14, 84, mat.silkIndigo);
+  g.box(92, FLOOR_1 + 1, 78, 136, FLOOR_1 + 12, 86, mat.timberDark, 'timber');
+  g.box(91, FLOOR_1 + 12, 77, 137, FLOOR_1 + 13, 87, mat.timberLight, 'timber');
+  g.box(96, FLOOR_1 + 14, 80, 114, FLOOR_1 + 14, 84, mat.silkCrimson, 'silk');
+  g.box(118, FLOOR_1 + 14, 80, 132, FLOOR_1 + 14, 84, mat.silkIndigo, 'silk');
 
   const boltColors = [mat.silkIndigo, mat.silkCrimson, mat.silkGold];
   for (const [sx0, sx1] of [[PLAN_A + 5, PLAN_A + 12], [PLAN_B - 12, PLAN_B - 5]]) {
-    g.box(sx0, FLOOR_1 + 1, 96, sx1, FLOOR_1 + 34, 128, mat.timberDark);
+    g.box(sx0, FLOOR_1 + 1, 96, sx1, FLOOR_1 + 34, 128, mat.timberDark, 'timber');
     for (let sy = FLOOR_1 + 5; sy <= FLOOR_1 + 29; sy += 8) {
-      g.box(sx0 + 1, sy, 98, sx1 - 1, sy + 5, 126, boltColors[(sy / 8 | 0) % boltColors.length]);
+      g.box(sx0 + 1, sy, 98, sx1 - 1, sy + 5, 126, boltColors[(sy / 8 | 0) % boltColors.length], 'silk');
     }
   }
 
   // Interior timber staircase (1F -> 2F) in northwest bay with stairwell cutout.
-  g.clear(52, FLOOR_2 - 3, 46, 68, FLOOR_2 + 2, 84);
+  g.clearBox(52, FLOOR_2 - 3, 46, 68, FLOOR_2 + 2, 84);
   for (let step = 0; step < 26; step += 1) {
     const sy = FLOOR_1 + 1 + step * 2;
     const sz = 82 - step;
-    g.box(52, FLOOR_1 + 1, sz, 66, sy, sz + 1, mat.timberDark);
-    g.box(52, sy, sz, 66, sy + 1, sz + 1, mat.timberLight);
+    g.box(52, FLOOR_1 + 1, sz, 66, sy, sz + 1, mat.timberDark, 'timber');
+    g.box(52, sy, sz, 66, sy + 1, sz + 1, mat.timberLight, 'timber');
   }
-  g.box(67, FLOOR_2 + 1, 46, 68, FLOOR_2 + 13, 84, mat.timber);
-  g.clear(67, FLOOR_2 + 2, 48, 68, FLOOR_2 + 10, 82);
+  g.box(67, FLOOR_2 + 1, 46, 68, FLOOR_2 + 13, 84, mat.timber, 'timber');
+  g.clearBox(67, FLOOR_2 + 2, 48, 68, FLOOR_2 + 10, 82);
 
-  // 2F Large Wooden Jacquard Loom Workshop (二层大型木制提花织布机工坊).
+  // 2F Large Wooden Jacquard Loom Workshop.
   addJacquardLoom(g, 90, 62, FLOOR_2, mat, mat.silkIndigo);
   addJacquardLoom(g, 132, 62, FLOOR_2, mat, mat.silkGold);
   // Yarn spool storage rack along east wall.
-  g.box(PLAN_B - 14, FLOOR_2 + 1, 96, PLAN_B - 6, FLOOR_2 + 26, 124, mat.timberDark);
-  g.box(PLAN_B - 13, FLOOR_2 + 6, 98, PLAN_B - 7, FLOOR_2 + 11, 122, mat.silkCrimson);
-  g.box(PLAN_B - 13, FLOOR_2 + 15, 98, PLAN_B - 7, FLOOR_2 + 20, 122, mat.silkGold);
+  g.box(PLAN_B - 14, FLOOR_2 + 1, 96, PLAN_B - 6, FLOOR_2 + 26, 124, mat.timberDark, 'timber');
+  g.box(PLAN_B - 13, FLOOR_2 + 6, 98, PLAN_B - 7, FLOOR_2 + 11, 122, mat.silkCrimson, 'silk');
+  g.box(PLAN_B - 13, FLOOR_2 + 15, 98, PLAN_B - 7, FLOOR_2 + 20, 122, mat.silkGold, 'silk');
 
   // =========================================================================
-  // 6. INDIGO-BLUE GLAZED TILED PITCHED ROOF & RIDGE BEAM
+  // 6. INDIGO-BLUE GLAZED TILED HIP ROOF & FLUSH APEX CAP
   // =========================================================================
   lockRoof(g, {
     x0: PLAN_A,
@@ -636,7 +645,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     wall: mat.plaster,
     over: 5,
   });
-  g.box(PLAN_A + 36, PLATE + 38, 85, PLAN_B - 36, PLATE + 40, 87, mat.roofRidge);
+  // Flush ridge finial cap seated directly on the pyramid hip peak (zero overhang).
+  g.box(PLAN_MID - 6, PLATE + 39, 84, PLAN_MID + 6, PLATE + 41, 88, mat.roofRidge, 'tile');
+  g.box(PLAN_MID - 3, PLATE + 42, 85, PLAN_MID + 3, PLATE + 43, 87, mat.brass, 'metal');
 
   // =========================================================================
   // 7. COMPUTE OCCUPIED CENTER & CARVE 26 TRUE GLASS WINDOWS + 14 BILLOWING SILK CLOTHS
@@ -644,7 +655,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const occ = measureOccupiedCenter(g);
   const local = (gx, gy, gz) => [
     (gx - occ.cx) * VS,
-    (gy - GRADE) * VS,
+    gy * VS,
     (gz - occ.cz) * VS,
   ];
 
@@ -679,15 +690,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   addIndigoDormer(g, PLAN_A + 30, PLAN_C + 10, PLATE + 8, -1, mat, glassPanes, local);
   addIndigoDormer(g, PLAN_B - 30, PLAN_C + 10, PLATE + 8, -1, mat, glassPanes, local);
 
-  // 14 Billowing Indigo / Crimson / Gold Silk Bolts & Shopfront Awnings (`clothParts >= 12`).
   // 6 Long silk bolts hanging from the tall 2-tier left-courtyard silk-drying rack.
   for (const [rx, ry, rz, tint] of [
-    [15, 96, 68, 0x224478],
-    [27, 96, 70, 0xa82a2a],
-    [39, 96, 68, 0xd4a432],
-    [15, 62, 102, 0xd4a432],
-    [27, 62, 104, 0x224478],
-    [39, 62, 102, 0xa82a2a],
+    [15, 81, 68, 0x224478],
+    [27, 81, 70, 0xa82a2a],
+    [39, 81, 68, 0xd4a432],
+    [15, 48, 102, 0xd4a432],
+    [27, 48, 104, 0x224478],
+    [39, 48, 102, 0xa82a2a],
   ]) {
     clothParts.push({
       position: local(rx, ry, rz),
@@ -698,44 +708,47 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       amplitude: 0.09,
     });
   }
-  // 4 Billowing silk bolts hanging from the 2F front projecting drying gallery.
+  // 4 Billowing silk bolts hanging cleanly between gallery posts on the 2F front drying pole.
   for (const [fx, tint] of [
-    [PLAN_A + 28, 0x224478],
-    [PLAN_MID - 14, 0xa82a2a],
-    [PLAN_MID + 14, 0xd4a432],
-    [PLAN_B - 28, 0x224478],
+    [PLAN_A + 22, 0x224478],
+    [PLAN_MID - 18, 0xa82a2a],
+    [PLAN_MID + 18, 0xd4a432],
+    [PLAN_B - 22, 0x224478],
   ]) {
     clothParts.push({
-      position: local(fx, PLATE - 6, galZ1 + 1),
-      size: [0.70, 1.85],
+      position: local(fx, PLATE - 20, galZ1 + 1),
+      size: [0.68, 1.80],
       tint,
       pin: 'top',
       amplitude: 0.08,
     });
   }
-  // 4 Shopfront awning drapes over twin 1F display windows.
+  // 4 Shopfront side-flank banners hanging clear of the arched window trims.
   for (const [ax, tint] of [
-    [PLAN_A + 24, 0x224478],
-    [PLAN_A + 36, 0xd4a432],
-    [PLAN_B - 36, 0xd4a432],
-    [PLAN_B - 24, 0x224478],
+    [PLAN_A + 16, 0x224478],
+    [PLAN_A + 44, 0xd4a432],
+    [PLAN_B - 44, 0xd4a432],
+    [PLAN_B - 16, 0x224478],
   ]) {
     clothParts.push({
-      position: local(ax, FLOOR_1 + 38, PLAN_D + 5),
-      size: [0.68, 0.95],
+      position: local(ax, FLOOR_1 + 42, PLAN_D + 5),
+      size: [0.56, 1.10],
       tint,
       pin: 'top',
       amplitude: 0.05,
     });
   }
 
+  // Prune any disconnected floating voxel islands before meshing.
+  g.pruneFloatingVoxels();
+
   // =========================================================================
-  // 8. FINALIZE V3 MASTERCRAFT HANDLE WITH GRADE SHIFT & METADATA
+  // 8. FINALIZE V3 MASTERCRAFT HANDLE (GROUNDED AT y = 0, DRY SHELL)
   // =========================================================================
   const foundationMeta = Object.freeze({
     gradeVoxels: GRADE,
     depthMeters: GRADE * VS,
-    minY: -(GRADE * VS),
+    minY: 0,
     slopeSkirt: true,
     solidFootings: true,
     dyeBasinCofferdamFootings: true,
@@ -746,6 +759,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     category: 'building',
     stories: 2,
     voxelSizeMeters: VS,
+    dryShell: true,
     plan: facadePlan,
     rooms: interiorMeta.rooms,
     waterBasin: waterBasinMeta,
@@ -762,10 +776,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     foundationMeta,
     glassPanes,
     clothParts,
-    groundOffsetY: -(GRADE * VS),
+    dryShell: true,
+    groundOffsetY: 0,
   });
 
-  shiftHandleByGrade(handle, GRADE * VS);
+  handle.dryShell = true;
   handle.fluidContainers = fluidContainers;
   handle.kineticParts = kineticParts;
   handle.interactionSockets = interactionSockets;

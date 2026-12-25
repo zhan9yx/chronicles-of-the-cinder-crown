@@ -171,7 +171,41 @@ function createVoxelLedger() {
     }
     return parts;
   };
-  return { put, overwrite, has, remove, toParts, byCoord };
+  const pruneFloating = () => {
+    const visited = new Set();
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let best = null;
+    for (const startKey of byCoord.keys()) {
+      if (visited.has(startKey)) continue;
+      const comp = [];
+      const q = [startKey];
+      visited.add(startKey);
+      while (q.length) {
+        const k = q.pop();
+        comp.push(k);
+        const v = byCoord.get(k);
+        for (const [dx, dy, dz] of dirs) {
+          const nk = `${v.x + dx},${v.y + dy},${v.z + dz}`;
+          if (byCoord.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            q.push(nk);
+          }
+        }
+      }
+      if (!best || comp.length > best.length) best = comp;
+    }
+    if (!best) return 0;
+    const keep = new Set(best);
+    let pruned = 0;
+    for (const k of [...byCoord.keys()]) {
+      if (!keep.has(k)) {
+        byCoord.delete(k);
+        pruned += 1;
+      }
+    }
+    return pruned;
+  };
+  return { put, overwrite, has, remove, pruneFloating, toParts, byCoord };
 }
 
 function growReefAntler(ledger, root, dir, steps, baseR, tones) {
@@ -338,14 +372,17 @@ function buildWearableData(options = {}) {
       ledger.put(outerX, 145, -2 + dz, tones.plastronMain, 'ashlar', bone, region);
       ledger.put(outerX, 144, -2 + dz, tones.jadeMain, 'scale', bone, region);
     }
-    // Bridge shoulder arch cleanly to upper torso carapace (y>=145)
+    // Bridge shoulder arch cleanly to upper torso carapace and slope down onto armhole rim
     for (let dz = -6; dz <= 2; dz += 1) {
-      ledger.put(sgn < 0 ? -14 : 13, 146, -2 + dz, tones.plastronMain, 'ashlar', 'chest', dz < -1 ? 'BACK' : 'CHEST');
-      ledger.put(sgn < 0 ? -14 : 13, 145, -2 + dz, tones.jadeMain, 'scale', 'chest', dz < -1 ? 'BACK' : 'CHEST');
+      for (let py = 141; py <= 146; py += 1) {
+        ledger.put(sgn < 0 ? -14 : 13, py, -2 + dz, py >= 145 ? tones.plastronMain : tones.jadeDeep, py >= 145 ? 'ashlar' : 'scale', 'chest', dz < -1 ? 'BACK' : 'CHEST');
+      }
+      ledger.put(sgn < 0 ? -15 : 14, 144, -2 + dz, tones.jadeMain, 'scale', bone, region);
+      ledger.put(sgn < 0 ? -15 : 14, 145, -2 + dz, tones.plastronMain, 'ashlar', bone, region);
     }
     // Right shoulder coral crest bud for asymmetric apex silhouette
     if (sgn > 0) {
-      growReefAntler(ledger, { x: 22, y: 147, z: -2, bone: 'shoulder.R', region: 'UPPER_ARM_R' }, { x: 0.60, y: 0.75, z: -0.20 }, 6, 1.6, tones);
+      growReefAntler(ledger, { x: 22, y: 146, z: -2, bone: 'shoulder.R', region: 'UPPER_ARM_R' }, { x: 0.60, y: 0.75, z: -0.20 }, 6, 1.6, tones);
     }
   }
 
@@ -360,11 +397,13 @@ function buildWearableData(options = {}) {
     130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
     133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
     136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
+    139: [-26, -18, -7, 4], 140: [-26, -18, -7, 4], 141: [-26, -18, -7, 4],
+    142: [-26, -18, -7, 4], 143: [-26, -18, -7, 3], 144: [-25, -18, -6, 3],
   };
   for (const sgn of [-1, 1]) {
     const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
     const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 113; y <= 138; y += 1) {
+    for (let y = 112; y <= 144; y += 1) {
       const ref = fullUpperL[y];
       if (!ref) continue;
       const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
@@ -378,12 +417,12 @@ function buildWearableData(options = {}) {
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
           // Omit inner armpit wall that would intersect chest ribcage
-          if (y >= 116 && sgn < 0 && x > -21) continue;
-          if (y >= 116 && sgn > 0 && x < 20) continue;
+          if (y >= 116 && y <= 142 && sgn < 0 && x > -21) continue;
+          if (y >= 116 && y <= 142 && sgn > 0 && x < 20) continue;
           const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
           const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
           if (qo > 1.0 || qi < 1.0) continue;
-          const isRim = y === 124 || y === 135 || y === 112;
+          const isRim = y === 124 || y === 135 || y === 112 || y === 144;
           const isBand = y === 129 || y === 130;
           const col = isRim ? tones.plastronMain : (isBand ? tones.coralBase : (y < 124 ? tones.kelpMain : tones.jadeMain));
           const mat = isRim ? 'ashlar' : (isBand ? 'glaze' : (y < 124 ? 'fabric' : 'scale'));
@@ -431,6 +470,8 @@ function buildWearableData(options = {}) {
     }
   }
 
+  ledger.pruneFloating();
+
   return {
     dye,
     wearable: {
@@ -476,6 +517,7 @@ function buildDisplayGrid(wearable, lodLevel) {
     const mi = MAT_IDX[v.material] || 1;
     g.set(gx, gy, gz, v.color, mi);
   }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
   return g;
 }
 

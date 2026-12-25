@@ -217,11 +217,11 @@ function buildObiVoxelMap(opts) {
       const distX = Math.abs(x + 0.5);
       const isEdge = y === 95 || y === 106 || distX >= wing - 1.2;
       const isKnot = distX <= 2.5 && Math.abs(y - 100.5) <= 2.5;
-      const backZ = isKnot ? -15 : -13;
+      const backZ = isKnot ? -14 : -13;
       if (isKnot) {
         for (let z = -12; z >= backZ; z -= 1) {
-          const kc = z === -15 ? shades.goldGleam : shades.emberMain;
-          record(x, y, z, kc, z === -15 ? 'brass' : 'silk', bone, region);
+          const kc = z === -14 ? shades.goldGleam : shades.emberMain;
+          record(x, y, z, kc, z === -14 ? 'brass' : 'silk', bone, region);
         }
       } else {
         record(x, y, -12, shades.silkDeep, 'silk', bone, region);
@@ -271,6 +271,7 @@ function toGridAndHandle(voxels, lodLevel) {
     const iz = Math.floor((v.z - minZ) / step) + 1;
     grid.set(ix, iy, iz, v.color, matMap.get(v.material) || 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(SASH_ID, grid, {
     lodLevel: lodLevel >= 1 ? 1 : 0,

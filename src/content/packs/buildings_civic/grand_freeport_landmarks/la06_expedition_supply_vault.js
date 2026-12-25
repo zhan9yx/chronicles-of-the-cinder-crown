@@ -69,7 +69,9 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
-  minY: -(GRADE * VS),
+  minY: 0,
+  groundOffsetY: 0,
+  dryShell: true,
 });
 
 function measureOccupiedCenter(g) {
@@ -154,7 +156,7 @@ function carveVaultGratedWindow(g, face, wallCoord, centerAlong, y0, halfW, heig
     const zMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const zMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
     g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.trim);
     g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark);
@@ -184,7 +186,7 @@ function carveVaultGratedWindow(g, face, wallCoord, centerAlong, y0, halfW, heig
     const xMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const xMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
     g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.trim);
     g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.trimDark);
@@ -221,8 +223,8 @@ function addRoofDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) {
   const z1 = Math.max(zFace, zBack);
 
   g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.timber);
-  g.clear(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
-  g.clear(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
+  g.clearBox(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
+  g.clearBox(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
 
   g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.trim);
   g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
@@ -326,8 +328,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 2. MAIN 2-STORY MASONRY SHELL, FLOOR SLABS & QUOINS
   // =========================================================================
   g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.stone);
-  g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
-  g.clear(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
 
   g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone);
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
@@ -338,9 +340,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // Rusticated base dado band (gy = 15..26).
   g.box(PLAN_A - 1, GRADE + 1, PLAN_C - 1, PLAN_B + 1, GRADE + 12, PLAN_D + 1, mat.stoneDark);
-  g.clear(PLAN_A + 4, GRADE + 1, PLAN_C + 4, PLAN_B - 4, GRADE + 12, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, GRADE + 1, PLAN_C + 4, PLAN_B - 4, GRADE + 12, PLAN_D - 4);
   g.box(PLAN_A - 2, GRADE + 12, PLAN_C - 2, PLAN_B + 2, GRADE + 14, PLAN_D + 2, mat.trim);
-  g.clear(PLAN_A + 4, GRADE + 12, PLAN_C + 4, PLAN_B - 4, GRADE + 14, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, GRADE + 12, PLAN_C + 4, PLAN_B - 4, GRADE + 14, PLAN_D - 4);
 
   // Corner quoins framing all 4 corners.
   for (const cx of [PLAN_A, PLAN_B]) {
@@ -367,7 +369,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // Timber-corbelled 2F belt course around all 4 facades.
   g.box(PLAN_A - 2, FLOOR_2 - 2, PLAN_C - 2, PLAN_B + 2, FLOOR_2 + 1, PLAN_D + 2, mat.timberDark);
   g.box(PLAN_A - 3, FLOOR_2 + 1, PLAN_C - 3, PLAN_B + 3, FLOOR_2 + 2, PLAN_D + 3, mat.trim);
-  g.clear(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2 + 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2 + 2, PLAN_D - 4);
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
 
   // Projecting timber joist corbels under belt course & eaves cornice.
@@ -385,7 +387,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   g.box(PLAN_A - 3, PLATE - 2, PLAN_C - 3, PLAN_B + 3, PLATE, PLAN_D + 3, mat.trimDark);
-  g.clear(PLAN_A + 4, PLATE - 2, PLAN_C + 4, PLAN_B - 4, PLATE, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, PLATE - 2, PLAN_C + 4, PLAN_B - 4, PLATE, PLAN_D - 4);
 
   // =========================================================================
   // 3. STEPPED MOISTURE-PROOF BUTTRESSES (100% SOLID TO gy=0)
@@ -471,7 +473,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. FRONT IRON-STRAPPED ARCHED MAIN GATE, CANTILEVERED CANOPY & COMPASS PEDIMENT
   // =========================================================================
-  g.clear(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 12, FLOOR_1 + 28, PLAN_D + 5);
+  g.clearBox(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 12, FLOOR_1 + 28, PLAN_D + 5);
   archRing(stampFront, {
     center: PLAN_MID,
     spring: FLOOR_1 + 26,
@@ -484,7 +486,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -12; dx <= 12; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 26, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 26 + dyMax, PLAN_D + 2);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 26, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 26 + dyMax, PLAN_D + 2);
   }
   // Iron-strapped oak gate leaves in doorway reveal.
   g.box(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 6, PLAN_MID - 10, FLOOR_1 + 26, PLAN_D - 1, mat.timberDark);
@@ -553,7 +555,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 5. REAR HIGH CARGO ARCH, 2F HOIST PULLEY BEAM & DOWNSPOUTS
   // =========================================================================
-  g.clear(PLAN_MID - 11, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 11, FLOOR_1 + 26, PLAN_C + 5);
+  g.clearBox(PLAN_MID - 11, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 11, FLOOR_1 + 26, PLAN_C + 5);
   archRing(stampRear, {
     center: PLAN_MID,
     spring: FLOOR_1 + 24,
@@ -566,14 +568,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -11; dx <= 11; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 121 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 24, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_C + 4);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 24, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_C + 4);
   }
   addLanternBracket(g, PLAN_MID - 16, FLOOR_1 + 24, PLAN_C - 1, 'z', -1, mat);
   addLanternBracket(g, PLAN_MID + 16, FLOOR_1 + 24, PLAN_C - 1, 'z', -1, mat);
 
   // Rear 2F cargo hoist double hatch & projecting pulley beam.
   g.box(PLAN_MID - 11, FLOOR_2 + 2, PLAN_C - 2, PLAN_MID + 11, FLOOR_2 + 32, PLAN_C + 2, mat.trim);
-  g.clear(PLAN_MID - 8, FLOOR_2 + 4, PLAN_C - 3, PLAN_MID + 8, FLOOR_2 + 29, PLAN_C + 4);
+  g.clearBox(PLAN_MID - 8, FLOOR_2 + 4, PLAN_C - 3, PLAN_MID + 8, FLOOR_2 + 29, PLAN_C + 4);
   g.box(PLAN_MID - 9, FLOOR_2 + 4, PLAN_C - 5, PLAN_MID - 7, FLOOR_2 + 24, PLAN_C - 1, mat.timber);
   g.box(PLAN_MID + 7, FLOOR_2 + 4, PLAN_C - 5, PLAN_MID + 9, FLOOR_2 + 24, PLAN_C - 1, mat.timber);
   g.box(PLAN_MID - 9, FLOOR_2 + 2, PLAN_C - 4, PLAN_MID + 9, FLOOR_2 + 4, PLAN_C, mat.timberDark);
@@ -604,8 +606,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(PLAN_B + 5, 56, chimZ0 + 1, PLAN_B + 8, 58, chimZ1 - 1, mat.trim);
   g.box(PLAN_B + 4, 59, chimZ0 + 2, PLAN_B + 6, 114, chimZ1 - 2, mat.stone);
   g.box(PLAN_B - 7, 158, chimZ0 - 1, PLAN_B + 6, 162, chimZ1 + 1, mat.trim);
-  g.clear(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 165, chimZ1 - 4);
-  g.clear(PLAN_B - 7, FLOOR_1 + 1, chimZ0 + 3, PLAN_B - 1, FLOOR_1 + 14, chimZ1 - 3);
+  g.clearBox(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 165, chimZ1 - 4);
+  g.clearBox(PLAN_B - 7, FLOOR_1 + 1, chimZ0 + 3, PLAN_B - 1, FLOOR_1 + 14, chimZ1 - 3);
   g.box(PLAN_B - 7, FLOOR_1 + 15, chimZ0 + 1, PLAN_B - 5, FLOOR_1 + 18, chimZ1 - 1, mat.trim);
   g.box(PLAN_B - 4, FLOOR_1 + 2, chimZ0 + 6, PLAN_B - 2, FLOOR_1 + 4, chimZ1 - 6, mat.lamp, 'emissive_lamp');
   for (const px of [PLAN_B - 4, PLAN_B + 2]) {
@@ -646,7 +648,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // Interior timber staircase (1F -> 2F) with stairwell cutout.
-  g.clear(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 86);
+  g.clearBox(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 86);
   for (let step = 0; step < 26; step += 1) {
     const sy = FLOOR_1 + 1 + step * 2;
     const sz = 84 - step;
@@ -654,14 +656,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(46, sy, sz, 60, sy + 1, sz + 1, mat.timberLight);
   }
   g.box(61, FLOOR_2 + 1, 46, 62, FLOOR_2 + 13, 86, mat.timber);
-  g.clear(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 84);
+  g.clearBox(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 84);
   for (let rz = 50; rz <= 82; rz += 8) {
     g.box(61, FLOOR_2 + 1, rz, 62, FLOOR_2 + 12, rz + 1, mat.timberDark);
   }
 
   // 2F Nautical Chart Drafting Table & Deep-Shaft Rope Winch Drums.
   g.box(88, FLOOR_2 + 1, 76, 128, FLOOR_2 + 13, 98, mat.timberDark);
-  g.clear(92, FLOOR_2 + 1, 78, 124, FLOOR_2 + 11, 96);
+  g.clearBox(92, FLOOR_2 + 1, 78, 124, FLOOR_2 + 11, 96);
   g.box(87, FLOOR_2 + 13, 75, 129, FLOOR_2 + 14, 99, mat.timberLight);
   g.box(92, FLOOR_2 + 15, 79, 124, FLOOR_2 + 15, 95, mat.chartParchment);
   for (const wx of [86, 124]) {
@@ -670,27 +672,51 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // =========================================================================
-  // 8. PITCHED SLATE ROOF WITH RIDGE BEAM & SKYLIGHT DORMERS
+  // 8. TRUE RECTANGULAR HIP SLATE ROOF WITH SEATED RIDGE BEAM & FINIALS
   // =========================================================================
-  lockRoof(g, {
-    x0: PLAN_A,
-    x1: PLAN_B,
-    z0: PLAN_C,
-    z1: PLAN_D,
-    plate: PLATE,
-    rise: 38,
-    hip: true,
-    kick: 0,
-    sag: 0,
-    cover: mat.roofSlate,
-    wall: mat.stone,
-    over: 5,
-  });
+  {
+    const rx0 = PLAN_A;
+    const rx1 = PLAN_B;
+    const rz0 = PLAN_C;
+    const rz1 = PLAN_D;
+    const over = 5;
+    const rise = 38;
+    const cx = (rx0 + rx1) * 0.5;
+    const cz = (rz0 + rz1) * 0.5;
+    const halfW = (rx1 - rx0) * 0.5;
+    const halfD = (rz1 - rz0) * 0.5;
+    const ridgeHalf = Math.max(0, halfW - halfD);
+    const roofAt = (x, z) => {
+      const dx = Math.max(0, Math.abs(x - cx) - ridgeHalf);
+      const dz = Math.abs(z - cz);
+      const t = Math.max(dx, dz) / halfD;
+      return PLATE + 2 + Math.round(rise * Math.max(0, 1 - t));
+    };
+    for (let z = rz0 - over; z <= rz1 + over; z += 1) {
+      for (let x = rx0 - over; x <= rx1 + over; x += 1) {
+        const h = roofAt(x, z);
+        const low = Math.min(h - 2, roofAt(x - 1, z), roofAt(x, z - 1));
+        const edge = x >= rx0 && x <= rx1 && z >= rz0 && z <= rz1 && Math.min(x - rx0, rx1 - x, z - rz0, rz1 - z) < 5;
+        if (edge) {
+          g.box(x, Math.min(PLATE, low), z, x, Math.max(PLATE, low), z, mat.stone);
+        }
+        g.box(x, low, z, x, h + (Math.floor(Math.abs(z - cz)) % 5 === 0 ? 1 : 0), z, mat.roofSlate);
+      }
+    }
+    const ridgeY = PLATE + 2 + rise;
+    const ridgeX0 = Math.round(cx - ridgeHalf);
+    const ridgeX1 = Math.round(cx + ridgeHalf);
+    // Seat ridge cap flush into the hip roof peak with zero gap
+    g.box(ridgeX0 - 1, ridgeY - 1, Math.round(cz) - 1, ridgeX1 + 1, ridgeY + 2, Math.round(cz) + 1, mat.roofRidge);
+    for (const fx of [ridgeX0, ridgeX1]) {
+      g.box(fx - 1, ridgeY + 2, Math.round(cz) - 1, fx + 1, ridgeY + 5, Math.round(cz) + 1, mat.brass);
+      g.box(fx, ridgeY + 5, Math.round(cz), fx, ridgeY + 7, Math.round(cz), mat.brass);
+    }
+  }
   // Re-assert chimney breast and clear flue shaft through roof slope.
   g.box(PLAN_B - 6, PLATE, chimZ0, PLAN_B + 5, 162, chimZ1, mat.stoneDark);
   g.box(PLAN_B - 7, 158, chimZ0 - 1, PLAN_B + 6, 162, chimZ1 + 1, mat.trim);
-  g.clear(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 165, chimZ1 - 4);
-  g.box(PLAN_A + 36, PLATE + 38, 85, PLAN_B - 36, PLATE + 40, 87, mat.roofRidge);
+  g.clearBox(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 165, chimZ1 - 4);
 
   // =========================================================================
   // 9. COMPUTE OCCUPIED CENTER & CARVE ALL TRUE GLASS WINDOWS + DORMERS + BANNERS
@@ -698,7 +724,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const occ = measureOccupiedCenter(g);
   const local = (gx, gy, gz) => [
     (gx - occ.cx) * VS,
-    (gy - GRADE) * VS,
+    gy * VS,
     (gz - occ.cz) * VS,
   ];
 
@@ -782,12 +808,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // =========================================================================
-  // 10. FINALIZE V3 MASTERCRAFT HANDLE WITH GRADE SHIFT & METADATA
+  // 10. PRUNE FLOATING VOXELS & FINALIZE V3 MASTERCRAFT HANDLE AT Y = 0
   // =========================================================================
+  g.pruneFloatingVoxels({ policy: 'ground' });
+
   const foundationMeta = Object.freeze({
     gradeVoxels: GRADE,
-    depthMeters: GRADE * VS,
-    minY: -(GRADE * VS),
+    depthMeters: 0,
+    minY: 0,
     slopeSkirt: true,
     solidFootings: true,
     loadingRampFootings: true,
@@ -802,10 +830,12 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     rooms: interiorMeta.rooms,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
+    dryShell: true,
   });
 
   const handle = finish(id, g, ctx, {
     craftTier: MASTER,
+    dryShell: true,
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,
@@ -813,10 +843,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     foundationMeta,
     glassPanes,
     clothParts,
-    groundOffsetY: -(GRADE * VS),
+    groundOffsetY: 0,
   });
 
-  shiftHandleByGrade(handle, GRADE * VS);
   return handle;
 }
 

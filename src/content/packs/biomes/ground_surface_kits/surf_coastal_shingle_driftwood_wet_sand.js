@@ -1,5 +1,4 @@
-import { normalizeSurfaceKitGrid } from './lib/surfaceKitNormalize.js';
-import { grid, paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const W = 80;
 const H = 24;
@@ -16,6 +15,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   dimensionsVoxels: Object.freeze([W, H, D]),
   groundOffsetY: 0,
+  dryShell: true,
   fluidContainers: Object.freeze([]),
   fluidSources: Object.freeze([]),
 });
@@ -29,7 +29,7 @@ export const surfaceZoneSpec = Object.freeze({
   biome: 'coastal_harbor',
   roadGrade: 'none',
   datumY: 6,
-  roughnessRange: Object.freeze([0.42, 0.94]),
+  roughnessRange: Object.freeze([0.46, 0.94]),
   wetnessZones: Object.freeze(['damp_sand_hollow', 'dry_sand']),
   grassAllowedMask: 'sparse_dune_edge',
   pbrBakeReady: true,
@@ -45,6 +45,29 @@ function hash2(ix, iz, seed = 211) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// Strictly periodic smooth value noise on a torus of period (px, pz)
+function periodicValueNoise(x, z, freqX, freqZ, seed) {
+  const ux = (wrap(x, W) / W) * freqX;
+  const uz = (wrap(z, D) / D) * freqZ;
+  const ix = Math.floor(ux);
+  const iz = Math.floor(uz);
+  const fx = ux - ix;
+  const fz = uz - iz;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sz = fz * fz * (3 - 2 * fz);
+  const x0 = wrap(ix, freqX);
+  const x1 = wrap(ix + 1, freqX);
+  const z0 = wrap(iz, freqZ);
+  const z1 = wrap(iz + 1, freqZ);
+  const n00 = hash2(x0, z0, seed);
+  const n10 = hash2(x1, z0, seed);
+  const n01 = hash2(x0, z1, seed);
+  const n11 = hash2(x1, z1, seed);
+  const nx0 = n00 + (n10 - n00) * sx;
+  const nx1 = n01 + (n11 - n01) * sx;
+  return nx0 + (nx1 - nx0) * sz;
+}
+
 function pSin(x, z, fx, fz, phase = 0) {
   return Math.sin((TWO_PI * (fx * x + fz * z)) / W + phase);
 }
@@ -53,91 +76,74 @@ function pCos(x, z, fx, fz, phase = 0) {
   return Math.cos((TWO_PI * (fx * x + fz * z)) / W + phase);
 }
 
-// Strictly periodic smooth beach swale & wind-ripple field (period 80 on X and Z)
+// Strictly periodic balanced coastal swale field (period 80 on X and Z).
+// Uses freq >= 2 harmonics so damp hollows distribute evenly instead of
+// placing one giant dark wet slab on one border opposite pale dry sand.
 function swaleField(x, z) {
-  const wx = x + 5.2 * pSin(x, z, 1, 1, 0.3) + 2.4 * pCos(x, z, -1, 2, 1.5);
-  const wz = z + 4.9 * pCos(x, z, 1, -1, 0.8) + 2.1 * pSin(x, z, 2, 1, 2.0);
+  const wx = x + 3.4 * pSin(x, z, 1, 2, 0.45) + 2.1 * pCos(x, z, -2, 1, 1.35);
+  const wz = z + 3.2 * pCos(x, z, 2, -1, 0.90) + 2.0 * pSin(x, z, 1, 2, 2.15);
   let v = 0;
-  v += 0.48 * pSin(wx, wz, 1, 0, 0.6);
-  v += 0.42 * pCos(wx, wz, 0, 1, 1.9);
-  v += 0.24 * pSin(wx, wz, 1, -1, 2.7);
-  v += 0.14 * pCos(wx, wz, 2, 1, 0.4);
+  v += 0.34 * pSin(wx, wz, 2, 0, 0.55);
+  v += 0.30 * pCos(wx, wz, 0, 2, 1.75);
+  v += 0.24 * pSin(wx, wz, 2, -2, 2.50);
+  v += 0.16 * pCos(wx, wz, 3, 1, 0.40);
+  v += 0.14 * pSin(wx, wz, -1, 3, 1.25);
+  v += 0.18 * (periodicValueNoise(x, z, 4, 4, 173) - 0.5);
   return v;
 }
 
+// Strictly periodic wind-ripple field (integer wave cycles on 80x80 torus)
 function windRipple(x, z) {
-  const warp = 3.2 * pSin(x, z, 1, 1, 1.2) + 1.4 * pCos(x, z, -2, 1, 0.5);
-  const phase = (TWO_PI * (x * 2 + z * 6 + warp)) / W;
-  // Asymmetric wind-ripple profile (gentle windward slope, sharper leeward crest)
-  return Math.sin(phase) * 0.62 + Math.sin(phase * 2.0 + 0.5) * 0.22;
+  const warp = 2.4 * pSin(x, z, 2, 1, 1.1) + 1.2 * pCos(x, z, -1, 2, 0.65);
+  const phase = (TWO_PI * (x * 2 + z * 4 + warp)) / W;
+  return Math.sin(phase) * 0.56 + Math.sin(phase * 2.0 + 0.45) * 0.16;
 }
 
 const WARM_SAND_PALETTE = [
-  0xcfb88f, 0xd8c29a, 0xc7af86, 0xdfc9a2, 0xbfa67d,
-  0xe4cfa9, 0xccb58d, 0xb89e75,
+  0xcab48e, 0xd1bc97, 0xc2ab84, 0xd8c49f, 0xbba37c,
+  0xddc9a6, 0xc7b089, 0xb49c75,
+];
+const MID_SAND_PALETTE = [
+  0xa99676, 0xb29f7f, 0x9f8d6e, 0xbba887, 0x968567,
+  0xae9b7b,
 ];
 const DAMP_SAND_PALETTE = [
-  0x5f5140, 0x6b5b47, 0x76654e, 0x56493a, 0x827057,
-  0x655644, 0x71604b,
+  0x786852, 0x827159, 0x8b7960, 0x6f604b, 0x928065,
+  0x7d6c55, 0x87765d,
 ];
-const TRANSITION_SAND_PALETTE = [
-  0x9a8668, 0xa59071, 0x8f7c5f, 0xb09b7a, 0x867458,
+const SUBSURFACE_PALETTE = [
+  0x665845, 0x6e5f4a, 0x5f5240, 0x74644e,
 ];
 const PEBBLE_PALETTES = [
-  [0x59626a, 0x68727b, 0x4c545c, 0x778089], // cool sea slate
-  [0x8f7a62, 0x9e886e, 0x7e6a54, 0xad967b], // warm ochre sandstone
-  [0xc7c2b6, 0xd5d0c4, 0xb4afa3, 0xe0dbd0], // pale quartz
-  [0x7c594d, 0x8d6759, 0x6c4c42, 0x9a7364], // terracotta granite
-  [0x3c4146, 0x484d52, 0x33373c, 0x555b61], // sea-worn basalt
-  [0x6e7164, 0x7c8071, 0x5e6256, 0x8a8e7e], // olive beach stone
+  [0x5c656d, 0x6c767f, 0x4f575e, 0x7b858e], // sea slate
+  [0x917d65, 0xa08b72, 0x806e58, 0xb09a7f], // ochre sandstone
+  [0xc6c0b4, 0xd4cec2, 0xb4aea2, 0xded9cd], // pale quartz
+  [0x805e51, 0x906c5d, 0x6f5045, 0x9d7768], // weathered granite
+  [0x44494e, 0x50565c, 0x393e43, 0x5e646a], // smooth basalt
+  [0x737668, 0x828676, 0x636659, 0x909483], // olive cobble
 ];
 const SHELL_GRIT_PALETTE = [
-  0xe8e0d0, 0xded4c1, 0xf0e9dc, 0xd2c4b2, 0xe5d9c6,
+  0xe4dccb, 0xdad0bd, 0xebe4d6, 0xcfc2ae, 0xe0d5c1,
 ];
 const DRIFTWOOD_PALETTE = [
-  0x9c9283, 0xada393, 0x8c8274, 0xbfb5a5, 0x7d7467, 0xb4aa9a,
+  0x9a8f80, 0xaaa090, 0x8a8072, 0xbab0a0, 0x7a7164, 0xb0a696,
 ];
+const DRIFTWOOD_ENDGRAIN = [0x827564, 0x756858, 0x8f8270];
 
-const sandGrainPaint = paint('plaster', 0xd3bc94, { plane: 'xz', variance: 0.045 });
+function pickSandColor(palette, x, z, macro, seed) {
+  const n = periodicValueNoise(x, z, 8, 8, seed) * 0.55 + macro * 0.45;
+  const idx = Math.max(0, Math.min(palette.length - 1, Math.floor(n * palette.length)));
+  return palette[idx];
+}
 
-
-export const surfaceKit = Object.freeze({
-  "schemaVersion": 1,
-  "id": "surf_coastal_shingle_driftwood_wet_sand",
-  "sizeM": [
-    4,
-    4
-  ],
-  "grid": [
-    80,
-    80
-  ],
-  "voxelSizeM": 0.05,
-  "zones": [
-    "natural"
-  ],
-  "grades": [],
-  "orientation": "world_xz",
-  "seamlessMode": "tile_xz",
-  "edgeCodes": [
-    "N5",
-    "N5",
-    "N5",
-    "N5"
-  ],
-  "semanticMaterials": [
-    "sand",
-    "stone",
-    "timber"
-  ],
-  "heightRangeMm": [
-    -100,
-    150
-  ],
-  "supportsWetness": true,
-  "supportsSnow": false,
-  "layerIndex": 5
-});
+// Smooth periodic edge distance factor (0 at tile border, 1 well inside).
+// Keeps extreme dark wet dips away from the raw 1-voxel cut while remaining
+// 100% periodic and avoiding any rigid square framing.
+function innerWeight(x, z) {
+  const wx = 0.5 - 0.5 * Math.cos((TWO_PI * x) / W);
+  const wz = 0.5 - 0.5 * Math.cos((TWO_PI * z) / D);
+  return Math.pow(wx * wz, 0.25);
+}
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
@@ -146,62 +152,76 @@ export function build(id = entryId, ctx = {}) {
 
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
-      const sw = swaleField(x, z);
+      const rawSw = swaleField(x, z);
       const rip = windRipple(x, z);
+      const macroTone = periodicValueNoise(x, z, 6, 6, 311);
+      const fineNoise = periodicValueNoise(x, z, 16, 16, 353);
+      const inner = innerWeight(x, z);
+
+      // Modulate swale contrast gently so borders stay balanced mid/warm sand
+      // while inner pockets retain rich damp-to-dry coastal relief.
+      const sw = rawSw * (0.42 + 0.58 * inner);
 
       let hFloat;
       let zone;
       if (sw < -0.22) {
-        // Damp dark littoral sand hollows (y~4-5, strictly dry darker sand, zero water plane)
-        const depthT = Math.min(1, (-0.22 - sw) / 0.6);
-        hFloat = 5.15 - depthT * 1.1 + rip * 0.25;
+        const depthT = Math.min(1, (-0.22 - sw) / 0.58);
+        hFloat = 5.2 - depthT * 0.90 + rip * 0.20;
         zone = 0;
-      } else if (sw < 0.08) {
-        // Transition shingle/strandline band
-        const t = (sw + 0.22) / 0.30;
-        hFloat = 5.15 + t * 1.15 + rip * 0.45;
+      } else if (sw < 0.16) {
+        const t = (sw + 0.22) / 0.38;
+        hFloat = 5.2 + t * 0.90 + rip * 0.36;
         zone = 1;
       } else {
-        // Wind-rippled warm beach sand (y~6-8)
-        const liftT = Math.min(1, (sw - 0.08) / 0.85);
-        hFloat = 6.3 + liftT * 1.25 + rip * 0.68;
+        const liftT = Math.min(1, (sw - 0.16) / 0.78);
+        hFloat = 6.1 + liftT * 0.90 + rip * 0.48;
         zone = 2;
       }
 
-      const yTop = Math.max(4, Math.min(8, Math.round(hFloat)));
+      const yTop = Math.max(4, Math.min(7, Math.round(hFloat)));
       const idx = z * W + x;
       topY[idx] = yTop;
       zoneMap[idx] = zone;
 
       for (let y = 0; y <= yTop; y++) {
         let col;
-        let mat;
+        const mat = 'sand';
         if (y < yTop - 1) {
-          const bh = hash2(x ^ (y * 7), z ^ (y * 3), 307);
-          col = bh < 0.5 ? 0x6b5d49 : 0x766750;
-          mat = 'sand_base';
+          const bh = hash2(wrap(x, W), wrap(z, D), 307 + y * 13);
+          col = SUBSURFACE_PALETTE[Math.floor(bh * SUBSURFACE_PALETTE.length)];
         } else if (zone === 0) {
-          const dh = hash2(x, z, 419 + y);
-          col = DAMP_SAND_PALETTE[Math.floor(dh * DAMP_SAND_PALETTE.length)];
-          mat = 'damp_littoral_sand';
-        } else if (zone === 1) {
-          const th = hash2(x, z, 431 + y);
-          col = th < 0.14
-            ? SHELL_GRIT_PALETTE[Math.floor(hash2(x, z, 439) * SHELL_GRIT_PALETTE.length)]
-            : TRANSITION_SAND_PALETTE[Math.floor(th * TRANSITION_SAND_PALETTE.length)];
-          mat = th < 0.14 ? 'shell_grit' : 'damp_littoral_sand';
-        } else {
-          const base = sandGrainPaint(x, y, z);
-          const wh = hash2(x, z, 449 + y);
-          // Slight sunlit lift on ripple crests
-          if (rip > 0.35 && wh < 0.75) {
-            col = WARM_SAND_PALETTE[Math.min(WARM_SAND_PALETTE.length - 1, Math.floor(wh * 4) + 3)];
-          } else if (wh < 0.07) {
-            col = SHELL_GRIT_PALETTE[Math.floor(hash2(x, z, 457) * SHELL_GRIT_PALETTE.length)];
+          // Damp dark littoral sand hollows (strictly dry darker sand, zero static water)
+          const dampT = Math.max(0, Math.min(1, (sw + 0.62) / 0.42));
+          if (dampT > 0.65 && fineNoise > 0.44) {
+            col = pickSandColor(MID_SAND_PALETTE, x, z, macroTone, 419);
           } else {
-            col = WARM_SAND_PALETTE[Math.floor(((base & 0xff) + Math.floor(wh * 8)) % WARM_SAND_PALETTE.length)];
+            col = pickSandColor(DAMP_SAND_PALETTE, x, z, macroTone, 421);
           }
-          mat = wh < 0.07 ? 'shell_grit' : 'warm_beach_sand';
+        } else if (zone === 1) {
+          // Graded transition strandline blending damp hollow into dry beach sand
+          const th = hash2(wrap(x, W), wrap(z, D), 431);
+          if (th < 0.14) {
+            col = SHELL_GRIT_PALETTE[Math.floor(hash2(wrap(x, W), wrap(z, D), 439) * SHELL_GRIT_PALETTE.length)];
+          } else if (sw < -0.05 && fineNoise < 0.52) {
+            col = pickSandColor(DAMP_SAND_PALETTE, x, z, macroTone, 443);
+          } else if (sw > 0.05 && fineNoise > 0.50) {
+            col = pickSandColor(WARM_SAND_PALETTE, x, z, macroTone, 449);
+          } else {
+            col = pickSandColor(MID_SAND_PALETTE, x, z, macroTone, 457);
+          }
+        } else {
+          // Wind-rippled warm beach sand with periodic crest highlights
+          const wh = hash2(wrap(x, W), wrap(z, D), 461);
+          if (rip > 0.28 && fineNoise > 0.30) {
+            const idxCrest = Math.min(WARM_SAND_PALETTE.length - 1, 3 + Math.floor(macroTone * 4));
+            col = WARM_SAND_PALETTE[idxCrest];
+          } else if (wh < 0.05) {
+            col = SHELL_GRIT_PALETTE[Math.floor(hash2(wrap(x, W), wrap(z, D), 467) * SHELL_GRIT_PALETTE.length)];
+          } else if (rip < -0.32 && macroTone < 0.45) {
+            col = pickSandColor(MID_SAND_PALETTE, x, z, macroTone, 479);
+          } else {
+            col = pickSandColor(WARM_SAND_PALETTE, x, z, macroTone, 487);
+          }
         }
         g.set(x, y, z, col, mat);
       }
@@ -209,59 +229,62 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Scatter multi-tone smooth graded shingle pebbles (wrapped strictly modulo W/D)
-  // Higher density along transition ridges and outer hollow rims
-  const numPebbles = 165;
+  // Higher density and slightly larger rounded cobbles along the transition strandline
+  const numPebbles = 150;
   for (let i = 0; i < numPebbles; i++) {
     const cx = Math.floor(hash2(i, 1, 613) * W);
     const cz = Math.floor(hash2(i, 2, 617) * D);
     const cZone = zoneMap[cz * W + cx];
-    // Skip many on high pure sand so wind ripples remain crisp and legible
-    if (cZone === 2 && hash2(i, 3, 619) > 0.34) continue;
+    if (cZone === 2 && hash2(i, 3, 619) > 0.26) continue;
 
+    // Keep raised 2x2 cobbles away from the 1-voxel cut edge so 1x1 edges stay crisp
+    const nearEdge = cx <= 1 || cx >= W - 2 || cz <= 1 || cz >= D - 2;
     const pal = PEBBLE_PALETTES[Math.floor(hash2(i, 4, 631) * PEBBLE_PALETTES.length)];
-    const rx = hash2(i, 5, 641) < 0.25 ? 2 : 1;
-    const rz = hash2(i, 6, 643) < 0.35 ? 2 : 1;
-    const bump = (cZone === 1 && hash2(i, 7, 647) < 0.45) ? 1 : 0;
+    const big = !nearEdge && cZone === 1 && hash2(i, 5, 641) < 0.40;
+    const rx = big ? 2 : (!nearEdge && hash2(i, 6, 643) < 0.35 ? 2 : 1);
+    const rz = big ? 2 : (!nearEdge && hash2(i, 7, 647) < 0.35 ? 2 : 1);
+    const bump = (!nearEdge && cZone !== 2 && hash2(i, 8, 653) < 0.48) ? 1 : 0;
 
     for (let dz = -rz + 1; dz <= rz - 1; dz++) {
       for (let dx = -rx + 1; dx <= rx - 1; dx++) {
-        if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && hash2(i + dx, dz, 653) < 0.5) continue;
+        if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && hash2(i + dx, dz, 659) < 0.45) continue;
         const px = wrap(cx + dx, W);
         const pz = wrap(cz + dz, D);
         const baseTop = topY[pz * W + px];
-        const py = Math.min(9, baseTop + bump);
+        const py = Math.min(8, baseTop + (dx === 0 && dz === 0 ? bump : 0));
         const shade = (dx <= 0 && dz <= 0) ? pal[1] : (dx > 0 || dz > 0) ? pal[2] : pal[0];
-        const finalCol = hash2(px, pz, 659) < 0.25 ? pal[3] : shade;
+        const finalCol = hash2(px, pz, 661) < 0.22 ? pal[3] : shade;
         for (let y = baseTop; y <= py; y++) {
-          g.set(px, y, pz, finalCol, 'shingle_pebble');
+          g.set(px, y, pz, finalCol, 'stone');
         }
-        topY[pz * W + px] = py;
+        if (py > baseTop) topY[pz * W + px] = py;
       }
     }
   }
 
-  // Shell grit clusters tucked in periodic pockets near strandline
+  // Shell grit pockets tucked near the strandline (strictly wrapped modulo W/D)
   for (let i = 0; i < 42; i++) {
     const sx = Math.floor(hash2(i, 11, 727) * W);
     const sz = Math.floor(hash2(i, 12, 733) * D);
-    if (zoneMap[sz * W + sx] === 0 && hash2(i, 13, 739) < 0.65) continue;
+    if (zoneMap[sz * W + sx] === 0 && hash2(i, 13, 739) < 0.7) continue;
     const n = 2 + Math.floor(hash2(i, 14, 743) * 4);
     for (let k = 0; k < n; k++) {
       const px = wrap(sx + Math.round((hash2(i, k + 20, 751) - 0.5) * 4), W);
       const pz = wrap(sz + Math.round((hash2(i, k + 30, 757) - 0.5) * 4), D);
       const py = topY[pz * W + px];
       const col = SHELL_GRIT_PALETTE[Math.floor(hash2(px, pz, 761) * SHELL_GRIT_PALETTE.length)];
-      g.set(px, py, pz, col, 'shell_grit');
+      g.set(px, py, pz, col, 'sand');
     }
   }
 
-  // Partially buried bleached driftwood splinters (wrapped seamlessly modulo 80)
+  // Partially buried bleached driftwood logs & splinters tucked cleanly inside the tile
+  // (every voxel stays >= 5 voxels inside W/D boundaries so no log is severed at a seam)
   const driftPieces = [
-    { x0: 14, z0: 22, len: 14, angle: 0.42 },
-    { x0: 56, z0: 10, len: 11, angle: -0.68 },
-    { x0: 36, z0: 62, len: 16, angle: 0.22 },
-    { x0: 73, z0: 44, len: 13, angle: 0.58 }, // intentionally wraps across X seam
-    { x0: 20, z0: 75, len: 12, angle: 1.12 }, // intentionally wraps across Z seam
+    { x0: 14, z0: 20, len: 16, angle: 0.42, thick: true },
+    { x0: 48, z0: 16, len: 14, angle: 0.62, thick: true },
+    { x0: 24, z0: 56, len: 18, angle: -0.24, thick: true },
+    { x0: 50, z0: 48, len: 15, angle: 0.36, thick: true },
+    { x0: 36, z0: 36, len: 11, angle: -0.78, thick: false },
   ];
 
   for (let dIdx = 0; dIdx < driftPieces.length; dIdx++) {
@@ -270,47 +293,45 @@ export function build(id = entryId, ctx = {}) {
     const sinA = Math.sin(p.angle);
     for (let s = 0; s < p.len; s++) {
       const t = s / Math.max(1, p.len - 1);
-      // Taper ends naturally and curve slightly
-      const curve = Math.sin(t * Math.PI) * 1.15;
+      const curve = Math.sin(t * Math.PI) * 1.1;
       const fx = p.x0 + cosA * s - sinA * curve;
       const fz = p.z0 + sinA * s + cosA * curve;
-      const halfW = (t > 0.18 && t < 0.78) ? 1 : 0;
+      const halfW = p.thick && t > 0.10 && t < 0.88 ? 1 : 0;
+      const isEnd = s === 0 || s === p.len - 1;
 
       for (let w = -halfW; w <= halfW; w++) {
-        const px = wrap(Math.round(fx - sinA * w), W);
-        const pz = wrap(Math.round(fz + cosA * w), D);
+        const px = Math.max(4, Math.min(W - 5, Math.round(fx - sinA * w)));
+        const pz = Math.max(4, Math.min(D - 5, Math.round(fz + cosA * w)));
         const baseTop = topY[pz * W + px];
-        // Partially buried middle, weathered lifted tips
-        const archLift = (t > 0.12 && t < 0.88) ? 1 : 0;
-        const wy = Math.min(10, baseTop + archLift);
+        const archLift = (t > 0.12 && t < 0.88) ? (w === 0 && p.thick ? 2 : 1) : 1;
+        const wy = Math.min(9, baseTop + archLift);
         const grainIdx = (s + Math.abs(w) * 2 + dIdx) % DRIFTWOOD_PALETTE.length;
-        const col = w === 0 ? DRIFTWOOD_PALETTE[grainIdx] : DRIFTWOOD_PALETTE[(grainIdx + 4) % DRIFTWOOD_PALETTE.length];
+        const col = isEnd
+          ? DRIFTWOOD_ENDGRAIN[dIdx % DRIFTWOOD_ENDGRAIN.length]
+          : (w === 0 ? DRIFTWOOD_PALETTE[grainIdx] : DRIFTWOOD_PALETTE[(grainIdx + 4) % DRIFTWOOD_PALETTE.length]);
+        const mat = isEnd ? 'endgrain' : 'timber';
         for (let y = baseTop; y <= wy; y++) {
-          g.set(px, y, pz, col, 'bleached_driftwood');
+          g.set(px, y, pz, col, mat);
         }
         topY[pz * W + px] = wy;
       }
     }
-    // Small detached driftwood splinter beside main piece
-    const spX = wrap(Math.round(p.x0 + cosA * (p.len + 2)), W);
-    const spZ = wrap(Math.round(p.z0 + sinA * (p.len + 2)), D);
-    const spNextX = wrap(spX + 2, W);
-    const spNextZ = wrap(spZ + (dIdx % 2 === 0 ? 1 : -1), D);
-    if (Math.abs(spX - spNextX) <= 3 && Math.abs(spZ - spNextZ) <= 3) {
-      strand(
-        g,
-        [
-          [spX, topY[spZ * W + spX], spZ],
-          [spNextX, topY[spNextZ * W + spNextX], spNextZ],
-        ],
-        DRIFTWOOD_PALETTE[dIdx % DRIFTWOOD_PALETTE.length],
-        0,
-        'bleached_driftwood'
-      );
+
+    // Small companion driftwood splinter tucked safely inside the tile
+    const spX = Math.max(5, Math.min(W - 8, Math.round(p.x0 + cosA * (p.len + 2))));
+    const spZ = Math.max(5, Math.min(D - 8, Math.round(p.z0 + sinA * (p.len + 2))));
+    for (let k = 0; k < 3; k++) {
+      const px = Math.max(4, Math.min(W - 5, spX + k));
+      const pz = Math.max(4, Math.min(D - 5, spZ + (dIdx % 2 === 0 ? Math.floor(k * 0.5) : -Math.floor(k * 0.5))));
+      const baseTop = topY[pz * W + px];
+      const wy = Math.min(8, baseTop + 1);
+      const col = DRIFTWOOD_PALETTE[(dIdx + k) % DRIFTWOOD_PALETTE.length];
+      g.set(px, baseTop, pz, col, 'timber');
+      if (k === 1) g.set(px, wy, pz, col, 'timber');
     }
   }
 
-  // Solid-column safety pass (zero holes, zero hollow undersides)
+  // Solid-column safety pass (grounded at y = 0, zero holes, zero hollow undersides)
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       let ty = -1;
@@ -318,17 +339,19 @@ export function build(id = entryId, ctx = {}) {
         if (g.get(x, y, z) !== 0) {
           if (ty === -1) ty = y;
         } else if (ty !== -1) {
-          g.set(x, y, z, 0x625442, 'sand_base');
+          g.set(x, y, z, SUBSURFACE_PALETTE[0], 'sand');
         }
       }
     }
   }
 
-  normalizeSurfaceKitGrid(g, surfaceKit);
+  g.pruneFloatingVoxels();
+
   return finish(id, g, ctx, {
     entryId,
     spec,
     surfaceZoneSpec,
+    dryShell: true,
     fluidContainers: Object.freeze([]),
     fluidSources: Object.freeze([]),
   });

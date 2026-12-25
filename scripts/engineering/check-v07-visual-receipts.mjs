@@ -86,10 +86,16 @@ export const LOCKED_VISUAL_THRESHOLDS = Object.freeze({
   max_citadel_axis_ratio_max: 1.001,
 });
 
-const INVALID_GPU_PATTERN = /(dummy|headless|mock|swiftshader|llvmpipe|lavapipe|softpipe|software|none|unknown|unverified|webgl|threejs|chromium|playwright)/i;
-const INVALID_BACKEND_PATTERN = /(dummy|headless|webgl|threejs|mock|software|offline|fallback|preview|reconstructor)/i;
-const INVALID_DRIVER_PATTERN = /(dummy|headless|mock|webgl|software|none|unknown)/i;
-const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+export const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+export const ZERO_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000';
+export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+export const VALID_GRAPHICS_APIS = Object.freeze(['vulkan', 'd3d12', 'metal']);
+export const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+export const INVALID_GPU_PATTERN = /(dummy|headless|mock|\bnull\b|null[_-]?gpu|null[_-]?render|cpu[\s_-]*replay|swiftshader|llvmpipe|lavapipe|softpipe|mesa[\s_-]*software|software|microsoft[\s_-]*basic[\s_-]*render|\bwarp\b|offline|none|unknown|unverified|webgl|threejs|chromium|playwright)/i;
+export const INVALID_BACKEND_PATTERN = /(dummy|headless|mock|\bnull\b|cpu[\s_-]*replay|webgl|threejs|software|mesa[\s_-]*software|swiftshader|llvmpipe|offline|fallback|preview|reconstructor|unverified)/i;
+export const INVALID_DRIVER_PATTERN = /(dummy|headless|mock|\bnull\b|cpu[\s_-]*replay|swiftshader|llvmpipe|lavapipe|softpipe|mesa[\s_-]*software|software|webgl|none|unknown|unverified)/i;
+export const INVALID_DISPLAY_PATTERN = /(headless|dummy|\bnull\b|mock|none|unknown|chromium|playwright)/i;
 
 function readJsonSafe(filePath) {
   try {
@@ -100,13 +106,133 @@ function readJsonSafe(filePath) {
   }
 }
 
-function sha256File(filePath) {
-  const buf = fs.readFileSync(filePath);
+export function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+export function sha256File(filePath) {
+  const buf = fs.readFileSync(filePath);
+  return sha256Buffer(buf);
 }
 
 function sha256Text(text) {
   return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
+}
+
+export function isValidSha256Hex(value) {
+  const clean = String(value ?? '').trim().toLowerCase();
+  return SHA256_HEX_RE.test(clean) && clean !== EMPTY_SHA256 && clean !== ZERO_SHA256;
+}
+
+export function parsePngHeader(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 8) {
+    return { isPngMagic: false, hasIhdr: false, width: 0, height: 0, validDimensions: false };
+  }
+  const isPngMagic = buf.subarray(0, 8).equals(PNG_MAGIC);
+  if (!isPngMagic) {
+    return { isPngMagic: false, hasIhdr: false, width: 0, height: 0, validDimensions: false };
+  }
+  if (buf.length < 24) {
+    return { isPngMagic: true, hasIhdr: false, width: 0, height: 0, validDimensions: false };
+  }
+  const ihdrLen = buf.readUInt32BE(8);
+  const ihdrTag = buf.subarray(12, 16).toString('ascii');
+  if (ihdrLen !== 13 || ihdrTag !== 'IHDR') {
+    return { isPngMagic: true, hasIhdr: false, width: 0, height: 0, validDimensions: false };
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  return {
+    isPngMagic: true,
+    hasIhdr: true,
+    width,
+    height,
+    validDimensions: width > 0 && height > 0,
+  };
+}
+
+export function verifyPngArtifact(filePath, expectedSha256, opts = {}) {
+  const requireDimensions = Boolean(opts.requireDimensions);
+  if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    return {
+      ok: false,
+      exists: false,
+      path: filePath || null,
+      byte_length: 0,
+      width: 0,
+      height: 0,
+      sha256: null,
+      error_code: 'SCREENSHOT_FILE_MISSING',
+      detail: `PNG file does not exist on disk: ${filePath || '(empty path)'}`,
+    };
+  }
+  const buf = fs.readFileSync(filePath);
+  if (buf.length === 0) {
+    return {
+      ok: false,
+      exists: true,
+      path: filePath,
+      byte_length: 0,
+      width: 0,
+      height: 0,
+      sha256: EMPTY_SHA256,
+      error_code: 'SCREENSHOT_EMPTY_FILE',
+      detail: `PNG file is empty (0 bytes): ${filePath}`,
+    };
+  }
+  const hdr = parsePngHeader(buf);
+  if (!hdr.isPngMagic) {
+    return {
+      ok: false,
+      exists: true,
+      path: filePath,
+      byte_length: buf.length,
+      width: 0,
+      height: 0,
+      sha256: sha256Buffer(buf),
+      error_code: 'SCREENSHOT_INVALID_PNG_HEADER',
+      detail: `File does not start with a valid PNG signature: ${filePath}`,
+    };
+  }
+  if (requireDimensions && !hdr.validDimensions) {
+    return {
+      ok: false,
+      exists: true,
+      path: filePath,
+      byte_length: buf.length,
+      width: hdr.width,
+      height: hdr.height,
+      sha256: sha256Buffer(buf),
+      error_code: 'SCREENSHOT_EMPTY_PNG_DIMENSIONS',
+      detail: `PNG file has missing IHDR or empty dimensions (${hdr.width}x${hdr.height}): ${filePath}`,
+    };
+  }
+  const diskSha = sha256Buffer(buf).toLowerCase();
+  const expectedNorm = String(expectedSha256 ?? '').trim().toLowerCase();
+  if (expectedNorm && diskSha !== expectedNorm) {
+    return {
+      ok: false,
+      exists: true,
+      path: filePath,
+      byte_length: buf.length,
+      width: hdr.width,
+      height: hdr.height,
+      sha256: diskSha,
+      error_code: 'SCREENSHOT_SHA256_MISMATCH',
+      detail: `PNG SHA-256 mismatch (receipt=${expectedNorm}, disk=${diskSha})`,
+    };
+  }
+  return {
+    ok: true,
+    exists: true,
+    path: filePath,
+    byte_length: buf.length,
+    width: hdr.width,
+    height: hdr.height,
+    sha256: diskSha,
+    error_code: null,
+    detail: null,
+  };
 }
 
 function vec3Close(a, b, tol = 0.01) {
@@ -120,19 +246,30 @@ function vec3Close(a, b, tol = 0.01) {
   );
 }
 
-function isRealNativeGpuMetadata(meta) {
+export function inspectNativeGpuProvenance(meta, opts = {}) {
   if (!meta || typeof meta !== 'object') {
     return { valid: false, reasons: ['missing_metadata_object'] };
   }
+  const requireGraphicsApi = Boolean(opts.requireGraphicsApi);
+  const requireVerifiedFlag = Boolean(opts.requireVerifiedFlag);
+  const requireDisplayServer = opts.requireDisplayServer !== false;
+
   const reasons = [];
   const backend = String(meta.proof_backend ?? meta.backend ?? '').trim();
   const displayServer = String(meta.display_server ?? '').trim();
-  const renderingMethod = String(meta.rendering_method ?? '').trim().toLowerCase();
-  const renderingDriver = String(meta.rendering_driver ?? '').trim();
-  const gpuDevice = String(meta.gpu_device ?? '').trim();
+  const renderingMethod = String(meta.renderer ?? meta.rendering_method ?? '').trim().toLowerCase();
+  const renderingDriver = String(meta.driver ?? meta.rendering_driver ?? '').trim();
+  const gpuDevice = String(meta.device ?? meta.gpu_device ?? '').trim();
+  const graphicsApi = String(meta.graphics_api ?? '').trim().toLowerCase();
 
   if (meta.is_mock_test === true || meta.mock_simulated_forward_plus === true) {
     reasons.push('mock_test_hook_disallowed_for_native_proof');
+  }
+  if (meta.is_cpu_replay === true || meta.cpu_replay === true) {
+    reasons.push('cpu_replay_disallowed_for_native_proof');
+  }
+  if (meta.is_dummy === true || meta.is_headless === true || meta.is_software_renderer === true) {
+    reasons.push('non_gpu_flag_disallowed_for_native_proof');
   }
   if (backend !== 'godot_native_forward_plus') {
     reasons.push(`proof_backend_not_native_forward_plus:${backend || 'missing'}`);
@@ -143,8 +280,19 @@ function isRealNativeGpuMetadata(meta) {
   if (meta.native_godot_forward_plus !== true) {
     reasons.push('native_godot_forward_plus_flag_not_true');
   }
-  if (!displayServer || /headless|dummy|none|unknown/i.test(displayServer)) {
-    reasons.push(`invalid_display_server:${displayServer || 'missing'}`);
+  if (requireVerifiedFlag) {
+    if (meta.is_native_gpu_verified !== true) {
+      reasons.push('is_native_gpu_verified_flag_not_true');
+    }
+  } else if (meta.is_native_gpu_verified === false) {
+    reasons.push('is_native_gpu_verified_flag_is_false');
+  }
+  if (requireDisplayServer) {
+    if (!displayServer || INVALID_DISPLAY_PATTERN.test(displayServer)) {
+      reasons.push(`invalid_display_server:${displayServer || 'missing'}`);
+    }
+  } else if (displayServer && INVALID_DISPLAY_PATTERN.test(displayServer)) {
+    reasons.push(`invalid_display_server:${displayServer}`);
   }
   if (renderingMethod !== 'forward_plus') {
     reasons.push(`rendering_method_not_forward_plus:${renderingMethod || 'missing'}`);
@@ -155,7 +303,20 @@ function isRealNativeGpuMetadata(meta) {
   if (!gpuDevice || INVALID_GPU_PATTERN.test(gpuDevice)) {
     reasons.push(`invalid_gpu_device:${gpuDevice || 'missing'}`);
   }
+  if (requireGraphicsApi || graphicsApi.length > 0) {
+    if (!VALID_GRAPHICS_APIS.includes(graphicsApi) || INVALID_GPU_PATTERN.test(graphicsApi)) {
+      reasons.push(`invalid_graphics_api:${graphicsApi || 'missing'}`);
+    }
+  }
   return { valid: reasons.length === 0, reasons };
+}
+
+export function isRealNativeGpuMetadata(meta) {
+  return inspectNativeGpuProvenance(meta, {
+    requireGraphicsApi: false,
+    requireVerifiedFlag: false,
+    requireDisplayServer: true,
+  });
 }
 
 function inspectRepoContracts(repoRoot) {
@@ -401,11 +562,16 @@ function inspectSingleReceipt(receiptPath, receiptObj, state) {
             ...shot,
             proof_backend: shot.proof_backend ?? src.proof_backend,
             native_godot_forward_plus: shot.native_godot_forward_plus ?? src.native_godot_forward_plus,
-            gpu_device: shot.gpu_device ?? src.gpu_device,
-            rendering_method: shot.rendering_method ?? src.rendering_method,
-            rendering_driver: shot.rendering_driver ?? src.rendering_driver,
+            device: shot.device ?? shot.gpu_device ?? src.device ?? src.gpu_device,
+            gpu_device: shot.gpu_device ?? shot.device ?? src.gpu_device ?? src.device,
+            renderer: shot.renderer ?? shot.rendering_method ?? src.renderer ?? src.rendering_method,
+            rendering_method: shot.rendering_method ?? shot.renderer ?? src.rendering_method ?? src.renderer,
+            driver: shot.driver ?? shot.rendering_driver ?? src.driver ?? src.rendering_driver,
+            rendering_driver: shot.rendering_driver ?? shot.driver ?? src.rendering_driver ?? src.driver,
+            graphics_api: shot.graphics_api ?? src.graphics_api,
             display_server: shot.display_server ?? src.display_server,
             is_mock_test: shot.is_mock_test === true || src.is_mock_test === true,
+            is_cpu_replay: shot.is_cpu_replay === true || src.is_cpu_replay === true,
           });
           if (!shotGpuCheck.valid) {
             allShotsValid = false;
@@ -434,19 +600,19 @@ function inspectSingleReceipt(receiptPath, receiptObj, state) {
             });
           }
 
-          const imgSha = String(shot.image_sha256 || '');
+          const imgSha = String(shot.image_sha256 || shot.screenshot_sha256 || '');
           const bindHash = String(shot.same_frame_binding_hash || '');
-          if (!SHA256_HEX_RE.test(imgSha) || !SHA256_HEX_RE.test(bindHash)) {
+          if (!isValidSha256Hex(imgSha) || !isValidSha256Hex(bindHash)) {
             allShotsValid = false;
             state.geometryFailures.push({
               id: `shot_invalid_hashes:${cid}`,
               category: 'native_capture_integrity',
               receipt: relLabel,
-              detail: `Shot ${cid} has invalid image_sha256 or same_frame_binding_hash`,
+              detail: `Shot ${cid} has invalid, empty, or zero image_sha256 or same_frame_binding_hash`,
             });
           }
 
-          // If local image file path is provided, verify exact SHA-256 on disk
+          // If local image file path is provided, verify PNG magic header and exact SHA-256 on disk
           const candidatePaths = [];
           if (shot.image_path && typeof shot.image_path === 'string') {
             candidatePaths.push(shot.image_path);
@@ -456,14 +622,18 @@ function inspectSingleReceipt(receiptPath, receiptObj, state) {
           }
           const existingImg = candidatePaths.find((p) => fs.existsSync(p));
           if (existingImg) {
-            const diskSha = sha256File(existingImg);
-            if (diskSha.toLowerCase() !== imgSha.toLowerCase()) {
+            const pngCheck = verifyPngArtifact(existingImg, imgSha, { requireDimensions: false });
+            if (!pngCheck.ok) {
               allShotsValid = false;
+              const failPrefix =
+                pngCheck.error_code === 'SCREENSHOT_SHA256_MISMATCH'
+                  ? 'shot_png_sha256_mismatch'
+                  : 'shot_png_invalid';
               state.geometryFailures.push({
-                id: `shot_png_sha256_mismatch:${cid}`,
+                id: `${failPrefix}:${cid}`,
                 category: 'native_capture_integrity',
                 receipt: relLabel,
-                detail: `Shot ${cid} PNG SHA-256 mismatch (receipt=${imgSha}, disk=${diskSha})`,
+                detail: `Shot ${cid} ${pngCheck.detail}`,
               });
             }
           } else if (shot.image_path || shot.image_filename) {
@@ -1186,6 +1356,62 @@ export function runSelfCheck() {
       skipRepoContracts: true,
     });
     check(rBadGeom.ok === false && rBadGeom.geometry_failures.length >= 3, 'rejects_geometry_threshold_regressions');
+
+    // Case 9: Strengthened provenance rejects CPU Replay, Null, Mesa software, and llvmpipe
+    for (const [label, spoofPayload] of [
+      [
+        'cpu_replay',
+        {
+          ok: true,
+          native_visual_verified: true,
+          native_godot_forward_plus: true,
+          proof_backend: 'godot_native_forward_plus',
+          display_server: 'Windows',
+          rendering_method: 'forward_plus',
+          rendering_driver: 'vulkan',
+          gpu_device: 'CPU Replay Engine',
+          is_cpu_replay: true,
+        },
+      ],
+      [
+        'null_gpu',
+        {
+          ok: true,
+          native_visual_verified: true,
+          native_godot_forward_plus: true,
+          proof_backend: 'godot_native_forward_plus',
+          display_server: 'Windows',
+          rendering_method: 'forward_plus',
+          rendering_driver: 'null',
+          gpu_device: 'Null GPU Adapter',
+        },
+      ],
+      [
+        'mesa_software',
+        {
+          ok: true,
+          native_visual_verified: true,
+          native_godot_forward_plus: true,
+          proof_backend: 'godot_native_forward_plus',
+          display_server: 'X11',
+          rendering_method: 'forward_plus',
+          rendering_driver: 'vulkan',
+          gpu_device: 'Mesa software rasterizer (llvmpipe)',
+        },
+      ],
+    ]) {
+      const spoofPath = path.join(tmpDir, `spoof_${label}.json`);
+      fs.writeFileSync(spoofPath, JSON.stringify(spoofPayload));
+      const resSpoof = evaluateV07VisualReceipts({
+        receiptPaths: [spoofPath],
+        skipDefaultReceiptDirs: true,
+        skipRepoContracts: true,
+      });
+      check(
+        resSpoof.ok === false && resSpoof.status === 'failed_closed' && resSpoof.spoofed_claims.length >= 1,
+        `rejects_spoofed_${label}_visual_claim`
+      );
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

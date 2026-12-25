@@ -97,19 +97,15 @@ function generateSunhatVoxels(raw) {
       const x = Math.round(HEAD_CX + dx);
       const z = Math.round(HEAD_CZ + dz);
       const radial = Math.max(0, Math.min(1, (rOuter - 0.48) / 0.52));
-      const wave = Math.sin(Math.atan2(dz, dx) * 6) * 0.45 * radial;
-      const by = Math.round(176 - radial * 2.1 + wave);
+      const wave = Math.sin(Math.atan2(dz, dx) * 6) * 0.35 * radial;
+      const by = Math.max(174, Math.round(176 - radial * 1.8 + wave));
       const ringDark = Math.round(Math.hypot(dx, dz)) % 3 === 0;
       const weaveCheck = ((Math.abs(x) + Math.abs(z)) & 1) === 0;
       const tone = (ringDark ? -14 : 6) + (weaveCheck ? 4 : -6) + Math.round((weaveNoise(x, by, z) - 0.5) * 12);
       const col = shadeHex(raw.straw, tone);
 
       put(x, by, z, col, 'thatch');
-      if (rOuter > 0.91 || eInner < 1.12) {
-        put(x, by + 1, z, shadeHex(raw.straw, tone + 8), 'thatch');
-      } else {
-        put(x, by + 1, z, shadeHex(raw.straw, tone + 3), 'thatch');
-      }
+      put(x, by + 1, z, shadeHex(raw.straw, tone + (rOuter > 0.91 || eInner < 1.12 ? 8 : 3)), 'thatch');
       // Subtle stitched dark-gold edge trim
       if (rOuter > 0.955) {
         put(x, by, z, shadeHex(raw.straw, -32), 'thatch');
@@ -224,6 +220,7 @@ function voxelsToGrid(voxels, lodLevel) {
     const matIdx = MATS.indexOf(v.material) + 1;
     grid.set(gx, gy, gz, v.color, matIdx > 0 ? matIdx : 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

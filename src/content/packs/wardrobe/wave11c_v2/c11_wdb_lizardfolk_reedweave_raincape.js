@@ -120,88 +120,84 @@ function buildReedCapeVoxels(dyeOpt) {
     store.set(`${ix},${iy},${iz}`, entry);
   };
 
-  // 1) Rigid marsh-bird feather collar ruff wrapping neck & upper shoulders (y = 145..154)
-  for (let y = 145; y <= 154; y += 1) {
-    const t = (y - 145) / 9;
-    const rxOut = 16.5 - t * 5.5;
-    const rzOut = 11.5 - t * 2.5;
-    const rxIn = Math.max(8.5, rxOut - 3.0);
-    const rzIn = Math.max(6.2, rzOut - 2.6);
-    for (let deg = 0; deg < 360; deg += 4) {
+  // 1) Rear-only marsh-bird feather collar ruff (y = 142..146, sloped down & rearward to clear head/long_ears)
+  for (let y = 142; y <= 146; y += 1) {
+    const t = (y - 142) / 4;
+    const rxOut = 13.5 - t * 2.5;
+    const rzOut = 11.5 - t * 1.0;
+    const rxIn = Math.max(7.5, rxOut - 2.6);
+    const rzIn = Math.max(6.0, rzOut - 2.2);
+    for (let deg = 208; deg <= 332; deg += 4) {
       const ang = (deg * Math.PI) / 180;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      if (sa > 0.78 && y > 149 && Math.abs(ca) < 0.25) continue;
-      const barbLift = (y >= 151) ? Math.sin(ang * 14) * 1.1 : 0;
-      for (let step = 0; step <= 3; step += 1) {
-        const u = step / 3;
+      if (sa > -0.35) continue;
+      const barbLift = (y >= 145) ? Math.sin(ang * 14) * 0.8 : 0;
+      for (let step = 0; step <= 2; step += 1) {
+        const u = step / 2;
         const px = ca * (rxIn + (rxOut - rxIn) * u);
-        const pz = -1.5 + sa * (rzIn + (rzOut - rzIn) * u);
+        const pz = -4.5 + sa * (rzIn + (rzOut - rzIn) * u);
         const py = y + (barbLift > 0.5 ? 1 : 0);
-        // Clear upper chest / shoulder top
-        if (py <= 149 && Math.abs(px) <= 18 && pz >= -10 && pz <= 7) continue;
-        if (py <= 145 && Math.abs(px) <= 20 && pz >= -7 && pz <= 4) continue;
+        if (pz > -11) continue;
         const shade = quantBlockHash(px, py, pz, 2) % 4;
-        const isTip = (step === 3 && y >= 150) || (deg % 24 < 6 && step >= 2);
+        const isTip = (step === 2 && y >= 144) || (deg % 24 < 6 && step >= 1);
         const col = isTip ? featherTones[4] : featherTones[shade];
         putVox(px, py, pz, col, 'feather', false);
       }
     }
   }
 
-  // 2) Rigid shoulder cowl / yoke bridging from neck collar down to z = -14 (y = 135..147)
-  for (let y = 135; y <= 147; y += 1) {
-    const f = (147 - y) / 12;
-    const halfW = 19.0 + f * 2.5;
-    const zBack = -12.0 - f * 3.5;
+  // 2) Rear shoulder cowl / yoke bridging from neck collar down to z = -16 (y = 135..144)
+  for (let y = 135; y <= 144; y += 1) {
+    const f = (144 - y) / 9;
+    const halfW = 14.0 + f * 3.0;
+    const zBack = -14.5 - f * 2.5;
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       const nx = x / halfW;
       if (Math.abs(nx) > 1.0) continue;
-      const zCurve = Math.round(zBack + nx * nx * 3.0);
-      for (let z = Math.min(zCurve, -15); z <= Math.min(-12, zCurve + 2); z += 1) {
-        if (z >= -11 && Math.abs(x) <= 19) continue;
-        const isRib = Math.abs(x) <= 1 || Math.abs(x) % 9 === 0;
-        const mat = isRib ? 'timber' : (y >= 143 ? 'feather' : 'thatch');
+      const zCurve = Math.round(zBack + nx * nx * 2.2);
+      for (let z = Math.min(zCurve, -16); z <= Math.min(-14, zCurve + 2); z += 1) {
+        const isRib = Math.abs(x) <= 1 || Math.abs(x) % 8 === 0;
+        const mat = isRib ? 'timber' : (y >= 141 ? 'feather' : 'thatch');
         const col = isRib
           ? barkTones[quantBlockHash(x, y, z, 2) % 3]
-          : (y >= 143 ? featherTones[quantBlockHash(x, y, z, 3) % 4] : reedTones[quantBlockHash(x, y, z, 3) % 5]);
-        putVox(x, y, z, col, mat, z <= -14 && y <= 136);
+          : (y >= 141 ? featherTones[quantBlockHash(x, y, z, 3) % 4] : reedTones[quantBlockHash(x, y, z, 3) % 5]);
+        putVox(x, y, z, col, mat, z <= -15 && y <= 136);
       }
     }
   }
-  // Over-shoulder straps strictly above shoulders/arms (y = 145..147) connecting front clasp to rear yoke
-  for (const sx of [-13, -12, -11, 10, 11, 12]) {
+  // Slender over-shoulder straps pulled inward (|x| = 9..10, y = 144..145) clear of upperArm/head
+  for (const sx of [-10, -9, 9, 10]) {
     for (let z = -15; z <= 9; z += 1) {
-      const yStrap = z < -9 ? 145 : (z > 4 ? 145 : 147);
+      const yStrap = z < -11 ? 143 : (z > 6 ? 143 : 144);
       putVox(sx, yStrap, z, barkTones[quantBlockHash(sx, yStrap, z, 2) % 3], 'timber', false);
-      putVox(sx, yStrap + 1, z, barkTones[quantBlockHash(sx, yStrap + 1, z, 2) % 3], 'timber', false);
     }
   }
-  // Front chest bark toggle clasp strictly forward of chest (z = 10..12, y = 136..145)
-  for (let x = -13; x <= 12; x += 1) {
-    for (let y = 136; y <= 141; y += 1) {
-      const zf = Math.abs(x) <= 5 ? 11 : 10;
-      const isToggle = y >= 137 && y <= 140 && Math.abs(x) <= 3;
+  // Slim front sternum bark toggle clasp flush at z = 9..10, y = 137..139
+  for (let x = -10; x <= 10; x += 1) {
+    for (let y = 137; y <= 139; y += 1) {
+      const zf = Math.abs(x) <= 3 ? 10 : 9;
+      const isToggle = y >= 137 && y <= 139 && Math.abs(x) <= 2;
       const col = isToggle ? barkTones[3] : barkTones[quantBlockHash(x, y, zf, 2) % 3];
       putVox(x, y, zf, col, isToggle ? 'timber' : 'thatch', false);
     }
-    if (Math.abs(x) >= 10) {
-      for (let y = 140; y <= 146; y += 1) {
-        putVox(x, y, 10, barkTones[quantBlockHash(x, y, 10, 2) % 3], 'timber', false);
+    if (Math.abs(x) >= 9) {
+      for (let y = 139; y <= 143; y += 1) {
+        putVox(x, y, 9, barkTones[quantBlockHash(x, y, 9, 2) % 3], 'timber', false);
       }
     }
   }
 
-  // 3) Rear shingled reedweave flowing drape (cloth: true, strictly z <= -14, y = 44..136)
+  // 3) Rear shingled reedweave flowing drape (cloth: true, strictly z <= -16, y = 44..136)
   const tierCount = 6;
   for (let y = 44; y <= 136; y += 1) {
     const down = (136 - y) / 92;
     const tierFloat = (136 - y) / (92 / tierCount);
     const tierIdx = Math.min(tierCount - 1, Math.floor(tierFloat));
     const tierPhase = tierFloat - tierIdx;
-    const halfSpan = 20.0 + down * 7.5 + tierPhase * 1.4;
+    const halfSpan = 17.5 + down * 7.5 + tierPhase * 1.4;
     // Extra rearward flare clears thigh.L and forearm.R in step pose
-    const baseZ = -16.0 - down * 6.5 - tierPhase * 2.2;
+    const baseZ = -17.0 - down * 7.5 - tierPhase * 2.2;
 
     for (let x = -Math.ceil(halfSpan); x <= Math.ceil(halfSpan); x += 1) {
       const nx = x / Math.max(1, halfSpan);
@@ -210,7 +206,7 @@ function buildReedCapeVoxels(dyeOpt) {
       if (y < 70 && Math.abs(x) <= Math.round(2.5 + (70 - y) * 0.14)) continue;
 
       const curveZ = Math.round(baseZ + nx * nx * 2.2);
-      const zBackEdge = Math.min(-15, curveZ);
+      const zBackEdge = Math.min(-16, curveZ);
       const thickness = tierPhase > 0.78 ? 3 : 2;
       for (let dz = 0; dz < thickness; dz += 1) {
         const pz = zBackEdge - dz;

@@ -208,6 +208,7 @@ function voxelsToGrid(voxels, matKeys, lodLevel) {
       idMap.get(v.material) || 1,
     );
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

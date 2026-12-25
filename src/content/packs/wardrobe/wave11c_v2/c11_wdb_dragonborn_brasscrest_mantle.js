@@ -241,6 +241,7 @@ function makeVoxelGrid(voxels, coarse) {
       m >= 0 ? m + 1 : 1,
     );
   }
+  g.pruneFloatingVoxels();
   return g;
 }
 

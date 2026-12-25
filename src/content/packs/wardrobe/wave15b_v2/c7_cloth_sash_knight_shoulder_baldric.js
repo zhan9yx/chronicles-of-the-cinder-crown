@@ -221,6 +221,7 @@ export function build(options = {}) {
   for (const v of voxels) {
     g.set(v.x - x0 + 1, v.y - y0 + 1, v.z - z0 + 1, v.color, mMap[v.material] || 1);
   }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
 
   const handle = buildCraftAssetHandle(BALDRIC_ID, g, {
     lodLevel,

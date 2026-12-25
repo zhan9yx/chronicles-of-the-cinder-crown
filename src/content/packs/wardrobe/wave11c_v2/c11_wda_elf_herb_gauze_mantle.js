@@ -90,22 +90,24 @@ function leafMantleVoxels(stops) {
     store.set(key, entry);
   };
 
-  // Rigid high elven shoulder yoke & collar framing neck cleanly at y >= 149
-  for (let y = 149; y <= 152; y += 1) {
-    const collarMaxZ = y >= 151 ? -8 : 11;
-    const rx = 13.8 - (y - 149) * 1.1;
-    const rz = y >= 150 ? 11.4 : 13.0;
-    for (let x = -14; x <= 13; x += 1) {
+  // Curved gently sloping elven shoulder yoke & collar framing neck organically
+  for (let z = -14; z <= 11; z += 1) {
+    const zt = (z + 14) / 25;
+    const yBase = Math.round(150 - Math.pow(zt, 1.35) * 4.5);
+    const outerX = Math.round(14.0 - zt * 3.8);
+    const innerX = z <= -8 ? 0 : (z >= 6 ? 4 : 7.5);
+    for (let x = -outerX; x <= outerX; x += 1) {
       const distX = Math.abs(x + 0.5);
-      for (let z = -14; z <= collarMaxZ; z += 1) {
-        if (z > -8 && z < 4 && distX < 7.5) continue;
-        if (y === 149 && z > -12 && z < 11) continue;
-        if (y === 152 && (distX > 10.2 || z > -9)) continue;
-        if (z > -4 && ((distX / rx) ** 2 + ((z + 1) / rz) ** 2) > 1.0) continue;
-        const block = (Math.floor((x + 20) / 3) + Math.floor(y / 2) + Math.floor((z + 20) / 2)) % 4;
-        const isEdge = distX >= 10.5 || y === 152;
-        const col = isEdge ? stops.vein[block % stops.vein.length] : stops.gauze[block % stops.gauze.length];
-        put(x, y, z, col, isEdge ? 'fabric' : 'silk', 'BACK', false);
+      if (z > -8 && z < 6 && distX < innerX) continue;
+      if (z > -4 && ((distX / outerX) ** 2 + ((z + 1) / 13.0) ** 2) > 1.0) continue;
+      const block = (Math.floor((x + 20) / 3) + Math.floor(yBase / 2) + Math.floor((z + 20) / 2)) % 4;
+      const isEdge = distX >= outerX - 1.5 || z === 11;
+      const col = isEdge ? stops.vein[block % stops.vein.length] : stops.gauze[block % stops.gauze.length];
+      put(x, yBase, z, col, isEdge ? 'fabric' : 'silk', z < -2 ? 'BACK' : 'CHEST', false);
+      put(x, yBase - 1, z, stops.gauze[Math.min(stops.gauze.length - 1, (block % 3) + 1)], 'silk', z < -2 ? 'BACK' : 'CHEST', false);
+      if (z <= -9 && distX <= 10.2) {
+        put(x, yBase + 1, z, stops.vein[block % stops.vein.length], 'fabric', 'BACK', false);
+        put(x, yBase + 2, z, stops.vein[block % stops.vein.length], 'fabric', 'BACK', false);
       }
     }
   }
@@ -164,7 +166,7 @@ function leafMantleVoxels(stops) {
       const pleat = Math.sin(dx * 0.52 + t * 0.6) * (0.7 + t * 0.9);
       const zCenter = Math.round(zBase + pleat);
       const zSafe = Math.min(-14, zCenter);
-      const thick = t < 0.2 ? 2 : 1;
+      const thick = 2;
       for (let dz = 0; dz < thick; dz += 1) {
         const z = zSafe - dz;
         const isMidrib = adx <= 1.2 && y >= 50;
@@ -210,6 +212,7 @@ function fillGridFromVoxels(voxels, matList, lodLevel) {
     const gz = Math.floor((v.z - minZ) / scale) + 1;
     grid.set(gx, gy, gz, v.color, matIdx.get(v.material) || 1);
   }
+  grid.pruneFloatingVoxels?.({ policy: 'largest_component' });
   return grid;
 }
 

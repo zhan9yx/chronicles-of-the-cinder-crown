@@ -128,101 +128,88 @@ function generateAshCloakWearable(opts) {
   const sh = pal.shades;
   const acc = createVoxelAccumulator();
 
-  // 1) Rigid shoulder yoke & neck collar (y=142..152, clear of neck/chest/head/arms)
-  for (let y = 143; y <= 151; y += 1) {
-    for (let x = -17; x <= 16; x += 1) {
+  // 1) Narrow rigid shoulder yoke & rear neck collar (y=143..148, clear of neck/head/arms)
+  for (let y = 143; y <= 148; y += 1) {
+    for (let x = -14; x <= 13; x += 1) {
       const absX = Math.abs(x + 0.5);
-      // Skip inner neck hole
-      if (absX < 7 && y >= 145) {
-        // Rear arc behind neck stays filled
-        for (let z = -16; z <= -12; z += 1) {
-          const isTrim = y >= 150;
+      // Skip inner neck hole, keep rear arc behind neck
+      if (absX < 7 && y >= 144) {
+        for (let z = -17; z <= -13; z += 1) {
+          const isTrim = y >= 147;
           const col = isTrim ? sh.hempMain : sh.ashMid;
           acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', false);
         }
         continue;
       }
-      // Shoulders drape above chest top (y>=150) and wrap gently back
-      if (y >= 148 && absX <= 16.5) {
-        for (let z = -16; z <= 4; z += 1) {
-          const inChest = z >= -11 && z <= 10 && y <= 149;
-          const inNeck = absX <= 6.5 && z >= -7 && z <= 2;
+      // Shoulders stay compact and rearward
+      if (y >= 146 && absX <= 13.5) {
+        for (let z = -17; z <= 0; z += 1) {
+          const inChest = z >= -12 && z <= 10 && y <= 146;
+          const inNeck = absX <= 7.0 && z >= -10 && z <= 2;
           if (inChest || inNeck) continue;
           const blk = (Math.floor((x + 20) / 3) + Math.floor(z / 3)) % 2;
-          const col = y === 151 ? sh.hempLight : (blk ? sh.ashLight : sh.ashMid);
+          const col = y === 148 ? sh.hempLight : (blk ? sh.ashLight : sh.ashMid);
           acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', false);
         }
       }
     }
   }
 
-  // Front collar wrap & carved wood throat toggle bridge (y=138..146, z=11..13)
-  for (let y = 140; y <= 146; y += 1) {
-    for (let x = -11; x <= 10; x += 1) {
+  // Flush front collar wrap & carved wood throat toggle bridge (y=140..144, z=10)
+  for (let y = 140; y <= 144; y += 1) {
+    for (let x = -10; x <= 9; x += 1) {
       const dist = Math.abs(x + 0.5);
-      // Two front lapels descending from the shoulder yoke
-      if (y >= 144 && dist >= 6 && dist <= 11) {
-        for (let z = 3; z <= 11; z += 1) {
-          if (z <= 10 && y <= 149) continue;
-          acc.put(x, y, z, y === 146 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'CHEST', false);
-        }
-      }
-      // Front throat bridge band at z=11..12
-      if (y >= 141 && y <= 144 && dist <= 9.5) {
+      if (y >= 141 && y <= 143 && dist <= 9.5) {
         const isLapel = dist >= 5.5;
-        const isCord = y === 142 || y === 143;
-        const isToggle = dist <= 2.2 && y >= 141 && y <= 144;
-        const isEyelet = (Math.abs(dist - 4.0) < 0.8) && (y === 142 || y === 143);
+        const isCord = y === 142;
+        const isToggle = dist <= 2.0 && y >= 141 && y <= 143;
+        const isEyelet = (Math.abs(dist - 4.0) < 0.8) && y === 142;
         if (isLapel) {
-          acc.put(x, y, 11, y === 144 ? sh.hempLight : sh.ashShade, 'fabric', 'chest', 'CHEST', false);
+          acc.put(x, y, 10, y === 143 ? sh.hempLight : sh.ashShade, 'fabric', 'chest', 'CHEST', false);
         } else if (isToggle) {
-          const wcol = y === 144 ? sh.woodLit : (y === 141 ? sh.woodDark : sh.woodMain);
-          acc.put(x, y, 12, wcol, 'timber', 'chest', 'CHEST', false);
-          acc.put(x, y, 11, sh.woodDark, 'timber', 'chest', 'CHEST', false);
+          const wcol = y === 143 ? sh.woodLit : (y === 141 ? sh.woodDark : sh.woodMain);
+          acc.put(x, y, 10, wcol, 'timber', 'chest', 'CHEST', false);
         } else if (isEyelet) {
-          acc.put(x, y, 12, y === 143 ? sh.ironBright : sh.ironMain, 'iron', 'chest', 'CHEST', false);
-          acc.put(x, y, 11, sh.ironMain, 'iron', 'chest', 'CHEST', false);
+          acc.put(x, y, 10, sh.ironBright, 'iron', 'chest', 'CHEST', false);
         } else if (isCord) {
-          acc.put(x, y, 11, sh.hempDark, 'fabric', 'chest', 'CHEST', false);
+          acc.put(x, y, 10, sh.hempDark, 'fabric', 'chest', 'CHEST', false);
         }
       }
     }
   }
 
   // Connect front lapels smoothly up over the top of the chest to the rear yoke
-  for (let x = -11; x <= 10; x += 1) {
+  for (let x = -10; x <= 9; x += 1) {
     const dist = Math.abs(x + 0.5);
-    if (dist < 6 || dist > 11) continue;
-    for (let z = 3; z <= 11; z += 1) {
-      acc.put(x, 150, z, z > 8 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'CHEST', false);
-      if (z >= 10) {
-        for (let y = 144; y <= 149; y += 1) {
-          acc.put(x, y, 11, dist > 9 ? sh.ashShade : sh.ashLight, 'fabric', 'chest', 'CHEST', false);
-        }
-      }
+    if (dist < 7 || dist > 10) continue;
+    for (let z = 0; z <= 10; z += 1) {
+      acc.put(x, 147, z, z > 7 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'CHEST', false);
+    }
+    for (let y = 143; y <= 146; y += 1) {
+      acc.put(x, y, 10, dist > 8.5 ? sh.ashShade : sh.ashLight, 'fabric', 'chest', 'CHEST', false);
     }
   }
 
-  // 2) Folded resting pilgrim cowl hood bunched behind neck (y=147..158, z=-15..-19)
-  for (let y = 147; y <= 157; y += 1) {
-    const f = (y - 147) / 10;
-    const halfW = Math.round(13 - f * 2.5);
-    const bulkZ = -16 - Math.round(Math.sin(f * Math.PI) * 3.0);
+  // 2) Lowered folded pilgrim cowl hood resting behind neck (y=144..151, z=-16..-21)
+  for (let y = 144; y <= 151; y += 1) {
+    const f = (y - 144) / 7;
+    const halfW = Math.round(12 - f * 2.5);
+    const bulkZ = -17 - Math.round(Math.sin(f * Math.PI) * 3.0);
     for (let x = -halfW; x <= halfW - 1; x += 1) {
-      for (let z = bulkZ; z <= -14; z += 1) {
-        const foldBand = Math.floor((y - 147) / 2) % 2;
-        const edge = Math.abs(x + 0.5) > halfW - 1.5 || y === 157;
+      for (let z = bulkZ; z <= -15; z += 1) {
+        const foldBand = Math.floor((y - 144) / 2) % 2;
+        const edge = Math.abs(x + 0.5) > halfW - 1.5 || y === 151;
         const col = edge ? sh.hempLight : (foldBand ? sh.ashShade : sh.ashLight);
         acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', true);
       }
     }
   }
 
-  // 3) Box-pleated rear flowing curtain (y=58..146, cloth: true, z <= -14)
+  // 3) Box-pleated rear flowing curtain (y=58..146, cloth: true, z <= -15)
   for (let y = 58; y <= 146; y += 1) {
     const t = (146 - y) / 88;
     const halfW = 16.5 + t * 7.0;
-    const baseZ = -15.0 - t * 7.0;
+    const baseZ = -16.0 - t * 7.5;
     for (let x = -24; x <= 23; x += 1) {
       const fx = x + 0.5;
       if (Math.abs(fx) > halfW) continue;
@@ -230,7 +217,7 @@ function generateAshCloakWearable(opts) {
       const pleatPhase = Math.floor((x + 25) / 3) % 2;
       const pleatOff = pleatPhase === 0 ? 0 : -1;
       const archCurve = Math.round(((fx / halfW) ** 2) * 1.6);
-      const zOut = Math.min(-14, Math.round(baseZ + archCurve) + pleatOff);
+      const zOut = Math.min(-15, Math.round(baseZ + archCurve) + pleatOff);
       const isBorder = Math.abs(fx) >= halfW - 1.8;
       const isHem = y <= 60;
       const isStripeA = y >= 64 && y <= 66;
@@ -240,7 +227,7 @@ function generateAshCloakWearable(opts) {
 
       for (let d = 0; d < 2; d += 1) {
         const pz = zOut - d;
-        if (pz > -14) continue;
+        if (pz > -15) continue;
         let col;
         if (isHem) col = d === 0 ? sh.hempMain : sh.hempDark;
         else if (isStripeA) col = d === 0 ? sh.sootMain : sh.sootDeep;
@@ -255,10 +242,10 @@ function generateAshCloakWearable(opts) {
   }
 
   // Connect upper rear drape cleanly into rigid yoke
-  for (let y = 144; y <= 148; y += 1) {
-    for (let x = -16; x <= 15; x += 1) {
-      acc.put(x, y, -14, y === 148 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'BACK', true);
-      acc.put(x, y, -15, sh.ashShade, 'fabric', 'chest', 'BACK', true);
+  for (let y = 143; y <= 146; y += 1) {
+    for (let x = -14; x <= 13; x += 1) {
+      acc.put(x, y, -15, y === 146 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'BACK', true);
+      acc.put(x, y, -16, sh.ashShade, 'fabric', 'chest', 'BACK', true);
     }
   }
 
