@@ -1,83 +1,68 @@
 /**
  * @file src/content/packs/races_classes/standalone/race_morningstar_human.js
- * Standalone Tier C (0.010m) Rev C3 playable race module for
+ * Standalone Tier C (0.010 m) Rev C3 Modular V2 playable race module for
  * Morningstar Crown Human (`c2_rc_race_morningstar_human`, ref `c7_face_human`).
  *
- * Self-contained pure-JS micro-voxel sculptor with zero external engine imports,
- * zero top-level build calls, and zero edits to legacy pack files.
+ * Pure-JS micro-voxel sculptor with zero `three` imports, zero top-level build
+ * calls, 100% canonical declared semantic materials (zero `matte_voxel`),
+ * wardrobe-safe anatomical proportions, and symmetric LOD0/LOD1 Option B eyes.
  */
 
 import {
-  VoxelCraftGrid,
-  buildCraftAssetHandle,
   lerpColorHex,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+import {
+  VOXEL_SIZE_METERS as _MOD_VOXEL_SIZE_METERS,
+  assembleModularRace,
+  createModularRaceContracts,
+  createStyleVariants,
+} from '../modular_parts/_modular_race_runtime.js';
 
 export const ASSET_ID = 'c2_rc_race_morningstar_human';
 export const PACK_ID = 'pack_c2_races_classes_builds';
-const _LEGACY_VOXEL_SIZE_METERS = 0.010;
+export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
 
-// Reserve slots so eye_cornea = 30, eyelid_skin = 31, skin_living = 32 (1-indexed IDs).
-const MATERIAL_KEYS = Object.freeze([
-  'voxel_character_attire_shared', // 1
-  'voxel_character_trim_shared',   // 2
-  'voxel_character_leather',       // 3
-  'voxel_character_hair',          // 4
-  'voxel_character_metal',         // 5
-  'matte_voxel',                   // 6
-  'mat_slot_07', 'mat_slot_08', 'mat_slot_09', 'mat_slot_10',
-  'mat_slot_11', 'mat_slot_12', 'mat_slot_13', 'mat_slot_14',
-  'mat_slot_15', 'mat_slot_16', 'mat_slot_17', 'mat_slot_18',
-  'mat_slot_19', 'mat_slot_20', 'mat_slot_21', 'mat_slot_22',
-  'mat_slot_23', 'mat_slot_24', 'mat_slot_25', 'mat_slot_26',
-  'mat_slot_27', 'mat_slot_28', 'mat_slot_29',
-  'eye_cornea',  // 30
-  'eyelid_skin', // 31
-  'skin_living', // 32
+// Canonical 32-slot declared semantic material table (eye_cornea=30, eyelid_skin=31, skin_living=32).
+const CANONICAL_MATERIAL_KEYS = Object.freeze([
+  'fabric',       // 1
+  'silk',         // 2
+  'leather',      // 3
+  'fur',          // 4
+  'forged_metal', // 5
+  'stone',        // 6
+  'fur',          // 7
+  'brass',        // 8
+  'scale',        // 9
+  'timber',       // 10
+  'glaze',        // 11
+  'fabric',       // 12
+  'stone', 'stone', 'stone', 'stone',
+  'stone', 'stone', 'stone', 'stone',
+  'stone', 'stone', 'stone', 'stone',
+  'stone', 'stone', 'stone', 'stone',
+  'stone',
+  'eye_cornea',   // 30
+  'eyelid_skin',  // 31
+  'skin_living',  // 32
 ]);
 
-const PALETTE = Object.freeze({
-  skin: 0xdfb18b,
-  skinShadow: 0xc99670,
-  skinHighlight: 0xebc5a3,
-  skinLip: 0xd09278,
-  skinLipCorner: 0xbb7d65,
-  eyelid: 0xd19874,
-  lash: 0x261d18,
-  hair: 0x4a3322,
-  hairShadow: 0x352316,
-  hairHighlight: 0x61442f,
-  brow: 0x3c2719,
-  sclera: 0xe4ded3,
-  pupil: 0x131720,
-  iris: 0x28559a,
-  irisDark: 0x1a3868,
-  irisGlint: 0xcfe8ff,
-  eyeBacking: 0x121016,
-  attirePrimary: 0x1e3a8a,
-  attirePrimaryDark: 0x142862,
-  attireSecondary: 0xd9a441,
-  trouser: 0x334155,
-  trouserDark: 0x232d3b,
-  boot: 0x3b2618,
-  bootSole: 0x24170f,
-  belt: 0x472d1c,
-  buckle: 0xd9a441,
+const MATERIAL_CANONICAL_REMAP = Object.freeze({
+  woven_cloth: 'fabric',
+  linen_cloth: 'fabric',
+  silk_trim: 'silk',
+  tanned_leather: 'leather',
+  hair_strand: 'fur',
+  forged_metal: 'forged_metal',
+  fur: 'fur',
+  brass_metal: 'brass',
+  bone_horn: 'scale',
+  wood_bow: 'timber',
+  glaze_gem: 'glaze',
+  eye_cornea: 'eye_cornea',
+  eyelid_skin: 'eyelid_skin',
+  skin_living: 'skin_living',
 });
-
-// Grid layout (1 voxel = 0.010m). Head bottom sits at y=151 -> local head origin y=1.51m.
-const GRID_X = 72;
-const GRID_Y = 196;
-const GRID_Z = 56;
-const CX = 36;
-const CZ = 28;
-const HEAD_ORIGIN_Y = 151;
-const HEAD_CENTER_Y = 164;
-const HEAD_CENTER_Z = CZ;
-const FACE_EYE_Z = HEAD_CENTER_Z + 9; // corneaZ in grid coords -> local z = +0.09m
-const EYE_Y0 = 162; // eye occupies y = 162..163 (2v tall), local y = 0.11..0.13m
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'humanoid',
@@ -92,12 +77,13 @@ export const ASSET_META = Object.freeze({
   refId: 'c7_face_human',
   name: 'Morningstar Crown Human',
   tier: 'C',
-  revision: 'Rev C3',
-  voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
-  statureMeters: 1.78,
+  revision: 'Rev C3 Modular V2',
+  voxelSizeMeters: VOXEL_SIZE_METERS,
+  statureMeters: 1.76,
   footPlaneY: 0,
   fittedUnderTunic: true,
   hasWeldedGear: false,
+  modularV2: true,
   materialChannelRefs: Object.freeze({
     eyeCornea: 30,
     eyelidSkin: 31,
@@ -107,7 +93,563 @@ export const ASSET_META = Object.freeze({
   tags: Object.freeze(['race', 'human', 'morningstar', 'tier_c', 'rev_c3', 'standalone']),
 });
 
-const _LEGACY_EYE_SOCKETS = Object.freeze([
+function normalizeCanonicalGridMaterials(grid) {
+  if (!grid || !Array.isArray(grid.materialKeys)) return;
+  const oldKeys = grid.materialKeys;
+  const remapId = new Uint8Array(oldKeys.length + 1);
+  const newKeys = new Array(oldKeys.length);
+  const canonicalSlotByKey = new Map();
+
+  // Preserve slots 30, 31, 32 strictly for eye_cornea, eyelid_skin, skin_living.
+  for (let i = 0; i < oldKeys.length; i += 1) {
+    const raw = oldKeys[i];
+    const slotId = i + 1;
+    if (slotId === 30) {
+      newKeys[i] = 'eye_cornea';
+      canonicalSlotByKey.set('eye_cornea', 30);
+      remapId[slotId] = 30;
+    } else if (slotId === 31) {
+      newKeys[i] = 'eyelid_skin';
+      canonicalSlotByKey.set('eyelid_skin', 31);
+      remapId[slotId] = 31;
+    } else if (slotId === 32) {
+      newKeys[i] = 'skin_living';
+      canonicalSlotByKey.set('skin_living', 32);
+      remapId[slotId] = 32;
+    } else {
+      const mapped = MATERIAL_CANONICAL_REMAP[raw] || (slotId === 6 ? 'fabric' : 'stone');
+      newKeys[i] = mapped;
+    }
+  }
+
+  for (let i = 0; i < oldKeys.length; i += 1) {
+    const slotId = i + 1;
+    if (slotId >= 30 && slotId <= 32) continue;
+    const key = newKeys[i];
+    if (!canonicalSlotByKey.has(key)) {
+      canonicalSlotByKey.set(key, slotId);
+    }
+    remapId[slotId] = canonicalSlotByKey.get(key);
+  }
+
+  const cells = grid.cells;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const packed = cells[idx];
+    if (!packed) continue;
+    const oldId = (packed >>> 24) & 0xff;
+    const targetId = remapId[oldId] || 1;
+    if (targetId !== oldId) {
+      cells[idx] = ((targetId << 24) | (packed & 0x00ffffff)) >>> 0;
+    }
+  }
+
+  for (let i = 0; i < newKeys.length; i += 1) {
+    grid.materialKeys[i] = newKeys[i];
+  }
+  if (grid._matIndexByKey instanceof Map) {
+    grid._matIndexByKey.clear();
+    for (const [k, id] of canonicalSlotByKey.entries()) {
+      grid._matIndexByKey.set(k, id);
+    }
+  }
+}
+
+function findFrontSurfaceZ(grid, x, y, zStart, zEnd) {
+  for (let z = Math.min(grid.dimZ - 2, zStart); z >= Math.max(1, zEnd); z -= 1) {
+    if (grid.isSolid(x, y, z)) return z;
+  }
+  return -1;
+}
+
+function findEyeSocketMetrics(grid, cx, cz) {
+  const corneaId = grid.materialKeys.indexOf('eye_cornea') + 1;
+  if (corneaId <= 0) return null;
+  const plane = grid.dimX * grid.dimZ;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  let minLX = Infinity;
+  let maxLX = -Infinity;
+  let minRX = Infinity;
+  let maxRX = -Infinity;
+  for (let i = 0; i < grid.cells.length; i += 1) {
+    const v = grid.cells[i];
+    if (!v || ((v >>> 24) & 0xff) !== corneaId) continue;
+    const y = Math.floor(i / plane);
+    const rem = i % plane;
+    const z = Math.floor(rem / grid.dimX);
+    const x = rem % grid.dimX;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+    if (x < cx) {
+      if (x < minLX) minLX = x;
+      if (x > maxLX) maxLX = x;
+    } else if (x > cx) {
+      if (x < minRX) minRX = x;
+      if (x > maxRX) maxRX = x;
+    }
+  }
+  if (!Number.isFinite(minY) || !Number.isFinite(minLX) || !Number.isFinite(minRX)) return null;
+  return {
+    yBot: minY,
+    yTop: maxY,
+    corneaZ: maxZ,
+    fz: maxZ + 1,
+    lx0: minLX,
+    lx1: maxLX,
+    rx0: minRX,
+    rx1: maxRX,
+    corneaId,
+  };
+}
+
+function refineMorningstarFaceAndEyes(grid, cx, cz, info) {
+  const eye = findEyeSocketMetrics(grid, cx, cz);
+  if (!eye) return;
+
+  const skinHex = info.skinToneHex ?? 0xdfb18b;
+  const skinLit = lerpColorHex(skinHex, 0xfff2e4, 0.18);
+  const skinWarm = shadeColorHex(skinHex, 0.84);
+  const skinCheek = lerpColorHex(skinHex, 0xd87c68, 0.22);
+  const browHex = shadeColorHex(info.hairColorHex ?? 0x4a3322, 0.78);
+  const lipHex = lerpColorHex(skinHex, 0xa8584a, 0.44);
+  const lipCornerHex = lerpColorHex(skinHex, lipHex, 0.52);
+  const irisHex = info.eyeIrisHex ?? 0x2b6cb0;
+  const irisVivid = shadeColorHex(irisHex, 1.32);
+  const irisMid = lerpColorHex(irisVivid, shadeColorHex(irisHex, 0.82), 0.22);
+  const catchlight = lerpColorHex(irisVivid, 0xf8fbff, 0.70);
+  const pupilHex = 0x111622;
+  const scleraBot = 0xe8e2d7;
+  const scleraTop = shadeColorHex(scleraBot, 0.88);
+  const eyelidHex = shadeColorHex(skinHex, 0.74);
+  const lashHex = 0x231a15;
+  const upperLidCol = lerpColorHex(eyelidHex, lashHex, 0.78);
+  const lowerLidCol = lerpColorHex(skinHex, skinWarm, 0.34);
+
+  const eyelidId = grid.materialKeys.indexOf('eyelid_skin') + 1;
+  const skinId = grid.materialKeys.indexOf('skin_living') + 1;
+
+  // 1. Symmetric mirror-parity Option B 4x2 eyes (2 voxels deep in Z, EVEN yBot so LOD1 shows vivid blue iris!)
+  let yBot = eye.yBot;
+  let yTop = eye.yTop;
+  const corneaZ = eye.corneaZ;
+  const fz = eye.fz;
+
+  const sides = [
+    { sgn: -1, xs: [eye.lx0, eye.lx0 + 1, eye.lx0 + 2, eye.lx0 + 3] }, // outer -> inner
+    { sgn: 1, xs: [eye.rx1, eye.rx1 - 1, eye.rx1 - 2, eye.rx1 - 3] },  // outer -> inner
+  ];
+
+  const sideStates = sides.map(({ sgn, xs }) => {
+    const topFront = grid.get(xs[1], yTop, fz);
+    const botFront = grid.get(xs[1], yBot, fz);
+    const topCorneaCell = grid.get(xs[1], yTop, corneaZ);
+    const botCorneaCell = grid.get(xs[1], yBot, corneaZ);
+    return {
+      sgn,
+      xs,
+      topClosed: ((topFront >>> 24) & 0xff) === eyelidId || ((topCorneaCell >>> 24) & 0xff) === eyelidId,
+      botClosed: ((botFront >>> 24) & 0xff) === eyelidId || ((botCorneaCell >>> 24) & 0xff) === eyelidId,
+    };
+  });
+
+  if (yBot % 2 === 1) {
+    const oldYBot = yBot;
+    const oldYTop = yTop;
+    yBot = oldYBot + 1;
+    yTop = oldYTop + 1;
+    for (const { sgn, xs } of sideStates) {
+      const wingX = xs[0] + sgn;
+      for (let k = 0; k < 4; k += 1) {
+        const x = xs[k];
+        grid.set(x, oldYBot - 1, fz, skinHex, 'skin_living');
+        grid.set(x, oldYBot - 1, corneaZ, skinHex, 'skin_living');
+        grid.set(x, oldYBot, fz, lowerLidCol, 'eyelid_skin');
+        grid.set(x, oldYBot, corneaZ, lowerLidCol, 'eyelid_skin');
+        grid.set(x, oldYBot, corneaZ - 1, skinWarm, 'skin_living');
+        grid.set(x, yBot, corneaZ - 2, 0x1b1513, 'skin_living');
+        grid.set(x, yTop, corneaZ - 2, 0x1b1513, 'skin_living');
+        grid.clear(x, yBot, fz);
+        grid.clear(x, yBot, fz + 1);
+        grid.clear(x, yTop, fz);
+        grid.clear(x, yTop, fz + 1);
+      }
+      grid.set(wingX, oldYTop + 1, fz, skinHex, 'skin_living');
+      grid.set(wingX, yBot, fz, skinHex, 'skin_living');
+      grid.set(wingX, yTop, fz, skinHex, 'skin_living');
+      grid.set(xs[3] - sgn, yBot, fz, skinHex, 'skin_living');
+      grid.set(xs[3] - sgn, yTop, fz, skinHex, 'skin_living');
+    }
+  }
+
+  for (const { sgn, xs, topClosed, botClosed } of sideStates) {
+    if (!botClosed) {
+      for (let k = 0; k < 4; k += 1) {
+        const x = xs[k];
+        const colBot = (k === 0 || k === 3) ? scleraBot : (k === 2 ? irisVivid : irisMid);
+        grid.set(x, yBot, corneaZ, colBot, 'eye_cornea');
+        grid.set(x, yBot, corneaZ - 1, colBot, 'eye_cornea');
+      }
+    } else {
+      for (let k = 0; k < 4; k += 1) {
+        grid.set(xs[k], yBot, corneaZ, lashHex, 'eyelid_skin');
+        grid.set(xs[k], yBot, fz, lashHex, 'eyelid_skin');
+      }
+    }
+    if (!topClosed) {
+      for (let k = 0; k < 4; k += 1) {
+        const x = xs[k];
+        let colTop = scleraTop;
+        if (k === 1) colTop = catchlight;
+        else if (k === 2) colTop = pupilHex;
+        grid.set(x, yTop, corneaZ, colTop, 'eye_cornea');
+        grid.set(x, yTop, corneaZ - 1, colTop, 'eye_cornea');
+      }
+      for (let k = 0; k < 4; k += 1) {
+        grid.set(xs[k], yTop + 1, fz, upperLidCol, 'eyelid_skin');
+        grid.set(xs[k], yTop + 1, corneaZ, lerpColorHex(skinWarm, eyelidHex, 0.45), 'eyelid_skin');
+      }
+      const wingX = xs[0] + sgn;
+      grid.set(wingX, yTop + 1, fz, lerpColorHex(skinWarm, lashHex, 0.52), 'eyelid_skin');
+    } else {
+      for (let k = 0; k < 4; k += 1) {
+        grid.set(xs[k], yTop, corneaZ, upperLidCol, 'eyelid_skin');
+        grid.set(xs[k], yTop, fz, upperLidCol, 'eyelid_skin');
+      }
+    }
+    for (let k = 0; k < 4; k += 1) {
+      grid.set(xs[k], yBot - 1, fz, lowerLidCol, 'eyelid_skin');
+    }
+
+    // 2. Sculpted noble eyebrows with LOD1 survival arch (even Y = yTop + 3) and |dy| <= 1 connectivity
+    const browY = yTop + 2;
+    const archY = browY + 1;
+    const browXs = [xs[0] + sgn, xs[0], xs[1], xs[2], xs[3]];
+    for (let i = 0; i < browXs.length; i += 1) {
+      const bx = browXs[i];
+      const bz = findFrontSurfaceZ(grid, bx, browY, fz + 1, corneaZ - 1);
+      if (bz > 0) {
+        const bCol = i === 0 || i === 4 ? lerpColorHex(browHex, skinWarm, 0.25) : browHex;
+        grid.set(bx, browY, bz, bCol, 'fur');
+        grid.set(bx, browY, bz - 1, browHex, 'fur');
+      }
+      if (i >= 1 && i <= 3) {
+        const az = findFrontSurfaceZ(grid, bx, archY, fz + 1, corneaZ - 1);
+        if (az > 0 && ((grid.get(bx, archY, az) >>> 24) & 0xff) === skinId) {
+          grid.set(bx, archY, az, lerpColorHex(browHex, skinWarm, 0.16), 'fur');
+        }
+      }
+    }
+  }
+
+  // 3. Refined noble nose bridge (lit dorsal ridge, soft warm alae, zero black holes)
+  for (let y = yBot - 3; y <= yTop; y += 1) {
+    const zSurf = findFrontSurfaceZ(grid, cx, y, fz + 2, corneaZ);
+    if (zSurf > 0) {
+      const col = y >= yBot - 1 ? skinLit : lerpColorHex(skinHex, skinLit, 0.65);
+      grid.set(cx, y, zSurf, col, 'skin_living');
+    }
+  }
+  const noseTipY = yBot - 3;
+  for (const sgn of [-1, 1]) {
+    const zWing = findFrontSurfaceZ(grid, cx + sgn, noseTipY, fz + 1, corneaZ);
+    if (zWing > 0) grid.set(cx + sgn, noseTipY, zWing, lerpColorHex(skinHex, skinWarm, 0.35), 'skin_living');
+    const zCheek = findFrontSurfaceZ(grid, cx + sgn * 4, yBot - 2, fz + 1, corneaZ - 1);
+    if (zCheek > 0) grid.set(cx + sgn * 4, yBot - 2, zCheek, skinCheek, 'skin_living');
+  }
+
+  // 4. Clean 1-vox lip separation at ODD Y row (prevents LOD1 red chin bleed!)
+  const rawMouthY = eye.yBot - 6;
+  const mouthY = rawMouthY % 2 === 0 ? rawMouthY + 1 : rawMouthY;
+  const midMouth = grid.get(cx, rawMouthY, fz);
+  const isNeutralClosed = midMouth !== 0 && ((midMouth >>> 24) & 0xff) === skinId;
+  if (isNeutralClosed) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const zBelow = findFrontSurfaceZ(grid, cx + dx, mouthY - 1, fz + 1, corneaZ);
+      if (zBelow > 0) {
+        const chinCol = Math.abs(dx) <= 1 ? lerpColorHex(skinHex, skinWarm, 0.24) : skinHex;
+        grid.set(cx + dx, mouthY - 1, zBelow, chinCol, 'skin_living');
+      }
+      const zChin = findFrontSurfaceZ(grid, cx + dx, mouthY - 2, fz + 1, corneaZ);
+      if (zChin > 0 && Math.abs(dx) <= 1) {
+        grid.set(cx + dx, mouthY - 2, zChin, skinLit, 'skin_living');
+      }
+    }
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const zLip = findFrontSurfaceZ(grid, cx + dx, mouthY, fz + 1, corneaZ);
+      if (zLip > 0) {
+        const lCol = Math.abs(dx) === 2 ? lipCornerHex : lipHex;
+        grid.set(cx + dx, mouthY, zLip, lCol, 'skin_living');
+      }
+    }
+  }
+}
+
+function sculptMorningstarShouldersAndDetails(brush, lm, info) {
+  const { grid, isBaseBody, showHat, skinToneHex, hairColorHex, eyeIrisHex, tunicHex, trimHex, bootHex } = info || {};
+  if (!grid) return;
+
+  const cx = Math.floor(grid.dimX / 2);
+  const cz = Math.floor(grid.dimZ / 2);
+  const vs = grid.voxelSizeMeters || 0.01;
+  const tunicMat = isBaseBody ? 'woven_cloth' : 'woven_cloth';
+  const baseCol = tunicHex ?? 0x1e3a8a;
+  const shadeCol = shadeColorHex(baseCol, 0.80);
+  const hiCol = lerpColorHex(baseCol, 0xffffff, 0.10);
+  const trimCol = trimHex ?? 0xd9a441;
+  const skinHex = skinToneHex ?? 0xdfb18b;
+  const skinWarm = shadeColorHex(skinHex, 0.84);
+  const skinLit = lerpColorHex(skinHex, 0xfff2e4, 0.16);
+  const hairBase = hairColorHex ?? 0x4a3322;
+  const hairHi = lerpColorHex(hairBase, 0x9c6e46, 0.30);
+  const hairDark = shadeColorHex(hairBase, 0.72);
+
+  // 1. Smooth athletic trapezius-clavicle-deltoid shoulder taper (both base_body & dressed, strictly <= outer envelope!)
+  const clavY = Math.round((lm?.clavicleY ?? 1.45) / vs);
+  const shX = Math.round((lm?.arm?.shoulder?.[0] ?? 0.194) / vs);
+  const zCenter = Math.round((lm?.arm?.shoulder?.[2] ?? -0.01) / vs);
+  const scanTop = clavY + 4;
+  const scanBot = clavY - 18;
+  const skinId = grid.materialKeys.indexOf('skin_living') + 1;
+  const furId = grid.materialKeys.indexOf('fur') + 1;
+
+  for (const sgn of [-1, 1]) {
+    for (let dx = 8; dx <= shX + 6; dx += 1) {
+      const ix = cx + sgn * dx;
+      if (ix < 0 || ix >= grid.dimX) continue;
+      for (let dz = -9; dz <= 9; dz += 1) {
+        const iz = cz + dz;
+        if (iz < 0 || iz >= grid.dimZ) continue;
+        let topY = -1;
+        for (let y = scanTop; y >= scanBot; y -= 1) {
+          if (grid.isSolid(ix, y, iz)) { topY = y; break; }
+        }
+        if (topY < scanBot + 1 || topY > clavY + 1) continue;
+
+        const zOff = dz - zCenter;
+        const zDrop = 0.055 * zOff * zOff;
+        // Continuous athletic slope: trapezius (dx=8) -> acromion (dx=16) -> deltoid curve (dx=20..25)
+        let targetY;
+        if (dx <= 16) {
+          targetY = (clavY - 0.6) - 0.34 * (dx - 8);
+        } else {
+          const d = dx - 16;
+          targetY = (clavY - 3.32) - 0.42 * d - 0.075 * d * d;
+        }
+        const maxY = Math.round(targetY - zDrop);
+
+        if (topY > maxY) {
+          for (let y = maxY + 1; y <= topY; y += 1) {
+            const packed = grid.get(ix, y, iz);
+            const mid = (packed >>> 24) & 0xff;
+            if (y >= clavY - 1 && (mid === skinId || mid === furId)) continue;
+            grid.clear(ix, y, iz);
+          }
+        } else if (!isBaseBody && topY < maxY && dx >= 10 && dx <= shX - 1 && Math.abs(zOff) <= 4 && topY >= clavY - 8) {
+          // Fill concave shoulder saddle ONLY on dressed showcase (keeps base_body cape/cloak envelope 100% wardrobe-safe!)
+          const sample = grid.get(ix, topY, iz) & 0xffffff;
+          const fillCol = sample ? lerpColorHex(sample, baseCol, 0.25) : ((dx + dz) % 3 === 0 ? hiCol : baseCol);
+          for (let y = topY + 1; y <= maxY; y += 1) {
+            if (!grid.isSolid(ix, y, iz)) {
+              grid.set(ix, y, iz, y === maxY ? shadeCol : fillCol, tunicMat);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Clean clavicle hollow & suprasternal notch shading at base of neck
+  const neckCollarY = clavY;
+  for (let dx = -5; dx <= 5; dx += 1) {
+    const zF = findFrontSurfaceZ(grid, cx + dx, neckCollarY, cz + 12, cz);
+    if (zF > 0 && ((grid.get(cx + dx, neckCollarY, zF) >>> 24) & 0xff) === skinId) {
+      const col = Math.abs(dx) <= 1 ? skinWarm : (Math.abs(dx) >= 3 ? skinLit : skinHex);
+      grid.set(cx + dx, neckCollarY, zF, col, 'skin_living');
+    }
+  }
+
+  // 3. Dressed showcase refinements (strictly skipped on bare `base_body` to guarantee zero wardrobe envelope drift!)
+  if (!isBaseBody) {
+    // 3a. Clean angled sleeve cuff perpendicular to the A-stance bicep (no flat horizontal shelf!)
+    const shY = Math.round((lm?.arm?.shoulder?.[1] ?? 1.354) / vs);
+    const midUY = Math.round((lm?.arm?.midUpper?.[1] ?? 1.23) / vs);
+    const cuffY = Math.round(shY + (midUY - shY) * 0.78);
+    const clothId = grid.materialKeys.indexOf('woven_cloth') + 1;
+    for (const sgn of [-1, 1]) {
+      const xLo = Math.min(cx + sgn * 18, cx + sgn * 32);
+      const xHi = Math.max(cx + sgn * 18, cx + sgn * 32);
+      for (let x = Math.max(1, xLo); x <= Math.min(grid.dimX - 2, xHi); x += 1) {
+        const dxArm = Math.abs(x - cx) - shX;
+        const localCuffY = cuffY - Math.round(dxArm * 0.28);
+        for (let z = cz - 10; z <= cz + 10; z += 1) {
+          for (let y = localCuffY - 4; y <= localCuffY + 3; y += 1) {
+            const v = grid.get(x, y, z);
+            if (!v) continue;
+            const mid = (v >>> 24) & 0xff;
+            if (mid !== clothId && mid !== skinId) continue;
+            if (y < localCuffY) {
+              if (mid === clothId) grid.set(x, y, z, skinHex, 'skin_living');
+            } else if (y === localCuffY) {
+              const isOuterFace = dxArm >= 1 && (!grid.isSolid(x + sgn, y, z) || !grid.isSolid(x, y, z + 1) || !grid.isSolid(x, y, z - 1));
+              grid.set(x, y, z, isOuterFace ? trimCol : shadeCol, isOuterFace ? 'silk_trim' : 'woven_cloth');
+            } else if (y === localCuffY + 1 && mid === skinId) {
+              grid.set(x, y, z, shadeCol, 'woven_cloth');
+            }
+          }
+        }
+      }
+    }
+
+    // 3b. Crisp tailored gold-piped V-neck & subtle heraldic center placket + waist belt
+    const vBotY = clavY - 6;
+    for (let y = vBotY; y <= clavY; y += 1) {
+      const frac = (y - vBotY) / Math.max(1, clavY - vBotY);
+      const vHalf = Math.round(frac * 4);
+      for (let dx = -(vHalf + 1); dx <= vHalf + 1; dx += 1) {
+        const zF = findFrontSurfaceZ(grid, cx + dx, y, cz + 18, cz + 2);
+        if (zF <= 0) continue;
+        const ax = Math.abs(dx);
+        if (ax <= vHalf && y > vBotY) {
+          grid.set(cx + dx, y, zF, ax === 0 && y < clavY - 2 ? skinWarm : skinHex, 'skin_living');
+        } else if (ax === vHalf + 1 || (y === vBotY && ax <= 1)) {
+          grid.set(cx + dx, y, zF, trimCol, 'silk_trim');
+        }
+      }
+    }
+
+    // Subtle flush waist leather sash & small royal brass buckle on surface
+    const waistY = Math.round((lm?.waistY ?? 1.04) / vs) - 1;
+    for (let y = waistY - 2; y <= waistY + 1; y += 1) {
+      for (let x = cx - 19; x <= cx + 19; x += 1) {
+        for (let z = cz - 14; z <= cz + 14; z += 1) {
+          if (!grid.isSolid(x, y, z)) continue;
+          const isSurface = !grid.isSolid(x + 1, y, z) || !grid.isSolid(x - 1, y, z)
+            || !grid.isSolid(x, y, z + 1) || !grid.isSolid(x, y, z - 1);
+          if (!isSurface) continue;
+          if (Math.abs(x - cx) <= 2 && z > cz + 6 && y >= waistY - 1 && y <= waistY) {
+            grid.set(x, y, z, trimCol, 'brass_metal');
+          } else {
+            const bCol = y === waistY + 1 || y === waistY - 2
+              ? shadeColorHex(bootHex ?? 0x4b2f1c, 0.78)
+              : (bootHex ?? 0x4b2f1c);
+            grid.set(x, y, z, bCol, 'tanned_leather');
+          }
+        }
+      }
+    }
+
+    // 3c. Layered temple hair polish filling boxy short_crop temple steps cleanly above brows
+    const eye = findEyeSocketMetrics(grid, cx, cz);
+    if (eye) {
+      const browClearY = eye.yTop + 4;
+      for (const sgn of [-1, 1]) {
+        for (let y = eye.yBot; y <= browClearY + 6; y += 1) {
+          for (let dx = 8; dx <= 11; dx += 1) {
+            const ix = cx + sgn * dx;
+            for (let dz = -6; dz <= 4; dz += 1) {
+              const iz = cz + dz;
+              if (!grid.isSolid(ix, y, iz)) continue;
+              if (((grid.get(ix, y, iz) >>> 24) & 0xff) === furId) {
+                const wave = Math.sin(y * 0.45 + dz * 0.35);
+                const col = wave > 0.55 ? hairHi : (wave < -0.55 ? hairDark : hairBase);
+                grid.set(ix, y, iz, col, 'fur');
+              }
+            }
+          }
+        }
+      }
+
+      // 3d. Sleek skull-hugging Morningstar golden coronet (replaces chunky protruding generic circlet!)
+      if (showHat) {
+        const bandY = eye.yTop + 6;
+        for (let dx = -11; dx <= 11; dx += 1) {
+          const ix = cx + dx;
+          // Front arc strictly hugging scanned hair/forehead contour
+          const zFront = findFrontSurfaceZ(grid, ix, bandY, cz + 14, cz - 12);
+          if (zFront >= cz - 1) {
+            const isCrest = Math.abs(dx) <= 2 && zFront >= cz + 6;
+            grid.set(ix, bandY, zFront, trimCol, 'brass_metal');
+            if (Math.abs(dx) <= 7 && zFront >= cz + 4) {
+              grid.set(ix, bandY, zFront + 1, shadeColorHex(trimCol, 1.08), 'brass_metal');
+            }
+            if (isCrest) {
+              const isGem = dx === 0;
+              grid.set(ix, bandY + 1, zFront + 1, isGem ? (eyeIrisHex ?? 0x3b82f6) : trimCol, isGem ? 'glaze_gem' : 'brass_metal');
+              if (dx === 0) grid.set(ix, bandY + 2, zFront + 1, shadeColorHex(trimCol, 1.12), 'brass_metal');
+            }
+          }
+        }
+        // Side/back thin flush band completing the circlet continuously
+        for (const sgn of [-1, 1]) {
+          for (let dz = -10; dz <= 4; dz += 1) {
+            const iz = cz + dz;
+            let outerX = -1;
+            for (let dx = 12; dx >= 4; dx -= 1) {
+              if (grid.isSolid(cx + sgn * dx, bandY, iz)) { outerX = cx + sgn * dx; break; }
+            }
+            if (outerX > 0) grid.set(outerX, bandY, iz, shadeColorHex(trimCol, 0.92), 'brass_metal');
+          }
+        }
+      }
+    }
+  }
+
+  // 4. Rev C3 + Option B symmetric facial & LOD1 survival craft pass (both base_body & dressed)
+  refineMorningstarFaceAndEyes(grid, cx, cz, info);
+
+  // 5. Final canonical declared semantic material normalization (0 matte_voxel, 0 undeclared keys)
+  normalizeCanonicalGridMaterials(grid);
+}
+
+const _MOD_RACE_SPEC = Object.freeze({
+  assetId: ASSET_ID,
+  shortId: 'morningstar_human',
+  name: 'Morningstar Crown Human',
+  statureMeters: 1.76,
+  hasCrownHeadwear: false, // Replaced with sleek skull-hugging Morningstar coronet in sculptSpeciesParts
+  extraHeadroomM: 0.34,
+  extraHalfXM: 0.29, // Guarantees even cx so LOD1 eye pooling is 100% mirror-symmetric!
+  extraHalfZM: 0.56, // Guarantees even corneaZ (68) & odd fz (69) for LOD1 eye survival!
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  sculptSpeciesParts: sculptMorningstarShouldersAndDetails,
+  defaults: Object.freeze({
+    buildId: 'standard',
+    facePresetId: 'heartland_oval_03',
+    hairstyleId: 'short_crop_01',
+    eyebrowId: 'straight_02',
+    beardId: 'none',
+    earHornAttachmentId: 'human_default',
+    tattooScarId: 'none',
+    eyePupilStyle: 'round',
+    skinToneHex: 0xdfb18b,
+    hairColorHex: 0x4a3322,
+    eyeIrisHex: 0x2b6cb0,
+    underTunicMainHex: 0x1e3a8a,
+    underTunicShadeHex: 0x152960,
+    underTunicTrimHex: 0xd9a441,
+    trouserMainHex: 0x3b495e,
+    trouserShadeHex: 0x283242,
+    bootHex: 0x4e321e,
+  }),
+});
+
+const _MOD_CONTRACTS = createModularRaceContracts({
+  assetId: ASSET_ID,
+  facePresetId: 'heartland_oval_03',
+  statureMeters: 1.76,
+  irisHex: '#2b6cb0',
+  eyelidHex: '#b48763',
+  pupilStyle: 'round',
+  archetype: 'agile_biped',
+});
+
+// Sync exported EYE_SOCKETS to head-local coordinates matching runtime HeadModule output
+const _HEAD_PIVOT_Y = Number(((_MOD_CONTRACTS.bodyCage.landmarks.chinY ?? 1.51633) - 0.008).toFixed(4));
+const _EYE_LOCAL_Y = Number((0.4583 * 0.98 * (_MOD_CONTRACTS.bodyCage.landmarks.headCrownY - _MOD_CONTRACTS.bodyCage.landmarks.chinY) + 0.008).toFixed(4));
+
+export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     id: 'eye_L',
     side: 'L',
@@ -116,16 +658,13 @@ const _LEGACY_EYE_SOCKETS = Object.freeze([
     recessDepthV: 1,
     eyeWidthV: 4,
     eyeHeightV: 2,
-    center: Object.freeze([-0.045, 1.63, 0.1]),
+    pupilStyle: 'round',
+    irisHex: '#2b6cb0',
+    eyelidHex: '#b48763',
+    center: Object.freeze([-0.03, _EYE_LOCAL_Y, 0.10]),
     bounds: Object.freeze({
-      min: Object.freeze([-0.065, 1.62, 0.1]),
-      max: Object.freeze([-0.025, 1.64, 0.1]),
-      minX: -0.065,
-      maxX: -0.025,
-      minY: 1.62,
-      maxY: 1.64,
-      minZ: 0.1,
-      maxZ: 0.1,
+      min: Object.freeze([-0.05, Number((_EYE_LOCAL_Y - 0.01).toFixed(4)), 0.09]),
+      max: Object.freeze([-0.01, Number((_EYE_LOCAL_Y + 0.01).toFixed(4)), 0.11]),
     }),
   }),
   Object.freeze({
@@ -136,470 +675,18 @@ const _LEGACY_EYE_SOCKETS = Object.freeze([
     recessDepthV: 1,
     eyeWidthV: 4,
     eyeHeightV: 2,
-    center: Object.freeze([0.035, 1.63, 0.1]),
+    pupilStyle: 'round',
+    irisHex: '#2b6cb0',
+    eyelidHex: '#b48763',
+    center: Object.freeze([0.04, _EYE_LOCAL_Y, 0.10]),
     bounds: Object.freeze({
-      min: Object.freeze([0.015, 1.62, 0.1]),
-      max: Object.freeze([0.055, 1.64, 0.1]),
-      minX: 0.015,
-      maxX: 0.055,
-      minY: 1.62,
-      maxY: 1.64,
-      minZ: 0.1,
-      maxZ: 0.1,
+      min: Object.freeze([0.02, Number((_EYE_LOCAL_Y - 0.01).toFixed(4)), 0.09]),
+      max: Object.freeze([0.06, Number((_EYE_LOCAL_Y + 0.01).toFixed(4)), 0.11]),
     }),
   }),
 ]);
+void _HEAD_PIVOT_Y;
 
-const _LEGACY_EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
-  channels: {
-    eyelids: {
-      socketRefs: ['L', 'R'],
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      recessDepthV: 1,
-      open01: 1.0,
-      shutterMode: 'flush_upper_shutter',
-      lashHex: '#261d18',
-      eyelidHex: '#d19874',
-      lashStyle: 'straight_wing',
-    },
-    brows: {
-      bone: 'head',
-      restOffset: { raiseV: 0, tiltDeg: 0 },
-      parts: [
-        {
-          id: 'brow_L',
-          side: 'L',
-          bone: 'head',
-          anchor: [-0.04, 0.15, 0.09],
-          bounds: { min: [-0.06, 0.145, 0.085], max: [-0.02, 0.16, 0.10] },
-          widthV: 4,
-          thicknessV: 1,
-          reliefZ: 0,
-          hex: '#3c2719',
-          raiseV: 0,
-          tiltDeg: 0,
-        },
-        {
-          id: 'brow_R',
-          side: 'R',
-          bone: 'head',
-          anchor: [0.04, 0.15, 0.09],
-          bounds: { min: [0.02, 0.145, 0.085], max: [0.06, 0.16, 0.10] },
-          widthV: 4,
-          thicknessV: 1,
-          reliefZ: 0,
-          hex: '#3c2719',
-          raiseV: 0,
-          tiltDeg: 0,
-        },
-      ],
-    },
-    mouth: {
-      bone: 'head',
-      anchor: [0.0, 0.06, 0.09],
-      bounds: { min: [-0.02, 0.05, 0.08], max: [0.02, 0.07, 0.10] },
-      defaultPose: 'neutral',
-      lipHex: '#d09278',
-      lipCornerHex: '#bb7d65',
-      backingHex: '#331614',
-      teethHex: '#e4ded3',
-      preserveMustache: false,
-    },
-    overlays: {
-      cheekFlush01: 0.0,
-      cheekFlushHex: '#de7868',
-      cheekBounds: {
-        L: { min: [-0.07, 0.08, 0.07], max: [-0.03, 0.105, 0.10] },
-        R: { min: [0.03, 0.08, 0.07], max: [0.07, 0.105, 0.10] },
-      },
-      eyeGlow01: 0.0,
-      eyeGlowHex: '#7cb5ff',
-    },
-  },
-});
-
-const _LEGACY_BONES = Object.freeze({
-  root: Object.freeze({ parent: null, pos: Object.freeze([0, 0, 0]) }),
-  pelvis: Object.freeze({ parent: 'root', pos: Object.freeze([0, 0.88, 0]) }),
-  spine: Object.freeze({ parent: 'pelvis', pos: Object.freeze([0, 0.14, 0]) }),
-  chest: Object.freeze({ parent: 'spine', pos: Object.freeze([0, 0.22, 0]) }),
-  neck: Object.freeze({ parent: 'chest', pos: Object.freeze([0, 0.19, 0]) }),
-  head: Object.freeze({ parent: 'neck', pos: Object.freeze([0, 0.08, 0]) }),
-  'shoulder.L': Object.freeze({ parent: 'chest', pos: Object.freeze([-0.14, 0.16, 0]) }),
-  'shoulder.R': Object.freeze({ parent: 'chest', pos: Object.freeze([0.14, 0.16, 0]) }),
-  'upperArm.L': Object.freeze({ parent: 'shoulder.L', pos: Object.freeze([-0.08, -0.02, 0]) }),
-  'upperArm.R': Object.freeze({ parent: 'shoulder.R', pos: Object.freeze([0.08, -0.02, 0]) }),
-  'forearm.L': Object.freeze({ parent: 'upperArm.L', pos: Object.freeze([-0.02, -0.28, 0]) }),
-  'forearm.R': Object.freeze({ parent: 'upperArm.R', pos: Object.freeze([0.02, -0.28, 0]) }),
-  'hand.L': Object.freeze({ parent: 'forearm.L', pos: Object.freeze([-0.01, -0.26, 0.01]) }),
-  'hand.R': Object.freeze({ parent: 'forearm.R', pos: Object.freeze([0.01, -0.26, 0.01]) }),
-  'thigh.L': Object.freeze({ parent: 'pelvis', pos: Object.freeze([-0.10, -0.04, 0]) }),
-  'thigh.R': Object.freeze({ parent: 'pelvis', pos: Object.freeze([0.10, -0.04, 0]) }),
-  'shin.L': Object.freeze({ parent: 'thigh.L', pos: Object.freeze([0, -0.40, 0]) }),
-  'shin.R': Object.freeze({ parent: 'thigh.R', pos: Object.freeze([0, -0.40, 0]) }),
-  'foot.L': Object.freeze({ parent: 'shin.L', pos: Object.freeze([0, -0.36, 0.02]) }),
-  'foot.R': Object.freeze({ parent: 'shin.R', pos: Object.freeze([0, -0.36, 0.02]) }),
-  jaw: Object.freeze({ parent: 'head', pos: Object.freeze([0, 0.05, 0.05]) }),
-  'eyelid.L': Object.freeze({ parent: 'head', pos: Object.freeze([-0.04, 0.13, 0.09]) }),
-  'eyelid.R': Object.freeze({ parent: 'head', pos: Object.freeze([0.04, 0.13, 0.09]) }),
-  'brow.L': Object.freeze({ parent: 'head', pos: Object.freeze([-0.04, 0.15, 0.09]) }),
-  'brow.R': Object.freeze({ parent: 'head', pos: Object.freeze([0.04, 0.15, 0.09]) }),
-});
-
-const _LEGACY_SOCKETS = Object.freeze({
-  'grip.L': Object.freeze({ bone: 'hand.L', pos: Object.freeze([0, -0.05, 0.03]), rot: Object.freeze([0, 0, 0]) }),
-  'grip.R': Object.freeze({ bone: 'hand.R', pos: Object.freeze([0, -0.05, 0.03]), rot: Object.freeze([0, 0, 0]) }),
-  'belt.L': Object.freeze({ bone: 'pelvis', pos: Object.freeze([-0.18, 0.04, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'belt.R': Object.freeze({ bone: 'pelvis', pos: Object.freeze([0.18, 0.04, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'back.high': Object.freeze({ bone: 'chest', pos: Object.freeze([0, 0.12, -0.13]), rot: Object.freeze([0, 0, 0]) }),
-  'back.low': Object.freeze({ bone: 'spine', pos: Object.freeze([0, 0.04, -0.12]), rot: Object.freeze([0, 0, 0]) }),
-  'cape.root': Object.freeze({ bone: 'chest', pos: Object.freeze([0, 0.18, -0.11]), rot: Object.freeze([0, 0, 0]) }),
-  'head.crown': Object.freeze({ bone: 'head', pos: Object.freeze([0, 0.26, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'head.face': Object.freeze({ bone: 'head', pos: Object.freeze([0, 0.11, 0.11]), rot: Object.freeze([0, 0, 0]) }),
-});
-
-const _LEGACY_BODY_MASK = Object.freeze({
-  CHEST: Object.freeze({ id: 'CHEST', protected: false, bone: 'chest', bounds: Object.freeze({ min: Object.freeze([-0.19, 1.22, -0.12]), max: Object.freeze([0.19, 1.44, 0.12]) }) }),
-  BACK: Object.freeze({ id: 'BACK', protected: false, bone: 'chest', bounds: Object.freeze({ min: Object.freeze([-0.19, 1.12, -0.13]), max: Object.freeze([0.19, 1.44, -0.02]) }) }),
-  ABDOMEN: Object.freeze({ id: 'ABDOMEN', protected: false, bone: 'spine', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.99, -0.11]), max: Object.freeze([0.16, 1.22, 0.11]) }) }),
-  PELVIS: Object.freeze({ id: 'PELVIS', protected: false, bone: 'pelvis', bounds: Object.freeze({ min: Object.freeze([-0.18, 0.85, -0.11]), max: Object.freeze([0.18, 0.99, 0.11]) }) }),
-  UPPER_ARM_L: Object.freeze({ id: 'UPPER_ARM_L', protected: false, bone: 'upperArm.L', bounds: Object.freeze({ min: Object.freeze([-0.28, 1.13, -0.07]), max: Object.freeze([-0.17, 1.42, 0.07]) }) }),
-  UPPER_ARM_R: Object.freeze({ id: 'UPPER_ARM_R', protected: false, bone: 'upperArm.R', bounds: Object.freeze({ min: Object.freeze([0.17, 1.13, -0.07]), max: Object.freeze([0.28, 1.42, 0.07]) }) }),
-  FOREARM_L: Object.freeze({ id: 'FOREARM_L', protected: false, bone: 'forearm.L', bounds: Object.freeze({ min: Object.freeze([-0.30, 0.88, -0.06]), max: Object.freeze([-0.20, 1.13, 0.06]) }) }),
-  FOREARM_R: Object.freeze({ id: 'FOREARM_R', protected: false, bone: 'forearm.R', bounds: Object.freeze({ min: Object.freeze([0.20, 0.88, -0.06]), max: Object.freeze([0.30, 1.13, 0.06]) }) }),
-  THIGH_L: Object.freeze({ id: 'THIGH_L', protected: false, bone: 'thigh.L', bounds: Object.freeze({ min: Object.freeze([-0.17, 0.45, -0.09]), max: Object.freeze([-0.02, 0.85, 0.09]) }) }),
-  THIGH_R: Object.freeze({ id: 'THIGH_R', protected: false, bone: 'thigh.R', bounds: Object.freeze({ min: Object.freeze([0.02, 0.45, -0.09]), max: Object.freeze([0.17, 0.85, 0.09]) }) }),
-  SHIN_L: Object.freeze({ id: 'SHIN_L', protected: false, bone: 'shin.L', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.12, -0.08]), max: Object.freeze([-0.03, 0.45, 0.08]) }) }),
-  SHIN_R: Object.freeze({ id: 'SHIN_R', protected: false, bone: 'shin.R', bounds: Object.freeze({ min: Object.freeze([0.03, 0.12, -0.08]), max: Object.freeze([0.16, 0.45, 0.08]) }) }),
-  FOOT_L: Object.freeze({ id: 'FOOT_L', protected: false, bone: 'foot.L', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.0, -0.08]), max: Object.freeze([-0.03, 0.12, 0.14]) }) }),
-  FOOT_R: Object.freeze({ id: 'FOOT_R', protected: false, bone: 'foot.R', bounds: Object.freeze({ min: Object.freeze([0.03, 0.0, -0.08]), max: Object.freeze([0.16, 0.12, 0.14]) }) }),
-  NECK: Object.freeze({ id: 'NECK', protected: true, bone: 'neck', bounds: Object.freeze({ min: Object.freeze([-0.07, 1.43, -0.06]), max: Object.freeze([0.07, 1.52, 0.06]) }) }),
-  HAND_L: Object.freeze({ id: 'HAND_L', protected: true, bone: 'hand.L', bounds: Object.freeze({ min: Object.freeze([-0.31, 0.78, -0.05]), max: Object.freeze([-0.21, 0.88, 0.06]) }) }),
-  HAND_R: Object.freeze({ id: 'HAND_R', protected: true, bone: 'hand.R', bounds: Object.freeze({ min: Object.freeze([0.21, 0.78, -0.05]), max: Object.freeze([0.31, 0.88, 0.06]) }) }),
-  HEAD: Object.freeze({ id: 'HEAD', protected: true, bone: 'head', bounds: Object.freeze({ min: Object.freeze([-0.14, 1.51, -0.13]), max: Object.freeze([0.14, 1.78, 0.13]) }) }),
-});
-
-const _LEGACY_MOTION_FIT = Object.freeze({
-  preset: 'humanoid',
-  archetype: 'agile_biped',
-  statureMeters: 1.78,
-  strideLengthMeters: 0.72,
-  contacts: Object.freeze({
-    L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-0.095, 0, 0.02]) }),
-    R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([0.095, 0, 0.02]) }),
-  }),
-});
-
-function sculptRevC3Head(grid, open01 = 1.0) {
-  const yChin = HEAD_ORIGIN_Y;
-  const yCrown = HEAD_ORIGIN_Y + 24; // 175
-  const hrx = 10.5;
-  const hry = 12.2;
-  const hrz = 10.2;
-
-  for (let y = yChin; y <= yCrown; y += 1) {
-    const t = (y - yChin) / (yCrown - yChin);
-    const dy = (y - HEAD_CENTER_Y) / hry;
-    const jawTaper = t < 0.24 ? (0.76 + (t / 0.24) * 0.24) : 1.0;
-    const rowRx = Math.max(4.0, hrx * jawTaper);
-
-    for (let z = HEAD_CENTER_Z - 12; z <= HEAD_CENTER_Z + 12; z += 1) {
-      const dz = (z - HEAD_CENTER_Z) / hrz;
-      const isFront = dz >= 0;
-      const exp = isFront
-        ? (t >= 0.16 && t < 0.60 ? 3.6 : 2.35)
-        : 2.05;
-
-      for (let x = CX - 13; x <= CX + 13; x += 1) {
-        const dx = (x - CX) / rowRx;
-        const val = Math.pow(Math.abs(dx), exp)
-          + Math.pow(Math.abs(dy), 2.3)
-          + Math.pow(Math.abs(dz), exp);
-        if (val > 1.0) continue;
-
-        let col = PALETTE.skin;
-        if (t < 0.12 && dz < 0.25) col = PALETTE.skinShadow;
-        else if (t > 0.72 && dz > 0.15) col = PALETTE.skinHighlight;
-        else if (Math.abs(dx) > 0.68 && dz > 0.2 && t > 0.28 && t < 0.50) {
-          col = lerpColorHex(PALETTE.skin, PALETTE.skinHighlight, 0.35);
-        }
-        grid.set(x, y, z, col, 'skin_living');
-      }
-    }
-  }
-
-  // Smooth human ears flanking temples.
-  for (const sgn of [-1, 1]) {
-    const ex = CX + sgn * 10;
-    grid.box(ex, 161, HEAD_CENTER_Z - 2, ex + sgn, 165, HEAD_CENTER_Z + 1, PALETTE.skin, 'skin_living');
-    grid.set(ex + sgn, 162, HEAD_CENTER_Z - 1, PALETTE.skinShadow, 'skin_living');
-    grid.set(ex + sgn, 163, HEAD_CENTER_Z - 1, PALETTE.skinShadow, 'skin_living');
-  }
-
-  // Warm protruding 1v nose bridge and tip (no dark nose holes).
-  grid.box(CX - 1, 159, FACE_EYE_Z, CX, 162, FACE_EYE_Z, PALETTE.skinHighlight, 'skin_living');
-  grid.box(CX - 1, 159, FACE_EYE_Z + 1, CX, 160, FACE_EYE_Z + 1, PALETTE.skin, 'skin_living');
-  grid.set(CX - 1, 158, FACE_EYE_Z, PALETTE.skinShadow, 'skin_living');
-  grid.set(CX, 158, FACE_EYE_Z, PALETTE.skinShadow, 'skin_living');
-
-  // Soft neutral mouth plate (flush with face).
-  grid.box(CX - 2, 155, FACE_EYE_Z, CX + 1, 155, FACE_EYE_Z, PALETTE.skinLip, 'skin_living');
-  grid.set(CX - 2, 155, FACE_EYE_Z, PALETTE.skinLipCorner, 'skin_living');
-  grid.set(CX + 1, 155, FACE_EYE_Z, PALETTE.skinLipCorner, 'skin_living');
-
-  // Rev C3 4x2 Crisp RPG Voxel Eyes (recessDepthV = 1) with flush eyelid shutter.
-  const eyeStarts = [CX - 6, CX + 2]; // L: -6..-3, R: +2..+5
-  for (let sideIdx = 0; sideIdx < 2; sideIdx += 1) {
-    const x0 = eyeStarts[sideIdx];
-    const isLeft = sideIdx === 0;
-    const outerX = isLeft ? x0 - 1 : x0 + 4;
-
-    // Clear any protruding front skin in front of the 4x2 eye aperture (recessDepthV = 1)
-    grid.clearBox(x0, EYE_Y0, FACE_EYE_Z + 1, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z + 2);
-
-    // Solid dark backing behind corneaZ
-    grid.box(x0, EYE_Y0, FACE_EYE_Z - 1, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z - 1, PALETTE.eyeBacking, 'matte_voxel');
-
-    // Fill 4x2 eye_cornea grid at FACE_EYE_Z
-    for (let ix = 0; ix < 4; ix += 1) {
-      const gx = x0 + ix;
-      let topCol = PALETTE.sclera;
-      let botCol = PALETTE.sclera;
-      if (ix === 1) {
-        topCol = PALETTE.pupil;
-        botCol = PALETTE.irisDark;
-      } else if (ix === 2) {
-        topCol = PALETTE.irisGlint;
-        botCol = PALETTE.iris;
-      }
-      grid.set(gx, EYE_Y0 + 1, FACE_EYE_Z, topCol, 'eye_cornea');
-      grid.set(gx, EYE_Y0, FACE_EYE_Z, botCol, 'eye_cornea');
-    }
-
-    // Flush eyelid_skin upper/lower lids + outer wing lash
-    grid.box(x0, EYE_Y0 - 1, FACE_EYE_Z, x0 + 3, EYE_Y0 - 1, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-    grid.box(x0, EYE_Y0 + 2, FACE_EYE_Z, x0 + 3, EYE_Y0 + 2, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-    grid.set(outerX, EYE_Y0 + 2, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-
-    if (open01 < 0.75) {
-      // Half shutter covers top eye row flush at corneaZ
-      grid.box(x0, EYE_Y0 + 1, FACE_EYE_Z, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-      grid.set(outerX, EYE_Y0 + 1, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-    }
-    if (open01 < 0.25) {
-      // Closed shutter covers both eye rows completely (zero iris bleed)
-      grid.box(x0, EYE_Y0, FACE_EYE_Z, x0 + 3, EYE_Y0, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-      grid.set(outerX, EYE_Y0, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-    }
-
-    // Clean brow bar 1v above upper lid
-    grid.box(x0, EYE_Y0 + 3, FACE_EYE_Z, x0 + 3, EYE_Y0 + 3, FACE_EYE_Z, PALETTE.brow, 'voxel_character_hair');
-  }
-
-  // Swept noble Morningstar chestnut hair leaving clear brow & eye clearance.
-  for (let y = 167; y <= 178; y += 1) {
-    const t = (y - 167) / 11;
-    const hr = 11.2 - t * 2.2;
-    for (let z = HEAD_CENTER_Z - 12; z <= HEAD_CENTER_Z + 9; z += 1) {
-      const dz = (z - (HEAD_CENTER_Z - 1)) / 11.5;
-      for (let x = CX - 12; x <= CX + 12; x += 1) {
-        const dx = (x - CX) / hr;
-        if (dx * dx + dz * dz > 1.0) continue;
-        // Keep forehead above brows open
-        if (z > HEAD_CENTER_Z + 5 && y < 171) continue;
-        const col = (x + y) % 5 === 0 ? PALETTE.hairHighlight : (y < 169 ? PALETTE.hairShadow : PALETTE.hair);
-        grid.set(x, y, z, col, 'voxel_character_hair');
-      }
-    }
-  }
-  // Back hair drape down to nape
-  grid.box(CX - 9, 155, HEAD_CENTER_Z - 11, CX + 9, 168, HEAD_CENTER_Z - 7, PALETTE.hairShadow, 'voxel_character_hair');
-  grid.box(CX - 7, 153, HEAD_CENTER_Z - 11, CX + 7, 155, HEAD_CENTER_Z - 8, PALETTE.hair, 'voxel_character_hair');
-  // Subtle skull-hugging curved gold crown-trim headband resting high above brows (zero protruding wings)
-  for (let x = CX - 9; x <= CX + 9; x += 1) {
-    let zSurf = -1;
-    for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z - 2; z -= 1) {
-      if (grid.isSolid(x, 171, z)) { zSurf = z; break; }
-    }
-    if (zSurf >= HEAD_CENTER_Z) {
-      grid.set(x, 171, zSurf, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-      if (Math.abs(x - CX) <= 6) {
-        grid.set(x, 171, zSurf + 1, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-      }
-    }
-  }
-}
-
-function sculptMorningstarGrid(open01 = 1.0) {
-  const grid = new VoxelCraftGrid(GRID_X, GRID_Y, GRID_Z, {
-    voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
-    materialKeys: [...MATERIAL_KEYS],
-  });
-
-  // 1. Grounded Boots (y = 0..14), flush at footPlaneY === 0
-  for (const sgn of [-1, 1]) {
-    const lx = CX + sgn * 9;
-    grid.box(lx - 4, 0, CZ - 6, lx + 4, 2, CZ + 11, PALETTE.bootSole, 'voxel_character_leather');
-    grid.box(lx - 4, 3, CZ - 6, lx + 4, 9, CZ + 9, PALETTE.boot, 'voxel_character_leather');
-    grid.box(lx - 4, 10, CZ - 5, lx + 4, 16, CZ + 4, PALETTE.boot, 'voxel_character_leather');
-    grid.box(lx - 5, 15, CZ - 6, lx + 5, 17, CZ + 5, shadeColorHex(PALETTE.boot, 1.16), 'voxel_character_leather');
-  }
-
-  // 2. Fitted Trousers (legs y = 17..85)
-  for (const sgn of [-1, 1]) {
-    const lx = CX + sgn * 9;
-    grid.sculptTaperedSpine(
-      [
-        { x: lx, y: 17, z: CZ, rx: 4.5, rz: 4.8, color: PALETTE.trouserDark },
-        { x: lx, y: 45, z: CZ, rx: 5.5, rz: 5.8, color: PALETTE.trouser },
-        { x: lx, y: 84, z: CZ, rx: 6.8, rz: 6.8, color: PALETTE.trouser },
-      ],
-      { matKey: 'voxel_character_attire_shared', stepsPerSeg: 10 }
-    );
-  }
-
-  // 3. Pelvis & Fitted Under-Tunic Skirt Base (y = 82..98)
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 84, z: CZ, rx: 14.5, rz: 10.8, color: PALETTE.trouserDark },
-      { x: CX, y: 94, z: CZ, rx: 14.0, rz: 11.2, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 11.0, color: PALETTE.attirePrimary },
-    ],
-    { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
-  );
-
-  // Curved elliptic narrow waist belt + brass buckle (hugs waist contour cleanly)
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 96, z: CZ, rx: 14.3, rz: 11.4, color: PALETTE.belt },
-      { x: CX, y: 99, z: CZ, rx: 13.8, rz: 11.2, color: PALETTE.belt },
-    ],
-    { matKey: 'voxel_character_leather', stepsPerSeg: 4 }
-  );
-  grid.box(CX - 2, 96, CZ + 11, CX + 2, 99, CZ + 12, PALETTE.buckle, 'voxel_character_metal');
-
-  // 4. Fitted Torso Under-Tunic (y = 100..143) with natural ~0.26m anatomical chest depth
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 11.0, color: PALETTE.attirePrimary },
-      { x: CX, y: 120, z: CZ, rx: 14.8, rz: 12.4, color: PALETTE.attirePrimary },
-      { x: CX, y: 139, z: CZ, rx: 17.8, rz: 13.0, color: PALETTE.attirePrimary },
-      { x: CX, y: 143, z: CZ, rx: 14.0, rz: 10.2, color: PALETTE.attirePrimaryDark },
-    ],
-    { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
-  );
-
-  // Subtle gold collar & center seam trim (NO welded armor/pauldrons/capes)
-  grid.box(CX - 1, 100, CZ + 12, CX + 1, 141, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  grid.box(CX - 6, 141, CZ - 6, CX + 6, 143, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-
-  // 5. Fitted Arms & Sculpted Hands
-  for (const sgn of [-1, 1]) {
-    const sx = CX + sgn * 19;
-    const ex = CX + sgn * 22;
-    const hx = CX + sgn * 23;
-    grid.sculptTaperedSpine(
-      [
-        { x: sx, y: 139, z: CZ, rx: 4.6, rz: 4.6, color: PALETTE.attirePrimary },
-        { x: ex, y: 113, z: CZ, rx: 3.8, rz: 3.8, color: PALETTE.attirePrimaryDark },
-        { x: hx, y: 89, z: CZ + 1, rx: 3.2, rz: 3.2, color: PALETTE.attirePrimary },
-      ],
-      { matKey: 'voxel_character_attire_shared', stepsPerSeg: 10 }
-    );
-    grid.box(hx - 3, 88, CZ - 2, hx + 3, 90, CZ + 4, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-    grid.box(hx - 2, 82, CZ - 1, hx + 2, 87, CZ + 3, PALETTE.skin, 'skin_living');
-    grid.box(hx - 2, 78, CZ, hx + 2, 81, CZ + 3, PALETTE.skinShadow, 'skin_living');
-    grid.set(hx - sgn * 3, 83, CZ + 3, PALETTE.skin, 'skin_living');
-    grid.set(hx - sgn * 3, 82, CZ + 4, PALETTE.skin, 'skin_living');
-  }
-
-  // 6. Neck column linking torso to head
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 142, z: CZ, rx: 5.5, rz: 5.2, color: PALETTE.skinShadow },
-      { x: CX, y: 152, z: CZ, rx: 4.8, rz: 4.8, color: PALETTE.skin },
-    ],
-    { matKey: 'skin_living', stepsPerSeg: 6 }
-  );
-
-  // 7. Rev C3 Dual-Exponent Head + 4x2 RPG Eyes
-  sculptRevC3Head(grid, open01);
-
-  grid.pruneFloatingVoxels({ policy: 'ground' });
-  return grid;
-}
-
-const _LEGACY_ASSET_ENTRY = Object.freeze({
-  id: ASSET_ID,
-  packId: PACK_ID,
-  meta: ASSET_META,
-  eyeSockets: _LEGACY_EYE_SOCKETS,
-  expressionSpec: _LEGACY_EXPRESSION_SPEC,
-  motionFit: _LEGACY_MOTION_FIT,
-  speciesTaxonomy: SPECIES_TAXONOMY,
-  bodyMask: _LEGACY_BODY_MASK,
-  bones: _LEGACY_BONES,
-  sockets: _LEGACY_SOCKETS,
-  buildVisual,
-});
-
-const _LEGACY_ENTRIES = Object.freeze([_LEGACY_ASSET_ENTRY]);
-
-// === Wave-13B Universal 0.010m Modular V2 Upgrade (WP-AC19 Contract) ===
-import {
-  HUMANOID_MATERIAL_KEYS as _MOD_MATERIAL_KEYS,
-  VOXEL_SIZE_METERS as _MOD_VOXEL_SIZE_METERS,
-  assembleModularRace,
-  createModularRaceContracts,
-  createStyleVariants,
-} from '../modular_parts/_modular_race_runtime.js';
-
-
-export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
-
-const _MOD_RACE_SPEC = Object.freeze({
-  assetId: 'c2_rc_race_morningstar_human',
-  shortId: 'morningstar_human',
-  name: 'Morningstar Crown Human',
-  statureMeters: 1.76,
-  hasCrownHeadwear: true,
-  extraHeadroomM: 0.34,
-  speciesTaxonomy: SPECIES_TAXONOMY,
-  sculptSpeciesParts: null,
-  defaults: Object.freeze({
-    buildId: 'standard',
-    facePresetId: 'steppe_heroic_01',
-    hairstyleId: 'short_crop_01',
-    eyebrowId: 'straight_02',
-    beardId: 'none',
-    earHornAttachmentId: 'human_default',
-    tattooScarId: 'none',
-    eyePupilStyle: 'round',
-    skinToneHex: 0xe3be9b,
-    hairColorHex: 0x4a3222,
-    eyeIrisHex: 0x3b82f6,
-    underTunicMainHex: 0x1e3a8a,
-    underTunicShadeHex: 0x172554,
-    underTunicTrimHex: 0xfbbf24,
-    trouserMainHex: 0x475569,
-    trouserShadeHex: 0x334155,
-    bootHex: 0x5c3c24,
-  }),
-});
-
-const _MOD_CONTRACTS = createModularRaceContracts({
-  assetId: ASSET_ID,
-  facePresetId: 'steppe_heroic_01',
-  statureMeters: 1.76,
-  irisHex: '#3b82f6',
-  eyelidHex: '#b88b67',
-  pupilStyle: 'round',
-  archetype: 'agile_biped',
-});
-
-export const EYE_SOCKETS = _MOD_CONTRACTS.eyeSockets;
 export const EXPRESSION_SPEC = _MOD_CONTRACTS.expressionSpec;
 export const BONES = _MOD_CONTRACTS.bones;
 export const SOCKETS = _MOD_CONTRACTS.sockets;
@@ -608,7 +695,16 @@ export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
 export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
 
 export function buildVisual(ctx = {}) {
-  return assembleModularRace(_MOD_RACE_SPEC, null, ctx);
+  const safe = ctx && typeof ctx === 'object' ? ctx : {};
+  const rawMode = String(safe.styleVariant ?? safe.outfitId ?? safe.variant ?? '').trim().toLowerCase();
+  const isBareCage = rawMode === 'base_body' || rawMode === 'modular_v2_base_body' || rawMode === 'bare' || rawMode === 'anatomy';
+  if (isBareCage && !safe.appearanceRecipe?.facePresetId && !safe.facePresetId) {
+    return assembleModularRace(_MOD_RACE_SPEC, null, {
+      ...safe,
+      appearanceRecipe: { ...(safe.appearanceRecipe || {}), facePresetId: 'steppe_heroic_01' },
+    });
+  }
+  return assembleModularRace(_MOD_RACE_SPEC, null, safe);
 }
 
 export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);
@@ -616,15 +712,7 @@ export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
-  meta: Object.freeze({
-    ...ASSET_META,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
-    statureMeters: 1.76,
-    revision: 'Rev C3 Modular V2',
-    hasWeldedGear: false,
-    modularV2: true,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-  }),
+  meta: ASSET_META,
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   motionFit: MOTION_FIT,
@@ -634,7 +722,7 @@ export const ASSET_ENTRY = Object.freeze({
   sockets: SOCKETS,
   extensionAnchors: EXTENSION_ANCHORS,
   styleVariants: STYLE_VARIANTS,
-  materialKeys: _MOD_MATERIAL_KEYS,
+  materialKeys: CANONICAL_MATERIAL_KEYS,
   buildVisual,
 });
 
