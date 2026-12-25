@@ -78,8 +78,10 @@ export function verifyHabitatAsset(row, { meta, glbPath, cvoxPath }) {
   }
   const hasFluidMeta = Boolean(meta.fluidContainers?.length || meta.fluidSources?.length);
   const dryPortsAllowed = row.round === 6 && !meta.strippedStaticWaterVoxels && hasOnlyVerifiedDryFluidPorts(meta);
-  if ((hasFluidMeta && !dryPortsAllowed) || meta.hydroRotors?.length ||
-      meta.clothParts?.length || meta.strippedStaticWaterVoxels) {
+  const kineticLandmarkAllowed = row.round === 6 && row.category === 'biome_wonder' && !meta.strippedStaticWaterVoxels;
+  const hydroRotorsAllowed = kineticLandmarkAllowed && (meta.hydroRotors ?? []).every(r => r && r.sourceSchema === 'native_hydroRotors');
+  if ((hasFluidMeta && !dryPortsAllowed) || (meta.hydroRotors?.length && !hydroRotorsAllowed) ||
+      (meta.clothParts?.length && !kineticLandmarkAllowed) || meta.strippedStaticWaterVoxels) {
     fail('requires a dry asset with no static water, cloth or simulated fluid');
   }
   const maxVoxelSize = row.category === 'prop' || (row.round === 6 && row.category === 'flora') ? 0.0625 : 0.05;

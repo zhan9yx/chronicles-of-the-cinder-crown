@@ -511,7 +511,7 @@ export function build(options = {}) {
     facadePlan,
     interiorMeta,
     kineticMetadata,
-    waterFeatures,
+    fluidContainers,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });

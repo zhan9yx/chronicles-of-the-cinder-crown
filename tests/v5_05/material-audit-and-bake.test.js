@@ -254,47 +254,54 @@ test('V5-05 negative gate: matte is NEVER mapped to stone and strictMaterials re
   const resolvedMatteVoxel = resolveDeclaredMaterial('matte_voxel');
   assert.equal(resolvedMatteVoxel.id, 29);
 
-  // Live strict export rejects explicit "matte" asset (c10_alp_crevice_snow_lotus)
+  // Batch L1 positive proof: previously failing flora now pass strict semantic materials
   const tmpDir = makeTempDir(t);
+  const fixedScan = await auditCatalogMaterials({
+    ids: ['c10_alp_crevice_snow_lotus', 'c10_alp_coldwind_tussock_grass'],
+    inProcess: true,
+  });
+  assert.equal(fixedScan.summary.failedEntries, 0, 'Batch L1 fixed alpine flora must pass strict semantic audit');
+
+  // Live strict export rejects explicit "matte" prop (c10_alp_dwarven_boundary_cairn)
   await assert.rejects(
     () => exportSingleAsset(
-      { entryId: 'c10_alp_crevice_snow_lotus', packId: 'pack_c10_alpine_snow_and_highland_flora' },
+      { entryId: 'c10_alp_dwarven_boundary_cairn', packId: 'pack_c10_alpine_snow_and_highland_flora' },
       { outDir: tmpDir, strictMaterials: true, quiet: true },
     ),
     /\[semantic-materials\].*missing or undeclared key "matte"/,
   );
 
-  // Live strict export rejects forbidden matte_voxel ID 29 asset (c10_alp_coldwind_tussock_grass)
+  // Live strict export rejects forbidden matte_voxel ID 29 prop (c10_alp_wind_eroded_shale_outcrop)
   await assert.rejects(
     () => exportSingleAsset(
-      { entryId: 'c10_alp_coldwind_tussock_grass', packId: 'pack_c10_alpine_snow_and_highland_flora' },
+      { entryId: 'c10_alp_wind_eroded_shale_outcrop', packId: 'pack_c10_alpine_snow_and_highland_flora' },
       { outDir: tmpDir, strictMaterials: true, quiet: true },
     ),
     /\[semantic-materials\].*forbidden fallback "matte_voxel"/,
   );
 
-  // Live pre-scanner classifies c10_alp_crevice_snow_lotus as asset_declared_matte
-  // and c10_alp_coldwind_tussock_grass as missing_material_keys via exact runtime stack frame
+  // Live pre-scanner classifies c10_alp_dwarven_boundary_cairn as asset_declared_matte
+  // and c10_alp_wind_eroded_shale_outcrop as missing_material_keys via exact runtime stack frame
   const scan = await auditCatalogMaterials({
-    ids: ['c10_alp_crevice_snow_lotus', 'c10_alp_coldwind_tussock_grass', 'pi_item_lantern_small'],
+    ids: ['c10_alp_dwarven_boundary_cairn', 'c10_alp_wind_eroded_shale_outcrop', 'pi_item_lantern_small'],
     inProcess: true,
   });
   assert.equal(scan.summary.auditedEntries, 3);
   assert.equal(scan.summary.passedEntries, 1);
   assert.equal(scan.summary.failedEntries, 2);
 
-  const lotusFail = scan.failures.find((f) => f.entryId === 'c10_alp_crevice_snow_lotus');
-  assert.ok(lotusFail);
-  assert.equal(lotusFail.failureKind, FAILURE_KINDS.ASSET_DECLARED_MATTE);
-  assert.equal(lotusFail.rawKey, 'matte');
-  assert.equal(lotusFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
+  const cairnFail = scan.failures.find((f) => f.entryId === 'c10_alp_dwarven_boundary_cairn');
+  assert.ok(cairnFail);
+  assert.equal(cairnFail.failureKind, FAILURE_KINDS.ASSET_DECLARED_MATTE);
+  assert.equal(cairnFail.rawKey, 'matte');
+  assert.equal(cairnFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
 
-  const tussockFail = scan.failures.find((f) => f.entryId === 'c10_alp_coldwind_tussock_grass');
-  assert.ok(tussockFail);
-  assert.equal(tussockFail.failureKind, FAILURE_KINDS.MISSING_MATERIAL_KEYS);
-  assert.equal(tussockFail.rawKey, 'matte_voxel');
-  assert.equal(tussockFail.module, 'src/content/packs/flora/alpine_snow_and_highland_flora/index.js');
-  assert.equal(tussockFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
+  const shaleFail = scan.failures.find((f) => f.entryId === 'c10_alp_wind_eroded_shale_outcrop');
+  assert.ok(shaleFail);
+  assert.equal(shaleFail.failureKind, FAILURE_KINDS.MISSING_MATERIAL_KEYS);
+  assert.equal(shaleFail.rawKey, 'matte_voxel');
+  assert.equal(shaleFail.module, 'src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js');
+  assert.equal(shaleFail.ownershipLane, OWNERSHIP_LANES.LOCAL_ASSET_FIX);
 
   // Verify stack parser helper directly
   const parsed = extractCallerSourceFromStack(
@@ -307,9 +314,9 @@ test('V5-05 negative gate: matte is NEVER mapped to stone and strictMaterials re
 
 test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage coverage accounting', async (t) => {
   const outDir = makeTempDir(t);
-  const mixedIds = ['pi_item_lantern_small', 'c10_alp_crevice_snow_lotus', 'pi_item_wooden_bucket'];
+  const mixedIds = ['pi_item_lantern_small', 'c10_alp_dwarven_boundary_cairn', 'pi_item_wooden_bucket'];
 
-  // 1. Cold bake with --continue-on-error isolates failing flora without blocking clean props
+  // 1. Cold bake with --continue-on-error isolates failing prop without blocking clean props
   const firstRun = await bakeWorldCatalog({
     registry,
     outDir,
@@ -321,7 +328,7 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   assert.equal(firstRun.ok, false);
   assert.equal(firstRun.exportedCount, 2);
   assert.equal(firstRun.failedCount, 1);
-  assert.equal(firstRun.failed[0].id, 'c10_alp_crevice_snow_lotus');
+  assert.equal(firstRun.failed[0].id, 'c10_alp_dwarven_boundary_cairn');
   assert.equal(firstRun.failed[0].failureKind, 'asset_declared_matte');
   assert.equal(firstRun.failed[0].rawKey, 'matte');
   assert.equal(firstRun.failed[0].ownershipLane, 'local_asset_fix');
@@ -331,7 +338,7 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   const failedDoc = loadFailedManifest(outDir);
   assert.equal(failedDoc.exists, true);
   assert.equal(Object.keys(failedDoc.entries).length, 1);
-  assert.equal(failedDoc.entries.c10_alp_crevice_snow_lotus.rawKey, 'matte');
+  assert.equal(failedDoc.entries.c10_alp_dwarven_boundary_cairn.rawKey, 'matte');
 
   // 2. Resume run via bake-world-catalog.mjs CLI skips the 2 cached clean assets and keeps failure isolated
   let resumeStdout = '';
@@ -375,10 +382,10 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   assert.equal(cov.bakeFailures.byFailureKind.asset_declared_matte, 1);
   assert.equal(cov.productionForbiddenMaterialCount, 0);
 
-  const lotusRow = cov.entries.find((e) => e.assetId === 'c10_alp_crevice_snow_lotus');
-  assert.equal(lotusRow.status, 'missing');
-  assert.equal(lotusRow.bakeFailed, true);
-  assert.equal(lotusRow.bakeFailure.rawKey, 'matte');
+  const cairnRow = cov.entries.find((e) => e.assetId === 'c10_alp_dwarven_boundary_cairn');
+  assert.equal(cairnRow.status, 'missing');
+  assert.equal(cairnRow.bakeFailed, true);
+  assert.equal(cairnRow.bakeFailure.rawKey, 'matte');
   const human = formatHumanCoverageSummary(cov);
   assert.ok(human.includes('Bake Failures (1 recorded in failed_manifest.json)'));
   assert.equal(human.includes(' \u00b7 '), false);
@@ -401,7 +408,7 @@ test('V5-05 failure-isolated bake + resume + failed_manifest.json + 5-stage cove
   // 5. Reconciling resolved failure clears it from failed_manifest.json
   const reconciled = reconcileFailedManifest({
     priorEntries: failedDoc.entries,
-    succeededIds: ['c10_alp_crevice_snow_lotus'],
+    succeededIds: ['c10_alp_dwarven_boundary_cairn'],
     failedItems: [],
   });
   assert.equal(reconciled.totalFailed, 0);
