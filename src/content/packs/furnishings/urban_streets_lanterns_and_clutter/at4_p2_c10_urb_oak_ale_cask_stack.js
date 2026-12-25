@@ -29,6 +29,11 @@ const LOWER_CRADLE_Y = 0.176;
 const UPPER_CRADLE_Y = 0.64;
 const LEDGE_TOP_Y = 0.704;
 
+const MAT_TIMBER = 'timber';
+const MAT_ENDGRAIN = 'endgrain';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+
 const P = Object.freeze({
   tarredOak: paint('timber', 0x382517),
   darkOak: paint('timber', 0x5c3a20),
@@ -84,28 +89,28 @@ function sculptHorizontalOakCask(g, cx, cy, zMin, zMax, maxR, isHighDetail) {
         const x = cx + dx;
         const y = cy + dy;
         if (isRim) {
-          if (d >= r - 1.35) g.set(x, y, z, P.darkOak);
+          if (d >= r - 1.35) g.set(x, y, z, P.darkOak, MAT_TIMBER);
         } else if (isHead) {
           const plankAlt = ((Math.floor(dx + maxR)) % 4 === 0);
-          g.set(x, y, z, d >= r - 1.1 ? P.darkOak : (plankAlt ? P.agedOak : P.warmOak));
+          g.set(x, y, z, d >= r - 1.1 ? P.darkOak : (plankAlt ? P.agedOak : P.warmOak), MAT_TIMBER);
         } else if (d >= r - 1.4) {
           if (isHoop) {
             const rivet = isHighDetail && ((Math.abs(dx) < 1 && Math.abs(dy - r) < 1.5) || (Math.abs(dy) < 1 && Math.abs(dx - r) < 1.5));
-            g.set(x, y, z, rivet ? P.ironRivet : P.ironDark);
+            g.set(x, y, z, rivet ? P.ironRivet : P.ironDark, MAT_METAL);
           } else {
             const stave = Math.round(Math.atan2(dy, dx) * 3.5);
-            g.set(x, y, z, (stave & 1) === 0 ? P.agedOak : P.darkOak);
+            g.set(x, y, z, (stave & 1) === 0 ? P.agedOak : P.darkOak, MAT_TIMBER);
           }
         }
       }
     }
   }
   const tapZ = zMax;
-  g.box(cx - 1, cy - Math.round(maxR * 0.35), tapZ, cx + 1, cy - Math.round(maxR * 0.35) + 1, tapZ + 3, P.brassTrim);
-  g.box(cx, cy - Math.round(maxR * 0.35) - 2, tapZ + 2, cx, cy - Math.round(maxR * 0.35), tapZ + 3, P.brassTrim);
+  g.box(cx - 1, cy - Math.round(maxR * 0.35), tapZ, cx + 1, cy - Math.round(maxR * 0.35) + 1, tapZ + 3, P.brassTrim, MAT_BRASS);
+  g.box(cx, cy - Math.round(maxR * 0.35) - 2, tapZ + 2, cx, cy - Math.round(maxR * 0.35), tapZ + 3, P.brassTrim, MAT_BRASS);
   if (isHighDetail) {
-    g.box(cx - 1, cy - Math.round(maxR * 0.35) + 2, tapZ + 2, cx + 1, cy - Math.round(maxR * 0.35) + 3, tapZ + 2, P.ironDark);
-    g.box(cx - 1, cy + Math.round(maxR) - 1, Math.round(zMid) - 1, cx + 1, cy + Math.round(maxR), Math.round(zMid) + 1, P.plaqueFace);
+    g.box(cx - 1, cy - Math.round(maxR * 0.35) + 2, tapZ + 2, cx + 1, cy - Math.round(maxR * 0.35) + 3, tapZ + 2, P.ironDark, MAT_METAL);
+    g.box(cx - 1, cy + Math.round(maxR) - 1, Math.round(zMid) - 1, cx + 1, cy + Math.round(maxR), Math.round(zMid) + 1, P.plaqueFace, MAT_ENDGRAIN);
   }
 }
 
@@ -311,7 +316,7 @@ function alignBuffersGroundZero(handle) {
 
 function carveConcaveCradleBeam(g, x0, x1, yBase, yTop, z0, z1, saddles, isHighDetail) {
   // Solid oak cradle beam body
-  g.box(x0, yBase, z0, x1, yTop, z1, P.agedOak);
+  g.box(x0, yBase, z0, x1, yTop, z1, P.agedOak, MAT_TIMBER);
   // Carve semicircular concave saddles for casks
   for (const s of saddles) {
     const { cx, r, bellyY } = s;
@@ -324,7 +329,7 @@ function carveConcaveCradleBeam(g, x0, x1, yBase, yTop, z0, z1, saddles, isHighD
         g.clearBox(x, Math.max(bellyY, cutY), z0, x, yTop + 1, z1);
         if (isHighDetail && cutY >= bellyY && cutY - 1 >= yBase) {
           // Anti-slip dark iron wear strip lining the concave saddle curve
-          g.box(x, cutY - 1, z0 + 1, x, cutY - 1, z1 - 1, P.ironMid);
+          g.box(x, cutY - 1, z0 + 1, x, cutY - 1, z1 - 1, P.ironMid, MAT_METAL);
         }
       }
     }
@@ -338,8 +343,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Heavy tarred-oak ground skids flush at Y = 0 (y = 0..5)
   for (const sz of [9, 40]) {
-    g.box(6, 0, sz, 90, 2, sz + 7, P.tarredOak);
-    g.box(6, 3, sz, 90, 5, sz + 7, P.darkOak);
+    g.box(6, 0, sz, 90, 2, sz + 7, P.tarredOak, MAT_TIMBER);
+    g.box(6, 3, sz, 90, 5, sz + 7, P.darkOak, MAT_TIMBER);
     if (isHighDetail) {
       // Beveled skid ends & center moisture drainage cutouts
       g.clearBox(6, 0, sz, 7, 1, sz + 7);
@@ -351,12 +356,12 @@ export function build(id = entryId, ctx = {}) {
 
   // Three heavy transverse sleeper sills binding front & rear ground skids (y = 2..7)
   for (const sx of [9, 44, 79]) {
-    g.box(sx, 2, 7, sx + 8, 7, 49, P.darkOak);
+    g.box(sx, 2, 7, sx + 8, 7, 49, P.darkOak, MAT_TIMBER);
     if (isHighDetail) {
-      g.box(sx, 6, 7, sx + 8, 7, 8, P.ironDark);
-      g.box(sx, 6, 48, sx + 8, 7, 49, P.ironDark);
-      g.set(sx + 4, 7, 7, P.ironRivet);
-      g.set(sx + 4, 7, 49, P.ironRivet);
+      g.box(sx, 6, 7, sx + 8, 7, 8, P.ironDark, MAT_METAL);
+      g.box(sx, 6, 48, sx + 8, 7, 49, P.ironDark, MAT_METAL);
+      g.set(sx + 4, 7, 7, P.ironRivet, MAT_METAL);
+      g.set(sx + 4, 7, 49, P.ironRivet, MAT_METAL);
     }
   }
 
@@ -368,14 +373,14 @@ export function build(id = entryId, ctx = {}) {
     [80, 40],
   ];
   for (const [px, pz] of postCoords) {
-    g.box(px, 6, pz, px + 7, 61, pz + 7, P.darkOak);
+    g.box(px, 6, pz, px + 7, 61, pz + 7, P.darkOak, MAT_TIMBER);
     // Cast-iron decorative cap on post top (y = 62..64)
-    g.box(px, 62, pz, px + 7, 63, pz + 7, P.ironDark);
-    g.box(px + 2, 64, pz + 2, px + 5, 64, pz + 5, P.brassTrim);
+    g.box(px, 62, pz, px + 7, 63, pz + 7, P.ironDark, MAT_METAL);
+    g.box(px + 2, 64, pz + 2, px + 5, 64, pz + 5, P.brassTrim, MAT_BRASS);
 
     // Lower & upper wrought-iron collar L-brackets
-    g.box(px - 1, 7, pz - 1, px + 8, 10, pz + 8, P.ironDark);
-    g.box(px - 1, 35, pz - 1, px + 8, 38, pz + 8, P.ironDark);
+    g.box(px - 1, 7, pz - 1, px + 8, 10, pz + 8, P.ironDark, MAT_METAL);
+    g.box(px - 1, 35, pz - 1, px + 8, 38, pz + 8, P.ironDark, MAT_METAL);
     if (isHighDetail) {
       // Chamfered corner flutes along mid-post shaft
       g.clearBox(px, 14, pz, px, 32, pz);
@@ -383,41 +388,41 @@ export function build(id = entryId, ctx = {}) {
       g.clearBox(px, 14, pz + 7, px, 32, pz + 7);
       g.clearBox(px + 7, 14, pz + 7, px + 7, 32, pz + 7);
       // Forged iron rivets & brass bolts on brackets
-      g.set(px + 3, 8, pz - 1, P.ironRivet);
-      g.set(px + 3, 8, pz + 8, P.ironRivet);
-      g.set(px + 3, 36, pz - 1, P.brassTrim);
-      g.set(px + 3, 36, pz + 8, P.brassTrim);
+      g.set(px + 3, 8, pz - 1, P.ironRivet, MAT_METAL);
+      g.set(px + 3, 8, pz + 8, P.ironRivet, MAT_METAL);
+      g.set(px + 3, 36, pz - 1, P.brassTrim, MAT_BRASS);
+      g.set(px + 3, 36, pz + 8, P.brassTrim, MAT_BRASS);
     }
   }
 
   // Side horizontal tie rails & angled knee braces (left x = 10..15, right x = 81..86)
   for (const rx of [10, 81]) {
-    g.box(rx, 20, 16, rx + 5, 24, 40, P.agedOak);
-    g.box(rx, 44, 16, rx + 5, 48, 40, P.agedOak);
-    g.box(rx, 55, 16, rx + 5, 59, 40, P.darkOak);
+    g.box(rx, 20, 16, rx + 5, 24, 40, P.agedOak, MAT_TIMBER);
+    g.box(rx, 44, 16, rx + 5, 48, 40, P.agedOak, MAT_TIMBER);
+    g.box(rx, 55, 16, rx + 5, 59, 40, P.darkOak, MAT_TIMBER);
     if (isHighDetail) {
       // Diagonal knee braces on side frames
       for (let i = 0; i < 8; i += 1) {
-        g.box(rx + 1, 25 + i, 17 + i, rx + 4, 27 + i, 19 + i, P.warmOak);
-        g.box(rx + 1, 25 + i, 39 - i, rx + 4, 27 + i, 37 - i, P.warmOak);
+        g.box(rx + 1, 25 + i, 17 + i, rx + 4, 27 + i, 19 + i, P.warmOak, MAT_TIMBER);
+        g.box(rx + 1, 25 + i, 39 - i, rx + 4, 27 + i, 37 - i, P.warmOak, MAT_TIMBER);
       }
     }
   }
 
   // Rear heavy X-bracing & top rear stretcher beam (z = 11..14)
-  g.box(16, 55, 10, 80, 60, 15, P.darkOak);
+  g.box(16, 55, 10, 80, 60, 15, P.darkOak, MAT_TIMBER);
   for (let t = 0; t <= 42; t += 1) {
     const bx1 = 17 + Math.round((t / 42) * 62);
     const bx2 = 79 - Math.round((t / 42) * 62);
     const by = 12 + t;
-    g.box(bx1 - 1, by, 11, bx1 + 1, by + 2, 13, P.agedOak);
-    g.box(bx2 - 1, by, 11, bx2 + 1, by + 2, 13, P.agedOak);
+    g.box(bx1 - 1, by, 11, bx1 + 1, by + 2, 13, P.agedOak, MAT_TIMBER);
+    g.box(bx2 - 1, by, 11, bx2 + 1, by + 2, 13, P.agedOak, MAT_TIMBER);
   }
   // Center iron X-brace gusset plate
-  g.box(45, 31, 10, 51, 37, 14, P.ironDark);
+  g.box(45, 31, 10, 51, 37, 14, P.ironDark, MAT_METAL);
   if (isHighDetail) {
-    g.set(48, 34, 10, P.brassTrim);
-    g.set(48, 34, 14, P.brassTrim);
+    g.set(48, 34, 10, P.brassTrim, MAT_BRASS);
+    g.set(48, 34, 14, P.brassTrim, MAT_BRASS);
   }
 
   // 3. Lower-tier dual concave curved oak cask cradles (z = 12..17 & z = 38..43, y = 8..19)
@@ -429,7 +434,7 @@ export function build(id = entryId, ctx = {}) {
   carveConcaveCradleBeam(g, 16, 80, 8, 19, 38, 43, lowerSaddles, isHighDetail);
   // Longitudinal tie cleats connecting front & rear lower cradle horns
   for (const hx of [16, 46, 77]) {
-    g.box(hx, 8, 17, hx + 3, 14, 38, P.darkOak);
+    g.box(hx, 8, 17, hx + 3, 14, 38, P.darkOak, MAT_TIMBER);
   }
 
   // 4. Upper-tier central concave oak cask cradle (z = 12..17 & z = 38..43, y = 36..48)
@@ -440,38 +445,38 @@ export function build(id = entryId, ctx = {}) {
   carveConcaveCradleBeam(g, 16, 80, 36, 48, 38, 43, upperSaddles, isHighDetail);
   // Under-beam wrought-iron U-stirrups supporting upper cradle beams
   for (const ux of [28, 48, 68]) {
-    g.box(ux - 1, 35, 11, ux + 1, 38, 18, P.ironDark);
-    g.box(ux - 1, 35, 37, ux + 1, 38, 44, P.ironDark);
+    g.box(ux - 1, 35, 11, ux + 1, 38, 18, P.ironDark, MAT_METAL);
+    g.box(ux - 1, 35, 37, ux + 1, 38, 44, P.ironDark, MAT_METAL);
   }
 
   // Flanking flat utility ledges on left (x = 16..29) and right (x = 67..80) of upper tier (y = 42..44)
-  g.box(16, 42, 14, 29, 44, 41, P.warmOak);
-  g.box(67, 42, 14, 80, 44, 41, P.warmOak);
+  g.box(16, 42, 14, 29, 44, 41, P.warmOak, MAT_TIMBER);
+  g.box(67, 42, 14, 80, 44, 41, P.warmOak, MAT_TIMBER);
   if (isHighDetail) {
     // Low iron rim lip on outer ledge edges
-    g.box(16, 45, 15, 17, 45, 40, P.ironMid);
-    g.box(79, 45, 15, 80, 45, 40, P.ironMid);
+    g.box(16, 45, 15, 17, 45, 40, P.ironMid, MAT_METAL);
+    g.box(79, 45, 15, 80, 45, 40, P.ironMid, MAT_METAL);
   }
 
   // 5. Front copper-lined anti-drip ale gutter trough (x = 16..80, y = 3..9, z = 48..55)
-  g.box(16, 4, 48, 80, 9, 55, P.darkOak);
+  g.box(16, 4, 48, 80, 9, 55, P.darkOak, MAT_TIMBER);
   // Hollow inner drip channel lined in dark copper
   g.clearBox(18, 6, 49, 78, 9, 53);
-  g.box(18, 5, 49, 78, 5, 53, P.copperLining);
+  g.box(18, 5, 49, 78, 5, 53, P.copperLining, MAT_BRASS);
   if (isHighDetail) {
-    g.box(18, 6, 49, 78, 8, 49, P.copperLining);
-    g.box(18, 6, 53, 78, 8, 53, P.copperLining);
+    g.box(18, 6, 49, 78, 8, 49, P.copperLining, MAT_BRASS);
+    g.box(18, 6, 53, 78, 8, 53, P.copperLining, MAT_BRASS);
   }
   // Three wrought-iron trough support brackets bolted to front skid
   for (const gx of [22, 48, 74]) {
-    g.box(gx - 1, 2, 47, gx + 1, 5, 54, P.ironDark);
-    g.box(gx - 1, 4, 54, gx + 1, 9, 56, P.ironDark);
+    g.box(gx - 1, 2, 47, gx + 1, 5, 54, P.ironDark, MAT_METAL);
+    g.box(gx - 1, 4, 54, gx + 1, 9, 56, P.ironDark, MAT_METAL);
     if (isHighDetail) {
-      g.set(gx, 7, 56, P.ironRivet);
+      g.set(gx, 7, 56, P.ironRivet, MAT_METAL);
     }
   }
   // Left-end brass drain spout & removable plug
-  g.box(13, 5, 50, 16, 7, 52, P.brassTrim);
+  g.box(13, 5, 50, 16, 7, 52, P.brassTrim, MAT_BRASS);
   g.clearBox(13, 6, 51, 15, 6, 51);
 
   // 5B. Three seated horizontal oak ale casks with iron hoops & front brass spigots (Wave-26D rebuild)
@@ -480,24 +485,24 @@ export function build(id = entryId, ctx = {}) {
   sculptHorizontalOakCask(g, 48, 52, 10, 44, 12.6, isHighDetail);
 
   // 6. Top-front header beam & tavern freight/vintage wooden plaque (x = 32..64, y = 54..64, z = 45..49)
-  g.box(16, 56, 41, 80, 60, 46, P.darkOak);
+  g.box(16, 56, 41, 80, 60, 46, P.darkOak, MAT_TIMBER);
   // Wrought-iron backing frame
-  g.box(32, 54, 46, 64, 64, 48, P.ironDark);
+  g.box(32, 54, 46, 64, 64, 48, P.ironDark, MAT_METAL);
   // Clean pale ash-wood plaque face for text port
-  g.box(34, 55, 48, 62, 63, 49, P.plaqueFace);
+  g.box(34, 55, 48, 62, 63, 49, P.plaqueFace, MAT_ENDGRAIN);
   if (isHighDetail) {
     // Corner brass studs & subtle wood border inset
-    g.set(33, 55, 48, P.brassTrim);
-    g.set(63, 55, 48, P.brassTrim);
-    g.set(33, 63, 48, P.brassTrim);
-    g.set(63, 63, 48, P.brassTrim);
-    g.box(35, 56, 49, 61, 56, 49, P.warmOak);
-    g.box(35, 62, 49, 61, 62, 49, P.warmOak);
+    g.set(33, 55, 48, P.brassTrim, MAT_BRASS);
+    g.set(63, 55, 48, P.brassTrim, MAT_BRASS);
+    g.set(33, 63, 48, P.brassTrim, MAT_BRASS);
+    g.set(63, 63, 48, P.brassTrim, MAT_BRASS);
+    g.box(35, 56, 49, 61, 56, 49, P.warmOak, MAT_TIMBER);
+    g.box(35, 62, 49, 61, 62, 49, P.warmOak, MAT_TIMBER);
   }
 
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, g, { ...ctx, lodLevel: lod, inspectGrid: undefined }, {
     furnishingMeta,
     atomicSpec,
     groundOffsetY: 0,

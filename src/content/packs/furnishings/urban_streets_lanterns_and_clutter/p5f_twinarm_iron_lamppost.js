@@ -167,7 +167,7 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) & 255;
 }
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat = 'iron') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -175,10 +175,10 @@ function setCell(g, x, y, z, col) {
   const gy = g.dimY ?? g.h ?? g.height;
   const gz = g.dimZ ?? g.d ?? g.depth;
   if (ix < 0 || ix >= gx || iy < 0 || iy >= gy || iz < 0 || iz >= gz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, mat);
 }
 
-function stampOctagonLayer(g, cx, y, cz, radius, colFn) {
+function stampOctagonLayer(g, cx, y, cz, radius, colFn, matFn) {
   const rCeil = Math.ceil(radius);
   for (let dz = -rCeil; dz <= rCeil; dz += 1) {
     for (let dx = -rCeil; dx <= rCeil; dx += 1) {
@@ -186,13 +186,14 @@ function stampOctagonLayer(g, cx, y, cz, radius, colFn) {
       if (oct <= radius) {
         const px = cx + dx;
         const pz = cz + dz;
-        setCell(g, px, y, pz, colFn(px, y, pz, dx, dz, oct));
+        const mat = typeof matFn === 'function' ? matFn(px, y, pz, dx, dz, oct) : (matFn || 'iron');
+        setCell(g, px, y, pz, colFn(px, y, pz, dx, dz, oct), mat);
       }
     }
   }
 }
 
-function stampCurve(g, pts, r, col) {
+function stampCurve(g, pts, r, col, mat = 'forged_metal') {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.18;
   for (let i = 0; i < pts.length - 1; i += 1) {
@@ -208,7 +209,7 @@ function stampCurve(g, pts, r, col) {
         for (let dz = -ri; dz <= ri; dz += 1) {
           for (let dx = -ri; dx <= ri; dx += 1) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -316,7 +317,7 @@ export function build(id = entryId, ctx = {}) {
       if (py === 4 || py === 8) return oct >= r - 1.2 ? C_STONE_TRIM : C_STONE_LIGHT;
       const h = hash3(Math.floor(px / 2), py, Math.floor(pz / 2));
       return h < 80 ? C_STONE_DEEP : h < 185 ? C_STONE_MID : C_STONE_LIGHT;
-    });
+    }, 'ashlar');
   }
 
   // =========================================================================
@@ -333,6 +334,12 @@ export function build(id = entryId, ctx = {}) {
       if (py === 12 || py === 25 || py === 26) return C_BRONZE_DARK;
       const isFlute = (Math.abs(dx) === 0 || Math.abs(dz) === 0 || Math.abs(dx) === Math.abs(dz));
       return isFlute ? C_IRON_MID : C_IRON_DEEP;
+    }, (px, py, pz, dx, dz, oct) => {
+      if (py === 10 && oct >= baseR - 1.1 && (Math.abs(dx) === Math.abs(dz) || dx === 0 || dz === 0)) {
+        return 'brass';
+      }
+      if (py === 12 || py === 25 || py === 26) return 'brass';
+      return 'forged_metal';
     });
   }
 
@@ -348,28 +355,29 @@ export function build(id = entryId, ctx = {}) {
       if (isRing) return C_BRONZE_DARK;
       const flute = (dx === 0 || dz === 0);
       return flute ? C_IRON_MID : C_IRON_DARK;
-    });
+    }, () => (isRing ? 'brass' : 'iron'));
   }
 
   // Street-ward numeral plaque riveted to +Z and -Z column faces (y = 48..57)
-  g.box(CX - 3, 48, CZ + 3, CX + 3, 57, CZ + 5, C_BRONZE_DARK);
-  g.box(CX - 2, 49, CZ + 5, CX + 2, 56, CZ + 5, C_PLAQUE);
-  g.box(CX - 1, 51, CZ + 5, CX + 1, 54, CZ + 5, C_IRON_DEEP);
-  g.box(CX - 3, 48, CZ - 5, CX + 3, 57, CZ - 3, C_BRONZE_DARK);
-  g.box(CX - 2, 49, CZ - 5, CX + 2, 56, CZ - 5, C_PLAQUE);
+  g.box(CX - 3, 48, CZ + 3, CX + 3, 57, CZ + 5, C_BRONZE_DARK, 'brass');
+  g.box(CX - 2, 49, CZ + 5, CX + 2, 56, CZ + 5, C_PLAQUE, 'glaze');
+  g.box(CX - 1, 51, CZ + 5, CX + 1, 54, CZ + 5, C_IRON_DEEP, 'iron');
+  g.box(CX - 3, 48, CZ - 5, CX + 3, 57, CZ - 3, C_BRONZE_DARK, 'brass');
+  g.box(CX - 2, 49, CZ - 5, CX + 2, 56, CZ - 5, C_PLAQUE, 'glaze');
 
   // Mid-height lamplighter's maintenance ladder crossbar (y = 74..76, x = 23..49)
-  g.box(25, 74, CZ - 1, 47, 76, CZ + 1, C_IRON_DARK);
-  g.box(24, 73, CZ - 1, 25, 77, CZ + 1, C_BRASS_GOLD);
-  g.box(47, 73, CZ - 1, 48, 77, CZ + 1, C_BRASS_GOLD);
-  g.box(22, 74, CZ, 23, 76, CZ, C_BRASS_BRIGHT);
-  g.box(49, 74, CZ, 50, 76, CZ, C_BRASS_BRIGHT);
+  g.box(25, 74, CZ - 1, 47, 76, CZ + 1, C_IRON_DARK, 'forged_metal');
+  g.box(24, 73, CZ - 1, 25, 77, CZ + 1, C_BRASS_GOLD, 'brass');
+  g.box(47, 73, CZ - 1, 48, 77, CZ + 1, C_BRASS_GOLD, 'brass');
+  g.box(22, 74, CZ, 23, 76, CZ, C_BRASS_BRIGHT, 'brass');
+  g.box(49, 74, CZ, 50, 76, CZ, C_BRASS_BRIGHT, 'brass');
 
   // Crown finial spire rising from y = 107..122 (weathervane mounts on top at y = 122)
   for (let y = 107; y <= 122; y += 1) {
     const r = y <= 112 ? 3.2 - (y - 107) * 0.25 : y <= 116 ? 2.1 : 1.4;
     stampOctagonLayer(g, CX, y, CZ, r, (px, py) =>
-      py === 112 || py === 116 || py === 121 ? C_BRASS_GOLD : C_IRON_DARK);
+      py === 112 || py === 116 || py === 121 ? C_BRASS_GOLD : C_IRON_DARK,
+      (px, py) => (py === 112 || py === 116 || py === 121 ? 'brass' : 'forged_metal'));
   }
 
   // =========================================================================
@@ -384,7 +392,7 @@ export function build(id = entryId, ctx = {}) {
       [CX + dir * 18, 116, CZ],
       [CX + dir * 22, 113, CZ],
     ];
-    stampCurve(g, mainArmPts, 1.35, C_IRON_DEEP);
+    stampCurve(g, mainArmPts, 1.35, C_IRON_DEEP, 'forged_metal');
     // Lower scrollwork support strut & inner spiral volute
     const scrollPts = [
       [CX + dir * 3, 94, CZ],
@@ -393,11 +401,11 @@ export function build(id = entryId, ctx = {}) {
       [CX + dir * 18, 111, CZ],
       [CX + dir * 21, 113, CZ],
     ];
-    stampCurve(g, scrollPts, 1.0, C_IRON_MID);
+    stampCurve(g, scrollPts, 1.0, C_IRON_MID, 'forged_metal');
     // Decorative brass volute rosette in the crook of each arm
     const rx = CX + dir * 10;
-    g.box(rx - 1, 104, CZ - 1, rx + 1, 107, CZ + 1, C_BRONZE_DARK);
-    g.box(rx, 105, CZ - 1, rx, 106, CZ + 1, C_BRASS_GOLD);
+    g.box(rx - 1, 104, CZ - 1, rx + 1, 107, CZ + 1, C_BRONZE_DARK, 'brass');
+    g.box(rx, 105, CZ - 1, rx, 106, CZ + 1, C_BRASS_GOLD, 'brass');
   }
 
   // =========================================================================
@@ -405,32 +413,33 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   for (const lx of [LEFT_LANTERN_X, RIGHT_LANTERN_X]) {
     // Suspension hook & upper stepped hexagonal brass/verdigris pagoda hood (y = 107..114)
-    g.box(lx - 1, 112, CZ - 1, lx + 1, 114, CZ + 1, C_BRASS_GOLD);
+    g.box(lx - 1, 112, CZ - 1, lx + 1, 114, CZ + 1, C_BRASS_GOLD, 'brass');
     for (let y = 107; y <= 112; y += 1) {
       const r = 6.4 - (y - 107) * 0.9;
       stampOctagonLayer(g, lx, y, CZ, r, (px, py, pz, dx, dz, oct) => {
         if (py === 107) return oct >= r - 1.2 ? C_BRASS_GOLD : C_BRONZE_DARK;
         return py % 2 === 0 ? C_VERDIGRIS : C_BRONZE_DARK;
-      });
+      }, 'brass');
     }
 
     // Lower tapered hexagonal brass & iron lantern bowl + drop finial (y = 89..95)
     for (let y = 89; y <= 95; y += 1) {
       const r = y <= 90 ? 1.5 : y <= 92 ? 3.2 : y <= 94 ? 4.8 : 5.8;
       stampOctagonLayer(g, lx, y, CZ, r, (px, py) =>
-        py === 89 || py === 95 ? C_BRASS_GOLD : C_IRON_DARK);
+        py === 89 || py === 95 ? C_BRASS_GOLD : C_IRON_DARK,
+        (px, py) => (py === 89 || py === 95 ? 'brass' : 'iron'));
     }
 
     // Hollow lantern glass chamber (y = 96..106) with 4 slender bronze corner mullions
     for (const [mx, mz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) {
-      g.box(lx + mx, 95, CZ + mz, lx + mx, 107, CZ + mz, C_BRONZE_DARK);
+      g.box(lx + mx, 95, CZ + mz, lx + mx, 107, CZ + mz, C_BRONZE_DARK, 'brass');
     }
     // Central brass burner pedestal anchored to bowl floor (y = 96..97)
-    g.box(lx - 1, 96, CZ - 1, lx + 1, 97, CZ + 1, C_BRASS_GOLD);
+    g.box(lx - 1, 96, CZ - 1, lx + 1, 97, CZ + 1, C_BRASS_GOLD, 'brass');
 
     // Bright 4x6x4 emissive_glow oil-flame mantle core inside each lantern (360-deg visibility!)
-    g.box(lx - 2, 98, CZ - 2, lx + 1, 103, CZ + 1, PAL.lampFlame, 'emissive_glow');
-    g.box(lx - 1, 99, CZ - 1, lx, 102, CZ, PAL.lampCore, 'emissive_glow');
+    g.box(lx - 2, 98, CZ - 2, lx + 1, 103, CZ + 1, PAL.lampFlame, 'emissive_lamp');
+    g.box(lx - 1, 99, CZ - 1, lx, 102, CZ, PAL.lampCore, 'emissive_lamp');
   }
 
   // Mandatory pre-AO grid inspection
@@ -463,7 +472,7 @@ export function build(id = entryId, ctx = {}) {
     },
   ];
 
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  const handle = finish(id, g, { ...ctx, lodLevel, inspectGrid: undefined }, {
     roughness: 0.52,
     metalness: 0.58,
     groundOffsetY: 0,
@@ -477,18 +486,18 @@ export function build(id = entryId, ctx = {}) {
   // Pivot-centered wrought-iron & brass directional weathervane finial (`20x12x6`, localMinY === 0)
   const vaneGrid = new VoxelCraftGrid(20, 12, 6, { voxelSizeMeters: VS });
   // Vertical spindle socket at center (x = 9..10, z = 2..3, y = 0..10)
-  vaneGrid.box(9, 0, 2, 10, 10, 3, C_IRON_DEEP);
-  vaneGrid.box(8, 2, 2, 11, 3, 3, C_BRASS_GOLD);
+  vaneGrid.box(9, 0, 2, 10, 10, 3, C_IRON_DEEP, 'forged_metal');
+  vaneGrid.box(8, 2, 2, 11, 3, 3, C_BRASS_GOLD, 'brass');
   // Horizontal arrow shaft (x = 1..18, y = 6..7, z = 2..3)
-  vaneGrid.box(1, 6, 2, 18, 7, 3, C_BRASS_GOLD);
+  vaneGrid.box(1, 6, 2, 18, 7, 3, C_BRASS_GOLD, 'brass');
   // Arrowhead pointer on right (x = 15..19)
-  vaneGrid.box(15, 5, 2, 17, 8, 3, C_BRASS_BRIGHT);
-  vaneGrid.box(18, 6, 2, 19, 7, 3, C_BRASS_BRIGHT);
+  vaneGrid.box(15, 5, 2, 17, 8, 3, C_BRASS_BRIGHT, 'brass');
+  vaneGrid.box(18, 6, 2, 19, 7, 3, C_BRASS_BRIGHT, 'brass');
   // Ornate wrought-iron tail fin on left (x = 0..5, y = 4..10)
-  vaneGrid.box(1, 4, 2, 5, 9, 3, C_IRON_MID);
-  vaneGrid.box(0, 5, 2, 2, 8, 3, C_BRONZE_DARK);
+  vaneGrid.box(1, 4, 2, 5, 9, 3, C_IRON_MID, 'forged_metal');
+  vaneGrid.box(0, 5, 2, 2, 8, 3, C_BRONZE_DARK, 'brass');
   // Top spire bead
-  vaneGrid.box(9, 10, 2, 10, 11, 3, C_BRASS_BRIGHT);
+  vaneGrid.box(9, 10, 2, 10, 11, 3, C_BRASS_BRIGHT, 'brass');
 
   const vaneNode = buildKineticSubNode(
     VANE_NODE,

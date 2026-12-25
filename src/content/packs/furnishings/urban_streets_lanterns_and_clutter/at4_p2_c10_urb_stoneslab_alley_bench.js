@@ -31,7 +31,10 @@ const DIM_X = 128; // 1.920m total width
 const DIM_Y = 52; // 0.780m total height (including low riveted iron end armrests)
 const DIM_Z = 44; // 0.660m total depth
 
+const MAT_STONE = 'ashlar';
+const MAT_MOSS = 'foliage';
 const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
 
 const SURFACE_TOP_Y = +((32 + 1) * VS).toFixed(4); // 0.495m bare polished bluestone seat top
 
@@ -260,8 +263,8 @@ function createPainters() {
 
 function buildCarvedPedestal(g, P, cx, isHighDetail) {
   // Base plinth resting flush on Y = 0 (y = 0..4, x = cx-8..cx+8, z = 10..34)
-  g.box(cx - 8, 0, 10, cx + 8, 2, 34, P.bluestoneDeep);
-  g.box(cx - 7, 3, 11, cx + 7, 4, 33, P.bluestoneMid);
+  g.box(cx - 8, 0, 10, cx + 8, 2, 34, P.bluestoneDeep, MAT_STONE);
+  g.box(cx - 7, 3, 11, cx + 7, 4, 33, P.bluestoneMid, MAT_STONE);
 
   if (isHighDetail) {
     // Subtle corner bevel cuts on base plinth & faint mossy masonry weathering at ground seam
@@ -270,25 +273,25 @@ function buildCarvedPedestal(g, P, cx, isHighDetail) {
     g.clearBox(cx - 8, 2, 33, cx - 8, 2, 34);
     g.clearBox(cx + 8, 2, 33, cx + 8, 2, 34);
     for (let mz = 13; mz <= 31; mz += 6) {
-      g.box(cx - 8, 0, mz, cx - 8, 0, mz + 1, P.mossSeam);
-      g.box(cx + 8, 0, mz, cx + 8, 0, mz + 1, P.mossSeam);
+      g.box(cx - 8, 0, mz, cx - 8, 0, mz + 1, P.mossSeam, MAT_MOSS);
+      g.box(cx + 8, 0, mz, cx + 8, 0, mz + 1, P.mossSeam, MAT_MOSS);
     }
   }
 
   // Main carved bluestone cheek core (y = 5..23, x = cx-5..cx+5, z = 13..31)
-  g.box(cx - 5, 5, 13, cx + 5, 23, 31, P.bluestoneMid);
+  g.box(cx - 5, 5, 13, cx + 5, 23, 31, P.bluestoneMid, MAT_STONE);
 
   // Front and rear outward-curling volute scroll profiles (z = 10..12 and z = 32..34)
-  g.box(cx - 4, 5, 10, cx + 4, 11, 12, P.bluestoneLight);
-  g.box(cx - 4, 5, 32, cx + 4, 11, 34, P.bluestoneLight);
-  g.box(cx - 4, 18, 10, cx + 4, 24, 12, P.bluestoneLight);
-  g.box(cx - 4, 18, 32, cx + 4, 24, 34, P.bluestoneLight);
+  g.box(cx - 4, 5, 10, cx + 4, 11, 12, P.bluestoneLight, MAT_STONE);
+  g.box(cx - 4, 5, 32, cx + 4, 11, 34, P.bluestoneLight, MAT_STONE);
+  g.box(cx - 4, 18, 10, cx + 4, 24, 12, P.bluestoneLight, MAT_STONE);
+  g.box(cx - 4, 18, 32, cx + 4, 24, 34, P.bluestoneLight, MAT_STONE);
 
   if (isHighDetail) {
     // Volute scroll eye bosses on front/rear upper and lower curls
     for (const sz of [10, 34]) {
-      g.box(cx - 5, 7, sz, cx + 5, 9, sz, P.granitePale);
-      g.box(cx - 5, 20, sz, cx + 5, 22, sz, P.granitePale);
+      g.box(cx - 5, 7, sz, cx + 5, 9, sz, P.granitePale, MAT_STONE);
+      g.box(cx - 5, 20, sz, cx + 5, 22, sz, P.granitePale, MAT_STONE);
     }
     // Waist inward taper & recessed vertical flutes along pedestal sides
     g.clearBox(cx - 5, 12, 13, cx - 5, 17, 14);
@@ -300,20 +303,20 @@ function buildCarvedPedestal(g, P, cx, isHighDetail) {
       g.clearBox(cx + 5, 8, fz, cx + 5, 21, fz);
     }
     // Carved raised bead frame around outer pedestal cheeks
-    g.box(cx - 6, 13, 18, cx - 6, 17, 26, P.bluestoneLight);
-    g.box(cx + 6, 13, 18, cx + 6, 17, 26, P.bluestoneLight);
+    g.box(cx - 6, 13, 18, cx - 6, 17, 26, P.bluestoneLight, MAT_STONE);
+    g.box(cx + 6, 13, 18, cx + 6, 17, 26, P.bluestoneLight, MAT_STONE);
   }
 
   // Stepped stone capital corbel cradling the bench slab (y = 24..25)
-  g.box(cx - 7, 24, 10, cx + 7, 25, 34, P.bluestoneDeep);
-  g.box(cx - 6, 25, 11, cx + 6, 25, 33, P.bluestoneLight);
+  g.box(cx - 7, 24, 10, cx + 7, 25, 34, P.bluestoneDeep, MAT_STONE);
+  g.box(cx - 6, 25, 11, cx + 6, 25, 33, P.bluestoneLight, MAT_STONE);
 }
 
 function buildUnderBenchTieBeam(g, P, isHighDetail) {
   // Elevated open-clearance stone tie-beam connecting both pedestals (y = 9..13, x = 31..97, z = 19..25)
   // Leaves y = 0..8 completely open air underneath the bench
-  g.box(31, 9, 19, 97, 13, 25, P.bluestoneDeep);
-  g.box(33, 10, 20, 95, 12, 24, P.bluestoneMid);
+  g.box(31, 9, 19, 97, 13, 25, P.bluestoneDeep, MAT_STONE);
+  g.box(33, 10, 20, 95, 12, 24, P.bluestoneMid, MAT_STONE);
 
   if (isHighDetail) {
     // Bottom chamfer along front & rear edges of tie-beam
@@ -321,23 +324,23 @@ function buildUnderBenchTieBeam(g, P, isHighDetail) {
     g.clearBox(34, 9, 25, 94, 9, 25);
     // Carved stone mortise collars & locking wedges where beam meets each pedestal
     for (const wx of [34, 92]) {
-      g.box(wx, 8, 18, wx + 2, 14, 26, P.bluestoneLight);
+      g.box(wx, 8, 18, wx + 2, 14, 26, P.bluestoneLight, MAT_STONE);
     }
     // Center carved keystone boss on tie-beam
-    g.box(61, 8, 18, 67, 14, 26, P.bluestoneLight);
-    g.box(62, 10, 18, 66, 12, 26, P.granitePale);
+    g.box(61, 8, 18, 67, 14, 26, P.bluestoneLight, MAT_STONE);
+    g.box(62, 10, 18, 66, 12, 26, P.granitePale, MAT_STONE);
   }
 }
 
 function buildBluestoneSeatSlab(g, P, isHighDetail) {
   // Under-slab drip molding / soffit recess (y = 26, x = 12..116, z = 10..34)
-  g.box(12, 26, 10, 116, 26, 34, P.bluestoneDeep);
+  g.box(12, 26, 10, 116, 26, 34, P.bluestoneDeep, MAT_STONE);
 
   // Thick monolithic chisel-dressed bluestone seat slab body (y = 27..31, x = 10..118, z = 8..36)
-  g.box(10, 27, 8, 118, 31, 36, P.bluestoneMid);
+  g.box(10, 27, 8, 118, 31, 36, P.bluestoneMid, MAT_STONE);
 
   // Beveled top wearing course (y = 32, x = 11..117, z = 9..35) - completely bare & level at SURFACE_TOP_Y
-  g.box(11, 32, 9, 117, 32, 35, P.bluestoneLight);
+  g.box(11, 32, 9, 117, 32, 35, P.bluestoneLight, MAT_STONE);
 
   if (isHighDetail) {
     // Chamfered outer slab corners (all 4 corners beveled cleanly)
@@ -348,15 +351,15 @@ function buildBluestoneSeatSlab(g, P, isHighDetail) {
     }
     // Subtle chisel-dressed perimeter tooling grooves on front & rear vertical slab edges (y = 29)
     for (let tx = 14; tx <= 114; tx += 4) {
-      g.box(tx, 29, 8, tx + 1, 29, 8, P.bluestoneDeep);
-      g.box(tx, 29, 36, tx + 1, 29, 36, P.bluestoneDeep);
+      g.box(tx, 29, 8, tx + 1, 29, 8, P.bluestoneDeep, MAT_STONE);
+      g.box(tx, 29, 36, tx + 1, 29, 36, P.bluestoneDeep, MAT_STONE);
     }
     // Polished lighter stone sheen band along the top bevel lip (still strictly flush at y = 32)
-    g.box(12, 32, 10, 116, 32, 11, P.granitePale);
-    g.box(12, 32, 33, 116, 32, 34, P.granitePale);
+    g.box(12, 32, 10, 116, 32, 11, P.granitePale, MAT_STONE);
+    g.box(12, 32, 33, 116, 32, 34, P.granitePale, MAT_STONE);
     // Fine dressed stone joint lines across top surface
     for (const jx of [44, 84]) {
-      g.box(jx, 32, 10, jx, 32, 34, P.bluestoneMid);
+      g.box(jx, 32, 10, jx, 32, 34, P.bluestoneMid, MAT_STONE);
     }
   }
 }
@@ -378,10 +381,10 @@ function buildIronEndArmrest(g, P, ax, isHighDetail) {
 
   if (isHighDetail) {
     // Brass anchor rivets on stone mounting flanges
-    g.set(ax - 1, 33, 12, P.brassRivet, MAT_METAL);
-    g.set(ax + 1, 33, 14, P.brassRivet, MAT_METAL);
-    g.set(ax - 1, 33, 30, P.brassRivet, MAT_METAL);
-    g.set(ax + 1, 33, 32, P.brassRivet, MAT_METAL);
+    g.set(ax - 1, 33, 12, P.brassRivet, MAT_BRASS);
+    g.set(ax + 1, 33, 14, P.brassRivet, MAT_BRASS);
+    g.set(ax - 1, 33, 30, P.brassRivet, MAT_BRASS);
+    g.set(ax + 1, 33, 32, P.brassRivet, MAT_BRASS);
 
     // Rolled scroll finials dipping slightly at front & rear armrest ends
     g.box(ax - 1, 44, 10, ax + 1, 46, 10, P.ironDark, MAT_METAL);
@@ -395,21 +398,21 @@ function buildIronEndArmrest(g, P, ax, isHighDetail) {
     g.box(ax, 43, 19, ax + 1, 44, 25, P.ironMid, MAT_METAL);
     g.box(ax, 38, 19, ax + 1, 39, 25, P.ironMid, MAT_METAL);
     // Decorative brass center rosette stud
-    g.box(ax - 1, 40, 21, ax + 1, 42, 23, P.brassRivet, MAT_METAL);
+    g.box(ax - 1, 40, 21, ax + 1, 42, 23, P.brassRivet, MAT_BRASS);
   }
 }
 
 function buildWardDedicationPlaque(g, P, isHighDetail) {
   // Mounted on right stone pedestal outer face (x = 107..109, y = 13..21, z = 16..28)
   g.box(107, 13, 16, 108, 21, 28, P.ironDark, MAT_METAL);
-  g.box(109, 14, 17, 109, 20, 27, P.bronzePlaque, MAT_METAL);
+  g.box(109, 14, 17, 109, 20, 27, P.bronzePlaque, MAT_BRASS);
 
   if (isHighDetail) {
     // 4 corner brass mounting rivets
-    g.set(109, 14, 17, P.brassRivet, MAT_METAL);
-    g.set(109, 14, 27, P.brassRivet, MAT_METAL);
-    g.set(109, 20, 17, P.brassRivet, MAT_METAL);
-    g.set(109, 20, 27, P.brassRivet, MAT_METAL);
+    g.set(109, 14, 17, P.brassRivet, MAT_BRASS);
+    g.set(109, 14, 27, P.brassRivet, MAT_BRASS);
+    g.set(109, 20, 17, P.brassRivet, MAT_BRASS);
+    g.set(109, 20, 27, P.brassRivet, MAT_BRASS);
     // Subtle engraved ward inscription lines
     g.box(109, 18, 19, 109, 18, 25, P.ironDark, MAT_METAL);
     g.box(109, 16, 20, 109, 16, 24, P.ironDark, MAT_METAL);
@@ -485,7 +488,7 @@ export function build(id = entryId, ctx = {}) {
   buildWardDedicationPlaque(g, P, isHighDetail);
 
   ctx.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  const handle = finish(id, g, { ...ctx, lodLevel, inspectGrid: undefined }, {
     spec,
     furnishingMeta,
     atomicSpec,

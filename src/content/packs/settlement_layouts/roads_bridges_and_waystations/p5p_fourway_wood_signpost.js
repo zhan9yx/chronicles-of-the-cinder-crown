@@ -100,10 +100,13 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_glow';
+const MAT_STONE = 'stone';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_CRYSTAL = 'glass';
+const MAT_GLOW = 'emissive_lamp';
 
 const PAL = Object.freeze({
   // Octagonal dressed-stone plinth (matte solid)
@@ -142,7 +145,7 @@ const PAL = Object.freeze({
   glowCore: 0xfffbeb,
 });
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -192,7 +195,7 @@ function buildOctagonalStonePlinth(g, stonePaint, isLod1) {
           } else if (((px * 7 + py * 3 + pz * 11) & 15) === 0) {
             col = PAL.stoneWarm;
           }
-          setV(g, px, py, pz, col, MAT_SOLID);
+          setV(g, px, py, pz, col, MAT_STONE);
         }
       }
     }
@@ -232,7 +235,7 @@ function buildOakPostAndHoops(g, oakPaint, isLod1) {
           const col = isStud ? PAL.ironBright : py % 2 === 0 ? PAL.ironMid : PAL.ironAbyss;
           setV(g, px, py, pz, col, MAT_FORGED);
         } else {
-          setV(g, px, py, pz, oakPaint(px, py, pz), MAT_SOLID);
+          setV(g, px, py, pz, oakPaint(px, py, pz), MAT_TIMBER);
         }
       }
     }
@@ -273,7 +276,7 @@ function buildDirectionalSignboard(g, cfg, boardPaint, isLod1) {
         } else if (u > tipStart + 1 && Math.abs(w) === 1) {
           col = PAL.pinePale;
         }
-        setV(g, px, py, pz, col, MAT_SOLID);
+        setV(g, px, py, pz, col, MAT_TIMBER);
       }
     }
   }
@@ -301,7 +304,7 @@ function buildDirectionalSignboard(g, cfg, boardPaint, isLod1) {
           yBase + 4,
           CZ + dirZ * u + perpZ * faceSide,
           PAL.scriptInk,
-          MAT_SOLID
+          MAT_TIMBER
         );
       }
       if ((u % 3) !== 0 && u < length - 9) {
@@ -311,15 +314,15 @@ function buildDirectionalSignboard(g, cfg, boardPaint, isLod1) {
           yBase + 2,
           CZ + dirZ * u + perpZ * faceSide,
           PAL.scriptInk,
-          MAT_SOLID
+          MAT_TIMBER
         );
       }
     }
     // Chalk-white directional chevron near the arrow point
     const chU = length - 5;
-    setV(g, CX + dirX * chU + perpX * faceSide, yBase + 3, CZ + dirZ * chU + perpZ * faceSide, PAL.scriptChalk, MAT_SOLID);
-    setV(g, CX + dirX * (chU - 1) + perpX * faceSide, yBase + 4, CZ + dirZ * (chU - 1) + perpZ * faceSide, PAL.scriptChalk, MAT_SOLID);
-    setV(g, CX + dirX * (chU - 1) + perpX * faceSide, yBase + 2, CZ + dirZ * (chU - 1) + perpZ * faceSide, PAL.scriptChalk, MAT_SOLID);
+    setV(g, CX + dirX * chU + perpX * faceSide, yBase + 3, CZ + dirZ * chU + perpZ * faceSide, PAL.scriptChalk, MAT_TIMBER);
+    setV(g, CX + dirX * (chU - 1) + perpX * faceSide, yBase + 4, CZ + dirZ * (chU - 1) + perpZ * faceSide, PAL.scriptChalk, MAT_TIMBER);
+    setV(g, CX + dirX * (chU - 1) + perpX * faceSide, yBase + 2, CZ + dirZ * (chU - 1) + perpZ * faceSide, PAL.scriptChalk, MAT_TIMBER);
   }
 
   // 4. Forged-iron mounting strap collar & underside diagonal L-bracket
@@ -366,7 +369,7 @@ function buildTwinSlopeRoofCap(g, shinglePaint, isLod1) {
       ],
       PAL.oakDeep,
       0.85,
-      MAT_SOLID
+      MAT_TIMBER
     );
   }
 
@@ -381,11 +384,11 @@ function buildTwinSlopeRoofCap(g, shinglePaint, isLod1) {
       const col = isBarge
         ? PAL.oakWarm
         : shinglePaint(px, roofY, pz);
-      setV(g, px, roofY, pz, col, MAT_SOLID);
-      setV(g, px, roofY - 1, pz, PAL.oakAbyss, MAT_SOLID);
+      setV(g, px, roofY, pz, col, isBarge ? MAT_TIMBER : MAT_TILE);
+      setV(g, px, roofY - 1, pz, PAL.oakAbyss, MAT_TIMBER);
       // Staggered shingle course lip detail (LOD0 only)
       if (!isLod1 && !isBarge && absX % 3 === 1 && ((dz + absX) & 1) === 0) {
-        setV(g, px, roofY + 1, pz, PAL.shingleMid, MAT_SOLID);
+        setV(g, px, roofY + 1, pz, PAL.shingleMid, MAT_TILE);
       }
     }
   }
@@ -396,7 +399,7 @@ function buildTwinSlopeRoofCap(g, shinglePaint, isLod1) {
     for (let dx = -8; dx <= 8; dx += 1) {
       const maxY = Math.round(97 - Math.abs(dx) * 0.92);
       for (let py = 89; py <= maxY; py += 1) {
-        setV(g, CX + dx, py, gz, PAL.oakMid, MAT_SOLID);
+        setV(g, CX + dx, py, gz, PAL.oakMid, MAT_TIMBER);
       }
     }
   }
@@ -406,7 +409,7 @@ function buildTwinSlopeRoofCap(g, shinglePaint, isLod1) {
     setV(g, CX, 100, CZ + dz, dz % 2 === 0 ? PAL.ironBright : PAL.ironMid, MAT_FORGED);
   }
   for (let py = 100; py <= 103; py += 1) {
-    setV(g, CX, py, CZ, py === 103 ? PAL.copperBright : PAL.ironBright, MAT_FORGED);
+    setV(g, CX, py, CZ, py === 103 ? PAL.copperBright : PAL.ironBright, py === 103 ? MAT_BRASS : MAT_FORGED);
   }
 }
 
@@ -467,7 +470,7 @@ function buildCantileveredCopperLantern(g, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > r) continue;
-        setV(g, lx + dx, py, lz + dz, py === 76 ? PAL.copperBright : PAL.copperMid, MAT_FORGED);
+        setV(g, lx + dx, py, lz + dz, py === 76 ? PAL.copperBright : PAL.copperMid, MAT_BRASS);
       }
     }
   }
@@ -480,7 +483,7 @@ function buildCantileveredCopperLantern(g, isLod1) {
         const az = Math.abs(dz);
         if (ax === 3 && az === 3) {
           // Four vertical forged-copper frame corner posts
-          setV(g, lx + dx, py, lz + dz, py % 2 === 0 ? PAL.copperBright : PAL.copperDeep, MAT_FORGED);
+          setV(g, lx + dx, py, lz + dz, py % 2 === 0 ? PAL.copperBright : PAL.copperDeep, MAT_BRASS);
         } else if (ax === 3 || az === 3) {
           setV(g, lx + dx, py, lz + dz, PAL.paneGlass, MAT_CRYSTAL);
         } else {
@@ -492,7 +495,7 @@ function buildCantileveredCopperLantern(g, isLod1) {
   }
 
   // Brass candle socket anchoring the glowing flame core solidly to the lantern base cup (y = 67)
-  setV(g, lx, 67, lz, PAL.copperBright, MAT_FORGED);
+  setV(g, lx, 67, lz, PAL.copperBright, MAT_BRASS);
   // Warm glowing oil-candle flame core seated inside the hollowed copper lantern (y = 68..73)
   for (let py = 68; py <= 73; py += 1) {
     const rGlow = py <= 71 ? 1.5 : 1.0;
@@ -516,14 +519,14 @@ function buildCantileveredCopperLantern(g, isLod1) {
   for (let dz = -3; dz <= 3; dz += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.hypot(dx, dz) <= 3.6) {
-        setV(g, lx + dx, 66, lz + dz, PAL.copperMid, MAT_FORGED);
+        setV(g, lx + dx, 66, lz + dz, PAL.copperMid, MAT_BRASS);
       }
       if (Math.hypot(dx, dz) <= 2.2) {
-        setV(g, lx + dx, 65, lz + dz, PAL.copperDeep, MAT_FORGED);
+        setV(g, lx + dx, 65, lz + dz, PAL.copperDeep, MAT_BRASS);
       }
     }
   }
-  setV(g, lx, 64, lz, PAL.copperBright, MAT_FORGED);
+  setV(g, lx, 64, lz, PAL.copperBright, MAT_BRASS);
 }
 
 export function build(idOrCtx = {}, maybeCtx) {

@@ -33,7 +33,11 @@ const DIM_X = 104; // 1.664m width
 const DIM_Y = 76; // 1.216m height
 const DIM_Z = 82; // 1.312m depth
 
+const MAT_TIMBER = 'timber';
+const MAT_ROPE = 'fabric';
 const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SEAL = 'glaze';
 
 const SURFACE_TOP_Y = +((46 + 1) * VS).toFixed(4); // 0.752m flat lower-crate front stacking deck
 
@@ -302,31 +306,31 @@ function alignFloorToZero(handle) {
 }
 
 function buildIronFramedCrate(g, x0, y0, z0, x1, y1, z1, mainMat, trimMat, ironDark, brassStud, openTop, lodLevel) {
-  g.box(x0, y0, z0, x1, y1, z1, mainMat);
+  g.box(x0, y0, z0, x1, y1, z1, mainMat, MAT_TIMBER);
 
   // Exterior corner timber battens & forged black-iron corner binding plates
   for (const cx of [x0, x1 - 2]) {
     for (const cz of [z0, z1 - 2]) {
-      g.box(cx, y0, cz, cx + 2, y1, cz + 2, trimMat);
+      g.box(cx, y0, cz, cx + 2, y1, cz + 2, trimMat, MAT_TIMBER);
       g.box(cx, y0, cz, cx + 2, y0 + 3, cz + 2, ironDark, MAT_METAL);
       g.box(cx, y1 - 3, cz, cx + 2, y1, cz + 2, ironDark, MAT_METAL);
       if (lodLevel === 0) {
-        g.box(cx + 1, y0 + 1, cz + 1, cx + 1, y0 + 2, cz + 1, brassStud, MAT_METAL);
-        g.box(cx + 1, y1 - 2, cz + 1, cx + 1, y1 - 1, cz + 1, brassStud, MAT_METAL);
+        g.box(cx + 1, y0 + 1, cz + 1, cx + 1, y0 + 2, cz + 1, brassStud, MAT_BRASS);
+        g.box(cx + 1, y1 - 2, cz + 1, cx + 1, y1 - 1, cz + 1, brassStud, MAT_BRASS);
       }
     }
   }
 
   // Top & bottom perimeter rim framing battens
-  g.box(x0, y0, z0, x1, y0 + 2, z0 + 1, trimMat);
-  g.box(x0, y0, z1 - 1, x1, y0 + 2, z1, trimMat);
-  g.box(x0, y0, z0, x0 + 1, y0 + 2, z1, trimMat);
-  g.box(x1 - 1, y0, z0, x1, y0 + 2, z1, trimMat);
+  g.box(x0, y0, z0, x1, y0 + 2, z0 + 1, trimMat, MAT_TIMBER);
+  g.box(x0, y0, z1 - 1, x1, y0 + 2, z1, trimMat, MAT_TIMBER);
+  g.box(x0, y0, z0, x0 + 1, y0 + 2, z1, trimMat, MAT_TIMBER);
+  g.box(x1 - 1, y0, z0, x1, y0 + 2, z1, trimMat, MAT_TIMBER);
 
-  g.box(x0, y1 - 2, z0, x1, y1, z0 + 1, trimMat);
-  g.box(x0, y1 - 2, z1 - 1, x1, y1, z1, trimMat);
-  g.box(x0, y1 - 2, z0, x0 + 1, y1, z1, trimMat);
-  g.box(x1 - 1, y1 - 2, z0, x1, y1, z1, trimMat);
+  g.box(x0, y1 - 2, z0, x1, y1, z0 + 1, trimMat, MAT_TIMBER);
+  g.box(x0, y1 - 2, z1 - 1, x1, y1, z1, trimMat, MAT_TIMBER);
+  g.box(x0, y1 - 2, z0, x0 + 1, y1, z1, trimMat, MAT_TIMBER);
+  g.box(x1 - 1, y1 - 2, z0, x1, y1, z1, trimMat, MAT_TIMBER);
 
   if (openTop) {
     // Genuinely hollow interior cavity via g.clearBox (NEVER passing colorHex = 0!)
@@ -346,11 +350,11 @@ function buildCratePileGeometry(g, lodLevel) {
 
   // 1. Heavy moisture-proof slatted harbor pallet base resting strictly flush on Y = 0 (y = 0..7)
   for (const bx of [8, 48, 88]) {
-    g.box(bx, 0, 8, bx + 7, 4, 74, oakDark);
+    g.box(bx, 0, 8, bx + 7, 4, 74, oakDark, MAT_TIMBER);
   }
   const slatStep = lodLevel === 0 ? 7 : 10;
   for (let z = 9; z <= 70; z += slatStep) {
-    g.box(6, 5, z, 97, 7, Math.min(73, z + 4), pineMain);
+    g.box(6, 5, z, 97, 7, Math.min(73, z + 4), pineMain, MAT_TIMBER);
   }
   // Forged-iron tie-down anchor rings mounted along pallet front & side edges
   for (const rx of [16, 52, 86]) {
@@ -361,39 +365,39 @@ function buildCratePileGeometry(g, lodLevel) {
   // 2. Main lower iron-bound pine shipping crate with flat bare stacking top (x = 10..62, z = 12..62, y = 8..46)
   buildIronFramedCrate(g, 10, 8, 12, 62, 46, 62, pineMain, oakDark, ironDark, brassStud, false, lodLevel);
   // Smooth bare pine planked top deck (y = 46 -> SURFACE_TOP_Y = 0.752m)
-  g.box(13, 46, 15, 59, 46, 59, pineLight);
+  g.box(13, 46, 15, 59, 46, 59, pineLight, MAT_TIMBER);
   // Horizontal structural hemp-rope lashing band cinched around crate waist with iron anchor eyes
-  g.box(9, 24, 12, 10, 26, 62, hempRope);
-  g.box(62, 24, 12, 63, 26, 62, hempRope);
-  g.box(10, 24, 11, 62, 26, 12, hempRope);
-  g.box(10, 24, 62, 62, 26, 63, hempRope);
+  g.box(9, 24, 12, 10, 26, 62, hempRope, MAT_ROPE);
+  g.box(62, 24, 12, 63, 26, 62, hempRope, MAT_ROPE);
+  g.box(10, 24, 11, 62, 26, 12, hempRope, MAT_ROPE);
+  g.box(10, 24, 62, 62, 26, 63, hempRope, MAT_ROPE);
   if (lodLevel === 0) {
     for (const ax of [18, 54]) {
       g.box(ax - 1, 23, 62, ax + 1, 27, 63, ironDark, MAT_METAL);
     }
   }
   // Front riveted freight manifest & customs stencil signboard plaque (x = 22..46, y = 30..40, z = 62..63)
-  g.box(22, 30, 62, 46, 40, 63, oakDark);
-  g.box(24, 32, 63, 44, 38, 63, pineLight);
-  g.box(24, 34, 63, 28, 37, 63, sealRed); // customs wax-seal mark on signboard
+  g.box(22, 30, 62, 46, 40, 63, oakDark, MAT_TIMBER);
+  g.box(24, 32, 63, 44, 38, 63, pineLight, MAT_TIMBER);
+  g.box(24, 34, 63, 28, 37, 63, sealRed, MAT_SEAL); // customs wax-seal mark on signboard
 
   // 3. Staggered open-top empty cedar cargo bin crate on right (x = 64..94, z = 18..68, y = 8..38)
   // Strictly empty hollow interior carved with g.clearBox — ZERO baked goods or tools!
   buildIronFramedCrate(g, 64, 8, 18, 94, 38, 68, cedarMid, oakDark, ironDark, brassStud, true, lodLevel);
   // Horizontal hemp-rope waist band around right open crate
-  g.box(63, 20, 18, 64, 22, 68, hempRope);
-  g.box(94, 20, 18, 95, 22, 68, hempRope);
-  g.box(64, 20, 17, 94, 22, 18, hempRope);
-  g.box(64, 20, 68, 94, 22, 69, hempRope);
+  g.box(63, 20, 18, 64, 22, 68, hempRope, MAT_ROPE);
+  g.box(94, 20, 18, 95, 22, 68, hempRope, MAT_ROPE);
+  g.box(64, 20, 17, 94, 22, 18, hempRope, MAT_ROPE);
+  g.box(64, 20, 68, 94, 22, 69, hempRope, MAT_ROPE);
 
   // 4. Staggered open-top empty upper-left pine crate stacked on rear-left of main crate (x = 14..52, z = 14..46, y = 47..72)
   // Leaves front ledge (z = 47..61) cleanly unobstructed for surface stacking!
   buildIronFramedCrate(g, 14, 47, 14, 52, 72, 46, pineLight, oakDark, ironDark, brassStud, true, lodLevel);
   // Structural vertical hemp-rope lashing strap cinching upper crate down to lower pallet rings
-  g.box(32, 8, 11, 34, 72, 14, hempRope);
-  g.box(13, 58, 14, 14, 60, 46, hempRope);
-  g.box(52, 58, 14, 53, 60, 46, hempRope);
-  g.box(14, 58, 46, 52, 60, 47, hempRope);
+  g.box(32, 8, 11, 34, 72, 14, hempRope, MAT_ROPE);
+  g.box(13, 58, 14, 14, 60, 46, hempRope, MAT_ROPE);
+  g.box(52, 58, 14, 53, 60, 46, hempRope, MAT_ROPE);
+  g.box(14, 58, 46, 52, 60, 47, hempRope, MAT_ROPE);
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -402,7 +406,7 @@ export function build(id = entryId, ctx = {}) {
   buildCratePileGeometry(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  const handle = finish(id, g, { ...ctx, lodLevel, inspectGrid: undefined }, {
     spec,
     furnishingMeta,
     atomicSpec,
