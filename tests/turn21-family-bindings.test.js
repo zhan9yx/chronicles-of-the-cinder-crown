@@ -168,7 +168,7 @@ function buildRigHandle(id, { withEars = true, withEmptyLeaf = false, limits } =
   return r.complete();
 }
 
-test('familyBindings export budget, purity, 8 archetypes, 49 families, and matrix/catalog parity', () => {
+test('familyBindings export budget, purity, 8 archetypes, 51 families, and matrix/catalog parity', () => {
   assert.deepEqual(Object.keys(FamilyBindingsMod).sort(), ['familyBindings']);
   assert.deepEqual(Object.keys(BodyBindingsMod).sort(), [
     'compileBodyBindings',
@@ -203,7 +203,7 @@ test('familyBindings export budget, purity, 8 archetypes, 49 families, and matri
 
   assert.ok(Array.isArray(familyBindings));
   assert.ok(Object.isFrozen(familyBindings));
-  assert.equal(familyBindings.length, 57, 'expected 8 archetype baselines + 49 family definitions');
+  assert.equal(familyBindings.length, 59, 'expected 8 archetype baselines + 51 family definitions');
 
   // Deeply frozen and compiles cleanly regardless of declaration order.
   const c1 = compileBodyBindings(familyBindings);
@@ -220,7 +220,7 @@ test('familyBindings export budget, purity, 8 archetypes, 49 families, and matri
 
   const famDefs = familyBindings.filter((d) => d.id.startsWith('fam_'));
   const matrixIds = Object.keys(activityMatrix).sort();
-  assert.equal(matrixIds.length, 49);
+  assert.equal(matrixIds.length, 51);
   assert.deepEqual(famDefs.map((d) => d.familyId).sort(), matrixIds);
 
   const byFam = new Map(famDefs.map((d) => [d.familyId, d]));

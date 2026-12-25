@@ -667,13 +667,26 @@ function _w8aOrig_buildVisual(ctx = {}) {
       point(s * 1, 36, 17, pal.beakRidge);
     }
 
-    // Seal throat wall strictly interior behind beak gape (x=-1..1, y=34..35 at z=15) and wrap lower beak hinge/chin cleanly in black plumage
+    // Seal interior pharynx wall across full 5x5 oral probe (x=-2..2, y=31..35 at z=12) strictly enclosed inside
+    // obsidian head/chin plumage (y=30 underside, x=+/-3 flanks, z=11 rear, z=14..15 chin/cheek wrap) so zero
+    // throat color bleeds externally while open beak gape (x=-1..1, y=34..35 at z=15) remains dark interior throat.
     for (let x = -2; x <= 2; x++) {
       for (let y = 31; y <= 35; y++) {
         const isInteriorThroat = Math.abs(x) <= 1 && y >= 34 && y <= 35;
         point(x, y, 15, isInteriorThroat ? mouth.meta.throat : pal.plumageJet(x, y, 15));
-        if (Math.abs(x) <= 1 || y <= 33) {
-          point(x, y, 14, pal.plumageJet(x, y, 14));
+        point(x, y, 14, pal.plumageJet(x, y, 14));
+        point(x, y, 13, pal.plumageJet(x, y, 13));
+        point(x, y, 12, mouth.meta.throat);
+        point(x, y, 11, pal.plumageJet(x, y, 11));
+      }
+      for (let z = 11; z <= 13; z++) {
+        point(x, 30, z, pal.plumageJet(x, 30, z));
+      }
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 31; y <= 35; y++) {
+        for (let z = 11; z <= 13; z++) {
+          point(s * 3, y, z, pal.plumageJet(s * 3, y, z));
         }
       }
     }

@@ -1,8 +1,8 @@
 /**
  * @file src/ai/ecology/families/ActivityMatrix.js
- * Pure, deeply frozen 49-family activity-to-primitive matrix keyed by world registry card ID.
+ * Pure, deeply frozen 51-family activity-to-primitive matrix keyed by world registry card ID.
  * Maps every legacy 30-family animationMap pair (86 unique activities, 370 pairs), camp/wild/bond
- * duties and stimuli, and all 19 expansion families without emitting authority events or importing
+ * duties and stimuli, and all 21 expansion families without emitting authority events or importing
  * catalogs or motion drivers.
  */
 
@@ -4549,6 +4549,119 @@ const werewolf = row({
   ], wildReactions({ hasProwl: true, hasRoar: true, home: 'den', soundPrim: 'glance', soundFallback: 'scan' })),
 });
 
+const crow = row({
+  familyId: 'crow',
+  group: 'wild',
+  cohort: 'expansion',
+  archetype: 'avian_winged',
+  social: 'herd',
+  speciesId: 'crow',
+  routines: [
+    moveEntry('forage', {
+      baseClip: 'walk',
+      primitive: 'peck',
+      signature: true,
+      phases: ['dawn', 'morning', 'afternoon'],
+      primary: 'grove',
+      fallbacks: ['ruin', 'route'],
+      requires: ['beak', 'eats', 'foot_chain', 'neck'],
+      fallbackPrim: 'scan',
+      fallbackReason: 'missing_forage',
+    }),
+    entry({
+      activity: 'preen',
+      baseClip: 'idle',
+      primitive: 'preen',
+      signature: true,
+      scheduled: true,
+      trigger: trSchedule(['noon']),
+      anchor: an('perch', ['branch'], true),
+      requires: ['beak', 'perch_surface', 'wing_chain'],
+      fallback: fb('settle', 'idle', 'missing_support'),
+      exit: ex(ROUTINE_EXIT),
+    }),
+    moveEntry('patrol', { baseClip: 'walk', primary: 'route', fallbacks: ['perch'] }),
+    moveEntry('return', { baseClip: 'walk', primary: 'branch', fallbacks: ['shelter'] }),
+    sleepEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+    guardEntry({ watch: true, primitive: 'scan', primary: 'perch', fallbacks: ['branch'], requires: ['head'], fallbackPrim: 'look' }),
+    shelterEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+  ],
+  reactions: mergeReactions([
+    entry({
+      activity: 'inspect_bright',
+      baseClip: 'idle',
+      primitive: 'look',
+      signature: true,
+      trigger: trStimulus('bright_object', { conditional: true, proxy: 'sight' }),
+      anchor: an('perch', ['route'], false, true),
+      requires: ['head', 'neck', 'visible_item'],
+      fallback: fb('settle', 'idle', 'missing_support'),
+      exit: ex(TARGET_EXIT),
+    }),
+  ], wildReactions({ hasProwl: true, hasRoar: true, home: 'perch', soundPrim: 'glance', soundFallback: 'scan' })),
+});
+
+const wind_sprite = row({
+  familyId: 'wind_sprite',
+  group: 'wild',
+  cohort: 'expansion',
+  archetype: 'floating_ethereal',
+  social: 'solitary',
+  speciesId: 'wind_sprite',
+  routines: [
+    moveEntry('drift', {
+      baseClip: 'walk',
+      primitive: 'drift',
+      signature: true,
+      phases: ['dawn', 'morning', 'afternoon'],
+      primary: 'grove',
+      fallbacks: ['cliff', 'route'],
+      requires: ['core', 'wing_chain'],
+      fallbackPrim: 'settle',
+      fallbackReason: 'missing_core',
+    }),
+    moveEntry('wander', {
+      baseClip: 'walk',
+      primitive: 'glance',
+      signature: true,
+      phases: ['golden_hour'],
+      primary: 'route',
+      fallbacks: ['grove'],
+      requires: ['core', 'head'],
+      fallbackPrim: 'drift',
+      fallbackReason: 'missing_core',
+    }),
+    entry({
+      activity: 'rest',
+      baseClip: 'idle',
+      primitive: 'settle',
+      scheduled: true,
+      trigger: trSchedule(['noon']),
+      anchor: an('grove', ['branch'], false, true),
+      requires: ['core'],
+      fallback: fb(null, 'idle', 'missing_core'),
+      exit: ex(ROUTINE_EXIT),
+    }),
+    moveEntry('return', { baseClip: 'walk', primary: 'branch', fallbacks: ['shelter'] }),
+    sleepEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+    guardEntry({ watch: true, primitive: 'scan', primary: 'grove', fallbacks: ['branch'], requires: ['core', 'head'], fallbackPrim: 'drift' }),
+    shelterEntry({ primary: 'branch', fallbacks: ['shelter'], requires: ['core'], fallbackPrim: 'drift' }),
+  ],
+  reactions: mergeReactions([
+    entry({
+      activity: 'greet',
+      baseClip: 'idle',
+      primitive: 'nod',
+      signature: true,
+      trigger: trStimulus('music_or_magic', { conditional: true, proxy: 'sound' }),
+      anchor: an('grove', ['route'], false, true),
+      requires: ['audio_source', 'core', 'non_hostile_visitor', 'visible_visitor'],
+      fallback: fb('drift', 'idle', 'missing_core'),
+      exit: ex(TARGET_EXIT),
+    }),
+  ], wildReactions({ eats: false, home: 'grove', soundPrim: 'listen', soundReq: ['audio_source', 'core'], soundFallback: 'drift' })),
+});
+
 export const activityMatrix = freeze({
   // Legacy 7 camp families
   goblin,
@@ -4583,10 +4696,11 @@ export const activityMatrix = freeze({
   pig,
   chicken,
   duck,
-  // Expansion 19 families (5 camp + 14 wild)
+  // Expansion 21 families (5 camp + 16 wild)
   antfolk,
   bandit,
   boarfolk,
+  crow,
   dragonkin,
   dryad,
   fire_elemental,
@@ -4603,4 +4717,5 @@ export const activityMatrix = freeze({
   troll,
   vampire,
   werewolf,
+  wind_sprite,
 });

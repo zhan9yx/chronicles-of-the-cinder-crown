@@ -30,14 +30,15 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 const EXPANSION_CAMP_IDS = ['bandit', 'boarfolk', 'dragonkin', 'goatman', 'vampire'];
 const EXPANSION_WILD_IDS = [
-  'antfolk', 'dryad', 'fire_elemental', 'ghost', 'ghoul', 'giant_rat', 'griffin',
+  'antfolk', 'crow', 'dryad', 'fire_elemental', 'ghost', 'ghoul', 'giant_rat', 'griffin',
   'harpy', 'ice_elemental', 'man_eating_plant', 'snow_leopard', 'treant', 'troll', 'werewolf',
+  'wind_sprite',
 ];
 const ALL_EXPANSION_IDS = [...EXPANSION_CAMP_IDS, ...EXPANSION_WILD_IDS].sort();
 
 const NEUTRAL_WILD_IDS = new Set([
-  'antfolk', 'dryad', 'fire_elemental', 'ghost', 'giant_rat', 'griffin',
-  'ice_elemental', 'snow_leopard', 'treant',
+  'antfolk', 'crow', 'dryad', 'fire_elemental', 'ghost', 'giant_rat', 'griffin',
+  'ice_elemental', 'snow_leopard', 'treant', 'wind_sprite',
 ]);
 const HOSTILE_WILD_IDS = new Set(['ghoul', 'harpy', 'man_eating_plant', 'troll', 'werewolf']);
 
@@ -134,9 +135,9 @@ test('export budget stays minimal, expansion pack is enabled, and production AI 
   assert.equal(/content\/packs/.test(source), false);
 });
 
-test('FamilyCatalog binds all 49 families while keeping legacy pools and old-seed camp rolls unchanged', () => {
-  assert.equal(Object.keys(families.profiles).length, 49);
-  assert.equal(Object.keys(families.byCard).length, 49);
+test('FamilyCatalog binds all 51 families while keeping legacy pools and old-seed camp rolls unchanged', () => {
+  assert.equal(Object.keys(families.profiles).length, 51);
+  assert.equal(Object.keys(families.byCard).length, 51);
   assert.deepEqual(
     [families.camps, families.wild, families.domestic].map((pool) => Object.keys(pool).length),
     [7, 13, 10]
@@ -155,7 +156,7 @@ test('FamilyCatalog binds all 49 families while keeping legacy pools and old-see
   assert.deepEqual(Object.keys(families.expansion.wild).sort(), EXPANSION_WILD_IDS);
   assert.deepEqual(Object.keys(families.expansion.profiles).sort(), ALL_EXPANSION_IDS);
   assert.deepEqual(Object.keys(families.expansion.byCard).sort(), ALL_EXPANSION_IDS);
-  assert.equal(families.expansion.definitions.length, 19);
+  assert.equal(families.expansion.definitions.length, 21);
   assert.deepEqual(families.expansion.campDefinitions.map((r) => r.key).sort(), EXPANSION_CAMP_IDS);
   assert.deepEqual(families.expansion.wildDefinitions.map((r) => r.key).sort(), EXPANSION_WILD_IDS);
   assert.ok(Object.isFrozen(families.expansion));
@@ -196,10 +197,10 @@ test('FamilyCatalog binds all 49 families while keeping legacy pools and old-see
   runtime.dispose();
 });
 
-test('species.json binds 19 expansion cards, preserves legacy identities, and keeps habitatBiomes exact', () => {
+test('species.json binds 21 expansion cards, preserves legacy identities, and keeps habitatBiomes exact', () => {
   const speciesCards = worldLayers.species.filter((card) => Object.hasOwn(card, 'species'));
-  assert.equal(speciesCards.length, 49);
-  assert.equal(new Set(speciesCards.map((card) => card.species)).size, 49);
+  assert.equal(speciesCards.length, 51);
+  assert.equal(new Set(speciesCards.map((card) => card.species)).size, 51);
 
   // Legacy overrides and distinct related species stay separate.
   assert.equal(worldRegistry.get('lizardfolk').species, 'lizardfolk_stalker');
@@ -316,12 +317,12 @@ test('buildExpansionFamilies separates card, habitat and species failures and on
   assert.deepEqual(res.wild.dryad.biomes, ['forest', 'river']);
   assert.deepEqual(res.wild.dryad.habitatBiomes.river, ['river']);
   assert.equal(Object.hasOwn(res.wild.dryad.family.regional, 'river_gorge'), false);
-  assert.equal(Object.keys(res.profiles).length, 11);
+  assert.equal(Object.keys(res.profiles).length, 13);
 
   assert.throws(() => compileFamilies(alteredRegistry), /Unbound species/);
 });
 
-test('all 19 bound expansion families cover 460/460 real model looks and enforce special rules', () => {
+test('all 21 bound expansion families cover 472/472 real model looks and enforce special rules', () => {
   const byFamily = new Map();
   for (const entry of EXPANSION_ENTRIES.filter((e) => e.creatureFamily !== undefined)) {
     const id = entry.creatureFamily.id;
@@ -338,7 +339,7 @@ test('all 19 bound expansion families cover 460/460 real model looks and enforce
     assert.equal(cov.covered.length, expansionLooks[id].looks.length);
     total += cov.covered.length;
   }
-  assert.equal(total, 460);
+  assert.equal(total, 472);
 
   // Bandit T0/T1 only accepts hooded_dagger or masked_axe.
   const bandit = families.byCard.bandit;
@@ -392,7 +393,7 @@ test('all 19 bound expansion families cover 460/460 real model looks and enforce
   );
 });
 
-test('5 expansion camp families roll, mount and step; 14 expansion wild families are rejected as camps', () => {
+test('5 expansion camp families roll, mount and step; 16 expansion wild families are rejected as camps', () => {
   const allAnchors = (id) => [
     'bed', 'fire', 'lookout', 'route', 'shelter', 'stores', 'grove', 'rock', 'bell', 'alcove',
   ].map((kind, i) => ({ id: `${id}:${kind}`, kind, slots: 6, pos: pos(i - 4, 0), roofed: ['bed', 'shelter', 'alcove'].includes(kind) }));
@@ -445,7 +446,7 @@ test('5 expansion camp families roll, mount and step; 14 expansion wild families
   }, { roll: keyedRoll('bad'), species: families.expansion.camps.boarfolk });
   assert.deepEqual(wrongBiome.actors, []);
 
-  // Unauthorized camps: none of the 14 wild families can ever be campEligible, even hostile/parley ones.
+  // Unauthorized camps: none of the 16 wild families can ever be campEligible, even hostile/parley ones.
   for (const id of EXPANSION_WILD_IDS) {
     const spec = families.expansion.wild[id];
     for (let t = 0; t <= 4; t += 1) {
@@ -557,7 +558,7 @@ test('WildPopulation rejects expansion without injected definitions and validate
   );
 });
 
-test('all 14 expansion wild families mount on valid pairs, execute 8 phases, reject invalid terrain and round-trip saves', () => {
+test('all 16 expansion wild families mount on valid pairs, execute 8 phases, reject invalid terrain and round-trip saves', () => {
   for (const id of EXPANSION_WILD_IDS) {
     const spec = families.expansion.wild[id];
     const anchorKinds = new Set([

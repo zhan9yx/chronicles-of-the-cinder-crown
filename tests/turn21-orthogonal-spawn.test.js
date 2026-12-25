@@ -694,7 +694,7 @@ test('non-camp legitimate capabilities bind without granting camp eligibility; u
   assert.equal(ice.availableActions.includes('sleep'), false);
 });
 
-test('all 19 expansion families share expansionLooks reachability (460/460), reject cross-model tuples and handle bandit/boarfolk/snow_leopard/dragonkin', () => {
+test('all 21 expansion families share expansionLooks reachability (472/472), reject cross-model tuples and handle bandit/boarfolk/snow_leopard/dragonkin', () => {
   const byFamily = new Map();
   for (const entry of EXPANSION_ENTRIES.filter((e) => e.creatureFamily !== undefined)) {
     const id = entry.creatureFamily.id;
@@ -710,16 +710,17 @@ test('all 19 expansion families share expansionLooks reachability (460/460), rej
       social: ['bandit', 'boarfolk', 'dragonkin', 'goatman', 'vampire'].includes(familyId) ? 'camp' : 'solitary',
       relation: 'hostile',
     });
-    const { base, elite } = byFamily.get(familyId);
-    const cov = familyCoverage(spec, [base, elite]);
+    const { base, elite = null } = byFamily.get(familyId);
+    const models = elite ? [base, elite] : [base];
+    const cov = familyCoverage(spec, models);
     assert.equal(cov.missing.length, 0, `${familyId} unexpected missing looks`);
     assert.equal(cov.gaps.length, 0, `${familyId} unexpected coverage gaps`);
     assert.equal(cov.covered.length, table.looks.length);
-    assert.deepEqual(cov, familyCoverage(spec, [elite, base, elite]));
+    assert.deepEqual(cov, familyCoverage(spec, elite ? [elite, base, elite] : [base, base]));
     totalCovered += cov.covered.length;
 
     const matchBase = declaredLooks(spec, base);
-    const matchElite = declaredLooks(spec, elite);
+    const matchElite = elite ? declaredLooks(spec, elite) : () => false;
     for (const tier of table.allowedTiers) {
       for (const biome of spec.biomes) {
         for (let h = 0; h < 4; h++) {
@@ -732,7 +733,7 @@ test('all 19 expansion families share expansionLooks reachability (460/460), rej
       }
     }
   }
-  assert.equal(totalCovered, 460);
+  assert.equal(totalCovered, 472);
 
   // Bandit T0/T1 only yields hooded_dagger or masked_axe, never base.
   const bandit = makeExpansionSpec('bandit', { social: 'camp', relation: 'hostile' });

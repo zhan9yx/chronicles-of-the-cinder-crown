@@ -86,9 +86,9 @@ const ALLOWED_EXITS = new Set([
   'work_stopped',
 ]);
 
-// Exact 49-row contract from docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md §6.1 & §6.2:
+// Exact 51-row contract (30 legacy + 21 expansion):
 // familyId -> [cohort, group, social, routine0Primitive, routine1Primitive, reaction0Primitive]
-const EXPECTED_49 = {
+const EXPECTED_51 = {
   // §6.1 Legacy 30
   goblin: ['legacy', 'camp', 'camp', 'speak', 'nod', 'offer'],
   skeleton: ['legacy', 'camp', 'camp', 'wake', 'scan', 'signal'],
@@ -120,10 +120,11 @@ const EXPECTED_49 = {
   pig: ['legacy', 'domestic', 'domestic', 'root', 'settle', 'yield'],
   chicken: ['legacy', 'domestic', 'domestic', 'dig', 'nest', 'fan'],
   duck: ['legacy', 'domestic', 'domestic', 'peck', 'nest', 'huddle'],
-  // §6.2 Expansion 19
+  // §6.2 Expansion 21 (19 base+elite pairs + 2 base-only wild families)
   antfolk: ['expansion', 'wild', 'colony', 'dig', 'signal', 'brace'],
   bandit: ['expansion', 'camp', 'camp', 'scan', 'offer', 'glance'],
   boarfolk: ['expansion', 'camp', 'camp', 'sniff', 'claim', 'startle'],
+  crow: ['expansion', 'wild', 'herd', 'peck', 'preen', 'look'],
   dragonkin: ['expansion', 'camp', 'camp', 'bask', 'signal', 'parley'],
   dryad: ['expansion', 'wild', 'solitary', 'wake', 'look', 'nod'],
   fire_elemental: ['expansion', 'wild', 'solitary', 'drift', 'bask', 'brace'],
@@ -140,6 +141,7 @@ const EXPECTED_49 = {
   troll: ['expansion', 'wild', 'solitary', 'scratch', 'sniff', 'startle'],
   vampire: ['expansion', 'camp', 'camp', 'settle', 'speak', 'brace'],
   werewolf: ['expansion', 'wild', 'pack', 'sniff', 'yield', 'signal'],
+  wind_sprite: ['expansion', 'wild', 'solitary', 'drift', 'glance', 'nod'],
 };
 
 function assertDeepPureFrozen(value, at = 'activityMatrix') {
@@ -164,18 +166,25 @@ function assertDeepPureFrozen(value, at = 'activityMatrix') {
 }
 
 function readExpansionMeta(familyId) {
-  const parse = (tier) => {
-    const file = path.join(EXPANSION_DIR, `fam_${familyId}_${tier}.js`);
+  const parseFile = (file) => {
     const txt = fs.readFileSync(file, 'utf8');
-    const arch = txt.match(/archetype\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+    const mpBlock = txt.match(/(?:MOTION_PROFILE|motionProfile)\s*[:=][\s\S]{0,400}?archetype\s*:\s*['"]([^'"]+)['"]/);
+    const arch = mpBlock?.[1] ?? txt.match(/archetype\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
     const raw = txt.match(/AVAILABLE_ACTIONS\s*=\s*(?:Object\.freeze\s*\(\s*)?\[([^\]]+)\]/)?.[1] ?? '';
     const actions = new Set(raw.split(',').map((s) => s.replace(/['"\s]/g, '')).filter(Boolean));
     return { arch, actions };
   };
-  const base = parse('base');
-  const elite = parse('elite');
-  const common = new Set([...base.actions].filter((a) => elite.actions.has(a)));
-  const union = new Set([...base.actions, ...elite.actions]);
+  const basePath = path.join(EXPANSION_DIR, `fam_${familyId}_base.js`);
+  const singlePath = path.join(EXPANSION_DIR, `fam_${familyId}.js`);
+  const elitePath = path.join(EXPANSION_DIR, `fam_${familyId}_elite.js`);
+  const base = parseFile(fs.existsSync(basePath) ? basePath : singlePath);
+  const elite = fs.existsSync(elitePath) ? parseFile(elitePath) : null;
+  const common = elite
+    ? new Set([...base.actions].filter((a) => elite.actions.has(a)))
+    : new Set([...base.actions]);
+  const union = elite
+    ? new Set([...base.actions, ...elite.actions])
+    : new Set([...base.actions]);
   return { base, elite, common, union };
 }
 
@@ -208,17 +217,17 @@ test('exports only activityMatrix as zero-import, deeply frozen pure data', () =
   assert.throws(() => { activityMatrix.goblin.routines[0].exit.on.push('mutated'); }, TypeError);
 });
 
-test('enumerates exact 49 world_registry creature card IDs matching §6.1 and §6.2', () => {
+test('enumerates exact 51 world_registry creature card IDs matching §6.1 and §6.2', () => {
   const keys = Object.keys(activityMatrix);
-  const expectedKeys = Object.keys(EXPECTED_49);
-  assert.equal(keys.length, 49);
+  const expectedKeys = Object.keys(EXPECTED_51);
+  assert.equal(keys.length, 51);
   assert.deepEqual([...keys].sort(), [...expectedKeys].sort());
 
   const cards = readSpeciesCards();
   let expansionCamps = 0;
   let expansionWild = 0;
 
-  for (const [id, [cohort, group, social, r0, r1, rx0]] of Object.entries(EXPECTED_49)) {
+  for (const [id, [cohort, group, social, r0, r1, rx0]] of Object.entries(EXPECTED_51)) {
     const card = cards.get(id);
     assert.ok(card && card.kind === 'creature', `missing creature card ${id}`);
     const row = activityMatrix[id];
@@ -256,13 +265,13 @@ test('enumerates exact 49 world_registry creature card IDs matching §6.1 and §
       assert.equal(row.speciesId, id);
       const meta = readExpansionMeta(id);
       assert.equal(row.archetype, meta.base.arch, `${id} base archetype`);
-      assert.equal(row.archetype, meta.elite.arch, `${id} elite archetype`);
+      if (meta.elite) assert.equal(row.archetype, meta.elite.arch, `${id} elite archetype`);
       if (group === 'camp') expansionCamps += 1;
       else expansionWild += 1;
     }
   }
   assert.equal(expansionCamps, 5);
-  assert.equal(expansionWild, 14);
+  assert.equal(expansionWild, 16);
 });
 
 test('covers all 86 unique activities and 370 (family, activity) pairs of legacy animationMap with exact schedules', () => {
@@ -333,7 +342,7 @@ test('covers all 86 unique activities and 370 (family, activity) pairs of legacy
   assert.equal(totalPairs, 370);
 });
 
-test('validates vocabulary, clips, closed token sets, uniqueness, and non-looping fallbacks across all 49 families', () => {
+test('validates vocabulary, clips, closed token sets, uniqueness, and non-looping fallbacks across all 51 families', () => {
   const usedPrimitives = new Set();
 
   for (const [id, row] of Object.entries(activityMatrix)) {

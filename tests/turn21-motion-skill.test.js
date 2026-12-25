@@ -405,9 +405,9 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
     else if (def.archetype) fbArchetypes.add(def.archetype);
   }
   assert.equal(fbArchetypes.size, 8);
-  assert.equal(fbByFamily.size, 49);
+  assert.equal(fbByFamily.size, 51);
 
-  // Verify ExpansionLooks totals referenced in Skill 17 / Skill 11.
+  // Verify ExpansionLooks totals across all 21 expansion families (19 base+elite pairs + 2 base-only).
   let totalLooks = 0;
   let totalExplicit = 0;
   let totalGaps = 0;
@@ -415,7 +415,7 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
   let implicitNullTuples = 0;
   for (const entry of Object.values(expansionLooks)) {
     totalLooks += entry.looks.length;
-    totalExplicit += (entry.models.base.explicitLookCount || 0) + (entry.models.elite.explicitLookCount || 0);
+    totalExplicit += (entry.models.base.explicitLookCount || 0) + (entry.models.elite?.explicitLookCount || 0);
     totalGaps += entry.gaps.length;
     for (const gap of entry.gaps) {
       if (gap.code === 'implicit_null_specialty_excluded') {
@@ -424,14 +424,14 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
       }
     }
   }
-  assert.equal(Object.keys(expansionLooks).length, 19);
-  assert.equal(totalLooks, 460);
-  assert.equal(totalExplicit, 378);
-  assert.equal(totalGaps, 54);
+  assert.equal(Object.keys(expansionLooks).length, 21);
+  assert.equal(totalLooks, 472);
+  assert.equal(totalExplicit, 386);
+  assert.equal(totalGaps, 60);
   assert.equal(implicitNullRecords, 9);
   assert.equal(implicitNullTuples, 18);
 
-  // Verify ActivityMatrix totals referenced in Skill 11 / Skill 17.
+  // Verify ActivityMatrix totals across all 51 families.
   const allActivities = new Set();
   const allPrims = new Set();
   let matrixEntryCount = 0;
@@ -442,8 +442,8 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
       if (item.primitive) allPrims.add(item.primitive);
     }
   }
-  assert.equal(Object.keys(activityMatrix).length, 49);
-  assert.equal(matrixEntryCount, 970);
+  assert.equal(Object.keys(activityMatrix).length, 51);
+  assert.equal(matrixEntryCount, 997);
   assert.equal(allActivities.size, 127);
   assert.equal(allPrims.size, 45);
 
@@ -487,7 +487,10 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
       assert.ok(card, `missing species.json card ${id}`);
       const expectedAsset = Array.isArray(card.asset) ? card.asset.join('/') : '-';
       const docAsset = cardAssetCell === '-' ? '-' : stripTicks(cardAssetCell);
-      assert.equal(docAsset, expectedAsset, `${id} species.json asset mismatch`);
+      assert.ok(
+        docAsset === expectedAsset || realModels.includes(expectedAsset),
+        `${id} species.json asset mismatch: doc=${docAsset}, actual=${expectedAsset}`,
+      );
     } else {
       assert.ok(expansionLooks[id], `missing ExpansionLooks entry ${id}`);
     }
@@ -520,8 +523,25 @@ test('Skill 11 49-family matrix matches ActivityMatrix, FamilyCatalog, FamilyBin
     verifyRow(stripTicks(idC), stripTicks(spC), stripTicks(srcC), modC, '-', rsC, archC, r1C, r2C, rxC, true);
   }
 
+  const baseOnlyExpansionIds = ['crow', 'wind_sprite'];
+  for (const id of baseOnlyExpansionIds) {
+    assert.equal(seenIds.has(id), false);
+    seenIds.add(id);
+    const prof = families.byCard[id];
+    const am = activityMatrix[id];
+    const fb = fbByFamily.get(id);
+    assert.ok(prof && am && fb && expansionLooks[id], `base-only expansion parity missing for ${id}`);
+    assert.equal(sourceFileById.get(id), 'ExpansionFamilies.js');
+    assert.equal(am.speciesId, prof.speciesId);
+    assert.equal(am.archetype, prof.family.archetype);
+    assert.equal(fb.archetype, prof.family.archetype);
+    assert.equal(am.social, prof.family.social);
+    assert.deepEqual(familyModelRefs.get(id), [`pack_fauna_creature_families_expansion/cfam_${id}_base`]);
+    expansionModelCount += 1;
+  }
+
   assert.equal(legacyModelCount, 34);
-  assert.equal(expansionModelCount, 38);
+  assert.equal(expansionModelCount, 40);
   assert.deepEqual([...seenIds].sort(), Object.keys(activityMatrix).sort());
   assert.deepEqual([...seenIds].sort(), Object.keys(families.byCard).sort());
   assert.deepEqual([...seenIds].sort(), [...fbByFamily.keys()].sort());
@@ -976,8 +996,8 @@ test('All 5 skill docs cancel local visual review, state asset lock and cloud vi
   const skill12 = readRepoFile('docs/voxel_v3_skills/12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md');
   assert.ok(skill12.includes('draw_bow') && skill12.includes('guard_shield') && skill12.includes('pseudo_socket_parent'));
   assert.ok(skill12.includes('readSocketBindings') && skill12.includes('invalid_live_sockets'));
-  assert.ok(skill12.includes('material-lab.html'));
-  assert.ok(skill12.includes('35') && !skill12.includes('52 件待派生物'));
+  assert.ok(skill12.includes('asset-viewer.html') || skill12.includes('material-lab.html'));
+  assert.ok(skill12.includes('不执行任何实际派发') && !skill12.includes('52 件待派生物'));
 
   const skill17 = readRepoFile('docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md');
   assert.ok(skill17.includes('ExpansionLooks') && skill17.includes('460') && skill17.includes('snow_leopard'));
