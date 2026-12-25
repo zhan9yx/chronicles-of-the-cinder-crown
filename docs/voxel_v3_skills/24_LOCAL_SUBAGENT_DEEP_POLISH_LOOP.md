@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.14`, evolved `2026-12-25` across **`156` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `68` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.15`, evolved `2026-12-25` across **`160` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `72` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.15` (`2026-12-25`, Batch L2-Arch #39 `a62c3931`, crossing `160` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **Exposed Outer-Face Brass Collars on `2x2` Crossbars & Grade-Shifted Sanitizer Target**: On a `2`-vox-deep crossbar flush against a stepped pier (`barZ0..barZ1`), stamp brass collars strictly on the exposed outer face (`collarZ = dir > 0 ? barZ1 : barZ0`) and place cloth at `posZ = collarZ + 0.5` (`0.00` pin gap, `0` declipped). On `GRADE > 0` slope-ready buildings (`minY < 0`), pass `h0.object3D` (not the unshifted voxel grid) to `sanitizeBuildingClothPartsWithReport` so solid bounds match grade-shifted cloth world coordinates.
+  - **Sync `handle.bounds.max.y` to Tall Rooftop Kinetic Vanes**: Explicitly expand `handle.bounds.max.y = Math.max(handle.bounds.max.y, vaneTopWorldY)` whenever a separable rooftop weathervane/rooster extends above the root voxel grid top so metadata bounds match the rendered GLB height.
 
 - **`v2.14` (`2026-12-25`, Batch L2-Arch #40 `06bf55bb`, crossing `156` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **Legacy `la31` `ORIGIN_Y = 0` vs. `toY = (gy - GRADE) * VS` 1-Meter Split Trap**: Legacy `la31` buildings authored `GRADE = 16` submerged plinth skirts while keeping `ORIGIN_Y = 0`, dropping cloth banners `1.0m` below their mounting piers (`5.2 vox` floating gap). Always pair `ORIGIN_Y = -(GRADE * VS)` with single-shift `shiftRootBuffersY()` so plinth, glazing, banners, kinetic pivots, and `bounds.min.y === -1.0` stay 1:1 aligned across LOD0/LOD1.

@@ -3140,7 +3140,7 @@ export const PREMISES_V3_CONFIGS = Object.freeze({
   c1_prem_canal_hearth_two_story_tavern: la09PremisesSpec(la09CanalTavern, [212, 174, 172]),
   c1_prem_copperanvil_blast_smithy_workshop: la09PremisesSpec(la09CopperanvilSmithy, [222, 164, 176]),
   c1_prem_mistfen_skylight_apothecary_lab: la09PremisesSpec(la09MistfenApothecary, [167, 157, 140]),
-  c1_prem_sunmeadow_walled_courtyard_cottage: la09PremisesSpec(la09SunmeadowCottage, [151, 141, 165]),
+  c1_prem_sunmeadow_walled_courtyard_cottage: la09PremisesSpec(la09SunmeadowCottage, [151, 150, 165]),
   c1_prem_greyharbor_teak_fish_warehouse: la09PremisesSpec(la09GreyharborWarehouse, [206, 163, 144]),
   c1_prem_royal_road_coaching_inn_yard: la09PremisesSpec(la09RoyalCoachingInn, [243, 179, 169]),
   c1_prem_karst_wharf_subterranean_post: la09PremisesSpec(la09KarstWharfPost, [201, 137, 140]),
