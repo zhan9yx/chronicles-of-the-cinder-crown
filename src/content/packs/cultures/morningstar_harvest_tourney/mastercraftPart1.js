@@ -2470,7 +2470,7 @@ function upgradeAtMorningstarEntry(entry, cfg) {
 }
 
 export const MORNINGSTAR_TOURNEY_V3_SPECS = Object.freeze({
-  c4_ms_bld_royal_jousting_grandstand_pavilion: laMorningstarSpec(la34RoyalJoustingGrandstandPavilion, [153, 180, 141]),
+  c4_ms_bld_royal_jousting_grandstand_pavilion: laMorningstarSpec(la34RoyalJoustingGrandstandPavilion, [153, 172, 141]),
   c4_ms_prem_sunwheat_bakery_teahouse: laMorningstarSpec(la34SunwheatBakeryTeahouse, [164, 189, 145]),
   c4_ms_furn_brick_dome_bread_oven: {
     build: buildBrickDomeBreadOven,
