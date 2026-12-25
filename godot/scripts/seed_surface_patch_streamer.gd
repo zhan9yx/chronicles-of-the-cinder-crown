@@ -5,12 +5,34 @@ extends Node3D
 
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
 const PATCH_M: float = 8.0
+const OWNER_GRID_SIDE: int = 160
+const OWNER_PITCH_M: float = 0.05
+const BASE_SLAB_CLIP_BAND_M: float = 0.40
+const DEFAULT_TERRAIN_CHUNK_M: float = 32.0
 const MATERIAL_LAYOUT_VERSION: int = 2
 const MATERIAL_LAYOUT_VERSION_LEGACY: int = 1
 const COLLISION_BOX_FLOATS: int = 8
 const MAX_DIRECT_BOX_SHAPES: int = 128
 const DECAL_RECEIVER: int = 1 << 18
 const CONTACT_RECEIVER: int = 1 << 14
+const KIT_NATURAL_MEADOW: int = 0
+
+## Explicit surface ownership hierarchy matching Rust `SurfaceOwnerKind` (`0..=5`).
+const OWNER_KIND_NATURAL_TERRAIN: int = 0
+const OWNER_KIND_WILDERNESS_ROAD: int = 1
+const OWNER_KIND_URBAN_GREENBELT: int = 2
+const OWNER_KIND_URBAN_ROAD_CORRIDOR: int = 3
+const OWNER_KIND_CIVIC_PLAZA: int = 4
+const OWNER_KIND_PROTECTED_STRUCTURE: int = 5
+
+const SURFACE_OWNER_KIND_NAMES: PackedStringArray = [
+	"natural_terrain",
+	"wilderness_road",
+	"urban_greenbelt",
+	"urban_road_corridor",
+	"civic_plaza",
+	"protected_structure",
+]
 
 const SURFACE_ZONE_NAMES: PackedStringArray = [
 	"natural",
@@ -57,11 +79,12 @@ static var _surface_array_loader: RefCounted = null
 var _native: Node
 var _terrain: Node
 var _bound_material_ids: Dictionary = {}
-var _grass_mesh: PrismMesh
-var _gravel_mesh: BoxMesh
+var _grass_mesh: Mesh
+var _gravel_mesh: Mesh
 var _decal_texture: Texture2D
 var _decals_supported: bool = false
 var _resident: Dictionary = {}
+var _clipped_terrain_chunks: Dictionary = {}
 var _desired: Dictionary = {}
 var _failed: Dictionary = {}
 var _focus_tile: Vector2i
@@ -79,6 +102,14 @@ var _last_error: String = ""
 
 func get_material_layout_version() -> int:
 	return MATERIAL_LAYOUT_VERSION
+
+
+func set_terrain_streamer(terrain_streamer: Node) -> void:
+	if _terrain != terrain_streamer:
+		_restore_all_clipped_terrain_chunks()
+		_terrain = terrain_streamer
+		for tile: Vector2i in _resident.keys():
+			_refresh_terrain_clip_for_tile(tile)
 
 
 func configure(world_gen: Node, terrain_streamer: Node) -> bool:
@@ -209,6 +240,8 @@ func get_stats() -> Dictionary:
 	var reported_max_h: float = max_height_m if has_heights else 0.0
 	var reported_span_h: float = maxf(0.0, reported_max_h - reported_min_h) if has_heights else 0.0
 
+	var ownership_stats: Dictionary = get_ownership_stats()
+
 	return {
 		"active": _source_epoch >= 0,
 		"quality": _quality,
@@ -235,6 +268,416 @@ func get_stats() -> Dictionary:
 		"last_upload_usec": _last_upload_usec,
 		"last_error": _last_error,
 		"rings": counts,
+		"ownership": ownership_stats,
+	}
+
+
+func get_ownership_stats() -> Dictionary:
+	var total_cells: int = 0
+	var owned_cells: int = 0
+	var unowned_cells: int = 0
+	var clipped_mask_cells: int = 0
+	var unintended_base_exposure_cells: int = 0
+	var owner_kind_counts: Dictionary = {}
+	for kname: String in SURFACE_OWNER_KIND_NAMES:
+		owner_kind_counts[kname] = 0
+
+	for tile: Vector2i in _resident.keys():
+		var rec: Dictionary = _resident[tile] as Dictionary
+		var om: Dictionary = rec.get("owner_mask", {}) as Dictionary
+		if om.is_empty():
+			continue
+		total_cells += int(om.get("total_cells", 0))
+		owned_cells += int(om.get("owned_cells", 0))
+		unowned_cells += int(om.get("unowned_cells", 0))
+		clipped_mask_cells += int(om.get("clipped_cells", 0))
+		unintended_base_exposure_cells += int(om.get("unintended_base_exposure_cells", 0))
+		var kc: Dictionary = om.get("owner_kind_counts", {}) as Dictionary
+		for kname: String in SURFACE_OWNER_KIND_NAMES:
+			owner_kind_counts[kname] = int(owner_kind_counts[kname]) + int(kc.get(kname, 0))
+
+	var clipped_chunks: int = 0
+	var clipped_base_triangles: int = 0
+	var kept_base_triangles: int = 0
+	var exposed_covered_triangles: int = 0
+	for ckey: Variant in _clipped_terrain_chunks.keys():
+		var crecord: Dictionary = _clipped_terrain_chunks[ckey] as Dictionary
+		clipped_chunks += 1
+		clipped_base_triangles += int(crecord.get("clipped_triangles", 0))
+		kept_base_triangles += int(crecord.get("kept_triangles", 0))
+		exposed_covered_triangles += int(crecord.get("exposed_covered_triangles", 0))
+
+	return {
+		"total_cells": total_cells,
+		"owned_cells": owned_cells,
+		"unowned_cells": unowned_cells,
+		"clipped_mask_cells": clipped_mask_cells,
+		"unintended_base_exposure_cells": unintended_base_exposure_cells,
+		"owner_kind_counts": owner_kind_counts,
+		"clipped_terrain_chunks": clipped_chunks,
+		"clipped_base_triangles": clipped_base_triangles,
+		"kept_base_triangles": kept_base_triangles,
+		"exposed_covered_triangles": exposed_covered_triangles,
+	}
+
+
+static func _owner_kind_from_zone_grade(zone_id: int, grade_id: int) -> int:
+	# Matches Rust `SurfaceZone::owner_kind(grade)` in `street_section.rs`.
+	match zone_id:
+		13, 14: # stairs, bridge
+			return OWNER_KIND_PROTECTED_STRUCTURE
+		8, 9, 12: # plaza, quay, crossing
+			return OWNER_KIND_CIVIC_PLAZA
+		5: # greenbelt
+			return OWNER_KIND_URBAN_GREENBELT
+		10, 11: # trail, shoulder
+			return OWNER_KIND_WILDERNESS_ROAD
+		1, 2, 3, 4, 6, 7: # carriageway, gutter, curb, sidewalk, tree_pit, frontage
+			if grade_id >= 3: # Post=3, Rural=4, Trail=5
+				return OWNER_KIND_WILDERNESS_ROAD
+			return OWNER_KIND_URBAN_ROAD_CORRIDOR
+		_:
+			return OWNER_KIND_NATURAL_TERRAIN
+
+
+static func _forbids_natural_base_exposure(owner_kind: int) -> bool:
+	return (
+		owner_kind == OWNER_KIND_URBAN_ROAD_CORRIDOR
+		or owner_kind == OWNER_KIND_CIVIC_PLAZA
+		or owner_kind == OWNER_KIND_PROTECTED_STRUCTURE
+	)
+
+
+static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i) -> Dictionary:
+	var side: int = OWNER_GRID_SIDE
+	var total: int = side * side
+	var clip_mask := PackedByteArray()
+	clip_mask.resize(total)
+	clip_mask.fill(0)
+	var owner_kinds := PackedByteArray()
+	owner_kinds.resize(total)
+	owner_kinds.fill(OWNER_KIND_PROTECTED_STRUCTURE)
+	var heights_m := PackedFloat32Array()
+	heights_m.resize(total)
+	heights_m.fill(NAN)
+
+	var origin_xz := Vector2(float(tile.x) * PATCH_M, float(tile.y) * PATCH_M)
+	var unintended_exposure: int = 0
+	var used_explicit: bool = false
+
+	if packet.has("base_slab_clip_mask") and packet.has("owner_kinds"):
+		var raw_mask: PackedByteArray = packet["base_slab_clip_mask"] as PackedByteArray
+		var raw_kinds: PackedByteArray = packet["owner_kinds"] as PackedByteArray
+		var raw_heights: PackedFloat32Array = packet.get("resolved_render_heights_m", PackedFloat32Array()) as PackedFloat32Array
+		if raw_mask.size() == total and raw_kinds.size() == total:
+			clip_mask = raw_mask.duplicate()
+			owner_kinds = raw_kinds.duplicate()
+			if raw_heights.size() == total:
+				heights_m = raw_heights.duplicate()
+			used_explicit = true
+
+	var positions: PackedVector3Array = packet.get("positions", PackedVector3Array()) as PackedVector3Array
+	var normals: PackedVector3Array = packet.get("normals", PackedVector3Array()) as PackedVector3Array
+	var indices: PackedInt32Array = packet.get("indices", PackedInt32Array()) as PackedInt32Array
+	var custom2: PackedFloat32Array = packet.get("custom2", PackedFloat32Array()) as PackedFloat32Array
+	var uv2: PackedVector2Array = packet.get("uv2", PackedVector2Array()) as PackedVector2Array
+	var has_c2: bool = custom2.size() == positions.size() * 4
+	var has_u2: bool = uv2.size() == positions.size()
+
+	if not used_explicit and indices.size() >= 3 and not positions.is_empty():
+		var tri_count: int = indices.size() / 3
+		for ti: int in range(tri_count):
+			var i0: int = indices[ti * 3]
+			var i1: int = indices[ti * 3 + 1]
+			var i2: int = indices[ti * 3 + 2]
+			if i0 < 0 or i1 < 0 or i2 < 0 or i0 >= positions.size() or i1 >= positions.size() or i2 >= positions.size():
+				continue
+			var n_avg_y: float = 1.0
+			if normals.size() == positions.size():
+				n_avg_y = (normals[i0].y + normals[i1].y + normals[i2].y) / 3.0
+			if n_avg_y < 0.35:
+				continue
+			var p0: Vector3 = positions[i0]
+			var p1: Vector3 = positions[i1]
+			var p2: Vector3 = positions[i2]
+			var min_x: float = minf(p0.x, minf(p1.x, p2.x))
+			var max_x: float = maxf(p0.x, maxf(p1.x, p2.x))
+			var min_z: float = minf(p0.z, minf(p1.z, p2.z))
+			var max_z: float = maxf(p0.z, maxf(p1.z, p2.z))
+			var avg_y: float = (p0.y + p1.y + p2.y) / 3.0
+			var ix0: int = clampi(int(floor(min_x / OWNER_PITCH_M + 1e-4)), 0, side - 1)
+			var ix1: int = clampi(int(ceil(max_x / OWNER_PITCH_M - 1e-4)), ix0 + 1, side)
+			var iz0: int = clampi(int(floor(min_z / OWNER_PITCH_M + 1e-4)), 0, side - 1)
+			var iz1: int = clampi(int(ceil(max_z / OWNER_PITCH_M - 1e-4)), iz0 + 1, side)
+
+			var zone_id: int = int(round(custom2[i0 * 4 + 2])) if has_c2 else 0
+			var grade_id: int = int(round(custom2[i0 * 4 + 3])) if has_c2 else 255
+			var o_kind: int = _owner_kind_from_zone_grade(zone_id, grade_id)
+			var kit_p: int = int(round(uv2[i0].x)) if has_u2 else -1
+			var bad_green: bool = _forbids_natural_base_exposure(o_kind) and kit_p == KIT_NATURAL_MEADOW
+
+			for iz: int in range(iz0, iz1):
+				var row_off: int = iz * side
+				for ix: int in range(ix0, ix1):
+					var idx: int = row_off + ix
+					clip_mask[idx] = 1
+					owner_kinds[idx] = o_kind
+					heights_m[idx] = avg_y
+					if bad_green:
+						unintended_exposure += 1
+
+	var clipped_cells: int = 0
+	var kind_counts: Dictionary = {}
+	for kname: String in SURFACE_OWNER_KIND_NAMES:
+		kind_counts[kname] = 0
+	for idx: int in range(total):
+		if clip_mask[idx] != 0:
+			clipped_cells += 1
+		var okind: int = clampi(int(owner_kinds[idx]), 0, SURFACE_OWNER_KIND_NAMES.size() - 1)
+		var kname: String = SURFACE_OWNER_KIND_NAMES[okind]
+		kind_counts[kname] = int(kind_counts[kname]) + 1
+
+	return {
+		"tile": tile,
+		"origin_xz": origin_xz,
+		"size_m": PATCH_M,
+		"side": side,
+		"pitch_m": OWNER_PITCH_M,
+		"clip_mask": clip_mask,
+		"owner_kinds": owner_kinds,
+		"heights_m": heights_m,
+		"total_cells": total,
+		"owned_cells": total,
+		"unowned_cells": 0,
+		"clipped_cells": clipped_cells,
+		"unintended_base_exposure_cells": unintended_exposure,
+		"owner_kind_counts": kind_counts,
+	}
+
+
+static func _point_covered_by_owner_masks(world_pos: Vector3, owner_masks: Array) -> bool:
+	for om_v: Variant in owner_masks:
+		if not (om_v is Dictionary):
+			continue
+		var om: Dictionary = om_v as Dictionary
+		var origin: Vector2 = om.get("origin_xz", Vector2.ZERO) as Vector2
+		var size_m: float = float(om.get("size_m", PATCH_M))
+		if world_pos.x < origin.x or world_pos.x >= origin.x + size_m:
+			continue
+		if world_pos.z < origin.y or world_pos.z >= origin.y + size_m:
+			continue
+		var side: int = int(om.get("side", OWNER_GRID_SIDE))
+		var pitch: float = float(om.get("pitch_m", OWNER_PITCH_M))
+		var lx: int = int(floor((world_pos.x - origin.x) / pitch))
+		var lz: int = int(floor((world_pos.z - origin.y) / pitch))
+		if lx < 0 or lx >= side or lz < 0 or lz >= side:
+			continue
+		var idx: int = lz * side + lx
+		var mask: PackedByteArray = om.get("clip_mask", PackedByteArray()) as PackedByteArray
+		if idx >= mask.size() or mask[idx] == 0:
+			continue
+		var heights: PackedFloat32Array = om.get("heights_m", PackedFloat32Array()) as PackedFloat32Array
+		if idx < heights.size() and is_finite(heights[idx]):
+			if absf(world_pos.y - heights[idx]) > BASE_SLAB_CLIP_BAND_M:
+				continue
+		return true
+	return false
+
+
+## Non-destructively clip upward-facing coarse base terrain triangles covered by one or more
+## active 50 mm `SurfacePatch` owner masks. Preserves all vertex channels, material bindings,
+## vertical cliff walls, and multi-span bridges/overhangs outside `BASE_SLAB_CLIP_BAND_M`.
+static func clip_base_slab_mesh(
+	base_mesh: ArrayMesh,
+	chunk_origin: Vector3,
+	owner_masks: Array
+) -> Dictionary:
+	if base_mesh == null or base_mesh.get_surface_count() <= 0 or owner_masks.is_empty():
+		return {
+			"mesh": base_mesh,
+			"original_triangles": 0,
+			"kept_triangles": 0,
+			"clipped_triangles": 0,
+			"exposed_covered_triangles": 0,
+		}
+
+	var src_arrays: Array = base_mesh.surface_get_arrays(0)
+	if src_arrays.size() <= Mesh.ARRAY_VERTEX:
+		return {
+			"mesh": base_mesh,
+			"original_triangles": 0,
+			"kept_triangles": 0,
+			"clipped_triangles": 0,
+			"exposed_covered_triangles": 0,
+		}
+
+	var src_verts: PackedVector3Array = src_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	if src_verts.is_empty():
+		return {
+			"mesh": base_mesh,
+			"original_triangles": 0,
+			"kept_triangles": 0,
+			"clipped_triangles": 0,
+			"exposed_covered_triangles": 0,
+		}
+
+	var src_normals: PackedVector3Array = src_arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array if (src_arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array) else PackedVector3Array()
+	var has_normals: bool = src_normals.size() == src_verts.size()
+	var src_indices: PackedInt32Array = src_arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if (src_arrays[Mesh.ARRAY_INDEX] is PackedInt32Array) else PackedInt32Array()
+	var is_indexed: bool = not src_indices.is_empty()
+	var tri_count: int = (src_indices.size() / 3) if is_indexed else (src_verts.size() / 3)
+
+	var kept_tri_indices: PackedInt32Array = PackedInt32Array()
+	var clipped_tris: int = 0
+	var kept_tris: int = 0
+
+	for ti: int in range(tri_count):
+		var i0: int = src_indices[ti * 3] if is_indexed else (ti * 3)
+		var i1: int = src_indices[ti * 3 + 1] if is_indexed else (ti * 3 + 1)
+		var i2: int = src_indices[ti * 3 + 2] if is_indexed else (ti * 3 + 2)
+		var p0: Vector3 = src_verts[i0] + chunk_origin
+		var p1: Vector3 = src_verts[i1] + chunk_origin
+		var p2: Vector3 = src_verts[i2] + chunk_origin
+
+		var up_y: float = 0.0
+		if has_normals:
+			up_y = (src_normals[i0].y + src_normals[i1].y + src_normals[i2].y) / 3.0
+		else:
+			var fn: Vector3 = (p1 - p0).cross(p2 - p0)
+			if fn.length_squared() > 1e-10:
+				up_y = absf(fn.normalized().y)
+
+		var clip_it: bool = false
+		if up_y >= 0.35:
+			var centroid: Vector3 = (p0 + p1 + p2) / 3.0
+			if _point_covered_by_owner_masks(centroid, owner_masks):
+				clip_it = true
+			else:
+				var cov_v: int = (
+					int(_point_covered_by_owner_masks(p0, owner_masks))
+					+ int(_point_covered_by_owner_masks(p1, owner_masks))
+					+ int(_point_covered_by_owner_masks(p2, owner_masks))
+				)
+				if cov_v >= 2:
+					clip_it = true
+
+		if clip_it:
+			clipped_tris += 1
+		else:
+			kept_tris += 1
+			kept_tri_indices.append(i0)
+			kept_tri_indices.append(i1)
+			kept_tri_indices.append(i2)
+
+	var out_mesh := ArrayMesh.new()
+	if kept_tris > 0:
+		var remap: Dictionary = {}
+		var used_old: PackedInt32Array = PackedInt32Array()
+		var new_indices: PackedInt32Array = PackedInt32Array()
+		new_indices.resize(kept_tri_indices.size())
+		for k: int in range(kept_tri_indices.size()):
+			var old_i: int = kept_tri_indices[k]
+			if not remap.has(old_i):
+				remap[old_i] = used_old.size()
+				used_old.append(old_i)
+			new_indices[k] = int(remap[old_i])
+
+		var new_vcount: int = used_old.size()
+		var dst_arrays: Array = []
+		dst_arrays.resize(Mesh.ARRAY_MAX)
+
+		var dst_verts := PackedVector3Array()
+		dst_verts.resize(new_vcount)
+		for ni: int in range(new_vcount):
+			dst_verts[ni] = src_verts[used_old[ni]]
+		dst_arrays[Mesh.ARRAY_VERTEX] = dst_verts
+
+		if has_normals:
+			var dst_n := PackedVector3Array()
+			dst_n.resize(new_vcount)
+			for ni: int in range(new_vcount):
+				dst_n[ni] = src_normals[used_old[ni]]
+			dst_arrays[Mesh.ARRAY_NORMAL] = dst_n
+
+		if src_arrays[Mesh.ARRAY_TANGENT] is PackedFloat32Array:
+			var src_t: PackedFloat32Array = src_arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array
+			if src_t.size() == src_verts.size() * 4:
+				var dst_t := PackedFloat32Array()
+				dst_t.resize(new_vcount * 4)
+				for ni: int in range(new_vcount):
+					var oi: int = used_old[ni]
+					dst_t[ni * 4] = src_t[oi * 4]
+					dst_t[ni * 4 + 1] = src_t[oi * 4 + 1]
+					dst_t[ni * 4 + 2] = src_t[oi * 4 + 2]
+					dst_t[ni * 4 + 3] = src_t[oi * 4 + 3]
+				dst_arrays[Mesh.ARRAY_TANGENT] = dst_t
+
+		if src_arrays[Mesh.ARRAY_COLOR] is PackedColorArray:
+			var src_c: PackedColorArray = src_arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+			if src_c.size() == src_verts.size():
+				var dst_c := PackedColorArray()
+				dst_c.resize(new_vcount)
+				for ni: int in range(new_vcount):
+					dst_c[ni] = src_c[used_old[ni]]
+				dst_arrays[Mesh.ARRAY_COLOR] = dst_c
+
+		for uv_slot: int in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			if src_arrays[uv_slot] is PackedVector2Array:
+				var src_u: PackedVector2Array = src_arrays[uv_slot] as PackedVector2Array
+				if src_u.size() == src_verts.size():
+					var dst_u := PackedVector2Array()
+					dst_u.resize(new_vcount)
+					for ni: int in range(new_vcount):
+						dst_u[ni] = src_u[used_old[ni]]
+					dst_arrays[uv_slot] = dst_u
+
+		for cslot: int in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2]:
+			if src_arrays[cslot] is PackedFloat32Array:
+				var src_cf: PackedFloat32Array = src_arrays[cslot] as PackedFloat32Array
+				if src_cf.size() == src_verts.size() * 4:
+					var dst_cf := PackedFloat32Array()
+					dst_cf.resize(new_vcount * 4)
+					for ni: int in range(new_vcount):
+						var oi: int = used_old[ni]
+						dst_cf[ni * 4] = src_cf[oi * 4]
+						dst_cf[ni * 4 + 1] = src_cf[oi * 4 + 1]
+						dst_cf[ni * 4 + 2] = src_cf[oi * 4 + 2]
+						dst_cf[ni * 4 + 3] = src_cf[oi * 4 + 3]
+					dst_arrays[cslot] = dst_cf
+
+		dst_arrays[Mesh.ARRAY_INDEX] = new_indices
+
+		var custom_flags: int = 0
+		if dst_arrays[Mesh.ARRAY_CUSTOM0] != null:
+			custom_flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if dst_arrays[Mesh.ARRAY_CUSTOM1] != null:
+			custom_flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		if dst_arrays[Mesh.ARRAY_CUSTOM2] != null:
+			custom_flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+
+		out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arrays, [], {}, custom_flags)
+		var orig_mat: Material = base_mesh.surface_get_material(0)
+		if orig_mat != null:
+			out_mesh.surface_set_material(0, orig_mat)
+
+	# Re-audit kept triangles to prove zero covered base-slab exposure survives clipping.
+	var exposed_covered: int = 0
+	for k: int in range(0, kept_tri_indices.size(), 3):
+		var a: Vector3 = src_verts[kept_tri_indices[k]] + chunk_origin
+		var b: Vector3 = src_verts[kept_tri_indices[k + 1]] + chunk_origin
+		var c: Vector3 = src_verts[kept_tri_indices[k + 2]] + chunk_origin
+		var up_y: float = 1.0
+		if has_normals:
+			up_y = (src_normals[kept_tri_indices[k]].y + src_normals[kept_tri_indices[k + 1]].y + src_normals[kept_tri_indices[k + 2]].y) / 3.0
+		if up_y >= 0.35 and _point_covered_by_owner_masks((a + b + c) / 3.0, owner_masks):
+			exposed_covered += 1
+
+	return {
+		"mesh": out_mesh,
+		"original_triangles": tri_count,
+		"kept_triangles": kept_tris,
+		"clipped_triangles": clipped_tris,
+		"exposed_covered_triangles": exposed_covered,
 	}
 
 
@@ -472,7 +915,14 @@ func _install(tile: Vector2i, packet: Dictionary, receiver: Material, budget: Ar
 			_add_decal(tile_node, packet["decal_position"] as Vector3)
 		record["root"] = tile_node
 		add_child(tile_node)
+	var owner_mask: Dictionary = build_owner_mask_from_packet(packet, tile)
+	record["owner_mask"] = owner_mask
+	record["owned_cells"] = int(owner_mask.get("owned_cells", 0))
+	record["unowned_cells"] = int(owner_mask.get("unowned_cells", 0))
+	record["clipped_mask_cells"] = int(owner_mask.get("clipped_cells", 0))
+	record["unintended_base_exposure_cells"] = int(owner_mask.get("unintended_base_exposure_cells", 0))
 	_resident[tile] = record
+	_refresh_terrain_clip_for_tile(tile)
 	return record
 
 
@@ -529,16 +979,90 @@ func _add_scatter(tile: Node3D, packet: Dictionary) -> void:
 	var gravel_count: int = int(packet.get("gravel_instances", 0))
 	if grass_count > 0:
 		if _grass_mesh == null:
-			_grass_mesh = PrismMesh.new()
-			_grass_mesh.size = Vector3.ONE
-			_grass_mesh.material = _scatter_material(0.90)
+			_grass_mesh = build_grass_tuft_mesh(0.90)
 		_add_multimesh(tile, "Grass", _grass_mesh, packet["grass"], grass_count)
 	if gravel_count > 0:
 		if _gravel_mesh == null:
-			_gravel_mesh = BoxMesh.new()
-			_gravel_mesh.size = Vector3.ONE
-			_gravel_mesh.material = _scatter_material(0.84)
+			_gravel_mesh = build_pebble_mesh(0.84)
 		_add_multimesh(tile, "Gravel", _gravel_mesh, packet["gravel"], gravel_count)
+
+
+## Sculpted low-poly faceted river/crushed pebble centered at Y=0 (`[-0.5, +0.5]`),
+## eliminating blocky BoxMesh cubes along post roads and natural shoulders.
+static func build_pebble_mesh(roughness: float = 0.84) -> ArrayMesh:
+	var verts: Array[Vector3] = [
+		Vector3(0.0, 0.50, 0.0),      # 0: top apex
+		Vector3(0.32, 0.30, 0.04),    # 1: upper ring
+		Vector3(0.05, 0.32, 0.34),    # 2
+		Vector3(-0.34, 0.28, 0.06),   # 3
+		Vector3(-0.04, 0.31, -0.32),  # 4
+		Vector3(0.50, -0.06, 0.08),   # 5: angular girdle
+		Vector3(0.08, -0.04, 0.48),   # 6
+		Vector3(-0.48, -0.08, 0.04),  # 7
+		Vector3(-0.06, -0.05, -0.50), # 8
+		Vector3(0.0, -0.50, 0.0),     # 9: embedded base apex
+	]
+	var tris: Array[Vector3i] = [
+		Vector3i(0, 1, 2), Vector3i(0, 2, 3), Vector3i(0, 3, 4), Vector3i(0, 4, 1),
+		Vector3i(1, 5, 6), Vector3i(1, 6, 2),
+		Vector3i(2, 6, 7), Vector3i(2, 7, 3),
+		Vector3i(3, 7, 8), Vector3i(3, 8, 4),
+		Vector3i(4, 8, 5), Vector3i(4, 5, 1),
+		Vector3i(9, 6, 5), Vector3i(9, 7, 6), Vector3i(9, 8, 7), Vector3i(9, 5, 8),
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t: Vector3i in tris:
+		var a: Vector3 = verts[t.x]
+		var b: Vector3 = verts[t.y]
+		var c: Vector3 = verts[t.z]
+		var n: Vector3 = (c - a).cross(b - a).normalized()
+		st.set_normal(n)
+		st.set_color(Color.WHITE)
+		st.add_vertex(a)
+		st.set_normal(n)
+		st.set_color(Color.WHITE)
+		st.add_vertex(b)
+		st.set_normal(n)
+		st.set_color(Color.WHITE)
+		st.add_vertex(c)
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, _scatter_material(roughness))
+	return mesh
+
+
+## Multi-blade crossed natural grass tuft centered at Y=0 (`[-0.5, +0.5]`),
+## seated cleanly on outer shoulder verges and greenbelts.
+static func build_grass_tuft_mesh(roughness: float = 0.90) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var angles: Array[float] = [0.0, PI / 3.0, 2.0 * PI / 3.0]
+	for idx: int in range(angles.size()):
+		var ang: float = angles[idx]
+		var dx: float = cos(ang) * 0.48
+		var dz: float = sin(ang) * 0.48
+		var tip_lean_x: float = -sin(ang) * 0.14
+		var tip_lean_z: float = cos(ang) * 0.14
+		var p_left := Vector3(-dx, -0.50, -dz)
+		var p_right := Vector3(dx, -0.50, dz)
+		var p_tip := Vector3(tip_lean_x, 0.50, tip_lean_z)
+		var normal: Vector3 = Vector3(-sin(ang), 0.35, cos(ang)).normalized()
+		var base_col := Color(0.76, 0.78, 0.72, 1.0)
+		var tip_col := Color(1.0, 1.0, 0.96, 1.0)
+		st.set_normal(normal)
+		st.set_color(base_col)
+		st.add_vertex(p_left)
+		st.set_normal(normal)
+		st.set_color(tip_col)
+		st.add_vertex(p_tip)
+		st.set_normal(normal)
+		st.set_color(base_col)
+		st.add_vertex(p_right)
+	var mesh: ArrayMesh = st.commit()
+	var mat: StandardMaterial3D = _scatter_material(roughness)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, mat)
+	return mesh
 
 
 static func _scatter_material(roughness: float) -> StandardMaterial3D:
@@ -594,11 +1118,148 @@ func _remove_patch(tile: Vector2i) -> void:
 	if is_instance_valid(node):
 		remove_child(node)
 		node.queue_free()
+	_refresh_terrain_clip_for_tile(tile)
 
 
 func _clear_resident() -> void:
 	for tile: Vector2i in _resident.keys():
 		_remove_patch(tile)
+	_restore_all_clipped_terrain_chunks()
+
+
+func _terrain_chunk_size_m() -> float:
+	if is_instance_valid(_terrain):
+		var csize: Variant = _terrain.get("CHUNK_SIZE_M")
+		if csize is float or csize is int:
+			var v: float = float(csize)
+			if v >= 4.0:
+				return v
+	return DEFAULT_TERRAIN_CHUNK_M
+
+
+func _terrain_chunk_of_tile(tile: Vector2i) -> Vector2i:
+	var chunk_m: float = _terrain_chunk_size_m()
+	var center: Vector2 = _center(tile)
+	return Vector2i(floori(center.x / chunk_m), floori(center.y / chunk_m))
+
+
+func _find_terrain_chunk_mesh(chunk_coord: Vector2i) -> Dictionary:
+	if not is_instance_valid(_terrain):
+		return {}
+	var chunk_node: Node3D = null
+	if _terrain.has_method("get_chunk_node"):
+		chunk_node = _terrain.call("get_chunk_node", chunk_coord.x, chunk_coord.y) as Node3D
+	if chunk_node == null:
+		chunk_node = _terrain.get_node_or_null("TerrainChunk_%d_%d" % [chunk_coord.x, chunk_coord.y]) as Node3D
+	if not is_instance_valid(chunk_node):
+		return {}
+	var mesh_node: MeshInstance3D = chunk_node.get_node_or_null("VoxelSurfaceMesh") as MeshInstance3D
+	if mesh_node == null:
+		for child: Node in chunk_node.get_children():
+			if child is MeshInstance3D:
+				mesh_node = child as MeshInstance3D
+				break
+	if not is_instance_valid(mesh_node):
+		return {}
+	return {"chunk_node": chunk_node, "mesh_node": mesh_node}
+
+
+func _refresh_terrain_clip_for_tile(tile: Vector2i) -> void:
+	if not is_instance_valid(_terrain):
+		return
+	var chunk_coord: Vector2i = _terrain_chunk_of_tile(tile)
+	var chunk_m: float = _terrain_chunk_size_m()
+	var chunk_min := Vector2(float(chunk_coord.x) * chunk_m, float(chunk_coord.y) * chunk_m)
+	var chunk_max := chunk_min + Vector2(chunk_m, chunk_m)
+
+	var overlapping_masks: Array = []
+	for rtile: Vector2i in _resident.keys():
+		var rec: Dictionary = _resident[rtile] as Dictionary
+		var om: Dictionary = rec.get("owner_mask", {}) as Dictionary
+		if om.is_empty() or int(om.get("clipped_cells", 0)) <= 0:
+			continue
+		var origin: Vector2 = om.get("origin_xz", Vector2.ZERO) as Vector2
+		if origin.x + PATCH_M <= chunk_min.x or origin.x >= chunk_max.x:
+			continue
+		if origin.y + PATCH_M <= chunk_min.y or origin.y >= chunk_max.y:
+			continue
+		overlapping_masks.append(om)
+
+	if overlapping_masks.is_empty():
+		_restore_clipped_terrain_chunk(chunk_coord)
+		return
+
+	var lookup: Dictionary = _find_terrain_chunk_mesh(chunk_coord)
+	if lookup.is_empty():
+		return
+	var chunk_node: Node3D = lookup["chunk_node"] as Node3D
+	var mesh_node: MeshInstance3D = lookup["mesh_node"] as MeshInstance3D
+
+	var existing: Dictionary = _clipped_terrain_chunks.get(chunk_coord, {}) as Dictionary
+	var orig_mesh: ArrayMesh = null
+	var orig_visible: bool = mesh_node.visible
+	if not existing.is_empty() and existing.get("mesh_node") == mesh_node:
+		# If terrain streamed a fresh base mesh onto this chunk, adopt it as the new original!
+		var prev_clipped: ArrayMesh = existing.get("clipped_mesh") as ArrayMesh
+		if mesh_node.mesh is ArrayMesh and mesh_node.mesh != prev_clipped and mesh_node.mesh != existing.get("original_mesh"):
+			orig_mesh = mesh_node.mesh as ArrayMesh
+			orig_visible = mesh_node.visible
+		else:
+			orig_mesh = existing.get("original_mesh") as ArrayMesh
+			orig_visible = bool(existing.get("original_visible", true))
+	elif mesh_node.mesh is ArrayMesh:
+		orig_mesh = mesh_node.mesh as ArrayMesh
+		orig_visible = mesh_node.visible
+
+	if orig_mesh == null:
+		return
+
+	var chunk_origin: Vector3 = chunk_node.global_position if chunk_node.is_inside_tree() else chunk_node.position
+	var clip_res: Dictionary = clip_base_slab_mesh(orig_mesh, chunk_origin, overlapping_masks)
+	var clipped_mesh: ArrayMesh = clip_res.get("mesh") as ArrayMesh
+	var kept_tris: int = int(clip_res.get("kept_triangles", 0))
+	var clipped_tris: int = int(clip_res.get("clipped_triangles", 0))
+
+	if clipped_tris <= 0:
+		_restore_clipped_terrain_chunk(chunk_coord)
+		return
+
+	if kept_tris > 0:
+		mesh_node.mesh = clipped_mesh
+		mesh_node.visible = orig_visible
+	else:
+		# Keep original_mesh attached so `get_surface_patch_receiver` still reads surface material 0,
+		# while hiding the 100%-covered coarse slab cleanly!
+		mesh_node.mesh = orig_mesh
+		mesh_node.visible = false
+
+	_clipped_terrain_chunks[chunk_coord] = {
+		"mesh_node": mesh_node,
+		"original_mesh": orig_mesh,
+		"original_visible": orig_visible,
+		"clipped_mesh": clipped_mesh,
+		"clipped_triangles": clipped_tris,
+		"kept_triangles": kept_tris,
+		"exposed_covered_triangles": int(clip_res.get("exposed_covered_triangles", 0)),
+	}
+
+
+func _restore_clipped_terrain_chunk(chunk_coord: Vector2i) -> void:
+	if not _clipped_terrain_chunks.has(chunk_coord):
+		return
+	var saved: Dictionary = _clipped_terrain_chunks[chunk_coord] as Dictionary
+	_clipped_terrain_chunks.erase(chunk_coord)
+	var mesh_node: MeshInstance3D = saved.get("mesh_node") as MeshInstance3D
+	var orig_mesh: ArrayMesh = saved.get("original_mesh") as ArrayMesh
+	if is_instance_valid(mesh_node):
+		if orig_mesh != null:
+			mesh_node.mesh = orig_mesh
+		mesh_node.visible = bool(saved.get("original_visible", true))
+
+
+func _restore_all_clipped_terrain_chunks() -> void:
+	for chunk_coord: Vector2i in _clipped_terrain_chunks.keys():
+		_restore_clipped_terrain_chunk(chunk_coord)
 
 
 func _ensure_surface_array_bound(receiver: Material) -> void:

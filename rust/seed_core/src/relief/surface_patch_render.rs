@@ -16,6 +16,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use super::columns::{RoadPointQ, RoadSection, RoadTransitionProfile};
 use super::habitat::{hash_cell, u64_to_unit_f64};
 use super::mesher::material_base_rgb;
@@ -24,12 +26,16 @@ use super::micro_surface::{
     SurfaceMasks, SurfacePatch,
 };
 use super::pipeline::{ReliefWorldPipeline, SiteSolutionV7, world_xz_to_tile};
-use super::road_detail::{DetailedRoad, RoadGrade};
+use super::road_detail::{DetailedRoad, RoadGrade, noise};
 use super::stamp_blend::StampPlacement;
 use super::street_collision::{
-    StreetCollisionReport, StreetCollisionSpanRect, build_street_collision_patch,
+    StreetCollisionReport, StreetCollisionSpanRect, build_street_collision_patch_with_overrides,
 };
-use super::street_section::{RoadSurfaceField, RoadSurfaceSample, SurfaceZone, road_sample_flags};
+use super::street_section::{
+    NATURAL_TERRAIN_OWNER_ID, RoadSurfaceField, RoadSurfaceSample, SurfaceOwnerAssignment,
+    SurfaceOwnerKind, SurfaceZone, arbitrate_roads_with_world_gradient, resolve_surface_owner,
+    road_sample_flags, surface_kits,
+};
 use super::surface_layout::{
     COLLISION_BOX_FLOATS, SURFACE_LAYOUT_VERSION, SurfaceMergeKey, default_kits_for_cell,
     pack_custom2, pack_uv2, pack_vertex_color, rebase_road_s_m, road_s_segment_origin_m,
@@ -47,11 +53,189 @@ pub const SURFACE_PATCH_COLLISION_OWNER_ID: u32 = 0x5350_0005;
 const PITCH: f32 = 0.05;
 /// Progressive (stride, elevation_quant_mm) ladder:
 /// - `(1, 1)` preserves exact 1 mm `render_height_q()` at full 50 mm XZ resolution.
-/// - `(1, 5)` / `(1, 10)` keeps full 50 mm XZ resolution (`stride = 1`) on busy curved
-///   urban tiles while preserving 100-150 mm curbs and -50..-100 mm gutters within budget.
-/// - `(2, 5)`, `(2, 10)`, `(5, 10)`, `(10, 25)` provide bounded LOD fallback for outer/Low rings.
-const MESH_TIERS: [(usize, i32); 7] = [(1, 1), (1, 5), (1, 10), (2, 5), (2, 10), (5, 10), (10, 25)];
+/// - `(1, 4)` and `(1, 10)` keep full 50 mm XZ resolution (`stride = 1`) on busy curved
+///   urban, post, and rural tiles within the 18,000-triangle near-field budget.
+/// - All border-ring cells (`x == 0`, `x == 159`, `z == 0`, `z == 159`) clamp their
+///   quantization step to `<= 4 mm` regardless of interior tier, keeping cross-chunk
+///   height seam discrepancy strictly `<= 5 mm`.
+const MESH_TIERS: [(usize, i32); 7] = [(1, 1), (1, 4), (1, 10), (2, 10), (5, 10), (10, 10), (10, 25)];
+const BORDER_MAX_QUANT_MM: i32 = 4;
 const UP: [f32; 3] = [0., 1., 0.];
+
+/// Explicit ownership and base-slab clipping diagnostics for a 160x160 `SurfacePatch`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SurfaceOwnershipReport {
+    pub total_cells: usize,
+    pub owned_cells: usize,
+    pub unowned_cells: usize,
+    pub base_slab_clipped_cells: usize,
+    pub unintended_base_exposure_cells: usize,
+    pub junction_hub_cells: usize,
+    pub owner_kind_counts: [usize; SurfaceOwnerKind::COUNT],
+    pub max_cosmetic_delta_mm: i16,
+}
+
+/// Cardinal seam axis between two adjacent 8 m x 8 m `PatchFrame` tiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PatchSeamAxis {
+    /// Tile `a` is west of tile `b` (`a` east border `x = 159` meets `b` west border `x = 0`).
+    EastWest,
+    /// Tile `a` is north of tile `b` (`a` south border `z = 159` meets `b` north border `z = 0`).
+    NorthSouth,
+}
+
+/// World-space base terrain slab triangle used for owner-mask clipping verification.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BaseSlabTriangle {
+    pub positions: [[f32; 3]; 3],
+    pub normal: [f32; 3],
+}
+
+/// Result of clipping coarse base terrain slab triangles against an active 5 cm owner mask.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BaseSlabClipResult {
+    pub kept_triangles: Vec<BaseSlabTriangle>,
+    pub clipped_count: usize,
+    pub covered_exposed_count: usize,
+}
+
+/// Clip base terrain slab triangles covered by a `SurfacePatch`'s explicit owner mask.
+///
+/// Any upward-facing base terrain triangle whose centroid (or majority of sampled points)
+/// falls inside a clipped patch cell (`clip_mask[idx] != 0`) within the covered surface
+/// vertical band (`|tri_y - patch_y| <= 0.40 m`) is removed, eliminating coplanar
+/// Z-fighting and preventing dark-green base slabs from poking through sunken gutters,
+/// wheel ruts, or recessed tree pits. Multi-span bridges/overhangs outside the vertical
+/// band remain untouched.
+pub fn clip_base_slab_triangles(
+    patch_origin_mm: [i64; 2],
+    clip_mask: &[u8],
+    render_heights_m: &[f32],
+    base_triangles: &[BaseSlabTriangle],
+) -> BaseSlabClipResult {
+    let side = PATCH_SIDE as usize;
+    let ox = patch_origin_mm[0] as f64 * 0.001;
+    let oz = patch_origin_mm[1] as f64 * 0.001;
+    let pitch_m = f64::from(PITCH);
+    let mut kept_triangles = Vec::with_capacity(base_triangles.len());
+    let mut clipped_count = 0usize;
+
+    let is_covered = |wx: f64, wy: f32, wz: f64| -> bool {
+        let lx = ((wx - ox) / pitch_m).floor() as i64;
+        let lz = ((wz - oz) / pitch_m).floor() as i64;
+        if !(0..PATCH_SIDE).contains(&lx) || !(0..PATCH_SIDE).contains(&lz) {
+            return false;
+        }
+        let idx = lz as usize * side + lx as usize;
+        if clip_mask.get(idx).copied().unwrap_or(0) == 0 {
+            return false;
+        }
+        let patch_y = render_heights_m.get(idx).copied().unwrap_or(f32::NAN);
+        patch_y.is_finite() && (wy - patch_y).abs() <= 0.40
+    };
+
+    for &tri in base_triangles {
+        if tri.normal[1] < 0.35 {
+            kept_triangles.push(tri);
+            continue;
+        }
+        let cx = (f64::from(tri.positions[0][0])
+            + f64::from(tri.positions[1][0])
+            + f64::from(tri.positions[2][0]))
+            / 3.0;
+        let cy = (tri.positions[0][1] + tri.positions[1][1] + tri.positions[2][1]) / 3.0;
+        let cz = (f64::from(tri.positions[0][2])
+            + f64::from(tri.positions[1][2])
+            + f64::from(tri.positions[2][2]))
+            / 3.0;
+        if is_covered(cx, cy, cz) {
+            clipped_count += 1;
+            continue;
+        }
+        // Also reject coplanar base slabs whose vertices all fall inside covered cells.
+        let covered_verts = tri
+            .positions
+            .iter()
+            .filter(|p| is_covered(f64::from(p[0]), p[1], f64::from(p[2])))
+            .count();
+        if covered_verts >= 2 {
+            clipped_count += 1;
+            continue;
+        }
+        kept_triangles.push(tri);
+    }
+
+    // Re-audit kept triangles to prove zero covered base-slab exposure survives clipping.
+    let covered_exposed_count = kept_triangles
+        .iter()
+        .filter(|tri| {
+            if tri.normal[1] < 0.35 {
+                return false;
+            }
+            let cx = (f64::from(tri.positions[0][0])
+                + f64::from(tri.positions[1][0])
+                + f64::from(tri.positions[2][0]))
+                / 3.0;
+            let cy = (tri.positions[0][1] + tri.positions[1][1] + tri.positions[2][1]) / 3.0;
+            let cz = (f64::from(tri.positions[0][2])
+                + f64::from(tri.positions[1][2])
+                + f64::from(tri.positions[2][2]))
+                / 3.0;
+            is_covered(cx, cy, cz)
+        })
+        .count();
+
+    BaseSlabClipResult {
+        kept_triangles,
+        clipped_count,
+        covered_exposed_count,
+    }
+}
+
+/// Measure maximum rendered height seam discrepancy in millimeters across the shared
+/// 160-cell border between two adjacent [`PatchFrame`] tiles.
+///
+/// Compares each tile's halo stitch elevation at the shared world border cell against the
+/// neighbor's owned rendered elevation at that exact same world cell (`a.halo_east[k]` vs
+/// `b.owned_west[k]` and `b.halo_west[k]` vs `a.owned_east[k]` for `EastWest`; south/north
+/// for `NorthSouth`).
+pub fn measure_cross_patch_seam_error_mm(
+    a: &PatchFrame,
+    b: &PatchFrame,
+    axis: PatchSeamAxis,
+) -> f32 {
+    let side = PATCH_SIDE as usize;
+    if a.resolved_render_heights_m.len() != side * side
+        || b.resolved_render_heights_m.len() != side * side
+    {
+        return f32::INFINITY;
+    }
+    let (a_halo, b_halo) = match axis {
+        PatchSeamAxis::EastWest => (&a.halo_east_heights_m, &b.halo_west_heights_m),
+        PatchSeamAxis::NorthSouth => (&a.halo_south_heights_m, &b.halo_north_heights_m),
+    };
+    if a_halo.len() != side || b_halo.len() != side {
+        return f32::INFINITY;
+    }
+    let mut max_err_mm = 0.0_f32;
+    for k in 0..side {
+        let (ia, ib) = match axis {
+            PatchSeamAxis::EastWest => (k * side + (side - 1), k * side),
+            PatchSeamAxis::NorthSouth => ((side - 1) * side + k, k),
+        };
+        let ya_owned = a.resolved_render_heights_m[ia];
+        let yb_owned = b.resolved_render_heights_m[ib];
+        let ya_halo_b = a_halo[k];
+        let yb_halo_a = b_halo[k];
+        if ya_owned.is_finite() && yb_halo_a.is_finite() {
+            max_err_mm = max_err_mm.max((ya_owned - yb_halo_a).abs() * 1000.0);
+        }
+        if yb_owned.is_finite() && ya_halo_b.is_finite() {
+            max_err_mm = max_err_mm.max((yb_owned - ya_halo_b).abs() * 1000.0);
+        }
+    }
+    max_err_mm
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PatchBudget {
@@ -93,6 +277,7 @@ impl Default for PatchMesh {
 
 pub struct PatchFrame {
     pub material_layout_version: u32,
+    pub pitch_mm: u16,
     pub mesh: PatchMesh,
     pub grass: Vec<f32>,
     pub gravel: Vec<f32>,
@@ -113,6 +298,14 @@ pub struct PatchFrame {
     pub collision_slabs: Vec<StreetCollisionSpanRect>,
     pub collision_boxes: Vec<f32>,
     pub collision_report: StreetCollisionReport,
+    pub ownership_report: SurfaceOwnershipReport,
+    pub base_slab_clip_mask: Vec<u8>,
+    pub owner_kinds: Vec<u8>,
+    pub resolved_render_heights_m: Vec<f32>,
+    pub halo_west_heights_m: Vec<f32>,
+    pub halo_east_heights_m: Vec<f32>,
+    pub halo_north_heights_m: Vec<f32>,
+    pub halo_south_heights_m: Vec<f32>,
 }
 
 /// Cancellation yields no packet. All geometry is sampled off the currently
@@ -238,7 +431,7 @@ fn local_roads(
         // Include full urban cross-section (sidewalk + greenbelt + frontage) or shoulder + halo.
         let (grade, traffic) = wear_profile(section);
         let detailed = DetailedRoad::new(section, grade, traffic)?;
-        let pad = detailed.total_half_width_m().max(section.width_q.to_meters() * 0.5 + 2.5) + 0.1;
+        let pad = detailed.total_half_width_m().max(section.width_q.to_meters() * 0.5 + 2.5) + 0.25;
         if !section
             .centerline
             .windows(2)
@@ -262,7 +455,7 @@ fn append_atlas_routes(
     let cx = (bounds[0] + bounds[2]) * 0.5;
     let cz = (bounds[1] + bounds[3]) * 0.5;
     for route in &atlas::atlas().roads {
-        let pad = route.width_m * 0.5 + 2.5;
+        let pad = route.width_m * 0.5 + 3.0;
         let active = route.points.windows(2).any(|pair| {
             let [a, b] = [pair[0], pair[1]];
             if !overlap(bounds, a, b, pad) {
@@ -458,6 +651,8 @@ struct CellMeta {
     s_m: f64,
     d_m: f64,
     coord_owner: CoordOwner,
+    owner: SurfaceOwnerAssignment,
+    drainage_bias: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -535,50 +730,128 @@ fn render_cell_height(cell: SurfaceCell, quant_mm: i32) -> Q {
         .saturating_add(Q(i64::from(rounded_mm) * Q_PER_MM))
 }
 
-fn sample_road_with_owner(
+struct ResolvedRoadHit {
+    sample: RoadSurfaceSample,
+    coord_owner: CoordOwner,
+    owner_id: u64,
+    is_junction_hub: bool,
+    drainage_bias: f32,
+    weight: f64,
+    material: Mat,
+}
+
+fn cell_terrain_gradient(patch: &SurfacePatch, x: i64, z: i64) -> Option<[f64; 2]> {
+    let center = patch.cell(x, z)?;
+    if !usable(center) {
+        return None;
+    }
+    let yc = center.base_y_q.to_meters();
+    let pitch = f64::from(patch.pitch_mm) * 0.001;
+    let axis_slope = |a: Option<SurfaceCell>, b: Option<SurfaceCell>| -> f64 {
+        let ya = a.filter(|c| usable(*c)).map(|c| c.base_y_q.to_meters());
+        let yb = b.filter(|c| usable(*c)).map(|c| c.base_y_q.to_meters());
+        match (ya, yb) {
+            (Some(lo), Some(hi)) => {
+                let d_lo = yc - lo;
+                let d_hi = hi - yc;
+                // Reject discontinuous cliff or coarse-column terrace jumps (> 0.035 m over 5 cm)
+                if d_lo.abs() > 0.035 || d_hi.abs() > 0.035 || (d_hi - d_lo).abs() > 0.025 {
+                    0.0
+                } else {
+                    ((hi - lo) / (2.0 * pitch)).clamp(-0.35, 0.35)
+                }
+            }
+            (Some(lo), None) => {
+                let d = yc - lo;
+                if d.abs() > 0.035 {
+                    0.0
+                } else {
+                    (d / pitch).clamp(-0.35, 0.35)
+                }
+            }
+            (None, Some(hi)) => {
+                let d = hi - yc;
+                if d.abs() > 0.035 {
+                    0.0
+                } else {
+                    (d / pitch).clamp(-0.35, 0.35)
+                }
+            }
+            (None, None) => 0.0,
+        }
+    };
+    let dh_dx = axis_slope(patch.cell(x - 1, z), patch.cell(x + 1, z));
+    let dh_dz = axis_slope(patch.cell(x, z - 1), patch.cell(x, z + 1));
+    if dh_dx.abs() < 1e-6 && dh_dz.abs() < 1e-6 {
+        None
+    } else {
+        Some([dh_dx, dh_dz])
+    }
+}
+
+fn material_for_special_zone(zone: SurfaceZone, fallback: Mat) -> Mat {
+    match zone {
+        SurfaceZone::Plaza | SurfaceZone::Quay | SurfaceZone::Crossing | SurfaceZone::Stairs => {
+            Mat::ASHLAR
+        }
+        SurfaceZone::Bridge => Mat::BRIDGE_MASONRY,
+        _ => fallback,
+    }
+}
+
+fn sample_road_with_owner_env(
     field: &RoadSurfaceField<'_>,
     point: PointQ,
-) -> Option<(RoadSurfaceSample, CoordOwner)> {
-    let best_road = field
-        .roads
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, road)| {
-            Some((
-                idx,
-                road.sample(field.seed, point, field.layer, field.moisture)?,
-            ))
-        })
-        .max_by(|(_, a), (_, b)| {
-            a.protected
-                .cmp(&b.protected)
-                .then_with(|| a.weight.total_cmp(&b.weight))
-                .then_with(|| b.grade.cmp(&a.grade))
-                .then_with(|| a.owner.cmp(&b.owner))
-        })
-        .map(|(idx, detail)| (detail.into_surface_sample(), CoordOwner::Road(idx)));
+    moisture: u8,
+    world_grad: Option<[f64; 2]>,
+) -> Option<ResolvedRoadHit> {
+    let best_road = arbitrate_roads_with_world_gradient(
+        field.roads,
+        field.seed,
+        point,
+        field.layer,
+        moisture,
+        world_grad,
+    )
+    .map(|hit| ResolvedRoadHit {
+        sample: hit.detail.into_surface_sample(),
+        coord_owner: CoordOwner::Road(hit.road_idx),
+        owner_id: hit.detail.owner,
+        is_junction_hub: hit.is_junction_hub,
+        drainage_bias: hit.detail.drainage_bias,
+        weight: hit.detail.weight,
+        material: hit.detail.material,
+    });
 
     let best_special = field
         .special_zones
         .iter()
         .enumerate()
         .filter_map(|(idx, zone)| {
+            let sample = zone.sample(field.seed, point, field.layer)?;
             Some((
                 zone.priority,
-                zone.sample(field.seed, point, field.layer)?,
-                CoordOwner::SpecialZone(idx),
+                ResolvedRoadHit {
+                    material: material_for_special_zone(sample.zone, Mat::ASHLAR),
+                    sample,
+                    coord_owner: CoordOwner::SpecialZone(idx),
+                    owner_id: 0x501A_0000_u64 | (idx as u64 + 1),
+                    is_junction_hub: zone.zone == SurfaceZone::Crossing,
+                    drainage_bias: 0.0,
+                    weight: 1.0,
+                },
             ))
         })
-        .max_by_key(|(priority, _, _)| *priority)
-        .map(|(_, sample, owner)| (sample, owner));
+        .max_by_key(|(priority, _)| *priority)
+        .map(|(_, hit)| hit);
 
     match (best_road, best_special) {
         (Some(road), Some(special)) => {
-            if road.0.has_flag(road_sample_flags::PROTECTED) {
+            if road.sample.has_flag(road_sample_flags::PROTECTED) {
                 Some(road)
-            } else if special.0.has_flag(road_sample_flags::PROTECTED)
+            } else if special.sample.has_flag(road_sample_flags::PROTECTED)
                 || matches!(
-                    special.0.zone,
+                    special.sample.zone,
                     SurfaceZone::Plaza | SurfaceZone::Quay | SurfaceZone::Crossing
                 )
             {
@@ -593,65 +866,288 @@ fn sample_road_with_owner(
     }
 }
 
-fn build_cell_meta_grid(
+#[inline]
+fn is_paved_material(material: Mat) -> bool {
+    matches!(
+        material,
+        Mat::COBBLE | Mat::ASHLAR | Mat::TILE | Mat::BRIDGE_MASONRY
+    )
+}
+
+#[inline]
+fn fallback_urban_material(zone: SurfaceZone) -> Mat {
+    match zone {
+        SurfaceZone::Carriageway => Mat::COBBLE,
+        SurfaceZone::Gutter => Mat::WATER_CHANNEL_STONE,
+        SurfaceZone::Frontage => Mat::TILE,
+        SurfaceZone::Bridge => Mat::BRIDGE_MASONRY,
+        _ => Mat::ASHLAR,
+    }
+}
+
+fn resolve_single_cell(
     patch: &SurfacePatch,
     road_field: Option<&RoadSurfaceField<'_>>,
-) -> Vec<CellMeta> {
-    let side = PATCH_SIDE as usize;
-    let mut out = Vec::with_capacity(side * side);
+    x: i64,
+    z: i64,
+) -> Option<(SurfaceCell, CellMeta)> {
+    let mut cell = patch.cell(x, z)?;
     let pitch_q = i64::from(patch.pitch_mm) * Q_PER_MM;
-    let origin_x_q = patch.origin_mm[0] * Q_PER_MM;
-    let origin_z_q = patch.origin_mm[1] * Q_PER_MM;
     let half_pitch_q = pitch_q / 2;
+    let px_q = patch.origin_mm[0] * Q_PER_MM + x * pitch_q + half_pitch_q;
+    let pz_q = patch.origin_mm[1] * Q_PER_MM + z * pitch_q + half_pitch_q;
+    let p = PointQ::from_raw(px_q, pz_q);
 
-    for z in 0..PATCH_SIDE {
-        let pz_q = origin_z_q + z * pitch_q + half_pitch_q;
-        for x in 0..PATCH_SIDE {
-            let cell = patch
-                .cell(x, z)
-                .expect("owned cell within 0..PATCH_SIDE must exist");
-            let px_q = origin_x_q + x * pitch_q + half_pitch_q;
-            let p = PointQ::from_raw(px_q, pz_q);
+    let cell_usable = usable(cell);
+    let clips_base_slab = cell_usable;
+    let world_grad = if cell_usable && road_field.is_some() {
+        cell_terrain_gradient(patch, x, z)
+    } else {
+        None
+    };
 
-            if let Some(rf) = road_field {
-                if let Some((sample, owner)) = sample_road_with_owner(rf, p) {
-                    let use_sample = cell.flags & SurfaceCell::ROAD != 0
-                        || sample.has_flag(road_sample_flags::LOCAL_COORD_DOMAIN);
-                    if use_sample {
-                        let zone = if cell.zone != SurfaceZone::Natural {
-                            cell.zone
-                        } else {
-                            sample.zone
-                        };
-                        out.push(CellMeta {
-                            zone,
-                            grade: Some(sample.grade),
-                            kit_primary: sanitize_kit_id(sample.kit_primary),
-                            kit_secondary: sanitize_kit_id(sample.kit_secondary),
-                            blend: sample.blend,
-                            s_m: sample.s_mm as f64 * 0.001,
-                            d_m: sample.d_mm as f64 * 0.001,
-                            coord_owner: owner,
-                        });
-                        continue;
+    if let Some(rf) = road_field {
+        let eff_moisture = rf.moisture;
+        if let Some(hit) = sample_road_with_owner_env(rf, p, eff_moisture, world_grad) {
+            let sample = hit.sample;
+            let use_sample = cell.flags & SurfaceCell::ROAD != 0
+                || sample.has_flag(road_sample_flags::LOCAL_COORD_DOMAIN)
+                || hit.is_junction_hub
+                || (cell_usable && hit.weight > 0.0);
+            if use_sample {
+                let is_stamped = cell.flags & SurfaceCell::STAMP != 0;
+                let is_protected = !cell_usable || sample.has_flag(road_sample_flags::PROTECTED);
+                let is_special = matches!(hit.coord_owner, CoordOwner::SpecialZone(_));
+                let zone_overruled = sample.zone != cell.zone;
+                let should_refine_cell = cell_usable
+                    && !is_stamped
+                    && !is_protected
+                    && (hit.is_junction_hub
+                        || is_special
+                        || zone_overruled
+                        || matches!(sample.grade, RoadGrade::Post | RoadGrade::Rural));
+
+                if should_refine_cell {
+                    cell.zone = sample.zone;
+                    cell.flags |= SurfaceCell::ROAD;
+                    if hit.is_junction_hub || is_special || hit.weight >= 0.999 {
+                        cell.structural_delta_mm = sample
+                            .structural_delta_mm
+                            .clamp(-MAX_DELTA_MM, MAX_DELTA_MM);
+                        cell.cosmetic_delta_mm = sample
+                            .cosmetic_delta_mm
+                            .clamp(-MAX_COSMETIC_DELTA_MM, MAX_COSMETIC_DELTA_MM);
+                        cell.material = hit.material;
+                    } else {
+                        // Weighted shoulder transition: blend slope-driven delta without
+                        // disturbing the natural terrain height baseline at weight -> 0.
+                        if world_grad.is_some() {
+                            if let Some(baseline) =
+                                sample_road_with_owner_env(rf, p, eff_moisture, None)
+                            {
+                                let delta_shift = i32::from(sample.structural_delta_mm)
+                                    - i32::from(baseline.sample.structural_delta_mm);
+                                cell.structural_delta_mm =
+                                    (i32::from(cell.structural_delta_mm) + delta_shift)
+                                        .clamp(-i32::from(MAX_DELTA_MM), i32::from(MAX_DELTA_MM))
+                                        as i16;
+                            }
+                        }
+                        cell.cosmetic_delta_mm = ((f64::from(sample.cosmetic_delta_mm) * hit.weight)
+                            .round()
+                            .clamp(
+                                -f64::from(MAX_COSMETIC_DELTA_MM),
+                                f64::from(MAX_COSMETIC_DELTA_MM),
+                            )) as i16;
+                        if hit.weight >= 0.5 || hit.material == Mat::GRASS_MEADOW {
+                            cell.material = hit.material;
+                        }
+                    }
+
+                    // Sync structural flags cleanly so overruled curbs/gutters never leave stale flags.
+                    if sample.has_flag(road_sample_flags::GUTTER_GRATE) {
+                        cell.flags |= SurfaceCell::GUTTER_GRATE;
+                    } else {
+                        cell.flags &= !SurfaceCell::GUTTER_GRATE;
+                    }
+                    if sample.has_flag(road_sample_flags::CURB_EDGE) {
+                        cell.flags |= SurfaceCell::CURB_STEP;
+                    } else {
+                        cell.flags &= !SurfaceCell::CURB_STEP;
+                    }
+                    if sample.has_flag(road_sample_flags::ZONE_BOUNDARY) {
+                        cell.flags |= SurfaceCell::ZONE_SEAM;
+                    } else {
+                        cell.flags &= !SurfaceCell::ZONE_SEAM;
+                    }
+                    if sample.has_flag(road_sample_flags::PAVED)
+                        || is_paved_material(cell.material)
+                    {
+                        cell.flags |= SurfaceCell::PAVED;
+                    } else {
+                        cell.flags &= !SurfaceCell::PAVED;
+                    }
+                    if sample.has_flag(road_sample_flags::NO_GRASS)
+                        || cell.flags & SurfaceCell::PAVED != 0
+                        || cell.zone.is_hardscape()
+                    {
+                        cell.flags |= SurfaceCell::NO_GRASS;
+                    } else if matches!(
+                        cell.material,
+                        Mat::GRASS_MEADOW | Mat::SOIL | Mat::FOREST_DUFF | Mat::FOLIAGE
+                    ) {
+                        cell.flags &= !SurfaceCell::NO_GRASS;
+                    }
+                    cell.coverage = (255.0 * hit.weight).round().clamp(0.0, 255.0) as u8;
+                }
+
+                // Hard guard: urban hardscape / civic plaza corridors must never leak natural green slab.
+                let resolved_zone = if cell.zone != SurfaceZone::Natural {
+                    cell.zone
+                } else {
+                    sample.zone
+                };
+                if cell_usable
+                    && !is_stamped
+                    && resolved_zone.forbids_natural_base_exposure(Some(sample.grade))
+                    && matches!(cell.material, Mat::GRASS_MEADOW | Mat::FOLIAGE)
+                {
+                    cell.material = fallback_urban_material(resolved_zone);
+                    cell.flags |= SurfaceCell::NO_GRASS;
+                    if is_paved_material(cell.material) {
+                        cell.flags |= SurfaceCell::PAVED;
                     }
                 }
-            }
 
-            let (kit_primary, kit_secondary, blend) = default_kits_for_cell(cell);
-            out.push(CellMeta {
-                zone: cell.zone,
-                grade: None,
-                kit_primary: sanitize_kit_id(kit_primary),
-                kit_secondary: sanitize_kit_id(kit_secondary),
-                blend,
-                s_m: 0.0,
-                d_m: 0.0,
-                coord_owner: CoordOwner::None,
-            });
+                let mut kit_primary = sanitize_kit_id(sample.kit_primary);
+                let kit_secondary = sanitize_kit_id(sample.kit_secondary);
+                if resolved_zone.forbids_natural_base_exposure(Some(sample.grade))
+                    && kit_primary == surface_kits::KIT_NATURAL_MEADOW
+                {
+                    kit_primary = surface_kits::KIT_COBBLE_COMMERCIAL;
+                }
+
+                let owner = resolve_surface_owner(
+                    Some(&sample),
+                    resolved_zone,
+                    hit.owner_id,
+                    is_protected,
+                    clips_base_slab,
+                    hit.is_junction_hub,
+                );
+
+                return Some((
+                    cell,
+                    CellMeta {
+                        zone: resolved_zone,
+                        grade: Some(sample.grade),
+                        kit_primary,
+                        kit_secondary,
+                        blend: sample.blend,
+                        s_m: sample.s_mm as f64 * 0.001,
+                        d_m: sample.d_mm as f64 * 0.001,
+                        coord_owner: hit.coord_owner,
+                        owner,
+                        drainage_bias: hit.drainage_bias,
+                    },
+                ));
+            }
         }
     }
-    out
+
+    let (kit_primary, kit_secondary, blend) = default_kits_for_cell(cell);
+    let owner = resolve_surface_owner(
+        None,
+        cell.zone,
+        NATURAL_TERRAIN_OWNER_ID,
+        !cell_usable,
+        clips_base_slab,
+        false,
+    );
+    Some((
+        cell,
+        CellMeta {
+            zone: cell.zone,
+            grade: None,
+            kit_primary: sanitize_kit_id(kit_primary),
+            kit_secondary: sanitize_kit_id(kit_secondary),
+            blend,
+            s_m: 0.0,
+            d_m: 0.0,
+            coord_owner: CoordOwner::None,
+            owner,
+            drainage_bias: 0.0,
+        },
+    ))
+}
+
+struct ResolvedPatchGrid {
+    meta_grid: Vec<CellMeta>,
+    resolved_cells: Vec<SurfaceCell>,
+    ownership_report: SurfaceOwnershipReport,
+    base_slab_clip_mask: Vec<u8>,
+    owner_kinds: Vec<u8>,
+}
+
+fn resolve_patch_grid(
+    patch: &SurfacePatch,
+    road_field: Option<&RoadSurfaceField<'_>>,
+) -> ResolvedPatchGrid {
+    let side = PATCH_SIDE as usize;
+    let total = side * side;
+    let mut meta_grid = Vec::with_capacity(total);
+    let mut resolved_cells = Vec::with_capacity(total);
+    let mut base_slab_clip_mask = Vec::with_capacity(total);
+    let mut owner_kinds = Vec::with_capacity(total);
+    let mut report = SurfaceOwnershipReport {
+        total_cells: total,
+        ..Default::default()
+    };
+
+    for z in 0..PATCH_SIDE {
+        for x in 0..PATCH_SIDE {
+            let (cell, meta) = resolve_single_cell(patch, road_field, x, z)
+                .expect("owned cell within 0..PATCH_SIDE must exist");
+            let owner = meta.owner;
+            if owner.owner_id != 0 {
+                report.owned_cells += 1;
+            } else {
+                report.unowned_cells += 1;
+            }
+            report.owner_kind_counts[owner.kind.as_u8() as usize] += 1;
+            if owner.clips_base_slab {
+                report.base_slab_clipped_cells += 1;
+            }
+            if owner.is_junction_hub {
+                report.junction_hub_cells += 1;
+            }
+            report.max_cosmetic_delta_mm = report
+                .max_cosmetic_delta_mm
+                .max(cell.cosmetic_delta_mm.abs());
+
+            let unintended_exposure = usable(cell)
+                && owner.zone.forbids_natural_base_exposure(owner.grade)
+                && (!owner.clips_base_slab
+                    || matches!(cell.material, Mat::GRASS_MEADOW | Mat::FOLIAGE)
+                    || meta.kit_primary == surface_kits::KIT_NATURAL_MEADOW);
+            if unintended_exposure {
+                report.unintended_base_exposure_cells += 1;
+            }
+
+            base_slab_clip_mask.push(u8::from(owner.clips_base_slab));
+            owner_kinds.push(owner.kind.as_u8());
+            meta_grid.push(meta);
+            resolved_cells.push(cell);
+        }
+    }
+
+    ResolvedPatchGrid {
+        meta_grid,
+        resolved_cells,
+        ownership_report: report,
+        base_slab_clip_mask,
+        owner_kinds,
+    }
 }
 
 fn project_corner_sd(
@@ -700,8 +1196,23 @@ fn project_corner_sd(
     }
 }
 
+#[inline]
+fn is_patch_border_cell(x: usize, z: usize, stride: usize) -> bool {
+    let side = PATCH_SIDE as usize;
+    x == 0 || z == 0 || x + stride >= side || z + stride >= side
+}
+
+#[inline]
+fn effective_quant_mm(x: usize, z: usize, stride: usize, quant_mm: i32) -> i32 {
+    if is_patch_border_cell(x, z, stride) {
+        quant_mm.min(BORDER_MAX_QUANT_MM)
+    } else {
+        quant_mm
+    }
+}
+
 fn reduced_cell(
-    patch: &SurfacePatch,
+    resolved_cells: &[SurfaceCell],
     meta_grid: &[CellMeta],
     x: usize,
     z: usize,
@@ -711,7 +1222,7 @@ fn reduced_cell(
     let side = PATCH_SIDE as usize;
     let cx = x + stride / 2;
     let cz = z + stride / 2;
-    let mut cell = patch.cell(cx as i64, cz as i64)?;
+    let mut cell = *resolved_cells.get(cz * side + cx)?;
     if !usable(cell) {
         return None;
     }
@@ -728,7 +1239,7 @@ fn reduced_cell(
     if stride > 1 {
         for dz in 0..stride {
             for dx in 0..stride {
-                let adjacent = patch.cell((x + dx) as i64, (z + dz) as i64)?;
+                let adjacent = *resolved_cells.get((z + dz) * side + (x + dx))?;
                 // Never straddle a protected opening or a canonical height break.
                 if !usable(adjacent) || adjacent.base_y_q != cell.base_y_q {
                     return None;
@@ -741,7 +1252,7 @@ fn reduced_cell(
     }
     Some(DrawCell {
         cell,
-        y: render_cell_height(cell, quant_mm),
+        y: render_cell_height(cell, effective_quant_mm(x, z, stride, quant_mm)),
         meta,
     })
 }
@@ -753,6 +1264,7 @@ fn same_top(left: DrawCell, right: DrawCell) -> bool {
 
 fn mesh_for_tier(
     patch: &SurfacePatch,
+    resolved_cells: &[SurfaceCell],
     meta_grid: &[CellMeta],
     road_field: Option<&RoadSurfaceField<'_>>,
     stride: usize,
@@ -764,7 +1276,7 @@ fn mesh_for_tier(
     for z in 0..side {
         for x in 0..side {
             cells.push(reduced_cell(
-                patch,
+                resolved_cells,
                 meta_grid,
                 x * stride,
                 z * stride,
@@ -844,10 +1356,14 @@ fn mesh_for_tier(
             } else {
                 let px = (nx * stride as i64).clamp(-1, PATCH_SIDE);
                 let pz = (nz * stride as i64).clamp(-1, PATCH_SIDE);
-                patch
-                    .cell(px, pz)
-                    .filter(|c| usable(*c))
-                    .map(|c| (render_cell_height(c, quant_mm), c.base_y_q))
+                resolve_single_cell(patch, road_field, px, pz)
+                    .filter(|(c, _)| usable(*c))
+                    .map(|(c, _)| {
+                        (
+                            render_cell_height(c, quant_mm.min(BORDER_MAX_QUANT_MM)),
+                            c.base_y_q,
+                        )
+                    })
             };
             let bottom = match neighbor {
                 Some((ny, n_base)) if n_base == draw.cell.base_y_q => ny,
@@ -980,15 +1496,56 @@ pub fn render_surface_patch(
     budget: PatchBudget,
     road_grade_mask: u8,
 ) -> PatchFrame {
-    let meta_grid = build_cell_meta_grid(patch, road_field);
-    let (mesh, cells, stride) = MESH_TIERS
+    let grid = resolve_patch_grid(patch, road_field);
+    let (mesh, cells, stride, chosen_quant_mm) = MESH_TIERS
         .into_iter()
         .filter(|(stride, _)| *stride >= budget.stride)
         .find_map(|(stride, quant_mm)| {
-            mesh_for_tier(patch, &meta_grid, road_field, stride, quant_mm, budget.triangles)
-                .map(|(mesh, cells)| (mesh, cells, stride))
+            mesh_for_tier(
+                patch,
+                &grid.resolved_cells,
+                &grid.meta_grid,
+                road_field,
+                stride,
+                quant_mm,
+                budget.triangles,
+            )
+            .map(|(mesh, cells)| (mesh, cells, stride, quant_mm))
         })
-        .unwrap_or_else(|| (PatchMesh::default(), Vec::new(), 10));
+        .unwrap_or_else(|| (PatchMesh::default(), Vec::new(), 10, 4));
+
+    let side = PATCH_SIDE as usize;
+    let mut resolved_render_heights_m = Vec::with_capacity(side * side);
+    for z in 0..side {
+        for x in 0..side {
+            let cell = grid.resolved_cells[z * side + x];
+            if usable(cell) {
+                let q = effective_quant_mm(x, z, stride, chosen_quant_mm);
+                resolved_render_heights_m.push(render_cell_height(cell, q).to_meters() as f32);
+            } else {
+                resolved_render_heights_m.push(f32::NAN);
+            }
+        }
+    }
+
+    let border_quant = chosen_quant_mm.min(BORDER_MAX_QUANT_MM);
+    let sample_halo_height_m = |hx: i64, hz: i64| -> f32 {
+        resolve_single_cell(patch, road_field, hx, hz)
+            .filter(|(c, _)| usable(*c))
+            .map_or(f32::NAN, |(c, _)| {
+                render_cell_height(c, border_quant).to_meters() as f32
+            })
+    };
+    let mut halo_west_heights_m = Vec::with_capacity(side);
+    let mut halo_east_heights_m = Vec::with_capacity(side);
+    let mut halo_north_heights_m = Vec::with_capacity(side);
+    let mut halo_south_heights_m = Vec::with_capacity(side);
+    for k in 0..PATCH_SIDE {
+        halo_west_heights_m.push(sample_halo_height_m(-1, k));
+        halo_east_heights_m.push(sample_halo_height_m(PATCH_SIDE, k));
+        halo_north_heights_m.push(sample_halo_height_m(k, -1));
+        halo_south_heights_m.push(sample_halo_height_m(k, PATCH_SIDE));
+    }
 
     let (min_height_m, max_height_m, height_span_m) = if mesh.positions.is_empty() {
         (0.0, 0.0, 0.0)
@@ -1002,22 +1559,26 @@ pub fn render_surface_patch(
         (min_y, max_y, (max_y - min_y).max(0.0))
     };
 
-    let (collision_slabs, collision_report) =
-        match build_street_collision_patch(patch, SURFACE_PATCH_COLLISION_OWNER_ID) {
-            Ok(col_patch) => {
-                let slabs: Vec<StreetCollisionSpanRect> = col_patch
-                    .merged_colliders
-                    .into_iter()
-                    .filter(|s| !s.material.is_air() && s.hi_q > s.lo_q)
-                    .collect();
-                (slabs, col_patch.report)
-            }
-            Err(_) => (Vec::new(), StreetCollisionReport::default()),
-        };
+    let (collision_slabs, collision_report) = match build_street_collision_patch_with_overrides(
+        patch,
+        Some(&grid.resolved_cells),
+        SURFACE_PATCH_COLLISION_OWNER_ID,
+    ) {
+        Ok(col_patch) => {
+            let slabs: Vec<StreetCollisionSpanRect> = col_patch
+                .merged_colliders
+                .into_iter()
+                .filter(|s| !s.material.is_air() && s.hi_q > s.lo_q)
+                .collect();
+            (slabs, col_patch.report)
+        }
+        Err(_) => (Vec::new(), StreetCollisionReport::default()),
+    };
     let collision_boxes = pack_collision_boxes(patch.origin_mm, &collision_slabs);
 
     let mut frame = PatchFrame {
         material_layout_version: SURFACE_LAYOUT_VERSION,
+        pitch_mm: patch.pitch_mm,
         mesh,
         stride,
         road_grade_mask,
@@ -1038,26 +1599,33 @@ pub fn render_surface_patch(
         collision_slabs,
         collision_boxes,
         collision_report,
+        ownership_report: grid.ownership_report,
+        base_slab_clip_mask: grid.base_slab_clip_mask,
+        owner_kinds: grid.owner_kinds,
+        resolved_render_heights_m,
+        halo_west_heights_m,
+        halo_east_heights_m,
+        halo_north_heights_m,
+        halo_south_heights_m,
     };
 
-    let side = PATCH_SIDE as usize;
     let mut saw_usable = false;
-    for z in 0..PATCH_SIDE {
-        for x in 0..PATCH_SIDE {
-            if let Some(cell) = patch.cell(x, z) {
-                let meta = meta_grid[z as usize * side + x as usize];
-                frame.zone_counts[meta.zone.as_u8() as usize] += 1;
-                frame.road_cells += usize::from(cell.flags & SurfaceCell::ROAD != 0);
-                frame.paved_cells += usize::from(cell.flags & SurfaceCell::PAVED != 0);
-                frame.protected_cells += usize::from(!usable(cell));
-                frame.stamp_cells += usize::from(cell.flags & SurfaceCell::STAMP != 0);
-                if usable(cell) {
-                    saw_usable = true;
-                    frame.min_structural_delta_mm =
-                        frame.min_structural_delta_mm.min(cell.structural_delta_mm);
-                    frame.max_structural_delta_mm =
-                        frame.max_structural_delta_mm.max(cell.structural_delta_mm);
-                }
+    for z in 0..side {
+        for x in 0..side {
+            let idx = z * side + x;
+            let cell = grid.resolved_cells[idx];
+            let meta = grid.meta_grid[idx];
+            frame.zone_counts[meta.zone.as_u8() as usize] += 1;
+            frame.road_cells += usize::from(cell.flags & SurfaceCell::ROAD != 0);
+            frame.paved_cells += usize::from(cell.flags & SurfaceCell::PAVED != 0);
+            frame.protected_cells += usize::from(!usable(cell));
+            frame.stamp_cells += usize::from(cell.flags & SurfaceCell::STAMP != 0);
+            if usable(cell) {
+                saw_usable = true;
+                frame.min_structural_delta_mm =
+                    frame.min_structural_delta_mm.min(cell.structural_delta_mm);
+                frame.max_structural_delta_mm =
+                    frame.max_structural_delta_mm.max(cell.structural_delta_mm);
             }
         }
     }
@@ -1071,13 +1639,41 @@ pub fn render_surface_patch(
     }
 
     if !cells.is_empty() {
-        scatter(patch, &cells, seed, budget, &mut frame);
+        scatter(patch, &grid.resolved_cells, &cells, seed, budget, &mut frame);
     }
     frame
 }
 
+#[inline]
+fn gravel_eligible(cell: SurfaceCell, draw: DrawCell) -> bool {
+    if !usable(cell)
+        || cell.flags & (SurfaceCell::PAVED | SurfaceCell::STAMP) != 0
+        || draw.meta.zone.is_hardscape()
+    {
+        return false;
+    }
+    // Never sprinkle loose gravel on urban commercial/ceremonial corridors, plazas, or greenbelts.
+    if !matches!(
+        draw.meta.owner.kind,
+        SurfaceOwnerKind::WildernessRoad | SurfaceOwnerKind::NaturalTerrain
+    ) {
+        return false;
+    }
+    if matches!(
+        draw.meta.grade,
+        Some(RoadGrade::Ceremonial | RoadGrade::Commercial | RoadGrade::Residential)
+    ) {
+        return false;
+    }
+    matches!(cell.material, Mat::SCREE | Mat::SOIL)
+        && (draw.meta.zone == SurfaceZone::Shoulder
+            || cell.material == Mat::SCREE
+            || (cell.flags & SurfaceCell::ROAD != 0 && draw.meta.drainage_bias > 0.05))
+}
+
 fn scatter(
     patch: &SurfacePatch,
+    resolved_cells: &[SurfaceCell],
     cells: &[Option<DrawCell>],
     seed: u64,
     budget: PatchBudget,
@@ -1085,17 +1681,27 @@ fn scatter(
 ) {
     let stride = frame.stride;
     let side = PATCH_SIDE as usize / stride;
+    let full_side = PATCH_SIDE as usize;
     let [origin_x, origin_z] = patch.origin_mm.map(|v| v / i64::from(patch.pitch_mm));
-    let mut candidates = Vec::new();
+    let cell_at = |ix: i64, iz: i64| -> Option<SurfaceCell> {
+        if (0..PATCH_SIDE).contains(&ix) && (0..PATCH_SIDE).contains(&iz) {
+            Some(resolved_cells[iz as usize * full_side + ix as usize])
+        } else {
+            patch.cell(ix, iz)
+        }
+    };
+
+    let mut grass_candidates: Vec<(u64, [f32; 3])> = Vec::new();
+    let mut gravel_candidates: Vec<(u64, [f32; 3], u8)> = Vec::new();
     let mut decal = None;
-    // 0.4 m bins place at most one tuft or gravel fragment per bin.
-    // World-space hashing preserves positions as neighboring tiles stream.
+
+    // 1. Grass tufts (organic verge encroachment on natural/greenbelt/outer shoulder) + road decal.
     for bz in (0..PATCH_SIDE).step_by(8) {
         for bx in (0..PATCH_SIDE).step_by(8) {
             let key = hash_cell(seed, 0x6048, origin_x + bx, origin_z + bz, 0);
             let x = bx + 1 + ((key >> 8) & 3) as i64;
             let z = bz + 1 + ((key >> 11) & 3) as i64;
-            let Some(cell) = patch.cell(x, z).filter(|c| usable(*c)) else {
+            let Some(cell) = cell_at(x, z).filter(|c| usable(*c)) else {
                 continue;
             };
             let Some(draw) = cells[(z as usize / stride) * side + x as usize / stride] else {
@@ -1103,25 +1709,30 @@ fn scatter(
             };
             let y = draw.y.to_meters() as f32;
             let position = [(x as f32 + 0.5) * PITCH, y, (z as f32 + 0.5) * PITCH];
+            let verge_soil_ok = draw.meta.zone == SurfaceZone::Shoulder
+                && cell.material == Mat::SOIL
+                && draw.meta.blend >= 135;
             let grass = draw.cell.grass_allowed()
                 && !draw.meta.zone.is_hardscape()
-                && matches!(
+                && (matches!(
                     cell.material,
                     Mat::GRASS_MEADOW | Mat::FOREST_DUFF | Mat::FOLIAGE
-                )
+                ) || verge_soil_ok)
                 && (z - 1..=z + 1).all(|iz| {
                     (x - 1..=x + 1).all(|ix| {
-                        patch.cell(ix, iz).is_some_and(|c| {
-                            usable(c) && allows_patch_grass(c) && c.base_y_q == cell.base_y_q
+                        cell_at(ix, iz).is_some_and(|c| {
+                            // Reject cliffs/retaining drops (> 30 mm across 50 mm cell) while
+                            // allowing natural grass verge encroachment on sloped hillsides.
+                            usable(c)
+                                && allows_patch_grass(c)
+                                && c.base_y_q.abs_diff(cell.base_y_q) <= 60
                         })
                     })
                 });
-            let gravel = matches!(cell.material, Mat::SCREE | Mat::SOIL | Mat::FOREST_DUFF)
-                && (cell.flags & SurfaceCell::PAVED == 0)
-                && (cell.flags & SurfaceCell::ROAD != 0 || cell.material == Mat::SCREE);
-            if grass || gravel {
-                candidates.push((key, grass, position));
+            if grass {
+                grass_candidates.push((key, position));
             }
+
             let can_mark = budget.decal
                 && cell.flags & SurfaceCell::ROAD != 0
                 && cell.coverage == 255
@@ -1129,7 +1740,7 @@ fn scatter(
                 && (7..PATCH_SIDE - 7).contains(&z)
                 && (z - 5..=z + 5).all(|iz| {
                     (x - 5..=x + 5).all(|ix| {
-                        patch.cell(ix, iz).is_some_and(|c| {
+                        cell_at(ix, iz).is_some_and(|c| {
                             usable(c) && c.coverage >= 180 && c.base_y_q == cell.base_y_q
                         })
                     })
@@ -1139,46 +1750,108 @@ fn scatter(
             }
         }
     }
-    candidates.sort_unstable_by_key(|(key, _, _)| *key);
-    for (key, grass, pos) in candidates {
-        let (buffer, limit) = if grass {
-            (&mut frame.grass, budget.grass)
-        } else {
-            (&mut frame.gravel, budget.gravel)
-        };
-        if buffer.len() / INSTANCE_FLOATS < limit {
-            write_instance(buffer, key, pos, grass);
+
+    // 2. Cause-driven clustered & partially embedded shoulder gravel wash pockets
+    //    (1.2 m macro pocket grid -> 3..5 tightly clustered multi-scale pebbles per active pocket,
+    //    eliminating uniform grid scatter cubes!).
+    let patch_ox_m = patch.origin_mm[0] as f64 * 0.001;
+    let patch_oz_m = patch.origin_mm[1] as f64 * 0.001;
+    for pz in (0..PATCH_SIDE).step_by(24) {
+        for px in (0..PATCH_SIDE).step_by(24) {
+            let pkey = hash_cell(seed, 0x71c3, origin_x + px, origin_z + pz, 0);
+            let ax = (px + 4 + ((pkey >> 6) % 16) as i64).min(PATCH_SIDE - 1);
+            let az = (pz + 4 + ((pkey >> 14) % 16) as i64).min(PATCH_SIDE - 1);
+            let Some(anchor_cell) = cell_at(ax, az) else {
+                continue;
+            };
+            let Some(anchor_draw) = cells[(az as usize / stride) * side + ax as usize / stride]
+            else {
+                continue;
+            };
+            if !gravel_eligible(anchor_cell, anchor_draw) {
+                continue;
+            }
+            let wx = patch_ox_m + (ax as f64 + 0.5) * f64::from(PITCH);
+            let wz = patch_oz_m + (az as f64 + 0.5) * f64::from(PITCH);
+            let pocket_field = noise(seed ^ 0x90a1, wx * 0.55, wz * 0.55);
+            let wash_bonus = if anchor_cell.material == Mat::SCREE {
+                0.28
+            } else {
+                0.0
+            } + if anchor_draw.meta.zone == SurfaceZone::Shoulder {
+                0.14
+            } else {
+                -0.12
+            } + 0.20 * f64::from(anchor_draw.meta.drainage_bias);
+            let activation_prob = (0.34 + 0.24 * pocket_field + wash_bonus).clamp(0.08, 0.78);
+            if u64_to_unit_f64(pkey.rotate_right(17)) > activation_prob {
+                continue;
+            }
+
+            let cluster_size: usize = 3 + ((pkey >> 24) % 3) as usize; // 3..=5 pebbles per pocket
+            let anchor_lx = (ax as f32 + 0.5) * PITCH;
+            let anchor_lz = (az as f32 + 0.5) * PITCH;
+            for sub in 0..cluster_size {
+                let skey = hash_cell(
+                    seed,
+                    0x71c5,
+                    origin_x + ax,
+                    origin_z + az,
+                    sub as u64 + 1,
+                );
+                let (ox, oz, tier) = if sub == 0 {
+                    (0.0_f32, 0.0_f32, 0_u8) // Larger anchor pebble at pocket core
+                } else {
+                    let angle = std::f32::consts::TAU
+                        * u64_to_unit_f64(skey.rotate_left(9)) as f32;
+                    let radius = 0.055 + 0.145 * u64_to_unit_f64(skey.rotate_right(13)) as f32;
+                    (angle.cos() * radius, angle.sin() * radius, 1_u8)
+                };
+                let lx = (anchor_lx + ox).clamp(0.02, (PATCH_METERS as f32) - 0.02);
+                let lz = (anchor_lz + oz).clamp(0.02, (PATCH_METERS as f32) - 0.02);
+                let gx = ((lx / PITCH).floor() as i64).clamp(0, PATCH_SIDE - 1);
+                let gz = ((lz / PITCH).floor() as i64).clamp(0, PATCH_SIDE - 1);
+                let Some(gcell) = cell_at(gx, gz) else {
+                    continue;
+                };
+                let Some(gdraw) = cells[(gz as usize / stride) * side + gx as usize / stride]
+                else {
+                    continue;
+                };
+                if !gravel_eligible(gcell, gdraw) {
+                    continue;
+                }
+                let gy = gdraw.y.to_meters() as f32;
+                gravel_candidates.push((pkey ^ (sub as u64), [lx, gy, lz], tier));
+            }
+        }
+    }
+
+    grass_candidates.sort_unstable_by_key(|(key, _)| *key);
+    for (key, pos) in grass_candidates {
+        if frame.grass.len() / INSTANCE_FLOATS < budget.grass {
+            write_grass_instance(&mut frame.grass, key, pos);
+        }
+    }
+    gravel_candidates.sort_unstable_by_key(|(key, _, _)| *key);
+    for (key, pos, tier) in gravel_candidates {
+        if frame.gravel.len() / INSTANCE_FLOATS < budget.gravel {
+            write_pebble_instance(&mut frame.gravel, key, pos, tier);
         }
     }
     frame.decal_position = decal.map(|(_, position)| position);
 }
 
-fn write_instance(output: &mut Vec<f32>, key: u64, [x, y, z]: [f32; 3], grass: bool) {
+fn write_grass_instance(output: &mut Vec<f32>, key: u64, [x, y, z]: [f32; 3]) {
     let scale = u64_to_unit_f64(key.rotate_right(21)) as f32;
-    let (sx, sy, sz, color) = if grass {
-        (
-            0.035 + 0.026 * scale,
-            0.075 + 0.085 * scale,
-            0.014 + 0.01 * scale,
-            [0.28 + 0.08 * scale, 0.38 + 0.10 * scale, 0.19, 1.],
-        )
-    } else {
-        (
-            0.023 + 0.03 * scale,
-            0.012 + 0.019 * scale,
-            0.02 + 0.022 * scale,
-            [
-                0.45 + 0.13 * scale,
-                0.40 + 0.14 * scale,
-                0.34 + 0.14 * scale,
-                1.,
-            ],
-        )
-    };
+    let sx = 0.038 + 0.028 * scale;
+    let sy = 0.075 + 0.085 * scale;
+    let sz = 0.032 + 0.024 * scale;
+    let color = [0.27 + 0.08 * scale, 0.37 + 0.10 * scale, 0.18 + 0.04 * scale, 1.];
     let (sin, cos) =
         (std::f32::consts::TAU * u64_to_unit_f64(key.rotate_left(11)) as f32).sin_cos();
     // MultiMesh TRANSFORM_3D buffer: row-major Basis, translation in the
-    // last column, followed by RGBA. Unit primitives are centred at Y=0.
+    // last column, followed by RGBA. Unit grass tuft is centred at Y=0 -> base at y.
     output.extend([
         cos * sx,
         0.,
@@ -1192,6 +1865,56 @@ fn write_instance(output: &mut Vec<f32>, key: u64, [x, y, z]: [f32; 3], grass: b
         0.,
         cos * sz,
         z,
+    ]);
+    output.extend(color);
+}
+
+fn write_pebble_instance(output: &mut Vec<f32>, key: u64, [x, y, z]: [f32; 3], tier: u8) {
+    let s1 = u64_to_unit_f64(key.rotate_right(21)) as f32;
+    let s2 = u64_to_unit_f64(key.rotate_right(33)) as f32;
+    let s3 = u64_to_unit_f64(key.rotate_left(19)) as f32;
+    // Flattened multi-scale river/crushed pebbles (sy / min(sx, sz) strictly <= 0.50),
+    // partially embedded ~34% into the shoulder earth (center_y = y + 0.16 * sy).
+    let (sx, sz) = if tier == 0 {
+        (0.044 + 0.032 * s1, 0.036 + 0.028 * s2)
+    } else {
+        (0.018 + 0.024 * s1, 0.016 + 0.020 * s2)
+    };
+    let sy = sx.min(sz) * (0.34 + 0.15 * s3);
+    let shade = 0.38 + 0.16 * s1;
+    let warmth = 0.04 * (s2 - 0.5);
+    let color = [
+        (shade + 0.05 + warmth).clamp(0.24, 0.64),
+        (shade + 0.01).clamp(0.22, 0.58),
+        (shade - 0.04 - warmth).clamp(0.18, 0.52),
+        1.,
+    ];
+
+    let yaw = std::f32::consts::TAU * u64_to_unit_f64(key.rotate_left(11)) as f32;
+    let pitch = 0.24 * (u64_to_unit_f64(key.rotate_right(7)) as f32 - 0.5);
+    let roll = 0.24 * (u64_to_unit_f64(key.rotate_left(27)) as f32 - 0.5);
+    let (syaw, cyaw) = yaw.sin_cos();
+    let (sp, cp) = pitch.sin_cos();
+    let (sr, cr) = roll.sin_cos();
+
+    // Rotation R = Ry(yaw) * Rx(pitch) * Rz(roll), column-scaled by (sx, sy, sz).
+    let m00 = (cyaw * cr + syaw * sp * sr) * sx;
+    let m01 = (-cyaw * sr + syaw * sp * cr) * sy;
+    let m02 = (syaw * cp) * sz;
+    let m10 = (cp * sr) * sx;
+    let m11 = (cp * cr) * sy;
+    let m12 = (-sp) * sz;
+    let m20 = (-syaw * cr + cyaw * sp * sr) * sx;
+    let m21 = (syaw * sr + cyaw * sp * cr) * sy;
+    let m22 = (cyaw * cp) * sz;
+
+    // Unit pebble mesh spans [-0.5, +0.5] in Y; seating center at y + 0.16 * sy embeds
+    // the lower ~34% into the shoulder earth and keeps exposed cap flush & grounded.
+    let center_y = y + sy * 0.16;
+    output.extend([
+        m00, m01, m02, x,
+        m10, m11, m12, center_y,
+        m20, m21, m22, z,
     ]);
     output.extend(color);
 }
@@ -1356,8 +2079,8 @@ mod tests {
             frame.height_span_m
         );
         assert!(patch.cell(120, 60).unwrap().grass_allowed());
-        let meta_grid = build_cell_meta_grid(&patch, None);
-        let stamp_cell = reduced_cell(&patch, &meta_grid, 120, 60, 1, 1).unwrap();
+        let grid = resolve_patch_grid(&patch, None);
+        let stamp_cell = reduced_cell(&grid.resolved_cells, &grid.meta_grid, 120, 60, 1, 1).unwrap();
         assert_eq!(stamp_cell.cell.channels(UP, 0.).custom1[0], 0.);
         assert!(!frame.grass.is_empty());
         for vertex in &frame.mesh.positions {

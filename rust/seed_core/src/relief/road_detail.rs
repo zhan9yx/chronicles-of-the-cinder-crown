@@ -10,10 +10,48 @@ use super::columns::{quintic_smoothstep, RoadSection};
 use super::habitat::{hash_cell, u64_to_unit_f64};
 use super::micro_surface::MAX_DELTA_MM;
 use super::street_section::{
-    evaluate_cross_section, RoadSurfaceSample, StreetCrossSectionProfile, SurfaceZone,
+    evaluate_cross_section_with_env, RoadSurfaceSample, StreetCrossSectionProfile, SurfaceZone,
     MAX_COSMETIC_DETAIL_MM,
 };
 use super::{PointQ, ReliefMaterialId as Mat, SiteError, StreetKind, Q};
+
+/// Local terrain slope & drainage context driving organic road/shoulder morphology.
+///
+/// - `longitudinal_slope`: signed road grade along `+s` (`dy / ds`).
+/// - `lateral_slope`: signed transverse terrain slope along `+d` (`dy / dd`);
+///   positive means terrain rises on `+d` (cut-bank on `+d`, downhill drainage on `-d`).
+/// - `drainage_dir`: signed downhill cross-drainage bias in `[-1.0, 1.0]`:
+///   `+1.0` means runoff drains toward `+d`, `-1.0` toward `-d`, `0.0` balanced crown drainage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RoadSlopeContext {
+    pub longitudinal_slope: f64,
+    pub lateral_slope: f64,
+    pub drainage_dir: f64,
+}
+
+impl RoadSlopeContext {
+    /// Derive a physical slope/drainage context from world terrain gradients `(dh_dx, dh_dz)`
+    /// projected onto a road segment tangent `axis_s = [tx, tz]`.
+    pub fn from_world_gradient(
+        axis_s: [f64; 2],
+        longitudinal_slope: f64,
+        dh_dx: f64,
+        dh_dz: f64,
+    ) -> Self {
+        // Transverse right axis consistent with `cross = tx * dz - tz * dx`:
+        // `+d` points along `[-tz, tx]`.
+        let rx = -axis_s[1];
+        let rz = axis_s[0];
+        let lateral_slope = (dh_dx * rx + dh_dz * rz).clamp(-1.5, 1.5);
+        // Water drains downhill: opposite the uphill `+lateral_slope` direction.
+        let drainage_dir = (-lateral_slope / 0.14).clamp(-1.0, 1.0);
+        Self {
+            longitudinal_slope: longitudinal_slope.clamp(-1.0, 1.0),
+            lateral_slope,
+            drainage_dir,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -79,6 +117,10 @@ pub struct PolylineProjection {
     pub base_height_q: Q,
     /// Closest centerline segment index.
     pub segment_index: usize,
+    /// Unit tangent `[tx, tz]` along the projected segment.
+    pub axis_s: [f64; 2],
+    /// Longitudinal grade `dy / ds` along the projected segment.
+    pub longitudinal_slope: f64,
 }
 
 /// Precompute tangent, elevation interpolation, and chainage once per segment, never per sample.
@@ -112,6 +154,7 @@ pub(super) struct RoadDetail {
     pub s_mm: i64,
     pub d_mm: i32,
     pub base_height_q: Q,
+    pub drainage_bias: f32,
 }
 
 impl RoadDetail {
@@ -295,12 +338,17 @@ impl DetailedRoad {
         let frac = (best_along / seg.length).clamp(0.0, 1.0);
         let dy_q = (seg.end_y_q.0 - seg.start_y_q.0) as f64;
         let base_height_q = Q(seg.start_y_q.0 + (dy_q * frac).round() as i64);
+        let longitudinal_slope = ((seg.end_y_q.to_meters() - seg.start_y_q.to_meters())
+            / seg.length.max(1e-6))
+            .clamp(-1.0, 1.0);
 
         Some(PolylineProjection {
             s_m,
             d_m,
             base_height_q,
             segment_index: best_idx,
+            axis_s: seg.axis,
+            longitudinal_slope,
         })
     }
 
@@ -316,12 +364,59 @@ impl DetailedRoad {
             .map(RoadDetail::into_surface_sample)
     }
 
+    /// Sample the full [`RoadSurfaceSample`] contract with explicit terrain slope & drainage context.
+    pub fn sample_surface_with_env(
+        &self,
+        seed: u64,
+        p: PointQ,
+        layer: i8,
+        moisture: u8,
+        slope_ctx: RoadSlopeContext,
+    ) -> Option<RoadSurfaceSample> {
+        self.sample_with_env(seed, p, layer, moisture, Some(slope_ctx))
+            .map(RoadDetail::into_surface_sample)
+    }
+
     pub(super) fn sample(
         &self,
         seed: u64,
         p: PointQ,
         layer: i8,
         moisture: u8,
+    ) -> Option<RoadDetail> {
+        self.sample_with_env(seed, p, layer, moisture, None)
+    }
+
+    pub(super) fn sample_with_env(
+        &self,
+        seed: u64,
+        p: PointQ,
+        layer: i8,
+        moisture: u8,
+        slope_override: Option<RoadSlopeContext>,
+    ) -> Option<RoadDetail> {
+        self.sample_internal(seed, p, layer, moisture, slope_override, None)
+    }
+
+    pub(super) fn sample_with_world_gradient(
+        &self,
+        seed: u64,
+        p: PointQ,
+        layer: i8,
+        moisture: u8,
+        world_grad: Option<[f64; 2]>,
+    ) -> Option<RoadDetail> {
+        self.sample_internal(seed, p, layer, moisture, None, world_grad)
+    }
+
+    fn sample_internal(
+        &self,
+        seed: u64,
+        p: PointQ,
+        layer: i8,
+        moisture: u8,
+        slope_override: Option<RoadSlopeContext>,
+        world_grad: Option<[f64; 2]>,
     ) -> Option<RoadDetail> {
         if layer != self.layer {
             return None;
@@ -330,13 +425,33 @@ impl DetailedRoad {
         if proj.d_m.abs() > self.profile.total_half_width_m() {
             return None;
         }
+        let slope_ctx = slope_override.unwrap_or_else(|| {
+            if let Some([dh_dx, dh_dz]) = world_grad {
+                RoadSlopeContext::from_world_gradient(
+                    proj.axis_s,
+                    proj.longitudinal_slope,
+                    dh_dx,
+                    dh_dz,
+                )
+            } else {
+                // Deterministic gentle cross-drainage fallback from centerline curvature/station
+                // when the caller does not supply an external terrain gradient field.
+                let gentle_lat = 0.04 * noise(seed ^ self.owner ^ 0x510e, proj.s_m * 0.08, 0.0);
+                RoadSlopeContext {
+                    longitudinal_slope: proj.longitudinal_slope,
+                    lateral_slope: gentle_lat,
+                    drainage_dir: (-gentle_lat / 0.14).clamp(-1.0, 1.0),
+                }
+            }
+        });
         let key = seed ^ self.owner;
-        let eval = evaluate_cross_section(
+        let eval = evaluate_cross_section_with_env(
             &self.profile,
             self.kind,
             self.protected,
             self.traffic,
             moisture,
+            slope_ctx,
             key,
             proj.s_m,
             proj.d_m,
@@ -346,6 +461,8 @@ impl DetailedRoad {
         let d_mm = (proj.d_m * 1000.0)
             .round()
             .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let side_sign = if proj.d_m >= 0.0 { 1.0 } else { -1.0 };
+        let drainage_bias = (side_sign * slope_ctx.drainage_dir).clamp(-1.0, 1.0) as f32;
         Some(RoadDetail {
             weight: eval.weight,
             structural_delta_mm: eval.structural_delta_mm,
@@ -362,6 +479,7 @@ impl DetailedRoad {
             s_mm,
             d_mm,
             base_height_q: proj.base_height_q,
+            drainage_bias,
         })
     }
 }

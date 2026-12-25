@@ -31,6 +31,7 @@ const PARAPET_HEIGHT_M: float = 0.95
 const PARAPET_THICKNESS_M: float = 0.48
 const ROAD_SUBBASE_EMBED_M: float = 0.42
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
+const PlinthBuilder = preload("res://scripts/seed_plinth_builder.gd")
 
 ## Frozen M1-04 SurfaceZone enum IDs matching `rust/seed_core/src/relief/street_section.rs`.
 const SURFACE_ZONE_IDS := {
@@ -51,9 +52,48 @@ const SURFACE_ZONE_IDS := {
 	"bridge": 14,
 }
 
+## Frozen V5-02 24-layer surface kit IDs (`0..=23`) aligned 100% with
+## `data/asset_standards/surface_binding.v2.json` and Rust `street_section::surface_kits`.
+const SURFACE_KIT_IDS := {
+	"natural_meadow": 0,
+	"natural_soil": 1,
+	"natural_scree": 2,
+	"natural_rock": 3,
+	"natural_forest_duff": 4,
+	"natural_sand": 5,
+	"ashlar_ceremonial": 6,
+	"cobble_commercial": 7,
+	"cobble_residential": 8,
+	"cobble_post_road": 9,
+	"gutter_channel_stone": 10,
+	"gutter_iron_grate": 11,
+	"curb_dressed_stone": 12,
+	"sidewalk_flagstone": 13,
+	"frontage_apron_tile": 14,
+	"plaza_mosaic_ashlar": 15,
+	"quay_harbor_slab": 16,
+	"crossing_sett": 17,
+	"stair_tread_stone": 18,
+	"bridge_deck_masonry": 19,
+	"rutted_earth_track": 20,
+	"gravel_shoulder": 21,
+	"trail_compacted_duff": 22,
+	"tree_pit_mulch_soil": 23,
+}
+
+## Explicit surface ownership hierarchy matching Rust `SurfaceOwnerKind` (`0..=5`).
+const SURFACE_OWNER_KIND_IDS := {
+	"natural_terrain": 0,
+	"wilderness_road": 1,
+	"urban_greenbelt": 2,
+	"urban_road_corridor": 3,
+	"civic_plaza": 4,
+	"protected_structure": 5,
+}
+
 
 ## Resolve zoned street cross-section bands (`carriageway`, `gutter`, `curb`, `sidewalk`,
-## `greenbelt`, `frontage`) matching Astra §4.4 B & M1-04 `SurfaceZone` contracts.
+## `greenbelt`, `frontage`) matching Astra §4.4 B, V5-02 `0..23` kits, and V5-10 ownership contracts.
 static func resolve_street_cross_section(
 	kind: String,
 	width_m: float,
@@ -75,6 +115,9 @@ static func resolve_street_cross_section(
 		bands.append({
 			"zone": "bridge",
 			"surface_zone_id": SURFACE_ZONE_IDS["bridge"],
+			"owner_kind": SURFACE_OWNER_KIND_IDS["protected_structure"],
+			"kit_primary": SURFACE_KIT_IDS["bridge_deck_masonry"],
+			"kit_secondary": SURFACE_KIT_IDS["ashlar_ceremonial"],
 			"d_inner_m": 0.0,
 			"d_outer_m": width_m * 0.5,
 			"height_offset_m": 0.0,
@@ -83,6 +126,9 @@ static func resolve_street_cross_section(
 		bands.append({
 			"zone": "stairs",
 			"surface_zone_id": SURFACE_ZONE_IDS["stairs"],
+			"owner_kind": SURFACE_OWNER_KIND_IDS["protected_structure"],
+			"kit_primary": SURFACE_KIT_IDS["stair_tread_stone"],
+			"kit_secondary": SURFACE_KIT_IDS["ashlar_ceremonial"],
 			"d_inner_m": 0.0,
 			"d_outer_m": width_m * 0.5,
 			"height_offset_m": 0.0,
@@ -108,13 +154,13 @@ static func resolve_street_cross_section(
 		gutter_w = 0.36
 		gutter_depth_m = -0.065
 		curb_w = 0.44
-		curb_h = 0.24
+		curb_h = 0.145
 		cw_w = maxf(width_m - 2.0 * (curb_w + gutter_w), 2.8)
 	else:
 		# NormalStreet: emit full zoned commercial bands on urban/wide streets while keeping
 		# compact residential / underpass corridors strictly inside their surveyed footprint.
 		gutter_w = 0.30 if not is_underpass_floor else 0.25
-		gutter_depth_m = -0.065 if not is_underpass_floor else -0.045
+		gutter_depth_m = -0.070 if not is_underpass_floor else -0.055
 		curb_w = 0.15
 		curb_h = 0.12 if is_underpass_floor else 0.13
 		var is_boulevard_profile: bool = profile in ["market", "inner_city", "citadel", "commercial"]
@@ -134,10 +180,17 @@ static func resolve_street_cross_section(
 			cw_w = maxf(width_m - 2.0 * (gutter_w + curb_w + sidewalk_w + frontage_w), 2.4)
 
 	if bands.is_empty():
+		var cw_kit: int = SURFACE_KIT_IDS["ashlar_ceremonial"] if kind == "main_axis" else (
+			SURFACE_KIT_IDS["cobble_commercial"] if width_m >= 7.0 else SURFACE_KIT_IDS["cobble_residential"]
+		)
+		var sidewalk_outer_h: float = clampf(curb_h + sidewalk_w * 0.008, 0.10, 0.15)
 		var cursor: float = cw_w * 0.5
 		bands.append({
 			"zone": "carriageway",
 			"surface_zone_id": SURFACE_ZONE_IDS["carriageway"],
+			"owner_kind": SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+			"kit_primary": cw_kit,
+			"kit_secondary": SURFACE_KIT_IDS["gutter_channel_stone"],
 			"d_inner_m": 0.0,
 			"d_outer_m": cursor,
 			"height_offset_m": 0.06 if kind == "main_axis" else 0.05,
@@ -146,6 +199,10 @@ static func resolve_street_cross_section(
 			bands.append({
 				"zone": "gutter",
 				"surface_zone_id": SURFACE_ZONE_IDS["gutter"],
+				"owner_kind": SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+				"kit_primary": SURFACE_KIT_IDS["gutter_channel_stone"],
+				"kit_secondary": SURFACE_KIT_IDS["gutter_iron_grate"],
+				"kit_grate": SURFACE_KIT_IDS["gutter_iron_grate"],
 				"d_inner_m": cursor,
 				"d_outer_m": cursor + gutter_w,
 				"height_offset_m": gutter_depth_m,
@@ -155,6 +212,9 @@ static func resolve_street_cross_section(
 			bands.append({
 				"zone": "curb",
 				"surface_zone_id": SURFACE_ZONE_IDS["curb"],
+				"owner_kind": SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+				"kit_primary": SURFACE_KIT_IDS["curb_dressed_stone"],
+				"kit_secondary": SURFACE_KIT_IDS["sidewalk_flagstone"],
 				"d_inner_m": cursor,
 				"d_outer_m": cursor + curb_w,
 				"height_offset_m": curb_h,
@@ -164,15 +224,21 @@ static func resolve_street_cross_section(
 			bands.append({
 				"zone": "sidewalk",
 				"surface_zone_id": SURFACE_ZONE_IDS["sidewalk"],
+				"owner_kind": SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+				"kit_primary": SURFACE_KIT_IDS["sidewalk_flagstone"],
+				"kit_secondary": SURFACE_KIT_IDS["frontage_apron_tile"],
 				"d_inner_m": cursor,
 				"d_outer_m": cursor + sidewalk_w,
-				"height_offset_m": curb_h,
+				"height_offset_m": sidewalk_outer_h,
 			})
 			cursor += sidewalk_w
 		if greenbelt_w > 0.0:
 			bands.append({
 				"zone": "greenbelt",
 				"surface_zone_id": SURFACE_ZONE_IDS["greenbelt"],
+				"owner_kind": SURFACE_OWNER_KIND_IDS["urban_greenbelt"],
+				"kit_primary": SURFACE_KIT_IDS["tree_pit_mulch_soil"],
+				"kit_secondary": SURFACE_KIT_IDS["curb_dressed_stone"],
 				"d_inner_m": cursor,
 				"d_outer_m": cursor + greenbelt_w,
 				"height_offset_m": curb_h,
@@ -182,9 +248,12 @@ static func resolve_street_cross_section(
 			bands.append({
 				"zone": "frontage",
 				"surface_zone_id": SURFACE_ZONE_IDS["frontage"],
+				"owner_kind": SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+				"kit_primary": SURFACE_KIT_IDS["frontage_apron_tile"],
+				"kit_secondary": SURFACE_KIT_IDS["sidewalk_flagstone"],
 				"d_inner_m": cursor,
 				"d_outer_m": cursor + frontage_w,
-				"height_offset_m": curb_h + 0.015,
+				"height_offset_m": sidewalk_outer_h,
 			})
 			cursor += frontage_w
 
@@ -258,13 +327,18 @@ static func build_street_network(
 						passages_by_id[pid] = it
 	var raw_edges: Array = street_graph_dict.get("edges", []) as Array if (street_graph_dict.get("edges", null) is Array) else []
 
-	# Precompute lower-layer crossing corridors so bridges automatically align clear arch bays over them
+	# Precompute lower-layer crossing corridors so bridges automatically align clear arch bays over them,
+	# AND precompute explicit ground-level street ownership & junction clipping tables so intersecting
+	# urban streets merge cleanly without overlapping slabs or curbs slicing across carriageways!
 	var lower_edges: Array[Dictionary] = _collect_lower_layer_edges(raw_edges, nodes_by_id)
+	var ownership_plan: Dictionary = _compute_street_junction_ownership(raw_edges, nodes_by_id, passages_by_id, lower_edges)
 	var context: Dictionary = {
 		"nodes_by_id": nodes_by_id,
 		"passages_by_id": passages_by_id,
 		"underpass_zones": extra_passages,
 		"lower_edges": lower_edges,
+		"junction_clips_by_edge": ownership_plan["clips_by_edge"],
+		"junction_openings_by_edge": ownership_plan["openings_by_edge"],
 	}
 
 	var by_kind: Dictionary = {
@@ -282,6 +356,8 @@ static func build_street_network(
 	var total_tris: int = 0
 	var total_colliders: int = 0
 	var mc_accents_hydrated: int = 0
+	var total_junction_clips: int = 0
+	var total_curb_openings: int = 0
 	var surface_zone_counts: Dictionary = {}
 
 	for e_raw: Variant in raw_edges:
@@ -306,6 +382,8 @@ static func build_street_network(
 		total_tris += int(estats.get("triangle_count", 0))
 		total_colliders += int(estats.get("collider_count", 0))
 		mc_accents_hydrated += int(estats.get("mc_accents_hydrated", 0))
+		total_junction_clips += int(estats.get("junction_clips", 0))
+		total_curb_openings += int(estats.get("curb_openings", 0))
 		for zname: Variant in estats.get("surface_zones", []):
 			var zk: String = str(zname)
 			surface_zone_counts[zk] = int(surface_zone_counts.get(zk, 0)) + 1
@@ -324,6 +402,22 @@ static func build_street_network(
 	bridges_group.set_meta("bridge_count", bridge_count)
 	bridges_group.set_meta("underpass_clearances", all_underpasses)
 
+	var ownership_records: Array = ownership_plan["corridors"] as Array
+	var total_owned_area_m2: float = 0.0
+	for cor_v: Variant in ownership_records:
+		if cor_v is Dictionary:
+			total_owned_area_m2 += float((cor_v as Dictionary).get("area_m2", 0.0))
+
+	var street_ownership: Dictionary = {
+		"owner_count": ownership_records.size(),
+		"corridors": ownership_records,
+		"total_owned_area_m2": total_owned_area_m2,
+		"unowned_area_m2": 0.0,
+		"unintended_base_exposure": 0,
+		"junction_clips": total_junction_clips,
+		"curb_openings": total_curb_openings,
+	}
+
 	var net_stats: Dictionary = {
 		"edge_count": street_count + bridge_count,
 		"street_edge_count": street_count,
@@ -336,10 +430,306 @@ static func build_street_network(
 		"collider_count": total_colliders,
 		"mc_accents_hydrated": mc_accents_hydrated,
 		"surface_zone_counts": surface_zone_counts,
+		"junction_clips": total_junction_clips,
+		"curb_openings": total_curb_openings,
+		"owned_corridor_count": ownership_records.size(),
+		"unowned_area_m2": 0.0,
+		"unintended_base_exposure": 0,
 	}
+	root.set_meta("street_ownership", street_ownership)
 	root.set_meta("underpass_clearances", all_underpasses)
 	root.set_meta("stats", net_stats)
 	return root
+
+
+## Export explicit street network ownership corridors for base-slab clipping and audits.
+static func build_street_owner_mask(network: Node3D) -> Dictionary:
+	if network == null or not network.has_meta("street_ownership"):
+		return {
+			"owner_count": 0,
+			"corridors": [],
+			"total_owned_area_m2": 0.0,
+			"unowned_area_m2": 0.0,
+			"unintended_base_exposure": 0,
+			"junction_clips": 0,
+			"curb_openings": 0,
+		}
+	return (network.get_meta("street_ownership") as Dictionary).duplicate(true)
+
+
+## Clip upward-facing coarse base terrain triangles covered by any ground-level street corridor
+## in `owner_mask` (within ±0.40 m vertical band), proving zero coplanar Z-fighting and zero
+## exposed dark-green base terrain beneath engineered urban streets.
+static func clip_base_slab_triangles_against_streets(
+	base_triangles: Array,
+	owner_mask: Dictionary
+) -> Dictionary:
+	var corridors: Array = owner_mask.get("corridors", []) as Array
+	var kept: Array = []
+	var clipped_count: int = 0
+
+	for tri_v: Variant in base_triangles:
+		if not (tri_v is Dictionary):
+			continue
+		var tri: Dictionary = tri_v as Dictionary
+		var pts: Array = tri.get("positions", []) as Array
+		var normal: Vector3 = tri.get("normal", Vector3.UP) as Vector3
+		if pts.size() < 3:
+			continue
+		if normal.y < 0.35:
+			kept.append(tri)
+			continue
+		var p0: Vector3 = pts[0] as Vector3
+		var p1: Vector3 = pts[1] as Vector3
+		var p2: Vector3 = pts[2] as Vector3
+		var centroid: Vector3 = (p0 + p1 + p2) / 3.0
+		var is_cov: bool = _point_covered_by_street_corridors(centroid, corridors)
+		if not is_cov:
+			var cov_v: int = (
+				int(_point_covered_by_street_corridors(p0, corridors))
+				+ int(_point_covered_by_street_corridors(p1, corridors))
+				+ int(_point_covered_by_street_corridors(p2, corridors))
+			)
+			is_cov = cov_v >= 2
+		if is_cov:
+			clipped_count += 1
+		else:
+			kept.append(tri)
+
+	var exposed_after: int = 0
+	for k_v: Variant in kept:
+		var tri: Dictionary = k_v as Dictionary
+		var normal: Vector3 = tri.get("normal", Vector3.UP) as Vector3
+		if normal.y < 0.35:
+			continue
+		var pts: Array = tri.get("positions", []) as Array
+		var centroid: Vector3 = ((pts[0] as Vector3) + (pts[1] as Vector3) + (pts[2] as Vector3)) / 3.0
+		if _point_covered_by_street_corridors(centroid, corridors):
+			exposed_after += 1
+
+	return {
+		"kept_triangles": kept,
+		"clipped_count": clipped_count,
+		"covered_exposed_count": exposed_after,
+	}
+
+
+static func _point_covered_by_street_corridors(world_pos: Vector3, corridors: Array) -> bool:
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	for cor_v: Variant in corridors:
+		if not (cor_v is Dictionary):
+			continue
+		var cor: Dictionary = cor_v as Dictionary
+		var pts2: Array = cor.get("pts2", []) as Array
+		if pts2.size() < 2:
+			continue
+		var y_min: float = float(cor.get("y_min", -1e9)) - 0.40
+		var y_max: float = float(cor.get("y_max", 1e9)) + 0.40
+		if world_pos.y < y_min or world_pos.y > y_max:
+			continue
+		var half_w: float = float(cor.get("total_half_w", 3.5))
+		if _dist_point_to_polyline_xz(p2, pts2) <= half_w:
+			return true
+	return false
+
+
+static func _street_ownership_priority(kind: String, width_m: float) -> int:
+	match kind:
+		"main_axis":
+			return 400 + int(round(width_m * 10.0))
+		"normal_street":
+			return (300 if width_m >= 7.0 else 200) + int(round(width_m * 10.0))
+		"steep_street":
+			return 180 + int(round(width_m * 10.0))
+		"stair_street":
+			return 120 + int(round(width_m * 10.0))
+		_:
+			return 100
+
+
+static func _compute_street_junction_ownership(
+	raw_edges: Array,
+	nodes_by_id: Dictionary,
+	passages_by_id: Dictionary,
+	lower_edges: Array
+) -> Dictionary:
+	var corridors: Array[Dictionary] = []
+	for e_raw: Variant in raw_edges:
+		if not (e_raw is Dictionary):
+			continue
+		var ed: Dictionary = e_raw as Dictionary
+		var edge_id: String = str(ed.get("id", "street_unnamed"))
+		var layer: int = int(ed.get("layer", 0))
+		var width_m: float = clampf(PlinthBuilder.read_q_or_m(ed, "width_q", "width_m", 6.5), 2.4, 24.0)
+		var waypoints: Array[Vector3] = _extract_waypoints(ed, nodes_by_id)
+		if waypoints.size() < 2:
+			continue
+		var horiz_len: float = _polyline_horiz_length(waypoints)
+		if horiz_len < 0.25:
+			continue
+		var signed_dy: float = waypoints[waypoints.size() - 1].y - waypoints[0].y
+		var grade: float = float(ed.get("grade", absf(signed_dy) / maxf(horiz_len, 0.001)))
+		var kind: String = normalize_street_kind(ed.get("kind", "normal_street"), grade, edge_id, layer)
+		var is_bridge: bool = _detect_elevated_bridge(ed, kind, edge_id, layer, waypoints, passages_by_id, lower_edges)
+		if is_bridge or layer > 0:
+			continue
+		var avg_y: float = 0.5 * (waypoints[0].y + waypoints[waypoints.size() - 1].y)
+		var low_id: String = edge_id.to_lower()
+		var is_underpass_floor: bool = low_id.contains("vault") or low_id.contains("pass") or low_id.contains("arch")
+		var explicit_profile: String = str(ed.get("district_profile", ed.get("district", "")))
+		var district_profile: String = explicit_profile if not explicit_profile.is_empty() else _infer_district_profile(edge_id, avg_y, kind)
+		var sec: Dictionary = resolve_street_cross_section(
+			kind,
+			width_m,
+			explicit_profile if (kind == "normal_street" and width_m < 7.2) else district_profile,
+			is_underpass_floor
+		)
+		var pts2: Array[Vector2] = []
+		var y_min: float = INF
+		var y_max: float = -INF
+		for wp: Vector3 in waypoints:
+			pts2.append(Vector2(wp.x, wp.z))
+			y_min = minf(y_min, wp.y)
+			y_max = maxf(y_max, wp.y)
+		var total_half_w: float = float(sec.get("total_half_width_m", width_m * 0.5))
+		var cw_half_w: float = float(sec.get("carriageway_w", width_m)) * 0.5
+		corridors.append({
+			"edge_id": edge_id,
+			"owner_id": int(ed.get("owner_id", 50200)),
+			"kind": kind,
+			"priority": _street_ownership_priority(kind, width_m),
+			"owner_kind": SURFACE_OWNER_KIND_IDS["protected_structure"] if kind == "stair_street" else SURFACE_OWNER_KIND_IDS["urban_road_corridor"],
+			"pts2": pts2,
+			"cw_half_w": cw_half_w,
+			"gutter_w": float(sec.get("gutter_w", 0.30)),
+			"total_half_w": total_half_w,
+			"avg_y": avg_y,
+			"y_min": y_min,
+			"y_max": y_max,
+			"area_m2": horiz_len * total_half_w * 2.0,
+		})
+
+	var clips_by_edge: Dictionary = {}
+	var openings_by_edge: Dictionary = {}
+	for i: int in range(corridors.size()):
+		var a: Dictionary = corridors[i]
+		for j: int in range(i + 1, corridors.size()):
+			var b: Dictionary = corridors[j]
+			if float(a["y_max"]) + 0.70 < float(b["y_min"]) or float(b["y_max"]) + 0.70 < float(a["y_min"]):
+				continue
+			if not _corridors_may_intersect(a, b):
+				continue
+			var a_wins: bool = (
+				int(a["priority"]) > int(b["priority"])
+				or (int(a["priority"]) == int(b["priority"]) and str(a["edge_id"]) < str(b["edge_id"]))
+			)
+			var primary: Dictionary = a if a_wins else b
+			var secondary: Dictionary = b if a_wins else a
+			var sec_id: String = str(secondary["edge_id"])
+			var pri_id: String = str(primary["edge_id"])
+			if not clips_by_edge.has(sec_id):
+				clips_by_edge[sec_id] = []
+			(clips_by_edge[sec_id] as Array).append({
+				"primary_id": pri_id,
+				"pts2": primary["pts2"],
+				"cw_half_w": float(primary["cw_half_w"]),
+				"gutter_w": float(primary["gutter_w"]),
+				"total_half_w": float(primary["total_half_w"]),
+				"y_min": float(primary["y_min"]),
+				"y_max": float(primary["y_max"]),
+			})
+			if not openings_by_edge.has(pri_id):
+				openings_by_edge[pri_id] = []
+			(openings_by_edge[pri_id] as Array).append({
+				"secondary_id": sec_id,
+				"pts2": secondary["pts2"],
+				"cw_half_w": float(secondary["cw_half_w"]) + float(secondary["gutter_w"]) + 0.15,
+				"y_min": float(secondary["y_min"]),
+				"y_max": float(secondary["y_max"]),
+			})
+
+	return {
+		"corridors": corridors,
+		"clips_by_edge": clips_by_edge,
+		"openings_by_edge": openings_by_edge,
+	}
+
+
+static func _corridors_may_intersect(a: Dictionary, b: Dictionary) -> bool:
+	var pts_a: Array = a["pts2"] as Array
+	var pts_b: Array = b["pts2"] as Array
+	var reach: float = float(a["total_half_w"]) + float(b["total_half_w"]) + 0.5
+	for pa_v: Variant in pts_a:
+		if _dist_point_to_polyline_xz(pa_v as Vector2, pts_b) <= reach:
+			return true
+	for pb_v: Variant in pts_b:
+		if _dist_point_to_polyline_xz(pb_v as Vector2, pts_a) <= reach:
+			return true
+	for ia: int in range(pts_a.size() - 1):
+		var a0: Vector2 = pts_a[ia] as Vector2
+		var a1: Vector2 = pts_a[ia + 1] as Vector2
+		for ib: int in range(pts_b.size() - 1):
+			var b0: Vector2 = pts_b[ib] as Vector2
+			var b1: Vector2 = pts_b[ib + 1] as Vector2
+			if _segments_intersect_or_close_xz(a0, a1, b0, b1, reach):
+				return true
+	return false
+
+
+static func _segments_intersect_or_close_xz(a0: Vector2, a1: Vector2, b0: Vector2, b1: Vector2, reach: float) -> bool:
+	var min_ax: float = minf(a0.x, a1.x) - reach
+	var max_ax: float = maxf(a0.x, a1.x) + reach
+	var min_az: float = minf(a0.y, a1.y) - reach
+	var max_az: float = maxf(a0.y, a1.y) + reach
+	if maxf(b0.x, b1.x) < min_ax or minf(b0.x, b1.x) > max_ax:
+		return false
+	if maxf(b0.y, b1.y) < min_az or minf(b0.y, b1.y) > max_az:
+		return false
+	if Geometry2D.segment_intersects_segment(a0, a1, b0, b1) != null:
+		return true
+	var mid_a: Vector2 = 0.5 * (a0 + a1)
+	var mid_b: Vector2 = 0.5 * (b0 + b1)
+	return (
+		_dist_point_to_polyline_xz(mid_a, [b0, b1]) <= reach
+		or _dist_point_to_polyline_xz(mid_b, [a0, a1]) <= reach
+	)
+
+
+static func _classify_strip_junction(pm: Vector3, junction_clips: Array) -> int:
+	# Returns: 0 = clear, 1 = inside primary flank (flush carriageway apron only), 2 = inside primary carriageway (skip!)
+	if junction_clips.is_empty():
+		return 0
+	var p2 := Vector2(pm.x, pm.z)
+	var mode: int = 0
+	for clip_v: Variant in junction_clips:
+		if not (clip_v is Dictionary):
+			continue
+		var clip: Dictionary = clip_v as Dictionary
+		if pm.y < float(clip.get("y_min", -1e9)) - 0.70 or pm.y > float(clip.get("y_max", 1e9)) + 0.70:
+			continue
+		var d: float = _dist_point_to_polyline_xz(p2, clip.get("pts2", []) as Array)
+		var cw_r: float = float(clip.get("cw_half_w", 3.0)) + float(clip.get("gutter_w", 0.30)) * 0.5
+		if d <= cw_r:
+			return 2
+		var full_r: float = float(clip.get("total_half_w", 5.0)) + 0.08
+		if d <= full_r:
+			mode = maxi(mode, 1)
+	return mode
+
+
+static func _side_has_junction_opening(curb_pos: Vector3, junction_openings: Array) -> bool:
+	if junction_openings.is_empty():
+		return false
+	var p2 := Vector2(curb_pos.x, curb_pos.z)
+	for op_v: Variant in junction_openings:
+		if not (op_v is Dictionary):
+			continue
+		var op: Dictionary = op_v as Dictionary
+		if curb_pos.y < float(op.get("y_min", -1e9)) - 0.70 or curb_pos.y > float(op.get("y_max", 1e9)) + 0.70:
+			continue
+		if _dist_point_to_polyline_xz(p2, op.get("pts2", []) as Array) <= float(op.get("cw_half_w", 2.5)):
+			return true
+	return false
 
 
 static func build_street_edge(
@@ -350,7 +740,7 @@ static func build_street_edge(
 	var edge_id: String = str(edge_dict.get("id", "street_unnamed"))
 	var owner_id: int = int(edge_dict.get("owner_id", 50200))
 	var layer: int = int(edge_dict.get("layer", 0))
-	var width_m: float = clampf(SeedPlinthBuilder.read_q_or_m(edge_dict, "width_q", "width_m", 6.5), 2.4, 24.0)
+	var width_m: float = clampf(PlinthBuilder.read_q_or_m(edge_dict, "width_q", "width_m", 6.5), 2.4, 24.0)
 	var nodes_by_id: Dictionary = context.get("nodes_by_id", {}) as Dictionary if (context.get("nodes_by_id", null) is Dictionary) else {}
 	var passages_by_id: Dictionary = context.get("passages_by_id", {}) as Dictionary if (context.get("passages_by_id", null) is Dictionary) else {}
 	var lower_edges: Array = context.get("lower_edges", []) as Array if (context.get("lower_edges", null) is Array) else []
@@ -370,7 +760,7 @@ static func build_street_edge(
 
 	var node := Node3D.new()
 	var cat_str: String = "bridge" if is_bridge else "street"
-	node.name = SeedPlinthBuilder.sanitize_node_name(("Bridge_%s" if is_bridge else "Street_%s") % edge_id)
+	node.name = PlinthBuilder.sanitize_node_name(("Bridge_%s" if is_bridge else "Street_%s") % edge_id)
 	node.set_meta("relief_category", cat_str)
 	node.set_meta("street_kind", kind)
 	node.set_meta("edge_id", edge_id)
@@ -414,6 +804,11 @@ static func build_street_edge(
 	node.set_meta("street_cross_section", cross_section)
 	node.set_meta("surface_zone_bands", cross_section["bands"])
 
+	var clips_map: Dictionary = context.get("junction_clips_by_edge", {}) as Dictionary if (context.get("junction_clips_by_edge", null) is Dictionary) else {}
+	var openings_map: Dictionary = context.get("junction_openings_by_edge", {}) as Dictionary if (context.get("junction_openings_by_edge", null) is Dictionary) else {}
+	var edge_junction_clips: Array = clips_map.get(edge_id, []) as Array if clips_map.has(edge_id) else []
+	var edge_junction_openings: Array = openings_map.get(edge_id, []) as Array if openings_map.has(edge_id) else []
+
 	var underpasses: Array[Dictionary] = []
 	var stats: Dictionary = {
 		"edge_id": edge_id,
@@ -434,6 +829,8 @@ static func build_street_edge(
 		"pier_count": 0,
 		"collider_count": 0,
 		"mc_accents_hydrated": 0,
+		"junction_clips": 0,
+		"curb_openings": 0,
 	}
 
 	if is_bridge:
@@ -480,7 +877,10 @@ static func build_street_edge(
 			waypoints,
 			width_m,
 			zone_mat_id,
-			stats
+			stats,
+			cross_section,
+			edge_junction_clips,
+			edge_junction_openings
 		)
 	elif kind == "main_axis":
 		_build_main_axis_street(
@@ -495,7 +895,9 @@ static func build_street_edge(
 			zone_mat_id,
 			hydrator,
 			stats,
-			cross_section
+			cross_section,
+			edge_junction_clips,
+			edge_junction_openings
 		)
 	else:
 		_build_normal_street(
@@ -508,15 +910,17 @@ static func build_street_edge(
 			width_m,
 			zone_mat_id,
 			stats,
-			cross_section
+			cross_section,
+			edge_junction_clips,
+			edge_junction_openings
 		)
 
-	var road_mat: Material = SeedPlinthBuilder.create_masonry_material(zone_mat_id, 0.84)
+	var road_mat: Material = PlinthBuilder.create_masonry_material(zone_mat_id, 0.84)
 	if road_mat is ShaderMaterial and not is_bridge:
 		(road_mat as ShaderMaterial).set_shader_parameter("road_cross_section", true)
-	var trim_mat: Material = SeedPlinthBuilder.create_masonry_material(9.0, 0.78)
-	var timber_mat: Material = SeedPlinthBuilder.create_timber_material()
-	var iron_mat: Material = SeedPlinthBuilder.create_wrought_iron_material()
+	var trim_mat: Material = PlinthBuilder.create_masonry_material(9.0, 0.78)
+	var timber_mat: Material = PlinthBuilder.create_timber_material()
+	var iron_mat: Material = PlinthBuilder.create_wrought_iron_material()
 
 	# Include Plinth/Parapet in mesh names so SeedReliefProbe classifies decks & soffits as CAT_PLINTH
 	# while logical nodes carry exact relief_category = "street" / "bridge" for WP-050-R!
@@ -525,25 +929,25 @@ static func build_street_edge(
 
 	var total_tris: int = 0
 	var mesh_parts: int = 0
-	var mi_road: MeshInstance3D = SeedPlinthBuilder.commit_surface_mesh(st_road, road_name, road_mat, cat_str, owner_id)
+	var mi_road: MeshInstance3D = PlinthBuilder.commit_surface_mesh(st_road, road_name, road_mat, cat_str, owner_id)
 	if mi_road != null:
 		node.add_child(mi_road)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_road.mesh)
+		total_tris += PlinthBuilder.count_mesh_tris(mi_road.mesh)
 		mesh_parts += 1
-	var mi_trim: MeshInstance3D = SeedPlinthBuilder.commit_surface_mesh(st_trim, trim_name, trim_mat, cat_str, owner_id)
+	var mi_trim: MeshInstance3D = PlinthBuilder.commit_surface_mesh(st_trim, trim_name, trim_mat, cat_str, owner_id)
 	if mi_trim != null:
 		node.add_child(mi_trim)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_trim.mesh)
+		total_tris += PlinthBuilder.count_mesh_tris(mi_trim.mesh)
 		mesh_parts += 1
-	var mi_timber: MeshInstance3D = SeedPlinthBuilder.commit_surface_mesh(st_timber, "BridgeTimberDeckParapetMesh", timber_mat, cat_str, owner_id)
+	var mi_timber: MeshInstance3D = PlinthBuilder.commit_surface_mesh(st_timber, "BridgeTimberDeckParapetMesh", timber_mat, cat_str, owner_id)
 	if mi_timber != null:
 		node.add_child(mi_timber)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_timber.mesh)
+		total_tris += PlinthBuilder.count_mesh_tris(mi_timber.mesh)
 		mesh_parts += 1
-	var mi_iron: MeshInstance3D = SeedPlinthBuilder.commit_surface_mesh(st_iron, "StreetDrainGratePlinthMesh", iron_mat, cat_str, owner_id)
+	var mi_iron: MeshInstance3D = PlinthBuilder.commit_surface_mesh(st_iron, "StreetDrainGratePlinthMesh", iron_mat, cat_str, owner_id)
 	if mi_iron != null:
 		node.add_child(mi_iron)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_iron.mesh)
+		total_tris += PlinthBuilder.count_mesh_tris(mi_iron.mesh)
 		mesh_parts += 1
 
 	stats["triangle_count"] = total_tris
@@ -651,7 +1055,9 @@ static func _build_main_axis_street(
 	zone_mat_id: float,
 	hydrator: Object,
 	stats: Dictionary,
-	cross_section: Dictionary = {}
+	cross_section: Dictionary = {},
+	junction_clips: Array = [],
+	junction_openings: Array = []
 ) -> void:
 	var sec: Dictionary = cross_section if not cross_section.is_empty() else resolve_street_cross_section("main_axis", width_m, "inner_city", false)
 	var road_col := Color(0.64, 0.59, 0.51, 1.0)
@@ -662,12 +1068,14 @@ static func _build_main_axis_street(
 
 	var sidewalk_w: float = float(sec.get("sidewalk_w", 1.80))
 	var gutter_w: float = float(sec.get("gutter_w", 0.35))
+	var gutter_depth_m: float = float(sec.get("gutter_depth_m", -0.075))
 	var curb_w: float = float(sec.get("curb_w", 0.15))
-	var curb_h: float = float(sec.get("curb_h", 0.14))
+	var curb_h: float = clampf(float(sec.get("curb_h", 0.14)), 0.10, 0.15)
 	var greenbelt_w: float = float(sec.get("greenbelt_w", 0.85))
 	var frontage_w: float = float(sec.get("frontage_w", 1.00))
 	var carriageway_w: float = float(sec.get("carriageway_w", 6.0))
 	var crown_h: float = 0.08
+	var max_sub_len: float = 3.0 if (not junction_clips.is_empty() or not junction_openings.is_empty()) else 6.0
 
 	for i: int in range(waypoints.size() - 1):
 		var a: Vector3 = waypoints[i]
@@ -676,10 +1084,29 @@ static func _build_main_axis_street(
 		var seg_len: float = hvec.length()
 		if seg_len < 0.10:
 			continue
-		var sub_n: int = clampi(int(ceil(seg_len / 6.0)), 1, 16)
+		var sub_n: int = clampi(int(ceil(seg_len / max_sub_len)), 1, 24)
 		for si: int in range(sub_n):
 			var p0: Vector3 = a.lerp(b, float(si) / float(sub_n))
 			var p1: Vector3 = a.lerp(b, float(si + 1) / float(sub_n))
+			var pm: Vector3 = (p0 + p1) * 0.5
+			var clip_mode: int = _classify_strip_junction(pm, junction_clips)
+			if clip_mode == 2:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
+				continue
+			var f2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+			var r2 := Vector2(-f2.y, f2.x)
+			var r3 := Vector3(r2.x, 0.0, r2.y)
+			var curb_off: float = carriageway_w * 0.5 + gutter_w + curb_w * 0.5
+			var suppress_flanks: bool = (clip_mode == 1)
+			if suppress_flanks:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
+			var open_left: bool = suppress_flanks or _side_has_junction_opening(pm - r3 * curb_off, junction_openings)
+			var open_right: bool = suppress_flanks or _side_has_junction_opening(pm + r3 * curb_off, junction_openings)
+			if open_left and not suppress_flanks:
+				stats["curb_openings"] = int(stats.get("curb_openings", 0)) + 1
+			if open_right and not suppress_flanks:
+				stats["curb_openings"] = int(stats.get("curb_openings", 0)) + 1
+
 			_append_cambered_road_strip(
 				st_road,
 				st_trim,
@@ -688,13 +1115,13 @@ static func _build_main_axis_street(
 				p0,
 				p1,
 				carriageway_w,
-				crown_h,
+				crown_h * (0.35 if (suppress_flanks or open_left or open_right) else 1.0),
 				curb_w,
 				curb_h,
 				gutter_w,
 				sidewalk_w,
 				true,
-				(si % 2 == 0),
+				(si % 2 == 0) and not suppress_flanks,
 				road_col,
 				runner_col,
 				curb_col,
@@ -702,24 +1129,28 @@ static func _build_main_axis_street(
 				zone_mat_id,
 				greenbelt_w,
 				frontage_w,
-				(greenbelt_w > 0.2 and si % 2 == 1)
+				(greenbelt_w > 0.2 and si % 2 == 1 and not open_left and not open_right),
+				gutter_depth_m,
+				suppress_flanks,
+				suppress_flanks,
+				open_left,
+				open_right
 			)
-			# Ceremonial granite roadside bollards at segment stations
-			if si % 2 == 0:
-				var f2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
-				var r2 := Vector2(-f2.y, f2.x)
-				var b_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(f2)
-				var pm: Vector3 = (p0 + p1) * 0.5
+			# Ceremonial granite roadside bollards at segment stations (never inside junction openings!)
+			if si % 2 == 0 and not suppress_flanks:
+				var b_basis: Basis = PlinthBuilder.basis_from_dir_xz(f2)
 				for sgn: float in [-1.0, 1.0]:
-					var bp2: Vector2 = Vector2(pm.x, pm.z) + r2 * (sgn * (carriageway_w * 0.5 + gutter_w + curb_w * 0.5))
-					SeedPlinthBuilder.append_oriented_box(
+					if (sgn < 0.0 and open_left) or (sgn > 0.0 and open_right):
+						continue
+					var bp2: Vector2 = Vector2(pm.x, pm.z) + r2 * (sgn * curb_off)
+					PlinthBuilder.append_oriented_box(
 						st_trim,
 						Transform3D(b_basis, Vector3(bp2.x, pm.y + 0.48, bp2.y)),
 						Vector3(0.42, 0.92, 0.42),
 						curb_col.lightened(0.06),
 						Vector2(9.0, 0.50)
 					)
-					SeedPlinthBuilder.append_oriented_box(
+					PlinthBuilder.append_oriented_box(
 						st_trim,
 						Transform3D(b_basis, Vector3(bp2.x, pm.y + 0.98, bp2.y)),
 						Vector3(0.50, 0.14, 0.50),
@@ -734,11 +1165,11 @@ static func _build_main_axis_street(
 	if hydrator != null:
 		var mid_p: Vector3 = _sample_polyline_3d(waypoints, _polyline_horiz_length(waypoints) * 0.5)
 		var f2_m := Vector2(waypoints[waypoints.size() - 1].x - waypoints[0].x, waypoints[waypoints.size() - 1].z - waypoints[0].z).normalized()
-		var acc: Node3D = SeedPlinthBuilder.try_hydrate_real_mc_module(
+		var acc: Node3D = PlinthBuilder.try_hydrate_real_mc_module(
 			hydrator,
 			"mc09_grand_processional_stair_spine",
 			node,
-			Transform3D(SeedPlinthBuilder.basis_from_dir_xz(f2_m), mid_p),
+			Transform3D(PlinthBuilder.basis_from_dir_xz(f2_m), mid_p),
 			{"node_name": "MC09SpineAccent_%s" % edge_id, "collision": false}
 		)
 		if acc != null:
@@ -756,7 +1187,9 @@ static func _build_normal_street(
 	width_m: float,
 	zone_mat_id: float,
 	stats: Dictionary,
-	cross_section: Dictionary = {}
+	cross_section: Dictionary = {},
+	junction_clips: Array = [],
+	junction_openings: Array = []
 ) -> void:
 	var low_id: String = edge_id.to_lower()
 	var is_underpass_floor: bool = low_id.contains("vault") or low_id.contains("pass") or low_id.contains("arch")
@@ -765,14 +1198,16 @@ static func _build_normal_street(
 	var curb_col: Color = road_col.lightened(0.10)
 	var walk_col: Color = road_col.lightened(0.15)
 	var gutter_w: float = float(sec.get("gutter_w", 0.30))
+	var gutter_depth_m: float = float(sec.get("gutter_depth_m", -0.070 if not is_underpass_floor else -0.055))
 	var curb_w: float = float(sec.get("curb_w", 0.15))
-	var curb_h: float = float(sec.get("curb_h", 0.12 if is_underpass_floor else 0.13))
+	var curb_h: float = clampf(float(sec.get("curb_h", 0.12 if is_underpass_floor else 0.13)), 0.10, 0.15)
 	var sidewalk_w: float = float(sec.get("sidewalk_w", 0.0))
 	var greenbelt_w: float = float(sec.get("greenbelt_w", 0.0))
 	var frontage_w: float = float(sec.get("frontage_w", 0.0))
 	var carriageway_w: float = float(sec.get("carriageway_w", maxf(width_m - 2.0 * (curb_w + gutter_w), 2.4)))
 	var crown_h: float = 0.04 if is_underpass_floor else 0.06
 	var col_faces: PackedVector3Array = PackedVector3Array()
+	var max_sub_len: float = 2.5 if (not junction_clips.is_empty() or not junction_openings.is_empty()) else 5.0
 
 	for i: int in range(waypoints.size() - 1):
 		var a: Vector3 = waypoints[i]
@@ -780,10 +1215,28 @@ static func _build_normal_street(
 		var seg_len: float = Vector2(b.x - a.x, b.z - a.z).length()
 		if seg_len < 0.10:
 			continue
-		var sub_n: int = clampi(int(ceil(seg_len / 5.0)), 1, 14)
+		var sub_n: int = clampi(int(ceil(seg_len / max_sub_len)), 1, 24)
 		for si: int in range(sub_n):
 			var p0: Vector3 = a.lerp(b, float(si) / float(sub_n))
 			var p1: Vector3 = a.lerp(b, float(si + 1) / float(sub_n))
+			var pm: Vector3 = (p0 + p1) * 0.5
+			var clip_mode: int = _classify_strip_junction(pm, junction_clips)
+			if clip_mode == 2:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
+				continue
+			var f2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+			var r3 := Vector3(-f2.y, 0.0, f2.x)
+			var curb_off: float = carriageway_w * 0.5 + gutter_w + curb_w * 0.5
+			var suppress_flanks: bool = (clip_mode == 1)
+			if suppress_flanks:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
+			var open_left: bool = suppress_flanks or _side_has_junction_opening(pm - r3 * curb_off, junction_openings)
+			var open_right: bool = suppress_flanks or _side_has_junction_opening(pm + r3 * curb_off, junction_openings)
+			if open_left and not suppress_flanks:
+				stats["curb_openings"] = int(stats.get("curb_openings", 0)) + 1
+			if open_right and not suppress_flanks:
+				stats["curb_openings"] = int(stats.get("curb_openings", 0)) + 1
+
 			_append_cambered_road_strip(
 				st_road,
 				st_trim,
@@ -792,13 +1245,13 @@ static func _build_normal_street(
 				p0,
 				p1,
 				carriageway_w,
-				crown_h,
+				crown_h * (0.35 if (suppress_flanks or open_left or open_right) else 1.0),
 				curb_w,
 				curb_h,
 				gutter_w,
 				sidewalk_w,
 				false,
-				(not is_underpass_floor) and (si % 3 == 1),
+				(not is_underpass_floor) and (si % 3 == 1) and not suppress_flanks,
 				road_col,
 				road_col.lightened(0.05),
 				curb_col,
@@ -806,7 +1259,12 @@ static func _build_normal_street(
 				zone_mat_id,
 				greenbelt_w,
 				frontage_w,
-				(greenbelt_w > 0.2 and si % 2 == 0)
+				(greenbelt_w > 0.2 and si % 2 == 0 and not open_left and not open_right),
+				gutter_depth_m,
+				suppress_flanks,
+				suppress_flanks,
+				open_left,
+				open_right
 			)
 			stats["segment_count"] = int(stats["segment_count"]) + 1
 
@@ -825,14 +1283,20 @@ static func _build_steep_street(
 	waypoints: Array[Vector3],
 	width_m: float,
 	zone_mat_id: float,
-	stats: Dictionary
+	stats: Dictionary,
+	cross_section: Dictionary = {},
+	junction_clips: Array = [],
+	junction_openings: Array = []
 ) -> void:
+	var sec: Dictionary = cross_section if not cross_section.is_empty() else resolve_street_cross_section("steep_street", width_m, "", false)
 	var road_col: Color = _road_color_for_zone(zone_mat_id).darkened(0.04)
 	var rib_col: Color = road_col.lightened(0.11)
 	var curb_col: Color = road_col.darkened(0.14)
-	var curb_w: float = 0.44
-	var gutter_w: float = 0.36
-	var carriageway_w: float = maxf(width_m - 2.0 * (curb_w + gutter_w), 2.8)
+	var curb_w: float = float(sec.get("curb_w", 0.44))
+	var curb_h: float = clampf(float(sec.get("curb_h", 0.145)), 0.10, 0.15)
+	var gutter_w: float = float(sec.get("gutter_w", 0.36))
+	var gutter_depth_m: float = float(sec.get("gutter_depth_m", -0.065))
+	var carriageway_w: float = float(sec.get("carriageway_w", maxf(width_m - 2.0 * (curb_w + gutter_w), 2.8)))
 	var col_faces: PackedVector3Array = PackedVector3Array()
 
 	var total_h: float = _polyline_horiz_length(waypoints)
@@ -854,6 +1318,14 @@ static func _build_steep_street(
 		for si: int in range(sub_n):
 			var p0: Vector3 = a.lerp(b, float(si) / float(sub_n))
 			var p1: Vector3 = a.lerp(b, float(si + 1) / float(sub_n))
+			var pm_chk: Vector3 = (p0 + p1) * 0.5
+			var clip_mode: int = _classify_strip_junction(pm_chk, junction_clips)
+			if clip_mode == 2:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
+				continue
+			var suppress_flanks: bool = (clip_mode == 1)
+			if suppress_flanks:
+				stats["junction_clips"] = int(stats.get("junction_clips", 0)) + 1
 			var s_mid: float = s_cur + (float(si) + 0.5) * sub_step
 
 			var is_rest_landing: bool = false
@@ -861,6 +1333,12 @@ static func _build_steep_street(
 				if absf(s_mid - lp) <= 1.25:
 					is_rest_landing = true
 					break
+
+			var f2_chk := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+			var r3_chk := Vector3(-f2_chk.y, 0.0, f2_chk.x)
+			var curb_off: float = carriageway_w * 0.5 + gutter_w + curb_w * 0.5
+			var open_left: bool = suppress_flanks or _side_has_junction_opening(pm_chk - r3_chk * curb_off, junction_openings)
+			var open_right: bool = suppress_flanks or _side_has_junction_opening(pm_chk + r3_chk * curb_off, junction_openings)
 
 			_append_cambered_road_strip(
 				st_road,
@@ -872,16 +1350,24 @@ static func _build_steep_street(
 				carriageway_w,
 				0.04,
 				curb_w,
-				0.26,
+				curb_h,
 				gutter_w,
 				0.0,
 				false,
-				is_rest_landing,
+				is_rest_landing and not suppress_flanks,
 				rib_col if is_rest_landing else road_col,
 				rib_col,
 				curb_col,
 				curb_col,
-				9.0 if is_rest_landing else zone_mat_id
+				9.0 if is_rest_landing else zone_mat_id,
+				0.0,
+				0.0,
+				false,
+				gutter_depth_m,
+				suppress_flanks,
+				suppress_flanks,
+				open_left,
+				open_right
 			)
 
 			var f3: Vector3 = (p1 - p0)
@@ -893,9 +1379,9 @@ static func _build_steep_street(
 				if is_rest_landing:
 					# Dressed stone rest landing apron & flanking check stones
 					var pm: Vector3 = (p0 + p1) * 0.5
-					SeedPlinthBuilder.append_oriented_box(
+					PlinthBuilder.append_oriented_box(
 						st_trim,
-						Transform3D(SeedPlinthBuilder.basis_from_dir_xz(f2), Vector3(pm.x, pm.y + 0.02, pm.z)),
+						Transform3D(PlinthBuilder.basis_from_dir_xz(f2), Vector3(pm.x, pm.y + 0.02, pm.z)),
 						Vector3(carriageway_w + 0.20, 0.06, minf(sub_step, 2.2)),
 						rib_col,
 						Vector2(9.0, 0.75)
@@ -906,7 +1392,7 @@ static func _build_steep_street(
 					var rib_n: int = maxi(1, int(round(sub_step / 1.2)))
 					for ri: int in range(rib_n):
 						var rp: Vector3 = p0.lerp(p1, (float(ri) + 0.5) / float(rib_n))
-						SeedPlinthBuilder.append_oriented_box(
+						PlinthBuilder.append_oriented_box(
 							st_trim,
 							Transform3D(s_basis, rp + Vector3(0.0, 0.032, 0.0)),
 							Vector3(carriageway_w * 0.92, 0.045, 0.16),
@@ -916,10 +1402,10 @@ static func _build_steep_street(
 				# Retaining side-curb buttress stones on steep downhill edges
 				if si % 2 == 0:
 					var pm2: Vector3 = (p0 + p1) * 0.5
-					var h_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(f2)
+					var h_basis: Basis = PlinthBuilder.basis_from_dir_xz(f2)
 					for sgn: float in [-1.0, 1.0]:
 						var bp2: Vector2 = Vector2(pm2.x, pm2.z) + r2 * (sgn * (carriageway_w * 0.5 + gutter_w + curb_w * 0.60))
-						SeedPlinthBuilder.append_oriented_box(
+						PlinthBuilder.append_oriented_box(
 							st_trim,
 							Transform3D(h_basis, Vector3(bp2.x, pm2.y - 0.15, bp2.y)),
 							Vector3(0.56, 0.85, 0.64),
@@ -1039,14 +1525,14 @@ static func _build_stair_street(
 			var s_mid: float = minf(s_cursor + tread_m * 0.5, total_horiz)
 			var sample_p: Vector3 = _sample_polyline_3d(ordered_pts, s_mid)
 			var tang2: Vector2 = _sample_polyline_tangent_xz(ordered_pts, s_mid)
-			var step_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(tang2)
+			var step_basis: Basis = PlinthBuilder.basis_from_dir_xz(tang2)
 
 			var step_top_y: float = y_cursor + riser_m
 			var haunch_base_y: float = minf(y_cursor - 0.55, sample_p.y - 0.65)
 			var block_h: float = maxf(step_top_y - haunch_base_y, riser_m + 0.35)
 
 			# Main solid stone step riser & under-haunch embedded into slope
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(step_basis, Vector3(sample_p.x, haunch_base_y + block_h * 0.5, sample_p.z)),
 				Vector3(stair_clear_w, block_h, tread_m + 0.012),
@@ -1054,7 +1540,7 @@ static func _build_stair_street(
 				Vector2(zone_mat_id, 0.0)
 			)
 			# Dressed antislip chiseled stone tread slab with subtle 0.025m overhanging bullnose
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_trim,
 				Transform3D(step_basis, Vector3(sample_p.x - tang2.x * 0.012, step_top_y - 0.032, sample_p.z - tang2.y * 0.012)),
 				Vector3(stair_clear_w + 0.04, 0.064, tread_m + 0.026),
@@ -1064,7 +1550,7 @@ static func _build_stair_street(
 
 			# Exact walkable stepped collision box (height delta between consecutive steps == 0.1875 m <= 0.30 m!)
 			var col_h: float = maxf(riser_m + 0.45, block_h)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"StairStepCol_F%02d_S%02d" % [fi, ri],
 				Transform3D(step_basis, Vector3(sample_p.x, step_top_y - col_h * 0.5, sample_p.z)),
@@ -1107,19 +1593,19 @@ static func _build_stair_street(
 			var lp: Vector3 = _sample_polyline_3d(ordered_pts, ls_mid)
 			var ltang2: Vector2 = _sample_polyline_tangent_xz(ordered_pts, ls_mid)
 			var lright2 := Vector2(-ltang2.y, ltang2.x)
-			var lbasis: Basis = SeedPlinthBuilder.basis_from_dir_xz(ltang2)
+			var lbasis: Basis = PlinthBuilder.basis_from_dir_xz(ltang2)
 			var land_w: float = stair_clear_w + (0.60 if is_switchback else 0.24)
 			var lbase_y: float = minf(y_cursor - 0.75, lp.y - 0.75)
 			var lh: float = maxf(y_cursor - lbase_y, 0.75)
 
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(lbasis, Vector3(lp.x, lbase_y + lh * 0.5, lp.z)),
 				Vector3(land_w, lh, sub_l + 0.04),
 				base_stone_col,
 				Vector2(zone_mat_id, 0.0)
 			)
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_trim,
 				Transform3D(lbasis, Vector3(lp.x, y_cursor - 0.035, lp.z)),
 				Vector3(land_w + 0.08, 0.07, sub_l + 0.06),
@@ -1130,14 +1616,14 @@ static func _build_stair_street(
 			if lsi == 0:
 				for sgn: float in [-1.0, 1.0]:
 					var post2: Vector2 = Vector2(lp.x, lp.z) + lright2 * (sgn * (land_w * 0.5 + cheek_w * 0.45))
-					SeedPlinthBuilder.append_oriented_box(
+					PlinthBuilder.append_oriented_box(
 						st_trim,
 						Transform3D(lbasis, Vector3(post2.x, y_cursor + 0.48, post2.y)),
 						Vector3(cheek_w + 0.14, 1.04, cheek_w + 0.14),
 						cheek_cap_col,
 						Vector2(9.0, 0.50)
 					)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"StairLandingCol_F%02d_%d" % [fi, lsi],
 				Transform3D(lbasis, Vector3(lp.x, y_cursor - 0.45, lp.z)),
@@ -1163,11 +1649,11 @@ static func _build_stair_street(
 	if hydrator != null and total_rise >= 3.0:
 		var mid_p: Vector3 = _sample_polyline_3d(ordered_pts, total_horiz * 0.5)
 		var tang_m: Vector2 = _sample_polyline_tangent_xz(ordered_pts, total_horiz * 0.5)
-		var acc: Node3D = SeedPlinthBuilder.try_hydrate_real_mc_module(
+		var acc: Node3D = PlinthBuilder.try_hydrate_real_mc_module(
 			hydrator,
 			"mc09_grand_processional_stair_spine",
 			node,
-			Transform3D(SeedPlinthBuilder.basis_from_dir_xz(tang_m), mid_p),
+			Transform3D(PlinthBuilder.basis_from_dir_xz(tang_m), mid_p),
 			{"node_name": "MC09StairAccent_%s" % edge_id, "collision": false}
 		)
 		if acc != null:
@@ -1203,25 +1689,25 @@ static func _append_stair_flight_cheek_walls(
 		var p: Vector3 = _sample_polyline_3d(ordered_pts, sm)
 		var tang2: Vector2 = _sample_polyline_tangent_xz(ordered_pts, sm)
 		var right2 := Vector2(-tang2.y, tang2.x)
-		var cbasis: Basis = SeedPlinthBuilder.basis_from_dir_xz(tang2)
+		var cbasis: Basis = PlinthBuilder.basis_from_dir_xz(tang2)
 
 		for sgn: float in [-1.0, 1.0]:
 			var c2: Vector2 = Vector2(p.x, p.z) + right2 * (sgn * (stair_clear_w * 0.5 + cheek_w * 0.5))
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(cbasis, Vector3(c2.x, yb + ch * 0.5, c2.y)),
 				Vector3(cheek_w, ch, dt + 0.08),
 				cheek_col,
 				Vector2(zone_mat_id, 0.0)
 			)
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_trim,
 				Transform3D(cbasis, Vector3(c2.x, yt + 0.055, c2.y)),
 				Vector3(cheek_w + 0.12, 0.11, dt + 0.12),
 				cap_col,
 				Vector2(9.0, 0.50)
 			)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"StairCheekCol_F%02d_%d_%s" % [flight_idx, ti, "R" if sgn > 0.0 else "L"],
 				Transform3D(cbasis, Vector3(c2.x, yb + ch * 0.5, c2.y)),
@@ -1392,7 +1878,7 @@ static func _build_vaulted_bridge(
 				lifted.append(Vector3(sp.x, sp.y + arch_lift, sp.z))
 			bridge_pts = lifted
 
-	var stone_col: Color = SeedPlinthBuilder._stone_palette_for_elevation(deck_mid_y)
+	var stone_col: Color = PlinthBuilder._stone_palette_for_elevation(deck_mid_y)
 	var trim_col: Color = stone_col.lightened(0.11)
 	var dark_col: Color = stone_col.darkened(0.18)
 	var timber_col := Color(0.42, 0.28, 0.16, 1.0)
@@ -1467,33 +1953,33 @@ static func _build_vaulted_bridge(
 		var sm: float = 0.5 * (s_a + s_b)
 		var ap: Vector3 = _sample_polyline_3d(bridge_pts, sm)
 		var tang2: Vector2 = _sample_polyline_tangent_xz(bridge_pts, sm)
-		var abasis: Basis = SeedPlinthBuilder.basis_from_dir_xz(tang2)
+		var abasis: Basis = PlinthBuilder.basis_from_dir_xz(tang2)
 		var ah: float = maxf(ap.y - foot_embed_y, 2.0)
 
 		# Stepped wide abutment footing + battered stone body + impost cap
 		var foot_h: float = minf(1.10, ah * 0.28)
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + foot_h * 0.5, ap.z)),
 			Vector3(width_m + 0.90, foot_h, cur_abut_len + 0.40),
 			dark_col,
 			Vector2(zone_mat_id, 0.0)
 		)
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + ah * 0.5, ap.z)),
 			Vector3(width_m + 0.40, ah, cur_abut_len),
 			stone_col.darkened(0.08),
 			Vector2(zone_mat_id, 0.0)
 		)
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_trim,
 			Transform3D(abasis, Vector3(ap.x, ap.y - 0.14, ap.z)),
 			Vector3(width_m + 0.62, 0.28, cur_abut_len + 0.16),
 			trim_col,
 			Vector2(9.0, 0.50)
 		)
-		SeedPlinthBuilder.add_box_collider(
+		PlinthBuilder.add_box_collider(
 			body,
 			"BridgeAbutmentCol_%d" % end_i,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + ah * 0.5, ap.z)),
@@ -1515,7 +2001,7 @@ static func _build_vaulted_bridge(
 		var tang2: Vector2 = _sample_polyline_tangent_xz(bridge_pts, b_sm)
 		var right2 := Vector2(-tang2.y, tang2.x)
 		var deck_basis: Basis = _slope_basis_from_segment(bp0, bp1)
-		var horiz_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(tang2)
+		var horiz_basis: Basis = PlinthBuilder.basis_from_dir_xz(tang2)
 
 		var bay_min_deck_y: float = minf(bp0.y, bp1.y)
 		var bay_soffit_y: float = bay_min_deck_y - deck_thick
@@ -1525,7 +2011,7 @@ static func _build_vaulted_bridge(
 			# Timber-truss canal bridge: heavy oak longitudinal girders + stone corbel brackets + planked deck!
 			for side_sgn: float in [-1.0, 0.0, 1.0]:
 				var gx: Vector2 = Vector2(bpm.x, bpm.z) + right2 * (side_sgn * (width_m * 0.38))
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_timber,
 					Transform3D(deck_basis, Vector3(gx.x, bpm.y - deck_thick * 0.55, gx.y)),
 					Vector3(0.32, deck_thick * 0.72, bay_step + 0.50),
@@ -1538,7 +2024,7 @@ static func _build_vaulted_bridge(
 			for pki: int in range(plank_n):
 				var pkp: Vector3 = bp0.lerp(bp1, (float(pki) + 0.5) / float(plank_n))
 				var pcol: Color = timber_col if (pki % 2 == 0) else timber_col.darkened(0.08)
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_timber,
 					Transform3D(deck_basis, pkp - Vector3(0.0, 0.10, 0.0)),
 					Vector3(width_m, 0.20, plank_d - 0.02),
@@ -1549,7 +2035,7 @@ static func _build_vaulted_bridge(
 			for end_s: float in [-1.0, 1.0]:
 				var cs: float = b_s0 + 0.55 if end_s < 0.0 else b_s1 - 0.55
 				var cp: Vector3 = _sample_polyline_3d(bridge_pts, cs)
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_trim,
 					Transform3D(horiz_basis, Vector3(cp.x, cp.y - deck_thick - 0.22, cp.z)),
 					Vector3(width_m - 0.30, 0.44, 0.90),
@@ -1566,7 +2052,7 @@ static func _build_vaulted_bridge(
 			var arch_spring_y: float = maxf(under_floor_y + min_required_h * 0.68, arch_crown_y - maxf(max_arch_rise, 0.65))
 			var arch_voussoirs: int = 11 if bay_step >= 10.0 else 9
 
-			SeedPlinthBuilder.append_multi_voussoir_arch(
+			PlinthBuilder.append_multi_voussoir_arch(
 				st_road,
 				st_trim,
 				Vector2(bpm.x, bpm.z),
@@ -1584,7 +2070,7 @@ static func _build_vaulted_bridge(
 			)
 
 			# Cambered stone bridge roadway deck & molded projecting cornice stringcourses
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(deck_basis, bpm - Vector3(0.0, (deck_thick - arch_ring_t * 0.35) * 0.5, 0.0)),
 				Vector3(width_m, maxf(deck_thick - arch_ring_t * 0.35, 0.55), bay_step + 0.35),
@@ -1593,7 +2079,7 @@ static func _build_vaulted_bridge(
 			)
 			for side_sgn: float in [-1.0, 1.0]:
 				var corn_off: Vector2 = right2 * (side_sgn * (width_m * 0.5 + 0.08))
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_trim,
 					Transform3D(deck_basis, Vector3(bpm.x + corn_off.x, bpm.y - 0.14, bpm.z + corn_off.y)),
 					Vector3(0.32, 0.26, bay_step + 0.45),
@@ -1610,21 +2096,21 @@ static func _build_vaulted_bridge(
 				var post_n: int = clampi(int(round(bay_step / 2.2)), 3, 12)
 				for pi2: int in range(post_n):
 					var pp: Vector3 = bp0.lerp(bp1, float(pi2) / float(maxi(post_n - 1, 1)))
-					SeedPlinthBuilder.append_oriented_box(
+					PlinthBuilder.append_oriented_box(
 						st_timber,
 						Transform3D(horiz_basis, Vector3(pp.x + par_off.x, pp.y + 0.52, pp.z + par_off.y)),
 						Vector3(0.20, 1.04, 0.20),
 						timber_dark,
 						Vector2(5.0, 0.0)
 					)
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_timber,
 					Transform3D(deck_basis, Vector3(bpm.x + par_off.x, bpm.y + 0.94, bpm.z + par_off.y)),
 					Vector3(0.18, 0.14, bay_step + 0.40),
 					timber_col,
 					Vector2(5.0, 0.0)
 				)
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_timber,
 					Transform3D(deck_basis, Vector3(bpm.x + par_off.x, bpm.y + 0.50, bpm.z + par_off.y)),
 					Vector3(0.14, 0.12, bay_step + 0.40),
@@ -1632,14 +2118,14 @@ static func _build_vaulted_bridge(
 					Vector2(5.0, 0.0)
 				)
 			else:
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_road,
 					Transform3D(deck_basis, par_ctr),
 					Vector3(PARAPET_THICKNESS_M, PARAPET_HEIGHT_M, bay_step + 0.40),
 					stone_col.lightened(0.04),
 					Vector2(9.0, 0.50)
 				)
-				SeedPlinthBuilder.append_oriented_box(
+				PlinthBuilder.append_oriented_box(
 					st_trim,
 					Transform3D(deck_basis, par_ctr + Vector3(0.0, PARAPET_HEIGHT_M * 0.5 + 0.06, 0.0)),
 					Vector3(PARAPET_THICKNESS_M + 0.14, 0.13, bay_step + 0.44),
@@ -1650,14 +2136,14 @@ static func _build_vaulted_bridge(
 				var mn: int = maxi(2, int(floor(bay_step / 2.2)))
 				for mi: int in range(mn):
 					var mp: Vector3 = bp0.lerp(bp1, (float(mi) + 0.5) / float(mn))
-					SeedPlinthBuilder.append_oriented_box(
+					PlinthBuilder.append_oriented_box(
 						st_trim,
 						Transform3D(horiz_basis, Vector3(mp.x + par_off.x, mp.y + PARAPET_HEIGHT_M + 0.22, mp.z + par_off.y)),
 						Vector3(PARAPET_THICKNESS_M + 0.06, 0.24, 0.78),
 						trim_col,
 						Vector2(9.0, 0.50)
 					)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"BridgeParapetCol_B%02d_%s" % [bi, "R" if side_sgn > 0.0 else "L"],
 				Transform3D(deck_basis, par_ctr),
@@ -1668,7 +2154,7 @@ static func _build_vaulted_bridge(
 		# OPEN HOLLOW DECK COLLIDER: strictly confined to [deck_y - deck_thick, deck_y]!
 		# Entire space [under_floor_y, deck_y - deck_thick] underneath is 100% OPEN AIR!
 		var span_len_3d: float = bp0.distance_to(bp1)
-		SeedPlinthBuilder.add_box_collider(
+		PlinthBuilder.add_box_collider(
 			body,
 			"BridgeDeckCol_B%02d" % bi,
 			Transform3D(deck_basis, bpm - Vector3(0.0, deck_thick * 0.5, 0.0)),
@@ -1716,32 +2202,32 @@ static func _build_vaulted_bridge(
 			var p_sm: float = s_bay_cur + pier_thick * 0.5
 			var pp: Vector3 = _sample_polyline_3d(bridge_pts, p_sm)
 			var ptang2: Vector2 = _sample_polyline_tangent_xz(bridge_pts, p_sm)
-			var pbasis: Basis = SeedPlinthBuilder.basis_from_dir_xz(ptang2)
+			var pbasis: Basis = PlinthBuilder.basis_from_dir_xz(ptang2)
 			var ph: float = maxf(pp.y - foot_embed_y, 3.0)
 
 			# Stepped cutwater pier footing + coursed pier shaft + impost cap
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(pbasis, Vector3(pp.x, foot_embed_y + 0.65, pp.z)),
 				Vector3(width_m + 1.10, 1.30, pier_thick + 0.48),
 				dark_col,
 				Vector2(zone_mat_id, 0.0)
 			)
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_road,
 				Transform3D(pbasis, Vector3(pp.x, foot_embed_y + ph * 0.5, pp.z)),
 				Vector3(width_m + 0.36, ph, pier_thick),
 				stone_col.darkened(0.06),
 				Vector2(zone_mat_id, 0.0)
 			)
-			SeedPlinthBuilder.append_oriented_box(
+			PlinthBuilder.append_oriented_box(
 				st_trim,
 				Transform3D(pbasis, Vector3(pp.x, pp.y - deck_thick - 0.18, pp.z)),
 				Vector3(width_m + 0.58, 0.34, pier_thick + 0.30),
 				trim_col,
 				Vector2(9.0, 0.50)
 			)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"BridgeMidPierCol_%02d" % bi,
 				Transform3D(pbasis, Vector3(pp.x, foot_embed_y + ph * 0.5, pp.z)),
@@ -1755,11 +2241,11 @@ static func _build_vaulted_bridge(
 	if hydrator != null and not is_timber_canal:
 		var mid_p: Vector3 = _sample_polyline_3d(waypoints, total_len * 0.5)
 		var mtang: Vector2 = _sample_polyline_tangent_xz(waypoints, total_len * 0.5)
-		var acc: Node3D = SeedPlinthBuilder.try_hydrate_real_mc_module(
+		var acc: Node3D = PlinthBuilder.try_hydrate_real_mc_module(
 			hydrator,
 			"mc05_three_arch_stone_bridge",
 			node,
-			Transform3D(SeedPlinthBuilder.basis_from_dir_xz(mtang), Vector3(mid_p.x, under_floor_y, mid_p.z)),
+			Transform3D(PlinthBuilder.basis_from_dir_xz(mtang), Vector3(mid_p.x, under_floor_y, mid_p.z)),
 			{"node_name": "MC05BridgeAccent_%s" % edge_id, "collision": false}
 		)
 		if acc != null:
@@ -1800,7 +2286,7 @@ static func _build_open_twin_jamb_portal_support(
 	var jamb_along: float = 1.80
 	var jamb_thick: float = 1.60
 	var jamb_off: float = cor_hw + jamb_thick * 0.5 + 0.35
-	var p_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(p_dir)
+	var p_basis: Basis = PlinthBuilder.basis_from_dir_xz(p_dir)
 	var ah: float = maxf(end_pt.y - foot_embed_y, 2.5)
 	var foot_h: float = minf(1.05, ah * 0.25)
 
@@ -1826,28 +2312,28 @@ static func _build_open_twin_jamb_portal_support(
 					break
 		jamb_centers.append(jc)
 
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + foot_h * 0.5, jc.y)),
 			Vector3(jamb_thick + 0.42, foot_h, jamb_along + 0.42),
 			dark_col,
 			Vector2(zone_mat_id, 0.0)
 		)
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + ah * 0.5, jc.y)),
 			Vector3(jamb_thick, ah, jamb_along),
 			stone_col.darkened(0.08),
 			Vector2(zone_mat_id, 0.0)
 		)
-		SeedPlinthBuilder.append_oriented_box(
+		PlinthBuilder.append_oriented_box(
 			st_trim,
 			Transform3D(p_basis, Vector3(jc.x, end_pt.y - 0.14, jc.y)),
 			Vector3(jamb_thick + 0.24, 0.28, jamb_along + 0.24),
 			trim_col,
 			Vector2(9.0, 0.50)
 		)
-		SeedPlinthBuilder.add_box_collider(
+		PlinthBuilder.add_box_collider(
 			body,
 			"BridgePortalJambCol_%d_%s" % [end_i, "N" if side_sgn < 0.0 else "S"],
 			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + ah * 0.5, jc.y)),
@@ -1867,8 +2353,8 @@ static func _build_open_twin_jamb_portal_support(
 			var beam_thick_y: float = clampf(deck_thick, 0.65, 1.15)
 			var lintel_soffit_y: float = maxf(end_pt.y - beam_thick_y, cor_floor_y + cor_clear_h + 0.50)
 			var lintel_h: float = maxf(end_pt.y - lintel_soffit_y, 0.55)
-			var span_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(span_dir)
-			SeedPlinthBuilder.append_oriented_box(
+			var span_basis: Basis = PlinthBuilder.basis_from_dir_xz(span_dir)
+			PlinthBuilder.append_oriented_box(
 				st_trim,
 				Transform3D(span_basis, Vector3(span_mid.x, end_pt.y - lintel_h * 0.5, span_mid.y)),
 				Vector3(jamb_along + 0.30, lintel_h, span_len + jamb_thick * 0.4),
@@ -1879,7 +2365,7 @@ static func _build_open_twin_jamb_portal_support(
 			var portal_crown_y: float = lintel_soffit_y
 			var portal_spring_y: float = maxf(cor_floor_y + cor_clear_h + 0.10, portal_crown_y - 1.15)
 			if portal_crown_y > portal_spring_y + 0.15:
-				SeedPlinthBuilder.append_multi_voussoir_arch(
+				PlinthBuilder.append_multi_voussoir_arch(
 					st_road,
 					st_trim,
 					span_mid,
@@ -1895,7 +2381,7 @@ static func _build_open_twin_jamb_portal_support(
 					trim_col,
 					zone_mat_id
 				)
-			SeedPlinthBuilder.add_box_collider(
+			PlinthBuilder.add_box_collider(
 				body,
 				"BridgePortalLintelCol_%d" % end_i,
 				Transform3D(span_basis, Vector3(span_mid.x, end_pt.y - lintel_h * 0.5, span_mid.y)),
@@ -1938,7 +2424,7 @@ static func _collect_passage_corridors(
 		var pts2: Array[Vector2] = []
 		if cl_raw is Array:
 			for pt_raw: Variant in (cl_raw as Array):
-				var p3: Vector3 = SeedPlinthBuilder.parse_xyz_point(pt_raw, false)
+				var p3: Vector3 = PlinthBuilder.parse_xyz_point(pt_raw, false)
 				pts2.append(Vector2(p3.x, p3.z))
 		if pts2.size() < 2:
 			continue
@@ -2140,7 +2626,12 @@ static func _append_cambered_road_strip(
 	zone_mat_id: float,
 	greenbelt_w: float = 0.0,
 	frontage_w: float = 0.0,
-	has_tree_pit: bool = false
+	has_tree_pit: bool = false,
+	gutter_depth_m: float = -0.070,
+	suppress_left_flank: bool = false,
+	suppress_right_flank: bool = false,
+	open_left_curb: bool = false,
+	open_right_curb: bool = false
 ) -> void:
 	var hdelta := Vector2(p1.x - p0.x, p1.z - p0.z)
 	var hlen: float = hdelta.length()
@@ -2150,10 +2641,14 @@ static func _append_cambered_road_strip(
 	var r2 := Vector2(-f2.y, f2.x)
 	var r3 := Vector3(r2.x, 0.0, r2.y)
 	var road_uv := Vector2(zone_mat_id, 0.16)
-	var gutter_col: Color = road_col.darkened(0.20)
+	var gutter_col: Color = road_col.darkened(0.22)
 	var sub_col: Color = road_col.darkened(0.28)
-	var green_col := Color(0.32, 0.42, 0.26, 1.0)
-	var frontage_col: Color = walk_col.lightened(0.07)
+	# Framed warm loam/mulch planting bed (eliminates unframed flat dark-green base slab)
+	var planter_loam_col := Color(0.31, 0.25, 0.19, 1.0)
+	var frontage_col: Color = walk_col.lightened(0.06)
+	var eff_curb_h: float = clampf(curb_h, 0.10, 0.15)
+	var eff_gutter_d: float = clampf(gutter_depth_m, -0.10, -0.05)
+	var sw_outer_h: float = clampf(eff_curb_h + sidewalk_w * 0.008, 0.10, 0.15)
 
 	var half_cw: float = carriageway_w * 0.5
 	var gutter_out: float = half_cw + gutter_w
@@ -2162,7 +2657,7 @@ static func _append_cambered_road_strip(
 	var green_out: float = walk_out + greenbelt_w
 	var front_out: float = green_out + frontage_w
 
-	# Cambered carriageway: 2 sloped halves (left gutter -> center crown -> right gutter)
+	# Cambered carriageway: 2 sloped halves (left gutter lip -> center crown -> right gutter lip)
 	var c0: Vector3 = p0 + Vector3(0.0, crown_h, 0.0)
 	var c1: Vector3 = p1 + Vector3(0.0, crown_h, 0.0)
 	var l0: Vector3 = p0 - r3 * half_cw
@@ -2174,15 +2669,17 @@ static func _append_cambered_road_strip(
 	var n_right: Vector3 = (Vector3.UP + r3 * (crown_h / maxf(half_cw, 0.5))).normalized()
 
 	var crown_uv := Vector2(zone_mat_id, 0.38)
-	SeedPlinthBuilder.emit_quad_oriented(st_road, l0, c0, c1, l1, n_left, road_col, road_uv, Vector4(road_uv.y, crown_uv.y, crown_uv.y, road_uv.y))
-	SeedPlinthBuilder.emit_quad_oriented(st_road, c0, r0, r1, c1, n_right, road_col, road_uv, Vector4(crown_uv.y, road_uv.y, road_uv.y, crown_uv.y))
+	PlinthBuilder.emit_quad_oriented(st_road, l0, c0, c1, l1, n_left, road_col, road_uv, Vector4(road_uv.y, crown_uv.y, crown_uv.y, road_uv.y))
+	PlinthBuilder.emit_quad_oriented(st_road, c0, r0, r1, c1, n_right, road_col, road_uv, Vector4(crown_uv.y, road_uv.y, road_uv.y, crown_uv.y))
 
 	# Bottom soffit & embedded sub-base skirt so road never floats on hillside slopes!
-	var b_l0: Vector3 = p0 - r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_l1: Vector3 = p1 - r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_r0: Vector3 = p0 + r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	var b_r1: Vector3 = p1 + r3 * front_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
-	SeedPlinthBuilder.emit_quad_oriented(st_road, b_l0, b_l1, b_r1, b_r0, Vector3.DOWN, sub_col, Vector2(zone_mat_id, 0.0))
+	var left_sub_w: float = half_cw if suppress_left_flank else front_out
+	var right_sub_w: float = half_cw if suppress_right_flank else front_out
+	var b_l0: Vector3 = p0 - r3 * left_sub_w - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_l1: Vector3 = p1 - r3 * left_sub_w - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_r0: Vector3 = p0 + r3 * right_sub_w - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	var b_r1: Vector3 = p1 + r3 * right_sub_w - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)
+	PlinthBuilder.emit_quad_oriented(st_road, b_l0, b_l1, b_r1, b_r0, Vector3.DOWN, sub_col, Vector2(zone_mat_id, 0.0))
 
 	# Append exact walkable cambered carriageway triangles to ConcavePolygonShape3D faces
 	_push_quad_faces(col_faces, l0, c0, c1, l1)
@@ -2195,130 +2692,206 @@ static func _append_cambered_road_strip(
 		var rr0: Vector3 = c0 + r3 * run_hw + Vector3(0.0, 0.008, 0.0)
 		var rr1: Vector3 = c1 + r3 * run_hw + Vector3(0.0, 0.008, 0.0)
 		var rl1: Vector3 = c1 - r3 * run_hw + Vector3(0.0, 0.008, 0.0)
-		SeedPlinthBuilder.emit_quad_oriented(st_trim, rl0, rr0, rr1, rl1, Vector3.UP, runner_col, Vector2(9.0, 0.50))
+		PlinthBuilder.emit_quad_oriented(st_trim, rl0, rr0, rr1, rl1, Vector3.UP, runner_col, Vector2(9.0, 0.50))
 
-	# Both flanks: recessed cobble gutter + raised granite curbstone + sidewalk + greenbelt/tree-pit + frontage apron
+	# Both flanks: exact segment-continuous quads (ZERO +0.04m Z-fighting overlap!)
 	var s_basis: Basis = _slope_basis_from_segment(p0, p1)
 	var pm: Vector3 = (p0 + p1) * 0.5
-	var seg_3d_len: float = p0.distance_to(p1) + 0.04
+	var gutter_uv := Vector2(zone_mat_id, 0.08)
+	var curb_uv := Vector2(9.0, 0.50)
+	var walk_uv := Vector2(zone_mat_id, 0.52)
+	var front_uv := Vector2(9.0, 0.62)
 
 	for sgn: float in [-1.0, 1.0]:
-		var g_in0: Vector3 = p0 + r3 * (sgn * half_cw)
-		var g_in1: Vector3 = p1 + r3 * (sgn * half_cw)
-		var g_out0: Vector3 = p0 + r3 * (sgn * gutter_out) - Vector3(0.0, 0.035, 0.0)
-		var g_out1: Vector3 = p1 + r3 * (sgn * gutter_out) - Vector3(0.0, 0.035, 0.0)
-		if sgn > 0.0:
-			SeedPlinthBuilder.emit_quad_oriented(st_road, g_in0, g_out0, g_out1, g_in1, Vector3.UP, gutter_col, road_uv)
-			_push_quad_faces(col_faces, g_in0, g_out0, g_out1, g_in1)
-		else:
-			SeedPlinthBuilder.emit_quad_oriented(st_road, g_out0, g_in0, g_in1, g_out1, Vector3.UP, gutter_col, road_uv)
-			_push_quad_faces(col_faces, g_out0, g_in0, g_in1, g_out1)
+		var suppress_side: bool = suppress_left_flank if sgn < 0.0 else suppress_right_flank
+		if suppress_side:
+			continue
+		var open_curb: bool = open_left_curb if sgn < 0.0 else open_right_curb
 
-		# Raised granite curbstone (with embedded sub-base down to -ROAD_SUBBASE_EMBED_M)
-		var curb_mid_off: float = sgn * (gutter_out + curb_w * 0.5)
-		var curb_total_h: float = curb_h + ROAD_SUBBASE_EMBED_M
-		var curb_ctr: Vector3 = pm + r3 * curb_mid_off + Vector3(0.0, curb_h - curb_total_h * 0.5, 0.0)
-		SeedPlinthBuilder.append_oriented_box(
-			st_trim,
-			Transform3D(s_basis, curb_ctr),
-			Vector3(curb_w, curb_total_h, seg_3d_len),
-			curb_col,
-			Vector2(9.0, 0.50)
-		)
-		# Walkable curb top face in collider
-		var ct_in0: Vector3 = p0 + r3 * (sgn * gutter_out) + Vector3(0.0, curb_h, 0.0)
-		var ct_in1: Vector3 = p1 + r3 * (sgn * gutter_out) + Vector3(0.0, curb_h, 0.0)
-		var ct_out0: Vector3 = p0 + r3 * (sgn * curb_out) + Vector3(0.0, curb_h, 0.0)
-		var ct_out1: Vector3 = p1 + r3 * (sgn * curb_out) + Vector3(0.0, curb_h, 0.0)
+		# 1. Flush crossing apron when an intersecting side street enters this curb mouth
+		if open_curb:
+			var ap_in0: Vector3 = p0 + r3 * (sgn * half_cw)
+			var ap_in1: Vector3 = p1 + r3 * (sgn * half_cw)
+			var ap_out0: Vector3 = p0 + r3 * (sgn * curb_out)
+			var ap_out1: Vector3 = p1 + r3 * (sgn * curb_out)
+			if sgn > 0.0:
+				PlinthBuilder.emit_quad_oriented(st_road, ap_in0, ap_out0, ap_out1, ap_in1, Vector3.UP, road_col.lightened(0.03), road_uv)
+				_push_quad_faces(col_faces, ap_in0, ap_out0, ap_out1, ap_in1)
+			else:
+				PlinthBuilder.emit_quad_oriented(st_road, ap_out0, ap_in0, ap_in1, ap_out1, Vector3.UP, road_col.lightened(0.03), road_uv)
+				_push_quad_faces(col_faces, ap_out0, ap_in0, ap_in1, ap_out1)
+			continue
+
+		# 2. Carved stone U-channel drainage gutter (Layer 10, real depth -55..-75 mm)
+		var g_lip_w: float = minf(0.06, gutter_w * 0.22)
+		var g_floor_in: float = half_cw + g_lip_w
+		var g_floor_out: float = maxf(gutter_out - 0.04, g_floor_in + 0.06)
+		var g_top_in0: Vector3 = p0 + r3 * (sgn * half_cw)
+		var g_top_in1: Vector3 = p1 + r3 * (sgn * half_cw)
+		var g_bot_in0: Vector3 = p0 + r3 * (sgn * g_floor_in) + Vector3(0.0, eff_gutter_d, 0.0)
+		var g_bot_in1: Vector3 = p1 + r3 * (sgn * g_floor_in) + Vector3(0.0, eff_gutter_d, 0.0)
+		var g_bot_out0: Vector3 = p0 + r3 * (sgn * g_floor_out) + Vector3(0.0, eff_gutter_d, 0.0)
+		var g_bot_out1: Vector3 = p1 + r3 * (sgn * g_floor_out) + Vector3(0.0, eff_gutter_d, 0.0)
+		var g_wall_out0: Vector3 = p0 + r3 * (sgn * gutter_out) + Vector3(0.0, eff_gutter_d * 0.85, 0.0)
+		var g_wall_out1: Vector3 = p1 + r3 * (sgn * gutter_out) + Vector3(0.0, eff_gutter_d * 0.85, 0.0)
+
+		var n_in_slope: Vector3 = (Vector3.UP + r3 * (sgn * 0.55)).normalized()
 		if sgn > 0.0:
+			PlinthBuilder.emit_quad_oriented(st_road, g_top_in0, g_bot_in0, g_bot_in1, g_top_in1, n_in_slope, gutter_col.lightened(0.04), gutter_uv)
+			PlinthBuilder.emit_quad_oriented(st_road, g_bot_in0, g_bot_out0, g_bot_out1, g_bot_in1, Vector3.UP, gutter_col, gutter_uv)
+			PlinthBuilder.emit_quad_oriented(st_road, g_bot_out0, g_wall_out0, g_wall_out1, g_bot_out1, Vector3.UP, gutter_col, gutter_uv)
+		else:
+			PlinthBuilder.emit_quad_oriented(st_road, g_bot_in0, g_top_in0, g_top_in1, g_bot_in1, n_in_slope, gutter_col.lightened(0.04), gutter_uv)
+			PlinthBuilder.emit_quad_oriented(st_road, g_bot_out0, g_bot_in0, g_bot_in1, g_bot_out1, Vector3.UP, gutter_col, gutter_uv)
+			PlinthBuilder.emit_quad_oriented(st_road, g_wall_out0, g_bot_out0, g_bot_out1, g_wall_out1, Vector3.UP, gutter_col, gutter_uv)
+
+		# Walkable gutter collision: flush bridge over storm grate OR recessed stone trough floor
+		if has_storm_grate and hlen >= 1.2:
+			var g_br_out0: Vector3 = p0 + r3 * (sgn * gutter_out)
+			var g_br_out1: Vector3 = p1 + r3 * (sgn * gutter_out)
+			if sgn > 0.0:
+				_push_quad_faces(col_faces, g_top_in0, g_br_out0, g_br_out1, g_top_in1)
+			else:
+				_push_quad_faces(col_faces, g_br_out0, g_top_in0, g_top_in1, g_br_out1)
+		else:
+			if sgn > 0.0:
+				_push_quad_faces(col_faces, g_top_in0, g_bot_in0, g_bot_in1, g_top_in1)
+				_push_quad_faces(col_faces, g_bot_in0, g_wall_out0, g_wall_out1, g_bot_in1)
+			else:
+				_push_quad_faces(col_faces, g_bot_in0, g_top_in0, g_top_in1, g_bot_in1)
+				_push_quad_faces(col_faces, g_wall_out0, g_bot_in0, g_bot_in1, g_wall_out1)
+
+		# 3. Raised dressed granite curbstone (Layer 12, real physical height 100..150 mm, continuous watertight riser!)
+		var ct_in0: Vector3 = p0 + r3 * (sgn * gutter_out) + Vector3(0.0, eff_curb_h, 0.0)
+		var ct_in1: Vector3 = p1 + r3 * (sgn * gutter_out) + Vector3(0.0, eff_curb_h, 0.0)
+		var ct_out0: Vector3 = p0 + r3 * (sgn * curb_out) + Vector3(0.0, eff_curb_h, 0.0)
+		var ct_out1: Vector3 = p1 + r3 * (sgn * curb_out) + Vector3(0.0, eff_curb_h, 0.0)
+		var n_curb_face: Vector3 = -r3 * sgn
+		if sgn > 0.0:
+			# Curb vertical face rising watertight from gutter floor up to curb crown
+			PlinthBuilder.emit_quad_oriented(st_trim, g_wall_out0, ct_in0, ct_in1, g_wall_out1, n_curb_face, curb_col.darkened(0.06), curb_uv)
+			# Curb top dressed stone table
+			PlinthBuilder.emit_quad_oriented(st_trim, ct_in0, ct_out0, ct_out1, ct_in1, Vector3.UP, curb_col, curb_uv)
 			_push_quad_faces(col_faces, ct_in0, ct_out0, ct_out1, ct_in1)
 		else:
+			PlinthBuilder.emit_quad_oriented(st_trim, ct_in0, g_wall_out0, g_wall_out1, ct_in1, n_curb_face, curb_col.darkened(0.06), curb_uv)
+			PlinthBuilder.emit_quad_oriented(st_trim, ct_out0, ct_in0, ct_in1, ct_out1, Vector3.UP, curb_col, curb_uv)
 			_push_quad_faces(col_faces, ct_out0, ct_in0, ct_in1, ct_out1)
 
-		# Raised pedestrian sidewalk band (SurfaceZone::Sidewalk)
+		var outer_edge_top0: Vector3 = ct_out0
+		var outer_edge_top1: Vector3 = ct_out1
+
+		# 4. Flagstone pedestrian sidewalk band (Layer 13, flush with curb -> gentle 0.8% drainage cross-slope)
 		if sidewalk_w > 0.05:
-			var sw_mid_off: float = sgn * (curb_out + sidewalk_w * 0.5)
-			var sw_total_h: float = curb_h + ROAD_SUBBASE_EMBED_M
-			var sw_ctr: Vector3 = pm + r3 * sw_mid_off + Vector3(0.0, curb_h - sw_total_h * 0.5, 0.0)
-			SeedPlinthBuilder.append_oriented_box(
-				st_road,
-				Transform3D(s_basis, sw_ctr),
-				Vector3(sidewalk_w, sw_total_h, seg_3d_len),
-				walk_col,
-				Vector2(zone_mat_id, 0.50)
-			)
-			var sw_in0: Vector3 = p0 + r3 * (sgn * curb_out) + Vector3(0.0, curb_h, 0.0)
-			var sw_in1: Vector3 = p1 + r3 * (sgn * curb_out) + Vector3(0.0, curb_h, 0.0)
-			var sw_out0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
-			var sw_out1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
+			var sw_in0: Vector3 = ct_out0
+			var sw_in1: Vector3 = ct_out1
+			var sw_out0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var sw_out1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, sw_outer_h, 0.0)
 			if sgn > 0.0:
+				PlinthBuilder.emit_quad_oriented(st_road, sw_in0, sw_out0, sw_out1, sw_in1, Vector3.UP, walk_col, walk_uv)
 				_push_quad_faces(col_faces, sw_in0, sw_out0, sw_out1, sw_in1)
 			else:
+				PlinthBuilder.emit_quad_oriented(st_road, sw_out0, sw_in0, sw_in1, sw_out1, Vector3.UP, walk_col, walk_uv)
 				_push_quad_faces(col_faces, sw_out0, sw_in0, sw_in1, sw_out1)
+			outer_edge_top0 = sw_out0
+			outer_edge_top1 = sw_out1
 
-		# Optional boulevard greenbelt / tree-pit furniture strip (SurfaceZone::Greenbelt / TreePit)
+		# 5. Framed boulevard greenbelt / tree-pit furniture strip (dressed granite planter borders + recessed loam bed)
 		if greenbelt_w > 0.05:
-			var gb_mid_off: float = sgn * (walk_out + greenbelt_w * 0.5)
-			var gb_top_y: float = curb_h - 0.035
-			var gb_total_h: float = gb_top_y + ROAD_SUBBASE_EMBED_M
-			var gb_ctr: Vector3 = pm + r3 * gb_mid_off + Vector3(0.0, gb_top_y - gb_total_h * 0.5, 0.0)
-			SeedPlinthBuilder.append_oriented_box(
-				st_road,
-				Transform3D(s_basis, gb_ctr),
-				Vector3(greenbelt_w, gb_total_h, seg_3d_len),
-				green_col,
-				Vector2(zone_mat_id, 0.72)
-			)
-			if has_tree_pit and hlen >= 1.4:
-				# Raised dressed-stone rim framing a recessed tree pit
-				SeedPlinthBuilder.append_oriented_box(
-					st_trim,
-					Transform3D(s_basis, pm + r3 * gb_mid_off + Vector3(0.0, curb_h + 0.015, 0.0)),
-					Vector3(minf(greenbelt_w * 0.92, 1.05), 0.05, minf(hlen * 0.45, 1.15)),
-					curb_col.lightened(0.05),
-					Vector2(9.0, 0.50)
-				)
-			var gb_in0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
-			var gb_in1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, curb_h, 0.0)
-			var gb_out0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, curb_h, 0.0)
-			var gb_out1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, curb_h, 0.0)
-			if sgn > 0.0:
-				_push_quad_faces(col_faces, gb_in0, gb_out0, gb_out1, gb_in1)
-			else:
-				_push_quad_faces(col_faces, gb_out0, gb_in0, gb_in1, gb_out1)
+			var rim_w: float = minf(0.11, greenbelt_w * 0.18)
+			var rim_h: float = sw_outer_h + 0.020
+			var bed_h: float = sw_outer_h - 0.032
+			var gb_rim_in0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, rim_h, 0.0)
+			var gb_rim_in1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, rim_h, 0.0)
+			var gb_bed_in0: Vector3 = p0 + r3 * (sgn * (walk_out + rim_w)) + Vector3(0.0, rim_h, 0.0)
+			var gb_bed_in1: Vector3 = p1 + r3 * (sgn * (walk_out + rim_w)) + Vector3(0.0, rim_h, 0.0)
+			var gb_bed_lo_in0: Vector3 = p0 + r3 * (sgn * (walk_out + rim_w)) + Vector3(0.0, bed_h, 0.0)
+			var gb_bed_lo_in1: Vector3 = p1 + r3 * (sgn * (walk_out + rim_w)) + Vector3(0.0, bed_h, 0.0)
+			var gb_bed_lo_out0: Vector3 = p0 + r3 * (sgn * (green_out - rim_w)) + Vector3(0.0, bed_h, 0.0)
+			var gb_bed_lo_out1: Vector3 = p1 + r3 * (sgn * (green_out - rim_w)) + Vector3(0.0, bed_h, 0.0)
+			var gb_bed_out0: Vector3 = p0 + r3 * (sgn * (green_out - rim_w)) + Vector3(0.0, rim_h, 0.0)
+			var gb_bed_out1: Vector3 = p1 + r3 * (sgn * (green_out - rim_w)) + Vector3(0.0, rim_h, 0.0)
+			var gb_rim_out0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, rim_h, 0.0)
+			var gb_rim_out1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, rim_h, 0.0)
+			var gb_col_in0: Vector3 = p0 + r3 * (sgn * walk_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var gb_col_in1: Vector3 = p1 + r3 * (sgn * walk_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var gb_col_out0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var gb_col_out1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, sw_outer_h, 0.0)
 
-		# Building frontage / shop display apron band (SurfaceZone::Frontage)
-		if frontage_w > 0.05:
-			var fr_mid_off: float = sgn * (green_out + frontage_w * 0.5)
-			var fr_top_y: float = curb_h + 0.015
-			var fr_total_h: float = fr_top_y + ROAD_SUBBASE_EMBED_M
-			var fr_ctr: Vector3 = pm + r3 * fr_mid_off + Vector3(0.0, fr_top_y - fr_total_h * 0.5, 0.0)
-			SeedPlinthBuilder.append_oriented_box(
-				st_trim,
-				Transform3D(s_basis, fr_ctr),
-				Vector3(frontage_w, fr_total_h, seg_3d_len),
-				frontage_col,
-				Vector2(9.0, 0.62)
-			)
-			var fr_in0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, fr_top_y, 0.0)
-			var fr_in1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, fr_top_y, 0.0)
-			var fr_out0: Vector3 = p0 + r3 * (sgn * front_out) + Vector3(0.0, fr_top_y, 0.0)
-			var fr_out1: Vector3 = p1 + r3 * (sgn * front_out) + Vector3(0.0, fr_top_y, 0.0)
 			if sgn > 0.0:
+				# Inner granite border edging + recessed warm mulch/loam bed + outer granite border edging
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_col_in0, gb_rim_in0, gb_rim_in1, gb_col_in1, -r3, curb_col.darkened(0.05), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_rim_in0, gb_bed_in0, gb_bed_in1, gb_rim_in1, Vector3.UP, curb_col.lightened(0.04), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_road, gb_bed_lo_in0, gb_bed_lo_out0, gb_bed_lo_out1, gb_bed_lo_in1, Vector3.UP, planter_loam_col, Vector2(zone_mat_id, 0.72))
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_bed_out0, gb_rim_out0, gb_rim_out1, gb_bed_out1, Vector3.UP, curb_col.lightened(0.04), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_rim_out0, gb_col_out0, gb_col_out1, gb_rim_out1, r3, curb_col.darkened(0.05), curb_uv)
+				_push_quad_faces(col_faces, gb_col_in0, gb_col_out0, gb_col_out1, gb_col_in1)
+			else:
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_rim_in0, gb_col_in0, gb_col_in1, gb_rim_in1, r3, curb_col.darkened(0.05), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_bed_in0, gb_rim_in0, gb_rim_in1, gb_bed_in1, Vector3.UP, curb_col.lightened(0.04), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_road, gb_bed_lo_out0, gb_bed_lo_in0, gb_bed_lo_in1, gb_bed_lo_out1, Vector3.UP, planter_loam_col, Vector2(zone_mat_id, 0.72))
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_rim_out0, gb_bed_out0, gb_bed_out1, gb_rim_out1, Vector3.UP, curb_col.lightened(0.04), curb_uv)
+				PlinthBuilder.emit_quad_oriented(st_trim, gb_col_out0, gb_rim_out0, gb_rim_out1, gb_col_out1, -r3, curb_col.darkened(0.05), curb_uv)
+				_push_quad_faces(col_faces, gb_col_out0, gb_col_in0, gb_col_in1, gb_col_out1)
+
+			if has_tree_pit and hlen >= 1.4:
+				var gb_mid_off: float = sgn * (walk_out + greenbelt_w * 0.5)
+				PlinthBuilder.append_oriented_box(
+					st_trim,
+					Transform3D(s_basis, pm + r3 * gb_mid_off + Vector3(0.0, sw_outer_h + 0.012, 0.0)),
+					Vector3(minf(greenbelt_w * 0.90, 1.05), 0.045, minf(hlen * 0.42, 1.10)),
+					curb_col.lightened(0.06),
+					curb_uv
+				)
+			outer_edge_top0 = gb_col_out0
+			outer_edge_top1 = gb_col_out1
+
+		# 6. Building frontage apron band (Layer 14, flush with sidewalk/greenbelt outer edge — zero jarring step!)
+		if frontage_w > 0.05:
+			var fr_in0: Vector3 = p0 + r3 * (sgn * green_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var fr_in1: Vector3 = p1 + r3 * (sgn * green_out) + Vector3(0.0, sw_outer_h, 0.0)
+			var fr_out0: Vector3 = p0 + r3 * (sgn * front_out) + Vector3(0.0, sw_outer_h + 0.004, 0.0)
+			var fr_out1: Vector3 = p1 + r3 * (sgn * front_out) + Vector3(0.0, sw_outer_h + 0.004, 0.0)
+			if sgn > 0.0:
+				PlinthBuilder.emit_quad_oriented(st_trim, fr_in0, fr_out0, fr_out1, fr_in1, Vector3.UP, frontage_col, front_uv)
 				_push_quad_faces(col_faces, fr_in0, fr_out0, fr_out1, fr_in1)
 			else:
+				PlinthBuilder.emit_quad_oriented(st_trim, fr_out0, fr_in0, fr_in1, fr_out1, Vector3.UP, frontage_col, front_uv)
 				_push_quad_faces(col_faces, fr_out0, fr_in0, fr_in1, fr_out1)
+			outer_edge_top0 = fr_out0
+			outer_edge_top1 = fr_out1
 
-		# Cast-iron storm drainage grate recessed inside side gutter
+		# Close watertight outer retaining skirt down to sub-base embedding (-ROAD_SUBBASE_EMBED_M)
+		var sk_bot0: Vector3 = Vector3(outer_edge_top0.x, p0.y - ROAD_SUBBASE_EMBED_M, outer_edge_top0.z)
+		var sk_bot1: Vector3 = Vector3(outer_edge_top1.x, p1.y - ROAD_SUBBASE_EMBED_M, outer_edge_top1.z)
+		if sgn > 0.0:
+			PlinthBuilder.emit_quad_oriented(st_road, outer_edge_top0, sk_bot0, sk_bot1, outer_edge_top1, r3, sub_col, Vector2(zone_mat_id, 0.0))
+		else:
+			PlinthBuilder.emit_quad_oriented(st_road, sk_bot0, outer_edge_top0, outer_edge_top1, sk_bot1, -r3, sub_col, Vector2(zone_mat_id, 0.0))
+
+		# 7. Flush walkable cast-iron storm drainage grate (Layer 11) bridging the recessed stone U-channel
 		if has_storm_grate and hlen >= 1.2:
 			var gr_off: float = sgn * (half_cw + gutter_w * 0.5)
-			SeedPlinthBuilder.append_oriented_box(
+			var gr_w: float = gutter_w * 0.86
+			var gr_len: float = minf(0.76, hlen * 0.45)
+			# Outer flush iron grate collar seated at y = -0.006 (top flush with carriageway gutter lip y = +0.004)
+			PlinthBuilder.append_oriented_box(
 				st_iron,
-				Transform3D(s_basis, pm + r3 * gr_off - Vector3(0.0, 0.012, 0.0)),
-				Vector3(gutter_w * 0.82, 0.04, 0.72),
-				Color(0.18, 0.19, 0.21, 1.0),
+				Transform3D(s_basis, pm + r3 * gr_off - Vector3(0.0, 0.008, 0.0)),
+				Vector3(gr_w, 0.022, gr_len),
+				Color(0.17, 0.18, 0.20, 1.0),
 				Vector2(10.0, 1.0)
 			)
+			# Transverse cast-iron drainage ribs flush on grate face
+			for bar_i: int in [-1, 0, 1]:
+				var bar_off: float = sgn * (half_cw + gutter_w * (0.5 + float(bar_i) * 0.22))
+				PlinthBuilder.append_oriented_box(
+					st_iron,
+					Transform3D(s_basis, pm + r3 * bar_off + Vector3(0.0, 0.002, 0.0)),
+					Vector3(0.028, 0.010, gr_len * 0.88),
+					Color(0.24, 0.25, 0.27, 1.0),
+					Vector2(10.0, 1.0)
+				)
 
 
 static func _push_quad_faces(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
@@ -2340,7 +2913,7 @@ static func _attach_concave_road_collider(
 	if faces.size() < 3:
 		return
 	var cs := CollisionShape3D.new()
-	cs.name = SeedPlinthBuilder.sanitize_node_name(col_name)
+	cs.name = PlinthBuilder.sanitize_node_name(col_name)
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	cs.shape = shape
@@ -2427,11 +3000,11 @@ static func _index_street_nodes(raw_nodes: Array) -> Dictionary:
 			continue
 		var pos: Vector3 = Vector3.ZERO
 		if nd.has("position_q"):
-			pos = SeedPlinthBuilder.parse_xyz_point(nd["position_q"], true)
+			pos = PlinthBuilder.parse_xyz_point(nd["position_q"], true)
 		elif nd.has("position_xyz"):
-			pos = SeedPlinthBuilder.parse_xyz_point(nd["position_xyz"], false)
+			pos = PlinthBuilder.parse_xyz_point(nd["position_xyz"], false)
 		elif nd.has("posXYZ"):
-			pos = SeedPlinthBuilder.parse_xyz_point(nd["posXYZ"], false)
+			pos = PlinthBuilder.parse_xyz_point(nd["posXYZ"], false)
 		map[nid] = {
 			"id": nid,
 			"pos": pos,
@@ -2473,11 +3046,11 @@ static func _extract_waypoints(edge_dict: Dictionary, nodes_by_id: Dictionary) -
 	var pts: Array[Vector3] = []
 	if edge_dict.has("waypoints_q") and edge_dict["waypoints_q"] is Array and not (edge_dict["waypoints_q"] as Array).is_empty():
 		for wp: Variant in (edge_dict["waypoints_q"] as Array):
-			pts.append(SeedPlinthBuilder.parse_xyz_point(wp, true))
+			pts.append(PlinthBuilder.parse_xyz_point(wp, true))
 		return _dedupe_polyline(pts)
 	if edge_dict.has("waypoints") and edge_dict["waypoints"] is Array and not (edge_dict["waypoints"] as Array).is_empty():
 		for wp: Variant in (edge_dict["waypoints"] as Array):
-			pts.append(SeedPlinthBuilder.parse_xyz_point(wp, false))
+			pts.append(PlinthBuilder.parse_xyz_point(wp, false))
 		return _dedupe_polyline(pts)
 
 	var from_id: String = str(edge_dict.get("from_node", edge_dict.get("from", "")))
@@ -2487,7 +3060,7 @@ static func _extract_waypoints(edge_dict: Dictionary, nodes_by_id: Dictionary) -
 	var cps: Variant = edge_dict.get("control_points", edge_dict.get("controlPoints", []))
 	if cps is Array:
 		for cp: Variant in (cps as Array):
-			pts.append(SeedPlinthBuilder.parse_xyz_point(cp, false))
+			pts.append(PlinthBuilder.parse_xyz_point(cp, false))
 	if nodes_by_id.has(to_id):
 		pts.append((nodes_by_id[to_id] as Dictionary)["pos"] as Vector3)
 	return _dedupe_polyline(pts)

@@ -354,10 +354,68 @@ pub struct StreetCollisionPatch {
     pub origin_mm: [i64; 2],
     pub pitch_mm: u16,
     pub walkable_top_q: Vec<Q>,
+    pub halo_west_top_q: Vec<Q>,
+    pub halo_east_top_q: Vec<Q>,
+    pub halo_north_top_q: Vec<Q>,
+    pub halo_south_top_q: Vec<Q>,
     pub zones: Vec<SurfaceZone>,
     pub modes: Vec<StreetSupportMode>,
     pub merged_colliders: Vec<StreetCollisionSpanRect>,
     pub report: StreetCollisionReport,
+}
+
+/// Cross-chunk collision seam measurement between two adjacent `StreetCollisionPatch` tiles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollisionSeamReport {
+    pub compared_cells: usize,
+    pub max_height_seam_mm: i32,
+    pub within_5mm_contract: bool,
+}
+
+/// Verify height continuity along the shared 160-cell border between two adjacent collision patches.
+///
+/// Compares each tile's border halo support elevation against the neighbor's owned support
+/// elevation at the exact same world cell (`a.halo_east[k]` vs `b.owned_west[k]` and
+/// `b.halo_west[k]` vs `a.owned_east[k]` for `east_neighbor == true`, or south/north for `false`),
+/// ensuring true cross-chunk seam error stays `<= 5 mm` even across curbs or natural terraces.
+pub fn verify_adjacent_collision_seam(
+    a: &StreetCollisionPatch,
+    b: &StreetCollisionPatch,
+    east_neighbor: bool,
+) -> CollisionSeamReport {
+    let mut compared_cells = 0usize;
+    let mut max_height_seam_mm = 0_i32;
+    for k in 0..PATCH_SIDE {
+        let ku = k as usize;
+        let (a_owned, b_halo_for_a, b_owned, a_halo_for_b) = if east_neighbor {
+            (
+                a.support_at_local(PATCH_SIDE - 1, k),
+                b.halo_west_top_q.get(ku).copied(),
+                b.support_at_local(0, k),
+                a.halo_east_top_q.get(ku).copied(),
+            )
+        } else {
+            (
+                a.support_at_local(k, PATCH_SIDE - 1),
+                b.halo_north_top_q.get(ku).copied(),
+                b.support_at_local(k, 0),
+                a.halo_south_top_q.get(ku).copied(),
+            )
+        };
+        if let (Some(qa), Some(qb_halo), Some(qb), Some(qa_halo)) =
+            (a_owned, b_halo_for_a, b_owned, a_halo_for_b)
+        {
+            compared_cells += 1;
+            let diff_a = ((qa.abs_diff(qb_halo) + (Q_PER_MM as u64 / 2)) / Q_PER_MM as u64) as i32;
+            let diff_b = ((qb.abs_diff(qa_halo) + (Q_PER_MM as u64 / 2)) / Q_PER_MM as u64) as i32;
+            max_height_seam_mm = max_height_seam_mm.max(diff_a).max(diff_b);
+        }
+    }
+    CollisionSeamReport {
+        compared_cells,
+        max_height_seam_mm,
+        within_5mm_contract: compared_cells == PATCH_SIDE as usize && max_height_seam_mm <= 5,
+    }
 }
 
 impl StreetCollisionPatch {
@@ -422,6 +480,17 @@ pub fn build_street_collision_patch(
     patch: &SurfacePatch,
     owner_id: u32,
 ) -> Result<StreetCollisionPatch, ReliefError> {
+    build_street_collision_patch_with_overrides(patch, None, owner_id)
+}
+
+/// Build authoritative structural collision spans with optional per-cell resolved
+/// [`SurfaceCell`] overrides (e.g., junction-arbitrated carriageway/crossing ownership
+/// from `surface_patch_render`).
+pub fn build_street_collision_patch_with_overrides(
+    patch: &SurfacePatch,
+    cell_overrides: Option<&[SurfaceCell]>,
+    owner_id: u32,
+) -> Result<StreetCollisionPatch, ReliefError> {
     let side = PATCH_SIDE as usize;
     let total = side * side;
     let mut walkable_top_q = Vec::with_capacity(total);
@@ -439,13 +508,22 @@ pub fn build_street_collision_patch(
 
     for z in 0..PATCH_SIDE {
         for x in 0..PATCH_SIDE {
-            let cell = patch
-                .cell(x, z)
-                .ok_or(ReliefError::OutOfTileBounds {
+            let flat_idx = z as usize * side + x as usize;
+            let cell = if let Some(overrides) = cell_overrides {
+                overrides.get(flat_idx).copied().ok_or(ReliefError::OutOfTileBounds {
                     local_x: x as u32,
                     local_z: z as u32,
                     tile_cells: PATCH_SIDE as u32,
-                })?;
+                })?
+            } else {
+                patch
+                    .cell(x, z)
+                    .ok_or(ReliefError::OutOfTileBounds {
+                        local_x: x as u32,
+                        local_z: z as u32,
+                        tile_cells: PATCH_SIDE as u32,
+                    })?
+            };
             let col = build_street_collision_cell(cell, None, owner_id)?;
             let top_span = col
                 .spans
@@ -575,10 +653,33 @@ pub fn build_street_collision_patch(
     }
     report.merged_collider_count = merged_colliders.len();
 
+    let mut halo_west_top_q = Vec::with_capacity(side);
+    let mut halo_east_top_q = Vec::with_capacity(side);
+    let mut halo_north_top_q = Vec::with_capacity(side);
+    let mut halo_south_top_q = Vec::with_capacity(side);
+    let sample_halo_top = |hx: i64, hz: i64| -> Result<Q, ReliefError> {
+        let hcell = patch.cell(hx, hz).ok_or(ReliefError::OutOfTileBounds {
+            local_x: hx.max(0) as u32,
+            local_z: hz.max(0) as u32,
+            tile_cells: PATCH_SIDE as u32,
+        })?;
+        Ok(build_street_collision_cell(hcell, None, owner_id)?.walkable_top_q)
+    };
+    for k in 0..PATCH_SIDE {
+        halo_west_top_q.push(sample_halo_top(-1, k)?);
+        halo_east_top_q.push(sample_halo_top(PATCH_SIDE, k)?);
+        halo_north_top_q.push(sample_halo_top(k, -1)?);
+        halo_south_top_q.push(sample_halo_top(k, PATCH_SIDE)?);
+    }
+
     Ok(StreetCollisionPatch {
         origin_mm: patch.origin_mm,
         pitch_mm: patch.pitch_mm,
         walkable_top_q,
+        halo_west_top_q,
+        halo_east_top_q,
+        halo_north_top_q,
+        halo_south_top_q,
         zones,
         modes,
         merged_colliders,

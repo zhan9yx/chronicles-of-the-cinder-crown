@@ -15,7 +15,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::columns::{quintic_smoothstep, RoadSection};
-use super::road_detail::{noise, DetailedRoad, RoadGrade};
+use super::road_detail::{noise, DetailedRoad, RoadDetail, RoadGrade, RoadSlopeContext};
 use super::{PointQ, ReliefMaterialId as Mat, StreetKind, Q, Q_PER_MM};
 
 /// Maximum magnitude of bounded cosmetic micro-detail in millimeters.
@@ -117,6 +117,181 @@ impl SurfaceZone {
     #[inline]
     pub const fn is_protected_structure(self) -> bool {
         matches!(self, Self::Stairs | Self::Bridge)
+    }
+
+    /// Deterministic junction ownership precedence when two road corridors overlap.
+    /// Guarantees active travelways and crossings beat secondary curbs, sidewalks,
+    /// greenbelts, frontages, and shoulders so no cross-section slices an intersecting road.
+    #[inline]
+    pub const fn junction_precedence(self) -> u8 {
+        match self {
+            Self::Bridge | Self::Stairs => 100,
+            Self::Crossing => 90,
+            Self::Carriageway | Self::Trail => 80,
+            Self::Plaza | Self::Quay => 75,
+            Self::Gutter => 65,
+            Self::Curb => 55,
+            Self::Sidewalk => 45,
+            Self::Frontage => 35,
+            Self::TreePit => 30,
+            Self::Greenbelt => 20,
+            Self::Shoulder => 10,
+            Self::Natural => 0,
+        }
+    }
+
+    /// Resolve explicit surface ownership category for base-slab clipping and audits.
+    #[inline]
+    pub const fn owner_kind(self, grade: Option<RoadGrade>) -> SurfaceOwnerKind {
+        match self {
+            Self::Bridge | Self::Stairs => SurfaceOwnerKind::ProtectedStructure,
+            Self::Plaza | Self::Quay | Self::Crossing => SurfaceOwnerKind::CivicPlaza,
+            Self::Greenbelt => SurfaceOwnerKind::UrbanGreenbelt,
+            Self::Trail | Self::Shoulder => SurfaceOwnerKind::WildernessRoad,
+            Self::Carriageway
+            | Self::Gutter
+            | Self::Curb
+            | Self::Sidewalk
+            | Self::TreePit
+            | Self::Frontage => match grade {
+                Some(RoadGrade::Post | RoadGrade::Rural | RoadGrade::Trail) => {
+                    SurfaceOwnerKind::WildernessRoad
+                }
+                _ => SurfaceOwnerKind::UrbanRoadCorridor,
+            },
+            Self::Natural => SurfaceOwnerKind::NaturalTerrain,
+        }
+    }
+
+    /// True if this zone belongs to an engineered urban hardscape corridor where
+    /// natural dark-green base terrain slabs must never peek through.
+    #[inline]
+    pub const fn forbids_natural_base_exposure(self, grade: Option<RoadGrade>) -> bool {
+        matches!(
+            self.owner_kind(grade),
+            SurfaceOwnerKind::UrbanRoadCorridor
+                | SurfaceOwnerKind::CivicPlaza
+                | SurfaceOwnerKind::ProtectedStructure
+        )
+    }
+}
+
+/// Explicit surface ownership hierarchy covering every rendered cell in a patch
+/// or street network (`unowned_cells == 0` invariant).
+#[repr(u8)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceOwnerKind {
+    #[default]
+    NaturalTerrain = 0,
+    WildernessRoad = 1,
+    UrbanGreenbelt = 2,
+    UrbanRoadCorridor = 3,
+    CivicPlaza = 4,
+    ProtectedStructure = 5,
+}
+
+impl SurfaceOwnerKind {
+    pub const COUNT: usize = 6;
+
+    pub const ALL: [Self; Self::COUNT] = [
+        Self::NaturalTerrain,
+        Self::WildernessRoad,
+        Self::UrbanGreenbelt,
+        Self::UrbanRoadCorridor,
+        Self::CivicPlaza,
+        Self::ProtectedStructure,
+    ];
+
+    #[inline]
+    pub const fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    #[inline]
+    pub const fn from_u8(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::NaturalTerrain),
+            1 => Some(Self::WildernessRoad),
+            2 => Some(Self::UrbanGreenbelt),
+            3 => Some(Self::UrbanRoadCorridor),
+            4 => Some(Self::CivicPlaza),
+            5 => Some(Self::ProtectedStructure),
+            _ => None,
+        }
+    }
+
+    /// Precedence rank used when arbitrating overlapping surface layers.
+    #[inline]
+    pub const fn precedence(self) -> u8 {
+        self as u8
+    }
+}
+
+/// Complete resolved ownership assignment for a single 50 mm surface cell or mesh quad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SurfaceOwnerAssignment {
+    pub kind: SurfaceOwnerKind,
+    pub zone: SurfaceZone,
+    pub grade: Option<RoadGrade>,
+    /// Stable non-zero logical owner ID (`NATURAL_TERRAIN_OWNER_ID` for unengineered ground).
+    pub owner_id: u64,
+    /// True when the coarse base terrain slab beneath this cell must be clipped out.
+    pub clips_base_slab: bool,
+    /// True when two intersecting corridors merged into a flush junction hub.
+    pub is_junction_hub: bool,
+}
+
+/// Canonical owner ID assigned to natural terrain cells outside roads and civic zones.
+pub const NATURAL_TERRAIN_OWNER_ID: u64 = 1;
+
+/// Resolve explicit surface ownership for a cell so zero area is ever left unowned.
+pub fn resolve_surface_owner(
+    sample: Option<&RoadSurfaceSample>,
+    zone_fallback: SurfaceZone,
+    owner_id_hint: u64,
+    is_protected_base: bool,
+    clips_base_slab: bool,
+    is_junction_hub: bool,
+) -> SurfaceOwnerAssignment {
+    if let Some(s) = sample {
+        let kind = if is_protected_base || s.has_flag(road_sample_flags::PROTECTED) {
+            SurfaceOwnerKind::ProtectedStructure
+        } else {
+            s.zone.owner_kind(Some(s.grade))
+        };
+        let owner_id = if owner_id_hint != 0 {
+            owner_id_hint
+        } else {
+            NATURAL_TERRAIN_OWNER_ID
+        };
+        return SurfaceOwnerAssignment {
+            kind,
+            zone: s.zone,
+            grade: Some(s.grade),
+            owner_id,
+            clips_base_slab,
+            is_junction_hub,
+        };
+    }
+    let kind = if is_protected_base {
+        SurfaceOwnerKind::ProtectedStructure
+    } else {
+        zone_fallback.owner_kind(None)
+    };
+    SurfaceOwnerAssignment {
+        kind,
+        zone: zone_fallback,
+        grade: None,
+        owner_id: if owner_id_hint != 0 {
+            owner_id_hint
+        } else {
+            NATURAL_TERRAIN_OWNER_ID
+        },
+        clips_base_slab,
+        is_junction_hub: false,
     }
 }
 
@@ -775,6 +950,143 @@ pub struct RoadSurfaceField<'a> {
     pub special_zones: &'a [SpecialSurfaceZone],
 }
 
+/// Arbitrated road hit returned by [`arbitrate_roads_with_env`], carrying the
+/// winning road index, resolved [`RoadDetail`], and whether two intersecting urban
+/// travelways merged cleanly into a flush junction hub.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ArbitratedRoadHit {
+    pub road_idx: usize,
+    pub detail: RoadDetail,
+    pub is_junction_hub: bool,
+}
+
+/// Arbitrate overlapping roads at `point` with deterministic junction ownership:
+/// 1. Protected structures (`Bridge` / `Stairs`) always win.
+/// 2. Higher [`SurfaceZone::junction_precedence`] wins so a secondary road's
+///    curb/sidewalk/greenbelt/frontage/shoulder NEVER cuts across an active carriageway.
+/// 3. When two distinct urban carriageways intersect, merge cleanly into a flush
+///    `SurfaceZone::Crossing` hub (`KIT_CROSSING_SETT`, Layer 17) with dampened
+///    crown height instead of clashing cross-section ridges.
+pub(super) fn arbitrate_roads_with_env(
+    roads: &[DetailedRoad],
+    seed: u64,
+    point: PointQ,
+    layer: i8,
+    moisture: u8,
+    slope_override: Option<RoadSlopeContext>,
+) -> Option<ArbitratedRoadHit> {
+    arbitrate_roads_internal(roads, seed, point, layer, moisture, slope_override, None)
+}
+
+pub(super) fn arbitrate_roads_with_world_gradient(
+    roads: &[DetailedRoad],
+    seed: u64,
+    point: PointQ,
+    layer: i8,
+    moisture: u8,
+    world_grad: Option<[f64; 2]>,
+) -> Option<ArbitratedRoadHit> {
+    arbitrate_roads_internal(roads, seed, point, layer, moisture, None, world_grad)
+}
+
+fn arbitrate_roads_internal(
+    roads: &[DetailedRoad],
+    seed: u64,
+    point: PointQ,
+    layer: i8,
+    moisture: u8,
+    slope_override: Option<RoadSlopeContext>,
+    world_grad: Option<[f64; 2]>,
+) -> Option<ArbitratedRoadHit> {
+    let mut best: Option<(usize, RoadDetail)> = None;
+    let mut runner_up: Option<(usize, RoadDetail)> = None;
+
+    for (idx, road) in roads.iter().enumerate() {
+        let Some(detail) = (if slope_override.is_some() {
+            road.sample_with_env(seed, point, layer, moisture, slope_override)
+        } else {
+            road.sample_with_world_gradient(seed, point, layer, moisture, world_grad)
+        }) else {
+            continue;
+        };
+        let beats = |cand: &RoadDetail, cur: &RoadDetail| {
+            cand.protected
+                .cmp(&cur.protected)
+                .then_with(|| {
+                    cand.zone
+                        .junction_precedence()
+                        .cmp(&cur.zone.junction_precedence())
+                })
+                .then_with(|| cand.weight.total_cmp(&cur.weight))
+                .then_with(|| cur.grade.cmp(&cand.grade))
+                .then_with(|| cand.owner.cmp(&cur.owner))
+                .is_gt()
+        };
+        match best {
+            None => best = Some((idx, detail)),
+            Some((b_idx, b_det)) if beats(&detail, &b_det) => {
+                runner_up = Some((b_idx, b_det));
+                best = Some((idx, detail));
+            }
+            Some(_) => {
+                if runner_up.is_none_or(|(_, r_det)| beats(&detail, &r_det)) {
+                    runner_up = Some((idx, detail));
+                }
+            }
+        }
+    }
+
+    let (road_idx, mut detail) = best?;
+    let mut is_junction_hub = false;
+
+    if let Some((_, other)) = runner_up {
+        let both_urban_travelway = !detail.protected
+            && !other.protected
+            && matches!(detail.zone, SurfaceZone::Carriageway | SurfaceZone::Crossing)
+            && matches!(
+                other.zone,
+                SurfaceZone::Carriageway | SurfaceZone::Crossing | SurfaceZone::Gutter
+            )
+            && matches!(
+                detail.grade,
+                RoadGrade::Ceremonial | RoadGrade::Commercial | RoadGrade::Residential
+            )
+            && matches!(
+                other.grade,
+                RoadGrade::Ceremonial | RoadGrade::Commercial | RoadGrade::Residential
+            );
+        if both_urban_travelway {
+            is_junction_hub = true;
+            // Smooth flush hub paving: dampen perpendicular crowns to prevent a
+            // sharp cross-section cut or ridge where two streets intersect.
+            detail.zone = SurfaceZone::Crossing;
+            detail.material = Mat::ASHLAR;
+            detail.kit_primary = surface_kits::KIT_CROSSING_SETT;
+            detail.kit_secondary = match detail.grade {
+                RoadGrade::Ceremonial => surface_kits::KIT_ASHLAR_CEREMONIAL,
+                RoadGrade::Residential => surface_kits::KIT_COBBLE_RESIDENTIAL,
+                _ => surface_kits::KIT_COBBLE_COMMERCIAL,
+            };
+            detail.structural_delta_mm =
+                0.5 * (detail.structural_delta_mm.max(0.0) + other.structural_delta_mm.max(0.0))
+                    * 0.5;
+            detail.cosmetic_delta_mm = detail.cosmetic_delta_mm.clamp(-3.0, 3.0);
+            detail.blend = 28;
+            detail.sample_flags |= road_sample_flags::PAVED
+                | road_sample_flags::NO_GRASS
+                | road_sample_flags::CROSSING
+                | road_sample_flags::LOCAL_COORD_DOMAIN;
+            detail.sample_flags &= !road_sample_flags::CURB_EDGE;
+        }
+    }
+
+    Some(ArbitratedRoadHit {
+        road_idx,
+        detail,
+        is_junction_hub,
+    })
+}
+
 /// Sample the authoritative road/street surface contract at `point`.
 ///
 /// Returns `None` if `point` lies outside every active road corridor and special zone
@@ -783,18 +1095,25 @@ pub fn sample_road_surface(
     field: &RoadSurfaceField<'_>,
     point: PointQ,
 ) -> Option<RoadSurfaceSample> {
-    let best_road = field
-        .roads
-        .iter()
-        .filter_map(|road| road.sample(field.seed, point, field.layer, field.moisture))
-        .max_by(|a, b| {
-            a.protected
-                .cmp(&b.protected)
-                .then_with(|| a.weight.total_cmp(&b.weight))
-                .then_with(|| b.grade.cmp(&a.grade))
-                .then_with(|| a.owner.cmp(&b.owner))
-        })
-        .map(|detail| detail.into_surface_sample());
+    sample_road_surface_with_env(field, point, None)
+}
+
+/// Sample the authoritative road/street surface contract at `point` with optional
+/// terrain slope and cross-drainage context.
+pub fn sample_road_surface_with_env(
+    field: &RoadSurfaceField<'_>,
+    point: PointQ,
+    slope_override: Option<RoadSlopeContext>,
+) -> Option<RoadSurfaceSample> {
+    let best_road = arbitrate_roads_with_env(
+        field.roads,
+        field.seed,
+        point,
+        field.layer,
+        field.moisture,
+        slope_override,
+    )
+    .map(|hit| hit.detail.into_surface_sample());
 
     let best_special = field
         .special_zones
@@ -840,7 +1159,8 @@ pub(super) struct CrossSectionEval {
     pub protected: bool,
 }
 
-/// Evaluate a street cross-section at continuous polyline coordinates `(s_m, d_m)`.
+/// Evaluate a street cross-section at continuous polyline coordinates `(s_m, d_m)`
+/// using local terrain slope, drainage direction, and soil moisture.
 ///
 /// Guarantees:
 /// - ZERO per-stone binary coin-flip camo hash: all paving wear uses continuous
@@ -850,12 +1170,13 @@ pub(super) struct CrossSectionEval {
 ///   tree pits, wheel ruts (-25..-75 mm), and stepped shoulder banks (+50..+150 mm).
 /// - Cosmetic detail (`cosmetic_delta_mm`) stays strictly bounded within `±12 mm`.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn evaluate_cross_section(
+pub(super) fn evaluate_cross_section_with_env(
     profile: &StreetCrossSectionProfile,
     kind: StreetKind,
     protected: bool,
     traffic: f64,
     moisture: u8,
+    slope_ctx: RoadSlopeContext,
     key: u64,
     s_m: f64,
     d_m: f64,
@@ -933,6 +1254,7 @@ pub(super) fn evaluate_cross_section(
             profile,
             traffic,
             moisture,
+            slope_ctx,
             key,
             s_m,
             d_m,
@@ -945,17 +1267,31 @@ pub(super) fn evaluate_cross_section(
         return Some(eval);
     }
 
-    // 2. Urban drainage gutter (-50..-100 mm, with periodic walkable drainage grates)
+    // 2. Urban drainage gutter (-50..-100 mm, with carved stone cheeks & periodic walkable grates)
     if profile.gutter_width_m > 0.0 && abs_d <= gutter_end {
         let t = ((abs_d - cw_end) / profile.gutter_width_m).clamp(0.0, 1.0);
-        let trough = (4.0 * t * (1.0 - t)).max(0.75);
+        // Physically shaped carved stone runnel: smooth inner cheek transition from
+        // carriageway edge into flat invert at t in [0.24..0.80], seating against the curb nose.
+        let trough = if t < 0.24 {
+            0.30 + 0.70 * quintic_smoothstep(t / 0.24)
+        } else if t <= 0.80 {
+            1.0
+        } else {
+            1.0 - 0.12 * quintic_smoothstep((t - 0.80) / 0.20)
+        };
         let depth_mm = f64::from(profile.gutter_depth_mm) * trough;
         let has_grate = is_in_gutter_grate(profile, s_m);
-        let (structural_delta_mm, kit_primary, kit_secondary, mut flags) = if in_crossing {
+        let carriageway_kit = match profile.grade {
+            RoadGrade::Ceremonial => surface_kits::KIT_ASHLAR_CEREMONIAL,
+            RoadGrade::Residential => surface_kits::KIT_COBBLE_RESIDENTIAL,
+            _ => surface_kits::KIT_COBBLE_COMMERCIAL,
+        };
+        let (structural_delta_mm, kit_primary, kit_secondary, blend, mut flags) = if in_crossing {
             (
                 0.0,
                 surface_kits::KIT_CROSSING_SETT,
                 surface_kits::KIT_GUTTER_CHANNEL_STONE,
+                22_u8,
                 road_sample_flags::PAVED
                     | road_sample_flags::NO_GRASS
                     | road_sample_flags::CROSSING
@@ -966,22 +1302,39 @@ pub(super) fn evaluate_cross_section(
                 depth_mm,
                 surface_kits::KIT_GUTTER_IRON_GRATE,
                 surface_kits::KIT_GUTTER_CHANNEL_STONE,
+                18_u8,
                 road_sample_flags::PAVED
                     | road_sample_flags::NO_GRASS
                     | road_sample_flags::GUTTER_GRATE,
             )
         } else {
+            // Smooth masonry seam blend: inner cheek blends gently with carriageway stone,
+            // outer cheek against curb blends with dressed curbstone.
+            let (sec, b) = if t < 0.28 {
+                (
+                    carriageway_kit,
+                    ((1.0 - t / 0.28) * 64.0).round().clamp(16.0, 68.0) as u8,
+                )
+            } else if t > 0.78 {
+                (
+                    surface_kits::KIT_CURB_DRESSED_STONE,
+                    (((t - 0.78) / 0.22) * 52.0).round().clamp(12.0, 56.0) as u8,
+                )
+            } else {
+                (carriageway_kit, 24_u8)
+            };
             (
                 depth_mm,
                 surface_kits::KIT_GUTTER_CHANNEL_STONE,
-                surface_kits::KIT_COBBLE_COMMERCIAL,
+                sec,
+                b,
                 road_sample_flags::PAVED | road_sample_flags::NO_GRASS,
             )
         };
         if (abs_d - cw_end) <= 0.06 || (gutter_end - abs_d) <= 0.06 {
             flags |= road_sample_flags::ZONE_BOUNDARY;
         }
-        let cosmetic_delta_mm = (noise(key ^ 0x21, s_m * 1.4, d_m * 3.0) * 4.0).clamp(
+        let cosmetic_delta_mm = (noise(key ^ 0x21, s_m * 1.4, d_m * 3.0) * 3.5).clamp(
             -f64::from(MAX_COSMETIC_DETAIL_MM),
             f64::from(MAX_COSMETIC_DETAIL_MM),
         );
@@ -997,7 +1350,7 @@ pub(super) fn evaluate_cross_section(
             },
             kit_primary,
             kit_secondary,
-            blend: if has_grate { 20 } else { 36 },
+            blend,
             flags,
             protected: false,
         });
@@ -1018,11 +1371,16 @@ pub(super) fn evaluate_cross_section(
         if in_crossing {
             flags |= road_sample_flags::CROSSING;
         }
+        // Subtle chamfered granite front bullnose (bounded well inside ±12 mm cosmetic cap)
+        let nose_chamfer = -5.0 * (1.0 - quintic_smoothstep((t / 0.45).clamp(0.0, 1.0)));
         let cosmetic_delta_mm =
-            (-3.0 * (1.0 - t) + 2.0 * noise(key ^ 0x31, s_m * 1.6, d_m * 2.0)).clamp(
+            (nose_chamfer + 1.8 * noise(key ^ 0x31, s_m * 1.6, d_m * 2.0)).clamp(
                 -f64::from(MAX_COSMETIC_DETAIL_MM),
                 f64::from(MAX_COSMETIC_DETAIL_MM),
             );
+        let back_bond_blend = (10.0 + 34.0 * quintic_smoothstep(((t - 0.45) / 0.55).clamp(0.0, 1.0)))
+            .round()
+            .clamp(0.0, 255.0) as u8;
         return Some(CrossSectionEval {
             weight: 1.0,
             structural_delta_mm,
@@ -1035,15 +1393,16 @@ pub(super) fn evaluate_cross_section(
             },
             kit_primary: surface_kits::KIT_CURB_DRESSED_STONE,
             kit_secondary: surface_kits::KIT_SIDEWALK_FLAGSTONE,
-            blend: 18,
+            blend: back_bond_blend,
             flags,
             protected: false,
         });
     }
 
-    // 4. Urban raised sidewalk (+100..+150 mm, with optional inset tree pits when no greenbelt)
+    // 4. Urban raised sidewalk (+100..+150 mm, flush with curb top and frontage inner edge)
     if profile.sidewalk_width_m > 0.0 && abs_d <= sw_end {
         let offset_m = abs_d - curb_end;
+        let outer_rem_m = (sw_end - abs_d).max(0.0);
         let sidewalk_h_mm = (f64::from(profile.curb_height_mm)
             + offset_m * profile.sidewalk_cross_slope * 1000.0)
             .clamp(100.0, 150.0);
@@ -1065,30 +1424,47 @@ pub(super) fn evaluate_cross_section(
         }
 
         let mut flags = road_sample_flags::PAVED | road_sample_flags::NO_GRASS;
-        if offset_m <= 0.06 || (sw_end - abs_d) <= 0.06 {
+        if offset_m <= 0.06 || outer_rem_m <= 0.06 {
             flags |= road_sample_flags::ZONE_BOUNDARY;
         }
-        let (material, kit_primary, kit_secondary, blend) = match profile.grade {
+        let (material, kit_primary, base_sec, base_blend) = match profile.grade {
             RoadGrade::Ceremonial => (
                 Mat::ASHLAR,
                 surface_kits::KIT_SIDEWALK_FLAGSTONE,
                 surface_kits::KIT_ASHLAR_CEREMONIAL,
-                22,
+                22_u8,
             ),
             RoadGrade::Commercial => (
                 Mat::TILE,
                 surface_kits::KIT_SIDEWALK_FLAGSTONE,
                 surface_kits::KIT_COBBLE_COMMERCIAL,
-                32,
+                26_u8,
             ),
             _ => (
                 Mat::COBBLE,
                 surface_kits::KIT_COBBLE_RESIDENTIAL,
                 surface_kits::KIT_NATURAL_SOIL,
-                48,
+                44_u8,
             ),
         };
-        let cosmetic_delta_mm = (noise(key ^ 0x41, s_m * 0.85, d_m * 1.1) * 5.0).clamp(
+        // Smooth edge transitions at curb-back joint and outer frontage/greenbelt seam
+        let (kit_secondary, blend) = if offset_m < 0.25 {
+            let edge_t = 1.0 - quintic_smoothstep((offset_m / 0.25).clamp(0.0, 1.0));
+            (
+                surface_kits::KIT_CURB_DRESSED_STONE,
+                (14.0 + 44.0 * edge_t).round() as u8,
+            )
+        } else if outer_rem_m < 0.30 && profile.frontage_width_m > 0.0 && profile.greenbelt_width_m <= 0.0
+        {
+            let edge_t = 1.0 - quintic_smoothstep((outer_rem_m / 0.30).clamp(0.0, 1.0));
+            (
+                surface_kits::KIT_FRONTAGE_APRON_TILE,
+                (16.0 + 54.0 * edge_t).round() as u8,
+            )
+        } else {
+            (base_sec, base_blend)
+        };
+        let cosmetic_delta_mm = (noise(key ^ 0x41, s_m * 0.85, d_m * 1.1) * 4.5).clamp(
             -f64::from(MAX_COSMETIC_DETAIL_MM),
             f64::from(MAX_COSMETIC_DETAIL_MM),
         );
@@ -1152,7 +1528,7 @@ pub(super) fn evaluate_cross_section(
         });
     }
 
-    // 6. Building frontage apron (1.0-2.0 m)
+    // 6. Building frontage apron (1.0-2.0 m), flush with sidewalk outer edge
     if profile.frontage_width_m > 0.0 && abs_d <= front_end {
         let sidewalk_outer_h = (f64::from(profile.curb_height_mm)
             + profile.sidewalk_width_m * profile.sidewalk_cross_slope * 1000.0)
@@ -1167,6 +1543,11 @@ pub(super) fn evaluate_cross_section(
             -f64::from(MAX_COSMETIC_DETAIL_MM),
             f64::from(MAX_COSMETIC_DETAIL_MM),
         );
+        // Smooth masonry seam: blend strongest at inner sidewalk joint (t = 0),
+        // tapering into pure kiln-fired frontage apron tile toward building wall (t = 1).
+        let seam_blend = ((1.0 - quintic_smoothstep(t)) * 68.0 + 10.0)
+            .round()
+            .clamp(0.0, 255.0) as u8;
         return Some(CrossSectionEval {
             weight: 1.0,
             structural_delta_mm,
@@ -1175,13 +1556,14 @@ pub(super) fn evaluate_cross_section(
             zone: SurfaceZone::Frontage,
             kit_primary: surface_kits::KIT_FRONTAGE_APRON_TILE,
             kit_secondary: surface_kits::KIT_SIDEWALK_FLAGSTONE,
-            blend: (t * 60.0).round() as u8,
+            blend: seam_blend,
             flags,
             protected: false,
         });
     }
 
-    // 7. Stepped shoulder bank & natural verge feathering
+    // 7. Cause-driven organic shoulder bank & natural grass-verge wilderness feathering:
+    //    driven by centerline distance `t`, terrain slope, cross-drainage direction, and soil moisture.
     if profile.shoulder_width_m > 0.0 {
         let shoulder_start = if profile.is_urban() {
             front_end
@@ -1192,36 +1574,92 @@ pub(super) fn evaluate_cross_section(
         if excursion <= 0.0 || excursion >= profile.shoulder_width_m {
             return None;
         }
-        let t = excursion / profile.shoulder_width_m;
+        let t = (excursion / profile.shoulder_width_m).clamp(0.0, 1.0);
         let w = 1.0 - quintic_smoothstep(t);
         let bank_envelope = 4.0 * t * (1.0 - t);
-        let organic = 0.78
-            + 0.16 * noise(key ^ 1, s_m * 0.82, d_m)
-            + 0.06 * noise(key ^ 2, s_m * 2.4, d_m * 2.4);
-        let structural_delta_mm = (bank_envelope * organic * f64::from(profile.shoulder_rise_mm))
+
+        // Positive drainage_bias => this side receives downhill runoff & alluvial wash;
+        // Negative drainage_bias => uphill cut-bank side with firmer bank rise.
+        let side_sign = if d_m >= 0.0 { 1.0 } else { -1.0 };
+        let drainage_bias = (side_sign * slope_ctx.drainage_dir).clamp(-1.0, 1.0);
+        let long_slope_abs = slope_ctx.longitudinal_slope.abs().clamp(0.0, 0.35);
+        let moisture_01 = f64::from(moisture) / 255.0;
+
+        let organic = 0.80
+            + 0.14 * noise(key ^ 1, s_m * 0.72, d_m * 0.9)
+            + 0.06 * noise(key ^ 2, s_m * 2.1, d_m * 2.2);
+        let slope_bank_mod = (1.0 - 0.10 * drainage_bias + 0.12 * long_slope_abs).clamp(0.84, 1.14);
+        let shaped_amp = (organic * slope_bank_mod).clamp(0.66, 1.04);
+        let structural_delta_mm = (bank_envelope * shaped_amp * f64::from(profile.shoulder_rise_mm))
             .clamp(0.0, f64::from(profile.shoulder_rise_mm).max(150.0));
-        let cosmetic_delta_mm = (noise(key ^ 0x71, s_m * 2.1, d_m * 2.6) * 7.0 * w).clamp(
+        let cosmetic_delta_mm = (noise(key ^ 0x71, s_m * 2.0, d_m * 2.4) * 6.5 * w).clamp(
             -f64::from(MAX_COSMETIC_DETAIL_MM),
             f64::from(MAX_COSMETIC_DETAIL_MM),
         );
-        let gravel_noise = noise(key ^ 3, s_m * 1.8, d_m * 2.2);
-        let (material, kit_primary, kit_secondary) = if gravel_noise > 0.20 {
+
+        // Organic 3-subband transition:
+        //   [0 .. gravel_reach]       -> alluvial gravel shoulder (KIT_GRAVEL_SHOULDER -> KIT_NATURAL_SOIL)
+        //   [gravel_reach .. grass_s] -> compacted earth bank (KIT_NATURAL_SOIL -> KIT_NATURAL_MEADOW)
+        //   [grass_s .. 1.0]          -> encroaching grass verge (KIT_NATURAL_MEADOW -> KIT_NATURAL_SOIL,
+        //                                tapering smoothly to exact wilderness default blend=32 at t=1.0)
+        let pocket_n = noise(key ^ 3, s_m * 0.42, d_m * 0.75);
+        let verge_n = noise(key ^ 0x73, s_m * 0.36, d_m * 0.65);
+        let gravel_reach = (0.34
+            + 0.14 * drainage_bias
+            + 0.32 * long_slope_abs
+            - 0.08 * moisture_01
+            + 0.09 * pocket_n)
+            .clamp(0.18, 0.56);
+        let grass_start = (0.64
+            + 0.06 * drainage_bias
+            - 0.14 * moisture_01
+            + 0.09 * verge_n)
+            .clamp(gravel_reach + 0.14, 0.84);
+
+        let (material, kit_primary, kit_secondary, blend, allow_verge_grass) = if t < gravel_reach {
+            let sub_t = (t / gravel_reach).clamp(0.0, 1.0);
+            let b = (32.0 + 185.0 * quintic_smoothstep(sub_t))
+                .round()
+                .clamp(0.0, 255.0) as u8;
             (
                 Mat::SCREE,
                 surface_kits::KIT_GRAVEL_SHOULDER,
                 surface_kits::KIT_NATURAL_SOIL,
+                b,
+                sub_t >= 0.70,
             )
-        } else {
+        } else if t < grass_start {
+            let sub_t = ((t - gravel_reach) / (grass_start - gravel_reach).max(0.01)).clamp(0.0, 1.0);
+            let b = (42.0 + 195.0 * quintic_smoothstep(sub_t))
+                .round()
+                .clamp(0.0, 255.0) as u8;
             (
                 Mat::SOIL,
                 surface_kits::KIT_NATURAL_SOIL,
                 surface_kits::KIT_NATURAL_MEADOW,
+                b,
+                true,
+            )
+        } else {
+            let sub_t = ((t - grass_start) / (1.0 - grass_start).max(0.01)).clamp(0.0, 1.0);
+            // Taper secondary soil blend smoothly from 170 at the inner grass lip down to
+            // exact 32 at t = 1.0, matching natural wilderness `default_kits_for_cell`!
+            let b = (170.0 - 138.0 * quintic_smoothstep(sub_t))
+                .round()
+                .clamp(0.0, 255.0) as u8;
+            (
+                Mat::GRASS_MEADOW,
+                surface_kits::KIT_NATURAL_MEADOW,
+                surface_kits::KIT_NATURAL_SOIL,
+                b,
+                true,
             )
         };
-        let blend = ((t * 0.75 + 0.25 * (0.5 + 0.5 * gravel_noise)) * 255.0)
-            .round()
-            .clamp(0.0, 255.0) as u8;
+
         let mut flags = 0_u16;
+        if !allow_verge_grass {
+            flags |= road_sample_flags::NO_GRASS;
+        }
         if excursion <= 0.06 || (profile.shoulder_width_m - excursion) <= 0.06 {
             flags |= road_sample_flags::ZONE_BOUNDARY;
         }
@@ -1242,12 +1680,13 @@ pub(super) fn evaluate_cross_section(
     None
 }
 
-/// Evaluate active carriageway (or Trail) structural crown, wheel ruts, and macro-coherent paving.
+/// Evaluate active carriageway (or Trail) structural crown, wheel ruts, and cause-driven paving.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_carriageway(
     profile: &StreetCrossSectionProfile,
     traffic: f64,
     moisture: u8,
+    slope_ctx: RoadSlopeContext,
     key: u64,
     s_m: f64,
     d_m: f64,
@@ -1256,28 +1695,39 @@ fn evaluate_carriageway(
 ) -> CrossSectionEval {
     let abs_d = d_m.abs();
     let u = (abs_d / half_width_m).clamp(0.0, 1.0);
+    let side_sign = if d_m >= 0.0 { 1.0 } else { -1.0 };
+    let drainage_bias = (side_sign * slope_ctx.drainage_dir).clamp(-1.0, 1.0);
+    let long_slope_abs = slope_ctx.longitudinal_slope.abs().clamp(0.0, 0.35);
+    let moisture_01 = f64::from(moisture) / 255.0;
 
     // 1. Parabolic road crown: h(d) = (crown_slope * half_width_m * 1000) * (1 - u^2).
     let crown_peak_mm = profile.crown_slope * profile.carriageway_half_width_m * 1000.0;
     let crown_mm = crown_peak_mm * (1.0 - u * u);
 
     // 2. Real sunken dual-Gaussian wheel ruts (or central footpath trough on Trail).
+    //    Responds physically to traffic, soil moisture, and downhill drainage scouring.
     let (rut_mm, rut_factor) = if profile.grade == RoadGrade::Trail {
         let sigma = profile.rut_sigma_m.min(half_width_m * 0.65).max(0.08);
         let trough = (-0.5 * (d_m / sigma).powi(2)).exp();
         let amp = profile.rut_depth_mm
             * (0.55 + 0.45 * traffic)
-            * (0.75 + 0.25 * f64::from(moisture) / 255.0);
+            * (0.75 + 0.25 * moisture_01);
         (-amp * trough, trough)
     } else if profile.rut_depth_mm > 0.0 && !in_crossing {
         let b = 0.70_f64.min(half_width_m * 0.53);
         let sigma = profile.rut_sigma_m.min(b * 0.5).max(0.06);
         let track = |offset: f64| (-0.5 * ((d_m - offset) / sigma).powi(2)).exp();
         let combined_track = (track(b) + track(-b)).min(1.0);
-        let amplitude = profile.rut_depth_mm
+        // Downhill wheel rut scours slightly deeper under wet runoff, while staying strictly
+        // inside the canonical 25-75 mm contract envelope.
+        let drain_scour = (1.0 + 0.08 * drainage_bias * moisture_01 + 0.06 * long_slope_abs)
+            .clamp(0.92, 1.10);
+        let amplitude = (profile.rut_depth_mm
             * traffic
-            * (0.65 + 0.35 * f64::from(moisture) / 255.0)
-            * (0.88 + 0.12 * noise(key ^ 4, s_m * 0.5, 0.0));
+            * (0.65 + 0.35 * moisture_01)
+            * drain_scour
+            * (0.88 + 0.12 * noise(key ^ 4, s_m * 0.5, 0.0)))
+            .min(75.0);
         (-amplitude * combined_track, combined_track)
     } else {
         (0.0, 0.0)
@@ -1285,10 +1735,7 @@ fn evaluate_carriageway(
 
     let structural_delta_mm = crown_mm + rut_mm;
 
-    // 3. Macro-coherent paving continuity (ZERO per-stone coin-flip hash!).
-    // Multi-meter smooth longitudinal wear (~5 m wavelength along s) combined with physical
-    // lateral wear (wheel ruts and outer carriageway verges) so surviving stone runs span
-    // multiple meters with smooth shader blend transitions instead of 50/50 camo noise.
+    // 3. Macro-coherent cause-driven paving continuity (ZERO per-stone coin-flip hash!).
     let macro_wear = 0.75 * noise(key ^ 0x51, s_m * 0.20, d_m * 0.75)
         + 0.25 * noise(key ^ 0x52, s_m * 0.42, d_m * 1.10);
 
@@ -1297,10 +1744,34 @@ fn evaluate_carriageway(
     } else {
         match profile.grade {
             RoadGrade::Ceremonial => 1.0,
-            RoadGrade::Commercial => 0.82 - 0.45 * u + 0.30 * macro_wear,
+            RoadGrade::Commercial => {
+                // Locked stone haunch bordering the drainage gutter (u >= 0.78) keeps
+                // the carriageway-to-gutter seam crisp stone with zero exposed mud cut;
+                // subtle worn mortar tracks occur in mid-lane wheel corridors.
+                let wheel_band = (-((u - 0.45) / 0.24).powi(2)).exp();
+                let gutter_haunch = quintic_smoothstep(((u - 0.72) / 0.16).clamp(0.0, 1.0));
+                0.88 - 0.32 * wheel_band + 0.26 * gutter_haunch + 0.28 * macro_wear
+            }
             RoadGrade::Residential => 0.72 - 0.45 * u + 0.34 * macro_wear,
-            RoadGrade::Post => 0.67 - 0.36 * u - 0.16 * rut_factor + 0.38 * macro_wear,
-            RoadGrade::Rural => 0.55 - 0.30 * u - 0.14 * rut_factor + 0.40 * macro_wear,
+            RoadGrade::Post => {
+                // Centerline crown preserves drier compacted cobble spine; wet wheel ruts
+                // and downhill runoff wear stone down into compacted earth/gravel wash,
+                // while steep grades wash out fine silt exposing cobble sub-base.
+                0.67 - 0.34 * u
+                    - 0.17 * rut_factor
+                    - 0.06 * moisture_01
+                    - 0.05 * drainage_bias
+                    + 0.14 * long_slope_abs
+                    + 0.38 * macro_wear
+            }
+            RoadGrade::Rural => {
+                0.55 - 0.30 * u
+                    - 0.15 * rut_factor
+                    - 0.05 * moisture_01
+                    - 0.04 * drainage_bias
+                    + 0.10 * long_slope_abs
+                    + 0.40 * macro_wear
+            }
             RoadGrade::Trail => 0.0,
         }
     };
@@ -1314,7 +1785,7 @@ fn evaluate_carriageway(
         SurfaceZone::Carriageway
     };
 
-    let (material, kit_primary, kit_secondary) = if in_crossing {
+    let (material, kit_primary, mut kit_secondary) = if in_crossing {
         (
             Mat::ASHLAR,
             surface_kits::KIT_CROSSING_SETT,
@@ -1360,7 +1831,10 @@ fn evaluate_carriageway(
             surface_kits::KIT_NATURAL_MEADOW,
             surface_kits::KIT_RUTTED_EARTH_TRACK,
         )
-    } else if noise(key ^ 6, s_m * 0.45, d_m * 0.85) > 0.35 {
+    } else if matches!(profile.grade, RoadGrade::Post | RoadGrade::Rural)
+        && ((u > 0.68 && (drainage_bias > 0.05 || long_slope_abs > 0.04))
+            || noise(key ^ 6, s_m * 0.40, d_m * 0.78) + 0.18 * drainage_bias + 0.25 * u > 0.42)
+    {
         (
             Mat::SCREE,
             surface_kits::KIT_GRAVEL_SHOULDER,
@@ -1370,19 +1844,47 @@ fn evaluate_carriageway(
         (
             Mat::SOIL,
             surface_kits::KIT_RUTTED_EARTH_TRACK,
-            surface_kits::KIT_GRAVEL_SHOULDER,
+            if matches!(profile.grade, RoadGrade::Post | RoadGrade::Rural) && rut_factor < 0.35 {
+                surface_kits::KIT_COBBLE_POST_ROAD
+            } else {
+                surface_kits::KIT_GRAVEL_SHOULDER
+            },
         )
     };
 
-    let blend = if in_crossing || profile.grade == RoadGrade::Ceremonial {
+    // Smooth boundary blending:
+    // - Urban streets blend gently into the drainage gutter header near u -> 1.0.
+    // - Post/Rural roads feather continuously into KIT_GRAVEL_SHOULDER across u in [0.65..1.0],
+    //   eliminating sharp grey-brown slab cuts between carriageway and shoulder!
+    let mut blend = if in_crossing || profile.grade == RoadGrade::Ceremonial {
         ((0.5 + 0.5 * noise(key ^ 0x62, s_m * 0.4, d_m * 0.4)) * 24.0).round() as u8
     } else if is_paved {
         let wear_t = ((0.85 - integrity) / 0.35).clamp(0.0, 1.0);
-        (wear_t * 180.0).round() as u8
+        (wear_t * 195.0).round() as u8
+    } else if matches!(profile.grade, RoadGrade::Post | RoadGrade::Rural) {
+        // Continuous blend across cobble/earth/gravel transitions instead of hard blocky jumps
+        let cobble_prox = ((integrity - 0.28) / 0.22).clamp(0.0, 1.0);
+        let t = (0.30 + 0.45 * cobble_prox + 0.25 * (0.5 + 0.5 * noise(key ^ 0x63, s_m * 0.35, d_m * 0.65)))
+            .clamp(0.0, 1.0);
+        (t * 210.0).round() as u8
     } else {
         let t = (0.5 + 0.5 * noise(key ^ 0x63, s_m * 0.35, d_m * 0.65)).clamp(0.0, 1.0);
         (t * 160.0).round() as u8
     };
+
+    if !in_crossing {
+        if profile.gutter_width_m > 0.0 && u >= 0.84 {
+            let gutter_t = quintic_smoothstep(((u - 0.84) / 0.16).clamp(0.0, 1.0));
+            kit_secondary = surface_kits::KIT_GUTTER_CHANNEL_STONE;
+            blend = blend.max((gutter_t * 72.0).round() as u8);
+        } else if matches!(profile.grade, RoadGrade::Post | RoadGrade::Rural) && u >= 0.66 {
+            let edge_t = quintic_smoothstep(((u - 0.66) / 0.34).clamp(0.0, 1.0));
+            if kit_primary != surface_kits::KIT_GRAVEL_SHOULDER {
+                kit_secondary = surface_kits::KIT_GRAVEL_SHOULDER;
+                blend = blend.max((45.0 + edge_t * 175.0).round().clamp(0.0, 235.0) as u8);
+            }
+        }
+    }
 
     let cosmetic_amp = match profile.grade {
         RoadGrade::Ceremonial => 3.0,
