@@ -228,7 +228,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_blp_vineyard_estate_manor: Object.freeze({ mod: _p4bMod14, vs: 0.0625, span: Object.freeze([254, 198, 200]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2813, y: -0.875, z: -5.5313 }), max: Object.freeze({ x: 7.2813, y: 9.4375, z: 5.5313 }) }) }),
   c9_blp_waterwheel_smithy_branch: Object.freeze({ mod: _p4bMod15, vs: 0.0625, span: Object.freeze([236, 188, 178]), bounds: Object.freeze({ min: Object.freeze({ x: -6.4063, y: 0, z: -4.7188 }), max: Object.freeze({ x: 6.4063, y: 10.5, z: 4.7188 }) }) }),
   c9_blp_wheatsheaf_festive_hall: Object.freeze({ mod: _p4bMod16, vs: 0.0625, span: Object.freeze([216, 186, 186]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6563, y: -1, z: -5.1875 }), max: Object.freeze({ x: 5.6563, y: 10.0625, z: 5.1875 }) }) }),
-  c9_blp_whitebirch_spring_villa: Object.freeze({ mod: _p4bMod17, vs: 0.0625, span: Object.freeze([200, 156, 172]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9688, y: 0, z: -5.2188 }), max: Object.freeze({ x: 5.9688, y: 9.1875, z: 5.2188 }) }) }),
+  c9_blp_whitebirch_spring_villa: Object.freeze({ mod: _p4bMod17, vs: 0.0625, span: Object.freeze([200, 154, 154]), bounds: Object.freeze({ min: Object.freeze({ x: -6, y: 0, z: -4.5938 }), max: Object.freeze({ x: 6, y: 9.1875, z: 4.5938 }) }) }),
   c9_blp_windmill_granary_estate: Object.freeze({ mod: _p4bMod18, vs: 0.0625, span: Object.freeze([252, 224, 184]), bounds: Object.freeze({ min: Object.freeze({ x: -7.3125, y: -0.875, z: -4.7188 }), max: Object.freeze({ x: 7.3125, y: 11.3125, z: 4.7188 }) }) }),
 });
 function _splitMatteBufferSemantic(buf, classify) {
