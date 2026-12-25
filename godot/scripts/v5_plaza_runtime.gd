@@ -15,6 +15,7 @@ extends RefCounted
 const SurfaceArrayLoader = preload("res://scripts/seed_surface_array_loader.gd")
 const Round5City = preload("res://scripts/seed_round5_city.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
+const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 const COBBLE_SHADER_PATH := "res://shaders/capital_cobble_relief.gdshader"
 const SURFACE_BINDING_REL_PATH := "../data/asset_standards/surface_binding.v2.json"
 
@@ -921,6 +922,67 @@ static func materialize_plaza_for_district(
 			report.clusters_realized += 1
 
 	report.min_roles_per_cluster = 0 if report.clusters_realized == 0 else min_roles
+
+	# ------------------------------------------------------------------------
+	# 3b. Wave 6 True 3D Stepped Plaza Micro-Relief (Rim Curb, Drainage Gutter,
+	#     Radial Cast-Iron Grates, Tactile Rib Dividers, 2-Step Dais, Bollards)
+	# ------------------------------------------------------------------------
+	if district_root != null:
+		var relief_obstacles: Array[Dictionary] = []
+		var wc_xz := Vector2(world_center.x, world_center.z)
+		var mon_clear_r: float = 1.08
+		for p_rec: Dictionary in dresser._placed_props:
+			var pp: Vector3 = p_rec["pos"] as Vector3
+			if absf(pp.y - world_center.y) > 3.0:
+				continue
+			var p2 := Vector2(pp.x, pp.z)
+			var dist_c: float = p2.distance_to(wc_xz)
+			if dist_c <= 1.8:
+				mon_clear_r = maxf(mon_clear_r, float(p_rec.get("footprint_radius", 0.85)) + 0.16)
+			elif dist_c <= max_apron_r + 3.0:
+				relief_obstacles.append({"xz": p2, "r": maxf(float(p_rec.get("footprint_radius", 0.7)), 0.75)})
+		for pm: Dictionary in placed_cluster_members:
+			var mp_v: Vector3 = pm["pos"] as Vector3
+			var p2 := Vector2(mp_v.x, mp_v.z)
+			if p2.distance_to(wc_xz) > 1.8:
+				relief_obstacles.append({"xz": p2, "r": maxf(float(pm.get("radius", 0.7)), 0.75)})
+		for bay: Dictionary in (report.frontage_bays as Array):
+			var bpos: Vector3 = bay["pos"] as Vector3
+			var bsize: Vector3 = bay["bounds_size"] as Vector3
+			var br: float = 0.5 * Vector2(bsize.x, bsize.z).length()
+			relief_obstacles.append({"xz": Vector2(bpos.x, bpos.z), "r": br + 1.2})
+
+		var entry_angles: Array[float] = [0.0, PI * 0.5, PI, -PI * 0.5]
+		var pr_built: Dictionary = StreetReliefBuilder.build_plaza_relief_buffer(
+			world_center,
+			max_apron_r,
+			mon_clear_r,
+			entry_angles,
+			relief_obstacles,
+			"curbed_above",
+			reserved_ring_world
+		)
+		var pr_buf: StreetReliefBuilder.V2ReliefBuffer = pr_built["buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var pr_metrics: Dictionary = pr_built["metrics"] as Dictionary
+		if not pr_buf.idx.is_empty():
+			var relief_mat := _build_ring_shader_material(wc_xz, max_apron_r)
+			relief_mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
+			relief_mat.set_shader_parameter("surface_plaza_use_world_center", false)
+			var pr_mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(pr_buf, relief_mat)
+			var pr_mi := MeshInstance3D.new()
+			pr_mi.name = "PlazaRelief_%s" % district
+			pr_mi.mesh = pr_mesh
+			pr_mi.material_override = relief_mat
+			pr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			pr_mi.visibility_range_end = 360.0
+			pr_mi.set_meta("mesh_source", "v5_plaza_relief")
+			pr_mi.set_meta("surface_zone", "curb")
+			pr_mi.set_meta("owner_id", "plaza_relief:%s" % district)
+			pr_mi.set_meta("material_layout_version", 2)
+			pr_mi.set_meta("has_v2_surface_channels", true)
+			pr_mi.set_meta("plaza_relief_metrics", pr_metrics)
+			district_root.add_child(pr_mi)
+		report["plaza_relief"] = pr_metrics
 
 	# ------------------------------------------------------------------------
 	# 4. Independent Final Audit (Event Ring 2.0-4.4m, Overlaps, Grounding)

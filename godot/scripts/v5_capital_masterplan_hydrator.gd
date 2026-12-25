@@ -26,6 +26,7 @@ const MasterplanLoader = preload("res://scripts/v5_capital_masterplan_loader.gd"
 const AssetHydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
 const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
+const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
@@ -223,23 +224,27 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		root_node.add_child(water_root)
 		water_count = water_root.get_child_count()
 
+	# Build spatial clearance & road/plaza depression index once for all terraces, roads, and plazas
+	var clearance_idx: Dictionary = StreetReliefBuilder.build_clearance_index(masterplan)
+	var terrace_depressions: Array[Dictionary] = StreetReliefBuilder.collect_terrace_depressions(masterplan, clearance_idx)
+
 	# 3. Stepped District Ground Terraces & Hillside Backdrop (V5-02 24-layer PBR)
 	var terraces_root := Node3D.new()
 	terraces_root.name = "Terraces"
 	root_node.add_child(terraces_root)
-	var terrace_count: int = _build_district_terraces(masterplan, terraces_root)
+	var terrace_count: int = _build_district_terraces(masterplan, terraces_root, terrace_depressions, clearance_idx)
 
-	# 4. V5-02 Multi-Band Roads (`carriageway`, `gutter`, `curb`, `sidewalk`, `frontageApron`)
+	# 4. V5-02 Multi-Band Profiled Roads + Wave 6 True 3D Street Micro-Relief
 	var roads_root := Node3D.new()
 	roads_root.name = "Roads"
 	root_node.add_child(roads_root)
-	var road_stats: Dictionary = _build_roads(masterplan, roads_root)
+	var road_stats: Dictionary = _build_roads(masterplan, roads_root, clearance_idx)
 
-	# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings
+	# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings + True 3D Stepped Plaza Relief
 	var plazas_root := Node3D.new()
 	plazas_root.name = "Plazas"
 	root_node.add_child(plazas_root)
-	var plaza_stats: Dictionary = _build_plazas(masterplan, plazas_root)
+	var plaza_stats: Dictionary = _build_plazas(masterplan, plazas_root, clearance_idx)
 
 	# 6. Articulated V5-13 + V5-02 Retaining Walls
 	var retaining_root := Node3D.new()
@@ -327,6 +332,10 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		and hydrated_props == expected_props
 	)
 
+	var street_relief_metrics: Dictionary = StreetReliefBuilder.empty_metrics()
+	StreetReliefBuilder.merge_metrics(street_relief_metrics, road_stats.get("street_relief", {}) as Dictionary)
+	StreetReliefBuilder.merge_metrics(street_relief_metrics, plaza_stats.get("plaza_relief", {}) as Dictionary)
+
 	var report: Dictionary = {
 		"ok": all_ok,
 		"city_id": city_id,
@@ -350,6 +359,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"plaza_meshes": int(plaza_stats.get("plaza_meshes", 0)),
 		"plaza_rings": int(plaza_stats.get("plaza_rings", 0)),
 		"retaining_wall_meshes": int(retaining_stats.get("wall_meshes", 0)),
+		"street_relief": street_relief_metrics,
 		"cameras": cam_list.size(),
 		"max_grounding_error_m": maxf(
 			float(bld_stats.get("max_grounding_error_m", 0.0)),
@@ -360,6 +370,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	}
 
 	root_node.set_meta("hydration_report", report)
+	root_node.set_meta("street_relief_metrics", street_relief_metrics)
 	_mounted_roots.append(root_node)
 	_last_report = report
 	return report
@@ -734,7 +745,12 @@ func _point_in_road_corridor_xz(px: float, pz: float, roads: Array, extra_margin
 	return false
 
 
-func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
+func _build_district_terraces(
+	masterplan: Dictionary,
+	parent: Node3D,
+	terrace_depressions: Array[Dictionary] = [],
+	clearance_idx: Dictionary = {}
+) -> int:
 	var count: int = 0
 	var city_id: String = str(masterplan.get("cityId", ""))
 	var is_greyharbor: bool = (city_id == "pilot_port_hydro_megacity")
@@ -788,7 +804,8 @@ func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
 					"Terrace_%s_%s" % [did, str(hs.tag)],
 					float(hs.x0), float(hs.x1), float(hs.z0), float(hs.z1),
 					float(hs.y) - 0.025, float(hs.drop),
-					int(hs.top), int(hs.side), fac_layer, did
+					int(hs.top), int(hs.side), fac_layer, did,
+					false, {}, [], terrace_depressions, clearance_idx
 				)
 				parent.add_child(mi_hs)
 				count += 1
@@ -800,7 +817,8 @@ func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
 				"Terrace_customs_quay_deck",
 				146.0, 260.0, -264.0, -64.0,
 				2.0 - 0.025, 6.0,
-				16, 12, fac_layer, did
+				16, 12, fac_layer, did,
+				false, {}, [], terrace_depressions, clearance_idx
 			)
 			parent.add_child(mi_cq)
 			count += 1
@@ -883,7 +901,7 @@ func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
 				"Terrace_%s_y%d" % [did, int(round(float(tb["y"])))],
 				x0, x1, z0, z1, y_top, drop_m,
 				surf_layer, side_layer, eff_fac_layer, did,
-				articulate_terrace, profile, roads
+				articulate_terrace, profile, roads, terrace_depressions, clearance_idx
 			)
 			parent.add_child(mi)
 			count += 1
@@ -917,7 +935,7 @@ func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
 				float(es.x0), float(es.x1), float(es.z0), float(es.z1),
 				float(es.y), float(es.drop),
 				int(es.top), int(es.side), 11, "greyharbor_terraces",
-				bool(es.get("buttress", false))
+				bool(es.get("buttress", false)), {}, [], terrace_depressions, clearance_idx
 			)
 			parent.add_child(mi_es)
 			count += 1
@@ -947,53 +965,107 @@ func _create_terrace_slab_mesh(
 	owner_tag: String,
 	with_buttress_coping: bool = false,
 	masonry_profile: Dictionary = {},
-	roads: Array = []
+	roads: Array = [],
+	terrace_depressions: Array[Dictionary] = [],
+	clearance_idx: Dictionary = {}
 ) -> MeshInstance3D:
 	var y_bot: float = y_top - maxf(drop_m, 2.0)
 	var b := V2MeshBuilder.new()
 	var use_profile: bool = bool(masonry_profile.get("use_biome_profile", false))
 
-	# Subdivided top deck so shadow cascades and large spans never exhibit coarse vertex artifacts
+	# Subdivided top deck with adaptive precision carving strictly under road carriageway/gutters
+	# and recessed plaza ring gutters so real 3D gutters & grates are 100% uncovered!
 	var step_m: float = 24.0
 	var nx: int = clampi(int(ceil((x1 - x0) / step_m)), 1, 24)
 	var nz: int = clampi(int(ceil((z1 - z0) / step_m)), 1, 24)
 	var top_tint := Color(0.95, 0.94, 0.91, 0.14)
-	for iz: int in range(nz):
-		var za: float = lerpf(z0, z1, float(iz) / float(nz))
-		var zb: float = lerpf(z0, z1, float(iz + 1) / float(nz))
-		for ix: int in range(nx):
-			var xa: float = lerpf(x0, x1, float(ix) / float(nx))
-			var xb: float = lerpf(x0, x1, float(ix + 1) / float(nx))
-			_v2_push_quad(
-				b,
-				Vector3(xa, y_top, za),
-				Vector3(xb, y_top, za),
-				Vector3(xb, y_top, zb),
-				Vector3(xa, y_top, zb),
-				Vector3.UP,
-				top_tint,
-				Vector2(float(top_layer), float(side_layer)),
-				Vector4(xa, za, float(ZONE_NATURAL), 1.0),
-				Vector4(xb, za, float(ZONE_NATURAL), 1.0),
-				Vector4(xb, zb, float(ZONE_NATURAL), 1.0),
-				Vector4(xa, zb, float(ZONE_NATURAL), 1.0)
-			)
+	var uv2_top := Vector2(float(top_layer), float(side_layer))
+	var active_deps: Array[Dictionary] = StreetReliefBuilder.filter_terrace_depressions(x0, x1, z0, z1, y_top, terrace_depressions)
+	if active_deps.is_empty():
+		for iz: int in range(nz):
+			var za: float = lerpf(z0, z1, float(iz) / float(nz))
+			var zb: float = lerpf(z0, z1, float(iz + 1) / float(nz))
+			for ix: int in range(nx):
+				var xa: float = lerpf(x0, x1, float(ix) / float(nx))
+				var xb: float = lerpf(x0, x1, float(ix + 1) / float(nx))
+				_v2_push_quad(
+					b,
+					Vector3(xa, y_top, za),
+					Vector3(xb, y_top, za),
+					Vector3(xb, y_top, zb),
+					Vector3(xa, y_top, zb),
+					Vector3.UP,
+					top_tint,
+					uv2_top,
+					Vector4(xa, za, float(ZONE_NATURAL), 1.0),
+					Vector4(xb, za, float(ZONE_NATURAL), 1.0),
+					Vector4(xb, zb, float(ZONE_NATURAL), 1.0),
+					Vector4(xa, zb, float(ZONE_NATURAL), 1.0)
+				)
+	else:
+		var top_buf := StreetReliefBuilder.V2ReliefBuffer.new()
+		for iz: int in range(nz):
+			var za: float = lerpf(z0, z1, float(iz) / float(nz))
+			var zb: float = lerpf(z0, z1, float(iz + 1) / float(nz))
+			for ix: int in range(nx):
+				var xa: float = lerpf(x0, x1, float(ix) / float(nx))
+				var xb: float = lerpf(x0, x1, float(ix + 1) / float(nx))
+				StreetReliefBuilder.emit_carved_terrace_top_quad(
+					top_buf, xa, xb, za, zb, y_top, top_tint, uv2_top, active_deps, clearance_idx, 0
+				)
+		_append_relief_buffer(b, top_buf)
+
+	# Compute clean portal notches along South face (+Z) where a sloped approach road cuts into this terrace
+	# so the terrace retaining skirt & cornice coping open seamlessly for the ascending road!
+	var south_road_gaps: Array[Vector2] = []
+	for dep: Dictionary in active_deps:
+		if str(dep.get("kind", "")) != "road" or not bool(dep.get("sloped", false)):
+			continue
+		var a_v: Vector3 = dep["a"] as Vector3
+		var b_v: Vector3 = dep["b"] as Vector3
+		var z_lo: float = minf(a_v.z, b_v.z)
+		var z_hi: float = maxf(a_v.z, b_v.z)
+		if z1 < z_lo - 0.5 or z1 > z_hi + 0.5:
+			continue
+		var dz_ab: float = b_v.z - a_v.z
+		if absf(dz_ab) < 1e-4:
+			continue
+		var t_z: float = clampf((z1 - a_v.z) / dz_ab, 0.0, 1.0)
+		var hit_x: float = lerpf(a_v.x, b_v.x, t_z)
+		var hit_y: float = lerpf(a_v.y, b_v.y, t_z)
+		if hit_x >= x0 and hit_x <= x1 and hit_y < y_top + 0.35 and hit_y >= y_top - 1.50:
+			var hw_gap: float = float(dep["half_w"]) + 0.15
+			south_road_gaps.append(Vector2(maxf(x0, hit_x - hw_gap), minf(x1, hit_x + hw_gap)))
+
+	var south_spans: Array[Vector2] = [Vector2(x0, x1)]
+	for g_sp: Vector2 in south_road_gaps:
+		var next_sp: Array[Vector2] = []
+		for sp: Vector2 in south_spans:
+			if g_sp.y <= sp.x + 0.1 or g_sp.x >= sp.y - 0.1:
+				next_sp.append(sp)
+			else:
+				if g_sp.x - sp.x >= 0.4:
+					next_sp.append(Vector2(sp.x, g_sp.x))
+				if sp.y - g_sp.y >= 0.4:
+					next_sp.append(Vector2(g_sp.y, sp.y))
+		south_spans = next_sp
 
 	# Four vertical dressed-stone / cliff skirts (ZONE_NATURAL triggers triplanar XY/ZY projection!)
 	var side_tint: Color = masonry_profile.get("wall_tint", Color(0.86, 0.85, 0.82, 0.18)) as Color if use_profile else Color(0.86, 0.85, 0.82, 0.18)
 	var side_sec: float = float(masonry_profile.get("wall_sec", 3)) if use_profile else 3.0
 	var uv2_side := Vector2(float(side_layer), side_sec)
-	# South face (+Z)
-	_v2_push_quad(
-		b,
-		Vector3(x0, y_top, z1), Vector3(x1, y_top, z1),
-		Vector3(x1, y_bot, z1), Vector3(x0, y_bot, z1),
-		Vector3(0.0, 0.0, 1.0), side_tint, uv2_side,
-		Vector4(x0, y_top, float(ZONE_NATURAL), 2.0),
-		Vector4(x1, y_top, float(ZONE_NATURAL), 2.0),
-		Vector4(x1, y_bot, float(ZONE_NATURAL), 2.0),
-		Vector4(x0, y_bot, float(ZONE_NATURAL), 2.0)
-	)
+	# South face (+Z), cleanly split around sloped road portal notches
+	for sp: Vector2 in south_spans:
+		_v2_push_quad(
+			b,
+			Vector3(sp.x, y_top, z1), Vector3(sp.y, y_top, z1),
+			Vector3(sp.y, y_bot, z1), Vector3(sp.x, y_bot, z1),
+			Vector3(0.0, 0.0, 1.0), side_tint, uv2_side,
+			Vector4(sp.x, y_top, float(ZONE_NATURAL), 2.0),
+			Vector4(sp.y, y_top, float(ZONE_NATURAL), 2.0),
+			Vector4(sp.y, y_bot, float(ZONE_NATURAL), 2.0),
+			Vector4(sp.x, y_bot, float(ZONE_NATURAL), 2.0)
+		)
 	# North face (-Z)
 	_v2_push_quad(
 		b,
@@ -1042,11 +1114,12 @@ func _create_terrace_slab_mesh(
 		var pier_step_m: float = float(masonry_profile.get("pier_spacing_m", 18.0)) if use_profile else 18.0
 		var coping_top_h: float = 1.45 if use_profile else 1.85
 
-		# South face cornice band, optional mid-wall tie-course, & rhythmic buttresses
-		_push_retaining_box(b, Vector3(x0, y_top - 1.4, z1), Vector3(x1, y_top - 1.4, z1), Vector3(0.0, 0.0, 1.0), 0.0, coping_top_h, 1.6, coping_pri, coping_sec, coping_col)
-		if use_profile and drop_m >= 10.0:
-			var sc_y: float = y_top - minf(6.8, drop_m * 0.45)
-			_push_retaining_box(b, Vector3(x0, sc_y, z1), Vector3(x1, sc_y, z1), Vector3(0.0, 0.0, 1.0), 0.0, 1.05, 1.2, string_pri, string_sec, string_col)
+		# South face cornice band, optional mid-wall tie-course, & rhythmic buttresses (respecting road portal gaps)
+		for sp: Vector2 in south_spans:
+			_push_retaining_box(b, Vector3(sp.x, y_top - 1.4, z1), Vector3(sp.y, y_top - 1.4, z1), Vector3(0.0, 0.0, 1.0), 0.0, coping_top_h, 1.6, coping_pri, coping_sec, coping_col)
+			if use_profile and drop_m >= 10.0:
+				var sc_y: float = y_top - minf(6.8, drop_m * 0.45)
+				_push_retaining_box(b, Vector3(sp.x, sc_y, z1), Vector3(sp.y, sc_y, z1), Vector3(0.0, 0.0, 1.0), 0.0, 1.05, 1.2, string_pri, string_sec, string_col)
 		var s_span: float = x1 - x0
 		var s_piers: int = clampi(int(floor(s_span / pier_step_m)), 1, 22)
 		for spi: int in range(s_piers + 1):
@@ -1159,16 +1232,16 @@ func _build_greyharbor_hillside_backdrop() -> MeshInstance3D:
 
 
 # ============================================================================
-# 4. V5-02 Multi-Band Roads (Carriageway, Gutter, Curb, Sidewalk, Frontage)
+# 4. V5-02 Multi-Band Profiled Roads + Wave 6 True 3D Street Micro-Relief
 # ============================================================================
 
-func _build_roads(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+func _build_roads(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictionary = {}) -> Dictionary:
 	var road_meshes: int = 0
 	var road_segments: int = 0
 	var city_id: String = str(masterplan.get("cityId", ""))
 	var road_profile: Dictionary = _get_capital_masonry_profile(city_id, -1)
-	var use_road_profile: bool = bool(road_profile.get("use_biome_profile", false))
 	var mat := _get_v2_surface_material("roads", -1)
+	var relief_total: Dictionary = StreetReliefBuilder.empty_metrics()
 
 	for r_raw: Variant in (masterplan.get("roads", []) as Array):
 		if not (r_raw is Dictionary):
@@ -1187,60 +1260,6 @@ func _build_roads(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 				pts.append(Vector3(float(pa[0]), float(pa[1]), float(pa[2])))
 		if pts.size() < 2:
 			continue
-
-		var cs: Dictionary = r.get("crossSection", {}) as Dictionary
-		var cw: float = maxf(float(cs.get("carriagewayWidthM", 6.4)), 2.0)
-		var cw_layer: int = int(cs.get("carriagewayLayer", 7))
-		var gw: float = maxf(float(cs.get("gutterWidthM", 0.4)), 0.0)
-		var gw_layer: int = int(cs.get("gutterLayer", 10))
-		var kw: float = maxf(float(cs.get("curbWidthM", 0.3)), 0.0)
-		var kw_layer: int = int(cs.get("curbLayer", 12))
-		var sw: float = maxf(float(cs.get("sidewalkWidthM", 1.4)), 0.0)
-		var sw_layer: int = int(cs.get("sidewalkLayer", 13))
-		var fw: float = maxf(float(cs.get("frontageApronWidthM", 0.0)), 0.0)
-		var fw_layer: int = int(cs.get("frontageApronLayer", 14))
-
-		var cw_zone: int = ZONE_CARRIAGEWAY
-		if kind == "grand_stair_spine":
-			cw_zone = ZONE_STAIRS
-		elif kind == "bridge_span":
-			cw_zone = ZONE_BRIDGE
-		elif kind == "quay_promenade":
-			cw_zone = ZONE_QUAY
-
-		# Cross-section profile stations from left (-d) to right (+d).
-		# Sidewalk & frontage sit flush at y = +0.002m so authored sidewalk props & building
-		# doorways at `posM.y` sit 100% flush with zero sinking, while gutter (-0.08m) and
-		# crowned carriageway (-0.04m..0.00m) give authentic raised-curb relief!
-		var hw: float = cw * 0.5
-		var g_out: float = hw + gw
-		var k_out: float = g_out + kw
-		var s_out: float = k_out + sw
-		var f_out: float = s_out + fw
-
-		var bands: Array[Dictionary] = []
-		if fw > 0.01:
-			bands.append({"d0": -f_out, "d1": -s_out, "y0": 0.004, "y1": 0.004, "pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": Color(0.97, 0.96, 0.94, 0.14)})
-		if sw > 0.01:
-			bands.append({"d0": -s_out, "d1": -k_out, "y0": 0.004, "y1": 0.004, "pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": Color(0.96, 0.95, 0.92, 0.14)})
-		if kw > 0.01:
-			# Curb top + inner bevel riser dropping down into gutter
-			bands.append({"d0": -k_out, "d1": -g_out - 0.05, "y0": 0.010, "y1": 0.010, "pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": Color(0.98, 0.97, 0.94, 0.10)})
-			bands.append({"d0": -g_out - 0.05, "d1": -g_out, "y0": 0.010, "y1": -0.075, "pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": Color(0.86, 0.85, 0.82, 0.20)})
-		if gw > 0.01:
-			bands.append({"d0": -g_out, "d1": -hw, "y0": -0.075, "y1": -0.048, "pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": Color(0.85, 0.84, 0.82, 0.22)})
-		# Crowned carriageway (left half + right half)
-		bands.append({"d0": -hw, "d1": 0.0, "y0": -0.048, "y1": -0.018, "pri": cw_layer, "sec": gw_layer, "zone": cw_zone, "tint": Color(0.94, 0.93, 0.91, 0.10)})
-		bands.append({"d0": 0.0, "d1": hw, "y0": -0.018, "y1": -0.048, "pri": cw_layer, "sec": gw_layer, "zone": cw_zone, "tint": Color(0.94, 0.93, 0.91, 0.10)})
-		if gw > 0.01:
-			bands.append({"d0": hw, "d1": g_out, "y0": -0.048, "y1": -0.075, "pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": Color(0.85, 0.84, 0.82, 0.22)})
-		if kw > 0.01:
-			bands.append({"d0": g_out, "d1": g_out + 0.05, "y0": -0.075, "y1": 0.010, "pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": Color(0.86, 0.85, 0.82, 0.20)})
-			bands.append({"d0": g_out + 0.05, "d1": k_out, "y0": 0.010, "y1": 0.010, "pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": Color(0.98, 0.97, 0.94, 0.10)})
-		if sw > 0.01:
-			bands.append({"d0": k_out, "d1": s_out, "y0": 0.004, "y1": 0.004, "pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": Color(0.96, 0.95, 0.92, 0.14)})
-		if fw > 0.01:
-			bands.append({"d0": s_out, "d1": f_out, "y0": 0.004, "y1": 0.004, "pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": Color(0.97, 0.96, 0.94, 0.14)})
 
 		# Compute smooth mitered horizontal right vectors at each centerline vertex
 		var rights: Array[Vector3] = []
@@ -1265,165 +1284,55 @@ func _build_roads(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 			var right_v := Vector3(-tangent.z, 0.0, tangent.x).normalized()
 			rights.append(right_v)
 
-		var b := V2MeshBuilder.new()
-		var grade_id: float = 0.0 if bool(r.get("isCeremonialAxis", false)) else 1.0
-		var half_total: float = f_out
+		var built: Dictionary = StreetReliefBuilder.build_road_and_relief_buffers(
+			r, pts, rights, s_cum, road_profile, clearance_idx
+		)
+		var road_buf: StreetReliefBuilder.V2ReliefBuffer = built["road_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built["relief_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var r_metrics: Dictionary = built["metrics"] as Dictionary
+		StreetReliefBuilder.merge_metrics(relief_total, r_metrics)
+		road_segments += int(built.get("road_segments", 0))
 
-		for seg_i: int in range(pts.size() - 1):
-			var p_start: Vector3 = pts[seg_i]
-			var p_end: Vector3 = pts[seg_i + 1]
-			var r_start: Vector3 = rights[seg_i]
-			var r_end: Vector3 = rights[seg_i + 1]
-			var s0: float = s_cum[seg_i]
-			var s1: float = s_cum[seg_i + 1]
-			var seg_len: float = maxf(p_start.distance_to(p_end), 0.1)
-			var sub_steps: int = clampi(int(ceil(seg_len / 12.0)), 1, 24)
-			var is_sloped: bool = absf(p_end.y - p_start.y) > 0.25 or kind in ["bridge_span", "grand_stair_spine", "rampart_approach"]
-			var seg_level: bool = absf(p_end.y - p_start.y) <= 0.25
-
-			for st: int in range(sub_steps):
-				var ta: float = float(st) / float(sub_steps)
-				var tb: float = float(st + 1) / float(sub_steps)
-				var pa: Vector3 = p_start.lerp(p_end, ta)
-				var pb: Vector3 = p_start.lerp(p_end, tb)
-				var ra: Vector3 = r_start.lerp(r_end, ta).normalized()
-				var rb: Vector3 = r_start.lerp(r_end, tb).normalized()
-				var sa: float = lerpf(s0, s1, ta)
-				var sb: float = lerpf(s0, s1, tb)
-
-				for band: Dictionary in bands:
-					var d0: float = float(band["d0"])
-					var d1: float = float(band["d1"])
-					var dy0: float = float(band["y0"])
-					var dy1: float = float(band["y1"])
-					var v00: Vector3 = pa + ra * d0 + Vector3(0.0, dy0, 0.0)
-					var v10: Vector3 = pa + ra * d1 + Vector3(0.0, dy1, 0.0)
-					var v11: Vector3 = pb + rb * d1 + Vector3(0.0, dy1, 0.0)
-					var v01: Vector3 = pb + rb * d0 + Vector3(0.0, dy0, 0.0)
-					var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
-					if nrm.y < 0.0:
-						nrm = -nrm
-					var b_pri: int = int(band["pri"])
-					var b_sec: int = int(band["sec"])
-					var b_zone: int = int(band["zone"])
-					# Level ceremonial landing segments of stair spines use ashlar/flagstone instead of treads
-					if seg_level and b_pri == 18:
-						b_pri = 6
-						b_zone = ZONE_CARRIAGEWAY
-					var zf: float = float(b_zone)
-					_v2_push_quad(
-						b, v00, v01, v11, v10, nrm,
-						band["tint"] as Color,
-						Vector2(float(b_pri), float(b_sec)),
-						Vector4(sa, d0, zf, grade_id),
-						Vector4(sb, d0, zf, grade_id),
-						Vector4(sb, d1, zf, grade_id),
-						Vector4(sa, d1, zf, grade_id)
-					)
-
-				# Add sculpted stone parapet cheek-walls along sloped grand stairs & bridge/keep approaches
-				if not seg_level and kind in ["grand_stair_spine", "bridge_span", "keep_causeway"]:
-					var para_h: float = 0.95
-					var para_w: float = 0.48
-					var para_cap_col: Color = road_profile.get("parapet_cap_tint", Color(0.95, 0.93, 0.88, 0.12)) as Color if use_road_profile else Color(0.95, 0.93, 0.88, 0.12)
-					var para_wall_col: Color = road_profile.get("parapet_wall_tint", Color(0.95, 0.93, 0.88, 0.12)) as Color if use_road_profile else Color(0.95, 0.93, 0.88, 0.12)
-					var para_cap_uv2 := Vector2(float(road_profile.get("parapet_cap_pri", 6)), float(road_profile.get("parapet_cap_sec", 12))) if use_road_profile else Vector2(6.0, 12.0)
-					var para_wall_uv2 := Vector2(float(road_profile.get("parapet_wall_pri", 12)), float(road_profile.get("parapet_wall_sec", 6))) if use_road_profile else Vector2(12.0, 6.0)
-					for side_s: float in [-1.0, 1.0]:
-						var c_in: float = side_s * (half_total - para_w)
-						var c_out: float = side_s * half_total
-						var a_in: Vector3 = pa + ra * c_in
-						var b_in: Vector3 = pb + rb * c_in
-						var a_out: Vector3 = pa + ra * c_out
-						var b_out: Vector3 = pb + rb * c_out
-						var top_off := Vector3(0.0, para_h, 0.0)
-						# Parapet top cap
-						_v2_push_quad(b, a_in + top_off, b_in + top_off, b_out + top_off, a_out + top_off,
-							Vector3.UP, para_cap_col, para_cap_uv2,
-							Vector4(sa, c_in, float(ZONE_CURB), 0.0), Vector4(sb, c_in, float(ZONE_CURB), 0.0),
-							Vector4(sb, c_out, float(ZONE_CURB), 0.0), Vector4(sa, c_out, float(ZONE_CURB), 0.0))
-						# Parapet inner face
-						_v2_push_quad(b, a_in + top_off, b_in + top_off, b_in, a_in,
-							-ra * side_s, para_wall_col, para_wall_uv2,
-							Vector4(sa, a_in.y + para_h, float(ZONE_NATURAL), 0.0), Vector4(sb, b_in.y + para_h, float(ZONE_NATURAL), 0.0),
-							Vector4(sb, b_in.y, float(ZONE_NATURAL), 0.0), Vector4(sa, a_in.y, float(ZONE_NATURAL), 0.0))
-						# Parapet outer face
-						_v2_push_quad(b, b_out + top_off, a_out + top_off, a_out, b_out,
-							ra * side_s, para_wall_col, para_wall_uv2,
-							Vector4(sb, b_out.y + para_h, float(ZONE_NATURAL), 0.0), Vector4(sa, a_out.y + para_h, float(ZONE_NATURAL), 0.0),
-							Vector4(sa, a_out.y, float(ZONE_NATURAL), 0.0), Vector4(sb, b_out.y, float(ZONE_NATURAL), 0.0))
-
-				# Add solid stone viaduct / embankment side walls under sloped ramps & harbor causeways
-				if (not seg_level and is_sloped) or kind in ["harbor_approach", "keep_causeway"]:
-					var skirt_drop: float = 18.0 if (not seg_level) else 4.0
-					var wall_tint: Color = road_profile.get("viaduct_tint", Color(0.88, 0.86, 0.82, 0.16)) as Color if use_road_profile else Color(0.88, 0.86, 0.82, 0.16)
-					var uv2_wall := Vector2(float(road_profile.get("viaduct_pri", 12)), float(road_profile.get("viaduct_sec", 16))) if use_road_profile else Vector2(12.0, 16.0)
-					var v_pier_pri: int = int(road_profile.get("pilaster_pri", 12)) if use_road_profile else 12
-					var v_pier_sec: int = int(road_profile.get("pilaster_sec", 16)) if use_road_profile else 16
-					var v_pier_col: Color = road_profile.get("pilaster_tint", Color(0.92, 0.90, 0.85, 0.14)) as Color if use_road_profile else Color(0.92, 0.90, 0.85, 0.14)
-					# Left viaduct side (-half_total)
-					var lt0: Vector3 = pa - ra * half_total + Vector3(0.0, 0.004, 0.0)
-					var lt1: Vector3 = pb - rb * half_total + Vector3(0.0, 0.004, 0.0)
-					var lb0: Vector3 = lt0 - Vector3(0.0, skirt_drop, 0.0)
-					var lb1: Vector3 = lt1 - Vector3(0.0, skirt_drop, 0.0)
-					_v2_push_quad(
-						b, lt0, lt1, lb1, lb0, -ra, wall_tint, uv2_wall,
-						Vector4(sa, lt0.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sb, lt1.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sb, lb1.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sa, lb0.y, float(ZONE_NATURAL), 1.0)
-					)
-					# Right viaduct side (+half_total)
-					var rt0: Vector3 = pa + ra * half_total + Vector3(0.0, 0.004, 0.0)
-					var rt1: Vector3 = pb + rb * half_total + Vector3(0.0, 0.004, 0.0)
-					var rb0: Vector3 = rt0 - Vector3(0.0, skirt_drop, 0.0)
-					var rb1: Vector3 = rt1 - Vector3(0.0, skirt_drop, 0.0)
-					_v2_push_quad(
-						b, rt1, rt0, rb0, rb1, ra, wall_tint, uv2_wall,
-						Vector4(sb, rt1.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sa, rt0.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sa, rb0.y, float(ZONE_NATURAL), 1.0),
-						Vector4(sb, rb1.y, float(ZONE_NATURAL), 1.0)
-					)
-					# Periodic stone viaduct buttress piers along exposed viaduct flanks
-					if st % 2 == 0:
-						var p_mid: Vector3 = pa.lerp(pb, 0.5)
-						var r_mid: Vector3 = ra.lerp(rb, 0.5).normalized()
-						var pier_w: Vector3 = (pb - pa).normalized() * 0.85
-						for side_p: float in [-1.0, 1.0]:
-							var pc: Vector3 = p_mid + r_mid * (side_p * (half_total + 0.35))
-							_push_retaining_box(
-								b, pc - pier_w, pc + pier_w, r_mid * side_p,
-								-skirt_drop, 0.95 if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else 0.15,
-								1.1, v_pier_pri, v_pier_sec, v_pier_col
-							)
-			road_segments += 1
-
-		var mesh := _v2_commit_mesh(b, mat)
+		var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
 		var mid_pt: Vector3 = pts[pts.size() / 2]
+		var chunk_c := Vector2i(int(floor(mid_pt.x / 32.0)), int(floor(mid_pt.z / 32.0)))
 		var mi := _make_v2_mesh_instance(
 			"Road_%s" % rid, mesh, "masterplan_road",
-			Vector2i(int(floor(mid_pt.x / 32.0)), int(floor(mid_pt.z / 32.0))),
-			"carriageway", "road:%s" % rid
+			chunk_c, "carriageway", "road:%s" % rid
 		)
 		mi.set_meta("road_id", rid)
 		mi.set_meta("road_kind", kind)
+		mi.set_meta("street_relief_metrics", r_metrics)
+
+		if not relief_buf.idx.is_empty():
+			var relief_mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
+			var rmi := _make_v2_mesh_instance(
+				"RoadRelief_%s" % rid, relief_mesh, "masterplan_road_relief",
+				chunk_c, "curb", "road_relief:%s" % rid
+			)
+			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			rmi.set_meta("road_id", rid)
+			rmi.set_meta("street_relief_metrics", r_metrics)
+			mi.add_child(rmi)
+
 		parent.add_child(mi)
 		road_meshes += 1
 
 	return {
 		"road_meshes": road_meshes,
 		"road_segments": road_segments,
+		"street_relief": relief_total,
 	}
 
 
 # ============================================================================
-# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings
+# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings + True 3D Plaza Relief
 # ============================================================================
 
-func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+func _build_plazas(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictionary = {}) -> Dictionary:
 	var plaza_meshes: int = 0
 	var plaza_rings: int = 0
+	var plaza_relief_total: Dictionary = StreetReliefBuilder.empty_metrics()
 
 	for pl_raw: Variant in (masterplan.get("plazas", []) as Array):
 		if not (pl_raw is Dictionary):
@@ -1432,6 +1341,7 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 		var pl_id: String = str(pl.get("id", "plaza"))
 		var c_arr: Array = pl.get("centerXYZ", [0.0, 0.0, 0.0]) as Array
 		var center := Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
+		var r_outer_plaza: float = float(pl.get("outerRadiusM", 14.5))
 		var accent_layer: int = int(pl.get("facadeAccentLayer", 10))
 		var rings: Array = pl.get("pavingRings", []) as Array
 		if rings.is_empty():
@@ -1453,6 +1363,11 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 			var pri_k: int = int(ring.get("surfaceLayer", 15))
 			var sec_k: int = int(ring.get("secondarySurfaceLayer", 6))
 			var rid_name: String = str(ring.get("id", "ring_%d" % ring_idx))
+			# Leave clean unobstructed opening for the recessed ring drainage gutter [4.38..4.82m]
+			if r_in < StreetReliefBuilder.PLAZA_GUTTER_IN_R_M and r_out > StreetReliefBuilder.PLAZA_GUTTER_IN_R_M and r_out <= StreetReliefBuilder.PLAZA_GUTTER_OUT_R_M + 0.35:
+				r_out = StreetReliefBuilder.PLAZA_GUTTER_IN_R_M
+			elif r_in >= StreetReliefBuilder.PLAZA_GUTTER_IN_R_M - 0.15 and r_in < StreetReliefBuilder.PLAZA_GUTTER_OUT_R_M and r_out > StreetReliefBuilder.PLAZA_GUTTER_OUT_R_M + 0.4:
+				r_in = StreetReliefBuilder.PLAZA_GUTTER_OUT_R_M
 			# Slight progressive lift from outer apron (+0.008m) to central medallion (+0.016m)
 			var y_top: float = center.y + 0.008 + float(maxi(0, 3 - ring_idx)) * 0.0025
 
@@ -1473,7 +1388,6 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 			var segs: int = PLAZA_RING_SEGMENTS
 
 			if r_in <= 0.001:
-				# Subdivided filled disc using concentric inner sub-ring for clean planar UVs
 				var mid_r: float = r_out * 0.5
 				for i: int in range(segs):
 					var th0: float = float(i) * TAU / float(segs)
@@ -1499,7 +1413,6 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 						Vector4(q0.x - center.x, q0.z - center.z, zone_planar, 0.0)
 					)
 			else:
-				# Crisp dressed-stone border trim band (0.28m wide) at inner edge of each ring
 				var border_w: float = minf(0.28, (r_out - r_in) * 0.16)
 				var r_body_in: float = r_in + border_w
 				var border_tint := Color(0.80, 0.78, 0.75, 0.10)
@@ -1510,7 +1423,6 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 					var st0: float = sin(th0)
 					var ct1: float = cos(th1)
 					var st1: float = sin(th1)
-					# Inner stone border trim (layer 12 = curb_dressed_stone)
 					var bi0 := Vector3(center.x + ct0 * r_in, y_top + 0.002, center.z + st0 * r_in)
 					var bi1 := Vector3(center.x + ct1 * r_in, y_top + 0.002, center.z + st1 * r_in)
 					var bo0 := Vector3(center.x + ct0 * r_body_in, y_top + 0.002, center.z + st0 * r_body_in)
@@ -1523,7 +1435,6 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 						Vector4(bo1.x - center.x, bo1.z - center.z, zone_planar, 0.0),
 						Vector4(bo0.x - center.x, bo0.z - center.z, zone_planar, 0.0)
 					)
-					# Main ring paving body with planar world-XZ UVs
 					var p0 := Vector3(center.x + ct0 * r_body_in, y_top, center.z + st0 * r_body_in)
 					var p1 := Vector3(center.x + ct1 * r_body_in, y_top, center.z + st1 * r_body_in)
 					var q0 := Vector3(center.x + ct0 * r_out, y_top, center.z + st0 * r_out)
@@ -1549,9 +1460,80 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
 			plaza_meshes += 1
 			ring_idx += 1
 
+		# Mount true 3D stepped plaza rim curb, recessed drainage gutter + grates,
+		# proud radial stone ribs, 2-step central dais curb, and perimeter curb bollards!
+		var mon_clear_r: float = 1.05
+		var plaza_obstacles: Array[Dictionary] = []
+		var c_xz := Vector2(center.x, center.z)
+		for pr: Dictionary in (clearance_idx.get("props", []) as Array):
+			var pp: Vector3 = pr["pos"] as Vector3
+			if absf(pp.y - center.y) > 2.5:
+				continue
+			var p2 := Vector2(pp.x, pp.z)
+			var dist_c: float = p2.distance_to(c_xz)
+			if dist_c <= 1.8:
+				var fp2: Vector2 = pr["fp"] as Vector2
+				mon_clear_r = maxf(mon_clear_r, 0.52 * maxf(fp2.x, fp2.y) + 0.12)
+			elif dist_c <= r_outer_plaza + 3.5:
+				plaza_obstacles.append({"xz": p2, "r": maxf(float(pr["r"]), 0.75)})
+		for b_it: Dictionary in (clearance_idx.get("buildings", []) as Array):
+			var bp: Vector3 = b_it["pos"] as Vector3
+			if absf(bp.y - center.y) > 4.0:
+				continue
+			var b2 := Vector2(bp.x, bp.z)
+			var br: float = float(b_it["r_est"])
+			if b2.distance_to(c_xz) <= r_outer_plaza + br + 3.0:
+				plaza_obstacles.append({"xz": b2, "r": br + 1.4})
+		for cam_it: Dictionary in (clearance_idx.get("cameras", []) as Array):
+			var eye: Vector3 = cam_it["eye"] as Vector3
+			if absf(float(cam_it["pave_y"]) - center.y) > 3.5:
+				continue
+			var e2 := Vector2(eye.x, eye.z)
+			if e2.distance_to(c_xz) <= r_outer_plaza + 8.0:
+				plaza_obstacles.append({"xz": e2, "r": 2.6})
+
+		var entry_angles: Array[float] = []
+		for seg: Dictionary in (clearance_idx.get("road_segs", []) as Array):
+			var sa: Vector3 = seg["a"] as Vector3
+			var sb: Vector3 = seg["b"] as Vector3
+			if absf(sa.y - center.y) > 2.5 and absf(sb.y - center.y) > 2.5:
+				continue
+			for ep: Vector3 in [sa, sb]:
+				var rel := Vector2(ep.x - center.x, ep.z - center.z)
+				var d_ep: float = rel.length()
+				if d_ep >= r_outer_plaza * 0.55 and d_ep <= r_outer_plaza + 12.0:
+					entry_angles.append(atan2(rel.y, rel.x))
+		for cam_it: Dictionary in (clearance_idx.get("cameras", []) as Array):
+			var eye: Vector3 = cam_it["eye"] as Vector3
+			if absf(float(cam_it["pave_y"]) - center.y) <= 2.5:
+				var rel := Vector2(eye.x - center.x, eye.z - center.z)
+				if rel.length() >= 4.0 and rel.length() <= r_outer_plaza + 14.0:
+					entry_angles.append(atan2(rel.y, rel.x))
+
+		var pl_relief: Dictionary = StreetReliefBuilder.build_plaza_relief_buffer(
+			center, r_outer_plaza, mon_clear_r, entry_angles, plaza_obstacles, "carved_below", {}
+		)
+		var pr_buf: StreetReliefBuilder.V2ReliefBuffer = pl_relief["buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var pr_metrics: Dictionary = pl_relief["metrics"] as Dictionary
+		StreetReliefBuilder.merge_metrics(plaza_relief_total, pr_metrics)
+		if not pr_buf.idx.is_empty():
+			var pr_mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(pr_buf, mat)
+			var pr_mi := _make_v2_mesh_instance(
+				"PlazaRelief_%s" % pl_id,
+				pr_mesh, "masterplan_plaza_relief",
+				Vector2i(int(floor(center.x / 32.0)), int(floor(center.z / 32.0))),
+				"curb", "plaza_relief:%s" % pl_id
+			)
+			pr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			pr_mi.set_meta("plaza_id", pl_id)
+			pr_mi.set_meta("plaza_relief_metrics", pr_metrics)
+			pl_node.add_child(pr_mi)
+			plaza_meshes += 1
+
 	return {
 		"plaza_meshes": plaza_meshes,
 		"plaza_rings": plaza_rings,
+		"plaza_relief": plaza_relief_total,
 	}
 
 
@@ -1999,6 +1981,22 @@ static func _v2_push_quad(
 	b.idx.append(i0)
 	b.idx.append(i2)
 	b.idx.append(i3)
+
+
+static func _append_relief_buffer(dst: V2MeshBuilder, src: StreetReliefBuilder.V2ReliefBuffer) -> void:
+	if src == null or src.pos.is_empty():
+		return
+	var base_v: int = dst.pos.size()
+	dst.pos.append_array(src.pos)
+	dst.nrm.append_array(src.nrm)
+	dst.col.append_array(src.col)
+	dst.uv.append_array(src.uv)
+	dst.uv2.append_array(src.uv2)
+	dst.c0.append_array(src.c0)
+	dst.c1.append_array(src.c1)
+	dst.c2.append_array(src.c2)
+	for iv: int in src.idx:
+		dst.idx.append(base_v + iv)
 
 
 static func _v2_commit_mesh(b: V2MeshBuilder, mat: Material) -> ArrayMesh:
