@@ -113,22 +113,42 @@ func _capture(id: String, out: String) -> bool:
 	var options := {
 		"camera_spec_override": spec, "viewport_size": Vector2(1920, 1080), "skip_hud": true,
 		"after_camera_settle": _read_stage.bind(spec),
+		"require_horizon_rings": true,
+		"expected_horizon_rings": 3,
+		"require_exported_horizon_meshes": id in ["macro_near", "macro_far"],
 	}
 	var result: Dictionary = Exporter.export_camera_snapshot(_world, id, TIER, SEED, out, options)
 	# A cold cross-atlas move can exhaust a single streaming window. Keep
 	# the original pose and require a fresh, fully settled export in that case.
-	if result.get("ok", false) and not result.capture_provenance.stream_settle.settled:
-		print("R6_CAPTURE_RETRY ", id, " first_pass=", result.capture_provenance.stream_settle)
+	var first_proof: Dictionary = result.get("capture_provenance", {}) as Dictionary
+	var first_settle: Dictionary = first_proof.get("stream_settle", {}) as Dictionary
+	if not first_settle.is_empty() and not bool(first_settle.get("settled", true)):
+		print("R6_CAPTURE_RETRY ", id, " first_pass=", first_settle)
 		result.clear()
 		result = Exporter.export_camera_snapshot(_world, id, TIER, SEED, out, options)
 	if not result.get("ok", false):
-		printerr("R6_CAPTURE_FAILED ", id, " ", result)
+		printerr("R6_CAPTURE_REJECTED ", id, " error=", result.get("error", ""), " validation=", result.get("capture_validation", {}))
+		printerr("R6_CAPTURE_FAILED ", id, " ", result.get("error", "capture_failed"))
+		return false
+	var validation: Dictionary = result.get("capture_validation", {}) as Dictionary
+	if not bool(validation.get("ok", false)):
+		printerr("R6_CAPTURE_REJECTED ", id, " validation=", validation)
 		return false
 	var proof: Dictionary = result.capture_provenance
-	if not proof.stream_settle.settled or proof.focus_drift_m != 0:
+	if not bool(proof.get("ok", false)) or not proof.stream_settle.settled or proof.focus_drift_m != 0:
 		printerr("R6_CAPTURE_UNSETTLED ", id, " ", proof.stream_settle, " drift=", proof.focus_drift_m)
 		return false
-	print("R6_CAPTURE_OK ", id, " geometry=", result.geometry_digest)
+	if int(proof.stream_settle.get("horizon_rings", 0)) < 3 or int(proof.stream_settle.get("horizon_tris", 0)) <= 0:
+		printerr("R6_CAPTURE_REJECTED ", id, " empty_horizon rings=", proof.stream_settle.get("horizon_rings", 0), " tris=", proof.stream_settle.get("horizon_tris", 0))
+		return false
+	var v2_stats: Dictionary = proof.get("v2_surface_channel_stats", {}) as Dictionary
+	if int(v2_stats.get("v2_surface_count", 0)) > 0 and float(v2_stats.get("completeness_rate", 0.0)) < 1.0:
+		printerr("R6_CAPTURE_REJECTED ", id, " incomplete_v2_channels=", v2_stats)
+		return false
+	if id in ["road_5cm", "post_road"] and int(v2_stats.get("complete_v2_surface_count", 0)) <= 0:
+		printerr("R6_CAPTURE_REJECTED ", id, " missing_v2_road_channels=", v2_stats)
+		return false
+	print("R6_CAPTURE_OK ", id, " geometry=", result.geometry_digest, " horizon_rings=", proof.stream_settle.get("horizon_rings", 0), " v2_surfaces=", v2_stats.get("complete_v2_surface_count", 0), "/", v2_stats.get("v2_surface_count", 0))
 	return true
 
 

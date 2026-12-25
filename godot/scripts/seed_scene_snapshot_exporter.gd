@@ -27,12 +27,33 @@ const FIDELITY_SCHEMA_VERSION: String = "seed_v07_snapshot_fidelity_v1"
 const WORLD_DUMP_SCHEMA_VERSION: String = "seed_v07_camera_world_dump_v1"
 const CAPTURE_PROVENANCE_SCHEMA_VERSION: String = "seed_v07_capture_provenance_v1"
 const MATERIAL_MANIFEST_SCHEMA_VERSION: String = "seed_v07_material_manifest_v1"
+const SURFACE_CHANNELS_SCHEMA_VERSION: String = "seed_v5_surface_channels_v2"
 const SCHEMA_MAJOR_VERSION: int = 7
 
 const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
 const DEFAULT_M1_MANIFEST_PATH: String = "res://assets/m1_samples/manifest.json"
 const DEFAULT_CAMERA_PROBES_PATH: String = "res://data/relief_camera_probes.json"
+const SURFACE_KIT_MANIFEST_PATH: String = "res://assets/surface_kits/surface_kit_array_manifest.json"
+const SURFACE_BINDING_V2_PATH: String = "res://../data/asset_standards/surface_binding.v2.json"
+const DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M: float = 0.5
 const RELIEF_TILE_QUEUE_SCRIPT = preload("res://scripts/seed_relief_tile_queue.gd")
+const SURFACE_ZONE_NAMES: Array[String] = [
+	"natural",
+	"carriageway",
+	"gutter",
+	"curb",
+	"sidewalk",
+	"greenbelt",
+	"tree_pit",
+	"frontage",
+	"plaza",
+	"quay",
+	"trail",
+	"shoulder",
+	"crossing",
+	"stairs",
+	"bridge",
+]
 
 const DEFAULT_WORLD_SEED: int = 20261221
 const DEFAULT_QUALITY_TIER: String = "Ultra"
@@ -760,10 +781,22 @@ var _max_mm_per_batch: int = 0
 var _city_dresser_mm_cache: Dictionary = {}
 var _micro_scatter_mm_cache: Dictionary = {}
 var _bin_bytes: PackedByteArray = PackedByteArray()
+var _surface_array_manifest_cache: Dictionary = {}
+var _surface_array_runtime_info: Dictionary = {}
+var _surface_channel_errors: Array[Dictionary] = []
+var _v2_surface_mesh_count: int = 0
+var _v2_surface_count: int = 0
+var _v2_complete_surface_count: int = 0
+var _v2_missing_custom2_count: int = 0
+var _v2_missing_uv2_count: int = 0
+var _v2_missing_col4_count: int = 0
+var _v2_truncated_array_count: int = 0
+var _current_export_root: Node = null
 
 
 func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 	_reset_state()
+	_current_export_root = root_node
 	_slice_bounds = _normalize_slice_bounds(opts.get("slice_bounds", DEFAULT_VERTICAL_SLICE))
 	_max_mm_per_batch = maxi(0, int(opts.get("max_multimesh_instances_per_batch", 0)))
 	_load_asset_index(str(opts.get("catalog_manifest_path", DEFAULT_CATALOG_MANIFEST_PATH)))
@@ -776,6 +809,8 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 			"ok": false,
 			"error": "invalid_root_node",
 		}
+
+	_surface_array_runtime_info = _resolve_surface_array_runtime_state(root_node, opts)
 
 	var runtime_meta: Dictionary = _extract_runtime_metadata(root_node, opts)
 	var player_node: Node = _find_player_node(root_node)
@@ -855,10 +890,13 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 		str(eng_ver.get("status", "stable")),
 	]
 
+	var light_state: Dictionary = _extract_light_state(root_node)
+	var scene_environment: Dictionary = _build_scene_environment_state(effective_lighting, light_state)
 	var snapshot: Dictionary = {
 		"schema": SNAPSHOT_SCHEMA,
 		"schema_version": SCHEMA_MAJOR_VERSION,
 		"fidelity_schema": FIDELITY_SCHEMA_VERSION,
+		"surface_channels_schema": SURFACE_CHANNELS_SCHEMA_VERSION,
 		"ok": true,
 		"renderer_target": "webgl2_pbr_proxy",
 		"provenance": {
@@ -880,9 +918,11 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 		"camera": camera_data,
 		"lighting_and_atmosphere": lighting_data,
 		"effective_lighting": effective_lighting,
+		"scene_environment": scene_environment,
 		"surface_revision": surface_revision,
 		"refinement_readiness": refinement_readiness,
 		"material_manifest": _export_material_manifest(),
+		"surface_material_channels": _build_surface_material_channels_summary(),
 		"visibility_summary": visibility_summary,
 		"geometry_instances": _geometry_instances.duplicate(true),
 		"geometry_digest": "",
@@ -891,7 +931,7 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 		"dynamic_surfaces": _dynamic_surfaces.duplicate(true),
 		"fallback_instances": _fallback_instances.duplicate(true),
 		"first_person_viewmodel": viewmodel_data,
-		"light_state": _extract_light_state(root_node),
+		"light_state": light_state,
 		"hud_snapshot": hud_data,
 		"primitive_mesh_audit": primitive_audit,
 		"coverage_metrics": coverage_metrics,
@@ -969,6 +1009,17 @@ func _reset_state() -> void:
 	_city_dresser_mm_cache.clear()
 	_micro_scatter_mm_cache.clear()
 	_bin_bytes = PackedByteArray()
+	_surface_array_manifest_cache.clear()
+	_surface_array_runtime_info.clear()
+	_surface_channel_errors.clear()
+	_v2_surface_mesh_count = 0
+	_v2_surface_count = 0
+	_v2_complete_surface_count = 0
+	_v2_missing_custom2_count = 0
+	_v2_missing_uv2_count = 0
+	_v2_missing_col4_count = 0
+	_v2_truncated_array_count = 0
+	_current_export_root = null
 
 
 func _normalize_slice_bounds(raw: Variant) -> Dictionary:
@@ -1793,6 +1844,22 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		_:
 			rain_intensity = clampf(wet_gloss_01 * 0.35, 0.0, 1.0)
 
+	var wetness_global: float = clampf(float(auth_dict.get("wetness_global", auth_dict.get("wetness", wet_gloss_01))), 0.0, 1.0)
+	var ts_wet: Node = _get_node_prop(root_node, "_terrain_streamer")
+	if ts_wet != null and is_instance_valid(ts_wet):
+		var tmat_v: Variant = ts_wet.get("_terrain_material")
+		if tmat_v is ShaderMaterial:
+			var wg_v: Variant = (tmat_v as ShaderMaterial).get_shader_parameter("wetness_global")
+			if wg_v is float or wg_v is int:
+				wetness_global = clampf(float(wg_v), 0.0, 1.0)
+	var hz_wet: Node = _resolve_horizon_node_from_root(root_node)
+	if hz_wet != null and is_instance_valid(hz_wet) and hz_wet.has_method("get_aerial_material"):
+		var hmat_v: Variant = hz_wet.call("get_aerial_material")
+		if hmat_v is ShaderMaterial:
+			var rw_v: Variant = (hmat_v as ShaderMaterial).get_shader_parameter("weather_rain_wetness")
+			if rw_v is float or rw_v is int:
+				wetness_global = maxf(wetness_global, clampf(float(rw_v), 0.0, 1.0))
+
 	var water_style: String = "stylized" if water_style_id == 1 else "optical"
 	var sky_preset: String = str(auth_dict.get("sky_preset", ""))
 	if not (sky_preset in ["day", "sundown", "post_rain"]):
@@ -1872,6 +1939,8 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		"rain_intensity": _r4(rain_intensity),
 		"snow_intensity": _r4(snow_intensity),
 		"wet_gloss_01": _r4(wet_gloss_01),
+		"wetness": _r4(wetness_global),
+		"wetness_global": _r4(wetness_global),
 		"wind_vector": _vec3_arr(wind_vec),
 		"water_style": water_style,
 		"water_style_id": water_style_id,
@@ -1999,6 +2068,8 @@ func _extract_lighting_and_atmosphere(_root_node: Node, _opts: Dictionary, eff_l
 		"rain_intensity": float(eff_lighting.get("rain_intensity", 0.0)),
 		"snow_intensity": float(eff_lighting.get("snow_intensity", 0.0)),
 		"wet_gloss_01": float(eff_lighting.get("wet_gloss_01", 0.0)),
+		"wetness": float(eff_lighting.get("wetness", eff_lighting.get("wet_gloss_01", 0.0))),
+		"wetness_global": float(eff_lighting.get("wetness_global", eff_lighting.get("wet_gloss_01", 0.0))),
 		"wind_vector": eff_lighting.get("wind_vector", [1.5, 0.0, -0.8]),
 		"day_phase01": float(eff_lighting.get("day_phase01", 0.38)),
 		"weather_mode": str(eff_lighting.get("weather_mode", "Clear")),
@@ -2006,6 +2077,79 @@ func _extract_lighting_and_atmosphere(_root_node: Node, _opts: Dictionary, eff_l
 		"water_style": str(eff_lighting.get("water_style", "optical")),
 		"water_style_id": int(eff_lighting.get("water_style_id", 0)),
 		"tonemap_mode": int(eff_lighting.get("tonemap_mode", 2)),
+		"tonemap_exposure": float(eff_lighting.get("tonemap_exposure", 1.0)),
+	}
+
+
+static func _build_scene_environment_state(eff_lighting: Dictionary, light_state: Dictionary) -> Dictionary:
+	var aerial: Dictionary = eff_lighting.get("aerial_uniforms", {}) as Dictionary
+	var sun_rb: Dictionary = eff_lighting.get("sun_direction_readback", {}) as Dictionary
+	var sun_dir: Array = sun_rb.get("effective_direction", eff_lighting.get("sun_dir", [0.4132, 0.7660, 0.4924])) as Array
+	if sun_dir.size() < 3:
+		sun_dir = eff_lighting.get("sun_dir", [0.4132, 0.7660, 0.4924]) as Array
+	var local_lights: Array = light_state.get("local_lights", light_state.get("omni_lights", [])) as Array
+	var visible_lights: int = 0
+	for l_raw: Variant in local_lights:
+		if l_raw is Dictionary and bool((l_raw as Dictionary).get("visible", true)):
+			visible_lights += 1
+	return {
+		"schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"sun": {
+			"direction": sun_dir,
+			"color": eff_lighting.get("sun_color", [1.0, 0.95, 0.88]),
+			"energy": _r4(float(eff_lighting.get("sun_energy", 1.35))),
+			"angular_distance_deg": _r4(float(eff_lighting.get("sun_angular_distance_deg", 0.53))),
+			"shadow_enabled": bool(eff_lighting.get("sun_shadow_enabled", true)),
+			"shadow_max_distance_m": _r4(float(eff_lighting.get("sun_shadow_max_distance_m", 600.0))),
+		},
+		"sky": {
+			"top_color": eff_lighting.get("sky_top_color", [0.20, 0.42, 0.74]),
+			"horizon_color": eff_lighting.get("sky_horizon_color", [0.72, 0.80, 0.88]),
+			"ground_horizon_color": eff_lighting.get("ground_horizon_color", [0.50, 0.55, 0.53]),
+			"ambient_color": eff_lighting.get("ambient_color", [0.60, 0.68, 0.76]),
+			"ambient_energy": _r4(float(eff_lighting.get("ambient_energy", 0.65))),
+			"ambient_sky_contribution": _r4(float(eff_lighting.get("ambient_sky_contribution", 0.72))),
+			"daylight_factor": _r4(float(eff_lighting.get("daylight_factor", 1.0))),
+			"solar_elevation_deg": _r4(float(eff_lighting.get("solar_elevation_deg", 45.0))),
+			"is_night": bool(eff_lighting.get("is_night", false)),
+			"preset": str(eff_lighting.get("sky_preset", "day")),
+		},
+		"wetness": {
+			"wetness_global": _r4(float(eff_lighting.get("wetness_global", eff_lighting.get("wet_gloss_01", 0.0)))),
+			"wet_gloss_01": _r4(float(eff_lighting.get("wet_gloss_01", 0.0))),
+			"rain_intensity": _r4(float(eff_lighting.get("rain_intensity", 0.0))),
+			"snow_intensity": _r4(float(eff_lighting.get("snow_intensity", 0.0))),
+			"weather_mode": str(eff_lighting.get("weather_mode", "Clear")),
+		},
+		"aerial_fog": {
+			"enabled": bool(aerial.get("aerial_fog_enabled", eff_lighting.get("fog_enabled", false))),
+			"backend": str(eff_lighting.get("fog_backend", "legacy")),
+			"source": str(aerial.get("source", "unified_lighting_frame")),
+			"beta0": float(aerial.get("aerial_beta0", eff_lighting.get("fog_density", 0.0))),
+			"density": _r4(float(eff_lighting.get("fog_density", 0.0))),
+			"scale_height_m": _r4(float(aerial.get("aerial_scale_height_m", 320.0))),
+			"near_start_m": _r4(float(aerial.get("aerial_near_start_m", 180.0))),
+			"air_color": aerial.get("aerial_air_color", eff_lighting.get("fog_color", [0.78, 0.85, 0.91])),
+			"sun_inscatter_color": aerial.get("aerial_sun_inscatter_color", eff_lighting.get("sun_color", [1.0, 0.95, 0.88])),
+			"volumetric_enabled": bool(eff_lighting.get("volumetric_fog_enabled", false)),
+			"volumetric_density": _r4(float(eff_lighting.get("volumetric_fog_density", 0.0))),
+			"volumetric_length_m": _r4(float(eff_lighting.get("volumetric_fog_length_m", 0.0))),
+			"anisotropy": _r4(float(eff_lighting.get("fog_anisotropy", 0.42))),
+		},
+		"exposure": {
+			"tonemap_mode": int(eff_lighting.get("tonemap_mode", 2)),
+			"tonemap_mode_name": str(eff_lighting.get("tonemap_mode_name", "aces")),
+			"tonemap_exposure": _r4(float(eff_lighting.get("tonemap_exposure", 1.0))),
+			"tonemap_white": _r4(float(eff_lighting.get("tonemap_white", 6.0))),
+			"contrast": _r4(float(eff_lighting.get("adjustment_contrast", 1.0))),
+			"saturation": _r4(float(eff_lighting.get("adjustment_saturation", 1.0))),
+		},
+		"local_fixtures": {
+			"count": local_lights.size(),
+			"visible_count": visible_lights,
+			"lights": local_lights,
+			"fixtures": light_state.get("fixtures", {}),
+		},
 	}
 
 
@@ -3684,6 +3828,8 @@ func _extract_first_person_viewmodel(root_node: Node, player_node: Node) -> Dict
 
 func _extract_light_state(root_node: Node) -> Dictionary:
 	var omni_lights: Array[Dictionary] = []
+	var spot_lights: Array[Dictionary] = []
+	var local_lights: Array[Dictionary] = []
 	for node: Node in root_node.find_children("*", "OmniLight3D", true, false):
 		var light: OmniLight3D = node as OmniLight3D
 		var light_path: String = _compute_node_path_from_root(light, root_node)
@@ -3691,7 +3837,8 @@ func _extract_light_state(root_node: Node) -> Dictionary:
 		var fixture_id: String = ""
 		if fixture != null:
 			fixture_id = str(fixture.get_meta("fixture_id", fixture.get_meta("entry_id", fixture.name)))
-		omni_lights.append({
+		var rec: Dictionary = {
+			"light_type": "omni",
 			"node_path": light_path,
 			"fixture_id": str(light.get_meta("fixture_id", fixture_id)),
 			"fixture_socket_id": str(light.get_meta("fixture_socket_id", "")),
@@ -3704,9 +3851,51 @@ func _extract_light_state(root_node: Node) -> Dictionary:
 			"negative": light.light_negative,
 			"cull_mask": light.light_cull_mask,
 			"visible": light.is_visible_in_tree(),
-		})
+		}
+		omni_lights.append(rec)
+		local_lights.append(rec)
+	for node2: Node in root_node.find_children("*", "SpotLight3D", true, false):
+		var slight: SpotLight3D = node2 as SpotLight3D
+		var slight_path: String = _compute_node_path_from_root(slight, root_node)
+		var sfixture: Node = slight.get_parent()
+		var sfixture_id: String = ""
+		if sfixture != null:
+			sfixture_id = str(sfixture.get_meta("fixture_id", sfixture.get_meta("entry_id", sfixture.name)))
+		var sxf: Transform3D = _compute_node_world_xform(slight, root_node)
+		var srec: Dictionary = {
+			"light_type": "spot",
+			"node_path": slight_path,
+			"fixture_id": str(slight.get_meta("fixture_id", sfixture_id)),
+			"fixture_socket_id": str(slight.get_meta("fixture_socket_id", "")),
+			"position": _vec3_arr(sxf.origin),
+			"direction": _vec3_arr((-sxf.basis.z).normalized()),
+			"color": _color_rgb_arr(slight.light_color),
+			"energy": slight.light_energy,
+			"range": slight.spot_range,
+			"attenuation": slight.spot_attenuation,
+			"spot_angle_deg": _r4(slight.spot_angle),
+			"spot_angle_attenuation": _r4(slight.spot_angle_attenuation),
+			"shadow_enabled": slight.shadow_enabled,
+			"negative": slight.light_negative,
+			"cull_mask": slight.light_cull_mask,
+			"visible": slight.is_visible_in_tree(),
+		}
+		spot_lights.append(srec)
+		local_lights.append(srec)
 	omni_lights.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["node_path"]) < str(b["node_path"]))
-	var state: Dictionary = {"source": "live_omni_lights", "omni_lights": omni_lights}
+	spot_lights.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["node_path"]) < str(b["node_path"]))
+	local_lights.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["node_path"]) < str(b["node_path"]))
+	var vis_cnt: int = 0
+	for l_rec: Dictionary in local_lights:
+		if bool(l_rec.get("visible", true)):
+			vis_cnt += 1
+	var state: Dictionary = {
+		"source": "live_omni_lights",
+		"omni_lights": omni_lights,
+		"spot_lights": spot_lights,
+		"local_lights": local_lights,
+		"visible_local_light_count": vis_cnt,
+	}
 	if root_node.has_method("get_fixture_lighting_status"):
 		state["fixtures"] = _sanitize_dict_for_json(root_node.call("get_fixture_lighting_status") as Dictionary)
 	return state
@@ -4354,6 +4543,14 @@ static func inspect_material_fidelity(
 	var vcol_as_albedo: bool = false
 	var emission_color: Array[float] = [0.0, 0.0, 0.0]
 	var emission_energy: float = 0.0
+	var use_surface_array: bool = false
+	var material_layout_version: int = 1
+	var surface_array_layer_count: int = 0
+	var surface_array_bound: bool = false
+	var explicit_material_source: String = ""
+	var texture_hashes: Dictionary = {}
+	if eff_mat != null:
+		explicit_material_source = str(eff_mat.get_meta("material_source", eff_mat.get_meta("surface_array_source", ""))).strip_edges().to_lower()
 
 	var helper := SeedSceneSnapshotExporter.new()
 	var shader_role: String = helper._classify_shader_role(eff_mat, node_path, mesh)
@@ -4431,6 +4628,27 @@ static func inspect_material_fidelity(
 							break
 			if sm.get_shader_parameter("roughness_base") is float:
 				roughness_val = float(sm.get_shader_parameter("roughness_base"))
+			var usa_v: Variant = sm.get_shader_parameter("use_surface_array")
+			if usa_v is bool:
+				use_surface_array = usa_v as bool
+			var mlv_v: Variant = sm.get_shader_parameter("material_layout_version")
+			if mlv_v is int or mlv_v is float:
+				material_layout_version = int(mlv_v)
+			var salc_v: Variant = sm.get_shader_parameter("surface_array_layer_count")
+			if salc_v is int or salc_v is float:
+				surface_array_layer_count = int(salc_v)
+			var sa_alb: Variant = sm.get_shader_parameter("surface_albedo_arr")
+			var sa_nrm: Variant = sm.get_shader_parameter("surface_normal_arr")
+			var sa_orm: Variant = sm.get_shader_parameter("surface_ormh_arr")
+			surface_array_bound = (sa_alb is Texture2DArray) and (sa_nrm is Texture2DArray) and (sa_orm is Texture2DArray)
+			if sa_alb is Texture2DArray:
+				var sa_src_meta: String = str((sa_alb as Texture2DArray).get_meta("surface_array_source", "")).strip_edges().to_lower()
+				if explicit_material_source.is_empty() and not sa_src_meta.is_empty():
+					explicit_material_source = sa_src_meta
+			if not albedo_tex_path.is_empty():
+				var ath: String = _sha256_file_if_exists(albedo_tex_path)
+				if not ath.is_empty():
+					texture_hashes["albedo"] = ath
 	elif eff_mat is BaseMaterial3D:
 		var bm: BaseMaterial3D = eff_mat as BaseMaterial3D
 		albedo_col = _color_rgba_arr(bm.albedo_color)
@@ -4445,6 +4663,10 @@ static func inspect_material_fidelity(
 		has_textures = (bm.albedo_texture != null or bm.normal_texture != null or bm.roughness_texture != null)
 		if bm.albedo_texture != null:
 			albedo_tex_path = bm.albedo_texture.resource_path
+			if not albedo_tex_path.is_empty():
+				var bth: String = _sha256_file_if_exists(albedo_tex_path)
+				if not bth.is_empty():
+					texture_hashes["albedo"] = bth
 		match bm.transparency:
 			BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 				alpha_mode = "scissor"
@@ -4489,6 +4711,12 @@ static func inspect_material_fidelity(
 	if ground_cover_atlas_columns > 1.0:
 		key_sig_parts["ground_cover_atlas_columns"] = ground_cover_atlas_columns
 		key_sig_parts["ground_cover_atlas_offset"] = ground_cover_atlas_offset
+	if use_surface_array:
+		key_sig_parts["use_surface_array"] = true
+		key_sig_parts["material_layout_version"] = material_layout_version
+		key_sig_parts["surface_array_bound"] = surface_array_bound
+	if not explicit_material_source.is_empty():
+		key_sig_parts["explicit_material_source"] = explicit_material_source
 	var short_hash: String = _sha256_canonical(key_sig_parts).substr(0, 10)
 	var domain_suffix: String = ("::" + water_domain) if not water_domain.is_empty() else ""
 	var cut_suffix: String = (":%.2f" % alpha_cutoff) if alpha_mode == "scissor" else ""
@@ -4524,7 +4752,66 @@ static func inspect_material_fidelity(
 		"uses_instance_custom": uses_instance_custom,
 		"uses_triplanar": uses_triplanar,
 		"uses_planar_reflection": uses_planar_reflection,
+		"use_surface_array": use_surface_array,
+		"material_layout_version": material_layout_version,
+		"surface_array_layer_count": surface_array_layer_count,
+		"surface_array_bound": surface_array_bound,
+		"explicit_material_source": explicit_material_source,
+		"texture_hashes": texture_hashes,
 		"shader_params": shader_params,
+	}
+
+
+func _resolve_material_source_fields(eff_mat: Material, fid: Dictionary, node_path: String) -> Dictionary:
+	var explicit_src: String = str(fid.get("explicit_material_source", "")).strip_edges().to_lower()
+	var uses_arr: bool = bool(fid.get("use_surface_array", false))
+	var arr_bound: bool = bool(fid.get("surface_array_bound", false))
+	var layout_ver: int = int(fid.get("material_layout_version", 1))
+	var surf_arr_src: String = "none"
+	var mat_src: String = "fallback"
+
+	if explicit_src == "real_array" or explicit_src == "fallback":
+		surf_arr_src = explicit_src
+		mat_src = explicit_src
+	elif uses_arr and arr_bound:
+		var rt_src: String = str(_surface_array_runtime_info.get("surface_array_source", ""))
+		if rt_src == "real_array" or rt_src == "fallback":
+			surf_arr_src = rt_src
+		elif bool(_surface_array_runtime_info.get("loaded_from_manifest", false)):
+			surf_arr_src = "real_array"
+		elif bool(_surface_array_runtime_info.get("loader_present", false)):
+			surf_arr_src = "fallback"
+		elif bool(_surface_array_manifest_cache.get("manifest_present", false)):
+			surf_arr_src = "real_array"
+		else:
+			surf_arr_src = "fallback"
+		mat_src = surf_arr_src
+	elif uses_arr or layout_ver >= 2:
+		surf_arr_src = "fallback"
+		mat_src = "fallback"
+	elif eff_mat == null:
+		mat_src = "fallback"
+	elif eff_mat is ShaderMaterial:
+		mat_src = "shader_material"
+	elif eff_mat is BaseMaterial3D:
+		var pl: String = node_path.to_lower()
+		if pl.contains("horizonring") or pl.contains("terrainskirtmesh") or pl.contains("voxelsurfacemesh") or pl.contains("surfacerelief"):
+			mat_src = "fallback"
+		else:
+			mat_src = "standard_material"
+
+	var manifest_sha: String = ""
+	if surf_arr_src == "real_array" or surf_arr_src == "fallback":
+		manifest_sha = str(_surface_array_manifest_cache.get("combined_sha256", _surface_array_manifest_cache.get("manifest_sha256", "")))
+	else:
+		var th: Dictionary = fid.get("texture_hashes", {}) as Dictionary
+		if th.has("albedo"):
+			manifest_sha = str(th["albedo"])
+
+	return {
+		"material_source": mat_src,
+		"surface_array_source": surf_arr_src,
+		"texture_manifest_sha256": manifest_sha,
 	}
 
 
@@ -4536,6 +4823,18 @@ func _inspect_and_register_material(
 	node_path: String
 ) -> Dictionary:
 	var fid: Dictionary = inspect_material_fidelity(mat, geo, mesh, surface_idx, node_path)
+	var eff_mat: Material = mat
+	if eff_mat == null and geo != null:
+		if geo.material_override != null:
+			eff_mat = geo.material_override
+		elif geo is MeshInstance3D and mesh != null and surface_idx < mesh.get_surface_count():
+			eff_mat = (geo as MeshInstance3D).get_surface_override_material(surface_idx)
+	if eff_mat == null and mesh != null and surface_idx < mesh.get_surface_count():
+		eff_mat = mesh.surface_get_material(surface_idx)
+	var src_info: Dictionary = _resolve_material_source_fields(eff_mat, fid, node_path)
+	fid["material_source"] = str(src_info["material_source"])
+	fid["surface_array_source"] = str(src_info["surface_array_source"])
+	fid["texture_manifest_sha256"] = str(src_info["texture_manifest_sha256"])
 	if bool(fid.get("uses_vertex_wind", false)):
 		_has_vertex_wind = true
 	if bool(fid.get("uses_backlight_sss", false)):
@@ -4566,9 +4865,17 @@ func _inspect_and_register_material(
 				kind = "waterfall"
 		var m_entry: Dictionary = {
 			"material_key": mk,
+			"material_binding_index": -1,
 			"kind": kind,
 			"domain": domain if not domain.is_empty() else role,
 			"material_class": str(fid["material_class"]),
+			"material_source": str(fid["material_source"]),
+			"surface_array_source": str(fid["surface_array_source"]),
+			"use_surface_array": bool(fid.get("use_surface_array", false)),
+			"material_layout_version": int(fid.get("material_layout_version", 1)),
+			"surface_array_layer_count": int(fid.get("surface_array_layer_count", 0)),
+			"texture_manifest_sha256": str(fid["texture_manifest_sha256"]),
+			"texture_hashes": (fid.get("texture_hashes", {}) as Dictionary).duplicate(true),
 			"shader_role": role,
 			"shader_path": str(fid["shader_path"]),
 			"water_domain": domain,
@@ -4605,13 +4912,258 @@ func _inspect_and_register_material(
 
 
 func _export_material_manifest() -> Dictionary:
-	var materials: Dictionary = _material_manifest.duplicate(true)
+	var keys: Array[String] = []
+	for k_v: Variant in _material_manifest.keys():
+		keys.append(str(k_v))
+	keys.sort()
+	var materials: Dictionary = {}
+	var bindings: Array[Dictionary] = []
+	for i: int in range(keys.size()):
+		var mk: String = keys[i]
+		var entry: Dictionary = (_material_manifest[mk] as Dictionary).duplicate(true)
+		entry["material_binding_index"] = i
+		materials[mk] = entry
+		bindings.append({
+			"material_binding_index": i,
+			"material_key": mk,
+			"kind": str(entry.get("kind", "standard")),
+			"shader_role": str(entry.get("shader_role", "")),
+			"shader_path": str(entry.get("shader_path", "")),
+			"material_source": str(entry.get("material_source", "fallback")),
+			"surface_array_source": str(entry.get("surface_array_source", "none")),
+			"use_surface_array": bool(entry.get("use_surface_array", false)),
+			"material_layout_version": int(entry.get("material_layout_version", 1)),
+			"surface_array_layer_count": int(entry.get("surface_array_layer_count", 0)),
+			"texture_manifest_sha256": str(entry.get("texture_manifest_sha256", "")),
+			"texture_hashes": entry.get("texture_hashes", {}),
+			"alpha_mode": str(entry.get("alpha_mode", "opaque")),
+			"alpha_cutoff": float(entry.get("alpha_cutoff", 0.0)),
+		})
 	# Older headless tooling still looks up entries directly on the manifest.
 	var manifest: Dictionary = materials.duplicate()
 	manifest["schema"] = MATERIAL_MANIFEST_SCHEMA_VERSION
 	manifest["schema_version"] = SCHEMA_MAJOR_VERSION
 	manifest["materials"] = materials
+	manifest["bindings"] = bindings
+	manifest["surface_kit_hashes"] = _surface_array_manifest_cache.duplicate(true)
 	return manifest
+
+
+static func _sha256_file_if_exists(path_str: String) -> String:
+	var clean: String = path_str.strip_edges()
+	if clean.is_empty():
+		return ""
+	var abs_p: String = ProjectSettings.globalize_path(clean) if (clean.begins_with("res://") or clean.begins_with("user://")) else clean
+	if not FileAccess.file_exists(abs_p):
+		return ""
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(abs_p)
+	if bytes.is_empty():
+		return ""
+	var hc := HashingContext.new()
+	hc.start(HashingContext.HASH_SHA256)
+	hc.update(bytes)
+	return hc.finish().hex_encode()
+
+
+func _load_surface_array_manifest_hashes(manifest_path: String = SURFACE_KIT_MANIFEST_PATH) -> Dictionary:
+	var abs_manifest: String = ProjectSettings.globalize_path(manifest_path) if (manifest_path.begins_with("res://") or manifest_path.begins_with("user://")) else manifest_path
+	var out: Dictionary = {
+		"manifest_present": false,
+		"manifest_path": manifest_path,
+		"manifest_sha256": "",
+		"binding_v2_present": false,
+		"binding_v2_path": SURFACE_BINDING_V2_PATH,
+		"binding_v2_sha256": "",
+		"schema_version": 0,
+		"generator": "",
+		"resolution": 0,
+		"layer_count": 0,
+		"albedo_layers_sha256": "",
+		"normal_layers_sha256": "",
+		"ormh_layers_sha256": "",
+		"combined_sha256": "",
+		"missing_layer_files": [],
+		"layers": [],
+	}
+	var b2_sha: String = _sha256_file_if_exists(SURFACE_BINDING_V2_PATH)
+	if not b2_sha.is_empty():
+		out["binding_v2_present"] = true
+		out["binding_v2_sha256"] = b2_sha
+	if not FileAccess.file_exists(abs_manifest):
+		return out
+	var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(abs_manifest)
+	if raw_bytes.is_empty():
+		return out
+	var hc_m := HashingContext.new()
+	hc_m.start(HashingContext.HASH_SHA256)
+	hc_m.update(raw_bytes)
+	var m_sha: String = hc_m.finish().hex_encode()
+	var parsed_v: Variant = JSON.parse_string(raw_bytes.get_string_from_utf8())
+	if not (parsed_v is Dictionary):
+		return out
+	var parsed: Dictionary = parsed_v as Dictionary
+	out["manifest_present"] = true
+	out["manifest_sha256"] = m_sha
+	out["schema_version"] = int(parsed.get("schemaVersion", parsed.get("schema_version", 1)))
+	out["generator"] = str(parsed.get("generator", ""))
+	out["resolution"] = int(parsed.get("resolution", 0))
+
+	var tex_arrays: Dictionary = parsed.get("textureArrays", {}) as Dictionary
+	var alb_layers: Array = (tex_arrays.get("surface_albedo", {}) as Dictionary).get("layers", []) as Array
+	var nrm_layers: Array = (tex_arrays.get("surface_normal", {}) as Dictionary).get("layers", []) as Array
+	var orm_layers: Array = (tex_arrays.get("surface_ormh", {}) as Dictionary).get("layers", []) as Array
+	var base_dir: String = manifest_path.get_base_dir()
+	var layer_cnt: int = maxi(alb_layers.size(), maxi(nrm_layers.size(), orm_layers.size()))
+	out["layer_count"] = layer_cnt
+
+	var hc_alb := HashingContext.new()
+	var hc_nrm := HashingContext.new()
+	var hc_orm := HashingContext.new()
+	hc_alb.start(HashingContext.HASH_SHA256)
+	hc_nrm.start(HashingContext.HASH_SHA256)
+	hc_orm.start(HashingContext.HASH_SHA256)
+	var layer_rows: Array[Dictionary] = []
+	var missing_files: Array[String] = []
+	for i: int in range(layer_cnt):
+		var a_rel: String = str(alb_layers[i]) if i < alb_layers.size() else ""
+		var n_rel: String = str(nrm_layers[i]) if i < nrm_layers.size() else ""
+		var o_rel: String = str(orm_layers[i]) if i < orm_layers.size() else ""
+		var a_sha: String = _sha256_file_if_exists(base_dir.path_join(a_rel)) if not a_rel.is_empty() else ""
+		var n_sha: String = _sha256_file_if_exists(base_dir.path_join(n_rel)) if not n_rel.is_empty() else ""
+		var o_sha: String = _sha256_file_if_exists(base_dir.path_join(o_rel)) if not o_rel.is_empty() else ""
+		if not a_rel.is_empty() and a_sha.is_empty():
+			missing_files.append(a_rel)
+		if not n_rel.is_empty() and n_sha.is_empty():
+			missing_files.append(n_rel)
+		if not o_rel.is_empty() and o_sha.is_empty():
+			missing_files.append(o_rel)
+		hc_alb.update(("%d:%s:%s\n" % [i, a_rel, a_sha]).to_utf8_buffer())
+		hc_nrm.update(("%d:%s:%s\n" % [i, n_rel, n_sha]).to_utf8_buffer())
+		hc_orm.update(("%d:%s:%s\n" % [i, o_rel, o_sha]).to_utf8_buffer())
+		layer_rows.append({
+			"layer_index": i,
+			"albedo_path": a_rel,
+			"albedo_sha256": a_sha,
+			"normal_path": n_rel,
+			"normal_sha256": n_sha,
+			"ormh_path": o_rel,
+			"ormh_sha256": o_sha,
+		})
+	var alb_sha: String = hc_alb.finish().hex_encode()
+	var nrm_sha: String = hc_nrm.finish().hex_encode()
+	var orm_sha: String = hc_orm.finish().hex_encode()
+	out["albedo_layers_sha256"] = alb_sha
+	out["normal_layers_sha256"] = nrm_sha
+	out["ormh_layers_sha256"] = orm_sha
+	out["combined_sha256"] = _sha256_canonical({
+		"manifest_sha256": m_sha,
+		"binding_v2_sha256": b2_sha,
+		"albedo_layers_sha256": alb_sha,
+		"normal_layers_sha256": nrm_sha,
+		"ormh_layers_sha256": orm_sha,
+	})
+	out["missing_layer_files"] = missing_files
+	out["layers"] = layer_rows
+	return out
+
+
+func _resolve_surface_array_runtime_state(root_node: Node, opts: Dictionary = {}) -> Dictionary:
+	var manifest_path: String = str(opts.get("surface_kit_manifest_path", SURFACE_KIT_MANIFEST_PATH))
+	_surface_array_manifest_cache = _load_surface_array_manifest_hashes(manifest_path)
+
+	var loader: Object = null
+	var loader_present: bool = false
+	var loaded_from_manifest: bool = false
+	var loader_ready: bool = false
+	var loader_layers: int = 0
+	var loader_res: int = 0
+	var loader_error: String = ""
+	var explicit_src: String = str(opts.get("surface_array_source_override", "")).strip_edges().to_lower()
+
+	var sp_node: Node = _find_node_by_name(root_node, "SeedSurfacePatchStreamer")
+	if sp_node != null and is_instance_valid(sp_node):
+		var sp_script: Variant = sp_node.get_script()
+		if sp_script != null:
+			var l_v: Variant = sp_script.get("_surface_array_loader")
+			if l_v is Object and is_instance_valid(l_v):
+				loader = l_v as Object
+		if loader == null:
+			var l_v2: Variant = sp_node.get("_surface_array_loader")
+			if l_v2 is Object and is_instance_valid(l_v2):
+				loader = l_v2 as Object
+
+	if loader != null:
+		loader_present = true
+		if loader.has_method("get_summary"):
+			var sm_v: Variant = loader.call("get_summary")
+			if sm_v is Dictionary:
+				var sm_d: Dictionary = sm_v as Dictionary
+				loader_ready = bool(sm_d.get("ready", false))
+				loaded_from_manifest = bool(sm_d.get("loaded_from_manifest", false))
+				loader_layers = int(sm_d.get("layer_count", 0))
+				loader_res = int(sm_d.get("resolution", 0))
+				loader_error = str(sm_d.get("last_error", ""))
+				if explicit_src.is_empty() and sm_d.has("material_source"):
+					explicit_src = str(sm_d.get("material_source", "")).strip_edges().to_lower()
+		else:
+			loader_ready = bool(loader.call("is_ready")) if loader.has_method("is_ready") else false
+			loaded_from_manifest = bool(loader.get("loaded_from_manifest"))
+			loader_layers = int(loader.get("layer_count"))
+			loader_res = int(loader.get("resolution"))
+			loader_error = str(loader.get("last_error"))
+
+	var surface_array_source: String = "none"
+	if explicit_src == "real_array" or explicit_src == "fallback":
+		surface_array_source = explicit_src
+	elif loader_present:
+		surface_array_source = "real_array" if (loaded_from_manifest and loader_ready) else "fallback"
+	elif bool(_surface_array_manifest_cache.get("manifest_present", false)) and (_surface_array_manifest_cache.get("missing_layer_files", []) as Array).is_empty():
+		surface_array_source = "real_array"
+
+	return {
+		"loader_present": loader_present,
+		"loader_ready": loader_ready,
+		"loaded_from_manifest": loaded_from_manifest,
+		"layer_count": loader_layers if loader_layers > 0 else int(_surface_array_manifest_cache.get("layer_count", 0)),
+		"resolution": loader_res if loader_res > 0 else int(_surface_array_manifest_cache.get("resolution", 0)),
+		"last_error": loader_error,
+		"surface_array_source": surface_array_source,
+		"texture_manifest_hashes": _surface_array_manifest_cache.duplicate(true),
+	}
+
+
+func _build_v2_surface_channel_stats() -> Dictionary:
+	var rate: float = 1.0 if _v2_surface_count <= 0 else (float(_v2_complete_surface_count) / float(_v2_surface_count))
+	return {
+		"schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"v2_surface_mesh_count": _v2_surface_mesh_count,
+		"v2_surface_count": _v2_surface_count,
+		"complete_v2_surface_count": _v2_complete_surface_count,
+		"completeness_rate": _r4(rate),
+		"missing_custom2_count": _v2_missing_custom2_count,
+		"missing_uv2_count": _v2_missing_uv2_count,
+		"missing_col4_count": _v2_missing_col4_count,
+		"truncated_array_count": _v2_truncated_array_count,
+	}
+
+
+func _build_surface_material_channels_summary() -> Dictionary:
+	return {
+		"schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"surface_array_source": str(_surface_array_runtime_info.get("surface_array_source", "none")),
+		"loader_present": bool(_surface_array_runtime_info.get("loader_present", false)),
+		"loader_ready": bool(_surface_array_runtime_info.get("loader_ready", false)),
+		"loaded_from_manifest": bool(_surface_array_runtime_info.get("loaded_from_manifest", false)),
+		"layer_count": int(_surface_array_runtime_info.get("layer_count", 0)),
+		"resolution": int(_surface_array_runtime_info.get("resolution", 0)),
+		"texture_manifest_hashes": _surface_array_manifest_cache.duplicate(true),
+		"v2_surface_channel_stats": _build_v2_surface_channel_stats(),
+		"attribute_layout": {
+			"custom2": ["roadS_m", "roadD_m", "zoneId", "gradeId"],
+			"uv2": ["kitLayer", "secondaryLayer"],
+			"col4": ["linear_r", "linear_g", "linear_b", "secondary_blend_weight_a"],
+		},
+	}
 
 
 static func _extract_render_mode_clause(code_lower: String) -> String:
@@ -5478,7 +6030,7 @@ func _run_camera_snapshot_export(
 
 	# 2. Independently stream & refine terrain (WP-070-D readiness + v6 stream_relief_v6_around),
 	#    habitat tiles, districts, HLOD, and Horizon rings around THIS camera
-	var settle_res: Dictionary = _settle_all_subsystems_for_camera(world, cam_xform, stream_focus_pos, cam_pos, fov_deg, eff_quality)
+	var settle_res: Dictionary = _settle_all_subsystems_for_camera(world, cam_xform, stream_focus_pos, cam_pos, fov_deg, eff_quality, opts)
 	var settle_info: Dictionary = settle_res["settle_info"] as Dictionary
 	var refinement_readiness: Dictionary = settle_res["refinement_readiness"] as Dictionary
 	var stage_probe: Callable = opts.get("after_camera_settle", Callable()) as Callable
@@ -5543,6 +6095,16 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 
 	# Prepare binary buffer and frustum state for world_dump serialization
 	_bin_bytes = PackedByteArray()
+	_current_export_root = root_node
+	_surface_channel_errors.clear()
+	_v2_surface_mesh_count = 0
+	_v2_surface_count = 0
+	_v2_complete_surface_count = 0
+	_v2_missing_custom2_count = 0
+	_v2_missing_uv2_count = 0
+	_v2_missing_col4_count = 0
+	_v2_truncated_array_count = 0
+	_surface_array_runtime_info = _resolve_surface_array_runtime_state(root_node, opts)
 	var snapshot_manifest: Dictionary = snap_parsed.get("material_manifest", {}) as Dictionary
 	_material_manifest = (snapshot_manifest.get("materials", {}) as Dictionary).duplicate(true)
 	var cam_dict: Dictionary = snap_parsed.get("camera", {}) as Dictionary
@@ -5568,6 +6130,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 
 	var tri_telemetry: Dictionary = {
 		"terrain": 0,
+		"surface_patch": 0,
 		"horizon": 0,
 		"masonry": 0,
 		"water": 0,
@@ -5579,6 +6142,8 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 	var mesh_counts: Dictionary = {
 		"terrain_chunks": 0,
 		"terrain_semantic_chunks": 0,
+		"surface_patches": 0,
+		"v2_surface_meshes": 0,
 		"horizon_rings": 0,
 		"masonry_meshes": 0,
 		"pilot_buildings": 0,
@@ -5715,12 +6280,21 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		if not eid.is_empty():
 			exported_asset_id_set[eid] = true
 
+		var glb_chunk: Array[int] = [floori(px / 32.0), floori(pz / 32.0)]
+		var glb_owner: String = str(g.get("owner_id", ""))
+		if glb_owner.is_empty():
+			glb_owner = "glb:%s" % eid if not eid.is_empty() else ("glb_node:%s" % np)
 		hydrated_assets.append({
 			"geometry_instance_id": str(g.get("geometry_instance_id", make_geometry_instance_id("glb", np))),
 			"godot_instance_id": int(g.get("godot_instance_id", 0)),
 			"asset_id": eid,
 			"node_path": np,
 			"category": "landmark" if is_landmark else ("pilot_building_v5" if is_pilot_v5_bld else ("pilot_building" if is_pilot_bld else cat)),
+			"mesh_source": "hydrated_glb",
+			"chunk_coord": glb_chunk,
+			"surface_zone": str(g.get("district_id", "building" if (is_landmark or is_pilot_bld) else cat)),
+			"owner_id": glb_owner,
+			"owner_numeric_id": _derive_numeric_owner_id(glb_owner),
 			"glb_abs_path": abs_glb,
 			"mat4": m4,
 			"lod": mini(runtime_lod, 2),
@@ -5983,6 +6557,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			"colors_rgba_ref": col4_ref,
 			"sample_first": [cust4_arr[0], cust4_arr[1], cust4_arr[2], cust4_arr[3]] if (has_any_cust4 and cust4_arr.size() >= 4) else [],
 		}
+		var batch_owner: String = "inst_glb:%s:%s" % [str(rec["category"]), str(rec["asset_id"])]
 		instanced_glb_batches.append({
 			"geometry_instance_id": make_geometry_instance_id("inst_glb", gk),
 			"source_geometry_instance_ids": src_gids,
@@ -5995,6 +6570,11 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			"habitat_lod": str(rec.get("habitat_lod", "")),
 			"habitat_mode": str(rec.get("habitat_mode", "")),
 			"category": str(rec["category"]),
+			"mesh_source": "instanced_glb_batch",
+			"chunk_coord": [floori(xarr[9] / 32.0), floori(xarr[11] / 32.0)] if xarr.size() >= 12 else [0, 0],
+			"surface_zone": str(rec.get("category", "prop")),
+			"owner_id": batch_owner,
+			"owner_numeric_id": _derive_numeric_owner_id(batch_owner),
 			"material_key": str(rec.get("material_key", "")),
 			"alpha_mode": str(rec.get("alpha_mode", "opaque")),
 			"alpha_cutoff": float(rec.get("alpha_cutoff", 0.0)),
@@ -6054,10 +6634,21 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 	var dump_bin_path: String = target_dir.path_join("world_dump.bin") if not target_dir.is_empty() else ""
 	var prov_json_path: String = target_dir.path_join("capture_provenance.json") if not target_dir.is_empty() else ""
 
+	var material_manifest_exported: Dictionary = _export_material_manifest()
+	var material_bindings: Array = material_manifest_exported.get("bindings", []) as Array
+	_finalize_material_bindings(material_manifest_exported, array_meshes, multimeshes)
+	var v2_stats: Dictionary = _build_v2_surface_channel_stats()
+	var surface_channels_summary: Dictionary = _build_surface_material_channels_summary()
+	var light_state_dict: Dictionary = snap_parsed.get("light_state", {}) as Dictionary
+	var scene_environment: Dictionary = snap_parsed.get("scene_environment", _build_scene_environment_state(effective_lighting, light_state_dict)) as Dictionary
+	var live_scene_audit: Dictionary = _audit_live_scene_tree_meshes(root_node, cam_pos, frustum_active, frustum, opts)
+
 	var dump_payload: Dictionary = {
 		"schema": WORLD_DUMP_SCHEMA_VERSION,
 		"schema_version": SCHEMA_MAJOR_VERSION,
 		"fidelity_schema": FIDELITY_SCHEMA_VERSION,
+		"surface_channels_schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"ok": true,
 		"camera": {
 			"id": cid,
 			"stream_focus_pos": _vec3_arr(stream_focus_pos),
@@ -6078,10 +6669,16 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"sun_dir": sun_dir,
 		"lighting_frame": lighting_frame,
 		"effective_lighting": effective_lighting,
+		"scene_environment": scene_environment,
 		"aerial_uniforms": aerial_uniforms,
 		"surface_revision": surface_revision,
 		"refinement_readiness": refinement_readiness,
-		"material_manifest": _export_material_manifest(),
+		"material_manifest": material_manifest_exported,
+		"material_bindings": material_bindings,
+		"surface_material_channels": surface_channels_summary,
+		"v2_surface_channel_stats": v2_stats,
+		"live_scene_audit": live_scene_audit,
+		"capture_validation": {},
 		"visibility_summary": vis_sum,
 		"geometry_instances": (snap_parsed.get("geometry_instances", []) as Array).duplicate(true),
 		"geometry_digest": "",
@@ -6100,7 +6697,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"hydrated_assets": hydrated_assets,
 		"instanced_glb_batches": instanced_glb_batches,
 		"first_person_viewmodel": snap_parsed.get("first_person_viewmodel", {}),
-		"light_state": snap_parsed.get("light_state", {}),
+		"light_state": light_state_dict,
 		"hud_snapshot": snap_parsed.get("hud_snapshot", {}),
 		"shot_stage": opts.get("shot_stage", {}),
 	}
@@ -6113,6 +6710,8 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"schema": CAPTURE_PROVENANCE_SCHEMA_VERSION,
 		"schema_version": SCHEMA_MAJOR_VERSION,
 		"fidelity_schema": FIDELITY_SCHEMA_VERSION,
+		"surface_channels_schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"ok": true,
 		"camera_id": cid,
 		"expected_tier": str(cam_spec.get("expected_tier", eff_quality)),
 		"quality_tier": eff_quality,
@@ -6132,6 +6731,10 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"sun_dir": sun_dir,
 		"lighting_frame": lighting_frame,
 		"effective_lighting": effective_lighting,
+		"scene_environment": scene_environment,
+		"surface_material_channels": surface_channels_summary,
+		"v2_surface_channel_stats": v2_stats,
+		"live_scene_audit": live_scene_audit,
 		"surface_revision": surface_revision,
 		"refinement_readiness": refinement_readiness,
 		"visibility_summary": vis_sum,
@@ -6145,6 +6748,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"missing_assets": missing_asset_details.size(),
 		"missing_asset_details": missing_asset_details,
 		"stream_settle": settle_info,
+		"capture_validation": {},
 		"files": {
 			"snapshot_json": snap_path,
 			"world_dump_json": dump_json_path,
@@ -6157,7 +6761,51 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 	dump_payload["capture_provenance"] = capture_provenance
 	snap_parsed["capture_provenance"] = capture_provenance
 
+	var validation_opts: Dictionary = opts.duplicate(false)
+	validation_opts["_surface_channel_errors"] = _surface_channel_errors.duplicate(true)
+	var capture_validation: Dictionary = validate_world_dump_integrity(dump_payload, _bin_bytes, validation_opts)
+	dump_payload["capture_validation"] = capture_validation
+	capture_provenance["capture_validation"] = capture_validation
+	snap_parsed["capture_validation"] = capture_validation
+
 	var bin_copy: PackedByteArray = _bin_bytes.duplicate()
+	if not bool(capture_validation.get("ok", false)):
+		dump_payload["ok"] = false
+		capture_provenance["ok"] = false
+		snap_parsed["ok"] = false
+		var err_codes: PackedStringArray = PackedStringArray()
+		for verr_v: Variant in (capture_validation.get("errors", []) as Array):
+			if verr_v is Dictionary:
+				var ec: String = str((verr_v as Dictionary).get("code", "validation_error"))
+				if not err_codes.has(ec):
+					err_codes.append(ec)
+		var err_summary: String = ",".join(err_codes) if not err_codes.is_empty() else "capture_validation_failed"
+		if not target_dir.is_empty():
+			# Invalidate any stale receipt files on disk so failed captures cannot pass replay.
+			_write_text_file(snap_path, JSON.stringify(snap_parsed))
+			_write_bytes_file(dump_bin_path, _bin_bytes)
+			_write_text_file(dump_json_path, JSON.stringify(dump_payload))
+			_write_text_file(prov_json_path, JSON.stringify(capture_provenance, "  "))
+		print("V07_CAPTURE_REJECTED cam=%s errors=%s" % [cid, err_summary])
+		printerr("V07_CAPTURE_REJECTED cam=", cid, " errors=", capture_validation.get("errors", []))
+		_reset_state()
+		return {
+			"ok": false,
+			"error": "capture_validation_failed:" + err_summary,
+			"camera_id": cid,
+			"out_dir": target_dir,
+			"snapshot_path": snap_path,
+			"world_dump_json_path": dump_json_path,
+			"world_dump_bin_path": dump_bin_path,
+			"capture_provenance_path": prov_json_path,
+			"geometry_digest": dump_geometry_digest,
+			"snapshot": snap_parsed,
+			"world_dump": dump_payload,
+			"bin_bytes": bin_copy,
+			"capture_provenance": capture_provenance,
+			"capture_validation": capture_validation,
+		}
+
 	if not target_dir.is_empty():
 		var snap_str: String = JSON.stringify(snap_parsed)
 		if not _write_text_file(snap_path, snap_str):
@@ -6179,7 +6827,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			_write_text_file(target_dir.path_join("v05_world_dump.json"), dump_str)
 			_write_bytes_file(target_dir.path_join("v05_world_dump.bin"), _bin_bytes)
 
-		print("V07_CAPTURE_OK cam=%s dir=%s drift=%.4fm ticks=%d refined=%d bin_mb=%.2f near_lod01=%d near_coarse=%d underfoot_lod=%d hab_tiles=%d(near=%d) assets=%d reloc=%d missing=%d digest=%s" % [
+		print("V07_CAPTURE_OK cam=%s dir=%s drift=%.4fm ticks=%d refined=%d bin_mb=%.2f near_lod01=%d near_coarse=%d underfoot_lod=%d hab_tiles=%d(near=%d) assets=%d reloc=%d missing=%d v2_surf=%d/%d digest=%s" % [
 			cid,
 			target_dir,
 			float(capture_provenance["focus_drift_m"]),
@@ -6194,6 +6842,8 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			exported_asset_ids.size(),
 			relocated_building_details.size(),
 			missing_asset_details.size(),
+			int(v2_stats.get("complete_v2_surface_count", 0)),
+			int(v2_stats.get("v2_surface_count", 0)),
 			dump_geometry_digest.left(16),
 		])
 
@@ -6211,6 +6861,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"world_dump": dump_payload,
 		"bin_bytes": bin_copy,
 		"capture_provenance": capture_provenance,
+		"capture_validation": capture_validation,
 	}
 
 
@@ -6263,7 +6914,8 @@ func _settle_all_subsystems_for_camera(
 	stream_focus_pos: Vector3,
 	cam_pos: Vector3,
 	fov_deg: float,
-	eff_quality: String
+	eff_quality: String,
+	opts: Dictionary = {}
 ) -> Dictionary:
 	var t0_usec: int = Time.get_ticks_usec()
 	var ts: Node = _get_node_prop(world, "_terrain_streamer")
@@ -6447,26 +7099,83 @@ func _settle_all_subsystems_for_camera(
 				(hlod_v as Node).call("update_for_camera", stream_focus_pos)
 
 	# Explicitly rebuild Horizon rings atomically around cam_pos (0.000 m Horizon drift)
+	# and strictly re-verify rebuild success, live scene ring counts, and anchor alignment.
 	var hz_tris: int = 0
 	var hz_rings: int = 0
+	var hz_rebuild_attempted: bool = false
+	var hz_rebuild_ok: bool = true
+	var hz_rebuild_error: String = ""
+	var hz_expected_rings: int = int(opts.get("expected_horizon_rings", 3))
+	var max_hz_drift_m: float = float(opts.get("max_horizon_anchor_drift_m", DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M))
+	var hz_live_audit: Dictionary = {}
 	if hz != null and is_instance_valid(hz) and hz.has_method("rebuild_relief_rings_atomic"):
+		hz_rebuild_attempted = true
 		var ring0_outer: float = 256.0
 		if ts != null and is_instance_valid(ts) and ts.has_method("_get_v5_ring0_outer_m"):
 			ring0_outer = float(ts.call("_get_v5_ring0_outer_m"))
 		var hz_res_v: Variant = hz.call("rebuild_relief_rings_atomic", cam_pos, ring0_outer)
 		if hz_res_v is Dictionary:
-			hz_tris = int((hz_res_v as Dictionary).get("total_triangles", 0))
-			hz_rings = int((hz_res_v as Dictionary).get("ring_count", 0))
+			var hz_res: Dictionary = hz_res_v as Dictionary
+			hz_tris = int(hz_res.get("total_triangles", 0))
+			hz_rings = int(hz_res.get("ring_count", 0))
+			hz_rebuild_ok = bool(hz_res.get("ok", false))
+			if not hz_rebuild_ok:
+				hz_rebuild_error = str(hz_res.get("error", "horizon_rebuild_returned_not_ok"))
+		else:
+			hz_rebuild_ok = false
+			hz_rebuild_error = "horizon_rebuild_non_dict_response"
+
+		hz_live_audit = _audit_live_horizon_state(hz, cam_pos, hz_expected_rings)
+		var live_rings: int = int(hz_live_audit.get("live_ring_count", 0))
+		var live_tris: int = int(hz_live_audit.get("live_triangles", 0))
+		var empty_rings: Array = hz_live_audit.get("empty_rings", []) as Array
+		var anchor_drift: float = float(hz_live_audit.get("anchor_drift_m", 0.0))
+		if hz_rings <= 0 and live_rings > 0:
+			hz_rings = live_rings
+		if hz_tris <= 0 and live_tris > 0:
+			hz_tris = live_tris
+		if not hz_rebuild_ok:
+			settled = false
+		elif hz_rings < hz_expected_rings or live_rings < hz_expected_rings or not empty_rings.is_empty() or hz_tris <= 0 or live_tris <= 0:
+			hz_rebuild_ok = false
+			hz_rebuild_error = "empty_horizon_ring"
+			settled = false
+		elif anchor_drift > max_hz_drift_m:
+			hz_rebuild_ok = false
+			hz_rebuild_error = "horizon_anchor_mismatch"
+			settled = false
+
 		if ts != null and is_instance_valid(ts):
-			ts.set("_v5_horizon_built", true)
-			ts.set("_v5_horizon_anchor_xz", Vector2(cam_pos.x, cam_pos.z))
-			ts.set("_v5_horizon_last_ring0_m", ring0_outer)
-			if ts.has_method("_sync_v5_aerial_uniforms"):
-				ts.call("_sync_v5_aerial_uniforms")
+			ts.set("_v5_horizon_built", hz_rebuild_ok)
+			if hz_rebuild_ok:
+				ts.set("_v5_horizon_anchor_xz", Vector2(cam_pos.x, cam_pos.z))
+				ts.set("_v5_horizon_last_ring0_m", ring0_outer)
+				if ts.has_method("_sync_v5_aerial_uniforms"):
+					ts.call("_sync_v5_aerial_uniforms")
 	elif hz != null and is_instance_valid(hz) and hz.has_method("get_ring_stats"):
 		var rstats: Dictionary = hz.call("get_ring_stats") as Dictionary
 		hz_tris = int(rstats.get("total_triangles", 0))
 		hz_rings = int(rstats.get("ring_count", 0))
+		hz_live_audit = _audit_live_horizon_state(hz, cam_pos, hz_expected_rings)
+	else:
+		hz_live_audit = _audit_live_horizon_state(hz, cam_pos, 0)
+
+	var horizon_rebuild_report: Dictionary = {
+		"horizon_node_present": hz != null and is_instance_valid(hz),
+		"attempted": hz_rebuild_attempted,
+		"ok": hz_rebuild_ok,
+		"error": hz_rebuild_error,
+		"expected_rings": hz_expected_rings if (hz_rebuild_attempted or (hz != null and is_instance_valid(hz) and hz.has_method("get_ring_stats"))) else 0,
+		"reported_rings": hz_rings,
+		"reported_triangles": hz_tris,
+		"live_ring_count": int(hz_live_audit.get("live_ring_count", 0)),
+		"live_ring_indices": hz_live_audit.get("live_ring_indices", []),
+		"empty_rings": hz_live_audit.get("empty_rings", []),
+		"live_triangles": int(hz_live_audit.get("live_triangles", 0)),
+		"requested_anchor_xz": [_r4(cam_pos.x), _r4(cam_pos.z)],
+		"actual_anchor_xz": hz_live_audit.get("actual_anchor_xz", [0.0, 0.0]),
+		"anchor_drift_m": float(hz_live_audit.get("anchor_drift_m", 0.0)),
+	}
 
 	# Pull final streaming stats for refinement_readiness
 	var final_v6_stats: Dictionary = last_res
@@ -6495,9 +7204,12 @@ func _settle_all_subsystems_for_camera(
 		"terrain_tris": int(final_v6_stats.get("terrain_tris", 0)),
 		"horizon_tris": hz_tris,
 		"horizon_rings": hz_rings,
+		"horizon_rebuild_ok": hz_rebuild_ok,
+		"horizon_rebuild_error": hz_rebuild_error,
+		"horizon_rebuild": horizon_rebuild_report,
 	}
 	var refinement_readiness: Dictionary = {
-		"ready": settled and (not last_pending_v7),
+		"ready": settled and hz_rebuild_ok and (not last_pending_v7),
 		"api_mode": api_mode,
 		"focus_api_target": str(focus_target.name) if focus_target != null else "",
 		"used_request_visual_focus": used_req_focus,
@@ -6505,7 +7217,7 @@ func _settle_all_subsystems_for_camera(
 		"used_get_visual_readiness": readiness_target != null,
 		"used_stream_relief_v6_around": used_v6_stream,
 		"legacy_fallback_used": legacy_fallback_used,
-		"has_pending_visual_work": last_pending_v7 or (not settled),
+		"has_pending_visual_work": last_pending_v7 or (not settled) or (not hz_rebuild_ok),
 		"ticks": ticks,
 		"settled": settled,
 		"timed_out": (not settled) and (ticks >= MAX_STREAM_TICKS),
@@ -6520,6 +7232,8 @@ func _settle_all_subsystems_for_camera(
 		"v6_refinement_enabled": bool(final_v6_stats.get("v6_active", false)),
 		"habitat_tiles": int(final_v6_stats.get("habitat_tiles", 0)),
 		"horizon_rings": hz_rings,
+		"horizon_rebuild_ok": hz_rebuild_ok,
+		"horizon_rebuild": horizon_rebuild_report,
 		"raw_readiness": last_v7_readiness,
 	}
 	return {"settle_info": settle_info, "refinement_readiness": refinement_readiness}
@@ -6967,20 +7681,25 @@ func _serialize_dump_mesh_instance(
 	var parent_name: String = str(parent_n.name) if parent_n != null else ""
 	var path_lower: String = node_path.to_lower()
 
-	var is_v5_terrain: bool = path_lower.contains("proceduralterrainchunks") or nname == "VoxelSurfaceMesh"
+	var is_surface_patch: bool = nname == "SurfaceRelief" or path_lower.contains("seedsurfacepatchstreamer") or path_lower.contains("/surfacepatch_")
+	var is_v5_terrain: bool = (not is_surface_patch) and (path_lower.contains("proceduralterrainchunks") or nname == "VoxelSurfaceMesh")
 	var is_horizon_terrain: bool = (nname == "TerrainSkirtMesh" or (path_lower.contains("horizonring") and not path_lower.contains("water")))
 	var is_masonry: bool = path_lower.contains("mountaincitypatch")
 	var is_water: bool = path_lower.contains("water") and not path_lower.contains("waterfall") and not path_lower.contains("waterwheel")
 	var is_waterfall: bool = path_lower.contains("waterfall")
 
 	var surfaces: Array[Dictionary] = _serialize_dump_mesh_surfaces(
-		mesh, mi.material_override, mi, nname, parent_name, node_path, xf, is_v5_terrain or is_horizon_terrain
+		mesh, mi.material_override, mi, nname, parent_name, node_path, xf, is_v5_terrain or is_horizon_terrain or is_surface_patch
 	)
 	if surfaces.is_empty():
 		return {}
 
 	var tris: int = 0
 	var has_sem: bool = false
+	var has_v2: bool = false
+	var agg_zone_ids: Dictionary = {}
+	var dominant_zone_id: int = -1
+	var dominant_zone_verts: int = -1
 	for sf: Dictionary in surfaces:
 		var idxd: Dictionary = sf.get("idx", {}) as Dictionary
 		var posd: Dictionary = sf.get("pos", {}) as Dictionary
@@ -6988,9 +7707,22 @@ func _serialize_dump_mesh_instance(
 		tris += (ic / 3) if ic > 0 else (int(posd.get("count", 0)) / 9)
 		if bool(sf.get("has_semantic_channels", false)):
 			has_sem = true
+		if bool(sf.get("has_v2_surface_channels", false)):
+			has_v2 = true
+		for zid_v: Variant in (sf.get("surface_zone_ids", []) as Array):
+			agg_zone_ids[int(zid_v)] = true
+		var sf_dom_id: int = int(sf.get("dominant_surface_zone_id", -1))
+		var sf_v_cnt: int = int(posd.get("count", 0)) / 3
+		if sf_dom_id >= 0 and sf_v_cnt > dominant_zone_verts:
+			dominant_zone_id = sf_dom_id
+			dominant_zone_verts = sf_v_cnt
 
 	var category: String = "other"
-	if is_v5_terrain:
+	if is_surface_patch:
+		category = "surface_patch"
+		tri_telemetry["surface_patch"] = int(tri_telemetry.get("surface_patch", 0)) + tris
+		mesh_counts["surface_patches"] = int(mesh_counts.get("surface_patches", 0)) + 1
+	elif is_v5_terrain:
 		category = "terrain"
 		tri_telemetry["terrain"] = int(tri_telemetry["terrain"]) + tris
 		mesh_counts["terrain_chunks"] = int(mesh_counts["terrain_chunks"]) + 1
@@ -7014,11 +7746,22 @@ func _serialize_dump_mesh_instance(
 		category = "props_arraymesh"
 		tri_telemetry["props_arraymesh"] = int(tri_telemetry["props_arraymesh"]) + tris
 
-	var tag: String = _infer_dump_tag(nname, parent_name, path_lower)
+	if has_v2:
+		_v2_surface_mesh_count += 1
+		mesh_counts["v2_surface_meshes"] = int(mesh_counts.get("v2_surface_meshes", 0)) + 1
+
+	var tag: String = "surface_patch" if is_surface_patch else _infer_dump_tag(nname, parent_name, path_lower)
 	var ring_idx: int = int(mi.get_meta("horizon_ring_index", parent_n.get_meta("horizon_ring_index", 0) if parent_n != null else 0))
 	var lod_idx: int = int(mi.get_meta("lod", mi.get_meta("lod_level", parent_n.get_meta("lod", 0) if parent_n != null else 0)))
 	var node_rev: int = int(mi.get_meta("surface_revision", mi.get_meta("revision", parent_n.get_meta("revision", default_rev) if parent_n != null else default_rev)))
 	var sf0: Dictionary = surfaces[0]
+	var sorted_zone_ids: Array[int] = []
+	for zk_v: Variant in agg_zone_ids.keys():
+		sorted_zone_ids.append(int(zk_v))
+	sorted_zone_ids.sort()
+	var prov: Dictionary = _extract_mesh_provenance(
+		mi, node_path, category, xf, dominant_zone_id, sorted_zone_ids, ring_idx
+	)
 
 	return {
 		"geometry_instance_id": geometry_instance_id,
@@ -7027,9 +7770,23 @@ func _serialize_dump_mesh_instance(
 		"category": category,
 		"name": nname,
 		"node_path": node_path,
+		"mesh_source": str(prov["mesh_source"]),
+		"chunk_coord": prov["chunk_coord"],
+		"chunk_coord_source": str(prov["chunk_coord_source"]),
+		"chunk_size_m": float(prov["chunk_size_m"]),
+		"surface_zone": str(prov["surface_zone"]),
+		"surface_zone_id": int(prov["surface_zone_id"]),
+		"surface_zone_ids": prov["surface_zone_ids"],
+		"owner_id": str(prov["owner_id"]),
+		"owner_numeric_id": int(prov["owner_numeric_id"]),
+		"owner_id_source": str(prov["owner_id_source"]),
+		"has_v2_surface_channels": has_v2,
 		"horizon_ring_index": ring_idx,
 		"lod_index": lod_idx,
 		"material_key": str(sf0.get("material_key", "")),
+		"material_binding_index": int(sf0.get("material_binding_index", -1)),
+		"material_source": str(sf0.get("material_source", "fallback")),
+		"surface_array_source": str(sf0.get("surface_array_source", "none")),
 		"alpha_mode": str(sf0.get("alpha_mode", "opaque")),
 		"alpha_cutoff": float(sf0.get("alpha_cutoff", 0.0)),
 		"cast_shadow": bool(sf0.get("cast_shadow", true)),
@@ -7067,43 +7824,115 @@ func _serialize_dump_mesh_surfaces(
 		if not (verts_raw is PackedVector3Array) or (verts_raw as PackedVector3Array).is_empty():
 			continue
 		var verts: PackedVector3Array = verts_raw as PackedVector3Array
+		var v_count: int = verts.size()
+		var surf_format: int = mesh.surface_get_format(si) if mesh.has_method("surface_get_format") else 0
 		var pos_ref: Dictionary = _append_vec3_array(verts)
 
 		var norms := PackedVector3Array()
 		var nrm_ref: Dictionary = {"off": -1, "count": 0}
 		if arrays.size() > Mesh.ARRAY_NORMAL and arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array and not (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).is_empty():
 			norms = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
-			nrm_ref = _append_vec3_array(norms)
+			if norms.size() != v_count:
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "nrm", v_count, norms.size())
+			else:
+				nrm_ref = _append_vec3_array(norms)
 
 		var uvs := PackedVector2Array()
 		var uv_ref: Dictionary = {"off": -1, "count": 0}
 		if arrays.size() > Mesh.ARRAY_TEX_UV and arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array and not (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty():
 			uvs = arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
-			uv_ref = _append_vec2_array(uvs)
+			if uvs.size() != v_count:
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "uv", v_count, uvs.size())
+			else:
+				uv_ref = _append_vec2_array(uvs)
+
+		var uv2s := PackedVector2Array()
+		var uv2_ref: Dictionary = {"off": -1, "count": 0}
+		var has_uv2: bool = false
+		var has_raw_uv2: bool = (surf_format & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+		if arrays.size() > Mesh.ARRAY_TEX_UV2 and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array and not (arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).is_empty():
+			has_raw_uv2 = true
+			uv2s = arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+			if uv2s.size() != v_count:
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "uv2", v_count, uv2s.size())
+			else:
+				uv2_ref = _append_vec2_array(uv2s)
+				has_uv2 = true
 
 		var raw_cols := PackedColorArray()
+		var has_raw_cols: bool = false
 		if arrays.size() > Mesh.ARRAY_COLOR and arrays[Mesh.ARRAY_COLOR] is PackedColorArray and not (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty():
 			raw_cols = arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+			if raw_cols.size() != v_count:
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "col4", v_count, raw_cols.size())
+				raw_cols = PackedColorArray()
+			else:
+				has_raw_cols = true
 
 		var custom0_ref: Dictionary = {"off": -1, "count": 0}
 		var custom1_ref: Dictionary = {"off": -1, "count": 0}
+		var custom2_ref: Dictionary = {"off": -1, "count": 0}
 		var c0_arr := PackedFloat32Array()
 		var c1_arr := PackedFloat32Array()
+		var c2_arr := PackedFloat32Array()
+		var has_c0: bool = false
+		var has_c1: bool = false
+		var has_c2: bool = false
 		var has_sem: bool = false
-		if export_semantic and arrays.size() > Mesh.ARRAY_CUSTOM1:
-			c0_arr = _as_f32_custom(arrays[Mesh.ARRAY_CUSTOM0])
-			c1_arr = _as_f32_custom(arrays[Mesh.ARRAY_CUSTOM1])
-			if c0_arr.size() == verts.size() * 4 and c1_arr.size() == verts.size() * 4:
+		var has_raw_c2: bool = (surf_format & Mesh.ARRAY_FORMAT_CUSTOM2) != 0
+
+		if arrays.size() > Mesh.ARRAY_CUSTOM0:
+			var c0_chk: Dictionary = _as_f32_custom_checked(arrays[Mesh.ARRAY_CUSTOM0], v_count)
+			if bool(c0_chk["truncated"]):
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "custom0", int(c0_chk["expected"]), int(c0_chk["actual"]))
+			elif bool(c0_chk["present"]):
+				c0_arr = c0_chk["data"] as PackedFloat32Array
 				custom0_ref = _append_f32_array(c0_arr)
+				has_c0 = true
+
+		if arrays.size() > Mesh.ARRAY_CUSTOM1:
+			var c1_chk: Dictionary = _as_f32_custom_checked(arrays[Mesh.ARRAY_CUSTOM1], v_count)
+			if bool(c1_chk["truncated"]):
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "custom1", int(c1_chk["expected"]), int(c1_chk["actual"]))
+			elif bool(c1_chk["present"]):
+				c1_arr = c1_chk["data"] as PackedFloat32Array
 				custom1_ref = _append_f32_array(c1_arr)
-				has_sem = true
+				has_c1 = true
+
+		if arrays.size() > Mesh.ARRAY_CUSTOM2:
+			var c2_chk: Dictionary = _as_f32_custom_checked(arrays[Mesh.ARRAY_CUSTOM2], v_count)
+			if bool(c2_chk["present"]) or bool(c2_chk["truncated"]):
+				has_raw_c2 = true
+			if bool(c2_chk["truncated"]):
+				_record_surface_channel_error("truncated_attribute_array", node_path, si, "custom2", int(c2_chk["expected"]), int(c2_chk["actual"]))
+			elif bool(c2_chk["present"]):
+				c2_arr = c2_chk["data"] as PackedFloat32Array
+				custom2_ref = _append_f32_array(c2_arr)
+				has_c2 = true
+
+		if has_c0 and has_c1:
+			has_sem = true
 
 		var col4_ref: Dictionary = {"off": -1, "count": 0}
 		var col_ref: Dictionary = {"off": -1, "count": 0}
-		if not raw_cols.is_empty():
-			if export_semantic:
-				col4_ref = _append_color_rgba_array(raw_cols)
-			if has_sem:
+		var col4_space: String = "none"
+		var col4_min_a: float = 1.0
+		var col4_max_a: float = 1.0
+		var col4_has_alpha_blend: bool = false
+		if has_raw_cols:
+			# Always preserve raw linear RGBA (RGB + Alpha secondary blend weight) in col4!
+			col4_ref = _append_color_rgba_array(raw_cols)
+			col4_space = "raw_linear_rgba"
+			col4_min_a = raw_cols[0].a
+			col4_max_a = raw_cols[0].a
+			for ci: int in range(raw_cols.size()):
+				var ca: float = raw_cols[ci].a
+				if ca < col4_min_a:
+					col4_min_a = ca
+				if ca > col4_max_a:
+					col4_max_a = ca
+			col4_has_alpha_blend = col4_min_a < 0.999
+			if has_sem and export_semantic:
 				var eval_cols: PackedColorArray = evaluate_v5_semantic_vertex_colors(
 					verts, norms, raw_cols, c0_arr, c1_arr, world_xf
 				)
@@ -7116,6 +7945,7 @@ func _serialize_dump_mesh_surfaces(
 			)
 			col_ref = _append_color_rgb_array(eval_cols2)
 			col4_ref = _append_color_rgba_array(eval_cols2)
+			col4_space = "evaluated_semantic_rgba"
 
 		var idx_arr := PackedInt32Array()
 		var idx_ref: Dictionary = {"off": -1, "count": 0}
@@ -7145,6 +7975,87 @@ func _serialize_dump_mesh_surfaces(
 			if mat_res is ShaderMaterial:
 				mat_hint["color"] = [1.0, 1.0, 1.0, 1.0]
 
+		# Summarize CUSTOM2 (roadS_m, roadD_m, zoneId, gradeId) and UV2 (kitLayer, secondaryLayer)
+		var zone_hist: Dictionary = {}
+		var grade_set: Dictionary = {}
+		var road_s_min: float = 0.0
+		var road_s_max: float = 0.0
+		var road_d_min: float = 0.0
+		var road_d_max: float = 0.0
+		if has_c2 and c2_arr.size() >= 4:
+			road_s_min = c2_arr[0]
+			road_s_max = c2_arr[0]
+			road_d_min = c2_arr[1]
+			road_d_max = c2_arr[1]
+			for vi: int in range(v_count):
+				var b: int = vi * 4
+				var rs: float = c2_arr[b + 0]
+				var rd: float = c2_arr[b + 1]
+				var zid: int = int(floor(c2_arr[b + 2] + 0.5))
+				var gid: int = int(floor(c2_arr[b + 3] + 0.5))
+				if rs < road_s_min:
+					road_s_min = rs
+				if rs > road_s_max:
+					road_s_max = rs
+				if rd < road_d_min:
+					road_d_min = rd
+				if rd > road_d_max:
+					road_d_max = rd
+				zone_hist[zid] = int(zone_hist.get(zid, 0)) + 1
+				grade_set[gid] = true
+		var surface_zone_ids: Array[int] = []
+		var dominant_zone_id: int = -1
+		var dominant_zone_cnt: int = -1
+		for zk: Variant in zone_hist.keys():
+			var zi: int = int(zk)
+			surface_zone_ids.append(zi)
+			var cnt_z: int = int(zone_hist[zk])
+			if cnt_z > dominant_zone_cnt or (cnt_z == dominant_zone_cnt and (dominant_zone_id < 0 or zi < dominant_zone_id)):
+				dominant_zone_cnt = cnt_z
+				dominant_zone_id = zi
+		surface_zone_ids.sort()
+		var road_grade_ids: Array[int] = []
+		for gk_i: Variant in grade_set.keys():
+			road_grade_ids.append(int(gk_i))
+		road_grade_ids.sort()
+
+		var primary_kits_set: Dictionary = {}
+		var secondary_kits_set: Dictionary = {}
+		if has_uv2:
+			for vi2: int in range(uv2s.size()):
+				var u2: Vector2 = uv2s[vi2]
+				primary_kits_set[int(floor(u2.x + 0.5))] = true
+				secondary_kits_set[int(floor(u2.y + 0.5))] = true
+		var primary_kit_layers: Array[int] = []
+		for pk: Variant in primary_kits_set.keys():
+			primary_kit_layers.append(int(pk))
+		primary_kit_layers.sort()
+		var secondary_kit_layers: Array[int] = []
+		for sk: Variant in secondary_kits_set.keys():
+			secondary_kit_layers.append(int(sk))
+		secondary_kit_layers.sort()
+
+		var is_v2_surface: bool = (
+			has_raw_c2
+			or has_raw_uv2
+			or has_c2
+			or has_uv2
+			or nname == "SurfaceRelief"
+			or (mi != null and (int(mi.get_meta("material_layout_version", 1)) >= 2 or bool(mi.get_meta("has_v2_surface_channels", false))))
+		)
+		var has_v2_complete: bool = has_c2 and has_uv2 and col4_ref["count"] == v_count * 4
+		if is_v2_surface:
+			_v2_surface_count += 1
+			if has_v2_complete:
+				_v2_complete_surface_count += 1
+			else:
+				if not has_c2:
+					_v2_missing_custom2_count += 1
+				if not has_uv2:
+					_v2_missing_uv2_count += 1
+				if col4_ref["count"] != v_count * 4:
+					_v2_missing_col4_count += 1
+
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)
 		hc.update(verts.to_byte_array())
@@ -7152,6 +8063,10 @@ func _serialize_dump_mesh_surfaces(
 			hc.update(norms.to_byte_array())
 		if not uvs.is_empty():
 			hc.update(uvs.to_byte_array())
+		if has_uv2:
+			hc.update(uv2s.to_byte_array())
+		if has_c2:
+			hc.update(c2_arr.to_byte_array())
 		if not idx_arr.is_empty():
 			hc.update(idx_arr.to_byte_array())
 		var surf_content_hash: String = hc.finish().hex_encode()
@@ -7160,14 +8075,36 @@ func _serialize_dump_mesh_surfaces(
 			"pos": pos_ref,
 			"nrm": nrm_ref,
 			"uv": uv_ref,
+			"uv2": uv2_ref,
 			"col": col_ref,
 			"col4": col4_ref,
+			"col4_space": col4_space,
+			"col4_alpha_range": [_r4(col4_min_a), _r4(col4_max_a)],
+			"col4_has_alpha_blend": col4_has_alpha_blend,
 			"custom0": custom0_ref,
 			"custom1": custom1_ref,
+			"custom2": custom2_ref,
 			"idx": idx_ref,
 			"has_uv": uv_ref["count"] > 0,
+			"has_uv2": has_uv2,
+			"has_custom0": has_c0,
+			"has_custom1": has_c1,
+			"has_custom2": has_c2,
 			"has_semantic_channels": has_sem,
+			"has_v2_surface_channels": is_v2_surface and has_v2_complete,
+			"is_v2_surface": is_v2_surface,
+			"surface_zone_ids": surface_zone_ids,
+			"dominant_surface_zone_id": dominant_zone_id,
+			"road_grade_ids": road_grade_ids,
+			"road_s_range": [_r4(road_s_min), _r4(road_s_max)] if has_c2 else [],
+			"road_d_range": [_r4(road_d_min), _r4(road_d_max)] if has_c2 else [],
+			"primary_kit_layers": primary_kit_layers,
+			"secondary_kit_layers": secondary_kit_layers,
 			"material_key": str(mat_fid["material_key"]),
+			"material_binding_index": -1,
+			"material_source": str(mat_fid.get("material_source", "fallback")),
+			"surface_array_source": str(mat_fid.get("surface_array_source", "none")),
+			"texture_manifest_sha256": str(mat_fid.get("texture_manifest_sha256", "")),
 			"alpha_mode": str(mat_fid["alpha_mode"]),
 			"alpha_cutoff": float(mat_fid["alpha_cutoff"]),
 			"cast_shadow": bool(mat_fid["cast_shadow"]),
@@ -7803,6 +8740,10 @@ func _extract_dump_material_hint(
 	var alpha_m: String = str(mat_fid.get("alpha_mode", "opaque"))
 	var out: Dictionary = {
 		"material_key": str(mat_fid.get("material_key", "")),
+		"material_source": str(mat_fid.get("material_source", "fallback")),
+		"surface_array_source": str(mat_fid.get("surface_array_source", "none")),
+		"use_surface_array": bool(mat_fid.get("use_surface_array", false)),
+		"material_layout_version": int(mat_fid.get("material_layout_version", 1)),
 		"alpha_mode": alpha_m,
 		"alpha_cutoff": float(mat_fid.get("alpha_cutoff", 0.0)),
 		"cast_shadow": bool(mat_fid.get("cast_shadow", true)),
@@ -7989,3 +8930,681 @@ func _bake_uv_albedo_colors(uvs: PackedVector2Array, mat_res: Material) -> Packe
 		var ao: float = lerpf(1.0, clampf(c.a, 0.35, 1.0), 0.55)
 		cols[i] = Color(c.r * ao, c.g * ao, c.b * ao, 1.0)
 	return cols
+
+
+# ============================================================================
+# V5-03 Surface Channel, Provenance & Post-Rebuild Integrity Validation Helpers
+# ============================================================================
+
+func _record_surface_channel_error(
+	code: String,
+	node_path: String,
+	surface_index: int,
+	channel: String,
+	expected: int,
+	actual: int
+) -> void:
+	_v2_truncated_array_count += 1
+	_surface_channel_errors.append({
+		"code": code,
+		"node_path": node_path,
+		"surface_index": surface_index,
+		"channel": channel,
+		"expected": expected,
+		"actual": actual,
+	})
+
+
+static func _as_f32_custom_checked(v: Variant, v_count: int) -> Dictionary:
+	var expected_f32: int = v_count * 4
+	if v == null:
+		return {"present": false, "truncated": false, "data": PackedFloat32Array(), "expected": expected_f32, "actual": 0}
+	if v is PackedFloat32Array:
+		var fa: PackedFloat32Array = v as PackedFloat32Array
+		if fa.is_empty():
+			return {"present": false, "truncated": false, "data": fa, "expected": expected_f32, "actual": 0}
+		if fa.size() != expected_f32:
+			return {"present": true, "truncated": true, "data": PackedFloat32Array(), "expected": expected_f32, "actual": fa.size()}
+		return {"present": true, "truncated": false, "data": fa, "expected": expected_f32, "actual": fa.size()}
+	if v is PackedByteArray:
+		var pb: PackedByteArray = v as PackedByteArray
+		if pb.is_empty():
+			return {"present": false, "truncated": false, "data": PackedFloat32Array(), "expected": expected_f32 * 4, "actual": 0}
+		if pb.size() != expected_f32 * 4:
+			return {"present": true, "truncated": true, "data": PackedFloat32Array(), "expected": expected_f32 * 4, "actual": pb.size()}
+		return {"present": true, "truncated": false, "data": pb.to_float32_array(), "expected": expected_f32, "actual": expected_f32}
+	return {"present": false, "truncated": false, "data": PackedFloat32Array(), "expected": expected_f32, "actual": 0}
+
+
+static func _surface_zone_name(zone_id: int) -> String:
+	if zone_id >= 0 and zone_id < SURFACE_ZONE_NAMES.size():
+		return SURFACE_ZONE_NAMES[zone_id]
+	return ""
+
+
+static func _derive_numeric_owner_id(owner_str: String) -> int:
+	if owner_str.is_valid_int():
+		return int(owner_str)
+	var hc := HashingContext.new()
+	hc.start(HashingContext.HASH_SHA256)
+	hc.update(owner_str.to_utf8_buffer())
+	var digest: PackedByteArray = hc.finish()
+	if digest.size() < 4:
+		return 1
+	var h: int = (int(digest[0]) << 24) | (int(digest[1]) << 16) | (int(digest[2]) << 8) | int(digest[3])
+	h = h & 0x7FFFFFFF
+	return h if h > 0 else 1
+
+
+static func _parse_coord_suffix(node_name: String, prefix: String) -> Array:
+	if not node_name.begins_with(prefix):
+		return []
+	var rest: String = node_name.substr(prefix.length())
+	var parts: PackedStringArray = rest.split("_")
+	if parts.size() >= 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+		return [int(parts[0]), int(parts[1])]
+	return []
+
+
+func _extract_mesh_provenance(
+	mi: MeshInstance3D,
+	node_path: String,
+	category: String,
+	xf: Transform3D,
+	dominant_zone_id: int,
+	surface_zone_ids: Array[int],
+	ring_idx: int
+) -> Dictionary:
+	var nname: String = str(mi.name)
+	var path_lower: String = node_path.to_lower()
+
+	# Walk from mi up to _current_export_root for inherited metadata.
+	var explicit_source: String = ""
+	var explicit_owner: String = ""
+	var owner_source: String = ""
+	var explicit_zone: String = ""
+	var explicit_zone_id: int = -1
+	var explicit_chunk: Array = []
+	var chunk_source: String = ""
+	var chunk_size_m: float = 32.0
+	var edge_id: String = ""
+	var relief_cat: String = ""
+
+	var cur: Node = mi
+	var depth: int = 0
+	while cur != null and depth < 32:
+		if explicit_source.is_empty() and cur.has_meta("mesh_source"):
+			explicit_source = str(cur.get_meta("mesh_source", "")).strip_edges()
+		if explicit_owner.is_empty() and cur.has_meta("owner_id"):
+			var ow_v: Variant = cur.get_meta("owner_id", null)
+			if ow_v is int and int(ow_v) > 0:
+				explicit_owner = str(int(ow_v))
+				owner_source = "node_meta" if cur == mi else "ancestor_meta"
+			elif ow_v is String and not (ow_v as String).strip_edges().is_empty():
+				explicit_owner = (ow_v as String).strip_edges()
+				owner_source = "node_meta" if cur == mi else "ancestor_meta"
+		if explicit_zone.is_empty() and cur.has_meta("surface_zone"):
+			explicit_zone = str(cur.get_meta("surface_zone", "")).strip_edges()
+		if explicit_zone_id < 0 and cur.has_meta("surface_zone_id"):
+			explicit_zone_id = int(cur.get_meta("surface_zone_id", -1))
+		if explicit_chunk.is_empty():
+			if cur.has_meta("chunk_coord"):
+				var cc_v: Variant = cur.get_meta("chunk_coord", null)
+				if cc_v is Vector2i:
+					var cc2: Vector2i = cc_v as Vector2i
+					explicit_chunk = [cc2.x, cc2.y]
+					chunk_source = "meta_chunk_coord"
+				elif cc_v is Array and (cc_v as Array).size() >= 2:
+					explicit_chunk = [int((cc_v as Array)[0]), int((cc_v as Array)[1])]
+					chunk_source = "meta_chunk_coord"
+			elif cur.has_meta("tile_x") and cur.has_meta("tile_z"):
+				explicit_chunk = [int(cur.get_meta("tile_x", 0)), int(cur.get_meta("tile_z", 0))]
+				chunk_source = "meta_tile_xz"
+			else:
+				var cname: String = str(cur.name)
+				var sp_c: Array = _parse_coord_suffix(cname, "SurfacePatch_")
+				if not sp_c.is_empty():
+					explicit_chunk = sp_c
+					chunk_source = "node_name_surface_patch"
+					chunk_size_m = 8.0
+				else:
+					var tc_c: Array = _parse_coord_suffix(cname, "TerrainChunk_")
+					if not tc_c.is_empty():
+						explicit_chunk = tc_c
+						chunk_source = "node_name_terrain_chunk"
+						chunk_size_m = 32.0
+		if edge_id.is_empty() and cur.has_meta("edge_id"):
+			edge_id = str(cur.get_meta("edge_id", "")).strip_edges()
+		if relief_cat.is_empty() and cur.has_meta("relief_category"):
+			relief_cat = str(cur.get_meta("relief_category", "")).strip_edges().to_lower()
+		if cur == _current_export_root:
+			break
+		cur = cur.get_parent()
+		depth += 1
+
+	var mesh_source: String = explicit_source
+	if mesh_source.is_empty():
+		if category == "surface_patch":
+			mesh_source = "surface_patch_streamer"
+		elif category == "terrain":
+			mesh_source = "terrain_streamer"
+		elif category == "horizon":
+			mesh_source = "horizon"
+		elif path_lower.contains("firstpersonviewmodelroot"):
+			mesh_source = "viewmodel"
+		elif relief_cat == "street" or relief_cat == "bridge" or path_lower.contains("street") or path_lower.contains("bridge"):
+			mesh_source = "street_builder"
+		elif relief_cat == "retaining" or path_lower.contains("retaining"):
+			mesh_source = "retaining_wall"
+		elif category == "masonry" or relief_cat == "plinth" or path_lower.contains("plinth"):
+			mesh_source = "mountain_city_plinth"
+		elif category == "capital_outer":
+			mesh_source = "capital_terrace"
+		elif category == "water":
+			mesh_source = "water_system"
+		elif path_lower.contains("seedhabitatrenderer"):
+			mesh_source = "habitat_renderer"
+		elif not relief_cat.is_empty():
+			mesh_source = relief_cat
+		else:
+			mesh_source = "scene_mesh"
+
+	if explicit_chunk.is_empty():
+		var origin_pos: Vector3 = xf.origin
+		if mi.mesh != null:
+			origin_pos = xf * mi.mesh.get_aabb().get_center()
+		explicit_chunk = [floori(origin_pos.x / 32.0), floori(origin_pos.z / 32.0)]
+		chunk_source = "world_origin_32m"
+		chunk_size_m = 32.0
+
+	var resolved_zone_id: int = dominant_zone_id if dominant_zone_id >= 0 else explicit_zone_id
+	var surface_zone: String = explicit_zone
+	if surface_zone.is_empty() and resolved_zone_id >= 0:
+		surface_zone = _surface_zone_name(resolved_zone_id)
+	if surface_zone.is_empty():
+		if not relief_cat.is_empty():
+			surface_zone = relief_cat
+		elif category == "terrain":
+			surface_zone = "natural"
+		elif category == "horizon":
+			surface_zone = "horizon_distant"
+		elif category == "surface_patch":
+			surface_zone = "natural"
+		else:
+			surface_zone = category
+
+	var owner_id: String = explicit_owner
+	if owner_id.is_empty():
+		if category == "surface_patch":
+			owner_id = "surface_patch:%d,%d" % [int(explicit_chunk[0]), int(explicit_chunk[1])]
+			owner_source = "surface_patch_tile"
+		elif category == "terrain":
+			owner_id = "terrain_chunk:%d,%d" % [int(explicit_chunk[0]), int(explicit_chunk[1])]
+			owner_source = "terrain_chunk"
+		elif category == "horizon":
+			owner_id = "horizon_ring:%d" % ring_idx
+			owner_source = "horizon_ring"
+		elif not edge_id.is_empty():
+			owner_id = "street:%s" % edge_id
+			owner_source = "edge_id"
+		else:
+			owner_id = "%s:%s" % [mesh_source, nname]
+			owner_source = "category_fallback"
+
+	var out_zone_ids: Array[int] = surface_zone_ids.duplicate()
+	if out_zone_ids.is_empty() and resolved_zone_id >= 0:
+		out_zone_ids.append(resolved_zone_id)
+
+	return {
+		"mesh_source": mesh_source,
+		"chunk_coord": [int(explicit_chunk[0]), int(explicit_chunk[1])],
+		"chunk_coord_source": chunk_source,
+		"chunk_size_m": chunk_size_m,
+		"surface_zone": surface_zone,
+		"surface_zone_id": resolved_zone_id,
+		"surface_zone_ids": out_zone_ids,
+		"owner_id": owner_id,
+		"owner_numeric_id": _derive_numeric_owner_id(owner_id),
+		"owner_id_source": owner_source,
+	}
+
+
+static func _finalize_material_bindings(
+	material_manifest_exported: Dictionary,
+	array_meshes: Array[Dictionary],
+	multimeshes: Array[Dictionary]
+) -> void:
+	var materials: Dictionary = material_manifest_exported.get("materials", {}) as Dictionary
+	for am: Dictionary in array_meshes:
+		var surfs: Array = am.get("surfaces", []) as Array
+		for sf_v: Variant in surfs:
+			if not (sf_v is Dictionary):
+				continue
+			var sf: Dictionary = sf_v as Dictionary
+			var mk: String = str(sf.get("material_key", ""))
+			var m_entry: Dictionary = materials.get(mk, {}) as Dictionary
+			var b_idx: int = int(m_entry.get("material_binding_index", -1))
+			sf["material_binding_index"] = b_idx
+			var mhint: Dictionary = sf.get("mat", {}) as Dictionary
+			if not mhint.is_empty():
+				mhint["material_binding_index"] = b_idx
+		if not surfs.is_empty() and surfs[0] is Dictionary:
+			am["material_binding_index"] = int((surfs[0] as Dictionary).get("material_binding_index", -1))
+
+	for mm: Dictionary in multimeshes:
+		var m_surfs: Array = mm.get("surfaces", []) as Array
+		for sf_v2: Variant in m_surfs:
+			if not (sf_v2 is Dictionary):
+				continue
+			var sf2: Dictionary = sf_v2 as Dictionary
+			var mk2: String = str(sf2.get("material_key", ""))
+			var m_entry2: Dictionary = materials.get(mk2, {}) as Dictionary
+			sf2["material_binding_index"] = int(m_entry2.get("material_binding_index", -1))
+		if not m_surfs.is_empty() and m_surfs[0] is Dictionary:
+			mm["material_binding_index"] = int((m_surfs[0] as Dictionary).get("material_binding_index", -1))
+
+
+func _audit_live_horizon_state(hz: Node, cam_pos: Vector3, expected_rings: int) -> Dictionary:
+	var out: Dictionary = {
+		"horizon_present": false,
+		"expected_rings": expected_rings,
+		"live_ring_count": 0,
+		"live_ring_indices": [],
+		"empty_rings": [],
+		"live_triangles": 0,
+		"reported_rings": 0,
+		"reported_triangles": 0,
+		"requested_anchor_xz": [_r4(cam_pos.x), _r4(cam_pos.z)],
+		"actual_anchor_xz": [_r4(cam_pos.x), _r4(cam_pos.z)],
+		"anchor_drift_m": 0.0,
+	}
+	if hz == null or not is_instance_valid(hz):
+		return out
+	out["horizon_present"] = true
+	if hz.has_method("get_ring_stats"):
+		var rs_v: Variant = hz.call("get_ring_stats")
+		if rs_v is Dictionary:
+			var rs: Dictionary = rs_v as Dictionary
+			out["reported_rings"] = int(rs.get("ring_count", 0))
+			out["reported_triangles"] = int(rs.get("total_triangles", 0))
+	var lc_v: Variant = hz.get("_last_camera_pos")
+	if lc_v is Vector3:
+		var lc: Vector3 = lc_v as Vector3
+		out["actual_anchor_xz"] = [_r4(lc.x), _r4(lc.z)]
+		out["anchor_drift_m"] = _r4(Vector2(lc.x, lc.z).distance_to(Vector2(cam_pos.x, cam_pos.z)))
+	elif hz.has_method("get_horizon_anchor_xz"):
+		var ha_v: Variant = hz.call("get_horizon_anchor_xz")
+		if ha_v is Vector2:
+			var ha: Vector2 = ha_v as Vector2
+			out["actual_anchor_xz"] = [_r4(ha.x), _r4(ha.y)]
+			out["anchor_drift_m"] = _r4(ha.distance_to(Vector2(cam_pos.x, cam_pos.z)))
+
+	var ring_tris_by_idx: Dictionary = {}
+	var stack: Array[Node] = [hz]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		var cname: String = str(cur.name)
+		if cname.begins_with("_RetiringHorizonRing_"):
+			continue
+		if cur is Node3D and not (cur as Node3D).visible:
+			continue
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			var c_low: String = cname.to_lower()
+			var p_low: String = str(mi.get_parent().name).to_lower() if mi.get_parent() != null else ""
+			var is_hz_terrain: bool = (cname == "TerrainSkirtMesh" or (p_low.contains("horizonring") and not c_low.contains("water")))
+			if is_hz_terrain:
+				var ridx: int = int(mi.get_meta("horizon_ring_index", mi.get_parent().get_meta("horizon_ring_index", 0) if mi.get_parent() != null else 0))
+				var rtris: int = 0
+				if mi.mesh != null:
+					for si: int in range(mi.mesh.get_surface_count()):
+						var arrs: Array = mi.mesh.surface_get_arrays(si)
+						if arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+							rtris += (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+						elif arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+							rtris += (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+				ring_tris_by_idx[ridx] = int(ring_tris_by_idx.get(ridx, 0)) + rtris
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	var ring_indices: Array[int] = []
+	var empty_rings: Array[int] = []
+	var total_tris: int = 0
+	for r_v: Variant in ring_tris_by_idx.keys():
+		var ri: int = int(r_v)
+		var rt: int = int(ring_tris_by_idx[r_v])
+		total_tris += rt
+		if rt > 0:
+			ring_indices.append(ri)
+		else:
+			empty_rings.append(ri)
+	if expected_rings > 0:
+		for req_r: int in range(1, expected_rings + 1):
+			if not ring_tris_by_idx.has(req_r) or int(ring_tris_by_idx.get(req_r, 0)) <= 0:
+				if not empty_rings.has(req_r):
+					empty_rings.append(req_r)
+	ring_indices.sort()
+	empty_rings.sort()
+	out["live_ring_count"] = ring_indices.size()
+	out["live_ring_indices"] = ring_indices
+	out["empty_rings"] = empty_rings
+	out["live_triangles"] = total_tris
+	return out
+
+
+func _audit_live_scene_tree_meshes(
+	root_node: Node,
+	cam_pos: Vector3,
+	frustum_active: bool,
+	frustum: Dictionary,
+	opts: Dictionary = {}
+) -> Dictionary:
+	var hz: Node = _resolve_horizon_node_from_root(root_node)
+	var hz_has_rings_api: bool = (hz != null and is_instance_valid(hz) and (hz.has_method("rebuild_relief_rings_atomic") or hz.has_method("get_ring_stats")))
+	var expected_rings: int = int(opts.get("expected_horizon_rings", 3)) if (hz_has_rings_api or bool(opts.get("require_horizon_rings", false))) else 0
+	var hz_audit: Dictionary = _audit_live_horizon_state(hz, cam_pos, expected_rings)
+
+	var live_terrain_total: int = 0
+	var live_terrain_in_frustum: int = 0
+	var live_surface_patch_total: int = 0
+	var live_surface_patch_in_frustum: int = 0
+	var live_horizon_total: int = 0
+	var live_horizon_in_frustum: int = 0
+	var is_in_tree: bool = root_node.is_inside_tree()
+
+	var stack: Array[Dictionary] = [{"node": root_node, "path": "", "vis": true, "xf": Transform3D.IDENTITY}]
+	while not stack.is_empty():
+		var item: Dictionary = stack.pop_back() as Dictionary
+		var cur: Node = item["node"] as Node
+		var cname: String = str(cur.name)
+		if cname in EXCLUDED_SUBTREE_NAMES or cname == "SeedHabitatRenderer" or cname.begins_with("_RetiringHorizonRing_"):
+			continue
+		var cvis: bool = bool(item["vis"])
+		var cxf: Transform3D = item["xf"] as Transform3D
+		if cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			cvis = cvis and n3.visible
+			if not cvis:
+				continue
+			cxf = n3.global_transform if (is_in_tree and n3.is_inside_tree()) else (cxf * n3.transform)
+		var ppath: String = str(item["path"])
+		var cpath: String = cname if ppath.is_empty() else ("%s/%s" % [ppath, cname])
+		var pl: String = cpath.to_lower()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				var is_sp: bool = cname == "SurfaceRelief" or pl.contains("seedsurfacepatchstreamer") or pl.contains("/surfacepatch_")
+				var is_ter: bool = (not is_sp) and (pl.contains("proceduralterrainchunks") or cname == "VoxelSurfaceMesh")
+				var is_hz: bool = (cname == "TerrainSkirtMesh" or (pl.contains("horizonring") and not pl.contains("water")))
+				if is_sp or is_ter or is_hz:
+					var in_f: bool = true
+					if frustum_active and bool(frustum.get("valid", false)):
+						var wa: AABB = cxf * mi.mesh.get_aabb()
+						var cp: Vector3 = frustum["pos"] as Vector3
+						var dmm: Vector2 = _aabb_min_max_distance_to_point(wa, cp)
+						if mi.visibility_range_end > 0.0 and dmm.x > (mi.visibility_range_end + mi.visibility_range_end_margin):
+							in_f = false
+						elif mi.visibility_range_begin > 0.0 and dmm.y < maxf(0.0, mi.visibility_range_begin - mi.visibility_range_begin_margin):
+							in_f = false
+						else:
+							in_f = classify_aabb_against_frustum(wa, frustum) == "visible_in_frustum"
+					if is_sp:
+						live_surface_patch_total += 1
+						if in_f:
+							live_surface_patch_in_frustum += 1
+					elif is_ter:
+						live_terrain_total += 1
+						if in_f:
+							live_terrain_in_frustum += 1
+					elif is_hz:
+						live_horizon_total += 1
+						if in_f:
+							live_horizon_in_frustum += 1
+		for ch: Node in cur.get_children():
+			stack.append({"node": ch, "path": cpath, "vis": cvis, "xf": cxf})
+
+	return {
+		"horizon_rings_api_active": hz_has_rings_api,
+		"horizon": hz_audit,
+		"live_terrain_meshes": live_terrain_total,
+		"live_terrain_in_frustum": live_terrain_in_frustum,
+		"live_surface_patch_meshes": live_surface_patch_total,
+		"live_surface_patch_in_frustum": live_surface_patch_in_frustum,
+		"live_horizon_meshes": live_horizon_total,
+		"live_horizon_in_frustum": live_horizon_in_frustum,
+	}
+
+
+static func _validate_bin_span(
+	ref_v: Variant,
+	bin_len: int,
+	expected_count: int,
+	required: bool,
+	label: String,
+	errors: Array[Dictionary]
+) -> bool:
+	if not (ref_v is Dictionary):
+		if required:
+			errors.append({"code": "truncated_attribute_array", "channel": label, "detail": "missing_span_dict"})
+			return false
+		return true
+	var ref: Dictionary = ref_v as Dictionary
+	var off: int = int(ref.get("off", -1))
+	var cnt: int = int(ref.get("count", 0))
+	if cnt == 0 and off < 0:
+		if required:
+			errors.append({"code": "truncated_attribute_array", "channel": label, "detail": "empty_required_span"})
+			return false
+		return true
+	if off < 0 or cnt <= 0 or (off % 4) != 0:
+		errors.append({"code": "truncated_attribute_array", "channel": label, "detail": "invalid_offset_or_count", "off": off, "count": cnt})
+		return false
+	if expected_count > 0 and cnt != expected_count:
+		errors.append({"code": "truncated_attribute_array", "channel": label, "detail": "count_mismatch", "expected": expected_count, "actual": cnt})
+		return false
+	if off + cnt * 4 > bin_len:
+		errors.append({"code": "truncated_attribute_array", "channel": label, "detail": "span_exceeds_bin_bytes", "off": off, "count": cnt, "bin_bytes": bin_len})
+		return false
+	return true
+
+
+## Authoritative post-rebuild & binary-buffer integrity validator (hard-fails on empty
+## horizon rings, anchor mismatch, live/exported mismatch, or truncated attribute arrays).
+static func validate_world_dump_integrity(
+	dump_payload: Dictionary,
+	bin_bytes: PackedByteArray,
+	opts: Dictionary = {}
+) -> Dictionary:
+	var errors: Array[Dictionary] = []
+	var bin_len: int = bin_bytes.size()
+	var max_hz_drift_m: float = float(opts.get("max_horizon_anchor_drift_m", DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M))
+
+	# 1. Any attribute truncation observed directly on live Godot ArrayMeshes
+	for src_err_v: Variant in (opts.get("_surface_channel_errors", []) as Array):
+		if src_err_v is Dictionary:
+			errors.append((src_err_v as Dictionary).duplicate(true))
+
+	# 2. Validate binary buffer integrity & v2 channel completeness for every array_mesh surface
+	var array_meshes: Array = dump_payload.get("array_meshes", []) as Array
+	var bindings: Array = dump_payload.get("material_bindings", []) as Array
+	var exported_terrain_cnt: int = 0
+	var exported_horizon_cnt: int = 0
+	var v2_checked: int = 0
+	var v2_complete: int = 0
+
+	for am_v: Variant in array_meshes:
+		if not (am_v is Dictionary):
+			continue
+		var am: Dictionary = am_v as Dictionary
+		var cat: String = str(am.get("category", ""))
+		var npath: String = str(am.get("node_path", ""))
+		if cat == "terrain":
+			exported_terrain_cnt += 1
+		elif cat == "horizon":
+			exported_horizon_cnt += 1
+
+		var surfs: Array = am.get("surfaces", []) as Array
+		for si: int in range(surfs.size()):
+			var sf_v: Variant = surfs[si]
+			if not (sf_v is Dictionary):
+				continue
+			var sf: Dictionary = sf_v as Dictionary
+			var pfx: String = "%s[%d]" % [npath, si]
+			var pos_d: Dictionary = sf.get("pos", {}) as Dictionary
+			var pos_cnt: int = int(pos_d.get("count", 0))
+			if pos_cnt <= 0 or (pos_cnt % 3) != 0:
+				errors.append({"code": "truncated_attribute_array", "channel": pfx + ".pos", "detail": "invalid_vertex_count", "count": pos_cnt})
+				continue
+			var v_cnt: int = pos_cnt / 3
+			_validate_bin_span(sf.get("pos"), bin_len, v_cnt * 3, true, pfx + ".pos", errors)
+			_validate_bin_span(sf.get("nrm"), bin_len, v_cnt * 3, false, pfx + ".nrm", errors)
+			_validate_bin_span(sf.get("uv"), bin_len, v_cnt * 2, false, pfx + ".uv", errors)
+			_validate_bin_span(sf.get("uv2"), bin_len, v_cnt * 2, false, pfx + ".uv2", errors)
+			_validate_bin_span(sf.get("col"), bin_len, v_cnt * 3, false, pfx + ".col", errors)
+			_validate_bin_span(sf.get("col4"), bin_len, v_cnt * 4, false, pfx + ".col4", errors)
+			_validate_bin_span(sf.get("custom0"), bin_len, v_cnt * 4, false, pfx + ".custom0", errors)
+			_validate_bin_span(sf.get("custom1"), bin_len, v_cnt * 4, false, pfx + ".custom1", errors)
+			_validate_bin_span(sf.get("custom2"), bin_len, v_cnt * 4, false, pfx + ".custom2", errors)
+			var idx_d: Dictionary = sf.get("idx", {}) as Dictionary
+			var idx_cnt: int = int(idx_d.get("count", 0))
+			if idx_cnt > 0:
+				if (idx_cnt % 3) != 0:
+					errors.append({"code": "truncated_attribute_array", "channel": pfx + ".idx", "detail": "index_count_not_div3", "count": idx_cnt})
+				else:
+					_validate_bin_span(idx_d, bin_len, idx_cnt, true, pfx + ".idx", errors)
+
+			if bool(sf.get("is_v2_surface", false)) or bool(sf.get("has_v2_surface_channels", false)):
+				v2_checked += 1
+				var ok_c2: bool = _validate_bin_span(sf.get("custom2"), bin_len, v_cnt * 4, true, pfx + ".custom2(v2)", errors)
+				var ok_u2: bool = _validate_bin_span(sf.get("uv2"), bin_len, v_cnt * 2, true, pfx + ".uv2(v2)", errors)
+				var ok_c4: bool = _validate_bin_span(sf.get("col4"), bin_len, v_cnt * 4, true, pfx + ".col4(v2)", errors)
+				var b_idx: int = int(sf.get("material_binding_index", -1))
+				var ok_bind: bool = (b_idx >= 0 and (bindings.is_empty() or b_idx < bindings.size()))
+				if not ok_bind:
+					errors.append({"code": "missing_material_binding_index", "channel": pfx, "material_binding_index": b_idx})
+				var ok_prov: bool = (
+					not str(am.get("mesh_source", "")).is_empty()
+					and (am.get("chunk_coord", []) as Array).size() == 2
+					and not str(am.get("surface_zone", "")).is_empty()
+					and not str(am.get("owner_id", "")).is_empty()
+				)
+				if not ok_prov:
+					errors.append({"code": "missing_mesh_provenance", "channel": pfx})
+				if ok_c2 and ok_u2 and ok_c4 and ok_bind and ok_prov:
+					v2_complete += 1
+
+	# 3. Validate multimeshes & instanced_glb_batches binary spans
+	for mm_v: Variant in (dump_payload.get("multimeshes", []) as Array):
+		if not (mm_v is Dictionary):
+			continue
+		var mm: Dictionary = mm_v as Dictionary
+		var cnt: int = int(mm.get("count", 0))
+		var mp: String = str(mm.get("node_path", mm.get("name", "mm")))
+		if cnt > 0:
+			_validate_bin_span(mm.get("xforms"), bin_len, cnt * 12, true, mp + ".xforms", errors)
+			_validate_bin_span(mm.get("cols"), bin_len, cnt * 3, false, mp + ".cols", errors)
+			_validate_bin_span(mm.get("cols_rgba"), bin_len, cnt * 4, false, mp + ".cols_rgba", errors)
+			_validate_bin_span(mm.get("custom_data"), bin_len, cnt * 4, false, mp + ".custom_data", errors)
+	for ig_v: Variant in (dump_payload.get("instanced_glb_batches", []) as Array):
+		if not (ig_v is Dictionary):
+			continue
+		var ig: Dictionary = ig_v as Dictionary
+		var icnt: int = int(ig.get("count", 0))
+		var igp: String = str(ig.get("geometry_instance_id", ig.get("asset_id", "inst_glb")))
+		if icnt > 0:
+			_validate_bin_span(ig.get("xforms"), bin_len, icnt * 12, true, igp + ".xforms", errors)
+			var ic_d: Dictionary = ig.get("instance_custom", {}) as Dictionary
+			_validate_bin_span(ic_d.get("bin_ref"), bin_len, icnt * 4, false, igp + ".custom", errors)
+			_validate_bin_span(ic_d.get("colors_rgba_ref"), bin_len, icnt * 4, false, igp + ".colors_rgba", errors)
+
+	# 4. Validate post-rebuild Horizon state, ring count, anchor match, and live scene parity
+	var cap_prov: Dictionary = dump_payload.get("capture_provenance", {}) as Dictionary
+	var settle_info: Dictionary = cap_prov.get("stream_settle", {}) as Dictionary
+	var hz_rebuild: Dictionary = settle_info.get("horizon_rebuild", {}) as Dictionary
+	var live_audit: Dictionary = dump_payload.get("live_scene_audit", {}) as Dictionary
+	var live_hz: Dictionary = live_audit.get("horizon", {}) as Dictionary
+	var require_hz: bool = (
+		bool(opts.get("require_horizon_rings", false))
+		or bool(hz_rebuild.get("attempted", false))
+		or bool(live_audit.get("horizon_rings_api_active", false))
+	)
+	if require_hz:
+		var exp_rings: int = int(opts.get("expected_horizon_rings", hz_rebuild.get("expected_rings", live_hz.get("expected_rings", 3))))
+		if exp_rings <= 0:
+			exp_rings = 3
+		if bool(hz_rebuild.get("attempted", false)) and not bool(hz_rebuild.get("ok", false)):
+			errors.append({
+				"code": "horizon_rebuild_failed",
+				"detail": str(hz_rebuild.get("error", "rebuild_returned_not_ok")),
+				"reported_rings": int(hz_rebuild.get("reported_rings", 0)),
+				"reported_triangles": int(hz_rebuild.get("reported_triangles", 0)),
+			})
+		var live_rings: int = int(live_hz.get("live_ring_count", hz_rebuild.get("live_ring_count", 0)))
+		var live_tris: int = int(live_hz.get("live_triangles", hz_rebuild.get("live_triangles", 0)))
+		var empty_rings: Array = live_hz.get("empty_rings", hz_rebuild.get("empty_rings", [])) as Array
+		if live_rings < exp_rings or live_tris <= 0 or not empty_rings.is_empty():
+			errors.append({
+				"code": "empty_horizon_ring",
+				"expected_rings": exp_rings,
+				"live_ring_count": live_rings,
+				"live_triangles": live_tris,
+				"empty_rings": empty_rings,
+			})
+		var settle_rings: int = int(settle_info.get("horizon_rings", live_rings))
+		if settle_info.has("horizon_rings") and settle_rings != live_rings:
+			errors.append({
+				"code": "horizon_ring_count_mismatch",
+				"settle_horizon_rings": settle_rings,
+				"live_ring_count": live_rings,
+			})
+		var anchor_drift: float = float(live_hz.get("anchor_drift_m", hz_rebuild.get("anchor_drift_m", 0.0)))
+		if anchor_drift > max_hz_drift_m:
+			errors.append({
+				"code": "horizon_anchor_mismatch",
+				"anchor_drift_m": anchor_drift,
+				"max_allowed_m": max_hz_drift_m,
+				"requested_anchor_xz": live_hz.get("requested_anchor_xz", hz_rebuild.get("requested_anchor_xz", [])),
+				"actual_anchor_xz": live_hz.get("actual_anchor_xz", hz_rebuild.get("actual_anchor_xz", [])),
+			})
+		var in_frustum_hz: int = int(live_audit.get("live_horizon_in_frustum", 0))
+		if exported_horizon_cnt < in_frustum_hz:
+			errors.append({
+				"code": "exported_horizon_mesh_mismatch",
+				"exported_horizon_meshes": exported_horizon_cnt,
+				"live_horizon_in_frustum": in_frustum_hz,
+			})
+		if bool(opts.get("require_exported_horizon_meshes", false)) and exported_horizon_cnt <= 0:
+			errors.append({
+				"code": "missing_exported_horizon_meshes",
+				"exported_horizon_meshes": exported_horizon_cnt,
+				"live_horizon_meshes": int(live_audit.get("live_horizon_meshes", 0)),
+			})
+
+	# 5. Live terrain mesh export consistency
+	if not live_audit.is_empty():
+		var in_frustum_ter: int = int(live_audit.get("live_terrain_in_frustum", 0))
+		if exported_terrain_cnt < in_frustum_ter:
+			errors.append({
+				"code": "exported_terrain_mesh_mismatch",
+				"exported_terrain_meshes": exported_terrain_cnt,
+				"live_terrain_in_frustum": in_frustum_ter,
+			})
+		var ter_lods: Dictionary = cap_prov.get("active_terrain_lods", {}) as Dictionary
+		if int(ter_lods.get("total_resident_tiles", 0)) > 0 and int(live_audit.get("live_terrain_meshes", 0)) == 0 and bool(opts.get("require_live_terrain_meshes", false)):
+			errors.append({
+				"code": "missing_live_terrain_meshes",
+				"resident_tiles": int(ter_lods.get("total_resident_tiles", 0)),
+			})
+
+	return {
+		"schema": SURFACE_CHANNELS_SCHEMA_VERSION,
+		"ok": errors.is_empty(),
+		"error_count": errors.size(),
+		"errors": errors,
+		"exported_terrain_meshes": exported_terrain_cnt,
+		"exported_horizon_meshes": exported_horizon_cnt,
+		"v2_surfaces_checked": v2_checked,
+		"v2_surfaces_complete": v2_complete,
+		"v2_completeness_rate": _r4(1.0 if v2_checked <= 0 else (float(v2_complete) / float(v2_checked))),
+		"bin_bytes": bin_len,
+	}
