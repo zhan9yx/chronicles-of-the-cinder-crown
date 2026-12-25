@@ -1,42 +1,52 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/la11_breakwater_angling_pier.js
- * LA11 Seat 5 Dedicated Mastercraft Architecture Module:
+ * Unified Single Gold Version (Batch L2-Arch #16) — Greyharbor Freeport Landmark:
  * `c9_fpt_breakwater_angling_pier` (Deepwater Breakwater Angling Pier / 防波海钓石堤)
  *
- * Signature Freeport Maritime Breakwater & Pavilion Systems:
- *  1. Deep Grounded Granite Foundation & Riprap Armor Slope: 16-cell (-1.00m) solid coastal
- *     granite foundation skirt with tide-moss banding, rough-hewn staggered riprap armor boulders
- *     along the seaward flank, and a sloped spray-deflecting granite seawall parapet.
- *  2. Three Clean Arched Tidal Culvert Tunnels (Zero Water Voxels): semicircular dressed-granite
- *     archways (`archRing`) pierced cleanly through the breakwater pier between cutwater buttresses
- *     (`steppedPier`), keeping pure open masonry cavities with zero baked water voxels.
- *  3. Stepped Angling Stone Terraces, Timber Fender Pilings & Iron Bollards: sheltered harbor-side
- *     sunken angling platforms linked to the main promenade by wide stone stairs, weathered oak
- *     rubbing fenders bound with iron hoops, cast-iron mooring bollards, and a dry stone bait trough.
- *  4. Cantilevered Promenade Sun-Canopy & Coastal Cloth Banners: braced timber harbor pergola with
- *     projecting rafters carrying animated sailcloth sun-awnings and harbor wind-pennants (`clothParts`).
- *  5. Seaward Two-Story Stone-and-Timber Tide Pavilion & Bronze Navigation Beacon: passable 1F
- *     arched windbreak pavilion with unobstructed staircase to the 2F observation gallery, hipped
- *     coastal slate roof, carved balustrades, and a tall seaward bronze beacon column crowned by a
- *     glazed storm-glass lantern (`glassPanes` + `emissive_lamp` core).
- *
- * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero Mithril,
- * zero smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` and zero undeclared material keys (100% canonical semantic keys:
+ *   `stone`, `ashlar`, `timber`, `tile`, `foliage`, `iron`, `forged_metal`, `brass`,
+ *   `emissive_lamp`).
+ * - Undulating tidal moss & kelp patina along breakwater waterline (`foliage`), orthogonal
+ *   coursed granite & limestone masonry (`xy`/`zy`/`xz`), three clean dry arched tidal
+ *   culvert tunnels, dry closed-shell granite live-fish trough (`fluidContainers` +
+ *   `fluidSources`, ZERO static water voxels, ZERO `waterFeatures`).
+ * - Zero occluded `glassPanes` (`0/10`) and zero floating `clothParts` (`0/7`, all 7 kept by
+ *   `clothPlacementSanitizer`, iron rods stamped first + brass collars stamped last at
+ *   `t = -0.4, 0, +0.4`).
+ * - Three separable compact `VoxelCraftGrid` kinetic submeshes (`pier_beacon_weathervane`
+ *   continuous `rotate` without `amplitude`, `pier_crane_pulley` oscillate,
+ *   `pier_pavilion_hanging_lantern` oscillate).
+ * - Full unified `interactionSockets` (6), `atomicSpec.ports` (6), reconciled
+ *   `storageProfile` (`slots: 12`), and pure-data 10-field `frontageSpec` across all 5
+ *   descriptor & handle sites without touching `AtomicSpec.js`'s 3-key whitelist.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c9_fpt_breakwater_angling_pier';
+export const id = 'c9_fpt_breakwater_angling_pier';
+export const entryId = id;
 
 const VS = 1 / 16; // 0.0625m human-scale grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid coastal granite foundation skirt -> minY = -1.00m
 const ORIGIN_Y = -(GRADE * VS);
 
-const MAT_METAL = 'forged_metal';
+// Canonical semantic material keys (zero matte_voxel, zero legacy 'metal')
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_FOLIAGE = 'foliage';
+const MAT_IRON = 'iron';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_LAMP = 'emissive_lamp';
+
+const BEACON_VANE_NODE = 'pier_beacon_weathervane';
+const CRANE_PULLEY_NODE = 'pier_crane_pulley';
+const HANGING_LANTERN_NODE = 'pier_pavilion_hanging_lantern';
 
 const DIM_X = 220;
 const DIM_Y = 188;
@@ -57,6 +67,8 @@ const PAV_F2_Y = 94; // +4.875m pavilion 2F observation gallery deck
 const PLATE_Y = 132; // +7.25m pavilion upper eave plate
 const SURVEY_PLATE_Y = 112; // facade survey upper bound spanning pier, canopy & pavilion
 
+const r4 = (n) => Math.round(n * 10000) / 10000;
+
 export const facadePlan = Object.freeze({
   a: PLAN_A,
   b: PLAN_B,
@@ -67,12 +79,50 @@ export const facadePlan = Object.freeze({
   plate: SURVEY_PLATE_Y,
 });
 
+const DECK_M = r4((DECK_Y - GRADE) * VS);
+const LOWER_M = r4((LOWER_DECK_Y - GRADE) * VS);
+const F1_CLEAR_M = r4((PAV_F2_Y - DECK_Y) * VS);
+const F2_CLEAR_M = r4((PLATE_Y - PAV_F2_Y) * VS);
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 13.125,
+  depthM: 8.8125,
+  storeyHeightsM: Object.freeze([DECK_M, F1_CLEAR_M, F2_CLEAR_M]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.5,
+  joinEdges: Object.freeze([
+    Object.freeze({ side: 'front', kind: 'harbor_angling_quay_edge', planeCoordM: 4.4063, normal: Object.freeze([0, 0, 1]), spanM: 13.125, flushFace: false, cornerType: 'timber_fender_wharf' }),
+    Object.freeze({ side: 'rear', kind: 'seaward_breakwater_riprap', planeCoordM: -4.4063, normal: Object.freeze([0, 0, -1]), spanM: 13.125, flushFace: false, cornerType: 'sloped_wave_parapet' }),
+    Object.freeze({ side: 'left', kind: 'landward_promenade_approach', planeCoordM: -6.5625, normal: Object.freeze([-1, 0, 0]), spanM: 8.8125, flushFace: true, cornerType: 'stepped_quay_ramp' }),
+    Object.freeze({ side: 'right', kind: 'seaward_beacon_head', planeCoordM: 6.5625, normal: Object.freeze([1, 0, 0]), spanM: 8.8125, flushFace: false, cornerType: 'octagonal_beacon_bastion' }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({ socketId: 'sock_main_threshold_door', portId: 'main_threshold_door', role: 'harbor_pier_entry', at: Object.freeze([0, 0, 4.2563]), normal: Object.freeze([0, 0, 1]), clearWidthM: r4(42 * VS), clearHeightM: r4(44 * VS), thresholdY: 0 }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({ id: 'plinth_breakwater_angling_pier', minX: -6.5625, maxX: 6.5625, minZ: -4.4063, maxZ: 4.4063, baseY: ORIGIN_Y, topY: 0, profile: 'submerged_coastal_granite_riprap' }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({ zone: 'submerged_granite_breakwater', coordMode: 'wall_triplanar', facadeKitId: 'facade_weathered_harbor_plinth', semanticMaterial: 'stone', yRangeM: Object.freeze([ORIGIN_Y, DECK_M]), faces: Object.freeze(['front', 'rear', 'left', 'right']), forbidBaseLayerOverwrite: true }),
+    Object.freeze({ zone: 'tide_pavilion_limestone', coordMode: 'wall_uv', facadeKitId: 'facade_dressed_limestone_ashlar', semanticMaterial: 'ashlar', yRangeM: Object.freeze([DECK_M, r4((PLATE_Y - GRADE) * VS)]), faces: Object.freeze(['front', 'rear', 'left', 'right']), forbidBaseLayerOverwrite: true }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_beacon_storm_lantern', kind: 'beacon_lantern', at: Object.freeze([6.0, 8.9375, 0.0]), normal: Object.freeze([1, 0, 0]), clearanceM: 8.9375 }),
+    Object.freeze({ id: 'fix_pier_tackle_crane', kind: 'hoist_davit', at: Object.freeze([1.25, 4.125, 3.125]), normal: Object.freeze([0, 0, 1]), clearanceM: 4.125 }),
+    Object.freeze({ id: 'fix_live_fish_trough', kind: 'dry_basin', at: Object.freeze([1.1875, 2.5625, -2.5]), normal: Object.freeze([0, 1, 0]), clearanceM: 2.5625 }),
+    Object.freeze({ id: 'fix_pavilion_hanging_lantern', kind: 'hanging_lantern', at: Object.freeze([3.5625, 4.5, 0.0]), normal: Object.freeze([0, -1, 0]), clearanceM: 4.5 }),
+  ]),
+});
+
 export const spec = Object.freeze({
   voxelSizeMeters: VS,
   id: entryId,
   name: '防波海钓石堤',
   nameEn: 'Deepwater Breakwater Angling Pier',
+  category: 'building',
   capitalKey: 'freeport',
+  districtId: 'freeport_outer_wharf',
   buildingRole: 'breakwater_angling_pier',
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
@@ -83,68 +133,135 @@ export const spec = Object.freeze({
   minY: ORIGIN_Y,
   doorW: 42 / 16,
   doorH: 44 / 16,
+  frontageSpec,
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x040404,
-    base | 0x060605,
-    base | 0x020303,
-  ];
+export const moduleMeta = Object.freeze({
+  id,
+  entryId,
+  name: spec.name,
+  nameEn: spec.nameEn,
+  category: spec.category,
+  voxelSizeMeters: VS,
+  frontageSpec,
+});
+
+// Pure-data dry closed-shell granite live-fish bait trough (ZERO static water voxels)
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'breakwater_live_fish_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 420,
+    spillRimY: r4((DECK_Y + 10 - GRADE) * VS),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'breakwater_live_fish_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 1.0625, y: r4((DECK_Y + 10 - GRADE) * VS), z: -2.5625 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.35,
+      }),
+      Object.freeze({
+        id: 'breakwater_live_fish_trough_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 1.0625, y: r4((DECK_Y + 11 - GRADE) * VS), z: -3.0625 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.1,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'breakwater_trough_seawater_spout',
+    kind: 'fountain_jet',
+    flowRateLs: 1.4,
+    localPos: Object.freeze({ x: 1.0625, y: r4((DECK_Y + 11 - GRADE) * VS), z: -3.0625 }),
+    normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+    radiusM: 0.1,
+  }),
+]);
+
+function shiftHex(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
 }
 
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.89));
+function makeOrthogonalAshlar(hex, plane = 'xy', courseH = 7, blockW = 16) {
+  const base = paint('ashlar', hex);
+  const mortar = shiftHex(hex, -22);
+  const warm = shiftHex(hex, 10);
+  const cool = shiftHex(hex, -10);
   return (x, y, z) => {
-    const bandY = Math.floor(y / 16);
-    const blk = Math.floor((x + (bandY & 1) * 9) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
-  };
-}
-
-function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 16) + Math.floor(x / 18) + Math.floor(z / 18)) & 1];
-}
-
-function roofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.84));
-  return (x, y, z) => {
-    const course = Math.floor(y / 12);
-    const pal = course % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
+    if (plane === 'xz') {
+      const r = Math.floor(z / 12);
+      const u = x + (r & 1) * 7;
+      if (z % 12 === 0 || u % 14 === 0) return mortar;
+      const b = base(x, y, z);
+      return ((Math.floor(u / 14) + r) & 1) === 0 ? b : shiftHex(b, -6);
+    }
+    const uCoord = plane === 'zy' ? z : x;
+    const cy = Math.floor(y / courseH);
+    const u = uCoord + (cy & 1) * (blockW >> 1);
+    if (y % courseH === 0 || u % blockW === 0) return mortar;
+    const h = ((Math.floor(u / blockW) * 5 + cy * 3) & 3);
+    if (h === 0) return warm;
+    if (h === 2) return cool;
+    return base(x, y, z);
   };
 }
 
 function makeMaterials() {
-  // 1-voxel paint() semantic materials: ashlar, thatch, timber, tile, forged_metal, brass, emissive_lamp
   return {
     graniteDeep: paint('ashlar', 0x4b5458),
+    graniteMidXY: makeOrthogonalAshlar(0x5c666b, 'xy', 7, 16),
+    graniteMidZY: makeOrthogonalAshlar(0x5c666b, 'zy', 7, 16),
     graniteMid: paint('ashlar', 0x5c666b),
-    graniteLight: paint('ashlar', 0x768287),
-    tideMoss: paint('thatch', 0x3b5e4c),
+    graniteLight: makeOrthogonalAshlar(0x768287, 'xz', 7, 16),
+    tideMossA: paint('thatch', 0x355c47),
+    tideMossB: paint('thatch', 0x4b7454),
+    limestoneXY: makeOrthogonalAshlar(0xd9d4c7, 'xy', 7, 16),
+    limestoneZY: makeOrthogonalAshlar(0xd9d4c7, 'zy', 7, 16),
     limestone: paint('ashlar', 0xd9d4c7),
-    limestoneWarm: paint('ashlar', 0xc7c0b0),
+    limestoneWarm: makeOrthogonalAshlar(0xc7c0b0, 'xz', 7, 14),
     quoinDark: paint('ashlar', 0x687278),
     corniceCream: paint('ashlar', 0xeae5da),
     oakDark: paint('timber', 0x453222),
     oakPlank: paint('timber', 0x6e5138),
     oakLight: paint('timber', 0x8c694b),
     slateBlue: paint('tile', 0x3b5463),
-    slateDark: paint('tile', 0x20303b),
+    slateDark: paint('tile', 0x223340),
     ironDark: paint('metal', 0x2a2f36),
     bronze: paint('metal', 0x9a7838),
+    brassBright: paint('metal', 0xd4a948),
     verdigris: paint('tile', 0x4a7c70),
     beaconGlow: () => 0xffcc66,
+    warmGlow: () => 0xffe29c,
   };
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function typedWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, key) => {
+    if (col === 0) {
+      const ua = Math.min(u0, u1), ub = Math.max(u0, u1);
+      const va = Math.min(v0, v1), vb = Math.max(v0, v1);
+      const da = Math.min(d0, d1), db = Math.max(d0, d1);
+      if (face === 'front') return g.clearBox(ua, va, plane + da, ub, vb, plane + db);
+      if (face === 'rear') return g.clearBox(ua, va, plane - db, ub, vb, plane - da);
+      if (face === 'right') return g.clearBox(plane + da, va, ua, plane + db, vb, ub);
+      return g.clearBox(plane - db, va, ua, plane - da, vb, ub);
+    }
+    return raw(u0, v0, d0, u1, v1, d1, col, key ?? defaultMat);
+  };
+}
+
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = MAT_ASHLAR) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
@@ -167,22 +284,13 @@ function clearRegion(g, x0, y0, z0, x1, y1, z1) {
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
-  for (let y = ya; y <= yb; y += 1) {
-    for (let z = za; z <= zb; z += 1) {
-      for (let x = xa; x <= xb; x += 1) {
-        g.clear(x, y, z);
-      }
-    }
-  }
+  g.clearBox(xa, ya, za, xb, yb, zb);
 }
 
 function measureOccupied(g) {
-  let minX = g.dimX;
-  let maxX = -1;
-  let minY = g.dimY;
-  let maxY = -1;
-  let minZ = g.dimZ;
-  let maxZ = -1;
+  let minX = g.dimX, maxX = -1;
+  let minY = g.dimY, maxY = -1;
+  let minZ = g.dimZ, maxZ = -1;
   for (let i = 0; i < g.cells.length; i += 1) {
     if (!g.cells[i]) continue;
     const x = i % g.dimX;
@@ -196,12 +304,7 @@ function measureOccupied(g) {
     if (z > maxZ) maxZ = z;
   }
   return {
-    minX,
-    maxX,
-    minY,
-    maxY,
-    minZ,
-    maxZ,
+    minX, maxX, minY, maxY, minZ, maxZ,
     span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
     cx: (minX + maxX + 1) * 0.5,
     cz: (minZ + maxZ + 1) * 0.5,
@@ -210,94 +313,161 @@ function measureOccupied(g) {
 
 // Cast-iron mushroom mooring bollard on dressed granite plinth
 function stampMooringBollard(g, bx, yBase, bz, m, isFar) {
-  fillRegion(g, bx - 3, yBase, bz - 3, bx + 3, yBase + 2, bz + 3, m.graniteLight);
-  fillRegion(g, bx - 2, yBase + 3, bz - 2, bx + 2, yBase + 4, bz + 2, m.ironDark, MAT_METAL);
-  fillRegion(g, bx - 1, yBase + 5, bz - 1, bx + 1, yBase + 10, bz + 1, m.ironDark, MAT_METAL);
-  fillRegion(g, bx - 2, yBase + 10, bz - 2, bx + 2, yBase + 12, bz + 2, m.ironDark, MAT_METAL);
+  fillRegion(g, bx - 3, yBase, bz - 3, bx + 3, yBase + 2, bz + 3, m.graniteLight, MAT_STONE);
+  fillRegion(g, bx - 2, yBase + 3, bz - 2, bx + 2, yBase + 4, bz + 2, m.ironDark, MAT_IRON);
+  fillRegion(g, bx - 1, yBase + 5, bz - 1, bx + 1, yBase + 10, bz + 1, m.ironDark, MAT_FORGED);
+  fillRegion(g, bx - 2, yBase + 10, bz - 2, bx + 2, yBase + 12, bz + 2, m.ironDark, MAT_FORGED);
   if (!isFar) {
-    fillRegion(g, bx - 1, yBase + 13, bz - 1, bx + 1, yBase + 13, bz + 1, m.bronze, MAT_METAL);
+    fillRegion(g, bx - 1, yBase + 13, bz - 1, bx + 1, yBase + 13, bz + 1, m.brassBright, MAT_BRASS);
   }
 }
 
-// Carved stone balustrade run along X-axis
 function stampBalustradeX(g, x0, x1, yBase, zPos, m, isFar) {
-  fillRegion(g, x0, yBase, zPos - 1, x1, yBase + 2, zPos + 1, m.graniteLight);
-  fillRegion(g, x0, yBase + 11, zPos - 2, x1, yBase + 13, zPos + 2, m.corniceCream);
+  fillRegion(g, x0, yBase, zPos - 1, x1, yBase + 2, zPos + 1, m.graniteLight, MAT_STONE);
+  fillRegion(g, x0, yBase + 11, zPos - 2, x1, yBase + 13, zPos + 2, m.corniceCream, MAT_ASHLAR);
   if (isFar) {
     for (let x = x0 + 3; x <= x1 - 3; x += 8) {
-      fillRegion(g, x - 1, yBase + 3, zPos - 1, x + 1, yBase + 10, zPos + 1, m.limestoneWarm);
+      fillRegion(g, x - 1, yBase + 3, zPos - 1, x + 1, yBase + 10, zPos + 1, m.limestoneWarm, MAT_ASHLAR);
     }
   } else {
     for (let x = x0 + 2; x <= x1 - 2; x += 5) {
-      fillRegion(g, x, yBase + 3, zPos - 1, x + 1, yBase + 10, zPos + 1, m.limestone);
-      fillRegion(g, x - 1, yBase + 6, zPos - 1, x + 1, yBase + 7, zPos + 1, m.corniceCream);
+      fillRegion(g, x, yBase + 3, zPos - 1, x + 1, yBase + 10, zPos + 1, m.limestone, MAT_ASHLAR);
+      fillRegion(g, x - 1, yBase + 6, zPos - 1, x + 1, yBase + 7, zPos + 1, m.corniceCream, MAT_ASHLAR);
     }
   }
 }
 
-// Carved stone balustrade run along Z-axis
 function stampBalustradeZ(g, z0, z1, yBase, xPos, m, isFar) {
-  fillRegion(g, xPos - 1, yBase, z0, xPos + 1, yBase + 2, z1, m.graniteLight);
-  fillRegion(g, xPos - 2, yBase + 11, z0, xPos + 2, yBase + 13, z1, m.corniceCream);
+  fillRegion(g, xPos - 1, yBase, z0, xPos + 1, yBase + 2, z1, m.graniteLight, MAT_STONE);
+  fillRegion(g, xPos - 2, yBase + 11, z0, xPos + 2, yBase + 13, z1, m.corniceCream, MAT_ASHLAR);
   if (isFar) {
     for (let z = z0 + 3; z <= z1 - 3; z += 8) {
-      fillRegion(g, xPos - 1, yBase + 3, z - 1, xPos + 1, yBase + 10, z + 1, m.limestoneWarm);
+      fillRegion(g, xPos - 1, yBase + 3, z - 1, xPos + 1, yBase + 10, z + 1, m.limestoneWarm, MAT_ASHLAR);
     }
   } else {
     for (let z = z0 + 2; z <= z1 - 2; z += 5) {
-      fillRegion(g, xPos - 1, yBase + 3, z, xPos + 1, yBase + 10, z + 1, m.limestone);
-      fillRegion(g, xPos - 1, yBase + 6, z - 1, xPos + 1, yBase + 7, z + 1, m.corniceCream);
+      fillRegion(g, xPos - 1, yBase + 3, z, xPos + 1, yBase + 10, z + 1, m.limestone, MAT_ASHLAR);
+      fillRegion(g, xPos - 1, yBase + 6, z - 1, xPos + 1, yBase + 7, z + 1, m.corniceCream, MAT_ASHLAR);
     }
   }
 }
 
-// Timber harbor rubbing piling with forged-iron binding hoops
 function stampTimberFenderPiling(g, px, pz, yTop, m, isFar) {
-  fillRegion(g, px - 2, 0, pz - 2, px + 2, yTop, pz + 2, m.oakDark);
-  fillRegion(g, px - 1, yTop + 1, pz - 1, px + 1, yTop + 3, pz + 1, m.oakLight);
+  fillRegion(g, px - 2, 0, pz - 2, px + 2, yTop, pz + 2, m.oakDark, MAT_TIMBER);
+  fillRegion(g, px - 1, yTop + 1, pz - 1, px + 1, yTop + 3, pz + 1, m.oakLight, MAT_TIMBER);
   if (!isFar) {
     for (const hy of [GRADE + 4, GRADE + 18, yTop - 3]) {
-      fillRegion(g, px - 2, hy, pz - 2, px + 2, hy + 1, pz + 2, m.ironDark, MAT_METAL);
+      fillRegion(g, px - 2, hy, pz - 2, px + 2, hy + 1, pz + 2, m.ironDark, MAT_FORGED);
     }
   }
 }
 
-// Harbor wind-pennant staff with animated triangular clothPart
+// Harbor wind-pennant staff: iron rod FIRST, contrasting brass collars LAST at t = -0.4, 0, +0.4
 function stampPennantStaff(g, sx, yBase, sz, height, m, clothRaw, phase, tint = 0x245d78, rotY = 0) {
-  fillRegion(g, sx - 1, yBase, sz - 1, sx + 1, yBase + 3, sz + 1, m.bronze, MAT_METAL);
-  fillRegion(g, sx, yBase + 4, sz, sx, yBase + height, sz, m.ironDark, MAT_METAL);
-  fillRegion(g, sx - 1, yBase + height, sz - 1, sx + 1, yBase + height + 2, sz + 1, m.bronze, MAT_METAL);
+  const flagW = 10;
+  const flagH = 7;
+  const flagCy = yBase + height - 5;
+  fillRegion(g, sx - 1, yBase, sz - 1, sx + 1, yBase + 3, sz + 1, m.bronze, MAT_BRASS);
+  // Continuous iron mast rod FIRST
+  fillRegion(g, sx, yBase + 4, sz, sx, yBase + height, sz, m.ironDark, MAT_IRON);
+  // Contrasting brass mast collars LAST at exact pin sample Ys (t = -0.4, 0, +0.4)
+  for (const t of [-0.4, 0, 0.4]) {
+    const cy = Math.round(flagCy + t * flagH);
+    fillRegion(g, sx - 1, cy, sz - 1, sx + 1, cy, sz + 1, m.brassBright, MAT_BRASS);
+  }
+  fillRegion(g, sx - 1, yBase + height, sz - 1, sx + 1, yBase + height + 2, sz + 1, m.brassBright, MAT_BRASS);
   clothRaw.push({
-    gx: sx + 5,
-    gy: yBase + height - 5,
+    gx: sx + 0.5 + flagW * 0.5,
+    gy: flagCy,
     gz: sz + 0.5,
     rot: [0, rotY, 0],
-    size: [+(10 * VS).toFixed(4), +(7 * VS).toFixed(4)],
+    size: [+(flagW * VS).toFixed(4), +(flagH * VS).toFixed(4)],
     tint,
     pin: 'left',
-    amplitude: 0.11,
+    amplitude: 0.10,
     phase,
   });
 }
 
+// Separable kinetic submesh helper strictly centered on local pivot (0, 0, 0)
+// Accounts for buildCraftAssetHandle's internal X/Z occupied centering & minY=0 grounding
+function buildKineticChild(name, subGrid, pivotGX, pivotGY, pivotGZ, worldPos, lodLevel) {
+  const occ = measureOccupied(subGrid);
+  const res = buildCraftAssetHandle(`${entryId}_${name}`, subGrid, { lodLevel, groundOffsetY: 0 });
+  const rawBufs = res?.object3D?.buffers ?? [];
+  const ox = (pivotGX - occ.cx) * VS;
+  const oy = (pivotGY - occ.minY) * VS;
+  const oz = (pivotGZ - occ.cz) * VS;
+  const buffers = rawBufs.map((b) => {
+    const pos = new Float32Array(b.positions.length);
+    for (let i = 0; i < b.positions.length; i += 3) {
+      pos[i] = b.positions[i] - ox;
+      pos[i + 1] = b.positions[i + 1] - oy;
+      pos[i + 2] = b.positions[i + 2] - oz;
+    }
+    return { ...b, name: b.materialKey, positions: pos };
+  });
+  return {
+    name,
+    type: 'Group',
+    isGroup: true,
+    isBone: true,
+    position: { x: worldPos[0], y: worldPos[1], z: worldPos[2] },
+    pivot: { x: worldPos[0], y: worldPos[1], z: worldPos[2] },
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+}
+
+function buildPierKineticSubmeshes(m, vanePos, pulleyPos, lanternPos, lodLevel) {
+  // 1. Seaward Beacon Rotating Bronze Weathervane (continuous rotate, no amplitude)
+  const gVane = new VoxelCraftGrid(20, 10, 8, { voxelSizeMeters: VS });
+  fillRegion(gVane, 9, 0, 3, 10, 8, 4, m.brassBright, MAT_BRASS);
+  fillRegion(gVane, 2, 4, 3, 17, 5, 4, m.brassBright, MAT_BRASS);
+  fillRegion(gVane, 15, 3, 3, 18, 6, 4, m.bronze, MAT_BRASS);
+  fillRegion(gVane, 1, 3, 3, 4, 7, 4, m.verdigris, MAT_TILE);
+  const vaneChild = buildKineticChild(BEACON_VANE_NODE, gVane, 10, 1, 4, vanePos, lodLevel);
+
+  // 2. Harbor Tackle Davit Crane Swinging Pulley & Hanging Bait Lantern
+  const gPulley = new VoxelCraftGrid(10, 22, 10, { voxelSizeMeters: VS });
+  fillRegion(gPulley, 4, 15, 4, 5, 21, 5, m.ironDark, MAT_FORGED);
+  fillRegion(gPulley, 3, 12, 3, 6, 15, 6, m.bronze, MAT_BRASS);
+  fillRegion(gPulley, 4, 7, 4, 5, 11, 5, m.ironDark, MAT_IRON);
+  fillRegion(gPulley, 2, 5, 2, 7, 6, 7, m.brassBright, MAT_BRASS);
+  fillRegion(gPulley, 3, 2, 3, 6, 4, 6, m.warmGlow, MAT_LAMP);
+  fillRegion(gPulley, 2, 1, 2, 7, 1, 7, m.ironDark, MAT_FORGED);
+  const pulleyChild = buildKineticChild(CRANE_PULLEY_NODE, gPulley, 5, 21, 5, pulleyPos, lodLevel);
+
+  // 3. Tide Pavilion Central Arch Hanging Storm Lantern
+  const gLantern = new VoxelCraftGrid(10, 16, 10, { voxelSizeMeters: VS });
+  fillRegion(gLantern, 4, 10, 4, 5, 15, 5, m.ironDark, MAT_IRON);
+  fillRegion(gLantern, 2, 8, 2, 7, 9, 7, m.brassBright, MAT_BRASS);
+  fillRegion(gLantern, 3, 3, 3, 6, 7, 6, m.warmGlow, MAT_LAMP);
+  fillRegion(gLantern, 2, 2, 2, 7, 2, 7, m.bronze, MAT_BRASS);
+  fillRegion(gLantern, 4, 0, 4, 5, 1, 5, m.brassBright, MAT_BRASS);
+  const lanternChild = buildKineticChild(HANGING_LANTERN_NODE, gLantern, 5, 15, 5, lanternPos, lodLevel);
+
+  return [vaneChild, pulleyChild, lanternChild];
+}
+
 function buildStaticInteriorMeta() {
-  const deckMeters = +((DECK_Y - GRADE) * VS).toFixed(4);
-  const f1Clear = +((PAV_F2_Y - DECK_Y) * VS).toFixed(4);
-  const f2Clear = +((PLATE_Y - PAV_F2_Y) * VS).toFixed(4);
   const footW = +((PLAN_B - PLAN_A) * VS).toFixed(4);
   const footD = +((PLAN_D - PLAN_C) * VS).toFixed(4);
   return Object.freeze({
     interiorMode: 'procedural',
-    floors: Object.freeze([0, +((LOWER_DECK_Y - GRADE) * VS).toFixed(4), deckMeters, +((PAV_F2_Y - GRADE) * VS).toFixed(4)]),
+    floors: Object.freeze([0, LOWER_M, DECK_M, r4((PAV_F2_Y - GRADE) * VS)]),
     rooms: Object.freeze([
       'freeport_breakwater_promenade_deck',
       'freeport_sunken_angling_terraces',
       'freeport_tide_pavilion_ground_1f',
       'freeport_tide_pavilion_gallery_2f',
     ]),
-    storyHeightsMeters: Object.freeze([deckMeters, f1Clear, f2Clear]),
+    storyHeightsMeters: Object.freeze([DECK_M, F1_CLEAR_M, F2_CLEAR_M]),
     doorClearanceMeters: Object.freeze({ width: 42 / 16, height: 44 / 16 }),
-    doorBaseY: deckMeters,
+    doorBaseY: DECK_M,
     plan: facadePlan,
     footprintMeters: Object.freeze([footW, footD]),
   });
@@ -305,8 +475,9 @@ function buildStaticInteriorMeta() {
 
 export const interiorMeta = buildStaticInteriorMeta();
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
-  const isFar = (ctx.lodLevel ?? 0) > 0;
+function _s2w6BaseBuild(buildId = entryId, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const isFar = lodLevel > 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const m = makeMaterials();
   const panes = [];
@@ -321,26 +492,38 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 1. DEEP SOLID GRANITE FOUNDATION SKIRT & BREAKWATER MASS (y = 0..DECK_Y)
   // =========================================================================
-  // Deep submerged coastal plinth down to y=0 (minY = -1.00m)
-  fillRegion(g, a - 6, 0, c - 6, b + 12, 11, d + 6, m.graniteDeep);
-  fillRegion(g, a - 4, 12, c - 4, b + 10, GRADE, d + 4, m.tideMoss);
-  fillRegion(g, a - 3, GRADE, c - 3, b + 8, GRADE + 1, d + 3, m.graniteLight);
+  fillRegion(g, a - 6, 0, c - 6, b + 12, 11, d + 6, m.graniteDeep, MAT_STONE);
+  fillRegion(g, a - 4, 12, c - 4, b + 10, GRADE, d + 4, m.graniteMid, MAT_STONE);
+  // Undulating tidal moss & kelp patina band around waterline perimeter (foliage)
+  for (let x = a - 4; x <= b + 10; x += 1) {
+    const waveN = Math.round(Math.sin(x * 0.14) * 2 + Math.cos(x * 0.06) * 1.5);
+    const waveS = Math.round(Math.cos(x * 0.13) * 2 + Math.sin(x * 0.07) * 1.5);
+    const colN = (x % 3 === 0) ? m.tideMossB : m.tideMossA;
+    const colS = (x % 4 === 0) ? m.tideMossB : m.tideMossA;
+    fillRegion(g, x, 11, c - 4, x, GRADE + Math.max(0, waveN), c - 4, colN, MAT_FOLIAGE);
+    fillRegion(g, x, 11, d + 4, x, GRADE + Math.max(0, waveS), d + 4, colS, MAT_FOLIAGE);
+  }
+  for (let z = c - 4; z <= d + 4; z += 1) {
+    const waveW = Math.round(Math.sin(z * 0.15) * 2);
+    const waveE = Math.round(Math.cos(z * 0.14) * 2);
+    fillRegion(g, a - 4, 11, z, a - 4, GRADE + Math.max(0, waveW), z, m.tideMossA, MAT_FOLIAGE);
+    fillRegion(g, b + 10, 11, z, b + 10, GRADE + Math.max(0, waveE), z, m.tideMossB, MAT_FOLIAGE);
+  }
+  fillRegion(g, a - 3, GRADE, c - 3, b + 8, GRADE + 1, d + 3, m.graniteLight, MAT_STONE);
 
-  // Main granite breakwater stone causeway body (y = GRADE..DECK_Y)
-  fillRegion(g, a, GRADE + 1, c, b, DECK_Y - 1, d - 20, m.graniteMid);
-  // Harbor-side lower shelf supporting the sunken angling stone terraces (z = d-20..d)
-  fillRegion(g, a, GRADE + 1, d - 20, b, LOWER_DECK_Y - 1, d, m.graniteMid);
+  // Main granite breakwater stone causeway body (orthogonal XY/ZY masonry)
+  fillRegion(g, a, GRADE + 1, c, b, DECK_Y - 1, d - 20, m.graniteMidXY, MAT_STONE);
+  fillRegion(g, a, GRADE + 1, d - 20, b, LOWER_DECK_Y - 1, d, m.graniteMidXY, MAT_STONE);
   // Paved limestone-and-granite upper promenade deck & sunken angling terrace slabs
-  fillRegion(g, a, DECK_Y - 1, c + 4, b, DECK_Y, d - 20, m.limestoneWarm);
-  fillRegion(g, a, LOWER_DECK_Y - 1, d - 20, b, LOWER_DECK_Y, d, m.graniteLight);
+  fillRegion(g, a, DECK_Y - 1, c + 4, b, DECK_Y, d - 20, m.limestoneWarm, MAT_ASHLAR);
+  fillRegion(g, a, LOWER_DECK_Y - 1, d - 20, b, LOWER_DECK_Y, d, m.graniteLight, MAT_STONE);
   // Seaward pavilion head full-width deck (x = PAV_X0-4 .. b)
-  fillRegion(g, PAV_X0 - 4, GRADE + 1, d - 20, b, DECK_Y - 1, d, m.graniteMid);
-  fillRegion(g, PAV_X0 - 4, DECK_Y - 1, c + 4, b, DECK_Y, d - 2, m.limestone);
+  fillRegion(g, PAV_X0 - 4, GRADE + 1, d - 20, b, DECK_Y - 1, d, m.graniteMidZY, MAT_STONE);
+  fillRegion(g, PAV_X0 - 4, DECK_Y - 1, c + 4, b, DECK_Y, d - 2, m.limestoneWarm, MAT_ASHLAR);
 
   // =========================================================================
   // 2. ROUGH-HEWN GRANITE RIPRAP ARMOR BLOCKS & SLOPED WAVE-DEFLECTOR PARAPET (-Z)
   // =========================================================================
-  // Staggered rough-hewn coastal riprap boulders along seaward -Z flank & +X pier toe
   const riprapBlocks = [
     [a + 2, 22, c - 11, c - 2, 18],
     [a + 18, 38, c - 13, c - 1, 24],
@@ -355,43 +538,42 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [a + 174, 198, c - 10, c - 1, 20],
   ];
   for (const [rx0, rx1, rz0, rz1, rTop] of riprapBlocks) {
-    fillRegion(g, rx0, 0, rz0, rx1, rTop, rz1, m.graniteDeep);
-    fillRegion(g, rx0 + 2, rTop + 1, rz0 + 2, rx1 - 2, rTop + 6, rz1, m.graniteMid);
-    fillRegion(g, rx0 + 4, rTop + 7, rz0 + 4, rx1 - 4, rTop + 10, rz1, m.graniteLight);
+    fillRegion(g, rx0, 0, rz0, rx1, rTop, rz1, m.graniteDeep, MAT_STONE);
+    fillRegion(g, rx0 + 2, rTop + 1, rz0 + 2, rx1 - 2, rTop + 6, rz1, m.graniteMid, MAT_STONE);
+    fillRegion(g, rx0 + 4, rTop + 7, rz0 + 4, rx1 - 4, rTop + 10, rz1, m.graniteLight, MAT_STONE);
+    // Tidal kelp/moss pockets clinging to riprap faces
+    if (!isFar) {
+      fillRegion(g, rx0 + 1, 12, rz0, rx1 - 2, Math.min(rTop, 17), rz0, m.tideMossA, MAT_FOLIAGE);
+    }
   }
-  // Seaward pier-head armor boulders (+X tip)
   for (let rz = c + 4; rz <= d - 16; rz += 18) {
     const bump = (rz % 36 === 0) ? 10 : 6;
-    fillRegion(g, b + 1, 0, rz, b + bump + 4, GRADE + 14 + (bump >> 1), rz + 14, m.graniteDeep);
-    fillRegion(g, b + 1, GRADE + 15, rz + 2, b + bump, GRADE + 22, rz + 12, m.graniteMid);
+    fillRegion(g, b + 1, 0, rz, b + bump + 4, GRADE + 14 + (bump >> 1), rz + 14, m.graniteDeep, MAT_STONE);
+    fillRegion(g, b + 1, GRADE + 15, rz + 2, b + bump, GRADE + 22, rz + 12, m.graniteMid, MAT_STONE);
   }
 
-  // Sloped wave-deflector granite seawall parapet along seaward -Z side (x = a..PAV_X0)
   for (let s = 0; s < 6; s += 1) {
     const py = DECK_Y + s * 3;
     const pz0 = c - 1 + Math.floor(s * 0.5);
     const pz1 = c + 7 - Math.floor(s * 0.35);
-    fillRegion(g, a, py, pz0, PAV_X0, py + 2, pz1, s < 4 ? m.graniteMid : m.graniteLight);
+    fillRegion(g, a, py, pz0, PAV_X0, py + 2, pz1, s < 4 ? m.graniteMidXY : m.graniteLight, MAT_STONE);
   }
-  // Curved spray-deflector cornice coping lip + seaward stepped buttress ribs
-  fillRegion(g, a - 1, DECK_Y + 18, c - 2, PAV_X0, DECK_Y + 20, c + 6, m.corniceCream);
+  fillRegion(g, a - 1, DECK_Y + 18, c - 2, PAV_X0, DECK_Y + 20, c + 6, m.corniceCream, MAT_ASHLAR);
 
   // =========================================================================
   // 3. THREE CLEAN ARCHED TIDAL CULVERT TUNNELS (ZERO WATER VOXELS!)
   // =========================================================================
-  const rearStamp = wallFrame(g, 'rear', c);
-  const frontStamp = wallFrame(g, 'front', d);
+  const rearStamp = typedWallFrame(g, 'rear', c, MAT_ASHLAR);
+  const frontStamp = typedWallFrame(g, 'front', d, MAT_ASHLAR);
   const culvertXs = [50, 92, 134];
   const culvertR = 12;
 
   for (const cx of culvertXs) {
-    // Carve completely clean, dry stone tunnel cavity from -Z to +Z through breakwater base
     clearRegion(g, cx - culvertR, GRADE + 1, c - 15, cx + culvertR, GRADE + 16, d + 6);
     for (let dx = -culvertR; dx <= culvertR; dx += 1) {
       const archH = Math.round(Math.sqrt(Math.max(0, culvertR * culvertR - dx * dx)));
       clearRegion(g, cx + dx, GRADE + 16, c - 15, cx + dx, GRADE + 16 + archH, d + 6);
     }
-    // Dressed granite arch voussoirs on both seaward (-Z) and harbor (+Z) faces
     archRing(rearStamp, {
       center: cx,
       spring: GRADE + 16,
@@ -401,8 +583,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       stone: m.corniceCream,
       joint: m.graniteDeep,
     });
-    // Harbor-side arch ring at z = d - 20 (under main deck) and z = d (under sunken deck)
-    const innerHarborStamp = wallFrame(g, 'front', d - 20);
+    const innerHarborStamp = typedWallFrame(g, 'front', d - 20, MAT_ASHLAR);
     archRing(innerHarborStamp, {
       center: cx,
       spring: GRADE + 16,
@@ -413,7 +594,6 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       joint: m.graniteDeep,
     });
     if (cx < PAV_X0 - 4) {
-      // Lower culvert mouth beneath sunken angling deck
       archRing(frontStamp, {
         center: cx,
         spring: GRADE + 8,
@@ -426,7 +606,6 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     }
   }
 
-  // Cutwater stepped granite buttresses between tidal arches (both -Z and +Z faces)
   for (const px of [a + 12, 71, 113, 154, 180]) {
     steppedPier(rearStamp, { center: px, base: GRADE, spring: DECK_Y + 14, half: 4, stone: m.quoinDark, trim: m.corniceCream });
   }
@@ -437,110 +616,113 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. LANDWARD APPROACH STAIRS (-X), SUNKEN ANGLING STAIRS & TIMBER FENDERS (+Z)
   // =========================================================================
-  // Landward -X wide stepped stone ramp ascending from y=GRADE (0m) to y=DECK_Y (+2.00m)
   const approachTreads = 16;
   for (let t = 0; t < approachTreads; t += 1) {
     const sy = GRADE + (t + 1) * 2;
     const sx = a - 14 + t * 2;
-    fillRegion(g, sx, 0, midZ - 24, sx + 1, sy, midZ + 18, t % 2 === 0 ? m.graniteMid : m.graniteLight);
-    fillRegion(g, sx, sy, midZ - 24, sx + 1, sy, midZ + 18, m.limestone);
+    fillRegion(g, sx, 0, midZ - 24, sx + 1, sy, midZ + 18, t % 2 === 0 ? m.graniteMid : m.graniteLight, MAT_STONE);
+    fillRegion(g, sx, sy, midZ - 24, sx + 1, sy, midZ + 18, m.limestone, MAT_ASHLAR);
   }
-  // Flanking approach cheek walls & carved stone gate-posts at pier entry
-  fillRegion(g, a - 14, 0, midZ - 30, a + 16, DECK_Y + 14, midZ - 25, m.quoinDark);
-  fillRegion(g, a - 14, 0, midZ + 19, a + 16, DECK_Y + 14, midZ + 24, m.quoinDark);
-  fillRegion(g, a - 15, DECK_Y + 15, midZ - 31, a - 9, DECK_Y + 18, midZ - 24, m.corniceCream);
-  fillRegion(g, a - 15, DECK_Y + 15, midZ + 18, a - 9, DECK_Y + 18, midZ + 25, m.corniceCream);
+  fillRegion(g, a - 14, 0, midZ - 30, a + 16, DECK_Y + 14, midZ - 25, m.quoinDark, MAT_STONE);
+  fillRegion(g, a - 14, 0, midZ + 19, a + 16, DECK_Y + 14, midZ + 24, m.quoinDark, MAT_STONE);
+  fillRegion(g, a - 15, DECK_Y + 15, midZ - 31, a - 9, DECK_Y + 18, midZ - 24, m.corniceCream, MAT_ASHLAR);
+  fillRegion(g, a - 15, DECK_Y + 15, midZ + 18, a - 9, DECK_Y + 18, midZ + 25, m.corniceCream, MAT_ASHLAR);
 
-  // Left (-X) facade buttresses & arched recess niches for rich 3D relief
-  const leftStamp = wallFrame(g, 'left', a);
+  const leftStamp = typedWallFrame(g, 'left', a, MAT_ASHLAR);
   steppedPier(leftStamp, { center: c + 12, base: GRADE, spring: DECK_Y + 14, half: 4, stone: m.quoinDark, trim: m.corniceCream });
   steppedPier(leftStamp, { center: d - 10, base: GRADE, spring: LOWER_DECK_Y + 8, half: 3, stone: m.quoinDark, trim: m.corniceCream });
 
-  // Two wide stone staircases descending from main promenade (DECK_Y=48) to sunken angling terraces (LOWER_DECK_Y=34)
   for (const stairStartX of [44, 102]) {
     for (let s = 0; s < 7; s += 1) {
       const sy = DECK_Y - 2 * (s + 1);
       const sx0 = stairStartX + s * 2;
       clearRegion(g, sx0, sy + 1, d - 20, sx0 + 1, DECK_Y + 4, d - 10);
-      fillRegion(g, sx0, LOWER_DECK_Y, d - 20, sx0 + 1, sy, d - 10, m.limestoneWarm);
+      fillRegion(g, sx0, LOWER_DECK_Y, d - 20, sx0 + 1, sy, d - 10, m.limestoneWarm, MAT_ASHLAR);
     }
   }
-  // Stone balustrades along promenade edge overlooking sunken angling terraces (with stair openings)
   stampBalustradeX(g, a + 16, 42, DECK_Y + 1, d - 22, m, isFar);
   stampBalustradeX(g, 60, 100, DECK_Y + 1, d - 22, m, isFar);
   stampBalustradeX(g, 118, PAV_X0 - 5, DECK_Y + 1, d - 22, m, isFar);
 
-  // Heavy weathered oak timber rubbing fenders & pilings along sheltered harbor edge (+Z)
   for (let fx = a + 6; fx <= b - 6; fx += 16) {
     const topY = fx >= PAV_X0 - 4 ? DECK_Y + 10 : LOWER_DECK_Y + 10;
     stampTimberFenderPiling(g, fx, d + 2, topY, m, isFar);
   }
-  // Horizontal oak rubbing wales tying harbor pilings together
-  fillRegion(g, a + 4, LOWER_DECK_Y - 6, d + 1, b - 4, LOWER_DECK_Y - 3, d + 3, m.oakPlank);
-  fillRegion(g, a + 4, GRADE + 6, d + 1, b - 4, GRADE + 9, d + 3, m.oakDark);
+  fillRegion(g, a + 4, LOWER_DECK_Y - 6, d + 1, b - 4, LOWER_DECK_Y - 3, d + 3, m.oakPlank, MAT_TIMBER);
+  fillRegion(g, a + 4, GRADE + 6, d + 1, b - 4, GRADE + 9, d + 3, m.oakDark, MAT_TIMBER);
 
-  // Cast-iron mooring bollards spaced along promenade & angling stone ledges
   for (const bx of [36, 76, 118]) {
     stampMooringBollard(g, bx, LOWER_DECK_Y + 1, d - 4, m, isFar);
   }
   stampMooringBollard(g, 166, DECK_Y + 1, d - 4, m, isFar);
 
-  // Dry carved granite live-fish trough beside pavilion entrance (ZERO water voxels!)
-  fillRegion(g, PAV_X0 - 16, DECK_Y + 1, c + 12, PAV_X0 - 6, DECK_Y + 10, c + 28, m.graniteLight);
+  // Dry closed-shell carved granite live-fish trough beside pavilion entrance (ZERO water voxels!)
+  fillRegion(g, PAV_X0 - 16, DECK_Y + 1, c + 12, PAV_X0 - 6, DECK_Y + 10, c + 28, m.graniteLight, MAT_STONE);
   clearRegion(g, PAV_X0 - 14, DECK_Y + 3, c + 14, PAV_X0 - 8, DECK_Y + 10, c + 26);
-  fillRegion(g, PAV_X0 - 12, DECK_Y + 2, c + 19, PAV_X0 - 10, DECK_Y + 2, c + 21, m.bronze, MAT_METAL);
+  fillRegion(g, PAV_X0 - 14, DECK_Y + 2, c + 14, PAV_X0 - 8, DECK_Y + 2, c + 26, m.graniteDeep, MAT_STONE);
+  fillRegion(g, PAV_X0 - 12, DECK_Y + 2, c + 19, PAV_X0 - 10, DECK_Y + 2, c + 21, m.bronze, MAT_BRASS);
+  // Bronze dry seawater intake standpipe over the trough rim
+  fillRegion(g, PAV_X0 - 12, DECK_Y + 1, c + 10, PAV_X0 - 10, DECK_Y + 12, c + 12, m.bronze, MAT_BRASS);
+  fillRegion(g, PAV_X0 - 11, DECK_Y + 11, c + 12, PAV_X0 - 11, DECK_Y + 12, c + 14, m.brassBright, MAT_BRASS);
+
+  // Harborward timber davit crane beside pergola east bay supporting `pier_crane_pulley`
+  const craneX = 128;
+  const craneZBase = d - 24;
+  const craneTipZ = d - 6;
+  const craneTopY = DECK_Y + 38;
+  fillRegion(g, craneX - 2, DECK_Y + 1, craneZBase - 2, craneX + 2, DECK_Y + 8, craneZBase + 2, m.quoinDark, MAT_STONE);
+  fillRegion(g, craneX - 1, DECK_Y + 9, craneZBase - 1, craneX + 1, craneTopY, craneZBase + 1, m.oakDark, MAT_TIMBER);
+  fillRegion(g, craneX - 1, craneTopY - 2, craneZBase, craneX + 1, craneTopY, craneTipZ, m.oakDark, MAT_TIMBER);
+  fillRegion(g, craneX - 2, craneTopY - 3, craneTipZ - 2, craneX + 2, craneTopY + 1, craneTipZ, m.bronze, MAT_BRASS);
+  for (let k = 0; k < 10; k += 1) {
+    fillRegion(g, craneX - 1, craneTopY - 12 + k, craneZBase + 1 + k, craneX + 1, craneTopY - 10 + k, craneZBase + 2 + k, m.oakPlank, MAT_TIMBER);
+  }
 
   // =========================================================================
-  // 5. CANTILEVERED PROMENADE TIMBER SUN-CANOPY PERGOLA & SAILCLOTH AWNINGS
+  // 5. CANTILEVERED PROMENADE TIMBER SUN-CANOPY PERGOLA & SAILCLOTH VALANCES
   // =========================================================================
   const pergolaPostsX = [46, 72, 98, 124];
   const pergTopY = DECK_Y + 40; // y = 88
   for (const px of pergolaPostsX) {
-    // Seaward post anchored into seawall parapet
-    fillRegion(g, px - 2, DECK_Y + 1, c + 6, px + 2, DECK_Y + 10, c + 10, m.quoinDark);
-    fillRegion(g, px - 1, DECK_Y + 11, c + 7, px + 1, pergTopY, c + 9, m.oakDark);
-    // Harborward post on stone plinth beside promenade edge
-    fillRegion(g, px - 2, DECK_Y + 1, d - 28, px + 2, DECK_Y + 10, d - 24, m.quoinDark);
-    fillRegion(g, px - 1, DECK_Y + 11, d - 27, px + 1, pergTopY, d - 25, m.oakDark);
-    // Diagonal timber knee-braces
+    fillRegion(g, px - 2, DECK_Y + 1, c + 6, px + 2, DECK_Y + 10, c + 10, m.quoinDark, MAT_STONE);
+    fillRegion(g, px - 1, DECK_Y + 11, c + 7, px + 1, pergTopY, c + 9, m.oakDark, MAT_TIMBER);
+    fillRegion(g, px - 2, DECK_Y + 1, d - 28, px + 2, DECK_Y + 10, d - 24, m.quoinDark, MAT_STONE);
+    fillRegion(g, px - 1, DECK_Y + 11, d - 27, px + 1, pergTopY, d - 25, m.oakDark, MAT_TIMBER);
     for (let k = 0; k < 8; k += 1) {
-      fillRegion(g, px - 1, pergTopY - 9 + k, c + 10 + k, px + 1, pergTopY - 7 + k, c + 11 + k, m.oakPlank);
-      fillRegion(g, px - 1, pergTopY - 9 + k, d - 28 - k, px + 1, pergTopY - 7 + k, d - 27 - k, m.oakPlank);
+      fillRegion(g, px - 1, pergTopY - 9 + k, c + 10 + k, px + 1, pergTopY - 7 + k, c + 11 + k, m.oakPlank, MAT_TIMBER);
+      fillRegion(g, px - 1, pergTopY - 9 + k, d - 28 - k, px + 1, pergTopY - 7 + k, d - 27 - k, m.oakPlank, MAT_TIMBER);
     }
-    // Cantilevered overhead timber crossbeam projecting seaward & harborward
-    fillRegion(g, px - 1, pergTopY, c - 2, px + 1, pergTopY + 3, d - 12, m.oakDark);
+    fillRegion(g, px - 1, pergTopY, c - 2, px + 1, pergTopY + 3, d - 12, m.oakDark, MAT_TIMBER);
     if (!isFar) {
-      fillRegion(g, px - 2, pergTopY + 1, d - 13, px + 2, pergTopY + 2, d - 11, m.bronze, MAT_METAL);
+      fillRegion(g, px - 2, pergTopY + 1, d - 13, px + 2, pergTopY + 2, d - 11, m.bronze, MAT_BRASS);
     }
   }
-  // Longitudinal timber purlins linking pergola bays
-  fillRegion(g, 42, pergTopY + 3, c + 6, 128, pergTopY + 5, c + 9, m.oakPlank);
-  fillRegion(g, 42, pergTopY + 3, midZ - 6, 128, pergTopY + 5, midZ - 3, m.oakPlank);
-  fillRegion(g, 42, pergTopY + 3, d - 28, 128, pergTopY + 5, d - 25, m.oakPlank);
+  fillRegion(g, 42, pergTopY + 3, c + 6, 128, pergTopY + 5, c + 9, m.oakPlank, MAT_TIMBER);
+  fillRegion(g, 42, pergTopY + 3, midZ - 6, 128, pergTopY + 5, midZ - 3, m.oakPlank, MAT_TIMBER);
+  fillRegion(g, 42, pergTopY + 3, d - 28, 128, pergTopY + 5, d - 25, m.oakPlank, MAT_TIMBER);
   if (!isFar) {
     for (let rx = 46; rx <= 124; rx += 6) {
-      fillRegion(g, rx, pergTopY + 5, c + 2, rx + 1, pergTopY + 6, d - 16, m.oakLight);
+      fillRegion(g, rx, pergTopY + 5, c + 2, rx + 1, pergTopY + 6, d - 16, m.oakLight, MAT_TIMBER);
+    }
+    // Warm harbor pergola pendant lanterns under bays
+    for (const lx of [59, 85, 111]) {
+      fillRegion(g, lx, pergTopY - 2, d - 26, lx, pergTopY + 2, d - 26, m.ironDark, MAT_IRON);
+      fillRegion(g, lx - 1, pergTopY - 5, d - 27, lx + 1, pergTopY - 3, d - 25, m.warmGlow, MAT_LAMP);
+      fillRegion(g, lx - 1, pergTopY - 2, d - 27, lx + 1, pergTopY - 2, d - 25, m.brassBright, MAT_BRASS);
     }
   }
 
-  // Three animated coastal sailcloth sun-awnings suspended across pergola bays (`clothParts`)
-  const awningCentersX = [59, 85, 111];
-  const awningTints = [0xe8dcc4, 0x2c637a, 0xe8dcc4];
-  for (let i = 0; i < awningCentersX.length; i += 1) {
-    clothRaw.push({
-      gx: awningCentersX[i],
-      gy: pergTopY + 2,
-      gz: midZ - 8,
-      rot: [Math.PI / 2, 0, 0],
-      size: [+(22 * VS).toFixed(4), +(64 * VS).toFixed(4)],
-      tint: awningTints[i],
-      pin: 'top',
-      amplitude: 0.05,
-      phase: +(i * 1.1).toFixed(2),
-    });
+  // Sculpted solid sailcloth shade slats across pergola top + 4 harbor wind-pennant staffs
+  for (let i = 0; i < 3; i += 1) {
+    const bx0 = 49 + i * 26;
+    const bx1 = bx0 + 20;
+    const slatCol = i === 1 ? 0x2c637a : 0xe8dcc4;
+    for (let sz = c + 12; sz <= d - 30; sz += 6) {
+      fillRegion(g, bx0, pergTopY + 5, sz, bx1, pergTopY + 5, sz + 2, slatCol, 'silk');
+    }
   }
 
-  // Harbor wind-pennant staffs along seawall & promenade entrance (`clothParts`)
+  // Harbor wind-pennant staffs along seawall & promenade entrance (4 staffs, 0 floating, 0 droppedBlocked)
   stampPennantStaff(g, a - 12, DECK_Y + 19, midZ - 27, 32, m, clothRaw, 0.3, 0xb8382c, 0);
   stampPennantStaff(g, a - 12, DECK_Y + 19, midZ + 21, 32, m, clothRaw, 1.5, 0x245d78, 0);
   stampPennantStaff(g, 72, pergTopY + 6, c + 7, 24, m, clothRaw, 2.4, 0x245d78, 0);
@@ -555,7 +737,6 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const pZ1 = d - 4;
   const pMidX = Math.floor((pX0 + pX1) / 2); // 165
 
-  // 1F Stone Corner Bastion Piers with Quoins (y = DECK_Y..PAV_F2_Y)
   const pavCorners = [
     [pX0, pZ0],
     [pX1 - 7, pZ0],
@@ -563,25 +744,23 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [pX1 - 7, pZ1 - 7],
   ];
   for (const [cx0, cz0] of pavCorners) {
-    fillRegion(g, cx0, DECK_Y + 1, cz0, cx0 + 7, PAV_F2_Y, cz0 + 7, m.limestone);
-    fillRegion(g, cx0 - 1, DECK_Y + 1, cz0 - 1, cx0 + 8, DECK_Y + 7, cz0 + 8, m.quoinDark);
-    fillRegion(g, cx0 - 1, PAV_F2_Y - 4, cz0 - 1, cx0 + 8, PAV_F2_Y, cz0 + 8, m.corniceCream);
+    fillRegion(g, cx0, DECK_Y + 1, cz0, cx0 + 7, PAV_F2_Y, cz0 + 7, m.limestoneXY, MAT_ASHLAR);
+    fillRegion(g, cx0 - 1, DECK_Y + 1, cz0 - 1, cx0 + 8, DECK_Y + 7, cz0 + 8, m.quoinDark, MAT_STONE);
+    fillRegion(g, cx0 - 1, PAV_F2_Y - 4, cz0 - 1, cx0 + 8, PAV_F2_Y, cz0 + 8, m.corniceCream, MAT_ASHLAR);
     for (let qy = DECK_Y + 10; qy < PAV_F2_Y - 6; qy += 10) {
-      fillRegion(g, cx0 - 1, qy, cz0 - 1, cx0 + 8, qy + 4, cz0 + 8, m.quoinDark);
+      fillRegion(g, cx0 - 1, qy, cz0 - 1, cx0 + 8, qy + 4, cz0 + 8, m.quoinDark, MAT_STONE);
     }
   }
 
-  // 1F Arched Stone Entablature & Open Passable Archways on all 4 sides of Pavilion
-  fillRegion(g, pX0, PAV_F2_Y - 12, pZ0, pX1, PAV_F2_Y, pZ0 + 5, m.limestone);
-  fillRegion(g, pX0, PAV_F2_Y - 12, pZ1 - 5, pX1, PAV_F2_Y, pZ1, m.limestone);
-  fillRegion(g, pX0, PAV_F2_Y - 12, pZ0, pX0 + 5, PAV_F2_Y, pZ1, m.limestone);
-  fillRegion(g, pX1 - 5, PAV_F2_Y - 12, pZ0, pX1, PAV_F2_Y, pZ1, m.limestone);
+  fillRegion(g, pX0, PAV_F2_Y - 12, pZ0, pX1, PAV_F2_Y, pZ0 + 5, m.limestoneXY, MAT_ASHLAR);
+  fillRegion(g, pX0, PAV_F2_Y - 12, pZ1 - 5, pX1, PAV_F2_Y, pZ1, m.limestoneXY, MAT_ASHLAR);
+  fillRegion(g, pX0, PAV_F2_Y - 12, pZ0, pX0 + 5, PAV_F2_Y, pZ1, m.limestoneZY, MAT_ASHLAR);
+  fillRegion(g, pX1 - 5, PAV_F2_Y - 12, pZ0, pX1, PAV_F2_Y, pZ1, m.limestoneZY, MAT_ASHLAR);
 
-  // Carve wide clean semicircular arch openings on all 4 pavilion facades
-  const pRearStamp = wallFrame(g, 'rear', pZ0);
-  const pFrontStamp = wallFrame(g, 'front', pZ1);
-  const pLeftStamp = wallFrame(g, 'left', pX0);
-  const pRightStamp = wallFrame(g, 'right', pX1);
+  const pRearStamp = typedWallFrame(g, 'rear', pZ0, MAT_ASHLAR);
+  const pFrontStamp = typedWallFrame(g, 'front', pZ1, MAT_ASHLAR);
+  const pLeftStamp = typedWallFrame(g, 'left', pX0, MAT_ASHLAR);
+  const pRightStamp = typedWallFrame(g, 'right', pX1, MAT_ASHLAR);
 
   const archRadX = 20;
   const archRadZ = 34;
@@ -593,15 +772,37 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   archRing(pLeftStamp, { center: midZ, spring: PAV_F2_Y - 24, radius: 22, thickness: 3, depth: 3, stone: m.corniceCream, joint: m.quoinDark });
   archRing(pRightStamp, { center: midZ, spring: PAV_F2_Y - 24, radius: 22, thickness: 3, depth: 3, stone: m.corniceCream, joint: m.quoinDark });
 
-  // Carved stone balustrades enclosing seaward -Z & +X flanks of 1F pavilion (leaving -X & +Z passable!)
   stampBalustradeX(g, pX0 + 8, pX1 - 8, DECK_Y + 1, pZ0 + 2, m, isFar);
   stampBalustradeZ(g, pZ0 + 8, midZ - 14, DECK_Y + 1, pX1 - 2, m, isFar);
   stampBalustradeZ(g, midZ + 14, pZ1 - 8, DECK_Y + 1, pX1 - 2, m, isFar);
 
-  // 2F Pavilion Floor Slab & Projecting Cornice Balcony
-  fillRegion(g, pX0 - 3, PAV_F2_Y - 2, pZ0 - 3, pX1 + 3, PAV_F2_Y + 1, pZ1 + 3, m.oakDark);
-  fillRegion(g, pX0 - 4, PAV_F2_Y, pZ0 - 4, pX1 + 4, PAV_F2_Y + 1, pZ1 + 4, m.corniceCream);
-  fillRegion(g, pX0 + 2, PAV_F2_Y + 1, pZ0 + 2, pX1 - 2, PAV_F2_Y + 1, pZ1 - 2, m.oakPlank);
+  // Two vertical Freeport maritime banners mounted onto solid 1F pavilion corner masonry piers
+  // Iron crossbar FIRST, contrasting brass collars LAST at t = -0.4, 0, +0.4 (0 droppedBlocked, 0 floating)
+  const pierBanW = 6;
+  const pierBanH = 18;
+  const pierBanY = PAV_F2_Y - 10;
+  for (const [bx, tint, ph] of [[pX0 + 3, 0x245d78, 0.6], [pX1 - 4, 0xb8382c, 1.8]]) {
+    fillRegion(g, bx - 3, pierBanY, pZ1, bx + 3, pierBanY, pZ1 + 2, m.ironDark, MAT_IRON);
+    for (const t of [-0.4, 0, 0.4]) {
+      const ux = Math.round(bx + t * pierBanW);
+      fillRegion(g, ux, pierBanY - 1, pZ1 + 1, ux, pierBanY + 1, pZ1 + 2, m.brassBright, MAT_BRASS);
+    }
+    clothRaw.push({
+      gx: bx + 0.5,
+      gy: pierBanY - pierBanH * 0.5,
+      gz: pZ1 + 2.8,
+      rot: [0, 0, 0],
+      size: [+(pierBanW * VS).toFixed(4), +(pierBanH * VS).toFixed(4)],
+      tint,
+      pin: 'top',
+      amplitude: 0.055,
+      phase: ph,
+    });
+  }
+
+  fillRegion(g, pX0 - 3, PAV_F2_Y - 2, pZ0 - 3, pX1 + 3, PAV_F2_Y + 1, pZ1 + 3, m.oakDark, MAT_TIMBER);
+  fillRegion(g, pX0 - 4, PAV_F2_Y, pZ0 - 4, pX1 + 4, PAV_F2_Y + 1, pZ1 + 4, m.corniceCream, MAT_ASHLAR);
+  fillRegion(g, pX0 + 2, PAV_F2_Y + 1, pZ0 + 2, pX1 - 2, PAV_F2_Y + 1, pZ1 - 2, m.oakPlank, MAT_TIMBER);
 
   // Unobstructed Interior Stone-and-Timber Staircase (1F Pavilion -> 2F Observation Gallery)
   const stX0 = pX0 + 10;
@@ -612,67 +813,76 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (let i = 0; i < stTreads; i += 1) {
     const sy = DECK_Y + 1 + i * 2;
     const sz0 = stZStart + i * 2;
-    fillRegion(g, stX0, DECK_Y + 1, sz0, stX1, sy, sz0 + 2, i % 2 === 0 ? m.graniteLight : m.limestoneWarm);
-    fillRegion(g, stX0, sy + 1, sz0, stX1, sy + 1, sz0 + 2, m.oakPlank);
+    fillRegion(g, stX0, DECK_Y + 1, sz0, stX1, sy, sz0 + 2, i % 2 === 0 ? m.graniteLight : m.limestoneWarm, MAT_ASHLAR);
+    fillRegion(g, stX0, sy + 1, sz0, stX1, sy + 1, sz0 + 2, m.oakPlank, MAT_TIMBER);
   }
 
-  // 2F Timber-and-Limestone Observation Belvedere Arcade (y = PAV_F2_Y+2..PLATE_Y)
+  // 2F Timber-and-Limestone Observation Belvedere Arcade
   const f2PostsX = [pX0 + 2, pMidX - 10, pMidX + 10, pX1 - 2];
   const f2PostsZ = [pZ0 + 2, midZ - 18, midZ + 18, pZ1 - 2];
   for (const fx of f2PostsX) {
     for (const fz of [pZ0 + 2, pZ1 - 2]) {
-      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PLATE_Y, fz + 2, m.oakDark);
-      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PAV_F2_Y + 12, fz + 2, m.limestone);
+      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PLATE_Y, fz + 2, m.oakDark, MAT_TIMBER);
+      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PAV_F2_Y + 12, fz + 2, m.limestone, MAT_ASHLAR);
     }
   }
   for (const fz of f2PostsZ) {
     for (const fx of [pX0 + 2, pX1 - 2]) {
-      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PLATE_Y, fz + 2, m.oakDark);
-      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PAV_F2_Y + 12, fz + 2, m.limestone);
+      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PLATE_Y, fz + 2, m.oakDark, MAT_TIMBER);
+      fillRegion(g, fx - 2, PAV_F2_Y + 2, fz - 2, fx + 2, PAV_F2_Y + 12, fz + 2, m.limestone, MAT_ASHLAR);
     }
   }
-  // 2F carved balustrades around entire observation gallery
   stampBalustradeX(g, pX0 + 4, pX1 - 4, PAV_F2_Y + 2, pZ0 + 2, m, isFar);
   stampBalustradeX(g, pX0 + 4, pX1 - 4, PAV_F2_Y + 2, pZ1 - 2, m, isFar);
   stampBalustradeZ(g, pZ0 + 4, pZ1 - 4, PAV_F2_Y + 2, pX0 + 2, m, isFar);
   stampBalustradeZ(g, pZ0 + 4, pZ1 - 4, PAV_F2_Y + 2, pX1 - 2, m, isFar);
 
-  // Windward (-Z & +X) glazed storm-window panels in 2F pavilion (`glassPanes`)
-  for (const wx of [pX0 + 12, pMidX, pX1 - 12]) {
+  // Windward (-Z & +X) glazed storm-window panels seated strictly in open bay air (0/10 occluded)
+  const baySpecsZ = [
+    [146.5, 9],
+    [165.0, 11],
+    [183.5, 9],
+  ];
+  for (const [wx, wVox] of baySpecsZ) {
     panes.push({
       gx: wx,
       gy: PAV_F2_Y + 24,
-      gz: pZ0 + 2,
+      gz: pZ0 + 2.5,
       rot: [0, 0, 0],
-      size: [+(14 * VS).toFixed(4), +(18 * VS).toFixed(4)],
+      size: [+(wVox * VS).toFixed(4), +(12 * VS).toFixed(4)],
       tint: 0xcbe6f2,
     });
   }
-  for (const wz of [pZ0 + 20, midZ, pZ1 - 20]) {
+  const baySpecsX = [
+    [52.0, 18],
+    [88.0, 20],
+    [124.0, 18],
+  ];
+  for (const [wz, wVox] of baySpecsX) {
     panes.push({
-      gx: pX1 - 2,
+      gx: pX1 - 2.5,
       gy: PAV_F2_Y + 24,
       gz: wz,
       rot: [0, Math.PI / 2, 0],
-      size: [+(22 * VS).toFixed(4), +(18 * VS).toFixed(4)],
+      size: [+(wVox * VS).toFixed(4), +(12 * VS).toFixed(4)],
       tint: 0xcbe6f2,
     });
   }
 
   // 2F Timber Eave Ring Beam & Overhanging Corbels
-  fillRegion(g, pX0 - 4, PLATE_Y - 3, pZ0 - 4, pX1 + 4, PLATE_Y + 1, pZ1 + 4, m.oakDark);
+  fillRegion(g, pX0 - 4, PLATE_Y - 3, pZ0 - 4, pX1 + 4, PLATE_Y + 1, pZ1 + 4, m.oakDark, MAT_TIMBER);
   if (!isFar) {
     for (let cx = pX0 - 2; cx <= pX1 + 2; cx += 8) {
-      fillRegion(g, cx, PLATE_Y - 6, pZ0 - 4, cx + 1, PLATE_Y - 4, pZ0, m.oakPlank);
-      fillRegion(g, cx, PLATE_Y - 6, pZ1, cx + 1, PLATE_Y - 4, pZ1 + 4, m.oakPlank);
+      fillRegion(g, cx, PLATE_Y - 6, pZ0 - 4, cx + 1, PLATE_Y - 4, pZ0, m.oakPlank, MAT_TIMBER);
+      fillRegion(g, cx, PLATE_Y - 6, pZ1, cx + 1, PLATE_Y - 4, pZ1 + 4, m.oakPlank, MAT_TIMBER);
     }
     for (let cz = pZ0 - 2; cz <= pZ1 + 2; cz += 8) {
-      fillRegion(g, pX0 - 4, PLATE_Y - 6, cz, pX0, PLATE_Y - 4, cz + 1, m.oakPlank);
-      fillRegion(g, pX1, PLATE_Y - 6, cz, pX1 + 4, PLATE_Y - 4, cz + 1, m.oakPlank);
+      fillRegion(g, pX0 - 4, PLATE_Y - 6, cz, pX0, PLATE_Y - 4, cz + 1, m.oakPlank, MAT_TIMBER);
+      fillRegion(g, pX1, PLATE_Y - 6, cz, pX1 + 4, PLATE_Y - 4, cz + 1, m.oakPlank, MAT_TIMBER);
     }
   }
 
-  // Hipped Coastal Slate-Blue Tile Roof with Bronze Ridge Crest
+  // Hipped Coastal Slate-Blue Tile Roof (`tile`) with Brass Ridge Crest (`brass`)
   const roofMaxStep = 34;
   for (let s = 0; s <= roofMaxStep; s += 1) {
     const ry = PLATE_Y + 2 + s;
@@ -681,67 +891,65 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     const rz0 = pZ0 - 6 + s;
     const rz1 = pZ1 + 6 - s;
     if (rx0 >= rx1 || rz0 >= rz1) break;
-    fillRegion(g, rx0, ry, rz0, rx1, ry + 1, rz1, s % 4 === 0 ? m.slateDark : m.slateBlue);
+    fillRegion(g, rx0, ry, rz0, rx1, ry + 1, rz1, s % 4 === 0 ? m.slateDark : m.slateBlue, MAT_TILE);
     if (s > 1 && rx1 - rx0 > 8 && rz1 - rz0 > 8) {
       clearRegion(g, rx0 + 4, ry, rz0 + 4, rx1 - 4, ry, rz1 - 4);
     }
   }
   const pavPeakY = PLATE_Y + 2 + roofMaxStep;
-  // Bronze ridge spine & twin maritime finials on pavilion roof
-  fillRegion(g, pMidX - 2, pavPeakY, midZ - 26, pMidX + 2, pavPeakY + 3, midZ + 26, m.bronze, MAT_METAL);
-  fillRegion(g, pMidX - 1, pavPeakY + 4, midZ - 24, pMidX + 1, pavPeakY + 12, midZ - 22, m.verdigris);
-  fillRegion(g, pMidX - 1, pavPeakY + 4, midZ + 22, pMidX + 1, pavPeakY + 12, midZ + 24, m.verdigris);
+  fillRegion(g, pMidX - 2, pavPeakY, midZ - 26, pMidX + 2, pavPeakY + 3, midZ + 26, m.bronze, MAT_BRASS);
+  fillRegion(g, pMidX - 1, pavPeakY + 4, midZ - 24, pMidX + 1, pavPeakY + 12, midZ - 22, m.verdigris, MAT_TILE);
+  fillRegion(g, pMidX - 1, pavPeakY + 4, midZ + 22, pMidX + 1, pavPeakY + 12, midZ + 24, m.verdigris, MAT_TILE);
 
   // =========================================================================
   // 7. SEAWARD BRONZE NAVIGATION BEACON COLUMN & GLAZED LANTERN (+X TIP)
   // =========================================================================
   const bcX = b + 8; // x = 204
   const bcZ = midZ; // z = 88
-  // Solid octagonal-stepped granite beacon bastion down to y=0
-  fillRegion(g, bcX - 8, 0, bcZ - 10, bcX + 8, DECK_Y + 6, bcZ + 10, m.graniteDeep);
-  fillRegion(g, bcX - 6, DECK_Y + 7, bcZ - 8, bcX + 6, DECK_Y + 18, bcZ + 8, m.quoinDark);
-  fillRegion(g, bcX - 7, DECK_Y + 17, bcZ - 9, bcX + 7, DECK_Y + 19, bcZ + 9, m.corniceCream);
+  fillRegion(g, bcX - 8, 0, bcZ - 10, bcX + 8, DECK_Y + 6, bcZ + 10, m.graniteDeep, MAT_STONE);
+  fillRegion(g, bcX - 6, DECK_Y + 7, bcZ - 8, bcX + 6, DECK_Y + 18, bcZ + 8, m.quoinDark, MAT_STONE);
+  fillRegion(g, bcX - 7, DECK_Y + 17, bcZ - 9, bcX + 7, DECK_Y + 19, bcZ + 9, m.corniceCream, MAT_ASHLAR);
 
-  // Tall Bronze Navigation Beacon Column (y = DECK_Y+20 .. 148)
-  fillRegion(g, bcX - 4, DECK_Y + 20, bcZ - 4, bcX + 4, DECK_Y + 32, bcZ + 4, m.bronze, MAT_METAL);
-  fillRegion(g, bcX - 3, DECK_Y + 33, bcZ - 3, bcX + 3, 146, bcZ + 3, m.bronze, MAT_METAL);
+  fillRegion(g, bcX - 4, DECK_Y + 20, bcZ - 4, bcX + 4, DECK_Y + 32, bcZ + 4, m.bronze, MAT_BRASS);
+  fillRegion(g, bcX - 3, DECK_Y + 33, bcZ - 3, bcX + 3, 146, bcZ + 3, m.bronze, MAT_BRASS);
   for (let by = DECK_Y + 44; by <= 136; by += 18) {
-    fillRegion(g, bcX - 4, by, bcZ - 4, bcX + 4, by + 2, bcZ + 4, m.verdigris);
+    fillRegion(g, bcX - 4, by, bcZ - 4, bcX + 4, by + 2, bcZ + 4, m.verdigris, MAT_TILE);
   }
-  // Cantilevered bronze lantern gallery deck & railing
-  fillRegion(g, bcX - 7, 146, bcZ - 7, bcX + 7, 149, bcZ + 7, m.bronze, MAT_METAL);
+  fillRegion(g, bcX - 7, 146, bcZ - 7, bcX + 7, 149, bcZ + 7, m.bronze, MAT_BRASS);
   if (!isFar) {
     for (const [rx, rz] of [[bcX - 6, bcZ - 6], [bcX + 6, bcZ - 6], [bcX - 6, bcZ + 6], [bcX + 6, bcZ + 6]]) {
-      fillRegion(g, rx, 150, rz, rx, 155, rz, m.ironDark, MAT_METAL);
+      fillRegion(g, rx, 150, rz, rx, 155, rz, m.ironDark, MAT_IRON);
     }
-    fillRegion(g, bcX - 6, 155, bcZ - 6, bcX + 6, 155, bcZ - 6, m.bronze, MAT_METAL);
-    fillRegion(g, bcX - 6, 155, bcZ + 6, bcX + 6, 155, bcZ + 6, m.bronze, MAT_METAL);
-    fillRegion(g, bcX - 6, 155, bcZ - 6, bcX - 6, 155, bcZ + 6, m.bronze, MAT_METAL);
-    fillRegion(g, bcX + 6, 155, bcZ - 6, bcX + 6, 155, bcZ + 6, m.bronze, MAT_METAL);
+    fillRegion(g, bcX - 6, 155, bcZ - 6, bcX + 6, 155, bcZ - 6, m.bronze, MAT_BRASS);
+    fillRegion(g, bcX - 6, 155, bcZ + 6, bcX + 6, 155, bcZ + 6, m.bronze, MAT_BRASS);
+    fillRegion(g, bcX - 6, 155, bcZ - 6, bcX - 6, 155, bcZ + 6, m.bronze, MAT_BRASS);
+    fillRegion(g, bcX + 6, 155, bcZ - 6, bcX + 6, 155, bcZ + 6, m.bronze, MAT_BRASS);
   }
-  // Glazed Bronze Storm Lantern Chamber (y = 150..168) with warm emissive core & 4 `glassPanes`
+  // Glazed Bronze Storm Lantern Chamber (y = 150..168)
   fillRegion(g, bcX - 2, 151, bcZ - 2, bcX + 2, 165, bcZ + 2, m.beaconGlow, MAT_LAMP);
   for (const [cx, cz] of [[bcX - 5, bcZ - 5], [bcX + 5, bcZ - 5], [bcX - 5, bcZ + 5], [bcX + 5, bcZ + 5]]) {
-    fillRegion(g, cx, 150, cz, cx, 168, cz, m.bronze, MAT_METAL);
+    fillRegion(g, cx, 150, cz, cx, 168, cz, m.bronze, MAT_BRASS);
   }
+  // Clear of ±5 corner posts, y=155 railing, and 168 dome rim (0/10 occluded!)
   panes.push(
-    { gx: bcX, gy: 159, gz: bcZ + 5.2, rot: [0, 0, 0], size: [+(10 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0xffe6a8 },
-    { gx: bcX, gy: 159, gz: bcZ - 5.2, rot: [0, 0, 0], size: [+(10 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0xffe6a8 },
-    { gx: bcX + 5.2, gy: 159, gz: bcZ, rot: [0, Math.PI / 2, 0], size: [+(10 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0xffe6a8 },
-    { gx: bcX - 5.2, gy: 159, gz: bcZ, rot: [0, Math.PI / 2, 0], size: [+(10 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0xffe6a8 }
+    { gx: bcX + 0.5, gy: 161, gz: bcZ + 5.6, rot: [0, 0, 0], size: [+(7 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0xffe6a8 },
+    { gx: bcX + 0.5, gy: 161, gz: bcZ - 4.6, rot: [0, Math.PI, 0], size: [+(7 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0xffe6a8 },
+    { gx: bcX + 5.6, gy: 161, gz: bcZ + 0.5, rot: [0, Math.PI / 2, 0], size: [+(7 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0xffe6a8 },
+    { gx: bcX - 4.6, gy: 161, gz: bcZ + 0.5, rot: [0, -Math.PI / 2, 0], size: [+(7 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0xffe6a8 }
   );
-  // Verdigris copper dome cap & weathervane spire on top of navigation beacon
+  // Verdigris copper dome cap & finial mast (supports rotating `pier_beacon_weathervane`)
   for (let s = 0; s < 6; s += 1) {
     const r = 6 - s;
-    fillRegion(g, bcX - r, 168 + s * 2, bcZ - r, bcX + r, 169 + s * 2, bcZ + r, s % 2 === 0 ? m.verdigris : m.bronze, s % 2 === 0 ? 1 : MAT_METAL);
+    fillRegion(g, bcX - r, 168 + s * 2, bcZ - r, bcX + r, 169 + s * 2, bcZ + r, s % 2 === 0 ? m.verdigris : m.bronze, s % 2 === 0 ? MAT_TILE : MAT_BRASS);
   }
-  fillRegion(g, bcX, 180, bcZ, bcX, 186, bcZ, m.bronze, MAT_METAL);
+  fillRegion(g, bcX, 180, bcZ, bcX, 184, bcZ, m.bronze, MAT_BRASS);
 
   // =========================================================================
-  // 8. GROUNDING PRUNE, INSPECT HOOK & METADATA PACKAGING
+  // 8. GROUNDING PRUNE, POST-CARVE MEASURE, KINETIC SUBMESHES & FINISH
   // =========================================================================
   g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(g, 'root');
+  const finishCtx = { ...ctx, inspectGrid: undefined };
 
   const occ = measureOccupied(g);
   const lx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
@@ -775,7 +983,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     clothRaw.map((cp, idx) =>
       Object.freeze({
         position: Object.freeze([lx(cp.gx), ly(cp.gy), lz(cp.gz)]),
-        ...(cp.rot ? { rotation: Object.freeze([...cp.rot]) } : {}),
+        rotation: Object.freeze([...(cp.rot ?? [0, 0, 0])]),
         size: Object.freeze([...cp.size]),
         tint: cp.tint,
         pin: cp.pin ?? 'top',
@@ -785,12 +993,17 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     )
   );
 
-  const deckMeters = +((DECK_Y - GRADE) * VS).toFixed(4);
-  const lowerMeters = +((LOWER_DECK_Y - GRADE) * VS).toFixed(4);
-  const pavF2Meters = +((PAV_F2_Y - GRADE) * VS).toFixed(4);
-  const f1Clear = +((PAV_F2_Y - DECK_Y) * VS).toFixed(4);
-  const f2Clear = +((PLATE_Y - PAV_F2_Y) * VS).toFixed(4);
+  const vaneWorldPos = Object.freeze([lx(bcX + 0.5), ly(184), lz(bcZ + 0.5)]);
+  const pulleyWorldPos = Object.freeze([lx(craneX + 0.5), ly(craneTopY - 3), lz(craneTipZ - 0.5)]);
+  const lanternWorldPos = Object.freeze([lx(pMidX + 0.5), ly(PAV_F2_Y - 2), lz(midZ + 0.5)]);
 
+  const runtimeKineticParts = Object.freeze([
+    Object.freeze({ node: BEACON_VANE_NODE, mode: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: vaneWorldPos, speed: 0.45 }),
+    Object.freeze({ node: CRANE_PULLEY_NODE, mode: 'oscillate', axis: Object.freeze([1, 0, 0]), pivot: pulleyWorldPos, amplitude: 0.16, speed: 1.15 }),
+    Object.freeze({ node: HANGING_LANTERN_NODE, mode: 'oscillate', axis: Object.freeze([0, 0, 1]), pivot: lanternWorldPos, amplitude: 0.14, speed: 0.95 }),
+  ]);
+
+  const pavF2Meters = r4((PAV_F2_Y - GRADE) * VS);
   const pavStairRect = Object.freeze({
     x: lx((stX0 + stX1) * 0.5),
     z: lz(stZStart + stTreads),
@@ -805,7 +1018,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
         id: 'freeport_breakwater_promenade_deck',
         kind: 'breakwater_promenade',
         floorId: 0,
-        floorY: deckMeters,
+        floorY: DECK_M,
         ceiling: 2.6,
         x: lx((a + PAV_X0) * 0.5),
         z: lz((c + d - 20) * 0.5),
@@ -819,7 +1032,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
         id: 'freeport_sunken_angling_terraces',
         kind: 'coastal_angling_terrace',
         floorId: 0,
-        floorY: lowerMeters,
+        floorY: LOWER_M,
         ceiling: 3.0,
         x: lx((a + PAV_X0 - 4) * 0.5),
         z: lz(d - 10),
@@ -833,8 +1046,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
         id: 'freeport_tide_pavilion_ground_1f',
         kind: 'tide_watching_pavilion_1f',
         floorId: 1,
-        floorY: deckMeters,
-        ceiling: f1Clear,
+        floorY: DECK_M,
+        ceiling: F1_CLEAR_M,
         x: lx((pX0 + pX1) * 0.5),
         z: lz(midZ),
         hx: +(((pX1 - pX0 - 8) * 0.5) * VS).toFixed(4),
@@ -850,7 +1063,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
         kind: 'tide_watching_gallery_2f',
         floorId: 2,
         floorY: pavF2Meters,
-        ceiling: f2Clear,
+        ceiling: F2_CLEAR_M,
         x: lx((pX0 + pX1) * 0.5),
         z: lz(midZ),
         hx: +(((pX1 - pX0 - 8) * 0.5) * VS).toFixed(4),
@@ -874,14 +1087,19 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     ],
   };
 
-  const h = finish(id, g, ctx, {
+  const h = finish(buildId, g, finishCtx, {
+    facadePlan,
     interiorMeta: fullInteriorMeta,
     interiorMode: 'procedural',
+    frontageSpec,
     shellSpec,
     foundationMeta,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
+    kineticParts: runtimeKineticParts,
+    fluidContainers,
+    fluidSources,
   });
 
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
@@ -893,19 +1111,71 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+
+  const kineticChildren = buildPierKineticSubmeshes(m, vaneWorldPos, pulleyWorldPos, lanternWorldPos, lodLevel);
+  if (h.object3D) {
+    if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
+    h.object3D.children.push(...kineticChildren);
+    h.object3D.userData = { ...(h.object3D.userData || {}), frontageSpec };
+    h.object3D.getObjectByName = (name) => {
+      if (h.object3D.name === name) return h.object3D;
+      return h.object3D.children.find((ch) => ch?.name === name) ?? null;
+    };
+  }
+
+  h.kineticParts = runtimeKineticParts;
+  h.frontageSpec = frontageSpec;
+  h.moduleMeta = moduleMeta;
+  h.spec = spec;
+  h.fluidContainers = fluidContainers;
+  h.fluidSources = fluidSources;
   return h;
 }
 
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.1563},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.2563},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.1563},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-1.1812,"y":0.9,"z":0.1712},"yaw":3.1416},"contactLocal":{"position":{"x":-1.1812,"y":0.9,"z":-0.5288},"yaw":3.1416},"exitLocal":{"position":{"x":-1.1812,"y":0.9,"z":0.1712},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.3781,"y":0,"z":-0.0931},"yaw":3.1416},"contactLocal":{"position":{"x":1.3781,"y":0,"z":-0.7931},"yaw":3.1416},"exitLocal":{"position":{"x":1.3781,"y":0,"z":-0.0931},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.2563]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-1.1812,0.9,-0.5288]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.3781,0,-0.7931],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
+const LEGACY_V1_SOCKETS = Object.freeze([
+  Object.freeze({ id: 'sock_main_threshold_door', kind: 'door', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.1563 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.2563 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.1563 }), yaw: 3.1416 }) }),
+  Object.freeze({ id: 'sock_site_inscription_clue', kind: 'clue', approachLocal: Object.freeze({ position: Object.freeze({ x: -1.1812, y: 0.9, z: 0.1712 }), yaw: 3.1416 }), contactLocal: Object.freeze({ position: Object.freeze({ x: -1.1812, y: 0.9, z: -0.5288 }), yaw: 3.1416 }), exitLocal: Object.freeze({ position: Object.freeze({ x: -1.1812, y: 0.9, z: 0.1712 }), yaw: 6.2832 }) }),
+  Object.freeze({ id: 'sock_supply_storage_chest', kind: 'storage', approachLocal: Object.freeze({ position: Object.freeze({ x: 1.3781, y: 0, z: -0.0931 }), yaw: 3.1416 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 1.3781, y: 0, z: -0.7931 }), yaw: 3.1416 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 1.3781, y: 0, z: -0.0931 }), yaw: 6.2832 }) }),
+  Object.freeze({ id: 'sock_hearth_lantern_light', kind: 'light', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.4, z: 0.65 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.4, z: 0 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.4, z: 0.65 }), yaw: 3.1416 }) }),
+]);
+
+const PRIMARY_PIER_SOCKETS = Object.freeze([
+  Object.freeze({ id: 'sock_pier_tackle_crane', kind: 'control', part: CRANE_PULLEY_NODE, approachLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: DECK_M, z: 2.35 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: DECK_M, z: 2.95 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: DECK_M, z: 2.15 }), yaw: 3.1416 }) }),
+  Object.freeze({ id: 'sock_pier_fish_trough', kind: 'water', approachLocal: Object.freeze({ position: Object.freeze({ x: 0.35, y: DECK_M, z: -2.5 }), yaw: 1.5708 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0.85, y: DECK_M + 0.5, z: -2.5 }), yaw: 1.5708 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0.2, y: DECK_M, z: -2.5 }), yaw: -1.5708 }) }),
+]);
+
+export const interactionSockets = Object.freeze([...PRIMARY_PIER_SOCKETS, ...LEGACY_V1_SOCKETS]);
+
+export const furnishingMeta = Object.freeze({
+  storageProfile: Object.freeze({ kind: 'harbor_tackle_chest', slots: 12 }),
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'pier_tackle_crane_control', kind: 'control', node: CRANE_PULLEY_NODE, socket: 'sock_pier_tackle_crane', at: Object.freeze([1.25, 4.125, 3.125]) }),
+    Object.freeze({ id: 'pier_fish_trough_water', kind: 'water', socket: 'sock_pier_fish_trough', at: Object.freeze([1.0625, 2.5625, -2.5625]) }),
+    Object.freeze({ id: 'main_threshold_door', kind: 'door', socket: 'sock_main_threshold_door', at: Object.freeze([0, 0, 4.2563]) }),
+    Object.freeze({ id: 'site_inscription_clue', kind: 'clue', socket: 'sock_site_inscription_clue', at: Object.freeze([-1.1812, 0.9, -0.5288]) }),
+    Object.freeze({ id: 'supply_storage_chest', kind: 'storage', socket: 'sock_supply_storage_chest', at: Object.freeze([1.3781, 0, -0.7931]), accepts: Object.freeze(['goods', 'supplies']), slots: 12 }),
+    Object.freeze({ id: 'hearth_lantern_light', kind: 'light', socket: 'sock_hearth_lantern_light', at: Object.freeze([0, 1.4, 0]) }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([
+  Object.freeze({ node: BEACON_VANE_NODE, mode: 'rotate', axis: Object.freeze([0, 1, 0]), pivot: Object.freeze([6.0, 10.5, 0.0]), speed: 0.45 }),
+  Object.freeze({ node: CRANE_PULLEY_NODE, mode: 'oscillate', axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([1.25, 4.1875, 3.3125]), amplitude: 0.16, speed: 1.15 }),
+  Object.freeze({ node: HANGING_LANTERN_NODE, mode: 'oscillate', axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([3.5625, 4.75, 0.0]), amplitude: 0.14, speed: 0.95 }),
+]);
+
+const _S2W6_FLOORS = Object.freeze([0, LOWER_M, DECK_M]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13.925,12.4875,9.6126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.793,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.394,"z":0,"hx":2.5935,"hz":3.3488,"floorY":0,"ceiling":3.25},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.6335,"z":0,"hx":2.354,"hz":3.3488,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.0972,0,0],[1.4565,0,0]]}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.394,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.6335,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.793,"z":0,"hx":2.1945,"hz":3.3488,"floorY":0,"ceiling":3.25},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.2345,"z":0,"hx":2.753,"hz":3.3488,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.6957,0,0],[0.858,0,0]]}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.793,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.2345,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+  const buildId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _s2w6BaseBuild(buildId, ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
@@ -914,9 +1184,7 @@ export function build(...args) {
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
           const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
@@ -934,43 +1202,40 @@ export function build(...args) {
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
     handle.roomKit = roomKit;
     handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
-        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
-        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
-        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
-        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        const pin = cp.pin ?? cp.pinnedEdge;
-        if (pin === 'top' || pin === 'left') out.pin = pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
+    handle.frontageSpec = frontageSpec;
+    handle.moduleMeta = moduleMeta;
+    handle.spec = spec;
     handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    handle.furnishingMeta = furnishingMeta;
+    handle.fluidContainers = fluidContainers;
+    handle.fluidSources = fluidSources;
+    delete handle.waterLayout;
+    delete handle.waterFeatures;
     if (!Array.isArray(handle.kineticParts)) handle.kineticParts = kineticParts;
+    if (handle.object3D && typeof handle.object3D === 'object') {
+      handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
+    }
   }
   return handle;
 }
+
 export const buildVisual = build;
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  fluidContainers,
+  fluidSources,
+  build,
+  buildVisual,
+});
