@@ -1,0 +1,5884 @@
+{
+  "schemaVersion": 1,
+  "blueprintId": "copperanvil_masterplan_v1",
+  "cityId": "capital_copperanvil_ironvein",
+  "displayName": "Ironvein",
+  "displayNameZh": "铁脉城",
+  "authoringStatus": "authored_full",
+  "coordinateSpace": "godot_world_m",
+  "proceduralFallbackAllowed": false,
+  "randomScatterAllowed": false,
+  "masterplanBoundsXZ": [
+    -4630,
+    -2050,
+    -4110,
+    -1530
+  ],
+  "surfaceBindingRef": "data/asset_standards/surface_binding.v2.json",
+  "facadeBindingRef": "data/asset_standards/facade_binding.v1.json",
+  "catalogRegistryRef": "godot/data/full_catalog_registry.json",
+  "streetwallRules": {
+    "minCommercialFrontageCoverage": 0.85,
+    "maxUnplannedGapM": 5,
+    "minBuildingClearanceM": 0.2,
+    "minDoorwayClearanceM": 1.5
+  },
+  "lightingRules": {
+    "minLampSpacingM": 10,
+    "maxLampSpacingM": 14,
+    "curbSetbackM": 0.5
+  },
+  "districts": [
+    {
+      "id": "ironvein_canyon_gate",
+      "name": "West Trade Canyon Gate and Granite Twin Causeway",
+      "nameZh": "商道峡谷城门与花岗双堤道",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "archetype": "outskirts",
+      "defaultSurfaceLayer": 19,
+      "defaultFacadeLayer": 11,
+      "architecturalNotes": "Basalt canyon threshold crossed via the Granite Twin Causeway and guarded by dwarven rail outposts and stone kiln houses.",
+      "elevationBandM": [
+        124,
+        128
+      ],
+      "boundsXZ": [
+        -4265,
+        -1780,
+        -4125,
+        -1630
+      ]
+    },
+    {
+      "id": "ironvein_blast_forge_street",
+      "name": "Blast Foundry Street",
+      "nameZh": "鼓风铸造商业长街",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 7,
+      "defaultFacadeLayer": 3,
+      "architecturalNotes": "Continuous double-sided dwarven foundry and smithy streetwall (>=85% coverage) with cast-iron drainage grates and glowing smithy signs.",
+      "elevationBandM": [
+        128,
+        128
+      ],
+      "boundsXZ": [
+        -4455,
+        -1770,
+        -4260,
+        -1685
+      ]
+    },
+    {
+      "id": "ironvein_assay_foundry_plaza",
+      "name": "Redanvil Prime Forge and Veinsilver Assay Square",
+      "nameZh": "红砧主锻炉与银脉验金广场",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 15,
+      "defaultFacadeLayer": 11,
+      "architecturalNotes": "Four-ring dressed granite industrial plaza anchored by Redanvil Prime Forge, Veinsilver Assay Vault, and Guild Smith statue.",
+      "elevationBandM": [
+        128,
+        128
+      ],
+      "boundsXZ": [
+        -4585,
+        -1785,
+        -4450,
+        -1675
+      ]
+    },
+    {
+      "id": "ironvein_deepforge_railworks",
+      "name": "Deepforge Railworks and Trip-Hammer Quarter",
+      "nameZh": "深炉轨工与水锤工坊区",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "archetype": "guild",
+      "defaultSurfaceLayer": 11,
+      "defaultFacadeLayer": 3,
+      "architecturalNotes": "Industrial rail switching yard uniting Minecart Turntable Switchhouse, Blast Furnace Trip-Hammer Foundry, and Waterwheel Master Smithy.",
+      "elevationBandM": [
+        128,
+        132
+      ],
+      "boundsXZ": [
+        -4315,
+        -1895,
+        -4145,
+        -1772
+      ]
+    },
+    {
+      "id": "ironvein_alehall_quarter",
+      "name": "Stone Vault Alehall and Greystone Guild Quarter",
+      "nameZh": "石拱麦酒厅与灰石行会台",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "archetype": "inner_city",
+      "defaultSurfaceLayer": 13,
+      "defaultFacadeLayer": 2,
+      "architecturalNotes": "Western mid-tier residential and hospitality ward centered on Stone Vault Alehall, Geothermal Malt Brewhouse, and Greystone Houses.",
+      "elevationBandM": [
+        136,
+        136
+      ],
+      "boundsXZ": [
+        -4595,
+        -1925,
+        -4425,
+        -1810
+      ]
+    },
+    {
+      "id": "ironvein_mint_armory_terrace",
+      "name": "Blast Mint Armory Terrace and Furnace Arch",
+      "nameZh": "鼓风铸币军械台与水轮熔炉拱",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "archetype": "guild",
+      "defaultSurfaceLayer": 6,
+      "defaultFacadeLayer": 7,
+      "architecturalNotes": "Central armored terrace housing the Blast Mint Armory, Waterwheel Furnace Arch, and Four-Way Clock Lamp Forecourt.",
+      "elevationBandM": [
+        136,
+        136
+      ],
+      "boundsXZ": [
+        -4430,
+        -1905,
+        -4305,
+        -1808
+      ]
+    },
+    {
+      "id": "ironvein_clocktower_acropolis",
+      "name": "Brass-Gear Clocktower Foundry Acropolis",
+      "nameZh": "黄铜齿轮钟塔铸造上城",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "archetype": "citadel",
+      "defaultSurfaceLayer": 6,
+      "defaultFacadeLayer": 13,
+      "architecturalNotes": "Basalt acropolis crown anchored by the Brass-Gear Clocktower, Grand Tiered Citadel Keep, and Assay Guildhall.",
+      "elevationBandM": [
+        146,
+        146
+      ],
+      "boundsXZ": [
+        -4490,
+        -2030,
+        -4250,
+        -1910
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "road_ca_canyon_causeway",
+      "name": "West Trade Granite Twin Causeway",
+      "district": "ironvein_canyon_gate",
+      "kind": "bridge_span",
+      "centerlineXYZ": [
+        [
+          -4135,
+          124,
+          -1730
+        ],
+        [
+          -4200,
+          126,
+          -1730
+        ],
+        [
+          -4262,
+          128,
+          -1730
+        ]
+      ],
+      "widthM": 13,
+      "maxGrade": 0.04,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_blast_forge_street",
+        "road_ca_railworks_east_loop",
+        "road_ca_south_kiln_road"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.6,
+        "carriagewayLayer": 19,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_ca_south_kiln_road",
+      "name": "South Kiln Stonehouse Spur",
+      "district": "ironvein_canyon_gate",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4222,
+          126,
+          -1730
+        ],
+        [
+          -4222,
+          126,
+          -1660
+        ],
+        [
+          -4300,
+          128,
+          -1660
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.03,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_canyon_causeway",
+        "road_ca_blast_forge_street"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_blast_forge_street",
+      "name": "Blast Foundry Main Street",
+      "district": "ironvein_blast_forge_street",
+      "kind": "commercial_street",
+      "centerlineXYZ": [
+        [
+          -4490,
+          128,
+          -1730
+        ],
+        [
+          -4262,
+          128,
+          -1730
+        ]
+      ],
+      "widthM": 14.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": true,
+      "connects": [
+        "road_ca_canyon_causeway",
+        "road_ca_assay_square_approach",
+        "road_ca_mint_ramp_center",
+        "road_ca_railworks_east_loop"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      },
+      "streetwallSpans": [
+        {
+          "side": "north",
+          "startM": 8,
+          "endM": 102,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        },
+        {
+          "side": "south",
+          "startM": 8,
+          "endM": 102,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        }
+      ]
+    },
+    {
+      "id": "road_ca_assay_square_approach",
+      "name": "Veinsilver Assay Square Connector",
+      "district": "ironvein_assay_foundry_plaza",
+      "kind": "plaza_connector",
+      "centerlineXYZ": [
+        [
+          -4490,
+          128,
+          -1730
+        ],
+        [
+          -4495,
+          128,
+          -1730
+        ]
+      ],
+      "widthM": 11,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_blast_forge_street",
+        "road_ca_alehall_west_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_railworks_east_loop",
+      "name": "Deepforge Railworks Foundry Avenue",
+      "district": "ironvein_deepforge_railworks",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4262,
+          128,
+          -1730
+        ],
+        [
+          -4262,
+          130,
+          -1835
+        ],
+        [
+          -4180,
+          132,
+          -1835
+        ]
+      ],
+      "widthM": 11.5,
+      "maxGrade": 0.04,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_canyon_causeway",
+        "road_ca_blast_forge_street",
+        "road_ca_mint_terrace_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_mint_ramp_center",
+      "name": "Blast Mint Ceremonial Ascent",
+      "district": "ironvein_mint_armory_terrace",
+      "kind": "grand_stair_spine",
+      "centerlineXYZ": [
+        [
+          -4370,
+          128,
+          -1730
+        ],
+        [
+          -4370,
+          136,
+          -1830
+        ]
+      ],
+      "widthM": 13,
+      "maxGrade": 0.11,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_blast_forge_street",
+        "road_ca_mint_terrace_west",
+        "road_ca_mint_terrace_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_ca_mint_terrace_west",
+      "name": "Alehall and West Mint Terrace Avenue",
+      "district": "ironvein_alehall_quarter",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4555,
+          136,
+          -1846
+        ],
+        [
+          -4386,
+          136,
+          -1846
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_mint_ramp_center",
+        "road_ca_alehall_west_climb",
+        "road_ca_acropolis_west_ramp"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_mint_terrace_east",
+      "name": "East Mint Armory Terrace Avenue",
+      "district": "ironvein_mint_armory_terrace",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4354,
+          136,
+          -1846
+        ],
+        [
+          -4285,
+          136,
+          -1846
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_mint_ramp_center",
+        "road_ca_railworks_east_loop",
+        "road_ca_acropolis_east_ramp"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_alehall_west_climb",
+      "name": "Assay to Alehall Stone Ramp",
+      "district": "ironvein_alehall_quarter",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4490,
+          128,
+          -1764
+        ],
+        [
+          -4510,
+          136,
+          -1846
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.1,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_assay_square_approach",
+        "road_ca_mint_terrace_west"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_clocktower_stair",
+      "name": "Clocktower Acropolis Grand Stair",
+      "district": "ironvein_clocktower_acropolis",
+      "kind": "grand_stair_spine",
+      "centerlineXYZ": [
+        [
+          -4370,
+          136,
+          -1862
+        ],
+        [
+          -4370,
+          146,
+          -1938
+        ]
+      ],
+      "widthM": 13,
+      "maxGrade": 0.14,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_mint_terrace_west",
+        "road_ca_mint_terrace_east",
+        "road_ca_clocktower_parade_west",
+        "road_ca_clocktower_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_ca_acropolis_west_ramp",
+      "name": "West Basalt Acropolis Switchback",
+      "district": "ironvein_alehall_quarter",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4465,
+          136,
+          -1846
+        ],
+        [
+          -4465,
+          146,
+          -1955
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.1,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_mint_terrace_west",
+        "road_ca_clocktower_parade_west"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_acropolis_east_ramp",
+      "name": "East Railworks Acropolis Switchback",
+      "district": "ironvein_deepforge_railworks",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -4285,
+          136,
+          -1846
+        ],
+        [
+          -4285,
+          146,
+          -1955
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.1,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_mint_terrace_east",
+        "road_ca_clocktower_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_clocktower_parade_west",
+      "name": "Brass-Gear Clocktower West Parade",
+      "district": "ironvein_clocktower_acropolis",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          -4465,
+          146,
+          -1955
+        ],
+        [
+          -4387,
+          146,
+          -1955
+        ]
+      ],
+      "widthM": 12.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_clocktower_stair",
+        "road_ca_acropolis_west_ramp"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_ca_clocktower_parade_east",
+      "name": "Brass-Gear Clocktower East Parade",
+      "district": "ironvein_clocktower_acropolis",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          -4353,
+          146,
+          -1955
+        ],
+        [
+          -4285,
+          146,
+          -1955
+        ]
+      ],
+      "widthM": 12.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_ca_clocktower_stair",
+        "road_ca_acropolis_east_ramp"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 11,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    }
+  ],
+  "plazas": [
+    {
+      "id": "plaza_ironvein_assay_foundry",
+      "name": "Redanvil Prime Forge and Veinsilver Assay Square",
+      "district": "ironvein_assay_foundry_plaza",
+      "centerXYZ": [
+        -4510,
+        128,
+        -1730
+      ],
+      "outerRadiusM": 15,
+      "focalPropId": "prop_ca_assay_focal_smith_statue",
+      "facadeAccentLayer": 11,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.4,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "foundry_apron",
+          "innerRadiusM": 7.4,
+          "outerRadiusM": 15,
+          "surfaceLayer": 7,
+          "secondarySurfaceLayer": 11,
+          "facadeGroundLayer": 12,
+          "uvMode": "cobble_apron"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "ca_assay_north_edge",
+        "ca_assay_west_edge",
+        "ca_assay_south_edge"
+      ]
+    },
+    {
+      "id": "plaza_ironvein_mint_forecourt",
+      "name": "Blast Mint Armory Forecourt",
+      "district": "ironvein_mint_armory_terrace",
+      "centerXYZ": [
+        -4370,
+        136,
+        -1846
+      ],
+      "outerRadiusM": 14,
+      "focalPropId": "prop_ca_mint_focal_lamp_clock",
+      "facadeAccentLayer": 11,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.2,
+          "surfaceLayer": 13,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "mint_apron",
+          "innerRadiusM": 7.2,
+          "outerRadiusM": 14,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 11,
+          "facadeGroundLayer": 12,
+          "uvMode": "ashlar_coursed"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "ca_mint_west_edge",
+        "ca_mint_east_edge"
+      ]
+    },
+    {
+      "id": "plaza_ironvein_clocktower_parade",
+      "name": "Brass-Gear Clocktower Acropolis Parade",
+      "district": "ironvein_clocktower_acropolis",
+      "centerXYZ": [
+        -4370,
+        146,
+        -1955
+      ],
+      "outerRadiusM": 15.5,
+      "focalPropId": "prop_ca_acro_focal_equestrian",
+      "facadeAccentLayer": 13,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.8,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 10,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "acropolis_apron",
+          "innerRadiusM": 7.8,
+          "outerRadiusM": 15.5,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 10,
+          "uvMode": "ashlar_coursed"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "ca_acro_north_edge"
+      ]
+    }
+  ],
+  "retainingWalls": [
+    {
+      "id": "rw_ca_tier1_to_tier2_west",
+      "district": "ironvein_alehall_quarter",
+      "startXYZ": [
+        -4565,
+        128,
+        -1810
+      ],
+      "endXYZ": [
+        -4394,
+        128,
+        -1810
+      ],
+      "heightM": 8,
+      "facadeBindingLayer": 11,
+      "moduleAssetId": "mc13_colossal_blind_arcade_retaining_wall",
+      "articulationStyle": "cyclopean_basalt_buttressed"
+    },
+    {
+      "id": "rw_ca_tier1_to_tier2_east",
+      "district": "ironvein_mint_armory_terrace",
+      "startXYZ": [
+        -4346,
+        128,
+        -1810
+      ],
+      "endXYZ": [
+        -4280,
+        128,
+        -1810
+      ],
+      "heightM": 8,
+      "facadeBindingLayer": 11,
+      "moduleAssetId": "mc13_colossal_blind_arcade_retaining_wall",
+      "articulationStyle": "cyclopean_basalt_buttressed"
+    },
+    {
+      "id": "rw_ca_acropolis_basalt_scarp",
+      "district": "ironvein_clocktower_acropolis",
+      "startXYZ": [
+        -4452,
+        136,
+        -1920
+      ],
+      "endXYZ": [
+        -4288,
+        136,
+        -1920
+      ],
+      "heightM": 10,
+      "facadeBindingLayer": 13,
+      "moduleAssetId": "mc_curtain_wall_mural_kit_v2",
+      "articulationStyle": "columnar_basalt_rampart"
+    }
+  ],
+  "protectedVolumes": [
+    {
+      "id": "pv_ca_canyon_chasm_under_causeway",
+      "kind": "canyon_chasm",
+      "boundsXZ": [
+        -4212,
+        -1760,
+        -4186,
+        -1698
+      ],
+      "minY": 110,
+      "maxY": 123.5,
+      "notes": "Deep canyon gorge beneath the Granite Twin Causeway."
+    },
+    {
+      "id": "pv_ca_geothermal_slag_channel",
+      "kind": "water_channel",
+      "boundsXZ": [
+        -4240,
+        -1800,
+        -4205,
+        -1768
+      ],
+      "minY": 124,
+      "maxY": 134,
+      "notes": "Geothermal cooling sluice and waterwheel sweep corridor in Deepforge Railworks."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bld_ca_granite_twin_causeway",
+      "assetId": "c9_cap_iv_granite_twin_causeway",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_001",
+      "posM": [
+        -4198,
+        126,
+        -1730
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.5625,
+        6.5625,
+        10.0625
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        -4201.43,
+        126,
+        -1730
+      ],
+      "facadeBindingLayer": 11,
+      "role": "bridge_span",
+      "stories": 2,
+      "landmarkId": "CA01",
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_ca_canyon_gatehouse",
+      "assetId": "c5_civ_twin_turret_portcullis_gatehouse",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_002",
+      "posM": [
+        -4166,
+        125,
+        -1730
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        14.5625,
+        7.4375,
+        14
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4162.13,
+        125,
+        -1730
+      ],
+      "facadeBindingLayer": 11,
+      "role": "monument_gate",
+      "stories": 4,
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_ca_deep_forge_rail_outpost",
+      "assetId": "c1_lab_enclave_deep_forge_rail_outpost",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_003",
+      "posM": [
+        -4238,
+        127,
+        -1748
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.8125,
+        8.8125,
+        10.625
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4238,
+        127,
+        -1743.44
+      ],
+      "facadeBindingLayer": 3,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_kiln_stonehouse_1",
+      "assetId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_004",
+      "posM": [
+        -4238,
+        127,
+        -1712
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.5,
+        11.5,
+        9.5
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4238,
+        127,
+        -1717.9
+      ],
+      "facadeBindingLayer": 2,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_kiln_stonehouse_2",
+      "assetId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_005",
+      "posM": [
+        -4242,
+        127,
+        -1680
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        13.5,
+        11.5,
+        9.5
+      ],
+      "streetFrontageEdge": "road_ca_south_kiln_road",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4236.1,
+        127,
+        -1680
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_canyon_quarry_1",
+      "assetId": "c7_town_quarry_t2",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_006",
+      "posM": [
+        -4200,
+        126,
+        -1676
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        13.0625,
+        9.3125,
+        10.875
+      ],
+      "streetFrontageEdge": "road_ca_south_kiln_road",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        -4204.81,
+        126,
+        -1676
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_canyon_obsidian_hut",
+      "assetId": "c1_lab_obsidian_geothermal_forge_hut",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_007",
+      "posM": [
+        -4260,
+        128,
+        -1644
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.4375,
+        9.1875,
+        10.1875
+      ],
+      "streetFrontageEdge": "road_ca_south_kiln_road",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4260,
+        128,
+        -1648.74
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_canyon_guard_watch",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_ca_008",
+      "posM": [
+        -4146,
+        124,
+        -1748
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4146,
+        124,
+        -1744.19
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_ca_forge_n_01",
+      "assetId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_009",
+      "posM": [
+        -4477.06,
+        128,
+        -1744
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.875,
+        11,
+        10.25
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4477.06,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3,
+      "landmarkId": "CA02"
+    },
+    {
+      "id": "bld_ca_forge_n_02",
+      "assetId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_010",
+      "posM": [
+        -4464.66,
+        128,
+        -1742.94
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.9375,
+        8.875,
+        9.875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4464.66,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_n_03",
+      "assetId": "c8_shop_heavy_armor_fitting_hall",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_011",
+      "posM": [
+        -4453.53,
+        128,
+        -1742.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.3125,
+        8.1875,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4453.53,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_n_04",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_012",
+      "posM": [
+        -4442.72,
+        128,
+        -1742.31
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.3125,
+        7.625,
+        8.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4442.72,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_n_05",
+      "assetId": "c7_homeb_duergar_quench_hammer_forge",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_013",
+      "posM": [
+        -4432.16,
+        128,
+        -1742.66
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.8125,
+        8.3125,
+        11.1875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4432.16,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_n_06",
+      "assetId": "c8_shop_irongrate_exchange_house",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_014",
+      "posM": [
+        -4420.91,
+        128,
+        -1742.53
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.6875,
+        8.0625,
+        11.6875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4420.91,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 7,
+      "role": "commercial_shophouse",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_forge_n_07",
+      "assetId": "c9_blp_corner_horology_branch",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_015",
+      "posM": [
+        -4408.72,
+        128,
+        -1743.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.6875,
+        9.125,
+        12.625
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4408.72,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "commercial_shophouse",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_forge_n_08",
+      "assetId": "c9_blp_reopened_hearth_smithy",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_016",
+      "posM": [
+        -4395.5,
+        128,
+        -1743.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.75,
+        10,
+        9.125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4395.5,
+        128,
+        -1738.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_n_09",
+      "assetId": "c6_guild_blacksmith_forge_yard",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_017",
+      "posM": [
+        -4383.37,
+        128,
+        -1743.12
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.5,
+        9.25,
+        9.5625
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4383.37,
+        128,
+        -1738.34
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_s_01",
+      "assetId": "c6_homeland_dwarf_greystone_house",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_018",
+      "posM": [
+        -4478.53,
+        128,
+        -1717.19
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.375
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4478.53,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_s_02",
+      "assetId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_019",
+      "posM": [
+        -4467.91,
+        128,
+        -1717.59
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.3125,
+        7.8125,
+        11.6875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4467.91,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 7,
+      "role": "guild_hall",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_forge_s_03",
+      "assetId": "c7_town_quarry_t3",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_020",
+      "posM": [
+        -4457.53,
+        128,
+        -1717.78
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.4375,
+        7.4375,
+        11.9375
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4457.53,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_forge_s_04",
+      "assetId": "c6_guild_stonemason_ashlar_yard",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_021",
+      "posM": [
+        -4444.91,
+        128,
+        -1716.22
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.8125,
+        10.5625,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4444.91,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_s_05",
+      "assetId": "c8_str_open_smithy_shed",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_022",
+      "posM": [
+        -4432.78,
+        128,
+        -1717.81
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.4375,
+        7.375,
+        10.4375
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4432.78,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_s_06",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_023",
+      "posM": [
+        -4422.91,
+        128,
+        -1717.69
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.3125,
+        7.625,
+        8.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4422.91,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_forge_s_07",
+      "assetId": "c7_town_tavern_t2",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_024",
+      "posM": [
+        -4412.06,
+        128,
+        -1717.19
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.375,
+        8.625,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4412.06,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 3,
+      "role": "tavern_inn",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_s_08",
+      "assetId": "c9_fpt_expedition_supply_vault",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_025",
+      "posM": [
+        -4400.91,
+        128,
+        -1716.87
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.9375,
+        9.25,
+        10.5625
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4400.91,
+        128,
+        -1721.64
+      ],
+      "facadeBindingLayer": 11,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_s_09",
+      "assetId": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_026",
+      "posM": [
+        -4389.62,
+        128,
+        -1716.72
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.625,
+        9.5625,
+        11.6875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4389.62,
+        128,
+        -1721.65
+      ],
+      "facadeBindingLayer": 13,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_east_n1",
+      "assetId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_027",
+      "posM": [
+        -4312,
+        128,
+        -1746
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.9375,
+        8.875,
+        9.875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4312,
+        128,
+        -1741.41
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_east_n2",
+      "assetId": "c7_town_guild_t2",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_028",
+      "posM": [
+        -4292,
+        128,
+        -1746
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.8125,
+        6.8125,
+        11.75
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4292,
+        128,
+        -1742.44
+      ],
+      "facadeBindingLayer": 7,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_east_s1",
+      "assetId": "c6_homeland_dwarf_greystone_house",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_029",
+      "posM": [
+        -4310,
+        128,
+        -1714
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.375
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4310,
+        128,
+        -1718.46
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_forge_east_s2",
+      "assetId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "district": "ironvein_blast_forge_street",
+      "lotId": "lot_ca_030",
+      "posM": [
+        -4288,
+        128,
+        -1714
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.1875,
+        9.1875,
+        10.1875
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4288,
+        128,
+        -1718.74
+      ],
+      "facadeBindingLayer": 11,
+      "role": "reservoir_sluice",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_n_01",
+      "assetId": "c9_cap_iv_veinsilver_assay_vault",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_031",
+      "posM": [
+        -4525.16,
+        128,
+        -1752.66
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.6875,
+        8.3125,
+        10.375
+      ],
+      "streetFrontageEdge": "ca_assay_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4525.16,
+        128,
+        -1748.35
+      ],
+      "facadeBindingLayer": 7,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "CA03"
+    },
+    {
+      "id": "bld_ca_assay_n_02",
+      "assetId": "c9_cap_iv_redanvil_prime_forge",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_032",
+      "posM": [
+        -4513.91,
+        128,
+        -1752.91
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.8125,
+        8.8125,
+        11.75
+      ],
+      "streetFrontageEdge": "ca_assay_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4513.91,
+        128,
+        -1748.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "civic_landmark",
+      "stories": 4,
+      "landmarkId": "CA04"
+    },
+    {
+      "id": "bld_ca_assay_n_03",
+      "assetId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_033",
+      "posM": [
+        -4502.84,
+        128,
+        -1752.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.3125,
+        7.8125,
+        11.6875
+      ],
+      "streetFrontageEdge": "ca_assay_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4502.84,
+        128,
+        -1748.35
+      ],
+      "facadeBindingLayer": 7,
+      "role": "guild_hall",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_assay_n_04",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_034",
+      "posM": [
+        -4493.03,
+        128,
+        -1752.31
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.3125,
+        7.625,
+        8.3125
+      ],
+      "streetFrontageEdge": "ca_assay_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4493.03,
+        128,
+        -1748.35
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_assay_w_01",
+      "assetId": "c6_homeland_dwarf_greystone_house",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_035",
+      "posM": [
+        -4534.81,
+        128,
+        -1740.53
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.375
+      ],
+      "streetFrontageEdge": "ca_assay_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4530.35,
+        128,
+        -1740.53
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_w_02",
+      "assetId": "c9_fpt_provenance_vault_hall",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_036",
+      "posM": [
+        -4536.37,
+        128,
+        -1728.97
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        11.1875,
+        11.75,
+        13.5
+      ],
+      "streetFrontageEdge": "ca_assay_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4530.34,
+        128,
+        -1728.97
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_assay_w_03",
+      "assetId": "c8_shop_irongrate_exchange_house",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_037",
+      "posM": [
+        -4534.53,
+        128,
+        -1717.53
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.6875,
+        8.0625,
+        11.6875
+      ],
+      "streetFrontageEdge": "ca_assay_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4530.35,
+        128,
+        -1717.53
+      ],
+      "facadeBindingLayer": 7,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_s_01",
+      "assetId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_038",
+      "posM": [
+        -4525.03,
+        128,
+        -1707.06
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.9375,
+        8.875,
+        9.875
+      ],
+      "streetFrontageEdge": "ca_assay_south_edge",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4525.03,
+        128,
+        -1711.65
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_s_02",
+      "assetId": "c7_town_quarry_t2",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_039",
+      "posM": [
+        -4513.03,
+        128,
+        -1706.84
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.0625,
+        9.3125,
+        10.875
+      ],
+      "streetFrontageEdge": "ca_assay_south_edge",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4513.03,
+        128,
+        -1711.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_s_03",
+      "assetId": "c8_shop_heavy_armor_fitting_hall",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_040",
+      "posM": [
+        -4500.34,
+        128,
+        -1707.41
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.3125,
+        8.1875,
+        11.3125
+      ],
+      "streetFrontageEdge": "ca_assay_south_edge",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4500.34,
+        128,
+        -1711.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_assay_s_04",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_ca_041",
+      "posM": [
+        -4489.53,
+        128,
+        -1707.69
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.3125,
+        7.625,
+        8.3125
+      ],
+      "streetFrontageEdge": "ca_assay_south_edge",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4489.53,
+        128,
+        -1711.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_trip_hammer_foundry",
+      "assetId": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_042",
+      "posM": [
+        -4240,
+        131,
+        -1854
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.8125,
+        11,
+        11.8125
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4240,
+        131,
+        -1848.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 4,
+      "landmarkId": "CA05"
+    },
+    {
+      "id": "bld_ca_minecart_switchhouse",
+      "assetId": "c4_ca_lab_minecart_turntable_switchhouse",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_043",
+      "posM": [
+        -4216,
+        132,
+        -1854
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.5625,
+        10.3125,
+        11.8125
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4216,
+        132,
+        -1848.69
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_waterwheel_master_smithy",
+      "assetId": "c9_fpt_waterwheel_master_smithy",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_044",
+      "posM": [
+        -4190,
+        132,
+        -1854
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.75,
+        11,
+        11.1875
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4190,
+        132,
+        -1848.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "hydro_mill",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_railworks_smithy_s1",
+      "assetId": "c9_blp_waterwheel_smithy_branch",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_045",
+      "posM": [
+        -4240,
+        131,
+        -1816
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.8125,
+        9.4375,
+        10.5
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4240,
+        131,
+        -1820.87
+      ],
+      "facadeBindingLayer": 3,
+      "role": "hydro_mill",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_railworks_magma_shed",
+      "assetId": "c6_homeland_dragon_magma_forge_shed",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_046",
+      "posM": [
+        -4214,
+        132,
+        -1816
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.5,
+        9.125,
+        10.3125
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4214,
+        132,
+        -1820.71
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_railworks_duergar_forge",
+      "assetId": "c7_homeb_duergar_quench_hammer_forge",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_047",
+      "posM": [
+        -4190,
+        132,
+        -1816
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.8125,
+        8.3125,
+        11.1875
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4190,
+        132,
+        -1820.31
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_railworks_outpost_w",
+      "assetId": "c1_lab_enclave_deep_forge_rail_outpost",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_048",
+      "posM": [
+        -4282,
+        129,
+        -1780
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        11.8125,
+        8.8125,
+        10.625
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4277.44,
+        129,
+        -1780
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_railworks_quarry_n",
+      "assetId": "c7_town_quarry_t3",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_ca_049",
+      "posM": [
+        -4240,
+        132,
+        -1880
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.4375,
+        7.4375,
+        11.9375
+      ],
+      "streetFrontageEdge": "road_ca_railworks_east_loop",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4240,
+        132,
+        -1876.13
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_blast_mint_armory",
+      "assetId": "c1_civic_copperanvil_blast_mint_armory",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_050",
+      "posM": [
+        -4390,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.6875,
+        9.875,
+        11.375
+      ],
+      "streetFrontageEdge": "ca_mint_west_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4390,
+        136,
+        -1858.91
+      ],
+      "facadeBindingLayer": 7,
+      "role": "civic_landmark",
+      "stories": 4,
+      "landmarkId": "CA06"
+    },
+    {
+      "id": "bld_ca_waterwheel_furnace_arch",
+      "assetId": "c9_cap_iv_waterwheel_furnace_arch",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_051",
+      "posM": [
+        -4348,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        14.6875,
+        9.6875,
+        13.4375
+      ],
+      "streetFrontageEdge": "ca_mint_east_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4348,
+        136,
+        -1859.01
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4,
+      "landmarkId": "CA07"
+    },
+    {
+      "id": "bld_ca_mint_vault_nw",
+      "assetId": "c9_cap_iv_veinsilver_assay_vault",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_052",
+      "posM": [
+        -4416,
+        136,
+        -1866
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.6875,
+        8.3125,
+        10.375
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4416,
+        136,
+        -1861.69
+      ],
+      "facadeBindingLayer": 7,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_mint_horology_ne",
+      "assetId": "c9_blp_corner_horology_branch",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_053",
+      "posM": [
+        -4322,
+        136,
+        -1866
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.6875,
+        9.125,
+        12.625
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4322,
+        136,
+        -1861.29
+      ],
+      "facadeBindingLayer": 3,
+      "role": "guild_hall",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_mint_smithy_sw",
+      "assetId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_054",
+      "posM": [
+        -4412,
+        136,
+        -1826
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.9375,
+        8.875,
+        9.875
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4412,
+        136,
+        -1830.59
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_mint_guild_se",
+      "assetId": "c7_town_guild_t3",
+      "district": "ironvein_mint_armory_terrace",
+      "lotId": "lot_ca_055",
+      "posM": [
+        -4324,
+        136,
+        -1826
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.4375,
+        9.5,
+        14
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_east",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4324,
+        136,
+        -1830.9
+      ],
+      "facadeBindingLayer": 7,
+      "role": "guild_hall",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_stone_vault_alehall",
+      "assetId": "c9_cap_iv_stone_vault_alehall",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_056",
+      "posM": [
+        -4488,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.8125,
+        8.4375,
+        9.75
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4488,
+        136,
+        -1859.63
+      ],
+      "facadeBindingLayer": 2,
+      "role": "tavern_inn",
+      "stories": 3,
+      "landmarkId": "CA08"
+    },
+    {
+      "id": "bld_ca_geothermal_malt_brewhouse",
+      "assetId": "c3_ca_bld_geothermal_malt_brewhouse",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_057",
+      "posM": [
+        -4514,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.8125,
+        8.3125,
+        9.625
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4514,
+        136,
+        -1859.69
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 3,
+      "landmarkId": "CA09"
+    },
+    {
+      "id": "bld_ca_alehall_greystone_1",
+      "assetId": "c6_homeland_dwarf_greystone_house",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_058",
+      "posM": [
+        -4538,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.375
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4538,
+        136,
+        -1859.54
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_alehall_greystone_2",
+      "assetId": "c6_homeland_dwarf_greystone_house",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_059",
+      "posM": [
+        -4562,
+        136,
+        -1864
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.375
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4562,
+        136,
+        -1859.54
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_alehall_lodge_s1",
+      "assetId": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_060",
+      "posM": [
+        -4488,
+        136,
+        -1828
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.625,
+        9.5625,
+        11.6875
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4488,
+        136,
+        -1832.93
+      ],
+      "facadeBindingLayer": 11,
+      "role": "noble_manor",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_alehall_tavern_s2",
+      "assetId": "c7_town_tavern_t3",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_061",
+      "posM": [
+        -4538,
+        136,
+        -1828
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.125,
+        9.0625,
+        13.6875
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4538,
+        136,
+        -1832.68
+      ],
+      "facadeBindingLayer": 3,
+      "role": "tavern_inn",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_alehall_house_s3",
+      "assetId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_062",
+      "posM": [
+        -4564,
+        136,
+        -1828
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.5,
+        11.5,
+        9.5
+      ],
+      "streetFrontageEdge": "road_ca_mint_terrace_west",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -4564,
+        136,
+        -1833.9
+      ],
+      "facadeBindingLayer": 2,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_ca_alehall_watch_w",
+      "assetId": "c9_blp_renewed_stone_watchtower",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_ca_063",
+      "posM": [
+        -4488,
+        140,
+        -1898
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        8.875,
+        8.5,
+        14.25
+      ],
+      "streetFrontageEdge": "road_ca_acropolis_west_ramp",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -4483.6,
+        140,
+        -1898
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_ca_brass_gear_clocktower",
+      "assetId": "c9_cap_iv_brass_gear_clocktower",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_064",
+      "posM": [
+        -4370,
+        146,
+        -1982
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        7.6875,
+        7.3125,
+        13.125
+      ],
+      "streetFrontageEdge": "ca_acro_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4370,
+        146,
+        -1978.19
+      ],
+      "facadeBindingLayer": 7,
+      "role": "observatory_spire",
+      "stories": 5,
+      "landmarkId": "CA10"
+    },
+    {
+      "id": "bld_ca_citadel_keep",
+      "assetId": "mc_grand_tiered_citadel_keep",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_065",
+      "posM": [
+        -4370,
+        146,
+        -2008
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.1876,
+        11.5626,
+        14.625
+      ],
+      "streetFrontageEdge": "ca_acro_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4370,
+        146,
+        -2002.07
+      ],
+      "facadeBindingLayer": 13,
+      "role": "citadel_keep",
+      "stories": 5,
+      "landmarkId": "CA11"
+    },
+    {
+      "id": "bld_ca_acro_mint_w",
+      "assetId": "c1_civic_copperanvil_blast_mint_armory",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_066",
+      "posM": [
+        -4398,
+        146,
+        -1980
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.6875,
+        9.875,
+        11.375
+      ],
+      "streetFrontageEdge": "ca_acro_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4398,
+        146,
+        -1974.91
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_acro_forge_e",
+      "assetId": "c9_cap_iv_redanvil_prime_forge",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_067",
+      "posM": [
+        -4342,
+        146,
+        -1980
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.8125,
+        8.8125,
+        11.75
+      ],
+      "streetFrontageEdge": "ca_acro_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4342,
+        146,
+        -1975.44
+      ],
+      "facadeBindingLayer": 3,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_acro_vault_w2",
+      "assetId": "c9_fpt_provenance_vault_hall",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_068",
+      "posM": [
+        -4424,
+        146,
+        -1978
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.1875,
+        11.75,
+        13.5
+      ],
+      "streetFrontageEdge": "road_ca_clocktower_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4424,
+        146,
+        -1971.97
+      ],
+      "facadeBindingLayer": 7,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_ca_acro_council_e2",
+      "assetId": "c6_guild_lord_council_chamber",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_069",
+      "posM": [
+        -4316,
+        146,
+        -1978
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.3125,
+        11.1875,
+        11.0625
+      ],
+      "streetFrontageEdge": "road_ca_clocktower_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4316,
+        146,
+        -1972.26
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_ca_acro_watch_w",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_070",
+      "posM": [
+        -4446,
+        146,
+        -1976
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_ca_clocktower_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4446,
+        146,
+        -1972.19
+      ],
+      "facadeBindingLayer": 13,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_ca_acro_watch_e",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_ca_071",
+      "posM": [
+        -4294,
+        146,
+        -1976
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_ca_clocktower_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -4294,
+        146,
+        -1972.19
+      ],
+      "facadeBindingLayer": 13,
+      "role": "watchtower",
+      "stories": 5
+    }
+  ],
+  "props": [
+    {
+      "id": "prop_ca_assay_focal_smith_statue",
+      "assetId": "mc_civ_statue_guild_smith_plinth",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "civic_statue",
+      "posM": [
+        -4510,
+        128,
+        -1730
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.264,
+        1.072,
+        3.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "bench",
+      "posM": [
+        -4505.9,
+        128,
+        -1725.9
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "prop_ca_assay_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "bench",
+      "posM": [
+        -4514.1,
+        128,
+        -1725.9
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "prop_ca_assay_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "bench",
+      "posM": [
+        -4514.1,
+        128,
+        -1734.1
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "prop_ca_assay_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "bench",
+      "posM": [
+        -4505.9,
+        128,
+        -1734.1
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "prop_ca_assay_brazier_01",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4501.48,
+        128,
+        -1724.03
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_brazier_02",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4518.52,
+        128,
+        -1724.03
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_brazier_03",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4518.52,
+        128,
+        -1735.97
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_brazier_04",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4501.48,
+        128,
+        -1735.97
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_stall_05",
+      "assetId": "c8_str_flatbread_soup_stall",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "market_stall",
+      "posM": [
+        -4510,
+        128,
+        -1719.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.38,
+        1.68,
+        2.56
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_assay_stall_06",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_assay_square",
+      "propRole": "market_stall",
+      "posM": [
+        -4510,
+        128,
+        -1740.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_mint_focal_lamp_clock",
+      "assetId": "mc_lit_town_square_fourway_lamp_clock",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "streetlamp",
+      "posM": [
+        -4370,
+        136,
+        -1846
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.475,
+        1.475,
+        4.525
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_mint_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "bench",
+      "posM": [
+        -4365.9,
+        136,
+        -1841.9
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "prop_ca_mint_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "bench",
+      "posM": [
+        -4374.1,
+        136,
+        -1841.9
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "prop_ca_mint_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "bench",
+      "posM": [
+        -4374.1,
+        136,
+        -1850.1
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "prop_ca_mint_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "bench",
+      "posM": [
+        -4365.9,
+        136,
+        -1850.1
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "prop_ca_mint_brazier_01",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4362.03,
+        136,
+        -1839.32
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_mint_brazier_02",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4377.97,
+        136,
+        -1839.32
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_mint_brazier_03",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4377.97,
+        136,
+        -1852.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_mint_brazier_04",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_forecourt",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4362.03,
+        136,
+        -1852.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_focal_equestrian",
+      "assetId": "mc_civ_statue_founder_equestrian",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "civic_statue",
+      "posM": [
+        -4370,
+        146,
+        -1955
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.46,
+        2.34,
+        4.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "bench",
+      "posM": [
+        -4365.76,
+        146,
+        -1950.76
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "prop_ca_acro_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "bench",
+      "posM": [
+        -4374.24,
+        146,
+        -1950.76
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "prop_ca_acro_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "bench",
+      "posM": [
+        -4374.24,
+        146,
+        -1959.24
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "prop_ca_acro_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "bench",
+      "posM": [
+        -4365.76,
+        146,
+        -1959.24
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "prop_ca_acro_beacon_01",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4361.57,
+        146,
+        -1947.93
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_beacon_02",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4378.43,
+        146,
+        -1947.93
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_beacon_03",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4378.43,
+        146,
+        -1962.07
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_beacon_04",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4361.57,
+        146,
+        -1962.07
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4476,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4464,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4452,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4440,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4428,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4416,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4404,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_n_08",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4392,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_north"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4476,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4464,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4452,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4440,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4428,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4416,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4404,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_s_08",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4392,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_south"
+    },
+    {
+      "id": "prop_ca_lamp_forge_en_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4352,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_n"
+    },
+    {
+      "id": "prop_ca_lamp_forge_en_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4340,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_n"
+    },
+    {
+      "id": "prop_ca_lamp_forge_en_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4328,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_n"
+    },
+    {
+      "id": "prop_ca_lamp_forge_en_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4316,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_n"
+    },
+    {
+      "id": "prop_ca_lamp_forge_en_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4304,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_n"
+    },
+    {
+      "id": "prop_ca_lamp_forge_es_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4352,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_s"
+    },
+    {
+      "id": "prop_ca_lamp_forge_es_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4340,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_s"
+    },
+    {
+      "id": "prop_ca_lamp_forge_es_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4328,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_s"
+    },
+    {
+      "id": "prop_ca_lamp_forge_es_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4316,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_s"
+    },
+    {
+      "id": "prop_ca_lamp_forge_es_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4304,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_forge_east_s"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4480,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4492,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4504,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4516,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_05",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4528,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_06",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4540,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_ale_n_07",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4552,
+        136,
+        -1851.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_ale_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4248,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4236,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4224,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4212,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_05",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4200,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_rail_n_06",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4188,
+        131,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_rail_north"
+    },
+    {
+      "id": "prop_ca_lamp_cause_n_01",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4252,
+        127,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_north"
+    },
+    {
+      "id": "prop_ca_lamp_cause_n_02",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4240,
+        127,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_north"
+    },
+    {
+      "id": "prop_ca_lamp_cause_n_03",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4228,
+        127,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_north"
+    },
+    {
+      "id": "prop_ca_lamp_cause_n_04",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4216,
+        127,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_north"
+    },
+    {
+      "id": "prop_ca_lamp_cause_s_01",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4252,
+        127,
+        -1724.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_south"
+    },
+    {
+      "id": "prop_ca_lamp_cause_s_02",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4240,
+        127,
+        -1724.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_south"
+    },
+    {
+      "id": "prop_ca_lamp_cause_s_03",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4228,
+        127,
+        -1724.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_south"
+    },
+    {
+      "id": "prop_ca_lamp_cause_s_04",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_cause_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4216,
+        127,
+        -1724.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_ca_cause_south"
+    },
+    {
+      "id": "prop_ca_lamp_acro_w_01",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4394,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_west"
+    },
+    {
+      "id": "prop_ca_lamp_acro_w_02",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4406,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_west"
+    },
+    {
+      "id": "prop_ca_lamp_acro_w_03",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4418,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_west"
+    },
+    {
+      "id": "prop_ca_lamp_acro_w_04",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4430,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_west"
+    },
+    {
+      "id": "prop_ca_lamp_acro_e_01",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4346,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_east"
+    },
+    {
+      "id": "prop_ca_lamp_acro_e_02",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4334,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_east"
+    },
+    {
+      "id": "prop_ca_lamp_acro_e_03",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4322,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_east"
+    },
+    {
+      "id": "prop_ca_lamp_acro_e_04",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -4310,
+        146,
+        -1960.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_ca_acro_east"
+    },
+    {
+      "id": "prop_ca_tree_01_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4492,
+        128,
+        -1742
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_01_tree"
+    },
+    {
+      "id": "prop_ca_tree_01_tree",
+      "assetId": "eco_can_scots_pine_windswept_crown",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4492,
+        128,
+        -1742
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.3126,
+        3.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_01_collar"
+    },
+    {
+      "id": "prop_ca_tree_02_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4492,
+        128,
+        -1718
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_02_tree"
+    },
+    {
+      "id": "prop_ca_tree_02_tree",
+      "assetId": "eco_can_scots_pine_windswept_crown",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4492,
+        128,
+        -1718
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.3126,
+        3.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_02_collar"
+    },
+    {
+      "id": "prop_ca_tree_03_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4520,
+        136,
+        -1838
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_03_tree"
+    },
+    {
+      "id": "prop_ca_tree_03_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4520,
+        136,
+        -1838
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_03_collar"
+    },
+    {
+      "id": "prop_ca_tree_04_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4550,
+        136,
+        -1838
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_04_tree"
+    },
+    {
+      "id": "prop_ca_tree_04_tree",
+      "assetId": "eco_can_scots_pine_windswept_crown",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4550,
+        136,
+        -1838
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.3126,
+        3.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_04_collar"
+    },
+    {
+      "id": "prop_ca_tree_05_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4434,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_05_tree"
+    },
+    {
+      "id": "prop_ca_tree_05_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4434,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_05_collar"
+    },
+    {
+      "id": "prop_ca_tree_06_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4306,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_06_tree"
+    },
+    {
+      "id": "prop_ca_tree_06_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4306,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_06_collar"
+    },
+    {
+      "id": "prop_ca_tree_07_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4412,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_07_tree"
+    },
+    {
+      "id": "prop_ca_tree_07_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4412,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_07_collar"
+    },
+    {
+      "id": "prop_ca_tree_08_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4328,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_08_tree"
+    },
+    {
+      "id": "prop_ca_tree_08_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_terrace_pines",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4328,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_tree_08_collar"
+    },
+    {
+      "id": "prop_ca_gate_brazier_n",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4154,
+        125,
+        -1737.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_gate_brazier_s",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4154,
+        125,
+        -1722.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_gate_beacon_n",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4150,
+        125,
+        -1740
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_gate_beacon_s",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -4150,
+        125,
+        -1720
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_gate_sign",
+      "assetId": "c10_rdw_fourway_wood_signpost",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "signpost",
+      "posM": [
+        -4252,
+        128,
+        -1739
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.2,
+        1.175,
+        2.6
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_gate_crate_1",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4230,
+        127,
+        -1739.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_gate_crate_2",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4230,
+        127,
+        -1720.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_gate_bollard_1",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "bollard",
+      "posM": [
+        -4180,
+        126,
+        -1735.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_gate_bollard_2",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "clu_ca_gate",
+      "propRole": "bollard",
+      "posM": [
+        -4180,
+        126,
+        -1724.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_forge_sign_01",
+      "assetId": "mc_lit_glowing_smithy_sign_post",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -4425.8,
+        128,
+        -1735.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.35,
+        0.525,
+        2.875
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_sign_02",
+      "assetId": "mc_lit_glowing_smithy_sign_post",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -4380,
+        128,
+        -1724.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.35,
+        0.525,
+        2.875
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_sign_03",
+      "assetId": "mc_lit_glowing_tavern_sign_post",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -4344,
+        128,
+        -1724.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.4,
+        0.475,
+        3
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_brazier_01",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4406,
+        128,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_brazier_02",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4358,
+        128,
+        -1735.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_crate_01",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4418,
+        128,
+        -1724.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_forge_crate_02",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4389.8,
+        128,
+        -1735.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_forge_cask_01",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4368,
+        128,
+        -1724.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_forge_cask_02",
+      "assetId": "fnd_edge_empty_casks_chock_rack",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4332,
+        128,
+        -1724.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.5,
+        0.95,
+        1.05
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_forge_bollard_01",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "bollard",
+      "posM": [
+        -4454,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_forge_bollard_02",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "bollard",
+      "posM": [
+        -4454,
+        128,
+        -1724.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_forge_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "bench",
+      "posM": [
+        -4306,
+        128,
+        -1735.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_forge_bounty",
+      "assetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "clu_ca_forge_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -4278,
+        128,
+        -1737.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.266,
+        0.968,
+        2.706
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_rail_crate_01",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_yard",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4228,
+        132,
+        -1842.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_rail_crate_02",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_yard",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4202,
+        132,
+        -1842.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_rail_brazier_01",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "clu_ca_rail_yard",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4254,
+        131,
+        -1842.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_ale_cask_01",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4498,
+        136,
+        -1852.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_ale_cask_02",
+      "assetId": "fnd_edge_empty_casks_chock_rack",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4524,
+        136,
+        -1852.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.5,
+        0.95,
+        1.05
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_ale_table_01",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_frontage",
+      "propRole": "seating_table",
+      "posM": [
+        -4480,
+        136,
+        -1840.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_ale_sign",
+      "assetId": "mc_lit_glowing_tavern_sign_post",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "clu_ca_ale_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -4474,
+        136,
+        -1852
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.4,
+        0.475,
+        3
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_mint_chest",
+      "assetId": "mc_loot_bandit_ironbound_chest",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_decor",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4410,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.97,
+        0.55,
+        0.6
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_mint_notice",
+      "assetId": "u_sec_street_notice_plinth_stone",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "clu_ca_mint_decor",
+      "propRole": "signpost",
+      "posM": [
+        -4330,
+        136,
+        -1854.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.4,
+        0.7,
+        1.75
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_ca_acro_brazier_w",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4386,
+        146,
+        -1968
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_brazier_e",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4354,
+        146,
+        -1968
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_planter_w",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "planter",
+      "posM": [
+        -4426,
+        146,
+        -1948
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_acro_planter_e",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acro_parade",
+      "propRole": "planter",
+      "posM": [
+        -4314,
+        146,
+        -1948
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    }
+  ],
+  "masterplan_cameras": [
+    {
+      "id": "cam_ca_01_canyon_twin_causeway",
+      "name": "Canyon Gate and Granite Twin Causeway Approach",
+      "district": "ironvein_canyon_gate",
+      "cameraMode": "architectural_approach",
+      "eyeM": [
+        -4138,
+        131,
+        -1730
+      ],
+      "targetM": [
+        -4198,
+        134,
+        -1730
+      ],
+      "pavementYM": 124,
+      "fovDeg": 64,
+      "subject": "Portcullis Canyon Gatehouse, stone fire bowls, beacon pillars and Granite Twin Causeway spanning the red basalt gorge",
+      "verificationFocus": [
+        "causeway_bridge_alignment",
+        "gatehouse_braziers",
+        "canyon_chasm_clearance",
+        "industrial_grounding"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_ca_canyon_gatehouse",
+        "bld_ca_granite_twin_causeway",
+        "bld_ca_canyon_guard_watch"
+      ]
+    },
+    {
+      "id": "cam_ca_02_blast_forge_street",
+      "name": "Blast Foundry Main Street Eye-Level",
+      "district": "ironvein_blast_forge_street",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4282,
+        129.65,
+        -1730
+      ],
+      "targetM": [
+        -4425,
+        133.5,
+        -1730
+      ],
+      "pavementYM": 128,
+      "fovDeg": 65,
+      "subject": "Continuous double-sided dwarven smithy and foundry streetwall with iron drainage grates, glowing smithy signs and 12m twin-arm lamps",
+      "verificationFocus": [
+        "continuous_streetwall_85pct",
+        "iron_grate_gutters",
+        "rhythmic_12m_lamps",
+        "zero_doorway_block"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_ca_forge_n_01",
+        "bld_ca_forge_s_01",
+        "bld_ca_forge_n_06"
+      ]
+    },
+    {
+      "id": "cam_ca_03_redanvil_assay_square",
+      "name": "Redanvil Prime Forge and Veinsilver Assay Square",
+      "district": "ironvein_assay_foundry_plaza",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4494,
+        129.65,
+        -1730
+      ],
+      "targetM": [
+        -4514,
+        133.5,
+        -1742
+      ],
+      "pavementYM": 128,
+      "fovDeg": 66,
+      "subject": "Assay Foundry Plaza four paving rings, Guild Smith statue, Redanvil Prime Forge and Veinsilver Assay Vault",
+      "verificationFocus": [
+        "four_concentric_paving_rings",
+        "event_ring_clear",
+        "prime_forge_landmark",
+        "assay_vault_facade"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "prop_ca_assay_focal_smith_statue",
+        "bld_ca_assay_n_01",
+        "bld_ca_assay_n_02"
+      ]
+    },
+    {
+      "id": "cam_ca_04_deepforge_railworks",
+      "name": "Deepforge Railworks and Trip-Hammer Foundry",
+      "district": "ironvein_deepforge_railworks",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4260,
+        132.65,
+        -1835
+      ],
+      "targetM": [
+        -4205,
+        136.5,
+        -1846
+      ],
+      "pavementYM": 131,
+      "fovDeg": 65,
+      "subject": "Blast Furnace Trip-Hammer Foundry, Minecart Turntable Switchhouse and Waterwheel Master Smithy along the industrial terrace",
+      "verificationFocus": [
+        "railworks_foundry_massing",
+        "industrial_crates_braziers",
+        "protected_sluice_clear",
+        "clean_sightline"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_ca_trip_hammer_foundry",
+        "bld_ca_minecart_switchhouse",
+        "bld_ca_waterwheel_master_smithy"
+      ]
+    },
+    {
+      "id": "cam_ca_05_blast_mint_forecourt",
+      "name": "Blast Mint Armory Terrace Forecourt",
+      "district": "ironvein_mint_armory_terrace",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4370,
+        137.65,
+        -1828
+      ],
+      "targetM": [
+        -4370,
+        140.5,
+        -1852
+      ],
+      "pavementYM": 136,
+      "fovDeg": 66,
+      "subject": "Blast Mint Armory Forecourt framed by four-way clock lamp, Blast Mint Armory, Waterwheel Furnace Arch and stone braziers",
+      "verificationFocus": [
+        "mint_armory_symmetry",
+        "furnace_arch_framing",
+        "forecourt_event_ring_clear",
+        "granite_ashlar_paving"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_ca_blast_mint_armory",
+        "bld_ca_waterwheel_furnace_arch",
+        "prop_ca_mint_focal_lamp_clock"
+      ]
+    },
+    {
+      "id": "cam_ca_06_stone_vault_alehall",
+      "name": "Stone Vault Alehall and Brewhouse Quarter",
+      "district": "ironvein_alehall_quarter",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4468,
+        137.65,
+        -1846
+      ],
+      "targetM": [
+        -4526,
+        141,
+        -1858
+      ],
+      "pavementYM": 136,
+      "fovDeg": 65,
+      "subject": "Stone Vault Alehall, Geothermal Malt Brewhouse and Greystone dwellings lined with oak ale casks and iron lamps",
+      "verificationFocus": [
+        "alehall_terrace_streetwall",
+        "greystone_masonry",
+        "ale_cask_clusters",
+        "unobstructed_avenue"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_ca_stone_vault_alehall",
+        "bld_ca_geothermal_malt_brewhouse"
+      ]
+    },
+    {
+      "id": "cam_ca_07_clocktower_acropolis",
+      "name": "Brass-Gear Clocktower Acropolis Parade",
+      "district": "ironvein_clocktower_acropolis",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -4370,
+        147.65,
+        -1938
+      ],
+      "targetM": [
+        -4370,
+        156,
+        -1986
+      ],
+      "pavementYM": 146,
+      "fovDeg": 66,
+      "subject": "Brass-Gear Clocktower rising above the acropolis parade with founder statue, beacon pillars and Tiered Citadel Keep behind",
+      "verificationFocus": [
+        "clocktower_skyline_focus",
+        "acropolis_event_ring_clear",
+        "beacon_symmetry",
+        "basalt_strata_terrace"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_ca_brass_gear_clocktower",
+        "bld_ca_citadel_keep",
+        "prop_ca_acro_focal_equestrian"
+      ]
+    },
+    {
+      "id": "cam_ca_08_ironvein_deepforge_panorama",
+      "name": "Ironvein Tiered Basalt Deepforge Panorama",
+      "district": "ironvein_clocktower_acropolis",
+      "cameraMode": "panorama",
+      "eyeM": [
+        -4215,
+        178,
+        -1655
+      ],
+      "targetM": [
+        -4395,
+        144,
+        -1865
+      ],
+      "pavementYM": 128,
+      "fovDeg": 68,
+      "subject": "Grand overview of Ironvein ascending from Twin Causeway and Blast Foundry Street through Mint Armory to Brass-Gear Clocktower",
+      "verificationFocus": [
+        "three_tier_industrial_skyline",
+        "retaining_wall_continuity",
+        "axis_hierarchy",
+        "zero_floating_massing"
+      ],
+      "minWallClearanceM": 4,
+      "expectedVisibleIds": [
+        "bld_ca_brass_gear_clocktower",
+        "bld_ca_blast_mint_armory",
+        "bld_ca_granite_twin_causeway"
+      ]
+    }
+  ]
+}

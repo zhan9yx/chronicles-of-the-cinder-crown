@@ -25,6 +25,7 @@
       "masterplanBoundsXZ": [-760.0, -1360.0, 680.0, 40.0],
       "status": "authored_full",
       "blueprintPath": "data/worldgen/capitals/greyharbor_masterplan.v1.json",
+      "blueprintRef": "data/worldgen/capitals/greyharbor_masterplan.v1.json",
       "proceduralFallbackAllowed": false,
       "randomScatterAllowed": false,
       "requiredDistrictIds": [
@@ -39,7 +40,13 @@
       ],
       "requiredCameraCount": 8,
       "minAuthoredBuildings": 60,
-      "minAuthoredProps": 120
+      "minAuthoredProps": 120,
+      "authoredDistricts": 8,
+      "authoredRoads": 15,
+      "authoredPlazas": 3,
+      "authoredBuildings": 118,
+      "authoredProps": 220,
+      "authoredCameras": 8
     },
     {
       "cityId": "capital_morningstar_dawncrest",
@@ -52,14 +59,18 @@
       "baseElevationM": 18.0,
       "atlasRadiusM": 238.0,
       "masterplanBoundsXZ": [3740.0, 600.0, 4300.0, 1160.0],
-      "status": "contract_locked_pending_authoring",
-      "blueprintPath": "data/worldgen/capitals/dawncrest_masterplan.v1.json",
+      "status": "authored_full",
+      "blueprintPath": "data/worldgen/capitals/morningstar_masterplan.v1.json",
+      "blueprintRef": "data/worldgen/capitals/morningstar_masterplan.v1.json",
       "proceduralFallbackAllowed": false,
       "randomScatterAllowed": false,
       "requiredDistrictIds": [
         "dawncrest_south_grain_gate",
         "dawncrest_sunmeadow_market_ring",
+        "dawncrest_auction_promenade",
         "dawncrest_chancery_promenade",
+        "dawncrest_diplomatic_quarter",
+        "dawncrest_knights_concord_terrace",
         "dawncrest_sanctuary_hill"
       ],
       "contractDirectives": {
@@ -79,9 +90,15 @@
         "minCommercialFrontageCoverage": 0.85,
         "maxUnplannedGapM": 5.0
       },
-      "requiredCameraCount": 6,
-      "minAuthoredBuildings": 40,
-      "minAuthoredProps": 80
+      "requiredCameraCount": 8,
+      "minAuthoredBuildings": 60,
+      "minAuthoredProps": 120,
+      "authoredDistricts": 7,
+      "authoredRoads": 14,
+      "authoredPlazas": 3,
+      "authoredBuildings": 73,
+      "authoredProps": 138,
+      "authoredCameras": 8
     },
     {
       "cityId": "capital_emeraldbough_whitebirch",
@@ -94,15 +111,19 @@
       "baseElevationM": 52.0,
       "atlasRadiusM": 204.0,
       "masterplanBoundsXZ": [4120.0, -2260.0, 4600.0, -1780.0],
-      "status": "contract_locked_pending_authoring",
-      "blueprintPath": "data/worldgen/capitals/whitebirch_masterplan.v1.json",
+      "status": "authored_full",
+      "blueprintPath": "data/worldgen/capitals/emeraldbough_masterplan.v1.json",
+      "blueprintRef": "data/worldgen/capitals/emeraldbough_masterplan.v1.json",
       "proceduralFallbackAllowed": false,
       "randomScatterAllowed": false,
       "requiredDistrictIds": [
         "whitebirch_living_bough_gate",
-        "whitebirch_silvermirror_terrace",
         "whitebirch_herbarium_promenade",
-        "whitebirch_canopy_bridge_ward"
+        "whitebirch_botanical_market_glade",
+        "whitebirch_canopy_bridge_ward",
+        "whitebirch_conservatory_terrace",
+        "whitebirch_lyric_gardens",
+        "whitebirch_silvermirror_terrace"
       ],
       "contractDirectives": {
         "primaryAxis": "Forest Road Living Bough Gate -> Herbarium Market -> Canopy Lantern Bridge -> Silvermirror Moon Pavilion",
@@ -121,9 +142,15 @@
         "minCommercialFrontageCoverage": 0.85,
         "maxUnplannedGapM": 5.0
       },
-      "requiredCameraCount": 6,
-      "minAuthoredBuildings": 36,
-      "minAuthoredProps": 80
+      "requiredCameraCount": 8,
+      "minAuthoredBuildings": 60,
+      "minAuthoredProps": 120,
+      "authoredDistricts": 7,
+      "authoredRoads": 14,
+      "authoredPlazas": 3,
+      "authoredBuildings": 67,
+      "authoredProps": 131,
+      "authoredCameras": 8
     },
     {
       "cityId": "capital_copperanvil_ironvein",
@@ -136,14 +163,18 @@
       "baseElevationM": 128.0,
       "atlasRadiusM": 220.0,
       "masterplanBoundsXZ": [-4630.0, -2050.0, -4110.0, -1530.0],
-      "status": "contract_locked_pending_authoring",
-      "blueprintPath": "data/worldgen/capitals/ironvein_masterplan.v1.json",
+      "status": "authored_full",
+      "blueprintPath": "data/worldgen/capitals/copperanvil_masterplan.v1.json",
+      "blueprintRef": "data/worldgen/capitals/copperanvil_masterplan.v1.json",
       "proceduralFallbackAllowed": false,
       "randomScatterAllowed": false,
       "requiredDistrictIds": [
         "ironvein_canyon_gate",
-        "ironvein_assay_foundry_plaza",
         "ironvein_blast_forge_street",
+        "ironvein_assay_foundry_plaza",
+        "ironvein_deepforge_railworks",
+        "ironvein_alehall_quarter",
+        "ironvein_mint_armory_terrace",
         "ironvein_clocktower_acropolis"
       ],
       "contractDirectives": {
@@ -161,9 +192,15 @@
         "minCommercialFrontageCoverage": 0.85,
         "maxUnplannedGapM": 5.0
       },
-      "requiredCameraCount": 6,
-      "minAuthoredBuildings": 36,
-      "minAuthoredProps": 80
+      "requiredCameraCount": 8,
+      "minAuthoredBuildings": 60,
+      "minAuthoredProps": 120,
+      "authoredDistricts": 7,
+      "authoredRoads": 14,
+      "authoredPlazas": 3,
+      "authoredBuildings": 71,
+      "authoredProps": 135,
+      "authoredCameras": 8
     },
     {
       "cityId": "capital_ironthorn_frostgate",
@@ -176,14 +213,18 @@
       "baseElevationM": 208.0,
       "atlasRadiusM": 224.0,
       "masterplanBoundsXZ": [-1210.0, -5700.0, -690.0, -5180.0],
-      "status": "contract_locked_pending_authoring",
-      "blueprintPath": "data/worldgen/capitals/frostgate_masterplan.v1.json",
+      "status": "authored_full",
+      "blueprintPath": "data/worldgen/capitals/ironthorn_masterplan.v1.json",
+      "blueprintRef": "data/worldgen/capitals/ironthorn_masterplan.v1.json",
       "proceduralFallbackAllowed": false,
       "randomScatterAllowed": false,
       "requiredDistrictIds": [
         "frostgate_south_pass_bastion",
-        "frostgate_muster_plaza",
         "frostgate_supply_street",
+        "frostgate_muster_plaza",
+        "frostgate_hunters_ward",
+        "frostgate_garrison_barracks",
+        "frostgate_beacon_ridge",
         "frostgate_magistrate_citadel"
       ],
       "contractDirectives": {
@@ -202,9 +243,15 @@
         "minCommercialFrontageCoverage": 0.85,
         "maxUnplannedGapM": 5.0
       },
-      "requiredCameraCount": 6,
-      "minAuthoredBuildings": 36,
-      "minAuthoredProps": 80
+      "requiredCameraCount": 8,
+      "minAuthoredBuildings": 60,
+      "minAuthoredProps": 120,
+      "authoredDistricts": 7,
+      "authoredRoads": 14,
+      "authoredPlazas": 3,
+      "authoredBuildings": 68,
+      "authoredProps": 129,
+      "authoredCameras": 8
     }
   ]
 }

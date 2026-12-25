@@ -1,0 +1,5704 @@
+{
+  "schemaVersion": 1,
+  "blueprintId": "emeraldbough_masterplan_v1",
+  "cityId": "capital_emeraldbough_whitebirch",
+  "displayName": "Whitebirch",
+  "displayNameZh": "白桦城",
+  "authoringStatus": "authored_full",
+  "coordinateSpace": "godot_world_m",
+  "proceduralFallbackAllowed": false,
+  "randomScatterAllowed": false,
+  "masterplanBoundsXZ": [
+    4120,
+    -2260,
+    4600,
+    -1780
+  ],
+  "surfaceBindingRef": "data/asset_standards/surface_binding.v2.json",
+  "facadeBindingRef": "data/asset_standards/facade_binding.v1.json",
+  "catalogRegistryRef": "godot/data/full_catalog_registry.json",
+  "streetwallRules": {
+    "minCommercialFrontageCoverage": 0.85,
+    "maxUnplannedGapM": 5,
+    "minBuildingClearanceM": 0.2,
+    "minDoorwayClearanceM": 1.5
+  },
+  "lightingRules": {
+    "minLampSpacingM": 10,
+    "maxLampSpacingM": 14,
+    "curbSetbackM": 0.5
+  },
+  "districts": [
+    {
+      "id": "whitebirch_living_bough_gate",
+      "name": "Forest Road Living Bough Gatehouse Glade",
+      "nameZh": "林道活枝门楼林隙",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "archetype": "outskirts",
+      "defaultSurfaceLayer": 22,
+      "defaultFacadeLayer": 6,
+      "architecturalNotes": "Living timber and whitebirch forest threshold centered on the Living Bough Gatehouse, waystation, and birch welcome glade.",
+      "elevationBandM": [
+        48,
+        52
+      ],
+      "boundsXZ": [
+        4135,
+        -1985,
+        4250,
+        -1835
+      ]
+    },
+    {
+      "id": "whitebirch_herbarium_promenade",
+      "name": "Herbarium Botanical Promenade",
+      "nameZh": "植物志工艺长廊",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 8,
+      "defaultFacadeLayer": 4,
+      "architecturalNotes": "Continuous double-sided sylvan artisan streetwall (>=85% coverage) uniting tea houses, apothecaries, silk florists, and perfumeries.",
+      "elevationBandM": [
+        52,
+        52
+      ],
+      "boundsXZ": [
+        4250,
+        -2000,
+        4435,
+        -1910
+      ]
+    },
+    {
+      "id": "whitebirch_botanical_market_glade",
+      "name": "Botanical Exchange Market Plaza",
+      "nameZh": "白桦草木市集广场",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 15,
+      "defaultFacadeLayer": 6,
+      "architecturalNotes": "Four-ring mossy mosaic plaza enclosed by herb stalls, florist pavilions, and birch shade canopies.",
+      "elevationBandM": [
+        52,
+        52
+      ],
+      "boundsXZ": [
+        4235,
+        -2065,
+        4335,
+        -1985
+      ]
+    },
+    {
+      "id": "whitebirch_canopy_bridge_ward",
+      "name": "Canopy Lantern Bridge Crossing",
+      "nameZh": "林冠灯桥跨谷区",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "archetype": "guild",
+      "defaultSurfaceLayer": 19,
+      "defaultFacadeLayer": 6,
+      "architecturalNotes": "Tiered arboreal crossing where the Canopy Lantern Bridge spans the protected Silverbrook ravine toward the upper terraces.",
+      "elevationBandM": [
+        56,
+        60
+      ],
+      "boundsXZ": [
+        4315,
+        -2080,
+        4425,
+        -1995
+      ]
+    },
+    {
+      "id": "whitebirch_conservatory_terrace",
+      "name": "Conservatory Herbarium and Glasshouse Terrace",
+      "nameZh": "温室植物园台地",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "archetype": "guild",
+      "defaultSurfaceLayer": 13,
+      "defaultFacadeLayer": 0,
+      "architecturalNotes": "Eastern botanical glasshouse terrace featuring the Conservatory Herbarium, Lattice Flora Conservatory, and Silverloom Atelier.",
+      "elevationBandM": [
+        60,
+        60
+      ],
+      "boundsXZ": [
+        4420,
+        -2110,
+        4575,
+        -1945
+      ]
+    },
+    {
+      "id": "whitebirch_lyric_gardens",
+      "name": "Spring Lyric Stage and Birch Villa Gardens",
+      "nameZh": "春歌剧台与桦林庭苑",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "archetype": "inner_city",
+      "defaultSurfaceLayer": 8,
+      "defaultFacadeLayer": 4,
+      "architecturalNotes": "Western cultural amphitheater terrace housing the Spring Lyric Stage, Bard Theater, and Whitebirch Spring Villas.",
+      "elevationBandM": [
+        60,
+        60
+      ],
+      "boundsXZ": [
+        4155,
+        -2185,
+        4325,
+        -2075
+      ]
+    },
+    {
+      "id": "whitebirch_silvermirror_terrace",
+      "name": "Silvermirror Moon Pavilion and Rootwoven Council Spire",
+      "nameZh": "银镜月亭与盘根议会尖塔",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "archetype": "citadel",
+      "defaultSurfaceLayer": 6,
+      "defaultFacadeLayer": 0,
+      "architecturalNotes": "Sacred upper botanical acropolis uniting the Rootwoven Council Spire, Silvermirror Moon Pavilion, and Heartwood Moonwell.",
+      "elevationBandM": [
+        68,
+        68
+      ],
+      "boundsXZ": [
+        4285,
+        -2245,
+        4535,
+        -2125
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "road_eb_forest_gate_approach",
+      "name": "Forest Road Living Bough Gate Approach",
+      "district": "whitebirch_living_bough_gate",
+      "kind": "rampart_approach",
+      "centerlineXYZ": [
+        [
+          4145,
+          48,
+          -1950
+        ],
+        [
+          4195,
+          50,
+          -1950
+        ],
+        [
+          4245,
+          52,
+          -1950
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.04,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_herbarium_promenade",
+        "road_eb_market_north_link",
+        "road_eb_south_glade_walk"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.4,
+        "carriagewayLayer": 22,
+        "gutterWidthM": 0.3,
+        "gutterLayer": 10,
+        "curbWidthM": 0.25,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2,
+        "sidewalkLayer": 8,
+        "frontageApronWidthM": 1,
+        "frontageApronLayer": 23
+      }
+    },
+    {
+      "id": "road_eb_south_glade_walk",
+      "name": "South Apiary Glade Footway",
+      "district": "whitebirch_living_bough_gate",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4215,
+          50,
+          -1950
+        ],
+        [
+          4215,
+          52,
+          -1880
+        ],
+        [
+          4330,
+          52,
+          -1880
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.03,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_forest_gate_approach",
+        "road_eb_herbarium_promenade"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.4,
+        "carriagewayLayer": 22,
+        "gutterWidthM": 0.3,
+        "gutterLayer": 10,
+        "curbWidthM": 0.25,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2,
+        "sidewalkLayer": 8,
+        "frontageApronWidthM": 1,
+        "frontageApronLayer": 23
+      }
+    },
+    {
+      "id": "road_eb_herbarium_promenade",
+      "name": "Herbarium Botanical Promenade",
+      "district": "whitebirch_herbarium_promenade",
+      "kind": "commercial_street",
+      "centerlineXYZ": [
+        [
+          4245,
+          52,
+          -1950
+        ],
+        [
+          4430,
+          52,
+          -1950
+        ]
+      ],
+      "widthM": 13.6,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": true,
+      "connects": [
+        "road_eb_forest_gate_approach",
+        "road_eb_market_north_link",
+        "road_eb_canopy_bridge_span",
+        "road_eb_conservatory_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.8,
+        "carriagewayLayer": 8,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      },
+      "streetwallSpans": [
+        {
+          "side": "north",
+          "startM": 53,
+          "endM": 140,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        },
+        {
+          "side": "south",
+          "startM": 53,
+          "endM": 140,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        }
+      ]
+    },
+    {
+      "id": "road_eb_market_north_link",
+      "name": "Botanical Market Glade Link",
+      "district": "whitebirch_botanical_market_glade",
+      "kind": "plaza_connector",
+      "centerlineXYZ": [
+        [
+          4285,
+          52,
+          -1950
+        ],
+        [
+          4285,
+          52,
+          -2008
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_herbarium_promenade",
+        "road_eb_lyric_west_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.8,
+        "carriagewayLayer": 8,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_canopy_bridge_span",
+      "name": "Canopy Lantern Bridge Crossing",
+      "district": "whitebirch_canopy_bridge_ward",
+      "kind": "bridge_span",
+      "centerlineXYZ": [
+        [
+          4402,
+          52,
+          -1950
+        ],
+        [
+          4402,
+          60,
+          -2030
+        ],
+        [
+          4402,
+          60,
+          -2100
+        ]
+      ],
+      "widthM": 11.6,
+      "maxGrade": 0.1,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_herbarium_promenade",
+        "road_eb_conservatory_terrace_ave",
+        "road_eb_lyric_terrace_ave",
+        "road_eb_council_stair_spine"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.8,
+        "carriagewayLayer": 19,
+        "gutterWidthM": 0.3,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.6,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_conservatory_climb",
+      "name": "East Herbarium Terrace Ramp",
+      "district": "whitebirch_conservatory_terrace",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4430,
+          52,
+          -1950
+        ],
+        [
+          4492,
+          60,
+          -1995
+        ],
+        [
+          4492,
+          60,
+          -2052
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.1,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_herbarium_promenade",
+        "road_eb_conservatory_terrace_ave"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_conservatory_terrace_ave",
+      "name": "Conservatory Glasshouse Terrace Avenue",
+      "district": "whitebirch_conservatory_terrace",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4402,
+          60,
+          -2052
+        ],
+        [
+          4545,
+          60,
+          -2052
+        ]
+      ],
+      "widthM": 11.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_canopy_bridge_span",
+        "road_eb_conservatory_climb",
+        "road_eb_silvermirror_east_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_lyric_west_climb",
+      "name": "Western Birch Grove Ascent",
+      "district": "whitebirch_lyric_gardens",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4285,
+          52,
+          -2040
+        ],
+        [
+          4250,
+          60,
+          -2105
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.12,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_market_north_link",
+        "road_eb_lyric_terrace_ave"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.8,
+        "carriagewayLayer": 8,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_lyric_terrace_ave",
+      "name": "Spring Lyric Gardens Avenue",
+      "district": "whitebirch_lyric_gardens",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4402,
+          60,
+          -2105
+        ],
+        [
+          4180,
+          60,
+          -2105
+        ]
+      ],
+      "widthM": 11,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_canopy_bridge_span",
+        "road_eb_lyric_west_climb",
+        "road_eb_silvermirror_west_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 6.8,
+        "carriagewayLayer": 8,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_council_stair_spine",
+      "name": "Rootwoven Council Processional Stair",
+      "district": "whitebirch_silvermirror_terrace",
+      "kind": "grand_stair_spine",
+      "centerlineXYZ": [
+        [
+          4392,
+          60,
+          -2100
+        ],
+        [
+          4392,
+          68,
+          -2158
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.14,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_canopy_bridge_span",
+        "road_eb_silvermirror_parade_west",
+        "road_eb_silvermirror_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_silvermirror_west_climb",
+      "name": "Moonwell West Terrace Walk",
+      "district": "whitebirch_silvermirror_terrace",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4308,
+          60,
+          -2105
+        ],
+        [
+          4308,
+          68,
+          -2175
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.11,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_lyric_terrace_ave",
+        "road_eb_silvermirror_parade_west"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_silvermirror_east_climb",
+      "name": "Conservatory Crown East Walk",
+      "district": "whitebirch_silvermirror_terrace",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          4485,
+          60,
+          -2052
+        ],
+        [
+          4485,
+          68,
+          -2175
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_conservatory_terrace_ave",
+        "road_eb_silvermirror_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_silvermirror_parade_west",
+      "name": "Silvermirror Moon Council West Parade",
+      "district": "whitebirch_silvermirror_terrace",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          4308,
+          68,
+          -2175
+        ],
+        [
+          4375,
+          68,
+          -2175
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_council_stair_spine",
+        "road_eb_silvermirror_west_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    },
+    {
+      "id": "road_eb_silvermirror_parade_east",
+      "name": "Silvermirror Moon Council East Parade",
+      "district": "whitebirch_silvermirror_terrace",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          4409,
+          68,
+          -2175
+        ],
+        [
+          4485,
+          68,
+          -2175
+        ]
+      ],
+      "widthM": 12,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_eb_council_stair_spine",
+        "road_eb_silvermirror_east_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.35,
+        "gutterLayer": 10,
+        "curbWidthM": 0.3,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 14
+      }
+    }
+  ],
+  "plazas": [
+    {
+      "id": "plaza_whitebirch_herbarium_market",
+      "name": "Botanical Exchange Market Plaza",
+      "district": "whitebirch_botanical_market_glade",
+      "centerXYZ": [
+        4285,
+        52,
+        -2024
+      ],
+      "outerRadiusM": 14.5,
+      "focalPropId": "prop_eb_mkt_focal_compass_fountain",
+      "facadeAccentLayer": 10,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.2,
+          "surfaceLayer": 8,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "market_apron",
+          "innerRadiusM": 7.2,
+          "outerRadiusM": 14.5,
+          "surfaceLayer": 14,
+          "secondarySurfaceLayer": 8,
+          "facadeGroundLayer": 12,
+          "uvMode": "cobble_apron"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "eb_mkt_west_row",
+        "eb_mkt_east_row"
+      ]
+    },
+    {
+      "id": "plaza_whitebirch_lyric_court",
+      "name": "Spring Lyric Amphitheater Court",
+      "district": "whitebirch_lyric_gardens",
+      "centerXYZ": [
+        4250,
+        60,
+        -2130
+      ],
+      "outerRadiusM": 14,
+      "focalPropId": "prop_eb_lyric_focal_well",
+      "facadeAccentLayer": 12,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 8,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 8,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 12,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.2,
+          "surfaceLayer": 13,
+          "secondarySurfaceLayer": 8,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "lyric_apron",
+          "innerRadiusM": 7.2,
+          "outerRadiusM": 14,
+          "surfaceLayer": 22,
+          "secondarySurfaceLayer": 8,
+          "facadeGroundLayer": 12,
+          "uvMode": "cobble_apron"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "eb_lyric_north_edge"
+      ]
+    },
+    {
+      "id": "plaza_whitebirch_silvermirror_council",
+      "name": "Silvermirror Moon Council Terrace",
+      "district": "whitebirch_silvermirror_terrace",
+      "centerXYZ": [
+        4392,
+        68,
+        -2175
+      ],
+      "outerRadiusM": 15.5,
+      "focalPropId": "prop_eb_council_focal_sundial",
+      "facadeAccentLayer": 10,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.6,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 10,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "council_apron",
+          "innerRadiusM": 7.6,
+          "outerRadiusM": 15.5,
+          "surfaceLayer": 13,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "ashlar_coursed"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "eb_council_north_edge"
+      ]
+    }
+  ],
+  "retainingWalls": [
+    {
+      "id": "rw_eb_ravine_north_scarp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "startXYZ": [
+        4332,
+        52,
+        -2044
+      ],
+      "endXYZ": [
+        4418,
+        52,
+        -2044
+      ],
+      "heightM": 8,
+      "facadeBindingLayer": 11,
+      "moduleAssetId": "mc13_colossal_blind_arcade_retaining_wall",
+      "articulationStyle": "moss_dressed_terrace_arcade"
+    },
+    {
+      "id": "rw_eb_conservatory_terrace_wall",
+      "district": "whitebirch_conservatory_terrace",
+      "startXYZ": [
+        4428,
+        52,
+        -2008
+      ],
+      "endXYZ": [
+        4548,
+        52,
+        -2008
+      ],
+      "heightM": 8,
+      "facadeBindingLayer": 1,
+      "moduleAssetId": "c7_town_defense_stonewall_t2",
+      "articulationStyle": "terraced_garden_wall"
+    },
+    {
+      "id": "rw_eb_council_acropolis_wall",
+      "district": "whitebirch_silvermirror_terrace",
+      "startXYZ": [
+        4325,
+        60,
+        -2140
+      ],
+      "endXYZ": [
+        4468,
+        60,
+        -2140
+      ],
+      "heightM": 8,
+      "facadeBindingLayer": 0,
+      "moduleAssetId": "mc_curtain_wall_mural_kit_v2",
+      "articulationStyle": "silverstone_root_balustrade"
+    }
+  ],
+  "protectedVolumes": [
+    {
+      "id": "pv_eb_silverbrook_ravine",
+      "kind": "water_channel",
+      "boundsXZ": [
+        4376,
+        -2038,
+        4426,
+        -2012
+      ],
+      "minY": 44,
+      "maxY": 58.5,
+      "notes": "Silverbrook botanical cascade channel beneath the Canopy Lantern Bridge."
+    },
+    {
+      "id": "pv_eb_moonwell_reflection_basin",
+      "kind": "sacred_pool_clearance",
+      "boundsXZ": [
+        4426,
+        -2162,
+        4452,
+        -2144
+      ],
+      "minY": 66,
+      "maxY": 76,
+      "notes": "Silvermirror upper moonwell reflection basin kept clear of encroachments."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bld_eb_living_bough_gatehouse",
+      "assetId": "c9_cap_wb_living_bough_gatehouse",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_001",
+      "posM": [
+        4190,
+        50,
+        -1950
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.4375,
+        7.3125,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_eb_forest_gate_approach",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4186.19,
+        50,
+        -1950
+      ],
+      "facadeBindingLayer": 6,
+      "role": "monument_gate",
+      "stories": 3,
+      "landmarkId": "EB01",
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_eb_gate_waystation_n",
+      "assetId": "c9_blp_pinebough_lantern_waystation",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_002",
+      "posM": [
+        4216,
+        51,
+        -1968
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.5625,
+        6.0625,
+        10.625
+      ],
+      "streetFrontageEdge": "road_eb_forest_gate_approach",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4216,
+        51,
+        -1964.82
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_gate_ranger_s",
+      "assetId": "c6_guild_ranger_timber_watchpost",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_003",
+      "posM": [
+        4188,
+        50,
+        -1930
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.3125,
+        9.3125,
+        12.875
+      ],
+      "streetFrontageEdge": "road_eb_forest_gate_approach",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4188,
+        50,
+        -1934.81
+      ],
+      "facadeBindingLayer": 6,
+      "role": "watchtower",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_gate_bough_cot_1",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_004",
+      "posM": [
+        4234,
+        52,
+        -1900
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4229.82,
+        52,
+        -1900
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_gate_apiary_lodge",
+      "assetId": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_005",
+      "posM": [
+        4248,
+        52,
+        -1864
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.8125,
+        9.1875,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4248,
+        52,
+        -1868.74
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_gate_root_teapost",
+      "assetId": "c6_homeland_elf_root_teapost",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_006",
+      "posM": [
+        4274,
+        52,
+        -1864
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.4375,
+        9,
+        8.625
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4274,
+        52,
+        -1868.65
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_gate_lumber_mill",
+      "assetId": "c7_town_lumber_t2",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_007",
+      "posM": [
+        4302,
+        52,
+        -1864
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.9375,
+        10.25,
+        11.0625
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4302,
+        52,
+        -1869.27
+      ],
+      "facadeBindingLayer": 6,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_gate_herb_kiln",
+      "assetId": "c6_guild_herb_kiln_drying_house",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_008",
+      "posM": [
+        4194,
+        52,
+        -1894
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        11.4375,
+        10.125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4199.21,
+        52,
+        -1894
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_gate_bough_cot_2",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_living_bough_gate",
+      "lotId": "lot_eb_009",
+      "posM": [
+        4194,
+        52,
+        -1868
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_south_glade_walk",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4198.18,
+        52,
+        -1868
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_n_01",
+      "assetId": "c3_eb_bld_canopy_herb_tea_house",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_010",
+      "posM": [
+        4301.34,
+        52,
+        -1962.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.6875,
+        8.125,
+        9.5
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4301.34,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2,
+      "landmarkId": "EB02"
+    },
+    {
+      "id": "bld_eb_prom_n_02",
+      "assetId": "c4_eb_prem_moonpetal_perfumery_boutique",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_011",
+      "posM": [
+        4312.09,
+        52,
+        -1962.16
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.8125,
+        8.3125,
+        9.8125
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4312.09,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_n_03",
+      "assetId": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_012",
+      "posM": [
+        4323.34,
+        52,
+        -1962.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.6875,
+        9.1875,
+        10.375
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4323.34,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 6,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_n_04",
+      "assetId": "c8_shop_hundred_herb_apothecary",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_013",
+      "posM": [
+        4335.06,
+        52,
+        -1962.91
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.75,
+        9.8125,
+        10.875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4335.06,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_n_05",
+      "assetId": "c4_eb_bld_silverloom_brocade_atelier",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_014",
+      "posM": [
+        4346.66,
+        52,
+        -1962.44
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.4375,
+        8.875,
+        11.25
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4346.66,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 0,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_n_06",
+      "assetId": "c9_fpt_silk_dye_tailor_house",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_015",
+      "posM": [
+        4357.5,
+        52,
+        -1962
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.25,
+        8,
+        10.75
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4357.5,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_n_07",
+      "assetId": "c6_homeland_elf_vine_herb_stall",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_016",
+      "posM": [
+        4367.72,
+        52,
+        -1961.47
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.1875,
+        6.9375,
+        8.8125
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4367.72,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 6,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_n_08",
+      "assetId": "c9_blp_glasshouse_tea_parlor",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_017",
+      "posM": [
+        4380.25,
+        52,
+        -1962.72
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.875,
+        9.4375,
+        10
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4380.25,
+        52,
+        -1957.85
+      ],
+      "facadeBindingLayer": 0,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_s_01",
+      "assetId": "c6_homeland_elf_root_teapost",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_018",
+      "posM": [
+        4302.22,
+        52,
+        -1937.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.4375,
+        9,
+        8.625
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4302.22,
+        52,
+        -1942.15
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_s_02",
+      "assetId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_019",
+      "posM": [
+        4314.16,
+        52,
+        -1937.62
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.4375,
+        8.75,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4314.16,
+        52,
+        -1942.14
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_s_03",
+      "assetId": "c9_blp_silk_dyehouse_branch",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_020",
+      "posM": [
+        4326.5,
+        52,
+        -1937.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.25,
+        9,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4326.5,
+        52,
+        -1942.15
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_s_04",
+      "assetId": "c7_town_lumber_t3",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_021",
+      "posM": [
+        4340.31,
+        52,
+        -1936.87
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.375,
+        10.25,
+        12.6875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4340.31,
+        52,
+        -1942.14
+      ],
+      "facadeBindingLayer": 6,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_s_05",
+      "assetId": "c6_guild_loom_indigo_dyeworks",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_022",
+      "posM": [
+        4353.03,
+        52,
+        -1936.78
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.0625,
+        10.4375,
+        10.4375
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4353.03,
+        52,
+        -1942.15
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_s_06",
+      "assetId": "c9_blp_whitebirch_spring_villa",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_023",
+      "posM": [
+        4365.06,
+        52,
+        -1937.41
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12,
+        9.1875,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4365.06,
+        52,
+        -1942.15
+      ],
+      "facadeBindingLayer": 4,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_prom_s_07",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_024",
+      "posM": [
+        4375.59,
+        52,
+        -1937.97
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4375.59,
+        52,
+        -1942.15
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_prom_s_08",
+      "assetId": "c9_fpt_glass_alchemy_orangery",
+      "district": "whitebirch_herbarium_promenade",
+      "lotId": "lot_eb_025",
+      "posM": [
+        4386.91,
+        52,
+        -1936.87
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.5625,
+        10.25,
+        12
+      ],
+      "streetFrontageEdge": "road_eb_herbarium_promenade",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4386.91,
+        52,
+        -1942.14
+      ],
+      "facadeBindingLayer": 0,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_mkt_w_01",
+      "assetId": "c6_homeland_elf_vine_herb_stall",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_026",
+      "posM": [
+        4263.03,
+        52,
+        -2038.91
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.1875,
+        6.9375,
+        8.8125
+      ],
+      "streetFrontageEdge": "eb_mkt_west_row",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4266.65,
+        52,
+        -2038.91
+      ],
+      "facadeBindingLayer": 6,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_mkt_w_02",
+      "assetId": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_027",
+      "posM": [
+        4261.91,
+        52,
+        -2027.47
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        11.6875,
+        9.1875,
+        10.375
+      ],
+      "streetFrontageEdge": "eb_mkt_west_row",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4266.65,
+        52,
+        -2027.47
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_mkt_w_03",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_028",
+      "posM": [
+        4262.47,
+        52,
+        -2017.09
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "eb_mkt_west_row",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4266.65,
+        52,
+        -2017.09
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_mkt_w_04",
+      "assetId": "c8_shop_hundred_herb_apothecary",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_029",
+      "posM": [
+        4261.59,
+        52,
+        -2007.19
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.75,
+        9.8125,
+        10.875
+      ],
+      "streetFrontageEdge": "eb_mkt_west_row",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4266.65,
+        52,
+        -2007.19
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_mkt_e_01",
+      "assetId": "c3_eb_bld_canopy_herb_tea_house",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_030",
+      "posM": [
+        4307.56,
+        52,
+        -2038.66
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        10.6875,
+        8.125,
+        9.5
+      ],
+      "streetFrontageEdge": "eb_mkt_east_row",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4303.35,
+        52,
+        -2038.66
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_mkt_e_02",
+      "assetId": "c7_town_civic_well_pavilion",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_031",
+      "posM": [
+        4307.53,
+        52,
+        -2028.78
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        9.5625
+      ],
+      "streetFrontageEdge": "eb_mkt_east_row",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4303.35,
+        52,
+        -2028.78
+      ],
+      "facadeBindingLayer": 0,
+      "role": "civic_landmark",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_mkt_e_03",
+      "assetId": "c4_eb_prem_moonpetal_perfumery_boutique",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_032",
+      "posM": [
+        4307.66,
+        52,
+        -2019.34
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        9.8125,
+        8.3125,
+        9.8125
+      ],
+      "streetFrontageEdge": "eb_mkt_east_row",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4303.35,
+        52,
+        -2019.34
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_mkt_e_04",
+      "assetId": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "district": "whitebirch_botanical_market_glade",
+      "lotId": "lot_eb_033",
+      "posM": [
+        4308.09,
+        52,
+        -2008.03
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        11.8125,
+        9.1875,
+        10.6875
+      ],
+      "streetFrontageEdge": "eb_mkt_east_row",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4303.35,
+        52,
+        -2008.03
+      ],
+      "facadeBindingLayer": 6,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_canopy_lantern_bridge",
+      "assetId": "c9_cap_wb_canopy_lantern_bridge",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_034",
+      "posM": [
+        4402,
+        59.5,
+        -2025
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        12.5625,
+        4.8125,
+        8.3125
+      ],
+      "streetFrontageEdge": "road_eb_canopy_bridge_span",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4402,
+        59.5,
+        -2018.57
+      ],
+      "facadeBindingLayer": 6,
+      "role": "bridge_span",
+      "stories": 2,
+      "landmarkId": "EB03",
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_eb_bridge_arch_n",
+      "assetId": "c9_blp_peace_arbor_memorial_arch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_035",
+      "posM": [
+        4402,
+        60,
+        -2068
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.25,
+        5.0625,
+        10.5625
+      ],
+      "streetFrontageEdge": "road_eb_canopy_bridge_span",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4402,
+        60,
+        -2065.32
+      ],
+      "facadeBindingLayer": 0,
+      "role": "monument_gate",
+      "stories": 2,
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_eb_bridge_tower_w",
+      "assetId": "c6_guild_mana_crystal_watchtower",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_036",
+      "posM": [
+        4378,
+        60,
+        -2068
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        8.25,
+        8.25,
+        14.5
+      ],
+      "streetFrontageEdge": "road_eb_canopy_bridge_span",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4382.27,
+        60,
+        -2068
+      ],
+      "facadeBindingLayer": 0,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_eb_bridge_pavilion_e",
+      "assetId": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_037",
+      "posM": [
+        4422,
+        60,
+        -2068
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.5625,
+        6.5625,
+        9.375
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4422,
+        60,
+        -2064.57
+      ],
+      "facadeBindingLayer": 6,
+      "role": "civic_landmark",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_bridge_shade_court",
+      "assetId": "c8_str_locust_shade_court",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_038",
+      "posM": [
+        4374,
+        60,
+        -2088
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        13,
+        12,
+        8.5
+      ],
+      "streetFrontageEdge": "road_eb_canopy_bridge_span",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4380.15,
+        60,
+        -2088
+      ],
+      "facadeBindingLayer": 4,
+      "role": "civic_landmark",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_bridge_cypress_belvedere",
+      "assetId": "c9_fpt_cypress_sea_belvedere",
+      "district": "whitebirch_canopy_bridge_ward",
+      "lotId": "lot_eb_039",
+      "posM": [
+        4424,
+        60,
+        -2034
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.9375,
+        8,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4424,
+        60,
+        -2038.15
+      ],
+      "facadeBindingLayer": 0,
+      "role": "overlook_platform",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_conservatory_herbarium",
+      "assetId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_040",
+      "posM": [
+        4446,
+        60,
+        -2070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.75,
+        10,
+        11.75
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4446,
+        60,
+        -2064.85
+      ],
+      "facadeBindingLayer": 0,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "EB04"
+    },
+    {
+      "id": "bld_eb_lattice_flora_conservatory",
+      "assetId": "c9_cap_wb_lattice_flora_conservatory",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_041",
+      "posM": [
+        4468,
+        60,
+        -2070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.375,
+        8.0625,
+        12.6875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4468,
+        60,
+        -2065.82
+      ],
+      "facadeBindingLayer": 0,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "EB05"
+    },
+    {
+      "id": "bld_eb_glass_orangery_e",
+      "assetId": "c9_fpt_glass_alchemy_orangery",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_042",
+      "posM": [
+        4512,
+        60,
+        -2070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.5625,
+        10.25,
+        12
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4512,
+        60,
+        -2064.72
+      ],
+      "facadeBindingLayer": 0,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_silverloom_atelier_e",
+      "assetId": "c4_eb_bld_silverloom_brocade_atelier",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_043",
+      "posM": [
+        4536,
+        60,
+        -2070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.4375,
+        8.875,
+        11.25
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4536,
+        60,
+        -2065.41
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_cons_tea_parlor",
+      "assetId": "c9_blp_glasshouse_tea_parlor",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_044",
+      "posM": [
+        4446,
+        60,
+        -2034
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.875,
+        9.4375,
+        10
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4446,
+        60,
+        -2038.87
+      ],
+      "facadeBindingLayer": 4,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_cons_spring_villa_1",
+      "assetId": "c9_blp_whitebirch_spring_villa",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_045",
+      "posM": [
+        4470,
+        60,
+        -2034
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12,
+        9.1875,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4470,
+        60,
+        -2038.74
+      ],
+      "facadeBindingLayer": 4,
+      "role": "noble_manor",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_cons_luthier",
+      "assetId": "c1_civic_master_luthier_music_conservatory",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_046",
+      "posM": [
+        4514,
+        60,
+        -2034
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.0625,
+        9.25,
+        12.1875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4514,
+        60,
+        -2038.77
+      ],
+      "facadeBindingLayer": 6,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_cons_florist_s",
+      "assetId": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_047",
+      "posM": [
+        4536,
+        60,
+        -2034
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.6875,
+        9.1875,
+        10.375
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4536,
+        60,
+        -2038.74
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_cons_apiary_e",
+      "assetId": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_048",
+      "posM": [
+        4514,
+        60,
+        -1998
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        11.8125,
+        9.1875,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_climb",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4509.26,
+        60,
+        -1998
+      ],
+      "facadeBindingLayer": 6,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_cons_bough_e",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_conservatory_terrace",
+      "lotId": "lot_eb_049",
+      "posM": [
+        4514,
+        60,
+        -1976
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_conservatory_climb",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4509.82,
+        60,
+        -1976
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_spring_lyric_stage",
+      "assetId": "c9_cap_wb_spring_lyric_stage",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_050",
+      "posM": [
+        4250,
+        60,
+        -2154
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.3125,
+        8.9375,
+        9.5
+      ],
+      "streetFrontageEdge": "eb_lyric_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4250,
+        60,
+        -2149.38
+      ],
+      "facadeBindingLayer": 6,
+      "role": "civic_landmark",
+      "stories": 2,
+      "landmarkId": "EB06"
+    },
+    {
+      "id": "bld_eb_bard_theater",
+      "assetId": "c9_fpt_tiered_bard_theater",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_051",
+      "posM": [
+        4224,
+        60,
+        -2152
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.3125,
+        12.4375,
+        12.1875
+      ],
+      "streetFrontageEdge": "eb_lyric_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4224,
+        60,
+        -2145.63
+      ],
+      "facadeBindingLayer": 4,
+      "role": "civic_landmark",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_lyric_open_stage",
+      "assetId": "c8_str_open_timber_stage",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_052",
+      "posM": [
+        4276,
+        60,
+        -2152
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12,
+        7.8125,
+        8.9375
+      ],
+      "streetFrontageEdge": "eb_lyric_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4276,
+        60,
+        -2147.94
+      ],
+      "facadeBindingLayer": 6,
+      "role": "civic_landmark",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_lyric_villa_1",
+      "assetId": "c9_blp_whitebirch_spring_villa",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_053",
+      "posM": [
+        4216,
+        60,
+        -2088
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12,
+        9.1875,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4216,
+        60,
+        -2092.74
+      ],
+      "facadeBindingLayer": 4,
+      "role": "noble_manor",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_lyric_villa_2",
+      "assetId": "c3_eb_bld_canopy_herb_tea_house",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_054",
+      "posM": [
+        4192,
+        60,
+        -2088
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.6875,
+        8.125,
+        9.5
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4192,
+        60,
+        -2092.21
+      ],
+      "facadeBindingLayer": 6,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_lyric_villa_3",
+      "assetId": "c6_homeland_elf_bough_cottage",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_055",
+      "posM": [
+        4192,
+        60,
+        -2124
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4192,
+        60,
+        -2119.82
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_lyric_villa_4",
+      "assetId": "c4_eb_prem_moonpetal_perfumery_boutique",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_056",
+      "posM": [
+        4286,
+        60,
+        -2088
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.8125,
+        8.3125,
+        9.8125
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        4286,
+        60,
+        -2092.31
+      ],
+      "facadeBindingLayer": 4,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_lyric_villa_5",
+      "assetId": "c9_blp_garland_ribbon_belltower",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_057",
+      "posM": [
+        4216,
+        60,
+        -2124
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.0625,
+        8.0625,
+        15.1875
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4216,
+        60,
+        -2119.82
+      ],
+      "facadeBindingLayer": 0,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_eb_lyric_villa_6",
+      "assetId": "c7_town_housing_cottage_t1",
+      "district": "whitebirch_lyric_gardens",
+      "lotId": "lot_eb_058",
+      "posM": [
+        4170,
+        60,
+        -2106
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        9.5625,
+        8.9375,
+        9.3125
+      ],
+      "streetFrontageEdge": "road_eb_lyric_terrace_ave",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        4174.62,
+        60,
+        -2106
+      ],
+      "facadeBindingLayer": 6,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_rootwoven_council_spire",
+      "assetId": "c9_cap_wb_rootwoven_council_spire",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_059",
+      "posM": [
+        4392,
+        68,
+        -2204
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.2031,
+        13.9844,
+        18.3594
+      ],
+      "streetFrontageEdge": "eb_council_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4392,
+        68,
+        -2196.86
+      ],
+      "facadeBindingLayer": 0,
+      "role": "observatory_spire",
+      "stories": 5,
+      "landmarkId": "EB07"
+    },
+    {
+      "id": "bld_eb_silvermirror_moon_pavilion",
+      "assetId": "c9_cap_wb_silvermirror_moon_pavilion",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_060",
+      "posM": [
+        4422,
+        68,
+        -2200
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.0625,
+        10.4375,
+        12.3125
+      ],
+      "streetFrontageEdge": "eb_council_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4422,
+        68,
+        -2194.63
+      ],
+      "facadeBindingLayer": 0,
+      "role": "domed_civic_hall",
+      "stories": 3,
+      "landmarkId": "EB08"
+    },
+    {
+      "id": "bld_eb_heartwood_moonwell_pavilion",
+      "assetId": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_061",
+      "posM": [
+        4362,
+        68,
+        -2200
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.0625,
+        8.5625,
+        9.8125
+      ],
+      "streetFrontageEdge": "eb_council_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4362,
+        68,
+        -2195.57
+      ],
+      "facadeBindingLayer": 6,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "EB09"
+    },
+    {
+      "id": "bld_eb_council_library_w",
+      "assetId": "mc_imperial_library_observatory",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_062",
+      "posM": [
+        4334,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.75,
+        12.1876,
+        13.875
+      ],
+      "streetFrontageEdge": "road_eb_silvermirror_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4334,
+        68,
+        -2191.76
+      ],
+      "facadeBindingLayer": 0,
+      "role": "observatory_spire",
+      "stories": 4
+    },
+    {
+      "id": "bld_eb_council_spire_e",
+      "assetId": "c1_civic_astral_orrery_alchemical_spire",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_063",
+      "posM": [
+        4450,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.4375,
+        8.1875,
+        15.875
+      ],
+      "streetFrontageEdge": "road_eb_silvermirror_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4450,
+        68,
+        -2193.76
+      ],
+      "facadeBindingLayer": 0,
+      "role": "observatory_spire",
+      "stories": 5
+    },
+    {
+      "id": "bld_eb_council_villa_w",
+      "assetId": "c9_blp_whitebirch_spring_villa",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_064",
+      "posM": [
+        4308,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12,
+        9.1875,
+        9.1875
+      ],
+      "streetFrontageEdge": "road_eb_silvermirror_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4308,
+        68,
+        -2193.26
+      ],
+      "facadeBindingLayer": 4,
+      "role": "noble_manor",
+      "stories": 2
+    },
+    {
+      "id": "bld_eb_council_conservatory_e",
+      "assetId": "c9_cap_wb_lattice_flora_conservatory",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_065",
+      "posM": [
+        4472,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.375,
+        8.0625,
+        12.6875
+      ],
+      "streetFrontageEdge": "road_eb_silvermirror_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4472,
+        68,
+        -2193.82
+      ],
+      "facadeBindingLayer": 0,
+      "role": "civic_landmark",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_council_portal_n",
+      "assetId": "c9_fpt_estate_portal_pavilion",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_066",
+      "posM": [
+        4392,
+        68,
+        -2230
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.4375,
+        8.4375,
+        11.5625
+      ],
+      "streetFrontageEdge": "eb_council_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        4392,
+        68,
+        -2225.63
+      ],
+      "facadeBindingLayer": 0,
+      "role": "civic_landmark",
+      "stories": 3
+    },
+    {
+      "id": "bld_eb_council_manor_se",
+      "assetId": "c6_guild_lord_council_chamber",
+      "district": "whitebirch_silvermirror_terrace",
+      "lotId": "lot_eb_067",
+      "posM": [
+        4508,
+        68,
+        -2175
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        10.3125,
+        11.1875,
+        11.0625
+      ],
+      "streetFrontageEdge": "road_eb_silvermirror_east_climb",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        4502.26,
+        68,
+        -2175
+      ],
+      "facadeBindingLayer": 6,
+      "role": "guild_hall",
+      "stories": 3
+    }
+  ],
+  "props": [
+    {
+      "id": "prop_eb_mkt_focal_compass_fountain",
+      "assetId": "c9_exh_carved_compass_fountain",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "dry_fountain",
+      "posM": [
+        4285,
+        52,
+        -2024
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.142,
+        2.142,
+        1.872
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_bench_01",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "bench",
+      "posM": [
+        4289.1,
+        52,
+        -2019.9
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4285,
+        -2024
+      ]
+    },
+    {
+      "id": "prop_eb_mkt_bench_02",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "bench",
+      "posM": [
+        4280.9,
+        52,
+        -2019.9
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4285,
+        -2024
+      ]
+    },
+    {
+      "id": "prop_eb_mkt_bench_03",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "bench",
+      "posM": [
+        4280.9,
+        52,
+        -2028.1
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4285,
+        -2024
+      ]
+    },
+    {
+      "id": "prop_eb_mkt_bench_04",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "bench",
+      "posM": [
+        4289.1,
+        52,
+        -2028.1
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4285,
+        -2024
+      ]
+    },
+    {
+      "id": "prop_eb_mkt_stall_01",
+      "assetId": "c8_fest_spring_flower_basket_stall",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "market_stall",
+      "posM": [
+        4294.24,
+        52,
+        -2019.69
+      ],
+      "yawDeg": 205,
+      "footprintM": [
+        1.786,
+        0.874,
+        2.128
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_stall_02",
+      "assetId": "c8_fest_spring_tea_tasting_stall",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "market_stall",
+      "posM": [
+        4280.69,
+        52,
+        -2014.76
+      ],
+      "yawDeg": 295,
+      "footprintM": [
+        2.023,
+        1.207,
+        2.04
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_stall_03",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "market_stall",
+      "posM": [
+        4275.76,
+        52,
+        -2028.31
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_stall_04",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "market_stall",
+      "posM": [
+        4289.31,
+        52,
+        -2033.24
+      ],
+      "yawDeg": 115,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_planter_05",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "planter",
+      "posM": [
+        4275.04,
+        52,
+        -2020.37
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_mkt_planter_06",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_market_plaza",
+      "propRole": "planter",
+      "posM": [
+        4294.96,
+        52,
+        -2027.63
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lyric_focal_well",
+      "assetId": "c8_str_stepped_stone_well",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "dry_fountain",
+      "posM": [
+        4250,
+        60,
+        -2130
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.92,
+        0.92,
+        0.864
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lyric_bench_01",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "bench",
+      "posM": [
+        4254.95,
+        60,
+        -2125.05
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "prop_eb_lyric_bench_02",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "bench",
+      "posM": [
+        4245.05,
+        60,
+        -2125.05
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "prop_eb_lyric_bench_03",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "bench",
+      "posM": [
+        4245.05,
+        60,
+        -2134.95
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "prop_eb_lyric_bench_04",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "bench",
+      "posM": [
+        4254.95,
+        60,
+        -2134.95
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4250,
+        -2130
+      ]
+    },
+    {
+      "id": "prop_eb_lyric_planter_01",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "planter",
+      "posM": [
+        4259.18,
+        60,
+        -2124.7
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lyric_planter_02",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "planter",
+      "posM": [
+        4240.82,
+        60,
+        -2124.7
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lyric_planter_03",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "planter",
+      "posM": [
+        4240.82,
+        60,
+        -2135.3
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lyric_planter_04",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_court",
+      "propRole": "planter",
+      "posM": [
+        4259.18,
+        60,
+        -2135.3
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_focal_sundial",
+      "assetId": "c9_clu_twin_shadow_sundial",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "civic_statue",
+      "posM": [
+        4392,
+        68,
+        -2175
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.225,
+        2.225,
+        2.875
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_bench_01",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "bench",
+      "posM": [
+        4396.24,
+        68,
+        -2170.76
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "prop_eb_council_bench_02",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "bench",
+      "posM": [
+        4387.76,
+        68,
+        -2170.76
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "prop_eb_council_bench_03",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "bench",
+      "posM": [
+        4387.76,
+        68,
+        -2179.24
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "prop_eb_council_bench_04",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "bench",
+      "posM": [
+        4396.24,
+        68,
+        -2179.24
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        4392,
+        -2175
+      ]
+    },
+    {
+      "id": "prop_eb_council_planter_01",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "planter",
+      "posM": [
+        4400.27,
+        68,
+        -2168.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_planter_02",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "planter",
+      "posM": [
+        4383.73,
+        68,
+        -2168.06
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_planter_03",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "planter",
+      "posM": [
+        4383.73,
+        68,
+        -2181.94
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_planter_04",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "planter",
+      "posM": [
+        4400.27,
+        68,
+        -2181.94
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_01",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4300,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_02",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4312,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_03",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4324,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_04",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4336,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_05",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4348,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_06",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4360,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_07",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4372,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_n_08",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4384,
+        52,
+        -1954.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_north"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_01",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4300,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_02",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4312,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_03",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4324,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_04",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4336,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_05",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4348,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_06",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4360,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_07",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4372,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_prom_s_08",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4384,
+        52,
+        -1945.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_prom_south"
+    },
+    {
+      "id": "prop_eb_lamp_cons_wn_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4438,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_west_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_wn_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4450,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_west_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_wn_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4462,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_west_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_wn_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4474,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_west_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_en_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4498,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_east_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_en_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4510,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_east_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_en_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4522,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_east_n"
+    },
+    {
+      "id": "prop_eb_lamp_cons_en_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4534,
+        60,
+        -2056.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_cons_east_n"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_01",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4294,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_02",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4282,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_03",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4270,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_04",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4258,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_05",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4246,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_06",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4234,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_lyric_s_07",
+      "assetId": "mc_lit_cottage_doorstep_post_lamp",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_lyric_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4222,
+        60,
+        -2109.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.825,
+        0.475,
+        2.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_lyric_south"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_w_01",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4397.6,
+        60,
+        -2060
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_west"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_w_02",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4397.6,
+        60,
+        -2072
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_west"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_w_03",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4397.6,
+        60,
+        -2084
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_west"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_w_04",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4397.6,
+        60,
+        -2096
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_west"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_e_01",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4406.4,
+        60,
+        -2060
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_east"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_e_02",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4406.4,
+        60,
+        -2072
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_east"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_e_03",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4406.4,
+        60,
+        -2084
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_east"
+    },
+    {
+      "id": "prop_eb_lamp_bridge_e_04",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4406.4,
+        60,
+        -2096
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "bridge",
+      "lampLineId": "line_eb_bridge_east"
+    },
+    {
+      "id": "prop_eb_lamp_council_e_01",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4418,
+        68,
+        -2179.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_council_east"
+    },
+    {
+      "id": "prop_eb_lamp_council_e_02",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4430,
+        68,
+        -2179.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_council_east"
+    },
+    {
+      "id": "prop_eb_lamp_council_e_03",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4442,
+        68,
+        -2179.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_council_east"
+    },
+    {
+      "id": "prop_eb_lamp_council_e_04",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4454,
+        68,
+        -2179.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_council_east"
+    },
+    {
+      "id": "prop_eb_lamp_council_e_05",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        4466,
+        68,
+        -2179.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_eb_council_east"
+    },
+    {
+      "id": "prop_eb_tree_01_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4165,
+        48,
+        -1957.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_01_tree"
+    },
+    {
+      "id": "prop_eb_tree_01_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4165,
+        48,
+        -1957.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_01_collar"
+    },
+    {
+      "id": "prop_eb_tree_02_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4165,
+        48,
+        -1942.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_02_tree"
+    },
+    {
+      "id": "prop_eb_tree_02_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4165,
+        48,
+        -1942.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_02_collar"
+    },
+    {
+      "id": "prop_eb_tree_03_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4204,
+        50,
+        -1941.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_03_tree"
+    },
+    {
+      "id": "prop_eb_tree_03_tree",
+      "assetId": "eco_can_birch_grove_slender_clump",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4204,
+        50,
+        -1941.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.6876,
+        3.3126,
+        5.9375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_03_collar"
+    },
+    {
+      "id": "prop_eb_tree_04_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4236,
+        52,
+        -1962
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_04_tree"
+    },
+    {
+      "id": "prop_eb_tree_04_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4236,
+        52,
+        -1962
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_04_collar"
+    },
+    {
+      "id": "prop_eb_tree_05_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4325,
+        52,
+        -1976
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_05_tree"
+    },
+    {
+      "id": "prop_eb_tree_05_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4325,
+        52,
+        -1976
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_05_collar"
+    },
+    {
+      "id": "prop_eb_tree_06_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4325,
+        52,
+        -2008
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_06_tree"
+    },
+    {
+      "id": "prop_eb_tree_06_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_botanical_market_glade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4325,
+        52,
+        -2008
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_06_collar"
+    },
+    {
+      "id": "prop_eb_tree_07_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4392,
+        52,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_07_tree"
+    },
+    {
+      "id": "prop_eb_tree_07_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4392,
+        52,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_07_collar"
+    },
+    {
+      "id": "prop_eb_tree_08_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4418,
+        52,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_08_tree"
+    },
+    {
+      "id": "prop_eb_tree_08_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4418,
+        52,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_08_collar"
+    },
+    {
+      "id": "prop_eb_tree_09_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4426,
+        60,
+        -2044.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_09_tree"
+    },
+    {
+      "id": "prop_eb_tree_09_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4426,
+        60,
+        -2044.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_09_collar"
+    },
+    {
+      "id": "prop_eb_tree_10_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4506,
+        60,
+        -2044.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_10_tree"
+    },
+    {
+      "id": "prop_eb_tree_10_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4506,
+        60,
+        -2044.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_10_collar"
+    },
+    {
+      "id": "prop_eb_tree_11_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4296,
+        60,
+        -2114
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_11_tree"
+    },
+    {
+      "id": "prop_eb_tree_11_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4296,
+        60,
+        -2114
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_11_collar"
+    },
+    {
+      "id": "prop_eb_tree_12_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4228,
+        60,
+        -2114
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_12_tree"
+    },
+    {
+      "id": "prop_eb_tree_12_tree",
+      "assetId": "eco_can_birch_grove_slender_clump",
+      "district": "whitebirch_lyric_gardens",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4228,
+        60,
+        -2114
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.6876,
+        3.3126,
+        5.9375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_12_collar"
+    },
+    {
+      "id": "prop_eb_tree_13_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4348,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_13_tree"
+    },
+    {
+      "id": "prop_eb_tree_13_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4348,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_13_collar"
+    },
+    {
+      "id": "prop_eb_tree_14_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4436,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_14_tree"
+    },
+    {
+      "id": "prop_eb_tree_14_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4436,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_14_collar"
+    },
+    {
+      "id": "prop_eb_tree_15_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4464,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_15_tree"
+    },
+    {
+      "id": "prop_eb_tree_15_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_arboreal_canopy",
+      "propRole": "tree_canopy",
+      "posM": [
+        4464,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_tree_15_collar"
+    },
+    {
+      "id": "prop_eb_gate_lantern_n",
+      "assetId": "mc_lit_roadside_milestone_lantern",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "streetlamp",
+      "posM": [
+        4180,
+        49,
+        -1955.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.65,
+        1.95
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_gate_lantern_s",
+      "assetId": "mc_lit_roadside_milestone_lantern",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "streetlamp",
+      "posM": [
+        4180,
+        49,
+        -1944.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.675,
+        0.65,
+        1.95
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_gate_sign",
+      "assetId": "c10_rdw_fourway_wood_signpost",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "signpost",
+      "posM": [
+        4230,
+        52,
+        -1944.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.2,
+        1.175,
+        2.6
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_gate_bench",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "bench",
+      "posM": [
+        4206,
+        51,
+        -1956.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_gate_planter_1",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "planter",
+      "posM": [
+        4246,
+        52,
+        -1874
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_gate_planter_2",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_living_bough_gate",
+      "clusterId": "clu_eb_gate",
+      "propRole": "planter",
+      "posM": [
+        4284,
+        52,
+        -1874
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_tea_01",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "seating_table",
+      "posM": [
+        4276,
+        52,
+        -1955.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_tea_02",
+      "assetId": "fnd_edge_cafe_bistro_table_two_chairs",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "seating_table",
+      "posM": [
+        4302.2,
+        52,
+        -1944.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.9,
+        1,
+        1.05
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_tea_03",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "seating_table",
+      "posM": [
+        4338.2,
+        52,
+        -1955.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_apoth_sign",
+      "assetId": "mc_lit_glowing_apothecary_sign_post",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "signpost",
+      "posM": [
+        4314.2,
+        52,
+        -1955.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.275,
+        0.425,
+        2.85
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_prom_shop_sign",
+      "assetId": "c9_exh_wrought_shop_signpost",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "signpost",
+      "posM": [
+        4350.2,
+        52,
+        -1944.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.3,
+        0.58,
+        2.66
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_prom_herb_disp",
+      "assetId": "fnd_edge_greengrocer_slanted_produce_bins",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "shopfront_display",
+      "posM": [
+        4327.5,
+        52,
+        -1944.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.5,
+        1,
+        1.25
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_book_disp",
+      "assetId": "fnd_edge_bookshop_outdoor_folio_cart",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "shopfront_display",
+      "posM": [
+        4288,
+        52,
+        -1944.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.65,
+        0.8,
+        1.7
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_prom_planter_01",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "planter",
+      "posM": [
+        4264,
+        52,
+        -1944.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_prom_planter_02",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "planter",
+      "posM": [
+        4378,
+        52,
+        -1944.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_prom_bench_01",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "bench",
+      "posM": [
+        4392,
+        52,
+        -1944.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_prom_bollard_01",
+      "assetId": "c10_urb_bluestone_low_bollard",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "bollard",
+      "posM": [
+        4364,
+        52,
+        -1955.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.625,
+        0.625,
+        1.125
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_eb_prom_bollard_02",
+      "assetId": "c10_urb_bluestone_low_bollard",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_prom_frontage",
+      "propRole": "bollard",
+      "posM": [
+        4380,
+        52,
+        -1955.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.625,
+        0.625,
+        1.125
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_eb_cons_planter_01",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_decor",
+      "propRole": "planter",
+      "posM": [
+        4456,
+        60,
+        -2046.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_cons_planter_02",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_decor",
+      "propRole": "planter",
+      "posM": [
+        4524,
+        60,
+        -2046.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_cons_bench_01",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_decor",
+      "propRole": "bench",
+      "posM": [
+        4480,
+        60,
+        -2057.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_cons_cafe",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_decor",
+      "propRole": "seating_table",
+      "posM": [
+        4436,
+        60,
+        -2046
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_cons_notice",
+      "assetId": "u_sec_street_notice_plinth_stone",
+      "district": "whitebirch_conservatory_terrace",
+      "clusterId": "clu_eb_cons_decor",
+      "propRole": "signpost",
+      "posM": [
+        4422,
+        60,
+        -2057
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.4,
+        0.7,
+        1.75
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_council_beacon_w",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "harbor_beacon",
+      "posM": [
+        4376,
+        68,
+        -2188
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_beacon_e",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "harbor_beacon",
+      "posM": [
+        4408,
+        68,
+        -2188
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_bench_w",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "bench",
+      "posM": [
+        4344,
+        68,
+        -2180.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_council_planter_w",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "planter",
+      "posM": [
+        4328,
+        68,
+        -2168.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_council_reliquary",
+      "assetId": "mc_loot_runic_deepwell_reliquary",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_plaza",
+      "propRole": "cargo_crate",
+      "posM": [
+        4422,
+        68,
+        -2189
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.948,
+        0.66,
+        0.924
+      ],
+      "surfaceZone": "frontage"
+    }
+  ],
+  "masterplan_cameras": [
+    {
+      "id": "cam_eb_01_living_bough_gate",
+      "name": "Living Bough Gatehouse Forest Approach",
+      "district": "whitebirch_living_bough_gate",
+      "cameraMode": "architectural_approach",
+      "eyeM": [
+        4154,
+        52.8,
+        -1950
+      ],
+      "targetM": [
+        4192,
+        56.5,
+        -1950
+      ],
+      "pavementYM": 48,
+      "fovDeg": 64,
+      "subject": "Living Bough Gatehouse framed by twin silverbirch and weeping willow trees along the woodland approach",
+      "verificationFocus": [
+        "living_bough_arch_framing",
+        "birch_canopy_grounding",
+        "forest_duff_transition",
+        "clean_approach"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_eb_living_bough_gatehouse",
+        "bld_eb_gate_waystation_n",
+        "bld_eb_gate_ranger_s"
+      ]
+    },
+    {
+      "id": "cam_eb_02_herbarium_promenade",
+      "name": "Herbarium Botanical Promenade Eye-Level",
+      "district": "whitebirch_herbarium_promenade",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4254,
+        53.65,
+        -1950
+      ],
+      "targetM": [
+        4370,
+        57.5,
+        -1950
+      ],
+      "pavementYM": 52,
+      "fovDeg": 65,
+      "subject": "Continuous sylvan botanical streetwall of tea houses, apothecaries and silk florists with rhythmic 12m lanterns",
+      "verificationFocus": [
+        "continuous_streetwall_85pct",
+        "rhythmic_12m_lamps",
+        "tea_table_frontages",
+        "zero_doorway_block"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_eb_prom_n_01",
+        "bld_eb_prom_n_03",
+        "bld_eb_prom_s_01"
+      ]
+    },
+    {
+      "id": "cam_eb_03_botanical_market_glade",
+      "name": "Botanical Exchange Market Plaza Eye-Level",
+      "district": "whitebirch_botanical_market_glade",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4285,
+        53.65,
+        -2006
+      ],
+      "targetM": [
+        4285,
+        55.8,
+        -2030
+      ],
+      "pavementYM": 52,
+      "fovDeg": 66,
+      "subject": "Botanical Exchange Market Plaza four paving rings, compass fountain, herb stalls and enclosing florist arcades",
+      "verificationFocus": [
+        "four_concentric_paving_rings",
+        "event_ring_clear",
+        "sylvan_market_stalls",
+        "enclosing_streetwall"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "prop_eb_mkt_focal_compass_fountain",
+        "bld_eb_mkt_w_02",
+        "bld_eb_mkt_e_01"
+      ]
+    },
+    {
+      "id": "cam_eb_04_canopy_lantern_bridge",
+      "name": "Canopy Lantern Bridge Ravine Crossing",
+      "district": "whitebirch_canopy_bridge_ward",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4402,
+        61.65,
+        -2044
+      ],
+      "targetM": [
+        4402,
+        63.5,
+        -2016
+      ],
+      "pavementYM": 60,
+      "fovDeg": 64,
+      "subject": "Canopy Lantern Bridge spanning the Silverbrook ravine with stone parapet lamps and elevated woodland vistas",
+      "verificationFocus": [
+        "lantern_bridge_alignment",
+        "protected_ravine_clear",
+        "parapet_lamp_rhythm",
+        "tier_transition"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_eb_canopy_lantern_bridge",
+        "bld_eb_bridge_cypress_belvedere"
+      ]
+    },
+    {
+      "id": "cam_eb_05_conservatory_herbarium",
+      "name": "Conservatory Herbarium Glasshouse Terrace",
+      "district": "whitebirch_conservatory_terrace",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4414,
+        61.65,
+        -2052
+      ],
+      "targetM": [
+        4475,
+        67,
+        -2068
+      ],
+      "pavementYM": 60,
+      "fovDeg": 65,
+      "subject": "Conservatory Herbarium, Lattice Flora Conservatory and Glass Alchemy Orangery lining the sunlit eastern terrace",
+      "verificationFocus": [
+        "conservatory_glass_silhouettes",
+        "terrace_paving_detail",
+        "birch_tree_pits",
+        "clean_sightline"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_eb_conservatory_herbarium",
+        "bld_eb_lattice_flora_conservatory",
+        "bld_eb_glass_orangery_e"
+      ]
+    },
+    {
+      "id": "cam_eb_06_spring_lyric_gardens",
+      "name": "Spring Lyric Stage and Amphitheater Court",
+      "district": "whitebirch_lyric_gardens",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4250,
+        61.65,
+        -2112
+      ],
+      "targetM": [
+        4250,
+        65,
+        -2154
+      ],
+      "pavementYM": 60,
+      "fovDeg": 66,
+      "subject": "Spring Lyric Stage, Tiered Bard Theater and stone well court framed by shaded traveler benches",
+      "verificationFocus": [
+        "lyric_stage_framing",
+        "court_event_ring_clear",
+        "theater_massing",
+        "player_eye_framing"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_eb_spring_lyric_stage",
+        "bld_eb_bard_theater",
+        "prop_eb_lyric_focal_well"
+      ]
+    },
+    {
+      "id": "cam_eb_07_silvermirror_council_spire",
+      "name": "Rootwoven Council Spire and Silvermirror Pavilion",
+      "district": "whitebirch_silvermirror_terrace",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        4392,
+        69.65,
+        -2157
+      ],
+      "targetM": [
+        4396,
+        78.5,
+        -2204
+      ],
+      "pavementYM": 68,
+      "fovDeg": 66,
+      "subject": "Rootwoven Council Spire flanked by Silvermirror Moon Pavilion and Heartwood Moonwell Pavilion across the upper council terrace",
+      "verificationFocus": [
+        "council_spire_verticality",
+        "moon_pavilion_symmetry",
+        "council_event_ring_clear",
+        "ashlar_mosaic_paving"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_eb_rootwoven_council_spire",
+        "bld_eb_silvermirror_moon_pavilion",
+        "bld_eb_heartwood_moonwell_pavilion"
+      ]
+    },
+    {
+      "id": "cam_eb_08_whitebirch_canopy_panorama",
+      "name": "Whitebirch Tiered Arboreal Skyline Panorama",
+      "district": "whitebirch_silvermirror_terrace",
+      "cameraMode": "panorama",
+      "eyeM": [
+        4220,
+        96,
+        -1900
+      ],
+      "targetM": [
+        4390,
+        68,
+        -2120
+      ],
+      "pavementYM": 52,
+      "fovDeg": 68,
+      "subject": "Elevated botanical capital overview spanning Living Bough Gate, Herbarium Promenade, Canopy Bridge, Conservatories and Council Spire",
+      "verificationFocus": [
+        "tiered_arboreal_skyline",
+        "canopy_distribution",
+        "bridge_connection",
+        "zero_floating_structures"
+      ],
+      "minWallClearanceM": 4,
+      "expectedVisibleIds": [
+        "bld_eb_rootwoven_council_spire",
+        "bld_eb_conservatory_herbarium",
+        "bld_eb_canopy_lantern_bridge"
+      ]
+    }
+  ]
+}

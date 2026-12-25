@@ -1,0 +1,5720 @@
+{
+  "schemaVersion": 1,
+  "blueprintId": "ironthorn_masterplan_v1",
+  "cityId": "capital_ironthorn_frostgate",
+  "displayName": "Frostgate",
+  "displayNameZh": "霜关城",
+  "authoringStatus": "authored_full",
+  "coordinateSpace": "godot_world_m",
+  "proceduralFallbackAllowed": false,
+  "randomScatterAllowed": false,
+  "masterplanBoundsXZ": [
+    -1210,
+    -5700,
+    -690,
+    -5180
+  ],
+  "surfaceBindingRef": "data/asset_standards/surface_binding.v2.json",
+  "facadeBindingRef": "data/asset_standards/facade_binding.v1.json",
+  "catalogRegistryRef": "godot/data/full_catalog_registry.json",
+  "streetwallRules": {
+    "minCommercialFrontageCoverage": 0.85,
+    "maxUnplannedGapM": 5,
+    "minBuildingClearanceM": 0.2,
+    "minDoorwayClearanceM": 1.5
+  },
+  "lightingRules": {
+    "minLampSpacingM": 10,
+    "maxLampSpacingM": 14,
+    "curbSetbackM": 0.5
+  },
+  "districts": [
+    {
+      "id": "frostgate_south_pass_bastion",
+      "name": "North Pass Twin-Turret Portcullis Bastion",
+      "nameZh": "断戟南隘双塔闸门堡",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "archetype": "outskirts",
+      "defaultSurfaceLayer": 19,
+      "defaultFacadeLayer": 11,
+      "architecturalNotes": "Double-chokepoint fortified alpine gateway anchoring the Twin Turret Portcullis Gatehouse, Frostpass Tollgate, and watchtowers.",
+      "elevationBandM": [
+        204,
+        208
+      ],
+      "boundsXZ": [
+        -1070,
+        -5330,
+        -830,
+        -5195
+      ]
+    },
+    {
+      "id": "frostgate_supply_street",
+      "name": "Heated Armory and Fur Trading Street",
+      "nameZh": "暖炉军械与毛皮商街",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 7,
+      "defaultFacadeLayer": 2,
+      "architecturalNotes": "Continuous double-sided frontier armory and fur-trading streetwall (>=85% coverage) anchored by Thickwall Supply Armory and Fur Trading Hall.",
+      "elevationBandM": [
+        208,
+        208
+      ],
+      "boundsXZ": [
+        -1080,
+        -5418,
+        -820,
+        -5332
+      ]
+    },
+    {
+      "id": "frostgate_muster_plaza",
+      "name": "Basalt Muster Plaza and Beast-Hunt Square",
+      "nameZh": "玄武岩点兵广场",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "archetype": "market",
+      "defaultSurfaceLayer": 15,
+      "defaultFacadeLayer": 11,
+      "architecturalNotes": "Four-ring alpine basalt parade square framed by the Basalt Muster Platform, Beast-Hunt Monument, and iron brazier rings.",
+      "elevationBandM": [
+        208,
+        208
+      ],
+      "boundsXZ": [
+        -1015,
+        -5485,
+        -885,
+        -5410
+      ]
+    },
+    {
+      "id": "frostgate_hunters_ward",
+      "name": "Heavy Timber Hunters Hall and Heated Stables Ward",
+      "nameZh": "重木猎手大厅与暖石马厩区",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "archetype": "guild",
+      "defaultSurfaceLayer": 13,
+      "defaultFacadeLayer": 8,
+      "architecturalNotes": "Western frontier hunters quarter uniting Heavy Timber Hunters Hall, Heated Stone Stables, Smoked Larch Pelt Storehouses, and Taxidermy Lodge.",
+      "elevationBandM": [
+        216,
+        216
+      ],
+      "boundsXZ": [
+        -1175,
+        -5575,
+        -1005,
+        -5460
+      ]
+    },
+    {
+      "id": "frostgate_garrison_barracks",
+      "name": "Hotspring Bath Barracks and Signal Watch Ward",
+      "nameZh": "温泉兵营与烽火哨所区",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "archetype": "inner_city",
+      "defaultSurfaceLayer": 13,
+      "defaultFacadeLayer": 1,
+      "architecturalNotes": "Eastern garrison terrace housing Timber Hotspring Bath Barracks, Crenellated Signal Watchhouses, and Mercenary Drill Hall.",
+      "elevationBandM": [
+        216,
+        216
+      ],
+      "boundsXZ": [
+        -895,
+        -5575,
+        -725,
+        -5460
+      ]
+    },
+    {
+      "id": "frostgate_beacon_ridge",
+      "name": "Three-Tier Beacon Keep and Rampart Ridge",
+      "nameZh": "三层烽火主塔与高岭城垣",
+      "zoneId": "Zone D",
+      "tierId": "Tier 3",
+      "archetype": "citadel",
+      "defaultSurfaceLayer": 18,
+      "defaultFacadeLayer": 15,
+      "architecturalNotes": "Western alpine ridge bastion crowned by the Three-Tier Beacon Keep, Barbican Curtain Wall, and high frontier beacons.",
+      "elevationBandM": [
+        228,
+        228
+      ],
+      "boundsXZ": [
+        -1130,
+        -5675,
+        -985,
+        -5565
+      ]
+    },
+    {
+      "id": "frostgate_magistrate_citadel",
+      "name": "Bastion Magistrate Ward High Citadel",
+      "nameZh": "要塞总督府上城主堡",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "archetype": "citadel",
+      "defaultSurfaceLayer": 6,
+      "defaultFacadeLayer": 15,
+      "architecturalNotes": "Supreme fortified citadel parade anchored by the Bastion Magistrate Ward, Inner Rampart Check Gatehouse, and Lord Council Chamber.",
+      "elevationBandM": [
+        228,
+        228
+      ],
+      "boundsXZ": [
+        -985,
+        -5675,
+        -785,
+        -5565
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "id": "road_it_south_pass_approach",
+      "name": "North Pass Twin-Turret Bastion Approach",
+      "district": "frostgate_south_pass_bastion",
+      "kind": "rampart_approach",
+      "centerlineXYZ": [
+        [
+          -950,
+          204,
+          -5205
+        ],
+        [
+          -950,
+          206,
+          -5260
+        ],
+        [
+          -950,
+          208,
+          -5315
+        ],
+        [
+          -950,
+          208,
+          -5378
+        ]
+      ],
+      "widthM": 13.6,
+      "maxGrade": 0.04,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_supply_street",
+        "road_it_muster_spine",
+        "road_it_outer_west_patrol",
+        "road_it_outer_east_patrol"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.8,
+        "carriagewayLayer": 19,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_outer_west_patrol",
+      "name": "West Bastion Curtain Patrol Road",
+      "district": "frostgate_south_pass_bastion",
+      "kind": "rampart_approach",
+      "centerlineXYZ": [
+        [
+          -950,
+          206,
+          -5285
+        ],
+        [
+          -1062,
+          208,
+          -5285
+        ],
+        [
+          -1062,
+          208,
+          -5378
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.03,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_south_pass_approach",
+        "road_it_supply_street"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_outer_east_patrol",
+      "name": "East Bastion Curtain Patrol Road",
+      "district": "frostgate_south_pass_bastion",
+      "kind": "rampart_approach",
+      "centerlineXYZ": [
+        [
+          -950,
+          206,
+          -5285
+        ],
+        [
+          -838,
+          208,
+          -5285
+        ],
+        [
+          -838,
+          208,
+          -5378
+        ]
+      ],
+      "widthM": 10,
+      "maxGrade": 0.03,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_south_pass_approach",
+        "road_it_supply_street"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_supply_street",
+      "name": "Heated Armory and Fur Trading Street",
+      "district": "frostgate_supply_street",
+      "kind": "commercial_street",
+      "centerlineXYZ": [
+        [
+          -1060,
+          208,
+          -5378
+        ],
+        [
+          -840,
+          208,
+          -5378
+        ]
+      ],
+      "widthM": 14.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": true,
+      "connects": [
+        "road_it_south_pass_approach",
+        "road_it_outer_west_patrol",
+        "road_it_outer_east_patrol",
+        "road_it_muster_spine",
+        "road_it_hunters_west_climb",
+        "road_it_barracks_east_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      },
+      "streetwallSpans": [
+        {
+          "side": "north",
+          "startM": 12,
+          "endM": 94,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        },
+        {
+          "side": "south",
+          "startM": 12,
+          "endM": 94,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        },
+        {
+          "side": "north",
+          "startM": 126,
+          "endM": 208,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        },
+        {
+          "side": "south",
+          "startM": 126,
+          "endM": 208,
+          "minCoverage": 0.85,
+          "maxGapM": 5
+        }
+      ]
+    },
+    {
+      "id": "road_it_muster_spine",
+      "name": "Basalt Muster Axial Spine",
+      "district": "frostgate_muster_plaza",
+      "kind": "plaza_connector",
+      "centerlineXYZ": [
+        [
+          -950,
+          208,
+          -5378
+        ],
+        [
+          -950,
+          208,
+          -5428
+        ]
+      ],
+      "widthM": 13,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_south_pass_approach",
+        "road_it_supply_street",
+        "road_it_citadel_grand_stair",
+        "road_it_hunters_terrace_ave",
+        "road_it_barracks_terrace_ave"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_hunters_west_climb",
+      "name": "West Supply to Hunters Terrace Ramp",
+      "district": "frostgate_hunters_ward",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -1060,
+          208,
+          -5378
+        ],
+        [
+          -1070,
+          216,
+          -5512
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_supply_street",
+        "road_it_hunters_terrace_ave"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_barracks_east_climb",
+      "name": "East Supply to Barracks Terrace Ramp",
+      "district": "frostgate_garrison_barracks",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -840,
+          208,
+          -5378
+        ],
+        [
+          -830,
+          216,
+          -5512
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_supply_street",
+        "road_it_barracks_terrace_ave"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 7.4,
+        "carriagewayLayer": 7,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_hunters_terrace_ave",
+      "name": "Hunters Hall and Stables Terrace Avenue",
+      "district": "frostgate_hunters_ward",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -960,
+          208,
+          -5465
+        ],
+        [
+          -1022,
+          216,
+          -5512
+        ],
+        [
+          -1145,
+          216,
+          -5512
+        ]
+      ],
+      "widthM": 11.5,
+      "maxGrade": 0.11,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_muster_spine",
+        "road_it_hunters_west_climb",
+        "road_it_beacon_ridge_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_barracks_terrace_ave",
+      "name": "Garrison Bath Barracks Terrace Avenue",
+      "district": "frostgate_garrison_barracks",
+      "kind": "terrace_avenue",
+      "centerlineXYZ": [
+        [
+          -940,
+          208,
+          -5465
+        ],
+        [
+          -878,
+          216,
+          -5512
+        ],
+        [
+          -755,
+          216,
+          -5512
+        ]
+      ],
+      "widthM": 11.5,
+      "maxGrade": 0.11,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_muster_spine",
+        "road_it_barracks_east_climb",
+        "road_it_citadel_east_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_citadel_grand_stair",
+      "name": "Magistrate Citadel Grand Basalt Stair",
+      "district": "frostgate_magistrate_citadel",
+      "kind": "grand_stair_spine",
+      "centerlineXYZ": [
+        [
+          -950,
+          208,
+          -5461
+        ],
+        [
+          -950,
+          220,
+          -5542
+        ],
+        [
+          -950,
+          228,
+          -5591
+        ]
+      ],
+      "widthM": 13.5,
+      "maxGrade": 0.17,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_muster_spine",
+        "road_it_citadel_parade_west",
+        "road_it_citadel_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_beacon_ridge_climb",
+      "name": "Three-Tier Beacon Ridge Ascent",
+      "district": "frostgate_beacon_ridge",
+      "kind": "keep_causeway",
+      "centerlineXYZ": [
+        [
+          -1045,
+          216,
+          -5512
+        ],
+        [
+          -1045,
+          228,
+          -5608
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.13,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_hunters_terrace_ave",
+        "road_it_citadel_parade_west"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_citadel_east_climb",
+      "name": "Magistrate East Rampart Ascent",
+      "district": "frostgate_magistrate_citadel",
+      "kind": "keep_causeway",
+      "centerlineXYZ": [
+        [
+          -855,
+          216,
+          -5512
+        ],
+        [
+          -855,
+          228,
+          -5608
+        ]
+      ],
+      "widthM": 10.5,
+      "maxGrade": 0.13,
+      "isCeremonialAxis": false,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_barracks_terrace_ave",
+        "road_it_citadel_parade_east"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 18,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 1.8,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 0.8,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_citadel_parade_west",
+      "name": "Beacon Ridge West Citadel Parade",
+      "district": "frostgate_beacon_ridge",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          -1080,
+          228,
+          -5608
+        ],
+        [
+          -968,
+          228,
+          -5608
+        ]
+      ],
+      "widthM": 12.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_citadel_grand_stair",
+        "road_it_beacon_ridge_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    },
+    {
+      "id": "road_it_citadel_parade_east",
+      "name": "Bastion Magistrate East Citadel Parade",
+      "district": "frostgate_magistrate_citadel",
+      "kind": "acropolis_parade",
+      "centerlineXYZ": [
+        [
+          -932,
+          228,
+          -5608
+        ],
+        [
+          -830,
+          228,
+          -5608
+        ]
+      ],
+      "widthM": 12.5,
+      "maxGrade": 0.01,
+      "isCeremonialAxis": true,
+      "requiresContinuousStreetwall": false,
+      "connects": [
+        "road_it_citadel_grand_stair",
+        "road_it_citadel_east_climb"
+      ],
+      "crossSection": {
+        "carriagewayWidthM": 8,
+        "carriagewayLayer": 6,
+        "gutterWidthM": 0.4,
+        "gutterLayer": 10,
+        "curbWidthM": 0.35,
+        "curbLayer": 12,
+        "sidewalkWidthM": 2.2,
+        "sidewalkLayer": 13,
+        "frontageApronWidthM": 1.4,
+        "frontageApronLayer": 12
+      }
+    }
+  ],
+  "plazas": [
+    {
+      "id": "plaza_frostgate_basalt_muster",
+      "name": "Basalt Muster Plaza",
+      "district": "frostgate_muster_plaza",
+      "centerXYZ": [
+        -950,
+        208,
+        -5444
+      ],
+      "outerRadiusM": 15,
+      "focalPropId": "prop_it_muster_focal_lamp_clock",
+      "facadeAccentLayer": 11,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.4,
+          "surfaceLayer": 12,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "muster_apron",
+          "innerRadiusM": 7.4,
+          "outerRadiusM": 15,
+          "surfaceLayer": 7,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 12,
+          "uvMode": "cobble_apron"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "it_muster_west_edge",
+        "it_muster_east_edge"
+      ]
+    },
+    {
+      "id": "plaza_frostgate_hunters_court",
+      "name": "Hunters Hall and Heated Stables Court",
+      "district": "frostgate_hunters_ward",
+      "centerXYZ": [
+        -1070,
+        216,
+        -5536
+      ],
+      "outerRadiusM": 14,
+      "focalPropId": "prop_it_hunters_focal_well",
+      "facadeAccentLayer": 12,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 13,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 12,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.2,
+          "surfaceLayer": 12,
+          "secondarySurfaceLayer": 7,
+          "facadeGroundLayer": 12,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "hunters_apron",
+          "innerRadiusM": 7.2,
+          "outerRadiusM": 14,
+          "surfaceLayer": 7,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 12,
+          "uvMode": "cobble_apron"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "it_hunters_north_edge"
+      ]
+    },
+    {
+      "id": "plaza_frostgate_magistrate_parade",
+      "name": "Bastion Magistrate Citadel Parade",
+      "district": "frostgate_magistrate_citadel",
+      "centerXYZ": [
+        -950,
+        228,
+        -5608
+      ],
+      "outerRadiusM": 16,
+      "focalPropId": "prop_it_citadel_focal_equestrian",
+      "facadeAccentLayer": 15,
+      "reservedEventRing": {
+        "innerRadiusM": 2,
+        "outerRadiusM": 4.4
+      },
+      "pavingRings": [
+        {
+          "id": "focal_medallion",
+          "innerRadiusM": 0,
+          "outerRadiusM": 2,
+          "surfaceLayer": 15,
+          "secondarySurfaceLayer": 6,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "inner_promenade",
+          "innerRadiusM": 2,
+          "outerRadiusM": 4.4,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 15,
+          "facadeGroundLayer": 10,
+          "uvMode": "polar_plaza"
+        },
+        {
+          "id": "seating_ring",
+          "innerRadiusM": 4.4,
+          "outerRadiusM": 7.8,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 12,
+          "facadeGroundLayer": 10,
+          "uvMode": "radial_mosaic"
+        },
+        {
+          "id": "citadel_apron",
+          "innerRadiusM": 7.8,
+          "outerRadiusM": 16,
+          "surfaceLayer": 6,
+          "secondarySurfaceLayer": 13,
+          "facadeGroundLayer": 10,
+          "uvMode": "ashlar_coursed"
+        }
+      ],
+      "enclosingFrontageEdges": [
+        "it_citadel_north_edge"
+      ]
+    }
+  ],
+  "retainingWalls": [
+    {
+      "id": "rw_it_outer_bastion_west",
+      "district": "frostgate_south_pass_bastion",
+      "startXYZ": [
+        -1048,
+        206,
+        -5262
+      ],
+      "endXYZ": [
+        -966,
+        206,
+        -5262
+      ],
+      "heightM": 10,
+      "facadeBindingLayer": 11,
+      "moduleAssetId": "c7_town_defense_stonewall_t2",
+      "articulationStyle": "fortified_alpine_curtain_wall"
+    },
+    {
+      "id": "rw_it_outer_bastion_east",
+      "district": "frostgate_south_pass_bastion",
+      "startXYZ": [
+        -934,
+        206,
+        -5262
+      ],
+      "endXYZ": [
+        -852,
+        206,
+        -5262
+      ],
+      "heightM": 10,
+      "facadeBindingLayer": 11,
+      "moduleAssetId": "c7_town_defense_stonewall_t2",
+      "articulationStyle": "fortified_alpine_curtain_wall"
+    },
+    {
+      "id": "rw_it_citadel_alpine_scarp",
+      "district": "frostgate_magistrate_citadel",
+      "startXYZ": [
+        -1060,
+        216,
+        -5574
+      ],
+      "endXYZ": [
+        -840,
+        216,
+        -5574
+      ],
+      "heightM": 12,
+      "facadeBindingLayer": 15,
+      "moduleAssetId": "mc_curtain_wall_mural_kit_v2",
+      "articulationStyle": "alpine_granite_bastion_rampart"
+    }
+  ],
+  "protectedVolumes": [
+    {
+      "id": "pv_it_outer_avalanche_moat",
+      "kind": "defensive_moat",
+      "boundsXZ": [
+        -1090,
+        -5242,
+        -972,
+        -5208
+      ],
+      "minY": 198,
+      "maxY": 214,
+      "notes": "Outer defensive snow-chasm moat west of the Twin-Turret Portcullis approach."
+    },
+    {
+      "id": "pv_it_beacon_fire_sightline",
+      "kind": "beacon_signal_corridor",
+      "boundsXZ": [
+        -1056,
+        -5592,
+        -1034,
+        -5524
+      ],
+      "minY": 232,
+      "maxY": 260,
+      "notes": "Unobstructed highland beacon signal corridor from Three-Tier Beacon Keep."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bld_it_twin_turret_portcullis_gatehouse",
+      "assetId": "c5_civ_twin_turret_portcullis_gatehouse",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_001",
+      "posM": [
+        -950,
+        206,
+        -5258
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        14.5625,
+        7.4375,
+        14
+      ],
+      "streetFrontageEdge": "road_it_south_pass_approach",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -950,
+        206,
+        -5254.13
+      ],
+      "facadeBindingLayer": 11,
+      "role": "monument_gate",
+      "stories": 4,
+      "landmarkId": "IT01",
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_it_frostpass_portcullis_tollgate",
+      "assetId": "c4_it_bld_frostpass_portcullis_tollgate",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_002",
+      "posM": [
+        -950,
+        208,
+        -5314
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.8125,
+        8.6875,
+        11.9375
+      ],
+      "streetFrontageEdge": "road_it_south_pass_approach",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -950,
+        208,
+        -5309.51
+      ],
+      "facadeBindingLayer": 11,
+      "role": "rampart_gatehouse",
+      "stories": 3,
+      "landmarkId": "IT02",
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_it_bastion_watch_w",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_003",
+      "posM": [
+        -976,
+        206,
+        -5260
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_it_outer_west_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -976,
+        206,
+        -5263.81
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_bastion_watch_e",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_004",
+      "posM": [
+        -924,
+        206,
+        -5260
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_it_outer_east_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -924,
+        206,
+        -5263.81
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_bastion_stockade_w",
+      "assetId": "c9_blp_deepwell_outpost_stockade",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_005",
+      "posM": [
+        -1006,
+        207,
+        -5266
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.1875,
+        11.25,
+        11.0625
+      ],
+      "streetFrontageEdge": "road_it_outer_west_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1006,
+        207,
+        -5271.77
+      ],
+      "facadeBindingLayer": 2,
+      "role": "rampart_gatehouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_bastion_granary_e",
+      "assetId": "c7_town_granary_t3",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_006",
+      "posM": [
+        -894,
+        207,
+        -5266
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.8125,
+        7.8125,
+        12
+      ],
+      "streetFrontageEdge": "road_it_outer_east_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -894,
+        207,
+        -5270.06
+      ],
+      "facadeBindingLayer": 2,
+      "role": "civic_landmark",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_bastion_cabin_w",
+      "assetId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_007",
+      "posM": [
+        -1036,
+        208,
+        -5266
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.5,
+        10.5,
+        9.625
+      ],
+      "streetFrontageEdge": "road_it_outer_west_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1036,
+        208,
+        -5271.4
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_bastion_waystation_e",
+      "assetId": "c6_guild_stabled_waystation_inn",
+      "district": "frostgate_south_pass_bastion",
+      "lotId": "lot_it_008",
+      "posM": [
+        -864,
+        208,
+        -5266
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        14.625,
+        9.1875,
+        9.5625
+      ],
+      "streetFrontageEdge": "road_it_outer_east_patrol",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -864,
+        208,
+        -5270.74
+      ],
+      "facadeBindingLayer": 8,
+      "role": "tavern_inn",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_wn_01",
+      "assetId": "c9_cap_fg_thickwall_supply_armory",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_009",
+      "posM": [
+        -1043.84,
+        208,
+        -5391.22
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.3125,
+        9.4375,
+        11.75
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1043.84,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "IT03"
+    },
+    {
+      "id": "bld_it_sup_wn_02",
+      "assetId": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_010",
+      "posM": [
+        -1030.47,
+        208,
+        -5391.19
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.4375,
+        9.375,
+        10.5625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1030.47,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 8,
+      "role": "commercial_shophouse",
+      "stories": 3,
+      "landmarkId": "IT04"
+    },
+    {
+      "id": "bld_it_sup_wn_03",
+      "assetId": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_011",
+      "posM": [
+        -1017.66,
+        208,
+        -5390.66
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.1875,
+        8.3125,
+        10.25
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1017.66,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 8,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_wn_04",
+      "assetId": "c8_shop_heavy_armor_fitting_hall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_012",
+      "posM": [
+        -1005.91,
+        208,
+        -5390.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.3125,
+        8.1875,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1005.91,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_wn_05",
+      "assetId": "c6_homeland_orc_pelt_bazaar_stall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_013",
+      "posM": [
+        -994.75,
+        208,
+        -5390.37
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10,
+        7.75,
+        8
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -994.75,
+        208,
+        -5386.34
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_wn_06",
+      "assetId": "c9_blp_huntgear_tannery_branch",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_014",
+      "posM": [
+        -982.94,
+        208,
+        -5390.97
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.625,
+        8.9375,
+        9.5
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -982.94,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 8,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_wn_07",
+      "assetId": "c7_town_tavern_t1",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_015",
+      "posM": [
+        -970.75,
+        208,
+        -5391.47
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.75,
+        9.9375,
+        10.875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -970.75,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 2,
+      "role": "tavern_inn",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_ws_01",
+      "assetId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_016",
+      "posM": [
+        -1043.75,
+        208,
+        -5364.25
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.5,
+        10.5,
+        9.625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1043.75,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_ws_02",
+      "assetId": "c6_guild_tannery_drying_shed",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_017",
+      "posM": [
+        -1031.22,
+        208,
+        -5365.44
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.5625,
+        8.125,
+        11.1875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1031.22,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_ws_03",
+      "assetId": "c8_shop_hunter_taxidermy_lodge",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_018",
+      "posM": [
+        -1019.94,
+        208,
+        -5365.09
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10,
+        8.8125,
+        11.5625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1019.94,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_ws_04",
+      "assetId": "c6_homeland_orc_rib_butcher_shed",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_019",
+      "posM": [
+        -1008.87,
+        208,
+        -5365.06
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.125,
+        8.875,
+        8.625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1008.87,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "commercial_shophouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_ws_05",
+      "assetId": "c7_town_granary_t2",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_020",
+      "posM": [
+        -996.59,
+        208,
+        -5364.84
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.4375,
+        9.3125,
+        11.375
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -996.59,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_ws_06",
+      "assetId": "c9_blp_highland_hearth_manor",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_021",
+      "posM": [
+        -983.5,
+        208,
+        -5364.72
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.75,
+        9.5625,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -983.5,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_ws_07",
+      "assetId": "c3_it_bld_crenellated_signal_watchhouse",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_022",
+      "posM": [
+        -971.34,
+        208,
+        -5365.22
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.5625,
+        8.5625,
+        12.625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -971.34,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_sup_en_01",
+      "assetId": "c3_it_bld_crenellated_signal_watchhouse",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_023",
+      "posM": [
+        -929.72,
+        208,
+        -5390.78
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.5625,
+        8.5625,
+        12.625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -929.72,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_sup_en_02",
+      "assetId": "c9_fpt_expedition_supply_vault",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_024",
+      "posM": [
+        -918.97,
+        208,
+        -5391.12
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.9375,
+        9.25,
+        10.5625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -918.97,
+        208,
+        -5386.34
+      ],
+      "facadeBindingLayer": 11,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_en_03",
+      "assetId": "c6_guild_hotspring_bathhouse_inn",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_025",
+      "posM": [
+        -906.87,
+        208,
+        -5392.28
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.25,
+        11.5625,
+        9.875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -906.87,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 8,
+      "role": "tavern_inn",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_en_04",
+      "assetId": "c8_shop_heavy_armor_fitting_hall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_026",
+      "posM": [
+        -894.09,
+        208,
+        -5390.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.3125,
+        8.1875,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -894.09,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_en_05",
+      "assetId": "c6_homeland_orc_pelt_bazaar_stall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_027",
+      "posM": [
+        -882.94,
+        208,
+        -5390.37
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10,
+        7.75,
+        8
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -882.94,
+        208,
+        -5386.34
+      ],
+      "facadeBindingLayer": 2,
+      "role": "market_arcade",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_en_06",
+      "assetId": "c9_blp_reopened_hearth_smithy",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_028",
+      "posM": [
+        -871.06,
+        208,
+        -5391.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.75,
+        10,
+        9.125
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -871.06,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 3,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_en_07",
+      "assetId": "c7_town_granary_t3",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_029",
+      "posM": [
+        -858.28,
+        208,
+        -5390.41
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.8125,
+        7.8125,
+        12
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -858.28,
+        208,
+        -5386.35
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_sup_es_01",
+      "assetId": "c6_guild_mercenary_drill_hall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_030",
+      "posM": [
+        -930.59,
+        208,
+        -5365.28
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        8.8125,
+        8.4375,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -930.59,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_es_02",
+      "assetId": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_031",
+      "posM": [
+        -918.97,
+        208,
+        -5364.81
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13.4375,
+        9.375,
+        10.5625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -918.97,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_es_03",
+      "assetId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_032",
+      "posM": [
+        -905.5,
+        208,
+        -5364.25
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.5,
+        10.5,
+        9.625
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -905.5,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_es_04",
+      "assetId": "c6_guild_tannery_drying_shed",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_033",
+      "posM": [
+        -892.97,
+        208,
+        -5365.44
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.5625,
+        8.125,
+        11.1875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -892.97,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 2,
+      "role": "artisan_workshop",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_es_05",
+      "assetId": "c7_town_tavern_t2",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_034",
+      "posM": [
+        -881,
+        208,
+        -5365.19
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        11.375,
+        8.625,
+        11.3125
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -881,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "tavern_inn",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_sup_es_06",
+      "assetId": "c9_blp_highland_hearth_manor",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_035",
+      "posM": [
+        -868.44,
+        208,
+        -5364.72
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.75,
+        9.5625,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -868.44,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_sup_es_07",
+      "assetId": "c9_cap_fg_thickwall_supply_armory",
+      "district": "frostgate_supply_street",
+      "lotId": "lot_it_036",
+      "posM": [
+        -855.41,
+        208,
+        -5364.78
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.3125,
+        9.4375,
+        11.75
+      ],
+      "streetFrontageEdge": "road_it_supply_street",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -855.41,
+        208,
+        -5369.65
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_muster_w_01",
+      "assetId": "c9_cap_fg_basalt_muster_platform",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_037",
+      "posM": [
+        -975.41,
+        208,
+        -5453.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.8125,
+        9.8125,
+        11
+      ],
+      "streetFrontageEdge": "it_muster_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -970.35,
+        208,
+        -5453.59
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "IT05"
+    },
+    {
+      "id": "bld_it_muster_w_02",
+      "assetId": "c9_cap_fg_thickwall_supply_armory",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_038",
+      "posM": [
+        -975.22,
+        208,
+        -5441.53
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        12.3125,
+        9.4375,
+        11.75
+      ],
+      "streetFrontageEdge": "it_muster_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -970.35,
+        208,
+        -5441.53
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_muster_w_03",
+      "assetId": "c3_it_bld_crenellated_signal_watchhouse",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_039",
+      "posM": [
+        -974.78,
+        208,
+        -5429.59
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10.5625,
+        8.5625,
+        12.625
+      ],
+      "streetFrontageEdge": "it_muster_west_edge",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -970.35,
+        208,
+        -5429.59
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_muster_e_01",
+      "assetId": "c9_cap_fg_beast_hunt_monument",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_040",
+      "posM": [
+        -924.97,
+        208,
+        -5454.47
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        9.0625,
+        9.0625,
+        10.875
+      ],
+      "streetFrontageEdge": "it_muster_east_edge",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        -929.65,
+        208,
+        -5454.47
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "IT06"
+    },
+    {
+      "id": "bld_it_muster_e_02",
+      "assetId": "c6_guild_mercenary_drill_hall",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_041",
+      "posM": [
+        -925.28,
+        208,
+        -5445.03
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        8.8125,
+        8.4375,
+        10.6875
+      ],
+      "streetFrontageEdge": "it_muster_east_edge",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        -929.65,
+        208,
+        -5445.03
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_muster_e_03",
+      "assetId": "c9_fpt_bounty_recruit_atrium",
+      "district": "frostgate_muster_plaza",
+      "lotId": "lot_it_042",
+      "posM": [
+        -924.03,
+        208,
+        -5434.09
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        12.0625,
+        10.9375,
+        10.75
+      ],
+      "streetFrontageEdge": "it_muster_east_edge",
+      "frontageSide": "west",
+      "entranceWorldPos": [
+        -929.65,
+        208,
+        -5434.09
+      ],
+      "facadeBindingLayer": 8,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_heavy_timber_hunters_hall",
+      "assetId": "c9_cap_fg_heavy_timber_hunters_hall",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_043",
+      "posM": [
+        -1070,
+        216,
+        -5558
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.5,
+        9.1875,
+        11.3125
+      ],
+      "streetFrontageEdge": "it_hunters_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1070,
+        216,
+        -5553.26
+      ],
+      "facadeBindingLayer": 8,
+      "role": "guild_hall",
+      "stories": 3,
+      "landmarkId": "IT07"
+    },
+    {
+      "id": "bld_it_heated_stone_stables",
+      "assetId": "c9_cap_fg_heated_stone_stables",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_044",
+      "posM": [
+        -1096,
+        216,
+        -5556
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.4375,
+        7.8125,
+        9.9375
+      ],
+      "streetFrontageEdge": "it_hunters_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1096,
+        216,
+        -5551.94
+      ],
+      "facadeBindingLayer": 2,
+      "role": "civic_landmark",
+      "stories": 2,
+      "landmarkId": "IT08"
+    },
+    {
+      "id": "bld_it_smoked_larch_storehouse",
+      "assetId": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_045",
+      "posM": [
+        -1120,
+        216,
+        -5530
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.1875,
+        8.3125,
+        10.25
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1120,
+        216,
+        -5525.69
+      ],
+      "facadeBindingLayer": 8,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_hunters_taxidermy",
+      "assetId": "c8_shop_hunter_taxidermy_lodge",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_046",
+      "posM": [
+        -1144,
+        216,
+        -5530
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10,
+        8.8125,
+        11.5625
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1144,
+        216,
+        -5525.44
+      ],
+      "facadeBindingLayer": 8,
+      "role": "commercial_shophouse",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_hunters_hearth_s1",
+      "assetId": "c9_blp_highland_hearth_manor",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_047",
+      "posM": [
+        -1094,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.75,
+        9.5625,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1094,
+        216,
+        -5498.93
+      ],
+      "facadeBindingLayer": 8,
+      "role": "noble_manor",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_hunters_cabin_s2",
+      "assetId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_048",
+      "posM": [
+        -1120,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.5,
+        10.5,
+        9.625
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1120,
+        216,
+        -5499.4
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_hunters_tannery_s3",
+      "assetId": "c9_blp_huntgear_tannery_branch",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_049",
+      "posM": [
+        -1144,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.625,
+        8.9375,
+        9.5
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -1144,
+        216,
+        -5498.62
+      ],
+      "facadeBindingLayer": 2,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_hunters_watch_e",
+      "assetId": "c7_town_defense_watchtower_t1",
+      "district": "frostgate_hunters_ward",
+      "lotId": "lot_it_050",
+      "posM": [
+        -1026,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        7.0625,
+        7.0625,
+        9.9375
+      ],
+      "streetFrontageEdge": "road_it_hunters_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1026,
+        216,
+        -5528.32
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_hotspring_bath_barracks",
+      "assetId": "c4_it_bld_timber_hotspring_bath_barracks",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_051",
+      "posM": [
+        -828,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.25,
+        7.625,
+        10.75
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -828,
+        216,
+        -5528.04
+      ],
+      "facadeBindingLayer": 8,
+      "role": "civic_landmark",
+      "stories": 3,
+      "landmarkId": "IT09"
+    },
+    {
+      "id": "bld_it_barracks_signal_watch",
+      "assetId": "c3_it_bld_crenellated_signal_watchhouse",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_052",
+      "posM": [
+        -802,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.5625,
+        8.5625,
+        12.625
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -802,
+        216,
+        -5527.57
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_barracks_drill_hall",
+      "assetId": "c6_guild_mercenary_drill_hall",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_053",
+      "posM": [
+        -778,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.8125,
+        8.4375,
+        10.6875
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -778,
+        216,
+        -5527.63
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_barracks_bath_inn",
+      "assetId": "c6_guild_hotspring_bathhouse_inn",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_054",
+      "posM": [
+        -754,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.25,
+        11.5625,
+        9.875
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -754,
+        216,
+        -5526.07
+      ],
+      "facadeBindingLayer": 8,
+      "role": "tavern_inn",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_barracks_stables_s1",
+      "assetId": "c9_cap_fg_heated_stone_stables",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_055",
+      "posM": [
+        -804,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.4375,
+        7.8125,
+        9.9375
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -804,
+        216,
+        -5498.06
+      ],
+      "facadeBindingLayer": 2,
+      "role": "civic_landmark",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_barracks_armory_s2",
+      "assetId": "c9_cap_fg_thickwall_supply_armory",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_056",
+      "posM": [
+        -778,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.3125,
+        9.4375,
+        11.75
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -778,
+        216,
+        -5498.87
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_barracks_cabin_s3",
+      "assetId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_057",
+      "posM": [
+        -752,
+        216,
+        -5494
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        12.5,
+        10.5,
+        9.625
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "north",
+      "entranceWorldPos": [
+        -752,
+        216,
+        -5499.4
+      ],
+      "facadeBindingLayer": 8,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "bld_it_barracks_watch_w",
+      "assetId": "c9_blp_renewed_stone_watchtower",
+      "district": "frostgate_garrison_barracks",
+      "lotId": "lot_it_058",
+      "posM": [
+        -876,
+        216,
+        -5532
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.875,
+        8.5,
+        14.25
+      ],
+      "streetFrontageEdge": "road_it_barracks_terrace_ave",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -876,
+        216,
+        -5527.6
+      ],
+      "facadeBindingLayer": 11,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_three_tier_beacon_keep",
+      "assetId": "c9_cap_fg_three_tier_beacon_keep",
+      "district": "frostgate_beacon_ridge",
+      "lotId": "lot_it_059",
+      "posM": [
+        -1045,
+        228,
+        -5636
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.6875,
+        10.25,
+        14.5
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1045,
+        228,
+        -5630.72
+      ],
+      "facadeBindingLayer": 15,
+      "role": "citadel_keep",
+      "stories": 5,
+      "landmarkId": "IT10"
+    },
+    {
+      "id": "bld_it_beacon_barbican_w",
+      "assetId": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "district": "frostgate_beacon_ridge",
+      "lotId": "lot_it_060",
+      "posM": [
+        -1076,
+        228,
+        -5634
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        14.6875,
+        6.5625,
+        14.0625
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1076,
+        228,
+        -5630.57
+      ],
+      "facadeBindingLayer": 11,
+      "role": "rampart_gatehouse",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_beacon_watch_nw",
+      "assetId": "c7_town_defense_beacontower_t2",
+      "district": "frostgate_beacon_ridge",
+      "lotId": "lot_it_061",
+      "posM": [
+        -1016,
+        228,
+        -5632
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        6.5625,
+        7.3125,
+        14.1875
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_west",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -1016,
+        228,
+        -5628.19
+      ],
+      "facadeBindingLayer": 15,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_beacon_skybridge",
+      "assetId": "mc_skybridge_bastion_pair",
+      "district": "frostgate_beacon_ridge",
+      "lotId": "lot_it_062",
+      "posM": [
+        -1002,
+        228,
+        -5608
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        13.9376,
+        4.9376,
+        11.5
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_west",
+      "frontageSide": "east",
+      "entranceWorldPos": [
+        -999.38,
+        228,
+        -5608
+      ],
+      "facadeBindingLayer": 11,
+      "role": "bridge_span",
+      "stories": 3,
+      "allowRoadSpan": true
+    },
+    {
+      "id": "bld_it_bastion_magistrate_ward",
+      "assetId": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_063",
+      "posM": [
+        -950,
+        228,
+        -5636
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.4375,
+        10.25,
+        11.75
+      ],
+      "streetFrontageEdge": "it_citadel_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -950,
+        228,
+        -5630.72
+      ],
+      "facadeBindingLayer": 15,
+      "role": "citadel_keep",
+      "stories": 4,
+      "landmarkId": "IT11"
+    },
+    {
+      "id": "bld_it_citadel_keep_crown",
+      "assetId": "mc_grand_tiered_citadel_keep",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_064",
+      "posM": [
+        -950,
+        228,
+        -5662
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        11.1876,
+        11.5626,
+        14.625
+      ],
+      "streetFrontageEdge": "it_citadel_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -950,
+        228,
+        -5656.07
+      ],
+      "facadeBindingLayer": 15,
+      "role": "citadel_keep",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_citadel_council_w",
+      "assetId": "c6_guild_lord_council_chamber",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_065",
+      "posM": [
+        -978,
+        228,
+        -5634
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.3125,
+        11.1875,
+        11.0625
+      ],
+      "streetFrontageEdge": "it_citadel_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -978,
+        228,
+        -5628.26
+      ],
+      "facadeBindingLayer": 11,
+      "role": "guild_hall",
+      "stories": 3
+    },
+    {
+      "id": "bld_it_citadel_armory_e",
+      "assetId": "c9_cap_fg_thickwall_supply_armory",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_066",
+      "posM": [
+        -922,
+        228,
+        -5634
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.3125,
+        9.4375,
+        11.75
+      ],
+      "streetFrontageEdge": "it_citadel_north_edge",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -922,
+        228,
+        -5629.13
+      ],
+      "facadeBindingLayer": 11,
+      "role": "civic_landmark",
+      "stories": 4
+    },
+    {
+      "id": "bld_it_citadel_watch_e1",
+      "assetId": "c9_blp_renewed_stone_watchtower",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_067",
+      "posM": [
+        -892,
+        228,
+        -5632
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        8.875,
+        8.5,
+        14.25
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -892,
+        228,
+        -5627.6
+      ],
+      "facadeBindingLayer": 15,
+      "role": "watchtower",
+      "stories": 5
+    },
+    {
+      "id": "bld_it_citadel_barbican_e2",
+      "assetId": "c7_town_defense_barbican_t2",
+      "district": "frostgate_magistrate_citadel",
+      "lotId": "lot_it_068",
+      "posM": [
+        -864,
+        228,
+        -5632
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        10.3125,
+        7.0625,
+        12.1875
+      ],
+      "streetFrontageEdge": "road_it_citadel_parade_east",
+      "frontageSide": "south",
+      "entranceWorldPos": [
+        -864,
+        228,
+        -5628.32
+      ],
+      "facadeBindingLayer": 11,
+      "role": "rampart_gatehouse",
+      "stories": 4
+    }
+  ],
+  "props": [
+    {
+      "id": "prop_it_muster_focal_lamp_clock",
+      "assetId": "mc_lit_town_square_fourway_lamp_clock",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "streetlamp",
+      "posM": [
+        -950,
+        208,
+        -5444
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.475,
+        1.475,
+        4.525
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "bench",
+      "posM": [
+        -945.9,
+        208,
+        -5439.9
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5444
+      ]
+    },
+    {
+      "id": "prop_it_muster_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "bench",
+      "posM": [
+        -954.1,
+        208,
+        -5439.9
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5444
+      ]
+    },
+    {
+      "id": "prop_it_muster_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "bench",
+      "posM": [
+        -954.1,
+        208,
+        -5448.1
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5444
+      ]
+    },
+    {
+      "id": "prop_it_muster_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "bench",
+      "posM": [
+        -945.9,
+        208,
+        -5448.1
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5444
+      ]
+    },
+    {
+      "id": "prop_it_muster_brazier_01",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "gate_brazier",
+      "posM": [
+        -941.32,
+        208,
+        -5437.92
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_brazier_02",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "gate_brazier",
+      "posM": [
+        -958.68,
+        208,
+        -5437.92
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_brazier_03",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "gate_brazier",
+      "posM": [
+        -958.68,
+        208,
+        -5450.08
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_brazier_04",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "gate_brazier",
+      "posM": [
+        -941.32,
+        208,
+        -5450.08
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_bounty_05",
+      "assetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "signpost",
+      "posM": [
+        -961.2,
+        208,
+        -5444
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.266,
+        0.968,
+        2.706
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_muster_notice_06",
+      "assetId": "u_sec_street_notice_plinth_stone",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_plaza",
+      "propRole": "signpost",
+      "posM": [
+        -938.8,
+        208,
+        -5444
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.4,
+        0.7,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_hunters_focal_well",
+      "assetId": "c8_str_stepped_stone_well",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "dry_fountain",
+      "posM": [
+        -1070,
+        216,
+        -5536
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.92,
+        0.92,
+        0.864
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_hunters_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "bench",
+      "posM": [
+        -1065.9,
+        216,
+        -5531.9
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "prop_it_hunters_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "bench",
+      "posM": [
+        -1074.1,
+        216,
+        -5531.9
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "prop_it_hunters_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "bench",
+      "posM": [
+        -1074.1,
+        216,
+        -5540.1
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "prop_it_hunters_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "bench",
+      "posM": [
+        -1065.9,
+        216,
+        -5540.1
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -1070,
+        -5536
+      ]
+    },
+    {
+      "id": "prop_it_hunters_brazier_01",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1062.03,
+        216,
+        -5529.32
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_hunters_brazier_02",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1077.97,
+        216,
+        -5529.32
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_hunters_brazier_03",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1077.97,
+        216,
+        -5542.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_hunters_brazier_04",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunters_court",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1062.03,
+        216,
+        -5542.68
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_focal_equestrian",
+      "assetId": "mc_civ_statue_founder_equestrian",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "civic_statue",
+      "posM": [
+        -950,
+        228,
+        -5608
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.46,
+        2.34,
+        4.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "bench",
+      "posM": [
+        -945.76,
+        228,
+        -5603.76
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "prop_it_citadel_bench_02",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "bench",
+      "posM": [
+        -954.24,
+        228,
+        -5603.76
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "prop_it_citadel_bench_03",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "bench",
+      "posM": [
+        -954.24,
+        228,
+        -5612.24
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "prop_it_citadel_bench_04",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "bench",
+      "posM": [
+        -945.76,
+        228,
+        -5612.24
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -950,
+        -5608
+      ]
+    },
+    {
+      "id": "prop_it_citadel_beacon_01",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -941.42,
+        228,
+        -5600.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_beacon_02",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -958.58,
+        228,
+        -5600.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_beacon_03",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -958.58,
+        228,
+        -5615.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_beacon_04",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -941.42,
+        228,
+        -5615.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1044,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1032,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1020,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1008,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -996,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -984,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_wn_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -972,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_wn"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1044,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1032,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1020,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1008,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -996,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -984,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_ws_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -972,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_ws"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -930,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -918,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -906,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -894,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -882,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -870,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_en_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -858,
+        208,
+        -5383.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_en"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_01",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -930,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_02",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -918,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_03",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -906,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_04",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -894,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_05",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -882,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_06",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -870,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_sup_es_07",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -858,
+        208,
+        -5372.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_sup_es"
+    },
+    {
+      "id": "prop_it_lamp_hunt_s_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1086,
+        216,
+        -5506.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_hunt_south"
+    },
+    {
+      "id": "prop_it_lamp_hunt_s_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1098,
+        216,
+        -5506.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_hunt_south"
+    },
+    {
+      "id": "prop_it_lamp_hunt_s_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1110,
+        216,
+        -5506.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_hunt_south"
+    },
+    {
+      "id": "prop_it_lamp_hunt_s_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1122,
+        216,
+        -5506.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_hunt_south"
+    },
+    {
+      "id": "prop_it_lamp_hunt_s_05",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1134,
+        216,
+        -5506.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_hunt_south"
+    },
+    {
+      "id": "prop_it_lamp_barr_n_01",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -816,
+        216,
+        -5517.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_barr_north"
+    },
+    {
+      "id": "prop_it_lamp_barr_n_02",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -804,
+        216,
+        -5517.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_barr_north"
+    },
+    {
+      "id": "prop_it_lamp_barr_n_03",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -792,
+        216,
+        -5517.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_barr_north"
+    },
+    {
+      "id": "prop_it_lamp_barr_n_04",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -780,
+        216,
+        -5517.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_barr_north"
+    },
+    {
+      "id": "prop_it_lamp_barr_n_05",
+      "assetId": "mc_lit_single_arm_iron_streetlamp",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -768,
+        216,
+        -5517.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.875,
+        0.375,
+        3.3
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_barr_north"
+    },
+    {
+      "id": "prop_it_lamp_cit_w_01",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1016,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_west"
+    },
+    {
+      "id": "prop_it_lamp_cit_w_02",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1028,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_west"
+    },
+    {
+      "id": "prop_it_lamp_cit_w_03",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1040,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_west"
+    },
+    {
+      "id": "prop_it_lamp_cit_w_04",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -1052,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_west"
+    },
+    {
+      "id": "prop_it_lamp_cit_e_01",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -926,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_east"
+    },
+    {
+      "id": "prop_it_lamp_cit_e_02",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -914,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_east"
+    },
+    {
+      "id": "prop_it_lamp_cit_e_03",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -902,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_east"
+    },
+    {
+      "id": "prop_it_lamp_cit_e_04",
+      "assetId": "mc_lit_arched_boulevard_streetlamp",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_cit_lighting",
+      "propRole": "streetlamp",
+      "posM": [
+        -890,
+        228,
+        -5613.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.525,
+        0.525,
+        4.2
+      ],
+      "surfaceZone": "sidewalk",
+      "lampLineId": "line_it_cit_east"
+    },
+    {
+      "id": "prop_it_tree_01_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -966,
+        206,
+        -5242
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_01_tree"
+    },
+    {
+      "id": "prop_it_tree_01_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -966,
+        206,
+        -5242
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_01_collar"
+    },
+    {
+      "id": "prop_it_tree_02_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -934,
+        206,
+        -5242
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_02_tree"
+    },
+    {
+      "id": "prop_it_tree_02_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -934,
+        206,
+        -5242
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_02_collar"
+    },
+    {
+      "id": "prop_it_tree_03_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -966,
+        208,
+        -5332
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_03_tree"
+    },
+    {
+      "id": "prop_it_tree_03_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -966,
+        208,
+        -5332
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_03_collar"
+    },
+    {
+      "id": "prop_it_tree_04_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -934,
+        208,
+        -5332
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_04_tree"
+    },
+    {
+      "id": "prop_it_tree_04_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -934,
+        208,
+        -5332
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_04_collar"
+    },
+    {
+      "id": "prop_it_tree_05_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1036,
+        216,
+        -5502
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_05_tree"
+    },
+    {
+      "id": "prop_it_tree_05_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1036,
+        216,
+        -5502
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_05_collar"
+    },
+    {
+      "id": "prop_it_tree_06_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1110,
+        216,
+        -5503
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_06_tree"
+    },
+    {
+      "id": "prop_it_tree_06_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1110,
+        216,
+        -5503
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_06_collar"
+    },
+    {
+      "id": "prop_it_tree_07_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -864,
+        216,
+        -5502
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_07_tree"
+    },
+    {
+      "id": "prop_it_tree_07_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -864,
+        216,
+        -5502
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_07_collar"
+    },
+    {
+      "id": "prop_it_tree_08_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -790,
+        216,
+        -5503
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_08_tree"
+    },
+    {
+      "id": "prop_it_tree_08_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -790,
+        216,
+        -5503
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_08_collar"
+    },
+    {
+      "id": "prop_it_tree_09_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1062,
+        228,
+        -5598
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_09_tree"
+    },
+    {
+      "id": "prop_it_tree_09_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1062,
+        228,
+        -5598
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_09_collar"
+    },
+    {
+      "id": "prop_it_tree_10_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -882,
+        228,
+        -5598
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_10_tree"
+    },
+    {
+      "id": "prop_it_tree_10_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_alpine_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -882,
+        228,
+        -5598
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_tree_10_collar"
+    },
+    {
+      "id": "prop_it_gate_brazier_w",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -959.5,
+        206,
+        -5248
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_gate_brazier_e",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -940.5,
+        206,
+        -5248
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_gate_beacon_w",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -962,
+        205,
+        -5228
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_gate_beacon_e",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -938,
+        205,
+        -5228
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_toll_brazier_w",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -958.5,
+        208,
+        -5304
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_toll_brazier_e",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "gate_brazier",
+      "posM": [
+        -941.5,
+        208,
+        -5304
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_gate_sign",
+      "assetId": "c10_rdw_fourway_wood_signpost",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "signpost",
+      "posM": [
+        -943.2,
+        208,
+        -5338
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.2,
+        1.175,
+        2.6
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_gate_bollard_w",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "bollard",
+      "posM": [
+        -955.8,
+        207,
+        -5294
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_it_gate_bollard_e",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "bollard",
+      "posM": [
+        -944.2,
+        207,
+        -5294
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_it_gate_crate_w",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "cargo_crate",
+      "posM": [
+        -990,
+        207,
+        -5276
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_gate_crate_e",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "clu_it_gate",
+      "propRole": "cargo_crate",
+      "posM": [
+        -910,
+        207,
+        -5276
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_brazier_w1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1038,
+        208,
+        -5383.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_brazier_w2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -990,
+        208,
+        -5372.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_brazier_e1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -912,
+        208,
+        -5383.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_brazier_e2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "gate_brazier",
+      "posM": [
+        -876,
+        208,
+        -5372.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_smithy_sign",
+      "assetId": "mc_lit_glowing_smithy_sign_post",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -1002,
+        208,
+        -5383.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.35,
+        0.525,
+        2.875
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_tavern_sign",
+      "assetId": "mc_lit_glowing_tavern_sign_post",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "signpost",
+      "posM": [
+        -900,
+        208,
+        -5372.6
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.4,
+        0.475,
+        3
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_sup_crate_w1",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1026,
+        208,
+        -5372.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_crate_e1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "cargo_crate",
+      "posM": [
+        -924,
+        208,
+        -5372.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_cask_w1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -978,
+        208,
+        -5383.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_cask_e1",
+      "assetId": "fnd_edge_empty_casks_chock_rack",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "barrel_cask",
+      "posM": [
+        -888,
+        208,
+        -5383.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.5,
+        0.95,
+        1.05
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_chest_w1",
+      "assetId": "mc_loot_bandit_ironbound_chest",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1014,
+        208,
+        -5383.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.97,
+        0.55,
+        0.6
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_sup_feast_e1",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "frostgate_supply_street",
+      "clusterId": "clu_it_sup_frontage",
+      "propRole": "seating_table",
+      "posM": [
+        -864,
+        208,
+        -5383.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_hunt_feast_01",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_decor",
+      "propRole": "seating_table",
+      "posM": [
+        -1104,
+        216,
+        -5518.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_hunt_crate_01",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_decor",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1132,
+        216,
+        -5518.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_hunt_sign",
+      "assetId": "c10_rdw_fourway_wood_signpost",
+      "district": "frostgate_hunters_ward",
+      "clusterId": "clu_it_hunt_decor",
+      "propRole": "signpost",
+      "posM": [
+        -1056,
+        216,
+        -5517.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.2,
+        1.175,
+        2.6
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_barr_brazier_01",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_decor",
+      "propRole": "gate_brazier",
+      "posM": [
+        -836,
+        216,
+        -5518
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_barr_cask_01",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_decor",
+      "propRole": "barrel_cask",
+      "posM": [
+        -766,
+        216,
+        -5518.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_barr_bench_01",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "frostgate_garrison_barracks",
+      "clusterId": "clu_it_barr_decor",
+      "propRole": "bench",
+      "posM": [
+        -812,
+        216,
+        -5506.5
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_it_beacon_pillar_w",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -1054,
+        228,
+        -5620
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_beacon_pillar_e",
+      "assetId": "mc_lit_harbor_tall_beacon_pillar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge",
+      "propRole": "harbor_beacon",
+      "posM": [
+        -1036,
+        228,
+        -5620
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.0938,
+        1.0938,
+        4.8125
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_brazier_w",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "gate_brazier",
+      "posM": [
+        -966,
+        228,
+        -5622
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_brazier_e",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "gate_brazier",
+      "posM": [
+        -934,
+        228,
+        -5622
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_citadel_notice",
+      "assetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_citadel_parade",
+      "propRole": "signpost",
+      "posM": [
+        -906,
+        228,
+        -5600
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.266,
+        0.968,
+        2.706
+      ],
+      "surfaceZone": "plaza"
+    }
+  ],
+  "masterplan_cameras": [
+    {
+      "id": "cam_it_01_portcullis_bastion_gate",
+      "name": "Twin-Turret Portcullis South Pass Bastion",
+      "district": "frostgate_south_pass_bastion",
+      "cameraMode": "architectural_approach",
+      "eyeM": [
+        -950,
+        211.5,
+        -5216
+      ],
+      "targetM": [
+        -950,
+        215.5,
+        -5260
+      ],
+      "pavementYM": 204,
+      "fovDeg": 64,
+      "subject": "Twin-Turret Portcullis Gatehouse flanked by alpine beacon towers, stone fire bowls and snowcap cypress trees",
+      "verificationFocus": [
+        "portcullis_gatehouse_silhouette",
+        "bastion_curtain_walls",
+        "brazier_beacon_symmetry",
+        "alpine_grounding"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_it_twin_turret_portcullis_gatehouse",
+        "bld_it_bastion_watch_w",
+        "bld_it_bastion_watch_e"
+      ]
+    },
+    {
+      "id": "cam_it_02_supply_armory_street",
+      "name": "Heated Armory and Fur Trading Street Corridor",
+      "district": "frostgate_supply_street",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -1056,
+        209.65,
+        -5378
+      ],
+      "targetM": [
+        -968,
+        213.5,
+        -5378
+      ],
+      "pavementYM": 208,
+      "fovDeg": 65,
+      "subject": "Continuous double-sided frontier streetwall uniting Thickwall Supply Armory, Fur Trading Hall, braziers and 12m iron lamps",
+      "verificationFocus": [
+        "continuous_streetwall_85pct",
+        "rhythmic_12m_lamps",
+        "armory_trading_frontage",
+        "zero_doorway_block"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_it_sup_wn_01",
+        "bld_it_sup_wn_02",
+        "bld_it_sup_ws_01"
+      ]
+    },
+    {
+      "id": "cam_it_03_basalt_muster_plaza",
+      "name": "Basalt Muster Plaza and Beast-Hunt Monument",
+      "district": "frostgate_muster_plaza",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -950,
+        209.65,
+        -5420
+      ],
+      "targetM": [
+        -950,
+        213.5,
+        -5450
+      ],
+      "pavementYM": 208,
+      "fovDeg": 66,
+      "subject": "Basalt Muster Plaza four paving rings, four-way lamp clock, Basalt Muster Platform and Beast-Hunt Monument",
+      "verificationFocus": [
+        "four_concentric_paving_rings",
+        "event_ring_clear",
+        "muster_platform_framing",
+        "beast_hunt_monument"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "prop_it_muster_focal_lamp_clock",
+        "bld_it_muster_w_01",
+        "bld_it_muster_e_01"
+      ]
+    },
+    {
+      "id": "cam_it_04_hunters_hall_court",
+      "name": "Heavy Timber Hunters Hall and Heated Stables Court",
+      "district": "frostgate_hunters_ward",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -1070,
+        217.65,
+        -5518
+      ],
+      "targetM": [
+        -1076,
+        221.5,
+        -5558
+      ],
+      "pavementYM": 216,
+      "fovDeg": 66,
+      "subject": "Heavy Timber Hunters Hall and Heated Stone Stables overlooking the stone well court and tripod braziers",
+      "verificationFocus": [
+        "hunters_hall_timber_massing",
+        "heated_stables_frontage",
+        "court_event_ring_clear",
+        "player_eye_framing"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_it_heavy_timber_hunters_hall",
+        "bld_it_heated_stone_stables",
+        "prop_it_hunters_focal_well"
+      ]
+    },
+    {
+      "id": "cam_it_05_garrison_bath_barracks",
+      "name": "Garrison Hotspring Bath Barracks Terrace",
+      "district": "frostgate_garrison_barracks",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -854,
+        217.65,
+        -5512
+      ],
+      "targetM": [
+        -792,
+        221.5,
+        -5526
+      ],
+      "pavementYM": 216,
+      "fovDeg": 65,
+      "subject": "Timber Hotspring Bath Barracks, Crenellated Signal Watchhouse and Mercenary Drill Hall lining the eastern highland terrace",
+      "verificationFocus": [
+        "bath_barracks_architecture",
+        "signal_watchhouse_verticality",
+        "terrace_lamp_rhythm",
+        "clean_sightline"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_it_hotspring_bath_barracks",
+        "bld_it_barracks_signal_watch",
+        "bld_it_barracks_drill_hall"
+      ]
+    },
+    {
+      "id": "cam_it_06_three_tier_beacon_ridge",
+      "name": "Three-Tier Beacon Keep Highland Ridge",
+      "district": "frostgate_beacon_ridge",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -1045,
+        229.65,
+        -5602
+      ],
+      "targetM": [
+        -1045,
+        236.5,
+        -5636
+      ],
+      "pavementYM": 228,
+      "fovDeg": 65,
+      "subject": "Three-Tier Beacon Keep flanked by twin-tower barbican and tall highland beacon pillars along the alpine ridge",
+      "verificationFocus": [
+        "beacon_keep_three_tiers",
+        "beacon_sightline_corridor",
+        "alpine_granite_paving",
+        "unobstructed_vista"
+      ],
+      "minWallClearanceM": 2.5,
+      "expectedVisibleIds": [
+        "bld_it_three_tier_beacon_keep",
+        "bld_it_beacon_barbican_w"
+      ]
+    },
+    {
+      "id": "cam_it_07_magistrate_citadel_parade",
+      "name": "Bastion Magistrate Citadel High Parade",
+      "district": "frostgate_magistrate_citadel",
+      "cameraMode": "player_eye",
+      "eyeM": [
+        -950,
+        229.65,
+        -5590
+      ],
+      "targetM": [
+        -950,
+        236.5,
+        -5638
+      ],
+      "pavementYM": 228,
+      "fovDeg": 66,
+      "subject": "Bastion Magistrate Ward and Tiered Citadel Keep rising behind the founder statue, stone braziers and beacon pillars",
+      "verificationFocus": [
+        "magistrate_ward_symmetry",
+        "citadel_event_ring_clear",
+        "beacon_pillar_framing",
+        "fortress_skyline"
+      ],
+      "minWallClearanceM": 3,
+      "expectedVisibleIds": [
+        "bld_it_bastion_magistrate_ward",
+        "bld_it_citadel_keep_crown",
+        "prop_it_citadel_focal_equestrian"
+      ]
+    },
+    {
+      "id": "cam_it_08_frostgate_citadel_panorama",
+      "name": "Frostgate Alpine Fortress Skyline Panorama",
+      "district": "frostgate_magistrate_citadel",
+      "cameraMode": "panorama",
+      "eyeM": [
+        -795,
+        260,
+        -5295
+      ],
+      "targetM": [
+        -965,
+        226,
+        -5525
+      ],
+      "pavementYM": 208,
+      "fovDeg": 68,
+      "subject": "Elevated alpine bastion panorama spanning Portcullis Gatehouse, Supply Street, Muster Plaza, Beacon Keep and Magistrate Citadel",
+      "verificationFocus": [
+        "fortress_tier_hierarchy",
+        "bastion_curtain_continuity",
+        "beacon_ridge_prominence",
+        "zero_floating_massing"
+      ],
+      "minWallClearanceM": 4,
+      "expectedVisibleIds": [
+        "bld_it_bastion_magistrate_ward",
+        "bld_it_three_tier_beacon_keep",
+        "bld_it_twin_turret_portcullis_gatehouse"
+      ]
+    }
+  ]
+}

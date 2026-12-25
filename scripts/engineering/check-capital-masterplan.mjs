@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
- * Strict Capital Architectural Masterplan Validator.
+ * Strict Capital Architectural Masterplan Validator (All 5/5 Main Capitals).
  *
  * Audits:
  *   - data/worldgen/capitals/capital_masterplan.schema.json
  *   - data/worldgen/capitals/capitals_registry.v1.json
  *   - data/worldgen/capitals/greyharbor_masterplan.v1.json
+ *   - data/worldgen/capitals/morningstar_masterplan.v1.json
+ *   - data/worldgen/capitals/emeraldbough_masterplan.v1.json
+ *   - data/worldgen/capitals/copperanvil_masterplan.v1.json
+ *   - data/worldgen/capitals/ironthorn_masterplan.v1.json
  * against:
  *   - godot/data/full_catalog_registry.json (100% real world_glb assets + boundsM parity)
  *   - godot/data/world_atlas_v1.json (5-capital coordinate parity)
@@ -15,7 +19,7 @@
  * Enforces non-random authored placement, zero overlaps, zero road/doorway
  * obstructions, >=85% continuous commercial/plaza streetwall coverage (gap <= 5m),
  * unobstructed 2.0-4.4m plaza event rings, rhythmic 10-14m streetlamp spacing,
- * and 8 unobstructed architectural / player-eye cameras.
+ * and 8 unobstructed architectural / player-eye cameras per capital.
  */
 
 import fs from 'node:fs';
@@ -43,6 +47,32 @@ const REQUIRED_CAPITALS = [
   'capital_copperanvil_ironvein',
   'capital_ironthorn_frostgate',
 ];
+
+const CAPITAL_PLAZA_ENCLOSING_EDGES = {
+  pilot_port_hydro_megacity: [
+    { edge: 'mkt_north_arcade', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'mkt_west_colonnade', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'mkt_south_row', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+  ],
+  capital_morningstar_dawncrest: [
+    { edge: 'ms_mkt_north_arcade', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'ms_mkt_west_colonnade', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'ms_mkt_south_row', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+  ],
+  capital_emeraldbough_whitebirch: [
+    { edge: 'eb_mkt_west_row', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'eb_mkt_east_row', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+  ],
+  capital_copperanvil_ironvein: [
+    { edge: 'ca_assay_north_edge', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'ca_assay_west_edge', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'ca_assay_south_edge', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
+  ],
+  capital_ironthorn_frostgate: [
+    { edge: 'it_muster_west_edge', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+    { edge: 'it_muster_east_edge', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
+  ],
+};
 
 const REQUIRED_MC_PREFIXES = Array.from({ length: 20 }, (_, i) => `mc${String(i + 1).padStart(2, '0')}_`);
 
@@ -240,11 +270,11 @@ export function validateMasterplanData({
       if (cap.proceduralFallbackAllowed !== false || cap.randomScatterAllowed !== false) {
         fail('REGISTRY_NON_RANDOM_VIOLATION', `Capital ${cid} must forbid proceduralFallbackAllowed & randomScatterAllowed`);
       }
-      if (cid === 'pilot_port_hydro_megacity' && cap.status !== 'authored_full') {
-        fail('REGISTRY_GREYHARBOR_STATUS', `Greyharbor must have status authored_full, got ${cap.status}`);
+      if (cap.status !== 'authored_full') {
+        fail('REGISTRY_CAPITAL_STATUS', `Capital ${cid} must have status authored_full, got ${cap.status}`);
       }
-      if (cid !== 'pilot_port_hydro_megacity' && cap.status !== 'contract_locked_pending_authoring') {
-        fail('REGISTRY_CONTRACT_STATUS', `Capital ${cid} expected contract_locked_pending_authoring, got ${cap.status}`);
+      if (!cap.blueprintPath || !fs.existsSync(path.join(REPO_ROOT, cap.blueprintPath))) {
+        fail('REGISTRY_BLUEPRINT_MISSING', `Capital ${cid} blueprintPath missing on disk: ${cap.blueprintPath}`);
       }
       if (atlas) {
         const atlasSite = (atlas.sites || []).find((s) => s.id === cid);
@@ -300,6 +330,13 @@ export function validateMasterplanData({
       }
     }
   }
+  for (const r of masterplan.roads || []) {
+    for (const cid of r.connects || []) {
+      if (cid.startsWith('road_') && !roadById.has(cid)) {
+        fail('UNKNOWN_ROAD_CONNECT', `${r.id} connects to unknown road ${cid}`);
+      }
+    }
+  }
 
   const plazaEdgeIds = new Set();
   const plazaById = new Map();
@@ -327,16 +364,22 @@ export function validateMasterplanData({
     for (const eid of pl.enclosingFrontageEdges || []) plazaEdgeIds.add(eid);
   }
 
-  // Check Market Plaza 4 required rings & 2.0-4.4m event ring
+  // Check primary Market / Muster Plaza 4 required rings & 2.0-4.4m event ring
+  const primaryPlaza = (masterplan.plazas || [])[0];
+  if (primaryPlaza) {
+    if ((primaryPlaza.pavingRings || []).length < 4) {
+      fail('PRIMARY_PLAZA_FEW_RINGS', `${primaryPlaza.id} requires >= 4 concentric pavingRings`);
+    }
+    const ev = primaryPlaza.reservedEventRing || {};
+    if (Math.abs(ev.innerRadiusM - 2.0) > 1e-6 || Math.abs(ev.outerRadiusM - 4.4) > 1e-6) {
+      fail('MARKET_EVENT_RING_CONTRACT', `${primaryPlaza.id}: Expected 2.0-4.4m, got ${ev.innerRadiusM}-${ev.outerRadiusM}`);
+    }
+  }
   const marketPlaza = plazaById.get('plaza_greyharbor_market');
   if (marketPlaza) {
     const ringIds = new Set((marketPlaza.pavingRings || []).map((r) => r.id));
     for (const reqRing of ['focal_medallion', 'inner_promenade', 'seating_ring', 'market_apron']) {
       if (!ringIds.has(reqRing)) fail('MARKET_PLAZA_MISSING_RING', reqRing);
-    }
-    const ev = marketPlaza.reservedEventRing || {};
-    if (Math.abs(ev.innerRadiusM - 2.0) > 1e-6 || Math.abs(ev.outerRadiusM - 4.4) > 1e-6) {
-      fail('MARKET_EVENT_RING_CONTRACT', `Expected 2.0-4.4m, got ${ev.innerRadiusM}-${ev.outerRadiusM}`);
     }
   }
 
@@ -408,6 +451,27 @@ export function validateMasterplanData({
   const missingMc = REQUIRED_MC_PREFIXES.filter((p) => !mcPrefixesFound.has(p));
   if (missingMc.length > 0 && masterplan.cityId === 'pilot_port_hydro_megacity') {
     fail('MISSING_MC_MONUMENTS', `Missing mc01..mc20 prefixes: ${missingMc.join(', ')}`);
+  }
+
+  // Per-capital registry contract parity (bounds, required districts, required landmark assets)
+  if (registry) {
+    const capEntry = (registry.capitals || []).find((c) => c.cityId === masterplan.cityId);
+    if (capEntry) {
+      if (JSON.stringify(capEntry.masterplanBoundsXZ) !== JSON.stringify(masterplan.masterplanBoundsXZ)) {
+        fail('BOUNDS_REGISTRY_MISMATCH', `${masterplan.cityId} bounds mismatch capitals_registry.v1.json`);
+      }
+      for (const reqDist of capEntry.requiredDistrictIds || []) {
+        if (!districtIds.has(reqDist)) {
+          fail('MISSING_REQUIRED_DISTRICT', `${masterplan.cityId} missing required district ${reqDist}`);
+        }
+      }
+      const placedAssets = new Set(buildings.map((b) => b.assetId));
+      for (const reqLandmark of capEntry.contractDirectives?.requiredLandmarkAssets || []) {
+        if (!placedAssets.has(reqLandmark)) {
+          fail('MISSING_REQUIRED_LANDMARK', `${masterplan.cityId} missing required landmark ${reqLandmark}`);
+        }
+      }
+    }
   }
 
   // Building-Building collision & minimum clearance check
@@ -669,12 +733,8 @@ export function validateMasterplanData({
     }
   }
 
-  // Market Plaza enclosing streetwall audit (north, west, south edges)
-  const marketEdges = [
-    { edge: 'mkt_north_arcade', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
-    { edge: 'mkt_west_colonnade', axis: 'z', minCoverage: 0.85, maxGapM: 5.0 },
-    { edge: 'mkt_south_row', axis: 'x', minCoverage: 0.85, maxGapM: 5.0 },
-  ];
+  // Primary Plaza enclosing streetwall audit (per capital)
+  const marketEdges = CAPITAL_PLAZA_ENCLOSING_EDGES[masterplan.cityId] || [];
   for (const me of marketEdges) {
     const edgeBlds = buildingBoxes.filter(({ b }) => b.streetFrontageEdge === me.edge);
     if (edgeBlds.length === 0) {
@@ -817,20 +877,59 @@ export function validateMasterplanData({
 export function runDefaultAudit() {
   const schema = loadJson(DEFAULT_PATHS.schema);
   const registry = loadJson(DEFAULT_PATHS.registry);
-  const masterplan = loadJson(DEFAULT_PATHS.greyharbor);
   const catalog = loadJson(DEFAULT_PATHS.catalog);
   const atlas = loadJson(DEFAULT_PATHS.atlas);
   const surfaceBinding = loadJson(DEFAULT_PATHS.surfaceBinding);
   const facadeBinding = loadJson(DEFAULT_PATHS.facadeBinding);
-  return validateMasterplanData({
-    masterplan,
-    registry,
-    schema,
-    catalog,
-    atlas,
-    surfaceBinding,
-    facadeBinding,
-  });
+
+  const capitals = {};
+  const allErrors = [];
+  const allWarnings = [];
+  let passedCapitals = 0;
+
+  for (const cap of registry.capitals || []) {
+    const bpPath = path.join(REPO_ROOT, cap.blueprintPath);
+    if (!fs.existsSync(bpPath)) {
+      const err = { code: 'BLUEPRINT_FILE_MISSING', detail: `${cap.cityId}: ${cap.blueprintPath}` };
+      capitals[cap.cityId] = { ok: false, errors: [err], warnings: [], stats: {} };
+      allErrors.push({ cityId: cap.cityId, ...err });
+      continue;
+    }
+    const masterplan = loadJson(bpPath);
+    const res = validateMasterplanData({
+      masterplan,
+      registry,
+      schema,
+      catalog,
+      atlas,
+      surfaceBinding,
+      facadeBinding,
+    });
+    capitals[cap.cityId] = res;
+    if (res.ok) passedCapitals++;
+    for (const e of res.errors) allErrors.push({ cityId: cap.cityId, ...e });
+    for (const w of res.warnings) allWarnings.push({ cityId: cap.cityId, ...w });
+  }
+
+  const grey = capitals.pilot_port_hydro_megacity || { stats: {} };
+  return {
+    ok: allErrors.length === 0 && passedCapitals === REQUIRED_CAPITALS.length,
+    errors: allErrors,
+    warnings: allWarnings,
+    summary: {
+      totalCapitals: (registry.capitals || []).length,
+      passedCapitals,
+      authoredCapitals: (registry.capitals || []).filter((c) => c.status === 'authored_full').length,
+      totalDistricts: Object.values(capitals).reduce((a, r) => a + (r.stats?.districts || 0), 0),
+      totalRoads: Object.values(capitals).reduce((a, r) => a + (r.stats?.roads || 0), 0),
+      totalPlazas: Object.values(capitals).reduce((a, r) => a + (r.stats?.plazas || 0), 0),
+      totalBuildings: Object.values(capitals).reduce((a, r) => a + (r.stats?.buildings || 0), 0),
+      totalProps: Object.values(capitals).reduce((a, r) => a + (r.stats?.props || 0), 0),
+      totalCameras: Object.values(capitals).reduce((a, r) => a + (r.stats?.cameras || 0), 0),
+    },
+    stats: grey.stats,
+    capitals,
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
