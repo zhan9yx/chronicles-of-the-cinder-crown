@@ -243,6 +243,27 @@ test('visual_tour_delivery.json defines 12 frozen cameras x 6 conditions = 72 sh
     assert.ok(cam.far_m >= 1000, `${cam.id} far_m >= 1000`);
     assert.ok(Array.isArray(cam.target_landmarks) && cam.target_landmarks.length > 0, `${cam.id} declares target_landmarks`);
   }
+
+  // Verify specialty_cameras (7 landforms + 5 capitals + 4 specialty domains) & moving_camera_sequences
+  assert.ok(Array.isArray(cfg.specialty_cameras) && cfg.specialty_cameras.length === 16, 'delivery config defines 16 specialty_cameras');
+  const lfSeen = new Set();
+  const capSeen = new Set();
+  const domSeen = new Set();
+  for (const sc of cfg.specialty_cameras) {
+    assert.equal(sc.shot_kind, 'specialty', `${sc.id} must declare shot_kind=specialty`);
+    assert.ok(sc.pos[0] >= minX && sc.pos[0] <= maxX, `${sc.id} X in atlas bounds`);
+    assert.ok(sc.pos[2] >= minZ && sc.pos[2] <= maxZ, `${sc.id} Z in atlas bounds`);
+    if (sc.landform_family) lfSeen.add(sc.landform_family);
+    if (sc.capital_id) capSeen.add(sc.capital_id);
+    if (sc.specialty_domain) domSeen.add(sc.specialty_domain);
+  }
+  assert.equal(lfSeen.size, 7, 'specialty_cameras cover all 7 landform families');
+  assert.equal(capSeen.size, 5, 'specialty_cameras cover all 5 capitals');
+  assert.equal(domSeen.size, 4, 'specialty_cameras cover all 4 specialty domains');
+
+  assert.ok(Array.isArray(cfg.moving_camera_sequences) && cfg.moving_camera_sequences.length >= 1, 'delivery config defines moving_camera_sequences');
+  assert.ok(cfg.moving_camera_sequences[0].waypoints.length >= 4, 'moving camera sequence has >= 4 waypoints');
+  assert.ok(cfg.moving_camera_sequences[0].target_frames >= 30, 'moving camera sequence targets >= 30 frames');
 });
 
 test('check-delivery-visual-receipts accepts valid 72-shot native_1080p and dual-profile bundles', () => {
@@ -432,13 +453,21 @@ test('GDScript and PowerShell deliverables satisfy CLI, receipt schema, and hygi
   assert.ok(desktopGd.includes('default_player_scaling'));
   assert.ok(desktopGd.includes('native_1080p'));
 
-  // verify-desktop.ps1 supports separated native_1080p and default_player_scaling passes + validator
+  // verify-desktop.ps1 supports separated native_1080p and default_player_scaling passes + M1-01 & M4-03 strict validators
   assert.ok(verifyPs1.includes('--visual-tour=delivery'));
   assert.ok(verifyPs1.includes('native_1080p'));
   assert.ok(verifyPs1.includes('default_player_scaling'));
   assert.ok(verifyPs1.includes('check-delivery-visual-receipts.mjs'));
+  assert.ok(verifyPs1.includes('check-delivery-visuals.mjs'));
+  assert.ok(verifyPs1.includes('--native-receipts'));
+  assert.ok(verifyPs1.includes('--scaling-receipts'));
+  assert.ok(verifyPs1.includes('--strict'));
+  assert.ok(verifyPs1.includes('--verify-files'));
   assert.ok(verifyPs1.includes('--resolution'));
   assert.ok(verifyPs1.includes('1920x1080'));
+  assert.ok(captureGd.includes('"visual_metrics":'));
+  assert.ok(captureGd.includes('"specialty_shots":'));
+  assert.ok(captureGd.includes('"moving_camera_sequences":'));
 
   // Hygiene: zero spaced middots (' \u00b7 ') and zero Unicode emoji across all deliverables
   const emojiRe = /\p{Extended_Pictographic}/u;

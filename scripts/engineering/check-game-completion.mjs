@@ -803,11 +803,6 @@ export async function buildLiveInventory() {
       ...evidence(questGraph, 'rust/seed_core/tests/m3_quest_graph_full.rs'),
     },
     {
-      area: 'quest_prop_hydration',
-      detail: 'The Q1 integration test fails to clone c10_rdw_highway_relay_pavilion for cv_yak_signed_receipt.',
-      ...evidence(questDir + 'seed_caravan_routes_pack09.js', 'tests/seed-quest-packs-q1.test.js'),
-    },
-    {
       area: 'legacy_quest_offers',
       detail: 'Legacy NPC offers have dialogue and payout metadata. They lack an authoritative graph with verified terminal outcomes.',
       ...evidence('godot/scripts/seed_society_dialogue_director.gd', 'godot/tests/wp_society_dialogue_check.gd'),

@@ -585,6 +585,46 @@ func _test_full_72_shot_native_1080p_receipt_builder() -> void:
 	_check(all_non_gpu_tagged, "Every mock shot honestly tags is_native_gpu_verified=false & is_mock_test=true")
 	_check(all_native_mode, "Every Track A shot strictly pins scaling_mode=native_1080p")
 
+	# Verify M4-03 per-shot visual_metrics, specialty_shots (7 landforms + 5 capitals + 4 domains), & moving_camera_sequences
+	var all_vm_ok: bool = true
+	for shot_v: Variant in captures:
+		var sd: Dictionary = shot_v as Dictionary
+		var vm: Dictionary = sd.get("visual_metrics", {}) as Dictionary
+		var rl: Dictionary = sd.get("resolved_lighting", {}) as Dictionary
+		var sc: Dictionary = sd.get("scaling_details", {}) as Dictionary
+		if str(vm.get("source", "")) != "viewport_image_pixel_analysis" or not vm.has("brightness") or not vm.has("contrast") or not vm.has("contact_shadow_score") or not vm.has("readability_score") or not vm.has("completeness_score"):
+			all_vm_ok = false
+		if not rl.has("sun_elevation_deg") or bool(sc.get("bypass_hidpi_scaling", false)) != true:
+			all_vm_ok = false
+	_check(all_vm_ok, "Every base shot emits image-derived visual_metrics, sun_elevation_deg, and bypass_hidpi_scaling")
+
+	var spec_shots: Array = receipt.get("specialty_shots", []) as Array
+	_check(spec_shots.size() == 16, "Full delivery tour emits 16 specialty_shots (got %d)" % spec_shots.size())
+	var seen_lf: Dictionary = {}
+	var seen_cap: Dictionary = {}
+	var seen_dom: Dictionary = {}
+	var spec_honest: bool = true
+	for sp_v: Variant in spec_shots:
+		var sp: Dictionary = sp_v as Dictionary
+		if str(sp.get("shot_kind", "")) != "specialty" or bool(sp.get("is_native_gpu_verified", true)) != false or bool(sp.get("is_mock_test", false)) != true:
+			spec_honest = false
+		if not str(sp.get("landform_family", "")).is_empty():
+			seen_lf[str(sp["landform_family"])] = true
+		if not str(sp.get("capital_id", "")).is_empty():
+			seen_cap[str(sp["capital_id"])] = true
+		if not str(sp.get("specialty_domain", "")).is_empty():
+			seen_dom[str(sp["specialty_domain"])] = true
+	_check(seen_lf.size() == 7 and seen_cap.size() == 5 and seen_dom.size() == 4, "specialty_shots cover 7 landforms, 5 capitals, and 4 domains")
+	_check(spec_honest, "Every mock specialty shot honestly tags shot_kind=specialty and is_native_gpu_verified=false")
+
+	var mv_seqs: Array = receipt.get("moving_camera_sequences", []) as Array
+	_check(mv_seqs.size() >= 1, "Full delivery tour emits moving_camera_sequences telemetry (got %d)" % mv_seqs.size())
+	if not mv_seqs.is_empty():
+		var mv0: Dictionary = mv_seqs[0] as Dictionary
+		_check(int(mv0.get("frames_captured", 0)) >= 30, "moving_camera_sequences captures >= 30 frames (got %d)" % int(mv0.get("frames_captured", 0)))
+		_check(mv0.has("flicker_count") and mv0.has("lod_pop_count") and mv0.has("temporal_ghosting_score") and mv0.has("horizon_seam_p95_px") and mv0.has("horizon_seam_continuity"), "moving_camera_sequences emits flicker/LOD/ghosting/horizon_seam telemetry")
+		_check(bool(mv0.get("is_native_gpu_verified", true)) == false and bool(mv0.get("is_mock_test", false)) == true, "Mock moving_camera_sequences honestly tags is_native_gpu_verified=false & is_mock_test=true")
+
 	# Verify clean world restoration
 	_check(bool(receipt.get("restored", false)), "World restored flag set true")
 	_check(world.hud.visible == true, "HUD visibility restored")

@@ -258,7 +258,7 @@ function extractSlot(entry) {
 }
 
 function extractRoomKit(entry) {
-  const rk = entry.roomKit;
+  const rk = entry.roomKit ?? entry.cabinRoomKit;
   if (typeof rk === 'string' && rk.trim()) {
     return sanitizeRegistryString(rk);
   }

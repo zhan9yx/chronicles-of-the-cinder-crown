@@ -59,6 +59,7 @@ enum CaptureState {
 	SAVE_RECEIPT = 5,
 	NEXT_CAMERA = 6,
 	RESTORE = 7,
+	MOVING_CAMERA = 8,
 }
 
 const STATE_NAMES: Dictionary = {
@@ -70,6 +71,7 @@ const STATE_NAMES: Dictionary = {
 	CaptureState.SAVE_RECEIPT: "SaveReceipt",
 	CaptureState.NEXT_CAMERA: "NextCamera",
 	CaptureState.RESTORE: "Restore",
+	CaptureState.MOVING_CAMERA: "MovingCamera",
 }
 
 var _state: int = CaptureState.IDLE
@@ -138,6 +140,33 @@ var _post_draw_ready: bool = false
 var _captured_frame_bundle: Dictionary = {}
 
 var _captured_receipts: Array[Dictionary] = []
+var _specialty_queue: Array[Dictionary] = []
+var _specialty_index: int = 0
+var _capturing_specialty: bool = false
+var _specialty_receipts: Array[Dictionary] = []
+var _moving_queue: Array[Dictionary] = []
+var _moving_index: int = 0
+var _moving_frame_index: int = 0
+var _moving_target_frames: int = 36
+var _moving_settled: bool = false
+var _moving_settle_frames: int = 0
+var _moving_waiting_post_draw: bool = false
+var _moving_post_draw_wait_frames: int = 0
+var _moving_frame_ready: bool = false
+var _moving_captured_frame: Dictionary = {}
+var _moving_prev_luma: float = -1.0
+var _moving_prev_prev_luma: float = -1.0
+var _moving_prev_grid_luma: PackedFloat32Array = PackedFloat32Array()
+var _moving_prev_tiles: int = -1
+var _moving_flicker_count: int = 0
+var _moving_lod_pop_count: int = 0
+var _moving_ghosting_sum: float = 0.0
+var _moving_ghosting_samples: int = 0
+var _moving_seam_px_samples: Array[float] = []
+var _moving_seam_cont_samples: Array[float] = []
+var _moving_frame_times_ms: Array[float] = []
+var _moving_gpu_times_ms: Array[float] = []
+var _moving_camera_receipts: Array[Dictionary] = []
 var _cameras_by_id: Dictionary = {}
 var _saved_state: Dictionary = {}
 var _saved_state_captured: bool = false
@@ -419,6 +448,18 @@ func begin_capture(world: Node, options: Dictionary = {}) -> Error:
 	_tour_camera_ids = expanded["tour_camera_ids"] as Array[String]
 	_tour_condition_ids = expanded.get("tour_condition_ids", []) as Array[String]
 	_queue = expanded["queue"] as Array[Dictionary]
+	var unfiltered_full_run: bool = filter_ids.is_empty() and condition_filter_ids.is_empty()
+	if unfiltered_full_run and bool(_options.get("include_specialty", true)):
+		_specialty_queue = _build_specialty_queue(_tour_config)
+	else:
+		_specialty_queue.clear()
+	if unfiltered_full_run and bool(_options.get("include_moving_camera", true)):
+		_moving_queue = _build_moving_camera_queue(_tour_config)
+	else:
+		_moving_queue.clear()
+	_specialty_index = 0
+	_capturing_specialty = false
+	_moving_index = 0
 
 	# 5. Bind world, save original state, attach scene-exit guard & dedicated camera
 	_world_ref = weakref(world)
@@ -476,6 +517,10 @@ func poll_capture() -> Dictionary:
 			_step_next_camera(world)
 			return _build_poll_reply(false)
 
+		CaptureState.MOVING_CAMERA:
+			_step_moving_camera(world)
+			return _build_poll_reply(false)
+
 		CaptureState.RESTORE:
 			_step_restore()
 			return _build_poll_reply(true)
@@ -511,7 +556,10 @@ func build_receipt() -> Dictionary:
 
 	var native_fp: bool = is_trusted_native_gpu_probe(probe, _using_mock_hook)
 	var proof_backend: String = str(probe.get("proof_backend", "dummy_headless"))
-	var all_captured: bool = (_queue.size() > 0 and _captured_receipts.size() == _queue.size())
+	var base_captured: bool = (_queue.size() > 0 and _captured_receipts.size() == _queue.size())
+	var specialty_captured: bool = (_specialty_receipts.size() == _specialty_queue.size())
+	var moving_captured: bool = (_moving_camera_receipts.size() == _moving_queue.size())
+	var all_captured: bool = base_captured and specialty_captured and moving_captured
 	var is_ok: bool = (_status == "completed" and all_captured and _last_error.is_empty())
 	if _status == "native_renderer_unavailable":
 		is_ok = false
@@ -566,8 +614,14 @@ func build_receipt() -> Dictionary:
 		"tour_condition_ids": _tour_condition_ids.duplicate(),
 		"captures_expected": _queue.size(),
 		"captures_completed": _captured_receipts.size(),
+		"specialty_shots_expected": _specialty_queue.size(),
+		"specialty_shots_completed": _specialty_receipts.size(),
+		"moving_camera_sequences_expected": _moving_queue.size(),
+		"moving_camera_sequences_completed": _moving_camera_receipts.size(),
 		"frame_time_summary_ms": agg_frame_stats,
 		"captures": _captured_receipts.duplicate(true),
+		"specialty_shots": _specialty_receipts.duplicate(true),
+		"moving_camera_sequences": _moving_camera_receipts.duplicate(true),
 		"cameras_by_id": _cameras_by_id.duplicate(true),
 		"release_gates": {
 			"native_visual_pending": not native_proof_verified,
@@ -619,12 +673,27 @@ func notify_mock_post_draw() -> bool:
 # State Machine Steps
 # ============================================================================
 
+func _active_shot() -> Dictionary:
+	if _capturing_specialty:
+		if _specialty_index >= 0 and _specialty_index < _specialty_queue.size():
+			return _specialty_queue[_specialty_index]
+		return {}
+	if _current_index >= 0 and _current_index < _queue.size():
+		return _queue[_current_index]
+	return {}
+
+
+func _active_shot_flat_index() -> int:
+	if _capturing_specialty:
+		return _queue.size() + _specialty_index
+	return _current_index
+
+
 func _step_stage_camera(world: Node) -> void:
-	if _current_index < 0 or _current_index >= _queue.size():
+	var shot: Dictionary = _active_shot()
+	if shot.is_empty():
 		_transition_state(CaptureState.RESTORE)
 		return
-
-	var shot: Dictionary = _queue[_current_index]
 	_stream_wait_frames = 0
 	_stream_stable_streak = 0
 	_stream_timed_out = false
@@ -653,7 +722,7 @@ func _step_stage_camera(world: Node) -> void:
 
 
 func _step_wait_streaming(world: Node) -> void:
-	var shot: Dictionary = _queue[_current_index]
+	var shot: Dictionary = _active_shot()
 	var focus_pos: Vector3 = _to_vec3(shot.get("stream_focus_pos", shot.get("pos", [0.0, 2.0, 0.0])))
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	_pin_world_clock(world, time_h)
@@ -680,7 +749,7 @@ func _step_wait_streaming(world: Node) -> void:
 
 
 func _step_wait_history(world: Node) -> void:
-	var shot: Dictionary = _queue[_current_index]
+	var shot: Dictionary = _active_shot()
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	_pin_world_clock(world, time_h)
 	_sync_water_reflection_camera(world)
@@ -688,7 +757,7 @@ func _step_wait_history(world: Node) -> void:
 	var now_usec: int = Time.get_ticks_usec()
 	var sample_ms: float = 0.0
 	if _using_mock_hook and _mock_hook.has("sample_frame_time_ms") and _mock_hook["sample_frame_time_ms"] is Callable:
-		sample_ms = maxf(0.05, float((_mock_hook["sample_frame_time_ms"] as Callable).call(_current_index, _history_frames)))
+		sample_ms = maxf(0.05, float((_mock_hook["sample_frame_time_ms"] as Callable).call(_active_shot_flat_index(), _history_frames)))
 	else:
 		sample_ms = maxf(0.05, float(now_usec - _last_poll_usec) / 1000.0)
 	_last_poll_usec = now_usec
@@ -707,7 +776,7 @@ func _step_wait_history(world: Node) -> void:
 
 
 func _step_capture(world: Node) -> void:
-	var shot: Dictionary = _queue[_current_index]
+	var shot: Dictionary = _active_shot()
 	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
 	_pin_world_clock(world, time_h)
 	_sync_water_reflection_camera(world)
@@ -735,8 +804,9 @@ func _step_capture(world: Node) -> void:
 
 
 func _step_save_receipt(_world: Node) -> void:
-	var shot: Dictionary = _queue[_current_index]
-	var cam_id: String = str(shot.get("id", "cam_%02d" % _current_index))
+	var shot: Dictionary = _active_shot()
+	var flat_idx: int = _active_shot_flat_index()
+	var cam_id: String = str(shot.get("id", "cam_%02d" % flat_idx))
 	var tour_cam_id: String = str(shot.get("tour_camera_id", cam_id))
 
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(_output_dir_abs)
@@ -783,11 +853,16 @@ func _step_save_receipt(_world: Node) -> void:
 	var live_time_h: float = float(_captured_frame_bundle.get("time_hours", _default_time_hours))
 	var live_weather: String = str(_captured_frame_bundle.get("weather_id", _default_weather_id))
 	var live_lighting: Dictionary = (_captured_frame_bundle.get("lighting_state", {}) as Dictionary).duplicate(true)
-	if not live_lighting.has("lighting_preset"):
+	if not live_lighting.has("lighting_preset") or str(live_lighting.get("lighting_preset", "")).strip_edges().is_empty():
 		live_lighting["lighting_preset"] = str(shot.get("lighting_preset", _default_lighting_preset))
+	if not live_lighting.has("sun_elevation_deg"):
+		live_lighting["sun_elevation_deg"] = _derive_sun_elevation_deg(live_lighting, live_time_h)
 	if not cond_id.is_empty():
 		live_lighting["condition_id"] = cond_id
 		live_lighting["independent_pass_required"] = indep_req
+	elif _capturing_specialty:
+		live_lighting["condition_id"] = "specialty"
+		live_lighting["independent_pass_required"] = false
 
 	var vp_res: Array = _captured_frame_bundle.get("viewport", _captured_frame_bundle.get("resolution", [0, 0])) as Array
 	var internal_res: Array = _captured_frame_bundle.get("internal_resolution", vp_res) as Array
@@ -857,6 +932,7 @@ func _step_save_receipt(_world: Node) -> void:
 		"lighting_preset": str(shot.get("lighting_preset", _default_lighting_preset)),
 		"resolved_lighting": live_lighting,
 		"lighting_state": _captured_frame_bundle.get("lighting_state", {}),
+		"visual_metrics": _captured_frame_bundle.get("visual_metrics", {}),
 		"material_layout_version": str(_captured_frame_bundle.get("material_layout_version", MATERIAL_LAYOUT_VERSION_DEFAULT)),
 		"resident_tiles": _captured_frame_bundle.get("resident_tiles", {}),
 		"geometry": _captured_frame_bundle.get("geometry", {}),
@@ -884,6 +960,14 @@ func _step_save_receipt(_world: Node) -> void:
 		"image_sha256": img_sha,
 		"screenshot_sha256": img_sha,
 	}
+	if _capturing_specialty:
+		per_shot_receipt["shot_kind"] = "specialty"
+		per_shot_receipt["delivery_contract_version"] = DELIVERY_CONTRACT_VERSION
+		for tag_key: String in ["landform_family", "capital_id", "specialty_domain", "region", "biome_id"]:
+			if shot.has(tag_key) and not str(shot.get(tag_key, "")).strip_edges().is_empty():
+				per_shot_receipt[tag_key] = str(shot[tag_key]).strip_edges()
+	elif shot.has("region") and not str(shot.get("region", "")).strip_edges().is_empty():
+		per_shot_receipt["region"] = str(shot["region"]).strip_edges()
 
 	var receipt_abs_path: String = _output_dir_abs.path_join(safe_name + "_receipt.json")
 	var f_json: FileAccess = FileAccess.open(receipt_abs_path, FileAccess.WRITE)
@@ -896,8 +980,11 @@ func _step_save_receipt(_world: Node) -> void:
 	f_json.close()
 	per_shot_receipt["receipt_path"] = receipt_abs_path
 
-	_captured_receipts.append(per_shot_receipt)
-	_record_camera_index_entry(tour_cam_id, per_shot_receipt)
+	if _capturing_specialty:
+		_specialty_receipts.append(per_shot_receipt)
+	else:
+		_captured_receipts.append(per_shot_receipt)
+		_record_camera_index_entry(tour_cam_id, per_shot_receipt)
 
 	# Release raw PNG buffer immediately after persisting to disk.
 	_captured_frame_bundle.clear()
@@ -906,9 +993,27 @@ func _step_save_receipt(_world: Node) -> void:
 
 
 func _step_next_camera(_world: Node) -> void:
-	_current_index += 1
-	if _current_index < _queue.size():
-		_transition_state(CaptureState.STAGE_CAMERA)
+	if not _capturing_specialty:
+		_current_index += 1
+		if _current_index < _queue.size():
+			_transition_state(CaptureState.STAGE_CAMERA)
+			return
+		if not _specialty_queue.is_empty():
+			_capturing_specialty = true
+			_specialty_index = 0
+			_transition_state(CaptureState.STAGE_CAMERA)
+			return
+	else:
+		_specialty_index += 1
+		if _specialty_index < _specialty_queue.size():
+			_transition_state(CaptureState.STAGE_CAMERA)
+			return
+		_capturing_specialty = false
+
+	if not _moving_queue.is_empty():
+		_moving_index = 0
+		_init_moving_sequence_state()
+		_transition_state(CaptureState.MOVING_CAMERA)
 		return
 
 	# All shots complete; persist aggregate tour receipt before restoring.
@@ -949,7 +1054,12 @@ func _disconnect_post_draw() -> void:
 
 func _on_frame_post_draw() -> void:
 	_post_draw_connected = false
-	if not _active or _state != CaptureState.CAPTURE:
+	if not _active:
+		return
+	if _state == CaptureState.MOVING_CAMERA:
+		_on_moving_frame_post_draw()
+		return
+	if _state != CaptureState.CAPTURE:
 		return
 
 	var world: Node = _resolve_world()
@@ -958,8 +1068,9 @@ func _on_frame_post_draw() -> void:
 		_post_draw_ready = true
 		return
 
-	var shot: Dictionary = _queue[_current_index]
-	var cam_id: String = str(shot.get("id", "cam_%02d" % _current_index))
+	var shot: Dictionary = _active_shot()
+	var flat_idx: int = _active_shot_flat_index()
+	var cam_id: String = str(shot.get("id", "cam_%02d" % flat_idx))
 	var proc_frame: int = int(Engine.get_process_frames())
 	var drawn_frame: int = int(Engine.get_frames_drawn())
 	var ts_usec: int = Time.get_ticks_usec()
@@ -967,14 +1078,14 @@ func _on_frame_post_draw() -> void:
 	var img: Image = null
 	if _using_mock_hook:
 		if _mock_hook.has("get_frame_id") and _mock_hook["get_frame_id"] is Callable:
-			proc_frame = int((_mock_hook["get_frame_id"] as Callable).call(cam_id, _current_index))
+			proc_frame = int((_mock_hook["get_frame_id"] as Callable).call(cam_id, flat_idx))
 			drawn_frame = proc_frame
 		if _mock_hook.has("capture_image") and _mock_hook["capture_image"] is Callable:
-			var img_v: Variant = (_mock_hook["capture_image"] as Callable).call(cam_id, _current_index, proc_frame)
+			var img_v: Variant = (_mock_hook["capture_image"] as Callable).call(cam_id, flat_idx, proc_frame)
 			if img_v is Image:
 				img = img_v as Image
 		if img == null:
-			img = _build_default_mock_image(cam_id, _current_index)
+			img = _build_default_mock_image(cam_id, flat_idx)
 	else:
 		var vp: Viewport = world.get_viewport()
 		if vp == null:
@@ -1031,6 +1142,7 @@ func _on_frame_post_draw() -> void:
 	var active_lights: Dictionary = _capture_active_lights_telemetry(world)
 	var vram_mb: float = _capture_vram_mb()
 	var mat_layout_ver: String = _capture_material_layout_version(world)
+	var visual_metrics: Dictionary = _compute_image_visual_metrics(img, _last_readiness, _stream_timed_out)
 
 	var cam_pos_arr: Array[float] = _vec3_to_array(live_pos)
 	var cam_tgt_arr: Array[float] = _vec3_to_array(live_target)
@@ -1080,6 +1192,7 @@ func _on_frame_post_draw() -> void:
 		"scene_revision_digest": scene_rev_digest,
 		"scene_revision_components": rev_bundle.get("components", {}),
 		"lighting_state": lighting_state,
+		"visual_metrics": visual_metrics,
 	}
 	_post_draw_ready = true
 
@@ -1638,63 +1751,84 @@ func _query_visual_readiness(world: Node, _focus_pos: Vector3) -> Dictionary:
 # ============================================================================
 
 func _capture_lighting_state(world: Node) -> Dictionary:
+	var out: Dictionary = {}
 	# Priority 1: WP-070-M duck-typed capture_effective_lighting_state()
 	if world.has_method("capture_effective_lighting_state"):
 		var ls_v: Variant = world.call("capture_effective_lighting_state")
 		if ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
-			var d: Dictionary = _to_json_safe(ls_v) as Dictionary
-			d["_source"] = "world.capture_effective_lighting_state"
-			return d
+			out = _to_json_safe(ls_v) as Dictionary
+			out["_source"] = "world.capture_effective_lighting_state"
 
-	var comp_v: Variant = world.get("_city_composition_runtime")
-	if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("capture_effective_lighting_state"):
-		var ls2_v: Variant = (comp_v as Object).call("capture_effective_lighting_state")
-		if ls2_v is Dictionary and not (ls2_v as Dictionary).is_empty():
-			var d2: Dictionary = _to_json_safe(ls2_v) as Dictionary
-			d2["_source"] = "composition_runtime.capture_effective_lighting_state"
-			return d2
+	if out.is_empty():
+		var comp_v: Variant = world.get("_city_composition_runtime")
+		if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("capture_effective_lighting_state"):
+			var ls2_v: Variant = (comp_v as Object).call("capture_effective_lighting_state")
+			if ls2_v is Dictionary and not (ls2_v as Dictionary).is_empty():
+				out = _to_json_safe(ls2_v) as Dictionary
+				out["_source"] = "composition_runtime.capture_effective_lighting_state"
+		if out.is_empty() and world.has_method("get_active_lighting_frame"):
+			var lf_v: Variant = world.call("get_active_lighting_frame")
+			if lf_v is Dictionary and not (lf_v as Dictionary).is_empty():
+				out = _to_json_safe(lf_v) as Dictionary
+				out["_source"] = "world.get_active_lighting_frame"
+		if out.is_empty() and comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("get_active_lighting_frame"):
+			var lf2_v: Variant = (comp_v as Object).call("get_active_lighting_frame")
+			if lf2_v is Dictionary and not (lf2_v as Dictionary).is_empty():
+				out = _to_json_safe(lf2_v) as Dictionary
+				out["_source"] = "composition_runtime.get_active_lighting_frame"
 
-	# Priority 2: v0.6 get_active_lighting_frame()
-	if world.has_method("get_active_lighting_frame"):
-		var lf_v: Variant = world.call("get_active_lighting_frame")
-		if lf_v is Dictionary and not (lf_v as Dictionary).is_empty():
-			var d3: Dictionary = _to_json_safe(lf_v) as Dictionary
-			d3["_source"] = "world.get_active_lighting_frame"
-			return d3
+	if out.is_empty():
+		out["_source"] = "live_scene_nodes"
 
-	if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("get_active_lighting_frame"):
-		var lf2_v: Variant = (comp_v as Object).call("get_active_lighting_frame")
-		if lf2_v is Dictionary and not (lf2_v as Dictionary).is_empty():
-			var d4: Dictionary = _to_json_safe(lf2_v) as Dictionary
-			d4["_source"] = "composition_runtime.get_active_lighting_frame"
-			return d4
-
-	# Priority 3: Live SunLight + WorldEnvironment direct readback
-	var out: Dictionary = {"_source": "live_scene_nodes"}
+	# Backfill top-level live SunLight + WorldEnvironment keys if absent from delegated frame
 	var sun: DirectionalLight3D = world.get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null and is_instance_valid(sun):
 		var sdir: Vector3 = sun.global_transform.basis.z.normalized()
-		out["sun_dir"] = _vec3_to_array(sdir)
-		out["sun_color"] = [snappedf(sun.light_color.r, 0.0001), snappedf(sun.light_color.g, 0.0001), snappedf(sun.light_color.b, 0.0001)]
-		out["sun_energy"] = snappedf(sun.light_energy, 0.0001)
-		out["sun_shadow_enabled"] = sun.shadow_enabled
-		out["sun_shadow_max_distance_m"] = snappedf(sun.directional_shadow_max_distance, 0.01)
-		out["sun_shadow_mode"] = sun.directional_shadow_mode
+		if not out.has("sun_dir"):
+			out["sun_dir"] = _vec3_to_array(sdir)
+		if not out.has("sun_color"):
+			out["sun_color"] = [snappedf(sun.light_color.r, 0.0001), snappedf(sun.light_color.g, 0.0001), snappedf(sun.light_color.b, 0.0001)]
+		if not out.has("sun_energy"):
+			out["sun_energy"] = snappedf(sun.light_energy, 0.0001)
+		if not out.has("sun_shadow_enabled"):
+			out["sun_shadow_enabled"] = sun.shadow_enabled
+		if not out.has("sun_shadow_max_distance_m"):
+			out["sun_shadow_max_distance_m"] = snappedf(sun.directional_shadow_max_distance, 0.01)
+		if not out.has("sun_shadow_mode"):
+			out["sun_shadow_mode"] = sun.directional_shadow_mode
 
 	var wenv: WorldEnvironment = world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if wenv != null and is_instance_valid(wenv) and wenv.environment != null:
 		var env: Environment = wenv.environment
-		out["tonemap_mode"] = env.tonemap_mode
-		out["tonemap_exposure"] = snappedf(env.tonemap_exposure, 0.0001)
-		out["ambient_energy"] = snappedf(env.ambient_light_energy, 0.0001)
-		out["ambient_sky_contribution"] = snappedf(env.ambient_light_sky_contribution, 0.0001)
-		out["fog_enabled"] = env.fog_enabled
-		out["volumetric_fog_enabled"] = env.volumetric_fog_enabled
-		out["volumetric_fog_density"] = snappedf(env.volumetric_fog_density, 0.00001)
-		out["ssao_enabled"] = env.ssao_enabled
-		out["ssil_enabled"] = env.ssil_enabled
-		out["sdfgi_enabled"] = env.sdfgi_enabled
-		out["ssr_enabled"] = env.ssr_enabled
+		if not out.has("tonemap_mode"):
+			out["tonemap_mode"] = env.tonemap_mode
+		if not out.has("tonemap_exposure"):
+			out["tonemap_exposure"] = snappedf(env.tonemap_exposure, 0.0001)
+		if not out.has("ambient_energy"):
+			out["ambient_energy"] = snappedf(env.ambient_light_energy, 0.0001)
+		if not out.has("ambient_sky_contribution"):
+			out["ambient_sky_contribution"] = snappedf(env.ambient_light_sky_contribution, 0.0001)
+		if not out.has("fog_enabled"):
+			out["fog_enabled"] = env.fog_enabled
+		if not out.has("volumetric_fog_enabled"):
+			out["volumetric_fog_enabled"] = env.volumetric_fog_enabled
+		if not out.has("volumetric_fog_density"):
+			out["volumetric_fog_density"] = snappedf(env.volumetric_fog_density, 0.00001)
+		if not out.has("ssao_enabled"):
+			out["ssao_enabled"] = env.ssao_enabled
+		if not out.has("ssil_enabled"):
+			out["ssil_enabled"] = env.ssil_enabled
+		if not out.has("sdfgi_enabled"):
+			out["sdfgi_enabled"] = env.sdfgi_enabled
+		if not out.has("ssr_enabled"):
+			out["ssr_enabled"] = env.ssr_enabled
+		if not out.has("contact_shadows_enabled"):
+			var sh_ok: bool = bool(out.get("sun_shadow_enabled", true))
+			out["contact_shadows_enabled"] = sh_ok and env.ssao_enabled
+
+	if not out.has("v7_style_override_active"):
+		var raw_ov: Variant = world.get("_v7_style_override_active")
+		out["v7_style_override_active"] = bool(raw_ov) if raw_ov is bool else false
 	return out
 
 
@@ -2036,6 +2170,33 @@ func _reset_session_fields() -> void:
 	_post_draw_ready = false
 	_captured_frame_bundle.clear()
 	_captured_receipts.clear()
+	_specialty_queue.clear()
+	_specialty_index = 0
+	_capturing_specialty = false
+	_specialty_receipts.clear()
+	_moving_queue.clear()
+	_moving_index = 0
+	_moving_frame_index = 0
+	_moving_target_frames = 36
+	_moving_settled = false
+	_moving_settle_frames = 0
+	_moving_waiting_post_draw = false
+	_moving_post_draw_wait_frames = 0
+	_moving_frame_ready = false
+	_moving_captured_frame.clear()
+	_moving_prev_luma = -1.0
+	_moving_prev_prev_luma = -1.0
+	_moving_prev_grid_luma = PackedFloat32Array()
+	_moving_prev_tiles = -1
+	_moving_flicker_count = 0
+	_moving_lod_pop_count = 0
+	_moving_ghosting_sum = 0.0
+	_moving_ghosting_samples = 0
+	_moving_seam_px_samples.clear()
+	_moving_seam_cont_samples.clear()
+	_moving_frame_times_ms.clear()
+	_moving_gpu_times_ms.clear()
+	_moving_camera_receipts.clear()
 	_cameras_by_id.clear()
 	_saved_state.clear()
 	_saved_state_captured = false
@@ -2366,6 +2527,7 @@ func _capture_viewport_and_scaling_telemetry(world: Node, img: Image) -> Diction
 	var int_h: int = int(round(float(vp_h) * scale_val))
 	var details: Dictionary = {
 		"tour_profile": _tour_profile,
+		"bypass_hidpi_scaling": _tour_profile == "native_1080p",
 		"viewport_scaling_3d_mode": vp_mode_name,
 		"scaling_3d_scale": snappedf(scale_val, 0.0001),
 		"hidpi_cap_active": scale_val < 0.9995,
@@ -2527,3 +2689,566 @@ func _resolve_build_hash(opts: Dictionary, commit_str: String, engine_ver: Strin
 		"quality_tier": _quality_tier,
 		"world_seed": _world_seed,
 	}))
+
+
+# ============================================================================
+# M4-03 Per-Shot Image Metrics, Specialty Queue & Moving-Camera Telemetry
+# ============================================================================
+
+static func _derive_sun_elevation_deg(lighting: Dictionary, time_hours: float) -> float:
+	if lighting.has("sun_elevation_deg"):
+		var raw_el: float = float(lighting["sun_elevation_deg"])
+		if is_finite(raw_el):
+			return snappedf(raw_el, 0.01)
+	var sdir_v: Variant = lighting.get("sun_dir", null)
+	if sdir_v is Array and (sdir_v as Array).size() >= 3:
+		var sa: Array = sdir_v as Array
+		var sv := Vector3(float(sa[0]), float(sa[1]), float(sa[2]))
+		if sv.length_squared() > 1e-6:
+			var sn: Vector3 = sv.normalized()
+			if absf(sn.y) > 0.001 or absf(sn.x) > 0.001:
+				return snappedf(rad_to_deg(asin(clampf(sn.y, -1.0, 1.0))), 0.01)
+	var h: float = fposmod(time_hours, 24.0)
+	var arc: float = sin(((h - 6.0) / 12.0) * PI)
+	return snappedf(clampf(arc * 62.0, -35.0, 68.0), 0.01)
+
+
+static func _compute_image_visual_metrics(img: Image, readiness: Dictionary, timed_out: bool) -> Dictionary:
+	if img == null or img.is_empty():
+		return {
+			"source": "viewport_image_pixel_analysis",
+			"sample_pixels": 0,
+			"image_width": 0,
+			"image_height": 0,
+			"brightness": 0.0,
+			"mean_luma": 0.0,
+			"luma_p05": 0.0,
+			"luma_p50": 0.0,
+			"luma_p95": 0.0,
+			"contrast": 0.0,
+			"luma_stddev": 0.0,
+			"contrast_ratio": 1.0,
+			"blown_out_ratio": 0.0,
+			"crushed_black_ratio": 1.0,
+			"contact_shadow_score": 0.0,
+			"readability_score": 0.0,
+			"material_separation_score": 0.0,
+			"completeness_score": 0.0,
+			"void_pixel_ratio": 1.0,
+		}
+
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var step_x: int = maxi(1, int(ceil(float(w) / 128.0)))
+	var step_y: int = maxi(1, int(ceil(float(h) / 72.0)))
+	var cols: int = maxi(1, (w + step_x - 1) / step_x)
+	var rows: int = maxi(1, (h + step_y - 1) / step_y)
+	var total: int = cols * rows
+
+	var lumas: PackedFloat32Array = PackedFloat32Array()
+	lumas.resize(total)
+	var sum_l: float = 0.0
+	var blown_cnt: int = 0
+	var crushed_cnt: int = 0
+	var void_cnt: int = 0
+	var lower_cnt: int = 0
+	var ground_shadow_dips: int = 0
+	var dark_mid_cnt: int = 0
+	var buckets: Dictionary = {}
+
+	var idx: int = 0
+	for ry: int in range(rows):
+		var py: int = mini(h - 1, ry * step_y)
+		var is_lower: bool = (py >= int(h * 0.25))
+		for rx: int in range(cols):
+			var px: int = mini(w - 1, rx * step_x)
+			var c: Color = img.get_pixel(px, py)
+			var luma: float = clampf(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 0.0, 1.0)
+			lumas[idx] = luma
+			sum_l += luma
+			if luma >= 0.985 or (c.r >= 0.99 and c.g >= 0.99 and c.b >= 0.99):
+				blown_cnt += 1
+			if luma <= 0.015:
+				crushed_cnt += 1
+			if is_lower:
+				lower_cnt += 1
+				if c.a < 0.05 or (c.r <= 0.0005 and c.g <= 0.0005 and c.b <= 0.0005):
+					void_cnt += 1
+				if luma >= 0.04 and luma <= 0.38:
+					dark_mid_cnt += 1
+			var l_bin: int = clampi(int(luma * 5.0), 0, 4)
+			var sat: float = c.s
+			var h_bin: int = 0 if sat < 0.08 else (1 + clampi(int(c.h * 6.0), 0, 5))
+			buckets[l_bin * 8 + h_bin] = true
+			idx += 1
+
+	var mean_l: float = sum_l / float(maxi(1, total))
+	var var_sum: float = 0.0
+	var edge_pairs: int = 0
+	var edge_hits: int = 0
+	for ry: int in range(rows):
+		var row_off: int = ry * cols
+		var is_lower_row: bool = (ry >= rows / 4)
+		for rx: int in range(cols):
+			var lv: float = lumas[row_off + rx]
+			var diff_m: float = lv - mean_l
+			var_sum += diff_m * diff_m
+			if rx + 1 < cols:
+				var dr: float = absf(lv - lumas[row_off + rx + 1])
+				edge_pairs += 1
+				if dr >= 0.025:
+					edge_hits += 1
+			if ry + 1 < rows:
+				var dd: float = absf(lv - lumas[row_off + cols + rx])
+				edge_pairs += 1
+				if dd >= 0.025:
+					edge_hits += 1
+			if is_lower_row and rx > 0 and rx + 1 < cols and ry > 0 and ry + 1 < rows:
+				var nb_mean: float = 0.25 * (
+					lumas[row_off + rx - 1]
+					+ lumas[row_off + rx + 1]
+					+ lumas[row_off - cols + rx]
+					+ lumas[row_off + cols + rx]
+				)
+				if nb_mean - lv >= 0.03:
+					ground_shadow_dips += 1
+
+	var stddev_l: float = sqrt(var_sum / float(maxi(1, total)))
+	var sorted_l: Array[float] = []
+	sorted_l.resize(total)
+	for i: int in range(total):
+		sorted_l[i] = lumas[i]
+	sorted_l.sort()
+	var p05: float = sorted_l[clampi(int(float(total) * 0.05), 0, total - 1)]
+	var p50: float = sorted_l[clampi(int(float(total) * 0.50), 0, total - 1)]
+	var p95: float = sorted_l[clampi(int(float(total) * 0.95), 0, total - 1)]
+	var contrast_ratio: float = (p95 + 0.05) / (p05 + 0.05)
+	var blown_ratio: float = float(blown_cnt) / float(maxi(1, total))
+	var crushed_ratio: float = float(crushed_cnt) / float(maxi(1, total))
+	var void_ratio: float = float(void_cnt) / float(maxi(1, lower_cnt))
+
+	var edge_density: float = float(edge_hits) / float(maxi(1, edge_pairs))
+	var dip_density: float = float(ground_shadow_dips) / float(maxi(1, lower_cnt))
+	var dark_mid_ratio: float = float(dark_mid_cnt) / float(maxi(1, lower_cnt))
+	var contact_shadow_score: float = clampf(
+		minf(1.0, dip_density * 6.5) * 0.65 + minf(1.0, dark_mid_ratio * 2.5) * 0.35,
+		0.0,
+		1.0
+	)
+	var readability_score: float = clampf(
+		minf(1.0, edge_density * 3.8) * 0.65
+		+ minf(1.0, stddev_l / 0.14) * 0.35
+		- blown_ratio * 0.5
+		- crushed_ratio * 0.5,
+		0.0,
+		1.0
+	)
+	var material_sep_score: float = clampf(float(buckets.size()) / 14.0, 0.0, 1.0)
+	var has_pending: bool = bool(readiness.get("has_pending_work", false))
+	var ready_mul: float = 0.0 if timed_out else (0.85 if has_pending else 1.0)
+	var completeness_score: float = clampf((1.0 - void_ratio) * ready_mul, 0.0, 1.0)
+
+	return {
+		"source": "viewport_image_pixel_analysis",
+		"sample_pixels": total,
+		"image_width": w,
+		"image_height": h,
+		"brightness": snappedf(mean_l, 0.0001),
+		"mean_luma": snappedf(mean_l, 0.0001),
+		"luma_p05": snappedf(p05, 0.0001),
+		"luma_p50": snappedf(p50, 0.0001),
+		"luma_p95": snappedf(p95, 0.0001),
+		"contrast": snappedf(stddev_l, 0.0001),
+		"luma_stddev": snappedf(stddev_l, 0.0001),
+		"contrast_ratio": snappedf(contrast_ratio, 0.001),
+		"blown_out_ratio": snappedf(blown_ratio, 0.0001),
+		"crushed_black_ratio": snappedf(crushed_ratio, 0.0001),
+		"contact_shadow_score": snappedf(contact_shadow_score, 0.0001),
+		"readability_score": snappedf(readability_score, 0.0001),
+		"material_separation_score": snappedf(material_sep_score, 0.0001),
+		"completeness_score": snappedf(completeness_score, 0.0001),
+		"void_pixel_ratio": snappedf(void_ratio, 0.0001),
+	}
+
+
+func _build_specialty_queue(cfg: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var raw_spec: Variant = cfg.get("specialty_cameras", [])
+	if not (raw_spec is Array):
+		return out
+	for item_v: Variant in (raw_spec as Array):
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = (item_v as Dictionary).duplicate(true)
+		var sid: String = str(item.get("id", "")).strip_edges()
+		if sid.is_empty():
+			continue
+		item["id"] = sid
+		item["tour_camera_id"] = sid
+		item["base_camera_id"] = sid
+		item["shot_kind"] = "specialty"
+		item["condition_id"] = ""
+		item["mode"] = str(item.get("mode", "static"))
+		item["waypoint_index"] = -1
+		item["waypoint_count"] = 0
+		item["independent_pass_required"] = false
+		if not item.has("time_of_day_hours"):
+			item["time_of_day_hours"] = 11.25
+		if not item.has("weather_id"):
+			item["weather_id"] = "clear"
+		if not item.has("lighting_preset"):
+			item["lighting_preset"] = "day_clear"
+		if not item.has("stream_focus_pos") and item.has("pos"):
+			item["stream_focus_pos"] = item["pos"]
+		out.append(item)
+	return out
+
+
+func _build_moving_camera_queue(cfg: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var raw_mv: Variant = cfg.get("moving_camera_sequences", [])
+	if not (raw_mv is Array):
+		return out
+	for item_v: Variant in (raw_mv as Array):
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = (item_v as Dictionary).duplicate(true)
+		var wps: Variant = item.get("waypoints", [])
+		if not (wps is Array) or (wps as Array).size() < 2:
+			continue
+		if not item.has("sequence_id"):
+			item["sequence_id"] = str(item.get("id", "moving_seq_%02d" % (out.size() + 1)))
+		out.append(item)
+	return out
+
+
+func _init_moving_sequence_state() -> void:
+	_moving_frame_index = 0
+	_moving_settled = false
+	_moving_settle_frames = 0
+	_moving_waiting_post_draw = false
+	_moving_post_draw_wait_frames = 0
+	_moving_frame_ready = false
+	_moving_captured_frame.clear()
+	_moving_prev_luma = -1.0
+	_moving_prev_prev_luma = -1.0
+	_moving_prev_grid_luma = PackedFloat32Array()
+	_moving_prev_tiles = -1
+	_moving_flicker_count = 0
+	_moving_lod_pop_count = 0
+	_moving_ghosting_sum = 0.0
+	_moving_ghosting_samples = 0
+	_moving_seam_px_samples.clear()
+	_moving_seam_cont_samples.clear()
+	_moving_frame_times_ms.clear()
+	_moving_gpu_times_ms.clear()
+	_last_poll_usec = Time.get_ticks_usec()
+	if _moving_index >= 0 and _moving_index < _moving_queue.size():
+		var seq: Dictionary = _moving_queue[_moving_index]
+		var min_f: int = maxi(30, int(seq.get("min_frames", 30)))
+		_moving_target_frames = maxi(min_f, int(_options.get("moving_camera_frames", seq.get("target_frames", 36))))
+
+
+func _interpolate_moving_pose(waypoints: Array, t_norm: float) -> Dictionary:
+	var n: int = waypoints.size()
+	if n == 0:
+		return {"pos": Vector3.ZERO, "look_at": Vector3(0.0, 0.0, -10.0), "fov_deg": 70.0, "far_m": 4500.0}
+	if n == 1:
+		var w0: Dictionary = waypoints[0] as Dictionary
+		return {
+			"pos": _to_vec3(w0.get("pos", [0.0, 2.0, 0.0])),
+			"look_at": _to_vec3(w0.get("look_at", [0.0, 2.0, -10.0])),
+			"fov_deg": float(w0.get("fov_deg", 70.0)),
+			"far_m": float(w0.get("far_m", 4500.0)),
+		}
+	var seg_f: float = clampf(t_norm, 0.0, 1.0) * float(n - 1)
+	var i0: int = clampi(int(floor(seg_f)), 0, n - 2)
+	var i1: int = i0 + 1
+	var local_t: float = clampf(seg_f - float(i0), 0.0, 1.0)
+	var a: Dictionary = waypoints[i0] as Dictionary
+	var b: Dictionary = waypoints[i1] as Dictionary
+	var p0: Vector3 = _to_vec3(a.get("pos", [0.0, 2.0, 0.0]))
+	var p1: Vector3 = _to_vec3(b.get("pos", [0.0, 2.0, 0.0]))
+	var l0: Vector3 = _to_vec3(a.get("look_at", [0.0, 2.0, -10.0]))
+	var l1: Vector3 = _to_vec3(b.get("look_at", [0.0, 2.0, -10.0]))
+	var fov0: float = float(a.get("fov_deg", 70.0))
+	var fov1: float = float(b.get("fov_deg", 70.0))
+	var far0: float = float(a.get("far_m", 4500.0))
+	var far1: float = float(b.get("far_m", 4500.0))
+	return {
+		"pos": p0.lerp(p1, local_t),
+		"look_at": l0.lerp(l1, local_t),
+		"fov_deg": lerpf(fov0, fov1, local_t),
+		"far_m": lerpf(far0, far1, local_t),
+	}
+
+
+func _step_moving_camera(world: Node) -> void:
+	if _moving_index < 0 or _moving_index >= _moving_queue.size():
+		_status = "completed"
+		_completed = true
+		_write_aggregate_tour_receipt()
+		_transition_state(CaptureState.RESTORE)
+		return
+
+	var seq: Dictionary = _moving_queue[_moving_index]
+	var waypoints: Array = seq.get("waypoints", []) as Array
+	var time_h: float = float(seq.get("time_of_day_hours", 11.25))
+	var weather_id: String = str(seq.get("weather_id", "clear"))
+
+	if not _moving_settled:
+		var pose0: Dictionary = _interpolate_moving_pose(waypoints, 0.0)
+		var pos0: Vector3 = pose0["pos"] as Vector3
+		var look0: Vector3 = pose0["look_at"] as Vector3
+		if _moving_settle_frames == 0:
+			_apply_shot_environment(world, time_h, weather_id, pos0)
+			var st0: Dictionary = _stage_camera_and_player(world, pos0, pos0, look0, float(pose0["fov_deg"]), float(pose0["far_m"]))
+			_request_streaming_focus(world, st0["transform"] as Transform3D, pos0, pos0, float(pose0["fov_deg"]))
+		_moving_settle_frames += 1
+		_pump_streaming(world, pos0)
+		var rd0: Dictionary = _query_visual_readiness(world, pos0)
+		if (bool(rd0.get("ready", false)) and _moving_settle_frames >= maxi(1, _min_streaming_frames)) or _moving_settle_frames >= _max_wait_frames:
+			_moving_settled = true
+			_last_poll_usec = Time.get_ticks_usec()
+		return
+
+	if not _moving_waiting_post_draw:
+		var t_norm: float = float(_moving_frame_index) / float(maxi(1, _moving_target_frames - 1))
+		var pose: Dictionary = _interpolate_moving_pose(waypoints, t_norm)
+		var cam_pos: Vector3 = pose["pos"] as Vector3
+		var look_at: Vector3 = pose["look_at"] as Vector3
+		var fov_deg: float = clampf(float(pose["fov_deg"]), 30.0, 110.0)
+		var far_m: float = clampf(float(pose["far_m"]), 250.0, 12000.0)
+		_pin_world_clock(world, time_h)
+		var staged: Dictionary = _stage_camera_and_player(world, cam_pos, cam_pos, look_at, fov_deg, far_m)
+		_request_streaming_focus(world, staged["transform"] as Transform3D, cam_pos, cam_pos, fov_deg)
+		_pump_streaming(world, cam_pos)
+		_sync_water_reflection_camera(world)
+
+		_moving_waiting_post_draw = true
+		_moving_post_draw_wait_frames = 0
+		_moving_frame_ready = false
+		_moving_captured_frame.clear()
+		if _using_mock_hook:
+			_on_moving_frame_post_draw()
+		else:
+			_arm_post_draw_capture()
+			return
+
+	if _moving_waiting_post_draw and not _moving_frame_ready:
+		_moving_post_draw_wait_frames += 1
+		if _moving_post_draw_wait_frames >= _max_post_draw_wait_frames:
+			_disconnect_post_draw()
+			_status = "error"
+			_last_error = "moving_camera_post_draw_timeout:%s" % str(seq.get("sequence_id", ""))
+			_transition_state(CaptureState.RESTORE)
+		return
+
+	if _moving_frame_ready:
+		_ingest_moving_camera_frame(_moving_captured_frame)
+		_moving_waiting_post_draw = false
+		_moving_frame_ready = false
+		_moving_captured_frame.clear()
+		_moving_frame_index += 1
+		if _moving_frame_index >= _moving_target_frames:
+			var rec: Dictionary = _finalize_moving_camera_record(seq)
+			_moving_camera_receipts.append(rec)
+			_moving_index += 1
+			if _moving_index < _moving_queue.size():
+				_init_moving_sequence_state()
+			else:
+				_status = "completed"
+				_completed = true
+				_write_aggregate_tour_receipt()
+				_transition_state(CaptureState.RESTORE)
+
+
+func _on_moving_frame_post_draw() -> void:
+	if not _active or _state != CaptureState.MOVING_CAMERA:
+		return
+	var world: Node = _resolve_world()
+	if world == null:
+		_moving_frame_ready = true
+		return
+	var img: Image = null
+	if _using_mock_hook:
+		img = _build_moving_mock_image(_moving_frame_index)
+	else:
+		var vp: Viewport = world.get_viewport()
+		if vp != null:
+			var tex: ViewportTexture = vp.get_texture()
+			if tex != null:
+				img = tex.get_image()
+	var now_usec: int = Time.get_ticks_usec()
+	var dt_ms: float = maxf(0.05, float(now_usec - _last_poll_usec) / 1000.0)
+	_last_poll_usec = now_usec
+	var gpu_ms: float = _sample_gpu_frame_time_ms(world)
+	var rd: Dictionary = _query_visual_readiness(world, Vector3.ZERO)
+	var tiles: int = int(rd.get("loaded_tiles", 0)) + int(rd.get("refined_tiles", 0))
+	_moving_captured_frame = _analyze_moving_frame_image(img, dt_ms, gpu_ms, tiles)
+	_moving_frame_ready = true
+
+
+static func _build_moving_mock_image(frame_idx: int) -> Image:
+	var img: Image = Image.create(32, 18, false, Image.FORMAT_RGBA8)
+	var drift: float = clampf(float(frame_idx) * 0.002, 0.0, 0.12)
+	for y: int in range(18):
+		var sky_t: float = float(y) / 17.0
+		for x: int in range(32):
+			var u: float = float(x) / 31.0
+			var c: Color = Color(
+				clampf(0.42 + 0.12 * u + drift * 0.3, 0.0, 1.0),
+				clampf(0.46 + 0.10 * (1.0 - sky_t), 0.0, 1.0),
+				clampf(0.50 + 0.16 * (1.0 - sky_t), 0.0, 1.0),
+				1.0
+			)
+			img.set_pixel(x, y, c)
+	return img
+
+
+static func _analyze_moving_frame_image(img: Image, dt_ms: float, gpu_ms: float, tiles: int) -> Dictionary:
+	var gx: int = 16
+	var gy: int = 9
+	var grid_luma: PackedFloat32Array = PackedFloat32Array()
+	grid_luma.resize(gx * gy)
+	if img == null or img.is_empty():
+		return {
+			"mean_luma": 0.0,
+			"grid_luma": grid_luma,
+			"seam_px": 0.0,
+			"seam_continuity": 1.0,
+			"dt_ms": dt_ms,
+			"gpu_ms": gpu_ms,
+			"tiles": tiles,
+		}
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var sum_l: float = 0.0
+	for y: int in range(gy):
+		var py: int = clampi(int((float(y) + 0.5) / float(gy) * float(h)), 0, h - 1)
+		for x: int in range(gx):
+			var px: int = clampi(int((float(x) + 0.5) / float(gx) * float(w)), 0, w - 1)
+			var c: Color = img.get_pixel(px, py)
+			var lv: float = clampf(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 0.0, 1.0)
+			grid_luma[y * gx + x] = lv
+			sum_l += lv
+	var mean_l: float = sum_l / float(gx * gy)
+
+	# Inspect horizon band (rows 30%..55%) for horizontal void/tear discontinuities
+	var band_cols: int = mini(64, w)
+	var band_y0: int = clampi(int(float(h) * 0.30), 0, maxi(0, h - 2))
+	var band_y1: int = clampi(int(float(h) * 0.55), band_y0 + 1, h - 1)
+	var void_cols: int = 0
+	var max_gap_px: float = 0.0
+	for cx: int in range(band_cols):
+		var px: int = clampi(int((float(cx) + 0.5) / float(band_cols) * float(w)), 0, w - 1)
+		var col_void_run: int = 0
+		for py: int in range(band_y0, band_y1):
+			var pc: Color = img.get_pixel(px, py)
+			if pc.a < 0.05 or (pc.r <= 0.0005 and pc.g <= 0.0005 and pc.b <= 0.0005):
+				col_void_run += 1
+		if col_void_run > 0:
+			void_cols += 1
+			max_gap_px = maxf(max_gap_px, float(col_void_run))
+	var seam_cont: float = clampf(1.0 - float(void_cols) / float(maxi(1, band_cols)), 0.0, 1.0)
+	return {
+		"mean_luma": mean_l,
+		"grid_luma": grid_luma,
+		"seam_px": snappedf(max_gap_px, 0.01),
+		"seam_continuity": snappedf(seam_cont, 0.0001),
+		"dt_ms": dt_ms,
+		"gpu_ms": gpu_ms,
+		"tiles": tiles,
+	}
+
+
+func _ingest_moving_camera_frame(sample: Dictionary) -> void:
+	var mean_l: float = float(sample.get("mean_luma", 0.0))
+	var grid_l: PackedFloat32Array = sample.get("grid_luma", PackedFloat32Array()) as PackedFloat32Array
+	var tiles: int = int(sample.get("tiles", 0))
+	_moving_seam_px_samples.append(float(sample.get("seam_px", 0.0)))
+	_moving_seam_cont_samples.append(float(sample.get("seam_continuity", 1.0)))
+	_moving_frame_times_ms.append(float(sample.get("dt_ms", 0.0)))
+	var gm: float = float(sample.get("gpu_ms", 0.0))
+	if gm > 0.0:
+		_moving_gpu_times_ms.append(gm)
+
+	if mean_l < 0.015:
+		_moving_flicker_count += 1
+	elif _moving_prev_luma >= 0.0 and _moving_prev_prev_luma >= 0.0:
+		var d1: float = _moving_prev_luma - _moving_prev_prev_luma
+		var d2: float = mean_l - _moving_prev_luma
+		if absf(d1) > 0.22 and absf(d2) > 0.22 and (d1 * d2 < 0.0):
+			_moving_flicker_count += 1
+
+	if _moving_prev_grid_luma.size() == grid_l.size() and grid_l.size() > 0:
+		var mad: float = 0.0
+		var high_delta: int = 0
+		for i: int in range(grid_l.size()):
+			var d: float = absf(grid_l[i] - _moving_prev_grid_luma[i])
+			mad += d
+			if d > 0.30:
+				high_delta += 1
+		mad /= float(grid_l.size())
+		_moving_ghosting_sum += clampf(mad, 0.0, 1.0)
+		_moving_ghosting_samples += 1
+		if high_delta > grid_l.size() / 4 or (_moving_prev_tiles >= 0 and absi(tiles - _moving_prev_tiles) > 12):
+			_moving_lod_pop_count += 1
+
+	_moving_prev_prev_luma = _moving_prev_luma
+	_moving_prev_luma = mean_l
+	_moving_prev_grid_luma = grid_l
+	_moving_prev_tiles = tiles
+
+
+func _finalize_moving_camera_record(seq: Dictionary) -> Dictionary:
+	var frames_captured: int = _moving_frame_index
+	var flicker_rate: float = float(_moving_flicker_count) / float(maxi(1, frames_captured))
+	var ghosting_score: float = _moving_ghosting_sum / float(maxi(1, _moving_ghosting_samples))
+	var seam_p95: float = 0.0
+	if not _moving_seam_px_samples.is_empty():
+		var sorted_px: Array[float] = _moving_seam_px_samples.duplicate()
+		sorted_px.sort()
+		var p95_idx: int = clampi(int(ceil(0.95 * float(sorted_px.size()))) - 1, 0, sorted_px.size() - 1)
+		seam_p95 = sorted_px[p95_idx]
+	var seam_cont_min: float = 1.0
+	for sc: float in _moving_seam_cont_samples:
+		seam_cont_min = minf(seam_cont_min, sc)
+
+	var native_fp: bool = is_trusted_native_gpu_probe(_renderer_probe, _using_mock_hook)
+	var drv_name: String = str(_renderer_probe.get("rendering_driver", "dummy"))
+	var api_ver_str: String = str(_renderer_probe.get("gpu_api_version", ""))
+	var driver_full: String = drv_name if api_ver_str.is_empty() else ("%s %s" % [drv_name, api_ver_str])
+	var graphics_api: String = str(_renderer_probe.get("graphics_api", normalize_graphics_api(drv_name, api_ver_str)))
+	var seq_scaling_mode: String = _scaling_mode if not _scaling_mode.is_empty() else "native_1080p"
+
+	return {
+		"sequence_id": str(seq.get("sequence_id", "moving_seq_%02d" % (_moving_index + 1))),
+		"label": str(seq.get("label", "")),
+		"region": str(seq.get("region", "")),
+		"tour_profile": _tour_profile,
+		"scaling_mode": seq_scaling_mode,
+		"commit": _commit_hash,
+		"build_hash": _build_hash,
+		"asset_manifest_hash": _asset_manifest_hash,
+		"world_seed": _world_seed,
+		"device": str(_renderer_probe.get("gpu_device", "Dummy/Headless")),
+		"driver": driver_full,
+		"renderer": str(_renderer_probe.get("rendering_method", "dummy")),
+		"graphics_api": graphics_api,
+		"display_server": str(_renderer_probe.get("display_server", DisplayServer.get_name())),
+		"proof_backend": str(_renderer_probe.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": native_fp,
+		"is_native_gpu_verified": native_fp and frames_captured >= 30,
+		"is_mock_test": _using_mock_hook,
+		"frames_captured": frames_captured,
+		"flicker_count": _moving_flicker_count,
+		"flicker_rate": snappedf(flicker_rate, 0.0001),
+		"lod_pop_count": _moving_lod_pop_count,
+		"temporal_ghosting_score": snappedf(ghosting_score, 0.0001),
+		"horizon_seam_p95_px": snappedf(seam_p95, 0.01),
+		"horizon_seam_continuity": snappedf(seam_cont_min, 0.0001),
+		"horizon_seam_continuous": seam_p95 <= 2.0 and seam_cont_min >= 0.98,
+		"cpu_frame_ms": _compute_frame_time_stats(_moving_frame_times_ms),
+		"gpu_frame_ms": _compute_frame_time_stats(_moving_gpu_times_ms),
+	}

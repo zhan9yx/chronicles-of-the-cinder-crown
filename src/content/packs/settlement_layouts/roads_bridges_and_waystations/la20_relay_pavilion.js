@@ -366,7 +366,149 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.5,8,8.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2,0.625,-0.5],"yaw":0,"sizeM":[2,1.5,0.25],"options":["trim_timber","trim_weathered"]},{"id":"finish_trim_alt","kind":"wall","at":[2,0.625,-0.5],"yaw":0,"sizeM":[2,1.5,0.25],"options":["trim_timber","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"dispatch_kiosk_hall","floorId":0,"kind":"hall","x":-2,"z":-0.5,"hx":2.5,"hz":2.25,"floorY":0.625,"ceiling":4.125},{"roomId":"covered_hitching_shelter","floorId":0,"kind":"hall","x":2.75,"z":-0.5,"hx":1.75,"hz":2.25,"floorY":0.625,"ceiling":4.125}],"connectors":[{"id":"kiosk_to_shelter_passage","kind":"door","from":"dispatch_kiosk_hall","to":"covered_hitching_shelter","points":[[0,0.625,-0.5],[2,0.625,-0.5]]}],"targets":[{"id":"dispatch_focus","kind":"room","at":[-2,0.625,-0.5]},{"id":"hitching_focus","kind":"room","at":[2.75,0.625,-0.5]}],"parts":[{"id":"finish_trim","roomId":"dispatch_kiosk_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"dispatch_kiosk_hall","floorId":0,"kind":"hall","x":2,"z":-0.5,"hx":2.5,"hz":2.25,"floorY":0.625,"ceiling":4.125},{"roomId":"covered_hitching_shelter","floorId":0,"kind":"hall","x":-2.75,"z":-0.5,"hx":1.75,"hz":2.25,"floorY":0.625,"ceiling":4.125}],"connectors":[{"id":"kiosk_to_shelter_passage_alt","kind":"door","from":"dispatch_kiosk_hall","to":"covered_hitching_shelter","points":[[0,0.625,-0.5],[-2,0.625,-0.5]]}],"targets":[{"id":"dispatch_focus","kind":"room","at":[2,0.625,-0.5]},{"id":"hitching_focus","kind":"room","at":[-2.75,0.625,-0.5]}],"parts":[{"id":"finish_trim_alt","roomId":"dispatch_kiosk_hall"}]},{"id":"trim_timber","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: 'c10_rdw_highway_relay_pavilion_col_plinth',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -6, y: 0, z: -4 }),
+      max: Object.freeze({ x: 6, y: 0.3125, z: 4 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'c10_rdw_highway_relay_pavilion_col_roof',
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    tag: 'clay_tile_roof',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.875, y: 4.75, z: -3.875 }),
+      max: Object.freeze({ x: 5.875, y: 7.75, z: 3.125 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({
+      id: 1270,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 127,
+      bottomY: 0,
+      topY: 0.6875,
+      y: 0.6875,
+      minX: -5.25,
+      maxX: 5.25,
+      minZ: -3.25,
+      maxZ: 2.5,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]),
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_kiosk_approach',
+      kind: 'street',
+      at: Object.freeze([-2.03125, 0.4375, 3.71875]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({
+      id: 'dispatch_counter_top',
+      kind: 'decorative',
+      at: Object.freeze([-0.46875, 1.6875, -0.21875]),
+    }),
+    Object.freeze({
+      id: 'dispatch_counter_top_lod1',
+      kind: 'decorative',
+      at: Object.freeze([-0.5625, 1.75, -0.1875]),
+    }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'plinth_superstructure_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'kiosk_west_wall_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-5.125, 0.75, -2.5]),
+            Object.freeze([-5.125, 0.75, 0.0]),
+            Object.freeze([-5.125, 0.75, 2.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'south_facade_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-3.375, 0.75, 2.375]),
+            Object.freeze([-0.75, 0.75, 2.375]),
+            Object.freeze([0.75, 0.75, 2.375]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'shelter_east_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([5.0, 0.75, -2.5]),
+            Object.freeze([5.0, 0.75, 2.0]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [12, 7.75, 8], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [-2, 0.6875, -0.5], yaw: 0, sizeM: [2, 1.5, 0.25], options: ['trim_timber', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [
+        { roomId: 'dispatch_kiosk_hall', floorId: 0, kind: 'hall', x: -2.1875, z: -0.375, hx: 2.6875, hz: 2.5, floorY: 0.6875, ceiling: 3.8125 },
+        { roomId: 'covered_hitching_shelter', floorId: 0, kind: 'hall', x: 2.9375, z: -0.375, hx: 1.9375, hz: 2.5, floorY: 0.6875, ceiling: 3.8125 },
+      ],
+      connectors: [
+        {
+          id: 'kiosk_to_shelter_passage',
+          kind: 'door',
+          from: 'dispatch_kiosk_hall',
+          to: 'covered_hitching_shelter',
+          points: [[0.03125, 0.6875, -0.34375], [1.46875, 0.6875, -0.34375]],
+        },
+      ],
+      targets: [
+        { id: 'dispatch_focus', kind: 'room', at: [-2.03125, 0.6875, 0.78125] },
+        { id: 'hitching_focus', kind: 'room', at: [2.03125, 0.6875, 0.78125] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'dispatch_kiosk_hall' }],
+    },
+    { id: 'trim_timber', kind: 'wall', material: 'timber' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
@@ -891,6 +1033,7 @@ function _buildRoomKitBase(ctx = {}) {
   h.furnishingMeta = furnishingMeta;
   h.atomicSpec = atomicSpec;
   h.roomKit = roomKit;
+  h.architecture = architecture;
   return h;
 }
 
@@ -899,6 +1042,9 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  colliders,
+  buildingMeta,
+  architecture,
   fluidContainers,
   kineticParts,
   interactionSockets,
@@ -908,10 +1054,10 @@ export default Object.freeze({
   build,
 });
 
-const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_FLOORS = Object.freeze([0.6875]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  const handle = _buildRoomKitBase(ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;

@@ -289,7 +289,127 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.94,9.63,10.13],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"winch_cage_loading_bay","floorId":0,"floorY":0,"ceiling":3.4,"kind":"winch_station","x":0,"z":0,"hx":3.4,"hz":3}],"connectors":[],"targets":[{"id":"target_winch_bay","kind":"winch","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"winch_cage_loading_bay"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"winch_cage_loading_bay","floorId":0,"floorY":0,"ceiling":3.4,"kind":"winch_station","x":-1.5585,"z":0,"hx":1.8415,"hz":3},{"roomId":"winch_cage_loading_bay_alcove","floorId":0,"floorY":0,"ceiling":3.4,"kind":"alcove","x":1.9665,"z":0,"hx":1.4335,"hz":3}],"connectors":[{"id":"door_alt_winch_cage_loading_bay_alcove","kind":"doorway","from":"winch_cage_loading_bay","to":"winch_cage_loading_bay_alcove","points":[[-0.4536,0,0],[1.1064,0,0]]}],"targets":[{"id":"target_winch_bay","kind":"winch","at":[-1.5585,0,0]},{"id":"winch_cage_loading_bay_alcove_target","kind":"room","at":[1.9665,0,0]}],"parts":[{"id":"finish_trim","roomId":"winch_cage_loading_bay"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const colliders = Object.freeze([
+  Object.freeze({
+    id: 'col_winch_station_foundation',
+    kind: 'aabb',
+    layerMask: 1,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    isTrigger: false,
+    tag: 'foundation_plinth',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.46875, y: -0.875, z: -5.0625 }),
+      max: Object.freeze({ x: 5.46875, y: 0.375, z: 5.0625 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'col_winch_station_roof',
+    kind: 'aabb',
+    layerMask: 1,
+    ownerId: entryId,
+    floorId: 0,
+    revision: 1,
+    isTrigger: false,
+    tag: 'roof_shell',
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.46875, y: 4.625, z: -5.0625 }),
+      max: Object.freeze({ x: 5.46875, y: 9.625, z: 5.0625 }),
+    }),
+  }),
+]);
+
+export const buildingMeta = Object.freeze({
+  stories: 1,
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, topY: 0.4375 }),
+  ]),
+  colliders,
+});
+
+export const architecture = Object.freeze({
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_winch_portal',
+      kind: 'street',
+      at: Object.freeze([1.4375, 0.4375, 4.5]),
+    }),
+  ]),
+  targets: Object.freeze([
+    Object.freeze({ id: 'ore_basket_nw_top', kind: 'decorative', at: Object.freeze([3.15625, 1.0625, -3.375]) }),
+    Object.freeze({ id: 'ore_basket_sw_top', kind: 'decorative', at: Object.freeze([3.5625, 1.0625, -2.625]) }),
+    Object.freeze({ id: 'winch_drum_top', kind: 'decorative', at: Object.freeze([2.5, 1.8125, -0.6875]) }),
+    Object.freeze({ id: 'west_porch_bay', kind: 'decorative', at: Object.freeze([-3.875, 0.4375, 4.34375]) }),
+    Object.freeze({ id: 'ore_basket_nw_top_lod1', kind: 'decorative', at: Object.freeze([3.1875, 1.125, -3.375]) }),
+    Object.freeze({ id: 'ore_basket_sw_top_lod1', kind: 'decorative', at: Object.freeze([3.5625, 1.125, -2.625]) }),
+    Object.freeze({ id: 'winch_drum_top_lod1', kind: 'decorative', at: Object.freeze([2.5625, 1.875, -0.625]) }),
+    Object.freeze({ id: 'west_porch_bay_lod1', kind: 'decorative', at: Object.freeze([-3.8125, 0.5, 4.375]) }),
+  ]),
+  attachments: Object.freeze([
+    Object.freeze({
+      id: 'station_foundation_seat',
+      patches: Object.freeze([
+        Object.freeze({
+          id: 'nw_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, 0.5, -4.25]),
+            Object.freeze([-4.5, 0.5, -4.25]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'ne_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.625, 0.5, -4.25]),
+            Object.freeze([4.5, 0.5, -4.25]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'sw_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([-4.625, 0.5, 2.9375]),
+            Object.freeze([-4.5, 0.5, 2.9375]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'se_pier_seat',
+          axis: Object.freeze([0, 1, 0]),
+          samples: Object.freeze([
+            Object.freeze([4.625, 0.5, 2.9375]),
+            Object.freeze([4.5, 0.5, 2.9375]),
+          ]),
+        }),
+      ]),
+    }),
+  ]),
+});
+
+export const roomKit = {
+  slots: [
+    { id: 'plan_slot', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.94, 10.5, 10.13], options: ['plan_primary'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0.4375, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [
+        { roomId: 'winch_cage_loading_bay', floorId: 0, floorY: 0.4375, ceiling: 4.1875, kind: 'winch_station', x: 0.0, z: -0.35, hx: 4.1, hz: 3.4 },
+      ],
+      connectors: [],
+      targets: [
+        { id: 'target_winch_bay', kind: 'room', at: [0.5, 0.4375, -1.5] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'winch_cage_loading_bay' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
@@ -366,11 +486,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Projecting stone buttresses & iron-bolted timber pilasters on all 4 facades
-  for (const px of [A + 20, A + 44, MID_X - 8, MID_X + 22, B - 44, B - 20]) {
+  for (const px of [A + 20, A + 44, MID_X - 8, MID_X + 28, B - 44, B - 20]) {
     g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, MAT.timberDark);
-    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.timberDark);
     g.box(px - 2, STONE_H - 1, C - 4, px + 2, STONE_H + 2, C - 3, MAT.ironSteel, 'metal');
-    g.box(px - 2, STONE_H - 1, D_WALL + 3, px + 2, STONE_H + 2, D_WALL + 4, MAT.ironSteel, 'metal');
+    if (px !== MID_X + 28) {
+      g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.timberDark);
+      g.box(px - 2, STONE_H - 1, D_WALL + 3, px + 2, STONE_H + 2, D_WALL + 4, MAT.ironSteel, 'metal');
+    }
   }
   for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
     g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, MAT.timberDark);
@@ -424,6 +546,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     joint: PALETTE.stoneDark,
     key: PALETTE.ironSteel,
   });
+  // Keep full clear reveal through the masonry portal without jamb overlap
+  clearBox(g, DOOR_CX - DOOR_HW, FLOOR_Y + 1, D_WALL - 5, DOOR_CX + DOOR_HW, DOOR_TOP, D_WALL + 5);
 
   // 5. Iron-Mullioned Pass-Through Real Glass Control Windows on All 4 Facades (20 glassPanes)
   // Front facade (5 windows)
@@ -705,6 +829,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.roomKit = roomKit;
+  handle.architecture = architecture;
   handle.kineticMetadata = Object.freeze({
     winchDrum: 'static_cable_wound_iron_drum',
     sheaveWheel: 'static_headframe_crown_pulley',
@@ -715,7 +840,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   return shiftHandleY(handle, MIN_Y);
 }
 
-const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_FLOORS = Object.freeze([0.4375]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);

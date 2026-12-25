@@ -1904,6 +1904,10 @@ function laRoadwaySpec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.architecture && mod.roomKit ? { roomKit: mod.roomKit } : {}),
+    ...(mod.architecture && mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
+    ...(mod.architecture && mod.colliders ? { colliders: mod.colliders } : {}),
     build: (idOrCtx, ctx = {}) =>
       finalizeLaRoadwayHandle(mod.build(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx), mod),
   };
@@ -2079,17 +2083,22 @@ export function upgradePart1RoadwayEntry(entry) {
       min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
       max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
     });
+    const entryColliders = cfg.colliders ?? upgraded.colliders;
     const buildingMeta = entry.buildingMeta
       ? Object.freeze({
           ...entry.buildingMeta,
+          ...(cfg.buildingMeta ?? {}),
           voxelSizeMeters: voxelM,
-          colliders: upgraded.colliders,
+          colliders: entryColliders,
           zeroFloatingVoxelsVerified: true,
         })
       : undefined;
     return Object.freeze({
       ...upgraded,
       bounds,
+      colliders: entryColliders,
+      ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
+      ...(cfg.roomKit ? { roomKit: cfg.roomKit } : {}),
       ...(buildingMeta ? { buildingMeta } : {}),
     });
   }

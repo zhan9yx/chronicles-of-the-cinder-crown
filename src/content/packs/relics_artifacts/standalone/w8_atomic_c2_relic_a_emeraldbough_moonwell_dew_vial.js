@@ -9,7 +9,7 @@
  * blue/cyan water voxels).
  */
 
-import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const ITEM_ID = 'c2_relic_a_emeraldbough_moonwell_dew_vial';
 export const entryId = ITEM_ID;
@@ -202,25 +202,14 @@ export function build(idOrOpts = {}, maybeOpts) {
   const lodLevel = Math.max(0, Number(opts.lodLevel ?? opts.lod ?? 0) || 0);
   const g = buildGrid();
   opts.inspectGrid?.(g, 'root');
-  const meshed = g.meshWithBakedAO({ lodStep: lodLevel >= 1 ? 2 : 1 });
-  const stats = {
-    ...meshed.stats,
-    vertexCount: meshed.stats?.vertexCount ?? 0,
-    solidVoxels: meshed.stats?.solidVoxels ?? g.countSolid(),
-    voxelSizeMeters: meshed.stats?.voxelSizeMeters ?? (BASE_VOXEL_SIZE * (lodLevel >= 1 ? 2 : 1)),
-    drawCalls: meshed.stats?.drawCalls ?? Math.max(1, meshed.buffers?.length ?? 1),
-    distinctColorCount: meshed.stats?.distinctColorCount ?? 0,
-  };
-  return {
-    ...meshed,
-    id: ITEM_ID,
-    entryId: ITEM_ID,
-    stats,
-    atomicSpec,
-    interactionSockets,
-    fluidContainers,
-    materialKeys: g.materialKeys,
-  };
+  const handle = buildCraftAssetHandle(ITEM_ID, g, { lodLevel, lod: lodLevel });
+  handle.id = ITEM_ID;
+  handle.entryId = ITEM_ID;
+  handle.atomicSpec = atomicSpec;
+  handle.interactionSockets = interactionSockets;
+  handle.fluidContainers = fluidContainers;
+  handle.materialKeys = g.materialKeys;
+  return handle;
 }
 
 export function buildVisual(idOrOpts = {}, maybeOpts) {

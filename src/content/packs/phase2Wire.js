@@ -106,16 +106,23 @@ const FORWARDED_SIDECARS = Object.freeze([
   'weatherRecipe',
 ]);
 const FLUID_SIDECARS = new Set(['fluidContainers', 'fluidSources', 'hydroRotors']);
+const ARCHITECTURAL_ROOMKIT_CATEGORIES = new Set(['building', 'complex']);
 const SIDECAR_UPPER_NAMES = Object.freeze(
   Object.fromEntries(FORWARDED_SIDECARS.map((k) => [k, k.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()]))
 );
 
-function readModSidecars(mod, def, { skipFluid = false } = {}) {
+function readModSidecars(mod, def, { skipFluid = false, nonArchitecturalRoomKit = false } = {}) {
   const out = {};
   for (const key of FORWARDED_SIDECARS) {
     if (skipFluid && FLUID_SIDECARS.has(key)) continue;
     const value = mod?.[key] ?? mod?.[SIDECAR_UPPER_NAMES[key]] ?? def?.[key];
-    if (value !== undefined && value !== null) out[key] = value;
+    if (value !== undefined && value !== null) {
+      if (key === 'roomKit' && nonArchitecturalRoomKit) {
+        out.cabinRoomKit = value;
+      } else {
+        out[key] = value;
+      }
+    }
   }
   return out;
 }
@@ -728,7 +735,11 @@ function wireCraftEntry(entry, cfg, packId = '') {
   const modKineticParts = mod.kineticParts ?? def?.kineticParts ?? cfgKp ?? null;
   const modBuilding = mod.buildingMeta ?? def?.buildingMeta ?? null;
   const modInteractionSockets = mod.interactionSockets ?? def?.interactionSockets ?? cfgSock ?? null;
-  const modSidecars = readModSidecars(mod, def, { skipFluid: true });
+  const isArchitecturalEntry = ARCHITECTURAL_ROOMKIT_CATEGORIES.has(baseEntry.category);
+  const modSidecars = readModSidecars(mod, def, {
+    skipFluid: true,
+    nonArchitecturalRoomKit: !isArchitecturalEntry,
+  });
 
   const buildFn = (id, ctx = {}) => {
     let handle = rawBuild(id, ctx);

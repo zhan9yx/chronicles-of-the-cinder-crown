@@ -626,10 +626,11 @@ fn catalog_admission_consumes_flora_and_local_details_and_forbids_dioramas() {
     println!(
         "catalog consumption flora {flora}/{flora_total} (surface {flora_surface}) local_detail {details}/{local_details} biome_wonder {wonders} (stamp-routed {stamps}) macro_rejected {macro_rows}"
     );
-    assert_eq!(flora_total, 137);
-    assert_eq!(local_details, 41);
+    assert_eq!(flora_total, 161);
+    assert_eq!(flora_surface, 158);
+    assert_eq!(local_details, 42);
     assert_eq!(flora, flora_surface, "every surface-biome flora entry has an ecology slot");
-    assert_eq!(details, 41, "all landform local details are consumable");
+    assert_eq!(details, 42, "all landform local details are consumable");
     assert_eq!(wonder_admitted, wonder_expected, "natural landmark and vegetation-cluster wonders are consumed");
     assert!(wonders >= 25);
     assert_eq!(macro_rows, 90, "every landform prototype is generator-only");

@@ -44,6 +44,7 @@ $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $GodotDir = Join-Path $RepoRoot "godot"
 $RustDir = Join-Path $RepoRoot "rust"
 $ValidatorScript = Join-Path $RepoRoot "scripts\visual\check-delivery-visual-receipts.mjs"
+$StrictDeliveryGateScript = Join-Path $RepoRoot "scripts\engineering\check-delivery-visuals.mjs"
 $TourConfigPath = Join-Path $GodotDir "data\visual_tour_delivery.json"
 
 function Test-GodotVersionMeetsMin {
@@ -114,6 +115,9 @@ if (-not (Test-Path $TourConfigPath -PathType Leaf)) {
 }
 if (-not (Test-Path $ValidatorScript -PathType Leaf)) {
     throw "Missing delivery visual receipt validator: $ValidatorScript"
+}
+if (-not (Test-Path $StrictDeliveryGateScript -PathType Leaf)) {
+    throw "Missing M4-03 strict delivery visuals gate: $StrictDeliveryGateScript"
 }
 
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
@@ -238,12 +242,44 @@ if (-not $SkipValidate) {
         $valArgs.Add("default_player_scaling")
     }
 
-    Write-Host "[verify-desktop] Validating delivery receipts: node $($valArgs -join ' ')"
+    Write-Host "[verify-desktop] Validating M1-01 delivery receipts: node $($valArgs -join ' ')"
     if (-not $DryRun) {
         & node @valArgs
         if ($LASTEXITCODE -ne 0) {
-            throw "Delivery visual receipt validation FAILED (exit code $LASTEXITCODE)."
+            throw "M1-01 delivery visual receipt validation FAILED (exit code $LASTEXITCODE)."
         }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Cameras) -and [string]::IsNullOrWhiteSpace($Conditions)) {
+        $m4Args = New-Object System.Collections.Generic.List[string]
+        $m4Args.Add($StrictDeliveryGateScript)
+        $m4Args.Add("--manifest")
+        $m4Args.Add($TourConfigPath)
+        if ($Profile -eq "both") {
+            $m4Args.Add("--native-receipts")
+            $m4Args.Add((Join-Path $NativeOutDir "tour_receipt.json"))
+            $m4Args.Add("--scaling-receipts")
+            $m4Args.Add((Join-Path $PlayerOutDir "tour_receipt.json"))
+        } elseif ($Profile -eq "native_1080p") {
+            $m4Args.Add("--native-receipts")
+            $m4Args.Add((Join-Path $NativeOutDir "tour_receipt.json"))
+        } else {
+            $m4Args.Add("--scaling-receipts")
+            $m4Args.Add((Join-Path $PlayerOutDir "tour_receipt.json"))
+        }
+        $m4Args.Add("--strict")
+        $m4Args.Add("--verify-files")
+        $m4Args.Add("--json")
+
+        Write-Host "[verify-desktop] Validating M4-03 strict delivery gate: node $($m4Args -join ' ')"
+        if (-not $DryRun) {
+            & node @m4Args
+            if ($LASTEXITCODE -ne 0) {
+                throw "M4-03 strict delivery visuals gate FAILED (exit code $LASTEXITCODE)."
+            }
+        }
+    } else {
+        Write-Host "[verify-desktop] Skipping M4-03 full-coverage strict gate because -Cameras/-Conditions filter is active."
     }
 }
 

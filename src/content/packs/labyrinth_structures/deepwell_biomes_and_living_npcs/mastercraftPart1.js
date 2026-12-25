@@ -2381,6 +2381,10 @@ function laC7CampSpec(mod, span) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(mod.architecture ? { architecture: mod.architecture } : {}),
+    ...(mod.architecture && mod.roomKit ? { roomKit: mod.roomKit } : {}),
+    ...(mod.architecture && mod.colliders ? { colliders: mod.colliders } : {}),
+    ...(mod.architecture && mod.buildingMeta ? { buildingMeta: mod.buildingMeta } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaC7CampHandle(mod.build(id, ctx), mod, vs, gradeCells),
   });
 }
@@ -2509,11 +2513,17 @@ function buildLaC7CampSpatial(entry, cfg) {
 
 function upgradeLaC7CampEntry(entry, cfg) {
   const sp = buildLaC7CampSpatial(entry, cfg);
+  const colliders = cfg.colliders ?? sp.colliders;
+  const buildingMeta = cfg.buildingMeta
+    ? Object.freeze({ ...(sp.buildingMeta ?? {}), ...cfg.buildingMeta, colliders })
+    : sp.buildingMeta;
   return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
     bounds: sp.bounds,
-    colliders: sp.colliders,
-    ...(sp.buildingMeta ? { buildingMeta: sp.buildingMeta } : {}),
+    colliders,
+    ...(buildingMeta ? { buildingMeta } : {}),
     ...(sp.foundationMeta ? { foundationMeta: sp.foundationMeta } : {}),
+    ...(cfg.architecture ? { architecture: cfg.architecture } : {}),
+    ...(cfg.roomKit ? { roomKit: cfg.roomKit } : {}),
     allowSubmergedBelowZero: sp.allowSubmergedBelowZero,
     ...sp.extra,
   });
