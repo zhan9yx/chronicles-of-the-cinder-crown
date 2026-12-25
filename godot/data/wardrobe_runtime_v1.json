@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "m3_schema_version": 2,
-  "phase1_sha256": "5dbe9f5cf271b5e7a54d17a2591d0a33089d37e1df4c54ebd3065e593a90bb98",
+  "phase1_sha256": "355fb66b063d380439a4257359acd2a9c0206641fa00881775832947d743d1c8",
   "admission_scope": "M3-02 multi-bone, multi-layer 7-slot runtime wardrobe (native_fit + adapted_fit + verified_layered_fit; cloth capes gated for M3-03)",
   "layer_clearances_m": {
     "1": 0.008,
@@ -22384,7 +22384,2709 @@
       "host_slot": "upper_outfit",
       "mount_slot": "outer_top",
       "layer": 2,
-      "pairs": {}
+      "pairs": {
+        "c2_rc_race_morningstar_human": {
+          "ok": true,
+          "status": "adapted_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.03197,
+                0.008
+              ],
+              "origin_delta": [
+                0,
+                -0.01303,
+                0.017
+              ],
+              "scale": [
+                1.0443,
+                1.01338,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.27518,
+                -0.002
+              ],
+              "origin_delta": [
+                0,
+                -0.00282,
+                0.013
+              ],
+              "scale": [
+                1.10256,
+                1.01338,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.20784,
+                1.35454,
+                -0.01195
+              ],
+              "origin_delta": [
+                0.00516,
+                -0.04246,
+                0.00005
+              ],
+              "scale": [
+                1,
+                0.97925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.26112,
+                1.09209,
+                -0.04944
+              ],
+              "origin_delta": [
+                0.00488,
+                -0.03391,
+                -0.03644
+              ],
+              "scale": [
+                0.95238,
+                1.13058,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.20784,
+                1.35454,
+                -0.01195
+              ],
+              "origin_delta": [
+                -0.00516,
+                -0.04246,
+                0.00005
+              ],
+              "scale": [
+                1,
+                0.97925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.26112,
+                1.09209,
+                -0.04944
+              ],
+              "origin_delta": [
+                -0.00488,
+                -0.03391,
+                -0.03644
+              ],
+              "scale": [
+                0.95238,
+                1.13058,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_steppe_nomad_human": {
+          "ok": true,
+          "status": "adapted_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.02,
+                0.008
+              ],
+              "origin_delta": [
+                0,
+                -0.025,
+                0.017
+              ],
+              "scale": [
+                1.0443,
+                1,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.26,
+                -0.002
+              ],
+              "origin_delta": [
+                0,
+                -0.018,
+                0.013
+              ],
+              "scale": [
+                1.10256,
+                1,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.212,
+                1.338,
+                -0.012
+              ],
+              "origin_delta": [
+                0.001,
+                -0.059,
+                0
+              ],
+              "scale": [
+                0.90909,
+                0.9925,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.266,
+                1.072,
+                -0.05
+              ],
+              "origin_delta": [
+                0,
+                -0.054,
+                -0.037
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.212,
+                1.338,
+                -0.012
+              ],
+              "origin_delta": [
+                -0.001,
+                -0.059,
+                0
+              ],
+              "scale": [
+                0.90909,
+                0.9925,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.266,
+                1.072,
+                -0.05
+              ],
+              "origin_delta": [
+                0,
+                -0.054,
+                -0.037
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_wood_elf": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.04175,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                -0.00325,
+                0.01688
+              ],
+              "scale": [
+                0.85443,
+                0.93123,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.26525,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                -0.01275,
+                0.01303
+              ],
+              "scale": [
+                0.94872,
+                0.93123,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.18467,
+                1.33706,
+                -0.01188
+              ],
+              "origin_delta": [
+                0.02833,
+                -0.05994,
+                0.00012
+              ],
+              "scale": [
+                1,
+                0.9925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.23867,
+                1.07106,
+                -0.04988
+              ],
+              "origin_delta": [
+                0.02733,
+                -0.05494,
+                -0.03688
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.18467,
+                1.33706,
+                -0.01188
+              ],
+              "origin_delta": [
+                -0.02833,
+                -0.05994,
+                0.00012
+              ],
+              "scale": [
+                1,
+                0.9925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.23867,
+                1.07106,
+                -0.04988
+              ],
+              "origin_delta": [
+                -0.02733,
+                -0.05494,
+                -0.03688
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_astral_high_elf": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.07768,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                0.03268,
+                0.01688
+              ],
+              "scale": [
+                0.91772,
+                0.97153,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.31085,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                0.03285,
+                0.01303
+              ],
+              "scale": [
+                1.05128,
+                0.97153,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.20032,
+                1.38597,
+                -0.01199
+              ],
+              "origin_delta": [
+                0.01268,
+                -0.01103,
+                0.00001
+              ],
+              "scale": [
+                1,
+                1.01898,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.25576,
+                1.11288,
+                -0.051
+              ],
+              "origin_delta": [
+                0.01024,
+                -0.01312,
+                -0.038
+              ],
+              "scale": [
+                0.95238,
+                1.17641,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.20032,
+                1.38597,
+                -0.01199
+              ],
+              "origin_delta": [
+                -0.01268,
+                -0.01103,
+                0.00001
+              ],
+              "scale": [
+                1,
+                1.01898,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.25576,
+                1.11288,
+                -0.051
+              ],
+              "origin_delta": [
+                -0.01024,
+                -0.01312,
+                -0.038
+              ],
+              "scale": [
+                0.95238,
+                1.17641,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_underdark_drow": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.02978,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                -0.01522,
+                0.01688
+              ],
+              "scale": [
+                0.85443,
+                0.91783,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.25006,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                -0.02794,
+                0.01303
+              ],
+              "scale": [
+                0.94872,
+                0.91783,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.18384,
+                1.32083,
+                -0.01183
+              ],
+              "origin_delta": [
+                0.02916,
+                -0.07617,
+                0.00017
+              ],
+              "scale": [
+                1,
+                0.97925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.23712,
+                1.05838,
+                -0.04932
+              ],
+              "origin_delta": [
+                0.02888,
+                -0.06762,
+                -0.03632
+              ],
+              "scale": [
+                0.95238,
+                1.13058,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.18384,
+                1.32083,
+                -0.01183
+              ],
+              "origin_delta": [
+                -0.02916,
+                -0.07617,
+                0.00017
+              ],
+              "scale": [
+                1,
+                0.97925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.23712,
+                1.05838,
+                -0.04932
+              ],
+              "origin_delta": [
+                -0.02888,
+                -0.06762,
+                -0.03632
+              ],
+              "scale": [
+                0.95238,
+                1.13058,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_rivervale_lightfoot_halfling": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                0.56253,
+                0.00581
+              ],
+              "origin_delta": [
+                0,
+                -0.48247,
+                0.01481
+              ],
+              "scale": [
+                0.79114,
+                0.55,
+                0.83766
+              ],
+              "radial_scale_z_front": 0.81818,
+              "radial_scale_z_back": 0.85714,
+              "radial_push": [
+                0.06,
+                0,
+                -0.06
+              ],
+              "radial_push_z": [
+                0,
+                0.06
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                0.69453,
+                -0.00145
+              ],
+              "origin_delta": [
+                0,
+                -0.58347,
+                0.01355
+              ],
+              "scale": [
+                0.74359,
+                0.55,
+                0.8575
+              ],
+              "radial_scale_z_front": 0.84,
+              "radial_scale_z_back": 0.875,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.13144,
+                0.73699,
+                -0.00815
+              ],
+              "origin_delta": [
+                0.08156,
+                -0.66001,
+                0.00385
+              ],
+              "scale": [
+                0.81818,
+                0.58228,
+                1.06586
+              ],
+              "radial_scale_z_front": 1.04839,
+              "radial_scale_z_back": 1.08333,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.16312,
+                0.58094,
+                -0.03044
+              ],
+              "origin_delta": [
+                0.10288,
+                -0.54506,
+                -0.01744
+              ],
+              "scale": [
+                0.83333,
+                0.67223,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.13144,
+                0.73699,
+                -0.00815
+              ],
+              "origin_delta": [
+                -0.08156,
+                -0.66001,
+                0.00385
+              ],
+              "scale": [
+                0.81818,
+                0.58228,
+                1.06586
+              ],
+              "radial_scale_z_front": 1.04839,
+              "radial_scale_z_back": 1.08333,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.16312,
+                0.58094,
+                -0.03044
+              ],
+              "origin_delta": [
+                -0.10288,
+                -0.54506,
+                -0.01744
+              ],
+              "scale": [
+                0.83333,
+                0.67223,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_clockwork_rock_gnome": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                0.57277,
+                0.00611
+              ],
+              "origin_delta": [
+                0,
+                -0.47223,
+                0.01511
+              ],
+              "scale": [
+                0.79114,
+                0.55,
+                0.8842
+              ],
+              "radial_scale_z_front": 0.86364,
+              "radial_scale_z_back": 0.90476,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                0.70477,
+                -0.00153
+              ],
+              "origin_delta": [
+                0,
+                -0.57323,
+                0.01347
+              ],
+              "scale": [
+                0.74359,
+                0.55,
+                0.93917
+              ],
+              "radial_scale_z_front": 0.92,
+              "radial_scale_z_back": 0.95833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.13533,
+                0.74707,
+                -0.00851
+              ],
+              "origin_delta": [
+                0.07767,
+                -0.64993,
+                0.00349
+              ],
+              "scale": [
+                0.90909,
+                0.5955,
+                1.14785
+              ],
+              "radial_scale_z_front": 1.12903,
+              "radial_scale_z_back": 1.16667,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.16773,
+                0.58747,
+                -0.03131
+              ],
+              "origin_delta": [
+                0.09827,
+                -0.53853,
+                -0.01831
+              ],
+              "scale": [
+                0.83333,
+                0.68749,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.13533,
+                0.74707,
+                -0.00851
+              ],
+              "origin_delta": [
+                -0.07767,
+                -0.64993,
+                0.00349
+              ],
+              "scale": [
+                0.90909,
+                0.5955,
+                1.14785
+              ],
+              "radial_scale_z_front": 1.12903,
+              "radial_scale_z_back": 1.16667,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.16773,
+                0.58747,
+                -0.03131
+              ],
+              "origin_delta": [
+                -0.09827,
+                -0.53853,
+                -0.01831
+              ],
+              "scale": [
+                0.83333,
+                0.68749,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0.01,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_diplomat_half_elf": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.03878,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                -0.00622,
+                0.01688
+              ],
+              "scale": [
+                0.98101,
+                0.98705,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.27567,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                -0.00233,
+                0.01303
+              ],
+              "scale": [
+                1.05128,
+                0.98705,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.202,
+                1.3525,
+                -0.01188
+              ],
+              "origin_delta": [
+                0.011,
+                -0.0445,
+                0.00012
+              ],
+              "scale": [
+                1,
+                0.9925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.256,
+                1.0865,
+                -0.04988
+              ],
+              "origin_delta": [
+                0.01,
+                -0.0395,
+                -0.03688
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.202,
+                1.3525,
+                -0.01188
+              ],
+              "origin_delta": [
+                -0.011,
+                -0.0445,
+                0.00012
+              ],
+              "scale": [
+                1,
+                0.9925,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.256,
+                1.0865,
+                -0.04988
+              ],
+              "origin_delta": [
+                -0.01,
+                -0.0395,
+                -0.03688
+              ],
+              "scale": [
+                0.95238,
+                1.14584,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_dawn_aasimar": {
+          "ok": true,
+          "status": "adapted_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.07603,
+                0.008
+              ],
+              "origin_delta": [
+                0,
+                0.03103,
+                0.017
+              ],
+              "scale": [
+                1.0443,
+                1.03755,
+                1.11688
+              ],
+              "radial_scale_z_front": 1.09091,
+              "radial_scale_z_back": 1.14286,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.32504,
+                -0.002
+              ],
+              "origin_delta": [
+                0,
+                0.04704,
+                0.013
+              ],
+              "scale": [
+                1.10256,
+                1.03755,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.21448,
+                1.40594,
+                -0.01216
+              ],
+              "origin_delta": [
+                -0.00148,
+                0.00894,
+                -0.00016
+              ],
+              "scale": [
+                1,
+                1.03223,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.27064,
+                1.1293,
+                -0.05168
+              ],
+              "origin_delta": [
+                -0.00464,
+                0.0033,
+                -0.03868
+              ],
+              "scale": [
+                0.95238,
+                1.19167,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.21448,
+                1.40594,
+                -0.01216
+              ],
+              "origin_delta": [
+                0.00148,
+                0.00894,
+                -0.00016
+              ],
+              "scale": [
+                1,
+                1.03223,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.27064,
+                1.1293,
+                -0.05168
+              ],
+              "origin_delta": [
+                0.00464,
+                0.0033,
+                -0.03868
+              ],
+              "scale": [
+                0.95238,
+                1.19167,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_cinder_tiefling": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.05018,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                0.00518,
+                0.01688
+              ],
+              "scale": [
+                0.98101,
+                0.99606,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.28923,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                0.01123,
+                0.01303
+              ],
+              "scale": [
+                1.10256,
+                0.99606,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.20616,
+                1.36671,
+                -0.01193
+              ],
+              "origin_delta": [
+                0.00684,
+                -0.03029,
+                0.00007
+              ],
+              "scale": [
+                1,
+                1.00576,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.26088,
+                1.09716,
+                -0.05044
+              ],
+              "origin_delta": [
+                0.00512,
+                -0.02884,
+                -0.03744
+              ],
+              "scale": [
+                0.95238,
+                1.1611,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.20616,
+                1.36671,
+                -0.01193
+              ],
+              "origin_delta": [
+                -0.00684,
+                -0.03029,
+                0.00007
+              ],
+              "scale": [
+                1,
+                1.00576,
+                1.22984
+              ],
+              "radial_scale_z_front": 1.20968,
+              "radial_scale_z_back": 1.25,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.26088,
+                1.09716,
+                -0.05044
+              ],
+              "origin_delta": [
+                -0.00512,
+                -0.02884,
+                -0.03744
+              ],
+              "scale": [
+                0.95238,
+                1.1611,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_astral_bladekin": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                1.10297,
+                0.00788
+              ],
+              "origin_delta": [
+                0,
+                0.05797,
+                0.01688
+              ],
+              "scale": [
+                0.91772,
+                1.00871,
+                1.07035
+              ],
+              "radial_scale_z_front": 1.04545,
+              "radial_scale_z_back": 1.09524,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.34506,
+                -0.00197
+              ],
+              "origin_delta": [
+                0,
+                0.06706,
+                0.01303
+              ],
+              "scale": [
+                1.05128,
+                1.00871,
+                1.18416
+              ],
+              "radial_scale_z_front": 1.16,
+              "radial_scale_z_back": 1.20833,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.2028,
+                1.42304,
+                -0.01215
+              ],
+              "origin_delta": [
+                0.0102,
+                0.02604,
+                -0.00015
+              ],
+              "scale": [
+                1,
+                1.05867,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.2604,
+                1.13931,
+                -0.05268
+              ],
+              "origin_delta": [
+                0.0056,
+                0.01331,
+                -0.03968
+              ],
+              "scale": [
+                0.95238,
+                1.22223,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.2028,
+                1.42304,
+                -0.01215
+              ],
+              "origin_delta": [
+                -0.0102,
+                0.02604,
+                -0.00015
+              ],
+              "scale": [
+                1,
+                1.05867,
+                1.31182
+              ],
+              "radial_scale_z_front": 1.29032,
+              "radial_scale_z_back": 1.33333,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.2604,
+                1.13931,
+                -0.05268
+              ],
+              "origin_delta": [
+                -0.0056,
+                0.01331,
+                -0.03968
+              ],
+              "scale": [
+                0.95238,
+                1.22223,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0,
+                0,
+                0.01
+              ],
+              "radial_push_z": [
+                0.01,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        },
+        "c2_rc_race_sporelight_myconid_kin": {
+          "ok": true,
+          "status": "verified_layered_fit",
+          "bone_transforms": {
+            "spine": {
+              "ref_origin": [
+                0,
+                1.045,
+                -0.009
+              ],
+              "target_origin": [
+                0,
+                0.98798,
+                0.00832
+              ],
+              "origin_delta": [
+                0,
+                -0.05702,
+                0.01732
+              ],
+              "scale": [
+                1.10759,
+                0.98976,
+                1.16342
+              ],
+              "radial_scale_z_front": 1.13636,
+              "radial_scale_z_back": 1.19048,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "chest": {
+              "ref_origin": [
+                0,
+                1.278,
+                -0.015
+              ],
+              "target_origin": [
+                0,
+                1.22552,
+                -0.00208
+              ],
+              "origin_delta": [
+                0,
+                -0.05248,
+                0.01292
+              ],
+              "scale": [
+                1.10256,
+                0.98976,
+                1.26584
+              ],
+              "radial_scale_z_front": 1.24,
+              "radial_scale_z_back": 1.29167,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.L": {
+              "ref_origin": [
+                -0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                -0.20702,
+                1.30292,
+                -0.01221
+              ],
+              "origin_delta": [
+                0.00598,
+                -0.09408,
+                -0.00021
+              ],
+              "scale": [
+                1.09091,
+                0.96607,
+                1.47581
+              ],
+              "radial_scale_z_front": 1.45161,
+              "radial_scale_z_back": 1.5,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.L": {
+              "ref_origin": [
+                -0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                -0.25958,
+                1.04401,
+                -0.0492
+              ],
+              "origin_delta": [
+                0.00642,
+                -0.08199,
+                -0.0362
+              ],
+              "scale": [
+                0.95238,
+                1.11523,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "upperArm.R": {
+              "ref_origin": [
+                0.213,
+                1.397,
+                -0.012
+              ],
+              "target_origin": [
+                0.20702,
+                1.30292,
+                -0.01221
+              ],
+              "origin_delta": [
+                -0.00598,
+                -0.09408,
+                -0.00021
+              ],
+              "scale": [
+                1.09091,
+                0.96607,
+                1.47581
+              ],
+              "radial_scale_z_front": 1.45161,
+              "radial_scale_z_back": 1.5,
+              "radial_push": [
+                0,
+                0,
+                0
+              ],
+              "radial_push_z": [
+                0,
+                0
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            },
+            "forearm.R": {
+              "ref_origin": [
+                0.266,
+                1.126,
+                -0.013
+              ],
+              "target_origin": [
+                0.25958,
+                1.04401,
+                -0.0492
+              ],
+              "origin_delta": [
+                -0.00642,
+                -0.08199,
+                -0.0362
+              ],
+              "scale": [
+                0.95238,
+                1.11523,
+                0.95788
+              ],
+              "radial_scale_z_front": 0.9375,
+              "radial_scale_z_back": 0.97826,
+              "radial_push": [
+                0.01,
+                0,
+                -0.01
+              ],
+              "radial_push_z": [
+                0,
+                0.01
+              ],
+              "clearance_m": 0.018,
+              "is_identity": false
+            }
+          },
+          "occlusion_regions": [
+            "ABDOMEN",
+            "CHEST",
+            "FOREARM_L",
+            "FOREARM_R"
+          ],
+          "layer_clearance_m": 0.018
+        }
+      },
+      "bake": "res://assets/wardrobe_r6/c11_wda_hum_linen_farmer_tunic.json",
+      "bind_bone": "spine",
+      "bind_bones": [
+        "spine",
+        "chest",
+        "upperArm.L",
+        "forearm.L",
+        "upperArm.R",
+        "forearm.R"
+      ],
+      "part_bones": {
+        "Part_spine_0": "spine",
+        "Part_chest_1": "chest",
+        "Part_upperArm_L_2": "upperArm.L",
+        "Part_forearm_L_3": "forearm.L",
+        "Part_upperArm_R_4": "upperArm.R",
+        "Part_forearm_R_5": "forearm.R"
+      },
+      "allowed_host_slots": [
+        "upper_outfit"
+      ],
+      "dye_channels": {
+        "silk": "secondary_dye",
+        "fabric": "primary_dye"
+      }
     },
     "c11_wda_hum_newsboy_soft_cap": {
       "name_zh": "报童宽檐呢帽",

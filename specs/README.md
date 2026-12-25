@@ -19,7 +19,7 @@
 
 ---
 
-## 2. Voxel V3 Craft & QA Skills (`docs/voxel_v3_skills/00..23`)
+## 2. Voxel V3 Craft & QA Skills (`docs/voxel_v3_skills/00..24`)
 
 | # | Skill Document | Domain / Purpose |
 |---:|---|---|
@@ -48,6 +48,7 @@
 | 21 | [21_UNIFIED_ASSET_STANDARD.md](../docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) | **Master Unified Asset Standard** (single-version gold policy, precision, relief, `MegaFacadeCraftV2`, CI gates) |
 | 22 | [22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md](../docs/voxel_v3_skills/22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md) | Humanoid Rev C3 facial craft, Option B eyes, and 12 expression presets |
 | 23 | [23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md](../docs/voxel_v3_skills/23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md) | Seven-pillar multi-angle offline visual QA methodology |
+| 24 | [24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md](../docs/voxel_v3_skills/24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md) | Living local subagent deep-polish loop, tiered model routing, architectural/texture craft, and IK/wardrobe invariants |
 
 ---
 

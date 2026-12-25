@@ -12712,8 +12712,8 @@
       "indexedItems": 287,
       "races": 17,
       "runtimeItems": 287,
-      "admittedItems": 174,
-      "admittedPairs": 1604,
+      "admittedItems": 175,
+      "admittedPairs": 1616,
       "rejectedPairs": 218,
       "noRuntimeAdmission": [
         "c11_mhg_bonespike_salamander_jerkin",
@@ -12738,7 +12738,6 @@
         "c11_wda_horc_frontier_wolfpelt_cape",
         "c11_wda_horc_fur_jerkin_vest",
         "c11_wda_hum_coachman_oilskin_cape",
-        "c11_wda_hum_linen_farmer_tunic",
         "c11_wda_hum_watch_wool_capelet",
         "c11_wdb_clifferry_windsail_stole",
         "c11_wdb_dragonborn_brasscrest_mantle",

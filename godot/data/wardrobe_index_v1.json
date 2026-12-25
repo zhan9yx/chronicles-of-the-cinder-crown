@@ -22,7 +22,7 @@
     "garments": 271,
     "hair": 16,
     "wearableBuilds": 287,
-    "authoredCells": 2555107,
+    "authoredCells": 2545833,
     "wearablesWithDeclaredSocketFit": 0,
     "schemaFailedWearables": 0,
     "matrixPairs": 4879,
@@ -43,22 +43,22 @@
     "fourLayer": {
       "mode": "four_layer",
       "rawOverlappingPairs": 3818,
-      "postFitOverlappingPairs": 1957,
-      "admittedPairs": 2750,
-      "wearablesWithAdmittedPath": 256,
+      "postFitOverlappingPairs": 1945,
+      "admittedPairs": 2762,
+      "wearablesWithAdmittedPath": 257,
       "byStatus": {
         "native_fit": 442,
-        "adapted_fit": 1278,
-        "verified_layered_fit": 1030,
-        "requires_sculpt": 2101,
+        "adapted_fit": 1281,
+        "verified_layered_fit": 1039,
+        "requires_sculpt": 2089,
         "intentional_exclusion": 16,
         "unverified": 12
       },
       "byReason": {
-        "residual_post_fit_intersection": 1061,
-        "excessive_distortion:upperArm.L:radial_z_front": 211,
+        "residual_post_fit_intersection": 1049,
+        "excessive_distortion:upperArm.L:radial_z_front": 210,
         "excessive_distortion:upperArm.L:radial_z_back": 68,
-        "excessive_distortion:chest:radial_x": 131,
+        "excessive_distortion:chest:radial_x": 132,
         "organ_collision:tail_hem_vent": 114,
         "excessive_distortion:pelvis:radial_z_front": 123,
         "organ_collision:ear_slit_hood_or_helm": 108,
@@ -80,9 +80,9 @@
       "bySlot": {
         "upper_outfit|outer_top": {
           "native_fit": 0,
-          "adapted_fit": 10,
-          "verified_layered_fit": 178,
-          "requires_sculpt": 1002,
+          "adapted_fit": 13,
+          "verified_layered_fit": 187,
+          "requires_sculpt": 990,
           "intentional_exclusion": 0,
           "unverified": 0
         },
@@ -60418,9 +60418,9 @@
         "method": "buildVisual(options)",
         "mode": "wearable",
         "cageId": "body_cage_8head_v1",
-        "voxelCount": 15112,
+        "voxelCount": 5838,
         "declaredSocketFit": false,
-        "descriptorSha256": "081ff8b9daee77162592df7421d2e0ddf5c0c6f2eb5bdfe03d4b43a9741fec4a"
+        "descriptorSha256": "f75e50610e76fc62fd54c25fede5230937918c79a036190c5b79c3f727bfabc8"
       },
       "schema": {
         "status": "passed",
@@ -60432,33 +60432,202 @@
           "raceId": "c2_rc_race_morningstar_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 3067,
+            "sampleCount": 5838,
+            "overlapCells": 1574,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -3,
-                94,
-                -13
+                15,
+                97,
+                5
               ],
               "body": [
-                -3,
-                94,
-                -13
+                15,
+                97,
+                5
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1126,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.03197,
+                  0.008
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.01303,
+                  0.017
+                ],
+                "longitudinalScale": 1.01338,
+                "radialScaleX": 1.0443,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04877,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.27518,
+                  -0.002
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.00282,
+                  0.013
+                ],
+                "longitudinalScale": 1.01338,
+                "radialScaleX": 1.10256,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.09593,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.20784,
+                  1.35454,
+                  -0.01195
+                ],
+                "originDeltaM": [
+                  0.00516,
+                  -0.04246,
+                  0.00005
+                ],
+                "longitudinalScale": 0.97925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.26112,
+                  1.09209,
+                  -0.04944
+                ],
+                "originDeltaM": [
+                  0.00488,
+                  -0.03391,
+                  -0.03644
+                ],
+                "longitudinalScale": 1.13058,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.20784,
+                  1.35454,
+                  -0.01195
+                ],
+                "originDeltaM": [
+                  -0.00516,
+                  -0.04246,
+                  0.00005
+                ],
+                "longitudinalScale": 0.97925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.26112,
+                  1.09209,
+                  -0.04944
+                ],
+                "originDeltaM": [
+                  -0.00488,
+                  -0.03391,
+                  -0.03644
+                ],
+                "longitudinalScale": 1.13058,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60466,7 +60635,12 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
             }
           }
         },
@@ -60474,19 +60648,19 @@
           "raceId": "c2_rc_race_steppe_nomad_human",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2953,
+            "sampleCount": 5838,
+            "overlapCells": 1564,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 15,
-                94,
+                97,
                 5
               ],
               "body": [
                 15,
-                94,
+                97,
                 5
               ]
             }
@@ -60494,13 +60668,182 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 915,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.02,
+                  0.008
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.025,
+                  0.017
+                ],
+                "longitudinalScale": 1,
+                "radialScaleX": 1.0443,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04877,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.26,
+                  -0.002
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.018,
+                  0.013
+                ],
+                "longitudinalScale": 1,
+                "radialScaleX": 1.10256,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.09593,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.212,
+                  1.338,
+                  -0.012
+                ],
+                "originDeltaM": [
+                  0.001,
+                  -0.059,
+                  0
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 0.90909,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.375,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.266,
+                  1.072,
+                  -0.05
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.054,
+                  -0.037
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.212,
+                  1.338,
+                  -0.012
+                ],
+                "originDeltaM": [
+                  -0.001,
+                  -0.059,
+                  0
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 0.90909,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.375,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.266,
+                  1.072,
+                  -0.05
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.054,
+                  -0.037
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60508,7 +60851,12 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
             }
           }
         },
@@ -60516,33 +60864,202 @@
           "raceId": "c2_rc_race_wood_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2475,
+            "sampleCount": 5838,
+            "overlapCells": 646,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -4,
-                94,
-                -13
+                -3,
+                100,
+                13
               ],
               "body": [
-                -4,
-                94,
-                -13
+                -3,
+                100,
+                13
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1109,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.04175,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.00325,
+                  0.01688
+                ],
+                "longitudinalScale": 0.93123,
+                "radialScaleX": 0.85443,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28183,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.26525,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.01275,
+                  0.01303
+                ],
+                "longitudinalScale": 0.93123,
+                "radialScaleX": 0.94872,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.27365,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.18467,
+                  1.33706,
+                  -0.01188
+                ],
+                "originDeltaM": [
+                  0.02833,
+                  -0.05994,
+                  0.00012
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.23867,
+                  1.07106,
+                  -0.04988
+                ],
+                "originDeltaM": [
+                  0.02733,
+                  -0.05494,
+                  -0.03688
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.18467,
+                  1.33706,
+                  -0.01188
+                ],
+                "originDeltaM": [
+                  -0.02833,
+                  -0.05994,
+                  0.00012
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.23867,
+                  1.07106,
+                  -0.04988
+                ],
+                "originDeltaM": [
+                  -0.02733,
+                  -0.05494,
+                  -0.03688
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60550,7 +61067,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60558,33 +61100,202 @@
           "raceId": "c2_rc_race_astral_high_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 3123,
+            "sampleCount": 5838,
+            "overlapCells": 1029,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -7,
-                94,
-                -13
+                14,
+                98,
+                6
               ],
               "body": [
-                -7,
-                94,
-                -13
+                14,
+                98,
+                6
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 992,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.07768,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  0.03268,
+                  0.01688
+                ],
+                "longitudinalScale": 0.97153,
+                "radialScaleX": 0.91772,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.19343,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.31085,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  0.03285,
+                  0.01303
+                ],
+                "longitudinalScale": 0.97153,
+                "radialScaleX": 1.05128,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.14939,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.20032,
+                  1.38597,
+                  -0.01199
+                ],
+                "originDeltaM": [
+                  0.01268,
+                  -0.01103,
+                  0.00001
+                ],
+                "longitudinalScale": 1.01898,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.25576,
+                  1.11288,
+                  -0.051
+                ],
+                "originDeltaM": [
+                  0.01024,
+                  -0.01312,
+                  -0.038
+                ],
+                "longitudinalScale": 1.17641,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.20032,
+                  1.38597,
+                  -0.01199
+                ],
+                "originDeltaM": [
+                  -0.01268,
+                  -0.01103,
+                  0.00001
+                ],
+                "longitudinalScale": 1.01898,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.25576,
+                  1.11288,
+                  -0.051
+                ],
+                "originDeltaM": [
+                  -0.01024,
+                  -0.01312,
+                  -0.038
+                ],
+                "longitudinalScale": 1.17641,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60592,7 +61303,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60600,33 +61336,202 @@
           "raceId": "c2_rc_race_underdark_drow",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2407,
+            "sampleCount": 5838,
+            "overlapCells": 615,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -1,
-                94,
-                -13
+                -3,
+                99,
+                13
               ],
               "body": [
-                -1,
-                94,
-                -13
+                -3,
+                99,
+                13
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1092,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.02978,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.01522,
+                  0.01688
+                ],
+                "longitudinalScale": 0.91783,
+                "radialScaleX": 0.85443,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28183,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.25006,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.02794,
+                  0.01303
+                ],
+                "longitudinalScale": 0.91783,
+                "radialScaleX": 0.94872,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.27365,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.18384,
+                  1.32083,
+                  -0.01183
+                ],
+                "originDeltaM": [
+                  0.02916,
+                  -0.07617,
+                  0.00017
+                ],
+                "longitudinalScale": 0.97925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.23712,
+                  1.05838,
+                  -0.04932
+                ],
+                "originDeltaM": [
+                  0.02888,
+                  -0.06762,
+                  -0.03632
+                ],
+                "longitudinalScale": 1.13058,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.18384,
+                  1.32083,
+                  -0.01183
+                ],
+                "originDeltaM": [
+                  -0.02916,
+                  -0.07617,
+                  0.00017
+                ],
+                "longitudinalScale": 0.97925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.23712,
+                  1.05838,
+                  -0.04932
+                ],
+                "originDeltaM": [
+                  -0.02888,
+                  -0.06762,
+                  -0.03632
+                ],
+                "longitudinalScale": 1.13058,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60634,7 +61539,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60642,20 +61572,20 @@
           "raceId": "c2_rc_race_copperanvil_shield_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2072,
+            "sampleCount": 5838,
+            "overlapCells": 664,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ],
               "body": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ]
             }
           },
@@ -60666,7 +61596,7 @@
             "reason": "excessive_distortion:upperArm.L:radial_z_front",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2072,
+              "overlapCells": 664,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -60692,20 +61622,20 @@
           "raceId": "c2_rc_race_deepforge_gold_dwarf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 1799,
+            "sampleCount": 5838,
+            "overlapCells": 507,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ],
               "body": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ]
             }
           },
@@ -60716,7 +61646,7 @@
             "reason": "excessive_distortion:upperArm.L:radial_z_front",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1799,
+              "overlapCells": 507,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -60742,36 +61672,203 @@
           "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
+            "sampleCount": 5838,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
           },
           "proximity": {
-            "boneSegments": 8,
+            "boneSegments": 6,
             "nearBoneSegments": 0,
             "maxWitnessGapM": null,
             "unattachedBones": [
               "spine",
-              "upperArm.L",
-              "upperArm.R",
               "chest",
-              "shoulder.L",
-              "shoulder.R",
+              "upperArm.L",
               "forearm.L",
+              "upperArm.R",
               "forearm.R"
             ]
           },
           "status": "unverified",
           "reason": "missing_bone_proximity",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 606,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  0.56253,
+                  0.00581
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.48247,
+                  0.01481
+                ],
+                "longitudinalScale": 0.55,
+                "radialScaleX": 0.79114,
+                "radialScaleZFront": 0.81818,
+                "radialScaleZBack": 0.85714,
+                "radialPushXM": 0.06,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.06,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.08343,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  0.69453,
+                  -0.00145
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.58347,
+                  0.01355
+                ],
+                "longitudinalScale": 0.55,
+                "radialScaleX": 0.74359,
+                "radialScaleZFront": 0.84,
+                "radialScaleZBack": 0.875,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17672,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.13144,
+                  0.73699,
+                  -0.00815
+                ],
+                "originDeltaM": [
+                  0.08156,
+                  -0.66001,
+                  0.00385
+                ],
+                "longitudinalScale": 0.58228,
+                "radialScaleX": 0.81818,
+                "radialScaleZFront": 1.04839,
+                "radialScaleZBack": 1.08333,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.32407,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.16312,
+                  0.58094,
+                  -0.03044
+                ],
+                "originDeltaM": [
+                  0.10288,
+                  -0.54506,
+                  -0.01744
+                ],
+                "longitudinalScale": 0.67223,
+                "radialScaleX": 0.83333,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17391,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.13144,
+                  0.73699,
+                  -0.00815
+                ],
+                "originDeltaM": [
+                  -0.08156,
+                  -0.66001,
+                  0.00385
+                ],
+                "longitudinalScale": 0.58228,
+                "radialScaleX": 0.81818,
+                "radialScaleZFront": 1.04839,
+                "radialScaleZBack": 1.08333,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.32407,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.16312,
+                  0.58094,
+                  -0.03044
+                ],
+                "originDeltaM": [
+                  -0.10288,
+                  -0.54506,
+                  -0.01744
+                ],
+                "longitudinalScale": 0.67223,
+                "radialScaleX": 0.83333,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17391,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60779,7 +61876,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.06,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60787,36 +61909,203 @@
           "raceId": "c2_rc_race_clockwork_rock_gnome",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
+            "sampleCount": 5838,
             "overlapCells": 0,
             "belowSoleCells": 0,
             "maxPenetrationM": 0
           },
           "proximity": {
-            "boneSegments": 8,
+            "boneSegments": 6,
             "nearBoneSegments": 0,
             "maxWitnessGapM": null,
             "unattachedBones": [
               "spine",
-              "upperArm.L",
-              "upperArm.R",
               "chest",
-              "shoulder.L",
-              "shoulder.R",
+              "upperArm.L",
               "forearm.L",
+              "upperArm.R",
               "forearm.R"
             ]
           },
           "status": "unverified",
           "reason": "missing_bone_proximity",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 685,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  0.57277,
+                  0.00611
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.47223,
+                  0.01511
+                ],
+                "longitudinalScale": 0.55,
+                "radialScaleX": 0.79114,
+                "radialScaleZFront": 0.86364,
+                "radialScaleZBack": 0.90476,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.14362,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  0.70477,
+                  -0.00153
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.57323,
+                  0.01347
+                ],
+                "longitudinalScale": 0.55,
+                "radialScaleX": 0.74359,
+                "radialScaleZFront": 0.92,
+                "radialScaleZBack": 0.95833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28879,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.13533,
+                  0.74707,
+                  -0.00851
+                ],
+                "originDeltaM": [
+                  0.07767,
+                  -0.64993,
+                  0.00349
+                ],
+                "longitudinalScale": 0.5955,
+                "radialScaleX": 0.90909,
+                "radialScaleZFront": 1.12903,
+                "radialScaleZBack": 1.16667,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.16773,
+                  0.58747,
+                  -0.03131
+                ],
+                "originDeltaM": [
+                  0.09827,
+                  -0.53853,
+                  -0.01831
+                ],
+                "longitudinalScale": 0.68749,
+                "radialScaleX": 0.83333,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17391,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.13533,
+                  0.74707,
+                  -0.00851
+                ],
+                "originDeltaM": [
+                  -0.07767,
+                  -0.64993,
+                  0.00349
+                ],
+                "longitudinalScale": 0.5955,
+                "radialScaleX": 0.90909,
+                "radialScaleZFront": 1.12903,
+                "radialScaleZBack": 1.16667,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.16773,
+                  0.58747,
+                  -0.03131
+                ],
+                "originDeltaM": [
+                  -0.09827,
+                  -0.53853,
+                  -0.01831
+                ],
+                "longitudinalScale": 0.68749,
+                "radialScaleX": 0.83333,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17391,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60824,7 +62113,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60832,33 +62146,202 @@
           "raceId": "c2_rc_race_diplomat_half_elf",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2847,
+            "sampleCount": 5838,
+            "overlapCells": 1143,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -4,
-                94,
-                -13
+                15,
+                98,
+                5
               ],
               "body": [
-                -4,
-                94,
-                -13
+                15,
+                98,
+                5
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1024,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.03878,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.00622,
+                  0.01688
+                ],
+                "longitudinalScale": 0.98705,
+                "radialScaleX": 0.98101,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.11644,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.27567,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.00233,
+                  0.01303
+                ],
+                "longitudinalScale": 0.98705,
+                "radialScaleX": 1.05128,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.14939,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.202,
+                  1.3525,
+                  -0.01188
+                ],
+                "originDeltaM": [
+                  0.011,
+                  -0.0445,
+                  0.00012
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.256,
+                  1.0865,
+                  -0.04988
+                ],
+                "originDeltaM": [
+                  0.01,
+                  -0.0395,
+                  -0.03688
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.202,
+                  1.3525,
+                  -0.01188
+                ],
+                "originDeltaM": [
+                  -0.011,
+                  -0.0445,
+                  0.00012
+                ],
+                "longitudinalScale": 0.9925,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.256,
+                  1.0865,
+                  -0.04988
+                ],
+                "originDeltaM": [
+                  -0.01,
+                  -0.0395,
+                  -0.03688
+                ],
+                "longitudinalScale": 1.14584,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60866,7 +62349,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -60874,20 +62382,20 @@
           "raceId": "c2_rc_race_ironthorn_half_orc",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 10769,
+            "sampleCount": 5838,
+            "overlapCells": 3911,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ],
               "body": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ]
             }
           },
@@ -60898,7 +62406,7 @@
             "reason": "excessive_distortion:upperArm.L:radial_z_back",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 10769,
+              "overlapCells": 3911,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -60924,33 +62432,202 @@
           "raceId": "c2_rc_race_dawn_aasimar",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 4479,
+            "sampleCount": 5838,
+            "overlapCells": 1879,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -4,
-                94,
-                -14
+                15,
+                97,
+                -7
               ],
               "body": [
-                -4,
-                94,
-                -14
+                15,
+                97,
+                -7
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1018,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.07603,
+                  0.008
+                ],
+                "originDeltaM": [
+                  0,
+                  0.03103,
+                  0.017
+                ],
+                "longitudinalScale": 1.03755,
+                "radialScaleX": 1.0443,
+                "radialScaleZFront": 1.09091,
+                "radialScaleZBack": 1.14286,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.09437,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.32504,
+                  -0.002
+                ],
+                "originDeltaM": [
+                  0,
+                  0.04704,
+                  0.013
+                ],
+                "longitudinalScale": 1.03755,
+                "radialScaleX": 1.10256,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.09593,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.21448,
+                  1.40594,
+                  -0.01216
+                ],
+                "originDeltaM": [
+                  -0.00148,
+                  0.00894,
+                  -0.00016
+                ],
+                "longitudinalScale": 1.03223,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.25,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.27064,
+                  1.1293,
+                  -0.05168
+                ],
+                "originDeltaM": [
+                  -0.00464,
+                  0.0033,
+                  -0.03868
+                ],
+                "longitudinalScale": 1.19167,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.21448,
+                  1.40594,
+                  -0.01216
+                ],
+                "originDeltaM": [
+                  0.00148,
+                  0.00894,
+                  -0.00016
+                ],
+                "longitudinalScale": 1.03223,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.25,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.27064,
+                  1.1293,
+                  -0.05168
+                ],
+                "originDeltaM": [
+                  0.00464,
+                  0.0033,
+                  -0.03868
+                ],
+                "longitudinalScale": 1.19167,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -60958,7 +62635,12 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
             }
           }
         },
@@ -60966,33 +62648,202 @@
           "raceId": "c2_rc_race_cinder_tiefling",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 2825,
+            "sampleCount": 5838,
+            "overlapCells": 1182,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -2,
-                94,
-                -14
+                -1,
+                97,
+                -15
               ],
               "body": [
-                -2,
-                94,
-                -14
+                -1,
+                97,
+                -15
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1064,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.05018,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  0.00518,
+                  0.01688
+                ],
+                "longitudinalScale": 0.99606,
+                "radialScaleX": 0.98101,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.11644,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.28923,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  0.01123,
+                  0.01303
+                ],
+                "longitudinalScale": 0.99606,
+                "radialScaleX": 1.10256,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.09593,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.20616,
+                  1.36671,
+                  -0.01193
+                ],
+                "originDeltaM": [
+                  0.00684,
+                  -0.03029,
+                  0.00007
+                ],
+                "longitudinalScale": 1.00576,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.25,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.26088,
+                  1.09716,
+                  -0.05044
+                ],
+                "originDeltaM": [
+                  0.00512,
+                  -0.02884,
+                  -0.03744
+                ],
+                "longitudinalScale": 1.1611,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.20616,
+                  1.36671,
+                  -0.01193
+                ],
+                "originDeltaM": [
+                  -0.00684,
+                  -0.03029,
+                  0.00007
+                ],
+                "longitudinalScale": 1.00576,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.20968,
+                "radialScaleZBack": 1.25,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.25,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.26088,
+                  1.09716,
+                  -0.05044
+                ],
+                "originDeltaM": [
+                  -0.00512,
+                  -0.02884,
+                  -0.03744
+                ],
+                "longitudinalScale": 1.1611,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -61000,7 +62851,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -61008,20 +62884,20 @@
           "raceId": "c2_rc_race_ancient_dragonborn",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 10947,
+            "sampleCount": 5838,
+            "overlapCells": 4135,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ],
               "body": [
                 -6,
-                94,
-                -14
+                97,
+                -15
               ]
             }
           },
@@ -61032,7 +62908,7 @@
             "reason": "excessive_distortion:upperArm.L:radial_z_front",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 10947,
+              "overlapCells": 4135,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -61058,19 +62934,19 @@
           "raceId": "c2_rc_race_frostspine_goliath",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 9720,
+            "sampleCount": 5838,
+            "overlapCells": 3483,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -13,
-                94,
+                97,
                 -11
               ],
               "body": [
                 -13,
-                94,
+                97,
                 -11
               ]
             }
@@ -61079,10 +62955,10 @@
           "reason": "neutral_body_intersection",
           "fourLayer": {
             "status": "requires_sculpt",
-            "reason": "excessive_distortion:upperArm.L:radial_z_front",
+            "reason": "excessive_distortion:chest:radial_x",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 9720,
+              "overlapCells": 3483,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -61096,9 +62972,9 @@
             },
             "failure": {
               "kind": "excessive_distortion",
-              "bone": "upperArm.L",
-              "axis": "radial_z_front",
-              "scaleRatio": 1.85484,
+              "bone": "chest",
+              "axis": "radial_x",
+              "scaleRatio": 1.66667,
               "maxAllowed": 1.65,
               "radialPushM": 0
             }
@@ -61108,33 +62984,202 @@
           "raceId": "c2_rc_race_astral_bladekin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 4001,
+            "sampleCount": 5838,
+            "overlapCells": 1260,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -4,
-                94,
-                -13
+                14,
+                101,
+                5
               ],
               "body": [
-                -4,
-                94,
-                -13
+                14,
+                101,
+                5
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 977,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  1.10297,
+                  0.00788
+                ],
+                "originDeltaM": [
+                  0,
+                  0.05797,
+                  0.01688
+                ],
+                "longitudinalScale": 1.00871,
+                "radialScaleX": 0.91772,
+                "radialScaleZFront": 1.04545,
+                "radialScaleZBack": 1.09524,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.19343,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.34506,
+                  -0.00197
+                ],
+                "originDeltaM": [
+                  0,
+                  0.06706,
+                  0.01303
+                ],
+                "longitudinalScale": 1.00871,
+                "radialScaleX": 1.05128,
+                "radialScaleZFront": 1.16,
+                "radialScaleZBack": 1.20833,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.14939,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.2028,
+                  1.42304,
+                  -0.01215
+                ],
+                "originDeltaM": [
+                  0.0102,
+                  0.02604,
+                  -0.00015
+                ],
+                "longitudinalScale": 1.05867,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.2604,
+                  1.13931,
+                  -0.05268
+                ],
+                "originDeltaM": [
+                  0.0056,
+                  0.01331,
+                  -0.03968
+                ],
+                "longitudinalScale": 1.22223,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.2028,
+                  1.42304,
+                  -0.01215
+                ],
+                "originDeltaM": [
+                  -0.0102,
+                  0.02604,
+                  -0.00015
+                ],
+                "longitudinalScale": 1.05867,
+                "radialScaleX": 1,
+                "radialScaleZFront": 1.29032,
+                "radialScaleZBack": 1.33333,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.33333,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.2604,
+                  1.13931,
+                  -0.05268
+                ],
+                "originDeltaM": [
+                  -0.0056,
+                  0.01331,
+                  -0.03968
+                ],
+                "longitudinalScale": 1.22223,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0.01,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -61142,7 +63187,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         },
@@ -61150,33 +63220,202 @@
           "raceId": "c2_rc_race_sporelight_myconid_kin",
           "evidence": "authored_neutral_voxels",
           "neutral": {
-            "sampleCount": 15112,
-            "overlapCells": 3530,
+            "sampleCount": 5838,
+            "overlapCells": 1748,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 17,
-                94,
-                2
+                97,
+                3
               ],
               "body": [
                 17,
-                94,
-                2
+                97,
+                3
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "residual_post_fit_intersection",
+            "status": "verified_layered_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1078,
+              "overlapCells": 0,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0.01
+              "maxPenetrationM": 0
+            },
+            "boneTransforms": {
+              "spine": {
+                "bone": "spine",
+                "refOriginM": [
+                  0,
+                  1.045,
+                  -0.009
+                ],
+                "targetOriginM": [
+                  0,
+                  0.98798,
+                  0.00832
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.05702,
+                  0.01732
+                ],
+                "longitudinalScale": 0.98976,
+                "radialScaleX": 1.10759,
+                "radialScaleZFront": 1.13636,
+                "radialScaleZBack": 1.19048,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.07483,
+                "isIdentity": false
+              },
+              "chest": {
+                "bone": "chest",
+                "refOriginM": [
+                  0,
+                  1.278,
+                  -0.015
+                ],
+                "targetOriginM": [
+                  0,
+                  1.22552,
+                  -0.00208
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.05248,
+                  0.01292
+                ],
+                "longitudinalScale": 0.98976,
+                "radialScaleX": 1.10256,
+                "radialScaleZFront": 1.24,
+                "radialScaleZBack": 1.29167,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.17151,
+                "isIdentity": false
+              },
+              "upperArm.L": {
+                "bone": "upperArm.L",
+                "refOriginM": [
+                  -0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  -0.20702,
+                  1.30292,
+                  -0.01221
+                ],
+                "originDeltaM": [
+                  0.00598,
+                  -0.09408,
+                  -0.00021
+                ],
+                "longitudinalScale": 0.96607,
+                "radialScaleX": 1.09091,
+                "radialScaleZFront": 1.45161,
+                "radialScaleZBack": 1.5,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.375,
+                "isIdentity": false
+              },
+              "forearm.L": {
+                "bone": "forearm.L",
+                "refOriginM": [
+                  -0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  -0.25958,
+                  1.04401,
+                  -0.0492
+                ],
+                "originDeltaM": [
+                  0.00642,
+                  -0.08199,
+                  -0.0362
+                ],
+                "longitudinalScale": 1.11523,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              },
+              "upperArm.R": {
+                "bone": "upperArm.R",
+                "refOriginM": [
+                  0.213,
+                  1.397,
+                  -0.012
+                ],
+                "targetOriginM": [
+                  0.20702,
+                  1.30292,
+                  -0.01221
+                ],
+                "originDeltaM": [
+                  -0.00598,
+                  -0.09408,
+                  -0.00021
+                ],
+                "longitudinalScale": 0.96607,
+                "radialScaleX": 1.09091,
+                "radialScaleZFront": 1.45161,
+                "radialScaleZBack": 1.5,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.375,
+                "isIdentity": false
+              },
+              "forearm.R": {
+                "bone": "forearm.R",
+                "refOriginM": [
+                  0.266,
+                  1.126,
+                  -0.013
+                ],
+                "targetOriginM": [
+                  0.25958,
+                  1.04401,
+                  -0.0492
+                ],
+                "originDeltaM": [
+                  -0.00642,
+                  -0.08199,
+                  -0.0362
+                ],
+                "longitudinalScale": 1.11523,
+                "radialScaleX": 0.95238,
+                "radialScaleZFront": 0.9375,
+                "radialScaleZBack": 0.97826,
+                "radialPushXM": 0.01,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0.01,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.04348,
+                "isIdentity": false
+              }
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -61184,7 +63423,32 @@
               "totalExposedSeamHoles": 0,
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
-              "coverableBodyRegions": []
+              "coverableBodyRegions": [
+                "ABDOMEN",
+                "CHEST",
+                "FOREARM_L",
+                "FOREARM_R"
+              ]
+            },
+            "layeredVerification": {
+              "layer": 2,
+              "stackedOverLayers": [
+                1
+              ],
+              "minInterLayerGapM": 0.01,
+              "interLayerCollisions": 0,
+              "verifiedPoses": [
+                "neutral",
+                "walk",
+                "run",
+                "crouch",
+                "arms_raised",
+                "sword_swing",
+                "bow_draw",
+                "cast_spell",
+                "sit",
+                "turn"
+              ]
             }
           }
         }

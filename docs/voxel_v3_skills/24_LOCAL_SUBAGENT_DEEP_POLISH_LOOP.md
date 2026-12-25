@@ -1,0 +1,176 @@
+# Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
+
+> **Status**: Living Engineering & Craft Standard (`v1.0`, initialized `2026-12-25` from the controlled 4-model local sculpting benchmark `b8dba0ec` and Wave 5 visual parity contract `553cb95c`).
+> **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
+> **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
+
+---
+
+## 1. Zero-Overlap Cloud vs. Local Division of Labor
+
+Local subagents and Gemini Web cloud sessions operate on strictly disjoint queues to eliminate merge conflicts and wasted rework:
+
+1. **Cloud Queue (`qa-1225` / `builder-1225`)**: Owns the existing `408` creatures + `287` garments micro-batch sweep (`HOLD8` -> `CREATURE-DEEP-QA-W01..W17` -> `NPC-GARMENT-FIT-QA-W01..W12`).
+   - Local subagents **MUST NOT** edit creatures or garments that are currently queued or in-flight on the cloud whiteboard.
+   - Local secondary deep-polish on creatures or garments is allowed **only after** cloud delivers, passes zero-regression intake, and explicitly flags remaining hard cases (e.g., complex IK pops, bone-local multi-race fitting ceilings, flagship hero anatomy).
+2. **Local Subagent Asset Lane (Immediate Priority)**:
+   - **Hero & Street-Facing Architecture**: Elevate walls, carved reliefs, recessed ground-floor storefronts, eaves, balconies, corner dual-facades, roofs, and pure-data frontage/join sidecars (`Section 4`).
+   - **Micro-Voxel Surface, Wall, Ground & Geology Texture Kits**: Author cause-driven `80x80` @ `0.05m` (`320x320` primary bake) road, plaza, building-wall, terrain, and geological texture kits aligned with `surface_binding.v2.json` and the independent facade array (`Section 5`).
+   - **Non-Cloud `matte_voxel` Bake Unblockers**: Fix legacy flora, crop, prop, and biome assets failing strict catalog GLB baking due to semantic material omissions (`Section 6`), targeting `100.0%` (`3092/3092`) verified world catalog coverage.
+
+---
+
+## 2. Empirically Benchmarked Tiered Model Routing Matrix
+
+Derived from the controlled 4-model A/B/C/D pilot (`cfam_horse_saddle_domestic`, `cfam_dryad_base`, `c11_wda_hum_linen_farmer_tunic`) where all 4 models ran identical briefs on identical worktrees and were visually inspected side-by-side:
+
+| Tier | Model | Empirically Verified Strengths | Mandatory Assignments | Do NOT Assign |
+|---|---|---|---|---|
+| **Tier S (Flagship / Hard Math)** | `Gemini Neon (XHigh)` | Only model to achieve 0 single-step motion pops across all clips (`15/15` green Dryad, `14/15` green Horse) AND the `12/17` mathematical ceiling on sleeved multi-race garments (`mean 16-20mm`, all 4 benchmark races green). | Hard biomechanical IK/motion root-cause fixes; sleeved multi-race wardrobe bone-local fitter math; flagship hero buildings and streetwall prototype templates; Wave 5 P0 geometry/shader/CPU-PBR replay core packages. | Bulk mechanical tag fixes or simple read-only scans. |
+| **Tier A (Mainstream Workhorse)** | `Gemini Neon (High)` | Catches real engine contracts (`JointConstraints.bend`, `foot_L/R` alias, superellipse tailoring), delivers strong `0.012m` craft and clean `10/17` fits at lower token cost than XHigh. | Mainstream micro-batch architectural wall/storefront/roof refinement; new micro-voxel road/wall/ground/geology texture kits; standard Wave 5 engine/tooling packages. | Hard multi-constraint IK pop debugging where XHigh solves cleanly in one loop. |
+| **Tier B (Mechanical / Triage)** | `Gemini Helium (High / XHigh)` | Fast and token-efficient for clear mechanical edits, runtime-override discovery, and evidence generation; both Helium tiers misattributed solvable motion/sleep bugs to the engine and left NPC garment gaps loose (`31-34mm` orange). | Mechanical `matte_voxel` (ID 29) semantic tag remediation on flora/crops/props; straightforward relief enrichment when exact recipe rules exist in this skill; read-only audits, contact-sheet rendering, and cloud-return triage. | Deep IK/motion-pop debugging, `MotionStageV2` anchor/sleep root-cause fixes, or multi-race `fitGarmentBoneLocal` clearance optimization. |
+| **Banned** | `Hydrogen` (`flash`) | Permanently retired across local and cloud stacks. | None. | Everything. |
+
+---
+
+## 3. Closed-Loop Deep-Polish Workflow (Per Micro-Batch)
+
+Every local deep-polish batch MUST stay small (**3-6 assets per subagent**, strictly disjoint `writePaths`) and complete all 7 steps:
+
+1. **Resolve Live Runtime Source First**: Verify the true runtime sculptor by tracing pack `index.js` override chains (`applyWave9cV2Entries`, `applyWave10cV2Entries`, `applyWave11cGarments`, `applyWave15bGarments`, `applyWave17aGarments`, `phase2Wire`). Never edit a shadowed legacy file.
+2. **Capture Baseline Evidence**: Render before contact sheets / motion filmstrips / garment fit sheets / surface tiling previews and capture baseline metrics (vertex count, unique color count, `matte_voxel` count, draw calls, bounding footprint, clip/pop flags).
+3. **Diagnose Numerically Before Sculpting**: Write a short temporary probe (deleted before commit) to print exact failing coordinates, `matte_voxel` bones, `popEvents`, or `fitGarmentBoneLocal` overlap cells. Never guess blindly.
+4. **Surgical In-Place Upgrade (Single Gold Version)**: Upgrade the existing single gold version in place. Never introduce dual variants, never add `three` imports inside pure-data pack modules, never pre-bake static water inside dry fluid containers, and never weaken quality/material gates.
+5. **Render After Evidence & Visually Inspect Every PNG**: Use `read_file` to inspect the rendered multi-angle / close-up / tiling PNGs yourself. Metrics alone miss LOD1 lash occlusion, lip bleed, blocky checkerboards, floating awnings, and mismatched mortar seams.
+6. **Verify Zero Regressions**: Run targeted engineering gates, `node --check`, and pack/index validators. Confirm `matteVerts === 0`, zero sibling regressions, zero stray `*.uid` files, and zero `' \u00b7 '` or emoji characters.
+7. **Evolve This Skill**: If the micro-batch uncovered a reusable craft technique, engine trap, or fitter invariant, append a concise, concrete entry to Section 10 of this file (or report it in `skill_learnings.md` for main-thread consolidation).
+
+---
+
+## 4. Domain 1: Hero & Street-Facing Architecture Deep-Polish
+
+Aligned with `docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md` and `ASTRA_POST_M4_VISUAL_PARITY_PLAN.md` Section 4.2. Priority goes to buildings directly visible along commercial streets, plazas, quays, and terraced retaining walls.
+
+### 4.1 Architectural Craft Checklist (`0.0625m` or Finer Gold Version)
+- **Ground-Floor Storefront Depth**: Never leave flat flush walls at eye level. Recess doors and shop windows at least `2-4` voxels (`12.5-25 cm`) deep with dressed stone lintels, projecting sills, threshold steps (`minY === 0`), timber/canvas awnings (respecting pedestrian clearance), display crates/shelves, and bracketed side signage.
+- **Upper Storeys (2F-5F)**: Establish intentional bay rhythm (fenestration cadence, mullion frames, bay/oriel windows, projecting timber beams/corbels, stringcourses/belt courses between floors, balcony balustrades, shuttered recesses).
+- **Wall Masonry & Weathering**: Express real architectural construction — darker plinth/sockle at wall base (`0-0.9m`), coursed ashlar/brick/timber-frame relief, corner quoins (`alternating long-short blocks`), subtle weathering/damp banding near ground and eaves. Never apply random per-voxel confetti noise.
+- **Roofs & Silhouettes**: Break box rooflines with pitched gables, overhanging eaves + exposed rafters, ridge tiles, stone chimneys, dormers, and stepped parapets.
+- **Corner & Back-Alley Realism**: Corner parcels MUST author dual street-facing facades, corner entrances or chamfered bays, and continuous eaves/cornices. Rear elevations MUST include service doors, lean-to sheds, drainpipes/spouts, and storage alcoves — never blank slabs.
+- **Dry Fluid Vessels & Open Doorways**: Fountains, troughs, and basins stay dry closed shells with fluid ports; doorways have unobstructed walkthrough clearance (`>= 2.2m` clear height) with zero overlapping columns or solid-filled glazing.
+
+### 4.2 Pure-Data Modular Frontage & Join Sidecar Contract
+Reuse existing equivalent fields on `atomicSpec` / world-integration metadata (never duplicate facts); where buildings participate in urban streetwall assembly (`V5-07`, `V5-08`, `V5-09`, `V5-13`), expose clean pure-data descriptors:
+
+- `frontageWidthM`, `depthM`, `storeyHeightsM[]`
+- `streetNormal`, `joinEdges[]` (left/right party-wall flush faces and corner types)
+- `entranceSockets[]`, `foundationFootprint[]`
+- `wallSurfaceBindings[]`, `fixtureSockets[]`, `awningClearanceM`
+
+---
+
+## 5. Domain 2: Micro-Voxel Surface, Wall, Ground & Geology Texture Kits
+
+Aligned with `scripts/export/surface-kit/schema.mjs`, `data/asset_standards/surface_binding.v2.json` (`V5-02`), and `ASTRA_POST_M4_VISUAL_PARITY_PLAN.md` Section 4.1.
+
+### 5.1 Hard Technical Specifications
+- **Ground Tile Geometry**: `4m x 4m` physical footprint at `0.05m` voxel pitch (`80x80` grid).
+- **Baked Resolution**: Primary `320x320` RGBA8 (compatible `160x160` downscale for array tiers).
+- **Output Channels**:
+  - `Albedo`: sRGB RGBA8.
+  - `Normal`: Linear RGBA8, tangent space, re-normalized per mip.
+  - `ORMH`: `R` = ambient occlusion, `G` = roughness, `B` = puddle/wetness propensity, `A` = relative height.
+- **Coordinate & Seam Contracts**:
+  - Ground coordinates: `road_sd`, `world_xz`, `polar_plaza`; seam modes: `tile_xz`, `strip_z`, `hub_4way`.
+  - Wall coordinates: dedicated `wall_uv` and `wall_triplanar` extension contract feeding the independent facade texture array (`V5-13`) — **NEVER overwrite or crowd base road layers `0..23`**. All specialized/regional kits MUST carry `forbidBaseLayerOverwrite: true` in `extensionKits[]`.
+- **Mandatory Acceptance Checks**:
+  - `100%` column coverage (zero transparent holes), `>= 12` distinct effective surface colors, seamless `2x2` tiling visual inspection, and dry + wet state verification.
+  - Strictly semantic materials matching the kit's physical layer (e.g., Layer 11 `gutter_iron_grate` MUST use `iron` + `stone`, zero `glaze`; Layer 19 `bridge_deck_masonry` MUST use `stone`/`ashlar`, zero `timber`).
+
+### 5.2 Cause-Driven Surface Design Rule
+Never generate surface variation by scattering random colored noise pixels. Every pattern MUST express physical cause, construction direction, and material structure:
+- **Urban Roads**: Fan/arch cobbles, running-bond flagstones, wheel-rut wear polishing, recessed drainage channels, cast-iron grates, masonry bridge decks, threshold slabs.
+- **Urban Plazas & Grounds**: Radial plaza medallions, colonnade paving, plinth-to-pavement transition strips, tree-pit mulch and curbing, market-stall wear and patched stones.
+- **Wilderness Post Roads**: Compacted clay-earth crown, twin wheel ruts, clustered/partially buried gravel shoulders, grass-edge encroachment, rain-wash rills.
+- **Building Walls**: Dressed ashlar courses, rubble masonry, weathered red brick, chipped lime plaster over stone/lath, vertical/horizontal timber planking, rising damp and moss at wall base.
+- **Natural Ground & Geology**: Forest duff and leaf litter, layered meadow turf, alluvial gravel/sand, wet silt, columnar basalt strata, scoria/volcanic ash, weathered tuff, scree slopes, snow-rock interfaces.
+
+---
+
+## 6. Domain 3: Material Integrity & Zero `matte_voxel` (ID 29) Remediation
+
+1. **Ban Silent `matte_voxel` Fallbacks**: Never globally map `matte` to `stone` in exporters. Fix the true semantic source in the asset sculptor.
+2. **Audit Shared Helpers**: Legacy/shared helpers (`draw.point(x, y, z, color)` without a 5th `matKey`, `AnatomyLoft.hoof()`, `sculptHoofCapsule()`, `sculptOptionBLateralEyes()`) silently emit `matte_voxel` (ID 29). Always wrap `point` with an explicit semantic fallback:
+   ```js
+   const safePoint = (x, y, z, col, mat = 'foliage') => point(x, y, z, col, mat);
+   ```
+3. **Shader Style vs. Semantic Tag Separation**: `paint()` in `VoxelV3SurfaceCraft.js` takes shader styles (`'plaster' | 'timber' | 'fur' | 'silk' | 'ashlar' | 'metal' | 'leather'`), NOT `'foliage'`. Voxel semantic tags (`g.set(..., matKey)`) take semantic keys (`'foliage'`, `'bark'`, `'soil'`, `'skin_living'`, `'eye_cornea'`, `'eyelid_skin'`, `'hide'`, `'horn'`, `'stone'`, `'ashlar'`, `'timber'`, `'metal'`, `'silk'`, `'cloth'`).
+4. **Watch Draw-Call Budget (`<= 36` per creature / prop tier)**: Grouping per-bone materials cleanly (e.g., hoof wall/coronet/sole on `hide` or `horn`, forged shoe on `metal`, fetlock tuft on `fur`) avoids multiplying draw calls unnecessarily.
+5. **Mandatory Verification Probe**: After every sculpt edit, assert `matteVerts === 0` across all exported mesh buffers before rendering.
+
+---
+
+## 7. Domain 4: Creature Anatomy, LOD1 Survival & Motion/IK Continuity
+
+*(Apply ONLY after cloud delivers & validates, or on approved non-cloud flagship specimens.)*
+
+### 7.1 Anatomy, Hooves & LOD1 (`step = 2`) Survival
+- **True Multi-Zone Ungulate Hooves**: Never author flat dark cylinders. Sculpt 5 distinct anatomical zones: (1) sloped pastern (`fur`) + rear fetlock tuft, (2) raised coronet band (`hide`), (3) conical flared striated keratin wall (`ashlar`/`horn`, 50-55 deg front slope, steeper heel), (4) rear heel cleft + concave frog sole (`hide`), (5) ground-flush forged iron U-shoe (`metal`, `y = 0`).
+- **2-Voxel Grounded Soles**: Author feet/hooves 2 voxels thick at `y = 0..1` so `LOD1` (`downsample(2)`) preserves `minY === 0.0000`.
+- **LOD1 Facial & Option B Eye Survival**:
+  - `render-creature-motion-filmstrip.mjs` renders close-ups at `lodLevel = 1` (`2x2x2` pooling).
+  - Author luminous `eye_cornea` (iris + crisp catchlight) **2 voxels deep in Z** (`front + backing`, with `socketBack` strictly behind both) and **mirror eye columns radially across left/right** so `downsample(2)` produces symmetric, vivid eyes on both sides rather than one black eye and one cyan eye.
+  - Keep upper lashes flush with the front eye plane (never overhanging `+1` Z over the iris) and keep bangs/foliage `>= +2` vox above brows.
+  - On `0.012m` humanoid faces, keep rose lips `1` voxel tall (`y = 130`) with explicit clean skin rows (`y = 128..129`) below to prevent red chin bleed at LOD1; on `0.014m` faces, verify lip survival directly on `anatomy_closeups.png`.
+- **Helical / Organic Patterns over Checkerboards**: Use continuous polar waves (`Math.sin(y * k + Math.atan2(z, x))`) for living vines, bark wraps, and cloth lacing rather than `(x + y + z) % 4` checkerboards.
+- **Vertex Budget (`<= 80,000` LOD0 for Medium Humanoids)**: Trim thick 3-voxel decorative hair curtains to 2-voxel sculpted shells on `0.012m` grids to stay under budget while sharpening silhouettes.
+- **Canonical Root Init**: Always call `sculptor(kernel)` before custom `partMat(...)` calls so `VoxelV3RigKernel` initializes the canonical `'root'` bone.
+
+### 7.2 Motion, IK & `MotionStageV2` Pitfalls
+1. **`motionProfile` Bypasses `options.solve`**: In `VoxelV3RigKernel.js`, passing `motionProfile` replaces `handle.animate` with `CreatureMotionDriver.update`, skipping `options.solve`. Species-specific polish for legacy clips MUST wrap `handle.animate` post-driver (updating both `joint.rotation`/`joint.position` and `joint.object3D`).
+2. **`JointConstraints.js` Hidden `bend` Clamping**: Overriding `{ rx: [-0.36, 0.92] }` on `neck` or `head` still inherits default `bend = 0.36` / `0.45` (`hypot(rx, ry) <= limits.bend`), silently clamping wide pitch ranges unless `bend` is also explicitly widened.
+3. **Eliminating `ShowcaseSoftIk` Binary `stanceBand` (`3.5 cm`) Pops**:
+   - *Quadrupeds*: Keep grounded stance legs continuously inside `stanceBand` during `attack`/`stagger`/`backstep`, and unbend swing legs before crossing `3.5 cm`. Keep `l1 ≈ l2` with explicit `1.5-2.5` vox anatomical knee (`+Z`) / hock (`-Z`) offsets to prevent collinear IK polarity flips.
+   - *Bipeds*: Compute exact analytic forward-kinematics sole height `legSoleMinYRel(pRx, hip, knee, foot)` **including parent `pelvis.rx`**, setting `pelvisDy = -(pelvisPivotY + Math.min(soleL, soleR))` and flat ankle `foot = -(pRx + hip + knee)` on `crouch`.
+4. **Ungulate `graze` Ground Penetration (`ForagePose` Conflict)**:
+   - `ForagePose.js` drives `['neck_0', 'neck_1', 'head']`. Always author a 2-segment neck (`neck_0`, `neck_1`) with widened `limits.bend`, and keep `torso` pitch tightly clamped (`rx` near `0`) and at `restY` (otherwise `ShowcaseAnatomicalStabilizer` straightens legs without resetting `torso.y`/`torso.rx`, plunging hooves `-23 cm` underground). Alternatively, follow `b6_p2_dapple_saddle_horse.js` (`saddle` anchor + clean grazing bow in `solve` / post-driver).
+5. **Humanoid `MotionStageV2` `sleep` Contract**:
+   - Name foot bones `foot_L` and `foot_R` (matching `motion_program.v2.json` `topologyScopedAliases.humanoid`, NOT `leg_L_foot`/`leg_R_foot`).
+   - Declare `back` (`torso`), `seat` (`pelvis`), and `muzzle`/`snout` (`head`) in `MOTION_FIT.anchors` to prevent `MissingRequiredAnchor` static freezes.
+   - Sculpt head-parented long hair (`hair_0`/`hair_1`) to hug close to the dorsal back (`z >= -10` vox at `12 mm`) and end above the lower hem; otherwise `humanoid_bed_sleep` detects head-descendant ground penetration when supine and snaps `head` + `neck_0` by `45 deg` in a single frame.
+
+---
+
+## 8. Domain 5: Multi-Race Wardrobe Tailoring & Bone-Local Fitter Invariants
+
+*(Apply ONLY after cloud delivers & validates, or on approved flagship garments.)*
+
+1. **Check `slot_mapping.json` Bindings First**: `outer_top` **forbids binding any voxel to `pelvis`** (`MOUNT_BONE_BINDING` -> `schemaFailedWearables: 1`, `0/17` admission). Bind lower waist/hem voxels (`y = 99..118`) to `spine` (`region: 'ABDOMEN'`) and omit `'pelvis'` from `requiredBones` / `'PELVIS'` from `coverageMask`.
+2. **Match `HeroBody` Superellipse Cross-Sections**: `HeroBody` uses `torsoPow ≈ 2.40-2.42` and `armPow ≈ 2.25` (rounded rectangles, NOT circles `p = 2.0`). Matching superellipse cross-sections prevents diagonal scapula/pectoral clipping without inflating cardinal axes.
+3. **Prevent the `fitGarmentBoneLocal` `pushX` Outward-Balloon Cascade**:
+   - In `scripts/export/wardrobe/bind-fit.mjs`, even 1-4 colliding voxels trigger outward bone push (`pushX / pushZF / pushZB` up to `65 mm`).
+   - Because `mapBoneCells` pushes `fx` symmetrically away from `centerM[0]`, **any `pushX > 0` on `chest`/`spine` splits the chest center seam open**, and **any medial voxel on `shoulder.L/R` or `upperArm.L/R` gets pushed inward into the ribcage**, causing runaway `60 mm` ballooning (`90-160 mm` gaps / `FITFAIL`).
+   - **Four-Part Structural Cure**:
+     1. Eliminate solid `shoulder.L/R` voxel bricks (bind yoke cleanly to `chest` + lateral `upperArm.L/R`, or keep `shoulder.L/R` strictly lateral `|x| >= 20`).
+     2. Bind lower ribcage `y = 99..118` to `spine` so slender races (`wood_elf`, `underdark_drow`, `spine.rxScale ≈ 0.854`) taper cleanly inside hanging arms.
+     3. Carve clean elliptical armholes on `chest` (`y = 119..145`) AND open the medial axilla/underarm strip on `upperArm.L/R` sleeves so sleeves never cross into the torso cylinder; add localized rear hem tail vents (`y <= 93`) for tailed races.
+     4. Account for standalone NPC shoulder slope (`y ≈ 136`, deeper `coreZ`) vs `HeroBody` (`y = 141..144`) via a trimmed anterior-upper shoulder bevel and localized rear-outer elbow easing.
+   - **Verified Ceiling**: Achieving `push = [0, 0, 0]`, `0` clipping, `mean 16-20 mm`, `p90 30-37 mm`, and **`12/17` runtime admission** is the exact mathematical ceiling for a single sleeved `outer_top` sculpt under `RADIAL_SCALE_MAX = 1.65` (the 5 bulky races `shield_dwarf`, `gold_dwarf`, `half_orc`, `dragonborn`, `goliath` require dedicated stout-race variants).
+4. **Fast 5-Second Probe Before Full Compile**: Test `fitGarmentBoneLocal()` directly on all 17 races to print exact colliding `[bone, x, y, z]` and per-bone `push` vectors before running `compile-wardrobe-index.mjs --mode legacy` + `bake-runtime-wardrobe.mjs` + `render-garment-fit-sheet.mjs`.
+
+---
+
+## 9. Worktree & Commit Hygiene Checklist
+
+- **Isolated `share` Worktrees**: If a worktree lacks `node_modules/`, temporarily symlink the main repo's gitignored `node_modules` to run Three.js / Playwright / render scripts, and **remove the symlink before exiting**.
+- **Clean Generated Outputs**: `bake-runtime-wardrobe.mjs` modifies `godot/data/wardrobe_{index,runtime}_v1.json` and writes `godot/assets/wardrobe_r6/<id>.json`. Source-only subagent branches MUST revert `godot/data/` and delete temporary `godot/assets/wardrobe_r6/<id>.json` before committing; the serial integrator regenerates compiled outputs once on `main`.
+- **Character & Artifact Hygiene**: Zero `' \u00b7 '` spaced middots, zero Unicode emoji, zero stray `*.uid` files, zero committed `artifacts/` or `scratch/` outputs.
+
+---
+
+## 10. Evolution Changelog
+
+- **`v1.0` (`2026-12-25`, baseline `553cb95c`)**:
+  - Initialized from the 4-Model Local Deep-Polish Benchmark (`Pilot A` Neon XHigh `b8dba0ec` winner, `Pilot B` Neon High, `Pilot C` Helium XHigh, `Pilot D` Helium High) across `cfam_horse_saddle_domestic`, `cfam_dryad_base`, and `c11_wda_hum_linen_farmer_tunic`, plus Wave 5 Visual Parity contracts (`ASTRA_POST_M4_VISUAL_PARITY_PLAN.md`, `V5-02` `surface_binding.v2.json`).
+  - Locked Tiered Model Routing Matrix (`Neon XHigh` flagship/hard-math, `Neon High` mainstream building/texture/engine workhorse, `Helium High` mechanical `matte_voxel` & triage, `Hydrogen` banned).
+  - Encoded first-generation wardrobe `pushX` anti-balloon rules (`12/17` ceiling), `matte_voxel` wrapper rules, LOD1 eye/lip survival rules, `ShowcaseSoftIk` analytic FK `pelvisDy`, `JointConstraints.bend` clamp, and `MotionStageV2` humanoid `foot_L/R` + dorsal-hair sleep fixes.
