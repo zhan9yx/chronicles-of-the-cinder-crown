@@ -24,7 +24,7 @@ const ORIGIN_Y = -(GRADE * VS);
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
 const MAT_RUNE = 'emissive_rune';
-const MAT_ROTOR = 'granary_rotor';
+const MAT_ROTOR = 'plank';
 
 const PLAN_BOUNDS = Object.freeze([14, 146, 28, 146]);
 const PLATE_Y = 110;

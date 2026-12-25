@@ -201,9 +201,11 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-function coarsePaint(kind, base, step = 12) {
+function coarsePaint(kind, base, step = 12, matKey = kind) {
   const fn = paint(kind, base);
-  return (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
+  const out = (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
+  out._matKey = matKey;
+  return out;
 }
 
 function addWorkshopLantern(g, cx, topY, cz, P) {
@@ -308,26 +310,28 @@ function addHalfTimberBraceBay(stamp, u0, u1, v0, v1, P) {
 
 function __arch46OrigBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    riverStoneDark: coarsePaint('ashlar', 0x484b4d, 14),
-    riverStone: coarsePaint('ashlar', 0x676966, 14),
+    riverStoneDark: coarsePaint('ashlar', 0x484b4d, 14, 'stone'),
+    riverStone: coarsePaint('ashlar', 0x676966, 14, 'stone'),
     quoinStone: 0x949188,
     stoneCap: 0xaba69b,
     mortarDark: 0x454440,
-    cobbleYard: coarsePaint('ashlar', 0x848076, 14),
-    plasterWarm: coarsePaint('plaster', 0xded2bc, 16),
+    cobbleYard: coarsePaint('ashlar', 0x848076, 14, 'stone'),
+    plasterWarm: coarsePaint('plaster', 0xded2bc, 16, 'plaster'),
     plasterFlat: 0xd5c8b0,
-    timberDark: coarsePaint('timber', 0x432f20, 12),
+    timberDark: coarsePaint('timber', 0x432f20, 12, 'timber'),
     timberDarkFlat: 0x432f20,
-    timberOak: coarsePaint('timber', 0x6f4d30, 12),
+    timberOak: coarsePaint('timber', 0x6f4d30, 12, 'timber'),
     timberOakFlat: 0x6f4d30,
-    timberPine: coarsePaint('timber', 0x9c7448, 12),
+    timberPine: coarsePaint('timber', 0x9c7448, 12, 'timber'),
     timberPineFlat: 0x9c7448,
-    freshPlank: coarsePaint('timber', 0xc29b68, 12),
+    freshPlank: coarsePaint('timber', 0xc29b68, 12, 'timber'),
     freshPlankFlat: 0xc29b68,
-    barkBrown: coarsePaint('timber', 0x523a27, 12),
+    barkBrown: coarsePaint('timber', 0x523a27, 12, 'timber'),
     shingleDark: 0x523d2d,
     shingleMid: 0x694e38,
     shingleMoss: 0x506640,
@@ -344,6 +348,28 @@ function __arch46OrigBuild(ctx = {}) {
     mossDark: 0x3c5b34,
     mossLight: 0x587a46,
   };
+
+  const hexMat = new Map([
+    [P.quoinStone, 'ashlar'], [P.stoneCap, 'ashlar'], [P.mortarDark, 'stone'],
+    [P.plasterFlat, 'plaster'],
+    [P.timberDarkFlat, 'timber'], [P.timberOakFlat, 'timber'], [P.timberPineFlat, 'timber'],
+    [P.freshPlankFlat, 'timber'], [P.shutterGreen, 'timber'],
+    [P.shingleDark, 'tile'], [P.shingleMid, 'tile'], [P.shingleMoss, 'foliage'],
+    [P.iron, 'iron'], [P.steelBlade, 'forged_metal'], [P.bronze, 'brass'],
+    [P.windowGlow, 'emissive_rune'], [P.lanternGlow, 'emissive_rune'], [P.hearthGlow, 'emissive_rune'],
+    [P.canvasCream, 'fabric'], [P.apronRust, 'fabric'], [P.apronOchre, 'fabric'],
+    [P.mossDark, 'foliage'], [P.mossLight, 'foliage'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const glassSpecs = [];
   const clothSpecs = [];

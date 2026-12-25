@@ -303,36 +303,40 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
   }
 }
 
-function createMaterialPart(rigHandle, defaultMat = 'metallic_forged') {
+function createMaterialPart(rigHandle, defaultMat = 'forged_metal') {
   sculptor({ bone: rigHandle.bone });
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const resolveMat = (mat) => (typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
       const point = (x, y, z, color, mat = defaultMat) => {
         if (color == null) return;
         if (Array.isArray(color)) {
-          if (color[0]) g.set(x - a, y - b, z - c, color[0], color[1] ?? defaultMat);
+          if (color[0]) g.set(x - a, y - b, z - c, color[0], resolveMat(color[1]));
         } else if (color) {
-          g.set(x - a, y - b, z - c, color, mat);
+          g.set(x - a, y - b, z - c, color, resolveMat(mat));
         }
       };
       const rod = (nodes, color, mat = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, material: mat, stepsPerSeg: 44 },
+          { color, matKey: resolveMat(mat), stepsPerSeg: 44 },
         );
       };
       const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const resolvedMat = resolveMat(mat);
+        const onlyEmpty = Boolean(mat && typeof mat === 'object' && mat.onlyEmpty);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              if (onlyEmpty && g.isSolid(x - a, y - b, z - c)) continue;
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, mat);
+              if (Array.isArray(res)) point(x, y, z, res[0], resolveMat(res[1]));
+              else point(x, y, z, res, resolvedMat);
             }
           }
         }
@@ -489,7 +493,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             for (let oy = 0; oy <= 1; oy++) {
               clearSem(ex + s * ox, 63 + oy, 9);
               clearSem(ex + s * ox, 63 + oy, 10);
-              stampSem(ex + s * ox, 63 + oy, 7, 0x111014, 1);
+              stampSem(ex + s * ox, 63 + oy, 7, 0x111014, 'forged_metal');
               const isPupil = ox === 0 && oy === 1;
               const col = isPupil ? 0xfff4c2 : 0xffaa2b;
               stampSem(ex + s * ox, 63 + oy, 8, col, 'eye_cornea');
@@ -507,12 +511,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
         // Throat bulkhead (z = 4..5) + vaulted palate roof (z = 7..8) + open oral airway
         for (let x = -2; x <= 2; x++) {
           for (let y = 56; y <= 60; y++) {
-            for (let z = 4; z <= 5; z++) stampSem(x, y, z, mouth.meta.throat, 1);
+            for (let z = 4; z <= 5; z++) stampSem(x, y, z, mouth.meta.throat, 'forged_metal');
           }
           const yRoof = 59 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
           for (let z = 7; z <= 8; z++) {
             for (let y = 56; y < yRoof; y++) clearSem(x, y, z);
-            stampSem(x, yRoof, z, pal.oralPalateHex, 1);
+            stampSem(x, yRoof, z, pal.oralPalateHex, 'forged_metal');
           }
         }
         for (let z = 8; z <= 10; z++) {
@@ -524,7 +528,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const yTop = 58 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
           for (let z = 7; z <= 8; z++) {
             for (let y = 55; y <= 61; y++) clearSem(x, y, z);
-            for (let y = 54; y <= yTop; y++) stampSem(x, y, z, pal.oralTongueHex, 1);
+            for (let y = 54; y <= yTop; y++) stampSem(x, y, z, pal.oralTongueHex, 'forged_metal');
           }
         }
       }
@@ -532,7 +536,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   };
 
 
-  const part = createMaterialPart(r, 'metallic_forged');
+  const part = createMaterialPart(r, 'forged_metal');
 
   // 1. Heavy Riveted Cast-Iron Pelvis & Slag Ash-Pan Apron (pelvis -> root)
   part('pelvis', 'root', [0, 32, 0], [-15, 26, -11], [15, 38, 11], ({ point, rod }) => {
@@ -573,7 +577,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (dist <= 2.8) return [pal.moltenCore(x, y, z), 'emissive_rune'];
       if (dist <= 4.6) return [pal.slagOrange(x, y, z), 'emissive_rune'];
       if (dist <= 6.2) return [pal.emberRed(x, y, z), 'emissive_rune'];
-      return [pal.slagCrust(x, y, z), 1];
+      return [pal.slagCrust(x, y, z), 'stone'];
     });
 
     // Heavy iron vertical furnace grate bars & brass boiler frame across belly opening

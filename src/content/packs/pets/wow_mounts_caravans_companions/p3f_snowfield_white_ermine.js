@@ -415,7 +415,17 @@ function _w7b_orig_buildVisual(ctx = {}) {
   );
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
-  const part = sculptor({ bone: r.bone });
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return r.bone(name, parent, pivot);
+      return r.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(x, y, z, col, typeof mat === 'string' && mat.length > 0 ? mat : 'fur');
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // 1. Pelvis (rounded snow-white mustelid hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.30, 3);
@@ -457,24 +467,27 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
 
-function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw, defaultMat = 'fur') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const resolveMat = (mat) => (typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    const point = (x, y, z, color, mat = defaultMat) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, resolveMat(mat));
     };
-    const rod = (nodes, color, mat = 1) => {
+    const rod = (nodes, color, mat = defaultMat) => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
+        { color, matKey: resolveMat(mat), stepsPerSeg: 44 },
       );
     };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
+    const loft = (profile, from, to, colorFn, mat = defaultMat) => {
+      const resolvedMat = resolveMat(mat);
+      const onlyEmpty = Boolean(mat && typeof mat === 'object' && mat.onlyEmpty);
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
       for (let z = z0; z <= z1; z++) {
@@ -487,10 +500,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             const y = Math.round(cy) + dy;
             const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
             if (d > 1) continue;
+            if (onlyEmpty && g.isSolid(x - a, y - b, z - c)) continue;
             const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
             if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
-            else g.set(x - a, y - b, z - c, res, mat);
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], resolveMat(res[1]));
+            else g.set(x - a, y - b, z - c, res, resolvedMat);
           }
         }
       }
@@ -548,13 +562,13 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       for (let z = 38; z <= 40; z++) {
         for (let y = 25; y <= 27; y++) {
           clear(side * 5, y, z);
-          point(side * 3, y, z, 0x100e14, 1);
+          point(side * 3, y, z, 0x100e14, 'fur');
           const col = (y === 27 && z === 40) ? 0xeef6ff : ((y === 26 && z === 39) ? pal.eyeBead(side * 4, y, z) : 0xe8b23c);
           point(side * 4, y, z, col, 'eye_cornea');
         }
         point(side * 4, 28, z, pal.snowWhite(side * 4, 28, z), 'eyelid_skin');
         point(side * 5, 28, z, pal.snowWhite(side * 5, 28, z), 'eyelid_skin');
-        point(side * 4, 29, z, pal.snowWhite(side * 4, 29, z), 1);
+        point(side * 4, 29, z, pal.snowWhite(side * 4, 29, z), 'fur');
       }
     }
     // Cute rosy pink nose tip

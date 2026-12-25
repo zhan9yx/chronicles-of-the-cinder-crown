@@ -164,10 +164,12 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 }
 
 // Coarse-quantized painter keeps stone/timber weathering crisp while keeping greedy meshing lean
-function coarsePaint(kind, base, step = 4) {
+function coarsePaint(kind, base, step = 4, matKey = kind) {
   const fn = paint(kind, base);
-  return (x, y, z) =>
+  const out = (x, y, z) =>
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  out._matKey = matKey;
+  return out;
 }
 
 // Battle-scarred arched watchpost window with optional askew hanging shutter & broken iron bars
@@ -276,16 +278,18 @@ function addRubblePile(g, cx, cz, rx, rz, maxH, P) {
 
 function _s2w6BaseBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    earthBase: coarsePaint('ashlar', 0x4c473e, 4),
-    plinthDark: coarsePaint('ashlar', 0x56544e, 4),
-    plinthStone: coarsePaint('ashlar', 0x6f6c64, 4),
-    rubbleStone: coarsePaint('ashlar', 0x7c786e, 4),
+    earthBase: coarsePaint('ashlar', 0x4c473e, 4, 'soil'),
+    plinthDark: coarsePaint('ashlar', 0x56544e, 4, 'stone'),
+    plinthStone: coarsePaint('ashlar', 0x6f6c64, 4, 'stone'),
+    rubbleStone: coarsePaint('ashlar', 0x7c786e, 4, 'stone'),
     rubbleLight: 0x9b968a,
-    wallStone: coarsePaint('ashlar', 0x8e887b, 4),
-    wallDark: coarsePaint('ashlar', 0x726d62, 4),
+    wallStone: coarsePaint('ashlar', 0x8e887b, 4, 'ashlar'),
+    wallDark: coarsePaint('ashlar', 0x726d62, 4, 'ashlar'),
     quoinStone: 0xa7a091,
     stoneCap: 0xbcb5a6,
     mortarJoint: 0x4e4a43,
@@ -294,12 +298,12 @@ function _s2w6BaseBuild(ctx = {}) {
     charredBeam: 0x242220,
     charredEdge: 0x383430,
     ashBed: 0x5c5b59,
-    timberWeather: coarsePaint('timber', 0x6b5642, 4),
-    timberDark: coarsePaint('timber', 0x4a3829, 4),
+    timberWeather: coarsePaint('timber', 0x6b5642, 4, 'timber'),
+    timberDark: coarsePaint('timber', 0x4a3829, 4, 'timber'),
     timberDarkFlat: 0x4a3829,
-    timberPlank: coarsePaint('timber', 0x7b6249, 4),
-    slateRoof: coarsePaint('tile', 0x4a525b, 4),
-    slateAlt: coarsePaint('tile', 0x5c646d, 4),
+    timberPlank: coarsePaint('timber', 0x7b6249, 4, 'timber'),
+    slateRoof: coarsePaint('tile', 0x4a525b, 4, 'tile'),
+    slateAlt: coarsePaint('tile', 0x5c646d, 4, 'tile'),
     slateRidge: 0x3b4148,
     iron: 0x333940,
     bronze: 0x9c7b42,
@@ -308,6 +312,26 @@ function _s2w6BaseBuild(ctx = {}) {
     bannerTatter: 0x7d2c28,
     bannerAsh: 0x584c45,
   };
+
+  const hexMat = new Map([
+    [P.rubbleLight, 'stone'], [P.quoinStone, 'ashlar'], [P.stoneCap, 'ashlar'],
+    [P.mortarJoint, 'stone'], [P.sootStone, 'stone'], [P.sootDark, 'stone'],
+    [P.charredBeam, 'timber'], [P.charredEdge, 'timber'], [P.ashBed, 'soil'],
+    [P.timberDarkFlat, 'timber'], [P.slateRidge, 'tile'],
+    [P.iron, 'iron'], [P.bronze, 'brass'],
+    [P.mossDark, 'foliage'], [P.mossLight, 'foliage'],
+    [P.bannerTatter, 'fabric'], [P.bannerAsh, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const clothSpecs = [];
 

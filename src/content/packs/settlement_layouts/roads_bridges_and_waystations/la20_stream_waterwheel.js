@@ -192,10 +192,12 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 }
 
 // Coarse-quantized painter keeps rich architectural tonal variation while enabling greedy meshing
-function coarsePaint(kind, base, step = 4) {
+function coarsePaint(kind, base, step = 4, matKey = kind) {
   const fn = paint(kind, base);
-  return (x, y, z) =>
+  const out = (x, y, z) =>
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  out._matKey = matKey;
+  return out;
 }
 
 function addMillLantern(g, cx, topY, cz, bronze, iron, glow) {
@@ -327,32 +329,34 @@ function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, P) {
 
 function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    riverbedDark: coarsePaint('ashlar', 0x484945, 4),
-    riverCobble: coarsePaint('ashlar', 0x67665e, 4),
-    mossStone: coarsePaint('ashlar', 0x526947, 4),
+    riverbedDark: coarsePaint('ashlar', 0x484945, 4, 'stone'),
+    riverCobble: coarsePaint('ashlar', 0x67665e, 4, 'stone'),
+    mossStone: coarsePaint('ashlar', 0x526947, 4, 'foliage'),
     mossAccent: 0x435e39,
-    plinthDark: coarsePaint('ashlar', 0x555655, 4),
-    wallStone: coarsePaint('ashlar', 0x7b7a73, 4),
+    plinthDark: coarsePaint('ashlar', 0x555655, 4, 'stone'),
+    wallStone: coarsePaint('ashlar', 0x7b7a73, 4, 'ashlar'),
     stoneQuoin: 0x979489,
     stoneCap: 0xadaba0,
     mortarJoint: 0x5d5c56,
-    plasterWarm: coarsePaint('plaster', 0xe5dac2, 6),
+    plasterWarm: coarsePaint('plaster', 0xe5dac2, 6, 'plaster'),
     plasterTrim: 0xd1c4a8,
-    timberDark: coarsePaint('timber', 0x4b3421, 4),
+    timberDark: coarsePaint('timber', 0x4b3421, 4, 'timber'),
     timberDarkFlat: 0x4b3421,
-    timberMid: coarsePaint('timber', 0x6d4c30, 4),
+    timberMid: coarsePaint('timber', 0x6d4c30, 4, 'timber'),
     timberMidFlat: 0x6d4c30,
-    timberLight: coarsePaint('timber', 0x916841, 4),
+    timberLight: coarsePaint('timber', 0x916841, 4, 'timber'),
     timberLightFlat: 0x916841,
-    wheelWetOak: coarsePaint('timber', 0x3e2d1f, 4),
-    wheelPaddle: coarsePaint('timber', 0x5c422a, 4),
-    flumeTimber: coarsePaint('timber', 0x61442b, 4),
-    floorPlank: coarsePaint('timber', 0x8b6440, 4),
-    shinglePrimary: coarsePaint('tile', 0x544032, 4),
-    shingleAlt: coarsePaint('tile', 0x6b5240, 4),
+    wheelWetOak: coarsePaint('timber', 0x3e2d1f, 4, 'timber'),
+    wheelPaddle: coarsePaint('timber', 0x5c422a, 4, 'timber'),
+    flumeTimber: coarsePaint('timber', 0x61442b, 4, 'timber'),
+    floorPlank: coarsePaint('timber', 0x8b6440, 4, 'timber'),
+    shinglePrimary: coarsePaint('tile', 0x544032, 4, 'tile'),
+    shingleAlt: coarsePaint('tile', 0x6b5240, 4, 'tile'),
     shingleWeather: 0x403126,
     shutterForest: 0x2d5b49,
     shutterDark: 0x1e3f32,
@@ -367,6 +371,28 @@ function _buildRoomKitBase(ctx = {}) {
     bronze: 0xc29342,
     millstoneGrey: 0x8c8d88,
   };
+
+  const hexMat = new Map([
+    [P.mossAccent, 'foliage'],
+    [P.stoneQuoin, 'ashlar'], [P.stoneCap, 'ashlar'], [P.mortarJoint, 'stone'], [P.millstoneGrey, 'stone'],
+    [P.plasterTrim, 'plaster'],
+    [P.timberDarkFlat, 'timber'], [P.timberMidFlat, 'timber'], [P.timberLightFlat, 'timber'],
+    [P.shutterForest, 'timber'], [P.shutterDark, 'timber'],
+    [P.shingleWeather, 'tile'],
+    [P.sackLinen, 'fabric'], [P.sackRope, 'thatch'], [P.bannerOchre, 'fabric'], [P.bannerGreen, 'fabric'],
+    [P.windowGlow, 'emissive_rune'], [P.lanternGlow, 'emissive_rune'], [P.hearthGlow, 'emissive_rune'],
+    [P.iron, 'iron'], [P.bronze, 'brass'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const glassSpecs = [];
   const clothSpecs = [];

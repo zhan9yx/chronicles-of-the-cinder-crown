@@ -253,36 +253,40 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
   }
 }
 
-function createMaterialPart(rigHandle, defaultMat = 'metallic_forged') {
+function createMaterialPart(rigHandle, defaultMat = 'forged_metal') {
   sculptor({ bone: rigHandle.bone });
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const resolveMat = (mat) => (typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
       const point = (x, y, z, color, mat = defaultMat) => {
         if (color == null) return;
         if (Array.isArray(color)) {
-          if (color[0]) g.set(x - a, y - b, z - c, color[0], color[1] ?? defaultMat);
+          if (color[0]) g.set(x - a, y - b, z - c, color[0], resolveMat(color[1]));
         } else if (color) {
-          g.set(x - a, y - b, z - c, color, mat);
+          g.set(x - a, y - b, z - c, color, resolveMat(mat));
         }
       };
       const rod = (nodes, color, mat = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, material: mat, stepsPerSeg: 44 },
+          { color, matKey: resolveMat(mat), stepsPerSeg: 44 },
         );
       };
       const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const resolvedMat = resolveMat(mat);
+        const onlyEmpty = Boolean(mat && typeof mat === 'object' && mat.onlyEmpty);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              if (onlyEmpty && g.isSolid(x - a, y - b, z - c)) continue;
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, mat);
+              if (Array.isArray(res)) point(x, y, z, res[0], resolveMat(res[1]));
+              else point(x, y, z, res, resolvedMat);
             }
           }
         }
@@ -561,7 +565,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           for (let oy = -1; oy <= 1; oy++) {
             clearSem(ox, 69 + oy, 10);
             clearSem(ox, 69 + oy, 11);
-            stampSem(ox, 69 + oy, 9, 0x111014, 1);
+            stampSem(ox, 69 + oy, 9, 0x111014, 'forged_metal');
             const isCore = ox === 0 && oy === 0;
             stampSem(ox, 69 + oy, 10, isCore ? 0xffe89e : 0xffaa2b, 'eye_cornea');
           }
@@ -576,11 +580,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
         // Interior-only throat bulkhead (z = 4) enclosed in dark bronze neck-base rim
         for (let x = -2; x <= 2; x++) {
-          for (let y = 61; y <= 65; y++) stampSem(x, y, 4, mouth.meta.throat, 1);
-          stampSem(x, 60, 4, pal.darkBronze(x, 60, 4), 1);
+          for (let y = 61; y <= 65; y++) stampSem(x, y, 4, mouth.meta.throat, 'forged_metal');
+          stampSem(x, 60, 4, pal.darkBronze(x, 60, 4), 'forged_metal');
         }
         for (const s of [-1, 1]) {
-          for (let y = 60; y <= 65; y++) stampSem(s * 3, y, 4, pal.darkBronze(s * 3, y, 4), 1);
+          for (let y = 60; y <= 65; y++) stampSem(s * 3, y, 4, pal.darkBronze(s * 3, y, 4), 'forged_metal');
         }
         // Vaulted interior vocal palate roof (z = 7..8) enclosed inside bronze helmet
         for (let x = -2; x <= 2; x++) {
@@ -589,10 +593,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
           for (let z = 7; z <= 8; z++) {
             for (let y = 60; y < yRoof; y++) clearSem(x, y, z);
             if (ax === 0) {
-              stampSem(0, yRoof, z, pal.oralPalateHex, 1);
-              stampSem(0, yRoof + 1, z, pal.darkBronze(0, yRoof + 1, z), 1);
+              stampSem(0, yRoof, z, pal.oralPalateHex, 'forged_metal');
+              stampSem(0, yRoof + 1, z, pal.darkBronze(0, yRoof + 1, z), 'forged_metal');
             } else {
-              for (let y = yRoof; y <= 66; y++) stampSem(x, y, z, pal.darkBronze(x, y, z), 1);
+              for (let y = yRoof; y <= 66; y++) stampSem(x, y, z, pal.darkBronze(x, y, z), 'forged_metal');
             }
           }
         }
@@ -608,11 +612,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const yTop = ax === 0 ? 61 : ax === 1 ? 62 : 64;
           for (let z = 7; z <= 8; z++) {
             for (let y = yTop + 1; y <= 66; y++) clearSem(x, y, z);
-            stampSem(x, 60, z, pal.darkBronze(x, 60, z), 1);
+            stampSem(x, 60, z, pal.darkBronze(x, 60, z), 'forged_metal');
             if (ax === 0) {
-              stampSem(0, yTop, z, pal.oralTongueHex, 1);
+              stampSem(0, yTop, z, pal.oralTongueHex, 'forged_metal');
             } else {
-              for (let y = 61; y <= yTop; y++) stampSem(x, y, z, pal.castBrass(x, y, z), 1);
+              for (let y = 61; y <= yTop; y++) stampSem(x, y, z, pal.castBrass(x, y, z), 'forged_metal');
             }
           }
         }
@@ -625,7 +629,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   };
 
 
-  const part = createMaterialPart(r, 'metallic_forged');
+  const part = createMaterialPart(r, 'forged_metal');
 
   // 1. Pelvis / Armored Waist Chassis & Hip Gear Drums (root)
   part('pelvis', 'root', [0, 32, 0], [-14, 26, -10], [14, 38, 10], ({ point, rod }) => {
@@ -655,7 +659,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (Math.abs(x) >= 10 && Math.abs(z) >= 7) return null;
       if (y === 57 || y === 37) return pal.castBrass(x, y, z);
       if (Math.abs(x) === 11 && (y === 44 || y === 51)) return pal.brightBrass(x, y, z);
-      if (((x * 3 + y * 5 + z * 7) & 15) === 0 && y < 44) return [pal.verdigris(x, y, z), 1];
+      if (((x * 3 + y * 5 + z * 7) & 15) === 0 && y < 44) return [pal.verdigris(x, y, z), 'brass'];
       return pal.agedBronze(x, y, z);
     });
 
@@ -676,8 +680,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     box(point, -6, 53, 7, 6, 53, 8, pal.castBrass);
     box(point, -6, 41, 7, -6, 53, 8, pal.castBrass);
     box(point, 6, 41, 7, 6, 53, 8, pal.castBrass);
-    box(point, -4, 42, 7, -4, 52, 7, pal.skylightGlass, 'translucent_crystal');
-    box(point, 4, 42, 7, 4, 52, 7, pal.skylightGlass, 'translucent_crystal');
+    box(point, -4, 42, 7, -4, 52, 7, pal.skylightGlass, 'glass');
+    box(point, 4, 42, 7, 4, 52, 7, pal.skylightGlass, 'glass');
 
     // Copper boiler pressure conduits wrapping ribs and dorsal casing
     rod([[-11.5, 42, 2, 1.3], [-12.0, 48, -3, 1.3], [-9.5, 54, -7, 1.3]], pal.redCopper);
@@ -731,7 +735,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           if (d >= 3.0) {
             box(point, x, y, 7, x, y, 10, pal.brightBrass);
           } else if (d >= 2.1) {
-            box(point, x, y, 8, x, y, 11, pal.skylightGlass, 'translucent_crystal');
+            box(point, x, y, 8, x, y, 11, pal.skylightGlass, 'glass');
           } else if (d >= 1.1) {
             box(point, x, y, 8, x, y, 11, pal.aetherAmber, 'emissive_rune');
           } else {
@@ -747,7 +751,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     // Side calibration telescope sight-tube on right temple
     rod([[-6.5, 69, 2, 2.0], [-10.0, 69, 3, 1.7]], pal.castBrass);
-    box(point, -11, 68, 2, -10, 70, 4, pal.skylightGlass, 'translucent_crystal');
+    box(point, -11, 68, 2, -10, 70, 4, pal.skylightGlass, 'glass');
 
     // Left temple brass pressure gauge dial
     rod([[6.5, 69, 1, 2.1], [8.0, 69, 1, 2.1]], pal.darkBronze);

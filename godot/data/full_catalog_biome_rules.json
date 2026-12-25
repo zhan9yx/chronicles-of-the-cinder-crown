@@ -484,6 +484,14 @@
       "narrative": {
         "preferred_tags": ["maritime", "harbor", "smuggler", "pirate", "trade", "customs", "guild_commission", "people_first_encounter", "living_story"],
         "density_weight": 1.15
+      },
+      "habitat_slots": {
+        "flora": ["c10_cst_mangrove_stilted_grove", "c10_cst_windbent_coastal_palm", "c9_har_oldvine_blood_orange", "c7_life_crisp_red_apple_tree"],
+        "groundcover": ["eco_can_dune_marram_grass_tuft_cluster", "eco_can_cattail_sedge_reed_clump", "c7_life_crevice_glow_mushroom"],
+        "shrubs": ["eco_can_coastal_sea_buckthorn_windbent", "eco_can_cattail_sedge_reed_clump", "c10_cst_mangrove_stilted_grove"],
+        "rocks": ["lf_det_coastal_driftwood_tide_line_boulders", "lf_det_coastal_salt_pitted_honeycomb_rock", "lf_det_coastal_sea_stack_pillar_base", "lf_det_coastal_wave_notched_cliff_foot", "c10_cst_breakwater_wave_blocks"],
+        "wonders": ["c10_cst_cobblestone_sea_dike", "c10_cst_stranded_whalebone_dune", "c10_cst_whitesand_conch_bank", "c8_lnd_reed_stranded_shoal", "c10_cst_brine_lift_windwheel", "c10_cst_stepped_brine_saltpan"],
+        "wildlife": ["c10_amb_beach_sand_crabs", "c10_amb_redclaw_fiddler_crab", "c10_amb_reef_white_seagull", "c2_fauna_pelagic_reef_turtle", "c11_mhb_mon_coral_thornback_turtle", "c11_mhb_mon_sawclaw_reef_giantcrab", "c2_pet_harbor_river_otter", "c4_gh_pet_harbor_scarlet_macaw"]
       }
     },
     "emerald_forest": {
@@ -545,8 +553,24 @@
         "density_weight": 1.20
       },
       "narrative": {
-        "preferred_tags": ["wayfarer", "apprentice", "hound", "forest", "camp", "ruins", "random_encounter", "people_first_encounter", "biome_clue"],
+        "preferred_tags": ["wayfarer", "apprentice", "hound", "forest", "camp", "ruins", "random_encounter", "people_first_encounter", "biome_clue", "mistfen", "marsh", "fen"],
         "density_weight": 1.20
+      },
+      "habitat_slots": {
+        "flora": ["c10_bir_buttress_giant_whitebirch", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_mossy_old_beech_tree", "c10_bir_waterside_weeping_willow", "c10_bir_vine_draped_ancient_elm"],
+        "groundcover": ["c10_bir_fiddlehead_plume_fern", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_clover_wildflower_sward", "c1_flora_mistfen_glow_cattail_reed", "c5_flr_pond_lotus_leaf_bloom_patch", "c5_flr_streamside_cattail_reed_bed", "c10_bir_creekbank_sweetflag_clump"],
+        "shrubs": ["c10_bir_hydrangea_bloom_shrub", "c10_bir_red_twig_dogwood_shrub", "c10_bir_purple_elderberry_thicket", "c10_bir_blueberry_fruiting_bush", "eco_can_cattail_sedge_reed_clump"],
+        "rocks": ["c10_bir_forest_floor_moss_boulder", "c5_bio_brook_stepping_stones_driftwood", "lf_det_karst_mossy_fissure_pavement_block", "lf_det_karst_dry_sinkhole_rim_rock"],
+        "wonders": ["c1_biome_emeraldbough_root_arch_glade", "c8_lnd_moss_hotspring_pool", "c8_lnd_moss_stone_colossus", "c9_clu_blue_fungus_bone_mound", "c10_run_half_sunken_stone_gate"],
+        "wildlife": ["c10_amb_lotus_pond_frogs", "c10_amb_reed_green_mallard", "c2_fauna_pond_green_frog", "c2_fauna_reed_mallard_duck", "c11_mhb_mon_miasma_bonespike_newt", "c11_mhb_mon_mudarmor_gator_tortoise", "c11_mhb_mon_venomsac_bellow_toad", "c4_mf_mon_lantern_spore_mire_toad", "c2_pet_mistfen_mossback_terrapin"]
+      },
+      "marsh_fen_habitat_slots": {
+        "flora": ["c10_bir_waterside_weeping_willow", "c10_bir_mossy_old_beech_tree", "c10_bir_vine_draped_ancient_elm"],
+        "groundcover": ["c1_flora_mistfen_glow_cattail_reed", "c5_flr_pond_lotus_leaf_bloom_patch", "c5_flr_streamside_cattail_reed_bed", "c10_bir_creekbank_sweetflag_clump", "c10_bir_fiddlehead_plume_fern", "c3_mf_flora_ghost_orchid_indigo_cluster"],
+        "shrubs": ["eco_can_cattail_sedge_reed_clump", "c10_bir_red_twig_dogwood_shrub", "c10_bir_hydrangea_bloom_shrub", "c10_bir_purple_elderberry_thicket"],
+        "rocks": ["c10_bir_forest_floor_moss_boulder", "c5_bio_brook_stepping_stones_driftwood", "lf_det_karst_mossy_fissure_pavement_block", "lf_det_karst_dry_sinkhole_rim_rock"],
+        "wonders": ["c8_lnd_moss_hotspring_pool", "c8_lnd_moss_stone_colossus", "c9_clu_blue_fungus_bone_mound", "c10_run_half_sunken_stone_gate", "c1_biome_emeraldbough_root_arch_glade"],
+        "wildlife": ["c10_amb_lotus_pond_frogs", "c10_amb_reed_green_mallard", "c2_fauna_pond_green_frog", "c2_fauna_reed_mallard_duck", "c11_mhb_mon_miasma_bonespike_newt", "c11_mhb_mon_mudarmor_gator_tortoise", "c11_mhb_mon_venomsac_bellow_toad", "c4_mf_mon_lantern_spore_mire_toad", "c2_pet_mistfen_mossback_terrapin"]
       }
     },
     "steppe_grassland": {
@@ -673,6 +697,14 @@
       "narrative": {
         "preferred_tags": ["watchpost", "frontier", "mercenary", "expedition", "ruins", "beacon", "c8_commission", "narrative_event"],
         "density_weight": 1.10
+      },
+      "habitat_slots": {
+        "flora": ["c1_flora_winter_snowladen_larch", "c5_flr_winter_rime_snow_spruce", "eco_can_scots_pine_windswept_crown", "eco_can_snow_laden_fir_boughs", "eco_can_spruce_conifer_tiered_tall"],
+        "groundcover": ["c10_alp_crevice_snow_lotus", "c10_alp_edelweiss_tuft", "c10_alp_iceedge_globeflower", "c10_alp_coldwind_tussock_grass", "c10_alp_highland_red_moss_meadow", "c10_alp_snowmelt_green_moss_pad"],
+        "shrubs": ["c10_alp_creeping_alpine_juniper", "c10_alp_frostleaf_lingonberry", "c10_alp_hardy_thorn_scrub", "c10_alp_highland_rhododendron", "c10_alp_snow_redberry_shrub", "eco_can_alpine_krummholz_dwarf_pine", "eco_can_highland_heather_gorse_patch"],
+        "rocks": ["c10_alp_crow_perch_weathered_crag", "c10_alp_frozen_cascade_brook_rock", "c10_alp_red_moss_boulder_pile", "c10_alp_wind_eroded_shale_outcrop", "c5_flr_alpine_edelweiss_moss_outcrop"],
+        "wonders": ["c10_alp_cliff_welcome_pine", "c10_alp_icicle_draped_pillar", "c9_clu_cliff_recessed_lift_cage", "c1_flora_mithril_quartz_crystal_spire"],
+        "wildlife": ["c10_amb_alpine_bighorn_sheep", "c10_amb_snowfield_ptarmigan", "c10_amb_tundra_snowy_owl", "c5_fau_cliff_mountain_goat", "c11_mhb_mon_chillcrest_white_ape", "c11_mhb_mon_frostfang_tundra_wolf", "c4_it_mon_rimehide_crag_wendigo_brute", "c2_pet_frost_husky_sled_dog"]
       }
     },
     "arid_desert": {
@@ -736,6 +768,14 @@
       "narrative": {
         "preferred_tags": ["caravan", "oasis", "ancient_ruins", "relic", "expedition", "lost_wayfarer", "biome_clue", "living_story"],
         "density_weight": 1.25
+      },
+      "habitat_slots": {
+        "flora": ["c10_dsv_fruiting_date_palm_clump", "c10_dsv_twisted_golden_poplar", "c9_har_emerald_honey_melon"],
+        "groundcover": ["eco_can_dune_marram_grass_tuft_cluster", "c10_dsv_red_earth_white_thorn", "c10_dsv_camelthorn_scrub_patch"],
+        "shrubs": ["c10_dsv_camelthorn_scrub_patch", "c10_dsv_cliff_draped_bramble_bush", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_dune_columnar_cactus", "eco_can_steppe_sagebrush_tussock_group"],
+        "rocks": ["lf_det_erosion_alluvial_boulder_fan", "lf_det_impact_radial_fissure_marker_rock", "lf_det_impact_shatter_cone_outcrop", "lf_det_impact_terraced_ejecta_boulder", "c10_dsv_oasis_terracotta_flume"],
+        "wonders": ["c10_dsv_oasis_clear_stone_fount", "c10_dsv_oasis_reed_water_pond", "c11_mhb_trk_sickle_scorpion_funnelpit", "c9_clu_severed_bridge_satchel"],
+        "wildlife": ["c10_amb_dune_fennec_fox", "c10_amb_gobi_longleg_jerboa", "c10_amb_redrock_sun_lizard", "c6_mnt_twin_hump_pack_camel", "c11_mhb_mon_redrock_ramhorn_drake", "c11_mhb_mon_sanddive_sickle_scorpion", "c7_apex_redsand_frilldrake", "c2_pet_steppe_redtail_falcon"]
       }
     },
     "volcanic_ash": {
@@ -799,6 +839,14 @@
       "narrative": {
         "preferred_tags": ["forge", "expedition", "delve", "deepwell", "boss", "relic", "c8_commission", "narrative_event"],
         "density_weight": 1.20
+      },
+      "habitat_slots": {
+        "flora": ["c10_dsv_ash_charred_snag_trunk", "eco_can_volcanic_ash_charred_snag", "c9_har_crimson_sunwarm_pepper"],
+        "groundcover": ["eco_can_volcanic_pioneer_fern_cinder", "c10_dsv_fire_moss_basalt_boulder", "c1_flora_cinnabar_ember_crystal_node"],
+        "shrubs": ["eco_can_volcanic_pioneer_fern_cinder", "c10_dsv_cliff_draped_bramble_bush", "c10_dsv_fire_moss_basalt_boulder"],
+        "rocks": ["c10_dsv_basalt_hex_column_cluster", "lf_det_volcanic_basalt_column_cluster", "c10_dsv_hematite_vein_outcrop", "c9_clu_violet_fume_rock_seam", "lf_det_hydrothermal_fumarole_cone_crusted_dry"],
+        "wonders": ["c10_dsv_basalt_hex_column_cluster", "c10_dsv_bubbling_ash_mud_pot", "c10_dsv_sulfur_crystal_fumarole", "c8_lnd_basalt_pillar_cluster", "c8_lnd_sulfur_fumarole_vent"],
+        "wildlife": ["c11_mhb_mon_ashthroat_firejet_salamander", "c11_mhb_mon_magmashell_rollrock_beast", "c11_mhb_mon_obsidian_bonecrush_hound", "c2_mon_magma_crucible_salamander", "c6_mhe_obsidian_boar", "c6_mnt_magma_saddle_drake", "c2_pet_copperanvil_mine_badger", "c9_pet_redmane_crag_ram"]
       }
     },
     "deepwell_subterranean": {
@@ -862,6 +910,14 @@
       "narrative": {
         "preferred_tags": ["deepwell_livelihood", "labyrinth_structures", "delver", "caravan", "trap", "clue", "guild_commission", "people_first_encounter"],
         "density_weight": 1.50
+      },
+      "habitat_slots": {
+        "flora": ["c1_flora_azure_spore_parasol_fungus", "c10_udk_fungi_cyan_canopy_shroom", "c10_udk_fungi_lantern_glow_cluster", "c10_udk_fungi_hanging_spore_vine"],
+        "groundcover": ["c10_udk_fungi_azure_moss_carpet", "c10_udk_fungi_coral_jade_tuft", "c10_udk_fungi_mist_puffball_mound", "c10_udk_fungi_speckled_jelly_cap"],
+        "shrubs": ["c10_udk_fungi_mycelium_root_rock", "c10_udk_fungi_lantern_glow_cluster", "c10_udk_fungi_coral_jade_tuft"],
+        "rocks": ["c10_udk_cryst_amber_resin_outcrop", "c10_udk_cryst_amethyst_slant_cluster", "c10_udk_cryst_fluorite_hex_prism", "c10_udk_cryst_gypsum_blossom_wall", "c10_udk_cryst_magnetite_dark_spire", "c10_udk_karst_stalagmite_pillar"],
+        "wonders": ["c10_udk_karst_echo_lotus_basin", "c10_udk_cryst_moonwhite_radial_spray", "c10_udk_ruin_glowstone_waystele", "c10_udk_ruin_drow_wrought_waylamp", "c10_udk_ruin_bluestone_ferry_steps", "c8_dwb_mech_quake_rockfall_pillar"],
+        "wildlife": ["c7_life_blind_cave_whitefish", "c7_life_cavern_glass_shrimp", "c11_mhb_mon_biolume_venomsilk_spider", "c11_mhb_mon_blind_hookclaw_olm", "c11_mhb_mon_crystalback_burrow_beetle", "c2_mon_sporelight_walking_myconid_guard", "c2_mon_stalactite_amber_gel_slime", "c8_rnch_azure_glow_cave_lizard", "c9_pet_crystalwing_rock_gecko"]
       }
     },
     "urban_capital": {
@@ -1525,6 +1581,88 @@
     "any": {
       "preferred_tags": ["narrative", "random_encounter", "people_first_encounter", "guild_commission", "deepwell_livelihood"],
       "density_weight": 1.0
+    }
+  },
+  "wilderness_habitat_profiles": {
+    "arid_desert": {
+      "canonical_biome": "arid_desert",
+      "aliases": ["terracotta_canyon", "arid_desert"],
+      "flora": ["c10_dsv_fruiting_date_palm_clump", "c10_dsv_twisted_golden_poplar", "c9_har_emerald_honey_melon"],
+      "groundcover": ["eco_can_dune_marram_grass_tuft_cluster", "c10_dsv_red_earth_white_thorn", "c10_dsv_camelthorn_scrub_patch"],
+      "shrubs": ["c10_dsv_camelthorn_scrub_patch", "c10_dsv_cliff_draped_bramble_bush", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_dune_columnar_cactus", "eco_can_steppe_sagebrush_tussock_group"],
+      "rocks": ["lf_det_erosion_alluvial_boulder_fan", "lf_det_impact_radial_fissure_marker_rock", "lf_det_impact_shatter_cone_outcrop", "lf_det_impact_terraced_ejecta_boulder", "c10_dsv_oasis_terracotta_flume"],
+      "wonders": ["c10_dsv_oasis_clear_stone_fount", "c10_dsv_oasis_reed_water_pond", "c11_mhb_trk_sickle_scorpion_funnelpit", "c9_clu_severed_bridge_satchel"],
+      "wildlife": ["c10_amb_dune_fennec_fox", "c10_amb_gobi_longleg_jerboa", "c10_amb_redrock_sun_lizard", "c6_mnt_twin_hump_pack_camel", "c11_mhb_mon_redrock_ramhorn_drake", "c11_mhb_mon_sanddive_sickle_scorpion", "c7_apex_redsand_frilldrake", "c2_pet_steppe_redtail_falcon"]
+    },
+    "terracotta_canyon": {
+      "canonical_biome": "arid_desert",
+      "aliases": ["terracotta_canyon", "arid_desert"],
+      "flora": ["c10_dsv_twisted_golden_poplar", "c10_dsv_fruiting_date_palm_clump", "c9_har_emerald_honey_melon"],
+      "groundcover": ["c10_dsv_red_earth_white_thorn", "eco_can_dune_marram_grass_tuft_cluster", "c10_dsv_camelthorn_scrub_patch"],
+      "shrubs": ["c10_dsv_cliff_draped_bramble_bush", "c10_dsv_camelthorn_scrub_patch", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_dune_columnar_cactus", "eco_can_steppe_sagebrush_tussock_group"],
+      "rocks": ["lf_det_erosion_alluvial_boulder_fan", "lf_det_impact_shatter_cone_outcrop", "lf_det_impact_terraced_ejecta_boulder", "lf_det_impact_radial_fissure_marker_rock"],
+      "wonders": ["c10_dsv_oasis_clear_stone_fount", "c10_dsv_oasis_reed_water_pond", "c11_mhb_trk_sickle_scorpion_funnelpit", "c9_clu_severed_bridge_satchel"],
+      "wildlife": ["c10_amb_redrock_sun_lizard", "c10_amb_dune_fennec_fox", "c10_amb_gobi_longleg_jerboa", "c11_mhb_mon_redrock_ramhorn_drake", "c7_apex_redsand_frilldrake", "c6_mnt_twin_hump_pack_camel"]
+    },
+    "volcanic_ash": {
+      "canonical_biome": "volcanic_ash",
+      "aliases": ["basalt_gorge", "volcanic_ash"],
+      "flora": ["c10_dsv_ash_charred_snag_trunk", "eco_can_volcanic_ash_charred_snag", "c9_har_crimson_sunwarm_pepper"],
+      "groundcover": ["eco_can_volcanic_pioneer_fern_cinder", "c10_dsv_fire_moss_basalt_boulder", "c1_flora_cinnabar_ember_crystal_node"],
+      "shrubs": ["eco_can_volcanic_pioneer_fern_cinder", "c10_dsv_cliff_draped_bramble_bush", "c10_dsv_fire_moss_basalt_boulder"],
+      "rocks": ["c10_dsv_basalt_hex_column_cluster", "lf_det_volcanic_basalt_column_cluster", "c10_dsv_hematite_vein_outcrop", "c9_clu_violet_fume_rock_seam", "lf_det_hydrothermal_fumarole_cone_crusted_dry"],
+      "wonders": ["c10_dsv_basalt_hex_column_cluster", "c10_dsv_bubbling_ash_mud_pot", "c10_dsv_sulfur_crystal_fumarole", "c8_lnd_basalt_pillar_cluster", "c8_lnd_sulfur_fumarole_vent"],
+      "wildlife": ["c11_mhb_mon_ashthroat_firejet_salamander", "c11_mhb_mon_magmashell_rollrock_beast", "c11_mhb_mon_obsidian_bonecrush_hound", "c2_mon_magma_crucible_salamander", "c6_mhe_obsidian_boar", "c6_mnt_magma_saddle_drake", "c2_pet_copperanvil_mine_badger", "c9_pet_redmane_crag_ram"]
+    },
+    "basalt_gorge": {
+      "canonical_biome": "volcanic_ash",
+      "aliases": ["basalt_gorge", "volcanic_ash"],
+      "flora": ["c10_dsv_ash_charred_snag_trunk", "eco_can_volcanic_ash_charred_snag", "c9_har_crimson_sunwarm_pepper"],
+      "groundcover": ["c10_dsv_fire_moss_basalt_boulder", "eco_can_volcanic_pioneer_fern_cinder", "c1_flora_cinnabar_ember_crystal_node"],
+      "shrubs": ["eco_can_volcanic_pioneer_fern_cinder", "c10_dsv_fire_moss_basalt_boulder", "c10_dsv_cliff_draped_bramble_bush"],
+      "rocks": ["c10_dsv_basalt_hex_column_cluster", "lf_det_volcanic_basalt_column_cluster", "c10_dsv_hematite_vein_outcrop", "c9_clu_violet_fume_rock_seam"],
+      "wonders": ["c10_dsv_basalt_hex_column_cluster", "c10_dsv_bubbling_ash_mud_pot", "c10_dsv_sulfur_crystal_fumarole", "c8_lnd_basalt_pillar_cluster", "c8_lnd_sulfur_fumarole_vent"],
+      "wildlife": ["c11_mhb_mon_ashthroat_firejet_salamander", "c11_mhb_mon_magmashell_rollrock_beast", "c2_mon_magma_crucible_salamander", "c6_mhe_obsidian_boar", "c6_mnt_magma_saddle_drake", "c9_pet_redmane_crag_ram"]
+    },
+    "coastal_bay": {
+      "canonical_biome": "coastal_harbor",
+      "aliases": ["coastal_bay", "coastal_harbor"],
+      "flora": ["c10_cst_mangrove_stilted_grove", "c10_cst_windbent_coastal_palm", "c9_har_oldvine_blood_orange", "c7_life_crisp_red_apple_tree"],
+      "groundcover": ["eco_can_dune_marram_grass_tuft_cluster", "eco_can_cattail_sedge_reed_clump", "c7_life_crevice_glow_mushroom"],
+      "shrubs": ["eco_can_coastal_sea_buckthorn_windbent", "eco_can_cattail_sedge_reed_clump", "c10_cst_mangrove_stilted_grove"],
+      "rocks": ["lf_det_coastal_driftwood_tide_line_boulders", "lf_det_coastal_salt_pitted_honeycomb_rock", "lf_det_coastal_sea_stack_pillar_base", "lf_det_coastal_wave_notched_cliff_foot", "c10_cst_breakwater_wave_blocks"],
+      "wonders": ["c10_cst_cobblestone_sea_dike", "c10_cst_stranded_whalebone_dune", "c10_cst_whitesand_conch_bank", "c8_lnd_reed_stranded_shoal", "c10_cst_brine_lift_windwheel", "c10_cst_stepped_brine_saltpan"],
+      "wildlife": ["c10_amb_beach_sand_crabs", "c10_amb_redclaw_fiddler_crab", "c10_amb_reef_white_seagull", "c2_fauna_pelagic_reef_turtle", "c11_mhb_mon_coral_thornback_turtle", "c11_mhb_mon_sawclaw_reef_giantcrab", "c2_pet_harbor_river_otter", "c4_gh_pet_harbor_scarlet_macaw"]
+    },
+    "marsh_fen": {
+      "canonical_biome": "emerald_forest",
+      "aliases": ["marsh_fen", "emerald_forest"],
+      "flora": ["c10_bir_waterside_weeping_willow", "c10_bir_mossy_old_beech_tree", "c10_bir_vine_draped_ancient_elm"],
+      "groundcover": ["c1_flora_mistfen_glow_cattail_reed", "c5_flr_pond_lotus_leaf_bloom_patch", "c5_flr_streamside_cattail_reed_bed", "c10_bir_creekbank_sweetflag_clump", "c10_bir_fiddlehead_plume_fern", "c3_mf_flora_ghost_orchid_indigo_cluster"],
+      "shrubs": ["eco_can_cattail_sedge_reed_clump", "c10_bir_red_twig_dogwood_shrub", "c10_bir_hydrangea_bloom_shrub", "c10_bir_purple_elderberry_thicket"],
+      "rocks": ["c10_bir_forest_floor_moss_boulder", "c5_bio_brook_stepping_stones_driftwood", "lf_det_karst_mossy_fissure_pavement_block", "lf_det_karst_dry_sinkhole_rim_rock"],
+      "wonders": ["c8_lnd_moss_hotspring_pool", "c8_lnd_moss_stone_colossus", "c9_clu_blue_fungus_bone_mound", "c10_run_half_sunken_stone_gate", "c1_biome_emeraldbough_root_arch_glade"],
+      "wildlife": ["c10_amb_lotus_pond_frogs", "c10_amb_reed_green_mallard", "c2_fauna_pond_green_frog", "c2_fauna_reed_mallard_duck", "c11_mhb_mon_miasma_bonespike_newt", "c11_mhb_mon_mudarmor_gator_tortoise", "c11_mhb_mon_venomsac_bellow_toad", "c4_mf_mon_lantern_spore_mire_toad", "c2_pet_mistfen_mossback_terrapin"]
+    },
+    "alpine_snowpeak": {
+      "canonical_biome": "highland_alpine",
+      "aliases": ["alpine_snowpeak", "highland_alpine"],
+      "flora": ["c1_flora_winter_snowladen_larch", "c5_flr_winter_rime_snow_spruce", "eco_can_scots_pine_windswept_crown", "eco_can_snow_laden_fir_boughs", "eco_can_spruce_conifer_tiered_tall"],
+      "groundcover": ["c10_alp_crevice_snow_lotus", "c10_alp_edelweiss_tuft", "c10_alp_iceedge_globeflower", "c10_alp_coldwind_tussock_grass", "c10_alp_highland_red_moss_meadow", "c10_alp_snowmelt_green_moss_pad"],
+      "shrubs": ["c10_alp_creeping_alpine_juniper", "c10_alp_frostleaf_lingonberry", "c10_alp_hardy_thorn_scrub", "c10_alp_highland_rhododendron", "c10_alp_snow_redberry_shrub", "eco_can_alpine_krummholz_dwarf_pine", "eco_can_highland_heather_gorse_patch"],
+      "rocks": ["c10_alp_crow_perch_weathered_crag", "c10_alp_frozen_cascade_brook_rock", "c10_alp_red_moss_boulder_pile", "c10_alp_wind_eroded_shale_outcrop", "c5_flr_alpine_edelweiss_moss_outcrop"],
+      "wonders": ["c10_alp_cliff_welcome_pine", "c10_alp_icicle_draped_pillar", "c9_clu_cliff_recessed_lift_cage", "c1_flora_mithril_quartz_crystal_spire"],
+      "wildlife": ["c10_amb_alpine_bighorn_sheep", "c10_amb_snowfield_ptarmigan", "c10_amb_tundra_snowy_owl", "c5_fau_cliff_mountain_goat", "c11_mhb_mon_chillcrest_white_ape", "c11_mhb_mon_frostfang_tundra_wolf", "c4_it_mon_rimehide_crag_wendigo_brute", "c2_pet_frost_husky_sled_dog"]
+    },
+    "deepwell_subterranean": {
+      "canonical_biome": "deepwell_subterranean",
+      "aliases": ["deepwell_subterranean", "underdark"],
+      "flora": ["c1_flora_azure_spore_parasol_fungus", "c10_udk_fungi_cyan_canopy_shroom", "c10_udk_fungi_lantern_glow_cluster", "c10_udk_fungi_hanging_spore_vine"],
+      "groundcover": ["c10_udk_fungi_azure_moss_carpet", "c10_udk_fungi_coral_jade_tuft", "c10_udk_fungi_mist_puffball_mound", "c10_udk_fungi_speckled_jelly_cap"],
+      "shrubs": ["c10_udk_fungi_mycelium_root_rock", "c10_udk_fungi_lantern_glow_cluster", "c10_udk_fungi_coral_jade_tuft"],
+      "rocks": ["c10_udk_cryst_amber_resin_outcrop", "c10_udk_cryst_amethyst_slant_cluster", "c10_udk_cryst_fluorite_hex_prism", "c10_udk_cryst_gypsum_blossom_wall", "c10_udk_cryst_magnetite_dark_spire", "c10_udk_karst_stalagmite_pillar"],
+      "wonders": ["c10_udk_karst_echo_lotus_basin", "c10_udk_cryst_moonwhite_radial_spray", "c10_udk_ruin_glowstone_waystele", "c10_udk_ruin_drow_wrought_waylamp", "c10_udk_ruin_bluestone_ferry_steps", "c8_dwb_mech_quake_rockfall_pillar"],
+      "wildlife": ["c7_life_blind_cave_whitefish", "c7_life_cavern_glass_shrimp", "c11_mhb_mon_biolume_venomsilk_spider", "c11_mhb_mon_blind_hookclaw_olm", "c11_mhb_mon_crystalback_burrow_beetle", "c2_mon_sporelight_walking_myconid_guard", "c2_mon_stalactite_amber_gel_slime", "c8_rnch_azure_glow_cave_lizard", "c9_pet_crystalwing_rock_gecko"]
     }
   }
 }
