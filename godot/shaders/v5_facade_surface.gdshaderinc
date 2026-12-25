@@ -598,6 +598,25 @@ SeedFacadeSurfaceResult seed_fa_evaluate_facade(
 	);
 
 	int active_layer = layer_idx;
+	if (layer_idx == SEED_FA_KIT_EXT_RETAINING_CYCLOPEAN_BUTTRESS_STONE && abs(sample_n.y) < 0.55) {
+		// Harmonize tall cyclopean retaining expanses with warm dressed limestone ashlar on upper courses
+		// so retaining walls complement sunlit capital limestone facades instead of reading as dark slate.
+		vec3 ash_alb;
+		vec3 ash_avg;
+		vec3 ash_wn;
+		vec4 ash_ormh;
+		vec2 ash_uv;
+		seed_fa_sample_projected(
+			sample_pos, sample_n, wn, eff_ax_x, eff_ax_y, eff_ax_z,
+			SEED_FA_KIT_ASHLAR_DRESSED_LIMESTONE, coord_mode, lod_fade,
+			ash_alb, ash_avg, ash_wn, ash_ormh, ash_uv
+		);
+		float upper_w = clamp(max(smoothstep(1.8, 6.5, h_above_base), smoothstep(6.0, 20.0, world_pos.y) * 0.78), 0.25, 0.78);
+		tex_alb = mix(tex_alb, ash_alb, upper_w);
+		tex_avg = mix(tex_avg, ash_avg, upper_w);
+		tex_ormh = mix(tex_ormh, ash_ormh, upper_w);
+		tex_wn = normalize(mix(tex_wn, ash_wn, upper_w));
+	}
 	if (plinth_blend > 0.01) {
 		vec3 p_alb;
 		vec3 p_avg;

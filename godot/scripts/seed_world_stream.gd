@@ -1855,8 +1855,8 @@ func _append_oriented_box(st: SurfaceTool, xform: Transform3D, size: Vector3, to
 	var p110: Vector3 = xform * Vector3(h.x, h.y, -h.z)
 	var p111: Vector3 = xform * Vector3(h.x, h.y, h.z)
 
-	var wall_col: Color = top_col.darkened(0.22)
-	var dark_wall: Color = top_col.darkened(0.30)
+	var wall_col: Color = top_col.darkened(0.06)
+	var dark_wall: Color = top_col.darkened(0.11)
 
 	_emit_quad(st, p011, p111, p110, p010, top_col, uv_tag)
 	_emit_quad(st, p000, p100, p101, p001, dark_wall, uv_tag)
@@ -2163,14 +2163,14 @@ func _append_adjacent_border_retaining_masonry(
 	var hollow_apertures: Array[Dictionary] = []
 	var kit_sockets: Array[Dictionary] = []
 
-	var warm_stone := Color(0.50, 0.47, 0.42, 1.0)
-	var quay_stone := Color(0.41, 0.43, 0.46, 1.0)
-	var moss_stone := Color(0.40, 0.43, 0.36, 1.0)
-	var cap_stone := Color(0.58, 0.55, 0.49, 1.0)
-	var timber_col := Color(0.35, 0.24, 0.16, 1.0)
-	var soil_col := Color(0.26, 0.23, 0.17, 1.0)
-	var herb_col := Color(0.29, 0.40, 0.22, 1.0)
-	var drain_col := Color(0.08, 0.09, 0.10, 1.0)
+	var warm_stone := Color(0.74, 0.69, 0.60, 1.0)
+	var quay_stone := Color(0.60, 0.61, 0.60, 1.0)
+	var moss_stone := Color(0.62, 0.61, 0.52, 1.0)
+	var cap_stone := Color(0.84, 0.79, 0.70, 1.0)
+	var timber_col := Color(0.42, 0.29, 0.19, 1.0)
+	var soil_col := Color(0.32, 0.27, 0.20, 1.0)
+	var herb_col := Color(0.34, 0.46, 0.25, 1.0)
+	var drain_col := Color(0.12, 0.13, 0.14, 1.0)
 
 	# 1. Systematic V5-09 Articulation of EVERY exposed perimeter face across ALL terraces!
 	#    Replaces massive bare vertical concrete/stone slabs with rhythmic <= 5.2m buttressed bays,
@@ -2261,28 +2261,28 @@ func _append_adjacent_border_retaining_masonry(
 				terrace_tier_count = maxi(terrace_tier_count, tier_cnt)
 
 				# A. Rhythmic stepped masonry buttress/pilaster at bay boundary (spacing <= 5.2m <= 6.0m!)
-				#    Rise cleanly to the underside of the exterior cornice cap (top_y - 0.14m) so zero
-				#    buttress vertices protrude into the top terrace paving skin (top_y + 0.003m).
-				var butt_proj: float = 1.65 if is_tall else 0.95
-				var butt_w: float = 1.15 if is_tall else 0.78
+				#    Rise cleanly to the underside of the exterior cornice cap (top_y - 0.14m) and sit
+				#    strictly outside the terrace footprint so zero vertices protrude into the paving skin.
+				var butt_proj: float = 1.85 if is_tall else 1.05
+				var butt_w: float = 1.32 if is_tall else 0.86
 				var butt_h: float = maxf((top_y - 0.14) - base_embed_y, 0.50)
 				var butt_ctr2: Vector2 = b_start + out_n * (butt_proj * 0.5 + 0.005)
 				var butt_sz: Vector3 = Vector3(butt_w, butt_h, butt_proj) if is_x_aligned else Vector3(butt_proj, butt_h, butt_w)
-				_append_terrace_box(st, Vector3(butt_ctr2.x, base_embed_y + butt_h * 0.5, butt_ctr2.y), butt_sz, wall_col.darkened(0.14), Vector2(mat_id, 0.50))
+				_append_terrace_box(st, Vector3(butt_ctr2.x, base_embed_y + butt_h * 0.5, butt_ctr2.y), butt_sz, cap_stone.darkened(0.06), Vector2(9.0, 0.50))
 				# Battered base plinth footing on buttress (wider + deeper, strictly outside terrace edge)
-				var foot_h: float = minf(1.25, butt_h * 0.25)
-				var foot_proj: float = butt_proj + 0.42
+				var foot_h: float = minf(1.45, butt_h * 0.25)
+				var foot_proj: float = butt_proj + 0.48
 				var foot_ctr2: Vector2 = b_start + out_n * (foot_proj * 0.5 + 0.005)
-				var foot_sz: Vector3 = Vector3(butt_w + 0.34, foot_h, foot_proj) if is_x_aligned else Vector3(foot_proj, foot_h, butt_w + 0.34)
-				_append_terrace_box(st, Vector3(foot_ctr2.x, base_embed_y + foot_h * 0.5, foot_ctr2.y), foot_sz, wall_col.darkened(0.22), Vector2(mat_id, 0.50))
+				var foot_sz: Vector3 = Vector3(butt_w + 0.40, foot_h, foot_proj) if is_x_aligned else Vector3(foot_proj, foot_h, butt_w + 0.40)
+				_append_terrace_box(st, Vector3(foot_ctr2.x, base_embed_y + foot_h * 0.5, foot_ctr2.y), foot_sz, wall_col.darkened(0.14), Vector2(11.0, 0.50))
 				buttresses += 1
 
-				# B. Projecting dressed coping cornice flush along the outer wall crest (strictly outside
+				# B. Substantial dressed coping cornice flush along the outer wall crest (strictly outside
 				#    walkable terrace paving footprint so it never intrudes onto paving skin or inlays)
-				var cap_proj: float = 0.72
+				var cap_proj: float = 0.88
 				var cap_ctr2: Vector2 = bmid + out_n * (cap_proj * 0.5 + 0.005)
-				var cap_sz: Vector3 = Vector3(bay_len + 0.12, 0.24, cap_proj) if is_x_aligned else Vector3(cap_proj, 0.24, bay_len + 0.12)
-				_append_terrace_box(st, Vector3(cap_ctr2.x, top_y - 0.02, cap_ctr2.y), cap_sz, cap_stone, Vector2(9.0, 0.50))
+				var cap_sz: Vector3 = Vector3(bay_len + 0.16, 0.42, cap_proj) if is_x_aligned else Vector3(cap_proj, 0.42, bay_len + 0.16)
+				_append_terrace_box(st, Vector3(cap_ctr2.x, top_y - 0.19, cap_ctr2.y), cap_sz, cap_stone, Vector2(9.0, 0.50))
 
 				# C. Dry drainage weep outlet scupper near toe of wall (zero static water!)
 				var weep_ctr2: Vector2 = bmid + out_n * 0.18
@@ -2366,21 +2366,48 @@ func _append_adjacent_border_retaining_masonry(
 						_append_terrace_box(st, Vector3(fascia_ctr2.x, crown_y - 0.14, fascia_ctr2.y), fascia_sz, timber_col, Vector2(4.0, 0.0))
 						infill_bay_count += 1
 
-					# Upper tiers (ti = 1 .. tier_cnt - 1): horizontal stringcourse bands, recessed arches & setback reliefs
-					# so NO continuous vertical bare surface exceeds 3.6m!
+					# Upper tiers (ti = 1 .. tier_cnt - 1): substantial embedded dressed cornice stringcourses,
+					# alternating proud ashlar spandrel piers, recessed blind-arch panels & corbel keystones
+					# so NO continuous vertical bare surface exceeds 3.6m and ZERO thin aliased seam lines occur!
 					for ti: int in range(1, tier_cnt):
 						var t_y0: float = adj_y + float(ti) * tier_h
-						var t_y1: float = minf(adj_y + float(ti + 1) * tier_h, top_y)
-						var t_proj: float = maxf(0.40, 1.05 - float(ti) * 0.16)
-						var band_d: float = t_proj + 0.18
+						var t_y1: float = minf(adj_y + float(ti + 1) * tier_h, top_y - 0.38)
+						var tier_span_h: float = maxf(t_y1 - t_y0, 0.85)
+						var t_proj: float = maxf(0.56, 1.18 - float(ti) * 0.14)
+						var band_h: float = 0.58
+						var band_d: float = t_proj + 0.22
+						# Flush-seated strictly outside the terrace footprint (zero thin gap or skin intrusion)
 						var band_ctr2: Vector2 = bmid + out_n * (band_d * 0.5 + 0.005)
-						var band_sz: Vector3 = Vector3(bay_len + 0.10, 0.28, band_d) if is_x_aligned else Vector3(band_d, 0.28, bay_len + 0.10)
-						_append_terrace_box(st, Vector3(band_ctr2.x, t_y0 + 0.14, band_ctr2.y), band_sz, cap_stone, Vector2(9.0, 0.50))
-						# Recessed dark relieving arch panel framed between bay buttresses
-						var panel_h: float = maxf((t_y1 - t_y0) * 0.65, 0.85)
-						var panel_ctr2: Vector2 = bmid + out_n * 0.12
-						var panel_sz: Vector3 = Vector3(clear_w * 0.78, panel_h, 0.20) if is_x_aligned else Vector3(0.20, panel_h, clear_w * 0.78)
-						_append_terrace_box(st, Vector3(panel_ctr2.x, t_y0 + 0.34 + panel_h * 0.5, panel_ctr2.y), panel_sz, wall_col.darkened(0.25), Vector2(mat_id, 0.0))
+						var band_sz: Vector3 = Vector3(bay_len + 0.14, band_h, band_d) if is_x_aligned else Vector3(band_d, band_h, bay_len + 0.14)
+						_append_terrace_box(st, Vector3(band_ctr2.x, t_y0 + band_h * 0.5, band_ctr2.y), band_sz, cap_stone, Vector2(9.0, 0.50))
+
+						# Proud dressed limestone spandrel frame & alternating sub-pilasters framing the blind arch
+						var bay_clear_h: float = maxf(tier_span_h - band_h - 0.12, 0.70)
+						var frame_y: float = t_y0 + band_h + bay_clear_h * 0.5
+						var frame_proj: float = maxf(0.36, t_proj * 0.54)
+						var jamb_w: float = clampf(clear_w * 0.18, 0.42, 0.72)
+						for j_sgn: float in [-1.0, 1.0]:
+							var jamb_ctr2: Vector2 = bmid + tang * (j_sgn * (clear_w * 0.5 - jamb_w * 0.45)) + out_n * (frame_proj * 0.5 + 0.005)
+							var jamb_sz: Vector3 = Vector3(jamb_w, bay_clear_h, frame_proj) if is_x_aligned else Vector3(frame_proj, bay_clear_h, jamb_w)
+							_append_terrace_box(st, Vector3(jamb_ctr2.x, frame_y, jamb_ctr2.y), jamb_sz, wall_col.lightened(0.06), Vector2(11.0, 0.50))
+
+						# Recessed warm-shadow blind-arch masonry tympanum framed inside the dressed piers
+						var panel_h: float = maxf(bay_clear_h * 0.76, 0.65)
+						var panel_w: float = maxf(clear_w - jamb_w * 2.0 + 0.16, 1.0)
+						var panel_ctr2: Vector2 = bmid + out_n * 0.125
+						var panel_sz: Vector3 = Vector3(panel_w, panel_h, 0.24) if is_x_aligned else Vector3(0.24, panel_h, panel_w)
+						_append_terrace_box(st, Vector3(panel_ctr2.x, t_y0 + band_h + panel_h * 0.5, panel_ctr2.y), panel_sz, wall_col.darkened(0.22), Vector2(11.0, 0.0))
+
+						# Dressed blind-arch lintel crown + projecting stone keystone above the recessed bay
+						var arch_h: float = clampf(bay_clear_h * 0.24, 0.34, 0.62)
+						var arch_y: float = t_y0 + band_h + panel_h + arch_h * 0.5
+						var arch_d: float = frame_proj + 0.12
+						var arch_ctr2: Vector2 = bmid + out_n * (arch_d * 0.5 + 0.005)
+						var arch_sz: Vector3 = Vector3(clear_w + 0.08, arch_h, arch_d) if is_x_aligned else Vector3(arch_d, arch_h, clear_w + 0.08)
+						_append_terrace_box(st, Vector3(arch_ctr2.x, arch_y, arch_ctr2.y), arch_sz, cap_stone.darkened(0.04), Vector2(9.0, 0.50))
+						var key_top_ctr2: Vector2 = bmid + out_n * (arch_d * 0.68 + 0.005)
+						var key_top_sz: Vector3 = Vector3(0.54, arch_h + 0.18, 0.40) if is_x_aligned else Vector3(0.40, arch_h + 0.18, 0.54)
+						_append_terrace_box(st, Vector3(key_top_ctr2.x, arch_y, key_top_ctr2.y), key_top_sz, cap_stone.lightened(0.05), Vector2(9.0, 0.50))
 
 					# Merge contiguous walkable upper-deck shelf colliders (strictly ABOVE crown_y so arcades stay open!)
 					if not shelf_run_active:

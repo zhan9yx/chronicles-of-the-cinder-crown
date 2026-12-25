@@ -878,15 +878,18 @@ inline void samplePlazaLayer(
     }
 
     float theta = atan2f(p_rel.y, p_rel.x);
-    float radial_u = r * inv_tile * rad_scale;
-    float ang_repeats = max(1.0f, floorf(4.0f * rad_scale + 0.5f));
+    float scale_r = inv_tile * rad_scale;
+    float radial_u = r * scale_r;
+    float course_step = 0.5f;
+    float band_idx = floorf(radial_u / course_step);
+    float band_mid_r = max((band_idx + 0.5f) * course_step / max(scale_r, 1e-4f), 1.25f);
+    float ang_repeats = max(4.0f, floorf((kTwoPi * band_mid_r * scale_r) + 0.5f));
     float angular_v = (theta * 0.15915494309f + 0.5f) * ang_repeats;
     V2 uv_polar{radial_u, angular_v};
 
     float safe_r = max(r, 0.25f);
     V2 e_r = (r > 1e-4f) ? V2{p_rel.x / r, p_rel.y / r} : V2{1.0f, 0.0f};
     V2 e_t{-e_r.y, e_r.x};
-    float scale_r = inv_tile * rad_scale;
     float scale_t = (ang_repeats / kTwoPi) / safe_r;
     V2 polar_ddx{dp_dx.dot(e_r) * scale_r, dp_dx.dot(e_t) * scale_t};
     V2 polar_ddy{dp_dy.dot(e_r) * scale_r, dp_dy.dot(e_t) * scale_t};
@@ -894,6 +897,14 @@ inline void samplePlazaLayer(
     V alb_pol, tn_pol;
     V4 ormh_pol;
     samplePlanarLayer(pack, layer, uv_polar, polar_ddx, polar_ddy, lod_fade, alb_pol, tn_pol, ormh_pol);
+
+    // Crisp carved masonry ring border mortar joint along concentric 0.5-tile course boundaries
+    float frac_phase = (radial_u / course_step + 0.5f) - floorf(radial_u / course_step + 0.5f);
+    float course_dist_m = fabsf(frac_phase - 0.5f) * (course_step / max(scale_r, 1e-4f));
+    float ring_joint = (1.0f - smoothstepF(0.015f, 0.055f, course_dist_m)) * smoothstepF(0.25f, 0.65f, r) * lod_fade;
+    alb_pol = alb_pol * mixF(1.0f, 0.78f, ring_joint);
+    ormh_pol.x = min(ormh_pol.x, mixF(1.0f, 0.62f, ring_joint));
+    ormh_pol.w = mixF(ormh_pol.w, 0.18f, ring_joint);
 
     V t_rad = (V{e_r.x, 0.0f, e_r.y} - wn * (wn.x * e_r.x + wn.z * e_r.y)).unit();
     V b_tan = (V{e_t.x, 0.0f, e_t.y} - wn * (wn.x * e_t.x + wn.z * e_t.y)).unit();
@@ -1636,14 +1647,50 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                     int pri_k = 0, sec_k = 0;
                     float blend_w = 0.0f;
                     mapTerrainV1Kits(c0, c1, world_pos.y, pri_k, sec_k, blend_w);
+                    int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
+                    bool steep_retaining_wall = (wn.y < 0.56f) && (pri_k == 7 || (pri_k == 3 && (lith_id == 0 || lith_id == 7)));
+                    if (steep_retaining_wall) {
+                        // Capital terraced retaining walls & steep limestone cuts render as warm dressed
+                        // limestone ashlar (Kit 6) + cornice stone (Kit 12) with rhythmic architectural
+                        // pilasters, cornice stringcourses, and warm blind-arch bays rather than flat dark slabs.
+                        pri_k = 6;
+                        sec_k = 12;
+                        blend_w = 0.30f;
+                    }
                     V4 v1_col{1.0f, 1.0f, 1.0f, blend_w};
                     evaluateSurfaceArrayV2(
                         pack, cfg, world_pos, dp_dx, dp_dy, wn, cam_dist,
                         V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
                         ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf
                     );
-                    // Preserve evaluated regional geological tint softly on v1 terrain
-                    if (col4.x + col4.y + col4.z > 0.01f) {
+                    if (steep_retaining_wall) {
+                        // Rhythmic dressed stone architectural relief (6.0m pilasters, 5.2m cornice bands,
+                        // recessed warm-shadow blind-arch panels) breaking up tall terraced cliff faces.
+                        float h_coord = (fabsf(wn.z) >= fabsf(wn.x)) ? world_pos.x : world_pos.z;
+                        float bay_u = (h_coord / 6.0f) - floorf(h_coord / 6.0f);
+                        float tier_v = (world_pos.y / 5.2f) - floorf(world_pos.y / 5.2f);
+                        float pilaster = 1.0f - smoothstepF(0.08f, 0.14f, min(bay_u, 1.0f - bay_u));
+                        float cornice = 1.0f - smoothstepF(0.07f, 0.13f, min(tier_v, 1.0f - tier_v));
+                        float bay_dx = (bay_u - 0.5f) * 2.0f; // [-1..1]
+                        float in_arch_rec = (1.0f - smoothstepF(0.58f, 0.68f, fabsf(bay_dx)))
+                            * smoothstepF(0.14f, 0.22f, tier_v)
+                            * (1.0f - smoothstepF(0.76f, 0.84f, tier_v + 0.18f * bay_dx * bay_dx));
+                        float trim_mask = max(pilaster, cornice);
+                        V dressed_limestone = srgbToLinearV({0.79f, 0.74f, 0.64f});
+                        V warm_trim = srgbToLinearV({0.88f, 0.83f, 0.73f});
+                        V arch_recess = srgbToLinearV({0.58f, 0.54f, 0.47f});
+                        V base_stone = mixV(surf.albedo * V{1.32f, 1.25f, 1.12f}, dressed_limestone, 0.48f);
+                        base_stone = mixV(base_stone, arch_recess, in_arch_rec * 0.42f * (1.0f - trim_mask));
+                        base_stone = mixV(base_stone, warm_trim, trim_mask * 0.52f);
+                        surf.albedo = {clamp(base_stone.x, 0.0f, 0.96f), clamp(base_stone.y, 0.0f, 0.96f), clamp(base_stone.z, 0.0f, 0.96f)};
+                        surf.ao = clamp(surf.ao * mixF(1.0f, 0.80f, in_arch_rec * (1.0f - trim_mask)), 0.35f, 1.0f);
+                        // Subtle normal bevel on pilasters & cornice ledges for crisp architectural shadow catch
+                        V tang_h = (fabsf(wn.z) >= fabsf(wn.x)) ? V{1.0f, 0.0f, 0.0f} : V{0.0f, 0.0f, 1.0f};
+                        float pil_slope = (bay_u < 0.14f ? 1.0f : (bay_u > 0.86f ? -1.0f : 0.0f)) * pilaster * 0.22f;
+                        float cor_slope = (tier_v < 0.13f ? -1.0f : (tier_v > 0.87f ? 1.0f : 0.0f)) * cornice * 0.28f;
+                        surf.world_normal = (surf.world_normal + tang_h * pil_slope + V{0.0f, cor_slope, 0.0f}).unit();
+                        surf.kit_id = 6;
+                    } else if (col4.x + col4.y + col4.z > 0.01f) {
                         surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.25f);
                     }
                 } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_CAPITAL) {
@@ -1651,13 +1698,45 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                     int mat_id = int(floorf(tag_uv.x + 0.5f));
                     float role = sat(tag_uv.y);
                     int cap_kit = mapCapitalV1Kit(mat_id, role);
+                    bool is_vertical_masonry = (wn.y < 0.55f);
+                    if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
+                        // Vertical retaining walls, pilasters, cornices & blind-arch frames render
+                        // as warm dressed limestone ashlar (Kit 6) / dressed cornice stone (Kit 12)
+                        // rather than dark road cobbles or wet harbor quay slabs.
+                        cap_kit = (mat_id == 9 || role >= 0.45f) ? 12 : 6;
+                    }
                     int cap_zone = (mat_id == 6 && wn.y >= 0.55f) ? ZONE_PLAZA : ZONE_NATURAL;
+                    // Preserve authored vertex color contrast on vertical retaining walls & planters
+                    // (pilasters vs cornices vs recessed blind-arch panels vs timber/soil/herbs).
                     V4 v1_col{1.0f, 1.0f, 1.0f, 0.0f};
+                    if (is_vertical_masonry || mat_id == 7 || mat_id == 4) {
+                        float vsum = col4.x + col4.y + col4.z;
+                        if (vsum > 0.01f) {
+                            // Lift warm limestone retaining walls cleanly out of shadow crush
+                            // while preserving pilaster/cornice vs recessed bay contrast.
+                            float inv_ref = (mat_id == 7 || mat_id == 4) ? 2.5f : 3.25f;
+                            v1_col = V4{
+                                clamp(col4.x * inv_ref, 0.62f, 1.65f),
+                                clamp(col4.y * inv_ref, 0.60f, 1.62f),
+                                clamp(col4.z * inv_ref, 0.55f, 1.56f),
+                                0.0f,
+                            };
+                        }
+                    }
                     evaluateSurfaceArrayV2(
                         pack, cfg, world_pos, dp_dx, dp_dy, wn, cam_dist,
                         V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
                         cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf
                     );
+                    if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
+                        // Subtle warm limestone lift for shaded south-facing retaining masonry
+                        V warm_mul = (mat_id == 9 || role >= 0.45f) ? V{1.24f, 1.20f, 1.12f} : V{1.18f, 1.14f, 1.06f};
+                        surf.albedo = {
+                            clamp(surf.albedo.x * warm_mul.x, 0.0f, 0.96f),
+                            clamp(surf.albedo.y * warm_mul.y, 0.0f, 0.96f),
+                            clamp(surf.albedo.z * warm_mul.z, 0.0f, 0.96f),
+                        };
+                    }
                 } else {
                     if ((tri.mat_flags & FLAG_DOUBLE_SIDED) || wn.dot(ray_dir) > 0.0f) {
                         if (wn.dot(ray_dir) > 0.0f) wn = wn * (-1.0f);
@@ -1746,7 +1825,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         surf.clearcoat, surf.clearcoat_rough
                     );
 
-                    // Bounded local fixture lights (omni + spot)
+                    // Bounded local fixture lights (omni + spot) calibrated to Godot 4 OmniLight3D falloff
                     for (const auto& l : cfg.lights) {
                         V to_l = l.pos - world_pos;
                         float d2 = to_l.len2();
@@ -1754,7 +1833,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         float d = sqrtf(max(1e-5f, d2));
                         V Ldir = to_l * (1.0f / d);
                         float dist_att = powf(sat(1.0f - d / max(l.range, 1e-4f)), max(0.25f, l.attenuation));
-                        float inv_sq = 1.0f / (1.0f + 0.22f * d2);
+                        float inv_sq = 1.0f / (1.0f + 0.11f * d2);
                         float spot_att = 1.0f;
                         if (l.type == 1) {
                             float cos_a = (Ldir * (-1.0f)).dot(l.dir);
@@ -1763,13 +1842,18 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                             spot_att = powf(sat((cos_a - l.spot_cos_outer) / max(1e-4f, cos_inner - l.spot_cos_outer)), max(0.25f, l.spot_attenuation));
                         }
                         float sign_e = l.negative ? -1.0f : 1.0f;
-                        V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * kPi * 0.85f * direct_ao);
+                        V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * kPi * 1.15f * direct_ao);
                         V contrib = evalGgxDirect(
                             N, Vdir, Ldir, l_rad,
                             surf.albedo, surf.roughness, surf.metallic, surf.specular,
                             surf.clearcoat, surf.clearcoat_rough
                         );
                         direct_col = direct_col + contrib;
+                        if (cfg.is_night && sign_e > 0.0f) {
+                            // Subtle localized indirect warm amber bounce around active night lanterns
+                            V bounce = l_rad * surf.albedo * (0.06f * kInvPi * combined_ao);
+                            direct_col = direct_col + bounce;
+                        }
                     }
 
                     // Hemisphere diffuse + roughness-filtered sky specular IBL approximation

@@ -270,14 +270,14 @@ void fragment() {
 	// volcanic basalt peaks resist uniform snow whitewash so charcoal/scoria/ash stay readable!).
 	vec3 sun_n = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float exposure = max(0.0, dot(n, sun_n)) * smoothstep(0.0, 0.42, sun_n.y);
-	float volcanic_snow_resist = w_basalt * 135.0 + w_sandstone * 95.0;
+	float volcanic_snow_resist = w_basalt * 215.0 + w_sandstone * 95.0;
 	float line = alpine_snowline_m + volcanic_snow_resist + 72.0 * steep_strata + 24.0 * exposure
 		+ 48.0 * (basin - 0.5) + 30.0 * (gully - 0.5) - 18.0 * spur;
-	float snow_from_alt = smoothstep(line - 18.0, line + 46.0, world_p.y);
-	float vert_snow = v_col.a * (1.0 - w_basalt * 0.82) * (1.0 - w_sandstone * 0.75);
+	float snow_from_alt = smoothstep(line - 24.0, line + 62.0, world_p.y);
+	float vert_snow = v_col.a * (1.0 - w_basalt * 0.92) * (1.0 - w_sandstone * 0.75);
 	float snow = max(vert_snow * 0.72, snow_from_alt)
 		* smoothstep(0.36, 0.78, n.y + (gully - 0.5) * 0.20)
-		* (1.0 - w_basalt * 0.72);
+		* (1.0 - w_basalt * 0.78);
 	snow = clamp(snow, 0.0, 1.0);
 
 	// Micro-crag tonal modulation without baking AO into ALBEDO.

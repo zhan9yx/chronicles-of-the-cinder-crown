@@ -406,17 +406,22 @@ void seed_sa_sample_plaza_layer(
 		return;
 	}
 
-	// Derivative-continuous polar coordinates (eliminates atan branch-cut mipmap seam!)
+	// Derivative-continuous concentric masonry polar coordinates:
+	// Quantizes integer angular repeats per 0.5-tile radial course so circumferential paving slabs
+	// maintain crisp ~1:1 physical metric aspect ratio at every radius with ZERO atan or mipmap seams.
 	float theta = atan(p_rel.y, p_rel.x);
-	float radial_u = r * inv_tile * rad_scale;
-	float ang_repeats = max(1.0, floor(4.0 * rad_scale + 0.5));
+	float scale_r = inv_tile * rad_scale;
+	float radial_u = r * scale_r;
+	float course_step = 0.5;
+	float band_idx = floor(radial_u / course_step);
+	float band_mid_r = max((band_idx + 0.5) * course_step / max(scale_r, 1e-4), 1.25);
+	float ang_repeats = max(4.0, floor((6.2831853 * band_mid_r * scale_r) + 0.5));
 	float angular_v = (theta * 0.15915494 + 0.5) * ang_repeats;
 	vec2 uv_polar = vec2(radial_u, angular_v);
 
 	float safe_r = max(r, 0.25);
 	vec2 e_r = (r > 1e-4) ? (p_rel / r) : vec2(1.0, 0.0);
 	vec2 e_t = vec2(-e_r.y, e_r.x);
-	float scale_r = inv_tile * rad_scale;
 	float scale_t = (ang_repeats / 6.2831853) / safe_r;
 	vec2 polar_ddx = vec2(dot(dp_dx, e_r) * scale_r, dot(dp_dx, e_t) * scale_t);
 	vec2 polar_ddy = vec2(dot(dp_dy, e_r) * scale_r, dot(dp_dy, e_t) * scale_t);
@@ -425,6 +430,13 @@ void seed_sa_sample_plaza_layer(
 	vec3 tn_pol;
 	vec4 ormh_pol;
 	seed_sa_sample_planar_grad(uv_polar, polar_ddx, polar_ddy, layer_idx, lod_fade, alb_pol, tn_pol, ormh_pol);
+
+	// Crisp carved masonry ring border mortar joint along concentric 0.5-tile course boundaries
+	float course_dist_m = abs(fract(radial_u / course_step + 0.5) - 0.5) * (course_step / max(scale_r, 1e-4));
+	float ring_joint = (1.0 - smoothstep(0.015, 0.055, course_dist_m)) * smoothstep(0.25, 0.65, r) * lod_fade;
+	alb_pol *= mix(1.0, 0.78, ring_joint);
+	ormh_pol.r = min(ormh_pol.r, mix(1.0, 0.62, ring_joint));
+	ormh_pol.a = mix(ormh_pol.a, 0.18, ring_joint);
 
 	// Map radial/tangential tangent normal into world space using (e_r, e_t)
 	vec3 t_rad = normalize(vec3(e_r.x, 0.0, e_r.y) - world_n * (world_n.x * e_r.x + world_n.z * e_r.y));

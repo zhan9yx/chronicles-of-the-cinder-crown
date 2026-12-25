@@ -327,34 +327,34 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 22.5,
 		"default_elevation_deg": -32.0,
 		"default_azimuth_deg": 215.0,
-		"sun_color": Color(0.52, 0.66, 0.92, 1.0),
-		"sun_energy": 0.30,
+		"sun_color": Color(0.56, 0.70, 0.96, 1.0),
+		"sun_energy": 0.28,
 		"sun_angular_distance_deg": 0.70,
-		"ambient_energy": 0.14,
-		"ambient_sky_contribution": 0.66,
-		"ambient_color": Color(0.12, 0.18, 0.32, 1.0),
-		"sky_top_color": Color(0.025, 0.045, 0.11, 1.0),
-		"sky_horizon_color": Color(0.065, 0.095, 0.18, 1.0),
-		"ground_bottom_color": Color(0.04, 0.045, 0.06, 1.0),
-		"ground_horizon_color": Color(0.07, 0.085, 0.12, 1.0),
-		"sky_energy_multiplier": 0.30,
-		"tonemap_exposure": 0.98,
+		"ambient_energy": 0.24,
+		"ambient_sky_contribution": 0.62,
+		"ambient_color": Color(0.18, 0.27, 0.48, 1.0),
+		"sky_top_color": Color(0.045, 0.085, 0.20, 1.0),
+		"sky_horizon_color": Color(0.13, 0.21, 0.37, 1.0),
+		"ground_bottom_color": Color(0.06, 0.08, 0.13, 1.0),
+		"ground_horizon_color": Color(0.11, 0.15, 0.25, 1.0),
+		"sky_energy_multiplier": 0.50,
+		"tonemap_exposure": 0.99,
 		"tonemap_white": 5.0,
-		"adjustment_brightness": 0.98,
+		"adjustment_brightness": 0.99,
 		"adjustment_contrast": 1.06,
-		"adjustment_saturation": 0.96,
+		"adjustment_saturation": 1.02,
 		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.24, 0.31, 0.44, 1.0),
-		"volumetric_fog_anisotropy": 0.48,
-		"god_ray_energy": 0.35,
+		"volumetric_fog_albedo": Color(0.24, 0.33, 0.50, 1.0),
+		"volumetric_fog_anisotropy": 0.50,
+		"god_ray_energy": 0.38,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.10,
-		"glow_intensity": 0.40,
+		"glow_intensity": 0.44,
 		"ssao_intensity_scale": 1.0,
-		"wetness_default": 0.10,
+		"wetness_default": 0.14,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
-		"lantern_lift_multiplier": 1.65,
+		"lantern_lift_multiplier": 1.85,
 	},
 	# Legacy aliases preserved for backwards-compatibility with v0.6 / v0.7 callers
 	"dawn_golden": {
@@ -1230,24 +1230,25 @@ static func resolve_all_conditions_frame(
 				base_vf_density = clampf(scaled_vf, VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
 		# Smooth dusk-to-night twilight endpoints so solar elevation crossing -0.05 has zero flash
+		# while keeping moonlit twilight streets and skyline clearly readable (never crushed #000000).
 		if is_night or (sun_height < 0.17 and not has_explicit_preset):
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
 			if is_night and condition_id == "night" and use_preset_hour:
 				twilight = 0.0
-			sun_energy = lerpf(0.30, sun_energy, twilight)
-			sun_color = Color(0.52, 0.66, 0.92, 1.0).lerp(sun_color, twilight)
-			ambient_energy = lerpf(0.14, ambient_energy, twilight)
-			ambient_color = Color(0.12, 0.18, 0.32, 1.0).lerp(ambient_color, twilight)
-			ambient_sky_contrib = lerpf(0.66, ambient_sky_contrib, twilight)
-			sky_top = Color(0.025, 0.045, 0.11, 1.0).lerp(sky_top, twilight)
-			sky_horizon = Color(0.065, 0.095, 0.18, 1.0).lerp(sky_horizon, sqrt(twilight))
-			ground_bottom = Color(0.04, 0.045, 0.06, 1.0).lerp(ground_bottom, twilight)
-			ground_horizon = Color(0.07, 0.085, 0.12, 1.0).lerp(ground_horizon, twilight)
-			sky_energy_mult = lerpf(0.30, sky_energy_mult, twilight)
-			vf_albedo = Color(0.24, 0.31, 0.44, 1.0).lerp(vf_albedo, twilight)
-			vf_anisotropy = lerpf(0.48, vf_anisotropy, twilight)
-			god_ray_energy = lerpf(0.35, god_ray_energy, twilight)
-			lantern_lift = lerpf(1.65, lantern_lift, twilight)
+			sun_energy = lerpf(0.28, sun_energy, twilight)
+			sun_color = Color(0.56, 0.70, 0.96, 1.0).lerp(sun_color, twilight)
+			ambient_energy = lerpf(0.24, ambient_energy, twilight)
+			ambient_color = Color(0.18, 0.27, 0.48, 1.0).lerp(ambient_color, twilight)
+			ambient_sky_contrib = lerpf(0.62, ambient_sky_contrib, twilight)
+			sky_top = Color(0.045, 0.085, 0.20, 1.0).lerp(sky_top, twilight)
+			sky_horizon = Color(0.13, 0.21, 0.37, 1.0).lerp(sky_horizon, sqrt(twilight))
+			ground_bottom = Color(0.06, 0.08, 0.13, 1.0).lerp(ground_bottom, twilight)
+			ground_horizon = Color(0.11, 0.15, 0.25, 1.0).lerp(ground_horizon, twilight)
+			sky_energy_mult = lerpf(0.50, sky_energy_mult, twilight)
+			vf_albedo = Color(0.24, 0.33, 0.50, 1.0).lerp(vf_albedo, twilight)
+			vf_anisotropy = lerpf(0.50, vf_anisotropy, twilight)
+			god_ray_energy = lerpf(0.38, god_ray_energy, twilight)
+			lantern_lift = lerpf(1.85, lantern_lift, twilight)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
 		var an: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary

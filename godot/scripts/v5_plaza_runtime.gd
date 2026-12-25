@@ -19,7 +19,7 @@ const COBBLE_SHADER_PATH := "res://shaders/capital_cobble_relief.gdshader"
 const SURFACE_BINDING_REL_PATH := "../data/asset_standards/surface_binding.v2.json"
 
 const MAX_GROUNDING_GAP_M: float = 0.01
-const RING_SEGMENTS: int = 48
+const RING_SEGMENTS: int = 64
 const TREE_PIT_SEGMENTS: int = 16
 
 const CUSTOM_FORMAT_V2: int = (
@@ -181,7 +181,7 @@ static func _build_ring_shader_material(world_center_xz: Vector2, apron_outer_r:
 	mat.set_shader_parameter("surface_plaza_center_xz", world_center_xz)
 	mat.set_shader_parameter("surface_plaza_use_world_center", true)
 	mat.set_shader_parameter("surface_plaza_apron_radius_m", maxf(apron_outer_r, 8.0))
-	mat.set_shader_parameter("surface_plaza_polar_blend", 0.90)
+	mat.set_shader_parameter("surface_plaza_polar_blend", 1.0)
 	mat.set_shader_parameter("surface_plaza_radial_scale", 1.0)
 	return mat
 
@@ -214,7 +214,7 @@ static func _build_annular_ring_mesh(
 	var custom2 := PackedFloat32Array()
 	var indices := PackedInt32Array()
 
-	var is_polar: bool = uv_mode == "polar_plaza" or uv_mode == "radial_mosaic"
+	var _is_polar: bool = uv_mode == "polar_plaza" or uv_mode == "radial_mosaic"
 	var role_uv_y: float = 0.10 if surface_zone_id == 8 else 0.50
 	var road_grade_id: float = 1.0 if surface_zone_id == 8 else 2.0
 
@@ -231,20 +231,20 @@ static func _build_annular_ring_mesh(
 		return idx
 
 	if r0 <= 0.001:
-		# Filled medallion disc with radial vertices
+		# Filled medallion disc with radial vertices.
+		# Always encode true plaza-relative Cartesian (dx, dz) in CUSTOM2.xy so both Godot GPU
+		# and offline CPU PBR replay compute clean polar coordinates without double-polar swirl.
 		var c_idx: int = push_vert.call(Vector3(world_center.x, y_top, world_center.z), Vector3.UP, 0.0, 0.0, 0.0)
 		var outer_ring_idxs: Array[int] = []
 		for i: int in range(segs + 1):
 			var th: float = float(i) * TAU / float(segs)
 			var dx: float = cos(th) * r1
 			var dz: float = sin(th) * r1
-			var s_c: float = dx if not is_polar else (th * r1)
-			var d_c: float = dz if not is_polar else r1
 			outer_ring_idxs.append(push_vert.call(
 				Vector3(world_center.x + dx, y_top, world_center.z + dz),
 				Vector3.UP,
-				s_c,
-				d_c,
+				dx,
+				dz,
 				blend_weight
 			))
 		for i: int in range(segs):
@@ -252,7 +252,8 @@ static func _build_annular_ring_mesh(
 			indices.append(outer_ring_idxs[i])
 			indices.append(outer_ring_idxs[i + 1])
 	else:
-		# Concentric annular strip with smooth radial UVs & subtle outer bevel edge
+		# Concentric annular strip with plaza-relative Cartesian (dx, dz) in CUSTOM2.xy
+		# so polar shader evaluation is distortion-free and seam-free across all backends.
 		var in_idxs: Array[int] = []
 		var out_idxs: Array[int] = []
 		var skirt_idxs: Array[int] = []
@@ -264,13 +265,9 @@ static func _build_annular_ring_mesh(
 			var dz0: float = st * r0
 			var dx1: float = ct * r1
 			var dz1: float = st * r1
-			var s0: float = dx0 if not is_polar else (th * r0)
-			var d0: float = dz0 if not is_polar else r0
-			var s1: float = dx1 if not is_polar else (th * r1)
-			var d1: float = dz1 if not is_polar else r1
-			in_idxs.append(push_vert.call(Vector3(world_center.x + dx0, y_top, world_center.z + dz0), Vector3.UP, s0, d0, blend_weight * 0.5))
-			out_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_top, world_center.z + dz1), Vector3.UP, s1, d1, blend_weight))
-			skirt_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_base, world_center.z + dz1), Vector3(ct, 0.25, st).normalized(), s1, d1, blend_weight))
+			in_idxs.append(push_vert.call(Vector3(world_center.x + dx0, y_top, world_center.z + dz0), Vector3.UP, dx0, dz0, blend_weight * 0.5))
+			out_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_top, world_center.z + dz1), Vector3.UP, dx1, dz1, blend_weight))
+			skirt_idxs.append(push_vert.call(Vector3(world_center.x + dx1, y_base, world_center.z + dz1), Vector3(ct, 0.25, st).normalized(), dx1, dz1, blend_weight))
 		for i: int in range(segs):
 			# Upward-facing top quad (CCW from +Y -> normal +Y)
 			indices.append(in_idxs[i])

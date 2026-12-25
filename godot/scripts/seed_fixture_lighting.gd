@@ -22,7 +22,7 @@ const HIERARCHY_POLICY := {
 		"priority": 0,
 		"shadow_eligible": true,
 		"shadow_priority_bias_m": 0.0,
-		"energy_scale": 1.0,
+		"energy_scale": 1.10,
 		"range_cap_m": 26.0,
 		"response_key": "lantern_01",
 	},
@@ -30,7 +30,7 @@ const HIERARCHY_POLICY := {
 		"priority": 1,
 		"shadow_eligible": true,
 		"shadow_priority_bias_m": 1.2,
-		"energy_scale": 0.88,
+		"energy_scale": 0.95,
 		"range_cap_m": 16.0,
 		"response_key": "lantern_01",
 	},
@@ -38,15 +38,15 @@ const HIERARCHY_POLICY := {
 		"priority": 2,
 		"shadow_eligible": false,
 		"shadow_priority_bias_m": 999.0,
-		"energy_scale": 0.78,
-		"range_cap_m": 11.0,
+		"energy_scale": 0.85,
+		"range_cap_m": 11.5,
 		"response_key": "shopfront_01",
 	},
 	"interior_spill": {
 		"priority": 3,
 		"shadow_eligible": false,
 		"shadow_priority_bias_m": 999.0,
-		"energy_scale": 0.72,
+		"energy_scale": 0.75,
 		"range_cap_m": 9.5,
 		"response_key": "window_01",
 	},
@@ -72,8 +72,8 @@ const TIER_POLICY := {
 	"High": {
 		"omni_cap": 16,
 		"visual_cap": 44,
-		"omni_distance": 42.0,
-		"visual_distance": 62.0,
+		"omni_distance": 64.0,
+		"visual_distance": 76.0,
 		"shadow_cap": 3,
 		"shadow_distance": 24.0,
 	},
@@ -363,9 +363,9 @@ func register_building_entrance_lights(
 		var kind_in := str(raw.get("kind", "interior_spill")).strip_edges().to_lower()
 		var role_in := classify_hierarchy_role(kind_in, str(raw.get("hierarchy_role", raw.get("role", ""))))
 		var role_cfg: Dictionary = HIERARCHY_POLICY[role_in]
-		var default_energy := 1.35 if role_in == "shopfront_window" else (1.15 if role_in == "interior_spill" else 1.65)
-		var default_radius := 8.5 if role_in == "shopfront_window" else (7.0 if role_in == "interior_spill" else 11.0)
-		var default_color := Color(1.0, 0.76, 0.44, 1.0) if role_in == "shopfront_window" else Color(1.0, 0.72, 0.40, 1.0)
+		var default_energy := 1.65 if role_in == "shopfront_window" else (1.25 if role_in == "interior_spill" else 2.05)
+		var default_radius := 9.0 if role_in == "shopfront_window" else (7.5 if role_in == "interior_spill" else 11.5)
+		var default_color := Color(1.0, 0.69, 0.28, 1.0) if role_in == "shopfront_window" else Color(1.0, 0.62, 0.22, 1.0)
 		var sock_id := str(raw.get("id", "%s_%02d" % [role_in, idx])).strip_edges()
 		if sock_id.is_empty():
 			_rejected_registrations += 1
@@ -889,8 +889,8 @@ func _ensure_omni(index: int) -> OmniLight3D:
 		light.shadow_blur = 1.15
 		light.light_bake_mode = Light3D.BAKE_DISABLED
 		light.light_volumetric_fog_energy = _volumetric_fog_energy
-		light.light_specular = 0.34
-		light.omni_attenuation = 1.55
+		light.light_specular = 0.40
+		light.omni_attenuation = 1.40
 		add_child(light)
 		_omnis.append(light)
 	return _omnis[index]

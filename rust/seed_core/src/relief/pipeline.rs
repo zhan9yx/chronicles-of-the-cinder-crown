@@ -2111,7 +2111,8 @@ fn horizon_vnoise(wx: f64, wz: f64, wavelength_m: f64) -> f64 {
 }
 
 /// Pure physical surface albedo strictly independent of camera distance (ZERO vertex fog baking,
-/// ZERO horizontal contour striping — natural multi-scale granite/slate crags + slope-aware high snowcaps).
+/// ZERO horizontal contour striping — natural multi-scale granite/slate/volcanic basalt crags
+/// + slope-aware high alpine snowcaps with volcanic basalt snow resistance).
 fn pure_horizon_albedo(
     wx: f64,
     wz: f64,
@@ -2120,9 +2121,12 @@ fn pure_horizon_albedo(
     lithology: LithologyId,
     wetness: f32,
     y_m: f32,
+    is_volcanic: bool,
 ) -> ([f32; 4], f32) {
     // Channel layout from `surface.rs`:
     // [0] grass_turf, [1] rock_strata, [2] damp_earth_moss, [3] cobble_sand_snow
+    let volcanic = is_volcanic || lithology == LithologyId::Basalt;
+
     let grass_rgb = if y_m > 120.0 {
         [0.32_f32, 0.40, 0.23]
     } else {
@@ -2130,7 +2134,7 @@ fn pure_horizon_albedo(
     };
     let rock_rgb = match lithology {
         LithologyId::Granite => [0.51, 0.53, 0.57],
-        LithologyId::Basalt => [0.27, 0.29, 0.33],
+        LithologyId::Basalt => [0.27, 0.28, 0.31],
         LithologyId::Sandstone => [0.62, 0.52, 0.40],
         LithologyId::Shale => [0.39, 0.41, 0.46],
         LithologyId::Scree => [0.46, 0.45, 0.44],
@@ -2148,19 +2152,38 @@ fn pure_horizon_albedo(
     let crag_mix = (0.58 * crag_coarse + 0.42 * crag_mid).clamp(0.0, 1.0);
 
     // Slope-aware high-altitude alpine snowcap starting cleanly at y >= 260 m (modulated by ridge & north aspect).
+    // Volcanic basalt/scoria cones resist blanket snow whitewash so charcoal ribs, oxidized scoria,
+    // and warm volcanic ash aprons stay readable with ZERO white circular donut rim or zebra striping!
     let north_aspect = (-normal[2]).clamp(0.0, 1.0);
     let steep_w = 1.0 - horizon_smoothstep(0.50, 0.86, f64::from(normal[1])) as f32;
     let ridge_jitter = (crag_coarse - 0.5) * 32.0 + (crag_mid - 0.5) * 16.0;
-    let eff_snowline = 260.0 - north_aspect * 28.0 + steep_w * 72.0 + ridge_jitter;
-    let snow_w = (horizon_smoothstep(
-        f64::from(eff_snowline - 22.0),
-        f64::from(eff_snowline + 48.0),
-        f64::from(y_m),
-    ) * horizon_smoothstep(0.40, 0.72, f64::from(normal[1]))) as f32;
+    let snow_w = if volcanic {
+        // Subtle leeward alpine frost dust only in sheltered high-elevation hollows (never uniform whitewash
+        // and never sharp normal-threshold toggling across stepped strata).
+        let frost_line = 485.0 - north_aspect * 38.0 + steep_w * 42.0 + ridge_jitter * 1.1;
+        let frost_alt = horizon_smoothstep(
+            f64::from(frost_line - 35.0),
+            f64::from(frost_line + 85.0),
+            f64::from(y_m),
+        ) as f32;
+        let frost_slope = horizon_smoothstep(0.32, 0.88, f64::from(normal[1])) as f32;
+        let frost_patch = horizon_smoothstep(0.36, 0.78, f64::from(crag_coarse)) as f32;
+        (frost_alt * frost_slope * (0.35 + 0.65 * north_aspect) * frost_patch * 0.26).clamp(0.0, 0.26)
+    } else {
+        let eff_snowline = 260.0 - north_aspect * 28.0 + steep_w * 72.0 + ridge_jitter;
+        (horizon_smoothstep(
+            f64::from(eff_snowline - 22.0),
+            f64::from(eff_snowline + 48.0),
+            f64::from(y_m),
+        ) * horizon_smoothstep(0.40, 0.72, f64::from(normal[1]))) as f32
+    };
 
     let special_rgb = if y_m <= 5.5 {
         // Coastal sand/shingle.
         [0.72_f32, 0.66, 0.54]
+    } else if volcanic {
+        // Warm volcanic ash/tuff apron & weathered scoria highlight (never stark snow white).
+        [0.42_f32, 0.37, 0.33]
     } else if snow_w > 0.01 {
         // High-altitude alpine snow cap (pure un-fogged albedo; aerial scattering happens in shader).
         [0.91_f32, 0.93, 0.96]
@@ -2182,28 +2205,104 @@ fn pure_horizon_albedo(
         + weights[2] * moss_earth_rgb[2]
         + weights[3] * special_rgb[2];
 
-    // Blend sloped granite/slate grey-blue crag rock on high mountain walls (y > 110 m).
-    let alpine_rock_w =
-        steep_w * (horizon_smoothstep(105.0, 220.0, f64::from(y_m)) as f32) * 0.52;
-    let slate_r = 0.40 + 0.19 * crag_mix;
-    let slate_g = 0.43 + 0.18 * crag_mix;
-    let slate_b = 0.48 + 0.17 * crag_mix;
-    r = r * (1.0 - alpine_rock_w) + slate_r * alpine_rock_w;
-    g = g * (1.0 - alpine_rock_w) + slate_g * alpine_rock_w;
-    b = b * (1.0 - alpine_rock_w) + slate_b * alpine_rock_w;
+    if volcanic {
+        // Rich stratovolcano geological coloring driven smoothly by world coordinates, radial
+        // buttress noise, and elevation: deep charcoal basalt ribs + oxidized iron-rust/burnt-sienna
+        // scoria bands + warm volcanic ash/tuff aprons + dark incised barranco gullies.
+        // Suppressed y-phase oscillation on flat crest plateaus eliminates parallel rim striping.
+        let flow_warp = horizon_vnoise(rx * 0.85 + 19.0, rz * 0.85 - 31.0, 84.0) as f32;
+        let rib_noise = horizon_vnoise(rx * 1.35 - 11.0, rz * 1.35 + 27.0, 36.0) as f32;
+        let micro_crag = horizon_vnoise(wx * 1.1 + 77.0, wz * 1.1 - 53.0, 22.0) as f32;
+        let flat_crown = horizon_smoothstep(0.76, 0.94, f64::from(normal[1])) as f32;
+        let y_strata_term = f64::from(y_m) * f64::from(1.0 - flat_crown * 0.85);
+        let bed_band = horizon_vnoise(
+            rx * 0.32 + y_strata_term * 0.34,
+            rz * 0.32 - y_strata_term * 0.28,
+            44.0,
+        ) as f32;
 
-    // Subtle organic surface variation across ridges & valleys.
-    let var_mul = 0.93 + 0.14 * crag_mix;
-    r *= var_mul;
-    g *= var_mul;
-    b *= var_mul;
+        // Charcoal basalt ribs (dark slate-charcoal with warm mineral highlight on ridges)
+        let basalt_charcoal = [
+            0.20_f32 + 0.11 * crag_mix + 0.04 * micro_crag,
+            0.20 + 0.10 * crag_mix + 0.04 * micro_crag,
+            0.23 + 0.09 * crag_mix + 0.03 * micro_crag,
+        ];
+        // Oxidized iron-oxide rust-red / burnt-sienna scoria layers & summit breccia
+        let scoria_oxidized = [
+            0.49_f32 + 0.10 * flow_warp,
+            0.29 + 0.06 * flow_warp,
+            0.20 + 0.04 * flow_warp,
+        ];
+        // Warm pale volcanic ash / tuff aprons & scree chutes along lower-mid slopes
+        let ash_tuff = [
+            0.50_f32 + 0.08 * crag_coarse,
+            0.45 + 0.07 * crag_coarse,
+            0.39 + 0.06 * crag_coarse,
+        ];
 
-    // Blend clean raw high-altitude snowcap (un-fogged RGB > 0.85 on >= 480 m crests).
-    if snow_w > 0.005 {
-        let s_mix = (snow_w * 0.88).clamp(0.0, 1.0);
-        r = r * (1.0 - s_mix) + 0.92 * s_mix;
-        g = g * (1.0 - s_mix) + 0.94 * s_mix;
-        b = b * (1.0 - s_mix) + 0.97 * s_mix;
+        let scoria_w = (horizon_smoothstep(0.36, 0.74, f64::from(bed_band * 0.58 + flow_warp * 0.42)) as f32)
+            * (0.48 + 0.52 * horizon_smoothstep(170.0, 460.0, f64::from(y_m)) as f32)
+            * 0.68;
+        let ash_apron_w = (1.0 - horizon_smoothstep(235.0, 455.0, f64::from(y_m)) as f32)
+            * (0.38 + 0.62 * (1.0 - steep_w))
+            * (0.40 + 0.60 * flow_warp)
+            * 0.64;
+        // Bold dark basalt rib vs recessed gully contrast (strictly continuous, zero sawtooth!)
+        let gully_dark = 0.80 + 0.28 * rib_noise - 0.12 * steep_w * (1.0 - micro_crag);
+
+        let mut vr = basalt_charcoal[0] * (1.0 - scoria_w) + scoria_oxidized[0] * scoria_w;
+        let mut vg = basalt_charcoal[1] * (1.0 - scoria_w) + scoria_oxidized[1] * scoria_w;
+        let mut vb = basalt_charcoal[2] * (1.0 - scoria_w) + scoria_oxidized[2] * scoria_w;
+        vr = vr * (1.0 - ash_apron_w) + ash_tuff[0] * ash_apron_w;
+        vg = vg * (1.0 - ash_apron_w) + ash_tuff[1] * ash_apron_w;
+        vb = vb * (1.0 - ash_apron_w) + ash_tuff[2] * ash_apron_w;
+        // Craggy rim breccia gets subtle warm dusty ochre-iron weathering rather than flat grey
+        let rim_dust = flat_crown * (horizon_smoothstep(340.0, 480.0, f64::from(y_m)) as f32) * (0.35 + 0.65 * micro_crag) * 0.34;
+        vr = vr * (1.0 - rim_dust) + 0.44 * rim_dust;
+        vg = vg * (1.0 - rim_dust) + 0.36 * rim_dust;
+        vb = vb * (1.0 - rim_dust) + 0.30 * rim_dust;
+        vr *= gully_dark;
+        vg *= gully_dark;
+        vb *= gully_dark;
+
+        // Preserve vegetated highland piedmont on gentle lower flanks while volcanic rock dominates above ~210m.
+        let bare_volc_w = (horizon_smoothstep(135.0, 245.0, f64::from(y_m)) as f32)
+            .max(steep_w * 0.88)
+            .clamp(0.32, 0.97);
+        r = r * (1.0 - bare_volc_w) + vr * bare_volc_w;
+        g = g * (1.0 - bare_volc_w) + vg * bare_volc_w;
+        b = b * (1.0 - bare_volc_w) + vb * bare_volc_w;
+
+        // Subtle pale alpine frost dusting ONLY in sheltered high-elevation hollows (never solid white rim).
+        if snow_w > 0.005 {
+            r = r * (1.0 - snow_w) + 0.74 * snow_w;
+            g = g * (1.0 - snow_w) + 0.76 * snow_w;
+            b = b * (1.0 - snow_w) + 0.80 * snow_w;
+        }
+    } else {
+        // Blend sloped granite/slate grey-blue crag rock on high mountain walls (y > 110 m).
+        let alpine_rock_w =
+            steep_w * (horizon_smoothstep(105.0, 220.0, f64::from(y_m)) as f32) * 0.52;
+        let slate_r = 0.40 + 0.19 * crag_mix;
+        let slate_g = 0.43 + 0.18 * crag_mix;
+        let slate_b = 0.48 + 0.17 * crag_mix;
+        r = r * (1.0 - alpine_rock_w) + slate_r * alpine_rock_w;
+        g = g * (1.0 - alpine_rock_w) + slate_g * alpine_rock_w;
+        b = b * (1.0 - alpine_rock_w) + slate_b * alpine_rock_w;
+
+        // Subtle organic surface variation across ridges & valleys.
+        let var_mul = 0.93 + 0.14 * crag_mix;
+        r *= var_mul;
+        g *= var_mul;
+        b *= var_mul;
+
+        // Blend clean raw high-altitude snowcap (un-fogged RGB > 0.85 on >= 480 m crests).
+        if snow_w > 0.005 {
+            let s_mix = (snow_w * 0.88).clamp(0.0, 1.0);
+            r = r * (1.0 - s_mix) + 0.92 * s_mix;
+            g = g * (1.0 - s_mix) + 0.94 * s_mix;
+            b = b * (1.0 - s_mix) + 0.97 * s_mix;
+        }
     }
 
     // Subtle physical darkening on wet rock / shoreline (no blue distance haze!).
@@ -2636,24 +2735,49 @@ fn build_adaptive_horizon_ring_mesh(
             y_m -= tuck;
         }
 
-        // Use ring-constant finite-difference baseline `fine_step` so vertex normals, semantic
-        // weights, and un-fogged albedo are strictly invariant to quadtree depth and camera distance
-        // (zero normal popping when recentering, zero distance-dependent vertex fog baking).
-        let nd = fine_step.clamp(1.0, 12.0);
+        // Use ring-constant dual-scale 8-tap Sobel finite-difference baseline derived strictly from
+        // `fine_step` so vertex normals, semantic weights, and un-fogged albedo are invariant to
+        // quadtree depth and camera distance while smoothing strata-step ripple on volcanic cones.
+        let nd = fine_step.clamp(4.0, 14.0);
+        let nd2 = (nd * 2.0).clamp(8.0, 28.0);
         let _ = normal_step_m;
         let h_w = field.sample_elevation_only(wx - nd, wz);
         let h_e = field.sample_elevation_only(wx + nd, wz);
         let h_n = field.sample_elevation_only(wx, wz - nd);
         let h_s = field.sample_elevation_only(wx, wz + nd);
-        let nx = -((h_e - h_w) / (2.0 * nd)) as f32;
-        let nz = -((h_s - h_n) / (2.0 * nd)) as f32;
+        let h_nw = field.sample_elevation_only(wx - nd, wz - nd);
+        let h_ne = field.sample_elevation_only(wx + nd, wz - nd);
+        let h_sw = field.sample_elevation_only(wx - nd, wz + nd);
+        let h_se = field.sample_elevation_only(wx + nd, wz + nd);
+        let dh_dx1 = ((h_ne - h_nw) + 2.0 * (h_e - h_w) + (h_se - h_sw)) / (8.0 * nd);
+        let dh_dz1 = ((h_sw - h_nw) + 2.0 * (h_s - h_n) + (h_se - h_ne)) / (8.0 * nd);
+        let dh_dx2 = (field.sample_elevation_only(wx + nd2, wz)
+            - field.sample_elevation_only(wx - nd2, wz))
+            / (2.0 * nd2);
+        let dh_dz2 = (field.sample_elevation_only(wx, wz + nd2)
+            - field.sample_elevation_only(wx, wz - nd2))
+            / (2.0 * nd2);
+        let smooth_w = horizon_smoothstep(220.0, 360.0, y_m) * 0.45;
+        let dh_dx = dh_dx1 * (1.0 - smooth_w) + dh_dx2 * smooth_w;
+        let dh_dz = dh_dz1 * (1.0 - smooth_w) + dh_dz2 * smooth_w;
+        let nx = -(dh_dx) as f32;
+        let nz = -(dh_dz) as f32;
         let nlen = (nx * nx + 1.0 + nz * nz).sqrt();
         let normal = [nx / nlen, 1.0 / nlen, nz / nlen];
 
-        let base_mat = if y_m >= 260.0 && normal[1] > 0.58 {
-            ReliefMaterialId::SNOW
-        } else if let Some(form) = field.landform_at(wx, wz).filter(|f| f.surface_weight >= 0.5) {
+        let active_landform = field.landform_at(wx, wz).filter(|f| f.surface_weight >= 0.45);
+        let is_volcanic = active_landform.map_or(false, |f| {
+            use crate::world_gen::landforms::LandformMaterial;
+            matches!(
+                f.material,
+                LandformMaterial::Basalt | LandformMaterial::Scoria | LandformMaterial::SulfurCrust
+            )
+        }) || macro_s.lithology == LithologyId::Basalt;
+
+        let base_mat = if let Some(form) = active_landform {
             landform_geology(form.material).1
+        } else if !is_volcanic && y_m >= 260.0 && normal[1] > 0.58 {
+            ReliefMaterialId::SNOW
         } else if macro_s.cliff_mask >= 0.45 || macro_s.slope_6m >= 0.78 || y_m >= 185.0 {
             macro_s.lithology.default_material()
         } else if y_m <= 2.5 {
@@ -2664,8 +2788,16 @@ fn build_adaptive_horizon_ring_mesh(
 
         let surf = sample_surface(wx, y_m, wz, base_mat, &macro_s, macro_s.wetness, normal);
         let (c0, mut c1) = pack_surface_material_channels(&surf);
-        let (col, snow_w) =
-            pure_horizon_albedo(wx, wz, normal, c1, surf.lithology, surf.wetness, y_m as f32);
+        let (col, snow_w) = pure_horizon_albedo(
+            wx,
+            wz,
+            normal,
+            c1,
+            surf.lithology,
+            surf.wetness,
+            y_m as f32,
+            is_volcanic,
+        );
         if y_m >= 230.0 {
             c1[3] = snow_w;
         } else if y_m > 6.0 {

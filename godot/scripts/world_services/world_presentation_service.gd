@@ -1691,8 +1691,16 @@ func register_v5_streetwall_fixture_lights() -> Dictionary:
 					"kind": "entrance_lantern" if kind_s.contains("lantern") else "brazier",
 					"hierarchy_role": "shopfront_window" if not kind_s.contains("brazier") else "corner_fill",
 				})
+		var out_xz := Vector2.ZERO
+		var sn_v: Variant = pl.get("street_normal_xz", null)
+		if sn_v is Array and (sn_v as Array).size() >= 2:
+			out_xz = Vector2(float((sn_v as Array)[0]), float((sn_v as Array)[1]))
+			if out_xz.length_squared() > 1e-4:
+				out_xz = out_xz.normalized()
+		var out_vec := Vector3(out_xz.x, 0.0, out_xz.y)
+		var role_pl: String = str(pl.get("role", "")).strip_edges().to_lower()
 		if entrances_in.is_empty():
-			var raw_ent: Variant = pl.get("entrance_world_positions", [])
+			var raw_ent: Variant = pl.get("entrance_world_xyz", pl.get("entrance_world_positions", []))
 			if raw_ent is Array and not (raw_ent as Array).is_empty():
 				var ep_v: Variant = (raw_ent as Array)[0]
 				var ewp: Vector3 = Vector3.INF
@@ -1701,13 +1709,36 @@ func register_v5_streetwall_fixture_lights() -> Dictionary:
 				elif ep_v is Array and (ep_v as Array).size() >= 3:
 					ewp = Vector3(float(ep_v[0]), float(ep_v[1]), float(ep_v[2]))
 				if ewp.is_finite():
-					var elp: Vector3 = inv_host * (ewp + Vector3(0.0, 2.6, 0.0))
+					var lantern_wp: Vector3 = ewp + out_vec * 0.95 + Vector3(0.0, 2.85, 0.0)
+					var elp: Vector3 = inv_host * lantern_wp
+					var use_primary: bool = (idx % 2 == 0)
 					entrances_in.append({
 						"id": "sw_ent_spill_00",
 						"position": elp,
-						"kind": "shopfront_window",
-						"hierarchy_role": "shopfront_window",
+						"kind": "street_lamp" if use_primary else "shopfront_window",
+						"hierarchy_role": "primary_street" if use_primary else "shopfront_window",
+						"color": Color(1.0, 0.62, 0.22, 1.0) if use_primary else Color(1.0, 0.69, 0.28, 1.0),
+						"energy": 2.05 if use_primary else 1.45,
+						"radius": 11.5 if use_primary else 8.5,
 					})
+		if entrances_in.is_empty() and role_pl != "alley_bridge_arch" and out_xz.length_squared() > 0.25:
+			var cxz_v: Variant = pl.get("center_xz", null)
+			if cxz_v is Array and (cxz_v as Array).size() >= 2:
+				var cx: float = float((cxz_v as Array)[0])
+				var cz: float = float((cxz_v as Array)[1])
+				var fy: float = float(pl.get("floor_y_m", 0.0))
+				var dm: float = float(pl.get("depth_m", 8.0))
+				var facade_wp := Vector3(cx, fy, cz) + out_vec * (dm * 0.5 + 0.95) + Vector3(0.0, 2.9, 0.0)
+				var use_primary_fb: bool = (idx % 2 == 0)
+				entrances_in.append({
+					"id": "sw_facade_lantern_00",
+					"position": inv_host * facade_wp,
+					"kind": "street_lamp" if use_primary_fb else "shopfront_window",
+					"hierarchy_role": "primary_street" if use_primary_fb else "shopfront_window",
+					"color": Color(1.0, 0.62, 0.22, 1.0) if use_primary_fb else Color(1.0, 0.69, 0.28, 1.0),
+					"energy": 2.05 if use_primary_fb else 1.45,
+					"radius": 11.5 if use_primary_fb else 8.5,
+				})
 		if not entrances_in.is_empty():
 			added_total += _fixture_lighting.register_building_entrance_lights(
 				host,

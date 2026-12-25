@@ -1189,7 +1189,7 @@ func bind_retaining_wall(mat: ShaderMaterial, options: Dictionary = {}) -> bool:
 		"facade_coord_mode": PROJ_WALL_TRIPLANAR,
 		"facade_use_world_space_projection": true,
 		"facade_plinth_height_m": 0.0,
-		"facade_preserve_vertex_color": 0.28,
+		"facade_preserve_vertex_color": 0.62,
 	}
 	for k_v: Variant in options.keys():
 		merged[str(k_v)] = options[k_v]

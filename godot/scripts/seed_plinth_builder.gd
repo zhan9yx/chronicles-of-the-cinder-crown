@@ -3485,14 +3485,14 @@ static func sanitize_node_name(raw: String) -> String:
 
 static func _stone_palette_for_elevation(y_m: float) -> Color:
 	if y_m <= 8.0:
-		return Color(0.45, 0.48, 0.51, 1.0)
+		return Color(0.58, 0.60, 0.59, 1.0)
 	if y_m <= 24.0:
-		return Color(0.61, 0.54, 0.45, 1.0)
+		return Color(0.74, 0.68, 0.59, 1.0)
 	if y_m <= 44.0:
-		return Color(0.50, 0.50, 0.46, 1.0)
+		return Color(0.70, 0.67, 0.61, 1.0)
 	if y_m <= 64.0:
-		return Color(0.55, 0.52, 0.47, 1.0)
-	return Color(0.62, 0.60, 0.56, 1.0)
+		return Color(0.73, 0.69, 0.62, 1.0)
+	return Color(0.78, 0.75, 0.69, 1.0)
 
 
 static func _resolve_zone_mat_id(floor_y: float, geom: Dictionary) -> float:
