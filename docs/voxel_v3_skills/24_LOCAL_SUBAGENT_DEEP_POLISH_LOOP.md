@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v1.7`, evolved `2026-12-25` across `64/64` Greyharbor Megacity+Civic+Freeport flagship buildings, `8/24` 4-Capital hero landmarks, `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
+> **Status**: Living Engineering & Craft Standard (`v1.8`, evolved `2026-12-25` across **`88/88` 5-Capital flagship buildings** [`64/64` Greyharbor + `24/24` Dawncrest/Whitebirch/Ironvein/Frostgate], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,15 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v1.8` (`2026-12-25`, Batches L2-Arch #19-#22, completing **`88/88` 5-Capital Hero Landmarks** on `main`)**:
+  - **Milestone**: Completed **`24/24` (`100%`) `grand_capital_core_plazas`** across Dawncrest, Whitebirch, Ironvein, and Frostgate -> **`88/88` flagship capital landmarks** (`20/20` Megacity + `20/20` Civic + `24/24` Freeport + `24/24` 4-Capitals) unified at single-gold `0.0625m` with `0` `matte_voxel`, `0` occluded glass, `0` floating cloth, `0` static water, and full 10-field `frontageSpec`.
+  - **Architecture & Integration Invariants (`L2-Arch #19-#22`)**:
+    1. **Banner Rod-to-Top-Edge & Pier Clearance Formula**: Compute banner vertical center strictly as `gy = rodY - banH * 0.5` directly from the iron crossbar `rodY` + brass collar coordinates (`t = -0.4, 0, +0.4`), mount vertical banners flush against solid stepped piers (`d = 4..5`), bounded strictly above 2F balcony rails (`y > railTop`) and strictly below upper wall lanterns (`rodY <= lanternBottom - 4`) with `banW <= pierWidth` (`0` shifts, `0.00 vox` pin gap).
+    2. **Dormer, Clerestory & Interior Stair Glazing Clearance**: Dormers stamped after `semanticLockRoof` inherit solid roof-slope voxels unless `clearBox` extends `>= 2` vox past the dormer rear wall; keep projecting horizontal belt courses strictly between window tiers, clear window apertures `>= 3` vox proud of outer wall faces, and inset interior staircases `>= 2-3` vox behind recessed window cavities (`0/54` occluded glass).
+    3. **Multi-Storage-Port Union Sum Law & Open-Bridge Watertightness**: `AtomicSpec.js` sums `slots` across ALL `kind: 'storage'` ports and demands exact equality with `furnishingMeta.storageProfile.slots` — when forming `la* + p4s2/p4b` socket unions, update `storageProfile.slots` to the exact sum (e.g., `20+12=32`). Never copy a legacy `p4s2` closed-tank `fluidContainers` entry onto an open-underside arched bridge (`export-assets.mjs` validates 3D BFS watertightness).
+    4. **Quantized Surface Craft on `1.25x` Tiled & `>300k` Industrial Complexes**: Pair broad orthogonal ashlar (`courseH: 18, blockW: 36`) / 2x2x2-quantized trim with separable compact `VoxelCraftGrid` kinetic waterwheels to stay cleanly `<= 335k` LOD0 and `<= 5 MB` Atlas GLB.
+    5. **Catalog Pool Bounds Sync Law**: Whenever deep-polished assets alter `boundsM` in `godot/data/full_catalog_registry.json`, ALWAYS run `node scripts/export/export-world-pool.mjs` to synchronize `godot/data/world_asset_pool_v1.json` (checked strictly by Rust `round6_world_assets::real_world_tag_prefill_routes_agree_with_the_bake_registry`).
 
 - **`v1.7` (`2026-12-25`, Batches L2-Arch #11-#18 + L2-Creatures #4-#5 + `export-assets.mjs@25f79d09`, merged on `main`)**:
   - **Milestone**: Completed **`24/24` (`100%`) `grand_freeport_landmarks` -> `64/64` Greyharbor flagship buildings** plus the first **`8/24` 4-Capital hero landmarks** (Dawncrest, Whitebirch, Ironvein, Frostgate), **`15` Tier-S zero-pop creatures** (`+6`: Harpy, Vampire, Griffin, Domestic Cat, Domestic Dog, Wild Boar — `100%` ALL-GREEN actions, `0` pops, `0` anatomy flags, `0` `matte_voxel`), and fixed the monumental Group LOD1 scale-shrink exporter defect (`25f79d09`, verified visually on Greyharbor `Cam 01` & `Cam 08`).
