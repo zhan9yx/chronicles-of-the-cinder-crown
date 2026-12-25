@@ -4553,7 +4553,7 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   },
   c9_blp_whitebirch_spring_villa: la08Part1Spec(la08WhitebirchVilla, [192, 147, 147]),
   c9_blp_highland_hearth_manor: la08Part1Spec(la08HighlandManor, [204, 155, 153]),
-  c9_blp_baycliff_belvedere_villa: la08Part1Spec(la08BaycliffVilla, [220, 147, 148]),
+  c9_blp_baycliff_belvedere_villa: la08Part1Spec(la08BaycliffVilla, [220, 149, 148]),
   c9_blp_windmill_granary_estate: {
     ...la01WindmillGranaryEstate.spec,
     build: la01WindmillGranaryEstate.build,
