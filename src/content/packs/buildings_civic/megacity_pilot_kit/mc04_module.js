@@ -25,6 +25,7 @@ const BASE_D = 192; // 12.0m (Z: -6.0m .. +6.0m)
 const CANONICAL_MATERIALS = Object.freeze([
   'stone',
   'ashlar',
+  'plaster',
   'timber',
   'tile',
   'iron',
@@ -35,6 +36,7 @@ const CANONICAL_MATERIALS = Object.freeze([
 const SEMANTIC_MATERIAL_IDS = Object.freeze({
   stone: 2,
   ashlar: 3,
+  plaster: 4,
   timber: 5,
   tile: 6,
   brass: 10,
@@ -162,6 +164,170 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 16.0,
+  depthM: 12.0,
+  storeyHeightsM: Object.freeze([3.5, 2.5, 8.0]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.4375,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'landward_quay_headwall',
+      planeCoordM: 6.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 16.0,
+      flushFace: true,
+      cornerType: 'quay_headwall_pier',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'seaward_drydock_caisson',
+      planeCoordM: -6.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 16.0,
+      flushFace: false,
+      cornerType: 'harbor_fender_corner',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'harbor_quay_vault_wall',
+      planeCoordM: -8.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 12.0,
+      flushFace: false,
+      cornerType: 'quay_vault_pier',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'harbor_seawall_retaining',
+      planeCoordM: 8.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 12.0,
+      flushFace: true,
+      cornerType: 'seawall_retaining_join',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_drydock_caisson_gate',
+      portId: 'port_drydock_caisson_gate',
+      role: 'seaward_drydock_caisson',
+      at: Object.freeze([2.875, 0.5, -5.5]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 6.875,
+      clearHeightM: 3.0,
+      thresholdY: 0.5,
+    }),
+    Object.freeze({
+      socketId: 'sock_drydock_flood_culvert',
+      portId: 'port_drydock_flood_culvert',
+      role: 'headwall_flood_culvert',
+      at: Object.freeze([2.875, 1.25, 4.75]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 1.0,
+      clearHeightM: 1.0,
+      thresholdY: 1.25,
+    }),
+    Object.freeze({
+      socketId: 'sock_drydock_pump_drain',
+      portId: 'port_drydock_pump_drain',
+      role: 'west_wall_pump_drain',
+      at: Object.freeze([-1.0, 0.75, 3.25]),
+      normal: Object.freeze([1, 0, 0]),
+      clearWidthM: 0.875,
+      clearHeightM: 0.875,
+      thresholdY: 0.75,
+    }),
+    Object.freeze({
+      socketId: 'sock_crane_winch_control',
+      portId: 'port_crane_winch_control',
+      role: 'crane_winch_house_door',
+      at: Object.freeze([-4.0, 3.5, 0.25]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 1.25,
+      clearHeightM: 1.6875,
+      thresholdY: 3.5,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc04_drydock_floor_slab',
+      minX: -8.0,
+      maxX: 8.0,
+      minZ: -6.0,
+      maxZ: 6.0,
+      baseY: 0.0,
+      topY: 0.5,
+      profile: 'closed_shell_graving_drydock_slab',
+    }),
+    Object.freeze({
+      id: 'plinth_mc04_west_quay_wharf',
+      minX: -8.0,
+      maxX: -1.0,
+      minZ: -6.0,
+      maxZ: 6.0,
+      baseY: 0.0,
+      topY: 3.5,
+      profile: 'vaulted_basalt_crane_wharf',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'tidal_basalt_sockle',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 1.375]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'quay_retaining_masonry',
+      coordMode: 'wall_uv',
+      facadeKitId: 'ext_retaining_cyclopean_buttress_stone',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([1.375, 3.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'winch_house_ground_ashlar',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([3.5, 4.6875]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'winch_house_upper_half_timber',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_lime_plaster',
+      semanticMaterial: 'plaster',
+      yRangeM: Object.freeze([4.6875, 6.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'winch_house_slate_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([6.5, 8.375]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_mc04_signal_lantern_sw', kind: 'harbor_lantern', at: Object.freeze([-6.75, 6.5, -5.1875]), normal: Object.freeze([0, 0, -1]), clearanceM: 3.0 }),
+    Object.freeze({ id: 'fix_mc04_crane_boom_lantern', kind: 'work_lantern', at: Object.freeze([-0.5, 10.25, -2.625]), normal: Object.freeze([0, -1, 0]), clearanceM: 6.75 }),
+    Object.freeze({ id: 'fix_mc04_flood_valve_wheel', kind: 'sluice_wheel', at: Object.freeze([1.125, 4.5, 5.125]), normal: Object.freeze([0, 1, 0]), clearanceM: 1.0 }),
+    Object.freeze({ id: 'fix_mc04_drain_valve_wheel', kind: 'sluice_wheel', at: Object.freeze([4.625, 4.5, 5.125]), normal: Object.freeze([0, 1, 0]), clearanceM: 1.0 }),
+  ]),
+});
+
 export const moduleMeta = Object.freeze({
   kitId,
   entryId,
@@ -180,6 +346,7 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
@@ -201,26 +368,59 @@ export const spec = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 function createPalette() {
   return {
-    basaltDark: paint('ashlar', 0x464d56),
-    basaltMid: paint('ashlar', 0x555e68),
-    basaltWet: paint('ashlar', 0x3b424a),
-    ashlarWall: paint('ashlar', 0x737b84),
-    ashlarTrim: paint('ashlar', 0x899098),
-    ashlarJoint: paint('ashlar', 0x414850),
-    timberDark: paint('timber', 0x594230),
-    timberMid: paint('timber', 0x6b4f39),
-    timberLight: paint('timber', 0x7a5c42),
-    ropeHemp: paint('timber', 0x9c8259),
-    roofSlate: paint('tile', 0x454e57),
-    ironDark: paint('metal', 0x2c3239),
-    ironMid: paint('metal', 0x4a525c),
-    brassWarm: paint('metal', 0xc29848),
+    basaltDark: paint('ashlar', 0x464d56, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.08 }),
+    basaltDarkZY: paint('ashlar', 0x464d56, { plane: 'zy', courseH: 6, blockW: 16, variance: 0.08 }),
+    basaltMid: paint('ashlar', 0x565f6a, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.08 }),
+    basaltMidZY: paint('ashlar', 0x565f6a, { plane: 'zy', courseH: 6, blockW: 16, variance: 0.08 }),
+    basaltWet: paint('ashlar', 0x3b424a, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.08 }),
+    basaltWetZY: paint('ashlar', 0x3b424a, { plane: 'zy', courseH: 6, blockW: 14, variance: 0.08 }),
+    basaltBedXZ: paint('ashlar', 0x434a53, { plane: 'xz', blockW: 16, blockD: 16, variance: 0.075 }),
+    algaeTide: paint('ashlar', 0x3d4e46, { plane: 'xy', courseH: 5, blockW: 14, variance: 0.09 }),
+    algaeTideZY: paint('ashlar', 0x3d4e46, { plane: 'zy', courseH: 5, blockW: 14, variance: 0.09 }),
+    mineralSalt: paint('ashlar', 0x919896, { plane: 'xy', courseH: 4, blockW: 14, variance: 0.065 }),
+    mineralSaltZY: paint('ashlar', 0x919896, { plane: 'zy', courseH: 4, blockW: 14, variance: 0.065 }),
+    ashlarWall: paint('ashlar', 0x7a8086, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.075 }),
+    ashlarWallZY: paint('ashlar', 0x7a8086, { plane: 'zy', courseH: 6, blockW: 16, variance: 0.075 }),
+    ashlarDeckXZ: paint('ashlar', 0x7d838a, { plane: 'xz', blockW: 16, blockD: 16, variance: 0.07 }),
+    ashlarTrim: paint('ashlar', 0x979a9c, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.065 }),
+    ashlarTrimZY: paint('ashlar', 0x979a9c, { plane: 'zy', courseH: 6, blockW: 14, variance: 0.065 }),
+    ashlarTrimXZ: paint('ashlar', 0x9ca0a2, { plane: 'xz', blockW: 14, blockD: 14, variance: 0.06 }),
+    ashlarJoint: paint('ashlar', 0x414850, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.06 }),
+    plasterWarm: paint('plaster', 0xd5cab6, { plane: 'xy', variance: 0.065 }),
+    plasterWarmZY: paint('plaster', 0xd5cab6, { plane: 'zy', variance: 0.065 }),
+    timberDark: paint('timber', 0x553e2c, { plane: 'xy', variance: 0.065 }),
+    timberDarkZY: paint('timber', 0x553e2c, { plane: 'zy', variance: 0.065 }),
+    timberMid: paint('timber', 0x6b4f39, { plane: 'xy', variance: 0.065 }),
+    timberMidZY: paint('timber', 0x6b4f39, { plane: 'zy', variance: 0.065 }),
+    timberLight: paint('timber', 0x7c5e43, { plane: 'xy', variance: 0.065 }),
+    ropeHemp: paint('timber', 0xa2875c, { plane: 'xz', variance: 0.075 }),
+    roofSlate: paint('tile', 0x434d57, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.07 }),
+    ironDark: paint('metal', 0x2c3239, { variance: 0.055 }),
+    ironMid: paint('metal', 0x4a525c, { variance: 0.055 }),
+    brassWarm: paint('metal', 0xc69b48, { variance: 0.06 }),
     lanternGlow: 0xffc864,
+    lanternCore: 0xffe49e,
   };
+}
+
+function semanticWallFrame(g, face, plane, defaultMatKey = 'ashlar') {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key) =>
+    raw(u0, v0, d0, u1, v1, d1, color, key ?? defaultMatKey);
+}
+
+function addValvePedestal(g, cx, yDeck, cz, pal) {
+  g.box(cx - 3, yDeck, cz - 3, cx + 3, yDeck + 6, cz + 3, pal.ashlarTrim, 'ashlar');
+  g.box(cx - 1, yDeck + 7, cz - 1, cx + 1, yDeck + 12, cz + 1, pal.ironDark, 'iron');
+  g.box(cx - 4, yDeck + 12, cz - 4, cx + 4, yDeck + 13, cz + 4, pal.brassWarm, 'brass');
+  g.clearBox(cx - 2, yDeck + 12, cz - 2, cx + 2, yDeck + 13, cz + 2);
+  g.box(cx - 3, yDeck + 12, cz, cx + 3, yDeck + 13, cz, pal.brassWarm, 'brass');
+  g.box(cx, yDeck + 12, cz - 3, cx, yDeck + 13, cz + 3, pal.brassWarm, 'brass');
 }
 
 function addMooringBollard(g, cx, yDeck, cz, pal) {
@@ -293,57 +493,132 @@ function buildBaseGrid(pal) {
   const QUAY_Y = 55; // 56 voxels = 3.50m quay deck elevation
   const FLOOR_Y = 7; // 8 voxels = 0.50m solid drydock floor
 
-  // 1. Solid full-footprint basalt foundation & drydock floor slab (closed-shell bottom)
-  g.box(0, 0, 0, BASE_W - 1, FLOOR_Y, BASE_D - 1, pal.basaltWet, 'stone');
+  // 1. Solid full-footprint basalt foundation & drydock floor slab (closed-shell bottom, orthogonal XZ)
+  g.box(0, 0, 0, BASE_W - 1, FLOOR_Y - 1, BASE_D - 1, 0x3a4149, 'stone');
+  g.box(0, FLOOR_Y, 0, BASE_W - 1, FLOOR_Y, BASE_D - 1, pal.basaltBedXZ, 'stone');
 
-  // 2. Solid West Quay Deck mass (x = 0..111, y = 0..55, z = 0..191)
-  g.box(0, FLOOR_Y + 1, 0, 111, 20, BASE_D - 1, pal.basaltWet, 'stone');
-  g.box(0, 21, 0, 111, QUAY_Y - 2, BASE_D - 1, pal.basaltDark, 'stone');
-  g.box(0, QUAY_Y - 1, 0, 111, QUAY_Y, BASE_D - 1, pal.ashlarWall, 'ashlar');
+  // 2. Solid West Quay Deck mass (inset outer walls 5 vox above plinth so half=3 piers project 3..5 vox!)
+  g.box(0, FLOOR_Y + 1, 0, 111, 15, BASE_D - 1, pal.basaltWet, 'stone');
+  g.box(0, FLOOR_Y + 1, 0, 2, 15, BASE_D - 1, pal.basaltWetZY, 'stone');
+  g.box(5, 16, 5, 111, QUAY_Y - 3, BASE_D - 6, pal.basaltDark, 'stone');
+  g.box(5, 16, 5, 7, QUAY_Y - 3, BASE_D - 6, pal.basaltDarkZY, 'stone');
+  g.box(0, QUAY_Y - 2, 0, 111, QUAY_Y, BASE_D - 1, pal.ashlarDeckXZ, 'ashlar');
 
   // 3. Solid East Drydock Retaining Wall (x = 236..255, y = 0..55, z = 0..191)
-  g.box(236, FLOOR_Y + 1, 0, BASE_W - 1, 20, BASE_D - 1, pal.basaltWet, 'stone');
-  g.box(236, 21, 0, BASE_W - 1, QUAY_Y - 2, BASE_D - 1, pal.basaltDark, 'stone');
-  g.box(236, QUAY_Y - 1, 0, BASE_W - 1, QUAY_Y, BASE_D - 1, pal.ashlarWall, 'ashlar');
+  g.box(236, FLOOR_Y + 1, 0, BASE_W - 1, 15, BASE_D - 1, pal.basaltWet, 'stone');
+  g.box(BASE_W - 3, FLOOR_Y + 1, 0, BASE_W - 1, 15, BASE_D - 1, pal.basaltWetZY, 'stone');
+  g.box(236, 16, 5, BASE_W - 6, QUAY_Y - 3, BASE_D - 6, pal.basaltDark, 'stone');
+  g.box(BASE_W - 8, 16, 5, BASE_W - 6, QUAY_Y - 3, BASE_D - 6, pal.basaltDarkZY, 'stone');
+  g.box(236, QUAY_Y - 2, 0, BASE_W - 1, QUAY_Y, BASE_D - 1, pal.ashlarDeckXZ, 'ashlar');
 
   // 4. Solid North Landward Head Wall (x = 112..235, y = 0..55, z = 172..191)
-  g.box(112, FLOOR_Y + 1, 172, 235, 20, BASE_D - 1, pal.basaltWet, 'stone');
-  g.box(112, 21, 172, 235, QUAY_Y - 2, BASE_D - 1, pal.basaltDark, 'stone');
-  g.box(112, QUAY_Y - 1, 172, 235, QUAY_Y, BASE_D - 1, pal.ashlarWall, 'ashlar');
+  g.box(112, FLOOR_Y + 1, 172, 235, 15, BASE_D - 1, pal.basaltWet, 'stone');
+  g.box(112, 16, 172, 235, QUAY_Y - 3, BASE_D - 6, pal.basaltDark, 'stone');
+  g.box(112, QUAY_Y - 2, 172, 235, QUAY_Y, BASE_D - 1, pal.ashlarDeckXZ, 'ashlar');
+
+  // Exterior horizontal belt stringcourse (y = 33..35) & cornice corbels (y = 50..52) on all 4 quay facades
+  g.box(4, 33, 4, BASE_W - 5, 35, 5, pal.ashlarTrim, 'ashlar');
+  g.box(4, 33, BASE_D - 6, BASE_W - 5, 35, BASE_D - 5, pal.ashlarTrim, 'ashlar');
+  g.box(4, 33, 4, 5, 35, BASE_D - 5, pal.ashlarTrimZY, 'ashlar');
+  g.box(BASE_W - 6, 33, 4, BASE_W - 5, 35, BASE_D - 5, pal.ashlarTrimZY, 'ashlar');
+  for (let cx = 8; cx < BASE_W - 6; cx += 12) {
+    g.box(cx, 50, 2, cx + 3, 52, 4, pal.ashlarTrim, 'ashlar');
+    g.box(cx, 50, BASE_D - 5, cx + 3, 52, BASE_D - 3, pal.ashlarTrim, 'ashlar');
+  }
+  for (let cz = 8; cz < BASE_D - 6; cz += 12) {
+    g.box(2, 50, cz, 4, 52, cz + 3, pal.ashlarTrimZY, 'ashlar');
+    g.box(BASE_W - 5, 50, cz, BASE_W - 3, 52, cz + 3, pal.ashlarTrimZY, 'ashlar');
+  }
+
+  // Undulating tidal damp/algae waterline along exterior harbor faces (zero static water voxels!)
+  for (let x = 0; x < BASE_W; x += 2) {
+    const wave = Math.round(Math.sin(x * 0.13) * 2.2 + Math.cos(x * 0.29) * 1.1);
+    const tideTop = Math.max(10, Math.min(22, 17 + wave));
+    const xEnd = Math.min(BASE_W - 1, x + 1);
+    g.box(x, FLOOR_Y + 1, 0, xEnd, Math.min(15, tideTop), 1, pal.algaeTide, 'stone');
+    g.box(x, FLOOR_Y + 1, BASE_D - 2, xEnd, Math.min(15, tideTop), BASE_D - 1, pal.algaeTide, 'stone');
+    if (tideTop > 15) {
+      g.box(x, 16, 5, xEnd, tideTop, 5, pal.algaeTide, 'stone');
+      g.box(x, 16, BASE_D - 6, xEnd, tideTop, BASE_D - 6, pal.algaeTide, 'stone');
+    }
+  }
+  for (let z = 0; z < BASE_D; z += 2) {
+    const wave = Math.round(Math.sin(z * 0.15) * 2.2 + Math.cos(z * 0.27) * 1.1);
+    const tideTop = Math.max(10, Math.min(22, 17 + wave));
+    const zEnd = Math.min(BASE_D - 1, z + 1);
+    g.box(0, FLOOR_Y + 1, z, 1, Math.min(15, tideTop), zEnd, pal.algaeTideZY, 'stone');
+    g.box(BASE_W - 2, FLOOR_Y + 1, z, BASE_W - 1, Math.min(15, tideTop), zEnd, pal.algaeTideZY, 'stone');
+    if (tideTop > 15) {
+      g.box(5, 16, z, 5, tideTop, zEnd, pal.algaeTideZY, 'stone');
+      g.box(BASE_W - 6, 16, z, BASE_W - 6, tideTop, zEnd, pal.algaeTideZY, 'stone');
+    }
+  }
 
   // 5. Seaward Caisson Sill & Sealed Cofferdam Gate (z = 0..15, closed-shell up to y = 55)
-  // Heavy stepped stone sill below + recessed stone caisson groove + iron-banded timber caisson
   g.box(112, FLOOR_Y + 1, 0, 235, 16, 15, pal.basaltWet, 'stone');
   g.box(112, 17, 0, 118, QUAY_Y, 15, pal.ashlarWall, 'ashlar');
   g.box(229, 17, 0, 235, QUAY_Y, 15, pal.ashlarWall, 'ashlar');
   // Closed-shell timber-and-iron caisson gate sealed in the seaward sill groove
   g.box(119, 17, 4, 228, QUAY_Y - 1, 11, pal.timberDark, 'timber');
-  g.box(119, QUAY_Y, 4, 228, QUAY_Y, 11, pal.ashlarTrim, 'ashlar');
+  g.box(119, QUAY_Y, 4, 228, QUAY_Y, 11, pal.ashlarTrimXZ, 'ashlar');
   for (const ry of [24, 34, 44, 52]) {
     g.box(119, ry, 3, 228, ry + 1, 12, pal.ironDark, 'iron');
   }
   for (let rx = 128; rx <= 220; rx += 18) {
     g.box(rx - 1, 18, 3, rx + 1, QUAY_Y - 1, 12, pal.ironMid, 'iron');
   }
+  // Caisson diagonal oak bracing, twin brass sluice-valve wheels & catwalk stanchions
+  strand(g, [[122, 19, 3], [172, 51, 3]], pal.timberMid, 0, 'timber');
+  strand(g, [[225, 19, 3], [175, 51, 3]], pal.timberMid, 0, 'timber');
+  for (const vx of [152, 196]) {
+    g.box(vx - 1, QUAY_Y + 1, 7, vx + 1, QUAY_Y + 6, 8, pal.ironDark, 'iron');
+    g.box(vx - 3, QUAY_Y + 6, 5, vx + 3, QUAY_Y + 7, 10, pal.brassWarm, 'brass');
+    g.clearBox(vx - 1, QUAY_Y + 6, 6, vx + 1, QUAY_Y + 7, 9);
+  }
 
-  // 6. Stepped Graving Drydock Altar Ledges (inside empty basin x = 112..235, z = 16..171)
+  // 6. Stepped Graving Drydock Altar Ledges (strictly DRY empty basin x = 112..235, z = 16..171)
   // Lower altar (y = 8..19)
-  g.box(112, 8, 16, 123, 19, 171, pal.basaltMid, 'stone');
-  g.box(224, 8, 16, 235, 19, 171, pal.basaltMid, 'stone');
-  g.box(124, 8, 162, 223, 19, 171, pal.basaltMid, 'stone');
+  g.box(112, 8, 16, 123, 18, 171, pal.basaltMidZY, 'stone');
+  g.box(224, 8, 16, 235, 18, 171, pal.basaltMidZY, 'stone');
+  g.box(124, 8, 162, 223, 18, 171, pal.basaltMid, 'stone');
+  g.box(112, 19, 16, 123, 19, 171, pal.ashlarDeckXZ, 'ashlar');
+  g.box(224, 19, 16, 235, 19, 171, pal.ashlarDeckXZ, 'ashlar');
+  g.box(124, 19, 162, 223, 19, 171, pal.ashlarDeckXZ, 'ashlar');
   // Middle altar (y = 20..35)
-  g.box(112, 20, 16, 119, 35, 171, pal.basaltDark, 'stone');
-  g.box(228, 20, 16, 235, 35, 171, pal.basaltDark, 'stone');
-  g.box(120, 20, 166, 227, 35, 171, pal.basaltDark, 'stone');
+  g.box(112, 20, 16, 119, 34, 171, pal.basaltDarkZY, 'stone');
+  g.box(228, 20, 16, 235, 34, 171, pal.basaltDarkZY, 'stone');
+  g.box(120, 20, 166, 227, 34, 171, pal.basaltDark, 'stone');
+  g.box(112, 35, 16, 119, 35, 171, pal.ashlarDeckXZ, 'ashlar');
+  g.box(228, 35, 16, 235, 35, 171, pal.ashlarDeckXZ, 'ashlar');
+  g.box(120, 35, 166, 227, 35, 171, pal.ashlarDeckXZ, 'ashlar');
   // Upper altar (y = 36..49)
-  g.box(112, 36, 16, 115, 49, 171, pal.ashlarWall, 'ashlar');
-  g.box(232, 36, 16, 235, 49, 171, pal.ashlarWall, 'ashlar');
-  g.box(116, 36, 169, 231, 49, 171, pal.ashlarWall, 'ashlar');
+  g.box(112, 36, 16, 115, 48, 171, pal.ashlarWallZY, 'ashlar');
+  g.box(232, 36, 16, 235, 48, 171, pal.ashlarWallZY, 'ashlar');
+  g.box(116, 36, 169, 231, 48, 171, pal.ashlarWall, 'ashlar');
+  g.box(112, 49, 16, 115, 49, 171, pal.ashlarTrimXZ, 'ashlar');
+  g.box(232, 49, 16, 235, 49, 171, pal.ashlarTrimXZ, 'ashlar');
+  g.box(116, 49, 169, 231, 49, 171, pal.ashlarTrimXZ, 'ashlar');
 
-  // Coping stones around the entire drydock rim (y = 54..56)
-  g.box(108, 55, 14, 112, 56, 175, pal.ashlarTrim, 'ashlar');
-  g.box(235, 55, 14, 239, 56, 175, pal.ashlarTrim, 'ashlar');
-  g.box(108, 55, 171, 239, 56, 175, pal.ashlarTrim, 'ashlar');
+  // Subtle pale mineral/salt high-water tide band inside dry basin (y = 41..44, zero static water!)
+  for (let z = 18; z <= 168; z += 2) {
+    const my = 42 + Math.round(Math.sin(z * 0.17) * 1.4);
+    g.box(115, my, z, 115, my + 1, z + 1, pal.mineralSaltZY, 'ashlar');
+    g.box(232, my, z, 232, my + 1, z + 1, pal.mineralSaltZY, 'ashlar');
+  }
+  for (let x = 118; x <= 229; x += 2) {
+    const my = 42 + Math.round(Math.cos(x * 0.17) * 1.4);
+    g.box(x, my, 169, x + 1, my + 1, 169, pal.mineralSalt, 'ashlar');
+  }
+
+  // Stacked spare shipwright bilge-shoring poles resting on east middle altar ledge
+  for (let sy = 0; sy < 2; sy += 1) {
+    g.box(229, 36 + sy * 2, 44, 231, 37 + sy * 2, 112, pal.timberMidZY, 'timber');
+  }
+
+  // Coping stones around the entire drydock rim (y = 55..56)
+  g.box(108, 55, 14, 112, 56, 175, pal.ashlarTrimXZ, 'ashlar');
+  g.box(235, 55, 14, 239, 56, 175, pal.ashlarTrimXZ, 'ashlar');
+  g.box(108, 55, 171, 239, 56, 175, pal.ashlarTrimXZ, 'ashlar');
 
   // Drydock floor drainage channels (recessed 1 voxel into floor, iron grates, zero water)
   for (const dx of [136, 212]) {
@@ -365,76 +640,116 @@ function buildBaseGrid(pal) {
     g.box(118, ly, 157, 122, ly + 1, 158, pal.ironMid, 'iron');
   }
 
-  // 7. ArchitecturalRelief: Stepped Pier Buttresses & Arch Rings on Exterior + Drydock Walls
-  // West exterior quay wall (left face, plane = 4 so outward d <= 4 stays within x >= 0)
-  const westWall = wallFrame(g, 'left', 4);
+  // 7. ArchitecturalRelief: Stepped Pier Buttresses & Arch Rings on ALL 4 Exterior + Drydock Walls
+  // steppedPier(half=3) projects d_max = half + 2 = 5 vox -> plane 5 reaches 0, plane 250 reaches 255, plane 186 reaches 191!
+  const westWall = semanticWallFrame(g, 'left', 5, 'ashlar');
   for (const uz of [20, 68, 116, 168]) {
     steppedPier(westWall, {
       center: uz,
       base: 8,
-      spring: 53,
-      half: 2,
-      stone: pal.basaltMid,
-      trim: pal.ashlarTrim,
+      spring: 52,
+      half: 3,
+      stone: pal.basaltMidZY,
+      trim: pal.ashlarTrimZY,
     });
   }
   // Recessed storage vault arches on West quay wall
   for (const uz of [44, 92, 142]) {
-    g.clearBox(0, 12, uz - 10, 12, 34, uz + 10);
-    // Solid backing wall so quay stays enclosed
-    g.box(13, 12, uz - 12, 16, 38, uz + 12, pal.basaltDark, 'stone');
+    g.clearBox(0, 12, uz - 10, 14, 34, uz + 10);
+    g.box(15, 12, uz - 12, 18, 38, uz + 12, pal.basaltDarkZY, 'stone');
     archRing(westWall, {
       center: uz,
       spring: 30,
       radius: 10,
       thickness: 3,
       depth: 4,
-      stone: pal.ashlarWall,
+      stone: pal.ashlarWallZY,
       joint: pal.ashlarJoint,
-      key: pal.ashlarTrim,
+      key: pal.ashlarTrimZY,
     });
-    // Iron portcullis grille inside storage arch
     for (let gz = uz - 8; gz <= uz + 8; gz += 4) {
-      g.box(8, 12, gz, 8, 36, gz, pal.ironDark, 'iron');
+      g.box(10, 12, gz, 10, 36, gz, pal.ironDark, 'iron');
     }
     for (let gy = 18; gy <= 30; gy += 6) {
-      g.box(8, gy, uz - 9, 8, gy, uz + 9, pal.ironDark, 'iron');
+      g.box(10, gy, uz - 9, 10, gy, uz + 9, pal.ironDark, 'iron');
     }
   }
 
-  // East exterior seawall (right face, plane = 251 so outward d <= 4 stays within x <= 255)
-  const eastWall = wallFrame(g, 'right', 251);
+  // East exterior seawall (right face, plane = 250 -> proud stepped piers + blind relieving arches!)
+  const eastWall = semanticWallFrame(g, 'right', 250, 'ashlar');
   for (const uz of [22, 72, 122, 170]) {
     steppedPier(eastWall, {
       center: uz,
       base: 8,
-      spring: 53,
-      half: 2,
+      spring: 52,
+      half: 3,
+      stone: pal.basaltMidZY,
+      trim: pal.ashlarTrimZY,
+    });
+  }
+  for (const uz of [47, 97, 146]) {
+    g.clearBox(247, 18, uz - 11, 250, 38, uz + 11);
+    archRing(eastWall, {
+      center: uz,
+      spring: 34,
+      radius: 11,
+      thickness: 3,
+      depth: 4,
+      stone: pal.ashlarWallZY,
+      joint: pal.ashlarJoint,
+      key: pal.ashlarTrimZY,
+    });
+    g.box(247, 19, uz - 2, 247, 23, uz + 2, pal.ironDark, 'iron');
+  }
+
+  // North Landward Headwall (front face, plane = 186 — 5 proud piers + 4 blind arches!)
+  const northWall = semanticWallFrame(g, 'front', 186, 'ashlar');
+  for (const ux of [20, 74, 128, 182, 236]) {
+    steppedPier(northWall, {
+      center: ux,
+      base: 8,
+      spring: 52,
+      half: 3,
       stone: pal.basaltMid,
       trim: pal.ashlarTrim,
     });
   }
+  for (const ux of [47, 101, 155, 209]) {
+    g.clearBox(ux - 11, 18, 183, ux + 11, 38, 186);
+    archRing(northWall, {
+      center: ux,
+      spring: 34,
+      radius: 11,
+      thickness: 3,
+      depth: 4,
+      stone: pal.ashlarWall,
+      joint: pal.ashlarJoint,
+      key: pal.ashlarTrim,
+    });
+    g.box(ux - 2, 19, 183, ux + 2, 23, 183, pal.ironDark, 'iron');
+  }
 
-  // Seaward South quay facade (rear face, plane = 4 so outward d <= 4 stays within z >= 0)
-  const southWall = wallFrame(g, 'rear', 4);
+  // Seaward South quay facade (rear face, plane = 5)
+  const southWall = semanticWallFrame(g, 'rear', 5, 'ashlar');
   for (const ux of [18, 56, 98, 244]) {
     steppedPier(southWall, {
       center: ux,
       base: 8,
-      spring: 53,
-      half: 2,
+      spring: 52,
+      half: 3,
       stone: pal.basaltMid,
       trim: pal.ashlarTrim,
     });
   }
   // Seaward timber fender pilings along South quay edge
   for (const fx of [32, 44, 72, 84]) {
-    g.box(fx - 2, 0, 0, fx + 2, QUAY_Y + 2, 3, pal.timberDark, 'timber');
-    g.box(fx - 2, QUAY_Y - 8, 0, fx + 2, QUAY_Y - 7, 3, pal.ironDark, 'iron');
+    g.box(fx - 2, 0, 2, fx + 2, QUAY_Y + 2, 5, pal.timberDark, 'timber');
+    g.box(fx - 2, QUAY_Y - 8, 2, fx + 2, QUAY_Y - 7, 5, pal.ironDark, 'iron');
+    g.box(fx - 2, 24, 2, fx + 2, 25, 5, pal.ironDark, 'iron');
   }
 
   // North Drydock Headwall flood-culvert & pump-drain arches (facing -Z into basin, plane = 171)
-  const headWall = wallFrame(g, 'rear', 171);
+  const headWall = semanticWallFrame(g, 'rear', 171, 'ashlar');
   for (const cx of [146, 202]) {
     // Recess culvert tunnel 6 voxels into headwall (keeping 12-voxel solid back wall -> closedShell!)
     g.clearBox(cx - 8, 20, 166, cx + 8, 36, 178);
@@ -448,15 +763,16 @@ function buildBaseGrid(pal) {
       joint: pal.ashlarJoint,
       key: pal.ashlarTrim,
     });
-    // Iron sluice bars over culvert mouth
     for (let gx = cx - 6; gx <= cx + 6; gx += 3) {
       g.box(gx, 20, 173, gx, 36, 173, pal.ironDark, 'iron');
     }
     g.box(cx - 7, 26, 173, cx + 7, 27, 173, pal.ironMid, 'iron');
+    // Brass sluice valve wheel pedestal on north headwall quay deck directly above each culvert
+    addValvePedestal(g, cx, QUAY_Y + 1, 180, pal);
   }
 
   // West Drydock Inner Wall pump-drain arch (facing +X into basin, plane = 112)
-  const dockWestWall = wallFrame(g, 'right', 112);
+  const dockWestWall = semanticWallFrame(g, 'right', 112, 'ashlar');
   g.clearBox(106, 20, 134, 118, 34, 150);
   archRing(dockWestWall, {
     center: 142,
@@ -464,9 +780,9 @@ function buildBaseGrid(pal) {
     radius: 7,
     thickness: 3,
     depth: 4,
-    stone: pal.ashlarWall,
+    stone: pal.ashlarWallZY,
     joint: pal.ashlarJoint,
-    key: pal.ashlarTrim,
+    key: pal.ashlarTrimZY,
   });
   for (let gz = 137; gz <= 147; gz += 3) {
     g.box(111, 20, gz, 111, 33, gz, pal.ironDark, 'iron');
@@ -483,8 +799,15 @@ function buildBaseGrid(pal) {
   g.clearBox(px + 18, 56, pz + 18, px + 22, 67, pz + 22);
   // Ashlar plinth cap molding
   g.box(px - 20, 68, pz - 20, px + 20, 70, pz + 20, pal.ashlarTrim, 'ashlar');
-  // Main stone pedestal drum (y = 71..91)
+  // Main stone pedestal drum with recessed corner pilasters (y = 71..91)
   g.box(px - 16, 71, pz - 16, px + 16, 91, pz + 16, pal.ashlarWall, 'ashlar');
+  g.box(px - 16, 71, pz - 16, px - 14, 91, pz + 16, pal.ashlarWallZY, 'ashlar');
+  g.box(px + 14, 71, pz - 16, px + 16, 91, pz + 16, pal.ashlarWallZY, 'ashlar');
+  for (const sx of [-16, 14]) {
+    for (const sz of [-16, 14]) {
+      g.box(px + sx, 71, pz + sz, px + sx + 2, 91, pz + sz + 2, pal.ashlarTrim, 'ashlar');
+    }
+  }
   // Timber gantry knee-braces bolting pedestal to quay deck on 4 cardinal faces
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     strand(
@@ -505,9 +828,15 @@ function buildBaseGrid(pal) {
       'iron',
     );
   }
-  // Iron slewing bearing race & brass gear ring at y = 92..95 (crown at 6.0m)
+  // Iron slewing bearing race & toothed brass gear ring at y = 92..95 (crown at 6.0m)
   g.box(px - 18, 92, pz - 18, px + 18, 93, pz + 18, pal.ironDark, 'iron');
   g.box(px - 15, 94, pz - 15, px + 15, 95, pz + 15, pal.brassWarm, 'brass');
+  for (let t = -14; t <= 14; t += 4) {
+    g.box(px + t, 94, pz - 16, px + t + 1, 95, pz - 16, pal.brassWarm, 'brass');
+    g.box(px + t, 94, pz + 16, px + t + 1, 95, pz + 16, pal.brassWarm, 'brass');
+    g.box(px - 16, 94, pz + t, px - 16, 95, pz + t + 1, pal.brassWarm, 'brass');
+    g.box(px + 16, 94, pz + t, px + 16, 95, pz + t + 1, pal.brassWarm, 'brass');
+  }
   g.box(px - 12, 94, pz - 12, px + 12, 95, pz + 12, pal.ironMid, 'iron');
 
   // 9. Stone-and-Timber Crane Winch House on NW Quay Deck (x = 12..94, z = 104..180, y = 56..104)
@@ -516,56 +845,102 @@ function buildBaseGrid(pal) {
   const wz0 = 104;
   const wz1 = 180;
   const wPlate = 104;
-  // Ground-story stone masonry shell (y = 56..74)
+  // Ground-story stone masonry shell (y = 56..74) with proud corner quoins
   g.box(wx0, 56, wz0, wx1, 74, wz1, pal.ashlarWall, 'ashlar');
+  g.box(wx0, 56, wz0, wx0 + 2, 74, wz1, pal.ashlarWallZY, 'ashlar');
+  g.box(wx1 - 2, 56, wz0, wx1, 74, wz1, pal.ashlarWallZY, 'ashlar');
   g.clearBox(wx0 + 5, 57, wz0 + 5, wx1 - 5, 74, wz1 - 5);
-  // Upper timber-framed story with ashlar infill (y = 75..104)
-  g.box(wx0, 75, wz0, wx1, wPlate, wz1, pal.ashlarTrim, 'ashlar');
+  for (let qy = 58; qy <= 70; qy += 6) {
+    g.box(wx0 - 1, qy, wz0 - 1, wx0 + 4, qy + 3, wz0 + 3, pal.ashlarTrim, 'ashlar');
+    g.box(wx1 - 4, qy, wz0 - 1, wx1 + 1, qy + 3, wz0 + 3, pal.ashlarTrim, 'ashlar');
+    g.box(wx0 - 1, qy, wz1 - 3, wx0 + 4, qy + 3, wz1 + 1, pal.ashlarTrim, 'ashlar');
+    g.box(wx1 - 4, qy, wz1 - 3, wx1 + 1, qy + 3, wz1 + 1, pal.ashlarTrim, 'ashlar');
+  }
+  // Upper timber-framed story with warm lime plaster infill (y = 75..104)
+  g.box(wx0, 75, wz0, wx1, wPlate, wz1, pal.plasterWarm, 'plaster');
+  g.box(wx0, 75, wz0, wx0 + 2, wPlate, wz1, pal.plasterWarmZY, 'plaster');
+  g.box(wx1 - 2, 75, wz0, wx1, wPlate, wz1, pal.plasterWarmZY, 'plaster');
   g.clearBox(wx0 + 4, 75, wz0 + 4, wx1 - 4, wPlate, wz1 - 4);
 
-  // Heavy exterior timber framing posts, sills, lintels & diagonal braces
+  // Heavy exterior timber framing posts, sills, lintels & diagonal braces on ALL 4 facades
   for (const tx of [wx0, wx0 + 27, wx0 + 54, wx1 - 2]) {
     g.box(tx, 74, wz0 - 1, tx + 2, wPlate, wz0 + 1, pal.timberDark, 'timber');
     g.box(tx, 74, wz1 - 1, tx + 2, wPlate, wz1 + 1, pal.timberDark, 'timber');
   }
   for (const tz of [wz0, wz0 + 25, wz0 + 50, wz1 - 2]) {
-    g.box(wx0 - 1, 74, tz, wx0 + 1, wPlate, tz + 2, pal.timberDark, 'timber');
-    g.box(wx1 - 1, 74, tz, wx1 + 1, wPlate, tz + 2, pal.timberDark, 'timber');
+    g.box(wx0 - 1, 74, tz, wx0 + 1, wPlate, tz + 2, pal.timberDarkZY, 'timber');
+    g.box(wx1 - 1, 74, tz, wx1 + 1, wPlate, tz + 2, pal.timberDarkZY, 'timber');
   }
   for (const ty of [74, 89, wPlate - 1]) {
     g.box(wx0 - 1, ty, wz0 - 1, wx1 + 1, ty + 1, wz0 + 1, pal.timberMid, 'timber');
     g.box(wx0 - 1, ty, wz1 - 1, wx1 + 1, ty + 1, wz1 + 1, pal.timberMid, 'timber');
-    g.box(wx0 - 1, ty, wz0 - 1, wx0 + 1, ty + 1, wz1 + 1, pal.timberMid, 'timber');
-    g.box(wx1 - 1, ty, wz0 - 1, wx1 + 1, ty + 1, wz1 + 1, pal.timberMid, 'timber');
+    g.box(wx0 - 1, ty, wz0 - 1, wx0 + 1, ty + 1, wz1 + 1, pal.timberMidZY, 'timber');
+    g.box(wx1 - 1, ty, wz0 - 1, wx1 + 1, ty + 1, wz1 + 1, pal.timberMidZY, 'timber');
   }
-  // Timber diagonal X-braces on East facade facing drydock
-  strand(g, [[wx1, 75, wz0 + 2], [wx1, 89, wz0 + 24]], pal.timberDark, 0, 'timber');
-  strand(g, [[wx1, 89, wz0 + 2], [wx1, 75, wz0 + 24]], pal.timberDark, 0, 'timber');
-  strand(g, [[wx1, 75, wz0 + 52], [wx1, 89, wz1 - 2]], pal.timberDark, 0, 'timber');
-  strand(g, [[wx1, 89, wz0 + 52], [wx1, 75, wz1 - 2]], pal.timberDark, 0, 'timber');
+  // Timber diagonal braces on East, West, North & South facades
+  for (const xFace of [wx0, wx1]) {
+    strand(g, [[xFace, 75, wz0 + 2], [xFace, 89, wz0 + 24]], pal.timberDarkZY, 0, 'timber');
+    strand(g, [[xFace, 89, wz0 + 2], [xFace, 75, wz0 + 24]], pal.timberDarkZY, 0, 'timber');
+    strand(g, [[xFace, 75, wz0 + 52], [xFace, 89, wz1 - 2]], pal.timberDarkZY, 0, 'timber');
+    strand(g, [[xFace, 89, wz0 + 52], [xFace, 75, wz1 - 2]], pal.timberDarkZY, 0, 'timber');
+  }
+  for (const zFace of [wz0, wz1]) {
+    strand(g, [[wx0 + 2, 75, zFace], [wx0 + 26, 89, zFace]], pal.timberDark, 0, 'timber');
+    strand(g, [[wx1 - 2, 75, zFace], [wx1 - 26, 89, zFace]], pal.timberDark, 0, 'timber');
+  }
 
-  // Winch house south doorway facing crane pedestal (z = wz0)
+  // Winch house south doorway facing crane pedestal (z = wz0) + projecting rain-hood awning (y = 95 -> 2.44m clear!)
   g.clearBox(44, 57, wz0 - 2, 62, 82, wz0 + 6);
   g.box(42, 56, wz0 - 1, 44, 83, wz0 + 2, pal.timberDark, 'timber');
   g.box(62, 56, wz0 - 1, 64, 83, wz0 + 2, pal.timberDark, 'timber');
   g.box(41, 83, wz0 - 2, 65, 85, wz0 + 2, pal.timberMid, 'timber');
-  // Recessed interior wooden winch drum visible inside doorway
+  // Timber-and-slate rain hood above winch door at y = 95..98 (clears 2.4375m above quay deck)
+  g.box(40, 95, wz0 - 6, 66, 96, wz0, pal.timberDark, 'timber');
+  g.box(39, 97, wz0 - 6, 67, 98, wz0 - 1, pal.roofSlate, 'tile');
+  g.box(42, 91, wz0 - 4, 43, 95, wz0 - 1, pal.timberDark, 'timber');
+  g.box(63, 91, wz0 - 4, 64, 95, wz0 - 1, pal.timberDark, 'timber');
+  // Recessed interior wooden winch drum & brass drive gear visible inside doorway
   g.box(38, 62, wz0 + 22, 68, 72, wz0 + 32, pal.timberLight, 'timber');
+  g.box(46, 63, wz0 + 21, 60, 71, wz0 + 33, pal.ropeHemp, 'timber');
   g.box(36, 66, wz0 + 26, 70, 68, wz0 + 28, pal.ironDark, 'iron');
+  g.box(67, 61, wz0 + 23, 69, 73, wz0 + 31, pal.brassWarm, 'brass');
 
-  // Recessed warm lantern window on East facade facing the drydock
+  // Recessed warm lantern windows on East (+X), West (-X) & North (+Z) facades
+  // East window facing drydock
   g.clearBox(wx1 - 5, 80, wz0 + 29, wx1 + 2, 95, wz0 + 47);
-  g.box(wx1 - 3, 81, wz0 + 30, wx1 - 3, 94, wz0 + 46, pal.lanternGlow, 'emissive_rune');
-  g.box(wx1 - 1, 80, wz0 + 29, wx1 + 1, 95, wz0 + 30, pal.timberDark, 'timber');
-  g.box(wx1 - 1, 80, wz0 + 46, wx1 + 1, 95, wz0 + 47, pal.timberDark, 'timber');
-  g.box(wx1 - 1, 87, wz0 + 30, wx1 + 1, 88, wz0 + 46, pal.timberDark, 'timber');
-  g.box(wx1 - 1, 81, wz0 + 38, wx1 + 1, 94, wz0 + 39, pal.timberDark, 'timber');
-  g.box(wx1 - 1, 79, wz0 + 28, wx1 + 2, 80, wz0 + 48, pal.ashlarTrim, 'ashlar');
+  g.box(wx1 - 3, 81, wz0 + 30, wx1 - 2, 94, wz0 + 46, pal.lanternGlow, 'emissive_rune');
+  g.box(wx1 - 1, 80, wz0 + 29, wx1 + 1, 95, wz0 + 30, pal.timberDarkZY, 'timber');
+  g.box(wx1 - 1, 80, wz0 + 46, wx1 + 1, 95, wz0 + 47, pal.timberDarkZY, 'timber');
+  g.box(wx1 - 1, 87, wz0 + 30, wx1 + 1, 88, wz0 + 46, pal.timberDarkZY, 'timber');
+  g.box(wx1 - 1, 81, wz0 + 38, wx1 + 1, 94, wz0 + 39, pal.timberDarkZY, 'timber');
+  g.box(wx1 - 1, 79, wz0 + 28, wx1 + 2, 80, wz0 + 48, pal.ashlarTrimZY, 'ashlar');
+  // West window facing harbor wharf
+  g.clearBox(wx0 - 2, 80, wz0 + 29, wx0 + 5, 95, wz0 + 47);
+  g.box(wx0 + 2, 81, wz0 + 30, wx0 + 3, 94, wz0 + 46, pal.lanternGlow, 'emissive_rune');
+  g.box(wx0 - 1, 80, wz0 + 29, wx0 + 1, 95, wz0 + 30, pal.timberDarkZY, 'timber');
+  g.box(wx0 - 1, 80, wz0 + 46, wx0 + 1, 95, wz0 + 47, pal.timberDarkZY, 'timber');
+  g.box(wx0 - 1, 87, wz0 + 30, wx0 + 1, 88, wz0 + 46, pal.timberDarkZY, 'timber');
+  g.box(wx0 - 1, 81, wz0 + 38, wx0 + 1, 94, wz0 + 39, pal.timberDarkZY, 'timber');
+  g.box(wx0 - 2, 79, wz0 + 28, wx0 + 1, 80, wz0 + 48, pal.ashlarTrimZY, 'ashlar');
+  // North window facing landward street (+Z)
+  g.clearBox(42, 80, wz1 - 5, 64, 95, wz1 + 2);
+  g.box(43, 81, wz1 - 3, 63, 94, wz1 - 2, pal.lanternGlow, 'emissive_rune');
+  g.box(42, 80, wz1 - 1, 43, 95, wz1 + 1, pal.timberDark, 'timber');
+  g.box(63, 80, wz1 - 1, 64, 95, wz1 + 1, pal.timberDark, 'timber');
+  g.box(43, 87, wz1 - 1, 63, 88, wz1 + 1, pal.timberDark, 'timber');
+  g.box(52, 81, wz1 - 1, 54, 94, wz1 + 1, pal.timberDark, 'timber');
+  g.box(41, 79, wz1 - 1, 65, 80, wz1 + 2, pal.ashlarTrim, 'ashlar');
+
+  // Exposed timber rafter tails under overhanging slate eaves
+  for (let rx = wx0 + 2; rx <= wx1 - 2; rx += 10) {
+    g.box(rx, wPlate - 2, wz0 - 5, rx + 1, wPlate, wz0 - 1, pal.timberDark, 'timber');
+    g.box(rx, wPlate - 2, wz1 + 1, rx + 1, wPlate, wz1 + 5, pal.timberDark, 'timber');
+  }
 
   // 32-degree Pitched Tile Roof using lockRoof (half-span Z = 38, tan(32 deg) * 38 = 24)
   const roofProxy = {
     box(x0, y0, z0, x1, y1, z1, color) {
-      g.box(x0, y0, z0, x1, y1, z1, color, color === pal.roofSlate ? 'tile' : 'ashlar');
+      g.box(x0, y0, z0, x1, y1, z1, color, color === pal.roofSlate ? 'tile' : 'plaster');
     },
     get roofSeams() {
       return g.roofSeams;
@@ -585,12 +960,22 @@ function buildBaseGrid(pal) {
     kick: 2,
     sag: 0,
     cover: pal.roofSlate,
-    wall: pal.ashlarWall,
+    wall: pal.plasterWarmZY,
     over: 6,
   });
-  // Timber ridge beam and iron ridge finials
+  // Gable timber king-posts & bargeboards on west/east winch-house gables
   const ridgeZ = Math.round((wz0 + wz1) * 0.5);
   const ridgeY = wPlate + 2 + 24 + 2;
+  for (const xG of [wx0, wx1]) {
+    g.box(xG - 1, wPlate, ridgeZ - 1, xG + 1, wPlate + 24, ridgeZ + 1, pal.timberDarkZY, 'timber');
+  }
+  // Stone hearth chimney rising cleanly through the NW roof slope
+  g.box(22, wPlate + 4, 154, 32, ridgeY + 6, 164, pal.ashlarWall, 'ashlar');
+  g.box(21, ridgeY + 5, 153, 33, ridgeY + 7, 165, pal.ashlarTrim, 'ashlar');
+  g.clearBox(25, ridgeY + 2, 157, 29, ridgeY + 7, 161);
+  g.box(23, ridgeY + 8, 155, 31, ridgeY + 8, 163, pal.ironDark, 'iron');
+
+  // Timber ridge beam and iron-and-brass ridge finials
   g.box(wx0 - 6, ridgeY, ridgeZ - 1, wx1 + 6, ridgeY + 2, ridgeZ + 1, pal.timberDark, 'timber');
   for (const fx of [wx0 - 4, wx1 + 4]) {
     g.box(fx, ridgeY + 3, ridgeZ, fx, ridgeY + 8, ridgeZ, pal.ironDark, 'iron');
@@ -662,12 +1047,16 @@ function buildCraneJibGrid(pal) {
         }
       }
     }
-    // Iron rim bands + 4 radial timber spokes
+    // Iron rim bands + 4 radial timber spokes + outer ratchet pawl teeth
     const zMid = Math.round((z0 + z1) * 0.5);
     jg.box(kpX - drumR, drumY - 1, zMid - 1, kpX + drumR, drumY + 1, zMid + 1, pal.timberDark, 'timber');
     jg.box(kpX - 1, drumY - drumR, zMid - 1, kpX + 1, drumY + drumR, zMid + 1, pal.timberDark, 'timber');
     jg.box(kpX - 3, drumY - 3, z0 - 1, kpX + 3, drumY + 3, z1 + 1, pal.brassWarm, 'brass');
   }
+  // Central hemp-wound hoist barrel between twin treadwheels
+  jg.box(kpX - 5, drumY - 5, 25, kpX + 5, drumY + 5, 39, pal.ropeHemp, 'timber');
+  jg.box(kpX - 6, drumY - 6, 24, kpX + 6, drumY + 6, 24, pal.ironDark, 'iron');
+  jg.box(kpX - 6, drumY - 6, 40, kpX + 6, drumY + 6, 40, pal.ironDark, 'iron');
 
   // 4. Counterweight Cantilever Tail & Stone-Ballast Box (x = 6..48, y = 12..36)
   for (const sz of [-6, 6]) {
@@ -703,7 +1092,14 @@ function buildCraneJibGrid(pal) {
     jg.box(tx - 1, ty - 1, boomZ[0] - 1, tx + 1, ty + 1, boomZ[1] + 1, pal.timberLight, 'timber');
     jg.box(tx - 1, ty - 2, boomZ[0] - 2, tx + 1, ty + 2, boomZ[0] - 2, pal.ironDark, 'iron');
     jg.box(tx - 1, ty - 2, boomZ[1] + 2, tx + 1, ty + 2, boomZ[1] + 2, pal.ironDark, 'iron');
+    // Brass bolt heads on outer iron gussets
+    jg.box(tx, ty, boomZ[0] - 2, tx, ty, boomZ[0] - 2, pal.brassWarm, 'brass');
+    jg.box(tx, ty, boomZ[1] + 2, tx, ty, boomZ[1] + 2, pal.brassWarm, 'brass');
   }
+  // Hanging brass shipwright work-lantern suspended beneath mid-boom crossbeam
+  jg.box(104, 65, kpZ, 104, 69, kpZ, pal.ironDark, 'iron');
+  jg.box(102, 58, kpZ - 2, 106, 65, kpZ + 2, pal.brassWarm, 'brass');
+  jg.box(103, 59, kpZ - 1, 105, 64, kpZ + 1, pal.lanternGlow, 'emissive_rune');
 
   // 6. Jib Head Cap, Iron Pulley Sheaves & Hanging Chain Hook (peaking at y = 127)
   jg.box(158, 118, kpZ - 8, 168, 127, kpZ + 8, pal.ironDark, 'iron');
@@ -856,6 +1252,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     moduleMeta,
     metadata: moduleMeta,
     spec,
@@ -866,8 +1263,12 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
   handle.interactionSockets = interactionSockets;
   handle.megacitySpec = megacitySpec;
   handle.atomicSpec = atomicSpec;
+  handle.frontageSpec = frontageSpec;
   handle.metadata = moduleMeta;
   handle.moduleMeta = moduleMeta;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.frontageSpec = frontageSpec;
+  }
 
   const baseBounds = handle.bounds;
   const baseStats = handle.stats;

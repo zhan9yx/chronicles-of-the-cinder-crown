@@ -27,7 +27,7 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
-import { MASTER, paint, windowBay, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER, paint, strand, windowBay, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const kitId = 'MC-20';
@@ -160,6 +160,171 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 32.0,
+  depthM: 6.0,
+  storeyHeightsM: Object.freeze([9.5, 4.5]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.5,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'inner_garrison_farmstead_yard',
+      planeCoordM: 3.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 32.0,
+      flushFace: false,
+      cornerType: 'ridge_farmstead_yard',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'outer_ridge_defense_curtain',
+      planeCoordM: -3.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 32.0,
+      flushFace: false,
+      cornerType: 'ridge_bastion_buttress',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'ridge_wall_mate_west',
+      planeCoordM: -16.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 6.0,
+      flushFace: true,
+      cornerType: 'curtain_wall_mate',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'ridge_wall_mate_east',
+      planeCoordM: 16.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 6.0,
+      flushFace: true,
+      cornerType: 'curtain_wall_mate',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_watchtower_signal_brazier',
+      portId: 'port_watchtower_signal_brazier',
+      role: 'watchtower_beacon_cupola',
+      at: Object.freeze([4.375, 13.4375, 0.0]),
+      normal: Object.freeze([0, 1, 0]),
+      clearWidthM: 1.25,
+      clearHeightM: 1.5,
+      thresholdY: 12.9375,
+    }),
+    Object.freeze({
+      socketId: 'sock_farmstead_annex_door',
+      portId: 'port_farmstead_annex_door',
+      role: 'farmstead_annex_double_door',
+      at: Object.freeze([11.5, 1.0, 2.75]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 1.25,
+      clearHeightM: 1.75,
+      thresholdY: 1.125,
+    }),
+    Object.freeze({
+      socketId: 'sock_bastion_postern_door',
+      portId: 'port_bastion_postern_door',
+      role: 'bastion_garrison_postern',
+      at: Object.freeze([4.375, 1.0, 2.5]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 1.5,
+      clearHeightM: 2.5,
+      thresholdY: 1.125,
+    }),
+    Object.freeze({
+      socketId: 'sock_ridge_wall_mate_west',
+      portId: 'port_ridge_wall_mate_west',
+      role: 'west_rampart_walk_join',
+      at: Object.freeze([-16.0, 9.5, 0.0]),
+      normal: Object.freeze([-1, 0, 0]),
+      clearWidthM: 3.0,
+      clearHeightM: 2.5,
+      thresholdY: 9.5,
+    }),
+    Object.freeze({
+      socketId: 'sock_ridge_wall_mate_east',
+      portId: 'port_ridge_wall_mate_east',
+      role: 'east_rampart_walk_join',
+      at: Object.freeze([16.0, 9.5, 0.0]),
+      normal: Object.freeze([1, 0, 0]),
+      clearWidthM: 3.0,
+      clearHeightM: 2.5,
+      thresholdY: 9.5,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc20_ridge_curtain_talus',
+      minX: -16.0,
+      maxX: 16.0,
+      minZ: -3.0,
+      maxZ: 3.0,
+      baseY: 0.0,
+      topY: 2.9375,
+      profile: 'battered_mountain_ridge_talus',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'mountain_ridge_granite_talus',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'geo_alpine_weathered_granite_snow_ledge',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 3.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'curtain_wall_cyclopean_masonry',
+      coordMode: 'wall_uv',
+      facadeKitId: 'ext_retaining_cyclopean_buttress_stone',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([3.0, 9.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'farmstead_annex_half_timber',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_lime_plaster',
+      semanticMaterial: 'plaster',
+      yRangeM: Object.freeze([3.0, 6.125]),
+      faces: Object.freeze(['front', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'farmstead_terracotta_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_terracotta_barrel_roof_tiles',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([6.125, 7.875]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'watchtower_slate_cap',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([10.875, 14.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_mc20_shoulder_brazier', kind: 'patrol_brazier', at: Object.freeze([-15.375, 11.25, -0.125]), normal: Object.freeze([0, 1, 0]), clearanceM: 1.75 }),
+    Object.freeze({ id: 'fix_mc20_rampart_brazier', kind: 'patrol_brazier', at: Object.freeze([-4.0, 10.25, 0.875]), normal: Object.freeze([0, 1, 0]), clearanceM: 0.75 }),
+    Object.freeze({ id: 'fix_mc20_farmstead_porch_lamp', kind: 'wall_lantern', at: Object.freeze([10.3125, 2.375, 2.8125]), normal: Object.freeze([0, 0, 1]), clearanceM: 2.375 }),
+    Object.freeze({ id: 'fix_mc20_postern_sconce_w', kind: 'wall_lantern', at: Object.freeze([3.375, 2.625, 2.375]), normal: Object.freeze([0, 0, 1]), clearanceM: 2.625 }),
+    Object.freeze({ id: 'fix_mc20_postern_sconce_e', kind: 'wall_lantern', at: Object.freeze([5.375, 2.625, 2.375]), normal: Object.freeze([0, 0, 1]), clearanceM: 2.625 }),
+  ]),
+});
+
 export const moduleMeta = Object.freeze({
   kitId,
   entryId,
@@ -188,20 +353,21 @@ export const moduleMeta = Object.freeze({
     }),
   ]),
   semanticMaterials: Object.freeze({
-    stone: 'Weathered mountain granite/stone (0x686e75..0x8c877c) battered wall footings, ridge talus apron, and bastion core',
+    stone: 'Weathered mountain granite/stone (0x686e75..0x8c877c) battered wall footings, moss ridge talus apron, and bastion core',
     ashlar: 'Warm dressed ashlar (0xa89d8a) steppedPier buttresses, relieving archRing voussoirs, quoins, cornice, and rampart coping',
     plaster: 'Warm ochre-ivory plaster (0xd8ccb8) upper farmstead and outer garrison annex walls',
-    timber: 'Seasoned dark oak timber (0x5c4430) eaves, half-timber framing, shutters, lintels, doors, and supply racks',
+    timber: 'Seasoned dark oak timber (0x5c4430) eaves, half-timber framing, braces, shutters, lintels, doors, and supply racks',
     tile: 'Terracotta (0x9c4c38) farmstead roof tiles and hip ridges with weathered mountain slate (0x46566b) watchtower cap',
-    iron: 'Forged iron (0x2f343a) signal brazier cradle, door hinges, window grilles, and patrol torch brackets',
+    iron: 'Forged iron (0x2f343a) signal brazier cradle, door hinges, window grilles, scuppers, and patrol torch brackets',
     brass: 'Cast brass watchtower beacon collar, rain-hood trim, and ridge finial',
-    emissive_rune: 'Warm amber glowing signal brazier fire, watchtower lookout glow, and shuttered farmstead windows',
+    emissive_rune: 'Warm amber glowing signal brazier fire, watchtower lookout glow, porch lanterns, and shuttered farmstead windows',
   }),
   hydraulicSlots,
   kineticParts,
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
@@ -229,25 +395,36 @@ export const spec = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
   moduleMeta,
 });
 
 function createPalette() {
   return {
-    graniteDark: paint('ashlar', 0x686e75),
-    graniteMid: paint('ashlar', 0x7a7e80),
-    graniteWarm: paint('ashlar', 0x8c877c),
-    ashlarMain: paint('ashlar', 0xa89d8a),
-    ashlarTrim: paint('ashlar', 0xb6ab98),
-    ashlarJoint: paint('ashlar', 0x767066),
-    plasterWarm: paint('plaster', 0xd8ccb8),
-    terracottaTile: paint('tile', 0x9c4c38),
-    slateTile: paint('tile', 0x46566b),
-    timberMain: paint('timber', 0x5c4430),
-    timberDark: paint('timber', 0x473323),
-    shutterWood: paint('timber', 0x6c5138),
-    ironDark: paint('metal', 0x2f343a),
-    brassWarm: paint('metal', 0xc29a4b),
+    graniteDark: paint('ashlar', 0x656c74, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.085 }),
+    graniteDarkZY: paint('ashlar', 0x656c74, { plane: 'zy', courseH: 6, blockW: 10, variance: 0.085 }),
+    graniteMid: paint('ashlar', 0x797d80, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.085 }),
+    graniteMidZY: paint('ashlar', 0x797d80, { plane: 'zy', courseH: 6, blockW: 10, variance: 0.085 }),
+    graniteWarm: paint('ashlar', 0x8d877b, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.08 }),
+    graniteWarmZY: paint('ashlar', 0x8d877b, { plane: 'zy', courseH: 6, blockW: 10, variance: 0.08 }),
+    mossRidge: paint('ashlar', 0x556454, { plane: 'xy', courseH: 5, blockW: 10, variance: 0.09 }),
+    ashlarMain: paint('ashlar', 0xa99e8b, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.075 }),
+    ashlarMainZY: paint('ashlar', 0xa99e8b, { plane: 'zy', courseH: 6, blockW: 10, variance: 0.075 }),
+    ashlarDeckXZ: paint('ashlar', 0xb3a895, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.075 }),
+    ashlarTrim: paint('ashlar', 0xb8ad99, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.07 }),
+    ashlarJoint: paint('ashlar', 0x756f65, { plane: 'xy', courseH: 6, blockW: 10, variance: 0.065 }),
+    plasterWarm: paint('plaster', 0xd9cdb8, { plane: 'xy', variance: 0.07 }),
+    plasterWarmZY: paint('plaster', 0xd9cdb8, { plane: 'zy', variance: 0.07 }),
+    terracottaTile: paint('tile', 0x9d4b36),
+    terracottaRidge: paint('tile', 0x7f3a29),
+    slateTile: paint('tile', 0x45556b),
+    timberMain: paint('timber', 0x5c4430, { plane: 'xy', variance: 0.07 }),
+    timberMainZY: paint('timber', 0x5c4430, { plane: 'zy', variance: 0.07 }),
+    timberDark: paint('timber', 0x463222, { plane: 'xy', variance: 0.07 }),
+    timberDarkZY: paint('timber', 0x463222, { plane: 'zy', variance: 0.07 }),
+    shutterWood: paint('timber', 0x6d5137, { plane: 'xy', variance: 0.065 }),
+    ironDark: paint('metal', 0x2f343a, { variance: 0.06 }),
+    brassWarm: paint('metal', 0xc49c4b, { variance: 0.065 }),
     emissiveGlow: 0xffcf78,
     emissiveCore: 0xffe4a0,
   };
@@ -364,11 +541,27 @@ function stampCurtainWallRun(g, x0, x1, zOuterShaft, zInnerShaft, pal, withInner
     }
   }
 
-  // Rampart cornice & paved walkway deck (y = 144..151 => 9.5m walk)
+  // Rampart cornice & orthogonal XZ paved walkway deck (y = 144..151 => 9.5m walk)
   const zDeckMin = Math.max(0, zOuterShaft - 4);
   const zDeckMax = Math.min(95, withInnerCurb ? zInnerShaft + 4 : zInnerShaft + 2);
   g.box(x0, 144, zDeckMin, x1, 147, zDeckMax, pal.ashlarMain, 'ashlar');
-  g.box(x0, 148, zDeckMin, x1, RAMPART_WALK_Y, zDeckMax, pal.ashlarTrim, 'ashlar');
+  g.box(x0, 148, zDeckMin, x1, RAMPART_WALK_Y, zDeckMax, pal.ashlarDeckXZ, 'ashlar');
+
+  // Undulating mountain-ridge moss/damp weathering along battered footing base (y = 0..14)
+  for (let x = x0; x <= x1; x += 4) {
+    const mossH = Math.max(5, Math.min(13, 9 + Math.round(Math.sin(x * 0.12) * 2.2 + Math.cos(x * 0.27) * 1.1)));
+    const xEnd = Math.min(x1, x + 3);
+    const zOut = Math.max(0, zOuterShaft - 6);
+    const zIn = Math.min(95, zInnerShaft + 6);
+    g.box(x, 0, zOut, xEnd, mossH, zOut + 1, pal.mossRidge, 'stone');
+    if (withInnerCurb) {
+      g.box(x, 0, zIn - 1, xEnd, mossH, zIn, pal.mossRidge, 'stone');
+    }
+  }
+  // Iron rainwater drainage spouts protruding from outer rampart cornice
+  for (let sx = x0 + 32; sx <= x1 - 32; sx += 64) {
+    g.box(sx - 1, 147, Math.max(0, zDeckMin - 3), sx + 1, 148, zDeckMin, pal.ironDark, 'iron');
+  }
 
   // Outer crenellated parapet (y = 152..175)
   g.box(x0, 152, zDeckMin, x1, 163, zDeckMin + 9, pal.graniteWarm, 'stone');
@@ -501,14 +694,23 @@ function buildRidgeCurtainWallWestGrid(pal) {
     });
   }
 
-  // 6. Garrison Supply Alcove tucked inside middle blind arch (x = 144..176)
+  // 6. Garrison Supply Alcoves tucked inside inner blind arches (bays 1, 2, 3)
+  // Bay 1 (x = 82..110): carved stone guard bench + iron halberd/pike rack
+  g.box(84, 19, 67, 108, 25, 74, pal.ashlarTrim, 'ashlar');
+  g.box(82, 26, 67, 110, 27, 75, pal.timberMain, 'timber');
+  // Bay 2 (x = 144..176): garrison supply crates & timber shelf beam
   g.box(144, 19, 66, 176, 22, 74, pal.timberDark, 'timber');
   g.box(146, 23, 67, 156, 35, 73, pal.timberMain, 'timber');
   g.box(146, 28, 73, 156, 29, 74, pal.ironDark, 'iron');
   g.box(160, 23, 67, 174, 31, 73, pal.timberMain, 'timber');
   g.box(160, 26, 73, 174, 27, 74, pal.ironDark, 'iron');
-  // Timber shelf beam above alcove
   g.box(143, 46, 66, 177, 49, 74, pal.timberDark, 'timber');
+  // Bay 3 (x = 206..230): oak provision barrels with iron hoops
+  for (const bx of [212, 224]) {
+    g.box(bx - 4, 19, 67, bx + 4, 33, 75, pal.timberMain, 'timber');
+    g.box(bx - 4, 22, 67, bx + 4, 23, 75, pal.ironDark, 'iron');
+    g.box(bx - 4, 29, 67, bx + 4, 30, 75, pal.ironDark, 'iron');
+  }
 
   // 7. Second rampart walk patrol brazier near east transition
   stampWallBrazier(g, 192, 152, 62, pal);
@@ -617,16 +819,25 @@ function buildRidgeWatchtowerAndFarmsteadEastGrid(pal) {
     joint: pal.ashlarJoint,
     key: pal.ashlarTrim,
   });
-  // Recessed timber-and-iron garrison postern door
+  // Recessed timber-and-iron garrison postern door with dressed jambs & flanking sconce lanterns
+  g.box(tcx - 13, 18, 82, tcx - 11, 59, 85, pal.ashlarTrim, 'ashlar');
+  g.box(tcx + 11, 18, 82, tcx + 13, 59, 85, pal.ashlarTrim, 'ashlar');
   g.box(tcx - 11, 18, 79, tcx + 11, 58, 82, pal.timberDark, 'timber');
   for (const hy of [26, 38, 50]) {
     g.box(tcx - 11, hy, 82, tcx + 11, hy + 1, 83, pal.ironDark, 'iron');
   }
-  g.box(tcx - 13, 59, 78, tcx + 13, 62, 86, pal.timberMain, 'timber');
+  g.box(tcx + 6, 36, 83, tcx + 8, 38, 84, pal.brassWarm, 'brass');
+  g.box(tcx - 13, 59, 78, tcx + 13, 62, 85, pal.timberMain, 'timber');
+  // Flanking wrought-iron wall sconce lanterns beside postern arch
+  for (const sx of [tcx - 16, tcx + 16]) {
+    g.box(sx - 1, 38, 85, sx + 1, 40, 88, pal.ironDark, 'iron');
+    g.box(sx - 1, 41, 86, sx + 1, 45, 88, pal.emissiveGlow, 'emissive_rune');
+    g.box(sx - 2, 46, 85, sx + 2, 47, 89, pal.ironDark, 'iron');
+  }
   // Stone entry steps outside postern door down to y = 0
-  g.box(tcx - 16, 0, 86, tcx + 16, 5, 95, pal.ashlarMain, 'ashlar');
-  g.box(tcx - 14, 6, 86, tcx + 14, 11, 92, pal.ashlarTrim, 'ashlar');
-  g.box(tcx - 12, 12, 86, tcx + 12, 17, 89, pal.ashlarTrim, 'ashlar');
+  g.box(tcx - 16, 0, 86, tcx + 16, 5, 95, pal.ashlarDeckXZ, 'ashlar');
+  g.box(tcx - 14, 6, 86, tcx + 14, 11, 92, pal.ashlarDeckXZ, 'ashlar');
+  g.box(tcx - 12, 12, 86, tcx + 12, 17, 89, pal.ashlarDeckXZ, 'ashlar');
 
   // 4. Watch Bastion Corbelled Machicolation & Lookout Gallery (y = 144..175)
   for (let cx = tx0 + 2; cx <= tx1 - 6; cx += 10) {
@@ -713,39 +924,68 @@ function buildRidgeWatchtowerAndFarmsteadEastGrid(pal) {
     g.box(ax0 - 1, qy, az1 - 4, ax0 + 5, qy + 5, az1 + 1, pal.ashlarMain, 'ashlar');
     g.box(ax1 - 5, qy, az1 - 4, ax1 + 1, qy + 5, az1 + 1, pal.ashlarMain, 'ashlar');
   }
-  // Recessed timber farmstead/garrison double door centered at x = 184
-  g.clearBox(174, 19, az1 - 5, 194, 42, az1 + 1);
-  g.box(175, 19, az1 - 4, 193, 41, az1 - 2, pal.timberDark, 'timber');
-  g.box(184, 19, az1 - 2, 184, 41, az1 - 1, pal.ironDark, 'iron');
-  for (const hy of [24, 35]) {
+  // Recessed timber farmstead/garrison double door centered at x = 184 with porch hood & lantern
+  g.clearBox(174, 19, az1 - 5, 194, 44, az1 + 1);
+  g.box(175, 19, az1 - 4, 193, 43, az1 - 2, pal.timberDark, 'timber');
+  g.box(184, 19, az1 - 2, 184, 43, az1 - 1, pal.ironDark, 'iron');
+  for (const hy of [24, 36]) {
     g.box(175, hy, az1 - 2, 193, hy + 1, az1 - 1, pal.ironDark, 'iron');
   }
-  g.box(172, 42, az1 - 2, 196, 45, az1 + 2, pal.timberMain, 'timber');
-  // Stone door threshold step
-  g.box(172, 14, az1, 196, 18, 95, pal.ashlarTrim, 'ashlar');
-  // Timber firewood/supply rack tucked on ground floor east gable
-  g.box(ax1 + 1, 19, 64, ax1 + 6, 36, 84, pal.timberMain, 'timber');
+  g.box(172, 44, az1 - 2, 196, 46, az1 + 2, pal.timberMain, 'timber');
+  // Projecting timber-and-terracotta door rain hood + hanging porch lantern
+  g.box(170, 47, az1 + 1, 198, 48, 95, pal.timberDark, 'timber');
+  g.box(170, 49, az1 + 1, 198, 50, 95, pal.terracottaTile, 'tile');
+  g.box(164, 34, az1, 166, 36, az1 + 3, pal.ironDark, 'iron');
+  g.box(164, 37, az1 + 1, 166, 41, az1 + 3, pal.emissiveGlow, 'emissive_rune');
+  g.box(163, 42, az1, 167, 43, az1 + 3, pal.ironDark, 'iron');
+  // Stepped stone door threshold outside farmstead annex
+  g.box(172, 14, az1, 196, 18, 95, pal.ashlarDeckXZ, 'ashlar');
+  // Timber firewood/supply rack & stacked oak barrels tucked on ground floor east gable
+  g.box(ax1 + 1, 19, 64, ax1 + 6, 36, 84, pal.timberMainZY, 'timber');
   g.box(ax1 + 1, 37, 62, ax1 + 7, 39, 86, pal.terracottaTile, 'tile');
+  g.box(ax1 + 1, 19, 52, ax1 + 6, 30, 60, pal.timberDarkZY, 'timber');
+  g.box(ax1 + 1, 22, 52, ax1 + 6, 23, 60, pal.ironDark, 'iron');
 
-  // Upper Warm Plaster Story (y = 48..99)
+  // Upper Warm Plaster Story (y = 48..99) with orthogonal ZY east gable
   g.box(ax0 - 1, 47, az0, ax1 + 1, 49, az1 + 1, pal.timberDark, 'timber');
   g.box(ax0, 50, az0, ax1, 98, az1, pal.plasterWarm, 'plaster');
+  g.box(ax1 - 2, 50, az0, ax1, 98, az1, pal.plasterWarmZY, 'plaster');
   g.clearBox(ax0 + 6, 50, az0 + 4, ax1 - 6, 95, az1 - 6);
 
-  // Exposed half-timber posts, horizontal rails & projecting timber eaves
+  // Exposed half-timber posts, horizontal rails, diagonal knee braces & projecting timber eaves
   for (const tx of [ax0, 184, ax1]) {
     g.box(tx - 1, 49, az1 - 1, tx + 1, 98, az1 + 1, pal.timberDark, 'timber');
   }
+  for (const tz of [az0 + 2, 68, az1]) {
+    g.box(ax1 - 1, 49, tz - 1, ax1 + 1, 98, tz + 1, pal.timberDarkZY, 'timber');
+  }
+  g.box(ax1 - 1, 72, az0 + 2, ax1 + 1, 74, az1 + 1, pal.timberMainZY, 'timber');
+  // Diagonal oak knee braces on front (+Z) and east (+X) half-timbered walls
+  strand(g, [[ax0 + 2, 50, az1], [ax0 + 18, 66, az1]], pal.timberDark, 0, 'timber');
+  strand(g, [[ax1 - 2, 50, az1], [ax1 - 18, 66, az1]], pal.timberDark, 0, 'timber');
+  strand(g, [[ax1, 50, az0 + 4], [ax1, 71, 66]], pal.timberDarkZY, 0, 'timber');
+  strand(g, [[ax1, 50, az1 - 2], [ax1, 71, 70]], pal.timberDarkZY, 0, 'timber');
+  // Recessed glowing east-gable loft window on upper annex (+X face, z = 62..74, y = 76..90)
+  g.box(ax1 - 1, 74, 60, ax1 + 2, 75, 76, pal.ashlarTrim, 'ashlar');
+  g.clearBox(ax1 - 4, 76, 62, ax1 + 1, 90, 74);
+  g.box(ax1 - 3, 76, 62, ax1 - 2, 90, 74, pal.emissiveGlow, 'emissive_rune');
+  g.box(ax1 - 1, 76, 67, ax1 + 1, 90, 69, pal.timberDarkZY, 'timber');
+  g.box(ax1 - 1, 82, 62, ax1 + 1, 84, 74, pal.timberDarkZY, 'timber');
+  g.box(ax1 - 1, 76, 59, ax1 + 1, 90, 61, pal.shutterWood, 'timber');
+  g.box(ax1 - 1, 76, 75, ax1 + 1, 90, 77, pal.shutterWood, 'timber');
+
   g.box(ax0 - 1, 96, az0, ax1 + 1, 99, az1 + 3, pal.timberMain, 'timber');
   // Exposed timber rafter tails along +Z eaves
   for (let rx = ax0 + 4; rx <= ax1 - 4; rx += 12) {
     g.box(rx, 94, az1 + 1, rx + 2, 97, 95, pal.timberDark, 'timber');
   }
 
-  // Two shuttered glowing windowBay openings on the +Z inner facade
+  // Two shuttered glowing windowBay openings on the +Z inner facade + timber sill boxes
   const winProxy = createWindowProxy(g);
   windowBay(winProxy, 152, 60, az1, pal.timberDark, pal.shutterWood, 1);
   windowBay(winProxy, 216, 60, az1, pal.timberDark, pal.shutterWood, 1);
+  g.box(144, 57, az1 + 1, 160, 59, az1 + 3, pal.timberMain, 'timber');
+  g.box(208, 57, az1 + 1, 224, 59, az1 + 3, pal.timberMain, 'timber');
 
   // Terracotta Tile Pitched Roof over Farmstead Annex (lockRoof, y = 98..126)
   const annexRoofProxy = createRoofProxy(g, pal.terracottaTile, 'plaster');
@@ -760,13 +1000,18 @@ function buildRidgeWatchtowerAndFarmsteadEastGrid(pal) {
     kick: 1,
     sag: 0,
     cover: pal.terracottaTile,
-    wall: pal.plasterWarm,
+    wall: pal.plasterWarmZY,
     over: 4,
   });
-  // Stone hearth chimney stack rising cleanly through the terracotta roof
+  // Terracotta ridge crest cap & east gable king-post timber
+  g.box(ax0 - 2, 123, 67, ax1 + 4, 125, 70, pal.terracottaRidge, 'tile');
+  g.box(ax1 - 1, 99, 67, ax1 + 1, 122, 69, pal.timberDarkZY, 'timber');
+  // Stone hearth chimney stack with corbelled crown & twin clay chimney pots
   g.box(226, 98, 56, 236, 134, 66, pal.graniteWarm, 'stone');
-  g.box(225, 135, 55, 237, 137, 67, pal.ashlarTrim, 'ashlar');
-  g.clearBox(229, 132, 59, 233, 137, 63);
+  g.box(225, 134, 55, 237, 136, 67, pal.ashlarTrim, 'ashlar');
+  g.clearBox(229, 132, 59, 233, 136, 63);
+  g.box(227, 137, 58, 229, 140, 60, pal.terracottaRidge, 'tile');
+  g.box(233, 137, 62, 235, 140, 64, pal.terracottaRidge, 'tile');
 
   return g;
 }
@@ -995,6 +1240,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       interactionSockets,
       megacitySpec,
       atomicSpec,
+      frontageSpec,
       moduleMeta,
       stats,
     },
@@ -1045,6 +1291,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     moduleMeta,
     glassPanes: [],
     clothParts: [],
