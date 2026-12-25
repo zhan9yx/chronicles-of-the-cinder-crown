@@ -58,12 +58,27 @@ export function measureHabitat(meta, bytes) {
   return { boundsM, minY: round(min[1]), lodVertices };
 }
 
+function hasOnlyVerifiedDryFluidPorts(meta) {
+  const containers = meta.fluidContainers ?? [];
+  const sources = meta.fluidSources ?? [];
+  const dryContainersOk = containers.every(
+    c => c && c.closedShell === true && (c.initialMass ?? 0) === 0 &&
+      (c.initialVolumeLiters ?? 0) === 0 && c.sourceSchema === 'native_fluidContainers',
+  );
+  const drySourcesOk = sources.every(
+    s => s && s.sourceSchema === 'native_fluidSources',
+  );
+  return dryContainersOk && drySourcesOk;
+}
+
 export function verifyHabitatAsset(row, { meta, glbPath, cvoxPath }) {
   const fail = message => { throw new Error(`${row.id}: ${message}`); };
   if (meta.entryId !== row.id || (row.packId && meta.packId !== row.packId) || meta.category !== row.category) {
     fail('exported identity differs from palette');
   }
-  if (meta.fluidContainers?.length || meta.fluidSources?.length || meta.hydroRotors?.length ||
+  const hasFluidMeta = Boolean(meta.fluidContainers?.length || meta.fluidSources?.length);
+  const dryPortsAllowed = row.round === 6 && !meta.strippedStaticWaterVoxels && hasOnlyVerifiedDryFluidPorts(meta);
+  if ((hasFluidMeta && !dryPortsAllowed) || meta.hydroRotors?.length ||
       meta.clothParts?.length || meta.strippedStaticWaterVoxels) {
     fail('requires a dry asset with no static water, cloth or simulated fluid');
   }
