@@ -999,8 +999,8 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.leg_R_foot;
       lu.rotation.x = -hipAmp * sL;
       ru.rotation.x = -hipAmp * sR;
-      ll.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + 0.55));
-      rl.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55));
+      ll.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + 0.55)));
+      rl.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55)));
       lf.rotation.x = -0.55 * (lu.rotation.x + ll.rotation.x);
       rf.rotation.x = -0.55 * (ru.rotation.x + rl.rotation.x);
 
@@ -1047,8 +1047,8 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
         j.pelvis.rotation.y = 0.14 * wEnv - 0.18 * env;
       }
       if (j.torso) {
-        j.torso.rotation.x = -0.24 * wEnv + 0.32 * env;
-        j.torso.rotation.y = 0.26 * wEnv - 0.30 * env;
+        j.torso.rotation.x = -0.15 * wEnv + 0.18 * env;
+        j.torso.rotation.y = 0.14 * wEnv - 0.15 * env;
       }
       if (j.neck_0) {
         j.neck_0.rotation.x = -0.26 * wEnv + 0.24 * env;
@@ -1111,6 +1111,8 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     }
 
     const res = _origAnimate(t, clip, params);
+    if (j.leg_L_lower && j.leg_L_lower.rotation.x < 0) j.leg_L_lower.rotation.x = 0;
+    if (j.leg_R_lower && j.leg_R_lower.rotation.x < 0) j.leg_R_lower.rotation.x = 0;
     if (key === 'crouch') {
       _groundPelvis(true);
     } else {
