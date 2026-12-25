@@ -12696,8 +12696,8 @@
       "godot/tests/headless_m3_wardrobe_7slot.gd",
       "tests/m3-wardrobe-motion.test.js"
     ],
-    "totalEntries": 3067,
-    "reviewedTags": 3067,
+    "totalEntries": 3092,
+    "reviewedTags": 3092,
     "creatures": 408,
     "garments": 287,
     "worldCoverageCheck": "scripts/engineering/check-world-coverage.mjs",
@@ -12713,7 +12713,7 @@
       "races": 17,
       "runtimeItems": 287,
       "admittedItems": 174,
-      "admittedPairs": 1603,
+      "admittedPairs": 1604,
       "rejectedPairs": 218,
       "noRuntimeAdmission": [
         "c11_mhg_bonespike_salamander_jerkin",
@@ -12833,12 +12833,13 @@
       "capeCandidates": 64,
       "capePoseCount": 10,
       "capeVerdicts": {
-        "motion_clip_fail": 35,
-        "motion_partial_pass": 29
+        "motion_clip_fail": 21,
+        "motion_partial_pass": 42,
+        "motion_verified_pass": 1
       },
-      "verifiedMotionPairs": 77,
-      "failedMotionPairs": 670,
-      "unmeasuredMotionPairs": 341,
+      "verifiedMotionPairs": 193,
+      "failedMotionPairs": 622,
+      "unmeasuredMotionPairs": 273,
       "capeClearancePending": [
         "c11_mhg_glowsilk_spiderweb_mantilla",
         "c11_mhg_ironfeather_eagle_plumecloak",

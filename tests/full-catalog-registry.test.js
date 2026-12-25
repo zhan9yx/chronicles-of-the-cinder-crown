@@ -29,8 +29,8 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const BAKER_CLI = path.join(REPO_ROOT, 'scripts', 'export', 'bake-catalog.mjs');
 
 const EXPECTED_CATEGORY_COUNT = 16;
-const EXPECTED_ENTRY_COUNT = 3067;
-const EXPECTED_PACK_COUNT = 120;
+const EXPECTED_ENTRY_COUNT = 3092;
+const EXPECTED_PACK_COUNT = 121;
 const REQUIRED_ENTRY_FIELDS = [
   'id',
   'category',
@@ -50,7 +50,7 @@ const REQUIRED_ENTRY_FIELDS = [
   'metaRelPath',
 ];
 
-test('full_catalog_registry.json indexes 3,067 canonical entries across 16 categories in < 2 MB', () => {
+test('full_catalog_registry.json indexes 3,092 canonical entries across 16 categories in < 2 MB', () => {
   assert.equal(fs.existsSync(DEFAULT_REGISTRY_PATH), true, 'godot/data/full_catalog_registry.json must exist');
   const raw = fs.readFileSync(DEFAULT_REGISTRY_PATH, 'utf8');
   const bytes = Buffer.byteLength(raw, 'utf8');

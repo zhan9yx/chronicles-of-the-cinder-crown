@@ -53,11 +53,11 @@ test('content_manifest.v1.json matches live game completion ledger under --stric
   assert.deepEqual(cliReport.counts, report.counts);
 });
 
-test('check-world-semantics.mjs passes strictly with zero violations across all 3,067 assets', () => {
+test('check-world-semantics.mjs passes strictly with zero violations across all 3,092 assets', () => {
   const report = runNodeJson('scripts/engineering/check-world-semantics.mjs', ['--strict', '--json']);
   assert.equal(report.ok, true);
   assert.equal(report.strict, true);
-  assert.equal(report.totalScanned, 3067);
+  assert.equal(report.totalScanned, 3092);
   assert.equal(report.affectedAssetCount, 0);
   assert.equal(report.errorAssetCount, 0);
   assert.equal(report.violationCount, 0);
@@ -160,6 +160,6 @@ test('single-version naming gate passes with zero errors and zero pending dual-v
   assert.equal(report.errorCount, 0);
   assert.equal(report.allowlistedPendingDualCount, 0);
   assert.equal(report.allowlistedPendingDualExpected, 0);
-  assert.equal(report.totalEntries, 3067);
+  assert.equal(report.totalEntries, 3092);
   assert.deepEqual(report.errors, []);
 });

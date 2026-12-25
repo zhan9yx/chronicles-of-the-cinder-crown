@@ -513,6 +513,7 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_foundation_edge_kit: '墙脚接地与店前外摆构件',
   pack_streetwall_connectors: '沿街墙面连接与拱廊构件',
   pack_landform_local_details: '局部地貌细节与岩石小景',
+  pack_eco_canopy_clusters: '生态林冠与灌丛群落',
 });
 
 function hasOwn(obj, key) {
