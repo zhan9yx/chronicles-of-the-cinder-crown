@@ -22,30 +22,58 @@ const MATS = Object.freeze(['silk', 'glass', 'emissive_rune', 'forged_metal']);
 const MAT_CODE = Object.freeze({ silk: 1, glass: 2, emissive_rune: 3, forged_metal: 4 });
 const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
-// Per-centimeter torso extents aligned to body_cage_8head_v1
-const BODY_SLICES = [
-  [89, -16, 15, -10, 7], [90, -16, 15, -10, 8], [91, -16, 15, -10, 8],
-  [92, -17, 16, -10, 8], [93, -17, 16, -10, 8], [94, -17, 16, -10, 8],
-  [95, -17, 16, -10, 8], [96, -16, 15, -10, 8], [97, -16, 15, -9, 8],
-  [98, -16, 15, -9, 8], [99, -15, 14, -9, 7], [100, -15, 14, -9, 7],
-  [101, -15, 14, -9, 7], [102, -14, 13, -9, 7], [103, -14, 13, -8, 7],
-  [104, -14, 13, -8, 7], [105, -14, 13, -9, 7], [106, -14, 13, -9, 7],
-  [107, -14, 13, -9, 7], [108, -15, 14, -9, 7], [109, -15, 14, -9, 7],
-  [110, -15, 14, -9, 7], [111, -15, 14, -9, 8], [112, -15, 14, -9, 8],
-  [113, -16, 15, -9, 8], [114, -16, 15, -10, 8], [115, -16, 15, -10, 8],
-  [116, -16, 15, -10, 8], [117, -17, 16, -10, 8], [118, -17, 16, -10, 8],
-  [119, -17, 16, -10, 9], [120, -17, 16, -10, 9], [121, -18, 17, -10, 9],
-  [122, -18, 17, -10, 9], [123, -18, 17, -11, 9], [124, -18, 17, -11, 9],
-  [125, -19, 18, -11, 10], [126, -19, 18, -11, 10], [127, -19, 18, -11, 10],
-  [128, -19, 18, -11, 10], [129, -18, 17, -11, 10], [130, -18, 17, -11, 10],
-  [131, -18, 17, -11, 10], [132, -18, 17, -11, 10], [133, -18, 17, -11, 10],
-  [134, -18, 17, -11, 9], [135, -17, 16, -11, 9], [136, -17, 16, -11, 9],
-  [137, -17, 16, -11, 9], [138, -17, 16, -11, 9], [139, -17, 16, -10, 9],
-  [140, -17, 16, -10, 8], [141, -17, 16, -10, 8], [142, -17, 16, -10, 7],
-  [143, -16, 15, -9, 7], [144, -15, 14, -9, 6], [145, -13, 12, -8, 5],
-];
+// Canonical body_cage_8head_v1 reference torso rings (cm): [y, cx, cz, halfW, frontDepth, backDepth]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0, -0.1, 17.1, 8.6, 10.2],
+  [94, 0, -0.1, 17.2, 8.9, 10.2],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
 
-const SLICE_MAP = new Map(BODY_SLICES.map((row) => [row[0], row.slice(1)]));
+// Right-side (+X) HeroBody reference arm rings (cm); mirrored cleanly for left (-X)
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
+function silkTone(hex, x, y, z, amp = 0.045) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 9 - 4;
+  return scaleLinearHex(hex, 1 + (h / 4) * amp) & 0xffffff;
+}
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -71,10 +99,10 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'lining']),
@@ -116,11 +144,11 @@ function makeCrystalPalette(opts) {
   };
 }
 
-function addPrismSpire(store, origin, vec, length, r0, bone, region, c) {
+function addPrismSpire(store, origin, vec, length, r0, bone, region, c, guardFn = null) {
   const steps = Math.max(4, Math.round(length));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
-    const rad = Math.max(0.55, r0 * (1 - t * 0.80));
+    const rad = Math.max(0.55, r0 * (1 - t * 0.78));
     const px = origin[0] + vec[0] * i;
     const py = origin[1] + vec[1] * i;
     const pz = origin[2] + vec[2] * i;
@@ -131,11 +159,15 @@ function addPrismSpire(store, origin, vec, length, r0, bone, region, c) {
           // Octahedral/faceted metric for crisp crystal silhouettes
           const facet = Math.abs(dx) * 0.72 + Math.abs(dy) * 0.58 + Math.abs(dz) * 0.72;
           if (facet > rad * 1.15) continue;
+          const ix = Math.round(px + dx);
+          const iy = Math.round(py + dy);
+          const iz = Math.round(pz + dz);
+          if (guardFn && !guardFn(ix, iy, iz)) continue;
           const isTip = t > 0.72;
           const isEdge = t > 0.42 && facet > rad * 0.72;
           const col = isTip ? c.quartzCore : (isEdge ? c.quartzGlow : (i % 2 === 0 ? c.amethystBase : c.amethystDeep));
           const mat = isTip ? 'emissive_rune' : 'glass';
-          store.force(px + dx, py + dy, pz + dz, col, mat, bone, region);
+          store.force(ix, iy, iz, silkTone(col, ix, iy, iz, 0.025), mat, bone, region);
         }
       }
     }
@@ -150,56 +182,151 @@ function generateVestment(opts = {}) {
       const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
       if (bone.startsWith('upperArm.') && iy < 112) return;
       const k = `${ix},${iy},${iz}`;
-      if (!map.has(k)) map.set(k, { x: ix, y: iy, z: iz, color, material, bone, region });
+      if (!map.has(k)) map.set(k, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
     },
     force(x, y, z, color, material, bone, region) {
       const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
-      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
     },
   };
 
-  // Fitted resonance coat body (pelvis y=90..98, spine y=99..115, chest y=116..145)
-  for (let y = 94; y <= 145; y += 1) {
-    const bounds = SLICE_MAP.get(y);
-    if (!bounds) continue;
-    const [x0, x1, z0, z1] = bounds;
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
+  const torsoPow = 2.42;
+  const armPow = 2.25;
+
+  // 1. Fitted resonance coat body & snug standing flared dorsal collar (spine y=93..115, chest y=116..151)
+  for (let y = 93; y <= 151; y += 1) {
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
     const bone = y <= 115 ? 'spine' : 'chest';
-    const flare = y < 100 ? (100 - y) * 0.30 : 0;
-    const rx = (x1 - x0) * 0.5 + 2.4 + flare;
-    const rzF = (z1 - mz) + 2.3 + flare * 0.5;
-    const rzB = (mz - z0) + 2.4 + flare * 0.5;
-    const thick = 1.75;
+    const isHighCollar = y >= 145;
 
-    for (let z = Math.floor(mz - rzB - 1); z <= Math.ceil(mz + rzF + 1); z += 1) {
-      for (let x = Math.floor(mx - rx - 1); x <= Math.ceil(mx + rx + 1); x += 1) {
-        const dx = x - mx;
-        const dz = z - mz;
-        const rzUse = dz < 0 ? rzB : rzF;
-        const oVal = Math.pow(Math.abs(dx) / rx, 4) + Math.pow(Math.abs(dz) / rzUse, 4);
-        const iVal = Math.pow(Math.abs(dx) / Math.max(2, rx - thick), 4) + Math.pow(Math.abs(dz) / Math.max(2, rzUse - thick), 4);
-        if (oVal > 1.0 || iVal < 1.0) continue;
+    let clearX = 1.12;
+    let clearF = 1.30;
+    let clearB = 1.32;
+    let wall = 1.24;
+    if (y <= 98) {
+      clearX = 1.30;
+      clearF = 1.24;
+      clearB = 1.28;
+      wall = 1.24;
+    } else if (y <= 115) {
+      clearX = 1.32;
+      clearF = 1.34;
+      clearB = 1.38;
+      wall = 1.24;
+    } else if (y <= 128) {
+      clearX = 1.08;
+      clearF = 1.30;
+      clearB = 1.30;
+      wall = 1.26;
+    } else if (y <= 140) {
+      clearX = 0.94;
+      clearF = 0.98;
+      clearB = 1.00;
+      wall = 1.22;
+    } else if (y <= 144) {
+      clearX = 0.90;
+      clearF = 0.90;
+      clearB = 0.94;
+      wall = 1.18;
+    } else {
+      // Snug high dorsal resonance collar hugging back of neck cleanly
+      const cf = (y - 145) / 6;
+      clearX = 0.85 + cf * 0.60;
+      clearF = 0.82;
+      clearB = 0.88 + cf * 0.72;
+      wall = 1.35;
+    }
 
-        // Open front V-lapel collar on chest
-        if (y >= 134 && dz > 1 && Math.abs(dx) < 1.5 + (y - 134) * 0.85) continue;
-        // Front split coat-tail chevron on pelvis
-        if (y <= 97 && dz > 3 && Math.abs(dx) < (98 - y) * 0.72) continue;
-        // Side and front leg clearance slot on lower pelvis
-        if (y <= 92 && Math.abs(dx) > 13 && dz > -7 && dz < 6) continue;
-        if (y <= 90 && dz > 8 && Math.abs(dx) > 5) continue;
-        // Generous armhole openings for clean shoulder/arm separation
-        if (y >= 123 && y <= 143 && Math.abs(dx) > (x1 - mx) - 2.0 && dz > -9 && dz < 5) continue;
+    const inRx = bodyRx + clearX;
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+    const outRx = inRx + wall;
+    const outFront = inFront + wall;
+    const outBack = inBack + wall;
 
-        const isBack = dz < -2;
-        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+    const zLo = Math.floor(cz - outBack - 6);
+    const zHi = Math.ceil(cz + outFront + 5);
+    const xLo = Math.floor(-outRx - 2);
+    const xHi = Math.ceil(outRx + 2);
 
-        const isSpineRune = isBack && Math.abs(dx) <= 0.9 && y >= 104 && y <= 142;
-        const isFrontRune = !isBack && dz > 4 && Math.abs(dx) <= 0.9 && y >= 106 && y <= 133;
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cz;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+
+        const spineW = Math.max(0, 1 - (ax / 20.5) ** 4);
+        const hipW = Math.max(0, 1 - (ax / 25.5) ** 4);
+        const chestW = Math.max(0, 1 - (ax / 16.5) ** 2);
+        let frontEase = 0;
+        let backEase = 0;
+        if (y <= 98) {
+          const hipPeak = Math.exp(-(((y - 90.0) / 6.5) ** 2));
+          const hipCorner = Math.exp(-(((ax - 13.5) / 3.5) ** 2)) * Math.exp(-(((y - 92.0) / 3.8) ** 2)) * 0.75;
+          frontEase = (y >= 96 ? (y - 95) * 0.55 : 0.12) * spineW;
+          backEase = (0.72 + hipPeak * 2.75 + (y >= 95 ? (y - 94) * 0.45 : 0)) * hipW + hipCorner;
+        } else if (y <= 115) {
+          const isMidBelly = y >= 99 && y <= 107;
+          frontEase = (isMidBelly ? 3.55 : 2.30) * spineW;
+          backEase = (y <= 103 ? 3.10 : 2.55) * spineW;
+        } else if (y <= 135) {
+          frontEase = (y <= 124 ? 1.45 : 0.65) * chestW;
+          backEase = (y <= 131 ? 1.75 : 0.95) * chestW;
+        } else if (y <= 143) {
+          backEase = 0.58 * chestW;
+        }
+
+        const effInF = inFront + frontEase;
+        const effOutF = outFront + frontEase;
+        const effInB = inBack + backEase;
+        const effOutB = outBack + backEase;
+
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        const qO = (ax / outRx) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / inRx) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // High flared dorsal collar stays strictly behind front/side neck above y=145 (clears jaw flares)
+        if (isHighCollar && dz > -1.8) continue;
+        // Open front V-lapel collar on chest (y=134..145)
+        if (y >= 134 && dz > 1.0 && ax < 1.5 + (y - 134) * 0.78) continue;
+        // Front split coat-tail chevron on lower hem
+        if (y <= 97 && dz > 2.5 && ax < (98 - y) * 0.75) continue;
+        // Centered rear tail vent (y<=96) clearing tailed races
+        if (y <= 96 && dz < -4.5 && ax <= 4.3) continue;
+        // Full-height elliptical armholes on chest (y=116..145)
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 15.5);
+          const zLoArm = -7.0 - armArch * 1.5;
+          const zHiArm = 5.4 + armArch * 1.4;
+          const maxChestSideX = y <= 122 ? 15.6 : (y >= 143 ? 13.4 : bodyRx - 2.7);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        // Lateral arm-channel clearance on spine waist (y=93..115) clearing halfling/gnome arms
+        if (y >= 93 && y <= 115 && ax > 15.0 && dz > -6.5 && dz < 4.8) continue;
+
+        const isBack = dz < -1.5;
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (isBack ? 'BACK' : 'ABDOMEN');
+
+        if (isHighCollar) {
+          const rim = y === 151 || (dz > -3.0 && y >= 147);
+          store.put(x, y, z, silkTone(rim ? c.quartzGlow : c.lining, x, y, z, 0.03), rim ? 'glass' : 'silk', bone, 'BACK');
+          continue;
+        }
+
+        const isSpineRune = isBack && ax <= 1.0 && y >= 103 && y <= 143;
+        const isFrontRune = !isBack && dz > 4 && ax <= 1.0 && y >= 106 && y <= 133;
         const isWaistBelt = y >= 102 && y <= 105;
-        const isRib = y >= 116 && y <= 136 && (y % 5 === 0) && Math.abs(dx) < 12;
-        const isLapel = y >= 133 && dz > 1 && Math.abs(Math.abs(dx) - (1.8 + (y - 133) * 0.85)) <= 1.4;
-        const isHemTrim = y <= 91 || (y <= 98 && dz > 3 && Math.abs(Math.abs(dx) - (98 - y) * 0.72) <= 1.4);
+        const isRib = y >= 116 && y <= 136 && (y % 5 === 0) && ax < 12;
+        const isLapel = y >= 133 && dz > 1 && Math.abs(ax - (1.8 + (y - 133) * 0.78)) <= 1.4;
+        const isYokeTrim = y >= 142 && y <= 144 && ax >= 7.5 && ax <= 15.5;
+        const isHemTrim = y <= 94 || (y <= 98 && dz > 2.5 && Math.abs(ax - (98 - y) * 0.75) <= 1.3);
 
         let col = isBack ? c.silkShade : c.silkBase;
         let mat = 'silk';
@@ -209,8 +336,11 @@ function generateVestment(opts = {}) {
         } else if (isLapel) {
           col = y % 2 === 0 ? c.lining : c.quartzGlow;
           mat = 'silk';
+        } else if (isYokeTrim) {
+          col = (y === 144) ? c.pewterMain : c.lining;
+          mat = (y === 144) ? 'forged_metal' : 'silk';
         } else if (isWaistBelt) {
-          const isGem = dz > 5 && Math.abs(dx) <= 2.2;
+          const isGem = dz > 5 && ax <= 2.3;
           col = isGem ? c.amethystHi : (y === 103 ? c.pewterMain : c.pewterDark);
           mat = isGem ? 'glass' : 'forged_metal';
         } else if (isRib) {
@@ -222,151 +352,160 @@ function generateVestment(opts = {}) {
         } else if ((Math.abs(Math.round(dx)) + y) % 7 === 0) {
           col = c.silkLit;
         }
-        store.put(x, y, z, col, mat, bone, region);
+        store.put(x, y, z, silkTone(col, x, y, z, 0.045), mat, bone, region);
       }
     }
   }
 
-  // High flared dorsal collar behind neck (y=144..153, strictly behind z=-9)
-  for (let y = 144; y <= 153; y += 1) {
-    const f = (y - 144) / 9;
-    const rx = 12.0 + f * 3.0;
-    const rz = 9.0 + f * 2.5;
-    for (let z = -15; z <= -9; z += 1) {
-      for (let x = -15; x <= 15; x += 1) {
-        const oVal = (x / rx) ** 2 + ((z + 4) / rz) ** 2;
-        const iVal = (x / (rx - 1.8)) ** 2 + ((z + 4) / (rz - 1.8)) ** 2;
-        if (oVal > 1.0 || iVal < 1.0) continue;
-        const rim = y === 153 || z === -9;
-        store.put(x, y, z, rim ? c.quartzGlow : c.lining, rim ? 'glass' : 'silk', 'chest', 'BACK');
-      }
-    }
-  }
+  // 2. Dorsal spine amethyst-quartz crystal cluster rooted strictly on outer dorsal shell (z <= -15)
+  const dorsalGuard = (_x, _y, z) => z <= -15;
+  addPrismSpire(store, [-0.5, 134, -16], [0, 0.65, -0.78], 9, 1.9, 'chest', 'BACK', c, dorsalGuard);
+  addPrismSpire(store, [-4.5, 128, -16], [-0.20, 0.55, -0.82], 7, 1.6, 'chest', 'BACK', c, dorsalGuard);
+  addPrismSpire(store, [3.5, 129, -16], [0.20, 0.55, -0.82], 8, 1.7, 'chest', 'BACK', c, dorsalGuard);
+  // High dorsal resonance crest prism seated tight on dorsal collar back (preserves ~0.60m baseline height)
+  addPrismSpire(store, [-0.5, 146, -10.5], [0, 0.96, -0.14], 6, 1.3, 'chest', 'BACK', c, (_x, y, z) => z <= -10 && y >= 145);
 
-  // Dorsal spine crystal ridge erupting from upper back (chest / BACK) strictly behind z=-13
-  addPrismSpire(store, [-0.5, 136, -15], [0, 0.45, -0.88], 10, 2.0, 'chest', 'BACK', c);
-  addPrismSpire(store, [-4.5, 130, -15], [-0.25, 0.35, -0.90], 7, 1.6, 'chest', 'BACK', c);
-  addPrismSpire(store, [3.5, 131, -15], [0.25, 0.35, -0.90], 8, 1.7, 'chest', 'BACK', c);
-
-  // Asymmetric sloped shoulder caps & crystal clusters smoothly bridging chest yoke down into upperArm sleeves
+  // 3. Long fitted upper-arm sleeves & crystal-crested shoulder pauldrons (upperArm.L / upperArm.R, y=112..141)
+  // Zero solid shoulder.L/R voxel bricks! Asymmetric crystal spires sprout strictly outward of the pauldron.
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    // Curved shoulder saddle tapering outward and downward from y=146 (inner) to y=137 (outer sleeve cap)
-    for (let k = 0; k <= 14; k += 1) {
-      const t = k / 14;
-      const x = sgn < 0 ? -(13 + k) : (12 + k);
-      const yTop = Math.round(146 - t * t * 9);
-      const yBot = Math.max(136, yTop - 2);
-      const zSpan = t < 0.7 ? 5 : 4;
-      for (let y = yBot; y <= yTop; y += 1) {
-        for (let dz = -zSpan - 2; dz <= zSpan - 2; dz += 1) {
-          const isEdge = k === 14 || dz === -zSpan - 2 || dz === zSpan - 2;
-          const col = isEdge ? c.pewterMain : (y === yTop ? c.silkLit : c.silkBase);
-          const mat = isEdge ? 'forged_metal' : 'silk';
-          store.put(x, y, dz, col, mat, k <= 3 ? 'chest' : bone, k <= 3 ? 'BACK' : region);
+    const side = sgn < 0 ? 'L' : 'R';
+    const bone = `upperArm.${side}`;
+    const region = `UPPER_ARM_${side}`;
+    for (let y = 112; y <= 141; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const isPauldron = y >= 134;
+      const pT = isPauldron ? (y - 134) / 7 : 0;
+      const pauldronFlare = isPauldron ? Math.sin(pT * Math.PI) * 1.1 + 0.45 : 0;
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const deltoidEase = y >= 139 ? 1.55 : (y >= 135 ? 0.55 : (y >= 123 && y <= 128 ? 0.52 : (y >= 129 ? 0.25 : 0)));
+
+      const inRxLatBase = armRx + 1.72 + elbowEase * 0.35 + deltoidEase;
+      const inRxLatRear = armRx + 1.98 + elbowEase + deltoidEase;
+      const inRxMed = armRx + 0.90;
+      const inFront = armFront + (isPauldron ? 0.96 : 0.84);
+      const inBackBase = armBack + 1.38;
+      const inBackOuter = armBack + 1.68 + elbowEase * 0.35;
+      const wall = isPauldron ? 1.32 : 1.06;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall + pauldronFlare;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall + (isOuter ? pauldronFlare * 0.55 : 0);
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall * (isPauldron ? 0.94 : 1.0);
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Clear torso ribcage/axilla across all 12 races
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          const insideTorsoMargin =
+            (worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0;
+          if (insideTorsoMargin) continue;
+          if (dx * sgn < -armRx * 0.35 && worldAbsX < 22.4) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+          if (y >= 139 && worldAbsX < 24.5) continue;
+
+          const isStripe = Math.abs(dz) < 1.0 && isOuter;
+          const isPauldronEdge = isPauldron && (y === 134 || y === 141 || qO >= 0.88);
+          const col = isPauldronEdge ? c.pewterMain : (isStripe ? c.pewterMain : (y === 112 ? c.quartzGlow : (isPauldron ? c.silkLit : c.silkBase)));
+          const mat = (isPauldronEdge || isStripe) ? 'forged_metal' : (y === 112 ? 'glass' : 'silk');
+          store.put(x, y, z, silkTone(col, x, y, z, 0.04), mat, bone, region);
         }
       }
     }
-    // Bridge shoulder saddle rear edge into dorsal collar & upper torso
-    for (let bx = 11; bx <= 17; bx += 1) {
-      const x = sgn < 0 ? -bx : bx - 1;
-      for (let dz = -11; dz <= -4; dz += 1) {
-        for (let y = 143; y <= 146; y += 1) {
-          store.put(x, y, dz, y === 146 ? c.silkLit : c.silkBase, 'silk', 'chest', 'BACK');
-        }
-      }
-    }
-    // Outer deltoid gusset connecting shoulder cap smoothly down onto upperArm sleeve (y=134..139)
-    for (let y = 134; y <= 139; y += 1) {
-      const x = sgn < 0 ? -26 : 25;
-      for (let dz = -6; dz <= 2; dz += 1) {
-        store.put(x, y, dz, y === 139 ? c.pewterMain : c.silkBase, y === 139 ? 'forged_metal' : 'silk', bone, region);
-        store.put(x + sgn, y, dz, c.silkShade, 'silk', bone, region);
-      }
-    }
+    // Compact faceted amethyst-quartz shoulder crystal clusters strictly outside pauldron surface
+    const armGuard = (x, y) => (sgn < 0 ? x <= -29 : x >= 28) && y >= 136;
     if (sgn < 0) {
-      addPrismSpire(store, [-20, 146, -2], [-0.55, 0.85, -0.15], 11, 2.0, bone, region, c);
-      addPrismSpire(store, [-19, 146, 1], [-0.45, 0.72, 0.32], 8, 1.6, bone, region, c);
+      addPrismSpire(store, [-30, 138, -2], [-0.45, 0.72, -0.15], 5, 1.45, bone, region, c, armGuard);
+      addPrismSpire(store, [-29, 137, 1], [-0.45, 0.55, 0.25], 4, 1.25, bone, region, c, armGuard);
     } else {
-      addPrismSpire(store, [19, 146, -1], [0.58, 0.80, -0.18], 10, 1.9, bone, region, c);
-      addPrismSpire(store, [18, 146, -4], [0.32, 0.78, -0.45], 7, 1.5, bone, region, c);
+      addPrismSpire(store, [29, 138, -1], [0.48, 0.70, -0.15], 5, 1.45, bone, region, c, armGuard);
+      addPrismSpire(store, [28, 137, -3], [0.35, 0.60, -0.35], 4, 1.25, bone, region, c, armGuard);
     }
   }
 
-  // Long fitted upperArm sleeves (upperArm.L / upperArm.R) connected down to elbow y=112
-  const upperArmMap = {
-    112: [-31, -23, -6, 2], 113: [-31, -23, -6, 2], 114: [-30, -23, -6, 2],
-    115: [-30, -23, -7, 2], 116: [-30, -22, -7, 2], 117: [-30, -22, -7, 2],
-    118: [-30, -22, -7, 2], 119: [-30, -22, -7, 2], 120: [-29, -21, -7, 2],
-    121: [-29, -21, -7, 2], 122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3],
-    124: [-29, -20, -7, 3], 125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3],
-    127: [-28, -19, -7, 3], 128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4],
-    130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
-    133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
-    136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
-  };
+  // 4. Faceted amethyst-quartz wrist bracers (forearm.L / forearm.R, y=104..111)
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 112; y <= 138; y += 1) {
-      const ref = upperArmMap[y];
-      if (!ref) continue;
-      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
-      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
-      const cx = (x0 + x1) * 0.5;
-      const cz = (ref[2] + ref[3]) * 0.5;
-      const rx = (x1 - x0) * 0.5 + 2.7;
-      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          // Omit inner armpit wall that would intersect chest ribcage
-          if (y >= 116 && sgn < 0 && x > -21) continue;
-          if (y >= 116 && sgn > 0 && x < 20) continue;
-          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
-          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.2, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.2, rz - 1.3), 3.6);
-          if (qo > 1.0 || qi < 1.0) continue;
-          const isStripe = Math.abs(z - cz) < 0.8 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
-          const col = isStripe ? c.pewterMain : (y === 112 ? c.quartzGlow : c.silkBase);
-          const mat = isStripe ? 'forged_metal' : (y === 112 ? 'glass' : 'silk');
-          store.put(x, y, z, col, mat, bone, region);
-        }
-      }
-    }
-  }
+    const side = sgn < 0 ? 'L' : 'R';
+    const bone = `forearm.${side}`;
+    const region = `FOREARM_${side}`;
+    for (let y = 104; y <= 111; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
 
-  // Faceted amethyst-quartz wrist bracers (forearm.L / forearm.R) connected to elbow y=111
-  const forearmMap = {
-    95: [-33, -28, 0, 5], 96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5],
-    98: [-33, -28, -1, 5], 99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5],
-    101: [-32, -27, -2, 4], 102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
-    104: [-32, -26, -3, 4], 105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4],
-    107: [-32, -25, -4, 4], 108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3],
-    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2],
-  };
-  for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
-    const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
-    for (let y = 95; y <= 111; y += 1) {
-      const ref = forearmMap[y];
-      if (!ref) continue;
-      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
-      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
-      const cx = (x0 + x1) * 0.5;
-      const cz = (ref[2] + ref[3]) * 0.5;
-      const rx = (x1 - x0) * 0.5 + 2.7;
-      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
-          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.1, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.1, rz - 1.3), 3.6);
-          if (qo > 1.0 || qi < 1.0) continue;
-          const isRim = y === 95 || y === 107 || y === 111;
-          const isBracer = y <= 107;
-          const isGem = y >= 99 && y <= 102 && Math.abs(z - cz) < 1.4 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
+      const tLow = (111 - y) / 7;
+      const npcAntSweep = tLow * tLow * 1.35 + tLow * 1.15;
+      const elbowLatEase = y >= 107 ? 0.55 : 0.25;
+      const elbowFrontEase = y >= 108 ? (y - 107) * 0.32 : 0;
+
+      const inRxLatBase = armRx + 1.88 + elbowLatEase;
+      const inRxLatRear = armRx + 1.92 + elbowLatEase * 0.75;
+      const inRxMed = armRx + 0.98;
+      const inFront = armFront + 1.05 + npcAntSweep + elbowFrontEase;
+      const inBackBase = armBack + 1.40;
+      const inBackOuter = armBack + 1.72;
+      const wall = 1.18;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Clear halfling/gnome abdomen on medial forearm
+          const worldAbsX = Math.abs(x + 0.5);
+          if (worldAbsX < 23.0 && dx * sgn < -armRx * 0.40) continue;
+
+          const isRim = y === 104 || y === 109 || y === 111;
+          const isBracer = y <= 109;
+          const isGem = y >= 105 && y <= 108 && Math.abs(dz) < 1.4 && isOuter;
           const col = isGem ? c.quartzCore : (isRim ? c.pewterMain : (isBracer ? c.amethystBase : c.silkBase));
           const mat = isGem ? 'emissive_rune' : (isRim ? 'forged_metal' : (isBracer ? 'glass' : 'silk'));
-          store.put(x, y, z, col, mat, bone, region);
+          store.put(x, y, z, silkTone(col, x, y, z, 0.035), mat, bone, region);
         }
       }
     }
@@ -377,7 +516,7 @@ function generateVestment(opts = {}) {
     if (!byBone.has(v.bone)) byBone.set(v.bone, []);
     byBone.get(v.bone).push(v);
   }
-  const wearableParts = ['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
+  const wearableParts = ['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
     .filter((b) => byBone.has(b))
     .map((b) => ({ bone: b, voxels: byBone.get(b) }));
 
@@ -425,7 +564,6 @@ function packToGrid(wearable, lodLevel) {
       grid.set(gx, gy, gz, v.color, MAT_CODE[v.material] || 1);
     }
   }
-  grid.pruneFloatingVoxels();
   return grid;
 }
 

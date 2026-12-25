@@ -45,11 +45,11 @@ export const ASSET_ENTRY = Object.freeze({
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'spine', 'chest',
+    'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: SAFE_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem', 'slit.L', 'slit.R']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -59,8 +59,66 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+// Canonical body_cage_8head_v1 reference torso rings (cm): [y, cx, cz, halfW, frontDepth, backDepth]
+const HERO_TORSO_RINGS = Object.freeze([
+  [76, 0, -0.3, 17.0, 9.0, 9.5],
+  [84, 0, -0.2, 17.1, 8.9, 9.8],
+  [89, 0, -0.1, 17.1, 8.6, 10.2],
+  [94, 0, -0.1, 17.2, 8.9, 10.2],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
+
+// Right-side (+X) HeroBody reference arm rings (cm); mirrored cleanly for left (-X)
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+  [146, 17.5, -1.5, 2.6, 3.2, 3.2],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
 function tint(hex, factor) {
   return scaleLinearHex(hex, factor);
+}
+
+function craftTone(hex, x, y, z, amp = 0.045) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 9 - 4;
+  const grain = 1 + (h / 4) * amp;
+  const seam = ((y & 3) === 0 ? 0.98 : 1.015) * (((x + z) & 3) === 0 ? 0.985 : 1.01);
+  return scaleLinearHex(hex, grain * seam) & 0xffffff;
 }
 
 function forgeColors(opts) {
@@ -111,231 +169,375 @@ function createForgeMap() {
   return { data, write };
 }
 
-function addForgeShell(fm, y, rx, rz, cz, thick, exp, bone, regionFn, colorFn) {
-  const cx = -0.5;
-  for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-    for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-      const dx = x - cx;
-      const dz = z - cz;
-      const qo = (Math.abs(dx) / rx) ** exp + (Math.abs(dz) / rz) ** exp;
-      const irx = Math.max(2, rx - thick);
-      const irz = Math.max(2, rz - thick);
-      const qi = (Math.abs(dx) / irx) ** exp + (Math.abs(dz) / irz) ** exp;
-      if (qo > 1.0 || qi < 1.0) continue;
-      const res = colorFn(dx, dz, x, y, z, qi, qo);
-      if (!res) continue;
-      fm.write(x, y, z, res.color, res.material, bone, regionFn(dz));
-    }
-  }
-}
-
 function buildForgeBody(fm, pal) {
   const p = pal.p;
+  const torsoPow = 2.42;
 
-  // Pelvis split coat-tails: y=76..98 (symmetric superellipse clearing hip corners & swinging thighs)
-  for (let y = 76; y <= 98; y += 1) {
-    const flare = (98 - y) / 22;
-    const rx = 19.6 + flare * 3.8;
-    const rz = 12.2 + flare * 2.8;
-    addForgeShell(fm, y, rx, rz, -1.0, 1.6, 2.6, 'spine', (dx, dz) => (dz >= 0 ? 'ABDOMEN' : 'BACK'), (dx, dz, x, yy) => {
-      // Symmetric side stride slits below hip
-      if (yy <= 92 && Math.abs(dz) <= 3.6) return null;
-      // Clean symmetric front riding split clearing both thighs in step/stride poses
-      if (yy <= 92 && dz > 2.0 && Math.abs(dx) <= 4.2 + (92 - yy) * 0.35) return null;
-      // Centered narrow back vent
-      if (yy <= 86 && dz < -3.0 && Math.abs(dx) <= 1.8) return null;
-      if (yy <= 78) return { color: yy === 76 ? p.steelDk : p.steel, material: 'forged_metal' };
-      const isRivet = dz > 0 && (yy === 81 || yy === 89) && (Math.abs(Math.round(dx)) === 10 || Math.abs(Math.round(dx)) === 15);
-      if (isRivet) return { color: p.copperHi, material: 'brass' };
-      const isSplitTrim = yy <= 92 && dz > 2.0 && Math.abs(Math.abs(dx) - (4.2 + (92 - yy) * 0.35)) <= 1.2;
-      if (isSplitTrim) return { color: p.copperDk, material: 'brass' };
-      const isApron = dz > 2 && Math.abs(dx) <= 11;
-      if (isApron) return { color: ((x + yy) & 1) === 0 ? p.soot : p.sootDk, material: 'fabric' };
-      return { color: dz < 0 ? p.hideDk : ((x ^ yy) & 3) === 0 ? p.hideHi : p.hide, material: 'fabric' };
-    });
-  }
-
-  // Spine utility belt & midriff: y=99..115
-  for (let y = 99; y <= 115; y += 1) {
+  // Continuous contoured smithing coat: split coat-tails (y=77..98, spine),
+  // riveted utility belt & midriff (y=99..115, spine), armored chest & notched collar (y=116..148, chest).
+  for (let y = 77; y <= 148; y += 1) {
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const isSkirt = y <= 98;
     const isBelt = y >= 99 && y <= 104;
-    const t = (y - 99) / 16;
-    const rx = 18.0 + t * 1.4;
-    const rz = 11.6 + t * 0.8;
-    addForgeShell(fm, y, rx, rz, -1.0, 1.6, 2.8, 'spine', () => 'ABDOMEN', (dx, dz, x, yy) => {
-      if (isBelt) {
-        const isBuckle = dz > 4 && Math.abs(dx) <= 3.4 && yy >= 100 && yy <= 103;
-        if (isBuckle) {
-          const inner = Math.abs(dx) <= 1.6 && yy >= 101 && yy <= 102;
-          return { color: inner ? p.copperDk : p.copperHi, material: 'brass' };
-        }
-        const isStud = yy === 102 && Math.abs(Math.round(dx)) % 5 === 0;
-        return { color: isStud ? p.copper : p.sootDk, material: isStud ? 'brass' : 'fabric' };
-      }
-      const isCenterPlacket = dz > 3 && Math.abs(dx) <= 1.6;
-      if (isCenterPlacket) return { color: yy % 3 === 0 ? p.copper : p.steelDk, material: yy % 3 === 0 ? 'brass' : 'iron' };
-      const isApron = dz > 2 && Math.abs(dx) <= 9;
-      if (isApron) return { color: ((x + yy) & 2) === 0 ? p.soot : p.sootDk, material: 'fabric' };
-      return { color: dz < 0 ? p.hideDk : p.hide, material: 'fabric' };
-    });
-  }
+    const isCollar = y >= 145;
+    const bone = y <= 115 ? 'spine' : 'chest';
 
-  // Chest armored smithing coat & notched open collar: y=116..150
-  for (let y = 116; y <= 150; y += 1) {
-    let rx = 21.4;
-    let rz = 13.6;
-    let cz = -0.8;
-    let thick = 1.6;
-    let exp = 2.8;
-    if (y <= 122) {
-      const f = (y - 116) / 6;
-      rx = 19.6 + f * 1.4;
-      rz = 12.2 + f * 1.0;
-    } else if (y <= 136) {
-      rx = 21.6;
-      rz = 13.8;
-    } else if (y <= 143) {
-      const f = (y - 136) / 7;
-      rx = 21.6 * (1 - f) + 17.6 * f;
-      rz = 13.8 * (1 - f) + 11.4 * f;
-      cz = -0.8 - f * 0.8;
-      thick = 1.6;
-    } else if (y <= 145) {
-      const f = (y - 143) / 2;
-      rx = 17.6 * (1 - f) + 12.8 * f;
-      rz = 11.4 * (1 - f) + 8.6 * f;
-      cz = -1.6 - f * 1.0;
-      thick = 1.5;
+    // Tight L3 tailored clearance clearing all 12 admissible races at [0,0,0] push
+    let clearX = 1.15;
+    let clearF = 1.32;
+    let clearB = 1.35;
+    let wall = 1.24;
+
+    if (isSkirt) {
+      const flare = (98 - y) / 21;
+      clearX = 1.32 + flare * 0.12;
+      clearF = 1.22 + flare * 0.10;
+      clearB = 1.28 + flare * 0.08;
+      wall = 1.22;
+    } else if (isBelt) {
+      clearX = 1.32;
+      clearF = 1.36;
+      clearB = 1.36;
+      wall = 1.38;
+    } else if (y <= 115) {
+      clearX = 1.34;
+      clearF = 1.34;
+      clearB = 1.40;
+      wall = 1.25;
+    } else if (y <= 128) {
+      clearX = 1.10;
+      clearF = 1.32;
+      clearB = 1.32;
+      wall = 1.26;
+    } else if (y <= 140) {
+      clearX = 0.96;
+      clearF = 1.00;
+      clearB = 1.02;
+      wall = 1.22;
+    } else if (y <= 144) {
+      clearX = 0.92;
+      clearF = 0.92;
+      clearB = 0.94;
+      wall = 1.16;
     } else {
-      rx = 11.6;
-      rz = 7.4;
-      cz = -3.4;
-      thick = 1.4;
-      exp = 2.2;
+      // Snug notched standing forge collar hugging neck below halfling/gnome jaw flare
+      clearX = 0.82;
+      clearF = 0.78;
+      clearB = 0.82;
+      wall = 1.08;
     }
-    addForgeShell(fm, y, rx, rz, cz, thick, exp, 'chest', (dz) => (dz < 0 ? 'BACK' : 'CHEST'), (dx, dz, x, yy, z, qi) => {
-      if (yy >= 142 && dz > 1.0 && Math.abs(dx) <= (yy - 141) * 1.0 + 3.2) return null;
-      if (yy <= 148 && yy >= 143 && z > -7 && z < 6.5 && Math.abs(dx) < 18.5) return null;
-      // Clean armhole openings clearing hanging + raised arms
-      if (yy >= 119 && yy <= 145 && Math.abs(dx) >= rx - 3.6 && Math.abs(dz) <= 7.8) return null;
-      if (yy === 133 && x === 19 && z === -9) return null;
-      if (yy >= 146 && qi < 1.32) return { color: yy === 150 ? p.lining : p.liningDk, material: 'fabric' };
-      if (yy === 150) return { color: p.steelHi, material: 'forged_metal' };
-      if (dz > 3 && Math.abs(dx) <= 1.5 && yy <= 141) {
-        return { color: yy % 4 === 0 ? p.copperHi : p.copperDk, material: 'brass' };
+
+    const inRx = bodyRx + clearX;
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+    const outRx = inRx + wall;
+    const outFront = inFront + wall;
+    const outBack = inBack + wall;
+
+    const zLo = Math.floor(cz - outBack - 5);
+    const zHi = Math.ceil(cz + outFront + 5);
+    const xLo = Math.floor(-outRx - 2);
+    const xHi = Math.ceil(outRx + 2);
+
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cz;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+
+        // Localized anatomical front/back contour easing across buttocks, belly & lower chest
+        // Broad flat hip/waist profile eliminates rear-lateral corner hits while keeping total sizeZ <= 0.31m.
+        const spineW = Math.max(0, 1 - (ax / 20.5) ** 4);
+        const hipW = Math.max(0, 1 - (ax / 25.5) ** 4);
+        const chestW = Math.max(0, 1 - (ax / 16.5) ** 2);
+        let frontEase = 0;
+        let backEase = 0;
+        if (y <= 98) {
+          const hipPeak = Math.exp(-(((y - 90.0) / 6.5) ** 2));
+          const hipCorner = Math.exp(-(((ax - 13.5) / 3.5) ** 2)) * Math.exp(-(((y - 92.0) / 3.8) ** 2)) * 0.75;
+          frontEase = (y >= 96 ? (y - 95) * 0.55 : 0.12) * spineW;
+          backEase = (0.72 + hipPeak * 2.75 + (y >= 95 ? (y - 94) * 0.45 : 0)) * hipW + hipCorner;
+        } else if (y <= 115) {
+          const isMidBelly = y >= 99 && y <= 107;
+          frontEase = (isMidBelly ? 3.55 : 2.30) * spineW;
+          backEase = (y <= 103 ? 3.10 : 2.55) * spineW;
+        } else if (y <= 135) {
+          frontEase = (y <= 124 ? 1.45 : 0.65) * chestW;
+          backEase = (y <= 131 ? 1.75 : 0.95) * chestW;
+        } else if (y <= 143) {
+          backEase = 0.58 * chestW;
+        }
+
+        const effInF = inFront + frontEase;
+        const effOutF = outFront + frontEase;
+        const effInB = inBack + backEase;
+        const effOutB = outBack + backEase;
+
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        const qO = (ax / outRx) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / inRx) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // Open notched collar front cutout (y=141..148) for clean neck/chin clearance
+        if (y >= 141 && dz > 1.0 && ax <= 2.6 + (y - 141) * 0.75) continue;
+        if (y >= 146 && dz > 0.5 && ax < 7.8) continue;
+
+        // Clean full-height elliptical armholes on chest (y=116..145) clearing hanging & raised arms
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 15.5);
+          const zLoArm = -7.0 - armArch * 1.5;
+          const zHiArm = 5.4 + armArch * 1.4;
+          const maxChestSideX = y <= 122 ? 15.6 : (y >= 143 ? 13.4 : bodyRx - 2.7);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+
+        // Lateral arm-channel clearance on spine waist (y=99..115) clearing halfling/gnome hanging arms
+        if (y >= 99 && y <= 115 && ax > 15.0 && dz > -6.5 && dz < 4.5) continue;
+
+        // Split lower smithing coat-tails (y=77..98):
+        // - Wide side stride vents clearing hanging forearms/hands on halfling/gnome
+        if (isSkirt && ax > 15.4 && dz > -6.5 && dz < 7.2) continue;
+        // - Clean symmetric front riding split clearing thighs in stride poses
+        if (y <= 94 && dz > 1.5 && ax <= 3.6 + (94 - y) * 0.30) continue;
+        // - Centered rear vent clearing tailed races (cinder_tiefling tail at y<=96, |x|<=4)
+        if (y <= 96 && dz < -4.5 && ax <= 4.3) continue;
+
+        const region = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : (dz < -1 ? 'BACK' : 'ABDOMEN');
+
+        // 1. Standing forged collar with warm lining (y=145..148)
+        if (isCollar) {
+          const isInner = qI < 1.24;
+          const col = y === 148 ? p.steelHi : (isInner ? (y === 147 ? p.lining : p.liningDk) : p.steel);
+          const mat = isInner && y < 148 ? 'fabric' : 'forged_metal';
+          fm.write(x, y, z, craftTone(col, x, y, z, 0.035), mat, bone, region);
+          continue;
+        }
+
+        // 2. Riveted utility waist belt with copper anvil buckle (y=99..104)
+        if (isBelt) {
+          const isBuckle = dz > 4.5 && ax <= 3.3 && y >= 100 && y <= 103;
+          if (isBuckle) {
+            const inner = ax <= 1.5 && y >= 101 && y <= 102;
+            fm.write(x, y, z, craftTone(inner ? p.copperDk : p.copperHi, x, y, z, 0.03), 'brass', bone, region);
+          } else {
+            const isStud = y === 102 && Math.round(ax) % 4 === 0;
+            fm.write(x, y, z, craftTone(isStud ? p.copperHi : p.sootDk, x, y, z, 0.04), isStud ? 'brass' : 'fabric', bone, region);
+          }
+          continue;
+        }
+
+        // 3. Lower split forge coat-tails (y=77..98)
+        if (isSkirt) {
+          if (y <= 79) {
+            fm.write(x, y, z, craftTone(y === 77 ? p.steelDk : p.steel, x, y, z, 0.04), 'forged_metal', bone, region);
+            continue;
+          }
+          const isRivet = dz > 0 && (y === 82 || y === 89 || y === 95) && (Math.round(ax) === 9 || Math.round(ax) === 14);
+          if (isRivet) {
+            fm.write(x, y, z, craftTone(p.copperHi, x, y, z, 0.025), 'brass', bone, region);
+            continue;
+          }
+          const splitEdge = y <= 94 && dz > 1.5 && Math.abs(ax - (3.6 + (94 - y) * 0.30)) <= 1.3;
+          const rearVentTrim = y <= 96 && dz < -4.5 && Math.abs(ax - 4.3) <= 1.2;
+          if (splitEdge || rearVentTrim) {
+            fm.write(x, y, z, craftTone(p.copperDk, x, y, z, 0.035), 'brass', bone, region);
+            continue;
+          }
+          const isApron = dz > 2 && ax <= 11.5;
+          if (isApron) {
+            const base = ((x + y) & 1) === 0 ? p.soot : p.sootDk;
+            fm.write(x, y, z, craftTone(base, x, y, z, 0.055), 'fabric', bone, region);
+            continue;
+          }
+          const base = dz < 0 ? p.hideDk : (((x ^ y) & 3) === 0 ? p.hideHi : p.hide);
+          fm.write(x, y, z, craftTone(base, x, y, z, 0.055), 'fabric', bone, region);
+          continue;
+        }
+
+        // 4. Midriff & chest smithing coat details (y=105..144)
+        const isCenterPlacket = dz > 3 && ax <= 1.6 && y <= 140;
+        if (isCenterPlacket) {
+          const isBrassStud = y % 3 === 0;
+          fm.write(x, y, z, craftTone(isBrassStud ? p.copperHi : p.steelDk, x, y, z, 0.03), isBrassStud ? 'brass' : 'iron', bone, region);
+          continue;
+        }
+        const onPlastron = dz > 2 && y >= 127 && y <= 140 && Math.abs(ax - ((140 - y) * 0.65 + 2.2)) <= 1.35;
+        if (onPlastron) {
+          const isCopper = y % 3 === 0;
+          fm.write(x, y, z, craftTone(isCopper ? p.copperHi : p.steel, x, y, z, 0.035), isCopper ? 'brass' : 'forged_metal', bone, region);
+          continue;
+        }
+        // Forged shoulder yoke straps across upper chest/back (y=141..144)
+        if (y >= 141 && y <= 144 && ax >= 7.5 && ax <= 15.5) {
+          const isRim = y === 141 || y === 144;
+          fm.write(x, y, z, craftTone(isRim ? p.copperDk : p.steel, x, y, z, 0.035), isRim ? 'brass' : 'forged_metal', bone, region);
+          continue;
+        }
+        if (dz < -4 && (y === 129 || y === 130 || ax <= 1.3)) {
+          const isStud = Math.round(ax) % 4 === 0;
+          fm.write(x, y, z, craftTone(isStud ? p.copper : p.soot, x, y, z, 0.045), isStud ? 'brass' : 'fabric', bone, region);
+          continue;
+        }
+        const isApron = y <= 115 && dz > 2 && ax <= 9.5;
+        const base = isApron
+          ? (((x + y) & 2) === 0 ? p.soot : p.sootDk)
+          : (dz < 0 ? p.hideDk : (((x + y) & 3) === 0 ? p.hideHi : p.hide));
+        fm.write(x, y, z, craftTone(base, x, y, z, 0.055), 'fabric', bone, region);
       }
-      const onPlastron = dz > 2 && yy >= 128 && yy <= 140 && Math.abs(Math.abs(dx) - (140 - yy) * 0.7 - 2) <= 1.3;
-      if (onPlastron) {
-        return { color: yy % 3 === 0 ? p.copperHi : p.steel, material: yy % 3 === 0 ? 'brass' : 'forged_metal' };
-      }
-      if (dz < -4 && (yy === 130 || yy === 131 || Math.abs(dx) <= 1.2)) {
-        return { color: Math.abs(dx) % 5 === 0 ? p.copper : p.soot, material: Math.abs(dx) % 5 === 0 ? 'brass' : 'fabric' };
-      }
-      return { color: dz < 0 ? p.hideDk : ((x + yy) & 5) === 0 ? p.hideHi : p.hide, material: 'fabric' };
-    });
+    }
   }
 }
 
 function buildForgedSleeves(fm, pal) {
   const p = pal.p;
-  for (const side of [-1, 1]) {
-    const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
-    const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
-    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
-    const uaReg = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    const faReg = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
+  const armPow = 2.25;
+  const torsoPow = 2.42;
 
-    // Domed riveted forged pauldron anchored flush onto chest yoke & upper arm (y=137..147)
-    const pCx = side < 0 ? -21.5 : 20.5;
-    const pCz = -1.6;
-    for (let y = 137; y <= 147; y += 1) {
-      const f = (y - 137) / 10;
-      const rx = 8.4 - f * 1.6;
-      const rz = 9.0 - f * 1.6;
-      for (let z = -11; z <= 8; z += 1) {
-        for (let dx = -9; dx <= 9; dx += 1) {
-          const px = Math.round(pCx + dx);
-          if (y < 142 && side < 0 && px > -20) continue;
-          if (y < 142 && side > 0 && px < 19) continue;
-          const dist = Math.hypot(dx / rx, (z - pCz) / rz);
-          if (dist > 1.0 || dist < 0.66) continue;
-          if (y <= 140 && side * dx < -1.5) continue;
-          const isRim = y === 137 || y === 147 || dist >= 0.90;
-          const isRivet = (y === 140 || y === 144) && Math.abs(Math.round(z - pCz)) % 4 === 0 && side * dx > 1;
-          fm.write(
-            px, y, z,
-            isRivet ? p.copperHi : isRim ? p.copperDk : p.steel,
-            isRivet || isRim ? 'brass' : 'forged_metal',
-            shBone, uaReg
-          );
+  for (const sgn of [-1, 1]) {
+    const side = sgn < 0 ? 'L' : 'R';
+    const uaBone = `upperArm.${side}`;
+    const faBone = `forearm.${side}`;
+    const uaReg = `UPPER_ARM_${side}`;
+    const faReg = `FOREARM_${side}`;
+
+    // 1. Upper-arm heavy leather sleeves + riveted forged shoulder pauldrons (y=112..141)
+    // Pauldrons sit strictly outside the 12-race deltoid union (zero solid shoulder.L/R bricks!)
+    for (let y = 112; y <= 141; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const isPauldron = y >= 134;
+      const pT = isPauldron ? (y - 134) / 7 : 0;
+      const pauldronFlare = isPauldron ? Math.sin(pT * Math.PI) * 1.15 + 0.45 : 0;
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const deltoidEase = y >= 139 ? 1.55 : (y >= 135 ? 0.55 : (y >= 123 && y <= 128 ? 0.52 : (y >= 129 ? 0.25 : 0)));
+
+      const inRxLatBase = armRx + 1.72 + elbowEase * 0.35 + deltoidEase;
+      const inRxLatRear = armRx + 1.98 + elbowEase + deltoidEase;
+      const inRxMed = armRx + 0.90;
+      const inFront = armFront + (isPauldron ? 0.96 : 0.84);
+      const inBackBase = armBack + 1.38;
+      const inBackOuter = armBack + 1.68 + elbowEase * 0.35;
+      const wall = isPauldron ? 1.32 : 1.04;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall + pauldronFlare;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall + (isOuter ? pauldronFlare * 0.55 : 0);
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall * (isPauldron ? 0.92 : 1.0);
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Keep medial sleeve & pauldron strictly clear of torso ribcage/axilla across all 12 races
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          const insideTorsoMargin =
+            (worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0;
+          if (insideTorsoMargin) continue;
+          if (dx * sgn < -armRx * 0.35 && worldAbsX < 22.4) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+          if (y >= 139 && worldAbsX < 24.5) continue;
+
+          if (isPauldron) {
+            const isRim = y === 134 || y === 141 || qO >= 0.88;
+            const isRivet = (y === 137 || y === 140) && Math.abs(Math.round(dz)) % 3 === 0 && isOuter;
+            const col = isRivet ? p.copperHi : (isRim ? p.copperDk : (y >= 139 ? p.steelHi : p.steel));
+            const mat = isRivet || isRim ? 'brass' : 'forged_metal';
+            fm.write(x, y, z, craftTone(col, x, y, z, 0.035), mat, uaBone, uaReg);
+          } else {
+            const band = y === 115 || y === 124 || y === 132;
+            const rivet = band && Math.abs(dz) < 1.6 && isOuter;
+            const col = rivet ? p.copperHi : (band ? p.soot : (((x + y) & 3) === 0 ? p.hideDk : p.hide));
+            const mat = rivet ? 'brass' : 'fabric';
+            fm.write(x, y, z, craftTone(col, x, y, z, 0.05), mat, uaBone, uaReg);
+          }
         }
       }
     }
-    // Curved shoulder yoke cap welding pauldron solidly into chest collar
-    for (let s = 0; s <= 10; s += 1) {
-      const f = s / 10;
-      const px = (side < 0 ? -13 : 12) + side * s;
-      const py = Math.round(145.5 + Math.sin(f * Math.PI) * 1.6);
-      for (let z = -8; z <= 4; z += 1) {
-        if (Math.abs(z + 2.0) > 6.0 - Math.abs(f - 0.5) * 1.8) continue;
-        const isRim = z === -8 || z === 4 || s === 10;
-        fm.write(px, py, z, isRim ? p.copperDk : p.steel, isRim ? 'brass' : 'forged_metal', shBone, uaReg);
-        fm.write(px, py - 1, z, p.steelDk, 'forged_metal', shBone, uaReg);
-      }
-    }
-    // Rear shoulder yoke fill
-    for (let y = 144; y <= 149; y += 1) {
-      for (let x = -10; x <= 9; x += 1) {
-        fm.write(x, y, -10, y === 149 ? p.lining : p.hideDk, 'fabric', 'chest', 'BACK');
-      }
-    }
 
-    // Continuous upper arm sleeve tube (upperArm.L/R, y=111..139) bridging into pauldron & gauntlet
-    for (let y = 111; y <= 139; y += 1) {
-      const f = (139 - y) / 28;
-      const cx = side < 0 ? -23.0 - f * 4.5 : 22.0 + f * 4.5;
-      const cz = -1.8 - f * 0.2;
-      const rx = 7.4;
-      const rz = 8.2;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - cz;
-          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.70) continue;
-          if (side < 0 && x > -23 && y >= 122 && y <= 139) continue;
-          if (side > 0 && x < 22 && y >= 122 && y <= 139) continue;
-          const band = y === 114 || y === 126 || y === 137;
-          const rivet = band && Math.abs(dz) < 1.5;
-          fm.write(
-            x, y, z,
-            rivet ? p.copperHi : band ? p.soot : ((x + y) & 3) === 0 ? p.hideDk : p.hide,
-            rivet ? 'brass' : 'fabric',
-            uaBone, uaReg
-          );
-        }
-      }
-    }
+    // 2. Flared riveted heat-mitt forearm gauntlets (forearm.L/R, y=104..111)
+    // Ending at y=104 avoids standalone NPC anterior forearm sweep blowouts while preserving silhouette.
+    for (let y = 104; y <= 111; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
 
-    // Flared heat-mitt forearm gauntlet cuff (forearm.L/R, y=94..112) overlapping elbow cleanly
-    for (let y = 94; y <= 112; y += 1) {
-      const f = (112 - y) / 18;
-      const cx = side < 0 ? -27.5 - f * 3.0 : 26.5 + f * 3.0;
-      const cz = -1.8 + f * 4.6;
-      const rx = 6.7 + (f > 0.55 ? (f - 0.55) * 2.2 : 0);
-      const rz = 7.2 + (f > 0.55 ? (f - 0.55) * 2.2 : 0);
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - cz;
-          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (d > 1.0 || d < 0.70) continue;
-          const cuffTrim = y === 94 || y === 95 || y === 103 || y === 112;
-          fm.write(
-            x, y, z,
-            cuffTrim ? p.copper : y < 103 ? p.sootDk : p.soot,
-            cuffTrim ? 'brass' : 'iron',
-            faBone, faReg
-          );
+      const tLow = (111 - y) / 7;
+      const cuffFlare = tLow > 0.45 ? (tLow - 0.45) * 1.25 : 0;
+      const npcAntSweep = tLow * tLow * 1.35 + tLow * 1.15;
+      const elbowLatEase = y >= 107 ? 0.55 : 0.25;
+      const elbowFrontEase = y >= 108 ? (y - 107) * 0.32 : 0;
+
+      const inRxLatBase = armRx + 1.88 + elbowLatEase + cuffFlare * 0.22;
+      const inRxLatRear = armRx + 1.92 + elbowLatEase * 0.75 + cuffFlare * 0.20;
+      const inRxMed = armRx + 0.98;
+      const inFront = armFront + 1.05 + npcAntSweep + elbowFrontEase;
+      const inBackBase = armBack + 1.40;
+      const inBackOuter = armBack + 1.72;
+      const wall = 1.15 + cuffFlare * 0.35;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Clear halfling/gnome abdomen on medial forearm
+          const worldAbsX = Math.abs(x + 0.5);
+          if (worldAbsX < 23.0 && dx * sgn < -armRx * 0.40) continue;
+
+          const cuffTrim = y === 104 || y === 105 || y === 108 || y === 111;
+          const isRivet = y === 106 && isOuter && Math.abs(dz) < 1.4;
+          const col = isRivet ? p.copperHi : (cuffTrim ? p.copper : (y < 108 ? p.sootDk : p.soot));
+          const mat = (isRivet || cuffTrim) ? 'brass' : 'iron';
+          fm.write(x, y, z, craftTone(col, x, y, z, 0.04), mat, faBone, faReg);
         }
       }
     }
@@ -348,6 +550,10 @@ function assembleWearable(fm) {
     if (!buckets.has(v.bone)) buckets.set(v.bone, []);
     buckets.get(v.bone).push(v);
   }
+  const order = ['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'];
+  const wearableParts = order
+    .filter((b) => buckets.has(b) && buckets.get(b).length > 0)
+    .map((b) => ({ bone: b, voxels: buckets.get(b) }));
   return {
     id: COAT_ID,
     name: ASSET_ENTRY.label,
@@ -358,7 +564,7 @@ function assembleWearable(fm) {
     mountSlot: 'outer_top',
     layer: LAYER_ID,
     occludesBodyRegions: [],
-    wearableParts: _d2FilterSeamParts([...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels }))),
+    wearableParts,
   };
 }
 
@@ -427,11 +633,3 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
-
-// Pose-seam clearance voxels removed to prevent joint interpenetration across neutral/raise/step/stride.
-const _D2_SEAM_CLEAR = new Set([]);
-function _d2FilterSeamParts(parts) {
-  return parts
-    .map((part) => ({ bone: part.bone, voxels: part.voxels.filter((v) => !_D2_SEAM_CLEAR.has(v.x + ',' + v.y + ',' + v.z)) }))
-    .filter((part) => part.voxels.length > 0);
-}

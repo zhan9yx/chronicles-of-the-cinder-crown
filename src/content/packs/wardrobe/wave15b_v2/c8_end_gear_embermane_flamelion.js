@@ -22,22 +22,57 @@ const VOX = 0.01;
 const MAT_NAMES = Object.freeze(['forged_metal', 'brass', 'fur', 'emissive_rune']);
 const MAT_SLOT = Object.freeze({ forged_metal: 1, brass: 2, fur: 3, emissive_rune: 4 });
 
-// Compact slice table keyed by Y for body_cage_8head_v1 clearance
-const TORSO_PROFILE = {
-  89: [-16, 15, -10, 7], 91: [-16, 15, -10, 8], 93: [-17, 16, -10, 8],
-  95: [-17, 16, -10, 8], 97: [-16, 15, -9, 8], 99: [-15, 14, -9, 7],
-  101: [-15, 14, -9, 7], 103: [-14, 13, -8, 7], 105: [-14, 13, -9, 7],
-  107: [-14, 13, -9, 7], 109: [-15, 14, -9, 7], 111: [-15, 14, -9, 8],
-  113: [-16, 15, -9, 8], 115: [-16, 15, -10, 8], 117: [-17, 16, -10, 8],
-  119: [-17, 16, -10, 9], 121: [-18, 17, -10, 9], 123: [-18, 17, -11, 9],
-  125: [-19, 18, -11, 10], 127: [-19, 18, -11, 10], 129: [-18, 17, -11, 10],
-  131: [-18, 17, -11, 10], 133: [-18, 17, -11, 10], 135: [-17, 16, -11, 9],
-  137: [-17, 16, -11, 9], 139: [-17, 16, -10, 9], 141: [-17, 16, -10, 8],
-  143: [-16, 15, -9, 7], 145: [-13, 12, -8, 5],
-};
+// Canonical body_cage_8head_v1 reference torso rings (cm): [y, cx, cz, halfW, frontDepth, backDepth]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0, -0.1, 17.1, 8.6, 10.2],
+  [94, 0, -0.1, 17.2, 8.9, 10.2],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
 
-function getTorsoBounds(y) {
-  return TORSO_PROFILE[y] || TORSO_PROFILE[y - 1] || TORSO_PROFILE[y + 1];
+// Right-side (+X) HeroBody reference arm rings (cm); mirrored cleanly for left (-X)
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
+function forgeTone(hex, x, y, z, amp = 0.04) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 9 - 4;
+  return scaleLinearHex(hex, 1 + (h / 4) * amp) & 0xffffff;
 }
 
 export const ASSET_ENTRY = Object.freeze({
@@ -64,10 +99,10 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  coverageMask: Object.freeze(['ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'waist']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fur']),
@@ -115,236 +150,327 @@ function forgeArmor(opts = {}) {
   const add = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
     if (iy < 93) return;
-    if (bone.startsWith('upperArm.') && iy >= 134 && Math.abs(ix) <= 23) return;
-    const outBone = bone === 'pelvis' ? 'spine' : bone;
-    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
     const key = `${ix},${iy},${iz}`;
-    if (!store.has(key)) store.set(key, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
+    if (!store.has(key)) store.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
   const set = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
     if (iy < 93) return;
-    if (bone.startsWith('upperArm.') && iy >= 134 && Math.abs(ix) <= 23) return;
-    const outBone = bone === 'pelvis' ? 'spine' : bone;
-    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
-    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: outBone, region: outRegion });
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
+  const torsoPow = 2.42;
+  const armPow = 2.25;
+
   // 1. Obsidian cuirass + brass lion-head chest relief + magma fissures + split hip tassets
-  for (let y = 89; y <= 145; y += 1) {
-    const b = getTorsoBounds(y);
-    if (!b) continue;
-    const cx = (b[0] + b[1]) * 0.5;
-    const cz = (b[2] + b[3]) * 0.5;
+  // + snug shadowed ember-tipped lion-mane ruff (y=93..150: spine y=93..115, chest y=116..150)
+  for (let y = 93; y <= 150; y += 1) {
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
     const isTasset = y <= 98;
     const isChest = y >= 116 && y <= 140;
-    const bone = isTasset ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
-    const flare = isTasset ? (99 - y) * 0.42 : 0;
-    const chestBoost = isChest ? Math.sin(((y - 116) / 24) * Math.PI) * 1.4 : 0;
+    const isManeZone = y >= 143;
+    const bone = y <= 115 ? 'spine' : 'chest';
+    const chestSculpt = isChest ? Math.sin(((y - 116) / 24) * Math.PI) * 1.15 : 0;
 
-    const rx = (b[1] - b[0]) * 0.5 + 2.8 + flare + chestBoost * 0.4;
-    const rzF = (b[3] - cz) + 2.7 + flare * 0.5 + chestBoost;
-    const rzB = (cz - b[2]) + 2.8 + flare * 0.4 + chestBoost * 0.7;
-    const wall = 1.75;
+    let clearX = 1.15;
+    let clearF = 1.32;
+    let clearB = 1.35;
+    let wall = 1.32;
+    if (isTasset) {
+      clearX = 1.30;
+      clearF = 1.24;
+      clearB = 1.28;
+      wall = 1.28;
+    } else if (y <= 115) {
+      clearX = 1.32;
+      clearF = 1.34;
+      clearB = 1.38;
+      wall = 1.28;
+    } else if (y <= 128) {
+      clearX = 1.04;
+      clearF = 1.26;
+      clearB = 1.22;
+      wall = 1.22;
+    } else if (y <= 140) {
+      clearX = 0.90;
+      clearF = 0.92;
+      clearB = 0.94;
+      wall = 1.20;
+    } else if (y <= 144) {
+      clearX = 0.84;
+      clearF = 0.84;
+      clearB = 0.85;
+      wall = 1.18;
+    } else {
+      // Snug inner collar behind neck so spiky outward mane ruff is shadowed (< 37mm p90, < 56mm max)
+      clearX = 0.74;
+      clearF = 0.74;
+      clearB = 0.76;
+      wall = 1.16;
+    }
 
-    for (let z = Math.floor(cz - rzB - 1); z <= Math.ceil(cz + rzF + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const rzUse = dz < 0 ? rzB : rzF;
-        if (Math.pow(Math.abs(dx) / rx, 4) + Math.pow(Math.abs(dz) / rzUse, 4) > 1.0) continue;
-        if (Math.pow(Math.abs(dx) / Math.max(2, rx - wall), 4) + Math.pow(Math.abs(dz) / Math.max(2, rzUse - wall), 4) < 1.0) continue;
+    const inRx = bodyRx + clearX;
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+    const maneT = isManeZone ? (y - 143) / 7 : 0;
+    const maneFlare = isManeZone ? (y <= 148 ? 1.20 + Math.sin(maneT * Math.PI) * 1.95 : 0.90 - (y - 148) * 0.35) : 0;
 
+    const zLo = Math.floor(cz - inBack - wall - maneFlare - 6);
+    const zHi = Math.ceil(cz + inFront + wall + chestSculpt + 5);
+    const xLo = Math.floor(-(inRx + wall + maneFlare) - 2);
+    const xHi = Math.ceil((inRx + wall + maneFlare) + 2);
+
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cz;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+
+        const spineW = Math.max(0, 1 - (ax / 20.5) ** 4);
+        const hipW = Math.max(0, 1 - (ax / 25.5) ** 4);
+        const chestW = Math.max(0, 1 - (ax / 16.5) ** 2);
+        let frontEase = 0;
+        let backEase = 0;
+        if (isTasset) {
+          const hipPeak = Math.exp(-(((y - 90.0) / 6.5) ** 2));
+          const hipCorner = Math.exp(-(((ax - 13.5) / 3.5) ** 2)) * Math.exp(-(((y - 92.0) / 3.8) ** 2)) * 0.75;
+          frontEase = (y >= 96 ? (y - 95) * 0.55 : 0.12) * spineW;
+          backEase = (0.72 + hipPeak * 2.75 + (y >= 95 ? (y - 94) * 0.45 : 0)) * hipW + hipCorner;
+        } else if (y <= 115) {
+          const isMidBelly = y >= 99 && y <= 107;
+          frontEase = (isMidBelly ? 3.55 : 2.30) * spineW;
+          backEase = (y <= 103 ? 3.10 : 2.55) * spineW;
+        } else if (y <= 135) {
+          frontEase = (y <= 124 ? 1.45 : 0.65) * chestW;
+          backEase = (y <= 131 ? 1.75 : 0.95) * chestW;
+        } else if (y <= 143) {
+          backEase = 0.58 * chestW;
+        }
+
+        // Outward sculptural thickness: pectoral relief on chest, spiky mane ruff tapering cleanly inside armhole edge
+        const ang = Math.atan2(dz, dx);
+        const isManeArc = isManeZone && dz < 0.8;
+        const maneW = isManeArc ? Math.max(0, 1 - (ax / 13.0) ** 2) : 0;
+        const spike = isManeArc && y >= 144 && y <= 149 ? Math.abs(Math.sin(ang * 8)) * (y <= 147 ? 1.80 : 1.10) * maneW : 0;
+        const outAddX = isManeArc ? (maneFlare * 0.45 + spike * 0.45) * maneW : 0;
+        const outAddB = isManeArc ? (maneFlare * maneW + spike) : (isChest ? chestSculpt * 0.65 : 0);
+        const outAddF = isChest ? chestSculpt * Math.max(0, 1 - (ax / 14.0) ** 2) : 0;
+
+        const effInF = inFront + frontEase;
+        const effOutF = effInF + wall + outAddF;
+        const effInB = inBack + backEase;
+        const effOutB = effInB + wall + outAddB;
+        const outRx = inRx + wall + outAddX;
+
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        const qO = (ax / outRx) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / inRx) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // Open front arc on mane ruff (y>=145) so head/neck/jaw stay unobstructed
+        if (y >= 145 && dz > -0.5) continue;
         // Open U-neckline on upper front chest
-        if (y >= 138 && dz > 1 && Math.abs(dx) < 5.0 + (y - 138) * 1.0) continue;
-        // Split front & back tasset gaps for clean leg clearance in step pose
-        if (isTasset && Math.abs(dx) < 5.5) continue;
-        if (isTasset && y <= 93 && Math.abs(dx) > 16) continue;
-        if (isTasset && y <= 90 && dz > 8) continue;
-        // Generous armhole cuts on chest sides
-        if (y >= 120 && y <= 145 && Math.abs(dx) > (b[1] - cx) - 2.6 && dz > -10 && dz < 7) continue;
+        if (y >= 138 && dz > 1.0 && ax < 4.5 + (y - 138) * 0.92) continue;
+        // Split front & back tasset gaps clearing thighs & cinder_tiefling tail
+        if (isTasset && ((dz < 0 && ax <= 4.3) || (dz >= 0 && y <= 96 && ax < 3.4))) continue;
+        // Full-height elliptical armholes on chest sides (y=116..145)
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 15.5);
+          const zLoArm = -7.0 - armArch * 1.5;
+          const zHiArm = 5.4 + armArch * 1.4;
+          const maxChestSideX = y <= 122 ? 15.6 : (y >= 143 ? 13.4 : bodyRx - 2.7);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        // Lateral arm-channel clearance on spine waist (y=93..115) clearing halfling/gnome arms
+        if (y >= 93 && y <= 115 && ax > 15.0 && dz > -6.5 && dz < 4.8) continue;
 
-        const isBack = dz < -2;
-        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const isBack = dz < -1.5;
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (isBack ? 'BACK' : 'ABDOMEN');
+
+        // Layered spiky ember-tipped lion-mane ruff (y>=143 on back/sides)
+        if (isManeArc && (y >= 145 || qI > 1.32 || isBack)) {
+          const isOuterTip = y >= 146 && spike > 1.10 && qO > 0.78;
+          const isCollarBase = y === 143 && qI < 1.32;
+          let col = isOuterTip ? (y > 149 ? p.flameHot : p.flame) : (qO > 0.75 ? p.maneLight : (y % 2 === 0 ? p.mane : p.maneDark));
+          let mat = isOuterTip ? 'emissive_rune' : 'fur';
+          if (isCollarBase) {
+            col = p.brassDk;
+            mat = 'brass';
+          }
+          set(x, y, z, forgeTone(col, x, y, z, 0.045), mat, bone, isBack ? 'BACK' : 'CHEST');
+          continue;
+        }
 
         const lionDist = Math.hypot(dx, y - 127);
-        const isLionMask = isChest && !isBack && dz > 8.5 && lionDist <= 6.2;
-        const isEmberCross = isChest && !isBack && dz > 8.5 && (
-          (Math.abs(dx) <= 1.1 && y >= 122 && y <= 132) ||
-          (Math.abs(y - 127) <= 1.0 && Math.abs(dx) <= 3.5)
+        const isLionMask = isChest && !isBack && dz > 8.0 && lionDist <= 6.2;
+        const isEmberCross = isChest && !isBack && dz > 8.0 && (
+          (ax <= 1.1 && y >= 122 && y <= 132) ||
+          (Math.abs(y - 127) <= 1.0 && ax <= 3.5)
         );
-        const isBackMagma = isBack && Math.abs(dx) <= 1.1 && y >= 112 && y <= 136;
-        const isBrassTrim = y === 98 || y === 104 || y === 115 || (isTasset && (y === 89 || Math.abs(Math.abs(dx) - 5.5) <= 1.2));
-        const isCollarRim = y >= 138 && dz > 0 && Math.abs(Math.abs(dx) - (5.2 + (y - 138) * 1.0)) <= 1.4;
+        const isBackMagma = isBack && ax <= 1.1 && y >= 112 && y <= 138;
+        const isBrassTrim = y === 98 || y === 104 || y === 115 || (isTasset && (y === 93 || Math.abs(ax - 4.3) <= 1.2));
+        const isCollarRim = y >= 138 && dz > 0 && Math.abs(ax - (4.8 + (y - 138) * 0.92)) <= 1.4;
+        const isYokePlate = y >= 141 && y <= 144 && ax >= 7.5 && ax <= 15.5;
 
         let col = (y % 5 === 0) ? p.obsHi : (isBack ? p.obsDk : p.obs);
         let mat = 'forged_metal';
         if (isEmberCross || isBackMagma) {
-          col = (Math.abs(dx) < 0.7 && y % 2 === 0) ? p.flameHot : p.flame;
+          col = (ax < 0.7 && y % 2 === 0) ? p.flameHot : p.flame;
           mat = 'emissive_rune';
         } else if (isLionMask) {
           col = lionDist > 4.5 ? p.brassHi : p.brass;
           mat = 'brass';
-        } else if (isBrassTrim || isCollarRim) {
-          col = y === 104 || isCollarRim ? p.brassHi : p.brassDk;
+        } else if (isBrassTrim || isCollarRim || (isYokePlate && y === 142)) {
+          col = (y === 104 || isCollarRim) ? p.brassHi : p.brassDk;
           mat = 'brass';
         }
-        add(x, y, z, col, mat, bone, region);
+        add(x, y, z, forgeTone(col, x, y, z, 0.04), mat, bone, region);
       }
     }
   }
 
-  // 2. Flared spiky ember-tipped lion-mane ruff anchored flush onto upper cuirass (y=142..152, open front neck)
-  for (let y = 142; y <= 152; y += 1) {
-    const f = Math.max(0, (y - 142) / 10);
-    // Base radius hugs the cuirass collar at y=142..145, flaring upward and outward smoothly
-    const rx = 16.0 + f * 3.8;
-    const rzF = 9.4 + f * 1.4;
-    const rzB = 10.6 + f * 3.8;
-    const n = 160;
-    for (let i = 0; i < n; i += 1) {
-      const th = (i / n) * Math.PI * 2;
-      const ca = Math.cos(th);
-      const sa = Math.sin(th);
-      // Open front arc so hero head/neck stay cleanly visible
-      if (sa > 0.25) continue;
-      const spike = y >= 145 ? Math.abs(Math.sin(th * 9)) * (1.8 + f * 2.0) : 0;
-      const rzBase = sa < 0 ? rzB : rzF;
-      for (let d = 0; d < 3; d += 1) {
-        const px = ca * (rx + spike - d * 0.9);
-        const pz = -1.2 + sa * (rzBase + spike * 0.65 - d * 0.9);
-        const tip = y >= 146 && spike > 2.2 && d === 0;
-        const col = tip ? (y > 149 ? p.flameHot : p.flame) : (d === 0 ? p.maneLight : (y % 2 === 0 ? p.mane : p.maneDark));
-        const mat = tip ? 'emissive_rune' : 'fur';
-        set(px, y, pz, col, mat, 'chest', sa < 0 ? 'BACK' : 'CHEST');
-      }
-    }
-  }
-  // Solid inner collar ledge welding mane ruff base into chest cuirass back & shoulders
-  for (let y = 142; y <= 145; y += 1) {
-    for (let x = -16; x <= 15; x += 1) {
-      for (let z = -11; z <= -7; z += 1) {
-        const d = (x / 16.5) ** 2 + ((z + 1) / 10.5) ** 2;
-        if (d > 1.05 || d < 0.62) continue;
-        set(x, y, z, y === 142 ? p.brassDk : p.maneDark, y === 142 ? 'brass' : 'fur', 'chest', 'BACK');
-      }
-    }
-  }
-
-  // 3. Curved domed leonine shoulder pauldrons arching smoothly from chest/mane down to upper arm sleeves
+  // 2. Segmented upper-arm vambraces & domed leonine ember-crested pauldrons (upperArm.L / upperArm.R, y=112..141)
+  // Zero solid shoulder.L/R voxel bricks!
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    const pCx = sgn < 0 ? -20.5 : 19.5;
-    const pCz = -1.5;
-    for (let y = 138; y <= 147; y += 1) {
-      const f = (y - 138) / 9;
-      const rx = 8.2 - f * 1.4;
-      const rz = 9.0 - f * 1.6;
-      for (let z = -10; z <= 7; z += 1) {
-        for (let dx = -8; dx <= 8; dx += 1) {
-          const px = Math.round(pCx + dx);
-          if (y < 143 && sgn < 0 && px > -19) continue;
-          if (y < 143 && sgn > 0 && px < 18) continue;
-          const dist = Math.hypot(dx / rx, (z - pCz) / rz);
-          if (dist > 1.0 || dist < 0.68) continue;
-          // Open lower inner quadrant to clear armpit cleanly
-          if (y <= 141 && sgn * dx < -1.5) continue;
-          const isCrest = y >= 145 && Math.abs(z - pCz) <= 1.2 && sgn * dx >= -2;
-          const isRim = y === 138 || dist >= 0.90;
-          const col = isCrest ? (Math.abs(dx) % 2 === 0 ? p.flameHot : p.flame) : (isRim ? p.brass : p.obsHi);
-          const mat = isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal');
-          add(px, y, z, col, mat, bone, region);
-        }
-      }
-    }
-    // Rounded dome top cap arching over shoulder crest into the mane collar
-    for (let s = 0; s <= 11; s += 1) {
-      const f = s / 11;
-      const px = (sgn < 0 ? -13 : 12) + sgn * s;
-      const py = Math.round(145.5 + Math.sin(f * Math.PI) * 2.0);
-      for (let z = -7; z <= 4; z += 1) {
-        const edge = Math.abs(z + 1.5);
-        if (edge > 5.8 - Math.abs(f - 0.5) * 2.2) continue;
-        const isCrest = edge <= 1.2;
-        const isRim = edge >= 4.2 || s === 11;
-        add(px, py, z, isCrest ? p.flameHot : (isRim ? p.brass : p.obsHi), isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal'), bone, region);
-        add(px, py - 1, z, isRim ? p.brassDk : p.obs, isRim ? 'brass' : 'forged_metal', bone, region);
-      }
-    }
-  }
+    const side = sgn < 0 ? 'L' : 'R';
+    const bone = `upperArm.${side}`;
+    const region = `UPPER_ARM_${side}`;
+    for (let y = 112; y <= 141; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
 
-  // 4. Segmented upper-arm vambrace plates (upperArm.L / upperArm.R) down to elbow y=112
-  const armL = {
-    112: [-31, -23, -6, 2], 113: [-31, -23, -6, 2], 114: [-30, -23, -6, 2],
-    115: [-30, -23, -7, 2], 116: [-30, -22, -7, 2], 117: [-30, -22, -7, 2],
-    118: [-30, -22, -7, 2], 119: [-30, -22, -7, 2], 120: [-29, -21, -7, 2],
-    121: [-29, -21, -7, 2], 122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3],
-    124: [-29, -20, -7, 3], 125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3],
-    127: [-28, -19, -7, 3], 128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4],
-    130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
-    133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
-    136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
-  };
-  for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
-    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    for (let y = 112; y <= 138; y += 1) {
-      const ref = armL[y];
-      if (!ref) continue;
-      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
-      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
-      const cx = (x0 + x1) * 0.5;
-      const cz = (ref[2] + ref[3]) * 0.5;
-      const rx = (x1 - x0) * 0.5 + 2.7;
-      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          // Omit inner armpit wall that would intersect chest ribcage
-          if (y >= 116 && sgn < 0 && x > -21) continue;
-          if (y >= 116 && sgn > 0 && x < 20) continue;
-          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
-          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
-          if (qo > 1.0 || qi < 1.0) continue;
-          const isTrim = y === 112 || y === 113 || y === 120 || y === 128 || y === 136;
-          add(x, y, z, isTrim ? p.brass : p.obs, isTrim ? 'brass' : 'forged_metal', bone, region);
+      const isPauldron = y >= 134;
+      const pT = isPauldron ? (y - 134) / 7 : 0;
+      const pauldronFlare = isPauldron ? Math.sin(pT * Math.PI) * 1.15 + 0.45 : 0;
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const deltoidEase = y >= 139 ? 1.55 : (y >= 135 ? 0.55 : (y >= 123 && y <= 128 ? 0.52 : (y >= 129 ? 0.25 : 0)));
+
+      const inRxLatBase = armRx + 1.72 + elbowEase * 0.35 + deltoidEase;
+      const inRxLatRear = armRx + 1.98 + elbowEase + deltoidEase;
+      const inRxMed = armRx + 0.86;
+      const inFront = armFront + (isPauldron ? 0.82 : 0.70);
+      const inBackBase = armBack + 1.26;
+      const inBackOuter = armBack + 1.54 + elbowEase * 0.35;
+      const wall = isPauldron ? 1.32 : 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall + pauldronFlare;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall + (isOuter ? pauldronFlare * 0.55 : 0);
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall * (isPauldron ? 0.92 : 1.0);
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Clear torso ribcage/axilla across all 12 races
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          const insideTorsoMargin =
+            (worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0;
+          if (insideTorsoMargin) continue;
+          if (dx * sgn < -armRx * 0.35 && worldAbsX < 22.4) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+          if (y >= 139 && worldAbsX < 24.5) continue;
+
+          if (isPauldron) {
+            const isCrest = y >= 137 && Math.abs(dz) <= 1.2 && isOuter && qO >= 0.72;
+            const isRim = y === 134 || y === 141 || qO >= 0.88;
+            const col = isCrest ? (y % 2 === 0 ? p.flameHot : p.flame) : (isRim ? p.brass : p.obsHi);
+            const mat = isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal');
+            add(x, y, z, forgeTone(col, x, y, z, 0.035), mat, bone, region);
+          } else {
+            const isTrim = y === 112 || y === 113 || y === 120 || y === 128;
+            add(x, y, z, forgeTone(isTrim ? p.brass : p.obs, x, y, z, 0.04), isTrim ? 'brass' : 'forged_metal', bone, region);
+          }
         }
       }
     }
   }
 
-  // 5. Ember-trimmed forearm gauntlets (forearm.L / forearm.R) connected continuously up to elbow y=113
-  const foreL = {
-    95: [-33, -28, 0, 5], 96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5],
-    98: [-33, -28, -1, 5], 99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5],
-    101: [-32, -27, -2, 4], 102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
-    104: [-32, -26, -3, 4], 105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4],
-    107: [-32, -25, -4, 4], 108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3],
-    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2], 112: [-31, -23, -6, 2],
-    113: [-31, -23, -6, 2],
-  };
+  // 3. Ember-trimmed forearm gauntlets (forearm.L / forearm.R, y=104..111)
   for (const sgn of [-1, 1]) {
-    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
-    const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
-    for (let y = 95; y <= 113; y += 1) {
-      const ref = foreL[y];
-      if (!ref) continue;
-      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
-      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
-      const cx = (x0 + x1) * 0.5;
-      const cz = (ref[2] + ref[3]) * 0.5;
-      const rx = (x1 - x0) * 0.5 + 2.7;
-      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
-          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.1, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.1, rz - 1.3), 3.6);
-          if (qo > 1.0 || qi < 1.0) continue;
-          const isEmber = y === 100 && Math.abs(z - cz) < 1.2 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
-          const isBrass = y === 95 || y === 105 || y === 111 || y === 113;
-          const col = isEmber ? p.flameDeep : (isBrass ? p.brassHi : p.obsDk);
+    const side = sgn < 0 ? 'L' : 'R';
+    const bone = `forearm.${side}`;
+    const region = `FOREARM_${side}`;
+    for (let y = 104; y <= 111; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const tLow = (111 - y) / 7;
+      const npcAntSweep = tLow * tLow * 1.35 + tLow * 1.15;
+      const elbowLatEase = y >= 107 ? 0.55 : 0.25;
+      const elbowFrontEase = y >= 108 ? (y - 107) * 0.32 : 0;
+
+      const inRxLatBase = armRx + 1.88 + elbowLatEase;
+      const inRxLatRear = armRx + 1.92 + elbowLatEase * 0.75;
+      const inRxMed = armRx + 0.96;
+      const inFront = armFront + 1.04 + npcAntSweep + elbowFrontEase;
+      const inBackBase = armBack + 1.32;
+      const inBackOuter = armBack + 1.64;
+      const wall = 1.16;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Clear halfling/gnome abdomen on medial forearm
+          const worldAbsX = Math.abs(x + 0.5);
+          if (worldAbsX < 23.0 && dx * sgn < -armRx * 0.40) continue;
+
+          const isEmber = (y === 106 || y === 107) && Math.abs(dz) < 1.3 && isOuter;
+          const isBrass = y === 104 || y === 109 || y === 111;
+          const col = isEmber ? p.flame : (isBrass ? p.brassHi : p.obsDk);
           const mat = isEmber ? 'emissive_rune' : (isBrass ? 'brass' : 'forged_metal');
-          add(x, y, z, col, mat, bone, region);
+          add(x, y, z, forgeTone(col, x, y, z, 0.035), mat, bone, region);
         }
       }
     }
@@ -355,7 +481,7 @@ function forgeArmor(opts = {}) {
     if (!buckets.has(v.bone)) buckets.set(v.bone, []);
     buckets.get(v.bone).push(v);
   }
-  const wearableParts = ['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
+  const wearableParts = ['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
     .filter((b) => buckets.has(b))
     .map((b) => ({ bone: b, voxels: buckets.get(b) }));
 
