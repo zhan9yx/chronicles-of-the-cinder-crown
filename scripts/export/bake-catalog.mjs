@@ -44,6 +44,12 @@ import {
 } from './build-full-catalog-registry.mjs';
 import { artifactIntact, publishStagedAsset } from './world-bake/artifacts.mjs';
 import { parseBatchSpec, sliceBatch } from './world-bake/batch.mjs';
+import {
+  DEFAULT_FAILED_MANIFEST_FILENAME,
+  classifyBakeError,
+  loadFailedManifest,
+  reconcileFailedManifest,
+} from './world-bake/failed-manifest.mjs';
 import { loadHabitatProfiles, verifyHabitatAsset } from './world-bake/habitat-policy.mjs';
 import {
   LANDFORM_CATALOG_PATH,
@@ -493,6 +499,7 @@ export const DEFAULT_CATALOG_MAX_CVOX_BYTES = 2 * 1024 * 1024;
 export const DEFAULT_CATALOG_MAX_GLB_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_BAKE_CHUNK_SIZE = 64;
 export const DEFAULT_BAKE_CACHE_FILENAME = '.bake_cache.json';
+export { DEFAULT_FAILED_MANIFEST_FILENAME };
 const LEGACY_BAKE_CACHE_FILENAME = '.bake-cache-index.json';
 const CHUNK_WORKER_MAX_OLD_SPACE_MB = 4096;
 
@@ -1015,16 +1022,25 @@ function readJson(filename, fallback) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
 }
 
-function loadBakeCacheStore(outDir) {
+function loadBakeCacheState(outDir) {
   try {
     const primaryPath = path.join(outDir, DEFAULT_BAKE_CACHE_FILENAME);
     const raw = readJson(primaryPath, null) ?? readJson(path.join(outDir, LEGACY_BAKE_CACHE_FILENAME), null);
     const entries = raw?.entries ?? raw;
-    if (entries && typeof entries === 'object' && !Array.isArray(entries)) return { ...entries };
+    const registryVerification = raw?.registryVerification && typeof raw.registryVerification === 'object'
+      ? raw.registryVerification
+      : null;
+    if (entries && typeof entries === 'object' && !Array.isArray(entries)) {
+      return { entries: { ...entries }, registryVerification };
+    }
   } catch {
     // A damaged cache is disposable. The on-disk manifest and artifacts remain installed.
   }
-  return {};
+  return { entries: {}, registryVerification: null };
+}
+
+function loadBakeCacheStore(outDir) {
+  return loadBakeCacheState(outDir).entries;
 }
 
 export function writeJsonAtomic(targetPath, obj) {
@@ -1060,21 +1076,48 @@ function positiveInteger(value, label, fallback) {
   return value;
 }
 
-function tryLoadRegistry() {
-  const registryStat = fs.statSync(DEFAULT_REGISTRY_PATH, { throwIfNoEntry: false });
-  if (!registryStat) return null;
-  const immediateSources = [
+function listRegistryImmediateSources() {
+  return [
     path.join(REPO_ROOT, 'src/content/packs/manifest.json'),
     path.join(REPO_ROOT, 'data/asset_standards/asset_id_aliases.v1.json'),
     LANDFORM_CATALOG_PATH,
     QUALITY_FINDINGS_PATH,
     ...Array.from(loadPackRecords().values(), pack => path.resolve(REPO_ROOT, 'src/content/packs', pack.modulePath)),
   ];
-  if (immediateSources.some(file => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs > registryStat.mtimeMs)) {
-    return null;
+}
+
+function computeRegistrySourcesDigest(files) {
+  const hash = crypto.createHash('sha256');
+  for (const file of files) {
+    hash.update(file);
+    hash.update('\0');
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    if (stat?.isFile()) {
+      hash.update(fs.readFileSync(file));
+    } else {
+      hash.update('<missing>');
+    }
+    hash.update('\0');
   }
+  return hash.digest('hex');
+}
+
+function tryLoadRegistry(registryVerification = null) {
+  const registryStat = fs.statSync(DEFAULT_REGISTRY_PATH, { throwIfNoEntry: false });
+  if (!registryStat) return null;
+  const immediateSources = listRegistryImmediateSources();
+  const mtimeFresh = !immediateSources.some(
+    file => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs > registryStat.mtimeMs,
+  );
   const registry = readJson(DEFAULT_REGISTRY_PATH, null);
-  return registry?.entries?.every(row => row.worldBakeRoute) ? registry : null;
+  if (!registry?.entries?.every(row => row.worldBakeRoute)) return null;
+  if (mtimeFresh) return registry;
+  if (registryVerification &&
+      registryVerification.registrySha256 === registry.contentSha256 &&
+      registryVerification.immediateSourcesDigest === computeRegistrySourcesDigest(immediateSources)) {
+    return registry;
+  }
+  return null;
 }
 
 function makeBakeTargets(registry, recipes, tags, findings) {
@@ -1135,12 +1178,13 @@ function packSourceDigests() {
 }
 
 function computeBakeConfig(target, profile, options, source) {
-  const strictMaterials = Boolean(profile);
+  const hasProfile = Boolean(profile);
+  const strictMaterials = hasProfile || Boolean(options.strictMaterials);
   const variant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
-  const meshMode = !strictMaterials && options.meshMode === 'vertex' ? 'vertex' : 'atlas';
-  const skipCvox = !strictMaterials && Boolean(options.skipCvox);
-  const maxCvoxBytes = strictMaterials ? Infinity : options.maxCvoxBytes ?? DEFAULT_CATALOG_MAX_CVOX_BYTES;
-  const maxGlbBytes = strictMaterials ? 16 * 1024 * 1024 : options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
+  const meshMode = !hasProfile && options.meshMode === 'vertex' ? 'vertex' : 'atlas';
+  const skipCvox = !hasProfile && Boolean(options.skipCvox);
+  const maxCvoxBytes = hasProfile ? Infinity : options.maxCvoxBytes ?? DEFAULT_CATALOG_MAX_CVOX_BYTES;
+  const maxGlbBytes = hasProfile ? 16 * 1024 * 1024 : options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
   const packContentHash = source.forTarget(target);
   const config = {
     entryId: target.entryId, packId: target.packId, packContentHash, toolchain: source.geometryToolchain,
@@ -1177,7 +1221,7 @@ function sortedFields(record) {
   return Object.fromEntries(Object.entries(record).sort(([a], [b]) => asciiCompare(a, b)));
 }
 
-function writeBakeState(outDir, bundle, entries, cache) {
+function writeBakeState(outDir, bundle, entries, cache, registryVerification = null) {
   const catalogManifestPath = path.join(outDir, 'catalog_manifest.json');
   const cachePath = path.join(outDir, DEFAULT_BAKE_CACHE_FILENAME);
   const previous = loadManifest(outDir);
@@ -1192,7 +1236,12 @@ function writeBakeState(outDir, bundle, entries, cache) {
     manifest.generatedAt = new Date().toISOString();
     writeJsonAtomic(catalogManifestPath, manifest);
   }
-  const cacheData = { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: sortedFields(cache) };
+  const cacheData = {
+    schemaVersion: 1,
+    bakerVersion: BAKER_VERSION,
+    ...(registryVerification ? { registryVerification } : {}),
+    entries: sortedFields(cache),
+  };
   let previousCache;
   try { previousCache = readJson(cachePath, null); } catch { previousCache = null; }
   if (canonicalJson(previousCache) !== canonicalJson(cacheData)) writeJsonAtomic(cachePath, cacheData);
@@ -1271,10 +1320,10 @@ function runChunkChildProcess(chunkIds, options) {
   if (options.force) args.push('--force');
   if (options.quiet) args.push('--quiet');
   if (options.worldMetadata) args.push('--_world-catalog');
+  if (options.strictMaterials) args.push('--strict-materials');
   if (options.tagPath) args.push('--tags', options.tagPath);
   if (options.resPrefix) args.push('--res-prefix', options.resPrefix);
-  // Always return per-ID failures to the parent, which applies its error policy.
-  args.push('--continue-on-error');
+  if (options.continueOnError) args.push('--continue-on-error');
   const proc = spawnSync(process.execPath, args, {
     cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     stdio: ['ignore', 'pipe', options.quiet ? 'pipe' : 'inherit'],
@@ -1384,7 +1433,19 @@ async function runCatalogBake(options) {
   const missingMode = Boolean(options.missing);
   const bundle = options.bundle ?? (options.all || options.bakeAll || options.changed || missingMode ? 'all' : 'custom_ids');
   const resPrefix = deriveResPrefix(outDir, options.resPrefix);
-  const registry = options.registry ?? tryLoadRegistry() ?? await buildFullCatalogRegistry();
+  const loadedCacheState = loadBakeCacheState(outDir);
+  let registry = options.registry ?? tryLoadRegistry(loadedCacheState.registryVerification);
+  let registryVerification = loadedCacheState.registryVerification;
+  if (!registry) {
+    registry = await buildFullCatalogRegistry();
+    const diskReg = readJson(DEFAULT_REGISTRY_PATH, null);
+    if (diskReg?.contentSha256 === registry.contentSha256) {
+      registryVerification = {
+        registrySha256: registry.contentSha256,
+        immediateSourcesDigest: computeRegistrySourcesDigest(listRegistryImmediateSources()),
+      };
+    }
+  }
   const recipes = readLandformRecipes();
   const tags = readWorldTags(options.tagPath);
   const all = makeBakeTargets(registry, recipes, tags, readQualityFindings());
@@ -1403,7 +1464,7 @@ async function runCatalogBake(options) {
   const typed = selected.filter(target => target.route !== WORLD_GLB_ROUTE && !blockedRoutes.has(target.route));
   const priorManifest = loadManifest(outDir);
   const entries = options.mergeManifest === false ? {} : { ...priorManifest?.entries };
-  const cache = loadBakeCacheStore(outDir);
+  const cache = loadedCacheState.entries;
   const nonGeometryIds = new Set(all.filter(target => target.route !== WORLD_GLB_ROUTE).map(target => target.entryId));
   const prunedIds = [];
   for (const id of new Set([...Object.keys(entries), ...Object.keys(cache)])) {
@@ -1421,6 +1482,7 @@ async function runCatalogBake(options) {
   const sources = targets.length > 0 ? packSourceDigests() : null;
   let pending = [];
   let skippedCount = 0;
+  const skippedIds = [];
   let metadataUpdatedCount = 0;
   for (const target of targets) {
     const profile = profiles.get(target.entryId);
@@ -1428,6 +1490,7 @@ async function runCatalogBake(options) {
     const meta = options.force ? null : cachedMeta(outDir, target, cache[target.entryId], bakeConfig.geometryKey);
     if (meta) {
       skippedCount += 1;
+      skippedIds.push(target.entryId);
       if (recordInstalledEntry(entries, target, meta, resPrefix, outDir, options.worldMetadata)) {
         metadataUpdatedCount += 1;
       }
@@ -1472,6 +1535,7 @@ async function runCatalogBake(options) {
   }
 
   const failed = [];
+  const exportedIds = [];
   let exportedCount = 0;
   let chunksExecuted = 0;
   let state;
@@ -1479,7 +1543,7 @@ async function runCatalogBake(options) {
     options.spawnChunks !== false && targets.length > chunkSize;
   if (useWorkers && pending.length > 0) {
     // Workers publish bounded batches one at a time. Written meshes always precede their index records.
-    writeBakeState(outDir, bundle, entries, cache);
+    writeBakeState(outDir, bundle, entries, cache, registryVerification);
     const registryPath = path.join(outDir, '.bake-lock', 'registry.json');
     writeJsonAtomic(registryPath, registry);
     for (let offset = 0; offset < pending.length; offset += chunkSize) {
@@ -1492,21 +1556,34 @@ async function runCatalogBake(options) {
         const summary = runChunkChildProcess(batch.map(row => row.target.entryId), { ...options, registryPath });
         exportedCount += summary.exportedCount;
         skippedCount += summary.skippedCount;
+        if (Array.isArray(summary.exportedIds)) exportedIds.push(...summary.exportedIds);
+        if (Array.isArray(summary.skippedIds)) skippedIds.push(...summary.skippedIds);
         failed.push(...(summary.failed ?? []));
       } catch (error) {
         const receipts = loadBakeCacheStore(outDir);
+        const errMsg = error?.message ?? String(error);
         for (const { target, geometryKey } of batch) {
           if (cachedMeta(outDir, target, receipts[target.entryId], geometryKey)) {
             exportedCount += 1;
+            exportedIds.push(target.entryId);
           } else {
-            failed.push({ id: target.entryId, packId: target.packId, error: error?.message ?? String(error) });
+            failed.push({
+              id: target.entryId,
+              packId: target.packId,
+              category: target.category,
+              route: target.route,
+              geometryKey,
+              ...classifyBakeError(errMsg, target.category),
+              error: errMsg,
+            });
           }
         }
       }
       if (failed.length > 0 && !options.continueOnError) break;
     }
-    state = writeBakeState(outDir, bundle, loadManifest(outDir).entries, loadBakeCacheStore(outDir));
+    state = writeBakeState(outDir, bundle, loadManifest(outDir).entries, loadBakeCacheStore(outDir), registryVerification);
   } else {
+    let sinceLastFlush = 0;
     for (const { target, profile, geometryKey, config } of pending) {
       const staging = fs.mkdtempSync(path.join(outDir, '.bake-lock', 'asset-stage-'));
       try {
@@ -1522,17 +1599,50 @@ async function runCatalogBake(options) {
         };
         recordInstalledEntry(entries, target, result.meta, resPrefix, outDir, options.worldMetadata);
         exportedCount += 1;
+        exportedIds.push(target.entryId);
+        sinceLastFlush += 1;
+        if (sinceLastFlush >= 8) {
+          writeBakeState(outDir, bundle, entries, cache, registryVerification);
+          sinceLastFlush = 0;
+        }
         if (!options.quiet) console.error(`[bake-catalog] exported ${target.entryId}`);
       } catch (error) {
-        failed.push({ id: target.entryId, packId: target.packId, error: error?.message ?? String(error) });
-        if (!options.quiet) console.error(`[bake-catalog] FAILED ${target.entryId}: ${error?.message ?? error}`);
+        const errMsg = error?.message ?? String(error);
+        failed.push({
+          id: target.entryId,
+          packId: target.packId,
+          category: target.category,
+          route: target.route,
+          geometryKey,
+          ...classifyBakeError(errMsg, target.category),
+          error: errMsg,
+        });
+        if (!options.quiet) console.error(`[bake-catalog] FAILED ${target.entryId}: ${errMsg}`);
         if (!options.continueOnError) break;
       } finally {
         fs.rmSync(staging, { recursive: true, force: true });
       }
     }
-    state = writeBakeState(outDir, bundle, entries, cache);
+    state = writeBakeState(outDir, bundle, entries, cache, registryVerification);
     chunksExecuted = pending.length > 0 ? 1 : 0;
+  }
+
+  let failedManifestPath = null;
+  let failedManifestSummary = null;
+  if (!options._chunkWorker) {
+    const priorFailed = loadFailedManifest(outDir);
+    if (failed.length > 0 || options.continueOnError || priorFailed.exists) {
+      const reconciled = reconcileFailedManifest({
+        priorEntries: priorFailed.entries,
+        succeededIds: exportedIds,
+        skippedIds,
+        prunedIds,
+        failedItems: failed,
+      });
+      writeJsonAtomic(priorFailed.path, reconciled);
+      failedManifestPath = priorFailed.path;
+      failedManifestSummary = reconciled.summary;
+    }
   }
 
   let totalGlbBytes = 0;
@@ -1551,7 +1661,10 @@ async function runCatalogBake(options) {
   return {
     ...plan, ...state, ok: !explicitlyBlocked && failed.length === 0, totalAssets: state.manifest.totalAssets,
     chunksExecuted, exportedCount, skippedCount, failedCount: failed.length,
-    ...(failed.length ? { failed } : {}), elapsedMs: Date.now() - startedAt,
+    ...(options._chunkWorker ? { exportedIds, skippedIds } : {}),
+    ...(failed.length ? { failed } : {}),
+    ...(failedManifestPath ? { failedManifestPath, failedManifestSummary } : {}),
+    elapsedMs: Date.now() - startedAt,
     totalGlbBytes, totalCvoxBytes, totalMetaBytes, totalBytes, totalMB: +(totalBytes / (1024 * 1024)).toFixed(2),
   };
 }
@@ -1569,6 +1682,7 @@ function parseBakerCliArgs(argv) {
     chunkSize: DEFAULT_BAKE_CHUNK_SIZE,
     resume: false,
     continueOnError: false,
+    strictMaterials: false,
     _chunkWorker: false,
     ids: null,
     out: DEFAULT_CATALOG_OUT_DIR,
@@ -1635,6 +1749,8 @@ function parseBakerCliArgs(argv) {
       args.resume = true;
     } else if (tok === '--continue-on-error') {
       args.continueOnError = true;
+    } else if (tok === '--strict-materials') {
+      args.strictMaterials = true;
     } else if (tok === '--_chunk-worker') {
       args._chunkWorker = true;
     } else if (tok === '--_registry') {
@@ -1720,6 +1836,7 @@ async function runCli() {
     chunkSize: args.chunkSize,
     resume: args.resume,
     continueOnError: args.continueOnError,
+    strictMaterials: args.strictMaterials,
     _chunkWorker: args._chunkWorker,
     registry: args.registryPath ? readJson(args.registryPath, null) : undefined,
     ids: args.ids,

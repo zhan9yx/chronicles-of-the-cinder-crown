@@ -285,16 +285,20 @@ function normalizeGridObject(rawGrid) {
   if (!Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
     throw new RangeError(`Invalid grid voxelSizeMeters: ${voxelSizeMeters}`);
   }
+  const hasMaterialKeys = Array.isArray(rawGrid.materialKeys);
+  const hasPalette = Array.isArray(rawGrid.palette);
+  const hasSemanticIds = Array.isArray(rawGrid.materialSemanticIds);
   return {
     dimX,
     dimY,
     dimZ,
     voxelSizeMeters,
-    materialKeys: Array.isArray(rawGrid.materialKeys) ? [...rawGrid.materialKeys] : ['matte_voxel'],
-    palette: Array.isArray(rawGrid.palette) ? rawGrid.palette.map((e) => ({ ...e })) : null,
-    materialSemanticIds: Array.isArray(rawGrid.materialSemanticIds)
+    materialKeys: hasMaterialKeys ? [...rawGrid.materialKeys] : null,
+    palette: hasPalette ? rawGrid.palette.map((e) => ({ ...e })) : null,
+    materialSemanticIds: hasSemanticIds
       ? [...rawGrid.materialSemanticIds]
       : null,
+    missingMaterialKeys: !hasMaterialKeys && !hasPalette && !hasSemanticIds,
     cells: cells instanceof Uint32Array ? cells : Uint32Array.from(cells),
   };
 }
@@ -595,6 +599,13 @@ export function captureParts(handle, grids = []) {
 
   const sourceHash = hashPartGraph(parts, gridsRecord);
 
+  const missingMaterialKeyParts = [];
+  for (const part of parts) {
+    if (part.gridRef && gridsRecord[part.gridRef]?.missingMaterialKeys) {
+      missingMaterialKeyParts.push(part.id);
+    }
+  }
+
   return {
     version: PART_GRAPH_VERSION,
     parts,
@@ -603,6 +614,9 @@ export function captureParts(handle, grids = []) {
       hasNonUniformScale,
       hasNegativeDet,
       hasMixedUnits,
+      ...(missingMaterialKeyParts.length > 0
+        ? { hasMissingMaterialKeys: true, missingMaterialKeyParts }
+        : {}),
       uniqueUnitsM,
       partCount: parts.length,
       gridCount: Object.keys(gridsRecord).length,

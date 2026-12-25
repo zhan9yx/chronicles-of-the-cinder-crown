@@ -233,7 +233,8 @@ function computeOccupiedBounds(grid) {
  * before meshing, returning the count of stripped voxels.
  */
 function stripFluidPlaceholdersFromGrid(grid, semTable) {
-  const matKeys = Array.isArray(grid.materialKeys) ? grid.materialKeys : ['matte_voxel'];
+  if (!Array.isArray(grid?.materialKeys) || grid.materialKeys.length === 0) return 0;
+  const matKeys = grid.materialKeys;
   const fluidMatIds = new Set();
   for (let i = 0; i < matKeys.length; i += 1) {
     const cls = classifyFluidPlaceholder(matKeys[i], null, semTable);
@@ -261,7 +262,7 @@ function stripFluidPlaceholdersFromGrid(grid, semTable) {
  * Merges one or more captured VoxelCraftGrid instances (e.g. from multi-bone rigs)
  * into a single unified grid for `.cvox` serialization and semantic material stats.
  */
-function mergeCapturedGrids(captured) {
+export function mergeCapturedGrids(captured) {
   if (captured.length === 0) {
     throw new Error('No VoxelCraftGrid captured via ctx.inspectGrid');
   }
@@ -272,7 +273,9 @@ function mergeCapturedGrids(captured) {
       dimY: grid.dimY,
       dimZ: grid.dimZ,
       voxelSizeMeters: grid.voxelSizeMeters,
-      materialKeys: [...grid.materialKeys],
+      materialKeys: Array.isArray(grid.materialKeys) ? [...grid.materialKeys] : null,
+      ...(Array.isArray(grid.palette) ? { palette: grid.palette.map((e) => ({ ...e })) } : {}),
+      ...(Array.isArray(grid.materialSemanticIds) ? { materialSemanticIds: [...grid.materialSemanticIds] } : {}),
       packedCells: new Uint32Array(grid.cells),
       originOffset: [0, 0, 0],
     };
@@ -307,7 +310,7 @@ function mergeCapturedGrids(captured) {
       dimY: 1,
       dimZ: 1,
       voxelSizeMeters,
-      materialKeys: ['matte_voxel'],
+      materialKeys: [],
       packedCells: new Uint32Array(1),
       originOffset: [0, 0, 0],
     };
@@ -321,11 +324,16 @@ function mergeCapturedGrids(captured) {
 
   const mergedMatKeys = [];
   const matIdMap = new Map();
+  const MISSING_KEY_SENTINEL = Symbol('missing_material_key');
   const resolveMergedMatId = (key) => {
-    if (matIdMap.has(key)) return matIdMap.get(key);
-    mergedMatKeys.push(key);
+    const mapKey = typeof key === 'string' && key.length > 0 ? key : MISSING_KEY_SENTINEL;
+    if (matIdMap.has(mapKey)) return matIdMap.get(mapKey);
+    if (mergedMatKeys.length >= 254) {
+      throw new RangeError(`mergeCapturedGrids exceeded 254 unique material keys while merging key "${String(key)}"`);
+    }
+    mergedMatKeys.push(mapKey === MISSING_KEY_SENTINEL ? null : key);
     const id = mergedMatKeys.length;
-    matIdMap.set(key, id);
+    matIdMap.set(mapKey, id);
     return id;
   };
 
@@ -335,6 +343,7 @@ function mergeCapturedGrids(captured) {
     const oy = Math.round(offset?.[1] ?? 0) - minY;
     const oz = Math.round(offset?.[2] ?? 0) - minZ;
     const gStrideY = grid.dimX * grid.dimZ;
+    const localKeys = Array.isArray(grid.materialKeys) ? grid.materialKeys : [];
 
     for (let y = 0; y < grid.dimY; y += 1) {
       const yBase = y * gStrideY;
@@ -345,7 +354,9 @@ function mergeCapturedGrids(captured) {
           if (val === 0) continue;
           const localMatId = (val >>> 24) & 0xff;
           const rgb = val & 0x00ffffff;
-          const matKey = grid.materialKeys[localMatId - 1] ?? 'matte_voxel';
+          const matKey = (localMatId >= 1 && localMatId <= localKeys.length)
+            ? localKeys[localMatId - 1]
+            : null;
           const mergedMatId = resolveMergedMatId(matKey);
           const tx = x + ox;
           const ty = y + oy;
@@ -363,7 +374,7 @@ function mergeCapturedGrids(captured) {
     dimY,
     dimZ,
     voxelSizeMeters,
-    materialKeys: mergedMatKeys.length > 0 ? mergedMatKeys : ['matte_voxel'],
+    materialKeys: mergedMatKeys,
     packedCells,
     originOffset: [minX, minY, minZ],
   };
@@ -944,8 +955,11 @@ function summarizeSemanticMaterials(mergedGrid, semTable) {
   }
 
   const out = [];
+  const matKeys = Array.isArray(mergedGrid.materialKeys) ? mergedGrid.materialKeys : [];
   for (const [matId, voxelCount] of countsByMatId.entries()) {
-    const rawKey = mergedGrid.materialKeys[matId - 1] ?? 'unknown_solid';
+    const rawKey = (matId >= 1 && matId <= matKeys.length && matKeys[matId - 1] != null)
+      ? matKeys[matId - 1]
+      : 'unknown_solid';
     const resolved = resolveSemanticMaterial(rawKey, null, semTable);
     out.push({
       rawMaterialKey: rawKey,
@@ -2071,10 +2085,20 @@ export async function exportSingleAsset(targetSpec, options = {}) {
 
   function buildAtLod(lodLevel) {
     const capturedGrids = [];
+    const seenRawGrids = new Map();
     let strippedStaticWaterVoxels = 0;
     const ctx = {
       lodLevel,
       inspectGrid(g, partName = 'root', offset = [0, 0, 0]) {
+        const normOffset = Array.isArray(offset) ? [offset[0] ?? 0, offset[1] ?? 0, offset[2] ?? 0] : [0, 0, 0];
+        const dupKey = `${partName}|${normOffset[0]},${normOffset[1]},${normOffset[2]}`;
+        if (g && seenRawGrids.get(g)?.has(dupKey)) {
+          return;
+        }
+        if (g) {
+          if (!seenRawGrids.has(g)) seenRawGrids.set(g, new Set());
+          seenRawGrids.get(g).add(dupKey);
+        }
         // Strict intake audits original occupied cells, including parts that overlap
         // during merging and fluid placeholders the legacy path would erase.
         if (stripStaticWater && !strictMaterials) {
@@ -2086,13 +2110,15 @@ export async function exportSingleAsset(targetSpec, options = {}) {
         }
         capturedGrids.push({
           partName,
-          offset: Array.isArray(offset) ? [...offset] : [0, 0, 0],
+          offset: normOffset,
           grid: {
             dimX: g.dimX,
             dimY: g.dimY,
             dimZ: g.dimZ,
             voxelSizeMeters: g.voxelSizeMeters,
-            materialKeys: [...g.materialKeys],
+            materialKeys: Array.isArray(g.materialKeys) ? [...g.materialKeys] : null,
+            ...(Array.isArray(g.palette) ? { palette: g.palette.map((e) => ({ ...e })) } : {}),
+            ...(Array.isArray(g.materialSemanticIds) ? { materialSemanticIds: [...g.materialSemanticIds] } : {}),
             cells: new Uint32Array(g.cells),
           },
         });

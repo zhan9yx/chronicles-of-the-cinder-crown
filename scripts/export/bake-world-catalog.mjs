@@ -5,9 +5,13 @@ import { parseArgs } from 'node:util';
 import { bakeCatalogBundle } from './bake-catalog.mjs';
 import { buildFullCatalogRegistry } from './build-full-catalog-registry.mjs';
 
-const help = `Usage: node scripts/export/bake-world-catalog.mjs [--changed | --all] [options]
+const help = `Usage: node scripts/export/bake-world-catalog.mjs [--changed | --all | --missing] [options]
   --changed             Bake missing, changed or damaged geometry (default)
-  --all                 Rebuild every eligible asset in the selection
+  --all                 Rebuild every eligible asset in the selection (use --resume to keep cache hits)
+  --missing             Bake only unbaked or invalidated world_glb entries
+  --batch <K/M>         Deterministic batch slice (1 <= K <= M)
+  --resume              Skip valid content-hashed artifacts and reconcile failed_manifest.json
+  --strict-materials    Reject matte_voxel, unknown_solid, undeclared keys, and baked fluids on all assets
   --ids <csv>           Limit the run to these real catalog IDs
   --categories <csv>    Limit the run to these asset categories
   --limit <n>           Limit the number of eligible meshes
@@ -15,17 +19,20 @@ const help = `Usage: node scripts/export/bake-world-catalog.mjs [--changed | --a
   --tags <path>         Refresh placement metadata from a world tag catalog
   --out <path>          Target directory (default: godot/assets/catalog)
   --dry-run             Print the bake plan without writing files
-  --continue-on-error  Record errors and continue baking independent assets
+  --continue-on-error   Isolate per-asset errors, write failed_manifest.json, and continue baking
   --quiet               Print only the JSON result`;
 
 export async function bakeWorldCatalog(options = {}) {
   const registry = options.registry ?? await buildFullCatalogRegistry();
+  const resume = Boolean(options.resume);
   return bakeCatalogBundle({
     ...options,
     registry,
-    all: true,
+    all: !options.missing,
+    missing: Boolean(options.missing),
+    resume,
     worldMetadata: true,
-    force: options.mode === 'all' || options.force,
+    force: (options.mode === 'all' && !resume) || Boolean(options.force),
   });
 }
 
@@ -34,6 +41,10 @@ async function main() {
     options: {
       changed: { type: 'boolean' },
       all: { type: 'boolean' },
+      missing: { type: 'boolean' },
+      batch: { type: 'string' },
+      resume: { type: 'boolean' },
+      'strict-materials': { type: 'boolean' },
       ids: { type: 'string' },
       categories: { type: 'string' },
       limit: { type: 'string' },
@@ -55,6 +66,10 @@ async function main() {
   if (values.ids !== undefined && ids.length === 0) throw new Error('--ids requires at least one catalog ID');
   const { manifest, ...summary } = await bakeWorldCatalog({
     mode: values.all ? 'all' : 'changed',
+    missing: values.missing,
+    batch: values.batch,
+    resume: values.resume,
+    strictMaterials: values['strict-materials'],
     ids,
     categories: values.categories,
     limit: values.limit === undefined ? undefined : Number(values.limit),

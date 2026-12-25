@@ -13,6 +13,7 @@ import {
 } from '../export/bake-catalog.mjs';
 import { DEFAULT_REGISTRY_PATH } from '../export/build-full-catalog-registry.mjs';
 import { hasArtifactHeader, inspectDiskWorldGlb } from '../export/world-bake/artifacts.mjs';
+import { loadFailedManifest, summarizeFailedEntries } from '../export/world-bake/failed-manifest.mjs';
 import { SYSTEM_ROUTE_TABLE } from '../export/lib/preview-routes.mjs';
 import {
   CALIBRATION_ROUTE,
@@ -36,6 +37,27 @@ const sortedObject = map => Object.fromEntries([...map].sort(([a], [b]) => compa
 
 const DINING_ROLES = new Set(['food', 'drink', 'tableware', 'cookware']);
 const BIOME_LOCAL_MODES = new Set(['embedded_landmark', 'terrain_stamp', 'ecology_cluster']);
+const FORBIDDEN_PRODUCTION_MATERIAL_KEYS = new Set(['matte_voxel', 'matte', 'unknown_solid']);
+const FORBIDDEN_PRODUCTION_MATERIAL_IDS = new Set([1, 29]);
+
+function findForbiddenSidecarMaterials(meta) {
+  if (!meta || !Array.isArray(meta.semanticMaterials)) return [];
+  const hits = [];
+  for (const row of meta.semanticMaterials) {
+    if (!row || !(row.voxelCount > 0)) continue;
+    if (FORBIDDEN_PRODUCTION_MATERIAL_IDS.has(row.semanticId) ||
+        FORBIDDEN_PRODUCTION_MATERIAL_KEYS.has(row.semanticKey) ||
+        FORBIDDEN_PRODUCTION_MATERIAL_KEYS.has(row.rawMaterialKey)) {
+      hits.push({
+        rawMaterialKey: row.rawMaterialKey ?? null,
+        semanticKey: row.semanticKey ?? null,
+        semanticId: row.semanticId ?? null,
+        voxelCount: row.voxelCount,
+      });
+    }
+  }
+  return hits;
+}
 
 function loadBakeCacheEntries(catalogDir) {
   const cachePath = path.join(catalogDir, DEFAULT_BAKE_CACHE_FILENAME);
@@ -288,6 +310,7 @@ export function buildWorldCoverageReport({
   tagReviews = readWorldTagReviews(),
   runtimeCatalogs = loadRuntimeCatalogs(),
   strict = false,
+  strictMaterials = false,
 } = {}) {
   if (registry.schemaVersion !== 1 || !Array.isArray(registry.entries) ||
       registry.totalEntries !== registry.entries.length) throw new Error('Invalid full catalog registry');
@@ -296,6 +319,9 @@ export function buildWorldCoverageReport({
   const errors = [];
   const resPrefix = deriveResPrefix(catalogDir);
   const cacheEntries = loadBakeCacheEntries(catalogDir);
+  const failedManifestState = loadFailedManifest(catalogDir);
+  const failedManifestEntries = failedManifestState.entries;
+  const forbiddenMaterialEntries = [];
   const seen = new Set();
   const rows = [];
 
@@ -334,6 +360,8 @@ export function buildWorldCoverageReport({
     let result;
     let compiled = false;
     let cacheVerified = false;
+    let bakeFailure = null;
+    let forbiddenMaterials = [];
     if (route === WORLD_GLB_ROUTE) {
       if (entry.glbRelPath !== `res://assets/catalog/${id}.glb` ||
           entry.metaRelPath !== `res://assets/catalog/${id}.meta.json`) {
@@ -349,6 +377,29 @@ export function buildWorldCoverageReport({
       }
       compiled = result.status !== 'damaged' && diskCheck.ok;
       cacheVerified = diskCheck.cacheVerified;
+      if (diskCheck.ok && diskCheck.meta) {
+        forbiddenMaterials = findForbiddenSidecarMaterials(diskCheck.meta);
+        if (forbiddenMaterials.length > 0) {
+          forbiddenMaterialEntries.push({
+            assetId: id,
+            packId,
+            category,
+            materials: forbiddenMaterials,
+          });
+          if (strictMaterials) {
+            const keys = forbiddenMaterials.map((m) => `${m.rawMaterialKey ?? m.semanticKey}(${m.voxelCount})`).join(', ');
+            errors.push(`${id}: forbidden production material in baked sidecar: ${keys}`);
+          }
+        }
+      } else if (Object.hasOwn(failedManifestEntries, id)) {
+        const rec = failedManifestEntries[id];
+        bakeFailure = {
+          failureKind: rec.failureKind || 'export_error',
+          rawKey: rec.rawKey ?? null,
+          ownershipLane: rec.ownershipLane || 'local_asset_fix',
+          error: rec.error || 'Unknown bake failure',
+        };
+      }
     } else if (route === LANDFORM_ROUTE && recipe?.scaleSemantic === 'landform_prototype') {
       const pending = recipe.reviewStatus === WORLD_REVIEW_PENDING || tag?.reviewStatus === WORLD_REVIEW_PENDING;
       result = { status: pending ? 'recipe_pending_review' : 'recipe_reviewed', generator: recipe.generator };
@@ -408,6 +459,8 @@ export function buildWorldCoverageReport({
       route,
       ...result,
       cacheVerified,
+      ...(bakeFailure ? { bakeFailed: true, bakeFailure } : {}),
+      ...(forbiddenMaterials.length > 0 ? { forbiddenMaterials } : {}),
       worldPoolPresent,
       consumptionPath: consumption.path,
       consumptionContractReady: consumption.ok,
@@ -447,7 +500,22 @@ export function buildWorldCoverageReport({
     stages.reviewed === rows.length &&
     stages.compiled === rows.length &&
     stages.runtime_resolvable === rows.length &&
-    stages.composed_or_consumed === rows.length;
+    stages.composed_or_consumed === rows.length &&
+    (!strictMaterials || forbiddenMaterialEntries.length === 0);
+
+  const worldGlbEntries = byRoute[WORLD_GLB_ROUTE]?.total ?? 0;
+  const nonMeshRouteEntries = rows.length - worldGlbEntries;
+  const routeAccounting = {
+    totalEntries: registry.totalEntries,
+    accountedEntries: rows.length,
+    worldGlbEntries,
+    nonMeshRouteEntries,
+    unaccountedEntries: Math.max(0, registry.totalEntries - rows.length),
+  };
+  const bakeFailures = {
+    failedManifestPresent: failedManifestState.exists,
+    ...summarizeFailedEntries(failedManifestEntries),
+  };
 
   const rules = readJson(new URL('full_catalog_biome_rules.json', dataDir));
   const coverage = placementEvidence(
@@ -468,6 +536,10 @@ export function buildWorldCoverageReport({
     ok: strict ? complete : errors.length === 0,
     summary,
     stages,
+    routeAccounting,
+    bakeFailures,
+    productionForbiddenMaterialCount: forbiddenMaterialEntries.length,
+    forbiddenMaterialEntries,
     byRoute,
     byConsumptionPath,
     errors,
@@ -503,6 +575,15 @@ export function formatHumanCoverageSummary(report) {
       `  ${route.padEnd(20)} total=${String(counts.total).padStart(4)} reg=${String(counts.registered).padStart(4)} rev=${String(counts.reviewed).padStart(4)} comp=${String(counts.compiled).padStart(4)} run=${String(counts.runtime_resolvable).padStart(4)} cons=${String(counts.composed_or_consumed).padStart(4)}`,
     );
   }
+  if (report.bakeFailures?.totalFailed > 0) {
+    lines.push('', `Bake Failures (${report.bakeFailures.totalFailed} recorded in failed_manifest.json):`);
+    for (const [kind, count] of Object.entries(report.bakeFailures.byFailureKind || {})) {
+      lines.push(`  - ${kind}: ${count}`);
+    }
+  }
+  if (report.productionForbiddenMaterialCount > 0) {
+    lines.push('', `Forbidden Production Materials (${report.productionForbiddenMaterialCount} baked world_glb assets)`);
+  }
   if (report.errors.length > 0) {
     lines.push('', `Errors (${report.errors.length}):`);
     for (const err of report.errors.slice(0, 20)) lines.push(`  - ${err}`);
@@ -519,6 +600,7 @@ function main() {
       out: { type: 'string' },
       json: { type: 'boolean' },
       strict: { type: 'boolean' },
+      'strict-materials': { type: 'boolean' },
     },
   });
   const report = buildWorldCoverageReport({
@@ -526,6 +608,7 @@ function main() {
     catalogDir: path.resolve(values['catalog-dir']),
     tags: readWorldTags(values.tags),
     strict: values.strict,
+    strictMaterials: values['strict-materials'],
   });
   if (values.out) writeJsonAtomic(path.resolve(values.out), report);
   if (values.json) {
