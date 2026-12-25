@@ -157,6 +157,131 @@ export const interactionSockets = Object.freeze([
   }),
 ]);
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 16.0,
+  depthM: 16.0,
+  storeyHeightsM: Object.freeze([4.5, 3.5]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.875,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'courtyard_primary',
+      planeCoordM: 8.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 16.0,
+      flushFace: false,
+      cornerType: 'terraced_quoin',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'service_alley_and_headrace',
+      planeCoordM: -8.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 16.0,
+      flushFace: false,
+      cornerType: 'headrace_viaduct_join',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'millrace_flume_edge',
+      planeCoordM: -8.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 16.0,
+      flushFace: false,
+      cornerType: 'retaining_wheel_pit',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'freestanding_chimney_flank',
+      planeCoordM: 8.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 16.0,
+      flushFace: false,
+      cornerType: 'terraced_quoin',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_mill_south_entry',
+      portId: 'port_mill_south_entry',
+      role: 'primary_mill_courtyard_door',
+      at: Object.freeze([1.25, 1.0, 5.75]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 1.625,
+      clearHeightM: 2.5625,
+      thresholdY: 1.0,
+    }),
+    Object.freeze({
+      socketId: 'sock_mill_north_grain_service',
+      portId: null,
+      role: 'rear_grain_delivery_door',
+      at: Object.freeze([1.125, 1.0, -6.0]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 1.5,
+      clearHeightM: 2.25,
+      thresholdY: 1.0,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc07_mill_terrace_full',
+      minX: -8.0,
+      maxX: 8.0,
+      minZ: -8.0,
+      maxZ: 8.0,
+      baseY: 0.0,
+      topY: 1.0,
+      profile: 'terraced_gorge_mill_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'gorge_plinth_and_wheel_pit_damp',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 2.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'ground_sandstone_ashlar',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([1.0, 5.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'upper_half_timber_loft',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_lime_plaster',
+      semanticMaterial: 'plaster',
+      yRangeM: Object.freeze([5.5, 9.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'terracotta_gable_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_terracotta_barrel_roof_tiles',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([9.0, 14.0]),
+      faces: Object.freeze(['front', 'rear']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_mill_entry_lantern', kind: 'lantern', at: Object.freeze([2.875, 2.875, 6.25]), normal: Object.freeze([0, 0, 1]), clearanceM: 1.875 }),
+    Object.freeze({ id: 'fix_mill_sack_hoist_boom', kind: 'hoist_pulley', at: Object.freeze([1.25, 10.625, 7.25]), normal: Object.freeze([0, 0, 1]), clearanceM: 9.625 }),
+    Object.freeze({ id: 'fix_mill_sluice_wheel', kind: 'sluice_control', at: Object.freeze([-6.3125, 9.0, -1.875]), normal: Object.freeze([0, 0, 1]), clearanceM: 1.25 }),
+    Object.freeze({ id: 'fix_mill_rear_canopy_lantern', kind: 'lantern', at: Object.freeze([2.5, 3.125, -6.5]), normal: Object.freeze([0, 0, -1]), clearanceM: 2.125 }),
+  ]),
+});
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -231,6 +356,7 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
@@ -257,23 +383,34 @@ export const spec = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
   moduleMeta,
 });
 
 function createPalette() {
   return {
-    stone: paint('ashlar', 0x676b70),
-    darkStone: paint('ashlar', 0x4c5157),
-    sandstone: paint('ashlar', 0xb69c78),
-    trimSandstone: paint('ashlar', 0xccb594),
-    jointSandstone: paint('ashlar', 0x77654d),
-    plaster: paint('plaster', 0xdcd2be),
+    stone: paint('ashlar', 0x676b70, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.085 }),
+    stoneSide: paint('ashlar', 0x676b70, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.085 }),
+    darkStone: paint('ashlar', 0x4c5157, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.085 }),
+    darkStoneSide: paint('ashlar', 0x4c5157, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.085 }),
+    mossStone: paint('ashlar', 0x4b5748, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.095 }),
+    mossStoneSide: paint('ashlar', 0x4b5748, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.095 }),
+    courtyardFlag: paint('ashlar', 0xa69479, { plane: 'xz', blockW: 14, blockD: 14, variance: 0.085 }),
+    courtyardBorder: paint('ashlar', 0x767067, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.075 }),
+    sandstone: paint('ashlar', 0xb69c78, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.09 }),
+    sandstoneSide: paint('ashlar', 0xb69c78, { plane: 'zy', courseH: 6, blockD: 16, variance: 0.09 }),
+    trimSandstone: paint('ashlar', 0xccb594, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.075 }),
+    trimSandstoneSide: paint('ashlar', 0xccb594, { plane: 'zy', courseH: 6, blockD: 14, variance: 0.075 }),
+    jointSandstone: paint('ashlar', 0x77654d, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.07 }),
+    plaster: paint('plaster', 0xdcd2be, { plane: 'xy', variance: 0.055 }),
+    plasterSide: paint('plaster', 0xdcd2be, { plane: 'zy', variance: 0.055 }),
+    sackLinen: paint('plaster', 0xc9b796, { plane: 'xy', variance: 0.065 }),
     timber: paint('timber', 0x6d472a),
     darkTimber: paint('timber', 0x4a2f1c),
-    shutterTimber: paint('timber', 0x475947),
+    shutterTimber: paint('timber', 0x3f5646),
     tile: paint('tile', 0xa64e36),
     ridgeTile: paint('tile', 0x853b28),
-    iron: paint('metal', 0x3b4046),
+    iron: paint('metal', 0x343a41),
     brass: paint('metal', 0xc59b46),
     emissive: 0xffcf78,
   };
@@ -332,32 +469,53 @@ function buildMillhouseStructureGrid(pal) {
   // =========================================================================
   // 1. TERRACED FOUNDATION PLINTH & COURTYARD APRON (full 16m x 16m base)
   // =========================================================================
-  // Solid watertight base slab (y = 0..7 => 0.5m) across full 256 x 256 footprint
-  g.box(0, 0, 0, DIM_X - 1, 7, DIM_Z - 1, pal.darkStone, 'stone');
-  // Raised courtyard & mill-terrace deck on east/south/north (y = 8..15 => 1.0m)
-  g.box(48, 8, 0, DIM_X - 1, 15, DIM_Z - 1, pal.stone, 'stone');
-  g.box(52, 14, 4, DIM_X - 5, 15, DIM_Z - 5, pal.sandstone, 'ashlar');
+  // Solid watertight base slab (y = 0..7 => 0.5m) across full 256 x 256 footprint with mossy damp base band
+  g.box(0, 0, 0, DIM_X - 1, 7, DIM_Z - 1, pal.mossStone, 'stone');
+  g.box(0, 0, 0, 3, 7, DIM_Z - 1, pal.mossStoneSide, 'stone');
+  g.box(DIM_X - 4, 0, 0, DIM_X - 1, 7, DIM_Z - 1, pal.mossStoneSide, 'stone');
+  // Raised courtyard & mill-terrace deck on east/south/north (y = 8..15 => 1.0m) with orthogonal XZ flagstone paving
+  g.box(48, 8, 0, DIM_X - 1, 13, DIM_Z - 1, pal.stone, 'stone');
+  g.box(52, 14, 4, DIM_X - 5, 15, DIM_Z - 5, pal.courtyardFlag, 'ashlar');
+  // Dark stone perimeter walkway border inset around courtyard flags
+  g.box(52, 15, 224, DIM_X - 5, 15, 229, pal.courtyardBorder, 'stone');
+  g.box(52, 15, 24, DIM_X - 5, 15, 29, pal.courtyardBorder, 'stone');
+  g.box(240, 15, 24, 245, 15, 229, pal.courtyardBorder, 'stone');
   // Courtyard outer low stone curb so bounds hit exact 16m x 16m cleanly
   g.box(0, 8, 0, DIM_X - 1, 10, 3, pal.trimSandstone, 'ashlar');
   g.box(0, 8, DIM_Z - 4, DIM_X - 1, 10, DIM_Z - 1, pal.trimSandstone, 'ashlar');
-  g.box(DIM_X - 4, 8, 0, DIM_X - 1, 10, DIM_Z - 1, pal.trimSandstone, 'ashlar');
+  g.box(DIM_X - 4, 8, 0, DIM_X - 1, 10, DIM_Z - 1, pal.trimSandstoneSide, 'ashlar');
 
   // =========================================================================
   // 2. DRY CLOSED-SHELL WHEEL PIT (x = 8..46, z = 64..192, y = 8..40 => 2.5m rim)
   // =========================================================================
-  // Outer west retaining wall (x = 0..7)
-  g.box(0, 8, 0, 7, 40, DIM_Z - 1, pal.stone, 'stone');
-  g.box(0, 38, 0, 7, 40, DIM_Z - 1, pal.trimSandstone, 'ashlar');
+  // Outer west retaining wall (x = 0..7) with mossy damp band along lower courses (y = 8..22)
+  g.box(0, 8, 0, 7, 21, DIM_Z - 1, pal.mossStoneSide, 'stone');
+  g.box(0, 22, 0, 7, 37, DIM_Z - 1, pal.stoneSide, 'stone');
+  g.box(0, 38, 0, 7, 40, DIM_Z - 1, pal.trimSandstoneSide, 'ashlar');
   // North pit headwall (z = 0..63) & South pit tailrace headwall (z = 193..255)
-  g.box(0, 8, 0, 55, 40, 63, pal.stone, 'stone');
-  g.box(0, 8, 193, 55, 40, DIM_Z - 1, pal.stone, 'stone');
+  g.box(0, 8, 0, 55, 20, 63, pal.mossStone, 'stone');
+  g.box(0, 21, 0, 55, 37, 63, pal.stone, 'stone');
+  g.box(0, 8, 193, 55, 20, DIM_Z - 1, pal.mossStone, 'stone');
+  g.box(0, 21, 193, 55, 37, DIM_Z - 1, pal.stone, 'stone');
   g.box(0, 38, 0, 55, 40, 63, pal.trimSandstone, 'ashlar');
   g.box(0, 38, 193, 55, 40, DIM_Z - 1, pal.trimSandstone, 'ashlar');
   // East pit retaining wall abutting millhouse (x = 47..55)
-  g.box(47, 8, 64, 55, 40, 192, pal.darkStone, 'stone');
+  g.box(47, 8, 64, 55, 22, 192, pal.mossStoneSide, 'stone');
+  g.box(47, 23, 64, 55, 40, 192, pal.darkStoneSide, 'stone');
 
   // Carve completely EMPTY dry wheel pit chamber (x = 8..46, z = 64..192, y = 8..40)
   g.clearBox(8, 8, 64, 46, 40, 192);
+  // Subtle mossy damp dry masonry floor inlay inside empty wheel pit (y = 7) + brass water-level gauge on pit wall
+  g.box(10, 7, 66, 44, 7, 190, pal.mossStone, 'stone');
+  g.box(46, 12, 186, 46, 36, 187, pal.brass, 'brass');
+
+  // Protective timber-and-iron overlook safety railing along south wheel-pit edge (z = 195..197, y = 41..55)
+  for (const rx of [10, 27, 46]) {
+    g.box(rx - 1, 41, 195, rx + 1, 55, 197, pal.darkTimber, 'timber');
+    g.box(rx - 1, 55, 195, rx + 1, 56, 197, pal.iron, 'iron');
+  }
+  g.box(10, 52, 195, 46, 54, 197, pal.timber, 'timber');
+  g.box(10, 46, 196, 46, 47, 196, pal.iron, 'iron');
 
   // Recessed dry tailrace discharge arch in south pit headwall (solid backing kept at z = 240..255)
   g.clearBox(18, 9, 193, 36, 26, 232);
@@ -450,18 +608,32 @@ function buildMillhouseStructureGrid(pal) {
   const yFloor2 = 88; // 5.5 m (4.5 m story height)
   const yPlate = 144; // 9.0 m (3.5 m upper loft height)
 
-  // Outer sandstone ashlar shell
+  // Outer sandstone ashlar shell with orthogonal side skins
   g.box(mx0, yFloor1, mz0, mx1, yFloor2, mz1, pal.sandstone, 'ashlar');
+  g.box(mx0, yFloor1, mz0, mx0 + 3, yFloor2, mz1, pal.sandstoneSide, 'ashlar');
+  g.box(mx1 - 3, yFloor1, mz0, mx1, yFloor2, mz1, pal.sandstoneSide, 'ashlar');
   // Hollow enterable ground floor interior (wall thickness = 8 voxels)
   g.clearBox(mx0 + 8, yFloor1 + 1, mz0 + 8, mx1 - 8, yFloor2 - 2, mz1 - 8);
   // Interior paved stone floor slab
-  g.box(mx0 + 8, yFloor1, mz0 + 8, mx1 - 8, yFloor1, mz1 - 8, pal.stone, 'stone');
+  g.box(mx0 + 8, yFloor1, mz0 + 8, mx1 - 8, yFloor1, mz1 - 8, pal.courtyardBorder, 'stone');
 
-  // Ground floor plinth & top ashlar cornice belt
-  g.box(mx0 - 2, yFloor1, mz0 - 2, mx1 + 2, yFloor1 + 6, mz1 + 2, pal.stone, 'stone');
-  g.clearBox(mx0 + 8, yFloor1 + 1, mz0 + 8, mx1 - 8, yFloor1 + 6, mz1 - 8);
+  // Ground floor mossy-damp plinth sockle & top ashlar cornice belt
+  g.box(mx0 - 2, yFloor1, mz0 - 2, mx1 + 2, yFloor1 + 4, mz1 + 2, pal.mossStone, 'stone');
+  g.box(mx0 - 2, yFloor1 + 5, mz0 - 2, mx1 + 2, yFloor1 + 8, mz1 + 2, pal.stone, 'stone');
+  g.clearBox(mx0 + 8, yFloor1 + 1, mz0 + 8, mx1 - 8, yFloor1 + 8, mz1 - 8);
   g.box(mx0 - 2, yFloor2 - 2, mz0 - 2, mx1 + 2, yFloor2, mz1 + 2, pal.trimSandstone, 'ashlar');
   g.clearBox(mx0 + 8, yFloor2 - 2, mz0 + 8, mx1 - 8, yFloor2 - 2, mz1 - 8);
+
+  // Alternating dressed sandstone corner quoins on all 4 ground-story corners
+  for (let qy = yFloor1 + 10; qy < yFloor2 - 4; qy += 10) {
+    const longQ = ((qy - (yFloor1 + 10)) / 10) % 2 === 0;
+    const wX = longQ ? 11 : 7;
+    const wZ = longQ ? 7 : 11;
+    g.box(mx0 - 1, qy, mz1 - wZ, mx0 + wX, qy + 6, mz1 + 1, pal.trimSandstone, 'ashlar');
+    g.box(mx1 - wX, qy, mz1 - wZ, mx1 + 1, qy + 6, mz1 + 1, pal.trimSandstone, 'ashlar');
+    g.box(mx0 - 1, qy, mz0 - 1, mx0 + wX, qy + 6, mz0 + wZ, pal.trimSandstone, 'ashlar');
+    g.box(mx1 - wX, qy, mz0 - 1, mx1 + 1, qy + 6, mz0 + wZ, pal.trimSandstone, 'ashlar');
+  }
 
   // Stepped corner & mid-wall buttress piers on South, North, East, and West facades
   const southWall = wallFrame(g, 'front', mz1);
@@ -533,14 +705,96 @@ function buildMillhouseStructureGrid(pal) {
   g.box(doorX + 23, yFloor1 + 29, mz1 + 6, doorX + 27, yFloor1 + 35, mz1 + 10, pal.emissive, 'emissive_rune');
   g.box(doorX + 22, yFloor1 + 28, mz1 + 5, doorX + 28, yFloor1 + 28, mz1 + 11, pal.iron, 'iron');
 
-  // Ground floor windows on South and East facades
+  // Ground floor shuttered recessed windows on South facade (x = 98, 198)
   for (const wx of [98, 198]) {
-    g.clearBox(wx - 8, yFloor1 + 18, mz1 - 8, wx + 8, yFloor1 + 40, mz1 + 2);
-    g.box(wx - 8, yFloor1 + 18, mz1 - 4, wx + 8, yFloor1 + 40, mz1 - 4, pal.emissive, 'emissive_rune');
-    g.box(wx - 9, yFloor1 + 16, mz1 - 2, wx + 9, yFloor1 + 17, mz1 + 2, pal.trimSandstone, 'ashlar');
-    g.box(wx - 1, yFloor1 + 18, mz1 - 3, wx + 1, yFloor1 + 40, mz1 - 3, pal.darkTimber, 'timber');
-    g.box(wx - 8, yFloor1 + 29, mz1 - 3, wx + 8, yFloor1 + 30, mz1 - 3, pal.darkTimber, 'timber');
+    // Dressed stone lintel & projecting sill
+    g.box(wx - 11, yFloor1 + 41, mz1 - 2, wx + 11, yFloor1 + 45, mz1 + 2, pal.trimSandstone, 'ashlar');
+    g.box(wx - 11, yFloor1 + 15, mz1 - 2, wx + 11, yFloor1 + 17, mz1 + 3, pal.trimSandstone, 'ashlar');
+    // Outer oak frame & open painted timber shutters
+    g.box(wx - 9, yFloor1 + 18, mz1 - 2, wx + 9, yFloor1 + 40, mz1 + 1, pal.darkTimber, 'timber');
+    g.box(wx - 16, yFloor1 + 19, mz1 + 1, wx - 10, yFloor1 + 39, mz1 + 2, pal.shutterTimber, 'timber');
+    g.box(wx + 10, yFloor1 + 19, mz1 + 1, wx + 16, yFloor1 + 39, mz1 + 2, pal.shutterTimber, 'timber');
+    // Carve recessed aperture AFTER outer frame, place 2-vox luminous backing behind dark mullions
+    g.clearBox(wx - 7, yFloor1 + 19, mz1 - 7, wx + 7, yFloor1 + 39, mz1 + 2);
+    g.box(wx - 7, yFloor1 + 19, mz1 - 5, wx + 7, yFloor1 + 39, mz1 - 4, pal.emissive, 'emissive_rune');
+    g.box(wx - 1, yFloor1 + 19, mz1 - 3, wx + 1, yFloor1 + 39, mz1 - 2, pal.darkTimber, 'timber');
+    g.box(wx - 7, yFloor1 + 28, mz1 - 3, wx + 7, yFloor1 + 30, mz1 - 2, pal.darkTimber, 'timber');
   }
+
+  // Ground floor shuttered glowing windows on East facade (flanking chimney at z = 74, 178)
+  for (const wz of [74, 178]) {
+    g.box(mx1 - 2, yFloor1 + 41, wz - 11, mx1 + 2, yFloor1 + 45, wz + 11, pal.trimSandstoneSide, 'ashlar');
+    g.box(mx1 - 2, yFloor1 + 15, wz - 11, mx1 + 3, yFloor1 + 17, wz + 11, pal.trimSandstoneSide, 'ashlar');
+    g.box(mx1 - 2, yFloor1 + 18, wz - 9, mx1 + 1, yFloor1 + 40, wz + 9, pal.darkTimber, 'timber');
+    g.box(mx1 + 1, yFloor1 + 19, wz - 16, mx1 + 2, yFloor1 + 39, wz - 10, pal.shutterTimber, 'timber');
+    g.box(mx1 + 1, yFloor1 + 19, wz + 10, mx1 + 2, yFloor1 + 39, wz + 16, pal.shutterTimber, 'timber');
+    g.clearBox(mx1 - 7, yFloor1 + 19, wz - 7, mx1 + 2, yFloor1 + 39, wz + 7);
+    g.box(mx1 - 5, yFloor1 + 19, wz - 7, mx1 - 4, yFloor1 + 39, wz + 7, pal.emissive, 'emissive_rune');
+    g.box(mx1 - 3, yFloor1 + 19, wz - 1, mx1 - 2, yFloor1 + 39, wz + 1, pal.darkTimber, 'timber');
+    g.box(mx1 - 3, yFloor1 + 28, wz - 7, mx1 - 2, yFloor1 + 30, wz + 7, pal.darkTimber, 'timber');
+  }
+
+  // Articulated North (Rear) Ground-Floor Elevation: grain-delivery service door, lean-to canopy & shuttered windows
+  const rearDoorX = 146;
+  g.clearBox(rearDoorX - 13, yFloor1 + 1, mz0 - 2, rearDoorX + 13, yFloor1 + 39, mz0 + 8);
+  archRing(northWall, {
+    center: rearDoorX,
+    spring: yFloor1 + 36,
+    radius: 13,
+    thickness: 4,
+    depth: 5,
+    stone: pal.sandstone,
+    joint: pal.jointSandstone,
+    key: pal.trimSandstone,
+  });
+  // Recessed plank oak service door with iron strap hinges & brass ring handle
+  g.box(rearDoorX - 12, yFloor1 + 1, mz0 + 2, rearDoorX + 12, yFloor1 + 38, mz0 + 5, pal.timber, 'timber');
+  g.box(rearDoorX - 12, yFloor1 + 10, mz0 + 1, rearDoorX + 4, yFloor1 + 12, mz0 + 2, pal.iron, 'iron');
+  g.box(rearDoorX - 12, yFloor1 + 28, mz0 + 1, rearDoorX + 4, yFloor1 + 30, mz0 + 2, pal.iron, 'iron');
+  g.box(rearDoorX + 6, yFloor1 + 19, mz0 + 1, rearDoorX + 8, yFloor1 + 22, mz0 + 2, pal.brass, 'brass');
+  // Rear stone threshold step & cantilevered timber/terracotta rain canopy (clear height > 2.6m)
+  g.box(rearDoorX - 16, 12, mz0 - 8, rearDoorX + 16, 15, mz0 - 1, pal.trimSandstone, 'ashlar');
+  for (const px of [rearDoorX - 16, rearDoorX + 16]) {
+    g.box(px - 1, yFloor1 + 42, mz0 - 12, px + 1, yFloor1 + 52, mz0 - 1, pal.darkTimber, 'timber');
+  }
+  for (let dz = 0; dz <= 14; dz += 1) {
+    const cy = yFloor1 + 56 - Math.round(dz * 0.45);
+    g.box(rearDoorX - 20, cy, mz0 - 1 - dz, rearDoorX + 20, cy + 2, mz0 - 1 - dz, pal.tile, 'tile');
+  }
+  // Rear courtyard glowing lantern & iron rainwater downspout
+  g.box(rearDoorX + 22, yFloor1 + 34, mz0 - 7, rearDoorX + 24, yFloor1 + 36, mz0 - 1, pal.iron, 'iron');
+  g.box(rearDoorX + 21, yFloor1 + 28, mz0 - 7, rearDoorX + 25, yFloor1 + 33, mz0 - 3, pal.emissive, 'emissive_rune');
+  g.box(mx0 + 14, yFloor1, mz0 - 3, mx0 + 16, yPlate + 2, mz0 - 1, pal.iron, 'iron');
+  // Two shuttered glowing windows flanking rear service door
+  for (const wx of [96, 198]) {
+    g.box(wx - 10, yFloor1 + 41, mz0 - 2, wx + 10, yFloor1 + 44, mz0 + 2, pal.trimSandstone, 'ashlar');
+    g.box(wx - 10, yFloor1 + 16, mz0 - 3, wx + 10, yFloor1 + 18, mz0 + 2, pal.trimSandstone, 'ashlar');
+    g.box(wx - 8, yFloor1 + 19, mz0 - 1, wx + 8, yFloor1 + 40, mz0 + 2, pal.darkTimber, 'timber');
+    g.box(wx - 14, yFloor1 + 20, mz0 - 2, wx - 9, yFloor1 + 39, mz0 - 1, pal.shutterTimber, 'timber');
+    g.box(wx + 9, yFloor1 + 20, mz0 - 2, wx + 14, yFloor1 + 39, mz0 - 1, pal.shutterTimber, 'timber');
+    g.clearBox(wx - 6, yFloor1 + 20, mz0 - 2, wx + 6, yFloor1 + 39, mz0 + 7);
+    g.box(wx - 6, yFloor1 + 20, mz0 + 4, wx + 6, yFloor1 + 39, mz0 + 5, pal.emissive, 'emissive_rune');
+    g.box(wx - 1, yFloor1 + 20, mz0 + 2, wx + 1, yFloor1 + 39, mz0 + 3, pal.darkTimber, 'timber');
+    g.box(wx - 6, yFloor1 + 29, mz0 + 2, wx + 6, yFloor1 + 30, mz0 + 3, pal.darkTimber, 'timber');
+  }
+
+  // Courtyard craft props (strictly outside doorway clearance): leaning spare millstone & grain barrels/sacks
+  for (let dy = 0; dy <= 16; dy += 1) {
+    for (let dx = -8; dx <= 8; dx += 1) {
+      const r = Math.hypot(dx, dy - 8);
+      if (r <= 8.5 && r >= 2.2) {
+        g.box(214 + dx, yFloor1 + dy, mz1 + 4, 214 + dx, yFloor1 + dy, mz1 + 7, pal.trimSandstone, 'ashlar');
+      }
+    }
+  }
+  for (const [bx, bz] of [[78, mz1 + 8], [88, mz1 + 10], [186, mz0 - 10], [198, mz0 - 10]]) {
+    g.box(bx - 4, yFloor1, bz - 4, bx + 4, yFloor1 + 11, bz + 4, pal.timber, 'timber');
+    g.box(bx - 4, yFloor1 + 3, bz - 4, bx + 4, yFloor1 + 4, bz + 4, pal.iron, 'iron');
+    g.box(bx - 4, yFloor1 + 8, bz - 4, bx + 4, yFloor1 + 9, bz + 4, pal.iron, 'iron');
+  }
+  // Stacked linen grain sacks beside rear delivery door
+  g.box(112, yFloor1, mz0 - 11, 124, yFloor1 + 7, mz0 - 3, pal.sackLinen, 'plaster');
+  g.box(114, yFloor1 + 8, mz0 - 9, 122, yFloor1 + 13, mz0 - 4, pal.sackLinen, 'plaster');
 
   // Retag architectural relief sandstone regions from default 'stone' to 'ashlar'
   retagRegionMaterial(g, mx0 - 8, yFloor1, mz0 - 8, mx1 + 8, yFloor2 + 2, mz1 + 8, 'stone', 'ashlar');
@@ -574,11 +828,13 @@ function buildMillhouseStructureGrid(pal) {
     g.box(cx - 1, yFloor2 - 4, uz1 - 3, cx + 1, yFloor2 - 1, uz1, pal.darkTimber, 'timber');
   }
 
-  // Lime plaster walls
+  // Lime plaster walls with orthogonal side skins
   g.box(ux0, yFloor2 + 1, uz0, ux1, yPlate, uz1, pal.plaster, 'plaster');
+  g.box(ux0, yFloor2 + 1, uz0, ux0 + 2, yPlate, uz1, pal.plasterSide, 'plaster');
+  g.box(ux1 - 2, yFloor2 + 1, uz0, ux1, yPlate, uz1, pal.plasterSide, 'plaster');
   g.clearBox(ux0 + 6, yFloor2 + 1, uz0 + 6, ux1 - 6, yPlate - 1, uz1 - 6);
 
-  // Exposed dark oak half-timber framing (sill, mid-rail, top plate, vertical posts)
+  // Exposed dark oak half-timber framing (sill, mid-rail, top plate, vertical posts & diagonal knee braces)
   for (const ty of [yFloor2 + 1, yFloor2 + 28, yPlate - 2]) {
     g.box(ux0 - 1, ty, uz0 - 1, ux1 + 1, ty + 2, uz0 + 1, pal.darkTimber, 'timber');
     g.box(ux0 - 1, ty, uz1 - 1, ux1 + 1, ty + 2, uz1 + 1, pal.darkTimber, 'timber');
@@ -592,6 +848,31 @@ function buildMillhouseStructureGrid(pal) {
   for (const tz of [uz0, 68, 106, 146, 184, uz1]) {
     g.box(ux0 - 1, yFloor2 + 1, tz - 1, ux0 + 1, yPlate, tz + 1, pal.darkTimber, 'timber');
     g.box(ux1 - 1, yFloor2 + 1, tz - 1, ux1 + 1, yPlate, tz + 1, pal.darkTimber, 'timber');
+  }
+  // Connected diagonal half-timber knee braces in outer bays on South, North, East & West facades
+  for (let d = 0; d <= 18; d += 1) {
+    const by = yFloor2 + 29 + Math.round(d * 1.25);
+    // South & North corner bays
+    g.box(ux0 + d, by, uz1 - 1, ux0 + d + 2, by + 2, uz1 + 1, pal.darkTimber, 'timber');
+    g.box(ux1 - d - 2, by, uz1 - 1, ux1 - d, by + 2, uz1 + 1, pal.darkTimber, 'timber');
+    g.box(ux0 + d, by, uz0 - 1, ux0 + d + 2, by + 2, uz0 + 1, pal.darkTimber, 'timber');
+    g.box(ux1 - d - 2, by, uz0 - 1, ux1 - d, by + 2, uz0 + 1, pal.darkTimber, 'timber');
+    // East & West corner bays
+    g.box(ux0 - 1, by, uz0 + d, ux0 + 1, by + 2, uz0 + d + 2, pal.darkTimber, 'timber');
+    g.box(ux0 - 1, by, uz1 - d - 2, ux0 + 1, by + 2, uz1 - d, pal.darkTimber, 'timber');
+    g.box(ux1 - 1, by, uz0 + d, ux1 + 1, by + 2, uz0 + d + 2, pal.darkTimber, 'timber');
+    g.box(ux1 - 1, by, uz1 - d - 2, ux1 + 1, by + 2, uz1 - d, pal.darkTimber, 'timber');
+  }
+
+  // Upper milling-loft recessed shuttered glowing windows on East facade (flanking chimney at z = 74, 178)
+  for (const wz of [74, 178]) {
+    g.box(ux1 - 1, yFloor2 + 14, wz - 10, ux1 + 2, yFloor2 + 40, wz + 10, pal.darkTimber, 'timber');
+    g.box(ux1 + 1, yFloor2 + 15, wz - 17, ux1 + 2, yFloor2 + 39, wz - 11, pal.shutterTimber, 'timber');
+    g.box(ux1 + 1, yFloor2 + 15, wz + 11, ux1 + 2, yFloor2 + 39, wz + 17, pal.shutterTimber, 'timber');
+    g.clearBox(ux1 - 5, yFloor2 + 16, wz - 8, ux1 + 2, yFloor2 + 38, wz + 8);
+    g.box(ux1 - 4, yFloor2 + 16, wz - 8, ux1 - 3, yFloor2 + 38, wz + 8, pal.emissive, 'emissive_rune');
+    g.box(ux1 - 2, yFloor2 + 16, wz - 1, ux1 - 1, yFloor2 + 38, wz + 1, pal.darkTimber, 'timber');
+    g.box(ux1 - 2, yFloor2 + 26, wz - 8, ux1 - 1, yFloor2 + 28, wz + 8, pal.darkTimber, 'timber');
   }
 
   // Lit recessed mullioned windows via VoxelV3SurfaceCraft.windowBay
@@ -627,41 +908,78 @@ function buildMillhouseStructureGrid(pal) {
   retagRegionMaterial(g, ux0, yPlate, uz0 + 4, ux0 + 5, yPlate + 66, uz1 - 4, 'tile', 'plaster');
   retagRegionMaterial(g, ux1 - 5, yPlate, uz0 + 4, ux1, yPlate + 66, uz1 - 4, 'tile', 'plaster');
 
-  // Half-timber gable framing beams on west & east gables
+  // Exposed oak rafter tails beneath South & North overhanging eaves
+  for (let rx = ux0 + 4; rx <= ux1 - 4; rx += 12) {
+    g.box(rx - 1, yPlate - 3, uz1 + 1, rx + 1, yPlate, uz1 + 7, pal.darkTimber, 'timber');
+    g.box(rx - 1, yPlate - 3, uz0 - 7, rx + 1, yPlate, uz0 - 1, pal.darkTimber, 'timber');
+  }
+
+  // Half-timber gable framing beams, diagonal struts & carved roof bargeboards on West & East gables
   for (const gx of [ux0, ux1]) {
     g.box(gx - 1, yPlate + 24, uz0 + 32, gx + 1, yPlate + 26, uz1 - 32, pal.darkTimber, 'timber');
     g.box(gx - 1, yPlate + 46, uz0 + 62, gx + 1, yPlate + 48, uz1 - 62, pal.darkTimber, 'timber');
     g.box(gx - 1, yPlate, 125, gx + 1, yPlate + 68, 127, pal.darkTimber, 'timber');
+    // Diagonal king-post gable struts
+    for (let s = 0; s <= 22; s += 1) {
+      const sy = yPlate + 26 + s;
+      g.box(gx - 1, sy, 125 - s, gx + 1, sy + 1, 126 - s, pal.darkTimber, 'timber');
+      g.box(gx - 1, sy, 126 + s, gx + 1, sy + 1, 127 + s, pal.darkTimber, 'timber');
+    }
   }
+  // Small glowing attic vent window in West gable
+  g.box(ux0 - 2, yPlate + 28, 118, ux0 + 1, yPlate + 44, 134, pal.darkTimber, 'timber');
+  g.clearBox(ux0 - 2, yPlate + 30, 120, ux0 + 4, yPlate + 42, 132);
+  g.box(ux0 + 1, yPlate + 30, 120, ux0 + 2, yPlate + 42, 132, pal.emissive, 'emissive_rune');
+  g.box(ux0 - 1, yPlate + 30, 125, ux0, yPlate + 42, 127, pal.darkTimber, 'timber');
 
   // Terracotta ridge crest beam at y = 216..219
   g.box(ux0 - 6, yPlate + 72, 124, ux1 + 6, yPlate + 75, 128, pal.ridgeTile, 'tile');
 
-  // Loading Hoist Dormer & Cantilevered Sack-Hoist Beam centered on South roof slope (x = 132..164)
-  const dx0 = 132;
-  const dx1 = 164;
-  g.box(dx0, yFloor2 + 12, uz1 - 6, dx1, yPlate + 26, uz1 + 10, pal.plaster, 'plaster');
-  g.clearBox(dx0 + 5, yFloor2 + 14, uz1 - 5, dx1 - 5, yPlate + 14, uz1 + 11);
-  // Dormer half-timber posts & sack-loft timber double doors (slightly ajar)
-  g.box(dx0, yFloor2 + 12, uz1 + 8, dx0 + 3, yPlate + 26, uz1 + 11, pal.darkTimber, 'timber');
-  g.box(dx1 - 3, yFloor2 + 12, uz1 + 8, dx1, yPlate + 26, uz1 + 11, pal.darkTimber, 'timber');
-  g.box(dx0 + 4, yFloor2 + 14, uz1 + 7, dx0 + 13, yPlate + 12, uz1 + 9, pal.timber, 'timber');
-  g.box(dx1 - 13, yFloor2 + 14, uz1 + 7, dx1 - 4, yPlate + 12, uz1 + 9, pal.timber, 'timber');
-  // Dormer pitched terracotta gable roof
-  for (let i = 0; i <= 18; i += 1) {
-    const ry = yPlate + 26 + Math.round(i * 0.72);
-    g.box(dx0 - 3 + i, ry, uz1 - 24, dx1 + 3 - i, ry + 2, uz1 + 14, pal.tile, 'tile');
+  // Loading Hoist Dormer & Cantilevered Sack-Hoist Beam centered on South roof slope (x = 130..166)
+  const dx0 = 130;
+  const dx1 = 166;
+  g.box(dx0, yFloor2 + 12, uz1 - 6, dx1, yPlate + 26, uz1 + 11, pal.plaster, 'plaster');
+  g.clearBox(dx0 + 5, yFloor2 + 14, uz1 - 5, dx1 - 5, yPlate + 14, uz1 + 12);
+  // Dormer half-timber posts, header lintel & framed sack-loft double doors with iron strap hinges
+  g.box(dx0 - 1, yFloor2 + 11, uz1 + 8, dx1 + 1, yFloor2 + 14, uz1 + 13, pal.darkTimber, 'timber');
+  g.box(dx0, yFloor2 + 12, uz1 + 8, dx0 + 3, yPlate + 26, uz1 + 12, pal.darkTimber, 'timber');
+  g.box(dx1 - 3, yFloor2 + 12, uz1 + 8, dx1, yPlate + 26, uz1 + 12, pal.darkTimber, 'timber');
+  g.box(dx0, yPlate + 13, uz1 + 8, dx1, yPlate + 16, uz1 + 12, pal.darkTimber, 'timber');
+  // Visible warm loft glow & stacked grain sacks inside ajar hoist doors
+  g.box(dx0 + 8, yFloor2 + 14, uz1 - 2, dx1 - 8, yFloor2 + 24, uz1 + 4, pal.sackLinen, 'plaster');
+  g.box(dx0 + 13, yFloor2 + 25, uz1 - 3, dx1 - 13, yPlate + 11, uz1 - 2, pal.emissive, 'emissive_rune');
+  // Slightly ajar timber double doors with diagonal bracing & wrought-iron strap hinges
+  g.box(dx0 + 4, yFloor2 + 15, uz1 + 8, dx0 + 14, yPlate + 12, uz1 + 10, pal.timber, 'timber');
+  g.box(dx1 - 14, yFloor2 + 15, uz1 + 8, dx1 - 4, yPlate + 12, uz1 + 10, pal.timber, 'timber');
+  for (const hy of [yFloor2 + 22, yFloor2 + 44]) {
+    g.box(dx0 + 3, hy, uz1 + 10, dx0 + 12, hy + 2, uz1 + 11, pal.iron, 'iron');
+    g.box(dx1 - 12, hy, uz1 + 10, dx1 - 3, hy + 2, uz1 + 11, pal.iron, 'iron');
   }
-  // Cantilevered oak hoist boom & forged-iron sack pulley wheel
-  g.box(146, yPlate + 30, uz1 - 6, 150, yPlate + 33, uz1 + 26, pal.darkTimber, 'timber');
-  g.box(147, yPlate + 22, uz1 + 21, 149, yPlate + 30, uz1 + 25, pal.iron, 'iron');
-  g.box(148, yPlate + 12, uz1 + 23, 148, yPlate + 22, uz1 + 23, pal.brass, 'brass');
+  // Dormer pitched terracotta gable roof with overhanging oak bargeboards
+  for (let i = 0; i <= 20; i += 1) {
+    const ry = yPlate + 25 + Math.round(i * 0.72);
+    g.box(dx0 - 4 + i, ry, uz1 - 24, dx1 + 4 - i, ry + 2, uz1 + 15, pal.tile, 'tile');
+    g.box(dx0 - 4 + i, ry - 1, uz1 + 14, dx0 - 2 + i, ry + 1, uz1 + 16, pal.darkTimber, 'timber');
+    g.box(dx1 + 2 - i, ry - 1, uz1 + 14, dx1 + 4 - i, ry + 1, uz1 + 16, pal.darkTimber, 'timber');
+  }
+  // Cantilevered oak hoist boom, knee-brace, forged-iron sack pulley wheel, taut hoist chain & iron hook
+  g.box(146, yPlate + 29, uz1 - 6, 150, yPlate + 33, uz1 + 28, pal.darkTimber, 'timber');
+  g.box(147, yPlate + 23, uz1 + 12, 149, yPlate + 29, uz1 + 16, pal.darkTimber, 'timber');
+  g.box(146, yPlate + 21, uz1 + 21, 150, yPlate + 29, uz1 + 27, pal.iron, 'iron');
+  g.box(147, yPlate + 23, uz1 + 23, 149, yPlate + 27, uz1 + 25, pal.brass, 'brass');
+  g.box(148, yPlate + 4, uz1 + 24, 148, yPlate + 21, uz1 + 24, pal.iron, 'iron');
+  g.box(147, yPlate + 1, uz1 + 23, 149, yPlate + 4, uz1 + 25, pal.brass, 'brass');
 
   // =========================================================================
-  // 7. STONE CHIMNEY STACK & BRASS FINIAL REACHING EXACT y = 223 (14.0m)
+  // 7. STONE CHIMNEY STACK WITH STEPPED SHOULDERS, IRON TIE-RODS & FINIAL (y = 223 = 14.0m)
   // =========================================================================
-  g.box(224, yFloor1, 114, 244, DIM_Y - 4, 136, pal.sandstone, 'ashlar');
-  g.box(222, DIM_Y - 4, 112, 246, DIM_Y - 2, 138, pal.trimSandstone, 'ashlar');
+  g.box(224, yFloor1, 112, 246, yFloor2 + 12, 138, pal.sandstoneSide, 'ashlar');
+  g.box(224, yFloor2 + 13, 114, 244, DIM_Y - 4, 136, pal.sandstoneSide, 'ashlar');
+  // Stepped chimney weathering shoulders & wrought-iron anchor S-brackets
+  g.box(224, yFloor2 + 11, 111, 247, yFloor2 + 13, 139, pal.trimSandstoneSide, 'ashlar');
+  g.box(245, yFloor2 - 14, 122, 247, yFloor2 - 6, 128, pal.iron, 'iron');
+  g.box(244, yPlate + 6, 122, 246, yPlate + 14, 128, pal.iron, 'iron');
+  g.box(222, DIM_Y - 4, 112, 246, DIM_Y - 2, 138, pal.trimSandstoneSide, 'ashlar');
   g.clearBox(229, DIM_Y - 12, 119, 239, DIM_Y - 2, 131);
   // Iron chimney rain cap reaching y = 223 (14.0000m)
   g.box(227, DIM_Y - 1, 117, 241, DIM_Y - 1, 133, pal.iron, 'iron');
@@ -1005,6 +1323,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       hydraulicSlots,
       kineticParts,
       atomicSpec,
+      frontageSpec,
       moduleMeta,
       stats,
     },
@@ -1055,6 +1374,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     moduleMeta,
     glassPanes: [],
     clothParts: [],

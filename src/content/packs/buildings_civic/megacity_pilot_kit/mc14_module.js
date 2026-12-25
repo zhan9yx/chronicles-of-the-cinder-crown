@@ -21,19 +21,20 @@ function _pbDownsampleGridSmart(src, factor = 2) {
   const nx = Math.max(1, Math.ceil(src.dimX / factor));
   const ny = Math.max(1, Math.ceil(src.dimY / factor));
   const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const srcMatKeys = Array.isArray(src.materialKeys) && src.materialKeys.length > 0
+    ? [...src.materialKeys]
+    : ['ashlar'];
   const dst = new VoxelCraftGrid(nx, ny, nz, {
     voxelSizeMeters: src.voxelSizeMeters * factor,
-    palette: src.palette,
+    materialKeys: srcMatKeys,
   });
-  if (Array.isArray(src._matKeys)) {
-    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
-  }
   const emissiveIds = new Set();
-  if (Array.isArray(src._matKeys)) {
-    src._matKeys.forEach((k, idx) => {
-      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
-    });
+  for (let i = 0; i < srcMatKeys.length; i += 1) {
+    if (typeof srcMatKeys[i] === 'string' && srcMatKeys[i].includes('emissive')) {
+      emissiveIds.add(i + 1);
+    }
   }
+  const minFill = Math.max(1, Math.floor((factor * factor * factor) * 0.25));
   for (let y = 0; y < ny; y += 1) {
     const sy0 = y * factor;
     const sy1 = Math.min(src.dimY, sy0 + factor);
@@ -45,6 +46,7 @@ function _pbDownsampleGridSmart(src, factor = 2) {
         const sx1 = Math.min(src.dimX, sx0 + factor);
         let best = 0;
         let emissive = 0;
+        let emissiveCount = 0;
         let count = 0;
         const counts = new Map();
         let topCount = 0;
@@ -57,14 +59,21 @@ function _pbDownsampleGridSmart(src, factor = 2) {
               if (!v) continue;
               count += 1;
               const matId = (v >>> 24) & 0xff;
-              if (emissiveIds.has(matId)) emissive = v;
+              if (emissiveIds.has(matId)) {
+                emissive = v;
+                emissiveCount += 1;
+              }
               const c = (counts.get(v) || 0) + 1;
               counts.set(v, c);
-              if (c > topCount) { topCount = c; best = v; }
+              if (c > topCount) {
+                topCount = c;
+                best = v;
+              }
             }
           }
         }
-        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        const useEmissive = emissive && emissiveCount >= 2 && emissiveCount >= topCount;
+        const chosen = useEmissive ? emissive : (count >= minFill ? best : 0);
         if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
       }
     }
@@ -184,6 +193,133 @@ export const interactionSockets = Object.freeze([
     exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 1.5 }), yaw: Math.PI }),
   }),
 ]);
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 24.0,
+  depthM: 16.0,
+  storeyHeightsM: Object.freeze([12.0, 10.0]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 3.75,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'ceremonial_axis_gate',
+      planeCoordM: 8.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 24.0,
+      flushFace: false,
+      cornerType: 'barbican_buttress',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'ceremonial_axis_gate',
+      planeCoordM: -8.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 24.0,
+      flushFace: false,
+      cornerType: 'barbican_buttress',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'rampart_party_wall',
+      planeCoordM: -12.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 16.0,
+      flushFace: true,
+      cornerType: 'rampart_join',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'rampart_party_wall',
+      planeCoordM: 12.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 16.0,
+      flushFace: true,
+      cornerType: 'rampart_join',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_ceremonial_axis_south',
+      portId: 'mc14_ceremonial_axis_south_entry',
+      role: 'ceremonial_roadway_south',
+      at: Object.freeze([0.0, 0.75, 8.0]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 8.0,
+      clearHeightM: 3.75,
+      thresholdY: 0.75,
+    }),
+    Object.freeze({
+      socketId: 'sock_ceremonial_axis_north',
+      portId: 'mc14_ceremonial_axis_north_exit',
+      role: 'ceremonial_roadway_north',
+      at: Object.freeze([0.0, 0.75, -8.0]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 8.0,
+      clearHeightM: 6.25,
+      thresholdY: 0.75,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc14_gatehouse_full',
+      minX: -12.0,
+      maxX: 12.0,
+      minZ: -8.0,
+      maxZ: 8.0,
+      baseY: 0.0,
+      topY: 1.5,
+      profile: 'battered_rampart_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'battered_plinth_sockle',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 1.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'lower_barbican_ashlar',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([1.5, 12.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'upper_watchtower_gallery',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_lime_plaster',
+      semanticMaterial: 'plaster',
+      yRangeM: Object.freeze([12.0, 18.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'watchtower_slate_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([18.5, 22.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_gate_lantern_sw', kind: 'lantern', at: Object.freeze([-4.5, 4.75, 7.875]), normal: Object.freeze([0, 0, 1]), clearanceM: 4.0 }),
+    Object.freeze({ id: 'fix_gate_lantern_se', kind: 'lantern', at: Object.freeze([4.5, 4.75, 7.875]), normal: Object.freeze([0, 0, 1]), clearanceM: 4.0 }),
+    Object.freeze({ id: 'fix_gate_lantern_nw', kind: 'lantern', at: Object.freeze([-4.5, 4.75, -7.875]), normal: Object.freeze([0, 0, -1]), clearanceM: 4.0 }),
+    Object.freeze({ id: 'fix_gate_lantern_ne', kind: 'lantern', at: Object.freeze([4.5, 4.75, -7.875]), normal: Object.freeze([0, 0, -1]), clearanceM: 4.0 }),
+    Object.freeze({ id: 'fix_gate_crest_south', kind: 'heraldic_crest', at: Object.freeze([0.0, 9.125, 7.625]), normal: Object.freeze([0, 0, 1]), clearanceM: 8.375 }),
+    Object.freeze({ id: 'fix_gate_crest_north', kind: 'heraldic_crest', at: Object.freeze([0.0, 9.125, -7.625]), normal: Object.freeze([0, 0, -1]), clearanceM: 8.375 }),
+  ]),
+});
 
 export const atomicSpec = Object.freeze({
   version: 1,
@@ -311,6 +447,7 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = moduleMeta;
@@ -322,27 +459,52 @@ function bindFrameMaterial(frameStamp, defaultMatKey) {
 }
 
 function makePainters() {
-  const plinthStone = paint('ashlar', 0x6f695f);
-  const roadStone = paint('ashlar', 0x635d54);
-  const ashlarLow = paint('ashlar', 0xb0a38e);
-  const ashlarMid = paint('ashlar', 0xbcb09a);
-  const ashlarLight = paint('ashlar', 0xc8bba4);
-  const mortarJoint = paint('ashlar', 0x73695b);
-  const ivoryPlaster = 0xdfd5c3;
-  const slateTile = paint('tile', 0x5b6472);
-  const terracottaTile = paint('tile', 0x964b3a);
+  const plinthStone = paint('ashlar', 0x6f695f, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.04 });
+  const plinthStoneSide = paint('ashlar', 0x6f695f, { plane: 'zy', courseH: 8, blockD: 20, variance: 0.04 });
+  const plinthDamp = paint('ashlar', 0x52574b, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.045 });
+  const plinthDampSide = paint('ashlar', 0x52574b, { plane: 'zy', courseH: 8, blockD: 20, variance: 0.045 });
+  const roadStone = paint('ashlar', 0x676158, { plane: 'xz', blockW: 16, blockD: 16, variance: 0.04 });
+  const rampartDeck = paint('ashlar', 0x9b907d, { plane: 'xz', blockW: 16, blockD: 16, variance: 0.04 });
+  const rampartBorder = paint('ashlar', 0x777064, { plane: 'xz', blockW: 14, blockD: 14, variance: 0.035 });
+  const ashlarLow = paint('ashlar', 0xb0a38e, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.042 });
+  const ashlarMid = paint('ashlar', 0xbcb09a, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.04 });
+  const ashlarLight = paint('ashlar', 0xc8bba4, { plane: 'xy', courseH: 8, blockW: 18, variance: 0.035 });
+  const ashlarTrim = paint('ashlar', 0xd1c5ae, { plane: 'xy', courseH: 8, blockW: 18, variance: 0.03 });
+  const ashlarSideLow = paint('ashlar', 0xb0a38e, { plane: 'zy', courseH: 8, blockD: 20, variance: 0.042 });
+  const ashlarSideLight = paint('ashlar', 0xc8bba4, { plane: 'zy', courseH: 8, blockD: 18, variance: 0.035 });
+  const ashlarSideTrim = paint('ashlar', 0xd1c5ae, { plane: 'zy', courseH: 8, blockD: 18, variance: 0.03 });
+  const mortarJoint = paint('ashlar', 0x73695b, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.03 });
+  const ivoryPlaster = paint('plaster', 0xdfd5c3, { plane: 'xy', variance: 0.018 });
+  const ivoryPlasterSide = paint('plaster', 0xdfd5c3, { plane: 'zy', variance: 0.018 });
+  const slateTile = paint('tile', 0x5b6472, { courseH: 8, blockW: 14, variance: 0.035 });
+  const terracottaTile = paint('tile', 0x964b3a, { courseH: 8, blockW: 14, variance: 0.035 });
   const oakTimber = paint('timber', 0x594230);
   const shutterWood = paint('timber', 0x4b392c);
   const wroughtIron = paint('metal', 0x2f343a);
   const forgedMetal = paint('metal', 0x3a4048);
   const castBrass = paint('metal', 0xb58d46);
+  const lanternGlow = 0xffcf6e;
 
   const barbicanWallFn = (x, y, z) => {
+    if (y < 14) {
+      return lerpColorHex(plinthDamp(x, y, z), plinthStone(x, y, z), y / 14);
+    }
     if (y < 24) {
-      return lerpColorHex(plinthStone(x, y, z), ashlarLow(x, y, z), y / 24);
+      return lerpColorHex(plinthStone(x, y, z), ashlarLow(x, y, z), (y - 14) / 10);
     }
     const t = Math.max(0, Math.min(1, (y - 24) / 168));
     return lerpColorHex(ashlarLow(x, y, z), ashlarLight(x, y, z), t * 0.75);
+  };
+
+  const barbicanSideFn = (x, y, z) => {
+    if (y < 14) {
+      return lerpColorHex(plinthDampSide(x, y, z), plinthStoneSide(x, y, z), y / 14);
+    }
+    if (y < 24) {
+      return lerpColorHex(plinthStoneSide(x, y, z), ashlarSideLow(x, y, z), (y - 14) / 10);
+    }
+    const t = Math.max(0, Math.min(1, (y - 24) / 168));
+    return lerpColorHex(ashlarSideLow(x, y, z), ashlarSideLight(x, y, z), t * 0.75);
   };
 
   const roofTileFn = (x, y, z) => {
@@ -352,21 +514,33 @@ function makePainters() {
 
   return {
     plinthStone,
+    plinthStoneSide,
+    plinthDamp,
+    plinthDampSide,
     roadStone,
+    rampartDeck,
+    rampartBorder,
     ashlarLow,
     ashlarMid,
     ashlarLight,
+    ashlarTrim,
+    ashlarSideLow,
+    ashlarSideLight,
+    ashlarSideTrim,
     mortarJoint,
     ivoryPlaster,
+    ivoryPlasterSide,
     slateTile,
     terracottaTile,
     roofTileFn,
     barbicanWallFn,
+    barbicanSideFn,
     oakTimber,
     shutterWood,
     wroughtIron,
     forgedMetal,
     castBrass,
+    lanternGlow,
   };
 }
 
@@ -415,15 +589,37 @@ function buildLowerHalfPart(side, P, options) {
   // -------------------------------------------------------------------------
   // 1. MASSIVE BARBICAN TOWER BASE & BRIDGE OVER PASSAGE (12m x 12m x 16m)
   // -------------------------------------------------------------------------
-  // Full footprint weathered stone plinth (y = 0..17, z = 0..255, u = 0..191)
-  boxU(0, 0, 0, 191, 11, 255, P.plinthStone, 'stone');
-  boxU(64, 12, 0, 191, 19, 255, P.plinthStone, 'stone');
-  boxU(64, 20, 4, 191, 23, 251, P.ashlarLight, 'ashlar');
+  // Full footprint battered weathered stone plinth with subtle damp base patina (y = 0..23)
+  boxU(0, 0, 0, 191, 9, 255, P.plinthDamp, 'stone');
+  boxU(0, 10, 0, 191, 11, 255, P.plinthStone, 'stone');
+  boxU(64, 12, 0, 191, 17, 255, P.plinthStone, 'stone');
+  boxU(64, 18, 2, 189, 21, 253, P.plinthStone, 'stone');
+  boxU(64, 22, 4, 188, 24, 251, P.ashlarTrim, 'ashlar');
 
   // Main barbican tower masonry (u = 64..185, z = 8..247, y = 24..183)
   boxU(64, 24, 8, 185, 183, 247, P.barbicanWallFn, 'ashlar');
+  // Orthogonal side-face masonry skin on outer flank (u = 183..185) to prevent barcode striping
+  boxU(183, 24, 8, 185, 183, 247, P.barbicanSideFn, 'ashlar');
   // Central gatehouse bridge masonry over the 8m passage (u = 0..63, z = 8..247, y = 12..183)
   boxU(0, 12, 8, 63, 183, 247, P.barbicanWallFn, 'ashlar');
+
+  // Plinth drainage scuppers & subtle damp-patina runnels on front, rear & outer flank
+  for (const su of [100, 154]) {
+    clearU(su - 2, 15, 247, su + 2, 19, 255);
+    boxU(su - 3, 14, 248, su + 3, 15, 254, P.ashlarTrim, 'ashlar');
+    boxU(su - 2, 15, 249, su + 2, 16, 252, P.wroughtIron, 'iron');
+    boxU(su - 3, 0, 252, su + 3, 13, 255, P.plinthDamp, 'stone');
+
+    clearU(su - 2, 15, 0, su + 2, 19, 8);
+    boxU(su - 3, 14, 1, su + 3, 15, 7, P.ashlarTrim, 'ashlar');
+    boxU(su - 2, 15, 3, su + 2, 16, 6, P.wroughtIron, 'iron');
+    boxU(su - 3, 0, 0, su + 3, 13, 3, P.plinthDamp, 'stone');
+  }
+  for (const sz of [60, 128, 196]) {
+    clearU(185, 15, sz - 2, 191, 19, sz + 2);
+    boxU(186, 14, sz - 3, 190, 15, sz + 3, P.ashlarSideTrim, 'ashlar');
+    boxU(187, 0, sz - 3, 191, 13, sz + 3, P.plinthDampSide, 'stone');
+  }
 
   // -------------------------------------------------------------------------
   // 2. GRAND 8m-WIDE x 7m-TALL CENTRAL VAULTED CEREMONIAL-AXIS PASSAGE
@@ -458,11 +654,59 @@ function buildLowerHalfPart(side, P, options) {
       const ang = Math.atan2(u, Math.max(1, dy));
       const isCrown = ang < 0.09;
       const isMortar = Math.abs(Math.cos(ang * 12)) < 0.16;
-      const proj = isCrown ? 4 : isMortar ? 1 : 2;
-      const col = isCrown ? P.ashlarLight : isMortar ? P.mortarJoint : P.ashlarMid;
+      const proj = isCrown ? 5 : isMortar ? 1 : 3;
+      const col = isCrown ? P.ashlarTrim : isMortar ? P.mortarJoint : P.ashlarMid;
       boxU(u, SPRING_Y + dy, 247, u, SPRING_Y + dy, 247 + proj, col, 'ashlar');
       boxU(u, SPRING_Y + dy, 8 - proj, u, SPRING_Y + dy, 8, col, 'ashlar');
     }
+  }
+  // Stepped springer impost blocks flanking the grand archway
+  boxU(ARCH_R, SPRING_Y - 3, 247, ARCH_R + 12, SPRING_Y + 1, 251, P.ashlarTrim, 'ashlar');
+  boxU(ARCH_R, SPRING_Y - 3, 4, ARCH_R + 12, SPRING_Y + 1, 8, P.ashlarTrim, 'ashlar');
+
+  // Carved heraldic crest shield relief centered above grand archway keystone (front & rear)
+  for (const [zWall, zDir] of [[247, 1], [8, -1]]) {
+    const stampZ = (u0, y0, u1, y1, d0, d1, col, mat) => {
+      const za = zWall + zDir * d0;
+      const zb = zWall + zDir * d1;
+      boxU(u0, y0, Math.min(za, zb), u1, y1, Math.max(za, zb), col, mat);
+    };
+    // Recessed moulded stone surround panel
+    stampZ(0, 128, 22, 166, 1, 2, P.ashlarTrim, 'ashlar');
+    stampZ(0, 131, 18, 163, 1, 1, P.mortarJoint, 'stone');
+    // Shield silhouette tapering downward to point at u=0, y=132
+    for (let y = 132; y <= 161; y += 1) {
+      const halfW = y >= 146 ? 15 : Math.max(1, Math.round(15 * ((y - 132) / 14)));
+      stampZ(0, y, halfW, y, 2, 3, P.ashlarMid, 'ashlar');
+      // Brass heraldic rim & embossed crown/chevron bars
+      stampZ(Math.max(0, halfW - 1), y, halfW, y, 3, 4, P.castBrass, 'brass');
+    }
+    stampZ(0, 159, 15, 161, 3, 4, P.castBrass, 'brass');
+    stampZ(0, 146, 12, 148, 3, 4, P.castBrass, 'brass');
+    stampZ(0, 136, 2, 158, 3, 4, P.castBrass, 'brass');
+    // Crown finials above crest
+    stampZ(0, 162, 10, 165, 2, 4, P.castBrass, 'brass');
+  }
+
+  // Hanging wrought-iron gate lanterns flanking archway piers (u = 70..76, strictly clear of 8m road)
+  for (const [zWall, zDir] of [[247, 1], [8, -1]]) {
+    const zPos = (d) => zWall + zDir * d;
+    const zRng = (d0, d1) => [Math.min(zPos(d0), zPos(d1)), Math.max(zPos(d0), zPos(d1))];
+    // Iron wall backplate & cantilevered bracket arm
+    const [bp0, bp1] = zRng(1, 2);
+    boxU(69, 68, bp0, 73, 86, bp1, P.wroughtIron, 'iron');
+    const [arm0, arm1] = zRng(2, 7);
+    boxU(70, 82, arm0, 72, 84, arm1, P.wroughtIron, 'iron');
+    boxU(70, 74, zRng(2, 4)[0], 72, 82, zRng(2, 4)[1], P.wroughtIron, 'iron');
+    // Lantern cap, warm glowing amber core (4x8x4 so 2x downsampling stays vivid), and iron base cage
+    const [lc0, lc1] = zRng(4, 7);
+    boxU(69, 78, lc0, 73, 80, lc1, P.castBrass, 'brass');
+    boxU(69, 68, lc0, 73, 69, lc1, P.wroughtIron, 'iron');
+    const [lg0, lg1] = zRng(4, 7);
+    boxU(69, 70, lg0, 73, 77, lg1, P.lanternGlow, 'emissive_rune');
+    // Corner iron bars framing lantern glass
+    boxU(69, 70, zPos(4), 69, 77, zPos(4), P.wroughtIron, 'iron');
+    boxU(73, 70, zPos(7), 73, 77, zPos(7), P.wroughtIron, 'iron');
   }
 
   // Carved vertical portcullis guide groove at z = 196..204 (world z = +4.5m)
@@ -586,26 +830,37 @@ function buildLowerHalfPart(side, P, options) {
     });
   }
 
-  // Upper lower-tier arrow-slit embrasures (y = 122..162) on tower faces
+  // Upper lower-tier recessed guardhouse arrow-slit embrasures (y = 122..162) with subtle interior firelight
   for (const su of [110, 146]) {
-    clearU(su - 1, 126, 238, su + 1, 158, 248);
-    clearU(su - 3, 142, 243, su + 3, 144, 248);
+    boxU(su - 4, 122, 246, su + 4, 160, 249, P.ashlarTrim, 'ashlar');
+    clearU(su - 2, 126, 236, su + 2, 158, 250);
+    clearU(su - 4, 141, 242, su + 4, 144, 250);
+    boxU(su - 1, 132, 238, su + 1, 152, 239, P.lanternGlow, 'emissive_rune');
     boxU(su, 127, 244, su, 157, 244, P.wroughtIron, 'iron');
 
-    clearU(su - 1, 126, 7, su + 1, 158, 17);
-    clearU(su - 3, 142, 7, su + 3, 144, 12);
+    boxU(su - 4, 122, 6, su + 4, 160, 9, P.ashlarTrim, 'ashlar');
+    clearU(su - 2, 126, 5, su + 2, 158, 19);
+    clearU(su - 4, 141, 5, su + 4, 144, 13);
+    boxU(su - 1, 132, 16, su + 1, 152, 17, P.lanternGlow, 'emissive_rune');
     boxU(su, 127, 11, su, 157, 11, P.wroughtIron, 'iron');
   }
 
   // -------------------------------------------------------------------------
-  // 6. MOLDED CORNICE BELT AT y = 12.0m (y = 182..191)
+  // 6. PROJECTING MACHICOLATION CORBELS & MOLDED CORNICE BELT AT y = 12.0m (y = 172..191)
   // Full 192 x 256 upper cap ensuring seamless mate to upper tier at y = 12.0m.
   // -------------------------------------------------------------------------
+  for (let u = 4; u <= 184; u += 12) {
+    boxU(u - 2, 174, 248, u + 2, 181, 251, P.ashlarMid, 'ashlar');
+    boxU(u - 2, 178, 250, u + 2, 185, 253, P.ashlarTrim, 'ashlar');
+    boxU(u - 2, 174, 4, u + 2, 181, 7, P.ashlarMid, 'ashlar');
+    boxU(u - 2, 178, 2, u + 2, 185, 5, P.ashlarTrim, 'ashlar');
+  }
   boxU(0, 182, 4, 191, 185, 251, P.ashlarLow, 'ashlar');
   boxU(0, 186, 0, 191, 191, 255, P.ashlarLight, 'ashlar');
   // Re-clear portcullis hoist slot through y = 182..191 so portcullis passes into upper chamber
   clearU(0, 182, 196, ARCH_R + 2, 191, 204);
 
+  options?.inspectGrid?.(g, `gatehouse_${side}_lower`);
   return finish(`${entryId}_${side}_lower`, _pbDownsampleGridSmart(g, 2), options);
 }
 
@@ -651,26 +906,50 @@ function buildUpperHalfPart(side, P, options) {
   boxU(4, 36, 196, 22, 44, 204, P.castBrass, 'brass');
   boxU(34, 36, 196, 52, 44, 204, P.castBrass, 'brass');
 
-  // Machicolation corbels & crenellated parapet topping central gallery (y = 62..86 -> world 17.4m)
-  for (let u = 4; u <= 68; u += 12) {
-    boxU(u - 2, 58, 19, u + 2, 64, 24, P.ashlarLight, 'ashlar');
-    boxU(u - 2, 58, 231, u + 2, 64, 236, P.ashlarLight, 'ashlar');
+  // Machicolation corbels & crenellated parapet topping central gallery (y = 62..88 -> world 17.5m)
+  for (let u = 4; u <= 68; u += 10) {
+    boxU(u - 2, 56, 18, u + 2, 64, 24, P.ashlarTrim, 'ashlar');
+    boxU(u - 2, 56, 231, u + 2, 64, 237, P.ashlarTrim, 'ashlar');
   }
-  boxU(0, 62, 18, 71, 66, 237, P.ashlarLight, 'ashlar');
-  // Parapet breastwork & merlons along front & rear bridge walls
+  boxU(0, 62, 18, 71, 65, 237, P.ashlarLight, 'ashlar');
+  // Orthogonal stone flagstone rampart paving across central bridge roof deck (y = 66)
+  boxU(0, 66, 27, 71, 66, 228, P.rampartDeck, 'ashlar');
+  boxU(0, 66, 27, 71, 66, 33, P.rampartBorder, 'stone');
+  boxU(0, 66, 222, 71, 66, 228, P.rampartBorder, 'stone');
+  // Raised timber-and-slate portcullis winch house skylight hood over hoist slot (u = 0..26, z = 186..214)
+  boxU(0, 67, 186, 26, 79, 214, P.ashlarMid, 'ashlar');
+  boxU(0, 67, 185, 27, 79, 188, P.oakTimber, 'timber');
+  boxU(0, 67, 212, 27, 79, 215, P.oakTimber, 'timber');
+  boxU(24, 67, 185, 27, 79, 215, P.oakTimber, 'timber');
+  boxU(8, 71, 184, 18, 76, 186, P.lanternGlow, 'emissive_rune');
+  boxU(8, 71, 214, 18, 76, 216, P.lanternGlow, 'emissive_rune');
+  for (let dy = 0; dy <= 7; dy += 1) {
+    boxU(0, 80 + dy, 184 + dy, 28 - dy, 80 + dy, 216 - dy, dy >= 6 ? P.terracottaTile : P.slateTile, 'tile');
+  }
+  // Flanking rampart brass-capped iron signal braziers on central deck
+  for (const bz of [56, 152]) {
+    boxU(50, 67, bz - 5, 62, 73, bz + 5, P.ashlarTrim, 'ashlar');
+    boxU(52, 74, bz - 3, 60, 77, bz + 3, P.wroughtIron, 'iron');
+    boxU(53, 76, bz - 2, 59, 80, bz + 2, P.lanternGlow, 'emissive_rune');
+  }
+  // Parapet breastwork & merlons with arrow-slit loopholes along front & rear bridge walls
   boxU(0, 67, 19, 71, 74, 26, P.ashlarMid, 'ashlar');
   boxU(0, 67, 229, 71, 74, 236, P.ashlarMid, 'ashlar');
   for (const [m0, m1] of [[4, 24], [38, 58]]) {
-    boxU(m0, 75, 19, m1, 84, 26, P.ashlarMid, 'ashlar');
-    boxU(m0 - 1, 85, 18, m1 + 1, 86, 27, P.ashlarLight, 'ashlar');
-    boxU(m0, 75, 229, m1, 84, 236, P.ashlarMid, 'ashlar');
-    boxU(m0 - 1, 85, 228, m1 + 1, 86, 237, P.ashlarLight, 'ashlar');
+    const mc = Math.floor((m0 + m1) * 0.5);
+    boxU(m0, 75, 19, m1, 85, 26, P.ashlarMid, 'ashlar');
+    clearU(mc - 1, 77, 19, mc + 1, 83, 26);
+    boxU(m0 - 1, 86, 18, m1 + 1, 87, 27, P.ashlarTrim, 'ashlar');
+    boxU(m0, 75, 229, m1, 85, 236, P.ashlarMid, 'ashlar');
+    clearU(mc - 1, 77, 229, mc + 1, 83, 236);
+    boxU(m0 - 1, 86, 228, m1 + 1, 87, 237, P.ashlarTrim, 'ashlar');
   }
 
   // -------------------------------------------------------------------------
   // 2. FLANKING BARBICAN WATCHTOWER UPPER STORIES (u = 72..183, z = 18..237, y = 5..104)
   // -------------------------------------------------------------------------
   boxU(72, 5, 18, 183, 104, 237, P.ivoryPlaster, 'plaster');
+  boxU(181, 5, 18, 183, 104, 237, P.ivoryPlasterSide, 'plaster');
   clearU(84, 8, 30, 171, 96, 225); // Hollow watchtower upper chamber
 
   // Dressed ashlar corner quoins & timber belt framing on watchtower
@@ -687,16 +966,24 @@ function buildUpperHalfPart(side, P, options) {
   // -------------------------------------------------------------------------
   // 3. GLOWING CLERESTORY WINDOWS (`windowBay` from VoxelV3SurfaceCraft)
   // -------------------------------------------------------------------------
-  // Outer flank (+X/-X) pilasters, timber bands & warm glowing windows on upper side wall (u=182..184)
-  boxU(181, 5, 22, 185, 9, 233, P.ashlarTrim, 'ashlar');
+  // Outer flank (+X/-X) pilasters, timber bands & recessed shuttered glowing windows (u = 181..185)
+  boxU(181, 5, 22, 185, 9, 233, P.ashlarSideTrim, 'ashlar');
   boxU(181, 52, 22, 185, 56, 233, P.oakTimber, 'timber');
   for (const tz of [40, 126, 212]) boxU(181, 8, tz, 185, 100, tz + 4, P.oakTimber, 'timber');
   for (const wz of [72, 162]) {
     for (const wy of [18, 64]) {
-      boxU(182, wy, wz, 185, wy + 24, wz + 20, P.oakTimber, 'timber');
-      boxU(183, wy + 3, wz + 3, 185, wy + 21, wz + 17, P.lanternGlow, 'emissive_rune');
-      boxU(184, wy + 3, wz + 9, 185, wy + 21, wz + 11, P.oakTimber, 'timber');
-      boxU(184, wy + 11, wz + 3, 185, wy + 13, wz + 17, P.oakTimber, 'timber');
+      // Draw outer oak frame & projecting stone sill FIRST
+      boxU(180, wy - 2, wz - 2, 186, wy, wz + 22, P.ashlarSideTrim, 'ashlar');
+      boxU(181, wy, wz, 185, wy + 24, wz + 20, P.oakTimber, 'timber');
+      // Open flanking timber shutters
+      boxU(183, wy + 1, wz - 7, 185, wy + 23, wz - 1, P.shutterWood, 'timber');
+      boxU(183, wy + 1, wz + 21, 185, wy + 23, wz + 27, P.shutterWood, 'timber');
+      // Carve recessed window opening AFTER outer frame
+      clearU(178, wy + 3, wz + 3, 186, wy + 21, wz + 17);
+      // Place 2-vox luminous backing behind 2-vox mullions so 2x downsampling stays vivid & sharp
+      boxU(180, wy + 3, wz + 3, 182, wy + 21, wz + 17, P.lanternGlow, 'emissive_rune');
+      boxU(183, wy + 3, wz + 9, 184, wy + 21, wz + 11, P.oakTimber, 'timber');
+      boxU(183, wy + 11, wz + 3, 184, wy + 13, wz + 17, P.oakTimber, 'timber');
     }
   }
   // Central bridge clerestory windows (front & rear)
@@ -739,14 +1026,15 @@ function buildUpperHalfPart(side, P, options) {
     over: 7,
   });
 
-  // Brass ridge cresting & twin spire finials peaking at exact local y = 159 (world y = 22.0m)
+  // Brass ridge cresting & anchored spire finials peaking at exact local y = 159 (world y = 22.0m)
   const ridgeX = Math.floor((rx0 + rx1) * 0.5);
-  g.box(ridgeX - 1, 154, 96, ridgeX + 1, 156, 160, P.castBrass, 'brass');
-  for (const fz of [76, 128, 179]) {
-    g.box(ridgeX - 2, 155, fz - 2, ridgeX + 2, 156, fz + 2, P.castBrass, 'brass');
-    g.box(ridgeX - 1, 157, fz - 1, ridgeX + 1, 159, fz + 1, P.castBrass, 'brass');
+  g.box(ridgeX - 2, 151, 86, ridgeX + 2, 154, 169, P.castBrass, 'brass');
+  for (const fz of [90, 128, 165]) {
+    g.box(ridgeX - 2, 150, fz - 2, ridgeX + 2, 155, fz + 2, P.castBrass, 'brass');
+    g.box(ridgeX - 1, 156, fz - 1, ridgeX + 1, 159, fz + 1, P.castBrass, 'brass');
   }
 
+  options?.inspectGrid?.(g, `gatehouse_${side}_upper`);
   return finish(`${entryId}_${side}_upper`, _pbDownsampleGridSmart(g, 2), options);
 }
 
@@ -790,6 +1078,7 @@ function buildPortcullisPart(P, options) {
     g.box(sx - 3, ph - 6, 0, sx + 3, ph - 1, pd - 1, P.castBrass, 'brass');
   }
 
+  options?.inspectGrid?.(g, 'kp_inner_gate_portcullis');
   return finish(`${entryId}_kp_inner_gate_portcullis`, _pbDownsampleGridSmart(g, 2), options);
 }
 
@@ -909,6 +1198,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       kitId,
       voxelSizeMeters: VS,
       metadata: moduleMeta,
+      frontageSpec,
     },
     dispose() {
       for (const s of specs) s.handle.dispose?.();
@@ -936,6 +1226,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() {

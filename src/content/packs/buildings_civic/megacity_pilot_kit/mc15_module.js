@@ -23,19 +23,21 @@ function _pbDownsampleGridSmart(src, factor = 2) {
   const nx = Math.max(1, Math.ceil(src.dimX / factor));
   const ny = Math.max(1, Math.ceil(src.dimY / factor));
   const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const srcMatKeys = Array.isArray(src.materialKeys) && src.materialKeys.length > 0
+    ? [...src.materialKeys]
+    : ['ashlar'];
   const dst = new VoxelCraftGrid(nx, ny, nz, {
     voxelSizeMeters: src.voxelSizeMeters * factor,
-    palette: src.palette,
+    materialKeys: srcMatKeys,
   });
-  if (Array.isArray(src._matKeys)) {
-    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
-  }
   const emissiveIds = new Set();
-  if (Array.isArray(src._matKeys)) {
-    src._matKeys.forEach((k, idx) => {
-      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
-    });
+  for (let i = 0; i < srcMatKeys.length; i += 1) {
+    if (typeof srcMatKeys[i] === 'string' && srcMatKeys[i].includes('emissive')) {
+      emissiveIds.add(i + 1);
+    }
   }
+  const minFill = Math.max(1, Math.floor((factor * factor * factor) * 0.25));
+  const emissiveMin = factor >= 4 ? 4 : 2;
   for (let y = 0; y < ny; y += 1) {
     const sy0 = y * factor;
     const sy1 = Math.min(src.dimY, sy0 + factor);
@@ -47,6 +49,7 @@ function _pbDownsampleGridSmart(src, factor = 2) {
         const sx1 = Math.min(src.dimX, sx0 + factor);
         let best = 0;
         let emissive = 0;
+        let emissiveCount = 0;
         let count = 0;
         const counts = new Map();
         let topCount = 0;
@@ -59,14 +62,21 @@ function _pbDownsampleGridSmart(src, factor = 2) {
               if (!v) continue;
               count += 1;
               const matId = (v >>> 24) & 0xff;
-              if (emissiveIds.has(matId)) emissive = v;
+              if (emissiveIds.has(matId)) {
+                emissive = v;
+                emissiveCount += 1;
+              }
               const c = (counts.get(v) || 0) + 1;
               counts.set(v, c);
-              if (c > topCount) { topCount = c; best = v; }
+              if (c > topCount) {
+                topCount = c;
+                best = v;
+              }
             }
           }
         }
-        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        const useEmissive = emissive && emissiveCount >= emissiveMin && emissiveCount >= topCount;
+        const chosen = useEmissive ? emissive : (count >= minFill ? best : 0);
         if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
       }
     }
@@ -174,6 +184,133 @@ export const interactionSockets = Object.freeze([
   }),
 ]);
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 64.0,
+  depthM: 48.0,
+  storeyHeightsM: Object.freeze([2.0, 10.0]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 5.25,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'ceremonial_stair_forecourt',
+      planeCoordM: 24.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 64.0,
+      flushFace: false,
+      cornerType: 'colonnade_pavilion',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'temple_dais_approach',
+      planeCoordM: -24.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 64.0,
+      flushFace: true,
+      cornerType: 'elevated_dais_join',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'colonnade_outer_flank',
+      planeCoordM: -32.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 48.0,
+      flushFace: false,
+      cornerType: 'colonnade_return',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'colonnade_outer_flank',
+      planeCoordM: 32.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 48.0,
+      flushFace: false,
+      cornerType: 'colonnade_return',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_plaza_south_approach',
+      portId: 'port_plaza_south_approach',
+      role: 'ceremonial_south_stairs',
+      at: Object.freeze([0.0, 0.0, 24.0]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 12.0,
+      clearHeightM: 8.0,
+      thresholdY: 0.0,
+    }),
+    Object.freeze({
+      socketId: 'sock_plaza_north_temple_dais',
+      portId: 'port_plaza_north_temple_dais',
+      role: 'north_civic_hall_forecourt',
+      at: Object.freeze([0.0, 3.5, -24.0]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 16.0,
+      clearHeightM: 8.5,
+      thresholdY: 3.5,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc15_plaza_full',
+      minX: -32.0,
+      maxX: 32.0,
+      minZ: -24.0,
+      maxZ: 24.0,
+      baseY: 0.0,
+      topY: 2.0,
+      profile: 'stepped_acropolis_terrace',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'acropolis_terrace_plinth',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 2.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'colonnade_limestone_arcade',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([2.0, 9.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'plaza_radial_paving_deck',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'ext_plaza_fan_cobble_medallion',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([1.875, 3.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'colonnade_sea_slate_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([9.5, 12.0]),
+      faces: Object.freeze(['left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_plaza_brazier_sw', kind: 'brazier', at: Object.freeze([-7.125, 3.75, 21.375]), normal: Object.freeze([0, 1, 0]), clearanceM: 0.0 }),
+    Object.freeze({ id: 'fix_plaza_brazier_se', kind: 'brazier', at: Object.freeze([7.125, 3.75, 21.375]), normal: Object.freeze([0, 1, 0]), clearanceM: 0.0 }),
+    Object.freeze({ id: 'fix_plaza_rostrum_brazier_nw', kind: 'brazier', at: Object.freeze([-4.5, 3.25, -4.5]), normal: Object.freeze([0, 1, 0]), clearanceM: 0.0 }),
+    Object.freeze({ id: 'fix_plaza_rostrum_brazier_ne', kind: 'brazier', at: Object.freeze([4.5, 3.25, -4.5]), normal: Object.freeze([0, 1, 0]), clearanceM: 0.0 }),
+    Object.freeze({ id: 'fix_plaza_basin_spout_west', kind: 'fluid_inlet', at: Object.freeze([-16.0, 2.0, -5.0]), normal: Object.freeze([0, 0, 1]), clearanceM: 0.0 }),
+    Object.freeze({ id: 'fix_plaza_basin_spout_east', kind: 'fluid_inlet', at: Object.freeze([16.0, 2.0, -5.0]), normal: Object.freeze([0, 0, 1]), clearanceM: 0.0 }),
+  ]),
+});
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -276,6 +413,7 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
@@ -302,21 +440,28 @@ export const spec = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
   moduleMeta,
 });
 
 function createPalette() {
   return {
-    stone: paint('ashlar', 0x7b7e82),
-    darkSlateStone: paint('ashlar', 0x4b545f),
-    slateTile: paint('tile', 0x4b545f),
-    limestone: paint('ashlar', 0xd8d0bf),
-    brightLimestone: paint('ashlar', 0xe5dfd0),
-    warmTile: paint('tile', 0xe6decb),
-    coolTile: paint('tile', 0xc6beac),
-    jointLimestone: paint('ashlar', 0x9c9586),
-    deepJoint: paint('ashlar', 0x747066),
+    stone: paint('ashlar', 0x7b7e82, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.085 }),
+    stoneSide: paint('ashlar', 0x7b7e82, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.085 }),
+    darkSlateStone: paint('ashlar', 0x4b545f, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.075 }),
+    slateTile: paint('ashlar', 0x4b545f, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.075 }),
+    limestone: paint('ashlar', 0xd8d0bf, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.085 }),
+    limestoneSide: paint('ashlar', 0xd8d0bf, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.085 }),
+    brightLimestone: paint('ashlar', 0xe5dfd0, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.075 }),
+    brightLimestoneSide: paint('ashlar', 0xe5dfd0, { plane: 'zy', courseH: 5, blockD: 12, variance: 0.075 }),
+    brightLimestoneXZ: paint('ashlar', 0xe5dfd0, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.075 }),
+    warmTile: paint('ashlar', 0xe4dcc8, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.085 }),
+    coolTile: paint('ashlar', 0xc5bdaa, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.085 }),
+    jointLimestone: paint('ashlar', 0x9c9586, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.07 }),
+    deepJoint: paint('ashlar', 0x6f6b62, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.065 }),
+    recessPanelStone: paint('ashlar', 0xb3ab9a, { plane: 'xy', courseH: 5, blockW: 10, variance: 0.075 }),
     timber: paint('timber', 0x62442c),
+    timberDark: paint('timber', 0x4a321f),
     slateRoof: paint('tile', 0x44576e),
     ridgeSlate: paint('tile', 0x3b4d63),
     iron: paint('metal', 0x383e46),
@@ -377,8 +522,10 @@ function stampPlazaPavingDeck(g, x0, z0, x1, z1, pal, opts = {}) {
     ewAxis = false,
     southLandingZ = null,
     northLandingZ = null,
+    topY = 31,
   } = opts;
-  const ySample = 31;
+  const ySample = topY;
+  const yBot = Math.max(0, topY - 3);
 
   for (let z = z0; z <= z1; z += 1) {
     const gz = z & 63;
@@ -406,10 +553,10 @@ function stampPlazaPavingDeck(g, x0, z0, x1, z1, pal, opts = {}) {
         const ewSlate = onEwAxis && ((z >= 108 && z <= 111) || (z >= 144 && z <= 147));
 
         if (nsCore || ewCore) {
-          // Brass axial medallion inlays every 2m along walkway centerlines
-          const nsMedallion = onNsAxis && x >= 126 && x <= 129 && (z & 31) >= 14 && (z & 31) <= 17;
-          const ewMedallion = onEwAxis && z >= 126 && z <= 129 && (x & 31) >= 14 && (x & 31) <= 17;
-          const transverseJoint = (nsCore && (z & 15) < 2) || (ewCore && (x & 15) < 2);
+          // Brass axial medallion inlays every 2m along walkway centerlines (4x4 so 4x downsample preserves them!)
+          const nsMedallion = onNsAxis && x >= 124 && x <= 131 && (z & 31) >= 12 && (z & 31) <= 19;
+          const ewMedallion = onEwAxis && z >= 124 && z <= 131 && (x & 31) >= 12 && (x & 31) <= 19;
+          const transverseJoint = (nsCore && (z & 15) < 4) || (ewCore && (x & 15) < 4);
           if (nsMedallion || ewMedallion) {
             col = pal.brass(x, ySample, z);
             mat = 'brass';
@@ -425,49 +572,48 @@ function stampPlazaPavingDeck(g, x0, z0, x1, z1, pal, opts = {}) {
           // Dark slate runner border with rhythmic pale limestone dentil key blocks
           const dentil = (nsSlate && (z & 15) < 4) || (ewSlate && (x & 15) < 4);
           if (dentil) {
-            col = pal.brightLimestone(x, ySample, z);
+            col = pal.brightLimestoneXZ(x, ySample, z);
           } else {
             col = pal.slateTile(x, ySample, z);
             mat = 'stone';
           }
         } else {
           // Bright limestone outer curb
-          col = h === 1 ? pal.warmTile(x, ySample, z) : pal.brightLimestone(x, ySample, z);
+          col = h === 1 ? pal.warmTile(x, ySample, z) : pal.brightLimestoneXZ(x, ySample, z);
         }
       } else if (onSouthLanding || onNorthLanding) {
         // 2. Stair-head ceremonial threshold border (bright curb + dark slate Greek-key band)
         const d = onSouthLanding ? (southLandingZ - z) : (z - northLandingZ);
         if (d < 4) {
-          col = (x & 15) < 2 ? pal.deepJoint(x, ySample, z) : pal.brightLimestone(x, ySample, z);
-          if ((x & 15) < 2) mat = 'stone';
+          col = (x & 15) < 4 ? pal.deepJoint(x, ySample, z) : pal.brightLimestoneXZ(x, ySample, z);
+          if ((x & 15) < 4) mat = 'stone';
         } else if (d < 8) {
-          const meander = (((x >> 3) + (d >> 1)) & 1) === 0;
+          const meander = (((x >> 3) + (d >> 2)) & 1) === 0;
           if (meander) {
             col = pal.slateTile(x, ySample, z);
             mat = 'stone';
           } else {
-            col = pal.brightLimestone(x, ySample, z);
+            col = pal.brightLimestoneXZ(x, ySample, z);
           }
         } else if (d < 10) {
           col = pal.deepJoint(x, ySample, z);
           mat = 'stone';
         } else {
-          col = pal.brightLimestone(x, ySample, z);
+          col = pal.brightLimestoneXZ(x, ySample, z);
         }
       } else {
         // 3. Main plaza modular 4m (64-vox) coffered grid + 2m (32-vox) alternating flagstones
-        const onMajorSeam = gx < 2 || gz < 2 || x >= 254 || z >= 254;
-        const onBayFrame = gx < 6 || gx >= 58 || gz < 6 || gz >= 58;
-        const onSubSeam = sx < 2 || sz < 2;
+        const onMajorSeam = gx < 4 || gz < 4 || x >= 252 || z >= 252;
+        const onBayFrame = gx < 8 || gx >= 56 || gz < 8 || gz >= 56;
+        const onSubSeam = sx < 4 || sz < 4;
 
         if (onMajorSeam) {
           col = pal.deepJoint(x, ySample, z);
           mat = 'stone';
         } else if (onBayFrame) {
-          // Coffered 4m bay border with subtle alternating slate/limestone geometric key blocks
           const keyBlock = (((x >> 3) + (z >> 3)) & 1) === 0;
           if (keyBlock) {
-            col = pal.brightLimestone(x, ySample, z);
+            col = pal.brightLimestoneXZ(x, ySample, z);
           } else {
             col = pal.jointLimestone(x, ySample, z);
           }
@@ -475,21 +621,19 @@ function stampPlazaPavingDeck(g, x0, z0, x1, z1, pal, opts = {}) {
           col = pal.jointLimestone(x, ySample, z);
         } else {
           const isLightSlab = (((x >> 5) + (z >> 5)) & 1) === 0;
-          const hairline = (x & 15) === 0 || (z & 15) === 0;
-          if (hairline) {
-            col = pal.jointLimestone(x, ySample, z);
-          } else if (h === 0) {
+          if (h === 0) {
             col = pal.jointLimestone(x, ySample, z);
           } else if (h === 1) {
-            col = pal.brightLimestone(x, ySample, z);
+            col = pal.brightLimestoneXZ(x, ySample, z);
           } else {
             col = isLightSlab ? pal.warmTile(x, ySample, z) : pal.coolTile(x, ySample, z);
           }
         }
       }
 
-      g.set(x, 30, z, col, mat);
-      g.set(x, 31, z, col, mat);
+      for (let py = yBot; py <= topY; py += 1) {
+        g.set(x, py, z, col, mat);
+      }
     }
   }
 }
@@ -506,14 +650,18 @@ function buildColonnadeWingGrid(pal) {
   const g = createSemanticGrid(dimX, dimY, dimZ);
 
   // 1. Stylobate plinth rising to plaza terrace height y = 31 (2.0m)
-  g.box(0, 0, 0, dimX - 1, 27, dimZ - 1, pal.stone, 'stone');
-  g.box(0, 28, 0, dimX - 1, 31, dimZ - 1, pal.brightLimestone, 'ashlar');
-  // Decorative dark-slate walkway runner down center of colonnade gallery
-  g.box(44, 31, 0, 83, 31, dimZ - 1, pal.darkSlateStone, 'stone');
+  g.box(0, 0, 0, dimX - 1, 27, dimZ - 1, pal.stoneSide, 'stone');
+  g.box(0, 28, 0, dimX - 1, 31, dimZ - 1, pal.brightLimestoneXZ, 'ashlar');
+  // Decorative dark-slate walkway runner & brass bay inlays down center of colonnade gallery
+  g.box(40, 28, 0, 87, 31, dimZ - 1, pal.darkSlateStone, 'stone');
+  g.box(48, 28, 0, 79, 31, dimZ - 1, pal.warmTile, 'ashlar');
+  for (const cz of [36, 97, 159, 220]) {
+    g.box(60, 28, cz - 3, 67, 31, cz + 3, pal.brass, 'brass');
+  }
 
   // 2. Spandrel walls above semicircular arcade arches (y = 98..135) on both West & East colonnade faces
-  g.box(4, 98, 0, 18, 135, dimZ - 1, pal.limestone, 'ashlar');
-  g.box(109, 98, 0, 123, 135, dimZ - 1, pal.limestone, 'ashlar');
+  g.box(4, 98, 0, 18, 135, dimZ - 1, pal.limestoneSide, 'ashlar');
+  g.box(109, 98, 0, 123, 135, dimZ - 1, pal.limestoneSide, 'ashlar');
 
   // Carve 4 semicircular bay arch openings along both faces
   const bayCenters = [36, 97, 159, 220];
@@ -540,17 +688,29 @@ function buildColonnadeWingGrid(pal) {
       base: 32,
       spring: springY,
       half: 4,
-      stone: pal.limestone,
-      trim: pal.brightLimestone,
+      stone: pal.limestoneSide,
+      trim: pal.brightLimestoneSide,
     });
     steppedPier(rightFace, {
       center: pz,
       base: 32,
       spring: springY,
       half: 4,
-      stone: pal.limestone,
-      trim: pal.brightLimestone,
+      stone: pal.limestoneSide,
+      trim: pal.brightLimestoneSide,
     });
+    // Molded Attic column plinth bases, vertical flute channels & brass capital astragal rings
+    const z0 = Math.max(0, pz - 7);
+    const z1 = Math.min(dimZ - 1, pz + 7);
+    g.box(0, 32, z0, 16, 37, z1, pal.brightLimestoneSide, 'ashlar');
+    g.box(dimX - 17, 32, z0, dimX - 1, 37, z1, pal.brightLimestoneSide, 'ashlar');
+    g.box(0, 92, z0, 16, 97, z1, pal.brightLimestoneSide, 'ashlar');
+    g.box(dimX - 17, 92, z0, dimX - 1, 97, z1, pal.brightLimestoneSide, 'ashlar');
+    g.box(0, 90, Math.max(0, pz - 6), 15, 91, Math.min(dimZ - 1, pz + 6), pal.brass, 'brass');
+    g.box(dimX - 16, 90, Math.max(0, pz - 6), dimX - 1, 91, Math.min(dimZ - 1, pz + 6), pal.brass, 'brass');
+    // Subtle center shaft vertical flute groove
+    g.clearBox(0, 42, Math.max(0, pz - 1), 2, 87, Math.min(dimZ - 1, pz + 1));
+    g.clearBox(dimX - 3, 42, Math.max(0, pz - 1), dimX - 1, 87, Math.min(dimZ - 1, pz + 1));
   }
 
   for (const cz of bayCenters) {
@@ -581,41 +741,54 @@ function buildColonnadeWingGrid(pal) {
   retagRegionMaterial(g, 103, 32, 0, dimX - 1, 136, dimZ - 1, 'stone', 'ashlar');
 
   // 4. Coffered timber ceiling & recessed warm hanging lanterns in every bay
-  g.box(14, 130, 0, 113, 135, dimZ - 1, pal.timber, 'timber');
+  g.box(14, 130, 0, 113, 135, dimZ - 1, pal.timberDark, 'timber');
   for (const cz of bayCenters) {
-    g.clearBox(30, 130, cz - 18, 97, 132, cz + 18);
-    // Hanging iron chain + brass cap + warm amber lantern
-    g.box(63, 116, cz, 64, 132, cz, pal.iron, 'iron');
-    g.box(61, 108, cz - 2, 66, 115, cz + 2, pal.emissive, 'emissive_rune');
-    g.box(60, 107, cz - 3, 67, 107, cz + 3, pal.iron, 'iron');
-    g.box(60, 115, cz - 3, 67, 116, cz + 3, pal.brass, 'brass');
+    g.clearBox(26, 130, cz - 18, 101, 132, cz + 18);
+    // Coffer perimeter trim & brass central ceiling rosette
+    g.box(58, 133, cz - 4, 69, 134, cz + 4, pal.brass, 'brass');
+    // Hanging iron chain + brass cap + warm amber lantern (bold 8x8x8 core for crisp 4x downsample)
+    g.box(62, 116, cz - 1, 65, 132, cz + 1, pal.iron, 'iron');
+    g.box(60, 106, cz - 3, 67, 114, cz + 3, pal.emissive, 'emissive_rune');
+    g.box(59, 104, cz - 4, 68, 106, cz + 4, pal.iron, 'iron');
+    g.box(59, 114, cz - 4, 68, 116, cz + 4, pal.brass, 'brass');
   }
 
-  // 5. Carved Entablature Cornice with Brass Frieze Inlay (y = 136..149)
-  g.box(3, 136, 0, dimX - 4, 146, dimZ - 1, pal.limestone, 'ashlar');
-  g.box(2, 140, 0, 3, 142, dimZ - 1, pal.brass, 'brass');
-  g.box(dimX - 4, 140, 0, dimX - 3, 142, dimZ - 1, pal.brass, 'brass');
-  g.box(0, 146, 0, dimX - 1, 149, dimZ - 1, pal.brightLimestone, 'ashlar');
+  // 5. Carved Entablature Cornice with Dentil Blocks & Brass Frieze Inlay (y = 136..150)
+  g.box(3, 136, 0, dimX - 4, 146, dimZ - 1, pal.limestoneSide, 'ashlar');
+  g.box(1, 139, 0, 4, 142, dimZ - 1, pal.brass, 'brass');
+  g.box(dimX - 5, 139, 0, dimX - 2, 142, dimZ - 1, pal.brass, 'brass');
+  // Projecting rhythmic dentil blocks under corona cornice
+  for (let dz = 4; dz < dimZ - 4; dz += 12) {
+    g.box(0, 143, dz, 3, 145, dz + 5, pal.brightLimestoneSide, 'ashlar');
+    g.box(dimX - 4, 143, dz, dimX - 1, 145, dz + 5, pal.brightLimestoneSide, 'ashlar');
+  }
+  g.box(0, 146, 0, dimX - 1, 150, dimZ - 1, pal.brightLimestoneSide, 'ashlar');
 
-  // 6. Sloped Deep Sea-Slate Roof (y = 150..185) + Brass Ridge Finials reaching y = 191 (12.0m)
+  // 6. Sloped Deep Sea-Slate Roof (y = 150..185) + Carved Gable Pediments + Brass Ridge Finials (y = 191)
   const cx = 63.5;
   for (let x = 0; x < dimX; x += 1) {
     const dist = Math.abs(x - cx);
     const roofTop = 184 - Math.round(dist * 0.54);
-    const roofBot = Math.max(150, roofTop - 3);
+    const roofBot = Math.max(150, roofTop - 4);
     g.box(x, roofBot, 0, x, roofTop, dimZ - 1, pal.slateRoof, 'tile');
-    // Hollow gable attic cavity underneath roof slab
+    // Sculpted recessed pediment tympanum at South & North colonnade gable ends
     if (dist < 56) {
-      g.box(x, 150, 0, x, roofBot - 1, 3, pal.limestone, 'ashlar');
-      g.box(x, 150, dimZ - 4, x, roofBot - 1, dimZ - 1, pal.limestone, 'ashlar');
+      g.box(x, 150, 2, x, roofBot - 1, 6, pal.recessPanelStone, 'ashlar');
+      g.box(x, 150, dimZ - 7, x, roofBot - 1, dimZ - 3, pal.recessPanelStone, 'ashlar');
+      // Raking limestone cornice framing the gable ends
+      g.box(x, Math.max(150, roofBot - 2), 0, x, roofBot + 1, 3, pal.brightLimestone, 'ashlar');
+      g.box(x, Math.max(150, roofBot - 2), dimZ - 4, x, roofBot + 1, dimZ - 1, pal.brightLimestone, 'ashlar');
     }
   }
+  // Brass civic medallion relief centered in both colonnade gable tympanums
+  g.box(56, 158, 0, 71, 170, 3, pal.brass, 'brass');
+  g.box(56, 158, dimZ - 4, 71, 170, dimZ - 1, pal.brass, 'brass');
   // Ridge crest tile beam (y = 184..186)
-  g.box(61, 184, 0, 66, 186, dimZ - 1, pal.ridgeSlate, 'tile');
+  g.box(60, 184, 0, 67, 186, dimZ - 1, pal.ridgeSlate, 'tile');
   // Brass ridge finials peaking cleanly at y = 191 (12.0000m)
   for (const cz of bayCenters) {
-    g.box(63, 187, cz - 1, 64, dimY - 1, cz + 1, pal.brass, 'brass');
-    g.box(61, dimY - 3, cz - 1, 66, dimY - 3, cz + 1, pal.brass, 'brass');
+    g.box(62, 187, cz - 2, 65, dimY - 1, cz + 2, pal.brass, 'brass');
+    g.box(60, dimY - 4, cz - 2, 67, dimY - 2, cz + 2, pal.brass, 'brass');
   }
 
   return g;
@@ -631,27 +804,32 @@ function buildForecourtStairEntryGrid(pal) {
 
   // Lower street approach apron (z = 216..255, y = 0..1)
   g.box(0, 0, 216, 255, 1, 255, pal.stone, 'stone');
-  g.box(0, 1, 216, 255, 1, 255, pal.limestone, 'ashlar');
+  g.box(0, 1, 216, 255, 1, 255, pal.warmTile, 'ashlar');
+  g.box(108, 1, 216, 147, 1, 255, pal.brightLimestoneXZ, 'ashlar');
 
   // 10 monumental approach steps (each 3 vox = 0.1875m rise, 6 vox = 0.375m run) rising from y=2 to y=31 (2.0m)
   for (let s = 0; s < 10; s += 1) {
     const syTop = 4 + s * 3;
     const szFront = 215 - s * 6;
     g.box(0, 0, szFront - 5, 255, syTop - 1, szFront, pal.stone, 'stone');
-    g.box(0, syTop, szFront - 5, 255, syTop, szFront, pal.brightLimestone, 'ashlar');
+    g.box(0, syTop, szFront - 5, 255, syTop, szFront, pal.brightLimestoneXZ, 'ashlar');
   }
 
   // Upper plaza terrace deck behind steps (z = 0..155, y = 0..31 => 2.0m)
-  g.box(0, 0, 0, 255, 29, 155, pal.stone, 'stone');
+  g.box(0, 0, 0, 255, 27, 155, pal.stone, 'stone');
   stampPlazaPavingDeck(g, 0, 0, 255, 155, pal, {
     nsAxis: true,
     ewAxis: false,
     southLandingZ: 155,
   });
 
-  // Flanking carved limestone stair-cheek balustrades & brass brazier plinths at x = 14 and x = 241
+  // Flanking carved limestone stair-cheek balustrades with recessed panels & brass brazier plinths
   for (const bx of [14, 241]) {
     g.box(bx - 10, 0, 150, bx + 10, 38, 224, pal.limestone, 'ashlar');
+    // Recessed decorative balustrade side relief panel + brass band
+    g.box(bx - 11, 16, 162, bx - 9, 30, 208, pal.recessPanelStone, 'ashlar');
+    g.box(bx + 9, 16, 162, bx + 11, 30, 208, pal.recessPanelStone, 'ashlar');
+    g.box(bx - 11, 33, 150, bx + 11, 35, 224, pal.brass, 'brass');
     g.box(bx - 11, 39, 149, bx + 11, 41, 225, pal.brightLimestone, 'ashlar');
     stampBrazierPlinth(g, bx, 214, 42, pal);
   }
@@ -668,48 +846,67 @@ function buildReflectingBasinGrid(pal) {
   const g = createSemanticGrid(256, 64, 256);
 
   // 1. Solid watertight base & plaza terrace (y = 0..31 => 2.0m)
-  g.box(0, 0, 0, 255, 29, 255, pal.stone, 'stone');
+  g.box(0, 0, 0, 255, 27, 255, pal.stone, 'stone');
   stampPlazaPavingDeck(g, 0, 0, 255, 255, pal, {
     nsAxis: true,
     ewAxis: true,
   });
 
   // Framed bright-limestone & dark-slate promenade collar around the dry reflecting basin
-  for (let y = 30; y <= 31; y += 1) {
-    g.box(28, y, 28, 227, y, 227, (x, _y, z) => pal.brightLimestone(x, 31, z), 'ashlar');
+  for (let y = 28; y <= 31; y += 1) {
+    g.box(26, y, 26, 229, y, 229, (x, _y, z) => pal.brightLimestoneXZ(x, 31, z), 'ashlar');
     g.box(34, y, 34, 221, y, 221, (x, _y, z) => pal.slateTile(x, 31, z), 'stone');
-    for (const mx of [28, 222]) {
-      for (const mz of [28, 222]) {
-        g.box(mx, y, mz, mx + 5, y, mz + 5, (x, _y, z) => pal.brass(x, 31, z), 'brass');
+    for (const mx of [26, 222]) {
+      for (const mz of [26, 222]) {
+        g.box(mx, y, mz, mx + 7, y, mz + 7, (x, _y, z) => pal.brass(x, 31, z), 'brass');
       }
     }
   }
 
   // 2. Moulded limestone basin coping rim rising to spillRimY = 2.25m (y = 32..35 => top at 2.25m)
   // Basin outer lip: x = 40..215, z = 40..215; inner dry basin: x = 48..207, z = 48..207 (160x160 vox = 10m x 10m)
-  g.box(40, 32, 40, 215, 35, 215, pal.brightLimestone, 'ashlar');
+  g.box(38, 32, 38, 217, 33, 217, pal.limestone, 'ashlar');
+  g.box(40, 34, 40, 215, 35, 215, pal.brightLimestoneXZ, 'ashlar');
   // Carve completely EMPTY dry reflecting basin (y = 20..35 => 0.75m below 2.0m terrace, 1.0m below 2.25m rim)
   // Solid watertight stone basin floor remains at y = 0..19 (1.25m thick!)
   g.clearBox(48, 20, 48, 207, 35, 207);
 
-  // Decorative geometric dry stone inlay mosaic on basin floor (y = 18..19, 100% dry closed-shell stone)
-  for (let y = 18; y <= 19; y += 1) {
-    g.box(56, y, 56, 199, y, 199, (x, _y, z) => pal.slateTile(x, 19, z), 'stone');
+  // Decorative geometric dry stone inlay mosaic on basin floor (y = 16..19, 100% dry closed-shell stone)
+  for (let y = 16; y <= 19; y += 1) {
+    g.box(52, y, 52, 203, y, 203, (x, _y, z) => pal.slateTile(x, 19, z), 'stone');
     g.box(64, y, 64, 191, y, 191, (x, _y, z) => pal.warmTile(x, 19, z), 'ashlar');
     g.box(76, y, 76, 179, y, 179, (x, _y, z) => pal.slateTile(x, 19, z), 'stone');
-    g.box(84, y, 84, 171, y, 171, (x, _y, z) => pal.brightLimestone(x, 19, z), 'ashlar');
+    g.box(84, y, 84, 171, y, 171, (x, _y, z) => pal.brightLimestoneXZ(x, 19, z), 'ashlar');
+    // Axial brass inlay bands across dry basin bed
+    g.box(124, y, 56, 131, y, 199, (x, _y, z) => pal.brass(x, 19, z), 'brass');
+    g.box(56, y, 124, 199, y, 131, (x, _y, z) => pal.brass(x, 19, z), 'brass');
   }
 
-  // Brass hydraulic reservoir inlet spout on north basin rim & overflow drain grate on south floor
-  g.box(122, 30, 40, 133, 34, 50, pal.brass, 'brass');
-  g.box(122, 19, 196, 133, 19, 204, pal.iron, 'iron');
+  // 4 Carved corner balustrade urn pedestals framing the dry reflecting basin
+  for (const cx of [38, 217]) {
+    for (const cz of [38, 217]) {
+      g.box(cx - 6, 32, cz - 6, cx + 6, 44, cz + 6, pal.limestone, 'ashlar');
+      g.box(cx - 7, 45, cz - 7, cx + 7, 47, cz + 7, pal.brightLimestone, 'ashlar');
+      g.box(cx - 4, 48, cz - 4, cx + 4, 52, cz + 4, pal.brass, 'brass');
+    }
+  }
 
-  // 3. Dry central carved limestone & brass obelisk pedestal inside basin (y = 20..60)
-  g.box(112, 20, 112, 143, 28, 143, pal.limestone, 'ashlar');
-  g.box(116, 29, 116, 139, 44, 139, pal.brightLimestone, 'ashlar');
-  g.box(118, 45, 118, 137, 48, 137, pal.brass, 'brass');
-  g.box(121, 49, 121, 134, 57, 134, pal.brightLimestone, 'ashlar');
-  g.box(124, 58, 124, 131, 61, 131, pal.brass, 'brass');
+  // Sculpted dry hydraulic reservoir inlet spout pier on north basin rim & overflow drain grate on south floor
+  g.box(118, 32, 36, 137, 44, 48, pal.limestone, 'ashlar');
+  g.box(116, 45, 34, 139, 47, 50, pal.brightLimestone, 'ashlar');
+  g.box(122, 31, 40, 133, 37, 54, pal.brass, 'brass');
+  g.box(120, 17, 192, 135, 19, 204, pal.iron, 'iron');
+
+  // 3. Dry central carved multi-tier limestone & brass ceremonial fountain shell inside basin (y = 20..62)
+  g.box(110, 20, 110, 145, 28, 145, pal.limestone, 'ashlar');
+  g.box(114, 29, 114, 141, 35, 141, pal.brightLimestone, 'ashlar');
+  // Dry carved upper catch-bowl shell (strictly empty!)
+  g.box(106, 36, 106, 149, 43, 149, pal.brightLimestone, 'ashlar');
+  g.clearBox(112, 39, 112, 143, 43, 143);
+  g.box(118, 40, 118, 137, 52, 137, pal.limestone, 'ashlar');
+  g.box(116, 48, 116, 139, 51, 139, pal.brass, 'brass');
+  g.box(122, 53, 122, 133, 59, 133, pal.brightLimestone, 'ashlar');
+  g.box(124, 60, 124, 131, 63, 131, pal.brass, 'brass');
 
   return g;
 }
@@ -723,13 +920,13 @@ function buildCenterRostrumGrid(pal) {
   const g = createSemanticGrid(256, 96, 256);
 
   // 1. Solid plaza terrace base (y = 0..31 => 2.0m)
-  g.box(0, 0, 0, 255, 29, 255, pal.stone, 'stone');
+  g.box(0, 0, 0, 255, 27, 255, pal.stone, 'stone');
   stampPlazaPavingDeck(g, 0, 0, 255, 255, pal, {
     nsAxis: true,
     ewAxis: true,
   });
 
-  // Circular inlaid compass-rose mosaic on the plaza deck (y = 30..31 for crisp LOD0 & LOD1)
+  // Circular inlaid compass-rose mosaic on the plaza deck (y = 28..31 for crisp LOD0 & 4x downsample)
   const c = 127.5;
   for (let x = 14; x <= 241; x += 1) {
     for (let z = 14; z <= 241; z += 1) {
@@ -743,7 +940,7 @@ function buildCenterRostrumGrid(pal) {
         mat = 'stone';
       } else if (r < 102 && r >= 94) {
         const ang = Math.floor((Math.atan2(dz, dx) + Math.PI) / (Math.PI / 16));
-        col = (ang & 1) === 0 ? pal.brightLimestone(x, 31, z) : pal.coolTile(x, 31, z);
+        col = (ang & 1) === 0 ? pal.brightLimestoneXZ(x, 31, z) : pal.coolTile(x, 31, z);
       } else if (r < 94 && r >= 88) {
         col = pal.brass(x, 31, z);
         mat = 'brass';
@@ -751,18 +948,19 @@ function buildCenterRostrumGrid(pal) {
         // 8-point diagonal & cardinal compass rays around the stepped dais
         const adx = Math.abs(dx);
         const adz = Math.abs(dz);
-        const onDiag = Math.abs(adx - adz) <= 4.5;
-        const onCard = adx <= 5.5 || adz <= 5.5;
+        const onDiag = Math.abs(adx - adz) <= 5.0;
+        const onCard = adx <= 6.0 || adz <= 6.0;
         if (onCard) {
-          col = pal.brightLimestone(x, 31, z);
+          col = pal.brightLimestoneXZ(x, 31, z);
         } else if (onDiag) {
           col = pal.slateTile(x, 31, z);
           mat = 'stone';
         }
       }
       if (col !== null) {
-        g.set(x, 30, z, col, mat);
-        g.set(x, 31, z, col, mat);
+        for (let py = 28; py <= 31; py += 1) {
+          g.set(x, py, z, col, mat);
+        }
       }
     }
   }
@@ -801,7 +999,7 @@ function buildNorthDaisForecourtGrid(pal) {
   const g = createSemanticGrid(256, 64, 256);
 
   // South approach portion at main plaza height y = 2.0m (z = 176..255, y = 0..31)
-  g.box(0, 0, 176, 255, 29, 255, pal.stone, 'stone');
+  g.box(0, 0, 176, 255, 27, 255, pal.stone, 'stone');
   stampPlazaPavingDeck(g, 0, 176, 255, 255, pal, {
     nsAxis: true,
     ewAxis: false,
@@ -813,20 +1011,29 @@ function buildNorthDaisForecourtGrid(pal) {
     const syTop = 34 + s * 3;
     const szFront = 175 - s * 6;
     g.box(0, 0, szFront - 5, 255, syTop - 1, szFront, pal.stone, 'stone');
-    g.box(0, syTop, szFront - 5, 255, syTop, szFront, pal.brightLimestone, 'ashlar');
+    g.box(0, syTop, szFront - 5, 255, syTop, szFront, pal.brightLimestoneXZ, 'ashlar');
   }
 
-  // Elevated north temple forecourt dais (z = 0..127, y = 0..55 => 3.5m)
-  g.box(0, 0, 0, 255, 53, 127, pal.stone, 'stone');
-  g.box(0, 54, 0, 255, 55, 127, pal.limestone, 'ashlar');
-  g.box(0, 55, 0, 255, 55, 12, pal.brightLimestone, 'ashlar');
-  g.box(116, 55, 14, 139, 55, 125, pal.darkSlateStone, 'stone');
+  // Elevated north temple forecourt dais (z = 0..127, y = 0..55 => 3.5m) with full patterned stone paving
+  g.box(0, 0, 0, 255, 51, 127, pal.stone, 'stone');
+  stampPlazaPavingDeck(g, 0, 0, 255, 127, pal, {
+    nsAxis: true,
+    ewAxis: false,
+    southLandingZ: 127,
+    topY: 55,
+  });
 
-  // Flanking dais pedestal piers with low brass-capped parapet markers at x = 14 and x = 241
+  // Flanking carved dais balustrade pedestals with recessed panels & brass markers at x = 14 and x = 241
   for (const bx of [14, 241]) {
     g.box(bx - 10, 32, 126, bx + 10, 59, 184, pal.limestone, 'ashlar');
+    g.box(bx - 11, 40, 138, bx - 9, 53, 174, pal.recessPanelStone, 'ashlar');
+    g.box(bx + 9, 40, 138, bx + 11, 53, 174, pal.recessPanelStone, 'ashlar');
+    g.box(bx - 11, 56, 125, bx + 11, 58, 185, pal.brass, 'brass');
     g.box(bx - 11, 60, 125, bx + 11, 61, 185, pal.brightLimestone, 'ashlar');
-    g.box(bx - 6, 62, 172, bx + 6, 63, 182, pal.brass, 'brass');
+    g.box(bx - 6, 62, 170, bx + 6, 63, 182, pal.brass, 'brass');
+    // Carved north dais stone bench pedestal on upper terrace
+    g.box(bx - 8, 56, 20, bx + 8, 61, 64, pal.limestone, 'ashlar');
+    g.box(bx - 9, 62, 18, bx + 9, 63, 66, pal.brightLimestoneXZ, 'ashlar');
   }
 
   return g;
@@ -1045,6 +1252,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       interactionSockets,
       megacitySpec,
       atomicSpec,
+      frontageSpec,
       moduleMeta,
       stats,
     },
@@ -1096,6 +1304,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     moduleMeta,
     glassPanes: [],
     clothParts: [],
