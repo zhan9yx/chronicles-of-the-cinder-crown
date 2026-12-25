@@ -29,19 +29,21 @@ function _pbDownsampleGridSmart(src, factor = 2) {
   const nx = Math.max(1, Math.ceil(src.dimX / factor));
   const ny = Math.max(1, Math.ceil(src.dimY / factor));
   const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const srcMatKeys = Array.isArray(src.materialKeys) && src.materialKeys.length > 0
+    ? [...src.materialKeys]
+    : ['ashlar'];
   const dst = new VoxelCraftGrid(nx, ny, nz, {
     voxelSizeMeters: src.voxelSizeMeters * factor,
-    palette: src.palette,
+    materialKeys: srcMatKeys,
   });
-  if (Array.isArray(src._matKeys)) {
-    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
-  }
   const emissiveIds = new Set();
-  if (Array.isArray(src._matKeys)) {
-    src._matKeys.forEach((k, idx) => {
-      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
-    });
+  for (let i = 0; i < srcMatKeys.length; i += 1) {
+    if (typeof srcMatKeys[i] === 'string' && srcMatKeys[i].includes('emissive')) {
+      emissiveIds.add(i + 1);
+    }
   }
+  const minFill = Math.max(1, Math.floor((factor * factor * factor) * 0.25));
+  const emissiveMin = factor >= 4 ? 4 : 2;
   for (let y = 0; y < ny; y += 1) {
     const sy0 = y * factor;
     const sy1 = Math.min(src.dimY, sy0 + factor);
@@ -53,6 +55,7 @@ function _pbDownsampleGridSmart(src, factor = 2) {
         const sx1 = Math.min(src.dimX, sx0 + factor);
         let best = 0;
         let emissive = 0;
+        let emissiveCount = 0;
         let count = 0;
         const counts = new Map();
         let topCount = 0;
@@ -65,14 +68,18 @@ function _pbDownsampleGridSmart(src, factor = 2) {
               if (!v) continue;
               count += 1;
               const matId = (v >>> 24) & 0xff;
-              if (emissiveIds.has(matId)) emissive = v;
+              if (emissiveIds.has(matId)) {
+                emissive = v;
+                emissiveCount += 1;
+              }
               const c = (counts.get(v) || 0) + 1;
               counts.set(v, c);
               if (c > topCount) { topCount = c; best = v; }
             }
           }
         }
-        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        const useEmissive = emissive && emissiveCount >= emissiveMin && emissiveCount >= topCount;
+        const chosen = useEmissive ? emissive : (count >= minFill ? best : 0);
         if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
       }
     }
@@ -92,6 +99,7 @@ const VS = 0.0625; // 16 voxels per meter
 const CANONICAL_MATERIALS = Object.freeze([
   'ashlar',
   'stone',
+  'timber',
   'tile',
   'brass',
   'iron',
@@ -102,6 +110,7 @@ const CANONICAL_MATERIALS = Object.freeze([
 const SEMANTIC_MATERIAL_IDS = Object.freeze({
   stone: 2,
   ashlar: 3,
+  timber: 4,
   tile: 6,
   forged_metal: 9,
   brass: 10,
@@ -190,6 +199,131 @@ export const interactionSockets = Object.freeze([
   }),
 ]);
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 48.0,
+  depthM: 40.0,
+  storeyHeightsM: Object.freeze([16.0, 10.0, 6.0]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 4.5,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'citadel_barbican_frontage',
+      planeCoordM: 20.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 48.0,
+      flushFace: false,
+      cornerType: 'corner_bastion_tower',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'cliffside_curtain_wall',
+      planeCoordM: -20.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 48.0,
+      flushFace: false,
+      cornerType: 'corner_bastion_tower',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'cliffside_curtain_wall',
+      planeCoordM: -24.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 40.0,
+      flushFace: false,
+      cornerType: 'corner_bastion_tower',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'cliffside_curtain_wall',
+      planeCoordM: 24.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 40.0,
+      flushFace: false,
+      cornerType: 'corner_bastion_tower',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_keep_south_gatehouse',
+      portId: 'port_keep_south_gatehouse',
+      role: 'barbican_portcullis_entry',
+      at: Object.freeze([0.0, 0.5, 16.0]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 6.0,
+      clearHeightM: 4.5,
+      thresholdY: 0.5,
+    }),
+    Object.freeze({
+      socketId: 'sock_keep_donjon_hall_entry',
+      portId: 'port_keep_donjon_hall_entry',
+      role: 'central_donjon_portal',
+      at: Object.freeze([0.0, 1.0, 0.2]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 2.75,
+      clearHeightM: 5.0,
+      thresholdY: 1.0,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc18_citadel_cliff_sockle',
+      minX: -24.0,
+      maxX: 24.0,
+      minZ: -20.0,
+      maxZ: 20.0,
+      baseY: 0.0,
+      topY: 3.0,
+      profile: 'battered_rusticated_cliff_sockle',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'battered_cliff_foundation_sockle',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 3.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'curtain_and_bastion_ashlar',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([3.0, 16.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'donjon_hoarding_and_bartizans',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([16.0, 26.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'citadel_slate_roofs_and_spires',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([26.0, 32.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_keep_barbican_brazier_w', kind: 'brazier', at: Object.freeze([-4.75, 4.75, 17.875]), normal: Object.freeze([0, 0, 1]), clearanceM: 4.25 }),
+    Object.freeze({ id: 'fix_keep_barbican_brazier_e', kind: 'brazier', at: Object.freeze([4.75, 4.75, 17.875]), normal: Object.freeze([0, 0, 1]), clearanceM: 4.25 }),
+    Object.freeze({ id: 'fix_keep_barbican_crest', kind: 'heraldic_crest', at: Object.freeze([0.0, 10.6875, 18.0]), normal: Object.freeze([0, 0, 1]), clearanceM: 10.1875 }),
+    Object.freeze({ id: 'fix_keep_cistern_hoist', kind: 'well_hoist', at: Object.freeze([0.0, 3.0, 1.8]), normal: Object.freeze([0, 1, 0]), clearanceM: 2.5 }),
+  ]),
+});
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -244,6 +378,7 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
@@ -271,24 +406,35 @@ export const spec = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
   moduleMeta,
 });
 
 function createPalette() {
   return {
-    baseStone: paint('ashlar', 0xa69f90, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
-    cisternStone: paint('ashlar', 0x7b8085, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
-    limestoneDark: paint('ashlar', 0xc4bca9, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
-    limestoneMain: paint('ashlar', 0xd1c9b7, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
-    limestoneLight: paint('ashlar', 0xdcd5c5, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
-    limestoneJoint: 0x9b9384,
-    slateDark: paint('tile', 0x36475c, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
-    slateMid: paint('tile', 0x3f5269, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
-    slateLight: paint('tile', 0x495c74, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
-    brass: paint('metal', 0xc49c48),
-    iron: paint('metal', 0x2f343a),
-    forgedMetal: paint('metal', 0x3b4148),
-    runeGlow: 0xffd27a,
+    baseStone: paint('ashlar', 0x777368, { plane: 'xy', courseH: 12, blockW: 28, variance: 0.072 }),
+    baseStoneZY: paint('ashlar', 0x777368, { plane: 'zy', courseH: 12, blockW: 28, variance: 0.072 }),
+    mossDamp: paint('ashlar', 0x5d6757, { plane: 'xy', courseH: 10, blockW: 24, variance: 0.08 }),
+    cisternStone: paint('ashlar', 0x70777e, { plane: 'xy', courseH: 12, blockW: 24, variance: 0.068 }),
+    limestoneDark: paint('ashlar', 0xb6ae9c, { plane: 'xy', courseH: 12, blockW: 28, variance: 0.068 }),
+    limestoneDarkZY: paint('ashlar', 0xb6ae9c, { plane: 'zy', courseH: 12, blockW: 28, variance: 0.068 }),
+    limestoneMain: paint('ashlar', 0xd1c9b7, { plane: 'xy', courseH: 12, blockW: 28, variance: 0.068 }),
+    limestoneMainZY: paint('ashlar', 0xd1c9b7, { plane: 'zy', courseH: 12, blockW: 28, variance: 0.068 }),
+    limestoneLight: paint('ashlar', 0xe4ddd0, { plane: 'xy', courseH: 12, blockW: 24, variance: 0.058 }),
+    courtyardFlagXZ: paint('ashlar', 0xc2b8a5, { plane: 'xz', blockW: 24, blockD: 24, variance: 0.074 }),
+    causewayFlagXZ: paint('ashlar', 0xd9d1c1, { plane: 'xz', blockW: 20, blockD: 20, variance: 0.065 }),
+    limestoneJoint: 0x8e8677,
+    oakHoarding: paint('timber', 0x5c432f, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.072 }),
+    oakBeam: paint('timber', 0x453121, { plane: 'xy', courseH: 8, blockW: 20, variance: 0.065 }),
+    slateDark: paint('tile', 0x314358, { plane: 'xy', courseH: 12, blockW: 24, variance: 0.068 }),
+    slateMid: paint('tile', 0x3e536b, { plane: 'xy', courseH: 12, blockW: 24, variance: 0.068 }),
+    slateLight: paint('tile', 0x4b627d, { plane: 'xy', courseH: 12, blockW: 24, variance: 0.068 }),
+    brass: paint('metal', 0xc9a049, { variance: 0.065 }),
+    brassBright: paint('metal', 0xdfb860, { variance: 0.06 }),
+    iron: paint('metal', 0x2a2f35, { variance: 0.055 }),
+    forgedMetal: paint('metal', 0x394048, { variance: 0.06 }),
+    runeGlow: 0xffcb63,
+    runeHot: 0xffe59b,
   };
 }
 
@@ -311,7 +457,11 @@ function hollowShell(g, x0, y0, z0, x1, y1, z1, t, color, mat) {
 }
 
 /**
- * Carve a tall gothic lancet window with recessed emissive_rune glow and forged_metal mullions.
+ * Carve a factor-4 proof tall gothic lancet window:
+ *   - Projecting dressed limestone sill & pointed hood-moulding (d = 0..+3)
+ *   - Clean 4-vox empty air reveal (d = 0..-3)
+ *   - Iron grille framing cleanly separated from a 4-vox thick warm emissive_rune interior glow (d = -6..-9)
+ *     so factor = 4 downsampling preserves crisp dark shadow reveal + luminous amber window glow!
  */
 function carveLancetWindow(g, face, plane, uCenter, yBottom, halfW, straightH, archH, pal, withGlow = true) {
   const isSide = face === 'left' || face === 'right';
@@ -327,30 +477,49 @@ function carveLancetWindow(g, face, plane, uCenter, yBottom, halfW, straightH, a
     g.clear(x, y, z);
   };
 
+  // Sculpted outer stone sill & pointed hood-moulding first
+  for (let du = -halfW - 2; du <= halfW + 2; du += 1) {
+    const ratio = Math.min(1, Math.abs(du) / Math.max(1, halfW + 2));
+    const lancetExtra = Math.round((archH + 2) * Math.pow(Math.max(0, 1 - ratio * ratio), 0.72));
+    const yTop = yBottom + straightH + lancetExtra;
+    for (let d = 0; d <= 3; d += 1) {
+      setVox(uCenter + du, yBottom - 1, d, pal.limestoneLight, 'ashlar');
+      setVox(uCenter + du, yBottom - 2, d, pal.limestoneLight, 'ashlar');
+      setVox(uCenter + du, yBottom - 3, Math.max(0, d - 1), pal.limestoneDark, 'ashlar');
+      setVox(uCenter + du, yTop + 1, d, pal.limestoneLight, 'ashlar');
+      setVox(uCenter + du, yTop + 2, d, pal.limestoneLight, 'ashlar');
+    }
+  }
+
   for (let du = -halfW; du <= halfW; du += 1) {
     const ratio = Math.abs(du) / Math.max(1, halfW);
     const lancetExtra = Math.round(archH * Math.pow(Math.max(0, 1 - ratio * ratio), 0.72));
     const yTop = yBottom + straightH + lancetExtra;
     for (let y = yBottom; y <= yTop; y += 1) {
-      for (let d = -3; d <= 1; d += 1) clearVox(uCenter + du, y, d);
-      const isMullion = (du === 0) || ((y - yBottom) % 12 === 0);
-      if (isMullion) {
-        setVox(uCenter + du, y, -3, pal.forgedMetal, 'forged_metal');
-        setVox(uCenter + du, y, -4, pal.forgedMetal, 'forged_metal');
-      } else if (withGlow) {
-        setVox(uCenter + du, y, -4, pal.runeGlow, 'emissive_rune');
+      for (let d = -5; d <= 2; d += 1) clearVox(uCenter + du, y, d);
+      const isGrilleBorder = (Math.abs(du) === halfW) || (y === yBottom) || ((y - yBottom) % 16 === 0 && (y - yBottom) > 0);
+      if (withGlow) {
+        // Thick 4-vox warm interior glow at d = -6..-9 (factor-4 safe)
+        for (let gd = -9; gd <= -6; gd += 1) {
+          setVox(uCenter + du, y, gd, Math.abs(du) <= halfW - 3 ? pal.runeHot : pal.runeGlow, 'emissive_rune');
+        }
+        // Subtle dark forged-iron grille bars at d = -4..-5 on transoms/edges
+        if (isGrilleBorder) {
+          setVox(uCenter + du, y, -4, pal.forgedMetal, 'forged_metal');
+          setVox(uCenter + du, y, -5, pal.forgedMetal, 'forged_metal');
+        }
       } else {
-        setVox(uCenter + du, y, -4, pal.iron, 'iron');
+        for (let gd = -8; gd <= -5; gd += 1) {
+          setVox(uCenter + du, y, gd, pal.iron, 'iron');
+        }
       }
     }
-    setVox(uCenter + du, yBottom - 1, 1, pal.limestoneLight, 'ashlar');
-    setVox(uCenter + du, yBottom - 2, 0, pal.limestoneLight, 'ashlar');
-    setVox(uCenter + du, yTop + 1, 1, pal.limestoneLight, 'ashlar');
   }
 }
 
 /**
- * Carve a defensive cruciform arrow slit embrasure.
+ * Carve a factor-4 proof defensive cruciform arrow slit embrasure (5-vox wide slot,
+ * dressed chamfered sill & lintel, deep dark iron backing).
  */
 function carveArrowSlit(g, face, plane, uCenter, yBottom, height, pal) {
   const isSide = face === 'left' || face === 'right';
@@ -367,16 +536,15 @@ function carveArrowSlit(g, face, plane, uCenter, yBottom, height, pal) {
   };
   const midY = yBottom + Math.floor(height * 0.56);
   for (let y = yBottom; y <= yBottom + height; y += 1) {
-    for (let d = -5; d <= 1; d += 1) {
-      clearAt(uCenter - 1, y, d);
-      clearAt(uCenter, y, d);
-      clearAt(uCenter + 1, y, d);
+    for (let du = -2; du <= 2; du += 1) {
+      for (let d = -5; d <= 1; d += 1) clearAt(uCenter + du, y, d);
+      for (let d = -9; d <= -6; d += 1) setAt(uCenter + du, y, d, pal.iron, 'iron');
     }
-    setAt(uCenter, y, -6, pal.iron, 'iron');
   }
-  for (let du = -4; du <= 4; du += 1) {
-    for (let y = midY - 1; y <= midY + 1; y += 1) {
-      for (let d = -4; d <= 1; d += 1) clearAt(uCenter + du, y, d);
+  for (let du = -6; du <= 6; du += 1) {
+    for (let y = midY - 2; y <= midY + 2; y += 1) {
+      for (let d = -5; d <= 1; d += 1) clearAt(uCenter + du, y, d);
+      for (let d = -9; d <= -6; d += 1) setAt(uCenter + du, y, d, pal.iron, 'iron');
     }
   }
 }
@@ -395,8 +563,9 @@ function buildCornerBastionLowerGrid(pal) {
 
   g.box(0, 0, 0, W - 1, 15, D - 1, pal.baseStone, 'stone');
   g.box(2, 16, 2, W - 3, 31, D - 3, pal.baseStone, 'stone');
-  g.box(5, 32, 5, W - 6, 47, D - 6, pal.limestoneDark, 'ashlar');
-  g.box(8, 48, 8, W - 9, 63, D - 9, pal.limestoneDark, 'ashlar');
+  g.box(5, 32, 5, W - 6, 47, D - 6, pal.baseStone, 'stone');
+  g.box(7, 48, 7, W - 8, 53, D - 8, pal.limestoneLight, 'ashlar');
+  g.box(8, 54, 8, W - 9, 63, D - 9, pal.limestoneDark, 'ashlar');
 
   g.box(10, 64, 10, W - 11, 243, D - 11, pal.limestoneMain, 'ashlar');
   g.box(8, 244, 8, W - 9, 249, D - 9, pal.limestoneLight, 'ashlar');
@@ -413,13 +582,18 @@ function buildCornerBastionLowerGrid(pal) {
     for (const u of [26, W - 27]) {
       steppedPier(frame, {
         center: u,
-        base: 64,
+        base: 54,
         spring: 236,
         half: 6,
         stone: pal.limestoneDark,
         trim: pal.limestoneLight,
       });
     }
+    // Recessed cliff-sockle drainage scupper + mossy damp streak at base center (u = 88)
+    frame(84, 34, 4, 92, 39, 7, pal.iron, 'iron');
+    frame(82, 31, 4, 94, 33, 8, pal.limestoneLight, 'ashlar');
+    frame(82, 0, 7, 94, 30, 10, pal.mossDamp, 'stone');
+
     archRing(frame, {
       center: 88,
       spring: 168,
@@ -430,11 +604,11 @@ function buildCornerBastionLowerGrid(pal) {
       joint: pal.limestoneJoint,
       key: pal.limestoneLight,
     });
-    frame(16, 148, 1, W - 17, 153, 3, pal.limestoneLight, 'ashlar');
+    frame(16, 148, 1, W - 17, 153, 4, pal.limestoneLight, 'ashlar');
 
-    carveArrowSlit(g, f.face, f.plane, 62, 86, 36, pal);
-    carveArrowSlit(g, f.face, f.plane, 114, 86, 36, pal);
-    carveLancetWindow(g, f.face, f.plane, 88, 168, 8, 22, 11, pal, true);
+    carveArrowSlit(g, f.face, f.plane, 60, 84, 38, pal);
+    carveArrowSlit(g, f.face, f.plane, 116, 84, 38, pal);
+    carveLancetWindow(g, f.face, f.plane, 88, 168, 9, 24, 12, pal, true);
   }
 
   return g;
@@ -480,11 +654,20 @@ function buildCornerBastionUpperGrid(pal) {
     g.box(W - 17, 126, a - 1, W - 6, 127, b + 1, pal.limestoneLight, 'ashlar');
   }
 
+  // Projecting oak timber hoarding gallery collar beneath upper bastion battlements (y = 84..96)
+  hollowShell(g, 3, 88, 3, W - 4, 96, D - 4, 6, pal.oakHoarding, 'timber');
+  for (let i = 16; i <= W - 20; i += 16) {
+    g.box(i, 80, 4, i + 4, 87, 9, pal.oakBeam, 'timber');
+    g.box(i, 80, D - 10, i + 4, 87, D - 5, pal.oakBeam, 'timber');
+    g.box(4, 80, i, 9, 87, i + 4, pal.oakBeam, 'timber');
+    g.box(W - 10, 80, i, W - 5, 87, i + 4, pal.oakBeam, 'timber');
+  }
+
   for (const cx of [11, W - 12]) {
     for (const cz of [11, D - 12]) {
-      g.box(cx - 2, 128, cz - 2, cx + 2, 130, cz + 2, pal.brass, 'brass');
-      g.box(cx - 1, 131, cz - 1, cx + 1, 135, cz + 1, pal.runeGlow, 'emissive_rune');
-      g.box(cx - 2, 136, cz - 2, cx + 2, 137, cz + 2, pal.brass, 'brass');
+      g.box(cx - 3, 128, cz - 3, cx + 3, 130, cz + 3, pal.brass, 'brass');
+      g.box(cx - 2, 131, cz - 2, cx + 2, 136, cz + 2, pal.runeGlow, 'emissive_rune');
+      g.box(cx - 3, 137, cz - 3, cx + 3, 139, cz + 3, pal.brassBright, 'brass');
     }
   }
 
@@ -500,22 +683,23 @@ function buildCornerBastionUpperGrid(pal) {
       steppedPier(frame, {
         center: u,
         base: 16,
-        spring: 92,
+        spring: 86,
         half: 4,
         stone: pal.limestoneDark,
         trim: pal.limestoneLight,
       });
     }
-    carveLancetWindow(g, f.face, f.plane, 72, 30, 7, 28, 11, pal, true);
+    carveLancetWindow(g, f.face, f.plane, 72, 28, 9, 28, 12, pal, true);
   }
 
-  g.box(34, 96, 34, W - 35, 114, D - 35, pal.limestoneDark, 'ashlar');
-  g.box(30, 113, 30, W - 31, 116, D - 31, pal.brass, 'brass');
+  // Tall pyramidal slate turret roof rising cleanly above battlements with factor-4 proof r >= 3.2 finial!
+  g.box(32, 96, 32, W - 33, 114, D - 33, pal.limestoneDark, 'ashlar');
+  g.box(28, 113, 28, W - 29, 116, D - 29, pal.brass, 'brass');
   const cx = 71.5;
   const cz = 71.5;
-  for (let y = 117; y <= 148; y += 1) {
-    const t = (y - 117) / 31;
-    const halfSpan = Math.max(2, Math.round(42 * (1 - t)));
+  for (let y = 117; y <= 149; y += 1) {
+    const t = (y - 117) / 32;
+    const halfSpan = Math.max(4, Math.round(44 * (1 - t)));
     const x0 = Math.round(cx - halfSpan);
     const x1 = Math.round(cx + halfSpan);
     const z0 = Math.round(cz - halfSpan);
@@ -523,9 +707,10 @@ function buildCornerBastionUpperGrid(pal) {
     const roofColor = (y % 6 < 3) ? pal.slateDark : pal.slateLight;
     g.box(x0, y, z0, x1, y, z1, roofColor, 'tile');
   }
-  g.box(68, 149, 68, 75, 152, 75, pal.brass, 'brass');
-  g.box(70, 153, 70, 73, 156, 73, pal.brass, 'brass');
-  g.box(71, 157, 71, 72, 159, 72, pal.brass, 'brass');
+  // Seated 4 vox into slate apex (y = 146..159), >= 4x4 core so factor-4 preserves crisp golden spire!
+  g.box(67, 146, 67, 76, 152, 76, pal.brass, 'brass');
+  g.box(69, 153, 69, 74, 156, 74, pal.brassBright, 'brass');
+  g.box(70, 157, 70, 73, 159, 73, pal.brassBright, 'brass');
 
   return g;
 }
@@ -543,12 +728,14 @@ function buildCurtainWallGrid(pal) {
 
   g.box(0, 0, 8, W - 1, 15, D - 1, pal.baseStone, 'stone');
   g.box(0, 16, 10, W - 1, 31, D - 4, pal.baseStone, 'stone');
-  g.box(0, 32, 12, W - 1, 47, D - 7, pal.limestoneDark, 'ashlar');
+  g.box(0, 32, 12, W - 1, 47, D - 7, pal.baseStone, 'stone');
+  g.box(0, 48, 12, W - 1, 52, D - 8, pal.limestoneLight, 'ashlar');
 
-  g.box(0, 48, 12, W - 1, 217, 69, pal.limestoneMain, 'ashlar');
-  g.box(0, 218, 12, W - 1, 223, 69, pal.baseStone, 'stone');
+  g.box(0, 53, 12, W - 1, 217, 69, pal.limestoneMain, 'ashlar');
+  g.box(0, 218, 12, W - 1, 223, 69, pal.courtyardFlagXZ, 'stone');
 
   const outerFrame = wallFrame(g, 'front', 69);
+  // End buttresses + central battered buttress spur -> 4.0m buttress spacing (<= 6m!)
   for (const u of [14, W - 15]) {
     steppedPier(outerFrame, {
       center: u,
@@ -559,6 +746,17 @@ function buildCurtainWallGrid(pal) {
       trim: pal.limestoneLight,
     });
   }
+  g.box(58, 0, 70, 70, 47, 79, pal.baseStone, 'stone');
+  g.box(60, 48, 70, 68, 76, 76, pal.limestoneDark, 'ashlar');
+  g.box(59, 77, 70, 69, 80, 77, pal.limestoneLight, 'ashlar');
+
+  // Twin recessed drainage scuppers with iron grates & damp mossy runoff streaks
+  for (const sx of [36, 92]) {
+    g.box(sx - 4, 34, 72, sx + 4, 40, 75, pal.iron, 'iron');
+    g.box(sx - 5, 31, 72, sx + 5, 33, 77, pal.limestoneLight, 'ashlar');
+    g.box(sx - 5, 0, 76, sx + 5, 30, 79, pal.mossDamp, 'stone');
+  }
+
   archRing(outerFrame, {
     center: 64,
     spring: 146,
@@ -570,7 +768,7 @@ function buildCurtainWallGrid(pal) {
     key: pal.limestoneLight,
   });
   g.box(34, 64, 65, 94, 145, 68, pal.limestoneDark, 'ashlar');
-  carveArrowSlit(g, 'front', 68, 64, 88, 36, pal);
+  carveArrowSlit(g, 'front', 68, 64, 88, 38, pal);
 
   const innerFrame = wallFrame(g, 'rear', 12);
   archRing(innerFrame, {
@@ -584,9 +782,14 @@ function buildCurtainWallGrid(pal) {
     key: pal.limestoneLight,
   });
 
-  g.box(0, 214, 70, W - 1, 223, 76, pal.limestoneLight, 'ashlar');
+  // Projecting oak timber hoarding gallery collar tucked cleanly at y = 208..217, z = 10..13 (clears corner bastion windows!)
+  g.box(0, 214, 70, W - 1, 223, 77, pal.limestoneLight, 'ashlar');
   for (let x = 8; x < W - 8; x += 16) {
-    g.clearBox(x, 214, 71, x + 7, 219, 76);
+    g.clearBox(x, 214, 71, x + 7, 219, 77);
+  }
+  g.box(16, 208, 10, W - 17, 217, 13, pal.oakHoarding, 'timber');
+  for (let x = 24; x <= W - 24; x += 24) {
+    g.box(x - 2, 200, 10, x + 2, 207, 13, pal.oakBeam, 'timber');
   }
 
   g.box(0, 224, 62, W - 1, 239, 76, pal.limestoneMain, 'ashlar');
@@ -644,12 +847,14 @@ function buildKeepGatehouseSouthGrid(pal) {
     center: archCX,
     spring: archSpring,
     radius: archR,
-    thickness: 9,
-    depth: 7,
+    thickness: 10,
+    depth: 8,
     stone: pal.limestoneLight,
     joint: pal.limestoneJoint,
     key: pal.limestoneLight,
   });
+  // Prominent triple-stepped barbican keystone & flanking timber-bracketed war-hoarding lintel
+  g.box(archCX - 6, archSpring + archR - 2, 71, archCX + 6, archSpring + archR + 12, 79, pal.limestoneLight, 'ashlar');
   for (const u of [20, 50, 174, 204]) {
     steppedPier(southFrame, {
       center: u,
@@ -673,15 +878,18 @@ function buildKeepGatehouseSouthGrid(pal) {
     key: pal.limestoneLight,
   });
 
-  g.box(100, 158, 70, 124, 184, 74, pal.brass, 'brass');
-  g.box(106, 164, 73, 118, 178, 75, pal.limestoneLight, 'ashlar');
-  g.box(110, 168, 74, 114, 174, 76, pal.brass, 'brass');
+  // Bold sculpted Royal Citadel Heraldic Crest Shield & Pediment above South Barbican Arch
+  g.box(94, 152, 70, 130, 192, 75, pal.limestoneLight, 'ashlar');
+  g.box(98, 156, 74, 126, 188, 77, pal.brass, 'brass');
+  g.box(104, 162, 76, 120, 182, 78, pal.iron, 'iron');
+  g.box(108, 166, 77, 116, 178, 79, pal.brassBright, 'brass');
+  g.box(92, 192, 70, 132, 196, 78, pal.limestoneLight, 'ashlar');
 
   for (const bx of [36, 188]) {
-    carveArrowSlit(g, 'front', 70, bx, 100, 42, pal);
-    g.box(bx - 4, 68, 71, bx + 4, 72, 77, pal.iron, 'iron');
-    g.box(bx - 2, 73, 72, bx + 2, 79, 76, pal.runeGlow, 'emissive_rune');
-    g.box(bx - 3, 80, 72, bx + 3, 82, 76, pal.brass, 'brass');
+    carveArrowSlit(g, 'front', 70, bx, 100, 44, pal);
+    g.box(bx - 5, 66, 71, bx + 5, 71, 78, pal.iron, 'iron');
+    g.box(bx - 3, 72, 72, bx + 3, 81, 77, pal.runeHot, 'emissive_rune');
+    g.box(bx - 4, 82, 71, bx + 4, 85, 78, pal.brassBright, 'brass');
   }
 
   g.box(0, 216, 70, W - 1, 224, 78, pal.limestoneLight, 'ashlar');
@@ -854,6 +1062,17 @@ function buildCentralDonjonUpperGrid(pal) {
     }
   }
 
+  // Projecting oak timber war-hoarding collar beneath upper donjon battlements (y = 140..150)
+  hollowShell(g, 8, 142, 8, W - 9, 150, D - 9, 6, pal.oakHoarding, 'timber');
+  for (let x = 20; x < W - 20; x += 16) {
+    g.box(x, 134, 9, x + 4, 141, 14, pal.oakBeam, 'timber');
+    g.box(x, 134, D - 15, x + 4, 141, D - 10, pal.oakBeam, 'timber');
+  }
+  for (let z = 20; z < D - 20; z += 16) {
+    g.box(9, 134, z, 14, 141, z + 4, pal.oakBeam, 'timber');
+    g.box(W - 15, 134, z, W - 10, 141, z + 4, pal.oakBeam, 'timber');
+  }
+
   hollowShell(g, 8, 150, 8, W - 9, 159, D - 9, 10, pal.limestoneLight, 'ashlar');
   for (let x = 16; x < W - 16; x += 14) {
     g.clearBox(x, 150, 8, x + 5, 155, 13);
@@ -879,12 +1098,13 @@ function buildCentralDonjonUpperGrid(pal) {
     g.box(W - 18, 188, z - 1, W - 8, 189, z + 13, pal.limestoneLight, 'ashlar');
   }
 
+  // Steep hipped central donjon slate roof (y = 160..236) + anchored gilded ridge finials & sculpted pennant!
   const roofCX = 71.5;
   const roofCZ = 63.5;
-  for (let y = 160; y <= 234; y += 1) {
-    const t = (y - 160) / 74;
-    const halfX = Math.max(9, Math.round(54 * (1 - t * 0.82)));
-    const halfZ = Math.max(3, Math.round(46 * (1 - t)));
+  for (let y = 160; y <= 236; y += 1) {
+    const t = (y - 160) / 76;
+    const halfX = Math.max(12, Math.round(54 * (1 - t * 0.78)));
+    const halfZ = Math.max(4, Math.round(46 * (1 - t)));
     const x0 = Math.round(roofCX - halfX);
     const x1 = Math.round(roofCX + halfX);
     const z0 = Math.round(roofCZ - halfZ);
@@ -892,11 +1112,15 @@ function buildCentralDonjonUpperGrid(pal) {
     const col = (y % 6 < 3) ? pal.slateDark : pal.slateLight;
     g.box(x0, y, z0, x1, y, z1, col, 'tile');
   }
-  g.box(58, 235, 60, 85, 239, 67, pal.brass, 'brass');
-  g.box(67, 240, 59, 76, 244, 68, pal.brass, 'brass');
-  g.box(69, 245, 61, 74, 250, 66, pal.brass, 'brass');
-  g.box(71, 251, 63, 72, 255, 64, pal.brass, 'brass');
+  // Seated 4 vox into hipped ridge (y = 232..255), >= 4x4 cores surviving factor-4 cleanly!
+  g.box(58, 232, 60, 85, 239, 67, pal.brass, 'brass');
+  g.box(67, 238, 59, 76, 245, 68, pal.brass, 'brass');
+  g.box(69, 245, 61, 74, 251, 66, pal.brassBright, 'brass');
+  g.box(70, 251, 62, 73, 255, 65, pal.brassBright, 'brass');
+  // Sculpted gilded heraldic roof pennant anchored to the central finial mast (x = 73..86, y = 246..253)
+  g.box(73, 246, 62, 85, 253, 65, pal.brassBright, 'brass');
 
+  // 4 Corbelled Bartizan Corner Turrets with glowing recessed watch slits & factor-4 proof finials
   const turretCenters = [
     [16, 16],
     [127, 16],
@@ -904,22 +1128,22 @@ function buildCentralDonjonUpperGrid(pal) {
     [127, 111],
   ];
   for (const [tcx, tcz] of turretCenters) {
-    for (let y = 140; y <= 197; y += 1) {
-      const r = y < 152 ? Math.round(8 + (y - 140) * 0.45) : 13;
-      g.box(tcx - r, y, tcz - r, tcx + r, y, tcz + r, pal.limestoneLight, 'ashlar');
+    for (let y = 132; y <= 197; y += 1) {
+      const r = y < 152 ? Math.round(6 + (y - 132) * 0.4) : 14;
+      g.box(tcx - r, y, tcz - r, tcx + r, y, tcz + r, y < 152 ? pal.limestoneDark : pal.limestoneLight, 'ashlar');
     }
     for (const [ox, oz] of [[0, 13], [0, -13], [13, 0], [-13, 0]]) {
-      g.box(tcx + ox - 2, 172, tcz + oz - 2, tcx + ox + 2, 186, tcz + oz + 2, pal.runeGlow, 'emissive_rune');
+      g.box(tcx + ox - 3, 170, tcz + oz - 3, tcx + ox + 3, 188, tcz + oz + 3, pal.runeHot, 'emissive_rune');
     }
-    g.box(tcx - 15, 198, tcz - 15, tcx + 15, 201, tcz + 15, pal.brass, 'brass');
+    g.box(tcx - 16, 198, tcz - 16, tcx + 16, 201, tcz + 16, pal.brass, 'brass');
     for (let y = 202; y <= 243; y += 1) {
       const t = (y - 202) / 41;
-      const r = Math.max(2, Math.round(15 * (1 - t)));
+      const r = Math.max(4, Math.round(16 * (1 - t)));
       const col = (y % 5 < 3) ? pal.slateDark : pal.slateMid;
       g.box(tcx - r, y, tcz - r, tcx + r, y, tcz + r, col, 'tile');
     }
-    g.box(tcx - 2, 244, tcz - 2, tcx + 2, 248, tcz + 2, pal.brass, 'brass');
-    g.box(tcx - 1, 249, tcz - 1, tcx + 1, 255, tcz + 1, pal.brass, 'brass');
+    g.box(tcx - 3, 240, tcz - 3, tcx + 3, 248, tcz + 3, pal.brass, 'brass');
+    g.box(tcx - 2, 249, tcz - 2, tcx + 2, 255, tcz + 2, pal.brassBright, 'brass');
   }
 
   return g;
@@ -1003,15 +1227,15 @@ function buildCourtyardPavingFlankGrid(pal) {
   const D = 224; // 14m (<= 16m)
   const g = createSemanticGrid(W, H, D);
 
-  // Solid stone sub-base (y = 0..5) + dressed limestone paving deck (y = 6..7)
+  // Solid stone sub-base (y = 0..5) + orthogonal XZ dressed flagstone paving deck (y = 6..7)
   g.box(0, 0, 0, W - 1, 5, D - 1, pal.baseStone, 'stone');
-  g.box(0, 6, 0, W - 1, 7, D - 1, pal.limestoneDark, 'ashlar');
+  g.box(0, 6, 0, W - 1, 7, D - 1, pal.courtyardFlagXZ, 'ashlar');
 
   // Subtle recessed inner courtyard panel & ceremonial perimeter walkway border
-  g.box(24, 7, 24, W - 25, 7, D - 25, pal.limestoneMain, 'ashlar');
-  g.box(W - 24, 7, 0, W - 1, 7, D - 1, pal.limestoneLight, 'ashlar');
+  g.box(24, 7, 24, W - 25, 7, D - 25, pal.causewayFlagXZ, 'ashlar');
+  g.box(W - 24, 7, 0, W - 1, 7, D - 1, pal.causewayFlagXZ, 'ashlar');
   g.box(W - 26, 7, 0, W - 25, 7, D - 1, pal.limestoneJoint, 'ashlar');
-  g.box(0, 7, D - 20, W - 1, 7, D - 1, pal.limestoneLight, 'ashlar');
+  g.box(0, 7, D - 20, W - 1, 7, D - 1, pal.causewayFlagXZ, 'ashlar');
   g.box(0, 7, D - 22, W - 1, 7, D - 21, pal.limestoneJoint, 'ashlar');
 
   // 4m-module (64 vox) flagstone joints aligned to world coordinates (x0 = -18m => -288, z0 = -14m => -224)
@@ -1032,12 +1256,12 @@ function buildCourtyardPavingCenterNorthGrid(pal) {
   const g = createSemanticGrid(W, H, D);
 
   g.box(0, 0, 0, W - 1, 5, D - 1, pal.baseStone, 'stone');
-  g.box(0, 6, 0, W - 1, 7, D - 1, pal.limestoneDark, 'ashlar');
+  g.box(0, 6, 0, W - 1, 7, D - 1, pal.courtyardFlagXZ, 'ashlar');
 
   // Ceremonial rear walkway edging along the north keep wall & central axis
-  g.box(0, 7, D - 24, W - 1, 7, D - 1, pal.limestoneLight, 'ashlar');
+  g.box(0, 7, D - 24, W - 1, 7, D - 1, pal.causewayFlagXZ, 'ashlar');
   g.box(0, 7, D - 26, W - 1, 7, D - 25, pal.limestoneJoint, 'ashlar');
-  g.box(48, 7, 0, 111, 7, D - 1, pal.limestoneMain, 'ashlar');
+  g.box(48, 7, 0, 111, 7, D - 1, pal.causewayFlagXZ, 'ashlar');
   g.box(46, 7, 0, 47, 7, D - 1, pal.limestoneJoint, 'ashlar');
   g.box(112, 7, 0, 113, 7, D - 1, pal.limestoneJoint, 'ashlar');
 
@@ -1059,11 +1283,11 @@ function buildCourtyardPavingCenterSouthGrid(pal) {
   const g = createSemanticGrid(W, H, D);
 
   g.box(0, 0, 0, W - 1, 5, D - 1, pal.baseStone, 'stone');
-  g.box(0, 6, 0, W - 1, 7, D - 1, pal.limestoneDark, 'ashlar');
+  g.box(0, 6, 0, W - 1, 7, D - 1, pal.courtyardFlagXZ, 'ashlar');
 
   // Grand ceremonial processional causeway (6m wide center path with dressed curb borders)
-  g.box(32, 7, 0, 127, 7, D - 1, pal.limestoneLight, 'ashlar');
-  g.box(40, 7, 0, 119, 7, D - 1, pal.limestoneMain, 'ashlar');
+  g.box(32, 7, 0, 127, 7, D - 1, pal.causewayFlagXZ, 'ashlar');
+  g.box(40, 7, 0, 119, 7, D - 1, pal.courtyardFlagXZ, 'ashlar');
   for (const bx of [30, 31, 38, 39, 120, 121, 128, 129]) {
     g.box(bx, 7, 0, bx, 7, D - 1, pal.limestoneJoint, 'ashlar');
   }
@@ -1359,6 +1583,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
       interactionSockets,
       megacitySpec,
       atomicSpec,
+      frontageSpec,
       moduleMeta,
     },
     disposed: false,
@@ -1401,6 +1626,7 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     glassPanes: Object.freeze([]),
     clothParts: Object.freeze([]),
     get disposed() {

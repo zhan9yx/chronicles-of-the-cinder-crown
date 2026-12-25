@@ -17,20 +17,21 @@ function _pbDownsampleGridSmart(src, factor = 2) {
   const nx = Math.max(1, Math.ceil(src.dimX / factor));
   const ny = Math.max(1, Math.ceil(src.dimY / factor));
   const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const srcMatKeys = Array.isArray(src.materialKeys) && src.materialKeys.length > 0
+    ? [...src.materialKeys]
+    : ['stone'];
   const dst = new VoxelCraftGrid(nx, ny, nz, {
     voxelSizeMeters: src.voxelSizeMeters * factor,
-    palette: src.palette,
+    materialKeys: srcMatKeys,
   });
-  // Copy material table from src to dst
-  if (Array.isArray(src._matKeys)) {
-    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
-  }
   const emissiveIds = new Set();
-  if (Array.isArray(src._matKeys)) {
-    src._matKeys.forEach((k, idx) => {
-      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
-    });
+  for (let i = 0; i < srcMatKeys.length; i += 1) {
+    if (typeof srcMatKeys[i] === 'string' && srcMatKeys[i].includes('emissive')) {
+      emissiveIds.add(i + 1);
+    }
   }
+  const minFill = Math.max(1, Math.floor((factor * factor * factor) * 0.25));
+  const emissiveMin = factor >= 4 ? 4 : 2;
   for (let y = 0; y < ny; y += 1) {
     const sy0 = y * factor;
     const sy1 = Math.min(src.dimY, sy0 + factor);
@@ -42,6 +43,7 @@ function _pbDownsampleGridSmart(src, factor = 2) {
         const sx1 = Math.min(src.dimX, sx0 + factor);
         let best = 0;
         let emissive = 0;
+        let emissiveCount = 0;
         let count = 0;
         const counts = new Map();
         let topCount = 0;
@@ -54,14 +56,18 @@ function _pbDownsampleGridSmart(src, factor = 2) {
               if (!v) continue;
               count += 1;
               const matId = (v >>> 24) & 0xff;
-              if (emissiveIds.has(matId)) emissive = v;
+              if (emissiveIds.has(matId)) {
+                emissive = v;
+                emissiveCount += 1;
+              }
               const c = (counts.get(v) || 0) + 1;
               counts.set(v, c);
               if (c > topCount) { topCount = c; best = v; }
             }
           }
         }
-        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        const useEmissive = emissive && emissiveCount >= emissiveMin && emissiveCount >= topCount;
+        const chosen = useEmissive ? emissive : (count >= minFill ? best : 0);
         if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
       }
     }
@@ -86,21 +92,26 @@ const MATERIAL_KEYS = Object.freeze([
   'emissive_rune',
 ]);
 
-// Tier 0 Harbor Basalt/Granite Fortress Palette
+// Tier 0 Harbor Basalt/Granite Fortress Palette (rich tidal + dressed-granite contrast)
 const PAL = Object.freeze({
-  basaltWet: 0x464d56,
-  basaltMain: 0x4f5761,
-  ashlarTrim: 0x5e6670,
-  ashlarKey: 0x67707a,
-  mortarDark: 0x3b4149,
-  oakDark: 0x594230,
-  oakMid: 0x674e39,
-  oakLight: 0x73563e,
-  slateTile: 0x4a525c,
-  ridgeTile: 0x7c5042,
-  ironDark: 0x2f343a,
-  brassGold: 0xb58d46,
-  beaconGlow: 0xff9a3c,
+  basaltWet: 0x333c44,
+  algaeTide: 0x3f5447,
+  barnacleCrust: 0x8e968b,
+  basaltMain: 0x4f5863,
+  ashlarTrim: 0x767f89,
+  ashlarKey: 0x8d959f,
+  mortarDark: 0x323840,
+  oakDark: 0x563f2d,
+  oakMid: 0x694f39,
+  oakLight: 0x7c5d43,
+  slateTile: 0x45505d,
+  ridgeTile: 0x845242,
+  ironDark: 0x2b3036,
+  brassGold: 0xc29849,
+  brassBright: 0xd8b25e,
+  beaconGlow: 0xffa63f,
+  beaconCore: 0xffd778,
+  windowGlow: 0xffcb68,
 });
 
 export const hydraulicSlots = Object.freeze({
@@ -187,6 +198,153 @@ export const interactionSockets = Object.freeze([
   }),
 ]);
 
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 32.0,
+  depthM: 16.0,
+  storeyHeightsM: Object.freeze([16.0, 8.0]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 14.0,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'sea_channel_portal',
+      planeCoordM: 8.0,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 32.0,
+      flushFace: false,
+      cornerType: 'sea_bastion_tower',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'harbor_basin_portal',
+      planeCoordM: -8.0,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 32.0,
+      flushFace: false,
+      cornerType: 'sea_bastion_tower',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'seawall_party_wall',
+      planeCoordM: -16.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 16.0,
+      flushFace: true,
+      cornerType: 'seawall_join',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'seawall_party_wall',
+      planeCoordM: 16.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 16.0,
+      flushFace: true,
+      cornerType: 'seawall_join',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_portcullis_winch_w',
+      portId: 'port_portcullis_winch_w',
+      role: 'west_ship_channel_gate',
+      at: Object.freeze([-7.0, 16.0, 0.0]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 12.0,
+      clearHeightM: 14.0,
+      thresholdY: 0.0,
+    }),
+    Object.freeze({
+      socketId: 'sock_portcullis_winch_e',
+      portId: 'port_portcullis_winch_e',
+      role: 'east_ship_channel_gate',
+      at: Object.freeze([7.0, 16.0, 0.0]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 12.0,
+      clearHeightM: 14.0,
+      thresholdY: 0.0,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_mc01_west_tower_pier',
+      minX: -16.0,
+      maxX: -13.0,
+      minZ: -8.0,
+      maxZ: 8.0,
+      baseY: 0.0,
+      topY: 2.6875,
+      profile: 'tidal_sea_pier_sockle',
+    }),
+    Object.freeze({
+      id: 'plinth_mc01_center_cutwater_pier',
+      minX: -1.0,
+      maxX: 1.0,
+      minZ: -8.0,
+      maxZ: 8.0,
+      baseY: 0.0,
+      topY: 2.6875,
+      profile: 'triangular_cutwater_sockle',
+    }),
+    Object.freeze({
+      id: 'plinth_mc01_east_tower_pier',
+      minX: 13.0,
+      maxX: 16.0,
+      minZ: -8.0,
+      maxZ: 8.0,
+      baseY: 0.0,
+      topY: 2.6875,
+      profile: 'tidal_sea_pier_sockle',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'tidal_waterline_sockle',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_ashlar_plinth_damp_moss',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([0.0, 2.6875]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'lower_harbor_basalt_fortress',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_harbor_basalt_ashlar',
+      semanticMaterial: 'stone',
+      yRangeM: Object.freeze([2.6875, 16.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'upper_watchtower_granite_parapet',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_ashlar_dressed_limestone',
+      semanticMaterial: 'ashlar',
+      yRangeM: Object.freeze([16.0, 21.5]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'watchtower_slate_roof',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_slate_roof_shingles_layered',
+      semanticMaterial: 'tile',
+      yRangeM: Object.freeze([21.5, 24.0]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_seagate_brazier_w_south', kind: 'brazier', at: Object.freeze([-15.125, 22.0, 5.3125]), normal: Object.freeze([0, 1, 0]), clearanceM: 22.0 }),
+    Object.freeze({ id: 'fix_seagate_brazier_e_south', kind: 'brazier', at: Object.freeze([15.125, 22.0, 5.3125]), normal: Object.freeze([0, 1, 0]), clearanceM: 22.0 }),
+    Object.freeze({ id: 'fix_seagate_brazier_w_north', kind: 'brazier', at: Object.freeze([-15.125, 22.0, -5.3125]), normal: Object.freeze([0, 1, 0]), clearanceM: 22.0 }),
+    Object.freeze({ id: 'fix_seagate_brazier_e_north', kind: 'brazier', at: Object.freeze([15.125, 22.0, -5.3125]), normal: Object.freeze([0, 1, 0]), clearanceM: 22.0 }),
+    Object.freeze({ id: 'fix_seagate_crest_south', kind: 'heraldic_crest', at: Object.freeze([0.0, 11.75, 6.9375]), normal: Object.freeze([0, 0, 1]), clearanceM: 11.75 }),
+    Object.freeze({ id: 'fix_seagate_crest_north', kind: 'heraldic_crest', at: Object.freeze([0.0, 11.75, -6.9375]), normal: Object.freeze([0, 0, -1]), clearanceM: 11.75 }),
+  ]),
+});
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -252,31 +410,40 @@ export const moduleMeta = Object.freeze({
   interactionSockets,
   megacitySpec,
   atomicSpec,
+  frontageSpec,
 });
 
 export const spec = moduleMeta;
 
 function makePainters() {
   return {
-    basaltWet: paint('ashlar', PAL.basaltWet),
-    basaltMain: paint('ashlar', PAL.basaltMain),
-    ashlarTrim: paint('ashlar', PAL.ashlarTrim),
-    ashlarKey: paint('ashlar', PAL.ashlarKey),
-    oakDark: paint('timber', PAL.oakDark),
-    oakMid: paint('timber', PAL.oakMid),
-    oakLight: paint('timber', PAL.oakLight),
-    slateTile: paint('tile', PAL.slateTile),
-    ridgeTile: paint('tile', PAL.ridgeTile),
-    ironDark: paint('metal', PAL.ironDark),
-    brassGold: paint('metal', PAL.brassGold),
+    basaltWet: paint('ashlar', PAL.basaltWet, { plane: 'xy', courseH: 8, blockW: 18, variance: 0.072 }),
+    basaltWetZY: paint('ashlar', PAL.basaltWet, { plane: 'zy', courseH: 8, blockW: 18, variance: 0.072 }),
+    algaeTide: paint('ashlar', PAL.algaeTide, { plane: 'xy', courseH: 7, blockW: 16, variance: 0.088 }),
+    algaeTideZY: paint('ashlar', PAL.algaeTide, { plane: 'zy', courseH: 7, blockW: 16, variance: 0.088 }),
+    barnacleCrust: paint('ashlar', PAL.barnacleCrust, { plane: 'xy', courseH: 5, blockW: 12, variance: 0.085, mortar: false }),
+    basaltMain: paint('ashlar', PAL.basaltMain, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.078 }),
+    basaltMainZY: paint('ashlar', PAL.basaltMain, { plane: 'zy', courseH: 6, blockW: 16, variance: 0.078 }),
+    ashlarTrim: paint('ashlar', PAL.ashlarTrim, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.072 }),
+    ashlarTrimZY: paint('ashlar', PAL.ashlarTrim, { plane: 'zy', courseH: 6, blockW: 16, variance: 0.072 }),
+    ashlarDeckXZ: paint('ashlar', PAL.ashlarTrim, { plane: 'xz', blockW: 18, blockD: 18, variance: 0.07 }),
+    ashlarKey: paint('ashlar', PAL.ashlarKey, { plane: 'xy', courseH: 8, blockW: 16, variance: 0.06 }),
+    oakDark: paint('timber', PAL.oakDark, { plane: 'xy', variance: 0.065 }),
+    oakMid: paint('timber', PAL.oakMid, { plane: 'xy', variance: 0.065 }),
+    oakLight: paint('timber', PAL.oakLight, { plane: 'xy', variance: 0.065 }),
+    slateTile: paint('tile', PAL.slateTile, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.07 }),
+    ridgeTile: paint('tile', PAL.ridgeTile, { plane: 'xy', courseH: 6, blockW: 12, variance: 0.065 }),
+    ironDark: paint('metal', PAL.ironDark, { variance: 0.055 }),
+    brassGold: paint('metal', PAL.brassGold, { variance: 0.065 }),
+    brassBright: paint('metal', PAL.brassBright, { variance: 0.06 }),
   };
 }
 
 /**
  * Paint a solid masonry block with a fast flat-filled occluded interior core
- * and full 1-voxel paint() on all 6 exterior shells.
+ * and orthogonal 1-voxel paint() on front/rear (XY), side (ZY), and top/bottom (XZ) shells.
  */
-function paintMasonryBlock(g, x0, y0, z0, x1, y1, z1, painter, flatCoreHex, matKey, shell = 6) {
+function paintMasonryBlock(g, x0, y0, z0, x1, y1, z1, painterXY, flatCoreHex, matKey, shell = 6, painterZY = painterXY) {
   const ax = Math.min(x0, x1);
   const bx = Math.max(x0, x1);
   const ay = Math.min(y0, y1);
@@ -286,35 +453,97 @@ function paintMasonryBlock(g, x0, y0, z0, x1, y1, z1, painter, flatCoreHex, matK
 
   if (bx - ax > shell * 2 && by - ay > shell * 2 && bz - az > shell * 2) {
     g.box(ax + shell, ay + shell, az + shell, bx - shell, by - shell, bz - shell, flatCoreHex, matKey);
-    g.box(ax, ay, az, ax + shell - 1, by, bz, painter, matKey);
-    g.box(bx - shell + 1, ay, az, bx, by, bz, painter, matKey);
-    g.box(ax + shell, ay, az, bx - shell, ay + shell - 1, bz, painter, matKey);
-    g.box(ax + shell, by - shell + 1, az, bx - shell, by, bz, painter, matKey);
-    g.box(ax + shell, ay + shell, az, bx - shell, by - shell, az + shell - 1, painter, matKey);
-    g.box(ax + shell, ay + shell, bz - shell + 1, bx - shell, by - shell, bz, painter, matKey);
+    g.box(ax, ay, az, ax + shell - 1, by, bz, painterZY, matKey);
+    g.box(bx - shell + 1, ay, az, bx, by, bz, painterZY, matKey);
+    g.box(ax + shell, ay, az, bx - shell, ay + shell - 1, bz, painterXY, matKey);
+    g.box(ax + shell, by - shell + 1, az, bx - shell, by, bz, painterXY, matKey);
+    g.box(ax + shell, ay + shell, az, bx - shell, by - shell, az + shell - 1, painterXY, matKey);
+    g.box(ax + shell, ay + shell, bz - shell + 1, bx - shell, by - shell, bz, painterXY, matKey);
   } else {
-    g.box(ax, ay, az, bx, by, bz, painter, matKey);
+    g.box(ax, ay, az, bx, by, bz, painterXY, matKey);
   }
 }
 
-function carveArrowSlitZ(g, cx, y0, y1, zOuter, zInner) {
+function carveArrowSlitZ(g, cx, y0, y1, zOuter, zInner, P) {
   const zMin = Math.min(zOuter, zInner);
   const zMax = Math.max(zOuter, zInner);
   const yMid = Math.floor((y0 + y1) * 0.5);
-  g.clearBox(cx - 1, y0, zMin, cx + 1, y1, zMax);
-  g.clearBox(cx - 4, yMid - 1, zMin, cx + 4, yMid + 1, zMax);
   const dir = zInner > zOuter ? 1 : -1;
-  g.clearBox(cx - 5, y0 - 2, zOuter + dir * 4, cx + 5, y1 + 2, zInner);
+  // Dressed granite embrasure frame surrounding the slit
+  if (P) {
+    g.box(cx - 5, y0 - 3, zOuter, cx + 5, y1 + 3, zOuter + dir * 2, P.ashlarTrim, 'ashlar');
+    g.box(cx - 6, y0 - 4, zOuter - dir, cx + 6, y0 - 2, zOuter + dir, P.ashlarKey, 'ashlar');
+  }
+  // Factor-3 proof 5-vox vertical arrow slot + 11-vox crossbar embrasure
+  g.clearBox(cx - 2, y0, zMin, cx + 2, y1, zMax);
+  g.clearBox(cx - 5, yMid - 2, zMin, cx + 5, yMid + 2, zMax);
+  g.clearBox(cx - 6, y0 - 2, zOuter + dir * 5, cx + 6, y1 + 2, zInner);
 }
 
-function carveArrowSlitX(g, xOuter, xInner, y0, y1, cz) {
+function carveArrowSlitX(g, xOuter, xInner, y0, y1, cz, P) {
   const xMin = Math.min(xOuter, xInner);
   const xMax = Math.max(xOuter, xInner);
   const yMid = Math.floor((y0 + y1) * 0.5);
-  g.clearBox(xMin, y0, cz - 1, xMax, y1, cz + 1);
-  g.clearBox(xMin, yMid - 1, cz - 4, xMax, yMid + 1, cz + 4);
   const dir = xInner > xOuter ? 1 : -1;
-  g.clearBox(xOuter + dir * 4, y0 - 2, cz - 5, xInner, y1 + 2, cz + 5);
+  if (P) {
+    g.box(xOuter, y0 - 3, cz - 5, xOuter + dir * 2, y1 + 3, cz + 5, P.ashlarTrimZY, 'ashlar');
+    g.box(xOuter - dir, y0 - 4, cz - 6, xOuter + dir, y0 - 2, cz + 6, P.ashlarKey, 'ashlar');
+  }
+  g.clearBox(xMin, y0, cz - 2, xMax, y1, cz + 2);
+  g.clearBox(xMin, yMid - 2, cz - 5, xMax, yMid + 2, cz + 5);
+  g.clearBox(xOuter + dir * 5, y0 - 2, cz - 6, xInner, y1 + 2, cz + 6);
+}
+
+/**
+ * Factor-3 proof recessed glowing mullioned watchtower window with 4-vox empty air reveal,
+ * dressed granite sill & hood lintel, iron cruciform mullions, and deep warm emissive glow.
+ */
+function carveMullionedWatchWindowZ(g, cx, y0, y1, zOuter, dirIn, P) {
+  const hw = 8;
+  // Moulded outer granite surround & projecting sill/lintel
+  g.box(cx - hw - 3, y0 - 3, zOuter - dirIn, cx + hw + 3, y0 - 1, zOuter + dirIn * 2, P.ashlarKey, 'ashlar');
+  g.box(cx - hw - 3, y1 + 1, zOuter - dirIn, cx + hw + 3, y1 + 4, zOuter + dirIn * 2, P.ashlarKey, 'ashlar');
+  g.box(cx - hw - 3, y0, zOuter, cx - hw - 1, y1, zOuter + dirIn * 2, P.ashlarTrim, 'ashlar');
+  g.box(cx + hw + 1, y0, zOuter, cx + hw + 3, y1, zOuter + dirIn * 2, P.ashlarTrim, 'ashlar');
+
+  // Carve deep empty air recess AFTER outer frame (d = -1..9 inwards)
+  const zA = zOuter - dirIn;
+  const zB = zOuter + dirIn * 10;
+  g.clearBox(cx - hw, y0, Math.min(zA, zB), cx + hw, y1, Math.max(zA, zB));
+
+  // Warm glowing interior watch-chamber backing (3 vox deep at d = 7..9)
+  const zGlow0 = zOuter + dirIn * 7;
+  const zGlow1 = zOuter + dirIn * 9;
+  g.box(cx - hw, y0, Math.min(zGlow0, zGlow1), cx + hw, y1, Math.max(zGlow0, zGlow1), PAL.windowGlow, 'emissive_rune');
+
+  // Dark wrought-iron cruciform mullions separated by 3-vox air gap from glow (d = 3..4)
+  const zMul0 = zOuter + dirIn * 3;
+  const zMul1 = zOuter + dirIn * 4;
+  const yMid = Math.floor((y0 + y1) * 0.5);
+  g.box(cx - 1, y0, Math.min(zMul0, zMul1), cx + 1, y1, Math.max(zMul0, zMul1), P.ironDark, 'iron');
+  g.box(cx - hw, yMid - 1, Math.min(zMul0, zMul1), cx + hw, yMid + 1, Math.max(zMul0, zMul1), P.ironDark, 'iron');
+}
+
+function carveMullionedWatchWindowX(g, xOuter, dirIn, y0, y1, cz, P) {
+  const hw = 8;
+  g.box(xOuter - dirIn, y0 - 3, cz - hw - 3, xOuter + dirIn * 2, y0 - 1, cz + hw + 3, P.ashlarKey, 'ashlar');
+  g.box(xOuter - dirIn, y1 + 1, cz - hw - 3, xOuter + dirIn * 2, y1 + 4, cz + hw + 3, P.ashlarKey, 'ashlar');
+  g.box(xOuter, y0, cz - hw - 3, xOuter + dirIn * 2, y1, cz - hw - 1, P.ashlarTrimZY, 'ashlar');
+  g.box(xOuter, y0, cz + hw + 1, xOuter + dirIn * 2, y1, cz + hw + 3, P.ashlarTrimZY, 'ashlar');
+
+  const xA = xOuter - dirIn;
+  const xB = xOuter + dirIn * 10;
+  g.clearBox(Math.min(xA, xB), y0, cz - hw, Math.max(xA, xB), y1, cz + hw);
+
+  const xGlow0 = xOuter + dirIn * 7;
+  const xGlow1 = xOuter + dirIn * 9;
+  g.box(Math.min(xGlow0, xGlow1), y0, cz - hw, Math.max(xGlow0, xGlow1), y1, cz + hw, PAL.windowGlow, 'emissive_rune');
+
+  const xMul0 = xOuter + dirIn * 3;
+  const xMul1 = xOuter + dirIn * 4;
+  const yMid = Math.floor((y0 + y1) * 0.5);
+  g.box(Math.min(xMul0, xMul1), y0, cz - 1, Math.max(xMul0, xMul1), y1, cz + 1, P.ironDark, 'iron');
+  g.box(Math.min(xMul0, xMul1), yMid - 1, cz - hw, Math.max(xMul0, xMul1), yMid + 1, cz + hw, P.ironDark, 'iron');
 }
 
 /**
@@ -447,47 +676,94 @@ function buildWestLowerGate(P, options) {
   });
 
   // 1. Outer flanking tower pier (local x: 0..47 => 3.0m wide, full z: 0..255 at plinth)
-  paintMasonryBlock(g, 0, 0, 0, 47, 16, 255, P.basaltWet, PAL.basaltWet, 'stone', 5);
-  paintMasonryBlock(g, 0, 17, 6, 47, 38, 249, P.basaltWet, PAL.basaltWet, 'stone', 5);
-  paintMasonryBlock(g, 0, 39, 12, 47, 255, 243, P.basaltMain, PAL.basaltMain, 'stone', 6);
+  paintMasonryBlock(g, 0, 0, 0, 47, 16, 255, P.basaltWet, PAL.basaltWet, 'stone', 5, P.basaltWetZY);
+  paintMasonryBlock(g, 0, 17, 6, 47, 38, 249, P.basaltWet, PAL.basaltWet, 'stone', 5, P.basaltWetZY);
+  paintMasonryBlock(g, 0, 39, 12, 47, 255, 243, P.basaltMain, PAL.basaltMain, 'stone', 6, P.basaltMainZY);
+
+  // Sculpted tidal waterline damp/algae/barnacle sockle on outer sea pier (y = 18..38)
+  for (let z = 6; z <= 249; z += 3) {
+    const wave = Math.round(3 * Math.sin(z * 0.09) + 1.5 * Math.cos(z * 0.21));
+    const algaeTop = Math.min(41, 31 + wave);
+    g.box(0, 19, z, 2, algaeTop, Math.min(249, z + 2), P.algaeTideZY, 'stone');
+    g.box(45, 19, z, 47, algaeTop, Math.min(249, z + 2), P.algaeTideZY, 'stone');
+    // Clustered pale barnacle/salt crust along tidal high-water line
+    if (((z * 7) % 19) < 7) {
+      g.box(0, 23, z, 1, 27, Math.min(249, z + 2), P.barnacleCrust, 'ashlar');
+      g.box(46, 23, z, 47, 27, Math.min(249, z + 2), P.barnacleCrust, 'ashlar');
+    }
+  }
+  for (let x = 0; x <= 47; x += 3) {
+    const wave = Math.round(3 * Math.sin(x * 0.17));
+    const algaeTop = Math.min(41, 31 + wave);
+    g.box(x, 19, 6, Math.min(47, x + 2), algaeTop, 8, P.algaeTide, 'stone');
+    g.box(x, 19, 247, Math.min(47, x + 2), algaeTop, 249, P.algaeTide, 'stone');
+    if (((x * 11) % 17) < 6) {
+      g.box(x, 23, 6, Math.min(47, x + 2), 27, 7, P.barnacleCrust, 'ashlar');
+      g.box(x, 23, 248, Math.min(47, x + 2), 27, 249, P.barnacleCrust, 'ashlar');
+    }
+  }
+  // Projecting granite tidal water-table stringcourse separating wet sockle from dry masonry
+  g.box(0, 39, 8, 49, 43, 247, P.ashlarTrim, 'ashlar');
+  g.box(0, 128, 10, 48, 133, 245, P.ashlarTrimZY, 'ashlar');
+
+  // Outer side-wall stepped stone buttress pilasters (breaks up blank SIDE +X/+Z flank)
+  for (const bz of [50, 102, 154, 206]) {
+    g.box(0, 44, bz - 5, 4, 128, bz + 5, P.ashlarTrimZY, 'ashlar');
+    g.box(0, 134, bz - 4, 3, 244, bz + 4, P.ashlarTrimZY, 'ashlar');
+  }
 
   // Hollow interior guard chambers inside outer pier
   g.clearBox(12, 48, 40, 36, 120, 215);
   g.clearBox(12, 134, 40, 36, 220, 215);
   g.box(12, 121, 40, 36, 125, 215, P.oakDark, 'timber');
 
-  // Arrow slits on outer tower face (x = 0..12) and front/rear faces
+  // Recessed framed arrow slits on outer tower face (x = 0..12) and front/rear faces
   for (const cz of [76, 128, 180]) {
-    carveArrowSlitX(g, 0, 12, 68, 102, cz);
-    carveArrowSlitX(g, 0, 12, 156, 194, cz);
+    carveArrowSlitX(g, 0, 12, 66, 106, cz, P);
+    carveArrowSlitX(g, 0, 12, 154, 198, cz, P);
   }
-  carveArrowSlitZ(g, 24, 154, 192, 243, 215);
-  carveArrowSlitZ(g, 24, 154, 192, 12, 40);
+  carveArrowSlitZ(g, 24, 152, 196, 243, 215, P);
+  carveArrowSlitZ(g, 24, 152, 196, 12, 40, P);
 
-  // Ashlar corner quoins on outer tower corners
-  for (let y = 40; y < 248; y += 14) {
-    const longX = (Math.floor(y / 14) % 2 === 0) ? 10 : 6;
-    g.box(0, y, 12, longX, y + 8, 22, P.ashlarTrim, 'ashlar');
-    g.box(0, y, 233, longX, y + 8, 243, P.ashlarTrim, 'ashlar');
+  // Ashlar corner quoins on outer tower corners (alternating long-short dressed granite blocks)
+  for (let y = 44; y < 246; y += 14) {
+    const longX = (Math.floor(y / 14) % 2 === 0) ? 12 : 7;
+    const longZ = (Math.floor(y / 14) % 2 === 0) ? 10 : 14;
+    g.box(0, y, 11, longX, y + 9, 11 + longZ, P.ashlarKey, 'ashlar');
+    g.box(0, y, 244 - longZ, longX, y + 9, 244, P.ashlarKey, 'ashlar');
   }
 
   // 2. Central cutwater pier half (local x: 240..255 => 1.0m half-width; 2.0m combined)
-  paintMasonryBlock(g, 240, 0, 16, 255, 38, 239, P.basaltWet, PAL.basaltWet, 'stone', 4);
-  paintMasonryBlock(g, 240, 39, 18, 255, 255, 237, P.basaltMain, PAL.basaltMain, 'stone', 4);
+  paintMasonryBlock(g, 240, 0, 16, 255, 38, 239, P.basaltWet, PAL.basaltWet, 'stone', 4, P.basaltWetZY);
+  paintMasonryBlock(g, 240, 39, 18, 255, 255, 237, P.basaltMain, PAL.basaltMain, 'stone', 4, P.basaltMainZY);
+  // Tidal algae & barnacle band along central cutwater flanks
+  for (let z = 18; z <= 237; z += 3) {
+    const wave = Math.round(3 * Math.sin(z * 0.11));
+    g.box(240, 19, z, 242, Math.min(41, 31 + wave), Math.min(237, z + 2), P.algaeTideZY, 'stone');
+    if (((z * 5) % 17) < 6) {
+      g.box(240, 23, z, 241, 27, Math.min(237, z + 2), P.barnacleCrust, 'ashlar');
+    }
+  }
+  g.box(238, 39, 15, 255, 43, 240, P.ashlarTrim, 'ashlar');
 
   // Pointed triangular cutwater prows on both south (+Z: 240..255) and north (-Z: 0..15) ends
   for (let step = 0; step < 16; step += 1) {
     const xStart = 240 + step;
     const zSouth = 240 + step;
     const zNorth = 15 - step;
-    const capH = 128 + Math.floor(step * 0.5);
-    g.box(xStart, 0, zSouth, 255, 38, zSouth, P.basaltWet, 'stone');
-    g.box(xStart, 39, zSouth, 255, 124, zSouth, P.basaltMain, 'stone');
-    g.box(xStart, 125, zSouth, 255, capH, zSouth, P.ashlarTrim, 'ashlar');
+    const capH = 128 + Math.floor(step * 0.65);
+    const wave = Math.round(2 * Math.sin(step * 0.45));
+    g.box(xStart, 0, zSouth, 255, 20, zSouth, P.basaltWet, 'stone');
+    g.box(xStart, 21, zSouth, 255, 33 + wave, zSouth, P.algaeTide, 'stone');
+    if (step % 3 === 0) g.box(xStart, 24, zSouth, Math.min(255, xStart + 2), 27, zSouth, P.barnacleCrust, 'ashlar');
+    g.box(xStart, 34 + wave, zSouth, 255, 123, zSouth, P.basaltMain, 'stone');
+    g.box(xStart, 124, zSouth, 255, capH, zSouth, P.ashlarKey, 'ashlar');
 
-    g.box(xStart, 0, zNorth, 255, 38, zNorth, P.basaltWet, 'stone');
-    g.box(xStart, 39, zNorth, 255, 124, zNorth, P.basaltMain, 'stone');
-    g.box(xStart, 125, zNorth, 255, capH, zNorth, P.ashlarTrim, 'ashlar');
+    g.box(xStart, 0, zNorth, 255, 20, zNorth, P.basaltWet, 'stone');
+    g.box(xStart, 21, zNorth, 255, 33 + wave, zNorth, P.algaeTide, 'stone');
+    if (step % 3 === 0) g.box(xStart, 24, zNorth, Math.min(255, xStart + 2), 27, zNorth, P.barnacleCrust, 'ashlar');
+    g.box(xStart, 34 + wave, zNorth, 255, 123, zNorth, P.basaltMain, 'stone');
+    g.box(xStart, 124, zNorth, 255, capH, zNorth, P.ashlarKey, 'ashlar');
   }
 
   // 3. Central bridge spandrel wall above the 12m x 14m semicircular arch (x: 48..239, z: 24..231)
@@ -547,8 +823,8 @@ function buildWestLowerGate(P, options) {
     center: archCx,
     spring: springY,
     radius: archR,
-    thickness: 10,
-    depth: 6,
+    thickness: 12,
+    depth: 7,
     stone: P.ashlarTrim,
     joint: PAL.mortarDark,
     key: P.ashlarKey,
@@ -557,12 +833,60 @@ function buildWestLowerGate(P, options) {
     center: archCx,
     spring: springY,
     radius: archR,
-    thickness: 10,
-    depth: 6,
+    thickness: 12,
+    depth: 7,
     stone: P.ashlarTrim,
     joint: PAL.mortarDark,
     key: P.ashlarKey,
   });
+  // Outer stepped hood-moulding archivolt + prominent triple-stepped keystone with brass boss
+  archRing(stampFront, {
+    center: archCx,
+    spring: springY,
+    radius: archR + 11,
+    thickness: 4,
+    depth: 8,
+    stone: P.ashlarKey,
+    joint: PAL.mortarDark,
+    key: P.ashlarKey,
+  });
+  archRing(stampRear, {
+    center: archCx,
+    spring: springY,
+    radius: archR + 11,
+    thickness: 4,
+    depth: 8,
+    stone: P.ashlarKey,
+    joint: PAL.mortarDark,
+    key: P.ashlarKey,
+  });
+  for (const [zK0, zK1, zBoss] of [[232, 241, 242], [14, 23, 13]]) {
+    g.box(archCx - 7, 222, zK0, archCx + 7, 239, zK1, P.ashlarKey, 'ashlar');
+    g.box(archCx - 9, 234, zK0, archCx + 9, 241, zK1, P.ashlarKey, 'ashlar');
+    g.box(archCx - 3, 227, zBoss, archCx + 3, 233, zBoss, P.brassGold, 'brass');
+  }
+
+  // Carved Maritime Crest Relief on central pier spandrel between twin passages (mirrored at X=255 -> 36-vox wide crest!)
+  for (const [zFace, dirOut] of [[237, 1], [18, -1]]) {
+    const z1 = zFace + dirOut;
+    const z2 = zFace + dirOut * 3;
+    const z3 = zFace + dirOut * 5;
+    const zMin12 = Math.min(z1, z2);
+    const zMax12 = Math.max(z1, z2);
+    const zMin13 = Math.min(z1, z3);
+    const zMax13 = Math.max(z1, z3);
+    // Moulded granite crest frame & pediment cap (x = 236..255, y = 152..226)
+    g.box(236, 152, zMin12, 255, 224, zMax12, P.ashlarTrim, 'ashlar');
+    g.box(234, 222, zMin13, 255, 228, zMax13, P.ashlarKey, 'ashlar');
+    g.box(234, 148, zMin13, 255, 153, zMax13, P.ashlarKey, 'ashlar');
+    // Recessed dark basalt shield niche
+    g.box(241, 158, zMin12, 255, 216, zMax12, P.basaltWet, 'stone');
+    // Sculpted gilded brass maritime trident / harbor crown crest relief (factor-3 proof >= 3 vox bars)
+    g.box(252, 164, zMin13, 255, 212, zMax13, P.brassBright, 'brass');
+    g.box(243, 188, zMin13, 255, 193, zMax13, P.brassGold, 'brass');
+    g.box(243, 193, zMin13, 246, 208, zMax13, P.brassBright, 'brass');
+    g.box(245, 166, zMin13, 255, 171, zMax13, P.brassGold, 'brass');
+  }
 
   steppedPier(stampFront, {
     center: 24,
@@ -581,17 +905,17 @@ function buildWestLowerGate(P, options) {
     trim: P.ashlarTrim,
   });
 
-  // 5. Projecting upper cornice & machicolation corbel brackets (y: 236..255)
-  g.box(0, 248, 228, 255, 255, 241, P.ashlarTrim, 'ashlar');
-  g.box(0, 248, 14, 255, 255, 27, P.ashlarTrim, 'ashlar');
+  // 5. Projecting upper cornice & deep machicolation corbel brackets (y: 232..255)
+  g.box(0, 248, 228, 255, 255, 243, P.ashlarKey, 'ashlar');
+  g.box(0, 248, 12, 255, 255, 27, P.ashlarKey, 'ashlar');
   for (let x = 8; x <= 248; x += 16) {
-    g.box(x - 3, 244, 232, x + 3, 247, 239, P.ashlarTrim, 'ashlar');
-    g.box(x - 3, 240, 232, x + 3, 243, 236, P.basaltMain, 'stone');
-    g.box(x - 3, 236, 232, x + 3, 239, 234, P.basaltMain, 'stone');
+    g.box(x - 3, 243, 232, x + 3, 247, 241, P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 238, 232, x + 3, 242, 238, P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 233, 232, x + 3, 237, 235, P.basaltMain, 'stone');
 
-    g.box(x - 3, 244, 16, x + 3, 247, 23, P.ashlarTrim, 'ashlar');
-    g.box(x - 3, 240, 19, x + 3, 243, 23, P.basaltMain, 'stone');
-    g.box(x - 3, 236, 21, x + 3, 239, 23, P.basaltMain, 'stone');
+    g.box(x - 3, 243, 14, x + 3, 247, 23, P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 238, 17, x + 3, 242, 23, P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 233, 20, x + 3, 237, 23, P.basaltMain, 'stone');
   }
 
   // Iron mooring rings on inner channel piers above tide line
@@ -624,12 +948,12 @@ function buildWestUpperGate(P, options) {
 
   // 1. Flanking Watchtower Upper Shaft (x: 0..95 => 6.0m wide, z: 32..223 => 12.0m deep, y: 0..70)
   const tw = 14;
-  g.box(0, 0, Z(32), tw - 1, 70, Z(223), P.basaltMain, 'stone');
-  g.box(96 - tw, 0, Z(32), 95, 70, Z(223), P.basaltMain, 'stone');
+  g.box(0, 0, Z(32), tw - 1, 70, Z(223), P.basaltMainZY, 'stone');
+  g.box(96 - tw, 0, Z(32), 95, 70, Z(223), P.basaltMainZY, 'stone');
   g.box(tw, 0, Z(32), 95 - tw, 70, Z(32 + tw - 1), P.basaltMain, 'stone');
   g.box(tw, 0, Z(224 - tw), 95 - tw, 70, Z(223), P.basaltMain, 'stone');
-  g.box(tw, 0, Z(32 + tw), 95 - tw, 5, Z(223 - tw), P.ashlarTrim, 'ashlar');
-  g.box(6, 66, Z(36), 89, 73, Z(219), P.ashlarTrim, 'ashlar');
+  g.box(tw, 0, Z(32 + tw), 95 - tw, 5, Z(223 - tw), P.ashlarDeckXZ, 'ashlar');
+  g.box(6, 66, Z(36), 89, 73, Z(219), P.ashlarDeckXZ, 'ashlar');
 
   // Arched portal from parapet walkway into watchtower
   g.clearBox(80, 6, Z(114), 95, 34, Z(141));
@@ -642,71 +966,73 @@ function buildWestUpperGate(P, options) {
   // Ashlar corner quoins on watchtower
   for (let y = 0; y < 64; y += 12) {
     const ext = (Math.floor(y / 12) % 2 === 0) ? 10 : 6;
-    g.box(0, y, Z(32), ext, y + 7, Z(42), P.ashlarTrim, 'ashlar');
-    g.box(0, y, Z(213), ext, y + 7, Z(223), P.ashlarTrim, 'ashlar');
-    g.box(95 - ext, y, Z(32), 95, y + 7, Z(42), P.ashlarTrim, 'ashlar');
-    g.box(95 - ext, y, Z(213), 95, y + 7, Z(223), P.ashlarTrim, 'ashlar');
+    g.box(0, y, Z(32), ext, y + 7, Z(42), P.ashlarKey, 'ashlar');
+    g.box(0, y, Z(213), ext, y + 7, Z(223), P.ashlarKey, 'ashlar');
+    g.box(95 - ext, y, Z(32), 95, y + 7, Z(42), P.ashlarKey, 'ashlar');
+    g.box(95 - ext, y, Z(213), 95, y + 7, Z(223), P.ashlarKey, 'ashlar');
   }
 
-  // Recessed arrow slits on outer, north, and south tower faces
-  for (const cz of [80, 128, 176]) {
-    carveArrowSlitX(g, 0, tw, 18, 52, Z(cz));
+  // Glowing recessed mullioned watchtower windows on Front (+Z), Rear (-Z), and Outer Side (-X)
+  carveMullionedWatchWindowZ(g, 48, 20, 52, Z(223), -1, P);
+  carveMullionedWatchWindowZ(g, 48, 20, 52, Z(32), 1, P);
+  carveMullionedWatchWindowX(g, 0, 1, 20, 52, Z(128), P);
+  for (const cz of [76, 180]) {
+    carveArrowSlitX(g, 0, tw, 18, 54, Z(cz), P);
   }
-  carveArrowSlitZ(g, 48, 18, 52, Z(223), Z(223 - tw));
-  carveArrowSlitZ(g, 48, 18, 52, Z(32), Z(32 + tw));
 
-  // 2. Tower Machicolation Collar & Corbels (y: 62..75)
-  g.box(0, 70, Z(26), 99, 75, Z(229), P.ashlarTrim, 'ashlar');
+  // 2. Tower Machicolation Collar & Corbels (y: 60..75)
+  g.box(0, 70, Z(26), 99, 75, Z(229), P.ashlarKey, 'ashlar');
   g.clearBox(10, 72, Z(36), 89, 75, Z(219));
   for (let z = 34; z <= 222; z += 16) {
-    g.box(0, 62, Z(z - 3), 4, 69, Z(z + 3), P.ashlarTrim, 'ashlar');
-    g.box(96, 66, Z(z - 3), 99, 69, Z(z + 3), P.ashlarTrim, 'ashlar');
+    g.box(0, 60, Z(z - 3), 5, 69, Z(z + 3), P.ashlarTrimZY, 'ashlar');
+    g.box(95, 64, Z(z - 3), 99, 69, Z(z + 3), P.ashlarTrimZY, 'ashlar');
   }
   for (let x = 8; x <= 90; x += 16) {
-    g.box(x - 3, 66, Z(26), x + 3, 69, Z(31), P.ashlarTrim, 'ashlar');
-    g.box(x - 3, 62, Z(28), x + 3, 65, Z(31), P.basaltMain, 'stone');
-    g.box(x - 3, 66, Z(224), x + 3, 69, Z(229), P.ashlarTrim, 'ashlar');
-    g.box(x - 3, 62, Z(224), x + 3, 65, Z(227), P.basaltMain, 'stone');
+    g.box(x - 3, 65, Z(26), x + 3, 69, Z(31), P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 60, Z(28), x + 3, 64, Z(31), P.basaltMain, 'stone');
+    g.box(x - 3, 65, Z(224), x + 3, 69, Z(229), P.ashlarTrim, 'ashlar');
+    g.box(x - 3, 60, Z(224), x + 3, 64, Z(227), P.basaltMain, 'stone');
   }
 
   // 3. Crenellated Tower Battlements (y: 76..93)
-  g.box(0, 76, Z(26), 8, 82, Z(229), P.basaltMain, 'stone');
-  g.box(91, 76, Z(26), 99, 82, Z(229), P.basaltMain, 'stone');
+  g.box(0, 76, Z(26), 8, 82, Z(229), P.basaltMainZY, 'stone');
+  g.box(91, 76, Z(26), 99, 82, Z(229), P.basaltMainZY, 'stone');
   g.box(8, 76, Z(26), 91, 82, Z(34), P.basaltMain, 'stone');
   g.box(8, 76, Z(221), 91, 82, Z(229), P.basaltMain, 'stone');
 
   for (let z = 26; z <= 218; z += 22) {
     const z1 = Math.min(229, z + 12);
-    g.box(0, 83, Z(z), 8, 91, Z(z1), P.basaltMain, 'stone');
-    g.box(0, 92, Z(z), 9, 93, Z(z1), P.ashlarTrim, 'ashlar');
-    g.box(91, 83, Z(z), 99, 91, Z(z1), P.basaltMain, 'stone');
-    g.box(90, 92, Z(z), 99, 93, Z(z1), P.ashlarTrim, 'ashlar');
+    g.box(0, 83, Z(z), 8, 91, Z(z1), P.basaltMainZY, 'stone');
+    g.box(0, 92, Z(z), 9, 93, Z(z1), P.ashlarKey, 'ashlar');
+    g.box(91, 83, Z(z), 99, 91, Z(z1), P.basaltMainZY, 'stone');
+    g.box(90, 92, Z(z), 99, 93, Z(z1), P.ashlarKey, 'ashlar');
   }
   for (let x = 14; x <= 84; x += 22) {
     const x1 = Math.min(91, x + 12);
     g.box(x, 83, Z(26), x1, 91, Z(34), P.basaltMain, 'stone');
-    g.box(x, 92, Z(26), x1, 93, Z(35), P.ashlarTrim, 'ashlar');
+    g.box(x, 92, Z(26), x1, 93, Z(35), P.ashlarKey, 'ashlar');
     g.box(x, 83, Z(221), x1, 91, Z(229), P.basaltMain, 'stone');
-    g.box(x, 92, Z(220), x1, 93, Z(229), P.ashlarTrim, 'ashlar');
+    g.box(x, 92, Z(220), x1, 93, Z(229), P.ashlarKey, 'ashlar');
   }
 
-  // 4. Twin Harbor Beacon Braziers with emissive_rune embers on outer tower corners
+  // 4. Twin Harbor Beacon Braziers with sculpted iron cages & rich multi-tone embers
   for (const bz of [42, 213]) {
     const bx = 14;
-    g.box(bx - 6, 74, Z(bz - 6), bx + 6, 83, Z(bz + 6), P.ashlarTrim, 'ashlar');
+    g.box(bx - 7, 74, Z(bz - 7), bx + 7, 83, Z(bz + 7), P.ashlarKey, 'ashlar');
     g.box(bx - 5, 84, Z(bz - 5), bx - 3, 94, Z(bz - 3), P.ironDark, 'iron');
     g.box(bx + 3, 84, Z(bz - 5), bx + 5, 94, Z(bz - 3), P.ironDark, 'iron');
     g.box(bx - 5, 84, Z(bz + 3), bx - 3, 94, Z(bz + 5), P.ironDark, 'iron');
     g.box(bx + 3, 84, Z(bz + 3), bx + 5, 94, Z(bz + 5), P.ironDark, 'iron');
-    g.box(bx - 7, 94, Z(bz - 7), bx + 7, 97, Z(bz + 7), P.ironDark, 'iron');
-    for (const d of [-6, 0, 6]) {
-      g.box(bx + d, 98, Z(bz - 6), bx + d, 103, Z(bz - 6), P.ironDark, 'iron');
-      g.box(bx + d, 98, Z(bz + 6), bx + d, 103, Z(bz + 6), P.ironDark, 'iron');
-      g.box(bx - 6, 98, Z(bz + d), bx - 6, 103, Z(bz + d), P.ironDark, 'iron');
-      g.box(bx + 6, 98, Z(bz + d), bx + 6, 103, Z(bz + d), P.ironDark, 'iron');
+    g.box(bx - 8, 93, Z(bz - 8), bx + 8, 97, Z(bz + 8), P.ironDark, 'iron');
+    g.box(bx - 9, 95, Z(bz - 9), bx + 9, 96, Z(bz + 9), P.brassGold, 'brass');
+    for (const d of [-7, 0, 7]) {
+      g.box(bx + d - 1, 98, Z(bz - 7), bx + d + 1, 105, Z(bz - 6), P.ironDark, 'iron');
+      g.box(bx + d - 1, 98, Z(bz + 6), bx + d + 1, 105, Z(bz + 7), P.ironDark, 'iron');
+      g.box(bx - 7, 98, Z(bz + d - 1), bx - 6, 105, Z(bz + d + 1), P.ironDark, 'iron');
+      g.box(bx + 6, 98, Z(bz + d - 1), bx + 7, 105, Z(bz + d + 1), P.ironDark, 'iron');
     }
-    g.box(bx - 4, 97, Z(bz - 4), bx + 4, 103, Z(bz + 4), PAL.beaconGlow, 'emissive_rune');
-    g.box(bx - 2, 104, Z(bz - 2), bx + 2, 107, Z(bz + 2), PAL.beaconGlow, 'emissive_rune');
+    g.box(bx - 5, 97, Z(bz - 5), bx + 5, 104, Z(bz + 5), PAL.beaconGlow, 'emissive_rune');
+    g.box(bx - 3, 104, Z(bz - 3), bx + 3, 109, Z(bz + 3), PAL.beaconCore, 'emissive_rune');
   }
 
   // 5. Timber-Roofed Watch Cap (rising to exact y=127 => 24.0m total height)
@@ -744,14 +1070,15 @@ function buildWestUpperGate(P, options) {
     }
   }
   const ridgeX = Math.floor((capX0 + capX1) * 0.5);
-  g.box(ridgeX - 2, 121, Z(capZ0 + 20), ridgeX + 2, 123, Z(capZ1 - 20), P.ridgeTile, 'tile');
-  for (const fz of [capZ0 + 24, capZ1 - 24]) {
-    g.box(ridgeX - 1, 123, Z(fz - 1), ridgeX + 1, 127, Z(fz + 1), P.brassGold, 'brass');
-    g.box(ridgeX - 3, 125, Z(fz), ridgeX + 3, 126, Z(fz), P.brassGold, 'brass');
+  g.box(ridgeX - 3, 120, Z(capZ0 + 21), ridgeX + 3, 123, Z(capZ1 - 21), P.ridgeTile, 'tile');
+  // Crisp anchored ridge finials seated 3 vox into the hipped ridge (factor-3 proof >= 3x3 cores)
+  for (const fz of [capZ0 + 26, capZ1 - 26]) {
+    g.box(ridgeX - 2, 119, Z(fz - 2), ridgeX + 2, 124, Z(fz + 2), P.brassGold, 'brass');
+    g.box(ridgeX - 1, 124, Z(fz - 1), ridgeX + 1, 127, Z(fz + 1), P.brassBright, 'brass');
   }
 
-  // 6. Central Gatehouse Bridge Parapet Walkway (x: 96..255, z: 24..231)
-  g.box(96, 0, Z(24), 255, 3, Z(231), P.ashlarTrim, 'ashlar');
+  // 6. Central Gatehouse Bridge Parapet Walkway (x: 96..255, z: 24..231) — orthogonal XZ paving
+  g.box(96, 0, Z(24), 255, 3, Z(231), P.ashlarDeckXZ, 'ashlar');
   g.clearBox(120, 0, Z(124), 168, 3, Z(131));
 
   g.box(96, 4, Z(224), 255, 16, Z(235), P.basaltMain, 'stone');
@@ -792,17 +1119,19 @@ function buildWestUpperGate(P, options) {
   }
   g.box(108, 53, Z(125), 180, 55, Z(130), P.ridgeTile, 'tile');
 
-  // 8. Central Harbor Heraldic Crest Wall & Signal Lanterns at X=0 seam (x: 240..255)
-  g.box(240, 17, Z(224), 255, 42, Z(236), P.ashlarTrim, 'ashlar');
-  g.box(240, 17, Z(19), 255, 42, Z(31), P.ashlarTrim, 'ashlar');
-  g.box(246, 43, Z(224), 255, 48, Z(236), P.ashlarKey, 'ashlar');
-  g.box(246, 43, Z(19), 255, 48, Z(31), P.ashlarKey, 'ashlar');
-  g.box(246, 24, Z(236), 255, 36, Z(237), P.brassGold, 'brass');
-  g.box(246, 24, Z(18), 255, 36, Z(19), P.brassGold, 'brass');
+  // 8. Central Harbor Heraldic Crest Wall & Signal Lanterns at X=0 seam (x: 238..255)
+  g.box(238, 17, Z(224), 255, 44, Z(236), P.ashlarTrim, 'ashlar');
+  g.box(238, 17, Z(19), 255, 44, Z(31), P.ashlarTrim, 'ashlar');
+  g.box(244, 45, Z(223), 255, 52, Z(237), P.ashlarKey, 'ashlar');
+  g.box(244, 45, Z(18), 255, 52, Z(32), P.ashlarKey, 'ashlar');
+  g.box(250, 53, Z(225), 255, 58, Z(235), P.brassBright, 'brass');
+  g.box(250, 53, Z(20), 255, 58, Z(30), P.brassBright, 'brass');
+  g.box(244, 24, Z(236), 255, 39, Z(238), P.brassGold, 'brass');
+  g.box(244, 24, Z(17), 255, 39, Z(19), P.brassGold, 'brass');
   for (const lz of [234, 21]) {
-    g.box(241, 43, Z(lz - 2), 245, 45, Z(lz + 2), P.ironDark, 'iron');
-    g.box(242, 46, Z(lz - 1), 244, 51, Z(lz + 1), PAL.beaconGlow, 'emissive_rune');
-    g.box(241, 52, Z(lz - 2), 245, 54, Z(lz + 2), P.brassGold, 'brass');
+    g.box(238, 44, Z(lz - 3), 244, 47, Z(lz + 3), P.ironDark, 'iron');
+    g.box(239, 48, Z(lz - 2), 243, 54, Z(lz + 2), PAL.beaconCore, 'emissive_rune');
+    g.box(238, 55, Z(lz - 3), 244, 58, Z(lz + 3), P.brassBright, 'brass');
   }
 
   options.inspectGrid?.(g, 'west_gate_upper');
@@ -971,6 +1300,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       kitId,
       voxelSizeMeters: VS,
       metadata: moduleMeta,
+      frontageSpec,
     },
     dispose() {
       for (const s of specs) s.handle.dispose?.();
@@ -998,6 +1328,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     interactionSockets,
     megacitySpec,
     atomicSpec,
+    frontageSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() {
