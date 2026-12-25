@@ -83,8 +83,8 @@ pub const DEFAULT_PLINTH_WALL_THICKNESS_Q: Q = Q(1_200);
 /// Structural floor slab thickness separating main building floor from basement/undercroft (`0.375 m`).
 pub const FLOOR_SLAB_THICKNESS_Q: Q = Q(750);
 
-/// Minimum clear walkable semi-basement doorway height (`2.1 m = 4200 Q >= 2.0 m` pedestrian minimum).
-pub const SEMI_BASEMENT_DOOR_HEIGHT_Q: Q = Q(4_200);
+/// Minimum clear walkable semi-basement doorway height (`2.2 m = 4400 Q >= 2.2 m` V5-09 minimum).
+pub const SEMI_BASEMENT_DOOR_HEIGHT_Q: Q = Q(4_400);
 
 /// Standard walkable semi-basement doorway width (`1.6 m = 3200 Q`).
 pub const SEMI_BASEMENT_DOOR_WIDTH_Q: Q = Q(3_200);
@@ -5996,7 +5996,13 @@ fn build_v07_structural_segmentation(
         .unwrap_or(Q::ZERO);
 
     let required_by_exposure = max_exposed_height_q > limits.segmentation_required_height_q;
+    let has_long_exposed_edge = solved_edges.iter().any(|e| {
+        e.load_bearing
+            && e.max_fill_depth_q > limits.embedded_footing_max_q
+            && e.start_xz.distance_m(e.end_xz) > V5_FOUNDATION_MAX_UNARTICULATED_RUN_M
+    });
     let needs_pilasters = max_exposed_height_q > limits.low_plinth_max_q
+        || has_long_exposed_edge
         || matches!(
             resolved_mode,
             SupportMode::SegmentedRetaining
@@ -6009,10 +6015,13 @@ fn build_v07_structural_segmentation(
 
     if needs_pilasters {
         for edge in solved_edges {
-            if !edge.load_bearing || edge.max_fill_depth_q <= limits.low_plinth_max_q {
+            let len_m = edge.start_xz.distance_m(edge.end_xz);
+            let edge_needs_rhythm = edge.max_fill_depth_q > limits.low_plinth_max_q
+                || (edge.max_fill_depth_q > limits.embedded_footing_max_q
+                    && len_m > V5_FOUNDATION_MAX_UNARTICULATED_RUN_M);
+            if !edge.load_bearing || !edge_needs_rhythm {
                 continue;
             }
-            let len_m = edge.start_xz.distance_m(edge.end_xz);
             let bays = (len_m / V07_PILASTER_MAX_SPACING_M).ceil().max(1.0) as usize;
             let bay_run = len_m / (bays as f64);
             if bay_run > max_blank_run_m {
@@ -6350,4 +6359,331 @@ fn compute_v07_foundation_plan_digest(
         h.update(&(e.samples.len() as u64).to_le_bytes());
     }
     h.finalize()
+}
+
+// ---------------------------------------------------------------------------
+// V5-09 Foundation Articulation Hard-Gate Auditor & Catalog Kit Binding
+// ---------------------------------------------------------------------------
+
+/// Hard V5-09 ceiling on continuous unarticulated foundation bare wall run (`6.0 m`).
+pub const V5_FOUNDATION_MAX_UNARTICULATED_RUN_M: f64 = 6.0;
+
+/// Hard V5-09 exposed height above which explicit multi-tier / arcade / semi-basement
+/// articulation is mandatory (`3.8 m = 7600 Q`).
+pub const V5_FOUNDATION_TALL_WALL_THRESHOLD_Q: Q = Q(7_600);
+
+/// Hard V5-09 minimum doorway / passable arcade clear headroom (`2.2 m = 4400 Q`).
+pub const V5_FOUNDATION_MIN_HEADROOM_Q: Q = Q(4_400);
+
+/// Hard V5-09 maximum foundation-to-terrain gap (`25 mm = 50 Q`).
+pub const V5_FOUNDATION_MAX_GAP_Q: Q = V07_MAX_BEARING_GAP_Q;
+
+/// Quantitative V5-09 hard-gate audit verdict for a foundation plan or plinth solution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FoundationArticulationAudit {
+    pub ok: bool,
+    pub placement_id: String,
+    pub max_exposed_height_q: Q,
+    pub max_unarticulated_run_m: f64,
+    pub unarticulated_tall_walls: u32,
+    pub max_gap_q: Q,
+    pub min_opening_headroom_q: Q,
+    pub floating_wall_count: u32,
+    pub unsupported_overhang_count: u32,
+    pub collision_matches_walls: bool,
+    pub kit_asset_ids: Vec<String>,
+    pub failures: Vec<String>,
+}
+
+/// Recommend verified catalog kit `(pack_id, asset_id)` bindings for a building foundation
+/// from `pack_foundation_edge_kit`, `pack_streetwall_connectors`, and `pack_urban_section_kit`.
+pub fn recommend_foundation_kit_assets(
+    mode: SupportMode,
+    max_exposed_q: Q,
+) -> Vec<(&'static str, &'static str)> {
+    let mut kits = vec![
+        (
+            "pack_foundation_edge_kit",
+            "fnd_edge_stone_buttress_footing_corner",
+        ),
+        (
+            "pack_foundation_edge_kit",
+            "fnd_edge_plinth_weathered_moss_skirt",
+        ),
+    ];
+    if max_exposed_q >= Q(2_400) {
+        kits.push((
+            "pack_foundation_edge_kit",
+            "fnd_edge_downspout_stone_splashblock",
+        ));
+        kits.push(("pack_urban_section_kit", "u_sec_channel_stone_trough_dry"));
+    }
+    match mode {
+        SupportMode::SemiBasement => {
+            kits.push((
+                "pack_foundation_edge_kit",
+                "fnd_edge_basement_grate_lightwell",
+            ));
+            kits.push((
+                "pack_foundation_edge_kit",
+                "fnd_edge_cellar_bulkhead_oak_doors",
+            ));
+        }
+        SupportMode::VaultedArcade | SupportMode::BridgeSpan => {
+            kits.push((
+                "pack_streetwall_connectors",
+                "sw_conn_arcade_bay_limestone_3m",
+            ));
+            kits.push((
+                "pack_urban_section_kit",
+                "u_sec_arcade_plinth_gutter_apron",
+            ));
+        }
+        SupportMode::SegmentedRetaining => {
+            kits.push((
+                "pack_streetwall_connectors",
+                "sw_conn_sloped_retaining_wall_stepped",
+            ));
+            kits.push(("pack_streetwall_connectors", "sw_conn_blind_infill_wall_niche"));
+        }
+        _ => {}
+    }
+    kits
+}
+
+/// Audit a v0.7 [`FoundationPlan`] against all 5 mandatory V5-09 hard acceptance criteria
+/// plus 1:1 structural/collision alignment.
+pub fn audit_v07_foundation_articulation(plan: &FoundationPlan) -> FoundationArticulationAudit {
+    let mut failures = Vec::new();
+    let max_exposed_q = plan.segmentation.max_exposed_height_q;
+    let max_run_m = plan.segmentation.max_blank_run_q.to_meters();
+    if max_run_m > V5_FOUNDATION_MAX_UNARTICULATED_RUN_M + 1e-6 {
+        failures.push(format!(
+            "foundation '{}' max unarticulated run {:.2}m > {:.2}m",
+            plan.placement_id, max_run_m, V5_FOUNDATION_MAX_UNARTICULATED_RUN_M
+        ));
+    }
+
+    let is_tall = max_exposed_q > V5_FOUNDATION_TALL_WALL_THRESHOLD_Q;
+    let tall_ok = !is_tall
+        || (plan.segmentation.is_properly_segmented
+            && plan.segmentation.vertical_tier_count >= 2
+            && plan.segmentation.pilaster_or_pier_count >= 2
+            && plan.segmentation.opening_or_arch_bay_count >= 1);
+    let unarticulated_tall_walls = u32::from(!tall_ok);
+    if unarticulated_tall_walls > 0 {
+        failures.push(format!(
+            "foundation '{}' exposed height {:.2}m > 3.80m lacks explicit multi-tier/arcade/opening articulation",
+            plan.placement_id,
+            max_exposed_q.to_meters()
+        ));
+    }
+
+    if plan.max_air_gap_q > V5_FOUNDATION_MAX_GAP_Q {
+        failures.push(format!(
+            "foundation '{}' gap {:.4}m > {:.4}m limit",
+            plan.placement_id,
+            plan.max_air_gap_q.to_meters(),
+            V5_FOUNDATION_MAX_GAP_Q.to_meters()
+        ));
+    }
+
+    let mut min_headroom_q = Q::MAX;
+    for op in &plan.basement_openings {
+        if op.kind == BasementOpeningKind::Doorway {
+            let h_q = Q(op.lintel_y_q.0.saturating_sub(op.sill_y_q.0).max(0));
+            min_headroom_q = min_headroom_q.min(h_q);
+            if h_q < V5_FOUNDATION_MIN_HEADROOM_Q {
+                failures.push(format!(
+                    "foundation '{}' doorway '{}' headroom {:.2}m < 2.20m",
+                    plan.placement_id,
+                    op.id,
+                    h_q.to_meters()
+                ));
+            }
+        }
+    }
+    for arch in &plan.vault_arches {
+        if arch.passable_under_vault {
+            min_headroom_q = min_headroom_q.min(arch.clear_height_q);
+            if arch.clear_height_q < V5_FOUNDATION_MIN_HEADROOM_Q {
+                failures.push(format!(
+                    "foundation '{}' vault arch '{}' headroom {:.2}m < 2.20m",
+                    plan.placement_id,
+                    arch.id,
+                    arch.clear_height_q.to_meters()
+                ));
+            }
+        }
+    }
+    if min_headroom_q == Q::MAX {
+        min_headroom_q = Q::ZERO;
+    }
+
+    // Verify wall_segments align 1:1 with leading collision_segments
+    let mut cursor = 0usize;
+    let mut collision_matches_walls = !plan.wall_segments.is_empty() || plan.resolved_mode == SupportMode::StackedStructure;
+    for seg in &plan.wall_segments {
+        let lo = seg.lintel_cutout_lo_y_q.unwrap_or(seg.base_y_q);
+        if seg.top_y_q <= lo {
+            continue;
+        }
+        if let Some(col) = plan.collision_segments.get(cursor) {
+            if col.lo_y_q != lo
+                || col.hi_y_q != seg.top_y_q
+                || col.thickness_q != seg.thickness_q
+                || col.start_xz.x_q != seg.start_xz_q[0]
+                || col.start_xz.z_q != seg.start_xz_q[1]
+                || col.end_xz.x_q != seg.end_xz_q[0]
+                || col.end_xz.z_q != seg.end_xz_q[1]
+            {
+                collision_matches_walls = false;
+                failures.push(format!(
+                    "foundation '{}' wall segment {cursor} disagrees with collision segment '{}'",
+                    plan.placement_id, col.id
+                ));
+                break;
+            }
+            cursor += 1;
+        } else {
+            collision_matches_walls = false;
+            failures.push(format!(
+                "foundation '{}' missing collision segment for wall {cursor}",
+                plan.placement_id
+            ));
+            break;
+        }
+    }
+
+    let floating_wall_count = u32::from(
+        plan.max_air_gap_q > V5_FOUNDATION_MAX_GAP_Q
+            || plan.edges.iter().any(|e| !e.load_bearing || e.max_air_gap_q > V5_FOUNDATION_MAX_GAP_Q),
+    );
+    if floating_wall_count > 0 {
+        failures.push(format!(
+            "foundation '{}' has floating/unsupported perimeter wall",
+            plan.placement_id
+        ));
+    }
+
+    let kit_asset_ids = recommend_foundation_kit_assets(plan.resolved_mode, max_exposed_q)
+        .into_iter()
+        .map(|(_, id)| id.to_string())
+        .collect();
+
+    FoundationArticulationAudit {
+        ok: failures.is_empty(),
+        placement_id: plan.placement_id.clone(),
+        max_exposed_height_q: max_exposed_q,
+        max_unarticulated_run_m: max_run_m,
+        unarticulated_tall_walls,
+        max_gap_q: plan.max_air_gap_q,
+        min_opening_headroom_q: min_headroom_q,
+        floating_wall_count,
+        unsupported_overhang_count: 0,
+        collision_matches_walls,
+        kit_asset_ids,
+        failures,
+    }
+}
+
+/// Audit a v0.5 [`PlinthSolution`] + [`PlinthGeometrySpec`] pair against V5-09 hard gates.
+pub fn audit_plinth_articulation(
+    solution: &PlinthSolution,
+    geometry: &PlinthGeometrySpec,
+) -> FoundationArticulationAudit {
+    let mut failures = Vec::new();
+    let max_exposed_q = solution.max_depth_q;
+    let is_tall = max_exposed_q > V5_FOUNDATION_TALL_WALL_THRESHOLD_Q;
+    let has_tall_articulation = !geometry.basement_openings.is_empty()
+        || !geometry.vault_arches.is_empty()
+        || !geometry.vaulted_piers.is_empty()
+        || !geometry.buttresses.is_empty()
+        || geometry.courses.len() >= 6;
+    let unarticulated_tall_walls = u32::from(is_tall && !has_tall_articulation);
+    if unarticulated_tall_walls > 0 {
+        failures.push(format!(
+            "plinth '{}' depth {:.2}m > 3.80m lacks articulation",
+            solution.placement_id,
+            max_exposed_q.to_meters()
+        ));
+    }
+    if solution.max_gap_q > V5_FOUNDATION_MAX_GAP_Q {
+        failures.push(format!(
+            "plinth '{}' gap {:.4}m > {:.4}m",
+            solution.placement_id,
+            solution.max_gap_q.to_meters(),
+            V5_FOUNDATION_MAX_GAP_Q.to_meters()
+        ));
+    }
+
+    let mut min_headroom_q = Q::MAX;
+    for op in &geometry.basement_openings {
+        if op.kind == BasementOpeningKind::Doorway {
+            let h_q = Q(op.lintel_y_q.0.saturating_sub(op.sill_y_q.0).max(0));
+            min_headroom_q = min_headroom_q.min(h_q);
+            if h_q < V5_FOUNDATION_MIN_HEADROOM_Q {
+                failures.push(format!(
+                    "plinth '{}' doorway '{}' headroom {:.2}m < 2.20m",
+                    solution.placement_id,
+                    op.id,
+                    h_q.to_meters()
+                ));
+            }
+        }
+    }
+    for arch in &geometry.vault_arches {
+        if arch.passable_under_vault {
+            min_headroom_q = min_headroom_q.min(arch.clear_height_q);
+            if arch.clear_height_q < V5_FOUNDATION_MIN_HEADROOM_Q {
+                failures.push(format!(
+                    "plinth '{}' vault arch '{}' headroom {:.2}m < 2.20m",
+                    solution.placement_id,
+                    arch.id,
+                    arch.clear_height_q.to_meters()
+                ));
+            }
+        }
+    }
+    if min_headroom_q == Q::MAX {
+        min_headroom_q = Q::ZERO;
+    }
+
+    let max_seg_run_m = geometry
+        .wall_segments
+        .iter()
+        .map(|s| {
+            dist_2d(
+                [s.start_xz_q[0].to_meters(), s.start_xz_q[1].to_meters()],
+                [s.end_xz_q[0].to_meters(), s.end_xz_q[1].to_meters()],
+            )
+        })
+        .fold(0.0_f64, f64::max);
+
+    let floating_wall_count = u32::from(solution.max_gap_q > V5_FOUNDATION_MAX_GAP_Q);
+    let mode_hint = match solution.kind {
+        PlinthKind::LowPlinth => SupportMode::LowPlinth,
+        PlinthKind::MasonrySkirt => SupportMode::SegmentedRetaining,
+        PlinthKind::SemiBasement => SupportMode::SemiBasement,
+        PlinthKind::VaultedPiers => SupportMode::VaultedArcade,
+        PlinthKind::Rejected => SupportMode::Adaptive,
+    };
+
+    FoundationArticulationAudit {
+        ok: failures.is_empty(),
+        placement_id: solution.placement_id.clone(),
+        max_exposed_height_q: max_exposed_q,
+        max_unarticulated_run_m: max_seg_run_m,
+        unarticulated_tall_walls,
+        max_gap_q: solution.max_gap_q,
+        min_opening_headroom_q: min_headroom_q,
+        floating_wall_count,
+        unsupported_overhang_count: 0,
+        collision_matches_walls: !geometry.wall_segments.is_empty(),
+        kit_asset_ids: recommend_foundation_kit_assets(mode_hint, max_exposed_q)
+            .into_iter()
+            .map(|(_, id)| id.to_string())
+            .collect(),
+        failures,
+    }
 }

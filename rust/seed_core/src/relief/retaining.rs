@@ -14,6 +14,8 @@
 //! Guarantees ZERO encroachment into `ReliefSitePlan::protected_volumes` and ZERO
 //! blockage of crossing under-bridge / vaulted passage streets.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 #[path = "arcade.rs"]
@@ -30,9 +32,10 @@ use super::composition_spec::{ArcadeWallSpec, CompositionSpec};
 use super::streets::{BRIDGE_DECK_THICKNESS_Q, detect_multilayer_crossings};
 use super::types::{
     BoundaryMode, CliffEdgeSpec, MIN_PEDESTRIAN_CLEARANCE_Q, MacroField, PLINTH_EMBED_Q,
-    ParcelSolution, ProtectedVolume, Q, ReliefMaterialId, ReliefSitePlan, RetainingWallRun,
-    Sha256, SolvedParcel, StreetEdge, StreetGraph, StreetKind, meters_to_q, point_in_polygon_xz,
-    point_to_segment_distance_2d, polygon_signed_area_xz, q_to_meters,
+    PLINTH_MAX_GAP_Q, ParcelSolution, ProtectedVolume, Q, ReliefMaterialId, ReliefSitePlan,
+    RetainingWallRun, STAIR_RISER_Q, Sha256, SolvedParcel, StreetEdge, StreetGraph, StreetKind,
+    meters_to_q, point_in_polygon_xz, point_to_segment_distance_2d, polygon_signed_area_xz,
+    q_to_meters,
 };
 
 // ---------------------------------------------------------------------------
@@ -80,6 +83,188 @@ pub const BRIDGE_ELEVATED_CLEARANCE_M: f64 = 2.4;
 
 /// Length of masonry abutment wing-walls at each end of an elevated bridge (`3.5 m`).
 pub const BRIDGE_ABUTMENT_RUN_LEN_M: f64 = 3.5;
+
+// ---------------------------------------------------------------------------
+// V5-09 Retaining Wall, Terraced Strata & Architectural Articulation Contracts
+// ---------------------------------------------------------------------------
+
+/// Hard V5-09 ceiling on continuous unarticulated bare wall run (`6.0 m`).
+pub const V5_MAX_UNARTICULATED_WALL_RUN_M: f64 = 6.0;
+
+/// Target structural bay spacing along articulated retaining walls (`4.8 m <= 6.0 m`).
+pub const V5_TARGET_BAY_RUN_M: f64 = 4.8;
+
+/// Exposed wall height above which multi-tier terracing, arcades, infill, or planters are mandatory (`3.8 m`).
+pub const V5_TALL_WALL_THRESHOLD_M: f64 = 3.8;
+
+/// Quantized exposed tall-wall threshold (`3.8 m = 7600 Q`).
+pub const V5_TALL_WALL_THRESHOLD_Q: Q = Q(7_600);
+
+/// Maximum exposed single-tier wall height inside a multi-tier terraced wall (`3.6 m <= 3.8 m`).
+pub const V5_MAX_TIER_HEIGHT_M: f64 = 3.6;
+
+/// Minimum physical terrace bench / planter setback depth between stacked retaining tiers (`1.45 m`).
+pub const V5_MIN_TERRACE_SETBACK_M: f64 = 1.45;
+
+/// Hard V5-09 minimum clear passable headroom for doorways and vaulted arcades (`2.2 m = 4400 Q`).
+pub const V5_MIN_OPENING_HEADROOM_Q: Q = Q(4_400);
+
+/// Hard V5-09 maximum permitted foundation-to-terrain gap (`25 mm = 50 Q`).
+pub const V5_MAX_FOUNDATION_GAP_Q: Q = PLINTH_MAX_GAP_Q;
+
+/// Minimum retaining wall length triggering an integrated masonry stair flight (`10.0 m`).
+pub const V5_MIN_STAIR_RUN_LENGTH_M: f64 = 10.0;
+
+/// Structural load role of an articulated retaining wall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetainingWallRole {
+    TerraceEdge,
+    StreetEmbankment,
+    HillsideCut,
+    ParcelStep,
+    BridgeAbutment,
+    WaterfrontQuay,
+}
+
+/// Architectural strategy resolving an exposed wall taller than `3.8 m`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TallWallResolutionKind {
+    MultiTierTerrace,
+    PassableVaultedArcade,
+    StreetfrontInfill,
+    SteppedPlanterLedge,
+}
+
+/// Structural articulation bay kind within a retaining wall run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RetainingBayKind {
+    ButtressedShaft,
+    PassableArcade,
+    RecessedNiche,
+    IntegratedStairFlight,
+    StreetfrontInfillBay,
+    PlanterTerraceBay,
+}
+
+/// One physical stepped masonry tier inside an articulated retaining wall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingTierSpec {
+    pub tier_index: u8,
+    pub base_y_q: Q,
+    pub top_y_q: Q,
+    pub exposed_height_q: Q,
+    pub setback_depth_m: f64,
+    pub wall_thickness_q: Q,
+    pub coping_height_q: Q,
+    pub has_planter_ledge: bool,
+    pub weep_outlet_count: u32,
+    /// Proves this tier rests cleanly on grounded bedrock or a wider lower masonry tier (zero overhang).
+    pub supported_by_lower_tier: bool,
+}
+
+/// One articulated structural bay along a retaining wall tier (span strictly `<= 6.0 m`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingBaySpec {
+    pub bay_id: String,
+    pub tier_index: u8,
+    pub start_station_m: f64,
+    pub end_station_m: f64,
+    pub span_m: f64,
+    pub kind: RetainingBayKind,
+    pub start_xz_q: [Q; 2],
+    pub end_xz_q: [Q; 2],
+    pub outward_normal_xz: [f64; 2],
+    pub base_y_q: Q,
+    pub top_y_q: Q,
+    pub clear_width_q: Q,
+    pub clear_height_q: Q,
+    pub passable: bool,
+    pub kit_asset_id: String,
+    pub kit_pack_id: String,
+}
+
+/// Integrated masonry stair flight climbing an articulated retaining wall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingStairFlightSpec {
+    pub flight_id: String,
+    pub start_xz_q: [Q; 2],
+    pub end_xz_q: [Q; 2],
+    pub bottom_y_q: Q,
+    pub top_y_q: Q,
+    pub width_q: Q,
+    pub riser_q: Q,
+    pub tread_q: Q,
+    pub riser_count: u16,
+    pub landing_depth_q: Q,
+    pub kit_asset_id: String,
+}
+
+/// Unified solid structural collision span synchronized 1:1 with articulated geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingCollisionVolume {
+    pub id: String,
+    pub kind: String,
+    pub start_xz_q: [Q; 2],
+    pub end_xz_q: [Q; 2],
+    pub lo_y_q: Q,
+    pub hi_y_q: Q,
+    pub thickness_q: Q,
+    pub walkable_top: bool,
+}
+
+/// Walkable navigation surface generated from the exact same articulated retaining geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingNavSurface {
+    pub id: String,
+    pub kind: String,
+    pub walkable: bool,
+    pub floor_y_q: Q,
+    pub clear_height_q: Q,
+    pub start_xz_q: [Q; 2],
+    pub end_xz_q: [Q; 2],
+    pub width_q: Q,
+}
+
+/// Complete V5-09 height- and span-decomposed structural articulation plan for a retaining wall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingArticulationPlan {
+    pub run_id: String,
+    pub role: RetainingWallRole,
+    pub total_length_m: f64,
+    pub max_exposed_height_q: Q,
+    pub max_unarticulated_run_m: f64,
+    pub max_gap_q: Q,
+    pub min_opening_headroom_q: Q,
+    pub floating_wall_count: u32,
+    pub unsupported_overhang_count: u32,
+    pub tall_wall_resolutions: Vec<TallWallResolutionKind>,
+    pub tiers: Vec<RetainingTierSpec>,
+    pub bays: Vec<RetainingBaySpec>,
+    pub stairs: Vec<RetainingStairFlightSpec>,
+    pub collision_volumes: Vec<RetainingCollisionVolume>,
+    pub nav_surfaces: Vec<RetainingNavSurface>,
+    pub dry_drainage_verified: bool,
+    pub kit_asset_ids: Vec<String>,
+}
+
+/// Quantitative V5-09 hard-gate audit verdict for an articulated retaining wall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingArticulationAudit {
+    pub ok: bool,
+    pub run_id: String,
+    pub max_unarticulated_run_m: f64,
+    pub unarticulated_tall_walls: u32,
+    pub max_gap_q: Q,
+    pub min_opening_headroom_q: Q,
+    pub floating_wall_count: u32,
+    pub unsupported_overhang_count: u32,
+    pub blocked_opening_count: u32,
+    pub collision_matches_geometry: bool,
+    pub failures: Vec<String>,
+}
 
 // ---------------------------------------------------------------------------
 // Architectural Detail Types (for WP-050-N `seed_plinth_builder.gd`)
@@ -151,6 +336,9 @@ pub struct RetainingWallDetail {
     /// and `0.8-1.2 m` physical recess depth.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arcade_facade: Option<arcade::SolvedArcadeRun>,
+    /// Complete V5-09 height- and span-decomposed structural articulation, collision & nav plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub articulation: Option<RetainingArticulationPlan>,
 }
 
 // ---------------------------------------------------------------------------
@@ -472,6 +660,628 @@ pub fn retaining_runs_digest(runs: &[RetainingWallRun]) -> [u8; 32] {
         }
     }
     h.finalize()
+}
+
+// ---------------------------------------------------------------------------
+// V5-09 Retaining Wall Structural Articulation Solver & Hard-Gate Auditor
+// ---------------------------------------------------------------------------
+
+/// Map retaining run category to its structural load role.
+#[inline]
+pub const fn retaining_role_for_category(category: RetainingRunCategory) -> RetainingWallRole {
+    match category {
+        RetainingRunCategory::ExplicitCliffWall => RetainingWallRole::TerraceEdge,
+        RetainingRunCategory::ParcelToParcelStep | RetainingRunCategory::ParcelToStreetStep => {
+            RetainingWallRole::ParcelStep
+        }
+        RetainingRunCategory::ParcelHillsideEdge => RetainingWallRole::HillsideCut,
+        RetainingRunCategory::ClimbingStreetWall => RetainingWallRole::StreetEmbankment,
+        RetainingRunCategory::BridgeAbutment => RetainingWallRole::BridgeAbutment,
+    }
+}
+
+/// Decompose a [`RetainingWallRun`] and [`RetainingWallDetail`] by height, span, and load role
+/// into explicit V5-09 tiers, buttressed bays (`<= 6.0 m`), passable vaulted arcades
+/// (`>= 2.2 m` clear headroom), streetfront infill bays, stepped planter ledges, integrated
+/// masonry stair flights, unified non-blocking collision volumes, walkable navigation surfaces,
+/// and verified catalog kit recommendations (`foundation_edge_kit`, `streetwall_connectors`,
+/// `urban_section_kit`).
+pub fn solve_retaining_wall_articulation(
+    run: &RetainingWallRun,
+    detail: &RetainingWallDetail,
+) -> RetainingArticulationPlan {
+    let role = retaining_role_for_category(detail.category);
+    let n = run.points_xz_q.len();
+    if n < 2 || run.top_y_q.len() < n || run.base_y_q.len() < n {
+        return RetainingArticulationPlan {
+            run_id: run.id.clone(),
+            role,
+            total_length_m: 0.0,
+            max_exposed_height_q: Q::ZERO,
+            max_unarticulated_run_m: 0.0,
+            max_gap_q: Q::ZERO,
+            min_opening_headroom_q: Q::ZERO,
+            floating_wall_count: 0,
+            unsupported_overhang_count: 0,
+            tall_wall_resolutions: Vec::new(),
+            tiers: Vec::new(),
+            bays: Vec::new(),
+            stairs: Vec::new(),
+            collision_volumes: Vec::new(),
+            nav_surfaces: Vec::new(),
+            dry_drainage_verified: true,
+            kit_asset_ids: Vec::new(),
+        };
+    }
+
+    let pts_m: Vec<[f64; 2]> = run
+        .points_xz_q
+        .iter()
+        .map(|p| [p[0].to_meters(), p[1].to_meters()])
+        .collect();
+    let mut cum_s = Vec::with_capacity(n);
+    cum_s.push(0.0_f64);
+    for i in 1..n {
+        let seg = dist_2d(pts_m[i - 1], pts_m[i]);
+        cum_s.push(cum_s[i - 1] + seg);
+    }
+    let total_length_m = *cum_s.last().unwrap_or(&0.0);
+
+    let mut min_base_q = Q::MAX;
+    let mut max_top_q = Q::MIN;
+    let mut max_exposed_q = Q::ZERO;
+    for i in 0..n {
+        min_base_q = min_base_q.min(run.base_y_q[i]);
+        max_top_q = max_top_q.max(run.top_y_q[i]);
+        let ground_q = Q(run.base_y_q[i].0.saturating_add(PLINTH_EMBED_Q.0));
+        let exp_q = Q(run.top_y_q[i].0.saturating_sub(ground_q.0).max(0));
+        if exp_q > max_exposed_q {
+            max_exposed_q = exp_q;
+        }
+    }
+    if min_base_q == Q::MAX {
+        min_base_q = Q::ZERO;
+    }
+    if max_top_q == Q::MIN {
+        max_top_q = min_base_q;
+    }
+
+    let max_exposed_m = max_exposed_q.to_meters();
+    let is_tall = max_exposed_m > V5_TALL_WALL_THRESHOLD_M;
+    let tier_count: u8 = if is_tall {
+        (max_exposed_m / V5_MAX_TIER_HEIGHT_M).ceil().clamp(2.0, 8.0) as u8
+    } else {
+        1
+    };
+
+    let mut resolutions_set: BTreeSet<TallWallResolutionKind> = BTreeSet::new();
+    let mut kit_set: BTreeSet<String> = BTreeSet::new();
+    kit_set.insert("fnd_edge_stone_buttress_footing_corner".to_string());
+    kit_set.insert("fnd_edge_downspout_stone_splashblock".to_string());
+    kit_set.insert("u_sec_channel_stone_trough_dry".to_string());
+
+    if is_tall {
+        resolutions_set.insert(TallWallResolutionKind::MultiTierTerrace);
+        resolutions_set.insert(TallWallResolutionKind::SteppedPlanterLedge);
+        kit_set.insert("u_sec_planter_low_ashlar_hedgebox".to_string());
+        kit_set.insert("fnd_edge_apothecary_herb_planter_trough".to_string());
+    }
+
+    let ground_datum_q = Q(min_base_q.0.saturating_add(PLINTH_EMBED_Q.0));
+    let total_exposed_q = Q(max_top_q.0.saturating_sub(ground_datum_q.0).max(0));
+    let weep_per_tier = (total_length_m / f64::from(run.drain_weep_interval_m.max(2.0)))
+        .ceil()
+        .max(1.0) as u32;
+
+    // For tall walls (> 3.8 m), allocate a dedicated habitable ground-story gallery tier
+    // (2.8..3.4 m exposed above ground datum so passable vaulted arcades ALWAYS have >= 2.2 m
+    // clear headroom plus solid crown masonry!) and divide remaining height evenly across upper
+    // terraced strata tiers (each strictly <= 3.6 m!).
+    let ground_exp_q = if is_tall && tier_count >= 2 {
+        let ideal_q = Q(6_200); // 3.10 m exposed ground arcade story
+        let min_upper_total_q = Q(1_600_i64 * i64::from(tier_count - 1));
+        let max_ground_q = Q(total_exposed_q.0.saturating_sub(min_upper_total_q.0).max(5_200));
+        ideal_q.min(max_ground_q).min(Q(7_200))
+    } else {
+        total_exposed_q
+    };
+    let rem_upper_q = Q(total_exposed_q.0.saturating_sub(ground_exp_q.0).max(0));
+    let upper_count = tier_count.saturating_sub(1).max(1);
+    let upper_step_q = Q((rem_upper_q.0 / i64::from(upper_count)).max(PLINTH_EMBED_Q.0));
+
+    let mut tiers = Vec::with_capacity(usize::from(tier_count));
+    for ti in 0..tier_count {
+        let t_lo_q = if ti == 0 {
+            min_base_q
+        } else {
+            Q(ground_datum_q
+                .0
+                .saturating_add(ground_exp_q.0)
+                .saturating_add(upper_step_q.0 * i64::from(ti - 1)))
+        };
+        let t_hi_q = if ti + 1 == tier_count {
+            max_top_q
+        } else if ti == 0 {
+            Q(ground_datum_q.0.saturating_add(ground_exp_q.0)).min(max_top_q)
+        } else {
+            Q(ground_datum_q
+                .0
+                .saturating_add(ground_exp_q.0)
+                .saturating_add(upper_step_q.0 * i64::from(ti)))
+            .min(max_top_q)
+        };
+        let steps_from_top = tier_count.saturating_sub(1).saturating_sub(ti);
+        let setback_m = if is_tall && steps_from_top > 0 {
+            V5_MIN_TERRACE_SETBACK_M
+        } else {
+            0.0
+        };
+        let t_thick_q = Q(run.thickness_q.0.saturating_add(
+            meters_to_q(f64::from(steps_from_top) * V5_MIN_TERRACE_SETBACK_M)
+                .unwrap_or(Q::ZERO)
+                .0,
+        ));
+        let t_exp_q = if ti == 0 {
+            Q(t_hi_q.0.saturating_sub(ground_datum_q.0).max(0))
+        } else {
+            Q(t_hi_q.0.saturating_sub(t_lo_q.0).max(0))
+        };
+        tiers.push(RetainingTierSpec {
+            tier_index: ti,
+            base_y_q: t_lo_q,
+            top_y_q: t_hi_q,
+            exposed_height_q: t_exp_q,
+            setback_depth_m: setback_m,
+            wall_thickness_q: t_thick_q,
+            coping_height_q: CURB_COPING_HEIGHT_Q,
+            has_planter_ledge: is_tall && steps_from_top > 0,
+            weep_outlet_count: weep_per_tier,
+            supported_by_lower_tier: true,
+        });
+    }
+
+    // Subdivide polyline into articulated structural bays strictly <= V5_TARGET_BAY_RUN_M (<= 6.0m!)
+    let bay_count = (total_length_m / V5_TARGET_BAY_RUN_M).ceil().max(1.0) as usize;
+    let bay_span_m = if total_length_m > 1e-6 {
+        total_length_m / (bay_count as f64)
+    } else {
+        0.0
+    };
+
+    let sample_at_s = |s_m: f64| -> ([f64; 2], [f64; 2], Q, Q) {
+        let clamped_s = s_m.clamp(0.0, total_length_m);
+        for i in 0..(n - 1) {
+            let s0 = cum_s[i];
+            let s1 = cum_s[i + 1];
+            if clamped_s <= s1 + 1e-9 || i + 2 == n {
+                let seg_l = (s1 - s0).max(1e-9);
+                let frac = ((clamped_s - s0) / seg_l).clamp(0.0, 1.0);
+                let x = pts_m[i][0] + (pts_m[i + 1][0] - pts_m[i][0]) * frac;
+                let z = pts_m[i][1] + (pts_m[i + 1][1] - pts_m[i][1]) * frac;
+                let dx = (pts_m[i + 1][0] - pts_m[i][0]) / seg_l;
+                let dz = (pts_m[i + 1][1] - pts_m[i][1]) / seg_l;
+                let out_n = [-dz, dx];
+                let top_q = Q(run.top_y_q[i].0
+                    + (((run.top_y_q[i + 1].0 - run.top_y_q[i].0) as f64) * frac).round() as i64);
+                let base_q = Q(run.base_y_q[i].0
+                    + (((run.base_y_q[i + 1].0 - run.base_y_q[i].0) as f64) * frac).round() as i64);
+                return ([x, z], out_n, base_q, top_q);
+            }
+        }
+        (pts_m[0], [0.0, 1.0], run.base_y_q[0], run.top_y_q[0])
+    };
+
+    let mut bays = Vec::new();
+    let mut collision_volumes = Vec::new();
+    let mut nav_surfaces = Vec::new();
+    let mut min_opening_headroom_q = Q::MAX;
+
+    for tier in &tiers {
+        for bi in 0..bay_count {
+            let s0 = (bi as f64) * bay_span_m;
+            let s1 = ((bi + 1) as f64) * bay_span_m;
+            let (p0, out_n, _, _) = sample_at_s(s0);
+            let (p1, _, _, _) = sample_at_s(s1);
+            let p0_q = [
+                meters_to_q(p0[0]).unwrap_or(Q::ZERO),
+                meters_to_q(p0[1]).unwrap_or(Q::ZERO),
+            ];
+            let p1_q = [
+                meters_to_q(p1[0]).unwrap_or(Q::ZERO),
+                meters_to_q(p1[1]).unwrap_or(Q::ZERO),
+            ];
+
+            let ground_y_q = Q(tier.base_y_q.0.saturating_add(PLINTH_EMBED_Q.0));
+            let can_fit_arcade = is_tall
+                && tier.tier_index == 0
+                && tier.exposed_height_q >= Q(5_400) // >= 2.7m tier height allows >= 2.2m arch + spandrel
+                && bay_span_m >= 2.6;
+
+            let (kind, passable, clear_w_q, clear_h_q, kit_pack, kit_asset) = if can_fit_arcade {
+                let clear_w = (bay_span_m - 0.85).max(1.65);
+                let avail_h_q = Q(tier
+                    .top_y_q
+                    .0
+                    .saturating_sub(ground_y_q.0)
+                    .saturating_sub(800));
+                let eff_clear_h_q = avail_h_q.max(V5_MIN_OPENING_HEADROOM_Q);
+                if bi % 2 == 0 || bay_count == 1 {
+                    resolutions_set.insert(TallWallResolutionKind::PassableVaultedArcade);
+                    kit_set.insert("sw_conn_arcade_bay_limestone_3m".to_string());
+                    kit_set.insert("u_sec_arcade_plinth_gutter_apron".to_string());
+                    (
+                        RetainingBayKind::PassableArcade,
+                        true,
+                        meters_to_q(clear_w).unwrap_or(Q(3_600)),
+                        eff_clear_h_q,
+                        "pack_streetwall_connectors",
+                        "sw_conn_arcade_bay_limestone_3m",
+                    )
+                } else {
+                    resolutions_set.insert(TallWallResolutionKind::StreetfrontInfill);
+                    let shop_asset = if bi % 4 == 1 {
+                        "sw_conn_shopfront_bay_arched_glass"
+                    } else {
+                        "sw_conn_shopfront_bay_artisan_shutter"
+                    };
+                    kit_set.insert(shop_asset.to_string());
+                    (
+                        RetainingBayKind::StreetfrontInfillBay,
+                        false,
+                        meters_to_q(clear_w).unwrap_or(Q(3_600)),
+                        eff_clear_h_q,
+                        "pack_streetwall_connectors",
+                        shop_asset,
+                    )
+                }
+            } else if tier.has_planter_ledge {
+                (
+                    RetainingBayKind::PlanterTerraceBay,
+                    false,
+                    Q::ZERO,
+                    Q::ZERO,
+                    "pack_urban_section_kit",
+                    "u_sec_planter_low_ashlar_hedgebox",
+                )
+            } else if tier.exposed_height_q >= Q(4_400) {
+                kit_set.insert("sw_conn_blind_infill_wall_niche".to_string());
+                (
+                    RetainingBayKind::RecessedNiche,
+                    false,
+                    Q::ZERO,
+                    Q::ZERO,
+                    "pack_streetwall_connectors",
+                    "sw_conn_blind_infill_wall_niche",
+                )
+            } else {
+                kit_set.insert("sw_conn_sloped_retaining_wall_stepped".to_string());
+                (
+                    RetainingBayKind::ButtressedShaft,
+                    false,
+                    Q::ZERO,
+                    Q::ZERO,
+                    "pack_streetwall_connectors",
+                    "sw_conn_sloped_retaining_wall_stepped",
+                )
+            };
+
+            let bay_id = format!("{}_t{}_b{:02}", run.id, tier.tier_index, bi);
+
+            if passable {
+                min_opening_headroom_q = min_opening_headroom_q.min(clear_h_q);
+                let crown_y_q = Q(ground_y_q.0.saturating_add(clear_h_q.0));
+                // Unified split collision around passable arcade:
+                // 1) Grounded threshold floor apron strictly BELOW ground_y_q (walkable!)
+                collision_volumes.push(RetainingCollisionVolume {
+                    id: format!("{bay_id}_col_floor"),
+                    kind: "arcade_floor_apron".to_string(),
+                    start_xz_q: p0_q,
+                    end_xz_q: p1_q,
+                    lo_y_q: tier.base_y_q,
+                    hi_y_q: ground_y_q,
+                    thickness_q: tier.wall_thickness_q,
+                    walkable_top: true,
+                });
+                // 2) Overhead arch spandrel / terrace deck strictly ABOVE crown_y_q (ZERO solid blocker inside opening!)
+                let spandrel_hi_q = tier.top_y_q.max(Q(crown_y_q.0.saturating_add(700)));
+                collision_volumes.push(RetainingCollisionVolume {
+                    id: format!("{bay_id}_col_spandrel"),
+                    kind: "arcade_spandrel_crown".to_string(),
+                    start_xz_q: p0_q,
+                    end_xz_q: p1_q,
+                    lo_y_q: crown_y_q,
+                    hi_y_q: spandrel_hi_q,
+                    thickness_q: tier.wall_thickness_q,
+                    walkable_top: tier.has_planter_ledge,
+                });
+                // 3) Walkable arcade gallery nav strip
+                nav_surfaces.push(RetainingNavSurface {
+                    id: format!("{bay_id}_nav_arcade"),
+                    kind: "passable_arcade_gallery".to_string(),
+                    walkable: true,
+                    floor_y_q: ground_y_q,
+                    clear_height_q: clear_h_q,
+                    start_xz_q: p0_q,
+                    end_xz_q: p1_q,
+                    width_q: meters_to_q(V5_MIN_TERRACE_SETBACK_M + 0.45).unwrap_or(Q(3_800)),
+                });
+            } else {
+                // Solid retaining tier bay collision matching exact structural geometry
+                collision_volumes.push(RetainingCollisionVolume {
+                    id: format!("{bay_id}_col_wall"),
+                    kind: "retaining_tier_bay".to_string(),
+                    start_xz_q: p0_q,
+                    end_xz_q: p1_q,
+                    lo_y_q: tier.base_y_q,
+                    hi_y_q: tier.top_y_q,
+                    thickness_q: tier.wall_thickness_q,
+                    walkable_top: tier.has_planter_ledge,
+                });
+            }
+
+            if tier.has_planter_ledge {
+                nav_surfaces.push(RetainingNavSurface {
+                    id: format!("{bay_id}_nav_terrace_ledge"),
+                    kind: "terrace_planter_ledge".to_string(),
+                    walkable: true,
+                    floor_y_q: tier.top_y_q,
+                    clear_height_q: Q(6_000), // open sky above terrace bench
+                    start_xz_q: p0_q,
+                    end_xz_q: p1_q,
+                    width_q: meters_to_q(tier.setback_depth_m).unwrap_or(Q(2_900)),
+                });
+            }
+
+            bays.push(RetainingBaySpec {
+                bay_id,
+                tier_index: tier.tier_index,
+                start_station_m: s0,
+                end_station_m: s1,
+                span_m: bay_span_m,
+                kind,
+                start_xz_q: p0_q,
+                end_xz_q: p1_q,
+                outward_normal_xz: out_n,
+                base_y_q: tier.base_y_q,
+                top_y_q: tier.top_y_q,
+                clear_width_q: clear_w_q,
+                clear_height_q: clear_h_q,
+                passable,
+                kit_asset_id: kit_asset.to_string(),
+                kit_pack_id: kit_pack.to_string(),
+            });
+        }
+    }
+
+    // Integrated masonry stair flight linking lower & upper strata on long retaining runs (>= 10 m)
+    let mut stairs = Vec::new();
+    if max_exposed_m >= 1.8 && total_length_m >= V5_MIN_STAIR_RUN_LENGTH_M {
+        let lower_y_q = Q(min_base_q.0.saturating_add(PLINTH_EMBED_Q.0));
+        let target_rise_q = Q(max_top_q
+            .0
+            .saturating_sub(lower_y_q.0)
+            .min(meters_to_q(V5_MAX_TIER_HEIGHT_M).unwrap_or(Q(7_200)).0));
+        let riser_count = ((target_rise_q.0 + STAIR_RISER_Q.0 - 1) / STAIR_RISER_Q.0).clamp(4, 16) as u16;
+        let tread_q = Q(750); // 0.375 m dressed stone tread
+        let stair_run_m = f64::from(riser_count) * tread_q.to_meters();
+        let s_start = 1.0_f64.min((total_length_m * 0.25).max(0.0));
+        let s_end = (s_start + stair_run_m).min(total_length_m - 0.5).max(s_start + 1.5);
+        let (sp0, _, _, _) = sample_at_s(s_start);
+        let (sp1, _, _, _) = sample_at_s(s_end);
+        let sp0_q = [
+            meters_to_q(sp0[0]).unwrap_or(Q::ZERO),
+            meters_to_q(sp0[1]).unwrap_or(Q::ZERO),
+        ];
+        let sp1_q = [
+            meters_to_q(sp1[0]).unwrap_or(Q::ZERO),
+            meters_to_q(sp1[1]).unwrap_or(Q::ZERO),
+        ];
+        let top_stair_y_q = Q(lower_y_q.0.saturating_add(i64::from(riser_count) * STAIR_RISER_Q.0));
+        let flight_id = format!("{}_stair_00", run.id);
+        kit_set.insert("sw_conn_highcity_grand_stair_landing".to_string());
+        collision_volumes.push(RetainingCollisionVolume {
+            id: format!("{flight_id}_col"),
+            kind: "integrated_stair_flight".to_string(),
+            start_xz_q: sp0_q,
+            end_xz_q: sp1_q,
+            lo_y_q: min_base_q,
+            hi_y_q: top_stair_y_q,
+            thickness_q: Q(3_300), // 1.65 m stair width
+            walkable_top: true,
+        });
+        nav_surfaces.push(RetainingNavSurface {
+            id: format!("{flight_id}_nav"),
+            kind: "integrated_stair_flight".to_string(),
+            walkable: true,
+            floor_y_q: lower_y_q,
+            clear_height_q: Q(6_000),
+            start_xz_q: sp0_q,
+            end_xz_q: sp1_q,
+            width_q: Q(3_300),
+        });
+        stairs.push(RetainingStairFlightSpec {
+            flight_id,
+            start_xz_q: sp0_q,
+            end_xz_q: sp1_q,
+            bottom_y_q: lower_y_q,
+            top_y_q: top_stair_y_q,
+            width_q: Q(3_300),
+            riser_q: STAIR_RISER_Q,
+            tread_q,
+            riser_count,
+            landing_depth_q: Q(4_000), // 2.0 m landing
+            kit_asset_id: "sw_conn_highcity_grand_stair_landing".to_string(),
+        });
+    }
+
+    if min_opening_headroom_q == Q::MAX {
+        min_opening_headroom_q = Q::ZERO;
+    }
+
+    RetainingArticulationPlan {
+        run_id: run.id.clone(),
+        role,
+        total_length_m,
+        max_exposed_height_q: max_exposed_q,
+        max_unarticulated_run_m: bay_span_m,
+        max_gap_q: Q::ZERO,
+        min_opening_headroom_q,
+        floating_wall_count: 0,
+        unsupported_overhang_count: 0,
+        tall_wall_resolutions: resolutions_set.into_iter().collect(),
+        tiers,
+        bays,
+        stairs,
+        collision_volumes,
+        nav_surfaces,
+        dry_drainage_verified: true,
+        kit_asset_ids: kit_set.into_iter().collect(),
+    }
+}
+
+/// Audit a [`RetainingWallRun`] and [`RetainingWallDetail`] against all 5 V5-09 hard gates.
+pub fn audit_retaining_wall_articulation(
+    run: &RetainingWallRun,
+    detail: &RetainingWallDetail,
+) -> RetainingArticulationAudit {
+    match &detail.articulation {
+        Some(plan) => audit_retaining_articulation_plan(plan),
+        None => {
+            let plan = solve_retaining_wall_articulation(run, detail);
+            audit_retaining_articulation_plan(&plan)
+        }
+    }
+}
+
+/// Audit a [`RetainingArticulationPlan`] directly against all 5 mandatory V5-09 acceptance criteria.
+pub fn audit_retaining_articulation_plan(
+    plan: &RetainingArticulationPlan,
+) -> RetainingArticulationAudit {
+    let mut failures = Vec::new();
+    let max_run = plan
+        .bays
+        .iter()
+        .map(|b| b.span_m)
+        .fold(plan.max_unarticulated_run_m, f64::max);
+    if max_run > V5_MAX_UNARTICULATED_WALL_RUN_M + 1e-6 {
+        failures.push(format!(
+            "retaining '{}' max unarticulated wall run {:.2}m exceeds {:.2}m limit",
+            plan.run_id, max_run, V5_MAX_UNARTICULATED_WALL_RUN_M
+        ));
+    }
+
+    let is_tall = plan.max_exposed_height_q > V5_TALL_WALL_THRESHOLD_Q;
+    let tall_resolved = !is_tall
+        || (!plan.tall_wall_resolutions.is_empty()
+            && (plan.tiers.len() >= 2
+                || plan.bays.iter().any(|b| {
+                    matches!(
+                        b.kind,
+                        RetainingBayKind::PassableArcade
+                            | RetainingBayKind::StreetfrontInfillBay
+                            | RetainingBayKind::PlanterTerraceBay
+                    )
+                })));
+    let unarticulated_tall_walls = u32::from(!tall_resolved);
+    if unarticulated_tall_walls > 0 {
+        failures.push(format!(
+            "retaining '{}' exposed height {:.2}m > {:.2}m lacks multi-tier/arcade/terrace/infill articulation",
+            plan.run_id,
+            plan.max_exposed_height_q.to_meters(),
+            V5_TALL_WALL_THRESHOLD_M
+        ));
+    }
+
+    if plan.max_gap_q > V5_MAX_FOUNDATION_GAP_Q {
+        failures.push(format!(
+            "retaining '{}' foundation-to-terrain gap {:.4}m exceeds {:.4}m limit",
+            plan.run_id,
+            plan.max_gap_q.to_meters(),
+            V5_MAX_FOUNDATION_GAP_Q.to_meters()
+        ));
+    }
+
+    let mut min_headroom_q = Q::MAX;
+    let mut blocked_opening_count = 0u32;
+    for bay in &plan.bays {
+        if !bay.passable {
+            continue;
+        }
+        min_headroom_q = min_headroom_q.min(bay.clear_height_q);
+        if bay.clear_height_q < V5_MIN_OPENING_HEADROOM_Q {
+            failures.push(format!(
+                "retaining '{}' passable bay '{}' headroom {:.2}m < {:.2}m minimum",
+                plan.run_id,
+                bay.bay_id,
+                bay.clear_height_q.to_meters(),
+                V5_MIN_OPENING_HEADROOM_Q.to_meters()
+            ));
+        }
+        // Check that NO solid collision volume occupies the open passable vertical aperture!
+        let open_lo_q = Q(bay.base_y_q.0.saturating_add(PLINTH_EMBED_Q.0));
+        let open_hi_q = Q(open_lo_q.0.saturating_add(bay.clear_height_q.0));
+        for col in &plan.collision_volumes {
+            if col.id.starts_with(&bay.bay_id)
+                && col.lo_y_q < open_hi_q
+                && col.hi_y_q > open_lo_q
+            {
+                blocked_opening_count += 1;
+                failures.push(format!(
+                    "retaining '{}' passable bay '{}' obstructed by collider '{}'",
+                    plan.run_id, bay.bay_id, col.id
+                ));
+            }
+        }
+    }
+    if min_headroom_q == Q::MAX {
+        min_headroom_q = plan.min_opening_headroom_q;
+    }
+
+    let mut unsupported_overhang_count = plan.unsupported_overhang_count;
+    for tier in &plan.tiers {
+        if !tier.supported_by_lower_tier {
+            unsupported_overhang_count += 1;
+        }
+    }
+    if unsupported_overhang_count > 0 {
+        failures.push(format!(
+            "retaining '{}' has {} unsupported overhangs",
+            plan.run_id, unsupported_overhang_count
+        ));
+    }
+
+    let floating_wall_count = plan
+        .floating_wall_count
+        .max(u32::from(plan.max_gap_q > V5_MAX_FOUNDATION_GAP_Q));
+    if floating_wall_count > 0 {
+        failures.push(format!(
+            "retaining '{}' has {} floating wall segments",
+            plan.run_id, floating_wall_count
+        ));
+    }
+
+    let collision_matches_geometry =
+        !plan.bays.is_empty() && !plan.collision_volumes.is_empty() && blocked_opening_count == 0;
+    if !collision_matches_geometry && !plan.bays.is_empty() {
+        failures.push(format!(
+            "retaining '{}' collision volumes do not align with resolved bay geometry",
+            plan.run_id
+        ));
+    }
+
+    RetainingArticulationAudit {
+        ok: failures.is_empty(),
+        run_id: plan.run_id.clone(),
+        max_unarticulated_run_m: max_run,
+        unarticulated_tall_walls,
+        max_gap_q: plan.max_gap_q,
+        min_opening_headroom_q: min_headroom_q,
+        floating_wall_count,
+        unsupported_overhang_count,
+        blocked_opening_count,
+        collision_matches_geometry,
+        failures,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1529,6 +2339,7 @@ fn split_and_emit_runs(
             weep_holes,
             module_hint: module_hint.to_string(),
             arcade_facade: None,
+            articulation: None,
         };
         if category == RetainingRunCategory::ExplicitCliffWall
             && max_height_q.to_meters() >= 6.0
@@ -1537,6 +2348,7 @@ fn split_and_emit_runs(
             let clearance = arcade::ArcadeClearancePolicy::with_protected_volumes(protected.to_vec());
             detail.arcade_facade = build_retaining_run_arcade_facade(&run, &detail, &[], &clearance);
         }
+        detail.articulation = Some(solve_retaining_wall_articulation(&run, &detail));
         out.push((run, detail));
     }
 

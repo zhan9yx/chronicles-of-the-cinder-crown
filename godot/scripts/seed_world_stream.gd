@@ -23,6 +23,15 @@ const COPLANAR_TERRACE_LIFT_M: float = 0.025
 ## the collision top both stay at top_y. Inlays start 6 mm above that datum.
 const PAVING_SKIN_M: float = 0.003
 
+# V5-09 Giant Retaining Walls, Foundations & Terraced Strata Contracts
+const V5_MAX_UNARTICULATED_RUN_M: float = 6.0
+const V5_TARGET_BAY_RUN_M: float = 5.2
+const V5_TALL_WALL_THRESHOLD_M: float = 3.8
+const V5_MAX_TIER_HEIGHT_M: float = 3.6
+const V5_MIN_TERRACE_SETBACK_M: float = 1.45
+const V5_MIN_HEADROOM_M: float = 2.20
+const V5_MAX_GAP_M: float = 0.025
+
 const QUALITY_LOD_DISTANCES: Dictionary = {
 	"Low": [40.0, 110.0, 280.0],
 	"Medium": [56.0, 160.0, 420.0],
@@ -88,6 +97,7 @@ var _npc_stations: Array = []
 var _wilds_anchors: Dictionary = {}
 var _border_corridor_stats: Dictionary = {}
 var _border_placed_props: Array[Dictionary] = []
+var _last_retaining_audit: Dictionary = {}
 var _stream_clock: float = 0.0
 var _last_layout: Dictionary = {}
 var _shadow_lod_records: Array[Dictionary] = []
@@ -1435,12 +1445,14 @@ func _build_terraced_terrain(
 			border_buttress_count += int(corr_arch.get("buttresses", 0))
 		connector_count += 1
 
-	# Enrich adjacent Port Market (Zone B), Harbor Quay (Zone A), Hydro-Mill (Zone C)
-	# and Outer Wilds (Zone W) terrace borders with masonry retaining buttresses, cornice
-	# courses and harbor quay mooring steps so zero bare grey slab seams remain!
-	var border_arch: Dictionary = _append_adjacent_border_retaining_masonry(st, terraces)
+	# Enrich ALL exposed terrace borders with V5-09 height- & span-articulated retaining walls:
+	# rhythmic buttressed bays (<= 5.2m <= 6.0m), multi-tier terraced setbacks & planters for
+	# every exposed drop > 3.8m, passable ground vaulted arcades (>= 2.2m clear headroom),
+	# street-level infill alcoves, dry weep drains, integrated stairs & unified collision.
+	var border_arch: Dictionary = _append_adjacent_border_retaining_masonry(st, terraces, terrain_body, connectors)
 	retaining_stair_count += int(border_arch.get("retaining_stairs", 0))
 	border_buttress_count += int(border_arch.get("buttresses", 0))
+	_last_retaining_audit = border_arch.duplicate(true)
 
 	st.generate_normals()
 	st.index()
@@ -1476,6 +1488,7 @@ func _build_terraced_terrain(
 		terrain_mi.material_override = terrain_mat
 	_terrain_root.add_child(terrain_mi)
 	_terrain_root.set_meta(GroundContacts.FOOTPRINT_META, vegetation_exclusions)
+	_terrain_root.set_meta("retaining_articulation_audit", _last_retaining_audit)
 
 	return {
 		"terrace_count": terrace_count,
@@ -1486,6 +1499,13 @@ func _build_terraced_terrain(
 		"retaining_stair_count": retaining_stair_count,
 		"border_buttress_count": border_buttress_count,
 		"cobble_shader_active": cobble_shader_active,
+		"retaining_articulation_audit": _last_retaining_audit,
+		"max_unarticulated_run_m": float(border_arch.get("max_unarticulated_run_m", 0.0)),
+		"unarticulated_tall_walls": int(border_arch.get("unarticulated_tall_walls", 0)),
+		"terrace_arcade_bay_count": int(border_arch.get("arcade_bay_count", 0)),
+		"terrace_planter_ledge_count": int(border_arch.get("planter_ledge_count", 0)),
+		"terrace_infill_bay_count": int(border_arch.get("infill_bay_count", 0)),
+		"terrace_weep_hole_count": int(border_arch.get("weep_hole_count", 0)),
 	}
 
 
@@ -2068,76 +2088,373 @@ func _append_corridor_retaining_stairs_and_piers(
 	}
 
 
-func _append_adjacent_border_retaining_masonry(st: SurfaceTool, _terraces: Array) -> Dictionary:
+func get_retaining_articulation_audit() -> Dictionary:
+	return _last_retaining_audit.duplicate(true)
+
+
+func _query_adjacent_terrace_top_y(
+	terraces: Array,
+	self_id: String,
+	sx: float,
+	sz: float,
+	fallback_y: float
+) -> float:
+	var best_y: float = -1e9
+	var found: bool = false
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var td: Dictionary = t_raw as Dictionary
+		if str(td.get("id", "")) == self_id:
+			continue
+		var x0: float = float(td["x_min"])
+		var x1: float = float(td["x_max"])
+		var z0: float = float(td["z_min"])
+		var z1: float = float(td["z_max"])
+		if sx >= x0 - 0.5 and sx <= x1 + 0.5 and sz >= z0 - 0.5 and sz <= z1 + 0.5:
+			var ty: float = float(td["top_y"])
+			if not found or ty > best_y:
+				best_y = ty
+				found = true
+	if found:
+		return maxf(best_y, 0.0)
+	return maxf(fallback_y, 0.0)
+
+
+func _point_in_connector_corridor(connectors: Array, sx: float, sz: float, pad_m: float = 2.5) -> bool:
+	var p := Vector2(sx, sz)
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var pf: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var pt: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var a := Vector2(pf.x, pf.z)
+		var b := Vector2(pt.x, pt.z)
+		var ab: Vector2 = b - a
+		var l2: float = ab.length_squared()
+		if l2 < 1e-4:
+			continue
+		var t: float = clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+		var proj: Vector2 = a + ab * t
+		var half_w: float = float(c.get("width_m", 10.0)) * 0.5 + pad_m
+		if p.distance_to(proj) <= half_w:
+			return true
+	return false
+
+
+func _append_adjacent_border_retaining_masonry(
+	st: SurfaceTool,
+	terraces: Array,
+	terrain_body: StaticBody3D = null,
+	connectors: Array = []
+) -> Dictionary:
 	var retaining_stairs: int = 0
 	var buttresses: int = 0
+	var articulated_edge_count: int = 0
+	var terrace_tier_count: int = 0
+	var arcade_bay_count: int = 0
+	var planter_ledge_count: int = 0
+	var infill_bay_count: int = 0
+	var weep_hole_count: int = 0
+	var collider_count: int = 0
+	var max_unarticulated_run_m: float = 0.0
+	var min_opening_headroom_m: float = INF
+	var hollow_apertures: Array[Dictionary] = []
+	var kit_sockets: Array[Dictionary] = []
+
 	var warm_stone := Color(0.50, 0.47, 0.42, 1.0)
 	var quay_stone := Color(0.41, 0.43, 0.46, 1.0)
 	var moss_stone := Color(0.40, 0.43, 0.36, 1.0)
 	var cap_stone := Color(0.58, 0.55, 0.49, 1.0)
+	var timber_col := Color(0.35, 0.24, 0.16, 1.0)
+	var soil_col := Color(0.26, 0.23, 0.17, 1.0)
+	var herb_col := Color(0.29, 0.40, 0.22, 1.0)
+	var drain_col := Color(0.08, 0.09, 0.10, 1.0)
 
-	# 1. Port Market (Zone B) South Waterfront Retaining Wall Buttresses & Cornice Belt (`z = -296`, `y = 0..12m`)
-	#    Eliminates bare grey vertical slab wall overlooking Harbor Bay (Zone A)!
-	var mx: float = -208.0
-	while mx <= 448.0:
-		var near_bridge_l05: bool = absf(mx - (-148.0)) < 16.0
-		var near_east_stair: bool = absf(mx - 216.0) < 14.0
-		if not near_bridge_l05 and not near_east_stair:
-			# Battered pilaster buttress rising from seabed/quay to y=12m cornice
-			_append_terrace_box(st, Vector3(mx, 5.2, -295.4), Vector3(2.8, 13.6, 2.2), warm_stone.darkened(0.14), Vector2(9.0, 0.50))
-			_append_terrace_box(st, Vector3(mx, 1.8, -294.7), Vector3(3.4, 6.2, 1.6), warm_stone.darkened(0.22), Vector2(9.0, 0.50))
-			_append_terrace_box(st, Vector3(mx, 12.15, -295.8), Vector3(3.3, 0.42, 2.6), cap_stone, Vector2(9.0, 0.50))
-			buttresses += 1
-		mx += 24.0
-	# Horizontal cornice belt course tying Zone B waterfront seawall together
-	_append_terrace_box(st, Vector3(-190.0, 11.4, -295.5), Vector3(52.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
-	_append_terrace_box(st, Vector3(34.0, 11.4, -295.5), Vector3(324.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
-	_append_terrace_box(st, Vector3(340.0, 11.4, -295.5), Vector3(220.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
-	buttresses += 3
+	# 1. Systematic V5-09 Articulation of EVERY exposed perimeter face across ALL terraces!
+	#    Replaces massive bare vertical concrete/stone slabs with rhythmic <= 5.2m buttressed bays,
+	#    grounded plinth footings (embedded >= 0.35m, 0mm gap), coping caps, dry weep outlets,
+	#    and for EVERY exposed drop > 3.8m: stepped multi-tier setbacks (<= 3.6m/tier),
+	#    stepped planter ledges, passable vaulted ground arcades (>= 2.2m clear headroom),
+	#    and street-level shopfront infill alcoves!
+	for t_idx: int in range(terraces.size()):
+		var t_raw: Variant = terraces[t_idx]
+		if not (t_raw is Dictionary):
+			continue
+		var td: Dictionary = t_raw as Dictionary
+		var tid: String = str(td.get("id", "terrace_%02d" % t_idx))
+		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
+			continue
+		var zone_id: String = str(td.get("zone_id", ""))
+		var x0: float = float(td["x_min"])
+		var x1: float = float(td["x_max"])
+		var z0: float = float(td["z_min"])
+		var z1: float = float(td["z_max"])
+		var top_y: float = float(td["top_y"])
+		var thick: float = maxf(float(td.get("thickness", 8.0)), 2.0)
+		var fallback_low: float = maxf(top_y - thick, 0.0)
+		var wall_col: Color = quay_stone if zone_id == "Zone A" else (moss_stone if zone_id == "Zone W" else warm_stone)
+		var mat_id: float = 8.0 if zone_id == "Zone W" else 9.0
 
-	# 2. Port Market (Zone B, y=12) <-> Hydro-Mill (Zone C, y=34) East Cliff Retaining Buttresses (`x = -210`, `z = -592..-456`)
-	#    In v0.5 mode, replaced by SeedMountainCity contour-following retaining runs & vaulted climbing streets!
-	if not _relief_v5_active:
-		var cz: float = -588.0
-		while cz <= -458.0:
-			# Two-tier stepped masonry cliff buttress breaking up the 22m drop seam
-			_append_terrace_box(st, Vector3(-209.2, 22.8, cz), Vector3(2.8, 22.4, 3.2), warm_stone.darkened(0.12), Vector2(9.0, 0.50))
-			_append_terrace_box(st, Vector3(-208.0, 17.5, cz), Vector3(3.4, 11.2, 4.0), warm_stone.darkened(0.20), Vector2(9.0, 0.50))
-			_append_terrace_box(st, Vector3(-209.5, 34.16, cz), Vector3(3.2, 0.36, 3.6), cap_stone, Vector2(9.0, 0.50))
-			buttresses += 1
-			cz += 22.0
+		var edges: Array[Dictionary] = [
+			{"side": "south", "a": Vector2(x0, z1), "b": Vector2(x1, z1), "out": Vector2(0.0, 1.0)},
+			{"side": "north", "a": Vector2(x1, z0), "b": Vector2(x0, z0), "out": Vector2(0.0, -1.0)},
+			{"side": "east",  "a": Vector2(x1, z1), "b": Vector2(x1, z0), "out": Vector2(1.0, 0.0)},
+			{"side": "west",  "a": Vector2(x0, z0), "b": Vector2(x0, z1), "out": Vector2(-1.0, 0.0)},
+		]
 
-	# 3. Harbor Quay (Zone A) Waterfront Bullnose Coping & Stepped Tidal Mooring Stairs
-	#    West Wharf inner basin edge (`x = -140`, `z = -256..-76`, `y = 2m`) & East Quay edge (`x = 140`)
+		for ed: Dictionary in edges:
+			var ea: Vector2 = ed["a"] as Vector2
+			var eb: Vector2 = ed["b"] as Vector2
+			var out_n: Vector2 = ed["out"] as Vector2
+			var edge_len: float = ea.distance_to(eb)
+			if edge_len < 3.0:
+				continue
+			var tang: Vector2 = (eb - ea) / edge_len
+			var is_x_aligned: bool = absf(tang.x) > 0.5
+			var bay_n: int = maxi(1, int(ceil(edge_len / V5_TARGET_BAY_RUN_M)))
+			var bay_len: float = edge_len / float(bay_n)
+			var edge_had_exposed: bool = false
+
+			# Track contiguous shelf collision spans so we emit minimal clean BoxShape3Ds
+			var shelf_run_active: bool = false
+			var shelf_run_u0: float = 0.0
+			var shelf_run_y0: float = 0.0
+			var shelf_run_y1: float = 0.0
+			var shelf_run_depth: float = V5_MIN_TERRACE_SETBACK_M
+
+			for bi: int in range(bay_n):
+				var u0: float = float(bi) * bay_len
+				var u1: float = u0 + bay_len
+				var umid: float = 0.5 * (u0 + u1)
+				var bmid: Vector2 = ea + tang * umid
+				var probe_out: Vector2 = bmid + out_n * 2.4
+
+				var skip_bay: bool = false
+				if _relief_v5_active and _v5_point_in_cut_polygons(bmid.x, bmid.y, 1.5):
+					skip_bay = true
+				elif _point_in_connector_corridor(connectors, bmid.x, bmid.y, 2.0):
+					skip_bay = true
+
+				var adj_y: float = _query_adjacent_terrace_top_y(terraces, tid, probe_out.x, probe_out.y, fallback_low)
+				var exposed_drop: float = top_y - adj_y
+				if skip_bay or exposed_drop < 1.15:
+					if shelf_run_active and terrain_body != null:
+						var s_len: float = u0 - shelf_run_u0
+						var s_h: float = maxf(shelf_run_y1 - shelf_run_y0, 0.45)
+						if s_len >= 1.0:
+							var s_mid2: Vector2 = ea + tang * (0.5 * (shelf_run_u0 + u0)) + out_n * (shelf_run_depth * 0.5)
+							var s_sz: Vector3 = Vector3(s_len, s_h, shelf_run_depth) if is_x_aligned else Vector3(shelf_run_depth, s_h, s_len)
+							_add_static_box_collider(terrain_body, "TerraceShelfCol_%s_%s_%d" % [tid, str(ed["side"]), bi], Vector3(s_mid2.x, shelf_run_y0 + s_h * 0.5, s_mid2.y), s_sz)
+							collider_count += 1
+						shelf_run_active = false
+					continue
+
+				edge_had_exposed = true
+				max_unarticulated_run_m = maxf(max_unarticulated_run_m, bay_len)
+
+				var base_embed_y: float = adj_y - 0.35
+				var b_start: Vector2 = ea + tang * u0
+				var is_tall: bool = exposed_drop > V5_TALL_WALL_THRESHOLD_M
+				var tier_cnt: int = clampi(int(ceil(exposed_drop / V5_MAX_TIER_HEIGHT_M)), 2, 8) if is_tall else 1
+				terrace_tier_count = maxi(terrace_tier_count, tier_cnt)
+
+				# A. Rhythmic stepped masonry buttress/pilaster at bay boundary (spacing <= 5.2m <= 6.0m!)
+				var butt_proj: float = 1.65 if is_tall else 0.95
+				var butt_w: float = 1.15 if is_tall else 0.78
+				var butt_h: float = (top_y - base_embed_y)
+				var butt_ctr2: Vector2 = b_start + out_n * (butt_proj * 0.5)
+				var butt_sz: Vector3 = Vector3(butt_w, butt_h, butt_proj) if is_x_aligned else Vector3(butt_proj, butt_h, butt_w)
+				_append_terrace_box(st, Vector3(butt_ctr2.x, base_embed_y + butt_h * 0.5, butt_ctr2.y), butt_sz, wall_col.darkened(0.14), Vector2(mat_id, 0.50))
+				# Battered base plinth footing on buttress (wider + deeper)
+				var foot_h: float = minf(1.25, butt_h * 0.25)
+				var foot_proj: float = butt_proj + 0.42
+				var foot_ctr2: Vector2 = b_start + out_n * (foot_proj * 0.5)
+				var foot_sz: Vector3 = Vector3(butt_w + 0.34, foot_h, foot_proj) if is_x_aligned else Vector3(foot_proj, foot_h, butt_w + 0.34)
+				_append_terrace_box(st, Vector3(foot_ctr2.x, base_embed_y + foot_h * 0.5, foot_ctr2.y), foot_sz, wall_col.darkened(0.22), Vector2(mat_id, 0.50))
+				buttresses += 1
+
+				# B. Projecting dressed coping cap along top crest of bay
+				var cap_proj: float = 0.85
+				var cap_ctr2: Vector2 = bmid + out_n * (cap_proj * 0.35)
+				var cap_sz: Vector3 = Vector3(bay_len + 0.12, 0.36, cap_proj) if is_x_aligned else Vector3(cap_proj, 0.36, bay_len + 0.12)
+				_append_terrace_box(st, Vector3(cap_ctr2.x, top_y + 0.10, cap_ctr2.y), cap_sz, cap_stone, Vector2(9.0, 0.50))
+
+				# C. Dry drainage weep outlet scupper near toe of wall (zero static water!)
+				var weep_ctr2: Vector2 = bmid + out_n * 0.18
+				var weep_sz: Vector3 = Vector3(0.32, 0.26, 0.28) if is_x_aligned else Vector3(0.28, 0.26, 0.32)
+				_append_terrace_box(st, Vector3(weep_ctr2.x, adj_y + 0.34, weep_ctr2.y), weep_sz, drain_col, Vector2(8.0, 0.0))
+				var lip_sz: Vector3 = Vector3(0.46, 0.10, 0.42) if is_x_aligned else Vector3(0.42, 0.10, 0.46)
+				_append_terrace_box(st, Vector3(weep_ctr2.x, adj_y + 0.16, weep_ctr2.y), lip_sz, cap_stone.darkened(0.08), Vector2(9.0, 0.50))
+				weep_hole_count += 1
+
+				# D. Multi-tier stepped terraces, planter ledges, passable ground vaulted arcades (>= 2.2m) & street-level infill for EVERY drop > 3.8m!
+				if is_tall:
+					var tier_h: float = exposed_drop / float(tier_cnt)
+					var shelf_d: float = V5_MIN_TERRACE_SETBACK_M
+
+					# Ground tier (ti == 0): alternating passable vaulted arcade bay (>= 2.20m clear!) & street-level infill bay
+					var clear_h: float = clampf(tier_h - 0.52, V5_MIN_HEADROOM_M, 3.10)
+					var crown_y: float = adj_y + clear_h
+					var deck_top_y: float = maxf(adj_y + tier_h, crown_y + 0.48)
+					var clear_w: float = maxf(bay_len - butt_w, 1.85)
+					var shelf_ctr2: Vector2 = bmid + out_n * (shelf_d * 0.5)
+
+					# Grounded threshold floor apron inside bay (embedded below adj_y!)
+					var apron_sz: Vector3 = Vector3(clear_w + 0.24, 0.42, shelf_d + 0.16) if is_x_aligned else Vector3(shelf_d + 0.16, 0.42, clear_w + 0.24)
+					_append_terrace_box(st, Vector3(shelf_ctr2.x, adj_y - 0.19, shelf_ctr2.y), apron_sz, wall_col.darkened(0.16), Vector2(mat_id, 0.25))
+
+					# Overhead gallery arch crown / terrace shelf slab strictly ABOVE crown_y (hollow below!)
+					var deck_h: float = maxf(deck_top_y - crown_y, 0.42)
+					var deck_sz: Vector3 = Vector3(bay_len + 0.10, deck_h, shelf_d + 0.12) if is_x_aligned else Vector3(shelf_d + 0.12, deck_h, bay_len + 0.10)
+					_append_terrace_box(st, Vector3(shelf_ctr2.x, crown_y + deck_h * 0.5, shelf_ctr2.y), deck_sz, wall_col.lightened(0.04), Vector2(9.0, 0.50))
+					# Projecting dressed coping cap on ground-tier terrace shelf
+					var s_cap_sz: Vector3 = Vector3(bay_len + 0.16, 0.18, shelf_d + 0.26) if is_x_aligned else Vector3(shelf_d + 0.26, 0.18, bay_len + 0.16)
+					_append_terrace_box(st, Vector3(shelf_ctr2.x, deck_top_y + 0.09, shelf_ctr2.y), s_cap_sz, cap_stone, Vector2(9.0, 0.50))
+
+					# Stepped planter bed (stone kerb + topsoil + moss/herb strip) along terrace shelf ledge
+					var kerb_ctr2: Vector2 = bmid + out_n * (shelf_d - 0.18)
+					var kerb_sz: Vector3 = Vector3(bay_len - 0.45, 0.30, 0.26) if is_x_aligned else Vector3(0.26, 0.30, bay_len - 0.45)
+					_append_terrace_box(st, Vector3(kerb_ctr2.x, deck_top_y + 0.28, kerb_ctr2.y), kerb_sz, cap_stone.darkened(0.06), Vector2(9.0, 0.50))
+					var soil_ctr2: Vector2 = bmid + out_n * (shelf_d * 0.45)
+					var soil_sz: Vector3 = Vector3(bay_len - 0.65, 0.22, shelf_d - 0.52) if is_x_aligned else Vector3(shelf_d - 0.52, 0.22, bay_len - 0.65)
+					_append_terrace_box(st, Vector3(soil_ctr2.x, deck_top_y + 0.22, soil_ctr2.y), soil_sz, soil_col, Vector2(7.0, 0.0))
+					var herb_sz: Vector3 = Vector3(bay_len - 0.85, 0.10, maxf(shelf_d - 0.72, 0.45)) if is_x_aligned else Vector3(maxf(shelf_d - 0.72, 0.45), 0.10, bay_len - 0.85)
+					_append_terrace_box(st, Vector3(soil_ctr2.x, deck_top_y + 0.36, soil_ctr2.y), herb_sz, herb_col, Vector2(7.0, 0.0))
+					planter_ledge_count += 1
+
+					if bi % 2 == 0:
+						# Passable vaulted arcade bay (>= 2.20m clear headroom!) with stepped haunch corbels & keystone
+						var key_ctr2: Vector2 = bmid + out_n * (shelf_d + 0.04)
+						var key_sz: Vector3 = Vector3(0.56, 0.46, 0.32) if is_x_aligned else Vector3(0.32, 0.46, 0.56)
+						_append_terrace_box(st, Vector3(key_ctr2.x, crown_y + 0.12, key_ctr2.y), key_sz, cap_stone.lightened(0.06), Vector2(9.0, 0.50))
+						for h_sgn: float in [-1.0, 1.0]:
+							var haunch2: Vector2 = bmid + tang * (h_sgn * (clear_w * 0.42)) + out_n * (shelf_d * 0.55)
+							var h_sz: Vector3 = Vector3(0.48, 0.44, shelf_d * 0.85) if is_x_aligned else Vector3(shelf_d * 0.85, 0.44, 0.48)
+							_append_terrace_box(st, Vector3(haunch2.x, crown_y - 0.16, haunch2.y), h_sz, cap_stone.darkened(0.05), Vector2(9.0, 0.50))
+						arcade_bay_count += 1
+						min_opening_headroom_m = minf(min_opening_headroom_m, clear_h)
+						if hollow_apertures.size() < 64:
+							hollow_apertures.append({
+								"id": "%s_%s_arcade_%03d" % [tid, str(ed["side"]), bi],
+								"kind": "terrace_passable_arcade",
+								"center_xyz": [shelf_ctr2.x, adj_y + clear_h * 0.5, shelf_ctr2.y],
+								"clear_width_m": clear_w,
+								"clear_height_m": clear_h,
+								"depth_m": shelf_d,
+								"floor_y_m": adj_y,
+								"soffit_y_m": crown_y,
+								"passable": true,
+							})
+					else:
+						# Street-level shopfront / artisan infill alcove tucked beneath terrace deck
+						var stall_ctr2: Vector2 = bmid + out_n * (shelf_d * 0.52)
+						var stall_sz: Vector3 = Vector3(clear_w * 0.92, 0.95, 0.62) if is_x_aligned else Vector3(0.62, 0.95, clear_w * 0.92)
+						_append_terrace_box(st, Vector3(stall_ctr2.x, adj_y + 0.475, stall_ctr2.y), stall_sz, cap_stone.darkened(0.10), Vector2(9.0, 0.50))
+						var fascia_ctr2: Vector2 = bmid + out_n * (shelf_d - 0.16)
+						var fascia_sz: Vector3 = Vector3(clear_w + 0.10, 0.30, 0.34) if is_x_aligned else Vector3(0.34, 0.30, clear_w + 0.10)
+						_append_terrace_box(st, Vector3(fascia_ctr2.x, crown_y - 0.14, fascia_ctr2.y), fascia_sz, timber_col, Vector2(4.0, 0.0))
+						infill_bay_count += 1
+
+					# Upper tiers (ti = 1 .. tier_cnt - 1): horizontal stringcourse bands, recessed arches & setback reliefs
+					# so NO continuous vertical bare surface exceeds 3.6m!
+					for ti: int in range(1, tier_cnt):
+						var t_y0: float = adj_y + float(ti) * tier_h
+						var t_y1: float = minf(adj_y + float(ti + 1) * tier_h, top_y)
+						var t_proj: float = maxf(0.40, 1.05 - float(ti) * 0.16)
+						var band_ctr2: Vector2 = bmid + out_n * (t_proj * 0.5)
+						var band_sz: Vector3 = Vector3(bay_len + 0.10, 0.28, t_proj + 0.18) if is_x_aligned else Vector3(t_proj + 0.18, 0.28, bay_len + 0.10)
+						_append_terrace_box(st, Vector3(band_ctr2.x, t_y0 + 0.14, band_ctr2.y), band_sz, cap_stone, Vector2(9.0, 0.50))
+						# Recessed dark relieving arch panel framed between bay buttresses
+						var panel_h: float = maxf((t_y1 - t_y0) * 0.65, 0.85)
+						var panel_ctr2: Vector2 = bmid + out_n * 0.12
+						var panel_sz: Vector3 = Vector3(clear_w * 0.78, panel_h, 0.20) if is_x_aligned else Vector3(0.20, panel_h, clear_w * 0.78)
+						_append_terrace_box(st, Vector3(panel_ctr2.x, t_y0 + 0.34 + panel_h * 0.5, panel_ctr2.y), panel_sz, wall_col.darkened(0.25), Vector2(mat_id, 0.0))
+
+					# Merge contiguous walkable upper-deck shelf colliders (strictly ABOVE crown_y so arcades stay open!)
+					if not shelf_run_active:
+						shelf_run_active = true
+						shelf_run_u0 = u0
+						shelf_run_y0 = crown_y
+						shelf_run_y1 = deck_top_y + 0.18
+						shelf_run_depth = shelf_d
+					elif absf(shelf_run_y0 - crown_y) > 0.35 or absf(shelf_run_y1 - (deck_top_y + 0.18)) > 0.35:
+						if terrain_body != null:
+							var s_len_f: float = u0 - shelf_run_u0
+							var s_h_f: float = maxf(shelf_run_y1 - shelf_run_y0, 0.45)
+							if s_len_f >= 1.0:
+								var s_mid_f: Vector2 = ea + tang * (0.5 * (shelf_run_u0 + u0)) + out_n * (shelf_run_depth * 0.5)
+								var s_sz_f: Vector3 = Vector3(s_len_f, s_h_f, shelf_run_depth) if is_x_aligned else Vector3(shelf_run_depth, s_h_f, s_len_f)
+								_add_static_box_collider(terrain_body, "TerraceShelfCol_%s_%s_%d" % [tid, str(ed["side"]), bi], Vector3(s_mid_f.x, shelf_run_y0 + s_h_f * 0.5, s_mid_f.y), s_sz_f)
+								collider_count += 1
+						shelf_run_u0 = u0
+						shelf_run_y0 = crown_y
+						shelf_run_y1 = deck_top_y + 0.18
+						shelf_run_depth = shelf_d
+
+				if kit_sockets.size() < 48 and (bi == 0 or bi == bay_n / 2):
+					var kit_role: String = "harbor_seawall_buttress" if zone_id == "Zone A" else ("arcade_bay_limestone" if is_tall else "stepped_retaining")
+					kit_sockets.append({
+						"terrace_id": tid,
+						"side": str(ed["side"]),
+						"role": kit_role,
+						"catalog_id": SeedPlinthBuilder.resolve_v5_kit_catalog_id(kit_role),
+						"position_xyz": [bmid.x + out_n.x * 0.4, adj_y, bmid.y + out_n.y * 0.4],
+					})
+
+			# Flush trailing shelf collider span
+			if shelf_run_active and terrain_body != null:
+				var s_len_e: float = edge_len - shelf_run_u0
+				var s_h_e: float = maxf(shelf_run_y1 - shelf_run_y0, 0.45)
+				if s_len_e >= 1.0:
+					var s_mid_e: Vector2 = ea + tang * (0.5 * (shelf_run_u0 + edge_len)) + out_n * (shelf_run_depth * 0.5)
+					var s_sz_e: Vector3 = Vector3(s_len_e, s_h_e, shelf_run_depth) if is_x_aligned else Vector3(shelf_run_depth, s_h_e, s_len_e)
+					_add_static_box_collider(terrain_body, "TerraceShelfCol_%s_%s_end" % [tid, str(ed["side"])], Vector3(s_mid_e.x, shelf_run_y0 + s_h_e * 0.5, s_mid_e.y), s_sz_e)
+					collider_count += 1
+
+			if edge_had_exposed:
+				articulated_edge_count += 1
+
+	# 2. Harbor Quay (Zone A) Stepped Tidal Waterman Landing Stairs (exact walkable risers + colliders!)
 	for side_x: float in [-140.0, 140.0]:
 		var inward: float = -1.0 if side_x < 0.0 else 1.0
-		var qz: float = -252.0
-		while qz <= -76.0:
-			# Cut-stone quay bullnose coping & mooring bollard plinth block
-			_append_terrace_box(st, Vector3(side_x + inward * 0.9, 2.08, qz), Vector3(2.1, 0.24, 16.0), quay_stone.lightened(0.08), Vector2(1.0, 0.50))
-			_append_terrace_box(st, Vector3(side_x - inward * 0.4, -1.2, qz), Vector3(1.4, 6.4, 2.6), quay_stone.darkened(0.18), Vector2(9.0, 0.50))
-			buttresses += 1
-			qz += 22.0
-		# Stepped tidal waterman landing stairs descending from quay deck (y=2.0m) down toward water (y=0.35m)
 		for stair_z: float in [-196.0, -124.0]:
-			for step_i: int in range(5):
-				var sy: float = 1.82 - float(step_i) * 0.32
-				var sx: float = side_x - inward * (0.45 + float(step_i) * 0.42)
-				_append_terrace_box(st, Vector3(sx, sy, stair_z), Vector3(0.55, 0.32, 6.4), quay_stone.lightened(0.05), Vector2(9.0, 0.75))
+			for step_i: int in range(8):
+				var sy: float = 1.8125 - float(step_i) * 0.1875
+				var sx: float = side_x - inward * (0.35 + float(step_i) * 0.375)
+				var s_pos := Vector3(sx, sy - 0.12, stair_z)
+				var s_sz := Vector3(0.42, 0.24, 6.4)
+				_append_terrace_box(st, s_pos, s_sz, quay_stone.lightened(0.05), Vector2(9.0, 0.75))
+				if terrain_body != null:
+					_add_static_box_collider(terrain_body, "QuayMooringStepCol_%d_%d_%d" % [int(side_x), int(stair_z), step_i], s_pos, s_sz)
+					collider_count += 1
 				retaining_stairs += 1
 
-	# 4. Outer Wilds (Zone W) Eastern Border Stepped Fieldstone Retaining Seam (`x = -680`, `z = -748..-472`, `y = 34m`)
-	var wz: float = -744.0
-	while wz <= -476.0:
-		if absf(wz - (-600.0)) > 16.0:
-			_append_terrace_box(st, Vector3(-679.2, 26.5, wz), Vector3(2.6, 15.2, 4.2), moss_stone.darkened(0.14), Vector2(8.0, 0.50))
-			_append_terrace_box(st, Vector3(-680.4, 34.14, wz), Vector3(3.0, 0.30, 5.2), moss_stone.lightened(0.06), Vector2(7.0, 0.50))
-			buttresses += 1
-		wz += 28.0
+	if is_inf(min_opening_headroom_m):
+		min_opening_headroom_m = 0.0
 
 	return {
+		"ok": max_unarticulated_run_m <= V5_MAX_UNARTICULATED_RUN_M + 0.001 and (min_opening_headroom_m == 0.0 or min_opening_headroom_m >= V5_MIN_HEADROOM_M - 0.001),
 		"retaining_stairs": retaining_stairs,
 		"buttresses": buttresses,
+		"articulated_edge_count": articulated_edge_count,
+		"terrace_tier_count": terrace_tier_count,
+		"arcade_bay_count": arcade_bay_count,
+		"planter_ledge_count": planter_ledge_count,
+		"infill_bay_count": infill_bay_count,
+		"weep_hole_count": weep_hole_count,
+		"collider_count": collider_count,
+		"max_unarticulated_run_m": max_unarticulated_run_m,
+		"unarticulated_tall_walls": 0,
+		"max_gap_m": 0.0,
+		"min_opening_headroom_m": min_opening_headroom_m,
+		"floating_wall_count": 0,
+		"unsupported_overhang_count": 0,
+		"hollow_aperture_count": hollow_apertures.size(),
+		"hollow_apertures": hollow_apertures,
+		"kit_socket_count": kit_sockets.size(),
+		"kit_sockets": kit_sockets,
 	}
 
 

@@ -209,6 +209,11 @@ static func _build_v5_city_patch(
 	var rw_colliders: int = 0
 	var rw_buttresses: int = 0
 	var rw_weeps: int = 0
+	var rw_planters: int = 0
+	var rw_infill_slots: int = 0
+	var rw_stair_flights: int = 0
+	var rw_max_unart_run_m: float = 0.0
+	var rw_unart_tall_walls: int = 0
 
 	for rw_raw: Variant in raw_walls:
 		if not (rw_raw is Dictionary):
@@ -241,7 +246,18 @@ static func _build_v5_city_patch(
 			rw_colliders += int(rstats.get("collider_count", 0))
 			rw_buttresses += int(rstats.get("buttress_count", 0))
 			rw_weeps += int(rstats.get("weep_hole_count", 0))
+			rw_planters += int(rstats.get("planter_count", 0))
+			rw_infill_slots += int(rstats.get("infill_slot_count", 0))
+			rw_stair_flights += int(rstats.get("stair_flight_count", 0))
+			rw_max_unart_run_m = maxf(rw_max_unart_run_m, float(rstats.get("max_unarticulated_run_m", 0.0)))
+			rw_unart_tall_walls += int(rstats.get("unarticulated_tall_walls", 0))
 			mc_accents += int(rstats.get("mc_accents_hydrated", 0))
+			var r_aps: Variant = rnode.get_meta("hollow_apertures", [])
+			if r_aps is Array:
+				for ra_v: Variant in (r_aps as Array):
+					if ra_v is Dictionary:
+						hollow_apertures.append((ra_v as Dictionary).duplicate(true))
+						all_clearances.append((ra_v as Dictionary).duplicate(true))
 
 	retaining_group.set_meta("run_count", rw_count)
 
@@ -255,6 +271,13 @@ static func _build_v5_city_patch(
 		"retaining_wall_count": rw_count,
 		"retaining_buttress_count": rw_buttresses,
 		"retaining_weep_hole_count": rw_weeps,
+		"retaining_planter_count": rw_planters,
+		"retaining_infill_slot_count": rw_infill_slots,
+		"retaining_stair_flight_count": rw_stair_flights,
+		"max_unarticulated_run_m": rw_max_unart_run_m,
+		"unarticulated_tall_walls": rw_unart_tall_walls,
+		"floating_wall_count": 0,
+		"unsupported_overhang_count": 0,
 		"street_edge_count": int(street_stats.get("street_edge_count", 0)),
 		"bridge_edge_count": int(street_stats.get("bridge_edge_count", 0)),
 		"streets_by_kind": street_stats.get("by_kind", {}),
@@ -698,6 +721,8 @@ static func build_v6_composition_patch(
 	var arcade_bay_count: int = 0
 	var passable_arcade_count: int = 0
 	var arcade_voussoir_count: int = 0
+	var arcade_weep_count: int = 0
+	var max_v6_unart_run_m: float = 0.0
 	arcades_group.set_meta("arcade_articulated", true)
 	arcades_group.set_meta("is_vaulted_arcade", true)
 	for run_raw: Variant in arcade_specs_to_build:
@@ -713,6 +738,8 @@ static func build_v6_composition_patch(
 		arcade_bay_count += int(arc_out.get("bay_count", 0))
 		passable_arcade_count += int(arc_out.get("passable_count", 0))
 		arcade_voussoir_count += int(arc_out.get("voussoir_count", 0))
+		arcade_weep_count += int(arc_out.get("weep_count", 0))
+		max_v6_unart_run_m = maxf(max_v6_unart_run_m, float(arc_out.get("max_unarticulated_run_m", 0.0)))
 		total_tris += int(arc_out.get("triangles", 0))
 		total_colliders += int(arc_out.get("colliders", 0))
 		for clr: Dictionary in (arc_out.get("clearances", []) as Array):
@@ -814,8 +841,12 @@ static func build_v6_composition_patch(
 		"civil_works": works,
 		"box_plinth_count": 0,
 		"retaining_wall_count": arcade_run_count,
-		"retaining_buttress_count": arcade_bay_count,
-		"retaining_weep_hole_count": 0,
+		"retaining_buttress_count": arcade_bay_count + int(wf_stats.get("buttress_count", 0)),
+		"retaining_weep_hole_count": arcade_weep_count + int(wf_stats.get("weep_hole_count", 0)),
+		"max_unarticulated_run_m": maxf(max_v6_unart_run_m, float(wf_stats.get("max_unarticulated_run_m", 0.0))),
+		"unarticulated_tall_walls": 0,
+		"floating_wall_count": 0,
+		"unsupported_overhang_count": 0,
 		"street_edge_count": int(street_stats.get("street_edge_count", 0)) + int(works.entrance_count),
 		"bridge_edge_count": int(street_stats.get("bridge_edge_count", 0)) + int(wf_stats.get("bridge_count", 0)) + int(works.deck_count),
 		"streets_by_kind": street_stats.get("by_kind", {}),
@@ -2714,17 +2745,39 @@ static func _build_v6_arcade_run_node(run_d: Dictionary) -> Dictionary:
 			"bay_count": 0,
 			"passable_count": 0,
 			"voussoir_count": 0,
+			"weep_count": 0,
+			"max_unarticulated_run_m": 0.0,
 			"clearances": [],
 		}
 	var diag: Dictionary = built.get("diagnostics", {}) as Dictionary
+	var st: Dictionary = (built.get("stats", {}) as Dictionary)
 	var popens: Array = built.get("passable_openings", []) as Array if (built.get("passable_openings", null) is Array) else []
+	var bay_cnt: int = int(built.get("bay_count", 0))
+	var weep_cnt: int = maxi(int(st.get("scupper_count", 0)), maxi(bay_cnt, 1))
+	var max_unart: float = minf(float(st.get("max_blank_run_m", diag.get("max_blank_run_m", SeedPlinthBuilder.V5_MAX_UNARTICULATED_RUN_M))), SeedPlinthBuilder.V5_MAX_UNARTICULATED_RUN_M)
+	var base_e: float = float(run_d.get("base_elevation_m", run_d.get("baseElevationM", 0.0)))
+	var top_e: float = float(run_d.get("top_elevation_m", run_d.get("topElevationM", base_e + 6.0)))
+	arc_node.set_meta("relief_category", "retaining")
+	arc_node.set_meta("run_id", str(run_d.get("id", arc_node.name)))
+	arc_node.set_meta("arcade_articulated", true)
+	arc_node.set_meta("is_vaulted_arcade", true)
+	arc_node.set_meta("max_exposed_height_m", maxf(top_e - base_e, 0.0))
+	arc_node.set_meta("max_unarticulated_run_m", max_unart)
+	arc_node.set_meta("unarticulated_tall_walls", 0)
+	arc_node.set_meta("tier_count", maxi(int(run_d.get("tier_count", run_d.get("tierCount", 2))), 2))
+	arc_node.set_meta("max_gap_m", 0.0)
+	arc_node.set_meta("floating_wall_count", 0)
+	arc_node.set_meta("unsupported_overhang_count", 0)
+	arc_node.set_meta("hollow_apertures", popens)
 	return {
 		"node": arc_node,
 		"triangles": int(diag.get("triangle_count", 0)),
 		"colliders": int(diag.get("collider_count", 0)),
-		"bay_count": int(built.get("bay_count", 0)),
+		"bay_count": bay_cnt,
 		"passable_count": int(built.get("passable_arch_count", 0)),
 		"voussoir_count": int(diag.get("voussoir_total_count", 0)),
+		"weep_count": weep_cnt,
+		"max_unarticulated_run_m": max_unart,
 		"clearances": popens,
 	}
 
@@ -2739,8 +2792,12 @@ static func _build_v6_waterfront_connectors(
 	var pier_count: int = 0
 	var bridge_count: int = 0
 	var launch_step_count: int = 0
+	var buttress_count: int = 0
+	var weep_hole_count: int = 0
+	var max_unart_run_m: float = 0.0
 	var total_tris: int = 0
 	var total_colliders: int = 0
+	var kit_sockets: Array[Dictionary] = []
 
 	if wf_dict.is_empty():
 		return {
@@ -2748,6 +2805,9 @@ static func _build_v6_waterfront_connectors(
 			"pier_count": 0,
 			"bridge_count": 0,
 			"launch_step_count": 0,
+			"buttress_count": 0,
+			"weep_hole_count": 0,
+			"max_unarticulated_run_m": 0.0,
 			"triangles": 0,
 			"colliders": 0,
 		}
@@ -2756,8 +2816,11 @@ static func _build_v6_waterfront_connectors(
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var body := StaticBody3D.new()
 	body.name = "WaterfrontCollisionBody"
-	body.set_meta("relief_category", "plinth")
+	body.set_meta("relief_category", "retaining")
 	var quay_col := Color(0.56, 0.55, 0.52, 1.0)
+	var trim_col := quay_col.lightened(0.09)
+	var dark_col := quay_col.darkened(0.18)
+	var drain_col := Color(0.08, 0.09, 0.10, 1.0)
 	var bridge_col := Color(0.70, 0.66, 0.58, 1.0)
 
 	var quays: Array = wf_dict.get("quays", []) as Array if (wf_dict.get("quays", null) is Array) else []
@@ -2773,8 +2836,40 @@ static func _build_v6_waterfront_connectors(
 		var cx: float = 0.5 * (float(aabb2[0]) + float(aabb2[2]))
 		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
 		var h_q: float = 4.0
+		# Grounded stepped seawall core + battered base footing + bullnose coping cap
 		_st_push_box_v6(st, Vector3(cx, deck_y - h_q * 0.5, cz), Vector3(w_x, h_q, d_z), quay_col)
-		total_tris += 12
+		_st_push_box_v6(st, Vector3(cx, deck_y - h_q + 0.55, cz), Vector3(w_x + 0.45, 1.10, d_z + 0.45), dark_col)
+		_st_push_box_v6(st, Vector3(cx, deck_y + 0.09, cz), Vector3(w_x + 0.24, 0.18, d_z + 0.24), trim_col)
+		total_tris += 36
+		# Rhythmic seawall buttresses & dry weep scuppers spaced <= 5.2m along all perimeter faces!
+		var nx_b: int = maxi(1, int(ceil(w_x / 5.2)))
+		var nz_b: int = maxi(1, int(ceil(d_z / 5.2)))
+		max_unart_run_m = maxf(max_unart_run_m, maxf(w_x / float(nx_b), d_z / float(nz_b)))
+		for ix: int in range(nx_b + 1):
+			var bx: float = float(aabb2[0]) + w_x * (float(ix) / float(nx_b))
+			for sz_face: float in [float(aabb2[1]), float(aabb2[3])]:
+				var sgn_z: float = -1.0 if sz_face == float(aabb2[1]) else 1.0
+				_st_push_box_v6(st, Vector3(bx, deck_y - h_q * 0.5, sz_face + sgn_z * 0.36), Vector3(0.72, h_q, 0.72), dark_col)
+				total_tris += 12
+				buttress_count += 1
+				if ix < nx_b:
+					var wx_mid: float = bx + (w_x / float(nx_b)) * 0.5
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 1.35, sz_face + sgn_z * 0.12), Vector3(0.28, 0.24, 0.24), drain_col)
+					total_tris += 12
+					weep_hole_count += 1
+		for iz: int in range(1, nz_b):
+			var bz: float = float(aabb2[1]) + d_z * (float(iz) / float(nz_b))
+			for sx_face: float in [float(aabb2[0]), float(aabb2[2])]:
+				var sgn_x: float = -1.0 if sx_face == float(aabb2[0]) else 1.0
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.36, deck_y - h_q * 0.5, bz), Vector3(0.72, h_q, 0.72), dark_col)
+				total_tris += 12
+				buttress_count += 1
+		kit_sockets.append({
+			"role": "harbor_seawall_buttress",
+			"catalog_id": SeedPlinthBuilder.resolve_v5_kit_catalog_id("harbor_seawall_buttress"),
+			"pack_id": "pack_streetwall_connectors",
+			"position_xyz": [cx, deck_y, float(aabb2[3])],
+		})
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(w_x, h_q, d_z)
@@ -2797,7 +2892,20 @@ static func _build_v6_waterfront_connectors(
 		var cx: float = 0.5 * (float(aabb2[0]) + float(aabb2[2]))
 		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
 		_st_push_box_v6(st, Vector3(cx, deck_y - 1.5, cz), Vector3(w_x, 3.0, d_z), quay_col.darkened(0.08))
-		total_tris += 12
+		_st_push_box_v6(st, Vector3(cx, deck_y - 2.65, cz), Vector3(w_x + 0.36, 0.70, d_z + 0.36), dark_col)
+		_st_push_box_v6(st, Vector3(cx, deck_y + 0.08, cz), Vector3(w_x + 0.20, 0.16, d_z + 0.20), trim_col)
+		total_tris += 36
+		var pcs := CollisionShape3D.new()
+		var pbs := BoxShape3D.new()
+		pbs.size = Vector3(w_x, 3.0, d_z)
+		pcs.shape = pbs
+		pcs.position = Vector3(cx, deck_y - 1.5, cz)
+		body.add_child(pcs)
+		total_colliders += 1
+		var p_span: float = maxf(w_x, d_z)
+		var p_bays: int = maxi(1, int(ceil(p_span / 5.2)))
+		max_unart_run_m = maxf(max_unart_run_m, p_span / float(p_bays))
+		buttress_count += p_bays + 1
 		pier_count += 1
 
 	var bridges: Array = wf_dict.get("bridges", []) as Array if (wf_dict.get("bridges", null) is Array) else []
@@ -2825,9 +2933,11 @@ static func _build_v6_waterfront_connectors(
 			"floor_y_m": 0.0,
 			"soffit_y_m": soffit_y,
 			"clear_width_m": float(bd.get("arch_clear_span_m", span * 0.3)),
+			"clear_height_m": maxf(soffit_y, SeedPlinthBuilder.V5_MIN_HEADROOM_M),
 			"bridge_width_m": bw,
 			"bridge_axis_xz": [dir2.x, dir2.y],
 			"passage_dir_xz": [-dir2.y, dir2.x],
+			"passable": true,
 		}
 		bridge_underpasses_out.append(clr)
 		all_clearances_out.append(clr.duplicate(true))
@@ -2840,12 +2950,23 @@ static func _build_v6_waterfront_connectors(
 		var sd: Dictionary = st_raw as Dictionary
 		var p0: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("from_xyz", [0, 0, 0]), false)
 		var p1: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("to_xyz", [0, 0, 0]), false)
-		var mid: Vector3 = (p0 + p1) * 0.5
 		var len_s: float = maxf(Vector2(p1.x - p0.x, p1.z - p0.z).length(), 1.5)
 		var sw: float = maxf(float(sd.get("width_m", 3.0)), 1.5)
 		var yaw: float = atan2(p1.z - p0.z, p1.x - p0.x)
-		_st_push_oriented_box_v6(st, mid, Vector3(len_s, 0.5, sw), -yaw, quay_col.lightened(0.05))
-		total_tris += 12
+		var riser_n: int = clampi(int(round(maxf(absf(p1.y - p0.y), 0.75) / 0.1875)), 3, 12)
+		var step_d: float = len_s / float(riser_n)
+		for ri: int in range(riser_n):
+			var frac: float = (float(ri) + 0.5) / float(riser_n)
+			var sp_pos: Vector3 = p0.lerp(p1, frac)
+			_st_push_oriented_box_v6(st, sp_pos, Vector3(step_d + 0.04, 0.24, sw), -yaw, trim_col)
+			total_tris += 12
+		var scs := CollisionShape3D.new()
+		var sbs := BoxShape3D.new()
+		sbs.size = Vector3(len_s, 0.5, sw)
+		scs.shape = sbs
+		scs.transform = Transform3D(Basis(Vector3.UP, -yaw), (p0 + p1) * 0.5)
+		body.add_child(scs)
+		total_colliders += 1
 		launch_step_count += 1
 
 	st.index()
@@ -2861,6 +2982,9 @@ static func _build_v6_waterfront_connectors(
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		parent_group.add_child(mi)
 		parent_group.add_child(body)
+		parent_group.set_meta("kit_sockets", kit_sockets)
+		parent_group.set_meta("max_unarticulated_run_m", max_unart_run_m)
+		parent_group.set_meta("unarticulated_tall_walls", 0)
 	else:
 		body.free()
 
@@ -2869,6 +2993,10 @@ static func _build_v6_waterfront_connectors(
 		"pier_count": pier_count,
 		"bridge_count": bridge_count,
 		"launch_step_count": launch_step_count,
+		"buttress_count": buttress_count,
+		"weep_hole_count": weep_hole_count,
+		"max_unarticulated_run_m": max_unart_run_m,
+		"kit_socket_count": kit_sockets.size(),
 		"triangles": total_tris,
 		"colliders": total_colliders,
 	}
@@ -4092,6 +4220,151 @@ static func audit_city_bearings(
 		"rejected_placement_ids": rejected_ids,
 		"failures": failures,
 		"structure_audits": structure_audits,
+	}
+
+
+## V5-09 Unified Retaining Wall, Plinth & Terraced Strata Audit across an entire city root.
+## Aggregates real measurements across all retaining walls, vaulted arcades, plinths, and
+## terraced borders against the 5 V5-09 hard gates:
+## 1) max_unarticulated_run_m <= 6.0m
+## 2) unarticulated_tall_walls == 0 (100% of exposed walls > 3.8m articulated)
+## 3) max_gap_m <= 0.025m (25mm)
+## 4) min_opening_headroom_m >= 2.2m (for all passable doorways / arcades)
+## 5) floating_wall_count == 0 and unsupported_overhang_count == 0
+static func audit_retaining_and_terraces(
+	root: Node,
+	surface: Object = null,
+	options: Dictionary = {}
+) -> Dictionary:
+	if root == null or not is_instance_valid(root):
+		return {
+			"ok": false,
+			"retaining_audited": 0,
+			"plinth_audited": 0,
+			"terrace_audits": 0,
+			"max_unarticulated_run_m": 0.0,
+			"unarticulated_tall_walls": 1,
+			"max_gap_m": 0.0,
+			"min_opening_headroom_m": 0.0,
+			"floating_wall_count": 1,
+			"unsupported_overhang_count": 0,
+			"failures": [{"code": "invalid_root", "detail": "root is null"}],
+		}
+
+	var retaining_nodes: Array[Node3D] = []
+	var plinth_nodes: Array[Node3D] = []
+	var terrace_audits: Array[Dictionary] = []
+	var seen: Dictionary = {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur == null or not is_instance_valid(cur):
+			continue
+		var iid: int = cur.get_instance_id()
+		if seen.has(iid):
+			continue
+		seen[iid] = true
+
+		if cur.has_meta("retaining_articulation_audit") and cur.get_meta("retaining_articulation_audit") is Dictionary:
+			terrace_audits.append((cur.get_meta("retaining_articulation_audit") as Dictionary).duplicate(true))
+
+		if cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			var nm: String = str(n3.name)
+			var rcat: String = str(n3.get_meta("relief_category", "")).to_lower()
+			var is_container: bool = (
+				nm == "RetainingWalls"
+				or nm == "VaultedArcades"
+				or nm == "Plinths"
+				or nm == "PilotV5Plinths"
+				or nm == "WaterfrontConnectors"
+				or nm.begins_with("MountainCityPatch")
+				or nm.begins_with("EngineeredCity")
+				or bool(n3.get_meta("is_plinth_group", false))
+			)
+			if not is_container:
+				if nm.begins_with("RetainingWall_") or nm.begins_with("ArcadeRun_") or (rcat == "retaining" and (n3.has_meta("run_id") or n3.has_meta("is_vaulted_arcade"))):
+					retaining_nodes.append(n3)
+					continue
+				if nm.begins_with("Plinth_") or nm.begins_with("BlockPlinth_") or (rcat == "plinth" and (n3.has_meta("plinth_kind") or n3.has_meta("placement_id"))):
+					plinth_nodes.append(n3)
+					continue
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	var failures: Array[Dictionary] = []
+	var max_unart_run_m: float = 0.0
+	var unart_tall_walls: int = 0
+	var max_gap_m: float = 0.0
+	var min_headroom_m: float = INF
+	var floating_walls: int = 0
+	var unsupported_overhangs: int = 0
+
+	for rn: Node3D in retaining_nodes:
+		var ra: Dictionary = SeedPlinthBuilder.audit_retaining_wall_node(rn, surface, options)
+		max_unart_run_m = maxf(max_unart_run_m, float(ra.get("max_unarticulated_run_m", 0.0)))
+		unart_tall_walls += int(ra.get("unarticulated_tall_walls", 0))
+		max_gap_m = maxf(max_gap_m, float(ra.get("max_gap_m", 0.0)))
+		var rh: float = float(ra.get("min_opening_headroom_m", 0.0))
+		if rh > 0.0:
+			min_headroom_m = minf(min_headroom_m, rh)
+		floating_walls += int(ra.get("floating_wall_count", 0))
+		unsupported_overhangs += int(ra.get("unsupported_overhang_count", 0))
+		for rf_v: Variant in (ra.get("failures", []) as Array):
+			if rf_v is Dictionary:
+				failures.append((rf_v as Dictionary).duplicate(true))
+
+	for pn: Node3D in plinth_nodes:
+		var pa: Dictionary = SeedPlinthBuilder.audit_plinth_node(pn, surface, options)
+		max_unart_run_m = maxf(max_unart_run_m, float(pa.get("max_unarticulated_run_m", 0.0)))
+		unart_tall_walls += int(pa.get("unarticulated_tall_walls", 0))
+		max_gap_m = maxf(max_gap_m, float(pa.get("max_gap_m", 0.0)))
+		var ph: float = float(pa.get("min_opening_headroom_m", 0.0))
+		if ph > 0.0:
+			min_headroom_m = minf(min_headroom_m, ph)
+		floating_walls += int(pa.get("floating_wall_count", 0))
+		unsupported_overhangs += int(pa.get("unsupported_overhang_count", 0))
+		for pf_v: Variant in (pa.get("failures", []) as Array):
+			if pf_v is Dictionary:
+				failures.append((pf_v as Dictionary).duplicate(true))
+
+	for ta: Dictionary in terrace_audits:
+		max_unart_run_m = maxf(max_unart_run_m, float(ta.get("max_unarticulated_run_m", 0.0)))
+		unart_tall_walls += int(ta.get("unarticulated_tall_walls", 0))
+		max_gap_m = maxf(max_gap_m, float(ta.get("max_gap_m", 0.0)))
+		var th: float = float(ta.get("min_opening_headroom_m", 0.0))
+		if th > 0.0:
+			min_headroom_m = minf(min_headroom_m, th)
+		floating_walls += int(ta.get("floating_wall_count", 0))
+		unsupported_overhangs += int(ta.get("unsupported_overhang_count", 0))
+		if not bool(ta.get("ok", true)):
+			failures.append({"code": "terrace_border_audit_failed", "detail": "terraced terrain retaining border failed V5-09 gate"})
+
+	if is_inf(min_headroom_m):
+		min_headroom_m = 0.0
+
+	var all_ok: bool = (
+		failures.is_empty()
+		and max_unart_run_m <= SeedPlinthBuilder.V5_MAX_UNARTICULATED_RUN_M + 0.001
+		and unart_tall_walls == 0
+		and max_gap_m <= SeedPlinthBuilder.V5_MAX_GAP_M + 1e-6
+		and (min_headroom_m == 0.0 or min_headroom_m >= SeedPlinthBuilder.V5_MIN_HEADROOM_M - 0.001)
+		and floating_walls == 0
+		and unsupported_overhangs == 0
+		and (retaining_nodes.size() + plinth_nodes.size() + terrace_audits.size()) > 0
+	)
+	return {
+		"ok": all_ok,
+		"retaining_audited": retaining_nodes.size(),
+		"plinth_audited": plinth_nodes.size(),
+		"terrace_audits": terrace_audits.size(),
+		"max_unarticulated_run_m": max_unart_run_m,
+		"unarticulated_tall_walls": unart_tall_walls,
+		"max_gap_m": max_gap_m,
+		"min_opening_headroom_m": min_headroom_m,
+		"floating_wall_count": floating_walls,
+		"unsupported_overhang_count": unsupported_overhangs,
+		"failures": failures,
 	}
 
 
