@@ -3120,7 +3120,7 @@ function upgradeLaLabyrinthEntry(entry, cfg) {
 export const LABYRINTH_V3_CONFIGS = {
   c1_lab_aquifer_crystal_survey_shelter: laLabyrinthSpec(la34AquiferCrystalSurveyShelter, [135, 131, 129]),
   c1_lab_dwarven_runic_ward_stone_lodge: laLabyrinthSpec(la35DwarvenRunicWardStoneLodge, [186, 187, 153]),
-  c1_lab_enclave_deep_forge_rail_outpost: laLabyrinthSpec(la35EnclaveDeepForgeRailOutpost, [189, 170, 141]),
+  c1_lab_enclave_deep_forge_rail_outpost: laLabyrinthSpec(la35EnclaveDeepForgeRailOutpost, [189, 168, 141]),
   c1_lab_enclave_shadow_caravan_delver_camp: laLabyrinthSpec(la35EnclaveShadowCaravanDelverCamp, [158, 151, 142]),
   c1_lab_enclave_sporelight_myconid_wharf: laLabyrinthSpec(la35EnclaveSporelightMyconidWharf, [145, 124, 134]),
   c1_lab_enclave_sunken_crown_cistern_ward: laLabyrinthSpec(la35EnclaveSunkenCrownCisternWard, [169, 145, 159]),

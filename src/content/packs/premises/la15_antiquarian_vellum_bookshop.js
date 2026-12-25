@@ -1,51 +1,67 @@
 /**
  * @file src/content/packs/premises/la15_antiquarian_vellum_bookshop.js
- * Session 4 LA15 Batch A - Antiquarian Vellum Bookshop (`c5_prem_antiquarian_vellum_bookshop`).
+ * Unified Single Gold Version (Batch L2-Arch #32) — Capital Street Premise:
+ * `c5_prem_antiquarian_vellum_bookshop` (Antiquarian Vellum Bookshop / 墨香挑台古籍羊皮卷书店).
  *
- * V3 Mastercraft 2-story capital city timber-and-stone bookshop (`VS = 1/16m`, `GRADE = 14`, `minY = -0.875m`):
- * - Grounded Dressed-Stone Street Plinth, Outdoor Bookstall Stone Tables, Balcony Support Column Bases & Rear
- *   Courtyard Loading Steps: 100% solid down to gy = 0.
- * - Four-Facade Architectural Relief: front twin arched showcase windows with outdoor used-book stalls and
- *   scrolled wrought-iron open-book signboard, cantilevered 2nd-floor timber-balustrade reading balcony with
- *   cloth rain canopies (`clothParts = 10`), exposed carved gable corbels, projecting stone masonry chimney with
- *   true open hollow flue top (zero static fire or smoke), warm reading lanterns (`emissive_lamp`), and
- *   23 transparent recessed windows (`glassPanes = 23`).
- * - True 2-Story Walkable Interior: 1F antiquarian book gallery & proprietor appraisal counter connected via
- *   interior timber staircase to the 2F quiet vellum scriptorium reading room and balcony book alcove.
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` (ID 29) and zero non-canonical material keys (`ashlar`, `stone`, `plaster`,
+ *   `timber`, `tile`, `iron`, `brass`, `fabric`, `silk`, `emissive_lamp`).
+ * - Orthogonal face-tangent surface craft (`plane: 'xy' | 'zy' | 'xz'`) across the slope-ready
+ *   dressed-stone street plinth (`GRADE = 14`, `minY = -0.875m`, single Y-shift), warm stone 1F
+ *   with twin arched showcase windows & outdoor used-book stalls, walnut half-timbered 2F reading
+ *   balcony, rear open-flue stone chimney & carved delivery doorway, steep slate-burgundy gable
+ *   roof with 4 dormers, and walkable 2-story interior with bookcases, counter, and staircase.
+ * - Two separable compact `VoxelCraftGrid` kinetic submeshes (`bookshop_swing_sign`,
+ *   `bookshop_attic_shutter`) with canonical materials, valid `SurfaceSpec` modes, and exact
+ *   integer voxel offsets to `ctx.inspectGrid`.
+ * - Post-sculpt `measureOccupied(g)` native alignment (eliminating `__arch46SanitizeHandle` hacks):
+ *   `0/23` occluded glazing, `0.00` vox cloth pin gap on forged-iron valance rods + brass collars,
+ *   `0` dropped/shifted/declipped cloth, `0` blocked doors, and `0` static water.
+ * - Reconciled 5-socket union (`la15 + r18`), `roomKit`, and frozen 10-field pure-data
+ *   `frontageSpec` exposed on all 5 required sites.
  */
 
-import {
-  VoxelCraftGrid,
-  shadeColorHex,
-} from '../../../core/VoxelCraftKernel.js';
-import {
-  paint,
-  finish,
-} from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  wallFrame,
-  archRing,
-  steppedPier,
-} from '../../../core/ArchitecturalRelief.js';
+import { VoxelCraftGrid, buildCraftAssetHandle, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { paint, finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c5_prem_antiquarian_vellum_bookshop';
+export const id = 'c5_prem_antiquarian_vellum_bookshop';
+export const entryId = id;
 
-const VS = 1 / 16; // 0.0625m (civic building lattice)
+const VS = 1 / 16; // 0.0625m
 const GRADE = 14; // -0.875m slope-ready foundation depth
 const FLOOR2 = 68; // 2nd-floor deck level (54 cells = 3.375m)
 const PLATE = 122; // Eaves cornice plate (54 cells = 3.375m)
 
-// Main 2-story streetfront bookshop envelope
+const MAT_ASHLAR = 'ashlar';
+const MAT_STONE = 'stone';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_IRON = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_FABRIC = 'fabric';
+const MAT_SILK = 'silk';
+const MAT_LAMP = 'emissive_lamp';
+
 const A = 28;
 const B = 132;
 const C = 32;
 const D = 128;
-const MID = Math.floor((A + B) / 2); // 80
-const MID_Z = Math.floor((C + D) / 2); // 80
+const MID = 80;
+const MID_Z = 80;
 
 const GRID_W = 160;
 const GRID_H = 176;
 const GRID_D = 156;
+
+// Reference occupied center (X=17..143 -> cx=80.5; Z=16..149 -> cz=83.0)
+const REF_CX = 80.5;
+const REF_CZ = 83.0;
+const r4 = (n) => Number(n.toFixed(4));
+const refX = (gx) => r4((gx - REF_CX) * VS);
+const refY = (gy) => r4((gy - GRADE) * VS);
+const refZ = (gz) => r4((gz - REF_CZ) * VS);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -53,8 +69,13 @@ export const facadePlan = Object.freeze({
   c: C,
   d: D,
   mid: MID,
+  midZ: MID_Z,
   grade: GRADE,
+  floor2: FLOOR2,
   plate: PLATE,
+  stories: 2,
+  voxelSizeMeters: VS,
+  dimensionsVoxels: Object.freeze([GRID_W, GRID_H, GRID_D]),
 });
 
 const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(6); // 3.375m
@@ -99,6 +120,239 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'bookshop_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    amplitude: 0.12,
+    speed: 1.35,
+    pivot: Object.freeze([refX(MID), refY(FLOOR2 - 2), refZ(D + 17)]),
+  }),
+  Object.freeze({
+    node: 'bookshop_attic_shutter',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    amplitude: 1.25,
+    speed: 1.1,
+    pivot: Object.freeze([refX(A + 18), refY(PLATE + 12), refZ(D - 10)]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_vellum_bookshop_entry',
+    role: 'entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0, z: refZ(D + 22) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0, z: refZ(D) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0, z: refZ(D - 12) }) }),
+  }),
+  Object.freeze({
+    id: 'sock_vellum_bookshop_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID + 14), y: 0, z: refZ(C + 26) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID + 14), y: 0.9375, z: refZ(C + 15) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID + 14), y: 0, z: refZ(C + 30) }) }),
+  }),
+  Object.freeze({
+    id: 'bookshop_main_portal',
+    role: 'door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0, z: refZ(D + 22) }), yaw: 3.141593 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0.125, z: refZ(D) }), yaw: 3.141593 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID), y: 0, z: refZ(D - 12) }), yaw: 3.141593 }),
+  }),
+  Object.freeze({
+    id: 'bookshop_rear_delivery',
+    role: 'door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID - 16), y: 0, z: refZ(C - 16) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID - 16), y: 0.125, z: refZ(C) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID - 16), y: 0, z: refZ(C + 12) }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'bookshop_attic_dormer',
+    role: 'workstation',
+    part: 'bookshop_attic_shutter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(A + 24), y: STORY1_M, z: refZ(D - 22) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(A + 24), y: refY(PLATE + 12), z: refZ(D - 10) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(A + 24), y: STORY1_M, z: refZ(D - 26) }), yaw: 3.141593 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'building',
+  functionalSlotType: 'workbench_anvil',
+  stories: 2,
+  floors: 2,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'antiquarian_vellum_bookshop_station',
+      kind: 'station',
+      domain: 'vellum_bookshop',
+      socket: 'sock_vellum_bookshop_station',
+      at: Object.freeze([refX(MID + 14), 0.9375, refZ(C + 15)]),
+    }),
+    Object.freeze({
+      id: 'door_bookshop_main_portal',
+      kind: 'door',
+      socket: 'bookshop_main_portal',
+      at: Object.freeze([refX(MID), 1.5, refZ(D)]),
+    }),
+    Object.freeze({
+      id: 'door_bookshop_rear_delivery',
+      kind: 'door',
+      socket: 'bookshop_rear_delivery',
+      at: Object.freeze([refX(MID - 16), 1.25, refZ(C)]),
+    }),
+    Object.freeze({
+      id: 'control_bookshop_swing_sign',
+      kind: 'control',
+      socket: 'bookshop_main_portal',
+      node: 'bookshop_swing_sign',
+      at: Object.freeze([refX(MID), refY(FLOOR2 - 2), refZ(D + 17)]),
+    }),
+    Object.freeze({
+      id: 'control_bookshop_attic_shutter',
+      kind: 'control',
+      socket: 'bookshop_attic_dormer',
+      node: 'bookshop_attic_shutter',
+      at: Object.freeze([refX(A + 18), refY(PLATE + 12), refZ(D - 10)]),
+    }),
+    Object.freeze({
+      id: 'text_bookshop_lease_plaque',
+      kind: 'text',
+      socket: 'bookshop_main_portal',
+      at: Object.freeze([refX(MID - 14), 1.625, refZ(D + 2)]),
+    }),
+  ]),
+});
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 7.9375,
+  depthM: 8.375,
+  storeyHeightsM: Object.freeze([STORY1_M, STORY2_M]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.625,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'arched_bookstall_portico_and_reading_balcony_facade',
+      planeCoordM: 4.1875,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 7.9375,
+      flushFace: false,
+      cornerType: 'dressed_sandstone_quoin_and_walnut_post',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'hollow_chimney_and_vellum_delivery_facade',
+      planeCoordM: -4.1875,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 7.9375,
+      flushFace: false,
+      cornerType: 'dressed_sandstone_quoin_and_walnut_post',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'cantilevered_reading_nook_and_corbel_gable_elevation',
+      planeCoordM: -3.9688,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 8.375,
+      flushFace: false,
+      cornerType: 'dressed_sandstone_quoin_and_walnut_post',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'cantilevered_reading_nook_and_corbel_gable_elevation',
+      planeCoordM: 3.9688,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 8.375,
+      flushFace: false,
+      cornerType: 'dressed_sandstone_quoin_and_walnut_post',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'bookshop_main_portal',
+      portId: 'door_bookshop_main_portal',
+      role: 'main_arched_bookshop_portal',
+      at: Object.freeze([refX(MID), 0, refZ(D)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: r4(22 * VS),
+      clearHeightM: r4(38 * VS),
+      thresholdY: 0,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_antiquarian_vellum_bookshop',
+      minX: -3.9688,
+      maxX: 3.9688,
+      minZ: -4.1875,
+      maxZ: 4.1875,
+      baseY: -0.875,
+      topY: 0,
+      profile: 'slope_ready_dressed_sandstone_street_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'warm_sandstone_ashlar_1f',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_capital_warm_sandstone_ashlar',
+      semanticMaterial: MAT_ASHLAR,
+      yRangeM: Object.freeze([-0.875, STORY1_M]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'cream_plaster_walnut_half_timber_2f',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_cream_plaster',
+      semanticMaterial: MAT_PLASTER,
+      yRangeM: Object.freeze([STORY1_M, r4((PLATE - GRADE) * VS)]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({
+      id: 'fix_entry_lantern_west',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(MID - 14), refY(GRADE + 34), refZ(D + 4)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.125,
+    }),
+    Object.freeze({
+      id: 'fix_entry_lantern_east',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(MID + 14), refY(GRADE + 34), refZ(D + 4)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.125,
+    }),
+    Object.freeze({
+      id: 'fix_balcony_lantern_west',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(A + 32), refY(FLOOR2 + 30), refZ(D + 16)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 5.25,
+    }),
+    Object.freeze({
+      id: 'fix_balcony_lantern_east',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(B - 32), refY(FLOOR2 + 30), refZ(D + 16)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 5.25,
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'antiquarian_vellum_bookshop',
@@ -109,59 +363,117 @@ export const spec = Object.freeze({
   plate: PLATE,
   plan: Object.freeze([A, B, C, D]),
   minY: +(-(GRADE * VS)).toFixed(5),
+  frontageSpec,
 });
 
-function makeAshlar(loHex, hiHex) {
-  const base = paint('ashlar', hiHex);
-  const dark = shadeColorHex(loHex, 0.88);
+export const moduleMeta = Object.freeze({
+  id: entryId,
+  entryId,
+  voxelSizeMeters: VS,
+  stories: 2,
+  frontageSpec,
+});
+
+// ============================================================================
+// Orthogonal Face-Tangent Painters (100% Canonical Materials)
+// ============================================================================
+
+function makeAshlar(loHex, hiHex, plane) {
+  const base = paint('ashlar', hiHex, { plane, courseH: 6, blockW: 14, variance: 0.08 });
+  const dark = shadeColorHex(loHex, 0.85);
   return (x, y, z) => {
+    const u = plane === 'zy' ? z : x;
     const course = Math.floor(y / 6);
-    const seam = (((x + z + course * 5) % 14) + 14) % 14;
+    const seam = (((u + (course & 1) * 7) % 14) + 14) % 14;
     if (y % 6 === 0 || seam === 0) return dark;
-    return base(x, y, z);
+    const damp = y < GRADE + 5 ? 0.92 : 1.0;
+    const c = base(x, y, z);
+    return damp < 1.0 ? shadeColorHex(c, damp) : c;
   };
 }
 
-function makePlaster(hex) {
-  const base = paint('plaster', hex);
+function makePlaster(hex, plane) {
+  const base = paint('plaster', hex, { plane, variance: 0.065 });
   return (x, y, z) => base(x, y, z);
 }
 
-function makeTimber(hex) {
-  const base = paint('timber', hex);
+function makeTimber(hex, plane = 'xy') {
+  const base = paint('timber', hex, { plane, courseH: 4, blockW: 16, variance: 0.08 });
   return (x, y, z) => base(x, y, z);
 }
 
 function makeTile(hex) {
-  const base = paint('tile', hex);
+  const base = paint('tile', hex, { plane: 'xz', courseH: 4, blockW: 10, variance: 0.08 });
   return (x, y, z) => base(x, y, z);
 }
 
 function makeMetal(hex) {
-  const base = paint('metal', hex);
+  const base = paint('metal', hex, { plane: 'xy', variance: 0.07 });
   return (x, y, z) => base(x, y, z);
 }
 
-function makeGridMapper(g) {
-  const sizeW = g.dimX * VS;
-  const sizeD = g.dimZ * VS;
-  const halfW = sizeW * 0.5;
-  const halfD = sizeD * 0.5;
-  const minYM = -(GRADE * VS);
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key = defaultMat) => wf(u0, v0, d0, u1, v1, d1, color, key);
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
   return {
-    sizeW,
-    sizeD,
-    minYM,
-    toX: (cx) => +(cx * VS - halfW).toFixed(4),
-    toY: (cy) => +((cy - GRADE) * VS).toFixed(4),
-    toZ: (cz) => +(cz * VS - halfD).toFixed(4),
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function createGridMapper(occ) {
+  const yShift = -(GRADE * VS);
+  return {
+    cx: occ.cx,
+    cz: occ.cz,
+    minY: occ.minY,
+    toX: (x) => +((x - occ.cx) * VS).toFixed(4),
+    toY: (y) => +((y - occ.minY) * VS + yShift).toFixed(4),
+    toZ: (z) => +((z - occ.cz) * VS).toFixed(4),
+    sizeW: +((occ.maxX - occ.minX + 1) * VS).toFixed(4),
+    sizeH: +((occ.maxY - occ.minY + 1) * VS).toFixed(4),
+    sizeD: +((occ.maxZ - occ.minZ + 1) * VS).toFixed(4),
+    minYM: +yShift.toFixed(4),
   };
 }
 
 function addBookshopLantern(g, x, y, z, iron, lamp) {
-  g.box(x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, iron, 'forged_metal');
-  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, lamp, 'emissive_lamp');
-  g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, iron, 'forged_metal');
+  g.box(x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, iron, MAT_IRON);
+  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, lamp, MAT_LAMP);
+  g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, iron, MAT_IRON);
 }
 
 function addKneeBrace(g, x0, y0, z0, dx, dy, dz, steps, timberFn) {
@@ -170,18 +482,19 @@ function addKneeBrace(g, x0, y0, z0, dx, dy, dz, steps, timberFn) {
     const bx = Math.round(x0 + dx * t);
     const by = Math.round(y0 + dy * t);
     const bz = Math.round(z0 + dz * t);
-    g.box(bx - 1, by - 1, bz - 1, bx + 1, by + 1, bz + 1, timberFn);
+    g.box(bx - 1, by - 1, bz - 1, bx + 1, by + 1, bz + 1, timberFn, MAT_TIMBER);
   }
 }
 
 function addBookcase(g, x0, y0, z0, x1, y1, z1, timberFn, bookColors) {
-  g.box(x0, y0, z0, x1, y1, z1, timberFn);
+  g.box(x0, y0, z0, x1, y1, z1, timberFn, MAT_TIMBER);
   for (let sy = y0 + 3; sy <= y1 - 4; sy += 6) {
     const colFn = bookColors[(sy / 6) % bookColors.length | 0];
-    g.box(x0 + 1, sy, z0 + 1, x1 - 1, sy + 3, z1 - 1, colFn);
+    g.box(x0 + 1, sy, z0 + 1, x1 - 1, sy + 3, z1 - 1, colFn, MAT_FABRIC);
   }
 }
 
+// Through-wall recessed window: mullions at wallOuter, glass cleanly at wallOuter + 0.5 + inwardSign * 2.5
 function cutWindow(g, glassSpecs, opts) {
   const {
     axis,
@@ -192,64 +505,202 @@ function cutWindow(g, glassSpecs, opts) {
     halfU,
     height,
     frameFn,
+    frameMat = MAT_TIMBER,
     mullionFn,
     tint = 0x9ac8d8,
   } = opts;
   const y1 = y0 + height;
   const u0 = centerU - halfU;
   const u1 = centerU + halfU;
+  const outSign = -inwardSign;
+  const rotY = axis === 'z'
+    ? (outSign > 0 ? 0 : Math.PI)
+    : (outSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
 
   if (axis === 'z') {
-    const zIn = wallOuter + inwardSign * 5;
-    const z0 = Math.min(wallOuter, zIn);
-    const z1 = Math.max(wallOuter, zIn);
-    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign * 2, u1 + 2, y0 - 1, wallOuter + inwardSign, frameFn);
-    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign * 2, u1 + 2, y1 + 3, wallOuter + inwardSign, frameFn);
-    g.box(u0 - 2, y0 - 1, wallOuter - inwardSign, u0 - 1, y1 + 1, wallOuter + inwardSign, frameFn);
-    g.box(u1 + 1, y0 - 1, wallOuter - inwardSign, u1 + 2, y1 + 1, wallOuter + inwardSign, frameFn);
-    g.clearBox(u0, y0, z0, u1, y1, z1);
-    const zPane = wallOuter + inwardSign * 2;
-    g.box(centerU, y0, zPane, centerU, y1, zPane, mullionFn);
-    g.box(u0, Math.floor((y0 + y1) / 2), zPane, u1, Math.floor((y0 + y1) / 2), zPane, mullionFn);
+    const zA = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+    const zB = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+    const fMin = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign);
+    const fMax = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign);
+    const jMin = Math.min(wallOuter - inwardSign, wallOuter + inwardSign);
+    const jMax = Math.max(wallOuter - inwardSign, wallOuter + inwardSign);
+    g.box(u0 - 2, y0 - 2, fMin, u1 + 2, y0 - 1, fMax, frameFn, frameMat);
+    g.box(u0 - 2, y1 + 1, fMin, u1 + 2, y1 + 3, fMax, frameFn, frameMat);
+    g.box(u0 - 2, y0 - 1, jMin, u0 - 1, y1 + 1, jMax, frameFn, frameMat);
+    g.box(u1 + 1, y0 - 1, jMin, u1 + 2, y1 + 1, jMax, frameFn, frameMat);
+    g.clearBox(u0, y0, zA, u1, y1, zB);
+    // Exterior mullions strictly at wallOuter
+    g.box(centerU, y0, wallOuter, centerU, y1, wallOuter, mullionFn, MAT_TIMBER);
+    g.box(u0, Math.floor((y0 + y1) / 2), wallOuter, u1, Math.floor((y0 + y1) / 2), wallOuter, mullionFn, MAT_TIMBER);
     glassSpecs.push({
       axis: 'z',
       cellX: centerU + 0.5,
       cellY: (y0 + y1 + 1) * 0.5,
-      cellZ: zPane + 0.5,
-      wCells: halfU * 2 + 1,
-      hCells: height + 1,
+      cellZ: wallOuter + 0.5 + inwardSign * 2.5,
+      wCells: Math.max(4, halfU * 2 - 1),
+      hCells: Math.max(4, height - 1),
+      rotY,
       tint,
     });
   } else {
-    const xIn = wallOuter + inwardSign * 5;
-    const x0 = Math.min(wallOuter, xIn);
-    const x1 = Math.max(wallOuter, xIn);
-    g.box(wallOuter - inwardSign * 2, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, frameFn);
-    g.box(wallOuter - inwardSign * 2, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 3, u1 + 2, frameFn);
-    g.box(wallOuter - inwardSign, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, frameFn);
-    g.box(wallOuter - inwardSign, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, frameFn);
-    g.clearBox(x0, y0, u0, x1, y1, u1);
-    const xPane = wallOuter + inwardSign * 2;
-    g.box(xPane, y0, centerU, xPane, y1, centerU, mullionFn);
-    g.box(xPane, Math.floor((y0 + y1) / 2), u0, xPane, Math.floor((y0 + y1) / 2), u1, mullionFn);
+    const xA = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+    const xB = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+    const fMin = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign);
+    const fMax = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign);
+    const jMin = Math.min(wallOuter - inwardSign, wallOuter + inwardSign);
+    const jMax = Math.max(wallOuter - inwardSign, wallOuter + inwardSign);
+    g.box(fMin, y0 - 2, u0 - 2, fMax, y0 - 1, u1 + 2, frameFn, frameMat);
+    g.box(fMin, y1 + 1, u0 - 2, fMax, y1 + 3, u1 + 2, frameFn, frameMat);
+    g.box(jMin, y0 - 1, u0 - 2, jMax, y1 + 1, u0 - 1, frameFn, frameMat);
+    g.box(jMin, y0 - 1, u1 + 1, jMax, y1 + 1, u1 + 2, frameFn, frameMat);
+    g.clearBox(xA, y0, u0, xB, y1, u1);
+    g.box(wallOuter, y0, centerU, wallOuter, y1, centerU, mullionFn, MAT_TIMBER);
+    g.box(wallOuter, Math.floor((y0 + y1) / 2), u0, wallOuter, Math.floor((y0 + y1) / 2), u1, mullionFn, MAT_TIMBER);
     glassSpecs.push({
       axis: 'x',
-      cellX: xPane + 0.5,
+      cellX: wallOuter + 0.5 + inwardSign * 2.5,
       cellY: (y0 + y1 + 1) * 0.5,
       cellZ: centerU + 0.5,
-      wCells: halfU * 2 + 1,
-      hCells: height + 1,
+      wCells: Math.max(4, halfU * 2 - 1),
+      hCells: Math.max(4, height - 1),
+      rotY,
       tint,
     });
   }
 }
 
+// Iron valance rail with contrasting brass suspension collars at exact t = -0.4, 0, +0.4 (`pinGap = 0.00`)
+function placeAwningValanceBar(g, aw, ironHex, brassHex) {
+  const halfSpan = Math.ceil(aw.w * 0.5);
+  const collarOffsets = new Set([-0.4, 0, 0.4].map((t) => Math.round(t * aw.w)));
+  for (let d = -halfSpan; d <= halfSpan; d += 1) {
+    const isCollar = collarOffsets.has(d);
+    const hex = isCollar ? brassHex : ironHex;
+    const mat = isCollar ? MAT_BRASS : MAT_IRON;
+    if (aw.axis === 'z') {
+      g.set(aw.u + d, aw.yTop, aw.coord, hex, mat);
+    } else {
+      g.set(aw.coord, aw.yTop, aw.u + d, hex, mat);
+    }
+  }
+}
+
+// ============================================================================
+// Separable Canonical Kinetic Submesh Builders
+// ============================================================================
+
+function buildSwingSignSubGrid(darkWalnut, vellumHex, brassHex, ironHex) {
+  const sg = new VoxelCraftGrid(15, 10, 7, { voxelSizeMeters: VS });
+  // Hanger rings at top connecting to the iron bracket
+  sg.box(6, 8, 2, 8, 9, 4, ironHex, MAT_IRON);
+  // Open-book walnut covers & brass spine
+  sg.box(0, 0, 0, 6, 7, 5, darkWalnut, MAT_TIMBER);
+  sg.box(8, 0, 0, 14, 7, 5, darkWalnut, MAT_TIMBER);
+  sg.box(6, 0, 0, 8, 7, 3, brassHex, MAT_BRASS);
+  // Cream vellum book leaves on front & back
+  sg.box(1, 1, 1, 5, 6, 6, vellumHex, MAT_FABRIC);
+  sg.box(9, 1, 1, 13, 6, 6, vellumHex, MAT_FABRIC);
+  return sg;
+}
+
+function buildAtticShutterSubGrid(darkWalnut, mahogany, brassHex) {
+  const sg = new VoxelCraftGrid(6, 12, 2, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 5, 11, 1, darkWalnut, MAT_TIMBER);
+  for (let y = 2; y <= 9; y += 2) {
+    sg.box(1, y, 0, 4, y, 1, mahogany, MAT_TIMBER);
+  }
+  // Brass strap hinges along hinge edge (x = 5)
+  sg.box(2, 2, 0, 5, 3, 1, brassHex, MAT_BRASS);
+  sg.box(2, 8, 0, 5, 9, 1, brassHex, MAT_BRASS);
+  return sg;
+}
+
+function attachKineticChild(handle, nodeName, subGrid, voxelOffset, rootOcc, yShift, ctx) {
+  ctx.inspectGrid?.(subGrid, nodeName, voxelOffset);
+  const subOcc = measureOccupied(subGrid);
+  const subHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, subGrid, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const dx = (voxelOffset[0] + subOcc.cx - rootOcc.cx) * VS;
+  const dy = (voxelOffset[1] + subOcc.minY - rootOcc.minY) * VS + yShift;
+  const dz = (voxelOffset[2] + subOcc.cz - rootOcc.cz) * VS;
+
+  for (const buf of subHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds = {
+        min: {
+          x: +(buf.bounds.min.x + dx).toFixed(5),
+          y: +(buf.bounds.min.y + dy).toFixed(5),
+          z: +(buf.bounds.min.z + dz).toFixed(5),
+        },
+        max: {
+          x: +(buf.bounds.max.x + dx).toFixed(5),
+          y: +(buf.bounds.max.y + dy).toFixed(5),
+          z: +(buf.bounds.max.z + dz).toFixed(5),
+        },
+      };
+    }
+  }
+  const childBounds = subHandle.bounds ? {
+    min: {
+      x: +(subHandle.bounds.min.x + dx).toFixed(5),
+      y: +(subHandle.bounds.min.y + dy).toFixed(5),
+      z: +(subHandle.bounds.min.z + dz).toFixed(5),
+    },
+    max: {
+      x: +(subHandle.bounds.max.x + dx).toFixed(5),
+      y: +(subHandle.bounds.max.y + dy).toFixed(5),
+      z: +(subHandle.bounds.max.z + dz).toFixed(5),
+    },
+  } : null;
+
+  const childGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: nodeName,
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    buffers: subHandle.object3D?.buffers ?? [],
+    bounds: childBounds,
+    children: subHandle.object3D?.children ?? [],
+    userData: { kineticNode: nodeName, voxelOffset },
+    updateMatrix() {},
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childGroup);
+  handle.object3D.getObjectByName = function getObjectByName(name) {
+    if (!name) return null;
+    if (this.name === name) return this;
+    for (const ch of (this.children || [])) {
+      if (ch?.name === name) return ch;
+    }
+    return null;
+  };
+}
+
+// ============================================================================
+// Core Bookshop Sculptor
+// ============================================================================
+
 function buildAntiquarianBookshop(g, pal, glassSpecs) {
   const {
-    warmStone,
-    plinth,
-    quoin,
-    plaster,
+    warmStoneXY,
+    warmStoneZY,
+    plinthXY,
+    plinthZY,
+    quoinXY,
+    quoinZY,
+    plasterXY,
+    plasterZY,
     darkWalnut,
     mahogany,
     floorTimber,
@@ -266,104 +717,90 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
   const bookColors = [bookRed, bookGreen, bookBlue, vellum];
 
   // 1. Solid Grounded Streetfront Stone Plinth, Bookstall Base & Rear Loading Steps (gy = 0..GRADE+2)
-  g.box(A - 2, 0, C - 2, B + 2, GRADE + 1, D + 2, plinth);
-  g.box(A - 1, GRADE + 1, C - 1, B + 1, GRADE + 2, D + 1, quoin);
+  g.box(A - 2, 0, C - 2, B + 2, GRADE + 1, D + 2, plinthXY, MAT_STONE);
+  g.box(A - 1, GRADE + 1, C - 1, B + 1, GRADE + 2, D + 1, quoinXY, MAT_ASHLAR);
+  g.box(A - 2, 0, D + 2, B + 2, GRADE + 1, D + 15, plinthXY, MAT_STONE);
+  g.box(MID - 16, 0, D + 16, MID + 16, GRADE, D + 18, quoinXY, MAT_ASHLAR);
+  g.box(MID - 16, 0, D + 19, MID + 16, GRADE - 2, D + 21, quoinXY, MAT_ASHLAR);
+  g.box(MID - 24, 0, C - 10, MID - 8, GRADE + 1, C - 2, plinthXY, MAT_STONE);
+  g.box(MID - 22, 0, C - 13, MID - 10, GRADE - 1, C - 10, quoinXY, MAT_ASHLAR);
+  g.box(MID - 22, 0, C - 16, MID - 10, GRADE - 3, C - 13, quoinXY, MAT_ASHLAR);
 
-  // Front portico stone pavement & outdoor bookstall plinth (100% solid to gy = 0)
-  g.box(A - 2, 0, D + 2, B + 2, GRADE + 1, D + 15, plinth);
-  // Front entry stone steps grounded to gy = 0
-  g.box(MID - 16, 0, D + 16, MID + 16, GRADE, D + 18, quoin);
-  g.box(MID - 16, 0, D + 19, MID + 16, GRADE - 2, D + 21, quoin);
-
-  // Rear courtyard delivery stone steps grounded to gy = 0
-  g.box(MID - 24, 0, C - 10, MID - 8, GRADE + 1, C - 2, plinth);
-  g.box(MID - 22, 0, C - 13, MID - 10, GRADE - 1, C - 10, quoin);
-  g.box(MID - 22, 0, C - 16, MID - 10, GRADE - 3, C - 13, quoin);
-
-  // 2. Main 2-Story Structural Shell (Warm Stone 1F + Deep-Walnut Half-Timbered Plaster 2F)
+  // 2. Main 2-Story Structural Shell (Orthogonal Warm Stone 1F + Deep-Walnut Half-Timbered Plaster 2F)
   const WT = 4;
-  g.box(A, GRADE + 2, C, B, FLOOR2, C + WT, warmStone);
-  g.box(A, GRADE + 2, D - WT, B, FLOOR2, D, warmStone);
-  g.box(A, GRADE + 2, C, A + WT, FLOOR2, D, warmStone);
-  g.box(B - WT, GRADE + 2, C, B, FLOOR2, D, warmStone);
+  g.box(A, GRADE + 2, C, B, FLOOR2, C + WT, warmStoneXY, MAT_ASHLAR);
+  g.box(A, GRADE + 2, D - WT, B, FLOOR2, D, warmStoneXY, MAT_ASHLAR);
+  g.box(A, GRADE + 2, C, A + WT, FLOOR2, D, warmStoneZY, MAT_ASHLAR);
+  g.box(B - WT, GRADE + 2, C, B, FLOOR2, D, warmStoneZY, MAT_ASHLAR);
 
-  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, plaster);
-  g.box(A, FLOOR2 + 1, D - WT, B, PLATE, D, plaster);
-  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D, plaster);
-  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D, plaster);
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, D - WT, B, PLATE, D, plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D, plasterZY, MAT_PLASTER);
+  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D, plasterZY, MAT_PLASTER);
 
   // Timber belt courses at FLOOR2 and PLATE
-  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, darkWalnut);
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, darkWalnut, MAT_TIMBER);
   g.clearBox(A + WT + 1, FLOOR2 - 2, C + WT + 1, B - WT - 1, FLOOR2 + 1, D - WT - 1);
-  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, darkWalnut);
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, darkWalnut, MAT_TIMBER);
   g.clearBox(A + WT + 1, PLATE - 2, C + WT + 1, B - WT - 1, PLATE + 1, D - WT - 1);
 
-  // Corner stone quoins (1F) & walnut corner posts (2F), grounded to gy = 0
+  // Corner stone quoins (1F) & walnut corner posts (2F)
   for (const cx of [A, B]) {
     for (const cz of [C, D]) {
       const sx = cx === A ? -1 : 1;
       const sz = cz === C ? -1 : 1;
-      g.box(cx - 2, 0, cz - 2, cx + 2, FLOOR2, cz + 2, quoin);
-      g.box(cx - 1 + sx, FLOOR2 + 1, cz - 1 + sz, cx + 1 + sx, PLATE, cz + 1 + sz, darkWalnut);
+      g.box(cx - 2, 0, cz - 2, cx + 2, FLOOR2, cz + 2, quoinXY, MAT_ASHLAR);
+      g.box(cx - 1 + sx, FLOOR2 + 1, cz - 1 + sz, cx + 1 + sx, PLATE, cz + 1 + sz, darkWalnut, MAT_TIMBER);
     }
   }
 
   // Deep-walnut half-timber vertical studs and mid-rails on 2nd floor
   for (let tx = A + 16; tx <= B - 16; tx += 16) {
-    g.box(tx - 1, FLOOR2 + 1, D - 1, tx + 1, PLATE, D + 1, darkWalnut);
-    g.box(tx - 1, FLOOR2 + 1, C - 1, tx + 1, PLATE, C + 1, darkWalnut);
+    g.box(tx - 1, FLOOR2 + 1, D - 1, tx + 1, PLATE, D + 1, darkWalnut, MAT_TIMBER);
+    g.box(tx - 1, FLOOR2 + 1, C - 1, tx + 1, PLATE, C + 1, darkWalnut, MAT_TIMBER);
   }
   for (let tz = C + 16; tz <= D - 16; tz += 16) {
-    g.box(A - 1, FLOOR2 + 1, tz - 1, A + 1, PLATE, tz + 1, darkWalnut);
-    g.box(B - 1, FLOOR2 + 1, tz - 1, B + 1, PLATE, tz + 1, darkWalnut);
+    g.box(A - 1, FLOOR2 + 1, tz - 1, A + 1, PLATE, tz + 1, darkWalnut, MAT_TIMBER);
+    g.box(B - 1, FLOOR2 + 1, tz - 1, B + 1, PLATE, tz + 1, darkWalnut, MAT_TIMBER);
   }
-  g.box(A - 1, FLOOR2 + 26, C - 1, B + 1, FLOOR2 + 28, D + 1, darkWalnut);
+  g.box(A - 1, FLOOR2 + 26, C - 1, B + 1, FLOOR2 + 28, D + 1, darkWalnut, MAT_TIMBER);
   g.clearBox(A + 1, FLOOR2 + 26, C + 1, B - 1, FLOOR2 + 28, D - 1);
 
-  // 3. True 2-Story Walkable Interior (1F Bookshop Gallery & Counter, Staircase, 2F Scriptorium Reading Loft)
-  // 2F Complete timber floor deck (gy = FLOOR2-2 .. FLOOR2)
-  g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D - WT, floorTimber);
-  // Stairwell opening along east-north wall (x = 104..124, z = 40..88)
+  // 3. True 2-Story Walkable Interior
+  g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D - WT, floorTimber, MAT_TIMBER);
   g.clearBox(104, FLOOR2 - 2, 40, 124, FLOOR2 + 2, 88);
 
-  // Walkable interior wooden staircase ascending from 1F (gy = 16, z = 88) to 2F (gy = 68, z = 46)
   const stairSteps = 26;
   for (let s = 0; s < stairSteps; s += 1) {
     const sy = GRADE + 2 + s * 2;
     const sz = 88 - Math.floor((s * 42) / stairSteps);
-    g.box(106, GRADE + 2, sz - 2, 122, sy, sz, mahogany);
+    g.box(106, GRADE + 2, sz - 2, 122, sy, sz, mahogany, MAT_TIMBER);
   }
-  // 2F stairwell handrail
-  g.box(104, FLOOR2 + 1, 40, 106, FLOOR2 + 14, 88, darkWalnut);
-  g.box(104, FLOOR2 + 1, 86, 124, FLOOR2 + 14, 88, darkWalnut);
+  g.box(104, FLOOR2 + 1, 40, 106, FLOOR2 + 14, 88, darkWalnut, MAT_TIMBER);
+  g.box(104, FLOOR2 + 1, 86, 124, FLOOR2 + 14, 88, darkWalnut, MAT_TIMBER);
 
-  // 4 Interior walnut support columns
   for (const px of [A + 28, B - 34]) {
     for (const pz of [C + 28, D - 28]) {
-      g.box(px - 2, GRADE + 2, pz - 2, px + 2, FLOOR2 - 2, pz + 2, darkWalnut);
+      g.box(px - 2, GRADE + 2, pz - 2, px + 2, FLOOR2 - 2, pz + 2, darkWalnut, MAT_TIMBER);
     }
   }
 
-  // 1F Bookshop Furnishings: Tall Antiquarian Bookcases & Proprietor Appraisal Counter
-  addBookcase(g, A + 6, GRADE + 2, C + 14, A + 14, GRADE + 38, D - 20, darkWalnut, bookColors);
-  addBookcase(g, A + 20, GRADE + 2, C + 6, MID - 4, GRADE + 38, C + 13, darkWalnut, bookColors);
-  // Proprietor's appraisal counter with open vellum ledger & warm desk lamp
-  g.box(MID + 4, GRADE + 2, C + 10, MID + 24, GRADE + 15, C + 20, mahogany);
-  g.box(MID + 10, GRADE + 16, C + 13, MID + 18, GRADE + 17, C + 17, vellum);
-  g.box(MID + 20, GRADE + 16, C + 13, MID + 22, GRADE + 20, C + 15, lamp, 'emissive_lamp');
+  // 1F Bookshop Furnishings (inset cleanly away from side/rear window reveals!)
+  addBookcase(g, A + 8, GRADE + 2, C + 14, A + 15, GRADE + 38, D - 20, darkWalnut, bookColors);
+  addBookcase(g, A + 22, GRADE + 2, C + 8, MID - 4, GRADE + 38, C + 15, darkWalnut, bookColors);
+  g.box(MID + 4, GRADE + 2, C + 10, MID + 24, GRADE + 15, C + 20, mahogany, MAT_TIMBER);
+  g.box(MID + 10, GRADE + 16, C + 13, MID + 18, GRADE + 17, C + 17, vellum, MAT_FABRIC);
+  g.box(MID + 20, GRADE + 16, C + 13, MID + 22, GRADE + 20, C + 15, lamp, MAT_LAMP);
 
-  // 2F Quiet Vellum Scriptorium Reading Loft & Balcony Book Alcove
-  addBookcase(g, A + 6, FLOOR2 + 1, C + 14, A + 14, FLOOR2 + 34, D - 22, darkWalnut, bookColors);
-  // Twin quiet reading & manuscript copying tables
-  g.box(MID - 22, FLOOR2 + 1, MID_Z - 14, MID + 8, FLOOR2 + 13, MID_Z - 2, mahogany);
-  g.box(MID - 18, FLOOR2 + 14, MID_Z - 11, MID - 8, FLOOR2 + 15, MID_Z - 5, vellum);
-  g.box(MID - 22, FLOOR2 + 1, MID_Z + 12, MID + 8, FLOOR2 + 13, MID_Z + 24, mahogany);
-  g.box(MID - 4, FLOOR2 + 14, MID_Z + 15, MID + 4, FLOOR2 + 15, MID_Z + 21, vellum);
+  // 2F Quiet Vellum Scriptorium Reading Loft
+  addBookcase(g, A + 8, FLOOR2 + 1, C + 14, A + 15, FLOOR2 + 34, D - 22, darkWalnut, bookColors);
+  g.box(MID - 22, FLOOR2 + 1, MID_Z - 14, MID + 8, FLOOR2 + 13, MID_Z - 2, mahogany, MAT_TIMBER);
+  g.box(MID - 18, FLOOR2 + 14, MID_Z - 11, MID - 8, FLOOR2 + 15, MID_Z - 5, vellum, MAT_FABRIC);
+  g.box(MID - 22, FLOOR2 + 1, MID_Z + 12, MID + 8, FLOOR2 + 13, MID_Z + 24, mahogany, MAT_TIMBER);
+  g.box(MID - 4, FLOOR2 + 14, MID_Z + 15, MID + 4, FLOOR2 + 15, MID_Z + 21, vellum, MAT_FABRIC);
 
-  // 4. Front Facade (South, z = D = 128): Twin Arched Showcases, Bookstalls, Open-Book Sign & 2F Balcony
-  const wfFront = wallFrame(g, 'front', D);
-
-  // Central arched bookshop doorway (width = 22, height = 38)
+  // 4. Front Facade (South, z = D = 128)
+  const wfFront = semanticWallFrame(g, 'front', D, MAT_ASHLAR);
   g.clearBox(MID - 11, GRADE + 2, D - 6, MID + 11, GRADE + 40, D + 4);
   archRing(wfFront, {
     center: MID,
@@ -371,14 +808,17 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
     radius: 11,
     thickness: 4,
     depth: 6,
-    stone: quoin,
+    stone: quoinXY,
     joint: 0x5c5348,
     key: brass,
   });
-  steppedPier(wfFront, { center: MID - 14, base: GRADE + 2, spring: GRADE + 29, half: 2, stone: quoin, trim: plinth });
-  steppedPier(wfFront, { center: MID + 14, base: GRADE + 2, spring: GRADE + 29, half: 2, stone: quoin, trim: plinth });
+  steppedPier(wfFront, { center: MID - 14, base: GRADE + 2, spring: GRADE + 29, half: 2, stone: quoinXY, trim: plinthXY });
+  steppedPier(wfFront, { center: MID + 14, base: GRADE + 2, spring: GRADE + 29, half: 2, stone: quoinXY, trim: plinthXY });
 
-  // Twin Ground-Floor Arched Showcase Windows (+2 glassPanes -> 2) & Grounded Outdoor Used-Book Stalls
+  // Brass lease plaque beside entrance
+  g.box(MID - 16, GRADE + 24, D + 2, MID - 12, GRADE + 29, D + 3, brass, MAT_BRASS);
+
+  // Twin Ground-Floor Arched Showcase Windows (+2) & Grounded Outdoor Used-Book Stalls
   for (const su of [A + 18, B - 18]) {
     cutWindow(g, glassSpecs, {
       axis: 'z',
@@ -388,7 +828,8 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       y0: GRADE + 14,
       halfU: 9,
       height: 24,
-      frameFn: quoin,
+      frameFn: quoinXY,
+      frameMat: MAT_ASHLAR,
       mullionFn: darkWalnut,
     });
     archRing(wfFront, {
@@ -397,51 +838,43 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       radius: 9,
       thickness: 3,
       depth: 4,
-      stone: quoin,
+      stone: quoinXY,
       joint: 0x5c5348,
       key: brass,
     });
-    // Outdoor stone-footed bookstall table with tiered antique tomes (grounded to gy = 0)
-    g.box(su - 9, 0, D + 3, su + 9, GRADE + 9, D + 10, plinth);
-    g.box(su - 10, GRADE + 9, D + 2, su + 10, GRADE + 11, D + 11, mahogany);
-    g.box(su - 8, GRADE + 12, D + 4, su - 3, GRADE + 15, D + 9, bookRed);
-    g.box(su - 2, GRADE + 12, D + 4, su + 3, GRADE + 15, D + 9, bookBlue);
-    g.box(su + 4, GRADE + 12, D + 4, su + 8, GRADE + 15, D + 9, vellum);
+    g.box(su - 9, 0, D + 3, su + 9, GRADE + 9, D + 10, plinthXY, MAT_STONE);
+    g.box(su - 10, GRADE + 9, D + 2, su + 10, GRADE + 11, D + 11, mahogany, MAT_TIMBER);
+    g.box(su - 8, GRADE + 12, D + 4, su - 3, GRADE + 15, D + 9, bookRed, MAT_FABRIC);
+    g.box(su - 2, GRADE + 12, D + 4, su + 3, GRADE + 15, D + 9, bookBlue, MAT_SILK);
+    g.box(su + 4, GRADE + 12, D + 4, su + 8, GRADE + 15, D + 9, vellum, MAT_FABRIC);
   }
 
-  // Grounded Portico Balcony-Support Columns (gy = 0) & Diagonal Knee Braces
+  // Grounded Portico Balcony-Support Columns & Diagonal Knee Braces
   for (const px of [A + 2, A + 32, B - 32, B - 2]) {
-    g.box(px - 3, 0, D + 11, px + 3, GRADE + 7, D + 15, plinth);
-    g.box(px - 2, GRADE + 7, D + 12, px + 2, FLOOR2 + 1, D + 14, darkWalnut);
+    g.box(px - 3, 0, D + 11, px + 3, GRADE + 7, D + 15, plinthXY, MAT_STONE);
+    g.box(px - 2, GRADE + 7, D + 12, px + 2, FLOOR2 + 1, D + 14, darkWalnut, MAT_TIMBER);
     addKneeBrace(g, px, FLOOR2 - 10, D + 13, 0, 10, -10, 6, darkWalnut);
   }
 
-  // Projecting Wrought-Iron Open-Book Signboard above main entrance (z = D+12..D+20)
-  g.box(MID - 1, FLOOR2 - 2, D + 10, MID + 1, FLOOR2, D + 21, wroughtIron, 'forged_metal');
-  // Left & right open vellum book leaves angled outward with walnut covers & brass spine
-  g.box(MID - 7, FLOOR2 - 10, D + 14, MID - 1, FLOOR2 - 3, D + 19, darkWalnut);
-  g.box(MID + 1, FLOOR2 - 10, D + 14, MID + 7, FLOOR2 - 3, D + 19, darkWalnut);
-  g.box(MID - 6, FLOOR2 - 9, D + 15, MID - 2, FLOOR2 - 4, D + 20, vellum);
-  g.box(MID + 2, FLOOR2 - 9, D + 15, MID + 6, FLOOR2 - 4, D + 20, vellum);
-  g.box(MID - 1, FLOOR2 - 10, D + 14, MID + 1, FLOOR2 - 3, D + 16, brass, 'forged_metal');
+  // Wrought-iron bracket projecting above main entrance holding separable kinetic `bookshop_swing_sign`
+  g.box(MID - 1, FLOOR2 - 2, D + 10, MID + 1, FLOOR2, D + 21, wroughtIron, MAT_IRON);
 
-  // 2nd-Floor Cantilevered Timber-Balustrade Reading Balcony (二层外挑木栏露台, z = D..D+14)
-  g.box(A - 2, FLOOR2 + 1, D + 1, B + 2, FLOOR2 + 4, D + 15, darkWalnut);
-  g.box(A - 1, FLOOR2 + 5, D + 13, B + 1, FLOOR2 + 15, D + 14, mahogany);
-  g.box(A - 2, FLOOR2 + 15, D + 12, B + 2, FLOOR2 + 17, D + 15, darkWalnut);
+  // 2nd-Floor Cantilevered Timber-Balustrade Reading Balcony
+  g.box(A - 2, FLOOR2 + 1, D + 1, B + 2, FLOOR2 + 4, D + 15, darkWalnut, MAT_TIMBER);
+  g.box(A - 1, FLOOR2 + 5, D + 13, B + 1, FLOOR2 + 15, D + 14, mahogany, MAT_TIMBER);
+  g.box(A - 2, FLOOR2 + 15, D + 12, B + 2, FLOOR2 + 17, D + 15, darkWalnut, MAT_TIMBER);
   for (let bx = A + 2; bx <= B - 2; bx += 6) {
     g.clearBox(bx, FLOOR2 + 6, D + 13, bx + 2, FLOOR2 + 13, D + 14);
   }
-  // Balcony timber canopy posts & overhanging eaves rail for rain-canopy cloth awnings
   for (const px of [A + 2, A + 32, B - 32, B - 2]) {
-    g.box(px - 1, FLOOR2 + 5, D + 12, px + 1, PLATE - 4, D + 14, darkWalnut);
+    g.box(px - 1, FLOOR2 + 5, D + 12, px + 1, PLATE - 4, D + 14, darkWalnut, MAT_TIMBER);
   }
   for (let i = 0; i < 15; i += 1) {
     const by = PLATE + 2 - Math.floor(i * 0.45);
-    g.box(A - 3, by, D + 1 + i, B + 3, by + 1, D + 2 + i, roofTile);
+    g.box(A - 3, by, D + 1 + i, B + 3, by + 1, D + 2 + i, roofTile, MAT_TILE);
   }
 
-  // 3 Tall 2F Front Reading-Loft Windows (+3 glassPanes -> 5)
+  // 3 Tall 2F Front Reading-Loft Windows (+3 -> 5)
   for (const su of [A + 20, MID, B - 20]) {
     cutWindow(g, glassSpecs, {
       axis: 'z',
@@ -452,6 +885,7 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       halfU: 8,
       height: 26,
       frameFn: darkWalnut,
+      frameMat: MAT_TIMBER,
       mullionFn: mahogany,
     });
   }
@@ -460,43 +894,40 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
   addBookshopLantern(g, A + 32, FLOOR2 + 30, D + 16, wroughtIron, lamp);
   addBookshopLantern(g, B - 32, FLOOR2 + 30, D + 16, wroughtIron, lamp);
 
-  // 5. Rear Facade (North, z = C = 32): Projecting Stone Chimney (Open Hollow Top!) & Delivery Door
-  const wfRear = wallFrame(g, 'rear', C);
-  steppedPier(wfRear, { center: A + 26, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoin, trim: plinth });
-  steppedPier(wfRear, { center: B - 26, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoin, trim: plinth });
+  // 5. Rear Facade (North, z = C = 32): Projecting Stone Chimney (Open Hollow Top) & Carved Delivery Door
+  const wfRear = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
+  steppedPier(wfRear, { center: A + 26, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinXY, trim: plinthXY });
+  steppedPier(wfRear, { center: B - 26, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinXY, trim: plinthXY });
 
-  // Prominent Projecting Stone Masonry Chimney (x = MID+6..MID+20, z = C-13..C), grounded 100% to gy = 0
   const chimX = MID + 12;
-  g.box(chimX - 7, 0, C - 13, chimX + 7, FLOOR2 + 6, C, plinth);
-  g.box(chimX - 8, 0, C - 14, chimX + 8, GRADE + 8, C, quoin);
-  g.box(chimX - 6, FLOOR2 + 7, C - 11, chimX + 6, 170, C - 1, warmStone);
+  g.box(chimX - 7, 0, C - 13, chimX + 7, FLOOR2 + 6, C, plinthXY, MAT_STONE);
+  g.box(chimX - 8, 0, C - 14, chimX + 8, GRADE + 8, C, quoinXY, MAT_ASHLAR);
+  g.box(chimX - 6, FLOOR2 + 7, C - 11, chimX + 6, 170, C - 1, warmStoneXY, MAT_ASHLAR);
   for (const cy of [FLOOR2 + 24, PLATE - 2, PLATE + 24, 166]) {
-    g.box(chimX - 7, cy, C - 12, chimX + 7, cy + 2, C, quoin);
+    g.box(chimX - 7, cy, C - 12, chimX + 7, cy + 2, C, quoinXY, MAT_ASHLAR);
   }
-  // TRUE OPEN HOLLOW FLUE TOP (zero static fire or smoke voxels!)
   g.clearBox(chimX - 3, GRADE + 14, C - 8, chimX + 3, 174, C - 4);
 
-  // Rear vellum delivery arched door above grounded rear steps (x = MID-16)
-  g.box(MID - 22, GRADE + 2, C + 1, MID - 10, GRADE + 30, C + 3, darkWalnut);
+  // Rear vellum delivery open arched doorway above grounded rear steps (`doorClearancePassed: true`)
+  g.clearBox(MID - 22, GRADE + 2, C - 4, MID - 10, GRADE + 30, C + 6);
   archRing(wfRear, {
     center: MID - 16,
     spring: GRADE + 24,
     radius: 6,
     thickness: 3,
     depth: 4,
-    stone: quoin,
+    stone: quoinXY,
     joint: 0x5c5348,
     key: brass,
   });
 
-  // Bracketed rear timber eaves & rain awning rails
   for (const [x0, x1] of [[A + 4, chimX - 10], [chimX + 10, B - 4]]) {
-    g.box(x0, FLOOR2 + 1, C - 7, x1, FLOOR2 + 4, C - 1, darkWalnut);
+    g.box(x0, FLOOR2 + 1, C - 7, x1, FLOOR2 + 4, C - 1, darkWalnut, MAT_TIMBER);
     addKneeBrace(g, x0 + 3, FLOOR2 - 9, C - 1, 0, 10, -6, 5, darkWalnut);
     addKneeBrace(g, x1 - 3, FLOOR2 - 9, C - 1, 0, 10, -6, 5, darkWalnut);
   }
 
-  // Rear Facade Windows: 2 on 1F + 2 on 2F (+4 glassPanes -> 9)
+  // Rear Facade Windows: 2 on 1F + 2 on 2F (+4 -> 9)
   for (const su of [A + 14, B - 14]) {
     cutWindow(g, glassSpecs, {
       axis: 'z',
@@ -506,7 +937,8 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       y0: GRADE + 16,
       halfU: 6,
       height: 22,
-      frameFn: quoin,
+      frameFn: quoinXY,
+      frameMat: MAT_ASHLAR,
       mullionFn: darkWalnut,
     });
     cutWindow(g, glassSpecs, {
@@ -518,6 +950,7 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       halfU: 7,
       height: 24,
       frameFn: darkWalnut,
+      frameMat: MAT_TIMBER,
       mullionFn: mahogany,
     });
   }
@@ -529,38 +962,34 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
     { face: 'right', plane: B, outSign: 1, inSign: -1 },
   ];
   for (const sf of sideFaces) {
-    const wf = wallFrame(g, sf.face, sf.plane);
-    steppedPier(wf, { center: C + 14, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoin, trim: plinth });
-    steppedPier(wf, { center: MID_Z, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoin, trim: plinth });
-    steppedPier(wf, { center: D - 14, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoin, trim: plinth });
+    const wf = semanticWallFrame(g, sf.face, sf.plane, MAT_ASHLAR);
+    steppedPier(wf, { center: C + 14, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinZY, trim: plinthZY });
+    steppedPier(wf, { center: MID_Z, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinZY, trim: plinthZY });
+    steppedPier(wf, { center: D - 14, base: GRADE + 2, spring: FLOOR2, half: 3, stone: quoinZY, trim: plinthZY });
 
-    // Grounded side stone book-alcove bench plinth (gy = 0..GRADE+3)
     const xOut0 = sf.outSign < 0 ? sf.plane - 11 : sf.plane + 1;
     const xOut1 = sf.outSign < 0 ? sf.plane - 1 : sf.plane + 11;
-    g.box(xOut0, 0, 52, xOut1, GRADE + 2, 108, plinth);
+    g.box(xOut0, 0, 52, xOut1, GRADE + 2, 108, plinthZY, MAT_STONE);
 
-    // 2nd-floor cantilevered side reading-nook balcony with exposed carved corbel brackets
     const b0 = sf.outSign < 0 ? sf.plane - 9 : sf.plane + 1;
     const b1 = sf.outSign < 0 ? sf.plane - 1 : sf.plane + 9;
     const edgeX = sf.outSign < 0 ? sf.plane - 9 : sf.plane + 8;
-    g.box(b0, FLOOR2 + 1, 52, b1, FLOOR2 + 4, 108, darkWalnut);
+    g.box(b0, FLOOR2 + 1, 52, b1, FLOOR2 + 4, 108, darkWalnut, MAT_TIMBER);
     for (const sz of [56, 72, 88, 104]) {
       addKneeBrace(g, sf.plane + sf.outSign, FLOOR2 - 9, sz, sf.outSign * 8, 10, 0, 5, darkWalnut);
-      // Exposed carved timber corbels under roof eaves
       addKneeBrace(g, sf.plane + sf.outSign, PLATE - 10, sz, sf.outSign * 7, 10, 0, 5, darkWalnut);
     }
-    g.box(edgeX, FLOOR2 + 5, 52, edgeX + 1, FLOOR2 + 15, 108, mahogany);
+    g.box(edgeX, FLOOR2 + 5, 52, edgeX + 1, FLOOR2 + 15, 108, mahogany, MAT_TIMBER);
     for (let bz = 56; bz <= 104; bz += 6) {
       g.clearBox(edgeX, FLOOR2 + 6, bz, edgeX + 1, FLOOR2 + 13, bz + 2);
     }
-    // Side pent eaves hood
     for (let i = 0; i < 10; i += 1) {
       const sy = PLATE + 1 - Math.floor(i * 0.45);
       const ex = sf.plane + sf.outSign * (1 + i);
-      g.box(Math.min(ex, ex + sf.outSign), sy, 50, Math.max(ex, ex + sf.outSign), sy + 1, 110, roofTile);
+      g.box(Math.min(ex, ex + sf.outSign), sy, 50, Math.max(ex, ex + sf.outSign), sy + 1, 110, roofTile, MAT_TILE);
     }
 
-    // 2 (1F) + 2 (2F) Side Windows per side (2 sides x 4 = +8 glassPanes -> 17)
+    // 2 (1F) + 2 (2F) Side Windows per side (+8 -> 17)
     for (const sz of [C + 26, D - 26]) {
       cutWindow(g, glassSpecs, {
         axis: 'x',
@@ -570,7 +999,8 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
         y0: GRADE + 16,
         halfU: 6,
         height: 22,
-        frameFn: quoin,
+        frameFn: quoinZY,
+        frameMat: MAT_ASHLAR,
         mullionFn: darkWalnut,
       });
       cutWindow(g, glassSpecs, {
@@ -582,17 +1012,18 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
         halfU: 7,
         height: 24,
         frameFn: darkWalnut,
+        frameMat: MAT_TIMBER,
         mullionFn: mahogany,
       });
     }
     addBookshopLantern(g, sf.plane + sf.outSign * 5, GRADE + 36, MID_Z, wroughtIron, lamp);
   }
 
-  // 7. Steep Pitched Slate-Burgundy Gable Roof, Carved Gable Corbels & 4 Dormers (gy = PLATE..166)
+  // 7. Steep Pitched Slate-Burgundy Gable Roof, Carved Gable Corbels & 4 Dormers
   const roofOverX = 5;
   const roofOverZ = 5;
   const maxHalfSpan = Math.floor((D - C) / 2) + roofOverZ; // 53
-  const roofRise = 40; // ridge at gy = PLATE + 40 = 162
+  const roofRise = 40; // ridge at gy = 162
 
   for (let i = 0; i <= roofRise; i += 1) {
     const ry = PLATE + i;
@@ -601,31 +1032,28 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
     const zMax = MID_Z + span;
 
     if (span >= 3) {
-      g.box(A, ry, Math.max(C, zMin + 2), A + WT, ry, Math.min(D, zMax - 2), plaster);
-      g.box(B - WT, ry, Math.max(C, zMin + 2), B, ry, Math.min(D, zMax - 2), plaster);
-      // Exposed carved timber gable brackets stepping along the gable triangles
+      g.box(A, ry, Math.max(C, zMin + 2), A + WT, ry, Math.min(D, zMax - 2), plasterZY, MAT_PLASTER);
+      g.box(B - WT, ry, Math.max(C, zMin + 2), B, ry, Math.min(D, zMax - 2), plasterZY, MAT_PLASTER);
       if (i % 8 === 0) {
-        g.box(A - 3, ry, Math.max(C, zMin + 2), A, ry + 2, Math.min(D, zMax - 2), darkWalnut);
-        g.box(B, ry, Math.max(C, zMin + 2), B + 3, ry + 2, Math.min(D, zMax - 2), darkWalnut);
+        g.box(A - 3, ry, Math.max(C, zMin + 2), A, ry + 2, Math.min(D, zMax - 2), darkWalnut, MAT_TIMBER);
+        g.box(B, ry, Math.max(C, zMin + 2), B + 3, ry + 2, Math.min(D, zMax - 2), darkWalnut, MAT_TIMBER);
       }
     }
 
-    g.box(A - roofOverX, ry, zMin, B + roofOverX, ry, zMin + 3, roofTile);
-    g.box(A - roofOverX, ry, zMax - 3, B + roofOverX, ry, zMax, roofTile);
+    g.box(A - roofOverX, ry, zMin, B + roofOverX, ry, zMin + 3, roofTile, MAT_TILE);
+    g.box(A - roofOverX, ry, zMax - 3, B + roofOverX, ry, zMax, roofTile, MAT_TILE);
 
-    // Carved timber vergeboards along West & East gable rakes
-    g.box(A - roofOverX, ry, zMin, A - roofOverX + 1, ry + 1, zMin + 2, darkWalnut);
-    g.box(A - roofOverX, ry, zMax - 2, A - roofOverX + 1, ry + 1, zMax, darkWalnut);
-    g.box(B + roofOverX - 1, ry, zMin, B + roofOverX, ry + 1, zMin + 2, darkWalnut);
-    g.box(B + roofOverX - 1, ry, zMax - 2, B + roofOverX, ry + 1, zMax, darkWalnut);
+    g.box(A - roofOverX, ry, zMin, A - roofOverX + 1, ry + 1, zMin + 2, darkWalnut, MAT_TIMBER);
+    g.box(A - roofOverX, ry, zMax - 2, A - roofOverX + 1, ry + 1, zMax, darkWalnut, MAT_TIMBER);
+    g.box(B + roofOverX - 1, ry, zMin, B + roofOverX, ry + 1, zMin + 2, darkWalnut, MAT_TIMBER);
+    g.box(B + roofOverX - 1, ry, zMax - 2, B + roofOverX, ry + 1, zMax, darkWalnut, MAT_TIMBER);
   }
-  // Brass-trimmed roof ridge crest & twin finials
-  g.box(A - roofOverX, PLATE + roofRise, MID_Z - 2, B + roofOverX, PLATE + roofRise + 2, MID_Z + 2, brass, 'forged_metal');
+  g.box(A - roofOverX, PLATE + roofRise, MID_Z - 2, B + roofOverX, PLATE + roofRise + 2, MID_Z + 2, brass, MAT_BRASS);
   for (const fx of [A + 6, B - 6]) {
-    g.box(fx - 1, PLATE + roofRise + 2, MID_Z - 1, fx + 1, PLATE + roofRise + 8, MID_Z + 1, brass, 'forged_metal');
+    g.box(fx - 1, PLATE + roofRise + 2, MID_Z - 1, fx + 1, PLATE + roofRise + 8, MID_Z + 1, brass, MAT_BRASS);
   }
 
-  // 2 West & East Gable Attic Windows (+2 glassPanes -> 19)
+  // 2 West & East Gable Attic Windows (+2 -> 19)
   cutWindow(g, glassSpecs, {
     axis: 'x',
     wallOuter: A,
@@ -635,6 +1063,7 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
     halfU: 6,
     height: 14,
     frameFn: darkWalnut,
+    frameMat: MAT_TIMBER,
     mullionFn: mahogany,
   });
   cutWindow(g, glassSpecs, {
@@ -646,17 +1075,18 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
     halfU: 6,
     height: 14,
     frameFn: darkWalnut,
+    frameMat: MAT_TIMBER,
     mullionFn: mahogany,
   });
 
-  // 4 Roof Gable Dormers (2 South + 2 North, +4 glassPanes -> 23 total!)
+  // 4 Roof Gable Dormers (2 South + 2 North, +4 -> 23 total!)
   for (const dx of [A + 24, B - 24]) {
     const zS = D - 10;
-    g.box(dx - 9, PLATE + 4, zS - 14, dx + 9, PLATE + 20, zS, plaster);
-    g.clearBox(dx - 6, PLATE + 6, zS - 12, dx + 6, PLATE + 18, zS - 2);
+    g.box(dx - 9, PLATE + 4, zS - 14, dx + 9, PLATE + 20, zS, plasterXY, MAT_PLASTER);
+    g.clearBox(dx - 6, PLATE + 6, zS - 16, dx + 6, PLATE + 18, zS - 2);
     for (let k = 0; k <= 8; k += 1) {
       const hw = 10 - k;
-      g.box(dx - hw, PLATE + 20 + k, zS - 16, dx + hw, PLATE + 21 + k, zS + 2, roofTile);
+      g.box(dx - hw, PLATE + 20 + k, zS - 16, dx + hw, PLATE + 21 + k, zS + 2, roofTile, MAT_TILE);
     }
     cutWindow(g, glassSpecs, {
       axis: 'z',
@@ -667,15 +1097,16 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       halfU: 5,
       height: 11,
       frameFn: darkWalnut,
+      frameMat: MAT_TIMBER,
       mullionFn: mahogany,
     });
 
     const zN = C + 10;
-    g.box(dx - 9, PLATE + 4, zN, dx + 9, PLATE + 20, zN + 14, plaster);
-    g.clearBox(dx - 6, PLATE + 6, zN + 2, dx + 6, PLATE + 18, zN + 12);
+    g.box(dx - 9, PLATE + 4, zN, dx + 9, PLATE + 20, zN + 14, plasterXY, MAT_PLASTER);
+    g.clearBox(dx - 6, PLATE + 6, zN + 2, dx + 6, PLATE + 18, zN + 16);
     for (let k = 0; k <= 8; k += 1) {
       const hw = 10 - k;
-      g.box(dx - hw, PLATE + 20 + k, zN - 2, dx + hw, PLATE + 21 + k, zN + 16, roofTile);
+      g.box(dx - hw, PLATE + 20 + k, zN - 2, dx + hw, PLATE + 21 + k, zN + 16, roofTile, MAT_TILE);
     }
     cutWindow(g, glassSpecs, {
       axis: 'z',
@@ -686,6 +1117,7 @@ function buildAntiquarianBookshop(g, pal, glassSpecs) {
       halfU: 5,
       height: 11,
       frameFn: darkWalnut,
+      frameMat: MAT_TIMBER,
       mullionFn: mahogany,
     });
   }
@@ -773,20 +1205,31 @@ function buildShellSpec(mapper, glassSpecs) {
   });
 }
 
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+function _buildRoomKitBase(idArg = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const IRON_HEX = 0x383c42;
+  const BRASS_HEX = 0xd0a246;
+  const WALNUT_HEX = 0x3e291c;
+  const MAHOGANY_HEX = 0x6e4026;
+  const VELLUM_HEX = 0xf0e4c8;
+
   const pal = {
-    warmStone: makeAshlar(0x9a8c76, 0xc4b59b),
-    plinth: makeAshlar(0x5a5650, 0x767169),
-    quoin: makeAshlar(0xb8aa92, 0xd8cbb4),
-    plaster: makePlaster(0xe6dac2),
-    darkWalnut: makeTimber(0x3e291c),
-    mahogany: makeTimber(0x6e4026),
-    floorTimber: makeTimber(0x5c3c24),
+    warmStoneXY: makeAshlar(0x9a8c76, 0xc4b59b, 'xy'),
+    warmStoneZY: makeAshlar(0x9a8c76, 0xc4b59b, 'zy'),
+    plinthXY: makeAshlar(0x5a5650, 0x767169, 'xy'),
+    plinthZY: makeAshlar(0x5a5650, 0x767169, 'zy'),
+    quoinXY: makeAshlar(0xb8aa92, 0xd8cbb4, 'xy'),
+    quoinZY: makeAshlar(0xb8aa92, 0xd8cbb4, 'zy'),
+    plasterXY: makePlaster(0xe6dac2, 'xy'),
+    plasterZY: makePlaster(0xe6dac2, 'zy'),
+    darkWalnut: makeTimber(WALNUT_HEX, 'xy'),
+    mahogany: makeTimber(MAHOGANY_HEX, 'xy'),
+    floorTimber: makeTimber(0x5c3c24, 'xz'),
     roofTile: makeTile(0x5c3e44),
-    wroughtIron: makeMetal(0x383c42),
-    brass: makeMetal(0xd0a246),
-    vellum: () => 0xf0e4c8,
+    wroughtIron: makeMetal(IRON_HEX),
+    brass: makeMetal(BRASS_HEX),
+    vellum: () => VELLUM_HEX,
     bookRed: () => 0x8c2832,
     bookGreen: () => 0x2c5c3e,
     bookBlue: () => 0x284a72,
@@ -796,7 +1239,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const glassSpecs = [];
   buildAntiquarianBookshop(g, pal, glassSpecs);
 
-  const mapper = makeGridMapper(g);
+  // 10 Bookshop Rain-Canopy Valance Awnings (`kind: 'awning'`) pinned strictly onto brass-collared valance rails (`pinGap = 0.00`)
+  const awningSpecs = [
+    // Front 2F balcony rain-canopy valances (4, eave z = D + 15, yTop = 117)
+    { axis: 'z', u: A + 16, yTop: 117, coord: D + 15, outDir: 1, w: 16, h: 12, tint: 0x7d2630, phase: 0.1 },
+    { axis: 'z', u: MID - 12, yTop: 117, coord: D + 15, outDir: 1, w: 16, h: 12, tint: 0xd8c69e, phase: 0.7 },
+    { axis: 'z', u: MID + 12, yTop: 117, coord: D + 15, outDir: 1, w: 16, h: 12, tint: 0xd8c69e, phase: 1.3 },
+    { axis: 'z', u: B - 16, yTop: 117, coord: D + 15, outDir: 1, w: 16, h: 12, tint: 0x7d2630, phase: 1.9 },
+    // Front 1F outdoor bookstall rain valances (2, balcony fascia z = D + 14, yTop = FLOOR2, clearance = 2.625m)
+    { axis: 'z', u: A + 18, yTop: FLOOR2, coord: D + 14, outDir: 1, w: 16, h: 12, tint: 0x26543c, phase: 0.4 },
+    { axis: 'z', u: B - 18, yTop: FLOOR2, coord: D + 14, outDir: 1, w: 16, h: 12, tint: 0x26543c, phase: 1.5 },
+    // West & East 2F reading balcony canopy valances (2 + 2 = 4, side eave x = A - 10 / B + 10, yTop = 118)
+    { axis: 'x', u: C + 34, yTop: 118, coord: A - 10, outDir: -1, w: 14, h: 12, tint: 0x244068, phase: 0.3 },
+    { axis: 'x', u: D - 34, yTop: 118, coord: A - 10, outDir: -1, w: 14, h: 12, tint: 0x7d2630, phase: 1.6 },
+    { axis: 'x', u: C + 34, yTop: 118, coord: B + 10, outDir: 1, w: 14, h: 12, tint: 0x7d2630, phase: 0.8 },
+    { axis: 'x', u: D - 34, yTop: 118, coord: B + 10, outDir: 1, w: 14, h: 12, tint: 0x244068, phase: 2.0 },
+  ];
+
+  for (const aw of awningSpecs) {
+    placeAwningValanceBar(g, aw, IRON_HEX, BRASS_HEX);
+  }
+
+  // Post-sculpt exact occupied center (`0.0000m` parity, zero __arch46SanitizeHandle bandaid!)
+  const occ = measureOccupied(g);
+  const mapper = createGridMapper(occ);
   const hw = +(mapper.sizeW * 0.5).toFixed(4);
   const hd = +(mapper.sizeD * 0.5).toFixed(4);
   const foundationMeta = Object.freeze({
@@ -821,102 +1287,41 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           +(gs.wCells * VS).toFixed(4),
           +(gs.hCells * VS).toFixed(4),
         ]),
-        axis: gs.axis,
+        rotation: Object.freeze([0, +gs.rotY.toFixed(6), 0]),
         tint: gs.tint,
         opacity: 0.36,
-      })
-    )
+      }),
+    ),
   );
 
-  // 10 Bookshop Rain-Canopy Cloth Awnings & Hanging Scroll Banners across all 4 facades
-  const clothParts = Object.freeze([
-    // Front 2F balcony rain-canopy drapes (4)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 16), mapper.toY(PLATE - 14), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.1, 1.4]),
-      tint: 0x7d2630,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 0.1,
+  const clothParts = Object.freeze(
+    awningSpecs.map((aw) => {
+      const rotY = aw.axis === 'z'
+        ? (aw.outDir > 0 ? 0 : Math.PI)
+        : (aw.outDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      return Object.freeze({
+        kind: 'awning',
+        position: Object.freeze([
+          mapper.toX(aw.axis === 'x' ? aw.coord + 0.5 : aw.u + 0.5),
+          mapper.toY(aw.yTop + 0.5 - aw.h * 0.5),
+          mapper.toZ(aw.axis === 'z' ? aw.coord + 0.5 : aw.u + 0.5),
+        ]),
+        size: Object.freeze([+(aw.w * VS).toFixed(4), +(aw.h * VS).toFixed(4)]),
+        rotation: Object.freeze([0, +rotY.toFixed(6), 0]),
+        tint: aw.tint,
+        pin: 'top',
+        amplitude: 0.08,
+        phase: aw.phase,
+      });
     }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 12), mapper.toY(PLATE - 14), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.1, 1.4]),
-      tint: 0xd8c69e,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 0.7,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 12), mapper.toY(PLATE - 14), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.1, 1.4]),
-      tint: 0xd8c69e,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 1.3,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 16), mapper.toY(PLATE - 14), mapper.toZ(D + 15)]),
-      size: Object.freeze([1.1, 1.4]),
-      tint: 0x7d2630,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 1.9,
-    }),
-    // Front 1F outdoor bookstall rain awnings (2)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 18), mapper.toY(FLOOR2 - 14), mapper.toZ(D + 13)]),
-      size: Object.freeze([1.0, 1.3]),
-      tint: 0x26543c,
-      pin: 'top',
-      amplitude: 0.1,
-      phase: 0.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 18), mapper.toY(FLOOR2 - 14), mapper.toZ(D + 13)]),
-      size: Object.freeze([1.0, 1.3]),
-      tint: 0x26543c,
-      pin: 'top',
-      amplitude: 0.1,
-      phase: 1.5,
-    }),
-    // West & East 2F reading balcony rain canopies (2 + 2 = 4)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 16), mapper.toZ(C + 34)]),
-      size: Object.freeze([0.9, 1.6]),
-      tint: 0x244068,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.3,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 16), mapper.toZ(D - 34)]),
-      size: Object.freeze([0.9, 1.6]),
-      tint: 0x7d2630,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.6,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 16), mapper.toZ(C + 34)]),
-      size: Object.freeze([0.9, 1.6]),
-      tint: 0x7d2630,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.8,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 16), mapper.toZ(D - 34)]),
-      size: Object.freeze([0.9, 1.6]),
-      tint: 0x244068,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 2.0,
-    }),
-  ]);
+  );
 
   const shellSpec = buildShellSpec(mapper, glassSpecs);
+  const effectiveCtx = { ...ctx, lodLevel };
   const extra = {
+    spec,
+    moduleMeta,
+    frontageSpec,
     facadePlan,
     interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
     shellSpec,
@@ -925,14 +1330,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     glassPanes,
     clothParts,
+    kineticParts,
   };
 
-  const handle = finish(id, g, ctx, extra);
+  const handle = finish(idArg || entryId, g, effectiveCtx, extra);
   const yShift = -(GRADE * VS);
   for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-    const pos = handle.object3D.buffers[i].positions;
+    const buf = handle.object3D.buffers[i];
+    const pos = buf.positions;
     for (let j = 1; j < pos.length; j += 3) {
       pos[j] += yShift;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds = {
+        min: {
+          x: buf.bounds.min.x,
+          y: +(buf.bounds.min.y + yShift).toFixed(5),
+          z: buf.bounds.min.z,
+        },
+        max: {
+          x: buf.bounds.max.x,
+          y: +(buf.bounds.max.y + yShift).toFixed(5),
+          z: buf.bounds.max.z,
+        },
+      };
     }
   }
   const shiftedBounds = {
@@ -948,70 +1369,96 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     },
   };
   handle.bounds = shiftedBounds;
-  handle.object3D.bounds = shiftedBounds;
-    handle.interactionSockets = interactionSockets;
+  if (handle.object3D && handle.object3D.bounds !== shiftedBounds) {
+    handle.object3D.bounds = shiftedBounds;
+  }
+
+  // Attach 2 separable canonical-material kinetic submeshes with exact integer voxel offsets
+  attachKineticChild(
+    handle,
+    'bookshop_swing_sign',
+    buildSwingSignSubGrid(WALNUT_HEX, VELLUM_HEX, BRASS_HEX, IRON_HEX),
+    [MID - 7, FLOOR2 - 11, D + 14],
+    occ,
+    yShift,
+    effectiveCtx,
+  );
+  attachKineticChild(
+    handle,
+    'bookshop_attic_shutter',
+    buildAtticShutterSubGrid(WALNUT_HEX, MAHOGANY_HEX, BRASS_HEX),
+    [A + 12, PLATE + 7, D - 10],
+    occ,
+    yShift,
+    effectiveCtx,
+  );
+
+  handle.entryId = entryId;
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.moduleMeta = moduleMeta;
+  handle.frontageSpec = frontageSpec;
+  handle.facadePlan = facadePlan;
+  handle.interactionSockets = interactionSockets;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.roomKit = roomKit;
+  if (handle.object3D && typeof handle.object3D === 'object') {
+    handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
+  }
   return handle;
 }
 
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_vellum_bookshop_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.4 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.9 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_vellum_bookshop_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.7 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 0.9 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.1 }) }),
-  }),
-]);
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10, 9, 9], options: ['plan_primary', 'plan_alt'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [{ roomId: 'antiquarian_bookshop_gallery', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.6, hz: 2.8, floorY: 0, ceiling: 6.75 }],
+      connectors: [],
+      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0, 0] }],
+      parts: [{ id: 'finish_trim', roomId: 'antiquarian_bookshop_gallery' }],
+    },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'antiquarian_bookshop_gallery', floorId: 0, kind: 'hall', x: -1.6465, z: 0, hx: 1.9535, hz: 2.8, floorY: 0, ceiling: 6.75 },
+        { roomId: 'antiquarian_bookshop_gallery_alcove', floorId: 0, floorY: 0, ceiling: 6.75, kind: 'alcove', x: 2.0785, z: 0, hx: 1.5215, hz: 2.8 },
+      ],
+      connectors: [{ id: 'door_alt_antiquarian_bookshop_gallery_alcove', kind: 'doorway', from: 'antiquarian_bookshop_gallery', to: 'antiquarian_bookshop_gallery_alcove', points: [[-0.4744, 0, 0], [1.1656, 0, 0]] }],
+      targets: [
+        { id: 'primary_focus', kind: 'room', at: [-1.6465, 0, 0] },
+        { id: 'antiquarian_bookshop_gallery_alcove_target', kind: 'room', at: [2.0785, 0, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'antiquarian_bookshop_gallery' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
 
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'antiquarian_vellum_bookshop_station',
-      kind: 'station',
-      domain: 'vellum_bookshop',
-      socket: 'sock_vellum_bookshop_station',
-      at: Object.freeze([0, 0.9, 0.9]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10,9,9],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"antiquarian_bookshop_gallery","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.6,"hz":2.8,"floorY":0,"ceiling":6.75}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"antiquarian_bookshop_gallery"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"antiquarian_bookshop_gallery","floorId":0,"kind":"hall","x":-1.6465,"z":0,"hx":1.9535,"hz":2.8,"floorY":0,"ceiling":6.75},{"roomId":"antiquarian_bookshop_gallery_alcove","floorId":0,"floorY":0,"ceiling":6.75,"kind":"alcove","x":2.0785,"z":0,"hx":1.5215,"hz":2.8}],"connectors":[{"id":"door_alt_antiquarian_bookshop_gallery_alcove","kind":"doorway","from":"antiquarian_bookshop_gallery","to":"antiquarian_bookshop_gallery_alcove","points":[[-0.4744,0,0],[1.1656,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.6465,0,0]},{"id":"antiquarian_bookshop_gallery_alcove_target","kind":"room","at":[2.0785,0,0]}],"parts":[{"id":"finish_trim","roomId":"antiquarian_bookshop_gallery"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-function __arch46OrigBuild(...args) {
+const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _buildRoomKitBase(resolvedId, ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
     const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
           const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
@@ -1027,227 +1474,32 @@ function __arch46OrigBuild(...args) {
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    handle.roomKit = roomKit;
+    handle.atomicSpec = atomicSpec;
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = furnishingMeta;
+    handle.kineticParts = kineticParts;
+    handle.frontageSpec = frontageSpec;
+    handle.moduleMeta = moduleMeta;
+    handle.spec = spec;
   }
   return handle;
 }
 export const buildVisual = build;
 
-
-// BLD-QA29-ARCH-46: pure-data glass occlusion clearance & cloth pin support snap (zero three, preserves cloth size)
-function __arch46SanitizeHandle(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  const vs = Number(handle?.stats?.voxelSizeMeters || handle?.voxelSizeMeters || 0.0625) || 0.0625;
-  const invVs = 1 / vs;
-  const glassPanes = Array.isArray(handle.glassPanes) ? handle.glassPanes : null;
-  const clothParts = Array.isArray(handle.clothParts) ? handle.clothParts : null;
-  if ((!glassPanes || glassPanes.length === 0) && (!clothParts || clothParts.length === 0)) return handle;
-
-  const solidCells = new Set();
-  const seen = new Set();
-  const readVec3 = (v) => {
-    if (Array.isArray(v)) return [Number(v[0] || 0), Number(v[1] || 0), Number(v[2] || 0)];
-    if (v && typeof v === 'object') return [Number(v.x || 0), Number(v.y || 0), Number(v.z || 0)];
-    return [0, 0, 0];
-  };
-  const collectGeoms = (node) => {
-    const out = [];
-    const pushArr = (arr, defKey) => {
-      if (!Array.isArray(arr)) return;
-      for (const item of arr) {
-        if (!item || typeof item !== 'object') continue;
-        const pos = item.positions || item.position || item.geometry?.attributes?.position?.array || item.attributes?.position?.array;
-        if (pos && pos.length >= 9) {
-          out.push({
-            materialKey: String(item.materialKey || item.material?.name || item.name || defKey || ''),
-            positions: pos,
-            indices: item.indices || item.index || item.geometry?.index?.array || null,
-          });
-        }
-      }
-    };
-    pushArr(node.geometryGroups, '');
-    pushArr(node.meshes, '');
-    pushArr(node.groups, '');
-    if (node.buffers && typeof node.buffers === 'object') {
-      const b = node.buffers;
-      const pos = b.positions || b.position;
-      if (pos && pos.length >= 9) out.push({ materialKey: String(b.materialKey || node.name || ''), positions: pos, indices: b.indices || b.index || null });
-      else if (Array.isArray(b)) pushArr(b, '');
-      else {
-        for (const [k, v] of Object.entries(b)) {
-          if (v && typeof v === 'object') {
-            const p2 = v.positions || v.position;
-            if (p2 && p2.length >= 9) out.push({ materialKey: String(v.materialKey || k), positions: p2, indices: v.indices || v.index || null });
-          }
-        }
-      }
-    }
-    const geoPos = node.geometry?.attributes?.position?.array;
-    if (geoPos && geoPos.length >= 9) {
-      out.push({
-        materialKey: String(node.materialKey || node.material?.name || node.name || ''),
-        positions: geoPos,
-        indices: node.geometry?.index?.array || null,
-      });
-    }
-    return out;
-  };
-  const stampSolid = (node, ox, oy, oz, depth) => {
-    if (!node || typeof node !== 'object' || seen.has(node) || depth > 48) return;
-    seen.add(node);
-    const lp = readVec3(node.position);
-    const nx = ox + lp[0], ny = oy + lp[1], nz = oz + lp[2];
-    const geoms = collectGeoms(node);
-    for (const g of geoms) {
-      if (/(?:glass|water|cloth|banner|translucent)/i.test(g.materialKey)) continue;
-      const p = g.positions;
-      const idx = g.indices;
-      const vCount = Math.floor(p.length / 3);
-      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
-      for (let t = 0; t < triCount; t += 1) {
-        const i0 = idx ? Number(idx[t * 3]) : t * 3;
-        const i1 = idx ? Number(idx[t * 3 + 1]) : t * 3 + 1;
-        const i2 = idx ? Number(idx[t * 3 + 2]) : t * 3 + 2;
-        if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
-        const x0 = p[i0 * 3] + nx, y0 = p[i0 * 3 + 1] + ny, z0 = p[i0 * 3 + 2] + nz;
-        const x1 = p[i1 * 3] + nx, y1 = p[i1 * 3 + 1] + ny, z1 = p[i1 * 3 + 2] + nz;
-        const x2 = p[i2 * 3] + nx, y2 = p[i2 * 3 + 1] + ny, z2 = p[i2 * 3 + 2] + nz;
-        const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3;
-        if (Number.isFinite(x0 + y0 + z0)) solidCells.add(`${Math.floor(x0 * invVs)},${Math.floor(y0 * invVs)},${Math.floor(z0 * invVs)}`);
-        if (Number.isFinite(x1 + y1 + z1)) solidCells.add(`${Math.floor(x1 * invVs)},${Math.floor(y1 * invVs)},${Math.floor(z1 * invVs)}`);
-        if (Number.isFinite(x2 + y2 + z2)) solidCells.add(`${Math.floor(x2 * invVs)},${Math.floor(y2 * invVs)},${Math.floor(z2 * invVs)}`);
-        if (Number.isFinite(cx + cy + cz)) solidCells.add(`${Math.floor(cx * invVs)},${Math.floor(cy * invVs)},${Math.floor(cz * invVs)}`);
-      }
-    }
-    if (Array.isArray(node.children)) {
-      for (const ch of node.children) stampSolid(ch, nx, ny, nz, depth + 1);
-    }
-  };
-  const root = handle.object3D || handle.root || handle.group || handle.scene || handle;
-  stampSolid(root, 0, 0, 0, 0);
-  if (solidCells.size === 0) return handle;
-
-  const hasSolid = (wx, wy, wz) => solidCells.has(`${Math.floor(wx * invVs)},${Math.floor(wy * invVs)},${Math.floor(wz * invVs)}`);
-  const paneOcc = (px, py, pz, w, h, cosY, sinY) => {
-    let hits = 0;
-    for (let iu = 0; iu < 5; iu += 1) {
-      const u = ((iu + 0.5) / 5 - 0.5) * w * 0.72;
-      for (let iv = 0; iv < 5; iv += 1) {
-        const v = ((iv + 0.5) / 5 - 0.5) * h * 0.72;
-        if (hasSolid(px + u * cosY, py + v, pz - u * sinY)) hits += 1;
-      }
-    }
-    return hits / 25;
-  };
-  const r4 = (n) => Math.round(n * 10000) / 10000;
-
-  if (glassPanes && glassPanes.length > 0) {
-    const fixedGlass = glassPanes.map((pane) => {
-      if (!pane || !Array.isArray(pane.position) || !Array.isArray(pane.size)) return pane;
-      const [px, py, pz] = pane.position;
-      const [w, h] = pane.size;
-      if (!(w > 0 && h > 0)) return pane;
-      const rotY = Array.isArray(pane.rotation)
-        ? Number(pane.rotation[1] || 0)
-        : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI * 0.5 : 0));
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      if (paneOcc(px, py, pz, w, h, cosY, sinY) <= 0.08) return pane;
-      const nX = sinY;
-      const nZ = cosY;
-      let bestPos = pane.position;
-      let bestRatio = paneOcc(px, py, pz, w, h, cosY, sinY);
-      const candidates = [1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 4, -4, 5, -5, 6, -6];
-      for (const s of candidates) {
-        const tx = px + nX * s * vs;
-        const tz = pz + nZ * s * vs;
-        const r = paneOcc(tx, py, tz, w, h, cosY, sinY);
-        if (r < bestRatio) {
-          bestRatio = r;
-          bestPos = [r4(tx), r4(py), r4(tz)];
-          if (bestRatio <= 0.04) break;
-        }
-      }
-      if (bestPos === pane.position) return pane;
-      return Object.freeze({ ...pane, position: Object.freeze(bestPos) });
-    });
-    handle.glassPanes = Object.freeze(fixedGlass);
-  }
-
-  const findNearestSolidDelta = (qx, qy, qz, maxR) => {
-    const ix = Math.floor(qx * invVs);
-    const iy = Math.floor(qy * invVs);
-    const iz = Math.floor(qz * invVs);
-    if (solidCells.has(`${ix},${iy},${iz}`)) return { dist: 0, dx: 0, dy: 0, dz: 0 };
-    let bestD2 = Infinity;
-    let best = null;
-    for (let r = 1; r <= maxR; r += 1) {
-      let foundAtR = false;
-      for (let dx = -r; dx <= r; dx += 1) {
-        for (let dy = -r; dy <= r; dy += 1) {
-          for (let dz = -r; dz <= r; dz += 1) {
-            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== r) continue;
-            if (solidCells.has(`${ix + dx},${iy + dy},${iz + dz}`)) {
-              const d2 = dx * dx + dy * dy + dz * dz;
-              if (d2 < bestD2) {
-                bestD2 = d2;
-                best = {
-                  dist: Math.sqrt(d2),
-                  dx: (ix + dx + 0.5) * vs - qx,
-                  dy: (iy + dy + 0.5) * vs - qy,
-                  dz: (iz + dz + 0.5) * vs - qz,
-                };
-              }
-              foundAtR = true;
-            }
-          }
-        }
-      }
-      if (foundAtR && best && best.dist <= r) break;
-    }
-    return best;
-  };
-
-  if (clothParts && clothParts.length > 0) {
-    const fixedCloth = clothParts.map((part) => {
-      if (!part || !Array.isArray(part.position) || !Array.isArray(part.size)) return part;
-      const [px, py, pz] = part.position;
-      const [w, h] = part.size;
-      if (!(w > 0 && h > 0)) return part;
-      const rotY = Array.isArray(part.rotation)
-        ? Number(part.rotation[1] || 0)
-        : Number(part.rotationY ?? part.rotY ?? (part.axis === 'x' ? Math.PI * 0.5 : 0));
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      const pin = String(part.pin || part.pinnedEdge || 'top').toLowerCase();
-      const pinPts = [];
-      for (let i = 0; i < 3; i += 1) {
-        const t = (i - 1) * 0.4;
-        if (pin === 'bottom') pinPts.push([px + t * w * cosY, py - h * 0.5, pz - t * w * sinY]);
-        else if (pin === 'left') pinPts.push([px - w * 0.5 * cosY, py + t * h, pz + w * 0.5 * sinY]);
-        else if (pin === 'right') pinPts.push([px + w * 0.5 * cosY, py + t * h, pz - w * 0.5 * sinY]);
-        else pinPts.push([px + t * w * cosY, py + h * 0.5, pz - t * w * sinY]);
-      }
-      let best = null;
-      for (const [qx, qy, qz] of pinPts) {
-        const cand = findNearestSolidDelta(qx, qy, qz, 12);
-        if (cand && (!best || cand.dist < best.dist)) best = cand;
-      }
-      if (!best || best.dist <= 1.5) return part;
-      return Object.freeze({
-        ...part,
-        position: Object.freeze([r4(px + best.dx), r4(py + best.dy), r4(pz + best.dz)]),
-      });
-    });
-    handle.clothParts = Object.freeze(fixedCloth);
-  }
-  return handle;
-}
-
-export function build(...args) {
-  return __arch46SanitizeHandle(__arch46OrigBuild(...args));
-}
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  build,
+  buildVisual,
+});

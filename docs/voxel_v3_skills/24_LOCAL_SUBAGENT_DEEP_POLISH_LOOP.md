@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.6`, evolved `2026-12-25` across **`124` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `36` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.7`, evolved `2026-12-25` across **`128` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `40` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,11 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.7` (`2026-12-25`, Batch L2-Arch #32 `3bae107f`, crossing `128` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **`AtomicSpec` Socket-to-Port `part` Symmetry Law**: If an entry in `interactionSockets[]` declares `part: '<kineticNode>'`, EVERY `atomicSpec.ports[]` entry referencing that socket MUST be `kind: 'control'` with matching `node: '<kineticNode>'`. Omit `part` on `role: 'text'` sign/plaque sockets unless referenced strictly by a control port, or `bake-world-catalog.mjs` fails fast with `socket part mismatch`.
+  - **Canonical Semantic Keys vs. Shader Brushes**: `'brick'`, `'leather'`, and `'paper'` are NOT canonical semantic keys in `semantic_material_table.json` — author firebrick chimneys on `'tile'` (with orthogonal `paint('ashlar', ..., { plane })`), leather hides/vellum/books on `'fabric'` or `'silk'`, and copper gutters/rims on `'brass'`.
+  - **Interior Shelf Reveal Clearance & Oriel/Awning/Drying-Rack Cloth Rules**: Inset interior wall shelves `>= 7-8` voxels inside the outer wall plane so recessed through-wall glazing stays `occludedGlassCount: 0`; mount vertical wall banners strictly outside cantilevered 2F oriels and projecting steel door awnings (`droppedBlocked: 0, shiftedOffOpening: 0, declipped: 0`); tag hanging hides on freestanding exterior drying racks with `kind: 'bunting'`, explicit 4-direction `rotation: [0, rotY, 0]`, and iron/brass clamp collars at `t = -0.4, 0, +0.4` (`maxClothPinGapVoxels: 0.00`).
 
 - **`v2.6` (`2026-12-25`, Batch L2-Arch #31 `471b003e`, crossing `124` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **Cloth Tint RGB Channel Ceiling (`<= 0xf0` / `240`) Against Jet-Black Collapse**: `addSurfaceSheet()` multiplies cloth vertex colors by `topShade = 1.04`; any RGB channel `>= 0xf7` (`247/255 * 1.04 > 1.01`) triggers downstream `0..255` byte auto-normalization (`col / 255`) and renders the banner jet black! Cap every channel of `clothParts[].tint` at `<= 0xf0` (e.g., `0xb67ee6` instead of `0xc084fc`, `0xdce4ee` instead of `0xf8fafc`).
