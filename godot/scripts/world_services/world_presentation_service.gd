@@ -14,6 +14,8 @@ const ConversationCamera = preload("res://scripts/seed_conversation_camera.gd")
 const FixtureLighting = preload("res://scripts/seed_fixture_lighting.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const V5EnvironmentDiagnosticsScript = preload("res://scripts/v5_environment_diagnostics.gd")
+const PassBudgetModelScript = preload("res://scripts/performance/pass_budget_model.gd")
+const PerfTelemetryCollectorScript = preload("res://scripts/performance/perf_telemetry_collector.gd")
 
 const VALID_STYLE_PRESETS: Array[String] = ["A", "B", "C"]
 const V07_DEFAULT_STYLE_PRESET: String = "B"
@@ -24,6 +26,10 @@ const V02_VESSEL_WIND_RIG_PATH: String = "res://scripts/seed_vessel_wind_rig.gd"
 const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const HUD_LIVE_THROTTLE_INTERVAL_USEC: int = 125000 # 8 Hz throttle when unchanged
+const HUD_TELEMETRY_INTERVAL_USEC: int = 200000 # 5 Hz telemetry string refresh
+const PERF_OVERLAY_REFRESH_INTERVAL_USEC: int = 250000 # 4 Hz opt-in overlay refresh
+const PERF_RING_CAPACITY: int = 120
 
 # M1-11 canonical state keys (single-owner: _style_preset IS _v7_style_preset_code)
 var _style_preset: String = V07_DEFAULT_STYLE_PRESET
@@ -83,6 +89,37 @@ var _v5_streetwall_fixtures_registered: int = 0
 
 var _cursor_locked: bool = false
 var _footstep_accum: float = 0.0
+
+# Dirty-check & throttle state for update_hud_live()
+var _hud_live_last_usec: int = 0
+var _hud_telemetry_last_usec: int = 0
+var _hud_last_day: int = -1
+var _hud_last_hour: int = -1
+var _hud_last_min: int = -1
+var _hud_last_district_id: String = ""
+var _hud_last_weather_idx: int = -1
+var _hud_last_turn_based: bool = false
+var _hud_header_initialized: bool = false
+var _hud_vitals_initialized: bool = false
+var _hud_last_hp_q: int = -1
+var _hud_last_max_hp_q: int = -1
+var _hud_last_stamina_q: int = -1
+var _hud_last_max_stamina_q: int = -1
+var _hud_last_mana_q: int = -1
+var _hud_last_max_mana_q: int = -1
+var _hud_last_telemetry_key: Array = []
+var _hud_live_updates_executed: int = 0
+var _hud_live_updates_skipped: int = 0
+
+# Live M4-02 rolling frame telemetry state (strict CPU / GPU separation)
+var _perf_device_profile: Dictionary = {}
+var _perf_cpu_ring: PackedFloat32Array = PackedFloat32Array()
+var _perf_gpu_ring: PackedFloat32Array = PackedFloat32Array()
+var _perf_frames_recorded: int = 0
+var _perf_spikes_33ms: int = 0
+var _perf_spikes_50ms: int = 0
+var _perf_overlay_last_refresh_usec: int = 0
+var _perf_last_live_receipt: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -794,6 +831,11 @@ func handle_key_shortcut(keycode: Key) -> bool:
 		KEY_F2:
 			w.call("cycle_quality_tier")
 			return true
+		KEY_F3:
+			toggle_perf_debug_overlay()
+			if w.hud != null and w.hud.has_method("handle_hotkey"):
+				w.hud.handle_hotkey(KEY_F3)
+			return true
 		KEY_F4:
 			w.call("open_magic_mirror")
 			return true
@@ -1185,34 +1227,131 @@ func step_audio_and_footsteps(delta: float) -> void:
 # HUD Synchronization, Field Book & Speaker Framing
 # ------------------------------------------------------------------------------
 
-func update_hud_live() -> void:
+func update_hud_live(force: bool = false) -> void:
 	var w: Variant = _world()
 	if w == null or w.hud == null:
 		return
+	var now_usec: int = Time.get_ticks_usec()
+	var day_val: int = int(w._world_day)
 	var hour_val: int = int(float(w._world_minutes) / 60.0) % 24
 	var min_val: int = int(w._world_minutes) % 60
-	var clock_str: String = "第%d日 %02d:%02d" % [int(w._world_day), hour_val, min_val]
-	var weather_str: String = str(w.WEATHER_MODES[_weather_index]["label"])
+	var district_id: String = str(w._active_district_id)
 	var turn_based: bool = w.player.is_turn_based_mode() if w.player != null else false
-	w.hud.update_header(str(w.call("_get_district_label", str(w._active_district_id))), clock_str, weather_str, turn_based)
 
+	var header_dirty: bool = (
+		force
+		or not _hud_header_initialized
+		or day_val != _hud_last_day
+		or hour_val != _hud_last_hour
+		or min_val != _hud_last_min
+		or district_id != _hud_last_district_id
+		or _weather_index != _hud_last_weather_idx
+		or turn_based != _hud_last_turn_based
+	)
+
+	var hp_changed: bool = false
+	var vitals_dirty: bool = false
+	var hp_val: float = 0.0
+	var max_hp_val: float = 0.0
+	var stam_val: float = 0.0
+	var max_stam_val: float = 0.0
+	var mana_val: float = float(w._mana)
+	var max_mana_val: float = float(w._max_mana)
+	var hp_q: int = _hud_last_hp_q
+	var max_hp_q: int = _hud_last_max_hp_q
+	var stam_q: int = _hud_last_stamina_q
+	var max_stam_q: int = _hud_last_max_stamina_q
+	var mana_q: int = roundi(mana_val * 10.0)
+	var max_mana_q: int = roundi(max_mana_val * 10.0)
 	if w.player != null:
 		var v: Dictionary = w.player.get_vitals()
-		w.hud.update_vitals(float(v["hp"]), float(v["max_hp"]), float(v["stamina"]), float(v["max_stamina"]), float(w._mana), float(w._max_mana))
+		hp_val = float(v["hp"])
+		max_hp_val = float(v["max_hp"])
+		stam_val = float(v["stamina"])
+		max_stam_val = float(v["max_stamina"])
+		hp_q = roundi(hp_val * 10.0)
+		max_hp_q = roundi(max_hp_val * 10.0)
+		stam_q = roundi(stam_val * 10.0)
+		max_stam_q = roundi(max_stam_val * 10.0)
+		hp_changed = (hp_q != _hud_last_hp_q or max_hp_q != _hud_last_max_hp_q)
+		vitals_dirty = (
+			force
+			or not _hud_vitals_initialized
+			or hp_changed
+			or stam_q != _hud_last_stamina_q
+			or max_stam_q != _hud_last_max_stamina_q
+			or mana_q != _hud_last_mana_q
+			or max_mana_q != _hud_last_max_mana_q
+		)
 
-	var tick_now: int = int(w.call("get_sim_tick"))
-	var rev_now: int = int(w._last_sim_state.get("rev", int(w._cmd_seq)))
-	var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d (Err %d)" % [str(w._runtime_backend_name), tick_now, rev_now, int(w._cmd_seq), int(w._rejected_cmd_count)]
+	var throttle_elapsed: bool = force or _hud_live_last_usec == 0 or (now_usec - _hud_live_last_usec) >= HUD_LIVE_THROTTLE_INTERVAL_USEC
+	var telemetry_due: bool = force or _hud_telemetry_last_usec == 0 or (now_usec - _hud_telemetry_last_usec) >= HUD_TELEMETRY_INTERVAL_USEC
+	var should_push_vitals: bool = vitals_dirty and (force or not _hud_vitals_initialized or hp_changed or throttle_elapsed)
+	if not header_dirty and not should_push_vitals and not telemetry_due:
+		_hud_live_updates_skipped += 1
+		return
 
-	var wheel_rpm: float = float(w._last_rust_mill_state.get("wheel_rpm", 0.0))
-	var wheel_w: float = float(w._last_rust_mill_state.get("mechanical_power_w", 0.0))
-	var bucket_l: float = float(w._last_rust_mill_state.get("bucket_liters", 0.0))
-	var trough_l: float = float(w._last_rust_mill_state.get("trough_liters", 0.0))
-	var flour_sacks: int = int(w._last_rust_mill_state.get("flour_sacks", int(w._inventory.get("flour_sacks", 0))))
-	var sluice_txt: String = "开" if bool(w._sluice_open) else "关"
-	var hydro_str: String = "水磨坊(闸:%s): %.1f RPM %.0fW | 面粉 %d 袋 | 桶 %.1fL | 槽 %.1fL" % [sluice_txt, wheel_rpm, wheel_w, flour_sacks, bucket_l, trough_l]
+	if header_dirty:
+		var clock_str: String = "第%d日 %02d:%02d" % [day_val, hour_val, min_val]
+		var weather_str: String = str(w.WEATHER_MODES[_weather_index]["label"])
+		w.hud.update_header(str(w.call("_get_district_label", district_id)), clock_str, weather_str, turn_based)
+		_hud_last_day = day_val
+		_hud_last_hour = hour_val
+		_hud_last_min = min_val
+		_hud_last_district_id = district_id
+		_hud_last_weather_idx = _weather_index
+		_hud_last_turn_based = turn_based
+		_hud_header_initialized = true
 
-	w.hud.update_telemetry(Engine.get_frames_per_second(), str(w._quality_tier), rt_str, hydro_str, bucket_l)
+	if should_push_vitals and w.player != null:
+		w.hud.update_vitals(hp_val, max_hp_val, stam_val, max_stam_val, mana_val, max_mana_val)
+		_hud_last_hp_q = hp_q
+		_hud_last_max_hp_q = max_hp_q
+		_hud_last_stamina_q = stam_q
+		_hud_last_max_stamina_q = max_stam_q
+		_hud_last_mana_q = mana_q
+		_hud_last_max_mana_q = max_mana_q
+		_hud_vitals_initialized = true
+
+	if telemetry_due:
+		_hud_telemetry_last_usec = now_usec
+		var fps_val: float = Engine.get_frames_per_second()
+		var fps_q: int = roundi(fps_val)
+		var tier_str: String = str(w._quality_tier)
+		var backend_str: String = str(w._runtime_backend_name)
+		var tick_now: int = int(w.call("get_sim_tick"))
+		var rev_now: int = int(w._last_sim_state.get("rev", int(w._cmd_seq)))
+		var cmd_seq: int = int(w._cmd_seq)
+		var err_cnt: int = int(w._rejected_cmd_count)
+		var wheel_rpm: float = float(w._last_rust_mill_state.get("wheel_rpm", 0.0))
+		var wheel_w: float = float(w._last_rust_mill_state.get("mechanical_power_w", 0.0))
+		var bucket_l: float = float(w._last_rust_mill_state.get("bucket_liters", 0.0))
+		var trough_l: float = float(w._last_rust_mill_state.get("trough_liters", 0.0))
+		var flour_sacks: int = int(w._last_rust_mill_state.get("flour_sacks", int(w._inventory.get("flour_sacks", 0))))
+		var sluice_open: bool = bool(w._sluice_open)
+		var telem_key: Array = [
+			fps_q, tier_str, backend_str, tick_now, rev_now, cmd_seq, err_cnt,
+			roundi(wheel_rpm * 10.0), roundi(wheel_w), roundi(bucket_l * 10.0),
+			roundi(trough_l * 10.0), flour_sacks, sluice_open,
+		]
+		if force or telem_key != _hud_last_telemetry_key:
+			_hud_last_telemetry_key = telem_key
+			var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d (Err %d)" % [backend_str, tick_now, rev_now, cmd_seq, err_cnt]
+			var sluice_txt: String = "开" if sluice_open else "关"
+			var hydro_str: String = "水磨坊(闸:%s): %.1f RPM %.0fW | 面粉 %d 袋 | 桶 %.1fL | 槽 %.1fL" % [sluice_txt, wheel_rpm, wheel_w, flour_sacks, bucket_l, trough_l]
+			w.hud.update_telemetry(fps_val, tier_str, rt_str, hydro_str, bucket_l)
+
+	_hud_live_last_usec = now_usec
+	_hud_live_updates_executed += 1
+
+
+func get_hud_throttle_stats() -> Dictionary:
+	return {
+		"updates_executed": _hud_live_updates_executed,
+		"updates_skipped": _hud_live_updates_skipped,
+		"throttle_interval_ms": float(HUD_LIVE_THROTTLE_INTERVAL_USEC) / 1000.0,
+		"telemetry_interval_ms": float(HUD_TELEMETRY_INTERVAL_USEC) / 1000.0,
+	}
 
 
 func refresh_hud_panels() -> void:
@@ -2439,20 +2578,60 @@ func cleanup_presentation_runtime() -> void:
 		_perf_debug_overlay.free()
 	_perf_debug_overlay = null
 	_perf_debug_overlay_enabled = false
+	_reset_hud_and_perf_runtime_caches()
 
 
 var _perf_debug_overlay: Node = null
 var _perf_debug_overlay_enabled: bool = false
 
 
+func _reset_hud_and_perf_runtime_caches() -> void:
+	_hud_live_last_usec = 0
+	_hud_telemetry_last_usec = 0
+	_hud_last_day = -1
+	_hud_last_hour = -1
+	_hud_last_min = -1
+	_hud_last_district_id = ""
+	_hud_last_weather_idx = -1
+	_hud_last_turn_based = false
+	_hud_header_initialized = false
+	_hud_vitals_initialized = false
+	_hud_last_hp_q = -1
+	_hud_last_max_hp_q = -1
+	_hud_last_stamina_q = -1
+	_hud_last_max_stamina_q = -1
+	_hud_last_mana_q = -1
+	_hud_last_max_mana_q = -1
+	_hud_last_telemetry_key.clear()
+	_hud_live_updates_executed = 0
+	_hud_live_updates_skipped = 0
+	_perf_device_profile.clear()
+	_perf_cpu_ring = PackedFloat32Array()
+	_perf_gpu_ring = PackedFloat32Array()
+	_perf_frames_recorded = 0
+	_perf_spikes_33ms = 0
+	_perf_spikes_50ms = 0
+	_perf_overlay_last_refresh_usec = 0
+	_perf_last_live_receipt.clear()
+
+
+func _apply_perf_overlay_visibility(enabled: bool) -> void:
+	if _perf_debug_overlay == null or not is_instance_valid(_perf_debug_overlay):
+		return
+	if _perf_debug_overlay.has_method("set_dev_overlay_enabled"):
+		_perf_debug_overlay.call("set_dev_overlay_enabled", enabled)
+	elif _perf_debug_overlay.has_method("set_opt_in_enabled"):
+		_perf_debug_overlay.call("set_opt_in_enabled", enabled)
+	elif _perf_debug_overlay is CanvasLayer:
+		(_perf_debug_overlay as CanvasLayer).visible = enabled
+	elif _perf_debug_overlay is CanvasItem:
+		(_perf_debug_overlay as CanvasItem).visible = enabled
+
+
 func set_perf_debug_overlay_enabled(enabled: bool) -> bool:
 	_perf_debug_overlay_enabled = enabled
 	if not enabled:
-		if _perf_debug_overlay != null and is_instance_valid(_perf_debug_overlay):
-			if _perf_debug_overlay.has_method("set_opt_in_enabled"):
-				_perf_debug_overlay.call("set_opt_in_enabled", false)
-			elif _perf_debug_overlay is CanvasItem:
-				(_perf_debug_overlay as CanvasItem).visible = false
+		_apply_perf_overlay_visibility(false)
 		return false
 	if _perf_debug_overlay == null or not is_instance_valid(_perf_debug_overlay):
 		var ov_script: Script = load("res://scripts/performance/perf_debug_overlay.gd") as Script
@@ -2469,11 +2648,20 @@ func set_perf_debug_overlay_enabled(enabled: bool) -> bool:
 			attach_owned_node(_perf_debug_overlay, _presentation_root)
 		elif _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
 			attach_owned_node(_perf_debug_overlay, _context.world_root)
-	if _perf_debug_overlay.has_method("set_opt_in_enabled"):
-		_perf_debug_overlay.call("set_opt_in_enabled", true)
-	elif _perf_debug_overlay is CanvasItem:
-		(_perf_debug_overlay as CanvasItem).visible = true
+	_apply_perf_overlay_visibility(true)
+	if not _perf_last_live_receipt.is_empty():
+		update_perf_debug_overlay(_perf_last_live_receipt)
+	else:
+		update_perf_debug_overlay(build_live_perf_receipt())
 	return true
+
+
+func toggle_perf_debug_overlay() -> bool:
+	return set_perf_debug_overlay_enabled(not _perf_debug_overlay_enabled)
+
+
+func is_perf_debug_overlay_enabled() -> bool:
+	return _perf_debug_overlay_enabled
 
 
 func update_perf_debug_overlay(receipt: Dictionary) -> void:
@@ -2483,11 +2671,99 @@ func update_perf_debug_overlay(receipt: Dictionary) -> void:
 		_perf_debug_overlay.call("update_from_receipt", receipt)
 
 
+func record_perf_frame(cpu_frame_ms: float, gpu_frame_ms: Variant = "unknown", breakdown: Dictionary = {}) -> Dictionary:
+	var pipelined: Dictionary = PassBudgetModelScript.compute_pipelined_frame_ms(cpu_frame_ms, gpu_frame_ms)
+	var safe_cpu: float = float(pipelined["cpu_ms"])
+	var eff_ms: float = float(pipelined["effective_frame_ms"])
+	var gpu_known: bool = bool(pipelined["gpu_known"])
+	var safe_gpu: float = float(pipelined["gpu_ms"]) if gpu_known else -1.0
+
+	_perf_frames_recorded += 1
+	if eff_ms > 33.0:
+		_perf_spikes_33ms += 1
+	if eff_ms > 50.0:
+		_perf_spikes_50ms += 1
+	if _perf_cpu_ring.size() >= PERF_RING_CAPACITY:
+		_perf_cpu_ring.remove_at(0)
+	_perf_cpu_ring.append(safe_cpu)
+	if gpu_known:
+		if _perf_gpu_ring.size() >= PERF_RING_CAPACITY:
+			_perf_gpu_ring.remove_at(0)
+		_perf_gpu_ring.append(safe_gpu)
+
+	# Feed live frame load to M4-02 SeedStreamingGovernor + refinement scheduler
+	var streaming: Variant = _peer(&"world_streaming")
+	if streaming != null:
+		if streaming.has_method("report_frame_load_to_refinement"):
+			streaming.call("report_frame_load_to_refinement", safe_cpu, safe_gpu)
+		elif streaming.has_method("observe_governor_frame_load"):
+			streaming.call("observe_governor_frame_load", safe_cpu, gpu_frame_ms)
+
+	# Forward frame sample to peer WorldDiagnostics / active M4PerfCapture safely
+	var diag: Variant = _peer(&"world_diagnostics")
+	if diag != null:
+		var pc_v: Variant = diag.get("_perf_capture")
+		if pc_v is Node and is_instance_valid(pc_v) and (pc_v as Node).has_method("record_frame"):
+			(pc_v as Node).call("record_frame", {
+				"cpu_frame_ms": safe_cpu,
+				"process_ms": safe_cpu,
+				"gpu_frame_ms": safe_gpu if gpu_known else "unknown",
+				"subsystems_ms": breakdown,
+			})
+		elif diag.has_method("record_perf_frame"):
+			diag.call("record_perf_frame", safe_cpu, gpu_frame_ms, breakdown)
+
+	if _perf_debug_overlay_enabled:
+		var now_usec: int = Time.get_ticks_usec()
+		if _perf_overlay_last_refresh_usec == 0 or (now_usec - _perf_overlay_last_refresh_usec) >= PERF_OVERLAY_REFRESH_INTERVAL_USEC:
+			_perf_overlay_last_refresh_usec = now_usec
+			_perf_last_live_receipt = build_live_perf_receipt()
+			update_perf_debug_overlay(_perf_last_live_receipt)
+
+	return {
+		"frame_count": _perf_frames_recorded,
+		"cpu_frame_ms": safe_cpu,
+		"gpu_frame_ms": safe_gpu if gpu_known else "unknown",
+		"effective_frame_ms": eff_ms,
+		"spikes_33ms": _perf_spikes_33ms,
+		"spikes_50ms": _perf_spikes_50ms,
+	}
+
+
+func build_live_perf_receipt() -> Dictionary:
+	var w: Variant = _world()
+	var tier: String = str(w._quality_tier) if w != null else (_context.quality_tier if _context != null else "High")
+	var cpu_arr: Array = []
+	for v: float in _perf_cpu_ring:
+		cpu_arr.append(v)
+	var gpu_arr: Array = []
+	for gv: float in _perf_gpu_ring:
+		gpu_arr.append(gv)
+	var cpu_sum: Dictionary = PassBudgetModelScript.summarize_series(cpu_arr)
+	var gpu_sum: Dictionary = PassBudgetModelScript.summarize_series(gpu_arr) if not gpu_arr.is_empty() else {"p95": null}
+	var tb: Dictionary = PassBudgetModelScript.get_tier_budget(tier)
+	var cpu_p95_ok: bool = cpu_sum.get("p95", null) == null or float(cpu_sum["p95"]) <= float(tb["frame_p95_target_ms"])
+	var gpu_p95_ok: bool = gpu_sum.get("p95", null) == null or float(gpu_sum["p95"]) <= float(tb["frame_p95_target_ms"])
+	var verdict: String = "pass" if (cpu_p95_ok and gpu_p95_ok and _perf_spikes_50ms == 0) else "degraded"
+	return {
+		"quality_tier": tier,
+		"frames_recorded": _perf_frames_recorded,
+		"cpu": {"frame_ms": cpu_sum},
+		"gpu": {"frame_ms": gpu_sum},
+		"spikes": {
+			"count_over_33ms": _perf_spikes_33ms,
+			"count_over_50ms": _perf_spikes_50ms,
+		},
+		"pass_verdict": verdict,
+	}
+
+
 # ------------------------------------------------------------------------------
 # Unified Service Lifecycle
 # ------------------------------------------------------------------------------
 
 func _on_configure(context: WorldContext) -> Error:
+	_reset_hud_and_perf_runtime_caches()
 	_style_preset = set_style_preset(str(context.launch_config.get("visual_style_preset", _style_preset)))
 	_weather_mode_id = "clear"
 	_camera_first_person = false
@@ -2504,6 +2780,17 @@ func _on_configure(context: WorldContext) -> Error:
 func _on_present(delta: float) -> void:
 	_presented_frame_count += 1
 	_accumulated_present_time_s += delta
+	var cpu_ms: float = float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0
+	if not is_finite(cpu_ms) or cpu_ms <= 0.0:
+		cpu_ms = clampf(delta * 1000.0, 0.0, 250.0)
+	if _perf_device_profile.is_empty():
+		_perf_device_profile = PerfTelemetryCollectorScript.collect_device_profile()
+	var vp: Viewport = null
+	var w: Variant = _world()
+	if w != null and w.has_method("get_viewport"):
+		vp = w.get_viewport() as Viewport
+	var gpu_ms: Variant = PerfTelemetryCollectorScript.probe_native_gpu_frame_ms(vp, _perf_device_profile)
+	record_perf_frame(cpu_ms, gpu_ms, {})
 
 
 func _on_capture_state() -> Dictionary:

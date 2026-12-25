@@ -30,6 +30,7 @@ var _fluid_exchange_node: Node = null
 var _owns_fluid_exchange_node: bool = false
 var _terrain_edits_node: Node = null
 var _owns_terrain_edits_node: bool = false
+var _staged_edit_meta_by_token: Dictionary = {}
 var _fallback_terrain_edit_tokens: Dictionary = {}
 var _fallback_terrain_next_token: int = 1
 
@@ -129,25 +130,117 @@ func get_terrain_edits_node() -> Node:
 	return _terrain_edits_node
 
 
+func set_terrain_edits_node(node: Node, take_ownership: bool = false) -> bool:
+	if _terrain_edits_node == node and _terrain_edits_node != null and is_instance_valid(_terrain_edits_node):
+		if _context != null:
+			_context.terrain_edits_node = _terrain_edits_node
+		_sync_shared_terrain_edits_to_streamer()
+		return true
+	if _terrain_edits_node != null and is_instance_valid(_terrain_edits_node) and _owns_terrain_edits_node:
+		if _terrain_edits_node.get_parent() != null:
+			_terrain_edits_node.get_parent().remove_child(_terrain_edits_node)
+		_terrain_edits_node.free()
+	_terrain_edits_node = node if (node != null and is_instance_valid(node)) else null
+	_owns_terrain_edits_node = take_ownership and _terrain_edits_node != null
+	if _context != null:
+		_context.terrain_edits_node = _terrain_edits_node
+	_sync_shared_terrain_edits_to_streamer()
+	return has_native_terrain_edits()
+
+
+func bind_terrain_streamer(streamer: Node) -> bool:
+	if streamer == null or not is_instance_valid(streamer):
+		return false
+	if has_native_terrain_edits():
+		if streamer.has_method("set_shared_terrain_edits_node"):
+			return bool(streamer.call("set_shared_terrain_edits_node", _terrain_edits_node, false))
+		return false
+	if streamer.has_method("get_terrain_edits_node"):
+		var ts_edits: Variant = streamer.call("get_terrain_edits_node")
+		if ts_edits is Node and is_instance_valid(ts_edits):
+			_terrain_edits_node = ts_edits as Node
+			_owns_terrain_edits_node = false
+			if _context != null:
+				_context.terrain_edits_node = _terrain_edits_node
+			return true
+	return false
+
+
+func _resolve_live_terrain_streamer() -> Node:
+	var streaming: Variant = _peer(&"world_streaming")
+	if streaming != null:
+		if streaming.has_method("get_terrain_streamer"):
+			var ts_v: Variant = streaming.call("get_terrain_streamer")
+			if ts_v is Node and is_instance_valid(ts_v):
+				return ts_v as Node
+		var raw_ts: Variant = streaming.get("_terrain_streamer")
+		if raw_ts is Node and is_instance_valid(raw_ts):
+			return raw_ts as Node
+	var w: Variant = _world()
+	if w != null:
+		var wts: Variant = w.get("_terrain_streamer")
+		if wts is Node and is_instance_valid(wts):
+			return wts as Node
+	return null
+
+
+func _sync_shared_terrain_edits_to_streamer() -> void:
+	var ts: Node = _resolve_live_terrain_streamer()
+	if ts != null and has_native_terrain_edits() and ts.has_method("set_shared_terrain_edits_node"):
+		ts.call("set_shared_terrain_edits_node", _terrain_edits_node, false)
+
+
 func stage_terrain_edit_set(edit_set_dict: Dictionary) -> Dictionary:
+	var reply: Dictionary = {}
 	if has_native_terrain_edits() and _terrain_edits_node.has_method("stage_edit_set_json"):
-		return _parse_json_reply(_terrain_edits_node.call("stage_edit_set_json", JSON.stringify(edit_set_dict)), "stage_edit_set_json")
-	var tid: int = _fallback_terrain_next_token
-	_fallback_terrain_next_token += 1
-	_fallback_terrain_edit_tokens[tid] = {"state": "staged", "edit_set": edit_set_dict.duplicate(true)}
-	return {"ok": true, "fallback": true, "token_id": tid, "state": "staged"}
+		reply = _parse_json_reply(_terrain_edits_node.call("stage_edit_set_json", JSON.stringify(edit_set_dict)), "stage_edit_set_json")
+	else:
+		var tid: int = _fallback_terrain_next_token
+		_fallback_terrain_next_token += 1
+		_fallback_terrain_edit_tokens[tid] = {"state": "staged", "edit_set": edit_set_dict.duplicate(true)}
+		reply = {"ok": true, "fallback": true, "token_id": tid, "state": "staged"}
+	if bool(reply.get("ok", false)):
+		var tok: int = int(reply.get("token_id", 0))
+		if tok > 0:
+			_staged_edit_meta_by_token[tok] = edit_set_dict.duplicate(true)
+	return reply
 
 
 func commit_terrain_edit_token(token_id: int) -> Dictionary:
+	var reply: Dictionary = {}
 	if has_native_terrain_edits() and _terrain_edits_node.has_method("commit_token"):
-		return _parse_json_reply(_terrain_edits_node.call("commit_token", token_id), "commit_token")
-	if not _fallback_terrain_edit_tokens.has(token_id):
-		return {"ok": false, "fallback": true, "reason": "unknown_token"}
-	(_fallback_terrain_edit_tokens[token_id] as Dictionary)["state"] = "committed"
-	return {"ok": true, "fallback": true, "token_id": token_id, "state": "committed"}
+		reply = _parse_json_reply(_terrain_edits_node.call("commit_token", token_id), "commit_token")
+	else:
+		if not _fallback_terrain_edit_tokens.has(token_id):
+			return {"ok": false, "fallback": true, "reason": "unknown_token"}
+		(_fallback_terrain_edit_tokens[token_id] as Dictionary)["state"] = "committed"
+		reply = {"ok": true, "fallback": true, "token_id": token_id, "state": "committed"}
+	var staged_meta: Dictionary = _staged_edit_meta_by_token.get(token_id, {}) as Dictionary
+	_staged_edit_meta_by_token.erase(token_id)
+	if bool(reply.get("ok", false)) and not staged_meta.is_empty():
+		var ts: Node = _resolve_live_terrain_streamer()
+		if ts != null and ts.has_method("notify_external_terrain_edit"):
+			var wpos: Vector3 = Vector3.INF
+			var raw_pos: Variant = staged_meta.get("world_pos", null)
+			if raw_pos is Vector3:
+				wpos = raw_pos as Vector3
+			elif raw_pos is Array and (raw_pos as Array).size() >= 3:
+				var pa: Array = raw_pos as Array
+				wpos = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+			var radius_m: float = float(staged_meta.get("radius_m", 4.0))
+			var delta_y: float = float(staged_meta.get("delta_y", 0.0))
+			var rev_val: int = int(staged_meta.get("rev", reply.get("rev", -1)))
+			var brick_coords: Array = []
+			for br_v: Variant in (staged_meta.get("bricks", []) as Array):
+				if br_v is Dictionary and (br_v as Dictionary).get("coord", null) is Array:
+					brick_coords.append((br_v as Dictionary)["coord"])
+			if wpos.is_finite() or not brick_coords.is_empty():
+				reply["streamer_sync"] = ts.call("notify_external_terrain_edit", wpos, radius_m, delta_y, rev_val, brick_coords)
+	return reply
 
 
 func cancel_terrain_edit_token(token_id: int) -> Dictionary:
+	_staged_edit_meta_by_token.erase(token_id)
 	if has_native_terrain_edits() and _terrain_edits_node.has_method("cancel_token"):
 		return _parse_json_reply(_terrain_edits_node.call("cancel_token", token_id), "cancel_token")
 	if not _fallback_terrain_edit_tokens.has(token_id):
@@ -1718,7 +1811,14 @@ func _instantiate_native_nodes(context: WorldContext) -> void:
 
 	if context.terrain_edits_node != null and is_instance_valid(context.terrain_edits_node):
 		_terrain_edits_node = context.terrain_edits_node
-	elif context.world_root != null and is_instance_valid(context.world_root):
+	else:
+		var existing_ts: Node = _resolve_live_terrain_streamer()
+		if existing_ts != null and existing_ts.has_method("get_terrain_edits_node"):
+			var ts_edits: Variant = existing_ts.call("get_terrain_edits_node")
+			if ts_edits is Node and is_instance_valid(ts_edits):
+				_terrain_edits_node = ts_edits as Node
+				context.terrain_edits_node = _terrain_edits_node
+	if _terrain_edits_node == null and context.world_root != null and is_instance_valid(context.world_root):
 		var t_cls: StringName = &"SeedTerrainEditsNode" if ClassDB.class_exists(&"SeedTerrainEditsNode") else (&"TerrainEditsNode" if ClassDB.class_exists(&"TerrainEditsNode") else &"")
 		if t_cls != &"":
 			var raw_t: Variant = ClassDB.instantiate(t_cls)
@@ -1728,6 +1828,7 @@ func _instantiate_native_nodes(context: WorldContext) -> void:
 				attach_owned_node(_terrain_edits_node, context.world_root)
 				_owns_terrain_edits_node = true
 				context.terrain_edits_node = _terrain_edits_node
+	_sync_shared_terrain_edits_to_streamer()
 
 
 # ------------------------------------------------------------------------------
@@ -1740,6 +1841,7 @@ func _on_configure(context: WorldContext) -> Error:
 	_sluice_open = false
 	_focused_target_id = ""
 	_interaction_count = 0
+	_staged_edit_meta_by_token.clear()
 	_fallback_terrain_edit_tokens.clear()
 	_fallback_terrain_next_token = 1
 	_instantiate_native_nodes(context)
@@ -1769,6 +1871,7 @@ func _on_restore_state(data: Dictionary) -> Error:
 
 func _on_shutdown() -> void:
 	cleanup_interaction_runtime()
+	_staged_edit_meta_by_token.clear()
 	if _context != null:
 		if _owns_fluid_exchange_node and _context.fluid_exchange_node == _fluid_exchange_node:
 			_context.fluid_exchange_node = null

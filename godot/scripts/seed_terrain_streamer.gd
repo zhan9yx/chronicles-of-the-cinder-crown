@@ -24,6 +24,7 @@ const REFINEMENT_SCHEDULER_SCRIPT = preload("res://scripts/seed_refinement_sched
 const HEIGHTMAP_SCRIPT = preload("res://scripts/seed_terrain_heightmap.gd")
 const COVERAGE_SCRIPT = preload("res://scripts/seed_terrain_coverage.gd")
 const STREAM_BUDGET = preload("res://scripts/seed_terrain_stream_budget.gd")
+const STREAMING_GOVERNOR_SCRIPT = preload("res://scripts/performance/streaming_governor.gd")
 
 const TILE_DEMAND_PLANNER = preload("res://scripts/terrain_services/tile_demand_planner.gd")
 const TILE_JOB_DISPATCHER = preload("res://scripts/terrain_services/tile_job_dispatcher.gd")
@@ -106,8 +107,15 @@ var _initialized: bool = false
 
 var _world_gen_node: Node = null
 var _terrain_edits_node: Node = null
+var _owns_terrain_edits_node: bool = false
+var _chunk_jobs_node: Node = null
+var _owns_chunk_jobs_node: bool = false
 var _rust_world_gen_active: bool = false
 var _rust_terrain_edits_active: bool = false
+var _rust_chunk_jobs_active: bool = false
+var _chunk_jobs_inflight: Dictionary = {} # key -> {rust_job_id, cx, cz, lod, needs_physics, is_near_lod, mode}
+var _chunk_jobs_by_id: Dictionary = {} # rust_job_id -> key
+var _streaming_governor: SeedStreamingGovernor = null
 var _horizon: Horizon = null
 var _chunks_root: Node3D = null
 
@@ -272,12 +280,13 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------------------
 
 func init_terrain(world_seed: int, capital_masks: Array, quality_tier: String = "High") -> Dictionary:
-	clear_terrain()
+	clear_terrain(true)
 
 	_world_seed = world_seed
 	_seed_lo = world_seed & 0xFFFFFFFF
 	_seed_hi = (world_seed >> 32) & 0xFFFFFFFF
 	_quality_tier = _normalize_quality(quality_tier)
+	_ensure_streaming_governor().set_quality_tier(_quality_tier)
 	_legacy_svc.reset_for_init()
 	_lru_tick = 1
 	_last_camera_pos = DEFAULT_SPAWN_ANCHOR
@@ -316,6 +325,7 @@ func init_terrain(world_seed: int, capital_masks: Array, quality_tier: String = 
 		"world_seed": _world_seed,
 		"rust_world_gen_active": _rust_world_gen_active,
 		"rust_terrain_edits_active": _rust_terrain_edits_active,
+		"rust_chunk_jobs_active": _rust_chunk_jobs_active,
 		"chunk_count": _chunks.size(),
 		"horizon_attached": bool(horizon_info.get("ok", false)),
 		"horizon_ring_count": int(horizon_info.get("ring_count", 0)),
@@ -442,48 +452,123 @@ func get_legacy_pending_count() -> int:
 func pump_legacy_streaming(max_commit_ms: float = STREAM_BUDGET.STEADY_BUDGET_MS) -> Dictionary:
 	var t0: int = Time.get_ticks_usec()
 	var center: Vector2i = _last_center_chunk
+	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
 	_stream_budget.begin_frame(_last_camera_pos, _stream_frame_delta_s(), _legacy_jobs.count_deferred_at_most(STREAM_BUDGET.PRIORITY_IMMEDIATE))
-	var budget_ms: float = maxf(_stream_budget.resolve_frame_budget_ms(max_commit_ms), 0.25)
+	var resolved_ms: float = maxf(_stream_budget.resolve_frame_budget_ms(max_commit_ms), 0.25)
+	var gov_frame: Dictionary = gov.begin_frame(resolved_ms)
+	var budget_ms: float = minf(resolved_ms, maxf(float(gov_frame.get("effective_budget_ms", resolved_ms)), 0.25))
 	var stream_r: int = int(QUALITY_STREAM_RADII.get(_quality_tier, 8))
 	var phys_r: int = mini(stream_r, int(QUALITY_PHYSICS_RADII.get(_quality_tier, 4)))
 	var near_r_sq: int = NEAR_LOD_RADIUS_CHUNKS * NEAR_LOD_RADIUS_CHUNKS
 	var near_hyst_sq: int = (NEAR_LOD_RADIUS_CHUNKS + 1) * (NEAR_LOD_RADIUS_CHUNKS + 1)
 	var built: int = 0
-	while _initialized and _legacy_jobs.get_deferred_count() > 0:
-		var avg_ms: float = _legacy_svc.total_build_time_ms / float(maxi(1, _legacy_svc.total_chunks_built))
-		if built > 0 and STREAM_BUDGET.elapsed_ms(t0) + avg_ms > budget_ms:
-			break
-		var job: Dictionary = _legacy_jobs.take_next_deferred_build()
-		var cx: int = int(job["cx"])
-		var cz: int = int(job["cz"])
-		var dx: int = cx - center.x
-		var dz: int = cz - center.y
-		var d2: int = dx * dx + dz * dz
-		if d2 > stream_r * stream_r:
-			continue
-		var want_near_lod: bool = d2 <= near_r_sq
-		var key: String = _chunk_key(cx, cz)
-		if _chunks.has(key):
-			var is_near_now: bool = bool((_chunks[key] as Dictionary).get("is_near_lod", false))
-			if not ((want_near_lod and not is_near_now) or (is_near_now and d2 > near_hyst_sq)):
+	var dispatched_rust: int = 0
+	var polled_rust: int = 0
+
+	if _initialized and _rust_chunk_jobs_active:
+		# 1. Poll finished Rust worker chunk jobs and commit safely within budget.
+		var ready_jobs: Array[Dictionary] = _poll_rust_chunk_jobs(8, "legacy")
+		polled_rust = ready_jobs.size()
+		for rj: Dictionary in ready_jobs:
+			var r_cx: int = int(rj["cx"])
+			var r_cz: int = int(rj["cz"])
+			var r_dx: int = r_cx - center.x
+			var r_dz: int = r_cz - center.y
+			var r_d2: int = r_dx * r_dx + r_dz * r_dz
+			if r_d2 > stream_r * stream_r:
 				continue
-			_evict_chunk(key, false)
-		_build_and_store_chunk(cx, cz, d2 <= phys_r * phys_r, want_near_lod)
-		built += 1
+			var r_pclass: int = _gov_priority_for_legacy_d2(r_d2)
+			var r_avg_ms: float = _legacy_svc.total_build_time_ms / float(maxi(1, _legacy_svc.total_chunks_built))
+			if built > 0 and (STREAM_BUDGET.elapsed_ms(t0) + r_avg_ms > budget_ms or not gov.can_spend(r_pclass, r_avg_ms)):
+				_legacy_jobs.defer_legacy_build(str(rj["key"]), r_cx, r_cz, _legacy_priority(r_cx, r_cz, center), r_d2)
+				gov.record_deferred()
+				continue
+			var r_want_near: bool = r_d2 <= near_r_sq
+			var r_key: String = _chunk_key(r_cx, r_cz)
+			var b0_usec: int = Time.get_ticks_usec()
+			if _chunks.has(r_key):
+				var r_is_near: bool = bool((_chunks[r_key] as Dictionary).get("is_near_lod", false))
+				if not ((r_want_near and not r_is_near) or (r_is_near and r_d2 > near_hyst_sq)):
+					continue
+				_evict_chunk(r_key, false)
+			_build_and_store_chunk(r_cx, r_cz, r_d2 <= phys_r * phys_r, r_want_near)
+			gov.record_spend(r_pclass, float(Time.get_ticks_usec() - b0_usec) / 1000.0)
+			built += 1
+
+		# 2. Offload queued legacy chunk meshing jobs to Rust worker threads.
+		var max_dispatch: int = maxi(1, int(gov.get_throttle_state().get("max_threaded_loads", 4)))
+		while dispatched_rust < max_dispatch and _legacy_jobs.get_deferred_count() > 0:
+			var next_job: Dictionary = _legacy_jobs.take_next_deferred_build()
+			var d_cx: int = int(next_job["cx"])
+			var d_cz: int = int(next_job["cz"])
+			var d_dx: int = d_cx - center.x
+			var d_dz: int = d_cz - center.y
+			var d_d2: int = d_dx * d_dx + d_dz * d_dz
+			if d_d2 > stream_r * stream_r:
+				continue
+			var d_pclass: int = _gov_priority_for_legacy_d2(d_d2)
+			if not gov.is_priority_allowed_under_throttle(d_pclass):
+				_legacy_jobs.defer_legacy_build(str(next_job["key"]), d_cx, d_cz, int(next_job["priority"]), d_d2)
+				gov.record_deferred()
+				break
+			var d_lod: int = 0 if d_d2 <= near_r_sq else 1
+			if _enqueue_rust_chunk_job(str(next_job["key"]), d_cx, d_cz, int(next_job["priority"]), d_d2, d_lod, d_d2 <= phys_r * phys_r, d_d2 <= near_r_sq, "legacy"):
+				dispatched_rust += 1
+		if dispatched_rust > 0:
+			_dispatch_rust_chunk_jobs(dispatched_rust)
+	else:
+		# Pure GDScript / headless fallback when SeedChunkJobsNode GDExtension is unavailable.
+		while _initialized and _legacy_jobs.get_deferred_count() > 0:
+			var avg_ms: float = _legacy_svc.total_build_time_ms / float(maxi(1, _legacy_svc.total_chunks_built))
+			if built > 0 and STREAM_BUDGET.elapsed_ms(t0) + avg_ms > budget_ms:
+				gov.record_deferred()
+				break
+			var job: Dictionary = _legacy_jobs.take_next_deferred_build()
+			var cx: int = int(job["cx"])
+			var cz: int = int(job["cz"])
+			var dx: int = cx - center.x
+			var dz: int = cz - center.y
+			var d2: int = dx * dx + dz * dz
+			if d2 > stream_r * stream_r:
+				continue
+			var pclass: int = _gov_priority_for_legacy_d2(d2)
+			if built > 0 and not gov.can_spend(pclass, avg_ms):
+				_legacy_jobs.defer_legacy_build(str(job["key"]), cx, cz, int(job["priority"]), d2)
+				gov.record_deferred()
+				break
+			var want_near_lod: bool = d2 <= near_r_sq
+			var key: String = _chunk_key(cx, cz)
+			var c0_usec: int = Time.get_ticks_usec()
+			if _chunks.has(key):
+				var is_near_now: bool = bool((_chunks[key] as Dictionary).get("is_near_lod", false))
+				if not ((want_near_lod and not is_near_now) or (is_near_now and d2 > near_hyst_sq)):
+					continue
+				_evict_chunk(key, false)
+			_build_and_store_chunk(cx, cz, d2 <= phys_r * phys_r, want_near_lod)
+			gov.record_spend(pclass, float(Time.get_ticks_usec() - c0_usec) / 1000.0)
+			built += 1
+
 	var elapsed_ms: float = STREAM_BUDGET.elapsed_ms(t0)
 	_stream_budget.record_frame_ms(elapsed_ms)
 	return {
 		"ok": true,
 		"built": built,
 		"remaining": _legacy_jobs.get_deferred_count(),
+		"rust_chunk_jobs_active": _rust_chunk_jobs_active,
+		"rust_dispatched": dispatched_rust,
+		"rust_polled": polled_rust,
 		"elapsed_ms": elapsed_ms,
 		"budget_ms": budget_ms,
 		"burst": _stream_budget.is_burst(),
+		"governor": gov.get_frame_budget_status(),
 	}
 
 
 func get_stream_budget_telemetry() -> Dictionary:
-	return _stream_budget.get_telemetry()
+	var out: Dictionary = _stream_budget.get_telemetry()
+	out["governor"] = _ensure_streaming_governor().get_frame_budget_status()
+	out["rust_chunk_jobs_active"] = _rust_chunk_jobs_active
+	return out
 
 
 func _legacy_priority(cx: int, cz: int, center: Vector2i) -> int:
@@ -512,7 +597,65 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3, streamed_support: bo
 
 
 func apply_terrain_edit(world_pos: Vector3, radius_m: float, delta_y: float) -> Dictionary:
-	return _legacy_svc.apply_terrain_edit(self, world_pos, radius_m, delta_y)
+	var res: Dictionary = _legacy_svc.apply_terrain_edit(self, world_pos, radius_m, delta_y)
+	if bool(res.get("ok", false)) and _rust_chunk_jobs_active:
+		var rev: int = int(res.get("rev", _legacy_svc.edit_revision))
+		for coord: Vector2i in V5_LEGACY_SVC.chunk_coords_overlapping_circle(world_pos.x, world_pos.z, clampf(radius_m, 0.5, 96.0) + CELL_SIZE_M):
+			_invalidate_rust_chunk_job(coord.x, coord.y, rev)
+	return res
+
+
+func notify_external_terrain_edit(
+	world_pos: Vector3,
+	radius_m: float = 4.0,
+	delta_y: float = -1.2,
+	revision: int = -1,
+	affected_bricks: Array = []
+) -> Dictionary:
+	if _relief_v5_active:
+		if world_pos.is_finite() and absf(delta_y) >= 0.01:
+			return apply_relief_edit_v5({
+				"kind": "crater" if delta_y < 0.0 else "fill",
+				"x": world_pos.x,
+				"y": world_pos.y,
+				"z": world_pos.z,
+				"radius_m": clampf(radius_m, 0.5, 96.0),
+				"delta_y": clampf(delta_y, -64.0, 64.0),
+			})
+		var rev_num: int = revision if revision > 0 else (_v5_revision + 1)
+		_v5_revision = maxi(_v5_revision, rev_num)
+		_v5_enqueued_ring_valid = false
+		_readiness_tracker.invalidate()
+		if _v5_queue != null:
+			_v5_queue.set_expected_revision(_v5_revision)
+		for b_v: Variant in affected_bricks:
+			if b_v is Array and (b_v as Array).size() >= 3:
+				var ba: Array = b_v as Array
+				_invalidate_rust_chunk_job(int(ba[0]), int(ba[2]), _v5_revision)
+		return {"ok": true, "mode": "relief_v5", "revision": _v5_revision, "invalidated_bricks": affected_bricks.size()}
+
+	if _initialized and world_pos.is_finite() and absf(delta_y) >= 0.01:
+		return apply_terrain_edit(world_pos, radius_m, delta_y)
+
+	var rebuilt: int = 0
+	var rev_applied: int = revision if revision > 0 else (_legacy_svc.edit_revision + 1)
+	for b_v: Variant in affected_bricks:
+		if b_v is Array and (b_v as Array).size() >= 3:
+			var ba: Array = b_v as Array
+			var cx: int = int(ba[0])
+			var cz: int = int(ba[2])
+			_invalidate_rust_chunk_job(cx, cz, rev_applied)
+			var key: String = _chunk_key(cx, cz)
+			if _chunks.has(key):
+				var old_rec: Dictionary = _chunks[key] as Dictionary
+				var keep_phys: bool = bool(old_rec.get("has_physics", false))
+				var keep_near: bool = bool(old_rec.get("is_near_lod", false))
+				var old_lru: int = int(old_rec.get("last_used", _lru_tick))
+				_evict_chunk(key, false)
+				var rec: Dictionary = _build_and_store_chunk(cx, cz, keep_phys, keep_near)
+				rec["last_used"] = old_lru
+				rebuilt += 1
+	return {"ok": true, "mode": "legacy", "revision": rev_applied, "rebuilt_chunk_count": rebuilt}
 
 
 func serialize_edits_json() -> String:
@@ -523,7 +666,7 @@ func restore_edits_json(json_text: String) -> bool:
 	return _legacy_svc.restore_edits_json(self, json_text)
 
 
-func clear_terrain() -> void:
+func clear_terrain(preserve_shared_injections: bool = false) -> void:
 	_clear_relief_v5_state()
 	_vegetation_coverage.clear()
 	_legacy_dirty_scatter.clear()
@@ -556,14 +699,25 @@ func clear_terrain() -> void:
 	_world_gen_node = null
 	_rust_world_gen_active = false
 
+	_teardown_chunk_jobs_node(preserve_shared_injections)
+
 	if _terrain_edits_node != null and is_instance_valid(_terrain_edits_node):
-		if _terrain_edits_node.has_method("reset"):
-			_terrain_edits_node.call("reset")
-		if _terrain_edits_node.get_parent() == self:
-			remove_child(_terrain_edits_node)
-		_terrain_edits_node.free()
-	_terrain_edits_node = null
-	_rust_terrain_edits_active = false
+		if _owns_terrain_edits_node:
+			if _terrain_edits_node.has_method("reset"):
+				_terrain_edits_node.call("reset")
+			if _terrain_edits_node.get_parent() == self:
+				remove_child(_terrain_edits_node)
+			_terrain_edits_node.free()
+			_terrain_edits_node = null
+			_owns_terrain_edits_node = false
+			_rust_terrain_edits_active = false
+		elif not preserve_shared_injections:
+			_terrain_edits_node = null
+			_rust_terrain_edits_active = false
+	elif not preserve_shared_injections:
+		_terrain_edits_node = null
+		_owns_terrain_edits_node = false
+		_rust_terrain_edits_active = false
 
 	_legacy_svc.clear_all()
 	_scatter_lib.clear()
@@ -702,12 +856,87 @@ func is_rust_world_gen_active() -> bool:
 	return _rust_world_gen_active
 
 
+func is_rust_terrain_edits_active() -> bool:
+	return _rust_terrain_edits_active
+
+
+func is_rust_chunk_jobs_active() -> bool:
+	return _rust_chunk_jobs_active
+
+
+func get_terrain_edits_node() -> Node:
+	return _terrain_edits_node
+
+
+func set_shared_terrain_edits_node(node: Node, take_ownership: bool = false) -> bool:
+	if _terrain_edits_node == node and _terrain_edits_node != null and is_instance_valid(_terrain_edits_node):
+		_rust_terrain_edits_active = (
+			_terrain_edits_node.has_method("stage_edit_set_json")
+			and _terrain_edits_node.has_method("commit_token")
+		)
+		return _rust_terrain_edits_active
+	if _terrain_edits_node != null and is_instance_valid(_terrain_edits_node) and _owns_terrain_edits_node:
+		if _terrain_edits_node.get_parent() == self:
+			remove_child(_terrain_edits_node)
+		_terrain_edits_node.free()
+	_terrain_edits_node = node if (node != null and is_instance_valid(node)) else null
+	_owns_terrain_edits_node = take_ownership and _terrain_edits_node != null
+	if _owns_terrain_edits_node and _terrain_edits_node.get_parent() == null:
+		add_child(_terrain_edits_node)
+	_rust_terrain_edits_active = (
+		_terrain_edits_node != null
+		and _terrain_edits_node.has_method("stage_edit_set_json")
+		and _terrain_edits_node.has_method("commit_token")
+	)
+	return _rust_terrain_edits_active
+
+
+func get_chunk_jobs_node() -> Node:
+	return _chunk_jobs_node
+
+
+func set_chunk_jobs_node(node: Node, take_ownership: bool = false) -> bool:
+	if _chunk_jobs_node == node and _chunk_jobs_node != null and is_instance_valid(_chunk_jobs_node):
+		return _configure_chunk_jobs_node_instance()
+	_teardown_chunk_jobs_node(false)
+	_chunk_jobs_node = node if (node != null and is_instance_valid(node)) else null
+	_owns_chunk_jobs_node = take_ownership and _chunk_jobs_node != null
+	if _owns_chunk_jobs_node and _chunk_jobs_node.get_parent() == null:
+		add_child(_chunk_jobs_node)
+	return _configure_chunk_jobs_node_instance()
+
+
+func set_streaming_governor(governor: SeedStreamingGovernor) -> void:
+	_streaming_governor = governor
+	if _streaming_governor != null:
+		_streaming_governor.set_quality_tier(_quality_tier)
+
+
+func get_streaming_governor() -> SeedStreamingGovernor:
+	return _ensure_streaming_governor()
+
+
+func _ensure_streaming_governor() -> SeedStreamingGovernor:
+	if _streaming_governor == null:
+		_streaming_governor = STREAMING_GOVERNOR_SCRIPT.new()
+		_streaming_governor.configure(_quality_tier)
+	return _streaming_governor
+
+
+func report_frame_load(cpu_frame_ms: float, gpu_frame_ms: Variant = "unknown") -> Dictionary:
+	return _ensure_streaming_governor().observe_frame_load(cpu_frame_ms, gpu_frame_ms)
+
+
 func get_edit_count() -> int:
 	return _legacy_svc.terrain_edits.size()
 
 
 func get_stats() -> Dictionary:
-	return TERRAIN_DIAGNOSTICS.build_legacy_stats(self)
+	var stats: Dictionary = TERRAIN_DIAGNOSTICS.build_legacy_stats(self)
+	stats["rust_chunk_jobs_active"] = _rust_chunk_jobs_active
+	stats["chunk_jobs_stats"] = _get_rust_chunk_jobs_stats()
+	stats["streaming_governor"] = _ensure_streaming_governor().get_frame_budget_status()
+	return stats
 
 
 # ------------------------------------------------------------------------------
@@ -744,16 +973,196 @@ func _init_rust_nodes() -> void:
 				_world_gen_node.call("set_capital_masks", _legacy_svc.capital_masks)
 			_rust_world_gen_active = _world_gen_node.has_method("sample_graded_chunk_grid")
 
-	if ClassDB.class_exists(&"SeedTerrainEditsNode"):
+	if _terrain_edits_node != null and is_instance_valid(_terrain_edits_node):
+		_rust_terrain_edits_active = (
+			_terrain_edits_node.has_method("stage_edit_set_json")
+			and _terrain_edits_node.has_method("commit_token")
+		)
+	elif ClassDB.class_exists(&"SeedTerrainEditsNode"):
 		var raw_te: Variant = ClassDB.instantiate(&"SeedTerrainEditsNode")
 		if raw_te is Node:
 			_terrain_edits_node = raw_te as Node
 			_terrain_edits_node.name = "SeedTerrainEditsNode"
 			add_child(_terrain_edits_node)
+			_owns_terrain_edits_node = true
 			_rust_terrain_edits_active = (
 				_terrain_edits_node.has_method("stage_edit_set_json")
 				and _terrain_edits_node.has_method("commit_token")
 			)
+
+	_init_chunk_jobs_node()
+
+
+func _init_chunk_jobs_node() -> bool:
+	if _chunk_jobs_node != null and is_instance_valid(_chunk_jobs_node):
+		return _configure_chunk_jobs_node_instance()
+	if ClassDB.class_exists(&"SeedChunkJobsNode"):
+		var raw_cj: Variant = ClassDB.instantiate(&"SeedChunkJobsNode")
+		if raw_cj is Node:
+			_chunk_jobs_node = raw_cj as Node
+			_chunk_jobs_node.name = "SeedChunkJobsNode"
+			add_child(_chunk_jobs_node)
+			_owns_chunk_jobs_node = true
+			return _configure_chunk_jobs_node_instance()
+	_rust_chunk_jobs_active = false
+	return false
+
+
+func _configure_chunk_jobs_node_instance() -> bool:
+	if _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node):
+		_rust_chunk_jobs_active = false
+		return false
+	var has_worker_api: bool = (
+		_chunk_jobs_node.has_method("configure_background_worker")
+		and _chunk_jobs_node.has_method("enqueue_ring_job")
+		and _chunk_jobs_node.has_method("dispatch_background")
+		and _chunk_jobs_node.has_method("poll_background")
+		and _chunk_jobs_node.has_method("try_commit_job")
+	)
+	if not has_worker_api:
+		_rust_chunk_jobs_active = false
+		return false
+	var ok_bg: bool = bool(_chunk_jobs_node.call("configure_background_worker", _world_seed, CHUNK_SIZE_M))
+	_rust_chunk_jobs_active = ok_bg
+	return ok_bg
+
+
+func _teardown_chunk_jobs_node(preserve_shared: bool) -> void:
+	if _chunk_jobs_node != null and is_instance_valid(_chunk_jobs_node):
+		for job_v: Variant in _chunk_jobs_inflight.values():
+			var rid: int = int((job_v as Dictionary).get("rust_job_id", 0))
+			if rid > 0 and _chunk_jobs_node.has_method("cancel_job"):
+				_chunk_jobs_node.call("cancel_job", rid)
+		if _owns_chunk_jobs_node:
+			if _chunk_jobs_node.has_method("shutdown"):
+				_chunk_jobs_node.call("shutdown")
+			if _chunk_jobs_node.get_parent() == self:
+				remove_child(_chunk_jobs_node)
+			_chunk_jobs_node.free()
+			_chunk_jobs_node = null
+			_owns_chunk_jobs_node = false
+			_rust_chunk_jobs_active = false
+		elif not preserve_shared:
+			_chunk_jobs_node = null
+			_rust_chunk_jobs_active = false
+	elif not preserve_shared:
+		_chunk_jobs_node = null
+		_owns_chunk_jobs_node = false
+		_rust_chunk_jobs_active = false
+	_chunk_jobs_inflight.clear()
+	_chunk_jobs_by_id.clear()
+
+
+func _enqueue_rust_chunk_job(
+	key: String,
+	cx: int,
+	cz: int,
+	ring: int,
+	order: int,
+	lod: int,
+	needs_physics: bool,
+	is_near_lod: bool,
+	mode: String
+) -> bool:
+	if not _rust_chunk_jobs_active or _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node):
+		return false
+	if _chunk_jobs_inflight.has(key):
+		var existing: Dictionary = _chunk_jobs_inflight[key] as Dictionary
+		if int(existing.get("lod", -1)) == lod:
+			return false
+		var old_id: int = int(existing.get("rust_job_id", 0))
+		if old_id > 0 and _chunk_jobs_node.has_method("cancel_job"):
+			_chunk_jobs_node.call("cancel_job", old_id)
+		_chunk_jobs_by_id.erase(old_id)
+	var raw_spec: String = str(_chunk_jobs_node.call("enqueue_ring_job", cx, cz, ring, order, lod))
+	var parsed: Variant = JSON.parse_string(raw_spec)
+	var rust_id: int = int((parsed as Dictionary).get("job_id", 0)) if parsed is Dictionary else 0
+	if rust_id <= 0:
+		return false
+	_chunk_jobs_inflight[key] = {
+		"key": key,
+		"rust_job_id": rust_id,
+		"cx": cx,
+		"cz": cz,
+		"lod": lod,
+		"needs_physics": needs_physics,
+		"is_near_lod": is_near_lod,
+		"mode": mode,
+	}
+	_chunk_jobs_by_id[rust_id] = key
+	return true
+
+
+func _dispatch_rust_chunk_jobs(max_jobs: int) -> int:
+	if not _rust_chunk_jobs_active or _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node) or max_jobs <= 0:
+		return 0
+	return int(_chunk_jobs_node.call("dispatch_background", max_jobs))
+
+
+func _poll_rust_chunk_jobs(max_results: int, mode_filter: String = "") -> Array[Dictionary]:
+	var ready_out: Array[Dictionary] = []
+	if not _rust_chunk_jobs_active or _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node):
+		return ready_out
+	if _chunk_jobs_inflight.is_empty():
+		return ready_out
+	var raw_polled: String = str(_chunk_jobs_node.call("poll_background", maxi(1, max_results)))
+	var parsed: Variant = JSON.parse_string(raw_polled)
+	if not (parsed is Dictionary):
+		return ready_out
+	for item_v: Variant in ((parsed as Dictionary).get("ready", []) as Array):
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var rust_id: int = int(item.get("job_id", 0))
+		var key: String = str(_chunk_jobs_by_id.get(rust_id, ""))
+		_chunk_jobs_by_id.erase(rust_id)
+		var rec: Dictionary = _chunk_jobs_inflight.get(key, {}) as Dictionary
+		if rec.is_empty() or int(rec.get("rust_job_id", -1)) != rust_id:
+			if rust_id > 0 and _chunk_jobs_node.has_method("cancel_job"):
+				_chunk_jobs_node.call("cancel_job", rust_id)
+			continue
+		var commit_v: Variant = JSON.parse_string(str(_chunk_jobs_node.call("try_commit_job", rust_id)))
+		_chunk_jobs_inflight.erase(key)
+		if not (commit_v is Dictionary) or str((commit_v as Dictionary).get("decision", "")) != "committed":
+			continue
+		if not mode_filter.is_empty() and str(rec.get("mode", "")) != mode_filter:
+			continue
+		rec["triangle_count"] = int(item.get("triangle_count", 0))
+		rec["build_us"] = int(item.get("build_us", 0))
+		ready_out.append(rec)
+	return ready_out
+
+
+func _invalidate_rust_chunk_job(cx: int, cz: int, new_rev: int) -> void:
+	if not _rust_chunk_jobs_active or _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node):
+		return
+	if _chunk_jobs_node.has_method("invalidate_chunk"):
+		_chunk_jobs_node.call("invalidate_chunk", cx, 0, cz, new_rev)
+	var key: String = _chunk_key(cx, cz)
+	if _chunk_jobs_inflight.has(key):
+		var old_id: int = int((_chunk_jobs_inflight[key] as Dictionary).get("rust_job_id", 0))
+		_chunk_jobs_by_id.erase(old_id)
+		_chunk_jobs_inflight.erase(key)
+
+
+func _get_rust_chunk_jobs_stats() -> Dictionary:
+	if not _rust_chunk_jobs_active or _chunk_jobs_node == null or not is_instance_valid(_chunk_jobs_node):
+		return {"active": false, "workers": 0, "in_flight": 0}
+	if _chunk_jobs_node.has_method("get_background_stats"):
+		var parsed: Variant = JSON.parse_string(str(_chunk_jobs_node.call("get_background_stats")))
+		if parsed is Dictionary:
+			var out: Dictionary = (parsed as Dictionary).duplicate(true)
+			out["active"] = true
+			return out
+	return {"active": true, "workers": 0, "in_flight": _chunk_jobs_inflight.size()}
+
+
+static func _gov_priority_for_legacy_d2(d2: int) -> int:
+	if d2 <= 2:
+		return SeedStreamingGovernor.PRIORITY_NEAR_PLAYER_INTERACTION
+	if d2 <= 16:
+		return SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND
+	return SeedStreamingGovernor.PRIORITY_BACKGROUND_PREWARM
 
 
 func _mount_continuous_horizon(anchor_pos: Vector3) -> Dictionary:
@@ -876,7 +1285,7 @@ func configure_relief_v5(
 	hydrator: Object = null,
 	options: Dictionary = {}
 ) -> Dictionary:
-	clear_terrain()
+	clear_terrain(true)
 
 	_v5_options = options.duplicate(true)
 	_world_seed = int(options.get("seed", _world_seed))
@@ -884,6 +1293,13 @@ func configure_relief_v5(
 	_seed_hi = (_world_seed >> 32) & 0xFFFFFFFF
 	if options.has("quality_tier"):
 		_quality_tier = _normalize_quality(str(options["quality_tier"]))
+	if options.get("terrain_edits_node", null) is Node:
+		set_shared_terrain_edits_node(options["terrain_edits_node"] as Node, false)
+	if options.get("chunk_jobs_node", null) is Node:
+		set_chunk_jobs_node(options["chunk_jobs_node"] as Node, false)
+	if options.get("streaming_governor", null) is SeedStreamingGovernor:
+		set_streaming_governor(options["streaming_governor"] as SeedStreamingGovernor)
+	_ensure_streaming_governor().set_quality_tier(_quality_tier)
 
 	var plan_path: String = str(options.get("plan_path", DEFAULT_RELIEF_V5_PLAN_PATH))
 	var explicit_json: String = str(options.get("plan_json", ""))
@@ -960,6 +1376,7 @@ func configure_relief_v5(
 		"max_inflight": _v5_inflight_limit,
 		"initial_revision": _v5_revision,
 	})
+	_init_chunk_jobs_node()
 
 	_terrain_material = TERRAIN_MESH_UPLOADER.create_relief_semantic_material()
 
@@ -1030,6 +1447,7 @@ func configure_relief_v5(
 		"revision": _v5_revision,
 		"hero_envelope_count": _v5_hero_aabbs_xz.size(),
 		"world_gen_configured": bool(wg_cfg.get("ok", true)),
+		"rust_chunk_jobs_active": _rust_chunk_jobs_active,
 		"horizon_configured": bool(horizon_cfg.get("ok", false)),
 		"habitat_configured": bool(habitat_cfg.get("ok", false)),
 		"aerial_synced": _readiness_tracker.aerial_synced,
@@ -1246,9 +1664,14 @@ func _stream_relief_around_core(
 		if not advanced_any:
 			break
 
+	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
+	if _rust_chunk_jobs_active:
+		_poll_rust_chunk_jobs(STREAM_BUDGET.POLL_BATCH if interactive_mode else 48, "relief_v5")
+
 	var commit_elapsed_ms: float = float(Time.get_ticks_usec() - commit_t0_usec) / 1000.0
 	if commit_work_units > 0:
 		_v5_queue.record_commit_duration_ms(commit_elapsed_ms)
+		gov.record_spend(SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND, commit_elapsed_ms)
 
 	# 5. Incremental Ring 0 requests
 	var enqueued_local: int = 0
@@ -1256,6 +1679,8 @@ func _stream_relief_around_core(
 	var previous_focus_tile: Vector2i = _v5_last_enqueued_focus_tile
 	if ring_needs_enqueue:
 		_v5_queue.prune_pending_outside(focus_tile, outer_r + 1)
+		if _rust_chunk_jobs_active and _chunk_jobs_node != null and is_instance_valid(_chunk_jobs_node) and _chunk_jobs_node.has_method("cancel_outside_radius"):
+			_chunk_jobs_node.call("cancel_outside_radius", focus_tile.x, 0, focus_tile.y, outer_r + 1)
 		_v5_ring_offsets = _stream_budget.ring_offsets(outer_r)
 		_v5_ring_request_cursor = 0
 		_v5_enqueued_ring_valid = true
@@ -1289,6 +1714,8 @@ func _stream_relief_around_core(
 
 	var active_jobs: int = _v5_queue.get_inflight_count() + _v5_queue.peek_ready_count() + _resident_store.staging_tiles.size()
 	var dispatch_slots: int = _v5_inflight_limit - active_jobs
+	if interactive_mode and not gov.is_priority_allowed_under_throttle(SeedStreamingGovernor.PRIORITY_BACKGROUND_PREWARM):
+		dispatch_slots = mini(dispatch_slots, maxi(1, int(gov.get_throttle_state().get("max_threaded_loads", 2))))
 	if _v5_queue.get_queued_count() > 0 and dispatch_slots > 0:
 		var dispatch_batch: Array = _v5_queue.pop_dispatch_batch(
 			mini(_v5_max_dispatch_per_call, dispatch_slots),
@@ -1297,6 +1724,20 @@ func _stream_relief_around_core(
 		)
 		if not dispatch_batch.is_empty():
 			dispatched_rust = int(_v5_world_gen_node.call("request_relief_tiles", dispatch_batch))
+			if _rust_chunk_jobs_active:
+				var cj_enq: int = 0
+				for req_v: Variant in dispatch_batch:
+					if req_v is Dictionary:
+						var rd: Dictionary = req_v as Dictionary
+						var rx: int = int(rd.get("tile_x", 0))
+						var rz: int = int(rd.get("tile_z", 0))
+						var rlod: int = int(rd.get("lod", 1))
+						var rd2: int = (rx - focus_tile.x) * (rx - focus_tile.x) + (rz - focus_tile.y) * (rz - focus_tile.y)
+						var rring: int = 0 if rd2 <= 2 else (1 if rd2 <= 16 else 2)
+						if _enqueue_rust_chunk_job(RELIEF_TILE_QUEUE_SCRIPT.tile_key(rx, rz), rx, rz, rring, rd2, rlod, rring == 0, rlod <= 1, "relief_v5"):
+							cj_enq += 1
+				if cj_enq > 0:
+					_dispatch_rust_chunk_jobs(cj_enq)
 
 	# 6. Safe LRU eviction strictly outside active keep radius
 	var evicted_this_call: int = 0
@@ -1441,6 +1882,7 @@ func apply_relief_edit_v5(edit_dict: Dictionary) -> Dictionary:
 		var at: Dictionary = at_v as Dictionary
 		var tx: int = int(at.get("tile_x", 0))
 		var tz: int = int(at.get("tile_z", 0))
+		_invalidate_rust_chunk_job(tx, tz, _v5_revision)
 		var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
 		var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
 		if _habitat_ctrl.loaded_habitat_keys.has(hkey):
@@ -1501,6 +1943,7 @@ func sample_support_v5(world_pos: Vector3, max_drop_m: float = 8.0, clearance_m:
 func set_relief_quality_tier(tier: String) -> void:
 	var norm: String = _normalize_quality(tier)
 	_quality_tier = norm
+	_ensure_streaming_governor().set_quality_tier(norm)
 	_v5_enqueued_ring_valid = false
 	_readiness_tracker.invalidate()
 	if not _relief_v5_active:
@@ -1517,7 +1960,11 @@ func set_relief_quality_tier(tier: String) -> void:
 
 
 func get_relief_streaming_stats() -> Dictionary:
-	return TERRAIN_DIAGNOSTICS.build_relief_streaming_stats(self)
+	var stats: Dictionary = TERRAIN_DIAGNOSTICS.build_relief_streaming_stats(self)
+	stats["rust_chunk_jobs_active"] = _rust_chunk_jobs_active
+	stats["chunk_jobs_stats"] = _get_rust_chunk_jobs_stats()
+	stats["streaming_governor"] = _ensure_streaming_governor().get_frame_budget_status()
+	return stats
 
 
 # ------------------------------------------------------------------------------
@@ -1906,7 +2353,13 @@ func _begin_relief_frame(focus_pos: Vector3, requested_ms: float) -> float:
 	var tile: Vector2i = world_to_chunk(focus_pos)
 	var underfoot_missing: bool = not _resident_store.resident_tiles.has(RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y))
 	_stream_budget.begin_frame(focus_pos, _stream_frame_delta_s(), 1 if underfoot_missing else 0)
-	return maxf(_stream_budget.resolve_frame_budget_ms(requested_ms), 0.25)
+	var resolved_ms: float = maxf(_stream_budget.resolve_frame_budget_ms(requested_ms), 0.25)
+	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
+	var gov_frame: Dictionary = gov.begin_frame(resolved_ms)
+	var gov_cap_ms: float = maxf(float(gov_frame.get("effective_budget_ms", resolved_ms)), 0.25)
+	if underfoot_missing:
+		return maxf(gov_cap_ms, minf(resolved_ms, 4.0))
+	return minf(resolved_ms, gov_cap_ms)
 
 
 func get_visual_readiness() -> Dictionary:

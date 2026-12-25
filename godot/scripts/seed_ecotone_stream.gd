@@ -48,6 +48,9 @@ var _layer_live := [false, false]
 var _lattices: Dictionary = {}
 var _source := EcoSource.new()
 var _telemetry: Dictionary = {}
+var _active_batch_nodes: Dictionary = {} # instance_id: int -> MultiMeshInstance3D
+var _active_macro_batch_ids: Dictionary = {} # instance_id: int -> true
+var _store_headless_transform_meta: bool = false
 
 
 ## Terrain and clearance facts for the band planner, read from the streamed
@@ -159,13 +162,26 @@ class EcoSource extends RefCounted:
 
 
 func _init() -> void:
+	_store_headless_transform_meta = _detect_headless_dummy_renderer()
 	_reset_telemetry()
+
+
+static func _detect_headless_dummy_renderer() -> bool:
+	return (
+		RenderingServer.get_rendering_device() == null
+		and (OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless")
+	)
+
+
+func set_store_headless_transform_meta(enabled: bool) -> void:
+	_store_headless_transform_meta = enabled
 
 
 func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCounted,
 		ground: Callable, outside: Callable, blocked: Callable, climate: Callable,
 		plantings: Array[Dictionary], pool: WorldPool = null) -> void:
 	clear()
+	_store_headless_transform_meta = _detect_headless_dummy_renderer()
 	_host = host
 	_hydrator = hydrator
 	_asset_pool = pool if pool != null else WorldPool.shared()
@@ -210,7 +226,7 @@ func _reset_telemetry() -> void:
 		"habitats": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
 			"floating": 0, "wet": 0, "plan_floating": 0, "plan_slope": 0, "plan_wet": 0},
 		"chunks_planned": 0, "max_base_gap_m": -INF, "max_slope_deg": 0.0, "macro_rows_rejected": 0,
-		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "patches_unloaded": 0}
+		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "multimesh_reused": 0, "patches_unloaded": 0}
 
 
 func _read_world_pool() -> void:
@@ -390,13 +406,44 @@ func clear() -> void:
 		_root.free()
 	_root = null
 	_patches.clear()
+	_active_batch_nodes.clear()
+	_active_macro_batch_ids.clear()
 	_queue.clear()
 	_revision = -1
 
 
 func _release_batches(patch: Dictionary) -> void:
 	for batch: Dictionary in patch.batches.values():
+		for node_v: Variant in batch.nodes:
+			if node_v is MultiMeshInstance3D:
+				_unregister_batch_node(node_v as MultiMeshInstance3D)
 		_telemetry.multimesh_freed += batch.nodes.size()
+
+
+func _register_batch_node(node: MultiMeshInstance3D, entry_id: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var iid: int = node.get_instance_id()
+	_active_batch_nodes[iid] = node
+	var row: Dictionary = _band_entries.get(entry_id, {}).get("row", {})
+	if row.is_empty() and _asset_pool != null:
+		row = _asset_pool.get_entry(entry_id)
+	var is_macro: bool = (
+		Plan.eco_catalog_class(row) == "macro_diorama"
+		or (_asset_pool != null and _asset_pool.world_mesh_route(entry_id) == "landform_recipe")
+	)
+	if is_macro:
+		_active_macro_batch_ids[iid] = true
+	else:
+		_active_macro_batch_ids.erase(iid)
+
+
+func _unregister_batch_node(node: MultiMeshInstance3D) -> void:
+	if node == null:
+		return
+	var iid: int = node.get_instance_id()
+	_active_batch_nodes.erase(iid)
+	_active_macro_batch_ids.erase(iid)
 
 
 func _patch_distance(key: Vector3i) -> float:
@@ -1018,51 +1065,154 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		return
 	var used := wanted
 	var count := _visible_count(batch, distance, used)
-	_telemetry.multimesh_freed += batch.nodes.size()
-	for node: MultiMeshInstance3D in batch.nodes:
-		node.free()
-	batch.nodes = []
-	var part_idx := 0
+	var parts_list: Array = data.levels[used]
+	var target_parts: int = parts_list.size()
+	var pose_count: int = batch.poses.size()
 	var band_layer: int = batch.get("band_layer", -1)
-	for part: Dictionary in data.levels[used]:
+	var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
+	var cast_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var eco_layer_name: String = Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else ""
+
+	# Reuse existing MultiMesh / MultiMeshInstance3D nodes across LOD transitions;
+	# only free excess tail nodes when the new LOD has fewer sub-parts.
+	var existing_nodes: Array = batch.nodes
+	if existing_nodes.size() > target_parts:
+		for ex_i: int in range(target_parts, existing_nodes.size()):
+			var ex_node: MultiMeshInstance3D = existing_nodes[ex_i] as MultiMeshInstance3D
+			if ex_node != null and is_instance_valid(ex_node):
+				_unregister_batch_node(ex_node)
+				if ex_node.get_parent() != null:
+					ex_node.get_parent().remove_child(ex_node)
+				ex_node.free()
+			_telemetry.multimesh_freed += 1
+		existing_nodes.resize(target_parts)
+
+	var part_xfs: Dictionary = batch.get("part_transforms", {}) as Dictionary
+	batch["part_transforms"] = part_xfs
+
+	for part_idx: int in range(target_parts):
+		var part: Dictionary = parts_list[part_idx]
 		var mesh: Mesh = part.mesh
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var part_xf: Transform3D = part.transform
+		var mesh_aabb: AABB = mesh.get_aabb()
+		var instance: MultiMeshInstance3D = null
+		var mm: MultiMesh = null
+		var reused: bool = false
+
+		if part_idx < existing_nodes.size() and is_instance_valid(existing_nodes[part_idx]):
+			instance = existing_nodes[part_idx] as MultiMeshInstance3D
+			mm = instance.multimesh
+			if mm == null:
+				mm = MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				instance.multimesh = mm
+			reused = true
+			_telemetry.multimesh_reused += 1
+		else:
+			mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			instance = MultiMeshInstance3D.new()
+			instance.name = "%s_%d" % [id, part_idx]
+			instance.multimesh = mm
+			instance.visibility_range_end = range_end
+			instance.visibility_range_end_margin = 20.0
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			instance.set_meta("entry_id", id)
+			instance.set_meta("regional_role", batch.role)
+			instance.set_meta("asset_category", batch.entry.category)
+			instance.set_meta("hydrated_from", data.source)
+			instance.set_meta("glb_path", data.path)
+			instance.set_meta("ecology_layer", eco_layer_name)
+			patch.root.add_child(instance)
+			existing_nodes.append(instance)
+			_telemetry.multimesh_created += 1
+			_register_batch_node(instance, id)
+
 		mm.mesh = mesh
-		mm.instance_count = batch.poses.size()
+		var count_changed: bool = (mm.instance_count != pose_count)
+		if count_changed:
+			mm.instance_count = pose_count
 		mm.visible_instance_count = count
-		var transforms: Array[Transform3D] = []
+
+		var prev_xf: Variant = part_xfs.get(part_idx, null)
+		var need_xform_upload: bool = (
+			not reused
+			or count_changed
+			or not (prev_xf is Transform3D)
+			or not (prev_xf as Transform3D).is_equal_approx(part_xf)
+		)
 		var boundary := AABB()
-		for i in batch.poses.size():
-			var pose: Transform3D = batch.poses[i].pose * part.transform
-			var bounds: AABB = pose * mesh.get_aabb()
-			boundary = bounds if i == 0 else boundary.merge(bounds)
-			mm.set_instance_transform(i, pose)
-			transforms.append(pose)
+		if need_xform_upload:
+			for i: int in range(pose_count):
+				var pose: Transform3D = batch.poses[i].pose * part_xf
+				var bounds: AABB = pose * mesh_aabb
+				boundary = bounds if i == 0 else boundary.merge(bounds)
+				mm.set_instance_transform(i, pose)
+			part_xfs[part_idx] = part_xf
+		else:
+			for i: int in range(pose_count):
+				var pose: Transform3D = batch.poses[i].pose * part_xf
+				var bounds: AABB = pose * mesh_aabb
+				boundary = bounds if i == 0 else boundary.merge(bounds)
 		mm.custom_aabb = boundary
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "%s_%d" % [id, part_idx]
-		instance.multimesh = mm
-		instance.visibility_range_end = range_end
-		instance.visibility_range_end_margin = 20.0
-		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.set_meta("entry_id", id)
-		instance.set_meta("regional_role", batch.role)
-		instance.set_meta("asset_category", batch.entry.category)
-		instance.set_meta("hydrated_from", data.source)
-		instance.set_meta("glb_path", data.path)
+		instance.cast_shadow = cast_mode
 		instance.set_meta("lod_level", used)
-		instance.set_meta("instance_transforms", transforms)
-		instance.set_meta("ecology_layer", Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else "")
-		patch.root.add_child(instance)
-		batch.nodes.append(instance)
-		_telemetry.multimesh_created += 1
-		part_idx += 1
+		if _store_headless_transform_meta:
+			if need_xform_upload:
+				_store_headless_dummy_transforms(instance, batch.poses, part_xf)
+		elif instance.has_meta("instance_transforms"):
+			instance.remove_meta("instance_transforms")
+
+	for excess_k_v: Variant in part_xfs.keys():
+		if int(excess_k_v) >= target_parts:
+			part_xfs.erase(excess_k_v)
+
+	batch.nodes = existing_nodes
 	batch.lod = wanted
 	batch.active_lod = used
 	batch.visible_count = count
+
+
+func _store_headless_dummy_transforms(instance: MultiMeshInstance3D, poses: Array, part_xf: Transform3D) -> void:
+	# Only invoked when running under the headless dummy renderer (which discards
+	# MultiMesh GPU buffers). Live GPU runs never duplicate transforms in metadata.
+	var transforms: Array[Transform3D] = []
+	transforms.resize(poses.size())
+	for i: int in range(poses.size()):
+		transforms[i] = poses[i].pose * part_xf
+	instance.set_meta("instance_transforms", transforms)
+
+
+func get_active_batch_nodes() -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_batch_nodes.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes[iid_v]
+		if node_v is MultiMeshInstance3D and is_instance_valid(node_v):
+			out.append(node_v as MultiMeshInstance3D)
+		else:
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_batch_nodes.erase(iid)
+		_active_macro_batch_ids.erase(iid)
+	return out
+
+
+func _count_active_batch_nodes() -> int:
+	var live_count: int = 0
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_batch_nodes.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes[iid_v]
+		if node_v is MultiMeshInstance3D and is_instance_valid(node_v):
+			live_count += 1
+		else:
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_batch_nodes.erase(iid)
+		_active_macro_batch_ids.erase(iid)
+	return live_count
 
 
 func status() -> Dictionary:
@@ -1085,25 +1235,27 @@ func status() -> Dictionary:
 		"range_m": ENTER_M[0], "instances_by_role": roles, "selected_instances": visible, "batches": draws,
 		"missing": _missing.keys(), "missing_reasons": _missing.duplicate(), "instances_by_layer": layers,
 		"bands": _telemetry.bands.duplicate(), "macro_diorama_instantiations": _macro_instantiations(),
-		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed)}
+		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed),
+		"multimesh_reused": int(_telemetry.get("multimesh_reused", 0))}
 
 
 func _macro_instantiations() -> int:
-	var count := 0
-	if not is_instance_valid(_root):
+	if not is_instance_valid(_root) or _active_macro_batch_ids.is_empty():
 		return 0
-	for node: Node in _root.find_children("*", "MultiMeshInstance3D", true, false):
-		var id := str(node.get_meta("entry_id", ""))
-		var row: Dictionary = _band_entries.get(id, {}).get("row", {})
-		if row.is_empty():
-			row = _asset_pool.get_entry(id)
-		if Plan.eco_catalog_class(row) == "macro_diorama" or _asset_pool.world_mesh_route(id) == "landform_recipe":
-			count += 1
-	return count
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_macro_batch_ids.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes.get(iid, null)
+		if not (node_v is MultiMeshInstance3D and is_instance_valid(node_v)):
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_macro_batch_ids.erase(iid)
+		_active_batch_nodes.erase(iid)
+	return _active_macro_batch_ids.size()
 
 
 ## Detailed ecology evidence: band layer consumption, catalog intake, support
-## rejections and the MultiMesh lifecycle (live, created and freed batches).
+## rejections and the MultiMesh lifecycle (live, created, reused and freed batches).
 func get_ecotone_telemetry() -> Dictionary:
 	var base := status()
 	var catalog := {}
@@ -1117,13 +1269,13 @@ func get_ecotone_telemetry() -> Dictionary:
 	for layer in Plan.LAYER_NAMES.size():
 		placed[Plan.LAYER_NAMES[layer]] = _telemetry.placed_by_layer[layer]
 		slots[Plan.LAYER_NAMES[layer]] = _telemetry.slots_by_layer[layer]
-	var nodes := 0
-	var multimesh_nodes := 0
+	var multimesh_nodes := _count_active_batch_nodes() if is_instance_valid(_root) else 0
+	var patch_roots := 0
 	if is_instance_valid(_root):
-		for node: Node in _root.find_children("*", "", true, false):
-			nodes += 1
-			if node is MultiMeshInstance3D:
-				multimesh_nodes += 1
+		for patch: Dictionary in _patches.values():
+			if is_instance_valid(patch.get("root")):
+				patch_roots += 1
+	var nodes := patch_roots + multimesh_nodes
 	base.merge({"catalog": catalog, "placed_by_layer": placed, "slots_by_layer": slots,
 		"habitats": _telemetry.habitats.duplicate(), "unadmitted": _telemetry.unadmitted.duplicate(),
 		"rejected": _telemetry.rejected.duplicate(),
@@ -1131,6 +1283,7 @@ func get_ecotone_telemetry() -> Dictionary:
 		"max_base_gap_m": _telemetry.max_base_gap_m, "max_slope_deg": _telemetry.max_slope_deg,
 		"macro_rows_rejected": _telemetry.macro_rows_rejected, "macro_diorama_blocked": _telemetry.macro_diorama_blocked,
 		"multimesh_created": _telemetry.multimesh_created, "multimesh_freed": _telemetry.multimesh_freed,
+		"multimesh_reused": _telemetry.multimesh_reused,
 		"multimesh_nodes": multimesh_nodes, "nodes": nodes, "patches_unloaded": _telemetry.patches_unloaded,
 		"band_missing": _band_missing.duplicate(), "root_alive": is_instance_valid(_root)})
 	return base

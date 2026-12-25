@@ -62,11 +62,20 @@ const TIER_IMPOSTOR: int = 3
 @export var monumental_lod2_max_distance: float = 0.0
 @export var skyline_protected_max_distance: float = SKYLINE_PROTECTED_HORIZON_MIN_M
 @export var auto_update_active_camera: bool = true
+@export var camera_move_threshold_m: float = 0.75
+@export var camera_rot_threshold_deg: float = 2.0
 
 var _cell_states: Dictionary = {}
 const READY_CELL: Dictionary = {"ready": true}
 var _entries: Array[Dictionary] = []
 var _registered_ids: Dictionary = {}
+var _entry_index_by_id: Dictionary = {}
+var _stats_dirty: bool = false
+var _entries_dirty_for_camera: bool = true
+var _has_last_camera_pose: bool = false
+var _last_camera_pos: Vector3 = Vector3.ZERO
+var _last_camera_forward: Vector3 = Vector3.FORWARD
+var _last_threshold_sig: Vector3 = Vector3(48.0, 128.0, 320.0)
 var _last_stats: Dictionary = {
 	"total": 0,
 	"lod0": 0,
@@ -339,7 +348,8 @@ func should_activate_physics(
 	# Physics activation is strictly driven by real player/NPC/vehicle proximity.
 	# Camera FOV / zoom is intentionally ignored so telephoto zooming never wakes distant physics.
 	var radius: float = maxf(0.0, activation_radius_m)
-	var min_dist: float = INF
+	var radius_sq: float = radius * radius
+	var min_dist_sq: float = INF
 	var trigger_idx: int = -1
 
 	for i: int in range(entity_positions.size()):
@@ -355,15 +365,15 @@ func should_activate_physics(
 			)
 		else:
 			continue
-		var dist: float = cell_pos.distance_to(pos)
-		if dist < min_dist:
-			min_dist = dist
+		var dist_sq: float = cell_pos.distance_squared_to(pos)
+		if dist_sq < min_dist_sq:
+			min_dist_sq = dist_sq
 			trigger_idx = i
 
-	var active: bool = trigger_idx >= 0 and min_dist <= radius
+	var active: bool = trigger_idx >= 0 and min_dist_sq <= radius_sq
 	return {
 		"active": active,
-		"min_entity_distance_m": min_dist if trigger_idx >= 0 else -1.0,
+		"min_entity_distance_m": sqrt(min_dist_sq) if trigger_idx >= 0 else -1.0,
 		"activation_radius_m": radius,
 		"camera_fov_ignored": true,
 		"triggering_entity_index": trigger_idx if active else -1,
@@ -379,8 +389,20 @@ func _process(_delta: float) -> void:
 	if vp == null:
 		return
 	var cam: Camera3D = vp.get_camera_3d()
-	if cam != null:
-		update_for_camera(cam.global_position)
+	if cam == null:
+		return
+	var cam_pos: Vector3 = cam.global_position
+	var cam_fwd: Vector3 = (-cam.global_transform.basis.z).normalized()
+	var threshold_sig := Vector3(lod0_max_distance, lod1_max_distance, lod2_max_distance)
+	if not _entries_dirty_for_camera and _has_last_camera_pose and threshold_sig == _last_threshold_sig:
+		var move_thresh_sq: float = camera_move_threshold_m * camera_move_threshold_m
+		var moved: bool = cam_pos.distance_squared_to(_last_camera_pos) >= move_thresh_sq
+		var cos_thresh: float = cos(deg_to_rad(clampf(camera_rot_threshold_deg, 0.0, 180.0)))
+		var rotated: bool = cam_fwd.dot(_last_camera_forward) <= cos_thresh
+		if not moved and not rotated:
+			return
+	_last_camera_forward = cam_fwd
+	update_for_camera(cam_pos, true)
 
 
 func register_building(node: Node3D, is_monumental: bool = false, is_skyline_protected: bool = false) -> void:
@@ -423,10 +445,13 @@ func register_building(node: Node3D, is_monumental: bool = false, is_skyline_pro
 		"landmark_id": landmark_id,
 		"active_tier": TIER_LOD0,
 	}
+	var new_idx: int = _entries.size()
 	_entries.append(entry)
 	_registered_ids[inst_id] = true
+	_entry_index_by_id[inst_id] = new_idx
 	_apply_tier_to_entry(entry, TIER_LOD0)
-	_recompute_stats()
+	_stats_dirty = true
+	_entries_dirty_for_camera = true
 
 
 func protect_skyline_landmark(node: Node3D, landmark_id: String = "") -> bool:
@@ -434,15 +459,17 @@ func protect_skyline_landmark(node: Node3D, landmark_id: String = "") -> bool:
 		return false
 	tag_skyline_protected_node(node, landmark_id)
 	var inst_id: int = node.get_instance_id()
-	for entry: Dictionary in _entries:
-		if int(entry["id"]) == inst_id:
-			entry["is_monumental"] = true
-			entry["is_skyline_protected"] = true
-			var lid: String = landmark_id.strip_edges().to_upper()
-			if not lid.is_empty():
-				entry["landmark_id"] = lid
-			_recompute_stats()
-			return true
+	var idx: int = int(_entry_index_by_id.get(inst_id, -1))
+	if idx >= 0 and idx < _entries.size():
+		var entry: Dictionary = _entries[idx]
+		entry["is_monumental"] = true
+		entry["is_skyline_protected"] = true
+		var lid: String = landmark_id.strip_edges().to_upper()
+		if not lid.is_empty():
+			entry["landmark_id"] = lid
+		_stats_dirty = true
+		_entries_dirty_for_camera = true
+		return true
 	return false
 
 
@@ -482,21 +509,41 @@ func unregister_building(node: Node3D) -> void:
 	if not _registered_ids.has(inst_id):
 		return
 	_registered_ids.erase(inst_id)
-	var kept: Array[Dictionary] = []
-	for entry: Dictionary in _entries:
-		if int(entry["id"]) != inst_id:
-			kept.append(entry)
-	_entries = kept
-	_recompute_stats()
+	var idx: int = int(_entry_index_by_id.get(inst_id, -1))
+	_entry_index_by_id.erase(inst_id)
+	if idx >= 0 and idx < _entries.size():
+		var last_idx: int = _entries.size() - 1
+		if idx != last_idx:
+			var moved_entry: Dictionary = _entries[last_idx]
+			_entries[idx] = moved_entry
+			_entry_index_by_id[int(moved_entry["id"])] = idx
+		_entries.pop_back()
+	_stats_dirty = true
+	_entries_dirty_for_camera = true
 
 
 func clear_buildings() -> void:
 	_entries.clear()
 	_registered_ids.clear()
+	_entry_index_by_id.clear()
+	_has_last_camera_pose = false
+	_entries_dirty_for_camera = true
+	_stats_dirty = true
 	_recompute_stats()
 
 
-func update_for_camera(cam_pos: Vector3) -> void:
+func update_for_camera(cam_pos: Vector3, force: bool = true) -> void:
+	var threshold_sig := Vector3(lod0_max_distance, lod1_max_distance, lod2_max_distance)
+	if not force and not _entries_dirty_for_camera and _has_last_camera_pose and threshold_sig == _last_threshold_sig:
+		var move_thresh_sq: float = camera_move_threshold_m * camera_move_threshold_m
+		if cam_pos.distance_squared_to(_last_camera_pos) < move_thresh_sq:
+			return
+
+	_last_camera_pos = cam_pos
+	_has_last_camera_pose = true
+	_entries_dirty_for_camera = false
+	_last_threshold_sig = threshold_sig
+
 	var valid_count: int = 0
 	var count_lod0: int = 0
 	var count_lod1: int = 0
@@ -505,27 +552,35 @@ func update_for_camera(cam_pos: Vector3) -> void:
 	var count_skyline_total: int = 0
 	var count_skyline_visible: int = 0
 
+	var lod0_sq: float = lod0_max_distance * lod0_max_distance
+	var lod1_sq: float = lod1_max_distance * lod1_max_distance
+	var default_lod2_max: float = lod2_max_distance
+	var skyline_min_max: float = maxf(skyline_protected_max_distance, SKYLINE_PROTECTED_HORIZON_MIN_M)
+
 	for index: int in range(_entries.size()):
 		var entry: Dictionary = _entries[index]
+		var inst_id: int = int(entry["id"])
 		var node_obj: Variant = entry["node"]
 		if node_obj == null or not is_instance_valid(node_obj):
-			_registered_ids.erase(int(entry["id"]))
+			_registered_ids.erase(inst_id)
+			_entry_index_by_id.erase(inst_id)
 			continue
 
 		var bnode: Node3D = node_obj as Node3D
 		if bnode == null:
-			_registered_ids.erase(int(entry["id"]))
+			_registered_ids.erase(inst_id)
+			_entry_index_by_id.erase(inst_id)
 			continue
 
 		var bpos: Vector3 = bnode.global_position if bnode.is_inside_tree() else bnode.position
-		var dist: float = cam_pos.distance_to(bpos)
+		var dist_sq: float = cam_pos.distance_squared_to(bpos)
 		var is_skyline: bool = bool(entry.get("is_skyline_protected", false))
-		var effective_lod2_max: float = lod2_max_distance
+		var effective_lod2_max: float = default_lod2_max
 		if bool(entry.get("is_monumental", false)) and monumental_lod2_max_distance > effective_lod2_max:
 			effective_lod2_max = monumental_lod2_max_distance
 		if is_skyline:
-			effective_lod2_max = maxf(effective_lod2_max, maxf(skyline_protected_max_distance, SKYLINE_PROTECTED_HORIZON_MIN_M))
-		var tier: int = _classify_distance_with_limit(dist, effective_lod2_max)
+			effective_lod2_max = maxf(effective_lod2_max, skyline_min_max)
+		var tier: int = _classify_distance_sq_with_limit(dist_sq, lod0_sq, lod1_sq, effective_lod2_max * effective_lod2_max)
 
 		if int(entry["active_tier"]) != tier or (is_skyline and not bnode.visible):
 			_apply_tier_to_entry(entry, tier)
@@ -548,6 +603,7 @@ func update_for_camera(cam_pos: Vector3) -> void:
 
 		if valid_count != index:
 			_entries[valid_count] = entry
+			_entry_index_by_id[inst_id] = valid_count
 		valid_count += 1
 
 	if valid_count != _entries.size():
@@ -563,9 +619,12 @@ func update_for_camera(cam_pos: Vector3) -> void:
 	thresholds[0] = lod0_max_distance
 	thresholds[1] = lod1_max_distance
 	thresholds[2] = lod2_max_distance
+	_stats_dirty = false
 
 
 func get_lod_stats() -> Dictionary:
+	if _stats_dirty:
+		_recompute_stats()
 	return _last_stats.duplicate(true)
 
 
@@ -579,6 +638,16 @@ func _classify_distance_with_limit(distance_m: float, effective_lod2_max: float)
 	if distance_m < lod1_max_distance:
 		return TIER_LOD1
 	if distance_m < effective_lod2_max:
+		return TIER_LOD2
+	return TIER_IMPOSTOR
+
+
+func _classify_distance_sq_with_limit(distance_sq: float, lod0_sq: float, lod1_sq: float, effective_lod2_sq: float) -> int:
+	if distance_sq < lod0_sq:
+		return TIER_LOD0
+	if distance_sq < lod1_sq:
+		return TIER_LOD1
+	if distance_sq < effective_lod2_sq:
 		return TIER_LOD2
 	return TIER_IMPOSTOR
 
@@ -736,3 +805,4 @@ func _recompute_stats() -> void:
 		"skyline_protected_visible": count_skyline_visible,
 		"thresholds_m": [lod0_max_distance, lod1_max_distance, lod2_max_distance],
 	}
+	_stats_dirty = false

@@ -59,6 +59,16 @@ const VOXEL_PASS_MODE_HOOK: String = "// VOXEL_PASS_MODE_HOOK"
 const MAX_VISUAL_LOADS := 3
 const MAX_PREPARED_VISUALS := 6
 
+class _VisualPrepTask extends RefCounted:
+	var path: String = ""
+	var entry_id: String = ""
+	var meta_path: String = ""
+	var task_id: int = -1
+	var cancelled: bool = false
+	var result: Dictionary = {}
+	var sibling_textures: Dictionary = {}
+
+
 var _asset_reader: SeedAssetReader = SeedAssetReader.new()
 var _world_pool := WorldPool.shared()
 var _catalog_manifest_path: String = DEFAULT_CATALOG_MANIFEST_PATH
@@ -70,7 +80,8 @@ var _full_registry_loaded: bool = false
 var _baked_index: Dictionary = {}
 var _baked_index_built: bool = false
 var _lru_capacity: int = 512
-var _lru_order: Array[String] = []
+var _lru_generation: int = 0
+var _lru_timestamps: Dictionary = {} # cache_key: String -> monotonic generation int
 var _lru_scene_cache: Dictionary = {}
 var _cache_hits: int = 0
 var _cache_misses: int = 0
@@ -82,7 +93,7 @@ var _packed_scene_cache: Dictionary = {}
 var _atlas_bundle_cache: Dictionary = {}
 var _sibling_texture_cache: Dictionary = {}
 var _static_material_cache: Dictionary = {}
-var _visual_loads: Dictionary = {}
+var _visual_loads: Dictionary = {} # path -> _VisualPrepTask or null (ResourceLoader threaded)
 var _prepared_visuals: Dictionary = {}
 var _voxel_shader: Shader = null
 var _voxel_cutout_shader: Shader = null
@@ -442,8 +453,9 @@ func get_hydrator_telemetry() -> Dictionary:
 	return {
 		"registry_total": int(_full_registry.get("count", 0)),
 		"baked_available": _baked_index.size(),
-		"cache_size": _lru_order.size(),
+		"cache_size": _lru_scene_cache.size(),
 		"lru_capacity": _lru_capacity,
+		"lru_generation": _lru_generation,
 		"cache_hits": _cache_hits,
 		"cache_misses": _cache_misses,
 		"evictions": _evictions,
@@ -465,7 +477,8 @@ func clear_cache() -> void:
 	_full_registry_loaded = false
 	_baked_index.clear()
 	_baked_index_built = false
-	_lru_order.clear()
+	_lru_generation = 0
+	_lru_timestamps.clear()
 	_lru_scene_cache.clear()
 	_cache_hits = 0
 	_cache_misses = 0
@@ -1117,18 +1130,24 @@ func _load_meta_json(meta_path: String) -> Dictionary:
 		return {}
 	if _meta_cache.has(meta_path):
 		return (_meta_cache[meta_path] as Dictionary).duplicate(true)
+	var parsed_dict: Dictionary = _load_meta_json_with_reader(_asset_reader, meta_path)
+	if not parsed_dict.is_empty():
+		_meta_cache[meta_path] = parsed_dict.duplicate(true)
+	return parsed_dict
 
-	var raw_bytes: PackedByteArray = _asset_reader.read_pck_bytes(meta_path)
+
+static func _load_meta_json_with_reader(asset_reader: SeedAssetReader, meta_path: String) -> Dictionary:
+	if meta_path.is_empty():
+		return {}
+	var raw_bytes: PackedByteArray = asset_reader.read_pck_bytes(meta_path)
 	if raw_bytes.is_empty():
 		var abs_path: String = ProjectSettings.globalize_path(meta_path)
 		if FileAccess.file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
 	if raw_bytes.is_empty():
 		return {}
-
 	var parsed: Variant = JSON.parse_string(raw_bytes.get_string_from_utf8())
 	if parsed is Dictionary:
-		_meta_cache[meta_path] = (parsed as Dictionary).duplicate(true)
 		return (parsed as Dictionary).duplicate(true)
 	return {}
 
@@ -1151,21 +1170,35 @@ func prepare_visual_asset(entry_id: String) -> bool:
 			_visual_loads[path] = null
 			return false
 		return true
-	var thread := Thread.new()
-	if thread.start(_prepare_runtime_visual.bind(path, entry_id, str(resolved.get("meta_path", "")))) != OK:
+	var job := _VisualPrepTask.new()
+	job.path = path
+	job.entry_id = entry_id
+	job.meta_path = str(resolved.get("meta_path", ""))
+	job.task_id = WorkerThreadPool.add_task(
+		SeedAssetHydrator._prepare_runtime_visual_task.bind(job),
+		false,
+		"SeedAssetHydrator:" + entry_id
+	)
+	if job.task_id < 0:
 		return true
-	_visual_loads[path] = thread
+	_visual_loads[path] = job
 	return false
 
 
 func _collect_visual_preparations() -> void:
 	for path: String in _visual_loads.keys():
-		var thread: Thread = _visual_loads[path]
-		var prepared: Dictionary
-		if thread != null:
-			if thread.is_alive():
+		var slot: Variant = _visual_loads[path]
+		var prepared: Dictionary = {}
+		if slot is _VisualPrepTask:
+			var job: _VisualPrepTask = slot as _VisualPrepTask
+			if not WorkerThreadPool.is_task_completed(job.task_id):
 				continue
-			prepared = thread.wait_to_finish()
+			WorkerThreadPool.wait_for_task_completion(job.task_id)
+			job.task_id = -1
+			prepared = job.result
+			for tex_k: Variant in job.sibling_textures.keys():
+				if not _sibling_texture_cache.has(tex_k):
+					_sibling_texture_cache[tex_k] = job.sibling_textures[tex_k]
 		else:
 			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				continue
@@ -1178,10 +1211,14 @@ func _collect_visual_preparations() -> void:
 
 
 static func _wait_for_visual_loads(active: Dictionary) -> void:
-	for path: String in active:
-		var thread: Thread = active[path]
-		if thread != null:
-			thread.wait_to_finish()
+	for path: String in active.keys():
+		var slot: Variant = active[path]
+		if slot is _VisualPrepTask:
+			var job: _VisualPrepTask = slot as _VisualPrepTask
+			job.cancelled = true
+			if job.task_id >= 0:
+				WorkerThreadPool.wait_for_task_completion(job.task_id)
+				job.task_id = -1
 		else:
 			ResourceLoader.load_threaded_get(path)
 	active.clear()
@@ -1192,29 +1229,46 @@ func _notification(what: int) -> void:
 		SeedAssetHydrator._wait_for_visual_loads(_visual_loads)
 
 
-static func _prepare_runtime_visual(path: String, entry_id: String, meta_path: String) -> Dictionary:
-	# The worker owns its resources and caches. Scene generation, normalization
-	# and mounting all stay on the caller's thread.
-	var reader := SeedAssetHydrator.new()
-	var decoded := reader._decode_visual_glb(path)
+static func _prepare_runtime_visual_task(job: _VisualPrepTask) -> void:
+	if job == null or job.cancelled:
+		return
+	# Worker uses a lightweight SeedAssetReader and local texture dict (zero
+	# throwaway SeedAssetHydrator allocation and zero shared mutable state).
+	var asset_reader := SeedAssetReader.new()
+	var decoded := _decode_visual_glb_with_reader(asset_reader, job.path)
+	if job.cancelled:
+		return
 	var state: GLTFState = decoded.get("state")
-	var meta := reader._load_meta_json(meta_path)
-	decoded["atlas_bundle"] = reader._build_atlas_bundle_for_glb(path, entry_id, state, meta)
-	decoded["entry_id"] = entry_id
-	decoded["meta_path"] = meta_path
+	var meta := _load_meta_json_with_reader(asset_reader, job.meta_path)
+	if job.cancelled:
+		return
+	decoded["atlas_bundle"] = _build_atlas_bundle_with_reader(
+		job.path,
+		job.entry_id,
+		state,
+		meta,
+		asset_reader,
+		job.sibling_textures
+	)
+	decoded["entry_id"] = job.entry_id
+	decoded["meta_path"] = job.meta_path
 	decoded["meta"] = meta
-	if state == null and ResourceLoader.exists(path, "PackedScene"):
-		decoded["packed_scene"] = ResourceLoader.load(path, "PackedScene")
-	return decoded
+	if state == null and ResourceLoader.exists(job.path, "PackedScene"):
+		decoded["packed_scene"] = ResourceLoader.load(job.path, "PackedScene")
+	job.result = decoded
 
 
 func _decode_visual_glb(glb_path: String) -> Dictionary:
-	var raw_bytes := _asset_reader.read_pck_bytes(glb_path)
+	return _decode_visual_glb_with_reader(_asset_reader, glb_path)
+
+
+static func _decode_visual_glb_with_reader(asset_reader: SeedAssetReader, glb_path: String) -> Dictionary:
+	var raw_bytes := asset_reader.read_pck_bytes(glb_path)
 	if raw_bytes.is_empty():
 		var abs_path := ProjectSettings.globalize_path(glb_path)
 		if FileAccess.file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
-	if raw_bytes.is_empty() or not _asset_reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
+	if raw_bytes.is_empty() or not asset_reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
 		return {}
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -1234,13 +1288,14 @@ func _instantiate_glb_runtime(glb_path: String) -> Node3D:
 
 
 func _lru_touch(cache_key: String) -> void:
-	var idx: int = _lru_order.find(cache_key)
-	if idx >= 0:
-		_lru_order.remove_at(idx)
-	_lru_order.append(cache_key)
+	if cache_key.is_empty():
+		return
+	_lru_generation += 1
+	_lru_timestamps[cache_key] = _lru_generation
 
 
 func _evict_lru_key(cache_key: String) -> void:
+	_lru_timestamps.erase(cache_key)
 	_lru_scene_cache.erase(cache_key)
 	_packed_scene_cache.erase(cache_key)
 	_glb_bytes_cache.erase(cache_key)
@@ -1255,23 +1310,53 @@ func _evict_lru_key(cache_key: String) -> void:
 		_static_material_cache.erase(mk)
 
 
+func _find_oldest_lru_key() -> String:
+	var oldest_key: String = ""
+	var oldest_gen: int = 0x7FFFFFFFFFFFFFFF
+	for k_v: Variant in _lru_scene_cache.keys():
+		var k: String = str(k_v)
+		var g: int = int(_lru_timestamps.get(k, 0))
+		if g < oldest_gen:
+			oldest_gen = g
+			oldest_key = k
+	return oldest_key
+
+
+func _evict_oldest_lru_entry() -> bool:
+	var oldest: String = _find_oldest_lru_key()
+	if oldest.is_empty():
+		return false
+	_evict_lru_key(oldest)
+	return true
+
+
 func _enforce_lru_budget() -> void:
-	while _lru_order.size() > _lru_capacity:
-		var oldest: String = _lru_order.pop_front()
-		_evict_lru_key(oldest)
+	var overflow: int = _lru_scene_cache.size() - _lru_capacity
+	if overflow <= 0:
+		return
+	if overflow == 1:
+		if _evict_oldest_lru_entry():
+			_evictions += 1
+		return
+	var keys_by_age: Array[String] = []
+	for k_v: Variant in _lru_scene_cache.keys():
+		keys_by_age.append(str(k_v))
+	keys_by_age.sort_custom(func(a: String, b: String) -> bool:
+		return int(_lru_timestamps.get(a, 0)) < int(_lru_timestamps.get(b, 0))
+	)
+	var to_drop: int = mini(overflow, keys_by_age.size())
+	for i: int in range(to_drop):
+		_evict_lru_key(keys_by_age[i])
 		_evictions += 1
 
 
 func _lru_put(cache_key: String, packed_scene: PackedScene, atlas_bundle: Dictionary) -> void:
 	if cache_key.is_empty() or packed_scene == null:
 		return
-	var existing_idx: int = _lru_order.find(cache_key)
-	if existing_idx >= 0:
-		_lru_order.remove_at(existing_idx)
-	else:
-		while _lru_order.size() >= _lru_capacity:
-			var oldest: String = _lru_order.pop_front()
-			_evict_lru_key(oldest)
+	if not _lru_scene_cache.has(cache_key):
+		while _lru_scene_cache.size() >= _lru_capacity:
+			if not _evict_oldest_lru_entry():
+				break
 			_evictions += 1
 	_lru_scene_cache[cache_key] = {
 		"packed_scene": packed_scene,
@@ -1279,7 +1364,7 @@ func _lru_put(cache_key: String, packed_scene: PackedScene, atlas_bundle: Dictio
 		"glb_path": cache_key,
 	}
 	_packed_scene_cache[cache_key] = packed_scene
-	_lru_order.append(cache_key)
+	_lru_touch(cache_key)
 
 
 func _set_recursive_owner_for_pack(node: Node, root_owner: Node) -> void:
@@ -1394,6 +1479,24 @@ func _build_atlas_bundle_for_glb(
 	gltf_state: GLTFState,
 	meta: Dictionary
 ) -> Dictionary:
+	return _build_atlas_bundle_with_reader(
+		glb_path,
+		entry_id,
+		gltf_state,
+		meta,
+		_asset_reader,
+		_sibling_texture_cache
+	)
+
+
+static func _build_atlas_bundle_with_reader(
+	glb_path: String,
+	entry_id: String,
+	gltf_state: GLTFState,
+	meta: Dictionary,
+	asset_reader: SeedAssetReader,
+	sibling_cache: Dictionary
+) -> Dictionary:
 	var pages: Dictionary = {}
 	var semantic_mats: Dictionary = {}
 	var glb_dir: String = glb_path.get_base_dir()
@@ -1442,7 +1545,7 @@ func _build_atlas_bundle_for_glb(
 				or mname.contains("_atlas_")
 			)
 			if is_atlas_mat and not mname.is_empty():
-				var page_rec: Dictionary = _resolve_atlas_page_textures(
+				var page_rec: Dictionary = _resolve_atlas_page_textures_static(
 					glb_dir,
 					stems,
 					mname,
@@ -1450,7 +1553,9 @@ func _build_atlas_bundle_for_glb(
 					ex,
 					embedded_images,
 					embedded_textures,
-					embedded_by_name
+					embedded_by_name,
+					asset_reader,
+					sibling_cache
 				)
 				pages[mname] = page_rec
 			elif not mname.is_empty():
@@ -1468,7 +1573,7 @@ func _build_atlas_bundle_for_glb(
 	for pk: String in meta_page_keys:
 		if pages.has(pk):
 			continue
-		var sib_rec: Dictionary = _resolve_atlas_page_textures(
+		var sib_rec: Dictionary = _resolve_atlas_page_textures_static(
 			glb_dir,
 			stems,
 			pk,
@@ -1476,7 +1581,9 @@ func _build_atlas_bundle_for_glb(
 			{},
 			embedded_images,
 			embedded_textures,
-			embedded_by_name
+			embedded_by_name,
+			asset_reader,
+			sibling_cache
 		)
 		if sib_rec.get("albedo_ao", null) != null or sib_rec.get("mat_rg8_ba", null) != null or sib_rec.get("mat_id", null) != null:
 			pages[pk] = sib_rec
@@ -1492,7 +1599,7 @@ func _build_atlas_bundle_for_glb(
 	}
 
 
-func _collect_meta_atlas_page_keys(meta: Dictionary) -> Array[String]:
+static func _collect_meta_atlas_page_keys(meta: Dictionary) -> Array[String]:
 	var keys: Array[String] = []
 	var astats: Variant = meta.get("atlasStats", null)
 	if astats is Dictionary:
@@ -1524,11 +1631,37 @@ func _resolve_atlas_page_textures(
 	embedded_textures: Array[GLTFTexture],
 	embedded_by_name: Dictionary
 ) -> Dictionary:
+	return _resolve_atlas_page_textures_static(
+		glb_dir,
+		stems,
+		page_key,
+		mat_json,
+		extras,
+		embedded_images,
+		embedded_textures,
+		embedded_by_name,
+		_asset_reader,
+		_sibling_texture_cache
+	)
+
+
+static func _resolve_atlas_page_textures_static(
+	glb_dir: String,
+	stems: Array[String],
+	page_key: String,
+	mat_json: Dictionary,
+	extras: Dictionary,
+	embedded_images: Array[Texture2D],
+	embedded_textures: Array[GLTFTexture],
+	embedded_by_name: Dictionary,
+	asset_reader: SeedAssetReader,
+	sibling_cache: Dictionary
+) -> Dictionary:
 	# Priority 1: Lossless sibling PNG files on disk (<stem>_<page_key>_<channel>.png)
-	var sib_albedo: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "albedo_ao")
-	var sib_mat_rg8: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "mat_rg8_ba")
-	var sib_ao4: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "ao4")
-	var sib_cov_emi: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "coverage_emissive")
+	var sib_albedo: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "albedo_ao", asset_reader, sibling_cache)
+	var sib_mat_rg8: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "mat_rg8_ba", asset_reader, sibling_cache)
+	var sib_ao4: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "ao4", asset_reader, sibling_cache)
+	var sib_cov_emi: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache)
 
 	# Priority 2: Embedded GLB textures from GLTFState (exact RGBA8 lossless PNGs inside .glb)
 	var page_texs: Dictionary = extras.get("pageTextures", {}) as Dictionary if (extras.get("pageTextures", null) is Dictionary) else {}
@@ -1632,7 +1765,7 @@ func _resolve_atlas_page_textures(
 	}
 
 
-func _resolve_gltf_texture(
+static func _resolve_gltf_texture(
 	tex_idx: int,
 	embedded_textures: Array[GLTFTexture],
 	embedded_images: Array[Texture2D]
@@ -1656,25 +1789,44 @@ func _find_sibling_atlas_png(
 	page_key: String,
 	channel_suffix: String
 ) -> ImageTexture:
+	return _find_sibling_atlas_png_static(glb_dir, stems, page_key, channel_suffix, _asset_reader, _sibling_texture_cache)
+
+
+static func _find_sibling_atlas_png_static(
+	glb_dir: String,
+	stems: Array[String],
+	page_key: String,
+	channel_suffix: String,
+	asset_reader: SeedAssetReader,
+	sibling_cache: Dictionary
+) -> ImageTexture:
 	if glb_dir.is_empty() or page_key.is_empty():
 		return null
 	for stem: String in stems:
 		var cand: String = glb_dir.path_join("%s_%s_%s.png" % [stem, page_key, channel_suffix])
-		var loaded: ImageTexture = _load_lossless_png_texture(cand)
+		var loaded: ImageTexture = _load_lossless_png_texture_static(cand, asset_reader, sibling_cache)
 		if loaded != null:
 			return loaded
 	return null
 
 
 func _load_lossless_png_texture(path: String) -> ImageTexture:
+	return _load_lossless_png_texture_static(path, _asset_reader, _sibling_texture_cache)
+
+
+static func _load_lossless_png_texture_static(
+	path: String,
+	asset_reader: SeedAssetReader,
+	sibling_cache: Dictionary
+) -> ImageTexture:
 	if path.is_empty():
 		return null
-	if _sibling_texture_cache.has(path):
-		return _sibling_texture_cache[path] as ImageTexture
+	if sibling_cache.has(path):
+		return sibling_cache[path] as ImageTexture
 
 	# Read raw PNG bytes directly (bypasses Godot .png.import fix_alpha_border/mipmaps so
 	# non-metallic pixels with alpha=0 in mat_rg8_ba stay 100% bit-exact!).
-	var raw_bytes: PackedByteArray = _asset_reader.read_pck_bytes(path)
+	var raw_bytes: PackedByteArray = asset_reader.read_pck_bytes(path)
 	if raw_bytes.is_empty():
 		var abs_path: String = ProjectSettings.globalize_path(path)
 		if FileAccess.file_exists(abs_path):
@@ -1691,11 +1843,11 @@ func _load_lossless_png_texture(path: String) -> ImageTexture:
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	if tex != null:
 		tex.resource_name = path.get_file().get_basename()
-		_sibling_texture_cache[path] = tex
+		sibling_cache[path] = tex
 	return tex
 
 
-func _meta_has_semantic_id(meta: Dictionary, target_id: int) -> bool:
+static func _meta_has_semantic_id(meta: Dictionary, target_id: int) -> bool:
 	var sem_raw: Variant = meta.get("semanticMaterials", meta.get("semantic_materials", null))
 	if sem_raw is Array:
 		for item: Variant in (sem_raw as Array):
@@ -3992,15 +4144,20 @@ func evict_unused_cache(target_entries: int = 0, min_idle_pumps: int = 0) -> int
 		if not str(request.glb_path).is_empty():
 			protected[request.glb_path] = true
 	var evicted := 0
-	var order: Array[String] = _lru_order.duplicate()
+	var order: Array[String] = []
+	for k_v: Variant in _lru_scene_cache.keys():
+		order.append(str(k_v))
+	order.sort_custom(func(a: String, b: String) -> bool:
+		return int(_lru_timestamps.get(a, 0)) < int(_lru_timestamps.get(b, 0))
+	)
+	var target: int = maxi(0, target_entries)
 	for key: String in order:
-		if _lru_order.size() <= maxi(0, target_entries):
+		if _lru_scene_cache.size() <= target:
 			break
 		if protected.has(key):
 			continue
 		if min_idle_pumps > 0 and _hydration_pump_index - int(_lru_last_pump.get(key, -min_idle_pumps)) < min_idle_pumps:
 			continue
-		_lru_order.erase(key)
 		_evict_lru_key(key)
 		_lru_last_pump.erase(key)
 		evicted += 1
@@ -4013,8 +4170,9 @@ func get_hydration_telemetry() -> Dictionary:
 	var stats := _hydration_stats.duplicate(true)
 	stats["queued"] = _hydration_queue.size()
 	stats["results_pending_pickup"] = _hydration_results.size()
-	stats["cache_size"] = _lru_order.size()
+	stats["cache_size"] = _lru_scene_cache.size()
 	stats["lru_capacity"] = _lru_capacity
+	stats["lru_generation"] = _lru_generation
 	stats["cache_hits"] = _cache_hits
 	stats["cache_misses"] = _cache_misses
 	stats["evictions"] = _evictions

@@ -20,17 +20,62 @@ const StudioSites := preload("res://scripts/seed_studio_sites.gd")
 const StudioFlow := preload("res://scripts/seed_studio_flow.gd")
 const PatchStream := preload("res://scripts/seed_surface_patch_streamer.gd")
 const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
+const CapitalMasterplanHydratorScript = preload("res://scripts/v5_capital_masterplan_hydrator.gd")
+const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
 
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
 const WILDERNESS_CHUNK_SIZE_M: float = 64.0
-const WILDERNESS_HYDRATE_RADIUS_CHUNKS: int = 1
-const WILDERNESS_DEHYDRATE_RADIUS_CHUNKS: int = 2
+const WILDERNESS_HYDRATE_RADIUS_CHUNKS: int = 2
+const WILDERNESS_DEHYDRATE_RADIUS_CHUNKS: int = 3
 const WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M: float = 20.0
 const WILDERNESS_CAPITAL_CENTER_XZ: Vector2 = Vector2(40.0, -640.0)
 const WILDERNESS_CAPITAL_INNER_RADIUS_M: float = 620.0
 const WILDERNESS_SHADOW_CUTOFF_M: float = 25.0
 const SURFACE_LOOT_CHEST_ENTRY_ID: String = "c1_furn_mithril_clasped_camphor_chest"
+
+const WILDERNESS_BIOME_FEATURE_POOLS: Dictionary = {
+	"coastal_bay": [
+		{"id": "c1_furn_mithril_clasped_camphor_chest", "kind": "chest", "label": "海岸沉船樟木宝箱", "hint": "按 E 开启海岸补给箱"},
+		{"id": "c5_furn_navigator_octagonal_globe_chart_chest", "kind": "chest", "label": "航海士八角海图箱", "hint": "按 E 搜寻海图补给箱"},
+		{"id": "c6_enc_smuggler_camp", "kind": "wilderness_stamp", "label": "暗礁走私营地遗物", "hint": "按 E 查探走私遗物"},
+	],
+	"wildflower_meadow": [
+		{"id": "c3_sk_furn_carved_eagle_falcon_perch_chest", "kind": "chest", "label": "草原雕纹旅商宝箱", "hint": "按 E 开启旅商宝箱"},
+		{"id": "c6_enc_spilled_ale_barrels", "kind": "chest", "label": "倾覆商队酒桶补给", "hint": "按 E 搜寻遗落补给"},
+		{"id": "c10_frm_shepherd_cairn_marker", "kind": "wilderness_stamp", "label": "牧人界石堆", "hint": "按 E 查探牧人界碑"},
+	],
+	"whispering_forest": [
+		{"id": "c6_homeland_elf_moss_waystone", "kind": "wilderness_stamp", "label": "林间苔石路碑", "hint": "按 E 查探古林路碑"},
+		{"id": "c10_run_forester_antler_shrine", "kind": "wilderness_stamp", "label": "守林人鹿角路祠", "hint": "按 E 查探林间路祠"},
+		{"id": "c3_sk_furn_carved_eagle_falcon_perch_chest", "kind": "chest", "label": "林道旅人补给箱", "hint": "按 E 开启林道补给箱"},
+	],
+	"terracotta_canyon": [
+		{"id": "c3_ca_furn_riveted_strongbox_vault_counter", "kind": "chest", "label": "铆铁商队坚固金库箱", "hint": "按 E 开启铆铁宝箱"},
+		{"id": "c10_alp_dwarven_boundary_cairn", "kind": "wilderness_stamp", "label": "矮人赤岩界碑石堆", "hint": "按 E 查探赤岩界碑"},
+		{"id": "c6_enc_stolen_tax_chest", "kind": "chest", "label": "峡道劫掠税银箱", "hint": "按 E 开启税银宝箱"},
+	],
+	"highland_steppe": [
+		{"id": "c3_sk_furn_carved_eagle_falcon_perch_chest", "kind": "chest", "label": "高原游牧雕纹箱", "hint": "按 E 开启高原补给箱"},
+		{"id": "c10_frm_shepherd_cairn_marker", "kind": "wilderness_stamp", "label": "高原商道石冢", "hint": "按 E 查探商道石冢"},
+		{"id": "c10_rdw_roadside_blessing_shrine", "kind": "wilderness_stamp", "label": "路畔祈福小祠", "hint": "按 E 查探路畔小祠"},
+	],
+	"basalt_gorge": [
+		{"id": "c3_ca_furn_riveted_strongbox_vault_counter", "kind": "chest", "label": "玄武峡谷铆铁补给箱", "hint": "按 E 开启峡谷宝箱"},
+		{"id": "c10_alp_dwarven_boundary_cairn", "kind": "wilderness_stamp", "label": "玄武岩矮人石堆", "hint": "按 E 查探矮人石堆"},
+		{"id": "c6_homeland_dwarf_anvil_marker", "kind": "wilderness_stamp", "label": "铁砧谷道界标", "hint": "按 E 查探谷道界标"},
+	],
+	"alpine_snowpeak": [
+		{"id": "c10_alp_dwarven_boundary_cairn", "kind": "wilderness_stamp", "label": "雪岭矮人界石冢", "hint": "按 E 查探雪岭界碑"},
+		{"id": "c10_run_traveler_prayer_cairn", "kind": "wilderness_stamp", "label": "山口旅人祈愿石冢", "hint": "按 E 查探山口石冢"},
+		{"id": "c3_ca_furn_riveted_strongbox_vault_counter", "kind": "chest", "label": "雪隘远征军铆铁箱", "hint": "按 E 开启远征补给箱"},
+	],
+	"marsh_fen": [
+		{"id": "c10_run_roadside_earth_shrine", "kind": "wilderness_stamp", "label": "雾泽泥石小祠", "hint": "按 E 查探雾泽小祠"},
+		{"id": "c5_bio_roadside_moss_cairn_wayshrine", "kind": "wilderness_stamp", "label": "青苔石冢路神龛", "hint": "按 E 查探路神龛"},
+		{"id": "c1_furn_mithril_clasped_camphor_chest", "kind": "chest", "label": "沼岸防潮樟木补给箱", "hint": "按 E 开启防潮补给箱"},
+	],
+}
 
 
 class LiveWorldBearingProvider extends RefCounted:
@@ -204,11 +249,21 @@ var _wilderness_last_center_chunk: Vector2i = Vector2i(2147483647, 2147483647)
 var _wilderness_chunks_hydrated_total: int = 0
 var _wilderness_chunks_dehydrated_total: int = 0
 var _wilderness_registry_picks_total: int = 0
+var _wilderness_hydrate_radius_chunks: int = WILDERNESS_HYDRATE_RADIUS_CHUNKS
+var _wilderness_dehydrate_radius_chunks: int = WILDERNESS_DEHYDRATE_RADIUS_CHUNKS
 var _wilderness_bearing_adapter: RefCounted = null
 var _wilderness_regions: WildernessRegionalStream = null
 var _wilderness_atlas: Dictionary = {}
+var _wilderness_atlas_road_cells: Dictionary = {} # Vector2i(cx, cz) -> Array[Dictionary{a, b, road_id, width_m}]
 var _wilderness_capital_masks: Array = []
 var _visited_districts: Dictionary = {"hydro_mill": true}
+
+# M4-02 unified streaming governor + optional V5CapitalMasterplanHydrator integration
+var _streaming_governor: SeedStreamingGovernor = null
+var _capital_masterplan_hydrator: RefCounted = null
+var _capital_masterplan_root: Node3D = null
+var _capital_masterplan_report: Dictionary = {}
+var _capital_masterplan_prop_batches: Array[MultiMeshInstance3D] = []
 
 var _districts: Array[Dictionary] = [
 	{
@@ -290,6 +345,255 @@ func get_terrain_coordinator() -> RefCounted:
 	return _terrain_coordinator
 
 
+func get_terrain_streamer() -> Node:
+	return _terrain_streamer
+
+
+func get_streaming_governor() -> SeedStreamingGovernor:
+	if _streaming_governor == null:
+		_streaming_governor = StreamingGovernorScript.new()
+		_streaming_governor.configure(_quality_tier)
+	return _streaming_governor
+
+
+func set_wilderness_hydration_radii(hydrate_radius: int, dehydrate_radius: int = -1) -> Dictionary:
+	_wilderness_hydrate_radius_chunks = clampi(hydrate_radius, 2, 4)
+	var min_dehydrate: int = _wilderness_hydrate_radius_chunks + 1
+	_wilderness_dehydrate_radius_chunks = maxi(min_dehydrate, dehydrate_radius) if dehydrate_radius > 0 else min_dehydrate
+	return {
+		"hydrate_radius_chunks": _wilderness_hydrate_radius_chunks,
+		"dehydrate_radius_chunks": _wilderness_dehydrate_radius_chunks,
+	}
+
+
+func get_wilderness_hydrate_radius_chunks() -> int:
+	return _wilderness_hydrate_radius_chunks
+
+
+func get_wilderness_dehydrate_radius_chunks() -> int:
+	return _wilderness_dehydrate_radius_chunks
+
+
+func observe_governor_frame_load(cpu_frame_ms: float, gpu_frame_ms: Variant = "unknown") -> Dictionary:
+	var gov: SeedStreamingGovernor = get_streaming_governor()
+	var state: Dictionary = gov.observe_frame_load(cpu_frame_ms, gpu_frame_ms)
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("set_streaming_governor"):
+		_terrain_streamer.call("set_streaming_governor", gov)
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("set_streaming_governor"):
+		_world_stream.call("set_streaming_governor", gov)
+	return state
+
+
+func _resolve_shared_terrain_edits_node() -> Node:
+	if _context != null and _context.terrain_edits_node != null and is_instance_valid(_context.terrain_edits_node):
+		return _context.terrain_edits_node
+	var inter: Variant = _peer(&"world_interaction")
+	if inter != null and inter.has_method("get_terrain_edits_node"):
+		var n_v: Variant = inter.call("get_terrain_edits_node")
+		if n_v is Node and is_instance_valid(n_v):
+			if _context != null:
+				_context.terrain_edits_node = n_v as Node
+			return n_v as Node
+	return null
+
+
+func _wire_shared_terrain_edits_and_governor() -> void:
+	var gov: SeedStreamingGovernor = get_streaming_governor()
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("set_streaming_governor"):
+		_world_stream.call("set_streaming_governor", gov)
+	if _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return
+	if _terrain_streamer.has_method("set_streaming_governor"):
+		_terrain_streamer.call("set_streaming_governor", gov)
+	var shared_edits: Node = _resolve_shared_terrain_edits_node()
+	if shared_edits != null:
+		if _terrain_streamer.has_method("set_shared_terrain_edits_node"):
+			_terrain_streamer.call("set_shared_terrain_edits_node", shared_edits, false)
+	elif _terrain_streamer.has_method("get_terrain_edits_node"):
+		var ts_edits_v: Variant = _terrain_streamer.call("get_terrain_edits_node")
+		if ts_edits_v is Node and is_instance_valid(ts_edits_v):
+			if _context != null:
+				_context.terrain_edits_node = ts_edits_v as Node
+			var inter: Variant = _peer(&"world_interaction")
+			if inter != null and inter.has_method("set_terrain_edits_node"):
+				inter.call("set_terrain_edits_node", ts_edits_v as Node, false)
+
+
+func hydrate_greyharbor_masterplan(blueprint_path: String = "", options: Dictionary = {}) -> Dictionary:
+	teardown_greyharbor_masterplan()
+	var w: Variant = _world()
+	var host: Node3D = null
+	if w != null and w.get("world_stream_root") != null and is_instance_valid(w.world_stream_root):
+		host = w.world_stream_root
+	elif _terrain_root != null and is_instance_valid(_terrain_root):
+		host = _terrain_root
+	elif _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+		host = _context.world_root
+
+	_capital_masterplan_hydrator = CapitalMasterplanHydratorScript.new()
+	if _hydrator != null:
+		_capital_masterplan_hydrator.set("_asset_hydrator", _hydrator)
+
+	var eff_path: String = blueprint_path.strip_edges()
+	var report: Dictionary = {}
+	if eff_path.is_empty():
+		report = _capital_masterplan_hydrator.call("hydrate_masterplan_from_path", V5CapitalMasterplanLoader.DEFAULT_GREYHARBOR_REL_PATH, options) as Dictionary
+	else:
+		report = _capital_masterplan_hydrator.call("hydrate_masterplan_from_path", eff_path, options) as Dictionary
+
+	if bool(report.get("ok", false)):
+		var root_v: Variant = report.get("root", null)
+		if root_v is Node3D and is_instance_valid(root_v):
+			_capital_masterplan_root = root_v as Node3D
+			if host != null and _capital_masterplan_root.get_parent() == null:
+				host.add_child(_capital_masterplan_root)
+			var batch_min: int = maxi(2, int(options.get("multimesh_min_repeat", 3)))
+			var batch_report: Dictionary = batch_repeated_masterplan_props_to_multimesh(_capital_masterplan_root, batch_min)
+			report["prop_multimesh_batching"] = batch_report
+	_capital_masterplan_report = report.duplicate(true)
+	return report
+
+
+func batch_repeated_masterplan_props_to_multimesh(root_node: Node3D, min_repeat_count: int = 3) -> Dictionary:
+	var summary: Dictionary = {
+		"ok": true,
+		"batches_created": 0,
+		"instances_batched": 0,
+		"nodes_replaced": 0,
+		"draw_calls_saved": 0,
+	}
+	if root_node == null or not is_instance_valid(root_node):
+		summary["ok"] = false
+		return summary
+
+	var props_container: Node = root_node.get_node_or_null("Props")
+	var scan_root: Node = props_container if props_container != null else root_node
+	var threshold: int = maxi(2, min_repeat_count)
+
+	# Group repeated static single-mesh prop nodes by (entry_id, mesh_rid, material_rid)
+	var groups: Dictionary = {}
+	for child: Node in scan_root.get_children():
+		if not (child is Node3D):
+			continue
+		var prop_node: Node3D = child as Node3D
+		if prop_node.has_meta("interactable_id") or prop_node.has_meta("skip_multimesh_batch"):
+			continue
+		var single_mesh: MeshInstance3D = _find_single_static_mesh_in_prop(prop_node)
+		if single_mesh == null or single_mesh.mesh == null:
+			continue
+		var eid: String = str(prop_node.get_meta("entry_id", prop_node.get_meta("asset_id", "")))
+		var mesh_res: Mesh = single_mesh.mesh
+		var mat_res: Material = single_mesh.get_active_material(0)
+		var gkey: String = "%s|%d|%d" % [
+			eid,
+			mesh_res.get_instance_id(),
+			mat_res.get_instance_id() if mat_res != null else 0,
+		]
+		if not groups.has(gkey):
+			groups[gkey] = {
+				"entry_id": eid,
+				"mesh": mesh_res,
+				"material": mat_res,
+				"cast_shadow": single_mesh.cast_shadow,
+				"vis_end": single_mesh.visibility_range_end,
+				"items": [],
+			}
+		var rel_xf: Transform3D = _compute_relative_transform(scan_root as Node3D, single_mesh)
+		(groups[gkey]["items"] as Array).append({"root": prop_node, "xform": rel_xf})
+
+	var batch_idx: int = 0
+	for gkey_v: Variant in groups.keys():
+		var grp: Dictionary = groups[gkey_v] as Dictionary
+		var items: Array = grp["items"] as Array
+		if items.size() < threshold:
+			continue
+		var mesh_res: Mesh = grp["mesh"] as Mesh
+		var mesh_aabb: AABB = mesh_res.get_aabb()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_res
+		mm.instance_count = items.size()
+		mm.visible_instance_count = items.size()
+		var combined_aabb := AABB()
+		for i: int in range(items.size()):
+			var xf: Transform3D = (items[i] as Dictionary)["xform"] as Transform3D
+			mm.set_instance_transform(i, xf)
+			var b: AABB = xf * mesh_aabb
+			combined_aabb = b if i == 0 else combined_aabb.merge(b)
+		mm.custom_aabb = combined_aabb
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "MasterplanPropBatch_%d_%s" % [batch_idx, str(grp["entry_id"]).validate_node_name()]
+		mmi.multimesh = mm
+		if grp["material"] != null:
+			mmi.material_override = grp["material"] as Material
+		mmi.cast_shadow = int(grp["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+		var vis_end: float = float(grp["vis_end"])
+		mmi.visibility_range_end = vis_end if vis_end > 0.0 else 180.0
+		mmi.visibility_range_end_margin = 16.0
+		mmi.set_meta("entry_id", str(grp["entry_id"]))
+		mmi.set_meta("masterplan_prop_batch", true)
+		scan_root.add_child(mmi)
+		_capital_masterplan_prop_batches.append(mmi)
+
+		for it_v: Variant in items:
+			var pnode: Node3D = (it_v as Dictionary)["root"] as Node3D
+			if pnode != null and is_instance_valid(pnode):
+				if pnode.get_parent() != null:
+					pnode.get_parent().remove_child(pnode)
+				pnode.free()
+		summary["batches_created"] = int(summary["batches_created"]) + 1
+		summary["instances_batched"] = int(summary["instances_batched"]) + items.size()
+		summary["nodes_replaced"] = int(summary["nodes_replaced"]) + items.size()
+		summary["draw_calls_saved"] = int(summary["draw_calls_saved"]) + (items.size() - 1)
+		batch_idx += 1
+
+	return summary
+
+
+static func _find_single_static_mesh_in_prop(prop_root: Node3D) -> MeshInstance3D:
+	var found: MeshInstance3D = null
+	var stack: Array[Node] = [prop_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is CollisionObject3D or cur is CollisionShape3D:
+			return null
+		if cur is MeshInstance3D:
+			if found != null:
+				return null
+			found = cur as MeshInstance3D
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return found
+
+
+static func _compute_relative_transform(ancestor: Node3D, leaf: Node3D) -> Transform3D:
+	var xf: Transform3D = leaf.transform
+	var cur: Node = leaf.get_parent()
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func get_greyharbor_masterplan_report() -> Dictionary:
+	return _capital_masterplan_report.duplicate(true)
+
+
+func teardown_greyharbor_masterplan() -> void:
+	_capital_masterplan_prop_batches.clear()
+	if _capital_masterplan_root != null and is_instance_valid(_capital_masterplan_root):
+		if _capital_masterplan_root.get_parent() != null:
+			_capital_masterplan_root.get_parent().remove_child(_capital_masterplan_root)
+		_capital_masterplan_root.free()
+	_capital_masterplan_root = null
+	if _capital_masterplan_hydrator != null and _capital_masterplan_hydrator.has_method("cleanup"):
+		_capital_masterplan_hydrator.call("cleanup")
+	_capital_masterplan_hydrator = null
+	_capital_masterplan_report.clear()
+
+
 func set_focus_position(world_pos: Vector3) -> void:
 	if not world_pos.is_finite():
 		return
@@ -305,6 +609,9 @@ func get_focus_position() -> Vector3:
 func set_quality_tier(tier: String) -> String:
 	var clean: String = _normalize_tier(tier)
 	_quality_tier = clean
+	get_streaming_governor().set_quality_tier(_quality_tier)
+	var target_wild_r: int = 3 if clean == "Ultra" else WILDERNESS_HYDRATE_RADIUS_CHUNKS
+	set_wilderness_hydration_radii(target_wild_r, target_wild_r + 1)
 	if _terrain_coordinator != null and _terrain_coordinator.has_method("set_focus"):
 		_terrain_coordinator.call("set_focus", _focus_position, _quality_tier)
 	if _context != null:
@@ -769,6 +1076,8 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 
 	attach_v5_micro_landscape_dioramas(support_fn)
 	init_relief_v5_terrain_and_horizon()
+	if bool(w._launch_config.get("enable_greyharbor_masterplan", false)):
+		hydrate_greyharbor_masterplan(str(w._launch_config.get("greyharbor_masterplan_path", "")))
 	tag_v7_unified_revision_subsystems()
 	w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
 	return world_layout
@@ -866,6 +1175,7 @@ func init_relief_v5_terrain_and_horizon() -> void:
 				_terrain_streamer = t_inst as Node
 				_terrain_streamer.name = "SeedTerrainStreamer"
 				host.add_child(_terrain_streamer)
+				_wire_shared_terrain_edits_and_governor()
 
 	var v5_streamer_configured: bool = false
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("configure_relief_v5"):
@@ -880,7 +1190,11 @@ func init_relief_v5_terrain_and_horizon() -> void:
 			"quality_tier": _quality_tier,
 			"plan_json": w._v5_plan_json,
 			"env_root": w,
+			"streaming_governor": get_streaming_governor(),
 		}
+		var shared_edits: Node = _resolve_shared_terrain_edits_node()
+		if shared_edits != null:
+			ts_opts["terrain_edits_node"] = shared_edits
 		var cfg_t: Variant = null
 		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_prepared() and _terrain_streamer.has_method("configure_relief_v6"):
 			cfg_t = _terrain_streamer.call(
@@ -905,6 +1219,7 @@ func init_relief_v5_terrain_and_horizon() -> void:
 			)
 		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
 		if v5_streamer_configured:
+			_wire_shared_terrain_edits_and_governor()
 			bind_ground_exclusions()
 			_v6_refined_streaming_active = _terrain_streamer.has_method("is_relief_v6_active") and bool(_terrain_streamer.call("is_relief_v6_active"))
 			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
@@ -927,6 +1242,7 @@ func init_relief_v5_terrain_and_horizon() -> void:
 				capital_masks = raw_masks as Array
 		if _terrain_streamer.has_method("init_terrain"):
 			_terrain_streamer.call("init_terrain", w._world_seed, capital_masks, _quality_tier)
+			_wire_shared_terrain_edits_and_governor()
 			if _terrain_streamer.has_method("update_around"):
 				_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
 		_last_terrain_stream_pos = spawn_pos
@@ -969,6 +1285,7 @@ func init_track_b4_terrain_streamer() -> void:
 		w.world_stream_root.add_child(_terrain_streamer)
 	else:
 		w.add_child(_terrain_streamer)
+	_wire_shared_terrain_edits_and_governor()
 
 	var capital_masks: Array = []
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
@@ -980,6 +1297,7 @@ func init_track_b4_terrain_streamer() -> void:
 
 	if _terrain_streamer.has_method("init_terrain"):
 		_terrain_streamer.call("init_terrain", w._world_seed, capital_masks, _quality_tier)
+		_wire_shared_terrain_edits_and_governor()
 		var spawn_pos: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
 		if _terrain_streamer.has_method("update_around"):
 			_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
@@ -1797,11 +2115,15 @@ func cleanup_prop_dresser_and_wilderness() -> void:
 		_wilderness_regions.free()
 	_wilderness_regions = null
 	_wilderness_atlas = {}
+	_wilderness_atlas_road_cells.clear()
 	_wilderness_capital_masks.clear()
-	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
-		var cd_v: Variant = _world_stream.call("get_city_dresser")
-		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
-			(cd_v as SeedCityDresser).detach_prop_dresser()
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("bind_regional_stream"):
+			_world_stream.call("bind_regional_stream", null)
+		if _world_stream.has_method("get_city_dresser"):
+			var cd_v: Variant = _world_stream.call("get_city_dresser")
+			if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+				(cd_v as SeedCityDresser).detach_prop_dresser()
 
 	if _room_stream != null and is_instance_valid(_room_stream):
 		_room_stream.detach_prop_dresser()
@@ -1853,6 +2175,7 @@ func init_v07_prop_dresser_and_wilderness() -> void:
 	bind_surface_detail()
 	if w._v5_relief_active and is_instance_valid(w._world_gen_node) and w._world_gen_node.has_method("get_world_atlas"):
 		_wilderness_atlas = w._world_gen_node.call("get_world_atlas")
+		_index_wilderness_atlas_roads(_wilderness_atlas)
 		if not _wilderness_atlas.get("sites", []).is_empty():
 			_wilderness_capital_masks = collect_non_wilds_capital_masks()
 			_wilderness_regions = WildernessRegionalStream.new()
@@ -1863,6 +2186,8 @@ func init_v07_prop_dresser_and_wilderness() -> void:
 			_wilderness_regions.configure(_wilderness_atlas, w._world_seed, _hydrator, _wilderness_ground,
 				is_outside_capital_for_wilderness, build_wilderness_diorama_clearings(),
 				_wilderness_climate, _wilderness_ground_streamed)
+			if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("bind_regional_stream"):
+				_world_stream.call("bind_regional_stream", _wilderness_regions)
 	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
 		return
 	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
@@ -2160,6 +2485,155 @@ func sample_wilderness_point(wx: float, wz: float, streamed: bool = false) -> Di
 	}
 
 
+func _index_wilderness_atlas_roads(atlas: Dictionary) -> void:
+	_wilderness_atlas_road_cells.clear()
+	for r_raw: Variant in (atlas.get("roads", []) as Array):
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var rid: String = str(r.get("id", "atlas_road"))
+		var width_m: float = maxf(float(r.get("width_m", 6.0)), 4.0)
+		var pts: Array = r.get("points", []) as Array
+		for i: int in range(1, pts.size()):
+			var pa_raw: Variant = pts[i - 1]
+			var pb_raw: Variant = pts[i]
+			if not (pa_raw is Array and pb_raw is Array and (pa_raw as Array).size() >= 2 and (pb_raw as Array).size() >= 2):
+				continue
+			var a := Vector2(float((pa_raw as Array)[0]), float((pa_raw as Array)[1]))
+			var b := Vector2(float((pb_raw as Array)[0]), float((pb_raw as Array)[1]))
+			if a.distance_squared_to(b) < 4.0:
+				continue
+			var min_cx: int = int(floor((minf(a.x, b.x) - width_m) / WILDERNESS_CHUNK_SIZE_M))
+			var max_cx: int = int(floor((maxf(a.x, b.x) + width_m) / WILDERNESS_CHUNK_SIZE_M))
+			var min_cz: int = int(floor((minf(a.y, b.y) - width_m) / WILDERNESS_CHUNK_SIZE_M))
+			var max_cz: int = int(floor((maxf(a.y, b.y) + width_m) / WILDERNESS_CHUNK_SIZE_M))
+			var seg_rec: Dictionary = {"a": a, "b": b, "road_id": rid, "width_m": width_m}
+			for cz_i: int in range(min_cz, max_cz + 1):
+				for cx_i: int in range(min_cx, max_cx + 1):
+					var cell := Vector2i(cx_i, cz_i)
+					if not _wilderness_atlas_road_cells.has(cell):
+						_wilderness_atlas_road_cells[cell] = []
+					(_wilderness_atlas_road_cells[cell] as Array).append(seg_rec)
+
+
+func _collect_real_chunk_road_trails(
+	cx: int,
+	cz: int,
+	center_x: float,
+	center_z: float,
+	samp: Dictionary,
+	wseed: int,
+	streamed: bool
+) -> Dictionary:
+	var trails: Array = []
+	var forks: Array = []
+	var cell := Vector2i(cx, cz)
+	var min_x: float = float(cx) * WILDERNESS_CHUNK_SIZE_M
+	var max_x: float = min_x + WILDERNESS_CHUNK_SIZE_M
+	var min_z: float = float(cz) * WILDERNESS_CHUNK_SIZE_M
+	var max_z: float = min_z + WILDERNESS_CHUNK_SIZE_M
+	var road_segs: Array = _wilderness_atlas_road_cells.get(cell, []) as Array
+
+	for seg_v: Variant in road_segs:
+		var seg: Dictionary = seg_v as Dictionary
+		var a: Vector2 = seg["a"] as Vector2
+		var b: Vector2 = seg["b"] as Vector2
+		# Clip real atlas road segment against chunk bounds [min_x..max_x, min_z..max_z]
+		var clipped: Array = _clip_segment_to_rect(a, b, min_x, max_x, min_z, max_z)
+		if clipped.size() != 2:
+			continue
+		var ca: Vector2 = clipped[0] as Vector2
+		var cb: Vector2 = clipped[1] as Vector2
+		if ca.distance_squared_to(cb) < 16.0:
+			continue
+		var sa: Dictionary = sample_wilderness_point(ca.x, ca.y, streamed)
+		var sb: Dictionary = sample_wilderness_point(cb.x, cb.y, streamed)
+		if WildernessComposition.dry_site(sa, 20.0, 0.20) and WildernessComposition.dry_site(sb, 20.0, 0.20):
+			trails.append([[ca.x, float(sa.height_m), ca.y], [cb.x, float(sb.height_m), cb.y]])
+			var mid: Vector2 = (ca + cb) * 0.5
+			var smid: Dictionary = sample_wilderness_point(mid.x, mid.y, streamed)
+			if WildernessComposition.dry_site(smid, 16.0, 0.20):
+				forks.append([mid.x, float(smid.height_m), mid.y])
+
+	# Genuine camp cells without a passing road still register a dry camp anchor point
+	# in `forks` without fabricating any synthetic 44m fake trail stub!
+	if forks.is_empty() and WildernessComposition.is_camp_cell(cell, wseed) and WildernessComposition.dry_site(samp, 15.0, 0.35):
+		forks.append([center_x, float(samp.get("height_m", 18.0)), center_z])
+
+	return {"trails": trails, "forks": forks}
+
+
+static func _clip_segment_to_rect(a: Vector2, b: Vector2, min_x: float, max_x: float, min_z: float, max_z: float) -> Array:
+	var dx: float = b.x - a.x
+	var dz: float = b.y - a.y
+	var t0: float = 0.0
+	var t1: float = 1.0
+	var p_arr: Array[float] = [-dx, dx, -dz, dz]
+	var q_arr: Array[float] = [a.x - min_x, max_x - a.x, a.y - min_z, max_z - a.y]
+	for i: int in range(4):
+		var p: float = p_arr[i]
+		var q: float = q_arr[i]
+		if absf(p) < 1e-6:
+			if q < 0.0:
+				return []
+		else:
+			var r: float = q / p
+			if p < 0.0:
+				if r > t1:
+					return []
+				if r > t0:
+					t0 = r
+			else:
+				if r < t0:
+					return []
+				if r < t1:
+					t1 = r
+	if t1 < t0:
+		return []
+	return [a.lerp(b, t0), a.lerp(b, t1)]
+
+
+func _select_wilderness_biome_feature(cx: int, cz: int, biome_id: String, has_waystation: bool) -> Dictionary:
+	# Sparsify wilderness chests/stamps deterministically instead of spamming identical chests every 64m.
+	var h_roll: int = _wilderness_chunk_hash(cx, cz, 131)
+	if not has_waystation and (h_roll % 4) != 0:
+		return {}
+	var pool: Array = WILDERNESS_BIOME_FEATURE_POOLS.get(biome_id, WILDERNESS_BIOME_FEATURE_POOLS["wildflower_meadow"]) as Array
+	if pool.is_empty():
+		return {}
+	var start_idx: int = _wilderness_chunk_hash(cx, cz, 173) % pool.size()
+	for offset: int in range(pool.size()):
+		var cand: Dictionary = pool[(start_idx + offset) % pool.size()] as Dictionary
+		var cid: String = str(cand.get("id", ""))
+		if cid.is_empty():
+			continue
+		if _hydrator != null and _hydrator.has_method("has_baked_asset"):
+			if bool(_hydrator.call("has_baked_asset", cid)):
+				return cand
+		else:
+			return cand
+	return {
+		"id": SURFACE_LOOT_CHEST_ENTRY_ID,
+		"kind": "chest",
+		"label": "荒野遗落补给箱",
+		"hint": "按 E 开启荒野宝箱",
+	}
+
+
+static func _collect_geometry_instances_once(root_n: Node) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	if root_n == null or not is_instance_valid(root_n):
+		return out
+	var stack: Array[Node] = [root_n]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is GeometryInstance3D:
+			out.append(cur as GeometryInstance3D)
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return out
+
+
 func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
 	var w: Variant = _world()
 	var edit_rev: int = int(w._terrain_edit_revision) if w != null else 0
@@ -2177,6 +2651,9 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 	var pcz: int = int(floor(viewer_pos.z / WILDERNESS_CHUNK_SIZE_M))
 	_wilderness_last_center_chunk = Vector2i(pcx, pcz)
 
+	var hydrate_r: int = maxi(2, _wilderness_hydrate_radius_chunks)
+	var dehydrate_r: int = maxi(hydrate_r + 1, _wilderness_dehydrate_radius_chunks)
+
 	var dehydrated_now: Array[String] = []
 	var existing_keys: Array = _wilderness_dressed_chunks.keys()
 	for key_v: Variant in existing_keys:
@@ -2184,13 +2661,13 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 		var rec: Dictionary = _wilderness_dressed_chunks[ckey] as Dictionary
 		var cx: int = int(rec.get("cx", 0))
 		var cz: int = int(rec.get("cz", 0))
-		if maxi(absi(cx - pcx), absi(cz - pcz)) > WILDERNESS_DEHYDRATE_RADIUS_CHUNKS:
+		if maxi(absi(cx - pcx), absi(cz - pcz)) > dehydrate_r:
 			dehydrate_wilderness_chunk_key(ckey)
 			dehydrated_now.append(ckey)
 
 	var candidates: Array[Vector3i] = []
-	for dz: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
-		for dx: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
+	for dz: int in range(-hydrate_r, hydrate_r + 1):
+		for dx: int in range(-hydrate_r, hydrate_r + 1):
 			candidates.append(Vector3i(pcx + dx, pcz + dz, dx * dx + dz * dz))
 	candidates.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
 		if a.z != b.z:
@@ -2200,11 +2677,16 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 		return a.y < b.y
 	)
 
+	var gov: SeedStreamingGovernor = get_streaming_governor()
 	var hydrated_now: Array[String] = []
 	var cap_masks_arr: Array = []
 	var dio_clearings: Array = []
 	var masks_built: bool = false
 	var budget: int = maxi(1, max_new_chunks)
+	if budget == 1:
+		var gov_promos: int = int(gov.get_throttle_state().get("max_promotions_per_frame", 1))
+		budget = clampi(gov_promos, 1, 2)
+	var t0_usec: int = Time.get_ticks_usec()
 	_wilderness_retry_s = 0.0
 
 	for cand: Vector3i in candidates:
@@ -2215,6 +2697,17 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 		var ckey: String = "%d,%d" % [cx, cz]
 		if _wilderness_dressed_chunks.has(ckey):
 			continue
+		var pclass: int = (
+			SeedStreamingGovernor.PRIORITY_NEAR_PLAYER_INTERACTION if cand.z <= 2
+			else (SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND if cand.z <= 5 else SeedStreamingGovernor.PRIORITY_BACKGROUND_PREWARM)
+		)
+		if max_new_chunks == 1:
+			if not gov.is_priority_allowed_under_throttle(pclass):
+				gov.record_deferred()
+				continue
+			if hydrated_now.size() > 0 and not gov.can_spend(pclass, 0.85):
+				gov.record_deferred()
+				break
 		var center_x: float = (float(cx) + 0.5) * WILDERNESS_CHUNK_SIZE_M
 		var center_z: float = (float(cz) + 0.5) * WILDERNESS_CHUNK_SIZE_M
 		if not is_outside_capital_for_wilderness(Vector2(center_x, center_z)):
@@ -2223,16 +2716,23 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 			cap_masks_arr = build_wilderness_capital_mask_arrays()
 			dio_clearings = build_wilderness_diorama_clearings()
 			masks_built = true
-		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos, budget == 1)
+		var h0_usec: int = Time.get_ticks_usec()
+		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos, max_new_chunks == 1)
+		var h_ms: float = float(Time.get_ticks_usec() - h0_usec) / 1000.0
 		if h_res.get("pending", false):
 			_wilderness_retry_s = 0.065
 			break
 		if bool(h_res.get("ok", false)):
 			hydrated_now.append(ckey)
+			gov.record_spend(pclass, h_ms)
+			if max_new_chunks == 1 and float(Time.get_ticks_usec() - t0_usec) / 1000.0 >= gov.get_remaining_budget_ms():
+				break
 
 	return {
 		"ok": true,
 		"center_chunk": Vector2i(pcx, pcz),
+		"hydrate_radius_chunks": hydrate_r,
+		"dehydrate_radius_chunks": dehydrate_r,
 		"hydrated_this_call": hydrated_now,
 		"dehydrated_this_call": dehydrated_now,
 		"active_chunk_count": _wilderness_dressed_chunks.size(),
@@ -2314,22 +2814,10 @@ func _hydrate_single_wilderness_chunk(
 	var perp_x: float = -dir_z
 	var perp_z: float = dir_x
 
-	var t_a := Vector2(center_x - dir_x * 22.0, center_z - dir_z * 22.0)
-	var t_b := Vector2(center_x + dir_x * 22.0, center_z + dir_z * 22.0)
-	var trails: Array = []
-	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), wseed) and WildernessComposition.dry_site(samp, 15.0, 0.5):
-		var a := sample_wilderness_point(t_a.x, t_a.y, streamed)
-		var b := sample_wilderness_point(t_b.x, t_b.y, streamed)
-		if WildernessComposition.dry_site(a, 18.0, 0.25) and WildernessComposition.dry_site(b, 18.0, 0.25):
-			trails.append([[t_a.x, a.height_m, t_a.y], [t_b.x, b.height_m, t_b.y]])
-
-	var fork_x: float = center_x + perp_x * 6.0
-	var fork_z: float = center_z + perp_z * 6.0
-	var forks: Array = []
-	if not trails.is_empty() or _wilderness_chunk_hash(cx, cz, 71) % 4 == 0:
-		var fork := sample_wilderness_point(fork_x, fork_z, streamed)
-		if WildernessComposition.dry_site(fork, 16.0, 0.2):
-			forks.append([fork_x, fork.height_m, fork_z])
+	# Derive trails & waystation forks strictly from real atlas road corridors (zero fake 44m stubs).
+	var road_trails: Dictionary = _collect_real_chunk_road_trails(cx, cz, center_x, center_z, samp, wseed, streamed)
+	var trails: Array = road_trails["trails"] as Array
+	var forks: Array = road_trails["forks"] as Array
 
 	var trunks: Array = []
 	for ti: int in range(2):
@@ -2364,11 +2852,13 @@ func _hydrate_single_wilderness_chunk(
 
 	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
 	var picked_entries: Array[Dictionary] = []
+	var biome_feature: Dictionary = _select_wilderness_biome_feature(cx, cz, biome_id, not forks.is_empty()) if slope_deg <= 22.0 else {}
+	var biome_feature_id: String = str(biome_feature.get("id", ""))
 	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
 		var nature: Array = []
 		var story: Array = []
 		var accent_slots := 1 if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_baked_ecology() else 2
-		var key := [ckey, edit_rev, chunk_seed, biome_id, base_y, slope_deg, near_water, accent_slots, forks.is_empty()]
+		var key := [ckey, edit_rev, chunk_seed, biome_id, base_y, slope_deg, near_water, accent_slots, forks.is_empty(), biome_feature_id]
 		if streamed and key == _pending_accent_key:
 			picked_entries.assign(_pending_accents)
 		else:
@@ -2385,7 +2875,7 @@ func _hydrate_single_wilderness_chunk(
 			for entry: Dictionary in picked_entries:
 				if not _hydrator.prepare_visual_asset(str(entry.id)):
 					ready = false
-			if slope_deg <= 22.0 and not _hydrator.prepare_visual_asset(SURFACE_LOOT_CHEST_ENTRY_ID):
+			if not biome_feature_id.is_empty() and not _hydrator.prepare_visual_asset(biome_feature_id):
 				ready = false
 			if not ready:
 				return {"pending": true, "wait_for": "accent"}
@@ -2411,6 +2901,9 @@ func _hydrate_single_wilderness_chunk(
 	_wilderness_chunk_root.add_child(extras_root)
 
 	var registry_mounted: Array[String] = []
+	var cached_extra_items: Array[Dictionary] = []
+	var feature_offset_r: float = 11.5 + float((h1 % 7))
+	var chest_xz := Vector2(center_x - perp_x * feature_offset_r, center_z - perp_z * feature_offset_r)
 	if not picked_entries.is_empty():
 		var solved: Variant = JSON.parse_string(str(dres.get("result_json", "")))
 		var occupied: Array = []
@@ -2418,7 +2911,6 @@ func _hydrate_single_wilderness_chunk(
 			occupied = solved.placements
 		else:
 			picked_entries.clear()
-		var chest_xz := Vector2(center_x - perp_x * 13.5, center_z - perp_z * 13.5)
 		for pi: int in range(picked_entries.size()):
 			var pe: Dictionary = picked_entries[pi]
 			var peid: String = str(pe.get("id", ""))
@@ -2453,52 +2945,86 @@ func _hydrate_single_wilderness_chunk(
 				if enode != null and is_instance_valid(enode):
 					enode.set_meta("entry_id", peid)
 					enode.set_meta("biome_id", biome_id)
-					var d_view: float = viewer_pos.distance_to(enode.global_position)
-					var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_view <= WILDERNESS_SHADOW_CUTOFF_M else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					set_shadow_and_vis_recursive(enode, cm, 180.0, 16.0)
+					var d_sq: float = viewer_pos.distance_squared_to(enode.global_position)
+					var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_sq <= WILDERNESS_SHADOW_CUTOFF_M * WILDERNESS_SHADOW_CUTOFF_M else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var geoms: Array[GeometryInstance3D] = _collect_geometry_instances_once(enode)
+					for gi: GeometryInstance3D in geoms:
+						gi.cast_shadow = cm
+						gi.visibility_range_end = 180.0
+						gi.visibility_range_end_margin = 16.0
+					cached_extra_items.append({
+						"node": enode,
+						"pos": enode.global_position,
+						"geometries": geoms,
+						"vis_scale": 1.0,
+						"vis_margin": 16.0,
+						"last_shadow_mode": cm,
+						"last_vis_range": 180.0,
+					})
 					registry_mounted.append(peid)
 					_wilderness_registry_picks_total += 1
 
 	var chest_id: String = ""
-	if _hydrator != null and _hydrator.has_method("hydrate_asset") and slope_deg <= 22.0:
-		var ch_x: float = center_x - perp_x * 13.5
-		var ch_z: float = center_z - perp_z * 13.5
-		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)) and WildernessComposition.is_clear(Vector2(ch_x, ch_z), 1.5, dio_clearings, []):
+	var feature_mounted_id: String = ""
+	if _hydrator != null and _hydrator.has_method("hydrate_asset") and not biome_feature_id.is_empty():
+		var ch_x: float = chest_xz.x
+		var ch_z: float = chest_xz.y
+		if is_outside_capital_for_wilderness(chest_xz) and WildernessComposition.is_clear(chest_xz, 1.5, dio_clearings, []):
 			var ch_samp: Dictionary = sample_wilderness_point(ch_x, ch_z, streamed)
 			if WildernessComposition.dry_site(ch_samp, 22.0, 0.1):
 				var ch_y: float = float(ch_samp.get("height_m", base_y))
 				var ch_pos := Vector3(ch_x, ch_y + 0.01, ch_z)
 				var ch_xf := Transform3D(Basis(Vector3.UP, trail_ang + PI * 0.5), ch_pos)
-				var cid: String = "wilds_chest_%d_%d" % [cx, cz]
-				var ch_res: Dictionary = _hydrator.call("hydrate_asset", SURFACE_LOOT_CHEST_ENTRY_ID, extras_root, ch_xf, {
+				var feat_kind: String = str(biome_feature.get("kind", "chest"))
+				var feat_label: String = str(biome_feature.get("label", "荒野遗落补给箱"))
+				var feat_hint: String = str(biome_feature.get("hint", "按 E 交互"))
+				var cid: String = ("wilds_chest_%d_%d" if feat_kind == "chest" else "wilds_stamp_%d_%d") % [cx, cz]
+				var ch_res: Dictionary = _hydrator.call("hydrate_asset", biome_feature_id, extras_root, ch_xf, {
 					"node_name": cid,
 					"collision": true,
 					"forbid_temp_fallback": true,
 					"allow_registry_fallback": false,
 					"interactable_id": cid,
-					"interactable_kind": "chest",
-					"interactable_label": "荒野遗落补给箱",
-					"interactable_hint": "按 E 开启荒野宝箱",
+					"interactable_kind": feat_kind,
+					"interactable_label": feat_label,
+					"interactable_hint": feat_hint,
 				}) as Dictionary
 				if bool(ch_res.get("ok", false)):
 					var cnode: Node3D = ch_res.get("node", null) as Node3D
 					if cnode != null and is_instance_valid(cnode):
-						chest_id = cid
-						set_shadow_and_vis_recursive(cnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 120.0, 14.0)
-						_surface_loot_chest_records.append({
-							"id": cid,
-							"label": "荒野遗落补给箱",
-							"pos": ch_pos,
+						feature_mounted_id = biome_feature_id
+						cnode.set_meta("entry_id", biome_feature_id)
+						cnode.set_meta("biome_id", biome_id)
+						var cgeoms: Array[GeometryInstance3D] = _collect_geometry_instances_once(cnode)
+						for cgi: GeometryInstance3D in cgeoms:
+							cgi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+							cgi.visibility_range_end = 120.0
+							cgi.visibility_range_end_margin = 14.0
+						cached_extra_items.append({
 							"node": cnode,
+							"pos": ch_pos,
+							"geometries": cgeoms,
+							"vis_scale": 0.72,
+							"vis_margin": 14.0,
+							"last_shadow_mode": GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+							"last_vis_range": 120.0,
 						})
-						if w != null:
-							w._interactive_chests[cid] = {
+						if feat_kind == "chest":
+							chest_id = cid
+							_surface_loot_chest_records.append({
 								"id": cid,
-								"label": "荒野遗落补给箱",
+								"label": feat_label,
+								"pos": ch_pos,
 								"node": cnode,
-								"opened": false,
-								"open_progress": 0.0,
-							}
+							})
+							if w != null:
+								w._interactive_chests[cid] = {
+									"id": cid,
+									"label": feat_label,
+									"node": cnode,
+									"opened": false,
+									"open_progress": 0.0,
+								}
 
 	_wilderness_dressed_chunks[ckey] = {
 		"cx": cx,
@@ -2510,7 +3036,9 @@ func _hydrate_single_wilderness_chunk(
 		"layout_digest_sha256": digest,
 		"registry_mounted": registry_mounted,
 		"chest_id": chest_id,
+		"feature_asset_id": feature_mounted_id,
 		"extras_root": extras_root,
+		"cached_extra_items": cached_extra_items,
 	}
 	_wilderness_chunks_hydrated_total += 1
 	return {
@@ -2522,12 +3050,13 @@ func _hydrate_single_wilderness_chunk(
 		"static_draw_calls": static_dc,
 		"registry_mounted_count": registry_mounted.size(),
 		"has_chest": not chest_id.is_empty(),
+		"feature_asset_id": feature_mounted_id,
 		"layout_digest_sha256": digest,
 	}
 
 
 func apply_wilderness_extras_quality_tier(tier: String, viewer_pos: Vector3) -> void:
-	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
+	if _wilderness_dressed_chunks.is_empty():
 		return
 	var vis_range: float = 180.0
 	var shadow_cutoff: float = 25.0
@@ -2544,16 +3073,34 @@ func apply_wilderness_extras_quality_tier(tier: String, viewer_pos: Vector3) -> 
 		_:
 			vis_range = 180.0
 			shadow_cutoff = 25.0
-	for ch_root: Node in _wilderness_chunk_root.get_children():
-		for item: Node in ch_root.get_children():
-			if item is Node3D:
-				var n3: Node3D = item as Node3D
-				var d_m: float = viewer_pos.distance_to(n3.global_position)
-				var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_m <= shadow_cutoff else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				set_shadow_and_vis_recursive(n3, cm, vis_range, 16.0)
+	var shadow_cutoff_sq: float = shadow_cutoff * shadow_cutoff
+	# Use cached GeometryInstance3D lists per chunk item (zero recursive tree walk every 0.25s).
+	for rec_v: Variant in _wilderness_dressed_chunks.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var items: Array = rec.get("cached_extra_items", []) as Array
+		for item_v: Variant in items:
+			var item: Dictionary = item_v as Dictionary
+			var n_obj: Variant = item.get("node", null)
+			if n_obj == null or not is_instance_valid(n_obj):
+				continue
+			var pos: Vector3 = item["pos"] as Vector3
+			var d_sq: float = viewer_pos.distance_squared_to(pos)
+			var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_sq <= shadow_cutoff_sq else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var eff_vis: float = vis_range * float(item.get("vis_scale", 1.0))
+			if int(item.get("last_shadow_mode", -1)) == int(cm) and absf(float(item.get("last_vis_range", -1.0)) - eff_vis) < 0.05:
+				continue
+			var margin: float = float(item.get("vis_margin", 16.0))
+			for gi: GeometryInstance3D in (item["geometries"] as Array):
+				if gi != null and is_instance_valid(gi):
+					gi.cast_shadow = cm
+					gi.visibility_range_end = eff_vis
+					gi.visibility_range_end_margin = margin
+			item["last_shadow_mode"] = cm
+			item["last_vis_range"] = eff_vis
 
 
 func teardown_world_streaming_nodes() -> void:
+	teardown_greyharbor_masterplan()
 	var w: Variant = _world()
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _terrain_streamer.has_method("clear_terrain"):
@@ -2627,13 +3174,17 @@ func teardown_world_streaming_nodes() -> void:
 
 
 func report_frame_load_to_refinement(cpu_frame_ms: float, gpu_frame_ms: float = -1.0) -> Dictionary:
+	var gpu_arg: Variant = gpu_frame_ms if gpu_frame_ms >= 0.0 else "unknown"
+	var gov_state: Dictionary = observe_governor_frame_load(cpu_frame_ms, gpu_arg)
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var sched: Variant = _terrain_streamer.call("get_refinement_scheduler") if _terrain_streamer.has_method("get_refinement_scheduler") else _terrain_streamer.get("_refinement_scheduler")
 		if sched != null and sched.has_method("report_frame_load"):
 			sched.call("report_frame_load", cpu_frame_ms, gpu_frame_ms)
 			if sched.has_method("get_adaptive_throttle_state"):
-				return sched.call("get_adaptive_throttle_state") as Dictionary
-	return {"level": "none", "active": false}
+				var out: Dictionary = (sched.call("get_adaptive_throttle_state") as Dictionary).duplicate(true)
+				out["governor"] = gov_state
+				return out
+	return {"level": str(gov_state.get("throttle_name", "none")), "active": int(gov_state.get("throttle_level", 0)) > 0, "governor": gov_state}
 
 
 func cleanup_streaming_runtime() -> void:
