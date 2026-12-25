@@ -377,37 +377,242 @@ static func is_cluster_cell(cell: Vector2i, seed_value: int) -> bool:
 	return _cluster_mix(cell, seed_value) >= 0
 
 
-static func wild_cluster(cell: Vector2i, seed_value: int, biome: String) -> Array[Dictionary]:
+const WILD_BIOME_BELT_IDS: Array[String] = [
+	"red_mesa",
+	"wind_grassland",
+	"snow_divide",
+	"silverwoods",
+	"mist_marsh",
+	"alluvial",
+	"windward_meadows",
+	"copper_uplands",
+	"windscar_prairie",
+	"white_horn_foothills",
+	"white_horn_range",
+	"eastmere_woods",
+	"eastmere_lowlands",
+]
+
+const WILD_POI_ARCHETYPES: Array[String] = [
+	"ruined_watchtower",
+	"abandoned_camp",
+	"wayshrine",
+	"rocky_cairn",
+	"herb_glade",
+	"standing_stones",
+	"weathered_ruins",
+]
+
+const WILD_POI_LAYOUTS: Dictionary = {
+	"ruined_watchtower": [Vector2(0.0, 0.0), Vector2(6.5, -4.0), Vector2(-6.0, 4.5), Vector2(4.5, 6.5)],
+	"abandoned_camp": [Vector2(-4.5, -2.5), Vector2(1.5, 1.5), Vector2(6.5, -3.5), Vector2(-3.0, 6.5)],
+	"wayshrine": [Vector2(0.0, 0.0), Vector2(4.5, 2.5), Vector2(-5.5, -3.5), Vector2(-3.5, 5.5)],
+	"rocky_cairn": [Vector2(0.0, 0.0), Vector2(-5.5, -4.0), Vector2(6.0, -2.5), Vector2(2.5, 6.0)],
+	"herb_glade": [Vector2(-2.0, -1.5), Vector2(4.5, -4.5), Vector2(3.5, 4.0), Vector2(-5.5, 4.5)],
+	"standing_stones": [Vector2(0.0, 0.0), Vector2(-6.5, -2.0), Vector2(6.0, 3.5), Vector2(-2.0, 6.5)],
+	"weathered_ruins": [Vector2(-3.5, -2.5), Vector2(7.0, -4.5), Vector2(2.5, 5.5), Vector2(-6.5, 6.5)],
+}
+
+# Verified world_glb catalog POI templates across all 13 authored biome belts
+# plus all 8 MultiBiomeId fallbacks. Static creature/deer props are excluded so
+# wilderness wildlife is driven exclusively by live ecology actors.
+const WILD_POI_TEMPLATES: Dictionary = {
+	"red_mesa": [
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c10_rdw_broken_ancient_parapet", "c10_dsv_hematite_vein_outcrop", "c10_dsv_camelthorn_scrub_patch"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_traveler_prayer_cairn", "c10_dsv_wind_honeycomb_tafoni", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_desert_rose_gypsum_cluster"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart", "c10_dsv_twisted_golden_poplar"]},
+		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_bleached_bone_sand_mound", "c10_dsv_dune_columnar_cactus"]},
+	],
+	"copper_uplands": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_abandoned_minecart_track", "c10_dsv_hematite_vein_outcrop", "mc_node_copper_ore_vein", "c10_dsv_cliff_draped_bramble_bush"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c11_trp_portable_whetstone_forge", "c11_trp_expedition_two_wheel_cart", "c10_rdw_mountain_windbreak_hearth"]},
+		{"archetype": "ruined_watchtower", "entries": ["c8_lnd_collapsed_beacon_mound", "c10_alp_wind_eroded_shale_outcrop", "c10_run_stone_hand_brazier", "c10_dsv_red_earth_white_thorn"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_roadside_earth_shrine", "c10_rdw_night_guide_stone_lantern", "c10_dsv_twisted_golden_poplar", "c10_dsv_camelthorn_scrub_patch"]},
+	],
+	"wind_grassland": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_run_weathered_saint_statue", "c10_bir_golden_autumn_sugar_maple", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
+		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
+		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "mc_lit_wilderness_trail_cairn_lantern", "c10_bir_woodedge_crooked_locust", "c10_bir_marigold_dandelion_tuft"]},
+	],
+	"windscar_prairie": [
+		{"archetype": "standing_stones", "entries": ["c9_clu_vitrified_lightning_pit", "c8_lnd_battlefield_stele_grove", "c10_alp_wind_eroded_shale_outcrop", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "ruined_watchtower", "entries": ["mc_wild_wooden_watchtower_post", "c9_clu_arrow_riddled_signpost", "c10_rdw_mountain_windbreak_hearth", "eco_can_juniper_low_rock_shrub"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_heraldic_field_pavilion_tent", "c11_trp_expedition_two_wheel_cart", "c9_clu_warm_unattended_hearth", "c10_dsv_twisted_golden_poplar"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_fallen_sword_obelisk", "c10_run_traveler_prayer_cairn", "mc_wild_granite_boulder_cluster_mossy", "eco_can_highland_heather_gorse_patch"]},
+	],
+	"white_horn_foothills": [
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_red_moss_boulder_pile", "c10_alp_wind_twisted_ermans_birch", "c10_alp_tundra_purple_heather"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c10_rdw_mountain_windbreak_hearth", "c11_trp_wounded_rest_field_cot", "c10_alp_cliff_welcome_pine"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "c10_alp_snowclad_granite_megalith", "c10_alp_hardy_thorn_scrub", "c10_alp_highland_red_moss_meadow"]},
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c10_rdw_broken_ancient_parapet", "c10_alp_ridge_lightning_pine", "c10_alp_snow_redberry_shrub"]},
+	],
+	"snow_divide": [
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_snowclad_granite_megalith", "c10_alp_rime_silver_spruce", "c10_alp_iceedge_globeflower"]},
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_castle_turret_ruin", "c10_run_stone_hand_brazier", "c10_alp_snowcap_ironthorn_cypress", "c1_flora_frostspine_edelweiss_tuft"]},
+		{"archetype": "standing_stones", "entries": ["c8_fest_winter_ice_glazed_pillar", "c10_alp_icicle_draped_pillar", "eco_can_alpine_krummholz_dwarf_pine", "c10_alp_snowmelt_green_moss_pad"]},
+	],
+	"white_horn_range": [
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "lf_det_glacial_crescent_moraine_boulder_pile", "c10_alp_windbent_slant_larch", "c5_flr_alpine_edelweiss_moss_outcrop"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_rdw_mountain_windbreak_hearth", "mc_lit_camp_stake_oil_lantern", "eco_can_snow_laden_fir_boughs"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_traveler_prayer_cairn", "c10_run_stone_hand_brazier", "c10_alp_twin_trunk_black_pine", "c10_alp_highland_rhododendron"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "c10_alp_snowclad_granite_megalith", "c10_alp_hoarfrost_jade_white_pine", "c10_alp_tundra_purple_heather"]},
+	],
+	"silverwoods": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
+		{"archetype": "abandoned_camp", "entries": ["c8_lnd_woodland_hunter_lean_to", "c9_clu_warm_unattended_hearth", "c10_bir_mossy_old_beech_tree", "c10_bir_fungi_rotting_wood_stump"]},
+	],
+	"eastmere_woods": [
+		{"archetype": "weathered_ruins", "entries": ["c9_clu_bell_hung_withered_altar", "c9_clu_faceless_moss_statues", "c10_bir_vine_draped_ancient_elm", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["mc_node_luminous_herb_cluster", "c5_flr_mossy_buttress_ancient_stump", "c5_flr_hollow_fallen_log_bracket_fungi", "c10_bir_hydrangea_bloom_shrub"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_moss_roof_prayer_pavilion", "c9_clu_snuffed_stone_lanterns", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_amber_barberry_thicket"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_moss_stone_refuge_hut", "mc_wild_campfire_log_ring_kit", "c10_bir_golden_autumn_sugar_maple", "c10_bir_blueberry_fruiting_bush"]},
+	],
+	"mist_marsh": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_ancient_aqueduct_pier", "c10_bir_waterside_weeping_willow", "c1_flora_mistfen_glow_cattail_reed", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["c3_mf_flora_ghost_orchid_indigo_cluster", "c1_flora_apothecary_sage_herb_bed", "eco_can_wetland_willow_roots_dry_bank", "c10_bir_creekbank_sweetflag_clump"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_mossy_sacred_altar", "c10_run_spring_bamboo_water_basin", "c10_bir_verdant_tulip_poplar", "c5_flr_streamside_cattail_reed_bed"]},
+		{"archetype": "standing_stones", "entries": ["c8_lnd_moss_stone_colossus", "c10_run_half_sunken_stone_gate", "eco_can_cattail_sedge_reed_clump", "c10_bir_bluebell_meadow_tuft"]},
+	],
+	"alluvial": [
+		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_rdw_roadside_blessing_shrine", "c1_flora_summer_canopy_white_oak", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c5_flr_spring_blossom_cherry_tree", "c1_flora_dawn_briar_rose_bush"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c5_bio_harvest_golden_haystack_fork", "c10_rdw_shaded_traveler_bench", "c6_home_red_apple_tree"]},
+	],
+	"windward_meadows": [
+		{"archetype": "ruined_watchtower", "entries": ["mc_wild_wooden_watchtower_post", "c8_lnd_overgrown_boundary_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "c10_run_red_ribbon_wishing_stone", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_overturned_gilded_coach", "c9_clu_warm_unattended_hearth", "c11_trp_expedition_two_wheel_cart", "c10_bir_wild_briar_rose_hedge"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_glade_white_daisy_patch", "c10_bir_fruited_wild_cherry_tree", "c10_bir_hydrangea_bloom_shrub"]},
+	],
+	"eastmere_lowlands": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_half_collapsed_cloister", "c10_run_weathered_relief_wall", "c10_bir_towering_silver_poplar", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c10_bir_marigold_dandelion_tuft", "c10_bir_fruited_wild_cherry_tree", "c10_bir_viburnum_white_bloom_shrub"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_bluestone_fruit_altar", "c10_rdw_roadside_blessing_shrine", "c5_flr_spring_blossom_cherry_tree", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_boulder_windbreak_hollow", "mc_wild_granite_boulder_cluster_mossy", "c10_bir_woodedge_crooked_locust", "eco_can_hawthorn_hedgerow_dense"]},
+	],
+	"coastal_bay": [
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_coastal_beacon_stump", "c6_homeland_harbor_bronze_anchor_stele", "c10_cst_windbent_coastal_palm", "eco_can_dune_marram_grass_tuft_cluster"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_pearl_diver_shell_shrine", "c8_chr_salt_road_milestone", "c10_alp_cliff_welcome_pine", "c10_cst_saltbush_scrub_ledge"]},
+		{"archetype": "rocky_cairn", "entries": ["lf_det_coastal_sea_stack_pillar_base", "lf_det_coastal_driftwood_tide_line_boulders", "eco_can_coastal_sea_buckthorn_windbent", "c10_cst_dune_marram_tuft"]},
+		{"archetype": "abandoned_camp", "entries": ["c10_cst_saltworker_thatch_shade", "c10_cst_ironpan_salt_hearth", "c10_cst_burlap_salt_barrow", "c10_cst_swaying_seareed_clump"]},
+	],
+	"basalt_gorge": [
+		{"archetype": "standing_stones", "entries": ["c9_clu_lodestone_hover_array", "c8_lnd_basalt_pillar_cluster", "c10_dsv_ash_charred_snag_trunk", "c10_dsv_obsidian_blade_cluster"]},
+		{"archetype": "rocky_cairn", "entries": ["lf_det_volcanic_obsidian_dyke_outcrop", "lf_det_volcanic_scoria_boulder_field", "c10_dsv_hematite_vein_outcrop", "c10_dsv_fire_moss_basalt_boulder"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_headless_shield_colossus", "c8_lnd_collapsed_beacon_mound", "eco_can_volcanic_ash_charred_snag", "c10_dsv_porous_pumice_scree_heap"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c10_run_stone_hand_brazier", "c10_dsv_basalt_hex_column_cluster", "c10_alp_wind_eroded_shale_outcrop"]},
+	],
+	"alpine_snowpeak": [
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_snowclad_granite_megalith", "c10_alp_rime_silver_spruce", "c1_flora_frostspine_edelweiss_tuft"]},
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_castle_turret_ruin", "c10_run_stone_hand_brazier", "c10_alp_snowcap_ironthorn_cypress", "c10_alp_tundra_purple_heather"]},
+	],
+	"highland_steppe": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple", "c10_run_weathered_saint_statue", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
+		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
+	],
+	"terracotta_canyon": [
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c8_lnd_basalt_pillar_cluster", "c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_traveler_prayer_cairn", "c10_dsv_wind_honeycomb_tafoni", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_camelthorn_scrub_patch"]},
+		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_twisted_golden_poplar", "c10_dsv_dune_columnar_cactus"]},
+	],
+	"whispering_forest": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
+	],
+	"marsh_fen": [
+		{"archetype": "weathered_ruins", "entries": ["c10_bir_waterside_weeping_willow", "c10_run_ancient_aqueduct_pier", "c10_bir_bluebell_meadow_tuft", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["c3_mf_flora_ghost_orchid_indigo_cluster", "c1_flora_mistfen_glow_cattail_reed", "eco_can_wetland_willow_roots_dry_bank", "c10_bir_creekbank_sweetflag_clump"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_mossy_sacred_altar", "c10_run_spring_bamboo_water_basin", "c10_bir_verdant_tulip_poplar", "c5_flr_streamside_cattail_reed_bed"]},
+	],
+	"wildflower_meadow": [
+		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward", "c10_rdw_roadside_blessing_shrine"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c1_flora_summer_canopy_white_oak", "c1_flora_dawn_briar_rose_bush"]},
+	],
+}
+
+
+## Resolve the owning authored biome belt (from atlas.belts) and canonical biome_id
+## for any world XZ coordinate without blocking on terrain queries.
+static func resolve_biome_belt(point: Vector2, atlas: Dictionary, fallback_biome: String = "wildflower_meadow") -> Dictionary:
+	var best_belt: String = ""
+	var best_biome: String = fallback_biome if not fallback_biome.is_empty() else "wildflower_meadow"
+	var best_ratio: float = INF
+	for belt_v: Variant in (atlas.get("belts", []) as Array):
+		if not (belt_v is Dictionary):
+			continue
+		var belt: Dictionary = belt_v as Dictionary
+		var pts: Array = belt.get("points", []) as Array
+		var half_w: float = maxf(float(belt.get("width_m", 1000.0)) * 0.5, 64.0)
+		var min_d: float = INF
+		if pts.size() == 1:
+			var p0_a: Array = pts[0] as Array
+			min_d = point.distance_to(Vector2(float(p0_a[0]), float(p0_a[1])))
+		else:
+			for i: int in range(1, pts.size()):
+				var pa_a: Array = pts[i - 1] as Array
+				var pb_a: Array = pts[i] as Array
+				var pa := Vector2(float(pa_a[0]), float(pa_a[1]))
+				var pb := Vector2(float(pb_a[0]), float(pb_a[1]))
+				var closest := Geometry2D.get_closest_point_to_segment(point, pa, pb)
+				min_d = minf(min_d, point.distance_to(closest))
+		var ratio: float = min_d / half_w
+		if ratio < best_ratio:
+			best_ratio = ratio
+			best_belt = str(belt.get("id", ""))
+			var b_biome: String = str(belt.get("biome_id", ""))
+			if not b_biome.is_empty():
+				best_biome = b_biome
+	if best_ratio <= 1.35 and not best_belt.is_empty():
+		return {"belt_id": best_belt, "biome_id": best_biome}
+	var nearest_d2: float = INF
+	for site_v: Variant in (atlas.get("sites", []) as Array):
+		if not (site_v is Dictionary):
+			continue
+		var site: Dictionary = site_v as Dictionary
+		var d2: float = point.distance_squared_to(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))))
+		if d2 < nearest_d2:
+			nearest_d2 = d2
+			var s_biome: String = str(site.get("biome_id", ""))
+			if not s_biome.is_empty():
+				best_biome = s_biome
+	return {"belt_id": "", "biome_id": best_biome}
+
+
+static func wild_cluster(cell: Vector2i, seed_value: int, biome: String, belt_id: String = "") -> Array[Dictionary]:
 	var mix := _cluster_mix(cell, seed_value)
 	if mix < 0:
 		return []
 	var anchor := (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
 	var angle := float((mix >> 2) % 360) * PI / 180.0
-	var entries: Array[String]
-	match biome:
-		"alpine_snowpeak":
-			entries = ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir",
-				"c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]
-		"highland_steppe":
-			entries = ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple",
-				"c4_wildlife_deer", "c10_run_weathered_saint_statue"]
-		"terracotta_canyon", "basalt_gorge":
-			entries = ["c8_lnd_windcarved_natural_arch", "c8_lnd_basalt_pillar_cluster",
-				"c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]
-		"whispering_forest":
-			entries = ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch",
-				"c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]
-		"marsh_fen", "coastal_bay":
-			entries = ["c10_bir_waterside_weeping_willow", "c10_run_ancient_aqueduct_pier",
-				"c10_bir_bluebell_meadow_tuft", "c10_bir_broadleaf_wood_fern_clump"]
-		_:
-			entries = ["c1_biome_morningstar_chalk_escarpment", "c10_alp_cliff_welcome_pine",
-				"c10_bir_clover_wildflower_sward", "c2_fauna_forest_sika_deer"]
-	var positions := [Vector2(-4, -3), Vector2(8, -5), Vector2(2, 6), Vector2(-7, 8)]
+	var pool_key: String = ""
+	if not belt_id.is_empty() and WILD_POI_TEMPLATES.has(belt_id):
+		pool_key = belt_id
+	elif WILD_POI_TEMPLATES.has(biome):
+		pool_key = biome
+	else:
+		pool_key = "wildflower_meadow"
+	var templates: Array = WILD_POI_TEMPLATES[pool_key] as Array
+	var tmpl: Dictionary = templates[posmod(mix >> 9, templates.size())] as Dictionary
+	var archetype: String = str(tmpl.get("archetype", "weathered_ruins"))
+	var entries: Array = tmpl.get("entries", []) as Array
+	var positions: Array = WILD_POI_LAYOUTS.get(archetype, [Vector2(-4, -3), Vector2(8, -5), Vector2(2, 6), Vector2(-7, 8)]) as Array
 	var lots: Array[Dictionary] = []
 	for i in entries.size():
-		var point := anchor + (positions[i] as Vector2).rotated(angle)
-		lots.append(_lot(entries[i], point.x, point.y, -angle + i * 0.23, "wilderness"))
+		var local_pos: Vector2 = positions[i % positions.size()] as Vector2
+		var point := anchor + local_pos.rotated(angle)
+		var lot := _lot(str(entries[i]), point.x, point.y, -angle + float(i) * 0.23, "wilderness")
+		lot["poi_archetype"] = archetype
+		lot["biome_belt"] = pool_key
+		lots.append(lot)
 	return lots
 
 
