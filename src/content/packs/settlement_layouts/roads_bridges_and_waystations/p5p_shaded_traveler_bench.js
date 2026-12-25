@@ -64,11 +64,14 @@ export const atomicSpec = Object.freeze({
   ],
 });
 
-// 材质通道
-const MAT_SOLID = 1;
+// 材质通道（全语义对齐 docs/architecture_research/semantic_material_table.json）
+const MAT_ASHLAR = 'ashlar';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
 const MAT_FORGED = 'metallic_forged';
+const MAT_BRASS = 'brass';
 const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_glow';
+const MAT_GLOW = 'emissive_rune';
 
 // 20 阶条石低台、硬木长椅、方木立柱、双坡木瓦、锻铁角码、铜框提灯与暖灯芯色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -101,7 +104,7 @@ const PAL = Object.freeze({
   flameAmber: 0xffa833,
 });
 
-function setV(g, x, y, z, color, mat = MAT_SOLID) {
+function setV(g, x, y, z, color, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -138,13 +141,13 @@ function buildAshlarPlatform(g, cx, cz) {
         const isSeam = y === 4 && ((Math.abs(dx) % 10 === 0) || (Math.abs(dz) % 9 === 0));
         const isEdge = Math.abs(dx) >= hx - shrink - 1 || Math.abs(dz) >= hz - shrink - 1;
         if (y === 0) {
-          setV(g, cx + dx, y, cz + dz, PAL.stoneDeep, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.stoneDeep, MAT_ASHLAR);
         } else if (isSeam) {
-          setV(g, cx + dx, y, cz + dz, PAL.stoneDark, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.stoneDark, MAT_ASHLAR);
         } else {
           const h = hash2(Math.floor((dx + 50) / 10), Math.floor((dz + 30) / 9) + y);
           const col = isEdge ? (y >= 3 ? PAL.stoneLight : PAL.stoneMid) : (h > 60 ? PAL.stoneLight : (h < 25 ? PAL.stoneDark : PAL.stoneMid));
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, MAT_ASHLAR);
         }
       }
     }
@@ -171,7 +174,7 @@ function buildHardwoodLatticeBench(g, cx, cz) {
               y,
               lz + oz,
               isBracket ? PAL.ironDark : (ox > 0 ? PAL.postLight : PAL.postMid),
-              isBracket ? MAT_FORGED : MAT_SOLID,
+              isBracket ? MAT_FORGED : MAT_TIMBER,
             );
           }
         }
@@ -179,8 +182,8 @@ function buildHardwoodLatticeBench(g, cx, cz) {
       // 侧向纵拉档（y = 8..10）
       if (y >= 8 && y <= 10) {
         for (let z = zSeatCenter - 5; z <= zSeatCenter + 4; z++) {
-          setV(g, lx, y, z, PAL.postDark, MAT_SOLID);
-          setV(g, lx + 1, y, z, PAL.postMid, MAT_SOLID);
+          setV(g, lx, y, z, PAL.postDark, MAT_TIMBER);
+          setV(g, lx + 1, y, z, PAL.postMid, MAT_TIMBER);
         }
       }
     }
@@ -188,8 +191,8 @@ function buildHardwoodLatticeBench(g, cx, cz) {
   // 底部贯通水平承力横档（y = 8..10, x = cx - 22 .. cx + 22）
   for (let x = cx - 22; x <= cx + 22; x++) {
     for (let y = 8; y <= 10; y++) {
-      setV(g, x, y, zSeatCenter - 2, y === 10 ? PAL.postLight : PAL.postDark, MAT_SOLID);
-      setV(g, x, y, zSeatCenter - 1, PAL.postMid, MAT_SOLID);
+      setV(g, x, y, zSeatCenter - 2, y === 10 ? PAL.postLight : PAL.postDark, MAT_TIMBER);
+      setV(g, x, y, zSeatCenter - 1, PAL.postMid, MAT_TIMBER);
     }
   }
 
@@ -206,7 +209,7 @@ function buildHardwoodLatticeBench(g, cx, cz) {
         for (let y = 16; y <= 17; y++) {
           const isBolt = y === 17 && (Math.abs(x - cx) === 22 || x === cx) && z === z0;
           const col = isBolt ? PAL.ironSpec : (y === 17 ? (((x + z) % 5 === 0) ? PAL.benchMid : PAL.benchBright) : PAL.benchWarm);
-          setV(g, x, y, z, col, isBolt ? MAT_FORGED : MAT_SOLID);
+          setV(g, x, y, z, col, isBolt ? MAT_FORGED : MAT_TIMBER);
         }
       }
     }
@@ -217,12 +220,12 @@ function buildHardwoodLatticeBench(g, cx, cz) {
   for (let x = cx - 24; x <= cx + 24; x++) {
     const archBonus = Math.round(Math.cos(((x - cx) / 24) * Math.PI * 0.5) * 1.5);
     for (let y = 18; y <= 20; y++) {
-      setV(g, x, y, zSeatCenter - 7, PAL.benchWarm, MAT_SOLID);
-      setV(g, x, y, zSeatCenter - 6, PAL.benchMid, MAT_SOLID);
+      setV(g, x, y, zSeatCenter - 7, PAL.benchWarm, MAT_TIMBER);
+      setV(g, x, y, zSeatCenter - 6, PAL.benchMid, MAT_TIMBER);
     }
     for (let y = 31 + archBonus; y <= 33 + archBonus; y++) {
-      setV(g, x, y, zSeatCenter - 10, PAL.benchWarm, MAT_SOLID);
-      setV(g, x, y, zSeatCenter - 9, y === 33 + archBonus ? PAL.benchBright : PAL.benchMid, MAT_SOLID);
+      setV(g, x, y, zSeatCenter - 10, PAL.benchWarm, MAT_TIMBER);
+      setV(g, x, y, zSeatCenter - 9, y === 33 + archBonus ? PAL.benchBright : PAL.benchMid, MAT_TIMBER);
     }
   }
   // 左右与中央靠背主立柱 + 11 根均匀镂空硬木格栅竖条（y = 18..33）
@@ -235,8 +238,8 @@ function buildHardwoodLatticeBench(g, cx, cz) {
     for (let y = 18; y <= 32 + archBonus; y++) {
       const zTilt = zSeatCenter - 6 - Math.round(((y - 18) / 14) * 3.0);
       const col = isMainStile ? PAL.postMid : (y % 3 === 0 ? PAL.benchMid : PAL.benchBright);
-      setV(g, x, y, zTilt, col, MAT_SOLID);
-      setV(g, x, y, zTilt - 1, PAL.benchWarm, MAT_SOLID);
+      setV(g, x, y, zTilt, col, MAT_TIMBER);
+      setV(g, x, y, zTilt - 1, PAL.benchWarm, MAT_TIMBER);
     }
   }
 
@@ -246,16 +249,16 @@ function buildHardwoodLatticeBench(g, cx, cz) {
     // 前立柱
     for (let y = 16; y <= 23; y++) {
       for (let ox = -1; ox <= 1; ox++) {
-        setV(g, ax + ox, y, zSeatCenter + 5, ox === 0 ? PAL.postLight : PAL.postDark, MAT_SOLID);
-        setV(g, ax + ox, y, zSeatCenter + 6, PAL.postMid, MAT_SOLID);
+        setV(g, ax + ox, y, zSeatCenter + 5, ox === 0 ? PAL.postLight : PAL.postDark, MAT_TIMBER);
+        setV(g, ax + ox, y, zSeatCenter + 6, PAL.postMid, MAT_TIMBER);
       }
     }
     // 扶手水平面（带前端微翘卷边，z = zSeatCenter - 8 .. zSeatCenter + 7, y = 23..24）
     for (let z = zSeatCenter - 8; z <= zSeatCenter + 7; z++) {
       const curlY = z >= zSeatCenter + 6 ? 1 : 0;
       for (let ox = -1; ox <= 1; ox++) {
-        setV(g, ax + ox, 23 + curlY, z, PAL.benchWarm, MAT_SOLID);
-        setV(g, ax + ox, 24 + curlY, z, PAL.benchBright, MAT_SOLID);
+        setV(g, ax + ox, 23 + curlY, z, PAL.benchWarm, MAT_TIMBER);
+        setV(g, ax + ox, 24 + curlY, z, PAL.benchBright, MAT_TIMBER);
       }
     }
     // 扶手转角锻铁角码
@@ -279,7 +282,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
       for (let ox = -hw; ox <= hw; ox++) {
         for (let oz = -hw; oz <= hw; oz++) {
           if (Math.abs(ox) === hw && Math.abs(oz) === hw) continue;
-          setV(g, px + ox, y, zPost + oz, y === 9 ? PAL.stoneLight : PAL.stoneMid, MAT_SOLID);
+          setV(g, px + ox, y, zPost + oz, y === 9 ? PAL.stoneLight : PAL.stoneMid, MAT_ASHLAR);
         }
       }
     }
@@ -293,7 +296,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
             setV(g, px + ox, y, zPost + oz, isBolt ? PAL.ironSpec : PAL.ironDark, MAT_FORGED);
           } else {
             const col = (Math.abs(ox) === 2 && Math.abs(oz) === 2) ? PAL.postDeep : ((ox + y) & 1 ? PAL.postMid : PAL.postDark);
-            setV(g, px + ox, y, zPost + oz, col, MAT_SOLID);
+            setV(g, px + ox, y, zPost + oz, col, MAT_TIMBER);
           }
         }
       }
@@ -304,7 +307,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
       for (let y = 60; y <= 63; y++) {
         if (y === 60 && (z < zPost - 6 || z > zPost + 22)) continue;
         for (let ox = -2; ox <= 2; ox++) {
-          setV(g, px + ox, y, z, y === 63 ? PAL.postLight : PAL.postMid, MAT_SOLID);
+          setV(g, px + ox, y, z, y === 63 ? PAL.postLight : PAL.postMid, MAT_TIMBER);
         }
       }
     }
@@ -321,7 +324,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
             by + oy,
             bz,
             isIronJoint ? (oy === 2 ? PAL.ironSpec : PAL.ironDark) : PAL.benchWarm,
-            isIronJoint ? MAT_FORGED : MAT_SOLID,
+            isIronJoint ? MAT_FORGED : MAT_TIMBER,
           );
         }
       }
@@ -333,7 +336,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
       for (let oz = -1; oz <= 1; oz++) {
         for (let oy = 0; oy <= 1; oy++) {
           const isIronJoint = step <= 1 || step >= 7;
-          setV(g, bx, by + oy, zPost + oz, isIronJoint ? PAL.ironDark : PAL.postDark, isIronJoint ? MAT_FORGED : MAT_SOLID);
+          setV(g, bx, by + oy, zPost + oz, isIronJoint ? PAL.ironDark : PAL.postDark, isIronJoint ? MAT_FORGED : MAT_TIMBER);
         }
       }
     }
@@ -349,7 +352,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
     for (let x = cx - 35; x <= cx + 35; x++) {
       for (let y = pr.y0; y <= pr.y1; y++) {
         for (let oz = -1; oz <= 1; oz++) {
-          setV(g, x, y, pr.z + oz, y === pr.y1 ? PAL.postLight : PAL.postDark, MAT_SOLID);
+          setV(g, x, y, pr.z + oz, y === pr.y1 ? PAL.postLight : PAL.postDark, MAT_TIMBER);
         }
       }
     }
@@ -360,7 +363,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
     for (let y = 63; y <= 73; y++) {
       for (let ox = -1; ox <= 1; ox++) {
         for (let oz = -1; oz <= 1; oz++) {
-          setV(g, px + ox, y, zPost + 8 + oz, PAL.postMid, MAT_SOLID);
+          setV(g, px + ox, y, zPost + 8 + oz, PAL.postMid, MAT_TIMBER);
         }
       }
     }
@@ -379,7 +382,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
       const isLapShadow = (adz % 3 === 0) && adz > 0;
 
       // 底层硬木望板（roofY - 1）
-      setV(g, x, roofY - 1, z, isGableEnd ? PAL.postLight : PAL.postDark, MAT_SOLID);
+      setV(g, x, roofY - 1, z, isGableEnd ? PAL.postLight : PAL.postDark, MAT_TIMBER);
       // 上层交错木瓦（roofY .. roofY + 1）
       if (adz <= 1) {
         // 屋脊锻铁防水压脊条
@@ -392,10 +395,11 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
         else if (isLapShadow) col = PAL.shingleDark;
         else if (h > 62) col = PAL.shingleWarm;
         else if (h < 25) col = PAL.shingleDark;
-        setV(g, x, roofY, z, col, MAT_SOLID);
+        const roofMat = isGableEnd ? MAT_TIMBER : MAT_TILE;
+        setV(g, x, roofY, z, col, roofMat);
         if (!isLapShadow && (adz % 3 === 2)) {
           // 木瓦搭接微台阶质感
-          setV(g, x, roofY + 1, z, col, MAT_SOLID);
+          setV(g, x, roofY + 1, z, col, roofMat);
         }
       }
     }
@@ -417,8 +421,8 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
     setV(g, cx + 30 + step, 51 + step, lz, PAL.ironDark, MAT_FORGED);
   }
   // 吊环短链（y = 54..56）
-  setV(g, lx, 55, lz, PAL.bronzeBright, MAT_FORGED);
-  setV(g, lx, 54, lz, PAL.bronzeBright, MAT_FORGED);
+  setV(g, lx, 55, lz, PAL.bronzeBright, MAT_BRASS);
+  setV(g, lx, 54, lz, PAL.bronzeBright, MAT_BRASS);
 
   // 铜框灯笼烟帽（y = 51..53）
   for (let y = 51; y <= 53; y++) {
@@ -426,18 +430,18 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
     for (let ox = -r; ox <= r; ox++) {
       for (let oz = -r; oz <= r; oz++) {
         if (Math.abs(ox) === r && Math.abs(oz) === r && y > 51) continue;
-        setV(g, lx + ox, y, lz + oz, y === 53 ? PAL.ironSpec : PAL.bronzeBright, MAT_FORGED);
+        setV(g, lx + ox, y, lz + oz, y === 53 ? PAL.ironSpec : PAL.bronzeBright, y === 53 ? MAT_FORGED : MAT_BRASS);
       }
     }
   }
-  // 铜框灯身（y = 44..50，四柱铜框 + 透光晶罩 + g.clear() 挖空内腔 + 中央暖灯芯 emissive_glow）
+  // 铜框灯身（y = 44..50，四柱铜框 + 透光晶罩 + g.clear() 挖空内腔 + 中央暖灯芯 emissive_rune）
   for (let y = 44; y <= 50; y++) {
     for (let ox = -2; ox <= 2; ox++) {
       for (let oz = -2; oz <= 2; oz++) {
         const isCorner = Math.abs(ox) === 2 && Math.abs(oz) === 2;
         const isFace = Math.abs(ox) === 2 || Math.abs(oz) === 2;
         if (y === 44 || isCorner) {
-          setV(g, lx + ox, y, lz + oz, PAL.bronzeBright, MAT_FORGED);
+          setV(g, lx + ox, y, lz + oz, PAL.bronzeBright, MAT_BRASS);
         } else if (isFace) {
           setV(g, lx + ox, y, lz + oz, PAL.lanternGlass, MAT_CRYSTAL);
         } else {
@@ -455,7 +459,7 @@ function buildTimberCanopyAndLantern(g, cx, cz) {
   setV(g, lx, 46, lz + 1, PAL.flameAmber, MAT_GLOW);
   setV(g, lx, 46, lz - 1, PAL.flameAmber, MAT_GLOW);
   // 灯笼底部铜坠
-  setV(g, lx, 43, lz, PAL.bronzeBright, MAT_FORGED);
+  setV(g, lx, 43, lz, PAL.bronzeBright, MAT_BRASS);
 }
 
 export function build(idOrCtx = {}, maybeCtx) {

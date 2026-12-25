@@ -244,15 +244,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
-  if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
+  g.set(ix, iy, iz, col, mat);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, mat = 'timber') {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -268,7 +268,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -278,15 +278,15 @@ function stampStrand(g, pts, col, r) {
 }
 
 function stampBambooPoleY(g, cx, cz, y0, y1, col, nodeCol) {
-  g.box(cx - 2, y0, cz - 2, cx + 2, y1, cz + 2, col);
+  g.box(cx - 2, y0, cz - 2, cx + 2, y1, cz + 2, col, 'timber');
   for (let y = y0 + 8; y < y1 - 2; y += 11) {
-    g.box(cx - 3, y, cz - 2, cx + 3, y + 1, cz + 2, nodeCol);
-    g.box(cx - 2, y, cz - 3, cx + 2, y + 1, cz + 3, nodeCol);
+    g.box(cx - 3, y, cz - 2, cx + 3, y + 1, cz + 2, nodeCol, 'timber');
+    g.box(cx - 2, y, cz - 3, cx + 2, y + 1, cz + 3, nodeCol, 'timber');
   }
 }
 
 function stampRopeLashing(g, cx, cy, cz, ropeCol) {
-  g.box(cx - 3, cy - 2, cz - 3, cx + 3, cy + 2, cz + 3, ropeCol);
+  g.box(cx - 3, cy - 2, cz - 3, cx + 3, cy + 2, cz + 3, ropeCol, 'thatch');
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -308,8 +308,8 @@ export function build(id = entryId, ctx = {}) {
   // 1. Four dressed bluestone foot pads resting strictly flush on Y = 0 & jointed bamboo uprights
   for (const px of [12, 100]) {
     for (const pz of [14, 62]) {
-      g.box(px - 3, 0, pz - 3, px + 3, 2, pz + 3, bluestoneDark);
-      g.box(px - 2, 2, pz - 2, px + 2, 4, pz + 2, bluestone);
+      g.box(px - 3, 0, pz - 3, px + 3, 2, pz + 3, bluestoneDark, 'ashlar');
+      g.box(px - 2, 2, pz - 2, px + 2, 4, pz + 2, bluestone, 'ashlar');
       const topY = pz < 30 ? 109 : 95;
       stampBambooPoleY(g, px, pz, 4, topY, greenBamboo, greenNode);
       // Hemp-rope cross-lashing collars at key structural joints
@@ -318,8 +318,8 @@ export function build(id = entryId, ctx = {}) {
       stampRopeLashing(g, px, topY - 3, pz, hempRope);
     }
     // Side horizontal rails & diagonal bamboo cross-bracing
-    g.box(px - 1, 14, 15, px + 1, 17, 61, goldenBamboo);
-    g.box(px - 1, 44, 15, px + 1, 47, 61, goldenBamboo);
+    g.box(px - 1, 14, 15, px + 1, 17, 61, goldenBamboo, 'timber');
+    g.box(px - 1, 44, 15, px + 1, 47, 61, goldenBamboo, 'timber');
     stampStrand(
       g,
       [
@@ -327,7 +327,8 @@ export function build(id = entryId, ctx = {}) {
         [px, 43, 60],
       ],
       darkBamboo,
-      1.3
+      1.3,
+      'timber'
     );
     stampStrand(
       g,
@@ -336,17 +337,18 @@ export function build(id = entryId, ctx = {}) {
         [px, 43, 16],
       ],
       darkBamboo,
-      1.3
+      1.3,
+      'timber'
     );
   }
   // Front & rear longitudinal bamboo crossbars
   for (const pz of [14, 62]) {
-    g.box(13, 14, pz - 1, 99, 17, pz + 1, goldenBamboo);
-    g.box(13, 43, pz - 1, 99, 46, pz + 1, goldenBamboo);
+    g.box(13, 14, pz - 1, 99, 17, pz + 1, goldenBamboo, 'timber');
+    g.box(13, 43, pz - 1, 99, 46, pz + 1, goldenBamboo, 'timber');
   }
   // Center vertical bamboo support trestle under racks (x=56)
   for (const pz of [14, 62]) {
-    g.box(CX - 1, 0, pz - 1, CX + 1, 4, pz + 1, bluestoneDark);
+    g.box(CX - 1, 0, pz - 1, CX + 1, 4, pz + 1, bluestoneDark, 'ashlar');
     stampBambooPoleY(g, CX, pz, 4, 46, greenBamboo, greenNode);
     stampRopeLashing(g, CX, 15, pz, hempRope);
     stampRopeLashing(g, CX, 45, pz, hempRope);
@@ -354,11 +356,11 @@ export function build(id = entryId, ctx = {}) {
 
   // 2. Empty lower breathable slatted bamboo crate shelf (`storage_lower_crate_shelf`, y=15..18)
   for (let z = 18; z <= 58; z += 5) {
-    g.box(13, 16, z, 99, 18, z + 2, z % 10 === 8 ? goldenBamboo : darkBamboo);
+    g.box(13, 16, z, 99, 18, z + 2, z % 10 === 8 ? goldenBamboo : darkBamboo, 'timber');
   }
   // Perimeter lip rails keeping spare baskets from sliding off
-  g.box(13, 18, 18, 99, 20, 19, darkBamboo);
-  g.box(13, 18, 58, 99, 20, 59, darkBamboo);
+  g.box(13, 18, 18, 99, 20, 19, darkBamboo, 'timber');
+  g.box(13, 18, 58, 99, 20, 59, darkBamboo, 'timber');
 
   // 3. Two-tier slanted breathable golden-bamboo display racks (ZERO baked fruit or baskets!)
   // Side slanted rack stringers
@@ -370,7 +372,8 @@ export function build(id = entryId, ctx = {}) {
         [rx, 50, 38],
       ],
       darkBamboo,
-      1.5
+      1.5,
+      'timber'
     );
     stampStrand(
       g,
@@ -379,38 +382,39 @@ export function build(id = entryId, ctx = {}) {
         [rx, 61, 21],
       ],
       darkBamboo,
-      1.5
+      1.5,
+      'timber'
     );
     // Vertical riser posts supporting rear of upper slanted rack
-    g.box(rx - 1, 45, 20, rx + 1, 61, 22, greenBamboo);
+    g.box(rx - 1, 45, 20, rx + 1, 61, 22, greenBamboo, 'timber');
     stampRopeLashing(g, rx, 58, 21, hempRope);
   }
   // Tier 1 (lower slanted breathable bamboo slats, z=39..61, y=44..50)
   for (let z = 39; z <= 60; z += 3) {
     const t = (z - 39) / 21;
     const sy = Math.round(50 - t * 6);
-    g.box(15, sy, z, 97, sy + 1, z + 1, z % 6 === 0 ? goldenBamboo : pinePlank);
+    g.box(15, sy, z, 97, sy + 1, z + 1, z % 6 === 0 ? goldenBamboo : pinePlank, 'timber');
   }
   // Raised front stop-bar & side retaining lips on Tier 1
-  g.box(14, 45, 61, 98, 48, 63, darkBamboo);
-  g.box(14, 46, 39, 16, 52, 62, darkBamboo);
-  g.box(96, 46, 39, 98, 52, 62, darkBamboo);
+  g.box(14, 45, 61, 98, 48, 63, darkBamboo, 'timber');
+  g.box(14, 46, 39, 16, 52, 62, darkBamboo, 'timber');
+  g.box(96, 46, 39, 98, 52, 62, darkBamboo, 'timber');
 
   // Tier 2 (upper slanted breathable bamboo slats, z=22..37, y=54..61)
   for (let z = 22; z <= 37; z += 3) {
     const t = (z - 22) / 15;
     const sy = Math.round(61 - t * 7);
-    g.box(15, sy, z, 97, sy + 1, z + 1, z % 6 === 1 ? goldenBamboo : pinePlank);
+    g.box(15, sy, z, 97, sy + 1, z + 1, z % 6 === 1 ? goldenBamboo : pinePlank, 'timber');
   }
   // Raised front stop-bar & rear guard rail on Tier 2
-  g.box(14, 55, 37, 98, 58, 39, darkBamboo);
-  g.box(14, 62, 20, 98, 65, 22, darkBamboo);
-  g.box(14, 55, 21, 16, 63, 38, darkBamboo);
-  g.box(96, 55, 21, 98, 63, 38, darkBamboo);
+  g.box(14, 55, 37, 98, 58, 39, darkBamboo, 'timber');
+  g.box(14, 62, 20, 98, 65, 22, darkBamboo, 'timber');
+  g.box(14, 55, 21, 16, 63, 38, darkBamboo, 'timber');
+  g.box(96, 55, 21, 98, 63, 38, darkBamboo, 'timber');
 
   // 4. Rear level empty vendor abacus/tally & packing board (`SURFACE_TOP_Y = 48 * VS = 0.816m`)
-  g.box(20, 45, 10, 92, 48, 22, pinePlank);
-  g.box(19, 45, 9, 93, 47, 11, cedarDark);
+  g.box(20, 45, 10, 92, 48, 22, pinePlank, 'timber');
+  g.box(19, 45, 9, 93, 47, 11, cedarDark, 'timber');
   // Diagonal brackets bracing rear counter overhang
   for (const bx of [24, 88]) {
     stampStrand(
@@ -420,24 +424,25 @@ export function build(id = entryId, ctx = {}) {
         [bx, 45, 10],
       ],
       cedarDark,
-      1.1
+      1.1,
+      'timber'
     );
   }
 
   // 5. Front framed wooden price plaque (`text_fruit_price_board`, x=14..32, y=52..68, z=62..64)
-  g.box(14, 52, 62, 32, 68, 64, cedarDark);
-  g.box(16, 54, 63, 30, 66, 65, pinePlank);
+  g.box(14, 52, 62, 32, 68, 64, cedarDark, 'timber');
+  g.box(16, 54, 63, 30, 66, 65, pinePlank, 'timber');
   // Relief-carved price header & tally strokes
-  g.box(18, 63, 65, 28, 64, 66, cedarDark);
-  g.box(18, 59, 65, 26, 60, 66, cedarDark);
-  g.box(18, 56, 65, 24, 57, 66, cedarDark);
-  setCell(g, 16, 67, 64, brass);
-  setCell(g, 30, 67, 64, brass);
+  g.box(18, 63, 65, 28, 64, 66, cedarDark, 'timber');
+  g.box(18, 59, 65, 26, 60, 66, cedarDark, 'timber');
+  g.box(18, 56, 65, 24, 57, 66, cedarDark, 'timber');
+  setCell(g, 16, 67, 64, brass, 'brass');
+  setCell(g, 30, 67, 64, brass, 'brass');
 
   // 6. Lightweight bamboo-rafter sun awning roof (y=93..112, x=8..104, z=8..69)
   // Perimeter bamboo eave poles
-  g.box(8, 106, 12, 104, 109, 15, greenBamboo);
-  g.box(8, 93, 62, 104, 96, 65, greenBamboo);
+  g.box(8, 106, 12, 104, 109, 15, greenBamboo, 'timber');
+  g.box(8, 93, 62, 104, 96, 65, greenBamboo, 'timber');
   // Sloped bamboo rafters connecting rear ridge to front eaves
   for (let rx = 12; rx <= 100; rx += 22) {
     stampStrand(
@@ -447,7 +452,8 @@ export function build(id = entryId, ctx = {}) {
         [rx, 94, 68],
       ],
       goldenBamboo,
-      1.3
+      1.3,
+      'timber'
     );
     stampRopeLashing(g, rx, 108, 14, hempRope);
     stampRopeLashing(g, rx, 95, 62, hempRope);
@@ -460,14 +466,15 @@ export function build(id = entryId, ctx = {}) {
     for (let x = 8; x <= 104; x++) {
       const stripe = Math.floor((x - 8) / 8) % 2 === 0;
       const col = isBatten ? goldenBamboo : stripe ? awningRed : awningCream;
-      g.box(x, ry, z, x, ry + 1, z, col);
+      const mat = isBatten ? 'timber' : 'fabric';
+      g.box(x, ry, z, x, ry + 1, z, col, mat);
     }
   }
 
   ctx.inspectGrid?.(g, 'root');
 
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, __w25bTagGrid(g, __W25B_RULES), effectiveCtx, {
+  const handle = finish(id, g, effectiveCtx, {
     spec,
     furnishingMeta,
     atomicSpec,
@@ -487,88 +494,3 @@ export function build(id = entryId, ctx = {}) {
   handle.articulationMetadata = ARTICULATION_METADATA;
   return handle;
 }
-
-
-
-
-function __w25bClassifyColor(rgb, rules) {
-  const r = (rgb >> 16) & 255;
-  const g = (rgb >> 8) & 255;
-  const b = rgb & 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const s = max === 0 ? 0 : d / max;
-  const v = max / 255;
-  let h = 0;
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  for (const rule of rules) {
-    if (rule(r, g, b, h, s, v)) return rule.key;
-  }
-  return rules.fallback;
-}
-function __w25bTagGrid(gridObj, rules) {
-  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
-  const newKeys = [];
-  const keyToId = new Map();
-  const getId = (k) => {
-    if (keyToId.has(k)) return keyToId.get(k);
-    newKeys.push(k);
-    const id = newKeys.length;
-    keyToId.set(k, id);
-    return id;
-  };
-  const cells = gridObj.cells;
-  for (let i = 0; i < cells.length; i++) {
-    const val = cells[i];
-    if (val === 0) continue;
-    const rgb = val & 0xffffff;
-    const key = __w25bClassifyColor(rgb, rules);
-    const mid = getId(key);
-    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
-  }
-  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
-  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
-  return gridObj;
-}
-function __w25bRule(key, fn) { fn.key = key; return fn; }
-function __w25bWrapHandle(buildFn, rules) {
-  return function(...args) {
-    let lastGrid = null;
-    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
-    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
-      const origInspect = args[ctxIdx].inspectGrid;
-      args[ctxIdx] = {
-        ...args[ctxIdx],
-        inspectGrid: (g, name) => {
-          __w25bTagGrid(g, rules);
-          lastGrid = g;
-          if (typeof origInspect === 'function') origInspect(g, name);
-        },
-      };
-    }
-    const res = buildFn(...args);
-    if (res && res.object3D && lastGrid) {
-      const mKeys = lastGrid.materialKeys;
-      res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
-          node.userData.materialKey = mKeys[0] || rules.fallback;
-        }
-      });
-    }
-    return res;
-  };
-}
-
-const __W25B_RULES = (() => {
-      const rules = [
-        __w25bRule('fabric', (r,g,b,h,s,v) => (s > 0.45 && (h <= 20 || h >= 335)) || (v > 0.80 && s < 0.15)),
-        __w25bRule('stone', (r,g,b,h,s,v) => s < 0.14 && v < 0.65),
-        __w25bRule('brass', (r,g,b,h,s,v) => h >= 36 && h <= 58 && s > 0.50 && v > 0.55),
-        __w25bRule('iron', (r,g,b,h,s,v) => v < 0.26 && s < 0.25),
-      ]; rules.fallback = 'timber'; return rules;
-    })();

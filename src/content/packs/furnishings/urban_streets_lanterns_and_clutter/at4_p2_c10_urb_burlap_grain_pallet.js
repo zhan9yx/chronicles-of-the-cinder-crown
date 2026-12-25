@@ -277,19 +277,19 @@ function alignBuffersGroundZero(handle) {
 
 function buildCornerStake(g, x0, z0, ringDirX, isHighDetail) {
   // Cast-iron bolted socket sleeve on deck corner (y = 12..17)
-  g.box(x0, 12, z0, x0 + 7, 17, z0 + 7, P.ironDark);
+  g.box(x0, 12, z0, x0 + 7, 17, z0 + 7, P.ironDark, 'iron');
   if (isHighDetail) {
     // Corner flange rivets
-    g.set(x0, 13, z0 + 1, P.ironRivet);
-    g.set(x0 + 7, 13, z0 + 1, P.ironRivet);
-    g.set(x0, 13, z0 + 6, P.ironRivet);
-    g.set(x0 + 7, 13, z0 + 6, P.ironRivet);
-    g.set(x0 + 1, 16, z0, P.brassWasher);
-    g.set(x0 + 6, 16, z0 + 7, P.brassWasher);
+    g.set(x0, 13, z0 + 1, P.ironRivet, 'iron');
+    g.set(x0 + 7, 13, z0 + 1, P.ironRivet, 'iron');
+    g.set(x0, 13, z0 + 6, P.ironRivet, 'iron');
+    g.set(x0 + 7, 13, z0 + 6, P.ironRivet, 'iron');
+    g.set(x0 + 1, 16, z0, P.brassWasher, 'brass');
+    g.set(x0 + 6, 16, z0 + 7, P.brassWasher, 'brass');
   }
 
   // Removable hardwood retaining stake shaft (y = 17..46)
-  g.box(x0 + 1, 17, z0 + 1, x0 + 6, 46, z0 + 6, P.agedOak);
+  g.box(x0 + 1, 17, z0 + 1, x0 + 6, 46, z0 + 6, P.agedOak, 'timber');
   if (isHighDetail) {
     // Chamfered vertical corner flutes on stake
     g.clearBox(x0 + 1, 20, z0 + 1, x0 + 1, 43, z0 + 1);
@@ -299,14 +299,14 @@ function buildCornerStake(g, x0, z0, ringDirX, isHighDetail) {
   }
 
   // Stepped pyramid cap (y = 46..49)
-  g.box(x0 + 1, 46, z0 + 1, x0 + 6, 47, z0 + 6, P.darkOak);
-  g.box(x0 + 2, 48, z0 + 2, x0 + 5, 49, z0 + 5, P.beechPlank);
+  g.box(x0 + 1, 46, z0 + 1, x0 + 6, 47, z0 + 6, P.darkOak, 'timber');
+  g.box(x0 + 2, 48, z0 + 2, x0 + 5, 49, z0 + 5, P.beechPlank, 'timber');
 
   // Mid-height wrought-iron collar band (y = 28..30)
-  g.box(x0 + 1, 28, z0 + 1, x0 + 6, 30, z0 + 6, P.ironDark);
+  g.box(x0 + 1, 28, z0 + 1, x0 + 6, 30, z0 + 6, P.ironDark, 'iron');
   if (isHighDetail) {
-    g.box(x0, 29, z0 + 2, x0 + 7, 29, z0 + 5, P.ironMid);
-    g.box(x0 + 2, 29, z0, x0 + 5, 29, z0 + 7, P.ironMid);
+    g.box(x0, 29, z0 + 2, x0 + 7, 29, z0 + 5, P.ironMid, 'iron');
+    g.box(x0 + 2, 29, z0, x0 + 5, 29, z0 + 7, P.ironMid, 'iron');
   }
 
   // Outward-facing wrought-iron tie-down ring for cargo lashing
@@ -315,13 +315,13 @@ function buildCornerStake(g, x0, z0, ringDirX, isHighDetail) {
   const xMin = Math.min(rx, rxOuter);
   const xMax = Math.max(rx, rxOuter);
   // Ring staple bracket attached to collar
-  g.box(ringDirX < 0 ? x0 - 1 : x0 + 7, 28, z0 + 3, ringDirX < 0 ? x0 : x0 + 8, 30, z0 + 4, P.ironDark);
+  g.box(ringDirX < 0 ? x0 - 1 : x0 + 7, 28, z0 + 3, ringDirX < 0 ? x0 : x0 + 8, 30, z0 + 4, P.ironDark, 'iron');
   // Vertical D-ring loop hanging down from staple (y = 23..29)
-  g.box(xMin, 23, z0 + 2, xMax, 29, z0 + 5, P.ironMid);
+  g.box(xMin, 23, z0 + 2, xMax, 29, z0 + 5, P.ironMid, 'iron');
   g.clearBox(xMin, 24, z0 + 3, xMax, 27, z0 + 4);
   if (isHighDetail) {
-    g.set(ringDirX < 0 ? x0 - 2 : x0 + 9, 23, z0 + 3, P.ironRivet);
-    g.set(ringDirX < 0 ? x0 - 2 : x0 + 9, 23, z0 + 4, P.ironRivet);
+    g.set(ringDirX < 0 ? x0 - 2 : x0 + 9, 23, z0 + 3, P.ironRivet, 'iron');
+    g.set(ringDirX < 0 ? x0 - 2 : x0 + 9, 23, z0 + 4, P.ironRivet, 'iron');
   }
 }
 
@@ -334,9 +334,9 @@ export function build(id = entryId, ctx = {}) {
   const skidXs = [8, 48, 88];
   for (const sx of skidXs) {
     // Tarred moisture-proof sole blocks flush at y = 0..2
-    g.box(sx, 0, 8, sx + 8, 2, 80, P.tarredOak);
+    g.box(sx, 0, 8, sx + 8, 2, 80, P.tarredOak, 'timber');
     // Heavy oak runner beam above sole (y = 3..7)
-    g.box(sx, 3, 8, sx + 8, 7, 80, P.darkOak);
+    g.box(sx, 3, 8, sx + 8, 7, 80, P.darkOak, 'timber');
     if (isHighDetail) {
       // Chamfered lead-in bevels at front & back skid tips for barrow/pry-bar clearance
       g.clearBox(sx, 0, 8, sx + 8, 1, 9);
@@ -349,13 +349,13 @@ export function build(id = entryId, ctx = {}) {
 
   // 2. Transverse mortise-and-tenon cross-stringers binding all three skids (y = 3..7)
   for (const cz of [12, 71]) {
-    g.box(16, 3, cz, 88, 7, cz + 5, P.agedOak);
+    g.box(16, 3, cz, 88, 7, cz + 5, P.agedOak, 'timber');
     if (isHighDetail) {
       // Wrought-iron corner L-brackets & bolts at skid-stringer joints
       for (const jx of [16, 46, 56, 86]) {
-        g.box(jx, 4, cz - 1, jx + 2, 6, cz + 6, P.ironDark);
-        g.set(jx + 1, 5, cz - 1, P.ironRivet);
-        g.set(jx + 1, 5, cz + 6, P.ironRivet);
+        g.box(jx, 4, cz - 1, jx + 2, 6, cz + 6, P.ironDark, 'iron');
+        g.set(jx + 1, 5, cz - 1, P.ironRivet, 'iron');
+        g.set(jx + 1, 5, cz + 6, P.ironRivet, 'iron');
       }
     }
   }
@@ -372,30 +372,30 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   for (const plank of deckPlanks) {
-    g.box(6, 8, plank.z0, 98, 11, plank.z1, plank.mat);
+    g.box(6, 8, plank.z0, 98, 11, plank.z1, plank.mat, 'timber');
     if (isHighDetail) {
       // Subtle top edge bevels on wide planks
       if (plank.z1 - plank.z0 >= 8) {
-        g.box(7, 11, plank.z0, 97, 11, plank.z0, P.agedOak);
-        g.box(7, 11, plank.z1, 97, 11, plank.z1, P.agedOak);
+        g.box(7, 11, plank.z0, 97, 11, plank.z0, P.agedOak, 'timber');
+        g.box(7, 11, plank.z1, 97, 11, plank.z1, P.agedOak, 'timber');
       }
       // Forged iron nail heads over each of the three skids
       const zMidA = plank.z0 + 2;
       const zMidB = plank.z1 - 2;
       for (const nx of [11, 51, 91]) {
-        g.box(nx, 11, zMidA, nx + 1, 11, zMidA, P.ironDark);
-        g.box(nx, 11, zMidB, nx + 1, 11, zMidB, P.ironDark);
+        g.box(nx, 11, zMidA, nx + 1, 11, zMidA, P.ironDark, 'iron');
+        g.box(nx, 11, zMidB, nx + 1, 11, zMidB, P.ironDark, 'iron');
       }
     }
   }
 
   // Side wrought-iron reinforcement strapping along left & right deck edges (y = 8..11)
-  g.box(5, 9, 9, 5, 10, 78, P.ironDark);
-  g.box(99, 9, 9, 99, 10, 78, P.ironDark);
+  g.box(5, 9, 9, 5, 10, 78, P.ironDark, 'iron');
+  g.box(99, 9, 9, 99, 10, 78, P.ironDark, 'iron');
   if (isHighDetail) {
     for (const rz of [12, 22, 32, 43, 53, 64, 74]) {
-      g.set(5, 10, rz, P.ironRivet);
-      g.set(99, 10, rz, P.ironRivet);
+      g.set(5, 10, rz, P.ironRivet, 'iron');
+      g.set(99, 10, rz, P.ironRivet, 'iron');
     }
   }
 
@@ -406,17 +406,17 @@ export function build(id = entryId, ctx = {}) {
   buildCornerStake(g, 89, 73, 1, isHighDetail);
 
   // 5. Rear low rat-guard curb rail (z = 8..12, y = 12..22) between rear corner stakes
-  g.box(16, 12, 9, 88, 20, 12, P.darkOak);
+  g.box(16, 12, 9, 88, 20, 12, P.darkOak, 'timber');
   // Gnaw-proof wrought-iron cap strip on top of rat-guard rail
-  g.box(16, 21, 9, 88, 22, 12, P.ironMid);
+  g.box(16, 21, 9, 88, 22, 12, P.ironMid, 'iron');
   // Two vertical oak stiffening battens anchoring rat-guard to deck
   for (const bx of [36, 65]) {
-    g.box(bx, 12, 8, bx + 3, 21, 13, P.agedOak);
+    g.box(bx, 12, 8, bx + 3, 21, 13, P.agedOak, 'timber');
     if (isHighDetail) {
-      g.box(bx, 14, 13, bx + 3, 15, 13, P.ironDark);
-      g.box(bx, 18, 13, bx + 3, 19, 13, P.ironDark);
-      g.set(bx + 1, 14, 13, P.brassWasher);
-      g.set(bx + 2, 18, 13, P.brassWasher);
+      g.box(bx, 14, 13, bx + 3, 15, 13, P.ironDark, 'iron');
+      g.box(bx, 18, 13, bx + 3, 19, 13, P.ironDark, 'iron');
+      g.set(bx + 1, 14, 13, P.brassWasher, 'brass');
+      g.set(bx + 2, 18, 13, P.brassWasher, 'brass');
     }
   }
   if (isHighDetail) {
@@ -428,18 +428,18 @@ export function build(id = entryId, ctx = {}) {
 
   // 6. Front-center freight serial-number wooden plaque (x = 38..66, y = 4..13, z = 79..82)
   // Dark wrought-iron backing frame mounted across front end-plank & center skid
-  g.box(38, 4, 79, 66, 13, 81, P.ironDark);
+  g.box(38, 4, 79, 66, 13, 81, P.ironDark, 'iron');
   // Pale stenciled ash-wood nameplate face (z = 81..82)
-  g.box(40, 5, 81, 64, 12, 82, P.plaqueFace);
+  g.box(40, 5, 81, 64, 12, 82, P.plaqueFace, 'endgrain');
   if (isHighDetail) {
     // Corner brass mounting rivets on plaque frame
-    g.set(39, 5, 81, P.brassWasher);
-    g.set(65, 5, 81, P.brassWasher);
-    g.set(39, 12, 81, P.brassWasher);
-    g.set(65, 12, 81, P.brassWasher);
+    g.set(39, 5, 81, P.brassWasher, 'brass');
+    g.set(65, 5, 81, P.brassWasher, 'brass');
+    g.set(39, 12, 81, P.brassWasher, 'brass');
+    g.set(65, 12, 81, P.brassWasher, 'brass');
     // Subtle dark wood trim border inset on top/bottom of plaque
-    g.box(41, 6, 82, 63, 6, 82, P.ashPlank);
-    g.box(41, 11, 82, 63, 11, 82, P.ashPlank);
+    g.box(41, 6, 82, 63, 6, 82, P.ashPlank, 'timber');
+    g.box(41, 11, 82, 63, 11, 82, P.ashPlank, 'timber');
   }
 
   ctx.inspectGrid?.(g, 'root');

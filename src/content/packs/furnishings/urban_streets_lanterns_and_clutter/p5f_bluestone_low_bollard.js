@@ -247,7 +247,7 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
   }
 }
 
-function fillOctagon(g, cx, cz, y0, y1, radius, color) {
+function fillOctagon(g, cx, cz, y0, y1, radius, color, mat = 'ashlar') {
   const cut = Math.round(radius * 1.42);
   for (let y = y0; y <= y1; y++) {
     for (let z = cz - radius; z <= cz + radius; z++) {
@@ -255,7 +255,7 @@ function fillOctagon(g, cx, cz, y0, y1, radius, color) {
       for (let x = cx - radius; x <= cx + radius; x++) {
         const dx = Math.abs(x - cx);
         if (dx + dz <= cut) {
-          setCell(g, x, y, z, color);
+          setCell(g, x, y, z, color, mat);
         }
       }
     }
@@ -264,8 +264,8 @@ function fillOctagon(g, cx, cz, y0, y1, radius, color) {
 
 function buildBollardGeometry(g) {
   // 1. Grounded Stepped Octagonal Bluestone Plinth (y = 0..7)
-  fillOctagon(g, MID_X, MID_Z, 0, 2, 12, P.bluestoneDeep);
-  fillOctagon(g, MID_X, MID_Z, 3, 4, 10, P.bluestoneMid);
+  fillOctagon(g, MID_X, MID_Z, 0, 2, 12, P.bluestoneDeep, 'ashlar');
+  fillOctagon(g, MID_X, MID_Z, 3, 4, 10, P.bluestoneMid, 'ashlar');
   // Sculpted lotus-petal relief collar (y = 5..6)
   for (let z = MID_Z - 9; z <= MID_Z + 9; z++) {
     const dz = Math.abs(z - MID_Z);
@@ -273,52 +273,52 @@ function buildBollardGeometry(g) {
       const dx = Math.abs(x - MID_X);
       if (dx + dz <= 13) {
         const isPetalEdge = (dx + dz) >= 11 && ((x + z) % 2 === 0);
-        setCell(g, x, 5, z, isPetalEdge ? P.bluestonePale : P.bluestoneLight);
-        setCell(g, x, 6, z, isPetalEdge ? P.bluestoneLight : P.bluestoneMid);
+        setCell(g, x, 5, z, isPetalEdge ? P.bluestonePale : P.bluestoneLight, 'ashlar');
+        setCell(g, x, 6, z, isPetalEdge ? P.bluestoneLight : P.bluestoneMid, 'ashlar');
       }
     }
   }
   // Damp basal moss accents tucked onto plinth bevel (y = 2..3)
-  setCell(g, MID_X - 10, 3, MID_Z - 4, P.mossDeep);
-  setCell(g, MID_X - 11, 2, MID_Z - 3, P.mossLight);
-  setCell(g, MID_X + 10, 3, MID_Z + 5, P.mossDeep);
-  setCell(g, MID_X + 11, 2, MID_Z + 4, P.mossLight);
-  setCell(g, MID_X - 5, 3, MID_Z + 10, P.mossDeep);
+  setCell(g, MID_X - 10, 3, MID_Z - 4, P.mossDeep, 'foliage');
+  setCell(g, MID_X - 11, 2, MID_Z - 3, P.mossLight, 'foliage');
+  setCell(g, MID_X + 10, 3, MID_Z + 5, P.mossDeep, 'foliage');
+  setCell(g, MID_X + 11, 2, MID_Z + 4, P.mossLight, 'foliage');
+  setCell(g, MID_X - 5, 3, MID_Z + 10, P.mossDeep, 'foliage');
   // Bronze drainage ring (y = 7)
-  fillOctagon(g, MID_X, MID_Z, 7, 7, 8, P.bronzeMid);
+  fillOctagon(g, MID_X, MID_Z, 7, 7, 8, P.bronzeMid, 'brass');
 
   // 2. Carved Cloud-Water Relief Pedestal Shaft (y = 8..17)
-  fillOctagon(g, MID_X, MID_Z, 8, 17, 7, P.bluestoneMid);
+  fillOctagon(g, MID_X, MID_Z, 8, 17, 7, P.bluestoneMid, 'ashlar');
   for (let y = 9; y <= 16; y++) {
     // Corner pale-bluestone flutes
     for (const sx of [-5, 5]) {
       for (const sz of [-5, 5]) {
-        setCell(g, MID_X + sx, y, MID_Z + sz, P.bluestonePale);
+        setCell(g, MID_X + sx, y, MID_Z + sz, P.bluestonePale, 'ashlar');
       }
     }
     // Carved cloud-scroll recessed relief on all 4 cardinal faces
     if (y === 11 || y === 14) {
       for (let d = -3; d <= 3; d += 2) {
-        setCell(g, MID_X + d, y, MID_Z + 7, P.bluestoneDeep);
-        setCell(g, MID_X + d, y, MID_Z - 7, P.bluestoneDeep);
-        setCell(g, MID_X + 7, y, MID_Z + d, P.bluestoneDeep);
-        setCell(g, MID_X - 7, y, MID_Z + d, P.bluestoneDeep);
+        setCell(g, MID_X + d, y, MID_Z + 7, P.bluestoneDeep, 'ashlar');
+        setCell(g, MID_X + d, y, MID_Z - 7, P.bluestoneDeep, 'ashlar');
+        setCell(g, MID_X + 7, y, MID_Z + d, P.bluestoneDeep, 'ashlar');
+        setCell(g, MID_X - 7, y, MID_Z + d, P.bluestoneDeep, 'ashlar');
       }
     }
   }
 
   // 3. Flared Lotus Lantern Tray & Ledge (y = 18..20)
-  fillOctagon(g, MID_X, MID_Z, 18, 18, 9, P.bluestoneLight);
-  fillOctagon(g, MID_X, MID_Z, 19, 20, 10, P.bluestonePale);
+  fillOctagon(g, MID_X, MID_Z, 18, 18, 9, P.bluestoneLight, 'ashlar');
+  fillOctagon(g, MID_X, MID_Z, 19, 20, 10, P.bluestonePale, 'ashlar');
   // Upturned corner lotus spurs
   for (const sx of [-9, 9]) {
     for (const sz of [-5, 5]) {
-      setCell(g, MID_X + sx, 21, MID_Z + sz, P.bluestoneLight);
+      setCell(g, MID_X + sx, 21, MID_Z + sz, P.bluestoneLight, 'ashlar');
     }
   }
   for (const sx of [-5, 5]) {
     for (const sz of [-9, 9]) {
-      setCell(g, MID_X + sx, 21, MID_Z + sz, P.bluestoneLight);
+      setCell(g, MID_X + sx, 21, MID_Z + sz, P.bluestoneLight, 'ashlar');
     }
   }
 
@@ -331,36 +331,36 @@ function buildBollardGeometry(g) {
     [6, 6],
   ];
   for (const [dx, dz] of mullions) {
-    fillBox(g, MID_X + dx - 1, 21, MID_Z + dz - 1, MID_X + dx + 1, 34, MID_Z + dz + 1, P.bluestoneLight);
-    setCell(g, MID_X + dx, 22, MID_Z + dz, P.bronzeMid);
-    setCell(g, MID_X + dx, 33, MID_Z + dz, P.bronzeMid);
+    fillBox(g, MID_X + dx - 1, 21, MID_Z + dz - 1, MID_X + dx + 1, 34, MID_Z + dz + 1, P.bluestoneLight, 'ashlar');
+    setCell(g, MID_X + dx, 22, MID_Z + dz, P.bronzeMid, 'brass');
+    setCell(g, MID_X + dx, 33, MID_Z + dz, P.bronzeMid, 'brass');
   }
   // Forged-iron upper & lower window frames + side guard bars on rear/west/east (front +Z has kinetic shutter!)
-  fillBox(g, MID_X - 6, 21, MID_Z - 6, MID_X + 6, 21, MID_Z + 6, P.ironDark);
-  fillBox(g, MID_X - 6, 34, MID_Z - 6, MID_X + 6, 34, MID_Z + 6, P.ironDark);
+  fillBox(g, MID_X - 6, 21, MID_Z - 6, MID_X + 6, 21, MID_Z + 6, P.ironDark, 'iron');
+  fillBox(g, MID_X - 6, 34, MID_Z - 6, MID_X + 6, 34, MID_Z + 6, P.ironDark, 'iron');
   g.clearBox(MID_X - 4, 22, MID_Z - 4, MID_X + 4, 33, MID_Z + 4);
   // Vertical iron wind-guard mullions on -Z, -X, +X faces
-  fillBox(g, MID_X, 22, MID_Z - 6, MID_X, 33, MID_Z - 6, P.ironMid);
-  fillBox(g, MID_X - 6, 22, MID_Z, MID_X - 6, 33, MID_Z, P.ironMid);
-  fillBox(g, MID_X + 6, 22, MID_Z, MID_X + 6, 33, MID_Z, P.ironMid);
+  fillBox(g, MID_X, 22, MID_Z - 6, MID_X, 33, MID_Z - 6, P.ironMid, 'iron');
+  fillBox(g, MID_X - 6, 22, MID_Z, MID_X - 6, 33, MID_Z, P.ironMid, 'iron');
+  fillBox(g, MID_X + 6, 22, MID_Z, MID_X + 6, 33, MID_Z, P.ironMid, 'iron');
 
-  // Brass candle saucer + tallow candle + blazing 4x5x4 emissive_glow flame core (zero detached voxels)
-  fillBox(g, MID_X - 3, 21, MID_Z - 3, MID_X + 3, 22, MID_Z + 3, P.brassGold);
-  fillBox(g, MID_X - 2, 23, MID_Z - 2, MID_X + 2, 26, MID_Z + 2, P.tallowCream);
-  fillBox(g, MID_X - 2, 27, MID_Z - 2, MID_X + 1, 31, MID_Z + 1, P.flameAmber, 'emissive_glow');
-  fillBox(g, MID_X - 1, 28, MID_Z - 1, MID_X + 1, 30, MID_Z + 1, P.flameCore, 'emissive_glow');
+  // Brass candle saucer + tallow candle + blazing 4x5x4 emissive_rune flame core (zero detached voxels)
+  fillBox(g, MID_X - 3, 21, MID_Z - 3, MID_X + 3, 22, MID_Z + 3, P.brassGold, 'brass');
+  fillBox(g, MID_X - 2, 23, MID_Z - 2, MID_X + 2, 26, MID_Z + 2, P.tallowCream, 'plaster');
+  fillBox(g, MID_X - 2, 27, MID_Z - 2, MID_X + 1, 31, MID_Z + 1, P.flameAmber, 'emissive_rune');
+  fillBox(g, MID_X - 1, 28, MID_Z - 1, MID_X + 1, 30, MID_Z + 1, P.flameCore, 'emissive_rune');
 
   // 5. Moss-Capped Sloped Bluestone Pagoda Roof Cap (y = 35..44)
-  fillOctagon(g, MID_X, MID_Z, 35, 36, 12, P.bluestoneMid);
+  fillOctagon(g, MID_X, MID_Z, 35, 36, 12, P.bluestoneMid, 'ashlar');
   // Upturned corner eave tips
   for (const sx of [-11, 11]) {
     for (const sz of [-5, 5]) {
-      setCell(g, MID_X + sx, 37, MID_Z + sz, P.bluestoneLight);
+      setCell(g, MID_X + sx, 37, MID_Z + sz, P.bluestoneLight, 'ashlar');
     }
   }
   for (const sx of [-5, 5]) {
     for (const sz of [-11, 11]) {
-      setCell(g, MID_X + sx, 37, MID_Z + sz, P.bluestoneLight);
+      setCell(g, MID_X + sx, 37, MID_Z + sz, P.bluestoneLight, 'ashlar');
     }
   }
   // Stepped sloped roof pyramid with sculpted pure-voxel moss patches
@@ -376,14 +376,15 @@ function buildBollardGeometry(g) {
           const isHip = Math.abs(dx - dz) <= 1;
           const isMossPatch = !isHip && ((x < MID_X - 1 && z < MID_Z + 1 && (x + z + h) % 3 === 0) || (x > MID_X + 2 && z < MID_Z - 1 && (x + h) % 2 === 0));
           const col = isHip ? P.bluestonePale : isMossPatch ? (h % 2 === 0 ? P.mossDeep : P.mossLight) : P.slateRoof;
-          setCell(g, x, y, z, col);
+          const mat = isHip ? 'ashlar' : isMossPatch ? 'foliage' : 'tile';
+          setCell(g, x, y, z, col, mat);
         }
       }
     }
   }
   // Copper flue vent collar at y = 44 (supports kinetic copper vent cap)
-  fillBox(g, MID_X - 3, 44, MID_Z - 3, MID_X + 3, 44, MID_Z + 3, P.copperMid);
-  fillBox(g, MID_X - 2, 44, MID_Z - 2, MID_X + 2, 44, MID_Z + 2, P.copperPatina);
+  fillBox(g, MID_X - 3, 44, MID_Z - 3, MID_X + 3, 44, MID_Z + 3, P.copperMid, 'brass');
+  fillBox(g, MID_X - 2, 44, MID_Z - 2, MID_X + 2, 44, MID_Z + 2, P.copperPatina, 'brass');
 }
 
 function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
@@ -444,24 +445,24 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
 function buildWindShutterGrid() {
   // Hinged cast-bronze open-lattice wind-shutter frame (leaves candle visible!)
   const sg = new VoxelCraftGrid(9, 12, 2, { voxelSizeMeters: VS });
-  fillBox(sg, 0, 0, 0, 8, 1, 1, P.bronzeMid);
-  fillBox(sg, 0, 10, 0, 8, 11, 1, P.bronzeMid);
-  fillBox(sg, 0, 0, 0, 1, 11, 1, P.ironDark);
-  fillBox(sg, 7, 0, 0, 8, 11, 1, P.bronzeMid);
+  fillBox(sg, 0, 0, 0, 8, 1, 1, P.bronzeMid, 'brass');
+  fillBox(sg, 0, 10, 0, 8, 11, 1, P.bronzeMid, 'brass');
+  fillBox(sg, 0, 0, 0, 1, 11, 1, P.ironDark, 'iron');
+  fillBox(sg, 7, 0, 0, 8, 11, 1, P.bronzeMid, 'brass');
   // Central thin lattice cross
-  fillBox(sg, 4, 2, 0, 4, 9, 1, P.brassGold);
+  fillBox(sg, 4, 2, 0, 4, 9, 1, P.brassGold, 'brass');
   // Small latch pull handle on right stile
-  setCell(sg, 8, 6, 1, P.brassGold);
+  setCell(sg, 8, 6, 1, P.brassGold, 'brass');
   return sg;
 }
 
 function buildCopperCapGrid() {
   // Hinged hammered-copper vent cap with lotus-bud finial
   const sg = new VoxelCraftGrid(8, 6, 8, { voxelSizeMeters: VS });
-  fillBox(sg, 0, 0, 0, 7, 1, 7, P.copperMid);
-  fillBox(sg, 1, 2, 1, 6, 2, 6, P.copperPatina);
-  fillBox(sg, 2, 3, 2, 5, 3, 5, P.brassGold);
-  fillBox(sg, 3, 4, 3, 4, 5, 4, P.brassGold);
+  fillBox(sg, 0, 0, 0, 7, 1, 7, P.copperMid, 'brass');
+  fillBox(sg, 1, 2, 1, 6, 2, 6, P.copperPatina, 'brass');
+  fillBox(sg, 2, 3, 2, 5, 3, 5, P.brassGold, 'brass');
+  fillBox(sg, 3, 4, 3, 4, 5, 4, P.brassGold, 'brass');
   return sg;
 }
 

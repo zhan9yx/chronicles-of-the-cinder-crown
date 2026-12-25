@@ -214,9 +214,9 @@ export const atomicSpec = Object.freeze({
 const CLOTH_PARTS = Object.freeze([
   Object.freeze({
     name: 'awning_canopy',
-    position: Object.freeze([-0.102, 1.766, 0.009]),
-    size: Object.freeze([1.35, 0.923]),
-    rotation: Object.freeze([-1.3211, 0, 0]),
+    position: Object.freeze([-0.102, 1.746, -0.017]),
+    size: Object.freeze([1.34, 0.90]),
+    rotation: Object.freeze([-1.2552, 0, 0]),
     tint: 0x3b6e4c,
     pin: 'top',
     amplitude: 0.028,
@@ -224,12 +224,12 @@ const CLOTH_PARTS = Object.freeze([
   }),
   Object.freeze({
     name: 'awning_front_valance',
-    position: Object.freeze([-0.102, 1.392, 0.372]),
-    size: Object.freeze([1.32, 0.16]),
-    rotation: Object.freeze([-0.12, 0, 0]),
+    position: Object.freeze([-0.102, 1.544, 0.438]),
+    size: Object.freeze([1.34, 0.125]),
+    rotation: Object.freeze([0, 0, 0]),
     tint: 0x315e40,
     pin: 'top',
-    amplitude: 0.044,
+    amplitude: 0.036,
     phase: 0.65,
   }),
 ]);
@@ -293,17 +293,17 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const ps of postSpecs) {
     // Dressed stone moisture plinth flush at y = 0..3
-    g.box(ps.x - 1, 0, ps.z - 1, ps.x + 6, 3, ps.z + 6, P.plinthStone);
+    g.box(ps.x - 1, 0, ps.z - 1, ps.x + 6, 3, ps.z + 6, P.plinthStone, 'ashlar');
     // Tarred cedar post foot collar (y = 4..8)
-    g.box(ps.x, 4, ps.z, ps.x + 5, 8, ps.z + 5, P.tarredCedar);
+    g.box(ps.x, 4, ps.z, ps.x + 5, 8, ps.z + 5, P.tarredCedar, 'timber');
     // Main cedar corner post rising to awning eaves
-    g.box(ps.x, 9, ps.z, ps.x + 5, ps.topY, ps.z + 5, P.darkCedar);
+    g.box(ps.x, 9, ps.z, ps.x + 5, ps.topY, ps.z + 5, P.darkCedar, 'timber');
     if (isHighDetail) {
       // Wrought-iron post shoe straps & upper knee-joint collars
-      g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark);
-      g.box(ps.x - 1, 36, ps.z - 1, ps.x + 6, 38, ps.z + 6, P.ironDark);
-      g.set(ps.x + 2, 37, ps.z - 1, P.ironRivet(ps.x + 2, 37, ps.z - 1));
-      g.set(ps.x + 2, 37, ps.z + 6, P.ironRivet(ps.x + 2, 37, ps.z + 6));
+      g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark, 'iron');
+      g.box(ps.x - 1, 36, ps.z - 1, ps.x + 6, 38, ps.z + 6, P.ironDark, 'iron');
+      g.set(ps.x + 2, 37, ps.z - 1, P.ironRivet(ps.x + 2, 37, ps.z - 1), 'iron');
+      g.set(ps.x + 2, 37, ps.z + 6, P.ironRivet(ps.x + 2, 37, ps.z + 6), 'iron');
       // Chamfered corner flutes along upper post shafts
       g.clearBox(ps.x, 54, ps.z, ps.x, ps.topY - 8, ps.z);
       g.clearBox(ps.x + 5, 54, ps.z, ps.x + 5, ps.topY - 8, ps.z);
@@ -313,17 +313,17 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Lower perimeter stretchers binding corner posts (y = 9..12)
-  g.box(14, 9, 11, 76, 12, 14, P.darkCedar);
-  g.box(14, 9, 43, 76, 12, 46, P.darkCedar);
-  g.box(10, 9, 15, 13, 12, 42, P.darkCedar);
-  g.box(77, 9, 15, 80, 12, 42, P.darkCedar);
+  g.box(14, 9, 11, 76, 12, 14, P.darkCedar, 'timber');
+  g.box(14, 9, 43, 76, 12, 46, P.darkCedar, 'timber');
+  g.box(10, 9, 15, 13, 12, 42, P.darkCedar, 'timber');
+  g.box(77, 9, 15, 80, 12, 42, P.darkCedar, 'timber');
 
   // 2. Lower open-slat reserve-crate storage shelf (y = 12..13, top = 0.238m)
   for (let sz = 15; sz <= 41; sz += 4) {
-    g.box(14, 12, sz, 76, 13, sz + 2, sz % 8 === 3 ? P.cedarLight : P.cedarMain);
+    g.box(14, 12, sz, 76, 13, sz + 2, sz % 8 === 3 ? P.cedarLight : P.cedarMain, 'timber');
   }
   // Center underside bearer joist for lower shelf
-  g.box(43, 10, 14, 47, 11, 43, P.darkCedar);
+  g.box(43, 10, 14, 47, 11, 43, P.darkCedar, 'timber');
 
   // 3. Forward-slanted three-compartment ventilated cedar produce trough (x = 12..78, z = 13..46)
   // Slopes smoothly from rear y = 47 (z = 13) down to front y = 37 (z = 46)
@@ -331,92 +331,92 @@ export function build(id = entryId, ctx = {}) {
     const t = (z - 13) / 32;
     const bedY = Math.round(47 - t * 10);
     // Side walls rising 6 voxels above sloped slat bed
-    g.box(12, bedY, z, 14, bedY + 6, z, P.darkCedar);
-    g.box(76, bedY, z, 78, bedY + 6, z, P.darkCedar);
+    g.box(12, bedY, z, 14, bedY + 6, z, P.darkCedar, 'timber');
+    g.box(76, bedY, z, 78, bedY + 6, z, P.darkCedar, 'timber');
     // Two internal dividers creating 3 crisp empty produce compartments (x = 34..35, x = 55..56)
-    g.box(34, bedY, z, 35, bedY + 5, z, P.cedarMain);
-    g.box(55, bedY, z, 56, bedY + 5, z, P.cedarMain);
+    g.box(34, bedY, z, 35, bedY + 5, z, P.cedarMain, 'timber');
+    g.box(55, bedY, z, 56, bedY + 5, z, P.cedarMain, 'timber');
     // Alternating ventilated slats (2-voxel plank, 1-voxel drainage slot at LOD0)
     if (!isHighDetail || (z - 13) % 3 !== 2) {
-      g.box(15, bedY, z, 75, bedY + 1, z, (z % 2 === 0) ? P.cedarMain : P.cedarLight);
+      g.box(15, bedY, z, 75, bedY + 1, z, (z % 2 === 0) ? P.cedarMain : P.cedarLight, 'timber');
     }
     // Underside longitudinal support rails under left, center, right bays
     if (z % 2 === 0 || !isHighDetail) {
-      g.box(22, bedY - 2, z, 25, bedY - 1, z, P.darkCedar);
-      g.box(44, bedY - 2, z, 46, bedY - 1, z, P.darkCedar);
-      g.box(65, bedY - 2, z, 68, bedY - 1, z, P.darkCedar);
+      g.box(22, bedY - 2, z, 25, bedY - 1, z, P.darkCedar, 'timber');
+      g.box(44, bedY - 2, z, 46, bedY - 1, z, P.darkCedar, 'timber');
+      g.box(65, bedY - 2, z, 68, bedY - 1, z, P.darkCedar, 'timber');
     }
   }
   // Rear backrest board & front retaining lip rail
-  g.box(12, 46, 12, 78, 54, 14, P.darkCedar);
-  g.box(12, 36, 45, 78, 43, 47, P.cedarMain);
+  g.box(12, 46, 12, 78, 54, 14, P.darkCedar, 'timber');
+  g.box(12, 36, 45, 78, 43, 47, P.cedarMain, 'timber');
   if (isHighDetail) {
     // Forged iron corner straps & top wear rail on front retaining lip
-    g.box(12, 43, 45, 78, 43, 47, P.ironMid);
-    g.box(11, 37, 45, 13, 42, 48, P.ironDark);
-    g.box(77, 37, 45, 79, 42, 48, P.ironDark);
-    g.set(12, 40, 48, P.brassHook(12, 40, 48));
-    g.set(78, 40, 48, P.brassHook(78, 40, 48));
+    g.box(12, 43, 45, 78, 43, 47, P.ironMid, 'iron');
+    g.box(11, 37, 45, 13, 42, 48, P.ironDark, 'iron');
+    g.box(77, 37, 45, 79, 42, 48, P.ironDark, 'iron');
+    g.set(12, 40, 48, P.brassHook(12, 40, 48), 'brass');
+    g.set(78, 40, 48, P.brassHook(78, 40, 48), 'brass');
   }
 
   // Diagonal knee braces from front/rear posts supporting the produce trough
   for (let i = 0; i < 9; i += 1) {
-    g.box(15 + i, 28 + i, 12, 17 + i, 30 + i, 14, P.darkCedar);
-    g.box(75 - i, 28 + i, 12, 73 - i, 30 + i, 14, P.darkCedar);
-    g.box(15 + i, 26 + i, 43, 17 + i, 28 + i, 45, P.darkCedar);
-    g.box(75 - i, 26 + i, 43, 73 - i, 28 + i, 45, P.darkCedar);
+    g.box(15 + i, 28 + i, 12, 17 + i, 30 + i, 14, P.darkCedar, 'timber');
+    g.box(75 - i, 28 + i, 12, 73 - i, 30 + i, 14, P.darkCedar, 'timber');
+    g.box(15 + i, 26 + i, 43, 17 + i, 28 + i, 45, P.darkCedar, 'timber');
+    g.box(75 - i, 26 + i, 43, 73 - i, 28 + i, 45, P.darkCedar, 'timber');
   }
 
   // 4. Right-side cantilevered empty weighing & tally side-board (x = 81..94, z = 20..44, y = 44..46)
-  g.box(80, 44, 20, 94, 46, 44, P.cedarLight);
+  g.box(80, 44, 20, 94, 46, 44, P.cedarLight, 'timber');
   // Low back lip on side-board so weights or slate cannot slide off the rear
-  g.box(80, 47, 20, 94, 49, 21, P.darkCedar);
+  g.box(80, 47, 20, 94, 49, 21, P.darkCedar, 'timber');
   // Two diagonal timber corbel brackets supporting the cantilevered side-board
   for (let i = 0; i < 10; i += 1) {
-    g.box(81 + i, 34 + i, 23, 83 + i, 36 + i, 25, P.darkCedar);
-    g.box(81 + i, 34 + i, 39, 83 + i, 36 + i, 41, P.darkCedar);
+    g.box(81 + i, 34 + i, 23, 83 + i, 36 + i, 25, P.darkCedar, 'timber');
+    g.box(81 + i, 34 + i, 39, 83 + i, 36 + i, 41, P.darkCedar, 'timber');
   }
   if (isHighDetail) {
     // Iron edge-guard band & brass scale-hanging hook under outer edge
-    g.box(94, 44, 21, 95, 46, 43, P.ironDark);
-    g.box(94, 41, 31, 96, 44, 33, P.brassHook);
+    g.box(94, 44, 21, 95, 46, 43, P.ironDark, 'iron');
+    g.box(94, 41, 31, 96, 44, 33, P.brassHook, 'brass');
   }
 
   // 5. Overhead slanted cedar awning rafter frame (z = 6..55, pitching y = 106 -> y = 90)
   // Rear ridge beam & front eave purlin
-  g.box(7, 102, 10, 84, 106, 15, P.darkCedar);
-  g.box(7, 89, 42, 84, 93, 47, P.darkCedar);
+  g.box(7, 102, 10, 84, 106, 15, P.darkCedar, 'timber');
+  g.box(7, 89, 42, 84, 93, 47, P.darkCedar, 'timber');
   // Five parallel slanted rafters
   for (const rx of [10, 28, 45, 62, 79]) {
     for (let z = 6; z <= 55; z += 1) {
       const t = (z - 6) / 49;
       const ry = Math.round(106 - t * 16);
-      g.box(rx, ry, z, rx + 3, ry + 2, z, P.cedarMain);
+      g.box(rx, ry, z, rx + 3, ry + 2, z, P.cedarMain, 'timber');
     }
   }
   // Front wooden eave fascia board with scalloped market trim
-  g.box(7, 87, 54, 84, 91, 56, P.darkCedar);
+  g.box(7, 87, 54, 84, 91, 56, P.darkCedar, 'timber');
   if (isHighDetail) {
     for (let sx = 9; sx <= 80; sx += 6) {
-      g.box(sx, 85, 55, sx + 3, 86, 56, P.cedarLight);
+      g.box(sx, 85, 55, sx + 3, 86, 56, P.cedarLight, 'timber');
     }
   }
 
   // 6. Hanging wooden price-board sign under front-left eave (x = 15..38, y = 74..84, z = 47..49)
   // Twin iron suspension links from front purlin
-  g.box(18, 84, 47, 19, 89, 48, P.ironDark);
-  g.box(34, 84, 47, 35, 89, 48, P.ironDark);
+  g.box(18, 84, 47, 19, 89, 48, P.ironDark, 'iron');
+  g.box(34, 84, 47, 35, 89, 48, P.ironDark, 'iron');
   // Wrought-iron backing frame
-  g.box(15, 74, 47, 38, 84, 48, P.ironDark);
+  g.box(15, 74, 47, 38, 84, 48, P.ironDark, 'iron');
   // Pale endgrain cedar signboard face for text port
-  g.box(17, 75, 48, 36, 83, 49, P.signFace);
+  g.box(17, 75, 48, 36, 83, 49, P.signFace, 'endgrain');
   if (isHighDetail) {
-    g.set(16, 75, 48, P.brassHook(16, 75, 48));
-    g.set(37, 75, 48, P.brassHook(37, 75, 48));
-    g.set(16, 83, 48, P.brassHook(16, 83, 48));
-    g.set(37, 83, 48, P.brassHook(37, 83, 48));
-    g.box(18, 76, 49, 35, 76, 49, P.cedarLight);
-    g.box(18, 82, 49, 35, 82, 49, P.cedarLight);
+    g.set(16, 75, 48, P.brassHook(16, 75, 48), 'brass');
+    g.set(37, 75, 48, P.brassHook(37, 75, 48), 'brass');
+    g.set(16, 83, 48, P.brassHook(16, 83, 48), 'brass');
+    g.set(37, 83, 48, P.brassHook(37, 83, 48), 'brass');
+    g.box(18, 76, 49, 35, 76, 49, P.cedarLight, 'timber');
+    g.box(18, 82, 49, 35, 82, 49, P.cedarLight, 'timber');
   }
 
   ctx.inspectGrid?.(g, 'root');
