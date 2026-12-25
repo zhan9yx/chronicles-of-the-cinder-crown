@@ -1,6 +1,8 @@
 class_name WorldDiagnostics
 extends "res://scripts/world_services/world_service_base.gd"
 
+const V5CapitalMasterplanLoader = preload("res://scripts/v5_capital_masterplan_loader.gd")
+
 ## Service 11/11: Read-only runtime telemetry, readiness audits, orphan node
 ## monitoring, performance telemetry handle ownership, and health alert
 ## aggregation across all sibling services.
