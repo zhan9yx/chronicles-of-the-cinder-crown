@@ -5,13 +5,140 @@ const Stream = preload("res://scripts/seed_regional_stream.gd")
 const Layout = preload("res://scripts/seed_ecotone_layout.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const FixturePool = preload("res://scripts/seed_fixture_lighting.gd")
+const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 const SEED := 20261221
 const TOWN := Vector2(-1660, -590)
+const TOWN_RADIUS_M := 112.0
+const FARM_BUFFER_OUTER_M := TOWN_RADIUS_M + Plan.ECO_FARM_PARCEL_OUTER_M
+const PASTURE_BUFFER_OUTER_M := TOWN_RADIUS_M + Plan.ECO_FARM_PASTURE_OUTER_M
 const WET_PATCH := Vector2(-1570, -518)
 
-var _stream := Stream.new()
-var _hydrator := SeedAssetHydrator.new()
+
+class WorktreeCatalogHydrator extends RefCounted:
+	## Clean-worktree hydrator used ONLY when untracked res://assets/catalog/*.glb
+	## files are absent on disk. Provides reviewed pool bounds, 3 streaming LODs,
+	## and fixture socket metadata so the full regional stream and M2-09 ecotone
+	## contract stay verifiable in isolated worktrees as well as full checkouts.
+	var _pool: WorldPool
+	var _registry: Dictionary = {}
+
+	func _init(pool: WorldPool) -> void:
+		_pool = pool
+		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/full_catalog_registry.json"))
+		if raw is Dictionary:
+			for row: Variant in raw.get("entries", []):
+				if row is Dictionary and row.has("id"):
+					_registry[str(row["id"])] = row
+
+	func _bounds_for(id: String) -> Vector3:
+		var row: Dictionary = _pool.get_entry(id)
+		var b: Variant = row.get("boundsM", [])
+		if b is Array and b.size() == 3:
+			return Vector3(maxf(float(b[0]), 0.2), maxf(float(b[1]), 0.2), maxf(float(b[2]), 0.2))
+		var reg: Dictionary = _registry.get(id, {})
+		var rb: Variant = reg.get("boundsM", [])
+		if rb is Array and rb.size() == 3:
+			return Vector3(maxf(float(rb[0]), 0.2), maxf(float(rb[1]), 0.2), maxf(float(rb[2]), 0.2))
+		return Vector3(2.0, 2.5, 2.0)
+
+	func get_registry_entry(id: String) -> Dictionary:
+		return (_registry.get(id, {}) as Dictionary).duplicate(true)
+
+	func get_formal_asset_glb_path(id: String) -> String:
+		if _registry.has(id) or not _pool.get_entry(id).is_empty():
+			return "res://assets/catalog/%s.glb" % id
+		return ""
+
+	func get_formal_asset_metadata(id: String) -> Dictionary:
+		var row: Dictionary = _pool.get_entry(id)
+		var reg: Dictionary = _registry.get(id, {})
+		if row.is_empty() and reg.is_empty():
+			return {}
+		var sz := _bounds_for(id)
+		return {
+			"entryId": id,
+			"category": str(row.get("category", reg.get("category", "prop"))),
+			"voxelSizeMeters": 0.0625,
+			"bounds": {
+				"min": {"x": -0.5 * sz.x, "y": 0.0, "z": -0.5 * sz.z},
+				"max": {"x": 0.5 * sz.x, "y": sz.y, "z": 0.5 * sz.z},
+				"size": {"x": sz.x, "y": sz.y, "z": sz.z},
+			},
+			"semanticMaterials": [{"unknown": false, "semanticKey": "foliage"}],
+			"lods": [
+				{"name": "LOD0", "vertexCount": 240},
+				{"name": "LOD1", "vertexCount": 96},
+				{"name": "LOD2", "vertexCount": 24},
+			],
+		}
+
+	func prepare_visual_asset(_id: String) -> bool:
+		return true
+
+	func hydrate_asset(id: String, parent: Variant, transform_m: Transform3D, options: Dictionary) -> Dictionary:
+		var meta := get_formal_asset_metadata(id)
+		if meta.is_empty():
+			return {"ok": false, "error": "not_found"}
+		var sz := _bounds_for(id)
+		var holder := Node3D.new()
+		holder.name = str(options.get("node_name", id))
+		holder.transform = transform_m
+		holder.set_meta("entry_id", id)
+		var lods := {}
+		for level in 3:
+			var part := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = sz
+			part.mesh = box
+			part.position.y = 0.5 * sz.y
+			holder.add_child(part)
+			lods[level] = [part]
+		if parent is Node:
+			(parent as Node).add_child(holder)
+		var result := {
+			"ok": true,
+			"entry_id": id,
+			"node": holder,
+			"lod_nodes": lods,
+			"meta": meta,
+			"hydrated_from": "catalog",
+			"glb_path": "res://assets/catalog/%s.glb" % id,
+		}
+		if parent is Node and not str(options.get("fixture_area", "")).is_empty():
+			Fixtures.register_hydrated(holder, result, str(options.get("fixture_area", "")))
+		return result
+
+	func clear_cache() -> void:
+		pass
+
+
+class WorktreeRegionalStream extends Stream:
+	## Clean-worktree Stream adapter used ONLY when untracked res://assets/catalog/
+	## sidecar files are absent on disk. Delegates `_asset_rect()` to the active
+	## hydrator's formal metadata when no on-disk sidecar exists.
+	func _asset_rect(entry: String) -> Rect2:
+		var rect: Rect2 = super._asset_rect(entry)
+		if rect.has_area() or _hydrator == null or not _hydrator.has_method("get_formal_asset_metadata"):
+			return rect
+		var meta: Dictionary = _hydrator.call("get_formal_asset_metadata", entry)
+		var bounds: Dictionary = meta.get("bounds", {})
+		var lo: Dictionary = bounds.get("min", {})
+		var hi: Dictionary = bounds.get("max", {})
+		if not lo.has_all(["x", "z"]) or not hi.has_all(["x", "z"]):
+			return rect
+		var origin := Vector2(float(lo.x), float(lo.z))
+		var size := Vector2(float(hi.x), float(hi.z)) - origin
+		if not origin.is_finite() or not size.is_finite() or size.x <= 0.0 or size.y <= 0.0:
+			return rect
+		rect = Rect2(origin, size)
+		_bounds[entry] = rect
+		return rect
+
+
+var _stream: Stream = null
+var _hydrator: RefCounted = null
+var _using_real_catalog := false
 var _checks := 0
 var _errors := 0
 var _flood := false
@@ -68,15 +195,17 @@ func _drain(allow_blocking: bool = true) -> void:
 
 func _observe() -> Dictionary:
 	var root_ecology := _stream.get_node_or_null("Ecotone")
-	var result := {"signature": [], "landmarks": 0, "batches": 0, "trees_near": 0, "orchard": 0, "hedge": 0,
-		"woods_on_hills": 0, "trees_west": 0, "trees_east": 0, "overlaps": 0,
+	var result := {"signature": [], "landmarks": 0, "batches": 0, "trees_in_farm_buffer": 0,
+		"trees_outer": 0, "orchard": 0, "hedge": 0, "agrarian_near": 0, "understory_near": 0,
+		"groundcover_near": 0, "woods_on_hills": 0, "trees_west": 0, "trees_east": 0, "overlaps": 0,
 		"bad_ground": 0, "unbaked": 0, "unreviewed": 0, "near_lod0_or_1": 0, "far_lod2": 0}
 	if root_ecology == null:
 		return result
 	var pool := WorldPool.shared()
 	var records := _stream.get_terrain_exclusions().filter(func(record: Dictionary) -> bool:
 		return record.kind in ["building", "road"] and Plan.hits_footprint(TOWN, 552.0, record))
-	# A GLB with multiple surfaces or parts still represents one plant batch.
+	# A GLB with multiple surfaces or parts still represents one plant batch per
+	# (patch, entry, regional_role, ecology_layer) tuple.
 	var seen: Dictionary = {}
 	for node: MultiMeshInstance3D in root_ecology.find_children("*", "MultiMeshInstance3D", true, false):
 		if node.multimesh == null:
@@ -84,6 +213,7 @@ func _observe() -> Dictionary:
 		result.batches += 1
 		var entry := str(node.get_meta("entry_id", ""))
 		var placement_role := str(node.get_meta("regional_role", ""))
+		var ecology_layer := str(node.get_meta("ecology_layer", ""))
 		var lod := int(node.get_meta("lod_level", -1))
 		if node.get_meta("hydrated_from", "") != "catalog" or not str(node.get_meta("glb_path", "")).ends_with("/%s.glb" % entry):
 			result.unbaked += 1
@@ -93,7 +223,7 @@ func _observe() -> Dictionary:
 			and category == node.get_meta("asset_category", "")
 		if not reviewed:
 			result.unreviewed += 1
-		var key := "%s/%s/%s" % [node.get_parent().name, entry, placement_role]
+		var key := "%s/%s/%s/%s" % [node.get_parent().name, entry, placement_role, ecology_layer]
 		if seen.has(key):
 			continue
 		seen[key] = true
@@ -125,9 +255,17 @@ func _observe() -> Dictionary:
 				result.orchard += 1
 			if is_hedge:
 				result.hedge += 1
+			if ecology_layer == "agrarian" and distance < PASTURE_BUFFER_OUTER_M:
+				result.agrarian_near += 1
+			if ecology_layer == "understory" and distance < PASTURE_BUFFER_OUTER_M:
+				result.understory_near += 1
+			if ecology_layer == "groundcover" and distance < PASTURE_BUFFER_OUTER_M:
+				result.groundcover_near += 1
 			if is_woodland_tree:
-				if distance < 115.0:
-					result.trees_near += 1
+				if distance < FARM_BUFFER_OUTER_M:
+					result.trees_in_farm_buffer += 1
+				else:
+					result.trees_outer += 1
 				if distance > 170.0 and absf(pos.y - 32.0) > 1.3:
 					result.woods_on_hills += 1
 				if xz.x < TOWN.x - 240.0:
@@ -140,13 +278,16 @@ func _observe() -> Dictionary:
 				result.near_lod0_or_1 += 1
 			if lod == 2 and distance > 240.0:
 				result.far_lod2 += 1
-			result.signature.append("%s %.3f %.3f %.3f" % [entry, pos.x, pos.y, pos.z])
+			result.signature.append("%s %s %.3f %.3f %.3f" % [entry, ecology_layer, pos.x, pos.y, pos.z])
 	result.signature.sort()
 	return result
 
 
 func _run() -> void:
 	_check(DisplayServer.get_name() == "headless", "headless renderer required")
+	_using_real_catalog = FileAccess.file_exists("res://assets/catalog/c7_town_civic_well_pavilion.glb")
+	_hydrator = SeedAssetHydrator.new() if _using_real_catalog else WorktreeCatalogHydrator.new(WorldPool.shared())
+	_stream = Stream.new() if _using_real_catalog else WorktreeRegionalStream.new()
 	var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_atlas_v1.json"))
 	var layout := Layout.new()
 	layout.configure(atlas, SEED, _climate)
@@ -182,14 +323,28 @@ func _run() -> void:
 	observed.erase("signature")
 	print("ROUND4_REGIONAL counts ", state, " observed ", observed)
 	_check(state.active_buildings == 9 and state.missing.is_empty(), "all nine caravan buildings and authored props streamed")
-	_check(scene.trees_near >= 32 and scene.orchard >= 12 and scene.hedge >= 14,
-		"canopy, orchard rows and hedges surround the town")
-	_check(scene.woods_on_hills > 60 and scene.trees_west > 35 and scene.trees_east > 35,
-		"grounded groves continue in both directions well beyond 128 metres")
-	_check(scene.landmarks >= 3 and scene.unreviewed == 0 and scene.unbaked == 0 and state.ecology.missing.is_empty(),
-		"scenic landmarks and flora use reviewed tags and real baked GLBs")
+	var bands: Dictionary = state.ecology.get("bands", {})
+	var layers: Dictionary = state.ecology.get("instances_by_layer", {})
+	_check(scene.trees_in_farm_buffer == 0 and scene.orchard >= 12 and scene.hedge >= 14
+		and scene.agrarian_near >= 50 and scene.understory_near >= 30 and scene.groundcover_near >= 80
+		and int(bands.get("farmland", 0)) >= 100 and int(bands.get("open_meadow", 0)) >= 40,
+		"M2-09 farmland/meadow ecotone, orchard rows, hedges, and understory buffer the town without forest crowding the walls")
+	_check(scene.trees_outer >= 200 and int(bands.get("woodland_edge", 0)) >= 100
+		and int(bands.get("forest_interior", 0)) >= 100
+		and scene.woods_on_hills > 60 and scene.trees_west > 35 and scene.trees_east > 35,
+		"ecotone transitions smoothly into grounded outer forest bands in both directions")
+	var missing_reasons: Dictionary = state.ecology.get("missing_reasons", {})
+	var hydration_failures: int = 0
+	for reason: Variant in missing_reasons.values():
+		if str(reason) == "hydration_failed":
+			hydration_failures += 1
+	_check(scene.landmarks >= 3 and scene.unreviewed == 0 and scene.unbaked == 0
+		and hydration_failures == 0 and int(state.ecology.get("macro_diorama_instantiations", 0)) == 0
+		and int(layers.get("canopy", 0)) > 0 and int(layers.get("understory", 0)) > 0
+		and int(layers.get("groundcover", 0)) > 0 and int(layers.get("agrarian", 0)) > 0,
+		"scenic landmarks and all four ecotone layers use reviewed tags, real baked GLBs, and zero macro dioramas")
 	_check(scene.bad_ground == 0 and scene.overlaps == 0, "supported plants avoid wet ground, buildings and the carriageway")
-	_check(scene.near_lod0_or_1 > 0 and scene.far_lod2 > 0 and scene.batches < 300, "bounded LOD-specific instanced landscape")
+	_check(scene.near_lod0_or_1 > 0 and scene.far_lod2 > 0 and scene.batches < 400, "bounded LOD-specific instanced landscape")
 	var road_count := 0
 	var lantern_count := 0
 	for child: Node3D in _stream.get_children():

@@ -32,6 +32,7 @@ extends SceneTree
 const STREAMER_PATH: String = "res://scripts/seed_terrain_streamer.gd"
 const BUDGET_PATH: String = "res://scripts/seed_terrain_stream_budget.gd"
 const SERVICES_DIR: String = "res://scripts/terrain_services/"
+const GOLDEN_NO_CATALOG_DIR: String = "res://assets/__m2_11_golden_no_catalog__"
 
 const TEST_SEED: int = 20261224
 const TEST_TIER: String = "Low"
@@ -283,7 +284,7 @@ static func digest_coordinator_state(state: Dictionary) -> String:
 # Sections
 # ------------------------------------------------------------------------------
 
-func _new_streamer(forced_fallback: bool = false) -> Node3D:
+func _new_streamer(forced_fallback: bool = false, catalog_dir: String = "") -> Node3D:
 	var script: GDScript = load(STREAMER_PATH) as GDScript
 	if forced_fallback:
 		script = GDScript.new()
@@ -291,6 +292,8 @@ func _new_streamer(forced_fallback: bool = false) -> Node3D:
 		script.reload()
 	var s: Node3D = script.new() as Node3D
 	s.name = "M211Streamer"
+	if not catalog_dir.is_empty():
+		s.call("set_catalog_dir", catalog_dir)
 	root.add_child(s)
 	return s
 
@@ -318,14 +321,19 @@ func _free_streamer(s: Node3D) -> void:
 func _test_legacy_parity() -> void:
 	await _check_legacy_parity(false)
 	await _check_legacy_parity(true)
+	await _check_catalog_scatter_parity()
 
 
 func _check_legacy_parity(forced_fallback: bool) -> void:
-	var a: Node3D = _new_streamer(forced_fallback)
+	# The pre-decomposition monolith golden digests (commit 073ddc2c) were captured
+	# with procedural scatter meshes (no untracked res://assets/catalog/*.glb). Pin
+	# catalog_dir to an empty path so golden parity is invariant to local disk catalog
+	# presence, while _check_catalog_scatter_parity() below verifies the live catalog path.
+	var a: Node3D = _new_streamer(forced_fallback, GOLDEN_NO_CATALOG_DIR)
 	var res_a: Dictionary = run_legacy_travel(a)
 	var native_mounted: bool = a.get_node_or_null("SeedWorldGenNode") != null
 	_free_streamer(a)
-	var b: Node3D = _new_streamer(forced_fallback)
+	var b: Node3D = _new_streamer(forced_fallback, GOLDEN_NO_CATALOG_DIR)
 	var res_b: Dictionary = run_legacy_travel(b)
 	_free_streamer(b)
 	var mode: String = "rust" if native_mounted else "fallback"
@@ -347,6 +355,31 @@ func _check_legacy_parity(forced_fallback: bool) -> void:
 	_check(not golden.is_empty(), "golden legacy digest must exist for mode '%s'" % mode)
 	for k: String in golden.keys():
 		_check(str(res_a.get(k, "")) == str(golden[k]), "legacy parity mismatch for %s.%s: got=%s golden=%s" % [mode, k, str(res_a.get(k, "")), str(golden[k])])
+
+
+func _check_catalog_scatter_parity() -> void:
+	# When res://assets/catalog is present on disk, verify that real multi-variant
+	# catalog scatter loads deterministically and preserves terrain geometry, chunk
+	# schedule, and aggregate stats identically against the monolith goldens.
+	var catalog_abs: String = ProjectSettings.globalize_path("res://assets/catalog")
+	if not DirAccess.dir_exists_absolute(catalog_abs):
+		return
+	var a: Node3D = _new_streamer(false)
+	var res_a: Dictionary = run_legacy_travel(a)
+	var loaded_ids: Dictionary = a.call("get_loaded_catalog_scatter_ids") as Dictionary
+	var native_mounted: bool = a.get_node_or_null("SeedWorldGenNode") != null
+	_free_streamer(a)
+	if loaded_ids.is_empty():
+		return
+	var b: Node3D = _new_streamer(false)
+	var res_b: Dictionary = run_legacy_travel(b)
+	_free_streamer(b)
+	for k: String in ["init_chunks", "steps_sha", "chunks_sha", "chunk_count", "tree_sha", "stats_sha"]:
+		_check(res_a[k] == res_b[k], "catalog-backed travel must be deterministic across instances (%s)" % k)
+	var mode: String = "rust" if native_mounted else "fallback"
+	var golden: Dictionary = (GOLDEN.get(mode, {}) as Dictionary).get("legacy", {}) as Dictionary
+	for k: String in ["init_chunks", "steps_sha", "chunk_count", "stats_sha"]:
+		_check(str(res_a.get(k, "")) == str(golden[k]), "catalog-backed terrain/stats parity mismatch for %s.%s" % [mode, k])
 
 
 func _test_fallback_parity() -> void:
