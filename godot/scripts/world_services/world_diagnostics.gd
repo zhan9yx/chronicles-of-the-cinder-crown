@@ -10,9 +10,11 @@ var _sample_count: int = 0
 var _last_tick_observed: int = -1
 var _health_alerts: Array[Dictionary] = []
 
-# Single-owner v0.4 performance telemetry handle
+# Single-owner v0.4 performance telemetry handle & M4-02 PerfCapture session bridge
 var _perf_telemetry_v2: Node = null
 var _using_v04_perf_telemetry: bool = false
+var _perf_capture: Node = null
+var _last_perf_receipt: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -567,7 +569,76 @@ func get_city_wilderness_richness_status() -> Dictionary:
 	}
 
 
+func _ensure_perf_capture() -> Node:
+	if _perf_capture != null and is_instance_valid(_perf_capture):
+		return _perf_capture
+	var pc_script: Script = load("res://scripts/perf_capture.gd") as Script
+	if pc_script == null:
+		return null
+	var inst: Node = pc_script.new() as Node
+	if inst == null:
+		return null
+	inst.name = "M4PerfCapture"
+	_perf_capture = inst
+	var w: Variant = _world()
+	if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+		attach_owned_node(_perf_capture, _context.world_root)
+	if w != null and _perf_capture.has_method("bind_capture_targets"):
+		var vp: Viewport = w.get_viewport() if w.has_method("get_viewport") else null
+		_perf_capture.call("bind_capture_targets", w, vp)
+	return _perf_capture
+
+
+func begin_perf_session(options: Dictionary = {}) -> Dictionary:
+	var pc: Node = _ensure_perf_capture()
+	if pc == null or not pc.has_method("begin_session"):
+		return {"ok": false, "reason": "perf_capture_unavailable"}
+	var opts: Dictionary = options.duplicate(true)
+	if not opts.has("quality_tier") and _world() != null:
+		opts["quality_tier"] = str(_world()._quality_tier)
+	return pc.call("begin_session", opts) as Dictionary
+
+
+func record_perf_frame(cpu_frame_ms: float, gpu_frame_ms: Variant = "unknown", breakdown: Dictionary = {}) -> void:
+	if _perf_capture == null or not is_instance_valid(_perf_capture):
+		return
+	if _perf_capture.has_method("record_frame"):
+		_perf_capture.call("record_frame", cpu_frame_ms, gpu_frame_ms, breakdown)
+
+
+func finish_perf_session() -> Dictionary:
+	if _perf_capture == null or not is_instance_valid(_perf_capture) or not _perf_capture.has_method("finish_session"):
+		return {}
+	_last_perf_receipt = _perf_capture.call("finish_session") as Dictionary
+	var pres: RefCounted = _peer(&"world_presentation")
+	if pres != null and pres.has_method("update_perf_debug_overlay"):
+		pres.call("update_perf_debug_overlay", _last_perf_receipt)
+	return _last_perf_receipt.duplicate(true)
+
+
+func export_perf_receipt_json(out_path: String, receipt: Dictionary = {}) -> Error:
+	var pc: Node = _ensure_perf_capture()
+	if pc == null or not pc.has_method("export_perf_receipt_json") and not pc.has_method("export_receipt_json"):
+		return ERR_UNAVAILABLE
+	var payload: Dictionary = receipt if not receipt.is_empty() else _last_perf_receipt
+	if pc.has_method("export_receipt_json"):
+		return int(pc.call("export_receipt_json", out_path, payload)) as Error
+	return ERR_UNAVAILABLE
+
+
+func get_last_perf_receipt() -> Dictionary:
+	return _last_perf_receipt.duplicate(true)
+
+
 func cleanup_diagnostics_runtime() -> void:
+	if _perf_capture != null and is_instance_valid(_perf_capture):
+		if _perf_capture.has_method("cleanup"):
+			_perf_capture.call("cleanup")
+		if _perf_capture.get_parent() != null:
+			_perf_capture.get_parent().remove_child(_perf_capture)
+		_perf_capture.free()
+	_perf_capture = null
+	_last_perf_receipt.clear()
 	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2):
 		if _perf_telemetry_v2.has_method("detach_and_cleanup"):
 			_perf_telemetry_v2.call("detach_and_cleanup")

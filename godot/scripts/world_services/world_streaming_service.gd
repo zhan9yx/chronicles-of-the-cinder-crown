@@ -2500,6 +2500,16 @@ func teardown_world_streaming_nodes() -> void:
 	_using_track_a3_world = false
 
 
+func report_frame_load_to_refinement(cpu_frame_ms: float, gpu_frame_ms: float = -1.0) -> Dictionary:
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var sched: Variant = _terrain_streamer.call("get_refinement_scheduler") if _terrain_streamer.has_method("get_refinement_scheduler") else _terrain_streamer.get("_refinement_scheduler")
+		if sched != null and sched.has_method("report_frame_load"):
+			sched.call("report_frame_load", cpu_frame_ms, gpu_frame_ms)
+			if sched.has_method("get_adaptive_throttle_state"):
+				return sched.call("get_adaptive_throttle_state") as Dictionary
+	return {"level": "none", "active": false}
+
+
 func cleanup_streaming_runtime() -> void:
 	if is_instance_valid(_native_visibility):
 		_native_visibility.clear()

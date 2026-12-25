@@ -457,8 +457,8 @@ async function readStory() {
     .filter(file => /^(quest|storyline|campaign).*\.json$/i.test(path.basename(file)));
   assert.equal(godotQuestData.length, 0, 'Unaccounted Godot quest export: ' + godotQuestData.join(', '));
 
-  // The legacy desktop starter list duplicates the Rust identities.
-  const legacy = 'godot/scripts/seed_world_main.gd';
+  // The desktop starter list mirrors the Rust identities in WorldQuestService (migrated from seed_world_main.gd in M4-01).
+  const legacy = 'godot/scripts/world_services/world_quest_service.gd';
   sameIds(find(bodyAfter(read(legacy), /var _quests: Array\[Dictionary\] = \[/), /"id":\s*"([^"]+)"/g),
     native.filter(({ row }) => row.kind === 'starter_guide').map(({ row }) => row.id), 'desktop starter IDs');
 

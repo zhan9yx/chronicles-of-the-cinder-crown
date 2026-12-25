@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Strictly headless (--headless); verifies end-to-end Godot + seed_gdext readiness:
 ## 1. World atlas (315 km^2, 5 capitals, 9 towns), native SeedSettlementNode reachability,
-##    SeedWorldAssetPool (3,067 entries, 0 semantic violations, rendezvous & macro-diorama guard),
+##    SeedWorldAssetPool (3,092 entries, 0 semantic violations, rendezvous & macro-diorama guard),
 ##    and SeedAssetHydrator real tracked m1_samples hydration.
 ## 2. 7-slot runtime wardrobe (multi-bone mount, always-visible guard, live pose tracking),
 ##    1,000-resident NPC crowd deterministic replay & MultiMesh RID release, and
@@ -173,7 +173,7 @@ func _test_atlas_settlements_pool_hydrator() -> void:
 	var pool := WorldPool.shared()
 	_check(bool(pool.status().get("ok", false)), "native SeedWorldAssetIndex loaded")
 	var summary := pool.index_summary()
-	_check(int(summary.get("entries", 0)) == 3067, "asset pool indexes 3,067 entries", str(summary.get("entries")))
+	_check(int(summary.get("entries", 0)) == 3092, "asset pool indexes 3,092 entries", str(summary.get("entries")))
 	_check(int(summary.get("semantic_violations", -1)) == 0, "zero semantic purpose-rule violations")
 	_check(pool.world_mesh_route("c1_biome_astral_meteor_fulgurite_crater") == "landform_recipe",
 		"landform prototypes stay fenced as landform_recipe")

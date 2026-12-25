@@ -2123,6 +2123,56 @@ func cleanup_presentation_runtime() -> void:
 	_sky_biome_cell = Vector2i.MAX
 	_sky_biome_alpine = false
 	_fixture_lighting = null
+	if _perf_debug_overlay != null and is_instance_valid(_perf_debug_overlay):
+		if _perf_debug_overlay.has_method("cleanup"):
+			_perf_debug_overlay.call("cleanup")
+		if _perf_debug_overlay.get_parent() != null:
+			_perf_debug_overlay.get_parent().remove_child(_perf_debug_overlay)
+		_perf_debug_overlay.free()
+	_perf_debug_overlay = null
+	_perf_debug_overlay_enabled = false
+
+
+var _perf_debug_overlay: Node = null
+var _perf_debug_overlay_enabled: bool = false
+
+
+func set_perf_debug_overlay_enabled(enabled: bool) -> bool:
+	_perf_debug_overlay_enabled = enabled
+	if not enabled:
+		if _perf_debug_overlay != null and is_instance_valid(_perf_debug_overlay):
+			if _perf_debug_overlay.has_method("set_opt_in_enabled"):
+				_perf_debug_overlay.call("set_opt_in_enabled", false)
+			elif _perf_debug_overlay is CanvasItem:
+				(_perf_debug_overlay as CanvasItem).visible = false
+		return false
+	if _perf_debug_overlay == null or not is_instance_valid(_perf_debug_overlay):
+		var ov_script: Script = load("res://scripts/performance/perf_debug_overlay.gd") as Script
+		if ov_script == null:
+			_perf_debug_overlay_enabled = false
+			return false
+		var inst: Node = ov_script.new() as Node
+		if inst == null:
+			_perf_debug_overlay_enabled = false
+			return false
+		inst.name = "M4PerfDebugOverlay"
+		_perf_debug_overlay = inst
+		if _presentation_root != null and is_instance_valid(_presentation_root):
+			attach_owned_node(_perf_debug_overlay, _presentation_root)
+		elif _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+			attach_owned_node(_perf_debug_overlay, _context.world_root)
+	if _perf_debug_overlay.has_method("set_opt_in_enabled"):
+		_perf_debug_overlay.call("set_opt_in_enabled", true)
+	elif _perf_debug_overlay is CanvasItem:
+		(_perf_debug_overlay as CanvasItem).visible = true
+	return true
+
+
+func update_perf_debug_overlay(receipt: Dictionary) -> void:
+	if not _perf_debug_overlay_enabled or _perf_debug_overlay == null or not is_instance_valid(_perf_debug_overlay):
+		return
+	if _perf_debug_overlay.has_method("update_from_receipt"):
+		_perf_debug_overlay.call("update_from_receipt", receipt)
 
 
 # ------------------------------------------------------------------------------

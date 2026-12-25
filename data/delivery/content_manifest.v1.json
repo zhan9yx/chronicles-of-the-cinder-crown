@@ -342,7 +342,7 @@
     "sourceRefs": [
       "rust/seed_core/fixtures/native/307a.json",
       "src/content/world_registry/40_local/quests.json",
-      "godot/scripts/seed_world_main.gd",
+      "godot/scripts/world_services/world_quest_service.gd",
       "godot/scripts/seed_npc_ecology_runtime.gd",
       "rust/seed_core/src/quest.rs",
       "src/domain/quests/seed/SeedRewards.js",
