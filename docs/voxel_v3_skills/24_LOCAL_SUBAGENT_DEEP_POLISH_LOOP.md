@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.8`, evolved `2026-12-25` across **`132` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `44` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.9`, evolved `2026-12-25` across **`136` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `48` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,11 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.9` (`2026-12-25`, Batch L2-Arch #34 `8396f245`, crossing `136` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **1-Vox-Thick Collars on Freestanding `+X`/`-X` Racks (`0.00` Asymmetric Pin Gap)**: On freestanding drying racks, stamp a 1-vox-thick brass collar strictly at `outX` and anchor the cloth pin at `outX + (outSide < 0 ? 0.25 : 0.75)` so greedy-meshed crossbars emit vertices at `0.00 vox` on both `-X` and `+X` sides; mount wall banners strictly inside flat shaft zones below stepped-pier necking caps (`rodY <= spring - 12`, `width <= pierWidth`) for `declipped: 0`.
+  - **Single `root` Inspection on Kinetic Subgrid Capture**: After manually calling `ctx.inspectGrid(g, 'root')` and `ctx.inspectGrid(subGrid, partId, [ox, oy, oz])`, pass `{ ...ctx, inspectGrid: undefined }` to `finish()` so `root` is never captured twice during Atlas GLB baking.
+  - **Dynamic Tapered Chimney Roof Cutouts & `paint()` Leather Preset**: Compute roof-deck chimney cutouts dynamically from tapered `chHalf(y)` at each slope row to prevent exposed attic floor corners; for hide/leather voxels, pair `paint('plaster', hex, { variance: 0.06 })` with canonical semantic key `'hide'` (`paint()` has no `'leather'` preset).
 
 - **`v2.8` (`2026-12-25`, Batch L2-Arch #33 `3d02505a`, crossing `132` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **Banner Crossbar vs. `clothPlacementSanitizer` (`declipped: 0` + `maxClothPinGapVoxels: 0.00` Simultaneously)**: Set `posY = rodY - (banH * 0.5) / VS` (banner top flush against crossbar underside `y = rodY`, never `rodY + 0.5` which clips crossbar voxels and shrinks height -> `declipped > 0`) and `posZ = backingOuterZ + dir * 0.72` (`0.045m` proud of the pier/wall face) with `>= 10` vox clearance above lower buttress ledges.

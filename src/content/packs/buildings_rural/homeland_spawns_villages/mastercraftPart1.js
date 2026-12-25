@@ -3363,7 +3363,7 @@ export const PART1_V3_CONFIGS = {
   // Orc Steppe Hunting (LA25)
   c6_homeland_orc_hide_yurt_lodge: laHomelandP1Spec(la25OrcHideYurtLodge, [139, 134, 148]),
   c6_homeland_orc_rib_butcher_shed: laHomelandP1Spec(la25OrcRibButcherShed, [178, 138, 142]),
-  c6_homeland_orc_pelt_bazaar_stall: laHomelandP1Spec(la25OrcPeltBazaarStall, [160, 128, 124]),
+  c6_homeland_orc_pelt_bazaar_stall: laHomelandP1Spec(la25OrcPeltBazaarStall, [160, 128, 125]),
   // Dragonkin Volcanic Ridge (LA26)
   c6_homeland_dragon_basalt_dwelling: laHomelandP1Spec(la26DragonBasaltDwelling, [165, 168, 126]),
   c6_homeland_dragon_magma_forge_shed: laHomelandP1Spec(la26DragonMagmaForgeShed, [152, 165, 146]),

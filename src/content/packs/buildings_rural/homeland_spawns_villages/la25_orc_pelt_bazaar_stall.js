@@ -1,40 +1,38 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_pelt_bazaar_stall.js
- * Session 4 LA25 Batch B - Orcish Pelt Bazaar Stall (`c6_homeland_orc_pelt_bazaar_stall`).
+ * Unified Single Gold Version (Batch L2-Arch #34) — Orcish Frontier Pelt Bazaar Stall:
+ * `c6_homeland_orc_pelt_bazaar_stall` (毛皮市摊 / Steppe Pelt and Leather Market Stall).
  *
- * V3 Mastercraft 1-story Orcish fur-trader market stall (`VS = 1/16m`, `GRADE = 14`, `minY = -0.875m`):
- * - Grounded Rough Basalt Plinth, Horned Timber Column Stone Pier Bases, Pelt Drying Rack Pedestals
- *   & Counter Stone Footings: 100% solid down to gy = 0.
- * - Four-Facade Orcish Frontier Relief: heavy notched dark timber horn-trusses, bone-tipped rafters,
- *   stitched rawhide & smoked-leather pitched canopy roof, front & side pelt drying frames with rolled
- *   furs and hanging bone merchant signboard, dyed hide drapes & tribal bazaar banners (`clothParts = 14`),
- *   rear curing/storage room with thick-timber transparent lattice windows (`glassPanes = 16`), and
- *   warm bone-cage hanging lanterns (`emissive_lamp`).
- * - Walkable 1-Story Interior: open-front pelt bazaar arcade and counter aisle connected through a wide
- *   timber arch to the rear hide-storage and settlement counting room.
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` (ID 29) and zero undeclared material keys (100% canonical semantic keys:
+ *   `stone`, `ashlar`, `plaster`, `timber`, `tile`, `hide`, `fur`, `silk`, `forged_metal`,
+ *   `iron`, `brass`, `emissive_lamp`, `emissive_rune`).
+ * - Preserves grounded rough-basalt plinth (`minY = 0`), horned timber colonnade, stitched rawhide
+ *   pitched canopy roof, curved tusk finials, pelt display counters, outdoor pelt drying racks,
+ *   walkable front bazaar arcade & rear hide-curing counting room, dry closed-shell basalt tanning
+ *   trough (`fluidContainers` + `fluidSources`, ZERO static water voxels), and steppe fire brazier.
+ * - 16 thick-timber lattice windows carved cleanly with exterior mullions at `d = 0..1` and glass panes
+ *   inset at `d = -3.0` (`+0.5` center offset on all 4 faces + attic gables carved after roof -> `0` occluded glass).
+ * - 3 separable canonical-material kinetic child groups (`pelt_stall_storage_door`, `pelt_stall_horn_sign`,
+ *   `pelt_stall_totem_lantern`) with exact `ctx.inspectGrid(subGrid, nodeName, voxelOffset)` registration.
+ * - Zero floating/dropped/shifted/declipped cloth (`0.00` vox pin gap on forged-iron crossbars with brass
+ *   collars at `t = -0.4, 0, +0.4`, awning valances tagged `kind: 'awning'`, drying-rack pelts tagged
+ *   `kind: 'bunting'`, RGB tint channels `<= 0xf0`).
+ * - Reconciled 8-socket `interactionSockets` + `atomicSpec.ports`, `storageProfile.slots === 16`,
+ *   `roomKit`, and frozen 10-field pure-data `frontageSpec` on all 5 required sites.
  */
 
-import {
-  VoxelCraftGrid,
-  shadeColorHex,
-} from '../../../../core/VoxelCraftKernel.js';
-import {
-  paint,
-  finish,
-} from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  wallFrame,
-  archRing,
-  steppedPier,
-} from '../../../../core/ArchitecturalRelief.js';
+import { VoxelCraftGrid, buildCraftAssetHandle, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c6_homeland_orc_pelt_bazaar_stall';
+export const id = 'c6_homeland_orc_pelt_bazaar_stall';
+export const entryId = id;
 
-const VS = 1 / 16; // 0.0625m (rural bazaar lattice)
-const GRADE = 14; // -0.875m slope-ready foundation depth
-const PLATE = 76; // Main eaves & horn-beam plate (62 cells = 3.875m)
+const VS = 1 / 16; // 0.0625m
+const GRADE = 14; // Basalt plinth top height (0.875m above ground y = 0)
+const PLATE = 76; // Main eaves & horn-beam plate
 
-// Main 1-story Orcish pelt bazaar envelope
 const A = 24;
 const B = 136;
 const C = 28;
@@ -46,6 +44,45 @@ const GRID_W = 160;
 const GRID_H = 128;
 const GRID_D = 152;
 
+// Dry-masonry basalt hide-soaking & tanning trough inside front-east arcade bay (ZERO static water)
+const VAT_X0 = B - 28; // 108
+const VAT_X1 = B - 6;  // 130
+const VAT_Z0 = SPLIT_Z + 12; // 90
+const VAT_Z1 = SPLIT_Z + 26; // 104
+const VAT_FLOOR_Y = GRADE + 3; // 17
+const VAT_RIM_Y = GRADE + 11;  // 25
+
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_HIDE = 'hide';
+const MAT_FUR = 'fur';
+const MAT_SILK = 'silk';
+const MAT_METAL = 'forged_metal';
+const MAT_IRON = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_LAMP = 'emissive_lamp';
+const MAT_RUNE = 'emissive_rune';
+
+const DOOR_NODE = 'pelt_stall_storage_door';
+const SIGN_NODE = 'pelt_stall_horn_sign';
+const LANTERN_NODE = 'pelt_stall_totem_lantern';
+
+// Nominal occupied center: X = 0..159 (cx = 80.0), Z = 17..138 (cz = 78.0), Y = 0..127
+const NOMINAL_CX = 80.0;
+const NOMINAL_CZ = 78.0;
+
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+const toWorldX = (vx, cx = NOMINAL_CX) => r4((vx - cx) * VS);
+const toWorldY = (vy) => r4(vy * VS);
+const toWorldZ = (vz, cz = NOMINAL_CZ) => r4((vz - cz) * VS);
+
+const STORY1_M = r4((PLATE - GRADE) * VS); // 3.875m
+
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
@@ -56,133 +93,471 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-const STORY1_M = +((PLATE - GRADE) * VS).toFixed(6); // 3.875m
+// Pure-data dry closed-shell basalt hide-soaking & tanning trough (ZERO static water voxels)
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'basalt_tanning_soak_vat',
+    kind: 'basalt_tanning_trough',
+    closedShell: true,
+    dryShell: true,
+    initialMass: 0,
+    capacityL: 680,
+    spillRimY: toWorldY(VAT_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'basalt_tanning_soak_vat_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: toWorldX((VAT_X0 + VAT_X1 + 1) * 0.5),
+          y: toWorldY(VAT_RIM_Y),
+          z: toWorldZ((VAT_Z0 + VAT_Z1 + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.35,
+      }),
+      Object.freeze({
+        id: 'basalt_tanning_soak_vat_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({
+          x: toWorldX(VAT_X1 - 2),
+          y: toWorldY(VAT_RIM_Y + 6),
+          z: toWorldZ((VAT_Z0 + VAT_Z1 + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: -0.7, y: -0.7, z: 0 }),
+        radiusM: 0.14,
+      }),
+    ]),
+  }),
+]);
 
-export const interiorMeta = Object.freeze({
-  plan: facadePlan,
-  storyHeightsMeters: Object.freeze([STORY1_M]),
-  doorClearanceMeters: Object.freeze({
-    width: +(32 * VS).toFixed(5),
-    height: +(42 * VS).toFixed(5),
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'basalt_tanning_soak_vat_source',
+    kind: 'spout_inlet',
+    containerId: 'basalt_tanning_soak_vat',
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: toWorldX(VAT_X1 - 2),
+      y: toWorldY(VAT_RIM_Y + 6),
+      z: toWorldZ((VAT_Z0 + VAT_Z1 + 1) * 0.5),
+    }),
+    normal: Object.freeze({ x: -0.7, y: -0.7, z: 0 }),
+    radiusM: 0.14,
   }),
-  doorBaseY: 0,
-  door: Object.freeze({
-    cellX: MID,
-    cellY: GRADE,
-    cellZ: D,
-    widthCells: 32,
-    heightCells: 42,
-  }),
-  footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(5),
-    +((D - C - 6) * VS).toFixed(5),
-  ]),
-  rooms: Object.freeze([
+]);
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 10.0,
+  depthM: 7.625,
+  storeyHeightsM: Object.freeze([STORY1_M]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.75,
+  joinEdges: Object.freeze([
     Object.freeze({
-      id: 'orc_pelt_bazaar_aisle',
-      name: '前敞毛皮货摊通道',
-      floor: 0,
-      floorY: 0,
-      ceilingM: STORY1_M,
-      kind: 'bazaar_market_aisle',
+      side: 'front',
+      kind: 'horned_timber_pelt_bazaar_arcade_facade',
+      planeCoordM: 3.8125,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 10.0,
+      flushFace: false,
+      cornerType: 'basalt_plinth_and_horned_post',
     }),
     Object.freeze({
-      id: 'rear_hide_counting_room',
-      name: '后侧贮皮结算间',
-      floor: 0,
-      floorY: 0,
-      ceilingM: STORY1_M,
-      kind: 'pelt_storage_counting_room',
+      side: 'rear',
+      kind: 'basalt_dado_curing_shed_and_barrel_rack_facade',
+      planeCoordM: -3.8125,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 10.0,
+      flushFace: false,
+      cornerType: 'basalt_stepped_pier',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'west_pelt_drying_rack_and_gable_facade',
+      planeCoordM: -5.0,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 7.625,
+      flushFace: false,
+      cornerType: 'basalt_stepped_pier',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'east_pelt_drying_rack_and_tanning_bay_facade',
+      planeCoordM: 5.0,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 7.625,
+      flushFace: false,
+      cornerType: 'basalt_stepped_pier',
     }),
   ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'hide_room_door',
+      kind: 'main_door',
+      side: 'front',
+      clearWidthM: r4(28 * VS),
+      clearHeightM: r4(38 * VS),
+      localPos: Object.freeze([toWorldX(MID), toWorldY(GRADE + 1), toWorldZ(SPLIT_Z)]),
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze([-5.0, -3.8125]),
+    Object.freeze([5.0, -3.8125]),
+    Object.freeze([5.0, 3.8125]),
+    Object.freeze([-5.0, 3.8125]),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({ zone: 'plinth', materialKey: MAT_STONE, surfaceKit: 'steppe_basalt_plinth' }),
+    Object.freeze({ zone: 'dado', materialKey: MAT_ASHLAR, surfaceKit: 'rough_basalt_masonry' }),
+    Object.freeze({ zone: 'upper_wall', materialKey: MAT_PLASTER, surfaceKit: 'smoked_clay_plaster' }),
+    Object.freeze({ zone: 'frame', materialKey: MAT_TIMBER, surfaceKit: 'charred_pine_horn_truss' }),
+    Object.freeze({ zone: 'roof', materialKey: MAT_HIDE, surfaceKit: 'stitched_rawhide_canopy' }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({ id: 'fix_horn_sign', kind: 'hanging_sign', side: 'front', localPos: Object.freeze([toWorldX(MID), toWorldY(GRADE + 58), toWorldZ(D + 5)]) }),
+    Object.freeze({ id: 'fix_totem_lantern', kind: 'hanging_lantern', side: 'front', localPos: Object.freeze([toWorldX(MID), toWorldY(PLATE - 5), toWorldZ(SPLIT_Z + 18)]) }),
+    Object.freeze({ id: 'fix_tanning_vat', kind: 'fluid_container', side: 'right', localPos: Object.freeze([toWorldX((VAT_X0 + VAT_X1 + 1) * 0.5), toWorldY(VAT_RIM_Y), toWorldZ((VAT_Z0 + VAT_Z1 + 1) * 0.5)]) }),
+  ]),
+});
+
+function makeSocket(sockId, kind, label, pos, facing) {
+  const [x, y, z] = pos;
+  const dx = facing === '+X' ? 0.6 : facing === '-X' ? -0.6 : 0;
+  const dz = facing === '+Z' ? 0.6 : facing === '-Z' ? -0.6 : 0;
+  return Object.freeze({
+    id: sockId,
+    kind,
+    label,
+    position: Object.freeze([x, y, z]),
+    facing,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: r3(x + dx), y, z: r3(z + dz) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x, y, z }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: r3(x + dx * 1.2), y, z: r3(z + dz * 1.2) }) }),
+  });
+}
+
+export const interactionSockets = Object.freeze([
+  makeSocket('hide_room_door', 'door', '生皮储藏室木门', [toWorldX(MID), toWorldY(GRADE + 1), toWorldZ(SPLIT_Z)], '+Z'),
+  makeSocket('pelt_trade_counter', 'counter', '狼皮鞍具交易柜台', [toWorldX(A + 16), toWorldY(GRADE + 1), toWorldZ(D - 2)], '+Z'),
+  makeSocket('tanning_soak_trough', 'water', '东侧玄武岩硝皮水槽', [toWorldX((VAT_X0 + VAT_X1 + 1) * 0.5), toWorldY(GRADE + 1), toWorldZ(VAT_Z1 + 2)], '+Z'),
+  makeSocket('pelt_bale_strongbox', 'storage', '铁箍毛皮货箱', [toWorldX(A + 20), toWorldY(GRADE + 1), toWorldZ(C + 16)], '+Z'),
+  makeSocket('leather_curing_bench', 'station', '熟皮刮削工作台', [toWorldX(B - 25), toWorldY(GRADE + 1), toWorldZ(C + 16)], '+Z'),
+  makeSocket('trader_fur_stool', 'seat', '兽皮木墩座', [toWorldX(A + 23), toWorldY(GRADE + 1), toWorldZ(C + 25)], '-Z'),
+  makeSocket('bazaar_barter_tally', 'text', '草原皮货以物易物牌', [toWorldX(MID - 22), toWorldY(GRADE + 22), toWorldZ(SPLIT_Z + 2)], '+Z'),
+  makeSocket('hearth_brazier_warmth', 'light', '玄武岩暖炉火盆', [toWorldX(B - 14), toWorldY(GRADE + 1), toWorldZ(D - 10)], '+Z'),
+]);
+
+export const furnishingMeta = Object.freeze({
+  style: 'steppe_nomad_pelt_bazaar',
+  furniture: Object.freeze([
+    Object.freeze({ id: 'pelt_display_counter', kind: 'counter', label: '熏松木皮货交易案' }),
+    Object.freeze({ id: 'basalt_tanning_vat', kind: 'basin', label: '玄武岩硝皮浸水槽' }),
+    Object.freeze({ id: 'pelt_bale_strongbox', kind: 'chest', label: '铁箍毛皮货箱' }),
+    Object.freeze({ id: 'leather_curing_bench', kind: 'workbench', label: '熟皮刮削工作台' }),
+    Object.freeze({ id: 'steppe_fire_brazier', kind: 'brazier', label: '玄武岩暖炉火盆' }),
+  ]),
+  storageProfile: Object.freeze({
+    kind: 'pelt_bale_strongbox',
+    slots: 16,
+  }),
+  interactionSockets,
+});
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    id: DOOR_NODE,
+    node: DOOR_NODE,
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([toWorldX(MID - 13), toWorldY(GRADE + 1), toWorldZ(SPLIT_Z - 1)]),
+    amplitude: 1.45,
+    speed: 2.0,
+  }),
+  Object.freeze({
+    id: SIGN_NODE,
+    node: SIGN_NODE,
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toWorldX(MID + 0.5), toWorldY(GRADE + 59), toWorldZ(D + 5.5)]),
+    amplitude: 0.14,
+    speed: 1.5,
+    phase: 0.3,
+  }),
+  Object.freeze({
+    id: LANTERN_NODE,
+    node: LANTERN_NODE,
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toWorldX(MID + 0.5), toWorldY(PLATE - 4), toWorldZ(SPLIT_Z + 18.5)]),
+    amplitude: 0.15,
+    speed: 1.35,
+    phase: 1.2,
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'hide_room_door',
+      kind: 'door',
+      socket: 'hide_room_door',
+      node: DOOR_NODE,
+      at: Object.freeze([toWorldX(MID), toWorldY(GRADE + 1), toWorldZ(SPLIT_Z)]),
+    }),
+    Object.freeze({
+      id: 'pelt_trade_counter',
+      kind: 'counter',
+      socket: 'pelt_trade_counter',
+      at: Object.freeze([toWorldX(A + 16), toWorldY(GRADE + 1), toWorldZ(D - 2)]),
+    }),
+    Object.freeze({
+      id: 'tanning_soak_trough',
+      kind: 'water',
+      socket: 'tanning_soak_trough',
+      at: Object.freeze([toWorldX((VAT_X0 + VAT_X1 + 1) * 0.5), toWorldY(VAT_RIM_Y), toWorldZ((VAT_Z0 + VAT_Z1 + 1) * 0.5)]),
+    }),
+    Object.freeze({
+      id: 'pelt_bale_strongbox',
+      kind: 'storage',
+      socket: 'pelt_bale_strongbox',
+      at: Object.freeze([toWorldX(A + 20), toWorldY(GRADE + 1), toWorldZ(C + 16)]),
+      accepts: Object.freeze(['pelt', 'leather', 'bone', 'tinder']),
+      slots: 16,
+    }),
+    Object.freeze({
+      id: 'leather_curing_bench',
+      kind: 'station',
+      socket: 'leather_curing_bench',
+      domain: 'leatherworking',
+      at: Object.freeze([toWorldX(B - 25), toWorldY(GRADE + 1), toWorldZ(C + 16)]),
+    }),
+    Object.freeze({
+      id: 'trader_fur_stool',
+      kind: 'seat',
+      socket: 'trader_fur_stool',
+      at: Object.freeze([toWorldX(A + 23), toWorldY(GRADE + 1), toWorldZ(C + 25)]),
+    }),
+    Object.freeze({
+      id: 'bazaar_barter_tally',
+      kind: 'text',
+      socket: 'bazaar_barter_tally',
+      at: Object.freeze([toWorldX(MID - 22), toWorldY(GRADE + 22), toWorldZ(SPLIT_Z + 2)]),
+    }),
+    Object.freeze({
+      id: 'hearth_brazier_warmth',
+      kind: 'light',
+      socket: 'hearth_brazier_warmth',
+      at: Object.freeze([toWorldX(B - 14), toWorldY(GRADE + 8), toWorldZ(D - 10)]),
+    }),
+  ]),
+});
+
+export const moduleMeta = Object.freeze({
+  id: entryId,
+  entryId,
+  category: 'building',
+  culture: 'orc_steppe',
+  voxelSizeMeters: VS,
+  frontageSpec,
 });
 
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'orc_pelt_bazaar_stall',
+  name: '毛皮市摊',
+  nameEn: 'Steppe Pelt and Leather Market Stall',
   category: 'building',
+  baseClass: 'ArchitecturalBuildingBase',
   stories: 1,
   voxelSizeMeters: VS,
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D]),
   minY: 0,
+  frontageSpec,
 });
 
-function _coarse2(kind, hex, step = 16) {
-  const fn = paint(kind, hex);
-  return (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
+function buildInteriorMeta() {
+  return Object.freeze({
+    plan: facadePlan,
+    storyHeightsMeters: Object.freeze([STORY1_M]),
+    doorClearanceMeters: Object.freeze({
+      width: r4(28 * VS),
+      height: r4(38 * VS),
+    }),
+    doorBaseY: toWorldY(GRADE + 1),
+    door: Object.freeze({
+      cellX: MID,
+      cellY: GRADE,
+      cellZ: D,
+      widthCells: 32,
+      heightCells: 42,
+    }),
+    footprintMeters: Object.freeze([
+      r4((B - A - 6) * VS),
+      r4((D - C - 6) * VS),
+    ]),
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'orc_pelt_bazaar_aisle',
+        name: '前敞毛皮货摊通道',
+        floor: 0,
+        floorY: toWorldY(GRADE),
+        ceilingM: STORY1_M,
+        kind: 'bazaar_market_aisle',
+      }),
+      Object.freeze({
+        id: 'rear_hide_counting_room',
+        name: '后侧贮皮结算间',
+        floor: 0,
+        floorY: toWorldY(GRADE),
+        ceilingM: STORY1_M,
+        kind: 'pelt_storage_counting_room',
+      }),
+    ]),
+  });
 }
-function makeRoughBasalt(_loHex, hiHex) {
-  return _coarse2('ashlar', hiHex, 16);
+
+export const interiorMeta = buildInteriorMeta();
+
+function orthoPaint(kind, hex, plane, opts = {}) {
+  const fn = paint(kind, hex, { plane, ...opts });
+  const qAxis = opts.quantizeNormal ?? 1;
+  return (x, y, z) => {
+    if (plane === 'xy') return fn(x, y, Math.floor(z / qAxis) * qAxis);
+    if (plane === 'zy') return fn(Math.floor(x / qAxis) * qAxis, y, z);
+    return fn(x, Math.floor(y / qAxis) * qAxis, z);
+  };
 }
-function makeCharredTimber(hex) {
-  return _coarse2('timber', hex, 16);
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = MAT_ASHLAR) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
 }
-function makeStitchedHideRoof(baseHex, altHex, _seamHex) {
-  return (x, _y, z) => ((Math.floor(x / 24) + Math.floor(z / 20)) % 2 === 0 ? baseHex : altHex);
+
+function semanticWallFrame(g, face, plane, defaultMat = MAT_TIMBER) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => {
+    if (col === 0) {
+      const side = face === 'left' || face === 'right';
+      const sign = face === 'left' || face === 'rear' ? -1 : 1;
+      const p0 = side ? [plane + sign * d0, v0, u0] : [u0, v0, plane + sign * d0];
+      const p1 = side ? [plane + sign * d1, v1, u1] : [u1, v1, plane + sign * d1];
+      g.clearBox(
+        Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2]),
+        Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2]),
+      );
+      return;
+    }
+    raw(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+  };
 }
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function createGridMapper(occ) {
+  return {
+    toX: (x) => r4((x - occ.cx) * VS),
+    toY: (y) => r4((y - occ.minY) * VS),
+    toZ: (z) => r4((z - occ.cz) * VS),
+    sizeW: r4((occ.maxX - occ.minX + 1) * VS),
+    sizeH: r4((occ.maxY - occ.minY + 1) * VS),
+    sizeD: r4((occ.maxZ - occ.minZ + 1) * VS),
+  };
+}
+
 function makeFurPelt(baseHex, tipHex) {
   const lo = shadeColorHex(baseHex, 0.88);
   const hi = shadeColorHex(tipHex, 1.04);
   return (x, y, z) => {
-    const h = (Math.floor(x / 4) + Math.floor(y / 4) + Math.floor(z / 4)) % 5;
+    const h = (Math.floor(x / 3) + Math.floor(y / 3) + Math.floor(z / 3)) % 5;
     if (h === 0) return lo;
     if (h === 4) return hi;
     return baseHex;
   };
 }
 
-function makeGridMapper(g) {
-  const halfW = g.dimX / 2;
-  const halfD = g.dimZ / 2;
+function makePalette() {
   return {
-    toX: (gx) => +((gx - halfW) * VS).toFixed(5),
-    toY: (gy) => +((gy - GRADE) * VS).toFixed(5),
-    toZ: (gz) => +((gz - halfD) * VS).toFixed(5),
+    basaltXY: orthoPaint('ashlar', 0x5c5550, 'xy', { courseH: 6, blockW: 12 }),
+    basaltZY: orthoPaint('ashlar', 0x5c5550, 'zy', { courseH: 6, blockW: 12 }),
+    basaltXZ: orthoPaint('ashlar', 0x58524d, 'xz', { blockW: 10, blockD: 10 }),
+    basaltDarkXY: orthoPaint('ashlar', 0x453f3b, 'xy', { courseH: 6, blockW: 12 }),
+    basaltDarkZY: orthoPaint('ashlar', 0x453f3b, 'zy', { courseH: 6, blockW: 12 }),
+    basaltDarkFlat: 0x453f3b,
+    timberXY: orthoPaint('timber', 0x4b3322, 'xy'),
+    timberZY: orthoPaint('timber', 0x4b3322, 'zy'),
+    timberFlat: 0x4b3322,
+    timberLightXY: orthoPaint('timber', 0x6b4a30, 'xy'),
+    timberLightZY: orthoPaint('timber', 0x6b4a30, 'zy'),
+    timberLightFlat: 0x6b4a30,
+    plankFloorXZ: orthoPaint('timber', 0x5c3e28, 'xz'),
+    plasterXY: orthoPaint('plaster', 0x9c886e, 'xy', { variance: 0.06 }),
+    plasterZY: orthoPaint('plaster', 0x9c886e, 'zy', { variance: 0.06 }),
+    hideRoof: (x, _y, z) => ((Math.floor(x / 18) + Math.floor(z / 16)) % 2 === 0 ? 0x8c5630 : 0x734224),
+    hideRidge: (x, _y, z) => ((Math.floor(x / 16) + Math.floor(z / 14)) % 2 === 0 ? 0x9e3d28 : 0x7d2d1d),
+    furWolf: makeFurPelt(0x6e6a66, 0x8f8a82),
+    furBear: makeFurPelt(0x4a3222, 0x694932),
+    furBoar: makeFurPelt(0x7c462a, 0x9c5e3a),
+    furCrimson: makeFurPelt(0x8e2c24, 0xb03c30),
+    ivoryBone: paint('plaster', 0xdcd0b4, { variance: 0.04 }),
+    ivoryFlat: 0xdcd0b4,
+    iron: paint('metal', 0x323438, { variance: 0.05 }),
+    ironFlat: 0x323438,
+    brass: paint('metal', 0xb08238, { variance: 0.05 }),
+    brassBright: 0xc29442,
+    strapFlat: 0x2f1e14,
+    lamp: 0xf0be64,
+    fireGlow: 0xee8a34,
+    runeAmber: 0xf0b24a,
   };
 }
 
-function buildShellSpec(mapper, glassSpecs) {
-  const openings = [];
-  for (const w of glassSpecs) {
-    openings.push(
-      Object.freeze({
-        kind: 'window',
-        face: w.face,
-        center: Object.freeze([
-          mapper.toX(w.cx),
-          mapper.toY(w.cy),
-          mapper.toZ(w.cz),
-        ]),
-        sizeMeters: Object.freeze([
-          +(w.wCells * VS).toFixed(5),
-          +(w.hCells * VS).toFixed(5),
-        ]),
-      }),
-    );
-  }
-  openings.push(
-    Object.freeze({
-      kind: 'portal',
-      face: 'front',
-      center: Object.freeze([
-        mapper.toX(MID),
-        mapper.toY(GRADE + 21),
-        mapper.toZ(D),
-      ]),
-      sizeMeters: Object.freeze([
-        +(32 * VS).toFixed(5),
-        +(42 * VS).toFixed(5),
-      ]),
-    }),
-  );
-  return Object.freeze({
-    openings: Object.freeze(openings),
-  });
-}
-
-function drawCurvedTusk(g, x0, y0, z0, dx, dy, dz, steps, rStart, rEnd, matFn) {
+function drawCurvedTusk(g, x0, y0, z0, dx, dy, dz, steps, rStart, rEnd, P) {
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const curve = Math.sin(t * Math.PI * 0.65);
@@ -190,383 +565,377 @@ function drawCurvedTusk(g, x0, y0, z0, dx, dy, dz, steps, rStart, rEnd, matFn) {
     const py = Math.round(y0 + dy * t + curve * 5);
     const pz = Math.round(z0 + dz * t);
     const r = Math.max(1, Math.round(rStart * (1 - t) + rEnd * t));
-    g.box(px - r, py - r, pz - r, px + r, py + r, pz + r, matFn);
+    clampBox(g, px - r, py - r, pz - r, px + r, py + r, pz + r, P.ivoryBone, MAT_ASHLAR);
   }
 }
 
-function drawBoneLantern(g, cx, topY, cz, ironHex, boneHex, lampHex) {
-  // Hanging iron chain
-  g.box(cx, topY - 4, cz, cx, topY, cz, ironHex, 'forged_metal');
-  // Bone cap
-  g.box(cx - 2, topY - 6, cz - 2, cx + 2, topY - 5, cz + 2, boneHex);
-  // Warm glow core
-  g.box(cx - 1, topY - 11, cz - 1, cx + 1, topY - 7, cz + 1, lampHex, 'emissive_lamp');
-  // Corner bone ribs
-  g.box(cx - 2, topY - 11, cz - 2, cx - 2, topY - 7, cz - 2, boneHex);
-  g.box(cx + 2, topY - 11, cz - 2, cx + 2, topY - 7, cz - 2, boneHex);
-  g.box(cx - 2, topY - 11, cz + 2, cx - 2, topY - 7, cz + 2, boneHex);
-  g.box(cx + 2, topY - 11, cz + 2, cx + 2, topY - 7, cz + 2, boneHex);
-  // Lower iron finial
-  g.box(cx - 1, topY - 13, cz - 1, cx + 1, topY - 12, cz + 1, ironHex, 'forged_metal');
+function drawBoneLantern(g, cx, topY, cz, P) {
+  clampBox(g, cx, topY - 4, cz, cx, topY, cz, P.ironFlat, MAT_METAL);
+  clampBox(g, cx - 2, topY - 6, cz - 2, cx + 2, topY - 5, cz + 2, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, cx - 1, topY - 11, cz - 1, cx + 1, topY - 7, cz + 1, P.lamp, MAT_LAMP);
+  clampBox(g, cx - 2, topY - 11, cz - 2, cx - 2, topY - 7, cz - 2, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, cx + 2, topY - 11, cz - 2, cx + 2, topY - 7, cz - 2, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, cx - 2, topY - 11, cz + 2, cx - 2, topY - 7, cz + 2, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, cx + 2, topY - 11, cz + 2, cx + 2, topY - 7, cz + 2, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, cx - 1, topY - 13, cz - 1, cx + 1, topY - 12, cz + 1, P.ironFlat, MAT_METAL);
 }
 
-function drawRolledPelt(g, x0, y0, z0, lenX, lenZ, furFn, strapHex) {
-  g.box(x0, y0, z0, x0 + lenX, y0 + 4, z0 + lenZ, furFn);
-  g.box(x0 + 1, y0 + 5, z0 + 1, x0 + lenX - 1, y0 + 5, z0 + lenZ - 1, furFn);
+function drawRolledPelt(g, x0, y0, z0, lenX, lenZ, furFn, P) {
+  clampBox(g, x0, y0, z0, x0 + lenX, y0 + 4, z0 + lenZ, furFn, MAT_FUR);
+  clampBox(g, x0 + 1, y0 + 5, z0 + 1, x0 + lenX - 1, y0 + 5, z0 + lenZ - 1, furFn, MAT_FUR);
   if (lenX >= lenZ) {
     const mx = Math.floor(x0 + lenX / 2);
-    g.box(mx - 1, y0, z0, mx + 1, y0 + 5, z0 + lenZ, strapHex);
+    clampBox(g, mx - 1, y0, z0, mx + 1, y0 + 5, z0 + lenZ, P.strapFlat, MAT_HIDE);
   } else {
     const mz = Math.floor(z0 + lenZ / 2);
-    g.box(x0, y0, mz - 1, x0 + lenX, y0 + 5, mz + 1, strapHex);
+    clampBox(g, x0, y0, mz - 1, x0 + lenX, y0 + 5, mz + 1, P.strapFlat, MAT_HIDE);
   }
 }
 
-function carveThickTimberWindow(g, face, plane, uCenter, yBot, wHalf, hCells, timberFn, ironHex, boneHex, glassSpecs) {
-  const yTop = yBot + hCells;
-  const yMid = yBot + Math.floor(hCells / 2);
-  const isZFace = face === 'front' || face === 'rear';
-  const outSign = (face === 'front' || face === 'right') ? 1 : -1;
-
-  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind) => {
-    const pA = plane - outSign * dIn;
-    const pB = plane + outSign * dOut;
-    const p0 = Math.min(pA, pB);
-    const p1 = Math.max(pA, pB);
-    if (isZFace) {
-      g.box(u0, y0, p0, u1, y1, p1, mat, kind);
-    } else {
-      g.box(p0, y0, u0, p1, y1, u1, mat, kind);
-    }
-  };
-
-  // Carve penetrating window opening through wall thickness
-  const cA = plane - outSign * 5;
-  const cB = plane + outSign * 3;
-  const c0 = Math.min(cA, cB);
-  const c1 = Math.max(cA, cB);
-  if (isZFace) {
-    g.clearBox(uCenter - wHalf, yBot, c0, uCenter + wHalf, yTop, c1);
-  } else {
-    g.clearBox(c0, yBot, uCenter - wHalf, c1, yTop, uCenter + wHalf);
+function addBannerMount(g, face, plane, uCenter, rodY, halfW, outD, P) {
+  const wf = semanticWallFrame(g, face, plane, MAT_IRON);
+  wf(uCenter - halfW + 1, rodY - 1, 0, uCenter - halfW + 2, rodY + 1, outD, P.ironFlat, MAT_IRON);
+  wf(uCenter + halfW - 2, rodY - 1, 0, uCenter + halfW - 1, rodY + 1, outD, P.ironFlat, MAT_IRON);
+  wf(uCenter - halfW - 1, rodY, outD, uCenter + halfW + 1, rodY + 1, outD + 1, P.ironFlat, MAT_IRON);
+  for (const frac of [-0.4, 0, 0.4]) {
+    const cu = Math.round(uCenter + frac * (halfW * 2));
+    wf(cu - 1, rodY, outD, cu + 1, rodY + 1, outD + 1, P.brassBright, MAT_BRASS);
   }
+}
 
-  // Heavy protruding sill & lintel
-  spanBox(uCenter - wHalf - 3, yBot - 3, uCenter + wHalf + 3, yBot, 2, 4, timberFn);
-  spanBox(uCenter - wHalf - 4, yTop, uCenter + wHalf + 4, yTop + 3, 2, 5, timberFn);
-  // Thick timber jambs
-  spanBox(uCenter - wHalf - 2, yBot, uCenter - wHalf, yTop, 2, 3, timberFn);
-  spanBox(uCenter + wHalf, yBot, uCenter + wHalf + 2, yTop, 2, 3, timberFn);
-  // Recessed warm interior emissive window glow
-  spanBox(uCenter - wHalf + 1, yBot + 1, uCenter + wHalf - 1, yTop - 1, 2, -2, 0xffc468, 'emissive_lamp');
-  // Central mullion & iron cross-bar
-  spanBox(uCenter, yBot, uCenter, yTop, 1, 1, timberFn);
-  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, 1, 1, ironHex, 'forged_metal');
-  // Bone corner rivets on lintel
-  spanBox(uCenter - wHalf - 2, yTop + 1, uCenter - wHalf - 1, yTop + 2, -4, 6, boneHex);
-  spanBox(uCenter + wHalf + 1, yTop + 1, uCenter + wHalf + 2, yTop + 2, -4, 6, boneHex);
+function carveThickTimberWindow(g, face, plane, uCenter, vBase, halfW, winH, P, glassSpecs) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const wf = semanticWallFrame(g, face, plane, MAT_TIMBER);
+  const vTop = vBase + winH;
+  const u0 = uCenter - halfW;
+  const u1 = uCenter + halfW;
 
+  // 1. Heavy protruding timber sill, lintel, jambs & ivory corner rivets FIRST
+  wf(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.timberFlat, MAT_TIMBER);
+  wf(u0 - 3, vTop + 1, -2, u1 + 3, vTop + 3, 4, P.timberFlat, MAT_TIMBER);
+  wf(u0 - 2, vBase, -1, u0 - 1, vTop, 2, P.timberFlat, MAT_TIMBER);
+  wf(u1 + 1, vBase, -1, u1 + 2, vTop, 2, P.timberFlat, MAT_TIMBER);
+  wf(u0 - 2, vTop + 1, 4, u0 - 1, vTop + 2, 5, P.ivoryFlat, MAT_ASHLAR);
+  wf(u1 + 1, vTop + 1, 4, u1 + 2, vTop + 2, 5, P.ivoryFlat, MAT_ASHLAR);
+
+  // 2. Carve unobstructed reveal cavity AFTER frame (d = -6..+2)
+  const p0 = side ? [plane + sign * -6, vBase, u0] : [u0, vBase, plane + sign * -6];
+  const p1 = side ? [plane + sign * 2, vTop, u1] : [u1, vTop, plane + sign * 2];
+  g.clearBox(
+    Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2]),
+    Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2]),
+  );
+
+  // 3. Exterior timber mullion & forged-iron crossbar strictly at d = 0..1
+  wf(uCenter, vBase, 0, uCenter, vTop, 1, P.timberFlat, MAT_TIMBER);
+  const vMid = vBase + Math.floor(winH * 0.5);
+  wf(u0, vMid, 0, u1, vMid, 1, P.ironFlat, MAT_METAL);
+
+  // 4. Register translucent glass pane cleanly inside empty air reveal at d = -3.0 (0% occlusion)
   glassSpecs.push({
     face,
-    cx: isZFace ? uCenter : plane,
-    cy: yMid,
-    cz: isZFace ? plane : uCenter,
-    wCells: wHalf * 2,
-    hCells,
+    plane,
+    u: uCenter + 0.5,
+    v: vBase + winH * 0.5 + 0.5,
+    d: -3.0,
+    size: [r4((halfW * 2 - 1) * VS), r4((winH - 1) * VS)],
+    tint: 0xd8cdb0,
+    opacity: 0.42,
   });
 }
 
-function drawPeltDryingRack(g, x0, z0, alongZ, timberFn, stoneFn, furFn, boneHex, ironHex) {
-  // Grounded stone boulder pedestals down to gy = 0
-  if (alongZ) {
-    g.box(x0 - 2, 0, z0 - 2, x0 + 2, GRADE + 4, z0 + 2, stoneFn);
-    g.box(x0 - 2, 0, z0 + 20, x0 + 2, GRADE + 4, z0 + 24, stoneFn);
-    // Slanted A-frame timber posts
-    g.box(x0 - 1, GRADE + 4, z0 - 1, x0 + 1, GRADE + 40, z0 + 1, timberFn);
-    g.box(x0 - 1, GRADE + 4, z0 + 21, x0 + 1, GRADE + 40, z0 + 23, timberFn);
-    // Top & bottom crossbars with bone end-caps
-    g.box(x0 - 1, GRADE + 35, z0 - 4, x0 + 1, GRADE + 38, z0 + 26, timberFn);
-    g.box(x0 - 1, GRADE + 10, z0 - 2, x0 + 1, GRADE + 12, z0 + 24, timberFn);
-    g.box(x0 - 1, GRADE + 36, z0 - 6, x0 + 1, GRADE + 37, z0 - 5, boneHex);
-    g.box(x0 - 1, GRADE + 36, z0 + 27, x0 + 1, GRADE + 37, z0 + 28, boneHex);
-    // Stretched thick fur hide laced inside frame
-    g.box(x0, GRADE + 13, z0 + 3, x0 + 1, GRADE + 34, z0 + 19, furFn);
-    // Iron lacing pegs
-    for (let pz = z0 + 4; pz <= z0 + 18; pz += 4) {
-      g.set(x0, GRADE + 34, pz, ironHex, 'forged_metal');
-      g.set(x0, GRADE + 12, pz, ironHex, 'forged_metal');
-    }
-  } else {
-    g.box(x0 - 2, 0, z0 - 2, x0 + 2, GRADE + 4, z0 + 2, stoneFn);
-    g.box(x0 + 20, 0, z0 - 2, x0 + 24, GRADE + 4, z0 + 2, stoneFn);
-    g.box(x0 - 1, GRADE + 4, z0 - 1, x0 + 1, GRADE + 38, z0 + 1, timberFn);
-    g.box(x0 + 21, GRADE + 4, z0 - 1, x0 + 23, GRADE + 38, z0 + 1, timberFn);
-    g.box(x0 - 4, GRADE + 33, z0 - 1, x0 + 26, GRADE + 36, z0 + 1, timberFn);
-    g.box(x0 - 2, GRADE + 10, z0 - 1, x0 + 24, GRADE + 12, z0 + 1, timberFn);
-    g.box(x0 - 6, GRADE + 34, z0 - 1, x0 - 5, GRADE + 35, z0 + 1, boneHex);
-    g.box(x0 + 27, GRADE + 34, z0 - 1, x0 + 28, GRADE + 35, z0 + 1, boneHex);
-    g.box(x0 + 3, GRADE + 13, z0, x0 + 19, GRADE + 32, z0 + 1, furFn);
-    for (let px = x0 + 4; px <= x0 + 18; px += 4) {
-      g.set(px, GRADE + 32, z0, ironHex, 'forged_metal');
-      g.set(px, GRADE + 12, z0, ironHex, 'forged_metal');
-    }
+function drawPeltDryingRack(g, x0, z0, furFn, P, outSide, clothSpecs, tint, phase) {
+  // Grounded basalt boulder pedestals down to gy = 0
+  clampBox(g, x0 - 2, 0, z0 - 2, x0 + 2, GRADE + 4, z0 + 2, P.basaltDarkFlat, MAT_STONE);
+  clampBox(g, x0 - 2, 0, z0 + 20, x0 + 2, GRADE + 4, z0 + 24, P.basaltDarkFlat, MAT_STONE);
+  // A-frame timber posts
+  clampBox(g, x0 - 1, GRADE + 4, z0 - 1, x0 + 1, GRADE + 40, z0 + 1, P.timberFlat, MAT_TIMBER);
+  clampBox(g, x0 - 1, GRADE + 4, z0 + 21, x0 + 1, GRADE + 40, z0 + 23, P.timberFlat, MAT_TIMBER);
+  // Top & bottom crossbars with bone end-caps + brass lacing collars at t = -0.4, 0, +0.4
+  const rodY = GRADE + 36;
+  clampBox(g, x0 - 1, rodY - 1, z0 - 4, x0 + 1, rodY + 1, z0 + 26, P.timberFlat, MAT_TIMBER);
+  clampBox(g, x0 - 1, GRADE + 10, z0 - 2, x0 + 1, GRADE + 12, z0 + 24, P.timberFlat, MAT_TIMBER);
+  clampBox(g, x0 - 1, rodY, z0 - 6, x0 + 1, rodY + 1, z0 - 5, P.ivoryFlat, MAT_ASHLAR);
+  clampBox(g, x0 - 1, rodY, z0 + 27, x0 + 1, rodY + 1, z0 + 28, P.ivoryFlat, MAT_ASHLAR);
+  // Stretched thick fur hide laced inside frame
+  clampBox(g, x0, GRADE + 13, z0 + 3, x0 + 1, GRADE + 34, z0 + 19, furFn, MAT_FUR);
+  // Contrasting brass lacing pegs along crossbar at exact cloth pin points (0.00 pin gap)
+  const zMid = z0 + 11;
+  const clothW = 1.0; // 16 vox
+  const clothH = 1.25; // 20 vox
+  const outX = x0 + (outSide < 0 ? -2 : 2);
+  clampBox(g, Math.min(x0, outX), rodY, z0 - 2, Math.max(x0, outX), rodY + 1, z0 + 24, P.timberFlat, MAT_TIMBER);
+  for (const frac of [-0.4, 0, 0.4]) {
+    const cz = Math.round(zMid + frac * 16);
+    clampBox(g, outX, rodY, cz - 1, outX, rodY + 1, cz + 1, P.brassBright, MAT_BRASS);
   }
+  clothSpecs.push({
+    kind: 'bunting',
+    pos: [outX + (outSide < 0 ? 0.25 : 0.75), rodY + 0.5 - (clothH * 0.5) / VS, zMid + 0.5],
+    size: [clothW, clothH],
+    rotation: [0, outSide < 0 ? -Math.PI * 0.5 : Math.PI * 0.5, 0],
+    tint,
+    phase,
+  });
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+// Separable canonical-material kinetic submeshes
+function buildStorageDoorSubGrid(P) {
+  // Swung open inward along the left jamb of the rear curing-room doorway so corridor is 100% passable
+  const sg = new VoxelCraftGrid(4, 36, 18, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 3, 35, 17, P.timberFlat, MAT_TIMBER);
+  sg.box(1, 2, 2, 2, 33, 15, P.timberLightFlat, MAT_TIMBER);
+  for (const sy of [6, 18, 30]) {
+    sg.box(0, sy, 0, 3, sy + 1, 17, P.ironFlat, MAT_METAL);
+  }
+  sg.box(0, 15, 13, 3, 19, 15, P.brassBright, MAT_BRASS);
+  return sg;
+}
 
-  // Orcish Frontier Pelt Bazaar Palette
-  const basalt = makeRoughBasalt(0x4a4542, 0x625b55);
-  const basaltDark = makeRoughBasalt(0x363230, 0x4b4541);
-  const timber = makeCharredTimber(0x4b3322);
-  const timberLight = makeCharredTimber(0x6b4a30);
-  const plankFloor = _coarse2('timber', 0x5c3e28, 16);
-  const plasterWall = _coarse2('plaster', 0x9c886e, 18);
-  const hideRoof = makeStitchedHideRoof(0x8c5630, 0x734224, 0x3b2314);
-  const hideRidge = makeStitchedHideRoof(0x9e3d28, 0x7d2d1d, 0x361a12);
-  const furWolf = makeFurPelt(0x6e6a66, 0x8f8a82);
-  const furBear = makeFurPelt(0x4a3222, 0x694932);
-  const furBoar = makeFurPelt(0x7c462a, 0x9c5e3a);
-  const furCrimson = makeFurPelt(0x8e2c24, 0xb03c30);
-  const boneHex = 0xdcd0b4;
-  const ironHex = 0x323438;
-  const brassHex = 0xa87c36;
-  const strapHex = 0x2f1e14;
-  const lampHex = 0xffc468;
+function buildHornSignSubGrid(P) {
+  const sg = new VoxelCraftGrid(27, 15, 6, { voxelSizeMeters: VS });
+  // Iron suspension chains
+  sg.box(4, 11, 2, 5, 14, 3, P.ironFlat, MAT_METAL);
+  sg.box(21, 11, 2, 22, 14, 3, P.ironFlat, MAT_METAL);
+  // Bone-framed merchant signboard with crimson fur emblem
+  sg.box(1, 1, 1, 25, 10, 4, P.timberLightFlat, MAT_TIMBER);
+  sg.box(0, 0, 0, 26, 1, 5, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(0, 10, 0, 26, 11, 5, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(0, 1, 0, 1, 10, 5, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(25, 1, 0, 26, 10, 5, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(7, 3, 4, 19, 8, 5, P.furCrimson, MAT_FUR);
+  sg.box(10, 5, 5, 16, 6, 5, P.ivoryFlat, MAT_ASHLAR);
+  return sg;
+}
 
-  const glassSpecs = [];
+function buildTotemLanternSubGrid(P) {
+  const sg = new VoxelCraftGrid(6, 14, 6, { voxelSizeMeters: VS });
+  sg.box(2, 9, 2, 3, 13, 3, P.ironFlat, MAT_METAL);
+  sg.box(1, 7, 1, 4, 8, 4, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(2, 2, 2, 3, 6, 3, P.lamp, MAT_LAMP);
+  sg.box(1, 2, 1, 1, 6, 1, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(4, 2, 1, 4, 6, 1, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(1, 2, 4, 1, 6, 4, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(4, 2, 4, 4, 6, 4, P.ivoryFlat, MAT_ASHLAR);
+  sg.box(1, 0, 1, 4, 1, 4, P.ironFlat, MAT_METAL);
+  return sg;
+}
 
-  // ---------------------------------------------------------------------------
+function attachKineticChild(handle, nodeName, subGrid, pivotWorld, voxelOffset, occ, ctx) {
+  ctx.inspectGrid?.(subGrid, nodeName, voxelOffset);
+  const subOcc = measureOccupied(subGrid);
+  const subHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, subGrid, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    groundOffsetY: 0,
+  });
+  const [ox, oy, oz] = voxelOffset;
+  const shiftX = (ox + subOcc.cx - occ.cx) * VS;
+  const shiftY = (oy + subOcc.minY - occ.minY) * VS;
+  const shiftZ = (oz + subOcc.cz - occ.cz) * VS;
+  for (const buf of subHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += shiftX;
+      pos[i + 1] += shiftY;
+      pos[i + 2] += shiftZ;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds.min.x = r4(buf.bounds.min.x + shiftX);
+      buf.bounds.min.y = r4(buf.bounds.min.y + shiftY);
+      buf.bounds.min.z = r4(buf.bounds.min.z + shiftZ);
+      buf.bounds.max.x = r4(buf.bounds.max.x + shiftX);
+      buf.bounds.max.y = r4(buf.bounds.max.y + shiftY);
+      buf.bounds.max.z = r4(buf.bounds.max.z + shiftZ);
+    }
+  }
+  const childGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: nodeName,
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    buffers: subHandle.object3D?.buffers ?? [],
+    bounds: subHandle.bounds,
+    children: subHandle.object3D?.children ?? [],
+    userData: { kineticNode: nodeName, pivot: pivotWorld },
+    updateMatrix() {},
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childGroup);
+  handle.object3D.getObjectByName = function getObjectByName(name) {
+    if (!name) return null;
+    if (this.name === name) return this;
+    for (const ch of (this.children || [])) {
+      if (ch?.name === name) return ch;
+    }
+    return null;
+  };
+}
+
+function buildOrcPeltBazaar(g, P, glassSpecs, clothSpecs) {
   // 1. SOLID GROUNDED FOUNDATION PLINTH & ENTRY STEPS (100% solid down to gy = 0)
-  // ---------------------------------------------------------------------------
-  // Main rough basalt plinth under entire stall + outer stone apron
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, basalt);
-  // Stepped rough stone skirt around perimeter down to gy = 0
-  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, basaltDark);
-  // Interior timber plank floor in rear counting room & compacted flagstone floor in front bazaar
-  g.box(A + 2, GRADE - 1, C + 2, B - 2, GRADE, SPLIT_Z - 1, plankFloor);
-  g.box(A + 2, GRADE - 1, SPLIT_Z, B - 2, GRADE, D - 1, basalt);
+  clampBox(g, A - 4, 0, C - 4, B + 4, GRADE, D + 4, P.basaltXZ, MAT_STONE);
+  clampBox(g, A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, P.basaltDarkXY, MAT_STONE);
+  clampBox(g, A + 2, GRADE - 1, C + 2, B - 2, GRADE, SPLIT_Z - 1, P.plankFloorXZ, MAT_TIMBER);
+  clampBox(g, A + 2, GRADE - 1, SPLIT_Z, B - 2, GRADE, D - 1, P.basaltXZ, MAT_STONE);
 
   // Front wide rough-stone entry stair apron (solid down to gy = 0)
-  g.box(MID - 22, 0, D + 5, MID + 22, GRADE - 2, D + 9, basalt);
-  g.box(MID - 24, 0, D + 10, MID + 24, GRADE - 5, D + 13, basaltDark);
-  // Flanking stone stair cheek boulders (solid down to gy = 0)
-  g.box(MID - 26, 0, D + 4, MID - 22, GRADE + 6, D + 11, basaltDark);
-  g.box(MID + 22, 0, D + 4, MID + 26, GRADE + 6, D + 11, basaltDark);
+  clampBox(g, MID - 22, 0, D + 5, MID + 22, GRADE - 2, D + 9, P.basaltXZ, MAT_STONE);
+  clampBox(g, MID - 24, 0, D + 10, MID + 24, GRADE - 5, D + 13, P.basaltDarkXY, MAT_STONE);
+  clampBox(g, MID - 26, 0, D + 4, MID - 22, GRADE + 6, D + 11, P.basaltDarkXY, MAT_STONE);
+  clampBox(g, MID + 22, 0, D + 4, MID + 26, GRADE + 6, D + 11, P.basaltDarkXY, MAT_STONE);
 
-  // ---------------------------------------------------------------------------
   // 2. REAR CURING & COUNTING ROOM ENCLOSED WALLS (z = C..SPLIT_Z)
-  // ---------------------------------------------------------------------------
-  // Rear wall (z = C..C+3)
-  g.box(A, GRADE + 1, C, B, GRADE + 18, C + 3, basalt);
-  g.box(A, GRADE + 19, C, B, PLATE, C + 3, plasterWall);
-  // Left enclosed wall (x = A..A+3, z = C..SPLIT_Z)
-  g.box(A, GRADE + 1, C, A + 3, GRADE + 18, SPLIT_Z, basalt);
-  g.box(A, GRADE + 19, C, A + 3, PLATE, SPLIT_Z, plasterWall);
-  // Right enclosed wall (x = B-3..B, z = C..SPLIT_Z)
-  g.box(B - 3, GRADE + 1, C, B, GRADE + 18, SPLIT_Z, basalt);
-  g.box(B - 3, GRADE + 19, C, B, PLATE, SPLIT_Z, plasterWall);
+  clampBox(g, A, GRADE + 1, C, B, GRADE + 18, C + 3, P.basaltXY, MAT_ASHLAR);
+  clampBox(g, A, GRADE + 19, C, B, PLATE, C + 3, P.plasterXY, MAT_PLASTER);
+  clampBox(g, A, GRADE + 1, C, A + 3, GRADE + 18, SPLIT_Z, P.basaltZY, MAT_ASHLAR);
+  clampBox(g, A, GRADE + 19, C, A + 3, PLATE, SPLIT_Z, P.plasterZY, MAT_PLASTER);
+  clampBox(g, B - 3, GRADE + 1, C, B, GRADE + 18, SPLIT_Z, P.basaltZY, MAT_ASHLAR);
+  clampBox(g, B - 3, GRADE + 19, C, B, PLATE, SPLIT_Z, P.plasterZY, MAT_PLASTER);
 
-  // Interior partition wall between front bazaar arcade and rear counting room (z = SPLIT_Z-2..SPLIT_Z)
-  g.box(A + 3, GRADE + 1, SPLIT_Z - 2, B - 3, PLATE, SPLIT_Z, timberLight);
-  // Wide walkable arched interior doorway connecting front bazaar and rear counting room
+  // Interior partition wall between front bazaar arcade and rear counting room
+  clampBox(g, A + 3, GRADE + 1, SPLIT_Z - 2, B - 3, PLATE, SPLIT_Z, P.timberLightXY, MAT_TIMBER);
   g.clearBox(MID - 14, GRADE + 1, SPLIT_Z - 4, MID + 14, GRADE + 40, SPLIT_Z + 2);
-  // Heavy timber portal frame around interior doorway
-  g.box(MID - 16, GRADE + 1, SPLIT_Z - 3, MID - 14, GRADE + 42, SPLIT_Z + 1, timber);
-  g.box(MID + 14, GRADE + 1, SPLIT_Z - 3, MID + 16, GRADE + 42, SPLIT_Z + 1, timber);
-  g.box(MID - 18, GRADE + 40, SPLIT_Z - 3, MID + 18, GRADE + 44, SPLIT_Z + 1, timber);
+  clampBox(g, MID - 16, GRADE + 1, SPLIT_Z - 3, MID - 14, GRADE + 42, SPLIT_Z + 1, P.timberFlat, MAT_TIMBER);
+  clampBox(g, MID + 14, GRADE + 1, SPLIT_Z - 3, MID + 16, GRADE + 42, SPLIT_Z + 1, P.timberFlat, MAT_TIMBER);
+  clampBox(g, MID - 18, GRADE + 40, SPLIT_Z - 3, MID + 18, GRADE + 44, SPLIT_Z + 1, P.timberFlat, MAT_TIMBER);
+  // Glowing tribal rune emblem inset on interior doorway lintel + barter tally board beside doorway
+  clampBox(g, MID - 4, GRADE + 41, SPLIT_Z + 1, MID + 4, GRADE + 43, SPLIT_Z + 2, P.runeAmber, MAT_RUNE);
+  clampBox(g, MID - 26, GRADE + 16, SPLIT_Z + 1, MID - 18, GRADE + 28, SPLIT_Z + 2, P.timberFlat, MAT_TIMBER);
+  clampBox(g, MID - 25, GRADE + 17, SPLIT_Z + 2, MID - 19, GRADE + 27, SPLIT_Z + 2, P.ivoryFlat, MAT_HIDE);
 
   // Horizontal heavy timber belt courses on enclosed walls
-  g.box(A - 1, GRADE + 17, C - 1, B + 1, GRADE + 20, C + 4, timber);
-  g.box(A - 1, PLATE - 4, C - 1, B + 1, PLATE + 1, C + 4, timber);
-  g.box(A - 1, GRADE + 17, C - 1, A + 4, GRADE + 20, SPLIT_Z + 1, timber);
-  g.box(B - 4, GRADE + 17, C - 1, B + 1, GRADE + 20, SPLIT_Z + 1, timber);
+  clampBox(g, A - 1, GRADE + 17, C - 1, B + 1, GRADE + 20, C + 4, P.timberFlat, MAT_TIMBER);
+  clampBox(g, A - 1, PLATE - 4, C - 1, B + 1, PLATE + 1, C + 4, P.timberFlat, MAT_TIMBER);
+  clampBox(g, A - 1, GRADE + 17, C - 1, A + 4, GRADE + 20, SPLIT_Z + 1, P.timberFlat, MAT_TIMBER);
+  clampBox(g, B - 4, GRADE + 17, C - 1, B + 1, GRADE + 20, SPLIT_Z + 1, P.timberFlat, MAT_TIMBER);
 
-  // ---------------------------------------------------------------------------
   // 3. FRONT & SIDE OPEN-AIR BAZAAR COLONNADE & HEAVY HORNED COLUMNS (gy = 0)
-  // ---------------------------------------------------------------------------
-  const frontColsX = [A, A + 32, B - 32, B];
-  for (const cx of frontColsX) {
-    // Grounded boulder pier base down to gy = 0
-    g.box(cx - 4, 0, D - 4, cx + 4, GRADE + 10, D + 4, basaltDark);
-    g.box(cx - 3, GRADE + 11, D - 3, cx + 3, GRADE + 14, D + 3, basalt);
-    // Massive notched timber column up to PLATE
-    g.box(cx - 2, GRADE + 14, D - 2, cx + 2, PLATE + 2, D + 2, timber);
-    // Iron strapping bands
-    g.box(cx - 3, GRADE + 26, D - 3, cx + 3, GRADE + 28, D + 3, ironHex, 'forged_metal');
-    g.box(cx - 3, PLATE - 10, D - 3, cx + 3, PLATE - 8, D + 3, ironHex, 'forged_metal');
+  for (const cx of [A, A + 32, B - 32, B]) {
+    clampBox(g, cx - 4, 0, D - 4, cx + 4, GRADE + 10, D + 4, P.basaltDarkXY, MAT_STONE);
+    clampBox(g, cx - 3, GRADE + 11, D - 3, cx + 3, GRADE + 14, D + 3, P.basaltXY, MAT_ASHLAR);
+    clampBox(g, cx - 2, GRADE + 14, D - 2, cx + 2, PLATE + 2, D + 2, P.timberXY, MAT_TIMBER);
+    clampBox(g, cx - 3, GRADE + 26, D - 3, cx + 3, GRADE + 28, D + 3, P.iron, MAT_METAL);
+    clampBox(g, cx - 3, PLATE - 10, D - 3, cx + 3, PLATE - 8, D + 3, P.iron, MAT_METAL);
   }
 
-  // Side mid-columns along front bazaar wings (z = SPLIT_Z + 22)
   const midSideZ = SPLIT_Z + 22;
   for (const sx of [A, B]) {
-    g.box(sx - 4, 0, midSideZ - 4, sx + 4, GRADE + 10, midSideZ + 4, basaltDark);
-    g.box(sx - 2, GRADE + 11, midSideZ - 2, sx + 2, PLATE + 2, midSideZ + 2, timber);
-    g.box(sx - 3, PLATE - 10, midSideZ - 3, sx + 3, PLATE - 8, midSideZ + 3, ironHex, 'forged_metal');
+    clampBox(g, sx - 4, 0, midSideZ - 4, sx + 4, GRADE + 10, midSideZ + 4, P.basaltDarkZY, MAT_STONE);
+    clampBox(g, sx - 2, GRADE + 11, midSideZ - 2, sx + 2, PLATE + 2, midSideZ + 2, P.timberZY, MAT_TIMBER);
+    clampBox(g, sx - 3, PLATE - 10, midSideZ - 3, sx + 3, PLATE - 8, midSideZ + 3, P.iron, MAT_METAL);
   }
 
   // Heavy top eaves plate beams wrapping all 4 facades
-  g.box(A - 3, PLATE - 4, D - 3, B + 3, PLATE + 2, D + 3, timber);
-  g.box(A - 3, PLATE - 4, C - 3, A + 3, PLATE + 2, D + 3, timber);
-  g.box(B - 3, PLATE - 4, C - 3, B + 3, PLATE + 2, D + 3, timber);
+  clampBox(g, A - 3, PLATE - 4, D - 3, B + 3, PLATE + 2, D + 3, P.timberFlat, MAT_TIMBER);
+  clampBox(g, A - 3, PLATE - 4, C - 3, A + 3, PLATE + 2, D + 3, P.timberFlat, MAT_TIMBER);
+  clampBox(g, B - 3, PLATE - 4, C - 3, B + 3, PLATE + 2, D + 3, P.timberFlat, MAT_TIMBER);
 
-  // Front central arched entrance truss & hanging bone signboard (骨饰悬招)
-  const frontWF = wallFrame(g, 'front', D);
+  // Front central arched entrance truss (kinetic `pelt_stall_horn_sign` hangs cleanly under arch!)
+  const frontWF = semanticWallFrame(g, 'front', D, MAT_TIMBER);
   archRing(frontWF, {
     center: MID,
     spring: GRADE + 38,
     radius: 22,
     thickness: 5,
     depth: 5,
-    stone: timber,
-    joint: ironHex,
-    key: boneHex,
+    stone: P.timberFlat,
+    joint: P.ironFlat,
+    key: P.ivoryFlat,
   });
 
-  // Bone-framed merchant signboard suspended under front central arch
-  g.box(MID - 12, GRADE + 48, D + 4, MID + 12, GRADE + 58, D + 7, timberLight);
-  g.box(MID - 13, GRADE + 47, D + 3, MID + 13, GRADE + 48, D + 8, boneHex);
-  g.box(MID - 13, GRADE + 58, D + 3, MID + 13, GRADE + 59, D + 8, boneHex);
-  g.box(MID - 13, GRADE + 48, D + 3, MID - 12, GRADE + 58, D + 8, boneHex);
-  g.box(MID + 12, GRADE + 48, D + 3, MID + 13, GRADE + 58, D + 8, boneHex);
-  // Carved crimson fur-emblem & crossed bone tusks on signboard
-  g.box(MID - 6, GRADE + 50, D + 7, MID + 6, GRADE + 56, D + 8, furCrimson);
-  g.box(MID - 3, GRADE + 52, D + 8, MID + 3, GRADE + 54, D + 9, boneHex);
-  // Iron chains holding signboard
-  g.box(MID - 9, GRADE + 59, D + 5, MID - 8, PLATE - 2, D + 6, ironHex, 'forged_metal');
-  g.box(MID + 8, GRADE + 59, D + 5, MID + 9, PLATE - 2, D + 6, ironHex, 'forged_metal');
-
   // Curved Orcish decorative tusks projecting from front corner columns
-  drawCurvedTusk(g, A, PLATE - 4, D + 2, -8, 12, 10, 12, 2, 1, boneHex);
-  drawCurvedTusk(g, B, PLATE - 4, D + 2, 8, 12, 10, 12, 2, 1, boneHex);
-  drawCurvedTusk(g, A + 32, PLATE - 6, D + 3, -5, 10, 11, 10, 2, 1, boneHex);
-  drawCurvedTusk(g, B - 32, PLATE - 6, D + 3, 5, 10, 11, 10, 2, 1, boneHex);
+  drawCurvedTusk(g, A, PLATE - 4, D + 2, -8, 12, 10, 12, 2, 1, P);
+  drawCurvedTusk(g, B, PLATE - 4, D + 2, 8, 12, 10, 12, 2, 1, P);
+  drawCurvedTusk(g, A + 32, PLATE - 6, D + 3, -5, 10, 11, 10, 2, 1, P);
+  drawCurvedTusk(g, B - 32, PLATE - 6, D + 3, 5, 10, 11, 10, 2, 1, P);
 
-  // ---------------------------------------------------------------------------
-  // 4. FRONT & SIDE PELT DISPLAY COUNTERS (Solid stone footings down to gy = 0)
-  // ---------------------------------------------------------------------------
+  // 4. FRONT & SIDE PELT DISPLAY COUNTERS, DRY BASALT TANNING TROUGH & BRAZIER
   // Left front sales counter (x = A+5..A+27, z = D-8..D+2)
-  g.box(A + 5, 0, D - 7, A + 27, GRADE + 14, D + 1, basalt);
-  g.box(A + 4, GRADE + 15, D - 8, A + 28, GRADE + 18, D + 3, timberLight);
-  // Rolled pelts stacked on left counter
-  drawRolledPelt(g, A + 6, GRADE + 19, D - 6, 8, 6, furWolf, strapHex);
-  drawRolledPelt(g, A + 16, GRADE + 19, D - 6, 9, 6, furBear, strapHex);
-  drawRolledPelt(g, A + 10, GRADE + 25, D - 5, 10, 5, furCrimson, strapHex);
+  clampBox(g, A + 5, 0, D - 7, A + 27, GRADE + 14, D + 1, P.basaltXY, MAT_STONE);
+  clampBox(g, A + 4, GRADE + 15, D - 8, A + 28, GRADE + 18, D + 3, P.timberLightXY, MAT_TIMBER);
+  drawRolledPelt(g, A + 6, GRADE + 19, D - 6, 8, 6, P.furWolf, P);
+  drawRolledPelt(g, A + 16, GRADE + 19, D - 6, 9, 6, P.furBear, P);
+  drawRolledPelt(g, A + 10, GRADE + 25, D - 5, 10, 5, P.furCrimson, P);
 
-  // Right front sales counter (x = B-27..B-5, z = D-8..D+2)
-  g.box(B - 27, 0, D - 7, B - 5, GRADE + 14, D + 1, basalt);
-  g.box(B - 28, GRADE + 15, D - 8, B - 4, GRADE + 18, D + 3, timberLight);
-  // Rolled pelts & brass trade balance on right counter
-  drawRolledPelt(g, B - 26, GRADE + 19, D - 6, 9, 6, furBoar, strapHex);
-  drawRolledPelt(g, B - 15, GRADE + 19, D - 6, 8, 6, furWolf, strapHex);
-  // Brass hanging scale on right counter
-  g.box(B - 16, GRADE + 25, D - 3, B - 15, GRADE + 33, D - 2, brassHex, 'forged_metal');
-  g.box(B - 20, GRADE + 32, D - 3, B - 11, GRADE + 33, D - 2, brassHex, 'forged_metal');
-  g.box(B - 21, GRADE + 27, D - 4, B - 19, GRADE + 28, D - 1, brassHex, 'forged_metal');
-  g.box(B - 12, GRADE + 27, D - 4, B - 10, GRADE + 28, D - 1, brassHex, 'forged_metal');
+  // Right front sales counter & brass trade balance
+  clampBox(g, B - 27, 0, D - 7, B - 5, GRADE + 14, D + 1, P.basaltXY, MAT_STONE);
+  clampBox(g, B - 28, GRADE + 15, D - 8, B - 4, GRADE + 18, D + 3, P.timberLightXY, MAT_TIMBER);
+  drawRolledPelt(g, B - 26, GRADE + 19, D - 6, 9, 6, P.furBoar, P);
+  clampBox(g, B - 16, GRADE + 19, D - 3, B - 15, GRADE + 29, D - 2, P.brassBright, MAT_BRASS);
+  clampBox(g, B - 20, GRADE + 28, D - 3, B - 11, GRADE + 29, D - 2, P.brassBright, MAT_BRASS);
+  clampBox(g, B - 21, GRADE + 23, D - 4, B - 19, GRADE + 24, D - 1, P.brass, MAT_BRASS);
+  clampBox(g, B - 12, GRADE + 23, D - 4, B - 10, GRADE + 24, D - 1, P.brass, MAT_BRASS);
 
-  // Side open-arcade pelt display benches (grounded down to gy = 0)
-  // Left arcade bench (x = A-2..A+8, z = SPLIT_Z+4..midSideZ-4)
-  g.box(A - 2, 0, SPLIT_Z + 4, A + 7, GRADE + 12, midSideZ - 4, basaltDark);
-  g.box(A - 3, GRADE + 13, SPLIT_Z + 3, A + 8, GRADE + 15, midSideZ - 3, timber);
-  drawRolledPelt(g, A - 1, GRADE + 16, SPLIT_Z + 5, 6, 10, furBear, strapHex);
-  // Right arcade bench (x = B-8..B+2, z = SPLIT_Z+4..midSideZ-4)
-  g.box(B - 7, 0, SPLIT_Z + 4, B + 2, GRADE + 12, midSideZ - 4, basaltDark);
-  g.box(B - 8, GRADE + 13, SPLIT_Z + 3, B + 3, GRADE + 15, midSideZ - 3, timber);
-  drawRolledPelt(g, B - 5, GRADE + 16, SPLIT_Z + 5, 6, 10, furBoar, strapHex);
+  // Left open-arcade pelt display bench
+  clampBox(g, A - 2, 0, SPLIT_Z + 4, A + 7, GRADE + 12, midSideZ - 4, P.basaltDarkZY, MAT_STONE);
+  clampBox(g, A - 3, GRADE + 13, SPLIT_Z + 3, A + 8, GRADE + 15, midSideZ - 3, P.timberFlat, MAT_TIMBER);
+  drawRolledPelt(g, A - 1, GRADE + 16, SPLIT_Z + 5, 6, 10, P.furBear, P);
 
-  // ---------------------------------------------------------------------------
-  // 5. FOUR-FACADE STEPPED PIERS, TIMBER RIBS & 16 PENETRATING WINDOWS
-  // ---------------------------------------------------------------------------
-  const rearWF = wallFrame(g, 'rear', C);
-  const leftWF = wallFrame(g, 'left', A);
-  const rightWF = wallFrame(g, 'right', B);
+  // East Arcade Dry Closed-Shell Basalt Tanning & Hide-Soaking Trough (ZERO static water voxels!)
+  clampBox(g, VAT_X0, 0, VAT_Z0, VAT_X1, VAT_RIM_Y, VAT_Z1, P.basaltXY, MAT_ASHLAR);
+  clampBox(g, VAT_X0 - 1, VAT_RIM_Y - 1, VAT_Z0 - 1, VAT_X1 + 1, VAT_RIM_Y, VAT_Z1 + 1, P.basaltDarkFlat, MAT_ASHLAR);
+  g.clearBox(VAT_X0 + 3, VAT_FLOOR_Y, VAT_Z0 + 3, VAT_X1 - 3, VAT_RIM_Y + 2, VAT_Z1 - 3);
+  clampBox(g, VAT_X0 + 3, 0, VAT_Z0 + 3, VAT_X1 - 3, VAT_FLOOR_Y - 1, VAT_Z1 - 3, P.basaltDarkFlat, MAT_STONE);
+  // Wooden eave tanning-liquor chute above trough
+  clampBox(g, VAT_X1 + 1, VAT_RIM_Y + 5, Math.floor((VAT_Z0 + VAT_Z1) * 0.5) - 1, VAT_X1 + 3, PLATE - 4, Math.floor((VAT_Z0 + VAT_Z1) * 0.5) + 1, P.timberLightFlat, MAT_TIMBER);
+  clampBox(g, VAT_X1 - 3, VAT_RIM_Y + 5, Math.floor((VAT_Z0 + VAT_Z1) * 0.5) - 1, VAT_X1 + 2, VAT_RIM_Y + 7, Math.floor((VAT_Z0 + VAT_Z1) * 0.5) + 1, P.timberLightFlat, MAT_TIMBER);
 
-  // Rear facade stepped piers (5 piers across A..B for strong relief & low blankM)
+  // Steppe Fire Brazier inside Front-East Arcade (x = B-18..B-10, z = D-15..D-9)
+  clampBox(g, B - 18, GRADE + 1, D - 15, B - 10, GRADE + 7, D - 9, P.basaltDarkFlat, MAT_STONE);
+  clampBox(g, B - 17, GRADE + 8, D - 14, B - 11, GRADE + 9, D - 10, P.ironFlat, MAT_METAL);
+  g.clearBox(B - 16, GRADE + 8, D - 13, B - 12, GRADE + 9, D - 11);
+  clampBox(g, B - 15, GRADE + 8, D - 13, B - 13, GRADE + 10, D - 11, P.fireGlow, MAT_LAMP);
+
+  // 5. FOUR-FACADE STEPPED PIERS & REAR/SIDE PENETRATING WINDOWS
+  const rearWF = semanticWallFrame(g, 'rear', C, MAT_STONE);
+  const leftWF = semanticWallFrame(g, 'left', A, MAT_STONE);
+  const rightWF = semanticWallFrame(g, 'right', B, MAT_STONE);
+
   for (const px of [A, A + 28, MID, B - 28, B]) {
-    steppedPier(rearWF, {
-      center: px,
-      base: 0,
-      spring: PLATE,
-      half: 4,
-      stone: basaltDark,
-      trim: timber,
-    });
-    // Timber buttress bracket near eaves
-    g.box(px - 2, PLATE - 10, C - 6, px + 2, PLATE - 2, C, timber);
-    drawCurvedTusk(g, px, PLATE - 4, C - 3, 0, 10, -8, 10, 1, 1, boneHex);
+    steppedPier(rearWF, { center: px, base: 0, spring: PLATE, half: 4, stone: P.basaltDarkFlat, trim: P.timberFlat });
+    clampBox(g, px - 2, PLATE - 10, C - 6, px + 2, PLATE - 2, C, P.timberFlat, MAT_TIMBER);
+    drawCurvedTusk(g, px, PLATE - 4, C - 3, 0, 10, -8, 10, 1, 1, P);
   }
-
-  // Rear facade 4 lower thick-timber framed penetrating windows (between piers)
-  const rearWinX = [A + 14, A + 42, B - 42, B - 14];
-  for (const wx of rearWinX) {
-    carveThickTimberWindow(g, 'rear', C, wx, GRADE + 24, 6, 20, timber, ironHex, boneHex, glassSpecs);
+  for (const wx of [A + 14, A + 42, B - 42, B - 14]) {
+    carveThickTimberWindow(g, 'rear', C, wx, GRADE + 24, 5, 18, P, glassSpecs);
   }
-  // Rear facade 2 upper transom windows (above center bays)
-  carveThickTimberWindow(g, 'rear', C, A + 42, GRADE + 50, 6, 10, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'rear', C, B - 42, GRADE + 50, 6, 10, timber, ironHex, boneHex, glassSpecs);
+  carveThickTimberWindow(g, 'rear', C, A + 42, GRADE + 50, 5, 10, P, glassSpecs);
+  carveThickTimberWindow(g, 'rear', C, B - 42, GRADE + 50, 5, 10, P, glassSpecs);
 
-  // Rear exterior firewood/curing barrel rack & pelt rail (solid to gy = 0)
-  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 3, C - 3, basaltDark);
-  // Salt-curing barrels
+  // Rear exterior curing barrel rack & lean-to shelter (solid to gy = 0)
+  clampBox(g, MID - 16, 0, C - 10, MID + 16, GRADE + 3, C - 3, P.basaltDarkXY, MAT_STONE);
   for (const bx of [MID - 12, MID - 3, MID + 6]) {
-    g.box(bx, GRADE + 4, C - 9, bx + 6, GRADE + 16, C - 4, timberLight);
-    g.box(bx, GRADE + 7, C - 9, bx + 6, GRADE + 8, C - 4, ironHex, 'forged_metal');
-    g.box(bx, GRADE + 13, C - 9, bx + 6, GRADE + 14, C - 4, ironHex, 'forged_metal');
+    clampBox(g, bx, GRADE + 4, C - 9, bx + 6, GRADE + 16, C - 4, P.timberLightXY, MAT_TIMBER);
+    clampBox(g, bx, GRADE + 7, C - 9, bx + 6, GRADE + 8, C - 4, P.ironFlat, MAT_METAL);
+    clampBox(g, bx, GRADE + 13, C - 9, bx + 6, GRADE + 14, C - 4, P.ironFlat, MAT_METAL);
   }
-  // Rear lean-to shelter beam over curing barrels
-  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, hideRoof);
-  g.box(MID - 16, GRADE + 4, C - 10, MID - 14, GRADE + 24, C - 8, timber);
-  g.box(MID + 14, GRADE + 4, C - 10, MID + 16, GRADE + 24, C - 8, timber);
+  clampBox(g, MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, P.hideRoof, MAT_HIDE);
+  clampBox(g, MID - 16, GRADE + 4, C - 10, MID - 14, GRADE + 24, C - 8, P.timberFlat, MAT_TIMBER);
+  clampBox(g, MID + 14, GRADE + 4, C - 10, MID + 16, GRADE + 24, C - 8, P.timberFlat, MAT_TIMBER);
 
-  // Left facade stepped piers (rear section)
+  // Left & Right stepped piers (rear section) & 8 side windows
   for (const pz of [C, C + 25, SPLIT_Z]) {
-    steppedPier(leftWF, {
-      center: pz,
-      base: 0,
-      spring: PLATE,
-      half: 4,
-      stone: basaltDark,
-      trim: timber,
-    });
+    steppedPier(leftWF, { center: pz, base: 0, spring: PLATE, half: 4, stone: P.basaltDarkFlat, trim: P.timberFlat });
+    steppedPier(rightWF, { center: pz, base: 0, spring: PLATE, half: 4, stone: P.basaltDarkFlat, trim: P.timberFlat });
   }
-  // Left facade 4 windows (2 lower + 2 upper)
-  carveThickTimberWindow(g, 'left', A, C + 12, GRADE + 24, 5, 18, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'left', A, C + 38, GRADE + 24, 5, 18, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'left', A, C + 12, GRADE + 48, 5, 10, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'left', A, C + 38, GRADE + 48, 5, 10, timber, ironHex, boneHex, glassSpecs);
-
-  // Right facade stepped piers (rear section)
-  for (const pz of [C, C + 25, SPLIT_Z]) {
-    steppedPier(rightWF, {
-      center: pz,
-      base: 0,
-      spring: PLATE,
-      half: 4,
-      stone: basaltDark,
-      trim: timber,
-    });
+  for (const [face, plane] of [['left', A], ['right', B]]) {
+    carveThickTimberWindow(g, face, plane, C + 10, GRADE + 24, 5, 16, P, glassSpecs);
+    carveThickTimberWindow(g, face, plane, C + 40, GRADE + 24, 5, 16, P, glassSpecs);
+    carveThickTimberWindow(g, face, plane, C + 10, GRADE + 48, 5, 10, P, glassSpecs);
+    carveThickTimberWindow(g, face, plane, C + 40, GRADE + 48, 5, 10, P, glassSpecs);
   }
-  // Right facade 4 windows (matching left)
-  carveThickTimberWindow(g, 'right', B, C + 12, GRADE + 24, 5, 18, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'right', B, C + 38, GRADE + 24, 5, 18, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'right', B, C + 12, GRADE + 48, 5, 10, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'right', B, C + 38, GRADE + 48, 5, 10, timber, ironHex, boneHex, glassSpecs);
 
-  // ---------------------------------------------------------------------------
-  // 6. OUTDOOR PELT DRYING RACKS ON LEFT, RIGHT & FRONT FLANKS (Solid to gy = 0)
-  // ---------------------------------------------------------------------------
-  // Left exterior pelt drying racks (along Z)
-  drawPeltDryingRack(g, A - 11, SPLIT_Z + 6, true, timber, basaltDark, furWolf, boneHex, ironHex);
-  drawPeltDryingRack(g, A - 10, C + 14, true, timber, basaltDark, furCrimson, boneHex, ironHex);
-  // Right exterior pelt drying racks (along Z)
-  drawPeltDryingRack(g, B + 11, SPLIT_Z + 6, true, timber, basaltDark, furBear, boneHex, ironHex);
-  drawPeltDryingRack(g, B + 10, C + 14, true, timber, basaltDark, furBoar, boneHex, ironHex);
+  // 6. OUTDOOR PELT DRYING RACKS ON LEFT & RIGHT FLANKS (4 racks + 4 `bunting` hide drapes)
+  drawPeltDryingRack(g, A - 11, SPLIT_Z + 6, P.furWolf, P, -1, clothSpecs, 0x8e3b24, 0.9);
+  drawPeltDryingRack(g, A - 10, C + 14, P.furCrimson, P, -1, clothSpecs, 0xc8862e, 2.3);
+  drawPeltDryingRack(g, B + 11, SPLIT_Z + 6, P.furBear, P, 1, clothSpecs, 0x3a4659, 0.5);
+  drawPeltDryingRack(g, B + 10, C + 14, P.furBoar, P, 1, clothSpecs, 0x9e2d24, 1.8);
 
-  // ---------------------------------------------------------------------------
-  // 7. STITCHED RAWHIDE PITCHED CANOPY ROOF, HORNED RAFTERS & RIDGE VENT
-  // ---------------------------------------------------------------------------
+  // 7. STITCHED RAWHIDE PITCHED CANOPY ROOF, HORNED RAFTERS & GABLE WINDOWS
   const roofOverhangX = 12;
   const roofOverhangZ = 10;
   const roofMinZ = C - roofOverhangZ;
@@ -575,254 +944,227 @@ export function build(id = entryId, ctx = {}) {
   const roofHalfSpan = Math.floor((roofMaxZ - roofMinZ) / 2); // 58
   const ridgePeakY = PLATE + 34;
 
-  // Timber ceiling joists inside rear room & front open trusses
   for (let rx = A; rx <= B; rx += 16) {
-    g.box(rx - 1, PLATE - 2, C, rx + 1, PLATE + 1, D, timber);
+    clampBox(g, rx - 1, PLATE - 2, C, rx + 1, PLATE + 1, D, P.timberFlat, MAT_TIMBER);
   }
 
-  // Sweeping Orcish pitched rawhide roof (sloping along Z, slightly concave curve)
   for (let gz = roofMinZ; gz <= roofMaxZ; gz += 1) {
     const dist = Math.abs(gz - roofMidZ);
     const t = Math.min(1, dist / roofHalfSpan);
-    // Subtle saddle-curve profile typical of tensioned hide canopies
     const ySurf = Math.round(ridgePeakY - Math.pow(t, 0.86) * (ridgePeakY - PLATE));
     const isRidgeBand = dist <= 5;
-    const matFn = isRidgeBand ? hideRidge : hideRoof;
-    g.box(A - roofOverhangX, ySurf, gz, B + roofOverhangX, ySurf + 3, gz, matFn);
-    // Heavy exposed timber purlins every 14 cells along slope
+    clampBox(g, A - roofOverhangX, ySurf, gz, B + roofOverhangX, ySurf + 3, gz, isRidgeBand ? P.hideRidge : P.hideRoof, MAT_HIDE);
     if (dist % 14 === 0 && dist > 0) {
-      g.box(A - roofOverhangX - 2, ySurf - 2, gz - 1, B + roofOverhangX + 2, ySurf, gz + 1, timber);
+      clampBox(g, A - roofOverhangX - 2, ySurf - 2, gz - 1, B + roofOverhangX + 2, ySurf, gz + 1, P.timberFlat, MAT_TIMBER);
     }
   }
 
   // Heavy ridgepole beam & horn-tipped ridge finials
-  g.box(A - roofOverhangX - 4, ridgePeakY + 1, roofMidZ - 2, B + roofOverhangX + 4, ridgePeakY + 5, roofMidZ + 2, timber);
-  // Crossed giant beast horns at left & right ridge ends
-  drawCurvedTusk(g, A - roofOverhangX - 2, ridgePeakY + 3, roofMidZ - 2, -10, 14, -8, 12, 2, 1, boneHex);
-  drawCurvedTusk(g, A - roofOverhangX - 2, ridgePeakY + 3, roofMidZ + 2, -10, 14, 8, 12, 2, 1, boneHex);
-  drawCurvedTusk(g, B + roofOverhangX + 2, ridgePeakY + 3, roofMidZ - 2, 10, 14, -8, 12, 2, 1, boneHex);
-  drawCurvedTusk(g, B + roofOverhangX + 2, ridgePeakY + 3, roofMidZ + 2, 10, 14, 8, 12, 2, 1, boneHex);
+  clampBox(g, A - roofOverhangX - 4, ridgePeakY + 1, roofMidZ - 2, B + roofOverhangX + 4, ridgePeakY + 5, roofMidZ + 2, P.timberFlat, MAT_TIMBER);
+  drawCurvedTusk(g, A - roofOverhangX - 2, ridgePeakY + 3, roofMidZ - 2, -10, 14, -8, 12, 2, 1, P);
+  drawCurvedTusk(g, A - roofOverhangX - 2, ridgePeakY + 3, roofMidZ + 2, -10, 14, 8, 12, 2, 1, P);
+  drawCurvedTusk(g, B + roofOverhangX + 2, ridgePeakY + 3, roofMidZ - 2, 10, 14, -8, 12, 2, 1, P);
+  drawCurvedTusk(g, B + roofOverhangX + 2, ridgePeakY + 3, roofMidZ + 2, 10, 14, 8, 12, 2, 1, P);
 
-  // Left & Right timber-framed gable infill walls + upper gable windows (+2 panes -> 16 total)
+  // Left & Right timber-framed gable infill walls + 2 upper gable windows (carved STRICTLY AFTER roof!)
   for (let gz = C + 2; gz <= D - 2; gz += 1) {
     const dist = Math.abs(gz - roofMidZ);
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgePeakY - Math.pow(t, 0.86) * (ridgePeakY - PLATE));
     if (ySurf > PLATE + 2) {
-      g.box(A, PLATE + 1, gz, A + 3, ySurf, gz, timberLight);
-      g.box(B - 3, PLATE + 1, gz, B, ySurf, gz, timberLight);
+      clampBox(g, A, PLATE + 1, gz, A + 3, ySurf, gz, P.timberLightZY, MAT_TIMBER);
+      clampBox(g, B - 3, PLATE + 1, gz, B, ySurf, gz, P.timberLightZY, MAT_TIMBER);
     }
   }
-  // Carve left & right gable windows centered at roofMidZ
-  carveThickTimberWindow(g, 'left', A, roofMidZ, PLATE + 6, 7, 12, timber, ironHex, boneHex, glassSpecs);
-  carveThickTimberWindow(g, 'right', B, roofMidZ, PLATE + 6, 7, 12, timber, ironHex, boneHex, glassSpecs);
+  carveThickTimberWindow(g, 'left', A, roofMidZ, PLATE + 6, 7, 12, P, glassSpecs);
+  carveThickTimberWindow(g, 'right', B, roofMidZ, PLATE + 6, 7, 12, P, glassSpecs);
 
   // Heavy exposed gable bargeboards on left & right gables
   for (let gz = roofMinZ; gz <= roofMaxZ; gz += 1) {
     const dist = Math.abs(gz - roofMidZ);
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgePeakY - Math.pow(t, 0.86) * (ridgePeakY - PLATE));
-    g.box(A - roofOverhangX, ySurf - 1, gz, A - roofOverhangX + 2, ySurf + 3, gz, timber);
-    g.box(B + roofOverhangX - 2, ySurf - 1, gz, B + roofOverhangX, ySurf + 3, gz, timber);
+    clampBox(g, A - roofOverhangX, ySurf - 1, gz, A - roofOverhangX + 2, ySurf + 3, gz, P.timberFlat, MAT_TIMBER);
+    clampBox(g, B + roofOverhangX - 2, ySurf - 1, gz, B + roofOverhangX, ySurf + 3, gz, P.timberFlat, MAT_TIMBER);
   }
 
   // Front projecting hide market canopy valance over front steps
   for (let gz = D + 4; gz <= D + 14; gz += 1) {
     const drop = Math.floor((gz - (D + 4)) * 0.55);
-    g.box(MID - 28, PLATE - 2 - drop, gz, MID + 28, PLATE - drop, gz, hideRidge);
+    clampBox(g, MID - 28, PLATE - 2 - drop, gz, MID + 28, PLATE - drop, gz, P.hideRidge, MAT_HIDE);
   }
-  // Angled strut braces supporting front canopy
   for (const sx of [MID - 26, MID + 26]) {
-    for (let s = 0; s <= 10; s += 1) {
-      g.box(sx - 1, PLATE - 14 + s, D + 2 + s, sx + 1, PLATE - 12 + s, D + 3 + s, timber);
+    for (let st = 0; st <= 10; st += 1) {
+      clampBox(g, sx - 1, PLATE - 14 + st, D + 2 + st, sx + 1, PLATE - 12 + st, D + 3 + st, P.timberFlat, MAT_TIMBER);
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 8. WALKABLE INTERIOR FURNISHINGS (Rear Counting Room + Front Bazaar Aisle)
-  // ---------------------------------------------------------------------------
-  // Rear counting room settlement desk & iron strongbox (x = A+12..A+34, z = C+8..C+20)
-  g.box(A + 12, GRADE + 1, C + 8, A + 34, GRADE + 14, C + 18, timber);
-  g.box(A + 11, GRADE + 15, C + 7, A + 35, GRADE + 16, C + 19, timberLight);
-  // Iron coin strongbox on desk
-  g.box(A + 16, GRADE + 17, C + 10, A + 24, GRADE + 22, C + 15, ironHex, 'forged_metal');
-  g.box(A + 19, GRADE + 19, C + 15, A + 21, GRADE + 20, C + 16, brassHex, 'forged_metal');
-  // Wooden stool
-  g.box(A + 20, GRADE + 1, C + 22, A + 26, GRADE + 9, C + 28, timberLight);
+  // 8. WALKABLE INTERIOR FURNISHINGS (Rear Counting Room)
+  clampBox(g, A + 12, GRADE + 1, C + 8, A + 34, GRADE + 14, C + 18, P.timberFlat, MAT_TIMBER);
+  clampBox(g, A + 11, GRADE + 15, C + 7, A + 35, GRADE + 16, C + 19, P.timberLightFlat, MAT_TIMBER);
+  clampBox(g, A + 16, GRADE + 17, C + 10, A + 24, GRADE + 22, C + 15, P.iron, MAT_METAL);
+  clampBox(g, A + 19, GRADE + 19, C + 15, A + 21, GRADE + 20, C + 16, P.brassBright, MAT_BRASS);
+  clampBox(g, A + 20, GRADE + 1, C + 22, A + 26, GRADE + 9, C + 28, P.timberLightFlat, MAT_TIMBER);
+  clampBox(g, A + 19, GRADE + 9, C + 21, A + 27, GRADE + 10, C + 29, P.furWolf, MAT_FUR);
 
-  // Rear storage shelves stacked with cured fur bundles (x = B-40..B-10, z = C+5..C+14)
-  g.box(B - 40, GRADE + 1, C + 5, B - 10, GRADE + 38, C + 13, timber);
+  // Rear storage shelves stacked with cured fur bundles
+  clampBox(g, B - 40, GRADE + 1, C + 5, B - 10, GRADE + 38, C + 13, P.timberFlat, MAT_TIMBER);
   g.clearBox(B - 38, GRADE + 4, C + 6, B - 12, GRADE + 16, C + 14);
   g.clearBox(B - 38, GRADE + 20, C + 6, B - 12, GRADE + 34, C + 14);
-  drawRolledPelt(g, B - 36, GRADE + 5, C + 7, 10, 6, furWolf, strapHex);
-  drawRolledPelt(g, B - 24, GRADE + 5, C + 7, 10, 6, furBear, strapHex);
-  drawRolledPelt(g, B - 36, GRADE + 21, C + 7, 10, 6, furCrimson, strapHex);
-  drawRolledPelt(g, B - 24, GRADE + 21, C + 7, 10, 6, furBoar, strapHex);
+  drawRolledPelt(g, B - 36, GRADE + 5, C + 7, 10, 6, P.furWolf, P);
+  drawRolledPelt(g, B - 24, GRADE + 5, C + 7, 10, 6, P.furBear, P);
+  drawRolledPelt(g, B - 36, GRADE + 21, C + 7, 10, 6, P.furCrimson, P);
+  drawRolledPelt(g, B - 24, GRADE + 21, C + 7, 10, 6, P.furBoar, P);
 
-  // ---------------------------------------------------------------------------
-  // 9. HANGING BONE WARM-GLOW LANTERNS (emissive_lamp)
-  // ---------------------------------------------------------------------------
-  // Front entry flanking lanterns (2)
-  drawBoneLantern(g, MID - 22, PLATE - 4, D + 8, ironHex, boneHex, lampHex);
-  drawBoneLantern(g, MID + 22, PLATE - 4, D + 8, ironHex, boneHex, lampHex);
-  // Side pelt-rack eaves lanterns (2)
-  drawBoneLantern(g, A - 8, PLATE - 4, midSideZ, ironHex, boneHex, lampHex);
-  drawBoneLantern(g, B + 8, PLATE - 4, midSideZ, ironHex, boneHex, lampHex);
-  // Rear eaves lanterns (2)
-  drawBoneLantern(g, A + 28, PLATE - 4, C - 6, ironHex, boneHex, lampHex);
-  drawBoneLantern(g, B - 28, PLATE - 4, C - 6, ironHex, boneHex, lampHex);
-  // Interior bazaar & counting room ceiling lanterns (2)
-  drawBoneLantern(g, MID, PLATE - 4, SPLIT_Z + 18, ironHex, boneHex, lampHex);
-  drawBoneLantern(g, MID, PLATE - 4, C + 24, ironHex, boneHex, lampHex);
+  // 9. HANGING BONE WARM-GLOW LANTERNS (leaving MID, SPLIT_Z+18 for kinetic totem lantern)
+  drawBoneLantern(g, MID - 22, PLATE - 4, D + 8, P);
+  drawBoneLantern(g, MID + 22, PLATE - 4, D + 8, P);
+  drawBoneLantern(g, A - 8, PLATE - 4, midSideZ, P);
+  drawBoneLantern(g, B + 8, PLATE - 4, midSideZ, P);
+  drawBoneLantern(g, A + 28, PLATE - 4, C - 6, P);
+  drawBoneLantern(g, B - 28, PLATE - 4, C - 6, P);
+  drawBoneLantern(g, MID, PLATE - 4, C + 24, P);
 
-  // ---------------------------------------------------------------------------
-  // 10. GLASS PANES & DYED HIDE / TRIBAL BANNER CLOTH PARTS
-  // ---------------------------------------------------------------------------
-  const mapper = makeGridMapper(g);
+  // 10. 8 ADDITIONAL CLOTH PARTS (+4 drying-rack bunting drapes above = 12 total, 0.00 pin gap!)
+  // 2 Front Arcade Felt Valances (`kind: 'awning'`) on outer front bays
+  const arcValH = 0.75; // 12 vox
+  const arcValHalf = (arcValH * 0.5) / VS;
+  const arcRodY = PLATE - 3; // 73
+  for (const [bx, tint, phase] of [
+    [A + 16, 0x9e2d24, 0.2],
+    [B - 16, 0xc8862e, 1.1],
+  ]) {
+    addBannerMount(g, 'front', D + 3, bx, arcRodY, 8, 1, P);
+    clothSpecs.push({
+      kind: 'awning',
+      pos: [bx + 0.5, arcRodY + 0.5 - arcValHalf, D + 4.5],
+      size: [1.0, arcValH],
+      rotation: [0, 0, 0],
+      tint,
+      phase,
+    });
+  }
+  // 2 Front Canopy Valances (`kind: 'awning'`) flanking central arch on projecting hide canopy lip (leaving horn sign unobstructed!)
+  const canValH = 0.5; // 8 vox
+  const canValHalf = (canValH * 0.5) / VS;
+  const canRodY = PLATE - 8; // 68
+  for (const [bx, tint, phase] of [
+    [MID - 21, 0xb8986c, 0.4],
+    [MID + 21, 0x9e2d24, 1.7],
+  ]) {
+    addBannerMount(g, 'front', D + 14, bx, canRodY, 6, 1, P);
+    clothSpecs.push({
+      kind: 'awning',
+      pos: [bx + 0.5, canRodY + 0.5 - canValHalf, D + 15.5],
+      size: [0.75, canValH],
+      rotation: [0, 0, 0],
+      tint,
+      phase,
+    });
+  }
+  // 2 Rear Solid-Pier Tribal Banners on stepped piers A+28 & B-28 (strictly between windows & proud of piers!)
+  const banH = 1.25; // 20 vox
+  const banHalf = (banH * 0.5) / VS;
+  const rearRodY = 58;
+  for (const [bx, tint, phase] of [
+    [A + 28, 0x9e2d24, 0.6],
+    [B - 28, 0xc8862e, 2.0],
+  ]) {
+    addBannerMount(g, 'rear', C, bx, rearRodY, 4, 5, P);
+    clothSpecs.push({
+      pos: [bx + 0.5, rearRodY + 0.5 - banHalf, C - 5.5],
+      size: [0.5, banH],
+      rotation: [0, Math.PI, 0],
+      tint,
+      phase,
+    });
+  }
+  // 2 Side Solid-Pier Tribal Banners on C+25 stepped piers (strictly clear of windows & lower pier step!)
+  const sideRodY = PLATE - 10; // 66
+  const sideBanH = 0.875; // 14 vox -> y = 52..66 (clear of windows & stepped pier widenings)
+  const sideBanHalf = (sideBanH * 0.5) / VS;
+  const sidePierZ = C + 25;
+  addBannerMount(g, 'left', A, sidePierZ, sideRodY, 4, 4, P);
+  clothSpecs.push({
+    pos: [A - 4.5, sideRodY + 0.5 - sideBanHalf, sidePierZ + 0.5],
+    size: [0.5, sideBanH],
+    rotation: [0, -Math.PI * 0.5, 0],
+    tint: 0x3e5e3c,
+    phase: 1.4,
+  });
+  addBannerMount(g, 'right', B, sidePierZ, sideRodY, 4, 4, P);
+  clothSpecs.push({
+    pos: [B + 5.1, sideRodY + 0.5 - sideBanHalf, sidePierZ + 0.5],
+    size: [0.5, sideBanH],
+    rotation: [0, Math.PI * 0.5, 0],
+    tint: 0xc8862e,
+    phase: 2.6,
+  });
+
+  // Re-assert clear interior & front arcade doorways
+  g.clearBox(MID - 14, GRADE + 1, SPLIT_Z - 4, MID + 14, GRADE + 40, SPLIT_Z + 2);
+}
+
+function _buildRoomKitBase(idArg = entryId, ctx = {}) {
+  const effectiveCtx = { ...ctx, lodLevel: ctx?.lodLevel ?? ctx?.lod ?? 0 };
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const P = makePalette();
+  const glassSpecs = [];
+  const clothSpecs = [];
+
+  buildOrcPeltBazaar(g, P, glassSpecs, clothSpecs);
+
+  const occ = measureOccupied(g);
+  const mapper = createGridMapper(occ);
 
   const glassPanes = Object.freeze(
-    glassSpecs.map((w) => {
-      const isZFace = w.face === 'front' || w.face === 'rear';
-      const offset = w.face === 'front' ? 1 : w.face === 'rear' ? -1 : w.face === 'right' ? 1 : -1;
-      const gx = isZFace ? w.cx : w.cx + offset * 0.5;
-      const gz = isZFace ? w.cz + offset * 0.5 : w.cz;
+    glassSpecs.map((gs) => {
+      const side = gs.face === 'left' || gs.face === 'right';
+      const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
+      const vx = side ? gs.plane + 0.5 + sign * gs.d : gs.u;
+      const vz = side ? gs.u : gs.plane + 0.5 + sign * gs.d;
+      const rotY = gs.face === 'front' ? 0 : (gs.face === 'rear' ? Math.PI : (gs.face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5));
       return Object.freeze({
-        position: Object.freeze([mapper.toX(gx), mapper.toY(w.cy), mapper.toZ(gz)]),
-        size: Object.freeze([+(w.wCells * VS).toFixed(5), +(w.hCells * VS).toFixed(5)]),
-        rotationY: isZFace ? 0 : Math.PI / 2,
-        tint: 0xd8cdb0,
-        opacity: 0.42,
+        position: Object.freeze([mapper.toX(vx), mapper.toY(gs.v), mapper.toZ(vz)]),
+        rotation: Object.freeze([0, r4(rotY), 0]),
+        size: Object.freeze(gs.size),
+        tint: gs.tint,
+        opacity: gs.opacity,
       });
     }),
   );
 
-  // 14 dyed hide drapes & tribal bazaar banners (clothParts >= 12)
-  const clothParts = Object.freeze([
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 8), mapper.toY(PLATE - 6), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.62, 0.95]),
-      tint: 0x9e2d24,
-      pin: 'top',
-      amplitude: 0.08,
-      phase: 0.2,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 8), mapper.toY(PLATE - 6), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.62, 0.95]),
-      tint: 0xc8862e,
-      pin: 'top',
-      amplitude: 0.08,
-      phase: 1.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 2), mapper.toY(PLATE - 8), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.45, 1.15]),
-      tint: 0x3e5e3c,
+  const clothParts = Object.freeze(
+    clothSpecs.map((cs) => Object.freeze({
+      ...(cs.kind ? { kind: cs.kind } : {}),
+      position: Object.freeze([mapper.toX(cs.pos[0]), mapper.toY(cs.pos[1]), mapper.toZ(cs.pos[2])]),
+      rotation: Object.freeze(cs.rotation.map((v) => r4(v))),
+      size: Object.freeze(cs.size),
+      tint: cs.tint,
       pin: 'top',
       amplitude: 0.09,
-      phase: 0.7,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 2), mapper.toY(PLATE - 8), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.45, 1.15]),
-      tint: 0x3e5e3c,
-      pin: 'top',
-      amplitude: 0.09,
-      phase: 2.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 28), mapper.toY(PLATE - 6), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.42, 0.92]),
-      tint: 0xb8986c,
-      pin: 'top',
-      amplitude: 0.09,
-      phase: 0.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 28), mapper.toY(PLATE - 6), mapper.toZ(D + 2)]),
-      size: Object.freeze([0.42, 0.92]),
-      tint: 0xb8986c,
-      pin: 'top',
-      amplitude: 0.09,
-      phase: 1.7,
-    }),
-    // Left side pelt drying drapes & tribal banner (3)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 12), mapper.toY(GRADE + 32), mapper.toZ(SPLIT_Z + 17)]),
-      size: Object.freeze([1.15, 1.45]),
-      tint: 0x8e3b24,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.9,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 11), mapper.toY(GRADE + 32), mapper.toZ(C + 25)]),
-      size: Object.freeze([1.15, 1.45]),
-      tint: 0xc8862e,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 2.3,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A - 6), mapper.toY(PLATE - 8), mapper.toZ(D - 8)]),
-      size: Object.freeze([0.9, 1.9]),
-      tint: 0x9e2d24,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 1.4,
-    }),
-    // Right side pelt drying drapes & tribal banner (3)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 12), mapper.toY(GRADE + 32), mapper.toZ(SPLIT_Z + 17)]),
-      size: Object.freeze([1.15, 1.45]),
-      tint: 0x3a4659,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.5,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 11), mapper.toY(GRADE + 32), mapper.toZ(C + 25)]),
-      size: Object.freeze([1.15, 1.45]),
-      tint: 0x9e2d24,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.8,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B + 6), mapper.toY(PLATE - 8), mapper.toZ(D - 8)]),
-      size: Object.freeze([0.9, 1.9]),
-      tint: 0xc8862e,
-      pin: 'top',
-      amplitude: 0.15,
-      phase: 2.6,
-    }),
-    // Rear tribal totem banners (2)
-    Object.freeze({
-      position: Object.freeze([mapper.toX(A + 28), mapper.toY(PLATE - 10), mapper.toZ(C - 7)]),
-      size: Object.freeze([0.95, 1.85]),
-      tint: 0x9e2d24,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 0.6,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(B - 28), mapper.toY(PLATE - 10), mapper.toZ(C - 7)]),
-      size: Object.freeze([0.95, 1.85]),
-      tint: 0xc8862e,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: 2.0,
-    }),
-  ]);
+      phase: cs.phase,
+    })),
+  );
 
-  const shellSpec = buildShellSpec(mapper, glassSpecs);
   const foundationMeta = Object.freeze({
     gradeCells: GRADE,
     minY: 0,
     solidToGy0: true,
   });
 
-  const extra = {
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    culture: 'orc_steppe',
+    wealthTier: 2,
+    rooms: interiorMeta.rooms,
+  });
+
+  effectiveCtx.inspectGrid?.(g, 'root');
+  const h = finish(idArg || entryId, g, { ...effectiveCtx, inspectGrid: undefined }, {
+    spec,
+    moduleMeta,
+    frontageSpec,
     facadePlan,
     interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
     shellSpec,
@@ -831,47 +1173,116 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     glassPanes,
     clothParts,
-  };
+    kineticParts,
+    fluidContainers,
+    fluidSources,
+  });
 
-  const handle = finish(id, g, ctx, extra);
+  // Attach 3 separable canonical-material kinetic child groups with exact voxel offsets
+  attachKineticChild(h, DOOR_NODE, buildStorageDoorSubGrid(P), kineticParts[0].pivot, [MID - 14, GRADE + 1, SPLIT_Z - 19], occ, effectiveCtx);
+  attachKineticChild(h, SIGN_NODE, buildHornSignSubGrid(P), kineticParts[1].pivot, [MID - 13, GRADE + 48, D + 3], occ, effectiveCtx);
+  attachKineticChild(h, LANTERN_NODE, buildTotemLanternSubGrid(P), kineticParts[2].pivot, [MID - 3, PLATE - 18, SPLIT_Z + 15], occ, effectiveCtx);
 
-  // Strict Y-offset shift directly on handle.object3D.buffers[i].positions[k + 1] + buf.bounds + object3D.bounds + handle.bounds
-  const yShift = 0;
-  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-    const buf = handle.object3D.buffers[i];
-    const pos = buf.positions;
-    for (let k = 0; k < pos.length; k += 3) {
-      pos[k + 1] += yShift;
+  h.spec = spec;
+  h.moduleMeta = moduleMeta;
+  h.frontageSpec = frontageSpec;
+  h.facadePlan = facadePlan;
+  h.atomicSpec = atomicSpec;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.fluidSources = fluidSources;
+  h.groundOffsetY = 0;
+  delete h.waterLayout;
+  delete h.waterFeatures;
+  if (h.object3D && typeof h.object3D === 'object') {
+    h.object3D.userData = { ...(h.object3D.userData || {}), frontageSpec };
+  }
+
+  return h;
+}
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = 'enterable';
+export const roomKit = {
+  slots: [
+    { id: 'plan', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.0, 8.0, 7.625], options: ['primary_plan'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [2, 2, 0.25], options: ['trim_standard', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: [{ roomId: 'main_zone', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.75, hz: 3.05, floorY: 0, ceiling: 3.875 }],
+      connectors: [],
+      targets: [{ id: 'primary_focus', kind: 'room', at: [0, 0, 0] }],
+      parts: [{ id: 'finish_trim', roomId: 'main_zone' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _buildRoomKitBase(resolvedId, ctx);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
     }
-    if (buf.bounds) {
-      buf.bounds = {
-        min: {
-          x: buf.bounds.min.x,
-          y: +(buf.bounds.min.y + yShift).toFixed(5),
-          z: buf.bounds.min.z,
-        },
-        max: {
-          x: buf.bounds.max.x,
-          y: +(buf.bounds.max.y + yShift).toFixed(5),
-          z: buf.bounds.max.z,
-        },
-      };
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    handle.roomKit = roomKit;
+    handle.atomicSpec = atomicSpec;
+    handle.frontageSpec = frontageSpec;
+    handle.moduleMeta = moduleMeta;
+    handle.spec = spec;
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = furnishingMeta;
+    handle.kineticParts = kineticParts;
+    handle.fluidContainers = fluidContainers;
+    handle.fluidSources = fluidSources;
+    if (handle.object3D && typeof handle.object3D === 'object') {
+      handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
     }
   }
-  const shiftedBounds = {
-    min: {
-      x: handle.bounds.min.x,
-      y: +(handle.bounds.min.y + yShift).toFixed(5),
-      z: handle.bounds.min.z,
-    },
-    max: {
-      x: handle.bounds.max.x,
-      y: +(handle.bounds.max.y + yShift).toFixed(5),
-      z: handle.bounds.max.z,
-    },
-  };
-  handle.bounds = shiftedBounds;
-  handle.object3D.bounds = shiftedBounds;
-  handle.groundOffsetY = 0;
   return handle;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  fluidContainers,
+  fluidSources,
+  build,
+  buildVisual,
+});
