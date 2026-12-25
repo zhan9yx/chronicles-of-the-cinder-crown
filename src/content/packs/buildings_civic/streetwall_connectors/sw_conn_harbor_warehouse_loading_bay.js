@@ -9,7 +9,7 @@ const W = 76;
 const H = 96;
 const D = 56;
 
-const MATS = ['stone', 'ashlar', 'timber', 'iron', 'brass', 'glass', 'emissive_rune', 'tile', 'rope', 'foliage'];
+const MATS = ['stone', 'ashlar', 'timber', 'iron', 'brass', 'glass', 'emissive_rune', 'tile', 'fabric', 'foliage'];
 
 // Harbor weathered basalt, limestone masonry, heavy oak timber, iron & hemp rope palette
 const BASALT_DARK = 0x2a2f36;
@@ -273,8 +273,8 @@ export function build(opts = {}) {
   // Taut hemp hoist rope running straight down continuously from pulley (y=75) to iron hook (y=18)
   for (let y = 18; y <= 75; y++) {
     const col = (y % 3 === 0) ? ROPE_DARK : ROPE_HEMP;
-    g.set(37, y, 47, col, 'rope');
-    g.set(38, y, 47, col, 'rope');
+    g.set(37, y, 47, col, 'fabric');
+    g.set(38, y, 47, col, 'fabric');
   }
 
   // Iron hoist hook & crisscrossed rope cargo sling (y = 14..18)
@@ -291,15 +291,15 @@ export function build(opts = {}) {
   // Main stacked cargo crate (y = 4..12) + small top box (y = 13..15? Wait, sling ties to hook at y=15)
   drawCrate(g, 32, 4, 43, 43, 12, 51);
   // Rope sling wrapping tautly from hook (y=15, x=37..38, z=47) down to all 4 top corners of crate
-  strand(g, [[37, 15, 47], [32, 12, 43]], ROPE_HEMP, 0, 'rope');
-  strand(g, [[38, 15, 47], [43, 12, 43]], ROPE_HEMP, 0, 'rope');
-  strand(g, [[37, 15, 47], [32, 12, 51]], ROPE_HEMP, 0, 'rope');
-  strand(g, [[38, 15, 47], [43, 12, 51]], ROPE_HEMP, 0, 'rope');
+  strand(g, [[37, 15, 47], [32, 12, 43]], ROPE_HEMP, 0, 'fabric');
+  strand(g, [[38, 15, 47], [43, 12, 43]], ROPE_HEMP, 0, 'fabric');
+  strand(g, [[37, 15, 47], [32, 12, 51]], ROPE_HEMP, 0, 'fabric');
+  strand(g, [[38, 15, 47], [43, 12, 51]], ROPE_HEMP, 0, 'fabric');
   // Vertical sling straps gripping crate sides down to pallet
-  strand(g, [[32, 12, 47], [32, 4, 47]], ROPE_DARK, 0, 'rope');
-  strand(g, [[43, 12, 47], [43, 4, 47]], ROPE_DARK, 0, 'rope');
-  strand(g, [[37, 12, 43], [37, 4, 43]], ROPE_DARK, 0, 'rope');
-  strand(g, [[37, 12, 51], [37, 4, 51]], ROPE_DARK, 0, 'rope');
+  strand(g, [[32, 12, 47], [32, 4, 47]], ROPE_DARK, 0, 'fabric');
+  strand(g, [[43, 12, 47], [43, 4, 47]], ROPE_DARK, 0, 'fabric');
+  strand(g, [[37, 12, 43], [37, 4, 43]], ROPE_DARK, 0, 'fabric');
+  strand(g, [[37, 12, 51], [37, 4, 51]], ROPE_DARK, 0, 'fabric');
 
   // Secondary quay barrel beside right pier (x = 63..69, z = 40..46, y = 2..11)
   for (let y = 2; y <= 11; y++) {

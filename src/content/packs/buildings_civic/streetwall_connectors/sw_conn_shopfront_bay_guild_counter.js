@@ -318,9 +318,9 @@ export function build(opts = {}) {
       let col = tileRoof(x, roofY, z);
       if (ridge) col = stepLap ? TILE_DARK : TILE_LIGHT;
       else if (stepLap) col = TILE_DARK;
-      g.set(x, roofY, z, col, 'terracotta');
+      g.set(x, roofY, z, col, 'tile');
       if (ridge && z < 26) {
-        g.set(x, roofY + 1, z, TILE_LIGHT, 'terracotta');
+        g.set(x, roofY + 1, z, TILE_LIGHT, 'tile');
       }
     }
   }

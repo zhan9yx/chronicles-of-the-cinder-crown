@@ -246,14 +246,14 @@ function buildWheel(g, x0, x1, hubOutX, hubInX, wheelZ, wheelCy, wheelR, pal) {
       if (d2 >= rTireInSq) {
         for (let x = x0; x <= x1; x += 1) {
           const isRimEdge = x === x0 || x === x1;
-          g.set(x, y, z, isRimEdge ? pal.ironDark : pal.ironMid);
+          g.set(x, y, z, isRimEdge ? pal.ironDark : pal.ironMid, 'iron');
         }
         continue;
       }
 
       if (d2 >= rFelloeInSq) {
         for (let x = x0; x <= x1; x += 1) {
-          g.set(x, y, z, ((y + z) & 1) === 0 ? pal.pineMain : pal.pineDark);
+          g.set(x, y, z, ((y + z) & 1) === 0 ? pal.pineMain : pal.pineDark, 'timber');
         }
         continue;
       }
@@ -263,7 +263,7 @@ function buildWheel(g, x0, x1, hubOutX, hubInX, wheelZ, wheelCy, wheelR, pal) {
         const maxHx = Math.max(hubOutX, hubInX);
         for (let x = minHx; x <= maxHx; x += 1) {
           const isBand = x === minHx + 1 || x === maxHx - 1;
-          g.set(x, y, z, isBand ? pal.ironDark : pal.pineDark);
+          g.set(x, y, z, isBand ? pal.ironDark : pal.pineDark, isBand ? 'iron' : 'timber');
         }
       }
     }
@@ -280,21 +280,21 @@ function buildWheel(g, x0, x1, hubOutX, hubInX, wheelZ, wheelCy, wheelR, pal) {
       const sy = Math.round(wheelCy + sa * step);
       const sz = Math.round(wheelZ + ca * step);
       for (let x = midX0; x <= midX1; x += 1) {
-        g.set(x, sy, sz, step < 6.5 ? pal.pineDark : pal.pineLight);
+        g.set(x, sy, sz, step < 6.5 ? pal.pineDark : pal.pineLight, 'timber');
       }
     }
     // Iron tire rivet stud aligned with each spoke end
     const ry = Math.round(wheelCy + sa * (wheelR - 0.8));
     const rz = Math.round(wheelZ + ca * (wheelR - 0.8));
-    g.set(x0, ry, rz, pal.ironRivet);
-    g.set(x1, ry, rz, pal.ironRivet);
+    g.set(x0, ry, rz, pal.ironRivet, 'iron');
+    g.set(x1, ry, rz, pal.ironRivet, 'iron');
   }
 
   // Brass axle linchpin cap on outer hub face
   for (let dy = -1; dy <= 1; dy += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
       if (Math.abs(dy) + Math.abs(dz) <= 1) {
-        g.set(hubOutX, wheelCy + dy, wheelZ + dz, pal.brassGold);
+        g.set(hubOutX, wheelCy + dy, wheelZ + dz, pal.brassGold, 'brass');
       }
     }
   }
@@ -302,6 +302,8 @@ function buildWheel(g, x0, x1, hubOutX, hubInX, wheelZ, wheelCy, wheelR, pal) {
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     pineMain: paint('timber', 0x9b6e3e),
@@ -326,59 +328,59 @@ export function build(id = entryId, ctx = {}) {
   buildWheel(g, 59, 62, 65, 57, wheelZ, wheelCy, wheelR, pal);
 
   // 2. Forged-iron axle, bolster brackets, longitudinal main shafts & cross-bearers
-  g.box(4, 17, 43, 64, 20, 46, pal.ironDark);
-  g.box(10, 18, 43, 58, 19, 46, pal.ironMid);
+  g.box(4, 17, 43, 64, 20, 46, pal.ironDark, 'iron');
+  g.box(10, 18, 43, 58, 19, 46, pal.ironMid, 'iron');
 
   // Heavy forged-iron axle bolster blocks & U-strap mounts
   for (const bx0 of [12, 51]) {
-    g.box(bx0, 19, 41, bx0 + 5, 24, 48, pal.ironDark);
-    g.box(bx0 + 1, 20, 42, bx0 + 4, 23, 47, pal.ironMid);
+    g.box(bx0, 19, 41, bx0 + 5, 24, 48, pal.ironDark, 'iron');
+    g.box(bx0 + 1, 20, 42, bx0 + 4, 23, 47, pal.ironMid, 'iron');
     // U-bolt rivets under axle
-    g.box(bx0 + 1, 16, 42, bx0 + 4, 17, 47, pal.ironRivet);
+    g.box(bx0 + 1, 16, 42, bx0 + 4, 17, 47, pal.ironRivet, 'iron');
   }
 
   // Longitudinal thickened pine chassis rails (rear tailgate lip to headboard)
   for (const rx0 of [13, 51]) {
-    g.box(rx0, 23, 12, rx0 + 4, 26, 73, pal.pineDark);
-    g.box(rx0 + 1, 24, 12, rx0 + 3, 26, 73, pal.pineAged);
+    g.box(rx0, 23, 12, rx0 + 4, 26, 73, pal.pineDark, 'timber');
+    g.box(rx0 + 1, 24, 12, rx0 + 3, 26, 73, pal.pineAged, 'timber');
   }
 
   // Five transverse under-deck cross-bearers with iron tie-plates
   for (const cz of [15, 28, 43, 58, 70]) {
-    g.box(12, 22, cz, 56, 26, cz + 3, pal.pineDark);
-    g.box(13, 22, cz + 1, 55, 23, cz + 2, pal.ironDark);
+    g.box(12, 22, cz, 56, 26, cz + 3, pal.pineDark, 'timber');
+    g.box(13, 22, cz + 1, 55, 23, cz + 2, pal.ironDark, 'iron');
   }
 
   // Diagonal wrought-iron undercarriage tension braces
   for (let i = 0; i <= 14; i += 1) {
     const gz = 45 + i;
     const gy = Math.round(19 + (i / 14) * 4);
-    g.set(17, gy, gz, pal.ironDark);
-    g.set(50, gy, gz, pal.ironDark);
+    g.set(17, gy, gz, pal.ironDark, 'iron');
+    g.set(50, gy, gz, pal.ironDark, 'iron');
   }
 
   // 3. Dual front iron-shod parking legs flush on Y = 0 + lower stretcher & knee braces
   for (const lx0 of [14, 51]) {
     // Iron ground wear shoe flush on Y = 0..2
-    g.box(lx0, 0, 66, lx0 + 3, 3, 71, pal.ironDark);
-    g.box(lx0, 2, 66, lx0 + 3, 3, 71, pal.ironMid);
+    g.box(lx0, 0, 66, lx0 + 3, 3, 71, pal.ironDark, 'iron');
+    g.box(lx0, 2, 66, lx0 + 3, 3, 71, pal.ironMid, 'iron');
     // Vertical pine parking leg up to chassis rail
-    g.box(lx0, 3, 67, lx0 + 3, 24, 70, pal.pineDark);
-    g.box(lx0 + 1, 4, 67, lx0 + 2, 23, 70, pal.pineMain);
+    g.box(lx0, 3, 67, lx0 + 3, 24, 70, pal.pineDark, 'timber');
+    g.box(lx0 + 1, 4, 67, lx0 + 2, 23, 70, pal.pineMain, 'timber');
     // Forged-iron leg-to-rail gusset bracket
-    g.box(lx0, 20, 66, lx0 + 3, 24, 71, pal.ironDark);
+    g.box(lx0, 20, 66, lx0 + 3, 24, 71, pal.ironDark, 'iron');
     // Diagonal knee brace back toward cross-bearer
     for (let k = 0; k <= 8; k += 1) {
       const bz = 66 - k;
       const by = 14 + k;
-      g.box(lx0, by, bz, lx0 + 3, by + 2, bz + 1, pal.pineAged);
+      g.box(lx0, by, bz, lx0 + 3, by + 2, bz + 1, pal.pineAged, 'timber');
     }
   }
   // Horizontal lower stretcher tying front parking legs
-  g.box(16, 7, 68, 52, 10, 70, pal.pineDark);
-  g.box(17, 8, 68, 51, 9, 70, pal.pineMain);
-  g.box(16, 7, 68, 19, 10, 70, pal.ironDark);
-  g.box(49, 7, 68, 52, 10, 70, pal.ironDark);
+  g.box(16, 7, 68, 52, 10, 70, pal.pineDark, 'timber');
+  g.box(17, 8, 68, 51, 9, 70, pal.pineMain, 'timber');
+  g.box(16, 7, 68, 19, 10, 70, pal.ironDark, 'iron');
+  g.box(49, 7, 68, 52, 10, 70, pal.ironDark, 'iron');
 
   // 4. Thickened pine plank cargo deck (gy = 26..28, empty top at gy = 29 => 0.522m)
   for (let px = 12; px < 56; px += 1) {
@@ -386,20 +388,20 @@ export function build(id = entryId, ctx = {}) {
     const isSeam = (px - 12) % 5 === 4 && px < 55;
     const plankCol = plankIdx % 2 === 0 ? pal.pineMain : pal.pineLight;
     for (let pz = 12; pz < 72; pz += 1) {
-      g.set(px, 26, pz, pal.pineDark);
-      g.set(px, 27, pz, isSeam ? pal.pineDark : pal.pineAged);
-      g.set(px, 28, pz, isSeam ? pal.pineAged : plankCol);
+      g.set(px, 26, pz, pal.pineDark, 'timber');
+      g.set(px, 27, pz, isSeam ? pal.pineDark : pal.pineAged, 'timber');
+      g.set(px, 28, pz, isSeam ? pal.pineAged : plankCol, 'timber');
     }
   }
   // Countersunk iron deck nail heads along cross-bearers
   for (const nz of [16, 29, 44, 59, 70]) {
     for (let nx = 14; nx <= 53; nx += 5) {
-      g.set(nx, 28, nz, pal.ironDark);
+      g.set(nx, 28, nz, pal.ironDark, 'iron');
     }
   }
   // Rear wrought-iron loading rub-strip leaving rear completely open
-  g.box(12, 26, 12, 56, 29, 13, pal.ironDark);
-  g.box(13, 28, 12, 55, 29, 13, pal.ironMid);
+  g.box(12, 26, 12, 56, 29, 13, pal.ironDark, 'iron');
+  g.box(13, 28, 12, 55, 29, 13, pal.ironMid, 'iron');
 
   // 5. Three-sided removable slotted stake-plank sideboards (left, right, front headboard)
   const stakeZs = [13, 28, 43, 57, 70];
@@ -407,10 +409,10 @@ export function build(id = entryId, ctx = {}) {
     const innerX = sx0 === 11 ? 12 : 54;
     // Vertical stakes + forged-iron U-pocket sockets
     for (const sz of stakeZs) {
-      g.box(sx0, 24, sz, sx0 + 2, 30, sz + 3, pal.ironDark);
-      g.box(sx0, 26, sz + 1, sx0 + 2, 29, sz + 2, pal.ironRivet);
-      g.box(sx0, 30, sz, sx0 + 2, 47, sz + 3, pal.pineDark);
-      g.box(sx0, 46, sz, sx0 + 2, 47, sz + 3, pal.ironDark);
+      g.box(sx0, 24, sz, sx0 + 2, 30, sz + 3, pal.ironDark, 'iron');
+      g.box(sx0, 26, sz + 1, sx0 + 2, 29, sz + 2, pal.ironRivet, 'iron');
+      g.box(sx0, 30, sz, sx0 + 2, 47, sz + 3, pal.pineDark, 'timber');
+      g.box(sx0, 46, sz, sx0 + 2, 47, sz + 3, pal.ironDark, 'iron');
     }
     // Three spaced horizontal removable pine side planks
     for (const [y0, y1, col] of [
@@ -418,14 +420,14 @@ export function build(id = entryId, ctx = {}) {
       [35, 39, pal.pineLight],
       [40, 45, pal.pineMain],
     ]) {
-      g.box(innerX, y0, 13, innerX + 2, y1, 72, col);
+      g.box(innerX, y0, 13, innerX + 2, y1, 72, col, 'timber');
       // Dark beveled top edge on each board
-      g.box(innerX, y1 - 1, 13, innerX + 2, y1, 72, pal.pineAged);
+      g.box(innerX, y1 - 1, 13, innerX + 2, y1, 72, pal.pineAged, 'timber');
     }
     // Forged-iron tie-down lashing rings mounted along outer upper rail
     for (const rz of [22, 50]) {
       const ringX = sx0 === 11 ? 10 : 57;
-      g.box(ringX, 39, rz, ringX + 1, 42, rz + 3, pal.ironMid);
+      g.box(ringX, 39, rz, ringX + 1, 42, rz + 3, pal.ironMid, 'iron');
       g.clear(ringX, 40, rz + 1);
     }
   }
@@ -436,15 +438,15 @@ export function build(id = entryId, ctx = {}) {
     [35, 39, pal.pineLight],
     [40, 45, pal.pineMain],
   ]) {
-    g.box(12, y0, 70, 56, y1, 72, col);
+    g.box(12, y0, 70, 56, y1, 72, col, 'timber');
   }
   // Chamfered headboard top cap rail & corner iron L-brackets
-  g.box(11, 45, 70, 57, 47, 73, pal.pineDark);
-  g.box(14, 47, 70, 54, 48, 72, pal.pineAged);
+  g.box(11, 45, 70, 57, 47, 73, pal.pineDark, 'timber');
+  g.box(14, 47, 70, 54, 48, 72, pal.pineAged, 'timber');
   for (const cx0 of [11, 54]) {
-    g.box(cx0, 29, 70, cx0 + 3, 46, 73, pal.ironDark);
+    g.box(cx0, 29, 70, cx0 + 3, 46, 73, pal.ironDark, 'iron');
     for (const ry of [32, 37, 42]) {
-      g.set(cx0 + 1, ry, 72, pal.ironRivet);
+      g.set(cx0 + 1, ry, 72, pal.ironRivet, 'iron');
     }
   }
 
@@ -458,33 +460,39 @@ export function build(id = entryId, ctx = {}) {
     const isFerrule = dz === 13 || dz === 25;
     for (const hx0 of [13, 51]) {
       let col = pal.pineMain;
-      if (isFerrule) col = pal.brassDeep;
-      else if (isRope) col = dz % 2 === 0 ? pal.ropeLight : pal.ropeDark;
-      g.box(hx0, y0, gz, hx0 + 4, y1, gz + 1, col);
+      let mat = 'timber';
+      if (isFerrule) {
+        col = pal.brassDeep;
+        mat = 'brass';
+      } else if (isRope) {
+        col = dz % 2 === 0 ? pal.ropeLight : pal.ropeDark;
+        mat = 'fabric';
+      }
+      g.box(hx0, y0, gz, hx0 + 4, y1, gz + 1, col, mat);
       if (isRope) {
-        g.box(hx0 + 1, y0, gz, hx0 + 3, y1 + 1, gz + 1, dz % 2 === 0 ? pal.ropeLight : pal.ropeDark);
+        g.box(hx0 + 1, y0, gz, hx0 + 3, y1 + 1, gz + 1, dz % 2 === 0 ? pal.ropeLight : pal.ropeDark, 'fabric');
       }
     }
   }
   // Front handle spreader cross-bar
-  g.box(16, 26, 78, 52, 29, 81, pal.pineDark);
-  g.box(17, 27, 78, 51, 29, 81, pal.pineAged);
-  g.box(16, 26, 78, 19, 29, 81, pal.ironDark);
-  g.box(49, 26, 78, 52, 29, 81, pal.ironDark);
+  g.box(16, 26, 78, 52, 29, 81, pal.pineDark, 'timber');
+  g.box(17, 27, 78, 51, 29, 81, pal.pineAged, 'timber');
+  g.box(16, 26, 78, 19, 29, 81, pal.ironDark, 'iron');
+  g.box(49, 26, 78, 52, 29, 81, pal.ironDark, 'iron');
 
   // 7. Front headboard street-guild number plaque (text port target)
-  g.box(25, 34, 72, 43, 42, 74, pal.ironDark);
-  g.box(26, 35, 73, 42, 41, 74, pal.plaqueBg);
+  g.box(25, 34, 72, 43, 42, 74, pal.ironDark, 'iron');
+  g.box(26, 35, 73, 42, 41, 74, pal.plaqueBg, 'timber');
   // Brass corner rivets
-  g.set(26, 35, 73, pal.brassGold);
-  g.set(41, 35, 73, pal.brassGold);
-  g.set(26, 40, 73, pal.brassGold);
-  g.set(41, 40, 73, pal.brassGold);
+  g.set(26, 35, 73, pal.brassGold, 'brass');
+  g.set(41, 35, 73, pal.brassGold, 'brass');
+  g.set(26, 40, 73, pal.brassGold, 'brass');
+  g.set(41, 40, 73, pal.brassGold, 'brass');
   // Embossed brass guild numeral glyphs ("IV" / street berth stamp)
-  g.box(29, 36, 73, 31, 40, 74, pal.brassGold);
-  g.box(33, 36, 73, 39, 37, 74, pal.brassGold);
-  g.box(33, 39, 73, 39, 40, 74, pal.brassGold);
-  g.box(35, 37, 73, 37, 39, 74, pal.brassGold);
+  g.box(29, 36, 73, 31, 40, 74, pal.brassGold, 'brass');
+  g.box(33, 36, 73, 39, 37, 74, pal.brassGold, 'brass');
+  g.box(33, 39, 73, 39, 40, 74, pal.brassGold, 'brass');
+  g.box(35, 37, 73, 37, 39, 74, pal.brassGold, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

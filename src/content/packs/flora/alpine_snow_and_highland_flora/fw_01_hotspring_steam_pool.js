@@ -625,10 +625,9 @@ export function build(options = {}) {
 
     _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (r > 190 && gr > 195 && b > 200) return 'snow';
-    if (gr > r + 8 && gr > b + 6) return y <= 12 ? 'moss' : 'foliage';
-    if (r > gr + 8 && gr > b + 20 && r > 65) return 'sandstone';
-    if (r > gr + 15 && r > 75 && b < 80) return 'bark';
-    if (r < 80 && gr < 82 && b < 90) return 'basalt';
+    if (gr > r + 8 && gr > b + 6) return 'foliage';
+    if (r > gr + 8 && gr > b + 20 && r > 65) return 'stone';
+    if (r > gr + 15 && r > 75 && b < 80) return 'timber';
     return 'stone';
   });
   return finish(ITEM_ID, g, options, {

@@ -483,9 +483,8 @@ export function build(ctx = {}) {
   const kineticParts = Object.freeze([]);
 
     _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if ((b > r + 18 || (r > 140 && b > 150)) && (r + gr + b) > 340) return 'crystal';
-    if (gr > r + 10 && gr > b + 6) return y <= 14 ? 'moss' : 'foliage';
-    if (r < 75 && gr < 78 && b < 90) return 'basalt';
+    if ((b > r + 18 || (r > 140 && b > 150)) && (r + gr + b) > 340) return 'glass';
+    if (gr > r + 10 && gr > b + 6) return 'foliage';
     return 'stone';
   });
   return finish(entryId, g, ctx, {

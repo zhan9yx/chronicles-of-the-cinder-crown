@@ -179,16 +179,26 @@ export const atomicSpec = Object.freeze({
 // DETERMINISTIC VOXEL SCULPTING HELPERS
 // =============================================================================
 
-function setVox(g, x, y, z, surface, hex, mat = 'default') {
+function resolveCanonicalMat(surface, mat) {
+    if (mat && mat !== 'default') return mat;
+    if (surface === 'metal') return 'forged_metal';
+    if (surface === 'ashlar' || surface === 'plaster' || surface === 'timber' || surface === 'tile' || surface === 'stone' || surface === 'iron' || surface === 'brass' || surface === 'glass' || surface === 'foliage' || surface === 'soil') {
+        return surface;
+    }
+    return 'iron';
+}
+
+function setVox(g, x, y, z, surface, hex, mat = null) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
-    g.set(ix, iy, iz, paint(surface, hex)(ix, iy, iz), mat);
+    g.set(ix, iy, iz, paint(surface, hex)(ix, iy, iz), resolveCanonicalMat(surface, mat));
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = 'default') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = null) {
     const painter = paint(surface, hex);
+    const resolvedMat = resolveCanonicalMat(surface, mat);
     const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
     const bx = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -198,34 +208,36 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = 'default') {
     for (let y = ay; y <= by; y++) {
         for (let z = az; z <= bz; z++) {
             for (let x = ax; x <= bx; x++) {
-                g.set(x, y, z, painter(x, y, z), mat);
+                g.set(x, y, z, painter(x, y, z), resolvedMat);
             }
         }
     }
 }
 
-function fillOctagonY(g, cx, cz, y0, y1, r, surface, hex, mat = 'default') {
+function fillOctagonY(g, cx, cz, y0, y1, r, surface, hex, mat = null) {
     const ri = Math.ceil(r);
     const cut = r * 1.42;
+    const resolvedMat = resolveCanonicalMat(surface, mat);
     for (let y = y0; y <= y1; y++) {
         for (let dz = -ri; dz <= ri; dz++) {
             for (let dx = -ri; dx <= ri; dx++) {
                 if (Math.abs(dx) <= r && Math.abs(dz) <= r && Math.abs(dx) + Math.abs(dz) <= cut) {
-                    setVox(g, cx + dx, y, cz + dz, surface, hex, mat);
+                    setVox(g, cx + dx, y, cz + dz, surface, hex, resolvedMat);
                 }
             }
         }
     }
 }
 
-function fillCylY(g, cx, cz, y0, y1, r, surface, hex, mat = 'default') {
+function fillCylY(g, cx, cz, y0, y1, r, surface, hex, mat = null) {
     const ri = Math.ceil(r);
     const r2 = r * r;
+    const resolvedMat = resolveCanonicalMat(surface, mat);
     for (let y = y0; y <= y1; y++) {
         for (let dz = -ri; dz <= ri; dz++) {
             for (let dx = -ri; dx <= ri; dx++) {
                 if (dx * dx + dz * dz <= r2) {
-                    setVox(g, cx + dx, y, cz + dz, surface, hex, mat);
+                    setVox(g, cx + dx, y, cz + dz, surface, hex, resolvedMat);
                 }
             }
         }

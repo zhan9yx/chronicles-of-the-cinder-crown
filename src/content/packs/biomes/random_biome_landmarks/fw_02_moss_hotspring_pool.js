@@ -149,12 +149,12 @@ function hash2(x, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'stone') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'stone') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -203,7 +203,7 @@ function buildTravertineTerracesAndPool(g) {
           if (y === benchTop) {
             col = h < 0.45 ? PAL.pebbleWet : h < 0.8 ? PAL.pebbleSmooth : PAL.travertineMid;
           }
-          g.set(x, y, z, col, 'matte');
+          g.set(x, y, z, col, 'stone');
         }
         continue;
       }
@@ -228,6 +228,7 @@ function buildTravertineTerracesAndPool(g) {
 
       for (let y = 0; y <= topY; y++) {
         let col;
+        let mat = 'stone';
         if (isSpillway && y >= topY - 2) {
           col = (y + x) % 3 === 0 ? PAL.mineralOchre : PAL.travertinePale;
         } else if (y === topY) {
@@ -235,6 +236,7 @@ function buildTravertineTerracesAndPool(g) {
             col = h < 0.28 ? PAL.mineralOchre : h < 0.65 ? PAL.travertinePale : PAL.travertineCream;
           } else if (outerD > 0.78 && h > 0.42) {
             col = h > 0.75 ? PAL.mossBright : PAL.mossVelvet;
+            mat = 'foliage';
           } else {
             col = h < 0.35 ? PAL.travertineMid : PAL.travertineCream;
           }
@@ -243,7 +245,7 @@ function buildTravertineTerracesAndPool(g) {
           const band = (y >> 2) % 4;
           col = band === 0 ? PAL.mineralRust : band === 1 ? PAL.travertineMid : band === 2 ? PAL.travertineCream : PAL.travertineDeep;
         }
-        g.set(x, y, z, col, 'matte');
+        g.set(x, y, z, col, mat);
       }
     }
   }
@@ -278,15 +280,17 @@ function buildVolcanicBouldersAndFissures(g) {
 
           const h = hash2((bx + ox) >> 1, (bz + oz) >> 1);
           let col;
+          let mat = 'stone';
           if (hasFissure && Math.abs(ox) <= 4 && Math.abs(oz) <= 4 && oy >= ry - 9) {
             col = h < 0.55 ? PAL.sulfurCrust : PAL.mineralOchre;
           } else if (oy >= ry * 0.62 && (e > 0.72 || oy >= ry - 3)) {
             // Thick velvet moss drapery over boulder tops and shoulders
             col = h < 0.3 ? PAL.mossDeep : h < 0.72 ? PAL.mossVelvet : PAL.mossBright;
+            mat = 'foliage';
           } else {
             col = (oy >> 2) % 3 === 0 ? PAL.volcanicLight : h < 0.45 ? PAL.volcanicDeep : PAL.volcanicMid;
           }
-          setSafe(g, bx + ox, by + oy, bz + oz, col, 'matte');
+          setSafe(g, bx + ox, by + oy, bz + oz, col, mat);
         }
       }
     }
@@ -299,11 +303,11 @@ function buildVolcanicBouldersAndFissures(g) {
 function buildBambooSpoutTrough(g) {
   // Twin crossed cedar A-frame prop posts lashed with hemp rope supporting the spout (z = 29..32)
   for (let s = 0; s <= 12; s++) {
-    boxSafe(g, 58 + Math.round(s * 0.45), 18 + s, 29, 59 + Math.round(s * 0.45), 18 + s, 30, PAL.cedarBark, 'matte');
-    boxSafe(g, 69 - Math.round(s * 0.45), 18 + s, 29, 70 - Math.round(s * 0.45), 18 + s, 30, PAL.cedarBark, 'matte');
+    boxSafe(g, 58 + Math.round(s * 0.45), 18 + s, 29, 59 + Math.round(s * 0.45), 18 + s, 30, PAL.cedarBark, 'timber');
+    boxSafe(g, 69 - Math.round(s * 0.45), 18 + s, 29, 70 - Math.round(s * 0.45), 18 + s, 30, PAL.cedarBark, 'timber');
   }
   // Hemp lashing knot at the A-frame cradle
-  boxSafe(g, 62, 23, 28, 66, 25, 31, PAL.hempRope, 'matte');
+  boxSafe(g, 62, 23, 28, 66, 25, 31, PAL.hempRope, 'fabric');
 
   // Sloped split green-bamboo water spout trough projecting from north boulders to z = 36
   for (let z = 18; z <= 36; z++) {
@@ -312,9 +316,9 @@ function buildBambooSpoutTrough(g) {
     const isNode = z % 6 === 0;
     const col = isNode ? PAL.hempRope : z % 2 === 0 ? PAL.bambooGreen : PAL.bambooLight;
     // Hollow U-shaped bamboo channel
-    boxSafe(g, 62, sy, z, 66, sy, z, col, 'matte');
-    boxSafe(g, 62, sy + 1, z, 62, sy + 2, z, PAL.bambooGreen, 'matte');
-    boxSafe(g, 66, sy + 1, z, 66, sy + 2, z, PAL.bambooGreen, 'matte');
+    boxSafe(g, 62, sy, z, 66, sy, z, col, isNode ? 'fabric' : 'timber');
+    boxSafe(g, 62, sy + 1, z, 62, sy + 2, z, PAL.bambooGreen, 'timber');
+    boxSafe(g, 66, sy + 1, z, 66, sy + 2, z, PAL.bambooGreen, 'timber');
   }
 }
 
@@ -344,10 +348,10 @@ function buildFernsAndWoodlandBlooms(g) {
         const pz = Math.round(fz + sa * s);
         const py = fy + Math.round(Math.sin(t * Math.PI * 0.78) * 6);
         const col = t > 0.65 ? PAL.fernBright : PAL.fernDark;
-        setSafe(g, px, py, pz, col, 'matte');
+        setSafe(g, px, py, pz, col, 'foliage');
         if (s > 2 && s < len - 1 && s % 2 === 0) {
-          setSafe(g, Math.round(px - sa), py, Math.round(pz + ca), PAL.fernBright, 'matte');
-          setSafe(g, Math.round(px + sa), py, Math.round(pz - ca), PAL.fernBright, 'matte');
+          setSafe(g, Math.round(px - sa), py, Math.round(pz + ca), PAL.fernBright, 'foliage');
+          setSafe(g, Math.round(px + sa), py, Math.round(pz - ca), PAL.fernBright, 'foliage');
         }
       }
     }
@@ -364,13 +368,13 @@ function buildFernsAndWoodlandBlooms(g) {
   ];
   for (const [bx, by, bz, petalCol] of bloomClusters) {
     for (const [ox, oz] of [[0, 0], [3, 2], [-3, 1], [1, -3]]) {
-      setSafe(g, bx + ox, by, bz + oz, PAL.fernDark, 'matte');
-      setSafe(g, bx + ox, by + 1, bz + oz, PAL.fernBright, 'matte');
-      setSafe(g, bx + ox - 1, by + 2, bz + oz, petalCol, 'matte');
-      setSafe(g, bx + ox + 1, by + 2, bz + oz, petalCol, 'matte');
-      setSafe(g, bx + ox, by + 2, bz + oz - 1, petalCol, 'matte');
-      setSafe(g, bx + ox, by + 2, bz + oz + 1, petalCol, 'matte');
-      setSafe(g, bx + ox, by + 2, bz + oz, PAL.bloomGold, 'matte');
+      setSafe(g, bx + ox, by, bz + oz, PAL.fernDark, 'foliage');
+      setSafe(g, bx + ox, by + 1, bz + oz, PAL.fernBright, 'foliage');
+      setSafe(g, bx + ox - 1, by + 2, bz + oz, petalCol, 'foliage');
+      setSafe(g, bx + ox + 1, by + 2, bz + oz, petalCol, 'foliage');
+      setSafe(g, bx + ox, by + 2, bz + oz - 1, petalCol, 'foliage');
+      setSafe(g, bx + ox, by + 2, bz + oz + 1, petalCol, 'foliage');
+      setSafe(g, bx + ox, by + 2, bz + oz, PAL.bloomGold, 'foliage');
     }
   }
 }
@@ -380,6 +384,8 @@ export function build(options = {}) {
     centerX: CX,
     centerZ: CZ,
   });
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   // 1. Multi-tiered travertine mineral terraces & dry recessed pool basin
   buildTravertineTerracesAndPool(g);

@@ -306,7 +306,7 @@ function buildSegment(segName, zOffsetM, P, options) {
         g.box(CX - cw, DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.main, 'timber');
         // Open doorway on forward bulkhead
         if (zM >= -2.25) {
-          g.box(CX - 9, DECK_Y + 1, lz, CX + 9, DECK_Y + 32, lz, 0, 'air');
+          g.clearBox(CX - 9, DECK_Y + 1, lz, CX + 9, DECK_Y + 32, lz);
         }
       } else {
         g.box(CX - cw, DECK_Y + 1, lz, CX - cw + 2, CABIN_CEIL_Y, lz, P.main, 'timber');

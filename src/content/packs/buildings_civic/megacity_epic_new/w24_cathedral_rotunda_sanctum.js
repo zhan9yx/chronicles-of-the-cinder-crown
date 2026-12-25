@@ -27,8 +27,7 @@ const MATERIAL_KEYS = Object.freeze([
   'stone',
   'ashlar',
   'basalt',
-  'copper_verdigris',
-  'terracotta',
+  'tile',
   'brass',
   'iron',
   'timber',
@@ -460,7 +459,7 @@ function buildCathedralGrid() {
           const fn = pickOrthoWall(dx, dz, pCopperXY, pCopperZY);
           const isBand = y % 12 === 0 || y === 1;
           const col = isBand ? C_COPPER_DARK : fn(cx + dx, wy, cz + dz);
-          setV(g, cx + dx, wy, cz + dz, col, 'copper_verdigris');
+          setV(g, cx + dx, wy, cz + dz, col, 'brass');
         }
       }
     }
@@ -469,7 +468,7 @@ function buildCathedralGrid() {
       const ra = (rib * Math.PI * 2) / 16;
       const rxPos = cx + Math.cos(ra) * (rOuter + 0.6);
       const rzPos = cz + Math.sin(ra) * (rOuter + 0.6);
-      const mat = rib % 2 === 0 ? 'brass' : 'copper_verdigris';
+      const mat = rib % 2 === 0 ? 'brass' : 'brass';
       const col = rib % 2 === 0 ? C_BRASS : C_COPPER_LIGHT;
       setV(g, rxPos, wy, rzPos, col, mat);
       setV(g, cx + Math.cos(ra) * (rOuter + 1.2), wy, cz + Math.sin(ra) * (rOuter + 1.2), col, mat);
@@ -494,7 +493,7 @@ function buildCathedralGrid() {
   // Mini ribbed cupola cap
   for (let y = 0; y <= 14; y += 1) {
     const r = Math.max(0, 10.5 * Math.cos((y / 14) * Math.PI * 0.5));
-    fillDisk(g, cx, cz, 205 + y, r, Math.max(0, r - 2), () => C_COPPER_LIGHT, 'copper_verdigris');
+    fillDisk(g, cx, cz, 205 + y, r, Math.max(0, r - 2), () => C_COPPER_LIGHT, 'brass');
     if (y % 4 === 0) fillCylinderRing(g, cx, cz, 205 + y, 205 + y, r + 0.5, Math.max(0, r - 1), () => C_BRASS, () => C_BRASS, 'brass');
   }
   // Soaring brass finial cross spire
@@ -519,7 +518,7 @@ function buildCathedralGrid() {
     const hw = Math.max(0, 31 - ry * 1.28);
     const xL = Math.round(cx - hw);
     const xR = Math.round(cx + hw);
-    fillBoxPainted(g, xL, 92 + ry, 132, xR, 92 + ry, 170, pTerraXY, pTerraZY, pTerraXZ, 'terracotta');
+    fillBoxPainted(g, xL, 92 + ry, 132, xR, 92 + ry, 170, pTerraXY, pTerraZY, pTerraXZ, 'tile');
   }
   // Gilded brass ridge cresting
   fillBoxPainted(g, cx - 1, 117, 133, cx + 1, 119, 169, () => C_BRASS, () => C_BRASS, () => C_BRASS, 'brass');
@@ -535,7 +534,7 @@ function buildCathedralGrid() {
       const y = 52 + s;
       const sx0 = side < 0 ? ax0 + s * 1.4 : ax0;
       const sx1 = side < 0 ? ax1 : ax1 - s * 1.4;
-      fillBoxPainted(g, sx0, y, 134, sx1, y, 166, pTerraXY, pTerraZY, pTerraXZ, 'terracotta');
+      fillBoxPainted(g, sx0, y, 134, sx1, y, 166, pTerraXY, pTerraZY, pTerraXZ, 'tile');
     }
     // Side aisle stained-glass lancets
     for (const wz of [144, 156]) {
@@ -658,7 +657,7 @@ function buildCathedralGrid() {
   fillBoxPainted(g, 21, 12, 81, 64, 20, 127, pBasaltXY, pBasaltZY, pBasaltXZ, 'basalt');
   for (let ry = 0; ry <= 22; ry += 1) {
     const hw = Math.max(0, 23 - ry * 1.05);
-    fillBoxPainted(g, 22, 86 + ry, cz - hw, 64, 86 + ry, cz + hw, pTerraXY, pTerraZY, pTerraXZ, 'terracotta');
+    fillBoxPainted(g, 22, 86 + ry, cz - hw, 64, 86 + ry, cz + hw, pTerraXY, pTerraZY, pTerraXZ, 'tile');
   }
   fillBoxPainted(g, 22, 108, cz - 1, 64, 110, cz + 1, () => C_BRASS, () => C_BRASS, () => C_BRASS, 'brass');
   // West facade grand lancets
@@ -675,7 +674,7 @@ function buildCathedralGrid() {
   fillBoxPainted(g, 136, 12, 79, 183, 20, 129, pBasaltXY, pBasaltZY, pBasaltXZ, 'basalt');
   for (let ry = 0; ry <= 23; ry += 1) {
     const hw = Math.max(0, 25 - ry * 1.08);
-    fillBoxPainted(g, 136, 88 + ry, cz - hw, 182, 88 + ry, cz + hw, pTerraXY, pTerraZY, pTerraXZ, 'terracotta');
+    fillBoxPainted(g, 136, 88 + ry, cz - hw, 182, 88 + ry, cz + hw, pTerraXY, pTerraZY, pTerraXZ, 'tile');
   }
   fillBoxPainted(g, 136, 111, cz - 1, 182, 113, cz + 1, () => C_BRASS, () => C_BRASS, () => C_BRASS, 'brass');
   buildStainedLancetX(g, 182, 26, 74, cz - 11, 1, 4, 1);
@@ -710,7 +709,7 @@ function buildCathedralGrid() {
   // Pyramidal verdigris copper campanile spire
   for (let sy = 0; sy <= 30; sy += 1) {
     const r = Math.max(0, 13 * (1 - sy / 30));
-    fillDisk(g, bellX, bellZ, 134 + sy, r, Math.max(0, r - 2), pCopperXZ, 'copper_verdigris');
+    fillDisk(g, bellX, bellZ, 134 + sy, r, Math.max(0, r - 2), pCopperXZ, 'brass');
   }
   for (let y = 164; y <= 174; y += 1) setV(g, bellX, y, bellZ, C_BRASS_BRIGHT, 'brass');
 
@@ -757,7 +756,7 @@ function buildCathedralGrid() {
     for (let dz = -Math.ceil(r); dz <= 6; dz += 1) {
       for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx += 1) {
         if (dx * dx + dz * dz <= r * r) {
-          const mat = ry % 7 === 0 ? 'copper_verdigris' : 'terracotta';
+          const mat = ry % 7 === 0 ? 'brass' : 'tile';
           const col = ry % 7 === 0 ? C_COPPER_LIGHT : pTerraXZ(cx + dx, y, apseZ + dz);
           setV(g, cx + dx, y, apseZ + dz, col, mat);
         }

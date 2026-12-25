@@ -288,7 +288,7 @@ function buildSegment(segName, zOffsetM, P, options) {
       if (zM <= -10.5 || zM >= -3.8) {
         g.box(CX - cw, DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.main, 'timber');
         if (zM >= -3.8) {
-          g.box(CX - 12, DECK_Y + 1, lz, CX + 12, DECK_Y + 34, lz, 0, 'air');
+          g.clearBox(CX - 12, DECK_Y + 1, lz, CX + 12, DECK_Y + 34, lz);
         }
       } else {
         g.box(CX - cw, DECK_Y + 1, lz, CX - cw + 3, CABIN_CEIL_Y, lz, P.main, 'timber');
