@@ -11,7 +11,7 @@
  * - Heavy ursine skull (`head`), rounded bear ears (`ear_L`, `ear_R`), wet black
  *   rhinarium, and fanged bear jaws (`jaw`) articulated via `OralSculpt` (`oral: mouth.meta`).
  * - Four thick muscular plantigrade limbs (`leg_{FL,FR,BL,BR}_{upper,lower}`) with
- *   stone-callused forearms and broad clawed paws (`paw_{FL,FR,BL,BR}`) grounded flush at `y = 0`.
+ *   stone-callused forearms and broad clawed paws (`foot_{FL,FR,BL,BR}`) grounded flush at `y = 0`.
  * - Calibrated `JointConstraints`, `motionFit` (`preset: 'plantigrade'`), dual LOD
  *   (`LOD0` / `LOD1`), and full heavy ursine combat/roaming animations.
  */
@@ -189,6 +189,7 @@ export const availableActions = Object.freeze([
   'attack_pounce',
   'hit_flinch',
   'stagger',
+  'graze',
   'sleep',
   'death',
 ]);
@@ -267,28 +268,28 @@ export const motionFit = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
       at: Object.freeze([0, -5 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
       at: Object.freeze([0, -5 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
       at: Object.freeze([0, -5 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
       at: Object.freeze([0, -5 * VOXEL_SIZE_M, 1 * VOXEL_SIZE_M]),
       up: UP_VEC,
       forward: FWD_VEC,
@@ -316,16 +317,16 @@ const BEAR_JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear_R', false, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.22, 0.22] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  paw_FL: jointLimits('paw_FL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_FL: jointLimits('foot_FL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  paw_FR: jointLimits('paw_FR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_FR: jointLimits('foot_FR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_BL: jointLimits('foot_BL', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_BR: jointLimits('foot_BR', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 const PALETTE = Object.freeze({
@@ -760,7 +761,7 @@ function sculptorWithEyeMat(r) {
 
     // Broad plantigrade clawed bear paw grounded flush at y = 0
     part(
-      `paw_${id}`,
+      `foot_${id}`,
       `leg_${id}_lower`,
       [pawX, 5, pawZ],
       [pawX - 6, 0, pawZ - 5],
@@ -772,7 +773,6 @@ function sculptorWithEyeMat(r) {
   }
 
   const handle = model.complete();
-  handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
 
   if (ctx.scope?.onDispose) {

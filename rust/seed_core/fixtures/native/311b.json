@@ -31,7 +31,7 @@
       "charge",
       "rest"
     ],
-    "familyCardCount": 49,
+    "familyCardCount": 51,
     "archetypeBaselineCount": 8,
     "bodyBindingsCompiled": true
   },
@@ -477,6 +477,50 @@
         "sound_alert",
         "startle",
         "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "beak_peck_spur",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "crow",
+      "archetype": "avian_winged",
+      "modelId": "crow",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "confront",
+        "contest_food",
+        "forage",
+        "guard",
+        "inspect_bright",
+        "patrol",
+        "preen",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
       ],
       "motionProfile": {
         "anatomicalPreset": "avian",
@@ -2367,6 +2411,47 @@
       }
     },
     {
+      "familyId": "wind_sprite",
+      "archetype": "floating_ethereal",
+      "modelId": "wind_sprite",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 12,
+      "activities": [
+        "confront",
+        "drift",
+        "greet",
+        "guard",
+        "rest",
+        "retreat",
+        "return",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "wander",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "floating_ethereal",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "nimble_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "floating_ethereal",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
       "familyId": "wolf",
       "archetype": "quadruped",
       "modelId": "wolf",
@@ -2465,23 +2550,23 @@
       }
     }
   ],
-  "packMotionProfilesCount": 423,
+  "packMotionProfilesCount": 446,
   "packMotionProfilesSample": [
     {
       "sourceFile": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3f_tame_ferret_pocket_companion.js",
       "entryHint": "p3f_tame_ferret_pocket_companion",
-      "archetype": "quadruped",
+      "archetype": "digitigrade_predator",
       "motionProfile": {
         "anatomicalPreset": "plantigrade",
-        "bendSign": 1,
+        "bendSign": -1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "nimble_stab",
         "idle": "prowl"
       },
       "motionFit": {
         "version": 1,
         "preset": "plantigrade",
-        "bendSign": 1,
+        "bendSign": -1,
         "contactIds": [
           "BL",
           "BR",
@@ -2496,17 +2581,17 @@
     {
       "sourceFile": "src/content/packs/cultures/concord_emerald_bough/b6_p2_silver_crest_songbird.js",
       "entryHint": "b6_p2_silver_crest_songbird",
-      "archetype": "avian_winged",
+      "archetype": "avian_percher_and_raptor",
       "motionProfile": {
-        "anatomicalPreset": "humanoid",
+        "anatomicalPreset": "avian",
         "bendSign": -1,
-        "wingBind": "spread",
-        "attackStyle": "raptor_talon_dive",
+        "wingBind": "folded",
+        "attackStyle": "beak_peck_spur",
         "idle": "perch"
       },
       "motionFit": {
         "version": 1,
-        "preset": "humanoid",
+        "preset": "avian",
         "bendSign": -1,
         "contactIds": [
           "L",
@@ -2537,12 +2622,12 @@
     {
       "sourceFile": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
       "entryHint": "p3f_steam_slag_furnace_golem",
-      "archetype": "biped",
+      "archetype": "heavy_biped",
       "motionProfile": {
         "anatomicalPreset": "humanoid",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "club_overhead",
         "idle": "guard"
       },
       "motionFit": {
@@ -2559,12 +2644,12 @@
     {
       "sourceFile": "src/content/packs/cultures/emerald_bough_starlight_sanctum/b6_p2_emerald_glade_fawn.js",
       "entryHint": "b6_p2_emerald_glade_fawn",
-      "archetype": "quadruped",
+      "archetype": "ungulate_quadruped",
       "motionProfile": {
         "anatomicalPreset": "ungulate",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "antler_gore",
         "idle": "prowl"
       },
       "motionFit": {
@@ -2604,17 +2689,17 @@
     {
       "sourceFile": "src/content/packs/cultures/greyharbor_shipyard_admiralty/b6_p2_harbor_scarlet_macaw.js",
       "entryHint": "b6_p2_harbor_scarlet_macaw",
-      "archetype": "avian_winged",
+      "archetype": "avian_percher_and_raptor",
       "motionProfile": {
-        "anatomicalPreset": "humanoid",
+        "anatomicalPreset": "avian",
         "bendSign": -1,
-        "wingBind": "spread",
-        "attackStyle": "raptor_talon_dive",
+        "wingBind": "folded",
+        "attackStyle": "beak_peck_spur",
         "idle": "perch"
       },
       "motionFit": {
         "version": 1,
-        "preset": "humanoid",
+        "preset": "avian",
         "bendSign": -1,
         "contactIds": [
           "L",
@@ -2628,12 +2713,12 @@
     {
       "sourceFile": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3f_rimehide_crag_wendigo_brute.js",
       "entryHint": "p3f_rimehide_crag_wendigo_brute",
-      "archetype": "biped",
+      "archetype": "heavy_biped",
       "motionProfile": {
         "anatomicalPreset": "humanoid",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "club_overhead",
         "idle": "guard"
       },
       "motionFit": {
@@ -2650,12 +2735,12 @@
     {
       "sourceFile": "src/content/packs/cultures/marches_ironthorn/p3f_frostspine_watch_mastiff.js",
       "entryHint": "p3f_frostspine_watch_mastiff",
-      "archetype": "quadruped",
+      "archetype": "digitigrade_predator",
       "motionProfile": {
         "anatomicalPreset": "canid",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "canid_lunge_bite",
         "idle": "guard"
       },
       "motionFit": {
@@ -2674,12 +2759,12 @@
     {
       "sourceFile": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3f_lantern_spore_mire_toad.js",
       "entryHint": "p3f_lantern_spore_mire_toad",
-      "archetype": "quadruped",
+      "archetype": "digitigrade_predator",
       "motionProfile": {
         "anatomicalPreset": "plantigrade",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "tongue_snap",
         "idle": "graze"
       },
       "motionFit": {
@@ -2700,12 +2785,12 @@
     {
       "sourceFile": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js",
       "entryHint": "p3f_ruin_clockwork_survey_automaton",
-      "archetype": "biped",
+      "archetype": "agile_biped",
       "motionProfile": {
         "anatomicalPreset": "humanoid",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
+        "attackStyle": "club_overhead",
         "idle": "guard"
       },
       "motionFit": {
@@ -2727,8 +2812,8 @@
         "anatomicalPreset": "ungulate",
         "bendSign": 1,
         "wingBind": "spread",
-        "attackStyle": "shield_bash",
-        "idle": "graze"
+        "attackStyle": "hoof_kick",
+        "idle": "guard"
       },
       "motionFit": {
         "version": 1,
@@ -2852,5 +2937,5 @@
       "fallbackPrimitive": "drift"
     }
   },
-  "sha256": "98a627bf0af4faf58b59dc36689d14ca69e88b824575b4aceaad5d404838b257"
+  "sha256": "bc5d0826b829e61c4ae1c05e948a1f6797f65b4405928091d769ff15383a5655"
 }

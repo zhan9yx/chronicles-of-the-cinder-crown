@@ -181,7 +181,7 @@ test('the registry bear drives real geometry, jaw, paws and stable poses at both
     assert.ok(jaw.rotation.x > closed + .5);
     animate(3.59, 'attack_bite', { actionElapsed:.59 });
     assert.ok(jaw.rotation.x < closed + .01);
-    animate(4, 'walk');
+    animate(4, 'walk', { resetMotion: true });
     const pose = paw.getWorldPosition(new THREE.Vector3());
     // The kernel centers each reduced lattice independently. Compare in bind-root space.
     const root = group.getObjectByName('root');
