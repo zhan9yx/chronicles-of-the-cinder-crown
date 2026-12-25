@@ -3149,11 +3149,11 @@ export const PREMISES_V3_CONFIGS = Object.freeze({
   c1_prem_astral_vellum_scriptorium_shop: la15PremisesSpec(la15AstralVellumScriptoriumShop, [165, 186, 142]),
   c1_prem_vineyard_cellar_suburban_manor: la15PremisesSpec(la15VineyardCellarSuburbanManor, [197, 169, 160]),
   c5_prem_antiquarian_vellum_bookshop: la15PremisesSpec(la15AntiquarianVellumBookshop, [127, 171, 134]),
-  c5_prem_emerald_retort_alchemy_apothecarion: la15PremisesSpec(la15EmeraldRetortAlchemyApothecarion, [163, 187, 147]),
-  c5_prem_golden_crust_brick_oven_bakery: la15PremisesSpec(la15GoldenCrustBrickOvenBakery, [175, 185, 125]),
+  c5_prem_emerald_retort_alchemy_apothecarion: la15PremisesSpec(la15EmeraldRetortAlchemyApothecarion, [162, 183, 150]),
+  c5_prem_golden_crust_brick_oven_bakery: la15PremisesSpec(la15GoldenCrustBrickOvenBakery, [176, 185, 130]),
   c5_prem_indigo_loom_silk_dyeworks: la15PremisesSpec(la15IndigoLoomSilkDyeworks, [179, 158, 142]),
-  c5_prem_brass_pendulum_clockmaker_shop: la15PremisesSpec(la15BrassPendulumClockmakerShop, [171, 179, 145]),
-  c5_prem_sunlit_bay_florist_conservatory: la15PremisesSpec(la15SunlitBayFloristConservatory, [171, 174, 153]),
+  c5_prem_brass_pendulum_clockmaker_shop: la15PremisesSpec(la15BrassPendulumClockmakerShop, [170, 183, 141]),
+  c5_prem_sunlit_bay_florist_conservatory: la15PremisesSpec(la15SunlitBayFloristConservatory, [171, 174, 162]),
 });
 
 export function upgradePremisesEntry(entry) {

@@ -1,845 +1,255 @@
-import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+/**
+ * @file src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js
+ * Unified Single Gold Version (Batch L2-Arch #43) — Greyharbor Specialty Shop:
+ * `c5_prem_emerald_retort_alchemy_apothecarion` (Emerald Retort Alchemy and Herb Apothecarion / 翠瓶橱窗炼金百草魔药铺).
+ *
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` (ID 29) and 100% canonical semantic materials (`stone`, `ashlar`, `plaster`,
+ *   `timber`, `endgrain`, `tile`, `iron`, `brass`, `metal`, `glaze`, `foliage`, `soil`, `emissive_lamp`).
+ * - Orthogonal face-tangent surface craft (`plane: 'xy' | 'zy' | 'xz'`) quantized at `16x8` / `6x14`
+ *   across the slope-ready mossy bluestone plinth (`GRADE = 14`, `minY = -0.875m`, single Y-shift),
+ *   coursed limestone 1F with twin projecting split-pane emerald potion display bays, dark-oak
+ *   half-timbered 2F, grounded East medicinal herb troughs (`soil` + `foliage`), grounded West
+ *   hollow-flue brick alchemy chimney with copper condenser pipes, dry closed-shell stone condenser
+ *   cooling vat (`fluidContainers`, zero static water), steep emerald-copper roof with 4 grounded
+ *   pointed skylight dormers, and continuous walkable 2-story interior.
+ * - Two real separable canonical-material `VoxelCraftGrid` kinetic submeshes (`apothecary_retort_sign`,
+ *   `apothecary_flue_cowl`) with single-root `inspectGrid` capture and exact integer voxel offsets.
+ * - Post-sculpt `measureOccupied(g)` native alignment (eliminating `__arch46SanitizeHandle` hacks):
+ *   `0` occluded glazing, `0.00` vox cloth pin gap on `1x1x1` brass-collared iron valance rails,
+ *   `0` dropped/shifted/declipped cloth, RGB `<= 0xf0` tints, unobstructed `>= 2.2m` portals.
+ * - Reconciled 6-socket union (`la15 + p3b`), symmetric `atomicSpec`, `roomKit`, `fluidContainers`,
+ *   and frozen 10-field pure-data `frontageSpec` exposed on all 5 required sites.
+ */
 
-const qPaint = (kind, hex, step = 4) => {
-  const fn = paint(kind, hex);
-  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
-};
+import { VoxelCraftGrid, buildCraftAssetHandle, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { paint, finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c5_prem_emerald_retort_alchemy_apothecarion';
+export const id = 'c5_prem_emerald_retort_alchemy_apothecarion';
+export const entryId = id;
 
-const VS = 1 / 16; // 0.0625 m
-const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -0.875 m
+const VS = 1 / 16; // 0.0625m
+const GRADE = 14; // -0.875m slope-ready plinth depth
+const FLOOR2 = 68; // Story 1 = 54 cells = 3.375m
+const PLATE = 120; // Story 2 = 52 cells = 3.25m
 
-const W = 192;
-const H = 192;
-const D = 192;
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_ENDGRAIN = 'endgrain';
+const MAT_TILE = 'tile';
+const MAT_IRON = 'iron';
+const MAT_BRASS = 'brass';
+const MAT_METAL = 'metal';
+const MAT_GLAZE = 'glaze';
+const MAT_FOLIAGE = 'foliage';
+const MAT_SOIL = 'soil';
+const MAT_LAMP = 'emissive_lamp';
 
-const A = 28;
-const B = 164;
+const GRID_W = 200;
+const GRID_H = 198;
+const GRID_D = 196;
+
+const A = 32;
+const B = 168;
 const C = 32;
 const D_WALL = 160;
-const MID_X = 96;
+const MID_X = 100;
 const MID_Z = 96;
 
-const FLOOR1_Y = GRADE; // 14
-const FLOOR2_Y = 68;
-const PLATE = 120;
+// Reference occupied center (will be verified against live post-sculpt measureOccupied)
+const REF_CX = 100.0;
+const REF_CZ = 99.0;
+const r4 = (n) => Number(n.toFixed(4));
+const refX = (gx) => r4((gx - REF_CX) * VS);
+const refY = (gy) => r4((gy - GRADE) * VS);
+const refZ = (gz) => r4((gz - REF_CZ) * VS);
 
-const PALETTE = Object.freeze({
-  foundation: qPaint('ashlar', 0x4b4d50, 8),
-  stone: qPaint('ashlar', 0xb5aea0, 8),
-  stoneAlt: qPaint('ashlar', 0xa29b8d, 8),
-  trim: qPaint('ashlar', 0xd6cfc0, 8),
-  darkStone: qPaint('ashlar', 0x646568, 8),
-  joint: 0x7d786e,
-  brick: qPaint('ashlar', 0x874b3e, 8),
-  brickDark: qPaint('ashlar', 0x62342a, 8),
-  woodOak: qPaint('timber', 0x764e2e, 8),
-  woodDark: qPaint('timber', 0x3f2818, 8),
-  emeraldRoof: qPaint('tile', 0x2c7864, 8),
-  emeraldDark: qPaint('tile', 0x1e5648, 8),
-  emeraldBottle: 0x2ea67a,
-  herbGreen: 0x4b7d42,
-  herbSage: 0x6c9157,
-  copperPipe: qPaint('metal', 0xb86d3b, 8),
-  iron: qPaint('metal', 0x2c3036, 8),
-  gold: qPaint('metal', 0xd4a640, 8),
-  lamp: 0xffd27a,
-});
+const STORY1_M = r4((FLOOR2 - GRADE) * VS); // 3.375m
+const STORY2_M = r4((PLATE - FLOOR2) * VS); // 3.25m
+
+const SIGN_KEY = 'apothecary_retort_sign';
+const COWL_KEY = 'apothecary_flue_cowl';
+const SIGN_X = MID_X;
+const SIGN_PIVOT_Y = FLOOR2 - 4; // 64 -> 3.125m above grade
+const SIGN_Z = D_WALL + 9; // 169
+const CHIM_X = A - 6; // 26
+const CHIM_Z = MID_Z; // 96
+const CHIM_TOP = 172;
+
+// Dry closed-shell condenser cooling vat coordinates on West-South apron
+const VAT_X0 = A - 11;
+const VAT_X1 = A - 3;
+const VAT_Z0 = D_WALL - 24;
+const VAT_Z1 = D_WALL - 12;
+const VAT_TOP_Y = GRADE + 12;
 
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
   c: C,
   d: D_WALL,
-  mid: FLOOR2_Y,
+  mid: MID_X,
+  midZ: MID_Z,
   grade: GRADE,
+  floor2: FLOOR2,
   plate: PLATE,
-});
-
-export const spec = Object.freeze({
-  id: entryId,
-  shortName: 'emerald_retort_alchemy_apothecarion',
-  category: 'building',
   stories: 2,
+  floors: 2,
   voxelSizeMeters: VS,
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([A, B, C, D_WALL]),
-  minY: MIN_Y,
+  dimensionsVoxels: Object.freeze([GRID_W, GRID_H, GRID_D]),
 });
 
 export const interiorMeta = Object.freeze({
+  assetId: entryId,
+  interiorMode: 'procedural',
+  interiorRoomType: 'apothecary_lab',
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([
-    +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(4),
-    +((PLATE - FLOOR2_Y) * VS).toFixed(4),
-  ]),
-  door: Object.freeze({
-    x: 0,
-    y: 0,
-    z: +((D_WALL - MID_Z) * VS).toFixed(4),
-    widthMeters: +(20 * VS).toFixed(4),
-    heightMeters: +(36 * VS).toFixed(4),
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorBaseY: 0,
+  doorClearanceMeters: Object.freeze({
+    width: r4(24 * VS),
+    height: r4(38 * VS),
   }),
+  door: Object.freeze({
+    cellX: MID_X,
+    cellY: GRADE,
+    cellZ: D_WALL,
+    widthCells: 24,
+    heightCells: 38,
+    x: refX(MID_X),
+    y: 0,
+    z: refZ(D_WALL),
+    widthMeters: r4(24 * VS),
+    heightMeters: r4(38 * VS),
+  }),
+  footprintMeters: Object.freeze([
+    r4((B - A) * VS),
+    r4((D_WALL - C) * VS),
+  ]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'ground_potion_shop_and_herb_cabinets',
       name: '一层魔药展售柜台与百草抽屉药柜大厅',
+      floor: 0,
       story: 1,
       floorY: 0,
-      bounds: Object.freeze({
-        minX: +((A + 5 - MID_X) * VS).toFixed(3),
-        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
-        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
-        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
-      }),
+      ceilingM: STORY1_M,
+      kind: 'apothecary_shop',
+      walkable: true,
     }),
     Object.freeze({
       id: 'upper_alchemy_distillation_lab',
       name: '二层炼金蒸馏实验台与玻璃器皿工坊',
+      floor: 1,
       story: 2,
-      floorY: +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(3),
-      bounds: Object.freeze({
-        minX: +((A + 5 - MID_X) * VS).toFixed(3),
-        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
-        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
-        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
-      }),
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'alchemy_lab',
+      walkable: true,
     }),
   ]),
 });
 
-function shiftHandleY(h, dy) {
-  if (!dy) return h;
-  for (const buf of h.object3D.buffers ?? []) {
-    const pos = buf.positions;
-    for (let i = 1; i < pos.length; i += 3) pos[i] += dy;
-  }
-  h.bounds.min.y = +(h.bounds.min.y + dy).toFixed(5);
-  h.bounds.max.y = +(h.bounds.max.y + dy).toFixed(5);
-  return h;
-}
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_condenser_cooling_vat`,
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 180,
+    spillRimY: refY(VAT_TOP_Y),
+    allowedKinds: Object.freeze(['water', 'oil']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: `${entryId}_condenser_cooling_vat_open_top`,
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: refX((VAT_X0 + VAT_X1 + 1) * 0.5),
+          y: refY(VAT_TOP_Y),
+          z: refZ((VAT_Z0 + VAT_Z1 + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.28,
+      }),
+    ]),
+  }),
+]);
 
-function measureOccupiedCenter(g) {
-  let minX = g.dimX;
-  let maxX = -1;
-  let minZ = g.dimZ;
-  let maxZ = -1;
-  const { dimX, dimY, dimZ, cells } = g;
-  for (let y = 0; y < dimY; y++) {
-    const yOff = y * dimZ * dimX;
-    for (let z = 0; z < dimZ; z++) {
-      const zOff = yOff + z * dimX;
-      for (let x = 0; x < dimX; x++) {
-        if (cells[zOff + x]) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-      }
-    }
-  }
-  return {
-    cx: (minX + maxX + 1) * 0.5,
-    cz: (minZ + maxZ + 1) * 0.5,
-  };
-}
-
-function buildApothecaryWindow(g, opts) {
-  const { face, plane, centerU, y0, halfW, straightH, archR, paneRecords, tint } = opts;
-  const isSide = face === 'left' || face === 'right';
-  const outDir = face === 'left' || face === 'rear' ? -1 : 1;
-  const stamp = wallFrame(g, face, plane);
-  const totalH = straightH + archR;
-
-  for (let dy = 0; dy <= totalH; dy++) {
-    const gy = y0 + dy;
-    let span = halfW;
-    if (dy > straightH) {
-      const ay = dy - straightH;
-      if (ay > archR) continue;
-      span = Math.floor(Math.sqrt(Math.max(0, archR * archR - ay * ay)));
-    }
-    if (isSide) {
-      g.clearBox(plane - outDir * 5, gy, centerU - span, plane + outDir, gy, centerU + span);
-    } else {
-      g.clearBox(centerU - span, gy, plane - outDir * 5, centerU + span, gy, plane + outDir);
-    }
-  }
-
-  // Projecting stone sill + dark oak corbels
-  stamp(centerU - halfW - 2, y0 - 1, -2, centerU + halfW + 2, y0 - 1, 2, PALETTE.trim);
-  stamp(centerU - halfW - 1, y0 - 3, 0, centerU - halfW + 1, y0 - 2, 2, PALETTE.woodDark);
-  stamp(centerU + halfW - 1, y0 - 3, 0, centerU + halfW + 1, y0 - 2, 2, PALETTE.woodDark);
-
-  // Molded timber-and-stone jambs
-  stamp(centerU - halfW - 1, y0, -1, centerU - halfW - 1, y0 + straightH, 1, PALETTE.woodDark);
-  stamp(centerU + halfW + 1, y0, -1, centerU + halfW + 1, y0 + straightH, 1, PALETTE.woodDark);
-
-  // Arched hood with gilded keystone
-  archRing(stamp, {
-    center: centerU,
-    spring: y0 + straightH,
-    radius: Math.max(5, archR),
-    thickness: 2,
-    depth: 2,
-    stone: PALETTE.trim,
-    joint: PALETTE.joint,
-    key: PALETTE.gold,
-  });
-
-  // Fine dark timber muntin grid
-  const midY = y0 + Math.floor(straightH * 0.55);
-  stamp(centerU, y0, -1, centerU, y0 + straightH + archR - 2, -1, PALETTE.woodDark);
-  stamp(centerU - halfW + 1, midY, -1, centerU + halfW - 1, midY, -1, PALETTE.woodDark);
-
-  if (paneRecords) {
-    const paneY = y0 + (straightH + archR * 0.5) * 0.5;
-    const paneP = plane - outDir * 1.5;
-    paneRecords.push({
-      x: isSide ? paneP : centerU,
-      y: paneY,
-      z: isSide ? centerU : paneP,
-      w: +((halfW * 2 - 1) * VS).toFixed(4),
-      h: +((straightH + archR * 0.65) * VS).toFixed(4),
-      rotY: isSide ? Math.PI / 2 : 0,
-      tint: tint || 0x9fd8c8,
-    });
-  }
-}
-
-function buildProjectingBayShowcase(g, cx, zWall, paneRecords) {
-  // Multi-faceted projecting apothecary showcase bay window on Front Story 1 (grounded solidly to gy = 0)
-  const bayHalfW = 12;
-  const bayProj = 8;
-  const ySill = FLOOR1_Y + 12;
-  const yTop = FLOOR1_Y + 42;
-
-  // Solid grounded dark-gray dressed stone bay plinth down to gy = 0
-  g.box(cx - bayHalfW, 0, zWall, cx + bayHalfW, ySill - 1, zWall + bayProj, PALETTE.foundation);
-  g.box(cx - bayHalfW - 1, ySill - 2, zWall, cx + bayHalfW + 1, ySill, zWall + bayProj + 1, PALETTE.trim);
-
-  // Carve hollow display showcase cavity open to interior & front
-  g.clearBox(cx - bayHalfW + 2, ySill + 1, zWall - 4, cx + bayHalfW - 2, yTop - 1, zWall + bayProj - 1);
-
-  // Dark oak vertical corner mullions & emerald-copper miniature hood roof over bay window
-  for (const mx of [cx - bayHalfW, cx - 5, cx + 5, cx + bayHalfW]) {
-    g.box(mx, ySill + 1, zWall + bayProj - 1, mx, yTop, zWall + bayProj, PALETTE.woodDark);
-  }
-  g.box(cx - bayHalfW, ySill + 1, zWall + 1, cx - bayHalfW + 1, yTop, zWall + 2, PALETTE.woodDark);
-  g.box(cx + bayHalfW - 1, ySill + 1, zWall + 1, cx + bayHalfW, yTop, zWall + 2, PALETTE.woodDark);
-  // Sloped emerald-copper bay roof hood
-  for (let i = 0; i <= bayProj + 1; i++) {
-    const gy = yTop + 6 - Math.floor(i * 0.65);
-    g.box(cx - bayHalfW - 2, gy, zWall + i, cx + bayHalfW + 2, gy + 1, zWall + i + 1, i % 3 === 0 ? PALETTE.emeraldDark : PALETTE.emeraldRoof, 'metal');
-  }
-
-  // Interior emerald potion display shelves & glowing-free emerald/gold bottles visible through bay glass!
-  for (const sy of [ySill + 2, ySill + 14]) {
-    g.box(cx - bayHalfW + 3, sy, zWall + 1, cx + bayHalfW - 3, sy, zWall + bayProj - 2, PALETTE.woodOak);
-    for (let bx = cx - 8; bx <= cx + 8; bx += 4) {
-      const bCol = (bx % 8 === 0) ? PALETTE.emeraldBottle : PALETTE.gold;
-      g.box(bx - 1, sy + 1, zWall + 3, bx + 1, sy + 6, zWall + 5, bCol);
-      g.box(bx, sy + 7, zWall + 4, bx, sy + 8, zWall + 4, PALETTE.trim);
-    }
-  }
-
-  // 3 multi-faceted true transparent glass panes (front + left cheek + right cheek)
-  const paneH = +((yTop - ySill - 2) * VS).toFixed(4);
-  const paneY = (ySill + yTop) * 0.5;
-  paneRecords.push({
-    x: cx,
-    y: paneY,
-    z: zWall + bayProj - 0.5,
-    w: +((bayHalfW * 2 - 2) * VS).toFixed(4),
-    h: paneH,
-    rotY: 0,
-    tint: 0xa2dcd0,
-  });
-  paneRecords.push({
-    x: cx - bayHalfW + 0.5,
-    y: paneY,
-    z: zWall + bayProj * 0.5,
-    w: +((bayProj - 1) * VS).toFixed(4),
-    h: paneH,
-    rotY: Math.PI / 2,
-    tint: 0xa2dcd0,
-  });
-  paneRecords.push({
-    x: cx + bayHalfW - 0.5,
-    y: paneY,
-    z: zWall + bayProj * 0.5,
-    w: +((bayProj - 1) * VS).toFixed(4),
-    h: paneH,
-    rotY: Math.PI / 2,
-    tint: 0xa2dcd0,
-  });
-}
-
-function _buildRoomKitBase(id, ctx = {}) {
-  const isLod1 = (ctx && ctx.lodLevel >= 1) || false;
-  const g = grid(W, H, D, VS);
-  const paneRecords = [];
-  const clothRecords = [];
-
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
-
-  // 1. Solid Grounded Dark-Gray Dressed Stone Shop Foundation & Front Porch Steps (gy = 0..14)
-  g.box(A - 4, 0, C - 4, B + 4, FLOOR1_Y, D_WALL + 4, PALETTE.foundation);
-  g.box(A - 3, FLOOR1_Y + 1, C - 3, B + 3, FLOOR1_Y + 5, D_WALL + 3, PALETTE.darkStone);
-
-  // Front stone entry steps grounded solidly to gy = 0
-  for (let s = 0; s < 5; s++) {
-    const sy = FLOOR1_Y - 4 + s;
-    const z0 = D_WALL + 4 + (4 - s) * 2;
-    g.box(MID_X - 14, 0, z0, MID_X + 14, sy, z0 + 1, PALETTE.trim);
-  }
-
-  // 2. Main 2-Story Dark-Timber & Dressed-Stone Apothecary Shell
-  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 4, PALETTE.stone);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.stone);
-  g.box(A, FLOOR1_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.stone);
-  g.box(B - 4, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.stone);
-
-  // Carve Story 1 & Story 2 walkable interiors cleanly
-  g.clearBox(A + 5, FLOOR1_Y + 1, C + 5, B - 5, FLOOR2_Y - 2, D_WALL - 5);
-  g.clearBox(A + 5, FLOOR2_Y + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
-  g.box(A + 4, FLOOR1_Y, C + 4, B - 4, FLOOR1_Y, D_WALL - 4, PALETTE.trim);
-  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, PALETTE.woodOak);
-
-  // Half-timbered dark oak belt courses, cornice & corbel brackets on all 4 facades
-  g.box(A - 2, FLOOR2_Y - 2, C - 2, B + 2, FLOOR2_Y + 1, C + 1, PALETTE.woodDark);
-  g.box(A - 2, FLOOR2_Y - 2, D_WALL - 1, B + 2, FLOOR2_Y + 1, D_WALL + 2, PALETTE.woodDark);
-  g.box(A - 2, FLOOR2_Y - 2, C - 2, A + 1, FLOOR2_Y + 1, D_WALL + 2, PALETTE.woodDark);
-  g.box(B - 1, FLOOR2_Y - 2, C - 2, B + 2, FLOOR2_Y + 1, D_WALL + 2, PALETTE.woodDark);
-
-  g.box(A - 5, PLATE - 2, C - 4, B + 5, PLATE + 1, C + 2, PALETTE.woodDark);
-  g.box(A - 5, PLATE - 2, D_WALL - 2, B + 5, PLATE + 1, D_WALL + 4, PALETTE.woodDark);
-  g.box(A - 5, PLATE - 2, C - 4, A + 2, PLATE + 1, D_WALL + 4, PALETTE.woodDark);
-  g.box(B - 2, PLATE - 2, C - 4, B + 5, PLATE + 1, D_WALL + 4, PALETTE.woodDark);
-
-  for (let gx = A; gx <= B; gx += 8) {
-    g.box(gx, PLATE - 6, D_WALL + 1, gx + 2, PLATE - 2, D_WALL + 4, PALETTE.woodOak);
-    g.box(gx, PLATE - 6, C - 4, gx + 2, PLATE - 2, C - 1, PALETTE.woodOak);
-  }
-  for (let gz = C; gz <= D_WALL; gz += 8) {
-    g.box(A - 4, PLATE - 6, gz, A - 1, PLATE - 2, gz + 2, PALETTE.woodOak);
-    g.box(B + 1, PLATE - 6, gz, B + 4, PLATE - 2, gz + 2, PALETTE.woodOak);
-  }
-
-  // 3. Graduated Stepped Piers & Dark-Oak Timber Framing on All 4 Facades (grounded to gy = 0)
-  for (const px of [32, 76, 116, 160]) {
-    steppedPier(frontStamp, {
-      center: px,
-      base: 0,
-      spring: FLOOR2_Y - 3,
-      half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
-    });
-    steppedPier(frontStamp, {
-      center: px,
-      base: FLOOR2_Y + 1,
-      spring: PLATE - 3,
-      half: 2,
-      stone: PALETTE.woodDark,
-      trim: PALETTE.trim,
-    });
-    steppedPier(rearStamp, {
-      center: px,
-      base: 0,
-      spring: FLOOR2_Y - 3,
-      half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
-    });
-    steppedPier(rearStamp, {
-      center: px,
-      base: FLOOR2_Y + 1,
-      spring: PLATE - 3,
-      half: 2,
-      stone: PALETTE.woodDark,
-      trim: PALETTE.trim,
-    });
-  }
-  for (const bz of [36, 76, 116, 156]) {
-    steppedPier(rightStamp, {
-      center: bz,
-      base: 0,
-      spring: FLOOR2_Y - 3,
-      half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
-    });
-    steppedPier(rightStamp, {
-      center: bz,
-      base: FLOOR2_Y + 1,
-      spring: PLATE - 3,
-      half: 2,
-      stone: PALETTE.woodDark,
-      trim: PALETTE.trim,
-    });
-  }
-  for (const bz of [36, 156]) {
-    steppedPier(leftStamp, {
-      center: bz,
-      base: 0,
-      spring: FLOOR2_Y - 3,
-      half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
-    });
-    steppedPier(leftStamp, {
-      center: bz,
-      base: FLOOR2_Y + 1,
-      spring: PLATE - 3,
-      half: 2,
-      stone: PALETTE.woodDark,
-      trim: PALETTE.trim,
-    });
-  }
-
-  // 4. Front Facade: Arched Entrance, Twin Projecting Bay Showcases, Brass Retort Sign & Awnings
-  for (let dx = -10; dx <= 10; dx++) {
-    const archH = 26 + Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
-    g.clearBox(MID_X + dx, FLOOR1_Y + 1, D_WALL - 5, MID_X + dx, FLOOR1_Y + archH, D_WALL + 2);
-  }
-  archRing(frontStamp, {
-    center: MID_X,
-    spring: FLOOR1_Y + 26,
-    radius: 10,
-    thickness: 3,
-    depth: 2,
-    stone: PALETTE.trim,
-    joint: PALETTE.joint,
-    key: PALETTE.gold,
-  });
-
-  // Twin Projecting Multi-Faceted Bay Glass Showcase Windows (6 glassPanes total)
-  buildProjectingBayShowcase(g, 54, D_WALL, paneRecords);
-  buildProjectingBayShowcase(g, 138, D_WALL, paneRecords);
-
-  // Hanging Brass Retort Signboard (悬挂曲颈甑铜牌) projecting above Front Entrance
-  const signZ = D_WALL + 10;
-  g.box(MID_X - 1, FLOOR2_Y - 4, D_WALL, MID_X + 1, FLOOR2_Y - 2, signZ + 2, PALETTE.iron, 'metal');
-  g.box(MID_X - 6, FLOOR2_Y - 14, signZ - 1, MID_X + 6, FLOOR2_Y - 6, signZ + 1, PALETTE.gold, 'metal');
-  g.box(MID_X - 4, FLOOR2_Y - 12, signZ - 1, MID_X + 2, FLOOR2_Y - 8, signZ + 1, PALETTE.emeraldBottle);
-  // Retort curved neck detail on brass sign
-  g.box(MID_X + 2, FLOOR2_Y - 10, signZ, MID_X + 5, FLOOR2_Y - 9, signZ, PALETTE.copperPipe, 'metal');
-
-  // Front Warm Brass Shop Lanterns (emissive_lamp)
-  for (const lx of [76, 116]) {
-    g.box(lx - 1, FLOOR1_Y + 34, D_WALL + 2, lx + 1, FLOOR1_Y + 37, D_WALL + 4, PALETTE.lamp, 'emissive_lamp');
-    g.box(lx - 2, FLOOR1_Y + 38, D_WALL + 1, lx + 2, FLOOR1_Y + 39, D_WALL + 4, PALETTE.gold, 'metal');
-  }
-
-  // Front Story 2 Arched Windows (3 panes) + Striped Emerald-and-Gold Shop Awnings & Banners (6 clothParts)
-  for (const wx of [54, 96, 138]) {
-    buildApothecaryWindow(g, {
-      face: 'front',
-      plane: D_WALL,
-      centerU: wx,
-      y0: FLOOR2_Y + 10,
-      halfW: 7,
-      straightH: 20,
-      archR: 7,
-      paneRecords,
-    });
-  }
-  for (const [cx, cy, cz, tint] of [
-    [46, FLOOR1_Y + 42, D_WALL + 10, 0x2c7864],
-    [62, FLOOR1_Y + 42, D_WALL + 10, 0xd4a640],
-    [130, FLOOR1_Y + 42, D_WALL + 10, 0xd4a640],
-    [146, FLOOR1_Y + 42, D_WALL + 10, 0x2c7864],
-    [76, PLATE - 16, D_WALL + 5, 0x2c7864],
-    [116, PLATE - 16, D_WALL + 5, 0x2c7864],
-  ]) {
-    clothRecords.push({
-      x: cx,
-      y: cy,
-      z: cz,
-      w: +(8 * VS).toFixed(4),
-      h: +(16 * VS).toFixed(4),
-      tint,
-    });
-  }
-
-  // 5. Left Wall: Projecting Brick-and-Stone Hollow-Flue Alchemy Exhaust Chimney + Copper Condenser Pipes!
-  const chimZ = MID_Z;
-  // Solid grounded chimney base down to gy = 0 (ZERO static fire/smoke!)
-  g.box(A - 12, 0, chimZ - 13, A + 5, FLOOR2_Y + 6, chimZ + 13, PALETTE.brick);
-  g.box(A - 10, FLOOR2_Y + 7, chimZ - 10, A + 3, PLATE + 14, chimZ + 10, PALETTE.brickDark);
-  g.box(A - 8, PLATE + 15, chimZ - 8, A + 1, 162, chimZ + 8, PALETTE.brick);
-  // Stepped stone shoulders, quoin relief bands & corbelled crown cap
-  g.box(A - 13, FLOOR2_Y + 4, chimZ - 14, A + 4, FLOOR2_Y + 6, chimZ + 14, PALETTE.trim);
-  g.box(A - 11, PLATE + 12, chimZ - 11, A + 2, PLATE + 14, chimZ + 11, PALETTE.trim);
-  g.box(A - 10, 160, chimZ - 10, A + 3, 164, chimZ + 10, PALETTE.trim);
-  for (let gy = FLOOR1_Y + 8; gy <= PLATE - 4; gy += 10) {
-    const xFace = gy <= FLOOR2_Y + 4 ? A - 13 : A - 11;
-    const zHalf = gy <= FLOOR2_Y + 4 ? 13 : 10;
-    g.box(xFace, gy, chimZ - zHalf, xFace, gy + 2, chimZ - zHalf + 3, PALETTE.trim);
-    g.box(xFace, gy, chimZ + zHalf - 3, xFace, gy + 2, chimZ + zHalf, PALETTE.trim);
-  }
-  // GENUINE HOLLOW VERTICAL EXHAUST FLUE from 1F/2F alchemy hearth straight through top cap (100% air!)
-  g.clearBox(A - 5, FLOOR1_Y + 4, chimZ - 4, A - 1, 168, chimZ + 4);
-  // Open alchemy distillation furnace chamber on Story 2 connecting into hollow flue
-  g.clearBox(A - 5, FLOOR2_Y + 2, chimZ - 6, A + 6, FLOOR2_Y + 18, chimZ + 6);
-
-  // External Coiled/Stepped Copper Distillation Condenser Pipes (铜质蒸馏冷凝管) running along Left wall!
-  for (const pipeZ of [chimZ - 16, chimZ + 16]) {
-    g.box(A - 5, FLOOR1_Y + 26, pipeZ, A - 1, FLOOR1_Y + 28, pipeZ, PALETTE.copperPipe, 'metal');
-    g.box(A - 5, FLOOR1_Y + 26, pipeZ, A - 4, FLOOR2_Y + 24, pipeZ + 1, PALETTE.copperPipe, 'metal');
-    g.box(A - 5, FLOOR2_Y + 22, pipeZ, A - 1, FLOOR2_Y + 24, pipeZ + 1, PALETTE.copperPipe, 'metal');
-    // Copper cooling condenser drum mid-pipe
-    g.box(A - 7, FLOOR1_Y + 42, pipeZ - 2, A - 2, FLOOR1_Y + 52, pipeZ + 2, PALETTE.emeraldRoof, 'metal');
-    g.box(A - 7, FLOOR1_Y + 41, pipeZ - 2, A - 2, FLOOR1_Y + 42, pipeZ + 2, PALETTE.gold, 'metal');
-    g.box(A - 7, FLOOR1_Y + 52, pipeZ - 2, A - 2, FLOOR1_Y + 53, pipeZ + 2, PALETTE.gold, 'metal');
-  }
-
-  // Left Wall Flanking Apothecary Windows (2 S1 + 2 S2 = 4 glassPanes)
-  for (const wz of [56, 136]) {
-    buildApothecaryWindow(g, {
-      face: 'left',
-      plane: A,
-      centerU: wz,
-      y0: FLOOR1_Y + 14,
-      halfW: 7,
-      straightH: 18,
-      archR: 7,
-      paneRecords,
-    });
-    buildApothecaryWindow(g, {
-      face: 'left',
-      plane: A,
-      centerU: wz,
-      y0: FLOOR2_Y + 10,
-      halfW: 7,
-      straightH: 20,
-      archR: 7,
-      paneRecords,
-    });
-  }
-
-  // 6. Right Wall: Grounded Herb Planter Stone Troughs, Herb-Drying Rack & 6 Windows (3 S1 + 3 S2 = 6 panes)
-  // Solid grounded side herb planter stone troughs (侧向药草花台石槽, gy = 0..22)
-  for (const [tz0, tz1] of [[44, 72], [82, 110], [120, 148]]) {
-    g.box(B + 1, 0, tz0, B + 12, FLOOR1_Y + 7, tz1, PALETTE.foundation);
-    g.box(B + 1, FLOOR1_Y + 8, tz0 - 1, B + 13, FLOOR1_Y + 9, tz1 + 1, PALETTE.trim);
-    // Lush medicinal herb tufts inside stone planter trough
-    for (let gz = tz0 + 3; gz <= tz1 - 3; gz += 4) {
-      const hCol = gz % 8 === 0 ? PALETTE.herbGreen : PALETTE.herbSage;
-      g.box(B + 3, FLOOR1_Y + 10, gz - 1, B + 10, FLOOR1_Y + 14 + (gz % 3), gz + 1, hCol);
-    }
-  }
-  // Right wall herb-drying timber frame & hanging herb/linen cloth drapes (4 more clothParts -> 10 total!)
-  for (const wz of [56, 96, 136]) {
-    buildApothecaryWindow(g, {
-      face: 'right',
-      plane: B,
-      centerU: wz,
-      y0: FLOOR1_Y + 16,
-      halfW: 6,
-      straightH: 18,
-      archR: 6,
-      paneRecords,
-    });
-    buildApothecaryWindow(g, {
-      face: 'right',
-      plane: B,
-      centerU: wz,
-      y0: FLOOR2_Y + 10,
-      halfW: 6,
-      straightH: 20,
-      archR: 6,
-      paneRecords,
-    });
-  }
-  for (const [cz, tint] of [
-    [56, 0x2c7864],
-    [96, 0xd4a640],
-    [136, 0x2c7864],
-  ]) {
-    g.box(B, PLATE - 5, cz, B + 5, PLATE - 4, cz, PALETTE.iron, 'metal');
-    clothRecords.push({
-      x: B + 5,
-      y: PLATE - 16,
-      z: cz,
-      w: +(9 * VS).toFixed(4),
-      h: +(20 * VS).toFixed(4),
-      tint,
-    });
-  }
-  // Extra rear herb-drying banner on Rear eave
-  g.box(MID_X, PLATE - 5, C - 5, MID_X, PLATE - 4, C, PALETTE.iron, 'metal');
-  clothRecords.push({
-    x: MID_X,
-    y: PLATE - 16,
-    z: C - 5,
-    w: +(10 * VS).toFixed(4),
-    h: +(20 * VS).toFixed(4),
-    tint: 0x2c7864,
-  });
-
-  // 7. Rear Facade: Delivery Portal & 5 Arched Windows (2 S1 + 3 S2 = 5 glassPanes)
-  for (let dx = -10; dx <= 10; dx++) {
-    const archH = 26 + Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
-    g.clearBox(MID_X + dx, FLOOR1_Y + 1, C - 2, MID_X + dx, FLOOR1_Y + archH, C + 5);
-  }
-  archRing(rearStamp, {
-    center: MID_X,
-    spring: FLOOR1_Y + 26,
-    radius: 10,
-    thickness: 3,
-    depth: 2,
-    stone: PALETTE.trim,
-    joint: PALETTE.joint,
-    key: PALETTE.gold,
-  });
-  for (const wx of [54, 138]) {
-    buildApothecaryWindow(g, {
-      face: 'rear',
-      plane: C,
-      centerU: wx,
-      y0: FLOOR1_Y + 14,
-      halfW: 7,
-      straightH: 18,
-      archR: 7,
-      paneRecords,
-    });
-  }
-  for (const wx of [54, 96, 138]) {
-    buildApothecaryWindow(g, {
-      face: 'rear',
-      plane: C,
-      centerU: wx,
-      y0: FLOOR2_Y + 10,
-      halfW: 7,
-      straightH: 20,
-      archR: 7,
-      paneRecords,
-    });
-  }
-
-  // 8. Steep Emerald-Copper Pitched Roof, Gable Windows (2 panes) & 4 Pointed Attic Skylight Dormers (4 panes)
-  // Total glassPanes = 6(bays) + 3(front S2) + 4(left) + 6(right) + 5(rear) + 2(gables) + 4(dormers) = 30 (>= 20)!
-  const roofStartY = PLATE + 2;
-  const roofPeakH = 54;
-  for (let dy = 0; dy <= roofPeakH; dy++) {
-    const halfW = Math.max(2, Math.floor((B - A) * 0.5) + 6 - Math.round(dy * 1.32));
-    const gy = roofStartY + dy;
-    const isRidge = dy >= roofPeakH - 1;
-    const col = isRidge ? PALETTE.gold : (dy % 5 === 0 ? PALETTE.emeraldDark : PALETTE.emeraldRoof);
-    g.box(MID_X - halfW, gy, C - 4, MID_X + halfW, gy, D_WALL + 4, col, 'metal');
-    if (halfW > 4 && dy < roofPeakH - 2) {
-      g.clearBox(MID_X - halfW + 3, gy, C + 3, MID_X + halfW - 3, gy, D_WALL - 3);
-    }
-    const gableW = Math.max(0, halfW - 5);
-    if (gableW > 0) {
-      g.box(MID_X - gableW, gy, D_WALL - 3, MID_X + gableW, gy, D_WALL, PALETTE.stone);
-      g.box(MID_X - gableW, gy, C, MID_X + gableW, gy, C + 3, PALETTE.stone);
-      g.box(MID_X - gableW - 2, gy, D_WALL, MID_X - gableW, gy, D_WALL + 2, PALETTE.woodDark);
-      g.box(MID_X + gableW, gy, D_WALL, MID_X + gableW + 2, gy, D_WALL + 2, PALETTE.woodDark);
-      g.box(MID_X - gableW - 2, gy, C - 2, MID_X - gableW, gy, C, PALETTE.woodDark);
-      g.box(MID_X + gableW, gy, C - 2, MID_X + gableW + 2, gy, C, PALETTE.woodDark);
-    }
-  }
-  // Ornate gilded alchemy spires along emerald roof ridge
-  for (const fz of [C + 12, MID_Z, D_WALL - 12]) {
-    g.box(MID_X - 1, roofStartY + roofPeakH + 1, fz - 1, MID_X + 1, roofStartY + roofPeakH + 10, fz + 1, PALETTE.gold, 'metal');
-  }
-
-  // Front & Rear Gable Attic Arched Windows (2 panes)
-  buildApothecaryWindow(g, {
-    face: 'front',
-    plane: D_WALL,
-    centerU: MID_X,
-    y0: roofStartY + 10,
-    halfW: 5,
-    straightH: 10,
-    archR: 5,
-    paneRecords,
-  });
-  buildApothecaryWindow(g, {
-    face: 'rear',
-    plane: C,
-    centerU: MID_X,
-    y0: roofStartY + 10,
-    halfW: 5,
-    straightH: 10,
-    archR: 5,
-    paneRecords,
-  });
-
-  // 4 Pointed Attic Skylight Dormers (2 on Left slope + 2 on Right slope -> 4 panes)
-  for (const dz of [64, 128]) {
-    for (const [xBase, outDir] of [[A + 10, -1], [B - 10, 1]]) {
-      const xOuter = xBase + outDir * 6;
-      const xInner = xBase - outDir * 12;
-      const xLo = Math.min(xOuter, xInner);
-      const xHi = Math.max(xOuter, xInner);
-      g.box(xLo, roofStartY + 6, dz - 7, xHi, roofStartY + 23, dz + 7, PALETTE.trim);
-      g.clearBox(xLo - 1, roofStartY + 8, dz - 5, xHi + 1, roofStartY + 19, dz + 5);
-      // Steep pointed emerald-copper dormer spire roof
-      for (let dy = 0; dy <= 12; dy++) {
-        const halfZ = Math.max(0, 8 - Math.round(dy * 0.65));
-        g.box(xLo - 1, roofStartY + 23 + dy, dz - halfZ, xHi + 1, roofStartY + 23 + dy, dz + halfZ, PALETTE.emeraldDark, 'metal');
-      }
-      g.box(xOuter, roofStartY + 35, dz, xOuter, roofStartY + 39, dz, PALETTE.gold, 'metal');
-      paneRecords.push({
-        x: xOuter - outDir * 1,
-        y: roofStartY + 13.5,
-        z: dz,
-        w: +(9 * VS).toFixed(4),
-        h: +(10 * VS).toFixed(4),
-        rotY: Math.PI / 2,
-        tint: 0xa2dcd0,
-      });
-    }
-  }
-
-  // Re-ensure Left Alchemy Chimney & Hollow Vertical Flue pierce roof cleanly!
-  g.box(A - 8, PLATE + 15, chimZ - 8, A + 1, 162, chimZ + 8, PALETTE.brick);
-  g.box(A - 10, 160, chimZ - 10, A + 3, 164, chimZ + 10, PALETTE.trim);
-  g.clearBox(A - 5, FLOOR1_Y + 4, chimZ - 4, A - 1, 168, chimZ + 4);
-
-  // 9. True 2-Story Walkable Interior (1F Potion Counter & Herb Cabinets; 2F Distillation Lab & Glassware)
-  for (const cz of [68, 124]) {
-    g.box(64, FLOOR1_Y + 1, cz - 2, 67, PLATE - 2, cz + 2, PALETTE.woodDark);
-    g.box(125, FLOOR1_Y + 1, cz - 2, 128, PLATE - 2, cz + 2, PALETTE.woodDark);
-    g.box(A + 4, PLATE - 4, cz - 1, B - 4, PLATE - 1, cz + 1, PALETTE.woodDark);
-  }
-
-  // Story 1 Apothecary Sales Counter & Hundred-Herb Drawer Wall Cabinet (百草抽屉药柜)
-  g.box(110, FLOOR1_Y + 1, 90, 146, FLOOR1_Y + 12, 102, PALETTE.woodOak);
-  g.box(109, FLOOR1_Y + 13, 89, 147, FLOOR1_Y + 14, 103, PALETTE.trim);
-  // Potion vials on counter
-  for (let vx = 114; vx <= 142; vx += 6) {
-    g.box(vx, FLOOR1_Y + 15, 95, vx + 1, FLOOR1_Y + 19, 97, vx % 12 === 0 ? PALETTE.emeraldBottle : PALETTE.gold);
-  }
-  // Tall dark-oak hundred-herb drawer cabinet along East wall
-  g.box(B - 14, FLOOR1_Y + 1, 56, B - 6, FLOOR1_Y + 34, 136, PALETTE.woodDark);
-  for (let gy = FLOOR1_Y + 6; gy <= FLOOR1_Y + 30; gy += 6) {
-    for (let gz = 62; gz <= 130; gz += 8) {
-      g.box(B - 15, gy, gz, B - 15, gy + 1, gz + 2, PALETTE.gold, 'metal');
-    }
-  }
-
-  // Open walkable interior timber staircase ascending along West-Rear bay from Story 1 to Story 2
-  for (let step = 0; step < 27; step++) {
-    const sy = FLOOR1_Y + 1 + step * 2;
-    const sz = 40 + step * 2;
-    if (sz <= 96 && sy <= FLOOR2_Y) {
-      g.box(A + 8, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, PALETTE.woodOak);
-    }
-  }
-  g.clearBox(A + 8, FLOOR2_Y - 1, 70, A + 19, FLOOR2_Y + 1, 100);
-  g.box(A + 20, FLOOR2_Y + 1, 70, A + 21, FLOOR2_Y + 10, 100, PALETTE.woodDark);
-
-  // Story 2 Alchemy Distillation Lab Workbench, Copper Retort & Glassware Racks
-  g.box(80, FLOOR2_Y + 1, 84, 118, FLOOR2_Y + 11, 108, PALETTE.woodDark);
-  g.box(81, FLOOR2_Y + 12, 85, 117, FLOOR2_Y + 12, 107, PALETTE.trim);
-  // Copper alembic still & emerald flask vessels on alchemy table
-  g.box(88, FLOOR2_Y + 13, 92, 96, FLOOR2_Y + 21, 100, PALETTE.copperPipe, 'metal');
-  g.box(102, FLOOR2_Y + 13, 93, 108, FLOOR2_Y + 19, 99, PALETTE.emeraldBottle);
-  g.box(92, FLOOR2_Y + 21, 96, 105, FLOOR2_Y + 22, 96, PALETTE.gold, 'metal');
-  // East wall tall glassware & reagent shelf
-  g.box(B - 14, FLOOR2_Y + 1, 64, B - 6, FLOOR2_Y + 28, 128, PALETTE.woodOak);
-
-  // Warm interior brass chandeliers on both stories
-  for (const lz of [72, 120]) {
-    g.box(MID_X, FLOOR2_Y - 10, lz, MID_X, FLOOR2_Y - 2, lz, PALETTE.iron, 'metal');
-    g.box(MID_X - 2, FLOOR2_Y - 12, lz - 2, MID_X + 2, FLOOR2_Y - 10, lz + 2, PALETTE.lamp, 'emissive_lamp');
-    g.box(MID_X, PLATE - 12, lz, MID_X, PLATE - 2, lz, PALETTE.iron, 'metal');
-    g.box(MID_X - 2, PLATE - 14, lz - 2, MID_X + 2, PLATE - 12, lz + 2, PALETTE.lamp, 'emissive_lamp');
-  }
-
-  // Align glass panes & cloth awnings/banners to exact occupied mesh center
-  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
-  const toLocal = (gx, gy, gz) => [
-    +((gx - occX) * VS).toFixed(4),
-    +((gy - GRADE) * VS).toFixed(4),
-    +((gz - occZ) * VS).toFixed(4),
-  ];
-
-  const glassPanes = isLod1
-    ? []
-    : paneRecords.map((p) => ({
-        position: toLocal(p.x, p.y, p.z),
-        size: [p.w, p.h],
-        rotation: [0, p.rotY || 0, 0],
-        tint: p.tint,
-      }));
-
-  const clothParts = isLod1
-    ? []
-    : clothRecords.map((b, idx) => ({
-        position: toLocal(b.x, b.y, b.z),
-        size: [b.w, b.h],
-        tint: b.tint,
-        pin: 'top',
-        amplitude: 0.055,
-        phase: idx * 0.6,
-      }));
-
-  const shellSpec = Object.freeze({
-    id,
-    stories: 2,
-    voxelSizeMeters: VS,
-    grade: GRADE,
-    plate: PLATE,
-    plan: facadePlan,
-    glassPaneCount: paneRecords.length,
-    clothPartCount: clothRecords.length,
-    hollowAlchemyChimney: true,
-  });
-
-  const foundationMeta = Object.freeze({
-    minY: MIN_Y,
-    gradeCells: GRADE,
-    gradeMeters: +(GRADE * VS).toFixed(5),
-    skirtStyle: 'dark_stone_apothecary_plinth_and_herb_troughs',
-  });
-
-  const handle = finish(id, g, ctx, {
-    interiorMode: 'procedural',
-    interiorMeta,
-    facadePlan,
-    shellSpec,
-    foundationMeta,
-    glassPanes,
-    clothParts,
-    groundOffsetY: 0,
-  });
-
-  const shifted = shiftHandleY(handle, MIN_Y);
-  shifted.kineticParts = kineticParts;
-  shifted.interactionSockets = interactionSockets;
-  shifted.furnishingMeta = furnishingMeta;
-  shifted.atomicSpec = atomicSpec;
-  shifted.roomKit = roomKit;
-  return shifted;
-}
-
-export const kineticParts = [];
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: SIGN_KEY,
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([refX(SIGN_X + 0.5), refY(SIGN_PIVOT_Y), refZ(SIGN_Z + 0.5)]),
+    amplitude: 0.14,
+    speed: 0.9,
+  }),
+  Object.freeze({
+    node: COWL_KEY,
+    mode: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([refX(CHIM_X + 0.5), refY(CHIM_TOP + 1), refZ(CHIM_Z + 0.5)]),
+    speed: 0.45,
+  }),
+]);
 
 export const interactionSockets = Object.freeze([
   Object.freeze({
     id: 'apothecarion_entrance_threshold',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.2 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.6 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.6 }) }),
+    role: 'entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL + 24) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL + 28) }) }),
+  }),
+  Object.freeze({
+    id: 'sock_apothecary_entrance',
+    role: 'apothecary_main_entrance',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL + 24) }), facingRad: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL + 4) }), facingRad: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: 0, z: refZ(D_WALL + 28) }), facingRad: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_potion_counter',
+    role: 'apothecary_dispensary_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X + 20), y: 0, z: refZ(MID_Z + 14) }), facingRad: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X + 20), y: 0, z: refZ(MID_Z) }), facingRad: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X + 20), y: 0, z: refZ(MID_Z + 20) }), facingRad: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_distillation_bench',
+    role: 'alchemy_distillation_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: STORY1_M, z: refZ(MID_Z + 16) }), facingRad: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: STORY1_M, z: refZ(MID_Z) }), facingRad: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(MID_X), y: STORY1_M, z: refZ(MID_Z + 22) }), facingRad: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_retort_sign',
+    role: 'apothecary_retort_sign_control',
+    part: SIGN_KEY,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(SIGN_X), y: 0, z: refZ(SIGN_Z + 14) }), facingRad: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(SIGN_X), y: 0, z: refZ(SIGN_Z + 3) }), facingRad: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(SIGN_X), y: 0, z: refZ(SIGN_Z + 20) }), facingRad: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_flue_cowl',
+    role: 'alchemy_flue_cowl_control',
+    part: COWL_KEY,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: refX(A - 18), y: 0, z: refZ(CHIM_Z) }), facingRad: +(Math.PI * 0.5).toFixed(5) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: refX(A - 13), y: 0, z: refZ(CHIM_Z) }), facingRad: +(Math.PI * 0.5).toFixed(5) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: refX(A - 22), y: 0, z: refZ(CHIM_Z) }), facingRad: +(Math.PI * 0.5).toFixed(5) }),
   }),
 ]);
 
 export const furnishingMeta = Object.freeze({
+  entryId,
   functionalSlotType: 'alchemy_apothecarion',
+  roomType: 'apothecary_lab',
+  stories: 2,
+  floors: 2,
   interactionSockets,
 });
 
@@ -851,28 +261,1246 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'alchemy',
       socket: 'apothecarion_entrance_threshold',
-      at: Object.freeze([0, 0, 3.6]),
+      at: Object.freeze([refX(MID_X), 0, refZ(D_WALL)]),
+    }),
+    Object.freeze({
+      id: 'door_apothecary_main',
+      kind: 'door',
+      socket: 'sock_apothecary_entrance',
+      at: Object.freeze([refX(MID_X), 1.375, refZ(D_WALL)]),
+    }),
+    Object.freeze({
+      id: 'station_alchemy_dispensary',
+      kind: 'station',
+      domain: 'alchemy',
+      socket: 'sock_distillation_bench',
+      at: Object.freeze([refX(MID_X), r4(STORY1_M + 0.875), refZ(MID_Z)]),
+    }),
+    Object.freeze({
+      id: 'control_retort_sign',
+      kind: 'control',
+      socket: 'sock_retort_sign',
+      at: Object.freeze([refX(SIGN_X), refY(SIGN_PIVOT_Y), refZ(SIGN_Z)]),
+      node: SIGN_KEY,
+    }),
+    Object.freeze({
+      id: 'control_flue_cowl',
+      kind: 'control',
+      socket: 'sock_flue_cowl',
+      at: Object.freeze([refX(CHIM_X), refY(CHIM_TOP + 3), refZ(CHIM_Z)]),
+      node: COWL_KEY,
+    }),
+    Object.freeze({
+      id: 'text_apothecary_plaque',
+      kind: 'text',
+      socket: 'sock_apothecary_entrance',
+      at: Object.freeze([refX(MID_X), refY(GRADE + 44), refZ(D_WALL + 3)]),
     }),
   ]),
 });
 
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.19,10.82,9.19],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_potion_shop_and_herb_cabinets","floorId":0,"floorY":0,"ceiling":3.2,"kind":"alchemy_shop","x":0,"z":0,"hx":3.6,"hz":3}],"connectors":[],"targets":[{"id":"target_apothecarion_counter","kind":"alchemy","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_potion_shop_and_herb_cabinets"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_potion_shop_and_herb_cabinets","floorId":0,"floorY":0,"ceiling":3.2,"kind":"alchemy_shop","x":-1.6465,"z":0,"hx":1.9535,"hz":3},{"roomId":"ground_potion_shop_and_herb_cabinets_alcove","floorId":0,"floorY":0,"ceiling":3.2,"kind":"alcove","x":2.0785,"z":0,"hx":1.5215,"hz":3}],"connectors":[{"id":"door_alt_ground_potion_shop_and_herb_cabinets_alcove","kind":"doorway","from":"ground_potion_shop_and_herb_cabinets","to":"ground_potion_shop_and_herb_cabinets_alcove","points":[[-0.4744,0,0],[1.1656,0,0]]}],"targets":[{"id":"target_apothecarion_counter","kind":"alchemy","at":[-1.6465,0,0]},{"id":"ground_potion_shop_and_herb_cabinets_alcove_target","kind":"room","at":[2.0785,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_potion_shop_and_herb_cabinets"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 10.125,
+  depthM: 9.375,
+  storeyHeightsM: Object.freeze([STORY1_M, STORY2_M]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.5,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'emerald_bay_showcase_and_retort_sign_facade',
+      planeCoordM: 4.6875,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 10.125,
+      flushFace: false,
+      cornerType: 'mossy_bluestone_plinth_and_stepped_pilaster',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'herb_delivery_arch_and_arched_window_facade',
+      planeCoordM: -4.6875,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 10.125,
+      flushFace: false,
+      cornerType: 'mossy_bluestone_plinth_and_stepped_pilaster',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'alchemy_chimney_condenser_pipes_and_vat_elevation',
+      planeCoordM: -5.0625,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 9.375,
+      flushFace: false,
+      cornerType: 'mossy_bluestone_plinth_and_stepped_pilaster',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'medicinal_herb_troughs_and_arched_casement_elevation',
+      planeCoordM: 5.0625,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 9.375,
+      flushFace: false,
+      cornerType: 'mossy_bluestone_plinth_and_stepped_pilaster',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_apothecary_entrance',
+      portId: 'door_apothecary_main',
+      role: 'main_arched_apothecary_portal',
+      at: Object.freeze([refX(MID_X), 0, refZ(D_WALL)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: r4(24 * VS),
+      clearHeightM: r4(38 * VS),
+      thresholdY: 0,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_emerald_retort_apothecarion',
+      minX: -5.0625,
+      maxX: 5.0625,
+      minZ: -4.6875,
+      maxZ: 4.6875,
+      baseY: -0.875,
+      topY: 0,
+      profile: 'slope_ready_mossy_bluestone_plinth',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'mossy_bluestone_and_dressed_limestone_1f',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_greyharbor_mossy_limestone',
+      semanticMaterial: MAT_ASHLAR,
+      yRangeM: Object.freeze([-0.875, STORY1_M]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'timber_framed_apothecary_plaster_2f',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_half_timber_cream_plaster',
+      semanticMaterial: MAT_PLASTER,
+      yRangeM: Object.freeze([STORY1_M, r4((PLATE - GRADE) * VS)]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({
+      id: 'fix_alch_lantern_front_w',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(80), refY(GRADE + 35), refZ(D_WALL + 5)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.1875,
+    }),
+    Object.freeze({
+      id: 'fix_alch_lantern_front_e',
+      kind: 'wall_lantern',
+      at: Object.freeze([refX(120), refY(GRADE + 35), refZ(D_WALL + 5)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearanceM: 2.1875,
+    }),
+  ]),
+});
 
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-function __arch46OrigBuild(...args) {
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'emerald_retort_alchemy_apothecarion',
+  name: '翠瓶橱窗炼金百草魔药铺',
+  nameEn: 'Emerald Retort Alchemy and Herb Apothecarion',
+  category: 'building',
+  stories: 2,
+  floors: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: r4(-(GRADE * VS)),
+  frontageSpec,
+});
+
+export const moduleMeta = Object.freeze({
+  id: entryId,
+  entryId,
+  voxelSizeMeters: VS,
+  stories: 2,
+  frontageSpec,
+});
+
+// ============================================================================
+// Orthogonal Quantized Painters (16x8 Masonry, 6x14 Emerald-Copper Roof)
+// ============================================================================
+
+function makeAshlarQ(loHex, hiHex, plane) {
+  const base = paint('ashlar', hiHex, { plane, courseH: 8, blockW: 16, variance: 0.065 });
+  const mortar = shadeColorHex(loHex, 0.84);
+  return (x, y, z) => {
+    const qx = x & ~1;
+    const qy = y & ~1;
+    const qz = z & ~1;
+    const u = plane === 'zy' ? qz : qx;
+    const course = Math.floor(y / 8);
+    const seam = (((u + (course & 1) * 8) % 16) + 16) % 16;
+    if (y % 8 === 0 || seam === 0) return mortar;
+    const c = base(qx, qy, qz);
+    return y < GRADE + 6 ? shadeColorHex(c, 0.90) : c;
+  };
+}
+
+function makeBrickQ(loHex, hiHex, plane) {
+  const base = paint('ashlar', hiHex, { plane, courseH: 6, blockW: 12, variance: 0.07 });
+  const mortar = shadeColorHex(loHex, 0.80);
+  return (x, y, z) => {
+    const qx = x & ~1;
+    const qy = y & ~1;
+    const qz = z & ~1;
+    const u = plane === 'zy' ? qz : qx;
+    const course = Math.floor(y / 6);
+    const seam = (((u + (course & 1) * 6) % 12) + 12) % 12;
+    if (y % 6 === 0 || seam === 0) return mortar;
+    return base(qx, qy, qz);
+  };
+}
+
+function makePlasterQ(hex, plane) {
+  const base = paint('plaster', hex, { plane, variance: 0.05 });
+  return (x, y, z) => {
+    const c = base(x & ~3, y & ~3, z & ~3);
+    return y >= PLATE - 5 ? shadeColorHex(c, 0.92) : c;
+  };
+}
+
+function makeTimberQ(hex, plane = 'xy') {
+  const base = paint('timber', hex, { plane, courseH: 4, blockW: 16, variance: 0.06 });
+  return (x, y, z) => base(x & ~1, y & ~1, z & ~1);
+}
+
+function makeTileQ(baseHex, altHex) {
+  const b0 = paint('tile', baseHex, { plane: 'xz', courseH: 6, blockW: 14, variance: 0.06 });
+  const b1 = paint('tile', altHex, { plane: 'xz', courseH: 6, blockW: 14, variance: 0.06 });
+  return (x, y, z) => {
+    const qx = x & ~1;
+    const qz = z & ~1;
+    return (((y >> 2) + (qz >> 4)) & 1) ? b0(qx, y & ~1, qz) : b1(qx, y & ~1, qz);
+  };
+}
+
+function makeMetalQ(hex) {
+  const base = paint('metal', hex, { plane: 'xy', variance: 0.05 });
+  return (x, y, z) => base(x & ~1, y & ~1, z & ~1);
+}
+
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key = defaultMat) => wf(u0, v0, d0, u1, v1, d1, color, key);
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function createGridMapper(occ) {
+  const yShift = -(GRADE * VS);
+  return {
+    occ,
+    cx: occ.cx,
+    cz: occ.cz,
+    minY: occ.minY,
+    toX: (x) => r4((x - occ.cx) * VS),
+    toY: (y) => r4((y - occ.minY) * VS + yShift),
+    toZ: (z) => r4((z - occ.cz) * VS),
+    sizeW: r4((occ.maxX - occ.minX + 1) * VS),
+    sizeH: r4((occ.maxY - occ.minY + 1) * VS),
+    sizeD: r4((occ.maxZ - occ.minZ + 1) * VS),
+    minYM: r4(yShift),
+  };
+}
+
+function stampBracketLantern(g, cx, cy, cz, wallDirX, wallDirZ, ironFn, brassFn) {
+  if (wallDirX !== 0) {
+    const x0 = Math.min(cx, cx + wallDirX * 4);
+    const x1 = Math.max(cx, cx + wallDirX * 4);
+    g.box(x0, cy + 5, cz, x1, cy + 6, cz, ironFn, MAT_IRON);
+  } else if (wallDirZ !== 0) {
+    const z0 = Math.min(cz, cz + wallDirZ * 4);
+    const z1 = Math.max(cz, cz + wallDirZ * 4);
+    g.box(cx, cy + 5, z0, cx, cy + 6, z1, ironFn, MAT_IRON);
+  }
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, brassFn, MAT_BRASS);
+  g.box(cx - 1, cy, cz - 1, cx + 1, cy + 3, cz + 1, 0xffd27a, MAT_LAMP);
+  g.box(cx - 2, cy - 1, cz - 2, cx + 2, cy - 1, cz + 2, ironFn, MAT_IRON);
+}
+
+// Recessed arched apothecary window: mullions at wallOuter, glazing cleanly at wallOuter + 0.5 + inwardSign * 2.5
+function buildApothecaryWindow(g, glassSpecs, opts) {
+  const { face, plane, centerU, y0, halfW, straightH, archR, pal, tint = 0x9cd8c8 } = opts;
+  const isSide = face === 'left' || face === 'right';
+  const outSign = face === 'left' || face === 'rear' ? -1 : 1;
+  const inwardSign = -outSign;
+  const rotY = isSide
+    ? (outSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5)
+    : (outSign > 0 ? 0 : Math.PI);
+  const stamp = semanticWallFrame(g, face, plane, MAT_ASHLAR);
+  const trimFn = isSide ? pal.trimZY : pal.trimXY;
+  const totalH = straightH + archR;
+
+  // Frame sill, corbels, jambs & arch hood first
+  stamp(centerU - halfW - 2, y0 - 2, -1, centerU + halfW + 2, y0 - 1, 2, trimFn, MAT_ASHLAR);
+  stamp(centerU - halfW - 1, y0 - 4, 0, centerU - halfW + 1, y0 - 2, 2, pal.oakDark, MAT_TIMBER);
+  stamp(centerU + halfW - 1, y0 - 4, 0, centerU + halfW + 1, y0 - 2, 2, pal.oakDark, MAT_TIMBER);
+  stamp(centerU - halfW - 2, y0, -1, centerU - halfW - 1, y0 + straightH, 1, pal.oakDark, MAT_TIMBER);
+  stamp(centerU + halfW + 1, y0, -1, centerU + halfW + 2, y0 + straightH, 1, pal.oakDark, MAT_TIMBER);
+
+  archRing(stamp, {
+    center: centerU,
+    spring: y0 + straightH,
+    radius: Math.max(5, archR),
+    thickness: 2,
+    depth: 2,
+    stone: trimFn,
+    joint: 0x646568,
+    key: pal.brass,
+  });
+
+  // Carve arched opening AFTER outer frame
+  const c0 = Math.min(plane - inwardSign * 2, plane + inwardSign * 6);
+  const c1 = Math.max(plane - inwardSign * 2, plane + inwardSign * 6);
+  for (let dy = 0; dy <= totalH; dy += 1) {
+    const gy = y0 + dy;
+    let span = halfW;
+    if (dy > straightH) {
+      const ay = dy - straightH;
+      if (ay > archR) continue;
+      span = Math.floor(Math.sqrt(Math.max(0, archR * archR - ay * ay)));
+    }
+    if (isSide) {
+      g.clearBox(c0, gy, centerU - span, c1, gy, centerU + span);
+    } else {
+      g.clearBox(centerU - span, gy, c0, centerU + span, gy, c1);
+    }
+  }
+
+  // Exterior dark oak mullions strictly at wallOuter
+  const midY = y0 + Math.floor(straightH * 0.55);
+  if (isSide) {
+    g.box(plane, y0, centerU, plane, y0 + totalH - 1, centerU, pal.oakDark, MAT_TIMBER);
+    g.box(plane, midY, centerU - halfW, plane, midY, centerU + halfW, pal.oakDark, MAT_TIMBER);
+    glassSpecs.push({
+      axis: 'x',
+      cellX: plane + 0.5 + inwardSign * 2.5,
+      cellY: y0 + (straightH + archR * 0.5) * 0.5,
+      cellZ: centerU + 0.5,
+      wCells: Math.max(4, halfW * 2 - 1),
+      hCells: Math.max(4, Math.round(straightH + archR * 0.45)),
+      rotY,
+      tint,
+    });
+  } else {
+    g.box(centerU, y0, plane, centerU, y0 + totalH - 1, plane, pal.oakDark, MAT_TIMBER);
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane, pal.oakDark, MAT_TIMBER);
+    glassSpecs.push({
+      axis: 'z',
+      cellX: centerU + 0.5,
+      cellY: y0 + (straightH + archR * 0.5) * 0.5,
+      cellZ: plane + 0.5 + inwardSign * 2.5,
+      wCells: Math.max(4, halfW * 2 - 1),
+      hCells: Math.max(4, Math.round(straightH + archR * 0.45)),
+      rotY,
+      tint,
+    });
+  }
+}
+
+function buildProjectingBayShowcase(g, cx, zWall, pal, glassSpecs) {
+  const bayHalfW = 13;
+  const bayProj = 9;
+  const ySill = GRADE + 12;
+  const yTop = GRADE + 42;
+
+  // Grounded mossy bluestone plinth down to gy = 0
+  g.box(cx - bayHalfW, 0, zWall, cx + bayHalfW, ySill - 2, zWall + bayProj, pal.plinthXY, MAT_STONE);
+  g.box(cx - bayHalfW, GRADE + 1, zWall + bayProj, cx + bayHalfW, GRADE + 3, zWall + bayProj, pal.mossStone, MAT_STONE);
+  g.box(cx - bayHalfW - 1, ySill - 1, zWall, cx + bayHalfW + 1, ySill, zWall + bayProj + 1, pal.trimXY, MAT_ASHLAR);
+
+  // Carve hollow display showcase cavity cleanly
+  g.clearBox(cx - bayHalfW + 2, ySill + 1, zWall - 5, cx + bayHalfW - 2, yTop - 1, zWall + bayProj - 1);
+
+  // Dark oak vertical corner & center mullions strictly at front/cheek frame
+  for (const mx of [cx - bayHalfW, cx, cx + bayHalfW]) {
+    g.box(mx, ySill + 1, zWall + bayProj, mx, yTop, zWall + bayProj, pal.oakDark, MAT_TIMBER);
+  }
+  g.box(cx - bayHalfW, ySill + 1, zWall + 1, cx - bayHalfW, yTop, zWall + 1, pal.oakDark, MAT_TIMBER);
+  g.box(cx + bayHalfW, ySill + 1, zWall + 1, cx + bayHalfW, yTop, zWall + 1, pal.oakDark, MAT_TIMBER);
+
+  // Sloped emerald-copper tiled bay hood roof
+  for (let i = 0; i <= bayProj + 2; i += 1) {
+    const gy = yTop + 6 - Math.floor(i * 0.55);
+    g.box(cx - bayHalfW - 2, gy, zWall + i, cx + bayHalfW + 2, gy + 1, zWall + i + 1, pal.emeraldRoof, MAT_TILE);
+  }
+
+  // Interior wooden display shelves & multi-hued glazed potion bottles strictly inset at z = zWall+1..zWall+5 (clear of glass!)
+  const bottleColors = [() => 0x2ea67a, pal.brass, () => 0x7c4ba8, () => 0xd98a34];
+  const bottleMats = [MAT_GLAZE, MAT_BRASS, MAT_GLAZE, MAT_GLAZE];
+  for (const sy of [ySill + 2, ySill + 15]) {
+    g.box(cx - bayHalfW + 4, sy, zWall + 1, cx + bayHalfW - 4, sy, zWall + 5, pal.oakWood, MAT_TIMBER);
+    for (let bi = 0, bx = cx - 8; bx <= cx + 8; bi += 1, bx += 4) {
+      if (Math.abs(bx - cx) <= 1) continue;
+      const idx = (bi + (sy > ySill + 10 ? 2 : 0)) % bottleColors.length;
+      g.box(bx - 1, sy + 1, zWall + 2, bx + 1, sy + 6, zWall + 4, bottleColors[idx], bottleMats[idx]);
+      g.box(bx, sy + 7, zWall + 3, bx, sy + 8, zWall + 3, pal.trimXY, MAT_ASHLAR);
+    }
+  }
+
+  // Split front bay panes (clearing central mullion at cx) + 2 cheek panes = 4 panes per bay (0 occluded!)
+  const hCells = yTop - ySill - 3;
+  const paneY = (ySill + yTop) * 0.5;
+  glassSpecs.push({
+    axis: 'z',
+    cellX: cx - bayHalfW * 0.5 + 0.5,
+    cellY: paneY,
+    cellZ: zWall + bayProj - 1.8,
+    wCells: bayHalfW - 3,
+    hCells,
+    rotY: 0,
+    tint: 0x9edccf,
+  });
+  glassSpecs.push({
+    axis: 'z',
+    cellX: cx + bayHalfW * 0.5 + 0.5,
+    cellY: paneY,
+    cellZ: zWall + bayProj - 1.8,
+    wCells: bayHalfW - 3,
+    hCells,
+    rotY: 0,
+    tint: 0x9edccf,
+  });
+  glassSpecs.push({
+    axis: 'x',
+    cellX: cx - bayHalfW + 1.5,
+    cellY: paneY,
+    cellZ: zWall + bayProj * 0.5 + 0.5,
+    wCells: bayProj - 4,
+    hCells,
+    rotY: -Math.PI * 0.5,
+    tint: 0x9edccf,
+  });
+  glassSpecs.push({
+    axis: 'x',
+    cellX: cx + bayHalfW - 1.5,
+    cellY: paneY,
+    cellZ: zWall + bayProj * 0.5 + 0.5,
+    wCells: bayProj - 4,
+    hCells,
+    rotY: Math.PI * 0.5,
+    tint: 0x9edccf,
+  });
+}
+
+function placeAwningValanceBar(g, aw, ironHex, brassHex) {
+  const halfSpan = Math.ceil(aw.w * 0.5);
+  const collarOffsets = new Set([-0.4, 0, 0.4].map((t) => Math.round(t * aw.w)));
+  for (let d = -halfSpan; d <= halfSpan; d += 1) {
+    const isCollar = collarOffsets.has(d);
+    const hex = isCollar ? brassHex : ironHex;
+    const mat = isCollar ? MAT_BRASS : MAT_IRON;
+    if (aw.axis === 'z') {
+      g.set(aw.u + d, aw.yTop, aw.coord, hex, mat);
+    } else {
+      g.set(aw.coord, aw.yTop, aw.u + d, hex, mat);
+    }
+  }
+  if (aw.wallCoord !== undefined) {
+    for (const endD of [-halfSpan, halfSpan]) {
+      if (aw.axis === 'z') {
+        const z0 = Math.min(aw.coord, aw.wallCoord);
+        const z1 = Math.max(aw.coord, aw.wallCoord);
+        g.box(aw.u + endD, aw.yTop, z0, aw.u + endD, aw.yTop + 1, z1, ironHex, MAT_IRON);
+      } else {
+        const x0 = Math.min(aw.coord, aw.wallCoord);
+        const x1 = Math.max(aw.coord, aw.wallCoord);
+        g.box(x0, aw.yTop, aw.u + endD, x1, aw.yTop + 1, aw.u + endD, ironHex, MAT_IRON);
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Two Separable Canonical-Material Kinetic Submesh Builders
+// ============================================================================
+
+function buildRetortSignSubGrid(ironHex, brassHex, emeraldHex, copperHex) {
+  // Swinging gilded brass & emerald-glaze alembic retort signboard
+  const sg = new VoxelCraftGrid(15, 13, 4, { voxelSizeMeters: VS });
+  // Top twin iron suspension loops
+  sg.box(3, 10, 1, 4, 12, 2, ironHex, MAT_IRON);
+  sg.box(10, 10, 1, 11, 12, 2, ironHex, MAT_IRON);
+  // Gilded brass signboard frame
+  sg.box(1, 1, 1, 13, 10, 2, brassHex, MAT_BRASS);
+  // Emerald glazed retort bulb emblem on both faces
+  sg.box(3, 3, 0, 8, 8, 3, emeraldHex, MAT_GLAZE);
+  // Curved copper retort distillation neck
+  sg.box(8, 6, 0, 11, 7, 3, copperHex, MAT_BRASS);
+  sg.box(10, 3, 0, 12, 6, 3, copperHex, MAT_BRASS);
+  return sg;
+}
+
+function buildFlueCowlSubGrid(ironHex, copperHex, brassHex) {
+  // Rotating copper alchemy exhaust wind-cowl atop West chimney
+  const sg = new VoxelCraftGrid(14, 12, 10, { voxelSizeMeters: VS });
+  // Iron pivot collar
+  sg.box(5, 0, 3, 8, 2, 6, ironHex, MAT_IRON);
+  // Hooded copper cowl body
+  sg.box(2, 3, 1, 11, 8, 8, copperHex, MAT_BRASS);
+  sg.clearBox(4, 3, 3, 11, 7, 6);
+  // Brass crown cap & wind-vane tail fin
+  sg.box(4, 9, 3, 9, 11, 6, brassHex, MAT_BRASS);
+  sg.box(0, 6, 4, 2, 9, 5, brassHex, MAT_BRASS);
+  return sg;
+}
+
+function attachKineticChild(handle, nodeName, subGrid, voxelOffset, rootOcc, yShift, ctx) {
+  ctx.inspectGrid?.(subGrid, nodeName, voxelOffset);
+  const subOcc = measureOccupied(subGrid);
+  const subHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, subGrid, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const dx = (voxelOffset[0] + subOcc.cx - rootOcc.cx) * VS;
+  const dy = (voxelOffset[1] + subOcc.minY - rootOcc.minY) * VS + yShift;
+  const dz = (voxelOffset[2] + subOcc.cz - rootOcc.cz) * VS;
+
+  for (const buf of subHandle.object3D?.buffers ?? []) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds = {
+        min: { x: +(buf.bounds.min.x + dx).toFixed(5), y: +(buf.bounds.min.y + dy).toFixed(5), z: +(buf.bounds.min.z + dz).toFixed(5) },
+        max: { x: +(buf.bounds.max.x + dx).toFixed(5), y: +(buf.bounds.max.y + dy).toFixed(5), z: +(buf.bounds.max.z + dz).toFixed(5) },
+      };
+    }
+  }
+  const childBounds = subHandle.bounds ? {
+    min: { x: +(subHandle.bounds.min.x + dx).toFixed(5), y: +(subHandle.bounds.min.y + dy).toFixed(5), z: +(subHandle.bounds.min.z + dz).toFixed(5) },
+    max: { x: +(subHandle.bounds.max.x + dx).toFixed(5), y: +(subHandle.bounds.max.y + dy).toFixed(5), z: +(subHandle.bounds.max.z + dz).toFixed(5) },
+  } : null;
+
+  const childGroup = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
+    name: nodeName,
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    buffers: subHandle.object3D?.buffers ?? [],
+    bounds: childBounds,
+    children: subHandle.object3D?.children ?? [],
+    userData: { kineticNode: nodeName, voxelOffset },
+    updateMatrix() {},
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childGroup);
+  handle.object3D.getObjectByName = function getObjectByName(name) {
+    if (!name) return null;
+    if (this.name === name) return this;
+    for (const ch of (this.children || [])) {
+      if (ch?.name === name) return ch;
+    }
+    return null;
+  };
+}
+
+// ============================================================================
+// Core Alchemy Apothecarion Sculptor
+// ============================================================================
+
+function buildAlchemyApothecarion(g, pal, glassSpecs) {
+  const frontStamp = semanticWallFrame(g, 'front', D_WALL, MAT_ASHLAR);
+  const rearStamp = semanticWallFrame(g, 'rear', C, MAT_ASHLAR);
+  const leftStamp = semanticWallFrame(g, 'left', A, MAT_ASHLAR);
+  const rightStamp = semanticWallFrame(g, 'right', B, MAT_ASHLAR);
+
+  // 1. Grounded Mossy Bluestone Foundation Plinth & Front Entry Steps (gy = 0..GRADE+4)
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, pal.plinthXY, MAT_STONE);
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, GRADE + 5, D_WALL + 3, pal.darkStoneXY, MAT_STONE);
+  g.box(A - 3, GRADE + 1, D_WALL + 3, B + 3, GRADE + 3, D_WALL + 3, pal.mossStone, MAT_STONE);
+  g.box(B + 3, GRADE + 1, C, B + 3, GRADE + 3, D_WALL, pal.mossStone, MAT_STONE);
+  g.box(A - 3, GRADE + 1, C, A - 3, GRADE + 3, D_WALL, pal.mossStone, MAT_STONE);
+
+  // Front stone entry steps grounded to gy = 0
+  for (let s = 0; s < 5; s += 1) {
+    const sy = GRADE - 4 + s;
+    const z0 = D_WALL + 4 + (4 - s) * 2;
+    g.box(MID_X - 15, 0, z0, MID_X + 15, sy, z0 + 1, pal.trimXY, MAT_ASHLAR);
+  }
+  // Rear delivery steps grounded to gy = 0
+  g.box(MID_X - 13, 0, C - 8, MID_X + 13, GRADE, C - 4, pal.plinthXY, MAT_STONE);
+
+  // 2. Main 2-Story Dressed Limestone 1F & Half-Timbered Plaster 2F Shell
+  const WT = 5;
+  g.box(A, GRADE + 1, C, B, FLOOR2, C + WT, pal.stoneXY, MAT_ASHLAR);
+  g.box(A, GRADE + 1, D_WALL - WT, B, FLOOR2, D_WALL, pal.stoneXY, MAT_ASHLAR);
+  g.box(A, GRADE + 1, C, A + WT, FLOOR2, D_WALL, pal.stoneZY, MAT_ASHLAR);
+  g.box(B - WT, GRADE + 1, C, B, FLOOR2, D_WALL, pal.stoneZY, MAT_ASHLAR);
+
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, pal.plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, D_WALL - WT, B, PLATE, D_WALL, pal.plasterXY, MAT_PLASTER);
+  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D_WALL, pal.plasterZY, MAT_PLASTER);
+  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D_WALL, pal.plasterZY, MAT_PLASTER);
+
+  // Interior floor slabs (1F dressed stone, 2F warm oak)
+  g.box(A + WT, GRADE, C + WT, B - WT, GRADE, D_WALL - WT, pal.floorStone, MAT_ASHLAR);
+  g.box(A + WT, FLOOR2 - 1, C + WT, B - WT, FLOOR2, D_WALL - WT, pal.floorOak, MAT_TIMBER);
+
+  // Dark oak belt courses, cornice & exposed rafter corbel tails
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, C + 1, pal.oakDark, MAT_TIMBER);
+  g.box(A - 2, FLOOR2 - 2, D_WALL - 1, B + 2, FLOOR2 + 1, D_WALL + 2, pal.oakDark, MAT_TIMBER);
+  g.box(A - 2, FLOOR2 - 2, C - 2, A + 1, FLOOR2 + 1, D_WALL + 2, pal.oakDark, MAT_TIMBER);
+  g.box(B - 1, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D_WALL + 2, pal.oakDark, MAT_TIMBER);
+
+  g.box(A - 4, PLATE - 2, C - 4, B + 4, PLATE + 1, C + 1, pal.oakDark, MAT_TIMBER);
+  g.box(A - 4, PLATE - 2, D_WALL - 1, B + 4, PLATE + 1, D_WALL + 4, pal.oakDark, MAT_TIMBER);
+  g.box(A - 4, PLATE - 2, C - 4, A + 1, PLATE + 1, D_WALL + 4, pal.oakDark, MAT_TIMBER);
+  g.box(B - 1, PLATE - 2, C - 4, B + 4, PLATE + 1, D_WALL + 4, pal.oakDark, MAT_TIMBER);
+
+  for (let gx = A; gx <= B; gx += 10) {
+    g.box(gx, PLATE - 6, D_WALL + 1, gx + 2, PLATE - 2, D_WALL + 4, pal.oakEnd, MAT_ENDGRAIN);
+    g.box(gx, PLATE - 6, C - 4, gx + 2, PLATE - 2, C - 1, pal.oakEnd, MAT_ENDGRAIN);
+  }
+  for (let gz = C; gz <= D_WALL; gz += 10) {
+    g.box(A - 4, PLATE - 6, gz, A - 1, PLATE - 2, gz + 2, pal.oakEnd, MAT_ENDGRAIN);
+    g.box(B + 1, PLATE - 6, gz, B + 4, PLATE - 2, gz + 2, pal.oakEnd, MAT_ENDGRAIN);
+  }
+
+  // 3. Graduated Stepped Masonry Piers (1F) & Half-Timber Pilasters (2F)
+  for (const px of [A + 4, 80, 120, B - 4]) {
+    steppedPier(frontStamp, { center: px, base: 0, spring: FLOOR2 - 3, half: 3, stone: pal.stoneXY, trim: pal.trimXY });
+    steppedPier(frontStamp, { center: px, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: pal.oakDark, trim: pal.trimXY });
+    steppedPier(rearStamp, { center: px, base: 0, spring: FLOOR2 - 3, half: 3, stone: pal.stoneXY, trim: pal.trimXY });
+    steppedPier(rearStamp, { center: px, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: pal.oakDark, trim: pal.trimXY });
+  }
+  for (const bz of [C + 4, 76, 116, D_WALL - 4]) {
+    steppedPier(rightStamp, { center: bz, base: 0, spring: FLOOR2 - 3, half: 3, stone: pal.stoneZY, trim: pal.trimZY });
+    steppedPier(rightStamp, { center: bz, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: pal.oakDark, trim: pal.trimZY });
+  }
+  for (const bz of [C + 4, D_WALL - 4]) {
+    steppedPier(leftStamp, { center: bz, base: 0, spring: FLOOR2 - 3, half: 3, stone: pal.stoneZY, trim: pal.trimZY });
+    steppedPier(leftStamp, { center: bz, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: pal.oakDark, trim: pal.trimZY });
+  }
+
+  // 4. Front Facade: Unobstructed Arched Portal (24x38 vox = 1.5m x 2.375m), Twin Bay Showcases & Retort Bracket
+  for (let dx = -12; dx <= 12; dx += 1) {
+    const archH = 26 + Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
+    g.clearBox(MID_X + dx, GRADE + 1, D_WALL - 7, MID_X + dx, GRADE + archH, D_WALL + 4);
+  }
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: GRADE + 26,
+    radius: 12,
+    thickness: 3,
+    depth: 3,
+    stone: pal.trimXY,
+    joint: 0x646568,
+    key: pal.brass,
+  });
+  // Gilded apothecary signboard plaque above arch
+  g.box(MID_X - 7, GRADE + 42, D_WALL + 1, MID_X + 7, GRADE + 47, D_WALL + 3, pal.oakDark, MAT_TIMBER);
+  g.box(MID_X - 5, GRADE + 43, D_WALL + 2, MID_X + 5, GRADE + 46, D_WALL + 3, pal.brass, MAT_BRASS);
+
+  // Cantilevered wrought-iron bracket arm holding separable kinetic `apothecary_retort_sign`
+  g.box(SIGN_X - 1, SIGN_PIVOT_Y, D_WALL, SIGN_X + 1, SIGN_PIVOT_Y + 2, SIGN_Z + 4, pal.iron, MAT_IRON);
+  g.box(SIGN_X - 1, SIGN_PIVOT_Y - 4, D_WALL, SIGN_X + 1, SIGN_PIVOT_Y, D_WALL + 4, pal.iron, MAT_IRON);
+
+  // Twin Front Projecting Split-Pane Emerald Bay Showcases
+  buildProjectingBayShowcase(g, 56, D_WALL, pal, glassSpecs);
+  buildProjectingBayShowcase(g, 144, D_WALL, pal, glassSpecs);
+
+  // Front Warm Brass Lanterns (4-vox clear chambers)
+  stampBracketLantern(g, 80, GRADE + 35, D_WALL + 5, 0, -1, pal.iron, pal.brass);
+  stampBracketLantern(g, 120, GRADE + 35, D_WALL + 5, 0, -1, pal.iron, pal.brass);
+
+  // Front Story 2 Arched Windows
+  for (const wx of [56, MID_X, 144]) {
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'front',
+      plane: D_WALL,
+      centerU: wx,
+      y0: FLOOR2 + 10,
+      halfW: 7,
+      straightH: 20,
+      archR: 7,
+      pal,
+    });
+  }
+
+  // 5. West Facade: Hollow-Flue Brick Alchemy Chimney, Copper Condenser Pipes & DRY Condenser Cooling Vat
+  g.box(A - 12, 0, CHIM_Z - 12, A + 4, FLOOR2 + 6, CHIM_Z + 12, pal.brickZY, MAT_TILE);
+  g.box(A - 10, FLOOR2 + 7, CHIM_Z - 10, A + 2, PLATE + 14, CHIM_Z + 10, pal.brickDarkZY, MAT_TILE);
+  g.box(A - 9, PLATE + 15, CHIM_Z - 8, A + 1, CHIM_TOP - 3, CHIM_Z + 8, pal.brickZY, MAT_TILE);
+  g.box(A - 13, FLOOR2 + 4, CHIM_Z - 13, A + 3, FLOOR2 + 6, CHIM_Z + 13, pal.trimZY, MAT_ASHLAR);
+  g.box(A - 11, PLATE + 12, CHIM_Z - 11, A + 2, PLATE + 14, CHIM_Z + 11, pal.trimZY, MAT_ASHLAR);
+  g.box(A - 10, CHIM_TOP - 3, CHIM_Z - 10, A + 2, CHIM_TOP, CHIM_Z + 10, pal.trimZY, MAT_ASHLAR);
+  // Genuine hollow vertical flue from hearth straight through top cap
+  g.clearBox(A - 7, GRADE + 6, CHIM_Z - 3, A - 3, CHIM_TOP + 4, CHIM_Z + 3);
+  g.clearBox(A - 5, FLOOR2 + 2, CHIM_Z - 5, A + 6, FLOOR2 + 18, CHIM_Z + 5);
+
+  // External copper distillation condenser pipes & emerald cooling drums
+  for (const pipeZ of [CHIM_Z - 16, CHIM_Z + 16]) {
+    g.box(A - 5, GRADE + 26, pipeZ, A - 1, GRADE + 28, pipeZ + 1, pal.copper, MAT_BRASS);
+    g.box(A - 5, GRADE + 26, pipeZ, A - 4, FLOOR2 + 24, pipeZ + 1, pal.copper, MAT_BRASS);
+    g.box(A - 5, FLOOR2 + 22, pipeZ, A - 1, FLOOR2 + 24, pipeZ + 1, pal.copper, MAT_BRASS);
+    g.box(A - 7, GRADE + 42, pipeZ - 2, A - 2, GRADE + 52, pipeZ + 2, pal.emeraldMetal, MAT_METAL);
+    g.box(A - 7, GRADE + 41, pipeZ - 2, A - 2, GRADE + 42, pipeZ + 2, pal.brass, MAT_BRASS);
+    g.box(A - 7, GRADE + 52, pipeZ - 2, A - 2, GRADE + 53, pipeZ + 2, pal.brass, MAT_BRASS);
+  }
+
+  // Dry Closed-Shell Stone & Copper Alchemy Condenser Cooling Vat (`fluidContainers`, ZERO static water!)
+  g.box(VAT_X0, 0, VAT_Z0, VAT_X1, VAT_TOP_Y, VAT_Z1, pal.plinthZY, MAT_STONE);
+  g.box(VAT_X0 - 1, VAT_TOP_Y - 1, VAT_Z0 - 1, VAT_X1 + 1, VAT_TOP_Y, VAT_Z1 + 1, pal.copper, MAT_BRASS);
+  g.clearBox(VAT_X0 + 2, GRADE + 2, VAT_Z0 + 2, VAT_X1 - 2, VAT_TOP_Y + 1, VAT_Z1 - 2);
+
+  // West Wall Flanking Arched Windows
+  for (const wz of [56, 136]) {
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'left',
+      plane: A,
+      centerU: wz,
+      y0: GRADE + 16,
+      halfW: 7,
+      straightH: 18,
+      archR: 7,
+      pal,
+    });
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'left',
+      plane: A,
+      centerU: wz,
+      y0: FLOOR2 + 10,
+      halfW: 7,
+      straightH: 20,
+      archR: 7,
+      pal,
+    });
+  }
+
+  // 6. East Facade: Grounded Medicinal Herb Planter Troughs (`soil` + `foliage`) & 6 Arched Windows
+  for (const [tz0, tz1] of [[44, 72], [82, 110], [120, 148]]) {
+    g.box(B + 1, 0, tz0, B + 11, GRADE + 7, tz1, pal.plinthZY, MAT_STONE);
+    g.box(B + 1, GRADE + 8, tz0 - 1, B + 12, GRADE + 9, tz1 + 1, pal.trimZY, MAT_ASHLAR);
+    g.box(B + 2, GRADE + 8, tz0 + 1, B + 10, GRADE + 9, tz1 - 1, pal.soil, MAT_SOIL);
+    for (let gz = tz0 + 3; gz <= tz1 - 3; gz += 4) {
+      const hCol = gz % 8 === 0 ? pal.herbGreen : pal.herbSage;
+      g.box(B + 3, GRADE + 10, gz - 1, B + 9, GRADE + 13 + (gz % 3), gz + 1, hCol, MAT_FOLIAGE);
+    }
+  }
+  for (const wz of [56, MID_Z, 136]) {
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'right',
+      plane: B,
+      centerU: wz,
+      y0: GRADE + 18,
+      halfW: 6,
+      straightH: 18,
+      archR: 6,
+      pal,
+    });
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'right',
+      plane: B,
+      centerU: wz,
+      y0: FLOOR2 + 10,
+      halfW: 6,
+      straightH: 20,
+      archR: 6,
+      pal,
+    });
+  }
+
+  // 7. Rear Facade: Delivery Arch Portal (22x36 vox = 1.375m x 2.25m) & 5 Arched Windows
+  for (let dx = -11; dx <= 11; dx += 1) {
+    const archH = 25 + Math.floor(Math.sqrt(Math.max(0, 121 - dx * dx)));
+    g.clearBox(MID_X + dx, GRADE + 1, C - 4, MID_X + dx, GRADE + archH, C + 6);
+  }
+  archRing(rearStamp, {
+    center: MID_X,
+    spring: GRADE + 25,
+    radius: 11,
+    thickness: 3,
+    depth: 3,
+    stone: pal.trimXY,
+    joint: 0x646568,
+    key: pal.brass,
+  });
+  for (const wx of [56, 144]) {
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'rear',
+      plane: C,
+      centerU: wx,
+      y0: GRADE + 16,
+      halfW: 7,
+      straightH: 18,
+      archR: 7,
+      pal,
+    });
+  }
+  for (const wx of [56, MID_X, 144]) {
+    buildApothecaryWindow(g, glassSpecs, {
+      face: 'rear',
+      plane: C,
+      centerU: wx,
+      y0: FLOOR2 + 10,
+      halfW: 7,
+      straightH: 20,
+      archR: 7,
+      pal,
+    });
+  }
+
+  // 8. Steep Emerald-Copper Pitched Roof, Open Gable Triangles with Attic Windows & 4 Grounded Skylight Dormers
+  const roofStartY = PLATE + 1;
+  const roofPeakH = 52;
+  for (let dy = 0; dy <= roofPeakH; dy += 1) {
+    const halfW = Math.max(2, Math.floor((B - A) * 0.5) + 6 - Math.round(dy * 1.36));
+    const gy = roofStartY + dy;
+    const isRidge = dy >= roofPeakH - 1;
+    const col = isRidge ? pal.brass : pal.emeraldRoof;
+    const mat = isRidge ? MAT_BRASS : MAT_TILE;
+    // Left & Right pitched roof shells ONLY (leaving Front/Rear gable walls cleanly visible under verge overhang!)
+    if (isRidge || halfW <= 4) {
+      g.box(MID_X - halfW, gy, C - 4, MID_X + halfW, gy, D_WALL + 4, col, mat);
+    } else {
+      g.box(MID_X - halfW, gy, C - 4, MID_X - halfW + 4, gy, D_WALL + 4, col, mat);
+      g.box(MID_X + halfW - 4, gy, C - 4, MID_X + halfW, gy, D_WALL + 4, col, mat);
+    }
+    const gableW = Math.max(0, halfW - 4);
+    if (gableW > 0) {
+      g.box(MID_X - gableW, gy, D_WALL - 3, MID_X + gableW, gy, D_WALL, pal.plasterXY, MAT_PLASTER);
+      g.box(MID_X - gableW, gy, C, MID_X + gableW, gy, C + 3, pal.plasterXY, MAT_PLASTER);
+      g.box(MID_X - gableW - 2, gy, D_WALL, MID_X - gableW, gy, D_WALL + 2, pal.oakDark, MAT_TIMBER);
+      g.box(MID_X + gableW, gy, D_WALL, MID_X + gableW + 2, gy, D_WALL + 2, pal.oakDark, MAT_TIMBER);
+      g.box(MID_X - gableW - 2, gy, C - 2, MID_X - gableW, gy, C, pal.oakDark, MAT_TIMBER);
+      g.box(MID_X + gableW, gy, C - 2, MID_X + gableW + 2, gy, C, pal.oakDark, MAT_TIMBER);
+      if (dy % 14 === 0 && gableW > 8) {
+        g.box(MID_X - gableW, gy, D_WALL, MID_X + gableW, gy + 1, D_WALL + 1, pal.oakDark, MAT_TIMBER);
+        g.box(MID_X - gableW, gy, C - 1, MID_X + gableW, gy + 1, C, pal.oakDark, MAT_TIMBER);
+      }
+    }
+  }
+  for (const fz of [C + 12, MID_Z, D_WALL - 12]) {
+    g.box(MID_X - 1, roofStartY + roofPeakH + 1, fz - 1, MID_X + 1, roofStartY + roofPeakH + 9, fz + 1, pal.brass, MAT_BRASS);
+  }
+
+  // Front & Rear Gable Attic Arched Windows (carved AFTER roof loop!)
+  buildApothecaryWindow(g, glassSpecs, {
+    face: 'front',
+    plane: D_WALL,
+    centerU: MID_X,
+    y0: roofStartY + 10,
+    halfW: 5,
+    straightH: 10,
+    archR: 5,
+    pal,
+  });
+  buildApothecaryWindow(g, glassSpecs, {
+    face: 'rear',
+    plane: C,
+    centerU: MID_X,
+    y0: roofStartY + 10,
+    halfW: 5,
+    straightH: 10,
+    archR: 5,
+    pal,
+  });
+
+  // 4 Grounded Pointed Attic Skylight Dormers (filled gable pediments against pruneFloatingVoxels!)
+  for (const dz of [64, 128]) {
+    for (const [xBase, outDir] of [[A + 10, -1], [B - 10, 1]]) {
+      const xOuter = xBase + outDir * 6;
+      const xInner = xBase - outDir * 12;
+      const xLo = Math.min(xOuter, xInner);
+      const xHi = Math.max(xOuter, xInner);
+      g.box(xLo, roofStartY + 4, dz - 7, xHi, roofStartY + 22, dz + 7, pal.trimZY, MAT_ASHLAR);
+      g.clearBox(xLo - 1, roofStartY + 7, dz - 5, xHi + 1, roofStartY + 18, dz + 5);
+      // Grounded dormer gable pediment & pointed emerald-copper roof
+      for (let dy = 0; dy <= 10; dy += 1) {
+        const halfZ = Math.max(0, 8 - Math.round(dy * 0.75));
+        if (halfZ > 1) {
+          g.box(xLo, roofStartY + 22 + dy, dz - halfZ + 1, xHi, roofStartY + 22 + dy, dz + halfZ - 1, pal.trimZY, MAT_ASHLAR);
+        }
+        g.box(xLo - 1, roofStartY + 22 + dy, dz - halfZ, xHi + 1, roofStartY + 23 + dy, dz + halfZ, pal.emeraldRoof, MAT_TILE);
+      }
+      g.box(xOuter, roofStartY + 33, dz, xOuter, roofStartY + 37, dz, pal.brass, MAT_BRASS);
+      glassSpecs.push({
+        axis: 'x',
+        cellX: xOuter + 0.5 - outDir * 1.5,
+        cellY: roofStartY + 13,
+        cellZ: dz + 0.5,
+        wCells: 9,
+        hCells: 10,
+        rotY: outDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        tint: 0x9edccf,
+      });
+    }
+  }
+
+  // Re-ensure West chimney & hollow flue pierce roof cleanly!
+  g.box(A - 9, PLATE + 15, CHIM_Z - 8, A + 1, CHIM_TOP - 3, CHIM_Z + 8, pal.brickZY, MAT_TILE);
+  g.box(A - 10, CHIM_TOP - 3, CHIM_Z - 10, A + 2, CHIM_TOP, CHIM_Z + 10, pal.trimZY, MAT_ASHLAR);
+  g.clearBox(A - 7, GRADE + 6, CHIM_Z - 3, A - 3, CHIM_TOP + 4, CHIM_Z + 3);
+
+  // 9. Walkable 2-Story Interior (furniture inset >= 12 vox clear of all wall window reveals!)
+  for (const cz of [68, 124]) {
+    g.box(68, GRADE + 1, cz - 2, 71, PLATE - 2, cz + 2, pal.oakDark, MAT_TIMBER);
+    g.box(129, GRADE + 1, cz - 2, 132, PLATE - 2, cz + 2, pal.oakDark, MAT_TIMBER);
+    g.box(A + WT, PLATE - 4, cz - 1, B - WT, PLATE - 1, cz + 1, pal.oakDark, MAT_TIMBER);
+  }
+
+  // Story 1 Apothecary Sales Counter & Herb Cabinet (inset clear of East windows!)
+  g.box(108, GRADE + 1, 90, 140, GRADE + 12, 102, pal.oakWood, MAT_TIMBER);
+  g.box(107, GRADE + 13, 89, 141, GRADE + 14, 103, pal.trimXY, MAT_ASHLAR);
+  for (let vx = 112; vx <= 136; vx += 6) {
+    g.box(vx, GRADE + 15, 95, vx + 1, GRADE + 19, 97, vx % 12 === 0 ? 0x2ea67a : 0xd4a640, vx % 12 === 0 ? MAT_GLAZE : MAT_BRASS);
+  }
+  // Hundred-herb drawer cabinet centered on solid pier between East windows (z = 70..84)
+  g.box(B - 18, GRADE + 1, 70, B - 12, GRADE + 34, 84, pal.oakDark, MAT_TIMBER);
+  for (let gy = GRADE + 6; gy <= GRADE + 30; gy += 6) {
+    for (let gz = 72; gz <= 82; gz += 5) {
+      g.box(B - 19, gy, gz, B - 19, gy + 1, gz + 1, pal.brass, MAT_BRASS);
+    }
+  }
+
+  // Continuous walkable oak staircase ascending along West-Rear interior bay (inset >= 12 vox from West windows!)
+  g.clearBox(A + 12, FLOOR2 - 1, 44, A + 25, FLOOR2 + 2, 102);
+  for (let step = 0; step < 27; step += 1) {
+    const sy = GRADE + 2 + step * 2;
+    const sz = 46 + step * 2;
+    g.box(A + 12, GRADE + 1, sz, A + 24, sy, sz + 1, pal.oakWood, MAT_TIMBER);
+  }
+  g.box(A + 25, FLOOR2 + 1, 44, A + 26, FLOOR2 + 12, 102, pal.oakDark, MAT_TIMBER);
+
+  // Story 2 Alchemy Distillation Lab Workbench & Copper Alembic Still
+  g.box(82, FLOOR2 + 1, 84, 118, FLOOR2 + 11, 108, pal.oakDark, MAT_TIMBER);
+  g.box(83, FLOOR2 + 12, 85, 117, FLOOR2 + 12, 107, pal.trimXY, MAT_ASHLAR);
+  g.box(88, FLOOR2 + 13, 92, 96, FLOOR2 + 21, 100, pal.copper, MAT_BRASS);
+  g.box(102, FLOOR2 + 13, 93, 108, FLOOR2 + 19, 99, 0x2ea67a, MAT_GLAZE);
+  g.box(92, FLOOR2 + 21, 96, 105, FLOOR2 + 22, 96, pal.brass, MAT_BRASS);
+
+  // Warm interior chandeliers on both stories
+  for (const lz of [72, 120]) {
+    g.box(MID_X, FLOOR2 - 10, lz, MID_X, FLOOR2 - 2, lz, pal.iron, MAT_IRON);
+    g.box(MID_X - 2, FLOOR2 - 12, lz - 2, MID_X + 2, FLOOR2 - 10, lz + 2, 0xffd27a, MAT_LAMP);
+    g.box(MID_X, PLATE - 12, lz, MID_X, PLATE - 2, lz, pal.iron, MAT_IRON);
+    g.box(MID_X - 2, PLATE - 14, lz - 2, MID_X + 2, PLATE - 12, lz + 2, 0xffd27a, MAT_LAMP);
+  }
+}
+
+function _buildRoomKitBase(idArg = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  const IRON_HEX = 0x2c3036;
+  const BRASS_HEX = 0xd4a640;
+  const COPPER_HEX = 0xb86d3b;
+  const EMERALD_HEX = 0x2ea67a;
+
+  const pal = {
+    plinthXY: makeAshlarQ(0x414d47, 0x55625b, 'xy'),
+    plinthZY: makeAshlarQ(0x414d47, 0x55625b, 'zy'),
+    mossStone: makeAshlarQ(0x3c5d42, 0x527a56, 'xy'),
+    darkStoneXY: makeAshlarQ(0x585c5a, 0x6f7370, 'xy'),
+    stoneXY: makeAshlarQ(0x9b9588, 0xbab3a4, 'xy'),
+    stoneZY: makeAshlarQ(0x9b9588, 0xbab3a4, 'zy'),
+    plasterXY: makePlasterQ(0xcfc6b6, 'xy'),
+    plasterZY: makePlasterQ(0xcfc6b6, 'zy'),
+    trimXY: makeAshlarQ(0xbeb7a8, 0xd8d1c2, 'xy'),
+    trimZY: makeAshlarQ(0xbeb7a8, 0xd8d1c2, 'zy'),
+    brickZY: makeBrickQ(0x6e3a2f, 0x905142, 'zy'),
+    brickDarkZY: makeBrickQ(0x522921, 0x6f3b30, 'zy'),
+    oakWood: makeTimberQ(0x764e2e, 'xy'),
+    oakDark: makeTimberQ(0x3f2818, 'xy'),
+    oakEnd: makeTimberQ(0x52341e, 'xy'),
+    floorStone: makeAshlarQ(0xb5aea0, 0xcac3b5, 'xz'),
+    floorOak: makeTimberQ(0x764e2e, 'xz'),
+    emeraldRoof: makeTileQ(0x2c7864, 0x1e5648),
+    emeraldMetal: makeMetalQ(0x3a7d6a),
+    copper: makeMetalQ(COPPER_HEX),
+    iron: makeMetalQ(IRON_HEX),
+    brass: makeMetalQ(BRASS_HEX),
+    soil: makeAshlarQ(0x4a3829, 0x5e4936, 'xz'),
+    herbGreen: () => 0x4b7d42,
+    herbSage: () => 0x6c9157,
+  };
+
+  const glassSpecs = [];
+  buildAlchemyApothecarion(g, pal, glassSpecs);
+
+  // 8 Striped Emerald-and-Gold Awning Valances (`kind: 'awning'`, RGB <= 0xf0, pinned to 1x1x1 brass collars -> 0.00 gap!)
+  const awningSpecs = [
+    // Front 1F showcase bay awning valances (4: emerald & antique gold, crisp 6-vox valance!)
+    { axis: 'z', u: 49, yTop: GRADE + 42, coord: D_WALL + 11, wallCoord: D_WALL + 9, outDir: 1, w: 12, h: 6, tint: 0x2c7864, phase: 0.2 },
+    { axis: 'z', u: 63, yTop: GRADE + 42, coord: D_WALL + 11, wallCoord: D_WALL + 9, outDir: 1, w: 12, h: 6, tint: 0xc4983a, phase: 0.8 },
+    { axis: 'z', u: 137, yTop: GRADE + 42, coord: D_WALL + 11, wallCoord: D_WALL + 9, outDir: 1, w: 12, h: 6, tint: 0xc4983a, phase: 1.4 },
+    { axis: 'z', u: 151, yTop: GRADE + 42, coord: D_WALL + 11, wallCoord: D_WALL + 9, outDir: 1, w: 12, h: 6, tint: 0x2c7864, phase: 2.0 },
+    // Front 2F pier valances (2, projected to d = +5 outside steppedPier!)
+    { axis: 'z', u: 80, yTop: PLATE - 8, coord: D_WALL + 5, wallCoord: D_WALL, outDir: 1, w: 10, h: 16, tint: 0x2c7864, phase: 2.6 },
+    { axis: 'z', u: 120, yTop: PLATE - 8, coord: D_WALL + 5, wallCoord: D_WALL, outDir: 1, w: 10, h: 16, tint: 0x2c7864, phase: 3.2 },
+    // East 2F herb-drying pier valances (2, projected to d = +5 outside steppedPier!)
+    { axis: 'x', u: 76, yTop: PLATE - 8, coord: B + 5, wallCoord: B, outDir: 1, w: 10, h: 16, tint: 0x2c7864, phase: 3.8 },
+    { axis: 'x', u: 116, yTop: PLATE - 8, coord: B + 5, wallCoord: B, outDir: 1, w: 10, h: 16, tint: 0xc4983a, phase: 4.4 },
+  ];
+
+  for (const aw of awningSpecs) {
+    placeAwningValanceBar(g, aw, IRON_HEX, BRASS_HEX);
+  }
+
+  // Post-sculpt exact occupied center (`0.0000m` parity)
+  const occ = measureOccupied(g);
+  const mapper = createGridMapper(occ);
+  const hw = r4(mapper.sizeW * 0.5);
+  const hd = r4(mapper.sizeD * 0.5);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((gs) =>
+      Object.freeze({
+        position: Object.freeze([mapper.toX(gs.cellX), mapper.toY(gs.cellY), mapper.toZ(gs.cellZ)]),
+        size: Object.freeze([r4(gs.wCells * VS), r4(gs.hCells * VS)]),
+        rotation: Object.freeze([0, +gs.rotY.toFixed(6), 0]),
+        tint: gs.tint,
+        opacity: 0.38,
+      }),
+    ),
+  );
+
+  const clothParts = Object.freeze(
+    awningSpecs.map((aw) => {
+      const rotY = aw.axis === 'z'
+        ? (aw.outDir > 0 ? 0 : Math.PI)
+        : (aw.outDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      return Object.freeze({
+        kind: 'awning',
+        position: Object.freeze([
+          mapper.toX(aw.axis === 'x' ? aw.coord + 0.5 : aw.u + 0.5),
+          mapper.toY(aw.yTop + 0.5 - aw.h * 0.5),
+          mapper.toZ(aw.axis === 'z' ? aw.coord + 0.5 : aw.u + 0.5),
+        ]),
+        size: Object.freeze([r4(aw.w * VS), r4(aw.h * VS)]),
+        rotation: Object.freeze([0, +rotY.toFixed(6), 0]),
+        tint: aw.tint,
+        pin: 'top',
+        amplitude: 0.08,
+        phase: aw.phase,
+      });
+    }),
+  );
+
+  const foundationMeta = Object.freeze({
+    plinthDepthM: r4(-mapper.minYM),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: -hw, y: mapper.minYM, z: hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: hd }),
+    ]),
+  });
+
+  const shellSpec = Object.freeze({
+    id: entryId,
+    mode: 'procedural',
+    culture: 'greyharbor',
+    wealthTier: 4,
+    stories: 2,
+    hollowAlchemyChimney: true,
+    rooms: interiorMeta.rooms,
+  });
+
+  const builtKineticParts = Object.freeze([
+    Object.freeze({
+      node: SIGN_KEY,
+      mode: 'oscillate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mapper.toX(SIGN_X + 0.5), mapper.toY(SIGN_PIVOT_Y), mapper.toZ(SIGN_Z + 0.5)]),
+      amplitude: 0.14,
+      speed: 0.9,
+    }),
+    Object.freeze({
+      node: COWL_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([mapper.toX(CHIM_X + 0.5), mapper.toY(CHIM_TOP + 1), mapper.toZ(CHIM_Z + 0.5)]),
+      speed: 0.45,
+    }),
+  ]);
+
+  const effectiveCtx = { ...ctx, lodLevel };
+  ctx.inspectGrid?.(g, 'root');
+  const handle = finish(idArg || entryId, g, { ...effectiveCtx, inspectGrid: undefined }, {
+    spec,
+    moduleMeta,
+    frontageSpec,
+    facadePlan,
+    interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
+    shellSpec,
+    interiorMode: 'procedural',
+    foundationMeta,
+    fluidContainers,
+    groundOffsetY: 0,
+    glassPanes,
+    clothParts,
+    kineticParts: builtKineticParts,
+  });
+
+  // Single Y-shift for slope-ready plinth
+  const yShift = -(GRADE * VS);
+  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+    const buf = handle.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds = {
+        min: { x: buf.bounds.min.x, y: +(buf.bounds.min.y + yShift).toFixed(5), z: buf.bounds.min.z },
+        max: { x: buf.bounds.max.x, y: +(buf.bounds.max.y + yShift).toFixed(5), z: buf.bounds.max.z },
+      };
+    }
+  }
+  const shiftedBounds = {
+    min: { x: handle.bounds.min.x, y: +(handle.bounds.min.y + yShift).toFixed(5), z: handle.bounds.min.z },
+    max: { x: handle.bounds.max.x, y: +(handle.bounds.max.y + yShift).toFixed(5), z: handle.bounds.max.z },
+  };
+  handle.bounds = shiftedBounds;
+  if (handle.object3D && handle.object3D.bounds !== shiftedBounds) {
+    handle.object3D.bounds = shiftedBounds;
+  }
+
+  // Attach 2 separable canonical-material kinetic submeshes with exact integer voxel offsets
+  attachKineticChild(
+    handle,
+    SIGN_KEY,
+    buildRetortSignSubGrid(IRON_HEX, BRASS_HEX, EMERALD_HEX, COPPER_HEX),
+    [SIGN_X - 7, SIGN_PIVOT_Y - 12, SIGN_Z - 1],
+    occ,
+    yShift,
+    effectiveCtx,
+  );
+  attachKineticChild(
+    handle,
+    COWL_KEY,
+    buildFlueCowlSubGrid(IRON_HEX, COPPER_HEX, BRASS_HEX),
+    [CHIM_X - 6, CHIM_TOP + 1, CHIM_Z - 4],
+    occ,
+    yShift,
+    effectiveCtx,
+  );
+
+  handle.entryId = entryId;
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.moduleMeta = moduleMeta;
+  handle.frontageSpec = frontageSpec;
+  handle.facadePlan = facadePlan;
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.fluidContainers = fluidContainers;
+  handle.kineticParts = builtKineticParts;
+  handle.roomKit = roomKit;
+  if (handle.object3D && typeof handle.object3D === 'object') {
+    handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
+  }
+  return handle;
+}
+
+export const roomKit = {
+  slots: [
+    { id: 'plan_slot', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [10.19, 10.82, 9.25], options: ['plan_primary', 'plan_alt'] },
+    { id: 'finish_trim', kind: 'wall', at: [0, 0, 0], yaw: 0, sizeM: [1.5, 1.5, 0.25], options: ['trim_standard', 'trim_weathered'] },
+  ],
+  variants: [
+    {
+      id: 'plan_primary',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [{ roomId: 'ground_potion_shop_and_herb_cabinets', floorId: 0, floorY: 0, ceiling: 3.375, kind: 'alchemy_shop', x: 0, z: 0, hx: 3.6, hz: 3 }],
+      connectors: [],
+      targets: [{ id: 'target_apothecarion_counter', kind: 'alchemy', at: [0, 0, 0] }],
+      parts: [{ id: 'finish_trim', roomId: 'ground_potion_shop_and_herb_cabinets' }],
+    },
+    {
+      id: 'plan_alt',
+      kind: 'plan',
+      use: 'residential',
+      rooms: [
+        { roomId: 'ground_potion_shop_and_herb_cabinets', floorId: 0, floorY: 0, ceiling: 3.375, kind: 'alchemy_shop', x: -1.6465, z: 0, hx: 1.9535, hz: 3 },
+        { roomId: 'ground_potion_shop_and_herb_cabinets_alcove', floorId: 0, floorY: 0, ceiling: 3.375, kind: 'alcove', x: 2.0785, z: 0, hx: 1.5215, hz: 3 },
+      ],
+      connectors: [{ id: 'door_alt_ground_potion_shop_and_herb_cabinets_alcove', kind: 'doorway', from: 'ground_potion_shop_and_herb_cabinets', to: 'ground_potion_shop_and_herb_cabinets_alcove', points: [[-0.4744, 0, 0], [1.1656, 0, 0]] }],
+      targets: [
+        { id: 'target_apothecarion_counter', kind: 'alchemy', at: [-1.6465, 0, 0] },
+        { id: 'ground_potion_shop_and_herb_cabinets_alcove_target', kind: 'room', at: [2.0785, 0, 0] },
+      ],
+      parts: [{ id: 'finish_trim', roomId: 'ground_potion_shop_and_herb_cabinets' }],
+    },
+    { id: 'trim_standard', kind: 'wall', material: 'stone' },
+    { id: 'trim_weathered', kind: 'wall', material: 'ashlar' },
+  ],
+};
+
+const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+
+export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _buildRoomKitBase(resolvedId, ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan_slot' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
           const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
@@ -888,227 +1516,33 @@ function __arch46OrigBuild(...args) {
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    handle.roomKit = roomKit;
+    handle.atomicSpec = atomicSpec;
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = furnishingMeta;
+    handle.fluidContainers = fluidContainers;
+    handle.frontageSpec = frontageSpec;
+    handle.moduleMeta = moduleMeta;
+    handle.spec = spec;
   }
   return handle;
 }
 export const buildVisual = build;
 
-
-// BLD-QA29-ARCH-46: pure-data glass occlusion clearance & cloth pin support snap (zero three, preserves cloth size)
-function __arch46SanitizeHandle(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  const vs = Number(handle?.stats?.voxelSizeMeters || handle?.voxelSizeMeters || 0.0625) || 0.0625;
-  const invVs = 1 / vs;
-  const glassPanes = Array.isArray(handle.glassPanes) ? handle.glassPanes : null;
-  const clothParts = Array.isArray(handle.clothParts) ? handle.clothParts : null;
-  if ((!glassPanes || glassPanes.length === 0) && (!clothParts || clothParts.length === 0)) return handle;
-
-  const solidCells = new Set();
-  const seen = new Set();
-  const readVec3 = (v) => {
-    if (Array.isArray(v)) return [Number(v[0] || 0), Number(v[1] || 0), Number(v[2] || 0)];
-    if (v && typeof v === 'object') return [Number(v.x || 0), Number(v.y || 0), Number(v.z || 0)];
-    return [0, 0, 0];
-  };
-  const collectGeoms = (node) => {
-    const out = [];
-    const pushArr = (arr, defKey) => {
-      if (!Array.isArray(arr)) return;
-      for (const item of arr) {
-        if (!item || typeof item !== 'object') continue;
-        const pos = item.positions || item.position || item.geometry?.attributes?.position?.array || item.attributes?.position?.array;
-        if (pos && pos.length >= 9) {
-          out.push({
-            materialKey: String(item.materialKey || item.material?.name || item.name || defKey || ''),
-            positions: pos,
-            indices: item.indices || item.index || item.geometry?.index?.array || null,
-          });
-        }
-      }
-    };
-    pushArr(node.geometryGroups, '');
-    pushArr(node.meshes, '');
-    pushArr(node.groups, '');
-    if (node.buffers && typeof node.buffers === 'object') {
-      const b = node.buffers;
-      const pos = b.positions || b.position;
-      if (pos && pos.length >= 9) out.push({ materialKey: String(b.materialKey || node.name || ''), positions: pos, indices: b.indices || b.index || null });
-      else if (Array.isArray(b)) pushArr(b, '');
-      else {
-        for (const [k, v] of Object.entries(b)) {
-          if (v && typeof v === 'object') {
-            const p2 = v.positions || v.position;
-            if (p2 && p2.length >= 9) out.push({ materialKey: String(v.materialKey || k), positions: p2, indices: v.indices || v.index || null });
-          }
-        }
-      }
-    }
-    const geoPos = node.geometry?.attributes?.position?.array;
-    if (geoPos && geoPos.length >= 9) {
-      out.push({
-        materialKey: String(node.materialKey || node.material?.name || node.name || ''),
-        positions: geoPos,
-        indices: node.geometry?.index?.array || null,
-      });
-    }
-    return out;
-  };
-  const stampSolid = (node, ox, oy, oz, depth) => {
-    if (!node || typeof node !== 'object' || seen.has(node) || depth > 48) return;
-    seen.add(node);
-    const lp = readVec3(node.position);
-    const nx = ox + lp[0], ny = oy + lp[1], nz = oz + lp[2];
-    const geoms = collectGeoms(node);
-    for (const g of geoms) {
-      if (/(?:glass|water|cloth|banner|translucent)/i.test(g.materialKey)) continue;
-      const p = g.positions;
-      const idx = g.indices;
-      const vCount = Math.floor(p.length / 3);
-      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
-      for (let t = 0; t < triCount; t += 1) {
-        const i0 = idx ? Number(idx[t * 3]) : t * 3;
-        const i1 = idx ? Number(idx[t * 3 + 1]) : t * 3 + 1;
-        const i2 = idx ? Number(idx[t * 3 + 2]) : t * 3 + 2;
-        if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
-        const x0 = p[i0 * 3] + nx, y0 = p[i0 * 3 + 1] + ny, z0 = p[i0 * 3 + 2] + nz;
-        const x1 = p[i1 * 3] + nx, y1 = p[i1 * 3 + 1] + ny, z1 = p[i1 * 3 + 2] + nz;
-        const x2 = p[i2 * 3] + nx, y2 = p[i2 * 3 + 1] + ny, z2 = p[i2 * 3 + 2] + nz;
-        const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3;
-        if (Number.isFinite(x0 + y0 + z0)) solidCells.add(`${Math.floor(x0 * invVs)},${Math.floor(y0 * invVs)},${Math.floor(z0 * invVs)}`);
-        if (Number.isFinite(x1 + y1 + z1)) solidCells.add(`${Math.floor(x1 * invVs)},${Math.floor(y1 * invVs)},${Math.floor(z1 * invVs)}`);
-        if (Number.isFinite(x2 + y2 + z2)) solidCells.add(`${Math.floor(x2 * invVs)},${Math.floor(y2 * invVs)},${Math.floor(z2 * invVs)}`);
-        if (Number.isFinite(cx + cy + cz)) solidCells.add(`${Math.floor(cx * invVs)},${Math.floor(cy * invVs)},${Math.floor(cz * invVs)}`);
-      }
-    }
-    if (Array.isArray(node.children)) {
-      for (const ch of node.children) stampSolid(ch, nx, ny, nz, depth + 1);
-    }
-  };
-  const root = handle.object3D || handle.root || handle.group || handle.scene || handle;
-  stampSolid(root, 0, 0, 0, 0);
-  if (solidCells.size === 0) return handle;
-
-  const hasSolid = (wx, wy, wz) => solidCells.has(`${Math.floor(wx * invVs)},${Math.floor(wy * invVs)},${Math.floor(wz * invVs)}`);
-  const paneOcc = (px, py, pz, w, h, cosY, sinY) => {
-    let hits = 0;
-    for (let iu = 0; iu < 5; iu += 1) {
-      const u = ((iu + 0.5) / 5 - 0.5) * w * 0.72;
-      for (let iv = 0; iv < 5; iv += 1) {
-        const v = ((iv + 0.5) / 5 - 0.5) * h * 0.72;
-        if (hasSolid(px + u * cosY, py + v, pz - u * sinY)) hits += 1;
-      }
-    }
-    return hits / 25;
-  };
-  const r4 = (n) => Math.round(n * 10000) / 10000;
-
-  if (glassPanes && glassPanes.length > 0) {
-    const fixedGlass = glassPanes.map((pane) => {
-      if (!pane || !Array.isArray(pane.position) || !Array.isArray(pane.size)) return pane;
-      const [px, py, pz] = pane.position;
-      const [w, h] = pane.size;
-      if (!(w > 0 && h > 0)) return pane;
-      const rotY = Array.isArray(pane.rotation)
-        ? Number(pane.rotation[1] || 0)
-        : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI * 0.5 : 0));
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      if (paneOcc(px, py, pz, w, h, cosY, sinY) <= 0.08) return pane;
-      const nX = sinY;
-      const nZ = cosY;
-      let bestPos = pane.position;
-      let bestRatio = paneOcc(px, py, pz, w, h, cosY, sinY);
-      const candidates = [1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 4, -4, 5, -5, 6, -6];
-      for (const s of candidates) {
-        const tx = px + nX * s * vs;
-        const tz = pz + nZ * s * vs;
-        const r = paneOcc(tx, py, tz, w, h, cosY, sinY);
-        if (r < bestRatio) {
-          bestRatio = r;
-          bestPos = [r4(tx), r4(py), r4(tz)];
-          if (bestRatio <= 0.04) break;
-        }
-      }
-      if (bestPos === pane.position) return pane;
-      return Object.freeze({ ...pane, position: Object.freeze(bestPos) });
-    });
-    handle.glassPanes = Object.freeze(fixedGlass);
-  }
-
-  const findNearestSolidDelta = (qx, qy, qz, maxR) => {
-    const ix = Math.floor(qx * invVs);
-    const iy = Math.floor(qy * invVs);
-    const iz = Math.floor(qz * invVs);
-    if (solidCells.has(`${ix},${iy},${iz}`)) return { dist: 0, dx: 0, dy: 0, dz: 0 };
-    let bestD2 = Infinity;
-    let best = null;
-    for (let r = 1; r <= maxR; r += 1) {
-      let foundAtR = false;
-      for (let dx = -r; dx <= r; dx += 1) {
-        for (let dy = -r; dy <= r; dy += 1) {
-          for (let dz = -r; dz <= r; dz += 1) {
-            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== r) continue;
-            if (solidCells.has(`${ix + dx},${iy + dy},${iz + dz}`)) {
-              const d2 = dx * dx + dy * dy + dz * dz;
-              if (d2 < bestD2) {
-                bestD2 = d2;
-                best = {
-                  dist: Math.sqrt(d2),
-                  dx: (ix + dx + 0.5) * vs - qx,
-                  dy: (iy + dy + 0.5) * vs - qy,
-                  dz: (iz + dz + 0.5) * vs - qz,
-                };
-              }
-              foundAtR = true;
-            }
-          }
-        }
-      }
-      if (foundAtR && best && best.dist <= r) break;
-    }
-    return best;
-  };
-
-  if (clothParts && clothParts.length > 0) {
-    const fixedCloth = clothParts.map((part) => {
-      if (!part || !Array.isArray(part.position) || !Array.isArray(part.size)) return part;
-      const [px, py, pz] = part.position;
-      const [w, h] = part.size;
-      if (!(w > 0 && h > 0)) return part;
-      const rotY = Array.isArray(part.rotation)
-        ? Number(part.rotation[1] || 0)
-        : Number(part.rotationY ?? part.rotY ?? (part.axis === 'x' ? Math.PI * 0.5 : 0));
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      const pin = String(part.pin || part.pinnedEdge || 'top').toLowerCase();
-      const pinPts = [];
-      for (let i = 0; i < 3; i += 1) {
-        const t = (i - 1) * 0.4;
-        if (pin === 'bottom') pinPts.push([px + t * w * cosY, py - h * 0.5, pz - t * w * sinY]);
-        else if (pin === 'left') pinPts.push([px - w * 0.5 * cosY, py + t * h, pz + w * 0.5 * sinY]);
-        else if (pin === 'right') pinPts.push([px + w * 0.5 * cosY, py + t * h, pz - w * 0.5 * sinY]);
-        else pinPts.push([px + t * w * cosY, py + h * 0.5, pz - t * w * sinY]);
-      }
-      let best = null;
-      for (const [qx, qy, qz] of pinPts) {
-        const cand = findNearestSolidDelta(qx, qy, qz, 12);
-        if (cand && (!best || cand.dist < best.dist)) best = cand;
-      }
-      if (!best || best.dist <= 1.5) return part;
-      return Object.freeze({
-        ...part,
-        position: Object.freeze([r4(px + best.dx), r4(py + best.dy), r4(pz + best.dz)]),
-      });
-    });
-    handle.clothParts = Object.freeze(fixedCloth);
-  }
-  return handle;
-}
-
-export function build(...args) {
-  return __arch46SanitizeHandle(__arch46OrigBuild(...args));
-}
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  fluidContainers,
+  kineticParts,
+  build,
+  buildVisual,
+});

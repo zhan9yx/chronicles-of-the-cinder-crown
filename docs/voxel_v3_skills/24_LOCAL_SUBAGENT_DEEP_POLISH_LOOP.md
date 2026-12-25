@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.16`, evolved `2026-12-25` across **`164` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `76` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.17`, evolved `2026-12-25` across **`168` 5-Capital flagship & high-frequency street buildings** [`80.0%` of all 210 capital buildings: `88/88` flagship landmarks + `80` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.17` (`2026-12-25`, Batch L2-Arch #43 `c5b3da8b`, crossing `168` Single-Gold `0.0625m` 5-Capital Buildings — **`80.0%`** of ALL 210 capital buildings!)**:
+  - **Pitched Roof Overhang vs. Recessed Gable Enclosure Trap**: In X-sloping roof loops across `C - 4 .. D_WALL + 4`, stamping a full horizontal slab and clearing only the interior seals front/rear gable triangles and attic arched windows behind solid roof overhang (`D_WALL + 1 .. D_WALL + 4`). Stamp strictly the left/right sloped roof shells (`4` vox thick) + ridge cap so recessed gables & arched attic windows shine unobstructed under overhanging verges.
+  - **Projecting Bay Cheek-Pane Symmetry & `5-6` Vox Awning Valances**: Keep projecting storefront bay corner mullions `1` vox deep along Z (`zWall + 1` and `zWall + bayProj`), inset interior shelves to `cx ± (bayHalfW - 4)`, seat cheek panes at `cx ± (bayHalfW - 1.5)` (`wCells = bayProj - 4`) for `0.00` occlusion, and keep vertical awning valances to a crisp `5-6` vox (`0.31-0.38m`) above window lintels so showcase goods remain unobscured.
 
 - **`v2.16` (`2026-12-25`, Batch L2-Arch #42 `483f2f5b`, crossing `164` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **Parity-Invariant Cloth Pin Offset (`outerVox + 1.05` vs. `outerVox + 0.05`) & Multiple-of-5 Valance Widths**: On `left`/`rear` (`sign < 0`) walls with exact-integer `occ.cx`/`occ.cz`, anchoring at `outerVox - 0.15` floors into `outerVox - 1` (`1.41 vox` pin gap). Always anchor `sign > 0` at `outerVox + 1.05` and `sign < 0` at `outerVox + 0.05` so both integer and `.5` occupied centers hit the exact same solid cell (`0.00 vox`); size wide awning valances (`kind: 'awning'`) as multiples of `5` voxels (e.g., `20 * VS`) so `t = ±0.4` lands on exact integer `1x1x1` brass pin collars (`±8` vox).
