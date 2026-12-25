@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.11`, evolved `2026-12-25` across **`144` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `56` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.12`, evolved `2026-12-25` across **`148` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `60` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.12` (`2026-12-25`, Batch L2-Arch #38 `131d357f`, crossing `148` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **1-Vox-Wide Collars on Narrow Valances (`width <= 0.56m`) & Zero Bracket Downward Overhang**: On narrow awnings/banners (`8-9` vox wide), 3-vox collars at `t = -0.4, 0, +0.4` greedy-merge into one continuous `brass` strip (`1.00 vox` pin gap) — use 1-vox-wide `brass` voxels separated by `iron`. Keep support brackets strictly at `y = rodY..rodY + 1` (zero downward overhang into `rodY - 1`), below adjacent window drip hoods (`rodY <= hoodY - 2`) and above pier lanterns (`bottomY >= lanternTop + 6`), for `0` sanitizer edits.
+  - **Native Replacement of Legacy `emissive_glass` & `__arch46SanitizeHandle`**: Replace non-canonical `'emissive_glass'` with `'emissive_lamp'` and delete legacy `__arch46SanitizeHandle` post-passes by separating mullions (`d = -1..0`), recessed glazing (`plane + 0.5 + sign * (-3.0)`), flower boxes (`<= vBase - 1`), sloped awnings (`fabric`), and vertical valances (`kind: 'awning'`) natively.
 
 - **`v2.11` (`2026-12-25`, Batch L2-Arch #36 `40e34479`, crossing `144` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **`1x1x1` Contrasting `MAT_BRASS` Pin Rings & Stepped-Pier Outer Depth (`d = +5`)**: Multi-voxel (`3x2x2`) brass collars greedy-mesh onto outer corners (`1.41-1.73 vox` pin gap), and `steppedPier` projects up to `d = +4` (burying crossbars at `d = +2`). Stamp `1x1x1` contrasting `brass` pin voxels strictly at `(cu, rodY, outerVox)` (`t = -0.4, 0, +0.4`) on crossbars projected to `d = +5` (`outerVox = plane + 5`) for guaranteed `0.00 vox` pin contact on both integer and half-integer centers.

@@ -3379,7 +3379,7 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_renewed_stone_watchtower: la08Part2Spec(la08RenewedWatchtower, [142, 228, 136]),
   c9_blp_rebraced_timber_granary: la08Part2Spec(la08RebracedGranary, [183, 163, 148]),
   c9_blp_peace_arbor_memorial_arch: laSubmergedPart2Spec(la16PeaceArborMemorialArch, [164, 169, 81], true),
-  c9_blp_reopened_hearth_smithy: la08Part2Spec(la08ReopenedSmithy, [204, 146, 160]),
+  c9_blp_reopened_hearth_smithy: la08Part2Spec(la08ReopenedSmithy, [204, 153, 160]),
   c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
   c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
   c9_blp_garland_ribbon_belltower: laSubmergedPart2Spec(la16GarlandRibbonBelltower, [129, 243, 129], true),

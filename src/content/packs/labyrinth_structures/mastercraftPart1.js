@@ -3127,7 +3127,7 @@ export const LABYRINTH_V3_CONFIGS = {
   c1_lab_golden_country_hearth_farmhouse: laLabyrinthSpec(la35GoldenCountryHearthFarmhouse, [148, 177, 159]),
   c1_lab_karst_river_stonewheel_watermill: laLabyrinthSpec(la35KarstRiverStonewheelWatermill, [183, 164, 138]),
   c1_lab_monster_chef_ironpot_safehouse: laLabyrinthSpec(la35MonsterChefIronpotSafehouse, [135, 131, 129]),
-  c1_lab_obsidian_geothermal_forge_hut: laLabyrinthSpec(la35ObsidianGeothermalForgeHut, [167, 163, 147]),
+  c1_lab_obsidian_geothermal_forge_hut: laLabyrinthSpec(la35ObsidianGeothermalForgeHut, [167, 163, 146]),
   c1_lab_orcish_subterranean_granary_cabin: laLabyrinthSpec(la35OrcishSubterraneanGranaryCabin, [165, 148, 155]),
   c1_lab_sunken_stone_timber_cottage: laLabyrinthSpec(la36SunkenStoneTimberCottage, [168, 199, 168]),
 };

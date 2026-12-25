@@ -90,7 +90,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c1_lab_enclave_sunken_crown_cistern_ward: Object.freeze({ mod: _p45Mod4, vs: 0.08, span: Object.freeze([160, 148, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.96, y: 0.0, z: -5.36 }), max: Object.freeze({ x: 5.96, y: 10.96, z: 5.36 }) }) }),
   c1_lab_karst_river_stonewheel_watermill: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([152, 112, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -5.12, y: 0.0, z: -3.68 }), max: Object.freeze({ x: 5.12, y: 8.96, z: 3.68 }) }) }),
   c1_lab_monster_chef_ironpot_safehouse: Object.freeze({ mod: _p45Mod6, vs: 0.1, span: Object.freeze([116, 86, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8, y: 0.0, z: -3.9 }), max: Object.freeze({ x: 4.8, y: 8.0, z: 3.9 }) }) }),
-  c1_lab_obsidian_geothermal_forge_hut: Object.freeze({ mod: _p45Mod7, vs: 0.1, span: Object.freeze([116, 84, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -5.4, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 5.4, y: 8.2, z: 4.6 }) }) }),
+  c1_lab_obsidian_geothermal_forge_hut: Object.freeze({ mod: _p45Mod7, vs: 0.0625, span: Object.freeze([167, 163, 146]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2188, y: -0.875, z: -4.5625 }), max: Object.freeze({ x: 5.2188, y: 9.3125, z: 4.5625 }) }), kineticParts: _p45Mod7.kineticParts, furnishingMeta: _p45Mod7.furnishingMeta }),
   c1_lab_orcish_subterranean_granary_cabin: Object.freeze({ mod: _p45Mod8, vs: 0.08, span: Object.freeze([136, 96, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.12, y: 0.0, z: -3.84 }), max: Object.freeze({ x: 5.12, y: 6.8, z: 3.84 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
