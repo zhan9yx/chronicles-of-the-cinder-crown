@@ -1875,7 +1875,25 @@ export const CATEGORY_CHECK_HANDLERS = Object.freeze({
       meta?.role === 'counter' ||
       meta?.role === 'workbench' ||
       ctx.subType === 'table';
-    if (!isTable && meta?.surfaceTopY === undefined) {
+    const nonTableTokens = [
+      ctx.id,
+      ctx.entryId,
+      ctx.entry?.id,
+      meta?.id,
+      meta?.entryId,
+      meta?.category,
+      meta?.subcategory,
+      meta?.functionalSlotType,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    const isExplicitNonTable =
+      Boolean(meta?.role && !['table', 'desk', 'counter', 'workbench'].includes(meta.role)) ||
+      /(?:pallet|planter|stall|stand|crate|barrel|rack|shelf|bollard|bench|stool|chair|bed|rug|hearth|fountain|cart|noticeboard|kiosk)/.test(
+        nonTableTokens
+      );
+    if (!isTable && (meta?.surfaceTopY === undefined || isExplicitNonTable)) {
       return makeResult('passed', null, 0.85, 'm', 'Non-table furnishing.');
     }
     const topY = meta?.surfaceTopY;

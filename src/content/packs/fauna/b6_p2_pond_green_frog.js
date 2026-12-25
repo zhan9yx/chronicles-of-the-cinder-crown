@@ -444,17 +444,15 @@ export function build(ctx = {}) {
   const torsoToHeadPlug = loftSocketPlug(BODY_PROFILE, 10, 1, 0.34, 2);
   const headToTorsoPlug = loftSocketPlug(BODY_PROFILE, 10, -1, 0.34, 2);
 
+  mouth.meta.back = 13;
+  mouth.meta.tip = 22;
+  const lodStep = ctx.lodLevel ? 2 : 1;
+
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 13, tip: 22 },
-    limits: {
-      leg_FL_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
-      leg_FR_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
-      leg_BL_lower: { rx: [0, 1.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
-      leg_BR_lower: { rx: [0, 1.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
-    },
+    oral: mouth.meta,
     solve(n, t, clip) {
       // Vocal sac inflation pulse on croak (roar/special) and steady throat pulse on idle
       if (n.name === 'vocal_sac') {
@@ -543,8 +541,12 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Wide Articulated Frog Lower Jaw & Tongue Floor
   add('jaw', 'head', [0, 17, 10], [-13, 10, 7], [13, 22, 26], ({ point, rod, loft }) => {
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-4.868, 17, 10, 2.75], [4.868, 17, 10, 2.75]], mouth.meta.gum);
+    // Clamped TMJ condyle rod across the jaw pivot (populates oral.condyle and stays seated inside skull)
+    mouth.condyle({ rod }, {
+      voxelSize: VOXEL_SIZE,
+      lodStep,
+      bounds: { lo: [-13, 10, 7], hi: [13, 22, 26] },
+    });
     loft(BODY_PROFILE, 10, 25, mouth.lower);
     mouth.dentition({ point }, false);
     // Contoured internal tongue trough strictly inside frog lower jaw (z=15..19, x=-2..2, zero exterior bleed)

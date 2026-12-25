@@ -22,10 +22,15 @@ import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_urb_bluestone_low_bollard';
 
-const VS = 0.025; // 40 voxels/m (human-scale waist-high bridge bollard ~1.20m tall)
-const W = 36; // 0.90m
-const H = 56; // 1.40m
-const D = 36; // 0.90m
+const VS = 0.02; // 50 voxels/m (strictly within 0.02m furnishing ceiling, human-scale waist-high bollard ~1.12m tall)
+const DESIGN_VS = 0.025;
+const VSCALE = DESIGN_VS / VS; // 1.25
+const sLo = (v) => Math.round(v * VSCALE);
+const sHi = (v) => Math.max(sLo(v), Math.round((v + 1) * VSCALE) - 1);
+
+const W = Math.round(36 * VSCALE); // 45 voxels -> 0.90m
+const H = Math.round(56 * VSCALE); // 70 voxels -> 1.40m
+const D = Math.round(36 * VSCALE); // 45 voxels -> 0.90m
 
 const MID_X = 18;
 const MID_Z = 18;
@@ -39,16 +44,16 @@ const r4 = (n) => Number(n.toFixed(4));
 
 const staticPos = (vx, vy, vz) =>
   Object.freeze({
-    x: r4((vx - CX) * VS),
-    y: r4(vy * VS),
-    z: r4((vz - CZ) * VS),
+    x: r4((vx - CX) * DESIGN_VS),
+    y: r4(vy * DESIGN_VS),
+    z: r4((vz - CZ) * DESIGN_VS),
   });
 
 const staticVec3 = (vx, vy, vz) =>
   Object.freeze([
-    r4((vx - CX) * VS),
-    r4(vy * VS),
-    r4((vz - CZ) * VS),
+    r4((vx - CX) * DESIGN_VS),
+    r4(vy * DESIGN_VS),
+    r4((vz - CZ) * DESIGN_VS),
   ]);
 
 const INTERACTION_SOCKETS = Object.freeze([
@@ -221,25 +226,37 @@ function measureOccupied(g) {
 }
 
 function setCell(g, x, y, z, color, mat = null) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
-  const col = evalColor(color, ix, iy, iz);
-  if (mat) {
-    g.set(ix, iy, iz, col, mat);
-  } else {
-    g.set(ix, iy, iz, col);
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rz = Math.round(z);
+  const ax = Math.max(0, sLo(rx));
+  const bx = Math.min(g.dimX - 1, sHi(rx));
+  const ay = Math.max(0, sLo(ry));
+  const by = Math.min(g.dimY - 1, sHi(ry));
+  const az = Math.max(0, sLo(rz));
+  const bz = Math.min(g.dimZ - 1, sHi(rz));
+  for (let iy = ay; iy <= by; iy += 1) {
+    for (let iz = az; iz <= bz; iz += 1) {
+      for (let ix = ax; ix <= bx; ix += 1) {
+        const col = evalColor(color, ix, iy, iz);
+        if (mat) {
+          g.set(ix, iy, iz, col, mat);
+        } else {
+          g.set(ix, iy, iz, col);
+        }
+      }
+    }
   }
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
-  const ax = Math.max(0, Math.round(Math.min(x0, x1)));
-  const bx = Math.min(g.dimX - 1, Math.round(Math.max(x0, x1)));
-  const ay = Math.max(0, Math.round(Math.min(y0, y1)));
-  const by = Math.min(g.dimY - 1, Math.round(Math.max(y0, y1)));
-  const az = Math.max(0, Math.round(Math.min(z0, z1)));
-  const bz = Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1)));
+  const ax = Math.max(0, sLo(Math.round(Math.min(x0, x1))));
+  const bx = Math.min(g.dimX - 1, sHi(Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, sLo(Math.round(Math.min(y0, y1))));
+  const by = Math.min(g.dimY - 1, sHi(Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, sLo(Math.round(Math.min(z0, z1))));
+  const bz = Math.min(g.dimZ - 1, sHi(Math.round(Math.max(z0, z1))));
+  if (ax > bx || ay > by || az > bz) return;
   if (mat) {
     g.box(ax, ay, az, bx, by, bz, color, mat);
   } else {
@@ -338,7 +355,7 @@ function buildBollardGeometry(g) {
   // Forged-iron upper & lower window frames + side guard bars on rear/west/east (front +Z has kinetic shutter!)
   fillBox(g, MID_X - 6, 21, MID_Z - 6, MID_X + 6, 21, MID_Z + 6, P.ironDark, 'iron');
   fillBox(g, MID_X - 6, 34, MID_Z - 6, MID_X + 6, 34, MID_Z + 6, P.ironDark, 'iron');
-  g.clearBox(MID_X - 4, 22, MID_Z - 4, MID_X + 4, 33, MID_Z + 4);
+  g.clearBox(sLo(MID_X - 4), sLo(22), sLo(MID_Z - 4), sHi(MID_X + 4), sHi(33), sHi(MID_Z + 4));
   // Vertical iron wind-guard mullions on -Z, -X, +X faces
   fillBox(g, MID_X, 22, MID_Z - 6, MID_X, 33, MID_Z - 6, P.ironMid, 'iron');
   fillBox(g, MID_X - 6, 22, MID_Z, MID_X - 6, 33, MID_Z, P.ironMid, 'iron');
@@ -444,7 +461,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
 
 function buildWindShutterGrid() {
   // Hinged cast-bronze open-lattice wind-shutter frame (leaves candle visible!)
-  const sg = new VoxelCraftGrid(9, 12, 2, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(Math.round(9 * VSCALE), Math.round(12 * VSCALE), Math.round(2 * VSCALE), { voxelSizeMeters: VS });
   fillBox(sg, 0, 0, 0, 8, 1, 1, P.bronzeMid, 'brass');
   fillBox(sg, 0, 10, 0, 8, 11, 1, P.bronzeMid, 'brass');
   fillBox(sg, 0, 0, 0, 1, 11, 1, P.ironDark, 'iron');
@@ -458,7 +475,7 @@ function buildWindShutterGrid() {
 
 function buildCopperCapGrid() {
   // Hinged hammered-copper vent cap with lotus-bud finial
-  const sg = new VoxelCraftGrid(8, 6, 8, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(Math.round(8 * VSCALE), Math.round(6 * VSCALE), Math.round(8 * VSCALE), { voxelSizeMeters: VS });
   fillBox(sg, 0, 0, 0, 7, 1, 7, P.copperMid, 'brass');
   fillBox(sg, 1, 2, 1, 6, 2, 6, P.copperPatina, 'brass');
   fillBox(sg, 2, 3, 2, 5, 3, 5, P.brassGold, 'brass');
@@ -475,9 +492,9 @@ export function build(id = entryId, ctx = {}) {
   buildBollardGeometry(g);
 
   const occ = measureOccupied(g);
-  const toX = (vx) => r4((vx - occ.cx) * VS);
-  const toY = (vy) => r4((vy - occ.minY) * VS);
-  const toZ = (vz) => r4((vz - occ.cz) * VS);
+  const toX = (vx) => r4((vx * VSCALE - occ.cx) * VS);
+  const toY = (vy) => r4((vy * VSCALE - occ.minY) * VS);
+  const toZ = (vz) => r4((vz * VSCALE - occ.cz) * VS);
 
   // 4 leaded-glass wind-shield panes set inside the pierced firebox openings
   const glassPanes = Object.freeze([

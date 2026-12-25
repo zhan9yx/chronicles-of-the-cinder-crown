@@ -30,7 +30,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { evaluateCategoryPass, validateCategoryPassPolicy } from './lib/category-pass.mjs';
 
@@ -513,20 +513,174 @@ export function evaluateBatchQueueFreezeGate(manifest, options = {}) {
   };
 }
 
-function inferCategoryFromPath(relPath) {
-  const p = String(relPath || '').toLowerCase();
-  if (/(?:^|\/)(?:la\d+|p3b|p4s2|p5b|p4b|r18)_/.test(p) || /\/buildings_(?:civic|rural)\/|\/settlement_layouts\/|\/labyrinth_structures\/|\/premises\//.test(p)) {
-    return 'building';
-  }
+const LAND_VEHICLE_PATH_RE = /(?:orecart|minecart|handcart|cart|wagon|carriage|coach|sled|chariot|barrow|dray|rickshaw)/i;
+const WATERCRAFT_PATH_RE = /(?:ship|boat|skiff|brigantine|sloop|galleon|caravel|barge|ferry|longship|trimaran|vessel|airship|skybarge|yacht|cutter|dinghy)/i;
+const OUTDOOR_FURNISHING_FILE_RE = /(?:^|\/)(?:at\d+_.*|p\d+[a-z]*_.*)(?:_stalls?|_bench|_stand|_pallet|_planter|_bollard|_noticeboard)\.m?js$/i;
+const BUILDING_PREFIX_RE = /(?:^|\/)(?:la\d+|p3b|p4s2|p5b|p4b|r18)_/;
+
+export function isPackAggregatorOrRouter(relPath) {
+  const p = String(relPath || '').split(path.sep).join('/').toLowerCase();
+  if (!p.startsWith('src/content/packs/')) return false;
+  if (/(?:^|\/)index\.m?js$/.test(p)) return true;
+  if (/(?:^|\/)mastercraftpart\d+\.m?js$/.test(p)) return true;
+  return false;
+}
+
+function extractStaticModuleMetadata(mod) {
+  if (!mod || typeof mod !== 'object') return null;
+  const entry =
+    mod.GARMENT_DESCRIPTOR ||
+    mod.ASSET_ENTRY ||
+    mod.default?.GARMENT_DESCRIPTOR ||
+    mod.default?.ASSET_ENTRY ||
+    mod.spec ||
+    mod.ASSET_META ||
+    null;
+  const furnishingMeta =
+    mod.furnishingMeta ||
+    mod.spec?.furnishingMeta ||
+    entry?.furnishingMeta ||
+    mod.default?.furnishingMeta ||
+    undefined;
+  const atomicSpec =
+    mod.atomicSpec ||
+    mod.spec?.atomicSpec ||
+    entry?.atomicSpec ||
+    mod.default?.atomicSpec ||
+    undefined;
+  const eyeSockets =
+    mod.EYE_SOCKETS ||
+    mod.eyeSockets ||
+    entry?.eyeSockets ||
+    mod.default?.eyeSockets ||
+    undefined;
+  const fluidContainers =
+    mod.fluidContainers ||
+    mod.spec?.fluidContainers ||
+    entry?.fluidContainers ||
+    mod.default?.fluidContainers ||
+    undefined;
+  const hostSlot =
+    entry?.hostSlot ||
+    entry?.slot ||
+    mod.hostSlot ||
+    undefined;
+  const bounds =
+    mod.spec?.bounds ||
+    mod.ASSET_META?.bounds ||
+    entry?.bounds ||
+    mod.DEFAULT_BOUNDS ||
+    undefined;
+  const declaredCategory =
+    typeof entry?.category === 'string'
+      ? entry.category
+      : typeof mod.spec?.category === 'string'
+        ? mod.spec.category
+        : typeof furnishingMeta?.category === 'string' && furnishingMeta.category === 'furnishing'
+          ? 'furnishing'
+          : null;
+  const declaredStandardId =
+    typeof entry?.standardId === 'string'
+      ? entry.standardId
+      : typeof mod.spec?.standardId === 'string'
+        ? mod.spec.standardId
+        : undefined;
+  const voxelSizeMeters =
+    mod.spec?.voxelSizeMeters ??
+    mod.ASSET_META?.voxelSizeMeters ??
+    entry?.voxelSizeMeters ??
+    entry?.budget?.voxelSizeMeters ??
+    undefined;
+  const speciesTaxonomy =
+    mod.SPECIES_TAXONOMY ||
+    mod.speciesTaxonomy ||
+    entry?.speciesTaxonomy ||
+    undefined;
+  const id =
+    mod.entryId ||
+    mod.ASSET_ID ||
+    entry?.entryId ||
+    entry?.id ||
+    undefined;
+  return {
+    id,
+    entry,
+    furnishingMeta,
+    atomicSpec,
+    eyeSockets,
+    fluidContainers,
+    hostSlot,
+    bounds,
+    declaredCategory,
+    declaredStandardId,
+    voxelSizeMeters,
+    speciesTaxonomy,
+  };
+}
+
+const CREATURE_SUBCATEGORIES = new Set([
+  'quadruped',
+  'wildlife',
+  'mount',
+  'avian',
+  'aquatic',
+  'monster',
+  'creature',
+  'fauna',
+  'pet',
+]);
+
+export function inferCategoryFromPath(relPath, modMeta = null) {
+  const p = String(relPath || '').split(path.sep).join('/').toLowerCase();
+  if (isPackAggregatorOrRouter(p)) return null;
   if (/\/complex_prototypes\/|(?:^|\/)cx_/.test(p)) return 'complex';
   if (/\/wardrobe\//.test(p) || /(?:garment|wearable|deel|cloak|tunic|trouser|footwear|headwear)/.test(p)) return 'garment';
   if (/\/races_classes\/|\/hero_avatar_exemplars\/|\/src\/avatar\//.test(p)) return 'humanoid_npc';
-  if (/\/maritime\/|\/vehicles\/|shipyard/.test(p)) return 'vessel';
-  if (/\/fauna\/|\/monsters\/|\/pets\/|(?:^|\/)(?:cfam|c2_fauna|c2_mon|c4_wildlife|c5_fau|c7_life)_/.test(p)) return 'creature';
+  if (/\/maritime\/|\/vehicles\/|shipyard/.test(p)) {
+    const base = path.posix.basename(p);
+    if (
+      modMeta?.declaredCategory === 'vehicle' ||
+      (LAND_VEHICLE_PATH_RE.test(base) && !WATERCRAFT_PATH_RE.test(base))
+    ) {
+      return 'vehicle';
+    }
+    return 'vessel';
+  }
+  if (/\/fauna\/|\/monsters\/|\/pets\/|(?:^|\/)(?:cfam|c2_fauna|c2_mon|c4_wildlife|c5_fau|c7_life)_/.test(p)) {
+    if (modMeta?.declaredCategory && CREATURE_SUBCATEGORIES.has(modMeta.declaredCategory)) {
+      return modMeta.declaredCategory;
+    }
+    return 'creature';
+  }
   if (/\/flora\/|\/biomes\//.test(p)) return 'flora';
   if (/\/weapons_tools\//.test(p)) return 'weapon_tool';
   if (/\/furnishings\//.test(p)) return 'furnishing';
-  if (/\/relics_artifacts\/|\/quests_factions\//.test(p)) return 'prop';
+
+  // Outdoor market stalls, roadside benches, and plaza noticeboards under settlement_layouts / quests_factions
+  if (/\/settlement_layouts\//.test(p) && !BUILDING_PREFIX_RE.test(p)) {
+    if (
+      modMeta?.declaredCategory === 'furnishing' ||
+      Boolean(modMeta?.furnishingMeta) ||
+      OUTDOOR_FURNISHING_FILE_RE.test(p)
+    ) {
+      return 'furnishing';
+    }
+  }
+  if (/\/quests_factions\//.test(p)) {
+    const fp = modMeta?.furnishingMeta?.footprint;
+    const maxFootprint = fp
+      ? Math.max(Number(fp.widthM) || 0, Number(fp.depthM) || 0, Number(fp.heightM) || 0)
+      : 0;
+    if (modMeta?.declaredCategory === 'furnishing' || maxFootprint > 1.2) {
+      return 'furnishing';
+    }
+    return 'prop';
+  }
+
+  if (BUILDING_PREFIX_RE.test(p) || /\/buildings_(?:civic|rural)\/|\/settlement_layouts\/|\/labyrinth_structures\/|\/premises\//.test(p)) {
+    return 'building';
+  }
+  if (/\/relics_artifacts\//.test(p)) return 'prop';
   return null;
 }
 
@@ -776,10 +930,21 @@ export async function inspectAssetFileUnified(filePath, options = {}) {
   const absPath = path.resolve(repoRoot, filePath);
   const relPath = normalizeRel(repoRoot, absPath);
   const sourceCode = fs.readFileSync(absPath, 'utf8');
-  const category = options.category || inferCategoryFromPath(relPath);
+
+  let modMeta = null;
+  if (!isPackAggregatorOrRouter(relPath)) {
+    try {
+      const mod = await import(pathToFileURL(absPath).href);
+      modMeta = extractStaticModuleMetadata(mod);
+    } catch {
+      modMeta = null;
+    }
+  }
+
+  const category = options.category || inferCategoryFromPath(relPath, modMeta);
 
   if (!category) {
-    // Non-asset or utility file: still verify static hygiene, 0-indexed matId, and zero-three if under packs.
+    // Non-asset, pack coordinator, or legacy multi-entry router: still enforce static hygiene, 0-indexed matId, and zero-three.
     const errors = [];
     if (relPath.startsWith('src/content/packs/')) {
       for (const e of detectForbiddenThreeImport(sourceCode)) errors.push(e);
@@ -804,15 +969,50 @@ export async function inspectAssetFileUnified(filePath, options = {}) {
     probeMetrics = await probeAssetModule(absPath);
   }
 
+  const garmentExtra = category === 'garment' && modMeta?.entry
+    ? {
+        hostSlot: modMeta.hostSlot,
+        garmentMeta: modMeta.entry,
+        optTier: modMeta.entry.optTier,
+        layer: modMeta.entry.layer,
+        layerToken: modMeta.entry.layerToken,
+        shellOffsetMeters: modMeta.entry.shellOffsetMeters,
+        clearanceM: modMeta.entry.clearanceM,
+        hasSplitSkirt: modMeta.entry.hasSplitSkirt,
+        hasDynamicCloth: modMeta.entry.hasDynamicCloth,
+        clothParts: modMeta.entry.clothParts,
+        clothPanel: modMeta.entry.clothPanel,
+        requiredBones: modMeta.entry.requiredBones,
+        requiredSockets: modMeta.entry.requiredSockets,
+        declaredOpenings: modMeta.entry.declaredOpenings,
+        coverageMask: modMeta.entry.coverageMask,
+        preserveMask: modMeta.entry.preserveMask,
+      }
+    : {};
+
+  const inferredCreatureStdId =
+    !options.standardId &&
+    !modMeta?.declaredStandardId &&
+    CREATURE_SUBCATEGORIES.has(category) &&
+    /(?:amphibian|aquatic|fish|frog|toad|crab)/i.test(String(modMeta?.speciesTaxonomy?.clade || ''))
+      ? 'creature.aquatic'
+      : undefined;
+
   const evaluation = evaluateUnifiedAsset(
     {
-      id: path.basename(absPath, path.extname(absPath)),
+      id: modMeta?.id || path.basename(absPath, path.extname(absPath)),
       category,
+      standardId: options.standardId || modMeta?.declaredStandardId || inferredCreatureStdId,
       filePath: relPath,
       sourceCode,
       probeMetrics,
-      voxelSizeMeters: probeMetrics?.voxelSizeMeters,
-      eyeSockets: probeMetrics?.eyeSockets || undefined,
+      voxelSizeMeters: probeMetrics?.voxelSizeMeters ?? modMeta?.voxelSizeMeters,
+      eyeSockets: probeMetrics?.eyeSockets || modMeta?.eyeSockets || undefined,
+      furnishingMeta: modMeta?.furnishingMeta,
+      atomicSpec: modMeta?.atomicSpec,
+      fluidContainers: modMeta?.fluidContainers,
+      bounds: modMeta?.bounds,
+      ...garmentExtra,
     },
     { ...options, repoRoot }
   );
