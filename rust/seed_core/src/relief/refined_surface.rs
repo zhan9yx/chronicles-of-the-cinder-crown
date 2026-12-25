@@ -3551,16 +3551,28 @@ fn compute_cell_sub_dy_grid(
                     }
                 }
                 BoundaryFeatureKind::CliffEdge | BoundaryFeatureKind::RockLedge => {
+                    // Unsupported-needle cap guard: if this rock column drops on 3+ sides or on
+                    // opposite sides (thin 1-cell spire / knife-edge rim crest), keep the cap flush
+                    // instead of popping an extra upward needle lip.
+                    let is_thin_spire = drop_mask.count_ones() >= 3
+                        || (drop_mask & 0b0011) == 0b0011
+                        || (drop_mask & 0b1100) == 0b1100;
                     if on_drop {
-                        // Stratified cliff-rim rock lip (`>= 0` so it seals cleanly onto the cliff wall).
-                        match h % 3 {
-                            0 => q_full,
-                            1 => q_half,
-                            _ => 0.0,
+                        if is_thin_spire {
+                            0.0
+                        } else {
+                            // Stratified cliff-rim rock lip (`>= 0` so it seals cleanly onto the cliff wall).
+                            match h % 3 {
+                                0 => q_full,
+                                1 => q_half,
+                                _ => 0.0,
+                            }
                         }
                     } else if on_rise {
                         // Recessed cliff-foot crevice (`<= 0` so it seals cleanly against the rising wall).
                         if (h & 1) == 0 { -q_half } else { 0.0 }
+                    } else if is_thin_spire {
+                        0.0
                     } else {
                         // Second-ring weathered rock bench facets strictly within `<= max_dev`.
                         match h % 5 {
@@ -3767,9 +3779,18 @@ fn emit_refined_side_row(
                 continue;
             }
 
+            let exposed_faces = exposed_dir_mask[cidx].count_ones();
+            // Unsupported-needle wall guard: never carve inward into opposite faces of a 1-cell
+            // isolated spire/tooth (`exposed_faces >= 3`), preventing pinched fragile needles.
+            if exposed_faces >= 3 && opp_exposed {
+                continue;
+            }
             let mut safe_max_d = max_depth_cfg.min(0.35 * cs);
             if opp_exposed {
                 safe_max_d = safe_max_d.min(0.25 * cs);
+            }
+            if exposed_faces >= 3 {
+                safe_max_d = safe_max_d.min(0.125 * cs);
             }
             let d_step = sub_u.min(safe_max_d);
             if d_step <= 1e-3 {
@@ -3803,7 +3824,8 @@ fn emit_refined_side_row(
             for iy in 0..ny {
                 // Keep base ground-contact course anchored flush at `plane_coord` (`depth = 0`)
                 // so cliffs and curbs never develop hollow undercut slots at floor level.
-                if iy == 0 {
+                // Also keep the top cap course of 3-side-exposed buttresses flush to avoid needles.
+                if iy == 0 || (exposed_faces >= 3 && iy + 1 == ny) {
                     depths[iy * total_nu + iu] = 0.0;
                     continue;
                 }

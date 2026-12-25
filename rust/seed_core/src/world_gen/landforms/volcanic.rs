@@ -65,6 +65,11 @@ struct VolcanicEval {
     height_radii: f64,
     bed_offset: f64,
     zone_mask: u32,
+    r: f64,
+    r_basin_end: f64,
+    r_rim_inner: f64,
+    r_rim_outer: f64,
+    rim_w: f64,
     in_basin: f64,
     in_inner_wall: f64,
     in_rim_plateau: f64,
@@ -184,7 +189,7 @@ impl Volcanic {
         sum
     }
 
-    fn evaluate(&self, p: Point, features: &[LandformFeature], regime: VolcanicRegime) -> VolcanicEval {
+    fn eval_core(&self, p: Point, features: &[LandformFeature], regime: VolcanicRegime) -> VolcanicEval {
         use LandformFeature::{Caldera, Cone, LavaFlow};
         let has_cone = features.contains(&Cone);
         let has_caldera = features.contains(&Caldera);
@@ -204,18 +209,22 @@ impl Volcanic {
         let angle = wv.atan2(wu);
 
         // Subtle multi-harmonic rim outline modulation (mixed frequencies 2/3/5/7, no star symmetry).
-        let rim_wobble = 0.026 * (2.0 * angle + self.rim_harmonics[0]).sin()
-            + 0.020 * (3.0 * angle + self.rim_harmonics[1]).cos()
-            + 0.011 * (5.0 * angle + self.rim_harmonics[2]).sin()
-            + 0.008 * (7.0 * angle + self.rim_harmonics[3]).cos();
+        let rim_wobble = 0.024 * (2.0 * angle + self.rim_harmonics[0]).sin()
+            + 0.018 * (3.0 * angle + self.rim_harmonics[1]).cos()
+            + 0.009 * (5.0 * angle + self.rim_harmonics[2]).sin()
+            + 0.006 * (7.0 * angle + self.rim_harmonics[3]).cos();
         let rim_scale = 1.0 + origin_damp * rim_wobble;
-        let rim_width_mod = 0.94 + 0.12 * (0.5 + 0.5 * self.fbm2(wu * 3.1, wv * 3.1));
+        let rim_width_mod = (0.96 + 0.10 * (0.5 + 0.5 * self.fbm2(wu * 3.1, wv * 3.1)))
+            .clamp(0.96, 1.08);
 
         // Zone radial boundaries (in units of landform radius R = diameter / 2).
+        // Keep annular rim thickness strictly within 3%-8% of diameter (`0.06..0.16` in radius units)
+        // and broaden the inner caldera wall footing (`0.44 * r_rim_inner`) so inner walls form
+        // geologically supported buttresses rather than 84-degree razor spires.
         let r_rim_inner = self.caldera_radius * rim_scale;
-        let rim_w = self.rim_plateau_width * rim_width_mod;
+        let rim_w = (self.rim_plateau_width * rim_width_mod).clamp(0.072, 0.152);
         let r_rim_outer = r_rim_inner + rim_w;
-        let r_basin_end = r_rim_inner * 0.56;
+        let r_basin_end = r_rim_inner * 0.44;
         let flank_extent_mod = 0.94 + 0.10 * (0.5 + 0.5 * self.fbm2(wu * 1.9 - 0.5, wv * 1.9 + 0.8));
         let r_flank_end = 0.65 * flank_extent_mod;
         let r_apron_end = 0.89 * (0.96 + 0.05 * flank_extent_mod);
@@ -237,12 +246,12 @@ impl Volcanic {
 
         // Zone membership weights (0..1) for downstream geological surface synthesis.
         let in_basin = if has_caldera {
-            1.0 - smoothstep(r_basin_end * 0.82, r_basin_end * 1.12, r)
+            1.0 - smoothstep(r_basin_end * 0.82, r_basin_end * 1.16, r)
         } else {
             0.0
         };
         let in_inner_wall = if has_caldera {
-            smoothstep(r_basin_end * 0.78, r_basin_end * 1.05, r)
+            smoothstep(r_basin_end * 0.78, r_basin_end * 1.08, r)
                 * (1.0 - smoothstep(r_rim_inner - 0.015, r_rim_inner + 0.012, r))
         } else {
             0.0
@@ -261,9 +270,9 @@ impl Volcanic {
         if has_cone {
             let u_out = ((r - r_rim_outer) / (r_apron_end - r_rim_outer).max(0.1)).clamp(0.0, 1.0);
             // C1-smooth convex shoulder leaving the annular rim plateau, followed by concave flank.
-            let shoulder_blend = smootherstep(0.0, 0.15, u_out);
+            let shoulder_blend = smootherstep(0.0, 0.18, u_out);
             let u_curved =
-                shoulder_blend * u_out + (1.0 - shoulder_blend) * (u_out * u_out / 0.15);
+                shoulder_blend * u_out + (1.0 - shoulder_blend) * (u_out * u_out / 0.18);
             let base_flank = (1.0 - u_curved).max(0.0).powf(self.flank_power);
 
             // Concave talus scree apron adds depositional footing at lower slope.
@@ -279,7 +288,7 @@ impl Volcanic {
             }
 
             // 2-4m stepped basalt strata with irregular fracture offsets on outer flank.
-            let strata_env = smoothstep(r_rim_outer + 0.012, r_rim_outer + 0.065, r)
+            let strata_env = smoothstep(r_rim_outer + 0.018, r_rim_outer + 0.072, r)
                 * (1.0 - smoothstep(r_flank_end - 0.04, r_flank_end + 0.08, r));
             let step_h = self.cone_height / self.strata_bands;
             let fracture_warp = 0.62 * self.fbm2(wu * 5.4 + 2.7, wv * 5.4 - 1.9);
@@ -322,7 +331,7 @@ impl Volcanic {
                 best_interfluve = best_interfluve.max(shoulder);
             }
 
-            let gully_env = smoothstep(r_rim_outer + 0.025, r_rim_outer + 0.14, r)
+            let gully_env = smoothstep(r_rim_outer + 0.032, r_rim_outer + 0.145, r)
                 * (1.0 - smoothstep(r_flank_end + 0.01, r_apron_end - 0.02, r));
             let fan_env = smoothstep(r_flank_end - 0.02, r_flank_end + 0.09, r)
                 * (1.0 - smoothstep(r_apron_end - 0.06, r_apron_end + 0.04, r));
@@ -359,14 +368,15 @@ impl Volcanic {
 
             // Gentle natural rim breach on one sector (never erases the plateau).
             let breach_ang = wrap_angle(angle - self.rim_breach_angle).abs();
-            let breach_notch = 1.0 - smoothstep(0.12, 0.42, breach_ang);
+            let breach_notch = 1.0 - smoothstep(0.14, 0.44, breach_ang);
             let breach_scale = 1.0 - self.rim_breach_depth * breach_notch;
 
-            // Flat-topped chunky annular crater rim shelf across [r_rim_inner, r_rim_outer].
-            // Constant 1.0 across t_rim in [0.16, 0.84] so the summit crest is genuinely thick and broad.
+            // Flat-topped chunky annular crater rim shelf across [r_rim_inner, r_rim_outer] with
+            // flared inner and outer rock buttress shoulders so the crest never pinches into a spike.
             let rim_plateau =
-                smootherstep(-0.18, 0.16, t_rim) * (1.0 - smootherstep(0.84, 1.18, t_rim));
-            let rim_micro = 0.94 + 0.06 * self.fbm2(wu * 9.0, wv * 9.0);
+                smootherstep(-0.26, 0.16, t_rim) * (1.0 - smootherstep(0.84, 1.32, t_rim));
+            // Broad crag modulation (wavelength >= rim width) avoids pin-sized isolated rim spikes.
+            let rim_micro = 0.96 + 0.04 * self.fbm2(wu * 4.5, wv * 4.5);
             let rim_lip = if has_cone {
                 ref_height * self.rim_lip_boost * rim_weathering * rim_plateau * breach_scale * rim_micro
             } else {
@@ -377,19 +387,20 @@ impl Volcanic {
                     * (0.28 * rim_plateau * breach_scale * rim_micro + 0.16 * outer_collar)
             };
 
-            // Inner caldera wall with 3 subtle terraced slump ledges, descending smoothly to basin floor.
-            let inner_t = ((r - r_basin_end) / (r_rim_inner - r_basin_end).max(0.03)).clamp(0.0, 1.0);
-            let wall_curve = 1.0 - smootherstep(0.0, 1.0, inner_t);
-            let inner_bench = (3.0 * inner_t + 0.25 * self.fbm2(wu * 7.5, wv * 7.5)).rem_euclid(1.0);
+            // Inner caldera wall with 3 subtle terraced slump ledges and broadened talus footing,
+            // descending cleanly to basin floor without vertical 10:1 knife-edge shear.
+            let inner_t = ((r - r_basin_end) / (r_rim_inner - r_basin_end).max(0.04)).clamp(0.0, 1.0);
+            let wall_curve = 1.0 - (0.45 * smootherstep(0.0, 1.0, inner_t) + 0.55 * smoothstep(0.0, 1.0, inner_t));
+            let inner_bench = (3.0 * inner_t + 0.22 * self.fbm2(wu * 5.2, wv * 5.2)).rem_euclid(1.0);
             let inner_step_delta = in_inner_wall
-                * 0.022
+                * 0.015
                 * ref_height
-                * (smoothstep(0.22, 0.55, inner_bench) - inner_bench);
+                * (smoothstep(0.18, 0.60, inner_bench) - inner_bench);
             let excavation = -ref_height * self.caldera_depth_ratio * wall_curve + inner_step_delta;
 
             // Resurgent dome / fumarole mound inside inner caldera basin.
             let dome_dist = (wu - self.resurgent_offset[0]).hypot(wv - self.resurgent_offset[1]);
-            let dome_shape = 1.0 - smootherstep(0.015, r_basin_end * 0.82, dome_dist);
+            let dome_shape = 1.0 - smootherstep(0.015, (r_basin_end * 0.88).max(0.03), dome_dist);
             let dome_mult = match regime {
                 VolcanicRegime::Active => 1.12,
                 VolcanicRegime::Dormant => 0.95,
@@ -403,7 +414,7 @@ impl Volcanic {
 
             if in_inner_wall > 0.25 {
                 let inner_slope =
-                    (ref_height * self.caldera_depth_ratio) / (r_rim_inner - r_basin_end).max(0.04);
+                    (ref_height * self.caldera_depth_ratio) / (r_rim_inner - r_basin_end).max(0.05);
                 approx_slope = approx_slope.max(inner_slope);
                 strata_exposure = strata_exposure.max(in_inner_wall * 0.85);
             }
@@ -414,12 +425,21 @@ impl Volcanic {
         }
 
         // 3. Meandering multi-lobe basalt lava flow with lateral levees and cooling rope ridges.
+        //    On stratovolcanoes (`has_cone && has_caldera`), the lava tongue issues from the outer
+        //    rim breach shoulder and descends the flank rather than piling a narrow 35 m pillar
+        //    directly on top of the summit rim crest.
         if has_lava {
             let (bs, bc) = self.rim_breach_angle.sin_cos();
             let along = wu * bc + wv * bs;
             let cross_raw = -wu * bs + wv * bc;
-            let start_r = if has_caldera { r_rim_inner * 0.85 } else { 0.04 };
-            let run = smoothstep(start_r, start_r + 0.14, along)
+            let start_r = if has_caldera && has_cone {
+                r_rim_outer - rim_w * 0.20
+            } else if has_caldera {
+                r_rim_inner * 0.90
+            } else {
+                0.04
+            };
+            let run = smoothstep(start_r, start_r + 0.16, along)
                 * (1.0 - smoothstep(0.74, 0.94, along));
             let meander = self.flow_warp
                 * ((4.6 * along + self.phase).sin()
@@ -427,12 +447,22 @@ impl Volcanic {
                     - self.phase.sin()
                     - 0.42 * (-self.phase * 0.6).cos());
             let across = (cross_raw - meander).abs();
-            let width = (self.flow_width + 0.11 * (along - start_r).max(0.0)).max(0.025);
-            let lobe = 1.0 - smoothstep(0.62 * width, width, across);
-            let levee = band(across - width * 0.78, width * 0.28);
+            let width = (self.flow_width + 0.11 * (along - start_r).max(0.0)).max(0.030);
+            let lobe = 1.0 - smoothstep(0.58 * width, width, across);
+            let levee = band(across - width * 0.78, width * 0.30);
             let rope_folds =
-                0.86 + 0.14 * (48.0 * (along + 0.6 * across * across) + self.phase).cos();
-            let flow_height = run * (0.075 * lobe * rope_folds + 0.032 * levee);
+                0.92 + 0.08 * (22.0 * (along + 0.6 * across * across) + self.phase).cos();
+            let (lobe_amp, levee_amp) = if has_cone && has_caldera {
+                (0.024, 0.011)
+            } else {
+                (0.068, 0.028)
+            };
+            let rim_clearance = if has_cone && has_caldera {
+                smoothstep(r_rim_outer - rim_w * 0.25, r_rim_outer + 0.08, r)
+            } else {
+                1.0
+            };
+            let flow_height = run * rim_clearance * (lobe_amp * lobe * rope_folds + levee_amp * levee);
             col.add(LavaFlow, flow_height);
             lava_intensity = (run * (lobe + 0.6 * levee)).clamp(0.0, 1.0);
         }
@@ -474,6 +504,11 @@ impl Volcanic {
             height_radii,
             bed_offset,
             zone_mask,
+            r,
+            r_basin_end,
+            r_rim_inner,
+            r_rim_outer,
+            rim_w,
             in_basin,
             in_inner_wall,
             in_rim_plateau,
@@ -486,6 +521,114 @@ impl Volcanic {
             dome_intensity,
             approx_slope,
         }
+    }
+
+    fn evaluate(&self, p: Point, features: &[LandformFeature], regime: VolcanicRegime) -> VolcanicEval {
+        let mut eval = self.eval_core(p, features, regime);
+        if !features.contains(&LandformFeature::Caldera) {
+            return eval;
+        }
+
+        // Local caldera-rim radial thickness & unsupported-needle guard.
+        // Activates strictly inside the caldera rim + immediate inner/outer shoulder annulus so
+        // outer flank basalt strata, gullies, and talus aprons stay crisp and untouched.
+        let r_guard_lo = eval.r_basin_end * 0.85;
+        let r_guard_hi = eval.r_rim_outer + 0.16;
+        if eval.r < r_guard_lo || eval.r > r_guard_hi {
+            return eval;
+        }
+
+        let guard_w = smoothstep(r_guard_lo, eval.r_rim_inner, eval.r)
+            * (1.0 - smootherstep(eval.r_rim_outer + 0.03, r_guard_hi, eval.r));
+        if guard_w <= 1e-4 {
+            return eval;
+        }
+
+        let u = p.x - self.summit_shift_x;
+        let v = p.z - self.summit_shift_z;
+        let len = u.hypot(v).max(1e-4);
+        let (rx, rz) = (u / len, v / len);
+        let (tx, tz) = (-rz, rx);
+        let ds = (eval.rim_w * 0.34).clamp(0.024, 0.046);
+        let ref_h = self.cone_height.max(0.25);
+
+        let sample_h = |ox: f64, oz: f64| -> f64 {
+            self.eval_core(Point { x: p.x + ox, z: p.z + oz }, features, regime).height_radii
+        };
+
+        // Compact 8-point radial + tangential stencil around `p` measuring local support width
+        // vs protrusion height above neighboring rim/shoulder rock.
+        let h_r_in1 = sample_h(-rx * ds, -rz * ds);
+        let h_r_out1 = sample_h(rx * ds, rz * ds);
+        let h_r_in2 = sample_h(-rx * 2.0 * ds, -rz * 2.0 * ds);
+        let h_r_out2 = sample_h(rx * 2.0 * ds, rz * 2.0 * ds);
+
+        let h_t_neg1 = sample_h(-tx * ds, -tz * ds);
+        let h_t_pos1 = sample_h(tx * ds, tz * ds);
+        let h_t_neg2 = sample_h(-tx * 2.0 * ds, -tz * 2.0 * ds);
+        let h_t_pos2 = sample_h(tx * 2.0 * ds, tz * 2.0 * ds);
+
+        let h_c = eval.height_radii;
+        let support_drop = 0.055 * ref_h;
+        let support_frac = |h_nbr: f64| -> f64 {
+            // Smooth membership in [0, 1] for whether a neighbor provides rock support under `h_c`.
+            let drop = (h_c - h_nbr).max(0.0);
+            1.0 - smoothstep(support_drop * 0.45, support_drop * 1.45, drop)
+        };
+
+        let support_r = ds
+            * (1.0
+                + support_frac(h_r_in1)
+                + support_frac(h_r_out1)
+                + 0.75 * support_frac(h_r_in2)
+                + 0.75 * support_frac(h_r_out2));
+        let support_t = ds
+            * (1.0
+                + support_frac(h_t_neg1)
+                + support_frac(h_t_pos1)
+                + 0.75 * support_frac(h_t_neg2)
+                + 0.75 * support_frac(h_t_pos2));
+        let support_w = support_r.min(support_t).max(ds * 0.5);
+
+        let h_inner_mean = 0.25 * (h_r_in1 + h_r_out1 + h_t_neg1 + h_t_pos1);
+        let h_outer_mean = 0.25 * (h_r_in2 + h_r_out2 + h_t_neg2 + h_t_pos2);
+        let h_nbr_mean = 0.68 * h_inner_mean + 0.32 * h_outer_mean;
+        let h_nbr_max = h_r_in1.max(h_r_out1).max(h_t_neg1).max(h_t_pos1);
+
+        let protrusion = (h_c - h_nbr_mean).max(0.0);
+        let tip_excess = (h_c - h_nbr_max).max(0.0);
+        let needle_ratio = protrusion / support_w.max(0.015);
+
+        // Preserve genuine geologically supported rock buttresses/crags (`needle_ratio <= 0.62`);
+        // bevel or neighborhood-resample only thin unsupported rim needles.
+        let ratio_severity = smoothstep(0.62, 1.30, needle_ratio);
+        let tip_severity = smoothstep(0.012 * ref_h, 0.032 * ref_h, tip_excess);
+        let needle_severity = ratio_severity.max(tip_severity) * guard_w;
+
+        let mut adjusted_h = h_c;
+        if needle_severity > 1e-4 {
+            let h_supported = (h_nbr_mean + 0.62 * support_w).min(h_nbr_max + 0.012 * ref_h);
+            let shave = (h_c - h_supported).max(0.0) * needle_severity;
+            adjusted_h -= shave;
+        }
+
+        // Radial shoulder widening guard: if a rim-edge cell sits in a local pinch between high
+        // tangential/radial rock, gently reinforce its radial footing so the rim stays chunky.
+        if eval.in_rim_plateau > 0.20 {
+            let h_rad_pair = 0.5 * (h_r_in1 + h_r_out1);
+            let h_tan_pair = 0.5 * (h_t_neg1 + h_t_pos1);
+            let collar_floor = h_rad_pair.max(h_tan_pair) - 0.035 * ref_h;
+            if adjusted_h < collar_floor {
+                adjusted_h += (collar_floor - adjusted_h) * 0.35 * eval.in_rim_plateau;
+            }
+        }
+
+        let delta = adjusted_h - h_c;
+        if delta.abs() > 1e-9 {
+            eval.height_radii = adjusted_h;
+            eval.column.height_radii = adjusted_h;
+        }
+        eval
     }
 
     pub(super) fn sample(&self, p: Point, features: &[LandformFeature]) -> FormColumn {
