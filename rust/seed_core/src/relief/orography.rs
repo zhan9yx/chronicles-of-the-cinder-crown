@@ -71,6 +71,43 @@ const SALT_ALPINE_SEED_SHIFT: u64 = 0xa03a_06bc_e5d4_00e0;
 const SALT_RIDGE_DIR_NOISE: u64 = 0xb04b_f5cd_f6e5_00f0;
 const SALT_FOREST_CANOPY: u64 = 0xc05c_e4de_07f6_0100;
 const SALT_SNOW_EROSION: u64 = 0xd06d_d3ef_1807_0110;
+const SALT_TECTONIC_STRIKE: u64 = 0xe17e_c2f0_2918_0120;
+const SALT_MACRO_PROVINCE: u64 = 0xe17e_c2f0_2918_0121;
+const SALT_MACRO_FOLD_1: u64 = 0xe17e_c2f0_2918_0122;
+const SALT_MACRO_FOLD_2: u64 = 0xe17e_c2f0_2918_0123;
+const SALT_MACRO_SADDLE: u64 = 0xe17e_c2f0_2918_0124;
+const SALT_WATERSHED_TRUNK: u64 = 0xe17e_c2f0_2918_0125;
+const SALT_WATERSHED_TRIB: u64 = 0xe17e_c2f0_2918_0126;
+const SALT_MACRO_WARP_X: u64 = 0xe17e_c2f0_2918_0127;
+const SALT_MACRO_WARP_Z: u64 = 0xe17e_c2f0_2918_0128;
+
+/// Coherent geological macro-orography province classification (V5-12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MacroOrographyProvince {
+    CordilleraRange,
+    FoothillSpur,
+    IntermontaneValley,
+    WatershedBasin,
+    PiedmontApron,
+    OpenSea,
+}
+
+/// Public diagnostic sample exposing coherent macro ranges, intermontane valleys, watersheds,
+/// basins, and local-detail noise confinement across the full 21 km x 15 km world (V5-12).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MacroGeologySample {
+    pub province: MacroOrographyProvince,
+    pub elevation_m: f64,
+    pub base_elevation_m: f64,
+    pub range_uplift_m: f64,
+    pub valley_incision_m: f64,
+    pub local_detail_m: f64,
+    pub basin_flatness_01: f32,
+    pub ridge_strike_xz: [f32; 2],
+    pub forest_belt_weight: f32,
+    pub horizon_layer_band: u8,
+}
 
 /// Canonical peak silhouette IDs for regional geological mountain spines & headlands (`WP-070-Q`).
 pub const PEAK_ID_NONE: u16 = 0;
@@ -688,7 +725,16 @@ impl OrographyField {
     pub fn sample_elevation_only(&self, x: f64, z: f64) -> f64 {
         let (x, z) = sanitize_xz(x, z);
         let base = self.eval_base(x, z).elevation;
-        self.landform_at(x, z).map_or(base, |form| world_landform_surface(base, form))
+        let mut elev = self
+            .landform_at(x, z)
+            .map_or(base, |form| world_landform_surface(base, form));
+        if let Some(field) = self.landforms() {
+            let sec = field.sample_secondary_geomorphology([x, z]);
+            if sec.present {
+                elev += sec.height_delta_m;
+            }
+        }
+        elev
     }
 
     /// Sample full [`MacroSample`] including true multi-scale central-difference slopes
@@ -1151,7 +1197,19 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
     let north_cont = smootherstep_f64(-260.0, -2400.0, z);
     let h_base_land = 8.0 + 26.0 * north_cont + 14.0 * cont_n + (24.0 + 36.0 * north_cont) * r_hills.powf(1.22);
     let h_sea = -8.5 - smootherstep_f64(-120.0, 900.0, z) * 11.0 + cont_n * 2.5;
-    let base_elevation_m = h_base_land * land_w + h_sea * south_sea_w;
+    let legacy_base_elevation_m = h_base_land * land_w + h_sea * south_sea_w;
+    let core_w = capital_core_preservation_mask(x, z);
+    let macro_tect = if core_w < 1.0 - 1e-6 {
+        Some(eval_macro_world_tectonics(
+            seed, x, z, land_w, cont_n, lith_n, r_hills, r_coast, r_gorge,
+        ))
+    } else {
+        None
+    };
+    let base_elevation_m = match macro_tect {
+        Some(mt) => legacy_base_elevation_m * core_w + mt.base_elevation_m * (1.0 - core_w),
+        None => legacy_base_elevation_m,
+    };
 
     let mut lithology = classify_base_lithology(base_elevation_m, lith_n, r_gorge, land_w);
     let mut spine_sum_m = 0.0_f64;
@@ -1170,6 +1228,26 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
     let shift_z = hash_unit_signed(seed, SALT_ALPINE_SEED_SHIFT ^ 0x55aa_1234) * 40.0;
 
     if land_w > 0.01 {
+        if let Some(mt) = macro_tect {
+            let mw = 1.0 - core_w;
+            if mw > 1e-5 {
+                let tect_uplift = mt.range_uplift_m * mw;
+                spine_sum_m = smooth_max(spine_sum_m, tect_uplift, 36.0);
+                max_crest_w = max_crest_w.max(mt.chain_weight * mw);
+                fault_offset_m += mt.fault_offset_m * mw;
+                if tect_uplift > dom_contrib && mt.chain_weight > 0.22 {
+                    dom_contrib = tect_uplift;
+                    dom_layer_band = mt.horizon_layer_band;
+                    dom_strike = mt.strike_xz;
+                    dom_lambda = 720.0;
+                    dom_gamma = 2.05;
+                    dom_salt = SALT_MACRO_FOLD_1;
+                    if mt.range_uplift_m > 140.0 {
+                        lithology = LithologyId::Granite;
+                    }
+                }
+            }
+        }
         // 1. Near headlands & mid foothill geological spines (Layer 1 & Layer 2)
         for sp in BUILTIN_REGIONAL_SPINES {
             let proj = project_polyline_3d_shifted(
@@ -1280,12 +1358,22 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
     // Directional sharp-ridge multifractal aligned with dominant tectonic strike.
     let dir_r = directional_ridged_noise(seed, x, z, dom_strike, dom_lambda, dom_gamma, dom_salt);
 
-    // River & glacial valley incision V_river(p)
-    let river_valley_depth_m = eval_valley_incision(x, z) * land_w;
+    // River & glacial valley incision V_river(p) + world-scale coherent watershed valleys
+    let macro_valley_m = macro_tect.map_or(0.0, |mt| mt.valley_incision_m * (1.0 - core_w));
+    let river_valley_depth_m = eval_valley_incision(x, z) * land_w + macro_valley_m;
 
-    // Combine H_macro = H_base + sum(A_i * exp(-d_i^2 / w_i^2)) - V_river + secondary crag relief
-    let secondary_crag = ((dir_r - 0.42) * 34.0 * max_crest_w + (r_coast - 0.38) * 10.0) * land_w;
+    // Combine H_macro = H_base + sum(A_i * exp(-d_i^2 / w_i^2)) - V_river + confined local crag detail
+    let legacy_crag = ((dir_r - 0.42) * 34.0 * max_crest_w + (r_coast - 0.38) * 10.0) * land_w;
+    let secondary_crag = match macro_tect {
+        Some(mt) => legacy_crag * core_w + mt.local_detail_m * (1.0 - core_w),
+        None => legacy_crag,
+    };
     let mut h_macro = base_elevation_m + spine_sum_m * land_w - river_valley_depth_m + secondary_crag;
+    if let Some(mt) = macro_tect {
+        if land_w > 0.5 && core_w < 0.5 && mt.valley_incision_m > 18.0 && h_macro < 120.0 {
+            lithology = LithologyId::Alluvium;
+        }
+    }
     if land_w > 0.5 && z < -1320.0 {
         let saddle_mask = citadel_contrast_saddle_mask(x, z);
         if saddle_mask > 0.01 {
@@ -1517,6 +1605,11 @@ fn sample_macro_impl(
         if let Some(form) = landforms.and_then(|field| field.sample([x, z])) {
             base.elevation = world_landform_surface(base.elevation, form);
         }
+        if let Some(sec) = landforms.map(|field| field.sample_secondary_geomorphology([x, z])) {
+            if sec.present {
+                base.elevation += sec.height_delta_m;
+            }
+        }
         base
     };
     let center = eval(sx, sz);
@@ -1621,6 +1714,24 @@ fn sample_macro_impl(
             _ => wetness,
         };
         wetness += (target - wetness) * form.surface_weight as f32;
+    } else if let Some(sec) = landforms.map(|field| field.sample_secondary_geomorphology([sx, sz])) {
+        if sec.present && sec.apron_weight >= 0.25 {
+            if sec.lava_apron_weight >= 0.35 {
+                lithology = LithologyId::Basalt;
+                wetness = (wetness * (1.0 - 0.65 * sec.lava_apron_weight)).clamp(0.0, 1.0);
+            } else if sec.deposition_fan_weight >= 0.35 {
+                lithology = if sec.lithology == LandformField::LITHOLOGY_SCREE {
+                    LithologyId::Scree
+                } else {
+                    LithologyId::Alluvium
+                };
+                let target_w = f32::from(sec.moisture) / 255.0;
+                wetness = (wetness + (target_w - wetness) * 0.45 * sec.apron_weight).clamp(0.0, 1.0);
+            } else if sec.scour_gully_weight >= 0.35 {
+                let target_w = f32::from(sec.moisture) / 255.0;
+                wetness = (wetness + (target_w - wetness) * 0.50 * sec.apron_weight).clamp(0.0, 1.0);
+            }
+        }
     }
 
     MacroSample {
@@ -1680,24 +1791,58 @@ fn eval_point_core(
     let south_sea_w = bay_x_w * bay_z_w;
     let land_w = 1.0 - south_sea_w;
 
-    // 4. Wilderness Forested Hills base (sharp ridged crests + eroded valleys, NOT sine hills).
+    // 4. Wilderness Forested Hills (inside Capital core) transitioning C2-smoothly into coherent
+    //    folded/faulted mountain ranges, intermontane valleys, watersheds, and basins world-wide.
+    let core_w = capital_core_preservation_mask(x, z);
     let north_cont = smootherstep_f64(-260.0, -2400.0, z);
     let wild_valley_base = 8.0 + 28.0 * north_cont + 14.0 * cont_n;
     let wild_ridge_lift = (36.0 + 54.0 * north_cont) * r_hills.powf(1.20)
         + 16.0 * (r_coast - 0.32)
         + 7.0 * (r_gorge - 0.35);
     let sea_bed_h = -8.5 - smootherstep_f64(-120.0, 900.0, z) * 11.0 + cont_n * 2.5;
+    let legacy_h = (wild_valley_base + wild_ridge_lift) * land_w + sea_bed_h * south_sea_w;
+    let legacy_ridge_w = (r_hills * 0.65 + r_coast * 0.35) * land_w;
 
-    let mut h = (wild_valley_base + wild_ridge_lift) * land_w + sea_bed_h * south_sea_w;
-    let mut ridge_weight = (r_hills * 0.65 + r_coast * 0.35) * land_w;
+    let macro_tect = if core_w < 1.0 - 1e-6 {
+        Some(eval_macro_world_tectonics(
+            seed, x, z, land_w, cont_n, lith_n, r_hills, r_coast, r_gorge,
+        ))
+    } else {
+        None
+    };
+
+    let mut h = match macro_tect {
+        Some(mt) => legacy_h * core_w + mt.elevation_m * (1.0 - core_w),
+        None => legacy_h,
+    };
+    let mut ridge_weight = match macro_tect {
+        Some(mt) => legacy_ridge_w * core_w + (mt.chain_weight * land_w) * (1.0 - core_w),
+        None => legacy_ridge_w,
+    };
     let mut cliff_mask = 0.08_f64 * land_w;
-    let mut fault_offset = 0.0_f64;
+    let mut fault_offset = macro_tect.map_or(0.0, |mt| mt.fault_offset_m * (1.0 - core_w));
     let mut strata_strength = 0.12_f64;
     let mut boundary_mode = BoundaryMode::WalkableBank;
     let mut explicit_boundary_locked = false;
 
+    if let Some(mt) = macro_tect {
+        let mw = 1.0 - core_w;
+        if mt.range_uplift_m > 110.0 {
+            cliff_mask = cliff_mask.max(
+                smootherstep_f64(110.0, 290.0, mt.range_uplift_m) * (0.42 + 0.36 * mt.chain_weight) * mw,
+            );
+            strata_strength = strata_strength.max(0.54 * mt.chain_weight * mw);
+        }
+    }
+
     // Default geological lithology from regional rock bands & altitude.
     let mut lithology = classify_base_lithology(h, lith_n, r_gorge, land_w);
+    if let Some(mt) = macro_tect {
+        let mw = 1.0 - core_w;
+        if mw > 0.5 && land_w > 0.5 && mt.valley_incision_m > 22.0 && h < 115.0 && lithology != LithologyId::Basalt {
+            lithology = LithologyId::Alluvium;
+        }
+    }
 
     // 5. Flanking East/West Sea-Cliff Headlands framing Harbor Bay outside the city.
     let flank_west = (1.0 - smootherstep_f64(130.0, 420.0, (x + 920.0).abs()))
@@ -1844,7 +1989,7 @@ fn eval_point_core(
             (1.0 - r_cirque).powf(1.65) * 115.0 * (1.0 - 0.55 * spine_env_max) + alpine_valley_carve;
         let secondary_arete = r_cirque * 55.0 * spine_env_max;
         let background_cordillera =
-            alpine_zone * (45.0 + 145.0 * r_alpine.powf(1.45) + 35.0 * r_cirque);
+            alpine_zone * core_w * (45.0 + 145.0 * r_alpine.powf(1.45) + 35.0 * r_cirque);
 
         let raw_alpine_lift = (spine_h + secondary_arete - cirque_carve)
             .max(background_cordillera * 0.55)
@@ -2305,10 +2450,12 @@ fn eval_point_core(
     // 14. Riparian / Coastal / Climate Wetness in [0.0, 1.0].
     let coastal_wet = 1.0 - smootherstep_f64(-1.0, 6.5, h_stratified);
     let outlet_wet = watershed_outlet_wetness(x, z, plan);
+    let macro_valley_wet = macro_tect.map_or(0.0, |mt| mt.valley_wetness * (1.0 - core_w));
     let climate_wet = (0.34 + 0.26 * humid_n) * (1.0 - smootherstep_f64(180.0, 480.0, h_stratified));
     let wetness = coastal_wet
         .max(west_gorge_wetness)
         .max(outlet_wet)
+        .max(macro_valley_wet)
         .max(climate_wet)
         .clamp(0.0, 1.0) as f32;
 
@@ -3177,6 +3324,214 @@ fn grad_noise_2d(seed: u64, x: f64, z: f64, wavelength_m: f64, salt: u64) -> f64
     let nx0 = d00 + (d10 - d00) * ux;
     let nx1 = d01 + (d11 - d01) * ux;
     ((nx0 + (nx1 - nx0) * uz) * SQRT_2).clamp(-1.0, 1.0)
+}
+
+// ---------------------------------------------------------------------------
+// V5-12 Coherent World-Scale Macro Tectonics, Intermontane Valleys & Watersheds
+// ---------------------------------------------------------------------------
+
+/// Smooth mask equal to `1.0` across the Capital amphitheater, Harbor Bay, and immediate
+/// Northern Cordillera (`x in [-2400, 3850], z in [-4300, 500]`), tapering C2-smoothly to `0.0`
+/// over `700 m` outside so the wider 21 km x 15 km world is organized by coherent tectonic
+/// mountain chains, intermontane valleys, watersheds, and basins with zero Capital regression.
+#[inline]
+fn capital_core_preservation_mask(x: f64, z: f64) -> f64 {
+    let wx_lo = smootherstep_f64(-3100.0, -2400.0, x);
+    let wx_hi = 1.0 - smootherstep_f64(3850.0, 4550.0, x);
+    let wz_lo = smootherstep_f64(-5000.0, -4300.0, z);
+    let wz_hi = 1.0 - smootherstep_f64(500.0, 1200.0, z);
+    (wx_lo * wx_hi * wz_lo * wz_hi).clamp(0.0, 1.0)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MacroTectonicEval {
+    elevation_m: f64,
+    base_elevation_m: f64,
+    range_uplift_m: f64,
+    valley_incision_m: f64,
+    local_detail_m: f64,
+    chain_weight: f64,
+    basin_flatness: f64,
+    fault_offset_m: f64,
+    strike_xz: [f64; 2],
+    valley_wetness: f64,
+    province: MacroOrographyProvince,
+    horizon_layer_band: u8,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_macro_world_tectonics(
+    seed: u64,
+    x: f64,
+    z: f64,
+    land_w: f64,
+    cont_n: f64,
+    lith_n: f64,
+    r_hills: f64,
+    r_coast: f64,
+    r_gorge: f64,
+) -> MacroTectonicEval {
+    // 1. Low-frequency tectonic arc warp (smooth sweeping mountain bends, never choppy noise).
+    let tx = x + 320.0 * grad_noise_2d(seed, x, z, 2800.0, SALT_MACRO_WARP_X);
+    let tz = z + 320.0 * grad_noise_2d(seed, x, z, 2800.0, SALT_MACRO_WARP_Z);
+
+    // 2. Orogenic province mask partitioning the continent into coherent cordillera belts,
+    //    foothill spurs, and broad depositional basins / piedmont aprons.
+    let prov_n = 0.72 * grad_noise_2d(seed, tx, tz, 3800.0, SALT_MACRO_PROVINCE)
+        + 0.28 * grad_noise_2d(seed, tx, tz, 1950.0, SALT_MACRO_PROVINCE ^ 0x55aa_0001);
+
+    // Volcanic basalt provinces (`lith_n < -0.32`) naturally form broad basalt piedmont basins
+    // flanked by distant cordillera ranges rather than burying volcanic fields under granite peaks.
+    let basalt_basin_w = smootherstep_f64(-0.28, -0.42, lith_n);
+    let raw_range_prov = smootherstep_f64(-0.04, 0.46, prov_n);
+    let range_province = raw_range_prov * (1.0 - 0.72 * basalt_basin_w);
+    let basin_province = (1.0 - smootherstep_f64(-0.36, 0.08, prov_n)).max(basalt_basin_w * 0.78);
+
+    // 3. Seed-driven primary tectonic strike and conjugate fault-spur system (3.5:1 elongated chains).
+    let theta1 = 0.36 + hash_unit_signed(seed, SALT_TECTONIC_STRIKE) * 0.48;
+    let (s1, c1) = theta1.sin_cos();
+    let theta2 = theta1 + 1.08;
+    let (s2, c2) = theta2.sin_cos();
+
+    let u1 = tx * c1 + tz * s1;
+    let v1 = -tx * s1 + tz * c1;
+    let fold1 = grad_noise_2d(seed, u1 * 0.30, v1 * 1.15, 1720.0, SALT_MACRO_FOLD_1);
+    let chain1 = (1.0 - fold1.abs()).powf(1.85);
+
+    let u2 = tx * c2 + tz * s2;
+    let v2 = -tx * s2 + tz * c2;
+    let fold2 = grad_noise_2d(seed, u2 * 0.38, v2 * 1.10, 1340.0, SALT_MACRO_FOLD_2);
+    let chain2 = (1.0 - fold2.abs()).powf(1.80);
+
+    let chain_env = smooth_max(chain1, chain2 * 0.64, 0.16).clamp(0.0, 1.0);
+    let saddle_n = 0.5 + 0.5 * grad_noise_2d(seed, u1, v1 * 0.35, 1650.0, SALT_MACRO_SADDLE);
+    let saddle_mod = 0.58 + 0.42 * saddle_n;
+    let highland_bias = smootherstep_f64(-200.0, -7800.0, z);
+
+    let range_uplift_m =
+        range_province * chain_env * (165.0 + 210.0 * highland_bias) * saddle_mod * land_w;
+    let fault_offset_m =
+        (smootherstep_f64(-0.28, 0.28, fold1) - 0.5) * 14.0 * chain1 * range_province * land_w;
+
+    // 4. Continuous erosion drainage watersheds & intermontane valleys (zero-contour troughs).
+    let ws_trunk = grad_noise_2d(seed, tx, tz, 2300.0, SALT_WATERSHED_TRUNK);
+    let trunk_valley = (1.0 - smootherstep_f64(0.0, 0.23, ws_trunk.abs())).powf(1.35);
+    let ws_trib = grad_noise_2d(seed, tx, tz, 1120.0, SALT_WATERSHED_TRIB);
+    let trib_valley = (1.0 - smootherstep_f64(0.0, 0.21, ws_trib.abs())).powf(1.45)
+        * smootherstep_f64(0.08, 0.26, ws_trunk.abs());
+
+    // Keep volcanic basalt basins cleanly drained so volcanic host geology does not flood into swamp.
+    let valley_scale = 1.0 - 0.55 * basalt_basin_w;
+    let valley_incision_m = (trunk_valley * (24.0 + 0.44 * range_uplift_m)
+        + trib_valley * (9.0 + 0.20 * range_uplift_m))
+        * valley_scale
+        * land_w;
+
+    // 5. Confine high-frequency noise strictly to active mountain crests & steep scarps;
+    //    keep basins, piedmont aprons, and valley floors broad, clean, and spike-free.
+    let crest_detail_gate =
+        smootherstep_f64(0.24, 0.72, range_province * chain_env) * (1.0 - trunk_valley * 0.85);
+    let dir_crag =
+        directional_ridged_noise(seed, x, z, [c1, s1], 420.0, 2.0, SALT_RIDGED_ALPINE);
+    let local_detail_m = (crest_detail_gate
+        * ((dir_crag - 0.44) * 24.0 + (r_coast - 0.46) * 6.5)
+        + (1.0 - crest_detail_gate) * ((r_hills - 0.48) * 2.8 + (r_gorge - 0.50) * 1.0))
+        * land_w;
+
+    // 6. Broad depositional basin / piedmont apron baseline + smooth continental sea drop.
+    let macro_basin_base = 16.0
+        + 46.0 * highland_bias
+        + 16.0 * cont_n
+        + 24.0 * (1.0 - basin_province) * (0.5 + 0.5 * prov_n);
+    let sea_bed_h = -8.5 - smootherstep_f64(-120.0, 900.0, z) * 11.0 + cont_n * 2.5;
+    let base_elevation_m = macro_basin_base * land_w + sea_bed_h * (1.0 - land_w);
+
+    let h_land = (macro_basin_base + range_uplift_m - valley_incision_m + local_detail_m).max(3.5);
+    let elevation_m = h_land * land_w + sea_bed_h * (1.0 - land_w);
+
+    let valley_wetness =
+        (trunk_valley * 0.52 + trib_valley * 0.28) * (1.0 - 0.72 * basalt_basin_w) * land_w;
+    let basin_flatness =
+        ((1.0 - crest_detail_gate) * (0.55 * basin_province + 0.45 * (1.0 - chain_env))).clamp(0.0, 1.0);
+
+    let province = if land_w < 0.35 || elevation_m <= SEA_LEVEL_M {
+        MacroOrographyProvince::OpenSea
+    } else if trunk_valley >= 0.42 || valley_incision_m >= 26.0 {
+        MacroOrographyProvince::IntermontaneValley
+    } else if range_uplift_m >= 120.0 {
+        MacroOrographyProvince::CordilleraRange
+    } else if range_uplift_m >= 42.0 {
+        MacroOrographyProvince::FoothillSpur
+    } else if basin_province >= 0.55 {
+        MacroOrographyProvince::WatershedBasin
+    } else {
+        MacroOrographyProvince::PiedmontApron
+    };
+
+    let horizon_layer_band = match province {
+        MacroOrographyProvince::CordilleraRange => 3,
+        MacroOrographyProvince::FoothillSpur => 2,
+        MacroOrographyProvince::PiedmontApron | MacroOrographyProvince::WatershedBasin => 1,
+        MacroOrographyProvince::IntermontaneValley => 1,
+        MacroOrographyProvince::OpenSea => 0,
+    };
+
+    let strike_xz = if chain1 >= chain2 * 0.64 {
+        [c1, s1]
+    } else {
+        [c2, s2]
+    };
+
+    MacroTectonicEval {
+        elevation_m,
+        base_elevation_m,
+        range_uplift_m,
+        valley_incision_m,
+        local_detail_m,
+        chain_weight: (range_province * chain_env).clamp(0.0, 1.0),
+        basin_flatness,
+        fault_offset_m,
+        strike_xz,
+        valley_wetness,
+        province,
+        horizon_layer_band,
+    }
+}
+
+/// Sample the coherent macro geological province, mountain chain uplift, valley incision,
+/// local-detail confinement, and forest-belt weight at any world coordinate `(x, z)` (V5-12).
+pub fn sample_macro_geology(seed: u64, x: f64, z: f64) -> MacroGeologySample {
+    let (sx, sz) = sanitize_xz(x, z);
+    let (wx, wz) = domain_warp_2stage(seed, sx, sz, 0);
+    let r_hills = ridged_multifractal_5oct_warped(seed, wx, wz, 280.0, SALT_RIDGED_HILLS);
+    let r_coast = ridged_multifractal_5oct_warped(seed, wx, wz, 145.0, SALT_RIDGED_COAST);
+    let r_gorge = ridged_multifractal_5oct_warped(seed, wx, wz, 96.0, SALT_RIDGED_GORGE);
+    let cont_n = grad_noise_2d(seed, wx, wz, 1150.0, SALT_CONTINENT);
+    let lith_n = grad_noise_2d(seed, wx, wz, 480.0, SALT_LITHOLOGY);
+
+    let bay_x_span = 1080.0 + (sz.max(-240.0) + 240.0) * 0.92;
+    let bay_x_w = 1.0 - smootherstep_f64(bay_x_span * 0.62, bay_x_span * 1.22, sx.abs());
+    let bay_z_w = smootherstep_f64(-350.0, -170.0, sz);
+    let south_sea_w = bay_x_w * bay_z_w;
+    let land_w = 1.0 - south_sea_w;
+
+    let mt = eval_macro_world_tectonics(
+        seed, sx, sz, land_w, cont_n, lith_n, r_hills, r_coast, r_gorge,
+    );
+    let ridge = sample_ridge_system(sx, sz, seed);
+
+    MacroGeologySample {
+        province: mt.province,
+        elevation_m: ridge.elevation_m,
+        base_elevation_m: mt.base_elevation_m,
+        range_uplift_m: mt.range_uplift_m.max(ridge.spine_elevation_m),
+        valley_incision_m: mt.valley_incision_m.max(ridge.river_valley_depth_m),
+        local_detail_m: mt.local_detail_m,
+        basin_flatness_01: mt.basin_flatness as f32,
+        ridge_strike_xz: [mt.strike_xz[0] as f32, mt.strike_xz[1] as f32],
+        forest_belt_weight: ridge.forest_canopy_coverage,
+        horizon_layer_band: mt.horizon_layer_band.max(ridge.silhouette_layer_band),
+    }
 }
 
 #[cfg(test)]

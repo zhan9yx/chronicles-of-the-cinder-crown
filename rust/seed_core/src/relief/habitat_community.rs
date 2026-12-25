@@ -57,6 +57,7 @@ use crate::relief::types::{
     SpanFlags, StreetKind, SurfaceHit, SurfaceQuery, ViewCorridorSpec, meters_to_q,
     point_in_polygon_xz, point_to_polygon_distance_xz, q_to_meters,
 };
+use crate::world_gen::landforms::{LandformField, LandformInstance};
 
 use super::{
     CANOPY_MAX_SLOPE_DEG, DEFAULT_MAX_ROOT_EMBED_M, DEFAULT_MIN_ROOT_EMBED_M,
@@ -2309,6 +2310,251 @@ pub fn generate_all_communities_v07(
         out.push(generate_community_v07(z, asset_metrics, &world, seed)?);
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// V5-12 Directional Volcanic & Primary-Landform Ecological Recovery Belts
+// ---------------------------------------------------------------------------
+
+/// Successional ecological recovery belt surrounding primary volcanic and macro landforms (V5-12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecoveryBeltStage {
+    /// Active vents, fresh cooled basalt lava tongues, and steep rocky rims (`canopy = 0`).
+    BarrenThermalOrFreshLava,
+    /// Weathered ash, scoria benches, and upper talus colonized by moss, lichen, and sparse tufts.
+    PioneerColonization,
+    /// Moist radial scour gullies and alluvial fan heads supporting woody shrub thickets & saplings.
+    GullyAndFanThicket,
+    /// Mid-to-outer piedmont apron recovering into uneven-aged conifer/broadleaf woodland.
+    PiedmontWoodlandRecovery,
+    /// Outer regional forest transition locking continuously into `WP-070-N` [`CanopyPatch`].
+    MatureRegionalForest,
+}
+
+impl RecoveryBeltStage {
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BarrenThermalOrFreshLava => "barren_thermal_or_fresh_lava",
+            Self::PioneerColonization => "pioneer_colonization",
+            Self::GullyAndFanThicket => "gully_and_fan_thicket",
+            Self::PiedmontWoodlandRecovery => "piedmont_woodland_recovery",
+            Self::MatureRegionalForest => "mature_regional_forest",
+        }
+    }
+}
+
+/// Ecological recovery belt sample bridging [`LandformField`] secondary geomorphology
+/// (basalt lava tongues, radial scour gullies, piedmont deposition fans) with `WP-070-N`
+/// canopy species, coverage density, and soil depth.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LandformRecoveryBeltSample {
+    pub stage: RecoveryBeltStage,
+    pub canopy_density_01: f32,
+    pub shrub_density_01: f32,
+    pub groundcover_density_01: f32,
+    pub canopy_height_m: f32,
+    pub dominant_species_id: &'static str,
+    pub dominant_species_code: u32,
+    pub age_variance: f32,
+    pub soil_depth_m: f32,
+}
+
+/// Evaluate directional ecological vegetation recovery at `(x_m, z_m)` around primary landforms.
+pub fn evaluate_landform_recovery_belt(
+    landforms: &LandformField,
+    macro_field: &dyn MacroField,
+    x_m: f64,
+    z_m: f64,
+    seed: u64,
+) -> LandformRecoveryBeltSample {
+    let ms = macro_field.sample_macro(x_m, z_m);
+    let slope_rad = macro_slope_rad(&ms);
+    let slope_deg = slope_rad.to_degrees();
+    let sec = landforms.sample_secondary_geomorphology([x_m, z_m]);
+    let primary = PointQ::from_meters(x_m, z_m)
+        .ok()
+        .map(|pq| landforms.sample_landform_surface(pq))
+        .unwrap_or_default();
+
+    let is_barren_primary = (primary.feature_mask & LandformField::ZONE_ACTIVE_THERMAL_OR_RAY) != 0
+        || (primary.feature_mask & LandformField::ZONE_INNER_WALL) != 0
+        || (primary.feature_mask & LandformField::ZONE_THICK_RIM_CREST) != 0
+            && primary.vegetation <= 20;
+    let is_fresh_lava = sec.present && sec.lava_apron_weight >= 0.40;
+    let too_steep = slope_deg >= CANOPY_MAX_SLOPE_DEG + 10.0;
+
+    let grove_n = grove_cluster_noise(seed ^ COMMUNITY_GEOLOGY_SALT, x_m, z_m);
+    let edge_n = edge_cluster_noise(seed ^ COMMUNITY_FILL_SALT, x_m, z_m);
+
+    if is_barren_primary || is_fresh_lava || too_steep || ms.elevation <= 1.0 {
+        let species = "c10_alp_cliff_welcome_pine";
+        return LandformRecoveryBeltSample {
+            stage: RecoveryBeltStage::BarrenThermalOrFreshLava,
+            canopy_density_01: 0.0,
+            shrub_density_01: 0.0,
+            groundcover_density_01: if is_fresh_lava { 0.02 } else { 0.05 },
+            canopy_height_m: 0.0,
+            dominant_species_id: species,
+            dominant_species_code: stable_species_code(species),
+            age_variance: 0.0,
+            soil_depth_m: 0.04,
+        };
+    }
+
+    let elev_pine = ms.elevation >= 135.0;
+    let species = if elev_pine {
+        "c10_alp_twin_trunk_black_pine"
+    } else if sec.present && (sec.scour_gully_weight >= 0.30 || sec.deposition_fan_weight >= 0.35) {
+        "c10_bir_mossy_old_beech_tree"
+    } else {
+        "c10_alp_cliff_welcome_pine"
+    };
+    let species_code = stable_species_code(species);
+    let slope_factor = (1.0 - smoothstep_f64(18.0, 38.0, f64::from(slope_deg))) as f32;
+    let alt_factor = (1.0 - smoothstep_f64(195.0, 265.0, ms.elevation)) as f32;
+    let env_ok = (slope_factor * alt_factor).clamp(0.0, 1.0);
+
+    let stage = if !sec.present {
+        if primary.feature_mask != 0 && primary.vegetation < 75 {
+            RecoveryBeltStage::PioneerColonization
+        } else {
+            RecoveryBeltStage::MatureRegionalForest
+        }
+    } else {
+        match sec.recovery_stage {
+            0 => RecoveryBeltStage::BarrenThermalOrFreshLava,
+            1 => RecoveryBeltStage::PioneerColonization,
+            2 => RecoveryBeltStage::GullyAndFanThicket,
+            3 => RecoveryBeltStage::PiedmontWoodlandRecovery,
+            _ => RecoveryBeltStage::MatureRegionalForest,
+        }
+    };
+
+    let (canopy, shrub, ground, height_m, age_var, soil_m) = match stage {
+        RecoveryBeltStage::BarrenThermalOrFreshLava => (0.0, 0.0, 0.04, 0.0, 0.0, 0.05),
+        RecoveryBeltStage::PioneerColonization => {
+            let g = (0.24 + 0.30 * (edge_n as f32)) * env_ok.max(0.25);
+            let sh = (0.08 + 0.14 * (grove_n as f32)) * env_ok;
+            (0.0, sh.clamp(0.0, 0.28), g.clamp(0.05, 0.62), 0.0, 0.18, 0.16)
+        }
+        RecoveryBeltStage::GullyAndFanThicket => {
+            let moisture_boost = (f32::from(sec.moisture) / 255.0).clamp(0.2, 1.0);
+            let c = (0.14 + 0.24 * moisture_boost * (0.6 + 0.4 * grove_n as f32)) * env_ok;
+            let sh = (0.38 + 0.34 * moisture_boost * (0.65 + 0.35 * edge_n as f32)) * env_ok.max(0.35);
+            let g = (0.48 + 0.32 * moisture_boost) * env_ok.max(0.4);
+            let h = if c > 0.05 { 4.8 + 2.4 * moisture_boost } else { 0.0 };
+            (c.clamp(0.0, 0.42), sh.clamp(0.10, 0.78), g.clamp(0.20, 0.88), h, 0.52, 0.34)
+        }
+        RecoveryBeltStage::PiedmontWoodlandRecovery => {
+            let veg_w = sec.vegetation_recovery_weight.max(0.35);
+            let c = (0.34 + 0.32 * veg_w * (0.65 + 0.35 * grove_n as f32)) * env_ok;
+            let sh = (0.24 + 0.22 * (edge_n as f32)) * env_ok;
+            let g = (0.42 + 0.26 * veg_w) * env_ok.max(0.3);
+            let h = if c > 0.05 { 7.6 + 2.2 * veg_w } else { 0.0 };
+            (c.clamp(0.0, 0.68), sh.clamp(0.0, 0.55), g.clamp(0.15, 0.78), h, 0.46, 0.48)
+        }
+        RecoveryBeltStage::MatureRegionalForest => {
+            let c = (0.56 + 0.26 * (grove_n as f32)) * env_ok;
+            let sh = (0.18 + 0.16 * (edge_n as f32)) * env_ok;
+            let g = (0.35 + 0.25 * (edge_n as f32)) * env_ok.max(0.25);
+            let h = if c > 0.05 { 9.8 + 2.4 * (grove_n as f32) } else { 0.0 };
+            (c.clamp(0.0, 0.84), sh.clamp(0.0, 0.42), g.clamp(0.10, 0.72), h, 0.34, 0.64)
+        }
+    };
+
+    LandformRecoveryBeltSample {
+        stage,
+        canopy_density_01: canopy,
+        shrub_density_01: shrub,
+        groundcover_density_01: ground,
+        canopy_height_m: height_m,
+        dominant_species_id: species,
+        dominant_species_code: species_code,
+        age_variance: age_var,
+        soil_depth_m: soil_m,
+    }
+}
+
+/// Build validated `WP-070-N` [`CanopyPatch`] recovery belts across the 4 quadrant sectors
+/// surrounding a primary landform instance (`0.85 R .. 1.75 R`).
+pub fn build_landform_recovery_canopy_patches(
+    landforms: &LandformField,
+    macro_field: &dyn MacroField,
+    instance: &LandformInstance,
+    seed: u64,
+) -> Result<Vec<(RecoveryBeltStage, CanopyPatch)>, SiteError> {
+    let [cx, cz] = instance.center_xz_m();
+    let radius_m = instance.diameter_m() * 0.5;
+    let r_in = radius_m * 0.85;
+    let r_out = radius_m * 1.72;
+    let quadrants: [(f64, f64, f64, f64); 4] = [
+        (cx - r_out, cz - r_out, cx - r_in * 0.25, cz - r_in * 0.25),
+        (cx + r_in * 0.25, cz - r_out, cx + r_out, cz - r_in * 0.25),
+        (cx - r_out, cz + r_in * 0.25, cx - r_in * 0.25, cz + r_out),
+        (cx + r_in * 0.25, cz + r_in * 0.25, cx + r_out, cz + r_out),
+    ];
+
+    let mut patches = Vec::with_capacity(4);
+    for (min_x, min_z, max_x, max_z) in quadrants {
+        let bounds = BoundsXZ::from_meters(min_x, min_z, max_x, max_z)?;
+        let mut sum_canopy = 0.0_f64;
+        let mut sum_h = 0.0_f64;
+        let mut sum_age = 0.0_f64;
+        let mut forested = 0usize;
+        let mut total = 0usize;
+        let mut stage_counts: BTreeMap<RecoveryBeltStage, usize> = BTreeMap::new();
+        let mut species_counts: BTreeMap<u32, usize> = BTreeMap::new();
+
+        for iz in 0..5 {
+            let tz = (iz as f64 + 0.5) / 5.0;
+            let wz = min_z + (max_z - min_z) * tz;
+            for ix in 0..5 {
+                let tx = (ix as f64 + 0.5) / 5.0;
+                let wx = min_x + (max_x - min_x) * tx;
+                let s = evaluate_landform_recovery_belt(landforms, macro_field, wx, wz, seed);
+                total += 1;
+                sum_canopy += f64::from(s.canopy_density_01);
+                *stage_counts.entry(s.stage).or_default() += 1;
+                *species_counts.entry(s.dominant_species_code).or_default() += 1;
+                if s.canopy_density_01 > 0.05 && s.canopy_height_m > 0.0 {
+                    sum_h += f64::from(s.canopy_height_m);
+                    sum_age += f64::from(s.age_variance);
+                    forested += 1;
+                }
+            }
+        }
+
+        let dom_stage = stage_counts
+            .into_iter()
+            .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+            .map_or(RecoveryBeltStage::PioneerColonization, |(st, _)| st);
+        let dom_species = species_counts
+            .into_iter()
+            .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+            .map_or_else(|| stable_species_code("c10_alp_cliff_welcome_pine"), |(sp, _)| sp);
+        let density = (sum_canopy / (total.max(1) as f64)).clamp(0.0, 1.0) as f32;
+        let (canopy_height_m, age_variance) = if forested > 0 {
+            (
+                (sum_h / (forested as f64)).clamp(0.0, 18.0) as f32,
+                (sum_age / (forested as f64)).clamp(0.0, 1.0) as f32,
+            )
+        } else {
+            (0.0, 0.0)
+        };
+
+        let patch = CanopyPatch {
+            bounds,
+            density,
+            canopy_height_m,
+            dominant_species: dom_species,
+            age_variance,
+        };
+        validate_canopy_patch(&patch)?;
+        patches.push((dom_stage, patch));
+    }
+    Ok(patches)
 }
 
 /// Generate every [`HabitatCommunitySpec`] authored in a [`CompositionSpec`] deterministically

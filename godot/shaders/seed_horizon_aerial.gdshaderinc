@@ -67,6 +67,57 @@ float seed_eval_strata_riser_mask(vec3 world_pos, float fault_offset_m, float be
 	return smoothstep(0.64, 0.90, phase) * (1.0 - smoothstep(0.95, 1.0, phase));
 }
 
+// V5-12: Continuous macro horizon depth-tier weight in [0.0, 3.0] mapping the 3 layered
+// silhouette bands (Ring 1 near headlands 256..640 m, Ring 2 mid ranges & forest belts
+// 640..1600 m, Ring 3 far cordillera 1600..4500 m) without baking fog into surface ALBEDO.
+float seed_eval_horizon_depth_layer(float cam_dist_m) {
+	float b1 = smoothstep(240.0, 640.0, cam_dist_m);
+	float b2 = smoothstep(640.0, 1600.0, cam_dist_m);
+	float b3 = smoothstep(1600.0, 4200.0, cam_dist_m);
+	return clamp(b1 + b2 + b3, 0.0, 3.0);
+}
+
+// V5-12: Layered horizon surface-structure helper preserving geological strata bands,
+// forest-belt tonal separation, and crisp ridge-crest silhouettes in linear space while
+// leaving distance-only atmospheric scattering strictly to post-lighting FOG.
+vec3 seed_eval_horizon_strata_and_forest_separation(
+	vec3 base_albedo,
+	vec3 world_pos,
+	vec3 world_normal,
+	float forest_belt_mask,
+	float fault_offset_m,
+	float bed_thickness_m,
+	float cam_dist_m
+) {
+	vec3 n = (length(world_normal) > 1e-4) ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
+	float steep_w = 1.0 - smoothstep(0.46, 0.82, n.y);
+
+	// Distance-stabilized bedding strata contrast: stays crisp across 250..2600 m and
+	// smoothly transitions into broad macro bed bands beyond 2600 m to prevent aliasing.
+	float strata_dist_w = 1.0 - smoothstep(1900.0, 3800.0, cam_dist_m);
+	float fine_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, bed_thickness_m);
+	float macro_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, clamp(bed_thickness_m * 1.65, 2.5, 5.0));
+	float strata_riser = mix(macro_riser, fine_riser, strata_dist_w) * steep_w;
+
+	// Undercut bedding risers darken rock ledges subtly; gentle shelves preserve sunlit read.
+	float strata_tone = mix(1.0, 0.78, strata_riser);
+	vec3 col = base_albedo * strata_tone;
+
+	// Preserve forest-belt vs exposed-rock tonal separation on mid-distance slopes
+	// (deep canopy value contrast against lighter bedrock strata and ridge crests).
+	float veg_w = clamp(forest_belt_mask, 0.0, 1.0) * (1.0 - steep_w * 0.75);
+	float alt_belt = smoothstep(45.0, 175.0, world_pos.y);
+	vec3 forest_deep_tint = mix(vec3(0.92, 0.99, 0.88), vec3(0.84, 0.94, 0.90), alt_belt);
+	col = mix(col, col * forest_deep_tint, veg_w * 0.42);
+
+	// Subtle ridge-crest shoulder separation between stacked mountain chains (pure geometry/normal cue).
+	float layer_t = seed_eval_horizon_depth_layer(cam_dist_m) * (1.0 / 3.0);
+	float ridge_graze = pow(1.0 - clamp(n.y, 0.0, 1.0), 1.6) * smoothstep(110.0, 260.0, world_pos.y);
+	col *= mix(1.0, 0.94, ridge_graze * 0.25 * (1.0 - layer_t * 0.4));
+
+	return clamp(col, vec3(0.010), vec3(0.98));
+}
+
 #ifndef SEED_DISTANT_NATIVE
 // Analytical average exponential factor `(1 - exp(-u)) / u` with Taylor-safe small-|u| branch.
 float seed_aerial_avg_exp_factor(float u) {
@@ -79,8 +130,9 @@ float seed_aerial_avg_exp_factor(float u) {
 
 // Compute exact height-exponential atmospheric transmittance `T(d, h)` from `cam_pos` to `frag_pos`
 // starting at `aerial_near_start_m` (partitioning cleanly from Godot near VolumetricFog `[0, d0]`).
-// Also outputs `out_valley_mist` in `[0, 1]` capturing denser coastal/valley low-altitude mist
-// while high alpine summits break crisply above the mist ceiling.
+// Also outputs `out_valley_mist` in `[0, 1]` capturing low-altitude basin/valley mist strictly below
+// mountain ridges so mid-distance ranges, forest belts, and volcanic flanks stay crisp with zero
+// milky washout while distant layered ridgelines separate cleanly by atmospheric distance.
 float seed_eval_aerial_transmittance(
 	vec3 cam_pos,
 	vec3 frag_pos,
@@ -106,27 +158,28 @@ float seed_eval_aerial_transmittance(
 	float avg_main = seed_aerial_avg_exp_factor(u_main);
 	float tau_main = max(aerial_beta0 * d_eff * exp(-h0 / h_scale) * avg_main, 0.0);
 
-	// Low-altitude valley & coastal mist sub-layer (`H_valley = 0.28 * H_a`):
-	// Smoothly activates beyond `d0 + 240 m` so the Ring 0 / Ring 1 seam matches Ring 0 seamlessly,
-	// thickens inside valleys/coastal bays (`h < 90 m`), and vanishes on high alpine peaks (`h > 260 m`).
-	float h_valley = max(h_scale * 0.28, 18.0);
+	// Low-altitude intermontane valley & coastal basin mist sub-layer (`H_valley = 0.24 * H_a`):
+	// Confined strictly to low valleys (`h1 < 210 m`) beyond `d0 + 280 m` so mid-distance
+	// foothills, volcanic flanks, and layered ridgelines break cleanly above valley mist with
+	// zero milky washout erasing mid-distance mountain structure.
+	float h_valley = max(h_scale * 0.24, 16.0);
 	float u_val = dh / h_valley;
 	float avg_val = seed_aerial_avg_exp_factor(u_val);
-	float valley_dist_ramp = smoothstep(d0 + 220.0, d0 + 960.0, dist);
-	float peak_breakout = 1.0 - smoothstep(140.0, 320.0, h1);
+	float valley_dist_ramp = smoothstep(d0 + 280.0, d0 + 1180.0, dist);
+	float peak_breakout = 1.0 - smoothstep(85.0, 210.0, h1);
 	float tau_valley = max(
-		aerial_beta0 * 0.48 * valley_dist_ramp * peak_breakout * d_eff * exp(-max(h0, 0.0) / h_valley) * avg_val,
+		aerial_beta0 * 0.32 * valley_dist_ramp * peak_breakout * d_eff * exp(-max(h0, 0.0) / h_valley) * avg_val,
 		0.0
 	);
 
-	out_valley_mist = clamp(1.0 - exp(-tau_valley * 1.45), 0.0, 1.0);
+	out_valley_mist = clamp(1.0 - exp(-tau_valley * 1.35), 0.0, 1.0);
 	return clamp(exp(-(tau_main + tau_valley)), 0.0, 1.0);
 }
 
 // Evaluate directional in-scattered air color combining:
-//   - Sun forward scattering (Mie lobe + broad aureole)
-//   - Cool Rayleigh back-scattering when viewing away from the sun
-//   - Subtle altitude clarity shift (high peaks sit in cooler, crisper upper sky air; valleys in softer mist)
+//   - Sun forward scattering (Mie lobe + restrained warm aureole)
+//   - Cool Rayleigh separation on anti-solar slopes and far layered ridgelines
+//   - Clean distance-only atmospheric depth separation without flat milky brightening
 vec3 seed_eval_aerial_air_color(
 	vec3 view_dir,
 	float frag_height_m,
@@ -139,18 +192,18 @@ vec3 seed_eval_aerial_air_color(
 	float fwd_cos = max(cos_theta, 0.0);
 	float back_cos = max(-cos_theta, 0.0);
 
-	// Forward Mie scattering (tight solar lobe + warm atmospheric aureole)
-	float mie_lobe = pow(fwd_cos, 5.0) * 0.42 + pow(fwd_cos, 1.8) * 0.12;
-	float sun_low_boost = mix(1.22, 0.92, clamp(sun_n.y, 0.0, 1.0));
-	float mie = clamp(mie_lobe * sun_low_boost * day, 0.0, 0.78);
+	// Forward Mie scattering (tight solar lobe + clean directional aureole)
+	float mie_lobe = pow(fwd_cos, 5.5) * 0.38 + pow(fwd_cos, 2.0) * 0.10;
+	float sun_low_boost = mix(1.20, 0.90, clamp(sun_n.y, 0.0, 1.0));
+	float mie = clamp(mie_lobe * sun_low_boost * day, 0.0, 0.72);
 
-	// Cool Rayleigh tint on anti-solar slopes and crisp high-altitude air
-	float high_alt_t = smoothstep(180.0, 680.0, frag_height_m);
-	vec3 rayleigh_cool = aerial_air_color * vec3(0.88, 0.96, 1.12);
-	vec3 base_air = mix(aerial_air_color, rayleigh_cool, clamp(back_cos * 0.34 + high_alt_t * 0.24, 0.0, 0.55));
+	// Crisp cool Rayleigh tint separating stacked mid/far ridgelines against the sky
+	float high_alt_t = smoothstep(160.0, 640.0, frag_height_m);
+	vec3 rayleigh_cool = aerial_air_color * vec3(0.84, 0.94, 1.14);
+	vec3 base_air = mix(aerial_air_color, rayleigh_cool, clamp(back_cos * 0.38 + high_alt_t * 0.30, 0.0, 0.62));
 
-	// Low-valley / coastal mist softens slightly brighter and warmer-neutral near sea level
-	vec3 valley_air = mix(base_air, base_air * 1.08 + vec3(0.03, 0.035, 0.04), valley_mist * 0.55);
+	// Low-valley mist stays softly translucent and chromatic (never flat whitewash)
+	vec3 valley_air = mix(base_air, base_air * 1.02 + vec3(0.008, 0.012, 0.018), valley_mist * 0.45);
 	vec3 air_day = mix(valley_air, aerial_sun_inscatter_color, mie);
 	return mix(night_sky_col, air_day, clamp(day, 0.0, 1.0));
 }

@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::f64::consts::TAU;
+use std::f64::consts::{FRAC_PI_2, TAU};
+
+use serde::{Deserialize, Serialize};
 
 use super::{
     neighbors, region_stream, LandformCatalog, LandformError, LandformField, LandformGenerator,
-    LandformInstance, CANDIDATE_SLOTS, REGION_PITCH_M,
+    LandformInstance, CANDIDATE_SLOTS, MIN_SPACING_M, REGION_PITCH_M,
 };
 use crate::relief::{ProtectedGeometry, ReliefSitePlan};
 use crate::world_assets::ReviewStatus;
@@ -337,7 +339,10 @@ impl<'a> LandformPlanner<'a> {
                     }
                     let recipe = self.catalog.recipes().find(|r| r.generator() == generator)
                         .expect("all engine landform generators have archetypes");
-                    let yaw = if generator == Coastal { site.yaw_rad } else { None };
+                    let yaw = match generator {
+                        Coastal | Erosion | Glacial => site.yaw_rad,
+                        _ => None,
+                    };
                     let instance = recipe.instantiate_at(self.world_seed, region, slot, center, yaw);
                     if self.protection.conflict(&instance).is_none() {
                         best = Some((affinity, Proposal { priority: rng.next_u64(), instance }));
@@ -364,5 +369,158 @@ impl Proposal {
             self.instance.region(),
             self.instance.data.slot,
         )
+    }
+}
+
+/// Geological alignment connecting a sited primary landform to its surrounding macro slope,
+/// drainage watershed azimuth, and tectonic strike direction (V5-12).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MacroLandformAlignment {
+    pub instance_id: String,
+    pub generator: LandformGenerator,
+    pub center_xz_m: [f64; 2],
+    pub radius_m: f64,
+    pub downslope_azimuth_rad: f64,
+    pub strike_azimuth_rad: f64,
+    pub local_relief_m: f64,
+    pub apron_reach_m: f64,
+}
+
+/// Regional siting diversity report confirming zero template-clone landforms and valid spacing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RegionalDiversityReport {
+    pub instance_count: usize,
+    pub distinct_geometry_fingerprints: usize,
+    pub distinct_generators: usize,
+    pub min_clearance_gap_m: f64,
+    pub has_template_clones: bool,
+}
+
+impl LandformPlanner<'_> {
+    /// Derive macro downslope drainage and tectonic strike alignment around a sited landform
+    /// instance by surveying an 8-point ring at `1.15 * radius_m`.
+    pub fn derive_site_alignment(
+        instance: &LandformInstance,
+        elevation_fn: &impl Fn(f64, f64) -> f64,
+    ) -> MacroLandformAlignment {
+        derive_site_alignment(instance, elevation_fn)
+    }
+
+    /// Audit a [`LandformField`] for anti-clone template diversity and inter-landform clearance.
+    pub fn audit_regional_anti_clone_diversity(field: &LandformField) -> RegionalDiversityReport {
+        audit_regional_anti_clone_diversity(field)
+    }
+}
+
+/// Derive macro downslope drainage and tectonic strike alignment around a sited landform instance
+/// by surveying an 8-point ring at `1.15 * radius_m` on the caller-provided base terrain elevation.
+pub fn derive_site_alignment(
+    instance: &LandformInstance,
+    elevation_fn: &impl Fn(f64, f64) -> f64,
+) -> MacroLandformAlignment {
+    let [cx, cz] = instance.center_xz_m();
+    let radius_m = instance.diameter_m() * 0.5;
+    let ring_r = (radius_m * 1.15).max(60.0);
+
+    let mut gx = 0.0_f64;
+    let mut gz = 0.0_f64;
+    let mut min_h = f64::INFINITY;
+    let mut max_h = f64::NEG_INFINITY;
+
+    for i in 0..8 {
+        let ang = TAU * (i as f64) / 8.0;
+        let (sa, ca) = ang.sin_cos();
+        let h = elevation_fn(cx + ca * ring_r, cz + sa * ring_r);
+        if h.is_finite() {
+            min_h = min_h.min(h);
+            max_h = max_h.max(h);
+            gx += h * ca;
+            gz += h * sa;
+        }
+    }
+
+    // Downslope points opposite the uphill gradient vector (gx, gz).
+    let downslope_azimuth_rad = if gx.hypot(gz) > 1e-6 {
+        (-gz).atan2(-gx).rem_euclid(TAU)
+    } else {
+        instance.yaw_rad().rem_euclid(TAU)
+    };
+    let strike_azimuth_rad = (downslope_azimuth_rad + FRAC_PI_2).rem_euclid(TAU);
+    let local_relief_m = if max_h.is_finite() && min_h.is_finite() {
+        (max_h - min_h).max(0.0)
+    } else {
+        0.0
+    };
+
+    MacroLandformAlignment {
+        instance_id: instance.id().to_owned(),
+        generator: instance.generator(),
+        center_xz_m: [cx, cz],
+        radius_m,
+        downslope_azimuth_rad,
+        strike_azimuth_rad,
+        local_relief_m,
+        apron_reach_m: radius_m * super::field::SECONDARY_APRON_MAX_RADIUS_MULT,
+    }
+}
+
+/// Audit a [`LandformField`] to verify zero repetitive stamp-copy template clones and
+/// valid non-overlapping inter-landform spacing across regions.
+pub fn audit_regional_anti_clone_diversity(field: &LandformField) -> RegionalDiversityReport {
+    let instances = field.instances();
+    let mut fingerprints = BTreeSet::<(LandformGenerator, i64, i64, [i64; 5])>::new();
+    let mut generators = BTreeSet::<LandformGenerator>::new();
+    let mut min_gap = f64::INFINITY;
+
+    for (idx, inst) in instances.iter().enumerate() {
+        generators.insert(inst.generator());
+        let [cx, cz] = inst.center_xz_m();
+        let r = inst.diameter_m() * 0.5;
+        let (sy, cy) = inst.yaw_rad().sin_cos();
+        let mut probe_h = [0i64; 5];
+        const LOCAL_PROBES: [[f64; 2]; 5] = [
+            [0.0, 0.0],
+            [0.28, 0.14],
+            [-0.24, 0.31],
+            [0.42, -0.26],
+            [-0.38, -0.35],
+        ];
+        for (k, &[lx, lz]) in LOCAL_PROBES.iter().enumerate() {
+            let wx = cx + r * (cy * lx - sy * lz);
+            let wz = cz + r * (sy * lx + cy * lz);
+            let h_norm = inst
+                .sample([wx, wz])
+                .map_or(0.0, |s| s.height_delta_m / r.max(1.0));
+            probe_h[k] = (h_norm * 100_000.0).round() as i64;
+        }
+        fingerprints.insert((
+            inst.generator(),
+            (inst.diameter_m() * 100.0).round() as i64,
+            (inst.yaw_rad() * 10_000.0).round() as i64,
+            probe_h,
+        ));
+
+        for other in &instances[(idx + 1)..] {
+            let [ox, oz] = other.center_xz_m();
+            let dist = (cx - ox).hypot(cz - oz);
+            let gap = dist - (r + other.diameter_m() * 0.5);
+            min_gap = min_gap.min(gap);
+        }
+    }
+
+    let instance_count = instances.len();
+    let distinct_geometry_fingerprints = fingerprints.len();
+    let min_clearance_gap_m = if min_gap.is_finite() {
+        min_gap
+    } else {
+        MIN_SPACING_M
+    };
+
+    RegionalDiversityReport {
+        instance_count,
+        distinct_geometry_fingerprints,
+        distinct_generators: generators.len(),
+        min_clearance_gap_m,
+        has_template_clones: distinct_geometry_fingerprints < instance_count,
     }
 }
