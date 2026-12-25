@@ -1816,6 +1816,94 @@ function buildInstancedGroupNodes(handle, keyPrefix = 'grp') {
   };
 }
 
+function computeBuffersLocalAabb(buffers) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  let hasPos = false;
+  for (const b of buffers || []) {
+    const p = b?.positions;
+    if (!p || p.length < 3) continue;
+    hasPos = true;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i];
+      const y = p[i + 1];
+      const z = p[i + 2];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+  }
+  if (!hasPos) return null;
+  return {
+    min: [minX, minY, minZ],
+    max: [maxX, maxY, maxZ],
+    size: [maxX - minX, maxY - minY, maxZ - minZ],
+  };
+}
+
+/**
+ * When a multi-part monumental Group falls back to LOD1/LOD2 to satisfy maxGlbBytes,
+ * VoxelCraftGrid's 0.25m constructor voxel-size ceiling can shrink coarse sub-meshes
+ * (e.g. factor=3 -> 0.667x, factor=4 -> 0.50x) while keeping LOD0 node translations intact,
+ * tearing upper stories off lower stories. Remap shrunken LOD>0 sub-mesh AABBs back onto
+ * their exact LOD0 physical meter bounds (deduplicated per meshKey).
+ */
+function preserveInstancedGroupLodScale(lod0Group, candidateGroup) {
+  const rescaledByKey = new Map();
+  function walk(nodes0, nodes1) {
+    if (!Array.isArray(nodes0) || !Array.isArray(nodes1)) return;
+    const byName0 = new Map();
+    for (const n0 of nodes0) {
+      if (n0?.name && !byName0.has(n0.name)) byName0.set(n0.name, n0);
+    }
+    for (let i = 0; i < nodes1.length; i += 1) {
+      const n1 = nodes1[i];
+      const n0 = (n1?.name && byName0.get(n1.name)) || nodes0[i];
+      if (!n0 || !n1) continue;
+      if (Array.isArray(n0.buffers) && n0.buffers.length > 0 && Array.isArray(n1.buffers) && n1.buffers.length > 0) {
+        const cacheKey = n1.meshKey || `${n1.name}_${i}`;
+        if (rescaledByKey.has(cacheKey)) {
+          n1.buffers = rescaledByKey.get(cacheKey);
+        } else {
+          const b0 = computeBuffersLocalAabb(n0.buffers);
+          const b1 = computeBuffersLocalAabb(n1.buffers);
+          if (b0 && b1) {
+            const sx = b0.size[0] > 0.2 && b1.size[0] > 0.05 ? b0.size[0] / b1.size[0] : 1;
+            const sy = b0.size[1] > 0.2 && b1.size[1] > 0.05 ? b0.size[1] / b1.size[1] : 1;
+            const sz = b0.size[2] > 0.2 && b1.size[2] > 0.05 ? b0.size[2] / b1.size[2] : 1;
+            if (Math.max(sx, sy, sz) > 1.05) {
+              const cloned = n1.buffers.map((buf) => {
+                if (!buf?.positions) return buf;
+                const src = buf.positions;
+                const dst = new Float32Array(src.length);
+                for (let k = 0; k < src.length; k += 3) {
+                  dst[k] = b0.min[0] + (src[k] - b1.min[0]) * sx;
+                  dst[k + 1] = b0.min[1] + (src[k + 1] - b1.min[1]) * sy;
+                  dst[k + 2] = b0.min[2] + (src[k + 2] - b1.min[2]) * sz;
+                }
+                return { ...buf, positions: dst };
+              });
+              rescaledByKey.set(cacheKey, cloned);
+              n1.buffers = cloned;
+            }
+          }
+        }
+      }
+      if (n0.children?.length && n1.children?.length) {
+        walk(n0.children, n1.children);
+      }
+    }
+  }
+  walk(lod0Group?.nodes, candidateGroup?.nodes);
+}
+
 /**
  * Resolves a pack/entry to a build function and metadata record.
  * Supports `--variant v1|v2` (default `'v1'`) for dual-variant entries.
@@ -2242,9 +2330,11 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     lod0GlbBytes = glbBytes.byteLength;
 
     if (glbBytes.byteLength > maxGlbBytes) {
+      const lod0GroupRef = builtGroup;
       for (const fallbackLod of [1, 2]) {
         const lodCandidate = buildAtLod(fallbackLod);
         const candidateGroup = buildInstancedGroupNodes(lodCandidate.handle, `lod${fallbackLod}`);
+        preserveInstancedGroupLodScale(lod0GroupRef, candidateGroup);
         const candidateGlb = writeGlb({
           name: resolved.entryId,
           nodes: candidateGroup.nodes,
