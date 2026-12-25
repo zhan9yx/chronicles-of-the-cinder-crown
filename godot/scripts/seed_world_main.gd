@@ -2609,3 +2609,9 @@ func rebuild_v5_horizon_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0)
 
 func get_v5_visual_parity_status() -> Dictionary:
 	return _svc_diagnostics.get_v5_visual_parity_status()
+
+func get_capital_masterplan_status() -> Dictionary:
+	return _svc_diagnostics.get_capital_masterplan_status()
+
+func get_capital_masterplan_cameras() -> Array[Dictionary]:
+	return _svc_diagnostics.get_capital_masterplan_cameras()

@@ -660,6 +660,7 @@ func get_v5_visual_parity_status() -> Dictionary:
 	var rust_caps: Dictionary = {}
 	if w._world_gen_node != null and is_instance_valid(w._world_gen_node) and w._world_gen_node.has_method("get_v5_parity_capabilities"):
 		rust_caps = (w._world_gen_node.call("get_v5_parity_capabilities") as Dictionary).duplicate(true)
+	var masterplan_status: Dictionary = get_capital_masterplan_status()
 
 	var market_plaza: Dictionary = plaza_mat.get("market_plaza", {}) as Dictionary
 	var sw_metrics: Dictionary = streetwalls.get("metrics", {}) as Dictionary
@@ -672,6 +673,7 @@ func get_v5_visual_parity_status() -> Dictionary:
 		and int(streetwalls.get("placement_count", 0)) > 0
 		and bool(market_plaza.get("ok", false))
 		and bool(env_audit.get("ok", false))
+		and bool(masterplan_status.get("ok", false))
 	)
 	return {
 		"ok": ok_all,
@@ -699,8 +701,42 @@ func get_v5_visual_parity_status() -> Dictionary:
 		"v5_09_retaining": retaining_stats,
 		"v5_10_surface_ownership": surface_ownership,
 		"v5_14_environment": env_audit,
+		"v5_capital_masterplan": masterplan_status,
 		"rust_v5_capabilities": rust_caps,
 	}
+
+
+func get_capital_masterplan_status() -> Dictionary:
+	var mp: Dictionary = V5CapitalMasterplanLoader.load_masterplan()
+	if mp.is_empty():
+		return {
+			"ok": false,
+			"reason": "masterplan_missing_or_invalid",
+			"procedural_fallback_allowed": false,
+			"random_scatter_allowed": false,
+		}
+	var report: Dictionary = V5CapitalMasterplanLoader.validate_masterplan(mp)
+	return {
+		"ok": bool(report.get("ok", false)),
+		"city_id": str(mp.get("cityId", "")),
+		"blueprint_id": str(mp.get("blueprintId", "")),
+		"procedural_fallback_allowed": bool(mp.get("proceduralFallbackAllowed", false)),
+		"random_scatter_allowed": bool(mp.get("randomScatterAllowed", false)),
+		"district_count": (mp.get("districts", []) as Array).size(),
+		"road_count": (mp.get("roads", []) as Array).size(),
+		"plaza_count": (mp.get("plazas", []) as Array).size(),
+		"building_count": (mp.get("buildings", []) as Array).size(),
+		"prop_count": (mp.get("props", []) as Array).size(),
+		"camera_count": (mp.get("cameras", []) as Array).size(),
+		"error_count": (report.get("errors", []) as Array).size(),
+	}
+
+
+func get_capital_masterplan_cameras() -> Array[Dictionary]:
+	var mp: Dictionary = V5CapitalMasterplanLoader.load_masterplan()
+	if mp.is_empty():
+		return []
+	return V5CapitalMasterplanLoader.get_masterplan_cameras(mp)
 
 
 func cleanup_diagnostics_runtime() -> void:

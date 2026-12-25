@@ -169,3 +169,10 @@
 - **强制微批次上限**：QA 单波约 `24` 件，最多 `10` 路真子代理并行，**每个子代理只查 2–3 件**。生物必跑 `node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions --frames 8 --anatomy-closeups --out-dir <dir>`，服装必跑 `node scripts/engineering/render-garment-fit-sheet.mjs --entry <id> --out <png> --json-out <json> --races human_male,human_female,elf_female,catfolk_male`，逐帧识图，并对照 `summary.json` 的 `overallAuditPriority` 与拟合 JSON 的 `overallFitVerdict`。Builder 按 QA 微波次返工队列推进，**每个子代理只精修 1–2 件**；交付前用同一工具自检复验通过，并且零拟合退化：`node scripts/export/wardrobe/compile-wardrobe-index.mjs --mode legacy` + `node scripts/export/wardrobe/bake-runtime-wardrobe.mjs` + `node scripts/engineering/check-wardrobe-motion.mjs --summary`，逐件比对改动前后的准入种族对与 runtime `pairs`，有退化就留在原版本返工。
 - **白板连续接力，严禁中途询问**：QA 与 Builder 严格按白板自动串联下一波，绝不停下来问用户是否继续。
 - 同步落盘于 [`CLAUDE.md`](CLAUDE.md) §8 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) §0。
+
+---
+
+## 7. 2026-12-25 主城严控规划图与无头审图机位永久铁律（用户强制规范）
+- **主城严禁随机生成（严格按建筑规划图落位）**：五大主城（首城灰帆港 [`data/worldgen/capitals/greyharbor_masterplan.v1.json`](data/worldgen/capitals/greyharbor_masterplan.v1.json) 及注册表 [`data/worldgen/capitals/capitals_registry.v1.json`](data/worldgen/capitals/capitals_registry.v1.json)）在 `masterplanBoundsXZ` 边界内**严禁启用随机生成或随机散点**（`proceduralFallbackAllowed: false`、`randomScatterAllowed: false`）。每条道路横断面、广场环带、建筑地块、挡土台地、路灯、长椅、商摊、树冠与道具均须由规划图 JSON 显式声明并通过 [`scripts/engineering/check-capital-masterplan.mjs`](scripts/engineering/check-capital-masterplan.mjs) 与 `rust/seed_core/src/urban_grammar/capital_masterplan.rs` / `godot/scripts/v5_capital_masterplan_loader.gd` 硬校验（0 碰撞、0 活动环侵入、0 缺失资产）。主城边界外的野外区域继续保持确定性种子程序化生成。
+- **无头离线审图机位必须整洁可读（禁拍怪异/贴地/遮挡角度）**：凡执行无头世界快照或离线 PBR 回放审图时，**严禁**产出贴地路缘角落、直视空墙、树冠/立柱遮挡或穿模切地机位。所有检查机位必须经过视线/碰撞自检（`1.65m` 玩家平视街景或明确建筑全景构图，如 `masterplan_cameras[]`），直接、清晰地呈现主城地标、连续街墙、广场生活组团、道路边界衔接与宏观山脉地形。
+- **本地精修闭环持续沉淀 Skill 24**：本地 subagent 精修核心建筑、独立种族、核心生物与微体素材质套件时，持续执行 [`docs/voxel_v3_skills/24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md`](docs/voxel_v3_skills/24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md) 闭环（改前出图 -> 数值诊断 -> 原地单版精雕 -> 改后识图 -> 严烘与零回归门禁 -> 追加经验至 Skill 24 演进日志），与云端 `qa-1225`/`builder-1225` 保持严格零重叠。

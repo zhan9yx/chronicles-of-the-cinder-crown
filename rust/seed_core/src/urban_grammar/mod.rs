@@ -7,9 +7,20 @@
 //!   `greenbelt`, `tree_pit`, `frontage`, `shoulder`) aligned with M1-04 `SurfaceZone`.
 //! - [`plaza_plan`]: `PlazaPlan` and the deterministic 9-step plaza composition solver.
 
+pub mod capital_masterplan;
 pub mod district_profile;
 pub mod plaza_plan;
 pub mod street_grammar;
+
+pub use capital_masterplan::{
+    compile_masterplan_layout, point_in_bounds_xz, validate_masterplan, Aabb3, AuditIssue,
+    CapitalMasterplan, CapitalRegistryEntry, CapitalsRegistry, CompiledBuildingPlacement,
+    CompiledCapitalLayout, CompiledPropPlacement, LightingRules, MasterplanAuditReport,
+    MasterplanBuilding, MasterplanCamera, MasterplanDistrict, MasterplanError, MasterplanPlaza,
+    MasterplanProp, MasterplanProtectedVolume, MasterplanRetainingWall, MasterplanRoad,
+    PlazaPavingRing, ReservedEventRing, RoadCrossSectionSpec, StreetwallRules, StreetwallSpanSpec,
+    WildernessPolicy,
+};
 
 pub use district_profile::{
     archetype_for_district_key, capital_landmark_archetype, classify_frontage_tier, profile_for,
