@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.7`, evolved `2026-12-25` across **`128` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `40` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.8`, evolved `2026-12-25` across **`132` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `44` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,11 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.8` (`2026-12-25`, Batch L2-Arch #33 `3d02505a`, crossing `132` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **Banner Crossbar vs. `clothPlacementSanitizer` (`declipped: 0` + `maxClothPinGapVoxels: 0.00` Simultaneously)**: Set `posY = rodY - (banH * 0.5) / VS` (banner top flush against crossbar underside `y = rodY`, never `rodY + 0.5` which clips crossbar voxels and shrinks height -> `declipped > 0`) and `posZ = backingOuterZ + dir * 0.72` (`0.045m` proud of the pier/wall face) with `>= 10` vox clearance above lower buttress ledges.
+  - **8-Argument `semanticWallFrame` Signature**: `wallFrame(g, face, plane)` returns an 8-arg stamper `(u0, v0, d0, u1, v1, d1, col, mat)` — forward all 8 args with `mat || defaultMat` so `archRing` / `steppedPier` emit `0` `matte_voxel` AND pass `[missing_architectural_relief]` in `check-asset-quality-regression.mjs --strict`.
+  - **Orthogonal `6x12`/`8x16` + `step = 2` Micro-Grain Sweet Spot**: Preserves `93%-108%` LOD0 retention and `<= 4.2 MB` strict Atlas GLB while boosting color richness (`~3k -> ~6.5k`) and eliminating random confetti noise.
 
 - **`v2.7` (`2026-12-25`, Batch L2-Arch #32 `3bae107f`, crossing `128` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **`AtomicSpec` Socket-to-Port `part` Symmetry Law**: If an entry in `interactionSockets[]` declares `part: '<kineticNode>'`, EVERY `atomicSpec.ports[]` entry referencing that socket MUST be `kind: 'control'` with matching `node: '<kineticNode>'`. Omit `part` on `role: 'text'` sign/plaque sockets unless referenced strictly by a control port, or `bake-world-catalog.mjs` fails fast with `socket part mismatch`.

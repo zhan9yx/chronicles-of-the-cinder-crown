@@ -1195,7 +1195,7 @@ const LA_TOWN_PART1_SPECS = Object.freeze({
   c7_town_lord_manor_t2: { mod: la16TownLordManorT2, span: [161, 205, 130] },
   c7_town_granary_t1: { mod: la16TownGranaryT1, span: [165, 153, 156] },
   c7_town_granary_t2: { mod: la16TownGranaryT2, span: [199, 182, 149] },
-  c7_town_granary_t3: { mod: la17TownGranaryT3, span: [189, 192, 125] },
+  c7_town_granary_t3: { mod: la17TownGranaryT3, span: [189, 187, 125] },
   c7_town_lumber_t1: { mod: la17TownLumberT1, span: [147, 136, 97] },
   c7_town_lumber_t2: { mod: la17TownLumberT2, span: [191, 177, 164] },
   c7_town_lumber_t3: { mod: la17TownLumberT3, span: [214, 203, 164] },

@@ -2079,7 +2079,7 @@ const LA_TOWN_PART2_SPECS = Object.freeze({
   c7_town_housing_cottage_t1: { mod: la18TownHousingCottageT1, span: [153, 149, 143] },
   c7_town_civic_well_pavilion: { mod: la18TownCivicWellPavilion, span: [129, 153, 129] },
   c7_town_defense_barbican_t2: { mod: la28TownDefenseBarbicanT2, span: [165, 195, 113] },
-  c7_town_guild_t3: { mod: la28TownGuildT3, span: [183, 224, 152] },
+  c7_town_guild_t3: { mod: la28TownGuildT3, span: [183, 224, 144] },
   c7_town_housing_rowhouse_t2: { mod: la28TownHousingRowhouseT2, span: [206, 171, 133] },
   c7_town_market_arcade_t3: { mod: la28TownMarketArcadeT3, span: [201, 165, 165] },
 });
