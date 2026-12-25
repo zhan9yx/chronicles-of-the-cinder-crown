@@ -5,6 +5,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 #include "res://shaders/seed_voxel_response.gdshaderinc"
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
 #include "res://shaders/seed_surface_array.gdshaderinc"
+#include "res://shaders/v5_facade_surface.gdshaderinc"
 
 // WP-060-G + WP-050-L + WP-V03-TERRAIN-PBR:
 // Linear-space triplanar geological-strata PBR terrain.
@@ -67,6 +68,11 @@ uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
+varying vec3 v_local_pos;
+varying vec3 v_local_normal;
+varying vec3 v_axis_x;
+varying vec3 v_axis_y;
+varying vec3 v_axis_z;
 varying vec4 v_vert_color;
 varying vec4 v_custom0;
 varying vec4 v_custom1;
@@ -351,6 +357,11 @@ float eval_masonry_cobble_pattern(
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_local_pos = VERTEX;
+	v_local_normal = normalize(NORMAL);
+	v_axis_x = normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	v_axis_y = normalize((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	v_axis_z = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	v_vert_color = COLOR;
 	v_custom0 = CUSTOM0;
 	v_custom1 = CUSTOM1;
@@ -1556,6 +1567,50 @@ void fragment() {
 		final_world_n = normalize(final_world_n + landform_normal - wn);
 		final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
 		seed_gnd_limit_porous_sheen(surface_porosity, final_rough, final_spec, final_clearcoat);
+	}
+
+	// V5-13 Dedicated 16-layer geological strata / retaining wall facade array on steep terrain cliffs
+	if (use_facade_array && (facade_apply_to_all_faces || (wn.y < 0.72 && (!use_surface_array || v_surface_zone_id == SEED_SA_ZONE_NATURAL)))) {
+		float cliff_fa_w = facade_apply_to_all_faces
+			? clamp(facade_cliff_blend, 0.0, 1.0)
+			: ((1.0 - smoothstep(0.42, 0.72, wn.y)) * clamp(facade_cliff_blend, 0.0, 1.0));
+		if (cliff_fa_w > 0.01) {
+			int fa_lith_id = v07_ground_use_substrate_override
+				? clamp(v07_ground_substrate_id, 0, 7)
+				: clamp(int(floor(clamp(v_custom0.x, 0.0, 1.0) * 7.0 + 0.5)), 0, 7);
+			int fa_layer = facade_apply_to_all_faces
+				? facade_primary_layer
+				: seed_fa_select_terrain_cliff_layer(fa_lith_id, v_world_pos.y, alpine_snowline_m);
+			int fa_coord = facade_apply_to_all_faces ? facade_coord_mode : SEED_FA_PROJ_WALL_TRIPLANAR;
+			float fa_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
+			SeedFacadeSurfaceResult fa_res = seed_fa_evaluate_facade(
+				v_local_pos,
+				v_local_normal,
+				v_world_pos,
+				wn,
+				v_axis_x,
+				v_axis_y,
+				v_axis_z,
+				cam_dist,
+				fa_layer,
+				fa_coord,
+				final_albedo,
+				wetness_global,
+				geo_macro_breakup,
+				regional_style_preset,
+				regional_harmony_strength,
+				fa_ao_str,
+				v07_ground_ao_light_affect
+			);
+			final_albedo = mix(final_albedo, fa_res.albedo, cliff_fa_w);
+			final_world_n = normalize(mix(final_world_n, fa_res.world_normal, cliff_fa_w));
+			final_rough = mix(final_rough, fa_res.roughness, cliff_fa_w);
+			final_spec = mix(final_spec, fa_res.specular, cliff_fa_w);
+			final_ao = mix(final_ao, fa_res.ao, cliff_fa_w);
+			final_ao_light_affect = min(mix(final_ao_light_affect, fa_res.ao_light_affect, cliff_fa_w), 0.24);
+			final_clearcoat = mix(final_clearcoat, fa_res.clearcoat, cliff_fa_w);
+			final_clearcoat_rough = mix(final_clearcoat_rough, fa_res.clearcoat_roughness, cliff_fa_w);
+		}
 	}
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_world_n, 0.0)).xyz);

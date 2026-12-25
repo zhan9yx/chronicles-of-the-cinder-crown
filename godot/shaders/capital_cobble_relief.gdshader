@@ -5,6 +5,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 #include "res://shaders/seed_voxel_response.gdshaderinc"
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
 #include "res://shaders/seed_surface_array.gdshaderinc"
+#include "res://shaders/v5_facade_surface.gdshaderinc"
 
 // WP-060-G + Reusable Multi-Zone Road/Pavement Library:
 // Linear-Space Procedural Capital Cobblestone, Multi-Zone Road/Pavement & Retaining-Wall Masonry Shader
@@ -59,6 +60,11 @@ uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
+varying vec3 v_local_pos;
+varying vec3 v_local_normal;
+varying vec3 v_axis_x;
+varying vec3 v_axis_y;
+varying vec3 v_axis_z;
 varying vec4 v_vert_color;
 varying vec2 v_tag_uv;
 varying vec4 v_custom0;
@@ -333,6 +339,11 @@ float eval_ground_height(
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_local_pos = VERTEX;
+	v_local_normal = normalize(NORMAL);
+	v_axis_x = normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	v_axis_y = normalize((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	v_axis_z = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	v_vert_color = COLOR;
 	v_tag_uv = UV;
 	v_custom0 = CUSTOM0;
@@ -449,7 +460,47 @@ void fragment() {
 	bool surface_array_done = false;
 	float final_ao_out = 1.0;
 	float final_ao_light_affect = 0.22;
-	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
+	bool facade_owns_fragment = use_facade_array && (facade_apply_to_all_faces || !is_top_surface);
+	if (facade_owns_fragment) {
+		int fa_layer = facade_primary_layer;
+		if (!facade_apply_to_all_faces && !is_top_surface) {
+			fa_layer = facade_retaining_layer;
+		} else if (facade_apply_to_all_faces && is_top_surface && facade_plinth_height_m > 0.05) {
+			fa_layer = facade_roof_layer;
+		}
+		int fa_coord = (!facade_apply_to_all_faces && !is_top_surface)
+			? SEED_FA_PROJ_WALL_TRIPLANAR
+			: facade_coord_mode;
+		SeedFacadeSurfaceResult fa_res = seed_fa_evaluate_facade(
+			v_local_pos,
+			v_local_normal,
+			v_world_pos,
+			wn,
+			v_axis_x,
+			v_axis_y,
+			v_axis_z,
+			cam_dist,
+			fa_layer,
+			fa_coord,
+			base_albedo,
+			wetness_global,
+			geo_macro,
+			regional_style_preset,
+			regional_harmony_strength,
+			v07_ground_ao_strength,
+			v07_ground_ao_light_affect
+		);
+		NORMAL = normalize((VIEW_MATRIX * vec4(fa_res.world_normal, 0.0)).xyz);
+		albedo = fa_res.albedo;
+		rough = fa_res.roughness;
+		metal = fa_res.metallic;
+		spec = fa_res.specular;
+		final_ao_out = fa_res.ao;
+		final_ao_light_affect = fa_res.ao_light_affect;
+		clearcoat_val = fa_res.clearcoat;
+		clearcoat_rough = fa_res.clearcoat_roughness;
+		surface_array_done = true;
+	} else if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
 		float eff_waterline_sa = max(waterline_height_m, v07_ground_waterline_y_m);
 		float shore_wet_sa = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_sa, 0.0)))
 			* weathering_strength * ((v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8) ? 1.0 : 0.0);

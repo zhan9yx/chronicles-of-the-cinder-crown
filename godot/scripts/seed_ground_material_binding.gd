@@ -26,9 +26,12 @@ extends RefCounted
 ##   - High-pass macro-detrended 1-8 m period 2D spatial autocorrelation tiling analyzer.
 
 const SCHEMA_VERSION: String = "seed_ground_material_binding_v07_v1"
+const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
+const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
 const GROUND_INCLUDE_PATH: String = "res://shaders/seed_ground_material_v07.gdshaderinc"
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
+const FACADE_INCLUDE_PATH: String = "res://shaders/v5_facade_surface.gdshaderinc"
 
 const PRESET_A_ID: String = "A_precision_flagstone"
 const PRESET_B_ID: String = "B_weathered_cobble_moss"
@@ -506,6 +509,8 @@ const STYLE_PRESETS: Dictionary = {
 
 var _last_bound_summary: Dictionary = {}
 var _bind_count: int = 0
+var _surface_array_loader: RefCounted = null
+var _facade_binding: RefCounted = null
 
 
 # ------------------------------------------------------------------------------
@@ -958,6 +963,160 @@ func get_last_bound_summary() -> Dictionary:
 
 
 # ------------------------------------------------------------------------------
+# V5-02 Strict 24-Layer Surface Array & V5-13 Independent 16-Layer Facade Hooks
+# ------------------------------------------------------------------------------
+
+## Lazily loads and caches V5-02's strict 24-layer `surface_binding.v2.json` Texture2DArray.
+## Formal/strict mode forbids silent procedural fallback.
+func ensure_strict_surface_array_loader(
+	manifest_path: String = SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH
+) -> RefCounted:
+	if _surface_array_loader != null and bool(_surface_array_loader.call("is_ready")) and bool(_surface_array_loader.get("strict_verified")):
+		if manifest_path == SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH:
+			return _surface_array_loader
+	var loader: RefCounted = SurfaceArrayLoaderScript.new()
+	if bool(loader.call("load_or_generate", manifest_path, SurfaceArrayLoaderScript.DEFAULT_RESOLUTION, false)):
+		_surface_array_loader = loader
+		return loader
+	return loader
+
+
+## Lazily loads and caches V5-13's independent 16-layer `facade_binding.v1.json` Texture2DArray.
+## Strictly isolated from V5-02's 24-layer base array; forbids silent fallback.
+func ensure_strict_facade_binding(
+	manifest_path: String = FacadeBindingScript.DEFAULT_MANIFEST_PATH
+) -> RefCounted:
+	if _facade_binding != null and bool(_facade_binding.call("is_ready")) and bool(_facade_binding.get("strict_verified")):
+		if manifest_path == FacadeBindingScript.DEFAULT_MANIFEST_PATH:
+			return _facade_binding
+	var fb: RefCounted = FacadeBindingScript.new()
+	if bool(fb.call("load_strict", manifest_path)):
+		_facade_binding = fb
+		return fb
+	return fb
+
+
+## Binds V5-02's strictly verified 24-layer base ground/road Texture2DArray onto `material`.
+func bind_strict_surface_array(
+	material: ShaderMaterial,
+	enable_surface_array: bool = true,
+	layout_version: int = 2,
+	manifest_path: String = SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH
+) -> Dictionary:
+	var loader: RefCounted = ensure_strict_surface_array_loader(manifest_path)
+	if (not bool(loader.call("is_ready"))) or (not bool(loader.get("strict_verified"))):
+		return {
+			"ok": false,
+			"error": ERR_CANT_OPEN,
+			"verdict": str(loader.get("verdict")),
+			"reason": str(loader.get("last_error")),
+		}
+	var bound: bool = bool(loader.call("bind_to_material", material, enable_surface_array, layout_version))
+	return {
+		"ok": bound,
+		"error": OK if bound else ERR_INVALID_PARAMETER,
+		"verdict": str(loader.get("verdict")),
+		"layer_count": int(loader.get("layer_count")),
+		"reason": "" if bound else str(loader.get("last_error")),
+	}
+
+
+## Binds V5-13's independent 16-layer facade/geology Texture2DArray onto a terrain ShaderMaterial
+## (`seed_terrain_triplanar_pbr.gdshader`) for steep cliffs (layers 13..15) and coastal retaining
+## faces (layer 11) without touching or overwriting V5-02's 24-layer `surface_*_arr`.
+func bind_facade_cliff_strata(
+	terrain_mat: ShaderMaterial,
+	options: Dictionary = {},
+	manifest_path: String = FacadeBindingScript.DEFAULT_MANIFEST_PATH
+) -> Dictionary:
+	var fb: RefCounted = ensure_strict_facade_binding(manifest_path)
+	if (not bool(fb.call("is_ready"))) or (not bool(fb.get("strict_verified"))):
+		return {
+			"ok": false,
+			"error": ERR_CANT_OPEN,
+			"verdict": str(fb.get("verdict")),
+			"reason": str(fb.get("last_error")),
+		}
+	var ok_bind: bool = bool(fb.call("bind_cliff_geology", terrain_mat, options))
+	return {
+		"ok": ok_bind,
+		"error": OK if ok_bind else ERR_INVALID_PARAMETER,
+		"verdict": str(fb.get("verdict")),
+		"layer_count": int(fb.get("layer_count")),
+		"isolated_array": bool(fb.get("isolated_array")),
+		"reason": "" if ok_bind else str(fb.get("last_error")),
+	}
+
+
+## Binds V5-13's independent 16-layer facade/wall Texture2DArray onto a capital cobble/retaining
+## ShaderMaterial (`capital_cobble_relief.gdshader`) for vertical retaining walls (layer 11) and
+## plinth faces (layer 1) while preserving V5-02's 24-layer ground paving on top surfaces.
+func bind_retaining_wall_facade(
+	cobble_mat: ShaderMaterial,
+	options: Dictionary = {},
+	manifest_path: String = FacadeBindingScript.DEFAULT_MANIFEST_PATH
+) -> Dictionary:
+	var fb: RefCounted = ensure_strict_facade_binding(manifest_path)
+	if (not bool(fb.call("is_ready"))) or (not bool(fb.get("strict_verified"))):
+		return {
+			"ok": false,
+			"error": ERR_CANT_OPEN,
+			"verdict": str(fb.get("verdict")),
+			"reason": str(fb.get("last_error")),
+		}
+	var ok_bind: bool = bool(fb.call("bind_retaining_wall", cobble_mat, options))
+	return {
+		"ok": ok_bind,
+		"error": OK if ok_bind else ERR_INVALID_PARAMETER,
+		"verdict": str(fb.get("verdict")),
+		"layer_count": int(fb.get("layer_count")),
+		"isolated_array": bool(fb.get("isolated_array")),
+		"reason": "" if ok_bind else str(fb.get("last_error")),
+	}
+
+
+## Atomically binds v0.7 ground cover + V5-02 strict 24-layer base surface array + V5-13 strict
+## 16-layer independent facade/geology array across BOTH terrain and capital cobble materials.
+func bind_world_surface_and_facade_pair(
+	terrain_mat: ShaderMaterial,
+	cobble_mat: ShaderMaterial,
+	packet: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var pair_err: Error = bind_material_pair(terrain_mat, cobble_mat, packet)
+	if pair_err != OK:
+		return {"ok": false, "error": pair_err, "reason": "bind_material_pair failed"}
+
+	var enable_sa: bool = bool(options.get("enable_surface_array", true))
+	var layout_v: int = int(options.get("layout_version", 2))
+	var sa_t: Dictionary = bind_strict_surface_array(terrain_mat, enable_sa, layout_v)
+	if not bool(sa_t.get("ok", false)):
+		return {"ok": false, "error": int(sa_t.get("error", ERR_CANT_OPEN)), "reason": "terrain surface array: %s" % str(sa_t.get("reason", ""))}
+	var sa_c: Dictionary = bind_strict_surface_array(cobble_mat, enable_sa, layout_v)
+	if not bool(sa_c.get("ok", false)):
+		return {"ok": false, "error": int(sa_c.get("error", ERR_CANT_OPEN)), "reason": "cobble surface array: %s" % str(sa_c.get("reason", ""))}
+
+	var cliff_opts: Dictionary = options.get("cliff_options", {}) as Dictionary
+	var retain_opts: Dictionary = options.get("retaining_options", {}) as Dictionary
+	var fa_t: Dictionary = bind_facade_cliff_strata(terrain_mat, cliff_opts)
+	if not bool(fa_t.get("ok", false)):
+		return {"ok": false, "error": int(fa_t.get("error", ERR_CANT_OPEN)), "reason": "terrain facade geology: %s" % str(fa_t.get("reason", ""))}
+	var fa_c: Dictionary = bind_retaining_wall_facade(cobble_mat, retain_opts)
+	if not bool(fa_c.get("ok", false)):
+		return {"ok": false, "error": int(fa_c.get("error", ERR_CANT_OPEN)), "reason": "cobble retaining facade: %s" % str(fa_c.get("reason", ""))}
+
+	return {
+		"ok": true,
+		"error": OK,
+		"surface_array_verdict": str(sa_t["verdict"]),
+		"surface_array_layers": int(sa_t["layer_count"]),
+		"facade_array_verdict": str(fa_t["verdict"]),
+		"facade_array_layers": int(fa_t["layer_count"]),
+		"isolated_arrays": true,
+	}
+
+
+# ------------------------------------------------------------------------------
 # Reusable Multi-Zone Road, Pavement & Plaza Surface Texture Library API
 # ------------------------------------------------------------------------------
 
@@ -1125,7 +1284,7 @@ static func create_road_pavement_material(
 
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	var binder := SeedGroundMaterialBinding.new()
+	var binder := new()
 	var err: Error = binder.bind_ground_cover(mat, packet)
 	if err != OK:
 		return null
