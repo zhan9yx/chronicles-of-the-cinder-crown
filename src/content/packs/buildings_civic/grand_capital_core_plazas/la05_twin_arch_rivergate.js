@@ -1128,11 +1128,11 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     g.box(lx - 2, PLATE - 16, MID_Z - 2, lx + 2, PLATE - 14, MID_Z + 2, PALETTE.lamp, MAT_LAMP);
   }
 
-  // Inspect all tiles cleanly (tile 0 = 'root', tiles 1..3 = 'part_1..3')
+  // Inspect all tiles cleanly with exact 3D voxel tile offsets so export-assets merges all 4 quadrants
   if (typeof ctx.inspectGrid === 'function') {
-    ctx.inspectGrid(g.tiles[0].g, 'root');
-    for (let ti = 1; ti < g.tiles.length; ti += 1) {
-      ctx.inspectGrid(g.tiles[ti].g, `part_${ti}`);
+    for (let ti = 0; ti < g.tiles.length; ti += 1) {
+      const t = g.tiles[ti];
+      ctx.inspectGrid(t.g, ti === 0 ? 'root' : `part_${ti}`, [t.ox, t.oy, 0]);
     }
   }
 
