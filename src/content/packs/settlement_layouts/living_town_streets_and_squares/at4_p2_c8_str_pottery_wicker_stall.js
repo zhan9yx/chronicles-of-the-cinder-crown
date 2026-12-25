@@ -294,51 +294,51 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const ps of postSpecs) {
     // Tarred-oak moisture foot shoe flush at y = 0..4
-    g.box(ps.x - 1, 0, ps.z - 1, ps.x + 6, 4, ps.z + 6, P.tarredOak);
+    g.box(ps.x - 1, 0, ps.z - 1, ps.x + 6, 4, ps.z + 6, P.tarredOak, 'timber');
     // Main cedar upright post rising to awning frame
-    g.box(ps.x, 5, ps.z, ps.x + 5, ps.topY, ps.z + 5, P.oakDark);
+    g.box(ps.x, 5, ps.z, ps.x + 5, ps.topY, ps.z + 5, P.oakDark, 'timber');
     if (isHighDetail) {
       // Forged-iron base shoe strap & counter-level joint collar
-      g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark);
-      g.box(ps.x - 1, 39, ps.z - 1, ps.x + 6, 41, ps.z + 6, P.ironDark);
-      g.set(ps.x + 2, 40, ps.z + 6, P.brassStud(ps.x + 2, 40, ps.z + 6));
+      g.box(ps.x - 1, 5, ps.z - 1, ps.x + 6, 6, ps.z + 6, P.ironDark, 'forged_metal');
+      g.box(ps.x - 1, 39, ps.z - 1, ps.x + 6, 41, ps.z + 6, P.ironDark, 'forged_metal');
+      g.set(ps.x + 2, 40, ps.z + 6, P.brassStud(ps.x + 2, 40, ps.z + 6), 'brass');
     }
   }
 
   // Lower perimeter bearer rails & open-slat storage deck (y = 10..12, top = 0.234m)
-  g.box(14, 9, 11, 97, 12, 14, P.oakDark);
-  g.box(14, 9, 49, 97, 12, 52, P.oakDark);
-  g.box(10, 9, 15, 13, 12, 48, P.oakDark);
-  g.box(98, 9, 15, 101, 12, 48, P.oakDark);
+  g.box(14, 9, 11, 97, 12, 14, P.oakDark, 'timber');
+  g.box(14, 9, 49, 97, 12, 52, P.oakDark, 'timber');
+  g.box(10, 9, 15, 13, 12, 48, P.oakDark, 'timber');
+  g.box(98, 9, 15, 101, 12, 48, P.oakDark, 'timber');
   for (let sz = 15; sz <= 46; sz += 4) {
-    g.box(14, 11, sz, 97, 12, sz + 2, sz % 8 === 3 ? P.cedarLight : P.cedarMain);
+    g.box(14, 11, sz, 97, 12, sz + 2, sz % 8 === 3 ? P.cedarLight : P.cedarMain, 'timber');
   }
   // Center underside joist under lower storage deck
-  g.box(54, 9, 14, 57, 10, 49, P.oakDark);
+  g.box(54, 9, 14, 57, 10, 49, P.oakDark, 'timber');
 
   // 2. Wide flat mid-tier empty burlap-lined display countertop (y = 42..45, top = 0.828m)
-  g.box(6, 42, 11, 106, 45, 56, P.cedarMain);
+  g.box(6, 42, 11, 106, 45, 56, P.cedarMain, 'timber');
   // Front & side timber apron skirt beneath counter
-  g.box(10, 36, 52, 102, 41, 55, P.oakDark);
-  g.box(10, 36, 14, 13, 41, 52, P.oakDark);
-  g.box(99, 36, 14, 102, 41, 52, P.oakDark);
+  g.box(10, 36, 52, 102, 41, 55, P.oakDark, 'timber');
+  g.box(10, 36, 14, 13, 41, 52, P.oakDark, 'timber');
+  g.box(99, 36, 14, 102, 41, 52, P.oakDark, 'timber');
   // Flush woven burlap cushioning mat inlay across display countertop (strictly empty!)
-  g.box(10, 45, 16, 102, 45, 52, P.burlapMat);
+  g.box(10, 45, 16, 102, 45, 52, P.burlapMat, 'fabric');
   if (isHighDetail) {
     // Decorative wicker-weave apron border along front counter edge
     for (let wx = 12; wx <= 98; wx += 4) {
-      g.box(wx, 38, 55, wx + 2, 40, 55, P.wickerLight);
+      g.box(wx, 38, 55, wx + 2, 40, 55, P.wickerLight, 'thatch');
     }
     // Diagonal timber knee braces under counter corners
     for (let i = 0; i < 8; i += 1) {
-      g.box(15 + i, 29 + i, 50, 17 + i, 31 + i, 52, P.oakDark);
-      g.box(96 - i, 29 + i, 50, 94 - i, 31 + i, 52, P.oakDark);
+      g.box(15 + i, 29 + i, 50, 17 + i, 31 + i, 52, P.oakDark, 'timber');
+      g.box(96 - i, 29 + i, 50, 94 - i, 31 + i, 52, P.oakDark, 'timber');
     }
   }
 
   // 3. Rear stepped two-tier elevated empty pottery display shelves (z = 11..25)
   // Rear woven wicker lattice backrest panel between rear posts (z = 11..12, y = 46..84)
-  g.box(14, 46, 11, 97, 84, 12, P.wickerDark);
+  g.box(14, 46, 11, 97, 84, 12, P.wickerDark, 'thatch');
   if (isHighDetail) {
     // Carve breathable diamond/grid wicker weave openings in backrest
     for (let wy = 50; wy <= 80; wy += 4) {
@@ -348,65 +348,65 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Center vertical oak shelf divider post
-  g.box(54, 46, 12, 57, 84, 16, P.oakDark);
+  g.box(54, 46, 12, 57, 84, 16, P.oakDark, 'timber');
 
   // Mid stepped pottery shelf (y = 58..60, top = 1.098m, z = 12..25) with front safety lip
-  g.box(14, 58, 12, 97, 60, 25, P.cedarLight);
-  g.box(14, 61, 24, 97, 61, 25, P.oakDark);
+  g.box(14, 58, 12, 97, 60, 25, P.cedarLight, 'timber');
+  g.box(14, 61, 24, 97, 61, 25, P.oakDark, 'timber');
   // Upper stepped pottery shelf (y = 74..76, top = 1.386m, z = 12..21) with front safety lip
-  g.box(14, 74, 12, 97, 76, 21, P.cedarLight);
-  g.box(14, 77, 20, 97, 77, 21, P.oakDark);
+  g.box(14, 74, 12, 97, 76, 21, P.cedarLight, 'timber');
+  g.box(14, 77, 20, 97, 77, 21, P.oakDark, 'timber');
   // Side wooden shelf support brackets
   for (const bx of [14, 54, 94]) {
-    g.box(bx, 54, 13, bx + 2, 57, 22, P.oakDark);
-    g.box(bx, 70, 13, bx + 2, 73, 19, P.oakDark);
+    g.box(bx, 54, 13, bx + 2, 57, 22, P.oakDark, 'timber');
+    g.box(bx, 70, 13, bx + 2, 73, 19, P.oakDark, 'timber');
   }
 
   // 4. Overhead slanted wicker-weave timber shade awning frame (z = 7..60, pitching y = 108 -> y = 93)
-  g.box(7, 103, 10, 105, 107, 15, P.oakDark);
-  g.box(7, 91, 48, 105, 95, 53, P.oakDark);
+  g.box(7, 103, 10, 105, 107, 15, P.oakDark, 'timber');
+  g.box(7, 91, 48, 105, 95, 53, P.oakDark, 'timber');
   // Six slanted timber roof rafters
   for (const rx of [10, 28, 46, 65, 83, 100]) {
     for (let z = 7; z <= 60; z += 1) {
       const t = (z - 7) / 53;
       const ry = Math.round(108 - t * 15);
-      g.box(rx, ry, z, rx + 2, ry + 1, z, P.oakDark);
+      g.box(rx, ry, z, rx + 2, ry + 1, z, P.oakDark, 'timber');
     }
   }
   // Alternating woven wicker-reed shade laths spanning across the rafters
   for (let z = 9; z <= 58; z += 3) {
     const t = (z - 7) / 53;
     const ry = Math.round(108 - t * 15) + 2;
-    g.box(8, ry, z, 104, ry, z + 1, z % 6 === 3 ? P.wickerLight : P.wickerDark);
+    g.box(8, ry, z, 104, ry, z + 1, z % 6 === 3 ? P.wickerLight : P.wickerDark, 'thatch');
   }
   // Front scalloped wicker-trimmed eave fascia board (z = 59..60)
-  g.box(7, 90, 59, 105, 93, 60, P.oakDark);
+  g.box(7, 90, 59, 105, 93, 60, P.oakDark, 'timber');
   if (isHighDetail) {
     for (let sx = 9; sx <= 101; sx += 6) {
-      g.box(sx, 88, 59, sx + 3, 89, 60, P.wickerLight);
+      g.box(sx, 88, 59, sx + 3, 89, 60, P.wickerLight, 'thatch');
     }
   }
 
   // 5. Front-left iron-framed wooden price-list plaque (x = 18..48, y = 26..37, z = 55..58)
-  g.box(18, 26, 55, 48, 37, 56, P.ironDark);
-  g.box(20, 27, 56, 46, 36, 58, P.plaqueFace);
+  g.box(18, 26, 55, 48, 37, 56, P.ironDark, 'forged_metal');
+  g.box(20, 27, 56, 46, 36, 58, P.plaqueFace, 'endgrain');
   if (isHighDetail) {
-    g.set(19, 27, 56, P.brassStud(19, 27, 56));
-    g.set(47, 27, 56, P.brassStud(47, 27, 56));
-    g.set(19, 36, 56, P.brassStud(19, 36, 56));
-    g.set(47, 36, 56, P.brassStud(47, 36, 56));
-    g.box(21, 28, 58, 45, 28, 58, P.cedarLight);
-    g.box(21, 35, 58, 45, 35, 58, P.cedarLight);
+    g.set(19, 27, 56, P.brassStud(19, 27, 56), 'brass');
+    g.set(47, 27, 56, P.brassStud(47, 27, 56), 'brass');
+    g.set(19, 36, 56, P.brassStud(19, 36, 56), 'brass');
+    g.set(47, 36, 56, P.brassStud(47, 36, 56), 'brass');
+    g.box(21, 28, 58, 45, 28, 58, P.cedarLight, 'timber');
+    g.box(21, 35, 58, 45, 35, 58, P.cedarLight, 'timber');
     // Tiny terracotta amphora emblem & dark-ink price lines on front plaque
-    g.box(23, 30, 58, 25, 33, 58, P.terracottaMain);
-    g.box(24, 34, 58, 24, 34, 58, P.terracottaDark);
-    g.box(28, 33, 58, 42, 33, 58, P.inkDark);
-    g.box(28, 31, 58, 39, 31, 58, P.inkDark);
-    g.box(28, 29, 58, 41, 29, 58, P.terracottaDark);
+    g.box(23, 30, 58, 25, 33, 58, P.terracottaMain, 'tile');
+    g.box(24, 34, 58, 24, 34, 58, P.terracottaDark, 'tile');
+    g.box(28, 33, 58, 42, 33, 58, P.inkDark, 'timber');
+    g.box(28, 31, 58, 39, 31, 58, P.inkDark, 'timber');
+    g.box(28, 29, 58, 41, 29, 58, P.terracottaDark, 'tile');
   }
 
   // 6. Rich Pottery & Wickerwork Stock (grounded flush on deck/counter/shelves)
-  const placeAmphora = (cx, yBase, cz, maxR, height, bodyFn, trimFn, handles = true) => {
+  const placeAmphora = (cx, yBase, cz, maxR, height, bodyFn, trimFn, handles = true, bodyMat = 'tile', trimMat = bodyMat) => {
     for (let dy = 0; dy < height; dy++) {
       const t = dy / Math.max(1, height - 1);
       // Tapered amphora silhouette: foot -> swelling belly -> narrow neck -> flared lip
@@ -418,13 +418,14 @@ export function build(id = entryId, ctx = {}) {
       const ri = Math.max(1, Math.round(r));
       const isTrim = dy === height - 1 || dy === Math.round(height * 0.48);
       const colFn = isTrim && trimFn ? trimFn : bodyFn;
+      const colMat = isTrim && trimFn ? trimMat : bodyMat;
       for (let dz = -ri; dz <= ri; dz++) {
         for (let dx = -ri; dx <= ri; dx++) {
           const dist = Math.hypot(dx, dz);
           if (dist <= r + 0.25) {
             // Hollow out the top mouth
             if (dy >= height - 2 && dist < Math.max(0.8, r - 1.2)) continue;
-            g.set(cx + dx, yBase + dy, cz + dz, colFn(cx + dx, yBase + dy, cz + dz));
+            g.set(cx + dx, yBase + dy, cz + dz, colFn(cx + dx, yBase + dy, cz + dz), colMat);
           }
         }
       }
@@ -434,9 +435,11 @@ export function build(id = entryId, ctx = {}) {
       const hy1 = yBase + Math.round(height * 0.82);
       const hx = Math.round(maxR) + 1;
       for (const side of [-1, 1]) {
-        g.box(cx + side * (hx - 1), hy0, cz, cx + side * hx, hy1, cz, trimFn || bodyFn);
-        g.set(cx + side * (hx - 1), hy1, cz, (trimFn || bodyFn)(cx + side * (hx - 1), hy1, cz));
-        g.set(cx + side * (hx - 1), hy0, cz, (trimFn || bodyFn)(cx + side * (hx - 1), hy0, cz));
+        const hFn = trimFn || bodyFn;
+        const hMat = trimFn ? trimMat : bodyMat;
+        g.box(cx + side * (hx - 1), hy0, cz, cx + side * hx, hy1, cz, hFn, hMat);
+        g.set(cx + side * (hx - 1), hy1, cz, hFn(cx + side * (hx - 1), hy1, cz), hMat);
+        g.set(cx + side * (hx - 1), hy0, cz, hFn(cx + side * (hx - 1), hy0, cz), hMat);
       }
     }
   };
@@ -445,14 +448,14 @@ export function build(id = entryId, ctx = {}) {
     for (let i = 0; i < matList.length; i++) {
       const by = yBase + i * 3;
       const r = Math.max(2, maxR - (i % 2));
-      const mat = matList[i];
+      const [mat, matKey] = matList[i];
       for (let dy = 0; dy <= 2; dy++) {
         const cr = dy === 0 ? Math.max(1, r - 1) : r;
         for (let dz = -cr; dz <= cr; dz++) {
           for (let dx = -cr; dx <= cr; dx++) {
             const dist = Math.hypot(dx, dz);
             if (dist <= cr + 0.2 && (dy < 2 || dist >= cr - 1.2)) {
-              g.set(cx + dx, by + dy, cz + dz, mat(cx + dx, by + dy, cz + dz));
+              g.set(cx + dx, by + dy, cz + dz, mat(cx + dx, by + dy, cz + dz), matKey);
             }
           }
         }
@@ -462,62 +465,62 @@ export function build(id = entryId, ctx = {}) {
 
   const placeWickerBasket = (x0, yBase, z0, x1, z1, h, withArch = false) => {
     // Solid basket floor grounded on yBase
-    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.wickerDark);
+    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.wickerDark, 'thatch');
     for (let y = yBase + 1; y < yBase + h; y++) {
       const isRim = y === yBase + h - 1;
       const mat = isRim ? P.wickerLight : (y % 2 === 0 ? P.wickerDark : P.wickerLight);
-      g.box(x0, y, z0, x1, y, z0, mat);
-      g.box(x0, y, z1, x1, y, z1, mat);
-      g.box(x0, y, z0, x0, y, z1, mat);
-      g.box(x1, y, z0, x1, y, z1, mat);
+      g.box(x0, y, z0, x1, y, z0, mat, 'thatch');
+      g.box(x0, y, z1, x1, y, z1, mat, 'thatch');
+      g.box(x0, y, z0, x0, y, z1, mat, 'thatch');
+      g.box(x1, y, z0, x1, y, z1, mat, 'thatch');
     }
     // Hollow interior cleanly
     g.clearBox(x0 + 1, yBase + 2, z0 + 1, x1 - 1, yBase + h, z1 - 1);
     if (withArch) {
       const cz = Math.round((z0 + z1) / 2);
       const archH = Math.max(4, Math.round((x1 - x0) * 0.45));
-      g.box(x0, yBase + h, cz, x0 + 1, yBase + h + archH, cz, P.wickerDark);
-      g.box(x1 - 1, yBase + h, cz, x1, yBase + h + archH, cz, P.wickerDark);
-      g.box(x0, yBase + h + archH, cz, x1, yBase + h + archH + 1, cz, P.wickerLight);
+      g.box(x0, yBase + h, cz, x0 + 1, yBase + h + archH, cz, P.wickerDark, 'thatch');
+      g.box(x1 - 1, yBase + h, cz, x1, yBase + h + archH, cz, P.wickerDark, 'thatch');
+      g.box(x0, yBase + h + archH, cz, x1, yBase + h + archH + 1, cz, P.wickerLight, 'thatch');
     }
   };
 
   // 6a. Lower slatted storage deck (top at y=12 -> props at y=13)
-  placeAmphora(26, 13, 28, 6, 19, P.terracottaMain, P.terracottaDark, true);
-  placeAmphora(43, 13, 33, 5, 16, P.terracottaLight, P.terracottaDark, true);
+  placeAmphora(26, 13, 28, 6, 19, P.terracottaMain, P.terracottaDark, true, 'tile', 'tile');
+  placeAmphora(43, 13, 33, 5, 16, P.terracottaLight, P.terracottaDark, true, 'tile', 'tile');
   placeWickerBasket(58, 13, 20, 74, 38, 11, false);
   placeWickerBasket(77, 13, 22, 93, 42, 13, true);
 
   // 6b. Main burlap countertop (top at y=45 -> props at y=46)
   // Left pottery group
-  placeAmphora(22, 46, 29, 5, 16, P.terracottaMain, P.terracottaDark, true);
-  placeAmphora(34, 46, 36, 4, 12, P.amberGlaze, P.terracottaDark, true);
-  placeAmphora(26, 46, 42, 3, 11, P.cobaltGlaze, P.creamGlaze, false);
+  placeAmphora(22, 46, 29, 5, 16, P.terracottaMain, P.terracottaDark, true, 'tile', 'tile');
+  placeAmphora(34, 46, 36, 4, 12, P.amberGlaze, P.terracottaDark, true, 'glaze', 'tile');
+  placeAmphora(26, 46, 42, 3, 11, P.cobaltGlaze, P.creamGlaze, false, 'glaze', 'glaze');
   // Center bowls & teapot
-  placeBowlStack(48, 46, 35, 4, [P.creamGlaze, P.celadonGlaze, P.terracottaMain]);
-  placeAmphora(58, 46, 38, 4, 8, P.terracottaDark, P.brassStud, false);
-  g.box(57, 54, 37, 59, 55, 39, P.terracottaLight);
-  g.box(62, 49, 38, 64, 51, 38, P.terracottaDark);
+  placeBowlStack(48, 46, 35, 4, [[P.creamGlaze, 'glaze'], [P.celadonGlaze, 'glaze'], [P.terracottaMain, 'tile']]);
+  placeAmphora(58, 46, 38, 4, 8, P.terracottaDark, P.brassStud, false, 'tile', 'brass');
+  g.box(57, 54, 37, 59, 55, 39, P.terracottaLight, 'tile');
+  g.box(62, 49, 38, 64, 51, 38, P.terracottaDark, 'tile');
   // Right wicker baskets & celadon vase
   placeWickerBasket(68, 46, 27, 83, 42, 8, false);
   placeWickerBasket(86, 46, 28, 98, 43, 10, true);
-  placeAmphora(77, 46, 47, 3, 11, P.celadonGlaze, P.creamGlaze, false);
+  placeAmphora(77, 46, 47, 3, 11, P.celadonGlaze, P.creamGlaze, false, 'glaze', 'glaze');
 
   // 6c. Mid stepped pottery shelf (top at y=60 -> props at y=61, z=13..23)
-  placeAmphora(21, 61, 18, 3, 11, P.cobaltGlaze, P.cobaltLight, false);
-  placeAmphora(31, 61, 18, 3, 9, P.terracottaMain, P.creamGlaze, true);
-  placeAmphora(43, 61, 18, 3, 10, P.creamGlaze, P.amberGlaze, false);
+  placeAmphora(21, 61, 18, 3, 11, P.cobaltGlaze, P.cobaltLight, false, 'glaze', 'glaze');
+  placeAmphora(31, 61, 18, 3, 9, P.terracottaMain, P.creamGlaze, true, 'tile', 'glaze');
+  placeAmphora(43, 61, 18, 3, 10, P.creamGlaze, P.amberGlaze, false, 'glaze', 'glaze');
   placeWickerBasket(60, 61, 14, 70, 22, 6, false);
-  placeAmphora(78, 61, 18, 3, 11, P.celadonGlaze, P.celadonLight, false);
-  placeAmphora(89, 61, 18, 3, 9, P.amberGlaze, P.terracottaDark, true);
+  placeAmphora(78, 61, 18, 3, 11, P.celadonGlaze, P.celadonLight, false, 'glaze', 'glaze');
+  placeAmphora(89, 61, 18, 3, 9, P.amberGlaze, P.terracottaDark, true, 'glaze', 'tile');
 
   // 6d. Upper stepped pottery shelf (top at y=76 -> props at y=77, z=13..19)
-  placeAmphora(22, 77, 16, 2, 8, P.terracottaLight, P.terracottaDark, false);
-  placeAmphora(32, 77, 16, 2, 9, P.cobaltLight, P.creamGlaze, false);
-  placeAmphora(44, 77, 16, 2, 7, P.celadonLight, P.celadonGlaze, false);
-  placeAmphora(63, 77, 16, 2, 8, P.amberGlaze, P.creamGlaze, false);
+  placeAmphora(22, 77, 16, 2, 8, P.terracottaLight, P.terracottaDark, false, 'tile', 'tile');
+  placeAmphora(32, 77, 16, 2, 9, P.cobaltLight, P.creamGlaze, false, 'glaze', 'glaze');
+  placeAmphora(44, 77, 16, 2, 7, P.celadonLight, P.celadonGlaze, false, 'glaze', 'glaze');
+  placeAmphora(63, 77, 16, 2, 8, P.amberGlaze, P.creamGlaze, false, 'glaze', 'glaze');
   placeWickerBasket(72, 77, 13, 80, 19, 5, false);
-  placeAmphora(88, 77, 16, 2, 9, P.terracottaMain, P.creamGlaze, false);
+  placeAmphora(88, 77, 16, 2, 9, P.terracottaMain, P.creamGlaze, false, 'tile', 'glaze');
 
   ctx.inspectGrid?.(g, 'root');
 

@@ -453,19 +453,19 @@ function buildSlantedTrough(g, x0, x1, zBack, zFront, yBack, yFront, dividerXs) 
   // Solid sloped floor deck (3 voxels thick) + raised side walls (+5 voxels above floor)
   for (let z = zBack; z < zFront; z++) {
     const fy = floorAtZ(z);
-    g.box(x0, fy - 2, z, x1, fy + 1, z + 1, P.pineWarm);
+    g.box(x0, fy - 2, z, x1, fy + 1, z + 1, P.pineWarm, 'timber');
     // Left and right outer retaining side rails
-    g.box(x0, fy + 1, z, x0 + 2, fy + 6, z + 1, P.oakMain);
-    g.box(x1 - 2, fy + 1, z, x1, fy + 6, z + 1, P.oakMain);
+    g.box(x0, fy + 1, z, x0 + 2, fy + 6, z + 1, P.oakMain, 'timber');
+    g.box(x1 - 2, fy + 1, z, x1, fy + 6, z + 1, P.oakMain, 'timber');
     // Internal partition rails forming empty produce bins
     for (const dx of dividerXs) {
-      g.box(dx, fy + 1, z, dx + 2, fy + 5, z + 1, P.oakMain);
+      g.box(dx, fy + 1, z, dx + 2, fy + 5, z + 1, P.oakMain, 'timber');
     }
   }
 
   // Front retaining lip rail and back retaining board
-  g.box(x0, yFront - 1, zFront - 2, x1, yFront + 6, zFront, P.oakDark);
-  g.box(x0, yBack, zBack, x1, yBack + 7, zBack + 2, P.oakDark);
+  g.box(x0, yFront - 1, zFront - 2, x1, yFront + 6, zFront, P.oakDark, 'timber');
+  g.box(x0, yBack, zBack, x1, yBack + 7, zBack + 2, P.oakDark, 'timber');
 
   // Explicitly carve all empty bin cavities cleanly via g.clear(...)
   const binBounds = [x0 + 2, ...dividerXs.flatMap((d) => [d, d + 2]), x1 - 2];
@@ -502,23 +502,23 @@ export function build(idOrThree = entryId, ctx = {}) {
     [57, 51],
   ];
   for (const [fx, fz] of footCoords) {
-    g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.curbStoneDark);
-    g.box(fx + 1, 2, fz + 1, fx + 7, 4, fz + 7, P.curbStone);
+    g.box(fx, 0, fz, fx + 8, 2, fz + 8, P.curbStoneDark, 'ashlar');
+    g.box(fx + 1, 2, fz + 1, fx + 7, 4, fz + 7, P.curbStone, 'ashlar');
   }
 
   // 2. Main oak corner and center structural posts
   // Rear tall awning posts (y=4..107)
-  g.box(11, 4, 15, 15, 107, 19, P.oakDark);
-  g.box(107, 4, 15, 111, 107, 19, P.oakDark);
+  g.box(11, 4, 15, 15, 107, 19, P.oakDark, 'timber');
+  g.box(107, 4, 15, 111, 107, 19, P.oakDark, 'timber');
   // Front awning posts (y=4..93)
-  g.box(11, 4, 53, 15, 93, 57, P.oakDark);
-  g.box(107, 4, 53, 111, 93, 57, P.oakDark);
+  g.box(11, 4, 53, 15, 93, 57, P.oakDark, 'timber');
+  g.box(107, 4, 53, 111, 93, 57, P.oakDark, 'timber');
   // Center counter support posts (rear y=4..48, front y=4..32)
-  g.box(59, 4, 15, 63, 48, 19, P.oakMain);
-  g.box(59, 4, 53, 63, 32, 57, P.oakMain);
+  g.box(59, 4, 15, 63, 48, 19, P.oakMain, 'timber');
+  g.box(59, 4, 53, 63, 32, 57, P.oakMain, 'timber');
   // Right-side packing counter divider posts
-  g.box(86, 4, 18, 89, 41, 22, P.oakMain);
-  g.box(86, 4, 52, 89, 41, 56, P.oakMain);
+  g.box(86, 4, 18, 89, 41, 22, P.oakMain, 'timber');
+  g.box(86, 4, 52, 89, 41, 56, P.oakMain, 'timber');
 
   // Forged-iron base collar straps on the 4 corner posts
   for (const [px, pz] of [
@@ -528,17 +528,17 @@ export function build(idOrThree = entryId, ctx = {}) {
     [107, 53],
   ]) {
     g.box(px - 1, 4, pz - 1, px + 5, 7, pz + 5, P.forgedIron, 'forged_metal');
-    g.box(px, 4, pz, px + 4, 7, pz + 4, P.oakDark);
+    g.box(px, 4, pz, px + 4, 7, pz + 4, P.oakDark, 'timber');
   }
 
   // 3. Lower ventilated slatted crate-storage rack (y=11..15)
-  g.box(15, 11, 16, 107, 14, 19, P.oakMain);
-  g.box(15, 11, 52, 107, 14, 55, P.oakMain);
-  g.box(11, 11, 19, 15, 14, 52, P.oakMain);
-  g.box(107, 11, 19, 111, 14, 52, P.oakMain);
+  g.box(15, 11, 16, 107, 14, 19, P.oakMain, 'timber');
+  g.box(15, 11, 52, 107, 14, 55, P.oakMain, 'timber');
+  g.box(11, 11, 19, 15, 14, 52, P.oakMain, 'timber');
+  g.box(107, 11, 19, 111, 14, 52, P.oakMain, 'timber');
   // Transverse ventilation slats across the lower rack with hollowed air gaps
   for (let sx = 17; sx <= 103; sx += 5) {
-    g.box(sx, 13, 18, sx + 3, 15, 53, P.pineWarm);
+    g.box(sx, 13, 18, sx + 3, 15, 53, P.pineWarm, 'timber');
     for (let gx = sx + 3; gx < Math.min(sx + 5, 107); gx++) {
       for (let z = 19; z < 52; z++) {
         g.clear(gx, 13, z);
@@ -548,11 +548,11 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // Under-counter longitudinal tie beams & front fascia apron
-  g.box(11, 25, 54, 111, 29, 57, P.oakMain);
-  g.box(11, 42, 16, 89, 46, 19, P.oakMain);
+  g.box(11, 25, 54, 111, 29, 57, P.oakMain, 'timber');
+  g.box(11, 42, 16, 89, 46, 19, P.oakMain, 'timber');
   // Side cross-bearers supporting the two-tier troughs
   for (const bx of [12, 37, 61, 86]) {
-    g.box(bx, 27, 18, bx + 3, 30, 55, P.oakDark);
+    g.box(bx, 27, 18, bx + 3, 30, 55, P.oakDark, 'timber');
   }
 
   // 4. Two-tier slanted wooden produce display troughs (x=12..88)
@@ -566,7 +566,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   const upperFloorY = (z) => Math.round(53 + (44 - 53) * Math.max(0, Math.min(1, (z - 17) / (38 - 17))));
 
   // Helper: sculpted rounded vegetable/fruit sitting flush on yBase
-  const placeRoundVeg = (cx, yBase, cz, rx, ry, rz, bodyFn, topFn, stemFn) => {
+  const placeRoundVeg = (cx, yBase, cz, rx, ry, rz, bodyFn, topFn, stemFn, bodyMat = 'foliage', topMat = bodyMat, stemMat = 'foliage') => {
     for (let dy = 0; dy <= ry * 2; dy++) {
       const ny = (dy - ry) / Math.max(0.5, ry);
       for (let dz = -rz; dz <= rz; dz++) {
@@ -577,33 +577,34 @@ export function build(idOrThree = entryId, ctx = {}) {
             const x = cx + dx;
             const y = yBase + dy;
             const z = cz + dz;
-            g.set(x, y, z, (dy >= ry + 1 && topFn ? topFn : bodyFn)(x, y, z));
+            const useTop = dy >= ry + 1 && topFn;
+            g.set(x, y, z, (useTop ? topFn : bodyFn)(x, y, z), useTop ? topMat : bodyMat);
           }
         }
       }
     }
     if (stemFn) {
-      g.set(cx, yBase + ry * 2 + 1, cz, stemFn(cx, yBase + ry * 2 + 1, cz));
+      g.set(cx, yBase + ry * 2 + 1, cz, stemFn(cx, yBase + ry * 2 + 1, cz), stemMat);
     }
   };
 
   // Helper: slatted wooden harvest crate with overflowing produce on lower rack
   const placeHarvestCrate = (x0, yBase, z0, x1, z1, h, produceFn) => {
     // Solid crate bottom flush on yBase
-    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.pineWarm);
+    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.pineWarm, 'timber');
     // Corner posts
     for (const [px, pz] of [[x0, z0], [x1 - 1, z0], [x0, z1 - 1], [x1 - 1, z1 - 1]]) {
-      g.box(px, yBase + 1, pz, px + 1, yBase + h, pz + 1, P.oakDark);
+      g.box(px, yBase + 1, pz, px + 1, yBase + h, pz + 1, P.oakDark, 'timber');
     }
     // Side slats (two horizontal bands)
     for (const sy of [yBase + 2, yBase + h - 2]) {
-      g.box(x0, sy, z0, x1, sy + 1, z0, P.pineLight);
-      g.box(x0, sy, z1, x1, sy + 1, z1, P.pineLight);
-      g.box(x0, sy, z0, x0, sy + 1, z1, P.pineLight);
-      g.box(x1, sy, z0, x1, sy + 1, z1, P.pineLight);
+      g.box(x0, sy, z0, x1, sy + 1, z0, P.pineLight, 'timber');
+      g.box(x0, sy, z1, x1, sy + 1, z1, P.pineLight, 'timber');
+      g.box(x0, sy, z0, x0, sy + 1, z1, P.pineLight, 'timber');
+      g.box(x1, sy, z0, x1, sy + 1, z1, P.pineLight, 'timber');
     }
     // Mound fill inside crate
-    g.box(x0 + 1, yBase + 2, z0 + 1, x1 - 1, yBase + h - 2, z1 - 1, P.wickerDark);
+    g.box(x0 + 1, yBase + 2, z0 + 1, x1 - 1, yBase + h - 2, z1 - 1, P.wickerDark, 'thatch');
     produceFn(x0 + 2, yBase + h - 1, z0 + 2, x1 - 2, z1 - 2);
   };
 
@@ -612,7 +613,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     const fy = lowerFloorY(z) + 2;
     for (let x = 17; x <= 33; x += 5) {
       const isRadish = (x + z) % 3 === 0;
-      placeRoundVeg(x, fy, z, 2, 2, 2, isRadish ? P.radishPink : P.tomatoRed, isRadish ? P.tomatoDark : P.tomatoDark, P.leafGreen);
+      placeRoundVeg(x, fy, z, 2, 2, 2, isRadish ? P.radishPink : P.tomatoRed, isRadish ? P.tomatoDark : P.tomatoDark, P.leafGreen, isRadish ? 'foliage' : 'glaze', isRadish ? 'foliage' : 'glaze', 'foliage');
     }
   }
   // 4b. Lower Center Bin (x=40..60, z=41..56): Vibrant orange carrots with leafy green tops
@@ -623,11 +624,11 @@ export function build(idOrThree = entryId, ctx = {}) {
       const isTop = z <= 44;
       const isTip = z >= 52;
       if (isTop) {
-        g.box(bx - 1, fy, z, bx + 2, fy + 2, z, P.leafGreen);
+        g.box(bx - 1, fy, z, bx + 2, fy + 2, z, P.leafGreen, 'foliage');
       } else {
-        g.box(bx, fy, z, bx + 2, fy + (isTip ? 1 : 2), z, z % 2 === 0 ? P.carrotOrange : P.carrotDeep);
+        g.box(bx, fy, z, bx + 2, fy + (isTip ? 1 : 2), z, z % 2 === 0 ? P.carrotOrange : P.carrotDeep, 'foliage');
         if (row % 2 === 0 && z >= 46 && z <= 51) {
-          g.box(bx, fy + 3, z, bx + 1, fy + 3, z, P.carrotOrange);
+          g.box(bx, fy + 3, z, bx + 1, fy + 3, z, P.carrotOrange, 'foliage');
         }
       }
     }
@@ -649,7 +650,7 @@ export function build(idOrThree = entryId, ctx = {}) {
           const nx = dx / rx;
           if (nx * nx + ny * ny + nz * nz <= 1.02) {
             const stripe = Math.abs(dx) % 2 === 0;
-            g.set(mx + dx, fy + dy, mz + dz, (stripe ? P.melonStripe : dy >= ry + 1 ? P.melonPale : P.melonGreen)(mx + dx, fy + dy, mz + dz));
+            g.set(mx + dx, fy + dy, mz + dz, (stripe ? P.melonStripe : dy >= ry + 1 ? P.melonPale : P.melonGreen)(mx + dx, fy + dy, mz + dz), 'glaze');
           }
         }
       }
@@ -659,32 +660,32 @@ export function build(idOrThree = entryId, ctx = {}) {
   // 4d. Upper Left Bin (x=15..35, z=20..35): Layered green cabbages / leafy heads
   for (const [cx, cz] of [[20, 24], [30, 24], [21, 32], [31, 32]]) {
     const fy = upperFloorY(cz) + 2;
-    placeRoundVeg(cx, fy, cz, 3, 3, 3, P.cabbageDark, P.cabbageMid, P.cabbageHeart);
-    g.box(cx - 1, fy + 5, cz - 1, cx + 1, fy + 6, cz + 1, P.cabbageHeart);
+    placeRoundVeg(cx, fy, cz, 3, 3, 3, P.cabbageDark, P.cabbageMid, P.cabbageHeart, 'foliage', 'foliage', 'foliage');
+    g.box(cx - 1, fy + 5, cz - 1, cx + 1, fy + 6, cz + 1, P.cabbageHeart, 'foliage');
   }
   // 4e. Upper Center Bin (x=40..60, z=20..35): Deep purple eggplants & golden onions
   for (let ex = 42; ex <= 50; ex += 4) {
     for (const ez of [23, 30]) {
       const fy = upperFloorY(ez) + 2;
-      g.box(ex, fy, ez, ex + 2, fy + 2, ez + 4, P.eggplantPurple);
-      g.box(ex + 1, fy + 3, ez + 1, ex + 1, fy + 3, ez + 3, P.eggplantDark);
-      g.set(ex + 1, fy + 2, ez, P.leafGreen(ex + 1, fy + 2, ez));
+      g.box(ex, fy, ez, ex + 2, fy + 2, ez + 4, P.eggplantPurple, 'glaze');
+      g.box(ex + 1, fy + 3, ez + 1, ex + 1, fy + 3, ez + 3, P.eggplantDark, 'glaze');
+      g.set(ex + 1, fy + 2, ez, P.leafGreen(ex + 1, fy + 2, ez), 'foliage');
     }
   }
   for (const [ox, oz] of [[55, 24], [59, 25], [56, 31], [59, 32]]) {
     const fy = upperFloorY(oz) + 2;
-    placeRoundVeg(ox, fy, oz, 2, 2, 2, P.onionGold, P.onionGold, P.potatoTan);
+    placeRoundVeg(ox, fy, oz, 2, 2, 2, P.onionGold, P.onionGold, P.potatoTan, 'foliage', 'foliage', 'foliage');
   }
   // 4f. Upper Right Bin (x=65..84, z=20..35): Bright green bell peppers & tied scallion bunches
   for (const [px, pz] of [[69, 24], [75, 24], [81, 24]]) {
     const fy = upperFloorY(pz) + 2;
-    placeRoundVeg(px, fy, pz, 2, 2, 2, P.pepperGreen, P.cabbageHeart, P.cabbageDark);
+    placeRoundVeg(px, fy, pz, 2, 2, 2, P.pepperGreen, P.cabbageHeart, P.cabbageDark, 'glaze', 'glaze', 'foliage');
   }
   for (let sx = 67; sx <= 82; sx += 5) {
     for (let z = 29; z <= 35; z++) {
       const fy = upperFloorY(z) + 2;
-      g.box(sx, fy, z, sx + 2, fy + 1, z, z >= 33 ? P.scallionWhite : P.leafGreen);
-      if (z === 32) g.box(sx, fy + 2, z, sx + 2, fy + 2, z, P.wickerDark);
+      g.box(sx, fy, z, sx + 2, fy + 1, z, z >= 33 ? P.scallionWhite : P.leafGreen, 'foliage');
+      if (z === 32) g.box(sx, fy + 2, z, sx + 2, fy + 2, z, P.wickerDark, 'thatch');
     }
   }
 
@@ -692,71 +693,71 @@ export function build(idOrThree = entryId, ctx = {}) {
   placeHarvestCrate(18, 16, 24, 38, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
     for (let z = iz0; z <= iz1; z += 4) {
       for (let x = ix0; x <= ix1; x += 4) {
-        placeRoundVeg(x, iy, z, 2, 2, 2, P.potatoTan, P.onionGold, null);
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.potatoTan, P.onionGold, null, 'foliage', 'foliage');
       }
     }
   });
   placeHarvestCrate(42, 16, 24, 62, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
     for (let z = iz0; z <= iz1; z += 4) {
       for (let x = ix0; x <= ix1; x += 4) {
-        placeRoundVeg(x, iy, z, 2, 2, 2, P.onionGold, P.carrotOrange, null);
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.onionGold, P.carrotOrange, null, 'foliage', 'foliage');
       }
     }
   });
   placeHarvestCrate(66, 16, 24, 84, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
     for (let z = iz0; z <= iz1; z += 5) {
       for (let x = ix0; x <= ix1; x += 5) {
-        placeRoundVeg(x, iy, z, 2, 2, 2, P.cabbageMid, P.cabbageHeart, null);
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.cabbageMid, P.cabbageHeart, null, 'foliage', 'foliage');
       }
     }
   });
 
   // 5. Right-side flat weighing & packing pine shelf (x=88..112, y=38..41, z=21..56)
-  g.box(88, 37, 21, 112, 39, 56, P.oakMain);
-  g.box(88, 39, 21, 112, 41, 56, P.pineLight);
+  g.box(88, 37, 21, 112, 39, 56, P.oakMain, 'timber');
+  g.box(88, 39, 21, 112, 41, 56, P.pineLight, 'timber');
   // Low protective back and right-side curb rails
-  g.box(88, 41, 21, 112, 44, 23, P.oakDark);
-  g.box(110, 41, 21, 112, 44, 56, P.oakDark);
+  g.box(88, 41, 21, 112, 44, 23, P.oakDark, 'timber');
+  g.box(110, 41, 21, 112, 44, 56, P.oakDark, 'timber');
   // Subtle brass corner corner-clips on the front-right packing desk edge
-  g.box(109, 39, 54, 112, 41, 56, P.brassBolt, 'forged_metal');
+  g.box(109, 39, 54, 112, 41, 56, P.brassBolt, 'brass');
 
   // Small woven wicker produce basket on back half of packing shelf (grounded at y=42)
-  g.box(92, 42, 26, 106, 47, 38, P.wickerDark);
-  g.box(93, 43, 27, 105, 48, 37, P.wickerLight);
+  g.box(92, 42, 26, 106, 47, 38, P.wickerDark, 'thatch');
+  g.box(93, 43, 27, 105, 48, 37, P.wickerLight, 'thatch');
   g.clearBox(94, 45, 28, 104, 48, 36);
   for (const [tx, tz] of [[96, 30], [101, 30], [98, 34], [102, 34]]) {
-    placeRoundVeg(tx, 45, tz, 2, 2, 2, P.tomatoRed, P.tomatoDark, P.leafGreen);
+    placeRoundVeg(tx, 45, tz, 2, 2, 2, P.tomatoRed, P.tomatoDark, P.leafGreen, 'glaze', 'glaze', 'foliage');
   }
   // Small brass weighing pan & weight cylinder on front half of packing shelf (y=42)
-  g.box(94, 42, 44, 102, 43, 52, P.brassCup, 'forged_metal');
+  g.box(94, 42, 44, 102, 43, 52, P.brassCup, 'brass');
   g.box(95, 44, 45, 101, 44, 51, P.forgedIron, 'forged_metal');
-  g.box(104, 42, 45, 106, 45, 47, P.brassBolt, 'forged_metal');
+  g.box(104, 42, 45, 106, 45, 47, P.brassBolt, 'brass');
 
   // 6. Morning-market framed slate chalkboard price sign (x=90..108, y=58..74, z=53..56)
   // Hanging iron rods from the front awning header down to the sign frame
   g.box(93, 74, 54, 94, 91, 55, P.forgedIron, 'forged_metal');
   g.box(104, 74, 54, 105, 91, 55, P.forgedIron, 'forged_metal');
   // Pine outer frame
-  g.box(90, 58, 53, 108, 74, 56, P.pineWarm);
+  g.box(90, 58, 53, 108, 74, 56, P.pineWarm, 'timber');
   // Recessed dark slate writing face clearly visible on +Z front (clear z=55..56 inside frame!)
   g.clearBox(92, 60, 55, 106, 72, 56);
-  g.box(92, 60, 54, 106, 72, 54, P.slateBoard);
+  g.box(92, 60, 54, 106, 72, 54, P.slateBoard, 'tile');
   // Crisp chalk horizontal header rule & produce price lines on z=54
-  g.box(93, 70, 54, 105, 70, 54, P.chalkWhite);
-  g.box(93, 67, 54, 99, 67, 54, P.chalkWhite);
-  g.box(102, 67, 54, 105, 67, 54, P.onionGold);
-  g.box(93, 64, 54, 100, 64, 54, P.chalkWhite);
-  g.box(102, 64, 54, 105, 64, 54, P.onionGold);
-  g.box(93, 61, 54, 98, 61, 54, P.chalkWhite);
-  g.box(102, 61, 54, 105, 61, 54, P.onionGold);
+  g.box(93, 70, 54, 105, 70, 54, P.chalkWhite, 'plaster');
+  g.box(93, 67, 54, 99, 67, 54, P.chalkWhite, 'plaster');
+  g.box(102, 67, 54, 105, 67, 54, P.onionGold, 'plaster');
+  g.box(93, 64, 54, 100, 64, 54, P.chalkWhite, 'plaster');
+  g.box(102, 64, 54, 105, 64, 54, P.onionGold, 'plaster');
+  g.box(93, 61, 54, 98, 61, 54, P.chalkWhite, 'plaster');
+  g.box(102, 61, 54, 105, 61, 54, P.onionGold, 'plaster');
   // Bottom empty chalk ledge
-  g.box(91, 58, 56, 107, 59, 58, P.oakMain);
+  g.box(91, 58, 56, 107, 59, 58, P.oakMain, 'timber');
 
   // 7. Side-mounted empty forged-iron cantilevered weighing hook arm (x=111..118, y=67..84, z=53..57)
   // Wall mounting plate bolted to right front post
   g.box(111, 67, 53, 113, 84, 57, P.forgedIron, 'forged_metal');
-  g.set(112, 69, 55, P.brassBolt(112, 69, 55), 'forged_metal');
-  g.set(112, 82, 55, P.brassBolt(112, 82, 55), 'forged_metal');
+  g.set(112, 69, 55, P.brassBolt(112, 69, 55), 'brass');
+  g.set(112, 82, 55, P.brassBolt(112, 82, 55), 'brass');
   // Horizontal cantilevered arm
   g.box(112, 80, 54, 118, 82, 56, P.forgedIron, 'forged_metal');
   // Diagonal forged-iron brace strut
@@ -770,16 +771,16 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 8. Slanted timber awning frame, rafters, striped roof & scalloped eaves valance (y=85..112)
   // Rear ridge header and front eaves header
-  g.box(8, 104, 14, 114, 108, 19, P.oakDark);
-  g.box(8, 91, 53, 114, 95, 58, P.oakDark);
+  g.box(8, 104, 14, 114, 108, 19, P.oakDark, 'timber');
+  g.box(8, 91, 53, 114, 95, 58, P.oakDark, 'timber');
   // Diagonal timber knee braces at the 4 corner posts
   for (let k = 0; k < 7; k++) {
     // Front left & right knee braces along X
-    g.box(15 + k, 84 + k, 54, 17 + k, 86 + k, 56, P.oakMain);
-    g.box(105 - k, 84 + k, 54, 107 - k, 86 + k, 56, P.oakMain);
+    g.box(15 + k, 84 + k, 54, 17 + k, 86 + k, 56, P.oakMain, 'timber');
+    g.box(105 - k, 84 + k, 54, 107 - k, 86 + k, 56, P.oakMain, 'timber');
     // Side knee braces along Z
-    g.box(12, 95 + k, 19 + k, 14, 97 + k, 21 + k, P.oakMain);
-    g.box(108, 95 + k, 19 + k, 110, 97 + k, 21 + k, P.oakMain);
+    g.box(12, 95 + k, 19 + k, 14, 97 + k, 21 + k, P.oakMain, 'timber');
+    g.box(108, 95 + k, 19 + k, 110, 97 + k, 21 + k, P.oakMain, 'timber');
   }
 
   // 5 sloped rafters and striped sage-and-cream awning roof sheathing (z=9..64)
@@ -791,7 +792,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     const ry = roofYAtZ(z);
     // Rafters underneath
     for (const rx of [12, 36, 61, 86, 110]) {
-      g.box(rx - 1, ry - 2, z, rx + 1, ry, z + 1, P.oakMain);
+      g.box(rx - 1, ry - 2, z, rx + 1, ry, z + 1, P.oakMain, 'timber');
     }
     // Banded sage-green and cream awning roof panels (8-voxel stripes for clean greedy meshing)
     for (let stripeIdx = 0; stripeIdx < 14; stripeIdx++) {
@@ -799,7 +800,7 @@ export function build(idOrThree = entryId, ctx = {}) {
       const sx1 = Math.min(115, sx0 + 8);
       if (sx0 >= sx1) break;
       const mat = stripeIdx % 2 === 0 ? P.awningSage : P.awningCream;
-      g.box(sx0, ry, z, sx1, ry + 2, z + 1, mat);
+      g.box(sx0, ry, z, sx1, ry + 2, z + 1, mat, 'fabric');
     }
   }
 
@@ -810,11 +811,11 @@ export function build(idOrThree = entryId, ctx = {}) {
     if (sx0 >= sx1) break;
     const mat = stripeIdx % 2 === 0 ? P.awningSage : P.awningCream;
     // Upper band of valance
-    g.box(sx0, 88, 63, sx1, 92, 65, mat);
+    g.box(sx0, 88, 63, sx1, 92, 65, mat, 'fabric');
     // Rounded scallop tip at center of each stripe
     if (sx1 - sx0 >= 6) {
-      g.box(sx0 + 1, 87, 63, sx1 - 1, 88, 65, mat);
-      g.box(sx0 + 2, 86, 63, sx1 - 2, 87, 65, P.awningTrim);
+      g.box(sx0 + 1, 87, 63, sx1 - 1, 88, 65, mat, 'fabric');
+      g.box(sx0 + 2, 86, 63, sx1 - 2, 87, 65, P.awningTrim, 'fabric');
     }
   }
 

@@ -287,93 +287,97 @@ function createPainters() {
 
 function buildFloorBaseAndTeaCounter(g, P, isHighDetail) {
   // Moisture-proof walnut floor sills resting strictly flush on Y = 0 (y = 0..4)
-  g.box(8, 0, 10, 116, 4, 15, P.walnutDeep);
-  g.box(8, 0, 52, 116, 4, 70, P.walnutDeep);
-  g.box(8, 0, 15, 13, 4, 52, P.walnutDeep);
-  g.box(111, 0, 15, 116, 4, 52, P.walnutDeep);
+  g.box(8, 0, 10, 116, 4, 15, P.walnutDeep, 'timber');
+  g.box(8, 0, 52, 116, 4, 70, P.walnutDeep, 'timber');
+  g.box(8, 0, 15, 13, 4, 52, P.walnutDeep, 'timber');
+  g.box(111, 0, 15, 116, 4, 52, P.walnutDeep, 'timber');
 
   // Front tea-tasting counter cabinet carcass (x = 8..116, z = 52..70, y = 5..52)
-  g.box(8, 5, 52, 116, 52, 70, P.walnutMain);
+  g.box(8, 5, 52, 116, 52, 70, P.walnutMain, 'timber');
 
   // Genuinely hollow dual rear tea-canister storage cubby bays via g.clearBox
   g.clearBox(13, 6, 52, 60, 51, 66);
   g.clearBox(64, 6, 52, 111, 51, 66);
   // Internal horizontal tea-canister shelves inside both rear bays
-  g.box(13, 27, 53, 60, 29, 66, P.walnutDeep);
-  g.box(64, 27, 53, 111, 29, 66, P.walnutDeep);
+  g.box(13, 27, 53, 60, 29, 66, P.walnutDeep, 'timber');
+  g.box(64, 27, 53, 111, 29, 66, P.walnutDeep, 'timber');
 
   // Elegant front walnut & bamboo-slat counter facade (z = 70..71)
-  g.box(8, 5, 70, 116, 9, 71, P.walnutDeep);
-  g.box(8, 46, 70, 116, 52, 71, P.walnutDeep);
+  g.box(8, 5, 70, 116, 9, 71, P.walnutDeep, 'timber');
+  g.box(8, 46, 70, 116, 52, 71, P.walnutDeep, 'timber');
   for (const sx of [8, 44, 78, 114]) {
-    g.box(sx, 5, 70, sx + 2, 52, 71, P.walnutDeep);
+    g.box(sx, 5, 70, sx + 2, 52, 71, P.walnutDeep, 'timber');
   }
   if (isHighDetail) {
     // Vertical slender bamboo slats inset across front tea-counter bays
     for (let bx = 14; bx <= 110; bx += 4) {
       if ((bx >= 43 && bx <= 47) || (bx >= 77 && bx <= 81)) continue;
-      g.box(bx, 10, 71, bx, 45, 71, P.bambooGreen);
+      g.box(bx, 10, 71, bx, 45, 71, P.bambooGreen, 'timber');
     }
     // Celadon-green horizontal tea-house frieze band under front lip
-    g.box(11, 48, 71, 113, 50, 71, P.celadonStripe);
+    g.box(11, 48, 71, 113, 50, 71, P.celadonStripe, 'glaze');
   }
 
   // Wide smooth bare walnut tea-tasting countertop (y = 53..55 -> SURFACE_TOP_Y = 0.952m)
-  g.box(6, 53, 50, 118, 54, 72, P.walnutMain);
-  g.box(7, 55, 51, 117, 55, 71, P.walnutLight);
+  g.box(6, 53, 50, 118, 54, 72, P.walnutMain, 'timber');
+  g.box(7, 55, 51, 117, 55, 71, P.walnutLight, 'timber');
 
   // Inset copper-trimmed gongfu tea drainage grate flush in countertop center (x = 48..76, z = 55..63)
-  g.box(48, 54, 55, 76, 55, 63, P.copperTrim, MAT_METAL);
+  g.box(48, 54, 55, 76, 55, 63, P.copperTrim, 'brass');
   g.clearBox(50, 55, 57, 74, 55, 61);
   g.box(50, 54, 57, 74, 54, 61, P.ironDark, MAT_METAL);
   const drainStep = isHighDetail ? 2 : 4;
   for (let dx = 51; dx <= 73; dx += drainStep) {
-    g.box(dx, 55, 57, dx, 55, 61, P.brassBar, MAT_METAL);
+    g.box(dx, 55, 57, dx, 55, 61, P.brassBar, 'brass');
   }
 }
 
 function buildColumnsLatticeAndShelves(g, P, isHighDetail) {
   // Four bamboo-noded walnut corner columns rising from floor sills to eaves (y = 4..108)
   for (const px of [9, 112]) {
-    g.box(px, 4, 11, px + 3, 104, 14, P.bambooGreen);
-    g.box(px, 4, 66, px + 3, 112, 69, P.bambooGreen);
+    g.box(px, 4, 11, px + 3, 104, 14, P.bambooGreen, 'timber');
+    g.box(px, 4, 66, px + 3, 112, 69, P.bambooGreen, 'timber');
     if (isHighDetail) {
       for (const ny of [24, 44, 64, 84, 100]) {
-        g.box(px - 1, ny, 10, px + 4, ny + 1, 15, P.bambooNode);
-        g.box(px - 1, ny, 65, px + 4, ny + 1, 70, P.bambooNode);
+        g.box(px - 1, ny, 10, px + 4, ny + 1, 15, P.bambooNode, 'timber');
+        g.box(px - 1, ny, 65, px + 4, ny + 1, 70, P.bambooNode, 'timber');
       }
     }
   }
 
   // Rear airy bamboo lattice screen behind the tea-master area (z = 10..11, y = 5..102)
-  g.box(12, 5, 10, 112, 10, 11, P.walnutDeep);
-  g.box(12, 98, 10, 112, 102, 11, P.walnutDeep);
+  g.box(12, 5, 10, 112, 10, 11, P.walnutDeep, 'timber');
+  g.box(12, 98, 10, 112, 102, 11, P.walnutDeep, 'timber');
   const slatStep = isHighDetail ? 6 : 12;
   for (let vx = 16; vx <= 108; vx += slatStep) {
-    g.box(vx, 10, 10, vx + 1, 98, 11, P.bambooGreen);
+    g.box(vx, 10, 10, vx + 1, 98, 11, P.bambooGreen, 'timber');
   }
   for (const hy of [30, 56, 82]) {
-    g.box(12, hy, 10, 112, hy + 1, 11, P.bambooNode);
+    g.box(12, hy, 10, 112, hy + 1, 11, P.bambooNode, 'timber');
   }
 
   // Two pure empty walnut teaware display shelves along rear lattice (y = 42..44 and y = 68..70)
   for (const sy of [42, 68]) {
-    g.box(13, sy, 12, 111, sy + 2, 24, P.walnutLight);
+    g.box(13, sy, 12, 111, sy + 2, 24, P.walnutLight, 'timber');
     if (isHighDetail) {
-      g.box(13, sy, 23, 111, sy + 1, 24, P.walnutDeep);
+      g.box(13, sy, 23, 111, sy + 1, 24, P.walnutDeep, 'timber');
       for (const kx of [15, 48, 76, 107]) {
-        g.box(kx, sy - 3, 12, kx + 2, sy - 1, 22, P.walnutDeep);
+        g.box(kx, sy - 3, 12, kx + 2, sy - 1, 22, P.walnutDeep, 'timber');
       }
     }
   }
 }
 
 function buildSpringCanopyAndSignboard(g, P, isHighDetail) {
-  // Upper walnut perimeter eave beams linking all 4 bamboo columns
-  g.box(9, 102, 11, 115, 105, 14, P.walnutDeep);
-  g.box(9, 109, 66, 115, 112, 69, P.walnutDeep);
-  g.box(9, 103, 14, 12, 110, 66, P.walnutDeep);
-  g.box(112, 103, 14, 115, 110, 66, P.walnutDeep);
+  // Upper walnut perimeter eave beams linking all 4 bamboo columns (side rafters sloped strictly beneath canopy)
+  g.box(9, 102, 11, 115, 105, 14, P.walnutDeep, 'timber');
+  g.box(9, 109, 66, 115, 112, 69, P.walnutDeep, 'timber');
+  for (let z = 14; z <= 66; z += 1) {
+    const t = (z - 6) / (76 - 6);
+    const beamTop = Math.round(106 + t * 11) - 1;
+    g.box(9, beamTop - 3, z, 12, beamTop, z, P.walnutDeep, 'timber');
+    g.box(112, beamTop - 3, z, 115, beamTop, z, P.walnutDeep, 'timber');
+  }
 
   // Light celadon-and-cream striped pitched spring awning canopy (z = 6..76) with gently upturned outer eaves
   for (let z = 6; z <= 76; z += 1) {
@@ -382,7 +386,7 @@ function buildSpringCanopyAndSignboard(g, P, isHighDetail) {
     for (let x = 4; x <= 120; x += 8) {
       const stripe = Math.floor((x - 4) / 8) % 2 === 0 ? P.celadonStripe : P.creamStripe;
       const wingLift = x <= 10 || x >= 114 ? 1 : 0;
-      g.box(x, baseY + wingLift, z, Math.min(120, x + 7), baseY + wingLift + 1, z, stripe);
+      g.box(x, baseY + wingLift, z, Math.min(120, x + 7), baseY + wingLift + 1, z, stripe, 'fabric');
     }
   }
 
@@ -390,19 +394,19 @@ function buildSpringCanopyAndSignboard(g, P, isHighDetail) {
   const fringeStep = isHighDetail ? 8 : 16;
   for (let fx = 8; fx <= 112; fx += fringeStep) {
     const col = ((fx - 8) / fringeStep) % 2 === 0 ? P.celadonStripe : P.creamStripe;
-    g.box(fx, 113, 76, fx + 5, 116, 76, col);
-    g.box(fx + 1, 111, 76, fx + 4, 112, 76, col);
+    g.box(fx, 113, 76, fx + 5, 116, 76, col, 'fabric');
+    g.box(fx + 1, 111, 76, fx + 4, 112, 76, col, 'fabric');
   }
 
   // Hanging front-right spring tea-stall wooden signboard (x = 106..122, y = 74..92, z = 68..70)
   g.box(113, 91, 68, 122, 93, 69, P.ironDark, MAT_METAL);
-  g.box(106, 75, 68, 122, 90, 69, P.walnutDeep);
-  g.box(108, 77, 70, 120, 88, 70, P.creamStripe);
+  g.box(106, 75, 68, 122, 90, 69, P.walnutDeep, 'timber');
+  g.box(108, 77, 70, 120, 88, 70, P.creamStripe, 'plaster');
   if (isHighDetail) {
-    g.box(108, 87, 70, 120, 88, 70, P.celadonStripe);
-    g.box(113, 79, 70, 115, 85, 70, P.walnutDeep);
-    g.set(108, 77, 70, P.brassBar, MAT_METAL);
-    g.set(120, 77, 70, P.brassBar, MAT_METAL);
+    g.box(108, 87, 70, 120, 88, 70, P.celadonStripe, 'glaze');
+    g.box(113, 79, 70, 115, 85, 70, P.walnutDeep, 'timber');
+    g.set(108, 77, 70, P.brassBar, 'brass');
+    g.set(120, 77, 70, P.brassBar, 'brass');
   }
 }
 
