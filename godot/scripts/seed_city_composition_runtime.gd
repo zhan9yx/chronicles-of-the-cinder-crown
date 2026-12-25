@@ -45,6 +45,7 @@ const VISUAL_TOUR_V7_PATH: String = "res://data/visual_tour_v07.json"
 
 const V07_RUNTIME_SCHEMA: String = "seed_city_composition_runtime_v07_v1"
 const V07_NORMALIZATION_SCHEMA: String = "seed_composition_normalization_v07_v1"
+const V5FrontageRuntimeScript = preload("res://scripts/v5_frontage_runtime.gd")
 const DEFAULT_HERO_HOUR: float = SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H
 const CAPITAL_HERO_SUN_AZIMUTH_DEG: float = 72.0
 
@@ -201,6 +202,10 @@ var _water_domain_renderer: SeedWaterDomainRenderer = null
 var _shoreline_mesh: SeedShorelineMesh = null
 var _ground_material_binding: SeedGroundMaterialBinding = null
 var _visual_budget: SeedVisualBudget = SeedVisualBudget.new()
+var _frontage_runtime: RefCounted = null
+var _frontage_host: Node3D = null
+var _last_frontage_solution: Dictionary = {}
+var _last_frontage_mount_report: Dictionary = {}
 
 var _bound_world_root: Node = null
 var _bound_sun_light: DirectionalLight3D = null
@@ -749,6 +754,11 @@ func mount_visual_site(
 	# 1. Atomically retire any previously mounted visual site so 0 duplicate entities/anchors survive
 	if _mounted or _active_site_revision >= 0 or _city_patch != null or _water_sections_host != null:
 		_retire_active_visual_site_internal(_active_site_revision, false)
+	if _frontage_runtime != null:
+		_frontage_runtime.clear_caches()
+		_frontage_runtime = null
+	_last_frontage_solution.clear()
+	_last_frontage_mount_report.clear()
 
 	_cleaned_up = false
 	_quality_tier = norm_tier
@@ -789,6 +799,15 @@ func mount_visual_site(
 	_arcade_upgrade_stats = _upgrade_vaulted_arcades_to_real_stonework()
 	_upgrade_urban_blocks_and_citadel_metadata(locked_mounted)
 	_build_district_hlod_index()
+
+	# 3B. Optional V5-07 continuous streetwall frontage mounting (opt-in until V5-15 default wiring)
+	var v5_sw_req: Variant = settings.get("v5_streetwall_request", prepared.get("v5_streetwall_request", comp_pkt.get("v5_streetwall_request", null)))
+	if bool(settings.get("enable_v5_streetwalls", false)) or (v5_sw_req is Dictionary and not (v5_sw_req as Dictionary).is_empty()):
+		var eff_sw_req: Dictionary = (v5_sw_req as Dictionary).duplicate(true) if (v5_sw_req is Dictionary) else {}
+		if eff_sw_req.is_empty():
+			eff_sw_req = _build_default_v5_streetwall_request_from_packet(comp_pkt, settings)
+		if not eff_sw_req.is_empty():
+			mount_v5_streetwalls(eff_sw_req, hydrator, {"site_revision": site_rev, "revisions": revisions})
 
 	# 4. Bind revision-locked continuous shoreline water sections if a water domain is supplied
 	_last_shoreline_report.clear()
@@ -928,7 +947,8 @@ func _retire_active_visual_site_internal(revision: int, record_revision: bool) -
 		SeedLightingFrame.clear_target_state(_bound_world_env, _bound_sun_light)
 	_lighting_bound = false
 
-	# 5. Free MountainCityPatchV6 & any remaining owned child nodes synchronously (0 orphans)
+	# 5. Free V5-07 streetwall host, MountainCityPatchV6 & any remaining owned child nodes synchronously (0 orphans)
+	unmount_v5_streetwalls()
 	_clear_city_patch()
 	for leftover: Node in get_children():
 		remove_child(leftover)
@@ -2547,6 +2567,16 @@ func audit_mounted_site_integrity() -> Dictionary:
 	if water_hosts > 1:
 		dup_entities.append("duplicate_water_host_count:%d" % water_hosts)
 
+	var v5_sw_audit: Dictionary = {}
+	if _frontage_host != null and is_instance_valid(_frontage_host) and not _last_frontage_solution.is_empty():
+		v5_sw_audit = V5FrontageRuntimeScript.audit_mounted_streetwalls(_frontage_host, _last_frontage_solution)
+		if int(v5_sw_audit.get("duplicate_anchor_count", 0)) > 0:
+			dup_anchors.append("v5_frontage_duplicate_anchors:%d" % int(v5_sw_audit["duplicate_anchor_count"]))
+		if int(v5_sw_audit.get("non_uniform_scale_count", 0)) > 0:
+			non_uniform_mmis += int(v5_sw_audit["non_uniform_scale_count"])
+		if int(v5_sw_audit.get("non_finite_count", 0)) > 0:
+			floating_proxies.append("v5_frontage_non_finite:%d" % int(v5_sw_audit["non_finite_count"]))
+
 	var cit_non_uniform: int = maxi(non_uniform_mmis, int(_citadel_scale_audit.get("undeclared_non_uniform_stretch_count", 0)))
 	var ok_flag: bool = (
 		dup_anchors.is_empty()
@@ -2926,6 +2956,7 @@ func get_status() -> Dictionary:
 		"aerial_sync": _last_aerial_sync_report.duplicate(true),
 		"aerial_compositor_rids": 0,
 		"shoreline_report": _last_shoreline_report.duplicate(true),
+		"v5_frontage": get_v5_frontage_report(),
 		"visual_budget": budget_report,
 		"water_domain": {
 			"bound": _water_bound,
@@ -2949,6 +2980,11 @@ func cleanup() -> void:
 	_cleaned_up = true
 
 	_retire_active_visual_site_internal(_active_site_revision, false)
+	if _frontage_runtime != null:
+		_frontage_runtime.clear_caches()
+		_frontage_runtime = null
+	_last_frontage_solution.clear()
+	_last_frontage_mount_report.clear()
 
 	_bound_world_root = null
 	_bound_sun_light = null
@@ -2983,6 +3019,117 @@ func _clear_city_patch() -> void:
 		_city_patch.free()
 	_city_patch = null
 	_mounted = false
+
+
+# ============================================================================
+# 7B. Wave 5 V5-07 Continuous Streetwall & Building Frontage Integration
+# ============================================================================
+
+func plan_v5_streetwalls(request: Dictionary, hydrator: Object = null) -> Dictionary:
+	if _frontage_runtime == null:
+		_frontage_runtime = V5FrontageRuntimeScript.new()
+	var sol: Dictionary = _frontage_runtime.solve_streetwall_frontages(request, hydrator)
+	_last_frontage_solution = sol.duplicate(true)
+	return sol
+
+
+func mount_v5_streetwalls(
+	request_or_solution: Dictionary,
+	hydrator: Object = null,
+	options: Dictionary = {}
+) -> Dictionary:
+	if _frontage_runtime == null:
+		_frontage_runtime = V5FrontageRuntimeScript.new()
+
+	var sol: Dictionary = {}
+	if request_or_solution.has("placements") and request_or_solution.has("metrics"):
+		sol = request_or_solution.duplicate(true)
+		_last_frontage_solution = sol.duplicate(true)
+	else:
+		sol = _frontage_runtime.solve_streetwall_frontages(request_or_solution, hydrator)
+		_last_frontage_solution = sol.duplicate(true)
+	if not bool(sol.get("ok", false)) and (sol.get("placements", []) as Array).is_empty():
+		return sol
+
+	unmount_v5_streetwalls()
+	var mount_parent: Node3D = _city_patch if (_city_patch != null and is_instance_valid(_city_patch)) else self
+	var rep: Dictionary = _frontage_runtime.mount_streetwalls(mount_parent, sol, hydrator, options)
+	_frontage_host = rep.get("host_node", null) as Node3D
+	if _frontage_host != null and is_instance_valid(_frontage_host):
+		var srev: int = int(options.get("site_revision", maxi(_active_site_revision, 1)))
+		var revs: Dictionary = options.get("revisions", _active_revisions) as Dictionary if (options.get("revisions", null) is Dictionary) else _active_revisions
+		_tag_node_revisions(_frontage_host, srev, revs)
+	_last_frontage_mount_report = rep.duplicate(false)
+	_last_frontage_mount_report.erase("host_node")
+	return _last_frontage_mount_report.duplicate(true)
+
+
+func unmount_v5_streetwalls() -> void:
+	if _frontage_runtime != null and _frontage_host != null:
+		_frontage_runtime.unmount_streetwalls(_frontage_host)
+	elif _frontage_host != null and is_instance_valid(_frontage_host):
+		if _frontage_host.get_parent() != null:
+			_frontage_host.get_parent().remove_child(_frontage_host)
+		_frontage_host.free()
+	_frontage_host = null
+	_last_frontage_mount_report.clear()
+
+
+func get_v5_frontage_report() -> Dictionary:
+	if _last_frontage_mount_report.is_empty() and _last_frontage_solution.is_empty():
+		return {"mounted": false, "placement_count": 0}
+	var out: Dictionary = _last_frontage_mount_report.duplicate(true)
+	out["mounted"] = _frontage_host != null and is_instance_valid(_frontage_host)
+	if not out.has("metrics") and _last_frontage_solution.has("metrics"):
+		out["metrics"] = (_last_frontage_solution["metrics"] as Dictionary).duplicate(true)
+	if not out.has("digest_hex") and _last_frontage_solution.has("digest_hex"):
+		out["digest_hex"] = str(_last_frontage_solution["digest_hex"])
+	return out
+
+
+func _build_default_v5_streetwall_request_from_packet(comp_pkt: Dictionary, settings: Dictionary) -> Dictionary:
+	var raw_streets: Variant = _composition_spec.get("streetFrontages", comp_pkt.get("street_frontages", []))
+	if not (raw_streets is Array) or (raw_streets as Array).is_empty():
+		return {}
+	var street_inputs: Array = []
+	for st_v: Variant in (raw_streets as Array):
+		if not (st_v is Dictionary):
+			continue
+		var st: Dictionary = st_v as Dictionary
+		var did: String = str(st.get("districtId", st.get("district_id", "market")))
+		var low_d: String = did.to_lower()
+		var arch: String = "market"
+		if low_d.contains("harbor"):
+			arch = "harbor"
+		elif low_d.contains("guild") or low_d.contains("spine"):
+			arch = "guild"
+		elif low_d.contains("acropolis") or low_d.contains("citadel"):
+			arch = "citadel"
+		elif low_d.contains("rampart") or low_d.contains("crescent"):
+			arch = "inner_city"
+		var w_m: float = float(st.get("widthM", st.get("width_m", 8.0)))
+		var half_w: float = maxf(2.0, 0.5 * w_m)
+		street_inputs.append({
+			"street_id": str(st.get("id", "st_%d" % street_inputs.size())),
+			"district_id": did,
+			"archetype": arch,
+			"is_commercial_main_street": arch in ["market", "harbor", "guild"],
+			"polyline_xz": st.get("polylineXZ", st.get("polyline_xz", [])),
+			"elevation_band_m": st.get("elevationBandM", st.get("elevation_band_m", [0.0, 0.0])),
+			"carriageway_half_width_m": minf(half_w, 3.6),
+			"sidewalk_outer_offset_m": maxf(half_w, 3.5),
+			"frontage_setback_m": 0.35,
+			"buildable_depth_m": [20.0, 20.0],
+			"active_sides": [true, true],
+		})
+	return {
+		"world_seed": int(settings.get("world_seed", _world_seed)),
+		"region_id": str(comp_pkt.get("region_id", "capital_v5_streetwalls")),
+		"streets": street_inputs,
+		"exclusions": settings.get("v5_streetwall_exclusions", []),
+		"sidecars": settings.get("v5_building_sidecars", []),
+		"enable_alley_depth": true,
+	}
 
 
 # ============================================================================

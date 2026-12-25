@@ -3111,3 +3111,2096 @@ fn dist_2d(a: [f64; 2], b: [f64; 2]) -> f64 {
     let dz = b[1] - a[1];
     (dx * dx + dz * dz).sqrt()
 }
+
+// ===========================================================================
+// Wave 5 Package V5-07: Urban Streetwall & Continuous Building Frontage Solver
+// ===========================================================================
+
+use crate::urban_grammar::district_profile::{
+    DistrictArchetype, FrontageCoverageTier, V5_DOORWAY_APRON_CLEARANCE_M,
+    V5_MAX_CONSECUTIVE_IDENTICAL_FACADES, V5_MAX_UNPLANNED_FRONTAGE_GAP_M,
+    archetype_for_district_key, classify_frontage_tier, streetwall_policy_for,
+};
+use crate::urban_grammar::street_grammar::{
+    BuildableFrontageSpan, FrontageExclusionKind, FrontageExclusionZone,
+    StreetEdgeExtractionResult, StreetFrontageEdgeInput, V5_DEFAULT_MIN_BUILDABLE_SPAN_M,
+    extract_buildable_frontage_spans,
+};
+
+/// Schema version for V5-07 continuous streetwall frontage solutions.
+pub const V5_STREETWALL_SCHEMA_VERSION: u32 = 1;
+
+/// Pure-data side-wall join plane contract (`joinEdges[]`) from building sidecars.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JoinEdgeSpec {
+    /// Local wall side (`"left"`, `"right"`, `"rear"`, `"corner_left"`, `"corner_right"`).
+    pub side: String,
+    /// Local lateral offset from asset origin along facade axis (m).
+    #[serde(default)]
+    pub offset_m: f64,
+    /// Mating party-wall height in meters.
+    #[serde(default)]
+    pub height_m: f64,
+    /// Join articulation profile (`"party_wall"`, `"arcade_pier"`, `"stepped_gable"`, `"chamfer_corner"`).
+    #[serde(default)]
+    pub profile: String,
+}
+
+/// Pure-data entrance socket contract (`entranceSockets[]`) from building sidecars.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntranceSocketSpec {
+    pub id: String,
+    /// Local-space `[x, y, z]` threshold position in meters.
+    #[serde(rename = "localPositionM")]
+    pub local_position_m: [f64; 3],
+    /// Local-space outward `[nx, nz]` doorway normal facing the street/apron.
+    #[serde(default = "default_local_front_xz", rename = "localNormalXZ")]
+    pub local_normal_xz: [f64; 2],
+    /// Clear doorway width in meters (default `1.6 m`).
+    #[serde(default = "default_door_width_m")]
+    pub width_m: f64,
+    /// Clear apron depth in front of the doorway (default `1.6 m`).
+    #[serde(default = "default_door_clearance_m")]
+    pub clearance_depth_m: f64,
+}
+
+/// Pure-data wall surface binding contract (`wallSurfaceBindings[]`) passed through to V5-13.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallSurfaceBindingSpec {
+    /// Architectural facade zone (`"plinth"`, `"ground_shopfront"`, `"upper_wall"`, `"gable"`, `"rear_wall"`).
+    pub zone: String,
+    /// Wall surface kit identifier consumed by V5-13 wall texture array.
+    pub surface_kit_id: String,
+    /// Projection mode (`"wall_uv"` or `"wall_triplanar"`).
+    #[serde(default = "default_wall_uv_mode")]
+    pub uv_mode: String,
+}
+
+/// Pure-data fixture socket contract (`fixtureSockets[]`) passed through to V5-08 / V5-14.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FixtureSocketSpec {
+    pub id: String,
+    /// Functional fixture role (`"wall_lantern"`, `"shop_sign"`, `"awning_bracket"`, `"banner"`).
+    pub role: String,
+    #[serde(rename = "localPositionM")]
+    pub local_position_m: [f64; 3],
+    #[serde(default = "default_local_front_xz", rename = "localNormalXZ")]
+    pub local_normal_xz: [f64; 2],
+}
+
+/// Optional pure-data building sidecar contract (Astra Wave 5 Plan Section 4.2).
+///
+/// Consumed by V5-07 with graceful fallback to measured `AssetEnvelopeSpec::real_bounds_m`
+/// whenever a sidecar or individual field is absent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingFrontageSidecar {
+    pub asset_id: String,
+    /// Optional explicit facade archetype tag for anti-repetition (defaults to normalized asset family).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facade_archetype: Option<String>,
+    /// True when this asset is a modular streetwall connector (`pack_streetwall_connectors`).
+    #[serde(default)]
+    pub is_connector_kit: bool,
+    /// True when this asset articulates dual frontages at a street corner.
+    #[serde(default)]
+    pub is_corner_building: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frontage_width_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_m: Option<f64>,
+    #[serde(default)]
+    pub storey_heights_m: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub street_normal: Option<[f64; 3]>,
+    #[serde(default)]
+    pub join_edges: Vec<JoinEdgeSpec>,
+    #[serde(default)]
+    pub entrance_sockets: Vec<EntranceSocketSpec>,
+    #[serde(default)]
+    pub foundation_footprint: Vec<[f64; 2]>,
+    #[serde(default)]
+    pub wall_surface_bindings: Vec<WallSurfaceBindingSpec>,
+    #[serde(default)]
+    pub fixture_sockets: Vec<FixtureSocketSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub awning_clearance_m: Option<f64>,
+}
+
+fn default_local_front_xz() -> [f64; 2] {
+    [0.0, 1.0]
+}
+fn default_door_width_m() -> f64 {
+    1.6
+}
+fn default_door_clearance_m() -> f64 {
+    V5_DOORWAY_APRON_CLEARANCE_M
+}
+fn default_wall_uv_mode() -> String {
+    "wall_uv".to_string()
+}
+
+/// Architectural role of a placed V5-07 streetwall piece.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreetwallPlacementRole {
+    /// Dual-frontage corner building articulating an intersection turn.
+    CornerTurnBuilding,
+    /// Primary streetwall building facing a commercial avenue or urban street.
+    PrimaryStreetwallBuilding,
+    /// Modular streetwall connector bay (`pack_streetwall_connectors`), never a flat stretched slab.
+    ModularConnectorBay,
+    /// Overhead arch or skybridge spanning a planned pedestrian alley (`>= 3.2 m` clear headroom).
+    AlleyBridgeArch,
+    /// Secondary building flanking a pedestrian alley or rear service depth (`alley_depth_layer = 1`).
+    SecondaryAlleyBuilding,
+    /// Rear courtyard wing closing back-lot visibility behind primary streetwalls.
+    RearCourtyardWing,
+}
+
+/// World-space party-wall / connector mating seam derived from `joinEdges[]` or OBB sides.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldJoinEdge {
+    pub side: String,
+    pub world_midpoint_xyz: [f64; 3],
+    pub height_m: f64,
+    pub profile: String,
+}
+
+/// World-space wall fixture socket transformed from sidecar `fixtureSockets[]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldFixtureSocket {
+    pub id: String,
+    pub role: String,
+    pub world_position_xyz: [f64; 3],
+    pub world_normal_xz: [f64; 2],
+}
+
+/// Explicit 3D facade & massing coverage proof for each placed streetwall structure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FacadeCoverageFlags {
+    pub front_facade: bool,
+    pub left_side_facade: bool,
+    pub right_side_facade: bool,
+    pub rear_facade: bool,
+    pub roof_silhouette: bool,
+    pub dual_frontage_corner: bool,
+    pub alley_depth_layer: u8,
+}
+
+/// Planned narrow pedestrian / service alley carved deterministically along long streetwall spans.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedAlleySpec {
+    pub alley_id: String,
+    pub span_id: String,
+    pub street_id: String,
+    pub s_start_m: f64,
+    pub s_end_m: f64,
+    pub width_m: f64,
+    pub depth_m: f64,
+    pub entry_center_xz: [f64; 2],
+    pub inward_dir_xz: [f64; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge_asset_id: Option<String>,
+    pub bridge_clearance_m: f64,
+}
+
+/// Complete world-space placement record emitted by [`solve_streetwall_frontages`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreetwallPlacement {
+    pub placement_id: String,
+    pub span_id: String,
+    pub street_id: String,
+    pub district_id: String,
+    pub archetype: DistrictArchetype,
+    pub asset_id: String,
+    pub facade_archetype: String,
+    pub role: StreetwallPlacementRole,
+    #[serde(rename = "centerXZ")]
+    pub center_xz: [f64; 2],
+    #[serde(rename = "footprintXZ")]
+    pub footprint_xz: Vec<[f64; 2]>,
+    #[serde(rename = "foundationFootprintXZ")]
+    pub foundation_footprint_xz: Vec<[f64; 2]>,
+    pub floor_y_m: f64,
+    pub eave_y_m: f64,
+    pub ridge_y_m: f64,
+    pub storeys: u8,
+    pub storey_heights_m: Vec<f64>,
+    pub yaw_deg: f64,
+    pub uniform_scale: f64,
+    pub catalog_bounds_m: [f64; 3],
+    pub frontage_width_m: f64,
+    pub depth_m: f64,
+    pub s_start_m: f64,
+    pub s_end_m: f64,
+    pub side: i8,
+    #[serde(rename = "streetNormalXZ")]
+    pub street_normal_xz: [f64; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "secondaryStreetNormalXZ")]
+    pub secondary_street_normal_xz: Option<[f64; 2]>,
+    pub facade_coverage: FacadeCoverageFlags,
+    #[serde(rename = "entranceWorldXYZ")]
+    pub entrance_world_xyz: Vec<[f64; 3]>,
+    pub join_edges_world: Vec<WorldJoinEdge>,
+    pub wall_surface_bindings: Vec<WallSurfaceBindingSpec>,
+    pub fixture_sockets_world: Vec<WorldFixtureSocket>,
+    pub awning_clearance_m: f64,
+    pub used_sidecar: bool,
+    pub sidecar_fields_consumed: Vec<String>,
+}
+
+/// Per-span honest quantitative frontage coverage, gap, and rhythm report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpanCoverageMetric {
+    pub span_id: String,
+    pub street_id: String,
+    pub district_id: String,
+    pub tier: FrontageCoverageTier,
+    pub side: i8,
+    pub buildable_length_m: f64,
+    pub covered_length_m: f64,
+    pub coverage_01: f64,
+    pub max_unplanned_gap_m: f64,
+    pub max_consecutive_identical: usize,
+    pub placement_count: usize,
+    pub corner_articulated: bool,
+}
+
+/// Quantitative V5-07 hard acceptance audit across all solved streetwalls.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreetwallMetrics {
+    pub span_count: usize,
+    pub placement_count: usize,
+    pub primary_building_count: usize,
+    pub corner_building_count: usize,
+    pub connector_kit_count: usize,
+    pub alley_bridge_count: usize,
+    pub alley_depth_building_count: usize,
+    pub planned_alley_count: usize,
+    pub commercial_buildable_length_m: f64,
+    pub commercial_covered_length_m: f64,
+    pub commercial_buildable_coverage_01: f64,
+    pub general_urban_buildable_length_m: f64,
+    pub general_urban_covered_length_m: f64,
+    pub general_urban_buildable_coverage_01: f64,
+    pub overall_buildable_coverage_01: f64,
+    pub max_unplanned_gap_m: f64,
+    pub max_consecutive_identical_archetypes: usize,
+    pub doorway_obstruction_count: usize,
+    pub carriageway_encroachment_count: usize,
+    pub sidewalk_encroachment_count: usize,
+    pub building_overlap_count: usize,
+    pub non_uniform_scale_violations: usize,
+    pub flat_slab_gap_plug_count: usize,
+    pub distinct_eave_heights_count: usize,
+    pub eave_height_range_m: f64,
+    pub eave_height_stddev_m: f64,
+    pub sidecar_consumed_count: usize,
+    pub catalog_fallback_count: usize,
+    pub all_hard_gates_passed: bool,
+    pub per_span_metrics: Vec<SpanCoverageMetric>,
+}
+
+/// Input bundle for [`solve_streetwall_frontages`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreetwallSolveInput {
+    pub world_seed: u64,
+    pub region_id: String,
+    pub streets: Vec<StreetFrontageEdgeInput>,
+    #[serde(default)]
+    pub exclusions: Vec<FrontageExclusionZone>,
+    pub catalog: Vec<AssetEnvelopeSpec>,
+    #[serde(default)]
+    pub sidecars: Vec<BuildingFrontageSidecar>,
+    #[serde(default)]
+    pub protected_volumes: Vec<ProtectedVolume>,
+    #[serde(default)]
+    pub visual_corridors: Vec<VisualCorridorV06Spec>,
+    #[serde(default)]
+    pub existing_building_obbs: Vec<Vec<[f64; 2]>>,
+    #[serde(default = "default_min_buildable_span_m")]
+    pub min_buildable_span_m: f64,
+    #[serde(default = "default_true_flag")]
+    pub enable_alley_depth: bool,
+}
+
+fn default_min_buildable_span_m() -> f64 {
+    V5_DEFAULT_MIN_BUILDABLE_SPAN_M
+}
+fn default_true_flag() -> bool {
+    true
+}
+
+/// Complete deterministic output of [`solve_streetwall_frontages`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreetwallSolution {
+    pub schema_version: u32,
+    pub world_seed: u64,
+    pub region_id: String,
+    pub extraction: StreetEdgeExtractionResult,
+    pub placements: Vec<StreetwallPlacement>,
+    pub planned_alleys: Vec<PlannedAlleySpec>,
+    pub metrics: StreetwallMetrics,
+    pub digest: [u8; 32],
+    pub digest_hex: String,
+}
+
+/// Canonical measured [`AssetEnvelopeSpec`] entries for `pack_streetwall_connectors` sourced
+/// verbatim from `godot/data/full_catalog_registry.json` (`world_glb`, reviewed).
+pub fn default_v5_streetwall_connector_envelopes() -> Vec<AssetEnvelopeSpec> {
+    let specs: [(&str, [f64; 3]); 18] = [
+        ("sw_conn_shopfront_bay_striped_awning", [4.0, 3.75, 2.0]),
+        ("sw_conn_shopfront_bay_arched_glass", [4.0, 4.125, 1.75]),
+        ("sw_conn_shopfront_bay_artisan_shutter", [3.875, 4.0625, 1.9376]),
+        ("sw_conn_shopfront_bay_guild_counter", [3.875, 4.0625, 1.6876]),
+        ("sw_conn_arcade_bay_limestone_3m", [4.0, 5.4375, 1.75]),
+        ("sw_conn_arcade_harbor_basalt_vault", [4.0, 4.4375, 2.0]),
+        ("sw_conn_arcade_timber_overhang_bay", [4.0, 7.6875, 2.0]),
+        ("sw_conn_arcade_corner_pier_chamfer", [4.125, 5.4375, 4.125]),
+        ("sw_conn_corner_turret_plinth_cap", [4.0626, 9.4375, 4.0626]),
+        ("sw_conn_stepped_gable_party_wall", [4.25, 9.1875, 1.375]),
+        ("sw_conn_blind_infill_wall_niche", [4.0, 7.8125, 1.25]),
+        ("sw_conn_highcity_colonnade_link", [4.75, 5.1875, 3.25]),
+        ("sw_conn_highcity_grand_stair_landing", [4.5, 3.3125, 4.75]),
+        ("sw_conn_harbor_warehouse_loading_bay", [4.75, 6.0, 3.5]),
+        ("sw_conn_harbor_seawall_buttress_segment", [6.0, 3.875, 2.6876]),
+        ("sw_conn_alley_arch_bridge_single", [6.5, 5.5, 2.25]),
+        ("sw_conn_alley_timber_skybridge", [7.0, 6.6875, 2.75]),
+        ("sw_conn_courtyard_gate_iron_arch", [6.5, 5.4375, 1.6876]),
+    ];
+    specs
+        .into_iter()
+        .map(|(id, bounds)| {
+            let r = 0.5 * bounds[0].hypot(bounds[2]);
+            AssetEnvelopeSpec {
+                asset_id: id.to_string(),
+                real_bounds_m: bounds,
+                footprint_radius_m: r,
+                clearance_radius_m: r,
+                category: AssetCategory::ArcadeModule,
+                season_tags: vec!["all_seasons".to_string()],
+                lod_distances_m: [45.0, 140.0, 420.0],
+                allow_street_scatter: false,
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone)]
+struct ResolvedStreetwallAsset {
+    asset_id: String,
+    facade_archetype: String,
+    is_connector_kit: bool,
+    is_alley_bridge: bool,
+    is_corner_capable: bool,
+    frontage_w: f64,
+    depth_d: f64,
+    total_height_m: f64,
+    eave_height_m: f64,
+    storeys: u8,
+    storey_heights_m: Vec<f64>,
+    raw_bounds_m: [f64; 3],
+    local_front_yaw_offset_deg: f64,
+    join_edges: Vec<JoinEdgeSpec>,
+    entrance_sockets: Vec<EntranceSocketSpec>,
+    foundation_footprint: Vec<[f64; 2]>,
+    wall_surface_bindings: Vec<WallSurfaceBindingSpec>,
+    fixture_sockets: Vec<FixtureSocketSpec>,
+    awning_clearance_m: f64,
+    used_sidecar: bool,
+    sidecar_fields_consumed: Vec<String>,
+}
+
+impl ResolvedStreetwallAsset {
+    fn from_catalog_and_sidecar(
+        env: &AssetEnvelopeSpec,
+        sidecar: Option<&BuildingFrontageSidecar>,
+    ) -> Self {
+        let [cw, ch, cd] = env.real_bounds_m;
+        let mut consumed = Vec::new();
+        let mut used_sidecar = false;
+
+        let frontage_w = sidecar
+            .and_then(|s| s.frontage_width_m)
+            .filter(|v| v.is_finite() && *v > 0.5)
+            .map(|v| {
+                used_sidecar = true;
+                consumed.push("frontageWidthM".to_string());
+                v
+            })
+            .unwrap_or(cw);
+        let depth_d = sidecar
+            .and_then(|s| s.depth_m)
+            .filter(|v| v.is_finite() && *v > 0.5)
+            .map(|v| {
+                used_sidecar = true;
+                consumed.push("depthM".to_string());
+                v
+            })
+            .unwrap_or(cd);
+
+        let (storey_heights_m, eave_height_m, storeys) = if let Some(sc) = sidecar {
+            if !sc.storey_heights_m.is_empty()
+                && sc.storey_heights_m.iter().all(|h| h.is_finite() && *h > 0.5)
+            {
+                used_sidecar = true;
+                consumed.push("storeyHeightsM".to_string());
+                let sum_h: f64 = sc.storey_heights_m.iter().sum();
+                let st_cnt = sc.storey_heights_m.len().clamp(1, 6) as u8;
+                (sc.storey_heights_m.clone(), sum_h.min(ch * 0.92), st_cnt)
+            } else {
+                let st_cnt = infer_storeys(ch, [1, 5]);
+                let eave = ch * 0.68;
+                let per = eave / f64::from(st_cnt.max(1));
+                (vec![per; usize::from(st_cnt.max(1))], eave, st_cnt)
+            }
+        } else {
+            let st_cnt = infer_storeys(ch, [1, 5]);
+            let eave = ch * 0.68;
+            let per = eave / f64::from(st_cnt.max(1));
+            (vec![per; usize::from(st_cnt.max(1))], eave, st_cnt)
+        };
+
+        let local_front_yaw_offset_deg = if let Some(sn) = sidecar.and_then(|s| s.street_normal) {
+            let len = sn[0].hypot(sn[2]);
+            if len > 1e-4 {
+                used_sidecar = true;
+                consumed.push("streetNormal".to_string());
+                // Local angle relative to canonical +Z front; subtract when aligning to street normal.
+                (sn[0] / len).atan2(sn[2] / len).to_degrees()
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+
+        let join_edges = if let Some(sc) = sidecar.filter(|s| !s.join_edges.is_empty()) {
+            used_sidecar = true;
+            consumed.push("joinEdges".to_string());
+            sc.join_edges.clone()
+        } else {
+            vec![
+                JoinEdgeSpec {
+                    side: "left".to_string(),
+                    offset_m: -0.5 * frontage_w,
+                    height_m: eave_height_m,
+                    profile: "party_wall".to_string(),
+                },
+                JoinEdgeSpec {
+                    side: "right".to_string(),
+                    offset_m: 0.5 * frontage_w,
+                    height_m: eave_height_m,
+                    profile: "party_wall".to_string(),
+                },
+            ]
+        };
+
+        let is_connector_kit = sidecar.map(|s| s.is_connector_kit).unwrap_or(false)
+            || env.category == AssetCategory::ArcadeModule
+            || env.asset_id.starts_with("sw_conn_");
+        let is_alley_bridge = env.asset_id.contains("alley_arch_bridge")
+            || env.asset_id.contains("skybridge")
+            || env.asset_id.contains("courtyard_gate");
+        let is_corner_capable = sidecar.map(|s| s.is_corner_building).unwrap_or(false)
+            || env.asset_id.contains("corner")
+            || env.asset_id.contains("customs")
+            || env.asset_id.contains("tavern")
+            || env.asset_id.contains("market")
+            || env.asset_id.contains("rotunda")
+            || env.asset_id.contains("guildhall")
+            || env.asset_id.contains("inn")
+            || env.category == AssetCategory::Commercial
+            || env.category == AssetCategory::Civic;
+
+        let entrance_sockets = if let Some(sc) = sidecar.filter(|s| !s.entrance_sockets.is_empty()) {
+            used_sidecar = true;
+            consumed.push("entranceSockets".to_string());
+            sc.entrance_sockets.clone()
+        } else if is_connector_kit && !env.asset_id.contains("shopfront") {
+            Vec::new()
+        } else {
+            vec![EntranceSocketSpec {
+                id: "front_door".to_string(),
+                local_position_m: [0.0, 0.0, 0.5 * depth_d],
+                local_normal_xz: [0.0, 1.0],
+                width_m: 1.6,
+                clearance_depth_m: V5_DOORWAY_APRON_CLEARANCE_M,
+            }]
+        };
+
+        let foundation_footprint =
+            if let Some(sc) = sidecar.filter(|s| s.foundation_footprint.len() >= 3) {
+                used_sidecar = true;
+                consumed.push("foundationFootprint".to_string());
+                sc.foundation_footprint.clone()
+            } else {
+                let hw = 0.5 * frontage_w;
+                let hd = 0.5 * depth_d;
+                vec![[-hw, hd], [hw, hd], [hw, -hd], [-hw, -hd]]
+            };
+
+        let wall_surface_bindings =
+            if let Some(sc) = sidecar.filter(|s| !s.wall_surface_bindings.is_empty()) {
+                used_sidecar = true;
+                consumed.push("wallSurfaceBindings".to_string());
+                sc.wall_surface_bindings.clone()
+            } else {
+                Vec::new()
+            };
+
+        let fixture_sockets = if let Some(sc) = sidecar.filter(|s| !s.fixture_sockets.is_empty()) {
+            used_sidecar = true;
+            consumed.push("fixtureSockets".to_string());
+            sc.fixture_sockets.clone()
+        } else {
+            Vec::new()
+        };
+
+        let awning_clearance_m = sidecar
+            .and_then(|s| s.awning_clearance_m)
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| {
+                used_sidecar = true;
+                consumed.push("awningClearanceM".to_string());
+                v
+            })
+            .unwrap_or_else(|| {
+                if env.asset_id.contains("arcade") || env.asset_id.contains("shopfront") {
+                    2.75
+                } else {
+                    2.4
+                }
+            });
+
+        let facade_archetype = sidecar
+            .and_then(|s| s.facade_archetype.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| env.asset_id.clone());
+
+        Self {
+            asset_id: env.asset_id.clone(),
+            facade_archetype,
+            is_connector_kit,
+            is_alley_bridge,
+            is_corner_capable,
+            frontage_w,
+            depth_d,
+            total_height_m: ch,
+            eave_height_m,
+            storeys,
+            storey_heights_m,
+            raw_bounds_m: env.real_bounds_m,
+            local_front_yaw_offset_deg,
+            join_edges,
+            entrance_sockets,
+            foundation_footprint,
+            wall_surface_bindings,
+            fixture_sockets,
+            awning_clearance_m,
+            used_sidecar,
+            sidecar_fields_consumed: consumed,
+        }
+    }
+}
+
+/// Solve continuous multi-building streetwalls along a street network with buildable-edge
+/// extraction, optional pure-data building sidecars, corner-turn articulation, varied eaves,
+/// secondary alley depth, and strict zero-obstruction / zero-encroachment guarantees.
+pub fn solve_streetwall_frontages(
+    input: &StreetwallSolveInput,
+) -> Result<StreetwallSolution, ReliefError> {
+    if input.streets.is_empty() {
+        return Err(invalid_blocks("StreetwallSolveInput requires >= 1 street"));
+    }
+    if input.catalog.is_empty() {
+        return Err(invalid_blocks("StreetwallSolveInput requires >= 1 catalog asset"));
+    }
+
+    // 1. Build canonical catalog & sidecar maps (order-invariant).
+    let mut sidecar_map: BTreeMap<&str, &BuildingFrontageSidecar> = BTreeMap::new();
+    for sc in &input.sidecars {
+        sidecar_map.insert(sc.asset_id.as_str(), sc);
+    }
+
+    let mut env_map: BTreeMap<String, AssetEnvelopeSpec> = BTreeMap::new();
+    for env in &input.catalog {
+        env.validate()?;
+        env_map.insert(env.asset_id.clone(), env.clone());
+    }
+    // Augment with verified `pack_streetwall_connectors` envelopes if caller did not supply them,
+    // so narrow remainders are always closed by real modular connector bays rather than flat slabs.
+    for conn in default_v5_streetwall_connector_envelopes() {
+        env_map.entry(conn.asset_id.clone()).or_insert(conn);
+    }
+
+    let mut resolved_assets: BTreeMap<String, ResolvedStreetwallAsset> = BTreeMap::new();
+    for (aid, env) in &env_map {
+        let is_architectural = matches!(
+            env.category,
+            AssetCategory::Residential
+                | AssetCategory::Commercial
+                | AssetCategory::Civic
+                | AssetCategory::ArcadeModule
+                | AssetCategory::CitadelStructure
+        ) || aid.starts_with("sw_conn_");
+        if !is_architectural {
+            continue;
+        }
+        let sc = sidecar_map.get(aid.as_str()).copied();
+        let asset = ResolvedStreetwallAsset::from_catalog_and_sidecar(env, sc);
+        if asset.frontage_w <= 18.5 && asset.depth_d <= 18.5 && asset.total_height_m <= 22.0 {
+            resolved_assets.insert(aid.clone(), asset);
+        }
+    }
+    if resolved_assets.is_empty() {
+        return Err(invalid_blocks(
+            "no architectural building or streetwall connector assets found in catalog",
+        ));
+    }
+
+    // 2. Extract clean buildable street-edge spans (carving intersections, doorways, civic axes, waterfronts).
+    let extraction = extract_buildable_frontage_spans(
+        &input.streets,
+        &input.exclusions,
+        input.min_buildable_span_m,
+    );
+
+    // Prepare street clearance geometry for hard carriageway + sidewalk no-encroachment checks.
+    struct StreetClearanceGeom {
+        pts: Vec<[f64; 2]>,
+        sidewalk_outer_m: f64,
+    }
+    let street_clearances: Vec<StreetClearanceGeom> = input
+        .streets
+        .iter()
+        .filter(|s| s.polyline_xz.len() >= 2)
+        .map(|s| StreetClearanceGeom {
+            pts: s.polyline_xz.clone(),
+            sidewalk_outer_m: s.sidewalk_outer_offset_m.max(s.carriageway_half_width_m),
+        })
+        .collect();
+
+    // Collect explicit external doorway/gate points to guarantee zero doorway obstruction.
+    let mut external_doorways: Vec<([f64; 2], f64)> = Vec::new();
+    for excl in &input.exclusions {
+        if excl.kind == FrontageExclusionKind::DoorwayOrGate {
+            external_doorways.push((
+                excl.position_xz,
+                excl.half_extent_m.max(V5_DOORWAY_APRON_CLEARANCE_M),
+            ));
+        }
+    }
+
+    // Initialize obstacle OBB list from existing authored buildings.
+    let mut placed_obbs: Vec<Obb2D> = input
+        .existing_building_obbs
+        .iter()
+        .filter_map(|poly| Obb2D::from_quad(poly))
+        .collect();
+    let mut placed_doorways: Vec<([f64; 2], f64)> = external_doorways.clone();
+    let mut placements: Vec<StreetwallPlacement> = Vec::new();
+    let mut planned_alleys: Vec<PlannedAlleySpec> = Vec::new();
+
+    // Order spans deterministically: commercial main streets first, then longer spans, then span_id.
+    let mut span_indices: Vec<usize> = (0..extraction.spans.len()).collect();
+    span_indices.sort_by(|&a, &b| {
+        let sa = &extraction.spans[a];
+        let sb = &extraction.spans[b];
+        sb.is_commercial_main_street
+            .cmp(&sa.is_commercial_main_street)
+            .then_with(|| sb.length_m.total_cmp(&sa.length_m))
+            .then_with(|| sa.span_id.cmp(&sb.span_id))
+    });
+
+    let mut global_seq = 0usize;
+
+    let obb_clears_streets = |obb: &Obb2D| -> bool {
+        for sc in &street_clearances {
+            let mut min_d = f64::INFINITY;
+            for seg in sc.pts.windows(2) {
+                min_d = min_d.min(segment_to_obb_distance(seg[0], seg[1], obb));
+            }
+            if min_d < sc.sidewalk_outer_m - 1e-3 {
+                return false;
+            }
+        }
+        true
+    };
+
+    let obb_clears_doorways = |obb: &Obb2D, doorways: &[([f64; 2], f64)]| -> bool {
+        for &(door_xz, clear_r) in doorways {
+            if point_to_obb_distance(door_xz, obb) < clear_r - 1e-3 {
+                return false;
+            }
+        }
+        true
+    };
+
+    // 3. PASS 1: Pack ALL primary streetwalls, corner buildings, and modular connectors across
+    //    every extracted buildable span BEFORE placing secondary alley / rear courtyard wings
+    //    (so rear wings behind one street can never steal primary frontage of an intersecting street!).
+    struct DeferredRearPass {
+        span_idx: usize,
+        span_hash: u64,
+        span_alleys: Vec<PlannedAlleySpec>,
+        had_primary: bool,
+    }
+    let mut deferred_rear_passes: Vec<DeferredRearPass> = Vec::with_capacity(span_indices.len());
+
+    for &sp_idx in &span_indices {
+        let span = &extraction.spans[sp_idx];
+        let policy = streetwall_policy_for(span.archetype);
+        let span_hash = deterministic_block_hash(
+            input.world_seed,
+            &input.region_id,
+            &span.span_id,
+            V5_STREETWALL_SCHEMA_VERSION,
+        );
+
+        let (corner_pool, main_pool, conn_pool, bridge_pool, _alley_pool) =
+            build_span_asset_pools(&resolved_assets, &policy, span.available_depth_m);
+        if main_pool.is_empty() && conn_pool.is_empty() {
+            continue;
+        }
+
+        // Detect pre-occupied intervals along this span covered by intersecting corner buildings
+        // placed on earlier spans (true wrap-around dual-frontage corner sharing!).
+        let mut pre_occ: Vec<(f64, f64, String, f64)> = Vec::new();
+        for p in &placements {
+            if let Some(obb) = Obb2D::from_quad(&p.footprint_xz) {
+                if let Some((a, b)) = project_obb_onto_span(&obb, span, 2.75) {
+                    pre_occ.push((a, b, p.facade_archetype.clone(), p.eave_y_m));
+                }
+            }
+        }
+        pre_occ.sort_by(|x, y| x.0.total_cmp(&y.0));
+
+        // Build free sub-intervals inside `[0.0, span.length_m]`.
+        let mut free_subs: Vec<(f64, f64, Option<String>, Option<f64>)> = Vec::new();
+        let mut cur_free = 0.0_f64;
+        let mut prev_arch: Option<String> = None;
+        let mut prev_eave: Option<f64> = None;
+        for (oa, ob, o_arch, o_eave) in &pre_occ {
+            if *oa > cur_free + 0.25 {
+                free_subs.push((cur_free, *oa, prev_arch.clone(), prev_eave));
+            }
+            if *ob > cur_free {
+                cur_free = *ob;
+                prev_arch = Some(o_arch.clone());
+                prev_eave = Some(*o_eave);
+            }
+        }
+        if span.length_m > cur_free + 0.25 {
+            free_subs.push((cur_free, span.length_m, prev_arch, prev_eave));
+        }
+
+        let min_main_w = main_pool
+            .iter()
+            .map(|a| a.frontage_w)
+            .fold(f64::INFINITY, f64::min);
+        let min_conn_w = conn_pool
+            .iter()
+            .map(|a| a.frontage_w)
+            .fold(f64::INFINITY, f64::min);
+
+        let mut span_alleys: Vec<PlannedAlleySpec> = Vec::new();
+        let mut primary_span_placements: Vec<usize> = Vec::new();
+
+        for (sub_i, (sub_start, sub_end, init_arch, init_eave)) in
+            free_subs.into_iter().enumerate()
+        {
+            let mut cur_u = sub_start;
+            let mut end_u = sub_end;
+            let mut recent_archs: Vec<String> = Vec::new();
+            if let Some(a) = init_arch {
+                recent_archs.push(a);
+            }
+            let mut last_eave = init_eave;
+
+            // 3a. If the high end (`sub_end`) is an intersection corner and span is long enough,
+            //     anchor a CornerTurnBuilding flush at `end_u` first so BOTH corners articulate cleanly.
+            let has_end_corner =
+                span.corner_end.is_some() && (span.length_m - end_u).abs() <= 0.5 && (end_u - cur_u) >= 20.0;
+            if has_end_corner && !corner_pool.is_empty() {
+                let c_shift = ((span_hash as usize) + sub_i * 7 + 3) % corner_pool.len();
+                for k in 0..corner_pool.len() {
+                    let cand = corner_pool[(c_shift + k) % corner_pool.len()];
+                    if cand.frontage_w > (end_u - cur_u) - 8.0 || cand.depth_d > span.available_depth_m {
+                        continue;
+                    }
+                    let u0 = end_u - cand.frontage_w;
+                    if let Some((pl, obb, new_doors)) = try_build_streetwall_placement(
+                        span,
+                        cand,
+                        u0,
+                        0.0,
+                        StreetwallPlacementRole::CornerTurnBuilding,
+                        span.corner_end.as_ref().map(|c| c.secondary_normal_xz),
+                        0,
+                        &placed_obbs,
+                        &placed_doorways,
+                        &obb_clears_streets,
+                        &obb_clears_doorways,
+                        &input.protected_volumes,
+                        &input.visual_corridors,
+                        &mut global_seq,
+                    ) {
+                        placed_obbs.push(obb);
+                        placed_doorways.extend(new_doors);
+                        primary_span_placements.push(placements.len());
+                        placements.push(pl);
+                        end_u = u0;
+                        break;
+                    }
+                }
+            }
+
+            // 3b. Sweep deterministically from `cur_u` to `end_u` with gap-closure lookahead,
+            //     strict anti-repetition (`<= 2` consecutive), varied eave rhythm, and planned alleys.
+            let mut continuous_run_m = 0.0_f64;
+            let mut slot_idx = 0usize;
+            let mut guard = 0usize;
+            let alley_w = 0.5 * (policy.planned_alley_width_range_m[0] + policy.planned_alley_width_range_m[1]);
+
+            while cur_u + min_conn_w.min(min_main_w) <= end_u + 1e-4 && guard < 96 {
+                guard += 1;
+                let rem = end_u - cur_u;
+
+                // Insert planned narrow pedestrian stair-alley on long continuous runs (> 42-48 m),
+                // strictly <= 3.8 m wide so unplanned gaps stay well under 5.0 m!
+                let want_planned_alley = input.enable_alley_depth
+                    && continuous_run_m >= policy.planned_alley_cadence_m
+                    && rem >= alley_w + min_main_w.min(10.0) + 4.0
+                    && span.available_depth_m >= 16.0;
+                if want_planned_alley {
+                    let a_start = cur_u;
+                    let a_end = cur_u + alley_w;
+                    let a_mid = 0.5 * (a_start + a_end);
+                    let entry_xz = [
+                        span.build_line_start_xz[0] + span.tangent_xz[0] * a_mid,
+                        span.build_line_start_xz[1] + span.tangent_xz[1] * a_mid,
+                    ];
+                    let alley_id = format!("{}_alley_{:02}", span.span_id, span_alleys.len());
+                    let bridge_asset = if !bridge_pool.is_empty() && (span_hash.wrapping_add(slot_idx as u64) % 2 == 0) {
+                        Some(bridge_pool[(span_hash as usize + slot_idx) % bridge_pool.len()])
+                    } else {
+                        None
+                    };
+                    let mut placed_bridge_id: Option<String> = None;
+                    if let Some(br_cand) = bridge_asset {
+                        // Overhead arch bridge sits at floor_y + 3.4 m (>= 3.4 m clear walk headroom!).
+                        let frac = (a_mid / span.length_m.max(1e-4)).clamp(0.0, 1.0);
+                        let fy = quantize_elev_m(
+                            span.floor_y_start_m + frac * (span.floor_y_end_m - span.floor_y_start_m) + 3.4,
+                        );
+                        let cx = entry_xz[0] + span.inward_lot_normal_xz[0] * (0.5 * br_cand.depth_d + 0.25);
+                        let cz = entry_xz[1] + span.inward_lot_normal_xz[1] * (0.5 * br_cand.depth_d + 0.25);
+                        let br_obb = Obb2D::new(
+                            [cx, cz],
+                            span.tangent_xz,
+                            span.inward_lot_normal_xz,
+                            br_cand.frontage_w.min(alley_w + 1.2),
+                            br_cand.depth_d,
+                        );
+                        if obb_clears_streets(&br_obb)
+                            && !obb_intrudes_protected(
+                                &br_obb,
+                                fy,
+                                fy + br_cand.total_height_m,
+                                &input.protected_volumes,
+                            )
+                        {
+                            global_seq += 1;
+                            let yaw_deg = (axis_to_yaw_deg(span.street_outward_normal_xz)
+                                - br_cand.local_front_yaw_offset_deg)
+                                .rem_euclid(360.0);
+                            placed_bridge_id = Some(br_cand.asset_id.clone());
+                            placements.push(StreetwallPlacement {
+                                placement_id: format!("v5_{}_br{:03}", span.span_id, global_seq),
+                                span_id: span.span_id.clone(),
+                                street_id: span.street_id.clone(),
+                                district_id: span.district_id.clone(),
+                                archetype: span.archetype,
+                                asset_id: br_cand.asset_id.clone(),
+                                facade_archetype: br_cand.facade_archetype.clone(),
+                                role: StreetwallPlacementRole::AlleyBridgeArch,
+                                center_xz: [cx, cz],
+                                footprint_xz: br_obb.corners.to_vec(),
+                                foundation_footprint_xz: br_obb.corners.to_vec(),
+                                floor_y_m: fy,
+                                eave_y_m: fy + br_cand.eave_height_m,
+                                ridge_y_m: fy + br_cand.total_height_m,
+                                storeys: 1,
+                                storey_heights_m: vec![br_cand.eave_height_m],
+                                yaw_deg,
+                                uniform_scale: 1.0,
+                                catalog_bounds_m: br_cand.raw_bounds_m,
+                                frontage_width_m: br_cand.frontage_w,
+                                depth_m: br_cand.depth_d,
+                                s_start_m: a_start,
+                                s_end_m: a_end,
+                                side: span.side,
+                                street_normal_xz: span.street_outward_normal_xz,
+                                secondary_street_normal_xz: None,
+                                facade_coverage: FacadeCoverageFlags {
+                                    front_facade: true,
+                                    left_side_facade: true,
+                                    right_side_facade: true,
+                                    rear_facade: true,
+                                    roof_silhouette: true,
+                                    dual_frontage_corner: false,
+                                    alley_depth_layer: 0,
+                                },
+                                entrance_world_xyz: Vec::new(),
+                                join_edges_world: Vec::new(),
+                                wall_surface_bindings: br_cand.wall_surface_bindings.clone(),
+                                fixture_sockets_world: Vec::new(),
+                                awning_clearance_m: 3.4,
+                                used_sidecar: br_cand.used_sidecar,
+                                sidecar_fields_consumed: br_cand.sidecar_fields_consumed.clone(),
+                            });
+                        }
+                    }
+
+                    span_alleys.push(PlannedAlleySpec {
+                        alley_id,
+                        span_id: span.span_id.clone(),
+                        street_id: span.street_id.clone(),
+                        s_start_m: a_start,
+                        s_end_m: a_end,
+                        width_m: alley_w,
+                        depth_m: policy.secondary_alley_depth_m.min(span.available_depth_m),
+                        entry_center_xz: entry_xz,
+                        inward_dir_xz: span.inward_lot_normal_xz,
+                        bridge_asset_id: placed_bridge_id,
+                        bridge_clearance_m: 3.4,
+                    });
+                    cur_u = a_end;
+                    continuous_run_m = 0.0;
+                    continue;
+                }
+
+                let is_start_corner =
+                    slot_idx == 0 && span.corner_start.is_some() && cur_u <= 0.5 && !corner_pool.is_empty();
+
+                // Build ranked candidate list combining anti-repetition, eave variation, and gap-closure lookahead.
+                let use_connectors_only = rem < min_main_w - 1e-4;
+                let source_candidates: Vec<(&ResolvedStreetwallAsset, StreetwallPlacementRole)> =
+                    if is_start_corner {
+                        let mut v: Vec<_> = corner_pool
+                            .iter()
+                            .map(|&a| (a, StreetwallPlacementRole::CornerTurnBuilding))
+                            .collect();
+                        v.extend(
+                            main_pool
+                                .iter()
+                                .map(|&a| (a, StreetwallPlacementRole::PrimaryStreetwallBuilding)),
+                        );
+                        v
+                    } else if use_connectors_only {
+                        conn_pool
+                            .iter()
+                            .map(|&a| (a, StreetwallPlacementRole::ModularConnectorBay))
+                            .collect()
+                    } else {
+                        let mut v: Vec<_> = main_pool
+                            .iter()
+                            .map(|&a| (a, StreetwallPlacementRole::PrimaryStreetwallBuilding))
+                            .collect();
+                        v.extend(
+                            conn_pool
+                                .iter()
+                                .map(|&a| (a, StreetwallPlacementRole::ModularConnectorBay)),
+                        );
+                        v
+                    };
+
+                // Score every fitting candidate deterministically.
+                let mut scored: Vec<(f64, usize, &ResolvedStreetwallAsset, StreetwallPlacementRole)> =
+                    Vec::new();
+                for (ci, (cand, role)) in source_candidates.into_iter().enumerate() {
+                    if cand.frontage_w > rem + 0.05 || cand.depth_d > span.available_depth_m + 0.05 {
+                        continue;
+                    }
+                    // Hard anti-repetition rule: NEVER allow > 2 consecutive identical facade archetypes!
+                    let consecutive_match = count_trailing_same(&recent_archs, &cand.facade_archetype);
+                    if consecutive_match >= V5_MAX_CONSECUTIVE_IDENTICAL_FACADES {
+                        continue;
+                    }
+                    let leftover = (rem - cand.frontage_w).max(0.0);
+                    let mut score = 0.0_f64;
+
+                    // 1. Prefer mature buildings for main runs; reserve modular connectors for tight gaps / articulation.
+                    if role == StreetwallPlacementRole::CornerTurnBuilding {
+                        score += 18.0;
+                    } else if role == StreetwallPlacementRole::PrimaryStreetwallBuilding {
+                        score += 12.0;
+                    } else {
+                        // Modular connector bay: ideal when remaining < 12m or closing a gap that would otherwise exceed 5m!
+                        score += if rem < min_main_w + 4.5 { 11.0 } else { 3.5 };
+                    }
+
+                    // 2. Gap-closure lookahead: avoid leaving an awkward unfillable gap > 4.5 m!
+                    if leftover <= 0.35 {
+                        score += 10.0; // exact flush fit!
+                    } else if leftover <= 3.6 {
+                        score += 5.5; // well below 5.0 m max gap
+                    } else if leftover >= min_conn_w && leftover <= 4.9 {
+                        score += 7.0; // cleanly closed by 1 modular connector bay
+                    } else if leftover >= min_main_w {
+                        score += 6.5; // cleanly continues with another full building
+                    } else if leftover >= min_conn_w {
+                        score += 5.5; // cleanly closed by 1-2 connectors
+                    } else {
+                        score -= 8.0; // avoid awkward ~3.6..3.87m dead sliver if better fit exists
+                    }
+
+                    // 3. Anti-repetition variety bonus: prefer alternating even after 1 repeat.
+                    if consecutive_match == 0 {
+                        score += 5.0;
+                    } else {
+                        score -= 3.0;
+                    }
+
+                    // 4. Eave height variation bonus for varied medieval skyline!
+                    let cand_eave_rel = cand.eave_height_m;
+                    if let Some(prev_e) = last_eave {
+                        let frac = ((cur_u + 0.5 * cand.frontage_w) / span.length_m.max(1e-4))
+                            .clamp(0.0, 1.0);
+                        let est_floor = span.floor_y_start_m
+                            + frac * (span.floor_y_end_m - span.floor_y_start_m);
+                        let de = ((est_floor + cand_eave_rel) - prev_e).abs();
+                        if de >= policy.preferred_eave_step_m {
+                            score += 4.5 + de.min(3.5) * 0.6;
+                        } else if de < 0.25 {
+                            score -= 2.5;
+                        }
+                    }
+
+                    // 5. Deterministic tie-break diversity jitter seeded by span + slot + asset.
+                    let jitter_h = deterministic_block_hash(
+                        span_hash,
+                        &cand.asset_id,
+                        &format!("{sub_i}_{slot_idx}"),
+                        1,
+                    );
+                    score += ((jitter_h % 1000) as f64) * 0.0025;
+
+                    scored.push((score, ci, cand, role));
+                }
+
+                // Sort descending by score, deterministic tiebreak by asset_id.
+                scored.sort_by(|a, b| {
+                    b.0.total_cmp(&a.0)
+                        .then_with(|| a.2.asset_id.cmp(&b.2.asset_id))
+                        .then_with(|| a.1.cmp(&b.1))
+                });
+
+                let mut placed_ok = false;
+                for (_sc, _ci, cand, role) in scored {
+                    let sec_norm = if role == StreetwallPlacementRole::CornerTurnBuilding {
+                        span.corner_start.as_ref().map(|c| c.secondary_normal_xz)
+                    } else {
+                        None
+                    };
+                    if let Some((pl, obb, new_doors)) = try_build_streetwall_placement(
+                        span,
+                        cand,
+                        cur_u,
+                        0.0,
+                        role,
+                        sec_norm,
+                        0,
+                        &placed_obbs,
+                        &placed_doorways,
+                        &obb_clears_streets,
+                        &obb_clears_doorways,
+                        &input.protected_volumes,
+                        &input.visual_corridors,
+                        &mut global_seq,
+                    ) {
+                        recent_archs.push(pl.facade_archetype.clone());
+                        last_eave = Some(pl.eave_y_m);
+                        cur_u += cand.frontage_w;
+                        continuous_run_m += cand.frontage_w;
+                        slot_idx += 1;
+                        placed_obbs.push(obb);
+                        placed_doorways.extend(new_doors);
+                        primary_span_placements.push(placements.len());
+                        placements.push(pl);
+                        placed_ok = true;
+                        break;
+                    }
+                }
+
+                if !placed_ok {
+                    // Advance past a localized obstacle (e.g. angled cross-street corner or protected volume)
+                    // in small 1.0 m steps without leaving large unplanned jumps.
+                    cur_u += 1.0;
+                    continuous_run_m = 0.0;
+                }
+            }
+        }
+
+        // Queue secondary alley depth & rear courtyard wings for Pass 2 (after ALL primary spans finish).
+        deferred_rear_passes.push(DeferredRearPass {
+            span_idx: sp_idx,
+            span_hash,
+            span_alleys: span_alleys.clone(),
+            had_primary: !primary_span_placements.is_empty(),
+        });
+        planned_alleys.extend(span_alleys);
+    }
+
+    // 3B. PASS 1B: Modular streetwall connector gap-closure pass for any residual unplanned gap > 4.2 m
+    //     (using real shallow-depth `pack_streetwall_connectors` bays, never flat stretched slabs!).
+    for &sp_idx in &span_indices {
+        let span = &extraction.spans[sp_idx];
+        let tier = classify_frontage_tier(span.archetype, span.is_commercial_main_street);
+        if tier == FrontageCoverageTier::RuralOutskirts {
+            continue;
+        }
+        let policy = streetwall_policy_for(span.archetype);
+        let (_corner_pool, _main_pool, conn_pool, _bridge_pool, _alley_pool) =
+            build_span_asset_pools(&resolved_assets, &policy, span.available_depth_m);
+        if conn_pool.is_empty() {
+            continue;
+        }
+        let mut occupied: Vec<(f64, f64, String)> = Vec::new();
+        for p in &placements {
+            if matches!(
+                p.role,
+                StreetwallPlacementRole::AlleyBridgeArch
+                    | StreetwallPlacementRole::SecondaryAlleyBuilding
+                    | StreetwallPlacementRole::RearCourtyardWing
+            ) {
+                continue;
+            }
+            if let Some(obb) = Obb2D::from_quad(&p.footprint_xz) {
+                if let Some((a, b)) = project_obb_onto_span(&obb, span, 2.75) {
+                    occupied.push((a, b, p.facade_archetype.clone()));
+                }
+            }
+        }
+        for al in &planned_alleys {
+            if al.span_id == span.span_id {
+                occupied.push((al.s_start_m, al.s_end_m, String::new()));
+            }
+        }
+        occupied.sort_by(|x, y| x.0.total_cmp(&y.0).then_with(|| x.1.total_cmp(&y.1)));
+
+        // Identify all uncovered gaps > 4.0 m and close with real modular connector kits.
+        let mut gaps: Vec<(f64, f64, Option<String>)> = Vec::new();
+        let mut cursor = 0.0_f64;
+        let mut prev_arch: Option<String> = None;
+        for (a, b, arch) in &occupied {
+            let ca = a.clamp(0.0, span.length_m);
+            let cb = b.clamp(0.0, span.length_m);
+            if ca > cursor + 4.0 {
+                gaps.push((cursor, ca, prev_arch.clone()));
+            }
+            if cb > cursor {
+                cursor = cb;
+                if !arch.is_empty() {
+                    prev_arch = Some(arch.clone());
+                }
+            }
+        }
+        if span.length_m > cursor + 4.0 {
+            gaps.push((cursor, span.length_m, prev_arch));
+        }
+
+        for (g_idx, (mut gu, g_end, init_a)) in gaps.into_iter().enumerate() {
+            let mut recent: Vec<String> = init_a.into_iter().collect();
+            let mut g_guard = 0usize;
+            while g_end - gu >= 3.85 && g_guard < 16 {
+                g_guard += 1;
+                let rem = g_end - gu;
+                let mut placed_conn = false;
+                for k in 0..conn_pool.len() {
+                    let cand = conn_pool[(g_idx + g_guard + k) % conn_pool.len()];
+                    if cand.frontage_w > rem + 0.05 {
+                        continue;
+                    }
+                    if count_trailing_same(&recent, &cand.facade_archetype)
+                        >= V5_MAX_CONSECUTIVE_IDENTICAL_FACADES
+                    {
+                        continue;
+                    }
+                    if let Some((pl, obb, new_doors)) = try_build_streetwall_placement(
+                        span,
+                        cand,
+                        gu,
+                        0.0,
+                        StreetwallPlacementRole::ModularConnectorBay,
+                        None,
+                        0,
+                        &placed_obbs,
+                        &placed_doorways,
+                        &obb_clears_streets,
+                        &obb_clears_doorways,
+                        &input.protected_volumes,
+                        &input.visual_corridors,
+                        &mut global_seq,
+                    ) {
+                        recent.push(pl.facade_archetype.clone());
+                        gu += cand.frontage_w;
+                        placed_obbs.push(obb);
+                        placed_doorways.extend(new_doors);
+                        placements.push(pl);
+                        placed_conn = true;
+                        break;
+                    }
+                }
+                if !placed_conn {
+                    gu += 0.5;
+                }
+            }
+        }
+    }
+
+    // 3C. PASS 2: Secondary Alley Depth & Rear Courtyard Wings (guaranteed never to block primary frontages!).
+    if input.enable_alley_depth {
+        for rear in deferred_rear_passes {
+            let span = &extraction.spans[rear.span_idx];
+            if span.available_depth_m < 18.0 {
+                continue;
+            }
+            let policy = streetwall_policy_for(span.archetype);
+            let (_c, _m, _k, _b, alley_pool) =
+                build_span_asset_pools(&resolved_assets, &policy, span.available_depth_m);
+            if alley_pool.is_empty() {
+                continue;
+            }
+            let mut rear_stations: Vec<(f64, StreetwallPlacementRole)> = Vec::new();
+            for alley in &rear.span_alleys {
+                rear_stations.push((
+                    (alley.s_start_m - 5.5).max(0.5),
+                    StreetwallPlacementRole::SecondaryAlleyBuilding,
+                ));
+                rear_stations.push((
+                    (alley.s_end_m + 0.5).min((span.length_m - 9.0).max(0.5)),
+                    StreetwallPlacementRole::SecondaryAlleyBuilding,
+                ));
+            }
+            if rear_stations.is_empty() && span.length_m >= 24.0 && rear.had_primary {
+                let step = 16.0_f64;
+                let mut u = 3.0;
+                while u + 9.0 <= span.length_m - 2.0 {
+                    rear_stations.push((u, StreetwallPlacementRole::RearCourtyardWing));
+                    u += step;
+                }
+            }
+
+            for (r_idx, (u0, role)) in rear_stations.into_iter().enumerate() {
+                let a_start = (rear.span_hash as usize + r_idx * 5) % alley_pool.len();
+                for k in 0..alley_pool.len() {
+                    let cand = alley_pool[(a_start + k) % alley_pool.len()];
+                    let inward_offset =
+                        (span.available_depth_m - cand.depth_d - 0.5).clamp(11.0, 15.0);
+                    if inward_offset + cand.depth_d > span.available_depth_m + 0.25 {
+                        continue;
+                    }
+                    if let Some((pl, obb, new_doors)) = try_build_streetwall_placement(
+                        span,
+                        cand,
+                        u0,
+                        inward_offset,
+                        role,
+                        None,
+                        1,
+                        &placed_obbs,
+                        &placed_doorways,
+                        &obb_clears_streets,
+                        &obb_clears_doorways,
+                        &input.protected_volumes,
+                        &input.visual_corridors,
+                        &mut global_seq,
+                    ) {
+                        placed_obbs.push(obb);
+                        placed_doorways.extend(new_doors);
+                        placements.push(pl);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    placements.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
+    planned_alleys.sort_by(|a, b| a.alley_id.cmp(&b.alley_id));
+
+    // 4. Independent honest quantitative audit & deterministic SHA-256 digest.
+    let metrics = compute_streetwall_metrics(
+        &extraction.spans,
+        &placements,
+        &planned_alleys,
+        &input.streets,
+        &external_doorways,
+        &env_map,
+    );
+    let digest = compute_streetwall_digest(input.world_seed, &input.region_id, &placements);
+    let digest_hex = digest_to_hex(&digest);
+
+    Ok(StreetwallSolution {
+        schema_version: V5_STREETWALL_SCHEMA_VERSION,
+        world_seed: input.world_seed,
+        region_id: input.region_id.clone(),
+        extraction,
+        placements,
+        planned_alleys,
+        metrics,
+        digest,
+        digest_hex,
+    })
+}
+
+/// Bridge helper: generate V5-07 continuous streetwalls directly from an existing [`UrbanBlocksPlan`],
+/// street frontages, catalog envelopes, optional pure-data sidecars, and exclusion zones without
+/// mutating legacy v0.6/v0.7 `solve_urban_blocks` digests.
+pub fn solve_urban_blocks_streetwalls(
+    plan: &UrbanBlocksPlan,
+    streets: &[StreetFrontageSpec],
+    catalog: &[AssetEnvelopeSpec],
+    sidecars: &[BuildingFrontageSidecar],
+    exclusions: &[FrontageExclusionZone],
+) -> Result<StreetwallSolution, ReliefError> {
+    plan.validate_structure()?;
+    let active_streets: Vec<StreetFrontageSpec> = if streets.is_empty() {
+        plan.street_frontages.clone()
+    } else {
+        streets.to_vec()
+    };
+    let mut edge_inputs = Vec::with_capacity(active_streets.len());
+    for st in &active_streets {
+        let arch = archetype_for_district_key(&st.district_id);
+        let is_comm = matches!(arch, DistrictArchetype::Market | DistrictArchetype::Harbor | DistrictArchetype::Guild)
+            || st.frontage_coverage_target >= 0.82;
+        let mut edge = StreetFrontageEdgeInput::from_street_grammar(
+            st.id.clone(),
+            st.district_id.clone(),
+            arch,
+            is_comm,
+            st.polyline_xz.clone(),
+            st.elevation_band_m,
+        );
+        // Honor authored street width as strict carriageway/sidewalk half-width floor.
+        let half_w = 0.5 * st.width_m;
+        edge.carriageway_half_width_m = edge.carriageway_half_width_m.min(half_w).max(2.0);
+        edge.sidewalk_outer_offset_m = half_w.max(edge.carriageway_half_width_m + 1.0);
+        edge.frontage_setback_m = 0.35;
+        edge_inputs.push(edge);
+    }
+
+    let input = StreetwallSolveInput {
+        world_seed: plan.world_seed,
+        region_id: plan.region_id.clone(),
+        streets: edge_inputs,
+        exclusions: exclusions.to_vec(),
+        catalog: catalog.to_vec(),
+        sidecars: sidecars.to_vec(),
+        protected_volumes: plan.protected_volumes.clone(),
+        visual_corridors: plan.visual_corridors.clone(),
+        existing_building_obbs: Vec::new(),
+        min_buildable_span_m: V5_DEFAULT_MIN_BUILDABLE_SPAN_M,
+        enable_alley_depth: true,
+    };
+    solve_streetwall_frontages(&input)
+}
+
+#[allow(clippy::type_complexity)]
+fn build_span_asset_pools<'a>(
+    resolved: &'a BTreeMap<String, ResolvedStreetwallAsset>,
+    policy: &crate::urban_grammar::district_profile::StreetwallDistrictPolicy,
+    available_depth_m: f64,
+) -> (
+    Vec<&'a ResolvedStreetwallAsset>,
+    Vec<&'a ResolvedStreetwallAsset>,
+    Vec<&'a ResolvedStreetwallAsset>,
+    Vec<&'a ResolvedStreetwallAsset>,
+    Vec<&'a ResolvedStreetwallAsset>,
+) {
+    let mut corner_pool = Vec::new();
+    let mut main_pool = Vec::new();
+    let mut conn_pool = Vec::new();
+    let mut bridge_pool = Vec::new();
+    let mut alley_pool = Vec::new();
+
+    let mut seen_corner = BTreeSet::new();
+    let mut seen_main = BTreeSet::new();
+    let mut seen_conn = BTreeSet::new();
+    let mut seen_bridge = BTreeSet::new();
+
+    // Prioritize district-preferred catalog IDs first so district character is unmistakably preserved.
+    for &id in policy.preferred_corner_buildings {
+        if let Some(a) = resolved.get(id) {
+            if !a.is_connector_kit && a.depth_d <= available_depth_m + 0.05 && seen_corner.insert(id) {
+                corner_pool.push(a);
+            }
+        }
+    }
+    for &id in policy.preferred_main_buildings {
+        if let Some(a) = resolved.get(id) {
+            if !a.is_connector_kit && a.depth_d <= available_depth_m + 0.05 && seen_main.insert(id) {
+                main_pool.push(a);
+            }
+        }
+    }
+    for &id in policy.preferred_connector_kits {
+        if let Some(a) = resolved.get(id) {
+            if !a.is_alley_bridge && a.depth_d <= available_depth_m + 0.05 && seen_conn.insert(id) {
+                conn_pool.push(a);
+            }
+        }
+    }
+    for &id in policy.preferred_alley_bridges {
+        if let Some(a) = resolved.get(id) {
+            if seen_bridge.insert(id) {
+                bridge_pool.push(a);
+            }
+        }
+    }
+
+    // Supplement with all remaining matching architectural assets in catalog (sorted deterministically).
+    for a in resolved.values() {
+        if a.depth_d > available_depth_m + 0.05 {
+            continue;
+        }
+        if a.is_alley_bridge {
+            if seen_bridge.insert(a.asset_id.as_str()) {
+                bridge_pool.push(a);
+            }
+        } else if a.is_connector_kit {
+            if seen_conn.insert(a.asset_id.as_str()) {
+                conn_pool.push(a);
+            }
+        } else {
+            if seen_main.insert(a.asset_id.as_str()) {
+                main_pool.push(a);
+            }
+            if a.is_corner_capable && seen_corner.insert(a.asset_id.as_str()) {
+                corner_pool.push(a);
+            }
+            if a.depth_d <= 11.5 && a.frontage_w <= 13.5 {
+                alley_pool.push(a);
+            }
+        }
+    }
+
+    if corner_pool.is_empty() {
+        corner_pool = main_pool.clone();
+    }
+    if alley_pool.is_empty() {
+        alley_pool = main_pool.clone();
+    }
+    (corner_pool, main_pool, conn_pool, bridge_pool, alley_pool)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_build_streetwall_placement<FS, FD>(
+    span: &BuildableFrontageSpan,
+    cand: &ResolvedStreetwallAsset,
+    u_start: f64,
+    extra_inward_m: f64,
+    role: StreetwallPlacementRole,
+    secondary_normal_xz: Option<[f64; 2]>,
+    alley_depth_layer: u8,
+    placed_obbs: &[Obb2D],
+    placed_doorways: &[([f64; 2], f64)],
+    obb_clears_streets: &FS,
+    obb_clears_doorways: &FD,
+    protected_volumes: &[ProtectedVolume],
+    visual_corridors: &[VisualCorridorV06Spec],
+    global_seq: &mut usize,
+) -> Option<(StreetwallPlacement, Obb2D, Vec<([f64; 2], f64)>)>
+where
+    FS: Fn(&Obb2D) -> bool,
+    FD: Fn(&Obb2D, &[([f64; 2], f64)]) -> bool,
+{
+    let center_u = u_start + 0.5 * cand.frontage_w;
+    let center_v = extra_inward_m + 0.5 * cand.depth_d;
+    let cx = span.build_line_start_xz[0]
+        + span.tangent_xz[0] * center_u
+        + span.inward_lot_normal_xz[0] * center_v;
+    let cz = span.build_line_start_xz[1]
+        + span.tangent_xz[1] * center_u
+        + span.inward_lot_normal_xz[1] * center_v;
+
+    let obb = Obb2D::new(
+        [cx, cz],
+        span.tangent_xz,
+        span.inward_lot_normal_xz,
+        cand.frontage_w,
+        cand.depth_d,
+    );
+
+    // Hard collision & encroachment gates
+    if obb_overlaps_any(&obb, placed_obbs) {
+        return None;
+    }
+    if !obb_clears_streets(&obb) {
+        return None;
+    }
+    if !obb_clears_doorways(&obb, placed_doorways) {
+        return None;
+    }
+
+    let frac = (center_u / span.length_m.max(1e-4)).clamp(0.0, 1.0);
+    let mut floor_y = quantize_elev_m(
+        span.floor_y_start_m + frac * (span.floor_y_end_m - span.floor_y_start_m),
+    );
+    if let Some(hc) = min_sightline_clearance_for_obb(&obb, visual_corridors) {
+        if floor_y + cand.total_height_m > hc {
+            let max_fy = quantize_elev_m_floor(hc - cand.total_height_m);
+            if max_fy >= floor_y - 3.0 {
+                floor_y = max_fy;
+            } else {
+                return None;
+            }
+        }
+    }
+    let ridge_y = floor_y + cand.total_height_m;
+    let eave_y = floor_y + cand.eave_height_m;
+    if obb_intrudes_protected(&obb, floor_y, ridge_y, protected_volumes) {
+        return None;
+    }
+
+    // Transform local entrance sockets to world coordinates and verify none are blocked by existing OBBs.
+    let mut entrance_world_xyz = Vec::with_capacity(cand.entrance_sockets.len());
+    let mut new_doors = Vec::with_capacity(cand.entrance_sockets.len());
+    for es in &cand.entrance_sockets {
+        // Local +X runs along span tangent; local +Z runs along street outward normal (-inward_lot_normal).
+        let wx = cx
+            + span.tangent_xz[0] * es.local_position_m[0]
+            + span.street_outward_normal_xz[0] * es.local_position_m[2];
+        let wz = cz
+            + span.tangent_xz[1] * es.local_position_m[0]
+            + span.street_outward_normal_xz[1] * es.local_position_m[2];
+        let wy = floor_y + es.local_position_m[1];
+        // Apron probe point 0.8 m outward from doorstep must not lie inside any placed building.
+        let apron_x = wx + span.street_outward_normal_xz[0] * 0.85;
+        let apron_z = wz + span.street_outward_normal_xz[1] * 0.85;
+        for existing in placed_obbs {
+            if point_to_obb_distance([apron_x, apron_z], existing) < 0.75 {
+                return None;
+            }
+        }
+        entrance_world_xyz.push([wx, wy, wz]);
+        new_doors.push((
+            [apron_x, apron_z],
+            es.clearance_depth_m.max(V5_DOORWAY_APRON_CLEARANCE_M) * 0.5,
+        ));
+    }
+
+    let foundation_footprint_xz: Vec<[f64; 2]> = cand
+        .foundation_footprint
+        .iter()
+        .map(|&[lx, lz]| {
+            [
+                cx + span.tangent_xz[0] * lx + span.street_outward_normal_xz[0] * lz,
+                cz + span.tangent_xz[1] * lx + span.street_outward_normal_xz[1] * lz,
+            ]
+        })
+        .collect();
+
+    let join_edges_world: Vec<WorldJoinEdge> = cand
+        .join_edges
+        .iter()
+        .map(|je| {
+            let wx = cx + span.tangent_xz[0] * je.offset_m;
+            let wz = cz + span.tangent_xz[1] * je.offset_m;
+            WorldJoinEdge {
+                side: je.side.clone(),
+                world_midpoint_xyz: [wx, floor_y + 0.5 * je.height_m, wz],
+                height_m: je.height_m,
+                profile: je.profile.clone(),
+            }
+        })
+        .collect();
+
+    let fixture_sockets_world: Vec<WorldFixtureSocket> = cand
+        .fixture_sockets
+        .iter()
+        .map(|fs| {
+            let wx = cx
+                + span.tangent_xz[0] * fs.local_position_m[0]
+                + span.street_outward_normal_xz[0] * fs.local_position_m[2];
+            let wz = cz
+                + span.tangent_xz[1] * fs.local_position_m[0]
+                + span.street_outward_normal_xz[1] * fs.local_position_m[2];
+            let nwx = span.tangent_xz[0] * fs.local_normal_xz[0]
+                + span.street_outward_normal_xz[0] * fs.local_normal_xz[1];
+            let nwz = span.tangent_xz[1] * fs.local_normal_xz[0]
+                + span.street_outward_normal_xz[1] * fs.local_normal_xz[1];
+            let nlen = nwx.hypot(nwz).max(1e-6);
+            WorldFixtureSocket {
+                id: fs.id.clone(),
+                role: fs.role.clone(),
+                world_position_xyz: [wx, floor_y + fs.local_position_m[1], wz],
+                world_normal_xz: [nwx / nlen, nwz / nlen],
+            }
+        })
+        .collect();
+
+    *global_seq += 1;
+    let yaw_deg = (axis_to_yaw_deg(span.street_outward_normal_xz) - cand.local_front_yaw_offset_deg)
+        .rem_euclid(360.0);
+
+    let placement = StreetwallPlacement {
+        placement_id: format!("v5_{}_p{:04}", span.span_id, *global_seq),
+        span_id: span.span_id.clone(),
+        street_id: span.street_id.clone(),
+        district_id: span.district_id.clone(),
+        archetype: span.archetype,
+        asset_id: cand.asset_id.clone(),
+        facade_archetype: cand.facade_archetype.clone(),
+        role,
+        center_xz: [cx, cz],
+        footprint_xz: obb.corners.to_vec(),
+        foundation_footprint_xz,
+        floor_y_m: floor_y,
+        eave_y_m: eave_y,
+        ridge_y_m: ridge_y,
+        storeys: cand.storeys,
+        storey_heights_m: cand.storey_heights_m.clone(),
+        yaw_deg,
+        uniform_scale: 1.0,
+        catalog_bounds_m: cand.raw_bounds_m,
+        frontage_width_m: cand.frontage_w,
+        depth_m: cand.depth_d,
+        s_start_m: u_start,
+        s_end_m: u_start + cand.frontage_w,
+        side: span.side,
+        street_normal_xz: span.street_outward_normal_xz,
+        secondary_street_normal_xz: secondary_normal_xz,
+        facade_coverage: FacadeCoverageFlags {
+            front_facade: true,
+            left_side_facade: true,
+            right_side_facade: true,
+            rear_facade: true,
+            roof_silhouette: true,
+            dual_frontage_corner: role == StreetwallPlacementRole::CornerTurnBuilding
+                && secondary_normal_xz.is_some(),
+            alley_depth_layer,
+        },
+        entrance_world_xyz,
+        join_edges_world,
+        wall_surface_bindings: cand.wall_surface_bindings.clone(),
+        fixture_sockets_world,
+        awning_clearance_m: cand.awning_clearance_m,
+        used_sidecar: cand.used_sidecar,
+        sidecar_fields_consumed: cand.sidecar_fields_consumed.clone(),
+    };
+
+    Some((placement, obb, new_doors))
+}
+
+fn project_obb_onto_span(
+    obb: &Obb2D,
+    span: &BuildableFrontageSpan,
+    max_facade_setback_m: f64,
+) -> Option<(f64, f64)> {
+    let rx = obb.center[0] - span.build_line_start_xz[0];
+    let rz = obb.center[1] - span.build_line_start_xz[1];
+    let perp = rx * span.inward_lot_normal_xz[0] + rz * span.inward_lot_normal_xz[1];
+    let half_perp = obb.half_u
+        * (obb.axis_u[0] * span.inward_lot_normal_xz[0]
+            + obb.axis_u[1] * span.inward_lot_normal_xz[1])
+            .abs()
+        + obb.half_v
+            * (obb.axis_v[0] * span.inward_lot_normal_xz[0]
+                + obb.axis_v[1] * span.inward_lot_normal_xz[1])
+                .abs();
+    let front_gap = perp - half_perp;
+    if front_gap < -0.5 || front_gap > max_facade_setback_m {
+        return None;
+    }
+    let along = rx * span.tangent_xz[0] + rz * span.tangent_xz[1];
+    let half_along = obb.half_u
+        * (obb.axis_u[0] * span.tangent_xz[0] + obb.axis_u[1] * span.tangent_xz[1]).abs()
+        + obb.half_v
+            * (obb.axis_v[0] * span.tangent_xz[0] + obb.axis_v[1] * span.tangent_xz[1]).abs();
+    let a = (along - half_along).clamp(0.0, span.length_m);
+    let b = (along + half_along).clamp(0.0, span.length_m);
+    if b > a + 0.1 {
+        Some((a, b))
+    } else {
+        None
+    }
+}
+
+fn count_trailing_same(history: &[String], candidate: &str) -> usize {
+    let mut cnt = 0usize;
+    for prev in history.iter().rev() {
+        if prev == candidate {
+            cnt += 1;
+        } else {
+            break;
+        }
+    }
+    cnt
+}
+
+fn compute_streetwall_metrics(
+    spans: &[BuildableFrontageSpan],
+    placements: &[StreetwallPlacement],
+    planned_alleys: &[PlannedAlleySpec],
+    streets: &[StreetFrontageEdgeInput],
+    external_doorways: &[([f64; 2], f64)],
+    catalog_map: &BTreeMap<String, AssetEnvelopeSpec>,
+) -> StreetwallMetrics {
+    let mut primary_building_count = 0usize;
+    let mut corner_building_count = 0usize;
+    let mut connector_kit_count = 0usize;
+    let mut alley_bridge_count = 0usize;
+    let mut alley_depth_building_count = 0usize;
+    let mut non_uniform_scale_violations = 0usize;
+    let mut flat_slab_gap_plug_count = 0usize;
+    let mut sidecar_consumed_count = 0usize;
+    let mut catalog_fallback_count = 0usize;
+
+    let mut ground_obbs: Vec<(usize, Obb2D)> = Vec::new();
+    let mut carriageway_encroachment_count = 0usize;
+    let mut sidewalk_encroachment_count = 0usize;
+    let mut doorway_obstruction_count = 0usize;
+
+    let mut eave_heights: Vec<f64> = Vec::new();
+    let mut distinct_eave_bins: BTreeSet<i64> = BTreeSet::new();
+
+    for (idx, p) in placements.iter().enumerate() {
+        match p.role {
+            StreetwallPlacementRole::CornerTurnBuilding => corner_building_count += 1,
+            StreetwallPlacementRole::PrimaryStreetwallBuilding => primary_building_count += 1,
+            StreetwallPlacementRole::ModularConnectorBay => connector_kit_count += 1,
+            StreetwallPlacementRole::AlleyBridgeArch => alley_bridge_count += 1,
+            StreetwallPlacementRole::SecondaryAlleyBuilding
+            | StreetwallPlacementRole::RearCourtyardWing => alley_depth_building_count += 1,
+        }
+        if p.used_sidecar {
+            sidecar_consumed_count += 1;
+        } else {
+            catalog_fallback_count += 1;
+        }
+        if (p.uniform_scale - 1.0).abs() > 1e-6 {
+            non_uniform_scale_violations += 1;
+        }
+        if !catalog_map.contains_key(&p.asset_id) || p.asset_id.contains("flat_slab") || p.asset_id.contains("box_plug") {
+            flat_slab_gap_plug_count += 1;
+        }
+        if !matches!(p.role, StreetwallPlacementRole::AlleyBridgeArch) {
+            let rel_eave = (p.eave_y_m - p.floor_y_m).max(0.0);
+            eave_heights.push(rel_eave);
+            distinct_eave_bins.insert((rel_eave * 4.0).round() as i64);
+        }
+
+        if let Some(obb) = Obb2D::from_quad(&p.footprint_xz) {
+            if p.role != StreetwallPlacementRole::AlleyBridgeArch {
+                ground_obbs.push((idx, obb));
+            }
+            for st in streets {
+                let mut min_d = f64::INFINITY;
+                for seg in st.polyline_xz.windows(2) {
+                    min_d = min_d.min(segment_to_obb_distance(seg[0], seg[1], &obb));
+                }
+                if min_d < st.carriageway_half_width_m - 1e-3 {
+                    carriageway_encroachment_count += 1;
+                }
+                if min_d < st.sidewalk_outer_offset_m - 1e-3 {
+                    sidewalk_encroachment_count += 1;
+                }
+            }
+            if p.role != StreetwallPlacementRole::AlleyBridgeArch {
+                for &(door_xz, clear_r) in external_doorways {
+                    if point_to_obb_distance(door_xz, &obb) < clear_r - 1e-2 {
+                        doorway_obstruction_count += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    // Verify zero pairwise OBB overlap among ground-level placements AND zero self-doorway blockage.
+    let mut building_overlap_count = 0usize;
+    for i in 0..ground_obbs.len() {
+        let (pi, obb_i) = ground_obbs[i];
+        for &(pj, obb_j) in ground_obbs.iter().skip(i + 1) {
+            if obb_i.overlaps(&obb_j, OBB_OVERLAP_EPS_M) {
+                building_overlap_count += 1;
+            }
+            // Check building pi's doorways against building pj's footprint.
+            for &dw in &placements[pi].entrance_world_xyz {
+                let probe = [
+                    dw[0] + placements[pi].street_normal_xz[0] * 0.85,
+                    dw[2] + placements[pi].street_normal_xz[1] * 0.85,
+                ];
+                if point_to_obb_distance(probe, &obb_j) < 0.70 {
+                    doorway_obstruction_count += 1;
+                }
+            }
+            for &dw in &placements[pj].entrance_world_xyz {
+                let probe = [
+                    dw[0] + placements[pj].street_normal_xz[0] * 0.85,
+                    dw[2] + placements[pj].street_normal_xz[1] * 0.85,
+                ];
+                if point_to_obb_distance(probe, &obb_i) < 0.70 {
+                    doorway_obstruction_count += 1;
+                }
+            }
+        }
+    }
+
+    // Per-span honest coverage, unplanned gap measurement, and consecutive archetype cap.
+    let mut per_span_metrics = Vec::with_capacity(spans.len());
+    let mut comm_avail = 0.0_f64;
+    let mut comm_cov = 0.0_f64;
+    let mut urb_avail = 0.0_f64;
+    let mut urb_cov = 0.0_f64;
+    let mut overall_avail = 0.0_f64;
+    let mut overall_cov = 0.0_f64;
+    let mut max_unplanned_gap_m = 0.0_f64;
+    let mut max_consecutive_identical_archetypes = 0usize;
+
+    for span in spans {
+        let tier = classify_frontage_tier(span.archetype, span.is_commercial_main_street);
+        let mut raw_intervals: Vec<(f64, f64, String, bool)> = Vec::new();
+        let mut corner_articulated = false;
+
+        for p in placements {
+            if matches!(
+                p.role,
+                StreetwallPlacementRole::AlleyBridgeArch
+                    | StreetwallPlacementRole::SecondaryAlleyBuilding
+                    | StreetwallPlacementRole::RearCourtyardWing
+            ) {
+                continue;
+            }
+            if let Some(obb) = Obb2D::from_quad(&p.footprint_xz) {
+                if let Some((a, b)) = project_obb_onto_span(&obb, span, 2.75) {
+                    if p.facade_coverage.dual_frontage_corner {
+                        corner_articulated = true;
+                    }
+                    raw_intervals.push((a, b, p.facade_archetype.clone(), true));
+                }
+            }
+        }
+
+        // Order along span to evaluate consecutive identical facade archetypes.
+        raw_intervals.sort_by(|x, y| x.0.total_cmp(&y.0).then_with(|| x.1.total_cmp(&y.1)));
+        let mut span_max_consec = 0usize;
+        let mut cur_consec = 0usize;
+        let mut prev_arch: Option<&str> = None;
+        for (_, _, arch, _) in &raw_intervals {
+            if prev_arch == Some(arch.as_str()) {
+                cur_consec += 1;
+            } else {
+                cur_consec = 1;
+                prev_arch = Some(arch.as_str());
+            }
+            span_max_consec = span_max_consec.max(cur_consec);
+        }
+        max_consecutive_identical_archetypes =
+            max_consecutive_identical_archetypes.max(span_max_consec);
+
+        let mut cov_spans: Vec<(f64, f64)> = raw_intervals.iter().map(|r| (r.0, r.1)).collect();
+        let covered_m = merge_intervals_len_f64(&mut cov_spans).min(span.length_m);
+
+        // Compute longest UNPLANNED gap along `[0, span.length_m]` (planned alleys are planned openings!).
+        let mut occupied_or_planned: Vec<(f64, f64)> =
+            raw_intervals.iter().map(|r| (r.0, r.1)).collect();
+        for alley in planned_alleys {
+            if alley.span_id == span.span_id {
+                occupied_or_planned.push((alley.s_start_m, alley.s_end_m));
+            }
+        }
+        let span_max_gap = compute_max_uncovered_gap_m(span.length_m, &mut occupied_or_planned);
+        if tier != FrontageCoverageTier::RuralOutskirts {
+            max_unplanned_gap_m = max_unplanned_gap_m.max(span_max_gap);
+        }
+
+        let cov_01 = (covered_m / span.length_m.max(1e-6)).clamp(0.0, 1.0);
+        overall_avail += span.length_m;
+        overall_cov += covered_m;
+        match tier {
+            FrontageCoverageTier::CommercialMainStreet => {
+                comm_avail += span.length_m;
+                comm_cov += covered_m;
+            }
+            FrontageCoverageTier::GeneralUrban => {
+                urb_avail += span.length_m;
+                urb_cov += covered_m;
+            }
+            FrontageCoverageTier::RuralOutskirts => {}
+        }
+
+        per_span_metrics.push(SpanCoverageMetric {
+            span_id: span.span_id.clone(),
+            street_id: span.street_id.clone(),
+            district_id: span.district_id.clone(),
+            tier,
+            side: span.side,
+            buildable_length_m: span.length_m,
+            covered_length_m: covered_m,
+            coverage_01: cov_01,
+            max_unplanned_gap_m: span_max_gap,
+            max_consecutive_identical: span_max_consec,
+            placement_count: raw_intervals.len(),
+            corner_articulated,
+        });
+    }
+
+    let commercial_buildable_coverage_01 = if comm_avail > 1e-6 {
+        (comm_cov / comm_avail).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let general_urban_buildable_coverage_01 = if urb_avail > 1e-6 {
+        (urb_cov / urb_avail).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let overall_buildable_coverage_01 = if overall_avail > 1e-6 {
+        (overall_cov / overall_avail).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+
+    let (eave_height_range_m, eave_height_stddev_m) = if eave_heights.is_empty() {
+        (0.0, 0.0)
+    } else {
+        let min_e = eave_heights.iter().copied().fold(f64::INFINITY, f64::min);
+        let max_e = eave_heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let mean = eave_heights.iter().sum::<f64>() / (eave_heights.len() as f64);
+        let var = eave_heights
+            .iter()
+            .map(|e| (e - mean) * (e - mean))
+            .sum::<f64>()
+            / (eave_heights.len() as f64);
+        (max_e - min_e, var.sqrt())
+    };
+
+    let comm_ok = comm_avail <= 1e-6
+        || commercial_buildable_coverage_01 >= FrontageCoverageTier::CommercialMainStreet.min_coverage_01();
+    let urban_ok = urb_avail <= 1e-6
+        || general_urban_buildable_coverage_01 >= FrontageCoverageTier::GeneralUrban.min_coverage_01();
+    let all_hard_gates_passed = comm_ok
+        && urban_ok
+        && max_unplanned_gap_m <= V5_MAX_UNPLANNED_FRONTAGE_GAP_M + 1e-6
+        && max_consecutive_identical_archetypes <= V5_MAX_CONSECUTIVE_IDENTICAL_FACADES
+        && doorway_obstruction_count == 0
+        && carriageway_encroachment_count == 0
+        && sidewalk_encroachment_count == 0
+        && building_overlap_count == 0
+        && non_uniform_scale_violations == 0
+        && flat_slab_gap_plug_count == 0;
+
+    StreetwallMetrics {
+        span_count: spans.len(),
+        placement_count: placements.len(),
+        primary_building_count,
+        corner_building_count,
+        connector_kit_count,
+        alley_bridge_count,
+        alley_depth_building_count,
+        planned_alley_count: planned_alleys.len(),
+        commercial_buildable_length_m: comm_avail,
+        commercial_covered_length_m: comm_cov,
+        commercial_buildable_coverage_01,
+        general_urban_buildable_length_m: urb_avail,
+        general_urban_covered_length_m: urb_cov,
+        general_urban_buildable_coverage_01,
+        overall_buildable_coverage_01,
+        max_unplanned_gap_m,
+        max_consecutive_identical_archetypes,
+        doorway_obstruction_count,
+        carriageway_encroachment_count,
+        sidewalk_encroachment_count,
+        building_overlap_count,
+        non_uniform_scale_violations,
+        flat_slab_gap_plug_count,
+        distinct_eave_heights_count: distinct_eave_bins.len(),
+        eave_height_range_m,
+        eave_height_stddev_m,
+        sidecar_consumed_count,
+        catalog_fallback_count,
+        all_hard_gates_passed,
+        per_span_metrics,
+    }
+}
+
+fn compute_max_uncovered_gap_m(span_len: f64, intervals: &mut [(f64, f64)]) -> f64 {
+    if span_len <= 1e-6 {
+        return 0.0;
+    }
+    if intervals.is_empty() {
+        return span_len;
+    }
+    intervals.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+    let mut max_gap = 0.0_f64;
+    let mut cursor = 0.0_f64;
+    for &(a, b) in intervals.iter() {
+        let ca = a.clamp(0.0, span_len);
+        let cb = b.clamp(0.0, span_len);
+        if ca > cursor {
+            max_gap = max_gap.max(ca - cursor);
+        }
+        if cb > cursor {
+            cursor = cb;
+        }
+    }
+    if span_len > cursor {
+        max_gap = max_gap.max(span_len - cursor);
+    }
+    max_gap
+}
+
+fn compute_streetwall_digest(
+    world_seed: u64,
+    region_id: &str,
+    placements: &[StreetwallPlacement],
+) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"SEED_V5_07_STREETWALL_FRONTAGE\0");
+    h.update(&V5_STREETWALL_SCHEMA_VERSION.to_le_bytes());
+    h.update(&world_seed.to_le_bytes());
+    h.update(&(region_id.len() as u32).to_le_bytes());
+    h.update(region_id.as_bytes());
+    h.update(&(placements.len() as u64).to_le_bytes());
+
+    let hash_f64 = |h: &mut Sha256, v: f64| {
+        let bits = if v == 0.0 { 0.0_f64.to_bits() } else { v.to_bits() };
+        h.update(&bits.to_le_bytes());
+    };
+
+    for p in placements {
+        h.update(&(p.placement_id.len() as u32).to_le_bytes());
+        h.update(p.placement_id.as_bytes());
+        h.update(&(p.asset_id.len() as u32).to_le_bytes());
+        h.update(p.asset_id.as_bytes());
+        hash_f64(&mut h, p.center_xz[0]);
+        hash_f64(&mut h, p.center_xz[1]);
+        hash_f64(&mut h, p.floor_y_m);
+        hash_f64(&mut h, p.eave_y_m);
+        hash_f64(&mut h, p.ridge_y_m);
+        hash_f64(&mut h, p.yaw_deg);
+        hash_f64(&mut h, p.uniform_scale);
+        hash_f64(&mut h, p.frontage_width_m);
+        hash_f64(&mut h, p.depth_m);
+        h.update(&[p.storeys, p.facade_coverage.alley_depth_layer]);
+    }
+    h.finalize()
+}
