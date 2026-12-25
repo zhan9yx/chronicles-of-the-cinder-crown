@@ -15,8 +15,13 @@ extends Node3D
 
 const DEFAULT_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
 const CAPITAL_COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
+const V6_TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
+const WORLD_ATLAS_RES_PATH: String = "res://data/world_atlas_v1.json"
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
+const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
+const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
+const MasterplanLoaderScript = preload("res://scripts/v5_capital_masterplan_loader.gd")
 
 const COPLANAR_TERRACE_LIFT_M: float = 0.025
 ## Visual wearing course above the solved, walkable datum. The relief mesh and
@@ -128,6 +133,19 @@ var _v6_superseded_legacy_terraces: Dictionary = {}
 var _v6_extra_legacy_cuts: Array[Dictionary] = []
 var _v6_skip_legacy_mountain_city_patch: bool = false
 
+# Wave 6 Visual Polish #4: Live Urban Commercial Street & Wilderness Post-Road 3D Micro-Relief
+var _street_relief_root: Node3D = null
+var _postroad_relief_root: Node3D = null
+var _postroad_chunks: Dictionary = {}
+var _postroad_chunk_index: Array[Dictionary] = []
+var _postroad_capital_bounds: Array = []
+var _postroad_exclusions: Array[Dictionary] = []
+var _v6_surface_loader: RefCounted = null
+var _v6_street_relief_mat: ShaderMaterial = null
+var _live_urban_street_relief_metrics: Dictionary = {}
+var _live_postroad_relief_metrics: Dictionary = {}
+var _last_postroad_focus_xz: Vector2 = Vector2(1e9, 1e9)
+
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 	"L05",
 	"L08",
@@ -191,8 +209,12 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_pilot_v5_plinths_root = null
 
 	_terrace_shader_mat = null
+	_v6_street_relief_mat = null
+	_v6_surface_loader = null
 
 	var roots: Array[Node3D] = [
+		_postroad_relief_root,
+		_street_relief_root,
 		_border_collision_body,
 		_borders_root,
 		_props_root,
@@ -214,6 +236,15 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_props_root = null
 	_borders_root = null
 	_border_collision_body = null
+	_street_relief_root = null
+	_postroad_relief_root = null
+	_postroad_chunks.clear()
+	_postroad_chunk_index.clear()
+	_postroad_capital_bounds.clear()
+	_postroad_exclusions.clear()
+	_live_urban_street_relief_metrics.clear()
+	_live_postroad_relief_metrics.clear()
+	_last_postroad_focus_xz = Vector2(1e9, 1e9)
 
 	_terraces_cache.clear()
 	_connectors_cache.clear()
@@ -472,6 +503,30 @@ func get_border_corridor_stats() -> Dictionary:
 
 func get_border_placed_props() -> Array[Dictionary]:
 	return _border_placed_props
+
+
+func get_street_relief_root() -> Node3D:
+	return _street_relief_root
+
+
+func get_postroad_relief_root() -> Node3D:
+	return _postroad_relief_root
+
+
+func get_live_urban_street_relief_metrics() -> Dictionary:
+	return _live_urban_street_relief_metrics.duplicate(true)
+
+
+func get_live_postroad_relief_metrics() -> Dictionary:
+	return _live_postroad_relief_metrics.duplicate(true)
+
+
+func get_postroad_capital_bounds() -> Array:
+	return _postroad_capital_bounds.duplicate(true)
+
+
+func ensure_postroad_relief_around(world_pos: Vector3, radius_m: float = 240.0) -> Dictionary:
+	return _update_wilderness_postroad_relief_streaming(world_pos, true, radius_m)
 
 
 func get_streaming_metrics() -> Dictionary:
@@ -961,6 +1016,12 @@ func build_true_scale_world(
 			if gfc_raw is Dictionary:
 				_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
 
+	# 7c. Wave 6 Visual Polish #4: Mount true-3D urban commercial street micro-relief
+	#     (strictly deduplicated against V5CapitalMasterplanHydrator & V5PlazaRuntime!)
+	#     and index wilderness post-road chunks strictly outside all 5 capital masterplan bounds.
+	_live_urban_street_relief_metrics = _build_live_urban_street_relief(plan, dressing_stats)
+	_index_wilderness_postroad_chunks()
+
 	# 8. Extract NPC stations & Wilds ecology anchors
 	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
 		if n_raw is Dictionary:
@@ -1086,6 +1147,8 @@ func build_true_scale_world(
 		"runtime_rev": runtime_rev,
 		"relief_v5_active": _relief_v5_active,
 		"relief_v5": _relief_v5_city_stats.duplicate(true),
+		"live_urban_street_relief": _live_urban_street_relief_metrics.duplicate(true),
+		"live_postroad_relief": _live_postroad_relief_metrics.duplicate(true),
 	}
 
 	_last_layout = {
@@ -1112,6 +1175,8 @@ func build_true_scale_world(
 		"border_corridors": _border_corridor_stats.duplicate(true),
 		"district_streaming": get_streaming_metrics(),
 		"relief_v5": _relief_v5_city_stats.duplicate(true),
+		"live_urban_street_relief": _live_urban_street_relief_metrics.duplicate(true),
+		"live_postroad_relief": _live_postroad_relief_metrics.duplicate(true),
 		"stats": stats,
 	}
 	return _last_layout
@@ -1140,6 +1205,7 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta, false)
 
 	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
+	_update_wilderness_postroad_relief_streaming(camera_pos, false, 240.0)
 
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:
@@ -5303,3 +5369,597 @@ func _v5_point_in_polygon_xz(p: Vector2, pts: Array[Vector2]) -> bool:
 			inside = not inside
 		j = i
 	return inside
+
+
+# ============================================================================
+# Wave 6 Visual Polish #4: Live SeedWorldMain Urban Street & Wilderness
+# Post-Road True-3D Micro-Relief Wiring
+# ============================================================================
+
+func _ensure_v6_street_relief_material() -> ShaderMaterial:
+	if _v6_street_relief_mat != null:
+		return _v6_street_relief_mat
+	var mat := ShaderMaterial.new()
+	if ResourceLoader.exists(V6_TERRAIN_SHADER_PATH):
+		var sh: Shader = ResourceLoader.load(V6_TERRAIN_SHADER_PATH) as Shader
+		if sh != null:
+			mat.shader = sh
+	if _v6_surface_loader == null:
+		var sl: RefCounted = SurfaceArrayLoaderScript.new()
+		sl.call("load_strict")
+		_v6_surface_loader = sl
+	if _v6_surface_loader != null and bool(_v6_surface_loader.call("is_ready")):
+		_v6_surface_loader.call("bind_to_material", mat, true, 2)
+		mat.set_meta("material_source", "real_array")
+	else:
+		mat.set_meta("material_source", "fallback")
+	mat.set_shader_parameter("surface_array_tile_m", 4.0)
+	mat.set_shader_parameter("surface_array_blend_strength", 1.0)
+	mat.set_shader_parameter("surface_array_normal_strength", 1.0)
+	mat.set_shader_parameter("surface_array_lod_start_m", 48.0)
+	mat.set_shader_parameter("surface_array_lod_end_m", 84.0)
+	mat.set_shader_parameter("surface_plaza_use_world_center", false)
+	mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
+	mat.set_shader_parameter("wetness_global", 0.0)
+	_v6_street_relief_mat = mat
+	return mat
+
+
+func _has_masterplan_hydrator_sibling() -> bool:
+	var p: Node = get_parent()
+	while p != null:
+		for ch: Node in p.get_children():
+			if ch == self:
+				continue
+			if str(ch.name).begins_with("CapitalMasterplanLive_") or ch.has_meta("masterplan_bounds_xz"):
+				return true
+		p = p.get_parent()
+	return false
+
+
+func _sample_live_urban_deck_y(wx: float, wz: float, ref_y: float) -> float:
+	if _relief_v5_active:
+		var sup: Dictionary = _sample_relief_v5_support(wx, ref_y + 12.0, wz, 36.0, 0.1)
+		if bool(sup.get("found", false)):
+			var ym: float = float(sup.get("y_m", ref_y))
+			if absf(ym - ref_y) <= 10.0:
+				return ym
+	var best_y: float = -INF
+	var found: bool = false
+	for t_raw: Variant in _terraces_cache:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			wx >= float(t["x_min"]) - 0.5
+			and wx <= float(t["x_max"]) + 0.5
+			and wz >= float(t["z_min"]) - 0.5
+			and wz <= float(t["z_max"]) + 0.5
+		):
+			var ty: float = float(t["top_y"])
+			if absf(ty - ref_y) <= 12.0 and ((not found) or absf(ty - ref_y) < absf(best_y - ref_y)):
+				best_y = ty
+				found = true
+	return best_y if found else ref_y
+
+
+func _sample_wilderness_postroad_terrain_y(wx: float, wz: float) -> float:
+	var y_raw: float = 0.0
+	var found_r6: bool = false
+	if _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen):
+		if _relief_v5_world_gen.has_method("sample_relief_terrain_r6"):
+			var r6_v: Variant = _relief_v5_world_gen.call("sample_relief_terrain_r6", wx, wz)
+			if r6_v is Dictionary and bool((r6_v as Dictionary).get("ok", false)) and (r6_v as Dictionary).has("height_m"):
+				y_raw = float((r6_v as Dictionary)["height_m"])
+				found_r6 = true
+		if not found_r6 and _relief_v5_world_gen.has_method("sample_world_atlas"):
+			var a_v: Variant = _relief_v5_world_gen.call("sample_world_atlas", 20261221, wx, wz)
+			if a_v is Dictionary and bool((a_v as Dictionary).get("ok", false)) and (a_v as Dictionary).has("height_m"):
+				y_raw = float((a_v as Dictionary)["height_m"])
+				found_r6 = true
+		if not found_r6 and _relief_v5_world_gen.has_method("sample_height"):
+			y_raw = float(_relief_v5_world_gen.call("sample_height", wx, wz))
+			found_r6 = true
+	if not found_r6:
+		var sup: Dictionary = _sample_relief_v5_support(wx, 320.0, wz, 420.0, 0.1)
+		if bool(sup.get("found", false)):
+			y_raw = float(sup.get("y_m", 0.0))
+		else:
+			y_raw = get_ground_height_at(Vector2(wx, wz))
+	# Match live 0.25m quantized VoxelSurfaceMesh top so kerbs/swales/roadbed never sink beneath
+	# quantized meadow steps, while deep -0.32m footings anchor solidly below both y_raw and voxel top!
+	var y_voxel_top: float = floor(y_raw * 4.0 + 0.5) * 0.25
+	return maxf(y_raw, y_voxel_top)
+
+
+func _build_live_urban_street_clearance_index(plan: Dictionary, dressing_stats: Dictionary) -> Dictionary:
+	var buildings: Array[Dictionary] = []
+	var props: Array[Dictionary] = []
+	var plazas: Array[Dictionary] = []
+	var cameras: Array[Dictionary] = []
+	var road_segs: Array[Dictionary] = []
+
+	# 1. All SeedCityDresser building exclusion rects (includes V5-08 plaza frontage arcs!)
+	if _city_dresser != null and is_instance_valid(_city_dresser) and _city_dresser.has_method("get_building_exclusion_rects"):
+		for br_raw: Variant in (_city_dresser.call("get_building_exclusion_rects") as Array):
+			if not (br_raw is Dictionary):
+				continue
+			var br: Dictionary = br_raw as Dictionary
+			var x0: float = float(br.get("raw_x0", br.get("x0", 0.0)))
+			var x1: float = float(br.get("raw_x1", br.get("x1", 0.0)))
+			var z0: float = float(br.get("raw_z0", br.get("z0", 0.0)))
+			var z1: float = float(br.get("raw_z1", br.get("z1", 0.0)))
+			var hx: float = maxf((x1 - x0) * 0.5, 0.5)
+			var hz: float = maxf((z1 - z0) * 0.5, 0.5)
+			buildings.append({
+				"id": str(br.get("id", "bld")),
+				"pos": Vector3((x0 + x1) * 0.5, float(br.get("y", 0.0)), (z0 + z1) * 0.5),
+				"hx": hx,
+				"hz": hz,
+				"r_est": maxf(hx, hz),
+			})
+		for pr_raw: Variant in (_city_dresser.get("_placed_props") as Array):
+			if not (pr_raw is Dictionary):
+				continue
+			var pr: Dictionary = pr_raw as Dictionary
+			var pp: Vector3 = pr.get("pos", Vector3.ZERO) as Vector3
+			props.append({
+				"id": str(pr.get("id", pr.get("entry_id", "prop"))),
+				"role": str(pr.get("role", "")),
+				"pos": pp,
+				"r": maxf(float(pr.get("footprint_radius", 0.65)), 0.55),
+				"fp": Vector2(1.2, 1.2),
+			})
+
+	# 2. Border corridor props (harbor cranes, arches, signposts, trees)
+	for bp: Dictionary in _border_placed_props:
+		var pp: Vector3 = bp.get("pos", Vector3.ZERO) as Vector3
+		props.append({
+			"id": str(bp.get("id", "border_prop")),
+			"role": str(bp.get("role", "")),
+			"pos": pp,
+			"r": maxf(float(bp.get("footprint_radius", 0.85)), 0.65),
+			"fp": Vector2(1.4, 1.4),
+		})
+
+	# 3. Strictly guard ALL V5PlazaRuntime plazas (Market Plaza r=14.5m + safety collar)
+	var pmat: Dictionary = dressing_stats.get("plaza_materialization", {}) as Dictionary
+	var has_market_plaza: bool = false
+	for pk_raw: Variant in pmat.keys():
+		var pd_raw: Variant = pmat[pk_raw]
+		if not (pd_raw is Dictionary):
+			continue
+		var pd: Dictionary = pd_raw as Dictionary
+		var wc_v: Variant = pd.get("world_center", null)
+		if wc_v is Vector3:
+			var wc: Vector3 = wc_v as Vector3
+			var r_out: float = 16.5
+			for r_raw: Variant in (pd.get("paving_rings", []) as Array):
+				if r_raw is Dictionary:
+					r_out = maxf(r_out, float((r_raw as Dictionary).get("outer_r", 14.5)) + 2.0)
+			plazas.append({
+				"id": str(pk_raw),
+				"center": wc,
+				"r_out": r_out,
+			})
+			if str(pk_raw) == "market_plaza":
+				has_market_plaza = true
+	if not has_market_plaza:
+		plazas.append({
+			"id": "market_plaza_guard",
+			"center": Vector3(48.5, 12.0, -452.2),
+			"r_out": 17.5,
+		})
+
+	# 4. Guard live player-eye inspection cameras so bollards/barriers never clip near lens
+	var cam_specs: Array[Array] = [
+		["p07_commercial_street_eye", Vector3(-118.0, 45.45, -582.0), Vector3(-28.0, 47.4, -583.5)],
+		["p06_plaza_eye", Vector3(41.5, 13.68, -443.0), Vector3(52.0, 15.0, -462.0)],
+		["p09_harbor_quay_eye", Vector3(-144.0, 3.68, -162.0), Vector3(-5.0, 11.0, -24.0)],
+		["p08_retaining_terrace_eye", Vector3(280.0, 102.2, -980.0), Vector3(230.0, 120.0, -1028.0)],
+	]
+	for cs: Array in cam_specs:
+		var ev: Vector3 = cs[1] as Vector3
+		var tv: Vector3 = cs[2] as Vector3
+		var fxz := Vector2(tv.x - ev.x, tv.z - ev.z)
+		fxz = fxz.normalized() if fxz.length_squared() > 1e-4 else Vector2(1.0, 0.0)
+		cameras.append({
+			"id": str(cs[0]),
+			"eye": ev,
+			"fwd_xz": fxz,
+			"pave_y": ev.y - 1.68,
+		})
+
+	# 5. Also guard connectors so cross-street ramps stay unobstructed
+	for c_raw: Variant in _connectors_cache:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var pf: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var pt: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var hw_c: float = maxf(float(c.get("width_m", 10.0)) * 0.5, 3.0)
+		road_segs.append({
+			"road_id": "conn_" + str(c.get("id", "")),
+			"a": pf,
+			"b": pt,
+			"hw": hw_c,
+			"g_out": hw_c + 0.4,
+			"k_out": hw_c + 0.7,
+			"sloped": absf(pt.y - pf.y) > 0.25,
+		})
+
+	# Keep `plan` referenced cleanly
+	if plan.is_empty():
+		pass
+
+	return {
+		"buildings": buildings,
+		"props": props,
+		"cameras": cameras,
+		"plazas": plazas,
+		"road_segs": road_segs,
+	}
+
+
+func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionary) -> Dictionary:
+	var totals: Dictionary = StreetReliefBuilder.empty_metrics()
+	totals["corridor_count"] = 0
+	totals["deduplicated_masterplan"] = false
+
+	if _has_masterplan_hydrator_sibling():
+		totals["deduplicated_masterplan"] = true
+		return totals
+
+	_street_relief_root = Node3D.new()
+	_street_relief_root.name = "LiveUrbanStreetRelief"
+	_street_relief_root.set_meta("mesh_source", "v6_live_urban_street_relief")
+	add_child(_street_relief_root)
+
+	var mat: ShaderMaterial = _ensure_v6_street_relief_material()
+	var clearance_idx: Dictionary = _build_live_urban_street_clearance_index(plan, dressing_stats)
+	var sample_cb := Callable(self, "_sample_live_urban_deck_y")
+
+	# Canonical live SeedWorldMain Greyharbor commercial & civic street corridors.
+	# Sized strictly to fit inside existing V5-07 streetwall / plinth clearances with
+	# zero building/stall/plaza overlap (Market Plaza r<=17.5m strictly excluded).
+	var corridors: Array[Dictionary] = [
+		{
+			"id": "st_guild_south_boulevard",
+			"kind": "commercial_street",
+			"pts_xz": [[-196.0, -580.6], [-118.0, -581.15], [-70.0, -581.55], [-22.0, -582.15]],
+			"cw": 3.44, "gw": 0.36, "kw": 0.28, "sw": 0.42,
+			"elev_a": 42.0, "elev_b": 46.0,
+			"is_ceremonial": false,
+			"min_building_margin": 0.55,
+			"min_prop_margin": 1.10,
+		},
+		{
+			"id": "st_guild_mid_lane",
+			"kind": "commercial_street",
+			"pts_xz": [[-195.0, -680.0], [-110.0, -682.0], [-15.0, -680.0], [74.0, -678.0]],
+			"cw": 3.60, "gw": 0.36, "kw": 0.28, "sw": 0.55,
+			"elev_a": 44.0, "elev_b": 50.0,
+			"is_ceremonial": false,
+		},
+		{
+			"id": "st_ceremonial_processional_spine",
+			"kind": "commercial_street",
+			"pts_xz": [[136.0, -530.0], [144.0, -656.0], [186.0, -786.0]],
+			"cw": 5.20, "gw": 0.42, "kw": 0.32, "sw": 1.05,
+			"elev_a": 44.0, "elev_b": 78.0,
+			"is_ceremonial": true,
+		},
+		{
+			"id": "st_spine_east_terrace_way",
+			"kind": "commercial_street",
+			"pts_xz": [[160.0, -600.0], [290.0, -604.0], [448.0, -608.0]],
+			"cw": 3.80, "gw": 0.38, "kw": 0.28, "sw": 0.65,
+			"elev_a": 44.0, "elev_b": 52.0,
+			"is_ceremonial": false,
+		},
+		{
+			"id": "st_rampart_crescent_lower",
+			"kind": "commercial_street",
+			"pts_xz": [[-168.0, -868.0], [-40.0, -866.0], [140.0, -864.0], [320.0, -866.0], [438.0, -870.0]],
+			"cw": 4.40, "gw": 0.40, "kw": 0.30, "sw": 0.80,
+			"elev_a": 78.0, "elev_b": 88.0,
+			"is_ceremonial": false,
+		},
+		{
+			"id": "st_acropolis_crown_parade",
+			"kind": "commercial_street",
+			"pts_xz": [[138.0, -1068.0], [260.0, -1068.0], [446.0, -1068.0]],
+			"cw": 4.80, "gw": 0.40, "kw": 0.30, "sw": 0.90,
+			"elev_a": 136.0, "elev_b": 136.0,
+			"is_ceremonial": true,
+		},
+		{
+			"id": "live_market_west_avenue",
+			"kind": "commercial_street",
+			"pts_xz": [[-124.0, -408.0], [18.0, -408.0]],
+			"cw": 4.40, "gw": 0.40, "kw": 0.30, "sw": 0.85,
+			"elev_a": 12.0, "elev_b": 12.0,
+			"is_ceremonial": false,
+		},
+		{
+			"id": "live_market_east_avenue",
+			"kind": "commercial_street",
+			"pts_xz": [[80.0, -408.0], [220.0, -408.0]],
+			"cw": 4.40, "gw": 0.40, "kw": 0.30, "sw": 0.85,
+			"elev_a": 12.0, "elev_b": 12.0,
+			"is_ceremonial": false,
+		},
+		{
+			"id": "live_harbor_west_promenade",
+			"kind": "quay_promenade",
+			"pts_xz": [[-158.0, -248.0], [-158.0, -84.0]],
+			"cw": 3.80, "gw": 0.36, "kw": 0.28, "sw": 0.55,
+			"elev_a": 2.0, "elev_b": 2.0,
+			"is_ceremonial": false,
+		},
+	]
+
+	var mounted_corridors: int = 0
+	for spec: Dictionary in corridors:
+		var cid: String = str(spec["id"])
+		var built: Dictionary = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec, sample_cb, clearance_idx)
+		var road_buf: StreetReliefBuilder.V2ReliefBuffer = built["road_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built["relief_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var m: Dictionary = built["metrics"] as Dictionary
+		if road_buf.idx.is_empty() and relief_buf.idx.is_empty():
+			continue
+
+		var holder := Node3D.new()
+		holder.name = "LiveStreet_%s" % cid
+		holder.set_meta("road_id", cid)
+		holder.set_meta("street_relief_metrics", m)
+		_street_relief_root.add_child(holder)
+
+		if not road_buf.idx.is_empty():
+			var rmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
+			var mi := MeshInstance3D.new()
+			mi.name = "LiveRoadDeck_%s" % cid
+			mi.mesh = rmesh
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mi.visibility_range_end = 420.0
+			mi.visibility_range_end_margin = 24.0
+			mi.layers |= GroundContacts.RECEIVER_LAYER
+			mi.set_meta("mesh_source", "v6_live_urban_street_deck")
+			mi.set_meta("surface_zone", "carriageway")
+			mi.set_meta("owner_id", "live_street:%s" % cid)
+			mi.set_meta("material_layout_version", 2)
+			mi.set_meta("has_v2_surface_channels", true)
+			mi.set_meta("road_id", cid)
+			holder.add_child(mi)
+
+		if not relief_buf.idx.is_empty():
+			var fmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
+			var rmi := MeshInstance3D.new()
+			rmi.name = "LiveRoadRelief_%s" % cid
+			rmi.mesh = fmesh
+			rmi.material_override = mat
+			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			rmi.visibility_range_end = 360.0
+			rmi.visibility_range_end_margin = 24.0
+			rmi.layers |= GroundContacts.RECEIVER_LAYER
+			rmi.set_meta("mesh_source", "v6_live_urban_street_relief")
+			rmi.set_meta("surface_zone", "curb")
+			rmi.set_meta("owner_id", "live_street_relief:%s" % cid)
+			rmi.set_meta("material_layout_version", 2)
+			rmi.set_meta("has_v2_surface_channels", true)
+			rmi.set_meta("road_id", cid)
+			rmi.set_meta("street_relief_metrics", m)
+			holder.add_child(rmi)
+
+		StreetReliefBuilder.merge_metrics(totals, m)
+		mounted_corridors += 1
+
+	totals["corridor_count"] = mounted_corridors
+	return totals
+
+
+func _index_wilderness_postroad_chunks() -> void:
+	_postroad_chunk_index.clear()
+	_postroad_capital_bounds.clear()
+	_postroad_exclusions.clear()
+	_live_postroad_relief_metrics = StreetReliefBuilder.empty_postroad_metrics()
+
+	# 1. Load ALL 5 non-random capital masterplanBoundsXZ so ZERO wilderness relief enters any capital!
+	var reg: Dictionary = MasterplanLoaderScript.load_capitals_registry()
+	for cap_raw: Variant in (reg.get("capitals", []) as Array):
+		if not (cap_raw is Dictionary):
+			continue
+		var cap: Dictionary = cap_raw as Dictionary
+		var bp_rel: String = "../" + str(cap.get("blueprintPath", ""))
+		var mp: Dictionary = MasterplanLoaderScript.load_masterplan(bp_rel)
+		var b: Array = mp.get("masterplanBoundsXZ", []) as Array
+		if b.size() == 4:
+			_postroad_capital_bounds.append([float(b[0]), float(b[1]), float(b[2]), float(b[3])])
+	if _postroad_capital_bounds.is_empty():
+		# Canonical fallback copy of all 5 capital masterplan bounds
+		_postroad_capital_bounds = [
+			[-760.0, -1360.0, 680.0, 40.0],
+			[3740.0, 600.0, 4300.0, 1160.0],
+			[4120.0, -2260.0, 4600.0, -1780.0],
+			[-4630.0, -2050.0, -4110.0, -1530.0],
+			[-1210.0, -5700.0, -690.0, -5180.0],
+		]
+
+	if not FileAccess.file_exists(WORLD_ATLAS_RES_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_ATLAS_RES_PATH))
+	if not (parsed is Dictionary):
+		return
+	var atlas: Dictionary = parsed as Dictionary
+
+	# 2. Exclude actual town building foundations (keeping the open post road right-of-way continuous!)
+	for s_raw: Variant in (atlas.get("sites", []) as Array):
+		if not (s_raw is Dictionary):
+			continue
+		var s: Dictionary = s_raw as Dictionary
+		var skind: String = str(s.get("kind", ""))
+		if skind == "town":
+			var tx: float = float(s.get("x", 0.0))
+			var tz: float = float(s.get("z", 0.0))
+			var terrain_d: Dictionary = s.get("terrain", {}) as Dictionary
+			var foundations: Array = terrain_d.get("foundations", []) as Array
+			for fi: int in range(foundations.size()):
+				var f_raw: Variant = foundations[fi]
+				if f_raw is Array and (f_raw as Array).size() >= 4:
+					var fa: Array = f_raw as Array
+					var fx: float = tx + float(fa[0])
+					var fz: float = tz + float(fa[1])
+					var fhw: float = float(fa[2])
+					var fhd: float = float(fa[3])
+					_postroad_exclusions.append({
+						"id": "%s_f%02d" % [str(s.get("id", "town")), fi],
+						"xz": Vector2(fx, fz),
+						"hx": fhw + 0.6,
+						"hz": fhd + 0.6,
+					})
+
+	# 3. Subdivide all 7 wilderness atlas post roads into deterministic ~96m streaming chunks
+	var chunk_target_len: float = 96.0
+	for r_raw: Variant in (atlas.get("roads", []) as Array):
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var road_id: String = str(r.get("id", "post_road"))
+		var width_m: float = maxf(float(r.get("width_m", 8.0)), 5.0)
+		var pts_raw: Array = r.get("points", []) as Array
+		if pts_raw.size() < 2:
+			continue
+		var s_cum: float = 0.0
+		for seg_i: int in range(pts_raw.size() - 1):
+			var pa_a: Array = pts_raw[seg_i] as Array
+			var pb_a: Array = pts_raw[seg_i + 1] as Array
+			var a2 := Vector2(float(pa_a[0]), float(pa_a[1]))
+			var b2 := Vector2(float(pb_a[0]), float(pb_a[1]))
+			var seg_len: float = a2.distance_to(b2)
+			if seg_len < 6.0:
+				continue
+			var n_chunks: int = maxi(1, int(ceil(seg_len / chunk_target_len)))
+			for ci: int in range(n_chunks):
+				var t0: float = float(ci) / float(n_chunks)
+				var t1: float = float(ci + 1) / float(n_chunks)
+				var ca: Vector2 = a2.lerp(b2, t0)
+				var cb: Vector2 = a2.lerp(b2, t1)
+				var mid: Vector2 = (ca + cb) * 0.5
+				# Fast pre-skip if the entire chunk lies deep inside any capital masterplan bound
+				if (
+					StreetReliefBuilder.point_inside_any_capital_bounds(ca.x, ca.y, _postroad_capital_bounds, 0.0)
+					and StreetReliefBuilder.point_inside_any_capital_bounds(cb.x, cb.y, _postroad_capital_bounds, 0.0)
+					and StreetReliefBuilder.point_inside_any_capital_bounds(mid.x, mid.y, _postroad_capital_bounds, 0.0)
+				):
+					continue
+				_postroad_chunk_index.append({
+					"key": "%s_s%02d_c%02d" % [road_id, seg_i, ci],
+					"road_id": road_id,
+					"a_xz": ca,
+					"b_xz": cb,
+					"mid_xz": mid,
+					"half_len": ca.distance_to(cb) * 0.5,
+					"s_start": s_cum + t0 * seg_len,
+					"width_m": width_m,
+					"is_bend_start": (ci == 0 and seg_i > 0),
+					"is_bend_end": (ci == n_chunks - 1 and seg_i < pts_raw.size() - 2),
+				})
+			s_cum += seg_len
+
+	_postroad_relief_root = Node3D.new()
+	_postroad_relief_root.name = "LiveWildernessPostRoadRelief"
+	_postroad_relief_root.set_meta("mesh_source", "v6_wilderness_postroad_relief")
+	add_child(_postroad_relief_root)
+
+
+func _update_wilderness_postroad_relief_streaming(
+	camera_pos: Vector3,
+	force: bool = false,
+	radius_m: float = 240.0
+) -> Dictionary:
+	if _postroad_relief_root == null or not is_instance_valid(_postroad_relief_root):
+		return _live_postroad_relief_metrics
+	if _postroad_chunk_index.is_empty():
+		return _live_postroad_relief_metrics
+	# Require live Rust terrain sampler so wilderness elements sit strictly grounded on exact terrain
+	if _relief_v5_world_gen == null or not is_instance_valid(_relief_v5_world_gen):
+		return _live_postroad_relief_metrics
+
+	var focus_xz := Vector2(camera_pos.x, camera_pos.z)
+	if (not force) and focus_xz.distance_squared_to(_last_postroad_focus_xz) < 24.0 * 24.0:
+		return _live_postroad_relief_metrics
+	_last_postroad_focus_xz = focus_xz
+
+	var mat: ShaderMaterial = _ensure_v6_street_relief_material()
+	var sample_cb := Callable(self, "_sample_wilderness_postroad_terrain_y")
+	var leave_pad: float = 140.0
+
+	# 1. Evict distant chunks cleanly (zero orphan nodes!)
+	var evict_keys: Array[String] = []
+	for ckey_v: Variant in _postroad_chunks.keys():
+		var ckey: String = str(ckey_v)
+		var rec: Dictionary = _postroad_chunks[ckey_v] as Dictionary
+		var mid: Vector2 = rec["mid_xz"] as Vector2
+		var hl: float = float(rec["half_len"])
+		if focus_xz.distance_to(mid) > radius_m + hl + leave_pad:
+			evict_keys.append(ckey)
+	for ckey: String in evict_keys:
+		var rec: Dictionary = _postroad_chunks[ckey] as Dictionary
+		var node: Node3D = rec.get("node", null) as Node3D
+		if node != null and is_instance_valid(node):
+			if node.get_parent() == _postroad_relief_root:
+				_postroad_relief_root.remove_child(node)
+			node.free()
+		_postroad_chunks.erase(ckey)
+
+	# 2. Hydrate nearby wilderness post-road chunks strictly outside all 5 capital masterplan bounds
+	for chunk: Dictionary in _postroad_chunk_index:
+		var ckey: String = str(chunk["key"])
+		if _postroad_chunks.has(ckey):
+			continue
+		var mid: Vector2 = chunk["mid_xz"] as Vector2
+		var hl: float = float(chunk["half_len"])
+		if focus_xz.distance_to(mid) > radius_m + hl:
+			continue
+		var built: Dictionary = StreetReliefBuilder.build_wilderness_postroad_relief_buffer(
+			chunk,
+			sample_cb,
+			_postroad_capital_bounds,
+			_postroad_exclusions
+		)
+		var buf: StreetReliefBuilder.V2ReliefBuffer = built["buffer"] as StreetReliefBuilder.V2ReliefBuffer
+		var m: Dictionary = built["metrics"] as Dictionary
+		if buf.idx.is_empty():
+			continue
+		var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(buf, mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "PostRoadRelief_%s" % ckey
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = 340.0
+		mi.visibility_range_end_margin = 24.0
+		mi.layers |= GroundContacts.RECEIVER_LAYER
+		mi.set_meta("mesh_source", "v6_wilderness_postroad_relief")
+		mi.set_meta("surface_zone", "shoulder")
+		mi.set_meta("owner_id", "postroad_relief:%s" % ckey)
+		mi.set_meta("material_layout_version", 2)
+		mi.set_meta("has_v2_surface_channels", true)
+		mi.set_meta("road_id", str(chunk["road_id"]))
+		mi.set_meta("postroad_relief_metrics", m)
+		_postroad_relief_root.add_child(mi)
+		_postroad_chunks[ckey] = {
+			"node": mi,
+			"mid_xz": mid,
+			"half_len": hl,
+			"metrics": m,
+		}
+
+	# 3. Recompute active streamed wilderness post-road metrics
+	var active_totals: Dictionary = StreetReliefBuilder.empty_postroad_metrics()
+	for rec_v: Variant in _postroad_chunks.values():
+		var rec: Dictionary = rec_v as Dictionary
+		StreetReliefBuilder.merge_postroad_metrics(active_totals, rec["metrics"] as Dictionary)
+	_live_postroad_relief_metrics = active_totals
+	return active_totals

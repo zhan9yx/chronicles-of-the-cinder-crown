@@ -26,14 +26,20 @@ const ZONE_SIDEWALK: int = 4
 const ZONE_FRONTAGE: int = 7
 const ZONE_PLAZA: int = 8
 const ZONE_QUAY: int = 9
+const ZONE_TRAIL: int = 10
+const ZONE_SHOULDER: int = 11
 const ZONE_CROSSING: int = 12
 const ZONE_STAIRS: int = 13
 const ZONE_BRIDGE: int = 14
 
 # Locked 1:1 with data/asset_standards/surface_binding.v2.json (`0..=23`)
+const KIT_NATURAL_MEADOW: int = 0
 const KIT_SOIL: int = 1
+const KIT_NATURAL_SCREE: int = 2
+const KIT_NATURAL_ROCK: int = 3
 const KIT_ASHLAR_CEREMONIAL: int = 6
 const KIT_COBBLE_COMMERCIAL: int = 7
+const KIT_COBBLE_POST_ROAD: int = 9
 const KIT_GUTTER_CHANNEL_STONE: int = 10
 const KIT_GUTTER_IRON_GRATE: int = 11
 const KIT_CURB_DRESSED_STONE: int = 12
@@ -42,6 +48,8 @@ const KIT_FRONTAGE_APRON_TILE: int = 14
 const KIT_PLAZA_MOSAIC_ASHLAR: int = 15
 const KIT_QUAY_HARBOR_SLAB: int = 16
 const KIT_CROSSING_SETT: int = 17
+const KIT_RUTTED_EARTH_TRACK: int = 20
+const KIT_GRAVEL_SHOULDER: int = 21
 
 # Canonical 3D relief dimensions (meters, relative to authored street/plaza datum y=0)
 const FRONTAGE_Y_M: float = 0.006
@@ -76,6 +84,27 @@ const PLAZA_GUTTER_OUT_R_M: float = 4.82
 const PLAZA_RADIAL_RIB_HEIGHT_M: float = 0.032
 const PLAZA_DAIS_STEP1_Y_M: float = 0.125
 const PLAZA_DAIS_STEP2_Y_M: float = 0.245
+
+# Live SeedWorldMain curbed-above urban street datum offsets (zero z-fighting over existing street decks)
+const LIVE_GUTTER_INVERT_Y_M: float = 0.028
+const LIVE_CARRIAGEWAY_SHOULDER_Y_M: float = 0.083 # gutter depth = 0.055m (>= 0.045m)
+const LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M: float = 0.098
+const LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M: float = 0.080
+const LIVE_CARRIAGEWAY_INNER_FLANK_Y_M: float = 0.124
+const LIVE_CARRIAGEWAY_CROWN_Y_M: float = 0.138 # crown height = 0.055m (>= 0.035m)
+const LIVE_CURB_TOP_Y_M: float = 0.186 # curb height = 0.158m (>= 0.12m)
+const LIVE_SIDEWALK_CURB_Y_M: float = 0.170
+const LIVE_SIDEWALK_OUTER_Y_M: float = 0.174
+const LIVE_DECK_SKIRT_DROP_M: float = -0.14
+
+# Wilderness post-road physical 3D micro-relief dimensions (meters, relative to exact terrain y)
+const POSTROAD_MILESTONE_HEIGHT_M: float = 0.92
+const POSTROAD_MILESTONE_SPACING_M: float = 42.0
+const POSTROAD_MILESTONE_PHASE_M: float = 0.0
+const POSTROAD_CULVERT_SPACING_M: float = 40.0
+const POSTROAD_CULVERT_PHASE_M: float = 7.0
+const POSTROAD_GUARDPOST_HEIGHT_M: float = 0.82
+const POSTROAD_CAPITAL_MARGIN_M: float = 25.0
 
 
 class V2ReliefBuffer extends RefCounted:
@@ -1034,11 +1063,11 @@ static func _emit_curb_rail(
 	p_b: Vector3,
 	grade_id: float
 ) -> void:
-	var iron_rail := Color(0.36, 0.38, 0.43, 0.0)
+	var iron_rail := Color(0.32, 0.34, 0.39, 0.0)
 	push_beam(buf, p_a + Vector3(0.0, 0.56, 0.0), p_b + Vector3(0.0, 0.56, 0.0),
-		0.040, 0.038, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_rail, grade_id)
+		0.046, 0.044, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_rail, grade_id)
 	push_beam(buf, p_a + Vector3(0.0, 0.28, 0.0), p_b + Vector3(0.0, 0.28, 0.0),
-		0.028, 0.028, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_rail, grade_id)
+		0.036, 0.034, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_rail, grade_id)
 	# Central vertical wrought-iron picket post between top and bottom rail
 	var mid_p: Vector3 = p_a.lerp(p_b, 0.5)
 	push_beam(buf, mid_p + Vector3(0.0, 0.26, 0.0), mid_p + Vector3(0.0, 0.58, 0.0),
@@ -2060,6 +2089,1354 @@ static func build_plaza_relief_buffer(
 		metrics["bollard_count"] = int(metrics["bollard_count"]) + 1
 		metrics["plaza_bollard_count"] = int(metrics["plaza_bollard_count"]) + 1
 
+	metrics["relief_triangles"] = buf.idx.size() / 3
+	return {
+		"buffer": buf,
+		"metrics": metrics,
+	}
+
+
+# ============================================================================
+# Wave 6 Visual Polish #4: Live SeedWorldMain Urban Commercial Street 3D Relief
+# ============================================================================
+
+static func sample_live_carriageway_y_offset(abs_d: float, hw: float) -> float:
+	var u: float = clampf(abs_d / maxf(hw, 0.5), 0.0, 1.0)
+	if u <= 0.22:
+		return lerpf(LIVE_CARRIAGEWAY_CROWN_Y_M, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, u / 0.22)
+	if u <= 0.46:
+		return lerpf(LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, (u - 0.22) / 0.24)
+	if u <= 0.72:
+		return lerpf(LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, (u - 0.46) / 0.26)
+	return lerpf(LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, LIVE_CARRIAGEWAY_SHOULDER_Y_M, (u - 0.72) / 0.28)
+
+
+static func _emit_compact_sawhorse_barrier(
+	buf: V2ReliefBuffer,
+	base_pos: Vector3,
+	dir_long: Vector3,
+	dir_cross: Vector3,
+	grade_id: float,
+	bar_len: float = 1.32
+) -> void:
+	if bar_len >= 1.58:
+		_emit_sawhorse_barrier(buf, base_pos, dir_long, dir_cross, grade_id)
+		return
+	var oak_tint := Color(0.86, 0.56, 0.30, 0.0)
+	var oak_dark := Color(0.64, 0.40, 0.22, 0.0)
+	var amber_warn := Color(1.52, 1.02, 0.26, 0.0)
+	var dark_stripe := Color(0.28, 0.28, 0.30, 0.0)
+	var iron_strap := Color(0.42, 0.44, 0.48, 0.0)
+
+	var leg_x: float = bar_len * 0.34
+	var foot_spread: float = 0.28
+	var top_h: float = BARRIER_HEIGHT_M
+
+	for sx: float in [-1.0, 1.0]:
+		var anchor_p: Vector3 = base_pos + dir_long * (sx * leg_x)
+		var apex_f: Vector3 = anchor_p + dir_cross * 0.036 + Vector3(0.0, top_h - 0.02, 0.0)
+		var apex_b: Vector3 = anchor_p - dir_cross * 0.036 + Vector3(0.0, top_h - 0.02, 0.0)
+		var foot_f: Vector3 = anchor_p + dir_cross * foot_spread + Vector3(0.0, -0.06, 0.0)
+		var foot_b: Vector3 = anchor_p - dir_cross * foot_spread + Vector3(0.0, -0.06, 0.0)
+		push_beam(buf, foot_f, apex_f, 0.040, 0.040, KIT_SOIL, KIT_SOIL, ZONE_NATURAL, oak_tint, grade_id)
+		push_beam(buf, foot_b, apex_b, 0.040, 0.040, KIT_SOIL, KIT_SOIL, ZONE_NATURAL, oak_dark, grade_id)
+		var brace_f: Vector3 = anchor_p + dir_cross * (foot_spread * 0.68) + Vector3(0.0, 0.25, 0.0)
+		var brace_b: Vector3 = anchor_p - dir_cross * (foot_spread * 0.68) + Vector3(0.0, 0.25, 0.0)
+		push_beam(buf, brace_b, brace_f, 0.032, 0.028, KIT_SOIL, KIT_SOIL, ZONE_NATURAL, oak_dark, grade_id)
+		push_beveled_box(buf, anchor_p, dir_long, dir_cross, 0.10, 0.12,
+			top_h - 0.05, top_h + 0.02, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_strap, grade_id, 0.008)
+
+	var stripe_cnt: int = 5
+	var seg_l: float = bar_len / float(stripe_cnt)
+	for si: int in range(stripe_cnt):
+		var off_l: float = (float(si) + 0.5 - float(stripe_cnt) * 0.5) * seg_l
+		var is_amber: bool = (si % 2 == 0)
+		var sc: Color = amber_warn if is_amber else dark_stripe
+		var sk: int = KIT_ASHLAR_CEREMONIAL if is_amber else KIT_GUTTER_IRON_GRATE
+		var p_seg: Vector3 = base_pos + dir_long * off_l + dir_cross * 0.058
+		push_beveled_box(buf, p_seg, dir_long, dir_cross, seg_l - 0.005, 0.058,
+			0.62, top_h - 0.02, sk, sk, ZONE_CURB, sc, grade_id, 0.007)
+
+	push_beveled_box(buf, base_pos + dir_cross * 0.072, dir_long, dir_cross, bar_len - 0.10, 0.050,
+		0.34, 0.45, KIT_SOIL, KIT_FRONTAGE_APRON_TILE, ZONE_NATURAL, oak_tint, grade_id, 0.007)
+
+	# Stacked spare dressed granite curbstones beside the sawhorse
+	var stack_p: Vector3 = base_pos - dir_cross * 0.34 + dir_long * 0.18
+	push_beveled_box(buf, stack_p, dir_long, dir_cross, 0.62, 0.22,
+		-0.05, 0.13, KIT_CURB_DRESSED_STONE, KIT_QUAY_HARBOR_SLAB, ZONE_CURB, Color(0.92, 0.90, 0.86, 0.14), grade_id, 0.020)
+	push_beveled_box(buf, stack_p + dir_long * 0.05 - dir_cross * 0.02, dir_long, dir_cross, 0.54, 0.20,
+		0.13, 0.26, KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CURB, Color(0.98, 0.96, 0.92, 0.10), grade_id, 0.020)
+
+
+static func _emit_live_tactile_crossing(
+	buf: V2ReliefBuffer,
+	center_pos: Vector3,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	hw: float,
+	g_out: float,
+	k_out: float,
+	sw: float,
+	grade_id: float,
+	metrics: Dictionary
+) -> void:
+	var bar_tint := Color(1.12, 1.09, 1.03, 0.08)
+	var rib_tint := Color(1.15, 1.10, 1.00, 0.06)
+	var ramp_tint := Color(0.96, 0.94, 0.90, 0.12)
+
+	# 1. Parallel proud chiseled granite crosswalk bars (+0.046m above crowned carriageway)
+	var usable_w: float = maxf(hw * 2.0 - 0.38, 1.8)
+	var bar_cnt: int = clampi(int(round(usable_w / 0.78)), 4, 7)
+	var pitch_w: float = usable_w / float(bar_cnt)
+	var bar_wid: float = clampf(pitch_w * 0.58, 0.36, 0.54)
+	var bar_len: float = clampf(hw * 1.12, 1.65, 2.15)
+	for bi: int in range(bar_cnt):
+		var frac: float = (float(bi) + 0.5) / float(bar_cnt) - 0.5
+		var d_off: float = frac * usable_w
+		var local_y: float = sample_live_carriageway_y_offset(absf(d_off), hw)
+		var bp: Vector3 = center_pos + dir_r * d_off + Vector3(0.0, local_y, 0.0)
+		push_beveled_box(buf, bp, dir_f, dir_r, bar_len, bar_wid,
+			-0.06, TACTILE_CROSSWALK_HEIGHT_M, KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CROSSING, bar_tint, grade_id, 0.024, 0.0)
+		metrics["tactile_rib_count"] = int(metrics["tactile_rib_count"]) + 1
+
+	# 2. Sloped pedestrian kerb-cut ramps + 3-rib tactile guidance strips on BOTH sidewalks
+	for side_s: float in [-1.0, 1.0]:
+		var out_r: Vector3 = dir_r * side_s
+		var ramp_w: float = clampf(bar_len * 0.80, 1.25, 1.60)
+		var r_in_d: float = g_out - 0.03
+		var r_out_d: float = k_out + minf(maxf(sw * 0.45, 0.18), 0.58)
+		var p_in0: Vector3 = center_pos + out_r * r_in_d - dir_f * (ramp_w * 0.5) + Vector3(0.0, LIVE_GUTTER_INVERT_Y_M + 0.020, 0.0)
+		var p_in1: Vector3 = center_pos + out_r * r_in_d + dir_f * (ramp_w * 0.5) + Vector3(0.0, LIVE_GUTTER_INVERT_Y_M + 0.020, 0.0)
+		var p_out0: Vector3 = center_pos + out_r * r_out_d - dir_f * (ramp_w * 0.5) + Vector3(0.0, LIVE_SIDEWALK_CURB_Y_M + 0.008, 0.0)
+		var p_out1: Vector3 = center_pos + out_r * r_out_d + dir_f * (ramp_w * 0.5) + Vector3(0.0, LIVE_SIDEWALK_CURB_Y_M + 0.008, 0.0)
+		var ramp_n: Vector3 = (Vector3.UP - out_r * 0.24).normalized()
+		var uv2_ramp := Vector2(float(KIT_CURB_DRESSED_STONE), float(KIT_SIDEWALK_FLAGSTONE))
+		push_quad(buf, p_in0, p_in1, p_out1, p_out0, ramp_n, ramp_tint, uv2_ramp,
+			Vector4(0.0, r_in_d, float(ZONE_CROSSING), grade_id),
+			Vector4(ramp_w, r_in_d, float(ZONE_CROSSING), grade_id),
+			Vector4(ramp_w, r_out_d, float(ZONE_CROSSING), grade_id),
+			Vector4(0.0, r_out_d, float(ZONE_CROSSING), grade_id), 0.08)
+
+		for ef: float in [-1.0, 1.0]:
+			var f_edge: Vector3 = dir_f * (ef * ramp_w * 0.5)
+			var f_flare: Vector3 = dir_f * (ef * (ramp_w * 0.5 + 0.30))
+			var c_bot: Vector3 = center_pos + out_r * r_in_d + f_edge + Vector3(0.0, LIVE_GUTTER_INVERT_Y_M + 0.020, 0.0)
+			var c_top_in: Vector3 = center_pos + out_r * r_out_d + f_edge + Vector3(0.0, LIVE_SIDEWALK_CURB_Y_M + 0.008, 0.0)
+			var c_top_fl: Vector3 = center_pos + out_r * r_in_d + f_flare + Vector3(0.0, LIVE_CURB_TOP_Y_M, 0.0)
+			var cheek_n: Vector3 = (Vector3.UP - dir_f * (ef * 0.40) - out_r * 0.18).normalized()
+			push_tri(buf, c_bot, c_top_in, c_top_fl, cheek_n, ramp_tint, uv2_ramp,
+				Vector4(0.0, 0.0, float(ZONE_CURB), grade_id),
+				Vector4(0.4, 0.4, float(ZONE_CURB), grade_id),
+				Vector4(0.35, 0.0, float(ZONE_CURB), grade_id), 0.05)
+
+		metrics["kerb_cut_ramp_count"] = int(metrics["kerb_cut_ramp_count"]) + 1
+
+		# 3 proud tactile stone warning guidance ribs behind kerb-cut landing
+		var rib_start_d: float = r_out_d + 0.08
+		var rib_max_d: float = k_out + maxf(sw, 0.38) - 0.06
+		for ri: int in range(3):
+			var rib_d: float = rib_start_d + float(ri) * 0.12
+			if rib_d > rib_max_d:
+				break
+			var rib_p: Vector3 = center_pos + out_r * rib_d + Vector3(0.0, LIVE_SIDEWALK_CURB_Y_M, 0.0)
+			push_beveled_box(buf, rib_p, dir_f, dir_r, ramp_w, 0.072,
+				-0.02, TACTILE_RIB_HEIGHT_M, KIT_ASHLAR_CEREMONIAL, KIT_CROSSING_SETT, ZONE_CROSSING, rib_tint, grade_id, 0.012, 0.0)
+			metrics["tactile_rib_count"] = int(metrics["tactile_rib_count"]) + 1
+
+	metrics["crosswalk_count"] = int(metrics["crosswalk_count"]) + 1
+
+
+## Builds true-3D profiled commercial/urban street micro-relief for live SeedWorldMain
+## corridors (curbed_above datum so zero z-fighting ever occurs over live street decks or
+## terraces, and strictly skipping V5PlazaRuntime plaza footprints and building footprints).
+static func build_live_urban_street_relief_buffer(
+	street_spec: Dictionary,
+	sample_deck_y: Callable,
+	clearance_idx: Dictionary
+) -> Dictionary:
+	var road_buf := V2ReliefBuffer.new()
+	var relief_buf := V2ReliefBuffer.new()
+	var metrics: Dictionary = empty_metrics()
+	metrics["curb_height_m"] = LIVE_CURB_TOP_Y_M - LIVE_GUTTER_INVERT_Y_M
+	metrics["gutter_depth_m"] = LIVE_CARRIAGEWAY_SHOULDER_Y_M - LIVE_GUTTER_INVERT_Y_M
+	metrics["crown_height_m"] = LIVE_CARRIAGEWAY_CROWN_Y_M - LIVE_CARRIAGEWAY_SHOULDER_Y_M
+
+	var rid: String = str(street_spec.get("id", "live_street"))
+	var rid_hash: int = hash_str(rid)
+	var kind: String = str(street_spec.get("kind", "commercial_street"))
+	var pts_xz_raw: Array = street_spec.get("pts_xz", []) as Array
+	if pts_xz_raw.size() < 2:
+		return {"road_buffer": road_buf, "relief_buffer": relief_buf, "metrics": metrics}
+
+	var cw: float = maxf(float(street_spec.get("cw", 3.44)), 2.2)
+	var gw: float = clampf(float(street_spec.get("gw", 0.36)), 0.26, 0.52)
+	var kw: float = clampf(float(street_spec.get("kw", 0.28)), 0.22, 0.42)
+	var sw: float = clampf(float(street_spec.get("sw", 0.42)), 0.20, 1.50)
+	var hw: float = cw * 0.5
+	var g_out: float = hw + gw
+	var k_out: float = g_out + kw
+	var s_out: float = k_out + sw
+	var grade_id: float = 0.0 if bool(street_spec.get("is_ceremonial", false)) else 1.0
+	var cw_layer: int = int(street_spec.get("cw_layer", KIT_ASHLAR_CEREMONIAL if grade_id < 0.5 else KIT_COBBLE_COMMERCIAL))
+	var gw_layer: int = KIT_GUTTER_CHANNEL_STONE
+	var kw_layer: int = KIT_CURB_DRESSED_STONE
+	var sw_layer: int = KIT_SIDEWALK_FLAGSTONE
+	var cw_zone: int = ZONE_QUAY if kind == "quay_promenade" else ZONE_CARRIAGEWAY
+	var elev_a: float = float(street_spec.get("elev_a", 12.0))
+	var elev_b: float = float(street_spec.get("elev_b", elev_a))
+	var max_grade: float = float(street_spec.get("max_grade", 0.14))
+	var min_bld_margin: float = float(street_spec.get("min_building_margin", 0.85))
+	var min_prop_margin: float = float(street_spec.get("min_prop_margin", 1.15))
+
+	var sw_tint := Color(0.96, 0.95, 0.92, 0.14)
+	var curb_back_tint := Color(0.72, 0.70, 0.67, 0.22)
+	var gut_floor_tint := Color(0.56, 0.57, 0.60, 0.22)
+	var gut_cheek_tint := Color(0.74, 0.73, 0.71, 0.20)
+	var cw_crown_tint := Color(0.96, 0.95, 0.93, 0.08)
+	var cw_rut_tint := Color(0.84, 0.83, 0.80, 0.20)
+	var cw_shld_tint := Color(0.88, 0.87, 0.85, 0.16)
+
+	var bands: Array[Dictionary] = []
+	# Left outer watertight skirt anchored -0.14m into deck
+	bands.append({"d0": -s_out - 0.03, "d1": -s_out, "y0": LIVE_DECK_SKIRT_DROP_M, "y1": LIVE_SIDEWALK_OUTER_Y_M,
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+	bands.append({"d0": -s_out, "d1": -k_out, "y0": LIVE_SIDEWALK_OUTER_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
+		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+	bands.append({"d0": -k_out, "d1": -g_out - 0.03, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+	bands.append({"d0": -g_out - 0.03, "d1": -g_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
+		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.28})
+	var g_mid_l: float = -g_out + gw * 0.40
+	bands.append({"d0": -g_out, "d1": g_mid_l, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.48})
+	bands.append({"d0": g_mid_l, "d1": -hw, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_CARRIAGEWAY_SHOULDER_Y_M,
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.34})
+
+	var cw_stations: Array[Array] = [
+		[-1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
+		[-0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
+		[-0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
+		[-0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
+		[ 0.00, LIVE_CARRIAGEWAY_CROWN_Y_M, cw_crown_tint, 0.00],
+		[ 0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
+		[ 0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
+		[ 0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
+		[ 1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
+	]
+	for ci: int in range(cw_stations.size() - 1):
+		var st_a: Array = cw_stations[ci]
+		var st_b: Array = cw_stations[ci + 1]
+		bands.append({
+			"d0": float(st_a[0]) * hw,
+			"d1": float(st_b[0]) * hw,
+			"y0": float(st_a[1]),
+			"y1": float(st_b[1]),
+			"pri": cw_layer,
+			"sec": gw_layer,
+			"zone": cw_zone,
+			"tint": (st_a[2] as Color).lerp(st_b[2] as Color, 0.5),
+			"wet": 0.5 * (float(st_a[3]) + float(st_b[3])),
+		})
+
+	var g_mid_r: float = g_out - gw * 0.40
+	bands.append({"d0": hw, "d1": g_mid_r, "y0": LIVE_CARRIAGEWAY_SHOULDER_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.34})
+	bands.append({"d0": g_mid_r, "d1": g_out, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.48})
+	bands.append({"d0": g_out, "d1": g_out + 0.03, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
+		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.28})
+	bands.append({"d0": g_out + 0.03, "d1": k_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+	bands.append({"d0": k_out, "d1": s_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_OUTER_Y_M,
+		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+	# Right outer watertight skirt anchored -0.14m into deck
+	bands.append({"d0": s_out, "d1": s_out + 0.03, "y0": LIVE_SIDEWALK_OUTER_Y_M, "y1": LIVE_DECK_SKIRT_DROP_M,
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+
+	var total_len: float = 0.0
+	var pts2: Array[Vector2] = []
+	for pv: Variant in pts_xz_raw:
+		if pv is Vector2:
+			pts2.append(pv as Vector2)
+		elif pv is Array and (pv as Array).size() >= 2:
+			pts2.append(Vector2(float((pv as Array)[0]), float((pv as Array)[1])))
+	for i: int in range(pts2.size() - 1):
+		total_len += pts2[i].distance_to(pts2[i + 1])
+	if total_len < 6.0:
+		return {"road_buffer": road_buf, "relief_buffer": relief_buf, "metrics": metrics}
+
+	var max_barriers: int = maxi(2, int(ceil(total_len / 46.0)))
+	var placed_barriers: int = 0
+	var prev_bollard_by_side: Dictionary = {-1: Vector3.ZERO, 1: Vector3.ZERO}
+	var has_prev_bollard: Dictionary = {-1: false, 1: false}
+	var s_accum: float = 0.0
+
+	for seg_i: int in range(pts2.size() - 1):
+		var a2: Vector2 = pts2[seg_i]
+		var b2: Vector2 = pts2[seg_i + 1]
+		var seg_len: float = a2.distance_to(b2)
+		if seg_len < 4.0:
+			continue
+		var seg_barriers: int = 0
+		var f2: Vector2 = (b2 - a2) / seg_len
+		var dir_f := Vector3(f2.x, 0.0, f2.y)
+		var dir_r := Vector3(-f2.y, 0.0, f2.x)
+
+		# Sample exact live street deck height at ~2.0m stations
+		var st_cnt: int = clampi(int(ceil(seg_len / 2.0)), 2, 96)
+		var st_pts: Array[Vector3] = []
+		var st_valid: Array[bool] = []
+		st_pts.resize(st_cnt + 1)
+		st_valid.resize(st_cnt + 1)
+		for si: int in range(st_cnt + 1):
+			var frac: float = float(si) / float(st_cnt)
+			var p2: Vector2 = a2.lerp(b2, frac)
+			var g_t: float = clampf((s_accum + frac * seg_len) / maxf(total_len, 1.0), 0.0, 1.0)
+			var ref_y: float = lerpf(elev_a, elev_b, g_t)
+			var yc: float = float(sample_deck_y.call(p2.x, p2.y, ref_y))
+			var yl: float = float(sample_deck_y.call(p2.x - dir_r.x * (hw * 0.55), p2.y - dir_r.z * (hw * 0.55), yc))
+			var yr: float = float(sample_deck_y.call(p2.x + dir_r.x * (hw * 0.55), p2.y + dir_r.z * (hw * 0.55), yc))
+			# Keep local cross-fall bounded so minor lateral voxel steps never spike the carriageway
+			var y_eff: float = yc
+			if absf(yl - yc) <= 0.16:
+				y_eff = maxf(y_eff, yl)
+			if absf(yr - yc) <= 0.16:
+				y_eff = maxf(y_eff, yr)
+			var p3 := Vector3(p2.x, y_eff, p2.y)
+			st_pts[si] = p3
+			var ok_s: bool = (
+				not point_in_any_plaza(p3, clearance_idx, s_out + 1.8)
+				and not point_inside_building_xz(p3, clearance_idx, hw * 0.45)
+			)
+			st_valid[si] = ok_s
+
+		# Bidirectional upper-envelope ramp smoothing: never sinks below raw deck/terrain chunks
+		# while eliminating abrupt chunk-boundary step cliffs (> 6.8% grade) across streets!
+		var step_d: float = maxf(seg_len / float(st_cnt), 0.25)
+		var env_step: float = minf(max_grade * 0.55, 0.068) * step_d
+		var smooth_y: Array[float] = []
+		smooth_y.resize(st_cnt + 1)
+		for si: int in range(st_cnt + 1):
+			smooth_y[si] = st_pts[si].y
+		for si: int in range(1, st_cnt + 1):
+			if st_valid[si - 1] and st_valid[si] and absf(smooth_y[si] - smooth_y[si - 1]) <= 1.2:
+				smooth_y[si] = maxf(smooth_y[si], smooth_y[si - 1] - env_step)
+		for si: int in range(st_cnt - 1, -1, -1):
+			if st_valid[si + 1] and st_valid[si] and absf(smooth_y[si] - smooth_y[si + 1]) <= 1.2:
+				smooth_y[si] = maxf(smooth_y[si], smooth_y[si + 1] - env_step)
+		for _pass: int in range(2):
+			var next_y: Array[float] = smooth_y.duplicate()
+			for si: int in range(1, st_cnt):
+				if st_valid[si - 1] and st_valid[si] and st_valid[si + 1]:
+					var avg: float = smooth_y[si - 1] * 0.25 + smooth_y[si] * 0.50 + smooth_y[si + 1] * 0.25
+					next_y[si] = maxf(st_pts[si].y, avg)
+			smooth_y = next_y
+		for si: int in range(st_cnt + 1):
+			st_pts[si].y = smooth_y[si]
+
+		# Helper to sample smoothed 3D point along this segment at local distance `loc_s`
+		var eval_seg_pt := func(loc_s: float) -> Dictionary:
+			var u: float = clampf(loc_s / seg_len, 0.0, 1.0)
+			var f_idx: float = u * float(st_cnt)
+			var i0: int = clampi(int(floor(f_idx)), 0, st_cnt - 1)
+			var i1: int = i0 + 1
+			var t_sub: float = f_idx - float(i0)
+			var p: Vector3 = st_pts[i0].lerp(st_pts[i1], t_sub)
+			var span_d: float = maxf(seg_len / float(st_cnt), 0.2)
+			var grade: float = absf(st_pts[i1].y - st_pts[i0].y) / span_d
+			var ok: bool = st_valid[i0] and st_valid[i1] and grade <= max_grade
+			return {"pos": p, "ok": ok, "grade": grade}
+
+		# ------------------------------------------------------------------
+		# 1. Emit Profiled Curbed-Above Road Ribbon (Crowned + Rutted + Recessed Gutters)
+		# ------------------------------------------------------------------
+		for si: int in range(st_cnt):
+			if not (st_valid[si] and st_valid[si + 1]):
+				continue
+			var pa: Vector3 = st_pts[si]
+			var pb: Vector3 = st_pts[si + 1]
+			var sub_d: float = Vector2(pb.x - pa.x, pb.z - pa.z).length()
+			if sub_d <= 0.05 or absf(pb.y - pa.y) / sub_d > max_grade:
+				continue
+			var sa: float = s_accum + (float(si) / float(st_cnt)) * seg_len
+			var sb: float = s_accum + (float(si + 1) / float(st_cnt)) * seg_len
+			for band: Dictionary in bands:
+				var d0: float = float(band["d0"])
+				var d1: float = float(band["d1"])
+				var dy0: float = float(band["y0"])
+				var dy1: float = float(band["y1"])
+				var v00: Vector3 = pa + dir_r * d0 + Vector3(0.0, dy0, 0.0)
+				var v10: Vector3 = pa + dir_r * d1 + Vector3(0.0, dy1, 0.0)
+				var v11: Vector3 = pb + dir_r * d1 + Vector3(0.0, dy1, 0.0)
+				var v01: Vector3 = pb + dir_r * d0 + Vector3(0.0, dy0, 0.0)
+				var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+				if nrm.y < 0.0:
+					nrm = -nrm
+				var is_riser: bool = absf(dy1 - dy0) > absf(d1 - d0) * 1.15
+				var u0: float = dy0 if is_riser else d0
+				var u1: float = dy1 if is_riser else d1
+				push_quad(
+					road_buf, v00, v01, v11, v10, nrm,
+					band["tint"] as Color,
+					Vector2(float(band["pri"]), float(band["sec"])),
+					Vector4(sa, u0, float(band["zone"]), grade_id),
+					Vector4(sb, u0, float(band["zone"]), grade_id),
+					Vector4(sb, u1, float(band["zone"]), grade_id),
+					Vector4(sa, u1, float(band["zone"]), grade_id),
+					float(band.get("wet", 0.0))
+				)
+
+		# ------------------------------------------------------------------
+		# 2. Plan & Emit 3D Tactile Crossings (Raised Crosswalk Bars + Kerb-Cut Ramps + 3-Rib Strips)
+		# ------------------------------------------------------------------
+		var crossing_local_s: Array[float] = []
+		if seg_len >= 16.0:
+			var cs_pos: float = 12.2 if seg_len >= 24.0 else (seg_len * 0.5)
+			while cs_pos <= seg_len - 7.5:
+				var ev: Dictionary = eval_seg_pt.call(cs_pos) as Dictionary
+				if bool(ev["ok"]) and float(ev["grade"]) <= 0.08:
+					var pt_c: Vector3 = ev["pos"] as Vector3
+					if not point_in_any_plaza(pt_c, clearance_idx, s_out + 2.2) and not point_in_other_road_carriageway(pt_c, rid, clearance_idx, 1.5):
+						crossing_local_s.append(cs_pos)
+						_emit_live_tactile_crossing(relief_buf, pt_c, dir_f, dir_r, hw, g_out, k_out, sw, grade_id, metrics)
+				cs_pos += 32.0
+
+		# ------------------------------------------------------------------
+		# 3. Segmented 3D Beveled Granite Curbstones (+0.158m above gutter invert, 1.2m pitch)
+		# ------------------------------------------------------------------
+		var block_pitch: float = 1.20
+		var block_len: float = 1.155
+		var block_cnt: int = int(floor(seg_len / block_pitch))
+		var curb_center_d: float = g_out + kw * 0.5
+		for bi: int in range(block_cnt):
+			var loc_s: float = (float(bi) + 0.5) * block_pitch
+			if loc_s < 0.7 or loc_s > seg_len - 0.7:
+				continue
+			var near_x: bool = false
+			for cs_s: float in crossing_local_s:
+				if absf(loc_s - cs_s) <= 1.15:
+					near_x = true
+					break
+			if near_x:
+				continue
+			var ev_b: Dictionary = eval_seg_pt.call(loc_s) as Dictionary
+			if not bool(ev_b["ok"]):
+				continue
+			var p_b: Vector3 = ev_b["pos"] as Vector3
+			for side_i: int in [-1, 1]:
+				var side_f: float = float(side_i)
+				var cb_pos: Vector3 = p_b + dir_r * (side_f * curb_center_d)
+				if point_in_any_plaza(cb_pos, clearance_idx, 1.8) or point_inside_building_xz(cb_pos, clearance_idx, 0.12):
+					continue
+				if point_in_other_road_carriageway(cb_pos, rid, clearance_idx, 0.25):
+					continue
+				var j_val: float = (hash_f01(rid_hash + seg_i * 97 + side_i * 13, bi) - 0.5) * 2.0 * CURB_JITTER_M
+				var shade: float = 0.94 + (hash_f01(rid_hash + bi * 31, side_i + 7) - 0.5) * 0.14
+				var c_tint := Color(shade * 1.02, shade * 1.00, shade * 0.96, 0.10)
+				push_beveled_box(
+					relief_buf, cb_pos, dir_f, dir_r,
+					block_len, kw + 0.02,
+					LIVE_GUTTER_INVERT_Y_M - 0.08, LIVE_CURB_TOP_Y_M + j_val,
+					kw_layer, sw_layer, ZONE_CURB, c_tint, grade_id, 0.030, 0.10
+				)
+				metrics["curb_block_count"] = int(metrics["curb_block_count"]) + 1
+
+		# ------------------------------------------------------------------
+		# 4. Physical 3D Cast-Iron Storm-Drain Grates Seated in Recessed Gutters
+		# ------------------------------------------------------------------
+		var grate_pitch: float = 10.5
+		var grate_d: float = hw + gw * 0.54
+		var grate_wid: float = clampf(gw * 0.94, 0.28, 0.48)
+		for side_i: int in [-1, 1]:
+			var side_f: float = float(side_i)
+			var g_s: float = 5.5 if side_i < 0 else 8.8
+			while g_s < seg_len - 3.5:
+				var skip_g: bool = false
+				for cs_s: float in crossing_local_s:
+					if absf(g_s - cs_s) <= 2.1:
+						skip_g = true
+						break
+				if not skip_g:
+					var ev_g: Dictionary = eval_seg_pt.call(g_s) as Dictionary
+					if bool(ev_g["ok"]):
+						var gp: Vector3 = (ev_g["pos"] as Vector3) + dir_r * (side_f * grate_d)
+						gp.y += LIVE_GUTTER_INVERT_Y_M + 0.016
+						if not point_in_any_plaza(gp, clearance_idx, 1.8) and not point_inside_building_xz(gp, clearance_idx, 0.25):
+							_emit_storm_drain_grate(relief_buf, gp, dir_f, dir_r, 0.98, grate_wid, grade_id)
+							metrics["storm_grate_count"] = int(metrics["storm_grate_count"]) + 1
+				g_s += grate_pitch
+
+		# ------------------------------------------------------------------
+		# 5. Raised Octagonal Cast-Iron Manholes & Proud Cobble Repair Patches
+		# ------------------------------------------------------------------
+		if seg_len >= 12.0:
+			var mh_s: float = 7.8 if seg_len >= 18.0 else 6.0
+			var mh_idx: int = 0
+			while mh_s < seg_len - 4.5:
+				var skip_m: bool = false
+				for cs_s: float in crossing_local_s:
+					if absf(mh_s - cs_s) <= 2.6:
+						skip_m = true
+						break
+				if not skip_m:
+					var ev_m: Dictionary = eval_seg_pt.call(mh_s) as Dictionary
+					if bool(ev_m["ok"]) and float(ev_m["grade"]) <= 0.09:
+						var side_m: float = 1.0 if (mh_idx % 2 == 0) else -1.0
+						var d_m: float = side_m * (hw * 0.24)
+						var mp_pos: Vector3 = (ev_m["pos"] as Vector3) + dir_r * d_m
+						mp_pos.y += sample_live_carriageway_y_offset(absf(d_m), hw)
+						if not point_in_any_plaza(mp_pos, clearance_idx, 2.0) and not point_inside_building_xz(mp_pos, clearance_idx, 0.4):
+							_emit_utility_manhole(relief_buf, mp_pos, dir_f, dir_r, grade_id)
+							metrics["manhole_count"] = int(metrics["manhole_count"]) + 1
+				mh_s += 17.5
+				mh_idx += 1
+
+			var rp_s: float = 6.2
+			var rp_idx: int = 0
+			while rp_s < seg_len - 4.5:
+				var skip_rp: bool = false
+				for cs_s: float in crossing_local_s:
+					if absf(rp_s - cs_s) <= 2.6:
+						skip_rp = true
+						break
+				if not skip_rp:
+					var ev_rp: Dictionary = eval_seg_pt.call(rp_s) as Dictionary
+					if bool(ev_rp["ok"]) and float(ev_rp["grade"]) <= 0.09:
+						var side_rp: float = 1.0 if (rp_idx % 2 == 0) else -1.0
+						var d_rp: float = side_rp * (hw * 0.56)
+						var rp_pos: Vector3 = (ev_rp["pos"] as Vector3) + dir_r * d_rp
+						rp_pos.y += sample_live_carriageway_y_offset(absf(d_rp), hw)
+						if not point_in_any_plaza(rp_pos, clearance_idx, 2.0) and not point_inside_building_xz(rp_pos, clearance_idx, 0.4):
+							_emit_cobble_repair_patch(relief_buf, rp_pos, dir_f, dir_r, grade_id, rid_hash + seg_i * 53 + rp_idx)
+							metrics["repair_patch_count"] = int(metrics["repair_patch_count"]) + 1
+				rp_s += 16.5
+				rp_idx += 1
+
+		# ------------------------------------------------------------------
+		# 6. Clearance-Guarded Curb Bollards, Wrought-Iron Rails, Wheel-Stops & Verge Sawhorses
+		# ------------------------------------------------------------------
+		var bollard_d: float = k_out + minf(sw * 0.40, 0.18)
+		var cand_bs: Array[float] = []
+		for cs_s: float in crossing_local_s:
+			cand_bs.append(cs_s - 2.1)
+			cand_bs.append(cs_s - 4.3)
+			cand_bs.append(cs_s + 2.1)
+			cand_bs.append(cs_s + 4.3)
+		var rs: float = 7.5
+		while rs < seg_len - 4.5:
+			var dup: bool = false
+			for ex_s: float in cand_bs:
+				if absf(ex_s - rs) < 3.2:
+					dup = true
+					break
+			if not dup:
+				cand_bs.append(rs)
+			rs += 14.5
+		cand_bs.sort()
+
+		for bs_s: float in cand_bs:
+			if bs_s < 1.8 or bs_s > seg_len - 1.8:
+				continue
+			var ev_bs: Dictionary = eval_seg_pt.call(bs_s) as Dictionary
+			if not bool(ev_bs["ok"]) or float(ev_bs["grade"]) > 0.08:
+				continue
+			var p_bs: Vector3 = ev_bs["pos"] as Vector3
+			for side_i: int in [-1, 1]:
+				var side_f: float = float(side_i)
+				var bp: Vector3 = p_bs + dir_r * (side_f * bollard_d)
+				bp.y += LIVE_SIDEWALK_CURB_Y_M
+				if not can_place_obstacle(bp, 0.20, clearance_idx, rid, min_bld_margin, min_prop_margin, 3.0, false):
+					continue
+				_emit_curb_bollard(relief_buf, bp, grade_id)
+				metrics["bollard_count"] = int(metrics["bollard_count"]) + 1
+				if bool(has_prev_bollard[side_i]):
+					var prev_p: Vector3 = prev_bollard_by_side[side_i] as Vector3
+					var d_pair: float = prev_p.distance_to(bp)
+					if d_pair >= 1.85 and d_pair <= 2.65:
+						var mid_p: Vector3 = prev_p.lerp(bp, 0.5)
+						var spans_x: bool = false
+						for cs_s: float in crossing_local_s:
+							var ev_c: Dictionary = eval_seg_pt.call(cs_s) as Dictionary
+							if absf((mid_p - (ev_c["pos"] as Vector3)).dot(dir_f)) < 1.8:
+								spans_x = true
+								break
+						if not spans_x:
+							_emit_curb_rail(relief_buf, prev_p, bp, grade_id)
+							metrics["curb_rail_count"] = int(metrics["curb_rail_count"]) + 1
+				prev_bollard_by_side[side_i] = bp
+				has_prev_bollard[side_i] = true
+
+		# Carved granite wheel-stops where sidewalk permits
+		if sw >= 0.42:
+			var ws_s: float = 15.0
+			var ws_idx: int = 0
+			while ws_s < seg_len - 6.0:
+				var skip_ws: bool = false
+				for cs_s: float in crossing_local_s:
+					if absf(ws_s - cs_s) <= 4.0:
+						skip_ws = true
+						break
+				if not skip_ws:
+					var ev_ws: Dictionary = eval_seg_pt.call(ws_s) as Dictionary
+					if bool(ev_ws["ok"]) and float(ev_ws["grade"]) <= 0.08:
+						var side_ws: float = -1.0 if (ws_idx % 2 == 0) else 1.0
+						var wp: Vector3 = (ev_ws["pos"] as Vector3) + dir_r * (side_ws * (k_out + minf(sw * 0.45, 0.24)))
+						wp.y += LIVE_SIDEWALK_CURB_Y_M
+						if can_place_obstacle(wp, 0.55, clearance_idx, rid, min_bld_margin, min_prop_margin, 3.0, false):
+							_emit_wheel_stop(relief_buf, wp, dir_f, dir_r, grade_id)
+							metrics["wheel_stop_count"] = int(metrics["wheel_stop_count"]) + 1
+				ws_s += 22.0
+				ws_idx += 1
+
+		# Clearance-guarded Timber A-Frame Sawhorse Roadwork Barricade (outer shoulder only, max 1 per segment!)
+		if placed_barriers < max_barriers and seg_barriers < 1 and hw >= 1.65 and seg_len >= 24.0:
+			var bar_anchors: Array[float] = [19.5, 24.5, seg_len * 0.62]
+			var bar_len_use: float = 1.24 if hw < 2.3 else 1.64
+			for bci: int in range(bar_anchors.size()):
+				if placed_barriers >= max_barriers or seg_barriers >= 1:
+					break
+				var placed_this: bool = false
+				for nudge_s: float in [0.0, 2.2, -2.2, 4.5, -4.5]:
+					if placed_this:
+						break
+					var bs_c: float = bar_anchors[bci] + nudge_s
+					if bs_c < 8.5 or bs_c > seg_len - 8.5:
+						continue
+					var near_x: bool = false
+					for cs_s: float in crossing_local_s:
+						if absf(bs_c - cs_s) <= 3.8:
+							near_x = true
+							break
+					if near_x:
+						continue
+					var ev_bar: Dictionary = eval_seg_pt.call(bs_c) as Dictionary
+					if not bool(ev_bar["ok"]) or float(ev_bar["grade"]) > 0.08:
+						continue
+					var base_side: float = 1.0 if ((placed_barriers + bci) % 2 == 0) else -1.0
+					for side_b: float in [base_side, -base_side]:
+						var d_b: float = side_b * (hw - 0.50)
+						var bp_w: Vector3 = (ev_bar["pos"] as Vector3) + dir_r * d_b
+						bp_w.y += sample_live_carriageway_y_offset(absf(d_b), hw)
+						if not can_place_obstacle(bp_w, 0.68, clearance_idx, rid, min_bld_margin, min_prop_margin, 4.2, false):
+							continue
+						var yaw_ang: float = side_b * deg_to_rad(16.0)
+						var dir_long: Vector3 = (dir_f * cos(yaw_ang) - dir_r * sin(yaw_ang)).normalized()
+						var dir_cross: Vector3 = Vector3(-dir_long.z, 0.0, dir_long.x).normalized()
+						_emit_compact_sawhorse_barrier(relief_buf, bp_w, dir_long, dir_cross, grade_id, bar_len_use)
+						metrics["barrier_count"] = int(metrics["barrier_count"]) + 1
+						placed_barriers += 1
+						seg_barriers += 1
+						placed_this = true
+						break
+
+		s_accum += seg_len
+
+	metrics["relief_triangles"] = (road_buf.idx.size() + relief_buf.idx.size()) / 3
+	return {
+		"road_buffer": road_buf,
+		"relief_buffer": relief_buf,
+		"metrics": metrics,
+	}
+
+
+# ============================================================================
+# Wave 6 Visual Polish #4: Physical 3D Wilderness Post-Road Micro-Relief
+# ============================================================================
+
+static func empty_postroad_metrics() -> Dictionary:
+	return {
+		"chunk_count": 0,
+		"roadbed_segment_count": 0,
+		"verge_kerb_count": 0,
+		"wheel_rut_stone_count": 0,
+		"swale_segment_count": 0,
+		"culvert_count": 0,
+		"milestone_count": 0,
+		"guardpost_count": 0,
+		"guardrail_count": 0,
+		"cairn_count": 0,
+		"capital_bound_skips": 0,
+		"relief_triangles": 0,
+		"max_grounding_error_m": 0.0,
+	}
+
+
+static func merge_postroad_metrics(dst: Dictionary, src: Dictionary) -> void:
+	for k: String in [
+		"chunk_count",
+		"roadbed_segment_count",
+		"verge_kerb_count",
+		"wheel_rut_stone_count",
+		"swale_segment_count",
+		"culvert_count",
+		"milestone_count",
+		"guardpost_count",
+		"guardrail_count",
+		"cairn_count",
+		"capital_bound_skips",
+		"relief_triangles",
+	]:
+		dst[k] = int(dst.get(k, 0)) + int(src.get(k, 0))
+	dst["max_grounding_error_m"] = maxf(
+		float(dst.get("max_grounding_error_m", 0.0)),
+		float(src.get("max_grounding_error_m", 0.0))
+	)
+
+
+static func point_inside_any_capital_bounds(
+	wx: float,
+	wz: float,
+	capital_bounds: Array,
+	margin_m: float = POSTROAD_CAPITAL_MARGIN_M
+) -> bool:
+	for b_raw: Variant in capital_bounds:
+		if not (b_raw is Array):
+			continue
+		var b: Array = b_raw as Array
+		if b.size() < 4:
+			continue
+		if (
+			wx >= float(b[0]) - margin_m
+			and wx <= float(b[2]) + margin_m
+			and wz >= float(b[1]) - margin_m
+			and wz <= float(b[3]) + margin_m
+		):
+			return true
+	return false
+
+
+static func _point_in_postroad_exclusions(wx: float, wz: float, pad_m: float, exclusions: Array[Dictionary]) -> bool:
+	var p := Vector2(wx, wz)
+	for ex: Dictionary in exclusions:
+		var c: Vector2 = ex.get("xz", Vector2.ZERO) as Vector2
+		if ex.has("hx") and ex.has("hz"):
+			var hx: float = float(ex["hx"]) + pad_m
+			var hz: float = float(ex["hz"]) + pad_m
+			if absf(wx - c.x) <= hx and absf(wz - c.y) <= hz:
+				return true
+		elif p.distance_to(c) < float(ex.get("r", 0.0)) + pad_m:
+			return true
+	return false
+
+
+## Emits a weathered carved granite post-road milestone (~0.86m tall) with
+## stepped footing plinth, recessed carved inscription band, domed cap, and base cobbles.
+static func _emit_postroad_milestone(
+	buf: V2ReliefBuffer,
+	base_pos: Vector3,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	side_sgn: float,
+	seed_h: int
+) -> void:
+	var grade_id: float = 2.0
+	var foot_tint := Color(0.84, 0.82, 0.77, 0.24)
+	var shaft_tint := Color(0.96, 0.94, 0.88, 0.14)
+	var band_tint := Color(0.68, 0.66, 0.62, 0.22)
+	var cap_tint := Color(1.02, 0.99, 0.93, 0.10)
+	var cobble_tint := Color(0.82, 0.80, 0.74, 0.26)
+
+	var yaw_j: float = (hash_f01(seed_h, 11) - 0.5) * deg_to_rad(10.0)
+	var cf: Vector3 = (dir_f * cos(yaw_j) - dir_r * sin(yaw_j)).normalized()
+	var cr: Vector3 = Vector3(-cf.z, 0.0, cf.x).normalized()
+
+	# 1. Half-buried rough granite plinth footing (-0.34m anchor to +0.18m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.48, 0.58,
+		-0.34, 0.18, KIT_NATURAL_ROCK, KIT_CURB_DRESSED_STONE, ZONE_CURB, foot_tint, grade_id, 0.032, 0.12)
+	# 2. Lower carved granite shaft (+0.16m to +0.46m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.31, 0.42,
+		0.16, 0.46, KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CURB, shaft_tint, grade_id, 0.018, 0.04)
+	# 3. Lower molding collar ledge (+0.45m to +0.50m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.34, 0.45,
+		0.45, 0.50, KIT_ASHLAR_CEREMONIAL, KIT_CURB_DRESSED_STONE, ZONE_CURB, cap_tint, grade_id, 0.012, 0.0)
+	# 4. Recessed carved inscription band (+0.49m to +0.66m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.25, 0.35,
+		0.49, 0.66, KIT_GUTTER_CHANNEL_STONE, KIT_CURB_DRESSED_STONE, ZONE_CURB, band_tint, grade_id, 0.008, 0.08)
+	# 5. Upper molding collar ledge (+0.65m to +0.70m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.34, 0.45,
+		0.65, 0.70, KIT_ASHLAR_CEREMONIAL, KIT_CURB_DRESSED_STONE, ZONE_CURB, cap_tint, grade_id, 0.012, 0.0)
+	# 6. Upper shaft & chamfered rounded granite crown cap (+0.69m to +0.92m)
+	push_beveled_box(buf, base_pos, cf, cr, 0.29, 0.39,
+		0.69, 0.82, KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CURB, shaft_tint, grade_id, 0.020, 0.0)
+	push_beveled_box(buf, base_pos, cf, cr, 0.24, 0.32,
+		0.81, POSTROAD_MILESTONE_HEIGHT_M, KIT_ASHLAR_CEREMONIAL, KIT_CURB_DRESSED_STONE, ZONE_CURB, cap_tint, grade_id, 0.046, 0.0)
+
+	# 7. Companion half-buried granite foot cobbles nestled at base
+	var c1: Vector3 = base_pos + cf * 0.34 - cr * (side_sgn * 0.16)
+	var c2: Vector3 = base_pos - cf * 0.30 + cr * (side_sgn * 0.22)
+	push_beveled_box(buf, c1, cf, cr, 0.28, 0.24,
+		-0.24, 0.11, KIT_NATURAL_ROCK, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, cobble_tint, grade_id, 0.036, 0.15)
+	push_beveled_box(buf, c2, cf, cr, 0.24, 0.22,
+		-0.24, 0.09, KIT_NATURAL_ROCK, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, foot_tint, grade_id, 0.032, 0.15)
+
+
+## Emits a 3D dressed-stone transverse post-road drainage culvert with twin flanking
+## stone wing headwalls, recessed damp stone channel, and heavy stone/oak lintel slabs.
+static func _emit_postroad_transverse_culvert(
+	buf: V2ReliefBuffer,
+	center_xz: Vector2,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	hw: float,
+	sample_terrain_y: Callable,
+	capital_bounds: Array
+) -> bool:
+	var grade_id: float = 2.0
+	var stone_head := Color(0.92, 0.89, 0.83, 0.16)
+	var stone_cap := Color(1.02, 0.99, 0.93, 0.12)
+	var chan_dark := Color(0.46, 0.45, 0.44, 0.28)
+	var oak_lintel := Color(0.76, 0.54, 0.32, 0.12)
+	var iron_strap := Color(0.38, 0.40, 0.44, 0.0)
+
+	# Ensure the entire culvert span sits outside all 5 capital bounds
+	for check_d: float in [-hw - 1.4, 0.0, hw + 1.4]:
+		var cx: float = center_xz.x + dir_r.x * check_d
+		var cz: float = center_xz.y + dir_r.z * check_d
+		if point_inside_any_capital_bounds(cx, cz, capital_bounds):
+			return false
+
+	# 1. Twin dressed-stone culvert headwalls & discharge openings on BOTH road verges
+	for side_s: float in [-1.0, 1.0]:
+		var hw_d: float = side_s * (hw + 0.62)
+		var hx: float = center_xz.x + dir_r.x * hw_d
+		var hz: float = center_xz.y + dir_r.z * hw_d
+		var hy: float = float(sample_terrain_y.call(hx, hz))
+		var h_pos := Vector3(hx, hy, hz)
+
+		# Recessed dark culvert mouth floor & throat shadow box discharging into side swale
+		push_beveled_box(buf, h_pos + dir_r * (side_s * 0.26), dir_f, dir_r, 0.72, 0.62,
+			-0.28, 0.03, KIT_GUTTER_CHANNEL_STONE, KIT_NATURAL_ROCK, ZONE_GUTTER, chan_dark, grade_id, 0.01, 0.65)
+		# Flanking twin wing cheek masonry walls framing the culvert arch mouth
+		for wf: float in [-1.0, 1.0]:
+			var wp: Vector3 = h_pos + dir_f * (wf * 0.56)
+			push_beveled_box(buf, wp, dir_f, dir_r, 0.38, 0.88,
+				-0.34, 0.28, KIT_CURB_DRESSED_STONE, KIT_NATURAL_ROCK, ZONE_CURB, stone_head, grade_id, 0.026, 0.18)
+		# Dressed stone culvert parapet headwall cap bridging over the mouth (+0.18..+0.34m)
+		push_beveled_box(buf, h_pos - dir_r * (side_s * 0.06), dir_f, dir_r, 1.56, 0.44,
+			0.16, 0.34, KIT_ASHLAR_CEREMONIAL, KIT_CURB_DRESSED_STONE, ZONE_CURB, stone_cap, grade_id, 0.028, 0.08)
+
+	# 2. Recessed transverse stone channel & heavy stone/oak lintel deck slabs across roadbed
+	var span_w: float = hw * 2.0 + 0.30
+	var slab_cnt: int = clampi(int(round(span_w / 0.92)), 6, 14)
+	var slab_pitch: float = span_w / float(slab_cnt)
+	for si: int in range(slab_cnt):
+		var d_loc: float = ((float(si) + 0.5) / float(slab_cnt) - 0.5) * span_w
+		var sx: float = center_xz.x + dir_r.x * d_loc
+		var sz: float = center_xz.y + dir_r.z * d_loc
+		var sy: float = float(sample_terrain_y.call(sx, sz))
+		var sp := Vector3(sx, sy, sz)
+
+		# Twin proud dressed-stone cheek rims flanking the culvert slot (+0.118m flush above roadbed)
+		for ef: float in [-1.0, 1.0]:
+			push_beveled_box(buf, sp + dir_f * (ef * 0.56), dir_f, dir_r, 0.24, slab_pitch + 0.01,
+				-0.32, 0.120, KIT_CURB_DRESSED_STONE, KIT_GUTTER_CHANNEL_STONE, ZONE_CURB, stone_head, grade_id, 0.020, 0.24)
+
+		# Recessed damp stone culvert trough bed (+0.032m recessed below lintels)
+		push_beveled_box(buf, sp, dir_f, dir_r, 0.88, slab_pitch,
+			-0.30, 0.032, KIT_GUTTER_CHANNEL_STONE, KIT_NATURAL_ROCK, ZONE_GUTTER, chan_dark, grade_id, 0.0, 0.65)
+
+		# Heavy stone lintel slabs alternating with seasoned oak culvert sleeper planks
+		# leaving visible 7cm transverse drainage slots over the recessed stone trough!
+		var use_oak: bool = (si % 3 == 1)
+		var l_pri: int = KIT_SOIL if use_oak else KIT_CURB_DRESSED_STONE
+		var l_sec: int = KIT_GRAVEL_SHOULDER if use_oak else KIT_ASHLAR_CEREMONIAL
+		var l_tint: Color = oak_lintel if use_oak else stone_cap
+		var l_top: float = 0.112 if use_oak else 0.106
+		push_beveled_box(buf, sp - dir_f * 0.21, dir_f, dir_r, 0.34, slab_pitch - 0.05,
+			-0.06, l_top, l_pri, l_sec, ZONE_CROSSING, l_tint, grade_id, 0.016, 0.10)
+		push_beveled_box(buf, sp + dir_f * 0.21, dir_f, dir_r, 0.34, slab_pitch - 0.05,
+			-0.06, l_top, l_pri, l_sec, ZONE_CROSSING, l_tint, grade_id, 0.016, 0.10)
+		if use_oak:
+			# Forged iron tie strap across oak sleeper seam
+			push_beveled_box(buf, sp, dir_f, dir_r, 0.80, 0.065,
+				0.085, l_top + 0.008, KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_strap, grade_id, 0.004, 0.12)
+
+	return true
+
+
+## Emits a 3-post roadside weathered timber guardrail run grounded at each post's exact terrain y.
+static func _emit_postroad_timber_guardrail(
+	buf: V2ReliefBuffer,
+	anchor_xz: Vector2,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	sample_terrain_y: Callable,
+	capital_bounds: Array,
+	metrics: Dictionary
+) -> void:
+	var grade_id: float = 2.0
+	var oak_post := Color(0.74, 0.50, 0.28, 0.06)
+	var oak_rail := Color(0.84, 0.58, 0.34, 0.04)
+	var iron_cap := Color(0.38, 0.40, 0.44, 0.0)
+
+	var post_offsets: Array[float] = [-2.1, 0.0, 2.1]
+	var posts_3d: Array[Vector3] = []
+	for off_s: float in post_offsets:
+		var px: float = anchor_xz.x + dir_f.x * off_s
+		var pz: float = anchor_xz.y + dir_f.z * off_s
+		if point_inside_any_capital_bounds(px, pz, capital_bounds):
+			return
+		var py: float = float(sample_terrain_y.call(px, pz))
+		posts_3d.append(Vector3(px, py, pz))
+
+	for p3: Vector3 in posts_3d:
+		push_beveled_box(buf, p3, dir_f, dir_r, 0.17, 0.17,
+			-0.30, POSTROAD_GUARDPOST_HEIGHT_M, KIT_SOIL, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, oak_post, grade_id, 0.018, 0.08)
+		push_beveled_box(buf, p3, dir_f, dir_r, 0.19, 0.19,
+			POSTROAD_GUARDPOST_HEIGHT_M - 0.08, POSTROAD_GUARDPOST_HEIGHT_M - 0.02,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_cap, grade_id, 0.006, 0.0)
+		metrics["guardpost_count"] = int(metrics["guardpost_count"]) + 1
+
+	for i: int in range(posts_3d.size() - 1):
+		var pa: Vector3 = posts_3d[i]
+		var pb: Vector3 = posts_3d[i + 1]
+		push_beam(buf, pa + Vector3(0.0, 0.60, 0.0), pb + Vector3(0.0, 0.60, 0.0),
+			0.055, 0.042, KIT_SOIL, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, oak_rail, grade_id)
+		push_beam(buf, pa + Vector3(0.0, 0.32, 0.0), pb + Vector3(0.0, 0.32, 0.0),
+			0.045, 0.036, KIT_SOIL, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, oak_post, grade_id)
+		metrics["guardrail_count"] = int(metrics["guardrail_count"]) + 1
+
+
+## Emits a clustered shoulder cobble cairn / wagon wheel-guard boulder cluster grounded per stone.
+static func _emit_postroad_cobble_cairn(
+	buf: V2ReliefBuffer,
+	center_xz: Vector2,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	sample_terrain_y: Callable,
+	capital_bounds: Array,
+	seed_h: int
+) -> bool:
+	if point_inside_any_capital_bounds(center_xz.x, center_xz.y, capital_bounds):
+		return false
+	var grade_id: float = 2.0
+	var stones: Array[Array] = [
+		[ 0.00,  0.00, 0.44, 0.38, 0.38, 0.06], # main wheel-guard boulder
+		[ 0.34,  0.14, 0.32, 0.28, 0.24, 0.04], # secondary flanking cobble
+		[-0.30,  0.18, 0.30, 0.26, 0.21, 0.04], # opposite flank cobble
+		[ 0.08, -0.24, 0.24, 0.22, 0.16, 0.03], # toe wedge stone
+	]
+	for si: int in range(stones.size()):
+		var st_d: Array = stones[si]
+		var ox: float = float(st_d[0])
+		var oz: float = float(st_d[1])
+		var wx: float = center_xz.x + dir_f.x * ox + dir_r.x * oz
+		var wz: float = center_xz.y + dir_f.z * ox + dir_r.z * oz
+		if point_inside_any_capital_bounds(wx, wz, capital_bounds):
+			continue
+		var wy: float = float(sample_terrain_y.call(wx, wz))
+		var yaw: float = (hash_f01(seed_h + si * 29, 5) - 0.5) * 0.9
+		var sf: Vector3 = (dir_f * cos(yaw) - dir_r * sin(yaw)).normalized()
+		var sr: Vector3 = Vector3(-sf.z, 0.0, sf.x).normalized()
+		var shade: float = 0.80 + hash_f01(seed_h + si * 17, 9) * 0.20
+		var tint := Color(shade * 1.02, shade * 0.99, shade * 0.92, 0.22)
+		var kit_p: int = KIT_CURB_DRESSED_STONE if si == 0 else KIT_NATURAL_ROCK
+		push_beveled_box(buf, Vector3(wx, wy, wz), sf, sr, float(st_d[2]), float(st_d[3]),
+			-0.24, float(st_d[4]), kit_p, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER, tint, grade_id, float(st_d[5]), 0.12)
+	return true
+
+
+## Builds physical 3D wilderness post-road micro-relief for a single ~96m atlas road chunk:
+##   1. Low weathered half-buried fieldstone verge kerbs (+0.06m..+0.12m) & wheel-rut edge stones
+##   2. Recessed earth/gravel side drainage swales + outer grassy drainage berms
+##   3. Periodic 3D dressed-stone transverse drainage culverts with recessed stone channels & oak/stone lintels
+##   4. Weathered carved granite milestone posts (~0.86m tall, recessed carved band, every ~42m alternating verges)
+##   5. Roadside timber rail guardposts & clustered shoulder cobble cairns/wheel-guards at culverts & road bends
+## Strictly clipped OUTSIDE all 5 capital masterplan bounds (`capital_bounds`)!
+static func build_wilderness_postroad_relief_buffer(
+	seg_spec: Dictionary,
+	sample_terrain_y: Callable,
+	capital_bounds: Array,
+	exclusions: Array[Dictionary] = []
+) -> Dictionary:
+	var buf := V2ReliefBuffer.new()
+	var metrics: Dictionary = empty_postroad_metrics()
+
+	var road_id: String = str(seg_spec.get("road_id", "post_road"))
+	var road_hash: int = hash_str(road_id)
+	var a_xz: Vector2 = seg_spec.get("a_xz", Vector2.ZERO) as Vector2
+	var b_xz: Vector2 = seg_spec.get("b_xz", Vector2.ZERO) as Vector2
+	var s_start: float = float(seg_spec.get("s_start", 0.0))
+	var width_m: float = maxf(float(seg_spec.get("width_m", 8.0)), 5.0)
+	var is_bend_start: bool = bool(seg_spec.get("is_bend_start", false))
+	var is_bend_end: bool = bool(seg_spec.get("is_bend_end", false))
+	var hw: float = width_m * 0.5
+	var grade_id: float = 2.0
+
+	var seg_vec: Vector2 = b_xz - a_xz
+	var seg_len: float = seg_vec.length()
+	if seg_len < 3.0:
+		return {"buffer": buf, "metrics": metrics}
+	var f2: Vector2 = seg_vec / seg_len
+	var dir_f := Vector3(f2.x, 0.0, f2.y)
+	var dir_r := Vector3(-f2.y, 0.0, f2.x)
+
+	# ------------------------------------------------------------------------
+	# 1. Plan & Emit Periodic 3D Dressed-Stone Transverse Drainage Culverts (~40m cadence)
+	# ------------------------------------------------------------------------
+	var culvert_local_s: Array[float] = []
+	var first_k_cv: int = int(ceil((s_start - POSTROAD_CULVERT_PHASE_M) / POSTROAD_CULVERT_SPACING_M))
+	var s_cv_global: float = POSTROAD_CULVERT_PHASE_M + float(first_k_cv) * POSTROAD_CULVERT_SPACING_M
+	while s_cv_global <= s_start + seg_len - 2.5:
+		var loc_s: float = s_cv_global - s_start
+		if loc_s >= 2.5:
+			var c_xz: Vector2 = a_xz + f2 * loc_s
+			if point_inside_any_capital_bounds(c_xz.x, c_xz.y, capital_bounds):
+				metrics["capital_bound_skips"] = int(metrics["capital_bound_skips"]) + 1
+			elif not _point_in_postroad_exclusions(c_xz.x, c_xz.y, 1.4, exclusions):
+				if _emit_postroad_transverse_culvert(buf, c_xz, dir_f, dir_r, hw, sample_terrain_y, capital_bounds):
+					culvert_local_s.append(loc_s)
+					metrics["culvert_count"] = int(metrics["culvert_count"]) + 1
+					# Flanking roadside timber rail guardposts & shoulder cobble cairns approaching BOTH sides of culvert!
+					for side_s: float in [-1.0, 1.0]:
+						var rail_xz: Vector2 = c_xz - f2 * 3.8 + Vector2(dir_r.x, dir_r.z) * (side_s * (hw + 0.76))
+						if not _point_in_postroad_exclusions(rail_xz.x, rail_xz.y, 1.0, exclusions):
+							_emit_postroad_timber_guardrail(buf, rail_xz, dir_f, dir_r, sample_terrain_y, capital_bounds, metrics)
+						var cairn_dir: float = -1.65 if side_s < 0.0 else 1.65
+						var cairn_xz: Vector2 = c_xz + f2 * cairn_dir + Vector2(dir_r.x, dir_r.z) * (side_s * (hw + 0.90))
+						if not _point_in_postroad_exclusions(cairn_xz.x, cairn_xz.y, 0.8, exclusions):
+							if _emit_postroad_cobble_cairn(buf, cairn_xz, dir_f, dir_r, sample_terrain_y, capital_bounds, road_hash + int(s_cv_global) + int(side_s * 19.0)):
+								metrics["cairn_count"] = int(metrics["cairn_count"]) + 1
+		s_cv_global += POSTROAD_CULVERT_SPACING_M
+
+	# ------------------------------------------------------------------------
+	# 1b. Sculpted 3D Crowned Post-Road Bed + Twin Wagon Wheel-Ruts & Gravel Shoulders
+	#     Bridges 0.25m quantized meadow voxel steps smoothly with zero poke-through!
+	#     Maps CUSTOM2 = (u_cross_m, s_along_m) so 09_cobble_post_road courses & ruts
+	#     run longitudinally straight along the road with zero transverse green bands.
+	# ------------------------------------------------------------------------
+	var rb_steps: int = clampi(int(ceil(seg_len / 1.8)), 2, 72)
+	var rb_lats: Array[float] = [
+		-hw - 0.04,        # left outer buried skirt toe
+		-hw + 0.02,        # left kerb apron
+		-hw * 0.76,        # left gravel shoulder
+		-hw * 0.44,        # left outer rut bank
+		-hw * 0.28,        # left wagon wheel rut trough
+		-hw * 0.14,        # left inner rut ridge
+		 0.0,              # crowned cobbled road spine
+		 hw * 0.14,        # right inner rut ridge
+		 hw * 0.28,        # right wagon wheel rut trough
+		 hw * 0.44,        # right outer rut bank
+		 hw * 0.76,        # right gravel shoulder
+		 hw - 0.02,        # right kerb apron
+		 hw + 0.04,        # right outer buried skirt toe
+	]
+	var rb_yoffs: Array[float] = [
+		-0.320, # left skirt anchor
+		 0.048, # left kerb apron
+		 0.072, # left gravel shoulder
+		 0.092, # left outer rut bank
+		 0.052, # left sunken wagon wheel rut
+		 0.090, # left inner ridge
+		 0.116, # center cobble crown
+		 0.090, # right inner ridge
+		 0.052, # right sunken wagon wheel rut
+		 0.092, # right outer rut bank
+		 0.072, # right gravel shoulder
+		 0.048, # right kerb apron
+		-0.320, # right skirt anchor
+	]
+	# Normalized U across 4.0m tile: stays cleanly in [0.22..0.78] (pure weathered stone + muddy ruts, zero green borders!)
+	var rb_ucross: Array[float] = [
+		0.88, 0.92, 1.06, 1.28, 1.46, 1.72, 2.00, 2.28, 2.54, 2.72, 2.94, 3.08, 3.12,
+	]
+	var rb_uv2s: Array[Vector2] = [
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_COBBLE_POST_ROAD)),
+		Vector2(float(KIT_COBBLE_POST_ROAD), float(KIT_GRAVEL_SHOULDER)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+		Vector2(float(KIT_COBBLE_POST_ROAD), float(KIT_GRAVEL_SHOULDER)),
+		Vector2(float(KIT_COBBLE_POST_ROAD), float(KIT_GRAVEL_SHOULDER)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+		Vector2(float(KIT_COBBLE_POST_ROAD), float(KIT_GRAVEL_SHOULDER)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_COBBLE_POST_ROAD)),
+		Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL)),
+	]
+	var rb_tints: Array[Color] = [
+		Color(0.72, 0.68, 0.60, 0.24),
+		Color(0.86, 0.82, 0.74, 0.22),
+		Color(0.95, 0.92, 0.85, 0.24),
+		Color(0.68, 0.60, 0.50, 0.42),
+		Color(0.68, 0.60, 0.50, 0.42),
+		Color(0.96, 0.93, 0.86, 0.18),
+		Color(0.96, 0.93, 0.86, 0.18),
+		Color(0.68, 0.60, 0.50, 0.42),
+		Color(0.68, 0.60, 0.50, 0.42),
+		Color(0.95, 0.92, 0.85, 0.24),
+		Color(0.86, 0.82, 0.74, 0.22),
+		Color(0.72, 0.68, 0.60, 0.24),
+	]
+	var rb_zones: Array[float] = [
+		float(ZONE_SHOULDER), float(ZONE_SHOULDER), float(ZONE_CARRIAGEWAY),
+		float(ZONE_TRAIL), float(ZONE_TRAIL), float(ZONE_CARRIAGEWAY),
+		float(ZONE_CARRIAGEWAY), float(ZONE_TRAIL), float(ZONE_TRAIL),
+		float(ZONE_CARRIAGEWAY), float(ZONE_SHOULDER), float(ZONE_SHOULDER),
+	]
+	var rb_wets: Array[float] = [0.14, 0.12, 0.08, 0.34, 0.34, 0.06, 0.06, 0.34, 0.34, 0.08, 0.12, 0.14]
+
+	# Sample smooth upper-envelope ground height with +-1.6m lookahead across 5 lateral probes
+	# so 0.25m quantized voxel steps NEVER poke through the crowned post-road bed!
+	var rb_base_y: Array[float] = []
+	var rb_ok: Array[bool] = []
+	rb_base_y.resize(rb_steps + 1)
+	rb_ok.resize(rb_steps + 1)
+	for si: int in range(rb_steps + 1):
+		var loc_s: float = (float(si) / float(rb_steps)) * seg_len
+		var c_xz: Vector2 = a_xz + f2 * loc_s
+		var ok_row: bool = (
+			not point_inside_any_capital_bounds(c_xz.x, c_xz.y, capital_bounds)
+			and not _point_in_postroad_exclusions(c_xz.x, c_xz.y, 1.2, exclusions)
+		)
+		for cv_s: float in culvert_local_s:
+			if absf(loc_s - cv_s) < 0.72:
+				ok_row = false
+				break
+		rb_ok[si] = ok_row
+		if ok_row:
+			var y_max_loc: float = -INF
+			for ds_probe: float in [-1.6, 0.0, 1.6]:
+				var px_c: Vector2 = c_xz + f2 * ds_probe
+				for d_frac: float in [-0.95, -0.48, 0.0, 0.48, 0.95]:
+					var qx: float = px_c.x + dir_r.x * (hw * d_frac)
+					var qz: float = px_c.y + dir_r.z * (hw * d_frac)
+					y_max_loc = maxf(y_max_loc, float(sample_terrain_y.call(qx, qz)))
+			rb_base_y[si] = y_max_loc
+		else:
+			rb_base_y[si] = 0.0
+	var rb_step_d: float = maxf(seg_len / float(rb_steps), 0.5)
+	var rb_env_step: float = 0.055 * rb_step_d
+	for si: int in range(1, rb_steps + 1):
+		if rb_ok[si - 1] and rb_ok[si] and absf(rb_base_y[si] - rb_base_y[si - 1]) <= 0.85:
+			rb_base_y[si] = maxf(rb_base_y[si], rb_base_y[si - 1] - rb_env_step)
+	for si: int in range(rb_steps - 1, -1, -1):
+		if rb_ok[si + 1] and rb_ok[si] and absf(rb_base_y[si] - rb_base_y[si + 1]) <= 0.85:
+			rb_base_y[si] = maxf(rb_base_y[si], rb_base_y[si + 1] - rb_env_step)
+
+	for si: int in range(rb_steps):
+		if not (rb_ok[si] and rb_ok[si + 1]):
+			continue
+		var loc_a: float = (float(si) / float(rb_steps)) * seg_len
+		var loc_b: float = (float(si + 1) / float(rb_steps)) * seg_len
+		var ca: Vector2 = a_xz + f2 * loc_a
+		var cb: Vector2 = a_xz + f2 * loc_b
+		var sa: float = s_start + loc_a
+		var sb: float = s_start + loc_b
+		var ya: float = rb_base_y[si]
+		var yb: float = rb_base_y[si + 1]
+		for bi: int in range(rb_lats.size() - 1):
+			var d0: float = rb_lats[bi]
+			var d1: float = rb_lats[bi + 1]
+			var u0: float = rb_ucross[bi]
+			var u1: float = rb_ucross[bi + 1]
+			var v00 := Vector3(ca.x + dir_r.x * d0, ya + rb_yoffs[bi], ca.y + dir_r.z * d0)
+			var v10 := Vector3(ca.x + dir_r.x * d1, ya + rb_yoffs[bi + 1], ca.y + dir_r.z * d1)
+			var v11 := Vector3(cb.x + dir_r.x * d1, yb + rb_yoffs[bi + 1], cb.y + dir_r.z * d1)
+			var v01 := Vector3(cb.x + dir_r.x * d0, yb + rb_yoffs[bi], cb.y + dir_r.z * d0)
+			var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			push_quad(buf, v00, v01, v11, v10, nrm, rb_tints[bi], rb_uv2s[bi],
+				Vector4(u0, sa, rb_zones[bi], grade_id),
+				Vector4(u0, sb, rb_zones[bi], grade_id),
+				Vector4(u1, sb, rb_zones[bi], grade_id),
+				Vector4(u1, sa, rb_zones[bi], grade_id),
+				rb_wets[bi])
+		metrics["roadbed_segment_count"] = int(metrics["roadbed_segment_count"]) + 1
+
+	# Additional shoulder timber rail guardposts & cobble wheel-guard cairns at road bends
+	var bend_spots: Array[float] = []
+	if is_bend_start and seg_len >= 12.0:
+		bend_spots.append(6.5)
+	if is_bend_end and seg_len >= 12.0:
+		bend_spots.append(seg_len - 6.5)
+	for bs: float in bend_spots:
+		var near_cv: bool = false
+		for cv_s: float in culvert_local_s:
+			if absf(bs - cv_s) < 9.0:
+				near_cv = true
+				break
+		if near_cv:
+			continue
+		var b_c: Vector2 = a_xz + f2 * bs
+		var b_side: float = 1.0 if ((road_hash + int(s_start + bs)) % 2 == 0) else -1.0
+		var rail_xz: Vector2 = b_c + Vector2(dir_r.x, dir_r.z) * (b_side * (hw + 0.78))
+		if not point_inside_any_capital_bounds(rail_xz.x, rail_xz.y, capital_bounds) and not _point_in_postroad_exclusions(rail_xz.x, rail_xz.y, 2.5, exclusions):
+			_emit_postroad_timber_guardrail(buf, rail_xz, dir_f, dir_r, sample_terrain_y, capital_bounds, metrics)
+		var cairn_xz: Vector2 = b_c + Vector2(dir_r.x, dir_r.z) * (-b_side * (hw + 0.85))
+		if not point_inside_any_capital_bounds(cairn_xz.x, cairn_xz.y, capital_bounds) and not _point_in_postroad_exclusions(cairn_xz.x, cairn_xz.y, 1.5, exclusions):
+			if _emit_postroad_cobble_cairn(buf, cairn_xz, dir_f, dir_r, sample_terrain_y, capital_bounds, road_hash + int(s_start + bs) * 13):
+				metrics["cairn_count"] = int(metrics["cairn_count"]) + 1
+
+	# ------------------------------------------------------------------------
+	# 2. Weathered Carved Granite Milestone Posts (~0.86m tall, every ~42m alternating verges)
+	# ------------------------------------------------------------------------
+	var first_k_ms: int = int(ceil((s_start - POSTROAD_MILESTONE_PHASE_M) / POSTROAD_MILESTONE_SPACING_M))
+	var s_ms_global: float = POSTROAD_MILESTONE_PHASE_M + float(first_k_ms) * POSTROAD_MILESTONE_SPACING_M
+	var ms_k: int = first_k_ms
+	while s_ms_global <= s_start + seg_len - 1.5:
+		var loc_s: float = s_ms_global - s_start
+		if loc_s >= 1.5:
+			var skip_ms: bool = false
+			for cv_s: float in culvert_local_s:
+				if absf(loc_s - cv_s) < 5.5:
+					skip_ms = true
+					break
+			if not skip_ms:
+				var side_ms: float = 1.0 if (posmod(ms_k, 2) == 1) else -1.0
+				var m_xz: Vector2 = a_xz + f2 * loc_s + Vector2(dir_r.x, dir_r.z) * (side_ms * (hw + 0.96))
+				if point_inside_any_capital_bounds(m_xz.x, m_xz.y, capital_bounds):
+					metrics["capital_bound_skips"] = int(metrics["capital_bound_skips"]) + 1
+				elif not _point_in_postroad_exclusions(m_xz.x, m_xz.y, 0.8, exclusions):
+					var my: float = float(sample_terrain_y.call(m_xz.x, m_xz.y))
+					_emit_postroad_milestone(buf, Vector3(m_xz.x, my, m_xz.y), dir_f, dir_r, side_ms, road_hash + ms_k * 41)
+					metrics["milestone_count"] = int(metrics["milestone_count"]) + 1
+		s_ms_global += POSTROAD_MILESTONE_SPACING_M
+		ms_k += 1
+
+	# ------------------------------------------------------------------------
+	# 3. Low Weathered Half-Buried Fieldstone Verge Kerbs (+0.06m..+0.12m) & Wheel-Rut Edge Stones
+	# ------------------------------------------------------------------------
+	var kerb_pitch: float = 1.05
+	var kerb_cnt: int = int(floor(seg_len / kerb_pitch))
+	for ki: int in range(kerb_cnt):
+		var loc_s: float = (float(ki) + 0.5) * kerb_pitch
+		var near_cv: bool = false
+		for cv_s: float in culvert_local_s:
+			if absf(loc_s - cv_s) <= 1.25:
+				near_cv = true
+				break
+		if near_cv:
+			continue
+		for side_i: int in [-1, 1]:
+			var side_f: float = float(side_i)
+			var h_seed: int = road_hash + int(s_start) * 7 + ki * 37 + side_i * 11
+			# Organic 10% weathered grass-encroachment gaps in fieldstone verge kerbs
+			if hash_f01(h_seed, 1) < 0.10:
+				continue
+			var lat_j: float = (hash_f01(h_seed, 2) - 0.5) * 0.14
+			var k_lat: float = side_f * (hw + 0.18 + lat_j)
+			var k_xz: Vector2 = a_xz + f2 * loc_s + Vector2(dir_r.x, dir_r.z) * k_lat
+			if point_inside_any_capital_bounds(k_xz.x, k_xz.y, capital_bounds):
+				metrics["capital_bound_skips"] = int(metrics["capital_bound_skips"]) + 1
+				continue
+			if _point_in_postroad_exclusions(k_xz.x, k_xz.y, 0.8, exclusions):
+				continue
+			var ky: float = maxf(
+				float(sample_terrain_y.call(k_xz.x, k_xz.y)),
+				maxf(
+					float(sample_terrain_y.call(k_xz.x - f2.x * 1.1, k_xz.y - f2.y * 1.1)),
+					float(sample_terrain_y.call(k_xz.x + f2.x * 1.1, k_xz.y + f2.y * 1.1))
+				)
+			)
+			var k_len: float = 0.68 + hash_f01(h_seed, 3) * 0.30
+			var k_wid: float = 0.28 + hash_f01(h_seed, 4) * 0.12
+			var k_h: float = 0.115 + hash_f01(h_seed, 5) * 0.065 # +0.115m..+0.180m proud of verge!
+			var yaw_k: float = (hash_f01(h_seed, 6) - 0.5) * deg_to_rad(10.0)
+			var kf: Vector3 = (dir_f * cos(yaw_k) - dir_r * sin(yaw_k)).normalized()
+			var kr: Vector3 = Vector3(-kf.z, 0.0, kf.x).normalized()
+			var shade: float = 0.86 + hash_f01(h_seed, 7) * 0.20
+			var k_tint := Color(shade * 1.02, shade * 1.00, shade * 0.93, 0.20)
+			var kit_k: int = KIT_CURB_DRESSED_STONE if (ki % 3 != 0) else KIT_NATURAL_ROCK
+			push_beveled_box(buf, Vector3(k_xz.x, ky, k_xz.y), kf, kr, k_len, k_wid,
+				-0.32, k_h, kit_k, KIT_GRAVEL_SHOULDER, ZONE_CURB, k_tint, grade_id, 0.028, 0.14)
+			metrics["verge_kerb_count"] = int(metrics["verge_kerb_count"]) + 1
+
+			# Occasional wheel-rut edge anchor cobbles just inside the verge kerb (+0.088m..+0.115m)
+			if ki % 2 == 0 and hash_f01(h_seed, 8) < 0.70:
+				var r_lat: float = side_f * (hw - 0.42 + (hash_f01(h_seed, 9) - 0.5) * 0.18)
+				var r_xz: Vector2 = a_xz + f2 * (loc_s + (hash_f01(h_seed, 10) - 0.5) * 0.30) + Vector2(dir_r.x, dir_r.z) * r_lat
+				if not point_inside_any_capital_bounds(r_xz.x, r_xz.y, capital_bounds):
+					var ry: float = float(sample_terrain_y.call(r_xz.x, r_xz.y))
+					var r_h: float = 0.088 + hash_f01(h_seed, 12) * 0.028
+					push_beveled_box(buf, Vector3(r_xz.x, ry, r_xz.y), kf, kr, 0.44, 0.26,
+						-0.28, r_h, KIT_COBBLE_POST_ROAD, KIT_GRAVEL_SHOULDER, ZONE_SHOULDER,
+						Color(shade * 0.95, shade * 0.92, shade * 0.86, 0.24), grade_id, 0.020, 0.20)
+					metrics["wheel_rut_stone_count"] = int(metrics["wheel_rut_stone_count"]) + 1
+
+	# ------------------------------------------------------------------------
+	# 4. Recessed Earth/Gravel Side Drainage Swales + Outer Drainage Berms (Both Verges)
+	# ------------------------------------------------------------------------
+	var sw_steps: int = clampi(int(ceil(seg_len / 3.0)), 2, 48)
+	var swale_bed_tint := Color(0.56, 0.52, 0.45, 0.34)
+	var swale_cheek_tint := Color(0.70, 0.66, 0.58, 0.26)
+	var berm_tint := Color(0.76, 0.78, 0.64, 0.28)
+	var uv2_swale := Vector2(float(KIT_GRAVEL_SHOULDER), float(KIT_SOIL))
+	var uv2_berm := Vector2(float(KIT_NATURAL_MEADOW), float(KIT_GRAVEL_SHOULDER))
+
+	for side_i: int in [-1, 1]:
+		var side_f: float = float(side_i)
+		var out_v: Vector3 = dir_r * side_f
+		var lats: Array[float] = [
+			hw + 0.34, # inner cheek at kerb back
+			hw + 0.72, # swale invert inner
+			hw + 1.24, # swale invert outer
+			hw + 1.72, # outer drainage berm crest
+			hw + 2.22, # outer berm toe anchored below meadow
+		]
+		var y_offs: Array[float] = [
+			 0.055,
+			 0.018, # damp recessed swale invert relative to local terrain
+			 0.018,
+			 0.135, # sculpted grassy earth drainage berm outside swale
+			-0.180, # embedded cleanly into meadow slope
+		]
+		var strip_uv2s: Array[Vector2] = [uv2_swale, uv2_swale, uv2_swale, uv2_berm]
+		var strip_tints: Array[Color] = [swale_cheek_tint, swale_bed_tint, swale_cheek_tint, berm_tint]
+		var strip_wets: Array[float] = [0.35, 0.58, 0.38, 0.10]
+		var strip_zones: Array[float] = [float(ZONE_GUTTER), float(ZONE_GUTTER), float(ZONE_SHOULDER), float(ZONE_NATURAL)]
+
+		var grid_pts: Array[Array] = []
+		var row_ok: Array[bool] = []
+		grid_pts.resize(sw_steps + 1)
+		row_ok.resize(sw_steps + 1)
+		for si: int in range(sw_steps + 1):
+			var loc_s: float = (float(si) / float(sw_steps)) * seg_len
+			var c_xz: Vector2 = a_xz + f2 * loc_s
+			var p_mid: Vector2 = c_xz + Vector2(out_v.x, out_v.z) * (hw + 1.0)
+			var ok_r: bool = (
+				not point_inside_any_capital_bounds(p_mid.x, p_mid.y, capital_bounds)
+				and not _point_in_postroad_exclusions(p_mid.x, p_mid.y, 1.2, exclusions)
+			)
+			for cv_s: float in culvert_local_s:
+				if absf(loc_s - cv_s) < 1.1:
+					ok_r = false
+					break
+			row_ok[si] = ok_r
+			var row_v: Array[Vector3] = []
+			if ok_r:
+				for li: int in range(lats.size()):
+					var qx: float = c_xz.x + out_v.x * lats[li]
+					var qz: float = c_xz.y + out_v.z * lats[li]
+					var qy: float = float(sample_terrain_y.call(qx, qz)) + y_offs[li]
+					row_v.append(Vector3(qx, qy, qz))
+			grid_pts[si] = row_v
+
+		for si: int in range(sw_steps):
+			if not (row_ok[si] and row_ok[si + 1]):
+				continue
+			var r0: Array = grid_pts[si]
+			var r1: Array = grid_pts[si + 1]
+			var sa: float = s_start + (float(si) / float(sw_steps)) * seg_len
+			var sb: float = s_start + (float(si + 1) / float(sw_steps)) * seg_len
+			for bi: int in range(4):
+				var v00: Vector3 = r0[bi] as Vector3
+				var v10: Vector3 = r0[bi + 1] as Vector3
+				var v11: Vector3 = r1[bi + 1] as Vector3
+				var v01: Vector3 = r1[bi] as Vector3
+				var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+				if nrm.y < 0.0:
+					nrm = -nrm
+				push_quad(buf, v00, v01, v11, v10, nrm, strip_tints[bi], strip_uv2s[bi],
+					Vector4(sa, lats[bi], strip_zones[bi], grade_id),
+					Vector4(sb, lats[bi], strip_zones[bi], grade_id),
+					Vector4(sb, lats[bi + 1], strip_zones[bi], grade_id),
+					Vector4(sa, lats[bi + 1], strip_zones[bi], grade_id),
+					strip_wets[bi])
+			metrics["swale_segment_count"] = int(metrics["swale_segment_count"]) + 1
+
+	metrics["chunk_count"] = 1
 	metrics["relief_triangles"] = buf.idx.size() / 3
 	return {
 		"buffer": buf,

@@ -22,6 +22,7 @@ extends SceneTree
 const MasterplanLoader = preload("res://scripts/v5_capital_masterplan_loader.gd")
 const HydratorScript = preload("res://scripts/v5_capital_masterplan_hydrator.gd")
 const ReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
+const WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -241,13 +242,178 @@ func _run() -> void:
 		res.clear()
 		await process_frame
 
+	# 3. Verify Live SeedWorldMain Urban Commercial Streets + Wilderness Post-Road 3D Relief
+	var live_urban_summary: Dictionary = {}
+	var live_postroad_summary: Dictionary = {}
+	var packed: PackedScene = ResourceLoader.load(WORLD_SCENE_PATH) as PackedScene
+	_check(packed != null, "Live SeedWorldMain scene loads for Wave 6 Polish #4 verification")
+	_check(ClassDB.class_exists(&"SeedWorldGenNode"), "Rust SeedWorldGenNode registered for live post-road grounding")
+	if packed != null and ClassDB.class_exists(&"SeedWorldGenNode"):
+		var world: Node3D = packed.instantiate() as Node3D
+		world.call("configure_launch", {
+			"quality_tier": "High",
+			"world_seed": 20261221,
+			"load_save": false,
+			"generator_version": 5,
+			"selected_character_id": "race_morningstar_human",
+			"visual_style_preset": "B",
+		})
+		root.add_child(world)
+		world.set_process(false)
+		world.set_physics_process(false)
+		await process_frame
+		await physics_frame
+		await process_frame
+
+		var stream: Node = world.get("_world_stream")
+		var gen: Node = world.call("get_world_gen_node")
+		_check(stream != null and is_instance_valid(stream), "Live SeedWorldMain mounted SeedWorldStream")
+
+		if stream != null and is_instance_valid(stream):
+			# 3a. Live Urban / Commercial Street 3D Relief
+			var urban_m: Dictionary = stream.call("get_live_urban_street_relief_metrics") as Dictionary
+			live_urban_summary = urban_m.duplicate(true)
+			var u_root: Node3D = stream.call("get_street_relief_root") as Node3D
+			_check(u_root != null and is_instance_valid(u_root), "Live SeedWorldMain mounted LiveUrbanStreetRelief root")
+			_check(not bool(urban_m.get("deduplicated_masterplan", true)), "Live urban street relief active (not suppressed)")
+			_check(int(urban_m.get("corridor_count", 0)) >= 6,
+				"Live urban street relief mounted >= 6 corridors", str(urban_m.get("corridor_count", 0)))
+			_check(float(urban_m.get("curb_height_m", 0.0)) >= 0.12,
+				"Live urban street curbHeightM >= 0.12", "%.3fm" % float(urban_m.get("curb_height_m", 0.0)))
+			_check(float(urban_m.get("gutter_depth_m", 0.0)) >= 0.045,
+				"Live urban street gutterDepthM >= 0.045", "%.3fm" % float(urban_m.get("gutter_depth_m", 0.0)))
+			_check(float(urban_m.get("crown_height_m", 0.0)) >= 0.035,
+				"Live urban street crownHeightM >= 0.035", "%.3fm" % float(urban_m.get("crown_height_m", 0.0)))
+			_check(int(urban_m.get("curb_block_count", 0)) > 0, "Live urban curbBlockCount > 0", str(urban_m.get("curb_block_count", 0)))
+			_check(int(urban_m.get("storm_grate_count", 0)) > 0, "Live urban stormGrateCount > 0", str(urban_m.get("storm_grate_count", 0)))
+			_check(int(urban_m.get("crosswalk_count", 0)) > 0, "Live urban crosswalkCount > 0", str(urban_m.get("crosswalk_count", 0)))
+			_check(int(urban_m.get("tactile_rib_count", 0)) > 0, "Live urban tactileRibCount > 0", str(urban_m.get("tactile_rib_count", 0)))
+			_check(int(urban_m.get("manhole_count", 0)) > 0, "Live urban manholeCount > 0", str(urban_m.get("manhole_count", 0)))
+			_check(int(urban_m.get("bollard_count", 0)) > 0, "Live urban bollardCount > 0", str(urban_m.get("bollard_count", 0)))
+			_check(int(urban_m.get("barrier_count", 0)) > 0, "Live urban barrierCount > 0", str(urban_m.get("barrier_count", 0)))
+
+			# Inspect live Guild South Boulevard mesh buffers & ensure zero intrusion into Market Plaza
+			var guild_node: Node = u_root.get_node_or_null("LiveStreet_st_guild_south_boulevard") if u_root != null else null
+			_check(guild_node != null, "Live SeedWorldMain mounted LiveStreet_st_guild_south_boulevard")
+			var u_mesh_cnt: int = 0
+			var u_relief_yspan: float = 0.0
+			var market_plaza_intrusions: int = 0
+			var plaza_center_xz := Vector2(48.5, -452.2)
+			if u_root != null:
+				for cor_ch: Node in u_root.get_children():
+					for m_ch: Node in cor_ch.get_children():
+						if m_ch is MeshInstance3D:
+							var umi: MeshInstance3D = m_ch as MeshInstance3D
+							_check(_has_v2_channels(umi.mesh), "Live urban %s carries valid V5-03 v2 channels" % umi.name)
+							_check(umi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+								"Live urban %s casts 3D shadows" % umi.name)
+							u_mesh_cnt += 1
+							if str(umi.name).begins_with("LiveRoadRelief_"):
+								u_relief_yspan = maxf(u_relief_yspan, _mesh_y_span(umi.mesh))
+							var arrs: Array = umi.mesh.surface_get_arrays(0)
+							var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+							for v: Vector3 in verts:
+								if absf(v.y - 12.0) <= 3.0 and Vector2(v.x, v.z).distance_to(plaza_center_xz) <= 14.5:
+									market_plaza_intrusions += 1
+			_check(u_mesh_cnt >= 12, "Live urban street relief mounted >= 12 V5-03 meshes", str(u_mesh_cnt))
+			_check(u_relief_yspan >= 0.70, "Live urban RoadRelief real 3D height span >= 0.70m", "%.3fm" % u_relief_yspan)
+			_check(market_plaza_intrusions == 0,
+				"Live urban street relief has 0 vertices intruding into V5PlazaRuntime Market Plaza (r<=14.5m)",
+				str(market_plaza_intrusions))
+
+			# Confirm V5PlazaRuntime Market Plaza invariants stay 100% green
+			var parity_st: Dictionary = world.call("get_v5_visual_parity_status") as Dictionary
+			var mp_st: Dictionary = (parity_st.get("v5_08_plaza", {}) as Dictionary).get("market_plaza", {}) as Dictionary
+			_check(int(mp_st.get("event_ring_intrusions", -1)) == 0,
+				"Live Market Plaza reserved_event_ring [2.0,4.4] stays at 0 intrusions",
+				str(mp_st.get("event_ring_intrusions", -1)))
+			_check(int(mp_st.get("building_overlaps", -1)) == 0,
+				"Live Market Plaza building_overlaps == 0", str(mp_st.get("building_overlaps", -1)))
+			_check(int(mp_st.get("prop_overlaps", -1)) == 0,
+				"Live Market Plaza prop_overlaps == 0", str(mp_st.get("prop_overlaps", -1)))
+			_check(float(mp_st.get("max_grounding_gap_m", 99.0)) <= 0.001,
+				"Live Market Plaza max_grounding_gap_m == 0.0", str(mp_st.get("max_grounding_gap_m", 99.0)))
+
+			# 3b. Live Wilderness Post-Road 3D Micro-Relief (west_trade around p10_postroad_verge_eye)
+			var post_focus := Vector3(-1620.17, 31.82, -594.03)
+			stream.call("update_streaming", post_focus, "High", 0.0)
+			var pr_m: Dictionary = stream.call("get_live_postroad_relief_metrics") as Dictionary
+			live_postroad_summary = pr_m.duplicate(true)
+			var p_root: Node3D = stream.call("get_postroad_relief_root") as Node3D
+			var cap_bounds: Array = stream.call("get_postroad_capital_bounds") as Array
+			_check(p_root != null and is_instance_valid(p_root), "Live SeedWorldMain mounted LiveWildernessPostRoadRelief root")
+			_check(cap_bounds.size() == 5, "Wilderness post-road guard enforces all 5 capital masterplan bounds", str(cap_bounds.size()))
+			_check(int(pr_m.get("chunk_count", 0)) >= 2, "Wilderness post-road streamed >= 2 chunks at west_trade", str(pr_m.get("chunk_count", 0)))
+			_check(int(pr_m.get("roadbed_segment_count", 0)) > 0, "Wilderness post-road roadbedSegmentCount > 0", str(pr_m.get("roadbed_segment_count", 0)))
+			_check(int(pr_m.get("verge_kerb_count", 0)) > 0, "Wilderness post-road vergeKerbCount > 0", str(pr_m.get("verge_kerb_count", 0)))
+			_check(int(pr_m.get("wheel_rut_stone_count", 0)) > 0, "Wilderness post-road wheelRutStoneCount > 0", str(pr_m.get("wheel_rut_stone_count", 0)))
+			_check(int(pr_m.get("swale_segment_count", 0)) > 0, "Wilderness post-road swaleSegmentCount > 0", str(pr_m.get("swale_segment_count", 0)))
+			_check(int(pr_m.get("culvert_count", 0)) > 0, "Wilderness post-road culvertCount > 0", str(pr_m.get("culvert_count", 0)))
+			_check(int(pr_m.get("milestone_count", 0)) > 0, "Wilderness post-road milestoneCount > 0", str(pr_m.get("milestone_count", 0)))
+			_check(int(pr_m.get("guardpost_count", 0)) > 0, "Wilderness post-road guardpostCount > 0", str(pr_m.get("guardpost_count", 0)))
+			_check(int(pr_m.get("cairn_count", 0)) > 0, "Wilderness post-road cairnCount > 0", str(pr_m.get("cairn_count", 0)))
+
+			var p_mesh_cnt: int = 0
+			var p_max_yspan: float = 0.0
+			var cap_bound_violations: int = 0
+			var floating_verts: int = 0
+			var p10_fg_verts: int = 0
+			if p_root != null:
+				for pch: Node in p_root.get_children():
+					if pch is MeshInstance3D:
+						var pmi: MeshInstance3D = pch as MeshInstance3D
+						_check(_has_v2_channels(pmi.mesh), "Wilderness %s carries valid V5-03 v2 channels" % pmi.name)
+						_check(pmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+							"Wilderness %s casts 3D shadows" % pmi.name)
+						p_mesh_cnt += 1
+						p_max_yspan = maxf(p_max_yspan, _mesh_y_span(pmi.mesh))
+						var parrs: Array = pmi.mesh.surface_get_arrays(0)
+						var pverts: PackedVector3Array = parrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+						var stride: int = maxi(1, pverts.size() / 240)
+						for vi: int in range(0, pverts.size(), stride):
+							var v: Vector3 = pverts[vi]
+							if v.x >= -1658.0 and v.x <= -1616.0 and v.z >= -604.0 and v.z <= -584.0:
+								p10_fg_verts += 1
+							if ReliefBuilder.point_inside_any_capital_bounds(v.x, v.z, cap_bounds, 0.0):
+								cap_bound_violations += 1
+							if gen != null and gen.has_method("sample_relief_terrain_r6"):
+								var r6: Dictionary = gen.call("sample_relief_terrain_r6", v.x, v.z) as Dictionary
+								if r6.has("height_m"):
+									var ty: float = float(r6["height_m"])
+									# Every vertex must lie in grounded envelope [ty - 0.55m, ty + 1.25m]
+									if v.y < ty - 0.55 or v.y > ty + 1.25:
+										floating_verts += 1
+			_check(p_mesh_cnt >= 2, "Wilderness post-road mounted >= 2 V5-03 chunk meshes", str(p_mesh_cnt))
+			_check(p10_fg_verts >= 80, "Wilderness post-road populates p10 foreground corridor continuously", str(p10_fg_verts))
+			_check(p_max_yspan >= 0.80, "Wilderness post-road real 3D height relief >= 0.80m", "%.3fm" % p_max_yspan)
+			_check(cap_bound_violations == 0,
+				"Zero wilderness post-road vertices inside any of the 5 capital masterplan bounds",
+				str(cap_bound_violations))
+			_check(floating_verts == 0,
+				"All wilderness post-road vertices grounded to exact Rust terrain elevation",
+				str(floating_verts))
+
+			# Verify zero wilderness post-road relief emits inside Greyharbor capital center!
+			stream.call("ensure_postroad_relief_around", Vector3(0.0, 34.0, -520.0), 180.0)
+			var inside_cap_chunks: int = p_root.get_child_count() if p_root != null else -1
+			_check(inside_cap_chunks == 0,
+				"Zero wilderness post-road chunks mount inside Greyharbor capital bounds",
+				str(inside_cap_chunks))
+
+		world.call("cleanup")
+		root.remove_child(world)
+		world.free()
+		world = null
+		await process_frame
+		await process_frame
+
 	await process_frame
 	var orphan_delta: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - base_orphans
 	var orphan_id_delta: int = Node.get_orphan_node_ids().size() - base_orphan_ids
 	var rid_delta: int = int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)) - base_rids
 
 	_check(orphan_delta == 0 and orphan_id_delta == 0,
-		"Zero orphan nodes leaked across all 5 capitals",
+		"Zero orphan nodes leaked across all 5 capitals and live SeedWorldMain",
 		"orphan_delta=%d orphan_id_delta=%d" % [orphan_delta, orphan_id_delta])
 	_check(rid_delta == 0, "Zero RenderingServer RID leaks", "rid_delta=%d" % rid_delta)
 
@@ -259,6 +425,8 @@ func _run() -> void:
 		"rid_delta": rid_delta,
 		"totals": totals,
 		"capitals": capital_summaries,
+		"live_urban_street_relief": live_urban_summary,
+		"live_postroad_relief": live_postroad_summary,
 	}))
 	if _failed > 0:
 		printerr("FAILURES: ", _failures)
