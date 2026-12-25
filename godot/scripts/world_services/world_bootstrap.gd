@@ -63,6 +63,7 @@ var _subsystem_hub: Node = null
 var _world_pack_sdk: Node = null
 var _using_v02_subsystem_hub: bool = false
 var _using_v02_world_pack_sdk: bool = false
+var _wave2_wiring_report: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -473,17 +474,213 @@ func init_v02_subsystem_hub() -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
+	if _subsystem_hub == null or not is_instance_valid(_subsystem_hub):
+		if not ResourceLoader.exists(V02_SUBSYSTEM_HUB_PATH):
+			return
+		var hub_res: Resource = ResourceLoader.load(V02_SUBSYSTEM_HUB_PATH)
+		if not (hub_res is Script):
+			return
+		var hub_v: Variant = (hub_res as Script).call("attach_to_world", w, _runtime_node, w._hydrator)
+		if hub_v is Node and is_instance_valid(hub_v):
+			_subsystem_hub = hub_v as Node
+			_using_v02_subsystem_hub = true
 	if _subsystem_hub != null and is_instance_valid(_subsystem_hub):
-		return
-	if not ResourceLoader.exists(V02_SUBSYSTEM_HUB_PATH):
-		return
-	var hub_res: Resource = ResourceLoader.load(V02_SUBSYSTEM_HUB_PATH)
-	if not (hub_res is Script):
-		return
-	var hub_v: Variant = (hub_res as Script).call("attach_to_world", w, _runtime_node, w._hydrator)
-	if hub_v is Node and is_instance_valid(hub_v):
-		_subsystem_hub = hub_v as Node
-		_using_v02_subsystem_hub = true
+		if w._svc_society != null and w._svc_society.is_living_society_v2_active():
+			var shared_soc: Node = w._svc_society.get_living_society_v2()
+			if _subsystem_hub.has_method("bind_living_society"):
+				_subsystem_hub.call("bind_living_society", shared_soc)
+			var rust_hub: Variant = _subsystem_hub.call("get_rust_hub_node") if _subsystem_hub.has_method("get_rust_hub_node") else null
+			if rust_hub is Node and is_instance_valid(rust_hub) and shared_soc.has_method("bind_subsystem_hub"):
+				shared_soc.call("bind_subsystem_hub", rust_hub as Node)
+		if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and _subsystem_hub.has_method("get_rpg_progression"):
+			var rpg_v: Variant = _subsystem_hub.call("get_rpg_progression")
+			if rpg_v is Node and is_instance_valid(rpg_v) and (rpg_v as Node).has_method("bind_npc_ecology_runtime"):
+				(rpg_v as Node).call("bind_npc_ecology_runtime", w._npc_ecology)
+
+
+func get_wave2_wiring_report() -> Dictionary:
+	return _wave2_wiring_report.duplicate(true)
+
+
+func wire_wave1_world_subsystems() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+
+	var report: Dictionary = {
+		"ok": true,
+		"single_living_society": false,
+		"regional_society_active": false,
+		"npc_population_active": false,
+		"npc_population_count": 0,
+		"regional_stations_populated": false,
+		"regional_station_count": 0,
+		"shared_terrain_edits_bound": false,
+		"streaming_governor_bound": false,
+		"postroad_regional_bound": false,
+		"rpg_ecology_bound": false,
+		"companions_synced": 0,
+	}
+
+	# 1. Single authoritative SeedLivingSocietyV2 shared between WorldSocietyService & SeedSubsystemHub
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub):
+		if w._svc_society != null and w._svc_society.is_living_society_v2_active():
+			var shared_soc: Node = w._svc_society.get_living_society_v2()
+			if _subsystem_hub.has_method("bind_living_society"):
+				_subsystem_hub.call("bind_living_society", shared_soc)
+			var rust_hub: Variant = _subsystem_hub.call("get_rust_hub_node") if _subsystem_hub.has_method("get_rust_hub_node") else null
+			if rust_hub is Node and is_instance_valid(rust_hub) and shared_soc.has_method("bind_subsystem_hub"):
+				shared_soc.call("bind_subsystem_hub", rust_hub as Node)
+			if shared_soc.has_method("is_regional_world_active") and not bool(shared_soc.call("is_regional_world_active")):
+				if shared_soc.has_method("register_world_settlement_hierarchy"):
+					shared_soc.call(
+						"register_world_settlement_hierarchy",
+						w._svc_society._settlement_node,
+						_world_seed,
+						w._svc_society._quality_to_settlement_code(str(w._quality_tier))
+					)
+			var hub_soc: Variant = _subsystem_hub.call("get_living_society") if _subsystem_hub.has_method("get_living_society") else null
+			var hub_shared: bool = bool(_subsystem_hub.call("is_living_society_shared")) if _subsystem_hub.has_method("is_living_society_shared") else (hub_soc == shared_soc)
+			report["single_living_society"] = (hub_soc == shared_soc) and hub_shared
+			report["regional_society_active"] = bool(shared_soc.call("is_regional_world_active")) if shared_soc.has_method("is_regional_world_active") else false
+
+		# Bind SeedRpgProgressionV2 -> SeedNpcEcologyRuntime for NPC appearance/equipment parity
+		if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and _subsystem_hub.has_method("get_rpg_progression"):
+			var rpg_v: Variant = _subsystem_hub.call("get_rpg_progression")
+			if rpg_v is Node and is_instance_valid(rpg_v) and (rpg_v as Node).has_method("bind_npc_ecology_runtime"):
+				(rpg_v as Node).call("bind_npc_ecology_runtime", w._npc_ecology)
+				report["rpg_ecology_bound"] = true
+
+	# 2. Ensure M3-05 1,000+ NPC crowd is active inside WorldSocietyService
+	if w._svc_society != null and w._npc_ecology != null and is_instance_valid(w._npc_ecology):
+		if not bool(w._svc_society._npc_population_active) and w._svc_society.has_method("activate_npc_population_crowd"):
+			w._svc_society.activate_npc_population_crowd(1000, {
+				"world_seed": _world_seed,
+				"quality": str(w._quality_tier),
+				"world_hours": float(w._world_minutes) / 60.0,
+			})
+		report["npc_population_active"] = bool(w._svc_society._npc_population_active)
+		report["npc_population_count"] = int(w._svc_society._npc_population_count)
+
+	# 3. Populate 14-settlement regional craft & market stations using live world_atlas_v1
+	if w._station_economy != null and is_instance_valid(w._station_economy) and w._station_economy.has_method("populate_regional_stations"):
+		var reg_st: Variant = w._station_economy.call("populate_regional_stations", w._wilderness_atlas)
+		if reg_st is Dictionary:
+			report["regional_stations_populated"] = bool((reg_st as Dictionary).get("ok", false))
+			report["regional_station_count"] = int((reg_st as Dictionary).get("regional_station_count", 0))
+
+	# 4. Unify M3-10 shared SeedTerrainEditsNode & M4-02 SeedStreamingGovernor across services & streamers
+	if w._svc_streaming != null:
+		if _launch_config.has("wilderness_hydrate_radius_chunks"):
+			w._svc_streaming.set_wilderness_hydration_radii(int(_launch_config["wilderness_hydrate_radius_chunks"]))
+		w._svc_streaming._wire_shared_terrain_edits_and_governor()
+		report["streaming_governor_bound"] = (w._svc_streaming.get_streaming_governor() != null)
+	if w._svc_interaction != null and w._terrain_streamer != null and is_instance_valid(w._terrain_streamer):
+		if w._svc_interaction.has_method("bind_terrain_streamer"):
+			report["shared_terrain_edits_bound"] = bool(w._svc_interaction.call("bind_terrain_streamer", w._terrain_streamer))
+		if w._terrain_streamer.has_method("get_terrain_edits_node") and w._svc_interaction.has_method("get_terrain_edits_node"):
+			var ts_edits: Variant = w._terrain_streamer.call("get_terrain_edits_node")
+			var in_edits: Variant = w._svc_interaction.call("get_terrain_edits_node")
+			if ts_edits != null and in_edits != null and ts_edits == in_edits:
+				report["shared_terrain_edits_bound"] = true
+
+	# 5. Coordinate V6 PostRoadRelief <-> SeedRegionalStream deduplication
+	if w._world_stream != null and is_instance_valid(w._world_stream) and w._wilderness_regions != null and is_instance_valid(w._wilderness_regions):
+		if w._world_stream.has_method("bind_regional_stream"):
+			w._world_stream.call("bind_regional_stream", w._wilderness_regions)
+			report["postroad_regional_bound"] = true
+
+	# 6. Sync recruited dungeon party companions into WorldCombatService / SeedCombatEcologyLoop
+	if w._svc_combat != null and w._combat_ecology_loop != null and is_instance_valid(w._combat_ecology_loop):
+		if w._svc_combat.has_method("sync_companions_from_dungeon_party"):
+			report["companions_synced"] = int(w._svc_combat.call("sync_companions_from_dungeon_party"))
+
+	_wave2_wiring_report = report.duplicate(true)
+	record_boot_milestone("wave1_subsystems_wired")
+	return report
+
+
+func apply_initial_spawn_placement() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	var use_homeland: bool = bool(_launch_config.get("use_homeland_spawn", false))
+	var origin_spawn: Dictionary = {}
+	if w._svc_character != null and w._svc_character.has_method("get_active_origin_spawn"):
+		origin_spawn = w._svc_character.call("get_active_origin_spawn") as Dictionary
+	if origin_spawn.is_empty() and use_homeland and w._svc_character != null and w._svc_character.has_method("get_homeland_spawn_for_race"):
+		origin_spawn = w._svc_character.call(
+			"get_homeland_spawn_for_race",
+			str(_launch_config.get("character_entry_id", str(w._selected_character_id))),
+			str(_launch_config.get("starting_origin_id", "")),
+			true
+		) as Dictionary
+
+	var spawn_pos_v: Variant = origin_spawn.get("spawn_pos", _launch_config.get("spawn_pos", null))
+	var target_site: String = str(origin_spawn.get("site_id", _launch_config.get("homeland_site_id", "pilot_port_hydro_megacity")))
+	var target_district: String = str(origin_spawn.get("district_id", _launch_config.get("spawn_district_id", "hydro_mill")))
+	var should_place_homeland: bool = (
+		use_homeland
+		and bool(origin_spawn.get("use_homeland_spawn", false))
+		and target_site != "pilot_port_hydro_megacity"
+		and target_district != "hydro_mill"
+		and spawn_pos_v is Vector3
+		and (spawn_pos_v as Vector3).is_finite()
+	)
+	if not should_place_homeland:
+		w.call("_place_player_at_district", "hydro_mill", false)
+		return {
+			"ok": true,
+			"mode": "default_hydro_mill",
+			"site_id": "pilot_port_hydro_megacity",
+			"district_id": "hydro_mill",
+		}
+
+	var sp: Vector3 = spawn_pos_v as Vector3
+	if w._svc_streaming != null and w._svc_streaming.has_method("sample_wilderness_point"):
+		var ground_s: Dictionary = w._svc_streaming.call("sample_wilderness_point", sp.x, sp.z, false) as Dictionary
+		if bool(ground_s.get("ok", false)):
+			var gy: float = float(ground_s.get("height_m", sp.y))
+			if is_finite(gy) and absf(gy - sp.y) <= 80.0:
+				sp.y = gy + 0.35
+	w._active_district_id = target_district
+	w._visited_districts[target_district] = true
+	if w._svc_streaming != null:
+		w._svc_streaming.set_focus_position(sp)
+	w.call("release_combat_lock")
+	if w.player != null and is_instance_valid(w.player):
+		w.player.velocity = Vector3.ZERO
+		w.player.global_position = sp
+		var arm_len: float = w.player.spring_arm.spring_length if w.player.spring_arm != null else 0.0
+		w.player.set_camera_orbit(0.0, -14.0, arm_len)
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.notify_teleport(sp)
+	if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("update_around"):
+		w._world_stream.call("update_around", sp, str(w._quality_tier), 0.0)
+	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer):
+		if bool(w._v5_relief_active) and w._terrain_streamer.has_method("stream_relief_around"):
+			if bool(w._v6_refined_streaming_active) and w._terrain_streamer.has_method("stream_relief_v6_around"):
+				w._terrain_streamer.call("stream_relief_v6_around", sp, 1, 2.0)
+			else:
+				w._terrain_streamer.call("stream_relief_around", sp, 1, 2.0)
+		elif w._terrain_streamer.has_method("update_around"):
+			w._terrain_streamer.call("update_around", sp, str(w._quality_tier))
+	if w._wilderness_regions != null and is_instance_valid(w._wilderness_regions) and w._wilderness_regions.has_method("update_viewer"):
+		w._wilderness_regions.call("update_viewer", sp, str(w._quality_tier), int(w._terrain_edit_revision))
+	if w._svc_society != null and w._svc_society.is_living_society_v2_active():
+		var living: SeedLivingSocietyV2 = w._svc_society.get_living_society_v2()
+		if living.is_regional_world_active():
+			living.update_region_proximity_tiers(sp)
+	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("update_biome_ecology_streaming"):
+		w._npc_ecology.call("update_biome_ecology_streaming", w._hydrator, sp, str(w._quality_tier))
+	record_boot_milestone("homeland_spawn_applied:%s" % target_site)
+	return {
+		"ok": true,
+		"mode": "homeland",
+		"site_id": target_site,
+		"district_id": target_district,
+		"spawn_pos": sp,
+	}
 
 
 func init_v02_world_pack_sdk() -> void:
@@ -594,6 +791,7 @@ func init_world_and_ecology() -> void:
 		w._native_visibility.bind(w.world_stream_root, w.player)
 	init_v02_subsystem_hub()
 	init_v02_world_pack_sdk()
+	wire_wave1_world_subsystems()
 
 	# Hydrate & clothe sculpted voxel Hero Avatar onto PlayerController
 	w.call("_hydrate_player_voxel_avatar")
@@ -723,6 +921,7 @@ func switch_world_generator_version(target_gen_ver: int, target_seed: int) -> vo
 		if w.player != null and w.player.camera != null and w._perf_telemetry_v2.has_method("bind_camera"):
 			w._perf_telemetry_v2.call("bind_camera", w.player.camera)
 	w.call("_refresh_interaction_magnet_pool")
+	wire_wave1_world_subsystems()
 	if is_instance_valid(w.hud):
 		w.hud.bind_event_sources(w)
 	w.call("set_quality_tier", w._quality_tier)
@@ -798,6 +997,7 @@ func init_v04_subsystems() -> void:
 						# Wire M3-08 dual-clock combat loop directly into PlayerController & WorldCombatService
 						if w._svc_combat != null and w._svc_combat.has_method("bind_combat_loop"):
 							w._svc_combat.call("bind_combat_loop", w._combat_ecology_loop, w.player)
+							_wave2_wiring_report["companions_synced"] = w._svc_combat.get_party_companions().size()
 
 	# 4. V04-PERF-REGRESSION: 4-tier profiler + visual budget governor
 	if w._perf_telemetry_v2 == null and ResourceLoader.exists(V04_PERF_TELEMETRY_PATH):
@@ -850,6 +1050,7 @@ func cleanup_bootstrap_runtime() -> void:
 	_world_pack_sdk = null
 	_using_v02_subsystem_hub = false
 	_using_v02_world_pack_sdk = false
+	_wave2_wiring_report.clear()
 	if _runtime_node != null and is_instance_valid(_runtime_node):
 		if _runtime_node.has_method("close"):
 			_runtime_node.call("close", 0)

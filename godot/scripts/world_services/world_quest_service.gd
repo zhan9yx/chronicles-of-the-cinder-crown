@@ -13,6 +13,235 @@ const AUTHORED_QUEST_PACKS_PATH: String = "res://data/quest_packs_v1.json"
 const LEGACY_NPC_QUESTS_PATH: String = "res://data/legacy_npc_quests_v1.json"
 const AUTHORED_TICKS_PER_HOUR: int = 3600
 
+const CANONICAL_AUTHORED_REGIONS: Array[String] = [
+	"hub_grand_freeport",
+	"capital_morningstar_dawncrest",
+	"capital_emeraldbough_whitebirch",
+	"capital_copperanvil_ironvein",
+	"capital_ironthorn_frostgate",
+	"wilderness",
+]
+
+const FREEPORT_DISTRICT_IDS: Array[String] = [
+	"hydro_mill",
+	"harbor_quay",
+	"market_plaza",
+	"guild_terrace",
+	"citadel_crown",
+	"wilds_camp",
+]
+
+const WORLD_BIOME_TO_QUEST_BIOME: Dictionary = {
+	"coastal_bay": "ocean_coast",
+	"wildflower_meadow": "rolling_hills",
+	"whispering_forest": "forest",
+	"marsh_fen": "river_network",
+	"terracotta_canyon": "rolling_hills",
+	"highland_steppe": "rolling_hills",
+	"basalt_gorge": "alpine_mountain",
+	"alpine_snowpeak": "alpine_mountain",
+}
+
+const AUTHORED_FACTION_TO_LIVING_FACTION: Dictionary = {
+	"kingdom_greyharbor_south": "harbor_merchants",
+	"hub_grand_freeport": "harbor_merchants",
+	"harbor_merchants": "harbor_merchants",
+	"kingdom_morningstar": "morningstar_guild",
+	"concord_emerald_bough": "morningstar_guild",
+	"morningstar_guild": "morningstar_guild",
+	"commonwealth_copperanvil": "iron_anvil_guild",
+	"iron_anvil_guild": "iron_anvil_guild",
+	"marches_ironthorn": "cinder_garrison",
+	"cinder_garrison": "cinder_garrison",
+}
+
+const REGIONAL_SETTLEMENT_QUEST_MAP: Dictionary = {
+	# 5 Frozen Capitals (world_atlas_v1.json)
+	"pilot_port_hydro_megacity": {
+		"site_id": "pilot_port_hydro_megacity",
+		"name_zh": "灰帆港",
+		"kind": "capital",
+		"primary_quest_region": "hub_grand_freeport",
+		"secondary_quest_regions": ["wilderness"],
+		"quest_biome": "ocean_coast",
+		"society_region_id": "market_plaza",
+		"society_faction_id": "harbor_merchants",
+		"staple_item_id": "flour_sacks",
+		"rumor_origin_npc": "npc_harbor_merchant_selene",
+		"includes_legacy_npc_quests": true,
+	},
+	"capital_morningstar_dawncrest": {
+		"site_id": "capital_morningstar_dawncrest",
+		"name_zh": "晨辉城",
+		"kind": "capital",
+		"primary_quest_region": "capital_morningstar_dawncrest",
+		"secondary_quest_regions": ["wilderness"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "capital_morningstar_dawncrest",
+		"society_faction_id": "morningstar_guild",
+		"staple_item_id": "grain",
+		"rumor_origin_npc": "npc_guild_master_aldric",
+		"includes_legacy_npc_quests": false,
+	},
+	"capital_emeraldbough_whitebirch": {
+		"site_id": "capital_emeraldbough_whitebirch",
+		"name_zh": "白桦城",
+		"kind": "capital",
+		"primary_quest_region": "capital_emeraldbough_whitebirch",
+		"secondary_quest_regions": ["wilderness"],
+		"quest_biome": "forest",
+		"society_region_id": "capital_emeraldbough_whitebirch",
+		"society_faction_id": "morningstar_guild",
+		"staple_item_id": "wild_herbs",
+		"rumor_origin_npc": "npc_guild_master_aldric",
+		"includes_legacy_npc_quests": false,
+	},
+	"capital_copperanvil_ironvein": {
+		"site_id": "capital_copperanvil_ironvein",
+		"name_zh": "铁脉城",
+		"kind": "capital",
+		"primary_quest_region": "capital_copperanvil_ironvein",
+		"secondary_quest_regions": ["wilderness"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "capital_copperanvil_ironvein",
+		"society_faction_id": "iron_anvil_guild",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_blacksmith_bren",
+		"includes_legacy_npc_quests": false,
+	},
+	"capital_ironthorn_frostgate": {
+		"site_id": "capital_ironthorn_frostgate",
+		"name_zh": "霜关城",
+		"kind": "capital",
+		"primary_quest_region": "capital_ironthorn_frostgate",
+		"secondary_quest_regions": ["wilderness"],
+		"quest_biome": "alpine_mountain",
+		"society_region_id": "capital_ironthorn_frostgate",
+		"society_faction_id": "cinder_garrison",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_guard_citadel_03",
+		"includes_legacy_npc_quests": false,
+	},
+	# 9 Anchored Towns (world_atlas_v1.json)
+	"town_caravan_crossing": {
+		"site_id": "town_caravan_crossing",
+		"name_zh": "风帆驿镇",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["hub_grand_freeport", "capital_morningstar_dawncrest"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "town_caravan_crossing",
+		"society_faction_id": "harbor_merchants",
+		"staple_item_id": "flour_sacks",
+		"rumor_origin_npc": "npc_harbor_merchant_selene",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_silver_claim": {
+		"site_id": "town_silver_claim",
+		"name_zh": "青纹银镇",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_copperanvil_ironvein"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "town_silver_claim",
+		"society_faction_id": "iron_anvil_guild",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_blacksmith_bren",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_steppe": {
+		"site_id": "town_steppe",
+		"name_zh": "苍风集",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_copperanvil_ironvein"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "town_steppe",
+		"society_faction_id": "morningstar_guild",
+		"staple_item_id": "grain",
+		"rumor_origin_npc": "npc_guild_master_aldric",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_observatory": {
+		"site_id": "town_observatory",
+		"name_zh": "云顶镇",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_ironthorn_frostgate"],
+		"quest_biome": "alpine_mountain",
+		"society_region_id": "town_observatory",
+		"society_faction_id": "cinder_garrison",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_guard_citadel_03",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_mistfen": {
+		"site_id": "town_mistfen",
+		"name_zh": "雾泽寨",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["hub_grand_freeport", "capital_morningstar_dawncrest"],
+		"quest_biome": "river_network",
+		"society_region_id": "town_mistfen",
+		"society_faction_id": "harbor_merchants",
+		"staple_item_id": "wild_herbs",
+		"rumor_origin_npc": "npc_harbor_merchant_selene",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_oak_ring": {
+		"site_id": "town_oak_ring",
+		"name_zh": "古橡镇",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_emeraldbough_whitebirch"],
+		"quest_biome": "forest",
+		"society_region_id": "town_oak_ring",
+		"society_faction_id": "morningstar_guild",
+		"staple_item_id": "wild_herbs",
+		"rumor_origin_npc": "npc_guild_master_aldric",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_copper_springs": {
+		"site_id": "town_copper_springs",
+		"name_zh": "铜泉关",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_copperanvil_ironvein"],
+		"quest_biome": "rolling_hills",
+		"society_region_id": "town_copper_springs",
+		"society_faction_id": "iron_anvil_guild",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_blacksmith_bren",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_white_horn": {
+		"site_id": "town_white_horn",
+		"name_zh": "白角哨镇",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_ironthorn_frostgate"],
+		"quest_biome": "alpine_mountain",
+		"society_region_id": "town_white_horn",
+		"society_faction_id": "cinder_garrison",
+		"staple_item_id": "iron_ingots",
+		"rumor_origin_npc": "npc_guard_citadel_03",
+		"includes_legacy_npc_quests": false,
+	},
+	"town_eastmere": {
+		"site_id": "town_eastmere",
+		"name_zh": "东丘驿",
+		"kind": "town",
+		"primary_quest_region": "wilderness",
+		"secondary_quest_regions": ["capital_emeraldbough_whitebirch", "capital_morningstar_dawncrest"],
+		"quest_biome": "forest",
+		"society_region_id": "town_eastmere",
+		"society_faction_id": "morningstar_guild",
+		"staple_item_id": "wild_herbs",
+		"rumor_origin_npc": "npc_guild_master_aldric",
+		"includes_legacy_npc_quests": false,
+	},
+}
+
 # Cached parsed read-only authored quest pack catalog (pure Variant data, 0 nodes/RIDs)
 static var _cached_authored_path: String = ""
 static var _cached_authored_data: Dictionary = {}
@@ -71,6 +300,7 @@ var _legacy_npc_event_seq: int = 1
 var _legacy_npc_unlock_flags: Dictionary = {}
 var _legacy_npc_claimed_rewards: Array = []
 var _legacy_npc_failed_quests: Dictionary = {}
+var _society_aftermath_log: Array[Dictionary] = []
 
 # Playable world journal & hydro-mill contract mirror (single owner)
 var _mill_contract_settled: bool = false
@@ -417,6 +647,8 @@ func evaluate_authored_trigger(quest_id: String, context: Dictionary = {}) -> Di
 
 	var region_id: String = str(context.get("region_id", ""))
 	var biome: String = str(context.get("biome", ""))
+	var region_candidates: PackedStringArray = resolve_quest_region_candidates(region_id)
+	var resolved_biome: String = resolve_quest_biome(biome, region_id)
 	var weather: String = str(context.get("weather", ""))
 	var time_of_day: String = str(context.get("time_of_day", ""))
 	var hidden_luck: float = clampf(float(context.get("hidden_luck", 0.0)), 0.0, 1.0)
@@ -434,13 +666,13 @@ func evaluate_authored_trigger(quest_id: String, context: Dictionary = {}) -> Di
 
 	var alloc_regions: Array = alloc.get("regions", []) as Array
 	var trig_regions: Array = trig.get("regions", []) as Array
-	if not alloc_regions.is_empty() and not alloc_regions.has(region_id):
+	if not alloc_regions.is_empty() and not _any_region_matches(region_candidates, alloc_regions):
 		return {"ok": false, "reason": "region_not_allowed", "quest_id": quest_id, "weight": 0.0}
-	if not trig_regions.is_empty() and not trig_regions.has(region_id):
+	if not trig_regions.is_empty() and not _any_region_matches(region_candidates, trig_regions):
 		return {"ok": false, "reason": "region_not_allowed", "quest_id": quest_id, "weight": 0.0}
 
 	var trig_biomes: Array = trig.get("biomes", []) as Array
-	if not trig_biomes.is_empty() and not trig_biomes.has(biome):
+	if not trig_biomes.is_empty() and not trig_biomes.has(resolved_biome):
 		return {"ok": false, "reason": "biome_not_allowed", "quest_id": quest_id, "weight": 0.0}
 
 	var trig_weather: Array = trig.get("weather", []) as Array
@@ -551,6 +783,211 @@ func discover_authored_quests(actor_id: int, context: Dictionary = {}) -> Dictio
 		"offer_count": eligible.size(),
 		"offers": eligible,
 	}
+
+
+static func get_all_settlement_quest_profiles() -> Dictionary:
+	return REGIONAL_SETTLEMENT_QUEST_MAP.duplicate(true)
+
+
+static func resolve_settlement_quest_profile(site_or_district_id: String) -> Dictionary:
+	var clean: String = site_or_district_id.strip_edges()
+	if REGIONAL_SETTLEMENT_QUEST_MAP.has(clean):
+		return (REGIONAL_SETTLEMENT_QUEST_MAP[clean] as Dictionary).duplicate(true)
+	if clean == "hub_grand_freeport" or clean == "kingdom_greyharbor_south" or FREEPORT_DISTRICT_IDS.has(clean):
+		return (REGIONAL_SETTLEMENT_QUEST_MAP["pilot_port_hydro_megacity"] as Dictionary).duplicate(true)
+	match clean:
+		"kingdom_morningstar":
+			return (REGIONAL_SETTLEMENT_QUEST_MAP["capital_morningstar_dawncrest"] as Dictionary).duplicate(true)
+		"concord_emerald_bough":
+			return (REGIONAL_SETTLEMENT_QUEST_MAP["capital_emeraldbough_whitebirch"] as Dictionary).duplicate(true)
+		"commonwealth_copperanvil":
+			return (REGIONAL_SETTLEMENT_QUEST_MAP["capital_copperanvil_ironvein"] as Dictionary).duplicate(true)
+		"marches_ironthorn":
+			return (REGIONAL_SETTLEMENT_QUEST_MAP["capital_ironthorn_frostgate"] as Dictionary).duplicate(true)
+		"wilderness":
+			return {
+				"site_id": "wilderness",
+				"name_zh": "大陆荒野",
+				"kind": "wilderness",
+				"primary_quest_region": "wilderness",
+				"secondary_quest_regions": [],
+				"quest_biome": "rolling_hills",
+				"society_region_id": "wilds_camp",
+				"society_faction_id": "morningstar_guild",
+				"staple_item_id": "wild_herbs",
+				"rumor_origin_npc": "npc_guild_master_aldric",
+				"includes_legacy_npc_quests": false,
+			}
+	return (REGIONAL_SETTLEMENT_QUEST_MAP["pilot_port_hydro_megacity"] as Dictionary).duplicate(true)
+
+
+static func resolve_quest_region_candidates(region_id: String) -> PackedStringArray:
+	var clean: String = region_id.strip_edges()
+	if clean.is_empty():
+		return PackedStringArray([""])
+	if CANONICAL_AUTHORED_REGIONS.has(clean):
+		return PackedStringArray([clean])
+	if clean == "pilot_port_hydro_megacity" or FREEPORT_DISTRICT_IDS.has(clean):
+		return PackedStringArray(["hub_grand_freeport"])
+	if REGIONAL_SETTLEMENT_QUEST_MAP.has(clean):
+		var prof: Dictionary = REGIONAL_SETTLEMENT_QUEST_MAP[clean] as Dictionary
+		var out := PackedStringArray()
+		var prim: String = str(prof.get("primary_quest_region", ""))
+		if not prim.is_empty():
+			out.append(prim)
+		for sec_v: Variant in (prof.get("secondary_quest_regions", []) as Array):
+			var sec_s: String = str(sec_v)
+			if not sec_s.is_empty() and not out.has(sec_s):
+				out.append(sec_s)
+		return out
+	return PackedStringArray([clean])
+
+
+static func resolve_quest_biome(raw_biome: String, region_id: String = "") -> String:
+	var clean: String = raw_biome.strip_edges()
+	if not clean.is_empty():
+		if WORLD_BIOME_TO_QUEST_BIOME.has(clean):
+			return str(WORLD_BIOME_TO_QUEST_BIOME[clean])
+		return clean
+	var clean_reg: String = region_id.strip_edges()
+	if REGIONAL_SETTLEMENT_QUEST_MAP.has(clean_reg):
+		return str((REGIONAL_SETTLEMENT_QUEST_MAP[clean_reg] as Dictionary).get("quest_biome", ""))
+	if FREEPORT_DISTRICT_IDS.has(clean_reg):
+		return "ocean_coast"
+	return ""
+
+
+static func _any_region_matches(candidates: PackedStringArray, allowed: Array) -> bool:
+	for cand: String in candidates:
+		if allowed.has(cand):
+			return true
+	return false
+
+
+func list_authored_quests_for_settlement(site_or_district_id: String) -> Array[Dictionary]:
+	var prof: Dictionary = resolve_settlement_quest_profile(site_or_district_id)
+	var regions := PackedStringArray()
+	var prim: String = str(prof.get("primary_quest_region", ""))
+	if not prim.is_empty():
+		regions.append(prim)
+	for sec_v: Variant in (prof.get("secondary_quest_regions", []) as Array):
+		var sec_s: String = str(sec_v)
+		if not sec_s.is_empty() and not regions.has(sec_s):
+			regions.append(sec_s)
+	var q_biome: String = str(prof.get("quest_biome", ""))
+	var out: Array[Dictionary] = []
+	var keys: Array = _authored_quests_by_id.keys()
+	keys.sort()
+	for qid_v: Variant in keys:
+		var qid: String = str(qid_v)
+		var q: Dictionary = _authored_quests_by_id[qid] as Dictionary
+		var trig: Dictionary = q.get("trigger", {}) as Dictionary
+		var alloc: Dictionary = q.get("allocation", {}) as Dictionary
+		var trig_regs: Array = trig.get("regions", []) as Array
+		var alloc_regs: Array = alloc.get("regions", []) as Array
+		if not alloc_regs.is_empty() and not _any_region_matches(regions, alloc_regs):
+			continue
+		if not trig_regs.is_empty() and not _any_region_matches(regions, trig_regs):
+			continue
+		var trig_biomes: Array = trig.get("biomes", []) as Array
+		if not trig_biomes.is_empty() and not q_biome.is_empty() and not trig_biomes.has(q_biome):
+			continue
+		out.append({
+			"quest_id": qid,
+			"pack_id": str(q.get("pack_id", "")),
+			"title_zh": str(q.get("title_zh", qid)),
+			"tier": str(q.get("tier", "")),
+			"regions": trig_regs.duplicate(),
+			"biomes": trig_biomes.duplicate(),
+		})
+	return out
+
+
+func discover_regional_settlement_quests(
+	actor_id: int,
+	site_or_district_id: String,
+	context: Dictionary = {}
+) -> Dictionary:
+	var prof: Dictionary = resolve_settlement_quest_profile(site_or_district_id)
+	var eff_tick: int = maxi(0, int(context.get("tick", maxi(0, _last_tick))))
+	var search_regions: Array[String] = []
+	var prim: String = str(prof.get("primary_quest_region", ""))
+	if not prim.is_empty():
+		search_regions.append(prim)
+	for sec_v: Variant in (prof.get("secondary_quest_regions", []) as Array):
+		var sec_s: String = str(sec_v)
+		if not sec_s.is_empty() and not search_regions.has(sec_s):
+			search_regions.append(sec_s)
+
+	var seen: Dictionary = {}
+	var merged_offers: Array = []
+	var used_native: bool = has_native_authored_quest_runtime() and has_authored_quest_packs()
+	if used_native:
+		for reg_id: String in search_regions:
+			var q_ctx: Dictionary = context.duplicate(true)
+			q_ctx["region_id"] = reg_id
+			if not q_ctx.has("biome"):
+				q_ctx["biome"] = str(prof.get("quest_biome", "rolling_hills"))
+			if not q_ctx.has("weather"):
+				q_ctx["weather"] = "clear"
+			if not q_ctx.has("time_of_day"):
+				q_ctx["time_of_day"] = "day"
+			if not q_ctx.has("hidden_luck"):
+				q_ctx["hidden_luck"] = 0.75
+			q_ctx["tick"] = eff_tick
+			var disc: Dictionary = discover_authored_quests(actor_id, q_ctx)
+			for off_v: Variant in (disc.get("offers", []) as Array):
+				if off_v is Dictionary:
+					var off: Dictionary = off_v as Dictionary
+					var qid: String = str(off.get("quest_id", ""))
+					if not qid.is_empty() and not seen.has(qid):
+						seen[qid] = true
+						merged_offers.append(off)
+	else:
+		for row: Dictionary in list_authored_quests_for_settlement(site_or_district_id):
+			var qid_fb: String = str(row.get("quest_id", ""))
+			if not qid_fb.is_empty() and not seen.has(qid_fb):
+				seen[qid_fb] = true
+				merged_offers.append(row)
+
+	var legacy_offers: Array = []
+	if bool(prof.get("includes_legacy_npc_quests", false)):
+		if has_native_legacy_npc_quest_runtime() and has_legacy_npc_quests():
+			var leg_res: Dictionary = discover_legacy_npc_quests(actor_id, "", eff_tick)
+			legacy_offers = (leg_res.get("offers", []) as Array).duplicate(true)
+		else:
+			for lqid: String in get_legacy_npc_quest_ids():
+				var lq: Dictionary = get_legacy_npc_quest_spec(lqid)
+				legacy_offers.append({
+					"quest_id": lqid,
+					"npc_id": str(lq.get("npc_id", "")),
+					"title_zh": str(lq.get("title_zh", lqid)),
+				})
+
+	return {
+		"ok": true,
+		"site_id": str(prof.get("site_id", site_or_district_id)),
+		"name_zh": str(prof.get("name_zh", site_or_district_id)),
+		"kind": str(prof.get("kind", "town")),
+		"resolved_regions": search_regions,
+		"quest_biome": str(prof.get("quest_biome", "")),
+		"society_region_id": str(prof.get("society_region_id", "")),
+		"society_faction_id": str(prof.get("society_faction_id", "")),
+		"native_runtime": used_native,
+		"offer_count": merged_offers.size(),
+		"offers": merged_offers,
+		"legacy_npc_offer_count": legacy_offers.size(),
+		"legacy_npc_offers": legacy_offers,
+		"catalog_matches": list_authored_quests_for_settlement(site_or_district_id).size(),
+	}
+
+
+func get_regional_quest_board(
+	actor_id: int,
+	site_or_district_id: String,
+	context: Dictionary = {}
+) -> Dictionary:
+	return discover_regional_settlement_quests(actor_id, site_or_district_id, context)
 
 
 func start_authored_quest(actor_id: int, quest_id: String, context: Dictionary = {}) -> Dictionary:
@@ -1076,7 +1513,6 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 		"spawn_followup_hook": "",
 		"trade_price_delta": 0.0,
 	}
-	var soc: Variant = _peer(&"world_society")
 	var deltas_v: Variant = parsed.get("deltas", [])
 	if not (deltas_v is Array):
 		return out
@@ -1122,11 +1558,11 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 							out["reward_id"] = str(end_stage.get("reward", ""))
 						var aft: Dictionary = end_stage.get("aftermath", {}) as Dictionary
 						var uflag: Variant = aft.get("unlock_flag", null)
+						var uflag_s: String = ""
 						if uflag is String and not (uflag as String).is_empty():
-							_authored_unlock_flags[uflag as String] = true
-							out["unlock_flag"] = uflag as String
-							if soc != null and soc.has_method("notify_quest_flag_changed"):
-								soc.call("notify_quest_flag_changed", "flag_" + (uflag as String), true)
+							uflag_s = uflag as String
+							_authored_unlock_flags[uflag_s] = true
+							out["unlock_flag"] = uflag_s
 						var fhook: Variant = aft.get("spawn_followup_hook", null)
 						if fhook is String and not (fhook as String).is_empty():
 							_authored_active_hooks[fhook as String] = true
@@ -1136,6 +1572,17 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 						var reg: String = str(_authored_quest_regions.get(qid, str(context.get("region_id", "unrestricted"))))
 						var cur_p: float = float(_authored_trade_price_deltas.get(reg, 0.0))
 						_authored_trade_price_deltas[reg] = clampf(cur_p + pdelta, -0.25, 0.25)
+						var aft_fid: String = str(aft.get("faction_id", ""))
+						var aft_fdelta: int = int(aft.get("faction_delta", 0))
+						apply_regional_society_aftermath(
+							qid,
+							reg,
+							aft_fid,
+							aft_fdelta,
+							pdelta,
+							uflag_s,
+							str(q.get("title_zh", qid))
+						)
 		elif dkind == "expired":
 			if not qid.is_empty():
 				_active_quests.erase(qid)
@@ -1145,10 +1592,10 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 					if tl_v is Dictionary:
 						var exp_aft: Dictionary = (tl_v as Dictionary).get("expired_aftermath", {}) as Dictionary
 						var uflag_e: Variant = exp_aft.get("unlock_flag", null)
+						var uflag_es: String = ""
 						if uflag_e is String and not (uflag_e as String).is_empty():
-							_authored_unlock_flags[uflag_e as String] = true
-							if soc != null and soc.has_method("notify_quest_flag_changed"):
-								soc.call("notify_quest_flag_changed", "flag_" + (uflag_e as String), true)
+							uflag_es = uflag_e as String
+							_authored_unlock_flags[uflag_es] = true
 						var fhook_e: Variant = exp_aft.get("spawn_followup_hook", null)
 						if fhook_e is String and not (fhook_e as String).is_empty():
 							_authored_active_hooks[fhook_e as String] = true
@@ -1156,15 +1603,112 @@ func _sync_authored_quest_deltas(parsed: Dictionary, fallback_quest_id: String, 
 						var reg_e: String = str(_authored_quest_regions.get(qid, str(context.get("region_id", "unrestricted"))))
 						var cur_pe: float = float(_authored_trade_price_deltas.get(reg_e, 0.0))
 						_authored_trade_price_deltas[reg_e] = clampf(cur_pe + pdelta_e, -0.25, 0.25)
+						var exp_fid: String = str(exp_aft.get("faction_id", ""))
+						var exp_fdelta: int = int(exp_aft.get("faction_rep_delta", 0))
 						_authored_expired_quests[qid] = {
 							"expired_at_tick": tick,
-							"unlock_flag": str(uflag_e) if uflag_e is String else "",
-							"faction_id": str(exp_aft.get("faction_id", "")),
-							"faction_rep_delta": int(exp_aft.get("faction_rep_delta", 0)),
+							"unlock_flag": uflag_es,
+							"faction_id": exp_fid,
+							"faction_rep_delta": exp_fdelta,
 							"price_delta": pdelta_e,
 						}
+						apply_regional_society_aftermath(
+							qid,
+							reg_e,
+							exp_fid,
+							exp_fdelta,
+							pdelta_e,
+							uflag_es,
+							str(q_exp.get("title_zh", qid))
+						)
 
 	return out
+
+
+func apply_regional_society_aftermath(
+	quest_id: String,
+	region_id: String,
+	faction_id: String = "",
+	faction_delta: int = 0,
+	trade_price_delta: float = 0.0,
+	unlock_flag: String = "",
+	title_zh: String = ""
+) -> Dictionary:
+	var soc: Variant = _peer(&"world_society")
+	if soc == null:
+		var w: Variant = _world()
+		if w != null and w.has_method("get_society_service"):
+			soc = w.call("get_society_service")
+
+	var prof: Dictionary = resolve_settlement_quest_profile(region_id if not region_id.strip_edges().is_empty() and region_id != "unrestricted" else faction_id)
+	var soc_region: String = str(prof.get("society_region_id", "market_plaza"))
+	var staple_item: String = str(prof.get("staple_item_id", "flour_sacks"))
+	var living_faction: String = str(AUTHORED_FACTION_TO_LIVING_FACTION.get(faction_id.strip_edges(), str(prof.get("society_faction_id", "harbor_merchants"))))
+	var rumor_origin: String = str(prof.get("rumor_origin_npc", "npc_harbor_merchant_selene"))
+
+	var flag_applied: bool = false
+	var rep_applied: bool = false
+	var price_applied: bool = false
+	var rumor_key: String = ""
+
+	if soc != null:
+		if not unlock_flag.strip_edges().is_empty() and soc.has_method("notify_quest_flag_changed"):
+			var flag_token: String = unlock_flag if unlock_flag.begins_with("flag_") else ("flag_" + unlock_flag)
+			flag_applied = bool(soc.call("notify_quest_flag_changed", flag_token, true))
+
+		var living: Variant = soc.call("get_living_society_v2") if soc.has_method("get_living_society_v2") else null
+		if living != null and is_instance_valid(living):
+			if faction_delta != 0 and not living_faction.is_empty() and living.has_method("adjust_faction_reputation"):
+				var rres: Variant = living.call("adjust_faction_reputation", living_faction, faction_delta)
+				rep_applied = (rres is Dictionary and bool((rres as Dictionary).get("ok", false)))
+			if (not unlock_flag.strip_edges().is_empty() or faction_delta != 0 or absf(trade_price_delta) > 1e-6) and living.has_method("seed_rumor"):
+				var evt_id: String = "quest_aftermath:%s:%s" % [quest_id, unlock_flag if not unlock_flag.is_empty() else "settled"]
+				var label_s: String = title_zh if not title_zh.strip_edges().is_empty() else quest_id
+				var r_text: String = "%s的委托「%s」已经尘埃落定，行商与居民都在议论此事。" % [str(prof.get("name_zh", soc_region)), label_s]
+				rumor_key = str(living.call("seed_rumor", rumor_origin, evt_id, r_text, 0.92))
+
+		if absf(trade_price_delta) > 1e-6 and soc.has_method("apply_market_disruption"):
+			var price_bps: int = clampi(int(round(trade_price_delta * 10000.0)), -5000, 5000) if absf(trade_price_delta) <= 2.0 else clampi(int(round(trade_price_delta)), -5000, 5000)
+			if price_bps == 0:
+				price_bps = 100 if trade_price_delta > 0.0 else -100
+			var supply_delta: int = clampi(-int(round(float(price_bps) / 100.0)), -25, 25)
+			var demand_delta: int = clampi(int(round(float(price_bps) / 125.0)), -25, 25)
+			var mres: Variant = soc.call(
+				"apply_market_disruption",
+				soc_region,
+				staple_item,
+				supply_delta,
+				demand_delta,
+				price_bps,
+				"quest_aftermath:" + quest_id
+			)
+			price_applied = (mres is Dictionary and bool((mres as Dictionary).get("ok", false)))
+
+	var record: Dictionary = {
+		"quest_id": quest_id,
+		"region_id": region_id,
+		"society_region_id": soc_region,
+		"faction_id": faction_id,
+		"living_faction_id": living_faction,
+		"faction_delta": faction_delta,
+		"trade_price_delta": trade_price_delta,
+		"staple_item_id": staple_item,
+		"unlock_flag": unlock_flag,
+		"flag_applied": flag_applied,
+		"reputation_applied": rep_applied,
+		"market_disruption_applied": price_applied,
+		"rumor_key": rumor_key,
+	}
+	_society_aftermath_log.append(record)
+	while _society_aftermath_log.size() > 64:
+		_society_aftermath_log.remove_at(0)
+	if _context != null:
+		_context.emit_domain_event(&"quest.regional_aftermath_applied", record, _last_tick)
+	return record
+
+
+func get_regional_society_aftermath_log() -> Array[Dictionary]:
+	return _society_aftermath_log.duplicate(true)
 
 
 # ------------------------------------------------------------------------------
@@ -1722,7 +2266,6 @@ func _sync_legacy_npc_deltas(parsed: Dictionary, fallback_quest_id: String, tick
 		"faction_delta": 0,
 		"contribution_credits": 0,
 	}
-	var soc: Variant = _peer(&"world_society")
 	var deltas_v: Variant = parsed.get("deltas", [])
 	if not (deltas_v is Array):
 		return out
@@ -1779,8 +2322,15 @@ func _sync_legacy_npc_deltas(parsed: Dictionary, fallback_quest_id: String, tick
 						if not uflag.is_empty():
 							_legacy_npc_unlock_flags[uflag] = true
 							out["unlock_flag"] = uflag
-							if soc != null and soc.has_method("notify_quest_flag_changed"):
-								soc.call("notify_quest_flag_changed", "flag_" + uflag, true)
+						apply_regional_society_aftermath(
+							qid,
+							str(q.get("region_id", "hub_grand_freeport")),
+							str(out.get("faction_id", "")),
+							int(out.get("faction_delta", 0)),
+							0.0,
+							uflag,
+							str(q.get("title_zh", qid))
+						)
 		elif dkind == "failed":
 			out["failed"] = true
 			if not qid.is_empty():
@@ -1798,8 +2348,6 @@ func _sync_legacy_npc_deltas(parsed: Dictionary, fallback_quest_id: String, tick
 				out["to_stage"] = str(qf.get("failure_stage_id", ""))
 				if not f_flag.is_empty():
 					_legacy_npc_unlock_flags[f_flag] = true
-					if soc != null and soc.has_method("notify_quest_flag_changed"):
-						soc.call("notify_quest_flag_changed", "flag_" + f_flag, true)
 				_legacy_npc_failed_quests[qid] = {
 					"quest_id": qid,
 					"failed_at_tick": tick,
@@ -1808,6 +2356,15 @@ func _sync_legacy_npc_deltas(parsed: Dictionary, fallback_quest_id: String, tick
 					"faction_delta": f_delta,
 					"unlock_flag": f_flag,
 				}
+				apply_regional_society_aftermath(
+					qid,
+					str(qf.get("region_id", "hub_grand_freeport")),
+					f_fid,
+					f_delta,
+					0.0,
+					f_flag,
+					str(qf.get("title_zh", qid))
+				)
 
 	return out
 
@@ -2094,6 +2651,7 @@ func _on_configure(context: WorldContext) -> Error:
 	_legacy_npc_by_actor_id = {}
 	_legacy_npc_rewards_by_id = {}
 	_reset_legacy_npc_mutable_ledger()
+	_society_aftermath_log.clear()
 	_instantiate_native_quest_node(context)
 	_instantiate_authored_pack_node(context)
 	_instantiate_legacy_npc_node(context)
@@ -2130,6 +2688,7 @@ func _on_capture_state() -> Dictionary:
 		"legacy_npc_unlock_flags": _legacy_npc_unlock_flags.duplicate(true),
 		"legacy_npc_claimed_rewards": _legacy_npc_claimed_rewards.duplicate(true),
 		"legacy_npc_failed_quests": _legacy_npc_failed_quests.duplicate(true),
+		"society_aftermath_log": _society_aftermath_log.duplicate(true),
 	}
 	if has_native_quest_runtime() and _quest_runtime_node.has_method("capture_state_json"):
 		out["native_quest_state_json"] = str(_quest_runtime_node.call("capture_state_json"))
@@ -2164,6 +2723,12 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_legacy_npc_unlock_flags = (data.get("legacy_npc_unlock_flags", {}) as Dictionary).duplicate(true)
 	_legacy_npc_claimed_rewards = (data.get("legacy_npc_claimed_rewards", []) as Array).duplicate(true)
 	_legacy_npc_failed_quests = (data.get("legacy_npc_failed_quests", {}) as Dictionary).duplicate(true)
+	_society_aftermath_log.clear()
+	var aft_log_v: Variant = data.get("society_aftermath_log", [])
+	if aft_log_v is Array:
+		for rec_v: Variant in (aft_log_v as Array):
+			if rec_v is Dictionary:
+				_society_aftermath_log.append((rec_v as Dictionary).duplicate(true))
 
 	var native_json: String = str(data.get("native_quest_state_json", ""))
 	if not native_json.is_empty() and has_native_quest_runtime() and _quest_runtime_node.has_method("restore_state_json"):

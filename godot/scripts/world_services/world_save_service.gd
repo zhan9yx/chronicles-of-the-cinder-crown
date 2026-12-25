@@ -361,6 +361,32 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		var q_snap: Variant = q_svc.call("capture_state")
 		if q_snap is Dictionary:
 			world_quest_state = (q_snap as Dictionary).duplicate(true)
+	var world_society_state: Dictionary = {}
+	var soc_svc: Variant = _peer(&"world_society")
+	if soc_svc != null and soc_svc.has_method("capture_state"):
+		var soc_snap: Variant = soc_svc.call("capture_state")
+		if soc_snap is Dictionary:
+			world_society_state = (soc_snap as Dictionary).duplicate(true)
+			if subsystem_hub_state.has("living_society") and subsystem_hub_state["living_society"] is Dictionary and not (subsystem_hub_state["living_society"] as Dictionary).is_empty():
+				world_society_state.erase("living_society_v2")
+	var world_combat_state: Dictionary = {}
+	var cb_svc: Variant = _peer(&"world_combat")
+	if cb_svc != null and cb_svc.has_method("capture_state"):
+		var cb_snap: Variant = cb_svc.call("capture_state")
+		if cb_snap is Dictionary:
+			world_combat_state = (cb_snap as Dictionary).duplicate(true)
+	var world_interaction_state: Dictionary = {}
+	var inter_svc: Variant = _peer(&"world_interaction")
+	if inter_svc != null and inter_svc.has_method("capture_state"):
+		var in_snap: Variant = inter_svc.call("capture_state")
+		if in_snap is Dictionary:
+			world_interaction_state = (in_snap as Dictionary).duplicate(true)
+	var origin_spawn_state: Dictionary = {}
+	var ch_svc: Variant = _peer(&"world_character")
+	if ch_svc != null and ch_svc.has_method("get_active_origin_spawn"):
+		var raw_origin: Variant = ch_svc.call("get_active_origin_spawn")
+		if raw_origin is Dictionary and not (raw_origin as Dictionary).is_empty():
+			origin_spawn_state = _encode_origin_spawn_state(raw_origin as Dictionary)
 	var visited_districts: Array[String] = []
 	for d_key: Variant in w._visited_districts.keys():
 		if bool(w._visited_districts[d_key]):
@@ -438,6 +464,10 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"weapon_bonus_pct": int(w._weapon_bonus_pct),
 		"quests": w._quests.duplicate(true),
 		"world_quest_state": world_quest_state,
+		"world_society_state": world_society_state,
+		"world_combat_state": world_combat_state,
+		"world_interaction_state": world_interaction_state,
+		"origin_spawn_state": origin_spawn_state,
 		"brazier_states": brazier_states,
 		"creature_states": creature_states,
 		"quality_tier": str(w._quality_tier),
@@ -463,6 +493,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		w.hud.show_toast("F5 快速保存成功 (Tick %d | 校验 %s)" % [sim_tick, payload_sha.substr(0, 8)], 2.4)
 		w.hud.push_log("已保存至 %s (Tick %d, Gen v%d, 0 校验错误)。" % [target_path, sim_tick, save_gen_ver])
 
+	var saved_pop_count: int = int(((world_society_state.get("npc_population", {}) as Dictionary).get("count", 0)) if (world_society_state.get("npc_population", null) is Dictionary) else 0)
+	var saved_comp_count: int = (combat_ecology_snapshot.get("party_companions", []) as Array).size() if (combat_ecology_snapshot.get("party_companions", null) is Array) else 0
 	return {
 		"ok": true,
 		"path": target_path,
@@ -476,6 +508,10 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"payload_sha256": payload_sha,
 		"character_digest_sha256": str(character_v2_state.get("character_digest_sha256", "")),
 		"mill_state_digest": str((state_body["hydro_mill"] as Dictionary).get("mill_state_digest", "")),
+		"npc_population_count": saved_pop_count,
+		"companion_count": saved_comp_count,
+		"dungeon_floor": saved_dungeon_floor,
+		"origin_site_id": str(origin_spawn_state.get("site_id", "")),
 	}
 
 
@@ -595,7 +631,7 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		var want_in_dung: bool = bool(env.get("in_dungeon", false))
 		var cur_in_dung: bool = bool(w._dungeon_delve.call("is_in_dungeon")) if w._dungeon_delve.has_method("is_in_dungeon") else false
 		if want_in_dung:
-			w.call("enter_deepwell_dungeon", maxi(1, int(env.get("dungeon_floor", 1))))
+			w.call("enter_deepwell_dungeon", clampi(int(env.get("dungeon_floor", 1)), 1, 100))
 		elif cur_in_dung:
 			w.call("exit_deepwell_dungeon")
 
@@ -617,9 +653,22 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			w._micro_landscape.call("restore_state_json", saved_ml_json, w.world_stream_root if w.world_stream_root != null else w, w._hydrator, true)
 
 	var saved_hub_v: Variant = env.get("subsystem_hub_state", null)
+	var hub_restored_society: bool = false
 	if saved_hub_v is Dictionary and not (saved_hub_v as Dictionary).is_empty() and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("load_full_hub_state"):
 		if not bool(w._subsystem_hub.call("load_full_hub_state", saved_hub_v as Dictionary)):
 			return {"ok": false, "reason": "subsystem_hub_restore_failed"}
+		hub_restored_society = (saved_hub_v as Dictionary).get("living_society", null) is Dictionary and not ((saved_hub_v as Dictionary)["living_society"] as Dictionary).is_empty()
+
+	var wsoc_state_v: Variant = env.get("world_society_state", null)
+	if wsoc_state_v is Dictionary and not (wsoc_state_v as Dictionary).is_empty():
+		var soc_svc_r: Variant = _peer(&"world_society")
+		if soc_svc_r != null and soc_svc_r.has_method("restore_state"):
+			var soc_restore_copy: Dictionary = (wsoc_state_v as Dictionary).duplicate(true)
+			if hub_restored_society:
+				soc_restore_copy.erase("living_society_v2")
+			var soc_err: Error = int(soc_svc_r.call("restore_state", soc_restore_copy)) as Error
+			if soc_err != OK:
+				return make_rollback_failure("world_society_restore_failed", "Failed to restore WorldSocietyService state", target_path)
 
 	var saved_helm_v: Variant = env.get("vessel_helm_state", null)
 	if saved_helm_v is Dictionary and not (saved_helm_v as Dictionary).is_empty() and bool(w._using_v04_vessel_helm) and w._vessel_helm_ctrl != null and is_instance_valid(w._vessel_helm_ctrl) and w._vessel_helm_ctrl.has_method("import_state"):
@@ -660,6 +709,24 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if saved_ce_v is Dictionary and not (saved_ce_v as Dictionary).is_empty() and bool(w._using_v04_combat_ecology) and w._combat_ecology_loop != null and is_instance_valid(w._combat_ecology_loop) and w._combat_ecology_loop.has_method("import_snapshot"):
 		w._combat_ecology_loop.call("import_snapshot", saved_ce_v as Dictionary)
 		w.call("_sync_restored_combat_weapon_to_hero")
+
+	var wcb_state_v: Variant = env.get("world_combat_state", null)
+	if wcb_state_v is Dictionary and not (wcb_state_v as Dictionary).is_empty():
+		var cb_svc_r: Variant = _peer(&"world_combat")
+		if cb_svc_r != null and cb_svc_r.has_method("restore_state"):
+			cb_svc_r.call("restore_state", wcb_state_v as Dictionary)
+
+	var orig_spawn_v: Variant = env.get("origin_spawn_state", null)
+	if orig_spawn_v is Dictionary and not (orig_spawn_v as Dictionary).is_empty():
+		var ch_svc_r: Variant = _peer(&"world_character")
+		if ch_svc_r != null:
+			ch_svc_r.set("_active_origin_spawn", _decode_origin_spawn_state(orig_spawn_v as Dictionary))
+
+	var win_state_v: Variant = env.get("world_interaction_state", null)
+	if win_state_v is Dictionary and not (win_state_v as Dictionary).is_empty():
+		var in_svc_r: Variant = _peer(&"world_interaction")
+		if in_svc_r != null and in_svc_r.has_method("restore_state"):
+			in_svc_r.call("restore_state", win_state_v as Dictionary)
 
 	var saved_prop_v: Variant = env.get("prop_dresser_v7_snapshot", null)
 	if saved_prop_v is Dictionary and not (saved_prop_v as Dictionary).is_empty():
@@ -782,10 +849,39 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		w.call("_sync_v5_aerial_atmosphere", true)
 	w.call("_record_atmo_quantized_state", float(w._world_minutes) / (24.0 * 60.0))
 
+	# Re-sync shared TerrainEdits, StreamingGovernor, regional stream viewer, and society proximity after F9 restore
+	if w._svc_streaming != null:
+		w._svc_streaming._wire_shared_terrain_edits_and_governor()
+		if w.player != null and is_instance_valid(w.player):
+			w._svc_streaming.set_focus_position(w.player.global_position)
+	if w._svc_interaction != null and w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and w._svc_interaction.has_method("bind_terrain_streamer"):
+		w._svc_interaction.call("bind_terrain_streamer", w._terrain_streamer)
+	if w.player != null and is_instance_valid(w.player):
+		if w._wilderness_regions != null and is_instance_valid(w._wilderness_regions) and w._wilderness_regions.has_method("update_viewer"):
+			w._wilderness_regions.call("update_viewer", w.player.global_position, str(w._quality_tier), int(w._terrain_edit_revision))
+		var soc_svc_post: Variant = _peer(&"world_society")
+		if soc_svc_post != null and soc_svc_post.has_method("is_living_society_v2_active") and bool(soc_svc_post.call("is_living_society_v2_active")):
+			var living_post: Variant = soc_svc_post.call("get_living_society_v2")
+			if living_post != null and is_instance_valid(living_post) and living_post.has_method("is_regional_world_active") and bool(living_post.call("is_regional_world_active")):
+				living_post.call("update_region_proximity_tiers", w.player.global_position)
+
 	w.call("_refresh_hud_panels")
 	if w.hud != null:
 		w.hud.show_toast("F9 读档成功 (Tick %d | Gen v%d | 偏差 %d)" % [post_tick, int(w._generator_version), tick_divergence], 2.4)
 		w.hud.push_log("已恢复快速存档 (Tick %d, Gen v%d, 零偏差校验: %s)。" % [post_tick, int(w._generator_version), "通过" if snap_match else "已同步"])
+
+	var restored_pop_count: int = 0
+	var soc_post: Variant = _peer(&"world_society")
+	if soc_post != null and soc_post.has_method("get_npc_population_summary"):
+		restored_pop_count = int((soc_post.call("get_npc_population_summary") as Dictionary).get("resident_count", 0))
+	var restored_comp_count: int = 0
+	var cb_post: Variant = _peer(&"world_combat")
+	if cb_post != null and cb_post.has_method("get_party_companions"):
+		restored_comp_count = (cb_post.call("get_party_companions") as Array).size()
+	var restored_origin_site: String = ""
+	var ch_post: Variant = _peer(&"world_character")
+	if ch_post != null and ch_post.has_method("get_active_origin_spawn"):
+		restored_origin_site = str((ch_post.call("get_active_origin_spawn") as Dictionary).get("site_id", ""))
 
 	return {
 		"ok": true,
@@ -806,7 +902,33 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		"character_digest_sha256": post_char_digest,
 		"character_digest_match": saved_char_digest.is_empty() or (post_char_digest == saved_char_digest),
 		"duplicate_npc_count": int(w.call("get_duplicate_npc_count")),
+		"npc_population_count": restored_pop_count,
+		"companion_count": restored_comp_count,
+		"origin_site_id": restored_origin_site,
+		"dungeon_floor": int(w._dungeon_delve.call("get_current_floor")) if (w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("get_current_floor")) else 0,
 	}
+
+
+static func _encode_origin_spawn_state(origin: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k_v: Variant in origin.keys():
+		var k: String = str(k_v)
+		var v: Variant = origin[k_v]
+		if v is Vector3:
+			var vec: Vector3 = v as Vector3
+			out[k] = [vec.x, vec.y, vec.z]
+		else:
+			out[k] = v
+	return out
+
+
+static func _decode_origin_spawn_state(raw: Dictionary) -> Dictionary:
+	var out: Dictionary = raw.duplicate(true)
+	var sp_v: Variant = out.get("spawn_pos", null)
+	if sp_v is Array and (sp_v as Array).size() >= 3:
+		var spa: Array = sp_v as Array
+		out["spawn_pos"] = Vector3(float(spa[0]), float(spa[1]), float(spa[2]))
+	return out
 
 
 func restore_regional_position(saved: Vector3, revision: int) -> Vector3:
@@ -1261,6 +1383,51 @@ func validate_save_candidate(env: Dictionary) -> Dictionary:
 			var expected_digest: String = sha256_str(expected_plan_json_v5)
 			if saved_plan_digest_v5.to_lower() != expected_digest.to_lower():
 				return {"ok": false, "reason": "terrain_plan_digest_mismatch", "error": "terrainPlanDigest mismatch"}
+
+	if env.has("dungeon_floor"):
+		var df_val: int = int(env.get("dungeon_floor", 0))
+		if df_val < 0 or df_val > 100:
+			return {"ok": false, "reason": "invalid_dungeon_floor", "error": "dungeon_floor out of 0..100 range (%d)" % df_val}
+
+	if env.has("world_society_state"):
+		var wsoc_v: Variant = env.get("world_society_state", null)
+		if not (wsoc_v is Dictionary):
+			return {"ok": false, "reason": "invalid_world_society_state", "error": "world_society_state must be a Dictionary"}
+		var pop_chk: Variant = (wsoc_v as Dictionary).get("npc_population", null)
+		if pop_chk is Dictionary and not (pop_chk as Dictionary).is_empty():
+			var pd_pop: Dictionary = pop_chk as Dictionary
+			if int(pd_pop.get("version", 0)) != 1 or int(pd_pop.get("count", 0)) <= 0 or str(pd_pop.get("roster_digest", "")).strip_edges().is_empty() or not (pd_pop.get("focus", null) is Dictionary):
+				return {"ok": false, "reason": "invalid_npc_population_snapshot", "error": "world_society_state.npc_population failed schema validation"}
+
+	if env.has("world_combat_state"):
+		var wcb_v: Variant = env.get("world_combat_state", null)
+		if not (wcb_v is Dictionary):
+			return {"ok": false, "reason": "invalid_world_combat_state", "error": "world_combat_state must be a Dictionary"}
+		if (wcb_v as Dictionary).has("companion_stances") and not ((wcb_v as Dictionary)["companion_stances"] is Dictionary):
+			return {"ok": false, "reason": "invalid_companion_stances", "error": "world_combat_state.companion_stances must be a Dictionary"}
+
+	if env.has("world_interaction_state"):
+		if not (env.get("world_interaction_state", null) is Dictionary):
+			return {"ok": false, "reason": "invalid_world_interaction_state", "error": "world_interaction_state must be a Dictionary"}
+
+	if env.has("origin_spawn_state"):
+		var os_v: Variant = env.get("origin_spawn_state", null)
+		if not (os_v is Dictionary):
+			return {"ok": false, "reason": "invalid_origin_spawn_state", "error": "origin_spawn_state must be a Dictionary"}
+		var osp_v: Variant = (os_v as Dictionary).get("spawn_pos", null)
+		if osp_v != null:
+			if not (osp_v is Array) or (osp_v as Array).size() < 3:
+				return {"ok": false, "reason": "invalid_origin_spawn_pos", "error": "origin_spawn_state.spawn_pos must be a 3-element array"}
+			for oi: int in range(3):
+				var onum: float = float((osp_v as Array)[oi])
+				if is_nan(onum) or is_inf(onum):
+					return {"ok": false, "reason": "invalid_origin_spawn_pos", "error": "origin_spawn_state.spawn_pos contains NaN/Inf"}
+
+	var saved_econ_chk: String = str(env.get("station_economy_json", "")).strip_edges()
+	if not saved_econ_chk.is_empty():
+		var e_parsed: Variant = JSON.parse_string(saved_econ_chk)
+		if not (e_parsed is Dictionary) or not ((e_parsed as Dictionary).get("market_book", null) is Dictionary):
+			return {"ok": false, "reason": "corrupt_station_economy_json", "error": "station_economy_json failed schema validation"}
 
 	if env.has("character_v2_state"):
 		var cv2_v: Variant = env.get("character_v2_state", null)
