@@ -1,17 +1,93 @@
 class_name WorldCombatService
 extends "res://scripts/world_services/world_service_base.gd"
 
-## Service 7/11: Dual-mode combat coordination (realtime + tactical turn-based),
-## lock-on target state, deterministic buff timers, and combat command submission.
-##
-## Migrates from seed_world_main.gd:
-## - _init_instant_combat_and_focus_fx, apply_player_buff, lock-on targeting,
-##   trigger_primary_action, _submit_canonical_melee_attack, elemental spells.
+## Service 7/11: Dual-clock combat coordination (realtime + tactical turn-based),
+## tactical overhead CombatCamera + CombatFeedback integration (M3-07/M3-08),
+## archetype alias bridge (`flanker` -> `skirmisher_mobile`), bind_combat_loop,
+## lock-on target state, deterministic buff timers, elemental spells, and combat FX.
 
+const CombatCameraScript = preload("res://scripts/combat_camera.gd")
+const CombatFeedbackScript = preload("res://scripts/combat_feedback.gd")
+const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
+const TRACK_B8_DESTRUCTION_FIRE_PATH: String = "res://scripts/seed_destruction_fire_runtime.gd"
+
+const DUAL_ARCHETYPES: Array[String] = [
+	"melee_bruiser", "shield_warden", "ranged_archer", "elemental_caster",
+	"skirmisher_mobile", "crowd_controller", "pack_ecology_swarm", "apex_boss",
+]
+
+const ARCHETYPE_LABEL_ALIASES: Dictionary = {
+	"bruiser": "melee_bruiser",
+	"shieldbearer": "shield_warden",
+	"archer": "ranged_archer",
+	"caster": "elemental_caster",
+	"skirmisher": "skirmisher_mobile",
+	"flanker": "skirmisher_mobile",
+	"controller": "crowd_controller",
+	"beast_charger": "pack_ecology_swarm",
+	"boss_warden": "apex_boss",
+}
+
+const DISTRICT_BIOMES: Dictionary = {
+	"hydro_mill": {"name": "水磨坊峡谷", "base_temp_c": 16.5},
+	"harbor_quay": {"name": "灰港海湾", "base_temp_c": 18.0},
+	"market_plaza": {"name": "下城石砌市集", "base_temp_c": 19.5},
+	"guild_terrace": {"name": "工匠锻炉台地", "base_temp_c": 22.0},
+	"citadel_crown": {"name": "高城风冠台地", "base_temp_c": 11.5},
+	"wilds_camp": {"name": "城外冷杉荒野", "base_temp_c": 14.0},
+}
+
+# M1-11 canonical state keys
 var _mode_turn_based: bool = false
 var _lock_target_id: String = ""
 var _active_buffs: Dictionary = {} # buff_id -> int(remaining_ticks)
 var _command_seq: int = 0
+
+# M3-07 / M3-08 Tactical camera, feedback & combat ecology loop
+var _combat_camera: CombatCamera = null
+var _combat_feedback: CombatFeedback = null
+var _combat_ecology_loop: Node3D = null
+var _using_v04_combat_ecology: bool = false
+var _bound_player_for_combat: Node = null
+var _hunt: Node = null
+
+# Destruction / Fire runtime
+var _destruction_fire: Node = null
+var _using_track_b8_destruction: bool = false
+
+# Playable hotbar, mana, weapon bonus, HUD buffs & lock-on single-owner state
+var _active_hotbar_slot: int = 1
+var _mana: float = 100.0
+var _max_mana: float = 100.0
+var _spell_cast_id: int = 100
+var _weapon_bonus_pct: int = 0
+var _rust_skirmish_hits: int = 0
+var _hud_buffs: Dictionary = {}
+var _env_refresh_accum: float = 0.0
+var _locked_creature_ref: Dictionary = {}
+
+# Instant combat FX & focus ring meshes
+var _action_fx_root: Node3D = null
+var _swing_arc_mesh: MeshInstance3D = null
+var _swing_arc_mat: StandardMaterial3D = null
+var _swing_arc_timer: float = 0.0
+var _swing_arc_duration: float = 0.14
+var _spell_flash_mesh: MeshInstance3D = null
+var _spell_flash_mat: StandardMaterial3D = null
+var _spell_flash_timer: float = 0.0
+var _spell_flash_duration: float = 0.22
+var _combat_fx_count: int = 0
+
+var _focus_highlight_ring: Node3D = null
+var _focus_ring_mesh: MeshInstance3D = null
+var _focus_ring_mat: StandardMaterial3D = null
+var _focus_ring_visible: bool = false
+var _focus_target_pos: Vector3 = Vector3.ZERO
+
+# Standalone braziers & fallback creatures
+var _braziers: Array[Dictionary] = []
+var _fallback_creatures: Array[Dictionary] = []
+var _night_eye_materials: Array[StandardMaterial3D] = []
 
 
 func get_service_id() -> StringName:
@@ -31,10 +107,75 @@ func get_dependencies() -> PackedStringArray:
 	return PackedStringArray(["world_clock", "world_character"])
 
 
-func set_turn_based_mode(enabled: bool) -> void:
-	_mode_turn_based = enabled
+# ------------------------------------------------------------------------------
+# M3-07 / M3-08 Combat Archetype Alias Bridge, Tactical Camera, Feedback & Loop
+# ------------------------------------------------------------------------------
+
+static func resolve_archetype_id(label: String) -> String:
+	var key: String = label.strip_edges().to_lower()
+	if DUAL_ARCHETYPES.has(key):
+		return key
+	return str(ARCHETYPE_LABEL_ALIASES.get(key, ""))
+
+
+func bind_combat_loop(loop: Node, player_node: Node = null) -> Dictionary:
+	if loop != null and is_instance_valid(loop):
+		if loop is Node3D:
+			_combat_ecology_loop = loop as Node3D
+		_using_v04_combat_ecology = true
+	var target_player: Node = player_node
+	if target_player == null:
+		var w: Variant = _world()
+		if w != null:
+			target_player = w.player
+	var player_bound: bool = false
+	if target_player != null and is_instance_valid(target_player) and target_player.has_method("bind_combat_loop"):
+		target_player.call("bind_combat_loop", loop)
+		_bound_player_for_combat = target_player
+		player_bound = true
 	if _context != null:
-		_context.emit_domain_event(&"combat.mode_changed", {"turn_based": _mode_turn_based}, _last_tick)
+		_context.emit_domain_event(&"combat.loop_bound", {
+			"loop_bound": loop != null and is_instance_valid(loop),
+			"player_bound": player_bound,
+		}, _last_tick)
+	return {
+		"ok": loop != null and is_instance_valid(loop),
+		"player_bound": player_bound,
+	}
+
+
+func get_combat_camera() -> CombatCamera:
+	if _combat_camera == null or not is_instance_valid(_combat_camera):
+		_combat_camera = CombatCameraScript.new()
+		_combat_camera.name = "CombatCamera"
+		if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+			attach_owned_node(_combat_camera, _context.world_root)
+	return _combat_camera
+
+
+func get_combat_feedback() -> CombatFeedback:
+	if _combat_feedback == null or not is_instance_valid(_combat_feedback):
+		_combat_feedback = CombatFeedbackScript.new()
+		_combat_feedback.name = "CombatFeedback"
+		if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+			attach_owned_node(_combat_feedback, _context.world_root)
+	return _combat_feedback
+
+
+func set_turn_based_mode(enabled: bool, focus_point: Vector3 = Vector3.ZERO) -> void:
+	_mode_turn_based = enabled
+	var cam: CombatCamera = get_combat_camera()
+	if enabled:
+		cam.enter_tactical_overhead(focus_point)
+	else:
+		cam.exit_tactical_overhead()
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_turn_based_mode"):
+		_combat_ecology_loop.call("set_turn_based_mode", enabled)
+	if _context != null:
+		_context.emit_domain_event(&"combat.mode_changed", {
+			"turn_based": _mode_turn_based,
+			"tactical_overhead": cam.is_tactical_overhead(),
+		}, _last_tick)
 
 
 func is_turn_based_mode() -> bool:
@@ -61,6 +202,11 @@ func submit_combat_action(action_kind: String, payload: Dictionary = {}) -> Dict
 	if clean.is_empty():
 		return {"ok": false, "reason": "empty_action_kind"}
 	_command_seq += 1
+	var normalized_payload: Dictionary = payload.duplicate(true)
+	if normalized_payload.has("archetype"):
+		var resolved_arch: String = resolve_archetype_id(str(normalized_payload["archetype"]))
+		if not resolved_arch.is_empty():
+			normalized_payload["canonical_archetype"] = resolved_arch
 	var receipt: Dictionary = {
 		"ok": true,
 		"command_seq": _command_seq,
@@ -68,18 +214,1298 @@ func submit_combat_action(action_kind: String, payload: Dictionary = {}) -> Dict
 		"turn_based": _mode_turn_based,
 		"lock_target_id": _lock_target_id,
 		"tick": _last_tick,
-		"payload": payload.duplicate(true),
+		"payload": normalized_payload,
 	}
+	get_combat_feedback().publish_action(_command_seq, {"action_kind": clean, "turn_based": _mode_turn_based})
 	if _context != null:
 		_context.emit_domain_event(&"combat.action_submitted", receipt, _last_tick)
 	return receipt
 
 
-func _on_configure(_context: WorldContext) -> Error:
+# ------------------------------------------------------------------------------
+# World Host Destruction, Instant FX, Buffs, Lock-on, Hotbar, Attacks & Spells
+# ------------------------------------------------------------------------------
+
+func init_destruction_fire() -> void:
+	var w: Variant = _world()
+	if w == null or not ResourceLoader.exists(TRACK_B8_DESTRUCTION_FIRE_PATH):
+		return
+	var df_res: Resource = ResourceLoader.load(TRACK_B8_DESTRUCTION_FIRE_PATH)
+	if df_res is Script and (df_res as Script).can_instantiate():
+		var df_inst: Variant = (df_res as Script).new()
+		if df_inst is Node:
+			_destruction_fire = df_inst as Node
+			_destruction_fire.name = "SeedDestructionFireRuntime"
+			w.add_child(_destruction_fire)
+			if w.vfx_pool != null and _destruction_fire.has_method("bind_vfx_pool"):
+				_destruction_fire.call("bind_vfx_pool", w.vfx_pool)
+			if _destruction_fire.has_method("populate_world"):
+				_destruction_fire.call("populate_world", w._world_layout_cache)
+			_using_track_b8_destruction = true
+
+
+func init_instant_combat_and_focus_fx() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	_action_fx_root = Node3D.new()
+	_action_fx_root.name = "InstantCombatFx"
+	w.add_child(_action_fx_root)
+
+	_swing_arc_mesh = MeshInstance3D.new()
+	_swing_arc_mesh.name = "SwordSwingArc"
+	_swing_arc_mesh.mesh = _build_crescent_arc_mesh(1.25, 2.05, 14)
+	_swing_arc_mat = StandardMaterial3D.new()
+	_swing_arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_swing_arc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_swing_arc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_swing_arc_mat.albedo_color = Color(1.0, 0.86, 0.42, 0.90)
+	_swing_arc_mat.emission_enabled = true
+	_swing_arc_mat.emission = Color(1.0, 0.78, 0.28, 1.0)
+	_swing_arc_mat.emission_energy_multiplier = 2.4
+	_swing_arc_mesh.material_override = _swing_arc_mat
+	_swing_arc_mesh.visible = false
+	_action_fx_root.add_child(_swing_arc_mesh)
+
+	_spell_flash_mesh = MeshInstance3D.new()
+	_spell_flash_mesh.name = "SpellBurstFlash"
+	_spell_flash_mesh.mesh = _build_ring_mesh(0.28, 0.82, 16)
+	_spell_flash_mat = StandardMaterial3D.new()
+	_spell_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spell_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spell_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_spell_flash_mat.albedo_color = Color(0.32, 0.80, 1.0, 0.92)
+	_spell_flash_mat.emission_enabled = true
+	_spell_flash_mat.emission = Color(0.30, 0.78, 1.0, 1.0)
+	_spell_flash_mat.emission_energy_multiplier = 2.8
+	_spell_flash_mesh.material_override = _spell_flash_mat
+	_spell_flash_mesh.visible = false
+	_action_fx_root.add_child(_spell_flash_mesh)
+
+	_focus_highlight_ring = Node3D.new()
+	_focus_highlight_ring.name = "InteractFocusRing"
+	_focus_highlight_ring.visible = false
+	w.add_child(_focus_highlight_ring)
+
+	_focus_ring_mesh = MeshInstance3D.new()
+	_focus_ring_mesh.name = "FocusRingMesh"
+	_focus_ring_mesh.mesh = _build_ring_mesh(0.68, 0.86, 24)
+	_focus_ring_mat = StandardMaterial3D.new()
+	_focus_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_focus_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_focus_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_focus_ring_mat.albedo_color = Color(1.0, 0.84, 0.34, 0.86)
+	_focus_ring_mat.emission_enabled = true
+	_focus_ring_mat.emission = Color(1.0, 0.80, 0.28, 1.0)
+	_focus_ring_mat.emission_energy_multiplier = 2.2
+	_focus_ring_mesh.material_override = _focus_ring_mat
+	_focus_highlight_ring.add_child(_focus_ring_mesh)
+
+
+func _build_crescent_arc_mesh(r_inner: float, r_outer: float, segments: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_span: float = deg_to_rad(72.0)
+	for i: int in range(segments):
+		var t0: float = float(i) / float(segments)
+		var t1: float = float(i + 1) / float(segments)
+		var a0: float = lerpf(-half_span, half_span, t0)
+		var a1: float = lerpf(-half_span, half_span, t1)
+		var p0_in := Vector3(sin(a0) * r_inner, 0.0, -cos(a0) * r_inner)
+		var p0_out := Vector3(sin(a0) * r_outer, 0.0, -cos(a0) * r_outer)
+		var p1_in := Vector3(sin(a1) * r_inner, 0.0, -cos(a1) * r_inner)
+		var p1_out := Vector3(sin(a1) * r_outer, 0.0, -cos(a1) * r_outer)
+		st.add_vertex(p0_in)
+		st.add_vertex(p0_out)
+		st.add_vertex(p1_out)
+		st.add_vertex(p0_in)
+		st.add_vertex(p1_out)
+		st.add_vertex(p1_in)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_ring_mesh(r_inner: float, r_outer: float, segments: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in range(segments):
+		var a0: float = float(i) / float(segments) * TAU
+		var a1: float = float(i + 1) / float(segments) * TAU
+		var p0_in := Vector3(cos(a0) * r_inner, 0.06, sin(a0) * r_inner)
+		var p0_out := Vector3(cos(a0) * r_outer, 0.06, sin(a0) * r_outer)
+		var p1_in := Vector3(cos(a1) * r_inner, 0.06, sin(a1) * r_inner)
+		var p1_out := Vector3(cos(a1) * r_outer, 0.06, sin(a1) * r_outer)
+		st.add_vertex(p0_in)
+		st.add_vertex(p0_out)
+		st.add_vertex(p1_out)
+		st.add_vertex(p0_in)
+		st.add_vertex(p1_out)
+		st.add_vertex(p1_in)
+	st.generate_normals()
+	return st.commit()
+
+
+func trigger_swing_arc_fx(origin: Vector3, forward: Vector3) -> void:
+	if _swing_arc_mesh == null:
+		return
+	var yaw: float = atan2(-forward.x, -forward.z)
+	_swing_arc_mesh.global_position = origin + Vector3(0.0, -0.15, 0.0)
+	_swing_arc_mesh.rotation = Vector3(deg_to_rad(14.0), yaw, deg_to_rad(-16.0))
+	_swing_arc_mesh.scale = Vector3(1.0, 1.0, 1.0)
+	_swing_arc_mesh.visible = true
+	if _swing_arc_mat != null:
+		_swing_arc_mat.albedo_color = Color(1.0, 0.88, 0.46, 0.92)
+	_swing_arc_timer = _swing_arc_duration
+	_combat_fx_count += 1
+
+
+func trigger_spell_flash_fx(world_pos: Vector3, element: String) -> void:
+	if _spell_flash_mesh == null:
+		return
+	var col := Color(0.28, 0.78, 1.0, 0.92)
+	match element:
+		"fire":
+			col = Color(1.0, 0.44, 0.14, 0.94)
+		"ice":
+			col = Color(0.58, 0.92, 1.0, 0.94)
+		"water":
+			col = Color(0.22, 0.68, 1.0, 0.92)
+	_spell_flash_mesh.global_position = world_pos
+	_spell_flash_mesh.scale = Vector3(0.65, 0.65, 0.65)
+	_spell_flash_mesh.visible = true
+	if _spell_flash_mat != null:
+		_spell_flash_mat.albedo_color = col
+		_spell_flash_mat.emission = col
+	_spell_flash_timer = _spell_flash_duration
+	_combat_fx_count += 1
+
+
+func step_combat_and_focus_fx(delta: float) -> void:
+	var w: Variant = _world()
+	if _combat_feedback != null:
+		_combat_feedback.step(delta)
+	if _swing_arc_timer > 0.0:
+		_swing_arc_timer = maxf(0.0, _swing_arc_timer - delta)
+		if _swing_arc_mesh != null:
+			var t: float = 1.0 - (_swing_arc_timer / maxf(_swing_arc_duration, 0.01))
+			_swing_arc_mesh.rotate_y(delta * 10.5)
+			var sc: float = lerpf(0.95, 1.25, t)
+			_swing_arc_mesh.scale = Vector3(sc, sc, sc)
+			if _swing_arc_mat != null:
+				_swing_arc_mat.albedo_color.a = clampf((1.0 - t) * 0.92, 0.0, 1.0)
+			if _swing_arc_timer <= 0.0:
+				_swing_arc_mesh.visible = false
+
+	if _spell_flash_timer > 0.0:
+		_spell_flash_timer = maxf(0.0, _spell_flash_timer - delta)
+		if _spell_flash_mesh != null:
+			var t: float = 1.0 - (_spell_flash_timer / maxf(_spell_flash_duration, 0.01))
+			var sc: float = lerpf(0.65, 2.15, t)
+			_spell_flash_mesh.scale = Vector3(sc, sc, sc)
+			if _spell_flash_mat != null:
+				_spell_flash_mat.albedo_color.a = clampf((1.0 - t) * 0.94, 0.0, 1.0)
+			if _spell_flash_timer <= 0.0:
+				_spell_flash_mesh.visible = false
+
+	if _focus_highlight_ring != null and _focus_ring_visible:
+		var pulse: float = 1.0 + sin(float(Time.get_ticks_msec()) * 0.007) * 0.08
+		_focus_highlight_ring.global_position = _focus_target_pos
+		_focus_highlight_ring.scale = Vector3(pulse, 1.0, pulse)
+		_focus_highlight_ring.rotate_y(delta * 1.4)
+
+	if w != null:
+		for door_id: Variant in w._interactive_doors.keys():
+			var drec: Dictionary = w._interactive_doors[door_id] as Dictionary
+			var pnode: Variant = drec.get("pivot", null)
+			if typeof(pnode) == TYPE_OBJECT and is_instance_valid(pnode) and pnode is Node3D:
+				var cur_a: float = float(drec["current_angle_rad"])
+				var tgt_a: float = float(drec["target_angle_rad"])
+				if absf(cur_a - tgt_a) > 0.002:
+					cur_a = lerpf(cur_a, tgt_a, clampf(delta * 8.5, 0.0, 1.0))
+					drec["current_angle_rad"] = cur_a
+					(pnode as Node3D).rotation.y = cur_a
+					w._interactive_doors[door_id] = drec
+
+		for chest_id: Variant in w._interactive_chests.keys():
+			var crec: Dictionary = w._interactive_chests[chest_id] as Dictionary
+			var cnode: Variant = crec.get("node", null)
+			if cnode is Node3D and is_instance_valid(cnode):
+				var open_p: float = float(crec.get("open_progress", 0.0))
+				if bool(crec.get("opened", false)) and open_p < 1.0:
+					open_p = minf(1.0, open_p + delta * 5.0)
+					crec["open_progress"] = open_p
+					var pop_y: float = 1.0 + sin(open_p * PI) * 0.16
+					(cnode as Node3D).scale = Vector3(1.0 + open_p * 0.04, pop_y, 1.0 + open_p * 0.04)
+					w._interactive_chests[chest_id] = crec
+
+
+func apply_player_buff(buff_id: String, label: String, duration_s: float, color: Color) -> void:
+	_hud_buffs[buff_id] = {
+		"id": buff_id,
+		"label": label,
+		"remaining_s": duration_s,
+		"color": color,
+	}
+
+
+func update_environment_and_buffs(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if delta > 0.0:
+		var expired: Array[String] = []
+		for bid_raw: Variant in _hud_buffs.keys():
+			var bid: String = str(bid_raw)
+			var b: Dictionary = _hud_buffs[bid] as Dictionary
+			var rem: float = float(b.get("remaining_s", -1.0))
+			if rem > 0.0:
+				rem -= delta
+				if rem <= 0.0:
+					expired.append(bid)
+				else:
+					b["remaining_s"] = rem
+					_hud_buffs[bid] = b
+		for ek: String in expired:
+			_hud_buffs.erase(ek)
+
+	_env_refresh_accum += delta
+	if delta > 0.0 and _env_refresh_accum < 0.25:
+		return
+	_env_refresh_accum = 0.0
+
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	var w_info: Dictionary = w.WEATHER_MODES[w._weather_index]
+	var w_id: String = str(w_info["id"])
+	var w_label: String = str(w_info["label"])
+
+	var d_biome: Dictionary = DISTRICT_BIOMES.get(str(w._active_district_id), {"name": "烬冠高地", "base_temp_c": 17.0}) as Dictionary
+	var biome_name: String = str(d_biome["name"])
+	var temp_c: float = float(d_biome["base_temp_c"])
+
+	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer):
+		var b_res: Variant = null
+		if w._terrain_streamer.has_method("sample_environment"):
+			b_res = w._terrain_streamer.call("sample_environment", p_pos)
+		elif w._terrain_streamer.has_method("sample_biome_and_height"):
+			b_res = w._terrain_streamer.call("sample_biome_and_height", p_pos)
+		elif w._terrain_streamer.has_method("get_biome_at"):
+			b_res = w._terrain_streamer.call("get_biome_at", p_pos)
+		elif w._terrain_streamer.has_method("sample_biome"):
+			b_res = w._terrain_streamer.call("sample_biome", p_pos)
+		if b_res is Dictionary:
+			var bd: Dictionary = b_res as Dictionary
+			var b_str: String = str(bd.get("biome_name_cn", bd.get("name_zh", bd.get("biome", bd.get("name", ""))))).strip_edges()
+			if not b_str.is_empty():
+				if bool(bd.get("in_capital_bounds", false)):
+					biome_name = "%s (%s)" % [b_str, str(d_biome["name"])]
+				else:
+					biome_name = b_str
+			if bd.has("temperature_c"):
+				temp_c = float(bd["temperature_c"])
+			elif bd.has("height_m"):
+				temp_c -= clampf((float(bd["height_m"]) - 20.0) * 0.04, -3.0, 8.0)
+		elif b_res is String and not (b_res as String).strip_edges().is_empty():
+			biome_name = (b_res as String).strip_edges()
+
+	var hour_f: float = float(w._world_minutes) / 60.0
+	var diurnal: float = -4.5 if (hour_f < 6.0 or hour_f > 20.0) else (2.5 if (hour_f >= 11.0 and hour_f <= 16.0) else 0.0)
+	temp_c += diurnal + float(w_info.get("temp_offset_c", 0.0))
+
+	if w_id == "rain" or (w.hydro_anchor != null and p_pos.distance_to(w.hydro_anchor.global_position) < 4.5 and bool(w._sluice_open)):
+		apply_player_buff("wet", "Wet", 8.0, Color(0.24, 0.64, 0.96, 1.0))
+
+	var near_hearth: bool = false
+	for b: Dictionary in _braziers:
+		if bool(b.get("lit", false)) and p_pos.distance_to(b["pos"] as Vector3) <= 5.5:
+			near_hearth = true
+			break
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("query_heat_state"):
+		var hs_raw: Variant = _destruction_fire.call("query_heat_state", p_pos)
+		if hs_raw is Dictionary:
+			var h_state: String = str((hs_raw as Dictionary).get("state", "Neutral"))
+			if h_state == "Burning":
+				near_hearth = true
+				temp_c += 18.0
+				apply_player_buff("burning", "Burning", 5.0, Color(1.0, 0.32, 0.12, 1.0))
+			elif h_state == "Warm Hearth":
+				near_hearth = true
+	if near_hearth:
+		temp_c += 6.5
+		apply_player_buff("warm_hearth", "Warm Hearth", 6.0, Color(0.98, 0.56, 0.20, 1.0))
+	elif temp_c <= 10.5:
+		apply_player_buff("cold", "Cold", 6.0, Color(0.52, 0.84, 0.98, 1.0))
+
+	if w._station_economy != null and is_instance_valid(w._station_economy) and w._station_economy.has_method("get_active_food_buffs"):
+		var fbuffs: Array = w._station_economy.call("get_active_food_buffs") as Array
+		for fb_raw: Variant in fbuffs:
+			if fb_raw is Dictionary:
+				var fb: Dictionary = fb_raw as Dictionary
+				var fbid: String = str(fb.get("buff_id", ""))
+				if not fbid.is_empty() and not _hud_buffs.has(fbid):
+					apply_player_buff(fbid, str(fb.get("label_zh", fbid)), float(fb.get("duration_s", 180.0)), Color(0.46, 0.88, 0.44, 1.0))
+
+	if _weapon_bonus_pct > 0:
+		apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
+
+	if w._using_v04_wardrobe_sync and w._wardrobe_1p_sync != null and is_instance_valid(w._wardrobe_1p_sync):
+		var env_wet: float = 1.0 if (_hud_buffs.has("wet") or w_id == "rain") else 0.0
+		if w._wardrobe_1p_sync.has_method("set_environmental_wetness") and (delta == 0.0
+				or not w._wardrobe_1p_sync.has_method("get_wetness_01")
+				or float(w._wardrobe_1p_sync.call("get_wetness_01")) != env_wet):
+			w._wardrobe_1p_sync.call("set_environmental_wetness", env_wet)
+
+	if w.hud != null:
+		var list: Array[Dictionary] = []
+		for bid_raw: Variant in _hud_buffs.keys():
+			list.append(_hud_buffs[bid_raw] as Dictionary)
+		if w._using_v04_vessel_helm and w._vessel_helm_ctrl != null and is_instance_valid(w._vessel_helm_ctrl) and w._vessel_helm_ctrl.has_method("get_sailing_hud_state"):
+			var shud: Dictionary = w._vessel_helm_ctrl.call("get_sailing_hud_state") as Dictionary
+			if bool(shud.get("wind_buff_active", false)):
+				list.append({
+					"id": "sailing_wind_buff",
+					"label": str(shud.get("wind_buff_label", "顺风鼓帆")),
+					"remaining_s": -1.0,
+					"color": Color(0.32, 0.86, 0.76, 1.0),
+				})
+		if w._using_v04_wardrobe_sync and w._wardrobe_1p_sync != null and is_instance_valid(w._wardrobe_1p_sync) and w._wardrobe_1p_sync.has_method("build_hud_wardrobe_buffs"):
+			var wbuffs: Variant = w._wardrobe_1p_sync.call("build_hud_wardrobe_buffs")
+			if wbuffs is Array:
+				for wb: Variant in (wbuffs as Array):
+					if wb is Dictionary:
+						list.append(wb as Dictionary)
+		w.hud.update_environment_and_buffs(biome_name, temp_c, w_label, list)
+
+
+func toggle_combat_lock_on() -> Dictionary:
+	var w: Variant = _world()
+	if w != null and w.player != null and w.player.is_locked_on():
+		release_combat_lock()
+		return {"ok": true, "locked": false, "target_id": ""}
+	return acquire_nearest_hostile_lock(24.0)
+
+
+func acquire_nearest_hostile_lock(max_range: float = 24.0) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or w.player == null:
+		return {"ok": false, "locked": false}
+	var eff_range: float = minf(max_range, w.player.soft_lock_max_distance)
+	var p_pos: Vector3 = w.player.global_position
+	var fwd: Vector3 = get_player_forward()
+	var best_score: float = INF
+	var best_entry: Dictionary = {}
+	var best_node: Node3D = null
+
+	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("get_creatures"):
+		var creatures: Array = w._npc_ecology.call("get_creatures") as Array
+		for c_raw: Variant in creatures:
+			if not (c_raw is Dictionary):
+				continue
+			var c: Dictionary = c_raw as Dictionary
+			if not bool(c.get("alive", true)):
+				continue
+			var cnode: Variant = c.get("node", null)
+			if not (cnode is Node3D) or not is_instance_valid(cnode):
+				continue
+			var pos: Vector3 = (cnode as Node3D).global_position
+			var dist: float = p_pos.distance_to(pos)
+			if dist > eff_range:
+				continue
+			var is_hostile: bool = str(c.get("disposition", "passive")) == "hostile"
+			var dir: Vector3 = (pos - p_pos).normalized() if dist > 0.05 else fwd
+			var align: float = fwd.dot(dir)
+			var score: float = dist - align * 4.5 + (0.0 if is_hostile else 14.0)
+			if score < best_score:
+				best_score = score
+				best_entry = c
+				best_node = cnode as Node3D
+
+	for c: Dictionary in _fallback_creatures:
+		var cnode: Variant = c.get("node", null)
+		if not (cnode is Node3D) or not is_instance_valid(cnode):
+			continue
+		var pos: Vector3 = (cnode as Node3D).global_position
+		var dist: float = p_pos.distance_to(pos)
+		if dist > eff_range:
+			continue
+		var dir: Vector3 = (pos - p_pos).normalized() if dist > 0.05 else fwd
+		var score: float = dist - fwd.dot(dir) * 4.5
+		if score < best_score:
+			best_score = score
+			best_entry = c
+			best_node = cnode as Node3D
+
+	if best_node == null:
+		if w.hud != null:
+			w.hud.show_toast("附近 %.0fm 内无敌对锁定目标" % eff_range, 1.2)
+		return {"ok": false, "locked": false, "reason": "no_hostile_in_range"}
+
+	var tid: String = str(best_entry.get("id", best_node.name))
+	if not w.player.set_lock_on_target(tid, best_node):
+		return {"ok": false, "locked": false, "reason": "lock_rejected"}
+
+	_lock_target_id = tid
+	_locked_creature_ref = best_entry
+	step_lock_on_hud()
+	if w.hud != null:
+		var tname: String = str(best_entry.get("name_zh", best_entry.get("name", tid)))
+		w.hud.show_toast("已锁定目标: %s [中键/R 取消]" % tname, 1.4)
+	return {"ok": true, "locked": true, "target_id": tid}
+
+
+func release_combat_lock() -> void:
+	var w: Variant = _world()
+	_lock_target_id = ""
+	_locked_creature_ref.clear()
+	if w != null:
+		if w.player != null:
+			w.player.clear_lock_on_target()
+		if w.hud != null:
+			w.hud.update_lock_on_target(false, "", 0.0, 100.0, "", Vector2.ZERO, false)
+
+
+func get_lock_on_state() -> Dictionary:
+	var w: Variant = _world()
+	var locked: bool = w != null and w.player != null and w.player.is_locked_on()
+	return {
+		"locked": locked,
+		"target_id": w.player.get_locked_target_id() if locked else "",
+		"hud_visible": w.hud.is_lock_on_visible() if (w != null and w.hud != null) else false,
+	}
+
+
+func step_lock_on_hud() -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null:
+		return
+	if w.player == null or not w.player.is_locked_on():
+		if w.hud.is_lock_on_visible():
+			w.hud.update_lock_on_target(false, "", 0.0, 100.0, "", Vector2.ZERO, false)
+		return
+	var tnode: Node3D = w.player.get_locked_target_node()
+	if tnode == null or not is_instance_valid(tnode):
+		release_combat_lock()
+		return
+	if _locked_creature_ref.has("alive") and not bool(_locked_creature_ref.get("alive", true)):
+		release_combat_lock()
+		return
+
+	var wpos: Vector3 = tnode.global_position + Vector3(0.0, 1.15, 0.0)
+	var cam: Camera3D = w.player.camera
+	var on_screen: bool = true
+	var screen_pt := Vector2(640.0, 320.0)
+	if cam != null:
+		on_screen = not cam.is_position_behind(wpos)
+		if on_screen:
+			screen_pt = cam.unproject_position(wpos)
+
+	var tname: String = str(_locked_creature_ref.get("name_zh", _locked_creature_ref.get("name", w.player.get_locked_target_id())))
+	var hp_val: float = float(_locked_creature_ref.get("hp", 100.0))
+	var max_hp_val: float = float(_locked_creature_ref.get("max_hp", 100.0))
+	var elem_st: String = str(_locked_creature_ref.get("element_status", _locked_creature_ref.get("status", "")))
+	w.hud.update_lock_on_target(true, tname, hp_val, max_hp_val, elem_st, screen_pt, on_screen)
+
+
+func select_hotbar_slot(slot_index: int) -> int:
+	var w: Variant = _world()
+	if slot_index != 1 and is_instance_valid(_hunt) and _hunt.active():
+		_hunt.action("cancel")
+	_active_hotbar_slot = clampi(slot_index, 1, 8)
+	if w != null:
+		w.call("_play_sfx", "ui_click")
+		if w.player != null and w.player.has_method("set_viewmodel_slot") and not (is_instance_valid(_hunt) and _hunt.active()):
+			w.player.set_viewmodel_slot(_active_hotbar_slot)
+		var catalog_name: String = _hunt.sync_slot() if is_instance_valid(_hunt) else ""
+		if w.hud != null:
+			w.hud.set_active_hotbar_slot(_active_hotbar_slot, false)
+			var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "精铁矿镐", "热麦饼干粮", "烬火提灯", "王城舆图"]
+			if not catalog_name.is_empty():
+				slot_names[0] = catalog_name
+			w.hud.show_toast("已切换至 [%d] %s" % [_active_hotbar_slot, slot_names[_active_hotbar_slot - 1]], 1.2)
+			if _active_hotbar_slot == 8:
+				w.hud.open_panel("map")
+	return _active_hotbar_slot
+
+
+func trigger_primary_action() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	if is_instance_valid(_hunt) and _hunt.active():
+		return _hunt.action("primary_press")
+	if w.player != null and w.player.is_in_attack_recovery() and _active_hotbar_slot != 2:
+		w.player.buffer_input_action("attack")
+		return {"ok": true, "buffered": true, "slot": _active_hotbar_slot}
+
+	var origin: Vector3 = w.player.get_muzzle_origin() if w.player != null else w.global_position
+	var forward: Vector3 = get_combat_aim_forward(origin)
+	var hit_point: Vector3 = origin + forward * 5.0
+
+	match _active_hotbar_slot:
+		1:
+			trigger_swing_arc_fx(origin, forward)
+			if w.player != null and w.player.has_method("trigger_viewmodel_action"):
+				w.player.trigger_viewmodel_action("swing")
+			w.call("_play_sfx", "sword_swing", origin)
+			if w.player != null:
+				w.player.start_attack_recovery(0.20)
+				w.player.add_camera_shake(0.08, forward)
+			var base_dmg: float = 28.0 * (1.0 + float(_weapon_bonus_pct) * 0.01)
+			if w.player != null and w.player.is_turn_based_mode():
+				base_dmg *= 1.15
+			if w.vfx_pool != null and not bool(w._is_headless):
+				w.vfx_pool.spawn_routed_effect("hit_spark", origin + forward * 1.8, -forward, forward * 2.5, 1.1, 60, -1)
+			var dealt: Dictionary = apply_elemental_hit(origin, forward, base_dmg, "physical")
+			var active_combat_set: String = "1h_sword"
+			var active_weapon_cls: String = "1h_sword"
+			if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+				var ce_sw: Variant = null
+				if _combat_ecology_loop.has_method("perform_weapon_attack"):
+					ce_sw = _combat_ecology_loop.call("perform_weapon_attack", origin, forward, w.player, w._hero_avatar_rig_v2)
+				elif _combat_ecology_loop.has_method("perform_sword_combo"):
+					ce_sw = _combat_ecology_loop.call("perform_sword_combo", origin, forward, w.player)
+				if ce_sw is Dictionary:
+					dealt["combat_ecology_combo"] = ce_sw
+					active_combat_set = str((ce_sw as Dictionary).get("combat_set_id", active_combat_set))
+					active_weapon_cls = str((ce_sw as Dictionary).get("weapon_class", active_weapon_cls))
+			var dest_res: Dictionary = apply_destruction_impact(origin + forward * 2.1, 1.9, base_dmg, "physical")
+			submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0)
+			return {
+				"ok": true,
+				"slot": 1,
+				"action": "sword_slash",
+				"combat_set_id": active_combat_set,
+				"weapon_class": active_weapon_cls,
+				"result": dealt,
+				"destruction": dest_res,
+				"fx_count": _combat_fx_count,
+			}
+		2:
+			var scoop_res: Dictionary = w.call("mill_scoop_water", 6.0) as Dictionary
+			if bool(scoop_res.get("ok", false)):
+				return {"ok": true, "slot": 2, "action": "bucket_scoop", "mill_receipt": scoop_res}
+			return {"ok": false, "slot": 2, "action": "bucket_scoop", "reason": str(scoop_res.get("reason", "scoop_rejected"))}
+		3:
+			return cast_water_spell(origin, forward, hit_point)
+		4:
+			return cast_fire_spell(origin, forward, hit_point)
+		5:
+			if w.player != null and w.player.has_method("trigger_viewmodel_action"):
+				w.player.trigger_viewmodel_action("mine")
+			w.call("_play_sfx", "hit_impact", origin)
+			if w.player != null:
+				w.player.start_attack_recovery(0.22)
+				w.player.add_camera_shake(0.07, forward)
+			var mine_dmg: float = 24.0
+			var mine_dest: Dictionary = apply_destruction_impact(origin + forward * 2.2, 2.1, mine_dmg, "physical")
+			submit_canonical_melee_attack(mine_dmg, int(mine_dest.get("hit_count", 0)) > 0)
+			return {"ok": true, "slot": 5, "action": "pickaxe_mine", "destruction": mine_dest}
+		6:
+			if bool(w.call("_eat_travel_ration")):
+				return {"ok": true, "slot": 6, "action": "eat_ration"}
+			return {"ok": false, "slot": 6, "reason": "no_ration"}
+		7:
+			w.call("_play_sfx", "ui_click", origin)
+			if w.hud != null:
+				w.hud.show_toast("烬火提灯已高举照明", 1.4)
+			return {"ok": true, "slot": 7, "action": "lantern_raise"}
+		8:
+			if w.hud != null:
+				w.hud.open_panel("map")
+			return {"ok": true, "slot": 8, "action": "open_map"}
+
+	return {"ok": false}
+
+
+func apply_destruction_impact(world_pos: Vector3, radius: float, damage: float, element: String) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _destruction_fire == null or not is_instance_valid(_destruction_fire) or not _destruction_fire.has_method("apply_impact"):
+		return {}
+	var res: Dictionary = _destruction_fire.call("apply_impact", world_pos, radius, damage, element, w._runtime_node) as Dictionary
+	var hit_cnt: int = int(res.get("hit_count", 0))
+	if hit_cnt > 0:
+		w.call("_play_sfx", "hit_impact", world_pos)
+	var loot: Dictionary = res.get("salvage_loot", {}) as Dictionary
+	if not loot.is_empty():
+		var parts: PackedStringArray = PackedStringArray()
+		for k_raw: Variant in loot.keys():
+			var ik: String = str(k_raw)
+			var qty: int = int(loot[k_raw])
+			if qty > 0:
+				w._inventory[ik] = int(w._inventory.get(ik, 0)) + qty
+				parts.append("+%d %s" % [qty, ik])
+		w.call("_play_sfx", "coin_clink", world_pos)
+		if w.hud != null and not parts.is_empty():
+			w.hud.spawn_world_popup(world_pos + Vector3(0.0, 1.2, 0.0), " ".join(parts), Color(1.0, 0.88, 0.36, 1.0), 1.1, w.player.camera if w.player != null else null)
+		w.call("_refresh_hud_panels")
+	var shat: Array = res.get("shattered_ids", []) as Array
+	if not shat.is_empty() and w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and w._terrain_streamer.has_method("sample_biome_and_height"):
+		var s_info: Dictionary = w._terrain_streamer.call("sample_biome_and_height", world_pos) as Dictionary
+		if not bool(s_info.get("in_capital_bounds", true)):
+			w.call("apply_terrain_crater_edit", world_pos, 2.4, -0.35)
+	return res
+
+
+func submit_canonical_melee_attack(base_dmg: float, did_hit: bool) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _rust_skirmish_hits >= 4:
+		_rust_skirmish_hits = 0
+		w.call("submit_runtime_command", "combat_start", {
+			"encounter_id": "enc_skirmish_%d" % int(w._cmd_seq),
+			"mode": "turn_based" if (w.player != null and w.player.is_turn_based_mode()) else "realtime",
+		})
+	_rust_skirmish_hits += 1
+	w.call("submit_runtime_command", "combat_attack", {
+		"caster_id": "hero",
+		"target_id": "dummy_raider",
+		"skill_id": "longsword_slash",
+		"base_damage": minf(base_dmg, 20.0),
+		"element": "physical",
+		"hit": did_hit,
+	})
+
+
+func trigger_alternate_action() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	if is_instance_valid(_hunt) and _hunt.active():
+		return _hunt.action("alternate_press")
+	var origin: Vector3 = w.player.get_muzzle_origin() if w.player != null else w.global_position
+	var forward: Vector3 = get_player_forward()
+	match _active_hotbar_slot:
+		1:
+			w.call("_play_sfx", "guard_clang", origin)
+			if w.player != null:
+				w.player.restore_vitals(4.0, 12.0)
+			if w.hud != null:
+				w.hud.push_log("长剑格挡架势: 恢复少量体力与护盾。", "action")
+			w.call("submit_runtime_command", "combat_action", {"actor": "hero", "action": "guard"})
+			return {"ok": true, "action": "guard"}
+		2:
+			var cur_bucket_l: float = float(w._last_rust_mill_state.get("bucket_liters", 0.0))
+			var pour_amt: float = cur_bucket_l if cur_bucket_l > 0.01 else 6.0
+			var pour_res: Dictionary = w.call("mill_pour_trough", pour_amt) as Dictionary
+			if bool(pour_res.get("ok", false)):
+				var pour_pt: Vector3 = origin + forward * 2.5
+				var quenched_b: int = check_water_on_braziers(pour_pt, 4.0)
+				if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+					var qres: Dictionary = _destruction_fire.call("quench_at", pour_pt, 4.2, 8.0, "bucket_pour") as Dictionary
+					quenched_b += int(qres.get("quenched_count", 0))
+				if quenched_b > 0:
+					w.call("_play_sfx", "steam_hiss", pour_pt)
+				return {"ok": true, "action": "bucket_pour", "mill_receipt": pour_res}
+			return {"ok": false, "action": "bucket_pour", "reason": str(pour_res.get("reason", "pour_rejected"))}
+		_:
+			return trigger_primary_action()
+
+
+func cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	if _mana < 12.0:
+		w.call("_play_sfx", "ui_error")
+		if w.hud != null:
+			w.hud.show_toast("魔力不足, 等待恢复...")
+		return {"ok": false, "reason": "low_mana"}
+	_mana = maxf(0.0, _mana - 12.0)
+	_spell_cast_id += 1
+	trigger_spell_flash_fx(origin + forward * 1.4, "water")
+	if w.player != null and w.player.has_method("trigger_viewmodel_action"):
+		w.player.trigger_viewmodel_action("cast")
+	w.call("_play_sfx", "spell_water", origin)
+	if w.player != null:
+		w.player.start_attack_recovery(0.18)
+		w.player.add_fov_kick(2.4)
+
+	var spell_ok: bool = true
+	if w.water_spell != null:
+		var caster_state: Dictionary = {"aim_dir": forward, "mana": _mana + 12.0, "cooldown_remaining_s": 0.0, "active_cast_seq": _spell_cast_id}
+		var source: Dictionary = {"type": "water_store", "store_id": "caster_reservoir"}
+		var shape: Dictionary = {"type": "orb", "radius_m": 0.16, "speed_mps": 9.0}
+		var prep: Dictionary = w.water_spell.prepare_spell(caster_state, source, "orb", shape, 80.0, _spell_cast_id)
+		spell_ok = bool(prep.get("ok", false))
+		if spell_ok:
+			var inj: Dictionary = prep.get("injection", {}) as Dictionary
+			w.water_spell.schedule_gpu_injection(w.mpm_controller, inj, 0.05, 0.05, origin + forward * 1.2, 6, 0, int(w._mpm_particle_cursor))
+			w._mpm_particle_cursor = (int(w._mpm_particle_cursor) + 6) % maxi(w.mpm_controller.max_particles if w.mpm_controller != null else 64, 64)
+
+	if w.vfx_pool != null and not bool(w._is_headless):
+		w.vfx_pool.spawn_routed_effect("splash", hit_point, Vector3.UP, forward * 4.5, 1.3, 70, -1)
+		w.vfx_pool.spawn_routed_effect("mist_spray", hit_point, Vector3.UP, Vector3.UP * 1.8, 1.0, 50, -1)
+
+	var extinguished: int = check_water_on_braziers(hit_point, 5.5)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+		var q_res: Dictionary = _destruction_fire.call("quench_at", hit_point, 5.2, 8.0, "water_spell") as Dictionary
+		extinguished += int(q_res.get("quenched_count", 0))
+	var dest_w: Dictionary = apply_destruction_impact(hit_point, 3.0, 20.0, "water")
+	extinguished += int(dest_w.get("quenched_cells", 0))
+	if extinguished > 0:
+		w.call("_play_sfx", "steam_hiss", hit_point)
+	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 20.0, "water")
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("cast_elemental_staff"):
+		_combat_ecology_loop.call("cast_elemental_staff", "water", origin, forward, w.player)
+	w.call("submit_runtime_command", "cast_spell", {
+		"element": "water",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"extinguished": extinguished,
+		"hit": bool(hit_res.get("hit", false)),
+	})
+	if w.hud != null:
+		w.hud.push_log("施放 [涌泉水术]: 水压冲击生效%s。" % (" (扑灭明火并升起蒸汽!)" if extinguished > 0 else ""), "action")
+	return {"ok": true, "element": "water", "spell_ledger_ok": spell_ok, "extinguished": extinguished}
+
+
+func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	if _mana < 14.0:
+		w.call("_play_sfx", "ui_error")
+		if w.hud != null:
+			w.hud.show_toast("魔力不足, 等待恢复...")
+		return {"ok": false, "reason": "low_mana"}
+	_mana = maxf(0.0, _mana - 14.0)
+	trigger_spell_flash_fx(origin + forward * 1.4, "fire")
+	if w.player != null and w.player.has_method("trigger_viewmodel_action"):
+		w.player.trigger_viewmodel_action("cast")
+	w.call("_play_sfx", "spell_fire", origin)
+	if w.player != null:
+		w.player.start_attack_recovery(0.18)
+		w.player.add_fov_kick(3.2)
+
+	if w.vfx_pool != null and not bool(w._is_headless):
+		w.vfx_pool.spawn_routed_effect("flame", hit_point, Vector3.UP, forward * 4.0, 1.4, 75, -1)
+		w.vfx_pool.spawn_routed_effect("sparks", hit_point, Vector3.UP, Vector3.UP * 2.5, 1.1, 60, -1)
+
+	var ignited: int = check_fire_on_braziers(hit_point, 5.5)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("ignite_at"):
+		var ig_res: Dictionary = _destruction_fire.call("ignite_at", hit_point, 1.35) as Dictionary
+		if bool(ig_res.get("ok", false)):
+			ignited += 1
+	apply_destruction_impact(hit_point, 2.8, 30.0, "fire")
+	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and w._terrain_streamer.has_method("sample_biome_and_height"):
+		var s_f: Dictionary = w._terrain_streamer.call("sample_biome_and_height", hit_point) as Dictionary
+		if not bool(s_f.get("in_capital_bounds", true)):
+			w.call("apply_terrain_crater_edit", hit_point, 2.5, -0.40)
+	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 30.0, "fire")
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("cast_elemental_staff"):
+		_combat_ecology_loop.call("cast_elemental_staff", "fire", origin, forward, w.player)
+	w.call("submit_runtime_command", "cast_spell", {
+		"element": "fire",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"ignited": ignited,
+		"hit": bool(hit_res.get("hit", false)),
+	})
+	if w.hud != null:
+		w.hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆与3D火势并升起热羽流!)" if ignited > 0 else ""), "action")
+	return {"ok": true, "element": "fire", "ignited": ignited}
+
+
+func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	if _mana < 14.0:
+		w.call("_play_sfx", "ui_error")
+		if w.hud != null:
+			w.hud.show_toast("魔力不足, 等待恢复...")
+		return {"ok": false, "reason": "low_mana"}
+	_mana = maxf(0.0, _mana - 14.0)
+	_spell_cast_id += 1
+	trigger_spell_flash_fx(origin + forward * 1.4, "ice")
+	w.call("_play_sfx", "spell_ice", origin)
+	if w.player != null:
+		w.player.start_attack_recovery(0.18)
+		w.player.add_fov_kick(2.8)
+
+	if w.water_spell != null:
+		var caster_state: Dictionary = {"aim_dir": forward, "mana": _mana + 14.0, "cooldown_remaining_s": 0.0, "active_cast_seq": _spell_cast_id}
+		w.water_spell.prepare_spell(caster_state, {"type": "water_store", "store_id": "caster_reservoir"}, "freeze", {"type": "zone", "radius_m": 0.14}, 60.0, _spell_cast_id)
+
+	if w.vfx_pool != null and not bool(w._is_headless):
+		w.vfx_pool.spawn_routed_effect("ice_shards", hit_point, Vector3.UP, forward * 3.5, 1.3, 75, -1)
+
+	var cooled: int = check_water_on_braziers(hit_point, 5.0)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+		var q_ice: Dictionary = _destruction_fire.call("quench_at", hit_point, 4.2, 6.0, "ice_spell") as Dictionary
+		cooled += int(q_ice.get("quenched_count", 0))
+	apply_destruction_impact(hit_point, 2.6, 24.0, "ice")
+	var hit_res: Dictionary = apply_elemental_hit(origin, forward, 24.0, "ice")
+	if cooled > 0 or bool(hit_res.get("hit", false)):
+		w.call("_play_sfx", "ice_shatter", hit_point)
+	w.call("submit_runtime_command", "cast_spell", {
+		"element": "ice",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"cooled": cooled,
+		"hit": bool(hit_res.get("hit", false)),
+	})
+	if w.hud != null:
+		w.hud.push_log("施放 [霜晶冰术]: 霜冻相变与减速生效。", "action")
+	return {"ok": true, "element": "ice", "cooled": cooled}
+
+
+func check_water_on_braziers(center: Vector3, radius: float) -> int:
+	var w: Variant = _world()
+	var count: int = 0
+	for i: int in range(_braziers.size()):
+		var b: Dictionary = _braziers[i]
+		if bool(b["lit"]) and (b["pos"] as Vector3).distance_to(center) <= radius:
+			b["lit"] = false
+			var em: MeshInstance3D = b.get("ember_mesh", null) as MeshInstance3D
+			if em != null:
+				em.visible = false
+			var lg: OmniLight3D = b.get("light", null) as OmniLight3D
+			if lg != null:
+				lg.light_energy = 0.0
+			var pid: String = str(b.get("plume_id", ""))
+			if w != null and not pid.is_empty() and w.weather_vol != null:
+				w.weather_vol.set_heat_source_active(pid, false)
+			if w != null and w.vfx_pool != null and not bool(w._is_headless):
+				w.vfx_pool.spawn_routed_effect("steam", (b["pos"] as Vector3) + Vector3(0.0, 1.1, 0.0), Vector3.UP, Vector3.UP * 1.8, 1.4, 80, -1)
+			if w != null and w.hud != null:
+				w.hud.spawn_world_popup((b["pos"] as Vector3) + Vector3(0.0, 1.5, 0.0), "VAPORIZE!", Color(0.84, 0.94, 1.0, 1.0), 1.35, w.player.camera if w.player != null else null)
+			_braziers[i] = b
+			count += 1
+	return count
+
+
+func check_fire_on_braziers(center: Vector3, radius: float) -> int:
+	var w: Variant = _world()
+	var count: int = 0
+	for i: int in range(_braziers.size()):
+		var b: Dictionary = _braziers[i]
+		if not bool(b["lit"]) and (b["pos"] as Vector3).distance_to(center) <= radius:
+			b["lit"] = true
+			var em: MeshInstance3D = b.get("ember_mesh", null) as MeshInstance3D
+			if em != null:
+				em.visible = true
+			var lg: OmniLight3D = b.get("light", null) as OmniLight3D
+			if lg != null:
+				lg.light_energy = 1.6
+			var pid: String = str(b.get("plume_id", ""))
+			if w != null and not pid.is_empty() and w.weather_vol != null:
+				w.weather_vol.set_heat_source_active(pid, true, 260.0)
+			if w != null and w.hud != null:
+				w.hud.spawn_world_popup((b["pos"] as Vector3) + Vector3(0.0, 1.5, 0.0), "IGNITED!", Color(1.0, 0.56, 0.18, 1.0), 1.25, w.player.camera if w.player != null else null)
+			_braziers[i] = b
+			count += 1
+	return count
+
+
+func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, element: String) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"hit": false}
+	var cam: Camera3D = w.player.camera if w.player != null else null
+
+	if w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("is_in_dungeon") and bool(w._dungeon_delve.call("is_in_dungeon")):
+		var d_mons: Array = w._dungeon_delve.call("get_active_monsters") as Array if w._dungeon_delve.has_method("get_active_monsters") else []
+		for m_raw: Variant in d_mons:
+			if not (m_raw is Dictionary):
+				continue
+			var m: Dictionary = m_raw as Dictionary
+			if not bool(m.get("alive", true)):
+				continue
+			var mnode: Variant = m.get("node", null)
+			if not (mnode is Node3D) or not is_instance_valid(mnode):
+				continue
+			var mpos: Vector3 = (mnode as Node3D).global_position
+			var dv: Vector3 = mpos - origin
+			if dv.length() <= 6.5 and (dv.length() < 0.2 or dv.normalized().dot(forward) > 0.25):
+				var next_hp_m: float = maxf(0.0, float(m.get("hp", 60.0)) - damage)
+				m["hp"] = next_hp_m
+				w.call("_play_sfx", "hit_impact", mpos)
+				if w.player != null:
+					w.player.trigger_impact_hitstop(0.045, 0.20, 3.2, forward)
+				if w.hud != null:
+					w.hud.spawn_world_popup(mpos + Vector3(0.0, 1.4, 0.0), "-%d" % int(round(damage)), color_for_element(element), 1.15, cam)
+				var defeated: bool = false
+				if next_hp_m <= 0.0 and w._dungeon_delve.has_method("defeat_dungeon_monster"):
+					w._dungeon_delve.call("defeat_dungeon_monster", str(m.get("id", "")))
+					defeated = true
+					w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 25
+					w.call("_play_sfx", "coin_clink", mpos)
+					w.call("_refresh_hud_panels")
+				return {"hit": true, "target_id": str(m.get("id", "")), "damage": damage, "element": element, "defeated": defeated}
+
+	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("apply_player_attack"):
+		var res: Variant = w._npc_ecology.call("apply_player_attack", origin, forward, damage, element)
+		if res is Dictionary:
+			var rdict: Dictionary = res as Dictionary
+			var did_hit: bool = bool(rdict.get("hit", false)) or int(rdict.get("hit_count", 0)) > 0
+			rdict["hit"] = did_hit
+			if did_hit:
+				w.call("_complete_quest", "q_wilds_hunt")
+				var reactions: Array = rdict.get("reactions", []) as Array
+				var has_reaction: bool = not reactions.is_empty()
+				w.call("_play_sfx", "hit_crit" if has_reaction else "hit_impact", origin + forward * 2.5)
+				if reactions.has("vaporize_steam") or reactions.has("vaporize"):
+					w.call("_play_sfx", "steam_hiss", origin + forward * 2.5)
+				elif reactions.has("shatter") or reactions.has("freeze"):
+					w.call("_play_sfx", "ice_shatter", origin + forward * 2.5)
+				if w.player != null:
+					w.player.trigger_impact_hitstop(0.045, 0.30 if has_reaction else 0.18, 4.8 if has_reaction else 3.2, forward)
+				spawn_combat_hit_popups_from_ecology(rdict, origin + forward * 2.8, cam)
+			return rdict
+
+	var best_idx: int = -1
+	var best_dist: float = 9.0
+	for i: int in range(_fallback_creatures.size()):
+		var c: Dictionary = _fallback_creatures[i]
+		var cnode: Node3D = c.get("node", null) as Node3D
+		if cnode == null or not is_instance_valid(cnode):
+			continue
+		var delta_v: Vector3 = cnode.global_position - origin
+		var d: float = delta_v.length()
+		if d <= best_dist and delta_v.normalized().dot(forward) > 0.35:
+			best_dist = d
+			best_idx = i
+
+	if best_idx < 0:
+		return {"hit": false}
+
+	var target: Dictionary = _fallback_creatures[best_idx]
+	var prev_status: String = str(target.get("status", "normal"))
+	var eff_dmg: float = damage
+	var combo_note: String = ""
+	var reaction_banner: String = ""
+	if element == "fire" and prev_status == "wet":
+		eff_dmg *= 1.4
+		combo_note = " [蒸发增伤!]"
+		reaction_banner = "VAPORIZE!"
+	elif element == "ice" and prev_status == "wet":
+		eff_dmg *= 1.35
+		combo_note = " [霜冻碎冰!]"
+		reaction_banner = "FROZEN!"
+	elif element == "physical" and prev_status == "chilled":
+		eff_dmg *= 1.40
+		combo_note = " [碎冰重击!]"
+		reaction_banner = "SHATTER!"
+	target["status"] = "wet" if element == "water" else ("burning" if element == "fire" else ("chilled" if element == "ice" else prev_status))
+
+	var tnode: Node3D = target.get("node", null) as Node3D
+	var hit_pos: Vector3 = (tnode.global_position + Vector3(0.0, 1.4, 0.0)) if (tnode != null and is_instance_valid(tnode)) else (origin + forward * 2.5)
+	if w.player != null:
+		w.player.trigger_impact_hitstop(0.045, 0.28 if not reaction_banner.is_empty() else 0.18, 4.5 if not reaction_banner.is_empty() else 3.2, forward)
+	if w.hud != null:
+		w.hud.spawn_world_popup(hit_pos, "-%d" % int(round(eff_dmg)), color_for_element(element), 1.15, cam)
+		if not reaction_banner.is_empty():
+			w.hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.45, 0.0), reaction_banner, Color(1.0, 0.86, 0.30, 1.0), 1.45, cam)
+
+	var next_hp: float = maxf(0.0, float(target["hp"]) - eff_dmg)
+	if next_hp <= 0.0:
+		target["hp"] = float(target["max_hp"])
+		w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 15
+		w.call("_complete_quest", "q_wilds_hunt")
+		if w.hud != null:
+			w.hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.8, 0.0), "+15g", Color(1.0, 0.88, 0.34, 1.0), 1.1, cam)
+			w.hud.push_log("击败 %s%s! 缴获 15 铜币, 目标已在荒野重生。" % [str(target["name"]), combo_note], "action")
+	else:
+		target["hp"] = next_hp
+		if w.hud != null:
+			w.hud.push_log("命中 %s 造成 %.0f (%s)%s, 剩余 %.0f/%.0f。" % [str(target["name"]), eff_dmg, element, combo_note, next_hp, float(target["max_hp"])], "action")
+	_fallback_creatures[best_idx] = target
+	return {"hit": true, "target_id": str(target["id"]), "damage": eff_dmg, "element": element, "reaction": reaction_banner}
+
+
+func spawn_combat_hit_popups_from_ecology(rdict: Dictionary, default_pos: Vector3, cam: Camera3D) -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null:
+		return
+	var hits: Array = rdict.get("hits", []) as Array
+	var creatures: Array = w._npc_ecology.call("get_creatures") as Array if (w._npc_ecology != null and w._npc_ecology.has_method("get_creatures")) else []
+	for h_raw: Variant in hits:
+		if not (h_raw is Dictionary):
+			continue
+		var h: Dictionary = h_raw as Dictionary
+		var cid: String = str(h.get("creature_id", ""))
+		var pop_pos: Vector3 = default_pos
+		for c_raw: Variant in creatures:
+			if c_raw is Dictionary and str((c_raw as Dictionary).get("id", "")) == cid:
+				var cn: Variant = (c_raw as Dictionary).get("node", null)
+				if cn is Node3D and is_instance_valid(cn):
+					pop_pos = (cn as Node3D).global_position + Vector3(0.0, 1.4, 0.0)
+				break
+		var dmg: float = float(h.get("damage", 0.0))
+		var elem: String = str(h.get("element", "physical"))
+		w.hud.spawn_world_popup(pop_pos, "-%d" % int(round(dmg)), color_for_element(elem), 1.15, cam)
+		var react_banner: String = reaction_banner_text(str(h.get("reaction", "")))
+		if not react_banner.is_empty():
+			w.hud.spawn_world_popup(pop_pos + Vector3(0.0, 0.45, 0.0), react_banner, Color(1.0, 0.88, 0.32, 1.0), 1.45, cam)
+		if bool(h.get("defeated", false)):
+			w.hud.spawn_world_popup(pop_pos + Vector3(0.0, 0.85, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
+
+
+func reaction_banner_text(raw_reaction: String) -> String:
+	match raw_reaction.strip_edges().to_lower():
+		"vaporize_steam", "vaporize":
+			return "VAPORIZE!"
+		"freeze", "frozen":
+			return "FROZEN!"
+		"shatter":
+			return "SHATTER!"
+		"thermal_shock":
+			return "THERMAL SHOCK!"
+		"melt":
+			return "MELT!"
+		_:
+			return ""
+
+
+func color_for_element(element: String) -> Color:
+	match element.to_lower():
+		"fire":
+			return Color(1.0, 0.46, 0.20, 1.0)
+		"ice":
+			return Color(0.58, 0.92, 1.0, 1.0)
+		"water":
+			return Color(0.32, 0.78, 1.0, 1.0)
+		_:
+			return Color(1.0, 0.94, 0.74, 1.0)
+
+
+func get_player_forward() -> Vector3:
+	var w: Variant = _world()
+	if w != null and w.player != null and w.player.camera != null:
+		var fwd: Vector3 = -w.player.camera.global_transform.basis.z
+		if fwd.length_squared() > 1e-6:
+			return fwd.normalized()
+	if w != null and w.player != null:
+		return (Basis(Vector3.UP, w.player._yaw_rad) * Vector3(0.0, 0.0, -1.0)).normalized()
+	return Vector3(0.0, 0.0, -1.0)
+
+
+func get_combat_aim_forward(origin: Vector3) -> Vector3:
+	var w: Variant = _world()
+	if w != null and w.player != null and w.player.is_locked_on():
+		var tnode: Node3D = w.player.get_locked_target_node()
+		if tnode != null and is_instance_valid(tnode):
+			var d: Vector3 = (tnode.global_position + Vector3(0.0, 0.9, 0.0)) - origin
+			if d.length_squared() > 1e-4:
+				return d.normalized()
+	return get_player_forward()
+
+
+func spawn_brazier(parent_node: Node3D, spec: Dictionary) -> void:
+	var w: Variant = _world()
+	var root := Node3D.new()
+	root.name = "Brazier_" + str(spec["id"])
+	root.position = spec["pos"] as Vector3
+	parent_node.add_child(root)
+
+	var bowl := MeshInstance3D.new()
+	bowl.mesh = LocalGeometry.lathe(0.52, 0.34, 0.85, 14, Color(0.22, 0.22, 0.24, 1.0))
+	bowl.position = Vector3(0.0, 0.425, 0.0)
+	var iron := StandardMaterial3D.new()
+	iron.vertex_color_use_as_albedo = true
+	iron.metallic = 0.7
+	iron.roughness = 0.45
+	bowl.material_override = iron
+	root.add_child(bowl)
+
+	var ember := MeshInstance3D.new()
+	ember.mesh = LocalGeometry.dome(0.32, 0.24, 0.32, 6, 12, Color(1.0, 0.42, 0.12, 1.0))
+	ember.position = Vector3(0.0, 0.92, 0.0)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.albedo_color = Color(1.0, 0.42, 0.12, 1.0)
+	ember_mat.emission_enabled = true
+	ember_mat.emission = Color(1.0, 0.44, 0.10, 1.0)
+	ember_mat.emission_energy_multiplier = 2.6
+	ember.material_override = ember_mat
+	ember.visible = bool(spec["lit"])
+	root.add_child(ember)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 1.3, 0.0)
+	light.light_color = Color(1.0, 0.56, 0.20, 1.0)
+	light.omni_range = 9.0
+	light.light_energy = 1.6 if bool(spec["lit"]) else 0.0
+	root.add_child(light)
+
+	if w != null:
+		w.call("_attach_interactable",
+			root,
+			str(spec["id"]),
+			"brazier",
+			str(spec["name"]),
+			"水术 [3] 扑灭生蒸汽 / 火术 [4] 点燃",
+			Vector3(1.2, 1.3, 1.2)
+		)
+
+	_braziers.append({
+		"id": str(spec["id"]),
+		"name": str(spec["name"]),
+		"pos": spec["pos"] as Vector3,
+		"lit": bool(spec["lit"]),
+		"ember_mesh": ember,
+		"light": light,
+		"plume_id": str(spec.get("plume_id", "")),
+	})
+
+
+func load_sample_glb(entry_id: String) -> Node3D:
+	var paths: PackedStringArray = PackedStringArray([
+		"res://assets/m1_samples/%s.glb" % entry_id,
+		"res://assets/spike/%s.glb" % entry_id,
+	])
+	for res_path: String in paths:
+		if ResourceLoader.exists(res_path):
+			var res: Resource = ResourceLoader.load(res_path)
+			if res is PackedScene:
+				var inst: Node = (res as PackedScene).instantiate()
+				if inst is Node3D:
+					return inst as Node3D
+		var abs_path: String = ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			var gltf_doc := GLTFDocument.new()
+			var gltf_state := GLTFState.new()
+			if gltf_doc.append_from_file(abs_path, gltf_state) == OK:
+				var root: Node = gltf_doc.generate_scene(gltf_state)
+				if root is Node3D:
+					return root as Node3D
+				if root != null:
+					root.free()
+	return null
+
+
+func build_standalone_npcs_and_creatures() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var npcs: Array[Dictionary] = [
+		{"id": "npc_miller_gareth", "name": "水磨坊主加雷斯", "pos": Vector3(-1.4, 0.0, 4.8), "rot_y": 22.0, "color": Color(0.44, 0.34, 0.22, 1.0), "role": "miller"},
+		{"id": "npc_harbor_vance", "name": "港务官万斯", "pos": Vector3(-34.0, 1.4, 48.0), "rot_y": -18.0, "color": Color(0.22, 0.34, 0.46, 1.0), "role": "harbor"},
+		{"id": "npc_blacksmith_bren", "name": "铜砧铁匠布伦", "pos": Vector3(-31.0, 10.0, -86.0), "rot_y": 35.0, "color": Color(0.46, 0.26, 0.18, 1.0), "role": "blacksmith"},
+		{"id": "npc_citadel_warden", "name": "王城守望官", "pos": Vector3(2.4, 21.0, -150.0), "rot_y": 175.0, "color": Color(0.54, 0.44, 0.24, 1.0), "role": "warden"},
+	]
+
+	for nspec: Dictionary in npcs:
+		var nroot := Node3D.new()
+		nroot.name = str(nspec["id"])
+		nroot.position = nspec["pos"] as Vector3
+		nroot.rotation_degrees = Vector3(0.0, float(nspec["rot_y"]), 0.0)
+		w.ecology_root.add_child(nroot)
+
+		var torso := MeshInstance3D.new()
+		torso.mesh = LocalGeometry.lathe(0.28, 0.34, 1.45, 12, nspec["color"] as Color)
+		torso.position = Vector3(0.0, 0.92, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.78
+		torso.material_override = mat
+		nroot.add_child(torso)
+
+		w.call("_attach_interactable",
+			nroot,
+			str(nspec["id"]),
+			"npc_" + str(nspec["role"]),
+			str(nspec["name"]),
+			"按 E 交谈",
+			Vector3(1.1, 1.9, 1.1)
+		)
+
+	var creatures: Array[Dictionary] = [
+		{"id": "wolf_mill_edge", "glb": "cfam_wolf_grey_pack", "name": "林缘灰狼 (演武)", "pos": Vector3(11.5, 0.0, -2.5), "rot_y": -115.0, "max_hp": 120.0},
+		{"id": "wolf_wilds_alpha", "glb": "cfam_wolf_grey_pack", "name": "荒野苍狼首领", "pos": Vector3(58.0, 2.0, -24.0), "rot_y": 42.0, "max_hp": 150.0},
+		{"id": "goblin_scavenger", "glb": "cfam_goblin_camp_scavenger", "name": "营地拾荒哥布林", "pos": Vector3(68.0, 2.0, -20.0), "rot_y": -65.0, "max_hp": 110.0},
+	]
+	for cspec: Dictionary in creatures:
+		var croot := Node3D.new()
+		croot.name = str(cspec["id"])
+		croot.position = cspec["pos"] as Vector3
+		croot.rotation_degrees = Vector3(0.0, float(cspec["rot_y"]), 0.0)
+		w.ecology_root.add_child(croot)
+
+		var glb_inst: Node3D = load_sample_glb(str(cspec["glb"]))
+		if glb_inst != null:
+			glb_inst.scale = Vector3(1.15, 1.15, 1.15)
+			croot.add_child(glb_inst)
+			w._loaded_glb_count = int(w._loaded_glb_count) + 1
+		else:
+			var body := MeshInstance3D.new()
+			body.mesh = LocalGeometry.prism(Vector3(0.95, 1.0, 1.5), 0.14, Color(0.38, 0.36, 0.33, 1.0), 0.8)
+			body.position = Vector3(0.0, 0.5, 0.0)
+			croot.add_child(body)
+
+		var eye_mat := StandardMaterial3D.new()
+		eye_mat.albedo_color = Color(0.96, 0.78, 0.24, 1.0)
+		eye_mat.emission_enabled = true
+		eye_mat.emission = Color(0.98, 0.72, 0.18, 1.0)
+		eye_mat.emission_energy_multiplier = 0.25
+		_night_eye_materials.append(eye_mat)
+
+		w.call("_attach_interactable",
+			croot,
+			str(cspec["id"]),
+			"creature",
+			str(cspec["name"]),
+			"按 E 侦察 / 左键攻击或施法",
+			Vector3(1.3, 1.3, 1.6)
+		)
+
+		_fallback_creatures.append({
+			"id": str(cspec["id"]),
+			"name": str(cspec["name"]),
+			"node": croot,
+			"base_pos": cspec["pos"] as Vector3,
+			"hp": float(cspec["max_hp"]),
+			"max_hp": float(cspec["max_hp"]),
+			"status": "normal",
+			"phase": float(_fallback_creatures.size()) * 1.7,
+		})
+
+
+func cleanup_combat_runtime() -> void:
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		if _combat_ecology_loop.has_method("detach_and_cleanup"):
+			_combat_ecology_loop.call("detach_and_cleanup")
+	_combat_ecology_loop = null
+	_using_v04_combat_ecology = false
+	_bound_player_for_combat = null
+	if is_instance_valid(_hunt):
+		_hunt.free()
+	_hunt = null
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("clear_runtime"):
+		_destruction_fire.call("clear_runtime")
+	_destruction_fire = null
+	_using_track_b8_destruction = false
+	if _combat_feedback != null:
+		_combat_feedback.clear_state()
+	_braziers.clear()
+	_fallback_creatures.clear()
+	_night_eye_materials.clear()
+	_hud_buffs.clear()
+	_locked_creature_ref.clear()
+
+
+# ------------------------------------------------------------------------------
+# Unified Service Lifecycle
+# ------------------------------------------------------------------------------
+
+func _on_configure(context: WorldContext) -> Error:
 	_mode_turn_based = false
 	_lock_target_id = ""
 	_active_buffs.clear()
 	_command_seq = 0
+	_combat_camera = CombatCameraScript.new()
+	_combat_camera.name = "CombatCamera"
+	_combat_feedback = CombatFeedbackScript.new()
+	_combat_feedback.name = "CombatFeedback"
+	if context.world_root != null and is_instance_valid(context.world_root):
+		attach_owned_node(_combat_camera, context.world_root)
+		attach_owned_node(_combat_feedback, context.world_root)
 	return OK
 
 
@@ -109,4 +1535,19 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_lock_target_id = str(data.get("lock_target_id", ""))
 	_active_buffs = (data.get("active_buffs", {}) as Dictionary).duplicate(true)
 	_command_seq = maxi(0, int(data.get("command_seq", 0)))
+	if _combat_camera != null:
+		if _mode_turn_based:
+			_combat_camera.enter_tactical_overhead(Vector3.ZERO)
+		else:
+			_combat_camera.exit_tactical_overhead()
 	return OK
+
+
+func _on_shutdown() -> void:
+	cleanup_combat_runtime()
+	if _combat_camera != null and is_instance_valid(_combat_camera) and _combat_camera.get_parent() == null:
+		_combat_camera.free()
+	_combat_camera = null
+	if _combat_feedback != null and is_instance_valid(_combat_feedback) and _combat_feedback.get_parent() == null:
+		_combat_feedback.free()
+	_combat_feedback = null

@@ -1,19 +1,60 @@
 class_name WorldSocietyService
 extends "res://scripts/world_services/world_service_base.gd"
 
-## Service 5/11: NPC daily schedules, living society dialogue choices, market
-## economy, crafting stations, and player estate progression.
-##
-## Migrates from seed_world_main.gd:
-## - _init_track_b8_destruction_and_economy, _init_track_b9_society_director,
-##   _step_society_schedules, execute_market_trade, execute_station_recipe,
-##   choose_society_dialogue_option, upgrade_player_estate.
+## Service 5/11: NPC daily schedules, living society v2 (M3-04 SeedLivingSocietyV2),
+## living society dialogue choices, regional economy & market disruption hooks (M3-11),
+## crafting stations, inventory, and player estate progression.
 
+const LivingSocietyV2 = preload("res://scripts/seed_living_society_v2.gd")
+const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
+const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
+
+# M1-11 canonical state keys
 var _npc_schedules: Dictionary = {} # npc_id -> Dictionary{role, district, last_tick}
 var _dialogue_flags: Dictionary = {} # flag_id -> Variant
 var _market_prices: Dictionary = {} # item_id -> int
 var _estate_level: int = 1
 var _trade_count: int = 0
+
+# M3-04 SeedLivingSocietyV2 + M3-11 regional market disruption ledger
+var _living_society_v2: SeedLivingSocietyV2 = null
+var _market_disruptions: Dictionary = {} # "region_id:item_id" -> Dictionary
+
+# Track A3/B8/B9 single-owner society, economy & inventory state
+var _npc_ecology: Node = null
+var _using_track_a3_ecology: bool = false
+var _ecology_pop_cache: Dictionary = {}
+var _station_economy: Node = null
+var _using_track_b8_economy: bool = false
+var _society_director: Node = null
+var _using_track_b9_society: bool = false
+var _npc_schedule_accum: float = 0.0
+var _npc_station_anchors: Dictionary = {}
+var _npc_schedule_targets: Dictionary = {}
+var _evening_rumors_day: int = -1
+var _active_station_type: String = ""
+var _last_station_payload: Dictionary = {}
+var _last_society_factions: Dictionary = {}
+var _last_society_rumors: Array = []
+var _active_dialogue_npc: Dictionary = {}
+var _rust_milled_flour_qty: int = 0
+var _inventory: Dictionary = {
+	"arrow": 36,
+	"bolt": 18,
+	"copper": 35,
+	"flour_sacks": 0,
+	"flour": 0,
+	"water_vials": 2,
+	"iron_ingots": 2,
+	"iron_ore": 4,
+	"copper_ore": 2,
+	"timber": 4,
+	"herbs": 4,
+	"venison": 2,
+	"ember_shards": 2,
+	"frost_crystals": 2,
+	"hearth_bread": 1,
+}
 
 
 func get_service_id() -> StringName:
@@ -32,6 +73,114 @@ func get_state_owner_keys() -> PackedStringArray:
 func get_dependencies() -> PackedStringArray:
 	return PackedStringArray(["world_clock", "world_streaming", "world_character"])
 
+
+# ------------------------------------------------------------------------------
+# M3-04 Living Society v2 & M3-11 Regional Economy / Market Disruption API
+# ------------------------------------------------------------------------------
+
+func get_living_society_v2() -> SeedLivingSocietyV2:
+	return _living_society_v2
+
+
+func is_living_society_v2_active() -> bool:
+	return _living_society_v2 != null and is_instance_valid(_living_society_v2)
+
+
+func apply_market_disruption(
+	region_id: String,
+	item_id: String,
+	supply_delta: int,
+	demand_delta: int,
+	price_bps: int = 0,
+	reason: String = "market_shock"
+) -> Dictionary:
+	var clean_region: String = region_id.strip_edges()
+	var clean_item: String = item_id.strip_edges()
+	if clean_region.is_empty() or clean_item.is_empty():
+		return {"ok": false, "reason": "invalid_disruption_target"}
+	var dkey: String = "%s:%s" % [clean_region, clean_item]
+	var base_price: int = int(_market_prices.get(clean_item, 20))
+	var supply_val: int = maxi(1, 40 + supply_delta)
+	var demand_val: int = maxi(1, 20 + demand_delta)
+	var bps_mult: float = 1.0 + (float(price_bps) / 10000.0) if price_bps != 0 else clampf(float(demand_val) / float(supply_val) * 2.0, 0.5, 3.0)
+	var shocked_price: int = clampi(int(round(float(base_price) * bps_mult)), 1, 10000)
+	_market_prices[clean_item] = shocked_price
+
+	var society_accepted: bool = false
+	if is_living_society_v2_active():
+		society_accepted = _living_society_v2.on_price_shock(clean_region, clean_item, supply_val, demand_val, price_bps)
+
+	var record: Dictionary = {
+		"region_id": clean_region,
+		"item_id": clean_item,
+		"supply_delta": supply_delta,
+		"demand_delta": demand_delta,
+		"price_bps": price_bps,
+		"effective_price": shocked_price,
+		"reason": reason.strip_edges(),
+		"tick": _last_tick,
+		"society_v2_applied": society_accepted,
+	}
+	_market_disruptions[dkey] = record
+	if _context != null:
+		_context.emit_domain_event(&"society.market_disrupted", record, _last_tick)
+	return {"ok": true, "disruption": record.duplicate(true)}
+
+
+func clear_market_disruption(region_id: String, item_id: String) -> bool:
+	var dkey: String = "%s:%s" % [region_id.strip_edges(), item_id.strip_edges()]
+	return _market_disruptions.erase(dkey)
+
+
+func get_market_disruptions() -> Dictionary:
+	return _market_disruptions.duplicate(true)
+
+
+func get_effective_market_quotes(region_id: String = "") -> Dictionary:
+	var quotes: Dictionary = {}
+	if is_living_society_v2_active():
+		quotes = _living_society_v2.get_market_quotes().duplicate(true)
+	for item_k: Variant in _market_prices.keys():
+		var item_s: String = str(item_k)
+		if not quotes.has(item_s):
+			quotes[item_s] = {"price": int(_market_prices[item_s]), "source": "world_society"}
+		elif quotes[item_s] is Dictionary:
+			(quotes[item_s] as Dictionary)["local_price"] = int(_market_prices[item_s])
+	if not region_id.strip_edges().is_empty():
+		var clean_r: String = region_id.strip_edges()
+		for dk: Variant in _market_disruptions.keys():
+			var rec: Dictionary = _market_disruptions[dk] as Dictionary
+			if str(rec.get("region_id", "")) == clean_r:
+				var it: String = str(rec.get("item_id", ""))
+				quotes[it] = {
+					"price": int(rec.get("effective_price", _market_prices.get(it, 10))),
+					"disrupted": true,
+					"reason": str(rec.get("reason", "market_shock")),
+				}
+	return quotes
+
+
+func notify_weather_changed(weather_id: String, region_id: String = "") -> bool:
+	if is_living_society_v2_active():
+		return _living_society_v2.on_weather_changed(weather_id, region_id)
+	return false
+
+
+func notify_warfront_changed(region_id: String, alert: String) -> bool:
+	if is_living_society_v2_active():
+		return _living_society_v2.on_warfront_changed(region_id, alert)
+	return false
+
+
+func notify_quest_flag_changed(flag_id: String, enabled: bool) -> bool:
+	if is_living_society_v2_active():
+		return _living_society_v2.on_quest_flag_changed(flag_id, enabled)
+	return false
+
+
+# ------------------------------------------------------------------------------
+# M1-11 Service Contract API
+# ------------------------------------------------------------------------------
 
 func register_npc_schedule(npc_id: String, schedule: Dictionary) -> void:
 	var clean: String = npc_id.strip_edges()
@@ -54,6 +203,9 @@ func choose_dialogue_option(npc_id: String, option_id: String) -> Dictionary:
 func execute_market_trade(item_id: String, qty: int, is_buy: bool, district_id: String = "") -> Dictionary:
 	if item_id.strip_edges().is_empty() or qty <= 0:
 		return {"ok": false, "reason": "invalid_trade_params"}
+	var w: Variant = _world()
+	if w != null and _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("execute_trade"):
+		return execute_world_market_trade(item_id, qty, is_buy, district_id)
 	var unit_price: int = int(_market_prices.get(item_id, 10))
 	_trade_count += 1
 	var next_price: int = clampi(unit_price + (1 if is_buy else -1), 1, 10000)
@@ -73,15 +225,684 @@ func execute_market_trade(item_id: String, qty: int, is_buy: bool, district_id: 
 func get_society_summary() -> Dictionary:
 	return {
 		"npc_count": _npc_schedules.size(),
+		"living_society_v2_active": is_living_society_v2_active(),
+		"living_society_v2_npcs": _living_society_v2.get_npc_count() if is_living_society_v2_active() else 0,
 		"dialogue_flag_count": _dialogue_flags.size(),
 		"estate_level": _estate_level,
 		"trade_count": _trade_count,
+		"market_disruption_count": _market_disruptions.size(),
 	}
 
 
-func _on_configure(_context: WorldContext) -> Error:
+# ------------------------------------------------------------------------------
+# World Host Society, Station Craft Economy, Schedules & Dialogue Handlers
+# ------------------------------------------------------------------------------
+
+func init_station_economy() -> void:
+	var w: Variant = _world()
+	if w == null or not ResourceLoader.exists(TRACK_B8_STATION_ECONOMY_PATH):
+		return
+	var st_res: Resource = ResourceLoader.load(TRACK_B8_STATION_ECONOMY_PATH)
+	if st_res is Script and (st_res as Script).can_instantiate():
+		var st_inst: Variant = (st_res as Script).new()
+		if st_inst is Node:
+			_station_economy = st_inst as Node
+			_station_economy.name = "SeedStationCraftEconomy"
+			w.add_child(_station_economy)
+			if _station_economy.has_method("populate_stations"):
+				_station_economy.call("populate_stations", w._world_layout_cache)
+			_using_track_b8_economy = true
+
+
+func init_society_director() -> void:
+	var w: Variant = _world()
+	if w == null or not ResourceLoader.exists(TRACK_B9_SOCIETY_DIRECTOR_PATH):
+		return
+	var sc_res: Resource = ResourceLoader.load(TRACK_B9_SOCIETY_DIRECTOR_PATH)
+	if not (sc_res is Script) or not (sc_res as Script).can_instantiate():
+		return
+	var sc_inst: Variant = (sc_res as Script).new()
+	if not (sc_inst is Node):
+		return
+	_society_director = sc_inst as Node
+	_society_director.name = "SeedSocietyDialogueDirector"
+	w.add_child(_society_director)
+	build_npc_station_anchors()
+	if _society_director.has_method("compute_npc_schedule_targets"):
+		var sched: Variant = _society_director.call(
+			"compute_npc_schedule_targets",
+			float(w._world_minutes) / 60.0,
+			str(w.WEATHER_MODES[w._weather_index]["id"]),
+			_npc_station_anchors,
+			w._last_sim_state
+		)
+		if sched is Dictionary:
+			_npc_schedule_targets = sched as Dictionary
+	_using_track_b9_society = true
+	if is_living_society_v2_active() and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub):
+		_living_society_v2.bind_subsystem_hub(w._subsystem_hub)
+
+
+func build_npc_station_anchors() -> void:
+	var w: Variant = _world()
+	_npc_station_anchors.clear()
+	if w == null:
+		return
+	var spawns: Variant = w._world_layout_cache.get("district_spawns", {})
+	if spawns is Dictionary:
+		var sd: Dictionary = spawns as Dictionary
+		if sd.has("market_plaza") and sd["market_plaza"] is Vector3:
+			var mp: Vector3 = sd["market_plaza"] as Vector3
+			_npc_station_anchors["market_plaza"] = mp
+			_npc_station_anchors["tavern_hearth"] = mp + Vector3(-20.0, 0.0, 16.0)
+	var raw_npcs: Variant = w._world_layout_cache.get("npc_stations", [])
+	if raw_npcs is Array:
+		for item: Variant in (raw_npcs as Array):
+			if item is Dictionary:
+				var nd: Dictionary = item as Dictionary
+				var nid: String = str(nd.get("id", ""))
+				var npos: Variant = nd.get("pos", null)
+				if not nid.is_empty() and npos is Vector3:
+					_npc_station_anchors[nid] = npos as Vector3
+
+
+func step_society_schedules(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var hour_f: float = float(w._world_minutes) / 60.0
+	var w_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
+	if is_living_society_v2_active():
+		_living_society_v2.step_society(clampf(delta, 0.0, 0.1), hour_f, w_id)
+
+	if _society_director == null or not is_instance_valid(_society_director):
+		return
+	_npc_schedule_accum += delta
+	if _npc_schedule_accum >= 0.45 or _npc_schedule_targets.is_empty():
+		_npc_schedule_accum = 0.0
+		if _society_director.has_method("compute_npc_schedule_targets"):
+			var sched: Variant = _society_director.call("compute_npc_schedule_targets", hour_f, w_id, _npc_station_anchors, w._last_sim_state)
+			if sched is Dictionary:
+				_npc_schedule_targets = sched as Dictionary
+		if hour_f >= 19.0 and hour_f < 22.5 and _evening_rumors_day != int(w._world_day):
+			_evening_rumors_day = int(w._world_day)
+			if _society_director.has_method("propagate_evening_rumors"):
+				_society_director.call("propagate_evening_rumors", hour_f, w_id)
+
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("get_npcs"):
+		return
+	var npcs: Array = _npc_ecology.call("get_npcs") as Array
+	var active_dlg_id: String = str(_active_dialogue_npc.get("npc_id", ""))
+	var dlg_open: bool = w.hud != null and w.hud.is_npc_dialogue_open()
+	for npc_raw: Variant in npcs:
+		if not (npc_raw is Dictionary):
+			continue
+		var npc: Dictionary = npc_raw as Dictionary
+		var n_node: Variant = npc.get("node", null)
+		if not (n_node is Node3D) or not is_instance_valid(n_node):
+			continue
+		var raw_id: String = str(npc.get("id", ""))
+		var cid: String = str(_society_director.call("resolve_npc_id", raw_id)) if _society_director.has_method("resolve_npc_id") else raw_id
+		if dlg_open and (cid == active_dlg_id or raw_id == active_dlg_id):
+			continue
+		if not _npc_schedule_targets.has(cid):
+			continue
+		var t_rec: Dictionary = _npc_schedule_targets[cid] as Dictionary
+		var tgt_pos: Vector3 = t_rec.get("target_pos", (n_node as Node3D).position) as Vector3
+		var speed_mps: float = maxf(0.8, float(t_rec.get("move_speed", 1.85)))
+		var cur_pos: Vector3 = (n_node as Node3D).position
+		var diff_xz := Vector3(tgt_pos.x - cur_pos.x, 0.0, tgt_pos.z - cur_pos.z)
+		var dist_xz: float = diff_xz.length()
+		if dist_xz > 0.35 and dist_xz < 240.0:
+			var step_d: float = minf(dist_xz, speed_mps * clampf(delta, 0.0, 0.1))
+			var next_p: Vector3 = cur_pos + (diff_xz / dist_xz) * step_d
+			if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("get_ground_height_at"):
+				var gy: float = float(w._world_stream.call("get_ground_height_at", Vector2(next_p.x, next_p.z)))
+				if absf(gy - tgt_pos.y) < 12.0:
+					next_p.y = gy
+				else:
+					next_p.y = lerpf(cur_pos.y, tgt_pos.y, clampf(delta * 3.0, 0.0, 1.0))
+			(n_node as Node3D).position = next_p
+			npc["home_yaw"] = atan2(diff_xz.x, diff_xz.z)
+		else:
+			npc["home_yaw"] = float(t_rec.get("target_yaw", npc.get("home_yaw", 0.0)))
+
+
+func open_world_station(station_type: String) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "reason": "world_unavailable"}
+	if _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("open_station"):
+		if w.hud != null:
+			w.call("_refresh_hud_panels")
+			w.hud.open_panel("inventory")
+		return {"ok": false, "reason": "station_economy_unavailable"}
+
+	var norm_st: String = map_station_kind(station_type)
+	var sim_ctx: Dictionary = {
+		"day": int(w._world_day),
+		"weather": str(w.WEATHER_MODES[w._weather_index]["id"]),
+	}
+	var st_res: Dictionary = _station_economy.call("open_station", norm_st, _inventory, int(_inventory.get("copper", 0)), sim_ctx) as Dictionary
+	if bool(st_res.get("ok", false)):
+		_active_station_type = str(st_res.get("station_type", norm_st))
+		_last_station_payload = st_res.duplicate(true)
+		w.call("_play_sfx", "ui_click")
+		if w.hud != null:
+			w.hud.update_station_panel(st_res, st_res.get("estate", {}) as Dictionary)
+			w.call("_refresh_hud_panels")
+			if _active_station_type == "market_ledger":
+				w.hud.open_panel("workshop")
+			else:
+				w.hud.open_station_workshop(_last_station_payload)
+			w.hud.show_toast("已开启工位: %s (副职 Lv.%d)" % [str(st_res.get("name_zh", _active_station_type)), int(st_res.get("profession_level", 1))], 2.0)
+	return st_res
+
+
+func execute_station_recipe(recipe_id: String) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("execute_recipe"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("execute_recipe", recipe_id, _inventory, coins_before, w._runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		var eff: Dictionary = res.get("effect", {}) as Dictionary
+		if eff.has("weapon_bonus_pct"):
+			w._weapon_bonus_pct = int(w._weapon_bonus_pct) + int(eff["weapon_bonus_pct"])
+		var abuff: Dictionary = res.get("applied_buff", {}) as Dictionary
+		if not abuff.is_empty():
+			w.call("apply_player_buff",
+				str(abuff.get("buff_id", "food_buff")),
+				str(abuff.get("label_zh", abuff.get("buff_id", "餐饮增益"))),
+				float(abuff.get("duration_s", 180.0)),
+				Color(0.46, 0.88, 0.44, 1.0)
+			)
+		w.call("_play_sfx", "craft_anvil")
+		if w.hud != null:
+			var cam: Camera3D = w.player.camera if w.player != null else null
+			var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+			w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%d %s" % [int(res.get("output_qty", 1)), str(res.get("output_item", recipe_id))], Color(0.96, 0.88, 0.44, 1.0), 1.15, cam)
+			w.hud.push_log("工位制作完成，获得 %s x%d。" % [str(res.get("output_item", recipe_id)), int(res.get("output_qty", 1))], "action")
+			w.hud.show_toast("工位制作完成: %s (经验 +%d)" % [str(res.get("output_item", recipe_id)), int(res.get("profession_xp", 0))], 2.0)
+		w.call("_update_environment_and_buffs", 0.0)
+		w.call("_refresh_hud_panels")
+	else:
+		w.call("_play_sfx", "ui_error")
+		if w.hud != null:
+			w.hud.show_toast("制作未完成 (%s)" % str(res.get("reason", "材料不足")), 1.8)
+	return res
+
+
+func execute_world_market_trade(item_id: String, qty: int, is_buy: bool, district_id: String = "") -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("execute_trade"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var dist: String = district_id if not district_id.is_empty() else str(w._active_district_id)
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("execute_trade", item_id, qty, is_buy, _inventory, coins_before, w._runtime_node, dist) as Dictionary
+	if bool(res.get("ok", false)):
+		_trade_count += 1
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		w.call("_play_sfx", "coin_clink")
+		if w.hud != null:
+			w.hud.push_log("%s %s x%d，结余 %d 铜币。" % ["买入" if is_buy else "售出", item_id, qty, _inventory["copper"]], "action")
+		w.call("_refresh_hud_panels")
+	else:
+		w.call("_play_sfx", "ui_error")
+	return res
+
+
+func upgrade_player_estate() -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("upgrade_estate"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("upgrade_estate", _inventory, coins_before, w._runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		_estate_level = maxi(_estate_level + 1, int(res.get("estate_level", _estate_level + 1)))
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		w.call("_play_sfx", "quest_chime")
+		w.call("_refresh_hud_panels")
+	else:
+		w.call("_play_sfx", "ui_error")
+	return res
+
+
+func map_station_kind(raw_kind: String) -> String:
+	var k: String = raw_kind.strip_edges().to_lower()
+	match k:
+		"forge", "forge_anvil", "forge_smithy", "copperanvil_forge", "anvil", "blacksmith":
+			return "forge_anvil"
+		"alchemy", "alchemy_bench", "workbench", "alchemical":
+			return "alchemy_bench"
+		"cooking", "cooking_hearth", "tavern", "hearth", "kitchen":
+			return "cooking_hearth"
+		_:
+			return "market_ledger"
+
+
+func build_society_world_ctx(extra: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	var ctx: Dictionary = {
+		"hour": float(w._world_minutes) / 60.0 if w != null else 9.5,
+		"day": int(w._world_day) if w != null else 1,
+		"weather": str(w.WEATHER_MODES[w._weather_index]["id"]) if w != null else "clear",
+		"district": str(w._active_district_id) if w != null else "hydro_mill",
+		"player_inventory": _inventory,
+	}
+	for k: Variant in extra.keys():
+		ctx[k] = extra[k]
+	return ctx
+
+
+func open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("open_dialogue"):
+		var lookup_id: String = npc_id
+		if lookup_id == "npc_miller_gareth":
+			lookup_id = "npc_mill_overseer_tomas"
+		elif lookup_id == "npc_harbor_vance":
+			lookup_id = "npc_harbor_merchant_selene"
+		elif lookup_id == "npc_citadel_warden":
+			lookup_id = "npc_guard_citadel_03"
+		var soc_id: String = str(_society_director.call("resolve_npc_id", lookup_id))
+		var soc_dlg: Dictionary = _society_director.call("open_dialogue", soc_id, build_society_world_ctx()) as Dictionary
+		if bool(soc_dlg.get("ok", false)):
+			var raw_choices: Array = (soc_dlg.get("choices", []) as Array).duplicate(true)
+			var greeting_txt: String = str(soc_dlg.get("greeting_zh", ""))
+			if str(soc_dlg.get("npc_id", soc_id)) == "npc_mill_overseer_tomas":
+				var ms: Dictionary = w.call("_sync_mill_state_from_rust") as Dictionary
+				var m_stage: int = int(ms.get("quest_stage", 0))
+				var m_sacks: int = int(ms.get("flour_sacks", 0))
+				var m_trough: float = float(ms.get("trough_liters", 0.0))
+				if m_stage == 0:
+					greeting_txt = "磨坊总监托马斯: 渠道主闸正关着，水轮已停转。你若愿接下磨坊工单，开启水闸磨出 2 袋精磨面粉，再用橡木水桶往蓝石石槽注入 10 升清水，我按工会行规付你 120 铜币。"
+					raw_choices.push_front({"id": "mill_accept", "label": "承接水磨坊工单 (磨粉 2 袋 + 注槽 10 L)"})
+				elif m_stage == 1:
+					greeting_txt = "磨坊总监托马斯: 工单正在进行中——当前精磨面粉 %d / 2 袋，蓝石石槽 %.1f / 10.0 升。需双项达标后方能签发结算凭据。" % [m_sacks, m_trough]
+					raw_choices.push_front({"id": "mill_settle", "label": "核验交付进度 (面粉 %d/2 | 石槽 %.1f/10.0 L)" % [m_sacks, m_trough]})
+				elif m_stage == 2:
+					greeting_txt = "磨坊总监托马斯: 干得漂亮！主水轮做功充足，精磨面粉 %d 袋与蓝石石槽 %.1f 升清水皆已验讫，现在即可核销工单领取赏金。" % [m_sacks, m_trough]
+					raw_choices.push_front({"id": "mill_settle", "label": "交付 2 袋精磨面粉并结算 (+120 铜币 / +150 XP)"})
+				else:
+					greeting_txt = "磨坊总监托马斯: 本批水磨坊工单已由工会账本核销入册，主水轮运转平稳。欢迎随时在工坊烘烤热麦饼或巡游港湾。"
+			var soc_payload: Dictionary = {
+				"ok": true,
+				"kind": "npc",
+				"npc_id": str(soc_dlg.get("npc_id", soc_id)),
+				"name_zh": str(soc_dlg.get("name_zh", label)),
+				"role": str(soc_dlg.get("role", kind.replace("npc_", ""))),
+				"dialogue_line": greeting_txt,
+				"choices": raw_choices,
+				"faction_zh": str(soc_dlg.get("faction_zh", "")),
+				"faction_tier_zh": str(soc_dlg.get("faction_tier_zh", "")),
+				"shift_label_zh": str(soc_dlg.get("shift_label_zh", "")),
+				"featured_rumor": soc_dlg.get("featured_rumor", {}),
+				"society_driven": true,
+			}
+			_active_dialogue_npc = soc_payload.duplicate(true)
+			w.call("_play_sfx", "ui_click")
+			if w.hud != null:
+				w.hud.open_npc_dialogue(soc_payload)
+				w.hud.push_log(str(soc_payload["dialogue_line"]), "dialogue")
+			w.call("submit_runtime_command", "interact_object", {
+				"object_id": "door_millhouse_main",
+				"npc_id": str(soc_payload["npc_id"]),
+				"role": str(soc_payload["role"]),
+			})
+			return
+
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
+		var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+		var res: Variant = _npc_ecology.call("interact_nearest", p_pos, w.call("_get_player_forward"), 5.5)
+		if res is Dictionary and bool((res as Dictionary).get("ok", false)) and str((res as Dictionary).get("kind", "")) == "npc":
+			w.call("_present_ecology_interaction", res as Dictionary)
+			return
+
+	var role: String = kind.replace("npc_", "")
+	var fallback_line: String = "%s: 欢迎来到烬冠王城, 按 1/2/3 可直接交流、接取委托或交易补给。" % label
+	match kind:
+		"npc_miller":
+			fallback_line = "水磨坊主加雷斯: 保持水闸开启让水车做功研磨面粉, 切 [2] 橡木水桶可接瀑布水倒入石槽!"
+		"npc_harbor":
+			fallback_line = "港务官万斯: 顺着主阶梯一路向上就是下城集市、公会台地与烬冠王城穹顶。"
+		"npc_blacksmith", "blacksmith_npc":
+			fallback_line = "铜砧铁匠布伦: 按 4 或 I 可在铁砧用铁锭与水样给晨曦长剑淬火增伤!"
+		"npc_warden":
+			fallback_line = "王城守望官: 此处俯瞰整座港湾水力城邦, 按 F2 可实时切换画质档位对比远景。"
+
+	var payload: Dictionary = {
+		"ok": true,
+		"kind": "npc",
+		"npc_id": npc_id,
+		"name_zh": label,
+		"role": role,
+		"dialogue_line": fallback_line,
+		"quest": {"id": "q_hydro_mill", "title": "重启水磨坊水轮", "reward_gold": 40},
+		"trade_offers": [{"item_id": "hearth_bread", "name_zh": "热麦饼", "price_gold": 10}],
+		"craft_recipes": [{"recipe_id": "quenched_blade", "name_zh": "水淬长剑开刃", "cost_gold": 0}] if kind.contains("blacksmith") else [],
+	}
+	w.call("_present_ecology_interaction", payload)
+
+
+func choose_society_dialogue_option(npc_id: String, option_id: String, extra_ctx: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _society_director == null or not is_instance_valid(_society_director) or not _society_director.has_method("choose_option"):
+		return {"ok": false, "reason": "society_director_unavailable"}
+	var res: Dictionary = _society_director.call("choose_option", npc_id, option_id, build_society_world_ctx(extra_ctx), w._runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		choose_dialogue_option(npc_id, option_id)
+		handle_society_dialogue_result(res)
+	return res
+
+
+func handle_society_dialogue_result(res: Dictionary) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var trigger: String = str(res.get("trigger", "none"))
+	var resp_zh: String = str(res.get("response_zh", ""))
+	var rewards: Dictionary = res.get("rewards", {}) as Dictionary
+	var cam: Camera3D = w.player.camera if w.player != null else null
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+
+	var gold_delta: int = int(rewards.get("gold", 0))
+	if gold_delta > 0:
+		_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_delta
+		w.call("_play_sfx", "coin_clink", p_pos)
+		if w.hud != null:
+			w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % gold_delta, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
+
+	if w.hud != null and not resp_zh.is_empty():
+		w.hud.push_log(resp_zh, "dialogue")
+
+	match trigger:
+		"open_station":
+			var st_info: Dictionary = rewards.get("station", {}) as Dictionary
+			var st_kind: String = str(st_info.get("station_kind", "market_ledger"))
+			if w.hud != null:
+				w.hud.close_npc_dialogue()
+			open_world_station(st_kind)
+		"accept_quest":
+			w.call("_play_sfx", "quest_chime")
+			var qrec: Dictionary = rewards.get("quest", {}) as Dictionary
+			var qid: String = str(qrec.get("quest_id", ""))
+			if not qid.is_empty():
+				var exists: bool = false
+				for q: Dictionary in w._quests:
+					if str(q.get("id", "")) == qid:
+						exists = true
+						break
+				if not exists:
+					w._quests.append({
+						"id": qid,
+						"title": str(qrec.get("title_zh", qid)),
+						"detail": str(qrec.get("objective_zh", "")),
+						"completed": false,
+					})
+			if w.hud != null:
+				w.hud.show_toast("承接委托: %s" % str(qrec.get("title_zh", qid)), 2.2)
+				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+		"complete_quest":
+			var qrec_c: Dictionary = rewards.get("quest", {}) as Dictionary
+			var qid_c: String = str(qrec_c.get("quest_id", ""))
+			if qid_c == "q_hydro_mill" or qid_c == "quest_sluice_waterwheel_test":
+				var settle_try: Dictionary = w.call("mill_settle_contract") as Dictionary
+				if bool(settle_try.get("ok", false)) and w.hud != null:
+					w.hud.close_npc_dialogue()
+			else:
+				w.call("_play_sfx", "quest_chime")
+				if not qid_c.is_empty():
+					w.call("_complete_quest", qid_c)
+				if w.hud != null:
+					w.hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
+					w.hud.close_npc_dialogue()
+		"grant_evolution_name":
+			w.call("_play_sfx", "evolution_fanfare")
+			var evo: Dictionary = rewards.get("evolution_receipt", {}) as Dictionary
+			var aname: String = str(evo.get("assigned_name", "真名演化"))
+			if w.hud != null:
+				w.hud.spawn_world_popup(p_pos + Vector3(0.0, 2.0, 0.0), "TRUE NAME: %s!" % aname, Color(1.0, 0.86, 0.28, 1.0), 1.45, cam)
+				w.hud.show_toast("真名授名仪式完成: 赐名「%s」!" % aname, 2.8)
+				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+		"close":
+			w.call("_play_sfx", "ui_click")
+			if w.hud != null:
+				w.hud.close_npc_dialogue()
+		_:
+			w.call("_play_sfx", "ui_click")
+			if w.hud != null:
+				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+	w.call("_refresh_hud_panels")
+
+
+func on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var speaker: String = str(npc_ctx.get("name_zh", "居民"))
+	var cam: Camera3D = w.player.camera if w.player != null else null
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+
+	if choice_id == "mill_accept":
+		var ares: Dictionary = w.call("mill_accept_contract") as Dictionary
+		if w.hud != null:
+			if bool(ares.get("ok", false)):
+				w.hud.close_npc_dialogue()
+			else:
+				w.hud.show_toast("无法重复承接工单 (%s)" % str(ares.get("reason", "rejected")), 1.8)
+		return
+	if choice_id == "mill_settle":
+		var sres_mill: Dictionary = w.call("mill_settle_contract") as Dictionary
+		if w.hud != null:
+			if bool(sres_mill.get("ok", false)):
+				w.hud.close_npc_dialogue()
+			else:
+				var ms_err: Dictionary = w.call("_sync_mill_state_from_rust") as Dictionary
+				w.hud.update_npc_dialogue_response(
+					"磨坊总监托马斯: 尚未满足结算条件 (%s)——当前面粉 %d/2 袋，蓝石石槽 %.1f/10.0 L。" % [
+						str(sres_mill.get("reason", "not_ready")),
+						int(ms_err.get("flour_sacks", 0)),
+						float(ms_err.get("trough_liters", 0.0)),
+					],
+					[{"id": "close", "label": "继续前往水磨坊作业"}]
+				)
+		return
+
+	if bool(npc_ctx.get("society_driven", false)) and _society_director != null and is_instance_valid(_society_director):
+		var nid: String = str(npc_ctx.get("npc_id", ""))
+		var sres: Dictionary = choose_society_dialogue_option(nid, choice_id)
+		if bool(sres.get("ok", false)):
+			return
+
+	match choice_id:
+		"talk":
+			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
+				var next_res: Variant = _npc_ecology.call("interact_nearest", p_pos, w.call("_get_player_forward"), 5.5)
+				if next_res is Dictionary and bool((next_res as Dictionary).get("ok", false)) and str((next_res as Dictionary).get("kind", "")) == "npc":
+					w.hud.open_npc_dialogue(next_res as Dictionary)
+					w.hud.push_log(str((next_res as Dictionary).get("dialogue_line", "")), "dialogue")
+					return
+			if w.hud != null:
+				w.hud.show_toast("%s 点头致意, 继续忙碌手中的活计。" % speaker, 1.8)
+				w.hud.close_npc_dialogue()
+		"quest":
+			var ms_q: Dictionary = w.call("_sync_mill_state_from_rust") as Dictionary
+			var stage_q: int = int(ms_q.get("quest_stage", 0))
+			if stage_q == 0:
+				w.call("mill_accept_contract")
+				if w.hud != null:
+					w.hud.close_npc_dialogue()
+			else:
+				var try_settle: Dictionary = w.call("mill_settle_contract") as Dictionary
+				if bool(try_settle.get("ok", false)) and w.hud != null:
+					w.hud.close_npc_dialogue()
+			w.call("_refresh_hud_panels")
+		"trade":
+			var sacks: int = int(_inventory.get("flour_sacks", 0))
+			if sacks > 0:
+				_inventory["flour_sacks"] = sacks - 1
+				_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
+				var rust_item: String = "milled_flour" if _rust_milled_flour_qty > 0 else "wheat_grain"
+				if _rust_milled_flour_qty > 0:
+					_rust_milled_flour_qty -= 1
+				w.call("submit_runtime_command", "trade_sell", {
+					"item_id": rust_item,
+					"quantity": 1,
+					"unit_price_copper": 25,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.2, cam)
+					w.hud.show_toast("与 %s 交易完成: 售出精磨面粉 +25 铜币!" % speaker, 2.0)
+			else:
+				_inventory["water_vials"] = int(_inventory.get("water_vials", 0)) + 1
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Water Vial", Color(0.40, 0.84, 1.0, 1.0), 1.1, cam)
+					w.hud.show_toast("从 %s 获赠补给: 净水瓶 +1!" % speaker, 1.8)
+			if w.hud != null:
+				w.hud.close_npc_dialogue()
+			w.call("_refresh_hud_panels")
+		"craft":
+			if w.hud != null:
+				w.hud.close_npc_dialogue()
+				w.call("_refresh_hud_panels")
+				w.hud.open_panel("inventory")
+
+
+func on_hud_craft_requested(recipe_id: String) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.hud != null and w.hud.is_station_workshop_open():
+		for recipe: Dictionary in _last_station_payload.get("recipes", []):
+			if recipe.get("recipe_id") == recipe_id and _last_station_payload.get("station_type") == _active_station_type:
+				w.hud.show_station_craft_result(execute_station_recipe(recipe_id))
+				return
+		w.hud.show_station_craft_result({"ok": false, "reason": "recipe_not_at_station"})
+		return
+	var cam: Camera3D = w.player.camera if w.player != null else null
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	if recipe_id != "hearth_bread" and recipe_id != "quenched_blade" and recipe_id != "ember_lantern":
+		if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("execute_recipe"):
+			execute_station_recipe(recipe_id)
+			return
+	match recipe_id:
+		"hearth_bread":
+			if int(_inventory.get("flour_sacks", 0)) >= 1 and int(_inventory.get("water_vials", 0)) >= 1:
+				_inventory["flour_sacks"] = int(_inventory["flour_sacks"]) - 1
+				_inventory["water_vials"] = int(_inventory["water_vials"]) - 1
+				_inventory["hearth_bread"] = int(_inventory.get("hearth_bread", 0)) + 1
+				if w.player != null:
+					w.player.restore_vitals(35.0, 35.0)
+				w.call("apply_player_buff", "well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+				w.call("_play_sfx", "craft_anvil", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "hearth_bread",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Hearth Bread | Well-Fed!", Color(0.56, 0.96, 0.52, 1.0), 1.1, cam)
+					w.hud.show_toast("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!")
+					w.hud.push_log("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!", "action")
+			else:
+				w.call("_play_sfx", "ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要精磨面粉 x1 + 净水瓶 x1")
+		"quenched_blade":
+			if int(_inventory.get("iron_ingots", 0)) >= 1 and int(_inventory.get("water_vials", 0)) >= 1:
+				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
+				_inventory["water_vials"] = int(_inventory["water_vials"]) - 1
+				w._weapon_bonus_pct = int(w._weapon_bonus_pct) + 20
+				w.call("apply_player_buff", "blade_quenched", "Blade Quenched +%d%%" % int(w._weapon_bonus_pct), -1.0, Color(0.96, 0.78, 0.28, 1.0))
+				w.call("_play_sfx", "craft_anvil", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "quenched_blade",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "Blade Quenched +%d%%!" % int(w._weapon_bonus_pct), Color(1.0, 0.86, 0.34, 1.0), 1.15, cam)
+					w.hud.show_toast("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % int(w._weapon_bonus_pct))
+					w.hud.push_log("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % int(w._weapon_bonus_pct), "action")
+			else:
+				w.call("_play_sfx", "ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要铁锭 x1 + 净水瓶 x1")
+		"ember_lantern":
+			if int(_inventory.get("ember_shards", 0)) >= 1 and int(_inventory.get("iron_ingots", 0)) >= 1:
+				_inventory["ember_shards"] = int(_inventory["ember_shards"]) - 1
+				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
+				_inventory["copper"] = int(_inventory.get("copper", 0)) + 30
+				w.call("_play_sfx", "coin_clink", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "ember_lantern",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+30g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
+					w.hud.show_toast("制成烬火提灯并售出: 获得 +30 铜币!")
+					w.hud.push_log("制成烬火提灯并售出: 获得 +30 铜币!", "action")
+			else:
+				w.call("_play_sfx", "ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要余烬结晶 x1 + 铁锭 x1")
+	w.call("_refresh_hud_panels")
+
+
+func cleanup_society_runtime() -> void:
+	if _living_society_v2 != null and is_instance_valid(_living_society_v2):
+		if _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
+			_living_society_v2.caravan_arrived.disconnect(_on_living_caravan_arrived)
+		if _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
+			_living_society_v2.rumor_propagated.disconnect(_on_living_rumor_propagated)
+		_living_society_v2.cleanup()
+	_living_society_v2 = null
+	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
+		_station_economy.call("clear_stations")
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
+		_society_director.call("clear_director")
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
+		_npc_ecology.call("clear_actors")
+	_active_dialogue_npc.clear()
+	_npc_station_anchors.clear()
+	_npc_schedule_targets.clear()
+	_last_station_payload.clear()
+	_last_society_factions.clear()
+	_last_society_rumors.clear()
+
+
+func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
+	if _context != null:
+		_context.emit_domain_event(&"society.caravan_arrived", {
+			"caravan_id": caravan_id,
+			"destination_district": destination_district,
+			"trip_count": trip_count,
+		}, _last_tick)
+
+
+func _on_living_rumor_propagated(from_npc: String, to_npc: String, event_id: String, confidence: float) -> void:
+	if _context != null:
+		_context.emit_domain_event(&"society.rumor_propagated", {
+			"from_npc": from_npc,
+			"to_npc": to_npc,
+			"event_id": event_id,
+			"confidence": snappedf(confidence, 0.001),
+		}, _last_tick)
+
+
+# ------------------------------------------------------------------------------
+# Unified Service Lifecycle
+# ------------------------------------------------------------------------------
+
+func _on_configure(context: WorldContext) -> Error:
 	_npc_schedules.clear()
 	_dialogue_flags.clear()
+	_market_disruptions.clear()
 	_market_prices = {
 		"grain_sack": 12,
 		"iron_ingot": 28,
@@ -89,6 +910,16 @@ func _on_configure(_context: WorldContext) -> Error:
 	}
 	_estate_level = 1
 	_trade_count = 0
+
+	if context.world_root != null and is_instance_valid(context.world_root):
+		_living_society_v2 = LivingSocietyV2.new()
+		_living_society_v2.name = "SeedLivingSocietyV2"
+		attach_owned_node(_living_society_v2, context.world_root)
+		_living_society_v2.initialize(null, null)
+		if not _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
+			_living_society_v2.caravan_arrived.connect(_on_living_caravan_arrived)
+		if not _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
+			_living_society_v2.rumor_propagated.connect(_on_living_rumor_propagated)
 	return OK
 
 
@@ -96,16 +927,25 @@ func _on_tick_simulation(tick: int) -> void:
 	for npc_id: String in _npc_schedules.keys():
 		var rec: Dictionary = _npc_schedules[npc_id] as Dictionary
 		rec["last_tick"] = tick
+	if is_living_society_v2_active() and _world() == null:
+		var dt_s: float = 1.0 / float(maxi(1, _context.fixed_tick_rate_hz if _context != null else 20))
+		var clock_svc: Variant = _peer(&"world_clock")
+		var hour_f: float = float(clock_svc.call("get_world_hour")) if (clock_svc != null and clock_svc.has_method("get_world_hour")) else 9.5
+		_living_society_v2.step_society(dt_s, hour_f, "clear")
 
 
 func _on_capture_state() -> Dictionary:
-	return {
+	var out: Dictionary = {
 		"npc_schedules": _npc_schedules.duplicate(true),
 		"dialogue_flags": _dialogue_flags.duplicate(true),
 		"market_prices": _market_prices.duplicate(true),
 		"estate_level": _estate_level,
 		"trade_count": _trade_count,
+		"market_disruptions": _market_disruptions.duplicate(true),
 	}
+	if is_living_society_v2_active():
+		out["living_society_v2"] = _living_society_v2.capture_society_state()
+	return out
 
 
 func _on_restore_state(data: Dictionary) -> Error:
@@ -114,4 +954,13 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_market_prices = (data.get("market_prices", {}) as Dictionary).duplicate(true)
 	_estate_level = maxi(1, int(data.get("estate_level", 1)))
 	_trade_count = maxi(0, int(data.get("trade_count", 0)))
+	_market_disruptions = (data.get("market_disruptions", {}) as Dictionary).duplicate(true)
+	var ls_v: Variant = data.get("living_society_v2", null)
+	if is_living_society_v2_active() and ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
+		if not _living_society_v2.restore_society_state(ls_v as Dictionary):
+			return ERR_INVALID_DATA
 	return OK
+
+
+func _on_shutdown() -> void:
+	cleanup_society_runtime()

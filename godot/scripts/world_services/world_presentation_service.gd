@@ -1,25 +1,83 @@
 class_name WorldPresentationService
 extends "res://scripts/world_services/world_service_base.gd"
 
-## Service 10/11: Pure Godot presentation layer (lighting/style presets, weather
-## visual state, atmosphere/compositor/audio presentation, camera mode, HUD sync).
+## Service 10/11: Pure Godot presentation layer — lighting/style presets,
+## weather visual state, atmosphere/compositor/audio/water presentation, vessel
+## wind rig & helm, camera/conversation framing, input & HUD signal wiring, and
+## direct v0.7 native visual tour lifecycle.
 ##
-## Presentation updates execute in `present(delta: float)` and must never mutate
+## Presentation updates execute in `present(delta: float)` and never duplicate
 ## authoritative simulation state owned by Rust or peer simulation services.
-##
-## Migrates from seed_world_main.gd:
-## - _init_atmosphere_and_vfx, _setup_compositor_effect, _publish_environment_frame,
-##   _init_track_b6_audio_director, _update_hud_live, apply_visual_style_preset.
+
+const FieldLoadout = preload("res://scripts/seed_field_loadout.gd")
+const ConversationCamera = preload("res://scripts/seed_conversation_camera.gd")
+const FixtureLighting = preload("res://scripts/seed_fixture_lighting.gd")
+const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 
 const VALID_STYLE_PRESETS: Array[String] = ["A", "B", "C"]
+const V07_DEFAULT_STYLE_PRESET: String = "B"
+const V07_STYLE_PRESET_ORDER: Array[String] = ["A", "B", "C"]
+const TRACK_B6_AUDIO_DIRECTOR_PATH: String = "res://scripts/seed_audio_director.gd"
+const V02_ATMOSPHERE_V2_PATH: String = "res://scripts/seed_atmosphere_weather_v2.gd"
+const V02_VESSEL_WIND_RIG_PATH: String = "res://scripts/seed_vessel_wind_rig.gd"
+const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
+const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 
-var _style_preset: String = "B"
+# M1-11 canonical state keys (single-owner: _style_preset IS _v7_style_preset_code)
+var _style_preset: String = V07_DEFAULT_STYLE_PRESET
 var _weather_mode_id: String = "clear"
 var _camera_first_person: bool = false
 var _hud_visible: bool = true
 var _presentation_root: Node3D = null
 var _presented_frame_count: int = 0
 var _accumulated_present_time_s: float = 0.0
+
+# Single-owner atmosphere, water, audio, lighting, vessel, camera & UI state
+var _compositor_effect: FluidCompositorEffect = null
+var _atmosphere_v2: Node3D = null
+var _using_v02_atmosphere: bool = false
+var _audio_director: Node = null
+var _using_track_b6_audio: bool = false
+var _vessel_wind_rig: Node3D = null
+var _using_v02_vessel: bool = false
+var _vessel_helm_ctrl: Node3D = null
+var _using_v04_vessel_helm: bool = false
+var _harbor_water_root: Node3D = null
+var _harbor_water_mat: ShaderMaterial = null
+var _waterfall_volume_mesh: MeshInstance3D = null
+var _waterfall_volume_mat: ShaderMaterial = null
+var _fixture_lighting: FixtureLighting = null
+var _fixture_solar_deg: float = 90.0
+var _conversation_camera: ConversationCamera = null
+
+var _weather_index: int = 0
+var _anomalous_weather_cycle_idx: int = 0
+var _v5_aerial_sync_report: Dictionary = {}
+var _v5_aerial_last_synced_signature: String = ""
+var _v5_aerial_cache_dirty: bool = true
+var _v5_water_last_synced_tier: String = ""
+var _last_atmo_sun_elev_deg: float = -999.0
+var _last_atmo_preset_id: String = ""
+var _last_atmo_weather_index: int = -1
+var _last_atmo_quality_tier: String = ""
+var _sky_biome_cell: Vector2i = Vector2i.MAX
+var _sky_biome_alpine: bool = false
+
+var _v7_style_override_active: bool = false
+var _v7_active_ablation_id: String = "plus_ssil_sdfgi_volfog"
+var _v7_lighting_controller: SeedLightingFrame = null
+var _v7_ground_material_binding: SeedGroundMaterialBinding = null
+var _v7_last_ground_bind_report: Dictionary = {}
+var _v7_native_capture: SeedNativeVisualCapture = null
+var _v7_visual_tour_active: bool = false
+var _v7_visual_tour_external_poll: bool = false
+var _v7_visual_tour_quit_on_done: bool = false
+var _v7_last_tour_receipt: Dictionary = {}
+var _v7_cli_tour_config: Dictionary = {}
+
+var _cursor_locked: bool = false
+var _footstep_accum: float = 0.0
 
 
 func get_service_id() -> StringName:
@@ -44,10 +102,14 @@ func get_dependencies() -> PackedStringArray:
 	])
 
 
+# ------------------------------------------------------------------------------
+# M1-11 Service Contract API
+# ------------------------------------------------------------------------------
+
 func set_style_preset(preset_code: String) -> String:
 	var clean: String = preset_code.strip_edges().to_upper()
 	if not VALID_STYLE_PRESETS.has(clean):
-		clean = "B"
+		clean = V07_DEFAULT_STYLE_PRESET
 	_style_preset = clean
 	return _style_preset
 
@@ -82,8 +144,1993 @@ func get_presented_frame_count() -> int:
 	return _presented_frame_count
 
 
+# ------------------------------------------------------------------------------
+# Atmosphere, Compositor, Water, Audio & Vessel Presentation
+# ------------------------------------------------------------------------------
+
+func init_atmosphere_and_vfx() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	SeedLightingFrame.enable_native_atmosphere(w.world_env)
+	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
+		w._city_composition_runtime.configure_lighting_and_atmosphere(
+			w,
+			w.sun_light,
+			w.world_env,
+			fposmod(float(w._world_minutes) / 60.0, 24.0),
+			build_current_weather_state(),
+			str(w._quality_tier),
+			{"update_tier": true, "telemetry_authority": true}
+		)
+	if _v7_lighting_controller == null:
+		_v7_lighting_controller = SeedLightingFrame.new()
+	_v7_lighting_controller.bind_targets(w.sun_light, w.world_env, w, w.get_viewport())
+
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
+		w.atmo_ctrl.bind_targets(w.sun_light, w.world_env)
+		w.atmo_ctrl.set_time_of_day(float(w._world_minutes) / (24.0 * 60.0))
+		w.atmo_ctrl.set_weather(str(w.WEATHER_MODES[_weather_index]["id"]))
+		_weather_mode_id = str(w.WEATHER_MODES[_weather_index]["id"])
+		record_atmo_quantized_state(float(w._world_minutes) / (24.0 * 60.0))
+
+	if w.weather_vol != null:
+		var mill_center: Vector3 = w.hydro_anchor.global_position if w.hydro_anchor != null else Vector3(-4.0, 0.0, -2.0)
+		var guild_pos: Vector3 = w.call("_get_district_pos", "guild_terrace", Vector3(-34.0, 11.2, -88.0)) as Vector3
+		var wilds_pos: Vector3 = w.call("_get_district_pos", "wilds_camp", Vector3(64.0, 2.4, -22.0)) as Vector3
+		w.weather_vol.configure_valley_mist(mill_center + Vector3(0.0, 2.2, 0.0), Vector3(36.0, 10.0, 36.0), 0.06, 0.38)
+		w.weather_vol.register_thermal_plume("guild_forge", guild_pos + Vector3(-4.0, 0.2, -4.0), 260.0, true, 1.6, false)
+		w.weather_vol.register_thermal_plume("wilds_campfire", wilds_pos + Vector3(2.0, 0.2, -4.0), 210.0, true, 1.2, false)
+
+	if w.vfx_pool != null:
+		w.vfx_pool.prewarm_kind("mist_spray", 2)
+		w.vfx_pool.prewarm_kind("splash", 2)
+		w.vfx_pool.prewarm_kind("flame", 2)
+		w.vfx_pool.prewarm_kind("ice_shards", 2)
+		w.vfx_pool.prewarm_kind("hit_spark", 2)
+
+	init_v02_water_weather_and_vessel()
+	if bool(w._v5_relief_active):
+		sync_v5_aerial_atmosphere()
+
+
+func setup_compositor_effect() -> void:
+	var w: Variant = _world()
+	if w == null or w.world_env == null or bool(w._is_headless):
+		return
+	var comp: Compositor = w.world_env.compositor
+	if comp == null:
+		comp = Compositor.new()
+	_compositor_effect = FluidCompositorEffect.new()
+	if w.sun_light != null:
+		_compositor_effect.sun_direction = w.sun_light.global_transform.basis.z.normalized()
+	_compositor_effect.set_fog_enabled(true)
+	var effects: Array[CompositorEffect] = []
+	for existing_eff: CompositorEffect in comp.compositor_effects:
+		if existing_eff != null and existing_eff != _compositor_effect:
+			effects.append(existing_eff)
+	effects.append(_compositor_effect)
+	comp.compositor_effects = effects
+	w.world_env.compositor = comp
+
+
+func teardown_compositor_effect() -> void:
+	var w: Variant = _world()
+	if w != null and w.world_env != null and is_instance_valid(w.world_env) and w.world_env.compositor != null:
+		var kept: Array[CompositorEffect] = []
+		for existing_eff: CompositorEffect in w.world_env.compositor.compositor_effects:
+			if existing_eff != null and existing_eff != _compositor_effect:
+				kept.append(existing_eff)
+		w.world_env.compositor.compositor_effects = kept
+		if kept.is_empty():
+			w.world_env.compositor = null
+
+	if w != null and w.mpm_controller != null and is_instance_valid(w.mpm_controller):
+		w.mpm_controller.bind_scene_actors(w.waterwheel_rig, w.bucket_controller, null, w._dynamic_crates)
+
+	if _compositor_effect != null:
+		var screen_gen: int = _compositor_effect.get_screen_generation()
+		if screen_gen > 0:
+			_compositor_effect.retire(screen_gen)
+		var static_gen: int = _compositor_effect.get_static_generation()
+		if static_gen > 0:
+			_compositor_effect.retire(static_gen)
+		_compositor_effect.cleanup()
+		_compositor_effect = null
+
+
+func build_current_weather_state() -> Dictionary:
+	var w: Variant = _world()
+	var w_mode: Dictionary = w.WEATHER_MODES[clampi(_weather_index, 0, w.WEATHER_MODES.size() - 1)] if w != null else {"id": _weather_mode_id, "rain_rate": 0.0}
+	var w_id: String = str(w_mode.get("id", "clear"))
+	var near_start_m: float = 180.0
+	if w != null and w.world_env != null and is_instance_valid(w.world_env) and w.world_env.environment != null:
+		if w.world_env.environment.volumetric_fog_enabled and w.world_env.environment.volumetric_fog_length > 0.0:
+			near_start_m = clampf(w.world_env.environment.volumetric_fog_length, 96.0, 320.0)
+	return {
+		"weather_id": w_id,
+		"preset": "storm" if w_id == "ash_storm" else w_id,
+		"rain_intensity": clampf(float(w_mode.get("rain_rate", 0.0)) * 40.0, 0.0, 1.0),
+		"fog_density": 0.35 if w_id == "ash_storm" else (0.20 if w_id == "rain" else 0.05),
+		"aerial_near_start_m": near_start_m,
+	}
+
+
+func record_atmo_quantized_state(day_phase: float) -> void:
+	var w: Variant = _world()
+	var tod_h: float = fposmod(day_phase * 24.0, 24.0)
+	_last_atmo_sun_elev_deg = rad_to_deg(SeedLightingFrame.compute_solar_elevation_rad_from_hour(tod_h))
+	_last_atmo_preset_id = SeedLightingFrame.resolve_preset_id(tod_h, build_current_weather_state())
+	_last_atmo_weather_index = _weather_index
+	_last_atmo_quality_tier = str(w._quality_tier) if w != null else "High"
+
+
+func sync_v5_aerial_atmosphere(_force: bool = false) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {}
+	var frame: Dictionary = SeedLightingFrame.get_last_applied_frame(w.world_env, w.sun_light)
+	return publish_environment_frame(frame)
+
+
+func sync_v5_aerial_atmosphere_runtime_fast() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var report: Dictionary = SeedLightingFrame.sync_effective_atmosphere(w.world_env, w.sun_light)
+	var frame: Dictionary = SeedLightingFrame.get_last_applied_frame(w.world_env, w.sun_light)
+	var signature: String = str(frame.get("effective_signature", frame.get("frame_signature", "")))
+	if not _v5_aerial_cache_dirty and signature == _v5_aerial_last_synced_signature \
+			and report.get("sun_direction") == _v5_aerial_sync_report.get("sun_direction") \
+			and report.get("active_fog_passes") == _v5_aerial_sync_report.get("active_fog_passes"):
+		return
+	publish_environment_frame(frame, report)
+
+
+func publish_environment_frame(frame: Dictionary, report: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {}
+	if report.is_empty():
+		report = SeedLightingFrame.sync_effective_atmosphere(w.world_env, w.sun_light)
+	var sun: Dictionary = frame.get("sun", {})
+	_fixture_solar_deg = rad_to_deg(float(sun.get("solar_elevation_rad",
+		SeedLightingFrame.compute_solar_elevation_rad_from_hour(float(w._world_minutes) / 60.0))))
+	if is_instance_valid(w._v5_horizon):
+		w._v5_horizon.sync_from_lighting_frame(frame, false)
+	report["preset_id"] = frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)
+	report["quality_tier"] = str(w._quality_tier)
+	if is_instance_valid(w._city_composition_runtime):
+		w._city_composition_runtime.set("_active_lighting_frame", frame)
+		w._city_composition_runtime.set("_last_aerial_sync_report", report)
+		var water: Variant = w._city_composition_runtime.get_water_domain_renderer()
+		if is_instance_valid(water):
+			var water_frame: Dictionary = frame.duplicate(false)
+			if _v5_water_last_synced_tier == str(w._quality_tier):
+				water_frame.erase("quality_tier")
+			water.sync_lighting_frame(water_frame)
+			_v5_water_last_synced_tier = str(w._quality_tier)
+	_v5_aerial_sync_report = report
+	_v5_aerial_last_synced_signature = str(frame.get("effective_signature", frame.get("frame_signature", "")))
+	_v5_aerial_cache_dirty = false
+	if is_instance_valid(w.player):
+		update_fixture_viewer(w.player.global_position)
+	return report
+
+
+func update_fixture_viewer(viewer: Vector3) -> void:
+	var w: Variant = _world()
+	if is_instance_valid(_fixture_lighting) and w != null:
+		_fixture_lighting.update_viewer(viewer, str(w._quality_tier), _fixture_solar_deg)
+
+
+func get_fixture_lighting_status() -> Dictionary:
+	return _fixture_lighting.get_stats() if is_instance_valid(_fixture_lighting) else {}
+
+
+func init_track_b6_audio_director() -> void:
+	var w: Variant = _world()
+	if w == null or not ResourceLoader.exists(TRACK_B6_AUDIO_DIRECTOR_PATH):
+		return
+	var a_res: Resource = ResourceLoader.load(TRACK_B6_AUDIO_DIRECTOR_PATH)
+	if not (a_res is Script) or not (a_res as Script).can_instantiate():
+		return
+	var a_inst: Variant = (a_res as Script).new()
+	if not (a_inst is Node):
+		return
+	_audio_director = a_inst as Node
+	_audio_director.name = "SeedAudioDirector"
+	w.add_child(_audio_director)
+	if _audio_director.has_method("initialize"):
+		var stats: Dictionary = _audio_director.call("get_audio_stats") as Dictionary if _audio_director.has_method("get_audio_stats") else {}
+		if not bool(stats.get("initialized", false)):
+			_audio_director.call("initialize")
+	_using_track_b6_audio = true
+
+
+func make_fluid_field_texture(fill_color: Color) -> ImageTexture:
+	var img: Image = Image.create(8, 8, false, Image.FORMAT_RGBAF)
+	img.fill(fill_color)
+	return ImageTexture.create_from_image(img)
+
+
+func ensure_harbor_water_material() -> ShaderMaterial:
+	var w: Variant = _world()
+	if _harbor_water_mat != null and is_instance_valid(_harbor_water_mat):
+		return _harbor_water_mat
+	if ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
+		var w_shader: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
+		if w_shader != null:
+			_harbor_water_mat = ShaderMaterial.new()
+			_harbor_water_mat.shader = w_shader
+			if w == null or w._city_composition_runtime == null or not is_instance_valid(w._city_composition_runtime):
+				_harbor_water_mat.set_shader_parameter("physical_height_tex", make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
+				_harbor_water_mat.set_shader_parameter("physical_velocity_tex", make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
+				_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
+	return _harbor_water_mat
+
+
+func init_v02_water_weather_and_vessel() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var water_mats: Array = []
+	var waterfall_mats: Array = []
+	var stream_parent: Node3D = w.world_stream_root if w.world_stream_root != null else w
+
+	var harbor_mat: ShaderMaterial = ensure_harbor_water_material()
+	if harbor_mat != null:
+		if _harbor_water_root == null:
+			_harbor_water_root = Node3D.new()
+			if bool(w._v7_shoreline_active):
+				_harbor_water_root.name = "HarborWaterReflectionHost"
+				_harbor_water_root.set_meta("site_revision_v7", int(w._v7_site_revision_id))
+				_harbor_water_root.set_meta("legacy_harbor_planes_retired", true)
+				stream_parent.add_child(_harbor_water_root)
+			else:
+				_harbor_water_root.name = "HarborBayWaterSurface"
+				stream_parent.add_child(_harbor_water_root)
+				var bay_sections: Array[Dictionary] = [
+					{"name": "HarborChannelWater", "pos": Vector3(0.0, 0.0, -180.0), "size": Vector2(280.0, 232.0), "sub": 24},
+					{"name": "OuterSeaHorizonWater", "pos": Vector3(0.0, -0.04, 240.0), "size": Vector2(1800.0, 440.0), "sub": 20},
+				]
+				for sec: Dictionary in bay_sections:
+					var mi := MeshInstance3D.new()
+					mi.name = str(sec["name"])
+					var pm := PlaneMesh.new()
+					pm.size = sec["size"] as Vector2
+					var sub: int = int(sec["sub"])
+					pm.subdivide_width = sub
+					pm.subdivide_depth = sub
+					mi.mesh = pm
+					mi.position = sec["pos"] as Vector3
+					mi.material_override = harbor_mat
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					_harbor_water_root.add_child(mi)
+		water_mats.append(harbor_mat)
+
+	if _waterfall_volume_mesh == null and w.hydro_anchor != null and ResourceLoader.exists(V02_WATERFALL_SHADER_PATH):
+		var wf_shader: Shader = ResourceLoader.load(V02_WATERFALL_SHADER_PATH) as Shader
+		if wf_shader != null:
+			_waterfall_volume_mat = ShaderMaterial.new()
+			_waterfall_volume_mat.shader = wf_shader
+			_waterfall_volume_mat.set_shader_parameter("curtain_thickness_m", 0.88)
+			_waterfall_volume_mat.set_shader_parameter("fall_speed_mps", 9.6)
+			_waterfall_volume_mat.set_shader_parameter("aeration_core_strength", 0.94)
+			_waterfall_volume_mat.set_shader_parameter("plunge_mist_height_01", 0.30)
+
+			_waterfall_volume_mesh = MeshInstance3D.new()
+			_waterfall_volume_mesh.name = "HydroWaterfallVolume"
+			_waterfall_volume_mesh.mesh = LocalGeometry.waterfall(1.18, 6.05, 0.90)
+			_waterfall_volume_mesh.position = Vector3(-1.05, 3.15, 0.0)
+			_waterfall_volume_mesh.material_override = _waterfall_volume_mat
+			_waterfall_volume_mesh.visible = bool(w._sluice_open)
+			_waterfall_volume_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			w.hydro_anchor.add_child(_waterfall_volume_mesh)
+			waterfall_mats.append(_waterfall_volume_mat)
+
+	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
+		w._city_composition_runtime.bind_water_domain(
+			_harbor_water_mat,
+			_waterfall_volume_mat,
+			_waterfall_volume_mesh,
+			w.waterfall_fog,
+			_harbor_water_root,
+			str(w._quality_tier),
+			w._city_composition_runtime.get_active_lighting_frame(),
+			bool(w._sluice_open)
+		)
+
+	if _atmosphere_v2 == null and ResourceLoader.exists(V02_ATMOSPHERE_V2_PATH):
+		var av2_res: Resource = ResourceLoader.load(V02_ATMOSPHERE_V2_PATH)
+		if av2_res is Script and (av2_res as Script).can_instantiate():
+			var av2_inst: Variant = (av2_res as Script).new()
+			if av2_inst is Node3D:
+				_atmosphere_v2 = av2_inst as Node3D
+				_atmosphere_v2.name = "SeedAtmosphereWeatherV2"
+				_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
+				if _atmosphere_v2.has_method("attach_to_world"):
+					_atmosphere_v2.call("attach_to_world", w, w.sun_light, w.world_env, [], water_mats, waterfall_mats)
+					if _atmosphere_v2.has_method("set_day_phase"):
+						_atmosphere_v2.call("set_day_phase", float(w._world_minutes) / (24.0 * 60.0))
+					if _atmosphere_v2.has_method("set_everyday_weather"):
+						_atmosphere_v2.call("set_everyday_weather", map_weather_id_to_v2(str(w.WEATHER_MODES[_weather_index]["id"])))
+					_using_v02_atmosphere = true
+
+	if _vessel_wind_rig == null and ResourceLoader.exists(V02_VESSEL_WIND_RIG_PATH):
+		var vr_res: Resource = ResourceLoader.load(V02_VESSEL_WIND_RIG_PATH)
+		if vr_res is Script and (vr_res as Script).can_instantiate():
+			var vr_inst: Variant = (vr_res as Script).new()
+			if vr_inst is Node3D:
+				_vessel_wind_rig = vr_inst as Node3D
+				_vessel_wind_rig.name = "HarborBrigantineRig"
+				if _vessel_wind_rig.has_method("attach_to_world"):
+					var ship_spawn := Vector3(-133.5, 0.0, -184.0)
+					var attach_res: Variant = _vessel_wind_rig.call(
+						"attach_to_world",
+						stream_parent,
+						"Brigantine",
+						ship_spawn,
+						0.0,
+						_atmosphere_v2,
+						_harbor_water_mat
+					)
+					if attach_res is Dictionary and bool((attach_res as Dictionary).get("ok", false)):
+						if _vessel_wind_rig.has_method("set_initial_state"):
+							_vessel_wind_rig.call("set_initial_state", ship_spawn, Vector3.ZERO, 0.0)
+						if _vessel_wind_rig.has_method("set_controls"):
+							_vessel_wind_rig.call("set_controls", PI * 0.5, 1.0, 0.0, false, 0.0)
+						if _vessel_wind_rig.has_method("step_vessel"):
+							for _s: int in range(6):
+								_vessel_wind_rig.call("step_vessel", 0.05)
+						_using_v02_vessel = true
+
+
+func map_weather_id_to_v2(weather_id: String) -> String:
+	match weather_id.strip_edges().to_lower():
+		"overcast":
+			return "Overcast"
+		"rain":
+			return "Rain"
+		"ash_storm", "storm":
+			return "Storm"
+		"snow":
+			return "Snow"
+		"valley_mist":
+			return "ValleyMist"
+		_:
+			return "Clear"
+
+
+func toggle_water_render_style() -> int:
+	var w: Variant = _world()
+	if _atmosphere_v2 == null or not is_instance_valid(_atmosphere_v2) or not _atmosphere_v2.has_method("set_water_render_style"):
+		return 0
+	var cur: int = int(_atmosphere_v2.call("get_water_render_style"))
+	var next_style: int = 1 if cur == 0 else 0
+	var applied: int = int(_atmosphere_v2.call("set_water_render_style", next_style))
+	if w != null and w.hud != null:
+		var label: String = "Opt 1 阶梯体素风格水体" if applied == 1 else "Opt 2 光学焦散深度水体"
+		w.hud.show_toast("水体渲染模式 [F6]: %s (底层物理严格不变)" % label, 2.0)
+	return applied
+
+
+func trigger_anomalous_weather_event(mode_name: String, event_id: String = "evt_manual_anomaly", duration_s: float = 120.0) -> Dictionary:
+	var w: Variant = _world()
+	if _atmosphere_v2 == null or not is_instance_valid(_atmosphere_v2):
+		return {"accepted": false, "reason": "atmosphere_v2_unavailable"}
+	var clean_mode: String = mode_name.strip_edges()
+	var res: Dictionary
+	if clean_mode.is_empty() or clean_mode.to_lower() == "none":
+		res = _atmosphere_v2.call("clear_anomalous_event") as Dictionary
+		if w != null and w.hud != null:
+			w.hud.show_toast("异常天象已消散, 恢复日常 Opt 2 体积大气", 2.0)
+		return {"accepted": true, "active_mode": "None", "state": res}
+	res = _atmosphere_v2.call("trigger_anomalous_event", clean_mode, event_id, duration_s) as Dictionary
+	if bool(res.get("accepted", false)) and w != null and w.hud != null:
+		w.hud.show_toast("稀有异常天象触发 [Opt 3]: %s" % str(res.get("active_mode", clean_mode)), 2.4)
+	return res
+
+
+func cycle_anomalous_weather_event() -> Dictionary:
+	var modes: Array[String] = ["ArcaneDusk", "BloodMoon", "AshTempest", "None"]
+	var target: String = modes[_anomalous_weather_cycle_idx % modes.size()]
+	_anomalous_weather_cycle_idx = (_anomalous_weather_cycle_idx + 1) % modes.size()
+	return trigger_anomalous_weather_event(target, "evt_world_%s" % target.to_lower(), 120.0)
+
+
+func play_sfx(cue_id: String, world_pos: Vector3 = Vector3.ZERO, pitch_jitter: float = 0.08) -> void:
+	if _audio_director == null or not is_instance_valid(_audio_director) or not _audio_director.has_method("play_sfx"):
+		return
+	var w: Variant = _world()
+	var pos: Vector3 = world_pos
+	if pos.length_squared() <= 1e-8 and w != null and w.player != null and is_instance_valid(w.player):
+		pos = w.player.global_position
+	_audio_director.call("play_sfx", cue_id, pos, pitch_jitter)
+
+
+# ------------------------------------------------------------------------------
+# Player & HUD Signal Wiring + Input Dispatch
+# ------------------------------------------------------------------------------
+
+func wire_player_and_hud() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.player != null:
+		if not w.player.combat_mode_toggled.is_connected(w._on_combat_mode_toggled):
+			w.player.combat_mode_toggled.connect(w._on_combat_mode_toggled)
+		if not w.player.camera_distance_changed.is_connected(w._on_camera_distance_changed):
+			w.player.camera_distance_changed.connect(w._on_camera_distance_changed)
+		if not w.player.player_status_changed.is_connected(w._on_player_status_changed):
+			w.player.player_status_changed.connect(w._on_player_status_changed)
+		if not w.player.buffered_attack_executed.is_connected(w._on_buffered_attack_executed):
+			w.player.buffered_attack_executed.connect(w._on_buffered_attack_executed)
+		if not w.player.buffered_interact_executed.is_connected(w._on_buffered_interact_executed):
+			w.player.buffered_interact_executed.connect(w._on_buffered_interact_executed)
+		if not w.player.dodge_cancelled_attack.is_connected(w._on_dodge_cancelled_attack):
+			w.player.dodge_cancelled_attack.connect(w._on_dodge_cancelled_attack)
+		if not w.player.locomotion_state_changed.is_connected(w._on_player_locomotion_state_changed):
+			w.player.locomotion_state_changed.connect(w._on_player_locomotion_state_changed)
+		if w.player.has_signal("perspective_changed") and not w.player.perspective_changed.is_connected(w._on_player_perspective_changed):
+			w.player.perspective_changed.connect(w._on_player_perspective_changed)
+
+		w._interaction_ray = w.player.interaction_ray
+		if w._interaction_ray != null:
+			if not w._interaction_ray.target_changed.is_connected(w._on_interaction_target_changed):
+				w._interaction_ray.target_changed.connect(w._on_interaction_target_changed)
+			if not w._interaction_ray.interacted.is_connected(w._on_interacted):
+				w._interaction_ray.interacted.connect(w._on_interacted)
+
+	if w.hud != null:
+		if w.player != null and w.hud.has_method("bind_player_controller"):
+			w.hud.bind_player_controller(w.player)
+		w.hud.configure_districts(w._districts)
+		w.hud.configure_world_atlas(w.call("wilderness_atlas"))
+		w.hud.enable_encounter_panels()
+		if not w.hud.field_book_action_requested.is_connected(w._on_field_book_action):
+			w.hud.field_book_action_requested.connect(w._on_field_book_action)
+		w.hud.configure_playable_races(w.PLAYABLE_RACES, str(w._selected_character_id))
+		w.hud.configure_world_actions(8, w.hud.end_turn_requested.has_connections())
+		if w.hud.has_signal("hotbar_slot_selected") and not w.hud.hotbar_slot_selected.is_connected(w.select_hotbar_slot):
+			w.hud.hotbar_slot_selected.connect(w.select_hotbar_slot)
+		if not w.hud.modal_visibility_changed.is_connected(w._on_hud_modal_changed):
+			w.hud.modal_visibility_changed.connect(w._on_hud_modal_changed)
+		if not w.hud.district_fast_travel_requested.is_connected(w._on_hud_fast_travel):
+			w.hud.district_fast_travel_requested.connect(w._on_hud_fast_travel)
+		if not w.hud.craft_recipe_requested.is_connected(w._on_hud_craft_requested):
+			w.hud.craft_recipe_requested.connect(w._on_hud_craft_requested)
+		if not w.hud.weather_cycle_requested.is_connected(w._on_weather_cycle):
+			w.hud.weather_cycle_requested.connect(w._on_weather_cycle)
+		if not w.hud.day_night_jump_requested.is_connected(w._on_day_night_jump):
+			w.hud.day_night_jump_requested.connect(w._on_day_night_jump)
+		if not w.hud.quality_cycle_requested.is_connected(w._on_hud_quality_cycle):
+			w.hud.quality_cycle_requested.connect(w._on_hud_quality_cycle)
+		if not w.hud.quick_save_requested.is_connected(w._on_hud_quick_save):
+			w.hud.quick_save_requested.connect(w._on_hud_quick_save)
+		if not w.hud.quick_load_requested.is_connected(w._on_hud_quick_load):
+			w.hud.quick_load_requested.connect(w._on_hud_quick_load)
+		if not w.hud.return_to_menu_requested.is_connected(w._on_hud_return_to_menu):
+			w.hud.return_to_menu_requested.connect(w._on_hud_return_to_menu)
+		if not w.hud.race_selected.is_connected(w._on_hud_race_selected):
+			w.hud.race_selected.connect(w._on_hud_race_selected)
+		if w.hud.has_signal("character_customizer_confirmed") and not w.hud.character_customizer_confirmed.is_connected(w._on_hud_character_customizer_confirmed):
+			w.hud.character_customizer_confirmed.connect(w._on_hud_character_customizer_confirmed)
+		if w.hud.has_signal("character_customizer_closed") and not w.hud.character_customizer_closed.is_connected(w._on_hud_character_customizer_closed):
+			w.hud.character_customizer_closed.connect(w._on_hud_character_customizer_closed)
+		if not w.hud.dialogue_choice_selected.is_connected(w._on_hud_dialogue_choice):
+			w.hud.dialogue_choice_selected.connect(w._on_hud_dialogue_choice)
+
+		var world_tag: String = "Track A3 实尺度流式" if bool(w._using_track_a3_world) else ("实景GLB回退(%d件)" % int(w._loaded_glb_count))
+		var race_name: String = str((w.call("_get_race_spec", str(w._selected_character_id)) as Dictionary)["name_zh"])
+		w.hud.push_log("仿真: %s | 种子 %d | %s (%d服饰) | %s" % [str(w._runtime_backend_name), int(w._world_seed), race_name, int(w._hero_wearable_count), world_tag])
+
+
+func disconnect_signals() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.player != null and is_instance_valid(w.player):
+		if w.player.combat_mode_toggled.is_connected(w._on_combat_mode_toggled):
+			w.player.combat_mode_toggled.disconnect(w._on_combat_mode_toggled)
+		if w.player.camera_distance_changed.is_connected(w._on_camera_distance_changed):
+			w.player.camera_distance_changed.disconnect(w._on_camera_distance_changed)
+		if w.player.player_status_changed.is_connected(w._on_player_status_changed):
+			w.player.player_status_changed.disconnect(w._on_player_status_changed)
+		if w.player.buffered_attack_executed.is_connected(w._on_buffered_attack_executed):
+			w.player.buffered_attack_executed.disconnect(w._on_buffered_attack_executed)
+		if w.player.buffered_interact_executed.is_connected(w._on_buffered_interact_executed):
+			w.player.buffered_interact_executed.disconnect(w._on_buffered_interact_executed)
+		if w.player.dodge_cancelled_attack.is_connected(w._on_dodge_cancelled_attack):
+			w.player.dodge_cancelled_attack.disconnect(w._on_dodge_cancelled_attack)
+		if w.player.locomotion_state_changed.is_connected(w._on_player_locomotion_state_changed):
+			w.player.locomotion_state_changed.disconnect(w._on_player_locomotion_state_changed)
+		if w.player.has_signal("perspective_changed") and w.player.perspective_changed.is_connected(w._on_player_perspective_changed):
+			w.player.perspective_changed.disconnect(w._on_player_perspective_changed)
+
+	if w._interaction_ray != null and is_instance_valid(w._interaction_ray):
+		if w._interaction_ray.target_changed.is_connected(w._on_interaction_target_changed):
+			w._interaction_ray.target_changed.disconnect(w._on_interaction_target_changed)
+		if w._interaction_ray.interacted.is_connected(w._on_interacted):
+			w._interaction_ray.interacted.disconnect(w._on_interacted)
+
+	if w.hud != null and is_instance_valid(w.hud):
+		if w.hud.has_signal("hotbar_slot_selected") and w.hud.hotbar_slot_selected.is_connected(w.select_hotbar_slot):
+			w.hud.hotbar_slot_selected.disconnect(w.select_hotbar_slot)
+		if w.hud.modal_visibility_changed.is_connected(w._on_hud_modal_changed):
+			w.hud.modal_visibility_changed.disconnect(w._on_hud_modal_changed)
+		if w.hud.district_fast_travel_requested.is_connected(w._on_hud_fast_travel):
+			w.hud.district_fast_travel_requested.disconnect(w._on_hud_fast_travel)
+		if w.hud.craft_recipe_requested.is_connected(w._on_hud_craft_requested):
+			w.hud.craft_recipe_requested.disconnect(w._on_hud_craft_requested)
+		if w.hud.weather_cycle_requested.is_connected(w._on_weather_cycle):
+			w.hud.weather_cycle_requested.disconnect(w._on_weather_cycle)
+		if w.hud.day_night_jump_requested.is_connected(w._on_day_night_jump):
+			w.hud.day_night_jump_requested.disconnect(w._on_day_night_jump)
+		if w.hud.quality_cycle_requested.is_connected(w._on_hud_quality_cycle):
+			w.hud.quality_cycle_requested.disconnect(w._on_hud_quality_cycle)
+		if w.hud.quick_save_requested.is_connected(w._on_hud_quick_save):
+			w.hud.quick_save_requested.disconnect(w._on_hud_quick_save)
+		if w.hud.quick_load_requested.is_connected(w._on_hud_quick_load):
+			w.hud.quick_load_requested.disconnect(w._on_hud_quick_load)
+		if w.hud.return_to_menu_requested.is_connected(w._on_hud_return_to_menu):
+			w.hud.return_to_menu_requested.disconnect(w._on_hud_return_to_menu)
+		if w.hud.race_selected.is_connected(w._on_hud_race_selected):
+			w.hud.race_selected.disconnect(w._on_hud_race_selected)
+		if w.hud.has_signal("character_customizer_confirmed") and w.hud.character_customizer_confirmed.is_connected(w._on_hud_character_customizer_confirmed):
+			w.hud.character_customizer_confirmed.disconnect(w._on_hud_character_customizer_confirmed)
+		if w.hud.has_signal("character_customizer_closed") and w.hud.character_customizer_closed.is_connected(w._on_hud_character_customizer_closed):
+			w.hud.character_customizer_closed.disconnect(w._on_hud_character_customizer_closed)
+		if w.hud.dialogue_choice_selected.is_connected(w._on_hud_dialogue_choice):
+			w.hud.dialogue_choice_selected.disconnect(w._on_hud_dialogue_choice)
+		if w.hud.field_book_action_requested.is_connected(w._on_field_book_action):
+			w.hud.field_book_action_requested.disconnect(w._on_field_book_action)
+
+
+func handle_input(event: InputEvent) -> void:
+	var w: Variant = _world()
+	if w == null or bool(w._cleaned_up) or not bool(w._player_input_enabled):
+		return
+	if is_instance_valid(w.hud) and w.hud.is_character_customizer_open():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			w.call("close_character_customizer", true)
+			w.get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(w._hunt) and w._hunt.workshop.is_open():
+		var editing: bool = w.get_viewport().gui_get_focus_owner() is LineEdit
+		if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_ESCAPE or (event.physical_keycode == KEY_B and not editing)):
+			w._hunt.toggle()
+			w.get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseMotion and _cursor_locked and w.player != null and not w.player.is_ui_focused():
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		var yaw_deg: float = rad_to_deg(w.player._yaw_rad - mm.relative.x * w.player.mouse_sensitivity)
+		var pitch_deg: float = rad_to_deg(clampf(
+			w.player._pitch_rad - mm.relative.y * w.player.mouse_sensitivity,
+			deg_to_rad(w.player.min_pitch_deg),
+			deg_to_rad(w.player.max_pitch_deg)
+		))
+		var arm_len: float = w.player.spring_arm.spring_length if w.player.spring_arm != null else 0.0
+		w.player.set_camera_orbit(yaw_deg, pitch_deg, arm_len)
+		w.get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if not mb.pressed and is_instance_valid(w._hunt) and w._hunt.active() and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if w.hud != null and (w.hud.is_panel_open() or w.hud.is_npc_dialogue_open()):
+				return
+			w._hunt.action("primary_release" if mb.button_index == MOUSE_BUTTON_LEFT else "alternate_release")
+			if _cursor_locked:
+				w.get_viewport().set_input_as_handled()
+			return
+		if mb.pressed and (w.hud == null or (not w.hud.is_panel_open() and not w.hud.is_npc_dialogue_open())):
+			if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and w.hud != null and w.hud.is_world_hud_pointer_control(mb.position):
+				return
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				w.call("trigger_primary_action")
+				w.get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+				w.call("toggle_combat_lock_on")
+				w.get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and _cursor_locked:
+				w.call("trigger_alternate_action")
+				w.get_viewport().set_input_as_handled()
+				return
+
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if not kev.pressed or kev.echo:
+			return
+		var handled: bool = handle_key_shortcut(kev.physical_keycode)
+		if handled:
+			w.get_viewport().set_input_as_handled()
+
+
+func handle_key_shortcut(keycode: Key) -> bool:
+	var w: Variant = _world()
+	if w == null:
+		return false
+	if w.hud != null and w.hud.handle_event_log_key(keycode):
+		return true
+	if w.hud != null and w.hud.is_npc_dialogue_open():
+		match keycode:
+			KEY_ESCAPE:
+				w.hud.close_npc_dialogue()
+				return true
+			KEY_1:
+				return w.hud.trigger_dialogue_choice_index(1)
+			KEY_2:
+				return w.hud.trigger_dialogue_choice_index(2)
+			KEY_3:
+				return w.hud.trigger_dialogue_choice_index(3)
+			KEY_4:
+				return w.hud.trigger_dialogue_choice_index(4)
+			KEY_E:
+				return w.hud.trigger_dialogue_choice_index(1)
+		if keycode != KEY_F5 and keycode != KEY_F9:
+			return false
+
+	match keycode:
+		KEY_B:
+			if w.hud != null and w.hud.is_panel_open():
+				w.hud.close_panels()
+			if is_instance_valid(w._hunt):
+				w._hunt.toggle()
+			return true
+		KEY_F1:
+			if w.hud != null:
+				w.hud.toggle_panel("help")
+			return true
+		KEY_F2:
+			w.call("cycle_quality_tier")
+			return true
+		KEY_F4:
+			w.call("open_magic_mirror")
+			return true
+		KEY_F5:
+			w.call("quick_save")
+			return true
+		KEY_F6:
+			toggle_water_render_style()
+			return true
+		KEY_F7:
+			w.call("cycle_playable_race")
+			return true
+		KEY_F8:
+			w.call("cycle_district")
+			return true
+		KEY_F9:
+			var restored: Dictionary = w.call("quick_load") as Dictionary
+			if not bool(restored.get("ok", false)):
+				push_warning("F9 failed: %s" % str(restored))
+			return true
+		KEY_F10:
+			cycle_anomalous_weather_event()
+			return true
+		KEY_J:
+			if w.hud != null:
+				refresh_hud_panels()
+				w.hud.toggle_panel("journal")
+			return true
+		KEY_I:
+			if w.hud != null:
+				refresh_hud_panels()
+				w.hud.toggle_panel("inventory")
+			return true
+		KEY_C:
+			if w.hud != null:
+				refresh_hud_panels()
+				w.hud.toggle_panel("character")
+			return true
+		KEY_K:
+			if w.hud != null:
+				refresh_hud_panels()
+				w.hud.toggle_panel("workshop")
+			return true
+		KEY_M:
+			if w.hud != null:
+				w.hud.set_active_race_highlight(str(w._selected_character_id))
+				w.hud.toggle_panel("map")
+			return true
+		KEY_ESCAPE:
+			if w.hud != null and w.hud.is_panel_open():
+				w.hud.close_panels()
+			elif _cursor_locked:
+				set_cursor_locked(false)
+			elif w.hud != null:
+				w.hud.open_panel("map")
+			return true
+		KEY_TAB:
+			if w.hud == null or not w.hud.is_panel_open():
+				set_cursor_locked(not _cursor_locked)
+			return true
+
+	if w.hud != null and w.hud.is_panel_open():
+		return false
+
+	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("is_at_helm") and bool(_vessel_helm_ctrl.call("is_at_helm")):
+		match keycode:
+			KEY_E:
+				_vessel_helm_ctrl.call("disembark")
+				return true
+			KEY_F:
+				_vessel_helm_ctrl.call("release_helm", false)
+				return true
+			KEY_T:
+				var cur_auto: bool = bool(_vessel_helm_ctrl.call("is_auto_trim_enabled"))
+				_vessel_helm_ctrl.call("set_auto_trim_enabled", not cur_auto)
+				if w.hud != null:
+					w.hud.show_toast("自动顺风调帆: %s" % ("开启" if not cur_auto else "手动微调"), 1.6)
+				return true
+			KEY_Q, KEY_R:
+				return false
+
+	match keycode:
+		KEY_1:
+			w.call("select_hotbar_slot", 1)
+			return true
+		KEY_2:
+			w.call("select_hotbar_slot", 2)
+			return true
+		KEY_3:
+			w.call("select_hotbar_slot", 3)
+			return true
+		KEY_4:
+			w.call("select_hotbar_slot", 4)
+			return true
+		KEY_5:
+			w.call("select_hotbar_slot", 5)
+			return true
+		KEY_6:
+			w.call("select_hotbar_slot", 6)
+			return true
+		KEY_7:
+			w.call("select_hotbar_slot", 7)
+			return true
+		KEY_8:
+			w.call("select_hotbar_slot", 8)
+			return true
+		KEY_T:
+			if w.player != null:
+				w.player.toggle_combat_mode()
+			return true
+		KEY_CTRL:
+			if w.player != null:
+				w.player.trigger_roll(w.call("_get_player_forward") as Vector3)
+			return true
+		KEY_G:
+			w.call("set_sluice_open", not bool(w._sluice_open))
+			return true
+		KEY_Q:
+			if int(w._active_hotbar_slot) == 2:
+				w.call("trigger_primary_action")
+			else:
+				w.call("toggle_combat_lock_on")
+			return true
+		KEY_R:
+			if is_instance_valid(w._hunt) and w._hunt.is_crossbow():
+				w._hunt.action("reload")
+			elif int(w._active_hotbar_slot) == 2:
+				w.call("trigger_alternate_action")
+			else:
+				w.call("toggle_combat_lock_on")
+			return true
+		KEY_E:
+			w.call("_handle_interact_key")
+			return true
+	return false
+
+
+func set_cursor_locked(locked: bool) -> void:
+	var w: Variant = _world()
+	if not locked and _cursor_locked and w != null and is_instance_valid(w._hunt) and w._hunt.active():
+		w._hunt.action("cancel")
+	_cursor_locked = locked
+	if w != null and not bool(w._is_headless):
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if _cursor_locked else Input.MOUSE_MODE_VISIBLE)
+	if w != null and w.hud != null:
+		w.hud.show_toast("视角鼠标已锁定 (按 Tab 或 Esc 释放)" if _cursor_locked else "鼠标指针已释放 (按 Tab 锁定)", 1.6)
+
+
+# ------------------------------------------------------------------------------
+# Frame-Step Presentation Helpers
+# ------------------------------------------------------------------------------
+
+func is_alpine_sky_position(pos: Vector3) -> bool:
+	var w: Variant = _world()
+	if w == null or not pos.is_finite() or not is_instance_valid(w._terrain_streamer):
+		return false
+	var cell := Vector2i(floori(pos.x / 16.0), floori(pos.z / 16.0))
+	if cell != _sky_biome_cell:
+		var sample: Dictionary = w.call("_sample_wilderness_point", (cell.x + 0.5) * 16.0, (cell.y + 0.5) * 16.0, true) as Dictionary
+		if bool(sample.get("pending", false)):
+			return _sky_biome_alpine
+		_sky_biome_cell = cell
+		_sky_biome_alpine = bool(sample.get("ok", false)) and not bool(sample.get("in_capital_bounds", true)) and str(sample.get("biome_id", "")) == "alpine_snowpeak"
+	return _sky_biome_alpine
+
+
+func step_v02_subsystems(delta: float, day_phase: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	var w_id: String = str(w.WEATHER_MODES[_weather_index]["id"])
+
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+		if _atmosphere_v2.has_method("step_atmosphere"):
+			var indoors: bool = is_indoors()
+			var alpine: bool = not indoors and w_id == "clear" and is_alpine_sky_position(p_pos)
+			_atmosphere_v2.call("step_atmosphere", delta, p_pos, indoors, alpine)
+
+	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
+		if w.player != null and w.player.camera != null:
+			w._city_composition_runtime.sync_water_reflection_camera(w.player.camera, 0.0)
+
+	if bool(w._v5_relief_active):
+		sync_v5_aerial_atmosphere_runtime_fast()
+
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.visible = bool(w._sluice_open)
+
+	if not _using_v04_vessel_helm and _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("step_vessel"):
+		var v_metrics: Variant = _vessel_wind_rig.call("step_vessel", delta)
+		if v_metrics is Dictionary:
+			var vpos: Vector3 = (v_metrics as Dictionary).get("position_m", Vector3(-133.5, 0.0, -184.0)) as Vector3
+			if vpos.x < -118.0 or vpos.x > 118.0 or vpos.z < -252.0 or vpos.z > -82.0:
+				var clamped := Vector3(clampf(vpos.x, -110.0, 110.0), 0.0, clampf(vpos.z, -240.0, -92.0))
+				var turn_hdg: float = float((v_metrics as Dictionary).get("heading_rad", 0.0)) + PI * 0.85
+				if _vessel_wind_rig.has_method("set_initial_state"):
+					_vessel_wind_rig.call("set_initial_state", clamped, Vector3.ZERO, turn_hdg)
+
+	if w._subsystem_hub != null and is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("step_all"):
+		w._subsystem_hub.call("step_all", delta, day_phase * 24.0, w_id, false)
+
+
+func update_night_glow(day_phase: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var night_factor: float = 0.0
+	if day_phase < 0.25 or day_phase > 0.75:
+		night_factor = 1.0
+	elif day_phase < 0.32:
+		night_factor = 1.0 - (day_phase - 0.25) / 0.07
+	elif day_phase > 0.68:
+		night_factor = (day_phase - 0.68) / 0.07
+
+	if is_instance_valid(w.player):
+		update_fixture_viewer(w.player.global_position)
+	for emat: StandardMaterial3D in w._night_eye_materials:
+		if emat != null:
+			emat.emission_energy_multiplier = lerpf(0.20, 2.2, night_factor)
+
+
+func step_ambient_vfx(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null or w.vfx_pool == null or bool(w._is_headless):
+		return
+
+	if bool(w._sluice_open) and w.hydro_anchor != null:
+		w._spray_vfx_timer = float(w._spray_vfx_timer) + delta
+		if float(w._spray_vfx_timer) >= 0.45:
+			w._spray_vfx_timer = 0.0
+			var splash_pos: Vector3 = w.hydro_anchor.global_position + Vector3(-0.65, 0.55, 0.0)
+			w.vfx_pool.spawn_routed_effect("mist_spray", splash_pos, Vector3.UP, Vector3(0.5, 1.4, 0.0), 0.9, 30, -1)
+
+	var w_id: String = str(w.WEATHER_MODES[_weather_index]["id"])
+	if (w_id == "rain" or w_id == "ash_storm") and w.player != null:
+		w._weather_vfx_timer = float(w._weather_vfx_timer) + delta
+		if float(w._weather_vfx_timer) >= 0.55:
+			w._weather_vfx_timer = 0.0
+			var sky_pos: Vector3 = w.player.global_position + Vector3(0.0, 9.0, 0.0)
+			w.vfx_pool.spawn_routed_effect("rain_snow", sky_pos, Vector3.DOWN, Vector3(0.8, -6.0, 0.0), 1.0, 20, -1)
+
+
+func step_track_a3_and_fallback_creatures(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var cam_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	if w.player != null and w.player.camera != null:
+		cam_pos = w.player.camera.global_position
+
+	if w._world_stream != null and is_instance_valid(w._world_stream):
+		if w._world_stream.has_method("update_streaming"):
+			w._world_stream.call("update_streaming", cam_pos, str(w._quality_tier), delta)
+		elif w._world_stream.has_method("update_around"):
+			w._world_stream.call("update_around", cam_pos, str(w._quality_tier), delta)
+
+	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and not _v7_visual_tour_active:
+		var in_dung: bool = (w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("is_in_dungeon") and bool(w._dungeon_delve.call("is_in_dungeon")))
+		if not in_dung:
+			var p_pos_t: Vector3 = w.player.global_position if w.player != null else cam_pos
+			var moved_far: bool = p_pos_t.distance_to(w._last_terrain_stream_pos as Vector3) >= 8.0 or str(w._quality_tier) != str(w._last_terrain_tier)
+			if bool(w._v5_relief_active) and w._terrain_streamer.has_method("pump_visual_work"):
+				if str(w._quality_tier) != str(w._last_terrain_tier) and w._terrain_streamer.has_method("set_relief_quality_tier"):
+					w._terrain_streamer.call("set_relief_quality_tier", str(w._quality_tier))
+				w.call("_sync_live_visual_focus_from_player", moved_far)
+				if moved_far or bool(w.call("has_pending_visual_work")):
+					w.call("pump_visual_work", 2.5)
+					w._last_terrain_stream_pos = p_pos_t
+					w._last_terrain_tier = str(w._quality_tier)
+			elif bool(w._v5_relief_active) and w._terrain_streamer.has_method("stream_relief_around"):
+				if str(w._quality_tier) != str(w._last_terrain_tier) and w._terrain_streamer.has_method("set_relief_quality_tier"):
+					w._terrain_streamer.call("set_relief_quality_tier", str(w._quality_tier))
+				var need_async_pump: bool = false
+				if not moved_far and w._terrain_streamer.has_method("get_relief_streaming_stats"):
+					var rst: Dictionary = w._terrain_streamer.call("get_relief_streaming_stats") as Dictionary
+					need_async_pump = int(rst.get("pending_tiles", 0)) > 0 or int(rst.get("staging_tiles", 0)) > 0 or int(rst.get("ready_to_commit", 0)) > 0
+				if moved_far or need_async_pump:
+					if bool(w._v6_refined_streaming_active) and w._terrain_streamer.has_method("stream_relief_v6_around"):
+						w._terrain_streamer.call("stream_relief_v6_around", p_pos_t, 1 if moved_far else 0, 2.0)
+					else:
+						w._terrain_streamer.call("stream_relief_around", p_pos_t, 1 if moved_far else 0, 2.0)
+					w._last_terrain_stream_pos = p_pos_t
+					w._last_terrain_tier = str(w._quality_tier)
+			elif moved_far:
+				if w._terrain_streamer.has_method("update_around"):
+					w._terrain_streamer.call("update_around", p_pos_t, str(w._quality_tier))
+					w._last_terrain_stream_pos = p_pos_t
+					w._last_terrain_tier = str(w._quality_tier)
+				elif w._terrain_streamer.has_method("update_streaming"):
+					w._terrain_streamer.call("update_streaming", p_pos_t, str(w._quality_tier), delta)
+					w._last_terrain_stream_pos = p_pos_t
+					w._last_terrain_tier = str(w._quality_tier)
+
+	w._last_sim_state = w.call("_query_runtime_state") as Dictionary
+	w._last_sim_state["hour"] = float(w._world_minutes) / 60.0
+	w._last_sim_state["day"] = int(w._world_day)
+	w._last_sim_state["weather"] = str(w.WEATHER_MODES[_weather_index]["id"])
+	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("step_visuals"):
+		var p_pos_eco: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+		if bool(w._using_v04_combat_ecology) and w._combat_ecology_loop != null and is_instance_valid(w._combat_ecology_loop) and w._combat_ecology_loop.has_method("step_ecology_and_combat"):
+			w._combat_ecology_loop.call("step_ecology_and_combat", delta, {
+				"player_pos": p_pos_eco,
+				"player_forward": w.call("_get_player_forward") as Vector3,
+				"weather": str(w.WEATHER_MODES[_weather_index]["id"]),
+				"hour": float(w._world_minutes) / 60.0,
+				"skip_npc_visuals": true,
+			})
+		w._npc_ecology.call("step_visuals", delta, w._last_sim_state, p_pos_eco)
+		return
+
+	var t_sec: float = float(Time.get_ticks_msec()) * 0.001
+	for c: Dictionary in w._fallback_creatures:
+		var node: Node3D = c.get("node", null) as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var base_p: Vector3 = c["base_pos"] as Vector3
+		var ph: float = float(c["phase"])
+		var chill_scale: float = 0.35 if str(c.get("status", "")) == "chilled" else 1.0
+		node.position = base_p + Vector3(sin(t_sec * 0.7 * chill_scale + ph) * 0.65, 0.0, cos(t_sec * 0.5 * chill_scale + ph) * 0.65)
+
+
+func get_active_wind_vector(weather_id: String) -> Vector3:
+	match weather_id:
+		"ash_storm":
+			return Vector3(6.2, 0.0, -3.4)
+		"rain":
+			return Vector3(3.4, 0.0, -1.8)
+		"overcast":
+			return Vector3(2.1, 0.0, -1.2)
+		_:
+			return Vector3(1.1, 0.0, -0.7)
+
+
+func is_indoors() -> bool:
+	var w: Variant = _world()
+	if w == null:
+		return false
+	return is_in_dungeon() or (is_instance_valid(w._native_visibility) and w._native_visibility.is_indoors())
+
+
+func is_in_dungeon() -> bool:
+	var w: Variant = _world()
+	if w == null:
+		return false
+	return is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("is_in_dungeon") and bool(w._dungeon_delve.call("is_in_dungeon"))
+
+
+func step_audio_and_footsteps(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null or _audio_director == null or not is_instance_valid(_audio_director):
+		return
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	var w_id: String = str(w.WEATHER_MODES[_weather_index]["id"])
+	var hour_f: float = float(w._world_minutes) / 60.0
+	var hydro_p: Vector3 = w.hydro_anchor.global_position if w.hydro_anchor != null else Vector3(-318.0, 34.0, -482.0)
+	var wheel_w: float = w.waterwheel_rig.get_angular_velocity_rad_s() if w.waterwheel_rig != null else 0.0
+	var indoors: bool = is_indoors()
+
+	if _audio_director.has_method("set_listener_orientation") and w.player != null:
+		var fwd: Vector3 = w.call("_get_player_forward") as Vector3
+		var right_v: Vector3 = fwd.cross(Vector3.UP).normalized()
+		if right_v.length_squared() < 0.01:
+			right_v = Vector3.RIGHT
+		_audio_director.call("set_listener_orientation", fwd, right_v)
+
+	if _audio_director.has_method("update_ambience"):
+		_audio_director.call("update_ambience", p_pos, w_id, hour_f, hydro_p, wheel_w, indoors)
+
+	if w.player != null:
+		var loc_st: int = w.player.get_locomotion_state()
+		var horiz_spd: float = Vector2(w.player.velocity.x, w.player.velocity.z).length()
+		if (loc_st == PlayerController.LocomotionState.GROUNDED or loc_st == PlayerController.LocomotionState.SLOPE) and horiz_spd > 0.65:
+			var interval: float = 0.28 if horiz_spd > 6.5 else 0.42
+			_footstep_accum += delta
+			if _footstep_accum >= interval:
+				_footstep_accum = 0.0
+				var step_cue: String = "footstep_stone"
+				if w._active_buffs.has("wet") or p_pos.distance_to(hydro_p) < 5.0:
+					step_cue = "footstep_water"
+				elif str(w._active_district_id) == "wilds_camp":
+					step_cue = "footstep_grass"
+				play_sfx(step_cue, p_pos, 0.10)
+		else:
+			_footstep_accum = 0.0
+
+
+# ------------------------------------------------------------------------------
+# HUD Synchronization, Field Book & Speaker Framing
+# ------------------------------------------------------------------------------
+
+func update_hud_live() -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null:
+		return
+	var hour_val: int = int(float(w._world_minutes) / 60.0) % 24
+	var min_val: int = int(w._world_minutes) % 60
+	var clock_str: String = "第%d日 %02d:%02d" % [int(w._world_day), hour_val, min_val]
+	var weather_str: String = str(w.WEATHER_MODES[_weather_index]["label"])
+	var turn_based: bool = w.player.is_turn_based_mode() if w.player != null else false
+	w.hud.update_header(str(w.call("_get_district_label", str(w._active_district_id))), clock_str, weather_str, turn_based)
+
+	if w.player != null:
+		var v: Dictionary = w.player.get_vitals()
+		w.hud.update_vitals(float(v["hp"]), float(v["max_hp"]), float(v["stamina"]), float(v["max_stamina"]), float(w._mana), float(w._max_mana))
+
+	var tick_now: int = int(w.call("get_sim_tick"))
+	var rev_now: int = int(w._last_sim_state.get("rev", int(w._cmd_seq)))
+	var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d (Err %d)" % [str(w._runtime_backend_name), tick_now, rev_now, int(w._cmd_seq), int(w._rejected_cmd_count)]
+
+	var wheel_rpm: float = float(w._last_rust_mill_state.get("wheel_rpm", 0.0))
+	var wheel_w: float = float(w._last_rust_mill_state.get("mechanical_power_w", 0.0))
+	var bucket_l: float = float(w._last_rust_mill_state.get("bucket_liters", 0.0))
+	var trough_l: float = float(w._last_rust_mill_state.get("trough_liters", 0.0))
+	var flour_sacks: int = int(w._last_rust_mill_state.get("flour_sacks", int(w._inventory.get("flour_sacks", 0))))
+	var sluice_txt: String = "开" if bool(w._sluice_open) else "关"
+	var hydro_str: String = "水磨坊(闸:%s): %.1f RPM %.0fW | 面粉 %d 袋 | 桶 %.1fL | 槽 %.1fL" % [sluice_txt, wheel_rpm, wheel_w, flour_sacks, bucket_l, trough_l]
+
+	w.hud.update_telemetry(Engine.get_frames_per_second(), str(w._quality_tier), rt_str, hydro_str, bucket_l)
+
+
+func refresh_hud_panels() -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null:
+		return
+	var explain: Array[String] = w.call("_fetch_explain_lines", 6) as Array[String]
+	w.hud.update_journal(w._quests, explain)
+	w.hud.update_inventory(w._inventory, int(w._weapon_bonus_pct))
+	refresh_field_book()
+
+	if w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("get_macro_world_summary"):
+		var ms: Variant = w._dungeon_delve.call("get_macro_world_summary")
+		if ms is Dictionary:
+			w._last_macro_summary = ms as Dictionary
+
+	if w._society_director != null and is_instance_valid(w._society_director):
+		if w._society_director.has_method("get_all_factions"):
+			var facs: Variant = w._society_director.call("get_all_factions")
+			if facs is Dictionary:
+				w._last_society_factions = facs as Dictionary
+		if w._society_director.has_method("get_active_rumors"):
+			var rums: Variant = w._society_director.call("get_active_rumors", float(w._world_minutes) / 60.0, str(w.WEATHER_MODES[_weather_index]["id"]))
+			if rums is Array:
+				w._last_society_rumors = rums as Array
+
+	if w.hud.has_method("update_macro_and_society_journal"):
+		w.hud.update_macro_and_society_journal(w._last_macro_summary, w._last_society_factions, w._last_society_rumors)
+
+	if w._station_economy != null and is_instance_valid(w._station_economy) and w.hud.has_method("update_station_panel"):
+		var est: Dictionary = w._station_economy.call("get_estate_status") as Dictionary if w._station_economy.has_method("get_estate_status") else {}
+		if not str(w._active_station_type).is_empty() and w._station_economy.has_method("open_station"):
+			var st_ref: Variant = w._station_economy.call("open_station", str(w._active_station_type), w._inventory, int(w._inventory.get("copper", 0)), {"day": int(w._world_day), "weather": str(w.WEATHER_MODES[_weather_index]["id"])})
+			if st_ref is Dictionary and bool((st_ref as Dictionary).get("ok", false)):
+				w._last_station_payload = st_ref as Dictionary
+		w.hud.update_station_panel(w._last_station_payload, est)
+		if w.hud.is_station_workshop_open():
+			w.hud.update_station_workshop(w._last_station_payload)
+
+
+func refresh_field_book() -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null:
+		return
+	var rpg: Node = null
+	if is_instance_valid(w._subsystem_hub) and w._subsystem_hub.has_method("get_rpg_progression"):
+		rpg = w._subsystem_hub.call("get_rpg_progression") as Node
+	w.hud.update_field_book_profile(FieldLoadout.profile(
+		w._inventory, w.call("_get_race_spec", str(w._selected_character_id)) as Dictionary, w._wardrobe_1p_sync, rpg, w.call("get_active_combat_weapon_state") as Dictionary))
+
+
+func on_field_book_action(action: Dictionary) -> void:
+	var w: Variant = _world()
+	if w == null or w.hud == null or w.hud.get_active_panel() not in ["inventory", "character"]:
+		return
+	var done: bool = false
+	match str(action.get("kind", "")):
+		"hold":
+			var slot: int = int(action.get("slot", -1))
+			if FieldLoadout.TOOLS.has(slot):
+				w.call("select_hotbar_slot", slot)
+				w.hud.close_panels()
+				return
+		"use":
+			if action.get("item_id") == "hearth_bread":
+				done = eat_travel_ration()
+		"equip", "unequip":
+			done = FieldLoadout.transfer(action, w._inventory, w._wardrobe_1p_sync)
+			if done:
+				refresh_hud_panels()
+	w.hud.show_field_book_action_status("已更新行囊" if done else "请检查库存及装备栏，先卸下同部位的衣物")
+
+
+func eat_travel_ration() -> bool:
+	var w: Variant = _world()
+	if w == null or int(w._inventory.get("hearth_bread", 0)) <= 0:
+		return false
+	w._inventory["hearth_bread"] = int(w._inventory["hearth_bread"]) - 1
+	if w.player != null:
+		w.player.restore_vitals(35.0, 35.0)
+	w.call("apply_player_buff", "well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+	play_sfx("ui_click", w.player.get_muzzle_origin() if w.player != null else w.global_position)
+	refresh_hud_panels()
+	return true
+
+
+func frame_speaker(npc_id: String, position_hint: Vector3 = Vector3.INF) -> void:
+	var w: Variant = _world()
+	if w == null or not is_instance_valid(w.player):
+		return
+	var actor: Node3D = null
+	if is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("get_npc_by_id"):
+		var npc: Dictionary = w._npc_ecology.call("get_npc_by_id", npc_id) as Dictionary
+		actor = npc.get("node") as Node3D
+	if not is_instance_valid(actor) and not position_hint.is_finite():
+		return
+	if not is_instance_valid(_conversation_camera):
+		_conversation_camera = ConversationCamera.new()
+		_conversation_camera.name = "SpeakerView"
+		w.add_child(_conversation_camera)
+	_conversation_camera.begin(w.player, actor, position_hint)
+
+
+# ------------------------------------------------------------------------------
+# v0.7 Lighting Calibration, Ground Material Binding & Native Visual Tour
+# ------------------------------------------------------------------------------
+
+func normalize_v7_style_preset_code(raw_key: String) -> String:
+	var clean: String = raw_key.strip_edges()
+	if clean.is_empty():
+		return V07_DEFAULT_STYLE_PRESET
+	var up: String = clean.to_upper()
+	if up == "A" or up.begins_with("A_") or up == "STYLE_A":
+		return "A"
+	if up == "B" or up.begins_with("B_") or up == "STYLE_B":
+		return "B"
+	if up == "C" or up.begins_with("C_") or up == "STYLE_C":
+		return "C"
+	return SeedCityCompositionRuntime.normalize_style_preset_code(clean)
+
+
+func collect_v7_ground_shader_materials() -> Dictionary:
+	var w: Variant = _world()
+	var terrain_mats: Array[ShaderMaterial] = []
+	var cobble_mats: Array[ShaderMaterial] = []
+	if w == null:
+		return {"terrain_materials": terrain_mats, "cobble_materials": cobble_mats}
+	var seen: Dictionary = {}
+
+	var consider_mat := func(raw_m: Variant) -> void:
+		if not (raw_m is ShaderMaterial):
+			return
+		var sm: ShaderMaterial = raw_m as ShaderMaterial
+		if sm == null or not is_instance_valid(sm) or sm.shader == null or not is_instance_valid(sm.shader):
+			return
+		var iid: int = sm.get_instance_id()
+		if seen.has(iid):
+			return
+		var spath: String = str(sm.shader.resource_path).to_lower()
+		var is_terrain: bool = spath.ends_with("seed_terrain_triplanar_pbr.gdshader")
+		var is_cobble: bool = spath.ends_with("capital_cobble_relief.gdshader")
+		if not is_terrain and not is_cobble:
+			var scode: String = sm.shader.code
+			if scode.find("v07_ground_style_preset") < 0:
+				return
+			is_cobble = scode.find("mortar_depth") >= 0
+			is_terrain = not is_cobble
+		seen[iid] = true
+		if is_terrain:
+			terrain_mats.append(sm)
+		elif is_cobble:
+			cobble_mats.append(sm)
+
+	if w._terrain_streamer != null and is_instance_valid(w._terrain_streamer) and w._terrain_streamer.has_method("get_terrain_material"):
+		consider_mat.call(w._terrain_streamer.call("get_terrain_material"))
+	if w._micro_landscape != null and is_instance_valid(w._micro_landscape) and w._micro_landscape.has_method("get_terrain_material"):
+		consider_mat.call(w._micro_landscape.call("get_terrain_material"))
+	if w._v5_horizon != null and is_instance_valid(w._v5_horizon) and w._v5_horizon.has_method("get_terrain_material"):
+		consider_mat.call(w._v5_horizon.call("get_terrain_material"))
+	if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("get_terrace_shader_material"):
+		consider_mat.call(w._world_stream.call("get_terrace_shader_material"))
+
+	var scan_roots: Array[Node] = []
+	if w.world_stream_root != null and is_instance_valid(w.world_stream_root):
+		scan_roots.append(w.world_stream_root)
+	if w.hydro_anchor != null and is_instance_valid(w.hydro_anchor):
+		scan_roots.append(w.hydro_anchor)
+	var stack: Array[Node] = []
+	for sr: Node in scan_roots:
+		stack.append(sr)
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			consider_mat.call(mi.material_override)
+			if mi.mesh != null:
+				for s_idx: int in range(mi.mesh.get_surface_count()):
+					consider_mat.call(mi.get_surface_override_material(s_idx))
+					consider_mat.call(mi.mesh.surface_get_material(s_idx))
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	return {
+		"terrain_materials": terrain_mats,
+		"cobble_materials": cobble_mats,
+	}
+
+
+func bind_v7_ground_materials_in_scene(style_code: String) -> Dictionary:
+	var norm_code: String = normalize_v7_style_preset_code(style_code)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	var g_preset: String = str(style_binding.get("ground_preset", SeedGroundMaterialBinding.PRESET_B_ID))
+	var packet: Dictionary = SeedGroundMaterialBinding.build_default_packet(g_preset)
+	if _v7_ground_material_binding == null:
+		_v7_ground_material_binding = SeedGroundMaterialBinding.new()
+
+	var found: Dictionary = collect_v7_ground_shader_materials()
+	var terrain_mats: Array = found["terrain_materials"] as Array
+	var cobble_mats: Array = found["cobble_materials"] as Array
+
+	var bound_terrain: int = 0
+	var bound_cobble: int = 0
+	var all_ok: bool = true
+
+	if not terrain_mats.is_empty() and not cobble_mats.is_empty():
+		var pair_err: Error = _v7_ground_material_binding.bind_material_pair(
+			terrain_mats[0] as ShaderMaterial,
+			cobble_mats[0] as ShaderMaterial,
+			packet
+		)
+		if pair_err == OK:
+			bound_terrain += 1
+			bound_cobble += 1
+		else:
+			all_ok = false
+		for ti: int in range(1, terrain_mats.size()):
+			if _v7_ground_material_binding.bind_ground_cover(terrain_mats[ti] as ShaderMaterial, packet) == OK:
+				bound_terrain += 1
+			else:
+				all_ok = false
+		for ci: int in range(1, cobble_mats.size()):
+			if _v7_ground_material_binding.bind_ground_cover(cobble_mats[ci] as ShaderMaterial, packet) == OK:
+				bound_cobble += 1
+			else:
+				all_ok = false
+	else:
+		for tm_v: Variant in terrain_mats:
+			if _v7_ground_material_binding.bind_ground_cover(tm_v as ShaderMaterial, packet) == OK:
+				bound_terrain += 1
+			else:
+				all_ok = false
+		for cm_v: Variant in cobble_mats:
+			if _v7_ground_material_binding.bind_ground_cover(cm_v as ShaderMaterial, packet) == OK:
+				bound_cobble += 1
+			else:
+				all_ok = false
+
+	var parity: Dictionary = {"ok": true, "parity_ok": true, "checked": false}
+	if not terrain_mats.is_empty() and not cobble_mats.is_empty():
+		parity = SeedGroundMaterialBinding.check_stone_scale_parity(
+			terrain_mats[0] as ShaderMaterial,
+			cobble_mats[0] as ShaderMaterial
+		)
+		var parity_ok: bool = bool(parity.get("parity_ok", parity.get("ok", false)))
+		parity["ok"] = parity_ok
+		parity["checked"] = true
+		if not parity_ok:
+			all_ok = false
+
+	var terrain_snap: Dictionary = {}
+	if not terrain_mats.is_empty():
+		terrain_snap = SeedGroundMaterialBinding.snapshot_material_uniforms(terrain_mats[0] as ShaderMaterial)
+	var cobble_snap: Dictionary = {}
+	if not cobble_mats.is_empty():
+		cobble_snap = SeedGroundMaterialBinding.snapshot_material_uniforms(cobble_mats[0] as ShaderMaterial)
+
+	_v7_last_ground_bind_report = {
+		"ok": all_ok and (bound_terrain + bound_cobble) > 0,
+		"style_preset": norm_code,
+		"ground_preset": g_preset,
+		"bound_terrain_count": bound_terrain,
+		"bound_cobble_count": bound_cobble,
+		"total_bound_count": bound_terrain + bound_cobble,
+		"stone_scale_parity": parity,
+		"terrain_uniforms": terrain_snap,
+		"cobble_uniforms": cobble_snap,
+	}
+	return _v7_last_ground_bind_report.duplicate(true)
+
+
+func apply_v7_calibrated_lighting_state(style_code: String, ablation_id: String = "plus_ssil_sdfgi_volfog") -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false}
+	var norm_code: String = normalize_v7_style_preset_code(style_code)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	var lighting_preset: String = str(style_binding.get("lighting_preset", "B_warm_sun_cool_sky"))
+	var norm_ablation: String = SeedLightingFrame.normalize_ablation_profile_id(ablation_id)
+
+	var preset_hour: float = float(style_binding.get("default_hour", SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H))
+	var preset_weather_id: String = str(style_binding.get("default_weather_id", "clear"))
+	var weather_d: Dictionary = build_current_weather_state()
+	weather_d["weather_id"] = preset_weather_id
+	weather_d["preset"] = preset_weather_id
+
+	var cal_req: Dictionary = {
+		"preset_id": lighting_preset,
+		"ablation_profile_id": norm_ablation,
+		"unified_aerial_active": true,
+	}
+	var cal_frame: Dictionary = SeedLightingFrame.resolve_calibrated_frame(
+		preset_hour,
+		weather_d,
+		str(w._quality_tier),
+		cal_req
+	)
+	if _v7_lighting_controller == null:
+		_v7_lighting_controller = SeedLightingFrame.new()
+	_v7_lighting_controller.bind_targets(w.sun_light, w.world_env, w, w.get_viewport())
+
+	var apply_res: Dictionary = {}
+	if bool(w._using_v04_perf_telemetry) and w._perf_telemetry_v2 != null and is_instance_valid(w._perf_telemetry_v2) and w._perf_telemetry_v2.has_method("apply_lighting_calibration"):
+		var pt_cal: Variant = w._perf_telemetry_v2.call("apply_lighting_calibration", cal_req, preset_hour, weather_d, false)
+		if pt_cal is Dictionary:
+			apply_res = (pt_cal as Dictionary).get("lighting_apply", pt_cal) as Dictionary
+	if apply_res.is_empty():
+		apply_res = _v7_lighting_controller.apply_frame(cal_frame, true)
+	var effective_frame: Dictionary = apply_res.get("frame", cal_frame) as Dictionary
+	if effective_frame.is_empty():
+		effective_frame = cal_frame
+
+	w._world_minutes = preset_hour * 60.0
+	var sun_d: Dictionary = effective_frame.get("sun", {}) as Dictionary
+	if sun_d.has("azimuth_deg"):
+		var az_deg: float = float(sun_d["azimuth_deg"])
+		if w.atmo_ctrl != null and is_instance_valid(w.atmo_ctrl):
+			w.atmo_ctrl.sun_azimuth_degrees = az_deg
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", az_deg)
+
+	if is_instance_valid(w._city_composition_runtime):
+		w._city_composition_runtime.set("_active_style_preset", norm_code)
+	var aerial_rep: Dictionary = publish_environment_frame(effective_frame)
+	record_atmo_quantized_state(float(w._world_minutes) / (24.0 * 60.0))
+
+	var grey_card: Dictionary = SeedLightingFrame.evaluate_grey_card_response(effective_frame)
+	var eff_state: Dictionary = _v7_lighting_controller.capture_effective_lighting_state()
+	return {
+		"ok": bool(apply_res.get("ok", false)),
+		"lighting_preset": lighting_preset,
+		"ablation_profile_id": norm_ablation,
+		"lighting_apply": apply_res,
+		"frame": effective_frame,
+		"grey_card_response": grey_card,
+		"aerial_sync": aerial_rep,
+		"effective_lighting_state": eff_state,
+	}
+
+
+func apply_visual_style_preset(preset_key: String) -> Dictionary:
+	var w: Variant = _world()
+	var norm_code: String = normalize_v7_style_preset_code(preset_key)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	_style_preset = norm_code
+	_v7_style_override_active = true
+
+	var light_res: Dictionary = apply_v7_calibrated_lighting_state(norm_code, _v7_active_ablation_id)
+	var ground_res: Dictionary = bind_v7_ground_materials_in_scene(norm_code)
+
+	var receipt: Dictionary = {
+		"ok": bool(light_res.get("ok", false)) and bool(ground_res.get("ok", false)),
+		"preset_code": norm_code,
+		"style_id": str(style_binding.get("style_id", "")),
+		"lighting_preset": str(style_binding.get("lighting_preset", "")),
+		"ground_preset": str(style_binding.get("ground_preset", "")),
+		"palette_preset": str(style_binding.get("palette_preset", "")),
+		"ablation_profile_id": _v7_active_ablation_id,
+		"quality_tier": str(w._quality_tier) if w != null else "High",
+		"lighting_apply": light_res.get("lighting_apply", {}),
+		"grey_card_response": light_res.get("grey_card_response", {}),
+		"aerial_sync": light_res.get("aerial_sync", {}),
+		"effective_lighting_state": light_res.get("effective_lighting_state", {}),
+		"ground_bind": ground_res,
+		"ground_bind_ok": bool(ground_res.get("ok", false)),
+		"ground_bind_count": int(ground_res.get("total_bound_count", 0)),
+		"stone_scale_parity": ground_res.get("stone_scale_parity", {}),
+	}
+	if w != null:
+		w.visual_style_preset_changed.emit(norm_code, receipt)
+		if w.hud != null and is_instance_valid(w.hud) and w.hud.has_method("show_toast"):
+			w.hud.show_toast("视觉风格预设 [%s]: %s" % [norm_code, str(style_binding.get("style_id", norm_code))], 2.0)
+	return receipt
+
+
+func cycle_visual_style_preset() -> Dictionary:
+	var idx: int = V07_STYLE_PRESET_ORDER.find(_style_preset)
+	if idx < 0:
+		idx = 1
+	var next_code: String = V07_STYLE_PRESET_ORDER[(idx + 1) % V07_STYLE_PRESET_ORDER.size()]
+	return apply_visual_style_preset(next_code)
+
+
+func apply_lighting_ablation(ablation_id: String) -> Dictionary:
+	var norm_ab: String = SeedLightingFrame.normalize_ablation_profile_id(ablation_id)
+	_v7_active_ablation_id = norm_ab
+	_v7_style_override_active = true
+	return apply_v7_calibrated_lighting_state(_style_preset, norm_ab)
+
+
+func capture_effective_lighting_state() -> Dictionary:
+	var w: Variant = _world()
+	if _v7_lighting_controller != null:
+		return _v7_lighting_controller.capture_effective_lighting_state()
+	if w == null:
+		return {}
+	return SeedLightingFrame.capture_effective_lighting_state_for_targets(w.sun_light, w.world_env, w, w.get_viewport())
+
+
+func has_legacy_harbor_plane_nodes() -> bool:
+	var w: Variant = _world()
+	if w == null:
+		return false
+	var stack: Array[Node] = [w]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		var nname: String = str(cur.name)
+		if nname == "HarborChannelWater" or nname == "OuterSeaHorizonWater":
+			return true
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return false
+
+
+func parse_direct_v7_visual_tour_cli_args() -> Dictionary:
+	if not _v7_cli_tour_config.is_empty():
+		return _v7_cli_tour_config.duplicate(true)
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		args = OS.get_cmdline_args()
+	var tour: String = ""
+	var out_dir: String = ""
+	var quit_on_done: bool = false
+	var cam_ids: Array[String] = []
+	for i: int in range(args.size()):
+		var tok: String = str(args[i]).strip_edges()
+		if tok == "--visual-tour" and i + 1 < args.size():
+			tour = str(args[i + 1]).strip_edges()
+		elif tok.begins_with("--visual-tour="):
+			tour = tok.substr("--visual-tour=".length()).strip_edges()
+		elif tok == "--visual-tour-out" and i + 1 < args.size():
+			out_dir = str(args[i + 1]).strip_edges()
+		elif tok.begins_with("--visual-tour-out="):
+			out_dir = tok.substr("--visual-tour-out=".length()).strip_edges()
+		elif tok == "--visual-tour-quit":
+			quit_on_done = true
+		elif tok.begins_with("--visual-tour-quit="):
+			var qv: String = tok.substr("--visual-tour-quit=".length()).strip_edges().to_lower()
+			quit_on_done = (qv == "1" or qv == "true" or qv == "yes")
+		elif tok == "--visual-tour-cameras" and i + 1 < args.size():
+			for part: String in str(args[i + 1]).split(",", false):
+				var cp: String = part.strip_edges()
+				if not cp.is_empty():
+					cam_ids.append(cp)
+		elif tok.begins_with("--visual-tour-cameras="):
+			for part: String in tok.substr("--visual-tour-cameras=".length()).split(",", false):
+				var cp: String = part.strip_edges()
+				if not cp.is_empty():
+					cam_ids.append(cp)
+	if tour.is_empty():
+		return {}
+	return {
+		"visual_tour": tour,
+		"output_dir": out_dir,
+		"quit_on_complete": quit_on_done,
+		"camera_ids": cam_ids,
+	}
+
+
+func maybe_autostart_direct_visual_tour_v7() -> void:
+	var w: Variant = _world()
+	if w == null or bool(w._launch_config.get("managed_by_desktop_main", false)):
+		return
+	var anc: Node = w.get_parent()
+	while anc != null:
+		if anc.has_method("start_visual_tour") or str(anc.name) == "DesktopMain":
+			return
+		anc = anc.get_parent()
+	var cli: Dictionary = parse_direct_v7_visual_tour_cli_args()
+	if cli.is_empty():
+		return
+	var tour_arg: String = str(cli.get("visual_tour", "")).strip_edges()
+	if tour_arg.is_empty():
+		return
+	var cfg_path: String = V07_VISUAL_TOUR_CONFIG_PATH
+	if tour_arg.to_lower() != "v07" and tour_arg.to_lower() != "default" and tour_arg.to_lower() != "true":
+		cfg_path = tour_arg
+	w.call_deferred("start_visual_tour_v7", {
+		"tour_config_path": cfg_path,
+		"output_dir": str(cli.get("output_dir", "")),
+		"quit_on_complete": bool(cli.get("quit_on_complete", false)),
+		"camera_ids": cli.get("camera_ids", []),
+		"quality_tier": str(w._quality_tier),
+	})
+
+
+func start_visual_tour_v7(options: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {"ok": false, "status": "refused", "error": "world_unavailable"}
+	cancel_visual_tour_v7()
+	_v7_native_capture = SeedNativeVisualCapture.new()
+	_v7_visual_tour_external_poll = bool(options.get("external_poll", false))
+	_v7_visual_tour_quit_on_done = bool(options.get("quit_on_complete", false))
+
+	var cap_opts: Dictionary = options.duplicate(true)
+	if not cap_opts.has("tour_config_path") or str(cap_opts["tour_config_path"]).strip_edges().is_empty():
+		cap_opts["tour_config_path"] = V07_VISUAL_TOUR_CONFIG_PATH
+	if not cap_opts.has("quality_tier") or str(cap_opts["quality_tier"]).strip_edges().is_empty():
+		cap_opts["quality_tier"] = str(w._quality_tier)
+
+	var err: Error = _v7_native_capture.begin_capture(w, cap_opts)
+	var rec: Dictionary = _v7_native_capture.build_receipt()
+	_v7_last_tour_receipt = rec.duplicate(true)
+	if err != OK:
+		_v7_visual_tour_active = false
+		_v7_native_capture = null
+		if _v7_visual_tour_quit_on_done and w.get_tree() != null:
+			w.call_deferred("_quit_after_v7_visual_tour", 1)
+		return {
+			"ok": false,
+			"error_code": int(err),
+			"error": str(rec.get("last_error", "visual_tour_unavailable")),
+			"status": str(rec.get("status", "refused")),
+			"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+			"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+			"receipt": rec,
+		}
+	_v7_visual_tour_active = true
+	return {
+		"ok": true,
+		"error_code": int(OK),
+		"status": "capturing",
+		"state": _v7_native_capture.get_state_name(),
+		"proof_backend": str(rec.get("proof_backend", "unknown")),
+		"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+		"receipt": rec,
+	}
+
+
+func poll_visual_tour_v7() -> Dictionary:
+	var w: Variant = _world()
+	if _v7_native_capture == null or not _v7_native_capture.is_active():
+		_v7_visual_tour_active = false
+		return {
+			"done": true,
+			"active": false,
+			"status": str(_v7_last_tour_receipt.get("status", "idle")),
+			"receipt": _v7_last_tour_receipt.duplicate(true),
+		}
+	var step: Dictionary = _v7_native_capture.poll_capture()
+	if bool(step.get("done", false)):
+		var rec: Dictionary = _v7_native_capture.build_receipt()
+		_v7_last_tour_receipt = rec.duplicate(true)
+		_v7_visual_tour_active = false
+		_v7_native_capture = null
+		if _v7_style_override_active and w != null and not bool(w._cleaned_up):
+			apply_v7_calibrated_lighting_state(_style_preset, _v7_active_ablation_id)
+		var should_quit: bool = _v7_visual_tour_quit_on_done
+		_v7_visual_tour_quit_on_done = false
+		if should_quit and w != null and w.get_tree() != null:
+			var exit_code: int = 0 if str(rec.get("status", "")) == "completed" else 1
+			w.call_deferred("_quit_after_v7_visual_tour", exit_code)
+	return step
+
+
+func cancel_visual_tour_v7() -> void:
+	if _v7_native_capture != null:
+		_v7_native_capture.cancel_capture()
+		_v7_last_tour_receipt = _v7_native_capture.build_receipt()
+	_v7_native_capture = null
+	_v7_visual_tour_active = false
+	_v7_visual_tour_external_poll = false
+	_v7_visual_tour_quit_on_done = false
+
+
+func get_visual_tour_v7_status() -> Dictionary:
+	var rec: Dictionary = _v7_native_capture.build_receipt() if _v7_native_capture != null else _v7_last_tour_receipt
+	return {
+		"active": _v7_visual_tour_active and _v7_native_capture != null and _v7_native_capture.is_active(),
+		"state": _v7_native_capture.get_state_name() if _v7_native_capture != null else "IDLE",
+		"status": str(rec.get("status", "idle")),
+		"captures_completed": int(rec.get("captures_completed", 0)),
+		"captures_expected": int(rec.get("captures_expected", 0)),
+		"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+		"is_mock_test": bool(rec.get("is_mock_test", false)),
+	}
+
+
+func get_visual_tour_v7_receipt() -> Dictionary:
+	if _v7_native_capture != null:
+		return _v7_native_capture.build_receipt()
+	return _v7_last_tour_receipt.duplicate(true)
+
+
+# ------------------------------------------------------------------------------
+# Viewport, Player & HUD Signal Handlers
+# ------------------------------------------------------------------------------
+
+func on_viewport_size_changed() -> void:
+	if _compositor_effect != null:
+		var screen_gen: int = _compositor_effect.get_screen_generation()
+		if screen_gen > 0:
+			_compositor_effect.retire(screen_gen)
+
+
+func on_interaction_target_changed(label: String, meta: Dictionary) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.hud != null:
+		w.hud.update_interaction_prompt(label, meta)
+	if w._focus_highlight_ring != null:
+		var has_target: bool = not label.strip_edges().is_empty()
+		w._focus_ring_visible = has_target
+		w._focus_highlight_ring.visible = has_target
+		if has_target:
+			var wpos: Vector3 = meta.get("world_position", Vector3.ZERO) as Vector3
+			w._focus_target_pos = wpos
+			w._focus_highlight_ring.global_position = wpos
+
+
+func on_dodge_cancelled_attack() -> void:
+	var w: Variant = _world()
+	play_sfx("dodge_roll")
+	if w != null and w.hud != null and w.player != null:
+		w.hud.spawn_world_popup(w.player.global_position + Vector3(0.0, 1.8, 0.0), "DODGE CANCEL!", Color(0.72, 0.96, 1.0, 1.0), 1.0, w.player.camera)
+
+
+func on_player_locomotion_state_changed(prev_state: int, next_state: int) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	if next_state == PlayerController.LocomotionState.ROLLING:
+		play_sfx("dodge_roll", p_pos)
+	elif next_state == PlayerController.LocomotionState.AIRBORNE and prev_state != PlayerController.LocomotionState.AIRBORNE:
+		if w.player != null and w.player.velocity.y > 1.0:
+			play_sfx("jump", p_pos)
+	elif prev_state == PlayerController.LocomotionState.AIRBORNE and (next_state == PlayerController.LocomotionState.GROUNDED or next_state == PlayerController.LocomotionState.SLOPE):
+		play_sfx("land", p_pos)
+
+
+func on_combat_mode_toggled(is_turn_based: bool) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	w.call("submit_runtime_command", "combat_switch_mode", {
+		"mode": "turn_based" if is_turn_based else "realtime",
+	})
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("set_turn_based_mode"):
+		var focus_pt: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+		combat_svc.call("set_turn_based_mode", is_turn_based, focus_pt)
+	if w.hud != null:
+		w.hud.show_toast("已切换为 %s" % ("回合战术模式" if is_turn_based else "实时动作模式"), 1.8)
+
+
+func on_camera_distance_changed(preset_name: String, arm_length: float) -> void:
+	var w: Variant = _world()
+	_camera_first_person = arm_length <= 0.05
+	if w != null and w.hud != null:
+		w.hud.show_toast("镜头切换: %s (%.1fm)" % [preset_name, arm_length], 1.2)
+
+
+func on_player_status_changed(hp: float, max_hp: float, stamina: float, max_stamina: float) -> void:
+	var w: Variant = _world()
+	if w != null and w.hud != null:
+		w.hud.update_vitals(hp, max_hp, stamina, max_stamina, float(w._mana), float(w._max_mana))
+
+
+func on_hud_modal_changed(is_open: bool, panel_name: String) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if is_open and is_instance_valid(w._hunt) and w._hunt.active():
+		w._hunt.action("cancel")
+	if not is_open and panel_name == "dialogue" and is_instance_valid(_conversation_camera):
+		_conversation_camera.end()
+	if is_open and panel_name in ["inventory", "character"]:
+		refresh_field_book()
+	play_sfx("ui_click")
+	if w.player != null:
+		w.player.set_ui_focused(is_open)
+	if is_open and _cursor_locked:
+		set_cursor_locked(false)
+
+
+func on_hud_race_selected(race_id: String) -> void:
+	var w: Variant = _world()
+	if w == null or bool(w._applying_customizer_receipt):
+		return
+	if w.hud != null and w.hud.has_method("is_character_customizer_open") and bool(w.hud.call("is_character_customizer_open")):
+		return
+	w.call("switch_playable_race", race_id)
+
+
+func on_hud_craft_requested(recipe_id: String) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.hud != null and w.hud.is_station_workshop_open():
+		for recipe: Dictionary in w._last_station_payload.get("recipes", []):
+			if recipe.get("recipe_id") == recipe_id and w._last_station_payload.get("station_type") == str(w._active_station_type):
+				w.hud.show_station_craft_result(w.call("execute_station_recipe", recipe_id) as Dictionary)
+				return
+		w.hud.show_station_craft_result({"ok": false, "reason": "recipe_not_at_station"})
+		return
+	var cam: Camera3D = w.player.camera if w.player != null else null
+	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+	if recipe_id != "hearth_bread" and recipe_id != "quenched_blade" and recipe_id != "ember_lantern":
+		if w._station_economy != null and is_instance_valid(w._station_economy) and w._station_economy.has_method("execute_recipe"):
+			w.call("execute_station_recipe", recipe_id)
+			return
+	match recipe_id:
+		"hearth_bread":
+			if int(w._inventory.get("flour_sacks", 0)) >= 1 and int(w._inventory.get("water_vials", 0)) >= 1:
+				w._inventory["flour_sacks"] = int(w._inventory["flour_sacks"]) - 1
+				w._inventory["water_vials"] = int(w._inventory["water_vials"]) - 1
+				w._inventory["hearth_bread"] = int(w._inventory.get("hearth_bread", 0)) + 1
+				if w.player != null:
+					w.player.restore_vitals(35.0, 35.0)
+				w.call("apply_player_buff", "well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+				play_sfx("craft_anvil", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "hearth_bread",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Hearth Bread | Well-Fed!", Color(0.56, 0.96, 0.52, 1.0), 1.1, cam)
+					w.hud.show_toast("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!")
+					w.hud.push_log("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!", "action")
+			else:
+				play_sfx("ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要精磨面粉 x1 + 净水瓶 x1")
+		"quenched_blade":
+			if int(w._inventory.get("iron_ingots", 0)) >= 1 and int(w._inventory.get("water_vials", 0)) >= 1:
+				w._inventory["iron_ingots"] = int(w._inventory["iron_ingots"]) - 1
+				w._inventory["water_vials"] = int(w._inventory["water_vials"]) - 1
+				w._weapon_bonus_pct = int(w._weapon_bonus_pct) + 20
+				w.call("apply_player_buff", "blade_quenched", "Blade Quenched +%d%%" % int(w._weapon_bonus_pct), -1.0, Color(0.96, 0.78, 0.28, 1.0))
+				play_sfx("craft_anvil", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "quenched_blade",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "Blade Quenched +%d%%!" % int(w._weapon_bonus_pct), Color(1.0, 0.86, 0.34, 1.0), 1.15, cam)
+					w.hud.show_toast("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % int(w._weapon_bonus_pct))
+					w.hud.push_log("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % int(w._weapon_bonus_pct), "action")
+			else:
+				play_sfx("ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要铁锭 x1 + 净水瓶 x1")
+		"ember_lantern":
+			if int(w._inventory.get("ember_shards", 0)) >= 1 and int(w._inventory.get("iron_ingots", 0)) >= 1:
+				w._inventory["ember_shards"] = int(w._inventory["ember_shards"]) - 1
+				w._inventory["iron_ingots"] = int(w._inventory["iron_ingots"]) - 1
+				w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 30
+				play_sfx("coin_clink", p_pos)
+				w.call("submit_runtime_command", "craft_item", {
+					"output_item": "ember_lantern",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
+				if w.hud != null:
+					w.hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+30g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
+					w.hud.show_toast("制成烬火提灯并售出: 获得 +30 铜币!")
+					w.hud.push_log("制成烬火提灯并售出: 获得 +30 铜币!", "action")
+			else:
+				play_sfx("ui_error", p_pos)
+				if w.hud != null:
+					w.hud.show_toast("材料不足: 需要余烬结晶 x1 + 铁锭 x1")
+	refresh_hud_panels()
+
+
+func on_weather_cycle() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _v7_style_override_active:
+		_v7_style_override_active = false
+		if w.atmo_ctrl != null and is_instance_valid(w.atmo_ctrl):
+			w.atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
+		if w._perf_telemetry_v2 != null and is_instance_valid(w._perf_telemetry_v2) and w._perf_telemetry_v2.has_method("clear_lighting_calibration"):
+			w._perf_telemetry_v2.call("clear_lighting_calibration")
+	_weather_index = (_weather_index + 1) % w.WEATHER_MODES.size()
+	var wm: Dictionary = w.WEATHER_MODES[_weather_index]
+	var w_id: String = str(wm["id"])
+	_weather_mode_id = w_id
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.set_weather(w_id)
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_everyday_weather"):
+		_atmosphere_v2.call("set_everyday_weather", map_weather_id_to_v2(w_id))
+	if w.fluid_interaction != null and w.hydro_anchor != null:
+		var ap: Vector3 = w.hydro_anchor.global_position
+		w.fluid_interaction.set_stream_environment(
+			ap + Vector3(-1.3, 0.0, -0.8),
+			ap + Vector3(0.3, 6.2, 0.8),
+			ap.y + 6.0,
+			Vector3(0.4, -3.6, 0.0),
+			float(wm["rain_rate"]),
+			"water"
+		)
+	if bool(w._v5_relief_active):
+		sync_v5_aerial_atmosphere()
+	record_atmo_quantized_state(float(w._world_minutes) / (24.0 * 60.0))
+	w.call("submit_runtime_command", "set_weather", {"weather": w_id})
+	var soc: Variant = _peer(&"world_society")
+	if soc != null and soc.has_method("notify_weather_changed"):
+		soc.call("notify_weather_changed", w_id)
+	if w.hud != null:
+		w.hud.show_toast("天气已切换为: %s" % str(wm["label"]), 1.8)
+		w.hud.push_log("天气已切换为" + str(wm["label"]))
+
+
+func on_day_night_jump() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _v7_style_override_active:
+		_v7_style_override_active = false
+		if w.atmo_ctrl != null and is_instance_valid(w.atmo_ctrl):
+			w.atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
+		if w._perf_telemetry_v2 != null and is_instance_valid(w._perf_telemetry_v2) and w._perf_telemetry_v2.has_method("clear_lighting_calibration"):
+			w._perf_telemetry_v2.call("clear_lighting_calibration")
+	var hour_val: int = int(float(w._world_minutes) / 60.0) % 24
+	if hour_val >= 6 and hour_val < 18:
+		w._world_minutes = 21.5 * 60.0
+	else:
+		w._world_minutes = 9.5 * 60.0
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.set_time_of_day(float(w._world_minutes) / (24.0 * 60.0))
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_day_phase"):
+		_atmosphere_v2.call("set_day_phase", float(w._world_minutes) / (24.0 * 60.0))
+	if bool(w._v5_relief_active):
+		sync_v5_aerial_atmosphere()
+	record_atmo_quantized_state(float(w._world_minutes) / (24.0 * 60.0))
+	if w.hud != null:
+		var label: String = "静谧夜晚 (生物微光眼瞳与城灯亮起)" if int(float(w._world_minutes) / 60.0) >= 18 else "晨光晴昼"
+		w.hud.show_toast("昼夜切换: " + label, 2.2)
+		w.hud.push_log("昼夜切换为" + label)
+
+
+func cleanup_presentation_runtime() -> void:
+	var w: Variant = _world()
+	if w != null and not bool(w._is_headless) and _cursor_locked:
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		_cursor_locked = false
+	if is_instance_valid(_conversation_camera):
+		_conversation_camera.end()
+		_conversation_camera.queue_free()
+		_conversation_camera = null
+	teardown_compositor_effect()
+	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+		if _vessel_helm_ctrl.has_method("shutdown"):
+			_vessel_helm_ctrl.call("shutdown")
+	_vessel_helm_ctrl = null
+	_using_v04_vessel_helm = false
+	cancel_visual_tour_v7()
+	_v7_native_capture = null
+	_v7_last_tour_receipt.clear()
+	_v7_cli_tour_config.clear()
+	if _v7_lighting_controller != null:
+		_v7_lighting_controller.unbind_targets()
+	_v7_lighting_controller = null
+	_v7_ground_material_binding = null
+	_v7_last_ground_bind_report.clear()
+	_v7_style_override_active = false
+	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
+		_audio_director.call("clear_audio")
+	_audio_director = null
+	_using_track_b6_audio = false
+	if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("shutdown"):
+		_vessel_wind_rig.call("shutdown")
+	_vessel_wind_rig = null
+	_using_v02_vessel = false
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("shutdown"):
+		_atmosphere_v2.call("shutdown")
+	_atmosphere_v2 = null
+	_using_v02_atmosphere = false
+	if _harbor_water_root != null and is_instance_valid(_harbor_water_root):
+		for wchild: Node in _harbor_water_root.get_children():
+			if wchild is MeshInstance3D:
+				(wchild as MeshInstance3D).material_override = null
+				(wchild as MeshInstance3D).mesh = null
+		if _harbor_water_root.get_parent() != null:
+			_harbor_water_root.get_parent().remove_child(_harbor_water_root)
+		_harbor_water_root.free()
+	_harbor_water_root = null
+	if _harbor_water_mat != null:
+		_harbor_water_mat.shader = null
+	_harbor_water_mat = null
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.material_override = null
+		_waterfall_volume_mesh.mesh = null
+		if _waterfall_volume_mesh.get_parent() != null:
+			_waterfall_volume_mesh.get_parent().remove_child(_waterfall_volume_mesh)
+		_waterfall_volume_mesh.free()
+	_waterfall_volume_mesh = null
+	if _waterfall_volume_mat != null:
+		_waterfall_volume_mat.shader = null
+	_waterfall_volume_mat = null
+	_v5_aerial_sync_report.clear()
+	_v5_aerial_last_synced_signature = ""
+	_v5_aerial_cache_dirty = true
+	_v5_water_last_synced_tier = ""
+	_last_atmo_sun_elev_deg = -999.0
+	_last_atmo_preset_id = ""
+	_last_atmo_weather_index = -1
+	_last_atmo_quality_tier = ""
+	_sky_biome_cell = Vector2i.MAX
+	_sky_biome_alpine = false
+	_fixture_lighting = null
+
+
+# ------------------------------------------------------------------------------
+# Unified Service Lifecycle
+# ------------------------------------------------------------------------------
+
 func _on_configure(context: WorldContext) -> Error:
-	_style_preset = set_style_preset(str(context.launch_config.get("visual_style_preset", "B")))
+	_style_preset = set_style_preset(str(context.launch_config.get("visual_style_preset", _style_preset)))
 	_weather_mode_id = "clear"
 	_camera_first_person = false
 	_hud_visible = true
@@ -122,4 +2169,5 @@ func _on_restore_state(data: Dictionary) -> Error:
 
 
 func _on_shutdown() -> void:
+	cleanup_presentation_runtime()
 	_presentation_root = null

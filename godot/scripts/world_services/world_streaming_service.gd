@@ -2,18 +2,264 @@ class_name WorldStreamingService
 extends "res://scripts/world_services/world_service_base.gd"
 
 ## Service 3/11: World streaming orchestration (districts, terrain coordinator,
-## quality tier streaming budget, and visual focus dispatch).
-##
-## Composes TerrainStreamingCoordinator (`godot/scripts/terrain_services/`)
-## without duplicating terrain sub-service mutable state.
+## quality tier streaming budget, v5/v6/v7 capital site & horizon, prop dresser,
+## wilderness chunk streaming, M2-08 town precinct dressing & interactables).
 
 const VALID_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
+const TRACK_A3_STREAM_PATH: String = "res://scripts/seed_world_stream.gd"
+const TRACK_B4_TERRAIN_STREAMER_PATH: String = "res://scripts/seed_terrain_streamer.gd"
+const V02_MICRO_LANDSCAPE_PATH: String = "res://scripts/seed_micro_landscape_runtime.gd"
+const V06_CITY_COMPOSITION_RUNTIME_PATH: String = "res://scripts/seed_city_composition_runtime.gd"
+const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.json"
+const CITY_NAVIGATION_PATH: String = "res://scripts/city_navigation.gd"
+const WildernessComposition = preload("res://scripts/seed_wilderness_composition.gd")
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
+const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
+const WildernessRegionalStream = preload("res://scripts/seed_regional_stream.gd")
+const StudioSites := preload("res://scripts/seed_studio_sites.gd")
+const StudioFlow := preload("res://scripts/seed_studio_flow.gd")
+const PatchStream := preload("res://scripts/seed_surface_patch_streamer.gd")
+const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
 
+const PROP_VIEWER_THROTTLE_S: float = 0.25
+const PROP_VIEWER_MOVE_M: float = 2.0
+const WILDERNESS_CHUNK_SIZE_M: float = 64.0
+const WILDERNESS_HYDRATE_RADIUS_CHUNKS: int = 1
+const WILDERNESS_DEHYDRATE_RADIUS_CHUNKS: int = 2
+const WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M: float = 20.0
+const WILDERNESS_CAPITAL_CENTER_XZ: Vector2 = Vector2(40.0, -640.0)
+const WILDERNESS_CAPITAL_INNER_RADIUS_M: float = 620.0
+const WILDERNESS_SHADOW_CUTOFF_M: float = 25.0
+const SURFACE_LOOT_CHEST_ENTRY_ID: String = "c1_furn_mithril_clasped_camphor_chest"
+
+
+class LiveWorldBearingProvider extends RefCounted:
+	var world_gen_node: Node = null
+	var world_stream: Node = null
+	var terrain_streamer: Node = null
+	var capital_mode: bool = true
+	var streamed: bool = false
+
+	func query_bearing_v7(probes: Array) -> Dictionary:
+		var out_results: Array = []
+		var verified_count: int = 0
+		var raw_by_id: Dictionary = {}
+
+		if world_gen_node != null and is_instance_valid(world_gen_node) and world_gen_node.has_method("query_bearing_v7"):
+			var wg_ret: Variant = world_gen_node.call("query_bearing_v7", probes)
+			if wg_ret is Dictionary and (wg_ret as Dictionary).get("results", null) is Array:
+				for item_raw: Variant in ((wg_ret as Dictionary)["results"] as Array):
+					if item_raw is Dictionary:
+						var id_s: String = str((item_raw as Dictionary).get("probe_id", (item_raw as Dictionary).get("id", "")))
+						if not id_s.is_empty():
+							raw_by_id[id_s] = item_raw
+
+		for i: int in range(probes.size()):
+			var p_raw: Variant = probes[i]
+			if not (p_raw is Dictionary):
+				continue
+			var pd: Dictionary = p_raw as Dictionary
+			var pid: String = str(pd.get("probe_id", pd.get("id", "probe_%d" % i)))
+			var px: float = float(pd.get("x", 0.0))
+			var pz: float = float(pd.get("z", 0.0))
+			var hint_y: float = float(pd.get("hint_y", float(pd.get("start_y", 4.0)) - 4.0))
+
+			if raw_by_id.has(pid):
+				var r_dict: Dictionary = raw_by_id[pid] as Dictionary
+				if bool(r_dict.get("authoritative_verified", false)) and bool(r_dict.get("found", false)):
+					verified_count += 1
+					out_results.append(r_dict)
+					continue
+
+			var sampled_y: float = hint_y
+			var found_ground: bool = false
+			var source_tag: String = "relief_columns"
+			if capital_mode and world_stream != null and is_instance_valid(world_stream) and world_stream.has_method("get_ground_height_at"):
+				var gh_v: Variant = world_stream.call("get_ground_height_at", Vector2(px, pz))
+				if gh_v is float or gh_v is int:
+					var gy: float = float(gh_v)
+					if is_finite(gy) and absf(gy - hint_y) <= 24.0:
+						sampled_y = gy
+						found_ground = true
+						source_tag = "engineered_column"
+
+			if not found_ground and terrain_streamer != null and is_instance_valid(terrain_streamer):
+				if terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
+					var wb: Dictionary = terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(px, hint_y, pz), streamed) as Dictionary
+					if wb.get("pending", false):
+						return {"ok": false, "pending": true}
+					if bool(wb.get("ok", false)):
+						var wy: float = float(wb.get("height_m", hint_y))
+						if is_finite(wy):
+							sampled_y = wy
+							found_ground = true
+							source_tag = "relief_columns"
+				elif terrain_streamer.has_method("sample_biome_and_height"):
+					var sb: Dictionary = terrain_streamer.call("sample_biome_and_height", Vector3(px, hint_y, pz)) as Dictionary
+					if bool(sb.get("ok", false)):
+						var sy: float = float(sb.get("height_m", hint_y))
+						if is_finite(sy):
+							sampled_y = sy
+							found_ground = true
+							source_tag = "relief_columns"
+
+			if found_ground:
+				verified_count += 1
+				out_results.append({
+					"probe_id": pid,
+					"id": pid,
+					"y_m": sampled_y,
+					"found": true,
+					"authoritative_verified": true,
+					"is_macro_fallback": false,
+					"bearing_source": source_tag,
+					"layer": "bearing",
+				})
+			else:
+				out_results.append({
+					"probe_id": pid,
+					"id": pid,
+					"y_m": hint_y,
+					"found": false,
+					"authoritative_verified": false,
+					"is_macro_fallback": true,
+					"bearing_source": "none",
+					"layer": "bearing",
+				})
+
+		return {
+			"ok": true,
+			"probe_count": out_results.size(),
+			"verified_count": verified_count,
+			"all_verified": out_results.size() > 0 and verified_count == out_results.size(),
+			"results": out_results,
+		}
+
+
+# M1-11 core service state
 var _focus_position: Vector3 = Vector3(-312.0, 34.0, -520.0)
 var _quality_tier: String = "High"
 var _active_district_id: String = "hydro_mill"
 var _terrain_coordinator: RefCounted = null
 var _terrain_root: Node3D = null
+
+# World streaming, terrain, composition & horizon single-owner state
+var _hydrator: RefCounted = null
+var _catalog_spawner_registry: RefCounted = null
+var _catalog_spawner_summary: Dictionary = {}
+var _world_stream: Node = null
+var _terrain_streamer: Node = null
+var _v5_horizon: Horizon = null
+var _owns_v5_horizon: bool = false
+var _city_navigation: Node = null
+var _owns_city_navigation: bool = false
+var _city_composition_runtime: SeedCityCompositionRuntime = null
+var _v6_composition_active: bool = false
+var _v6_refined_streaming_active: bool = false
+var _v7_visual_site_active: bool = false
+var _v7_site_revision_id: int = -1
+var _v7_site_revision_dict: Dictionary = {}
+var _v7_unified_revisions: Dictionary = {}
+var _v7_site_solution: Dictionary = {}
+var _v7_water_domain: Dictionary = {}
+var _v7_prepared_site: Dictionary = {}
+var _v7_mount_report: Dictionary = {}
+var _v7_bearing_audit: Dictionary = {}
+var _v7_shoreline_active: bool = false
+var _v7_last_focus_xform: Transform3D = Transform3D.IDENTITY
+var _v7_last_focus_fov_deg: float = 60.0
+var _v7_last_focus_vp_size: Vector2i = Vector2i(1280, 720)
+var _v7_focus_initialized: bool = false
+
+var _micro_landscape: Node3D = null
+var _using_v02_micro_landscape: bool = false
+var _micro_landscape_dioramas_attached_v5: bool = false
+var _using_track_a3_world: bool = false
+var _using_track_b4_terrain: bool = false
+var _world_layout_cache: Dictionary = {}
+var _last_terrain_stream_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_terrain_tier: String = ""
+var _loaded_glb_count: int = 0
+
+var _studio_sites := StudioSites.new()
+var _studio_flow := StudioFlow.new()
+var _surface_patches: Node3D = null
+var _native_visibility: NativeVisibility = null
+
+# Prop dresser, interior RoomStream, regional stream (M2-08), & dynamic wilderness chunks
+var _prop_dresser: SeedPropDresser = null
+var _room_stream: RoomStream = null
+var _prop_dresser_v7_active: bool = false
+var _prop_dresser_capital_summary: Dictionary = {}
+var _prop_viewer_accum_s: float = 0.0
+var _wilderness_retry_s: float = 0.0
+var _pending_accent_key: Array = []
+var _pending_accents: Array[Dictionary] = []
+var _prop_viewer_last_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _surface_loot_chests_root: Node3D = null
+var _surface_loot_chest_records: Array[Dictionary] = []
+var _wilderness_chunk_root: Node3D = null
+var _wilderness_dressed_chunks: Dictionary = {}
+var _wilderness_last_center_chunk: Vector2i = Vector2i(2147483647, 2147483647)
+var _wilderness_chunks_hydrated_total: int = 0
+var _wilderness_chunks_dehydrated_total: int = 0
+var _wilderness_registry_picks_total: int = 0
+var _wilderness_bearing_adapter: RefCounted = null
+var _wilderness_regions: WildernessRegionalStream = null
+var _wilderness_atlas: Dictionary = {}
+var _wilderness_capital_masks: Array = []
+var _visited_districts: Dictionary = {"hydro_mill": true}
+
+var _districts: Array[Dictionary] = [
+	{
+		"id": "hydro_mill",
+		"name": "水磨坊",
+		"subtitle": "Hydro-Mill",
+		"pos": Vector3(0.0, 1.4, 9.5),
+		"yaw": 0.0,
+		"pitch": -14.0,
+	},
+	{
+		"id": "harbor_quay",
+		"name": "港湾码头",
+		"subtitle": "Harbor Quay",
+		"pos": Vector3(-36.0, 2.4, 52.0),
+		"yaw": 162.0,
+		"pitch": -12.0,
+	},
+	{
+		"id": "market_plaza",
+		"name": "下城集市",
+		"subtitle": "Market Plaza",
+		"pos": Vector3(24.0, 5.4, -42.0),
+		"yaw": -18.0,
+		"pitch": -12.0,
+	},
+	{
+		"id": "guild_terrace",
+		"name": "公会台地",
+		"subtitle": "Guild Terrace",
+		"pos": Vector3(-30.0, 11.4, -84.0),
+		"yaw": 14.0,
+		"pitch": -14.0,
+	},
+	{
+		"id": "citadel_crown",
+		"name": "烬冠王城",
+		"subtitle": "Citadel Crown",
+		"pos": Vector3(0.0, 22.4, -148.0),
+		"yaw": 180.0,
+		"pitch": -16.0,
+	},
+	{
+		"id": "wilds_camp",
+		"name": "城外荒野",
+		"subtitle": "Wilds Camp",
+		"pos": Vector3(62.0, 3.4, -18.0),
+		"yaw": -42.0,
+		"pitch": -12.0,
+	},
+]
 
 
 func get_service_id() -> StringName:
@@ -57,9 +303,7 @@ func get_focus_position() -> Vector3:
 
 
 func set_quality_tier(tier: String) -> String:
-	var clean: String = tier.strip_edges()
-	if not VALID_TIERS.has(clean):
-		clean = "High"
+	var clean: String = _normalize_tier(tier)
 	_quality_tier = clean
 	if _terrain_coordinator != null and _terrain_coordinator.has_method("set_focus"):
 		_terrain_coordinator.call("set_focus", _focus_position, _quality_tier)
@@ -68,12 +312,212 @@ func set_quality_tier(tier: String) -> String:
 	return _quality_tier
 
 
+func apply_quality_tier_to_world(tier: String) -> String:
+	var norm: String = set_quality_tier(tier)
+	var w: Variant = _world()
+	if w == null:
+		return norm
+	var profile: Dictionary = SeedPerfTelemetryV2.get_tier_profile(norm)
+
+	if w.player != null and w.player.camera != null:
+		w.player.camera.far = float(profile["camera_far_m"])
+
+	if _hydrator != null and _hydrator.has_method("set_quality_tier"):
+		_hydrator.call("set_quality_tier", norm)
+	if _catalog_spawner_registry != null and _catalog_spawner_registry.has_method("set_quality_tier"):
+		_catalog_spawner_registry.call("set_quality_tier", norm)
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.set_quality_tier(norm)
+	var cur_p_vis: Vector3 = w.player.global_position if w.player != null else get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	apply_micro_landscape_shadow_and_vis_budget(cur_p_vis)
+	apply_wilderness_extras_quality_tier(norm, cur_p_vis)
+
+	if w.waterfall_fog != null:
+		w.waterfall_fog.visible = (norm != "Low") and bool(w._sluice_open)
+	if w.vfx_pool != null:
+		w.vfx_pool.set_quality_tier(norm.to_lower())
+	if w.mpm_controller != null:
+		w.mpm_controller.set_quality_tier(norm.to_lower())
+	if w._atmosphere_v2 != null and is_instance_valid(w._atmosphere_v2):
+		w._atmosphere_v2.set("quality_tier", norm.to_lower())
+	if w._using_v04_perf_telemetry and w._perf_telemetry_v2 != null and is_instance_valid(w._perf_telemetry_v2) and w._perf_telemetry_v2.has_method("apply_quality_tier"):
+		w._perf_telemetry_v2.call("apply_quality_tier", norm, false)
+	else:
+		SeedLightingFrame.set_authoritative_quality_tier(norm, w.sun_light, w.world_env, null, true)
+		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
+			var cam_p_q: Vector3 = w.player.global_position if w.player != null else Vector3(-324.0, 34.0, -468.0)
+			_world_stream.call("update_around", cam_p_q, norm, 0.0)
+		if w._v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("set_relief_quality_tier"):
+			_terrain_streamer.call("set_relief_quality_tier", norm)
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.set_quality_tier(norm.to_lower())
+
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.set_quality_tier(
+			norm,
+			w,
+			w.sun_light,
+			w.world_env,
+			fposmod(float(w._world_minutes) / 60.0, 24.0),
+			w.call("_build_current_weather_state")
+		)
+		w._v5_water_last_synced_tier = _quality_tier
+	if w._v5_relief_active:
+		w.call("_sync_v5_aerial_atmosphere")
+	w.call("_record_atmo_quantized_state", float(w._world_minutes) / (24.0 * 60.0))
+
+	if is_instance_valid(_native_visibility):
+		_native_visibility.refresh_ranges()
+	w.quality_tier_changed.emit(norm)
+	if w.hud != null:
+		w.hud.show_toast("画质档位: %s (RTX 30 视觉预算, 仿真严格不变)" % norm, 2.0)
+	return norm
+
+
+func cycle_quality_tier() -> String:
+	var idx: int = VALID_TIERS.find(_quality_tier)
+	if idx < 0:
+		idx = 2
+	return apply_quality_tier_to_world(VALID_TIERS[(idx + 1) % VALID_TIERS.size()])
+
+
 func get_quality_tier() -> String:
 	return _quality_tier
 
 
 func get_active_district_id() -> String:
 	return _active_district_id
+
+
+func get_district_pos(district_id: String, default_pos: Vector3) -> Vector3:
+	for d: Dictionary in _districts:
+		if str(d["id"]) == district_id:
+			return d["pos"] as Vector3
+	return default_pos
+
+
+func get_district_label(district_id: String) -> String:
+	for d: Dictionary in _districts:
+		if str(d["id"]) == district_id:
+			return "%s (%s)" % [str(d["name"]), str(d["subtitle"])]
+	return district_id
+
+
+func merge_world_stream_districts(layout: Variant) -> void:
+	if not (layout is Dictionary):
+		return
+	var d: Dictionary = layout as Dictionary
+	var spawn_info: Dictionary = d.get("district_spawn_info", {}) as Dictionary
+	var spawn_vecs: Dictionary = d.get("district_spawns", d.get("fast_travel", d.get("districts", {}))) as Dictionary
+	for i: int in range(_districts.size()):
+		var dist_id: String = str(_districts[i]["id"])
+		if spawn_info.has(dist_id) and spawn_info[dist_id] is Dictionary:
+			var info: Dictionary = spawn_info[dist_id] as Dictionary
+			if info.has("pos") and info["pos"] is Vector3:
+				_districts[i]["pos"] = (info["pos"] as Vector3) + Vector3(0.0, 0.15, 0.0)
+			if info.has("facing_yaw_deg"):
+				_districts[i]["yaw"] = float(info["facing_yaw_deg"])
+			elif info.has("yaw"):
+				_districts[i]["yaw"] = float(info["yaw"])
+		elif spawn_vecs.has(dist_id):
+			var raw_pt: Variant = spawn_vecs[dist_id]
+			if raw_pt is Vector3:
+				_districts[i]["pos"] = (raw_pt as Vector3) + Vector3(0.0, 0.15, 0.0)
+			elif raw_pt is Dictionary:
+				var pd: Dictionary = raw_pt as Dictionary
+				if pd.has("pos") and pd["pos"] is Vector3:
+					_districts[i]["pos"] = (pd["pos"] as Vector3) + Vector3(0.0, 0.15, 0.0)
+				elif pd.has("position") and pd["position"] is Vector3:
+					_districts[i]["pos"] = (pd["position"] as Vector3) + Vector3(0.0, 0.15, 0.0)
+				if pd.has("facing_yaw_deg"):
+					_districts[i]["yaw"] = float(pd["facing_yaw_deg"])
+				elif pd.has("yaw"):
+					_districts[i]["yaw"] = float(pd["yaw"])
+
+
+func fast_travel_to(district_id: String) -> Dictionary:
+	var w: Variant = _world()
+	for d: Dictionary in _districts:
+		if str(d["id"]) == district_id:
+			place_player_at_district(district_id, true)
+			if w != null:
+				w.call("submit_runtime_command", "world_patch", {
+					"action": "fast_travel",
+					"district": district_id,
+				})
+			return {"ok": true, "district_id": district_id, "name": str(d["name"])}
+	return {"ok": false, "reason": "unknown_district", "district_id": district_id}
+
+
+func cycle_district() -> Dictionary:
+	var cur_idx: int = 0
+	for i: int in range(_districts.size()):
+		if str(_districts[i]["id"]) == _active_district_id:
+			cur_idx = i
+			break
+	var next_d: Dictionary = _districts[(cur_idx + 1) % _districts.size()]
+	return fast_travel_to(str(next_d["id"]))
+
+
+func place_player_at_district(district_id: String, show_feedback: bool) -> void:
+	var target: Dictionary = _districts[0]
+	for d: Dictionary in _districts:
+		if str(d["id"]) == district_id:
+			target = d
+			break
+
+	_active_district_id = str(target["id"])
+	_visited_districts[_active_district_id] = true
+	set_focus_position(target["pos"] as Vector3)
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _visited_districts.size() >= 3:
+		w.call("_complete_quest", "q_capital_tour")
+
+	w.call("release_combat_lock")
+	if w.player != null:
+		w.player.velocity = Vector3.ZERO
+		w.player.global_position = target["pos"] as Vector3
+		var arm_len: float = w.player.spring_arm.spring_length if w.player.spring_arm != null else 0.0
+		w.player.set_camera_orbit(float(target.get("yaw", 0.0)), float(target.get("pitch", -14.0)), arm_len)
+
+	if w.atmo_ctrl != null:
+		w.atmo_ctrl.notify_teleport(target["pos"] as Vector3)
+
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", target["pos"] as Vector3, _quality_tier, 0.0)
+		elif _world_stream.has_method("update_streaming"):
+			_world_stream.call("update_streaming", target["pos"] as Vector3, _quality_tier, 0.0)
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var in_d: bool = (w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("is_in_dungeon") and bool(w._dungeon_delve.call("is_in_dungeon")))
+		if not in_d:
+			if w._v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
+				var arrival: Vector3 = target["pos"] as Vector3
+				if not _terrain_streamer.call("is_terrain_collision_ready", arrival):
+					_terrain_streamer.call("stream_relief_around", arrival, 0, 2.0)
+				sync_live_visual_focus_from_player(true)
+				pump_visual_work(4.0)
+				_last_terrain_stream_pos = arrival
+				_last_terrain_tier = _quality_tier
+			elif w._v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
+				if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+					_terrain_streamer.call("stream_relief_v6_around", target["pos"] as Vector3, 1, 2.0)
+				else:
+					_terrain_streamer.call("stream_relief_around", target["pos"] as Vector3, 1, 2.0)
+				_last_terrain_stream_pos = target["pos"] as Vector3
+				_last_terrain_tier = _quality_tier
+			elif _terrain_streamer.has_method("update_around"):
+				_terrain_streamer.call("update_around", target["pos"] as Vector3, _quality_tier)
+				_last_terrain_stream_pos = target["pos"] as Vector3
+				_last_terrain_tier = _quality_tier
+
+	if show_feedback and w.hud != null:
+		var msg: String = "已快速传送至 %s (%s)" % [str(target["name"]), str(target["subtitle"])]
+		w.hud.show_toast(msg, 2.2)
+		w.hud.push_log(msg, "action")
 
 
 func request_district_transition(district_id: String, target_pos: Vector3) -> Dictionary:
@@ -97,7 +541,1988 @@ func request_district_transition(district_id: String, target_pos: Vector3) -> Di
 func is_destination_collision_ready(world_pos: Vector3) -> bool:
 	if _terrain_coordinator != null and _terrain_coordinator.has_method("is_collision_ready"):
 		return bool(_terrain_coordinator.call("is_collision_ready", world_pos))
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("is_terrain_collision_ready"):
+		return bool(_terrain_streamer.call("is_terrain_collision_ready", world_pos))
 	return false
+
+
+# ------------------------------------------------------------------------------
+# M2-08 Precinct Dressing & Interactables Bridge
+# ------------------------------------------------------------------------------
+
+func dress_town_precincts(options: Dictionary = {}) -> Dictionary:
+	if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_method("dress_town_precincts"):
+		return _wilderness_regions.call("dress_town_precincts", options) as Dictionary
+	return {"ok": false, "reason": "regional_stream_inactive", "dressed_towns": 0, "interactable_count": 0}
+
+
+func get_town_precinct_summary() -> Dictionary:
+	if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_method("get_town_precinct_summary"):
+		return _wilderness_regions.call("get_town_precinct_summary") as Dictionary
+	return {"ok": false, "dressed_towns": 0, "interactable_count": 0}
+
+
+func get_all_precinct_interactables() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen: Dictionary = {}
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_precinct_interactables"):
+		var cap_list: Variant = _world_stream.call("get_precinct_interactables")
+		if cap_list is Array:
+			for rec_v: Variant in (cap_list as Array):
+				if rec_v is Dictionary:
+					var rec: Dictionary = (rec_v as Dictionary).duplicate(true)
+					var rid: String = str(rec.get("id", ""))
+					if not rid.is_empty() and not seen.has(rid):
+						seen[rid] = true
+						out.append(rec)
+	if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_method("get_town_precinct_interactables"):
+		var town_list: Variant = _wilderness_regions.call("get_town_precinct_interactables")
+		if town_list is Array:
+			for rec_v: Variant in (town_list as Array):
+				if rec_v is Dictionary:
+					var rec: Dictionary = (rec_v as Dictionary).duplicate(true)
+					var rid: String = str(rec.get("id", ""))
+					if not rid.is_empty() and not seen.has(rid):
+						seen[rid] = true
+						out.append(rec)
+	return out
+
+
+# ------------------------------------------------------------------------------
+# v4 / v5 / v6 / v7 World Stream, Terrain, Horizon & Capital Site Composition
+# ------------------------------------------------------------------------------
+
+func init_world_v4_legacy_stream() -> Variant:
+	var w: Variant = _world()
+	if w == null:
+		return {}
+	var world_layout: Variant = {}
+	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
+		var s_res: Resource = ResourceLoader.load(TRACK_A3_STREAM_PATH)
+		if s_res is Script and (s_res as Script).can_instantiate():
+			var s_inst: Variant = (s_res as Script).new()
+			if s_inst is Node:
+				_world_stream = s_inst as Node
+				_world_stream.name = "SeedWorldStream"
+				w.world_stream_root.add_child(_world_stream)
+				if _world_stream.has_method("build_true_scale_world"):
+					world_layout = _world_stream.call("build_true_scale_world", _hydrator, w._runtime_node, _quality_tier)
+					if world_layout is Dictionary and bool((world_layout as Dictionary).get("ok", false)):
+						_world_layout_cache = world_layout as Dictionary
+						_using_track_a3_world = true
+						merge_world_stream_districts(_world_layout_cache)
+						w.call("_align_hydro_mill_anchor_to_world", _world_layout_cache)
+						protect_citadel_skyline_landmarks()
+
+	init_track_b4_terrain_streamer()
+
+	if _using_track_a3_world and _world_stream != null and is_instance_valid(_world_stream) and _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _world_stream.has_method("get_hydromill_slice_composer"):
+			var slice_comp: Variant = _world_stream.call("get_hydromill_slice_composer")
+			if slice_comp is Node and is_instance_valid(slice_comp) and (slice_comp as Node).has_method("reground_coastal_bluff_grove"):
+				(slice_comp as Node).call("reground_coastal_bluff_grove", _terrain_streamer)
+	return world_layout
+
+
+func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> Variant:
+	var w: Variant = _world()
+	if w == null:
+		return {}
+	_v6_composition_active = false
+	_v6_refined_streaming_active = false
+	_v7_visual_site_active = false
+	_v7_shoreline_active = false
+	_v7_prepared_site.clear()
+	_v7_mount_report.clear()
+	_v7_bearing_audit.clear()
+	var v6_superseded_terraces: Array[String] = []
+	var v6_terrace_cuts: Array[Dictionary] = []
+	var v6_prepared: bool = false
+	var v7_prepared: bool = false
+
+	if ResourceLoader.exists(V06_CITY_COMPOSITION_RUNTIME_PATH):
+		var c_res: Resource = ResourceLoader.load(V06_CITY_COMPOSITION_RUNTIME_PATH)
+		if c_res is Script and (c_res as Script).can_instantiate():
+			var c_inst: Variant = (c_res as Script).new()
+			if c_inst is SeedCityCompositionRuntime:
+				_city_composition_runtime = c_inst as SeedCityCompositionRuntime
+				_city_composition_runtime.name = "SeedCityCompositionRuntime"
+				var host_comp: Node3D = w.world_stream_root if w.world_stream_root != null else w
+				host_comp.add_child(_city_composition_runtime)
+				var prep_res: Dictionary = _city_composition_runtime.prepare_composition(
+					w._world_gen_node,
+					w._world_seed,
+					V06_COMPOSITION_PLAN_PATH,
+					_v7_site_solution if v7_site_solved else {}
+				)
+				v6_prepared = bool(prep_res.get("ok", false))
+				if not v6_prepared and v7_site_solved:
+					push_warning("WorldStreamingService: unable to project solved capital (%s). Check the installed seed_gdext version." % str(prep_res.get("reason", "")))
+				if v6_prepared:
+					if _v7_site_revision_id <= 0:
+						_v7_site_revision_id = maxi(1, int(w._city_layout_revision))
+						_v7_unified_revisions = build_unified_v7_revisions(_v7_site_revision_id)
+					var comp_pkt: Dictionary = _city_composition_runtime.get_composition_packet().duplicate(false)
+					comp_pkt["site_revision"] = _v7_site_revision_id
+					var v7_site_packet: Dictionary = {
+						"site_revision": _v7_site_revision_id,
+						"revisions": _v7_unified_revisions.duplicate(true),
+						"composition_packet": comp_pkt,
+						"water_domain": _v7_water_domain,
+						"legacy_supports_to_retire": build_v7_legacy_water_retirement_targets(),
+					}
+					var v7_settings: Dictionary = {
+						"composition_path": V06_COMPOSITION_PLAN_PATH,
+						"quality_tier": _quality_tier,
+						"style_preset": w._v7_style_preset_code,
+						"hydrator": _hydrator,
+						"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
+						"water_material": w.call("_ensure_harbor_water_material"),
+						"world_root": w,
+						"camera_pos": get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0)),
+						"strict_drift_check": true,
+					}
+					_v7_prepared_site = _city_composition_runtime.prepare_visual_site(v7_site_packet, v7_settings)
+					v7_prepared = bool(_v7_prepared_site.get("ok", false))
+					if not v7_prepared:
+						push_warning("WorldStreamingService: prepare_visual_site failed (%s), falling back to v0.6 composition mount" % str(_v7_prepared_site.get("error", _v7_prepared_site.get("reason", "unknown"))))
+					v6_superseded_terraces = _city_composition_runtime.get_superseded_legacy_terraces()
+					v6_terrace_cuts = _city_composition_runtime.get_legacy_terrace_cuts()
+					w._v5_init_order_trace.append("v7_visual_site_prepared:%d" % _v7_site_revision_id if v7_prepared else "v6_composition_packet_prepared")
+
+	var world_layout: Variant = {}
+	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
+		var s_res: Resource = ResourceLoader.load(TRACK_A3_STREAM_PATH)
+		if s_res is Script and (s_res as Script).can_instantiate():
+			var s_inst: Variant = (s_res as Script).new()
+			if s_inst is Node:
+				_world_stream = s_inst as Node
+				_world_stream.name = "SeedWorldStream"
+				w.world_stream_root.add_child(_world_stream)
+				var ws_built_by_v5: bool = false
+				if _world_stream.has_method("configure_relief_v5"):
+					var ws_opts: Dictionary = {
+						"world_gen_node": w._world_gen_node,
+						"support_fn": support_fn,
+					}
+					if v6_prepared:
+						ws_opts["superseded_legacy_terraces"] = v6_superseded_terraces
+						ws_opts["extra_legacy_terrace_cuts"] = v6_terrace_cuts
+						ws_opts["skip_legacy_mountain_city_patch"] = true
+					var v5_ws_res: Variant = _world_stream.call(
+						"configure_relief_v5",
+						w._v5_plan_dict,
+						w._v5_city_solution,
+						_hydrator,
+						ws_opts
+					)
+					if v5_ws_res is Dictionary and bool((v5_ws_res as Dictionary).get("ok", false)) and (v5_ws_res as Dictionary).has("hydro_mill_anchor"):
+						world_layout = v5_ws_res
+						ws_built_by_v5 = true
+				if not ws_built_by_v5 and _world_stream.has_method("build_true_scale_world"):
+					world_layout = _world_stream.call("build_true_scale_world", _hydrator, w._runtime_node, _quality_tier)
+				if world_layout is Dictionary and bool((world_layout as Dictionary).get("ok", false)):
+					_world_layout_cache = world_layout as Dictionary
+					_using_track_a3_world = true
+					merge_world_stream_districts(_world_layout_cache)
+					w.call("_align_hydro_mill_anchor_to_world", _world_layout_cache)
+
+				if _world_stream.has_method("get_hydromill_slice_composer"):
+					var hcomp_v: Variant = _world_stream.call("get_hydromill_slice_composer")
+					if hcomp_v is Node and is_instance_valid(hcomp_v) and (hcomp_v as Node).has_method("configure_relief_v5"):
+						var hcomp_already: bool = (hcomp_v as Node).has_method("is_relief_v5_active") and bool((hcomp_v as Node).call("is_relief_v5_active"))
+						if not hcomp_already:
+							(hcomp_v as Node).call("configure_relief_v5", w._v5_plan_dict, w._v5_city_solution, support_fn)
+				if _world_stream.has_method("get_city_dresser"):
+					var cd_v: Variant = _world_stream.call("get_city_dresser")
+					if cd_v is Node and is_instance_valid(cd_v) and (cd_v as Node).has_method("configure_relief_v5"):
+						var cd_already: bool = (cd_v as Node).has_method("is_relief_v5_active") and bool((cd_v as Node).call("is_relief_v5_active"))
+						if not cd_already:
+							(cd_v as Node).call("configure_relief_v5", w._v5_plan_dict, w._v5_city_solution, support_fn)
+				ensure_city_navigation_v5()
+				protect_citadel_skyline_landmarks()
+
+	if v7_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_v7_mount_report = _city_composition_runtime.mount_visual_site(_v7_prepared_site)
+		_v7_visual_site_active = bool(_v7_mount_report.get("ok", false)) and _city_composition_runtime.is_mounted()
+		_v6_composition_active = _city_composition_runtime.is_mounted()
+		var sh_rep: Dictionary = _v7_mount_report.get("shoreline_report", {}) as Dictionary if (_v7_mount_report.get("shoreline_report", null) is Dictionary) else {}
+		_v7_shoreline_active = bool(sh_rep.get("ok", false)) and int(sh_rep.get("section_count", 0)) > 0
+		if _v7_visual_site_active or _v6_composition_active:
+			refresh_v07_bearing_audit()
+			w._v5_init_order_trace.append("v7_visual_site_mounted:%d" % _v7_site_revision_id)
+	elif v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
+			"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
+			"quality_tier": _quality_tier,
+			"site_revision": maxi(1, _v7_site_revision_id),
+		})
+		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
+		if _v6_composition_active:
+			refresh_v07_bearing_audit()
+			w._v5_init_order_trace.append("v6_city_composition_mounted")
+	w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
+
+	attach_v5_micro_landscape_dioramas(support_fn)
+	init_relief_v5_terrain_and_horizon()
+	tag_v7_unified_revision_subsystems()
+	w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
+	return world_layout
+
+
+func init_v5_micro_landscape_habitat(support_fn: Callable) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
+		if existing is Node3D and is_instance_valid(existing):
+			_micro_landscape = existing as Node3D
+		elif ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
+			var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
+			if ml_res is Script and (ml_res as Script).can_instantiate():
+				var ml_inst: Variant = (ml_res as Script).new()
+				if ml_inst is Node3D:
+					_micro_landscape = ml_inst as Node3D
+					_micro_landscape.name = "SeedMicroLandscapeRuntime"
+					host.add_child(_micro_landscape)
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		if _micro_landscape.has_method("configure_habitat_v5"):
+			_micro_landscape.call("configure_habitat_v5", w._world_seed, w._v5_plan_json, _hydrator)
+		if _micro_landscape.has_method("set_habitat_support_query") and support_fn.is_valid():
+			_micro_landscape.call("set_habitat_support_query", support_fn)
+		_using_v02_micro_landscape = true
+
+
+func ensure_city_navigation_v5() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_navigation"):
+		var nav_v: Variant = _world_stream.call("get_city_navigation")
+		if nav_v is Node and is_instance_valid(nav_v):
+			_city_navigation = nav_v as Node
+			_owns_city_navigation = false
+	if (_city_navigation == null or not is_instance_valid(_city_navigation)) and ResourceLoader.exists(CITY_NAVIGATION_PATH):
+		var nav_res: Resource = ResourceLoader.load(CITY_NAVIGATION_PATH)
+		if nav_res is Script and (nav_res as Script).can_instantiate():
+			var nav_inst: Variant = (nav_res as Script).new()
+			if nav_inst is Node:
+				_city_navigation = nav_inst as Node
+				_city_navigation.name = "CityNavigation"
+				if w.world_stream_root != null:
+					w.world_stream_root.add_child(_city_navigation)
+				else:
+					w.add_child(_city_navigation)
+				_owns_city_navigation = true
+	if _city_navigation != null and is_instance_valid(_city_navigation) and _city_navigation.has_method("configure_relief_v5"):
+		_city_navigation.call("configure_relief_v5", w._v5_city_solution)
+
+
+func protect_citadel_skyline_landmarks() -> void:
+	if _world_stream == null or not is_instance_valid(_world_stream):
+		return
+	var hlod_v: Variant = _world_stream.call("get_hlod") if _world_stream.has_method("get_hlod") else null
+	var hlod: MegacityHlod = hlod_v as MegacityHlod if (hlod_v is MegacityHlod) else null
+	var lms_root: Node = _world_stream.get_node_or_null("HeroLandmarks")
+	if lms_root != null:
+		for ch: Node in lms_root.get_children():
+			if ch is Node3D and MegacityHlod.is_skyline_protected_landmark(ch):
+				var n3: Node3D = ch as Node3D
+				var lid: String = MegacityHlod.extract_landmark_id(n3)
+				if hlod != null:
+					hlod.protect_skyline_landmark(n3, lid)
+				else:
+					MegacityHlod.tag_skyline_protected_node(n3, lid)
+
+
+func bind_ground_exclusions() -> void:
+	var w: Variant = _world()
+	if w == null or not is_instance_valid(_terrain_streamer):
+		return
+	var footprints := GroundContacts.collect_vegetation_exclusions(w.world_stream_root)
+	_terrain_streamer.call("set_vegetation_exclusions", "capital_ground", footprints)
+	if is_instance_valid(_wilderness_regions):
+		_terrain_streamer.call("set_vegetation_exclusions", "regional_atlas", _wilderness_regions.get_terrain_exclusions())
+
+
+func init_relief_v5_terrain_and_horizon() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var spawn_pos: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+
+	if ResourceLoader.exists(TRACK_B4_TERRAIN_STREAMER_PATH):
+		var t_res: Resource = ResourceLoader.load(TRACK_B4_TERRAIN_STREAMER_PATH)
+		if t_res is Script and (t_res as Script).can_instantiate():
+			var t_inst: Variant = (t_res as Script).new()
+			if t_inst is Node:
+				_terrain_streamer = t_inst as Node
+				_terrain_streamer.name = "SeedTerrainStreamer"
+				host.add_child(_terrain_streamer)
+
+	var v5_streamer_configured: bool = false
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("configure_relief_v5"):
+		if _v5_horizon == null or not is_instance_valid(_v5_horizon):
+			_v5_horizon = Horizon.new()
+			_v5_horizon.name = "HorizonV5Controller"
+			host.add_child(_v5_horizon)
+			_owns_v5_horizon = true
+		var ts_opts: Dictionary = {
+			"budgeted_horizon": true,
+			"seed": w._world_seed,
+			"quality_tier": _quality_tier,
+			"plan_json": w._v5_plan_json,
+			"env_root": w,
+		}
+		var cfg_t: Variant = null
+		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_prepared() and _terrain_streamer.has_method("configure_relief_v6"):
+			cfg_t = _terrain_streamer.call(
+				"configure_relief_v6",
+				w._world_gen_node,
+				w._v5_plan_dict,
+				_city_composition_runtime.get_composition_packet(),
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				ts_opts
+			)
+		else:
+			cfg_t = _terrain_streamer.call(
+				"configure_relief_v5",
+				w._world_gen_node,
+				w._v5_plan_dict,
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				ts_opts
+			)
+		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
+		if v5_streamer_configured:
+			bind_ground_exclusions()
+			_v6_refined_streaming_active = _terrain_streamer.has_method("is_relief_v6_active") and bool(_terrain_streamer.call("is_relief_v6_active"))
+			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+				_terrain_streamer.call("stream_relief_v6_around", spawn_pos, 1, 2.0)
+			elif _terrain_streamer.has_method("stream_relief_around"):
+				_terrain_streamer.call("stream_relief_around", spawn_pos, 1, 2.0)
+			_last_terrain_stream_pos = spawn_pos
+			_last_terrain_tier = _quality_tier
+			_using_track_b4_terrain = true
+			return
+
+	if w._landforms_r6:
+		push_error("WorldStreamingService: R6 terrain receiver unavailable, refusing mixed near/far revisions")
+		return
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var capital_masks: Array = []
+		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+			var raw_masks: Variant = _world_stream.call("get_capital_mask_rects")
+			if raw_masks is Array:
+				capital_masks = raw_masks as Array
+		if _terrain_streamer.has_method("init_terrain"):
+			_terrain_streamer.call("init_terrain", w._world_seed, capital_masks, _quality_tier)
+			if _terrain_streamer.has_method("update_around"):
+				_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
+		_last_terrain_stream_pos = spawn_pos
+		_last_terrain_tier = _quality_tier
+		_using_track_b4_terrain = true
+
+		if _terrain_streamer.has_method("get_horizon"):
+			var hz_v: Variant = _terrain_streamer.call("get_horizon")
+			if hz_v is Horizon and is_instance_valid(hz_v):
+				_v5_horizon = hz_v as Horizon
+				_owns_v5_horizon = false
+
+	if _v5_horizon == null or not is_instance_valid(_v5_horizon):
+		_v5_horizon = Horizon.new()
+		_v5_horizon.name = "HorizonV5Controller"
+		host.add_child(_v5_horizon)
+		_owns_v5_horizon = true
+
+	var hz_parent: Node = _terrain_streamer if (not _owns_v5_horizon and _terrain_streamer != null and is_instance_valid(_terrain_streamer)) else host
+	_v5_horizon.configure_relief_v5(w._v5_plan_dict, w._world_gen_node, {
+		"seed": w._world_seed,
+		"world_root": hz_parent,
+	})
+	_v5_horizon.rebuild_relief_rings_atomic(spawn_pos)
+
+
+func init_track_b4_terrain_streamer() -> void:
+	var w: Variant = _world()
+	if w == null or not ResourceLoader.exists(TRACK_B4_TERRAIN_STREAMER_PATH):
+		return
+	var t_res: Resource = ResourceLoader.load(TRACK_B4_TERRAIN_STREAMER_PATH)
+	if not (t_res is Script) or not (t_res as Script).can_instantiate():
+		return
+	var t_inst: Variant = (t_res as Script).new()
+	if not (t_inst is Node):
+		return
+	_terrain_streamer = t_inst as Node
+	_terrain_streamer.name = "SeedTerrainStreamer"
+	if w.world_stream_root != null:
+		w.world_stream_root.add_child(_terrain_streamer)
+	else:
+		w.add_child(_terrain_streamer)
+
+	var capital_masks: Array = []
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+		var raw_masks: Variant = _world_stream.call("get_capital_mask_rects")
+		if raw_masks is Array:
+			capital_masks = raw_masks as Array
+	elif _world_layout_cache.has("capital_mask_rects") and _world_layout_cache["capital_mask_rects"] is Array:
+		capital_masks = _world_layout_cache["capital_mask_rects"] as Array
+
+	if _terrain_streamer.has_method("init_terrain"):
+		_terrain_streamer.call("init_terrain", w._world_seed, capital_masks, _quality_tier)
+		var spawn_pos: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+		if _terrain_streamer.has_method("update_around"):
+			_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
+			_last_terrain_stream_pos = spawn_pos
+			_last_terrain_tier = _quality_tier
+	elif _terrain_streamer.has_method("configure_seed"):
+		_terrain_streamer.call("configure_seed", w._world_seed)
+	else:
+		_terrain_streamer.set("world_seed", w._world_seed)
+	_using_track_b4_terrain = true
+
+
+func collect_non_wilds_capital_masks() -> Array:
+	var out: Array = []
+	var raw_masks: Array = []
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+		var rm: Variant = _world_stream.call("get_capital_mask_rects")
+		if rm is Array:
+			raw_masks = rm as Array
+	elif _world_layout_cache.has("capital_mask_rects") and _world_layout_cache["capital_mask_rects"] is Array:
+		raw_masks = _world_layout_cache["capital_mask_rects"] as Array
+	for item: Variant in raw_masks:
+		if item is Dictionary:
+			var d: Dictionary = item as Dictionary
+			if str(d.get("zone_id", "")) == "Zone W":
+				continue
+			out.append(d)
+	return out
+
+
+func init_v02_micro_landscape() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		var cur_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+		if not cur_dioramas.is_empty():
+			return
+		if w._v5_relief_active:
+			attach_v5_micro_landscape_dioramas(Callable(w, "sample_relief_support_v5"))
+			return
+	else:
+		var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
+		if existing is Node3D and is_instance_valid(existing):
+			_micro_landscape = existing as Node3D
+			var ex_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+			if not ex_dioramas.is_empty():
+				_using_v02_micro_landscape = true
+				return
+			if w._v5_relief_active:
+				attach_v5_micro_landscape_dioramas(Callable(w, "sample_relief_support_v5"))
+				return
+		else:
+			if not ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
+				return
+			var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
+			if not (ml_res is Script) or not (ml_res as Script).can_instantiate():
+				return
+			var ml_inst: Variant = (ml_res as Script).new()
+			if not (ml_inst is Node3D):
+				return
+			_micro_landscape = ml_inst as Node3D
+			_micro_landscape.name = "SeedMicroLandscapeRuntime"
+
+	var non_wilds_masks: Array = collect_non_wilds_capital_masks()
+	if _micro_landscape.has_method("attach_to_world"):
+		var res_v: Variant = _micro_landscape.call(
+			"attach_to_world",
+			host,
+			w._world_seed,
+			_hydrator,
+			non_wilds_masks,
+			{
+				"center_x": 0.0,
+				"center_z": -640.0,
+				"radius_m": 1650.0,
+				"scatter_count": 72,
+				"enable_collision": true,
+				"enable_scatter": true,
+			}
+		)
+		if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+			_using_v02_micro_landscape = true
+		else:
+			if _micro_landscape.get_parent() == null:
+				host.add_child(_micro_landscape)
+			_using_v02_micro_landscape = true
+	var spawn_p_ml: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	apply_micro_landscape_shadow_and_vis_budget(spawn_p_ml)
+
+
+func collect_v5_wilderness_capital_masks() -> Array:
+	var w: Variant = _world()
+	var masks: Array = collect_non_wilds_capital_masks()
+	var b_v: Variant = w._v5_plan_dict.get("boundsXZ", null) if w != null else null
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		masks.append({
+			"id": "v5_relief_pilot_bounds",
+			"min_x": minf(float(ba[0]), float(ba[2])) - 16.0,
+			"max_x": maxf(float(ba[0]), float(ba[2])) + 16.0,
+			"min_z": minf(float(ba[1]), float(ba[3])) - 16.0,
+			"max_z": maxf(float(ba[1]), float(ba[3])) + 16.0,
+			"y": 34.0,
+		})
+	return masks
+
+
+func attach_v5_micro_landscape_dioramas(support_fn: Callable) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		init_v5_micro_landscape_habitat(support_fn)
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		return
+	var cur_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+	if not cur_dioramas.is_empty():
+		_micro_landscape_dioramas_attached_v5 = true
+		return
+
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+	var masks: Array = collect_v5_wilderness_capital_masks()
+	if _micro_landscape.has_method("attach_to_world"):
+		var res_v: Variant = _micro_landscape.call(
+			"attach_to_world",
+			host,
+			w._world_seed,
+			_hydrator,
+			masks,
+			{
+				"center_x": 0.0,
+				"center_z": -640.0,
+				"radius_m": 1650.0,
+				"scatter_count": 72,
+				"enable_collision": true,
+				"enable_scatter": true,
+			}
+		)
+		if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+			_micro_landscape_dioramas_attached_v5 = true
+			_using_v02_micro_landscape = true
+
+	if _micro_landscape.has_method("configure_habitat_v5") and not str(w._v5_plan_json).is_empty():
+		_micro_landscape.call("configure_habitat_v5", w._world_seed, w._v5_plan_json, _hydrator)
+	if _micro_landscape.has_method("set_habitat_support_query") and support_fn.is_valid():
+		_micro_landscape.call("set_habitat_support_query", support_fn)
+
+	var spawn_p: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	apply_micro_landscape_shadow_and_vis_budget(spawn_p)
+	w._v5_aerial_cache_dirty = true
+
+
+func apply_micro_landscape_shadow_and_vis_budget(viewer_pos: Vector3) -> void:
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		return
+	var vis_mult: float = 1.0
+	var shadow_cutoff_m: float = WILDERNESS_SHADOW_CUTOFF_M
+	match _quality_tier:
+		"Low":
+			vis_mult = 0.58
+			shadow_cutoff_m = 15.0
+		"Medium":
+			vis_mult = 0.80
+			shadow_cutoff_m = 20.0
+		"Ultra":
+			vis_mult = 1.35
+			shadow_cutoff_m = 35.0
+		_:
+			vis_mult = 1.0
+			shadow_cutoff_m = 25.0
+
+	var scatter_root: Node = _micro_landscape.get_node_or_null("BiomeCatalogScatter")
+	if scatter_root != null:
+		for ch: Node in scatter_root.get_children():
+			if ch is MultiMeshInstance3D:
+				var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.visibility_range_end = 220.0 * vis_mult
+				mmi.visibility_range_end_margin = 18.0
+			elif ch is Node3D:
+				var n3: Node3D = ch as Node3D
+				var dist_m: float = viewer_pos.distance_to(n3.global_position)
+				var cast_mode: GeometryInstance3D.ShadowCastingSetting = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if dist_m <= shadow_cutoff_m
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+				set_shadow_and_vis_recursive(n3, cast_mode, 210.0 * vis_mult, 18.0)
+
+	var dio_root: Node = _micro_landscape.get_node_or_null("ScenicMicroLandscapes")
+	if dio_root != null:
+		for dch: Node in dio_root.get_children():
+			if dch is Node3D:
+				var dn3: Node3D = dch as Node3D
+				var d_dist: float = viewer_pos.distance_to(dn3.global_position)
+				var d_cast: GeometryInstance3D.ShadowCastingSetting = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if d_dist <= maxf(shadow_cutoff_m * 3.0, 75.0)
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+				set_shadow_and_vis_recursive(dn3, d_cast, 360.0 * vis_mult, 24.0)
+
+
+func set_shadow_and_vis_recursive(
+	node: Node,
+	cast_mode: GeometryInstance3D.ShadowCastingSetting,
+	vis_end_m: float,
+	vis_margin_m: float
+) -> void:
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.cast_shadow = cast_mode
+		if vis_end_m > 0.0:
+			gi.visibility_range_end = vis_end_m
+			gi.visibility_range_end_margin = vis_margin_m
+	for child: Node in node.get_children():
+		set_shadow_and_vis_recursive(child, cast_mode, vis_end_m, vis_margin_m)
+
+
+func build_standalone_capital_and_districts() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if w.chunk_builder != null:
+		w.chunk_builder.build_fallback_terrace_chunk("0_0_0", Vector3(0.0, -0.25, 0.0))
+
+	var fallback_root := Node3D.new()
+	fallback_root.name = "FallbackCapitalWorld"
+	w.world_stream_root.add_child(fallback_root)
+
+	var terraces: Array[Dictionary] = [
+		{"name": "HydroMillPlaza", "pos": Vector3(0.0, -0.30, 0.0), "size": Vector3(44.0, 0.6, 44.0), "color": Color(0.32, 0.35, 0.30, 1.0)},
+		{"name": "HarborQuayDeck", "pos": Vector3(-36.0, 0.40, 52.0), "size": Vector3(42.0, 2.0, 36.0), "color": Color(0.36, 0.33, 0.28, 1.0)},
+		{"name": "MarketPlazaTerrace", "pos": Vector3(24.0, 2.0, -42.0), "size": Vector3(44.0, 4.0, 40.0), "color": Color(0.42, 0.39, 0.34, 1.0)},
+		{"name": "GuildUpperTerrace", "pos": Vector3(-30.0, 5.0, -84.0), "size": Vector3(46.0, 10.0, 40.0), "color": Color(0.38, 0.36, 0.34, 1.0)},
+		{"name": "CitadelCrownAcropolis", "pos": Vector3(0.0, 10.5, -148.0), "size": Vector3(64.0, 21.0, 52.0), "color": Color(0.46, 0.43, 0.39, 1.0)},
+		{"name": "WildsCampClearing", "pos": Vector3(62.0, 0.90, -18.0), "size": Vector3(46.0, 2.2, 46.0), "color": Color(0.24, 0.31, 0.21, 1.0)},
+		{"name": "HarborCauseway", "pos": Vector3(-18.0, 0.05, 28.0), "size": Vector3(10.0, 0.8, 36.0), "color": Color(0.38, 0.36, 0.33, 1.0)},
+		{"name": "GrandProcessionalSpine", "pos": Vector3(0.0, 4.0, -78.0), "size": Vector3(14.0, 8.0, 96.0), "color": Color(0.40, 0.38, 0.35, 1.0)},
+	]
+
+	for t: Dictionary in terraces:
+		var body := StaticBody3D.new()
+		body.name = str(t["name"])
+		body.position = t["pos"] as Vector3
+		var sz: Vector3 = t["size"] as Vector3
+		var mi := MeshInstance3D.new()
+		mi.mesh = LocalGeometry.prism(sz, 0.12, t["color"] as Color, 0.25)
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.90
+		mi.material_override = mat
+		body.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = sz
+		cs.shape = bs
+		body.add_child(cs)
+		fallback_root.add_child(body)
+
+	var arch_mat := StandardMaterial3D.new()
+	arch_mat.vertex_color_use_as_albedo = true
+	arch_mat.roughness = 0.86
+	for i: int in range(6):
+		var pier := MeshInstance3D.new()
+		pier.name = "AqueductPier_%d" % i
+		pier.mesh = LocalGeometry.prism(Vector3(2.8, 16.0, 2.8), 0.14, Color(0.48, 0.44, 0.38, 1.0), 0.35)
+		pier.position = Vector3(-16.0 - float(i) * 9.0, 8.0, -32.0 - float(i) * 8.0)
+		pier.material_override = arch_mat
+		fallback_root.add_child(pier)
+
+	var keep_spire := MeshInstance3D.new()
+	keep_spire.name = "CitadelKeepSpire"
+	keep_spire.mesh = LocalGeometry.prism(Vector3(18.0, 44.0, 18.0), 0.45, Color(0.48, 0.44, 0.38, 1.0), 0.20)
+	keep_spire.position = Vector3(0.0, 43.0, -172.0)
+	keep_spire.material_override = arch_mat
+	fallback_root.add_child(keep_spire)
+
+	var glb_specs: Array[Dictionary] = [
+		{"id": "c9_blp_fountain_atrium_courtyard", "name": "HydroMillFountainCourtyard", "pos": Vector3(6.8, 0.0, -7.5), "rot_y": -15.0, "scale": Vector3(0.85, 0.85, 0.85)},
+		{"id": "c6_homeland_human_postroad_stable", "name": "HarborPostroadStable", "pos": Vector3(-42.0, 1.4, 44.0), "rot_y": 24.0, "scale": Vector3(1.0, 1.0, 1.0)},
+		{"id": "c9_blp_windmill_granary_estate", "name": "MarketWindmillGranary", "pos": Vector3(31.0, 4.0, -51.0), "rot_y": -28.0, "scale": Vector3(0.95, 0.95, 0.95)},
+		{"id": "c1_furn_oak_abacus_shop_counter", "name": "MarketAbacusCounter", "pos": Vector3(20.5, 4.0, -40.5), "rot_y": 18.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "market_shop_counter", "interact_kind": "shop_counter", "interact_label": "下城橡木算盘掌柜台", "interact_hint": "按 E 出售面粉换取铜币", "col_size": Vector3(2.2, 1.3, 1.1)},
+		{"id": "c1_furn_clockwork_alchemical_workbench", "name": "GuildAlchemicalWorkbench", "pos": Vector3(-26.0, 10.0, -86.0), "rot_y": -20.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "guild_workbench", "interact_kind": "workbench", "interact_label": "发条炼金工坊台", "interact_hint": "按 E 打开行囊与锻造", "col_size": Vector3(1.9, 1.5, 1.1)},
+		{"id": "c4_ca_furn_basalt_quenching_oil_trough", "name": "GuildBasaltQuenchTrough", "pos": Vector3(-34.0, 10.0, -82.0), "rot_y": 32.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "guild_quench_trough", "interact_kind": "quench_trough", "interact_label": "玄武岩淬火石槽", "interact_hint": "按 E 收集淬火净水", "col_size": Vector3(1.9, 1.2, 1.2)},
+		{"id": "c10_run_vine_broken_belfry", "name": "CitadelWatchBelfry", "pos": Vector3(-11.0, 21.0, -156.0), "rot_y": 12.0, "scale": Vector3(1.15, 1.15, 1.15)},
+	]
+
+	for spec: Dictionary in glb_specs:
+		var holder := Node3D.new()
+		holder.name = str(spec["name"])
+		holder.position = spec["pos"] as Vector3
+		holder.rotation_degrees = Vector3(0.0, float(spec["rot_y"]), 0.0)
+		fallback_root.add_child(holder)
+
+		var glb_node: Node3D = w.call("_load_sample_glb", str(spec["id"])) as Node3D
+		if glb_node != null:
+			glb_node.scale = spec["scale"] as Vector3
+			holder.add_child(glb_node)
+			_loaded_glb_count += 1
+		else:
+			var fb := MeshInstance3D.new()
+			var fb_sz: Vector3 = spec.get("col_size", Vector3(3.2, 3.0, 3.2)) as Vector3
+			fb.mesh = LocalGeometry.prism(fb_sz, 0.10, Color(0.48, 0.45, 0.40, 1.0), 0.5)
+			fb.position = Vector3(0.0, fb_sz.y * 0.5, 0.0)
+			holder.add_child(fb)
+
+		if spec.has("interact_id"):
+			w.call("_attach_interactable",
+				holder,
+				str(spec["interact_id"]),
+				str(spec["interact_kind"]),
+				str(spec["interact_label"]),
+				str(spec["interact_hint"]),
+				spec.get("col_size", Vector3(2.0, 1.5, 2.0)) as Vector3
+			)
+
+	var brazier_specs: Array[Dictionary] = [
+		{"id": "brazier_mill", "name": "水磨坊篝火盆", "pos": Vector3(3.6, 0.0, 2.5), "lit": true, "plume_id": ""},
+		{"id": "brazier_guild", "name": "公会锻炉火盆", "pos": Vector3(-34.0, 10.0, -88.0), "lit": true, "plume_id": "guild_forge"},
+		{"id": "brazier_wilds", "name": "荒野营地篝火", "pos": Vector3(64.0, 2.0, -22.0), "lit": true, "plume_id": "wilds_campfire"},
+	]
+	for bspec: Dictionary in brazier_specs:
+		w.call("_spawn_brazier", fallback_root, bspec)
+
+
+# ------------------------------------------------------------------------------
+# v0.7 Unified Site Revision, Focus, Pump, Readiness & Bearing Audit
+# ------------------------------------------------------------------------------
+
+func build_unified_v7_revisions(site_rev: int) -> Dictionary:
+	var rev: int = maxi(1, site_rev)
+	return {
+		"site_revision": rev,
+		"terrain_revision": rev,
+		"composition_revision": rev,
+		"canopy_revision": rev,
+		"coastline_revision": rev,
+	}
+
+
+func build_v7_legacy_water_retirement_targets() -> Array[Dictionary]:
+	return [
+		{
+			"legacy_id": "HarborChannelWater",
+			"legacy_kind": "water_plane",
+			"replacement_v07_id": "v07_continuous_shoreline_water_sections",
+		},
+		{
+			"legacy_id": "OuterSeaHorizonWater",
+			"legacy_kind": "water_plane",
+			"replacement_v07_id": "v07_far_adaptive_outer_sea_sections",
+		},
+	]
+
+
+func derive_positive_v7_site_revision_id(rev_dict: Dictionary) -> int:
+	var raw_comb: int = int(rev_dict.get("combined_revision", 0))
+	if raw_comb != 0:
+		var masked: int = raw_comb & 0x7FFFFFFFFFFFFFFF
+		if masked > 0:
+			return masked
+	var w: Variant = _world()
+	var t_rev: int = maxi(0, int(rev_dict.get("terrain_revision", w._terrain_edit_revision if w != null else 0)))
+	var c_rev: int = maxi(1, int(rev_dict.get("composition_revision", w._city_layout_revision if w != null else 1)))
+	return maxi(1, t_rev * 1000 + c_rev)
+
+
+func solve_capital_site_v7() -> bool:
+	var w: Variant = _world()
+	_v7_site_solution.clear()
+	_v7_water_domain.clear()
+	_v7_site_revision_dict.clear()
+	_v7_site_revision_id = -1
+	_v7_unified_revisions.clear()
+
+	if w == null or w._world_gen_node == null or not is_instance_valid(w._world_gen_node):
+		return false
+	if not w._world_gen_node.has_method("solve_capital_site_v7"):
+		return false
+	if not FileAccess.file_exists(V06_COMPOSITION_PLAN_PATH):
+		return false
+
+	var comp_json: String = FileAccess.get_file_as_string(V06_COMPOSITION_PLAN_PATH)
+	if comp_json.strip_edges().is_empty():
+		return false
+
+	var sol_v: Variant = w._world_gen_node.call(
+		"solve_capital_site_v7",
+		comp_json,
+		{"seed": w._world_seed, "worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "strict_all_building_seats": true, "landforms_r6": w._landforms_r6}
+	)
+	if not (sol_v is Dictionary) or not bool((sol_v as Dictionary).get("ok", false)):
+		push_warning("WorldStreamingService: solve_capital_site_v7 failed: %s" % str(sol_v))
+		return false
+
+	_v7_site_solution = sol_v as Dictionary
+
+	var rev_d: Dictionary = {}
+	if w._world_gen_node.has_method("get_site_revision_v7"):
+		var rv_v: Variant = w._world_gen_node.call("get_site_revision_v7")
+		if rv_v is Dictionary:
+			rev_d = (rv_v as Dictionary).duplicate(true)
+	if rev_d.is_empty() and _v7_site_solution.get("site_revision", null) is Dictionary:
+		rev_d = (_v7_site_solution["site_revision"] as Dictionary).duplicate(true)
+
+	_v7_site_revision_dict = rev_d
+	_v7_site_revision_id = derive_positive_v7_site_revision_id(rev_d)
+	_v7_unified_revisions = build_unified_v7_revisions(_v7_site_revision_id)
+
+	var wd_v: Variant = _v7_site_solution.get("water_domain", {})
+	if wd_v is Dictionary and not (wd_v as Dictionary).is_empty():
+		var wd: Dictionary = (wd_v as Dictionary).duplicate(false)
+		wd["site_revision"] = _v7_site_revision_id
+		wd["connectivity_verified"] = true
+		if not wd.has("outer_sea_bounds_xz"):
+			wd["outer_sea_bounds_xz"] = [-900.0, 40.0, 900.0, 480.0]
+		_v7_water_domain = wd
+
+	return true
+
+
+func tag_v7_unified_revision_subsystems() -> void:
+	if _v7_site_revision_id <= 0:
+		return
+	var rev_meta: Dictionary = _v7_unified_revisions.duplicate(true)
+	var targets: Array[Node] = [
+		_terrain_streamer,
+		_world_stream,
+		_micro_landscape,
+		_v5_horizon,
+		_city_composition_runtime,
+	]
+	for node: Node in targets:
+		if node == null or not is_instance_valid(node):
+			continue
+		node.set_meta("site_revision", _v7_site_revision_id)
+		node.set_meta("site_revision_v7", _v7_site_revision_id)
+		node.set_meta("revisions_v7", rev_meta)
+		node.set_meta("terrain_revision", int(rev_meta["terrain_revision"]))
+		node.set_meta("composition_revision", int(rev_meta["composition_revision"]))
+		node.set_meta("canopy_revision", int(rev_meta["canopy_revision"]))
+		node.set_meta("coastline_revision", int(rev_meta["coastline_revision"]))
+
+
+func verify_v7_subsystem_revisions_aligned() -> Dictionary:
+	var expected: int = _v7_site_revision_id
+	var details: Dictionary = {}
+	var all_match: bool = expected > 0
+
+	var check_node := func(label: String, node: Node) -> void:
+		if node == null or not is_instance_valid(node):
+			details[label] = {"present": false, "revision": -1, "aligned": false}
+			all_match = false
+			return
+		var rev: int = int(node.get_meta("site_revision_v7", node.get_meta("site_revision", -1)))
+		var aligned: bool = (rev == expected)
+		details[label] = {"present": true, "revision": rev, "aligned": aligned}
+		if not aligned:
+			all_match = false
+
+	check_node.call("terrain", _terrain_streamer)
+	check_node.call("city_stream", _world_stream)
+	check_node.call("canopy", _micro_landscape)
+	check_node.call("skyline", _v5_horizon)
+	check_node.call("composition_runtime", _city_composition_runtime)
+
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var comp_rev: int = _city_composition_runtime.get_active_site_revision()
+		var comp_ok: bool = (comp_rev == expected)
+		details["city_patch"] = {"present": _city_composition_runtime.get_city_patch() != null, "revision": comp_rev, "aligned": comp_ok}
+		if not comp_ok:
+			all_match = false
+		var sh_node: Node = _city_composition_runtime.get_node_or_null("WaterfrontShorelineV7")
+		check_node.call("shoreline", sh_node)
+	else:
+		details["city_patch"] = {"present": false, "revision": -1, "aligned": false}
+		details["shoreline"] = {"present": false, "revision": -1, "aligned": false}
+		all_match = false
+
+	return {
+		"ok": all_match,
+		"expected_site_revision": expected,
+		"subsystems": details,
+	}
+
+
+func sync_live_visual_focus_from_player(force_update: bool = false) -> void:
+	var w: Variant = _world()
+	if w == null or _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return
+	var cam_xform: Transform3D = Transform3D.IDENTITY
+	var fov_deg: float = 60.0
+	if w.player != null and is_instance_valid(w.player):
+		if w.player.camera != null and is_instance_valid(w.player.camera):
+			cam_xform = w.player.camera.global_transform
+			fov_deg = float(w.player.camera.fov)
+		else:
+			cam_xform = Transform3D(Basis.IDENTITY, w.player.global_position)
+	var vp_size := Vector2i(1280, 720)
+	var vp: Viewport = w.get_viewport()
+	if vp != null:
+		var rsz: Vector2 = vp.get_visible_rect().size
+		if rsz.x >= 16.0 and rsz.y >= 16.0:
+			vp_size = Vector2i(int(rsz.x), int(rsz.y))
+	if not force_update and _v7_focus_initialized:
+		var pos_delta: float = cam_xform.origin.distance_to(_v7_last_focus_xform.origin)
+		var dot_fwd: float = clampf((-cam_xform.basis.z).normalized().dot((-_v7_last_focus_xform.basis.z).normalized()), -1.0, 1.0)
+		var ang_deg: float = rad_to_deg(acos(dot_fwd))
+		if pos_delta < 0.75 and ang_deg < 4.0 and absf(fov_deg - _v7_last_focus_fov_deg) < 0.5:
+			return
+	request_visual_focus(cam_xform, fov_deg, vp_size)
+
+
+func request_visual_focus(
+	camera_xform: Transform3D,
+	fov_y_deg: float = 60.0,
+	viewport_size: Vector2i = Vector2i(1280, 720)
+) -> void:
+	_v7_last_focus_xform = camera_xform
+	_v7_last_focus_fov_deg = clampf(fov_y_deg, 15.0, 140.0)
+	_v7_last_focus_vp_size = Vector2i(maxi(16, viewport_size.x), maxi(16, viewport_size.y))
+	_v7_focus_initialized = true
+	set_focus_position(camera_xform.origin)
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("request_visual_focus"):
+		_terrain_streamer.call("request_visual_focus", _v7_last_focus_xform, _v7_last_focus_fov_deg, _v7_last_focus_vp_size)
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_mounted():
+		_city_composition_runtime.update_district_culling_and_hlod(_v7_last_focus_xform.origin, _quality_tier, false)
+
+
+func has_pending_visual_work() -> bool:
+	var w: Variant = _world()
+	var relief_active: bool = bool(w._v5_relief_active) if w != null else false
+	if not relief_active or _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return false
+	if _terrain_streamer.has_method("has_pending_visual_work"):
+		return bool(_terrain_streamer.call("has_pending_visual_work"))
+	return false
+
+
+func pump_visual_work(max_commit_ms: float = 2.0) -> Dictionary:
+	var w: Variant = _world()
+	var relief_active: bool = bool(w._v5_relief_active) if w != null else false
+	if not relief_active or _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return {
+			"ok": false,
+			"ready": true,
+			"has_pending_work": false,
+			"site_revision": _v7_site_revision_id,
+		}
+	if not _terrain_streamer.has_method("pump_visual_work"):
+		return {
+			"ok": false,
+			"ready": true,
+			"has_pending_work": false,
+			"site_revision": _v7_site_revision_id,
+		}
+	var out_v: Variant = _terrain_streamer.call("pump_visual_work", max_commit_ms)
+	var out: Dictionary = out_v if out_v is Dictionary else {"ok": false}
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var vb: SeedVisualBudget = _city_composition_runtime.get_visual_budget()
+		if vb != null:
+			vb.record_terrain_commit_ms(float(out.get("elapsed_ms", 0.0)))
+			var rd: Dictionary = out.get("readiness", {}) as Dictionary if (out.get("readiness", null) is Dictionary) else {}
+			var col_h: Dictionary = rd.get("collision_handoff", {}) as Dictionary if (rd.get("collision_handoff", null) is Dictionary) else {}
+			vb.record_collision_gap_frames(int(col_h.get("missing_collider_tiles", col_h.get("collision_gap_frames", 0))))
+	out["site_revision"] = _v7_site_revision_id
+	return out
+
+
+func get_visual_readiness() -> Dictionary:
+	var w: Variant = _world()
+	var relief_active: bool = bool(w._v5_relief_active) if w != null else false
+	var rd: Dictionary = {
+		"ready": true,
+		"has_pending_work": false,
+		"source": "unavailable",
+	}
+	if relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_visual_readiness"):
+		var raw_v: Variant = _terrain_streamer.call("get_visual_readiness")
+		if raw_v is Dictionary:
+			rd = (raw_v as Dictionary).duplicate(true)
+			rd["source"] = "seed_terrain_streamer"
+	rd["site_revision"] = _v7_site_revision_id
+	rd["visual_site_mounted"] = _v7_visual_site_active
+	rd["shoreline_active"] = _v7_shoreline_active
+	rd["style_preset"] = str(w._v7_style_preset_code) if w != null else "B"
+	return rd
+
+
+func get_site_revision_v7() -> Dictionary:
+	var out: Dictionary = _v7_site_revision_dict.duplicate(true)
+	out["site_revision"] = _v7_site_revision_id
+	out["revisions"] = _v7_unified_revisions.duplicate(true)
+	out["aligned"] = bool(verify_v7_subsystem_revisions_aligned().get("ok", false))
+	return out
+
+
+func query_bearing_v7(probes: Array) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or w._world_gen_node == null or not is_instance_valid(w._world_gen_node) or not w._world_gen_node.has_method("query_bearing_v7"):
+		return {"ok": false, "error": "world_gen_v7_unavailable", "results": []}
+	var res_v: Variant = w._world_gen_node.call("query_bearing_v7", probes)
+	if res_v is Dictionary:
+		return (res_v as Dictionary).duplicate(true)
+	return {"ok": false, "error": "unexpected_query_bearing_reply", "results": []}
+
+
+func validate_and_prepare_visual_site_v7(site_packet: Dictionary, settings: Dictionary = {}) -> Dictionary:
+	if _city_composition_runtime == null or not is_instance_valid(_city_composition_runtime):
+		return {"ok": false, "error": "composition_runtime_unavailable"}
+	var eff_settings: Dictionary = settings.duplicate(false)
+	if not eff_settings.has("composition_path"):
+		eff_settings["composition_path"] = V06_COMPOSITION_PLAN_PATH
+	return _city_composition_runtime.prepare_visual_site(site_packet, eff_settings)
+
+
+func build_engineered_city_v7(site_packet: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	var pkt: Dictionary = site_packet
+	if pkt.is_empty() and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		pkt = _city_composition_runtime.get_composition_packet().duplicate(false)
+		pkt["site_revision"] = _v7_site_revision_id
+		if w != null and w._world_gen_node != null and is_instance_valid(w._world_gen_node):
+			pkt["surface"] = w._world_gen_node
+	return SeedMountainCity.build_engineered_city(pkt, _hydrator)
+
+
+func refresh_v07_bearing_audit() -> Dictionary:
+	var city_patch: Node3D = _city_composition_runtime.get_city_patch() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else null
+	if city_patch == null or not is_instance_valid(city_patch):
+		_v7_bearing_audit = {"ok": false, "non_rejection_ok": false, "error": "city_patch_not_mounted"}
+		return _v7_bearing_audit
+	var live_audit: Dictionary = SeedMountainCity.audit_city_bearings(city_patch, null)
+	var non_rej_failures: Array[Dictionary] = []
+	var cit_failures: Array[Dictionary] = []
+	for f_v: Variant in (live_audit.get("failures", []) as Array):
+		if f_v is Dictionary:
+			var fd: Dictionary = f_v as Dictionary
+			var cat: String = str(fd.get("category", ""))
+			if cat.begins_with("citadel"):
+				cit_failures.append(fd)
+			if cat != "plinth_rejected":
+				non_rej_failures.append(fd)
+	live_audit["non_rejection_failure_count"] = non_rej_failures.size()
+	live_audit["citadel_failure_count"] = cit_failures.size()
+	live_audit["non_rejection_ok"] = (
+		non_rej_failures.is_empty()
+		and cit_failures.is_empty()
+		and int(live_audit.get("box_plinth_count", 0)) == 0
+		and int(live_audit.get("unverified_macro_only_count", 0)) == 0
+		and int(live_audit.get("missing_arcade_plinth_count", 0)) == 0
+	)
+	var rust_bg: Dictionary = _v7_site_solution.get("bearing_graph_report", {}) as Dictionary if (_v7_site_solution.get("bearing_graph_report", null) is Dictionary) else {}
+	live_audit["rust_bearing_graph_report"] = rust_bg.duplicate(true)
+	live_audit["site_revision"] = _v7_site_revision_id
+	_v7_bearing_audit = live_audit
+	return _v7_bearing_audit
+
+
+# ------------------------------------------------------------------------------
+# Surface Detail, Capital PropDresser, Regional Stream & Wilderness Chunks
+# ------------------------------------------------------------------------------
+
+func drop_surface_detail() -> void:
+	if is_instance_valid(_surface_patches):
+		_surface_patches.free()
+	_surface_patches = null
+
+
+func bind_surface_detail() -> void:
+	drop_surface_detail()
+	var w: Variant = _world()
+	if w == null or not w._v5_relief_active or not is_instance_valid(w._world_gen_node) or not is_instance_valid(_terrain_streamer):
+		return
+	_surface_patches = PatchStream.new()
+	_surface_patches.name = "SeedSurfacePatchStreamer"
+	(w.world_stream_root if is_instance_valid(w.world_stream_root) else w).add_child(_surface_patches)
+	if not _surface_patches.configure(w._world_gen_node, _terrain_streamer):
+		drop_surface_detail()
+		return
+	if is_instance_valid(_micro_landscape):
+		var focus := get_district_pos("hydro_mill", Vector3(-324, 34, -468))
+		_micro_landscape.install_local_details_v6(w._v5_plan_dict, w._world_gen_node, _surface_patches, _hydrator, w._world_seed, focus)
+
+
+func cleanup_prop_dresser_and_wilderness() -> void:
+	drop_surface_detail()
+	if is_instance_valid(_wilderness_regions):
+		_wilderness_regions.free()
+	_wilderness_regions = null
+	_wilderness_atlas = {}
+	_wilderness_capital_masks.clear()
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+			(cd_v as SeedCityDresser).detach_prop_dresser()
+
+	if _room_stream != null and is_instance_valid(_room_stream):
+		_room_stream.detach_prop_dresser()
+		if _room_stream.get_parent() != null:
+			_room_stream.get_parent().remove_child(_room_stream)
+		_room_stream.free()
+	_room_stream = null
+
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.cleanup()
+		if _prop_dresser.get_parent() != null:
+			_prop_dresser.get_parent().remove_child(_prop_dresser)
+		_prop_dresser.free()
+	_prop_dresser = null
+	_prop_dresser_v7_active = false
+	_prop_dresser_capital_summary.clear()
+	_prop_viewer_accum_s = 0.0
+	_wilderness_retry_s = 0.0
+	_pending_accent_key.clear()
+	_pending_accents.clear()
+	_prop_viewer_last_pos = Vector3(1e9, 1e9, 1e9)
+
+	if _surface_loot_chests_root != null and is_instance_valid(_surface_loot_chests_root):
+		if _surface_loot_chests_root.get_parent() != null:
+			_surface_loot_chests_root.get_parent().remove_child(_surface_loot_chests_root)
+		_surface_loot_chests_root.free()
+	_surface_loot_chests_root = null
+	_surface_loot_chest_records.clear()
+
+	if _wilderness_chunk_root != null and is_instance_valid(_wilderness_chunk_root):
+		if _wilderness_chunk_root.get_parent() != null:
+			_wilderness_chunk_root.get_parent().remove_child(_wilderness_chunk_root)
+		_wilderness_chunk_root.free()
+	_wilderness_chunk_root = null
+	_wilderness_dressed_chunks.clear()
+	_wilderness_last_center_chunk = Vector2i(2147483647, 2147483647)
+	_wilderness_chunks_hydrated_total = 0
+	_wilderness_chunks_dehydrated_total = 0
+	_wilderness_registry_picks_total = 0
+	_wilderness_bearing_adapter = null
+
+
+func init_v07_prop_dresser_and_wilderness() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	cleanup_prop_dresser_and_wilderness()
+	_studio_sites.bind(_world_stream, get_district_pos("wilds_camp", Vector3.INF))
+	bind_surface_detail()
+	if w._v5_relief_active and is_instance_valid(w._world_gen_node) and w._world_gen_node.has_method("get_world_atlas"):
+		_wilderness_atlas = w._world_gen_node.call("get_world_atlas")
+		if not _wilderness_atlas.get("sites", []).is_empty():
+			_wilderness_capital_masks = collect_non_wilds_capital_masks()
+			_wilderness_regions = WildernessRegionalStream.new()
+			_wilderness_regions.name = "RegionalStream"
+			(w.world_stream_root if w.world_stream_root != null else w).add_child(_wilderness_regions)
+			if is_instance_valid(_terrain_streamer):
+				_wilderness_regions.terrain_exclusions_changed.connect(_terrain_streamer.set_vegetation_exclusions)
+			_wilderness_regions.configure(_wilderness_atlas, w._world_seed, _hydrator, _wilderness_ground,
+				is_outside_capital_for_wilderness, build_wilderness_diorama_clearings(),
+				_wilderness_climate, _wilderness_ground_streamed)
+	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
+		return
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+
+	_room_stream = RoomStream.new()
+	_room_stream.name = "SeedRoomStreamV7"
+	host.add_child(_room_stream)
+
+	_prop_dresser = SeedPropDresser.new()
+	_prop_dresser.name = "SeedPropDresserLiveV7"
+	host.add_child(_prop_dresser)
+
+	var cap_bearing := LiveWorldBearingProvider.new()
+	cap_bearing.world_gen_node = w._world_gen_node
+	cap_bearing.world_stream = _world_stream
+	cap_bearing.terrain_streamer = _terrain_streamer
+	cap_bearing.capital_mode = true
+
+	var wild_bearing := LiveWorldBearingProvider.new()
+	wild_bearing.world_gen_node = w._world_gen_node
+	wild_bearing.world_stream = _world_stream
+	wild_bearing.terrain_streamer = _terrain_streamer
+	wild_bearing.capital_mode = false
+	_wilderness_bearing_adapter = wild_bearing
+
+	var hyd_typed: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+	var cfg_res: Dictionary = _prop_dresser.configure(hyd_typed, cap_bearing, _quality_tier)
+	if not bool(cfg_res.get("ok", false)):
+		cleanup_prop_dresser_and_wilderness()
+		return
+
+	_room_stream.attach_prop_dresser(_prop_dresser)
+	_prop_dresser_v7_active = true
+
+	var plan: Dictionary = {}
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("load_site_plan"):
+		var raw_p: Variant = _world_stream.call("load_site_plan")
+		if raw_p is Dictionary:
+			plan = raw_p as Dictionary
+
+	var city_dresser: SeedCityDresser = null
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+			city_dresser = cd_v as SeedCityDresser
+
+	if city_dresser != null:
+		city_dresser.attach_prop_dresser(_prop_dresser, true)
+		city_dresser.set_prop_placement_v7_bearing_provider(cap_bearing)
+		_prop_dresser_capital_summary = city_dresser.dress_capital_districts_v7(
+			w._world_seed,
+			maxi(1, _v7_site_revision_id),
+			plan,
+			w._v5_city_solution,
+			cap_bearing,
+			hyd_typed
+		)
+
+	_wilderness_chunk_root = Node3D.new()
+	_wilderness_chunk_root.name = "WildernessDynamicChunksV7"
+	host.add_child(_wilderness_chunk_root)
+
+	spawn_capital_surface_loot_chests(host)
+
+	var spawn_p: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	if city_dresser != null:
+		city_dresser.update_prop_dresser_v7_viewer(spawn_p, w.player.camera if w.player != null else null)
+	else:
+		_prop_dresser.update_viewer_distance(spawn_p, w.player.camera if w.player != null else null)
+	_prop_viewer_last_pos = spawn_p
+
+
+func spawn_capital_surface_loot_chests(host: Node3D) -> void:
+	var w: Variant = _world()
+	if w == null or _hydrator == null or not _hydrator.has_method("hydrate_asset"):
+		return
+	_surface_loot_chests_root = Node3D.new()
+	_surface_loot_chests_root.name = "CapitalSurfaceLootChests"
+	host.add_child(_surface_loot_chests_root)
+
+	var chest_spots: Array[Dictionary] = [
+		{"id": "cap_chest_hydro_mill_01", "label": "水磨坊河畔补给箱", "pos": Vector3(-308.5, 34.0, -474.0), "yaw": -0.65},
+		{"id": "cap_chest_harbor_quay_01", "label": "灰港码头封铅货箱", "pos": Vector3(-242.0, 2.0, -162.0), "yaw": 0.45},
+		{"id": "cap_chest_market_plaza_01", "label": "下城市集商队宝箱", "pos": Vector3(-44.0, 12.0, -424.0), "yaw": 1.20},
+		{"id": "cap_chest_guild_terrace_01", "label": "工匠台地秘银扣宝箱", "pos": Vector3(-86.0, 42.0, -646.0), "yaw": -1.10},
+		{"id": "cap_chest_citadel_crown_01", "label": "高城观景台守卫宝箱", "pos": Vector3(282.0, 136.0, -1112.0), "yaw": 2.35},
+	]
+	for spot: Dictionary in chest_spots:
+		var raw_p: Vector3 = spot["pos"] as Vector3
+		var ground_y: float = raw_p.y
+		if w._v5_relief_active:
+			var sup: Dictionary = w.call("sample_relief_support_v5", raw_p.x, raw_p.y + 4.0, raw_p.z, 12.0, 1.5) as Dictionary
+			if bool(sup.get("found", false)):
+				var sy: float = float(sup.get("y_m", raw_p.y))
+				if is_finite(sy) and absf(sy - raw_p.y) <= 6.0:
+					ground_y = sy
+		elif _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_ground_height_at"):
+			var gy_v: Variant = _world_stream.call("get_ground_height_at", Vector2(raw_p.x, raw_p.z))
+			if gy_v is float or gy_v is int:
+				var gy: float = float(gy_v)
+				if is_finite(gy) and absf(gy - raw_p.y) <= 8.0:
+					ground_y = gy
+		var world_p := Vector3(raw_p.x, ground_y + 0.01, raw_p.z)
+		var xform := Transform3D(Basis(Vector3.UP, float(spot["yaw"])), world_p)
+		var cid: String = str(spot["id"])
+		var clabel: String = str(spot["label"])
+		var hres: Dictionary = _hydrator.call("hydrate_asset", SURFACE_LOOT_CHEST_ENTRY_ID, _surface_loot_chests_root, xform, {
+			"node_name": cid,
+			"collision": true,
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"interactable_id": cid,
+			"interactable_kind": "chest",
+			"interactable_label": clabel,
+			"interactable_hint": "按 E 开启宝箱",
+		}) as Dictionary
+		if not bool(hres.get("ok", false)):
+			continue
+		var cnode: Node3D = hres.get("node", null) as Node3D
+		if cnode == null or not is_instance_valid(cnode):
+			continue
+		cnode.set_meta("surface_loot_chest", true)
+		set_shadow_and_vis_recursive(cnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 120.0, 14.0)
+		_surface_loot_chest_records.append({
+			"id": cid,
+			"label": clabel,
+			"pos": world_p,
+			"node": cnode,
+		})
+		w._interactive_chests[cid] = {
+			"id": cid,
+			"label": clabel,
+			"node": cnode,
+			"opened": false,
+			"open_progress": 0.0,
+		}
+
+
+func step_prop_dresser_and_wilderness(delta: float) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		if is_instance_valid(_wilderness_regions) and w.player != null:
+			_wilderness_regions.update_viewer(w.player.global_position, _quality_tier, int(w._terrain_edit_revision))
+		return
+	var p_pos: Vector3 = w.player.global_position if w.player != null else get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	_prop_viewer_accum_s += maxf(delta, 0.0)
+	var moved_far: bool = p_pos.distance_squared_to(_prop_viewer_last_pos) >= (PROP_VIEWER_MOVE_M * PROP_VIEWER_MOVE_M)
+	if _prop_viewer_accum_s < PROP_VIEWER_THROTTLE_S and not moved_far:
+		if _wilderness_retry_s > 0.0:
+			_wilderness_retry_s -= maxf(delta, 0.0)
+			if _wilderness_retry_s <= 0.0:
+				update_wilderness_chunk_dressing(p_pos, 1)
+		return
+	_prop_viewer_accum_s = 0.0
+	_prop_viewer_last_pos = p_pos
+
+	var cam: Camera3D = w.player.camera if w.player != null else null
+	var updated_via_city: bool = false
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v) and (cd_v as SeedCityDresser).is_prop_placement_v7_active():
+			(cd_v as SeedCityDresser).update_prop_dresser_v7_viewer(p_pos, cam)
+			updated_via_city = true
+	if not updated_via_city:
+		_prop_dresser.update_viewer_distance(p_pos, cam)
+
+	apply_micro_landscape_shadow_and_vis_budget(p_pos)
+	apply_wilderness_extras_quality_tier(_quality_tier, p_pos)
+	update_wilderness_chunk_dressing(p_pos, 1)
+
+
+func is_outside_capital_for_wilderness(world_xz: Vector2) -> bool:
+	var w: Variant = _world()
+	if world_xz.x >= -900.0 and world_xz.x <= 900.0 and world_xz.y >= -320.0 and world_xz.y <= 120.0:
+		return false
+	var b_v: Variant = w._v5_plan_dict.get("boundsXZ", null) if w != null else null
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		var x0: float = minf(float(ba[0]), float(ba[2])) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var x1: float = maxf(float(ba[0]), float(ba[2])) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var z0: float = minf(float(ba[1]), float(ba[3])) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var z1: float = maxf(float(ba[1]), float(ba[3])) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		if world_xz.x >= x0 and world_xz.x <= x1 and world_xz.y >= z0 and world_xz.y <= z1:
+			return false
+	var non_wilds_masks: Array = _wilderness_capital_masks if is_instance_valid(_wilderness_regions) else collect_non_wilds_capital_masks()
+	for m_raw: Variant in non_wilds_masks:
+		if not (m_raw is Dictionary):
+			continue
+		var md: Dictionary = m_raw as Dictionary
+		var mx0: float = float(md.get("min_x", md.get("x_min", 0.0))) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mx1: float = float(md.get("max_x", md.get("x_max", 0.0))) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mz0: float = float(md.get("min_z", md.get("z_min", 0.0))) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mz1: float = float(md.get("max_z", md.get("z_max", 0.0))) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		if world_xz.x >= mx0 and world_xz.x <= mx1 and world_xz.y >= mz0 and world_xz.y <= mz1:
+			return false
+	if world_xz.distance_to(WILDERNESS_CAPITAL_CENTER_XZ) < WILDERNESS_CAPITAL_INNER_RADIUS_M:
+		return false
+	return true
+
+
+func _wilderness_chunk_hash(cx: int, cz: int, salt: int) -> int:
+	var w: Variant = _world()
+	var wseed: int = int(w._world_seed) if w != null else 20261221
+	var h: int = (wseed * 1103515245) ^ (cx * 73856093) ^ (cz * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 16)) * 2246822519
+	h = h ^ (h >> 13)
+	return absi(h)
+
+
+func build_wilderness_capital_mask_arrays() -> Array:
+	var out: Array = []
+	for m_raw: Variant in collect_v5_wilderness_capital_masks():
+		if not (m_raw is Dictionary):
+			continue
+		var md: Dictionary = m_raw as Dictionary
+		var x0: float = float(md.get("min_x", md.get("x_min", 0.0)))
+		var x1: float = float(md.get("max_x", md.get("x_max", 0.0)))
+		var z0: float = float(md.get("min_z", md.get("z_min", 0.0)))
+		var z1: float = float(md.get("max_z", md.get("z_max", 0.0)))
+		out.append([minf(x0, x1), maxf(x0, x1), minf(z0, z1), maxf(z0, z1)])
+	return out
+
+
+func build_wilderness_diorama_clearings() -> Array:
+	var out: Array = []
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_diorama_clearing_volumes"):
+		var raw_c: Variant = _micro_landscape.call("get_diorama_clearing_volumes")
+		if raw_c is Array:
+			for c_raw: Variant in (raw_c as Array):
+				if not (c_raw is Dictionary):
+					continue
+				var cd: Dictionary = c_raw as Dictionary
+				var c_xz: Vector2 = cd.get("center_xz", Vector2.ZERO) as Vector2
+				var r: float = float(cd.get("radius_m", 10.0))
+				out.append({
+					"id": "diorama_%s" % str(cd.get("id", str(out.size()))),
+					"kind": "diorama",
+					"min_x": c_xz.x - r,
+					"max_x": c_xz.x + r,
+					"min_z": c_xz.y - r,
+					"max_z": c_xz.y + r,
+					"min_y": float(cd.get("min_y", -100.0)),
+					"max_y": float(cd.get("max_y", 250.0)),
+				})
+	return out
+
+
+func wilderness_atlas() -> Dictionary:
+	return _wilderness_atlas.duplicate(true)
+
+
+func wilderness_stream_status() -> Dictionary:
+	return _wilderness_regions.status() if is_instance_valid(_wilderness_regions) else {}
+
+
+func _wilderness_climate(wx: float, wz: float) -> Dictionary:
+	var w: Variant = _world()
+	return w._world_gen_node.call("sample_world_atlas", w._world_seed, wx, wz) if (w != null and is_instance_valid(w._world_gen_node)) else {}
+
+
+func _wilderness_ground_streamed(wx: float, wz: float) -> Dictionary:
+	var w: Variant = _world()
+	if not is_instance_valid(_terrain_streamer):
+		return {"ok": false}
+	var sample: Dictionary = _terrain_streamer.call(
+		"sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), true)
+	if w != null and w._v5_relief_active and not sample.get("relief_grounded", false):
+		sample.ok = false
+	return sample
+
+
+func _wilderness_ground(wx: float, wz: float) -> Dictionary:
+	var w: Variant = _world()
+	var sample := sample_wilderness_point(wx, wz)
+	if w != null and w._v5_relief_active and not sample.get("relief_grounded", false):
+		sample.ok = false
+	return sample
+
+
+func sample_wilderness_point(wx: float, wz: float, streamed: bool = false) -> Dictionary:
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
+			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), streamed) as Dictionary
+		if _terrain_streamer.has_method("sample_biome_and_height"):
+			return _terrain_streamer.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
+	return {
+		"ok": true,
+		"biome_id": "wildflower_meadow",
+		"height_m": 18.0,
+		"slope_deg": 4.0,
+		"near_water": false,
+		"in_capital_bounds": false,
+	}
+
+
+func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
+	var w: Variant = _world()
+	var edit_rev: int = int(w._terrain_edit_revision) if w != null else 0
+	if is_instance_valid(_wilderness_regions):
+		_wilderness_regions.update_viewer(viewer_pos, _quality_tier, edit_rev)
+	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
+	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
+		var host: Node3D = w.world_stream_root if (w != null and w.world_stream_root != null) else w
+		_wilderness_chunk_root = Node3D.new()
+		_wilderness_chunk_root.name = "WildernessDynamicChunksV7"
+		host.add_child(_wilderness_chunk_root)
+
+	var pcx: int = int(floor(viewer_pos.x / WILDERNESS_CHUNK_SIZE_M))
+	var pcz: int = int(floor(viewer_pos.z / WILDERNESS_CHUNK_SIZE_M))
+	_wilderness_last_center_chunk = Vector2i(pcx, pcz)
+
+	var dehydrated_now: Array[String] = []
+	var existing_keys: Array = _wilderness_dressed_chunks.keys()
+	for key_v: Variant in existing_keys:
+		var ckey: String = str(key_v)
+		var rec: Dictionary = _wilderness_dressed_chunks[ckey] as Dictionary
+		var cx: int = int(rec.get("cx", 0))
+		var cz: int = int(rec.get("cz", 0))
+		if maxi(absi(cx - pcx), absi(cz - pcz)) > WILDERNESS_DEHYDRATE_RADIUS_CHUNKS:
+			dehydrate_wilderness_chunk_key(ckey)
+			dehydrated_now.append(ckey)
+
+	var candidates: Array[Vector3i] = []
+	for dz: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
+		for dx: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
+			candidates.append(Vector3i(pcx + dx, pcz + dz, dx * dx + dz * dz))
+	candidates.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+		if a.z != b.z:
+			return a.z < b.z
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y
+	)
+
+	var hydrated_now: Array[String] = []
+	var cap_masks_arr: Array = []
+	var dio_clearings: Array = []
+	var masks_built: bool = false
+	var budget: int = maxi(1, max_new_chunks)
+	_wilderness_retry_s = 0.0
+
+	for cand: Vector3i in candidates:
+		if hydrated_now.size() >= budget:
+			break
+		var cx: int = cand.x
+		var cz: int = cand.y
+		var ckey: String = "%d,%d" % [cx, cz]
+		if _wilderness_dressed_chunks.has(ckey):
+			continue
+		var center_x: float = (float(cx) + 0.5) * WILDERNESS_CHUNK_SIZE_M
+		var center_z: float = (float(cz) + 0.5) * WILDERNESS_CHUNK_SIZE_M
+		if not is_outside_capital_for_wilderness(Vector2(center_x, center_z)):
+			continue
+		if not masks_built:
+			cap_masks_arr = build_wilderness_capital_mask_arrays()
+			dio_clearings = build_wilderness_diorama_clearings()
+			masks_built = true
+		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos, budget == 1)
+		if h_res.get("pending", false):
+			_wilderness_retry_s = 0.065
+			break
+		if bool(h_res.get("ok", false)):
+			hydrated_now.append(ckey)
+
+	return {
+		"ok": true,
+		"center_chunk": Vector2i(pcx, pcz),
+		"hydrated_this_call": hydrated_now,
+		"dehydrated_this_call": dehydrated_now,
+		"active_chunk_count": _wilderness_dressed_chunks.size(),
+		"hydrated_total": _wilderness_chunks_hydrated_total,
+		"dehydrated_total": _wilderness_chunks_dehydrated_total,
+	}
+
+
+func dehydrate_wilderness_chunk_key(ckey: String) -> void:
+	if not _wilderness_dressed_chunks.has(ckey):
+		return
+	var w: Variant = _world()
+	var rec: Dictionary = _wilderness_dressed_chunks[ckey] as Dictionary
+	var region_id: String = str(rec.get("region_id", ""))
+	if not region_id.is_empty() and _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.undress_district(region_id)
+	var extras_root: Variant = rec.get("extras_root", null)
+	if extras_root is Node and is_instance_valid(extras_root):
+		var en: Node = extras_root as Node
+		if en.get_parent() != null:
+			en.get_parent().remove_child(en)
+		en.free()
+	var chest_id: String = str(rec.get("chest_id", ""))
+	if not chest_id.is_empty():
+		if w != null:
+			w._interactive_chests.erase(chest_id)
+		for idx: int in range(_surface_loot_chest_records.size() - 1, -1, -1):
+			if str((_surface_loot_chest_records[idx] as Dictionary).get("id", "")) == chest_id:
+				_surface_loot_chest_records.remove_at(idx)
+	_wilderness_dressed_chunks.erase(ckey)
+	_wilderness_chunks_dehydrated_total += 1
+
+
+func _hydrate_single_wilderness_chunk(
+	cx: int,
+	cz: int,
+	center_x: float,
+	center_z: float,
+	cap_masks_arr: Array,
+	dio_clearings: Array,
+	viewer_pos: Vector3,
+	streamed: bool = false
+) -> Dictionary:
+	var w: Variant = _world()
+	var wseed: int = int(w._world_seed) if w != null else 20261221
+	var relief_active: bool = bool(w._v5_relief_active) if w != null else false
+	var edit_rev: int = int(w._terrain_edit_revision) if w != null else 0
+	var ckey: String = "%d,%d" % [cx, cz]
+	var region_id: String = "wilds_%d_%d" % [cx, cz]
+	if is_instance_valid(_wilderness_regions):
+		var cell := Vector2i(cx, cz)
+		if streamed:
+			var reserved: Dictionary = _wilderness_regions.reservations_streamed(cell)
+			if reserved.pending:
+				return {"pending": true, "wait_for": "reservations"}
+			dio_clearings = dio_clearings + reserved.records
+		else:
+			dio_clearings = dio_clearings + _wilderness_regions.reservations(cell)
+	if streamed and relief_active:
+		var pending := false
+		for dx: float in [-16.0, 16.0]:
+			for dz: float in [-16.0, 16.0]:
+				var probe := _wilderness_ground_streamed(center_x + dx, center_z + dz)
+				if probe.get("pending", false):
+					pending = true
+		if pending:
+			return {"pending": true, "wait_for": "support"}
+	var samp: Dictionary = sample_wilderness_point(center_x, center_z, streamed)
+	var biome_id: String = str(samp.get("biome_id", "wildflower_meadow"))
+	var base_y: float = float(samp.get("height_m", 18.0))
+	var slope_deg: float = float(samp.get("slope_deg", 4.0))
+	var near_water: bool = bool(samp.get("near_water", false))
+
+	var h0: int = _wilderness_chunk_hash(cx, cz, 11)
+	var h1: int = _wilderness_chunk_hash(cx, cz, 23)
+	var trail_ang: float = float(h0 % 360) * PI / 180.0
+	var dir_x: float = cos(trail_ang)
+	var dir_z: float = sin(trail_ang)
+	var perp_x: float = -dir_z
+	var perp_z: float = dir_x
+
+	var t_a := Vector2(center_x - dir_x * 22.0, center_z - dir_z * 22.0)
+	var t_b := Vector2(center_x + dir_x * 22.0, center_z + dir_z * 22.0)
+	var trails: Array = []
+	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), wseed) and WildernessComposition.dry_site(samp, 15.0, 0.5):
+		var a := sample_wilderness_point(t_a.x, t_a.y, streamed)
+		var b := sample_wilderness_point(t_b.x, t_b.y, streamed)
+		if WildernessComposition.dry_site(a, 18.0, 0.25) and WildernessComposition.dry_site(b, 18.0, 0.25):
+			trails.append([[t_a.x, a.height_m, t_a.y], [t_b.x, b.height_m, t_b.y]])
+
+	var fork_x: float = center_x + perp_x * 6.0
+	var fork_z: float = center_z + perp_z * 6.0
+	var forks: Array = []
+	if not trails.is_empty() or _wilderness_chunk_hash(cx, cz, 71) % 4 == 0:
+		var fork := sample_wilderness_point(fork_x, fork_z, streamed)
+		if WildernessComposition.dry_site(fork, 16.0, 0.2):
+			forks.append([fork_x, fork.height_m, fork_z])
+
+	var trunks: Array = []
+	for ti: int in range(2):
+		var sgn: float = -1.0 if ti == 0 else 1.0
+		var tx: float = center_x + dir_x * (12.0 * sgn) + perp_x * (14.0 * (-sgn))
+		var tz: float = center_z + dir_z * (12.0 * sgn) + perp_z * (14.0 * (-sgn))
+		var tsamp: Dictionary = sample_wilderness_point(tx, tz, streamed)
+		if not WildernessComposition.dry_site(tsamp, 18.0, 0.05):
+			continue
+		trunks.append({
+			"id": "%s_trunk_%d" % [region_id, ti],
+			"pos": [tx, float(tsamp.get("height_m", base_y)), tz],
+			"trunk_radius_m": 0.42,
+			"slope_deg": tsamp.slope_deg,
+		})
+
+	var wilds_req: Dictionary = {
+		"world_seed": wseed,
+		"site_revision": maxi(1, _v7_site_revision_id),
+		"region_id": region_id,
+		"chunk_x": cx,
+		"chunk_z": cz,
+		"chunk_size_m": WILDERNESS_CHUNK_SIZE_M,
+		"biome": biome_id,
+		"trail_polylines": trails,
+		"trail_forks": forks,
+		"mature_tree_trunks": trunks,
+		"capital_mask_rects": cap_masks_arr,
+		"diorama_clearings": dio_clearings,
+		"prefer_baked": true,
+	}
+
+	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
+	var picked_entries: Array[Dictionary] = []
+	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
+		var nature: Array = []
+		var story: Array = []
+		var accent_slots := 1 if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_baked_ecology() else 2
+		var key := [ckey, edit_rev, chunk_seed, biome_id, base_y, slope_deg, near_water, accent_slots, forks.is_empty()]
+		if streamed and key == _pending_accent_key:
+			picked_entries.assign(_pending_accents)
+		else:
+			if _catalog_spawner_registry.has_method("pick_biome_nature"):
+				nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, accent_slots, chunk_seed, true)
+			if not forks.is_empty() and _catalog_spawner_registry.has_method("pick_narrative_props"):
+				story = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
+			picked_entries = WildernessComposition.select_accents(nature, story, not forks.is_empty())
+			if streamed:
+				_pending_accent_key = key
+				_pending_accents.assign(picked_entries)
+		if streamed and _hydrator.has_method("prepare_visual_asset"):
+			var ready := true
+			for entry: Dictionary in picked_entries:
+				if not _hydrator.prepare_visual_asset(str(entry.id)):
+					ready = false
+			if slope_deg <= 22.0 and not _hydrator.prepare_visual_asset(SURFACE_LOOT_CHEST_ENTRY_ID):
+				ready = false
+			if not ready:
+				return {"pending": true, "wait_for": "accent"}
+
+	var bearing_prov: Object = _wilderness_bearing_adapter if _wilderness_bearing_adapter != null else (w._world_gen_node if w != null else null)
+	if bearing_prov is LiveWorldBearingProvider:
+		bearing_prov.streamed = streamed
+	var dres: Dictionary = _prop_dresser.dress_wilderness_chunk(wilds_req, bearing_prov, true, streamed)
+	if bearing_prov is LiveWorldBearingProvider:
+		bearing_prov.streamed = false
+	if not dres.get("ok", false):
+		return dres
+	_pending_accent_key.clear()
+	_pending_accents.clear()
+	var static_dc: int = int(dres.get("static_draw_calls", 0))
+	var pcount: int = int(dres.get("placement_count", 0))
+	var digest: String = str(dres.get("layout_digest_sha256", ""))
+
+	var extras_root: Node3D = Node3D.new()
+	extras_root.name = "WildsExtras_%d_%d" % [cx, cz]
+	extras_root.set_meta("chunk_key", ckey)
+	extras_root.set_meta("biome_id", biome_id)
+	_wilderness_chunk_root.add_child(extras_root)
+
+	var registry_mounted: Array[String] = []
+	if not picked_entries.is_empty():
+		var solved: Variant = JSON.parse_string(str(dres.get("result_json", "")))
+		var occupied: Array = []
+		if solved is Dictionary and solved.get("placements") is Array:
+			occupied = solved.placements
+		else:
+			picked_entries.clear()
+		var chest_xz := Vector2(center_x - perp_x * 13.5, center_z - perp_z * 13.5)
+		for pi: int in range(picked_entries.size()):
+			var pe: Dictionary = picked_entries[pi]
+			var peid: String = str(pe.get("id", ""))
+			if peid.is_empty():
+				continue
+			var ang: float = trail_ang + float(pi + 1) * 1.9
+			var dist_r: float = 16.0 + float((h1 + pi * 13) % 10)
+			var ex: float = center_x + cos(ang) * dist_r
+			var ez: float = center_z + sin(ang) * dist_r
+			var point := Vector2(ex, ez)
+			var bounds: Array = pe.get("boundsM", [])
+			if bounds.size() != 3 or not is_outside_capital_for_wilderness(point):
+				continue
+			var radius := Vector2(bounds[0], bounds[2]).length() * 0.5
+			if not is_finite(radius) or radius <= 0.0 or dist_r + radius > WILDERNESS_CHUNK_SIZE_M * 0.5:
+				continue
+			if point.distance_to(chest_xz) < radius + 1.5 or not WildernessComposition.is_clear(point, radius, dio_clearings, occupied):
+				continue
+			var esamp: Dictionary = sample_wilderness_point(ex, ez, streamed)
+			if not WildernessComposition.dry_site(esamp, 14.0 if pe.get("category") == "narrative" else 26.0, 0.05):
+				continue
+			var ey: float = float(esamp.get("height_m", base_y))
+			var exf := Transform3D(Basis(Vector3.UP, ang), Vector3(ex, ey + 0.01, ez))
+			var ehres: Dictionary = _hydrator.call("hydrate_asset", peid, extras_root, exf, {
+				"node_name": "Reg_%s_%d" % [region_id, pi],
+				"collision": true,
+				"forbid_temp_fallback": true,
+				"allow_registry_fallback": false,
+			}) as Dictionary
+			if bool(ehres.get("ok", false)):
+				var enode: Node3D = ehres.get("node", null) as Node3D
+				if enode != null and is_instance_valid(enode):
+					enode.set_meta("entry_id", peid)
+					enode.set_meta("biome_id", biome_id)
+					var d_view: float = viewer_pos.distance_to(enode.global_position)
+					var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_view <= WILDERNESS_SHADOW_CUTOFF_M else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					set_shadow_and_vis_recursive(enode, cm, 180.0, 16.0)
+					registry_mounted.append(peid)
+					_wilderness_registry_picks_total += 1
+
+	var chest_id: String = ""
+	if _hydrator != null and _hydrator.has_method("hydrate_asset") and slope_deg <= 22.0:
+		var ch_x: float = center_x - perp_x * 13.5
+		var ch_z: float = center_z - perp_z * 13.5
+		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)) and WildernessComposition.is_clear(Vector2(ch_x, ch_z), 1.5, dio_clearings, []):
+			var ch_samp: Dictionary = sample_wilderness_point(ch_x, ch_z, streamed)
+			if WildernessComposition.dry_site(ch_samp, 22.0, 0.1):
+				var ch_y: float = float(ch_samp.get("height_m", base_y))
+				var ch_pos := Vector3(ch_x, ch_y + 0.01, ch_z)
+				var ch_xf := Transform3D(Basis(Vector3.UP, trail_ang + PI * 0.5), ch_pos)
+				var cid: String = "wilds_chest_%d_%d" % [cx, cz]
+				var ch_res: Dictionary = _hydrator.call("hydrate_asset", SURFACE_LOOT_CHEST_ENTRY_ID, extras_root, ch_xf, {
+					"node_name": cid,
+					"collision": true,
+					"forbid_temp_fallback": true,
+					"allow_registry_fallback": false,
+					"interactable_id": cid,
+					"interactable_kind": "chest",
+					"interactable_label": "荒野遗落补给箱",
+					"interactable_hint": "按 E 开启荒野宝箱",
+				}) as Dictionary
+				if bool(ch_res.get("ok", false)):
+					var cnode: Node3D = ch_res.get("node", null) as Node3D
+					if cnode != null and is_instance_valid(cnode):
+						chest_id = cid
+						set_shadow_and_vis_recursive(cnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 120.0, 14.0)
+						_surface_loot_chest_records.append({
+							"id": cid,
+							"label": "荒野遗落补给箱",
+							"pos": ch_pos,
+							"node": cnode,
+						})
+						if w != null:
+							w._interactive_chests[cid] = {
+								"id": cid,
+								"label": "荒野遗落补给箱",
+								"node": cnode,
+								"opened": false,
+								"open_progress": 0.0,
+							}
+
+	_wilderness_dressed_chunks[ckey] = {
+		"cx": cx,
+		"cz": cz,
+		"region_id": region_id,
+		"biome_id": biome_id,
+		"placement_count": pcount,
+		"static_draw_calls": static_dc,
+		"layout_digest_sha256": digest,
+		"registry_mounted": registry_mounted,
+		"chest_id": chest_id,
+		"extras_root": extras_root,
+	}
+	_wilderness_chunks_hydrated_total += 1
+	return {
+		"ok": true,
+		"chunk_key": ckey,
+		"region_id": region_id,
+		"biome_id": biome_id,
+		"placement_count": pcount,
+		"static_draw_calls": static_dc,
+		"registry_mounted_count": registry_mounted.size(),
+		"has_chest": not chest_id.is_empty(),
+		"layout_digest_sha256": digest,
+	}
+
+
+func apply_wilderness_extras_quality_tier(tier: String, viewer_pos: Vector3) -> void:
+	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
+		return
+	var vis_range: float = 180.0
+	var shadow_cutoff: float = 25.0
+	match tier:
+		"Low":
+			vis_range = 85.0
+			shadow_cutoff = 15.0
+		"Medium":
+			vis_range = 130.0
+			shadow_cutoff = 20.0
+		"Ultra":
+			vis_range = 240.0
+			shadow_cutoff = 35.0
+		_:
+			vis_range = 180.0
+			shadow_cutoff = 25.0
+	for ch_root: Node in _wilderness_chunk_root.get_children():
+		for item: Node in ch_root.get_children():
+			if item is Node3D:
+				var n3: Node3D = item as Node3D
+				var d_m: float = viewer_pos.distance_to(n3.global_position)
+				var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_m <= shadow_cutoff else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				set_shadow_and_vis_recursive(n3, cm, vis_range, 16.0)
+
+
+func teardown_world_streaming_nodes() -> void:
+	var w: Variant = _world()
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("clear_terrain"):
+			_terrain_streamer.call("clear_terrain")
+		elif _terrain_streamer.has_method("cleanup"):
+			_terrain_streamer.call("cleanup")
+		if _terrain_streamer.get_parent() != null:
+			_terrain_streamer.get_parent().remove_child(_terrain_streamer)
+		_terrain_streamer.free()
+	_terrain_streamer = null
+	_using_track_b4_terrain = false
+	_v6_refined_streaming_active = false
+
+	if w != null:
+		w.call("cancel_visual_tour_v7")
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		if _v7_visual_site_active and _v7_site_revision_id > 0:
+			_city_composition_runtime.retire_visual_site(_v7_site_revision_id)
+		_city_composition_runtime.cleanup()
+		if _city_composition_runtime.get_parent() != null:
+			_city_composition_runtime.get_parent().remove_child(_city_composition_runtime)
+		_city_composition_runtime.free()
+	_city_composition_runtime = null
+	_v6_composition_active = false
+	_v7_visual_site_active = false
+	_v7_shoreline_active = false
+	_v7_site_revision_id = -1
+	_v7_site_revision_dict.clear()
+	_v7_unified_revisions.clear()
+	_v7_site_solution.clear()
+	_v7_water_domain.clear()
+	_v7_prepared_site.clear()
+	_v7_mount_report.clear()
+	_v7_bearing_audit.clear()
+	_v7_focus_initialized = false
+
+	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
+		_v5_horizon.detach_from_world()
+		if _v5_horizon.get_parent() != null:
+			_v5_horizon.get_parent().remove_child(_v5_horizon)
+		_v5_horizon.free()
+	_v5_horizon = null
+	_owns_v5_horizon = false
+
+	if _owns_city_navigation and _city_navigation != null and is_instance_valid(_city_navigation):
+		if _city_navigation.get_parent() != null:
+			_city_navigation.get_parent().remove_child(_city_navigation)
+		_city_navigation.free()
+	_city_navigation = null
+	_owns_city_navigation = false
+
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		if _micro_landscape.has_method("clear_world"):
+			_micro_landscape.call("clear_world")
+		if _micro_landscape.get_parent() != null:
+			_micro_landscape.get_parent().remove_child(_micro_landscape)
+		_micro_landscape.free()
+	_micro_landscape = null
+	_using_v02_micro_landscape = false
+	_micro_landscape_dioramas_attached_v5 = false
+	cleanup_prop_dresser_and_wilderness()
+
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("clear_world"):
+			_world_stream.call("clear_world")
+		if _world_stream.get_parent() != null:
+			_world_stream.get_parent().remove_child(_world_stream)
+		_world_stream.free()
+	_world_stream = null
+	_using_track_a3_world = false
+
+
+func cleanup_streaming_runtime() -> void:
+	if is_instance_valid(_native_visibility):
+		_native_visibility.clear()
+	teardown_world_streaming_nodes()
+	if _hydrator != null and _hydrator.has_method("clear_cache"):
+		_hydrator.call("clear_cache")
+	_hydrator = null
+	_catalog_spawner_registry = null
+	_catalog_spawner_summary.clear()
+
+
+func _normalize_tier(raw: String) -> String:
+	match raw.strip_edges().to_lower():
+		"low":
+			return "Low"
+		"med", "medium":
+			return "Medium"
+		"high":
+			return "High"
+		"ultra":
+			return "Ultra"
+		_:
+			return "High"
 
 
 func _on_configure(context: WorldContext) -> Error:
@@ -167,6 +2592,7 @@ func _on_restore_state(data: Dictionary) -> Error:
 
 
 func _on_shutdown() -> void:
+	cleanup_streaming_runtime()
 	if _terrain_coordinator != null and _terrain_coordinator.has_method("shutdown"):
 		_terrain_coordinator.call("shutdown")
 	_terrain_root = null

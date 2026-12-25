@@ -6,6 +6,8 @@ extends RefCounted
 ## mounted across all 7 slots with concentric layer clearance and safe body occlusion.
 const MATRIX_PATH := "res://data/wardrobe_index_v1.json"
 const BAKE_PATH := "res://data/wardrobe_runtime_v1.json"
+const MotionVerdicts := preload("res://scripts/wardrobe_motion/seed_wardrobe_motion_verdicts.gd")
+const MotionDriver := preload("res://scripts/wardrobe_motion/seed_wardrobe_motion_driver.gd")
 const AASIMAR := "c2_rc_race_dawn_aasimar"
 const HALO_NODE := "R6AasimarHalo"
 const MAX_BAKE_BYTES := 32 * 1024 * 1024
@@ -79,6 +81,51 @@ static func _read_index() -> void:
 static func clear_caches() -> void:
 	_visual_cache.clear()
 	_part_template_cache.clear()
+	MotionVerdicts.clear_caches()
+
+
+static func get_motion_verdict(asset_id: String, race_id: String = "") -> Dictionary:
+	var fresh: bool = MotionVerdicts.is_fresh()
+	var verdict_str: String = MotionVerdicts.verdict(asset_id)
+	var pair_ok: bool = fresh and not race_id.is_empty() and MotionVerdicts.is_motion_verified(asset_id, race_id)
+	return {
+		"asset_id": asset_id,
+		"race_id": race_id,
+		"fresh": fresh,
+		"verdict": verdict_str,
+		"motion_verified": pair_ok,
+		"failures": [] if (pair_ok or race_id.is_empty()) else MotionVerdicts.failures(asset_id, race_id),
+	}
+
+
+static func _extract_four_layer_bone_transforms(four_layer: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var raw_bt: Variant = four_layer.get("boneTransforms", {})
+	if not (raw_bt is Dictionary):
+		return out
+	for bone_name_v: Variant in (raw_bt as Dictionary).keys():
+		var bone_name: String = str(bone_name_v)
+		var bt_v: Variant = (raw_bt as Dictionary)[bone_name_v]
+		if not (bt_v is Dictionary):
+			continue
+		var bt: Dictionary = bt_v as Dictionary
+		out[bone_name] = {
+			"is_identity": bool(bt.get("isIdentity", false)),
+			"ref_origin": bt.get("refOriginM", [0.0, 0.0, 0.0]),
+			"target_origin": bt.get("targetOriginM", [0.0, 0.0, 0.0]),
+			"origin_delta": bt.get("originDeltaM", [0.0, 0.0, 0.0]),
+			"scale": [
+				float(bt.get("radialScaleX", 1.0)),
+				float(bt.get("longitudinalScale", 1.0)),
+				float(bt.get("radialScaleZBack", bt.get("radialScaleZFront", 1.0))),
+			],
+			"radial_push": [
+				float(bt.get("radialPushXM", 0.0)),
+				0.0,
+				float(bt.get("radialPushZBackM", bt.get("radialPushZFrontM", 0.0))),
+			],
+		}
+	return out
 
 
 static func has_item(asset_id: String) -> bool:
@@ -98,6 +145,9 @@ static func get_runtime_summary() -> Dictionary:
 	_read_index()
 	var admitted_items := 0
 	var admitted_pairs := 0
+	var motion_verified_cloth_items := 0
+	var motion_verified_cloth_pairs := 0
+	var verdicts_fresh: bool = MotionVerdicts.is_fresh()
 	var slots := {}
 	var items_dict: Dictionary = _bake.get("items", {})
 	for id: String in items_dict:
@@ -107,6 +157,21 @@ static func get_runtime_summary() -> Dictionary:
 		for rid: String in pairs:
 			if bool(pairs[rid].get("ok", false)):
 				ok_count += 1
+		if ok_count == 0 and verdicts_fresh and str(item.get("reason", "")) == "cloth_motion_unverified":
+			var cloth_ok := 0
+			var rec: Dictionary = _cases.get(id, {})
+			var by_race: Dictionary = rec.get("by_race", {})
+			for rid: String in by_race.keys():
+				if MotionVerdicts.is_motion_verified(id, rid):
+					var row: Dictionary = by_race[rid] as Dictionary
+					var fl: Dictionary = row.get("fourLayer", {}) if row.get("fourLayer") is Dictionary else {}
+					var st: String = str(fl.get("status", row.get("status", "unverified")))
+					if st in ["native_fit", "adapted_fit", "verified_layered_fit"] and not _baked_race(rid).is_empty():
+						cloth_ok += 1
+			if cloth_ok > 0:
+				ok_count = cloth_ok
+				motion_verified_cloth_items += 1
+				motion_verified_cloth_pairs += cloth_ok
 		if ok_count > 0:
 			admitted_items += 1
 			admitted_pairs += ok_count
@@ -121,6 +186,9 @@ static func get_runtime_summary() -> Dictionary:
 		"admitted_pairs": admitted_pairs,
 		"admitted_slots": slots,
 		"races_with_fitted_body": _bake.get("races", {}).size(),
+		"motion_verdicts_fresh": verdicts_fresh,
+		"motion_verified_cloth_items": motion_verified_cloth_items,
+		"motion_verified_cloth_pairs": motion_verified_cloth_pairs,
 	}
 
 
@@ -212,6 +280,10 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 	var m3_reason := str(four_layer.get("reason", row.get("reason", "")))
 	var layer_val := int(item.get("layer") if item.get("layer") != null else 0)
 	var default_clearance: float = float(LAYER_CLEARANCE_M.get(layer_val, 0.018))
+	var is_cloth_gated: bool = str(baked.get("reason", "")) == "cloth_motion_unverified"
+	var verdicts_fresh: bool = MotionVerdicts.is_fresh()
+	var cloth_motion_verified: bool = is_cloth_gated and verdicts_fresh and MotionVerdicts.is_motion_verified(asset_id, race_id)
+	var cloth_verdict: String = MotionVerdicts.verdict(asset_id) if is_cloth_gated else ""
 	var result := {
 		"ok": false, "race_id": race_id, "id": asset_id, "asset_id": asset_id,
 		"name_zh": str(baked.get("name_zh", asset_id)), "cultures": baked.get("cultures", []).duplicate(),
@@ -221,6 +293,9 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 		"dye_channels": baked.get("dye_channels", {}).duplicate(),
 		"bind_bones": [], "bone_transforms": {}, "occlusion_regions": [],
 		"layer_clearance_m": default_clearance,
+		"motion_verdict": cloth_verdict,
+		"motion_verified": cloth_motion_verified,
+		"cloth_motion_driver": false,
 	}
 	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
 	var head_split_blocked: bool = str(race.get("profileModularity", "")) == "needs_sculpt_split" and race_id != AASIMAR and (effective_slot == "headwear_hat" or item_slot == "headwear_hat")
@@ -233,14 +308,30 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 		result.reason = "wardrobe_host_slot_mismatch"
 	elif head_split_blocked:
 		result.reason = "species_split_required"
-	elif str(baked.get("reason", "")) == "cloth_motion_unverified":
+	elif is_cloth_gated and not cloth_motion_verified:
 		result.reason = "cloth_motion_unverified"
+		result["motion_failures"] = MotionVerdicts.failures(asset_id, race_id)
 	elif not admitted_status and not bool(pair.get("ok", false)):
 		result.reason = str(row.get("reason", m3_reason if not m3_reason.is_empty() else fit_status))
 	elif baked_race.is_empty() or baked.is_empty():
 		result.reason = "missing_wardrobe_bake_index"
 	elif not body_profile is Dictionary or not _matches_default_body(body_profile, baked_race):
 		result.reason = "unverified_body_profile"
+	elif is_cloth_gated and cloth_motion_verified:
+		if not _path_exists(str(baked_race.get("fitted_body", {}).get("mesh", ""))):
+			result.reason = "missing_wardrobe_mesh"
+		else:
+			result.ok = true
+			result.runtime_status = "motion_verified_cloth"
+			result.cloth_motion_driver = true
+			var bt_map: Dictionary = _extract_four_layer_bone_transforms(four_layer)
+			var pin_bones: Array = bt_map.keys() if not bt_map.is_empty() else ["chest", "shoulder.L", "shoulder.R"]
+			result.bind_bones = pin_bones
+			result.bone_transforms = bt_map
+			var occ_proof: Variant = four_layer.get("occlusionProof", {})
+			var raw_occ: Variant = (occ_proof as Dictionary).get("provedHiddenRegions", []) if occ_proof is Dictionary else []
+			result.occlusion_regions = _filter_safe_occlusion_regions(race_id, raw_occ)
+			result.layer_clearance_m = default_clearance
 	elif not bool(pair.get("ok", false)):
 		result.reason = str(pair.get("reason", baked.get("reason", "runtime_fit_unverified")))
 	elif not _path_exists(str(baked.get("bake", ""))) or not _path_exists(str(baked_race.get("fitted_body", {}).get("mesh", ""))):
@@ -304,7 +395,20 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 	var part_bones: Dictionary = baked.get("part_bones", {}) if baked.get("part_bones") is Dictionary else {}
 	var bone_parts: Array[Dictionary] = []
 	var required_bones: Array[String] = []
-	if part_bones.is_empty():
+	var is_motion_cloth: bool = bool(result.get("cloth_motion_driver", false))
+	if is_motion_cloth:
+		var chest_xf: Dictionary = result.bone_transforms.get("chest", {}).duplicate(true) if result.bone_transforms.get("chest") is Dictionary else {}
+		required_bones.append("chest")
+		bone_parts.append({
+			"part_id": "motion_cloth_cape",
+			"source_part_name": "MotionClothCape",
+			"bone": "chest",
+			"mesh_resource_or_glb": "motion_cloth://" + asset_id,
+			"bone_transform": chest_xf,
+			"layer_clearance_m": result.layer_clearance_m,
+			"cloth_motion": true,
+		})
+	elif part_bones.is_empty():
 		var fallback_bone := str(baked.get("bind_bone", "head"))
 		required_bones.append(fallback_bone)
 		bone_parts.append({
@@ -341,6 +445,13 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 		"bone_parts": bone_parts,
 		"body_mask": result.occlusion_regions.duplicate(),
 		"palette_overrides": resolved_dyes,
+		"cloth_motion": {
+			"enabled": is_motion_cloth,
+			"driver": "seed_wardrobe_motion_driver",
+			"verdict": str(result.get("motion_verdict", "")),
+			"motion_verified": bool(result.get("motion_verified", false)),
+			"pin_bones": result.bind_bones.duplicate(),
+		},
 		"r6_wardrobe": {
 			"race_id": race_id,
 			"body_profile": body_profile.duplicate(true) if body_profile is Dictionary else {},
@@ -379,7 +490,13 @@ static func resolve_plan_for_rig(plan: Dictionary, skeleton: Skeleton3D) -> Dict
 		var xf: Dictionary = part.get("bone_transform", {}) if part.get("bone_transform") is Dictionary else {}
 		var layer_clearance: float = float(part.get("layer_clearance_m", result.layer_clearance_m))
 		var is_identity := xf.is_empty() or bool(xf.get("is_identity", true))
-		if is_single_legacy and is_identity:
+		if bool(part.get("cloth_motion", false)) or mesh_path.begins_with("motion_cloth://"):
+			var cloth_tpl := _motion_cloth_template(str(plan.get("item_id", "")), race_id, layer_clearance)
+			if cloth_tpl == null:
+				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
+			part.mesh_resource_or_glb = cloth_tpl
+			part.local_offset = Vector3.ZERO
+		elif is_single_legacy and is_identity:
 			var template := _visual_template(mesh_path)
 			if template == null:
 				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
@@ -400,6 +517,76 @@ static func resolve_plan_for_rig(plan: Dictionary, skeleton: Skeleton3D) -> Dict
 			part.mesh_resource_or_glb = part_template
 			part.local_offset = Vector3.ZERO
 	return result
+
+
+static func _motion_cloth_template(asset_id: String, race_id: String, layer_clearance_m: float) -> PackedScene:
+	var cache_key := "motion_cloth|%s|%s|%.4f" % [asset_id, race_id, layer_clearance_m]
+	if _part_template_cache.has(cache_key):
+		return _part_template_cache[cache_key]
+	var wrapper := Node3D.new()
+	wrapper.name = "MotionClothCape_" + asset_id
+	wrapper.set_meta("m3_cloth_motion_verified", true)
+	wrapper.set_meta("m3_cloth_asset_id", asset_id)
+	wrapper.set_meta("m3_cloth_race_id", race_id)
+	wrapper.set_meta("m3_layer_clearance_m", layer_clearance_m)
+	var mi := MeshInstance3D.new()
+	mi.name = "CapeDrapeMesh"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 7
+	var rows := 8
+	var top_w := 0.34
+	var bot_w := 0.56
+	var length_m := 0.86
+	var z_off := -(0.13 + layer_clearance_m)
+	var top_y := 0.14
+	var h_val: int = abs(asset_id.hash())
+	var tint := Color.from_hsv(float(h_val % 360) / 360.0, 0.42, 0.52)
+	for r: int in range(rows):
+		var v0: float = float(r) / float(rows)
+		var v1: float = float(r + 1) / float(rows)
+		var w0: float = lerpf(top_w, bot_w, v0)
+		var w1: float = lerpf(top_w, bot_w, v1)
+		var y0: float = top_y - v0 * length_m
+		var y1: float = top_y - v1 * length_m
+		var z0: float = z_off - v0 * 0.08
+		var z1: float = z_off - v1 * 0.08
+		for c: int in range(cols):
+			var u0: float = float(c) / float(cols) - 0.5
+			var u1: float = float(c + 1) / float(cols) - 0.5
+			var p00 := Vector3(u0 * w0, y0, z0)
+			var p10 := Vector3(u1 * w0, y0, z0)
+			var p11 := Vector3(u1 * w1, y1, z1)
+			var p01 := Vector3(u0 * w1, y1, z1)
+			for tri: Array in [[p00, p10, p11], [p00, p11, p01]]:
+				st.set_color(tint)
+				st.set_normal(Vector3(0.0, 0.0, -1.0))
+				st.add_vertex(tri[0])
+				st.set_color(tint)
+				st.set_normal(Vector3(0.0, 0.0, -1.0))
+				st.add_vertex(tri[1])
+				st.set_color(tint)
+				st.set_normal(Vector3(0.0, 0.0, -1.0))
+				st.add_vertex(tri[2])
+	var arr_mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "cloth_primary"
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.86
+	arr_mesh.surface_set_material(0, mat)
+	mi.mesh = arr_mesh
+	wrapper.add_child(mi)
+	mi.owner = wrapper
+	var packed := PackedScene.new()
+	var ok := packed.pack(wrapper) == OK
+	wrapper.free()
+	if not ok:
+		return null
+	if _part_template_cache.size() >= MAX_CACHED_PART_TEMPLATES:
+		_part_template_cache.erase(_part_template_cache.keys()[0])
+	_part_template_cache[cache_key] = packed
+	return packed
 
 
 static func _vec3_from_array(raw: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
