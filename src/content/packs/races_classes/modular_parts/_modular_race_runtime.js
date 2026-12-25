@@ -43,6 +43,101 @@ function toHexString(num) {
   return '#' + (num & 0xffffff).toString(16).padStart(6, '0');
 }
 
+const PUPIL_STYLE_TO_SHAPE = Object.freeze({
+  round: 'Round',
+  vertical_slit: 'VerticalSlit',
+  horizontal_rect: 'HorizontalRect',
+  glowing_core: 'GlowingCore',
+  compound: 'Compound',
+});
+
+export function normalizePupilShape(pupilStyle = 'round', explicitShape = null) {
+  if (typeof explicitShape === 'string' && explicitShape.trim()) {
+    const clean = explicitShape.trim();
+    if (PUPIL_STYLE_TO_SHAPE[clean.toLowerCase()]) return PUPIL_STYLE_TO_SHAPE[clean.toLowerCase()];
+    return clean;
+  }
+  const raw = String(pupilStyle ?? 'round').trim();
+  if (PUPIL_STYLE_TO_SHAPE[raw.toLowerCase()]) return PUPIL_STYLE_TO_SHAPE[raw.toLowerCase()];
+  if (/^(Round|VerticalSlit|HorizontalRect|GlowingCore|Compound)$/.test(raw)) return raw;
+  return 'Round';
+}
+
+function srgbChannelToLinear(c) {
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+export function computeIrisRelativeLuminance(hexVal) {
+  const n = pickHex(hexVal, 0xa16220);
+  const r = ((n >> 16) & 0xff) / 255;
+  const g = ((n >> 8) & 0xff) / 255;
+  const b = (n & 0xff) / 255;
+  return 0.2126 * srgbChannelToLinear(r) + 0.7152 * srgbChannelToLinear(g) + 0.0722 * srgbChannelToLinear(b);
+}
+
+/**
+ * Lift overly dark race irises (WCAG relative luminance < 0.35) to a crisp readable
+ * iris luminance (>= 0.42) while preserving hue saturation as much as possible.
+ */
+export function ensureReadableIrisHex(rawHex, minThreshold = 0.35, targetLum = 0.44) {
+  const base = pickHex(rawHex, 0xa16220);
+  if (computeIrisRelativeLuminance(base) >= minThreshold) {
+    return { hexInt: base, hexString: toHexString(base) };
+  }
+  let r = ((base >> 16) & 0xff) / 255;
+  let g = ((base >> 8) & 0xff) / 255;
+  let b = (base & 0xff) / 255;
+
+  // Step 1: Hue-preserving saturation boost up to the peak channel ceiling
+  const maxC = Math.max(r, g, b);
+  if (maxC > 1e-4 && maxC < 1.0) {
+    const scale = 1.0 / maxC;
+    const boostedInt =
+      ((Math.min(255, Math.round(r * scale * 255)) & 0xff) << 16) |
+      ((Math.min(255, Math.round(g * scale * 255)) & 0xff) << 8) |
+      (Math.min(255, Math.round(b * scale * 255)) & 0xff);
+    if (computeIrisRelativeLuminance(boostedInt) >= targetLum) {
+      let lo = 1.0;
+      let hi = scale;
+      for (let i = 0; i < 16; i += 1) {
+        const mid = 0.5 * (lo + hi);
+        const testInt =
+          ((Math.min(255, Math.round(r * mid * 255)) & 0xff) << 16) |
+          ((Math.min(255, Math.round(g * mid * 255)) & 0xff) << 8) |
+          (Math.min(255, Math.round(b * mid * 255)) & 0xff);
+        if (computeIrisRelativeLuminance(testInt) >= targetLum) hi = mid;
+        else lo = mid;
+      }
+      const hexInt =
+        ((Math.min(255, Math.round(r * hi * 255)) & 0xff) << 16) |
+        ((Math.min(255, Math.round(g * hi * 255)) & 0xff) << 8) |
+        (Math.min(255, Math.round(b * hi * 255)) & 0xff);
+      return { hexInt, hexString: toHexString(hexInt) };
+    }
+    r = Math.min(1, r * scale);
+    g = Math.min(1, g * scale);
+    b = Math.min(1, b * scale);
+  }
+
+  // Step 2: Gentle tint lift toward crisp highlight white until relative luminance >= targetLum
+  let lo = 0.0;
+  let hi = 1.0;
+  for (let i = 0; i < 18; i += 1) {
+    const mid = 0.5 * (lo + hi);
+    const tr = Math.min(255, Math.round((r + (1 - r) * mid) * 255));
+    const tg = Math.min(255, Math.round((g + (1 - g) * mid) * 255));
+    const tb = Math.min(255, Math.round((b + (1 - b) * mid) * 255));
+    const testInt = ((tr & 0xff) << 16) | ((tg & 0xff) << 8) | (tb & 0xff);
+    if (computeIrisRelativeLuminance(testInt) >= targetLum) hi = mid;
+    else lo = mid;
+  }
+  const fr = Math.min(255, Math.round((r + (1 - r) * hi) * 255));
+  const fg = Math.min(255, Math.round((g + (1 - g) * hi) * 255));
+  const fb = Math.min(255, Math.round((b + (1 - b) * hi) * 255));
+  const hexInt = ((fr & 0xff) << 16) | ((fg & 0xff) << 8) | (fb & 0xff);
+  return { hexInt, hexString: toHexString(hexInt) };
+}
+
 export function resolveModularRaceMode(ctx = {}) {
   const safe = ctx && typeof ctx === 'object' ? ctx : {};
   const raw = String(safe.styleVariant ?? safe.outfitId ?? safe.variant ?? 'modular_v2').trim().toLowerCase();
@@ -62,11 +157,14 @@ export function createModularRaceContracts({
   irisHex = '#a16220',
   eyelidHex = '#3b2920',
   pupilStyle = 'round',
+  pupilShape = null,
   archetype = 'agile_biped',
 }) {
   const bodyCage = buildBodyCage({ raceId: assetId, heightScale: 1.0 });
   const lm = bodyCage.landmarks;
   const eyeY = Number(((lm.chinY + 0.56 * Math.max(0.18, lm.headCrownY - lm.chinY))).toFixed(3));
+  const readableIris = ensureReadableIrisHex(irisHex);
+  const canonicalShape = normalizePupilShape(pupilStyle, pupilShape);
   const eyeSockets = Object.freeze([
     Object.freeze({
       id: 'eye_L',
@@ -76,8 +174,9 @@ export function createModularRaceContracts({
       recessDepthV: 1,
       eyeWidthV: 4,
       eyeHeightV: 2,
+      pupilShape: canonicalShape,
       pupilStyle,
-      irisHex,
+      irisHex: readableIris.hexString,
       eyelidHex,
       center: Object.freeze([-0.035, eyeY, 0.10]),
       bounds: Object.freeze({
@@ -99,8 +198,9 @@ export function createModularRaceContracts({
       recessDepthV: 1,
       eyeWidthV: 4,
       eyeHeightV: 2,
+      pupilShape: canonicalShape,
       pupilStyle,
-      irisHex,
+      irisHex: readableIris.hexString,
       eyelidHex,
       center: Object.freeze([0.035, eyeY, 0.10]),
       bounds: Object.freeze({
@@ -203,7 +303,11 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
 
   const skinToneHex = pickHex(recipeIn.skinToneHex ?? opts.skinToneHex, raceSpec.defaults.skinToneHex);
   const hairColorHex = pickHex(recipeIn.hairColorHex ?? opts.hairColorHex, raceSpec.defaults.hairColorHex);
-  const eyeIrisHex = pickHex(recipeIn.eyeIrisHex ?? opts.eyeIrisHex, raceSpec.defaults.eyeIrisHex);
+  const rawEyeIrisHex = pickHex(recipeIn.eyeIrisHex ?? opts.eyeIrisHex, raceSpec.defaults.eyeIrisHex);
+  const readableEyeIris = ensureReadableIrisHex(rawEyeIrisHex);
+  const eyeIrisHex = readableEyeIris.hexInt;
+  const resolvedPupilStyle = recipeIn.eyePupilStyle ?? raceSpec.defaults.eyePupilStyle ?? 'round';
+  const resolvedPupilShape = normalizePupilShape(resolvedPupilStyle, recipeIn.pupilShape ?? raceSpec.defaults.pupilShape);
   const eyebrowColorHex = pickHex(recipeIn.eyebrowColorHex ?? opts.eyebrowColorHex, raceSpec.defaults.eyebrowColorHex ?? hairColorHex);
   const beardColorHex = pickHex(recipeIn.beardColorHex ?? opts.beardColorHex, raceSpec.defaults.beardColorHex ?? hairColorHex);
 
@@ -270,7 +374,7 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     beardId: recipeIn.beardId ?? raceSpec.defaults.beardId ?? 'none',
     earHornAttachmentId: recipeIn.earHornAttachmentId ?? raceSpec.defaults.earHornAttachmentId ?? 'human_default',
     tattooScarId: recipeIn.tattooScarId ?? raceSpec.defaults.tattooScarId ?? 'none',
-    eyePupilStyle: recipeIn.eyePupilStyle ?? raceSpec.defaults.eyePupilStyle ?? 'round',
+    eyePupilStyle: resolvedPupilStyle,
     skinToneHex,
     hairColorHex,
     eyeIrisHex,
@@ -326,7 +430,16 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     metalHex: toHexString(trimHex),
   });
 
-  const contracts = createHumanoidContracts(entryId, sculpted.eyeSockets, sculpted.palette, {
+  const canonicalEyeSockets = Object.freeze(
+    (sculpted.eyeSockets || []).map((sock) => Object.freeze({
+      ...sock,
+      pupilShape: normalizePupilShape(sock.pupilStyle ?? resolvedPupilStyle, sock.pupilShape ?? resolvedPupilShape),
+      pupilStyle: sock.pupilStyle ?? resolvedPupilStyle,
+      irisHex: readableEyeIris.hexString,
+    })),
+  );
+
+  const contracts = createHumanoidContracts(entryId, canonicalEyeSockets, sculpted.palette, {
     voxelSizeMeters: VOXEL_SIZE_METERS,
     bodyProfile: bodyCage.bodyProfile,
     bodyCage,
@@ -353,7 +466,7 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
   });
 
   if (handle && typeof handle === 'object' && Object.isExtensible(handle)) {
-    handle.eyeSockets = sculpted.eyeSockets;
+    handle.eyeSockets = canonicalEyeSockets;
     handle.expressionSpec = sculpted.headMeta.expressionSpec;
     handle.bodyMask = bodyCage.bodyMask;
     handle.bones = bodyCage.skeletonBind;
@@ -366,7 +479,7 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     handle.connectivity26 = connectivity26;
     handle.contracts = contracts;
   }
-  attachHeadBoneAnchor(handle, lm, sculpted.eyeSockets);
+  attachHeadBoneAnchor(handle, lm, canonicalEyeSockets);
   return handle;
 }
 

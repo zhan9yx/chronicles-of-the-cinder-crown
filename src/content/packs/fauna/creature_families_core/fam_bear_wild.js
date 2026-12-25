@@ -1571,7 +1571,16 @@ export function buildMossbackBearVisual(ctx = {}) {
     } else if (key === 'idle') {
       const b = Math.sin(t * 2.0);
       const lookSway = Math.sin(t * 0.9);
-      setGroundedBear({ t, clipKey: key, pRx: 0, tRx: 0.012 * b, fl: [0, 0, 0], fr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0] });
+      const breathTorsoRx = 0.003 * b;
+      setGroundedBear({
+        t, clipKey: key,
+        pRx: 0,
+        tRx: breathTorsoRx,
+        fl: [-breathTorsoRx, 0, 0],
+        fr: [-breathTorsoRx, 0, 0],
+        bl: [0, 0, 0],
+        br: [0, 0, 0],
+      });
       setJ('neck_0', 0.08 + 0.03 * b, 0.08 * lookSway, 0);
       setJ('head', 0.04 + 0.02 * b, 0.10 * lookSway, 0);
       setJ('jaw', 0.03 + 0.02 * Math.max(0, b), 0, 0);

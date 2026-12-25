@@ -1029,50 +1029,59 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sL);
       if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
       _groundPelvis(true);
-      return;
+      return true;
     }
 
     if (key === 'attack') {
       _resetJointsToBind();
-      const dur = 1.07;
+      const dur = 1.42;
       const u = ((t % dur) + dur) % dur / dur;
-      // Smooth C1/C2 windup -> strike -> recovery envelope
-      const windup = Math.sin(Math.min(1, u / 0.42) * Math.PI) * (u < 0.42 ? 1 : 0);
-      const strike = u >= 0.30 && u <= 0.78 ? Math.sin(((u - 0.30) / 0.48) * Math.PI) : 0;
+      // Towering slow brute overhead roar-windup (0..0.54) -> crushing two-handed slam (0.44..0.92)
+      const windup = u < 0.54 ? Math.sin((u / 0.54) * Math.PI) : 0;
+      const strike = u >= 0.44 && u <= 0.92 ? Math.sin(((u - 0.44) / 0.48) * Math.PI) : 0;
       const env = strike * strike * (3 - 2 * strike);
       const wEnv = windup * windup * (3 - 2 * windup);
 
       if (j.pelvis) {
-        j.pelvis.rotation.x = -0.05 * wEnv + 0.09 * env;
-        j.pelvis.rotation.y = -0.08 * wEnv + 0.10 * env;
+        j.pelvis.rotation.x = -0.12 * wEnv + 0.16 * env;
+        j.pelvis.rotation.y = 0.14 * wEnv - 0.18 * env;
       }
       if (j.torso) {
-        j.torso.rotation.x = -0.10 * wEnv + 0.22 * env;
-        j.torso.rotation.y = -0.14 * wEnv + 0.18 * env;
+        j.torso.rotation.x = -0.24 * wEnv + 0.32 * env;
+        j.torso.rotation.y = 0.26 * wEnv - 0.30 * env;
       }
-      if (j.neck_0) j.neck_0.rotation.x = 0.04 * wEnv - 0.08 * env;
-      if (j.head) j.head.rotation.x = 0.04 * wEnv - 0.10 * env;
-      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.38 * Math.max(wEnv, env);
+      if (j.neck_0) {
+        j.neck_0.rotation.x = -0.26 * wEnv + 0.24 * env;
+        j.neck_0.rotation.y = 0.16 * wEnv - 0.18 * env;
+      }
+      if (j.head) {
+        j.head.rotation.x = -0.24 * wEnv + 0.26 * env;
+        j.head.rotation.y = 0.20 * wEnv - 0.20 * env;
+      }
+      if (j.jaw) j.jaw.rotation.x = 0.04 + 0.50 * wEnv + 0.06 * env;
       if (j.arm_R_upper) {
-        j.arm_R_upper.rotation.x = -0.78 * wEnv + 0.38 * env - 0.16;
-        j.arm_R_upper.rotation.z = 0.14 + 0.12 * wEnv;
+        j.arm_R_upper.rotation.x = -1.32 * wEnv + 0.58 * env - 0.12;
+        j.arm_R_upper.rotation.z = 0.22 * wEnv + 0.08;
       }
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.52 * wEnv - 0.24 * (1 - env);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.44 * wEnv - 0.18 * env - 0.10;
       if (j.arm_L_upper) {
-        j.arm_L_upper.rotation.x = -0.32 * wEnv - 0.44 * env;
-        j.arm_L_upper.rotation.z = -0.12;
+        j.arm_L_upper.rotation.x = -1.26 * wEnv + 0.54 * env - 0.12;
+        j.arm_L_upper.rotation.z = -0.22 * wEnv - 0.08;
       }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.30 - 0.22 * env;
-      // Planted wide-ish knee flex during heavy maul strike (no foot pop)
-      const knee = 0.14 + 0.22 * env;
-      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.10 - 0.16 * env;
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.42 * wEnv - 0.18 * env - 0.10;
+      // Planted wide-stance crouch on heavy slam impact (strictly >= 0 knee bend, zero foot pop)
+      const knee = 0.08 + 0.34 * env;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = 0.10 * wEnv - 0.28 * env;
       if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
       if (j.leg_L_foot) j.leg_L_foot.rotation.x = -(j.leg_L_upper.rotation.x + knee);
-      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 + 0.12 * env;
-      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.85;
-      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.85);
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 * wEnv - 0.22 * env;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.90;
+      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.90);
       _groundPelvis(true);
-      return;
+      if (j.pelvis && j.pelvis.position && j.pelvis.pivotLocal) {
+        j.pelvis.position.z = j.pelvis.pivotLocal.z - 0.04 * wEnv + 0.14 * env;
+      }
+      return true;
     }
 
     if (key === 'sleep') {
@@ -1098,7 +1107,7 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.34;
       if (j.leg_R_foot) j.leg_R_foot.rotation.x = -0.16;
       _groundPelvis(true);
-      return;
+      return true;
     }
 
     const res = _origAnimate(t, clip, params);

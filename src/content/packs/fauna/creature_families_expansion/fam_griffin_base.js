@@ -1274,7 +1274,13 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       setJ('tail_0', 0.05 * Math.sin(w), 0.10 * Math.sin(w), 0);
       setJ('tail_1', 0.05 * Math.cos(w), 0.14 * Math.sin(w - 0.4), 0);
       setJ('tail_2', 0.06 * Math.sin(w), 0.18 * Math.sin(w - 0.8), 0);
-      applyWings(0.04, 0, isPreen ? 0.14 + 0.08 * dip : 0.06, 0.03, 0.02);
+      applyWings(
+        isPreen ? 0.14 + 0.10 * dip : 0.04,
+        isPreen ? 0.16 * Math.sin(w) : 0,
+        isPreen ? 0.34 + 0.16 * dip : 0.06,
+        isPreen ? 0.14 * dip : 0.03,
+        isPreen ? 0.10 * dip : 0.02,
+      );
 
       for (const sd of ['L', 'R']) {
         setJ(`leg_F${sd}_upper`, fU, 0, sd === 'L' ? -0.02 : 0.02);
@@ -1414,14 +1420,14 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       publishState(t, key, { FL: true, FR: true, BL: true, BR: true });
     } else if (key === 'idle') {
       const b = Math.sin(t * 2.2);
-      const pRx = 0.015 * b;
-      const tRx = 0.02 * b;
-      const fU = 0.03;
-      const fL = 0.06;
-      const fF = -(pRx + tRx + fU + fL);
-      const bU = 0.03;
-      const bL = -0.06;
-      const bF = -(pRx + bU + bL);
+      const pRx = 0;
+      const tRx = 0.004 * b;
+      const fU = -tRx;
+      const fL = 0;
+      const fF = 0;
+      const bU = 0;
+      const bL = 0;
+      const bF = 0;
       const minSole = Math.min(
         frontSoleMinYRel(pRx, tRx, fU, fL, fF),
         hindSoleMinYRel(pRx, bU, bL, bF),

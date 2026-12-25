@@ -1452,10 +1452,10 @@ function buildHarpyRig(id, ctx = {}) {
       const isPreen = key === 'preen';
       const b = Math.sin(t * 2.6);
       const lookYaw = isPreen ? 0.34 * Math.sin(t * 2.2) : 0.16 * Math.sin(t * 1.1);
-      const pRx = 0.03 + 0.015 * b;
-      const hip = 0.04;
-      const hock = -0.08;
-      const foot = -(pRx + hip + hock);
+      const pRx = isPreen ? 0.03 + 0.015 * b : 0;
+      const hip = isPreen ? 0.04 : 0;
+      const hock = isPreen ? -0.08 : 0;
+      const foot = isPreen ? -(pRx + hip + hock) : 0;
       const pelvisDy = -(pelvisPivotY + avianSoleMinYRel(pRx, hip, hock, foot));
 
       setJ('pelvis', pRx, 0, 0, pelvisDy, 0);

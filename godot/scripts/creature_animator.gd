@@ -3801,7 +3801,7 @@ func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert:
 		night_glow = 0.08
 
 	var open_factor: float = clampf(1.0 - blink_closed, 0.0, 1.0)
-	var is_compound: bool = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee"], ["bee", "wasp", "ant"])
+	var is_compound: bool = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee", "shrimp", "prawn", "squid", "scythebug", "dragonfly"], ["bee", "wasp", "ant", "moth"])
 	var is_slit: bool = _has_any_word_or_substr(family_id, ["leopard", "tiger", "lizard", "dragon", "wyvern", "drake", "snake", "vampire"], ["cat", "fox"])
 	var is_horiz: bool = _has_any_word_or_substr(family_id, ["deer", "goat", "sheep", "horse", "cattle", "camel"], ["cow", "ox", "ram"])
 	var p_shape: String = "Compound" if is_compound else ("VerticalSlit" if is_slit else ("HorizontalRect" if is_horiz else "Round"))

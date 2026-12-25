@@ -739,9 +739,9 @@ function applyCrabAttackOverlay(joints, t, clip, params) {
   };
   const torso = touch('torso');
   if (torso) {
-    torso.position.y = torso.pivotLocal.y + 0.032 * load + 0.008 * strike;
+    torso.position.y = torso.pivotLocal.y + 0.016 * load + 0.005 * strike;
     torso.position.z = torso.pivotLocal.z - 0.012 * load + 0.030 * strike;
-    torso.rotation.x = -0.34 * load + 0.28 * strike;
+    torso.rotation.x = -0.30 * load + 0.26 * strike;
     torso.rotation.y = (k === 'attack_claw_l' ? -0.24 : 0.24) * (load - strike);
   }
   const cLa = touch('claw_L_arm');

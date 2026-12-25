@@ -628,6 +628,8 @@ export function sculptOptionBLateralEyes({
   catchlightHex = 0xf4f8ff,
   eyelidHex = 0x3b332d,
   browHex = null,
+  orbitalMatKey = 'eyelid_skin',
+  browMatKey = 'eyelid_skin',
   nocturnal = false,
 }) {
   const sockets = [];
@@ -636,6 +638,9 @@ export function sculptOptionBLateralEyes({
   const exBack = exOut - 2;
   const ey = Math.round(eyeY);
   const ez = Math.round(eyeZ);
+
+  const isCompound = pupilShape === 'Compound';
+  const isGlowingCore = pupilShape === 'GlowingCore';
 
   const isPupilVoxel = (dy, dz) => {
     if (pupilShape === 'VerticalSlit') {
@@ -647,17 +652,25 @@ export function sculptOptionBLateralEyes({
       }
       return dy === 0 && dz === 0;
     }
+    if (isCompound) {
+      // Hex-staggered arthropod/crustacean ommatidia dark facet lattice
+      return Math.abs(dy + dz) % 2 === 0 && Math.abs(dz) <= Math.max(1, halfLenZ - 1);
+    }
+    if (isGlowingCore) {
+      // Incandescent core center (rendered bright rather than dark void)
+      return dy === 0 && dz === 0;
+    }
     // Default: HorizontalRect ungulate pupil
     return dy === 0 && Math.abs(dz) <= Math.max(1, halfLenZ - 1);
   };
 
   for (const [side, s] of [['L', -1], ['R', 1]]) {
-    // 1. Carve 1-voxel recessed orbital socket
+    // 1. Carve 1-voxel recessed orbital socket with canonical semantic backing (zero matte_voxel leak)
     for (let y = ey - halfH; y <= ey + halfH; y++) {
       for (let z = ez - halfLenZ; z <= ez + halfLenZ; z++) {
         clear(s * exOut, y, z);
         clear(s * (exOut + 1), y, z);
-        point(s * exBack, y, z, pupilHex);
+        point(s * exBack, y, z, pupilHex, orbitalMatKey);
       }
     }
 
@@ -671,7 +684,28 @@ export function sculptOptionBLateralEyes({
           continue;
         }
         let col = irisHex;
-        if (halfLenZ >= 2 && dz === -halfLenZ && dy === 0) {
+        if (isCompound) {
+          // Dedicated arthropod/crustacean faceted ommatidia cluster (no vertebrate sclera)
+          if (dy === halfH && dz === Math.min(halfLenZ, 1)) {
+            col = catchlightHex;
+          } else if (isPupilVoxel(dy, dz)) {
+            col = pupilHex;
+          } else if (dy > 0 || (dy === 0 && dz > 0)) {
+            col = irisBrightHex;
+          } else {
+            col = irisHex;
+          }
+        } else if (isGlowingCore) {
+          // Dedicated luminous core pupil: incandescent center nucleus + bright halo + outer corona
+          const manhattan = Math.abs(dy) + Math.abs(dz);
+          if (isPupilVoxel(dy, dz)) {
+            col = catchlightHex;
+          } else if (manhattan <= 1 || (halfLenZ >= 2 && dy === 0 && Math.abs(dz) <= 1)) {
+            col = irisBrightHex;
+          } else {
+            col = irisHex;
+          }
+        } else if (halfLenZ >= 2 && dz === -halfLenZ && dy === 0) {
           col = scleraHex;
         } else if (isPupilVoxel(dy, dz)) {
           col = pupilHex;
@@ -690,7 +724,7 @@ export function sculptOptionBLateralEyes({
       point(s * exOut, ey + halfH + 1, z, eyelidHex, 'eyelid_skin');
       point(s * exCornea, ey - halfH - 1, z, eyelidHex, 'eyelid_skin');
       if (browHex != null) {
-        point(s * exOut, ey + halfH + 2, z, browHex);
+        point(s * exOut, ey + halfH + 2, z, browHex, browMatKey);
       }
     }
     point(s * exOut, ey, ez + halfLenZ + 1, eyelidHex, 'eyelid_skin');
