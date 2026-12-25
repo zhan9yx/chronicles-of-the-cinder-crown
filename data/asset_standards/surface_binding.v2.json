@@ -1,0 +1,1696 @@
+{
+  "schemaVersion": 2,
+  "contractId": "seed_surface_binding_v2",
+  "frozenBaselineSha": "249a8cea",
+  "physicalSizeM": [
+    4,
+    4
+  ],
+  "voxelGrid": [
+    80,
+    80
+  ],
+  "voxelSizeM": 0.05,
+  "resolution": 160,
+  "allowedResolutions": [
+    160,
+    320
+  ],
+  "layerCount": 24,
+  "authorities": {
+    "rust": "rust/seed_core/src/relief/street_section.rs",
+    "shader": "godot/shaders/seed_surface_array.gdshaderinc",
+    "loader": "godot/scripts/seed_surface_array_loader.gd",
+    "manifest": "godot/assets/surface_kits/surface_kit_array_manifest.json"
+  },
+  "layers": [
+    {
+      "layerIndex": 0,
+      "rustConst": "KIT_NATURAL_MEADOW",
+      "shaderConst": "SEED_SA_KIT_NATURAL_MEADOW",
+      "kitId": "natural_meadow",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_meadow_stepped_turf_wildflower_outcrop.js",
+      "sourceAssetId": "surf_meadow_stepped_turf_wildflower_outcrop",
+      "purpose": "Temperate meadow turf with stepped grass tufts and wildflower outcrop",
+      "semanticId": 22,
+      "semanticMaterial": "foliage",
+      "requiredMaterials": [
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural",
+        "greenbelt"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N0",
+        "N0",
+        "N0",
+        "N0"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "4be9c934d1e126432dfc534af694981f90080f368d5ac284a85e630c3e0a3a24",
+        "normal": "3ae622c3a052ae6fcebbd30dcefd660927faeaf596ff16d49f709952412bcd38",
+        "ormh": "f45ce129a71509012f50a98c0982242c50020a54ff3a5d927852859ea32d6ab5"
+      }
+    },
+    {
+      "layerIndex": 1,
+      "rustConst": "KIT_NATURAL_SOIL",
+      "shaderConst": "SEED_SA_KIT_NATURAL_SOIL",
+      "kitId": "natural_soil",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_natural_soil",
+      "purpose": "Temperate loam soil with rain-washed micro-rills, clods, and embedded field pebbles",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "requiredMaterials": [
+        "soil"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "timber",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural",
+        "shoulder"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N1",
+        "N1",
+        "N1",
+        "N1"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "d846cf37b1761e507f74d94e757f21d45b75c11d96be9ccae34e53322087a03f",
+        "normal": "1f24f86f143ce09c68943702fac98ab606e40f34a4e496467e100f87ec8bb4e8",
+        "ormh": "0e68ea95b9a1d2e7ea08290f94348d3f0f61fc40c7710718cdee3ab6374c922f"
+      }
+    },
+    {
+      "layerIndex": 2,
+      "rustConst": "KIT_NATURAL_SCREE",
+      "shaderConst": "SEED_SA_KIT_NATURAL_SCREE",
+      "kitId": "natural_scree",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_highland_scree_lichen_boulder_bed.js",
+      "sourceAssetId": "surf_highland_scree_lichen_boulder_bed",
+      "purpose": "Highland scree slope with angular rock talus and lichen boulders",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N2",
+        "N2",
+        "N2",
+        "N2"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "cbee655083cd5f9fc6e66e2f56fca85904571b72371464d65aef667e472f4179",
+        "normal": "b531e8ae822ae67b393023fd1df0ea66df3c7a379bf24617bac67ab776bf73b8",
+        "ormh": "62fe124ae3714eb3b02f76eaad1b3b021da16b4ef12ca7a2b42c4a690174afd1"
+      }
+    },
+    {
+      "layerIndex": 3,
+      "rustConst": "KIT_NATURAL_ROCK",
+      "shaderConst": "SEED_SA_KIT_NATURAL_ROCK",
+      "kitId": "natural_rock",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_natural_rock",
+      "purpose": "Weathered limestone and greywacke bedrock strata with bedding fractures and sparse lichen",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N3",
+        "N3",
+        "N3",
+        "N3"
+      ],
+      "heightRangeMm": [
+        -120,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "254b009fe48ab9779e4a3e51a0a8c6823c89ce326be764c7e88610c82e4ce998",
+        "normal": "c148938fafe0a874d5832c45ea5ea0d005d7e216bc682fd6cf633dede53686af",
+        "ormh": "670be04bcf61f8fbef8529add163139a02ae19c71bd77e914146ff5fbf8dd7d3"
+      }
+    },
+    {
+      "layerIndex": 4,
+      "rustConst": "KIT_NATURAL_FOREST_DUFF",
+      "shaderConst": "SEED_SA_KIT_NATURAL_FOREST_DUFF",
+      "kitId": "natural_forest_duff",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_natural_forest_duff",
+      "purpose": "Woodland forest floor humus with fallen leaf litter, pine needles, and root ribs",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "requiredMaterials": [
+        "soil",
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "snow",
+        "ice",
+        "glaze",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N4",
+        "N4",
+        "N4",
+        "N4"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "9f2b1039d45de633e90227902f597c3225b1913ec96150a335e3ccffb7c4f653",
+        "normal": "0b054c284841ab92afafc7b2b63063e1acdca25835a33fff86992051f1ae5e76",
+        "ormh": "c16b06d5ac60fcbeca9f7cd10b4bd9350fbfde05abbb17d9a904d46a80da2243"
+      }
+    },
+    {
+      "layerIndex": 5,
+      "rustConst": "KIT_NATURAL_SAND",
+      "shaderConst": "SEED_SA_KIT_NATURAL_SAND",
+      "kitId": "natural_sand",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_coastal_shingle_driftwood_wet_sand.js",
+      "sourceAssetId": "surf_coastal_shingle_driftwood_wet_sand",
+      "purpose": "Coastal sand bed with fine shingle and driftwood grain",
+      "semanticId": 24,
+      "semanticMaterial": "sand",
+      "requiredMaterials": [
+        "sand"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "N5",
+        "N5",
+        "N5",
+        "N5"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "ae2fac683f9e5c16d73dcca6a790b399516830b295c2abc537c6caff87f105a0",
+        "normal": "db73a6e2a8026b0bf761a67523582644c4c854dae43f0ee7171b20a762a379ac",
+        "ormh": "1a1eafd926506c75801622abda9813ea8348294ac6869b5ab3514bf112589a50"
+      }
+    },
+    {
+      "layerIndex": 6,
+      "rustConst": "KIT_ASHLAR_CEREMONIAL",
+      "shaderConst": "SEED_SA_KIT_ASHLAR_CEREMONIAL",
+      "kitId": "ashlar_ceremonial",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_ceremonial_flagstone_inlay.js",
+      "sourceAssetId": "surf_city_ceremonial_flagstone_inlay",
+      "purpose": "Ceremonial grand avenue cut ashlar flagstones with metallic trim inlay",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "requiredMaterials": [
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "carriageway",
+        "plaza"
+      ],
+      "grades": [
+        "ceremonial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U6",
+        "U6",
+        "U6",
+        "U6"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "248b16601901508182660af7c196678936bc00a0246cf72b5871bb99ab67576d",
+        "normal": "51ada49f98b81611e73dd8e4d49dc70c16d20aa83a06c5e2cb131953291a119f",
+        "ormh": "a15d84fd8662cea8e42384b09e1c8e0dbe2fe23f19b3c67028640a9efce8739c"
+      }
+    },
+    {
+      "layerIndex": 7,
+      "rustConst": "KIT_COBBLE_COMMERCIAL",
+      "shaderConst": "SEED_SA_KIT_COBBLE_COMMERCIAL",
+      "kitId": "cobble_commercial",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_commercial_carriageway_fan_cobble.js",
+      "sourceAssetId": "surf_city_commercial_carriageway_fan_cobble",
+      "purpose": "Commercial urban street fan-arch cobblestone carriageway",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "carriageway"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U7N",
+        "U7E",
+        "U7N",
+        "U7W"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "05a69c16571c13a82b0be5783554471cccbc8a635e97fe595fe0e5512895e37c",
+        "normal": "2ce8efef926902179d47250a91b1a5085096024f2b37059ceab90453c0083b35",
+        "ormh": "1d8f6ee32e0e2ebf3e8b5aa098fd974dbf5410306ec41ade524cc8b91abdc25b"
+      }
+    },
+    {
+      "layerIndex": 8,
+      "rustConst": "KIT_COBBLE_RESIDENTIAL",
+      "shaderConst": "SEED_SA_KIT_COBBLE_RESIDENTIAL",
+      "kitId": "cobble_residential",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_residential_cobble_moss_lane.js",
+      "sourceAssetId": "surf_city_residential_cobble_moss_lane",
+      "purpose": "Residential lane weathered river-cobbles with mossy joints",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "carriageway",
+        "sidewalk"
+      ],
+      "grades": [
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U8N",
+        "U8E",
+        "U8N",
+        "U8W"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "453a8649a1e5fb9545d10f3af7884fd014575cdfd3554bd9e3d74668cbddc062",
+        "normal": "028d9e934f12b6876ef2283fc03fb3f2398e93d5af84fc86e7580b961d73ae5d",
+        "ormh": "c0b69985fdd7c30f858f3a42f40c9c93bb50c979d30e320aff8482f356bad5ef"
+      }
+    },
+    {
+      "layerIndex": 9,
+      "rustConst": "KIT_COBBLE_POST_ROAD",
+      "shaderConst": "SEED_SA_KIT_COBBLE_POST_ROAD",
+      "kitId": "cobble_post_road",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_postroad_rutted_cobble_verge.js",
+      "sourceAssetId": "surf_postroad_rutted_cobble_verge",
+      "purpose": "Post road rutted limestone cobble carriageway with compacted gravel verges",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "carriageway",
+        "shoulder"
+      ],
+      "grades": [
+        "post",
+        "rural"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "W9N",
+        "W9E",
+        "W9N",
+        "W9W"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "aee46bfca8f1de721226b5ea733ba4a89456b0e2eff654ed8cf8a4f7ee56d69b",
+        "normal": "78aad9a37822a94649209e1a832da5cfa69f7ac2ac31ee68fb8ce066de8d8890",
+        "ormh": "4b0ad8bb202b1263f8ab144f2cd113a004cfa5424db8645b35e826088ccb5b69"
+      }
+    },
+    {
+      "layerIndex": 10,
+      "rustConst": "KIT_GUTTER_CHANNEL_STONE",
+      "shaderConst": "SEED_SA_KIT_GUTTER_CHANNEL_STONE",
+      "kitId": "gutter_channel_stone",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_gutter_channel_stone",
+      "purpose": "Carved urban stone street drainage gutter trough with raised cheek blocks (dry shell)",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "timber",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "gutter"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U10N",
+        "U10E",
+        "U10N",
+        "U10W"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "715ca0af10d576df77c10c6e204b2685672521b60b7b41418cdd6dbae0b1ea61",
+        "normal": "d4330454cbf2daab16dc198991c4eda162c7a04cecc0f021caf24fa5c7bcf637",
+        "ormh": "6b3b9c54eecce7b732b7619bb01b45aff90901ed16ffd4ac27fa2e5e90f9333d"
+      }
+    },
+    {
+      "layerIndex": 11,
+      "rustConst": "KIT_GUTTER_IRON_GRATE",
+      "shaderConst": "SEED_SA_KIT_GUTTER_IRON_GRATE",
+      "kitId": "gutter_iron_grate",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_gutter_iron_grate",
+      "purpose": "Cast-iron urban storm drainage grate bars seated in dressed stone catch-basin frame",
+      "semanticId": 11,
+      "semanticMaterial": "iron",
+      "requiredMaterials": [
+        "iron",
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "timber",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "gutter"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U11N",
+        "U11E",
+        "U11N",
+        "U11W"
+      ],
+      "heightRangeMm": [
+        -150,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "f491e84f9a77e794cada9a48ab33742269c0a7464b12c3c2cbd97379c0590b93",
+        "normal": "03388f6e24785cf0da09eb20c093f8bcf984968c98ae8d312935a4f56b3fe9c8",
+        "ormh": "2fda3ef45716c93cbea235183539d39243b04f472f860c39f6c74e8ab16c3e7c"
+      }
+    },
+    {
+      "layerIndex": 12,
+      "rustConst": "KIT_CURB_DRESSED_STONE",
+      "shaderConst": "SEED_SA_KIT_CURB_DRESSED_STONE",
+      "kitId": "curb_dressed_stone",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_curb_dressed_stone",
+      "purpose": "Precision-dressed monolithic urban granite curbstone with chamfered outer nose",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "requiredMaterials": [
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "thatch",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "curb",
+        "tree_pit"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U12N",
+        "U12E",
+        "U12N",
+        "U12W"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "d53288de68e75dfe49dc948bcc836bd3db6d95b536b22b239b4abcda637b52c1",
+        "normal": "b7454426301244d58b1b2676fb1a711b98129536f9bb67dd5ea3313accaee2d6",
+        "ormh": "a38903fe62ea5fb6604830515e509a67e0c1fb6a90dabf9a4b0302e1e0c57a63"
+      }
+    },
+    {
+      "layerIndex": 13,
+      "rustConst": "KIT_SIDEWALK_FLAGSTONE",
+      "shaderConst": "SEED_SA_KIT_SIDEWALK_FLAGSTONE",
+      "kitId": "sidewalk_flagstone",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_sidewalk_flagstone",
+      "purpose": "Running-bond dressed urban sidewalk limestone flagstones with crisp mortar joints",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "requiredMaterials": [
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "sidewalk"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U13",
+        "U13",
+        "U13",
+        "U13"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "5f25fb6542e0c1aa371b075e2b72e8e4076cf950593988719bb606f697b22ae9",
+        "normal": "f9ff8cd1cfb561c4d5d2437b115c9ed0825c8db5ffda0a46b25355fe44d68de1",
+        "ormh": "562ff1a334a2ceb54f2c7fe1c9d475cf071e78d60ad61af157839c557a691e25"
+      }
+    },
+    {
+      "layerIndex": 14,
+      "rustConst": "KIT_FRONTAGE_APRON_TILE",
+      "shaderConst": "SEED_SA_KIT_FRONTAGE_APRON_TILE",
+      "kitId": "frontage_apron_tile",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_frontage_apron_tile",
+      "purpose": "Kiln-fired terracotta and slate quarry frontage apron tiles with limestone threshold trim",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "requiredMaterials": [
+        "tile",
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "frontage"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U14",
+        "U14",
+        "U14",
+        "U14"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "2a829718e108d6261897450cee96235db2a1a6d620ff94e57d50d6e7065af1f4",
+        "normal": "c0b6c9d3dd9c597e6ac661cb6fd9be69f9643e5b212a45dbf95bada586d6f134",
+        "ormh": "cfc18227941fd06ab4f62a9dafd8e9839ff64433cd1eeced4536290ba6f48bb9"
+      }
+    },
+    {
+      "layerIndex": 15,
+      "rustConst": "KIT_PLAZA_MOSAIC_ASHLAR",
+      "shaderConst": "SEED_SA_KIT_PLAZA_MOSAIC_ASHLAR",
+      "kitId": "plaza_mosaic_ashlar",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_plaza_radial_medallion_paving.js",
+      "sourceAssetId": "surf_city_plaza_radial_medallion_paving",
+      "purpose": "Civic plaza radial mosaic ashlar medallion paving for polar_plaza sampling",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "requiredMaterials": [
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "plaza"
+      ],
+      "grades": [
+        "ceremonial"
+      ],
+      "orientation": "polar_plaza",
+      "seamlessMode": "hub_4way",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U15",
+        "U15",
+        "U15",
+        "U15"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "96f2c65a16d178a2e00592f96e0200281b2e3444714651c2b3395424391b35d8",
+        "normal": "214ad96052529eded80e6998339de16925242525f691839a89caee611b69d316",
+        "ormh": "fcf24df52c8b7caee05e02656aad17c70f88614a8debf32b8c20569cc52081de"
+      }
+    },
+    {
+      "layerIndex": 16,
+      "rustConst": "KIT_QUAY_HARBOR_SLAB",
+      "shaderConst": "SEED_SA_KIT_QUAY_HARBOR_SLAB",
+      "kitId": "quay_harbor_slab",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_harbor_wet_basalt_quay_flags.js",
+      "sourceAssetId": "surf_harbor_wet_basalt_quay_flags",
+      "purpose": "Waterfront harbor cut basalt quay stone flagstones with iron mooring hardware",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "requiredMaterials": [
+        "stone"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "timber",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "quay"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U16",
+        "U16",
+        "U16",
+        "U16"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "7c9c14bb7098dc6f434741a88306282df789e4411bd69370d949ca7c69aaab06",
+        "normal": "9313bdcde5bb6871aa61485c5133ff3230ecb7a757ad1cfca6153a8a8973c99d",
+        "ormh": "0bc595b9aa5eefc8ca5293472cd363e1f76dd8035eac0063beedf315e84b2794"
+      }
+    },
+    {
+      "layerIndex": 17,
+      "rustConst": "KIT_CROSSING_SETT",
+      "shaderConst": "SEED_SA_KIT_CROSSING_SETT",
+      "kitId": "crossing_sett",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_crosswalk_intersection_hub.js",
+      "sourceAssetId": "surf_city_crosswalk_intersection_hub",
+      "purpose": "Pedestrian crossing dressed sett stones and 4-way intersection hub paving",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone",
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "crossing"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "hub_4way",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U17",
+        "U17",
+        "U17",
+        "U17"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "2f00dccbf02b9c1e0194d0185876c9274d871a8da9caf1ad490666b919bffecf",
+        "normal": "b550d8ddcdbdb0509f74bf8dab0b876a534c6224a934bb459bb4a92b48b75328",
+        "ormh": "9fe916917ff924d215d082450e34ca0bbddee1058662f8c08cfca4b4bb888fdb"
+      }
+    },
+    {
+      "layerIndex": 18,
+      "rustConst": "KIT_STAIR_TREAD_STONE",
+      "shaderConst": "SEED_SA_KIT_STAIR_TREAD_STONE",
+      "kitId": "stair_tread_stone",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_stair_tread_stone",
+      "purpose": "Cut stone stair treads with bullnose nosings, anti-slip traction grooves, and worn center",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone",
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "timber",
+        "foliage",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "stairs"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U18N",
+        "U18E",
+        "U18N",
+        "U18W"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "c852d6f5d909f76ecf04d1117cad028d50cde80e4ef7ca1fdb589447eb6127a9",
+        "normal": "69a18d69250e5e663423e6e785d563833c80e10600ecb1910e544cdc65612d3f",
+        "ormh": "11924c377a22701393e2ff8cd84d41ee60d0090b2e7e849eb1ea19404dd7c984"
+      }
+    },
+    {
+      "layerIndex": 19,
+      "rustConst": "KIT_BRIDGE_DECK_MASONRY",
+      "shaderConst": "SEED_SA_KIT_BRIDGE_DECK_MASONRY",
+      "kitId": "bridge_deck_masonry",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_bridge_deck_masonry",
+      "purpose": "Load-bearing interlocking stone masonry bridge deck with wheel runners and iron tie-clamps",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone",
+        "ashlar"
+      ],
+      "forbiddenMaterials": [
+        "timber",
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "bridge"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial",
+        "post"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U19N",
+        "U19E",
+        "U19N",
+        "U19W"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "29019c95312b511f32c1e6a45fec808f08e2e9bb3ca8e0c6468b39fc370baa00",
+        "normal": "771507fbadfbf9cc43a2b8b5061ddf16473d814797e9d34999739effcd694d61",
+        "ormh": "6dc30810a7c917b0b1984184cb8b77a6024a17278f59f2697768bdcb7c3758b9"
+      }
+    },
+    {
+      "layerIndex": 20,
+      "rustConst": "KIT_RUTTED_EARTH_TRACK",
+      "shaderConst": "SEED_SA_KIT_RUTTED_EARTH_TRACK",
+      "kitId": "rutted_earth_track",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_rural_dirt_wheeltrack_clover.js",
+      "sourceAssetId": "surf_rural_dirt_wheeltrack_clover",
+      "purpose": "Rural compacted dirt track with twin sunken wagon wheel ruts and clover crown",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "requiredMaterials": [
+        "soil"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "carriageway",
+        "shoulder"
+      ],
+      "grades": [
+        "post",
+        "rural"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "W20N",
+        "W20E",
+        "W20N",
+        "W20W"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "f58d25448795dac9b089b77652984d68b9b2d42212ac0f85a68b109f6271d259",
+        "normal": "40bd634f0d74f1d6ae9c34150978faa0ade39ddc05220f515ffc8237866d9a1d",
+        "ormh": "c5de8542968563799aadee45a6c13b651c8bbc38f82ab14a0c16f46ebe6a3576"
+      }
+    },
+    {
+      "layerIndex": 21,
+      "rustConst": "KIT_GRAVEL_SHOULDER",
+      "shaderConst": "SEED_SA_KIT_GRAVEL_SHOULDER",
+      "kitId": "gravel_shoulder",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_gravel_shoulder",
+      "purpose": "Crushed-stone road shoulder transitioning laterally into compacted earth and roadside tufts",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "requiredMaterials": [
+        "stone",
+        "soil"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "shoulder",
+        "carriageway"
+      ],
+      "grades": [
+        "post",
+        "rural",
+        "residential"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "W21N",
+        "W21E",
+        "W21N",
+        "W21W"
+      ],
+      "heightRangeMm": [
+        -100,
+        150
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "b3321b601a051c4a777ede4d836db08032e3fd26993d8c5f165e30f61e36c52b",
+        "normal": "c3ca990afad0cd726d2290b2ceba8442afb03f470c338c534ff9d7c5ee6d8f28",
+        "ormh": "066658f0b1ea6174a0dd9adf434651d8959701a42d3af771b5cdc131c40318ae"
+      }
+    },
+    {
+      "layerIndex": 22,
+      "rustConst": "KIT_TRAIL_COMPACTED_DUFF",
+      "shaderConst": "SEED_SA_KIT_TRAIL_COMPACTED_DUFF",
+      "kitId": "trail_compacted_duff",
+      "sourceKind": "authored_module",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_forest_trail_duff_roots_pebbles.js",
+      "sourceAssetId": "surf_forest_trail_duff_roots_pebbles",
+      "purpose": "Forest footpath of compacted woodland duff, exposed roots, and trail pebbles",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "requiredMaterials": [
+        "soil",
+        "foliage"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "trail"
+      ],
+      "grades": [
+        "trail"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "W22N",
+        "W22E",
+        "W22N",
+        "W22W"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "72357ba0b77d0ef14d96942ac6014f332a40560a9b794f0ef6bc1c04901cbb6c",
+        "normal": "b08cb52924f41602d77244d8342d400ce1e1298693c4c839c0c1ef47f04f59ff",
+        "ormh": "914854153ffbc8ca27c58611d36003801ffda1115e8e5d3ad5c77bd5515aaba3"
+      }
+    },
+    {
+      "layerIndex": 23,
+      "rustConst": "KIT_TREE_PIT_MULCH_SOIL",
+      "shaderConst": "SEED_SA_KIT_TREE_PIT_MULCH_SOIL",
+      "kitId": "tree_pit_mulch_soil",
+      "sourceKind": "canonical_generator",
+      "sourceModule": "scripts/export/surface-kit/canonical-kits.mjs",
+      "sourceAssetId": "canonical_tree_pit_mulch_soil",
+      "purpose": "Urban tree-pit composted loam soil with shredded bark mulch chips and shade moss",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "requiredMaterials": [
+        "soil",
+        "timber"
+      ],
+      "forbiddenMaterials": [
+        "glaze",
+        "snow",
+        "ice",
+        "water",
+        "lava",
+        "magma"
+      ],
+      "zones": [
+        "tree_pit",
+        "greenbelt"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "U23",
+        "U23",
+        "U23",
+        "U23"
+      ],
+      "heightRangeMm": [
+        -100,
+        120
+      ],
+      "supportsWetness": true,
+      "supportsSnow": true,
+      "textureHashes": {
+        "albedo": "d78da194136b95288fcc4759ea0d4e6aeabf9ae2ffa6da10725ae2d3e1b4857a",
+        "normal": "41bd2b3a9b8f086373c768f7777bc21bef36ea85a17f531a31662c042ecbbd5b",
+        "ormh": "09306e454f9f217e11140add299cec51b3210663700b12671ee3b5039704c2a2"
+      }
+    }
+  ],
+  "extensionKits": [
+    {
+      "extensionId": "ext_swamp_peat_moss_stepping_stones",
+      "sourceAssetId": "surf_swamp_peat_moss_stepping_stones",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_swamp_peat_moss_stepping_stones.js",
+      "previousMisboundLayerIndex": 1,
+      "reason": "Regional wetland swamp peat and stepping stones; must not overwrite base layer 1 (natural_soil)",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "biomes": [
+        "swamp",
+        "marsh",
+        "wetland"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X01",
+        "X01",
+        "X01",
+        "X01"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_volcanic_basalt_strata_scoria_ash",
+      "sourceAssetId": "surf_volcanic_basalt_strata_scoria_ash",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_volcanic_basalt_strata_scoria_ash.js",
+      "previousMisboundLayerIndex": 3,
+      "reason": "Volcanic basalt strata and scoria ash; isolated to volcanic regional extension array",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "biomes": [
+        "volcanic",
+        "caldera",
+        "ashlands"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X03",
+        "X03",
+        "X03",
+        "X03"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_alpine_frost_slate_snowdrift_verge",
+      "sourceAssetId": "surf_alpine_frost_slate_snowdrift_verge",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_alpine_frost_slate_snowdrift_verge.js",
+      "previousMisboundLayerIndex": 4,
+      "reason": "Alpine frost slate and snowdrift; must not overwrite base layer 4 (natural_forest_duff)",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "biomes": [
+        "alpine",
+        "tundra",
+        "glacier"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X04",
+        "X04",
+        "X04",
+        "X04"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_city_canal_embankment_stepped_stone",
+      "sourceAssetId": "surf_city_canal_embankment_stepped_stone",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_canal_embankment_stepped_stone.js",
+      "previousMisboundLayerIndex": 10,
+      "reason": "Canal embankment stepped masonry; separated from street gutter channel stone (layer 10)",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "zones": [
+        "quay"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "biomes": [
+        "capital_canal",
+        "harbor"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X10N",
+        "X10E",
+        "X10N",
+        "X10W"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_volcanic_caldera_obsidian_fissure",
+      "sourceAssetId": "surf_volcanic_caldera_obsidian_fissure",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_volcanic_caldera_obsidian_fissure.js",
+      "previousMisboundLayerIndex": 11,
+      "reason": "Volcanic obsidian fissure (glaze/soil/stone); critically conflicted with layer 11 (gutter_iron_grate)",
+      "semanticId": 27,
+      "semanticMaterial": "glaze",
+      "zones": [
+        "natural"
+      ],
+      "grades": [],
+      "biomes": [
+        "volcanic_caldera",
+        "obsidian_rift"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X11",
+        "X11",
+        "X11",
+        "X11"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_city_plaza_market_apron_cobble",
+      "sourceAssetId": "surf_city_plaza_market_apron_cobble",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_plaza_market_apron_cobble.js",
+      "previousMisboundLayerIndex": 12,
+      "reason": "Market plaza cobble apron; must not overwrite base layer 12 (curb_dressed_stone)",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "zones": [
+        "plaza",
+        "frontage"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "biomes": [
+        "capital_market"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X12",
+        "X12",
+        "X12",
+        "X12"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_city_sidewalk_curb_gutter_strip",
+      "sourceAssetId": "surf_city_sidewalk_curb_gutter_strip",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_sidewalk_curb_gutter_strip.js",
+      "previousMisboundLayerIndex": 13,
+      "reason": "Composite sidewalk+curb+gutter reference strip; replaced on layer 13 by pure sidewalk_flagstone",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "zones": [
+        "sidewalk",
+        "curb",
+        "gutter"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "biomes": [
+        "capital_street"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X13N",
+        "X13E",
+        "X13N",
+        "X13W"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_city_building_colonnade_threshold",
+      "sourceAssetId": "surf_city_building_colonnade_threshold",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_building_colonnade_threshold.js",
+      "previousMisboundLayerIndex": 14,
+      "reason": "Ashlar colonnade threshold slab (0% tile); separated from layer 14 (frontage_apron_tile, semantic tile)",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "zones": [
+        "frontage",
+        "sidewalk"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "biomes": [
+        "capital_colonnade"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X14N",
+        "X14E",
+        "X14N",
+        "X14W"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_ruin_cracked_ashlar_overgrown_roots",
+      "sourceAssetId": "surf_ruin_cracked_ashlar_overgrown_roots",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_ruin_cracked_ashlar_overgrown_roots.js",
+      "previousMisboundLayerIndex": 18,
+      "reason": "Overgrown ancient ruin ashlar; must not overwrite base layer 18 (stair_tread_stone)",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "zones": [
+        "natural",
+        "plaza"
+      ],
+      "grades": [],
+      "biomes": [
+        "ancient_ruin",
+        "overgrown_keep"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X18",
+        "X18",
+        "X18",
+        "X18"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_harbor_timber_boardwalk_deck",
+      "sourceAssetId": "surf_harbor_timber_boardwalk_deck",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_harbor_timber_boardwalk_deck.js",
+      "previousMisboundLayerIndex": 19,
+      "reason": "Harbor timber boardwalk planks; must not overwrite base layer 19 (bridge_deck_masonry)",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "zones": [
+        "quay",
+        "bridge"
+      ],
+      "grades": [
+        "commercial"
+      ],
+      "biomes": [
+        "harbor_pier",
+        "dock"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X19N",
+        "X19E",
+        "X19N",
+        "X19W"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_steppe_dry_earth_tuft_gravel",
+      "sourceAssetId": "surf_steppe_dry_earth_tuft_gravel",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_steppe_dry_earth_tuft_gravel.js",
+      "previousMisboundLayerIndex": 21,
+      "reason": "Arid steppe dry earth (75% soil, world_xz); isolated from road-aligned gravel_shoulder (layer 21)",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "zones": [
+        "natural",
+        "shoulder"
+      ],
+      "grades": [
+        "post",
+        "rural"
+      ],
+      "biomes": [
+        "steppe",
+        "savanna"
+      ],
+      "orientation": "world_xz",
+      "seamlessMode": "tile_xz",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X21",
+        "X21",
+        "X21",
+        "X21"
+      ],
+      "forbidBaseLayerOverwrite": true
+    },
+    {
+      "extensionId": "ext_city_greenbelt_treepit_verge",
+      "sourceAssetId": "surf_city_greenbelt_treepit_verge",
+      "sourceModule": "src/content/packs/biomes/ground_surface_kits/surf_city_greenbelt_treepit_verge.js",
+      "previousMisboundLayerIndex": 23,
+      "reason": "Road-aligned strip_z greenbelt verge; replaced on layer 23 by world_xz tile_xz tree_pit_mulch_soil",
+      "semanticId": 23,
+      "semanticMaterial": "soil",
+      "zones": [
+        "tree_pit",
+        "greenbelt"
+      ],
+      "grades": [
+        "ceremonial",
+        "commercial"
+      ],
+      "biomes": [
+        "capital_boulevard"
+      ],
+      "orientation": "road_sd",
+      "seamlessMode": "strip_z",
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "edgeCodes": [
+        "X23N",
+        "X23E",
+        "X23N",
+        "X23W"
+      ],
+      "forbidBaseLayerOverwrite": true
+    }
+  ]
+}

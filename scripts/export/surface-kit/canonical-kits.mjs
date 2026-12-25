@@ -1,0 +1,822 @@
+/**
+ * @file scripts/export/surface-kit/canonical-kits.mjs
+ * Dedicated, cause-driven 80x80 @ 0.05m (4m x 4m) micro-voxel generators for
+ * base surface layers whose authored slots in ground_surface_kits/ were
+ * previously occupied by specialized/regional extension kits.
+ *
+ * Every generator produces:
+ *   - 100% column coverage (6400/6400 columns)
+ *   - >= 24 distinct top-surface RGB shades (zero flat camo, zero random-noise soup)
+ *   - Exact periodic seam continuity matching its seamlessMode (tile_xz or strip_z)
+ *   - Strictly canonical semantic materials (zero fluid placeholders, zero matte_voxel)
+ */
+
+import { VoxelCraftGrid } from '../../../src/core/VoxelCraftKernel.js';
+
+const W = 80;
+const D = 80;
+const H = 16;
+const VOXEL_SIZE_M = 0.05;
+const TWO_PI = Math.PI * 2;
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function hash2i(x, z, seed = 1) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function periodicNoise(x, z, freqX, freqZ, seed) {
+  const px = (x / W) * freqX;
+  const pz = (z / D) * freqZ;
+  const x0 = Math.floor(px);
+  const z0 = Math.floor(pz);
+  const fx = px - x0;
+  const fz = pz - z0;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const ix0 = ((x0 % freqX) + freqX) % freqX;
+  const ix1 = (ix0 + 1) % freqX;
+  const iz0 = ((z0 % freqZ) + freqZ) % freqZ;
+  const iz1 = (iz0 + 1) % freqZ;
+
+  const v00 = hash2i(ix0, iz0, seed);
+  const v10 = hash2i(ix1, iz0, seed);
+  const v01 = hash2i(ix0, iz1, seed);
+  const v11 = hash2i(ix1, iz1, seed);
+
+  const a = v00 + (v10 - v00) * ux;
+  const b = v01 + (v11 - v01) * ux;
+  return a + (b - a) * uz;
+}
+
+function periodicFbm(x, z, seed) {
+  return (
+    periodicNoise(x, z, 4, 4, seed) * 0.50 +
+    periodicNoise(x, z, 8, 8, seed + 17) * 0.30 +
+    periodicNoise(x, z, 16, 16, seed + 37) * 0.20
+  );
+}
+
+function rgbHex(r, g, b) {
+  const cr = clamp(Math.round(r), 0, 255);
+  const cg = clamp(Math.round(g), 0, 255);
+  const cb = clamp(Math.round(b), 0, 255);
+  return (cr << 16) | (cg << 8) | cb;
+}
+
+function mixHex(hexA, hexB, t) {
+  const k = clamp(t, 0, 1);
+  const r = ((hexA >> 16) & 255) * (1 - k) + ((hexB >> 16) & 255) * k;
+  const g = ((hexA >> 8) & 255) * (1 - k) + ((hexB >> 8) & 255) * k;
+  const b = (hexA & 255) * (1 - k) + (hexB & 255) * k;
+  return rgbHex(r, g, b);
+}
+
+function scaleHex(hex, mul) {
+  return rgbHex(
+    ((hex >> 16) & 255) * mul,
+    ((hex >> 8) & 255) * mul,
+    (hex & 255) * mul
+  );
+}
+
+function fillColumn(g, x, z, topY, topColor, topMat, underColor = 0x3b3127, underMat = 'soil') {
+  const clampedTop = clamp(Math.round(topY), 1, H - 1);
+  for (let y = 0; y < clampedTop; y += 1) {
+    g.set(x, y, z, underColor, underMat);
+  }
+  g.set(x, clampedTop, z, topColor, topMat);
+}
+
+function snapshotGrid(g) {
+  return {
+    dimX: g.dimX,
+    dimY: g.dimY,
+    dimZ: g.dimZ,
+    voxelSizeMeters: g.voxelSizeMeters,
+    materialKeys: [...g.materialKeys],
+    cells: new Uint32Array(g.cells),
+  };
+}
+
+/**
+ * Layer 1: natural_soil — Temperate loam soil with rain-washed micro-rills,
+ * crumbly soil clods, small embedded field pebbles, and faint rootlet wisps.
+ */
+function buildNaturalSoil() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const soilDark = 0x433324;
+  const soilMid = 0x5d4733;
+  const soilWarm = 0x71583f;
+  const soilDry = 0x82684d;
+  const pebbleColors = [0x7b756b, 0x8b8479, 0x6b655c, 0x979084];
+  const rootColors = [0x4c582b, 0x5a6533, 0x655033];
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const macro = periodicFbm(x, z, 101);
+      const clod = periodicNoise(x, z, 20, 20, 129);
+      const rillWave = Math.sin((x / W) * TWO_PI * 2 + macro * 2.4) * 0.5 + 0.5;
+      const crackField = Math.abs(periodicNoise(x, z, 10, 10, 151) - 0.5);
+      const pebbleRoll = periodicNoise(x, z, 40, 40, 173);
+      const grain = hash2i(x, z, 199);
+
+      let topY = 5 + Math.round((macro - 0.5) * 2.2 + (clod - 0.5) * 1.1);
+      let mat = 'soil';
+      let col = mixHex(soilDark, soilWarm, clamp(macro * 0.65 + clod * 0.35, 0, 1));
+
+      if (crackField < 0.045) {
+        topY = Math.max(3, topY - 1);
+        col = mixHex(soilDark, 0x33261b, 0.55 + grain * 0.3);
+      } else if (rillWave > 0.78 && macro > 0.52) {
+        col = mixHex(col, soilDry, 0.45);
+      } else if (pebbleRoll > 0.87 && crackField > 0.10) {
+        mat = 'stone';
+        topY = Math.min(7, topY + 1);
+        col = pebbleColors[Math.floor(grain * pebbleColors.length) % pebbleColors.length];
+      } else if (pebbleRoll < 0.075 && macro < 0.48) {
+        mat = 'foliage';
+        col = rootColors[Math.floor(grain * rootColors.length) % rootColors.length];
+      }
+
+      col = scaleHex(col, 0.92 + grain * 0.16);
+      fillColumn(g, x, z, topY, col, mat, soilDark, 'soil');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 3: natural_rock — Weathered limestone/greywacke bedrock strata with
+ * stepped bedding ledges, angular fissures, mineral grit, and sparse lichen.
+ */
+function buildNaturalRock() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const rockDeep = 0x4d5054;
+  const rockMid = 0x696c6f;
+  const rockLight = 0x868785;
+  const rockWarm = 0x7c766c;
+  const gritSoil = 0x4a4238;
+  const lichenCol = 0x6f7d57;
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const warp = periodicFbm(x, z, 307);
+      const strataPhase = ((x * 2 + z) / W) * TWO_PI * 2 + warp * 2.2;
+      const strataVal = Math.sin(strataPhase) * 0.5 + 0.5;
+      const jointA = Math.abs(Math.sin((z / D) * TWO_PI * 4 + warp * 1.4));
+      const jointB = Math.abs(Math.sin((x / W) * TWO_PI * 5 - warp * 1.1));
+      const detail = periodicNoise(x, z, 20, 20, 331);
+      const grain = hash2i(x, z, 353);
+
+      const terrace = strataVal > 0.68 ? 7 : strataVal > 0.34 ? 6 : 5;
+      let topY = terrace;
+      let mat = 'stone';
+      let col = mixHex(rockDeep, rockLight, clamp(strataVal * 0.58 + detail * 0.42, 0, 1));
+      if (warp > 0.56) {
+        col = mixHex(col, rockWarm, (warp - 0.56) * 0.9);
+      }
+
+      if (jointA < 0.075 || (jointB < 0.065 && strataVal < 0.72)) {
+        topY = Math.max(4, terrace - 1);
+        if (detail < 0.45) {
+          mat = 'soil';
+          col = mixHex(gritSoil, rockDeep, detail);
+        } else {
+          col = scaleHex(rockDeep, 0.78 + grain * 0.14);
+        }
+      } else if (strataVal > 0.72 && detail > 0.80 && jointA < 0.22) {
+        mat = 'foliage';
+        col = mixHex(lichenCol, rockLight, 0.25 + grain * 0.2);
+      }
+
+      col = scaleHex(col, 0.93 + grain * 0.14);
+      fillColumn(g, x, z, topY, col, mat, rockDeep, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 4: natural_forest_duff — Woodland humus bed with dark decomposed soil,
+ * fallen russet/ochre/olive leaf litter, pine needles, mossy root ribs & twigs.
+ */
+function buildNaturalForestDuff() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const humusDark = 0x35261a;
+  const humusMid = 0x4a3523;
+  const leafOchre = 0x7c552b;
+  const leafRusset = 0x6b3e22;
+  const pineBrown = 0x5c4226;
+  const mossGreen = 0x45622a;
+  const barkRoot = 0x523c29;
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const macro = periodicFbm(x, z, 401);
+      const litter = periodicNoise(x, z, 20, 20, 419);
+      const micro = periodicNoise(x, z, 40, 40, 439);
+      const rootWave = Math.abs(Math.sin((x / W) * TWO_PI * 2 + Math.sin((z / D) * TWO_PI * 2) * 0.8));
+      const grain = hash2i(x, z, 461);
+
+      let topY = 5 + Math.round((macro - 0.5) * 1.8);
+      let mat = 'soil';
+      let col = mixHex(humusDark, humusMid, macro);
+
+      if (rootWave < 0.065 && macro > 0.38) {
+        mat = 'timber';
+        topY = Math.min(7, topY + 1);
+        col = mixHex(barkRoot, 0x68503a, micro * 0.6);
+      } else if (litter > 0.58) {
+        mat = 'foliage';
+        if (macro > 0.62 && micro > 0.55) {
+          col = mixHex(mossGreen, 0x577535, grain * 0.5);
+        } else if (micro > 0.52) {
+          col = mixHex(leafOchre, leafRusset, (litter - 0.58) / 0.42);
+        } else {
+          col = mixHex(pineBrown, leafOchre, micro);
+        }
+      } else if (micro > 0.86 && macro < 0.45) {
+        mat = 'timber';
+        col = mixHex(barkRoot, humusMid, 0.35);
+      }
+
+      col = scaleHex(col, 0.90 + grain * 0.20);
+      fillColumn(g, x, z, topY, col, mat, humusDark, 'soil');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 10: gutter_channel_stone — Carved urban drainage gutter channel blocks
+ * aligned along road S (Z): raised cheek stones flanking a smooth concave
+ * stone drainage trough with transverse joints and silt-stained seams (dry shell).
+ */
+function buildGutterChannelStone() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const cheekLight = 0x858077;
+  const cheekMid = 0x726e67;
+  const troughMid = 0x5c5d5e;
+  const troughDark = 0x484b4d;
+  const siltSeam = 0x3f3a32;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 10) % D;
+    const blockIdx = Math.floor(sz / 20);
+    const lz = sz % 20;
+    const isTransJoint = lz === 0;
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1009);
+      const blockVar = hash2i(blockIdx, Math.floor(x / 16), 1013);
+      const dxNorm = (x - 39.5) / 24.0;
+      const inCheek = x < 16 || x >= 64;
+      const isCheekSeam = x === 16 || x === 63;
+
+      let topY;
+      let mat = 'stone';
+      let col;
+
+      if (inCheek) {
+        topY = isTransJoint ? 6 : 7;
+        col = mixHex(cheekMid, cheekLight, 0.35 + blockVar * 0.55);
+        if (isTransJoint) {
+          mat = 'soil';
+          col = mixHex(siltSeam, troughDark, 0.35);
+        }
+      } else {
+        // Concave carved channel profile dropping 2 voxels toward center
+        const bowl = clamp(1.0 - dxNorm * dxNorm, 0, 1);
+        const baseTroughY = 6 - Math.round(bowl * 2.0);
+        topY = isTransJoint || isCheekSeam ? Math.max(3, baseTroughY - 1) : baseTroughY;
+        col = mixHex(troughMid, troughDark, bowl * 0.65 + (1 - blockVar) * 0.25);
+        // Subtle longitudinal chisel dressing grooves along Z
+        if ((x % 4 === 0) && !isTransJoint) {
+          col = scaleHex(col, 0.93);
+        }
+        if (isTransJoint || isCheekSeam) {
+          mat = (bowl > 0.55 && grain > 0.35) ? 'soil' : 'stone';
+          col = mixHex(siltSeam, troughDark, 0.45);
+        }
+      }
+
+      col = scaleHex(col, 0.94 + grain * 0.12);
+      fillColumn(g, x, z, topY, col, mat, troughDark, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 11: gutter_iron_grate — Heavy cast-iron urban storm drainage grate
+ * seated in a dressed granite catch-basin frame (iron dominant, dry shell, zero glaze).
+ */
+function buildGutterIronGrate() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const stoneFrameLight = 0x7b7871;
+  const stoneFrameDark = 0x5c5a55;
+  const ironBase = 0x3b3f44;
+  const ironHighlight = 0x565c64;
+  const ironRust = 0x5b4232;
+  const basinDark = 0x26282a;
+  const siltDark = 0x322b24;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 10) % D;
+    const bayZ = Math.floor(sz / 20);
+    const lz = sz % 20;
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1103);
+      const rustPatch = periodicNoise(x, z, 10, 10, 1117);
+      const bayVar = hash2i(bayZ, Math.floor(x / 8), 1123);
+
+      const isStoneCollar = x < 10 || x >= 70;
+      const isIronRimX = (x >= 10 && x < 15) || (x >= 65 && x < 70);
+      const isIronCrossBar = lz < 3 || lz >= 18;
+      const localX = x - 15;
+      const isIronBarX = !isStoneCollar && !isIronRimX && ((localX % 5) < 3);
+      const isBoltBoss = (
+        (x >= 11 && x <= 13 || x >= 66 && x <= 68) &&
+        (lz === 1 || lz === 18)
+      );
+
+      let topY;
+      let mat;
+      let col;
+
+      if (isStoneCollar) {
+        const isJoint = lz === 0;
+        topY = isJoint ? 6 : 7;
+        mat = isJoint ? 'soil' : 'stone';
+        col = isJoint
+          ? siltDark
+          : mixHex(stoneFrameDark, stoneFrameLight, 0.35 + bayVar * 0.55);
+      } else if (isIronRimX || isIronCrossBar || isIronBarX) {
+        mat = 'iron';
+        topY = isBoltBoss ? 8 : 7;
+        const wearHighlight = (isIronBarX && (localX % 5 === 1)) || isIronCrossBar;
+        col = mixHex(ironBase, ironHighlight, wearHighlight ? (0.45 + grain * 0.35) : (0.15 + grain * 0.25));
+        if (rustPatch > 0.74 && !isBoltBoss) {
+          col = mixHex(col, ironRust, (rustPatch - 0.74) * 2.2);
+        }
+        if (isBoltBoss) {
+          col = mixHex(ironHighlight, 0x6b7178, 0.5);
+        }
+      } else {
+        // Recessed catch-basin opening between cast-iron bars (dry stone basin floor)
+        topY = 3;
+        mat = (grain < 0.28) ? 'soil' : 'stone';
+        col = mat === 'soil'
+          ? mixHex(siltDark, basinDark, 0.45)
+          : mixHex(basinDark, 0x35373a, grain * 0.65);
+      }
+
+      col = scaleHex(col, 0.93 + grain * 0.14);
+      fillColumn(g, x, z, topY, col, mat, basinDark, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 12: curb_dressed_stone — Monolithic chisel-dressed urban granite/limestone
+ * curbstone blocks aligned along road S (Z) with chamfered outer nose and tight joints.
+ */
+function buildCurbDressedStone() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const curbLight = 0x9b9588;
+  const curbMid = 0x847e73;
+  const curbWarm = 0x8e8677;
+  const curbShadow = 0x666158;
+  const mortarCol = 0x4b463e;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 10) % D;
+    const blockIdx = Math.floor(sz / 20);
+    const lz = sz % 20;
+    const isJoint = lz === 0;
+    const blockTone = hash2i(blockIdx, 7, 1217);
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1223);
+      const chisel = Math.sin((x / W) * TWO_PI * 9 + (z / D) * TWO_PI * 4) * 0.5 + 0.5;
+      const wear = periodicNoise(x, z, 8, 8, 1231);
+
+      let topY = 7;
+      let mat = 'ashlar';
+      let col = mixHex(curbMid, curbLight, 0.25 + blockTone * 0.55 + chisel * 0.12);
+      if (blockTone > 0.55) {
+        col = mixHex(col, curbWarm, 0.32);
+      }
+
+      if (x < 6) {
+        // Chamfered street-side curb bullnose drop
+        topY = x < 2 ? 5 : 6;
+        col = mixHex(col, curbShadow, (6 - x) * 0.08);
+      } else if (x >= 74) {
+        // Keyed back seam against sidewalk slabs
+        topY = x === 79 ? 6 : 7;
+        col = mixHex(col, curbShadow, 0.18);
+      } else if (x >= 8 && x <= 22) {
+        // Boot-scuffed outer crown polish
+        col = mixHex(col, curbLight, 0.22 + wear * 0.15);
+      }
+
+      if (isJoint) {
+        topY = Math.max(4, topY - 1);
+        mat = (grain < 0.4) ? 'soil' : 'stone';
+        col = mixHex(mortarCol, curbShadow, grain * 0.35);
+      }
+
+      col = scaleHex(col, 0.95 + grain * 0.10);
+      fillColumn(g, x, z, topY, col, mat, curbShadow, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 13: sidewalk_flagstone — Clean running-bond urban limestone flagstones
+ * (20x16 voxel = 1.0m x 0.8m slabs, half-staggered, exact tile_xz wrap).
+ */
+function buildSidewalkFlagstone() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const slabLight = 0xa29b8d;
+  const slabMid = 0x8b8478;
+  const slabCool = 0x807e78;
+  const slabWarm = 0x978c7a;
+  const mortarCol = 0x524b41;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 8) % D;
+    const row = Math.floor(sz / 16);
+    const lz = sz % 16;
+    const xShift = (row & 1) * 10;
+    for (let x = 0; x < W; x += 1) {
+      const sx = (x + 5 + xShift) % W;
+      const colIdx = Math.floor(sx / 20);
+      const lx = sx % 20;
+
+      const isSeam = lx === 0 || lz === 0;
+      const isCornerChip = (lx === 1 || lx === 19) && (lz === 1 || lz === 15) && hash2i(colIdx, row, 1301) > 0.72;
+      const slabVar = hash2i(colIdx, row, 1307);
+      const warmMix = hash2i(colIdx + 11, row + 5, 1319);
+      const wear = periodicNoise(x, z, 8, 8, 1327);
+      const grain = hash2i(x, z, 1361);
+
+      let topY = 7;
+      let mat = 'ashlar';
+      let col = mixHex(slabMid, slabLight, slabVar * 0.75 + wear * 0.25);
+      col = mixHex(col, warmMix > 0.5 ? slabWarm : slabCool, 0.28);
+
+      if (isSeam || isCornerChip) {
+        topY = 5;
+        mat = (grain < 0.65) ? 'soil' : 'stone';
+        col = mixHex(mortarCol, 0x625a4e, grain * 0.45);
+      } else if (lx === 1 || lx === 19 || lz === 1 || lz === 15) {
+        // Subtle chamfered bevel shoulder inside flagstone perimeter
+        col = scaleHex(col, 0.94);
+      }
+
+      col = scaleHex(col, 0.95 + grain * 0.10);
+      fillColumn(g, x, z, topY, col, mat, mortarCol, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 14: frontage_apron_tile — Warm kiln-fired terracotta & slate quarry tiles
+ * with dressed limestone threshold trim (tile dominant, exact tile_xz wrap).
+ */
+function buildFrontageApronTile() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const tileTerracotta = 0x9c5f44;
+  const tileOchre = 0xa97450;
+  const tileClayDark = 0x7d4c38;
+  const tileSlateAccent = 0x5c5b59;
+  const trimAshlar = 0x9c9484;
+  const groutCol = 0x4b443c;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 20) % D;
+    const bandZ = sz % 40;
+    const isTrimBand = bandZ < 6;
+    const row = Math.floor(sz / 8);
+    const lz = sz % 8;
+    const xShift = (row & 1) * 4;
+
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1409);
+      let topY = 7;
+      let mat = 'tile';
+      let col;
+
+      if (isTrimBand) {
+        const sxT = (x + 8) % W;
+        const trimBlock = Math.floor(sxT / 16);
+        const lxT = sxT % 16;
+        const isJoint = lxT === 0 || bandZ === 0 || bandZ === 5;
+        const tVar = hash2i(trimBlock, Math.floor(sz / 40), 1423);
+        if (isJoint) {
+          topY = 6;
+          mat = 'soil';
+          col = mixHex(groutCol, 0x5d564c, grain * 0.4);
+        } else {
+          mat = 'ashlar';
+          col = mixHex(0x888072, trimAshlar, 0.35 + tVar * 0.55);
+        }
+      } else {
+        const sx = (x + 2 + xShift) % W;
+        const tileCol = Math.floor(sx / 8);
+        const lx = sx % 8;
+        const isGrout = lx === 0 || lz === 0;
+        const tVar = hash2i(tileCol, row, 1433);
+        const isDiamondAccent = ((tileCol + row) % 4 === 0) && lx >= 3 && lx <= 5 && lz >= 3 && lz <= 5;
+
+        if (isGrout) {
+          topY = 6;
+          mat = 'soil';
+          col = mixHex(groutCol, 0x5e5449, grain * 0.35);
+        } else if (isDiamondAccent) {
+          mat = 'tile';
+          col = mixHex(tileSlateAccent, 0x6f6d69, tVar * 0.65);
+        } else {
+          mat = 'tile';
+          col = mixHex(tileClayDark, tileOchre, 0.25 + tVar * 0.65);
+          col = mixHex(col, tileTerracotta, 0.45);
+        }
+      }
+
+      col = scaleHex(col, 0.94 + grain * 0.12);
+      fillColumn(g, x, z, topY, col, mat, groutCol, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 18: stair_tread_stone — Monumental cut stone stair treads aligned along
+ * travel axis Z (8 treads per 4m = 0.5m / 10-voxel tread pitch), with bullnose
+ * nosing, anti-slip transverse traction grooves, and central pedestrian wear dish.
+ */
+function buildStairTreadStone() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const treadLight = 0x958f83;
+  const treadMid = 0x7d786e;
+  const treadWear = 0xa09a8d;
+  const grooveDark = 0x545049;
+  const cheekAshlar = 0x89847a;
+  const jointCol = 0x45413b;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 5) % D;
+    const treadIdx = Math.floor(sz / 10);
+    const lz = sz % 10;
+    const isNosing = lz === 0 || lz === 1;
+    const isGroove = lz === 2 || lz === 7;
+    const isRiserSeam = lz === 9;
+
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1801);
+      const isCheek = x < 8 || x >= 72;
+      const slabIdx = Math.floor(x / 20);
+      const isJointX = !isCheek && (x % 20 === 0);
+      const slabVar = hash2i(slabIdx, treadIdx, 1811);
+      const centerDist = Math.abs(x - 39.5) / 32.0;
+      const footWear = clamp(1.0 - centerDist * centerDist, 0, 1);
+
+      let topY = 7;
+      let mat = isCheek ? 'ashlar' : 'stone';
+      let col = isCheek
+        ? mixHex(0x767168, cheekAshlar, 0.35 + slabVar * 0.55)
+        : mixHex(treadMid, treadLight, 0.25 + slabVar * 0.55);
+
+      if (!isCheek && footWear > 0.35) {
+        col = mixHex(col, treadWear, (footWear - 0.35) * 0.45);
+      }
+
+      if (isRiserSeam || isJointX) {
+        topY = 5;
+        mat = (grain < 0.35) ? 'soil' : 'stone';
+        col = mixHex(jointCol, grooveDark, grain * 0.4);
+      } else if (isGroove && !isCheek) {
+        topY = 6;
+        mat = 'stone';
+        col = mixHex(grooveDark, treadMid, 0.35);
+      } else if (isNosing) {
+        topY = lz === 0 ? 6 : 7;
+        col = mixHex(col, treadLight, 0.25);
+      }
+
+      col = scaleHex(col, 0.94 + grain * 0.12);
+      fillColumn(g, x, z, topY, col, mat, grooveDark, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 19: bridge_deck_masonry — Heavy interlocking granite bridge deck slabs,
+ * longitudinal wheel-runner track stones, dressed parapet edge kerbs, and forged
+ * iron butterfly tie-clamps across key joints (true stone masonry, zero timber).
+ */
+function buildBridgeDeckMasonry() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const deckLight = 0x8f8a80;
+  const deckMid = 0x76726a;
+  const runnerLight = 0x999387;
+  const kerbAshlar = 0x9d978b;
+  const ironClamp = 0x3b3f44;
+  const mortarCol = 0x48443e;
+
+  for (let z = 0; z < D; z += 1) {
+    const sz = (z + 5) % D;
+    const szK = (z + 10) % D;
+    const szR = (z + 8) % D;
+    const course = Math.floor(sz / 10);
+    const lz = sz % 10;
+    const xShift = (course & 1) * 8;
+
+    for (let x = 0; x < W; x += 1) {
+      const grain = hash2i(x, z, 1901);
+      const isKerb = x < 8 || x >= 72;
+      const isWheelRunner = (x >= 16 && x < 28) || (x >= 52 && x < 64);
+
+      let topY = 7;
+      let mat = 'stone';
+      let col;
+
+      if (isKerb) {
+        const kBlock = Math.floor(szK / 20);
+        const isKJoint = (szK % 20) === 0;
+        const kVar = hash2i(kBlock, x < 8 ? 1 : 2, 1907);
+        topY = isKJoint ? 6 : 8;
+        mat = isKJoint ? 'soil' : 'ashlar';
+        col = isKJoint ? mortarCol : mixHex(0x837e74, kerbAshlar, 0.35 + kVar * 0.55);
+      } else if (isWheelRunner) {
+        const rBlock = Math.floor(szR / 16);
+        const lzR = szR % 16;
+        const isRJoint = lzR === 0 || x === 16 || x === 27 || x === 52 || x === 63;
+        const isClamp = (lzR === 0 || lzR === 1 || lzR === 15) && (x === 21 || x === 22 || x === 57 || x === 58);
+        const rVar = hash2i(rBlock, x < 40 ? 3 : 4, 1913);
+
+        if (isClamp) {
+          topY = 7;
+          mat = 'iron';
+          col = mixHex(ironClamp, 0x585e66, grain * 0.5);
+        } else if (isRJoint) {
+          topY = 5;
+          mat = (grain < 0.45) ? 'soil' : 'stone';
+          col = mixHex(mortarCol, deckMid, 0.25);
+        } else {
+          mat = 'ashlar';
+          col = mixHex(deckMid, runnerLight, 0.45 + rVar * 0.45);
+        }
+      } else {
+        const sx = (x + xShift) % W;
+        const bCol = Math.floor(sx / 16);
+        const lx = sx % 16;
+        const isJoint = lx === 0 || lz === 0;
+        const bVar = hash2i(bCol, course, 1931);
+        if (isJoint) {
+          topY = 5;
+          mat = (grain < 0.5) ? 'soil' : 'stone';
+          col = mixHex(mortarCol, 0x59554d, grain * 0.35);
+        } else {
+          mat = 'stone';
+          col = mixHex(deckMid, deckLight, 0.25 + bVar * 0.65);
+        }
+      }
+
+      col = scaleHex(col, 0.94 + grain * 0.12);
+      fillColumn(g, x, z, topY, col, mat, mortarCol, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 21: gravel_shoulder — Graded crushed-stone road shoulder transitioning
+ * laterally from dense road-edge angular gravel into compacted sandy earth
+ * and sparse hardy roadside grass tufts (stone dominant, road_sd strip_z).
+ */
+function buildGravelShoulder() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const gravelLight = 0x9b9589;
+  const gravelMid = 0x807a6f;
+  const gravelDark = 0x645f57;
+  const earthBase = 0x6b5843;
+  const earthDark = 0x524231;
+  const tuftGreen = 0x566c36;
+  const tuftDry = 0x767443;
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const lateralT = x / (W - 1); // 0=roadside gravel, 1=outer grassy bank
+      const macro = periodicFbm(x, z, 2111);
+      const cluster = periodicNoise(x, z, 20, 20, 2129);
+      const pebble = periodicNoise(x, z, 40, 40, 2141);
+      const grain = hash2i(x, z, 2153);
+
+      // Stepped shoulder rise toward outer bank + local gravel clumps
+      let topY = 5 + Math.round(lateralT * 1.4 + (macro - 0.5) * 1.2);
+      let mat = 'stone';
+      let col;
+
+      const gravelProb = clamp(0.88 - lateralT * 0.42 + (cluster - 0.5) * 0.35, 0.18, 0.96);
+      const grassProb = clamp((lateralT - 0.58) * 0.85 + (macro - 0.55) * 0.30, 0.0, 0.55);
+
+      if (lateralT > 0.60 && pebble < grassProb && cluster > 0.42) {
+        mat = 'foliage';
+        topY = Math.min(8, topY + 1);
+        col = mixHex(tuftGreen, tuftDry, grain * 0.65);
+      } else if (pebble < gravelProb) {
+        mat = 'stone';
+        if (pebble > gravelProb * 0.72) {
+          topY = Math.min(8, topY + 1);
+        }
+        col = mixHex(gravelDark, gravelLight, clamp(cluster * 0.55 + grain * 0.45, 0, 1));
+        if (macro > 0.6) col = mixHex(col, gravelMid, 0.35);
+      } else {
+        mat = 'soil';
+        col = mixHex(earthDark, earthBase, clamp(macro * 0.6 + grain * 0.4, 0, 1));
+      }
+
+      col = scaleHex(col, 0.92 + grain * 0.16);
+      fillColumn(g, x, z, topY, col, mat, earthDark, 'soil');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer 23: tree_pit_mulch_soil — Rich urban tree-pit organic bed of dark
+ * composted loam, shredded dark-cedar bark mulch chips, drainage pebbles,
+ * and subtle shade-moss tufts (world_xz, exact tile_xz wrap).
+ */
+function buildTreePitMulchSoil() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const loamDark = 0x342519;
+  const loamMid = 0x483322;
+  const mulchWarm = 0x624127;
+  const mulchCedar = 0x734b2e;
+  const mossShade = 0x3e5c29;
+  const pebbleCol = 0x726d65;
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const macro = periodicFbm(x, z, 2309);
+      const chipField = periodicNoise(x, z, 20, 40, 2333);
+      const mossPatch = periodicNoise(x, z, 8, 8, 2347);
+      const grain = hash2i(x, z, 2371);
+
+      let topY = 5 + Math.round((macro - 0.5) * 1.6);
+      let mat = 'soil';
+      let col = mixHex(loamDark, loamMid, clamp(macro * 0.7 + grain * 0.3, 0, 1));
+
+      if (chipField > 0.74) {
+        mat = 'timber';
+        topY = Math.min(7, topY + 1);
+        col = mixHex(mulchWarm, mulchCedar, (chipField - 0.74) / 0.26);
+      } else if (mossPatch > 0.76 && macro < 0.56) {
+        mat = 'foliage';
+        col = mixHex(mossShade, 0x4f7133, grain * 0.6);
+      } else if (chipField < 0.085 && macro > 0.45) {
+        mat = 'stone';
+        col = mixHex(pebbleCol, 0x8a847b, grain * 0.5);
+      }
+
+      col = scaleHex(col, 0.90 + grain * 0.20);
+      fillColumn(g, x, z, topY, col, mat, loamDark, 'soil');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+export const CANONICAL_KIT_BUILDERS = Object.freeze({
+  natural_soil: buildNaturalSoil,
+  natural_rock: buildNaturalRock,
+  natural_forest_duff: buildNaturalForestDuff,
+  gutter_channel_stone: buildGutterChannelStone,
+  gutter_iron_grate: buildGutterIronGrate,
+  curb_dressed_stone: buildCurbDressedStone,
+  sidewalk_flagstone: buildSidewalkFlagstone,
+  frontage_apron_tile: buildFrontageApronTile,
+  stair_tread_stone: buildStairTreadStone,
+  bridge_deck_masonry: buildBridgeDeckMasonry,
+  gravel_shoulder: buildGravelShoulder,
+  tree_pit_mulch_soil: buildTreePitMulchSoil,
+});
+
+export function buildCanonicalKitGrid(kitId) {
+  const fn = CANONICAL_KIT_BUILDERS[kitId];
+  if (!fn) {
+    throw new Error(`No canonical generator registered for kitId "${kitId}"`);
+  }
+  return fn();
+}

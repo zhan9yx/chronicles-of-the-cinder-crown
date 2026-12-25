@@ -36,8 +36,39 @@
 //   6. Strictly single-pass AO (`AO`, `AO_LIGHT_AFFECT <= 0.24`), never double-baked in ALBEDO.
 
 // -----------------------------------------------------------------------------
-// 1. Frozen SurfaceZone Enum Constants (`seed_sa_*` prefixed -> zero collisions)
+// 1. Frozen SurfaceZone & 24-Layer Surface Kit Binding v2 Constants
+//    Locked 1:1 with:
+//      - rust/seed_core/src/relief/street_section.rs::surface_kits (`0..=23`)
+//      - data/asset_standards/surface_binding.v2.json
 // -----------------------------------------------------------------------------
+const int SEED_SA_BINDING_VERSION = 2;
+const int SEED_SA_KIT_COUNT       = 24;
+
+const int SEED_SA_KIT_NATURAL_MEADOW        = 0;
+const int SEED_SA_KIT_NATURAL_SOIL          = 1;
+const int SEED_SA_KIT_NATURAL_SCREE         = 2;
+const int SEED_SA_KIT_NATURAL_ROCK          = 3;
+const int SEED_SA_KIT_NATURAL_FOREST_DUFF   = 4;
+const int SEED_SA_KIT_NATURAL_SAND          = 5;
+const int SEED_SA_KIT_ASHLAR_CEREMONIAL     = 6;
+const int SEED_SA_KIT_COBBLE_COMMERCIAL     = 7;
+const int SEED_SA_KIT_COBBLE_RESIDENTIAL    = 8;
+const int SEED_SA_KIT_COBBLE_POST_ROAD      = 9;
+const int SEED_SA_KIT_GUTTER_CHANNEL_STONE  = 10;
+const int SEED_SA_KIT_GUTTER_IRON_GRATE     = 11;
+const int SEED_SA_KIT_CURB_DRESSED_STONE    = 12;
+const int SEED_SA_KIT_SIDEWALK_FLAGSTONE    = 13;
+const int SEED_SA_KIT_FRONTAGE_APRON_TILE   = 14;
+const int SEED_SA_KIT_PLAZA_MOSAIC_ASHLAR   = 15;
+const int SEED_SA_KIT_QUAY_HARBOR_SLAB      = 16;
+const int SEED_SA_KIT_CROSSING_SETT         = 17;
+const int SEED_SA_KIT_STAIR_TREAD_STONE     = 18;
+const int SEED_SA_KIT_BRIDGE_DECK_MASONRY   = 19;
+const int SEED_SA_KIT_RUTTED_EARTH_TRACK    = 20;
+const int SEED_SA_KIT_GRAVEL_SHOULDER       = 21;
+const int SEED_SA_KIT_TRAIL_COMPACTED_DUFF  = 22;
+const int SEED_SA_KIT_TREE_PIT_MULCH_SOIL   = 23;
+
 const int SEED_SA_ZONE_NATURAL     = 0;
 const int SEED_SA_ZONE_CARRIAGEWAY = 1;
 const int SEED_SA_ZONE_GUTTER      = 2;
@@ -142,23 +173,24 @@ float seed_sa_clamp_layer(float raw_layer) {
 }
 
 // Maps 24-kit layer index (0..=23) to canonical semantic material ID for seed_surface_response().
+// Locked 1:1 with data/asset_standards/surface_binding.v2.json (`semanticId`).
 int seed_sa_kit_to_semantic_id(int kit_id, int zone_id) {
-	if (kit_id == 11) {
+	if (kit_id == SEED_SA_KIT_GUTTER_IRON_GRATE) {
 		return 11; // gutter_iron_grate -> iron
 	}
-	if (kit_id == 0) {
+	if (kit_id == SEED_SA_KIT_NATURAL_MEADOW) {
 		return 22; // natural_meadow -> foliage
 	}
-	if (kit_id == 1 || kit_id == 4 || kit_id == 20 || kit_id == 22 || kit_id == 23) {
+	if (kit_id == SEED_SA_KIT_NATURAL_SOIL || kit_id == SEED_SA_KIT_NATURAL_FOREST_DUFF || kit_id == SEED_SA_KIT_RUTTED_EARTH_TRACK || kit_id == SEED_SA_KIT_TRAIL_COMPACTED_DUFF || kit_id == SEED_SA_KIT_TREE_PIT_MULCH_SOIL) {
 		return 23; // soil / forest_duff / rutted_earth / trail / tree_pit -> soil
 	}
-	if (kit_id == 5) {
+	if (kit_id == SEED_SA_KIT_NATURAL_SAND) {
 		return 24; // natural_sand -> sand
 	}
-	if (kit_id == 14) {
+	if (kit_id == SEED_SA_KIT_FRONTAGE_APRON_TILE) {
 		return 6; // frontage_apron_tile -> tile
 	}
-	if (kit_id == 6 || kit_id == 12 || kit_id == 13 || kit_id == 15 || kit_id == 16) {
+	if (kit_id == SEED_SA_KIT_ASHLAR_CEREMONIAL || kit_id == SEED_SA_KIT_CURB_DRESSED_STONE || kit_id == SEED_SA_KIT_SIDEWALK_FLAGSTONE || kit_id == SEED_SA_KIT_PLAZA_MOSAIC_ASHLAR || kit_id == SEED_SA_KIT_QUAY_HARBOR_SLAB) {
 		return 3; // ceremonial ashlar / curb / sidewalk / plaza mosaic / quay slab -> ashlar
 	}
 	if (zone_id == SEED_SA_ZONE_GREENBELT) {

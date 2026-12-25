@@ -1,7 +1,7 @@
 class_name SeedSurfaceArrayLoader
 extends RefCounted
-## Native Godot 4.7 Texture2DArray runtime loader & deterministic 24-layer fallback baker
-## for M1-06 / M1-07 micro-voxel surface kits (80x80 @ 0.05m = 4m x 4m footprint).
+## Native Godot 4.7 Texture2DArray runtime loader with V5-02 strict 24-layer
+## contract verification (80x80 @ 0.05m = 4m x 4m footprint).
 ##
 ## Loads `res://assets/surface_kits/surface_kit_array_manifest.json` (layers 0..=23 baked
 ## at 160x160 or 320x320) into three native `Texture2DArray` resources:
@@ -9,15 +9,21 @@ extends RefCounted
 ##   - `surface_normal` (linear tangent-space RGBA8, box-filtered & unit-renormalized mipmaps)
 ##   - `surface_ormh`   (linear RGBA8: R=AO, G=roughness, B=puddle mask, A=relative height)
 ##
-## When `surface_kit_array_manifest.json` is absent in a minimal test environment, builds
-## a deterministic 24-layer 0.05m micro-voxel procedural fallback aligned 1:1 with Rust
-## `rust/seed_core/src/relief/street_section.rs::surface_kits` (`0..=23`).
+## Enforces 1:1 alignment with `rust/seed_core/src/relief/street_section.rs::surface_kits`,
+## `godot/shaders/seed_surface_array.gdshaderinc`, and `data/asset_standards/surface_binding.v2.json`.
+## Formal/strict loading FORBIDS silent procedural fallback; dev-only fallback requires an
+## explicit flag and marks `fallback_active = true`, `verdict = "DEV_FALLBACK_RED"`.
 
 const DEFAULT_MANIFEST_PATH: String = "res://assets/surface_kits/surface_kit_array_manifest.json"
+const DEFAULT_BINDING_REL_PATH: String = "../data/asset_standards/surface_binding.v2.json"
 const LAYER_COUNT: int = 24
 const GRID_SIZE: int = 80
 const DEFAULT_RESOLUTION: int = 160
 const ALLOWED_RESOLUTIONS: Array[int] = [160, 320]
+const VERDICT_UNINITIALIZED: String = "UNINITIALIZED"
+const VERDICT_STRICT_OK: String = "STRICT_OK"
+const VERDICT_FAILED_STRICT: String = "FAILED_STRICT"
+const VERDICT_DEV_FALLBACK_RED: String = "DEV_FALLBACK_RED"
 
 # Canonical 24-kit ordering locked 1:1 with Rust `surface_kits` (`0..=23`)
 const KIT_NAMES: Array[String] = [
@@ -47,6 +53,100 @@ const KIT_NAMES: Array[String] = [
 	"tree_pit_mulch_soil",    # 23
 ]
 
+# Canonical semantic material IDs locked 1:1 with `seed_sa_kit_to_semantic_id` and `surface_binding.v2.json`
+const KIT_SEMANTIC_IDS: Array[int] = [
+	22, # 0:  natural_meadow -> foliage
+	23, # 1:  natural_soil -> soil
+	2,  # 2:  natural_scree -> stone
+	2,  # 3:  natural_rock -> stone
+	23, # 4:  natural_forest_duff -> soil
+	24, # 5:  natural_sand -> sand
+	3,  # 6:  ashlar_ceremonial -> ashlar
+	2,  # 7:  cobble_commercial -> stone
+	2,  # 8:  cobble_residential -> stone
+	2,  # 9:  cobble_post_road -> stone
+	2,  # 10: gutter_channel_stone -> stone
+	11, # 11: gutter_iron_grate -> iron
+	3,  # 12: curb_dressed_stone -> ashlar
+	3,  # 13: sidewalk_flagstone -> ashlar
+	6,  # 14: frontage_apron_tile -> tile
+	3,  # 15: plaza_mosaic_ashlar -> ashlar
+	3,  # 16: quay_harbor_slab -> ashlar
+	2,  # 17: crossing_sett -> stone
+	2,  # 18: stair_tread_stone -> stone
+	2,  # 19: bridge_deck_masonry -> stone
+	23, # 20: rutted_earth_track -> soil
+	2,  # 21: gravel_shoulder -> stone
+	23, # 22: trail_compacted_duff -> soil
+	23, # 23: tree_pit_mulch_soil -> soil
+]
+
+# Canonical sampling orientations locked 1:1 with `seed_surface_array.gdshaderinc` and `surface_binding.v2.json`
+const KIT_ORIENTATIONS: Array[String] = [
+	"world_xz",    # 0
+	"world_xz",    # 1
+	"world_xz",    # 2
+	"world_xz",    # 3
+	"world_xz",    # 4
+	"world_xz",    # 5
+	"road_sd",     # 6
+	"road_sd",     # 7
+	"road_sd",     # 8
+	"road_sd",     # 9
+	"road_sd",     # 10
+	"road_sd",     # 11
+	"road_sd",     # 12
+	"road_sd",     # 13
+	"road_sd",     # 14
+	"polar_plaza", # 15
+	"road_sd",     # 16
+	"road_sd",     # 17
+	"road_sd",     # 18
+	"road_sd",     # 19
+	"road_sd",     # 20
+	"road_sd",     # 21
+	"road_sd",     # 22
+	"world_xz",    # 23
+]
+
+# Critical semantic material guards preventing regional/extension kit cross-contamination
+const KIT_REQUIRED_MATERIALS: Dictionary = {
+	0: ["foliage"],
+	1: ["soil"],
+	2: ["stone"],
+	3: ["stone"],
+	4: ["soil", "foliage"],
+	5: ["sand"],
+	6: ["ashlar"],
+	7: ["stone"],
+	8: ["stone"],
+	9: ["stone"],
+	10: ["stone"],
+	11: ["iron", "stone"],
+	12: ["ashlar"],
+	13: ["ashlar"],
+	14: ["tile", "ashlar"],
+	15: ["ashlar"],
+	16: ["stone"],
+	17: ["stone", "ashlar"],
+	18: ["stone", "ashlar"],
+	19: ["stone", "ashlar"],
+	20: ["soil"],
+	21: ["stone", "soil"],
+	22: ["soil", "foliage"],
+	23: ["soil", "timber"],
+}
+
+const KIT_FORBIDDEN_MATERIALS: Dictionary = {
+	1: ["glaze", "snow", "ice", "timber"],
+	4: ["snow", "ice", "glaze"],
+	10: ["glaze", "snow", "ice", "timber"],
+	11: ["glaze", "snow", "ice", "timber"],
+	12: ["glaze", "thatch", "snow", "ice"],
+	18: ["glaze", "snow", "ice", "timber", "foliage"],
+	19: ["timber", "glaze", "snow", "ice"],
+}
+
 static var _srgb_to_lin_lut: PackedFloat32Array = PackedFloat32Array()
 static var _lin_to_srgb_lut: PackedByteArray = PackedByteArray()
 
@@ -55,6 +155,11 @@ var surface_normal: Texture2DArray = null
 var surface_ormh: Texture2DArray = null
 var manifest_data: Dictionary = {}
 var loaded_from_manifest: bool = false
+var strict_verified: bool = false
+var fallback_active: bool = false
+var verdict: String = VERDICT_UNINITIALIZED
+var binding_sha256: String = ""
+var verified_layer_hashes: Dictionary = {}
 var layer_count: int = 0
 var resolution: int = DEFAULT_RESOLUTION
 var mip_count: int = 0
@@ -218,33 +323,111 @@ static func generate_box_mip_image(
 	return Image.create_from_data(width, height, true, Image.FORMAT_RGBA8, packed)
 
 
+static func compute_sha256_hex(bytes: PackedByteArray) -> String:
+	var ctx := HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256) != OK:
+		return ""
+	ctx.update(bytes)
+	return ctx.finish().hex_encode()
+
+
+func _reset_failed_strict(err_msg: String) -> bool:
+	surface_albedo = null
+	surface_normal = null
+	surface_ormh = null
+	manifest_data = {}
+	loaded_from_manifest = false
+	strict_verified = false
+	fallback_active = false
+	verdict = VERDICT_FAILED_STRICT
+	binding_sha256 = ""
+	verified_layer_hashes = {}
+	layer_count = 0
+	mip_count = 0
+	last_error = err_msg
+	return false
+
+
+func load_strict(manifest_path: String = DEFAULT_MANIFEST_PATH) -> bool:
+	return load_from_manifest(manifest_path, true)
+
+
 func load_or_generate(
 	manifest_path: String = DEFAULT_MANIFEST_PATH,
-	fallback_resolution: int = DEFAULT_RESOLUTION
+	fallback_resolution: int = DEFAULT_RESOLUTION,
+	allow_dev_fallback: bool = false
 ) -> bool:
-	if FileAccess.file_exists(manifest_path):
-		if load_from_manifest(manifest_path):
-			return true
-	return build_procedural_fallback(fallback_resolution)
+	if load_from_manifest(manifest_path, true):
+		return true
+	var strict_err: String = last_error
+	if not allow_dev_fallback:
+		push_error("[SeedSurfaceArrayLoader] STRICT load failed (silent procedural fallback forbidden): %s" % strict_err)
+		return _reset_failed_strict(strict_err)
+	push_warning("[DEV_FALLBACK_RED] SeedSurfaceArrayLoader falling back to dev-only procedural arrays (%s)" % strict_err)
+	var ok_fb: bool = build_procedural_fallback(fallback_resolution)
+	if ok_fb:
+		last_error = "DEV_FALLBACK_RED: %s" % strict_err
+	return ok_fb
 
 
-func load_from_manifest(manifest_path: String = DEFAULT_MANIFEST_PATH) -> bool:
+func _verify_against_binding_v2(manifest: Dictionary, manifest_path: String) -> String:
+	if manifest_path != DEFAULT_MANIFEST_PATH:
+		return ""
+	var binding_abs: String = ProjectSettings.globalize_path("res://").path_join(DEFAULT_BINDING_REL_PATH)
+	if not FileAccess.file_exists(binding_abs):
+		return ""
+	var raw_binding: String = FileAccess.get_file_as_string(binding_abs)
+	var parsed_b: Variant = JSON.parse_string(raw_binding)
+	if not (parsed_b is Dictionary):
+		return "invalid JSON in surface_binding.v2.json: %s" % binding_abs
+	var binding: Dictionary = parsed_b as Dictionary
+	if int(binding.get("schemaVersion", 0)) != 2:
+		return "surface_binding.v2.json schemaVersion mismatch"
+	var b_layers: Array = binding.get("layers", []) as Array
+	var m_layers: Array = manifest.get("layers", []) as Array
+	if b_layers.size() != LAYER_COUNT or m_layers.size() != LAYER_COUNT:
+		return "binding vs manifest layer count mismatch (%d vs %d)" % [b_layers.size(), m_layers.size()]
+	for idx: int in range(LAYER_COUNT):
+		var bl: Dictionary = b_layers[idx] as Dictionary
+		var ml: Dictionary = m_layers[idx] as Dictionary
+		if int(bl.get("layerIndex", -1)) != idx or str(bl.get("kitId", "")) != str(ml.get("kitId", "")):
+			return "binding v2 layer %d kitId mismatch ('%s' vs '%s')" % [idx, str(bl.get("kitId", "")), str(ml.get("kitId", ""))]
+		if int(bl.get("semanticId", -1)) != int(ml.get("semanticId", -1)):
+			return "binding v2 layer %d semanticId mismatch" % idx
+		if str(bl.get("orientation", "")) != str(ml.get("orientation", "")):
+			return "binding v2 layer %d orientation mismatch" % idx
+		var b_hashes: Dictionary = bl.get("textureHashes", {}) as Dictionary
+		var m_tex: Dictionary = ml.get("textures", {}) as Dictionary
+		for ch: String in ["albedo", "normal", "ormh"]:
+			var expected_h: String = str(b_hashes.get(ch, ""))
+			var m_ch: Dictionary = m_tex.get(ch, {}) as Dictionary
+			var actual_h: String = str(m_ch.get("sha256", ""))
+			if expected_h.is_empty() or expected_h != actual_h:
+				return "binding v2 layer %d %s hash mismatch" % [idx, ch]
+	return ""
+
+
+func load_from_manifest(
+	manifest_path: String = DEFAULT_MANIFEST_PATH,
+	strict_mode: bool = false
+) -> bool:
 	last_error = ""
 	if not FileAccess.file_exists(manifest_path):
-		last_error = "manifest not found: %s" % manifest_path
-		return false
+		return _reset_failed_strict("manifest not found: %s" % manifest_path)
 
 	var raw_text: String = FileAccess.get_file_as_string(manifest_path)
 	var parsed: Variant = JSON.parse_string(raw_text)
 	if not (parsed is Dictionary):
-		last_error = "invalid JSON in manifest: %s" % manifest_path
-		return false
+		return _reset_failed_strict("invalid JSON in manifest: %s" % manifest_path)
 
 	var manifest: Dictionary = parsed as Dictionary
+	var schema_ver: int = int(manifest.get("schemaVersion", 0))
+	var has_layer_specs: bool = manifest.has("layers") and (manifest.get("layers") is Array)
+	var enforce_strict: bool = strict_mode or (manifest_path == DEFAULT_MANIFEST_PATH) or (schema_ver >= 2) or has_layer_specs
+
 	var tex_arrays_v: Variant = manifest.get("textureArrays", null)
 	if not (tex_arrays_v is Dictionary):
-		last_error = "manifest missing textureArrays"
-		return false
+		return _reset_failed_strict("manifest missing textureArrays")
 	var tex_arrays: Dictionary = tex_arrays_v as Dictionary
 
 	var alb_info: Dictionary = tex_arrays.get("surface_albedo", {}) as Dictionary
@@ -256,18 +439,122 @@ func load_from_manifest(manifest_path: String = DEFAULT_MANIFEST_PATH) -> bool:
 	var orm_paths: Array = orm_info.get("layers", []) as Array
 
 	if alb_paths.is_empty() or alb_paths.size() != nrm_paths.size() or alb_paths.size() != orm_paths.size():
-		last_error = "manifest textureArrays layer count mismatch"
-		return false
+		return _reset_failed_strict("manifest textureArrays layer count mismatch")
 
 	var target_res: int = int(manifest.get("resolution", DEFAULT_RESOLUTION))
 	if not ALLOWED_RESOLUTIONS.has(target_res):
+		if enforce_strict:
+			return _reset_failed_strict("invalid manifest resolution: %d" % target_res)
 		target_res = DEFAULT_RESOLUTION
 
 	var base_dir: String = manifest_path.get_base_dir()
+
+	if enforce_strict:
+		if schema_ver < 2:
+			return _reset_failed_strict("strict surface binding requires schemaVersion >= 2, got %d" % schema_ver)
+		if alb_paths.size() != LAYER_COUNT:
+			return _reset_failed_strict("strict manifest must supply exactly %d layers, got %d" % [LAYER_COUNT, alb_paths.size()])
+		if not has_layer_specs:
+			return _reset_failed_strict("strict manifest missing layers[] metadata")
+		var layer_specs: Array = manifest.get("layers", []) as Array
+		if layer_specs.size() != LAYER_COUNT:
+			return _reset_failed_strict("strict manifest layers[] size mismatch: %d != %d" % [layer_specs.size(), LAYER_COUNT])
+
+		var binding_err: String = _verify_against_binding_v2(manifest, manifest_path)
+		if not binding_err.is_empty():
+			return _reset_failed_strict(binding_err)
+
+		var alb_imgs: Array[Image] = []
+		var nrm_imgs: Array[Image] = []
+		var orm_imgs: Array[Image] = []
+		var hash_map: Dictionary = {}
+
+		for idx: int in range(LAYER_COUNT):
+			if not (layer_specs[idx] is Dictionary):
+				return _reset_failed_strict("layer %d metadata is not a Dictionary" % idx)
+			var spec: Dictionary = layer_specs[idx] as Dictionary
+			var spec_idx: int = int(spec.get("layerIndex", -1))
+			if spec_idx != idx:
+				return _reset_failed_strict("layer %d index mismatch: got %d" % [idx, spec_idx])
+
+			var expected_kit: String = KIT_NAMES[idx]
+			var actual_kit: String = str(spec.get("kitId", spec.get("id", "")))
+			var actual_id: String = str(spec.get("id", ""))
+			if actual_kit != expected_kit or actual_id != expected_kit:
+				return _reset_failed_strict("layer %d kitId mismatch: expected '%s', got kitId='%s' id='%s'" % [idx, expected_kit, actual_kit, actual_id])
+
+			var expected_sem: int = KIT_SEMANTIC_IDS[idx]
+			var actual_sem: int = int(spec.get("semanticId", -1))
+			if actual_sem != expected_sem:
+				return _reset_failed_strict("layer %d (%s) semanticId mismatch: expected %d, got %d" % [idx, expected_kit, expected_sem, actual_sem])
+
+			var expected_orient: String = KIT_ORIENTATIONS[idx]
+			var actual_orient: String = str(spec.get("orientation", ""))
+			if actual_orient != expected_orient:
+				return _reset_failed_strict("layer %d (%s) orientation mismatch: expected '%s', got '%s'" % [idx, expected_kit, expected_orient, actual_orient])
+
+			var detected_arr: Array = spec.get("detectedMaterials", []) as Array
+			var detected_set: Dictionary = {}
+			for m_raw: Variant in detected_arr:
+				detected_set[str(m_raw)] = true
+			if KIT_REQUIRED_MATERIALS.has(idx):
+				for req_m: String in KIT_REQUIRED_MATERIALS[idx]:
+					if not detected_set.has(req_m):
+						return _reset_failed_strict("layer %d (%s) missing required material '%s'" % [idx, expected_kit, req_m])
+			if KIT_FORBIDDEN_MATERIALS.has(idx):
+				for forb_m: String in KIT_FORBIDDEN_MATERIALS[idx]:
+					if detected_set.has(forb_m):
+						return _reset_failed_strict("layer %d (%s) contains forbidden material '%s'" % [idx, expected_kit, forb_m])
+
+			var tex_dict: Dictionary = spec.get("textures", {}) as Dictionary
+			var a_meta: Dictionary = tex_dict.get("albedo", {}) as Dictionary
+			var n_meta: Dictionary = tex_dict.get("normal", {}) as Dictionary
+			var o_meta: Dictionary = tex_dict.get("ormh", {}) as Dictionary
+			var a_rel: String = str(alb_paths[idx])
+			var n_rel: String = str(nrm_paths[idx])
+			var o_rel: String = str(orm_paths[idx])
+			if str(a_meta.get("file", "")) != a_rel or str(n_meta.get("file", "")) != n_rel or str(o_meta.get("file", "")) != o_rel:
+				return _reset_failed_strict("layer %d textureArrays path mismatch against layers[%d].textures" % [idx, idx])
+
+			var a_sha: String = str(a_meta.get("sha256", ""))
+			var n_sha: String = str(n_meta.get("sha256", ""))
+			var o_sha: String = str(o_meta.get("sha256", ""))
+			if a_sha.length() != 64 or n_sha.length() != 64 or o_sha.length() != 64:
+				return _reset_failed_strict("layer %d missing valid SHA-256 texture hashes" % idx)
+
+			var a_img: Image = _load_layer_image(base_dir.path_join(a_rel), target_res, false, true, a_sha, true)
+			if a_img == null:
+				return _reset_failed_strict("layer %d albedo verification failed (%s): %s" % [idx, a_rel, last_error])
+			var n_img: Image = _load_layer_image(base_dir.path_join(n_rel), target_res, true, false, n_sha, true)
+			if n_img == null:
+				return _reset_failed_strict("layer %d normal verification failed (%s): %s" % [idx, n_rel, last_error])
+			var o_img: Image = _load_layer_image(base_dir.path_join(o_rel), target_res, false, false, o_sha, true)
+			if o_img == null:
+				return _reset_failed_strict("layer %d ormh verification failed (%s): %s" % [idx, o_rel, last_error])
+
+			alb_imgs.append(a_img)
+			nrm_imgs.append(n_img)
+			orm_imgs.append(o_img)
+			hash_map[idx] = {"albedo": a_sha, "normal": n_sha, "ormh": o_sha}
+
+		if not _upload_texture_arrays(alb_imgs, nrm_imgs, orm_imgs, target_res):
+			return _reset_failed_strict(last_error)
+
+		manifest_data = manifest
+		loaded_from_manifest = true
+		strict_verified = true
+		fallback_active = false
+		verdict = VERDICT_STRICT_OK
+		binding_sha256 = str(manifest.get("bindingSha256", ""))
+		verified_layer_hashes = hash_map
+		return true
+
+	# Legacy schemaVersion=1 non-strict test-probe compatibility path (explicitly marked DEV_FALLBACK_RED)
 	var target_layers: int = maxi(LAYER_COUNT, alb_paths.size())
-	var alb_imgs: Array[Image] = []
-	var nrm_imgs: Array[Image] = []
-	var orm_imgs: Array[Image] = []
+	var leg_alb_imgs: Array[Image] = []
+	var leg_nrm_imgs: Array[Image] = []
+	var leg_orm_imgs: Array[Image] = []
+	var used_padding: bool = false
 
 	for idx: int in range(target_layers):
 		if idx < alb_paths.size():
@@ -275,22 +562,29 @@ func load_from_manifest(manifest_path: String = DEFAULT_MANIFEST_PATH) -> bool:
 			var n_img: Image = _load_layer_image(base_dir.path_join(str(nrm_paths[idx])), target_res, true, false)
 			var o_img: Image = _load_layer_image(base_dir.path_join(str(orm_paths[idx])), target_res, false, false)
 			if a_img == null or n_img == null or o_img == null:
-				last_error = "failed to load PNG layer %d from manifest %s" % [idx, manifest_path]
-				return false
-			alb_imgs.append(a_img)
-			nrm_imgs.append(n_img)
-			orm_imgs.append(o_img)
+				return _reset_failed_strict("failed to load PNG layer %d from manifest %s" % [idx, manifest_path])
+			leg_alb_imgs.append(a_img)
+			leg_nrm_imgs.append(n_img)
+			leg_orm_imgs.append(o_img)
 		else:
+			used_padding = true
 			var fb_layer: Dictionary = _synthesize_layer_images(idx, target_res)
-			alb_imgs.append(fb_layer["albedo"] as Image)
-			nrm_imgs.append(fb_layer["normal"] as Image)
-			orm_imgs.append(fb_layer["ormh"] as Image)
+			leg_alb_imgs.append(fb_layer["albedo"] as Image)
+			leg_nrm_imgs.append(fb_layer["normal"] as Image)
+			leg_orm_imgs.append(fb_layer["ormh"] as Image)
 
-	if not _upload_texture_arrays(alb_imgs, nrm_imgs, orm_imgs, target_res):
-		return false
+	if not _upload_texture_arrays(leg_alb_imgs, leg_nrm_imgs, leg_orm_imgs, target_res):
+		return _reset_failed_strict(last_error)
 
 	manifest_data = manifest
 	loaded_from_manifest = true
+	strict_verified = false
+	fallback_active = used_padding
+	verdict = VERDICT_DEV_FALLBACK_RED if used_padding else VERDICT_FAILED_STRICT
+	binding_sha256 = ""
+	verified_layer_hashes = {}
+	if used_padding:
+		push_warning("[DEV_FALLBACK_RED] Legacy schemaVersion=1 partial manifest (%s) padded procedurally; forbidden for formal acceptance" % manifest_path)
 	return true
 
 
@@ -314,10 +608,10 @@ func build_procedural_fallback(target_resolution: int = DEFAULT_RESOLUTION) -> b
 		orm_imgs[kit_idx] = layer_set["ormh"] as Image
 
 	if not _upload_texture_arrays(alb_imgs, nrm_imgs, orm_imgs, eff_res):
-		return false
+		return _reset_failed_strict(last_error)
 
 	manifest_data = {
-		"schemaVersion": 1,
+		"schemaVersion": 2,
 		"generator": "SeedSurfaceArrayLoader.build_procedural_fallback",
 		"footprintM": [4, 4],
 		"voxelGrid": [GRID_SIZE, GRID_SIZE],
@@ -326,8 +620,15 @@ func build_procedural_fallback(target_resolution: int = DEFAULT_RESOLUTION) -> b
 		"layerCount": LAYER_COUNT,
 		"mipCount": mip_count,
 		"filterTarget": "filter_nearest_mipmap_anisotropic",
+		"fallbackActive": true,
+		"verdict": VERDICT_DEV_FALLBACK_RED,
 	}
 	loaded_from_manifest = false
+	strict_verified = false
+	fallback_active = true
+	verdict = VERDICT_DEV_FALLBACK_RED
+	binding_sha256 = ""
+	verified_layer_hashes = {}
 	return true
 
 
@@ -376,6 +677,10 @@ func get_summary() -> Dictionary:
 	return {
 		"ready": is_ready(),
 		"loaded_from_manifest": loaded_from_manifest,
+		"strict_verified": strict_verified,
+		"fallback_active": fallback_active,
+		"verdict": verdict,
+		"binding_sha256": binding_sha256,
 		"layer_count": layer_count,
 		"resolution": resolution,
 		"mip_count": mip_count,
@@ -387,20 +692,33 @@ func _load_layer_image(
 	path: String,
 	target_res: int,
 	is_normal: bool,
-	is_srgb: bool
+	is_srgb: bool,
+	expected_sha256: String = "",
+	strict_dimensions: bool = false
 ) -> Image:
 	if not FileAccess.file_exists(path):
+		last_error = "missing texture file: %s" % path
 		return null
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty():
+		last_error = "empty texture file: %s" % path
 		return null
+	if not expected_sha256.is_empty():
+		var actual_sha: String = compute_sha256_hex(bytes)
+		if actual_sha != expected_sha256:
+			last_error = "SHA-256 mismatch for %s (actual=%s expected=%s)" % [path, actual_sha, expected_sha256]
+			return null
 	var src := Image.new()
 	var err: Error = src.load_png_from_buffer(bytes)
 	if err != OK:
+		last_error = "invalid PNG image (%d): %s" % [int(err), path]
 		return null
 	if src.get_format() != Image.FORMAT_RGBA8:
 		src.convert(Image.FORMAT_RGBA8)
 	if src.get_width() != target_res or src.get_height() != target_res:
+		if strict_dimensions:
+			last_error = "resolution mismatch for %s (%dx%d != %dx%d)" % [path, src.get_width(), src.get_height(), target_res, target_res]
+			return null
 		src.resize(target_res, target_res, Image.INTERPOLATE_NEAREST)
 	if src.has_mipmaps():
 		src.clear_mipmaps()
