@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.0`, evolved `2026-12-25` across **`104` 5-Capital flagship & top-frequency street buildings** [`88/88` flagship landmarks + `16` top-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.1`, evolved `2026-12-25` across **`108` 5-Capital flagship & top-frequency street buildings** [`88/88` flagship landmarks + `20` top-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, and `15` Tier-S zero-pop creatures on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,11 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.1` (`2026-12-25`, Batch L2-Arch #27 `ff8b3313`, crossing `108` Single-Gold `0.0625m` 5-Capital Buildings — `1.05M` `matte_voxel` -> `0`)**:
+  - **Asymmetric `Math.floor()` Glazing Offset on `rear`/`left` (`sign === -1`) Faces**: Because `VoxelCraftKernel` maps voxel `i` to `[i - cx, i + 1 - cx] * VS`, omitting the `+0.5` voxel-center offset (`plane + sign * d`) makes `rear`/`left` panes at `d = -2.8` floor into the same negative integer cell as `d = -1` exterior mullions (false occlusion on `100%` of rear/left windows while front/right pass). Always place glazing at `plane + 0.5 + sign * d` (`d = -3.0`), mullions at `d = -1..0`, and luminous backing at `d = -5`.
+  - **Greedy-Meshed Crossbar Pin Collar Law (`maxClothPinGapVoxels: 0.00`)**: A single-material greedy-meshed crossbar emits vertices only at its endpoints/midpoint, leaving `t = ±0.4` cloth pins `~1.0-1.41 vox` from the nearest occupancy vertex. Stamp contrasting `brass`/`forged_metal` collars directly at `t = -0.4, 0, +0.4` on every mounting bar (including forge-apron racks and porch valances), with `gy = rodY + 0.5 - (h * 0.5) / VS` and `gz = barFront + 0.5`.
+  - **Undefined Palette Keys & Shutter/Apse/Turret Banner Clearance**: Audit every `P.*` reference against `buildPalette()` (missing `P.pRoofDark` silently broke dormer tiles on `la07_council_chamber`), and visually confirm in 6-view contact sheets that banners sit strictly on solid window-free corner piers or below-window masonry belts (`y <= windowBase - 12`), never draping across shutters, octagonal turret windows, or projecting rear apse lancets.
 
 - **`v2.0` (`2026-12-25`, Batches L2-Arch #24-#26 `e21f7056` / `23472e7e` / `533219f1`, crossing `104` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **Legacy 6-Arg `g.clear()` & Un-Invoked `paint()` Closures**: Legacy `la*` scripts frequently contain 6-arg `g.clear(x0,y0,z0,x1,y1,z1)` calls (which silently ignore args 4-6 and seal doors, dormers, basins, and chimney flues solid) and helpers returning un-invoked `paint()` closures `(x,y,z) => color` (rendering slate roofs flat grey-beige). Always convert multi-voxel clears to `g.clearBox(...)` and confirm color helpers return numeric `0xRRGGBB` values.
