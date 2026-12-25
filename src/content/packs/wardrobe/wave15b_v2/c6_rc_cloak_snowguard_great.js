@@ -2,8 +2,7 @@
  * @file src/content/packs/wardrobe/wave15b_v2/c6_rc_cloak_snowguard_great.js
  * Wave-27D Hero Wearable v3 Cloak (G-OPT13, L4): Snowguard Greatcloak.
  * Heavy storm-slate winter greatcloak with plush wolf-fur mantle, deep vertical pleats,
- * fur hem trim, and rear leather-and-steel clasp straps.
- * Motion-verified smooth-inner-lining vertical hang & scooped nape collar across all 14 admitted races.
+ * fur hem trim, and twin front throat straps with forged-metal clasp.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
@@ -21,8 +20,8 @@ const GREAT_CLOTH = Object.freeze([
     socketId: 'cape.root',
     anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
     anchorOffset: Object.freeze([0, -0.02, -0.14]),
-    widthM: 0.52,
-    heightM: 1.08,
+    widthM: 0.56,
+    heightM: 1.15,
     pinnedEdge: 'top',
     gridSize: Object.freeze([10, 12]),
     thicknessM: 0.022,
@@ -78,11 +77,6 @@ function shadeBlock(baseHex, x, y, z, step, variance) {
   return scaleLinearHex(baseHex, factor);
 }
 
-function weaveGrain(baseHex, x, y, z) {
-  const f = ((x + y * 2 + z) & 3) === 0 ? 1.04 : ((x - y) & 3) === 0 ? 0.95 : 1.0;
-  return scaleLinearHex(baseHex, f);
-}
-
 function buildWearableData(options = {}) {
   const dp = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
   const slate = normalizeHexNumber(dp.primary, 0x3b4d5e);
@@ -106,8 +100,8 @@ function buildWearableData(options = {}) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 129 && (iz >= 0 || !cloth)) return;
-    if (cloth && iz > -15) return;
+    if (iy < 128 && iz > -6) return;
+    if (cloth && iz > -14) return;
     const entry = {
       x: ix,
       y: iy,
@@ -121,79 +115,63 @@ function buildWearableData(options = {}) {
     map.set(`${ix},${iy},${iz}`, entry);
   };
 
-  // 1) Near-vertical pleated winter greatcloak drape (y = 39..139, strictly z <= -16, cloth: true)
-  // Smooth monotonic cylindrical inner lining (zInner) keeps XPBD lattice edge lengths <= 5cm,
-  // while deep sculpted winter wool pleats protrude strictly on the outer -Z face (zInner..zOuter).
-  for (let y = 39; y <= 139; y += 1) {
-    const t = (139 - y) / 100;
-    const halfW = 13.5 + Math.pow(t, 0.9) * 11.0; // 13.5 -> 24.5 (sizeX = 0.50m)
-    const zBaseInner = -16.0 - t * 3.0; // smooth monotonic -16.0 -> -19.0
-    const isFurHem = y <= 46;
+  // Rear pleated winter greatcloak drape (y=34..145, strictly z <= -16, cloth: true)
+  for (let y = 34; y <= 145; y += 1) {
+    const t = (145 - y) / 111;
+    const halfW = 13 + t * 13;
+    const zBase = -18 - t * 12;
+    const isFurHem = y <= 41;
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
       const nx = x / Math.max(1, halfW);
-      // Smooth inner lining curved slightly around torso (zero oscillation -> minimal XPBD chord length)
-      const zInner = Math.min(-16, Math.round(zBaseInner + nx * nx * 1.0));
-      // Deep vertical box-pleats sculpted strictly outward (-Z) on the exterior face
-      const pleatWave = Math.cos(nx * Math.PI * 5);
-      const pleatExtra = pleatWave > 0.25 ? 2 : (pleatWave > -0.35 ? 1 : 0);
-      const hemExtra = isFurHem ? 1 : 0;
-      const thick = 2 + pleatExtra + hemExtra;
-      const inDeepFold = pleatWave < -0.3;
+      const pleatWave = Math.cos(nx * Math.PI * 5) * (0.9 + t * 1.4);
+      const zCenter = Math.round(zBase + pleatWave + nx * nx * 2.5);
+      const inDeepFold = pleatWave < -0.35;
       const isEdgeTrim = Math.abs(Math.abs(x) - halfW) <= 1.2;
-
-      for (let dz = 0; dz < thick; dz += 1) {
-        const pz = zInner - dz;
+      for (let dz = 0; dz <= 1; dz += 1) {
+        const pz = Math.min(-16, zCenter - dz);
         if (isFurHem) {
-          const fc = (y <= 41 || dz >= thick - 1) ? shadeBlock(snowShade, x, y, pz, 2, 0.05) : shadeBlock(snow, x, y, pz, 2, 0.04);
-          put(x, y, pz, weaveGrain(fc, x, y, pz), 'fur', true);
+          const fc = (y <= 36 || dz === 1) ? shadeBlock(snowShade, x, y, pz, 3, 0.05) : shadeBlock(snow, x, y, pz, 3, 0.04);
+          put(x, y, pz, fc, 'fur', true);
         } else if (isEdgeTrim) {
-          put(x, y, pz, weaveGrain(shadeBlock(snowShade, x, y, pz, 2, 0.04), x, y, pz), 'fur', true);
+          put(x, y, pz, shadeBlock(snowShade, x, y, pz, 2, 0.04), 'fur', true);
         } else {
-          const base = inDeepFold ? slateDark : (dz === thick - 1 && Math.abs(nx) < 0.78 ? slateLight : slate);
-          put(x, y, pz, weaveGrain(shadeBlock(base, x, y, pz, 2, 0.06), x, y, pz), 'fabric', true);
+          const base = inDeepFold ? slateDark : (dz === 0 && Math.abs(nx) < 0.7 ? slateLight : slate);
+          put(x, y, pz, shadeBlock(base, x, y, pz, 4, 0.06), 'fabric', true);
         }
       }
     }
   }
 
-  // 2) Plush wolf-fur mantle spanning upper back with scooped nape (rigid, y = 136..146)
-  // Scooped nape ceiling obeys myconid native_fit fungal_cap & drow head & gnome long_ears clearance:
-  // |x|<=5 => y<=139; |x|<=9 => y<=140; |x|<=13 => y<=142; |x|>=14 => y<=146 (outer shoulder fur crests).
-  for (let y = 136; y <= 146; y += 1) {
-    const rx = 16.5;
-    for (let x = -16; x <= 16; x += 1) {
-      const ax = Math.abs(x);
-      if (ax > rx) continue;
-      if (ax <= 5 && y > 139) continue;
-      if (ax <= 9 && y > 140) continue;
-      if (ax <= 13 && y > 142) continue;
-      const zFront = (ax >= 14 && y >= 141) ? -12 : -14;
-      const bolsterDepth = (y >= 137 && y <= 140) ? -29 : (y <= 142 ? -24 : -20);
-      for (let z = bolsterDepth; z <= zFront; z += 1) {
-        const tuft = Math.sin(x * 0.55 + y * 0.65) * 0.8;
-        const rz = Math.max(3.5, Math.abs(bolsterDepth - zFront) * 0.52);
-        const zMid = 0.5 * (bolsterDepth + zFront);
-        if (z < -16 && ((ax / Math.max(5, rx + tuft)) ** 2 + ((z - zMid) / rz) ** 2) > 1.05) continue;
-        const isLower = y <= 137;
-        const isCrest = y >= 142 || z <= bolsterDepth + 2;
+  // Compact plush wolf-fur mantle spanning upper back (rigid, y=141..149, |x|<=13.5, z=-23..-15)
+  for (let y = 141; y <= 149; y += 1) {
+    const f = (y - 141) / 8;
+    const rx = 13.5 - f * 4.5;
+    const rz = 4.5 + (1 - f) * 2.0;
+    for (let x = -14; x <= 13; x += 1) {
+      for (let z = -23; z <= -15; z += 1) {
+        const tuft = Math.sin(x * 0.55 + y * 0.65) * 0.9;
+        const dist = (x / Math.max(4, rx + tuft)) ** 2 + ((z + 18.5) / Math.max(2.5, rz)) ** 2;
+        if (dist > 1.0) continue;
+        const isLower = y <= 143;
+        const isCrest = y >= 147;
         const col = isLower
-          ? shadeBlock(snowShade, x, y, z, 2, 0.06)
-          : shadeBlock(isCrest ? snow : snowShade, x, y, z, 2, 0.06);
-        put(x, y, z, weaveGrain(col, x, y, z), 'fur', false);
+          ? shadeBlock(snowShade, x, y, z, 2, 0.05)
+          : shadeBlock(isCrest ? snow : snowShade, x, y, z, 3, 0.05);
+        put(x, y, z, col, 'fur', false);
       }
     }
   }
 
-  // 3) Rear leather-and-steel mantle clasp straps locking fur mantle into pleated drape (y = 136..139, z = -15..-20)
-  for (let y = 136; y <= 139; y += 1) {
+  // Rear leather-and-steel mantle clasp straps locking fur mantle into pleated drape (y=140..146, z=-19..-16)
+  for (let y = 140; y <= 146; y += 1) {
     for (let x = -4; x <= 4; x += 1) {
-      const isBuckle = Math.abs(x) <= 2 && y >= 137 && y <= 139;
-      put(x, y, -15, shadeBlock(isBuckle ? steel : hide, x, y, -15, 2, 0.05), isBuckle ? 'forged_metal' : 'timber', false);
+      const isBuckle = Math.abs(x) <= 2 && y >= 141 && y <= 145;
       put(x, y, -16, shadeBlock(isBuckle ? steel : hide, x, y, -16, 2, 0.05), isBuckle ? 'forged_metal' : 'timber', false);
+      put(x, y, -17, shadeBlock(isBuckle ? steel : hide, x, y, -17, 2, 0.05), isBuckle ? 'forged_metal' : 'timber', false);
     }
   }
   for (const sx of [-7, 7]) {
-    for (let y = 136; y <= 139; y += 1) {
+    for (let y = 140; y <= 145; y += 1) {
       put(sx, y, -18, shadeBlock(hide, sx, y, -18, 2, 0.06), 'timber', false);
       put(sx, y, -19, shadeBlock(steel, sx, y, -19, 2, 0.05), 'forged_metal', false);
     }
