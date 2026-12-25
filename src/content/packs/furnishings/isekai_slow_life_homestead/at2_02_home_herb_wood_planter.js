@@ -28,8 +28,10 @@ const DIM_X = 104;
 const DIM_Y = 70;
 const DIM_Z = 68;
 
-const MAT_WOOD = 'wood';
-const MAT_METAL = 'metal';
+const MAT_WOOD = 'timber';
+const MAT_METAL = 'brass';
+const MAT_SOIL = 'soil';
+const MAT_GRAVEL = 'sand';
 
 const SURFACE_TOP_Y = 0.49; // y = 35 * 0.014m (flush front-right oak snipping deck)
 
@@ -254,8 +256,8 @@ function buildSteppedPlanterTroughs(g, P, coarse) {
     }
 
     // Thin gravel drainage bed + bare aerated fertile dark-loam soil bed (ZERO baked plants!)
-    g.box(11, T.y0 + 3, T.z0 + 3, T.soilX1, T.y0 + 4, T.z1 - 3, P.gravelDrain);
-    g.box(11, T.y0 + 5, T.z0 + 3, T.soilX1, T.y1 - 3, T.z1 - 3, P.soilLoam);
+    g.box(11, T.y0 + 3, T.z0 + 3, T.soilX1, T.y0 + 4, T.z1 - 3, P.gravelDrain, MAT_GRAVEL);
+    g.box(11, T.y0 + 5, T.z0 + 3, T.soilX1, T.y1 - 3, T.z1 - 3, P.soilLoam, MAT_SOIL);
 
     // Internal oak compartment dividers
     for (const dx of T.dividers) {
@@ -371,7 +373,7 @@ function _w7CraftPaint(g, defaultPreset = 'thatch') {
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
     if (/timber|wood|oak|birch|bark|bamboo|walnut/.test(k)) return 'timber';
-    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
+    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock|sand|gravel/.test(k)) return 'ashlar';
     if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
     if (/tile|brick/.test(k)) return 'tile';
     if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';

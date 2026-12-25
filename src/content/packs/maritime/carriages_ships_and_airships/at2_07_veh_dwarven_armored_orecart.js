@@ -33,6 +33,8 @@ const DIM_Y = 54;
 const DIM_Z = 96;
 
 const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_TIMBER = 'timber';
 
 const SURFACE_TOP_Y = 0.528; // Empty ribbed steel ore hopper floor at y = 22 * 0.024m
 
@@ -294,7 +296,7 @@ function buildFlangedWheel(g, P, wx, wz, flangeInnerDir) {
     }
   }
   // Bronze axle hub cap projecting outward
-  g.box(wx - 2, cy - 1, wz - 1, wx + 2, cy + 1, wz + 1, P.bronzeBright, MAT_METAL);
+  g.box(wx - 2, cy - 1, wz - 1, wx + 2, cy + 1, wz + 1, P.bronzeBright, MAT_BRASS);
 }
 
 function buildOreCartVoxels(g, P) {
@@ -306,13 +308,13 @@ function buildOreCartVoxels(g, P) {
     g.box(8, 7, wz - 1, 51, 9, wz + 1, P.ironDeep, MAT_METAL);
     for (const jx of [14, 45]) {
       g.box(jx - 2, 9, wz - 3, jx + 2, 14, wz + 3, P.ironPlate, MAT_METAL);
-      g.box(jx - 1, 10, wz - 4, jx + 1, 13, wz + 4, P.bronzeAged, MAT_METAL);
+      g.box(jx - 1, 10, wz - 4, jx + 1, 13, wz + 4, P.bronzeAged, MAT_BRASS);
     }
   }
 
   // 2. Heavy riveted iron & dark-oak chassis undercarriage (y = 13..19, x = 13..46, z = 12..83)
-  g.box(13, 14, 14, 17, 19, 81, P.oakDeep);
-  g.box(42, 14, 14, 46, 19, 81, P.oakDeep);
+  g.box(13, 14, 14, 17, 19, 81, P.oakDeep, MAT_TIMBER);
+  g.box(42, 14, 14, 46, 19, 81, P.oakDeep, MAT_TIMBER);
   g.box(17, 15, 16, 42, 18, 79, P.ironDeep, MAT_METAL);
   // Cross-frame iron reinforcement beams
   for (const cz of [20, 36, 59, 75]) {
@@ -321,8 +323,8 @@ function buildOreCartVoxels(g, P) {
 
   // Under-chassis locked iron tool chest tucked between the two axles (z = 41..54, y = 11..16)
   g.box(20, 11, 41, 39, 16, 54, P.ironDeep, MAT_METAL);
-  g.box(21, 12, 42, 38, 15, 53, P.oakMain);
-  g.box(28, 12, 54, 31, 15, 55, P.bronzeBright, MAT_METAL);
+  g.box(21, 12, 42, 38, 15, 53, P.oakMain, MAT_TIMBER);
+  g.box(28, 12, 54, 31, 15, 55, P.bronzeBright, MAT_BRASS);
 
   // 3. Front & rear cast-iron ramming buffer beams + heavy coupling hooks (z = 4..13 & 82..91)
   for (const [bz0, bz1, hookZ0, hookZ1] of [
@@ -336,7 +338,7 @@ function buildOreCartVoxels(g, P) {
       g.box(px - 2, 14, bz0 - 1, px + 2, 18, bz1 + 1, P.steelLight, MAT_METAL);
     }
     // Central forged-iron coupling draw-hook & clevis ring
-    g.box(28, 15, hookZ0, 31, 17, hookZ1, P.bronzeAged, MAT_METAL);
+    g.box(28, 15, hookZ0, 31, 17, hookZ1, P.bronzeAged, MAT_BRASS);
     g.box(27, 15, hookZ0, 32, 17, hookZ0 + 1, P.steelLight, MAT_METAL);
   }
 
@@ -371,8 +373,8 @@ function buildOreCartVoxels(g, P) {
     // Rivet stud accents on ribs every 5 voxels
     if ((y - 22) % 5 === 0) {
       for (const rz of [34, 61]) {
-        g.box(xL - 1, y, rz, xL - 1, y, rz, P.bronzeBright, MAT_METAL);
-        g.box(xR + 1, y, rz, xR + 1, y, rz, P.bronzeBright, MAT_METAL);
+        g.box(xL - 1, y, rz, xL - 1, y, rz, P.bronzeBright, MAT_BRASS);
+        g.box(xR + 1, y, rz, xR + 1, y, rz, P.bronzeBright, MAT_BRASS);
       }
     }
   }
@@ -386,7 +388,7 @@ function buildOreCartVoxels(g, P) {
   // Rear tailgate dump-lock bar & twin bronze locking pins (z = 81..84)
   g.box(16, 23, 81, 43, 25, 83, P.ironDeep, MAT_METAL);
   for (const lx of [19, 40]) {
-    g.box(lx - 1, 22, 82, lx + 1, 28, 84, P.bronzeBright, MAT_METAL);
+    g.box(lx - 1, 22, 82, lx + 1, 28, 84, P.bronzeBright, MAT_BRASS);
   }
 
   // 5. Side bronze geometric dwarven crest plaques on left & right flanks (y = 30..40, z = 41..54)
@@ -394,21 +396,21 @@ function buildOreCartVoxels(g, P) {
     [10, 9],
     [49, 50],
   ]) {
-    g.box(px, 31, 41, outerX, 39, 54, P.bronzeAged, MAT_METAL);
-    g.box(outerX, 33, 43, outerX, 37, 52, P.bronzeBright, MAT_METAL);
+    g.box(px, 31, 41, outerX, 39, 54, P.bronzeAged, MAT_BRASS);
+    g.box(outerX, 33, 43, outerX, 37, 52, P.bronzeBright, MAT_BRASS);
     g.box(outerX, 34, 46, outerX, 36, 49, P.ironDeep, MAT_METAL);
   }
 
   // 6. Right-side ratcheted handbrake lever assembly (x = 49..55, z = 58..68)
   g.box(49, 16, 58, 51, 23, 68, P.ironDeep, MAT_METAL);
-  g.box(51, 19, 62, 53, 22, 64, P.bronzeAged, MAT_METAL);
+  g.box(51, 19, 62, 53, 22, 64, P.bronzeAged, MAT_BRASS);
   // Slanted handbrake push-lever rising from pivot (y = 20, z = 63) to handle (y = 35, z = 69)
   for (let s = 0; s <= 14; s += 1) {
     const ly = 20 + s;
     const lz = 63 + Math.floor(s * 0.4);
     g.box(52, ly, lz, 53, ly, lz + 1, P.steelLight, MAT_METAL);
   }
-  g.box(51, 35, 68, 55, 36, 70, P.bronzeBright, MAT_METAL);
+  g.box(51, 35, 68, 55, 36, 70, P.bronzeBright, MAT_BRASS);
 }
 
 function alignFloorToZero(handle) {

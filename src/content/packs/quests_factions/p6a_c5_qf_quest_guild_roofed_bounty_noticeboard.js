@@ -69,26 +69,26 @@ function buildGuildBountyNoticeboardGrid(isHighDetail) {
   const lampGlow = shadeColorHex(0xffe28a, 1.0); // emissive_guild_lantern
 
   // 1. Grounded stepped dressed-stone plinth (flush on y = 0)
-  g.box(8, 0, 14, 103, 5, 49, stonePlinth);
-  g.box(12, 6, 18, 99, 9, 45, stoneCap);
+  g.box(8, 0, 14, 103, 5, 49, stonePlinth, 'ashlar');
+  g.box(12, 6, 18, 99, 9, 45, stoneCap, 'ashlar');
 
   // 2. Twin heavy mortised oak posts, stone shoe collars & diagonal knee braces (y=10..96)
   for (const px of [16, 88]) {
-    g.box(px - 1, 10, 27, px + 8, 15, 36, stonePlinth);
-    g.box(px, 15, 28, px + 7, 96, 35, oakHeavy);
+    g.box(px - 1, 10, 27, px + 8, 15, 36, stonePlinth, 'ashlar');
+    g.box(px, 15, 28, px + 7, 96, 35, oakHeavy, 'timber');
     // Iron post bands
     g.box(px - 1, 30, 27, px + 8, 32, 36, ironDark, 'forged_metal');
     g.box(px - 1, 86, 27, px + 8, 88, 36, ironDark, 'forged_metal');
     // Front & rear diagonal foot braces
     for (let s = 0; s < 10; s += 1) {
-      g.box(px + 1, 10 + s, 19 + s, px + 6, 12 + s, 21 + s, oakHeavy);
-      g.box(px + 1, 10 + s, 42 - s, px + 6, 12 + s, 44 - s, oakHeavy);
+      g.box(px + 1, 10 + s, 19 + s, px + 6, 12 + s, 21 + s, oakHeavy, 'timber');
+      g.box(px + 1, 10 + s, 42 - s, px + 6, 12 + s, 44 - s, oakHeavy, 'timber');
     }
   }
 
   // 3. Broad framed double-sided bounty noticeboard panel (x=24..87, y=32..87, z=29..34)
-  g.box(23, 30, 28, 88, 89, 35, oakHeavy);
-  g.box(26, 33, 29, 85, 86, 34, corkBoard);
+  g.box(23, 30, 28, 88, 89, 35, oakHeavy, 'timber');
+  g.box(26, 33, 29, 85, 86, 34, corkBoard, 'timber');
   // Decorative forged-iron corner gussets
   for (const [gx, gy] of [[23, 30], [84, 30], [23, 85], [84, 85]]) {
     g.box(gx, gy, 27, gx + 4, gy + 4, 36, ironDark, 'forged_metal');
@@ -104,15 +104,15 @@ function buildGuildBountyNoticeboardGrid(isHighDetail) {
     [66, 38, 81, 56, paperAged, false],
   ];
   for (const [x0, y0, x1, y1, pCol, hasWax] of frontPosters) {
-    g.box(x0, y0, 35, x1, y1, 35, pCol);
+    g.box(x0, y0, 35, x1, y1, 35, pCol, 'fabric');
     // Brass pin head at top center
     const midX = Math.floor((x0 + x1) * 0.5);
-    g.box(midX, y1 - 1, 36, midX + 1, y1, 36, bronzeGold, 'forged_metal');
+    g.box(midX, y1 - 1, 36, midX + 1, y1, 36, bronzeGold, 'brass');
     // Ink script lines
-    g.box(x0 + 2, y1 - 5, 36, x1 - 2, y1 - 4, 36, inkDark);
-    g.box(x0 + 2, y1 - 9, 36, x1 - 4, y1 - 8, 36, inkDark);
+    g.box(x0 + 2, y1 - 5, 36, x1 - 2, y1 - 4, 36, inkDark, 'fabric');
+    g.box(x0 + 2, y1 - 9, 36, x1 - 4, y1 - 8, 36, inkDark, 'fabric');
     if (hasWax) {
-      g.box(x1 - 4, y0 + 2, 36, x1 - 2, y0 + 4, 36, waxRed);
+      g.box(x1 - 4, y0 + 2, 36, x1 - 2, y0 + 4, 36, waxRed, 'glaze');
     }
   }
   // Rear-face posters
@@ -124,21 +124,21 @@ function buildGuildBountyNoticeboardGrid(isHighDetail) {
     [56, 38, 70, 55, paperAged],
   ];
   for (const [x0, y0, x1, y1, pCol] of rearPosters) {
-    g.box(x0, y0, 28, x1, y1, 28, pCol);
-    g.box(x0 + 2, y1 - 5, 27, x1 - 2, y1 - 4, 27, inkDark);
-    g.box(x1 - 4, y0 + 2, 27, x1 - 2, y0 + 4, 27, waxRed);
+    g.box(x0, y0, 28, x1, y1, 28, pCol, 'fabric');
+    g.box(x0 + 2, y1 - 5, 27, x1 - 2, y1 - 4, 27, inkDark, 'fabric');
+    g.box(x1 - 4, y0 + 2, 27, x1 - 2, y0 + 4, 27, waxRed, 'glaze');
   }
 
   // 5. Guild bronze shield crest mounted on upper front lintel & wrought-iron hanging lantern on West post
-  g.box(49, 86, 35, 62, 95, 37, bronzeGold, 'forged_metal');
-  g.box(51, 88, 37, 60, 93, 38, waxRed);
-  g.box(54, 89, 38, 57, 92, 38, bronzeGold, 'forged_metal');
+  g.box(49, 86, 35, 62, 95, 37, bronzeGold, 'brass');
+  g.box(51, 88, 37, 60, 93, 38, waxRed, 'glaze');
+  g.box(54, 89, 38, 57, 92, 38, bronzeGold, 'brass');
 
   // Iron scroll bracket & glowing guild lantern projecting from West post
   g.box(4, 82, 31, 16, 84, 32, ironDark, 'forged_metal');
   g.box(8, 78, 31, 15, 81, 32, ironDark, 'forged_metal');
   g.box(5, 68, 28, 11, 70, 34, ironDark, 'forged_metal');
-  g.box(6, 70, 29, 10, 77, 33, lampGlow);
+  g.box(6, 70, 29, 10, 77, 33, lampGlow, 'emissive_rune');
   g.box(5, 77, 28, 11, 79, 34, ironDark, 'forged_metal');
 
   // 6. Full overhanging pitched terracotta-tile gable roof canopy (y=94..122)
@@ -148,16 +148,16 @@ function buildGuildBountyNoticeboardGrid(isHighDetail) {
     const zB = 10 + step;
     if (zB > zF) break;
     // Timber gable end trusses
-    g.box(15, ry, zB, 23, ry, zF, oakHeavy);
-    g.box(88, ry, zB, 96, ry, zF, oakHeavy);
+    g.box(15, ry, zB, 23, ry, zF, oakHeavy, 'timber');
+    g.box(88, ry, zB, 96, ry, zF, oakHeavy, 'timber');
     // Terracotta shingle slopes overhanging both ends
-    g.box(6, ry, zF - 2, 105, ry + 1, zF, tileRoof);
-    g.box(6, ry, zB, 105, ry + 1, zB + 2, tileRoof);
+    g.box(6, ry, zF - 2, 105, ry + 1, zF, tileRoof, 'tile');
+    g.box(6, ry, zB, 105, ry + 1, zB + 2, tileRoof, 'tile');
   }
   // Terracotta ridge cap & gilded guild finials at both roof ends
-  g.box(5, 115, 30, 106, 118, 33, tileRidge);
-  g.box(6, 118, 30, 10, 122, 33, bronzeGold, 'forged_metal');
-  g.box(101, 118, 30, 105, 122, 33, bronzeGold, 'forged_metal');
+  g.box(5, 115, 30, 106, 118, 33, tileRidge, 'tile');
+  g.box(6, 118, 30, 10, 122, 33, bronzeGold, 'brass');
+  g.box(101, 118, 30, 105, 122, 33, bronzeGold, 'brass');
 
   return g;
 }

@@ -31,6 +31,10 @@ const CX = 56;
 const CZ = 48;
 
 const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_TIMBER = 'timber';
+const MAT_MARBLE = 'ashlar';
+const MAT_FABRIC = 'fabric';
 
 const SURFACE_TOP_Y = +((42 + 1) * VS).toFixed(4); // 0.774m round bistro tabletop surface
 const SEAT_TOP_Y = +((24 + 1) * VS).toFixed(4); // 0.45m bistro chair seat surface
@@ -361,7 +365,7 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
   }
   fillDisk(g, CX, 4, 16, CZ, 3.6, ironDark, MAT_METAL);
   fillDisk(g, CX, 17, 39, CZ, 2.5, ironDark, MAT_METAL);
-  fillDisk(g, CX, 22, 24, CZ, 3.3, brass, MAT_METAL);
+  fillDisk(g, CX, 22, 24, CZ, 3.3, brass, MAT_BRASS);
   fillDisk(g, CX, 38, 39, CZ, 6.2, ironDark, MAT_METAL);
 
   // 2. Round marble-inlay & beveled oak/brass-rimmed tabletop (y=40..42, top = 0.774m)
@@ -374,30 +378,30 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
       const x1 = Math.min(CX + tableR, CX + dx + tableStep - 1);
       const z1 = Math.min(CZ + tableR, CZ + dz + tableStep - 1);
       if (r2 >= 361) {
-        g.box(CX + dx, 40, CZ + dz, x1, 42, z1, oakDark);
+        g.box(CX + dx, 40, CZ + dz, x1, 42, z1, oakDark, MAT_TIMBER);
         if (r2 >= 430 && lodLevel < 2) {
-          g.box(CX + dx, 41, CZ + dz, x1, 41, z1, brass, MAT_METAL);
+          g.box(CX + dx, 41, CZ + dz, x1, 41, z1, brass, MAT_BRASS);
         }
       } else if (r2 >= 324) {
-        g.box(CX + dx, 40, CZ + dz, x1, 42, z1, oakMain);
+        g.box(CX + dx, 40, CZ + dz, x1, 42, z1, oakMain, MAT_TIMBER);
       } else {
-        g.box(CX + dx, 40, CZ + dz, x1, 41, z1, oakDark);
+        g.box(CX + dx, 40, CZ + dz, x1, 41, z1, oakDark, MAT_TIMBER);
         const vein = lodLevel === 0 && ((dx + dz * 2) % 11 === 0);
-        g.box(CX + dx, 42, CZ + dz, x1, 42, z1, vein ? marbleVein : marbleCream);
+        g.box(CX + dx, 42, CZ + dz, x1, 42, z1, vein ? marbleVein : marbleCream, MAT_MARBLE);
       }
     }
   }
-  fillDisk(g, CX, 42, 43, CZ, 3.0, brass, MAT_METAL);
+  fillDisk(g, CX, 42, 43, CZ, 3.0, brass, MAT_BRASS);
 
   // 3. Central teak parasol pole, brass crank collar, 8 wooden ribs & striped octagonal canvas canopy
-  fillDisk(g, CX, 44, 120, CZ, 1.5, oakMain);
-  fillDisk(g, CX, 86, 90, CZ, 2.5, brass, MAT_METAL);
+  fillDisk(g, CX, 44, 120, CZ, 1.5, oakMain, MAT_TIMBER);
+  fillDisk(g, CX, 86, 90, CZ, 2.5, brass, MAT_BRASS);
   if (lodLevel === 0) {
-    g.box(CX + 2, 87, CZ - 1, CX + 5, 89, CZ + 1, bronze, MAT_METAL);
+    g.box(CX + 2, 87, CZ - 1, CX + 5, 89, CZ + 1, bronze, MAT_BRASS);
   }
-  fillDisk(g, CX, 121, 122, CZ, 2.8, brass, MAT_METAL);
-  fillDisk(g, CX, 123, 124, CZ, 1.6, bronze, MAT_METAL);
-  g.box(CX, 125, CZ, CX, 126, CZ, brass, MAT_METAL);
+  fillDisk(g, CX, 121, 122, CZ, 2.8, brass, MAT_BRASS);
+  fillDisk(g, CX, 123, 124, CZ, 1.6, bronze, MAT_BRASS);
+  g.box(CX, 125, CZ, CX, 126, CZ, brass, MAT_BRASS);
 
   // 8 wooden canopy ribs radiating from runner hub to octagonal eaves
   const ribR = 40;
@@ -415,7 +419,8 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
         [CX + cosT * ribR, 101, CZ + sinT * ribR],
       ],
       oakDark,
-      0.85
+      0.85,
+      MAT_TIMBER
     );
   }
 
@@ -436,9 +441,9 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
       const x1 = Math.min(CX + ribR, CX + dx + stepXZ - 1);
       const z1 = Math.min(CZ + ribR, CZ + dz + stepXZ - 1);
       if (isValanceRim) {
-        g.box(CX + dx, 99, CZ + dz, x1, ySurf, z1, mat);
+        g.box(CX + dx, 99, CZ + dz, x1, ySurf, z1, mat, MAT_FABRIC);
       } else {
-        g.box(CX + dx, ySurf, CZ + dz, x1, ySurf + 1, z1, mat);
+        g.box(CX + dx, ySurf, CZ + dz, x1, ySurf + 1, z1, mat, MAT_FABRIC);
       }
     }
   }
@@ -494,7 +499,7 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
         ? [CZ - 5, CZ, CZ + 5]
         : [CZ - 4, CZ + 4];
     for (const sz of slatZs) {
-      g.box(chX - 6, 23, sz - 1, chX + 6, 24, sz, oakLight);
+      g.box(chX - 6, 23, sz - 1, chX + 6, 24, sz, oakLight, MAT_TIMBER);
     }
 
     const backX = chX - faceDir * 7;
@@ -511,7 +516,7 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
       1.1,
       MAT_METAL
     );
-    g.box(backX - faceDir * 3, 46, CZ - 5, backX - faceDir, 48, CZ + 5, oakMain);
+    g.box(backX - faceDir * 3, 46, CZ - 5, backX - faceDir, 48, CZ + 5, oakMain, MAT_TIMBER);
     if (lodLevel === 0) {
       strand(
         g,
@@ -524,12 +529,12 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
         1.1,
         MAT_METAL
       );
-      g.box(backX - faceDir * 2, 36, CZ - 1, backX - faceDir * 2, 39, CZ + 1, brass, MAT_METAL);
+      g.box(backX - faceDir * 2, 36, CZ - 1, backX - faceDir * 2, 39, CZ + 1, brass, MAT_BRASS);
     }
   }
 }
 
-function __w23cOrigBuild(idOrCtx = {}, maybeCtx) {
+export function build(idOrCtx = {}, maybeCtx) {
   const id = typeof idOrCtx === 'string' ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -570,46 +575,3 @@ export default Object.freeze({
   kineticMetadata,
   build,
 });
-
-
-function __w23cRemapMatte(res, semanticKey) {
-  if (!res || typeof res !== 'object' || !semanticKey) return res;
-  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
-  if (Array.isArray(res.materialKeys)) {
-    res.materialKeys = res.materialKeys.map(remapKey);
-  }
-  if (res.meta && Array.isArray(res.meta.materialKeys)) {
-    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
-  }
-  const bufs = res.object3D?.buffers || res.buffers || [];
-  for (const buf of bufs) {
-    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
-      buf.materialKey = semanticKey;
-    }
-    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
-      buf.material = semanticKey;
-    }
-  }
-  const visit = (n) => {
-    if (!n) return;
-    if (n.isMesh && n.material) {
-      const patchMat = (m) => {
-        if (!m) return;
-        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
-          m.userData.materialKey = semanticKey;
-        }
-        if (m.name === 'matte_voxel' || m.name === '') {
-          m.name = semanticKey;
-        }
-      };
-      if (Array.isArray(n.material)) n.material.forEach(patchMat);
-      else patchMat(n.material);
-    }
-    if (Array.isArray(n.children)) n.children.forEach(visit);
-  };
-  visit(res.object3D || res.mesh || res.group);
-  return res;
-}
-
-
-export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'wood_oak'); }

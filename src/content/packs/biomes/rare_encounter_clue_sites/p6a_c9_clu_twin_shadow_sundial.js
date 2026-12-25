@@ -76,26 +76,26 @@ function buildTwinShadowSundialGrid(isHighDetail) {
   const prismGlaze = isHighDetail ? paint('glaze', 0x63b5c4) : shadeColorHex(0x63b5c4, 1.0); // glaze_celestial_prism
 
   // 1. Three-tier stepped octagonal stone dais grounded flush on y = 0
-  stampOctagonSlab(g, cx, cz, 0, 5, 44, limestoneDark);
-  stampOctagonSlab(g, cx, cz, 6, 10, 36, limestone);
-  stampOctagonSlab(g, cx, cz, 11, 15, 28, obsidian);
+  stampOctagonSlab(g, cx, cz, 0, 5, 44, limestoneDark, 'ashlar');
+  stampOctagonSlab(g, cx, cz, 6, 10, 36, limestone, 'ashlar');
+  stampOctagonSlab(g, cx, cz, 11, 15, 28, obsidian, 'ashlar');
   // Cardinal gilded-bronze compass rays inlaid flush on tier 2
-  g.box(cx - 34, 10, cz - 1, cx + 34, 10, cz + 1, goldBronze, 'forged_metal');
-  g.box(cx - 1, 10, cz - 34, cx + 1, 10, cz + 34, goldBronze, 'forged_metal');
+  g.box(cx - 34, 10, cz - 1, cx + 34, 10, cz + 1, goldBronze, 'brass');
+  g.box(cx - 1, 10, cz - 34, cx + 1, 10, cz + 34, goldBronze, 'brass');
   // Subtle mossy patches along lower dais steps
-  g.box(cx - 38, 0, cz + 18, cx - 28, 5, cz + 28, mossStone);
-  g.box(cx + 26, 0, cz - 32, cx + 36, 5, cz - 22, mossStone);
+  g.box(cx - 38, 0, cz + 18, cx - 28, 5, cz + 28, mossStone, 'foliage');
+  g.box(cx + 26, 0, cz - 32, cx + 36, 5, cz - 22, mossStone, 'foliage');
 
   // 2. Fluted central stone pedestal column (y=16..56) with stepped base & capital
-  stampOctagonSlab(g, cx, cz, 16, 20, 20, limestone);
-  stampOctagonSlab(g, cx, cz, 21, 51, 14, limestoneDark);
+  stampOctagonSlab(g, cx, cz, 16, 20, 20, limestone, 'ashlar');
+  stampOctagonSlab(g, cx, cz, 21, 51, 14, limestoneDark, 'ashlar');
   // Fluted vertical ribs on cardinal & diagonal axes
   for (const [ox, oz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [10, 10], [-10, 10], [10, -10], [-10, -10]]) {
-    g.box(cx + ox - 1, 21, cz + oz - 1, cx + ox + 1, 51, cz + oz + 1, limestone);
+    g.box(cx + ox - 1, 21, cz + oz - 1, cx + ox + 1, 51, cz + oz + 1, limestone, 'ashlar');
   }
   // Recessed obsidian rune bands around pedestal waist
-  stampOctagonSlab(g, cx, cz, 33, 37, 15, obsidian);
-  stampOctagonSlab(g, cx, cz, 35, 35, 16, goldBronze, 'forged_metal');
+  stampOctagonSlab(g, cx, cz, 33, 37, 15, obsidian, 'ashlar');
+  stampOctagonSlab(g, cx, cz, 35, 35, 16, goldBronze, 'brass');
 
   // Four ornate bronze scroll brackets supporting the overhanging dial table
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -110,14 +110,14 @@ function buildTwinShadowSundialGrid(isHighDetail) {
         y + 2,
         cz + dz * r + (dx === 0 ? 1 : 2),
         bronzeAged,
-        'forged_metal'
+        'brass'
       );
     }
   }
 
   // Stepped pedestal capital (y=52..57)
-  stampOctagonSlab(g, cx, cz, 52, 54, 19, limestone);
-  stampOctagonSlab(g, cx, cz, 55, 57, 25, limestoneDark);
+  stampOctagonSlab(g, cx, cz, 52, 54, 19, limestone, 'ashlar');
+  stampOctagonSlab(g, cx, cz, 55, 57, 25, limestoneDark, 'ashlar');
 
   // 3. Broad circular sundial table plate (y=58..64, radius=32)
   for (let dx = -32; dx <= 32; dx += 1) {
@@ -125,13 +125,13 @@ function buildTwinShadowSundialGrid(isHighDetail) {
       const dist = Math.hypot(dx, dz);
       if (dist > 32.2) continue;
       if (dist >= 29.5) {
-        g.box(cx + dx, 58, cz + dz, cx + dx, 65, cz + dz, goldBronze, 'forged_metal');
+        g.box(cx + dx, 58, cz + dz, cx + dx, 65, cz + dz, goldBronze, 'brass');
       } else if (dist >= 24.5) {
-        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, obsidian);
+        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, obsidian, 'ashlar');
       } else if (dist >= 21.5 && dist <= 23.0) {
-        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, goldBronze, 'forged_metal');
+        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, goldBronze, 'brass');
       } else {
-        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, limestone);
+        g.box(cx + dx, 58, cz + dz, cx + dx, 64, cz + dz, limestone, 'ashlar');
       }
     }
   }
@@ -142,21 +142,21 @@ function buildTwinShadowSundialGrid(isHighDetail) {
     for (let r = 24; r <= 29; r += 1) {
       const mx = cx + Math.round(Math.cos(ang) * r);
       const mz = cz + Math.round(Math.sin(ang) * r);
-      g.box(mx, 65, mz, mx + 1, 66, mz + 1, h % 3 === 0 ? goldBronze : bronzeAged, 'forged_metal');
+      g.box(mx, 65, mz, mx + 1, 66, mz + 1, h % 3 === 0 ? goldBronze : bronzeAged, 'brass');
     }
   }
 
   // 4. Twin crossed gnomons (Solar Gilded Bronze Blade + Lunar Iron Crescent Fin)
   // Central bronze mounting hub
-  g.box(cx - 5, 65, cz - 5, cx + 5, 70, cz + 5, bronzeAged, 'forged_metal');
-  g.box(cx - 3, 71, cz - 3, cx + 3, 74, cz + 3, goldBronze, 'forged_metal');
+  g.box(cx - 5, 65, cz - 5, cx + 5, 70, cz + 5, bronzeAged, 'brass');
+  g.box(cx - 3, 71, cz - 3, cx + 3, 74, cz + 3, goldBronze, 'brass');
 
   // Solar Gnomon (sweeping North-South gilded triangle fin rising to y=111)
   for (let dy = 0; dy <= 44; dy += 1) {
     const zBack = cz - 18 + Math.round(dy * 0.42);
     const zFront = cz + 18 - Math.round(dy * 0.16);
     if (zFront >= zBack) {
-      g.box(cx - 1, 66 + dy, zBack, cx + 1, 66 + dy, zFront, dy % 6 === 0 ? bronzeAged : goldBronze, 'forged_metal');
+      g.box(cx - 1, 66 + dy, zBack, cx + 1, 66 + dy, zFront, dy % 6 === 0 ? bronzeAged : goldBronze, 'brass');
     }
   }
   // Open circular pierce inside solar gnomon for light-beam sighting
@@ -184,15 +184,15 @@ function buildTwinShadowSundialGrid(isHighDetail) {
     const rx = cx + Math.round(Math.cos(rad) * 18);
     const ry = ringY + Math.round(Math.sin(rad) * 14);
     const rz = cz + Math.round(Math.sin(rad) * 11);
-    g.box(rx - 1, ry - 1, rz - 1, rx + 1, ry + 1, rz + 1, a % 4 === 0 ? goldBronze : lunarIron, 'forged_metal');
+    g.box(rx - 1, ry - 1, rz - 1, rx + 1, ry + 1, rz + 1, a % 4 === 0 ? goldBronze : lunarIron, a % 4 === 0 ? 'brass' : 'forged_metal');
   }
   // Central prism crystal diamond anchored at intersection of both gnomons
   for (let dy = -4; dy <= 4; dy += 1) {
     const r = 4 - Math.abs(dy);
-    g.box(cx - r, 91 + dy, cz - r, cx + r, 91 + dy, cz + r, prismGlaze);
+    g.box(cx - r, 91 + dy, cz - r, cx + r, 91 + dy, cz + r, prismGlaze, 'glaze');
   }
   // Solar pinnacle finial
-  g.box(cx - 1, 110, cz + 10, cx + 1, 114, cz + 12, goldBronze, 'forged_metal');
+  g.box(cx - 1, 110, cz + 10, cx + 1, 114, cz + 12, goldBronze, 'brass');
 
   return g;
 }
