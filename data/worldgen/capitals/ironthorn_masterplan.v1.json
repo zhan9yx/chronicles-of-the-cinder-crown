@@ -5466,6 +5466,1412 @@
         2.706
       ],
       "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_tree_sw_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -965.5,
+        208,
+        -5425
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_sw_tree"
+    },
+    {
+      "id": "prop_it_mu_tree_sw_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -965.5,
+        208,
+        -5425
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_sw_collar"
+    },
+    {
+      "id": "prop_it_mu_tree_se_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -934.5,
+        208,
+        -5425
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_se_tree"
+    },
+    {
+      "id": "prop_it_mu_tree_se_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -934.5,
+        208,
+        -5425
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_se_collar"
+    },
+    {
+      "id": "prop_it_mu_tree_nw_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -964,
+        208,
+        -5458.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_nw_tree"
+    },
+    {
+      "id": "prop_it_mu_tree_nw_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -964,
+        208,
+        -5458.5
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_nw_collar"
+    },
+    {
+      "id": "prop_it_mu_tree_ne_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -936,
+        208,
+        -5458.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_ne_tree"
+    },
+    {
+      "id": "prop_it_mu_tree_ne_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -936,
+        208,
+        -5458.5
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_mu_tree_ne_collar"
+    },
+    {
+      "id": "prop_it_mu_megalith_w",
+      "assetId": "c10_alp_snowclad_granite_megalith",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -958.5,
+        208,
+        -5457.5
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.18,
+        1.02,
+        2.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_megalith_e",
+      "assetId": "c10_alp_snowclad_granite_megalith",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -941.5,
+        208,
+        -5457.5
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.18,
+        1.02,
+        2.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_tripod_nw",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -957,
+        208,
+        -5460.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_tripod_ne",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -943,
+        208,
+        -5460.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_tripod_sw",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -961.5,
+        208,
+        -5431.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_tripod_se",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -938.5,
+        208,
+        -5431.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_boulder_w",
+      "assetId": "c10_alp_red_moss_boulder_pile",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -964.5,
+        208,
+        -5434
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        1.54,
+        1.34,
+        0.92
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_mu_boulder_e",
+      "assetId": "c10_alp_red_moss_boulder_pile",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -935.5,
+        208,
+        -5434
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        1.54,
+        1.34,
+        0.92
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_mu_shrub_w",
+      "assetId": "c10_alp_snow_redberry_shrub",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -963.5,
+        208,
+        -5450
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        1.056,
+        1.232
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_mu_shrub_e",
+      "assetId": "c10_alp_snow_redberry_shrub",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "planter",
+      "posM": [
+        -936.5,
+        208,
+        -5450
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        1.056,
+        1.232
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_mu_wood_w",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -966.5,
+        208,
+        -5447.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_mu_wood_e",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -933.5,
+        208,
+        -5447.5
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_it_mu_crates_w",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -961.5,
+        208,
+        -5422
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_mu_crates_e",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "clu_it_muster_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -938.5,
+        208,
+        -5422
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_scarp_tree_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -968,
+        228,
+        -5582
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w1_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_w1_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -968,
+        228,
+        -5582
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w1_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -932,
+        228,
+        -5582
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e1_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_e1_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -932,
+        228,
+        -5582
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e1_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_w2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -984,
+        228,
+        -5582
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w2_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_w2_tree",
+      "assetId": "c10_alp_rime_silver_spruce",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -984,
+        228,
+        -5582
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        4.55,
+        4.55,
+        6.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w2_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_e2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -916,
+        228,
+        -5582
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e2_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_e2_tree",
+      "assetId": "c10_alp_rime_silver_spruce",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -916,
+        228,
+        -5582
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        4.55,
+        4.55,
+        6.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e2_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_w3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -996,
+        228,
+        -5584
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w3_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_w3_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -996,
+        228,
+        -5584
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w3_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_e3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -904,
+        228,
+        -5584
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e3_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_e3_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -904,
+        228,
+        -5584
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e3_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_w0_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -961,
+        228,
+        -5581
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w0_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_w0_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -961,
+        228,
+        -5581
+      ],
+      "yawDeg": 5,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_w0_collar"
+    },
+    {
+      "id": "prop_it_scarp_tree_e0_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -939,
+        228,
+        -5581
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e0_tree"
+    },
+    {
+      "id": "prop_it_scarp_tree_e0_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_magistrate_citadel",
+      "clusterId": "clu_it_scarp_conifers",
+      "propRole": "tree_canopy",
+      "posM": [
+        -939,
+        228,
+        -5581
+      ],
+      "yawDeg": -5,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_scarp_tree_e0_collar"
+    },
+    {
+      "id": "prop_it_br_tree_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1061,
+        228,
+        -5630
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_w1_tree"
+    },
+    {
+      "id": "prop_it_br_tree_w1_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1061,
+        228,
+        -5630
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_w1_collar"
+    },
+    {
+      "id": "prop_it_br_tree_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1029,
+        228,
+        -5630
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_e1_tree"
+    },
+    {
+      "id": "prop_it_br_tree_e1_tree",
+      "assetId": "c10_alp_heavy_snow_tower_fir",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1029,
+        228,
+        -5630
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        3.8,
+        3.85,
+        7.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_e1_collar"
+    },
+    {
+      "id": "prop_it_br_tree_w2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1066,
+        228,
+        -5623.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_w2_tree"
+    },
+    {
+      "id": "prop_it_br_tree_w2_tree",
+      "assetId": "c10_alp_rime_silver_spruce",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1066,
+        228,
+        -5623.5
+      ],
+      "yawDeg": 30,
+      "footprintM": [
+        4.55,
+        4.55,
+        6.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_w2_collar"
+    },
+    {
+      "id": "prop_it_br_tree_e2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1024,
+        228,
+        -5623.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_e2_tree"
+    },
+    {
+      "id": "prop_it_br_tree_e2_tree",
+      "assetId": "c10_alp_rime_silver_spruce",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1024,
+        228,
+        -5623.5
+      ],
+      "yawDeg": -30,
+      "footprintM": [
+        4.55,
+        4.55,
+        6.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_e2_collar"
+    },
+    {
+      "id": "prop_it_br_tree_nw_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1058,
+        228,
+        -5639
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_nw_tree"
+    },
+    {
+      "id": "prop_it_br_tree_nw_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1058,
+        228,
+        -5639
+      ],
+      "yawDeg": 5,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_nw_collar"
+    },
+    {
+      "id": "prop_it_br_tree_ne_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1032,
+        228,
+        -5639
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_ne_tree"
+    },
+    {
+      "id": "prop_it_br_tree_ne_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1032,
+        228,
+        -5639
+      ],
+      "yawDeg": -5,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_ne_collar"
+    },
+    {
+      "id": "prop_it_br_tree_se_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -1028,
+        228,
+        -5598
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_se_tree"
+    },
+    {
+      "id": "prop_it_br_tree_se_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "tree_canopy",
+      "posM": [
+        -1028,
+        228,
+        -5598
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_it_br_tree_se_collar"
+    },
+    {
+      "id": "prop_it_br_basalt_w",
+      "assetId": "c10_dsv_basalt_hex_column_cluster",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1073.5,
+        228,
+        -5623.5
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        3.1,
+        3.2,
+        3.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_basalt_e",
+      "assetId": "c10_dsv_basalt_hex_column_cluster",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1016.5,
+        228,
+        -5622
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        3.1,
+        3.2,
+        3.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_megalith_w",
+      "assetId": "c10_alp_snowclad_granite_megalith",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1058,
+        228,
+        -5624
+      ],
+      "yawDeg": 12,
+      "footprintM": [
+        1.18,
+        1.02,
+        2.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_megalith_e",
+      "assetId": "c10_alp_snowclad_granite_megalith",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1032,
+        228,
+        -5624
+      ],
+      "yawDeg": -12,
+      "footprintM": [
+        1.18,
+        1.02,
+        2.68
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_firebowl_w",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1052.5,
+        228,
+        -5631
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_firebowl_e",
+      "assetId": "mc_lit_gatehouse_stone_fire_bowl",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1037.5,
+        228,
+        -5631
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.1,
+        1.1,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_tripod_w1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1051,
+        228,
+        -5624
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_tripod_e1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1039,
+        228,
+        -5624
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_tripod_w2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1057,
+        228,
+        -5616.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_tripod_e2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "gate_brazier",
+      "posM": [
+        -1033,
+        228,
+        -5616.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_juniper_w",
+      "assetId": "c10_alp_creeping_alpine_juniper",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1061.5,
+        228,
+        -5617
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.2,
+        3.05,
+        2.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_juniper_e",
+      "assetId": "c10_alp_creeping_alpine_juniper",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1028.5,
+        228,
+        -5617
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.2,
+        3.05,
+        2.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_boulder_w",
+      "assetId": "c10_alp_red_moss_boulder_pile",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1057.5,
+        228,
+        -5620
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.54,
+        1.34,
+        0.92
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_boulder_e",
+      "assetId": "c10_alp_red_moss_boulder_pile",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1032.5,
+        228,
+        -5620
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.54,
+        1.34,
+        0.92
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_shrub_w",
+      "assetId": "c10_alp_snow_redberry_shrub",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1054,
+        228,
+        -5627
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        1.056,
+        1.232
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_shrub_e",
+      "assetId": "c10_alp_snow_redberry_shrub",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "planter",
+      "posM": [
+        -1036,
+        228,
+        -5627
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        1.056,
+        1.232
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_it_br_wood_w",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1073,
+        228,
+        -5617.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_wood_e",
+      "assetId": "fnd_edge_stacked_firewood_eave_rack",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1017,
+        228,
+        -5617.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        0.65,
+        1.3
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_crates_w",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1067.5,
+        228,
+        -5616.5
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_it_br_crates_e",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_beacon_ridge",
+      "clusterId": "clu_it_beacon_ridge_alpine",
+      "propRole": "cargo_crate",
+      "posM": [
+        -1022.5,
+        228,
+        -5616.5
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
     }
   ],
   "masterplan_cameras": [

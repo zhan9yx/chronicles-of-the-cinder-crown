@@ -5777,6 +5777,866 @@
         1.82
       ],
       "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_tree_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        3983,
+        16,
+        1072.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w1_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_w1_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        3983,
+        16,
+        1072.5
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w1_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4057,
+        16,
+        1072.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e1_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_e1_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4057,
+        16,
+        1072.5
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e1_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_w2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        3966,
+        16,
+        1074
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w2_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_w2_tree",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        3966,
+        16,
+        1074
+      ],
+      "yawDeg": 30,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w2_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_e2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4074,
+        16,
+        1074
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e2_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_e2_tree",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4074,
+        16,
+        1074
+      ],
+      "yawDeg": -30,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e2_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_w3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        3953,
+        16,
+        1073
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w3_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_w3_tree",
+      "assetId": "c10_bir_golden_autumn_sugar_maple",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        3953,
+        16,
+        1073
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        3.65,
+        3.85,
+        4.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w3_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_e3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4087,
+        16,
+        1073
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e3_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_e3_tree",
+      "assetId": "c10_bir_golden_autumn_sugar_maple",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4087,
+        16,
+        1073
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        3.65,
+        3.85,
+        4.2
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e3_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_w4_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        3984,
+        16,
+        1061
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w4_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_w4_tree",
+      "assetId": "c5_flr_spring_blossom_cherry_tree",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        3984,
+        16,
+        1061
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        4,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_w4_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_e4_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4056,
+        16,
+        1061
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e4_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_e4_tree",
+      "assetId": "c5_flr_spring_blossom_cherry_tree",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4056,
+        16,
+        1061
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        4,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_e4_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_nw_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4004,
+        16,
+        1037
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_nw_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_nw_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4004,
+        16,
+        1037
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_nw_collar"
+    },
+    {
+      "id": "prop_ms_rg_tree_ne_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4036,
+        16,
+        1037
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_ne_tree"
+    },
+    {
+      "id": "prop_ms_rg_tree_ne_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4036,
+        16,
+        1037
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_rg_tree_ne_collar"
+    },
+    {
+      "id": "prop_ms_rg_hedge_w1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        3996,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_hedge_e1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4044,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_hedge_w2",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        3990,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_hedge_e2",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4050,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_topiary_w",
+      "assetId": "mc_urb_spiral_topiary_urn_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4003,
+        16,
+        1074
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.04,
+        0.7,
+        1.98
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_topiary_e",
+      "assetId": "mc_urb_spiral_topiary_urn_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4037,
+        16,
+        1074
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.04,
+        0.7,
+        1.98
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_banner_w",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "signpost",
+      "posM": [
+        4012.8,
+        16,
+        1076.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_banner_e",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "signpost",
+      "posM": [
+        4027.2,
+        16,
+        1076.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_bloom_w",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        3975.5,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_bloom_e",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4064.5,
+        16,
+        1075.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_rose_w",
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        3989.5,
+        16,
+        1070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.442,
+        1.518,
+        1.628
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ms_rg_rose_e",
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4050.5,
+        16,
+        1070
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.442,
+        1.518,
+        1.628
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ms_rg_hydrangea_w",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        3977.5,
+        16,
+        1068.5
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ms_rg_hydrangea_e",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "planter",
+      "posM": [
+        4062.5,
+        16,
+        1068.5
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ms_rg_bench_w",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "bench",
+      "posM": [
+        3996,
+        16,
+        1071
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_bench_e",
+      "assetId": "mc_civ_curved_plaza_bench_pair",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "bench",
+      "posM": [
+        4044,
+        16,
+        1071
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.3,
+        2.9,
+        1
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_lance_w",
+      "assetId": "c4_ms_furn_heraldic_lance_armor_rack",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "shopfront_display",
+      "posM": [
+        3990.4,
+        16,
+        1065
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.68,
+        0.72,
+        2.1
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ms_rg_lance_e",
+      "assetId": "c4_ms_furn_heraldic_lance_armor_rack",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "shopfront_display",
+      "posM": [
+        4049.6,
+        16,
+        1065
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.68,
+        0.72,
+        2.1
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ms_rg_wagon_w",
+      "assetId": "mc_wild_hay_wain_roadside_cart",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "cargo_crate",
+      "posM": [
+        3972.5,
+        16,
+        1070.5
+      ],
+      "yawDeg": 12,
+      "footprintM": [
+        3.1562,
+        1.4062,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_rg_wagon_e",
+      "assetId": "mc_wild_hay_wain_roadside_cart",
+      "district": "dawncrest_south_grain_gate",
+      "clusterId": "clu_ms_rivergate_gardens",
+      "propRole": "cargo_crate",
+      "posM": [
+        4067.5,
+        16,
+        1070.5
+      ],
+      "yawDeg": -12,
+      "footprintM": [
+        3.1562,
+        1.4062,
+        1.75
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ms_sanc_tree_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_ms_sanctuary_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4001,
+        34,
+        720
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_sanc_tree_w1_tree"
+    },
+    {
+      "id": "prop_ms_sanc_tree_w1_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_ms_sanctuary_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4001,
+        34,
+        720
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_sanc_tree_w1_collar"
+    },
+    {
+      "id": "prop_ms_sanc_tree_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_ms_sanctuary_gardens",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4039,
+        34,
+        720
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_sanc_tree_e1_tree"
+    },
+    {
+      "id": "prop_ms_sanc_tree_e1_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "dawncrest_sanctuary_hill",
+      "clusterId": "clu_ms_sanctuary_gardens",
+      "propRole": "tree_canopy",
+      "posM": [
+        4039,
+        34,
+        720
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ms_sanc_tree_e1_collar"
     }
   ],
   "masterplan_cameras": [

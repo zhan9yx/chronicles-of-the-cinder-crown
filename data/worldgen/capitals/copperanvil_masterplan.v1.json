@@ -5630,6 +5630,980 @@
         0.95
       ],
       "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_tree_w1_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4384,
+        146,
+        -1978
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w1_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_w1_tree",
+      "assetId": "eco_can_scots_pine_windswept_crown",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4384,
+        146,
+        -1978
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        4.3126,
+        3.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w1_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_e1_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4356,
+        146,
+        -1978
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e1_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_e1_tree",
+      "assetId": "eco_can_scots_pine_windswept_crown",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4356,
+        146,
+        -1978
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        4.3126,
+        3.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e1_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_w2_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4393,
+        146,
+        -1945
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w2_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_w2_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4393,
+        146,
+        -1945
+      ],
+      "yawDeg": 35,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w2_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_e2_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4347,
+        146,
+        -1945
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e2_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_e2_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4347,
+        146,
+        -1945
+      ],
+      "yawDeg": -35,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e2_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_w3_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4411,
+        146,
+        -1972
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w3_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_w3_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4411,
+        146,
+        -1972
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_w3_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_e3_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4329,
+        146,
+        -1972
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e3_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_e3_tree",
+      "assetId": "c10_alp_hoarfrost_jade_white_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4329,
+        146,
+        -1972
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        4.45,
+        3.85,
+        5.3
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_e3_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_nw_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4386,
+        146,
+        -1992
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_nw_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_nw_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4386,
+        146,
+        -1992
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_nw_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_ne_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4354,
+        146,
+        -1992
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_ne_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_ne_tree",
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4354,
+        146,
+        -1992
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        5.5,
+        5.55,
+        8.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_ne_collar"
+    },
+    {
+      "id": "prop_ca_ac_orecart_w",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4381.5,
+        146,
+        -1968
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_orecart_e",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4358.5,
+        146,
+        -1968
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_anvil_w",
+      "assetId": "c4_ca_furn_double_horn_mithril_anvil_station",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4391,
+        146,
+        -1971
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.792,
+        0.896,
+        1.072
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_ac_anvil_e",
+      "assetId": "c1_furn_dwarven_bellows_forge_anvil",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4349,
+        146,
+        -1971
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        2.088,
+        1.368,
+        1.926
+      ],
+      "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_ca_ac_quench_w",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4389,
+        146,
+        -1964.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_quench_e",
+      "assetId": "mc_crf_blacksmith_quench_trough_dry",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4351,
+        146,
+        -1964.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.568,
+        0.8,
+        0.928
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_slaglamp_w1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4377.5,
+        146,
+        -1973
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_slaglamp_e1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4362.5,
+        146,
+        -1973
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_slaglamp_w2",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4383.5,
+        146,
+        -1944
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_slaglamp_e2",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4356.5,
+        146,
+        -1944
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_tripod_w1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4380,
+        146,
+        -1941.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_tripod_e1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4360,
+        146,
+        -1941.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_hedge_w1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4387,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_hedge_e1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4353,
+        146,
+        -1947.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_juniper_w",
+      "assetId": "c10_alp_creeping_alpine_juniper",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4402,
+        146,
+        -1946
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.2,
+        3.05,
+        2.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ca_ac_juniper_e",
+      "assetId": "c10_alp_creeping_alpine_juniper",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4338,
+        146,
+        -1946
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.2,
+        3.05,
+        2.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ca_ac_crates_w",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4406,
+        146,
+        -1965
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_crates_e",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4334,
+        146,
+        -1965
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_bollard_w",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "bollard",
+      "posM": [
+        -4377,
+        146,
+        -1939.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_ac_bollard_e",
+      "assetId": "u_sec_curb_bollard_iron_pair",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "bollard",
+      "posM": [
+        -4363,
+        146,
+        -1939.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.6,
+        0.5,
+        0.95
+      ],
+      "surfaceZone": "curb"
+    },
+    {
+      "id": "prop_ca_ac_basalt_w",
+      "assetId": "c10_dsv_fire_moss_basalt_boulder",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4411,
+        146,
+        -1966
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        2.205,
+        1.935,
+        1.395
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ca_ac_basalt_e",
+      "assetId": "c10_dsv_fire_moss_basalt_boulder",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4329,
+        146,
+        -1966
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        2.205,
+        1.935,
+        1.395
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_ca_ac_fg_slag_w",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4376.4,
+        146,
+        -1945.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_fg_slag_e",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "gate_brazier",
+      "posM": [
+        -4363.6,
+        146,
+        -1945.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_fg_hedge_w",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4375.5,
+        146,
+        -1948.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_fg_hedge_e",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "planter",
+      "posM": [
+        -4364.5,
+        146,
+        -1948.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_ca_ac_tree_mid_w_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4384.5,
+        146,
+        -1963.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_mid_w_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_mid_w_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4384.5,
+        146,
+        -1963.2
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_mid_w_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_mid_e_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4355.5,
+        146,
+        -1963.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_mid_e_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_mid_e_tree",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4355.5,
+        146,
+        -1963.2
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_mid_e_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_out_w_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4416.5,
+        146,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_out_w_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_out_w_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4416.5,
+        146,
+        -1966
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_out_w_collar"
+    },
+    {
+      "id": "prop_ca_ac_tree_out_e_collar",
+      "assetId": "u_sec_treepit_iron_grille_square",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4323.5,
+        146,
+        -1966
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.8,
+        1.8,
+        0.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_out_e_tree"
+    },
+    {
+      "id": "prop_ca_ac_tree_out_e_tree",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "clu_ca_acropolis_forge_verge",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4323.5,
+        146,
+        -1966
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_ca_ac_tree_out_e_collar"
     }
   ],
   "masterplan_cameras": [

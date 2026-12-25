@@ -5450,6 +5450,2130 @@
         0.924
       ],
       "surfaceZone": "frontage"
+    },
+    {
+      "id": "prop_eb_br_tree_nw1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4391.5,
+        60,
+        -2047.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_nw1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_nw1_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4391.5,
+        60,
+        -2047.5
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_nw1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_ne1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4412,
+        60,
+        -2043
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_ne1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_ne1_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4412,
+        60,
+        -2043
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_ne1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_ne2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4413,
+        60,
+        -2061.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_ne2_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_ne2_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4413,
+        60,
+        -2061.5
+      ],
+      "yawDeg": 35,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_ne2_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_nw2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4390,
+        60,
+        -2056
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_nw2_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_nw2_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4390,
+        60,
+        -2056
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_nw2_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4415.5,
+        60,
+        -2022.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e1_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4415.5,
+        60,
+        -2022.5
+      ],
+      "yawDeg": 40,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4428,
+        60,
+        -2022
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e2_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e2_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4428,
+        60,
+        -2022
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e2_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4440,
+        60,
+        -2022
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e3_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e3_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4440,
+        60,
+        -2022
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e3_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e4_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4422,
+        60,
+        -2014
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e4_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e4_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4422,
+        60,
+        -2014
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e4_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e5_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4434,
+        60,
+        -2012.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e5_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e5_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4434,
+        60,
+        -2012.5
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e5_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_e6_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4447,
+        60,
+        -2017
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e6_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_e6_tree",
+      "assetId": "c10_bir_towering_silver_poplar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4447,
+        60,
+        -2017
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        4.8126,
+        4.5,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_e6_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_se1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4413,
+        60,
+        -2013
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_se1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_se1_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4413,
+        60,
+        -2013
+      ],
+      "yawDeg": 60,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_se1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_sw1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4391,
+        60,
+        -2014
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_sw1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_sw1_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4391,
+        60,
+        -2014
+      ],
+      "yawDeg": -35,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_sw1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4374,
+        60,
+        -2030
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w1_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_w1_tree",
+      "assetId": "c10_bir_whitebirch_sapling_thicket",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4374,
+        60,
+        -2030
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.1876,
+        4,
+        4.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w1_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_w2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4382,
+        60,
+        -2021
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w2_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_w2_tree",
+      "assetId": "c10_bir_verdant_tulip_poplar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4382,
+        60,
+        -2021
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        4.375,
+        4.3126,
+        5.125
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w2_collar"
+    },
+    {
+      "id": "prop_eb_br_tree_w3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4372,
+        60,
+        -2019
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w3_tree"
+    },
+    {
+      "id": "prop_eb_br_tree_w3_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4372,
+        60,
+        -2019
+      ],
+      "yawDeg": 50,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_tree_w3_collar"
+    },
+    {
+      "id": "prop_eb_br_lamp_nw",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4396.6,
+        60,
+        -2033
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_br_lamp_ne",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4407.4,
+        60,
+        -2033
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_br_lamp_sw",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4396.6,
+        60,
+        -2017
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_br_lamp_se",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4407.4,
+        60,
+        -2017
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "sidewalk"
+    },
+    {
+      "id": "prop_eb_br_hedge_nw",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4394,
+        60,
+        -2038.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_hedge_ne",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4410,
+        60,
+        -2038.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_hedge_sw",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4390,
+        60,
+        -2023
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_hedge_se",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4410,
+        60,
+        -2028
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_shrub_01",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4393,
+        60,
+        -2029
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_shrub_02",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4411,
+        60,
+        -2033
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_shrub_03",
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4421,
+        60,
+        -2022
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.442,
+        1.518,
+        1.628
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_shrub_04",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4387,
+        60,
+        -2028
+      ],
+      "yawDeg": 30,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_fern_01",
+      "assetId": "c10_bir_broadleaf_wood_fern_clump",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4395,
+        60,
+        -2021
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.408,
+        1.54,
+        0.902
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_fern_02",
+      "assetId": "c10_bir_broadleaf_wood_fern_clump",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "planter",
+      "posM": [
+        4409,
+        60,
+        -2020
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.408,
+        1.54,
+        0.902
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_br_bench_01",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "bench",
+      "posM": [
+        4391,
+        60,
+        -2034.5
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_cart_01",
+      "assetId": "c11_veh_birch_carved_outing_cart",
+      "district": "whitebirch_canopy_bridge_ward",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "cargo_crate",
+      "posM": [
+        4384,
+        60,
+        -2051.5
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        1.584,
+        2.596,
+        1.254
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_br_low_w1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4389,
+        52,
+        -1984
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_w1_tree"
+    },
+    {
+      "id": "prop_eb_br_low_w1_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4389,
+        52,
+        -1984
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_w1_collar"
+    },
+    {
+      "id": "prop_eb_br_low_e1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4416,
+        52,
+        -1984
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_e1_tree"
+    },
+    {
+      "id": "prop_eb_br_low_e1_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4416,
+        52,
+        -1984
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_e1_collar"
+    },
+    {
+      "id": "prop_eb_br_low_e2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4428,
+        52,
+        -1972
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_e2_tree"
+    },
+    {
+      "id": "prop_eb_br_low_e2_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_herbarium_promenade",
+      "clusterId": "clu_eb_bridge_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4428,
+        52,
+        -1972
+      ],
+      "yawDeg": 35,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_br_low_e2_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_n1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4376,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_n1_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4376,
+        68,
+        -2198
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_n2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4408,
+        68,
+        -2198
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n2_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_n2_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4408,
+        68,
+        -2198
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n2_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_n3_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4371,
+        68,
+        -2206
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n3_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_n3_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4371,
+        68,
+        -2206
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n3_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_n4_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4413,
+        68,
+        -2206
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n4_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_n4_tree",
+      "assetId": "c1_flora_spring_blossom_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4413,
+        68,
+        -2206
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        5.72,
+        5.28,
+        5.8
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_n4_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_nw_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4348,
+        68,
+        -2196
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_nw_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_nw_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4348,
+        68,
+        -2196
+      ],
+      "yawDeg": 35,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_nw_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_ne_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4436,
+        68,
+        -2196
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_ne_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_ne_tree",
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4436,
+        68,
+        -2196
+      ],
+      "yawDeg": -35,
+      "footprintM": [
+        4.6876,
+        4.4376,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_ne_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_sw1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4370,
+        68,
+        -2165
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_sw1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_sw1_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4370,
+        68,
+        -2165
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_sw1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_se1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4414,
+        68,
+        -2165
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_se1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_se1_tree",
+      "assetId": "c10_bir_twin_trunk_silverbirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4414,
+        68,
+        -2165
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.4376,
+        3.5626,
+        5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_se1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_sw2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4358,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_sw2_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_sw2_tree",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4358,
+        68,
+        -2167
+      ],
+      "yawDeg": 40,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_sw2_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_se2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4422,
+        68,
+        -2166
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_se2_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_se2_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4422,
+        68,
+        -2166
+      ],
+      "yawDeg": -30,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_se2_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_mw1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4372,
+        68,
+        -2184
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mw1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_mw1_tree",
+      "assetId": "c10_bir_whitebirch_sapling_thicket",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4372,
+        68,
+        -2184
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        4.1876,
+        4,
+        4.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mw1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_me1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4412,
+        68,
+        -2184
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_me1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_me1_tree",
+      "assetId": "c10_bir_whitebirch_sapling_thicket",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4412,
+        68,
+        -2184
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        4.1876,
+        4,
+        4.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_me1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_bg1_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4378,
+        68,
+        -2214
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_bg1_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_bg1_tree",
+      "assetId": "c10_bir_towering_silver_poplar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4378,
+        68,
+        -2214
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_bg1_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_bg2_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4406,
+        68,
+        -2214
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_bg2_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_bg2_tree",
+      "assetId": "c10_bir_towering_silver_poplar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4406,
+        68,
+        -2214
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.8126,
+        4.5,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_bg2_collar"
+    },
+    {
+      "id": "prop_eb_cn_hedge_w1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4378,
+        68,
+        -2161.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_hedge_e1",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4406,
+        68,
+        -2161.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_hedge_w2",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4381,
+        68,
+        -2189
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_hedge_e2",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4403,
+        68,
+        -2189
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_trough_w",
+      "assetId": "fnd_edge_apothecary_herb_planter_trough",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4379,
+        68,
+        -2159.5
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        2.4,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_trough_e",
+      "assetId": "fnd_edge_apothecary_herb_planter_trough",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4405,
+        68,
+        -2159.5
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        2.4,
+        0.9,
+        1.25
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_rose_w1",
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4364,
+        68,
+        -2167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.442,
+        1.518,
+        1.628
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_rose_e1",
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4423,
+        68,
+        -2184.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.442,
+        1.518,
+        1.628
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_hyd_w1",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4374,
+        68,
+        -2161
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_hyd_e1",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4410,
+        68,
+        -2161
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_vib_w1",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4380,
+        68,
+        -2193
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_vib_e1",
+      "assetId": "c10_bir_viburnum_white_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4404,
+        68,
+        -2193
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.935,
+        1.98,
+        1.575
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_fern_w1",
+      "assetId": "c10_bir_broadleaf_wood_fern_clump",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4374,
+        68,
+        -2168.5
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        1.408,
+        1.54,
+        0.902
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_fern_e1",
+      "assetId": "c10_bir_broadleaf_wood_fern_clump",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4410,
+        68,
+        -2168.5
+      ],
+      "yawDeg": -20,
+      "footprintM": [
+        1.408,
+        1.54,
+        0.902
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_lamp_w",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4384,
+        68,
+        -2163
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_lamp_e",
+      "assetId": "mc_lit_bridge_parapet_stone_lamp",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "streetlamp",
+      "posM": [
+        4400,
+        68,
+        -2163
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.675,
+        0.675,
+        1.9
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_fg_hyd_w",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4386.2,
+        68,
+        -2165
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_fg_hyd_e",
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4397.8,
+        68,
+        -2165
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        1.88,
+        1.66,
+        1.56
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "prop_eb_cn_fg_hedge_w",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4387.5,
+        68,
+        -2162.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_fg_hedge_e",
+      "assetId": "u_sec_planter_low_ashlar_hedgebox",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "planter",
+      "posM": [
+        4396.5,
+        68,
+        -2162.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.8,
+        1.1,
+        0.95
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "prop_eb_cn_tree_flank_w_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4378.5,
+        68,
+        -2167.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_flank_w_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_flank_w_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4378.5,
+        68,
+        -2167.2
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_flank_w_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_flank_e_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4405.5,
+        68,
+        -2167.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_flank_e_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_flank_e_tree",
+      "assetId": "c10_bir_fruited_wild_cherry_tree",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4405.5,
+        68,
+        -2167.2
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        3.55,
+        3.4,
+        4.1
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_flank_e_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_mid_w_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4368,
+        68,
+        -2191
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mid_w_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_mid_w_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4368,
+        68,
+        -2191
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mid_w_collar"
+    },
+    {
+      "id": "prop_eb_cn_tree_mid_e_collar",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        4416,
+        68,
+        -2191
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mid_e_tree"
+    },
+    {
+      "id": "prop_eb_cn_tree_mid_e_tree",
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "district": "whitebirch_silvermirror_terrace",
+      "clusterId": "clu_eb_council_grove",
+      "propRole": "tree_canopy",
+      "posM": [
+        4416,
+        68,
+        -2191
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        4.6876,
+        5.125,
+        5.1875
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "prop_eb_cn_tree_mid_e_collar"
     }
   ],
   "masterplan_cameras": [
@@ -5550,20 +7674,20 @@
       "id": "cam_eb_04_canopy_lantern_bridge",
       "name": "Canopy Lantern Bridge Ravine Crossing",
       "district": "whitebirch_canopy_bridge_ward",
-      "cameraMode": "player_eye",
+      "cameraMode": "elevated_vista",
       "eyeM": [
-        4402,
-        61.65,
-        -2044
+        4384,
+        62.6,
+        -2038.5
       ],
       "targetM": [
-        4402,
+        4412,
         63.5,
-        -2016
+        -2028
       ],
       "pavementYM": 60,
-      "fovDeg": 64,
-      "subject": "Canopy Lantern Bridge spanning the Silverbrook ravine with stone parapet lamps and elevated woodland vistas",
+      "fovDeg": 60,
+      "subject": "Three-quarter scenic bridge-side architectural vista of Canopy Lantern Bridge, sweeping jade pagoda canopy, hanging golden lanterns, Whitebirch groves and Conservatory town skyline",
       "verificationFocus": [
         "lantern_bridge_alignment",
         "protected_ravine_clear",
@@ -5573,7 +7697,8 @@
       "minWallClearanceM": 2.5,
       "expectedVisibleIds": [
         "bld_eb_canopy_lantern_bridge",
-        "bld_eb_bridge_cypress_belvedere"
+        "bld_eb_bridge_cypress_belvedere",
+        "bld_eb_cons_tea_parlor"
       ]
     },
     {
