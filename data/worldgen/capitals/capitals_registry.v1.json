@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "registryId": "chronicles_five_capitals_masterplan_registry_v1",
+  "worldAtlasRef": "godot/data/world_atlas_v1.json",
+  "masterplanSchemaRef": "data/worldgen/capitals/capital_masterplan.schema.json",
+  "surfaceBindingRef": "data/asset_standards/surface_binding.v2.json",
+  "facadeBindingRef": "data/asset_standards/facade_binding.v1.json",
+  "wildernessPolicy": {
+    "insideCapitalMasterplanBounds": "strictly_authored_only",
+    "outsideCapitalMasterplanBounds": "seeded_procedural_allowed",
+    "proceduralFallbackAllowedInCapitals": false,
+    "randomScatterAllowedInCapitals": false
+  },
+  "capitals": [
+    {
+      "cityId": "pilot_port_hydro_megacity",
+      "regionId": "hub_grand_freeport",
+      "displayName": "Greyharbor",
+      "displayNameZh": "灰帆港",
+      "polity": "kingdom_greyharbor_south",
+      "biomeId": "coastal_bay",
+      "worldCenterXZ": [0.0, -520.0],
+      "baseElevationM": 34.0,
+      "atlasRadiusM": 720.0,
+      "masterplanBoundsXZ": [-760.0, -1360.0, 680.0, 40.0],
+      "status": "authored_full",
+      "blueprintPath": "data/worldgen/capitals/greyharbor_masterplan.v1.json",
+      "proceduralFallbackAllowed": false,
+      "randomScatterAllowed": false,
+      "requiredDistrictIds": [
+        "harbor_sea_gate",
+        "customs_quay",
+        "market_plaza",
+        "commercial_street",
+        "hydro_mill_gorge",
+        "artisan_guild_terrace",
+        "inner_rampart_crescent",
+        "acropolis_citadel"
+      ],
+      "requiredCameraCount": 8,
+      "minAuthoredBuildings": 60,
+      "minAuthoredProps": 120
+    },
+    {
+      "cityId": "capital_morningstar_dawncrest",
+      "regionId": "kingdom_morningstar",
+      "displayName": "Dawncrest",
+      "displayNameZh": "晨辉城",
+      "polity": "kingdom_morningstar",
+      "biomeId": "wildflower_meadow",
+      "worldCenterXZ": [4020.0, 880.0],
+      "baseElevationM": 18.0,
+      "atlasRadiusM": 238.0,
+      "masterplanBoundsXZ": [3740.0, 600.0, 4300.0, 1160.0],
+      "status": "contract_locked_pending_authoring",
+      "blueprintPath": "data/worldgen/capitals/dawncrest_masterplan.v1.json",
+      "proceduralFallbackAllowed": false,
+      "randomScatterAllowed": false,
+      "requiredDistrictIds": [
+        "dawncrest_south_grain_gate",
+        "dawncrest_sunmeadow_market_ring",
+        "dawncrest_chancery_promenade",
+        "dawncrest_sanctuary_hill"
+      ],
+      "contractDirectives": {
+        "primaryAxis": "Grain Road South Gate -> Sunmeadow Radial Market -> Chancery Boulevard -> Twin-Belfry Sanctuary",
+        "requiredLandmarkAssets": [
+          "c1_civic_dawn_crown_twin_belfry_sanctuary",
+          "c1_civic_morningstar_stepped_vault_auction_hall",
+          "c9_cap_dc_vaulted_grain_arcade",
+          "c9_cap_dc_sundial_obelisk_fountain",
+          "c9_cap_dc_belfry_tapestry_atelier",
+          "c3_ms_bld_griffin_chancery_manor",
+          "c3_ms_bld_abbey_meadery_cloister"
+        ],
+        "preferredSurfaceLayers": [6, 7, 12, 13, 14, 15, 17, 23],
+        "preferredFacadeLayers": [0, 4, 7, 9, 10, 12],
+        "forbidProceduralFallback": true,
+        "minCommercialFrontageCoverage": 0.85,
+        "maxUnplannedGapM": 5.0
+      },
+      "requiredCameraCount": 6,
+      "minAuthoredBuildings": 40,
+      "minAuthoredProps": 80
+    },
+    {
+      "cityId": "capital_emeraldbough_whitebirch",
+      "regionId": "concord_emerald_bough",
+      "displayName": "Whitebirch",
+      "displayNameZh": "白桦城",
+      "polity": "concord_emerald_bough",
+      "biomeId": "whispering_forest",
+      "worldCenterXZ": [4360.0, -2020.0],
+      "baseElevationM": 52.0,
+      "atlasRadiusM": 204.0,
+      "masterplanBoundsXZ": [4120.0, -2260.0, 4600.0, -1780.0],
+      "status": "contract_locked_pending_authoring",
+      "blueprintPath": "data/worldgen/capitals/whitebirch_masterplan.v1.json",
+      "proceduralFallbackAllowed": false,
+      "randomScatterAllowed": false,
+      "requiredDistrictIds": [
+        "whitebirch_living_bough_gate",
+        "whitebirch_silvermirror_terrace",
+        "whitebirch_herbarium_promenade",
+        "whitebirch_canopy_bridge_ward"
+      ],
+      "contractDirectives": {
+        "primaryAxis": "Forest Road Living Bough Gate -> Herbarium Market -> Canopy Lantern Bridge -> Silvermirror Moon Pavilion",
+        "requiredLandmarkAssets": [
+          "c9_cap_wb_living_bough_gatehouse",
+          "c9_cap_wb_canopy_lantern_bridge",
+          "c9_cap_wb_silvermirror_moon_pavilion",
+          "c9_cap_wb_spring_lyric_stage",
+          "c1_civic_emeraldbough_conservatory_herbarium",
+          "c3_eb_bld_heartwood_moonwell_pavilion",
+          "c3_eb_bld_canopy_herb_tea_house"
+        ],
+        "preferredSurfaceLayers": [6, 8, 12, 13, 14, 15, 22, 23],
+        "preferredFacadeLayers": [0, 4, 6, 8, 10, 12],
+        "forbidProceduralFallback": true,
+        "minCommercialFrontageCoverage": 0.85,
+        "maxUnplannedGapM": 5.0
+      },
+      "requiredCameraCount": 6,
+      "minAuthoredBuildings": 36,
+      "minAuthoredProps": 80
+    },
+    {
+      "cityId": "capital_copperanvil_ironvein",
+      "regionId": "commonwealth_copperanvil",
+      "displayName": "Ironvein",
+      "displayNameZh": "铁脉城",
+      "polity": "commonwealth_copperanvil",
+      "biomeId": "terracotta_canyon",
+      "worldCenterXZ": [-4370.0, -1790.0],
+      "baseElevationM": 128.0,
+      "atlasRadiusM": 220.0,
+      "masterplanBoundsXZ": [-4630.0, -2050.0, -4110.0, -1530.0],
+      "status": "contract_locked_pending_authoring",
+      "blueprintPath": "data/worldgen/capitals/ironvein_masterplan.v1.json",
+      "proceduralFallbackAllowed": false,
+      "randomScatterAllowed": false,
+      "requiredDistrictIds": [
+        "ironvein_canyon_gate",
+        "ironvein_assay_foundry_plaza",
+        "ironvein_blast_forge_street",
+        "ironvein_clocktower_acropolis"
+      ],
+      "contractDirectives": {
+        "primaryAxis": "West Trade Canyon Gate -> Blast Foundry Street -> Veinsilver Assay Square -> Brass-Gear Clocktower",
+        "requiredLandmarkAssets": [
+          "c1_civic_copperanvil_blast_mint_armory",
+          "c9_cap_iv_brass_gear_clocktower",
+          "c9_cap_iv_veinsilver_assay_vault",
+          "c9_cap_iv_stone_vault_alehall",
+          "c1_prem_copperanvil_blast_smithy_workshop"
+        ],
+        "preferredSurfaceLayers": [6, 7, 10, 11, 12, 13, 15, 18],
+        "preferredFacadeLayers": [1, 2, 3, 7, 11, 13],
+        "forbidProceduralFallback": true,
+        "minCommercialFrontageCoverage": 0.85,
+        "maxUnplannedGapM": 5.0
+      },
+      "requiredCameraCount": 6,
+      "minAuthoredBuildings": 36,
+      "minAuthoredProps": 80
+    },
+    {
+      "cityId": "capital_ironthorn_frostgate",
+      "regionId": "marches_ironthorn",
+      "displayName": "Frostgate",
+      "displayNameZh": "霜关城",
+      "polity": "marches_ironthorn",
+      "biomeId": "alpine_snowpeak",
+      "worldCenterXZ": [-950.0, -5440.0],
+      "baseElevationM": 208.0,
+      "atlasRadiusM": 224.0,
+      "masterplanBoundsXZ": [-1210.0, -5700.0, -690.0, -5180.0],
+      "status": "contract_locked_pending_authoring",
+      "blueprintPath": "data/worldgen/capitals/frostgate_masterplan.v1.json",
+      "proceduralFallbackAllowed": false,
+      "randomScatterAllowed": false,
+      "requiredDistrictIds": [
+        "frostgate_south_pass_bastion",
+        "frostgate_muster_plaza",
+        "frostgate_supply_street",
+        "frostgate_magistrate_citadel"
+      ],
+      "contractDirectives": {
+        "primaryAxis": "North Pass Bastion Gate -> Basalt Muster Plaza -> Heated Armory Street -> Magistrate Bastion Citadel",
+        "requiredLandmarkAssets": [
+          "c1_civic_ironthorn_bastion_magistrate_ward",
+          "c9_cap_fg_basalt_muster_platform",
+          "c9_cap_fg_beast_hunt_monument",
+          "c9_cap_fg_heated_stone_stables",
+          "c9_cap_fg_thickwall_supply_armory",
+          "c1_prem_ironthorn_fur_armory_trading_hall"
+        ],
+        "preferredSurfaceLayers": [6, 7, 10, 12, 13, 15, 18, 19],
+        "preferredFacadeLayers": [0, 1, 2, 7, 8, 11, 15],
+        "forbidProceduralFallback": true,
+        "minCommercialFrontageCoverage": 0.85,
+        "maxUnplannedGapM": 5.0
+      },
+      "requiredCameraCount": 6,
+      "minAuthoredBuildings": 36,
+      "minAuthoredProps": 80
+    }
+  ]
+}

@@ -1,0 +1,575 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/capital_masterplan.schema.json",
+  "title": "Capital Architectural Masterplan Blueprint v1",
+  "description": "Strictly authored, non-random architectural masterplan schema for main capitals. Procedural generation and random prop scatter are strictly forbidden inside masterplanBoundsXZ.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "blueprintId",
+    "cityId",
+    "displayName",
+    "displayNameZh",
+    "coordinateSpace",
+    "proceduralFallbackAllowed",
+    "randomScatterAllowed",
+    "masterplanBoundsXZ",
+    "surfaceBindingRef",
+    "facadeBindingRef",
+    "catalogRegistryRef",
+    "streetwallRules",
+    "lightingRules",
+    "districts",
+    "roads",
+    "plazas",
+    "retainingWalls",
+    "protectedVolumes",
+    "buildings",
+    "props",
+    "masterplan_cameras"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "blueprintId": {
+      "type": "string",
+      "minLength": 3
+    },
+    "cityId": {
+      "type": "string",
+      "minLength": 3
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 2
+    },
+    "displayNameZh": {
+      "type": "string",
+      "minLength": 2
+    },
+    "authoringStatus": {
+      "type": "string",
+      "enum": ["authored_full", "authored_partial", "contract_locked_pending_authoring"]
+    },
+    "coordinateSpace": {
+      "type": "string",
+      "const": "godot_world_m"
+    },
+    "proceduralFallbackAllowed": {
+      "type": "boolean",
+      "const": false,
+      "description": "Must be false inside all main capital masterplans."
+    },
+    "randomScatterAllowed": {
+      "type": "boolean",
+      "const": false,
+      "description": "Must be false inside all main capital masterplans."
+    },
+    "masterplanBoundsXZ": {
+      "type": "array",
+      "description": "[minX, minZ, maxX, maxZ] in godot_world_m coordinates.",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "surfaceBindingRef": {
+      "type": "string",
+      "const": "data/asset_standards/surface_binding.v2.json"
+    },
+    "facadeBindingRef": {
+      "type": "string",
+      "const": "data/asset_standards/facade_binding.v1.json"
+    },
+    "catalogRegistryRef": {
+      "type": "string",
+      "const": "godot/data/full_catalog_registry.json"
+    },
+    "sitePlanRef": {
+      "type": "string"
+    },
+    "streetwallRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minCommercialFrontageCoverage",
+        "maxUnplannedGapM",
+        "minBuildingClearanceM",
+        "minDoorwayClearanceM"
+      ],
+      "properties": {
+        "minCommercialFrontageCoverage": { "type": "number", "minimum": 0.85, "maximum": 1.0 },
+        "maxUnplannedGapM": { "type": "number", "minimum": 0.5, "maximum": 5.0 },
+        "minBuildingClearanceM": { "type": "number", "minimum": 0.0 },
+        "minDoorwayClearanceM": { "type": "number", "minimum": 1.2 }
+      }
+    },
+    "lightingRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minLampSpacingM", "maxLampSpacingM", "curbSetbackM"],
+      "properties": {
+        "minLampSpacingM": { "type": "number", "minimum": 8.0, "maximum": 12.0 },
+        "maxLampSpacingM": { "type": "number", "minimum": 12.0, "maximum": 16.0 },
+        "curbSetbackM": { "type": "number", "minimum": 0.2, "maximum": 2.0 }
+      }
+    },
+    "districts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "nameZh",
+          "zoneId",
+          "tierId",
+          "archetype",
+          "elevationBandM",
+          "boundsXZ",
+          "defaultSurfaceLayer",
+          "defaultFacadeLayer"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "name": { "type": "string", "minLength": 2 },
+          "nameZh": { "type": "string", "minLength": 1 },
+          "zoneId": { "type": "string" },
+          "tierId": { "type": "string" },
+          "archetype": {
+            "type": "string",
+            "enum": ["harbor", "market", "guild", "inner_city", "citadel", "village", "outskirts"]
+          },
+          "elevationBandM": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "boundsXZ": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "defaultSurfaceLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+          "defaultFacadeLayer": { "type": "integer", "minimum": 0, "maximum": 15 },
+          "architecturalNotes": { "type": "string" }
+        }
+      }
+    },
+    "roads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "district",
+          "kind",
+          "centerlineXYZ",
+          "widthM",
+          "maxGrade",
+          "connects",
+          "crossSection"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "name": { "type": "string", "minLength": 2 },
+          "district": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "harbor_approach",
+              "quay_promenade",
+              "bridge_span",
+              "commercial_street",
+              "plaza_connector",
+              "grand_stair_spine",
+              "terrace_avenue",
+              "rampart_approach",
+              "acropolis_parade",
+              "keep_causeway"
+            ]
+          },
+          "centerlineXYZ": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "$ref": "#/$defs/vec3" }
+          },
+          "widthM": { "type": "number", "minimum": 2.0 },
+          "maxGrade": { "type": "number", "minimum": 0.0, "maximum": 0.55 },
+          "isCeremonialAxis": { "type": "boolean" },
+          "requiresContinuousStreetwall": { "type": "boolean" },
+          "streetwallSpans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["side", "startM", "endM", "minCoverage", "maxGapM"],
+              "properties": {
+                "side": { "type": "string", "enum": ["north", "south", "east", "west", "left", "right"] },
+                "startM": { "type": "number", "minimum": 0.0 },
+                "endM": { "type": "number", "minimum": 0.0 },
+                "minCoverage": { "type": "number", "minimum": 0.5, "maximum": 1.0 },
+                "maxGapM": { "type": "number", "minimum": 0.5, "maximum": 6.0 }
+              }
+            }
+          },
+          "connects": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "crossSection": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "carriagewayWidthM",
+              "carriagewayLayer",
+              "gutterWidthM",
+              "gutterLayer",
+              "curbWidthM",
+              "curbLayer",
+              "sidewalkWidthM",
+              "sidewalkLayer",
+              "frontageApronWidthM",
+              "frontageApronLayer"
+            ],
+            "properties": {
+              "carriagewayWidthM": { "type": "number", "minimum": 2.0 },
+              "carriagewayLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+              "gutterWidthM": { "type": "number", "minimum": 0.0 },
+              "gutterLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+              "curbWidthM": { "type": "number", "minimum": 0.0 },
+              "curbLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+              "sidewalkWidthM": { "type": "number", "minimum": 0.0 },
+              "sidewalkLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+              "frontageApronWidthM": { "type": "number", "minimum": 0.0 },
+              "frontageApronLayer": { "type": "integer", "minimum": 0, "maximum": 23 }
+            }
+          }
+        }
+      }
+    },
+    "plazas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "district",
+          "centerXYZ",
+          "outerRadiusM",
+          "reservedEventRing",
+          "pavingRings",
+          "facadeAccentLayer",
+          "focalPropId"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "name": { "type": "string", "minLength": 2 },
+          "district": { "type": "string" },
+          "centerXYZ": { "$ref": "#/$defs/vec3" },
+          "outerRadiusM": { "type": "number", "minimum": 6.0 },
+          "focalPropId": { "type": "string" },
+          "facadeAccentLayer": { "type": "integer", "minimum": 0, "maximum": 15 },
+          "reservedEventRing": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["innerRadiusM", "outerRadiusM"],
+            "properties": {
+              "innerRadiusM": { "type": "number", "minimum": 1.5 },
+              "outerRadiusM": { "type": "number", "minimum": 3.5 }
+            }
+          },
+          "pavingRings": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "innerRadiusM", "outerRadiusM", "surfaceLayer", "secondarySurfaceLayer", "uvMode"],
+              "properties": {
+                "id": { "type": "string" },
+                "innerRadiusM": { "type": "number", "minimum": 0.0 },
+                "outerRadiusM": { "type": "number", "minimum": 0.5 },
+                "surfaceLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+                "secondarySurfaceLayer": { "type": "integer", "minimum": 0, "maximum": 23 },
+                "facadeGroundLayer": { "type": "integer", "minimum": 0, "maximum": 15 },
+                "uvMode": { "type": "string", "enum": ["polar_plaza", "radial_mosaic", "cobble_apron", "ashlar_coursed"] }
+              }
+            }
+          },
+          "enclosingFrontageEdges": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "retainingWalls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "district", "startXYZ", "endXYZ", "heightM", "facadeBindingLayer", "moduleAssetId"],
+        "properties": {
+          "id": { "type": "string" },
+          "district": { "type": "string" },
+          "startXYZ": { "$ref": "#/$defs/vec3" },
+          "endXYZ": { "$ref": "#/$defs/vec3" },
+          "heightM": { "type": "number", "minimum": 2.0 },
+          "facadeBindingLayer": { "type": "integer", "minimum": 0, "maximum": 15 },
+          "moduleAssetId": { "type": "string" },
+          "articulationStyle": { "type": "string" }
+        }
+      }
+    },
+    "protectedVolumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "boundsXZ", "minY", "maxY"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "boundsXZ": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "minY": { "type": "number" },
+          "maxY": { "type": "number" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "buildings": {
+      "type": "array",
+      "minItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "assetId",
+          "district",
+          "lotId",
+          "posM",
+          "yawDeg",
+          "footprintM",
+          "streetFrontageEdge",
+          "entranceWorldPos",
+          "facadeBindingLayer",
+          "role"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "assetId": { "type": "string", "minLength": 3 },
+          "district": { "type": "string", "minLength": 2 },
+          "lotId": { "type": "string", "minLength": 2 },
+          "posM": { "$ref": "#/$defs/vec3" },
+          "yawDeg": { "type": "number", "minimum": -360.0, "maximum": 360.0 },
+          "footprintM": {
+            "type": "array",
+            "description": "[width_x, depth_z, height_y] in meters matching catalog boundsM [X, Z, Y].",
+            "items": { "type": "number", "exclusiveMinimum": 0.0 },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "streetFrontageEdge": { "type": "string", "minLength": 2 },
+          "frontageSide": { "type": "string", "enum": ["north", "south", "east", "west", "none"] },
+          "entranceWorldPos": { "$ref": "#/$defs/vec3" },
+          "facadeBindingLayer": { "type": "integer", "minimum": 0, "maximum": 15 },
+          "role": {
+            "type": "string",
+            "enum": [
+              "monument_gate",
+              "seawall_bastion",
+              "harbor_infrastructure",
+              "bridge_span",
+              "customs_hall",
+              "civic_landmark",
+              "market_arcade",
+              "commercial_shophouse",
+              "streetwall_connector",
+              "tavern_inn",
+              "guild_hall",
+              "artisan_workshop",
+              "hydro_mill",
+              "aqueduct_span",
+              "retaining_arcade",
+              "grand_stair_module",
+              "overlook_platform",
+              "rampart_gatehouse",
+              "noble_manor",
+              "acropolis_colonnade",
+              "domed_civic_hall",
+              "observatory_spire",
+              "citadel_keep",
+              "reservoir_sluice",
+              "watchtower",
+              "residential_rowhouse"
+            ]
+          },
+          "stories": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "landmarkId": { "type": "string" },
+          "allowRoadSpan": {
+            "type": "boolean",
+            "description": "True only for arches, gatehouses, bridges, and stair modules explicitly spanning a road centerline."
+          }
+        }
+      }
+    },
+    "props": {
+      "type": "array",
+      "minItems": 120,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "assetId",
+          "district",
+          "clusterId",
+          "propRole",
+          "posM",
+          "yawDeg",
+          "footprintM",
+          "surfaceZone"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "assetId": { "type": "string", "minLength": 3 },
+          "district": { "type": "string", "minLength": 2 },
+          "clusterId": { "type": "string", "minLength": 2 },
+          "propRole": {
+            "type": "string",
+            "enum": [
+              "streetlamp",
+              "bench",
+              "market_stall",
+              "striped_awning",
+              "cargo_crate",
+              "barrel_cask",
+              "tree_canopy",
+              "tree_pit_collar",
+              "planter",
+              "bollard",
+              "signpost",
+              "dry_fountain",
+              "civic_statue",
+              "shopfront_display",
+              "seating_table",
+              "gate_brazier",
+              "harbor_beacon"
+            ]
+          },
+          "posM": { "$ref": "#/$defs/vec3" },
+          "yawDeg": { "type": "number", "minimum": -360.0, "maximum": 360.0 },
+          "footprintM": {
+            "type": "array",
+            "description": "[width_x, depth_z, height_y] in meters.",
+            "items": { "type": "number", "exclusiveMinimum": 0.0 },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "surfaceZone": {
+            "type": "string",
+            "enum": [
+              "natural",
+              "carriageway",
+              "gutter",
+              "curb",
+              "sidewalk",
+              "greenbelt",
+              "tree_pit",
+              "frontage",
+              "plaza",
+              "quay",
+              "trail",
+              "shoulder",
+              "crossing",
+              "stairs",
+              "bridge"
+            ]
+          },
+          "lampLineId": { "type": "string" },
+          "coSeatedWith": {
+            "type": "string",
+            "description": "Explicitly authored co-seated partner prop ID (e.g., eco_canopy_clusters tree seated inside a tree_pit_collar)."
+          },
+          "facingTargetXZ": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    "masterplan_cameras": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "district",
+          "cameraMode",
+          "eyeM",
+          "targetM",
+          "pavementYM",
+          "fovDeg",
+          "subject",
+          "verificationFocus"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 3 },
+          "name": { "type": "string", "minLength": 3 },
+          "district": { "type": "string" },
+          "cameraMode": {
+            "type": "string",
+            "enum": ["player_eye", "architectural_approach", "elevated_vista", "panorama"]
+          },
+          "eyeM": { "$ref": "#/$defs/vec3" },
+          "targetM": { "$ref": "#/$defs/vec3" },
+          "pavementYM": { "type": "number" },
+          "fovDeg": { "type": "number", "minimum": 45.0, "maximum": 80.0 },
+          "subject": { "type": "string", "minLength": 4 },
+          "verificationFocus": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "string" }
+          },
+          "minWallClearanceM": { "type": "number", "minimum": 1.2 },
+          "expectedVisibleIds": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}
