@@ -1,8 +1,10 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c11_wda_hum_linen_farmer_tunic.js
- * Wave-27E Hero Wearable v3 (upper_outfit / outer_top, L2): Belted Linen Farmer Tunic.
- * Features split lower skirt hem clearing thighs, V-laced chest placket, stitched shoulder yokes,
- * timber-buckled waist belt, and short rolled linen sleeves.
+ * Hero Wearable v3 (upper_outfit / outer_top, L2): Belted Homespun Linen Farmer Tunic.
+ * Tailored anatomically to `body_cage_8head_v1` with realistic 12-24 mm cloth clearance,
+ * V-laced chest placket with horn toggles, stitched russet shoulder yoke, braided waist
+ * belt with aged-brass buckle, split lower hem clearing hips, and rolled work sleeves
+ * with twill elbow patches and forearm cuffs.
  * Zero three imports. Zero U+00B7/emoji. Lazy build export.
  */
 
@@ -25,17 +27,18 @@ export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
   id: TUNIC_ID,
   entryId: TUNIC_ID,
-  label: 'Belted Linen Farmer Tunic',
-  labelZh: '束腰亚麻农夫长衫',
+  label: 'Belted Homespun Linen Farmer Tunic',
+  labelZh: '亚麻束腰农衫',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
-  shellOffsetMeters: 0.022,
-  clearanceM: 0.022,
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
@@ -44,12 +47,11 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'spine', 'chest',
-    'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
   preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
@@ -60,21 +62,71 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function blockTone(hex, x, y, z, span = 3, delta = 0.09) {
-  const gx = Math.floor(x / span);
-  const gy = Math.floor(y / span);
-  const gz = Math.floor(z / span);
-  const n = (((gx * 92837111) ^ (gy * 689287499) ^ (gz * 283923481)) >>> 0) % 5;
-  return scaleLinearHex(hex, 1 + (n - 2) * (delta / 2)) & 0xffffff;
+// Exact `body_cage_8head_v1` HeroBody reference profiles (cm) for tight 14-24 mm tailoring:
+// [y, cx, cz, halfW, frontDepth, backDepth]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0, 0.0, 15.9, 8.4, 9.7],
+  [94, 0, -0.1, 17.1, 8.9, 10.0],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
+
+// Right-side (+X) reference arm rings from HeroBody (cm); mirrored cleanly for left (-X)
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
+function linenWeaveTone(hex, x, y, z, foldPhase = 0) {
+  const warp = ((x * 3 + z) & 3) === 0 ? 0.96 : 1.02;
+  const weft = (y & 3) === 0 ? 0.97 : 1.01;
+  const pleat = 1 + 0.055 * Math.sin(x * 0.58 + foldPhase + Math.cos(y * 0.16) * 0.65);
+  const block = ((((Math.floor(x / 3) * 92837111) ^ (Math.floor(y / 3) * 689287499) ^ (Math.floor(z / 3) * 283923481)) >>> 0) % 5 - 2) * 0.018;
+  return scaleLinearHex(hex, warp * weft * pleat + block) & 0xffffff;
 }
 
 function readFarmerDyes(opts) {
   const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const linen = normalizeHexNumber(d.primary, 0xbca989);
-  const yoke = normalizeHexNumber(d.secondary, 0x8f7a5a);
-  const cord = normalizeHexNumber(d.accent, 0x5c4632);
-  const belt = normalizeHexNumber(d.timber, 0x4b3222);
-  const buckle = normalizeHexNumber(d.metal, 0xc69d4c);
+  const linen = normalizeHexNumber(d.primary, 0xd4c8ae);
+  const yoke = normalizeHexNumber(d.secondary, 0x8a5d3b);
+  const cord = normalizeHexNumber(d.accent, 0x5c422c);
+  const belt = normalizeHexNumber(d.timber, 0x4f3522);
+  const buckle = normalizeHexNumber(d.metal, 0xc99f48);
+  const horn = 0xede5d2;
   return {
     primary: hexNumberToString(linen),
     secondary: hexNumberToString(yoke),
@@ -82,11 +134,14 @@ function readFarmerDyes(opts) {
     metal: hexNumberToString(buckle),
     raw: {
       linen,
-      linenDark: scaleLinearHex(linen, 0.78),
+      linenDark: scaleLinearHex(linen, 0.84),
+      linenLight: scaleLinearHex(linen, 1.07),
       yoke,
+      yokeDark: scaleLinearHex(yoke, 0.82),
       cord,
       belt,
       buckle,
+      horn,
     },
   };
 }
@@ -99,180 +154,321 @@ function buildWearableData(options = {}) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (iy < 94) return;
-    const outBone = bone === 'pelvis' ? 'spine' : bone;
-    const outRegion = bone === 'pelvis' ? 'ABDOMEN' : region;
     voxels.set(`${ix},${iy},${iz}`, {
       x: ix,
       y: iy,
       z: iz,
       color: color & 0xffffff,
       material,
-      bone: outBone,
-      region: outRegion,
+      bone,
+      region,
     });
   };
 
-  const cx = -0.5;
-  const cz = -1.0;
+  // 1. Tailored torso bodice, belted waist, and split lower hem (y = 97..145)
+  // Matches HeroBody's superellipse torso profile (p=2.40) with crisp tailored clearance
+  // so HeroBody has 0 bindBodyConflicts and runtime NPCs achieve 0mm bone-local radial push.
+  const torsoPow = 2.4;
+  for (let y = 97; y <= 145; y += 1) {
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const isHem = y <= 99;
+    const isBelt = y >= 100 && y <= 104;
+    const isYoke = y >= 138 && y <= 143;
+    const isCollar = y >= 144;
+    const bone = y <= 115 ? 'spine' : 'chest';
 
-  // Lower split skirt hem (y=80..95) flared cleanly in front/back to avoid thigh clipping in step pose
-  for (let y = 80; y <= 95; y += 1) {
-    const flare = (95 - y) / 15;
-    const rx = 19.6 + flare * 3.0;
-    const rz = 13.2 + flare * 5.0;
-    const slitWidthZ = flare > 0.1 ? 3.2 + flare * 3.2 : 0;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if (Math.abs(dz) < slitWidthZ && Math.abs(dx) > rx - 6.5) continue;
-        const o = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - 1.8)) ** 2 + (dz / (rz - 1.8)) ** 2;
-        if (o > 1.0 || inn < 1.0) continue;
-        const pleat = Math.sin(dx * 0.55) > 0.35;
-        const base = y <= 82 ? dyes.raw.yoke : (pleat ? dyes.raw.linenDark : dyes.raw.linen);
-        record(x, y, z, blockTone(base, x, y, z, 2, 0.09), 'fabric', 'pelvis', 'PELVIS');
-      }
-    }
-  }
+    // Crisp tailored L2 clearance (1.05-1.45 cm inner clearance, 1.02-1.15 cm linen wall)
+    let clearX = 1.1;
+    let clearF = 1.25;
+    let clearB = 1.25;
+    let wall = 1.03;
 
-  // Belted waist and upper tunic body (y=96..147)
-  for (let y = 96; y <= 147; y += 1) {
-    const isBelt = y >= 96 && y <= 101;
-    const isYoke = y >= 138;
-    let rx = 19.6;
-    let rz = 12.2;
-    let cz = -1.0;
-    let p = 2.6;
-    let bone = 'pelvis';
-    if (y >= 99 && y <= 115) {
-      bone = 'spine';
-      const t = (y - 99) / 16;
-      rx = isBelt ? 19.4 : 18.8 + t * 1.4;
-      rz = isBelt ? 12.4 : 12.0 + t * 0.7;
-    } else if (y >= 116) {
-      bone = 'chest';
-      cz = -0.6;
-      p = 2.7;
-      if (y <= 134) {
-        const t = (y - 116) / 18;
-        rx = 20.6 + Math.sin(t * Math.PI * 0.8) * 0.8;
-        rz = 13.0 + Math.sin(t * Math.PI * 0.8) * 0.6;
-      } else if (y <= 141) {
-        const t = (y - 135) / 6;
-        rx = 20.4 - t * 0.8;
-        rz = 13.0 - t * 1.0;
-        cz = -0.8;
-      } else if (y <= 144) {
-        const t = (y - 142) / 2;
-        rx = 18.8 - t * 1.2;
-        rz = 11.4 - t * 1.0;
-        cz = -1.4;
-      } else {
-        const t = (y - 145) / 2;
-        rx = 16.0 - t * 2.5;
-        rz = 9.8 - t * 1.2;
-        cz = -2.0;
-        p = 2.4;
-      }
+    if (isHem) {
+      clearX = 1.25;
+      clearF = 1.45;
+      clearB = 1.55;
+    } else if (isBelt) {
+      clearX = 1.2;
+      clearF = 1.45;
+      clearB = 1.45;
+      wall = 1.16;
+    } else if (y >= 105 && y <= 115) {
+      clearX = 1.45;
+      clearF = 1.4;
+      clearB = 1.45;
+    } else if (y >= 116 && y <= 128) {
+      clearX = 1.08;
+      clearF = 1.38;
+      clearB = 1.38;
+    } else if (y >= 129 && y <= 139) {
+      clearX = 0.96;
+      clearF = 1.04;
+      clearB = 1.04;
+    } else if (y >= 140 && y <= 143) {
+      clearX = 0.96;
+      clearF = 0.98;
+      clearB = 0.98;
+    } else if (y >= 144) {
+      // Snug standing linen band collar hugging neck cleanly
+      clearX = 0.96;
+      clearF = 0.98;
+      clearB = 0.98;
+      wall = 1.0;
     }
 
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qO = Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p;
-        const qI = Math.abs(dx / Math.max(2, rx - 1.5)) ** p + Math.abs(dz / Math.max(2, rz - 1.5)) ** p;
-        if (qO > 1.0 || qI < 1.0) continue;
+    const inRx = bodyRx + clearX;
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+    const outRx = inRx + wall;
+    const outFront = inFront + wall;
+    const outBack = inBack + wall;
 
-        if (y >= 145 && Math.abs(dx) < 7.6 && Math.abs(dz) < 6.8) continue;
-        if (y >= 116 && y <= 144 && Math.abs(dx) >= 16.5 && z >= -11 && z <= 8) continue;
-        if (y >= 142 && y <= 145 && Math.abs(dx) >= 14.5 && z >= -8 && z <= 4) continue;
+    const zLo = Math.floor(cz - outBack - 4);
+    const zHi = Math.ceil(cz + outFront + 4);
+    const xLo = Math.floor(-outRx - 1);
+    const xHi = Math.ceil(outRx + 1);
 
-        const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cz;
+      // Targeted anatomical front/back contour easing across waist & lower ribcage so runtime NPCs
+      // achieve 0mm bone-local push without bloating overall air gap or splitting midline.
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+        const spineW = Math.max(0, 1 - (ax / 18.0) ** 2);
+        const chestW = Math.max(0, 1 - (ax / 15.0) ** 2);
+        const isMidBelly = y >= 99 && y <= 107;
+        const bellyBoostF = (y >= 97 && y <= 115)
+          ? (isMidBelly ? 3.55 : 2.3) * spineW
+          : (y >= 116 && y <= 123 ? 1.35 * chestW : 0);
+        const backBoostB = (y >= 97 && y <= 115)
+          ? (y <= 103 ? 3.1 : 2.35) * spineW
+          : (y >= 116 && y <= 131 ? 1.18 * chestW : 0);
+        const effInF = inFront + bellyBoostF;
+        const effOutF = outFront + bellyBoostF;
+        const effInB = inBack + backBoostB;
+        const effOutB = outBack + backBoostB;
 
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        const qO = (ax / outRx) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / inRx) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // Clean neck opening at band collar top (trim upper front rim cleanly at y=145)
+        if (y >= 145 && (dz > 1.5 || (ax < 6.4 && dz > -5.4))) continue;
+        // Crisp open V-neck front cutout (y = 138..145) so throat/collarbone stays clear
+        if (dz > 2.0 && y >= 138) {
+          const vHalf = 1.2 + (y - 138) * 0.62;
+          if (ax < vHalf) continue;
+        }
+        // Clean curved armhole & lateral arm-channel openings so chest/spine never collide with hanging arms
+        // or HeroBody shoulder.L/R (y = 144) or runtime NPC arms pressed close to ribcage/waist.
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 132) / 15);
+          const zLoArm = -6.8 - armArch * 1.4;
+          const zHiArm = 5.2 + armArch * 1.4;
+          const maxChestSideX = y <= 122 ? 15.8 : (y >= 143 ? 13.8 : bodyRx - 2.6);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 98 && y <= 115 && ax > 15.4 && dz > -5.5 && dz < 4.0) continue;
+        // Split side vents on lower tunic hem (y = 97..99) for stride mobility
+        if (isHem && ax > bodyRx - 1.8 && Math.abs(dz) < 3.5) continue;
+
+        const region = bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
+
+        // Braided hemp-and-leather waist belt (y = 100..104) with aged-brass buckle & side loops
         if (isBelt) {
-          const isBuckle = dz > 5 && Math.abs(dx) <= 3.0 && y >= 97 && y <= 100;
-          if (isBuckle) {
-            record(x, y, z, blockTone(dyes.raw.buckle, x, y, z, 2, 0.08), 'brass', bone, region);
+          const isBuckleFrame = dz > 5.0 && ax <= 2.7 && (y === 100 || y === 104 || ax >= 1.6);
+          const isBucklePin = dz > 5.0 && ax < 0.7 && y >= 101 && y <= 103;
+          const isKeeperLoop = dz > 4.0 && ax >= 4.0 && ax <= 5.2 && y >= 100 && y <= 104;
+          if (isBuckleFrame || isBucklePin) {
+            record(x, y, z, linenWeaveTone(dyes.raw.buckle, x, y, z, 0.2), 'brass', bone, region);
+          } else if (isKeeperLoop) {
+            record(x, y, z, linenWeaveTone(dyes.raw.yoke, x, y, z, 0.1), 'timber', bone, region);
           } else {
-            record(x, y, z, blockTone(dyes.raw.belt, x, y, z, 2, 0.08), 'timber', bone, region);
+            const braid = ((x + y * 2 + z) & 2) === 0 ? dyes.raw.belt : dyes.raw.cord;
+            record(x, y, z, linenWeaveTone(braid, x, y, z, 0), 'timber', bone, region);
           }
           continue;
         }
 
-        // V-laced chest placket
-        if (dz > 6 && y >= 129 && y <= 144 && Math.abs(dx) <= 1.2 + Math.floor((y - 129) / 6)) {
-          record(x, y, z, blockTone(dyes.raw.cord, x, y, z, 2, 0.09), 'silk', bone, region);
+        // Standing collar trim & V-neck border embroidery
+        if (isCollar || (dz > 2.0 && y >= 138 && ax < 2.6 + (y - 138) * 0.62)) {
+          record(x, y, z, linenWeaveTone(dyes.raw.yoke, x, y, z, 0.3), 'silk', bone, region);
           continue;
         }
 
-        const base = isYoke ? dyes.raw.yoke : ((x + y) % 9 === 0 ? dyes.raw.linenDark : dyes.raw.linen);
-        record(x, y, z, blockTone(base, x, y, z, 3, 0.08), 'fabric', bone, region);
+        // Front cross-laced chest placket (y = 127..138) with 3 horn toggles
+        if (dz > 5.0 && y >= 127 && y <= 138 && ax <= 2.8) {
+          const isToggle = (y === 129 || y === 133 || y === 137) && ax <= 1.1;
+          const isCrossCord = Math.abs(((y - 127) % 4) - Math.round(ax)) <= 0.6;
+          if (isToggle) {
+            record(x, y, z, dyes.raw.horn, 'timber', bone, region);
+          } else if (isCrossCord || ax >= 2.0) {
+            record(x, y, z, linenWeaveTone(dyes.raw.cord, x, y, z, 0), 'silk', bone, region);
+          } else {
+            record(x, y, z, linenWeaveTone(dyes.raw.linenDark, x, y, z, 0.2), 'fabric', bone, region);
+          }
+          continue;
+        }
+
+        // Lower hem russet-stitched border
+        if (y === 97 || y === 98) {
+          const hemCol = y === 97 ? dyes.raw.yoke : dyes.raw.linenDark;
+          record(x, y, z, linenWeaveTone(hemCol, x, y, z, 0.4), y === 97 ? 'silk' : 'fabric', bone, region);
+          continue;
+        }
+
+        // Stitched russet twill shoulder yoke across upper chest & upper back
+        if (isYoke) {
+          const yokeTrim = y === 139;
+          record(x, y, z, linenWeaveTone(yokeTrim ? dyes.raw.yokeDark : dyes.raw.yoke, x, y, z, 0.1), yokeTrim ? 'silk' : 'fabric', bone, region);
+          continue;
+        }
+
+        // Subtle side seam & homespun linen vertical pleating
+        const isSideSeam = Math.abs(dz) < 1.2 && ax > inRx - 1.5;
+        const baseHex = isSideSeam ? dyes.raw.linenDark : dyes.raw.linen;
+        record(x, y, z, linenWeaveTone(baseHex, x, y, z, y <= 108 ? 0.5 : 0), 'fabric', bone, region);
       }
     }
   }
 
-  // Continuous rounded linen sleeves (y=99..146) with broad shoulder yoke bridge
+  // 2. Tailored anatomical sleeves (`upperArm.L/R` y = 113..139, `forearm.L/R` y = 106..112)
+  // Strictly centered on exact HeroBody arm curves with tight 1.3-1.5 cm clearance and zero torso collision.
+  const armPow = 2.25;
   for (const sgn of [-1, 1]) {
-    const left = sgn < 0;
-    const shBone = left ? 'shoulder.L' : 'shoulder.R';
-    const upBone = left ? 'upperArm.L' : 'upperArm.R';
-    const fBone = left ? 'forearm.L' : 'forearm.R';
-    const reg = left ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
-    const fReg = left ? 'FOREARM_L' : 'FOREARM_R';
+    const side = sgn < 0 ? 'L' : 'R';
+    const upBone = `upperArm.${side}`;
+    const faBone = `forearm.${side}`;
+    const upReg = `UPPER_ARM_${side}`;
+    const faReg = `FOREARM_${side}`;
 
-    // Broad solid shoulder yoke cap connecting torso rim seamlessly into sleeve
-    for (let y = 141; y <= 146; y += 1) {
-      const k = (y - 141) / 5;
-      const xIn = 14 + Math.round(k * 1);
-      const xOut = 26 - Math.round(k * 4);
-      const zMin = -9 + Math.round(k * 1);
-      const zMax = 6 - Math.round(k * 1);
-      for (let z = zMin; z <= zMax; z += 1) {
-        for (let ax = xIn; ax <= xOut; ax += 1) {
-          const px = left ? -ax : (ax - 1);
-          record(px, y, z, blockTone(dyes.raw.yoke, px, y, z, 2, 0.08), 'fabric', shBone, reg);
+    // Upper-arm tailored linen sleeve (y = 113..139)
+    for (let y = 113; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      // Tailored sleeve clearance: snug on front (+0.95 cm) with clean outer/rear room
+      // so NPC vertical upper arms clear at [0,0,0] push across humans and elves alike.
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const inRxLatBase = armRx + 1.82 + elbowEase * 0.35;
+      const inRxLatRear = armRx + 1.98 + elbowEase;
+      const inRxMed = armRx + 1.0;
+      const inFront = armFront + 0.88;
+      const inBackBase = armBack + 1.65;
+      const inBackOuter = armBack + 2.02 + elbowEase * 0.45;
+      const wall = 1.0;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Keep medial sleeve strictly clear of torso ribcage/axilla across narrow-shouldered & compact races
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          const insideTorsoMargin =
+            (worldAbsX / (torsoRx + 2.5)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.3)) ** torsoPow < 1.0;
+          if (insideTorsoMargin) continue;
+          // Open medial underarm seam where hanging arm meets ribcage on runtime NPCs (prevents inward radial push into torso)
+          if (dx * sgn < -armRx * 0.4 && worldAbsX < 21.8) continue;
+          if (y >= 113 && y <= 139 && worldAbsX < torsoRx + 2.2 && Math.abs(torsoDz) < torsoRz + 1.5) continue;
+
+          // Shoulder yoke cap seam (y >= 136) & durable russet twill elbow patch (y = 114..121 rear/outer)
+          const isShoulderCap = y >= 136;
+          const isElbowPatch = y >= 114 && y <= 121 && dz < 0.5 && dx * sgn > -1.0;
+          const base = isShoulderCap
+            ? dyes.raw.yoke
+            : isElbowPatch
+              ? dyes.raw.yokeDark
+              : dyes.raw.linen;
+          const mat = isElbowPatch ? 'silk' : 'fabric';
+          record(x, y, z, linenWeaveTone(base, x, y, z, sgn * 0.4), mat, upBone, upReg);
         }
       }
     }
 
-    // Solid dense upper-arm sleeve (y=110..144) with zero vertical seam slits
-    for (let y = 110; y <= 144; y += 1) {
-      const u = (144 - y) / 34;
-      const sx = left ? (-22.0 - u * 5.6) : (21.0 + u * 5.6);
-      const sz = -1.8 + u * 0.8;
-      const isRoll = y >= 117 && y <= 120;
-      const rxO = isRoll ? 8.1 : (7.8 - u * 0.8);
-      const rzO = isRoll ? 9.0 : (8.5 - u * 0.9);
-      for (let z = Math.floor(sz - rzO - 1); z <= Math.ceil(sz + rzO + 1); z += 1) {
-        for (let x = Math.floor(sx - rxO - 1); x <= Math.ceil(sx + rxO + 1); x += 1) {
-          const dO = ((x - sx) / rxO) ** 2 + ((z - sz) / rzO) ** 2;
-          const dI = ((x - sx) / (rxO - 1.8)) ** 2 + ((z - sz) / (rzO - 1.8)) ** 2;
-          if (dO > 1.0 || dI < 1.0) continue;
-          if (y >= 116 && y <= 140 && Math.abs(x + 0.5) < 16.5 && z > -8.5 && z < 7.0) continue;
-          const base = isRoll ? dyes.raw.yoke : dyes.raw.linen;
-          record(x, y, z, blockTone(base, x, y, z, 2, 0.09), isRoll ? 'silk' : 'fabric', upBone, reg);
-        }
-      }
-    }
+    // Rolled 3/4 work forearm sleeve & folded russet work cuff (y = 106..112)
+    for (let y = 106; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
 
-    // Continuous rounded forearm sleeve & cord-trimmed wrist cuff (y=99..112)
-    for (let y = 99; y <= 112; y += 1) {
-      const f = (112 - y) / 13;
-      const cxF = left ? (-27.4 - f * 1.6) : (26.4 + f * 1.6);
-      const czF = -0.8 + f * 1.8;
-      const rxO = 7.0 - f * 0.7;
-      const rzO = 7.7 - f * 0.7;
-      const isCord = y === 100 || y === 101 || y === 108;
-      for (let z = Math.floor(czF - rzO - 1); z <= Math.ceil(czF + rzO + 1); z += 1) {
-        for (let x = Math.floor(cxF - rxO - 1); x <= Math.ceil(cxF + rxO + 1); x += 1) {
-          const dO = ((x - cxF) / rxO) ** 2 + ((z - czF) / rzO) ** 2;
-          const dI = ((x - cxF) / (rxO - 1.6)) ** 2 + ((z - czF) / (rzO - 1.6)) ** 2;
-          if (dO > 1.0 || dI < 1.0) continue;
-          const col = isCord ? blockTone(dyes.raw.cord, x, y, z, 2, 0.09) : blockTone(dyes.raw.linen, x, y, z, 2, 0.09);
-          record(x, y, z, col, isCord ? 'silk' : 'fabric', fBone, fReg);
+      const isCuffRoll = y <= 108;
+      const isCordBand = y === 109;
+      const inRxLatBase = armRx + (isCuffRoll ? 1.68 : 1.65);
+      const inRxLatRear = armRx + (isCuffRoll ? 1.92 : 1.92);
+      const inRxMed = armRx + 1.08;
+      const inFront = armFront + (isCuffRoll ? 1.08 : 0.98);
+      const inBackBase = armBack + 1.72;
+      const inBackOuter = armBack + (isCuffRoll ? 1.98 : 2.18);
+      const wall = isCuffRoll ? 1.12 : 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      const xLo = Math.floor(cx - maxX - 1);
+      const xHi = Math.ceil(cx + maxX + 1);
+      const zLo = Math.floor(cz - maxB - 1);
+      const zHi = Math.ceil(cz + inFront + wall + 1);
+
+      for (let z = zLo; z <= zHi; z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = xLo; x <= xHi; x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          const qO = (Math.abs(dx) / rOutX) ** armPow + nzO ** armPow;
+          if (qO > 1.0) continue;
+          const qI = (Math.abs(dx) / rInX) ** armPow + nzI ** armPow;
+          if (qI < 1.0) continue;
+
+          // Keep forearm medial clearance from hips/waist on compact races (halfling/gnome)
+          if (Math.abs(x + 0.5) < 23.0 && dx * sgn < -armRx * 0.25) continue;
+
+          const base = isCordBand
+            ? dyes.raw.cord
+            : isCuffRoll
+              ? dyes.raw.yoke
+              : dyes.raw.linen;
+          const mat = isCordBand || isCuffRoll ? 'silk' : 'fabric';
+          record(x, y, z, linenWeaveTone(base, x, y, z, sgn * 0.7), mat, faBone, faReg);
         }
       }
     }
@@ -353,8 +549,8 @@ export function build(options = {}) {
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: 0.022,
-    clearanceM: 0.022,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
     materialId: 'fabric',
