@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.12`, evolved `2026-12-25` across **`148` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `60` high-frequency capital street buildings], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.13`, evolved `2026-12-25` across **`152` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `64` capital street buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.13` (`2026-12-25`, Batch L2-Arch #37 `466b71cb`, crossing `152` Single-Gold `0.0625m` 5-Capital Buildings — `100%` of ALL `>= 2`-placement capital buildings cleared!)**:
+  - **Dormer Roof Grounding Against `pruneFloatingVoxels` & Organic Pergola Foliage**: Explicitly fill dormer gable pediments (`yTop .. dy - 1`) before `pruneFloatingVoxels({ policy: 'ground' })` so pitched dormer roofs never detach by 1 voxel; on vine pergolas, use staggered `step = 10-11` foliage clusters with hash-driven sunlit gaps and outer-edge draping fronds rather than coarse rectangular pads.
+  - **Direct 5th-Arg `strand()` & Painter Quantization Ceiling**: Pass the semantic key natively as `strand(g, pts, colFn, radius, mat)` (never wrap `g` in a proxy missing `.ellipsoid()`); quantize large wall/roof painters to orthogonal `16x8`/`18x8` courses + `6x14` tiles (avoiding per-2-voxel jitter) to stay cleanly in `150k-205k` LOD0 and `2.3-3.7 MB` strict GLB.
 
 - **`v2.12` (`2026-12-25`, Batch L2-Arch #38 `131d357f`, crossing `148` Single-Gold `0.0625m` 5-Capital Buildings)**:
   - **1-Vox-Wide Collars on Narrow Valances (`width <= 0.56m`) & Zero Bracket Downward Overhang**: On narrow awnings/banners (`8-9` vox wide), 3-vox collars at `t = -0.4, 0, +0.4` greedy-merge into one continuous `brass` strip (`1.00 vox` pin gap) — use 1-vox-wide `brass` voxels separated by `iron`. Keep support brackets strictly at `y = rodY..rodY + 1` (zero downward overhang into `rodY - 1`), below adjacent window drip hoods (`rodY <= hoodY - 2`) and above pier lanterns (`bottomY >= lanternTop + 6`), for `0` sanitizer edits.

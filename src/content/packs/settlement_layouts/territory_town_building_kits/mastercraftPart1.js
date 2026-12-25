@@ -1205,7 +1205,7 @@ const LA_TOWN_PART1_SPECS = Object.freeze({
   c7_town_tavern_t1: { mod: la17TownTavernT1, span: [172, 174, 159] },
   c7_town_tavern_t2: { mod: la17TownTavernT2, span: [182, 181, 138] },
   c7_town_lord_manor_t3: { mod: la28TownLordManorT3, span: [185, 225, 151] },
-  c7_town_tavern_t3: { mod: la28TownTavernT3, span: [210, 219, 145] },
+  c7_town_tavern_t3: { mod: la28TownTavernT3, span: [210, 224, 145] },
 });
 
 function buildLaTownPart1(id, ctx = {}) {

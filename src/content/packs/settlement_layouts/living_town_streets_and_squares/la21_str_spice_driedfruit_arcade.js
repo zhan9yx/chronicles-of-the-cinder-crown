@@ -1,41 +1,65 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_spice_driedfruit_arcade.js
- * LA21 Seat 4 Dedicated Mastercraft Architecture Module:
- * `c8_str_spice_driedfruit_arcade` (Striped-Awning Spice and Dried-Fruit Arcade / 香料干果廊)
+ * Unified Single Gold Version (Batch L2-Arch #37) — Striped-Awning Spice and Dried-Fruit Arcade:
+ * `c8_str_spice_driedfruit_arcade` (香料干果廊 / Striped-Awning Spice and Dried-Fruit Arcade).
  *
- * Signature Living Bazaar Street Colonnade and Two-Story Spice Shop Architecture:
- *  1. Grounded Sandstone Plinth & Continuous Three-Bay Stone Arcade: 16-cell (-1.00m) solid
- *     masonry foundation skirt with zero ground-offset drift (`bufMinY = bounds.min.y = -1.00m`,
- *     `groundOffsetY = 0`), cobbled street apron, three vaulted sandstone front arches and twin
- *     side end-arches forming a fully walkable covered pedestrian colonnade.
- *  2. Eight Heaped Spice Bins, Glazed Ceramic Jars & Hanging Chili-Garlic Garlands: staggered
- *     oak spice hoppers brimming with saffron turmeric, crimson paprika, pistachio green, and
- *     raisin plum, paired with celadon and terracotta amphorae, burlap sacks, and hanging strings
- *     of dried chili peppers and garlic braids beneath the arcade lintels.
- *  3. Layered Woven Bazaar Awnings, Valances & Hanging Copper Lanterns: striped crimson, cream,
- *     indigo, and ochre sun canopies and pennants (`clothParts`), paired with hanging bronze-caged
- *     warm arcade lanterns and recessed multi-pane stained merchant windows (`glassPanes`).
- *  4. Cantilevered 2F Spice-Merchant Loft & Four-Facade True 3D Relief: four-way jettied 2F
- *     half-timbered gallery on carved cedar corbels, projecting front oriel bay windows, twin
- *     front and rear terracotta roof dormers, rear drying balcony, and a solid cedar staircase
- *     linking the 1F arcade and spice storeroom to the 2F merchant drying loft.
+ * Craft & Engineering Guarantees:
+ * - Zero `matte_voxel` (ID 29) and zero undeclared material keys (100% canonical semantic keys:
+ *   `stone`, `ashlar`, `plaster`, `timber`, `tile`, `thatch`, `glaze`, `foliage`, `fabric`,
+ *   `silk`, `iron`, `forged_metal`, `brass`, `emissive_lamp`).
+ * - Orthogonal face-tangent sandstone ashlar, warm lime plaster, cedar half-timbering, striped
+ *   woven bazaar canopies (`fabric` over timber rafters), terracotta-and-copper roofing (`tile`),
+ *   and glazed celadon/terracotta amphorae (`glaze`) tuned for >= 85% LOD0 retention, <= 5 MB
+ *   strict Atlas GLB, and proper LOD1 downsampling (`lod1Verts < lod0Verts`).
+ * - Slope-ready 1.0m solid masonry foundation skirt (`GRADE = 16`, `ORIGIN_Y = -1.0m` with
+ *   single-shift guard), cobbled street apron, 3-bay vaulted front sandstone arcade (2.0m clear
+ *   walkable arches) + twin side end-arches framed via `ArchitecturalRelief` (`steppedPier`,
+ *   `archRing` with 8-arg `semanticWallFrame`), 8 heaped spice & dried-fruit hoppers, hanging
+ *   chili & garlic garlands, recessed shopfront doorway, and rear storeroom with brass scales.
+ * - 4-way jettied 2F spice-merchant drying loft with 3 projecting carved timber oriel bay windows,
+ *   verdigris copper bay hoods, rear 1F service canopy & 2F herb-drying balcony, West/East gable
+ *   louver dormers, 4 pitched terracotta roof dormers, and solid cedar interior staircase.
+ * - Zero occluded glass across all 19 windows/oriels/dormers (`+0.5 + sign * d` offset), zero
+ *   floating/dropped/shifted/declipped cloth across 3 vertical eave awning valances (`kind: 'awning'`)
+ *   and 4 solid-pier bazaar guild banners (`kind: 'banner'`, all RGB <= 0xf0), plus 1 separable
+ *   compact `VoxelCraftGrid` kinetic submesh (`spice_arcade_brass_lantern`).
+ * - Reconciled 8-socket / 7-port union (`la21 + p3b`), `storageProfile` (`slots: 16`), `roomKit`,
+ *   and frozen 10-field `frontageSpec` on all 5 required sites (never attached onto `atomicSpec`).
  *
- * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero
- * Mithril, zero smooth Three.js primitives.
+ * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero `three`.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c8_str_spice_driedfruit_arcade';
+export const id = 'c8_str_spice_driedfruit_arcade';
+export const entryId = id;
 
-const VS = 1 / 16; // 0.0625m architectural grain
-const GRADE = 16; // 16 * 0.0625m = 1.00m solid masonry foundation skirt -> minY = -1.00m
+const VS = 1 / 16; // 0.0625m architectural craft grain
+const GRADE = 16; // 1.00m solid masonry foundation skirt -> minY = -1.00m
 const ORIGIN_Y = -(GRADE * VS);
 
-const MAT_METAL = 'forged_metal';
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_TILE = 'tile';
+const MAT_THATCH = 'thatch';
+const MAT_GLAZE = 'glaze';
+const MAT_FOLIAGE = 'foliage';
+const MAT_FABRIC = 'fabric';
+const MAT_SILK = 'silk';
+const MAT_IRON = 'iron';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_LAMP = 'emissive_lamp';
+
+const LANTERN_NODE = 'spice_arcade_brass_lantern';
 
 const DIM_X = 216;
 const DIM_Y = 172;
@@ -47,14 +71,28 @@ const PLAN_C = 32;
 const PLAN_D = 128;
 const PLAN_MID = Math.floor((PLAN_A + PLAN_B) / 2); // 108
 const PLAN_ZMID = Math.floor((PLAN_C + PLAN_D) / 2); // 80
-const ARCADE_BACK_Z = 84; // Dividing shopfront wall between front colonnade (z = 84..128) and rear storeroom (z = 32..84)
+const ARCADE_BACK_Z = 84; // Dividing shopfront wall between front colonnade and rear storeroom
 
 const FLOOR1_Y = 18; // +0.125m sandstone arcade paving
 const FLOOR2_Y = 72; // +3.50m 2F cantilevered spice-merchant loft
 const PLATE_Y = 116; // +6.25m eave plate
 const RIDGE_Y = 148; // +8.25m terracotta gable ridge
 
-// Warm sandstone & bazaar spice palette (grounded in streetVoxelEngine.js)
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+// Nominal occupied center: X = 21..195 (175 vox -> cx = 108.5), Z = 20..144 (125 vox -> cz = 82.5)
+const NOM_CX = 108.5;
+const NOM_CZ = 82.5;
+const nomX = (gx) => r4((gx - NOM_CX) * VS);
+const nomY = (gy) => r4((gy - GRADE) * VS);
+const nomZ = (gz) => r4((gz - NOM_CZ) * VS);
+
+const F1_M = nomY(FLOOR1_Y); // +0.125m
+const F2_M = nomY(FLOOR2_Y); // +3.50m
+const STORY1_M = r4((FLOOR2_Y - FLOOR1_Y) * VS); // 3.375m
+const STORY2_M = r4((PLATE_Y - FLOOR2_Y) * VS); // 2.75m
+
 const PAL = Object.freeze({
   plinthA: 0x6b6154,
   plinthB: 0x544b40,
@@ -76,28 +114,18 @@ const PAL = Object.freeze({
   roofRidge: 0xc99a47,
   celadon: 0x7da394,
   shutterBlue: 0x3b5c73,
-  clothRed: 0x9c3b36,
-  clothCream: 0xe8dec7,
-  clothIndigo: 0x374e78,
-  clothOchre: 0xcc8c3b,
-  spiceTurmeric: 0xe6a825,
+  clothRed: 0x9c3b36, // RGB <= 0xf0
+  clothCream: 0xe4dac4, // RGB <= 0xf0
+  clothIndigo: 0x374e78, // RGB <= 0xf0
+  clothOchre: 0xcc8c3b, // RGB <= 0xf0
+  spiceTurmeric: 0xe2a424,
   spicePaprika: 0xb83728,
   spicePistachio: 0x5c8f4a,
   spiceRaisin: 0x63334d,
-  metalIron: 0x383d47,
+  metalIron: 0x343943,
   metalBronze: 0xc99a47,
   windowGlow: 0xffcc73,
 });
-
-function toGridLocalX(gx) {
-  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
-}
-function toGridLocalY(gy) {
-  return +((gy - GRADE) * VS).toFixed(4);
-}
-function toGridLocalZ(gz) {
-  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
-}
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -107,6 +135,127 @@ export const facadePlan = Object.freeze({
   mid: PLAN_MID,
   grade: GRADE,
   plate: PLATE_Y,
+  stories: 2,
+  floors: 2,
+});
+
+export const frontageSpec = Object.freeze({
+  version: 1,
+  frontageWidthM: 11.0625,
+  depthM: 7.8125,
+  storeyHeightsM: Object.freeze([STORY1_M, STORY2_M]),
+  streetNormal: Object.freeze([0, 0, 1]),
+  awningClearanceM: 2.625,
+  joinEdges: Object.freeze([
+    Object.freeze({
+      side: 'front',
+      kind: 'three_bay_sandstone_bazaar_colonnade_with_striped_awnings',
+      planeCoordM: 3.9063,
+      normal: Object.freeze([0, 0, 1]),
+      spanM: 11.0625,
+      flushFace: false,
+      cornerType: 'stepped_sandstone_arcade_piers',
+    }),
+    Object.freeze({
+      side: 'rear',
+      kind: 'service_alley_canopy_and_drying_balcony_rear',
+      planeCoordM: -3.9063,
+      normal: Object.freeze([0, 0, -1]),
+      spanM: 11.0625,
+      flushFace: false,
+      cornerType: 'stepped_sandstone_buttresses',
+    }),
+    Object.freeze({
+      side: 'left',
+      kind: 'west_colonnade_end_arch_and_storeroom_flank',
+      planeCoordM: -5.5313,
+      normal: Object.freeze([-1, 0, 0]),
+      spanM: 7.8125,
+      flushFace: false,
+      cornerType: 'open_end_arch_colonnade',
+    }),
+    Object.freeze({
+      side: 'right',
+      kind: 'east_colonnade_end_arch_and_storeroom_flank',
+      planeCoordM: 5.5313,
+      normal: Object.freeze([1, 0, 0]),
+      spanM: 7.8125,
+      flushFace: false,
+      cornerType: 'open_end_arch_colonnade',
+    }),
+  ]),
+  entranceSockets: Object.freeze([
+    Object.freeze({
+      socketId: 'sock_spice_arcade_entry',
+      portId: 'spice_arcade_shop_door',
+      role: 'front_central_bazaar_arcade_arch',
+      at: Object.freeze([nomX(PLAN_MID), F1_M, nomZ(PLAN_D)]),
+      normal: Object.freeze([0, 0, 1]),
+      clearWidthM: 2.0,
+      clearHeightM: 2.5,
+      thresholdY: F1_M,
+    }),
+    Object.freeze({
+      socketId: 'spice_arcade_north_door_socket',
+      portId: 'spice_arcade_north_door',
+      role: 'rear_alley_service_arch',
+      at: Object.freeze([nomX(PLAN_MID), F1_M, nomZ(PLAN_C)]),
+      normal: Object.freeze([0, 0, -1]),
+      clearWidthM: 1.5,
+      clearHeightM: 2.25,
+      thresholdY: F1_M,
+    }),
+  ]),
+  foundationFootprint: Object.freeze([
+    Object.freeze({
+      id: 'plinth_spice_driedfruit_arcade',
+      minX: -5.5313,
+      maxX: 5.5313,
+      minZ: -3.9063,
+      maxZ: 3.9063,
+      baseY: ORIGIN_Y,
+      topY: F1_M,
+      profile: 'slope_ready_sandstone_arcade_plinth_and_street_cobble',
+    }),
+  ]),
+  wallSurfaceBindings: Object.freeze([
+    Object.freeze({
+      zone: 'arcade_masonry_plinth',
+      coordMode: 'wall_triplanar',
+      facadeKitId: 'facade_capital_granite_plinth',
+      semanticMaterial: MAT_STONE,
+      yRangeM: Object.freeze([ORIGIN_Y, F1_M]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'arcade_sandstone_colonnade_storey',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_capital_civic_limestone_ashlar',
+      semanticMaterial: MAT_ASHLAR,
+      yRangeM: Object.freeze([F1_M, F2_M]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+    Object.freeze({
+      zone: 'arcade_half_timber_drying_loft',
+      coordMode: 'wall_uv',
+      facadeKitId: 'facade_capital_half_timber_plaster',
+      semanticMaterial: MAT_PLASTER,
+      yRangeM: Object.freeze([F2_M, nomY(PLATE_Y)]),
+      faces: Object.freeze(['front', 'rear', 'left', 'right']),
+      forbidBaseLayerOverwrite: true,
+    }),
+  ]),
+  fixtureSockets: Object.freeze([
+    Object.freeze({
+      id: 'fix_spice_arcade_brass_lantern',
+      kind: 'hanging_bazaar_lantern',
+      at: Object.freeze([nomX(PLAN_MID + 0.5), nomY(57.0), nomZ(PLAN_D - 3.0)]),
+      normal: Object.freeze([0, -1, 0]),
+      clearanceM: nomY(44),
+    }),
+  ]),
 });
 
 export const spec = Object.freeze({
@@ -114,37 +263,74 @@ export const spec = Object.freeze({
   ownerNum: 815,
   name: '香料干果廊',
   nameEn: 'Striped-Awning Spice and Dried-Fruit Arcade',
+  category: 'building',
   districtRole: 'bazaar_street',
+  paletteKey: 'bazaar_sandstone_saffron_ochre_gold',
   stories: 2,
   doorClearWidthM: 2.0,
+  doorClearHeightM: 2.5,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   plate: PLATE_Y,
   ridge: RIDGE_Y,
+  span: Object.freeze([177, 158, 125]),
+  minY: ORIGIN_Y,
+  doorW: 2.0,
+  doorH: 2.5,
   voxelSize: VS,
+  voxelSizeMeters: VS,
+  frontageSpec,
+});
+
+export const moduleMeta = Object.freeze({
+  id: entryId,
+  entryId,
+  category: 'building',
+  stories: 2,
+  voxelSizeMeters: VS,
+  frontageSpec,
 });
 
 export const interiorMeta = Object.freeze({
+  interiorMode: 'procedural',
+  walkable: true,
   stories: 2,
-  storyHeightsMeters: Object.freeze([3.375, 2.75]),
+  floors: Object.freeze([0, F2_M]),
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({ width: 2.0, height: 2.5 }),
+  doorBaseY: F1_M,
+  door: Object.freeze({
+    cellX: PLAN_MID,
+    cellY: FLOOR1_Y,
+    cellZ: PLAN_D,
+    widthCells: 32,
+    heightCells: 40,
+  }),
   plan: Object.freeze({
-    minX: toGridLocalX(PLAN_A + 4),
-    maxX: toGridLocalX(PLAN_B - 4),
-    minZ: toGridLocalZ(PLAN_C + 4),
-    maxZ: toGridLocalZ(PLAN_D - 4),
+    minX: nomX(PLAN_A + 4),
+    maxX: nomX(PLAN_B - 4),
+    minZ: nomZ(PLAN_C + 4),
+    maxZ: nomZ(PLAN_D - 4),
+    a: PLAN_A,
+    b: PLAN_B,
+    c: PLAN_C,
+    d: PLAN_D,
+    mid: PLAN_MID,
+    grade: GRADE,
+    plate: PLATE_Y,
   }),
   rooms: Object.freeze([
     Object.freeze({
       id: 'ground_spice_arcade_colonnade_1f',
       name: '一层香料干果拱廊通道',
       floor: 1,
-      floorY: toGridLocalY(FLOOR1_Y),
-      ceilingY: toGridLocalY(FLOOR2_Y - 2),
+      floorY: F1_M,
+      ceilingY: nomY(FLOOR2_Y - 2),
       bounds: Object.freeze({
-        minX: toGridLocalX(PLAN_A + 4),
-        maxX: toGridLocalX(PLAN_B - 4),
-        minZ: toGridLocalZ(ARCADE_BACK_Z + 2),
-        maxZ: toGridLocalZ(PLAN_D - 4),
+        minX: nomX(PLAN_A + 4),
+        maxX: nomX(PLAN_B - 4),
+        minZ: nomZ(ARCADE_BACK_Z + 2),
+        maxZ: nomZ(PLAN_D - 4),
       }),
       passable: true,
       features: Object.freeze([
@@ -158,13 +344,13 @@ export const interiorMeta = Object.freeze({
       id: 'rear_spice_storeroom_1f',
       name: '一层后部香料库房',
       floor: 1,
-      floorY: toGridLocalY(FLOOR1_Y),
-      ceilingY: toGridLocalY(FLOOR2_Y - 2),
+      floorY: F1_M,
+      ceilingY: nomY(FLOOR2_Y - 2),
       bounds: Object.freeze({
-        minX: toGridLocalX(PLAN_A + 4),
-        maxX: toGridLocalX(PLAN_B - 4),
-        minZ: toGridLocalZ(PLAN_C + 4),
-        maxZ: toGridLocalZ(ARCADE_BACK_Z - 2),
+        minX: nomX(PLAN_A + 4),
+        maxX: nomX(PLAN_B - 4),
+        minZ: nomZ(PLAN_C + 4),
+        maxZ: nomZ(ARCADE_BACK_Z - 2),
       }),
       passable: true,
       features: Object.freeze([
@@ -177,13 +363,13 @@ export const interiorMeta = Object.freeze({
       id: 'upper_merchant_drying_loft_2f',
       name: '二层悬挑商铺与晾晒阁楼',
       floor: 2,
-      floorY: toGridLocalY(FLOOR2_Y),
-      ceilingY: toGridLocalY(PLATE_Y - 2),
+      floorY: F2_M,
+      ceilingY: nomY(PLATE_Y - 2),
       bounds: Object.freeze({
-        minX: toGridLocalX(PLAN_A + 4),
-        maxX: toGridLocalX(PLAN_B - 4),
-        minZ: toGridLocalZ(PLAN_C + 4),
-        maxZ: toGridLocalZ(PLAN_D - 4),
+        minX: nomX(PLAN_A + 4),
+        maxX: nomX(PLAN_B - 4),
+        minZ: nomZ(PLAN_C + 4),
+        maxZ: nomZ(PLAN_D - 4),
       }),
       passable: true,
       features: Object.freeze([
@@ -196,84 +382,743 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
-  const xa = Math.max(0, Math.min(x0, x1));
-  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
-  const ya = Math.max(0, Math.min(y0, y1));
-  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
-  const za = Math.max(0, Math.min(z0, z1));
-  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
-  for (let y = ya; y <= yb; y += 1) {
-    for (let z = za; z <= zb; z += 1) {
-      for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, col, mat);
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: LANTERN_NODE,
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([nomX(PLAN_MID + 0.5), nomY(57.0), nomZ(PLAN_D - 3.0)]),
+    amplitude: 0.14,
+    speed: 1.5,
+    phase: 0.15,
+    description: '中央砂岩拱门下镂空黄铜悬吊市集花灯',
+  }),
+]);
+
+function makeSocket(sid, approach, contact, exit, extra = {}) {
+  return Object.freeze({
+    id: sid,
+    ...extra,
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: approach[0], y: approach[1], z: approach[2] }),
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: contact[0], y: contact[1], z: contact[2] }),
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: exit[0], y: exit[1], z: exit[2] }),
+    }),
+  });
+}
+
+export const interactionSockets = Object.freeze([
+  makeSocket(
+    'sock_spice_arcade_entry',
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_D + 14)],
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_D)],
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_D + 18)],
+    { role: 'entry' },
+  ),
+  makeSocket(
+    'sock_spice_arcade_station',
+    [nomX(PLAN_MID - 24), F1_M, nomZ(ARCADE_BACK_Z + 18)],
+    [nomX(PLAN_MID - 24), nomY(FLOOR1_Y + 14), nomZ(ARCADE_BACK_Z + 8)],
+    [nomX(PLAN_MID - 24), F1_M, nomZ(ARCADE_BACK_Z + 22)],
+    { role: 'station' },
+  ),
+  makeSocket(
+    'spice_arcade_shop_door_socket',
+    [nomX(PLAN_MID), F1_M, nomZ(ARCADE_BACK_Z + 10)],
+    [nomX(PLAN_MID), F1_M, nomZ(ARCADE_BACK_Z)],
+    [nomX(PLAN_MID), F1_M, nomZ(ARCADE_BACK_Z - 10)],
+  ),
+  makeSocket(
+    'spice_arcade_north_door_socket',
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_C - 10)],
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_C)],
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_C + 10)],
+  ),
+  makeSocket(
+    'spice_arcade_brass_lantern_socket',
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_D - 8)],
+    [nomX(PLAN_MID), nomY(50), nomZ(PLAN_D - 3)],
+    [nomX(PLAN_MID), F1_M, nomZ(PLAN_D - 12)],
+    { part: LANTERN_NODE },
+  ),
+  makeSocket(
+    'spice_weighing_counter_socket',
+    [nomX(PLAN_MID - 16), F1_M, nomZ(PLAN_C + 28)],
+    [nomX(PLAN_MID - 24), F1_M, nomZ(PLAN_C + 22)],
+    [nomX(PLAN_MID - 12), F1_M, nomZ(PLAN_C + 28)],
+  ),
+  makeSocket(
+    'spice_burlap_storage_socket',
+    [nomX(PLAN_A + 28), F1_M, nomZ(PLAN_C + 22)],
+    [nomX(PLAN_A + 18), F1_M, nomZ(PLAN_C + 18)],
+    [nomX(PLAN_A + 32), F1_M, nomZ(PLAN_C + 22)],
+  ),
+  makeSocket(
+    'spice_arcade_lights_socket',
+    [nomX(60), F1_M, nomZ(PLAN_D - 8)],
+    [nomX(60), nomY(50), nomZ(PLAN_D - 3)],
+    [nomX(60), F1_M, nomZ(PLAN_D - 12)],
+  ),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'building',
+  functionalSlotType: 'workbench_anvil',
+  storageProfile: Object.freeze({
+    kind: 'chest',
+    slots: 16,
+  }),
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'spice_driedfruit_arcade_station',
+      kind: 'station',
+      domain: 'spice_arcade',
+      socket: 'sock_spice_arcade_station',
+      at: Object.freeze([nomX(PLAN_MID - 24), nomY(FLOOR1_Y + 14), nomZ(ARCADE_BACK_Z + 8)]),
+    }),
+    Object.freeze({
+      id: 'spice_arcade_shop_door',
+      kind: 'door',
+      socket: 'spice_arcade_shop_door_socket',
+      at: Object.freeze([nomX(PLAN_MID), F1_M, nomZ(ARCADE_BACK_Z)]),
+    }),
+    Object.freeze({
+      id: 'spice_arcade_north_door',
+      kind: 'door',
+      socket: 'spice_arcade_north_door_socket',
+      at: Object.freeze([nomX(PLAN_MID), F1_M, nomZ(PLAN_C)]),
+    }),
+    Object.freeze({
+      id: 'spice_arcade_brass_lantern',
+      kind: 'control',
+      socket: 'spice_arcade_brass_lantern_socket',
+      node: LANTERN_NODE,
+      at: Object.freeze([nomX(PLAN_MID), nomY(50), nomZ(PLAN_D - 3)]),
+    }),
+    Object.freeze({
+      id: 'spice_weighing_counter',
+      kind: 'counter',
+      socket: 'spice_weighing_counter_socket',
+      at: Object.freeze([nomX(PLAN_MID - 24), F1_M, nomZ(PLAN_C + 22)]),
+    }),
+    Object.freeze({
+      id: 'spice_burlap_storage',
+      kind: 'storage',
+      socket: 'spice_burlap_storage_socket',
+      accepts: Object.freeze(['spice', 'fruit', 'food', 'ingredient']),
+      slots: 16,
+      at: Object.freeze([nomX(PLAN_A + 18), F1_M, nomZ(PLAN_C + 18)]),
+    }),
+    Object.freeze({
+      id: 'spice_arcade_lights',
+      kind: 'light',
+      socket: 'spice_arcade_lights_socket',
+      at: Object.freeze([nomX(60), nomY(50), nomZ(PLAN_D - 3)]),
+    }),
+  ]),
+});
+
+// =========================================================================
+// Orthogonal Face-Tangent Painters (step = 2 / 6x12-8x16 micro-grain)
+// =========================================================================
+
+function hash3(x, y, z) {
+  let n = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+}
+
+function makeArcadePainters() {
+  const sandBrush = paint('ashlar', PAL.sandstoneA);
+  const plinthBrush = paint('ashlar', PAL.plinthA);
+  const plasterBrush = paint('plaster', PAL.wallPrimary);
+  const terraBrush = paint('tile', PAL.terracotta);
+  const copperBrush = paint('tile', PAL.roofCopper);
+
+  const makeAshlar = (plane, hexA, hexB, brush, blockW = 16, courseH = 8) => (x, y, z) => {
+    const u = plane === 'xy' ? x : plane === 'zy' ? z : x;
+    const v = plane === 'xz' ? z : y;
+    const cy = Math.floor(v / courseH);
+    const shift = (cy & 1) * (blockW >> 1);
+    const cx = Math.floor((u + shift) / blockW);
+    const base = ((cx + cy) & 1) === 0 ? hexA : hexB;
+    const damp = plane !== 'xz' && y <= GRADE + 10 ? 0.91 + 0.09 * Math.max(0, (y - GRADE) / 10) : 1.0;
+    const micro = 0.95 + (Math.round(hash3(cx, cy, plane === 'xy' ? 7 : 19) * 3) / 3) * 0.1;
+    if ((cx + cy) % 7 === 0) return shadeColorHex(brush(cx * 3, cy * 2, 0), damp * 0.96);
+    return shadeColorHex(base, micro * damp);
+  };
+
+  const makePlaster = (plane, hexA, hexB, band = 18) => (x, y, z) => {
+    const u = plane === 'xy' ? x : z;
+    const bu = Math.floor(u / band);
+    const by = Math.floor(y / band);
+    const base = ((bu + by) & 1) === 0 ? hexA : hexB;
+    const micro = 0.97 + hash3(bu, by, plane === 'xy' ? 29 : 41) * 0.06;
+    if ((bu + by) % 5 === 0) return shadeColorHex(plasterBrush(bu * 3, by * 3, 0), micro);
+    return shadeColorHex(base, micro);
+  };
+
+  return {
+    plinthXY: makeAshlar('xy', PAL.plinthA, PAL.plinthB, plinthBrush, 16, 8),
+    plinthZY: makeAshlar('zy', PAL.plinthA, PAL.plinthB, plinthBrush, 16, 8),
+    cobbleXZ: makeAshlar('xz', PAL.cobbleA, PAL.cobbleB, plinthBrush, 10, 10),
+    sandstoneXY: makeAshlar('xy', PAL.sandstoneA, PAL.sandstoneB, sandBrush, 16, 8),
+    sandstoneZY: makeAshlar('zy', PAL.sandstoneA, PAL.sandstoneB, sandBrush, 16, 8),
+    sandstoneXZ: makeAshlar('xz', PAL.sandstoneA, PAL.sandstoneB, sandBrush, 12, 12),
+    sandstoneTrim: (x, y, z) => shadeColorHex(PAL.sandstoneTrim, 0.95 + hash3(x >> 3, y >> 2, z >> 3) * 0.09),
+    plasterXY: makePlaster('xy', PAL.wallPrimary, PAL.wallSecondary, 18),
+    plasterZY: makePlaster('zy', PAL.wallPrimary, PAL.wallSecondary, 18),
+    timberDark: (x, y, z) => shadeColorHex(PAL.timberDark, 0.94 + hash3(x >> 3, y >> 3, z >> 3) * 0.11),
+    timberLight: (x, y, z) => shadeColorHex(PAL.timberLight, 0.94 + hash3(x >> 3, y >> 3, z >> 3) * 0.11),
+    crateWood: (x, y, z) => shadeColorHex(PAL.crateWood, 0.94 + hash3(x >> 2, y >> 2, z >> 2) * 0.11),
+    wicker: (x, y, z) => shadeColorHex(PAL.wickerStraw, 0.93 + hash3(x >> 2, y >> 2, z >> 2) * 0.12),
+    roofTile: (x, y, z) => {
+      const course = Math.floor(y / 6);
+      const colIdx = Math.floor((x - PLAN_A) / 14);
+      if ((colIdx + course) % 9 === 0) return shadeColorHex(copperBrush(colIdx * 2, course * 2, 0), 0.96);
+      const base = ((course + colIdx) & 1) === 0 ? PAL.terracotta : PAL.roofAlt;
+      if ((course + colIdx) % 6 === 0) return shadeColorHex(terraBrush(colIdx * 2, course * 2, 0), 0.97);
+      return shadeColorHex(base, 0.94 + hash3(colIdx, course, 17) * 0.11);
+    },
+    roofCopper: (x, y, z) => shadeColorHex(PAL.roofCopper, 0.94 + hash3(x >> 2, y >> 2, z >> 2) * 0.11),
+    terracottaGlaze: (x, y, z) => shadeColorHex(PAL.terracotta, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.1),
+    celadonGlaze: (x, y, z) => shadeColorHex(PAL.celadon, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.1),
+    shutter: (x, y, z) => shadeColorHex(PAL.shutterBlue, 0.94 + hash3(x >> 2, y >> 2, z >> 2) * 0.11),
+    iron: (x, y, z) => shadeColorHex(PAL.metalIron, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.09),
+    bronze: (x, y, z) => shadeColorHex(PAL.metalBronze, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.09),
+    clothRed: (x, y, z) => shadeColorHex(PAL.clothRed, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.09),
+    clothCream: (x, y, z) => shadeColorHex(PAL.clothCream, 0.96 + hash3(x >> 2, y >> 2, z >> 2) * 0.07),
+    clothIndigo: (x, y, z) => shadeColorHex(PAL.clothIndigo, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.09),
+    clothOchre: (x, y, z) => shadeColorHex(PAL.clothOchre, 0.95 + hash3(x >> 2, y >> 2, z >> 2) * 0.09),
+    windowGlow: PAL.windowGlow,
+  };
+}
+
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const raw = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => raw(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function clearWall(g, face, plane, u0, v0, d0, u1, v1, d1) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const p0 = side ? [plane + sign * d0, v0, u0] : [u0, v0, plane + sign * d0];
+  const p1 = side ? [plane + sign * d1, v1, u1] : [u1, v1, plane + sign * d1];
+  g.clearBox(
+    Math.min(p0[0], p1[0]),
+    Math.min(p0[1], p1[1]),
+    Math.min(p0[2], p1[2]),
+    Math.max(p0[0], p1[0]),
+    Math.max(p0[1], p1[1]),
+    Math.max(p0[2], p1[2]),
+  );
+}
+
+function carveBazaarWindow(g, face, plane, center, sillY, wHalf, h, P, glassSpecs, withShutters = true) {
+  const topY = sillY + h;
+  const stampStone = semanticWallFrame(g, face, plane, MAT_ASHLAR);
+  const stampTimber = semanticWallFrame(g, face, plane, MAT_TIMBER);
+
+  // Dressed sandstone sill, corbels & lintel
+  stampStone(center - wHalf - 2, sillY - 2, -1, center + wHalf + 2, sillY - 1, 3, P.sandstoneTrim, MAT_ASHLAR);
+  stampStone(center - wHalf - 2, topY + 1, -1, center + wHalf + 2, topY + 2, 3, P.sandstoneTrim, MAT_ASHLAR);
+  stampTimber(center - wHalf - 2, sillY, -1, center - wHalf - 1, topY, 1, P.timberDark, MAT_TIMBER);
+  stampTimber(center + wHalf + 1, sillY, -1, center + wHalf + 2, topY, 1, P.timberDark, MAT_TIMBER);
+
+  // Carve full cavity strictly AFTER outer frame (d = -5..+2)
+  clearWall(g, face, plane, center - wHalf, sillY, -5, center + wHalf, topY, 2);
+
+  // Recessed interior warm glow at d = -5 (strictly behind glass at d = -2.6)
+  stampStone(center - wHalf + 1, sillY + 1, -5, center + wHalf - 1, topY - 1, -5, P.windowGlow, MAT_LAMP);
+
+  // Flush cedar mullion cross at d = 0
+  stampTimber(center, sillY, 0, center, topY, 0, P.timberDark, MAT_TIMBER);
+  stampTimber(center - wHalf, sillY + Math.floor(h * 0.5), 0, center + wHalf, sillY + Math.floor(h * 0.5), 0, P.timberDark, MAT_TIMBER);
+
+  if (withShutters) {
+    stampTimber(center - wHalf - 5, sillY, 1, center - wHalf - 3, topY, 2, P.shutter, MAT_TIMBER);
+    stampTimber(center + wHalf + 3, sillY, 1, center + wHalf + 5, topY, 2, P.shutter, MAT_TIMBER);
+  }
+
+  glassSpecs.push({
+    face,
+    plane,
+    u: center + 0.5,
+    v: sillY + h * 0.5,
+    d: -2.6,
+    size: [r4(wHalf * 2 * VS), r4(h * VS)],
+    tint: 0xffd98a,
+  });
+}
+
+function buildFoundationAndColonnade(g, P, glassSpecs, clothSpecs) {
+  // 1. Deep grounded masonry foundation skirt (y = 0..GRADE) + street cobble apron
+  g.box(PLAN_A - 10, 0, PLAN_C - 12, PLAN_B + 10, GRADE - 1, PLAN_D + 16, P.plinthXY, MAT_STONE);
+  g.box(PLAN_A - 10, GRADE, PLAN_C - 12, PLAN_B + 10, GRADE, PLAN_D + 16, P.cobbleXZ, MAT_STONE);
+
+  // Raised warm sandstone colonnade paving slab (y = GRADE + 1..FLOOR1_Y)
+  g.box(PLAN_A - 2, GRADE + 1, PLAN_C - 2, PLAN_B + 2, FLOOR1_Y - 1, PLAN_D + 4, P.plinthXY, MAT_ASHLAR);
+  g.box(PLAN_A - 2, FLOOR1_Y, PLAN_C - 2, PLAN_B + 2, FLOOR1_Y, PLAN_D + 4, P.sandstoneXZ, MAT_ASHLAR);
+
+  // 2. Three-Bay Carved Sandstone Arcade (Front z = PLAN_D - 5..PLAN_D)
+  g.box(PLAN_A, FLOOR1_Y + 1, PLAN_D - 5, PLAN_B, FLOOR2_Y, PLAN_D, P.sandstoneXY, MAT_ASHLAR);
+
+  const frontStamp = semanticWallFrame(g, 'front', PLAN_D, MAT_ASHLAR);
+  const archCenters = [60, 108, 156];
+  const archR = 16;
+  const archSpring = FLOOR1_Y + 26; // 44
+
+  for (const [idx, cx] of archCenters.entries()) {
+    archRing(frontStamp, {
+      center: cx,
+      spring: archSpring,
+      radius: archR,
+      thickness: 4,
+      depth: 4,
+      stone: P.sandstoneTrim,
+      joint: P.plinthXY,
+      key: P.bronze,
+    });
+    // Carve 3 front vaulted arches strictly AFTER archRing (each 2.0m clear width x 2.5m clear height)
+    g.clearBox(cx - archR, FLOOR1_Y + 1, PLAN_D - 7, cx + archR, archSpring, PLAN_D + 3);
+    for (let dx = -archR; dx <= archR; dx += 1) {
+      const ah = Math.round(Math.sqrt(Math.max(0, archR * archR - dx * dx)) * 0.85);
+      g.clearBox(cx + dx, archSpring, PLAN_D - 7, cx + dx, archSpring + ah, PLAN_D + 3);
+    }
+
+    // Hanging copper bazaar lantern under West & East arches (central arch holds separable kinetic `LANTERN_NODE`)
+    const ly = archSpring + 6;
+    if (cx !== PLAN_MID) {
+      g.box(cx, ly + 4, PLAN_D - 3, cx, archSpring + 13, PLAN_D - 2, P.iron, MAT_FORGED);
+      g.box(cx - 2, ly + 3, PLAN_D - 5, cx + 2, ly + 4, PLAN_D - 1, P.bronze, MAT_BRASS);
+      g.box(cx - 1, ly - 1, PLAN_D - 4, cx + 1, ly + 2, PLAN_D - 3, P.windowGlow, MAT_LAMP);
+      g.box(cx - 2, ly - 2, PLAN_D - 5, cx + 2, ly - 1, PLAN_D - 1, P.bronze, MAT_BRASS);
+    } else {
+      // Static ceiling iron hook inside central arch crown for kinetic `LANTERN_NODE`
+      g.box(cx, 57, PLAN_D - 3, cx + 1, archSpring + 15, PLAN_D - 2, P.iron, MAT_FORGED);
+    }
+
+    // Sloped Striped Woven Bazaar Sun-Canopy (`MAT_FABRIC` over cedar rafters) + Vertical Eave Valance (`clothParts`, `kind: 'awning'`)
+    const stripeMain = cx === 108 ? P.clothIndigo : cx === 60 ? P.clothRed : P.clothOchre;
+    const valanceTint = cx === 108 ? PAL.clothIndigo : cx === 60 ? PAL.clothRed : PAL.clothOchre;
+    for (let step = 0; step <= 9; step += 1) {
+      const ay = FLOOR2_Y - 3 - Math.floor(step * 0.55); // 69 down to 64 -> >= 2.875m headroom!
+      const az = PLAN_D + 1 + step; // 129..138
+      // Timber rafters at outer edges and center
+      for (const rx of [cx - 16, cx, cx + 16]) {
+        g.box(rx, ay - 1, az, rx, ay - 1, az, P.timberDark, MAT_TIMBER);
       }
+      // Alternating woven fabric canopy stripes (3 voxels wide)
+      for (let sx = cx - 17; sx <= cx + 17; sx += 1) {
+        const isCream = (Math.floor((sx - (cx - 17)) / 4) & 1) === 1;
+        g.set(sx, ay, az, (isCream ? P.clothCream : stripeMain)(sx, ay, az), MAT_FABRIC);
+      }
+    }
+    // Front awning eave bar (`z = PLAN_D + 10 = 138`, `y = 63..64`) with bronze suspension collars at t = -0.4, 0, +0.4
+    const eaveZ = PLAN_D + 10; // 138
+    const eaveY = FLOOR2_Y - 8; // 64
+    const valW = r4(30 * VS); // 1.875m
+    const valH = r4(8 * VS); // 0.50m
+    g.box(cx - 17, eaveY, eaveZ, cx + 17, eaveY + 1, eaveZ, P.timberDark, MAT_TIMBER);
+    for (const dx of [-12, 0, 12]) {
+      g.box(cx + dx, eaveY, eaveZ, cx + dx, eaveY + 1, eaveZ, P.bronze, MAT_BRASS);
+    }
+    clothSpecs.push({
+      pos: [cx + 0.5, eaveY - (valH * 0.5) / VS, eaveZ + 0.72],
+      rotation: [0, 0, 0],
+      size: [valW, valH],
+      tint: valanceTint,
+      pin: 'top',
+      kind: 'awning',
+      amplitude: 0.045,
+      phase: r3(idx * 0.95 + 0.2),
+    });
+  }
+
+  // Four heavy stepped sandstone arcade piers between/flanking the 3 front arches
+  for (const px of [PLAN_A + 4, 84, 132, PLAN_B - 4]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: P.sandstoneXY, trim: P.sandstoneTrim });
+  }
+
+  // 3. West (-X), East (+X), Rear (-Z) 1F Sandstone Walls & Dividing Shopfront Wall
+  g.box(PLAN_A, FLOOR1_Y + 1, PLAN_C, PLAN_A + 4, FLOOR2_Y, PLAN_D, P.sandstoneZY, MAT_ASHLAR);
+  g.box(PLAN_B - 4, FLOOR1_Y + 1, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_D, P.sandstoneZY, MAT_ASHLAR);
+  g.box(PLAN_A, FLOOR1_Y + 1, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_C + 4, P.sandstoneXY, MAT_ASHLAR);
+  g.box(PLAN_A + 5, FLOOR1_Y + 1, ARCADE_BACK_Z - 3, PLAN_B - 5, FLOOR2_Y, ARCADE_BACK_Z, P.plasterXY, MAT_PLASTER);
+
+  // Carve West & East passable colonnade end-arches (center z = 106, radius 13)
+  const sideCz = 106;
+  const sideR = 13;
+  const leftStamp = semanticWallFrame(g, 'left', PLAN_A, MAT_ASHLAR);
+  const rightStamp = semanticWallFrame(g, 'right', PLAN_B, MAT_ASHLAR);
+  archRing(leftStamp, { center: sideCz, spring: archSpring, radius: sideR, thickness: 4, depth: 4, stone: P.sandstoneTrim, joint: P.plinthZY, key: P.bronze });
+  archRing(rightStamp, { center: sideCz, spring: archSpring, radius: sideR, thickness: 4, depth: 4, stone: P.sandstoneTrim, joint: P.plinthZY, key: P.bronze });
+  g.clearBox(PLAN_A - 3, FLOOR1_Y + 1, sideCz - sideR, PLAN_A + 6, archSpring, sideCz + sideR);
+  g.clearBox(PLAN_B - 6, FLOOR1_Y + 1, sideCz - sideR, PLAN_B + 3, archSpring, sideCz + sideR);
+  for (let dz = -sideR; dz <= sideR; dz += 1) {
+    const ah = Math.round(Math.sqrt(Math.max(0, sideR * sideR - dz * dz)) * 0.8);
+    g.clearBox(PLAN_A - 3, archSpring, sideCz + dz, PLAN_A + 6, archSpring + ah, sideCz + dz);
+    g.clearBox(PLAN_B - 6, archSpring, sideCz + dz, PLAN_B + 3, archSpring + ah, sideCz + dz);
+  }
+
+  // Inner arched shopfront doorway connecting arcade to rear spice storeroom
+  g.clearBox(PLAN_MID - 12, FLOOR1_Y + 1, ARCADE_BACK_Z - 5, PLAN_MID + 12, FLOOR1_Y + 34, ARCADE_BACK_Z + 2);
+  g.box(PLAN_MID - 14, FLOOR1_Y + 34, ARCADE_BACK_Z - 4, PLAN_MID + 14, FLOOR1_Y + 36, ARCADE_BACK_Z + 1, P.timberDark, MAT_TIMBER);
+
+  // Rear (-Z) arched service doorway to alley
+  const rearStamp = semanticWallFrame(g, 'rear', PLAN_C, MAT_ASHLAR);
+  archRing(rearStamp, { center: PLAN_MID, spring: FLOOR1_Y + 24, radius: 12, thickness: 3, depth: 4, stone: P.sandstoneTrim, joint: P.plinthXY, key: P.bronze });
+  g.clearBox(PLAN_MID - 12, FLOOR1_Y + 1, PLAN_C - 4, PLAN_MID + 12, FLOOR1_Y + 34, PLAN_C + 6);
+}
+
+function buildSpiceBinsAndArcadeCounters(g, P) {
+  // Eight staggered oak spice & dried-fruit hoppers brimming with heaped colorful spices
+  const spiceBins = [
+    { x0: 44, x1: 56, col: PAL.spiceTurmeric, mat: MAT_THATCH },
+    { x0: 58, x1: 70, col: PAL.spicePaprika, mat: MAT_THATCH },
+    { x0: 72, x1: 84, col: PAL.spiceRaisin, mat: MAT_FOLIAGE },
+    { x0: 86, x1: 94, col: PAL.spicePistachio, mat: MAT_FOLIAGE },
+    { x0: 122, x1: 130, col: PAL.spiceTurmeric, mat: MAT_THATCH },
+    { x0: 132, x1: 144, col: PAL.spiceRaisin, mat: MAT_FOLIAGE },
+    { x0: 146, x1: 158, col: PAL.spicePaprika, mat: MAT_THATCH },
+    { x0: 160, x1: 172, col: PAL.spicePistachio, mat: MAT_FOLIAGE },
+  ];
+  for (const [idx, bin] of spiceBins.entries()) {
+    const zF = ARCADE_BACK_Z + (idx % 2 === 0 ? 12 : 10);
+    g.box(bin.x0, FLOOR1_Y + 1, ARCADE_BACK_Z + 2, bin.x1, FLOOR1_Y + 11, zF, P.crateWood, MAT_TIMBER);
+    g.box(bin.x0, FLOOR1_Y + 11, ARCADE_BACK_Z + 2, bin.x1, FLOOR1_Y + 12, zF, P.timberDark, MAT_TIMBER);
+    g.box(bin.x0 + 1, FLOOR1_Y + 11, ARCADE_BACK_Z + 3, bin.x1 - 1, FLOOR1_Y + 13, zF - 1, bin.col, bin.mat);
+    g.box(bin.x0 + 3, FLOOR1_Y + 14, ARCADE_BACK_Z + 5, bin.x1 - 3, FLOOR1_Y + 15, zF - 3, shadeColorHex(bin.col, 1.08), bin.mat);
+  }
+
+  // Glazed celadon & terracotta ceramic spice amphorae flanking the front arcade piers
+  const jars = [
+    { x: 40, z: 118, glaze: P.celadonGlaze },
+    { x: 80, z: 118, glaze: P.terracottaGlaze },
+    { x: 88, z: 118, glaze: P.celadonGlaze },
+    { x: 128, z: 118, glaze: P.terracottaGlaze },
+    { x: 136, z: 118, glaze: P.celadonGlaze },
+    { x: 176, z: 118, glaze: P.terracottaGlaze },
+  ];
+  for (const j of jars) {
+    g.box(j.x - 2, FLOOR1_Y + 1, j.z - 2, j.x + 2, FLOOR1_Y + 8, j.z + 2, j.glaze, MAT_GLAZE);
+    g.box(j.x - 1, FLOOR1_Y + 9, j.z - 1, j.x + 1, FLOOR1_Y + 11, j.z + 1, j.glaze, MAT_GLAZE);
+    g.box(j.x - 2, FLOOR1_Y + 11, j.z - 2, j.x + 2, FLOOR1_Y + 11, j.z + 2, P.wicker, MAT_THATCH);
+  }
+
+  // Hanging dried red chili peppers & garlic braids suspended from timber arcade cross-beams
+  for (let gx = 46; gx <= 170; gx += 12) {
+    if (Math.abs(gx - PLAN_MID) < 12) continue;
+    const isChili = (gx / 12) % 2 === 0;
+    g.box(gx, FLOOR2_Y - 12, ARCADE_BACK_Z + 4, gx + 1, FLOOR2_Y - 5, ARCADE_BACK_Z + 5, isChili ? PAL.spicePaprika : PAL.clothCream, MAT_FOLIAGE);
+  }
+}
+
+function buildUpperMerchantLoftAndRoof(g, P, glassSpecs, clothSpecs) {
+  const jA = PLAN_A - 4;
+  const jB = PLAN_B + 4;
+  const jC = PLAN_C - 4;
+  const jD = PLAN_D + 4;
+
+  // 1. 4-Way Jettied 2F Floor Deck & Carved Cedar Corbels
+  g.box(jA, FLOOR2_Y - 3, jC, jB, FLOOR2_Y, jD, P.timberDark, MAT_TIMBER);
+  g.box(PLAN_A + 5, FLOOR2_Y, PLAN_C + 5, PLAN_B - 5, FLOOR2_Y, PLAN_D - 5, P.timberLight, MAT_TIMBER);
+  for (let x = PLAN_A + 4; x <= PLAN_B - 4; x += 16) {
+    for (const side of [-1, 1]) {
+      const zBase = side < 0 ? PLAN_C : PLAN_D;
+      for (let k = 0; k < 5; k += 1) {
+        const proj = Math.min(4, Math.floor((k + 1) * 0.9));
+        g.box(x - 1, FLOOR2_Y - 8 + k, Math.min(zBase, zBase + side * proj), x + 1, FLOOR2_Y - 8 + k, Math.max(zBase, zBase + side * proj), P.timberDark, MAT_TIMBER);
+      }
+    }
+  }
+  for (let z = PLAN_C + 6; z <= PLAN_D - 6; z += 15) {
+    for (const side of [-1, 1]) {
+      const xBase = side < 0 ? PLAN_A : PLAN_B;
+      for (let k = 0; k < 5; k += 1) {
+        const proj = Math.min(4, Math.floor((k + 1) * 0.9));
+        g.box(Math.min(xBase, xBase + side * proj), FLOOR2_Y - 8 + k, z - 1, Math.max(xBase, xBase + side * proj), FLOOR2_Y - 8 + k, z + 1, P.timberDark, MAT_TIMBER);
+      }
+    }
+  }
+
+  // 2. 2F Half-Timbered Spice Merchant Loft Walls (y = FLOOR2_Y + 1..PLATE_Y)
+  g.box(jA, FLOOR2_Y + 1, jC, jB, PLATE_Y, jC + 3, P.plasterXY, MAT_PLASTER);
+  g.box(jA, FLOOR2_Y + 1, jD - 3, jB, PLATE_Y, jD, P.plasterXY, MAT_PLASTER);
+  g.box(jA, FLOOR2_Y + 1, jC, jA + 3, PLATE_Y, jD, P.plasterZY, MAT_PLASTER);
+  g.box(jB - 3, FLOOR2_Y + 1, jC, jB, PLATE_Y, jD, P.plasterZY, MAT_PLASTER);
+
+  for (const ry of [FLOOR2_Y + 1, FLOOR2_Y + 22, PLATE_Y - 2]) {
+    g.box(jA, ry, jC, jB, ry + 1, jC + 1, P.timberDark, MAT_TIMBER);
+    g.box(jA, ry, jD - 1, jB, ry + 1, jD, P.timberDark, MAT_TIMBER);
+    g.box(jA, ry, jC, jA + 1, ry + 1, jD, P.timberDark, MAT_TIMBER);
+    g.box(jB - 1, ry, jC, jB, ry + 1, jD, P.timberDark, MAT_TIMBER);
+  }
+  for (let x = jA; x <= jB; x += 19) {
+    const x1 = Math.min(jB, x + 2);
+    g.box(x, FLOOR2_Y + 1, jC, x1, PLATE_Y, jC + 1, P.timberDark, MAT_TIMBER);
+    g.box(x, FLOOR2_Y + 1, jD - 1, x1, PLATE_Y, jD, P.timberDark, MAT_TIMBER);
+  }
+  for (let z = jC; z <= jD; z += 16) {
+    const z1 = Math.min(jD, z + 2);
+    g.box(jA, FLOOR2_Y + 1, z, jA + 1, PLATE_Y, z1, P.timberDark, MAT_TIMBER);
+    g.box(jB - 1, FLOOR2_Y + 1, z, jB, PLATE_Y, z1, P.timberDark, MAT_TIMBER);
+  }
+  g.clearBox(jA + 4, FLOOR2_Y + 1, jC + 4, jB - 4, PLATE_Y - 2, jD - 4);
+
+  // 3. Projecting 2F Carved Timber Oriel Bay Windows on Front Facade (x = 60, 108, 156)
+  for (const bx of [60, 108, 156]) {
+    g.box(bx - 12, FLOOR2_Y + 6, jD, bx + 12, FLOOR2_Y + 8, jD + 6, P.timberDark, MAT_TIMBER);
+    g.box(bx - 12, FLOOR2_Y + 34, jD, bx + 12, FLOOR2_Y + 36, jD + 6, P.timberDark, MAT_TIMBER);
+    g.box(bx - 12, FLOOR2_Y + 8, jD + 1, bx - 10, FLOOR2_Y + 34, jD + 6, P.timberDark, MAT_TIMBER);
+    g.box(bx + 10, FLOOR2_Y + 8, jD + 1, bx + 12, FLOOR2_Y + 34, jD + 6, P.timberDark, MAT_TIMBER);
+    // Mini verdigris copper-tile bay hood
+    for (let step = 0; step < 6; step += 1) {
+      g.box(bx - 13, FLOOR2_Y + 39 - Math.floor(step * 0.5), jD + 1 + step, bx + 13, FLOOR2_Y + 40 - Math.floor(step * 0.5), jD + 1 + step, P.roofCopper, MAT_TILE);
+    }
+    // Clear full oriel interior strictly AFTER framing & hood
+    g.clearBox(bx - 9, FLOOR2_Y + 9, jD - 4, bx + 9, FLOOR2_Y + 33, jD + 6);
+    // Warm interior amber backing at jD - 1 & flush outer mullions at jD + 5 (glass at d = -2.4 -> jD + 3.1)
+    g.box(bx - 8, FLOOR2_Y + 10, jD, bx + 8, FLOOR2_Y + 32, jD, P.windowGlow, MAT_LAMP);
+    g.box(bx, FLOOR2_Y + 9, jD + 5, bx, FLOOR2_Y + 33, jD + 5, P.timberDark, MAT_TIMBER);
+    g.box(bx - 9, FLOOR2_Y + 21, jD + 5, bx + 9, FLOOR2_Y + 21, jD + 5, P.timberDark, MAT_TIMBER);
+    glassSpecs.push({
+      face: 'front',
+      plane: jD + 5,
+      u: bx + 0.5,
+      v: FLOOR2_Y + 21.0,
+      d: -2.4,
+      size: [r4(16 * VS), r4(21 * VS)],
+      tint: bx === 108 ? 0xffd98a : 0xffe49c,
+    });
+  }
+
+  // 4. Main Terracotta-and-Copper Gable Roof + Twin Front & Rear Dormers
+  const eaveA = jA - 7;
+  const eaveB = jB + 7;
+  const eaveC = jC - 7;
+  const eaveD = jD + 7;
+  const halfSpanZ = (eaveD - eaveC) * 0.5;
+  const rise = RIDGE_Y - PLATE_Y;
+
+  for (let z = eaveC; z <= eaveD; z += 1) {
+    const dist = Math.abs(z - PLAN_ZMID);
+    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * rise);
+    g.box(eaveA, roofY, z, eaveB, roofY, z, P.roofTile, MAT_TILE);
+    g.box(eaveA, roofY - 2, z, eaveB, roofY - 1, z, P.timberDark, MAT_TIMBER);
+    if (z >= jC && z <= jD && roofY - 2 > PLATE_Y) {
+      g.box(jA, PLATE_Y + 1, z, jA + 2, roofY - 2, z, P.plasterZY, MAT_PLASTER);
+      g.box(jB - 2, PLATE_Y + 1, z, jB, roofY - 2, z, P.plasterZY, MAT_PLASTER);
+      if (Math.abs((z - PLAN_ZMID) % 14) <= 1) {
+        g.box(jA, PLATE_Y + 1, z, jA, roofY - 2, z, P.timberDark, MAT_TIMBER);
+        g.box(jB, PLATE_Y + 1, z, jB, roofY - 2, z, P.timberDark, MAT_TIMBER);
+      }
+    }
+  }
+  // Exposed cedar rafter tails along South & North eaves
+  for (let rx = eaveA + 4; rx <= eaveB - 4; rx += 10) {
+    g.box(rx, PLATE_Y - 2, eaveC + 1, rx + 1, PLATE_Y, jC, P.timberDark, MAT_TIMBER);
+    g.box(rx, PLATE_Y - 2, jD, rx + 1, PLATE_Y, eaveD - 1, P.timberDark, MAT_TIMBER);
+  }
+  // Gilded bronze ridge beam & finials
+  g.box(eaveA - 1, RIDGE_Y, PLAN_ZMID - 1, eaveB + 1, RIDGE_Y + 2, PLAN_ZMID + 1, P.bronze, MAT_BRASS);
+  for (const fx of [eaveA, eaveB]) {
+    g.box(fx - 1, RIDGE_Y + 3, PLAN_ZMID - 1, fx + 1, RIDGE_Y + 9, PLAN_ZMID + 1, P.bronze, MAT_BRASS);
+  }
+
+  // Twin Front & Twin Rear Pitched Roof Dormer Windows carved strictly AFTER roof loop
+  for (const side of [-1, 1]) {
+    const face = side > 0 ? 'front' : 'rear';
+    const faceZ = side > 0 ? jD - 2 : jC + 2;
+    const innerZ = side > 0 ? jD - 18 : jC + 18;
+    const za = Math.min(faceZ, innerZ);
+    const zb = Math.max(faceZ, innerZ);
+    for (const dx of [PLAN_MID - 32, PLAN_MID + 32]) {
+      const yBase = PLATE_Y + 4;
+      const yTop = PLATE_Y + 19;
+      g.box(dx - 9, yBase, za, dx + 9, yTop, zb, P.plasterXY, MAT_PLASTER);
+      g.box(dx - 9, yBase, faceZ, dx - 8, yTop, faceZ, P.timberDark, MAT_TIMBER);
+      g.box(dx + 8, yBase, faceZ, dx + 9, yTop, faceZ, P.timberDark, MAT_TIMBER);
+      for (let rx = -11; rx <= 11; rx += 1) {
+        const dy = yTop + 7 - Math.round(Math.abs(rx) * 0.62);
+        g.box(dx + rx, dy, Math.min(faceZ + side * 3, innerZ), dx + rx, dy + 1, Math.max(faceZ + side * 3, innerZ), P.roofTile, MAT_TILE);
+      }
+      clearWall(g, face, faceZ, dx - 5, yBase + 3, -5, dx + 5, yTop - 3, 2);
+      const dStamp = semanticWallFrame(g, face, faceZ, MAT_TIMBER);
+      dStamp(dx - 4, yBase + 4, -5, dx + 4, yTop - 4, -5, P.windowGlow, MAT_LAMP);
+      dStamp(dx, yBase + 3, 0, dx, yTop - 3, 0, P.timberDark, MAT_TIMBER);
+      glassSpecs.push({
+        face,
+        plane: faceZ,
+        u: dx + 0.5,
+        v: (yBase + yTop) * 0.5,
+        d: -2.4,
+        size: [r4(10 * VS), r4(9 * VS)],
+        tint: 0xffd98a,
+      });
+    }
+  }
+
+  // 4 Vertical Colorful Bazaar Guild Banners mounted strictly on solid window-free 2F wall piers
+  // Front piers between oriels (x = 84 & 132); Rear piers between rear windows (x = 82 & 134)
+  const banW = r4(8 * VS); // 0.50m
+  const banH = r4(22 * VS); // 1.375m
+  const banners = [
+    { gx: 84, rodY: PLATE_Y - 12, wallZ: jD, dir: 1, tint: PAL.clothOchre },
+    { gx: 132, rodY: PLATE_Y - 12, wallZ: jD, dir: 1, tint: PAL.clothCream },
+    { gx: 82, rodY: PLATE_Y - 10, wallZ: jC, dir: -1, tint: PAL.clothRed },
+    { gx: 134, rodY: PLATE_Y - 10, wallZ: jC, dir: -1, tint: PAL.clothIndigo },
+  ];
+  banners.forEach((b, idx) => {
+    const barZ = b.wallZ + b.dir * 1;
+    const backingOuterZ = b.dir > 0 ? b.wallZ + 1 : b.wallZ;
+    g.box(b.gx - 4, b.rodY, barZ, b.gx + 4, b.rodY + 1, barZ, P.iron, MAT_FORGED);
+    for (const dx of [-3, 0, 3]) {
+      g.box(b.gx + dx, b.rodY, barZ, b.gx + dx, b.rodY + 1, barZ, P.bronze, MAT_BRASS);
+    }
+    clothSpecs.push({
+      pos: [b.gx + 0.5, b.rodY - (banH * 0.5) / VS, backingOuterZ + b.dir * 0.72],
+      rotation: [0, b.dir > 0 ? 0 : Math.PI, 0],
+      size: [banW, banH],
+      tint: b.tint,
+      pin: 'top',
+      kind: 'banner',
+      amplitude: 0.055,
+      phase: r3(idx * 0.78 + 0.3),
+    });
+  });
+}
+
+function buildRearAndSideRelief(g, P, glassSpecs) {
+  const jA = PLAN_A - 4;
+  const jB = PLAN_B + 4;
+  const jC = PLAN_C - 4;
+  const jD = PLAN_D + 4;
+
+  // Stepped sandstone corner & mid-wall buttresses on Rear, West, East
+  const rearStamp = semanticWallFrame(g, 'rear', PLAN_C, MAT_ASHLAR);
+  const leftStamp = semanticWallFrame(g, 'left', PLAN_A, MAT_ASHLAR);
+  const rightStamp = semanticWallFrame(g, 'right', PLAN_B, MAT_ASHLAR);
+  for (const px of [PLAN_A + 4, PLAN_MID - 16, PLAN_MID + 16, PLAN_B - 4]) {
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: P.sandstoneXY, trim: P.sandstoneTrim });
+  }
+  for (const pz of [PLAN_C + 5, ARCADE_BACK_Z, PLAN_D - 5]) {
+    steppedPier(leftStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: P.sandstoneZY, trim: P.sandstoneTrim });
+    steppedPier(rightStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: P.sandstoneZY, trim: P.sandstoneTrim });
+  }
+
+  // Rear (-Z) 1F service canopy porch & 2F projecting herb-drying balcony
+  for (const px of [PLAN_MID - 16, PLAN_MID + 16]) {
+    g.box(px - 2, FLOOR1_Y + 1, PLAN_C - 11, px + 2, FLOOR2_Y - 12, PLAN_C - 8, P.timberDark, MAT_TIMBER);
+  }
+  for (let step = 0; step <= 12; step += 1) {
+    const py = FLOOR2_Y - 3 - Math.floor(step * 0.55);
+    g.box(PLAN_MID - 20, py, PLAN_C - step, PLAN_MID + 20, py + 1, PLAN_C - step, P.roofTile, MAT_TILE);
+  }
+  g.box(PLAN_MID - 18, FLOOR2_Y - 1, jC - 8, PLAN_MID + 18, FLOOR2_Y + 1, jC - 1, P.timberDark, MAT_TIMBER);
+  for (let bx = PLAN_MID - 16; bx <= PLAN_MID + 16; bx += 4) {
+    g.box(bx, FLOOR2_Y + 2, jC - 8, bx + 1, FLOOR2_Y + 11, jC - 7, P.timberLight, MAT_TIMBER);
+  }
+  g.box(PLAN_MID - 18, FLOOR2_Y + 11, jC - 8, PLAN_MID + 18, FLOOR2_Y + 13, jC - 6, P.timberDark, MAT_TIMBER);
+
+  // Recessed shuttered windows on Rear, West, East
+  for (const wx of [PLAN_A + 26, PLAN_B - 26]) {
+    carveBazaarWindow(g, 'rear', PLAN_C, wx, FLOOR1_Y + 18, 7, 20, P, glassSpecs);
+    carveBazaarWindow(g, 'rear', jC, wx, FLOOR2_Y + 10, 7, 22, P, glassSpecs);
+  }
+  carveBazaarWindow(g, 'rear', jC, PLAN_MID, FLOOR2_Y + 10, 8, 22, P, glassSpecs);
+  for (const wz of [58, 102]) {
+    carveBazaarWindow(g, 'left', jA, wz, FLOOR2_Y + 10, 6, 22, P, glassSpecs);
+    carveBazaarWindow(g, 'right', jB, wz, FLOOR2_Y + 10, 6, 22, P, glassSpecs);
+  }
+  carveBazaarWindow(g, 'left', PLAN_A, 58, FLOOR1_Y + 18, 6, 18, P, glassSpecs);
+  carveBazaarWindow(g, 'right', PLAN_B, 58, FLOOR1_Y + 18, 6, 18, P, glassSpecs);
+
+  // Projecting 2F pilasters & horizontal stringcourses on Rear, West, East
+  for (const px of [PLAN_A + 4, PLAN_A + 46, PLAN_B - 46, PLAN_B - 4]) {
+    g.box(px - 2, FLOOR2_Y + 1, jC - 3, px + 2, PLATE_Y, jC - 1, P.timberDark, MAT_TIMBER);
+  }
+  for (const pz of [34, 66, 94, 126]) {
+    g.box(jA - 3, FLOOR2_Y + 1, pz - 2, jA - 1, PLATE_Y, pz + 2, P.timberDark, MAT_TIMBER);
+    g.box(jB + 1, FLOOR2_Y + 1, pz - 2, jB + 3, PLATE_Y, pz + 2, P.timberDark, MAT_TIMBER);
+  }
+  for (const sy of [FLOOR2_Y + 8, FLOOR2_Y + 36, PLATE_Y - 2]) {
+    g.box(jA, sy, jC - 2, jB, sy + 1, jC - 1, P.timberLight, MAT_TIMBER);
+    g.box(jA - 2, sy, jC, jA - 1, sy + 1, jD, P.timberLight, MAT_TIMBER);
+    g.box(jB + 1, sy, jC, jB + 2, sy + 1, jD, P.timberLight, MAT_TIMBER);
+  }
+
+  // Projecting West & East gable louver dormers
+  for (const side of [-1, 1]) {
+    const gx0 = side < 0 ? jA - 6 : jB + 1;
+    const gx1 = side < 0 ? jA - 1 : jB + 6;
+    g.box(gx0, PLATE_Y + 2, PLAN_ZMID - 10, gx1, PLATE_Y + 15, PLAN_ZMID + 10, P.timberDark, MAT_TIMBER);
+    g.clearBox(side < 0 ? gx0 : gx0 + 1, PLATE_Y + 5, PLAN_ZMID - 7, side < 0 ? gx1 - 1 : gx1, PLATE_Y + 12, PLAN_ZMID + 7);
+    for (let ly = PLATE_Y + 6; ly <= PLATE_Y + 11; ly += 3) {
+      g.box(gx0 + 1, ly, PLAN_ZMID - 7, gx1 - 1, ly, PLAN_ZMID + 7, P.timberLight, MAT_TIMBER);
+    }
+    for (let dz = -12; dz <= 12; dz += 1) {
+      const hy = PLATE_Y + 22 - Math.round(Math.abs(dz) * 0.58);
+      g.box(gx0 - (side < 0 ? 1 : 0), hy, PLAN_ZMID + dz, gx1 + (side > 0 ? 1 : 0), hy + 1, PLAN_ZMID + dz, P.roofTile, MAT_TILE);
     }
   }
 }
 
-function clearBox(g, x0, x1, y0, y1, z0, z1) {
-  const xa = Math.max(0, Math.min(x0, x1));
-  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
-  const ya = Math.max(0, Math.min(y0, y1));
-  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
-  const za = Math.max(0, Math.min(z0, z1));
-  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
-  for (let y = ya; y <= yb; y += 1) {
-    for (let z = za; z <= zb; z += 1) {
-      for (let x = xa; x <= xb; x += 1) {
-        g.clear(x, y, z);
-      }
-    }
+function buildInteriorStoreroomAndStairs(g, P) {
+  // 1F Rear Spice Storeroom burlap sack stacks & brass weighing table
+  g.box(PLAN_A + 10, FLOOR1_Y + 1, PLAN_C + 10, PLAN_A + 28, FLOOR1_Y + 10, PLAN_C + 24, P.wicker, MAT_FABRIC);
+  g.box(PLAN_A + 14, FLOOR1_Y + 11, PLAN_C + 12, PLAN_A + 24, FLOOR1_Y + 17, PLAN_C + 22, P.clothCream, MAT_FABRIC);
+  g.box(PLAN_MID - 32, FLOOR1_Y + 1, PLAN_C + 16, PLAN_MID - 16, FLOOR1_Y + 10, PLAN_C + 28, P.timberDark, MAT_TIMBER);
+  g.box(PLAN_MID - 25, FLOOR1_Y + 11, PLAN_C + 21, PLAN_MID - 23, FLOOR1_Y + 16, PLAN_C + 23, P.bronze, MAT_BRASS);
+
+  // Solid 6-connected interior cedar staircase in North-East storeroom
+  g.clearBox(146, FLOOR2_Y - 4, 40, 172, FLOOR2_Y + 2, 78);
+  const steps = 26;
+  for (let s = 0; s < steps; s += 1) {
+    const sy = FLOOR1_Y + 1 + s * 2;
+    const sz = 76 - Math.floor(s * 1.35);
+    g.box(150, FLOOR1_Y + 1, sz - 2, 170, sy - 1, sz, P.timberDark, MAT_TIMBER);
+    g.box(150, sy, sz - 2, 170, sy, sz, P.timberLight, MAT_TIMBER);
   }
+  for (let bz = 40; bz <= 78; bz += 4) {
+    g.box(145, FLOOR2_Y + 1, bz, 146, FLOOR2_Y + 11, bz, P.timberDark, MAT_TIMBER);
+  }
+  g.box(145, FLOOR2_Y + 11, 40, 147, FLOOR2_Y + 12, 78, P.timberLight, MAT_TIMBER);
+
+  // 2F Herb & Dried-Fruit Drying Racks + Merchant Ledger Desk
+  for (const rx of [56, 86]) {
+    g.box(rx - 8, FLOOR2_Y + 1, PLAN_C + 12, rx + 8, FLOOR2_Y + 14, PLAN_C + 26, P.timberDark, MAT_TIMBER);
+    g.box(rx - 7, FLOOR2_Y + 7, PLAN_C + 13, rx + 7, FLOOR2_Y + 9, PLAN_C + 25, PAL.spicePistachio, MAT_FOLIAGE);
+    g.box(rx - 7, FLOOR2_Y + 13, PLAN_C + 13, rx + 7, FLOOR2_Y + 15, PLAN_C + 25, PAL.spiceTurmeric, MAT_THATCH);
+  }
+  g.box(PLAN_MID - 1, FLOOR2_Y + 18, PLAN_ZMID - 1, PLAN_MID + 1, FLOOR2_Y + 22, PLAN_ZMID + 1, P.windowGlow, MAT_LAMP);
 }
 
-const SANDSTONE_TRIM_P = paint('ashlar', PAL.sandstoneTrim);
-const SANDSTONE_A_P = paint('ashlar', PAL.sandstoneA);
-const SANDSTONE_B_P = paint('ashlar', PAL.sandstoneB);
-const PLINTH_TRIM_P = paint('ashlar', PAL.plinthTrim);
-const PLINTH_A_P = paint('ashlar', PAL.plinthA);
-const PLINTH_B_P = paint('ashlar', PAL.plinthB);
-const ROOF_ALT_P = paint('tile', PAL.roofAlt);
-const ROOF_COPPER_P = paint('metal', PAL.roofCopper);
-const ROOF_TERRA_P = paint('tile', PAL.terracotta);
-
-function sandstoneTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return SANDSTONE_TRIM_P(x, y, z);
-  if (h < 4) return SANDSTONE_A_P(x, y, z);
-  return SANDSTONE_B_P(x, y, z);
-}
-
-function plinthTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 23 + block * 13) & 7;
-  if (h === 0) return PLINTH_TRIM_P(x, y, z);
-  if (h < 4) return PLINTH_A_P(x, y, z);
-  return PLINTH_B_P(x, y, z);
-}
-
-function roofTileTone(x, y, z) {
-  if (y % 4 === 0) return ROOF_ALT_P(x, y, z);
-  if ((x + z) % 8 === 0) return ROOF_COPPER_P(x, y, z);
-  return ROOF_TERRA_P(x, y, z);
-}
-
-function measureOccupied(g) {
+function measureOccupiedBounds(g) {
   let minX = g.dimX;
   let maxX = -1;
   let minY = g.dimY;
   let maxY = -1;
   let minZ = g.dimZ;
   let maxZ = -1;
+  const W = g.dimX;
+  const D = g.dimZ;
+  const WD = W * D;
   for (let i = 0; i < g.cells.length; i += 1) {
     if (!g.cells[i]) continue;
-    const x = i % g.dimX;
-    const z = Math.floor(i / g.dimX) % g.dimZ;
-    const y = Math.floor(i / g._strideY);
+    const y = Math.floor(i / WD);
+    const rem = i - y * WD;
+    const z = Math.floor(rem / W);
+    const x = rem - z * W;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -290,537 +1135,132 @@ function measureOccupied(g) {
     maxZ,
     cx: (minX + maxX + 1) * 0.5,
     cz: (minZ + maxZ + 1) * 0.5,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
   };
 }
 
-function buildFoundationAndColonnade(g, glassRaw, clothRaw) {
-  // 1. Deep grounded masonry foundation skirt (y = 0 .. GRADE) + street cobble apron
-  for (let y = 0; y <= GRADE; y += 1) {
-    for (let z = PLAN_C - 12; z <= PLAN_D + 16; z += 1) {
-      for (let x = PLAN_A - 10; x <= PLAN_B + 10; x += 1) {
-        const isStreet = y === GRADE && (z > PLAN_D + 2 || z < PLAN_C - 2 || x < PLAN_A - 2 || x > PLAN_B + 2);
-        const col = isStreet
-          ? ((Math.floor(x / 4) + Math.floor(z / 4)) % 2 === 0 ? PAL.cobbleA : PAL.cobbleB)
-          : plinthTone(x, y, z);
-        g.set(x, y, z, col);
-      }
-    }
-  }
-  // Raised warm sandstone colonnade paving slab (y = GRADE + 1 .. FLOOR1_Y)
-  for (let y = GRADE + 1; y <= FLOOR1_Y; y += 1) {
-    for (let z = PLAN_C - 2; z <= PLAN_D + 4; z += 1) {
-      for (let x = PLAN_A - 2; x <= PLAN_B + 2; x += 1) {
-        const checker = (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0;
-        g.set(x, y, z, y === FLOOR1_Y ? (checker ? PAL.sandstoneA : PAL.sandstoneB) : plinthTone(x, y, z));
-      }
-    }
-  }
+// =========================================================================
+// Separable Compact Canonical Kinetic Submesh (`spice_arcade_brass_lantern`)
+// =========================================================================
 
-  // 2. Three-Bay Carved Sandstone Arcade (Front z = PLAN_D - 5 .. PLAN_D)
-  // Build solid sandstone arcade spandrel wall first, then carve 3 grand arches cleanly
-  for (let y = FLOOR1_Y + 1; y <= FLOOR2_Y; y += 1) {
-    for (let x = PLAN_A; x <= PLAN_B; x += 1) {
-      for (let t = 0; t < 6; t += 1) {
-        g.set(x, y, PLAN_D - t, sandstoneTone(x, y, PLAN_D - t));
-      }
-    }
-  }
-  // Carve 3 front vaulted arches (centers at x = 60, 108, 156; each clear width 32 voxels = 2.00m)
-  const frontStamp = wallFrame(g, 'front', PLAN_D);
-  const archCenters = [60, 108, 156];
-  const archR = 16;
-  const archSpring = FLOOR1_Y + 26;
-  for (const cx of archCenters) {
-    clearBox(g, cx - archR, cx + archR, FLOOR1_Y + 1, archSpring, PLAN_D - 7, PLAN_D + 3);
-    for (let dx = -archR; dx <= archR; dx += 1) {
-      const ah = Math.round(Math.sqrt(Math.max(0, archR * archR - dx * dx)) * 0.85);
-      clearBox(g, cx + dx, cx + dx, archSpring, archSpring + ah, PLAN_D - 7, PLAN_D + 3);
-    }
-    archRing(frontStamp, {
-      center: cx,
-      spring: archSpring,
-      radius: archR,
-      thickness: 4,
-      depth: 4,
-      stone: PAL.sandstoneTrim,
-      joint: PAL.plinthA,
-      key: PAL.metalBronze,
-    });
-    // Hanging copper bazaar lantern suspended from each front arch crown
-    const ly = archSpring + 6;
-    box(g, cx, cx, ly + 4, archSpring + 13, PLAN_D - 3, PLAN_D - 2, PAL.metalIron, MAT_METAL);
-    box(g, cx - 2, cx + 2, ly + 3, ly + 4, PLAN_D - 5, PLAN_D - 1, PAL.metalBronze, MAT_METAL);
-    box(g, cx - 1, cx + 1, ly - 1, ly + 2, PLAN_D - 4, PLAN_D - 3, PAL.windowGlow, MAT_LAMP);
-    box(g, cx - 2, cx + 2, ly - 2, ly - 1, PLAN_D - 5, PLAN_D - 1, PAL.metalBronze, MAT_METAL);
-    glassRaw.push({ gx: cx, gy: ly + 0.5, gz: PLAN_D + 0.8, rot: [0, 0, 0], size: [0.3125, 0.375], tint: 0xffe08a });
-
-    // Striped woven bazaar sun-awning (`clothParts`) projecting above each front arch
-    box(g, cx - 17, cx + 17, FLOOR2_Y - 5, FLOOR2_Y - 4, PLAN_D + 1, PLAN_D + 9, PAL.timberDark);
-    for (const px of [cx - 10, cx, cx + 10]) {
-      box(g, px, px, FLOOR2_Y - 4, FLOOR2_Y - 3, PLAN_D + 8, PLAN_D + 9, PAL.metalBronze, MAT_METAL);
-    }
-    clothRaw.push({
-      gx: cx,
-      gy: FLOOR2_Y - 10,
-      gz: PLAN_D + 8,
-      rot: [0.35, 0, 0],
-      size: [2.125, 1.0],
-      tint: cx === 108 ? PAL.clothIndigo : PAL.clothRed,
-    });
-  }
-  // Four heavy stepped sandstone arcade piers between/flanking the 3 front arches
-  for (const px of [PLAN_A + 4, 84, 132, PLAN_B - 4]) {
-    steppedPier(frontStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.sandstoneA, trim: PAL.sandstoneTrim });
-  }
-
-  // 3. West (-X) & East (+X) 1F Walls: open vaulted colonnade end-arches (z = 88..122) + solid storeroom rear walls (z = 32..88)
-  for (let y = FLOOR1_Y + 1; y <= FLOOR2_Y; y += 1) {
-    for (let z = PLAN_C; z <= PLAN_D; z += 1) {
-      for (let t = 0; t < 5; t += 1) {
-        g.set(PLAN_A + t, y, z, sandstoneTone(PLAN_A + t, y, z));
-        g.set(PLAN_B - t, y, z, sandstoneTone(PLAN_B - t, y, z));
-      }
-    }
-    // Rear (-Z) solid sandstone storeroom wall
-    for (let x = PLAN_A; x <= PLAN_B; x += 1) {
-      for (let t = 0; t < 5; t += 1) {
-        g.set(x, y, PLAN_C + t, sandstoneTone(x, y, PLAN_C + t));
-      }
-    }
-    // Dividing shopfront wall between front arcade and rear storeroom (z = ARCADE_BACK_Z - 3 .. ARCADE_BACK_Z)
-    for (let x = PLAN_A + 5; x <= PLAN_B - 5; x += 1) {
-      for (let t = 0; t < 4; t += 1) {
-        g.set(x, y, ARCADE_BACK_Z - t, PAL.wallPrimary);
-      }
-    }
-  }
-  // Carve West & East passable colonnade end-arches (center z = 106, radius 13)
-  const sideCz = 106;
-  const sideR = 13;
-  const leftStamp = wallFrame(g, 'left', PLAN_A);
-  const rightStamp = wallFrame(g, 'right', PLAN_B);
-  clearBox(g, PLAN_A - 3, PLAN_A + 6, FLOOR1_Y + 1, archSpring, sideCz - sideR, sideCz + sideR);
-  clearBox(g, PLAN_B - 6, PLAN_B + 3, FLOOR1_Y + 1, archSpring, sideCz - sideR, sideCz + sideR);
-  for (let dz = -sideR; dz <= sideR; dz += 1) {
-    const ah = Math.round(Math.sqrt(Math.max(0, sideR * sideR - dz * dz)) * 0.8);
-    clearBox(g, PLAN_A - 3, PLAN_A + 6, archSpring, archSpring + ah, sideCz + dz, sideCz + dz);
-    clearBox(g, PLAN_B - 6, PLAN_B + 3, archSpring, archSpring + ah, sideCz + dz, sideCz + dz);
-  }
-  archRing(leftStamp, { center: sideCz, spring: archSpring, radius: sideR, thickness: 4, depth: 4, stone: PAL.sandstoneTrim, joint: PAL.plinthA, key: PAL.metalBronze });
-  archRing(rightStamp, { center: sideCz, spring: archSpring, radius: sideR, thickness: 4, depth: 4, stone: PAL.sandstoneTrim, joint: PAL.plinthA, key: PAL.metalBronze });
-
-  // Inner arched doorway connecting arcade to rear spice storeroom (x = PLAN_MID, z = ARCADE_BACK_Z)
-  clearBox(g, PLAN_MID - 12, PLAN_MID + 12, FLOOR1_Y + 1, FLOOR1_Y + 30, ARCADE_BACK_Z - 5, ARCADE_BACK_Z + 2);
-  box(g, PLAN_MID - 14, PLAN_MID + 14, FLOOR1_Y + 30, FLOOR1_Y + 32, ARCADE_BACK_Z - 4, ARCADE_BACK_Z + 1, PAL.timberDark);
-
-  // Rear (-Z) arched service doorway to alley
-  clearBox(g, PLAN_MID - 12, PLAN_MID + 12, FLOOR1_Y + 1, FLOOR1_Y + 28, PLAN_C - 4, PLAN_C + 6);
-  const rearStamp = wallFrame(g, 'rear', PLAN_C);
-  archRing(rearStamp, { center: PLAN_MID, spring: FLOOR1_Y + 24, radius: 12, thickness: 3, depth: 4, stone: PAL.sandstoneTrim, joint: PAL.plinthA, key: PAL.metalBronze });
+function buildBrassLanternGrid(P) {
+  // Root coords: x = 106..110 (5), y = 46..56 (11), z = 123..127 (5) -> offset [106, 46, 123]
+  const sg = new VoxelCraftGrid(5, 11, 5, { voxelSizeMeters: VS });
+  sg.box(2, 8, 2, 2, 10, 2, P.iron, MAT_FORGED);
+  sg.box(0, 7, 0, 4, 7, 4, P.bronze, MAT_BRASS);
+  sg.box(1, 2, 1, 3, 6, 3, P.windowGlow, MAT_LAMP);
+  sg.box(0, 1, 0, 4, 1, 4, P.bronze, MAT_BRASS);
+  sg.box(2, 0, 2, 2, 0, 2, P.iron, MAT_FORGED);
+  return sg;
 }
 
-function buildSpiceBinsAndArcadeCounters(g) {
-  // Eight staggered wooden spice & dried-fruit hoppers along the arcade shopfront (z = ARCADE_BACK_Z + 2 .. ARCADE_BACK_Z + 14)
-  const spiceBins = [
-    { x0: 44, x1: 56, col: PAL.spiceTurmeric },
-    { x0: 58, x1: 70, col: PAL.spicePaprika },
-    { x0: 72, x1: 84, col: PAL.spiceRaisin },
-    { x0: 86, x1: 94, col: PAL.spicePistachio },
-    { x0: 122, x1: 130, col: PAL.spiceTurmeric },
-    { x0: 132, x1: 144, col: PAL.spiceRaisin },
-    { x0: 146, x1: 158, col: PAL.spicePaprika },
-    { x0: 160, x1: 172, col: PAL.spicePistachio },
+function buildKineticSubmesh(nodeName, subGrid, offset, pivotGrid, rootOcc, lodLevel, ctx) {
+  ctx?.inspectGrid?.(subGrid, nodeName, offset);
+  const subOcc = measureOccupiedBounds(subGrid);
+  const subRes = buildCraftAssetHandle(`${entryId}__${nodeName}`, subGrid, {
+    lodLevel,
+    groundOffsetY: 0,
+  });
+  const rawBuffers = subRes?.object3D?.buffers ?? [];
+  const pivotWorld = [
+    r4((pivotGrid[0] - rootOcc.cx) * VS),
+    r4((pivotGrid[1] - GRADE) * VS),
+    r4((pivotGrid[2] - rootOcc.cz) * VS),
   ];
-  for (const [idx, bin] of spiceBins.entries()) {
-    const zF = ARCADE_BACK_Z + (idx % 2 === 0 ? 12 : 10);
-    // Wooden display hopper box
-    box(g, bin.x0, bin.x1, FLOOR1_Y + 1, FLOOR1_Y + 11, ARCADE_BACK_Z + 2, zF, PAL.crateWood);
-    box(g, bin.x0, bin.x1, FLOOR1_Y + 11, FLOOR1_Y + 12, ARCADE_BACK_Z + 2, zF, PAL.timberDark);
-    // Conical heaped spice mound inside hopper
-    box(g, bin.x0 + 1, bin.x1 - 1, FLOOR1_Y + 11, FLOOR1_Y + 13, ARCADE_BACK_Z + 3, zF - 1, bin.col);
-    box(g, bin.x0 + 3, bin.x1 - 3, FLOOR1_Y + 14, FLOOR1_Y + 15, ARCADE_BACK_Z + 5, zF - 3, bin.col);
-  }
-
-  // Glazed celadon & terracotta ceramic spice amphorae flanking the front arcade piers
-  const jars = [
-    { x: 40, z: 118, col: PAL.celadon },
-    { x: 80, z: 118, col: PAL.terracotta },
-    { x: 88, z: 118, col: PAL.celadon },
-    { x: 128, z: 118, col: PAL.terracotta },
-    { x: 136, z: 118, col: PAL.celadon },
-    { x: 176, z: 118, col: PAL.terracotta },
-  ];
-  for (const j of jars) {
-    box(g, j.x - 2, j.x + 2, FLOOR1_Y + 1, FLOOR1_Y + 8, j.z - 2, j.z + 2, j.col);
-    box(g, j.x - 1, j.x + 1, FLOOR1_Y + 9, FLOOR1_Y + 11, j.z - 1, j.z + 1, j.col);
-    box(g, j.x - 2, j.x + 2, FLOOR1_Y + 11, FLOOR1_Y + 11, j.z - 2, j.z + 2, PAL.wickerStraw);
-  }
-
-  // Hanging dried red chili peppers & garlic braids suspended from timber arcade cross-beams
-  for (let gx = 46; gx <= 170; gx += 12) {
-    if (Math.abs(gx - PLAN_MID) < 12) continue;
-    const isChili = (gx / 12) % 2 === 0;
-    box(g, gx, gx + 1, FLOOR2_Y - 12, FLOOR2_Y - 5, ARCADE_BACK_Z + 4, ARCADE_BACK_Z + 5, isChili ? PAL.spicePaprika : PAL.clothCream);
-  }
+  const dx = (offset[0] + subOcc.cx - pivotGrid[0]) * VS;
+  const dy = (offset[1] + subOcc.minY - pivotGrid[1]) * VS;
+  const dz = (offset[2] + subOcc.cz - pivotGrid[2]) * VS;
+  const buffers = rawBuffers.map((b) => {
+    const pos = new Float32Array(b.positions.length);
+    for (let i = 0; i < b.positions.length; i += 3) {
+      pos[i] = b.positions[i] + dx;
+      pos[i + 1] = b.positions[i + 1] + dy;
+      pos[i + 2] = b.positions[i + 2] + dz;
+    }
+    return { ...b, name: b.materialKey, positions: pos };
+  });
+  return {
+    pivotWorld: Object.freeze(pivotWorld),
+    node: {
+      name: nodeName,
+      type: 'Group',
+      isGroup: true,
+      isBone: true,
+      position: { x: pivotWorld[0], y: pivotWorld[1], z: pivotWorld[2] },
+      pivot: { x: pivotWorld[0], y: pivotWorld[1], z: pivotWorld[2] },
+      rotation: { x: 0, y: 0, z: 0 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: { x: 1, y: 1, z: 1 },
+      buffers,
+      children: [],
+    },
+  };
 }
 
-function buildUpperMerchantLoftAndRoof(g, glassRaw, clothRaw) {
-  const jA = PLAN_A - 4;
-  const jB = PLAN_B + 4;
-  const jC = PLAN_C - 4;
-  const jD = PLAN_D + 4;
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.0625,9.875,7.8125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_spice_arcade_colonnade_1f","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.8,"hz":2.8,"floorY":0,"ceiling":3.5}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_spice_arcade_colonnade_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_spice_arcade_colonnade_1f","floorId":0,"kind":"hall","x":-1.7345,"z":0,"hx":2.0655,"hz":2.8,"floorY":0,"ceiling":3.5},{"roomId":"ground_spice_arcade_colonnade_1f_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":2.1905,"z":0,"hx":1.6095,"hz":2.8}],"connectors":[{"id":"door_alt_ground_spice_arcade_colonnade_1f_alcove","kind":"doorway","from":"ground_spice_arcade_colonnade_1f","to":"ground_spice_arcade_colonnade_1f_alcove","points":[[-0.4952,0,0],[1.2248,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.7345,0,0]},{"id":"ground_spice_arcade_colonnade_1f_alcove_target","kind":"room","at":[2.1905,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_spice_arcade_colonnade_1f"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-  // 1. 4-Way Jettied 2F Floor Deck & Carved Cedar Corbels
-  box(g, jA, jB, FLOOR2_Y - 3, FLOOR2_Y, jC, jD, PAL.timberDark);
-  for (let z = PLAN_C + 5; z <= PLAN_D - 5; z += 1) {
-    for (let x = PLAN_A + 5; x <= PLAN_B - 5; x += 1) {
-      g.set(x, FLOOR2_Y, z, z % 4 === 0 ? PAL.timberDark : PAL.timberLight);
-    }
-  }
-  for (let x = PLAN_A + 4; x <= PLAN_B - 4; x += 16) {
-    for (const side of [-1, 1]) {
-      const zBase = side < 0 ? PLAN_C : PLAN_D;
-      for (let k = 0; k < 5; k += 1) {
-        const proj = Math.min(4, Math.floor((k + 1) * 0.9));
-        box(g, x - 1, x + 1, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, zBase, zBase + side * proj, PAL.timberDark);
-      }
-    }
-  }
-  for (let z = PLAN_C + 6; z <= PLAN_D - 6; z += 15) {
-    for (const side of [-1, 1]) {
-      const xBase = side < 0 ? PLAN_A : PLAN_B;
-      for (let k = 0; k < 5; k += 1) {
-        const proj = Math.min(4, Math.floor((k + 1) * 0.9));
-        box(g, xBase, xBase + side * proj, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, z - 1, z + 1, PAL.timberDark);
-      }
-    }
-  }
-
-  // 2. 2F Half-Timbered Spice Merchant Loft Walls (y = FLOOR2_Y + 1 .. PLATE_Y)
-  for (let y = FLOOR2_Y + 1; y <= PLATE_Y; y += 1) {
-    const isRail = y <= FLOOR2_Y + 2 || y === FLOOR2_Y + 22 || y === FLOOR2_Y + 23 || y >= PLATE_Y - 2;
-    for (let x = jA; x <= jB; x += 1) {
-      const isPost = Math.abs((x - jA) % 19) <= 1 || x <= jA + 3 || x >= jB - 3;
-      const isBrace = y > FLOOR2_Y + 23 && y < PLATE_Y - 2 && Math.abs(((x - jA) % 19) - Math.floor((y - FLOOR2_Y - 23) * 0.7)) <= 1;
-      const col = isRail || isPost || isBrace ? PAL.timberDark : PAL.wallPrimary;
-      for (let t = 0; t < 4; t += 1) {
-        g.set(x, y, jC + t, t === 0 ? col : PAL.wallSecondary);
-        g.set(x, y, jD - t, t === 0 ? col : PAL.wallSecondary);
-      }
-    }
-    for (let z = jC; z <= jD; z += 1) {
-      const isPost = Math.abs((z - jC) % 16) <= 1 || z <= jC + 3 || z >= jD - 3;
-      const isBrace = y > FLOOR2_Y + 23 && y < PLATE_Y - 2 && Math.abs(((z - jC) % 16) - Math.floor((y - FLOOR2_Y - 23) * 0.7)) <= 1;
-      const col = isRail || isPost || isBrace ? PAL.timberDark : PAL.wallPrimary;
-      for (let t = 0; t < 4; t += 1) {
-        g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary);
-        g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary);
-      }
-    }
-  }
-  clearBox(g, jA + 4, jB - 4, FLOOR2_Y + 1, PLATE_Y - 2, jC + 4, jD - 4);
-
-  // 3. Projecting 2F Carved Timber Oriel Bay Windows on Front Facade (x = 60, 108, 156)
-  for (const bx of [60, 108, 156]) {
-    box(g, bx - 12, bx + 12, FLOOR2_Y + 6, FLOOR2_Y + 8, jD, jD + 6, PAL.timberDark);
-    box(g, bx - 12, bx + 12, FLOOR2_Y + 34, FLOOR2_Y + 36, jD, jD + 6, PAL.timberDark);
-    box(g, bx - 12, bx - 10, FLOOR2_Y + 8, FLOOR2_Y + 34, jD + 1, jD + 6, PAL.timberDark);
-    box(g, bx + 10, bx + 12, FLOOR2_Y + 8, FLOOR2_Y + 34, jD + 1, jD + 6, PAL.timberDark);
-    clearBox(g, bx - 9, bx + 9, FLOOR2_Y + 9, FLOOR2_Y + 33, jD - 4, jD + 5);
-    // Ornate lattice mullions
-    box(g, bx - 1, bx + 1, FLOOR2_Y + 9, FLOOR2_Y + 33, jD + 4, jD + 5, PAL.timberDark);
-    box(g, bx - 9, bx + 9, FLOOR2_Y + 21, FLOOR2_Y + 22, jD + 4, jD + 5, PAL.timberDark);
-    // Mini copper-trimmed bay hood
-    for (let step = 0; step < 6; step += 1) {
-      box(g, bx - 13, bx + 13, FLOOR2_Y + 39 - Math.floor(step * 0.5), FLOOR2_Y + 40 - Math.floor(step * 0.5), jD + 1 + step, jD + 1 + step, PAL.roofCopper);
-    }
-    glassRaw.push({
-      gx: bx,
-      gy: FLOOR2_Y + 21,
-      gz: jD + 4.5,
-      rot: [0, 0, 0],
-      size: [+(18 * VS).toFixed(4), +(22 * VS).toFixed(4)],
-      tint: bx === 108 ? 0xffd98a : 0xffe8a3,
-    });
-  }
-
-  // 4. Main Terracotta-and-Copper Gable Roof + Twin Front & Rear Dormers
-  const eaveA = jA - 7;
-  const eaveB = jB + 7;
-  const eaveC = jC - 7;
-  const eaveD = jD + 7;
-  const halfSpanZ = (eaveD - eaveC) * 0.5;
-  const rise = RIDGE_Y - PLATE_Y;
-
-  for (let z = eaveC; z <= eaveD; z += 1) {
-    const dist = Math.abs(z - PLAN_ZMID);
-    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * rise);
-    for (let x = eaveA; x <= eaveB; x += 1) {
-      for (let t = 0; t < 3; t += 1) {
-        const y = roofY - t;
-        g.set(x, y, z, t === 0 ? roofTileTone(x, y, z) : PAL.timberDark);
-      }
-    }
-    if (z >= jC && z <= jD) {
-      for (let y = PLATE_Y + 1; y < roofY - 1; y += 1) {
-        const isPost = Math.abs((z - PLAN_ZMID) % 14) <= 1;
-        const isCollar = y === PLATE_Y + 14 || y === PLATE_Y + 15;
-        const col = isPost || isCollar ? PAL.timberDark : PAL.wallPrimary;
-        for (let t = 0; t < 3; t += 1) {
-          g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary);
-          g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary);
-        }
-      }
-    }
-  }
-  box(g, eaveA - 1, eaveB + 1, RIDGE_Y, RIDGE_Y + 2, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.roofRidge, MAT_METAL);
-  for (const fx of [eaveA, eaveB]) {
-    box(g, fx - 1, fx + 1, RIDGE_Y + 3, RIDGE_Y + 9, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.metalBronze, MAT_METAL);
-  }
-
-  // Twin Front & Twin Rear Pitched Roof Dormer Windows
-  for (const side of [-1, 1]) {
-    const faceZ = side > 0 ? jD - 2 : jC + 2;
-    const innerZ = side > 0 ? jD - 18 : jC + 18;
-    for (const dx of [PLAN_MID - 32, PLAN_MID + 32]) {
-      const yBase = PLATE_Y + 4;
-      const yTop = PLATE_Y + 19;
-      box(g, dx - 9, dx + 9, yBase, yTop, Math.min(faceZ, innerZ), Math.max(faceZ, innerZ), PAL.wallPrimary);
-      clearBox(g, dx - 5, dx + 5, yBase + 3, yTop - 3, faceZ - side * 2, faceZ + side * 2);
-      box(g, dx, dx, yBase + 3, yTop - 3, faceZ - side, faceZ, PAL.timberDark);
-      for (let rx = -11; rx <= 11; rx += 1) {
-        const dy = yTop + 7 - Math.round(Math.abs(rx) * 0.62);
-        box(g, dx + rx, dx + rx, dy, dy + 1, Math.min(faceZ + side * 3, innerZ), Math.max(faceZ + side * 3, innerZ), PAL.terracotta);
-      }
-      glassRaw.push({
-        gx: dx,
-        gy: (yBase + yTop) * 0.5,
-        gz: faceZ + side * 1.6,
-        rot: [0, side > 0 ? 0 : Math.PI, 0],
-        size: [+(10 * VS).toFixed(4), +(10 * VS).toFixed(4)],
-        tint: 0xffd98a,
-      });
-    }
-  }
-
-  // Vertical colorful bazaar guild banners (`clothParts`) on Front, Rear, West, East
-  const banners = [
-    { gx: 84, gy: FLOOR2_Y + 20, gz: jD + 4, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothOchre },
-    { gx: 132, gy: FLOOR2_Y + 20, gz: jD + 4, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.clothCream },
-    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 20, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothRed },
-    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 20, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.clothIndigo },
-    { gx: jA - 4, gy: FLOOR2_Y + 20, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [0.75, 1.75], tint: PAL.clothOchre },
-  ];
-  for (const b of banners) {
-    const topY = Math.round(b.gy + (b.size[1] * 0.5) / VS);
-    const halfW = Math.ceil((b.size[0] * 0.5) / VS);
-    if (b.gz > jD) {
-      box(g, b.gx - halfW, b.gx + halfW, topY - 1, topY, jD, b.gz + 1, PAL.timberDark);
-      for (const px of [b.gx - 3, b.gx, b.gx + 3]) {
-        box(g, px, px, topY - 1, topY, b.gz + 1, b.gz + 1, PAL.metalBronze, MAT_METAL);
-      }
-    } else if (b.gz < jC) {
-      box(g, b.gx - halfW, b.gx + halfW, topY - 1, topY, b.gz - 1, jC, PAL.timberDark);
-      for (const px of [b.gx - 3, b.gx, b.gx + 3]) {
-        box(g, px, px, topY - 1, topY, b.gz - 1, b.gz - 1, PAL.metalBronze, MAT_METAL);
-      }
-    } else if (b.gx < jA) {
-      box(g, b.gx - 1, jA, topY - 1, topY, b.gz - halfW, b.gz + halfW, PAL.timberDark);
-      for (const pz of [b.gz - 3, b.gz, b.gz + 3]) {
-        box(g, b.gx - 1, b.gx - 1, topY - 1, topY, pz, pz, PAL.metalBronze, MAT_METAL);
-      }
-    }
-    clothRaw.push(b);
-  }
-}
-
-function carveSideOrRearWindow(g, face, plane, center, sillY, wHalf, h, glassRaw) {
-  const topY = sillY + h;
-  if (face === 'rear') {
-    clearBox(g, center - wHalf, center + wHalf, sillY, topY, plane - 1, plane + 5);
-    box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - 2, plane + 1, PAL.sandstoneTrim);
-    box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 2, plane - 2, plane + 1, PAL.sandstoneTrim);
-    box(g, center, center, sillY, topY, plane + 1, plane + 2, PAL.timberDark);
-    box(g, center - wHalf - 5, center - wHalf - 2, sillY, topY, plane - 2, plane - 1, PAL.shutterBlue);
-    box(g, center + wHalf + 2, center + wHalf + 5, sillY, topY, plane - 2, plane - 1, PAL.shutterBlue);
-    glassRaw.push({
-      gx: center,
-      gy: sillY + h * 0.5,
-      gz: plane + 1.5,
-      rot: [0, Math.PI, 0],
-      size: [+((wHalf * 2) * VS).toFixed(4), +(h * VS).toFixed(4)],
-      tint: 0xffd98a,
-    });
-  } else {
-    const dir = face === 'right' ? 1 : -1;
-    clearBox(g, plane - dir * 5, plane + dir * 1, sillY, topY, center - wHalf, center + wHalf);
-    box(g, plane - dir * 1, plane + dir * 2, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, PAL.sandstoneTrim);
-    box(g, plane - dir * 1, plane + dir * 2, topY + 1, topY + 2, center - wHalf - 2, center + wHalf + 2, PAL.sandstoneTrim);
-    box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, PAL.timberDark);
-    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center - wHalf - 5, center - wHalf - 2, PAL.shutterBlue);
-    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center + wHalf + 2, center + wHalf + 5, PAL.shutterBlue);
-    glassRaw.push({
-      gx: plane - dir * 1.5,
-      gy: sillY + h * 0.5,
-      gz: center,
-      rot: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
-      size: [+((wHalf * 2) * VS).toFixed(4), +(h * VS).toFixed(4)],
-      tint: 0xffd98a,
-    });
-  }
-}
-
-function buildRearAndSideRelief(g, glassRaw) {
-  const jA = PLAN_A - 4;
-  const jB = PLAN_B + 4;
-  const jC = PLAN_C - 4;
-  const jD = PLAN_D + 4;
-
-  // Stepped sandstone corner & mid-wall buttresses on Rear, West, East
-  const rearStamp = wallFrame(g, 'rear', PLAN_C);
-  const leftStamp = wallFrame(g, 'left', PLAN_A);
-  const rightStamp = wallFrame(g, 'right', PLAN_B);
-  for (const px of [PLAN_A + 4, PLAN_MID - 16, PLAN_MID + 16, PLAN_B - 4]) {
-    steppedPier(rearStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.sandstoneA, trim: PAL.sandstoneTrim });
-  }
-  for (const pz of [PLAN_C + 5, ARCADE_BACK_Z, PLAN_D - 5]) {
-    steppedPier(leftStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.sandstoneA, trim: PAL.sandstoneTrim });
-    steppedPier(rightStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.sandstoneA, trim: PAL.sandstoneTrim });
-  }
-
-  // Rear (-Z) 1F service canopy porch & 2F projecting herb-drying balcony
-  for (const px of [PLAN_MID - 16, PLAN_MID + 16]) {
-    box(g, px - 2, px + 2, FLOOR1_Y + 1, FLOOR2_Y - 12, PLAN_C - 11, PLAN_C - 8, PAL.timberDark);
-  }
-  for (let step = 0; step <= 12; step += 1) {
-    const py = FLOOR2_Y - 3 - Math.floor(step * 0.55);
-    box(g, PLAN_MID - 20, PLAN_MID + 20, py, py + 1, PLAN_C - step, PLAN_C - step, roofTileTone(PLAN_MID, py, PLAN_C - step));
-  }
-  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y - 1, FLOOR2_Y + 1, jC - 8, jC - 1, PAL.timberDark);
-  for (let bx = PLAN_MID - 16; bx <= PLAN_MID + 16; bx += 4) {
-    box(g, bx, bx + 1, FLOOR2_Y + 2, FLOOR2_Y + 11, jC - 8, jC - 7, PAL.timberLight);
-  }
-  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y + 11, FLOOR2_Y + 13, jC - 8, jC - 6, PAL.timberDark);
-
-  // Recessed shuttered windows on Rear, West, East
-  for (const wx of [PLAN_A + 26, PLAN_B - 26]) {
-    carveSideOrRearWindow(g, 'rear', PLAN_C, wx, FLOOR1_Y + 18, 7, 20, glassRaw);
-    carveSideOrRearWindow(g, 'rear', jC, wx, FLOOR2_Y + 10, 7, 22, glassRaw);
-  }
-  carveSideOrRearWindow(g, 'rear', jC, PLAN_MID, FLOOR2_Y + 10, 8, 22, glassRaw);
-  for (const wz of [58, 102]) {
-    carveSideOrRearWindow(g, 'left', jA, wz, FLOOR2_Y + 10, 6, 22, glassRaw);
-    carveSideOrRearWindow(g, 'right', jB, wz, FLOOR2_Y + 10, 6, 22, glassRaw);
-  }
-  carveSideOrRearWindow(g, 'left', PLAN_A, 58, FLOOR1_Y + 18, 6, 18, glassRaw);
-  carveSideOrRearWindow(g, 'right', PLAN_B, 58, FLOOR1_Y + 18, 6, 18, glassRaw);
-
-  // Projecting 2F pilasters & horizontal stringcourses on Rear, West, East
-  for (const px of [PLAN_A + 4, PLAN_A + 46, PLAN_B - 46, PLAN_B - 4]) {
-    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jC - 3, jC - 1, PAL.timberDark);
-  }
-  for (const pz of [34, 66, 94, 126]) {
-    box(g, jA - 3, jA - 1, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark);
-    box(g, jB + 1, jB + 3, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark);
-  }
-  for (const sy of [FLOOR2_Y + 8, FLOOR2_Y + 36, PLATE_Y - 2]) {
-    box(g, jA, jB, sy, sy + 1, jC - 2, jC - 1, PAL.timberLight);
-    box(g, jA - 2, jA - 1, sy, sy + 1, jC, jD, PAL.timberLight);
-    box(g, jB + 1, jB + 2, sy, sy + 1, jC, jD, PAL.timberLight);
-  }
-
-  // Projecting West & East gable louver dormers
-  for (const side of [-1, 1]) {
-    const gx0 = side < 0 ? jA - 6 : jB + 1;
-    const gx1 = side < 0 ? jA - 1 : jB + 6;
-    box(g, gx0, gx1, PLATE_Y + 2, PLATE_Y + 15, PLAN_ZMID - 10, PLAN_ZMID + 10, PAL.timberDark);
-    clearBox(g, side < 0 ? gx0 : gx0 + 1, side < 0 ? gx1 - 1 : gx1, PLATE_Y + 5, PLATE_Y + 12, PLAN_ZMID - 7, PLAN_ZMID + 7);
-    for (let ly = PLATE_Y + 6; ly <= PLATE_Y + 11; ly += 3) {
-      box(g, gx0 + 1, gx1 - 1, ly, ly, PLAN_ZMID - 7, PLAN_ZMID + 7, PAL.timberLight);
-    }
-    for (let dz = -12; dz <= 12; dz += 1) {
-      const hy = PLATE_Y + 22 - Math.round(Math.abs(dz) * 0.58);
-      box(g, gx0 - (side < 0 ? 1 : 0), gx1 + (side > 0 ? 1 : 0), hy, hy + 1, PLAN_ZMID + dz, PLAN_ZMID + dz, PAL.terracotta);
-    }
-  }
-}
-
-function buildInteriorStoreroomAndStairs(g) {
-  // 1F Rear Spice Storeroom burlap sack stacks & brass weighing table
-  box(g, PLAN_A + 10, PLAN_A + 28, FLOOR1_Y + 1, FLOOR1_Y + 10, PLAN_C + 10, PLAN_C + 24, PAL.wickerStraw);
-  box(g, PLAN_A + 14, PLAN_A + 24, FLOOR1_Y + 11, FLOOR1_Y + 17, PLAN_C + 12, PLAN_C + 22, PAL.clothCream);
-  box(g, PLAN_MID - 32, PLAN_MID - 16, FLOOR1_Y + 1, FLOOR1_Y + 10, PLAN_C + 16, PLAN_C + 28, PAL.timberDark);
-  box(g, PLAN_MID - 25, PLAN_MID - 23, FLOOR1_Y + 11, FLOOR1_Y + 16, PLAN_C + 21, PLAN_C + 23, PAL.metalBronze, MAT_METAL);
-
-  // Solid 6-connected interior cedar staircase in North-East storeroom (x = 148 .. 170, z = 40 .. 76)
-  clearBox(g, 146, 172, FLOOR2_Y - 4, FLOOR2_Y + 2, 40, 78);
-  const steps = 26;
-  for (let s = 0; s < steps; s += 1) {
-    const sy = FLOOR1_Y + 1 + s * 2;
-    const sz = 76 - Math.floor(s * 1.35);
-    box(g, 150, 170, FLOOR1_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? PAL.timberLight : PAL.timberDark);
-  }
-  for (let bz = 40; bz <= 78; bz += 4) {
-    box(g, 145, 146, FLOOR2_Y + 1, FLOOR2_Y + 11, bz, bz, PAL.timberDark);
-  }
-  box(g, 145, 147, FLOOR2_Y + 11, FLOOR2_Y + 12, 40, 78, PAL.timberLight);
-
-  // 2F Herb & Dried-Fruit Drying Racks + Merchant Ledger Desk
-  for (const rx of [56, 86]) {
-    box(g, rx - 8, rx + 8, FLOOR2_Y + 1, FLOOR2_Y + 14, PLAN_C + 12, PLAN_C + 26, PAL.timberDark);
-    box(g, rx - 7, rx + 7, FLOOR2_Y + 7, FLOOR2_Y + 9, PLAN_C + 13, PLAN_C + 25, PAL.spicePistachio);
-    box(g, rx - 7, rx + 7, FLOOR2_Y + 13, FLOOR2_Y + 15, PLAN_C + 13, PLAN_C + 25, PAL.spiceTurmeric);
-  }
-  box(g, PLAN_MID - 1, PLAN_MID + 1, FLOOR2_Y + 18, FLOOR2_Y + 22, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.windowGlow, MAT_LAMP);
-}
-
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+function _buildRoomKitBase(idArg = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
-  const glassRaw = [];
-  const clothRaw = [];
+  const P = makeArcadePainters();
+  const glassSpecs = [];
+  const clothSpecs = [];
 
-  buildFoundationAndColonnade(g, glassRaw, clothRaw);
-  buildSpiceBinsAndArcadeCounters(g);
-  buildUpperMerchantLoftAndRoof(g, glassRaw, clothRaw);
-  buildRearAndSideRelief(g, glassRaw);
-  buildInteriorStoreroomAndStairs(g);
+  buildFoundationAndColonnade(g, P, glassSpecs, clothSpecs);
+  buildSpiceBinsAndArcadeCounters(g, P);
+  buildUpperMerchantLoftAndRoof(g, P, glassSpecs, clothSpecs);
+  buildRearAndSideRelief(g, P, glassSpecs);
+  buildInteriorStoreroomAndStairs(g, P);
 
+  g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(g, 'root');
 
-  const occ = measureOccupied(g);
-  const lx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
-  const ly = (gy) => +((gy - GRADE) * VS).toFixed(4);
-  const lz = (gz) => +((gz - occ.cz) * VS).toFixed(4);
+  const occ = measureOccupiedBounds(g);
+  const lx = (gx) => r4((gx - occ.cx) * VS);
+  const ly = (gy) => r4((gy - GRADE) * VS);
+  const lz = (gz) => r4((gz - occ.cz) * VS);
 
   const glassPanes = Object.freeze(
-    glassRaw.map((p) =>
-      Object.freeze({
-        position: Object.freeze([lx(p.gx), ly(p.gy), lz(p.gz)]),
-        rotation: Object.freeze([...p.rot]),
-        size: Object.freeze([...p.size]),
-        tint: p.tint ?? 0xffd98a,
-      })
-    )
+    glassSpecs.map((gs) => {
+      const side = gs.face === 'left' || gs.face === 'right';
+      const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
+      const vx = side ? gs.plane + 0.5 + sign * gs.d : gs.u;
+      const vz = side ? gs.u : gs.plane + 0.5 + sign * gs.d;
+      const rotY = gs.face === 'front' ? 0 : gs.face === 'rear' ? Math.PI : gs.face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5;
+      return Object.freeze({
+        position: Object.freeze([lx(vx), ly(gs.v), lz(vz)]),
+        rotation: Object.freeze([0, r4(rotY), 0]),
+        size: Object.freeze([...gs.size]),
+        tint: gs.tint,
+      });
+    }),
   );
 
   const clothParts = Object.freeze(
-    clothRaw.map((cp, idx) =>
+    clothSpecs.map((cs) =>
       Object.freeze({
-        position: Object.freeze([lx(cp.gx), ly(cp.gy), lz(cp.gz)]),
-        rotation: Object.freeze([...cp.rot]),
-        size: Object.freeze([...cp.size]),
-        tint: cp.tint,
-        pin: cp.pin ?? 'top',
-        amplitude: cp.amplitude ?? 0.055,
-        phase: +(idx * 0.78).toFixed(2),
-      })
-    )
+        position: Object.freeze([lx(cs.pos[0]), ly(cs.pos[1]), lz(cs.pos[2])]),
+        rotation: Object.freeze(cs.rotation.map(r4)),
+        size: Object.freeze([...cs.size]),
+        tint: cs.tint,
+        pin: cs.pin,
+        kind: cs.kind,
+        amplitude: cs.amplitude,
+        phase: cs.phase,
+      }),
+    ),
   );
 
-  const halfWM = +(((occ.maxX - occ.minX + 1) * VS) * 0.5).toFixed(4);
-  const halfDM = +(((occ.maxZ - occ.minZ + 1) * VS) * 0.5).toFixed(4);
+  const lanternBuilt = buildKineticSubmesh(LANTERN_NODE, buildBrassLanternGrid(P), [106, 46, 123], [PLAN_MID + 0.5, 57.0, PLAN_D - 3.0], occ, lodLevel, ctx);
+
+  const runtimeKineticParts = Object.freeze([
+    Object.freeze({ ...kineticParts[0], pivot: lanternBuilt.pivotWorld }),
+  ]);
+
+  const halfWM = r4((occ.span[0] * VS) * 0.5);
+  const halfDM = r4((occ.span[2] * VS) * 0.5);
   const foundationMeta = Object.freeze({
-    skirtDepthMeters: +(GRADE * VS).toFixed(4),
+    skirtDepthMeters: r4(GRADE * VS),
     slopeAnchors: Object.freeze([
       Object.freeze({ x: -halfWM, y: ORIGIN_Y, z: -halfDM }),
       Object.freeze({ x: halfWM, y: ORIGIN_Y, z: -halfDM }),
@@ -829,91 +1269,88 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     ]),
   });
 
-  const h = finish(id, g, ctx, {
+  const effectiveCtx = { ...ctx, lodLevel, inspectGrid: undefined };
+  const h = finish(idArg || entryId, g, effectiveCtx, {
+    spec,
+    moduleMeta,
+    frontageSpec,
+    facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
     foundationMeta,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
+    kineticParts: runtimeKineticParts,
   });
 
-  // Shift vertex Y buffers directly by ORIGIN_Y (-GRADE * VS) for zero-drift ground alignment
-  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
-    const buf = h.object3D.buffers[bi];
-    for (let i = 1; i < buf.positions.length; i += 3) {
-      buf.positions[i] += ORIGIN_Y;
+  // Single-shift slope-ready plinth (guards against h.bounds === h.object3D.bounds alias)
+  if (Array.isArray(h.object3D?.buffers)) {
+    for (const buf of h.object3D.buffers) {
+      if (buf?.positions) {
+        for (let i = 1; i < buf.positions.length; i += 3) {
+          buf.positions[i] += ORIGIN_Y;
+        }
+      }
+      if (buf?.bounds?.min && buf?.bounds?.max) {
+        buf.bounds.min.y = r4(buf.bounds.min.y + ORIGIN_Y);
+        buf.bounds.max.y = r4(buf.bounds.max.y + ORIGIN_Y);
+      }
     }
   }
-  h.bounds.min.y = ORIGIN_Y;
-  h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
-  h.object3D.bounds = h.bounds;
+  if (h.bounds?.min && h.bounds?.max) {
+    const shifted = {
+      min: { x: h.bounds.min.x, y: ORIGIN_Y, z: h.bounds.min.z },
+      max: { x: h.bounds.max.x, y: r4(h.bounds.max.y + ORIGIN_Y), z: h.bounds.max.z },
+    };
+    h.bounds = shifted;
+    if (h.object3D) h.object3D.bounds = shifted;
+  }
 
+  if (h.object3D) {
+    if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
+    h.object3D.children.push(lanternBuilt.node);
+    h.object3D.getObjectByName = (name) => {
+      if (!name) return null;
+      if (h.object3D.name === name) return h.object3D;
+      return h.object3D.children.find((ch) => ch?.name === name) ?? null;
+    };
+    h.object3D.userData = { ...(h.object3D.userData || {}), frontageSpec };
+  }
+
+  h.groundOffsetY = 0;
+  h.entryId = entryId;
+  h.spec = spec;
+  h.moduleMeta = moduleMeta;
+  h.frontageSpec = frontageSpec;
+  h.facadePlan = facadePlan;
+  h.interiorMeta = interiorMeta;
   h.paletteAccentHex = shadeColorHex(PAL.terracotta, 0.94);
-
   h.interactionSockets = interactionSockets;
   h.furnishingMeta = furnishingMeta;
   h.atomicSpec = atomicSpec;
-  h.kineticParts = kineticParts;
+  h.kineticParts = runtimeKineticParts;
   h.roomKit = roomKit;
   return h;
 }
 
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_spice_arcade_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.4 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.9 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_spice_arcade_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.7 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 0.9 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.1 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'spice_driedfruit_arcade_station',
-      kind: 'station',
-      domain: 'spice_arcade',
-      socket: 'sock_spice_arcade_station',
-      at: Object.freeze([0, 0.9, 0.9]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.5,9,9],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_spice_arcade_colonnade_1f","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.8,"hz":2.8,"floorY":0,"ceiling":3.5}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_spice_arcade_colonnade_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_spice_arcade_colonnade_1f","floorId":0,"kind":"hall","x":-1.7345,"z":0,"hx":2.0655,"hz":2.8,"floorY":0,"ceiling":3.5},{"roomId":"ground_spice_arcade_colonnade_1f_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":2.1905,"z":0,"hx":1.6095,"hz":2.8}],"connectors":[{"id":"door_alt_ground_spice_arcade_colonnade_1f_alcove","kind":"doorway","from":"ground_spice_arcade_colonnade_1f","to":"ground_spice_arcade_colonnade_1f_alcove","points":[[-0.4952,0,0],[1.2248,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.7345,0,0]},{"id":"ground_spice_arcade_colonnade_1f_alcove_target","kind":"room","at":[2.1905,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_spice_arcade_colonnade_1f"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_FLOORS = Object.freeze([0, 1]);
+const _ROOMKIT_STATUS = 'enterable';
 export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]))
+    ? args[0]
+    : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const resolvedId = typeof args[0] === 'string' ? args[0] : entryId;
+  const handle = _buildRoomKitBase(resolvedId, ctx);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
     const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
     if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+        : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
           const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
@@ -928,12 +1365,36 @@ export function build(...args) {
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    handle.roomKit = roomKit;
+    handle.spec = spec;
+    handle.moduleMeta = moduleMeta;
+    handle.frontageSpec = frontageSpec;
+    handle.atomicSpec = atomicSpec;
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = furnishingMeta;
+    if (handle.object3D && typeof handle.object3D === 'object') {
+      handle.object3D.userData = { ...(handle.object3D.userData || {}), frontageSpec };
+    }
   }
   return handle;
 }
+
 export const buildVisual = build;
+
+export default Object.freeze({
+  id,
+  entryId,
+  spec,
+  moduleMeta,
+  frontageSpec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  kineticParts,
+  build,
+  buildVisual,
+});
