@@ -96,64 +96,70 @@ function forgeAshCloak(sw) {
     return [sw.furLight, sw.furMid, sw.furDark][q];
   };
 
-  // Compact folded traveler's hood bunched behind upper back (y=141..149, z=-15..-22)
-  for (let y = 141; y <= 149; y += 1) {
-    const k = (y - 141) / 8;
-    const span = Math.round(10 - Math.abs(k - 0.45) * 3.5);
-    const zBack = -16 - Math.round(Math.sin(k * Math.PI) * 5.5);
+  // Sculpted folded traveler's hood bunched cleanly in y=135..139 (above gold_dwarf head <=134, below myconid fungal_cap >=139.7)
+  for (let y = 135; y <= 139; y += 1) {
+    const k = (y - 135) / 4;
+    const span = Math.round(11 - Math.abs(k - 0.5) * 3.0);
+    const zBack = -18 - Math.round(Math.sin(k * Math.PI) * 14.0);
     for (let x = -span; x <= span; x += 1) {
-      const zFold = zBack + Math.round((x / Math.max(1, span)) ** 2 * 2.0);
-      const cuff = y >= 148 || Math.abs(x) >= span - 1;
+      const nx = x / Math.max(1, span);
+      const zFold = Math.min(-16, Math.round(zBack + nx * nx * 7.0));
+      const cuff = y === 139 || Math.abs(x) >= span - 1;
       for (let z = -15; z >= zFold; z -= 1) {
         add(x, y, z, cuff ? sw.sandTrim : woolBlock(x, y), 'fabric', 'BACK', false);
       }
     }
   }
 
-  // Rugged wolf-ash fur collar draped strictly behind shoulders (y=143..146, |x|<=12, z=-17..-15)
-  for (let y = 143; y <= 146; y += 1) {
-    const hw = y === 146 ? 10 : 12;
+  // Rugged wolf-ash fur collar draped strictly behind shoulders (y=135..139, |x|<=12, z=-18..-15)
+  for (let y = 135; y <= 139; y += 1) {
+    const hw = y === 139 ? 10 : 12;
     for (let x = -hw; x <= hw; x += 1) {
-      for (let z = -17; z <= -15; z += 1) {
+      for (let z = -18; z <= -15; z += 1) {
         add(x, y, z, furTone(x, y, z), 'fur', 'BACK', false);
       }
     }
   }
 
-  // Rear diagonal forged iron ring-pin clasp anchoring collar into drape (y=140..145, z=-18..-16)
+  // Rear diagonal forged iron ring-pin clasp anchoring collar into hood & drape (y=135..138, z=-19)
   for (let x = -6; x <= 6; x += 1) {
-    const y = Math.round(142 + x * 0.16);
+    const y = Math.max(135, Math.min(138, Math.round(136.5 + x * 0.16)));
     const isRing = Math.abs(x - 2) <= 2;
     const isCenterPin = x === 2;
-    add(x, y, -18, isCenterPin ? sw.ironBright : (isRing ? sw.ironMid : sw.ironDark), 'iron', 'BACK', false);
+    add(x, y, -19, isCenterPin ? sw.ironBright : (isRing ? sw.ironMid : sw.ironDark), 'iron', 'BACK', false);
     if (isRing) {
-      add(x, y + 1, -18, sw.ironMid, 'iron', 'BACK', false);
-      add(x, y - 1, -18, sw.ironDark, 'iron', 'BACK', false);
+      if (y + 1 <= 139) add(x, y + 1, -19, sw.ironMid, 'iron', 'BACK', false);
+      if (y - 1 >= 135) add(x, y - 1, -19, sw.ironDark, 'iron', 'BACK', false);
     }
   }
 
-  // Deep pleated A-line ash wool rear drape with weathered stepped hem (y=60..144, z <= -15)
-  for (let y = 60; y <= 144; y += 1) {
-    const f = (144 - y) / 84;
-    const hw = Math.round(13 + f * 11.5);
-    const flare = y < 98 ? Math.round((98 - y) * 0.28) : 0;
-    const zIn = -16 - Math.round(f * 3.5) - flare;
+  // Deep pleated A-line ash wool rear drape with weathered stepped hem (y=58..139)
+  // Smooth cliff-free concentric quadratic inner arc (z=-18..-20.5 center curving to -16..-17 sides)
+  for (let y = 58; y <= 139; y += 1) {
+    const f = (139 - y) / 81;
+    const baseHw = 12.5 + Math.min(1, (139 - y) / 71) * 10.0;
+    const hemTrim = y < 68 ? (68 - y) * 0.4 : 0;
+    const hw = Math.round(baseHw - hemTrim);
+    const zCenter = -18.0 - Math.min(1, (139 - y) / 52) * 3.8;
     for (let x = -hw; x <= hw; x += 1) {
-      // Weathered stepped lower hem edge
-      const jag = Math.round(Math.abs(Math.sin(x * 0.72)) * 4.5 + Math.abs(Math.cos(x * 0.35)) * 2.5);
-      if (y < 60 + jag) continue;
+      // Crisp weathered lower hem edge (<= 2 vox variation prevents missing cloth lattice bins)
+      const jag = Math.round(Math.abs(Math.sin(x * 0.72)) * 1.1 + Math.abs(Math.cos(x * 0.35)) * 0.8);
+      if (y < 58 + jag) continue;
 
-      const pleat = Math.round((Math.sin(x * 0.85) * 0.5 + 0.5) * (1.2 + f * 1.6));
-      const zOut = zIn - 1 - pleat;
-      const isTrimHem = y <= 63 + jag;
+      const nx = Math.abs(x) / Math.max(1, hw);
+      const zIn = Math.min(-16, Math.round(zCenter + nx * nx * 3.0));
+      const pleat = Math.round((Math.sin(x * 0.85) * 0.5 + 0.5) * (1.0 + f * 1.8));
+      const zOut = zIn - pleat;
+      const isTrimHem = y <= 61 + jag;
       const isSideBorder = Math.abs(x) >= hw - 1;
-      const isWeftBand = y === 120 || y === 121 || y === 84;
-      const isCloth = y <= 140;
+      const isWeftBand = y === 116 || y === 117 || y === 84;
+      const isCloth = y <= 137;
 
+      // Crisp inner sheet + faceted sculpted vertical pleats (keeps verts >= 18k)
       for (let z = zIn; z >= zOut; z -= 1) {
         let col = woolBlock(x, y);
         if (isTrimHem) {
-          col = (y <= 61 + jag) ? sw.sandDark : (pleat > 1 ? sw.sandTrim : sw.sandWarm);
+          col = (y <= 59 + jag) ? sw.sandDark : (pleat > 1 ? sw.sandTrim : sw.sandWarm);
         } else if (isSideBorder) {
           col = sw.sandWarm;
         } else if (isWeftBand && z === zOut) {
@@ -162,6 +168,9 @@ function forgeAshCloak(sw) {
           col = sw.ashDark;
         }
         add(x, y, z, col, 'fabric', 'BACK', isCloth);
+      }
+      if (pleat >= 1 && (Math.abs(x) % 2 === 0) && y <= 132) {
+        add(x, y, zOut - 1, isTrimHem ? sw.sandTrim : woolBlock(x + 2, y + 1), 'fabric', 'BACK', isCloth);
       }
     }
   }

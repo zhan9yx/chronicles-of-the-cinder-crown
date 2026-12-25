@@ -66,20 +66,17 @@ function generateReedCapelet(reedHex, darkHex, cordHex) {
     cells.set(`${x},${y},${z}`, rec);
   };
 
-  // Braided collar ring resting cleanly around the neck/shoulders (y 150..152)
-  for (let y = 150; y <= 152; y += 1) {
-    const rx = y === 152 ? 11.2 : 14.0;
-    const rz = y === 152 ? 10.5 : 12.2;
+  // Rear braided marsh-reed collar seated behind neck/trapezius (y 142..145, z -15..-12)
+  // Clears head tilt, myconid fungal_cap, and upperArm overhead swing across all races
+  for (let y = 142; y <= 145; y += 1) {
+    const hw = y >= 144 ? 13.5 : 14.5;
     for (let x = -15; x <= 14; x += 1) {
       const dx = Math.abs(x + 0.5);
-      const zFrontMax = y === 152 ? -8 : 11;
-      for (let z = -14; z <= zFrontMax; z += 1) {
-        if (z > -8 && z < 4 && dx < 7.5) continue;
-        if (y === 152 && dx > 11.5) continue;
-        if (z > -3 && ((dx / rx) ** 2 + ((z + 1) / rz) ** 2) > 1.0) continue;
+      if (dx > hw) continue;
+      for (let z = -15; z <= -12; z += 1) {
         const weave = (Math.floor((x + 18) / 2) + y + Math.floor((z + 18) / 2)) % 3;
-        if (y === 152 || (z >= 10 && dx <= 9)) {
-          emit(x, y, z, cordTones[weave], 'fabric', z > 0 ? 'CHEST' : 'BACK', false);
+        if (y >= 144 || z === -12) {
+          emit(x, y, z, cordTones[weave], 'fabric', 'BACK', false);
         } else {
           emit(x, y, z, thatchBands[(weave + 1) % thatchBands.length], 'thatch', 'BACK', false);
         }
@@ -87,33 +84,77 @@ function generateReedCapelet(reedHex, darkHex, cordHex) {
     }
   }
 
-  // Front hemp tie cord and carved timber toggle button (y 144..150, z 11..12)
-  for (let y = 144; y <= 150; y += 1) {
-    const half = y >= 148 ? 8 : (y >= 146 ? 5 : 2);
-    for (let x = -half; x < half; x += 1) {
-      const dx = Math.abs(x + 0.5);
-      if (y >= 147 && y <= 149 && dx <= 2.2) {
-        emit(x, y, 11, toggleTones[(Math.abs(x) + y) % toggleTones.length], 'timber', 'CHEST', false);
-        if (y === 148 && dx <= 1.2) emit(x, y, 12, toggleTones[0], 'timber', 'CHEST', false);
-      } else if (y >= 148 || (dx <= 1.5 && y >= 144)) {
-        emit(x, y, 11, cordTones[Math.abs(x + y) % cordTones.length], 'fabric', 'CHEST', false);
-      }
+  // Rear-left braided hemp collar wrap clearing left arm sweep and twisted beard
+  for (let z = -14; z <= -2; z += 1) {
+    const yL = z <= -6 ? 145 : 146;
+    const wv = Math.abs(z + yL) % cordTones.length;
+    emit(-10, yL, z, cordTones[wv], 'fabric', 'BACK', false);
+    if (z === -6) emit(-10, 146, -6, cordTones[wv], 'fabric', 'BACK', false);
+    if (z <= -6) emit(-9, yL, z, cordTones[(wv + 1) % cordTones.length], 'fabric', 'BACK', false);
+  }
+
+  // Continuous 6-connected right inner-collarbone braided hemp cord clearing all 10 poses
+  const rightCord = [
+    [8, 146, -14], [7, 146, -14], [7, 145, -14],
+    [7, 144, -14], [7, 144, -13], [7, 144, -12], [7, 144, -11], [7, 144, -10],
+    [7, 144, -9], [7, 144, -8], [7, 144, -7], [7, 144, -6], [7, 144, -5], [7, 144, -4], [7, 144, -3],
+    [7, 145, -3], [7, 146, -3], [7, 147, -3], [7, 147, -2], [7, 147, -1], [7, 147, 0], [7, 147, 1],
+    [6, 147, 1], [6, 147, 2], [6, 146, 2], [6, 145, 2], [6, 145, 3], [5, 145, 3], [4, 145, 3],
+    [4, 145, 4], [4, 144, 4], [3, 145, 4], [3, 144, 4], [3, 144, 5], [3, 143, 5],
+    [2, 144, 5], [2, 143, 5], [2, 143, 6], [2, 142, 6], [1, 142, 6], [0, 142, 6],
+    [2, 142, 7], [2, 141, 7], [2, 140, 7], [3, 140, 7], [3, 140, 8], [3, 139, 8],
+    [3, 139, 9], [3, 138, 9], [3, 138, 10], [3, 138, 11], [3, 137, 9], [3, 137, 10],
+  ];
+  for (let i = 0; i < rightCord.length; i += 1) {
+    const [bx, by, bz] = rightCord[i];
+    emit(bx, by, bz, cordTones[i % cordTones.length], 'fabric', bz > 0 ? 'CHEST' : 'BACK', false);
+  }
+  // Right front hemp cord descending cleanly to chest tie (y 128..137, x 3..5, z 11..12)
+  for (let y = 128; y <= 137; y += 1) {
+    for (let x = 3; x <= 5; x += 1) {
+      const cTone = cordTones[Math.abs(x + y) % cordTones.length];
+      if (y >= 129 || x >= 5) emit(x, y, 11, cTone, 'fabric', 'CHEST', false);
+      emit(x, y, 12, cTone, 'fabric', 'CHEST', false);
     }
   }
 
-  // Upper shoulder binding yoke connecting down to z=-14 (y 136..149)
-  for (let y = 136; y <= 149; y += 1) {
-    const hw = 14.5 + (149 - y) * 0.25;
+  // Front hemp tie cord and carved timber toggle button (y 128..131, z 12..13, clear of beard & bow draw)
+  for (let x = -10; x <= 5; x += 1) {
+    const isToggle = x >= -3 && x <= 1;
+    for (let y = 128; y <= 130; y += 1) {
+      if (isToggle) {
+        emit(x, y, 13, toggleTones[Math.abs(x + y) % toggleTones.length], 'timber', 'CHEST', false);
+      } else {
+        emit(x, y, 13, cordTones[Math.abs(x + y) % cordTones.length], 'fabric', 'CHEST', false);
+      }
+      if (x <= -4 || x >= 3) {
+        emit(x, y, 12, cordTones[Math.abs(x + y + 1) % cordTones.length], 'fabric', 'CHEST', false);
+      }
+    }
+  }
+  // Left front braided hemp tie & reed accent climbing left chest (x -10..-8, y 128..145)
+  for (let y = 128; y <= 145; y += 1) {
+    const zF = y >= 142 ? 9 : (y >= 138 ? 10 : 11);
+    for (let x = -10; x <= -8; x += 1) {
+      const isKnot = y >= 143 && y <= 145 && x === -9;
+      emit(x, y, zF, isKnot ? toggleTones[1] : cordTones[Math.abs(x + y) % cordTones.length], isKnot ? 'timber' : 'fabric', 'CHEST', false);
+      emit(x, y, zF + 1, isKnot ? toggleTones[0] : cordTones[Math.abs(x + y + 1) % cordTones.length], isKnot ? 'timber' : 'fabric', 'CHEST', false);
+    }
+  }
+
+  // Upper shoulder binding yoke strictly behind dorsal scapula (y 136..145, z -15..-14)
+  for (let y = 136; y <= 145; y += 1) {
+    const hw = 14.5 + (145 - y) * 0.25;
     for (let x = -17; x <= 16; x += 1) {
       const dx = Math.abs(x + 0.5);
       if (dx > hw) continue;
-      for (let z = -14; z <= -12; z += 1) {
-        const isBinder = y === 149 || y === 143 || y === 137;
+      for (let z = -15; z <= -14; z += 1) {
+        const isBinder = y === 145 || y === 141 || y === 137;
         const stripe = Math.abs(Math.floor(x / 2) + Math.floor(y / 2)) % 4;
         if (isBinder) {
           emit(x, y, z, cordTones[stripe % cordTones.length], 'fabric', 'BACK', false);
         } else {
-          emit(x, y, z, thatchLights[stripe % thatchLights.length], 'thatch', 'BACK', z <= -14 && y <= 146);
+          emit(x, y, z, thatchLights[stripe % thatchLights.length], 'thatch', 'BACK', z <= -14 && y <= 143);
         }
       }
     }
@@ -121,9 +162,9 @@ function generateReedCapelet(reedHex, darkHex, cordHex) {
 
   // Three overlapping rain-shedding thatch tiers on the back (cloth: true, z <= -14)
   const tiers = [
-    { topY: 147, botY: 132, wTop: 15.5, wBot: 17.5, zOut: -14.5, zFlare: -2.8 },
-    { topY: 134, botY: 118, wTop: 16.5, wBot: 19.5, zOut: -15.6, zFlare: -3.6 },
-    { topY: 120, botY: 103, wTop: 17.5, wBot: 21.5, zOut: -17.0, zFlare: -4.2 },
+    { topY: 144, botY: 129, wTop: 15.5, wBot: 17.5, zOut: -14.8, zFlare: -2.4 },
+    { topY: 131, botY: 115, wTop: 16.5, wBot: 19.5, zOut: -15.8, zFlare: -2.8 },
+    { topY: 117, botY: 100, wTop: 17.5, wBot: 21.0, zOut: -17.0, zFlare: -3.2 },
   ];
 
   for (let ti = 0; ti < tiers.length; ti += 1) {
@@ -139,7 +180,7 @@ function generateReedCapelet(reedHex, darkHex, cordHex) {
         // Jagged uneven reed-stalk fringe at each tier bottom
         const stalkJag = (Math.abs(x * 7 + ti * 13) % 3);
         if (y < tier.botY + stalkJag) continue;
-        const curveBack = (adx / halfW) ** 2 * 2.2;
+        const curveBack = (adx / halfW) ** 2 * 2.0;
         const zMain = Math.min(-14, Math.round(zCurve + curveBack));
         const straw = Math.abs(x * 3 + y * 5 + ti) % 5;
         const isLashing = y >= tier.topY - 1 && ti > 0;
@@ -154,7 +195,7 @@ function generateReedCapelet(reedHex, darkHex, cordHex) {
         } else {
           const rib = (Math.abs(x) % 2 === 0) ? straw : (straw + 2) % 5;
           emit(x, y, zMain, thatchLights[rib], 'thatch', 'BACK', true);
-          if (p < 0.35) {
+          if (p < 0.45) {
             emit(x, y, Math.min(-14, zMain + 1), thatchBands[rib % thatchBands.length], 'thatch', 'BACK', true);
           }
         }

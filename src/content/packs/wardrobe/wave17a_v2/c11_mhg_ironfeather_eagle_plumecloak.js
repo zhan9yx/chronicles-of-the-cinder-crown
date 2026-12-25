@@ -69,9 +69,9 @@ export const ASSET_ENTRY = Object.freeze({
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 const TIER_SPECS = Object.freeze([
-  Object.freeze({ topY: 141, botY: 120, spanTop: 18, spanBot: 24, zBase: -14, blades: 9 }),
-  Object.freeze({ topY: 124, botY: 96, spanTop: 21, spanBot: 26, zBase: -15, blades: 11 }),
-  Object.freeze({ topY: 102, botY: 72, spanTop: 21, spanBot: 25, zBase: -16, blades: 11 }),
+  Object.freeze({ topY: 141, botY: 120, spanTop: 17, spanBot: 21, zBase: -16, blades: 9 }),
+  Object.freeze({ topY: 124, botY: 96, spanTop: 19, spanBot: 22, zBase: -17, blades: 11 }),
+  Object.freeze({ topY: 102, botY: 72, spanTop: 20, spanBot: 23, zBase: -18, blades: 11 }),
 ]);
 
 function resolveEagleColors(options) {
@@ -136,7 +136,7 @@ function composeEaglePlume(options) {
   const c = pal.raw;
   const ledger = new FeatherLedger();
 
-  // Rigid eagle-beak collar mantle across upper shoulders (y=139..146)
+  // Rigid eagle-beak collar mantle across upper shoulders (y=139..145, z=-12..-15)
   for (let s = 0; s <= 40; s += 1) {
     const ang = (s / 40) * Math.PI;
     const x = Math.round(-0.5 + Math.cos(ang) * 18.0);
@@ -151,7 +151,25 @@ function composeEaglePlume(options) {
     }
   }
 
-  // Three overlapping shingled feather tiers fanning down the back (cloth: true, z <= -14)
+  // Smooth continuous inner dark-slate feather lining (cloth: true, y=72..141, z=-15..-17)
+  // Eliminates scallop-hole gaps and outer-edge Z steps in XPBD cloth bins
+  for (let y = 72; y <= 141; y += 1) {
+    const t = (141 - y) / 69;
+    const span = Math.round(16 + t * 6.5);
+    const innerZ = y >= 114 ? -15 : (y >= 90 ? -16 : -17);
+    for (let dx = -span; dx <= span; dx += 1) {
+      const px = Math.round(-0.5 + dx);
+      const isEdge = Math.abs(dx) >= span - 1;
+      const isTop = y >= 139;
+      const col = isTop
+        ? (y === 141 ? c.brassHi : c.brass)
+        : (isEdge ? c.slateMid : ((px + y) % 3 === 0 ? c.slate : c.slateDark));
+      const mat = isTop ? 'brass' : 'feather';
+      ledger.add(px, y, innerZ, col, mat, 'chest', 'BACK', true);
+    }
+  }
+
+  // Three overlapping shingled 3D eagle-feather relief tiers fanning down outer back (z=-16..-20)
   for (let ti = 0; ti < TIER_SPECS.length; ti += 1) {
     const tier = TIER_SPECS[ti];
     for (let y = tier.botY; y <= tier.topY; y += 1) {
@@ -160,11 +178,11 @@ function composeEaglePlume(options) {
       for (let dx = -Math.ceil(span); dx <= Math.ceil(span); dx += 1) {
         const xn = dx / span;
         const phase = Math.abs(Math.sin(xn * Math.PI * tier.blades * 0.5));
-        const cut = phase * 6.0 + (Math.abs(xn) > 0.7 ? (Math.abs(xn) - 0.7) * 16.0 : 0);
+        const cut = phase * 4.5 + (Math.abs(xn) > 0.78 ? (Math.abs(xn) - 0.78) * 9.0 : 0);
         if (y < tier.botY + cut) continue;
 
         const isShaft = phase < 0.16;
-        const z = tier.zBase - Math.round(f * 2.0 + Math.abs(xn) * 1.2);
+        const z = Math.max(-19, tier.zBase - Math.round(f * 1.4));
         const bladeIdx = Math.floor((xn + 1) * tier.blades * 0.5);
         const alt = bladeIdx % 2 === 0;
         const px = Math.round(-0.5 + dx);
@@ -184,12 +202,12 @@ function composeEaglePlume(options) {
     }
   }
 
-  // Ensure shoulder.L/R link cleanly to upper feather tier at z=-14
+  // Ensure shoulder.L/R link cleanly to upper feather tier at z=-15..-12
   for (const sgn of [-1, 1]) {
     const sb = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const sr = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     for (let y = 139; y <= 143; y += 1) {
-      for (let z = -14; z <= -12; z += 1) {
+      for (let z = -15; z <= -12; z += 1) {
         ledger.add(sgn < 0 ? -18 : 17, y, z, y === 143 ? c.brass : c.strap, y === 143 ? 'brass' : 'fabric', sb, sr, false);
       }
     }
@@ -225,7 +243,9 @@ function rasterizePlumeGrid(wearable, lodLevel) {
       const gy = v.y - 70;
       const gz = v.z + 24;
       if (gx >= 0 && gx < 64 && gy >= 0 && gy < 80 && gz >= 0 && gz < 32) {
-        grid.set(gx, gy, gz, v.color, idxMap.get(v.material) || 1);
+        const barb = 0.92 + (((Math.abs(v.x * 7 + v.y * 13 + v.z * 5)) % 9) * 0.02);
+        const shaded = scaleLinearHex(v.color, barb);
+        grid.set(gx, gy, gz, shaded, idxMap.get(v.material) || 1);
       }
     }
   }

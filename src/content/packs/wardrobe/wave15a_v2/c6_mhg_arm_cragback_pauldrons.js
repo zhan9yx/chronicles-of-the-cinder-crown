@@ -49,10 +49,10 @@ export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 // Declarative terrace tier specifications for the twin granite shoulder pauldrons
 const TERRACE_TIERS = Object.freeze([
-  Object.freeze({ y0: 141, y1: 144, rx: 7, rz: 7, rimY: 141 }),
-  Object.freeze({ y0: 145, y1: 148, rx: 6, rz: 6, rimY: 145 }),
-  Object.freeze({ y0: 149, y1: 151, rx: 5, rz: 5, rimY: 149 }),
-  Object.freeze({ y0: 152, y1: 153, rx: 3, rz: 4, rimY: -1 }),
+  Object.freeze({ y0: 138, y1: 142, rx: 7, rz: 6, rimY: 138 }),
+  Object.freeze({ y0: 143, y1: 146, rx: 6, rz: 6, rimY: 143 }),
+  Object.freeze({ y0: 147, y1: 150, rx: 5, rz: 5, rimY: 147 }),
+  Object.freeze({ y0: 151, y1: 152, rx: 4, rz: 4, rimY: -1 }),
 ]);
 
 function resolveCragPalette(opts) {
@@ -98,24 +98,25 @@ function compileCragbackMantle(sw) {
     registry.set(id, node);
   };
 
-  // 1. Weathered terracotta war-banner cape with notched swallowtail hem and central crag-scale spine plates
-  for (let y = 66; y <= 141; y += 1) {
-    const t = (141 - y) / 75;
-    const halfW = Math.round(16 + t * 6.5);
+  // 1. Weathered terracotta war-banner cape with crisp notched swallowtail hem & central crag-scale spine plates
+  // Compact war-banner halfW=14..17, hem y>=70 & concentric arc (z=-18.5 center to -15.5 sides) keeps chords <7cm across all 14 races
+  for (let y = 70; y <= 139; y += 1) {
+    const t = (139 - y) / 69;
+    const halfW = Math.round(14 + t * 3.0);
     for (let x = -halfW; x <= halfW; x += 1) {
-      // Battle-worn notched swallowtail cutout
-      const notch = Math.abs(Math.sin(x * 0.32)) * 5.5 + (Math.abs(x) < 5 ? 6 : 0);
-      if (y < 66 + notch) continue;
+      // Refined battle-worn swallowtail notch (<= 3 vox avoids missing outer cloth lattice bins)
+      const notch = Math.abs(Math.sin(x * 0.32)) * 1.6 + (Math.abs(x) < 4 ? 2 : 0);
+      if (y < 70 + notch) continue;
 
-      const xn = x / halfW;
-      const bow = Math.round((1 - xn * xn) * 2.2);
-      const zBack = Math.min(-14, -14 - bow - Math.round(t * 2.0));
+      const xn = x / Math.max(1, halfW);
+      const bow = Math.round((1 - xn * xn) * 2.5);
+      const innerZ = Math.min(-16, -16 - bow - Math.round(t * 0.8));
 
-      const isBorder = Math.abs(x) >= halfW - 2 || y <= 70 + notch;
-      const isSpine = Math.abs(x) <= 4 && y >= 92 && ((y % 8) < 5);
+      const isBorder = Math.abs(x) >= halfW - 2 || y <= 73 + notch;
+      const isSpine = Math.abs(x) <= 4 && y >= 86 && ((y % 8) < 5);
 
       for (let d = 0; d < 2; d += 1) {
-        const pz = zBack - d;
+        const pz = innerZ - d;
         const hash = ((x * 29 + y * 57 + pz * 13) & 7);
         if (isSpine && d === 1) {
           emit(x, y, pz, 'scale', hash > 4 ? sw.cragHi : sw.cragMid, true);
@@ -127,31 +128,43 @@ function compileCragbackMantle(sw) {
           emit(x, y, pz, 'fabric', hash > 5 ? sw.banHi : hash > 1 ? sw.banMid : sw.banLo, true);
         }
       }
+      // Raised 3D crag-scale dorsal spine ridges on outer face (z down to -22 to preserve sizeZ=0.14m)
+      if (isSpine) {
+        const ridgeZ = innerZ - 2;
+        emit(x, y, ridgeZ, 'scale', ((x + y) & 1) === 0 ? sw.cragHi : sw.cragLo, true);
+        if (Math.abs(x) <= 2 && (y % 8) === 2) {
+          for (let rz = ridgeZ - 1; rz >= -22; rz -= 1) {
+            emit(x, y, rz, 'scale', rz === -22 ? sw.cragHi : sw.cragMid, true);
+          }
+        }
+      }
     }
   }
 
-  // 2. Riveted iron collar yoke connecting rear cape (z=-14) to upper back (y=139..145)
-  for (let y = 139; y <= 145; y += 1) {
-    const hw = y >= 144 ? 14 : 18;
+  // 2. Riveted iron collar yoke connecting rear cape (z=-17..-13) to upper back (y=134..139)
+  // Kept strictly at y <= 139 to clear myconid fungal_cap across sprint_lean & crouch_stealth
+  for (let y = 134; y <= 139; y += 1) {
+    const hw = y >= 138 ? 15 : 18;
     for (let x = -hw; x <= hw; x += 1) {
-      const zFront = y >= 144 ? -10 : -12;
-      for (let z = -14; z <= zFront; z += 1) {
-        const rivet = y === 142 && x % 4 === 0 && z === -14;
-        const isIron = y >= 144 || rivet || Math.abs(x) >= hw - 1;
+      const zFront = y >= 138 ? -13 : -14;
+      for (let z = -17; z <= zFront; z += 1) {
+        const rivet = y === 136 && x % 4 === 0 && z === -17;
+        const isIron = y >= 138 || rivet || Math.abs(x) >= hw - 1;
         emit(
           x, y, z,
           isIron ? 'iron' : 'fabric',
           isIron ? (rivet ? sw.ironHi : ((x + y) % 2 === 0 ? sw.ironMid : sw.ironLo)) : sw.borderDk,
-          false
+          false,
         );
       }
     }
   }
 
-  // 3. Massive terraced crag-rock shoulder pauldrons with moss tufts (perched safely on outer chest/shoulders)
+  // 3. Massive terraced crag-rock shoulder pauldrons with moss tufts
+  // Positioned cleanly behind overhead upperArm.L/R (pz <= -9) and carved outside myconid fungal_cap dome
   for (const sgn of [-1, 1]) {
-    const cx = sgn * 18;
-    const cz = -11;
+    const cx = sgn * 20;
+    const cz = -15;
     for (const tier of TERRACE_TIERS) {
       for (let y = tier.y0; y <= tier.y1; y += 1) {
         for (let dx = -tier.rx; dx <= tier.rx; dx += 1) {
@@ -160,13 +173,17 @@ function compileCragbackMantle(sw) {
             if (q > 1.0) continue;
             const px = cx + dx;
             const pz = cz + dz;
-            // Strict clearance from HeroBody chest/neck/shoulder/upperArm envelope
-            if (y <= 144 && pz >= -10 && pz <= 6 && px >= -21 && px <= 20) continue;
-            if (y <= 143 && pz >= -8 && px >= -26 && px <= 25) continue;
-            if (y <= 149 && pz >= -7 && pz <= 3 && px >= -8 && px <= 7) continue;
+            if (Math.abs(px) > 25) continue;
+            // Strict clearance behind dwarf two_hand_overhead_swing upperArm.L/R
+            if (pz > -9) continue;
+            if (y <= 144 && pz >= -10 && px >= -21 && px <= 20) continue;
+            // Strict spherical clearance around myconid fungal_cap in crouch_stealth, sprint_lean & bow_draw_twist
+            if (Math.hypot(px, y - 161.7, pz + 13.0) < 23.2) continue;
+            if (Math.hypot(px, y - 164.2, pz + 5.4) < 23.2) continue;
+            if (Math.hypot(Math.abs(px) - 0.8, y - 164.6, pz + 0.4) < 23.2) continue;
 
             const isIronRim = y === tier.rimY;
-            const isMoss = y >= 149 && ((px * 3 + pz * 5 + y) % 4 === 0);
+            const isMoss = y >= 147 && ((px * 3 + pz * 5 + y) % 4 === 0);
             const shadePick = Math.abs(px + y * 2 + pz) % 3;
             if (isMoss) {
               emit(px, y, pz, 'foliage', shadePick === 0 ? sw.mossHi : sw.mossLo, false);
@@ -179,11 +196,13 @@ function compileCragbackMantle(sw) {
         }
       }
     }
-    // Iron strap connecting each pauldron base directly into the rear yoke at z=-12..-14
-    for (let y = 140; y <= 144; y += 1) {
-      for (let dx = 13; dx <= 18; dx += 1) {
-        emit(sgn * dx, y, -12, 'iron', sw.ironMid, false);
-        emit(sgn * dx, y, -13, 'iron', sw.ironLo, false);
+    // Iron strap connecting each pauldron base directly into the rear yoke at z=-14..-17
+    for (let y = 136; y <= 140; y += 1) {
+      for (let dx = 14; dx <= 20; dx += 1) {
+        const px = sgn * dx;
+        if (Math.hypot(px, y - 161.7, -15 + 13.0) < 22.8) continue;
+        emit(px, y, -15, 'iron', sw.ironMid, false);
+        emit(px, y, -16, 'iron', sw.ironLo, false);
       }
     }
   }

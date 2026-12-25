@@ -35,7 +35,7 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['TORSO', 'BACK']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'sleeve.L', 'sleeve.R', 'waist_open']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'metal', 'accent']),
@@ -62,24 +62,46 @@ function plaidColor(x, y, z, crimson, charcoal, blend) {
   return offsetHex(crimson, weave);
 }
 
-const SHIRT_RING = [
-  [87, 16.5, 9.8], [94, 17.5, 10.0], [99, 16.4, 9.8], [104, 14.8, 9.2],
-  [109, 15.6, 9.2], [114, 16.6, 10.0], [119, 17.8, 10.2], [124, 19.2, 11.4],
-  [128, 19.6, 12.2], [134, 19.9, 12.0], [138, 19.0, 11.8], [142, 17.8, 10.2],
-  [146, 12.8, 8.4],
-];
+// Reference HeroBody torso rings (cm): [y, cz, bodyRx, bodyFront, bodyBack]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0.0, 15.9, 8.4, 9.7],
+  [94, -0.1, 17.1, 8.9, 10.0],
+  [99, -0.5, 15.4, 9.0, 8.7],
+  [104, -0.6, 14.1, 8.6, 7.8],
+  [110, -1.0, 14.7, 9.4, 8.1],
+  [117, -1.3, 16.5, 10.4, 8.5],
+  [126, -1.4, 18.7, 12.1, 9.5],
+  [134, -1.5, 19.2, 12.0, 10.0],
+  [140, -1.2, 18.6, 10.7, 9.1],
+  [144, -1.3, 16.05, 8.8, 7.9],
+  [147, -1.5, 10.3, 6.9, 6.0],
+  [150, -1.8, 6.05, 4.8, 5.0],
+]);
 
-function getRing(y) {
-  if (y <= SHIRT_RING[0][0]) return [SHIRT_RING[0][1], SHIRT_RING[0][2]];
-  for (let i = 1; i < SHIRT_RING.length; i++) {
-    const prev = SHIRT_RING[i - 1], curr = SHIRT_RING[i];
-    if (y <= curr[0]) {
-      const k = (y - prev[0]) / (curr[0] - prev[0]);
-      return [prev[1] + (curr[1] - prev[1]) * k, prev[2] + (curr[2] - prev[2]) * k];
+// Right-side (+X) reference HeroBody arm rings (cm): [y, cxR, cz, armRx, armFront, armBack]
+const HERO_ARM_RINGS = Object.freeze([
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  for (let i = 1; i < rings.length; i += 1) {
+    const b = rings[i];
+    if (cy <= b[0]) {
+      const a = rings[i - 1];
+      const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+      return a.map((v, idx) => (idx === 0 ? cy : v + (b[idx] - v) * t));
     }
   }
-  const last = SHIRT_RING[SHIRT_RING.length - 1];
-  return [last[1], last[2]];
+  return rings[rings.length - 1];
 }
 
 function synthesizeFlannel(pal) {
@@ -88,38 +110,107 @@ function synthesizeFlannel(pal) {
     store.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
   };
 
-  const torsoCx = -0.5;
-  const torsoCz = -1.0;
+  const torsoPow = 2.42;
+  const armPow = 2.25;
 
-  for (let y = 89; y <= 145; y++) {
-    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
-    const [bRx, bRz] = getRing(y);
-    const rxIn = bRx + 0.6;
-    const rzIn = bRz + 0.6;
-    const rxOut = rxIn + 2.1;
-    const rzOut = rzIn + 2.1;
+  // Tailored buffalo-check flannel shirt torso (y=92..147) with curved shirttail hem & turned-down collar
+  for (let y = 92; y <= 147; y += 1) {
+    const [, cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const isCollarBand = y >= 146;
+    const bone = y <= 115 ? 'spine' : 'chest';
 
-    for (let x = -24; x <= 23; x++) {
-      for (let z = -17; z <= 16; z++) {
-        const dx = Math.abs(x - torsoCx);
-        const dz = Math.abs(z - torsoCz);
-        const isFront = z >= torsoCz;
+    let clearX = 1.15;
+    let clearF = 1.25;
+    let clearB = 1.30;
+    const wall = 1.04;
 
-        if ((dx / rxOut) ** 2.4 + (dz / rzOut) ** 2.4 > 1.0) continue;
-        if ((dx / rxIn) ** 2.4 + (dz / rzIn) ** 2.4 < 1.0) continue;
+    if (y <= 95) {
+      clearX = 2.15;
+      clearF = 1.45;
+      clearB = 2.55;
+    } else if (y <= 98) {
+      clearX = 1.85;
+      clearF = 1.40;
+      clearB = 2.25;
+    } else if (y <= 115) {
+      clearX = 1.68;
+      clearF = 1.55;
+      clearB = 1.65;
+    } else if (y <= 128) {
+      clearX = 1.12;
+      clearF = 1.28;
+      clearB = 1.35;
+    } else if (y <= 145) {
+      clearX = 1.02;
+      clearF = 1.05;
+      clearB = 1.20;
+    } else {
+      clearX = 1.80;
+      clearF = 1.35;
+      clearB = 1.95;
+    }
 
-        if (y <= 90 && dx > 10.5) continue;
-        if (y >= 141 && dx < 7.2 && z > -8 && z < 4) continue;
-        if (y >= 139 && isFront && dx < 2.2) continue;
-        if (y >= 118 && y <= 141 && dx > 16.5 && dz < 10.6) continue;
-        if (y >= 141 && dx > 14.5) continue;
+    const rxIn = isCollarBand ? Math.max(8.2, bodyRx + clearX) : bodyRx + clearX;
+    const rxOut = rxIn + wall;
+    const baseInF = bodyFront + clearF;
+    const baseInB = bodyBack + clearB;
 
-        const region = isFront ? (bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
-        const isCollar = y >= 142 && dx <= 9.5;
-        const isPlacket = isFront && y <= 138 && y >= 88 && dx <= 1.3;
-        const isButton = isPlacket && (y % 7 === 0) && dx <= 0.7;
-        const isPocketFlap = isFront && y >= 128 && y <= 133 && Math.abs(dx - 7.5) <= 2.8;
-        const isPocketBtn = isFront && y === 131 && Math.abs(dx - 7.5) <= 0.7;
+    for (let x = Math.floor(-rxOut - 1); x <= Math.ceil(rxOut + 1); x += 1) {
+      const dx = x + 0.5;
+      const ax = Math.abs(dx);
+      const spineW = Math.max(0, 1 - (ax / 21.5) ** 2);
+      const chestW = Math.max(0, 1 - (ax / 17.5) ** 2);
+
+      const isMidBelly = y >= 99 && y <= 107;
+      const frontBoost = (y <= 115)
+        ? (isMidBelly ? 3.5 : y >= 108 ? 2.45 : 1.6) * spineW
+        : (y <= 125 ? 1.5 * chestW : 0);
+      const backBoost = (y <= 115)
+        ? (y <= 98 ? 2.5 : y <= 107 ? 2.6 : 2.35) * spineW
+        : (y <= 129 ? 2.0 * chestW : y <= 138 ? 1.5 * chestW : 0);
+
+      const inF = baseInF + frontBoost;
+      const outF = inF + wall;
+      const inB = baseInB + backBoost;
+      const outB = inB + wall;
+
+      for (let z = Math.floor(cz - outB - 1); z <= Math.ceil(cz + outF + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isFront = dz >= 0;
+        const rInZ = isFront ? inF : inB;
+        const rOutZ = isFront ? outF : outB;
+
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        if ((ax / rxOut) ** torsoPow + nzO ** torsoPow > 1.0) continue;
+        if ((ax / rxIn) ** torsoPow + nzI ** torsoPow < 1.0) continue;
+
+        // Curved woodcutter shirttail hem (y=92..95): rounded front apron tail clearing swinging thighs
+        // and open arched back clearing lower pelvis/Tiefling tail at 0mm push.
+        if (y <= 93 && (!isFront || ax > 7.5)) continue;
+        if (y >= 94 && y <= 95 && !isFront && ax <= (y === 94 ? 13.0 : 10.0)) continue;
+        if (y <= 98 && !isFront && dz < -6.0 && ax <= 3.6) continue;
+        // Open front collar notch clearing neck/chin across all 12 races
+        if (isCollarBand && dz > 1.5 && ax <= 6.8) continue;
+        if (y >= 141 && ax < 7.2 && z > -8 && z < 4) continue;
+        if (y >= 139 && y <= 145 && isFront && ax < 2.2 + (y - 139) * 0.45) continue;
+        // Clean armholes & lateral waist arm channels clearing all 12 races + 4 poses
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 16);
+          const zLoArm = -8.5 - armArch * 1.4;
+          const zHiArm = 7.0 + armArch * 1.5;
+          const maxSideX = y <= 122 ? 15.2 : (y >= 143 ? 13.8 : Math.min(16.2, bodyRx - 2.4));
+          if (ax > maxSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 92 && y <= 115 && ax > 15.2 && dz > -7.2 && dz < 3.6) continue;
+
+        const region = isFront ? (bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
+        const isCollar = isCollarBand || (y >= 142 && ax <= 9.5);
+        const isPlacket = isFront && y <= 138 && y >= 92 && ax <= 1.3;
+        const isButton = isPlacket && (y % 7 === 0) && ax <= 0.7;
+        const isPocketFlap = isFront && y >= 128 && y <= 133 && Math.abs(ax - 7.5) <= 2.8;
+        const isPocketBtn = isFront && y === 131 && Math.abs(ax - 7.5) <= 0.7;
 
         if (isButton || isPocketBtn) {
           write(x, y, z, offsetHex(pal.iron, (y & 2) ? 8 : -6), 'iron', bone, region);
@@ -137,61 +228,103 @@ function synthesizeFlannel(pal) {
     }
   }
 
+  // Tailored buffalo-check flannel sleeves (upperArm y=113..139, rolled forearm cuffs y=104..112)
   for (const s of [-1, 1]) {
-    const bone = s < 0 ? 'upperArm.L' : 'upperArm.R';
-    const region = s < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const tag = s < 0 ? 'L' : 'R';
+    const upBone = `upperArm.${tag}`;
+    const faBone = `forearm.${tag}`;
+    const upReg = `UPPER_ARM_${tag}`;
+    const faReg = `FOREARM_${tag}`;
 
-    for (let y = 146; y <= 147; y++) {
-      for (let z = -4; z <= 2; z++) {
-        for (let bx = 11; bx <= 23; bx++) {
-          const x = s < 0 ? -bx : bx - 1;
-          if (y === 146 && bx <= 21) continue;
-          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
+    for (let y = 113; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * s;
+      const cz = armCz;
+
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const midArmEase = (y >= 124 && y <= 132) ? 0.35 : 0;
+      const inRxLatBase = armRx + 1.85 + elbowEase * 0.35;
+      const inRxLatRear = armRx + 2.02 + elbowEase + midArmEase;
+      const inRxMed = armRx + 1.00;
+      const inFront = armFront + 0.90;
+      const inBackBase = armBack + 1.65;
+      const inBackOuter = armBack + 2.00 + elbowEase * 0.45 + midArmEase * 0.5;
+      const wall = 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * s >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          if ((worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0) continue;
+          if (dx * s < -armRx * 0.35 && worldAbsX < 22.6) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+
+          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', upBone, upReg);
         }
-      }
-    }
-    for (let y = 142; y <= 146; y++) {
-      for (let z = 6; z <= 8; z++) {
-        if (y === 142 && z === 6) continue;
-        for (let bx = 12; bx <= 14; bx++) {
-          const x = s < 0 ? -bx : bx - 1;
-          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
-        }
-      }
-    }
-    for (let y = 137; y <= 146; y++) {
-      for (let z = 6; z <= 7; z++) {
-        for (let bx = 22; bx <= 23; bx++) {
-          const x = s < 0 ? -bx : bx - 1;
-          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
-        }
-      }
-    }
-    for (let z = 2; z <= 8; z++) {
-      for (let bx = 12; bx <= 23; bx++) {
-        if (bx > 14 && bx < 22) continue;
-        const x = s < 0 ? -bx : bx - 1;
-        write(x, 146, z, plaidColor(x, 146, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
       }
     }
 
-    for (let y = 115; y <= 138; y++) {
-      const t = (138 - y) / 23;
-      const sx = s < 0 ? -23.0 - t * 4.4 : 22.0 + t * 4.4;
-      const sz = -2.0;
-      const rolledCuff = y <= 120;
-      const rIn = rolledCuff ? 7.6 : 7.6;
-      const rOut = rolledCuff ? 9.8 : 9.2;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x++) {
-        for (let z = -12; z <= 11; z++) {
-          const d = Math.hypot(x - sx, z - sz);
-          if (d > rOut || d < rIn) continue;
-          if (s < 0 && x > -22) continue;
-          if (s > 0 && x < 21) continue;
+    // Rolled flannel forearm cuffs (y=104..112) with clean anterior sweep & medial pelvis clearance
+    for (let y = 104; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const tLow = (112 - y) / 8;
+      const elbowTop = y >= 110 ? 0.65 : 0;
+      const cx = (armCxR + tLow * 0.35) * s;
+      const cz = armCz + tLow * 1.0;
+
+      const rolledCuff = y <= 107;
+      const npcAntSweep = tLow * tLow * 1.0 + tLow * 1.2;
+      const inRxLatBase = armRx + 1.95 + elbowTop + (rolledCuff ? 0.45 : 0.15);
+      const inRxLatRear = armRx + 2.15 + elbowTop + (rolledCuff ? 0.45 : 0.15);
+      const inRxMed = armRx + 1.25;
+      const inFront = armFront + 1.25 + elbowTop * 0.9 + npcAntSweep;
+      const inBackBase = armBack + 1.80;
+      const inBackOuter = armBack + 2.05;
+      const wall = rolledCuff ? 1.12 : 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * s >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+          if (Math.abs(x + 0.5) < 23.5) continue;
+
           const col = rolledCuff
-            ? offsetHex(y <= 117 ? pal.charcoal : pal.crimson, ((x + z) & 2) ? 8 : -8)
+            ? offsetHex(y <= 105 ? pal.charcoal : pal.crimson, ((x + z) & 2) ? 8 : -8)
             : plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend);
-          write(x, y, z, col, 'fabric', bone, region);
+          write(x, y, z, col, 'fabric', faBone, faReg);
         }
       }
     }
@@ -259,21 +392,7 @@ export function build(options = {}) {
     mountSlot: 'outer_top',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: (() => {
-      const bm = new Map();
-      for (const part of toWearableParts(voxels)) {
-        if (part.bone === 'pelvis') continue;
-        for (const v of part.voxels) {
-          let { bone, region } = v;
-          if (bone === 'chest' && v.x === 16 && v.y === 140 && v.z === -8) continue;
-          if (bone === 'chest' && (region === 'UPPER_ARM_L' || region === 'UPPER_ARM_R')) { region = v.z <= 0 ? 'BACK' : 'CHEST'; }
-          if (!bm.has(bone)) bm.set(bone, []);
-          bm.get(bone).push({ ...v, bone, region });
-        }
-      }
-      appendSleeveCuffs(bm, { upperColor: crimson, cuffColor: charcoal, material: 'fabric', includeUpper: false });
-      return [...bm.entries()].map(([bone, voxels]) => ({ bone, voxels }));
-    })(),
+    wearableParts: toWearableParts(voxels),
   };
 
   if (o.mode === 'wearable') {
@@ -318,41 +437,3 @@ export function build(options = {}) {
 
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
-
-
-
-function appendSleeveCuffs(buckets, { upperColor, cuffColor, material = 'fabric', includeUpper = true }) {
-  const push = (bone, voxels) => {
-    if (!buckets.has(bone)) buckets.set(bone, []);
-    buckets.get(bone).push(...voxels);
-  };
-  const occupied = new Set();
-  for (const list of buckets.values()) {
-    for (const v of list) occupied.add(`${v.x},${v.y},${v.z}`);
-  }
-  const ringFor = (yMin, yMax, cxFn, czFn, rx, rz, bone, region, colFn, minAbsX = 0) => {
-    const out = [];
-    for (let y = yMin; y <= yMax; y += 1) {
-      const cx = cxFn(y);
-      const cz = czFn(y);
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        if (Math.abs(x) < minAbsX) continue;
-        for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-          const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
-          if (d < 0.88 || d > 1.12) continue;
-          const key = `${x},${y},${z}`;
-          if (occupied.has(key)) continue;
-          occupied.add(key);
-          out.push({ x, y, z, color: colFn(x, y, z), material, bone, region });
-        }
-      }
-    }
-    return out;
-  };
-  if (includeUpper) {
-    push('upperArm.L', ringFor(116, 134, (y) => -26.5 + (y - 116) * 0.05, () => -2.0, 6.8, 7.6, 'upperArm.L', 'UPPER_ARM_L', (_x, y) => (y <= 117 ? cuffColor : upperColor), 22));
-    push('upperArm.R', ringFor(116, 134, (y) => 25.5 - (y - 116) * 0.05, () => -2.0, 6.8, 7.6, 'upperArm.R', 'UPPER_ARM_R', (_x, y) => (y <= 117 ? cuffColor : upperColor), 22));
-  }
-  push('forearm.L', ringFor(96, 108, () => -28.5, () => 0.0, 7.0, 7.6, 'forearm.L', 'FOREARM_L', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
-  push('forearm.R', ringFor(96, 108, () => 27.5, () => 0.0, 7.0, 7.6, 'forearm.R', 'FOREARM_R', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
-}
