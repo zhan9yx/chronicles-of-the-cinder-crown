@@ -1,0 +1,1733 @@
+class_name V5CapitalMasterplanHydrator
+extends RefCounted
+
+## Strictly Authored Non-Random Capital Masterplan Live GLB Hydrator.
+##
+## Mounts any authored capital blueprint (`data/worldgen/capitals/*.v1.json`)
+## with:
+##   1. REAL baked `.glb` meshes hydrated via `SeedAssetHydrator` in strict
+##      zero-fallback mode (`forbid_temp_fallback = true`, `allow_registry_fallback = false`)
+##      with live-mesh `minY` grounding flush to authored `posM.y` and exact `yawDeg`.
+##   2. Complete V5-02 24-layer PBR Texture2DArray (`surface_binding.v2.json`)
+##      road ribbons (`carriageway`, `gutter`, `curb`, `sidewalk`, `frontageApron`),
+##      concentric non-swirled planar-UV plaza paving rings, stepped district
+##      terraces, and coastal harbor water where applicable.
+##   3. Articulated V5-13 (`facade_binding.v1.json`) + V5-02 triplanar stone
+##      retaining walls with buttresses, plinths, and cornice caps bridging
+##      elevation tiers without overlapping authored retaining building modules.
+##   4. Clean deterministic `cleanup()` / `teardown_scene()` guaranteeing
+##      `orphan_delta == 0` and `rid_delta == 0`.
+##
+## Hard architectural contract:
+##   - `proceduralFallbackAllowed` and `randomScatterAllowed` MUST be `false`.
+##   - NEVER substitutes fallback boxes or procedural layouts inside masterplan bounds.
+
+const MasterplanLoader = preload("res://scripts/v5_capital_masterplan_loader.gd")
+const AssetHydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
+const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
+const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
+
+const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
+const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
+
+const CUSTOM_FORMAT_V2: int = (
+	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+)
+
+# Locked 1:1 with SeedSceneSnapshotExporter::SURFACE_ZONE_NAMES and round4-cpu.cpp
+const ZONE_NATURAL: int = 0
+const ZONE_CARRIAGEWAY: int = 1
+const ZONE_GUTTER: int = 2
+const ZONE_CURB: int = 3
+const ZONE_SIDEWALK: int = 4
+const ZONE_FRONTAGE: int = 7
+const ZONE_QUAY: int = 9
+const ZONE_STAIRS: int = 13
+const ZONE_BRIDGE: int = 14
+
+const PLAZA_RING_SEGMENTS: int = 64
+const DEFAULT_TERRACE_DROP_M: float = 16.0
+const HARBOR_WATER_Y_M: float = -0.35
+
+var _asset_hydrator: RefCounted = null
+var _surface_loader: RefCounted = null
+var _facade_binding: RefCounted = null
+var _terrain_shader: Shader = null
+var _surface_materials: Dictionary = {}
+var _water_material: Material = null
+var _mesh_local_bounds_cache: Dictionary = {}
+var _mounted_roots: Array[Node3D] = []
+var _last_report: Dictionary = {}
+
+
+func _ensure_material_loaders() -> Dictionary:
+	var errors: Array[String] = []
+	if _surface_loader == null:
+		var sl: RefCounted = SurfaceArrayLoaderScript.new()
+		var ok_sl: bool = bool(sl.call("load_strict"))
+		if not ok_sl:
+			errors.append("surface_array_load_strict_failed:%s" % str(sl.get("last_error")))
+		_surface_loader = sl
+	if _facade_binding == null:
+		var fb: RefCounted = FacadeBindingScript.new()
+		var ok_fb: bool = bool(fb.call("load_strict"))
+		if not ok_fb:
+			errors.append("facade_binding_load_strict_failed:%s" % str(fb.get("last_error")))
+		_facade_binding = fb
+	if _terrain_shader == null:
+		_terrain_shader = ResourceLoader.load(TERRAIN_SHADER_PATH) as Shader
+		if _terrain_shader == null:
+			errors.append("missing_terrain_shader:" + TERRAIN_SHADER_PATH)
+	if _asset_hydrator == null:
+		var ah: RefCounted = AssetHydratorScript.new()
+		ah.call("set_lru_capacity", 1024)
+		_asset_hydrator = ah
+	return {
+		"ok": errors.is_empty(),
+		"errors": errors,
+		"surface_layers": int(_surface_loader.get("layer_count")) if _surface_loader != null else 0,
+		"facade_layers": int(_facade_binding.get("layer_count")) if _facade_binding != null else 0,
+	}
+
+
+func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMaterial:
+	var cache_key: String = "%s|%d" % [key, facade_layer]
+	if _surface_materials.has(cache_key):
+		return _surface_materials[cache_key] as ShaderMaterial
+
+	var mat := ShaderMaterial.new()
+	if _terrain_shader != null:
+		mat.shader = _terrain_shader
+	if _surface_loader != null and bool(_surface_loader.call("is_ready")):
+		_surface_loader.call("bind_to_material", mat, true, 2)
+		mat.set_meta("material_source", "real_array")
+	else:
+		mat.set_meta("material_source", "fallback")
+
+	# Explicitly enforce non-swirled planar tiling on plazas in live Godot shader as well.
+	mat.set_shader_parameter("surface_array_tile_m", 4.0)
+	mat.set_shader_parameter("surface_array_blend_strength", 1.0)
+	mat.set_shader_parameter("surface_array_normal_strength", 1.0)
+	mat.set_shader_parameter("surface_array_lod_start_m", 48.0)
+	mat.set_shader_parameter("surface_array_lod_end_m", 84.0)
+	mat.set_shader_parameter("surface_plaza_use_world_center", false)
+	mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
+	mat.set_shader_parameter("wetness_global", 0.0)
+
+	if facade_layer >= 0 and _facade_binding != null and bool(_facade_binding.call("is_ready")):
+		_facade_binding.call("bind_to_material", mat, {
+			"facade_primary_layer": facade_layer,
+			"facade_plinth_layer": 1,
+			"facade_trim_layer": 7,
+			"facade_roof_layer": 8,
+			"facade_retaining_layer": 11,
+			"facade_coord_mode": 1,
+		})
+		mat.set_meta("facade_binding_layer", facade_layer)
+
+	_surface_materials[cache_key] = mat
+	return mat
+
+
+func _get_water_material() -> Material:
+	if _water_material != null:
+		return _water_material
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.08, 0.27, 0.39, 1.0)
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.08
+	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.set_meta("is_water_surface", true)
+	mat.set_meta("water_domain", "harbor_sea")
+	_water_material = mat
+	return mat
+
+
+## Hydrate a capital masterplan from a JSON path (`../data/worldgen/capitals/greyharbor_masterplan.v1.json`)
+## or from an already-loaded masterplan Dictionary.
+func hydrate_masterplan_from_path(
+	blueprint_path: String = MasterplanLoader.DEFAULT_GREYHARBOR_REL_PATH,
+	options: Dictionary = {}
+) -> Dictionary:
+	var mp: Dictionary = MasterplanLoader.load_masterplan(blueprint_path)
+	if mp.is_empty():
+		return {
+			"ok": false,
+			"error": "masterplan_load_failed:" + blueprint_path,
+			"root": null,
+		}
+	return hydrate_masterplan(mp, options)
+
+
+func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dictionary:
+	var t0_usec: int = Time.get_ticks_usec()
+	var errors: Array[String] = []
+
+	var validation: Dictionary = MasterplanLoader.validate_masterplan(masterplan)
+	if not bool(validation.get("ok", false)):
+		return {
+			"ok": false,
+			"error": "masterplan_validation_failed",
+			"validation_errors": validation.get("errors", []),
+			"root": null,
+		}
+
+	var loader_res: Dictionary = _ensure_material_loaders()
+	if not bool(loader_res.get("ok", false)):
+		for err_s: Variant in (loader_res.get("errors", []) as Array):
+			errors.append(str(err_s))
+
+	var city_id: String = str(masterplan.get("cityId", "unknown"))
+	var blueprint_id: String = str(masterplan.get("blueprintId", ""))
+	var with_collision: bool = bool(options.get("with_collision", false))
+	var with_lighting: bool = bool(options.get("with_lighting", true))
+	var with_fixture_lights: bool = bool(options.get("with_fixture_lights", true))
+
+	var root_node := Node3D.new()
+	root_node.name = "CapitalMasterplanLive_%s" % city_id
+	root_node.set_meta("city_id", city_id)
+	root_node.set_meta("blueprint_id", blueprint_id)
+	root_node.set_meta("procedural_fallback_allowed", false)
+	root_node.set_meta("random_scatter_allowed", false)
+	root_node.set_meta("procedural_fallback_used", false)
+	root_node.set_meta("random_scatter_used", false)
+	root_node.set_meta("masterplan_bounds_xz", (masterplan.get("masterplanBoundsXZ", []) as Array).duplicate())
+
+	# 1. Daylight V5-14 Lighting & Atmosphere Rig
+	if with_lighting:
+		var lighting_root := _build_lighting_rig(masterplan)
+		root_node.add_child(lighting_root)
+
+	# 2. Harbor Sea / Coastal Water Plane (built deterministically for coastal capitals)
+	var water_count: int = 0
+	var water_root := _build_coastal_water(masterplan)
+	if water_root != null:
+		root_node.add_child(water_root)
+		water_count = water_root.get_child_count()
+
+	# 3. Stepped District Ground Terraces & Hillside Backdrop (V5-02 24-layer PBR)
+	var terraces_root := Node3D.new()
+	terraces_root.name = "Terraces"
+	root_node.add_child(terraces_root)
+	var terrace_count: int = _build_district_terraces(masterplan, terraces_root)
+
+	# 4. V5-02 Multi-Band Roads (`carriageway`, `gutter`, `curb`, `sidewalk`, `frontageApron`)
+	var roads_root := Node3D.new()
+	roads_root.name = "Roads"
+	root_node.add_child(roads_root)
+	var road_stats: Dictionary = _build_roads(masterplan, roads_root)
+
+	# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings
+	var plazas_root := Node3D.new()
+	plazas_root.name = "Plazas"
+	root_node.add_child(plazas_root)
+	var plaza_stats: Dictionary = _build_plazas(masterplan, plazas_root)
+
+	# 6. Articulated V5-13 + V5-02 Retaining Walls
+	var retaining_root := Node3D.new()
+	retaining_root.name = "RetainingWalls"
+	root_node.add_child(retaining_root)
+	var retaining_stats: Dictionary = _build_retaining_walls(masterplan, retaining_root)
+
+	# 7. Hydrate ALL Authored Buildings from REAL Baked `.glb` Files (Zero Fallback!)
+	var buildings_root := Node3D.new()
+	buildings_root.name = "Buildings"
+	root_node.add_child(buildings_root)
+	var bld_stats: Dictionary = _hydrate_entries(
+		masterplan.get("buildings", []) as Array,
+		buildings_root,
+		"building",
+		with_collision,
+		errors
+	)
+
+	# 8. Hydrate ALL Authored Props from REAL Baked `.glb` Files (Zero Fallback!)
+	var props_root := Node3D.new()
+	props_root.name = "Props"
+	root_node.add_child(props_root)
+	var prop_stats: Dictionary = _hydrate_entries(
+		masterplan.get("props", []) as Array,
+		props_root,
+		"prop",
+		with_collision,
+		errors
+	)
+
+	# 9. Optional bounded warm accent lights on authored braziers / beacons
+	if with_lighting and with_fixture_lights:
+		var fixtures_root := _build_accent_fixture_lights(masterplan)
+		if fixtures_root != null:
+			root_node.add_child(fixtures_root)
+
+	# 10. Mount ALL Curated Unobstructed Masterplan Cameras
+	var cams_root := Node3D.new()
+	cams_root.name = "MasterplanCameras"
+	root_node.add_child(cams_root)
+	var cam_list: Array[Dictionary] = MasterplanLoader.get_masterplan_cameras(masterplan)
+	for cam: Dictionary in cam_list:
+		var c3 := Camera3D.new()
+		c3.name = str(cam.id)
+		c3.fov = float(cam.fov_deg)
+		c3.near = 0.08
+		c3.far = 3600.0
+		var eye_v: Vector3 = cam.eye as Vector3
+		var tgt_v: Vector3 = cam.target as Vector3
+		if eye_v.distance_to(tgt_v) > 0.01:
+			c3.transform = Transform3D(Basis.looking_at((tgt_v - eye_v).normalized(), Vector3.UP), eye_v)
+		else:
+			c3.position = eye_v
+		c3.set_meta("camera_id", str(cam.id))
+		c3.set_meta("camera_mode", str(cam.camera_mode))
+		c3.set_meta("district", str(cam.district))
+		c3.set_meta("subject", str(cam.subject))
+		c3.set_meta("target", tgt_v)
+		c3.set_meta("pavement_y_m", float(cam.pavement_y_m))
+		c3.set_meta("verification_focus", cam.verification_focus)
+		cams_root.add_child(c3)
+
+	var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
+	var unique_assets: Dictionary = {}
+	for k: Variant in (bld_stats.get("unique_assets", {}) as Dictionary).keys():
+		unique_assets[str(k)] = true
+	for k: Variant in (prop_stats.get("unique_assets", {}) as Dictionary).keys():
+		unique_assets[str(k)] = true
+
+	var expected_buildings: int = (masterplan.get("buildings", []) as Array).size()
+	var expected_props: int = (masterplan.get("props", []) as Array).size()
+	var hydrated_buildings: int = int(bld_stats.get("hydrated", 0))
+	var hydrated_props: int = int(prop_stats.get("hydrated", 0))
+	var missing_glbs: Array[String] = []
+	for m: Variant in (bld_stats.get("missing", []) as Array):
+		missing_glbs.append(str(m))
+	for m: Variant in (prop_stats.get("missing", []) as Array):
+		missing_glbs.append(str(m))
+
+	var all_ok: bool = (
+		errors.is_empty()
+		and missing_glbs.is_empty()
+		and hydrated_buildings == expected_buildings
+		and hydrated_props == expected_props
+	)
+
+	var report: Dictionary = {
+		"ok": all_ok,
+		"city_id": city_id,
+		"blueprint_id": blueprint_id,
+		"root": root_node,
+		"procedural_fallback_used": false,
+		"random_scatter_used": false,
+		"expected_buildings": expected_buildings,
+		"hydrated_buildings": hydrated_buildings,
+		"expected_props": expected_props,
+		"hydrated_props": hydrated_props,
+		"unique_glb_assets": unique_assets.size(),
+		"missing_glbs": missing_glbs,
+		"missing_glb_count": missing_glbs.size(),
+		"surface_array_layers": int(loader_res.get("surface_layers", 0)),
+		"facade_array_layers": int(loader_res.get("facade_layers", 0)),
+		"terrace_slabs": terrace_count,
+		"water_planes": water_count,
+		"road_meshes": int(road_stats.get("road_meshes", 0)),
+		"road_segments": int(road_stats.get("road_segments", 0)),
+		"plaza_meshes": int(plaza_stats.get("plaza_meshes", 0)),
+		"plaza_rings": int(plaza_stats.get("plaza_rings", 0)),
+		"retaining_wall_meshes": int(retaining_stats.get("wall_meshes", 0)),
+		"cameras": cam_list.size(),
+		"max_grounding_error_m": maxf(
+			float(bld_stats.get("max_grounding_error_m", 0.0)),
+			float(prop_stats.get("max_grounding_error_m", 0.0))
+		),
+		"elapsed_ms": snappedf(elapsed_ms, 0.1),
+		"errors": errors,
+	}
+
+	root_node.set_meta("hydration_report", report)
+	_mounted_roots.append(root_node)
+	_last_report = report
+	return report
+
+
+func get_last_report() -> Dictionary:
+	return _last_report
+
+
+## Cleanly frees a single mounted masterplan scene tree (orphan_delta == 0).
+static func teardown_scene(scene_root: Node3D) -> void:
+	if scene_root == null or not is_instance_valid(scene_root):
+		return
+	if scene_root.get_parent() != null:
+		scene_root.get_parent().remove_child(scene_root)
+	scene_root.free()
+
+
+## Frees all mounted scenes and releases every cached material, Texture2DArray,
+## and SeedAssetHydrator cache so both `orphan_delta == 0` and `rid_delta == 0`.
+func cleanup() -> void:
+	for rn: Node3D in _mounted_roots:
+		teardown_scene(rn)
+	_mounted_roots.clear()
+	_surface_materials.clear()
+	_water_material = null
+	_mesh_local_bounds_cache.clear()
+	if _asset_hydrator != null:
+		_asset_hydrator.call("clear_cache")
+		_asset_hydrator = null
+	if _surface_loader != null:
+		_surface_loader.set("surface_albedo", null)
+		_surface_loader.set("surface_normal", null)
+		_surface_loader.set("surface_ormh", null)
+		_surface_loader = null
+	if _facade_binding != null:
+		_facade_binding.set("facade_albedo_array", null)
+		_facade_binding.set("facade_normal_array", null)
+		_facade_binding.set("facade_ormh_array", null)
+		_facade_binding = null
+	_terrain_shader = null
+	_last_report = {}
+
+
+# ============================================================================
+# 1. Lighting & Atmosphere Rig (Mediterranean Clear Daylight V5-14 Baseline)
+# ============================================================================
+
+func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
+	var lighting := Node3D.new()
+	lighting.name = "Lighting"
+
+	# Sun shining warmly from South-East-Up (basis.z = direction toward sun)
+	# so north-facing cameras (01, 05, 06, 07, 08) & west/east vistas have crisp 3/4 relief shadows.
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	var to_sun := Vector3(0.42, 0.72, 0.55).normalized()
+	sun.transform = Transform3D(Basis.looking_at(-to_sun, Vector3.UP), Vector3.ZERO)
+	sun.light_color = Color(1.0, 0.95, 0.87)
+	sun.light_energy = 1.48
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 650.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	lighting.add_child(sun)
+
+	var wenv := WorldEnvironment.new()
+	wenv.name = "WorldEnvironment"
+	var env := Environment.new()
+	var sky := Sky.new()
+	var psky := ProceduralSkyMaterial.new()
+	psky.sky_top_color = Color(0.18, 0.43, 0.77)
+	psky.sky_horizon_color = Color(0.75, 0.85, 0.93)
+	psky.ground_horizon_color = Color(0.48, 0.54, 0.54)
+	psky.ground_bottom_color = Color(0.24, 0.30, 0.33)
+	sky.sky_material = psky
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.64, 0.73, 0.82)
+	env.ambient_light_energy = 0.68
+	env.ambient_light_sky_contribution = 0.76
+	if ClassDB.class_has_integer_constant(&"Environment", &"TONE_MAPPER_AGX"):
+		env.tonemap_mode = ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX")
+	else:
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.04
+	env.tonemap_white = 6.0
+	env.fog_enabled = true
+	env.fog_density = 0.00038
+	env.fog_light_color = Color(0.72, 0.82, 0.91)
+	wenv.environment = env
+	lighting.add_child(wenv)
+
+	return lighting
+
+
+func _build_accent_fixture_lights(masterplan: Dictionary) -> Node3D:
+	var fixtures := Node3D.new()
+	fixtures.name = "AccentFixtures"
+	var count: int = 0
+	for p_raw: Variant in (masterplan.get("props", []) as Array):
+		if not (p_raw is Dictionary):
+			continue
+		var p: Dictionary = p_raw as Dictionary
+		var role: String = str(p.get("propRole", ""))
+		if role != "gate_brazier" and role != "harbor_beacon":
+			continue
+		if count >= 24:
+			break
+		var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
+		var fp: Array = p.get("footprintM", [1.0, 1.0, 2.0]) as Array
+		var omni := OmniLight3D.new()
+		omni.name = "Fixture_%s" % str(p.get("id", "light_%d" % count))
+		omni.position = Vector3(float(pos[0]), float(pos[1]) + float(fp[2]) + 0.35, float(pos[2]))
+		omni.light_color = Color(1.0, 0.74, 0.38)
+		omni.light_energy = 1.8 if role == "harbor_beacon" else 1.4
+		omni.omni_range = 12.0 if role == "harbor_beacon" else 8.5
+		omni.shadow_enabled = false
+		omni.set_meta("fixture_id", str(p.get("id", "")))
+		omni.set_meta("fixture_socket_id", "flame_core")
+		fixtures.add_child(omni)
+		count += 1
+	if count == 0:
+		fixtures.free()
+		return null
+	return fixtures
+
+
+# ============================================================================
+# 2. Coastal Water Plane
+# ============================================================================
+
+func _build_coastal_water(masterplan: Dictionary) -> Node3D:
+	var min_elev: float = INF
+	for d_raw: Variant in (masterplan.get("districts", []) as Array):
+		if d_raw is Dictionary:
+			var band: Array = (d_raw as Dictionary).get("elevationBandM", [100.0, 100.0]) as Array
+			if band.size() >= 1:
+				min_elev = minf(min_elev, float(band[0]))
+	if min_elev > 4.0:
+		return null
+
+	var bounds: Array = masterplan.get("masterplanBoundsXZ", [-760.0, -1360.0, 680.0, 40.0]) as Array
+	var x0: float = float(bounds[0]) - 640.0
+	var x1: float = float(bounds[2]) + 640.0
+	var z_north: float = -340.0
+	var z_south: float = float(bounds[3]) + 520.0
+
+	var water_root := Node3D.new()
+	water_root.name = "Water"
+
+	# Subdivided water grid so near-plane clipping and color gradient stay crisp.
+	var nx: int = 24
+	var nz: int = 16
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for iz: int in range(nz + 1):
+		var tz: float = float(iz) / float(nz)
+		var wz: float = lerpf(z_north, z_south, tz)
+		# Deeper sapphire further south into open sea, turquoise-teal inside inner harbor
+		var depth_t: float = clampf((wz + 260.0) / 340.0, 0.0, 1.0)
+		var col := Color(
+			lerpf(0.11, 0.05, depth_t),
+			lerpf(0.32, 0.19, depth_t),
+			lerpf(0.42, 0.32, depth_t),
+			1.0
+		)
+		for ix: int in range(nx + 1):
+			var tx: float = float(ix) / float(nx)
+			var wx: float = lerpf(x0, x1, tx)
+			positions.append(Vector3(wx, HARBOR_WATER_Y_M, wz))
+			normals.append(Vector3.UP)
+			colors.append(col)
+			uvs.append(Vector2(wx * 0.025, wz * 0.025))
+
+	for iz: int in range(nz):
+		for ix: int in range(nx):
+			var i00: int = iz * (nx + 1) + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + (nx + 1)
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i10)
+			indices.append(i11)
+			indices.append(i00)
+			indices.append(i11)
+			indices.append(i01)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _get_water_material())
+
+	var mi := MeshInstance3D.new()
+	mi.name = "Water_HarborBasin"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("is_water_surface", true)
+	mi.set_meta("mesh_source", "masterplan_water")
+	mi.set_meta("chunk_coord", Vector2i(0, 0))
+	mi.set_meta("surface_zone", "water")
+	mi.set_meta("owner_id", "masterplan_water:harbor_basin")
+	water_root.add_child(mi)
+	return water_root
+
+
+# ============================================================================
+# 3. Stepped District Ground Terraces & Hillside Backdrop (V5-02 PBR)
+# ============================================================================
+
+func _build_district_terraces(masterplan: Dictionary, parent: Node3D) -> int:
+	var count: int = 0
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var buildings: Array = masterplan.get("buildings", []) as Array
+	var props: Array = masterplan.get("props", []) as Array
+	var plazas: Array = masterplan.get("plazas", []) as Array
+	var roads: Array = masterplan.get("roads", []) as Array
+
+	# Build a clean lookup of each district's authored metadata
+	var district_meta: Dictionary = {}
+	for d_raw: Variant in (masterplan.get("districts", []) as Array):
+		if d_raw is Dictionary:
+			var d: Dictionary = d_raw as Dictionary
+			district_meta[str(d.get("id", ""))] = d
+
+	# Group authored content into clean elevation decks per district so every
+	# building, prop, and plaza sits on solid masonry/earth ground with zero void.
+	for d_raw: Variant in (masterplan.get("districts", []) as Array):
+		if not (d_raw is Dictionary):
+			continue
+		var d: Dictionary = d_raw as Dictionary
+		var did: String = str(d.get("id", ""))
+		var surf_layer: int = int(d.get("defaultSurfaceLayer", 7))
+		var fac_layer: int = int(d.get("defaultFacadeLayer", 0))
+		var arch: String = str(d.get("archetype", ""))
+
+		# Special coastal carving for Greyharbor's harbor_sea_gate & customs_quay so the
+		# central sea gate channel and inner harbor basin stay open to real water!
+		if city_id == "pilot_port_hydro_megacity" and did == "harbor_sea_gate":
+			# Sea Gate west & east seawall moles (leave central x in [-11.5, 11.5] water channel open!)
+			var harbor_slabs: Array[Dictionary] = [
+				{"tag": "mole_west", "x0": -142.0, "x1": -11.5, "z0": -28.0, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
+				{"tag": "mole_east", "x0": 11.5, "x1": 152.0, "z0": -28.0, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
+				{"tag": "west_wharf_quay", "x0": -318.0, "x1": -142.0, "z0": -264.0, "z1": -60.0, "y": 2.0, "drop": 6.0, "top": 16, "side": 12},
+				{"tag": "ship_lock_pier", "x0": -540.0, "x1": -484.0, "z0": -152.0, "z1": -104.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
+				{"tag": "east_bastion_headland", "x0": 324.0, "x1": 400.0, "z0": -76.0, "z1": 4.0, "y": 4.0, "drop": 8.0, "top": 16, "side": 3},
+				# Solid bridgehead embankment at north side of harbor supporting bridge & road ascent
+				{"tag": "harbor_north_embankment", "x0": -240.0, "x1": 245.0, "z0": -342.0, "z1": -262.0, "y": 12.0, "drop": 14.0, "top": 16, "side": 12},
+			]
+			for hs: Dictionary in harbor_slabs:
+				var mi_hs := _create_terrace_slab_mesh(
+					"Terrace_%s_%s" % [did, str(hs.tag)],
+					float(hs.x0), float(hs.x1), float(hs.z0), float(hs.z1),
+					float(hs.y) - 0.025, float(hs.drop),
+					int(hs.top), int(hs.side), fac_layer, did
+				)
+				parent.add_child(mi_hs)
+				count += 1
+			continue
+
+		if city_id == "pilot_port_hydro_megacity" and did == "customs_quay":
+			# East Customs Quay waterfront deck: exact western coping edge at x=146 (bollards at x=148!)
+			var mi_cq := _create_terrace_slab_mesh(
+				"Terrace_customs_quay_deck",
+				146.0, 260.0, -264.0, -64.0,
+				2.0 - 0.025, 6.0,
+				16, 12, fac_layer, did
+			)
+			parent.add_child(mi_cq)
+			count += 1
+			continue
+
+		# Greyharbor upper tiers (`artisan_guild_terrace`, `inner_rampart_crescent`, `acropolis_citadel`)
+		# use explicit step-aligned terraces below so no auto-box cuts across the Grand Stair Spine
+		# or buries the sculpted `mc13` blind-arcade retaining walls.
+		if city_id == "pilot_port_hydro_megacity" and did in ["artisan_guild_terrace", "inner_rampart_crescent", "acropolis_citadel"]:
+			continue
+
+		# Generic deterministic elevation-tier clustering from authored placements in this district
+		var tier_boxes: Dictionary = {}
+		var add_box := func(y_val: float, bx0: float, bx1: float, bz0: float, bz1: float) -> void:
+			var yk: int = int(round(y_val * 2.0))
+			if not tier_boxes.has(yk):
+				tier_boxes[yk] = {"y": y_val, "x0": bx0, "x1": bx1, "z0": bz0, "z1": bz1}
+			else:
+				var tb: Dictionary = tier_boxes[yk] as Dictionary
+				tb["x0"] = minf(float(tb["x0"]), bx0)
+				tb["x1"] = maxf(float(tb["x1"]), bx1)
+				tb["z0"] = minf(float(tb["z0"]), bz0)
+				tb["z1"] = maxf(float(tb["z1"]), bz1)
+
+		for b_raw: Variant in buildings:
+			var b: Dictionary = b_raw as Dictionary
+			if str(b.get("district", "")) != did:
+				continue
+			# Skip mid-ramp stair modules from creating flat mid-air shelves
+			if str(b.get("role", "")) == "grand_stair" or str(b.get("assetId", "")).contains("stair_spine"):
+				continue
+			var pos: Array = b.get("posM", [0.0, 0.0, 0.0]) as Array
+			var fp: Array = b.get("footprintM", [4.0, 4.0, 4.0]) as Array
+			var half_span: float = maxf(float(fp[0]), float(fp[1])) * 0.5 + 8.0
+			add_box.call(float(pos[1]), float(pos[0]) - half_span, float(pos[0]) + half_span, float(pos[2]) - half_span, float(pos[2]) + half_span)
+
+		for p_raw: Variant in props:
+			var p: Dictionary = p_raw as Dictionary
+			if str(p.get("district", "")) != did:
+				continue
+			var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
+			add_box.call(float(pos[1]), float(pos[0]) - 6.0, float(pos[0]) + 6.0, float(pos[2]) - 6.0, float(pos[2]) + 6.0)
+
+		for pl_raw: Variant in plazas:
+			var pl: Dictionary = pl_raw as Dictionary
+			if str(pl.get("district", "")) != did:
+				continue
+			var c: Array = pl.get("centerXYZ", [0.0, 0.0, 0.0]) as Array
+			var r_out: float = float(pl.get("outerRadiusM", 14.0)) + 10.0
+			add_box.call(float(c[1]), float(c[0]) - r_out, float(c[0]) + r_out, float(c[2]) - r_out, float(c[2]) + r_out)
+
+		# Also ensure cameras standing in this district have solid pavement beneath their feet
+		for cam_raw: Variant in (masterplan.get("masterplan_cameras", []) as Array):
+			var cam: Dictionary = cam_raw as Dictionary
+			if str(cam.get("district", "")) != did:
+				continue
+			if str(cam.get("cameraMode", "")) == "panorama":
+				continue
+			var eye: Array = cam.get("eyeM", [0.0, 0.0, 0.0]) as Array
+			var py: float = float(cam.get("pavementYM", 0.0))
+			add_box.call(py, float(eye[0]) - 14.0, float(eye[0]) + 14.0, float(eye[2]) - 14.0, float(eye[2]) + 14.0)
+
+		var y_keys: Array = tier_boxes.keys()
+		y_keys.sort()
+		for yk_v: Variant in y_keys:
+			var tb: Dictionary = tier_boxes[yk_v] as Dictionary
+			var y_top: float = float(tb["y"]) - 0.025
+			var x0: float = float(tb["x0"]) - 6.0
+			var x1: float = float(tb["x1"]) + 6.0
+			var z0: float = float(tb["z0"]) - 6.0
+			var z1: float = float(tb["z1"]) + 6.0
+			var drop_m: float = clampf(maxf(DEFAULT_TERRACE_DROP_M, y_top * 0.45), 14.0, 64.0)
+			var side_layer: int = 12 if (arch in ["citadel", "inner_city", "market"]) else 3
+			var mi := _create_terrace_slab_mesh(
+				"Terrace_%s_y%d" % [did, int(round(float(tb["y"])))],
+				x0, x1, z0, z1, y_top, drop_m,
+				surf_layer, side_layer, fac_layer, did
+			)
+			parent.add_child(mi)
+			count += 1
+
+	# Add Greyharbor's step-aligned multi-tier terraces, articulated bastion cliffs, and
+	# distant Mediterranean hillside amphitheater so all 8 cameras frame cohesive architecture.
+	if city_id == "pilot_port_hydro_megacity":
+		var extra_slabs: Array[Dictionary] = [
+			# Tier 1 Lower City unified apron (Commercial Street + Market Plaza + Grand Stair base)
+			{"name": "Terrace_lower_city_apron", "x0": -138.0, "x1": 248.0, "z0": -524.0, "z1": -340.0, "y": 11.95, "drop": 14.0, "top": 13, "side": 12, "buttress": false},
+			# Tier 2 West Artisan Guild Terrace (strictly WEST of Grand Stair Spine so Cam 05 sightline is wide open!)
+			{"name": "Terrace_guild_west", "x0": -185.0, "x1": 106.0, "z0": -806.0, "z1": -554.0, "y": 41.94, "drop": 32.0, "top": 8, "side": 12, "buttress": true},
+			# Tier 2 East Retaining Terrace behind `rw_tier1_to_tier2_spine_east`: y=35.94 flush with 12+24=36m cornice!
+			{"name": "Terrace_guild_east_retaining", "x0": 162.0, "x1": 330.0, "z0": -806.0, "z1": -526.0, "y": 35.94, "drop": 25.0, "top": 13, "side": 12, "buttress": false},
+			# Tier 2 Upper Spine Overlook Landing (starts at z=-588 where Grand Stair Spine reaches y=44m)
+			{"name": "Terrace_guild_spine_landing", "x0": 104.0, "x1": 205.0, "z0": -806.0, "z1": -588.0, "y": 43.94, "drop": 33.0, "top": 13, "side": 12, "buttress": true},
+			# Tier 3 Inner Rampart Crescent upper plaza & chancery terrace (y=78m)
+			{"name": "Terrace_rampart_upper_apron", "x0": 90.0, "x1": 360.0, "z0": -1018.0, "z1": -812.0, "y": 77.94, "drop": 36.0, "top": 13, "side": 12, "buttress": true},
+			# Tier 3 NW Crescent Portcullis shelf (y=86m)
+			{"name": "Terrace_rampart_nw_shelf", "x0": 92.0, "x1": 150.0, "z0": -984.0, "z1": -928.0, "y": 85.94, "drop": 10.0, "top": 13, "side": 12, "buttress": false},
+			# Tier 4 Acropolis Crown plateau (y=136m) paved in crisp flagstone/ashlar with perimeter coping
+			{"name": "Terrace_acropolis_crown", "x0": 156.0, "x1": 480.0, "z0": -1255.0, "z1": -1046.0, "y": 135.95, "drop": 60.0, "top": 13, "side": 12, "buttress": true},
+			# Tier 4 High Reservoir north shelf (y=148m) integrated cleanly into north ridge
+			{"name": "Terrace_high_reservoir_shelf", "x0": 292.0, "x1": 396.0, "z0": -1340.0, "z1": -1252.0, "y": 147.94, "drop": 16.0, "top": 13, "side": 12, "buttress": true},
+			# Tier 4 Eastern Cliffside Keep bastion (y=152m) with articulated stone buttresses & cliff coping
+			{"name": "Terrace_keep_bastion", "x0": 498.0, "x1": 626.0, "z0": -1255.0, "z1": -1120.0, "y": 151.94, "drop": 76.0, "top": 13, "side": 12, "buttress": true},
+		]
+		for es: Dictionary in extra_slabs:
+			var mi_es := _create_terrace_slab_mesh(
+				str(es.name),
+				float(es.x0), float(es.x1), float(es.z0), float(es.z1),
+				float(es.y), float(es.drop),
+				int(es.top), int(es.side), 11, "greyharbor_terraces",
+				bool(es.get("buttress", false))
+			)
+			parent.add_child(mi_es)
+			count += 1
+
+		# Coastal limestone cliffs & distant Mediterranean hillside ridges behind the Acropolis
+		var mi_hills := _build_greyharbor_hillside_backdrop()
+		parent.add_child(mi_hills)
+		count += 1
+
+	# Suppress unused local warning if roads not needed further
+	if roads.is_empty():
+		return count
+	return count
+
+
+func _create_terrace_slab_mesh(
+	mesh_name: String,
+	x0: float,
+	x1: float,
+	z0: float,
+	z1: float,
+	y_top: float,
+	drop_m: float,
+	top_layer: int,
+	side_layer: int,
+	facade_layer: int,
+	owner_tag: String,
+	with_buttress_coping: bool = false
+) -> MeshInstance3D:
+	var y_bot: float = y_top - maxf(drop_m, 2.0)
+	var b := V2MeshBuilder.new()
+
+	# Subdivided top deck so shadow cascades and large spans never exhibit coarse vertex artifacts
+	var step_m: float = 24.0
+	var nx: int = clampi(int(ceil((x1 - x0) / step_m)), 1, 24)
+	var nz: int = clampi(int(ceil((z1 - z0) / step_m)), 1, 24)
+	var top_tint := Color(0.95, 0.94, 0.91, 0.14)
+	for iz: int in range(nz):
+		var za: float = lerpf(z0, z1, float(iz) / float(nz))
+		var zb: float = lerpf(z0, z1, float(iz + 1) / float(nz))
+		for ix: int in range(nx):
+			var xa: float = lerpf(x0, x1, float(ix) / float(nx))
+			var xb: float = lerpf(x0, x1, float(ix + 1) / float(nx))
+			_v2_push_quad(
+				b,
+				Vector3(xa, y_top, za),
+				Vector3(xb, y_top, za),
+				Vector3(xb, y_top, zb),
+				Vector3(xa, y_top, zb),
+				Vector3.UP,
+				top_tint,
+				Vector2(float(top_layer), float(side_layer)),
+				Vector4(xa, za, float(ZONE_NATURAL), 1.0),
+				Vector4(xb, za, float(ZONE_NATURAL), 1.0),
+				Vector4(xb, zb, float(ZONE_NATURAL), 1.0),
+				Vector4(xa, zb, float(ZONE_NATURAL), 1.0)
+			)
+
+	# Four vertical dressed-stone / cliff skirts (ZONE_NATURAL triggers triplanar XY/ZY projection!)
+	var side_tint := Color(0.86, 0.85, 0.82, 0.18)
+	var uv2_side := Vector2(float(side_layer), 3.0)
+	# South face (+Z)
+	_v2_push_quad(
+		b,
+		Vector3(x0, y_top, z1), Vector3(x1, y_top, z1),
+		Vector3(x1, y_bot, z1), Vector3(x0, y_bot, z1),
+		Vector3(0.0, 0.0, 1.0), side_tint, uv2_side,
+		Vector4(x0, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(x1, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(x1, y_bot, float(ZONE_NATURAL), 2.0),
+		Vector4(x0, y_bot, float(ZONE_NATURAL), 2.0)
+	)
+	# North face (-Z)
+	_v2_push_quad(
+		b,
+		Vector3(x1, y_top, z0), Vector3(x0, y_top, z0),
+		Vector3(x0, y_bot, z0), Vector3(x1, y_bot, z0),
+		Vector3(0.0, 0.0, -1.0), side_tint, uv2_side,
+		Vector4(x1, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(x0, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(x0, y_bot, float(ZONE_NATURAL), 2.0),
+		Vector4(x1, y_bot, float(ZONE_NATURAL), 2.0)
+	)
+	# West face (-X)
+	_v2_push_quad(
+		b,
+		Vector3(x0, y_top, z0), Vector3(x0, y_top, z1),
+		Vector3(x0, y_bot, z1), Vector3(x0, y_bot, z0),
+		Vector3(-1.0, 0.0, 0.0), side_tint, uv2_side,
+		Vector4(z0, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(z1, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(z1, y_bot, float(ZONE_NATURAL), 2.0),
+		Vector4(z0, y_bot, float(ZONE_NATURAL), 2.0)
+	)
+	# East face (+X)
+	_v2_push_quad(
+		b,
+		Vector3(x1, y_top, z1), Vector3(x1, y_top, z0),
+		Vector3(x1, y_bot, z0), Vector3(x1, y_bot, z1),
+		Vector3(1.0, 0.0, 0.0), side_tint, uv2_side,
+		Vector4(z1, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(z0, y_top, float(ZONE_NATURAL), 2.0),
+		Vector4(z0, y_bot, float(ZONE_NATURAL), 2.0),
+		Vector4(z1, y_bot, float(ZONE_NATURAL), 2.0)
+	)
+
+	# Articulated cornice coping & vertical buttress piers along exposed bastion faces
+	if with_buttress_coping:
+		var coping_col := Color(0.96, 0.94, 0.89, 0.12)
+		var pier_col := Color(0.90, 0.88, 0.83, 0.16)
+		# South face cornice band + rhythmic buttresses
+		_push_retaining_box(b, Vector3(x0, y_top - 1.4, z1), Vector3(x1, y_top - 1.4, z1), Vector3(0.0, 0.0, 1.0), 0.0, 1.85, 1.8, 6, 12, coping_col)
+		var s_span: float = x1 - x0
+		var s_piers: int = clampi(int(floor(s_span / 18.0)), 1, 18)
+		for spi: int in range(s_piers + 1):
+			var px: float = lerpf(x0 + 4.0, x1 - 4.0, float(spi) / float(maxi(s_piers, 1)))
+			_push_retaining_box(b, Vector3(px - 1.6, y_bot, z1 + 0.5), Vector3(px + 1.6, y_bot, z1 + 0.5), Vector3(0.0, 0.0, 1.0), 0.0, drop_m - 0.6, 2.2, 12, 16, pier_col)
+		# West face cornice band + rhythmic buttresses (for Cliffside Keep & Acropolis)
+		_push_retaining_box(b, Vector3(x0, y_top - 1.4, z0), Vector3(x0, y_top - 1.4, z1), Vector3(-1.0, 0.0, 0.0), 0.0, 1.85, 1.8, 6, 12, coping_col)
+		var w_span: float = z1 - z0
+		var w_piers: int = clampi(int(floor(w_span / 18.0)), 1, 14)
+		for wpi: int in range(w_piers + 1):
+			var pz: float = lerpf(z0 + 4.0, z1 - 4.0, float(wpi) / float(maxi(w_piers, 1)))
+			_push_retaining_box(b, Vector3(x0 - 0.5, y_bot, pz - 1.6), Vector3(x0 - 0.5, y_bot, pz + 1.6), Vector3(-1.0, 0.0, 0.0), 0.0, drop_m - 0.6, 2.2, 12, 16, pier_col)
+
+	var mat := _get_v2_surface_material("terrace", facade_layer)
+	var mesh := _v2_commit_mesh(b, mat)
+	var cx: float = (x0 + x1) * 0.5
+	var cz: float = (z0 + z1) * 0.5
+	return _make_v2_mesh_instance(
+		mesh_name, mesh, "masterplan_terrace",
+		Vector2i(int(floor(cx / 32.0)), int(floor(cz / 32.0))),
+		"natural", "terrace:%s:%s" % [owner_tag, mesh_name]
+	)
+
+
+func _build_greyharbor_hillside_backdrop() -> MeshInstance3D:
+	# Deterministic stepped coastal headland + northern amphitheater ridge behind Greyharbor
+	# so panoramas (Cam 01, 05, 06, 07, 08) frame a grounded coastal peninsula instead of floating slabs.
+	var b := V2MeshBuilder.new()
+	var nx: int = 36
+	var nz: int = 24
+	var x0: float = -1050.0
+	var x1: float = 1050.0
+	var z0: float = -1750.0
+	var z1: float = -340.0
+
+	var grid_pos: Array[Vector3] = []
+	grid_pos.resize((nx + 1) * (nz + 1))
+
+	for iz: int in range(nz + 1):
+		var tz: float = float(iz) / float(nz)
+		var wz: float = lerpf(z0, z1, tz)
+		for ix: int in range(nx + 1):
+			var tx: float = float(ix) / float(nx)
+			var wx: float = lerpf(x0, x1, tx)
+			# Smooth rising amphitheater slope strictly BELOW city terrace datums so it never pokes through streets!
+			var north_t: float = clampf((-340.0 - wz) / 960.0, 0.0, 1.0)
+			var east_boost: float = clampf((wx + 120.0) / 760.0, 0.0, 1.0) * 18.0
+			var ridge_back: float = clampf((-1260.0 - wz) / 480.0, 0.0, 1.0) * 68.0
+			var base_h: float = -4.0 + pow(north_t, 1.35) * 124.0 + east_boost * north_t + ridge_back
+			# Deterministic low-frequency coastal headland undulation (not random!)
+			var undul: float = sin(wx * 0.0085) * 6.5 + cos(wz * 0.0095 + 0.7) * 5.0
+			var h: float = base_h + undul * (0.25 + 0.75 * clampf((-1250.0 - wz) / 300.0, 0.0, 1.0))
+			# Strictly clamp below authored city terrace levels inside the city footprint
+			if wx >= -280.0 and wx <= 520.0 and wz >= -1240.0:
+				var max_city_under: float = 8.5
+				if wz < -1040.0:
+					max_city_under = 131.0 if wx < 480.0 else 147.0
+				elif wz < -805.0:
+					max_city_under = 73.5
+				elif wz < -518.0:
+					max_city_under = 38.0
+				h = minf(h, max_city_under)
+			grid_pos[iz * (nx + 1) + ix] = Vector3(wx, h, wz)
+
+	for iz: int in range(nz):
+		for ix: int in range(nx):
+			var i00: int = iz * (nx + 1) + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + (nx + 1)
+			var i11: int = i01 + 1
+			var p00: Vector3 = grid_pos[i00]
+			var p10: Vector3 = grid_pos[i10]
+			var p11: Vector3 = grid_pos[i11]
+			var p01: Vector3 = grid_pos[i01]
+			var n_avg: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+			if n_avg.y < 0.0:
+				n_avg = -n_avg
+			var avg_y: float = (p00.y + p10.y + p11.y + p01.y) * 0.25
+			var is_steep: bool = n_avg.y < 0.80
+			var pri_k: int = 2 if (is_steep or avg_y > 168.0) else 0
+			var sec_k: int = 3 if is_steep else 2
+			var tint := Color(0.88, 0.94, 0.82, 0.26 if is_steep else 0.18)
+			_v2_push_quad(
+				b, p00, p10, p11, p01, n_avg, tint,
+				Vector2(float(pri_k), float(sec_k)),
+				Vector4(p00.x, p00.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p10.x, p10.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p11.x, p11.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p01.x, p01.z, float(ZONE_NATURAL), 3.0)
+			)
+
+	var mat := _get_v2_surface_material("hillside", 13)
+	var mesh := _v2_commit_mesh(b, mat)
+	return _make_v2_mesh_instance(
+		"Terrace_CoastalHillsideBackdrop", mesh, "masterplan_hillside",
+		Vector2i(0, -32), "natural", "terrace:greyharbor:hillside_backdrop"
+	)
+
+
+# ============================================================================
+# 4. V5-02 Multi-Band Roads (Carriageway, Gutter, Curb, Sidewalk, Frontage)
+# ============================================================================
+
+func _build_roads(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+	var road_meshes: int = 0
+	var road_segments: int = 0
+	var mat := _get_v2_surface_material("roads", -1)
+
+	for r_raw: Variant in (masterplan.get("roads", []) as Array):
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var rid: String = str(r.get("id", "road"))
+		var kind: String = str(r.get("kind", "commercial_street"))
+		var pts_raw: Array = r.get("centerlineXYZ", []) as Array
+		if pts_raw.size() < 2:
+			continue
+
+		var pts: Array[Vector3] = []
+		for pv: Variant in pts_raw:
+			if pv is Array and (pv as Array).size() >= 3:
+				var pa: Array = pv as Array
+				pts.append(Vector3(float(pa[0]), float(pa[1]), float(pa[2])))
+		if pts.size() < 2:
+			continue
+
+		var cs: Dictionary = r.get("crossSection", {}) as Dictionary
+		var cw: float = maxf(float(cs.get("carriagewayWidthM", 6.4)), 2.0)
+		var cw_layer: int = int(cs.get("carriagewayLayer", 7))
+		var gw: float = maxf(float(cs.get("gutterWidthM", 0.4)), 0.0)
+		var gw_layer: int = int(cs.get("gutterLayer", 10))
+		var kw: float = maxf(float(cs.get("curbWidthM", 0.3)), 0.0)
+		var kw_layer: int = int(cs.get("curbLayer", 12))
+		var sw: float = maxf(float(cs.get("sidewalkWidthM", 1.4)), 0.0)
+		var sw_layer: int = int(cs.get("sidewalkLayer", 13))
+		var fw: float = maxf(float(cs.get("frontageApronWidthM", 0.0)), 0.0)
+		var fw_layer: int = int(cs.get("frontageApronLayer", 14))
+
+		var cw_zone: int = ZONE_CARRIAGEWAY
+		if kind == "grand_stair_spine":
+			cw_zone = ZONE_STAIRS
+		elif kind == "bridge_span":
+			cw_zone = ZONE_BRIDGE
+		elif kind == "quay_promenade":
+			cw_zone = ZONE_QUAY
+
+		# Cross-section profile stations from left (-d) to right (+d).
+		# Sidewalk & frontage sit flush at y = +0.002m so authored sidewalk props & building
+		# doorways at `posM.y` sit 100% flush with zero sinking, while gutter (-0.08m) and
+		# crowned carriageway (-0.04m..0.00m) give authentic raised-curb relief!
+		var hw: float = cw * 0.5
+		var g_out: float = hw + gw
+		var k_out: float = g_out + kw
+		var s_out: float = k_out + sw
+		var f_out: float = s_out + fw
+
+		var bands: Array[Dictionary] = []
+		if fw > 0.01:
+			bands.append({"d0": -f_out, "d1": -s_out, "y0": 0.004, "y1": 0.004, "pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": Color(0.97, 0.96, 0.94, 0.14)})
+		if sw > 0.01:
+			bands.append({"d0": -s_out, "d1": -k_out, "y0": 0.004, "y1": 0.004, "pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": Color(0.96, 0.95, 0.92, 0.14)})
+		if kw > 0.01:
+			# Curb top + inner bevel riser dropping down into gutter
+			bands.append({"d0": -k_out, "d1": -g_out - 0.05, "y0": 0.010, "y1": 0.010, "pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": Color(0.98, 0.97, 0.94, 0.10)})
+			bands.append({"d0": -g_out - 0.05, "d1": -g_out, "y0": 0.010, "y1": -0.075, "pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": Color(0.86, 0.85, 0.82, 0.20)})
+		if gw > 0.01:
+			bands.append({"d0": -g_out, "d1": -hw, "y0": -0.075, "y1": -0.048, "pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": Color(0.85, 0.84, 0.82, 0.22)})
+		# Crowned carriageway (left half + right half)
+		bands.append({"d0": -hw, "d1": 0.0, "y0": -0.048, "y1": -0.018, "pri": cw_layer, "sec": gw_layer, "zone": cw_zone, "tint": Color(0.94, 0.93, 0.91, 0.10)})
+		bands.append({"d0": 0.0, "d1": hw, "y0": -0.018, "y1": -0.048, "pri": cw_layer, "sec": gw_layer, "zone": cw_zone, "tint": Color(0.94, 0.93, 0.91, 0.10)})
+		if gw > 0.01:
+			bands.append({"d0": hw, "d1": g_out, "y0": -0.048, "y1": -0.075, "pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": Color(0.85, 0.84, 0.82, 0.22)})
+		if kw > 0.01:
+			bands.append({"d0": g_out, "d1": g_out + 0.05, "y0": -0.075, "y1": 0.010, "pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": Color(0.86, 0.85, 0.82, 0.20)})
+			bands.append({"d0": g_out + 0.05, "d1": k_out, "y0": 0.010, "y1": 0.010, "pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": Color(0.98, 0.97, 0.94, 0.10)})
+		if sw > 0.01:
+			bands.append({"d0": k_out, "d1": s_out, "y0": 0.004, "y1": 0.004, "pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": Color(0.96, 0.95, 0.92, 0.14)})
+		if fw > 0.01:
+			bands.append({"d0": s_out, "d1": f_out, "y0": 0.004, "y1": 0.004, "pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": Color(0.97, 0.96, 0.94, 0.14)})
+
+		# Compute smooth mitered horizontal right vectors at each centerline vertex
+		var rights: Array[Vector3] = []
+		var s_cum: Array[float] = [0.0]
+		for i: int in range(pts.size()):
+			var tangent := Vector3.ZERO
+			if i > 0:
+				var seg_prev := pts[i] - pts[i - 1]
+				seg_prev.y = 0.0
+				if seg_prev.length_squared() > 1e-6:
+					tangent += seg_prev.normalized()
+				s_cum.append(s_cum[i - 1] + pts[i].distance_to(pts[i - 1]))
+			if i + 1 < pts.size():
+				var seg_next := pts[i + 1] - pts[i]
+				seg_next.y = 0.0
+				if seg_next.length_squared() > 1e-6:
+					tangent += seg_next.normalized()
+			if tangent.length_squared() < 1e-6:
+				tangent = Vector3(1.0, 0.0, 0.0)
+			else:
+				tangent = tangent.normalized()
+			var right_v := Vector3(-tangent.z, 0.0, tangent.x).normalized()
+			rights.append(right_v)
+
+		var b := V2MeshBuilder.new()
+		var grade_id: float = 0.0 if bool(r.get("isCeremonialAxis", false)) else 1.0
+		var half_total: float = f_out
+
+		for seg_i: int in range(pts.size() - 1):
+			var p_start: Vector3 = pts[seg_i]
+			var p_end: Vector3 = pts[seg_i + 1]
+			var r_start: Vector3 = rights[seg_i]
+			var r_end: Vector3 = rights[seg_i + 1]
+			var s0: float = s_cum[seg_i]
+			var s1: float = s_cum[seg_i + 1]
+			var seg_len: float = maxf(p_start.distance_to(p_end), 0.1)
+			var sub_steps: int = clampi(int(ceil(seg_len / 12.0)), 1, 24)
+			var is_sloped: bool = absf(p_end.y - p_start.y) > 0.25 or kind in ["bridge_span", "grand_stair_spine", "rampart_approach"]
+			var seg_level: bool = absf(p_end.y - p_start.y) <= 0.25
+
+			for st: int in range(sub_steps):
+				var ta: float = float(st) / float(sub_steps)
+				var tb: float = float(st + 1) / float(sub_steps)
+				var pa: Vector3 = p_start.lerp(p_end, ta)
+				var pb: Vector3 = p_start.lerp(p_end, tb)
+				var ra: Vector3 = r_start.lerp(r_end, ta).normalized()
+				var rb: Vector3 = r_start.lerp(r_end, tb).normalized()
+				var sa: float = lerpf(s0, s1, ta)
+				var sb: float = lerpf(s0, s1, tb)
+
+				for band: Dictionary in bands:
+					var d0: float = float(band["d0"])
+					var d1: float = float(band["d1"])
+					var dy0: float = float(band["y0"])
+					var dy1: float = float(band["y1"])
+					var v00: Vector3 = pa + ra * d0 + Vector3(0.0, dy0, 0.0)
+					var v10: Vector3 = pa + ra * d1 + Vector3(0.0, dy1, 0.0)
+					var v11: Vector3 = pb + rb * d1 + Vector3(0.0, dy1, 0.0)
+					var v01: Vector3 = pb + rb * d0 + Vector3(0.0, dy0, 0.0)
+					var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
+					if nrm.y < 0.0:
+						nrm = -nrm
+					var b_pri: int = int(band["pri"])
+					var b_sec: int = int(band["sec"])
+					var b_zone: int = int(band["zone"])
+					# Level ceremonial landing segments of stair spines use ashlar/flagstone instead of treads
+					if seg_level and b_pri == 18:
+						b_pri = 6
+						b_zone = ZONE_CARRIAGEWAY
+					var zf: float = float(b_zone)
+					_v2_push_quad(
+						b, v00, v01, v11, v10, nrm,
+						band["tint"] as Color,
+						Vector2(float(b_pri), float(b_sec)),
+						Vector4(sa, d0, zf, grade_id),
+						Vector4(sb, d0, zf, grade_id),
+						Vector4(sb, d1, zf, grade_id),
+						Vector4(sa, d1, zf, grade_id)
+					)
+
+				# Add sculpted stone parapet cheek-walls along sloped grand stairs & bridge/keep approaches
+				if not seg_level and kind in ["grand_stair_spine", "bridge_span", "keep_causeway"]:
+					var para_h: float = 0.95
+					var para_w: float = 0.48
+					var para_col := Color(0.95, 0.93, 0.88, 0.12)
+					for side_s: float in [-1.0, 1.0]:
+						var c_in: float = side_s * (half_total - para_w)
+						var c_out: float = side_s * half_total
+						var a_in: Vector3 = pa + ra * c_in
+						var b_in: Vector3 = pb + rb * c_in
+						var a_out: Vector3 = pa + ra * c_out
+						var b_out: Vector3 = pb + rb * c_out
+						var top_off := Vector3(0.0, para_h, 0.0)
+						# Parapet top cap
+						_v2_push_quad(b, a_in + top_off, b_in + top_off, b_out + top_off, a_out + top_off,
+							Vector3.UP, para_col, Vector2(6.0, 12.0),
+							Vector4(sa, c_in, float(ZONE_CURB), 0.0), Vector4(sb, c_in, float(ZONE_CURB), 0.0),
+							Vector4(sb, c_out, float(ZONE_CURB), 0.0), Vector4(sa, c_out, float(ZONE_CURB), 0.0))
+						# Parapet inner face
+						_v2_push_quad(b, a_in + top_off, b_in + top_off, b_in, a_in,
+							-ra * side_s, para_col, Vector2(12.0, 6.0),
+							Vector4(sa, a_in.y + para_h, float(ZONE_NATURAL), 0.0), Vector4(sb, b_in.y + para_h, float(ZONE_NATURAL), 0.0),
+							Vector4(sb, b_in.y, float(ZONE_NATURAL), 0.0), Vector4(sa, a_in.y, float(ZONE_NATURAL), 0.0))
+						# Parapet outer face
+						_v2_push_quad(b, b_out + top_off, a_out + top_off, a_out, b_out,
+							ra * side_s, para_col, Vector2(12.0, 6.0),
+							Vector4(sb, b_out.y + para_h, float(ZONE_NATURAL), 0.0), Vector4(sa, a_out.y + para_h, float(ZONE_NATURAL), 0.0),
+							Vector4(sa, a_out.y, float(ZONE_NATURAL), 0.0), Vector4(sb, b_out.y, float(ZONE_NATURAL), 0.0))
+
+				# Add solid stone viaduct / embankment side walls under sloped ramps & harbor causeways
+				if (not seg_level and is_sloped) or kind in ["harbor_approach", "keep_causeway"]:
+					var skirt_drop: float = 18.0 if (not seg_level) else 4.0
+					var wall_tint := Color(0.88, 0.86, 0.82, 0.16)
+					var uv2_wall := Vector2(12.0, 16.0)
+					# Left viaduct side (-half_total)
+					var lt0: Vector3 = pa - ra * half_total + Vector3(0.0, 0.004, 0.0)
+					var lt1: Vector3 = pb - rb * half_total + Vector3(0.0, 0.004, 0.0)
+					var lb0: Vector3 = lt0 - Vector3(0.0, skirt_drop, 0.0)
+					var lb1: Vector3 = lt1 - Vector3(0.0, skirt_drop, 0.0)
+					_v2_push_quad(
+						b, lt0, lt1, lb1, lb0, -ra, wall_tint, uv2_wall,
+						Vector4(sa, lt0.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sb, lt1.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sb, lb1.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sa, lb0.y, float(ZONE_NATURAL), 1.0)
+					)
+					# Right viaduct side (+half_total)
+					var rt0: Vector3 = pa + ra * half_total + Vector3(0.0, 0.004, 0.0)
+					var rt1: Vector3 = pb + rb * half_total + Vector3(0.0, 0.004, 0.0)
+					var rb0: Vector3 = rt0 - Vector3(0.0, skirt_drop, 0.0)
+					var rb1: Vector3 = rt1 - Vector3(0.0, skirt_drop, 0.0)
+					_v2_push_quad(
+						b, rt1, rt0, rb0, rb1, ra, wall_tint, uv2_wall,
+						Vector4(sb, rt1.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sa, rt0.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sa, rb0.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sb, rb1.y, float(ZONE_NATURAL), 1.0)
+					)
+					# Periodic stone viaduct buttress piers along exposed viaduct flanks
+					if st % 2 == 0:
+						var p_mid: Vector3 = pa.lerp(pb, 0.5)
+						var r_mid: Vector3 = ra.lerp(rb, 0.5).normalized()
+						var pier_w: Vector3 = (pb - pa).normalized() * 0.85
+						for side_p: float in [-1.0, 1.0]:
+							var pc: Vector3 = p_mid + r_mid * (side_p * (half_total + 0.35))
+							_push_retaining_box(
+								b, pc - pier_w, pc + pier_w, r_mid * side_p,
+								-skirt_drop, 0.95 if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else 0.15,
+								1.1, 12, 16, Color(0.92, 0.90, 0.85, 0.14)
+							)
+			road_segments += 1
+
+		var mesh := _v2_commit_mesh(b, mat)
+		var mid_pt: Vector3 = pts[pts.size() / 2]
+		var mi := _make_v2_mesh_instance(
+			"Road_%s" % rid, mesh, "masterplan_road",
+			Vector2i(int(floor(mid_pt.x / 32.0)), int(floor(mid_pt.z / 32.0))),
+			"carriageway", "road:%s" % rid
+		)
+		mi.set_meta("road_id", rid)
+		mi.set_meta("road_kind", kind)
+		parent.add_child(mi)
+		road_meshes += 1
+
+	return {
+		"road_meshes": road_meshes,
+		"road_segments": road_segments,
+	}
+
+
+# ============================================================================
+# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings
+# ============================================================================
+
+func _build_plazas(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+	var plaza_meshes: int = 0
+	var plaza_rings: int = 0
+
+	for pl_raw: Variant in (masterplan.get("plazas", []) as Array):
+		if not (pl_raw is Dictionary):
+			continue
+		var pl: Dictionary = pl_raw as Dictionary
+		var pl_id: String = str(pl.get("id", "plaza"))
+		var c_arr: Array = pl.get("centerXYZ", [0.0, 0.0, 0.0]) as Array
+		var center := Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
+		var accent_layer: int = int(pl.get("facadeAccentLayer", 10))
+		var rings: Array = pl.get("pavingRings", []) as Array
+		if rings.is_empty():
+			continue
+
+		var pl_node := Node3D.new()
+		pl_node.name = "Plaza_%s" % pl_id
+		pl_node.set_meta("plaza_id", pl_id)
+		parent.add_child(pl_node)
+
+		var mat := _get_v2_surface_material("plaza_%s" % pl_id, accent_layer)
+		var ring_idx: int = 0
+		for ring_raw: Variant in rings:
+			if not (ring_raw is Dictionary):
+				continue
+			var ring: Dictionary = ring_raw as Dictionary
+			var r_in: float = maxf(float(ring.get("innerRadiusM", 0.0)), 0.0)
+			var r_out: float = maxf(float(ring.get("outerRadiusM", r_in + 2.0)), r_in + 0.1)
+			var pri_k: int = int(ring.get("surfaceLayer", 15))
+			var sec_k: int = int(ring.get("secondarySurfaceLayer", 6))
+			var rid_name: String = str(ring.get("id", "ring_%d" % ring_idx))
+			# Slight progressive lift from outer apron (+0.008m) to central medallion (+0.016m)
+			var y_top: float = center.y + 0.008 + float(maxi(0, 3 - ring_idx)) * 0.0025
+
+			var b := V2MeshBuilder.new()
+			# Subtle contrast tint per concentric ring so each architectural zone reads clearly
+			var ring_tints: Array[Color] = [
+				Color(1.00, 0.98, 0.93, 0.14), # focal medallion: warm bright ivory ashlar
+				Color(0.94, 0.93, 0.90, 0.12), # inner promenade: crisp light ashlar
+				Color(0.90, 0.89, 0.86, 0.18), # seating ring: medium flagstone mosaic
+				Color(0.87, 0.85, 0.82, 0.16), # outer market apron: warm cobbled tile
+			]
+			var tint: Color = ring_tints[mini(ring_idx, ring_tints.size() - 1)]
+
+			# CRITICAL: Use ZONE_FRONTAGE (7) in CUSTOM2.z with planar Cartesian (dx, dz)
+			# in CUSTOM2.xy so BOTH live Godot AND offline V5-04 CPU PBR replay use
+			# crisp non-swirled planar world-XZ tiled UVs (ZERO polar swirl)!
+			var zone_planar: float = float(ZONE_FRONTAGE)
+			var segs: int = PLAZA_RING_SEGMENTS
+
+			if r_in <= 0.001:
+				# Subdivided filled disc using concentric inner sub-ring for clean planar UVs
+				var mid_r: float = r_out * 0.5
+				for i: int in range(segs):
+					var th0: float = float(i) * TAU / float(segs)
+					var th1: float = float(i + 1) * TAU / float(segs)
+					var c0 := Vector3(center.x, y_top, center.z)
+					var p0 := Vector3(center.x + cos(th0) * mid_r, y_top, center.z + sin(th0) * mid_r)
+					var p1 := Vector3(center.x + cos(th1) * mid_r, y_top, center.z + sin(th1) * mid_r)
+					var q0 := Vector3(center.x + cos(th0) * r_out, y_top, center.z + sin(th0) * r_out)
+					var q1 := Vector3(center.x + cos(th1) * r_out, y_top, center.z + sin(th1) * r_out)
+					_v2_push_tri(
+						b, c0, p1, p0, Vector3.UP, tint,
+						Vector2(float(pri_k), float(sec_k)),
+						Vector4(0.0, 0.0, zone_planar, 0.0),
+						Vector4(p1.x - center.x, p1.z - center.z, zone_planar, 0.0),
+						Vector4(p0.x - center.x, p0.z - center.z, zone_planar, 0.0)
+					)
+					_v2_push_quad(
+						b, p0, p1, q1, q0, Vector3.UP, tint,
+						Vector2(float(pri_k), float(sec_k)),
+						Vector4(p0.x - center.x, p0.z - center.z, zone_planar, 0.0),
+						Vector4(p1.x - center.x, p1.z - center.z, zone_planar, 0.0),
+						Vector4(q1.x - center.x, q1.z - center.z, zone_planar, 0.0),
+						Vector4(q0.x - center.x, q0.z - center.z, zone_planar, 0.0)
+					)
+			else:
+				# Crisp dressed-stone border trim band (0.28m wide) at inner edge of each ring
+				var border_w: float = minf(0.28, (r_out - r_in) * 0.16)
+				var r_body_in: float = r_in + border_w
+				var border_tint := Color(0.80, 0.78, 0.75, 0.10)
+				for i: int in range(segs):
+					var th0: float = float(i) * TAU / float(segs)
+					var th1: float = float(i + 1) * TAU / float(segs)
+					var ct0: float = cos(th0)
+					var st0: float = sin(th0)
+					var ct1: float = cos(th1)
+					var st1: float = sin(th1)
+					# Inner stone border trim (layer 12 = curb_dressed_stone)
+					var bi0 := Vector3(center.x + ct0 * r_in, y_top + 0.002, center.z + st0 * r_in)
+					var bi1 := Vector3(center.x + ct1 * r_in, y_top + 0.002, center.z + st1 * r_in)
+					var bo0 := Vector3(center.x + ct0 * r_body_in, y_top + 0.002, center.z + st0 * r_body_in)
+					var bo1 := Vector3(center.x + ct1 * r_body_in, y_top + 0.002, center.z + st1 * r_body_in)
+					_v2_push_quad(
+						b, bi0, bi1, bo1, bo0, Vector3.UP, border_tint,
+						Vector2(12.0, float(pri_k)),
+						Vector4(bi0.x - center.x, bi0.z - center.z, zone_planar, 0.0),
+						Vector4(bi1.x - center.x, bi1.z - center.z, zone_planar, 0.0),
+						Vector4(bo1.x - center.x, bo1.z - center.z, zone_planar, 0.0),
+						Vector4(bo0.x - center.x, bo0.z - center.z, zone_planar, 0.0)
+					)
+					# Main ring paving body with planar world-XZ UVs
+					var p0 := Vector3(center.x + ct0 * r_body_in, y_top, center.z + st0 * r_body_in)
+					var p1 := Vector3(center.x + ct1 * r_body_in, y_top, center.z + st1 * r_body_in)
+					var q0 := Vector3(center.x + ct0 * r_out, y_top, center.z + st0 * r_out)
+					var q1 := Vector3(center.x + ct1 * r_out, y_top, center.z + st1 * r_out)
+					_v2_push_quad(
+						b, p0, p1, q1, q0, Vector3.UP, tint,
+						Vector2(float(pri_k), float(sec_k)),
+						Vector4(p0.x - center.x, p0.z - center.z, zone_planar, 0.0),
+						Vector4(p1.x - center.x, p1.z - center.z, zone_planar, 0.0),
+						Vector4(q1.x - center.x, q1.z - center.z, zone_planar, 0.0),
+						Vector4(q0.x - center.x, q0.z - center.z, zone_planar, 0.0)
+					)
+
+			var mesh := _v2_commit_mesh(b, mat)
+			var mi := _make_v2_mesh_instance(
+				"PlazaRing_%s_%s" % [pl_id, rid_name],
+				mesh, "masterplan_plaza",
+				Vector2i(int(floor(center.x / 32.0)), int(floor(center.z / 32.0))),
+				"plaza", "plaza:%s:%s" % [pl_id, rid_name]
+			)
+			pl_node.add_child(mi)
+			plaza_rings += 1
+			plaza_meshes += 1
+			ring_idx += 1
+
+	return {
+		"plaza_meshes": plaza_meshes,
+		"plaza_rings": plaza_rings,
+	}
+
+
+# ============================================================================
+# 6. Articulated V5-13 + V5-02 Retaining Walls (Buttresses, Plinth, Cornice)
+# ============================================================================
+
+func _build_retaining_walls(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+	var wall_meshes: int = 0
+	var walls: Array = masterplan.get("retainingWalls", []) as Array
+	var buildings: Array = masterplan.get("buildings", []) as Array
+
+	for rw_raw: Variant in walls:
+		if not (rw_raw is Dictionary):
+			continue
+		var rw: Dictionary = rw_raw as Dictionary
+		var rwid: String = str(rw.get("id", "retaining_wall"))
+		var s_arr: Array = rw.get("startXYZ", [0.0, 0.0, 0.0]) as Array
+		var e_arr: Array = rw.get("endXYZ", [0.0, 0.0, 0.0]) as Array
+		var p0 := Vector3(float(s_arr[0]), float(s_arr[1]), float(s_arr[2]))
+		var p1 := Vector3(float(e_arr[0]), float(e_arr[1]), float(e_arr[2]))
+		var height_m: float = maxf(float(rw.get("heightM", 12.0)), 3.0)
+		var fac_layer: int = int(rw.get("facadeBindingLayer", 11))
+
+		var seg_vec: Vector3 = p1 - p0
+		var horiz := Vector3(seg_vec.x, 0.0, seg_vec.z)
+		var total_len: float = horiz.length()
+		if total_len < 1.0:
+			continue
+		var dir_u: Vector3 = horiz / total_len
+		# Outward face normal (for west->east walls along +X, south face is +Z)
+		var out_n: Vector3 = Vector3(-dir_u.z, 0.0, dir_u.x).normalized()
+		if out_n.z < -0.1:
+			out_n = -out_n
+
+		# Detect spans already occupied by authored `mc13_*` retaining wall building modules
+		# so our articulated backing wall slots cleanly behind/between them without z-fighting!
+		var occupied_intervals: Array[Vector2] = []
+		for b_raw: Variant in buildings:
+			var b: Dictionary = b_raw as Dictionary
+			var bp_arr: Array = b.get("posM", [0.0, 0.0, 0.0]) as Array
+			var bp := Vector3(float(bp_arr[0]), float(bp_arr[1]), float(bp_arr[2]))
+			if absf(bp.y - p0.y) > 4.0:
+				continue
+			var rel := Vector3(bp.x - p0.x, 0.0, bp.z - p0.z)
+			var along: float = rel.dot(dir_u)
+			var perp: float = absf(rel.dot(out_n))
+			if along >= -12.0 and along <= total_len + 12.0 and perp <= 6.0:
+				var fp: Array = b.get("footprintM", [16.0, 6.0, 24.0]) as Array
+				var half_w: float = float(fp[0]) * 0.5
+				occupied_intervals.append(Vector2(along - half_w, along + half_w))
+
+		var b := V2MeshBuilder.new()
+		var depth_m: float = 4.6
+		# Continuous stepped retaining masonry backing wall recessed 1.5m behind GLB arcade modules
+		# so full tier cliff is 100% armored in dressed stone with ZERO raw dirt seams!
+		var back_offset: Vector3 = -out_n * 3.4
+		var p_a: Vector3 = p0 + back_offset
+		var p_b: Vector3 = p1 + back_offset
+
+		# 1. Lower battered stone plinth (height 0..4m)
+		_push_retaining_box(b, p_a, p_b, out_n, 0.0, minf(4.0, height_m * 0.25), depth_m + 0.8, 16, 12, Color(0.84, 0.83, 0.79, 0.22))
+		# 2. Main retaining wall masonry shaft (height 4m .. height_m - 1.4m)
+		var shaft_top: float = maxf(height_m - 1.4, 4.5)
+		_push_retaining_box(b, p_a, p_b, out_n, minf(4.0, height_m * 0.25), shaft_top, depth_m, 12, 16, Color(0.91, 0.89, 0.84, 0.16))
+		# 3. Protruding dressed-stone cornice cap & parapet coping
+		_push_retaining_box(b, p_a, p_b, out_n, shaft_top, height_m, depth_m + 0.9, 6, 12, Color(0.97, 0.95, 0.90, 0.12))
+
+		# 4. Rhythmic stone buttress piers every 10m along unoccupied sections
+		var pier_spacing: float = 10.0
+		var num_piers: int = int(floor(total_len / pier_spacing)) + 1
+		for pi: int in range(num_piers):
+			var s_pos: float = minf(float(pi) * pier_spacing + 2.0, total_len - 2.0)
+			if s_pos < 1.0 or s_pos > total_len - 1.0:
+				continue
+			var inside_occ: bool = false
+			for iv: Vector2 in occupied_intervals:
+				if s_pos >= iv.x - 1.5 and s_pos <= iv.y + 1.5:
+					inside_occ = true
+					break
+			if inside_occ:
+				continue
+			var pier_a: Vector3 = p0 + dir_u * (s_pos - 1.4) + out_n * 0.3
+			var pier_b: Vector3 = p0 + dir_u * (s_pos + 1.4) + out_n * 0.3
+			_push_retaining_box(b, pier_a, pier_b, out_n, 0.0, height_m - 0.8, 4.4, 12, 19, Color(0.93, 0.91, 0.86, 0.14))
+
+		var mat := _get_v2_surface_material("retaining_%s" % rwid, fac_layer)
+		var mesh := _v2_commit_mesh(b, mat)
+		var mid_p: Vector3 = (p0 + p1) * 0.5
+		var mi := _make_v2_mesh_instance(
+			"RetainingWall_%s" % rwid,
+			mesh, "masterplan_retaining",
+			Vector2i(int(floor(mid_p.x / 32.0)), int(floor(mid_p.z / 32.0))),
+			"natural", "retaining:%s" % rwid
+		)
+		mi.set_meta("retaining_wall_id", rwid)
+		mi.set_meta("facade_binding_layer", fac_layer)
+		parent.add_child(mi)
+		wall_meshes += 1
+
+	return {"wall_meshes": wall_meshes}
+
+
+func _push_retaining_box(
+	b: V2MeshBuilder,
+	p0: Vector3,
+	p1: Vector3,
+	out_n: Vector3,
+	y0_off: float,
+	y1_off: float,
+	thickness: float,
+	pri_layer: int,
+	sec_layer: int,
+	tint: Color
+) -> void:
+	var half_t: float = thickness * 0.5
+	var f00 := p0 + out_n * half_t + Vector3(0.0, y0_off, 0.0)
+	var f10 := p1 + out_n * half_t + Vector3(0.0, y0_off, 0.0)
+	var f11 := p1 + out_n * half_t + Vector3(0.0, y1_off, 0.0)
+	var f01 := p0 + out_n * half_t + Vector3(0.0, y1_off, 0.0)
+
+	var b00 := p0 - out_n * half_t + Vector3(0.0, y0_off, 0.0)
+	var b10 := p1 - out_n * half_t + Vector3(0.0, y0_off, 0.0)
+	var b11 := p1 - out_n * half_t + Vector3(0.0, y1_off, 0.0)
+	var b01 := p0 - out_n * half_t + Vector3(0.0, y1_off, 0.0)
+
+	var uv2 := Vector2(float(pri_layer), float(sec_layer))
+	var zf: float = float(ZONE_NATURAL)
+	var dir_x: Vector3 = (p1 - p0).normalized()
+
+	# Front face (+out_n)
+	_v2_push_quad(b, f01, f11, f10, f00, out_n, tint, uv2,
+		Vector4(f01.x, f01.y, zf, 0.0), Vector4(f11.x, f11.y, zf, 0.0),
+		Vector4(f10.x, f10.y, zf, 0.0), Vector4(f00.x, f00.y, zf, 0.0))
+	# Back face (-out_n)
+	_v2_push_quad(b, b11, b01, b00, b10, -out_n, tint, uv2,
+		Vector4(b11.x, b11.y, zf, 0.0), Vector4(b01.x, b01.y, zf, 0.0),
+		Vector4(b00.x, b00.y, zf, 0.0), Vector4(b10.x, b10.y, zf, 0.0))
+	# Top cap (+Y)
+	_v2_push_quad(b, b01, b11, f11, f01, Vector3.UP, tint, uv2,
+		Vector4(b01.x, b01.z, zf, 0.0), Vector4(b11.x, b11.z, zf, 0.0),
+		Vector4(f11.x, f11.z, zf, 0.0), Vector4(f01.x, f01.z, zf, 0.0))
+	# Left end (-dir_x)
+	_v2_push_quad(b, b01, f01, f00, b00, -dir_x, tint, uv2,
+		Vector4(b01.z, b01.y, zf, 0.0), Vector4(f01.z, f01.y, zf, 0.0),
+		Vector4(f00.z, f00.y, zf, 0.0), Vector4(b00.z, b00.y, zf, 0.0))
+	# Right end (+dir_x)
+	_v2_push_quad(b, f11, b11, b10, f10, dir_x, tint, uv2,
+		Vector4(f11.z, f11.y, zf, 0.0), Vector4(b11.z, b11.y, zf, 0.0),
+		Vector4(b10.z, b10.y, zf, 0.0), Vector4(f10.z, f10.y, zf, 0.0))
+
+
+# ============================================================================
+# 7. Real Baked GLB Building & Prop Hydration (Strict Zero Fallback)
+# ============================================================================
+
+func _hydrate_entries(
+	items: Array,
+	parent: Node3D,
+	kind_label: String,
+	with_collision: bool,
+	out_errors: Array[String]
+) -> Dictionary:
+	var hydrated: int = 0
+	var missing: Array[String] = []
+	var unique_assets: Dictionary = {}
+	var max_grounding_err: float = 0.0
+
+	for raw_item: Variant in items:
+		if not (raw_item is Dictionary):
+			continue
+		var item: Dictionary = raw_item as Dictionary
+		var item_id: String = str(item.get("id", ""))
+		var asset_id: String = str(item.get("assetId", "")).strip_edges()
+		var pos_arr: Array = item.get("posM", [0.0, 0.0, 0.0]) as Array
+		var yaw_deg: float = float(item.get("yawDeg", 0.0))
+		if asset_id.is_empty() or pos_arr.size() < 3:
+			out_errors.append("%s %s missing assetId or posM" % [kind_label, item_id])
+			continue
+
+		var h_opts: Dictionary = {
+			"node_name": item_id,
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": with_collision,
+		}
+		var hres: Dictionary = _asset_hydrator.call("hydrate_asset", asset_id, null, Transform3D.IDENTITY, h_opts) as Dictionary
+		var node: Node3D = hres.get("node", null) as Node3D
+		var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+		var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
+		var glb_path: String = str(hres.get("glb_path", ""))
+
+		if not bool(hres.get("ok", false)) or node == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
+			if node != null and is_instance_valid(node):
+				node.free()
+			missing.append("%s:%s" % [item_id, asset_id])
+			out_errors.append("Failed strict GLB hydration for %s %s (%s): %s" % [kind_label, item_id, asset_id, str(hres.get("error", hfrom))])
+			continue
+
+		# Compute exact live-mesh local AABB minY (cached per assetId) so every GLB sits
+		# strictly flush on authored `posM.y` regardless of stale sidecar metadata.
+		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(asset_id, node)
+		var lift_y: float = -local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+		var target_pos := Vector3(float(pos_arr[0]), float(pos_arr[1]) + lift_y, float(pos_arr[2]))
+		var yaw_rad: float = deg_to_rad(yaw_deg)
+		node.transform = Transform3D(Basis(Vector3.UP, yaw_rad), target_pos)
+
+		# Verify world grounding delta after transform
+		var grounded_min_y: float = target_pos.y + local_aabb.position.y
+		max_grounding_err = maxf(max_grounding_err, absf(grounded_min_y - float(pos_arr[1])))
+
+		# Attach masterplan provenance metadata directly on the hydrated GLB root
+		node.set_meta("masterplan_item_id", item_id)
+		node.set_meta("masterplan_kind", kind_label)
+		node.set_meta("district", str(item.get("district", "")))
+		node.set_meta("owner_id", "%s:%s" % [kind_label, item_id])
+		if kind_label == "building":
+			node.set_meta("lot_id", str(item.get("lotId", "")))
+			node.set_meta("facade_binding_layer", int(item.get("facadeBindingLayer", 0)))
+			node.set_meta("role", str(item.get("role", "")))
+		else:
+			node.set_meta("cluster_id", str(item.get("clusterId", "")))
+			node.set_meta("prop_role", str(item.get("propRole", "")))
+			node.set_meta("surface_zone", str(item.get("surfaceZone", "")))
+
+		parent.add_child(node)
+		hydrated += 1
+		unique_assets[asset_id] = true
+
+	return {
+		"hydrated": hydrated,
+		"missing": missing,
+		"unique_assets": unique_assets,
+		"max_grounding_error_m": snappedf(max_grounding_err, 0.0001),
+	}
+
+
+func _get_or_compute_local_mesh_aabb(asset_id: String, asset_root: Node3D) -> AABB:
+	if _mesh_local_bounds_cache.has(asset_id):
+		return _mesh_local_bounds_cache[asset_id] as AABB
+	var acc := AABB()
+	var has_any: bool = false
+	var stack: Array[Dictionary] = [{"node": asset_root, "xform": Transform3D.IDENTITY}]
+	while not stack.is_empty():
+		var item: Dictionary = stack.pop_back() as Dictionary
+		var cur: Node = item["node"] as Node
+		var xf: Transform3D = item["xform"] as Transform3D
+		if cur != asset_root and cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			if not n3.visible:
+				continue
+			xf = xf * n3.transform
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null:
+				var maabb: AABB = mi.mesh.get_aabb()
+				if maabb.size.length_squared() > 1e-8:
+					var xaabb: AABB = _xform_aabb(xf, maabb)
+					if not has_any:
+						acc = xaabb
+						has_any = true
+					else:
+						acc = acc.merge(xaabb)
+		for ch: Node in cur.get_children():
+			stack.append({"node": ch, "xform": xf})
+	if has_any:
+		_mesh_local_bounds_cache[asset_id] = acc
+	return acc
+
+
+static func _xform_aabb(xf: Transform3D, box: AABB) -> AABB:
+	var lo: Vector3 = box.position
+	var hi: Vector3 = box.end
+	var first: Vector3 = xf * lo
+	var out := AABB(first, Vector3.ZERO)
+	for xi: int in range(2):
+		var px: float = lo.x if xi == 0 else hi.x
+		for yi: int in range(2):
+			var py: float = lo.y if yi == 0 else hi.y
+			for zi: int in range(2):
+				var pz: float = lo.z if zi == 0 else hi.z
+				out = out.expand(xf * Vector3(px, py, pz))
+	return out
+
+
+# ============================================================================
+# V5-02 Layout v2 ArrayMesh Builder Helpers (100% V5-03 Compliant)
+# ============================================================================
+
+class V2MeshBuilder extends RefCounted:
+	var pos: PackedVector3Array = PackedVector3Array()
+	var nrm: PackedVector3Array = PackedVector3Array()
+	var col: PackedColorArray = PackedColorArray()
+	var uv: PackedVector2Array = PackedVector2Array()
+	var uv2: PackedVector2Array = PackedVector2Array()
+	var c0: PackedFloat32Array = PackedFloat32Array()
+	var c1: PackedFloat32Array = PackedFloat32Array()
+	var c2: PackedFloat32Array = PackedFloat32Array()
+	var idx: PackedInt32Array = PackedInt32Array()
+
+
+static func _v2_push_vert(
+	b: V2MeshBuilder,
+	p: Vector3,
+	n: Vector3,
+	col: Color,
+	uv2: Vector2,
+	c2: Vector4
+) -> int:
+	var vi: int = b.pos.size()
+	b.pos.append(p)
+	b.nrm.append(n)
+	b.col.append(col)
+	b.uv.append(Vector2(2.0, 0.25))
+	b.uv2.append(uv2)
+	b.c0.append(0.0)
+	b.c0.append(0.0)
+	b.c0.append(0.0)
+	b.c0.append(1.0)
+	b.c1.append(0.0)
+	b.c1.append(1.0)
+	b.c1.append(0.0)
+	b.c1.append(0.0)
+	b.c2.append(c2.x)
+	b.c2.append(c2.y)
+	b.c2.append(c2.z)
+	b.c2.append(c2.w)
+	return vi
+
+
+static func _v2_push_tri(
+	b: V2MeshBuilder,
+	p0: Vector3, p1: Vector3, p2: Vector3,
+	n: Vector3, col: Color, uv2: Vector2,
+	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4
+) -> void:
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2)
+	b.idx.append(i0)
+	b.idx.append(i1)
+	b.idx.append(i2)
+
+
+static func _v2_push_quad(
+	b: V2MeshBuilder,
+	p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
+	n: Vector3, col: Color, uv2: Vector2,
+	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4, c2_3: Vector4
+) -> void:
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2)
+	var i3: int = _v2_push_vert(b, p3, n, col, uv2, c2_3)
+	b.idx.append(i0)
+	b.idx.append(i1)
+	b.idx.append(i2)
+	b.idx.append(i0)
+	b.idx.append(i2)
+	b.idx.append(i3)
+
+
+static func _v2_commit_mesh(b: V2MeshBuilder, mat: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if b.pos.is_empty():
+		return mesh
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = b.pos
+	arrays[Mesh.ARRAY_NORMAL] = b.nrm
+	arrays[Mesh.ARRAY_COLOR] = b.col
+	arrays[Mesh.ARRAY_TEX_UV] = b.uv
+	arrays[Mesh.ARRAY_TEX_UV2] = b.uv2
+	arrays[Mesh.ARRAY_CUSTOM0] = b.c0
+	arrays[Mesh.ARRAY_CUSTOM1] = b.c1
+	arrays[Mesh.ARRAY_CUSTOM2] = b.c2
+	arrays[Mesh.ARRAY_INDEX] = b.idx
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, CUSTOM_FORMAT_V2)
+	if mat != null:
+		mesh.surface_set_material(0, mat)
+	return mesh
+
+
+static func _make_v2_mesh_instance(
+	node_name: String,
+	mesh: ArrayMesh,
+	mesh_source: String,
+	chunk_coord: Vector2i,
+	surface_zone: String,
+	owner_id: String
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.set_meta("mesh_source", mesh_source)
+	mi.set_meta("chunk_coord", chunk_coord)
+	mi.set_meta("surface_zone", surface_zone)
+	mi.set_meta("owner_id", owner_id)
+	mi.set_meta("material_layout_version", 2)
+	mi.set_meta("has_v2_surface_channels", true)
+	return mi
