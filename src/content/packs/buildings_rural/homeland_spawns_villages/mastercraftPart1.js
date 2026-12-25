@@ -3349,9 +3349,9 @@ function laHomelandP1Spec(mod, span) {
 
 export const PART1_V3_CONFIGS = {
   // Human Plains (LA24 + LA25)
-  c6_homeland_human_birch_farmhouse: laHomelandP1Spec(la24HumanBirchFarmhouse, [162, 177, 164]),
+  c6_homeland_human_birch_farmhouse: laHomelandP1Spec(la24HumanBirchFarmhouse, [162, 177, 166]),
   c6_homeland_human_postroad_stable: laHomelandP1Spec(la24HumanPostroadStable, [147, 115, 123]),
-  c6_homeland_human_wheat_market_pavilion: laHomelandP1Spec(la25HumanWheatMarketPavilion, [167, 149, 112]),
+  c6_homeland_human_wheat_market_pavilion: laHomelandP1Spec(la25HumanWheatMarketPavilion, [167, 139, 112]),
   // Dwarf Mountain Mining (LA25)
   c6_homeland_dwarf_greystone_house: laHomelandP1Spec(la25DwarfGreystoneHouse, [175, 182, 138]),
   c6_homeland_dwarf_copperfurnace_smithy: laHomelandP1Spec(la25DwarfCopperfurnaceSmithy, [159, 158, 142]),
@@ -3366,7 +3366,7 @@ export const PART1_V3_CONFIGS = {
   c6_homeland_orc_pelt_bazaar_stall: laHomelandP1Spec(la25OrcPeltBazaarStall, [160, 128, 125]),
   // Dragonkin Volcanic Ridge (LA26)
   c6_homeland_dragon_basalt_dwelling: laHomelandP1Spec(la26DragonBasaltDwelling, [165, 168, 126]),
-  c6_homeland_dragon_magma_forge_shed: laHomelandP1Spec(la26DragonMagmaForgeShed, [152, 165, 146]),
+  c6_homeland_dragon_magma_forge_shed: laHomelandP1Spec(la26DragonMagmaForgeShed, [153, 165, 149]),
 };
 
 function makeSocketTransform(socketId, x, y, z) {
