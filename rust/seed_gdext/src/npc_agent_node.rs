@@ -19,6 +19,10 @@ pub struct SeedNpcAgentNode {
     habits: HabitFlags,
     bound_epoch: u64,
     bound_revision: u64,
+    nearby_food: bool,
+    nearby_allies: u32,
+    nearby_rivals: u32,
+    nearby_loot: bool,
 }
 
 #[godot_api]
@@ -32,6 +36,10 @@ impl INode3D for SeedNpcAgentNode {
             habits: HabitFlags::default(),
             bound_epoch: 0,
             bound_revision: 0,
+            nearby_food: false,
+            nearby_allies: 0,
+            nearby_rivals: 0,
+            nearby_loot: false,
         }
     }
 }
@@ -117,8 +125,51 @@ impl SeedNpcAgentNode {
         );
     }
 
-    /// Evaluate the deterministic non-combat ecology utility planner and return
-    /// the resulting `EcologyDecision` serialized as JSON.
+    /// Update live local perception stimuli consumed by `decide_ecology_json`.
+    #[func]
+    pub fn set_local_stimuli(
+        &mut self,
+        nearby_food: bool,
+        nearby_allies: i64,
+        nearby_rivals: i64,
+        nearby_loot: bool,
+    ) {
+        self.nearby_food = nearby_food;
+        self.nearby_allies = nearby_allies.clamp(0, u32::MAX as i64) as u32;
+        self.nearby_rivals = nearby_rivals.clamp(0, u32::MAX as i64) as u32;
+        self.nearby_loot = nearby_loot;
+    }
+
+    /// Reset cached local perception stimuli back to empty defaults.
+    #[func]
+    pub fn clear_local_stimuli(&mut self) {
+        self.nearby_food = false;
+        self.nearby_allies = 0;
+        self.nearby_rivals = 0;
+        self.nearby_loot = false;
+    }
+
+    /// Return current cached local perception stimuli serialized as JSON.
+    #[func]
+    pub fn get_local_stimuli_json(&self) -> GString {
+        let mut obj = Map::new();
+        obj.insert("nearby_food".to_string(), Value::Bool(self.nearby_food));
+        obj.insert(
+            "nearby_allies".to_string(),
+            Value::from(self.nearby_allies as u64),
+        );
+        obj.insert(
+            "nearby_rivals".to_string(),
+            Value::from(self.nearby_rivals as u64),
+        );
+        obj.insert("nearby_loot".to_string(), Value::Bool(self.nearby_loot));
+        let json = Value::Object(obj).to_string();
+        GString::from(json.as_str())
+    }
+
+    /// Evaluate the deterministic non-combat ecology utility planner using the
+    /// agent's stateful local stimuli and return the resulting `EcologyDecision`
+    /// serialized as JSON. Preserves the legacy M1 parameter signature.
     #[allow(clippy::too_many_arguments)]
     #[func]
     pub fn decide_ecology_json(
@@ -139,10 +190,10 @@ impl SeedNpcAgentNode {
             hunger01,
             thirst01,
             threat_level01: threat01,
-            nearby_food: false,
-            nearby_allies: 0,
-            nearby_rivals: 0,
-            nearby_loot: false,
+            nearby_food: self.nearby_food,
+            nearby_allies: self.nearby_allies,
+            nearby_rivals: self.nearby_rivals,
+            nearby_loot: self.nearby_loot,
         };
         let decision = EcologyPlanner::decide(
             &self.actor_id,
@@ -158,6 +209,36 @@ impl SeedNpcAgentNode {
                 GString::from("{}")
             }
         }
+    }
+
+    /// Update live local perception stimuli and evaluate one deterministic
+    /// ecology planning step in a single call, returning the `EcologyDecision` JSON.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    pub fn step_agent_with_stimuli(
+        &mut self,
+        tick: i64,
+        day_phase01: f32,
+        is_raining: bool,
+        nearby_fire: bool,
+        hunger01: f32,
+        thirst01: f32,
+        threat01: f32,
+        nearby_food: bool,
+        nearby_allies: i64,
+        nearby_rivals: i64,
+        nearby_loot: bool,
+    ) -> GString {
+        self.set_local_stimuli(nearby_food, nearby_allies, nearby_rivals, nearby_loot);
+        self.decide_ecology_json(
+            tick,
+            day_phase01,
+            is_raining,
+            nearby_fire,
+            hunger01,
+            thirst01,
+            threat01,
+        )
     }
 
     /// Resolve a semantic activity token into a deterministic `ActionCue` JSON payload.

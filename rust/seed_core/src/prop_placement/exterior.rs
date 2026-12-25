@@ -1591,6 +1591,424 @@ pub fn solve_exterior_district(
     result
 }
 
+/// Biome families supported by Zone 5 wilderness placement (`solve_wilderness_chunk`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WildernessBiomeFamily {
+    TemperateMeadow,
+    ForestEmerald,
+    CoastalHarbor,
+    AlpineFrost,
+    VolcanicCinder,
+    AridSteppe,
+    MarshMistfen,
+    SubterraneanDeepwell,
+}
+
+impl WildernessBiomeFamily {
+    pub const ALL: [Self; 8] = [
+        Self::TemperateMeadow,
+        Self::ForestEmerald,
+        Self::CoastalHarbor,
+        Self::AlpineFrost,
+        Self::VolcanicCinder,
+        Self::AridSteppe,
+        Self::MarshMistfen,
+        Self::SubterraneanDeepwell,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TemperateMeadow => "temperate_meadow",
+            Self::ForestEmerald => "forest_emerald",
+            Self::CoastalHarbor => "coastal_harbor",
+            Self::AlpineFrost => "alpine_frost",
+            Self::VolcanicCinder => "volcanic_cinder",
+            Self::AridSteppe => "arid_steppe",
+            Self::MarshMistfen => "marsh_mistfen",
+            Self::SubterraneanDeepwell => "subterranean_deepwell",
+        }
+    }
+}
+
+/// Classify a free-form `WildernessChunkRequest.biome` string into a canonical wilderness biome family.
+pub fn classify_wilderness_biome(biome: &str) -> WildernessBiomeFamily {
+    let b = biome.trim().to_ascii_lowercase();
+    if b.is_empty() {
+        return WildernessBiomeFamily::TemperateMeadow;
+    }
+    let has_any = |needles: &[&str]| needles.iter().any(|n| b.contains(n));
+
+    if has_any(&[
+        "subterranean",
+        "deepwell",
+        "cavern",
+        "cave",
+        "underdark",
+        "underground",
+        "grotto",
+        "karst",
+        "sinkhole",
+        "mine",
+        "tunnel",
+        "crypt",
+        "chasm",
+    ]) {
+        WildernessBiomeFamily::SubterraneanDeepwell
+    } else if has_any(&[
+        "volcan",
+        "cinder",
+        "lava",
+        "caldera",
+        "magma",
+        "obsidian",
+        "basalt",
+        "slag",
+        "ash",
+        "ember",
+        "scoria",
+        "sulfur",
+        "geothermal",
+        "pyro",
+    ]) {
+        WildernessBiomeFamily::VolcanicCinder
+    } else if has_any(&[
+        "marsh",
+        "mistfen",
+        "swamp",
+        "bog",
+        "fen",
+        "wetland",
+        "mire",
+        "peat",
+        "bayou",
+        "morass",
+        "moor",
+        "floodplain",
+    ]) {
+        WildernessBiomeFamily::MarshMistfen
+    } else if has_any(&[
+        "coast",
+        "harbor",
+        "harbour",
+        "shore",
+        "beach",
+        "cove",
+        "estuary",
+        "island",
+        "archipelago",
+        "littoral",
+        "quay",
+        "bay",
+        "sea",
+    ]) {
+        WildernessBiomeFamily::CoastalHarbor
+    } else if has_any(&[
+        "alpine",
+        "frost",
+        "glacier",
+        "tundra",
+        "snow",
+        "ice",
+        "peak",
+        "summit",
+        "mountain",
+        "crag",
+        "ridge",
+        "winter",
+        "ironthorn",
+    ]) {
+        WildernessBiomeFamily::AlpineFrost
+    } else if has_any(&[
+        "arid",
+        "steppe",
+        "desert",
+        "dune",
+        "badland",
+        "canyon",
+        "mesa",
+        "redrock",
+        "savanna",
+        "scrub",
+        "wasteland",
+        "barren",
+        "sand",
+    ]) {
+        WildernessBiomeFamily::AridSteppe
+    } else if has_any(&[
+        "forest",
+        "emerald",
+        "woodland",
+        "wood",
+        "grove",
+        "glade",
+        "taiga",
+        "pine",
+        "timber",
+        "bough",
+        "canopy",
+        "jungle",
+    ]) {
+        WildernessBiomeFamily::ForestEmerald
+    } else {
+        WildernessBiomeFamily::TemperateMeadow
+    }
+}
+
+struct WildernessBiomeProfile {
+    family: WildernessBiomeFamily,
+    campfire_roles: &'static [&'static str],
+    cot_roles: &'static [&'static str],
+    cart_roles: &'static [&'static str],
+    camp_accent_roles: Option<&'static [&'static str]>,
+    fork_sign_roles: &'static [&'static str],
+    fork_shrine_roles: &'static [&'static str],
+    fork_bench_roles: &'static [&'static str],
+    fork_utility_roles: &'static [&'static str],
+    fork_accent_roles: Option<&'static [&'static str]>,
+    boulder_roles: &'static [&'static str],
+    forage_roles: &'static [&'static str],
+    min_camp_spacing_m: f64,
+    camp_offset_range_m: [f64; 2],
+    camp_ring_radius_range_m: [f64; 2],
+    cot_count_range: [usize; 2],
+    trunk_max_slope_deg: f64,
+    boulders_per_trunk: usize,
+    forage_ring_count_range: [usize; 2],
+    forage_ring_radius_max_m: f64,
+}
+
+fn wilderness_biome_profile(family: WildernessBiomeFamily) -> WildernessBiomeProfile {
+    match family {
+        WildernessBiomeFamily::TemperateMeadow => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["wilds_camp_cot", "wilds_cot"],
+            cart_roles: &["wilds_supply_cart", "wilds_cart"],
+            camp_accent_roles: None,
+            fork_sign_roles: &["wilds_signpost"],
+            fork_shrine_roles: &["wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["wilds_trail_bench", "exterior_bench", "curb_bench"],
+            fork_utility_roles: &["wilds_dry_trough", "wilds_trough"],
+            fork_accent_roles: None,
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["wilds_ground_forage", "wilds_forage"],
+            min_camp_spacing_m: WILDERNESS_MIN_CAMP_SPACING_M,
+            camp_offset_range_m: [10.0, 22.0],
+            camp_ring_radius_range_m: [2.2, 3.4],
+            cot_count_range: [2, 4],
+            trunk_max_slope_deg: 18.0,
+            boulders_per_trunk: 1,
+            forage_ring_count_range: [4, 6],
+            forage_ring_radius_max_m: 2.8,
+        },
+        WildernessBiomeFamily::ForestEmerald => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["wilds_camp_cot", "wilds_cot"],
+            cart_roles: &["wilds_supply_cart", "wilds_cart"],
+            camp_accent_roles: Some(&["firewood_fuel", "corner_firewood"]),
+            fork_sign_roles: &["wilds_signpost"],
+            fork_shrine_roles: &["wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["wilds_trail_bench", "exterior_bench", "curb_bench"],
+            fork_utility_roles: &["planter_accent", "curb_planter", "wilds_dry_trough", "wilds_trough"],
+            fork_accent_roles: Some(&["firewood_fuel", "corner_firewood"]),
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["wilds_ground_forage", "wilds_forage"],
+            min_camp_spacing_m: 105.0,
+            camp_offset_range_m: [10.0, 20.0],
+            camp_ring_radius_range_m: [2.2, 3.2],
+            cot_count_range: [2, 4],
+            trunk_max_slope_deg: 18.0,
+            boulders_per_trunk: 1,
+            forage_ring_count_range: [6, 9],
+            forage_ring_radius_max_m: 3.1,
+        },
+        WildernessBiomeFamily::CoastalHarbor => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["harbor_lamp", "curb_lamp_harbor", "wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["exterior_bench", "curb_bench", "wilds_camp_cot", "wilds_cot"],
+            cart_roles: &["harbor_drying_rack", "dock_rack", "harbor_cargo_stack", "harbor_cargo"],
+            camp_accent_roles: Some(&["harbor_cargo_stack", "harbor_cargo", "harbor_rope", "rope_coil"]),
+            fork_sign_roles: &["harbor_bollard", "wilds_signpost"],
+            fork_shrine_roles: &["harbor_spyglass", "harbor_lamp", "wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["exterior_bench", "curb_bench", "wilds_trail_bench"],
+            fork_utility_roles: &["harbor_rope", "rope_coil", "harbor_cargo_stack", "harbor_cargo"],
+            fork_accent_roles: Some(&["harbor_drying_rack", "dock_rack"]),
+            boulder_roles: &["harbor_bollard", "wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["harbor_rope", "rope_coil", "corner_supply_small", "corner_clutter"],
+            min_camp_spacing_m: 110.0,
+            camp_offset_range_m: [10.0, 18.0],
+            camp_ring_radius_range_m: [2.4, 3.6],
+            cot_count_range: [1, 3],
+            trunk_max_slope_deg: 16.0,
+            boulders_per_trunk: 1,
+            forage_ring_count_range: [3, 5],
+            forage_ring_radius_max_m: 2.7,
+        },
+        WildernessBiomeFamily::AlpineFrost => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["wilds_camp_cot", "wilds_cot"],
+            cart_roles: &["storage_chest_general", "storage_chest", "wilds_supply_cart", "wilds_cart"],
+            camp_accent_roles: Some(&["wilds_camp_lantern", "curb_lamp_citadel", "curb_lamp"]),
+            fork_sign_roles: &["wilds_signpost"],
+            fork_shrine_roles: &["wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["firewood_fuel", "corner_firewood", "wilds_trail_bench"],
+            fork_utility_roles: &["wilds_trail_lantern", "curb_lamp_citadel", "curb_lamp"],
+            fork_accent_roles: Some(&["curb_bollard", "wilds_boulder_hollow", "wilds_boulder"]),
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            min_camp_spacing_m: 145.0,
+            camp_offset_range_m: [8.0, 16.0],
+            camp_ring_radius_range_m: [2.0, 2.8],
+            cot_count_range: [2, 3],
+            trunk_max_slope_deg: 24.0,
+            boulders_per_trunk: 2,
+            forage_ring_count_range: [2, 3],
+            forage_ring_radius_max_m: 2.5,
+        },
+        WildernessBiomeFamily::VolcanicCinder => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["shrine_brazier", "brazier_lamp", "wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["exterior_bench", "curb_bench", "low_bench", "wilds_cot"],
+            cart_roles: &["smithy_quench_trough", "quench_trough", "ordnance_supply", "warehouse_stack"],
+            camp_accent_roles: Some(&["shrine_altar", "wilds_boulder_hollow", "wilds_boulder"]),
+            fork_sign_roles: &["shrine_altar", "wilds_signpost"],
+            fork_shrine_roles: &["shrine_brazier", "brazier_lamp", "wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["smithy_quench_trough", "quench_trough", "wilds_dry_trough", "wilds_trough"],
+            fork_utility_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            fork_accent_roles: Some(&["ordnance_supply", "warehouse_stack"]),
+            boulder_roles: &["shrine_brazier", "brazier_lamp", "wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["firewood_fuel", "corner_firewood", "wilds_boulder_hollow", "wilds_boulder"],
+            min_camp_spacing_m: 155.0,
+            camp_offset_range_m: [10.0, 20.0],
+            camp_ring_radius_range_m: [2.4, 3.4],
+            cot_count_range: [1, 2],
+            trunk_max_slope_deg: 22.0,
+            boulders_per_trunk: 2,
+            forage_ring_count_range: [1, 2],
+            forage_ring_radius_max_m: 2.6,
+        },
+        WildernessBiomeFamily::AridSteppe => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["wilds_camp_cot", "wilds_cot"],
+            cart_roles: &["harbor_cart", "handcart", "wilds_supply_cart", "wilds_cart"],
+            camp_accent_roles: Some(&["wilds_dry_trough", "wilds_trough"]),
+            fork_sign_roles: &["wilds_signpost"],
+            fork_shrine_roles: &["shrine_altar", "wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["curb_bollard", "wilds_cairn", "wilds_trail_bench"],
+            fork_utility_roles: &["wilds_dry_trough", "wilds_trough"],
+            fork_accent_roles: Some(&["warehouse_rack_pallet", "warehouse_stack", "corner_supply_small", "corner_clutter"]),
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["corner_supply_small", "corner_clutter", "wilds_ground_forage", "wilds_forage"],
+            min_camp_spacing_m: 160.0,
+            camp_offset_range_m: [12.0, 24.0],
+            camp_ring_radius_range_m: [2.6, 3.8],
+            cot_count_range: [2, 3],
+            trunk_max_slope_deg: 20.0,
+            boulders_per_trunk: 2,
+            forage_ring_count_range: [2, 4],
+            forage_ring_radius_max_m: 3.0,
+        },
+        WildernessBiomeFamily::MarshMistfen => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["wilds_camp_lantern", "curb_lamp_harbor", "harbor_lamp", "wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["wilds_trail_bench", "exterior_bench", "curb_bench", "wilds_cot"],
+            cart_roles: &["alley_rain_barrel_dry", "facade_alley", "corner_supply_small", "corner_clutter"],
+            camp_accent_roles: Some(&["shrine_water_basin_dry", "dry_water_basin"]),
+            fork_sign_roles: &["wilds_trail_lantern", "curb_lamp_harbor", "curb_lamp", "wilds_signpost"],
+            fork_shrine_roles: &["shrine_water_basin_dry", "dry_water_basin", "wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["harbor_bollard", "wilds_trail_bench", "curb_bench"],
+            fork_utility_roles: &["alley_rain_barrel_dry", "facade_alley", "wilds_dry_trough", "wilds_trough"],
+            fork_accent_roles: Some(&["planter_accent", "curb_planter"]),
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["planter_accent", "curb_planter", "wilds_ground_forage", "wilds_forage"],
+            min_camp_spacing_m: 130.0,
+            camp_offset_range_m: [9.0, 18.0],
+            camp_ring_radius_range_m: [2.1, 3.1],
+            cot_count_range: [1, 3],
+            trunk_max_slope_deg: 14.0,
+            boulders_per_trunk: 1,
+            forage_ring_count_range: [5, 8],
+            forage_ring_radius_max_m: 2.9,
+        },
+        WildernessBiomeFamily::SubterraneanDeepwell => WildernessBiomeProfile {
+            family,
+            campfire_roles: &["shrine_brazier", "brazier_lamp", "wilds_camp_hearth", "wilds_campfire"],
+            cot_roles: &["low_bench", "exterior_bench", "curb_bench", "wilds_cot"],
+            cart_roles: &["industrial_orecart", "warehouse_rack_pallet", "warehouse_stack", "handcart"],
+            camp_accent_roles: Some(&["smithy_anvil", "storage_chest_general", "storage_chest"]),
+            fork_sign_roles: &["shrine_brazier", "brazier_lamp", "wilds_trail_lantern", "curb_lamp"],
+            fork_shrine_roles: &["shrine_altar", "wilds_wayshrine", "wilds_cairn"],
+            fork_bench_roles: &["smithy_anvil", "storage_chest_general", "storage_chest"],
+            fork_utility_roles: &["tabletop_light", "wilds_trail_lantern", "curb_lamp"],
+            fork_accent_roles: Some(&["industrial_orecart", "warehouse_rack_pallet", "warehouse_stack"]),
+            boulder_roles: &["wilds_boulder_hollow", "wilds_boulder"],
+            forage_roles: &["tabletop_alchemy", "corner_supply_small", "corner_clutter"],
+            min_camp_spacing_m: 115.0,
+            camp_offset_range_m: [8.0, 16.0],
+            camp_ring_radius_range_m: [2.1, 3.0],
+            cot_count_range: [2, 3],
+            trunk_max_slope_deg: 22.0,
+            boulders_per_trunk: 2,
+            forage_ring_count_range: [3, 5],
+            forage_ring_radius_max_m: 2.6,
+        },
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_wilderness_biome_role(
+    rules: &PropPlacementRules,
+    index: &PropSurfaceIndex,
+    prefer_baked: bool,
+    wcfg: &serde_json::Value,
+    biome_key: &str,
+    slot_key: &str,
+    biome_preferred: &[&str],
+    default_paths: &[&str],
+    default_fallbacks: &[&str],
+) -> String {
+    if let Some(role_val) = wcfg
+        .get("biomes")
+        .and_then(|b| b.get(biome_key))
+        .and_then(|b| b.get(slot_key))
+    {
+        if let Some(role) = role_val.as_str() {
+            if !rules
+                .resolve_role_candidates(role, index, prefer_baked)
+                .is_empty()
+            {
+                return role.to_string();
+            }
+        } else if let Some(arr) = role_val.as_array() {
+            for item in arr {
+                if let Some(role) = item.as_str() {
+                    if !rules
+                        .resolve_role_candidates(role, index, prefer_baked)
+                        .is_empty()
+                    {
+                        return role.to_string();
+                    }
+                }
+            }
+        }
+    }
+
+    for &role in biome_preferred {
+        if !rules
+            .resolve_role_candidates(role, index, prefer_baked)
+            .is_empty()
+        {
+            return role.to_string();
+        }
+    }
+
+    rules.resolve_zone_role(wcfg, default_paths, default_fallbacks)
+}
+
 /// Solve Zone 5 Wilderness Camps, Trail Forks & Woodland Micro-Vignettes strictly outside
 /// Capital mask rects (`>= 14 m` margin) and diorama clearing volumes.
 pub fn solve_wilderness_chunk(
@@ -1608,48 +2026,132 @@ pub fn solve_wilderness_chunk(
     );
     let gc = &rules.global_constraints;
     let wcfg = &rules.exterior_zones.wilderness;
-    let campfire_role = rules.resolve_zone_role(
+    let biome_family = classify_wilderness_biome(&req.biome);
+    let profile = wilderness_biome_profile(biome_family);
+    let biome_key = profile.family.as_str();
+
+    let campfire_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "campfire_role",
+        profile.campfire_roles,
         &["roadside_camp.center_hearth_role", "campfire_role"],
         &["wilds_camp_hearth", "wilds_campfire"],
     );
-    let cot_role = rules.resolve_zone_role(
+    let cot_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "cot_role",
+        profile.cot_roles,
         &["roadside_camp.cot_role", "cot_role"],
         &["wilds_camp_cot", "wilds_cot"],
     );
-    let cart_role = rules.resolve_zone_role(
+    let cart_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "cart_role",
+        profile.cart_roles,
         &["roadside_camp.cart_role", "cart_role"],
         &["wilds_supply_cart", "wilds_cart"],
     );
-    let signpost_role = rules.resolve_zone_role(
+    let camp_accent_role = profile.camp_accent_roles.map(|roles| {
+        resolve_wilderness_biome_role(
+            rules,
+            index,
+            req.prefer_baked,
+            wcfg,
+            biome_key,
+            "camp_accent_role",
+            roles,
+            &["roadside_camp.supply_roles"],
+            roles,
+        )
+    });
+    let signpost_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "signpost_role",
+        profile.fork_sign_roles,
         &["trail_fork_waystation.signpost_role", "signpost_role"],
         &["wilds_signpost"],
     );
-    let cairn_role = rules.resolve_zone_role(
+    let cairn_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "cairn_role",
+        profile.fork_shrine_roles,
         &["trail_fork_waystation.wayshrine_role", "cairn_role"],
         &["wilds_wayshrine", "wilds_cairn"],
     );
-    let bench_role = rules.resolve_zone_role(
+    let bench_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "bench_role",
+        profile.fork_bench_roles,
         &["trail_fork_waystation.bench_role", "bench_role"],
         &["wilds_trail_bench", "exterior_bench", "curb_bench"],
     );
-    let trough_role = rules.resolve_zone_role(
+    let trough_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "trough_role",
+        profile.fork_utility_roles,
         &["trail_fork_waystation.dry_trough_role", "trough_role"],
         &["wilds_dry_trough", "wilds_trough"],
     );
-    let boulder_role = rules.resolve_zone_role(
+    let fork_accent_role = profile.fork_accent_roles.map(|roles| {
+        resolve_wilderness_biome_role(
+            rules,
+            index,
+            req.prefer_baked,
+            wcfg,
+            biome_key,
+            "fork_accent_role",
+            roles,
+            &["trail_fork_waystation.lantern_role"],
+            roles,
+        )
+    });
+    let boulder_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "boulder_role",
+        profile.boulder_roles,
         &["woodland_micro_dressing.boulder_role", "boulder_role"],
         &["wilds_boulder_hollow", "wilds_boulder"],
     );
-    let forage_role = rules.resolve_zone_role(
+    let forage_role = resolve_wilderness_biome_role(
+        rules,
+        index,
+        req.prefer_baked,
         wcfg,
+        biome_key,
+        "forage_role",
+        profile.forage_roles,
         &["woodland_micro_dressing.ring_accent_role", "forage_role"],
         &["wilds_ground_forage", "wilds_forage"],
     );
@@ -1685,19 +2187,23 @@ pub fn solve_wilderness_chunk(
         next_id: 0,
     };
 
-    let mut rng = DetRng::new(derive_child_seed(seed_chunk, "wilds", 0));
+    let biome_seed = derive_child_seed(seed_chunk, biome_key, 0);
+    let mut rng = DetRng::new(derive_child_seed(biome_seed, "wilds", 0));
 
-    // 5A. Trail Forks & Waystations
+    // 5A. Trail Forks & Waystations (biome-keyed landmarks, shrines, benches, ruins & lanterns)
     let mut forks = req.trail_forks.clone();
     forks.sort_by_key(|p| (quantize_pos_q(p[0]), quantize_pos_q(p[2])));
     for (f_idx, fork) in forks.iter().enumerate() {
-        let items: &[(&str, [f64; 2], f64)] = &[
+        let mut items: Vec<(&str, [f64; 2], f64)> = vec![
             (&signpost_role, [0.0, 0.0], 0.0),
             (&cairn_role, [1.8, 1.2], 0.6),
             (&bench_role, [-2.0, 1.4], 0.4),
             (&trough_role, [2.4, -1.6], -0.5),
         ];
-        for &(role, off, yaw_off) in items {
+        if let Some(ref accent) = fork_accent_role {
+            items.push((accent.as_str(), [-2.2, -1.8], -0.8));
+        }
+        for (role, off, yaw_off) in items {
             let cands = rules.resolve_role_candidates(role, index, req.prefer_baked);
             let Some(entry_id) = rng.choose(&cands).cloned() else {
                 continue;
@@ -1739,7 +2245,7 @@ pub fn solve_wilderness_chunk(
         }
     }
 
-    // 5B. Roadside Camps (10-22m off trail, >= 120m between camps)
+    // 5B. Roadside Camps (biome-tuned offset, spacing, hearth/brazier, cots/benches & supply accents)
     let mut placed_camp_centers: Vec<[f64; 2]> = Vec::new();
     let mut trails = req.trail_polylines.clone();
     trails.sort_by_key(|pl| {
@@ -1757,15 +2263,18 @@ pub fn solve_wilderness_chunk(
         let Some((tx, tz)) = normalize_2d(b[0] - a[0], b[2] - a[2]) else {
             continue;
         };
-        let mut camp_rng = DetRng::new(derive_child_seed(seed_chunk, "camp", t_idx as u32));
+        let mut camp_rng = DetRng::new(derive_child_seed(biome_seed, "camp", t_idx as u32));
         let side = if camp_rng.next_u64() % 2 == 0 { 1.0 } else { -1.0 };
-        let off_dist = camp_rng.range_f64(10.0, 22.0);
+        let off_dist = camp_rng.range_f64(
+            profile.camp_offset_range_m[0],
+            profile.camp_offset_range_m[1],
+        );
         let cx = 0.5 * (a[0] + b[0]) + (-tz * side) * off_dist;
         let cz = 0.5 * (a[2] + b[2]) + (tx * side) * off_dist;
         let cy = 0.5 * (a[1] + b[1]);
 
         let too_close = placed_camp_centers.iter().any(|c| {
-            ((cx - c[0]).powi(2) + (cz - c[1]).powi(2)).sqrt() < WILDERNESS_MIN_CAMP_SPACING_M
+            ((cx - c[0]).powi(2) + (cz - c[1]).powi(2)).sqrt() < profile.min_camp_spacing_m
         });
         if too_close {
             continue;
@@ -1808,8 +2317,8 @@ pub fn solve_wilderness_chunk(
         }
         placed_camp_centers.push([cx, cz]);
 
-        // Radial ring (r = 2.2m..3.4m): 2..4 cots + supply cart
-        let cot_count = camp_rng.range_usize(2, 4);
+        // Radial ring around camp center: biome-tuned cots/seating + transport/cargo + accent
+        let cot_count = camp_rng.range_usize(profile.cot_count_range[0], profile.cot_count_range[1]);
         let cot_cands = rules.resolve_role_candidates(&cot_role, index, req.prefer_baked);
         let phase = camp_rng.range_f64(0.0, std::f64::consts::TAU);
         for i in 0..cot_count {
@@ -1818,7 +2327,10 @@ pub fn solve_wilderness_chunk(
             };
             let cmeta = index.get_or_fallback(&cid);
             let ang = phase + (i as f64) * std::f64::consts::TAU / (cot_count as f64 + 1.0);
-            let rad = camp_rng.range_f64(2.2, 3.4);
+            let rad = camp_rng.range_f64(
+                profile.camp_ring_radius_range_m[0],
+                profile.camp_ring_radius_range_m[1],
+            );
             let px = cx + rad * ang.sin();
             let pz = cz + rad * ang.cos();
             let yaw_in = (cx - px).atan2(cz - pz);
@@ -1844,13 +2356,13 @@ pub fn solve_wilderness_chunk(
             let _ = ctx.try_commit(prop, false, false);
         }
 
-        // Supply cart behind camp ring
+        // Supply cart / cargo / expedition fixture behind camp ring
         let cart_cands = rules.resolve_role_candidates(&cart_role, index, req.prefer_baked);
         if let Some(cart_id) = camp_rng.choose(&cart_cands).cloned() {
             let cmeta = index.get_or_fallback(&cart_id);
             let cart_ang = phase + std::f64::consts::PI;
-            let px = cx + 4.1 * cart_ang.sin();
-            let pz = cz + 4.1 * cart_ang.cos();
+            let px = cx + 4.2 * cart_ang.sin();
+            let pz = cz + 4.2 * cart_ang.cos();
             let pid = ctx.alloc_id("w_crt");
             let prop = PlacedProp::from_spec(PlacedPropSpec {
                 placement_id: pid,
@@ -1872,51 +2384,92 @@ pub fn solve_wilderness_chunk(
             });
             let _ = ctx.try_commit(prop, false, false);
         }
+
+        // Biome-specific camp accent (firewood, guide lantern, coastal cargo, volcanic shrine, anvil)
+        if let Some(ref accent_role) = camp_accent_role {
+            let acc_cands = rules.resolve_role_candidates(accent_role, index, req.prefer_baked);
+            if let Some(acc_id) = camp_rng.choose(&acc_cands).cloned() {
+                let ameta = index.get_or_fallback(&acc_id);
+                let acc_ang = phase + std::f64::consts::FRAC_PI_2;
+                let px = cx + 3.7 * acc_ang.sin();
+                let pz = cz + 3.7 * acc_ang.cos();
+                let pid = ctx.alloc_id("w_acc");
+                let prop = PlacedProp::from_spec(PlacedPropSpec {
+                    placement_id: pid,
+                    role: accent_role.clone(),
+                    layer: PlacementLayer::ExteriorWilderness,
+                    world_pos: [px, cy + ameta.floor_lift_y(), pz],
+                    yaw_rad: acc_ang + std::f64::consts::PI,
+                    meta: &ameta,
+                    parent_placement_id: None,
+                    atomic_port_id: None,
+                    vignette_id: Some(format!("camp:{t_idx}")),
+                    room_id: None,
+                    floor_id: None,
+                    district_id: Some(req.region_id.clone()),
+                    is_flat_rug: false,
+                    is_wall_decor: false,
+                    small_prop_cutoff_m: gc.small_prop_max_extent_m,
+                    priority_rank: 145,
+                });
+                let _ = ctx.try_commit(prop, false, false);
+            }
+        }
     }
 
-    // 5C. Woodland Micro-Dressing anchored to mature tree trunks (slope <= 18 deg, >= 0.55m from bark)
+    // 5C. Woodland / Biome Micro-Dressing anchored to mature trunks / geological anchors
     let mut trunks = req.mature_tree_trunks.clone();
     trunks.sort_by(|a, b| a.id.cmp(&b.id));
     for (tr_idx, trunk) in trunks.iter().enumerate() {
-        if trunk.slope_deg > 18.0 {
+        if trunk.slope_deg > profile.trunk_max_slope_deg {
             continue;
         }
-        let mut tr_rng = DetRng::new(derive_child_seed(seed_chunk, &trunk.id, tr_idx as u32));
+        let mut tr_rng = DetRng::new(derive_child_seed(biome_seed, &trunk.id, tr_idx as u32));
 
-        // 1 boulder pile beside trunk
+        // 1..2 biome boulders / outcrops / ruin markers beside anchor
         let b_cands = rules.resolve_role_candidates(&boulder_role, index, req.prefer_baked);
-        if let Some(bid) = tr_rng.choose(&b_cands).cloned() {
-            let bmeta = index.get_or_fallback(&bid);
-            let ang = tr_rng.range_f64(0.0, std::f64::consts::TAU);
-            let rad = (trunk.trunk_radius_m + bmeta.half_extents_xz().0 + 0.65).max(1.5);
-            let px = trunk.pos[0] + rad * ang.sin();
-            let pz = trunk.pos[2] + rad * ang.cos();
-            let pid = ctx.alloc_id("w_bld");
-            let prop = PlacedProp::from_spec(PlacedPropSpec {
-                placement_id: pid,
-                role: boulder_role.clone(),
-                layer: PlacementLayer::ExteriorWilderness,
-                world_pos: [px, trunk.pos[1] + bmeta.floor_lift_y(), pz],
-                yaw_rad: ang,
-                meta: &bmeta,
-                parent_placement_id: None,
-                atomic_port_id: None,
-                vignette_id: Some(format!("tree:{}", trunk.id)),
-                room_id: None,
-                floor_id: None,
-                district_id: Some(req.region_id.clone()),
-                is_flat_rug: false,
-                is_wall_decor: false,
-                small_prop_cutoff_m: gc.small_prop_max_extent_m,
-                priority_rank: 210 + tr_idx as u32,
-            });
-            let _ = ctx.try_commit(prop, false, false);
+        if !b_cands.is_empty() {
+            let base_ang = tr_rng.range_f64(0.0, std::f64::consts::TAU);
+            for b_i in 0..profile.boulders_per_trunk {
+                let Some(bid) = tr_rng.choose(&b_cands).cloned() else {
+                    break;
+                };
+                let bmeta = index.get_or_fallback(&bid);
+                let ang = base_ang
+                    + (b_i as f64) * std::f64::consts::TAU / (profile.boulders_per_trunk as f64);
+                let rad = (trunk.trunk_radius_m + bmeta.half_extents_xz().0 + 0.65).max(1.5);
+                let px = trunk.pos[0] + rad * ang.sin();
+                let pz = trunk.pos[2] + rad * ang.cos();
+                let pid = ctx.alloc_id("w_bld");
+                let prop = PlacedProp::from_spec(PlacedPropSpec {
+                    placement_id: pid,
+                    role: boulder_role.clone(),
+                    layer: PlacementLayer::ExteriorWilderness,
+                    world_pos: [px, trunk.pos[1] + bmeta.floor_lift_y(), pz],
+                    yaw_rad: ang,
+                    meta: &bmeta,
+                    parent_placement_id: None,
+                    atomic_port_id: None,
+                    vignette_id: Some(format!("tree:{}", trunk.id)),
+                    room_id: None,
+                    floor_id: None,
+                    district_id: Some(req.region_id.clone()),
+                    is_flat_rug: false,
+                    is_wall_decor: false,
+                    small_prop_cutoff_m: gc.small_prop_max_extent_m,
+                    priority_rank: 210 + tr_idx as u32 + b_i as u32,
+                });
+                let _ = ctx.try_commit(prop, false, false);
+            }
         }
 
-        // Radial woodland ring (5..8 items, r in [1.6, 2.8]m, >= 0.55m from trunk bark)
+        // Biome-tuned radial forage / ground dressing ring (>= 0.55m from trunk bark)
         let f_cands = rules.resolve_role_candidates(&forage_role, index, req.prefer_baked);
         if !f_cands.is_empty() {
-            let ring_n = tr_rng.range_usize(5, 8);
+            let ring_n = tr_rng.range_usize(
+                profile.forage_ring_count_range[0],
+                profile.forage_ring_count_range[1],
+            );
             let phase = tr_rng.range_f64(0.0, std::f64::consts::TAU);
             for i in 0..ring_n {
                 let Some(fid) = tr_rng.choose(&f_cands).cloned() else {
@@ -1925,7 +2478,7 @@ pub fn solve_wilderness_chunk(
                 let fmeta = index.get_or_fallback(&fid);
                 let ang = phase + (i as f64) * std::f64::consts::TAU / (ring_n as f64);
                 let min_r = (trunk.trunk_radius_m + 0.55 + fmeta.half_extents_xz().0).max(1.6);
-                let rad = tr_rng.range_f64(min_r, min_r.max(2.8));
+                let rad = tr_rng.range_f64(min_r, min_r.max(profile.forage_ring_radius_max_m));
                 let px = trunk.pos[0] + rad * ang.sin();
                 let pz = trunk.pos[2] + rad * ang.cos();
                 let pid = ctx.alloc_id("w_rng");
@@ -1991,17 +2544,71 @@ pub fn verify_exterior_invariants(
     };
     let obbs: Vec<PlacedObb> = placements.iter().map(PlacedObb::from_placed_prop).collect();
 
-    // 1. OBB zero-overlap
-    for i in 0..obbs.len() {
-        for j in (i + 1)..obbs.len() {
-            if obbs_conflict(&obbs[i], &obbs[j], 0.0) {
-                report.obb_overlap_count += 1;
-                report.violations.push(format!(
-                    "exterior_obb_overlap: {} vs {}",
-                    obbs[i].id, obbs[j].id
-                ));
+    // 1. OBB zero-overlap via SpatialHash2D broadphase (O(N) on clean & overlapping districts,
+    // catching 100% of overlapping pairs in deterministic lexicographical index order).
+    let mut spatial = SpatialHash2D::with_default_cell_size();
+    let mut conflict_cells: Option<BTreeMap<(i32, i32), Vec<usize>>> = None;
+    let mut overlap_pairs: Vec<(usize, usize)> = Vec::new();
+    let inv_cell = 1.0 / crate::prop_placement::obb::DEFAULT_SPATIAL_CELL_M;
+
+    let cell_bounds = |obb: &PlacedObb, pad_m: f64| -> (i32, i32, i32, i32) {
+        let (min_x, max_x, min_z, max_z) = obb.aabb_xz();
+        let ix0 = ((min_x - pad_m) * inv_cell).floor() as i32;
+        let ix1 = ((max_x + pad_m) * inv_cell).floor() as i32;
+        let iz0 = ((min_z - pad_m) * inv_cell).floor() as i32;
+        let iz1 = ((max_z + pad_m) * inv_cell).floor() as i32;
+        (ix0, ix1, iz0, iz1)
+    };
+
+    for (i, obb) in obbs.iter().enumerate() {
+        if spatial.has_conflict(obb, 0.0) {
+            let cells = conflict_cells.get_or_insert_with(|| {
+                let mut map: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
+                for (prev_idx, prev_obb) in obbs[..i].iter().enumerate() {
+                    let (ix0, ix1, iz0, iz1) = cell_bounds(prev_obb, 0.0);
+                    for ix in ix0..=ix1 {
+                        for iz in iz0..=iz1 {
+                            map.entry((ix, iz)).or_default().push(prev_idx);
+                        }
+                    }
+                }
+                map
+            });
+            let (ix0, ix1, iz0, iz1) = cell_bounds(obb, 0.01);
+            let mut candidates: Vec<usize> = Vec::new();
+            for ix in ix0..=ix1 {
+                for iz in iz0..=iz1 {
+                    if let Some(bucket) = cells.get(&(ix, iz)) {
+                        candidates.extend_from_slice(bucket);
+                    }
+                }
+            }
+            candidates.sort_unstable();
+            candidates.dedup();
+            for j in candidates {
+                if obbs_conflict(&obbs[j], obb, 0.0) {
+                    overlap_pairs.push((j, i));
+                }
             }
         }
+        spatial.insert(obb.clone());
+        if let Some(cells) = conflict_cells.as_mut() {
+            let (ix0, ix1, iz0, iz1) = cell_bounds(obb, 0.0);
+            for ix in ix0..=ix1 {
+                for iz in iz0..=iz1 {
+                    cells.entry((ix, iz)).or_default().push(i);
+                }
+            }
+        }
+    }
+
+    overlap_pairs.sort_unstable();
+    for (i, j) in overlap_pairs {
+        report.obb_overlap_count += 1;
+        report.violations.push(format!(
+            "exterior_obb_overlap: {} vs {}",
+            obbs[i].id, obbs[j].id
+        ));
     }
 
     // 2. Exterior door >= 1.50m keep-out

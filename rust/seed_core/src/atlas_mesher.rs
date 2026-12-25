@@ -10,7 +10,7 @@
 
 use crate::material::SemanticMaterialTable;
 use crate::voxel_field::{BRICK_SIZE, BrickHalo, FieldView, VoxelCell, VoxelField, brick_origin};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use thiserror::Error;
 
 /// Minimum power-of-two atlas dimension along each axis.
@@ -541,6 +541,15 @@ struct PagedFaceCell {
     ao4: [u8; 4],
 }
 
+#[derive(Clone, Copy)]
+struct SliceCellEntry {
+    d: i32,
+    bucket: RenderBucket,
+    v: i32,
+    u: i32,
+    cell: PagedFaceCell,
+}
+
 struct PagedQuad {
     bucket: RenderBucket,
     part: u32,
@@ -640,9 +649,8 @@ pub fn mesh_pages_with_max_page_dim(
         });
     }
 
-    // Group exposed face cells by `(face_idx, depth_d, bucket)` in deterministic BTreeMaps.
-    let mut slices: BTreeMap<(usize, i32, RenderBucket), BTreeMap<(i32, i32), PagedFaceCell>> =
-        BTreeMap::new();
+    // Collect exposed face cells into compact flat per-face buckets (zero nested BTreeMap nodes).
+    let mut face_cells: [Vec<SliceCellEntry>; 6] = std::array::from_fn(|_| Vec::new());
     let mut exposed_faces: u32 = 0;
 
     if lod_step == 1 {
@@ -683,17 +691,19 @@ pub fn mesh_pages_with_max_page_dim(
                             let u = world_coord[spec.u_axis_idx];
                             let v = world_coord[spec.v_axis_idx];
 
-                            let entry = slices.entry((face_idx, d, bucket)).or_default();
-                            entry.insert(
-                                (v, u),
-                                PagedFaceCell {
+                            face_cells[face_idx].push(SliceCellEntry {
+                                d,
+                                bucket,
+                                v,
+                                u,
+                                cell: PagedFaceCell {
                                     albedo_ao: [rgb[0], rgb[1], rgb[2], scalar_ao],
                                     mat_rg8_ba,
                                     coverage_a,
                                     emissive_a,
                                     ao4,
                                 },
-                            );
+                            });
                         }
                     }
                 }
@@ -702,7 +712,9 @@ pub fn mesh_pages_with_max_page_dim(
     } else {
         // LOD > 0: sample discrete surface cells at `lod_step` stride (never averaging semantic IDs).
         let cells_per_brick = (BRICK_SIZE as i32) / lod_step;
-        let mut lod_coords: BTreeSet<[i32; 3]> = BTreeSet::new();
+        let per_brick_vol = (cells_per_brick.max(0) as usize).saturating_pow(3);
+        let mut lod_coords: Vec<[i32; 3]> =
+            Vec::with_capacity(active_bricks.len().saturating_mul(per_brick_vol));
         for brick in active_bricks {
             let origin = brick_origin(brick);
             for gy in 0..cells_per_brick {
@@ -711,11 +723,13 @@ pub fn mesh_pages_with_max_page_dim(
                         let cx = origin[0].div_euclid(lod_step).saturating_add(gx);
                         let cy = origin[1].div_euclid(lod_step).saturating_add(gy);
                         let cz = origin[2].div_euclid(lod_step).saturating_add(gz);
-                        lod_coords.insert([cx, cy, cz]);
+                        lod_coords.push([cx, cy, cz]);
                     }
                 }
             }
         }
+        lod_coords.sort_unstable();
+        lod_coords.dedup();
 
         for gcoord in lod_coords {
             let Some(cell) = sample_lod_cell_view(view, lod_step, gcoord) else {
@@ -744,26 +758,35 @@ pub fn mesh_pages_with_max_page_dim(
                 let u = gcoord[spec.u_axis_idx];
                 let v = gcoord[spec.v_axis_idx];
 
-                let entry = slices.entry((face_idx, d, bucket)).or_default();
-                entry.insert(
-                    (v, u),
-                    PagedFaceCell {
+                face_cells[face_idx].push(SliceCellEntry {
+                    d,
+                    bucket,
+                    v,
+                    u,
+                    cell: PagedFaceCell {
                         albedo_ao: [rgb[0], rgb[1], rgb[2], scalar_ao],
                         mat_rg8_ba,
                         coverage_a,
                         emissive_a,
                         ao4,
                     },
-                );
+                });
             }
         }
     }
 
-    // Pure-geometry 2D greedy merging per `(face_idx, d, bucket)` slice, splitting rectangles
-    // cleanly at `max_content_dim` so every quad fits in a page with its 1px gutter.
+    // Pure-geometry 2D greedy merging per `(face_idx, d, bucket)` slice in exact canonical order,
+    // using a reused flat 2D slice buffer (and sorted sparse fallback for ultra-wide disjoint ranges),
+    // splitting rectangles cleanly at `max_content_dim` so every quad fits with its 1px gutter.
+    const MAX_FLAT_SLICE_CELLS: usize = 65_536;
     let mut quads: Vec<PagedQuad> = Vec::new();
+    let mut flat_grid: Vec<u32> = Vec::new();
+    let mut sparse_visited: Vec<bool> = Vec::new();
 
-    for ((face_idx, d, bucket), cells) in slices {
+    for (face_idx, entries) in face_cells.iter_mut().enumerate() {
+        if entries.is_empty() {
+            continue;
+        }
         let Some(spec) = FACE_SPECS.get(face_idx) else {
             continue;
         };
@@ -772,109 +795,294 @@ pub fn mesh_pages_with_max_page_dim(
             spec.normal[1] as f32,
             spec.normal[2] as f32,
         ];
-        let mut visited: BTreeSet<(i32, i32)> = BTreeSet::new();
 
-        for &(v0, u0) in cells.keys() {
-            if visited.contains(&(v0, u0)) {
-                continue;
-            }
-
-            // Expand width along +u up to `max_content_dim`.
-            let mut w: usize = 1;
-            while w < max_content_dim {
-                let Some(next_u) = u0.checked_add(w as i32) else {
-                    break;
-                };
-                if cells.contains_key(&(v0, next_u)) && !visited.contains(&(v0, next_u)) {
-                    w += 1;
+        // Stable sort by `(d, bucket, v, u)` preserves exact BTreeMap order and last-write semantics.
+        entries.sort_by_key(|e| (e.d, e.bucket, e.v, e.u));
+        // Compact any hypothetical duplicate `(d, bucket, v, u)` keeping the last entry.
+        if entries.len() > 1 {
+            let mut write = 0usize;
+            for read in 1..entries.len() {
+                let same_key = entries[write].d == entries[read].d
+                    && entries[write].bucket == entries[read].bucket
+                    && entries[write].v == entries[read].v
+                    && entries[write].u == entries[read].u;
+                if same_key {
+                    entries[write] = entries[read];
                 } else {
-                    break;
-                }
-            }
-
-            // Expand height along +v up to `max_content_dim`.
-            let mut h: usize = 1;
-            'expand_v: while h < max_content_dim {
-                let Some(next_v) = v0.checked_add(h as i32) else {
-                    break;
-                };
-                for du in 0..w {
-                    let Some(cur_u) = u0.checked_add(du as i32) else {
-                        break 'expand_v;
-                    };
-                    if !cells.contains_key(&(next_v, cur_u)) || visited.contains(&(next_v, cur_u)) {
-                        break 'expand_v;
+                    write += 1;
+                    if write != read {
+                        entries[write] = entries[read];
                     }
                 }
-                h += 1;
+            }
+            entries.truncate(write + 1);
+        }
+
+        let mut slice_start = 0usize;
+        while slice_start < entries.len() {
+            let d = entries[slice_start].d;
+            let bucket = entries[slice_start].bucket;
+            let mut slice_end = slice_start + 1;
+            while slice_end < entries.len()
+                && entries[slice_end].d == d
+                && entries[slice_end].bucket == bucket
+            {
+                slice_end += 1;
+            }
+            let slice = &entries[slice_start..slice_end];
+            slice_start = slice_end;
+
+            let min_v = slice[0].v;
+            let max_v = slice[slice.len() - 1].v;
+            let mut min_u = slice[0].u;
+            let mut max_u = slice[0].u;
+            for e in &slice[1..] {
+                if e.u < min_u {
+                    min_u = e.u;
+                }
+                if e.u > max_u {
+                    max_u = e.u;
+                }
             }
 
-            let texel_count = w.checked_mul(h).ok_or(MeshError::DimensionOverflow)?;
-            let mut albedo_ao_texels = Vec::with_capacity(texel_count);
-            let mut mat_rg8_ba_texels = Vec::with_capacity(texel_count);
-            let mut coverage_texels = Vec::with_capacity(texel_count);
-            let mut emissive_texels = Vec::with_capacity(texel_count);
-
-            let mut ao_c0 = [255u8; 4];
-            let mut ao_c1 = [255u8; 4];
-            let mut ao_c2 = [255u8; 4];
-            let mut ao_c3 = [255u8; 4];
-
-            for dv in 0..h {
-                let cv = v0.saturating_add(dv as i32);
-                for du in 0..w {
-                    let cu = u0.saturating_add(du as i32);
-                    visited.insert((cv, cu));
-                    if let Some(sample) = cells.get(&(cv, cu)) {
-                        albedo_ao_texels.push(sample.albedo_ao);
-                        mat_rg8_ba_texels.push(sample.mat_rg8_ba);
-                        coverage_texels.push(sample.coverage_a);
-                        emissive_texels.push(sample.emissive_a);
-                        if du == 0 && dv == 0 {
-                            ao_c0 = sample.ao4;
-                        }
-                        if du + 1 == w && dv == 0 {
-                            ao_c1 = sample.ao4;
-                        }
-                        if du + 1 == w && dv + 1 == h {
-                            ao_c2 = sample.ao4;
-                        }
-                        if du == 0 && dv + 1 == h {
-                            ao_c3 = sample.ao4;
-                        }
+            let span_u_opt = usize::try_from((max_u as i64) - (min_u as i64) + 1).ok();
+            let span_v_opt = usize::try_from((max_v as i64) - (min_v as i64) + 1).ok();
+            let flat_dims = match (span_u_opt, span_v_opt) {
+                (Some(su), Some(sv)) => su.checked_mul(sv).and_then(|area| {
+                    if area <= MAX_FLAT_SLICE_CELLS && slice.len() < (u32::MAX as usize) {
+                        Some((su, sv, area))
                     } else {
-                        albedo_ao_texels.push([0, 0, 0, 255]);
-                        mat_rg8_ba_texels.push([0, 0, 200, 0]);
-                        coverage_texels.push(255);
-                        emissive_texels.push(0);
+                        None
                     }
+                }),
+                _ => None,
+            };
+
+            if let Some((span_u, span_v, area)) = flat_dims {
+                if flat_grid.len() < area {
+                    flat_grid.resize(area, 0);
+                }
+                // Scatter cell indices (1-based; 0 = empty or visited).
+                for (local_idx, entry) in slice.iter().enumerate() {
+                    let ru = ((entry.u as i64) - (min_u as i64)) as usize;
+                    let rv = ((entry.v as i64) - (min_v as i64)) as usize;
+                    flat_grid[rv * span_u + ru] = (local_idx as u32) + 1;
+                }
+
+                // Scan cells in exact `(v0, u0)` ascending order; consuming cells resets `flat_grid`
+                // slots back to `0`, leaving the entire buffer clean for the next slice without fill.
+                for entry in slice {
+                    let v0 = entry.v;
+                    let u0 = entry.u;
+                    let ru0 = ((u0 as i64) - (min_u as i64)) as usize;
+                    let rv0 = ((v0 as i64) - (min_v as i64)) as usize;
+                    let row0 = rv0 * span_u;
+                    if flat_grid[row0 + ru0] == 0 {
+                        continue;
+                    }
+
+                    // Expand width along +u up to `max_content_dim`.
+                    let mut w: usize = 1;
+                    while w < max_content_dim
+                        && ru0 + w < span_u
+                        && flat_grid[row0 + ru0 + w] != 0
+                    {
+                        w += 1;
+                    }
+
+                    // Expand height along +v up to `max_content_dim`.
+                    let mut h: usize = 1;
+                    'expand_v_flat: while h < max_content_dim && rv0 + h < span_v {
+                        let row_h = (rv0 + h) * span_u + ru0;
+                        for du in 0..w {
+                            if flat_grid[row_h + du] == 0 {
+                                break 'expand_v_flat;
+                            }
+                        }
+                        h += 1;
+                    }
+
+                    let texel_count = w.checked_mul(h).ok_or(MeshError::DimensionOverflow)?;
+                    let mut albedo_ao_texels = Vec::with_capacity(texel_count);
+                    let mut mat_rg8_ba_texels = Vec::with_capacity(texel_count);
+                    let mut coverage_texels = Vec::with_capacity(texel_count);
+                    let mut emissive_texels = Vec::with_capacity(texel_count);
+
+                    let mut ao_c0 = [255u8; 4];
+                    let mut ao_c1 = [255u8; 4];
+                    let mut ao_c2 = [255u8; 4];
+                    let mut ao_c3 = [255u8; 4];
+
+                    for dv in 0..h {
+                        let row_dv = (rv0 + dv) * span_u + ru0;
+                        for du in 0..w {
+                            let slot = &mut flat_grid[row_dv + du];
+                            let idx_plus_1 = *slot;
+                            *slot = 0;
+                            let sample = &slice[(idx_plus_1 - 1) as usize].cell;
+                            albedo_ao_texels.push(sample.albedo_ao);
+                            mat_rg8_ba_texels.push(sample.mat_rg8_ba);
+                            coverage_texels.push(sample.coverage_a);
+                            emissive_texels.push(sample.emissive_a);
+                            if du == 0 && dv == 0 {
+                                ao_c0 = sample.ao4;
+                            }
+                            if du + 1 == w && dv == 0 {
+                                ao_c1 = sample.ao4;
+                            }
+                            if du + 1 == w && dv + 1 == h {
+                                ao_c2 = sample.ao4;
+                            }
+                            if du == 0 && dv + 1 == h {
+                                ao_c3 = sample.ao4;
+                            }
+                        }
+                    }
+
+                    let corners = build_world_quad_corners(
+                        cell_meters,
+                        spec,
+                        d,
+                        u0,
+                        v0,
+                        w as i32,
+                        h as i32,
+                    );
+
+                    quads.push(PagedQuad {
+                        bucket,
+                        part: 0,
+                        corners,
+                        normal: normal_f32,
+                        flip_winding: spec.flip_winding,
+                        width: w as u32,
+                        height: h as u32,
+                        corner_ao4: [ao_c0, ao_c1, ao_c2, ao_c3],
+                        albedo_ao_texels,
+                        mat_rg8_ba_texels,
+                        coverage_texels,
+                        emissive_texels,
+                    });
+                }
+            } else {
+                // Sparse sorted-slice fallback for ultra-wide disjoint brick ranges.
+                sparse_visited.clear();
+                sparse_visited.resize(slice.len(), false);
+
+                for start_idx in 0..slice.len() {
+                    if sparse_visited[start_idx] {
+                        continue;
+                    }
+                    let v0 = slice[start_idx].v;
+                    let u0 = slice[start_idx].u;
+
+                    // Expand width along +u directly along the sorted contiguous slice.
+                    let mut w: usize = 1;
+                    while w < max_content_dim {
+                        let Some(next_u) = u0.checked_add(w as i32) else {
+                            break;
+                        };
+                        let idx = start_idx + w;
+                        if idx < slice.len()
+                            && !sparse_visited[idx]
+                            && slice[idx].v == v0
+                            && slice[idx].u == next_u
+                        {
+                            w += 1;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    // Expand height along +v using one binary search per row + contiguous check.
+                    let mut row_starts: Vec<usize> = vec![start_idx];
+                    let mut h: usize = 1;
+                    'expand_v_sparse: while h < max_content_dim {
+                        let Some(next_v) = v0.checked_add(h as i32) else {
+                            break;
+                        };
+                        let Ok(rs) = slice.binary_search_by_key(&(next_v, u0), |e| (e.v, e.u))
+                        else {
+                            break;
+                        };
+                        for du in 0..w {
+                            let Some(cur_u) = u0.checked_add(du as i32) else {
+                                break 'expand_v_sparse;
+                            };
+                            let idx = rs + du;
+                            if idx >= slice.len()
+                                || sparse_visited[idx]
+                                || slice[idx].v != next_v
+                                || slice[idx].u != cur_u
+                            {
+                                break 'expand_v_sparse;
+                            }
+                        }
+                        row_starts.push(rs);
+                        h += 1;
+                    }
+
+                    let texel_count = w.checked_mul(h).ok_or(MeshError::DimensionOverflow)?;
+                    let mut albedo_ao_texels = Vec::with_capacity(texel_count);
+                    let mut mat_rg8_ba_texels = Vec::with_capacity(texel_count);
+                    let mut coverage_texels = Vec::with_capacity(texel_count);
+                    let mut emissive_texels = Vec::with_capacity(texel_count);
+
+                    let mut ao_c0 = [255u8; 4];
+                    let mut ao_c1 = [255u8; 4];
+                    let mut ao_c2 = [255u8; 4];
+                    let mut ao_c3 = [255u8; 4];
+
+                    for (dv, &rs) in row_starts.iter().enumerate() {
+                        for du in 0..w {
+                            let idx = rs + du;
+                            sparse_visited[idx] = true;
+                            let sample = &slice[idx].cell;
+                            albedo_ao_texels.push(sample.albedo_ao);
+                            mat_rg8_ba_texels.push(sample.mat_rg8_ba);
+                            coverage_texels.push(sample.coverage_a);
+                            emissive_texels.push(sample.emissive_a);
+                            if du == 0 && dv == 0 {
+                                ao_c0 = sample.ao4;
+                            }
+                            if du + 1 == w && dv == 0 {
+                                ao_c1 = sample.ao4;
+                            }
+                            if du + 1 == w && dv + 1 == h {
+                                ao_c2 = sample.ao4;
+                            }
+                            if du == 0 && dv + 1 == h {
+                                ao_c3 = sample.ao4;
+                            }
+                        }
+                    }
+
+                    let corners = build_world_quad_corners(
+                        cell_meters,
+                        spec,
+                        d,
+                        u0,
+                        v0,
+                        w as i32,
+                        h as i32,
+                    );
+
+                    quads.push(PagedQuad {
+                        bucket,
+                        part: 0,
+                        corners,
+                        normal: normal_f32,
+                        flip_winding: spec.flip_winding,
+                        width: w as u32,
+                        height: h as u32,
+                        corner_ao4: [ao_c0, ao_c1, ao_c2, ao_c3],
+                        albedo_ao_texels,
+                        mat_rg8_ba_texels,
+                        coverage_texels,
+                        emissive_texels,
+                    });
                 }
             }
-
-            let corners = build_world_quad_corners(
-                cell_meters,
-                spec,
-                d,
-                u0,
-                v0,
-                w as i32,
-                h as i32,
-            );
-
-            quads.push(PagedQuad {
-                bucket,
-                part: 0,
-                corners,
-                normal: normal_f32,
-                flip_winding: spec.flip_winding,
-                width: w as u32,
-                height: h as u32,
-                corner_ao4: [ao_c0, ao_c1, ao_c2, ao_c3],
-                albedo_ao_texels,
-                mat_rg8_ba_texels,
-                coverage_texels,
-                emissive_texels,
-            });
         }
     }
 
